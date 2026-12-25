@@ -422,13 +422,13 @@ Output format is controlled per subcommand via `--output <text|json>`.
 | Flag | Short | Description | Default |
 |:-----|:------|:-----------|:--------|
 | `--vendor <name>` | | `auto` \| `codex` \| `antigravity` \| `pollinations` \| `all`. `auto` uses the first ready vendor, `all` compares them. | `image.default_vendor`, else `auto` |
-| `--size <size>` | | `WxH` with both edges divisible by 16, 16–3840, aspect ratio 1:3–3:1, or `auto`. | vendor default |
-| `--quality <level>` | | `low` \| `medium` \| `high` \| `auto`. | vendor default |
+| `--size <size>` | | `WxH` with both edges divisible by 16, 16–3840, aspect ratio 1:3–3:1, or `auto`. | `image.default_size`, else `1024x1024` |
+| `--quality <level>` | | `low` \| `medium` \| `high` \| `auto`. | `image.default_quality`, else `auto` |
 | `--count <n>` | `-n` | Number of images, 1..5. | `1` |
 | `--output-dir <dir>` | | Output directory. Must be inside `$PWD` unless `--allow-external-output` is set. | `.agents/results/images/{timestamp}/` |
 | `--allow-external-output` | | Allow `--output-dir` paths outside `$PWD`. | `false` |
 | `--model <name>` | | Model of the `pollinations` vendor; `codex` and `antigravity` choose theirs themselves. | `flux` |
-| `--timeout <duration>` | | Per-image timeout using a duration value. | vendor default |
+| `--timeout <duration>` | | Per-image timeout using a duration value. | `image.default_timeout_sec`, else `180` |
 | `--reference <path>` | `-r` | Reference image for style/subject transfer. Repeatable (`-r a.png -r b.png`) or comma-separated. Validated for size (≤5MB), format (PNG/JPEG/GIF/WebP via magic bytes), and count: `codex` takes up to 5, `antigravity` up to 3. More, or any on `pollinations`, is rejected with exit 4. | |
 | `--yes` | `-y` | Skip the cost confirmation prompt. | `false` |
 | `--no-prompt-in-manifest` | | Store SHA256 of the prompt instead of the raw text in `manifest.json`. | `false` |

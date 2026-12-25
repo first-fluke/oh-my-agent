@@ -24,6 +24,7 @@ description: PDF、HWP、Office の抽出、音声、学術リサーチと Web �
 | ベンダーロゴ付きの技術スタックポスター | `/architecture`（スタック経路） | Python 3.9 以降、ロゴ取得のためのネットワーク | Mermaid ブロック。上流の stack-diagram スキルによる `.stack.html` も | [ダイアグラムエンジン](./diagram-engine.md#stack-posters-stack-diagram) |
 | コミュニティの市場調査 | `oma-market` スキル、`oma market` | Python 3.12 以降 | `.agents/results/market/` 配下のブリーフ | [市場調査](./market-research.md) |
 | エージェントの会話を要約する | `/recap`、`oma recap` | なし | CLI からは回顧の JSON、`/recap` からは日付付き Markdown 回顧 | [下記](#recap-agent-conversations) |
+| プロダクトの文章をレビューまたは修正する | `/unslop` | `oma-unslop` スキル | 指摘、または修正した文章 | [文章レビュー](../core-concepts/workflows.md#unslop) |
 | ローカライズ文を翻訳またはレビューする | `oma-translation` スキル | なし | 対象言語の文章、または証拠に基づくレビュー | [下記](#translate-or-review-localized-content) |
 | アカデミックライティングを下書きまたは監査する | `oma-academic-writing` スキル | なし | 主張と証拠の対応表を含む下書き、改稿、または適合性レポート | [下記](#draft-or-audit-academic-writing) |
 

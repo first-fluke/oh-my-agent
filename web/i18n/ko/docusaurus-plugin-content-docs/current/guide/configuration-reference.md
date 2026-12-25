@@ -49,6 +49,7 @@ oma doctor --profile
 | `timezone` | IANA 시간대 이름 | 시스템 시간대 | 예약 작업과 보고서의 날짜에 적용할 시간대입니다. |
 | `auto_update_cli` | 불리언 | `true` | CLI를 백그라운드에서 업데이트합니다. `oma update`가 끝날 때, 그리고 프로젝트 에셋이 CLI보다 새로울 때 `oma hook`에서(CLI만, 최대 6시간에 한 번) 실행됩니다. `false`로 끌 수 있습니다. |
 | `telemetry` | 불리언 | `false` | 설치·업데이트·연동 파일을 갱신할 때 벤더의 텔레메트리 수집 설정에 동의할지 정합니다. |
+| `vendor_auto_update` | 불리언 | 지정 없음 | 선택한 모든 벤더 CLI의 자체 업데이트를 한 번에 정합니다. `false`는 벤더별 업데이트 opt-out을 쓰고, `true`는 OMA가 쓴 opt-out을 지우며, 키가 없으면 벤더의 업데이트 설정을 건드리지 않습니다. 벤더별 키는 [참고 사항](/docs/guide/oma-config-semantics#notes)을 보세요. |
 | `model_preset` | 비어 있지 않은 문자열 | 새 템플릿에서는 `auto` | 기본 제공 또는 사용자 정의 모델 프리셋입니다. `OMA_MODEL_PRESET`으로 현재 프로세스에서만 바꿀 수 있습니다. |
 | `free` | `base_url`, `api_key_env`, `model` | 지정 없음 | `providers.free`의 예전 표기입니다. 그쪽의 `model`은 `default_model`입니다. 여전히 읽히며 `oma update`가 옮깁니다. |
 | `providers` | `docs`, `web`, `code_intelligence`, `code_intelligence_guard`, `semantic_memory`, `brave`·`exa`·`honcho` 자격 증명 섹션, 그 외 `<name>` → LLM 프로바이더 객체 | `context7`, `native`, `serena`, `block`, `agentmemory`. 자격 증명이나 LLM 프로바이더는 없음 | 문서, 검색, 코드 인텔리전스, 시맨틱 메모리 프로바이더를 고르고, 자격 증명 참조를 담으며, 에이전트를 보낼 LLM 엔드포인트를 선언합니다. [프로바이더](#providers)를 참고하세요. |
@@ -243,6 +244,7 @@ vendors:
 | `prompt_flag` | 문자열, 또는 비활성화 값 `none`/`null` | 프롬프트 앞에 붙일 옵션입니다. 비활성화하면 프롬프트를 위치 인자로 전달합니다. |
 | `auto_approve_flag` | 문자열 | 쓰기가 허용된 실행에서 벤더의 승인 확인을 건너뛰는 옵션입니다. 읽기 전용 모드에서는 사용하지 않습니다. |
 | `read_only_flag` | 문자열 | 벤더의 읽기 전용 옵션입니다. 없으면 실행 명령을 구성할 때 벤더별 대체값을 사용하거나 경고합니다. |
+| `edit_only_flag` | 문자열 | 파일 편집만 승인하고 그 밖에는 승인하지 않는 벤더 옵션이며 `--edit-only`에서 씁니다. 없으면 빌더의 내장 모드를 쓰고, 그런 모드가 없는 벤더는 실행을 거부합니다. 모든 도구를 승인하는 옵션은 거부합니다. |
 | `output_format_flag` | 문자열 | 프로그램이 읽을 수 있는 출력 형식을 선택하는 옵션입니다. |
 | `output_format` | 문자열 | `output_format_flag`에 전달할 값입니다. |
 | `model_flag` | 문자열 | `default_model` 앞에 붙일 옵션입니다. |

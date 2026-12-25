@@ -406,13 +406,13 @@ oma image <subcommand> [...]
 | Flag | Viết tắt | Mô tả | Mặc định |
 |:-----|:------|:-----------|:--------|
 | `--vendor <name>` | | `auto` \| `codex` \| `antigravity` \| `pollinations` \| `all`. `auto` dùng vendor sẵn sàng đầu tiên, `all` so sánh tất cả. | `image.default_vendor`, nếu không có thì `auto` |
-| `--size <size>` | | `WxH` với cả hai cạnh chia hết cho 16, trong khoảng 16–3840, tỷ lệ khung hình 1:3–3:1, hoặc `auto`. | Mặc định theo nhà cung cấp |
-| `--quality <level>` | | `low` \| `medium` \| `high` \| `auto`. | Mặc định theo nhà cung cấp |
+| `--size <size>` | | `WxH` với cả hai cạnh chia hết cho 16, trong khoảng 16–3840, tỷ lệ khung hình 1:3–3:1, hoặc `auto`. | `image.default_size`, nếu không có thì `1024x1024` |
+| `--quality <level>` | | `low` \| `medium` \| `high` \| `auto`. | `image.default_quality`, nếu không có thì `auto` |
 | `--count <n>` | `-n` | Số lượng ảnh, 1..5. | `1` |
 | `--output-dir <dir>` | | Thư mục output. Phải nằm trong `$PWD` trừ khi đặt `--allow-external-output`. | `.agents/results/images/{timestamp}/` |
 | `--allow-external-output` | | Cho phép đường dẫn `--output-dir` nằm ngoài `$PWD`. | `false` |
 | `--model <name>` | | Model của vendor `pollinations`; `codex` và `antigravity` tự chọn model. | `flux` |
-| `--timeout <duration>` | | Timeout cho từng ảnh, dùng giá trị duration. | Mặc định theo nhà cung cấp |
+| `--timeout <duration>` | | Timeout cho từng ảnh, dùng giá trị duration. | `image.default_timeout_sec`, nếu không có thì `180` |
 | `--reference <path>` | `-r` | Ảnh tham chiếu để chuyển style/subject. Có thể lặp lại (`-r a.png -r b.png`) hoặc phân tách bằng dấu phẩy. Được kiểm tra kích thước (≤5MB), định dạng (PNG/JPEG/GIF/WebP qua magic bytes) và số lượng: `codex` nhận tối đa 5, `antigravity` tối đa 3. Nhiều hơn, hoặc dù chỉ một ảnh trên `pollinations`, sẽ bị từ chối với exit 4. | |
 | `--yes` | `-y` | Bỏ qua prompt xác nhận chi phí. | `false` |
 | `--no-prompt-in-manifest` | | Lưu SHA256 của prompt thay vì văn bản gốc trong `manifest.json`. | `false` |

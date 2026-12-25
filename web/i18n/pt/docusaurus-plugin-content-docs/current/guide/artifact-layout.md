@@ -52,7 +52,7 @@ Se a evidência estruturada de execução registra o arquivo original ou o hash 
 
 Install, update e link ignoram `.agents/results/`, `.agents/state/` e `docs/plans/` no Git por padrão. `docs/decisions/` fica fora desse ignore padrão. Revise o `.gitignore` do projeto ao adotar um contrato ou um plano de trabalho que a equipe deva versionar.
 
-## Migrar um projeto existente
+## Migrar um projeto existente {#migrate-an-existing-project}
 
 Faça um preview da migração primeiro:
 

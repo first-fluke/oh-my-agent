@@ -47,8 +47,9 @@ Các khóa sau được runtime schema hiện tại hoặc consumer OMA được
 | `translation_voice` | `formal`, `balanced`, `interpreter` | `balanced` trong template được phát hành | Chọn giọng cho `oma-translation`. |
 | `date_format` | `ISO`, `US`, `EU` | `ISO` trong template được phát hành; bỏ qua nghĩa là không có override rõ ràng | Tùy chọn định dạng ngày. |
 | `timezone` | tên IANA | múi giờ hệ thống | Thời gian được dùng trong schedule và report. |
-| `auto_update_cli` | boolean | `true` | Kiểm tra phiên bản CLI nền; opt out bằng `false`. |
+| `auto_update_cli` | boolean | `true` | Cập nhật CLI chạy nền: ở cuối `oma update`, và từ `oma hook` khi asset của project mới hơn CLI (chỉ CLI, nhiều nhất sáu giờ một lần); opt out bằng `false`. |
 | `telemetry` | boolean | `false` | Opt in telemetry của vendor dùng trong install, update và link reconciliation. |
+| `vendor_auto_update` | boolean | chưa đặt | Một công tắc cho trình tự cập nhật của mọi vendor CLI đã chọn: `false` ghi opt-out cập nhật của từng vendor, `true` gỡ các opt-out mà OMA đã ghi, còn khi không có key thì cài đặt cập nhật của vendor được giữ nguyên. Xem [ghi chú](/docs/guide/oma-config-semantics#notes) để biết key của từng vendor. |
 | `model_preset` | string không rỗng | `auto` trong template mới | `auto`, một model preset built-in hoặc một key `providers.<name>`. `OMA_MODEL_PRESET` ghi đè trong một process. |
 | `free` | `base_url`, `api_key_env`, `model` | chưa đặt | Cách viết cũ của `providers.free` (`model` ở đó là `default_model`); vẫn được đọc, và `oma update` chuyển nó. |
 | `providers` | `docs`, `web`, `code_intelligence`, `code_intelligence_guard`, `semantic_memory`; các section credential `brave`, `exa`, `honcho`; mọi `<name>` khác → object LLM provider | `context7`, `native`, `serena`, `block`, `agentmemory`; không có credential hay LLM provider | Chọn provider documentation, search, code-intelligence và semantic-memory, giữ tham chiếu credential của chúng, và khai báo endpoint LLM mà agent có thể được định tuyến qua. Xem [Providers](#providers). |
@@ -233,6 +234,7 @@ Managed `.agents/skills/oma-orchestration/config/cli-config.yaml` chứa capabil
 | `prompt_flag` | string, hoặc `none`/`null` để tắt | Flag đi cùng prompt; dùng positional prompt khi tắt. |
 | `auto_approve_flag` | string | Vendor permission-bypass flag cho writable run. Bị suppress ở read-only mode. |
 | `read_only_flag` | string | Vendor read-only flag. Nếu thiếu, builder dùng fallback theo vendor hoặc cảnh báo. |
+| `edit_only_flag` | string | Vendor flag chỉ phê duyệt việc sửa file, được `--edit-only` dùng. Nếu thiếu, builder dùng chế độ có sẵn; vendor không có chế độ đó sẽ từ chối khởi chạy. Flag phê duyệt mọi tool bị từ chối. |
 | `output_format_flag` | string | Flag chọn output machine-readable. |
 | `output_format` | string | Giá trị đi cùng `output_format_flag`. |
 | `model_flag` | string | Flag đi cùng `default_model`. |

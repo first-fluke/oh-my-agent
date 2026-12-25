@@ -24,6 +24,7 @@ Escolha pelo artefato de que precisa e use o menor comando ou ponto de entrada d
 | Pôster de stack tecnológica com logos de fornecedores | `/architecture` (rota stack) | Python 3.9+, rede para os logos | Bloco Mermaid, mais `.stack.html` da skill upstream stack-diagram | [Motor de diagramas](./diagram-engine.md#stack-posters-stack-diagram) |
 | Pesquisa de mercado na comunidade | Skill `oma-market`, `oma market` | Python 3.12+ | Um brief em `.agents/results/market/` | [Pesquisa de mercado](./market-research.md) |
 | Resumir conversas de agentes | `/recap`, `oma recap` | nenhum | JSON de recap pela CLI; um recap Markdown datado pelo `/recap` | [abaixo](#recap-agent-conversations) |
+| Revisar ou corrigir textos de produto | `/unslop` | Skill `oma-unslop` | Apontamentos ou texto revisado | [Revisão de texto](../core-concepts/workflows.md#unslop) |
 | Traduzir ou revisar prosa localizada | Skill `oma-translation` | nenhum | Texto no idioma-alvo ou revisão apoiada por evidências | [abaixo](#translate-or-review-localized-content) |
 | Redigir ou auditar prosa acadêmica | Skill `oma-academic-writing` | nenhum | Rascunho, revisão ou relatório de conformidade com um Claim-Evidence Map | [abaixo](#draft-or-audit-academic-writing) |
 

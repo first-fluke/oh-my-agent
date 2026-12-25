@@ -24,6 +24,7 @@ Wybierz według artefaktu, którego potrzebujesz, a następnie użyj najmniejsze
 | Plakat stosu technologicznego z logo dostawców | `/architecture` (ścieżka stack) | Python 3.9+, sieć dla logo | Blok Mermaid oraz `.stack.html` z nadrzędnej umiejętności stack-diagram | [Silnik diagramów](./diagram-engine.md#stack-posters-stack-diagram) |
 | Badanie rynku w społecznościach | umiejętność `oma-market`, `oma market` | Python 3.12+ | Raport w `.agents/results/market/` | [Badania rynku](./market-research.md) |
 | Podsumuj rozmowy agentów | `/recap`, `oma recap` | brak | JSON recapu z CLI; datowany recap Markdown z `/recap` | [niżej](#recap-agent-conversations) |
+| Przejrzyj albo popraw teksty produktu | `/unslop` | umiejętność `oma-unslop` | Uwagi albo poprawiony tekst | [Przegląd tekstu](../core-concepts/workflows.md#unslop) |
 | Przetłumacz albo przejrzyj lokalizowaną prozę | umiejętność `oma-translation` | brak | Tekst w języku docelowym albo przegląd oparty na dowodach | [niżej](#translate-or-review-localized-content) |
 | Napisz albo skontroluj prozę akademicką | umiejętność `oma-academic-writing` | brak | Draft, poprawiona wersja albo raport zgodności z Claim-Evidence Map | [niżej](#draft-or-audit-academic-writing) |
 

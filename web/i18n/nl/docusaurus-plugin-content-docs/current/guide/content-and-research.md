@@ -24,6 +24,7 @@ Kies op basis van het artefact dat je nodig hebt en gebruik daarna het kleinste 
 | Tech-stack-poster met vendorlogo's | `/architecture` (stack-route) | Python 3.9+, netwerk voor logo's | Mermaid-blok, plus `.stack.html` uit de upstream-skill stack-diagram | [Diagramengine](./diagram-engine.md#stack-posters-stack-diagram) |
 | Marktonderzoek in communities | Skill `oma-market`, `oma market` | Python 3.12+ | Een brief onder `.agents/results/market/` | [Marktonderzoek](./market-research.md) |
 | Agentgesprekken samenvatten | `/recap`, `oma recap` | geen | Recap-JSON van de CLI; een gedateerde Markdown-recap van `/recap` | [hieronder](#recap-agent-conversations) |
+| Producttekst reviewen of herschrijven | `/unslop` | Skill `oma-unslop` | Bevindingen of herschreven tekst | [Tekstreview](../core-concepts/workflows.md#unslop) |
 | Gelokaliseerde tekst vertalen of reviewen | Skill `oma-translation` | geen | Tekst in de doeltaal of een review met onderbouwd bewijs | [hieronder](#translate-or-review-localized-content) |
 | Academische tekst opstellen of auditen | Skill `oma-academic-writing` | geen | Concept, revisie of compliance-rapport met een Claim-Evidence Map | [hieronder](#draft-or-audit-academic-writing) |
 

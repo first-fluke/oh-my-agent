@@ -42,8 +42,9 @@ oma doctor --profile
 | `translation_voice` | `formal`、`balanced`、`interpreter` | 随附模板中为 `balanced` | `oma-translation` 的语气选择。 |
 | `date_format` | `ISO`、`US`、`EU` | 随附模板中为 `ISO`；省略时不留下显式覆盖 | 日期格式偏好。 |
 | `timezone` | IANA 名称 | system time zone | 计划任务和报告使用的日期。 |
-| `auto_update_cli` | boolean | `true` | 后台 CLI 版本检查；使用 `false` 退出。 |
+| `auto_update_cli` | boolean | `true` | 后台更新 CLI：在 `oma update` 结束时执行；当项目资源比 CLI 新时，也由 `oma hook` 执行（只更新 CLI，最多每六小时一次）；使用 `false` 退出。 |
 | `telemetry` | boolean | `false` | 安装、更新和链接协调时使用的供应商遥测选择。 |
+| `vendor_auto_update` | boolean | unset | 统一控制所有所选供应商 CLI 的自动更新：`false` 写入各供应商的更新退出选项，`true` 删除 OMA 写入的退出选项，没有该键时不改动供应商的更新设置。各供应商的键见[说明](/docs/guide/oma-config-semantics#notes)。 |
 | `model_preset` | 非空字符串 | 新模板中为 `auto` | `auto`、内置模型预设或 `providers.<name>` 键。`OMA_MODEL_PRESET` 可为单个进程覆盖它。 |
 | `free` | `base_url`、`api_key_env`、`model` | unset | `providers.free` 的旧写法（其中 `model` 即 `default_model`）；仍会被读取，`oma update` 会把它移走。 |
 | `providers` | `docs`、`web`、`code_intelligence`、`code_intelligence_guard`、`semantic_memory`；`brave`、`exa`、`honcho` 凭据区块；其他任意 `<name>` → LLM 提供方对象 | `context7`、`native`、`serena`、`block`、`agentmemory`；无凭据或 LLM 提供方 | 选择文档、搜索、代码智能和语义内存提供方，保存它们的凭据引用，并声明智能体可以经其路由的 LLM 端点。请参阅[提供方](#providers)。 |
@@ -228,6 +229,7 @@ vendors:
 | `prompt_flag` | 字符串，或使用 `none`/`null` 禁用 | 与提示配对的标志；禁用时使用位置提示。 |
 | `auto_approve_flag` | 字符串 | 可写运行的供应商权限绕过标志。只读模式下抑制。 |
 | `read_only_flag` | 字符串 | 供应商只读标志。缺少时，构建器使用供应商专属回退或发出警告。 |
+| `edit_only_flag` | 字符串 | 只批准文件编辑的供应商标志，供 `--edit-only` 使用。缺少时，构建器使用内置模式；没有内置模式的供应商会拒绝启动。批准所有工具的标志会被拒绝。 |
 | `output_format_flag` | 字符串 | 选择机器可读输出的标志。 |
 | `output_format` | 字符串 | 与 `output_format_flag` 配对的值。 |
 | `model_flag` | 字符串 | 与 `default_model` 配对的标志。 |

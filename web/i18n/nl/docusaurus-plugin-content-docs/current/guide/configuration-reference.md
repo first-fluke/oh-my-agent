@@ -47,8 +47,9 @@ De huidige runtimeschema’s of meegeleverde OMA-consumers lezen de volgende sle
 | `translation_voice` | `formal`, `balanced`, `interpreter` | `balanced` in het meegeleverde template | Stemkeuze voor `oma-translation`. |
 | `date_format` | `ISO`, `US`, `EU` | `ISO` in het meegeleverde template; afwezigheid laat geen expliciete override achter | Voorkeur voor datumnotatie. |
 | `timezone` | IANA-naam | systeemtijdzone | Datums die door planningen en rapporten worden gebruikt. |
-| `auto_update_cli` | boolean | `true` | Achtergrondcontroles op CLI-versies; opt-out met `false`. |
+| `auto_update_cli` | boolean | `true` | CLI-updates op de achtergrond: aan het einde van `oma update`, en via `oma hook` wanneer de assets van het project nieuwer zijn dan de CLI (alleen de CLI, hooguit elke zes uur); opt-out met `false`. |
 | `telemetry` | boolean | `false` | Opt-in voor vendor-telemetrie tijdens installatie, updates en linkreconciliatie. |
+| `vendor_auto_update` | boolean | niet ingesteld | Eén schakelaar voor de zelfupdater van elke geselecteerde vendor-CLI: `false` schrijft de update-opt-out van elke vendor, `true` verwijdert de opt-outs die OMA heeft geschreven, en zonder de sleutel blijven de update-instellingen van de vendors ongemoeid. Zie [de opmerkingen](/docs/guide/oma-config-semantics#notes) voor de sleutels per vendor. |
 | `model_preset` | niet-lege string | `auto` in nieuwe templates | `auto`, een ingebouwde modelpreset of een `providers.<name>`-sleutel. `OMA_MODEL_PRESET` overschrijft deze voor één proces. |
 | `free` | `base_url`, `api_key_env`, `model` | niet ingesteld | Verouderde spelling van `providers.free` (`model` is daar `default_model`); wordt nog gelezen, en `oma update` verplaatst de sleutel. |
 | `providers` | `docs`, `web`, `code_intelligence`, `code_intelligence_guard`, `semantic_memory`; credentialsecties `brave`, `exa`, `honcho`; elke andere `<name>` → LLM-providerobject | `context7`, `native`, `serena`, `block`, `agentmemory`; geen credentials of LLM-providers | Selecteert providers voor documentatie, search, code-intelligence en semantisch geheugen, bewaart hun credentialverwijzingen en declareert LLM-endpoints waar agenten naartoe gerouteerd kunnen worden. Zie [Providers](#providers). |
@@ -233,6 +234,7 @@ Het beheerde `.agents/skills/oma-orchestration/config/cli-config.yaml` bevat die
 | `prompt_flag` | string, of `none`/`null` om uit te schakelen | Vlag die bij de prompt hoort; als die is uitgeschakeld, wordt een positionele prompt gebruikt. |
 | `auto_approve_flag` | string | Vendorvlag die de toestemming voor schrijfbare runs omzeilt. Onderdrukt in read-onlymodus. |
 | `read_only_flag` | string | Vendorvlag voor read-only. Als die ontbreekt, gebruikt de builder de vendorfallback of geeft een waarschuwing. |
+| `edit_only_flag` | string | Vendorvlag die bestandsbewerkingen goedkeurt en verder niets, gebruikt door `--edit-only`. Als die ontbreekt, gebruikt de builder zijn ingebouwde modus; een vendor zonder zo'n modus weigert de start. Een vlag die elke tool goedkeurt, wordt geweigerd. |
 | `output_format_flag` | string | Vlag die machineleesbare uitvoer selecteert. |
 | `output_format` | string | Waarde die bij `output_format_flag` hoort. |
 | `model_flag` | string | Vlag die bij `default_model` hoort. |

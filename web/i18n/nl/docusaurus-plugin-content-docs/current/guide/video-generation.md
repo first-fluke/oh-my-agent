@@ -254,8 +254,8 @@ De `render-spec.json` plus assets vormen de determinismegrens.
 | `--capture` geweigerd (exitcode 4) | Het bestand bestaat niet, staat buiten de projectmap of is geen `.mp4` / `.mov` / `.webm` / `.mkv`. Kopieer de opname naar het project, bijvoorbeeld `./captures/demo.mp4`. |
 | De run stopt bij het kostenplafond (exitcode 1) | De lopende schatting heeft `--max-usd` bereikt. Voer opnieuw uit met `-y` of een hogere `--max-usd`. |
 | `--out path "…" is outside $PWD. Use --allow-external-out to override.` (exitcode 1) | `--output-dir` wijst naar een locatie buiten het project. Voer opnieuw uit met `--allow-external-output` (de melding toont nog de oude flagnaam), of kies een map binnen het project. |
-| `oma video doctor` meldt `oma-image` als ontbrekend | Als het detail `Removed option --format. Use --output.` luidt, is de readiness-probe zelf mislukt en zegt die niets over je vendors; controleer ze direct met `oma image doctor`. Anders is er geen afbeeldingsvendor gereed, zodat visuals terugvallen op placeholders: voer `oma image doctor` uit en richt één vendor in. |
-| De eerste render is traag | De HyperFrames-browser of MPT-checkout wordt eenmalig ingericht; volgende runs hergebruiken de cache. |
+| `oma video doctor` meldt `oma-image` als ontbrekend | Er is geen afbeeldingsvendor gereed, zodat visuals terugvallen op placeholders: voer `oma image doctor` uit en richt één vendor in. |
+| De eerste render is traag | De HyperFrames-toolchain en de browser ervan worden eenmalig ingericht; volgende runs hergebruiken de cache. `--compositor mpt` haalt MoneyPrinterTurbo niet op tijdens een render: de render stopt en noemt `oma video doctor --install-mpt`. |
 
 <!-- oma-docs:ignore-end -->
 

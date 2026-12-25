@@ -84,6 +84,7 @@ Voer `oma update` uit om een oudere CUE-configuratie te migreren. OMA maakt een 
 | `serena.mode` | `bridge` | Beide bestanden ontbreken of de sleutel ontbreekt |
 | `serena.auto_update` | `true` | Beide bestanden ontbreken of de sleutel ontbreekt |
 | `telemetry` | `false` | Beide bestanden ontbreken of de sleutel ontbreekt |
+| `vendor_auto_update` | niet ingesteld | Beide bestanden ontbreken of de sleutel ontbreekt; de update-instellingen van de vendors blijven dan ongemoeid |
 | `language` | `en` | Beide bestanden ontbreken of de sleutel ontbreekt |
 | `model_preset` | Vereist | De meegeleverde projectsjabloon gebruikt `auto`; het schema vereist een niet-lege waarde. |
 | `translation_voice` | `balanced` | Beide bestanden ontbreken of de sleutel ontbreekt |
@@ -96,11 +97,12 @@ voor gebruikersbrede standaardwaarden. Gedeelde/lokale projectbestanden overschr
 zonder niet-gerelateerde bovenliggende projecten te erven. Een projectselectie `none`
 voor semantisch geheugen overschrijft de globale AgentMemory-selectie.
 
-## Opmerkingen
+## Opmerkingen {#notes}
 
 - `language` in `oma-config.yaml` bepaalt de antwoordtaal van agenten. De installatie behoudt een opgeslagen waarde in zowel de interactieve als de onbeheerde modus. Nieuwe installaties lezen `LC_ALL`, daarna `LC_MESSAGES` en dan `LANG`, en vallen terug op de runtime-locale wanneer geen van die variabelen is ingesteld. Regionale, script- en encoding-achtervoegsels worden omgezet naar een ondersteunde basistaal; niet-ondersteunde locales, `C` en `POSIX` gebruiken `en`. Er is geen taalprompt. Waarschuwingen bij installatie en updates gebruiken de systeemlocale (`$LANG`).
 - `auto_update_cli` gebruikt projectoverrides vóór globale standaardwaarden en staat standaard aan wanneer geen van beide scopes de sleutel instelt.
 - `telemetry` (standaard `false`) wordt vertaald naar de eigen opt-out van elke vendor. `oma install`, `oma update` en `oma link` schrijven die waarden als volgt: Claude `DISABLE_TELEMETRY` + `CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY`, Gemini/Qwen `privacy.usageStatisticsEnabled`, Codex `analytics.enabled` + `feedback.enabled`, Grok `[features] telemetry` en Antigravity (agy) `enableTelemetry` in `~/.gemini/antigravity-cli/settings.json`. Met `telemetry: true` meld je je opnieuw aan door oma’s opt-out voor die vendor te verwijderen.
+- `vendor_auto_update` is standaard niet ingesteld, en oma laat dan de update-instellingen van elke vendor ongemoeid. `false` schrijft bij `oma install` / `oma update` / `oma link` de eigen update-opt-out van de vendor: Claude `env.DISABLE_AUTOUPDATER`, Codex `check_for_update_on_startup` en Qwen `general.enableAutoUpdate` in de projectconfiguratie; Grok `[cli] auto_update`, Kiro `app.disableAutoupdates`, opencode `update`, Kilo `autoupdate`, Kimi `[upgrade] auto_install` en Copilot `autoUpdate` in de gebruikersconfiguratie van elke CLI, zodra die CLI zijn configuratiemap heeft aangemaakt. `true` verwijdert de opt-outs die oma heeft geschreven. Antigravity, Cursor, pi, Command Code, ZCode en Hermes hebben geen opt-out in een configuratiebestand en worden niet gewijzigd.
 - `diagram` is buiten gebruik gesteld en wordt genegeerd: `archify` en `stack-diagram` worden nu rechtstreeks als upstream agent-skills opgelost, zonder eigen CLI-commando en zonder configuratiesectie. Zie [Diagramengine](/docs/guide/diagram-engine).
 - `video.hyperframes.check_interval_min` beperkt hoe vaak de per-run HyperFrames-toolchain op de nieuwste versies wordt gecontroleerd (`oma video compose`, `oma update`); de heygen-com/hyperframes-skills zijn installs via de skills-CLI.
 - `market` (`path|python|save_dir`) configureert de geïnstalleerde `last30days`-engine achter `oma market`; `managed|channel|check_interval_min` zijn verouderd en worden genegeerd. Zie [Market Research](/docs/guide/market-research).

@@ -52,7 +52,7 @@ OMA は 3 つの場所を使います。保守するプロジェクト文書は 
 
 install、update、link は、デフォルトで `.agents/results/`、`.agents/state/`、`docs/plans/` を Git から無視します。`docs/decisions/` はそのデフォルトの無視の外です。チームがバージョン管理すべき契約や作業計画を採用するときは、プロジェクトの `.gitignore` を確認してください。
 
-## 既存プロジェクトを移行する
+## 既存プロジェクトを移行する {#migrate-an-existing-project}
 
 最初に移行をプレビューします。
 

@@ -406,13 +406,13 @@ oma image <subcommand> [...]
 | フラグ | 短縮形 | 説明 | デフォルト |
 |:-----|:------|:-----------|:--------|
 | `--vendor <name>` | | `auto` \| `codex` \| `antigravity` \| `pollinations` \| `all`。`auto` は最初に使えるベンダーを使い、`all` はすべてのベンダーを比較します。 | `image.default_vendor`、未設定なら `auto` |
-| `--size <size>` | | 両辺が 16 の倍数で 16〜3840、アスペクト比が 1:3〜3:1 の `WxH`、または `auto`。 | ベンダーのデフォルト |
-| `--quality <level>` | | `low` \| `medium` \| `high` \| `auto`。 | ベンダーのデフォルト |
+| `--size <size>` | | 両辺が 16 の倍数で 16〜3840、アスペクト比が 1:3〜3:1 の `WxH`、または `auto`。 | `image.default_size`、未設定なら `1024x1024` |
+| `--quality <level>` | | `low` \| `medium` \| `high` \| `auto`。 | `image.default_quality`、未設定なら `auto` |
 | `--count <n>` | `-n` | 画像数（1〜5）。 | `1` |
 | `--output-dir <dir>` | | 出力ディレクトリ。`--allow-external-output` を付けない限り `$PWD` 内である必要があります。 | `.agents/results/images/{timestamp}/` |
 | `--allow-external-output` | | `$PWD` 外の `--output-dir` を許可します。 | `false` |
 | `--model <name>` | | `pollinations` ベンダーのモデル。`codex` と `antigravity` は自分でモデルを選びます。 | `flux` |
-| `--timeout <duration>` | | 画像ごとのタイムアウト（期間値）。 | ベンダーのデフォルト |
+| `--timeout <duration>` | | 画像ごとのタイムアウト（期間値）。 | `image.default_timeout_sec`、未設定なら `180` |
 | `--reference <path>` | `-r` | スタイルまたは被写体を移す参照画像。繰り返し（`-r a.png -r b.png`）またはカンマ区切りで指定できます。サイズ（≤5MB）、形式（マジックバイトで PNG/JPEG/GIF/WebP を検証）、数を確認します。`codex` は最大 5 枚、`antigravity` は最大 3 枚です。これを超える場合や `pollinations` で指定した場合は終了コード 4 で拒否されます。 | |
 | `--yes` | `-y` | コスト確認プロンプトを省略します。 | `false` |
 | `--no-prompt-in-manifest` | | `manifest.json` にプロンプト本文を保存せず、SHA256 を保存します。 | `false` |

@@ -163,7 +163,7 @@ agent plugin marketplace update <nameOrUrl>
 
 2026年11月5日、コミット済みの Cursor マニフェストにある 2 つのスキルディレクトリ、エージェントディレクトリ、ルールディレクトリ、MCP ファイル、ロゴは、すべてリポジトリ内で解決しました。CLI のヘルプは、ローカルのプラグインディレクトリを読み込めることを確認しました。アカウントのマーケットプレイス登録と、ライブのモデルセッションは実行していません。
 
-## Claude 互換のプラグインホスト
+## Claude 互換のプラグインホスト {#claude-compatible-plugin-hosts}
 
 Antigravity CLI、Grok Build CLI、ZCode、Kimi Code は、Claude Code の `.claude-plugin/plugin.json` から形が派生したプラグインマニフェストを読みます。`oma emit` は `.agents/` の信頼できるソースから、ホストごとにネイティブなマニフェストを 1 つ生成します。このリポジトリの git クローンが、Grok、ZCode、Kimi のインストール可能なパッケージです。Antigravity のツリーは生成物です（`oma emit --target antigravity-plugin`、またはリリース資産の `oma-antigravity-plugin.tar.gz`）。バリデーターがリポジトリルートを拒否するためです。
 

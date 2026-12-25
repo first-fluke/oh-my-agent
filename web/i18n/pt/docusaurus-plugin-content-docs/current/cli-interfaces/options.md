@@ -415,13 +415,13 @@ O formato de saída é controlado por cada subcomando via `--output <text|json>`
 | Opção | Curto | Descrição | Valor padrão |
 |:-----|:------|:-----------|:--------|
 | `--vendor <name>` | | `auto` \| `codex` \| `antigravity` \| `pollinations` \| `all`. `auto` usa o primeiro vendor pronto; `all` compara todos. | `image.default_vendor` ou, na falta dele, `auto` |
-| `--size <size>` | | `WxH` com as duas bordas divisíveis por 16, de 16 a 3840, proporção de 1:3 a 3:1, ou `auto`. | valor padrão do vendor |
-| `--quality <level>` | | `low` \| `medium` \| `high` \| `auto`. | valor padrão do vendor |
+| `--size <size>` | | `WxH` com as duas bordas divisíveis por 16, de 16 a 3840, proporção de 1:3 a 3:1, ou `auto`. | `image.default_size` ou, na falta dele, `1024x1024` |
+| `--quality <level>` | | `low` \| `medium` \| `high` \| `auto`. | `image.default_quality` ou, na falta dele, `auto` |
 | `--count <n>` | `-n` | Número de imagens, de 1 a 5. | `1` |
 | `--output-dir <dir>` | | Diretório de saída. Deve ficar dentro de `$PWD`, exceto se `--allow-external-output` estiver definido. | `.agents/results/images/{timestamp}/` |
 | `--allow-external-output` | | Autoriza os caminhos `--output-dir` fora de `$PWD`. | `false` |
 | `--model <name>` | | Modelo do vendor `pollinations`; `codex` e `antigravity` escolhem o próprio modelo. | `flux` |
-| `--timeout <duration>` | | Tempo limite por imagem, expresso como duração. | valor padrão do vendor |
+| `--timeout <duration>` | | Tempo limite por imagem, expresso como duração. | `image.default_timeout_sec` ou, na falta dele, `180` |
 | `--reference <path>` | `-r` | Imagem de referência para transferência de estilo/tema. Repetível (`-r a.png -r b.png`) ou separada por vírgulas. Validada quanto ao tamanho (≤5 MB), ao formato (PNG/JPEG/GIF/WebP via magic bytes) e à quantidade: `codex` aceita até 5 e `antigravity` até 3. Mais do que isso, ou qualquer uma em `pollinations`, é recusado com o código de saída 4. | |
 | `--yes` | `-y` | Ignora o prompt de confirmação do custo. | `false` |
 | `--no-prompt-in-manifest` | | Armazena o SHA256 do prompt em vez do texto bruto em `manifest.json`. | `false` |

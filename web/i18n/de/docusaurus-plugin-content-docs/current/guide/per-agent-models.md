@@ -149,7 +149,7 @@ Das Free-Preset konfiguriert die Agenteninferenz. Es ändert nicht die Embedding
 
 Upstream-Referenzen: [Client-Einrichtung](https://github.com/tashfeenahmed/freellmapi/blob/main/docs/en/clients/01-agent-clients.md), [API- und Embedding-Familien](https://github.com/tashfeenahmed/freellmapi/blob/main/docs/en/api/01-rest-api.md).
 
-## Benutzerdefinierte LLM-Provider
+## Benutzerdefinierte LLM-Provider {#custom-llm-providers}
 
 `free` ist ein Anwendungsfall eines allgemeinen Mechanismus: Jeder OpenAI- oder Anthropic-kompatible Endpunkt kann unter `providers:` deklariert werden, um gestartete Agenten darüber zu routen. Der Schlüssel ist der Providername; der Wert enthält niemals ein Geheimnis.
 

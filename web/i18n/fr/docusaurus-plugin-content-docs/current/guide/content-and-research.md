@@ -24,6 +24,7 @@ Ce guide achemine les travaux documentaires, audio, de recherche, multimédias e
 | Poster de stack technique avec logos des fournisseurs | `/architecture` (route stack) | Python 3.9+, réseau pour les logos | Bloc Mermaid, plus `.stack.html` issu de la compétence amont stack-diagram | [Moteur de diagrammes](./diagram-engine.md#stack-posters-stack-diagram) |
 | Étude de marché communautaire | compétence `oma-market`, `oma market` | Python 3.12+ | Un brief sous `.agents/results/market/` | [Étude de marché](./market-research.md) |
 | Résumer des conversations d’agents | `/recap`, `oma recap` | aucun | JSON de récapitulatif depuis le CLI ; récapitulatif Markdown daté depuis `/recap` | [ci-dessous](#recap-agent-conversations) |
+| Réviser des textes produit | `/unslop` | compétence `oma-unslop` | Constats ou texte révisé | [Révision des textes](../core-concepts/workflows.md#unslop) |
 | Traduire ou réviser une prose localisée | compétence `oma-translation` | aucun | Texte dans la langue cible ou revue fondée sur les preuves | [ci-dessous](#translate-or-review-localized-content) |
 | Rédiger ou auditer une prose académique | compétence `oma-academic-writing` | aucun | Brouillon, révision ou rapport de conformité avec une Claim-Evidence Map | [ci-dessous](#draft-or-audit-academic-writing) |
 

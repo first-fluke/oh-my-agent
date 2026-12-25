@@ -47,8 +47,9 @@ oma doctor --profile
 | `translation_voice` | `formal`, `balanced`, `interpreter` | `balanced` в поставляемом шаблоне | Выбор голоса для `oma-translation`. |
 | `date_format` | `ISO`, `US`, `EU` | `ISO` в поставляемом шаблоне; отсутствие ключа не задаёт явное переопределение | Предпочтительный формат даты. |
 | `timezone` | имя IANA | системный часовой пояс | Даты, используемые расписаниями и отчётами. |
-| `auto_update_cli` | boolean | `true` | Фоновые проверки версии CLI; для отказа задайте `false`. |
+| `auto_update_cli` | boolean | `true` | Фоновые обновления CLI: в конце `oma update` и из `oma hook`, когда assets проекта новее, чем CLI (только CLI, не чаще раза в шесть часов); для отказа задайте `false`. |
 | `telemetry` | boolean | `false` | Включение телеметрии вендора, используемое при install, update и синхронизации link. |
+| `vendor_auto_update` | boolean | не задано | Один переключатель самообновления всех выбранных CLI вендоров: `false` записывает отказ от обновлений каждого вендора, `true` убирает отказы, записанные OMA, а без этого ключа настройки обновления вендоров не меняются. Ключи для каждого вендора приведены в [примечаниях](/docs/guide/oma-config-semantics#notes). |
 | `model_preset` | непустой string | `auto` в новых шаблонах | `auto`, встроенный preset моделей или ключ `providers.<name>`. `OMA_MODEL_PRESET` переопределяет его для одного процесса. |
 | `free` | `base_url`, `api_key_env`, `model` | не задано | Устаревшее написание `providers.free` (там `model` — это `default_model`); всё ещё читается, и `oma update` переносит его. |
 | `providers` | `docs`, `web`, `code_intelligence`, `code_intelligence_guard`, `semantic_memory`; разделы учётных данных `brave`, `exa`, `honcho`; любой другой `<name>` → объект LLM-провайдера | `context7`, `native`, `serena`, `block`, `agentmemory`; без учётных данных и LLM-провайдеров | Выбор провайдеров документации, поиска, code intelligence и semantic memory, хранение ссылок на их учётные данные и объявление LLM endpoint, через которые можно направлять агентов. См. [Провайдеры](#providers). |
@@ -233,6 +234,7 @@ vendors:
 | `prompt_flag` | string или `none`/`null` для отключения | Flag, связанный с prompt; при отключении используется positional prompt. |
 | `auto_approve_flag` | string | Flag vendor для обхода запроса разрешения в writable run. В read-only mode подавляется. |
 | `read_only_flag` | string | Flag vendor для read-only. Если отсутствует, builder использует vendor-specific fallback или выдаёт предупреждение. |
+| `edit_only_flag` | string | Flag vendor, который разрешает только правки файлов; его использует `--edit-only`. Если отсутствует, builder использует встроенный режим, а vendor без такого режима отказывается запускаться. Flag, разрешающий все инструменты, отклоняется. |
 | `output_format_flag` | string | Flag для выбора machine-readable output. |
 | `output_format` | string | Значение, передаваемое вместе с `output_format_flag`. |
 | `model_flag` | string | Flag, передаваемый вместе с `default_model`. |

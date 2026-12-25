@@ -416,7 +416,7 @@ Umiejętność `security-audit` od Cloudflare to opcjonalny silnik, używany w j
 
 **Kroki:**
 1. **Rozstrzygnij brief i tryb:** wybierz `shorts` (9:16), `explainer` (16:9) albo `demo` (nagranie ekranu wykonane przez człowieka i dostarczone przez `--capture`); zastosuj domyślne wartości trybu, które można nadpisać flagami.
-2. **Skomponuj skrypt:** wygeneruj sceny i narrację (LLM, gdy istnieje klucz, w przeciwnym razie deterministyczny zarys z briefu).
+2. **Skomponuj skrypt:** Agent pisze sceny i narrację i przekazuje je przez `--script <path>`. Bez tego pliku CLI tworzy deterministyczny zarys z briefu. CLI nie wywołuje żadnego LLM.
 3. **Zsyntetyzuj zasoby:** narracja przez `oma-voice`, wizualia domyślnie przez `oma-image`, dopasowanie napisów bez klucza, a dla `demo` wczytane nagranie wykonane przez człowieka. Klatka `oma-slide` jest używana tylko dla sceny, której `visual.ref` wskazuje istniejący katalog talii; wizualia stock (Pexels) są dostępne przez `--visual stock`, gdy ustawiony jest ich klucz. `--source web --url` dodaje wyłącznie kontekst URL; CLI nie otwiera ani nie nagrywa przeglądarki. Każdy dostawca przechodzi do deterministycznego fallbacku.
 4. **Zbuduj render-spec:** zapisz `render-spec.json` (granicę determinizmu) i zasoby w katalogu uruchomienia.
 5. **Renderuj:** uruchom zarządzany projekt HyperFrames (albo MoneyPrinterTurbo) jako podproces. Zwykły błąd kompozytora lub toolchainu kończy przebieg niepowodzeniem; deterministyczny placeholder jest dostępny wyłącznie przez jawny tryb mock/test (`OMA_VIDEO_MOCK=1`). Przebieg `demo` wymaga `--polish`, aby przepuścić nagranie przez kompozycję `Demo`, w której dane osobowe są maskowane; bez tej opcji wynikowy plik MP4 to surowe, niezamaskowane nagranie.

@@ -406,13 +406,13 @@ Das Ausgabeformat wird pro Unterbefehl über `--output <text|json>` gesteuert.
 | Flag | Kurz | Beschreibung | Standard |
 |:-----|:------|:-----------|:--------|
 | `--vendor <name>` | | `auto` \| `codex` \| `antigravity` \| `pollinations` \| `all`. `auto` verwendet den ersten bereiten Vendor, `all` vergleicht alle. | `image.default_vendor`, sonst `auto` |
-| `--size <size>` | | `WxH`, wobei beide Kanten durch 16 teilbar und 16–3840 lang sein müssen, mit einem Seitenverhältnis von 1:3–3:1, oder `auto`. | Vendor-Standard |
-| `--quality <level>` | | `low` \| `medium` \| `high` \| `auto`. | Vendor-Standard |
+| `--size <size>` | | `WxH`, wobei beide Kanten durch 16 teilbar und 16–3840 lang sein müssen, mit einem Seitenverhältnis von 1:3–3:1, oder `auto`. | `image.default_size`, sonst `1024x1024` |
+| `--quality <level>` | | `low` \| `medium` \| `high` \| `auto`. | `image.default_quality`, sonst `auto` |
 | `--count <n>` | `-n` | Anzahl der Bilder, 1..5. | `1` |
 | `--output-dir <dir>` | | Ausgabeverzeichnis. Muss innerhalb von `$PWD` liegen, sofern nicht `--allow-external-output` gesetzt ist. | `.agents/results/images/{timestamp}/` |
 | `--allow-external-output` | | Erlaubt Pfade von `--output-dir` außerhalb von `$PWD`. | `false` |
 | `--model <name>` | | Modell des Vendors `pollinations`; `codex` und `antigravity` wählen ihr Modell selbst. | `flux` |
-| `--timeout <duration>` | | Zeitüberschreitung pro Bild als Duration-Wert. | Vendor-Standard |
+| `--timeout <duration>` | | Zeitüberschreitung pro Bild als Duration-Wert. | `image.default_timeout_sec`, sonst `180` |
 | `--reference <path>` | `-r` | Referenzbild zur Übernahme von Stil oder Motiv. Wiederholbar (`-r a.png -r b.png`) oder durch Kommas getrennt. Validierung: Größe (≤5MB), Format (PNG/JPEG/GIF/WebP anhand der Magic Bytes) und Anzahl: `codex` nimmt bis zu 5, `antigravity` bis zu 3. Mehr, oder überhaupt eines bei `pollinations`, wird mit Exit 4 abgelehnt. | |
 | `--yes` | `-y` | Überspringt die Kostenbestätigung. | `false` |
 | `--no-prompt-in-manifest` | | Speichert den SHA256-Hash des Prompts statt des Klartexts in `manifest.json`. | `false` |

@@ -24,6 +24,7 @@ Wählen Sie nach dem benötigten Artefakt und verwenden Sie dann den kleinsten B
 | Tech-Stack-Poster mit Vendor-Logos | `/architecture` (Stack-Route) | Python 3.9+, Netzwerk für Logos | Mermaid-Block, plus `.stack.html` aus dem Upstream-Skill stack-diagram | [Diagramm-Engine](./diagram-engine.md#stack-posters-stack-diagram) |
 | Marktforschung in Communitys | Skill `oma-market`, `oma market` | Python 3.12+ | Ein Briefing unter `.agents/results/market/` | [Marktforschung](./market-research.md) |
 | Agentengespräche zusammenfassen | `/recap`, `oma recap` | keine | Recap-JSON aus der CLI; ein datierter Markdown-Recap aus `/recap` | [unten](#recap-agent-conversations) |
+| Produkttexte prüfen oder überarbeiten | `/unslop` | Skill `oma-unslop` | Befunde oder überarbeiteter Text | [Textprüfung](../core-concepts/workflows.md#unslop) |
 | Lokalisierte Prosa übersetzen oder prüfen | Skill `oma-translation` | keine | Zielsprachentext oder evidenzbasierte Prüfung | [unten](#translate-or-review-localized-content) |
 | Akademische Prosa entwerfen oder prüfen | Skill `oma-academic-writing` | keine | Entwurf, Überarbeitung oder Compliance-Bericht mit Claim-Evidence-Map | [unten](#draft-or-audit-academic-writing) |
 

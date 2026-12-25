@@ -52,7 +52,7 @@ Wenn strukturierte Ausführungsbelege die ursprüngliche Datei oder ihren Hash f
 
 Install, Update und Link ignorieren `.agents/results/`, `.agents/state/` und `docs/plans/` in Git standardmäßig. `docs/decisions/` liegt außerhalb dieser Standard-Ignorierung. Prüfen Sie die `.gitignore` des Projekts, wenn Sie einen Vertrag oder Arbeitsplan übernehmen, den das Team versionieren soll.
 
-## Ein bestehendes Projekt migrieren
+## Ein bestehendes Projekt migrieren {#migrate-an-existing-project}
 
 Sehen Sie sich die Migration zuerst in der Vorschau an:
 

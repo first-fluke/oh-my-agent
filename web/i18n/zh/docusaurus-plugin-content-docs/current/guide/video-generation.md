@@ -253,8 +253,8 @@ oma video doctor --install-strudel     # Strudel music renderer for --music (ins
 | `--capture` 被拒绝（退出码 4） | 文件不存在、位于项目目录之外，或不是 `.mp4` / `.mov` / `.webm` / `.mkv`。将录制文件复制到项目内，例如 `./captures/demo.mp4`。 |
 | 运行在成本上限处停止（退出码 1） | 累计预估达到了 `--max-usd`。使用 `-y` 或更高的 `--max-usd` 重新运行。 |
 | `--out path "…" is outside $PWD. Use --allow-external-out to override.`（退出码 1） | `--output-dir` 指向项目之外。使用 `--allow-external-output` 重新运行（消息中仍显示旧的标志名），或选择项目内的目录。 |
-| `oma video doctor` 将 `oma-image` 列为缺失 | 如果详情显示 `Removed option --format. Use --output.`，说明就绪探测本身失败了，与你的供应商无关；请直接用 `oma image doctor` 检查。否则就是没有可用的图像供应商，视觉素材会回退为占位内容：运行 `oma image doctor` 并设置一个供应商。 |
-| 首次运行渲染很慢 | HyperFrames 浏览器或 MPT 检出目录正在首次配置，后续运行会复用缓存。 |
+| `oma video doctor` 将 `oma-image` 列为缺失 | 没有可用的图像供应商，视觉素材会回退为占位内容：运行 `oma image doctor` 并设置一个供应商。 |
+| 首次运行渲染很慢 | HyperFrames 工具链及其浏览器只需配置一次，后续运行会复用缓存。`--compositor mpt` 不会在渲染过程中获取 MoneyPrinterTurbo：渲染会停止，并提示运行 `oma video doctor --install-mpt`。 |
 
 <!-- oma-docs:ignore-end -->
 

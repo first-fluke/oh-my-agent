@@ -47,8 +47,9 @@ Las siguientes claves las lee el esquema del runtime actual o los consumidores i
 | `translation_voice` | `formal`, `balanced`, `interpreter` | `balanced` en la plantilla incluida | Selección de voz para `oma-translation`. |
 | `date_format` | `ISO`, `US`, `EU` | `ISO` en la plantilla; omitirla no añade una sobrescritura explícita | Preferencia de formato de fecha. |
 | `timezone` | nombre IANA | zona horaria del sistema | Fechas usadas por programaciones e informes. |
-| `auto_update_cli` | boolean | `true` | Comprobaciones del CLI en segundo plano; desactívalas con `false`. |
+| `auto_update_cli` | boolean | `true` | Actualizaciones de la CLI en segundo plano: al final de `oma update` y desde `oma hook` cuando los recursos del proyecto son más nuevos que la CLI (solo la CLI, como máximo cada seis horas); desactívalas con `false`. |
 | `telemetry` | boolean | `false` | Activación opt-in de la telemetría del proveedor usada por la reconciliación de install, update y link. |
+| `vendor_auto_update` | boolean | sin definir | Un solo interruptor para la actualización automática de todas las CLIs de proveedores seleccionadas: `false` escribe la exclusión de cada proveedor, `true` quita las exclusiones que escribió OMA y, sin la clave, los ajustes de actualización de los proveedores no se tocan. Consulta en [las notas](/docs/guide/oma-config-semantics#notes) las claves de cada proveedor. |
 | `model_preset` | string no vacío | `auto` en las plantillas nuevas | `auto`, un preset de modelos integrado o una clave `providers.<name>`. `OMA_MODEL_PRESET` lo sobrescribe para un proceso. |
 | `free` | `base_url`, `api_key_env`, `model` | sin definir | Forma heredada de `providers.free` (allí `model` es `default_model`); se sigue leyendo, y `oma update` la traslada. |
 | `providers` | `docs`, `web`, `code_intelligence`, `code_intelligence_guard`, `semantic_memory`; secciones de credenciales `brave`, `exa`, `honcho`; cualquier otro `<name>` → objeto de proveedor LLM | `context7`, `native`, `serena`, `block`, `agentmemory`; sin credenciales ni proveedores LLM | Selecciona los proveedores de documentación, búsqueda, inteligencia de código y memoria semántica, guarda sus referencias de credenciales y declara endpoints LLM por los que se pueden enrutar los agentes. Consulta [Proveedores](#providers). |
@@ -233,6 +234,7 @@ El archivo gestionado `.agents/skills/oma-orchestration/config/cli-config.yaml` 
 | `prompt_flag` | string, o `none`/`null` para desactivar | Flag asociado al prompt; se usa un prompt posicional cuando está desactivado. |
 | `auto_approve_flag` | string | Flag del proveedor para omitir permisos en ejecuciones modificables. Se suprime en modo de solo lectura. |
 | `read_only_flag` | string | Flag de solo lectura del proveedor. Si falta, el generador usa el fallback específico del proveedor o muestra una advertencia. |
+| `edit_only_flag` | string | Flag del proveedor que aprueba las ediciones de archivos y nada más; la usa `--edit-only`. Si falta, el generador usa su modo integrado; un proveedor sin ese modo rechaza el arranque. Se rechaza una flag que apruebe todas las herramientas. |
 | `output_format_flag` | string | Flag que selecciona la salida legible por máquinas. |
 | `output_format` | string | Valor asociado a `output_format_flag`. |
 | `model_flag` | string | Flag asociado a `default_model`. |
