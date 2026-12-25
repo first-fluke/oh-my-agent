@@ -47,7 +47,7 @@ it.each([
 ])("refuses %j", async (options, reason) => {
   expect(await checkDart({ project: ".", timeout: "5", ...options })).toBe(2);
   expect(console.error).toHaveBeenLastCalledWith(
-    `Serena Dart check incomplete: ${reason}`,
+    `Dart check incomplete: ${reason}`,
   );
   expect(checkDartPackage).not.toHaveBeenCalled();
 });
@@ -63,6 +63,6 @@ it("says why a check is incomplete", async () => {
   vi.mocked(checkDartPackage).mockRejectedValue(new Error("run pub get"));
   expect(await checkDart({ project: ".", timeout: "5" })).toBe(2);
   expect(console.error).toHaveBeenLastCalledWith(
-    "Serena Dart check incomplete: run pub get",
+    "Dart check incomplete: run pub get",
   );
 });

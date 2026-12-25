@@ -42,7 +42,7 @@ export async function checkDart(options: DartCheckOptions): Promise<number> {
     });
   } catch (error) {
     console.error(
-      `Serena Dart check incomplete: ${error instanceof Error ? error.message : error}`,
+      `Dart check incomplete: ${error instanceof Error ? error.message : error}`,
     );
     return 2;
   }

@@ -305,6 +305,98 @@ describe("what the user has set up", () => {
   });
 });
 
+describe("the project's files of hosts that are not selected", () => {
+  /** MiniMax has no file of its own. */
+  const SELECTED = ["minimax"];
+  let others: BrowserMcpTarget[];
+  beforeEach(() => {
+    others = [
+      ...browserMcpTargets(root, VENDORS, { home }).filter(
+        ({ path, vendor }) =>
+          vendor !== "hermes" && path !== join(root, ".agents/mcp.json"),
+      ),
+      {
+        path: join(root, ".gemini/settings.json"),
+        keys: ["mcpServers"],
+        format: "json",
+      },
+    ];
+  });
+  const fill = (serena: { command: string; args: string[] }) => {
+    for (const target of others) {
+      const doc = browserMcpDocument(target);
+      doc.set([...target.keys, "other"], OTHER);
+      doc.set([...target.keys, "serena"], nativeEntry(target, serena));
+      mkdirSync(dirname(target.path), { recursive: true });
+      writeFileSync(target.path, doc.result()?.content ?? "");
+    }
+  };
+  const names = () =>
+    others.map((target) =>
+      Object.keys(browserMcpDocument(target).get(target.keys) ?? {}).sort(),
+    );
+
+  // As in the files that serve all projects, whichever one is selected.
+  it.each(["oma-code", "gortex"])(
+    "hold oma-code where OMA's Serena was (%s)",
+    (provider) => {
+      fill({ command: OMA_SERENA.command, args: OMA_SERENA.args });
+      select(provider);
+
+      // A selection of no host at all lets nothing be written.
+      expect(sync([])).toEqual([]);
+      expect(sync(SELECTED).sort()).toEqual(others.map((o) => o.path).sort());
+
+      expect(names()).toEqual(others.map(() => ["oma-code", "other"]));
+      expect(sync(SELECTED)).toEqual([]);
+    },
+  );
+
+  it("get nothing in place of a Serena of the user's own, or of none", () => {
+    expect(sync(SELECTED)).toEqual([]);
+    expect(readdirSync(root).sort()).toEqual([".agents", "home"]);
+
+    fill(MY_SERENA);
+
+    expect(sync(SELECTED)).toEqual([]);
+  });
+
+  it("keep Gortex, and OMA still knows it when the host comes back", () => {
+    const path = write(".cursor/mcp.json", {
+      mcpServers: { serena: OMA_SERENA },
+    });
+    select("gortex");
+    sync(["cursor"]);
+    select("oma-code");
+
+    sync(["claude"]);
+    expect(Object.keys(read(path).mcpServers)).toEqual(["gortex"]);
+
+    sync(["claude", "cursor"]);
+    expect(Object.keys(read(path).mcpServers)).toEqual(["oma-code"]);
+  });
+
+  it.each(["oma-code", "gortex"])("hold up nothing if broken (%s)", (name) => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    mkdirSync(join(root, ".cursor"));
+    writeFileSync(join(root, ".cursor/mcp.json"), "{ broken");
+    select(name);
+
+    expect(sync(["claude"])).toContain(join(root, ".mcp.json"));
+
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
+  });
+
+  it("stay as they are in an installation for all projects", () => {
+    fill({ command: OMA_SERENA.command, args: OMA_SERENA.args });
+
+    sync(["claude"], { global: true });
+
+    expect(names()).toEqual(others.map(() => ["other", "serena"]));
+  });
+});
+
 it("writes nothing in a dry run", () => {
   select("gortex");
   expect(sync(["codex"], { dryRun: true }).length).toBeGreaterThan(0);

@@ -116,7 +116,7 @@ OMA's older versions kept their own records there: `.serena/memories/`, `.serena
 
 | What | At the update |
 |---|---|
-| OMA's own `serena` entries in the hosts' MCP files, and their permissions | Replaced, also in the project's `.agents/mcp.json`, in the user's files that serve every project and in the one of Antigravity's desktop app. An entry with one argument of the user's own stays. In a file that OMA does not know, the entry keeps its name and starts `oma-code` through `oma bridge`. |
+| OMA's own `serena` entries in the hosts' MCP files, and their permissions | Replaced, also in the project's `.agents/mcp.json`, in the user's files that serve every project, in the one of Antigravity's desktop app, and in the project's files of hosts that it does not select, because hosts read each other's files. An entry with one argument of the user's own stays. In a file that OMA does not know, the entry keeps its name and starts `oma-code` through `oma bridge`. |
 | Running servers, registry, locks, logs and stored handshakes in `$OMA_HOME/state/serena/` | Servers without a session ended, then removed |
 | `oma_*.py` and OMA's block in the package `serena-agent` | Removed |
 | Timers `dev.oma.serena-daemon-gc` and `dev.oma.serena-reaper`, with their systemd and Windows forms | Removed |

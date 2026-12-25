@@ -3,6 +3,7 @@ import {
   mkdtempSync,
   readFileSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -72,6 +73,40 @@ describe("migrateClaudeMdAgents (031)", () => {
     );
   });
 
+  it.each([
+    ["repeats AGENTS.md", "- a rule", "@AGENTS.md\n"],
+    ["differs from it", "- mine", "# Ours\n\n- mine\n\n@AGENTS.md\n"],
+  ])(
+    "lets Claude Code read each rule once where the rest %s",
+    (_, rule, expected) => {
+      writeFileSync(
+        join(root, "AGENTS.md"),
+        `# Ours\n\n${OMA_BLOCK}\n\n- a rule\n`,
+      );
+      writeFileSync(
+        claudeMd(),
+        `# Ours\n\n${OMA_BLOCK.replace("stuff", "older stuff")}\n\n${rule}\n`,
+      );
+
+      const migration = createClaudeMdAgentsMigration(() => "2.1.277");
+      expect(migration.up(root)).toHaveLength(1);
+      expect(readFileSync(claudeMd(), "utf-8")).toBe(expected);
+    },
+  );
+
+  // File symlinks need admin or Developer Mode on Windows.
+  it("leaves both alone where CLAUDE.md is a link to AGENTS.md", {
+    skip: process.platform === "win32",
+  }, () => {
+    const text = `# Ours\n\n${OMA_BLOCK}\n`;
+    writeFileSync(join(root, "AGENTS.md"), text);
+    symlinkSync("AGENTS.md", claudeMd());
+
+    const migration = createClaudeMdAgentsMigration(() => "2.1.277");
+    expect(migration.up(root)).toEqual([]);
+    expect(readFileSync(claudeMd(), "utf-8")).toBe(text);
+  });
+
   it("does not duplicate an existing @AGENTS.md import", () => {
     writeFileSync(claudeMd(), `@AGENTS.md\n\n${OMA_BLOCK}\n`);
     createClaudeMdAgentsMigration(() => "2.1.277").up(root);
@@ -93,12 +128,17 @@ describe("migrateClaudeMdAgents (031)", () => {
     expect(migration.up(root)).toEqual([]);
   });
 
-  it("respects the vendor gate", () => {
-    const original = `${OMA_BLOCK}\n`;
-    writeFileSync(claudeMd(), original);
-    const migration = createClaudeMdAgentsMigration(() => "2.1.277");
-    expect(migration.up(root, { vendors: ["codex"] })).toEqual([]);
-    expect(readFileSync(claudeMd(), "utf-8")).toBe(original);
-    expect(migration.up(root, { vendors: ["claude"] })).toHaveLength(1);
+  it("replaces the block also where nobody selected Claude Code, whatever its version", () => {
+    const detect = vi.fn(() => null);
+    const migration = createClaudeMdAgentsMigration(detect);
+    writeFileSync(claudeMd(), `# Mine\n\n${OMA_BLOCK}\n`);
+
+    expect(migration.up(root, { vendors: [] })).toEqual([]);
+    expect(migration.up(root, { vendors: ["claude"] })).toEqual([]);
+    expect(detect).toHaveBeenCalledOnce();
+
+    expect(migration.up(root, { vendors: ["codex"] })).toHaveLength(1);
+    expect(detect).toHaveBeenCalledOnce();
+    expect(readFileSync(claudeMd(), "utf-8")).toBe("# Mine\n\n@AGENTS.md\n");
   });
 });

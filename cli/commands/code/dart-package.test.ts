@@ -93,7 +93,7 @@ describe.skipIf(process.platform === "win32")("checkDartPackage", () => {
     expect(printed).toEqual([
       "apps/mobile/lib/cart.dart:3: undefined_identifier: Undefined name 'total'.",
       "apps/mobile/pubspec.yaml:1: diagnostic: No description.",
-      `Serena Dart: analysis complete, 2 issue(s); ${VERSION}`,
+      `Dart: analysis complete, 2 issue(s); ${VERSION}`,
     ]);
     expect(asked()).toMatchObject([
       {
@@ -127,7 +127,7 @@ describe.skipIf(process.platform === "win32")("checkDartPackage", () => {
 
     expect(await check()).toBe(0);
     expect(printed).toEqual([
-      `Serena Dart: analysis complete, 0 issue(s); ${VERSION}`,
+      `Dart: analysis complete, 0 issue(s); ${VERSION}`,
     ]);
   });
 
@@ -152,7 +152,7 @@ describe.skipIf(process.platform === "win32")("checkDartPackage", () => {
 
     expect(await check()).toBe(0);
     expect(printed).toEqual([
-      `Serena Dart: analysis complete, 0 issue(s); ${VERSION}`,
+      `Dart: analysis complete, 0 issue(s); ${VERSION}`,
     ]);
     expect(console.error).toHaveBeenCalledExactlyOnceWith(
       `${options}:3: note: this answer is without plugins: some_lints`,

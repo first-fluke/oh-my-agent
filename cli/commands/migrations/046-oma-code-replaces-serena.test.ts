@@ -33,7 +33,10 @@ vi.mock("node:os", async (importOriginal) => ({
 }));
 
 const CONFIG = ".agents/oma-config.yaml";
-const ALLOWED = { permissions: { allow: ["Bash(ls *)", "mcp__serena__*"] } };
+const allowed = (server: string) => ({
+  permissions: { allow: [`mcp__${server}__*`, "Bash(ls *)"] },
+});
+const ALLOWED = allowed("serena");
 const OMA_ENTRY = {
   command: "oma",
   args: ["bridge", "--context", "ide", "--project-from-cwd"],
@@ -148,37 +151,76 @@ describe("046-oma-code-replaces-serena", () => {
     expect(migrate()[0]).toMatch(/^oma-code replaces Serena/);
   });
 
-  it("takes back what Claude Code may do without asking", () => {
-    write(".mcp.json", { mcpServers: { serena: OMA_ENTRY } });
-    write(".claude/settings.json", ALLOWED);
-    write(".claude/settings.local.json", {
-      enabledMcpjsonServers: ["serena", "docs"],
-    });
+  // Command Code shares `.mcp.json`, so its entry moves without Claude Code.
+  it.each(["claude", "commandcode"] as const)(
+    "lets Claude Code do with oma-code what it did with Serena (%s)",
+    (vendor) => {
+      const run = () => migrateSerenaToOmaCode.up(root, { vendors: [vendor] });
+      write(".mcp.json", { mcpServers: { serena: OMA_ENTRY } });
+      write(".claude/settings.json", ALLOWED);
+      write(".claude/settings.local.json", {
+        enabledMcpjsonServers: ["serena", "docs", "oma-code"],
+      });
 
-    expect(migrate()).toHaveLength(2);
+      expect(run()).toHaveLength(2);
 
-    expect(JSON.parse(read(".claude/settings.json"))).toEqual({
-      permissions: { allow: ["Bash(ls *)"] },
-    });
-    expect(JSON.parse(read(".claude/settings.local.json"))).toEqual({
-      enabledMcpjsonServers: ["docs"],
-    });
-  });
+      expect(JSON.parse(read(".claude/settings.json"))).toEqual(
+        allowed("oma-code"),
+      );
+      expect(JSON.parse(read(".claude/settings.local.json"))).toEqual({
+        enabledMcpjsonServers: ["docs", "oma-code"],
+      });
+      expect(run()).toEqual([]);
+    },
+  );
 
   it.each([
     [
       "the user has a Serena of their own",
+      "project",
       { command: "my-serena" },
       ["claude"],
     ],
-    ["OMA may not write for Claude Code", OMA_ENTRY, ["codex"]],
-  ] as const)("keeps the permissions when %s", (_, serena, vendors) => {
+    ["no host is selected", "project", OMA_ENTRY, []],
+    [
+      "Claude Code is not selected for all projects",
+      "global",
+      OMA_ENTRY,
+      ["codex"],
+    ],
+  ] as const)("keeps the permissions when %s", (_, mode, serena, vendors) => {
+    state.mode = mode;
+    const folder = mode === "global" ? "home/" : "";
     write(".mcp.json", { mcpServers: { serena } });
-    write(".claude/settings.json", ALLOWED);
+    write(`${folder}.claude/settings.json`, ALLOWED);
 
     expect(migrateSerenaToOmaCode.up(root, { vendors })).toEqual([]);
-    expect(JSON.parse(read(".claude/settings.json"))).toEqual(ALLOWED);
+    expect(JSON.parse(read(`${folder}.claude/settings.json`))).toEqual(ALLOWED);
   });
+
+  it.each(["\n", "\r\n"])(
+    "takes OMA's part about Serena out of the page for the stack (%j)",
+    (end) => {
+      const page = ".agents/skills/oma-backend/stack/tech-stack.md";
+      const lines = (...parts: string[]) => [...parts, ""].join(end);
+      const shortcuts = [
+        "",
+        "## Serena MCP Shortcuts",
+        '- `find_symbol("create_todo")`: Locate existing function',
+        '- `get_symbols_overview("app/api")`: List all endpoints',
+        '- `find_referencing_symbols("User")`: Find all usages of a model',
+      ];
+      write(page, lines("# Stack", "- mine", ...shortcuts, "", "## More"));
+
+      expect(migrate()).toHaveLength(1);
+      expect(read(page)).toBe(lines("# Stack", "- mine", "", "## More"));
+
+      const extended = lines("# Stack", ...shortcuts, "- `my_tool`: mine");
+      write(page, extended);
+      expect(migrate()).toEqual([]);
+      expect(read(page)).toBe(extended);
+    },
+  );
 
   it("does not stop at a settings file that is broken", () => {
     write(CONFIG, "language: en\n");
@@ -198,7 +240,9 @@ describe("046-oma-code-replaces-serena", () => {
     write("home/.claude/settings.local.json", local);
 
     expect(migrate()).toHaveLength(1);
-    expect(read("home/.claude/settings.json")).not.toContain("serena");
+    expect(JSON.parse(read("home/.claude/settings.json"))).toEqual(
+      allowed("oma-code"),
+    );
     expect(read("home/.claude/settings.local.json")).toBe(local);
   });
 
@@ -218,7 +262,7 @@ describe("046-oma-code-replaces-serena", () => {
     write("work/settings.json", ALLOWED);
     write("work/.claude.json", { mcpServers: { serena: { command: "mine" } } });
     expect(migrate()).toEqual([
-      `${join("~", ".claude", "settings.json")} (removed the permission for Serena)`,
+      `${join("~", ".claude", "settings.json")} (oma-code in place of Serena)`,
     ]);
   });
 });
