@@ -338,6 +338,12 @@ fn references_behind_a_file_that_git_ignores() {
     each_alone(include_str!("../traps/ignored.txt"));
 }
 
+/// Where the compiler wants to read a file while it answers.
+#[test]
+fn references_with_a_file_that_is_wanted_late() {
+    check(include_str!("../traps/late.txt"), true);
+}
+
 /// Names that stay in their file, `#total`, and private members.
 #[test]
 fn references_inside_of_a_file() {

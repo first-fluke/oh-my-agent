@@ -30,7 +30,7 @@ use oma_code_core::{
     Refusal, Why, Word, name_at,
 };
 
-use crate::api::{Failure, Talk};
+use crate::api::{Failure, Talk, patiently};
 use crate::config::Configs;
 use crate::disk::{Disk, folder, join};
 use crate::doubt::{MOVED, can_change_places};
@@ -57,8 +57,12 @@ const MOST_FILES: usize = 60;
 /// # Errors
 /// The question is over.
 pub fn definition(context: &Context, places: &[Place]) -> Answer<Vec<Vec<Declaration>>> {
+    patiently(|talk| find(context, places, talk))
+}
+
+fn find(context: &Context, places: &[Place], talk: Talk) -> Answer<Vec<Vec<Declaration>>> {
     let (disk, texts) = (Disk::new(context), Texts::new(context));
-    let mut compiler = Compiler::start(context, &disk, Talk::InTurn)?;
+    let mut compiler = Compiler::start(context, &disk, talk)?;
     let own = Own::new(&disk);
     let configs = Configs::new(&disk, &own, compiler.is_exact());
     let ways = Ways::new(&disk, &own, &configs, &texts);

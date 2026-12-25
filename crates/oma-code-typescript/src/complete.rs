@@ -78,7 +78,7 @@ impl<'q> Complete<'q> {
             memory_mb: 8000,
             time: Duration::from_secs(3600),
         });
-        let mut compiler = Compiler::start(context, disk, Talk::InTurn).unwrap();
+        let mut compiler = Compiler::start(context, disk, Talk::OneByOne).unwrap();
         compiler.know(disk.files());
         compiler.open(configs).unwrap();
         let orders = compiler.programs().iter().map(|program| {

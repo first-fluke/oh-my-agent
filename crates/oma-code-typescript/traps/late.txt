@@ -1,0 +1,20 @@
+=== package.json
+{ "private": true, "workspaces": ["packages/*"], "dependencies": { "cart": "workspace:*" } }
+=== node_modules/cart -> ../packages/cart
+=== packages/cart/package.json
+{ "name": "cart", "types": "index.ts" }
+=== packages/cart/index.ts
+export interface Cart { total: number } // is:Cart/total
+export declare const cart: Cart;
+=== tsconfig.json
+{ "compilerOptions": { "strict": true, "module": "esnext", "moduleResolution": "bundler", "types": [] }, "include": ["src"] }
+=== src/made.ts
+export { cart } from "cart";
+=== src/uses.ts
+// What is given does not fit, and this file does not import the type that the message about it names. For that name the
+// compiler looks into the folder of the package, in the middle of its answers.
+import { cart } from "./made";
+declare function take<T>(price: { euros: T }): typeof cart;
+const made = { cart };
+export const first = take(made).total; // use:Cart/total
+export const second = take(made).total; // use:Cart/total
