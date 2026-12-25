@@ -4,6 +4,7 @@ import { join, resolve } from "node:path";
 import { AGENT_OUTPUT_DIRS } from "../../io/agent-output.js";
 import { covers } from "../../io/runtime-dispatch/codex-flags.js";
 import { loadOmaConfig } from "../../utils/config.js";
+import { hostFolder } from "../../utils/host-folder.js";
 import { readConfig, readProjectConfig } from "../../vendors/codex/plugins.js";
 
 export interface CodexReportsHint {
@@ -99,7 +100,7 @@ export function collectCodexReports(
   const used = Array.isArray(vendors)
     ? vendors.includes("codex")
     : existsSync(join(projectRoot, ".codex", "hooks.json"));
-  const codex = env.CODEX_HOME?.trim() || join(home, ".codex");
+  const codex = hostFolder("codex", { env, home }).read;
   if (!used || !existsSync(codex)) return null;
   const config = readConfig(join(codex, "config.toml"));
   const user = config as Settings;
