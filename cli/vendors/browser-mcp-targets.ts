@@ -228,5 +228,15 @@ export function browserMcpTargets(
     for (const target of targets[host]())
       result.push({ ...target, vendor: host });
   }
-  return [...new Map(result.map((target) => [target.path, target])).values()];
+  // Hosts can read one file: Claude Code and Command Code in a project, or
+  // two hosts whose folder variables name the same folder. The first target
+  // of a path stays, with the seed of whichever host has one.
+  const byPath = new Map<string, BrowserMcpTarget>();
+  for (const target of result) {
+    const first = byPath.get(target.path);
+    if (!first) byPath.set(target.path, target);
+    else if (!first.seed && target.seed)
+      byPath.set(target.path, { ...first, seed: target.seed });
+  }
+  return [...byPath.values()];
 }
