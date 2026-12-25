@@ -613,6 +613,13 @@ impl<'q> Graph<'q> {
         keys.iter().any(|key| modules.keys.contains(key))
     }
 
+    /// Does this import path lead to a file of the repository? A config can say so for the name of an installed
+    /// package, too.
+    pub fn is_known(&self, spec: &str, importer: &ProjectPath) -> bool {
+        let keys = self.keys(&Written::new(spec, importer));
+        keys.iter().any(|key| self.known.contains_key(key))
+    }
+
     /// Does one of these modules say with `declare module` what this import path means, or add to it?
     pub fn is_described(&self, spec: &str, importer: &ProjectPath, modules: &Modules) -> bool {
         let keys = self.keys(&Written::new(spec, importer));

@@ -296,6 +296,13 @@ fn references_in_a_repository() {
     check(include_str!("../traps/repository.txt"), false);
 }
 
+/// A file can pass on a module without a word of what is in it.
+#[test]
+fn references_behind_a_module_in_an_object() {
+    check(include_str!("../traps/passed.txt"), false);
+    each_alone(include_str!("../traps/passed.txt"));
+}
+
 /// Names that stay in their file, `#total`, and private members.
 #[test]
 fn references_inside_of_a_file() {
