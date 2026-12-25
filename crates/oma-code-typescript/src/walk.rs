@@ -33,7 +33,8 @@
 //! the compiler does not know a type, something has to be missing. When nothing is missing behind such a step, the
 //! walk says [`Lack::Unknown`] itself (`behind.rs`). So a way that it does not know costs time, and no answer is wrong.
 //!
-//! One thing is beyond the walk: what other files add to a module or to everything shows only in a whole project.
+//! One thing is beyond the walk: what other files add to a module or to everything. It says only the names of what
+//! they can add to, see [`Walk::declares`].
 
 mod behind;
 mod branch;
@@ -253,6 +254,10 @@ struct Seen {
     is_free: bool,
     is_own_type: bool,
     can_grow: bool,
+    /// The names of what is declared here, or comes in here from another module. Other files can add to that.
+    declares: Vec<String>,
+    /// `keyof Cart` is here: that takes everything that the cart has.
+    takes_all: bool,
     /// The compiler had to find out a type for it. So it depends on everything that stands behind the step
     /// from which the walk came here.
     is_typed: bool,
@@ -466,6 +471,19 @@ impl<'q> Walk<'q> {
             imports.chain(seen.tags.iter().filter(|_| with_packages))
         });
         self.ways.extend(project, imports)
+    }
+
+    /// The names of what is on the way. Another file can add to it, although nothing imports that file:
+    /// `declare module "./cart" { interface Cart { total: number } }`.
+    pub fn declares(&self) -> impl Iterator<Item = &str> {
+        let declares = self.looked().flat_map(|(_, seen)| &seen.declares);
+        declares.map(String::as_str)
+    }
+
+    /// Does something on the way depend on all that a type has? With `Cart extends { total: number } ? Full : Empty` and
+    /// `Omit<Shop, keyof Cart>` each file that adds to the cart can change what is found, although nothing is missing.
+    pub fn takes_all(&self) -> bool {
+        !self.branches.is_empty() || self.looked().any(|(_, seen)| seen.takes_all)
     }
 
     /// Global names that packages on the way use, and that nobody here declares.

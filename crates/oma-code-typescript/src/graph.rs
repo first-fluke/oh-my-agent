@@ -54,6 +54,8 @@ struct Seen {
     elements: bool,
     /// It declares something for files that do not import it.
     for_everyone: bool,
+    /// The names of what it declares then, see [`Graph::adding_to`].
+    declares: Vec<String>,
     /// It holds in its project without an import.
     ambient: bool,
 }
@@ -153,6 +155,10 @@ impl Seen {
             describes,
             named: sought.name.as_ref().is_some_and(|word| word.is_in(text)),
             elements: is_declared(&sought.elements, text),
+            declares: match for_everyone && !is_script(path.as_str()) {
+                true => declared(text),
+                false => Vec::new(),
+            },
             for_everyone,
             ambient: for_everyone || has_only_declarations(path.as_str()) || !tags.is_empty(),
         }
@@ -275,6 +281,8 @@ pub struct Graph<'q> {
     described: HashMap<ProjectPath, Vec<String>>,
     /// The files that say something about a package which is no part of the repository.
     adding: BTreeSet<ProjectPath>,
+    /// The files that speak for everyone, by the names of what they declare.
+    declared: HashMap<String, Vec<ProjectPath>>,
     /// Which files import what a key stands for, see [`keys_of`].
     importers: HashMap<String, Importers>,
     /// The same for a file, once somebody has asked for it.
@@ -343,6 +351,7 @@ impl<'q> Graph<'q> {
             patterns: BTreeSet::new(),
             described: HashMap::new(),
             adding: BTreeSet::new(),
+            declared: HashMap::new(),
             importers: HashMap::new(),
             near: RefCell::default(),
             others: BTreeMap::new(),
@@ -428,6 +437,10 @@ impl<'q> Graph<'q> {
                 }
             }
             graph.imports.push(imports);
+            for name in seen.declares {
+                let files = graph.declared.entry(name).or_default();
+                files.push(path.clone());
+            }
             if seen.for_everyone {
                 graph.for_everyone.insert(path.clone());
             }
@@ -787,6 +800,12 @@ impl<'q> Graph<'q> {
     /// Does the repository say anywhere which elements like `<div>` there are?
     pub fn has_elements(&self) -> bool {
         self.has_elements
+    }
+
+    /// The files that speak for everyone and declare something with this name. Where another file has the same, they
+    /// can add to it, as with `declare module "./cart" { interface Cart { total: number } }`.
+    pub fn adding_to(&self, name: &str) -> &[ProjectPath] {
+        self.declared.get(name).map_or(&[], Vec::as_slice)
     }
 
     /// Does this file declare something for files that do not import it?
@@ -1183,9 +1202,60 @@ fn is_declared(name: &Word, text: &str) -> bool {
     })
 }
 
+/// The names of all that a text declares and that several files can declare together: interfaces, classes, lists of
+/// constants, namespaces, and forms of a function. A word in a comment can be too many.
+fn declared(text: &str) -> Vec<String> {
+    let words = [
+        "interface",
+        "class",
+        "enum",
+        "namespace",
+        "module",
+        "function",
+    ];
+    let mut names = BTreeSet::new();
+    for word in words {
+        for at in Word::new(word, Language::TypeScript).places(text) {
+            let at = at + word.len();
+            let mut read = Reader { text, at };
+            while let Token::Word(name) = read.token() {
+                names.insert(name);
+                // `namespace Shop.Parts {}`
+                if read.token() != Token::Sign('.') {
+                    break;
+                }
+            }
+        }
+    }
+    names.into_iter().map(str::to_owned).collect()
+}
+
+/// The paths in `declare module "./cart"`: the modules that a file describes, or to which it adds something.
+pub fn modules_in(text: &str) -> impl Iterator<Item = &str> {
+    let modules = quoted(text).filter(|(_, front)| *front == Front::Module);
+    modules.map(|(path, _)| path)
+}
+
+/// A file that speaks for everyone, and the names of what it declares, see [`Graph::adding_to`].
+pub type Speaking = (ProjectPath, Vec<String>);
+
+/// All of these, for a question that needs no graph. JavaScript has no words for it.
+///
+/// # Errors
+/// The question is over.
+pub fn speaking(context: &Context) -> Result<Vec<Speaking>, Refusal> {
+    let found = context.scan(Language::TypeScript, |path, text| {
+        let (path, text) = (path.as_str(), text.as_str());
+        (!is_script(path) && speaks_for_everyone(path, text)).then(|| declared(text))
+    })?;
+    Ok(parts(found).0)
+}
+
 /// With `declare global`, `declare module "name"`, a name for the whole module, or because it is no module.
 pub fn speaks_for_everyone(path: &str, text: &str) -> bool {
-    quoted(text).any(|(_, front)| front == Front::Module) || is_for_everyone(path, text)
+    // Hardly any file has this word, and to look behind all quotation marks takes longer.
+    let has_word = Word::new("module", Language::TypeScript).is_in(text);
+    has_word && modules_in(text).next().is_some() || is_for_everyone(path, text)
 }
 
 /// The same for a file that describes no module.
@@ -1215,8 +1285,7 @@ pub fn is_script(path: &str) -> bool {
 /// The import paths of which a file says with `declare module "name"` what they mean. Each can have a `*`. In a
 /// module that only adds to what is known already.
 pub fn described(path: &str, text: &str) -> Vec<String> {
-    let modules = quoted(text).filter(|(_, front)| *front == Front::Module);
-    let modules: Vec<_> = modules.map(|(name, _)| name.to_owned()).collect();
+    let modules: Vec<_> = modules_in(text).map(str::to_owned).collect();
     match modules.is_empty() || is_module(path, text) {
         true => Vec::new(),
         false => modules,
@@ -1950,6 +2019,56 @@ mod tests {
         ] {
             assert_eq!(fits(name, spec), expected, "{name} {spec}");
         }
+    }
+
+    #[test]
+    fn what_several_files_can_declare() {
+        for (text, expected) in [
+            ("interface A<T> {}\nexport default class B {}", "A B"),
+            ("abstract class C {} const enum D {}", "C D"),
+            ("declare module './e' { function f(): void }", "f"),
+            (
+                "declare global { namespace G.H { interface I {} } }",
+                "G H I",
+            ),
+            ("declare module J { }\nmodule /* k */ K { }", "J K"),
+            // Two files cannot say anything together about one of these.
+            ("type L = 1; const m = class {}; let n = { class: 1 }", ""),
+        ] {
+            assert_eq!(declared(text).join(" "), expected, "{text}");
+        }
+        let text = "import './a'; declare module './b' {} declare module \"c\";";
+        assert_eq!(modules_in(text).collect::<Vec<_>>(), ["./b", "c"]);
+    }
+
+    #[test]
+    fn files_that_add_to_a_type() {
+        let project = Project::new(&[
+            ("cart.ts", "export interface Cart {}"),
+            (
+                "more.ts",
+                "import './cart'; declare module './cart' { interface Cart { total: 1 } }",
+            ),
+            ("shop.d.ts", "interface Cart {}\ninterface Shop {}"),
+            ("old.js", "class Cart {}"),
+            ("page.vue", "<script>class Cart {}</script>"),
+        ]);
+        with_graph(&project, "", |graph| {
+            let files = ["more.ts", "shop.d.ts"].map(path);
+            assert_eq!(graph.adding_to("Cart"), files);
+            assert_eq!(graph.adding_to("Shop"), &files[1..]);
+            assert_eq!(graph.adding_to("total"), []);
+        });
+        let speaking = speaking(&project.context()).unwrap();
+        let speaking: Vec<_> = speaking
+            .iter()
+            .map(|(file, names)| (file.as_str(), names.join(" ")))
+            .collect();
+        let expected = [("more.ts", "Cart"), ("shop.d.ts", "Cart Shop")];
+        assert_eq!(
+            speaking,
+            expected.map(|(file, names)| (file, names.to_owned()))
+        );
     }
 
     #[test]

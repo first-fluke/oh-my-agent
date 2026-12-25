@@ -232,12 +232,16 @@ Where Python can take one module or another, every place that depends on it is n
 
 ## What an answer does not promise
 
-An answer names nearly everything that it does not know. Three things it leaves out without a word, because to look
-for them would cost more than the rest of the answer:
+An answer names nearly everything that it does not know. Four things it leaves out without a word. To look for most
+of them would cost more than the rest of the answer:
 
-- `definition` in TypeScript: more declarations of the same name in other files. A file can add to a type of another
-  one with `declare module "./cart" { interface Cart { … } }`. When the place already leads to a declaration, nobody
-  looks for these.
+- `definition` in TypeScript: what other files add to a type with `declare module "./cart" { interface Cart { … } }`,
+  when the place leads to a declaration without them. They are looked for only when a type on the way asks for all that
+  the cart has, as in `Cart extends { total: number } ? Full : Empty`. So the answer for `Cart` itself has only the
+  declaration in `./cart`, and one more form of a function, or a member that hides the one of a base, does not count.
+- `definition` and `references` in TypeScript: what an installed package adds to a type of another package, and what a
+  file adds to a module as a whole. Such a type can choose something else because of it, and then a member behind it
+  belongs to another type.
 - `references` in TypeScript: what a name means in a second project. When several projects have the same file, the one
   whose config is nearest to it says what the names in it mean.
 - `diagnostics` in TypeScript: packages that change a type for the whole project, when only other packages import

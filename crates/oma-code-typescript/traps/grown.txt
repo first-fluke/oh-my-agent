@@ -1,0 +1,38 @@
+=== tsconfig.json
+{ "compilerOptions": { "strict": true, "module": "esnext", "moduleResolution": "bundler", "target": "es2022", "types": [] }, "include": ["src"] }
+=== src/form/kinds.ts
+export interface Load { (key: string): Plain }
+export interface Plain { total: number; } // is:form/Plain/total
+export interface Rich { total: number; } // is:form/Rich/total
+=== src/form/loader.ts
+import type { Load } from "./kinds";
+export declare const load: Load;
+=== src/form/more.ts
+import type { Rich } from "./kinds";
+declare module "./kinds" { interface Load { (key: "rich"): Rich } }
+=== src/form/page.ts
+import { load } from "./loader";
+export const byForm = load("rich").total; // use:form/Rich/total other:form/Plain/total
+=== src/hidden/shelf.ts
+export interface Base { total: number; } // is:hidden/Base/total
+export interface Drawer extends Base { size: number }
+export declare const drawer: Drawer;
+=== src/hidden/more.d.ts
+export {};
+declare module "./shelf" { interface Drawer { total: 1 } } // is:hidden/Drawer/total
+=== src/hidden/page.ts
+import { drawer } from "./shelf";
+export const hidden = drawer.total; // use:hidden/Drawer/total other:hidden/Base/total
+=== src/method/store.ts
+export interface Plain { total: number; } // is:method/Plain/total
+export interface Store { load(key: string): Plain }
+export declare const store: Store;
+=== src/method/rich.ts
+export interface Rich { total: number; } // is:method/Rich/total
+=== src/method/more.ts
+import type { Rich } from "./rich";
+declare module "./store" { interface Store { load(key: "rich"): Rich } }
+=== src/method/page.ts
+import { store } from "./store";
+export const rich = store.load("rich").total; // use:method/Rich/total other:method/Plain/total
+export const plain = store.load("plain").total; // use:method/Plain/total other:method/Rich/total

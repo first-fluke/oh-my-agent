@@ -147,6 +147,12 @@ fn everywhere_with_a_guess() {
     each_alone(include_str!("../../traps/indexed.txt"));
 }
 
+#[test]
+fn everywhere_with_a_type_that_grows() {
+    check(include_str!("../../traps/switched.txt"));
+    each_alone(include_str!("../../traps/switched.txt"));
+}
+
 /// Asks for each marked use alone. The server has to say exactly what the marks say. It cannot do so where only the
 /// engine finds the declaration.
 fn each_alone(text: &str) {

@@ -15,7 +15,7 @@ use serde_json::{Map, Value};
 
 use crate::config::{Config, Configs, Paths};
 use crate::disk::{Disk, bare, folder, join, upward};
-use crate::graph::is_mixed;
+use crate::graph::{is_mixed, modules_in};
 use crate::names::Texts;
 use crate::own::{Own, is_usual, package};
 use crate::program::Project;
@@ -130,6 +130,27 @@ impl<'q> Ways<'q> {
         let is_new = options != project.options;
         project.options = options;
         is_new || old != (project.others.len(), project.outside.len())
+    }
+
+    /// Puts a file into a project because it declares more under these names, with `declare module "./cart"` for
+    /// example. That line imports nothing, and the compiler ignores it as long as `./cart` is missing. So the files on
+    /// the way to these names come, too.
+    pub fn grow<'n>(
+        &self,
+        project: &mut Project,
+        file: &ProjectPath,
+        names: impl Iterator<Item = &'n str>,
+    ) {
+        let full = &self.disk.full(file);
+        let text = self.text(full);
+        let paths: Vec<_> = modules_in(text.as_str()).collect();
+        let imports = names.flat_map(|name| {
+            let paths = paths.iter();
+            paths.map(move |path| Import::new(full, path, name))
+        });
+        let imports: Vec<_> = imports.collect();
+        project.others.insert(file.clone());
+        self.extend(project, imports.iter());
     }
 
     /// Follows an import to the declaration of its name.
