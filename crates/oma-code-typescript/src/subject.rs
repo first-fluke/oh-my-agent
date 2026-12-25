@@ -241,10 +241,12 @@ impl<'s> Source<'s> {
         match home.kind() {
             // A script gives everyone what it declares.
             Kind::SOURCE_FILE if !self.is_module() => Reach::Importers,
-            Kind::SOURCE_FILE => self.importers(declared, name),
+            Kind::SOURCE_FILE => self.importers(home, declared, name),
             Kind::MODULE_BLOCK if is_addition(home.parent()) => Reach::Importers,
             // `Shop.total`
-            Kind::MODULE_BLOCK if self.importers(declared, name) != Reach::File => Reach::Holders,
+            Kind::MODULE_BLOCK if self.importers(home, declared, name) != Reach::File => {
+                Reach::Holders
+            }
             _ => Reach::File,
         }
     }
@@ -256,7 +258,7 @@ impl<'s> Source<'s> {
 
     /// Can others import this, and by its own name? In a file that only describes, all is exported if nothing says what
     /// is. The same holds inside of `declare global { namespace Shop {} }`.
-    fn importers(&self, declared: Node<'s>, name: &str) -> Reach {
+    fn importers(&self, home: Node<'s>, declared: Node<'s>, name: &str) -> Reach {
         let passed = self.statements.exports.iter();
         let passed = passed.filter(|passed| passed.from.is_none() && passed.there == name);
         let passed = passed.map(|passed| passed.here == name);
@@ -279,11 +281,44 @@ impl<'s> Source<'s> {
         // `export default class Cart {}`
         let is_default = |at: Node| name != DEFAULT && has_modifier(at, Kind::DEFAULT_KEYWORD);
         let own = statement.find(|at| says(*at)).map(|at| !is_default(at));
-        match passed.chain(own).max() {
+        // Another declaration of the same name can export it, as in `interface Cart {} export class Cart {}`.
+        let siblings = home
+            .children()
+            .filter(|at| has_modifier(*at, Kind::EXPORT_KEYWORD) && declares_name(*at, name))
+            .map(|at| !is_default(at));
+        match passed.chain(own).chain(siblings).max() {
             Some(true) => Reach::Importers,
             Some(false) => Reach::Renamed,
             None => Reach::File,
         }
+    }
+}
+
+/// Does a statement of a module or namespace declare this name?
+fn declares_name(statement: Node, name: &str) -> bool {
+    let own = statement.child(Part::Name);
+    if !own.is_missing() && own.text() == name {
+        return true;
+    }
+    let list = statement
+        .children()
+        .find(|child| child.kind() == Kind::VARIABLE_DECLARATION_LIST);
+    let Some(list) = list else {
+        return false;
+    };
+    list.children()
+        .any(|var| binds_name(var.child(Part::Name), name))
+}
+
+/// Does a variable name or binding pattern declare this name?
+fn binds_name(pattern: Node, name: &str) -> bool {
+    match pattern.kind() {
+        Kind::IDENTIFIER => pattern.text() == name,
+        Kind::OBJECT_BINDING_PATTERN | Kind::ARRAY_BINDING_PATTERN => pattern
+            .children()
+            .filter(|child| child.kind() == Kind::BINDING_ELEMENT)
+            .any(|element| binds_name(element.child(Part::Name), name)),
+        _ => false,
     }
 }
 
@@ -378,6 +413,30 @@ mod tests {
             (
                 "const |total = 1; export { total }; export default total;",
                 Reach::Importers,
+            ),
+            (
+                "const |theme = { dark: true }; export type theme = typeof theme; export default theme;",
+                Reach::Importers,
+            ),
+            (
+                "interface |Cart {} export class Cart {} export default Cart;",
+                Reach::Importers,
+            ),
+            (
+                "export const theme = { dark: true }; type |theme = typeof theme; export default theme;",
+                Reach::Importers,
+            ),
+            (
+                "export const { a: [theme] } = config; type |theme = typeof theme; export default theme;",
+                Reach::Importers,
+            ),
+            (
+                "const |theme = { dark: true }; export const other = theme; export default theme;",
+                Reach::Renamed,
+            ),
+            (
+                "interface |Cart {} export default class Cart {}",
+                Reach::Renamed,
             ),
             ("export import |total = Shop.total;", Reach::Importers),
             ("export * as |shop from \"./shop\";", Reach::Importers),

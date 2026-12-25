@@ -627,3 +627,28 @@ fn references_behind_many_types() {
 fn references_behind_a_long_way() {
     check(include_str!("../traps/walk.txt"), true);
 }
+
+/// Declarations that share a name in a module, and names that a module gives away only by another name.
+#[test]
+fn references_to_merged_and_renamed() {
+    let text = include_str!("../traps/merged.txt");
+    check(text, false);
+    each_alone(text);
+    // `const theme` + `export type theme` puts `themeMod.theme` in `related` for `Complete`;
+    // verify the engine still finds it rather than dropping it as `Reach::Renamed`.
+    let (project, marks) = write(text);
+    let context = project.context();
+    for (key, needle) in [("theme", "themeMod.theme"), ("light", "lightMod.light")] {
+        let (uses, open) = ask(&context, &marked(key, &marks[key])).unwrap();
+        assert!(open.is_empty(), "{key}: {open:?}");
+        let found = uses.iter().any(|place| {
+            let line = context.read(&place.path).unwrap();
+            line.as_str()
+                .lines()
+                .nth(place.at.line() as usize - 1)
+                .is_some_and(|line| line.contains(needle))
+        });
+        assert!(found, "{key}: missing `{needle}` in {uses:?}");
+    }
+    context.finish();
+}

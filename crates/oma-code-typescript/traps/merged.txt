@@ -1,0 +1,49 @@
+=== tsconfig.json
+{
+  "compilerOptions": {
+    "strict": true, "module": "esnext", "moduleResolution": "bundler", "target": "es2022", "types": [], "noEmit": true
+  },
+  "include": ["src"]
+}
+=== src/theme.ts
+const theme = { dark: true }; // is:theme
+export type theme = typeof theme;
+export default theme;
+=== src/cart.ts
+interface Cart { sum: number; } // is:Cart
+export class Cart { sum = 1; }
+export default Cart;
+=== src/light.ts
+export const light = { dark: false };
+type light = typeof light; // is:light
+export default light;
+=== src/renamed.ts
+const hidden = { dark: true }; // is:hidden
+export { hidden as shown };
+const only = { dark: true }; // is:only
+export default only;
+=== src/shelf.ts
+import * as themeMod from "./theme";
+import * as cartMod from "./cart";
+import * as lightMod from "./light";
+import * as renamedMod from "./renamed";
+export { themeMod, cartMod, lightMod, renamedMod };
+=== src/uses.ts
+import { themeMod, cartMod, lightMod, renamedMod } from "./shelf";
+import defaultOnly from "./renamed";
+import { shown } from "./renamed";
+export type T = themeMod.theme;
+export const c = new cartMod.Cart(); // use:Cart
+export let ct: cartMod.Cart; // use:Cart
+export const lv = lightMod.light;
+export const s = renamedMod.shown; // use:hidden
+export const s2 = shown; // use:hidden
+export const o = defaultOnly; // use:only
+export const other = { hidden: 1, only: 1 }; // other:hidden other:only
+=== src/lost.ts
+import { only } from "./gone"; // open:only
+import { only as aliasOnly } from "./gone"; export const a = aliasOnly; // open:only
+import * as gone from "./gone";
+export const b = gone.only; // open:only
+export const c = gone.hidden; // open:hidden
+export const d = gone.shown; // open:hidden
