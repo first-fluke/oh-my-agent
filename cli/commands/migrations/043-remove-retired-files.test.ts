@@ -13,7 +13,11 @@ import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { readRules } from "../../platform/rules.js";
 import { WORKFLOW_DEPENDENCIES } from "../../platform/skills-installer/workflow-dependencies.js";
-import { migrateRemoveRetiredFiles } from "./043-remove-retired-files.js";
+import { normalizeLineEndings, sha256Hex } from "../../utils/hash.js";
+import {
+  migrateRemoveRetiredFiles,
+  removeOlderReleaseFiles,
+} from "./043-remove-retired-files.js";
 
 const fixture = vi.hoisted(() => ({ home: "/unused-fixture-home" }));
 vi.mock("node:os", async (original) => ({
@@ -452,5 +456,134 @@ describe("what replaced the retired files", () => {
       ),
     ).toContain("# JUDGE Protocol: Independent Verifier");
     expect(existsSync(join(repoRoot, JUDGE))).toBe(false);
+  });
+});
+
+describe("files of older releases", () => {
+  const OLD = ".agents/skills/oma-demo/resources/guide.md";
+  const OTHER = ".agents/skills/oma-demo/resources/notes.md";
+  const BODY = "# Old guide\n\nSteps of an older release.\n";
+  const hash = (text: string) =>
+    sha256Hex(normalizeLineEndings(text)).slice(0, 16);
+  const LIST = { [OLD]: [hash(BODY)], [OTHER]: [hash(BODY)] };
+  const REMOTION = ".agents/skills/oma-demo/resources/remotion";
+  const IGNORE = `${REMOTION}/.gitignore`;
+  const IGNORE_BODY = "node_modules\n";
+  const SETUP = `${REMOTION}/setup.ts`;
+  const REMOTION_LIST = {
+    [IGNORE]: [hash(IGNORE_BODY)],
+    [SETUP]: [hash(BODY)],
+  };
+  const line = (count: number) =>
+    `removed ${count} files of older releases that OMA no longer ships`;
+
+  it("removes a file of an old release, with LF and with CRLF", () => {
+    for (const content of [BODY, BODY.replace(/\n/g, "\r\n")]) {
+      const file = put(OLD, content);
+      expect(removeOlderReleaseFiles(root, LIST)).toBe(line(1));
+      expect(existsSync(file)).toBe(false);
+      expect(removeOlderReleaseFiles(root, LIST)).toBeUndefined();
+    }
+  });
+
+  it("keeps a file the user changed", () => {
+    const body = `${BODY}\nOur own step.\n`;
+    const file = put(OLD, body);
+    expect(removeOlderReleaseFiles(root, LIST)).toBeUndefined();
+    expect(readFileSync(file, "utf-8")).toBe(body);
+  });
+
+  it("keeps a path that no release had", () => {
+    const file = put(".agents/skills/oma-demo/resources/mine.md", BODY);
+    expect(removeOlderReleaseFiles(root, LIST)).toBeUndefined();
+    expect(existsSync(file)).toBe(true);
+  });
+
+  it("removes a folder left empty, and keeps the folder of a skill", () => {
+    put(OLD, BODY);
+    expect(removeOlderReleaseFiles(root, LIST)).toBe(line(1));
+    expect(existsSync(join(root, ".agents/skills/oma-demo/resources"))).toBe(
+      false,
+    );
+    expect(existsSync(join(root, ".agents/skills/oma-demo"))).toBe(true);
+  });
+
+  it("keeps a folder that still holds a file of the user", () => {
+    put(OLD, BODY);
+    const own = put(".agents/skills/oma-demo/resources/mine.md", "mine\n");
+    expect(removeOlderReleaseFiles(root, LIST)).toBe(line(1));
+    expect(readFileSync(own, "utf-8")).toBe("mine\n");
+    expect(existsSync(join(root, ".agents/skills/oma-demo/resources"))).toBe(
+      true,
+    );
+  });
+
+  it("reports all of them in one line", () => {
+    put(OLD, BODY);
+    put(OTHER, BODY);
+    expect(removeOlderReleaseFiles(root, LIST)).toBe(line(2));
+  });
+
+  it("removes a file of the list of this repository", () => {
+    const file = put(
+      ".agents/skills/oma-qa/resources/self-check.md",
+      readFileSync(
+        new URL("./__fixtures__/043-self-check.stock.md", import.meta.url),
+        "utf-8",
+      ),
+    );
+    expect(migrateRemoveRetiredFiles.up(root)).toEqual([line(1)]);
+    expect(existsSync(file)).toBe(false);
+  });
+
+  it("keeps a .gitignore while something else stays in its folder", () => {
+    const ignore = put(IGNORE, IGNORE_BODY);
+    put(SETUP, BODY);
+    const installed = put(`${REMOTION}/node_modules/remotion/index.js`, "{}\n");
+
+    expect(removeOlderReleaseFiles(root, REMOTION_LIST)).toBe(line(1));
+    expect(readFileSync(ignore, "utf-8")).toBe(IGNORE_BODY);
+    expect(existsSync(installed)).toBe(true);
+  });
+
+  it("removes a .gitignore that is the last thing in its folder", () => {
+    put(IGNORE, IGNORE_BODY);
+    put(SETUP, BODY);
+
+    expect(removeOlderReleaseFiles(root, REMOTION_LIST)).toBe(line(2));
+    expect(existsSync(join(root, REMOTION))).toBe(false);
+    expect(existsSync(join(root, ".agents/skills/oma-demo"))).toBe(true);
+  });
+
+  it("keeps the list sorted, with a hash of 16 characters per content", () => {
+    const list = JSON.parse(
+      readFileSync(
+        new URL("./043-retired-files.json", import.meta.url),
+        "utf-8",
+      ),
+    ) as Record<string, string[]>;
+    const paths = Object.keys(list);
+    expect(paths.length).toBeGreaterThan(0);
+    expect([...paths].sort()).toEqual(paths);
+    for (const [path, hashes] of Object.entries(list)) {
+      expect(path.startsWith(".agents/")).toBe(true);
+      expect(hashes.length).toBeGreaterThan(0);
+      for (const one of hashes) expect(one).toMatch(/^[0-9a-f]{16}$/);
+    }
+  });
+
+  // A path of the list must never be in the tree: an update copies such a
+  // file back into a project and the migration removes it again, and nothing
+  // left the tree, so no other check sees it. Needs no history.
+  it("has no path of the list in the .agents folder of this repository", () => {
+    const list = JSON.parse(
+      readFileSync(
+        new URL("./043-retired-files.json", import.meta.url),
+        "utf-8",
+      ),
+    ) as Record<string, string[]>;
+    expect(
+      Object.keys(list).filter((path) => existsSync(join(repoRoot, path))),
+    ).toEqual([]);
   });
 });
