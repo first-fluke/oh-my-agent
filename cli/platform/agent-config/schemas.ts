@@ -126,9 +126,11 @@ export const OmaConfigSchema = z
     honcho: HonchoConfigSchema.optional(),
     agents: AgentsMapSchema.optional(),
     models: z.record(z.string(), z.unknown()).optional(),
-    // Removed key. Still accepted, with any shape, so a file that kept it
-    // parses; the loader drops it (see removed-keys.ts).
+    // Removed keys. Still accepted, with any shape, so a file that kept one
+    // parses; the loader drops them (see removed-keys.ts).
     custom_presets: z.unknown().optional(),
+    serena: z.unknown().optional(),
+    serena_reaper: z.unknown().optional(),
     // Installer vendor selection (a list). Older templates documented an
     // unread `vendors.pi` map; accept it so those files still parse.
     vendors: z
@@ -162,8 +164,6 @@ export const OmaConfigSchema = z
     refactor_guard: SkillSectionSchema,
     role_guard: SkillSectionSchema,
     scm: SkillSectionSchema,
-    serena: SkillSectionSchema,
-    serena_reaper: SkillSectionSchema,
     translation_voice: z.enum(["formal", "balanced", "interpreter"]).optional(),
   })
   .strict();
@@ -171,7 +171,7 @@ export const OmaConfigSchema = z
 /**
  * What oma cannot use in one parsed config file: unknown keys (mostly typos)
  * and values of the wrong kind. Every key is optional here, because a local or
- * global file holds only a part of the settings. So is an empty one (`serena:`
+ * global file holds only a part of the settings. So is an empty one (`docs:`
  * with all its lines commented out).
  */
 export function findConfigProblems(config: unknown): string[] {

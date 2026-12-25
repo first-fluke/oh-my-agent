@@ -103,6 +103,22 @@ describe("collectRemovedConfigKeys", () => {
     expect(notice?.message).toContain("dispatch fails");
   });
 
+  it("names the settings for Serena, also one with nothing under it", () => {
+    const { root, env } = setup({
+      "oma-config.yaml":
+        "language: en\nserena:\n  mode: stdio\nserena_reaper:\n",
+    });
+
+    const notices = collectRemovedConfigKeys(root, { env });
+
+    expect(notices.map((notice) => notice.message)).toEqual([
+      expect.stringContaining("serena in oma-config.yaml is no longer read."),
+      expect.stringContaining(
+        "serena_reaper in oma-config.yaml is no longer read.",
+      ),
+    ]);
+  });
+
   it("stays quiet for a config with no removed keys", () => {
     const { root, env } = setup({
       "oma-config.yaml":

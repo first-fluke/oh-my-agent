@@ -7,11 +7,10 @@ const fixturePath = fileURLToPath(
   new URL("./fixtures/test-smell-audit.json", import.meta.url),
 );
 
-// Runs the shipped oma-qa test-smell audit against a fixture project. Doubles
-// stand in for the Serena REPL facades and for the program `oma-code`. Both replay
-// the answers the language servers (TypeScript, Python, Dart) gave for the same
-// files (recorded from live serena_repl runs), so each case has to end the same
-// with either, and no Serena, `oma-code` or language server is needed.
+// Runs the shipped oma-qa test-smell audit against a fixture project. A double
+// stands in for the program `oma-code`. It replays the answers that language
+// servers (TypeScript, Python, Dart) gave for these files, so neither the program
+// nor a compiler is needed.
 const regressionScript = String.raw`import copy
 import fnmatch
 import json
@@ -33,130 +32,46 @@ audit = tsa["audit"]
 AuditError = tsa["AuditError"]
 
 
-class Symbol:
-    def __init__(self, path, name_path, kind, line):
-        self.relative_path = path
-        self.symbol_kind_name = kind
-        self.line = line
-        self._name_path = name_path
+class OmaCode(tsa["OmaCode"]):
+    """The program for one project, with the recorded answers."""
 
-    def get_name_path(self):
-        return self._name_path
-
-
-class Box:
-    def __init__(self, **fields):
-        self.__dict__.update(fields)
-
-
-class Fs:
-    def __init__(self, files):
-        self.files = files
-
-    def read_file(self, relative_path, *args, **kwargs):
-        if relative_path not in self.files:
-            raise FileNotFoundError(relative_path)
-        return Box(text=self.files[relative_path])
-
-    def find_file(self, file_mask, relative_path, skip_ignored_files=False):
-        return [path for path in self.files if fnmatch.fnmatch(path.rsplit("/", 1)[-1], file_mask)]
-
-
-class Lsp:
-    def __init__(self, files, broken=False, external=None):
-        self.files = files
+    def __init__(self, files=None, git=(), broken=False, external=None, left_open=None):
+        super().__init__("/project", "oma-code")
+        self.files = copy.deepcopy(FIXTURE["files"]) if files is None else files
+        self.git = git
         self.broken = broken
         self.external = FIXTURE["external"] if external is None else external
-        self.calls = 0
-
-    def find_declaration(self, relative_path, regex, **kwargs):
-        self.calls += 1
-        if self.broken:
-            raise RuntimeError("language server is not running")
-        text = self.files[relative_path]
-        match = re.search(regex, text, re.MULTILINE | re.DOTALL)
-        name = match.group(1)
-        before = text[: match.start(1)]
-        language = {"py": "py", "dart": "dart"}.get(relative_path.rsplit(".", 1)[-1], "ts")
-        if language == "dart" and name in self.external:
-            # What Serena answers for a declaration in a dependency (here package:test).
-            raise ValueError("Path /pub-cache/hosted/pub.dev/test_api/lib/src/frontend.dart is outside of configured workspaces.")
-        for rule in FIXTURE["untyped"]:
-            if rule["path"] == relative_path and before.endswith(rule["receiver"] + "."):
-                raise ValueError("No symbol declaration found")
-        table = FIXTURE["declarations"][language]
-        if name not in table:
-            raise ValueError("No symbol declaration found")
-        path, name_path, kind, line = table[name]
-        return Box(symbol=Symbol(relative_path if path == "@self" else path, name_path, kind, line))
-
-    def find_referencing_symbols(self, name_path, relative_path, **kwargs):
-        self.calls += 1
-        name = re.escape(name_path.rsplit("/", 1)[-1])
-        lines = [
-            number
-            for number, line in enumerate(self.files[relative_path].splitlines())
-            if re.search(r"\b" + name + r"\b", line) and not re.search(r"\b(?:let|const|var)\s+" + name + r"\b", line)
-        ]
-        return Box(references=[Box(line=number, symbol=Symbol(relative_path, "", "Function", number)) for number in lines])
-
-    def find_symbol(self, name_path_pattern, relative_path="", **kwargs):
-        self.calls += 1
-        known = FIXTURE["symbols"].get(relative_path, [])
-        return [name_path_pattern] if name_path_pattern.lstrip("/") in known else []
-
-
-class Shell:
-    def __init__(self, outputs):
-        self.outputs = outputs
-        self.commands = []
-
-    def execute_shell_command(self, command, cwd=None, capture_stderr=True, **kwargs):
-        self.commands.append(command)
-        for prefix, stdout in self.outputs:
-            if command.startswith(prefix):
-                return Box(stdout=stdout, stderr="", return_code=0, cwd=cwd)
-        return Box(stdout="", stderr="unexpected command", return_code=1, cwd=cwd)
-
-
-class SerenaRepl:
-    def __init__(self, files=None, git=(), broken=False, external=None):
-        files = copy.deepcopy(FIXTURE["files"]) if files is None else files
-        self.fs = Fs(files)
-        self.lsp = Lsp(files, broken, external)
-        self.shell = Shell(git)
-
-
-class OmaCode(SerenaRepl, tsa["OmaCode"]):
-    """What the doubles above know, in the words of the program."""
-
-    def __init__(self, *known, left_open=None, **options):
-        tsa["OmaCode"].__init__(self, "/project", "oma-code")
-        SerenaRepl.__init__(self, *known, **options)
         self.left_open = left_open or {}  # name -> why nobody knows what it means
+        self.asked = []
+        self.commands = []
         # The recorded paths do not have the folder in which one case puts the project.
-        self.folder = "app/" if "app/src/cart.ts" in self.fs.files else ""
+        self.folder = "app/" if "app/src/cart.ts" in self.files else ""
 
     def read(self, path):
-        return self.fs.read_file(path).text
+        if path not in self.files:
+            raise FileNotFoundError(path)
+        return self.files[path]
 
     def run(self, command, root):
-        output = self.shell.execute_shell_command(command)
-        return output.return_code, output.stdout, output.stderr
+        self.commands.append(command)
+        for prefix, output in self.git:
+            if command.startswith(prefix):
+                return 0, output, ""
+        return 1, "", "unexpected command"
 
     def _reply(self, question):
+        self.asked.append(question["operation"])
         left_open = []
-        try:
-            if question["operation"] == "files":
-                found = [path for glob in question["globs"] for path in self.fs.find_file(glob, "")]
-            elif question["operation"] == "symbols":
-                found = self.outline(question["path"])
-            else:
-                places = [(place, self.why(**place)) for place in question["places"]]
-                found = [[] if why else self.definition(**place) for place, why in places]
-                left_open = [dict(place, why=why, message="nobody knows this") for place, why in places if why]
-        except RuntimeError as error:
-            return {"status": "refused", "reason": "engineFailed", "message": str(error)}
+        if question["operation"] == "files":
+            found = [path for path in self.files if any(fnmatch.fnmatch(path.rsplit("/", 1)[-1], glob) for glob in question["globs"])]
+        elif self.broken:
+            return {"status": "refused", "reason": "engineFailed", "message": "language server is not running"}
+        elif question["operation"] == "symbols":
+            found = self.outline(question["path"])
+        else:
+            places = [(place, self.why(**place)) for place in question["places"]]
+            found = [[] if why else self.definition(**place) for place, why in places]
+            left_open = [dict(place, why=why, message="nobody knows this") for place, why in places if why]
         if left_open:
             return {"status": "incomplete", "partial": found, "open": left_open, "omitted": 0}
         return {"status": "complete", "result": found}
@@ -187,22 +102,14 @@ class OmaCode(SerenaRepl, tsa["OmaCode"]):
         ]
 
     def definition(self, path, line, column):
-        regex = r"\A(?:[^\n]*\n){%d}[^\n]{%d}(\w+)" % (line - 1, column - 1)
-        text = self.read(path)
-        name = re.search(regex, text).group(1)
-        try:
-            symbol = self.lsp.find_declaration(path, regex).symbol
-        except ValueError as error:
-            return [{"path": "/pub-cache/frontend.dart", "line": 1, "column": 1}] if "outside" in str(error) else []
-        if symbol.relative_path != path:
-            return [self.place(self.folder + symbol.relative_path, symbol.line, name)]
-        # For a local variable of Dart, Serena names the function around it. Its own place is the first one.
-        first = re.search(r"\b" + name + r"\b", text).start()
-        return [self.place(path, text.count("\n", 0, first), name)]
-
-
-PROVIDER = sys.argv[4]
-Repl = {"serena": SerenaRepl, "oma-code": OmaCode}[PROVIDER]
+        name = re.match(r"\w+", self.read(path).split("\n")[line - 1][column - 1 :]).group()
+        language = {"py": "py", "dart": "dart"}.get(path.rsplit(".", 1)[-1], "ts")
+        if language == "dart" and name in self.external:
+            return [{"path": "/pub-cache/frontend.dart", "line": 1, "column": 1}]
+        if name not in FIXTURE["declarations"][language]:
+            return []
+        where, _name_path, _kind, line = FIXTURE["declarations"][language][name]
+        return [self.place(path if where == "@self" else self.folder + where, line, name)]
 
 
 DART_FILES = sorted(path for path in FIXTURE["files"] if path.endswith("_test.dart"))
@@ -312,7 +219,7 @@ class TestSmellAudit(unittest.TestCase):
     maxDiff = None
 
     def test_reports_every_offending_case_and_no_clean_case(self):
-        result = audit(Repl())
+        result = audit(OmaCode())
         self.assertEqual(keys(result), FIXTURE["expected"])
         self.assertEqual(result["mode"], "full")
         self.assertEqual(result["unresolved"], [])
@@ -321,10 +228,10 @@ class TestSmellAudit(unittest.TestCase):
         self.assertEqual(result["summary"]["findings"], len(FIXTURE["expected"]))
         self.assertEqual(sorted(result["summary"]["by_smell"]), sorted(tsa["SMELLS"]))
         self.assertTrue(all(count > 0 for count in result["summary"]["by_smell"].values()))
-        self.assertEqual(json.loads(tsa["audit_json"](Repl()))["findings"], result["findings"])
+        self.assertEqual(json.loads(tsa["audit_json"](OmaCode()))["findings"], result["findings"])
 
     def test_evidence_names_declarations_lines_and_tests(self):
-        result = audit(Repl())
+        result = audit(OmaCode())
         eager = one(result, "eager-test", "tests/eager.test.ts")
         self.assertEqual(
             eager["evidence"]["callables"],
@@ -373,22 +280,22 @@ class TestSmellAudit(unittest.TestCase):
             ("git -c core.quotePath=false diff", "tests/eager.test.ts\nsrc/cart.ts\n"),
             ("git -c core.quotePath=false ls-files", "tests/test_lazy.py\nnotes.md\n"),
         ]
-        repl = Repl(git=git)
-        result = audit(repl, base="origin/main")
+        code = OmaCode(git=git)
+        result = audit(code, base="origin/main")
         self.assertEqual(result["mode"], "changed")
         self.assertEqual(result["checked"], ["tests/eager.test.ts", "tests/test_lazy.py"])
         self.assertEqual(smells(result), ["eager-test", "lazy-test"])
-        self.assertIn("abc123", repl.shell.commands[1])
-        refused = Repl(git=git)
+        self.assertIn("abc123", code.commands[1])
+        refused = OmaCode(git=git)
         with self.assertRaises(AuditError):
             audit(refused, base="origin/main; touch pwned")
-        self.assertEqual(refused.shell.commands, [])
+        self.assertEqual(refused.commands, [])
         with self.assertRaises(AuditError):
-            audit(Repl(), base="origin/main", files=["tests/eager.test.ts"])
+            audit(OmaCode(), base="origin/main", files=["tests/eager.test.ts"])
 
     def test_explicit_files_and_root_prefix(self):
         files = dict(("app/" + path, text) for path, text in FIXTURE["files"].items())
-        result = audit(Repl(files=files), files=["tests/verbose.test.ts", "README.md", "tests/missing.test.ts"], root="app")
+        result = audit(OmaCode(files=files), files=["tests/verbose.test.ts", "README.md", "tests/missing.test.ts"], root="app")
         self.assertEqual(result["checked"], ["app/tests/verbose.test.ts"])
         self.assertEqual(
             sorted(entry["file"] for entry in result["unchecked"]),
@@ -398,7 +305,7 @@ class TestSmellAudit(unittest.TestCase):
 
     def test_thresholds_define_what_counts(self):
         loose = audit(
-            Repl(),
+            OmaCode(),
             options={
                 "verbose_max_lines": 61,
                 "overcommented_max_density": 0.6,
@@ -416,19 +323,19 @@ class TestSmellAudit(unittest.TestCase):
             ["test_never_touches_the_spare"],
         )
         self.assertEqual(loose["options"]["verbose_max_lines"], 61)
-        short = audit(Repl(), options={"verbose_max_lines": 30})
+        short = audit(OmaCode(), options={"verbose_max_lines": 30})
         self.assertEqual(
             sorted(item["file"] for item in short["findings"] if item["smell"] == "verbose-test"),
             ["test/verbose_test.dart", "tests/test_verbose.py", "tests/verbose.test.ts"],
         )
         strict = audit(
-            Repl(), files=["tests/eager.test.ts"], options={"eager_count_unasserted_calls": True, "eager_max_checked_calls": 1}
+            OmaCode(), files=["tests/eager.test.ts"], options={"eager_count_unasserted_calls": True, "eager_max_checked_calls": 1}
         )
         self.assertEqual(
             [item["symbol"] for item in strict["findings"]],
             ["eager > checks total, count and formatting at once", "eager > checks the total only"],
         )
-        tight = audit(Repl(), files=["tests/test_overcommented.py"], options={"overcommented_min_comment_lines": 1, "overcommented_max_density": 0.2})
+        tight = audit(OmaCode(), files=["tests/test_overcommented.py"], options={"overcommented_min_comment_lines": 1, "overcommented_max_density": 0.2})
         self.assertEqual(
             [item["symbol"] for item in tight["findings"]],
             ["test_explains_every_step", "test_states_only_the_surprising_part"],
@@ -450,7 +357,7 @@ class TestSmellAudit(unittest.TestCase):
         paths = ["tests/eager.test.ts", "tests/general-fixture.test.ts", "tests/verbose.test.ts"]
 
         def reported(**options):
-            result = audit(Repl(files=files), files=paths, options=options)
+            result = audit(OmaCode(files=files), files=paths, options=options)
             self.assertEqual(result["unresolved"], [])
             names = ("eager >", "verbose >", "general fixture offending >")
             return [item["smell"] for item in result["findings"] if item["symbol"].startswith(names)]
@@ -464,20 +371,20 @@ class TestSmellAudit(unittest.TestCase):
     def test_findings_cannot_be_suppressed(self):
         for options in ({"ignore": ["verbose-test"]}, {"severity": "warn"}, {"smells": []}, {"verbose_max_lines": "off"}, {"lazy_min_tests": 1}):
             with self.assertRaises(AuditError):
-                audit(Repl(), options=options)
+                audit(OmaCode(), options=options)
         files = copy.deepcopy(FIXTURE["files"])
         marker = "  it(\"adds many items one by one\", () => {"
         self.assertIn(marker, files["tests/verbose.test.ts"])
         files["tests/verbose.test.ts"] = files["tests/verbose.test.ts"].replace(
             marker, "  // test-smell: ignore[verbose-test] long on purpose\n" + marker
         )
-        result = audit(Repl(files=files), files=["tests/verbose.test.ts"])
+        result = audit(OmaCode(files=files), files=["tests/verbose.test.ts"])
         self.assertEqual(smells(result), ["verbose-test"])
 
     def test_language_server_budget_is_reported_not_dropped(self):
-        repl = Repl()
-        result = audit(repl, options={"max_lsp_calls": 0})
-        self.assertEqual(repl.lsp.calls, 0)
+        code = OmaCode()
+        result = audit(code, options={"max_lsp_calls": 0})
+        self.assertEqual(code.asked, ["files"])
         self.assertEqual(result["lsp"], {"calls": 0, "limit": 0, "failures": []})
         self.assertNotIn("eager-test", smells(result))
         self.assertNotIn("lazy-test", smells(result))
@@ -487,7 +394,7 @@ class TestSmellAudit(unittest.TestCase):
         self.assertIn("verbose-test", smells(result))
 
     def test_language_server_failure_is_unresolved_not_clean(self):
-        result = audit(Repl(broken=True), files=["tests/eager.test.ts", "tests/test_lazy.py"])
+        result = audit(OmaCode(broken=True), files=["tests/eager.test.ts", "tests/test_lazy.py"])
         self.assertEqual(result["findings"], [])
         self.assertEqual(result["lsp"]["failures"], ["RuntimeError: language server is not running"])
         self.assertEqual(
@@ -496,7 +403,7 @@ class TestSmellAudit(unittest.TestCase):
         )
 
     def test_dart_reports_the_shared_smells_with_evidence(self):
-        result = audit(Repl(), files=DART_FILES)
+        result = audit(OmaCode(), files=DART_FILES)
         self.assertEqual(result["checked"], DART_FILES)
         self.assertEqual((result["unchecked"], result["unresolved"]), ([], []))
         self.assertEqual(keys(result), [entry for entry in FIXTURE["expected"] if entry[0].endswith(".dart")])
@@ -525,14 +432,12 @@ class TestSmellAudit(unittest.TestCase):
             for item in result["findings"]
             if item["smell"] == "general-fixture"
         )
-        # A top-level variable is a symbol the server can list references of; a variable
-        # local to main() or to a group is not, and is read from source. oma-code knows both.
-        local = "source" if PROVIDER == "serena" else "lsp"
         self.assertEqual(
             dict((symbol, (field["name"], field["resolution"])) for symbol, field in fixtures.items()),
             {
                 "top-level fixture offending > setUp": ("spareCart", "lsp"),
-                "general fixture offending > setUp": ("backup", local),
+                # Local to main(), and known as well.
+                "general fixture offending > setUp": ("backup", "lsp"),
                 "makeContext": ("log", "source"),
             },
         )
@@ -545,7 +450,7 @@ class TestSmellAudit(unittest.TestCase):
             {
                 "counter": ({"file": "test/dependent_test.dart", "line": 4}, "lsp"),
                 "registry": ({"file": "lib/cart.dart", "line": 26}, "lsp"),
-                "seen": ({"file": "test/dependent_test.dart", "line": 7}, local),
+                "seen": ({"file": "test/dependent_test.dart", "line": 7}, "lsp"),
             },
         )
         snapshots = [item["evidence"] for item in result["findings"] if item["smell"] == "complex-snapshot"]
@@ -555,14 +460,14 @@ class TestSmellAudit(unittest.TestCase):
         )
         self.assertEqual(snapshots[2]["snapshot_file"], "test/goldens/report.txt")
         # The 52 entries of the expected map are data, not code lines of the test.
-        short = audit(Repl(), files=DART_FILES, options={"verbose_max_lines": 30})
+        short = audit(OmaCode(), files=DART_FILES, options={"verbose_max_lines": 30})
         self.assertEqual(
             [item["symbol"] for item in short["findings"] if item["smell"] == "verbose-test"],
             ["verbose > adds many items one by one"],
         )
 
     def test_dart_reports_what_no_dart_lint_reports(self):
-        result = audit(Repl(), files=["test/assertions_test.dart", "test/skipped_file_test.dart", "test/widget_test.dart"])
+        result = audit(OmaCode(), files=["test/assertions_test.dart", "test/skipped_file_test.dart", "test/widget_test.dart"])
         found = {}
         for item in result["findings"]:
             if item["smell"] in tsa["DART_SMELLS"]:
@@ -622,7 +527,7 @@ class TestSmellAudit(unittest.TestCase):
         files["test/assertions_test.dart"] = files["test/assertions_test.dart"].replace(
             marker, "      print('total');\n      // ignore: test-smell\n" + marker
         )
-        result = audit(Repl(files=files), files=["test/assertions_test.dart"])
+        result = audit(OmaCode(files=files), files=["test/assertions_test.dart"])
         printing = one(result, "print-in-test", "test/assertions_test.dart")
         self.assertEqual(printing["evidence"]["calls"], [{"call": "debugPrint", "line": 150}])
         # use_test_throws_matchers reports try { ...; fail(...); } catch: no second report here.
@@ -643,7 +548,7 @@ class TestSmellAudit(unittest.TestCase):
         self.assertEqual([item["symbol"] for item in result["findings"] if item["symbol"] in clean], [])
 
     def test_dart_parser_reads_records_patterns_and_test_doubles(self):
-        result = audit(Repl(files={"test/session_test.dart": DART_SHAPES, "test/broken_test.dart": DART_BROKEN}))
+        result = audit(OmaCode(files={"test/session_test.dart": DART_SHAPES, "test/broken_test.dart": DART_BROKEN}))
         self.assertEqual(result["checked"], ["test/session_test.dart"])
         self.assertEqual([entry["file"] for entry in result["unchecked"]], ["test/broken_test.dart"])
         self.assertTrue(result["unchecked"][0]["reason"].startswith("cannot parse"))
@@ -671,7 +576,7 @@ class TestSmellAudit(unittest.TestCase):
         # Without pub get the Dart server resolves no package import: it has no declaration
         # even for package:test, and would call every production callee "not production".
         files = ["test/eager_test.dart", "test/assertions_test.dart", "test/widget_test.dart"]
-        result = audit(Repl(external=[]), files=files)
+        result = audit(OmaCode(external=[]), files=files)
         self.assertNotIn("eager-test", smells(result))
         self.assertEqual(
             sorted(set((entry["file"], entry["smell"], entry["symbol"]) for entry in result["unresolved"])),
@@ -692,7 +597,7 @@ class TestSmellAudit(unittest.TestCase):
             [item["symbol"] for item in result["findings"] if item["smell"] == "missing-assertion"],
             ["missing assertion > adds an item and checks nothing", "renders without checking anything"],
         )
-        broken = audit(Repl(broken=True), files=["test/assertions_test.dart"])
+        broken = audit(OmaCode(broken=True), files=["test/assertions_test.dart"])
         self.assertEqual(broken["lsp"]["failures"], ["RuntimeError: language server is not running"])
         self.assertEqual(
             sorted(set(entry["smell"] for entry in broken["unresolved"])), ["eager-test", "lazy-test", "missing-assertion"]
@@ -792,7 +697,7 @@ class TestSmellAudit(unittest.TestCase):
     def test_what_oma_code_leaves_open_is_unresolved(self):
         def told(path, **left_open):
             # A limit of two, so that the callables of these files are enough for a finding.
-            result = audit(Repl(left_open=left_open), files=["./" + path], options={"eager_max_checked_calls": 2})
+            result = audit(OmaCode(left_open=left_open), files=["./" + path], options={"eager_max_checked_calls": 2})
             self.assertEqual((result["checked"], result["lsp"]["failures"]), ([path], []))
             unresolved = [(entry["smell"], entry["symbol"].split(" > ")[-1], entry["reason"]) for entry in result["unresolved"]]
             return smells(result), unresolved
@@ -894,27 +799,23 @@ class TestSmellAudit(unittest.TestCase):
 unittest.main(argv=[sys.argv[0], "TestSmellAudit." + sys.argv[3]], verbosity=2)
 `;
 
-/** Runs one TestSmellAudit case with each provider; PASSED matches when it succeeded with all of them. */
-function runRegression(name: string, providers = ["serena", "oma-code"]) {
-  const results = providers.map((provider) => {
-    const result = spawnSync(
-      "python3",
-      ["-c", regressionScript, skillsRoot, fixturePath, name, provider],
-      {
-        encoding: "utf8",
-        env: { ...process.env, PYTHONDONTWRITEBYTECODE: "1" },
-        timeout: 60_000,
-        maxBuffer: 4 * 1024 * 1024,
-      },
-    );
-    return {
-      provider,
-      error: result.error,
-      status: result.status,
-      output: result.stderr || result.stdout,
-    };
-  });
-  return results.find((result) => result.status !== 0) ?? results[0];
+/** Runs one TestSmellAudit case; PASSED matches when it succeeded. */
+function runRegression(name: string) {
+  const result = spawnSync(
+    "python3",
+    ["-c", regressionScript, skillsRoot, fixturePath, name],
+    {
+      encoding: "utf8",
+      env: { ...process.env, PYTHONDONTWRITEBYTECODE: "1" },
+      timeout: 60_000,
+      maxBuffer: 4 * 1024 * 1024,
+    },
+  );
+  return {
+    error: result.error,
+    status: result.status,
+    output: result.stderr || result.stdout,
+  };
 }
 const PASSED = { error: undefined, status: 0 };
 
@@ -1009,31 +910,25 @@ describe("oma-qa test-smell audit", {
 
   it("names what oma-code declares, also inside of functions, and takes a source before a package", () => {
     expect(
-      runRegression("test_oma_code_names_and_chooses_declarations", [
-        "oma-code",
-      ]),
+      runRegression("test_oma_code_names_and_chooses_declarations"),
     ).toMatchObject(PASSED);
   });
 
   it("reports what oma-code leaves open as unresolved, where it can change the result", () => {
     expect(
-      runRegression("test_what_oma_code_leaves_open_is_unresolved", [
-        "oma-code",
-      ]),
+      runRegression("test_what_oma_code_leaves_open_is_unresolved"),
     ).toMatchObject(PASSED);
   });
 
   it("explains each smell on request, without a code provider", () => {
     expect(
-      runRegression("test_explains_smells_without_asking_a_provider", [
-        "oma-code",
-      ]),
+      runRegression("test_explains_smells_without_asking_a_provider"),
     ).toMatchObject(PASSED);
   });
 
   it("runs as a script that asks oma-code about all callees in one go", () => {
     expect(
-      runRegression("test_runs_as_a_script_that_asks_oma_code", ["oma-code"]),
+      runRegression("test_runs_as_a_script_that_asks_oma_code"),
     ).toMatchObject(PASSED);
   });
 });

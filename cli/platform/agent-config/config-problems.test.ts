@@ -52,7 +52,8 @@ describe("findConfigProblems", () => {
     { agents: { backend: { effort: "high" } } },
     { agents: { "my-agent": { model: "openai/gpt-5.4" } } },
     { custom_presets: { mine: {} }, diagram: {}, default_cli: "claude" },
-    { serena: null, vendors: { pi: { command: "pi" } } },
+    { docs: null, vendors: { pi: { command: "pi" } } },
+    { serena: { mode: "stdio" }, serena_reaper: null },
     {},
     null,
   ])("accepts %j", (config) => {

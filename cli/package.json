@@ -9,8 +9,7 @@
     "oma-code": "./bin/oma-code.js"
   },
   "files": [
-    "bin",
-    "assets/serena"
+    "bin"
   ],
   "keywords": [
     "oh-my-agent",
