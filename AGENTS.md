@@ -24,6 +24,6 @@ Repository instructions for developing `oh-my-agent` itself.
 
 ## Rust
 
-- `crates/` is the Cargo workspace of `oma-code`; `crates/README.md` has its rules and commands. Only `.github/workflows/code-tool.yml` and the hk steps for `crates/` may need cargo: every other change has to work without it.
+- `crates/` is the Cargo workspace of `oma-code`; `crates/README.md` has its rules and commands. Only `.github/workflows/code-tool.yml`, `.github/workflows/examples.yml` and the hk steps for `crates/` may need cargo: every other change has to work without it.
 
 See `cli/ARCHITECTURE.md` for CLI slice ownership and concurrency conventions.

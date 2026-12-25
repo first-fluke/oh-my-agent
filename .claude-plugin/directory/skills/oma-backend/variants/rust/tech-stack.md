@@ -3,7 +3,7 @@
 ## Primary Stack
 - **Language**: Rust (latest stable)
 - **Framework**: Axum 0.8+ (preferred) or Actix-web 4+
-- **ORM/Query**: SQLx 0.8 (compile-time checked queries) or SeaORM. The examples do not fit SQLx 0.9: it splits the feature `runtime-tokio-native-tls` into `runtime-tokio` and `tls-native-tls`, and `query()` accepts a built `String` only inside `AssertSqlSafe`
+- **ORM/Query**: SQLx 0.9 (compile-time checked queries) or SeaORM. SQLx takes the runtime and TLS as two features (`runtime-tokio`, `tls-native-tls`), and `query()` accepts a built `String` only inside `AssertSqlSafe`
 - **Validation**: validator crate + serde
 - **Database**: PostgreSQL 16+, Redis 7+
 - **Auth**: jsonwebtoken, argon2/bcrypt
