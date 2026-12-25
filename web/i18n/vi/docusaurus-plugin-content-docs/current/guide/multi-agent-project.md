@@ -201,7 +201,7 @@ Mỗi tiêu chí chấp nhận có check tương ứng và check mà plan khai b
 
 ### 2. Test pass
 
-Mọi test hiện có tiếp tục pass; test mới bao phủ hành vi đã triển khai. QA review test coverage trong Code Quality Review.
+Các test mà plan nêu làm check đều pass: test hiện có mà thay đổi có thể làm hỏng, và test mới cho hành vi mới. `/work` không tự chạy test nào khác. QA review test coverage trong Code Quality Review.
 
 ### 3. Chỉ sửa file đã lên kế hoạch
 
@@ -285,10 +285,10 @@ Alignment Review của agent QA (phase VERIFY trong ultrawork, Bước 6 trong w
 Dự án nhiều agent hoàn thành khi:
 
 - Mọi agent ở mọi priority tier đã hoàn tất thành công.
-- Script verification pass cho từng agent (exit code 0).
+- Mọi task đã xong đều đạt các check bắt buộc và `oma verify agent`.
 - QA review có 0 CRITICAL và 0 HIGH.
 - Đã xác nhận API contract xuyên lĩnh vực khớp nhau.
-- Build thành công và mọi test pass.
+- Sau khi làm việc trong các worktree riêng, các check của plan cũng pass trên kết quả đã merge.
 - Báo cáo cuối được ghi vào memory và trình bày cho user.
 
 ---

@@ -289,7 +289,7 @@ Sau khi áp dụng bản sửa và regression test, hãy xác minh:
 
 - [ ] **Regression test fail khi chưa có bản sửa:** Tạm revert bản sửa để xác nhận test bắt lỗi.
 - [ ] **Regression test pass khi có bản sửa:** Áp dụng lại và xác nhận pass.
-- [ ] **Check hiện có liên quan vẫn pass:** Chạy check bao phủ hành vi đổi; chỉ build khi task yêu cầu.
+- [ ] **Lỗi không còn xuất hiện:** Chạy lại lệnh đã tái hiện lỗi. `/debug` chỉ chạy check khác khi bạn yêu cầu.
 - [ ] **Đã quét pattern tương tự:** Hoàn thành Bước 6 và xử lý hoặc ghi lại mọi vị trí.
 - [ ] **Bản sửa tối thiểu:** Chỉ đổi dòng cần thiết.
 - [ ] **Đã ghi nguyên nhân gốc:** Bug report có symptom, root cause, bản sửa, file đổi, vị trí regression test và pattern tương tự.
@@ -305,7 +305,7 @@ Workflow debug hoàn tất khi:
 3. Có regression test fail trước sửa và pass sau sửa.
 4. Codebase được scan cho pattern tương tự, mọi instance được xử lý hoặc ghi lại.
 5. Bug report được lưu trong `.agents/results/bugs/` với đầy đủ symptom, root cause, bản sửa, file đổi, regression test và pattern.
-6. Mọi test hiện có tiếp tục pass.
+6. Lệnh đã tái hiện lỗi không còn cho thấy lỗi.
 
 ---
 

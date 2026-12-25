@@ -287,7 +287,7 @@ Nach dem Anwenden der Korrektur und des Regressionstests ist zu prüfen:
 
 - [ ] **Regressionstest schlägt ohne die Korrektur fehl** — Korrektur vorübergehend zurücknehmen und bestätigen, dass der Test den Bug erkennt.
 - [ ] **Regressionstest besteht mit der Korrektur** — Korrektur anwenden und bestätigen, dass der Test besteht.
-- [ ] **Relevante vorhandene Prüfungen bestehen weiterhin** — Die Projektprüfungen ausführen, die das geänderte Verhalten abdecken. Einen Build nur ausführen, wenn die Aufgabe ihn ausdrücklich verlangt.
+- [ ] **Der Bug ist weg** — Den Befehl, der ihn reproduziert hat, erneut ausführen. Andere Prüfungen führt `/debug` nur aus, wenn Sie es verlangen.
 - [ ] **Ähnliche Muster gescannt** — Schritt 6 wurde abgeschlossen und alle gefundenen Fälle sind behoben oder dokumentiert.
 - [ ] **Korrektur ist minimal** — Nur die notwendigen Zeilen wurden geändert. Kein unverwandtes Refactoring enthalten.
 - [ ] **Grundursache dokumentiert** — Der Fehlerbericht enthält: Symptom, Grundursache, angewendete Korrektur, geänderte Dateien, Regressionstest-Speicherort und gefundene ähnliche Muster.
@@ -303,7 +303,7 @@ Der Debug-Workflow ist abgeschlossen, wenn:
 3. Ein Regressionstest existiert, der ohne die Korrektur fehlschlägt und mit ihr besteht.
 4. Die Codebasis nach ähnlichen Mustern gescannt wurde und alle bestätigten Fälle behandelt sind.
 5. Ein Fehlerbericht mit folgenden Informationen in `.agents/results/bugs/` gespeichert ist: Symptom, Grundursache, angewendete Korrektur, geänderte Dateien, Regressionstest-Speicherort und gefundene ähnliche Muster.
-6. Alle vorhandenen Tests nach der Korrektur weiterhin bestehen.
+6. Der Befehl, der den Bug reproduziert hat, ihn nicht mehr zeigt.
 
 ---
 

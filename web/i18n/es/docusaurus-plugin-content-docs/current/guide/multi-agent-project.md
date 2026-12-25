@@ -201,7 +201,7 @@ Cada criterio de aceptación tiene una comprobación pertinente y pasan las comp
 
 ### 2. Las pruebas pasan
 
-Todas las pruebas existentes siguen pasando y las nuevas cubren la funcionalidad implementada. El agente QA revisa la cobertura como parte de su revisión de calidad de código.
+Pasan las pruebas que el plan nombra como comprobaciones: las existentes que el cambio puede romper y otras nuevas para el comportamiento nuevo. `/work` no ejecuta más pruebas por su cuenta. El agente QA revisa la cobertura como parte de su revisión de calidad de código.
 
 ### 3. Solo se modificaron archivos planificados
 
@@ -285,10 +285,10 @@ La revisión de alineación del agente QA (fase VERIFY de ultrawork y Paso 6 de 
 Un proyecto multiagente está completo cuando:
 
 - Todos los agentes de todos los niveles de prioridad terminaron correctamente.
-- Los scripts de verificación pasan para todos los agentes (código de salida 0).
+- Cada tarea terminada superó sus comprobaciones obligatorias y `oma verify agent`.
 - La revisión QA informa de cero hallazgos CRITICAL y cero HIGH.
 - Se confirmó la alineación de los contratos API entre dominios.
-- El build termina correctamente y todas las pruebas pasan.
+- Tras el trabajo en worktrees separados, las comprobaciones del plan también pasan sobre el resultado fusionado.
 - El informe final se escribió en memoria y se presentó al usuario.
 
 ---

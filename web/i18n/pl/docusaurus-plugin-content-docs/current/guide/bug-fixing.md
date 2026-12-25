@@ -287,7 +287,7 @@ Po zastosowaniu poprawki i testu regresji sprawdź:
 
 - [ ] **Test regresji nie przechodzi bez poprawki:** tymczasowo cofnij poprawkę i potwierdź, że test wykrywa błąd.
 - [ ] **Test regresji przechodzi z poprawką:** zastosuj poprawkę i potwierdź, że test przechodzi.
-- [ ] **Odpowiednie istniejące kontrole nadal przechodzą:** uruchom kontrole projektu obejmujące zmienione zachowanie. Build uruchamiaj tylko, gdy zadanie wyraźnie tego wymaga.
+- [ ] **Błąd już nie występuje:** uruchom ponownie polecenie, które go odtworzyło. Inne kontrole `/debug` uruchamia tylko na wyraźną prośbę.
 - [ ] **Przeskanowano podobne wzorce:** ukończono krok 6, a wszystkie znalezione przypadki naprawiono albo udokumentowano.
 - [ ] **Poprawka jest minimalna:** zmieniono tylko konieczne linie, bez niepowiązanej refaktoryzacji.
 - [ ] **Udokumentowano przyczynę źródłową:** raport błędu zawiera objaw, przyczynę źródłową, zastosowaną poprawkę, zmienione pliki, lokalizację testu regresji i znalezione podobne wzorce.
@@ -303,7 +303,7 @@ Workflow debugowania jest ukończony, gdy:
 3. Istnieje test regresji, który nie przechodzi bez poprawki i przechodzi z poprawką.
 4. Bazę kodu przeskanowano pod kątem podobnych wzorców, a wszystkie potwierdzone przypadki obsłużono.
 5. W `.agents/results/bugs/` zapisano raport błędu z: objawem, przyczyną źródłową, zastosowaną poprawką, zmienionymi plikami, lokalizacją testu regresji i znalezionymi podobnymi wzorcami.
-6. Po poprawce wszystkie istniejące testy nadal przechodzą.
+6. Polecenie, które odtworzyło błąd, już go nie pokazuje.
 
 ---
 

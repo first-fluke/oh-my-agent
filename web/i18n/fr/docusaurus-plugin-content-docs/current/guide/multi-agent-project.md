@@ -201,7 +201,7 @@ Chaque critère d'acceptation possède une vérification pertinente, et les vér
 
 ### 2. Les tests passent
 
-Tous les tests existants continuent de passer et les nouveaux tests couvrent la fonctionnalité implémentée. L'agent QA examine la couverture des tests dans sa revue de qualité du code.
+Les tests que le plan désigne comme vérifications passent : ceux qui existent et que le changement peut casser, et de nouveaux pour le nouveau comportement. `/work` ne lance pas d'autres tests de lui-même. L'agent QA examine la couverture des tests dans sa revue de qualité du code.
 
 ### 3. Seuls les fichiers planifiés sont modifiés
 
@@ -285,10 +285,10 @@ La revue d'alignement de l'agent QA (phase VERIFY d'ultrawork, étape 6 de work)
 Un projet multi-agents est terminé lorsque :
 
 - tous les agents de tous les niveaux de priorité ont terminé avec succès ;
-- les scripts de vérification passent pour chaque agent (code de sortie 0) ;
+- chaque tâche terminée a réussi ses vérifications obligatoires et `oma verify agent` ;
 - la revue QA signale zéro constat CRITICAL et zéro constat HIGH ;
 - l'alignement des contrats d'API inter-domaines est confirmé ;
-- le build réussit et tous les tests passent ;
+- après un travail dans des worktrees séparés, les vérifications du plan passent aussi sur le résultat fusionné ;
 - le rapport final est écrit en mémoire et présenté à l'utilisateur.
 
 ---

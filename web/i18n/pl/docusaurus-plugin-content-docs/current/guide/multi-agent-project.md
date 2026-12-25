@@ -201,7 +201,7 @@ Każde kryterium akceptacji ma odpowiednią kontrolę, a kontrole zadeklarowane 
 
 ### 2. Testy przechodzą
 
-Wszystkie istniejące testy nadal przechodzą, a nowe testy pokrywają funkcjonalność. Agent QA sprawdza pokrycie testami w ramach przeglądu jakości kodu.
+Testy, które plan wymienia jako kontrole, przechodzą: istniejące, które zmiana może zepsuć, i nowe dla nowego zachowania. Innych testów `/work` nie uruchamia samo z siebie. Agent QA sprawdza pokrycie testami w ramach przeglądu jakości kodu.
 
 ### 3. Zmieniono tylko zaplanowane pliki
 
@@ -285,10 +285,10 @@ Przegląd Alignment Review agenta QA (faza VERIFY w ultrawork, Krok 6 w work) sy
 Projekt wieloagentowy jest ukończony, gdy:
 
 - Wszyscy agenci na wszystkich poziomach priorytetu ukończyli pracę pomyślnie.
-- Skrypty weryfikacji przechodzą dla każdego agenta (kod wyjścia 0).
+- Każde ukończone zadanie przeszło wymagane kontrole i `oma verify agent`.
 - Przegląd QA wykazuje zero ustaleń CRITICAL i zero HIGH.
 - Potwierdzono zgodność kontraktów API między domenami.
-- Build kończy się pomyślnie i wszystkie testy przechodzą.
+- Po pracy w osobnych worktree kontrole z planu przechodzą także na scalonym wyniku.
 - Raport końcowy został zapisany w pamięci i przedstawiony użytkownikowi.
 
 ---

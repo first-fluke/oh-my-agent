@@ -287,7 +287,7 @@ Controleer na de fix en de regressietest:
 
 - [ ] **Regressietest faalt zonder de fix:** draai de fix tijdelijk terug en bevestig dat de test de bug vangt.
 - [ ] **Regressietest slaagt met de fix:** pas de fix opnieuw toe en bevestig dat de test slaagt.
-- [ ] **Relevante bestaande controles slagen:** voer de projectcontroles uit die het gewijzigde gedrag dekken. Voer alleen een build uit wanneer de taak daar expliciet om vraagt.
+- [ ] **De bug is weg:** voer het commando waarmee de bug is gereproduceerd opnieuw uit. `/debug` voert andere controles alleen uit als je erom vraagt.
 - [ ] **Op vergelijkbare patronen gescand:** stap 6 is voltooid en alle gevonden gevallen zijn opgelost of gedocumenteerd.
 - [ ] **Fix is minimaal:** alleen noodzakelijke regels zijn gewijzigd. Er is geen ongerelateerde refactoring toegevoegd.
 - [ ] **Hoofdoorzaak gedocumenteerd:** het bugrapport bevat symptoom, hoofdoorzaak, toegepaste fix, gewijzigde bestanden, locatie van de regressietest en gevonden vergelijkbare patronen.
@@ -303,7 +303,7 @@ De debugworkflow is voltooid wanneer:
 3. Er een regressietest bestaat die zonder de fix faalt en met de fix slaagt.
 4. De codebase op vergelijkbare patronen is gescand en alle bevestigde gevallen zijn aangepakt.
 5. Een bugrapport is opgeslagen in `.agents/results/bugs/` met symptoom, hoofdoorzaak, toegepaste fix, gewijzigde bestanden, locatie van de regressietest en gevonden vergelijkbare patronen.
-6. Alle bestaande tests blijven slagen na de fix.
+6. Het commando waarmee de bug is gereproduceerd, de bug niet meer laat zien.
 
 ---
 

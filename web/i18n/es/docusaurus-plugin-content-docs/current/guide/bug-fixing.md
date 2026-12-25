@@ -287,7 +287,7 @@ Después de aplicar la corrección y la prueba de regresión, verifica lo siguie
 
 - [ ] **La prueba de regresión falla sin la corrección**: revierte temporalmente la corrección y confirma que la prueba detecta el bug.
 - [ ] **La prueba de regresión pasa con la corrección**: aplica la corrección y confirma que la prueba pasa.
-- [ ] **Las comprobaciones existentes pertinentes siguen pasando**: ejecuta las comprobaciones del proyecto que cubren el comportamiento modificado. Ejecuta un build solo cuando la tarea lo requiera explícitamente.
+- [ ] **El bug ya no aparece**: vuelve a ejecutar el comando que lo reprodujo. `/debug` ejecuta otras comprobaciones solo cuando se las pides.
 - [ ] **Se buscaron patrones similares**: se completó el Paso 6 y todas las instancias encontradas se corrigieron o documentaron.
 - [ ] **La corrección es mínima**: solo se cambiaron las líneas necesarias y no se incluyó refactorización no relacionada.
 - [ ] **La causa raíz está documentada**: el reporte del bug registra el síntoma, la causa raíz, la corrección aplicada, los archivos modificados, la ubicación de la prueba de regresión y los patrones similares encontrados.
@@ -303,7 +303,7 @@ El flujo de depuración termina cuando:
 3. Existe una prueba de regresión que falla sin la corrección y pasa con ella.
 4. Se buscó en el codebase patrones similares y se abordaron todas las instancias confirmadas.
 5. Hay un reporte del bug guardado en `.agents/results/bugs/` con el síntoma, la causa raíz, la corrección aplicada, los archivos modificados, la ubicación de la prueba de regresión y los patrones similares encontrados.
-6. Todas las pruebas existentes siguen pasando después de la corrección.
+6. El comando que reprodujo el bug ya no lo muestra.
 
 ---
 
