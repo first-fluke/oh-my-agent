@@ -96,8 +96,8 @@ impl<'w> Way<'w> {
 }
 
 impl Checker<'_> {
-    /// Everything that the key of this entry has to fit. None when nothing around the object asks for anything, as in
-    /// `expect(cart).toEqual({ total: 1 })`. `expected`: what the compiler expects of the object itself. Without
+    /// Everything that the key of this entry has to fit. None when it is certain that nothing asks for anything, as in
+    /// `expect(cart).toEqual({ total: 1 });`. `expected`: what the compiler expects of the object itself. Without
     /// `unseens` nobody wants to know [`Fit::unseen`].
     pub fn fits(
         &self,
@@ -123,8 +123,10 @@ impl Checker<'_> {
             match outer.kind() {
                 kind if THROUGH.contains(&kind) => {}
                 Kind::AS_EXPRESSION if is_const(outer.child(Part::Type)) => {}
+                // It gives back the object with its own type, whatever it asks for.
+                Kind::SATISFIES_EXPRESSION => is_expected = true,
                 Kind::ARROW_FUNCTION => functions += 1,
-                Kind::RETURN_STATEMENT => {
+                Kind::RETURN_STATEMENT | Kind::YIELD_EXPRESSION => {
                     let function = outer.above().find(|at| is_function(*at));
                     outer = function.unwrap_or(outer.missing());
                     let is_own = outer.parent().kind() == Kind::OBJECT_LITERAL_EXPRESSION;
@@ -178,13 +180,13 @@ impl Checker<'_> {
     }
 
     /// What a call takes for this value, or a tag for its attributes. As the function was written the type still names its
-    /// type parameters. None when it takes everything.
+    /// type parameters. None when it takes everything, and is the only form of the function.
     fn taken(&self, call: Node, value: Node, way: Way) -> Reply<Option<Vec<Fit>>> {
         let is_tag = value.kind() == Kind::JSX_ATTRIBUTES;
-        let mut arguments = call.child(Part::Arguments).children();
+        let arguments: Vec<_> = call.child(Part::Arguments).children().collect();
         let position = match is_tag {
             true => Some(0),
-            false => arguments.position(|one| one == value),
+            false => arguments.iter().position(|one| *one == value),
         };
         let nobody_knows = || Ok(Some(Vec::new()));
         let Some(position) = position else {
@@ -193,9 +195,13 @@ impl Checker<'_> {
         let Some(called) = self.called_at(way.file, call)? else {
             return nobody_knows();
         };
-        if let Some(declared) = &called.declaration {
+        // Behind `...carts` nobody knows which parameter gets the value.
+        let mut before = arguments.iter().take(position + 1);
+        let is_counted = before.all(|one| one.kind() != Kind::SPREAD_ELEMENT);
+        if let Some(declared) = called.declaration.as_ref().filter(|_| is_counted) {
             let file = self.file_by(declared.file())?;
-            if takes_everything(file.tree.node(declared.index()), position) {
+            let function = file.tree.node(declared.index());
+            if takes_everything(function, position) && self.forms(way.file, call)? == 1 {
                 return Ok(None);
             }
         }
@@ -219,35 +225,38 @@ impl Checker<'_> {
         }
         if found.iter().any(|fit| fit.is_certain) {
             // Another form of the function can take the object with every key.
-            let name = if is_tag {
-                Part::TagName
-            } else {
-                Part::Expression
-            };
-            let mut forms = 0;
-            if let Some(function) = self.type_at(way.file, call.child(name))? {
-                let is_new = call.kind() == Kind::NEW_EXPRESSION;
-                for with_new in [false, true] {
-                    if is_tag || with_new == is_new {
-                        forms += self.signatures(&function, with_new)?.len();
-                    }
-                }
-            }
+            let is_only = self.forms(way.file, call)? == 1;
             for fit in &mut found {
-                fit.is_certain &= forms == 1;
+                fit.is_certain &= is_only;
             }
         }
         Ok(Some(found))
     }
 
-    /// What is expected of a value in which the object is, if anything.
+    /// So many forms has the function that is called here.
+    fn forms(&self, file: &File, call: Node) -> Reply<usize> {
+        let (name, with_new) = match call.kind() {
+            Kind::CALL_EXPRESSION => (Part::Expression, &[false][..]),
+            Kind::NEW_EXPRESSION => (Part::Expression, &[true][..]),
+            _ => (Part::TagName, &[false, true][..]),
+        };
+        let Some(function) = self.type_at(file, call.child(name))? else {
+            return Ok(0);
+        };
+        let forms = with_new.iter().map(|one| self.signatures(&function, *one));
+        Ok(all(forms)?.concat().len())
+    }
+
+    /// What is expected of a value in which the object is. None when nobody gets it, as in `await save({ total: 1 });`.
     fn wanted(&self, value: Node, way: Way) -> Reply<Option<Vec<Fit>>> {
-        if value.parent().kind() == Kind::EXPRESSION_STATEMENT {
+        let mut around = value.above().map(Node::kind);
+        let outer = around.find(|kind| *kind != Kind::AWAIT_EXPRESSION);
+        if outer == Some(Kind::EXPRESSION_STATEMENT) {
             return Ok(None);
         }
         let expected = self.expected_at(way.file, value)?;
         let Some(expected) = expected.filter(|expected| !is_open(expected)) else {
-            return Ok(None);
+            return Ok(Some(Vec::new()));
         };
         match self.type_at(way.file, value)? {
             Some(made) => self.compared(&made, &expected, way).map(Some),

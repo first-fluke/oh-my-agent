@@ -47,9 +47,13 @@ impl<'l> Look<'l, '_> {
                     return Ok(is_tagged);
                 }
                 Kind::AS_EXPRESSION | Kind::TYPE_ASSERTION_EXPRESSION if is_const(type_) => {}
+                // It gives back the value with its own type, and the next one asks for something, too.
+                Kind::SATISFIES_EXPRESSION => {
+                    self.names(type_);
+                    is_expected = true;
+                }
                 Kind::AS_EXPRESSION
                 | Kind::TYPE_ASSERTION_EXPRESSION
-                | Kind::SATISFIES_EXPRESSION
                 | Kind::EXPORT_ASSIGNMENT
                 | Kind::VARIABLE_DECLARATION => {
                     self.names(type_);
