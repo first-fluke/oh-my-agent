@@ -1,6 +1,6 @@
 {
   "name": "oma-frontend",
-  "version": "28.4.0",
+  "version": "28.5.0",
   "description": "Frontend implementation, interface design, review, and debugging",
   "author": {
     "name": "First Fluke"
@@ -24,23 +24,6 @@
     "./agents/pm-planner.md",
     "./agents/qa-reviewer.md",
     "./agents/debug-investigator.md"
-  ],
-  "commands": [
-    "./commands/architecture.md",
-    "./commands/brainstorm.md",
-    "./commands/convert.md",
-    "./commands/debug.md",
-    "./commands/deepinit.md",
-    "./commands/design.md",
-    "./commands/oma-mode.md",
-    "./commands/plan.md",
-    "./commands/review.md",
-    "./commands/schedule.md",
-    "./commands/scm.md",
-    "./commands/stack-set.md",
-    "./commands/ultrawork.md",
-    "./commands/unslop.md",
-    "./commands/work.md"
   ],
   "hooks": {
     "SessionStart": [
