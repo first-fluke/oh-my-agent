@@ -1313,7 +1313,8 @@ export function runInvariantShellCommand(
   if (isTimeout(checked.error, checked.signal)) {
     const timeoutMs = options.orphanKillTimeout?.() ?? 5_000;
     if (group) killGitBashGroup(resolved.bash, group, options.env, timeoutMs);
-    else if (checked.pid) killOrphanedGitBash(checked.pid, timeoutMs);
+    else if (checked.pid)
+      killOrphanedChildren(checked.pid, timeoutMs, { name: "bash.exe" });
   }
   return { checked };
 }
@@ -1412,13 +1413,24 @@ function killGitBashGroup(
 }
 
 /**
- * Fallback for a Git Bash that timed out before it reported its process group:
- * Windows keeps the dead launcher's PID as the child's ParentProcessId, so the
- * shell behind `bin\bash.exe` is found by it and stopped with its tree.
+ * Fallback for a timed-out process whose group could not be stopped: Windows
+ * keeps the dead launcher's PID as the child's ParentProcessId, so what it
+ * started is found by that PID and stopped with its tree. `name` narrows the
+ * search to one program (the shell behind `bin\bash.exe`); `createdAfter`
+ * keeps a reused PID from matching a process older than the timed-out run.
  * Best-effort, bounded, never throws.
  */
-function killOrphanedGitBash(launcherPid: number, timeoutMs: number): void {
+function killOrphanedChildren(
+  launcherPid: number,
+  timeoutMs: number,
+  filter: { name?: string; createdAfter?: Date } = {},
+): void {
   if (!Number.isInteger(launcherPid) || launcherPid <= 0) return;
+  const conditions = [`ParentProcessId=${launcherPid}`];
+  if (filter.name) conditions.push(`Name='${filter.name}'`);
+  const created = filter.createdAfter
+    ? ` | Where-Object { $_.CreationDate -ge [datetime]'${filter.createdAfter.toISOString()}' }`
+    : "";
   try {
     spawnSync(
       "powershell.exe",
@@ -1426,7 +1438,7 @@ function killOrphanedGitBash(launcherPid: number, timeoutMs: number): void {
         "-NoProfile",
         "-NonInteractive",
         "-Command",
-        `Get-CimInstance Win32_Process -Filter "ParentProcessId=${launcherPid} AND Name='bash.exe'" | ForEach-Object { taskkill.exe /T /F /PID $_.ProcessId | Out-Null }`,
+        `Get-CimInstance Win32_Process -Filter "${conditions.join(" AND ")}"${created} | ForEach-Object { taskkill.exe /T /F /PID $_.ProcessId | Out-Null }`,
       ],
       { stdio: "ignore", timeout: timeoutMs, windowsHide: true },
     );
@@ -1625,6 +1637,9 @@ function runInCandidate(
         "--no-progress",
       ];
       ranCommand = ["hk", ...args].join(" ");
+      const startedAt = new Date();
+      const orphanKillTimeout = () =>
+        deadline.timeout(Math.floor(deadline.remaining() * STOP_SHARE));
       checked = spawnSync("hk", args, {
         cwd: candidate.cwd,
         env: environment,
@@ -1635,6 +1650,16 @@ function runInCandidate(
         ...(process.platform === "win32" ? {} : POSIX_GROUP),
       });
       killTimedOutGroup(checked);
+      // Windows: the timeout stops hk only, and what hk started (cmd.exe, the
+      // step's programs) keeps running. Their ParentProcessId still names hk.
+      if (
+        process.platform === "win32" &&
+        checked.pid &&
+        isTimeout(checked.error, checked.signal)
+      )
+        killOrphanedChildren(checked.pid, orphanKillTimeout(), {
+          createdAfter: startedAt,
+        });
     }
     const shellCommand = checked
       ? undefined
