@@ -6,17 +6,19 @@
  * Each run is an independent child process — this is the realistic cost
  * paid by a vendor's hook system on every user prompt.
  *
- * Measured on 2026-06-06 (macOS Darwin 25.5.0, Apple Silicon):
- *   p50 ~624 ms  |  p95 ~821 ms  |  max ~848 ms
- *   (after fixing the runWithTimeout dangling-setTimeout leak in dispatch.ts
- *    that previously kept the event loop alive ~5 s on every invocation.)
+ * Measured on 2026-12-25 on GitHub runners with Node 26 and a warm compile
+ * cache, UserPromptSubmit in a newly installed project, p50 / p90:
+ *   Linux     98 / 102 ms   (`node -e 0`: 22 ms)
+ *   Windows  164 / 169 ms   (`node -e 0`: 42 ms)
+ *   macOS    147 / 177 ms   (`node -e 0`: 41 ms)
  *
  * Latency SLO (design 019):
- *   - p95 ceiling: 1500 ms (~1.8x headroom over the measured ~821 ms).
- *   - The dominant cost is node startup + loading the ~6.5 MB bundled cli.js
- *     (`oma --version` alone is ~640 ms). The bin entry now enables Node's
- *     compile cache (cli/scripts/write-bin-entry.mjs), which removes most of
- *     the parse cost; a leaner hook entrypoint would cut the rest.
+ *   - p95 ceiling: 1500 ms, far above these numbers, so that a slow or busy
+ *     machine passes too.
+ *   - bin/cli.js turns on Node's compile cache and loads bin/cli-hook.js, the
+ *     bundle of the hook commands alone (cli/scripts/write-bin-entry.mjs).
+ *     cli/scripts/check-bundle.mjs keeps that bundle small, and keeps Node's
+ *     network modules out of a hook that sends no request.
  *
  * Invocation (do NOT use `bun run test` — this is on-demand only):
  *   node --loader ts-node/esm cli/__bench__/oma-hook-latency.bench.ts

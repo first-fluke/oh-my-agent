@@ -1,61 +1,9 @@
 #!/usr/bin/env node
-import { Command, Option } from "commander";
-import pkg from "./package.json";
-import {
-  resolveInstallContext,
-  setInstallContext,
-} from "./platform/install-context.js";
+import { createRootProgram, runProgram, VERSION } from "./root-program.js";
 import type { CommandSurface } from "./utils/command-surface.js";
-import { installPipeSafeConsole } from "./utils/pipe-safe-console.js";
 
-const VERSION = pkg.version;
-
-installPipeSafeConsole();
-
-const program = new Command();
+const program = createRootProgram();
 let commandSurface: CommandSurface | undefined;
-
-program
-  .name("oh-my-agent")
-  .description("Multi-Agent Orchestrator for AI IDEs")
-  .version(VERSION)
-  .option(
-    "-g, --global",
-    "operate on the OMA global install ($OMA_HOME/.agents, default ~/.oma/.agents)",
-  )
-  .addOption(
-    new Option(
-      "--oma-home <path>",
-      "Global storage root for OS executors",
-    ).hideHelp(),
-  )
-  .addOption(
-    new Option(
-      "--oma-state-home <path>",
-      "Explicit profile root for OS executors",
-    ).hideHelp(),
-  )
-  .showSuggestionAfterError()
-  // The parser still has the names from before the option standard, so its own
-  // help would show options that are refused. `--help` shows the valid ones.
-  .showHelpAfterError("Run the same command with --help to see its options.")
-  .addHelpText(
-    "after",
-    "\nAliases:\n  oma  Alias for oh-my-agent after global installation.\n",
-  );
-
-program.hook("preAction", () => {
-  const opts = program.opts<{
-    global?: boolean;
-    omaHome?: string;
-    omaStateHome?: string;
-  }>();
-  if (opts.omaHome !== undefined) process.env.OMA_HOME = opts.omaHome;
-  if (opts.omaStateHome !== undefined)
-    process.env.OMA_STATE_HOME = opts.omaStateHome;
-  const ctx = resolveInstallContext({ global: opts.global === true });
-  setInstallContext(ctx);
-});
 
 /**
  * Register the full command tree. Every command module is imported lazily so
@@ -157,10 +105,11 @@ async function registerFullCli(): Promise<void> {
     );
 }
 
-// Fast path: `oma hook …` runs on every user prompt via the vendor hook
-// wrappers (oma-hook.sh), so it must not pay the full command tree's
-// module-evaluation cost (~0.4s). Register only the hook slice; any other
-// argv shape (including `oma -g hook`) falls through to the full CLI.
+// Fast path: `oma hook …` runs on every event of an agent, so only the hook
+// slice is registered; any other argv shape (including `oma -g hook`) falls
+// through to the full CLI. The published bin entry goes further and loads the
+// bundle of cli-hook.ts for it (scripts/write-bin-entry.mjs); this branch is
+// for a run of the sources.
 // `oma bridge` gets the same treatment for memory rather than latency: it is a
 // long-lived stdio proxy that every MCP client session keeps (codex keeps
 // several), so the full tree would stay resident in each one all session.
@@ -181,16 +130,7 @@ if (process.argv[2] === "agent:acp") {
     await registerFullCli();
   }
 
-  const { createCommandSurface } = await import("./utils/command-surface.js");
-  commandSurface = createCommandSurface(program);
-  try {
-    const argv = process.argv.slice(2);
-    if (!commandSurface.showHelp(argv))
-      await program.parseAsync(commandSurface.normalize(argv), {
-        from: "user",
-      });
-  } catch (error) {
-    console.error(error instanceof Error ? error.message : String(error));
-    process.exitCode = 1;
-  }
+  await runProgram(program, (surface) => {
+    commandSurface = surface;
+  });
 }

@@ -3,7 +3,11 @@ import { mkdtempSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { BUNDLE_FILE, writeBinEntry } from "./write-bin-entry.mjs";
+import {
+  BUNDLE_FILE,
+  HOOK_BUNDLE_FILE,
+  writeBinEntry,
+} from "./write-bin-entry.mjs";
 
 describe("write-bin-entry", () => {
   const roots: string[] = [];
@@ -13,11 +17,15 @@ describe("write-bin-entry", () => {
     roots.length = 0;
   });
 
-  function setup(bundleSource: string): { root: string; entry: string } {
+  function setup(
+    bundleSource: string,
+    hookBundleSource = bundleSource,
+  ): { root: string; entry: string } {
     const root = mkdtempSync(join(tmpdir(), "oma-bin-entry-"));
     roots.push(root);
     writeFileSync(join(root, "package.json"), '{"type":"module"}\n');
     writeFileSync(join(root, BUNDLE_FILE), bundleSource);
+    writeFileSync(join(root, HOOK_BUNDLE_FILE), hookBundleSource);
     return { root, entry: writeBinEntry(root) };
   }
 
@@ -53,6 +61,23 @@ describe("write-bin-entry", () => {
       argv1: entry,
       args: ["hook", "run"],
     });
+  });
+
+  it.each([
+    [["hook", "run", "--vendor", "claude"], "hook"],
+    [["hook", "script"], "hook"],
+    [["hook", "--help"], "hook"],
+    [["hook"], "hook"],
+    [["hook", "probe"], "main"],
+    [["hook:probe"], "main"],
+    [["hook:cli-update"], "main"],
+    [["-g", "hook", "run"], "main"],
+    [["update"], "main"],
+    [[], "main"],
+  ])("loads the bundle for %j", (args, bundle) => {
+    const { root, entry } = setup('console.log("main")', 'console.log("hook")');
+
+    expect(run(entry, root, args).stdout.trim()).toBe(bundle);
   });
 
   it("enables the compile cache before the bundle loads", () => {
