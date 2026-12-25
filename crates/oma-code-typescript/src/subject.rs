@@ -122,6 +122,10 @@ impl<'s> Source<'s> {
             Kind::EXPORT_ASSIGNMENT => Some(self.default(name, begin)),
             Kind::DEFAULT_KEYWORD => Some(self.default(name.parent(), begin)),
             Kind::IDENTIFIER if computed => None,
+            _ if self.is_path(name) => {
+                let message = "this is an import path, so its uses cannot be found by a name";
+                return Err(refuse(Reason::Unsupported, message));
+            }
             _ => self.named(name),
         };
         match subject {
@@ -135,6 +139,14 @@ impl<'s> Source<'s> {
             }
             None => Err(nothing()),
         }
+    }
+
+    /// Is it the name in `declare module "./cart"`, `declare module "*.svg"`, or one with which a module adds to a
+    /// package? Others write a path of their own for it, or mean the package.
+    fn is_path(&self, name: Node) -> bool {
+        let is_module = name.is_quoted() && name.parent().kind() == Kind::MODULE_DECLARATION;
+        let text = name.text();
+        is_module && (text.starts_with('.') || text.contains('*') || self.is_module())
     }
 
     /// The names by which others call a class: its own, that of a variable which holds it, or `default`.
@@ -229,7 +241,8 @@ impl<'s> Source<'s> {
         self.tree.is_module() || is_script(self.path.as_str()) && nodes.any(is_of_module)
     }
 
-    /// Can others import this? In a file that only describes, all is exported if nothing says what is.
+    /// Can others import this? In a file that only describes, all is exported if nothing says what is. The same
+    /// holds inside of `declare global { namespace Shop {} }`.
     fn is_exported(&self, declared: Node<'s>, name: &str) -> bool {
         let mut passed = self.statements.exports.iter();
         let passes = passed.any(|passed| passed.from.is_none() && passed.there == name);
@@ -241,9 +254,12 @@ impl<'s> Source<'s> {
             let exports = [Kind::EXPORT_ASSIGNMENT, Kind::EXPORT_DECLARATION];
             exports.contains(&at.kind()) || has_modifier(at, Kind::EXPORT_KEYWORD)
         };
+        let is_told = |at: Node| {
+            at.kind() == Kind::MODULE_DECLARATION && has_modifier(at, Kind::DECLARE_KEYWORD)
+        };
         let describes = [".d.ts", ".d.mts", ".d.cts"];
         let describes = describes.iter().any(|end| self.path.name().ends_with(end));
-        passes || describes || statement.any(says)
+        passes || describes || statement.any(says) || declared.above().any(is_told)
     }
 }
 
@@ -385,6 +401,11 @@ mod tests {
         assert_eq!(reach("a.ts", shop), Reach::File);
         let shop = "export declare namespace Shop { const |total: 1; }";
         assert_eq!(reach("a.d.ts", shop), Reach::Holders);
+        assert_eq!(reach("a.ts", shop), Reach::Holders);
+        let shop = "declare global { namespace Shop { interface |Cart {} } } export {};";
+        assert_eq!(reach("a.ts", shop), Reach::Holders);
+        let shop = "declare function f(): 1; export namespace Shop { interface |Cart {} }";
+        assert_eq!(reach("a.ts", shop), Reach::File);
         for (marked, wanted) in [
             (
                 "declare global { interface |Cart {} } export {};",
@@ -478,9 +499,15 @@ mod tests {
             ("class A { |[b] = 1 }", Reason::Unsupported),
             ("class A { |[Symbol.iterator]() {} }", Reason::Unsupported),
             ("run(class { |constructor() {} });", Reason::Unsupported),
+            ("declare module \"|./b\" {}", Reason::Unsupported),
+            ("declare module |\"*.svg\" {}", Reason::Unsupported),
+            ("export {}; declare module \"|b\" {}", Reason::Unsupported),
         ] {
             let refusal = asked("a.ts", marked).unwrap_err();
             assert_eq!(refusal.reason, reason, "{marked}: {refusal:?}");
         }
+        // Whoever imports this one writes the same.
+        let whole = "declare module \"|b\" {}";
+        assert_eq!(reach("a.d.ts", whole), Reach::Importers);
     }
 }

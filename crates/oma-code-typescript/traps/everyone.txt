@@ -34,6 +34,20 @@ let kept = 0;
 ({ weight: kept } = scales); // use:Cart/weight
 === web/src/kit.ts
 declare const plain: number; // is:plain
+=== web/src/visit.ts
+export {};
+declare global {
+  namespace Visit { interface Guest { seat: number; } } // is:Visit is:Guest is:Guest/seat
+  namespace Yard.Gate { const height: number; } // is:Yard is:Gate is:height
+}
+=== web/src/told.ts
+export declare namespace Told { interface Kept { depth: number; } } // is:Told is:Kept is:Kept/depth
+export namespace Real { interface Hidden { depth: number; } } // is:Hidden
+=== web/src/greeting.ts
+import type { Told } from "./told";
+export const greet = (guest: Visit.Guest) => guest.seat; // use:Visit use:Guest use:Guest/seat
+export const high = Yard.Gate.height; // use:Yard use:Gate use:height
+export const deep = (kept: Told.Kept) => kept.depth; // use:Told use:Kept use:Kept/depth
 === web/src/door.ts
 export const shut = 1; // is:shut
 === web/src/doors.d.ts
@@ -61,6 +75,7 @@ import "../../web/src/shop";
 export const total = (shop: Shop) => shop.total; // other:Shop other:Shop/total
 export const first = opened.total; // other:opened other:Shop/total
 export const second = plain; // other:plain
+export const third = (guest: Visit.Guest) => guest.seat; // other:Visit other:Guest other:Guest/seat
 === app/src/hall.ts
 import * as missing from "doors";
 export const hall = Door.shut; // other:shut

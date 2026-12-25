@@ -1,0 +1,28 @@
+=== package.json
+{ "name": "shop", "version": "1.0.0", "dependencies": { "kit": "1.0.0", "gone": "1.0.0" } }
+=== tsconfig.json
+{
+  "compilerOptions": { "strict": true, "module": "esnext", "moduleResolution": "bundler", "types": [], "noEmit": true },
+  "include": ["src"]
+}
+=== src/kit.ts
+import "kit";
+declare module "kit" { interface Style { extra?: string; } } // is:Style
+=== src/style.ts
+import * as Kit from "kit";
+import { Style } from "gone"; // open:Style
+export let style: Kit.Style; // open:Style
+export let mine: import("kit").Style; // open:Style
+export let passed: Style; // open:Style
+export interface Wide extends Kit.Style { width: number; } // open:Style
+=== src/cart.ts
+export interface Cart { total: number; } // is:Cart
+=== src/shop.ts
+import * as shop from "./cart";
+import * as gone from "gone";
+export let cart: shop.Cart; // use:Cart
+export let there: gone.Cart; // other:Cart
+export let mine: import("gone").Cart; // other:Cart
+export let deep: import("gone").Shop.Cart; // other:Cart
+export let nobody: Nobody.Cart; // other:Cart
+export interface Wide extends gone.Cart { width: number; } // other:Cart

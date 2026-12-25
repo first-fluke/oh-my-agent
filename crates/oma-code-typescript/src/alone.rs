@@ -358,7 +358,8 @@ mod tests {
                 "space.ts",
                 "export namespace Shop { const tax = 1; export const all = tax; let shut; export { shut }; }\n\
                  namespace Inner { export class Cart {} }\n\
-                 declare module \"kit\" { const price: number; }",
+                 declare module \"kit\" { const price: number; }\n\
+                 export declare namespace Told { interface Kept { depth: number } }",
             ),
             (
                 "common.js",
@@ -370,7 +371,7 @@ mod tests {
         let context = project.context();
         let disk = Disk::new(&context);
         let mut compiler = Compiler::start(&context, &disk, Talk::InTurn).unwrap();
-        let mut seen = Vec::new();
+        let (mut seen, mut refused) = (Vec::new(), Vec::new());
         for (path, _) in files {
             let path = ProjectPath::new(path).unwrap();
             let text = context.read(&path).unwrap();
@@ -384,7 +385,10 @@ mod tests {
             };
             let (symbols, _) = parts(oma_code_syntax::outline(&context, &path).unwrap());
             for symbol in symbols {
-                let asked = source.asked(symbol.place.at).unwrap();
+                let Ok(asked) = source.asked(symbol.place.at) else {
+                    refused.push(symbol.name);
+                    continue;
+                };
                 let guess = guess(&symbol, text.as_str(), &statements);
                 let name = format!("{path} {}: {guess:?}", symbol.name);
                 let who = asked.subjects[0].reach;
@@ -405,11 +409,13 @@ mod tests {
             "class.ts Cart/#hidden: File",
             "class.ts Cart/price: Holders",
             "space.ts Shop/tax: File",
+            "space.ts Told/Kept: Importers",
             "common.js sizes: File",
             "old.js all: Importers",
         ] {
             assert!(seen.iter().any(|seen| seen == one), "{one} in {seen:#?}");
         }
+        assert_eq!(refused, ["kit"]);
     }
 
     #[test]

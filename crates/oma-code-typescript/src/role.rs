@@ -145,9 +145,20 @@ pub fn is_import_path(text: Node) -> bool {
     }
 }
 
+/// The type `import("./cart").Cart` or `import("./cart").Shop.Cart` around one of its names.
+pub fn import_type(name: Node) -> Option<Node> {
+    let mut above = name.above();
+    let outer = above.find(|at| at.kind() != Kind::QUALIFIED_NAME);
+    outer.filter(|outer| outer.kind() == Kind::IMPORT_TYPE)
+}
+
 /// The import path of the statement in which a name stands: of an import, of an export, or of
-/// `const { total } = await import("./cart")`.
+/// `const { total } = await import("./cart")`. And that of `import("./cart").Cart`.
 pub fn import_path(name: Node) -> Option<String> {
+    if let Some(type_) = import_type(name) {
+        let path = type_.below().find(|node| node.is_quoted())?;
+        return Some(path.text().into_owned());
+    }
     let statement = [
         Kind::IMPORT_DECLARATION,
         Kind::JS_IMPORT_DECLARATION,
@@ -341,6 +352,12 @@ mod tests {
             ),
             ("const total| = load(\"./cart\");", None),
             ("total|();", None),
+            ("let a: import(\"./cart\").Cart|;", Some("./cart")),
+            ("let a: import(\"./cart\").Shop|.Cart;", Some("./cart")),
+            ("let a: import(\"./cart\").Shop.Cart|;", Some("./cart")),
+            ("let a: typeof import(\"./cart\").total|;", Some("./cart")),
+            ("let a: import(\"./list\").List<Cart|>;", None),
+            ("let a: import(\"./list\").List<Shop.Cart|>;", None),
         ] {
             let (tree, end) = marked(text);
             let path = import_path(tree.name_at(end));
