@@ -16,6 +16,7 @@ import {
 } from "../../platform/install-presets.js";
 import { hasInstalledProject } from "../../platform/manifest.js";
 import { loadDevToolsBrowsers } from "../../utils/config.js";
+import { installCommand } from "../../utils/install-mode-text.js";
 import { isUnattended } from "../../utils/unattended.js";
 import { ensureAsideInstalled } from "../../vendors/aside.js";
 import { syncBrowserMcp } from "../../vendors/browser-mcp.js";
@@ -26,7 +27,9 @@ import { resolveUpdateVendors } from "./vendors.js";
 export async function updateMcp(options: UpdateOptions = {}): Promise<void> {
   const root = getInstallRoot();
   if (!hasInstalledProject(root)) {
-    throw new Error("oh-my-agent is not installed. Run `oma install` first.");
+    throw new Error(
+      `oh-my-agent is not installed. Run \`${installCommand("oma install")}\` first.`,
+    );
   }
   const release = lockInstall(root);
   try {

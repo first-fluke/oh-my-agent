@@ -28,6 +28,7 @@
 import { detectRuntimeVendor } from "../io/runtime-dispatch/detect.js";
 import { resolveDefaultCli } from "../platform/agent-config/default-cli.js";
 import type { OmaConfig } from "../platform/agent-config/types.js";
+import { settingsFile } from "./install-mode-text.js";
 import { llmProviderEntries } from "./providers.js";
 import { isRecord } from "./type-guards.js";
 
@@ -205,7 +206,7 @@ export function resolveLlmProvider(
   const entry = llmProviderEntries(config.providers)[name];
   if (!entry) {
     throw new FreeProviderError(
-      `Unknown provider "${name}". Declare it as an object under providers: in .agents/oma-config.yaml (base_url, api_key_env, transport, default_model).`,
+      `Unknown provider "${name}". Declare it as an object under providers: in ${settingsFile()} (base_url, api_key_env, transport, default_model).`,
     );
   }
   const label = providerLabel(name);

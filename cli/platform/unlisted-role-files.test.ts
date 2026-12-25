@@ -169,4 +169,20 @@ describe("unlistedRoleFilesMessage", () => {
   it("has no message without such hosts", () => {
     expect(unlistedRoleFilesMessage([])).toBeUndefined();
   });
+
+  it("names the settings of the OMA home and the global command in a global installation", () => {
+    fixture.home = mkdtempSync(join(tmpdir(), "oma-unlisted-global-home-"));
+    roots.push(fixture.home);
+    const omaHome = join(fixture.home, ".oma");
+    vi.stubEnv("OMA_HOME", omaHome);
+    setInstallContext({ mode: "global", installRoot: omaHome });
+
+    expect(
+      unlistedRoleFilesMessage([
+        { host: "claude", folder: ".claude", files: 1 },
+      ]),
+    ).toBe(
+      `.claude has role files from an older OMA, but claude is not in \`vendors\` (${join("~", ".oma", ".agents", "oma-config.yaml")}), so they were not updated. Add it there and run \`oma link --global\`, or delete the files.`,
+    );
+  });
 });

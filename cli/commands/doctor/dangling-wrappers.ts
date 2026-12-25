@@ -3,6 +3,7 @@ import {
   DANGLING_WRAPPER_FIX_COMMAND,
   type DanglingWrapper,
 } from "../../platform/skills-installer/dangling-wrappers.js";
+import { installCommand } from "../../utils/install-mode-text.js";
 
 /** Wrappers listed before the rest are summarized; `--json` carries them all. */
 const PREVIEW_LIMIT = 10;
@@ -24,6 +25,6 @@ export function formatDanglingWrappers(
       ({ display, target }) => `  ${display} ${pc.dim(`→ ${target}`)}`,
     ),
     ...(hidden > 0 ? [pc.dim(`  … and ${hidden} more`)] : []),
-    `Run ${pc.cyan(DANGLING_WRAPPER_FIX_COMMAND)} to remove them.`,
+    `Run ${pc.cyan(installCommand(DANGLING_WRAPPER_FIX_COMMAND))} to remove them.`,
   ].join("\n");
 }

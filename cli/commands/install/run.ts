@@ -63,6 +63,7 @@ import {
 import { tildePath } from "../../utils/display-path.js";
 import { type FolderHost, hostFolder } from "../../utils/host-folder.js";
 import { lockPath } from "../../utils/install-lock.js";
+import { installCommand } from "../../utils/install-mode-text.js";
 import { loadProviders } from "../../utils/providers.js";
 import { ensureAsideInstalled } from "../../vendors/aside.js";
 import { reportEgoStatus } from "../../vendors/ego.js";
@@ -509,7 +510,7 @@ export async function install(options: InstallOptions = {}): Promise<void> {
       // into a runtime, so oma won't trigger anywhere until the user links one.
       if (vendors.length === 0) {
         p.log.warn(
-          "No CLI vendor configured — .agents/ is installed but no runtime is wired. Run `oma link <vendor>` (e.g. `oma link claude`) to activate one.",
+          `No CLI vendor configured — .agents/ is installed but no runtime is wired. Run \`${installCommand("oma link <vendor>")}\` (e.g. \`${installCommand("oma link claude")}\`) to activate one.`,
         );
       }
 

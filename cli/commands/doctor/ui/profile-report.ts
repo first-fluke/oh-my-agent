@@ -4,6 +4,10 @@
 
 import * as p from "@clack/prompts";
 import pc from "picocolors";
+import {
+  installCommand,
+  settingsFile,
+} from "../../../utils/install-mode-text.js";
 import type { ProfileReport } from "../profile.js";
 import { renderTable } from "./visual-width.js";
 
@@ -46,8 +50,10 @@ export async function renderProfileReport(
   if (report.missingPreset) {
     p.log.error(
       [
-        pc.red("model_preset not found or unknown in .agents/oma-config.yaml"),
-        pc.dim("Run `oma install` to set a model preset."),
+        pc.red(`model_preset not found or unknown in ${settingsFile()}`),
+        pc.dim(
+          `Run \`${installCommand("oma install")}\` to set a model preset.`,
+        ),
         pc.dim("Example: model_preset: auto"),
       ].join("\n"),
     );
