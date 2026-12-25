@@ -1583,6 +1583,7 @@ Sections 4 and 8.2 plan these two, but they leave open how each is done. Section
 - **What a difference means.** The labels of the first pass count, because section 4 puts the clean copy on the system of the agents. A label that differs is reported with both values and with the reason. It changes no number of section 7. Nobody opens the held-out tests or their output to find a reason. If the reason cannot be found without them, the tables say that it is not known.
 - **What is repeated.** Only a part that stops for an outside reason, for example because a download fails. If the script itself turns out to be wrong, it is corrected, and then the whole pass runs again. The results name every such run.
 - **What was known before.** A trial on another computer showed that all 195 states of R2 can be rebuilt. It used Git and ran no check and no test. It also compared the artifacts ((a2), section 4), and the result was that of the first pass everywhere.
+- **R2.** The pass over its records ran once, on 25 December (CI run 51688109138), and no part was repeated. [results-r2.md](results-r2.md) has the result.
 
 #### The overhead probe (sections 8.2 and 8.3)
 
@@ -1605,7 +1606,9 @@ Sections 4 and 8.2 plan these two, but they leave open how each is done. Section
 - **What is measured:** the time of the bare check, and then of `begin`, `verify --required`, `finish` and `resume --dry-run` around the same check. The overhead of `verify` is its time minus that of the bare check right before it. The tables have the median and the quartiles.
 - **The file cache of the system is not emptied.** So most files come from memory, as they do when an agent has just worked on them. With a cold disk it would take longer. The probe does not show how much.
 - **Stored records (section 8.3).** Their sizes come from the same runs. Their growth is measured with 1, 2, 5, 10, 20 and 50 receipts in one run.
+  - **Added on 25 December.** The probe has a small contract with one check. So the results tables also say how many bytes OMA stored in the real runs. These sizes come from the raw output of the repetitions that count.
 - **The computers.**
   - **Linux:** one CI job on ubuntu-latest, so that all numbers come from one machine.
   - **Windows:** the computer of the agents, right after R1 and before other work starts there again. The task of OMA that runs there every five minutes (above) is switched off for that time. A CI job on windows-latest only rehearses the command, and its numbers do not count.
 - **What is repeated.** Each computer measures once. Only if the probe stops with an error does it start again. The results name every such run.
+- **Linux.** The probe ran once, on 25 December (CI run 51688112840), and nothing was repeated. [results-overhead.md](results-overhead.md) has the result.

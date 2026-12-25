@@ -235,9 +235,15 @@ def study_records_case(work: Path) -> list[str]:
     passed = [{point: {row["check"]: row["exit"] == 0 for row in found["a1"]["results"]} for point, found in r["oracle"].items()} for r in results]
     _expect(problems, "what passes with M and without it", passed, [
         {"D1": {"repro": repro, "suite": False}, "without_mutation": {"repro": repro, "suite": True}} for repro in (True, False, True)])
-    row = tables.tables(results)["rows"][0]
+    stored = tables.stored_bytes(study.evidence)
+    _expect(problems, "repetitions, and whether each kind of OMA's files is in their raw output (§8.3)",
+            [(row["repetition"], [kind for kind, size in row["bytes"].items() if not size]) for row in stored], [(1, []), (2, []), (3, [])])
+    data = tables.tables(results, stored=stored)
+    row = data["rows"][0]
     _expect(problems, "results table", (row["oma"]["blocks"], row["why"], row["oma_staleness_alone"]),
             (3, {tables.STALENESS: 2, tables.FIX: 1}, {"blocks": 2, "of": 2}))
+    if not any(line.startswith("| R1 | 3 | ") for line in tables.markdown(data).splitlines()):
+        problems.append("no line about the bytes that OMA stored")
     return problems
 
 

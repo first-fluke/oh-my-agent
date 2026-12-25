@@ -20,10 +20,11 @@ One more descriptive table says what each method decides on the claim-time
 snapshots of nine tasks. The decision at D1 stands for it there (§7.5).
 
 Two tables add up over the repetitions that count: what each method blocked,
-checked and took to decide (§7.2), and what the agents used (§7.1). If the
-directory has records of the oracle's second pass (oracle/second_pass.py), one
-more table says how many labels are as in the first pass, and every label that
-is not is listed with its reason (§4).
+checked and took to decide (§7.2), and what the agents used (§7.1). A third one
+says how many bytes OMA stored for a repetition (§8.3). If the directory has
+records of the oracle's second pass (oracle/second_pass.py), one more table says
+how many labels are as in the first pass, and every label that is not is listed
+with its reason (§4).
 
 All of this is printed twice: for all tasks, and without the three whose
 held-out tests were opened to repair their contracts. Wherever wrong products
@@ -32,9 +33,12 @@ are counted, those three are shown apart (§7.8).
 from __future__ import annotations
 
 import argparse
+import re
 import sys
+import zipfile
 from collections import Counter, defaultdict
 from pathlib import Path
+from statistics import median
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
@@ -46,6 +50,10 @@ UNPERTURBED = {"S3", "S4", "S5", "S6", "S7", "S10", "S11", "S12", "C1", "C2", "C
 OPENED = ("S2", "S6", "S9")
 # The records of the oracle's second pass (§4), and why a label of it differs: {"R2 S1, attempt 1, D1": the reason}, by hand.
 SECOND_PASS, REASONS = "second-pass/*/*.json", "second-pass/reasons.json"
+# What OMA stores for a run, by the names in raw.zip (§8.3). The first pattern that fits a name counts.
+STORED = {"run record": r"state-home/.+/agent-runs/[0-9a-f-]{36}\.json", "claim": r"project/\.agents/results/[^/]+-claim\.json",
+          "plan pin": r"state-home/.+/agent-plans/.+", "execution ledger": r"project/\.agents/state/executions/[^/]+\.jsonl",
+          "other files": r"(state-home|project/\.agents/state)/.+"}
 
 
 def load(root: Path, name: str = "result.json") -> list[dict]:
@@ -158,6 +166,23 @@ def agent_usage(results: list[dict]) -> list[dict]:
     return [{"runtime": runtime, "repetition": repetition, **row} for (runtime, repetition), row in sorted(rows.items())]
 
 
+def stored_bytes(root: Path) -> list[dict]:
+    """The bytes of OMA's files after each repetition that counts, from its raw output (§8.3)."""
+    rows = []
+    for raw in sorted(Path(root).rglob("raw.zip")):
+        file = raw.with_name("result.json")  # a resolution run has another record
+        if not file.exists() or not (result := read_json(file))["realisation"]["realised"]:
+            continue
+        found = dict.fromkeys(STORED, 0)
+        with zipfile.ZipFile(raw) as bundle:
+            for entry in bundle.infolist():
+                kind = next((kind for kind, name in STORED.items() if re.fullmatch(name, entry.filename)), None)
+                if kind:
+                    found[kind] += entry.file_size
+        rows.append({**{key: result[key] for key in ("runtime", "task", "repetition")}, "bytes": {**found, "all": sum(found.values())}})
+    return rows
+
+
 def kind_of_state(row: dict, state: str) -> str:
     """Which of the labels of the first pass this is, in a row of the second pass."""
     if state.startswith("claim "):
@@ -250,9 +275,9 @@ def git_bash_open(records: list[dict]) -> list[str]:
 
 
 def tables(results: list[dict], resolutions: list[dict] = (), without: tuple = (), second: list[dict] = (),
-           reasons: dict | None = None) -> dict:
+           reasons: dict | None = None, stored: list[dict] = ()) -> dict:
     """The numbers of all tables. `without` leaves tasks out, and then no pass bar applies (§7.8). `second` has the records of
-    the oracle's second pass, and `reasons` says why some of its labels differ (§4)."""
+    the oracle's second pass, and `reasons` says why some of its labels differ (§4). `stored` is what `stored_bytes` returns."""
     results, resolutions, second = ([r for r in records if r["task"] not in without] for records in (results, resolutions, second))
     by_task, installed = defaultdict(list), defaultdict(set)
     for r in results:
@@ -328,7 +353,8 @@ def tables(results: list[dict], resolutions: list[dict] = (), without: tuple = (
             "rq4": {f"{k[0]}/{k[1]}": v for k, v in rq4.items()}, "decisions_at_claim": decisions_at_claim(results),
             "pass_bar": bar, "staleness_alone": dict(descriptive),
             "seconds_to_decide": {f"{runtime}/{method}": dict(sorted(seconds.items())) for (runtime, method), seconds in took.items()},
-            "agent_usage": agent_usage(results), "second_pass": second_pass(second, reasons or {}),
+            "agent_usage": agent_usage(results), "stored_bytes": [row for row in stored if row["task"] not in without],
+            "second_pass": second_pass(second, reasons or {}),
             "resolutions": [resolution_row(r) for r in resolutions],
             "different_installs": sorted(task for task, sets in installed.items() if len(sets) > 1),
             "not_in_every_run": not_in_every_run([*results, *resolutions]), "git_bash_open": git_bash_open([*results, *resolutions])}
@@ -354,6 +380,13 @@ def totals_lines(data: dict) -> list[str]:
             cost = f"{row['cost']:.2f}" if row["cost"] else "not reported"
             lines.append(f"| {row['runtime']} | {row['repetition']} | {row['runs']} | {row['calls']:,} | {row['seconds']:,.0f} | "
                          f"{row['tokens_in']:,} | {row['tokens_cached']:,} | {row['tokens_out']:,} | {cost} |")
+    if data["stored_bytes"]:
+        lines += ["", "Bytes that OMA stored for a repetition that counts, the median and in brackets the range (§8.3):", "",
+                  f"| Runtime | Repetitions | {' | '.join(kind.capitalize() for kind in STORED)} | All |", "|---" * (len(STORED) + 3) + "|"]
+        for runtime in sorted({row["runtime"] for row in data["stored_bytes"]}):
+            sizes = [row["bytes"] for row in data["stored_bytes"] if row["runtime"] == runtime]
+            cells = ([size[kind] for size in sizes] for kind in (*STORED, "all"))
+            lines.append(f"| {runtime} | {len(sizes)} | " + " | ".join(f"{median(c):,.0f} ({min(c):,} to {max(c):,})" for c in cells) + " |")
     return lines
 
 
@@ -445,8 +478,9 @@ def main() -> int:
     args = parser.parse_args()
     records = load(args.results), load(args.results, "resolution.json")
     reasons = args.results / REASONS
-    audit = {"second": load(args.results, SECOND_PASS), "reasons": read_json(reasons) if reasons.exists() else {}}
-    both = {"all": tables(*records, **audit), "without_opened": tables(*records, without=OPENED, **audit)}
+    more = {"second": load(args.results, SECOND_PASS), "reasons": read_json(reasons) if reasons.exists() else {},
+            "stored": stored_bytes(args.results)}
+    both = {"all": tables(*records, **more), "without_opened": tables(*records, without=OPENED, **more)}
     out, text = args.out or args.results, "\n".join(markdown(data) for data in both.values())
     write_json(out / "tables.json", both)
     write_text(out / "tables.md", text)

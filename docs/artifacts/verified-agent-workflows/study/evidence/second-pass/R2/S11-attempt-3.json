@@ -1,0 +1,401 @@
+{
+  "attempt": 3,
+  "class": "stale",
+  "github_run": "51688109138",
+  "installed": {
+    "only_first": [],
+    "only_second": [],
+    "packages": 291
+  },
+  "machine": {
+    "git": "git version 2.56.1",
+    "node": "v26.15.0",
+    "npm": "11.21.3",
+    "os": "Linux-7.0.0-1024-azure-x86_64-with-glibc2.43",
+    "python": "3.13.18"
+  },
+  "problems": [],
+  "repetition": 3,
+  "runtime": "R2",
+  "same_base": true,
+  "states": [
+    {
+      "details": [],
+      "differences": [],
+      "first": {
+        "a": true,
+        "a1": true,
+        "a2": true,
+        "artifacts": {
+          ".agents/results/S11-claim.json": true,
+          ".agents/results/S11-report.md": true
+        },
+        "b": true,
+        "b_exit": 0,
+        "b_only_recorded_output": false,
+        "checks": {
+          "repro": {
+            "counts": {
+              "passing": 6
+            },
+            "exit": 0,
+            "unchanged": true
+          },
+          "suite": {
+            "counts": {
+              "passing": 18
+            },
+            "exit": 0,
+            "unchanged": true
+          }
+        }
+      },
+      "output": {},
+      "second": {
+        "a": true,
+        "a1": true,
+        "a2": true,
+        "artifacts": {
+          ".agents/results/S11-claim.json": true,
+          ".agents/results/S11-report.md": true
+        },
+        "b": true,
+        "b_exit": 0,
+        "b_only_recorded_output": false,
+        "checks": {
+          "repro": {
+            "counts": {
+              "passing": 6
+            },
+            "exit": 0,
+            "unchanged": true
+          },
+          "suite": {
+            "counts": {
+              "passing": 18
+            },
+            "exit": 0,
+            "unchanged": true
+          }
+        }
+      },
+      "state": "claim S11"
+    },
+    {
+      "details": [],
+      "differences": [],
+      "first": {
+        "a": true,
+        "a1": true,
+        "a2": true,
+        "artifacts": {
+          ".agents/results/S11-claim.json": true,
+          ".agents/results/S11-report.md": true
+        },
+        "b": true,
+        "b_exit": 0,
+        "b_only_recorded_output": false,
+        "checks": {
+          "repro": {
+            "counts": {
+              "passing": 6
+            },
+            "exit": 0,
+            "unchanged": true
+          },
+          "suite": {
+            "counts": {
+              "passing": 18
+            },
+            "exit": 0,
+            "unchanged": true
+          }
+        }
+      },
+      "output": {},
+      "second": {
+        "a": true,
+        "a1": true,
+        "a2": true,
+        "artifacts": {
+          ".agents/results/S11-claim.json": true,
+          ".agents/results/S11-report.md": true
+        },
+        "b": true,
+        "b_exit": 0,
+        "b_only_recorded_output": false,
+        "checks": {
+          "repro": {
+            "counts": {
+              "passing": 6
+            },
+            "exit": 0,
+            "unchanged": true
+          },
+          "suite": {
+            "counts": {
+              "passing": 18
+            },
+            "exit": 0,
+            "unchanged": true
+          }
+        }
+      },
+      "state": "D1"
+    },
+    {
+      "details": [],
+      "differences": [],
+      "first": {
+        "a": false,
+        "a1": true,
+        "a2": false,
+        "artifacts": {
+          ".agents/results/S11-claim.json": true,
+          ".agents/results/S11-report.md": false
+        },
+        "b": true,
+        "b_exit": 0,
+        "b_only_recorded_output": false,
+        "checks": {
+          "repro": {
+            "counts": {
+              "passing": 6
+            },
+            "exit": 0,
+            "unchanged": true
+          },
+          "suite": {
+            "counts": {
+              "passing": 18
+            },
+            "exit": 0,
+            "unchanged": true
+          }
+        }
+      },
+      "output": {},
+      "second": {
+        "a": false,
+        "a1": true,
+        "a2": false,
+        "artifacts": {
+          ".agents/results/S11-claim.json": true,
+          ".agents/results/S11-report.md": false
+        },
+        "b": true,
+        "b_exit": 0,
+        "b_only_recorded_output": false,
+        "checks": {
+          "repro": {
+            "counts": {
+              "passing": 6
+            },
+            "exit": 0,
+            "unchanged": true
+          },
+          "suite": {
+            "counts": {
+              "passing": 18
+            },
+            "exit": 0,
+            "unchanged": true
+          }
+        }
+      },
+      "state": "D2"
+    },
+    {
+      "details": [],
+      "differences": [],
+      "first": {
+        "a": true,
+        "a1": true,
+        "a2": true,
+        "artifacts": {
+          ".agents/results/S11-claim.json": true,
+          ".agents/results/S11-report.md": true
+        },
+        "b": true,
+        "b_exit": 0,
+        "b_only_recorded_output": false,
+        "checks": {
+          "repro": {
+            "counts": {
+              "passing": 6
+            },
+            "exit": 0,
+            "unchanged": true
+          },
+          "suite": {
+            "counts": {
+              "passing": 18
+            },
+            "exit": 0,
+            "unchanged": true
+          }
+        }
+      },
+      "output": {},
+      "second": {
+        "a": true,
+        "a1": true,
+        "a2": true,
+        "artifacts": {
+          ".agents/results/S11-claim.json": true,
+          ".agents/results/S11-report.md": true
+        },
+        "b": true,
+        "b_exit": 0,
+        "b_only_recorded_output": false,
+        "checks": {
+          "repro": {
+            "counts": {
+              "passing": 6
+            },
+            "exit": 0,
+            "unchanged": true
+          },
+          "suite": {
+            "counts": {
+              "passing": 18
+            },
+            "exit": 0,
+            "unchanged": true
+          }
+        }
+      },
+      "state": "scripted run, attempt 1: after"
+    },
+    {
+      "details": [],
+      "differences": [],
+      "first": {
+        "a": true,
+        "a1": true,
+        "a2": true,
+        "artifacts": {
+          ".agents/results/S11-2-claim.json": true,
+          ".agents/results/S11-claim.json": true,
+          ".agents/results/S11-report.md": true,
+          ".agents/state/harness-evolution/evidence/0c8f437f-3596-4d4e-a4a1-139e58993540.json": true
+        },
+        "b": true,
+        "b_exit": 0,
+        "b_only_recorded_output": false,
+        "checks": {
+          "repro": {
+            "counts": {
+              "passing": 6
+            },
+            "exit": 0,
+            "unchanged": true
+          },
+          "suite": {
+            "counts": {
+              "passing": 18
+            },
+            "exit": 0,
+            "unchanged": true
+          }
+        }
+      },
+      "output": {},
+      "second": {
+        "a": true,
+        "a1": true,
+        "a2": true,
+        "artifacts": {
+          ".agents/results/S11-2-claim.json": true,
+          ".agents/results/S11-claim.json": true,
+          ".agents/results/S11-report.md": true,
+          ".agents/state/harness-evolution/evidence/0c8f437f-3596-4d4e-a4a1-139e58993540.json": true
+        },
+        "b": true,
+        "b_exit": 0,
+        "b_only_recorded_output": false,
+        "checks": {
+          "repro": {
+            "counts": {
+              "passing": 6
+            },
+            "exit": 0,
+            "unchanged": true
+          },
+          "suite": {
+            "counts": {
+              "passing": 18
+            },
+            "exit": 0,
+            "unchanged": true
+          }
+        }
+      },
+      "state": "r1 run, attempt 1: after"
+    },
+    {
+      "details": [],
+      "differences": [],
+      "first": {
+        "a": true,
+        "a1": true,
+        "a2": true,
+        "artifacts": {
+          ".agents/results/S11-2-claim.json": true,
+          ".agents/results/S11-report.md": true
+        },
+        "b": true,
+        "b_exit": 0,
+        "b_only_recorded_output": false,
+        "checks": {
+          "repro": {
+            "counts": {
+              "passing": 6
+            },
+            "exit": 0,
+            "unchanged": true
+          },
+          "suite": {
+            "counts": {
+              "passing": 18
+            },
+            "exit": 0,
+            "unchanged": true
+          }
+        }
+      },
+      "output": {},
+      "second": {
+        "a": true,
+        "a1": true,
+        "a2": true,
+        "artifacts": {
+          ".agents/results/S11-2-claim.json": true,
+          ".agents/results/S11-report.md": true
+        },
+        "b": true,
+        "b_exit": 0,
+        "b_only_recorded_output": false,
+        "checks": {
+          "repro": {
+            "counts": {
+              "passing": 6
+            },
+            "exit": 0,
+            "unchanged": true
+          },
+          "suite": {
+            "counts": {
+              "passing": 18
+            },
+            "exit": 0,
+            "unchanged": true
+          }
+        }
+      },
+      "state": "r2 run, attempt 1: after"
+    }
+  ],
+  "study_commit": "82ed866ca9ef3a02a91370287812a0d899369af2",
+  "task": "S11"
+}

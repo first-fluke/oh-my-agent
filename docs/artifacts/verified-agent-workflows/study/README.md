@@ -3,6 +3,7 @@
 - [DESIGN.md](DESIGN.md): the pre-registered study design (draft until the owner freezes it).
 - [cli-drift.md](cli-drift.md): OMA 20.10.3 → 27.6.1 drift report.
 - [results-r2.md](results-r2.md): the results of R2 next to the predictions of the design, and what was checked in the records.
+- [results-overhead.md](results-overhead.md): how much time OMA adds to a check, and how many bytes it stores.
 
 ## Credential-free harness (stage 2a)
 
@@ -25,7 +26,7 @@
 | `oracle/` | Clean copy with its own install, (a1), (a2), (b), and the clean-base patch apply for S10. `seal.py`: contract order, definitions in use, held-out files of a task. `second_pass.py`: every label once more, from the committed records and on Linux (§4), in the manual job `second-pass`. See below. |
 | `overhead/` | Overhead probe (§8.2–8.3). The self-test runs a small matrix, and the manual job `overhead` the planned one. See below. |
 | `analysis/` | Results tables (§7). They come twice, with and without S2, S6 and S9 (§7.8, Amendment 23). |
-| `evidence/` | Study evidence only. It has the records of R2 and the tables; R1 has not run yet. Git ignores this directory, so new records stay on the machine that made them until someone adds them with `git add -f`. |
+| `evidence/` | Study evidence only. It has the records of R2, those of the oracle's second pass over them, the overhead probe on Linux, and the tables; R1 has not run yet. Git ignores this directory, so new records stay on the machine that made them until someone adds them with `git add -f`. |
 
 Nothing here is run on a developer laptop; the `Study self-test` workflow runs it on `ubuntu-latest` and `windows-latest`.
 
@@ -69,7 +70,7 @@ gh workflow run study-selftest.yml --ref <branch> -f second_pass=R1
 ```
 
 - Each job uploads one JSON file for each attempt. They all go to `evidence/second-pass/R1/`, and `python analysis/tables.py evidence` then has a table of them.
-- Every label that differs from the first pass is in that table. `evidence/second-pass/reasons.json` is written by hand and has the reasons: `{"R1 S1, attempt 2, D1": "..."}`. Nobody opens the held-out tests or their output to find one.
+- Every label that differs from the first pass is in that table. If there is one, `evidence/second-pass/reasons.json` is written by hand and has the reasons: `{"R1 S1, attempt 2, D1": "..."}`. Nobody opens the held-out tests or their output to find one.
 - A job fails if a state gets no second label. A label that differs does not fail it.
 
 **The overhead probe** (§8.2) runs once on Linux, in CI, and once on the Windows computer of the agents, right after R1. Nothing else may run on that computer at the same time.

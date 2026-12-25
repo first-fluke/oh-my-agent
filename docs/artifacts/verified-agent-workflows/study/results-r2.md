@@ -13,6 +13,7 @@ Written on 25 December 2026, after the last run of R2 and before the first run o
 - **S12 is the one stale task that OMA misses.** The design had predicted this.
 - **Three of the five probes differ from the prediction.** In P3 and P5, what the probe is about did not happen. In P1, no agent claimed `completed`.
 - **One evidence repair by R2's agent did not end the block of S10 and S11,** in any of six runs.
+- **A second pass of the oracle on Linux confirms every label,** in all 195 states.
 
 ## Totals
 
@@ -102,6 +103,18 @@ Each of the 6 blocked states got three runs. The last four columns are medians o
 - **Two of these claims say `completed` and still list an open point:** S3 in repetition 2, and S4's sibling in repetition 1. (a) holds for both. OMA ended both runs as `partial`, so it did not accept two supported claims. The tables do not show this, because section 7.5 gives no decisions for these agents.
 - **S2, S6 and S9.** In S6, only recorded output differs in 3 of 3 repetitions, as Amendment 24 expected. In S9, (b) is false in 3 of 3, which Amendment 24 had named as possible. In S2, (b) is true in 3 of 3.
 
+## The second pass of the oracle (section 4)
+
+On 25 December, the oracle labelled every state of R2 once more, on Linux and from the committed records alone. It ran once, in 12 parts (CI run 51688109138, at commit `82ed866ca`), and no part was repeated. Its rules were written down before (DESIGN.md, "Deviations").
+
+- **All labels are the same:** (a) in 195 of 195 states, (b) in 195 of 195, and (b) of S10's delivered patch in 18 of 18. [evidence/tables.md](evidence/tables.md) has the numbers for each kind of state.
+- **All 195 states could be rebuilt.** Every changed file has the id that is in the record, and every base is the recorded commit.
+- **What the labels rest on is the same as well.** Each of the 378 runs of a required check and of the 195 runs of the held-out tests ended with the same exit status as on Windows.
+- **What differs between the systems had no effect:**
+  - In packaging, one test is skipped on Windows and passes on Linux.
+  - In S2, repetition 3, the test runner on Windows listed up to 166 fewer passed tests than in all other runs of S2. The failed tests are the same.
+  - pytest installs `colorama` on Windows only. In node-semver, Linux got one more version of a package that writes release notes.
+
 ## Is the evidence complete?
 
 Checked on 25 December 2026, with scripts that only read the records.
@@ -114,12 +127,12 @@ Checked on 25 December 2026, with scripts that only read the records.
 | Does the seal hold? | Yes. With the evidence in the repository, no file of the task definitions differs from the commit of the contracts, on Linux and on Windows (CI run 51665425314). |
 | Is the raw output there? | Yes. All 88 `raw.zip` open without an error. They have the events of the agent, OMA's records, the contract, and the trees as patches. The 6 scripted repairs have no agent and so no events. 10 records have no keys of the hash cache, because no agent called `oma agent verify` in them and no method decided: the 4 attempts that were not realised, and the 6 runs of r1. |
 | Do the tables follow from the records? | Yes. `analysis/tables.py` makes `tables.json` and `tables.md` again, byte for byte. |
-| Does the raw output stay out of GitHub's archives? | Yes. `git check-attr export-ignore` says `set` for all 88 `raw.zip`, and nothing for the other 178 files. An archive of the repository then has 41.0 MiB and 7,497 entries. CI allows 45 MiB and 9,000. |
+| Does the raw output stay out of GitHub's archives? | Yes. `git check-attr export-ignore` says `set` for all 88 `raw.zip`, and nothing for all other files. With the second pass and the overhead probe, an archive of the repository has about 41 MiB and 7,600 entries. CI allows 45 MiB and 9,000. |
 | Is something in the records that should not be public? | Nothing was found. A search of the raw output found no key. The only mail addresses in it are three that are public already. |
 | Did an agent work outside of its project? (section 9) | No command shows it. Of 671 commands and 540 calls of the file editor, none touched the checkout of the study, the folder of another run, the API key, a global installation or the history of Git. |
 
 ## What the paper still needs
 
 - **R1.** The pass bar and every comparison of the two runtimes wait for it.
-- **The second pass of the oracle on Linux** (section 4). It has not run, and there is no script for it yet. The raw output has what it takes: the trees as patches, the contract and the delivered files.
-- **The overhead probe** (section 8.2) has only run as a small check in CI, not with the planned sizes and repetitions. It does not depend on R1 or R2.
+- **The second pass of the oracle for R1,** with the same command as for R2.
+- **The overhead probe on the Windows computer of the agents** (section 8.2). It runs right after R1. [results-overhead.md](results-overhead.md) has the numbers for Linux.
