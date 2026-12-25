@@ -289,7 +289,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [options]
 | `--vendor` | — | Переопределение CLI-вендора. `--help` перечисляет `antigravity`, `claude`, `codex`, `cursor`, `opencode`, `qwen`, `grok` и `pi`. | Определяется из конфигурации |
 | `--workspace` | `-w` | Рабочий каталог агента. Если опция не указана или равна `.`, берётся первая существующая обычная папка этой роли, например `apps/web`, а если её нет, текущий каталог. | Определяется автоматически или `.` |
 | `--isolation` | — | Режим изоляции: `worktree` создаёт отдельный git worktree для каждого запуска; по умолчанию — `none`. | `none` |
-| `--read-only` | — | Ограничивает запущенного агента неразрушающими инструментами и отключает флаги автоподтверждения. | `false` |
+| `--read-only` | — | Для ревьюера: агент не меняет ни одного файла, а его ответ сохраняется как отчёт. См. [`agent spawn`](./commands.md#agent-spawn). | `false` |
 
 **Проверка:**
 - `agent-id` и `session-id` не должны содержать `..`, `?`, `#`, `%` или управляющие символы. У `agent spawn` нет фиксированного списка ID агентов; маршрутизация моделей и вендоров распознаёт `architecture`, `design`, `qa`, `judge`, `pm`, `engineer`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra` и `explore`, а также алиасы, например `backend-engineer`, `qa-reviewer` и `research-explorer`.

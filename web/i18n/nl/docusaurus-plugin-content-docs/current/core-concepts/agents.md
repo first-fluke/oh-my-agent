@@ -945,7 +945,7 @@ oma agent spawn backend "Implement auth API" session-01 -w ./apps/api
 oma agent spawn frontend "Build login form" session-01 -w ./apps/web
 ```
 
-`-w` is optioneel; zonder deze vlag wordt de werkruimte automatisch gedetecteerd. Gebruik `--task-id` zodat elke run bij zijn plantaak past, `--isolation worktree` om elke spawn een eigen git-worktree te geven en `--read-only` om een reviewronde te beperken tot niet-destructieve tools:
+`-w` is optioneel; zonder deze vlag wordt de werkruimte automatisch gedetecteerd. Gebruik `--task-id` zodat elke run bij zijn plantaak past, `--isolation worktree` om elke spawn een eigen git-worktree te geven en `--read-only` voor een review, zodat die geen bestand wijzigt:
 
 ```bash
 oma agent spawn backend prompts/auth-api.md session-01 --task-id task-2 --isolation worktree

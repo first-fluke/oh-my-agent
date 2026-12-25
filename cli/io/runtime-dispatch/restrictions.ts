@@ -44,6 +44,8 @@ interface Restriction {
 const READ_ONLY: Restriction = {
   name: "read-only",
   option: "read_only_flag",
+  // For codex and claude only `oma skill eval` gets these: `oma agent spawn`
+  // takes the tighter options of reviewer-launch.ts.
   builtIn: {
     codex: ["--sandbox", "read-only"],
     claude: ["--permission-mode", "plan"],

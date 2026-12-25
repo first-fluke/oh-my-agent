@@ -25,7 +25,12 @@ Record the way once per CLI, with the subject `orchestration.route-selection` (`
 
 Role files and own tools use these names. The config and `oma agent spawn` use the part before the last hyphen (`backend`, `tf-infra`), and `explore` for `research-explorer`.
 
-`qa-reviewer`, `design-reviewer` and `judge` do not edit. On Codex a native agent has the rights of the session that starts it, so a reviewer could edit. Start reviewers there with a sandbox of their own: `oma agent spawn qa "{prompt}" {sessionId} --task-id {task.id} --vendor codex --read-only`. A `judge` runs checks and writes its report, so it is not started `--read-only`.
+`qa-reviewer`, `design-reviewer` and `judge` do not edit:
+
+- Give `oma agent spawn` the option `--read-only` for the two reviewers: `oma agent spawn qa "{prompt}" {sessionId} --task-id {task.id} -w {workspace} --vendor {cli} --read-only`. Claude Code, Codex, Grok, Pi and Qwen Code have this mode. For another CLI the command refuses to start; leave the option out there.
+- On Codex, Copilot, Kilo, OpenCode and Qwen Code a native agent has the rights of the session that starts it, so a reviewer could edit. On Codex and Qwen Code start reviewers with `oma agent spawn` instead.
+- Where a reviewer could edit, say in its prompt that it must not, and compare `git status` before and after.
+- A `judge` runs checks and writes its report, so it is not started `--read-only`.
 
 ## oma agent spawn
 
@@ -33,7 +38,8 @@ Role files and own tools use these names. The config and `oma agent spawn` use t
 
 - It returns when the agent is done. Start several with `&`, then `wait`.
 - Exit code 0 means a `completed` result. Code 3 means that the agent ended without one: read the reason, and do not take the work as done.
-- `--read-only` is for inspection and review. Such an agent writes no files; its answer is in the file named after `Log:`. `--edit-only` allows edits and no commands.
+- `--read-only` is for inspection and review. Such an agent changes no file, and its answer is saved as the report named after `Report:`. Its commands have no network, it has no browser, and it cannot run `required_checks`. When the review needs the output of an audit, a test or the app, make it yourself and name the files in the prompt.
+- `--edit-only` allows edits and no commands.
 
 ## Own tools
 

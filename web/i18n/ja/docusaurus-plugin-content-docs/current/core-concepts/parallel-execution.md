@@ -36,7 +36,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [options]
 | `--fallback-vendors <vendors>` | | プライマリが実行できない場合に使う、順序付きのカンマ区切りベンダーフォールバックです。 |
 | `--task-id <id>` | | セッションプランのタスク ID にスポーンを関連付けます。 |
 | `--isolation <mode>` | | `worktree` を指定すると、一時 OMA ワークツリー領域に新しい Git ワークツリーを作成します。エージェントの変更は未コミットのままワークツリーに残るため、レビューしてからコミットとマージ、または破棄ができます。 |
-| `--read-only` | | スポーンしたエージェントを非破壊ツールに制限します。 |
+| `--read-only` | | レビュアー用です。エージェントはファイルを変更せず、回答がレポートとして保存されます。 |
 
 ### 使用例
 
@@ -88,7 +88,7 @@ oma agent spawn mobile "Auth screens + offline token storage" session-02 -w ./ap
 wait
 
 # After implementation, run QA (sequential; depends on implementation)
-oma agent spawn qa "Review all implementations for security and accessibility" session-02
+oma agent spawn qa "Review all implementations for security and accessibility" session-02 --read-only
 ```
 
 ---
@@ -225,7 +225,7 @@ oma agent status <session-id> <agent-id>
    oma agent spawn backend "task" session-01 -w ./apps/api &
    oma agent spawn frontend "task" session-01 -w ./apps/web &
    wait
-   oma agent spawn qa "Review all changes" session-01
+   oma agent spawn qa "Review all changes" session-01 --read-only
    ```
 
 6. **再スポーンで反復する。** 改善が必要な場合は、元のタスクと修正内容を添えて同じセッション ID で再スポーンします。新しいセッションは開始しません。
@@ -265,13 +265,13 @@ oma agent spawn mobile "Create auth screens (login, register, forgot password) w
 wait
 
 # Step 4: Run QA review
-oma agent spawn qa "Review all auth implementations across backend, frontend, and mobile for OWASP Top 10 compliance, accessibility, and cross-domain consistency." session-auth-01
+oma agent spawn qa "Review all auth implementations across backend, frontend, and mobile for OWASP Top 10 compliance, accessibility, and cross-domain consistency." session-auth-01 --read-only
 
 # Step 5: If QA finds issues, re-spawn specific agents with fixes
 oma agent spawn backend "Fix: QA found missing rate limiting on login endpoint and SQL injection risk in user search. Apply fixes per QA report." session-auth-01 -w ./apps/api
 
 # Step 6: Re-run QA to verify fixes
-oma agent spawn qa "Re-review backend auth after fixes." session-auth-01
+oma agent spawn qa "Re-review backend auth after fixes." session-auth-01 --read-only
 ```
 
 ---

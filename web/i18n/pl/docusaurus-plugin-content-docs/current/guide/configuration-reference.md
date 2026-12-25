@@ -233,7 +233,7 @@ Zarządzany `.agents/skills/oma-orchestration/config/cli-config.yaml` zawiera t�
 | `subcommand` | string | Podpolecenie wstawiane przed opcjami, na przykład `codex exec`. |
 | `prompt_flag` | string albo `none`/`null` w celu wyłączenia | Flaga łączona z promptem; po wyłączeniu używany jest prompt pozycyjny. |
 | `auto_approve_flag` | string | Flaga dostawcy wyłączająca pytanie o zgodę podczas zapisu. Pomijana w trybie tylko do odczytu i nigdy nieużywana przez `oma agent review`. |
-| `read_only_flag` | string | Flaga dostawcy tylko do odczytu. Gdy jej brak, builder używa zapasowej wartości właściwej dla dostawcy albo ostrzega. |
+| `read_only_flag` | string | Flaga dostawcy tylko do odczytu; używa jej `oma agent spawn --read-only`. Gdy jej brak, builder używa wbudowanych opcji dla `claude`, `codex`, `grok`, `pi` i `qwen`, a każdy inny dostawca odmawia uruchomienia. |
 | `edit_only_flag` | string | Flaga dostawcy, która zatwierdza edycje plików i nic więcej; używa jej `--edit-only`. Gdy jej brak, builder używa wbudowanego trybu, a dostawca bez takiego trybu odmawia uruchomienia. Flaga zatwierdzająca każde narzędzie jest odrzucana. |
 | `output_format_flag` | string | Flaga wybierająca wynik czytelny maszynowo. |
 | `output_format` | string | Wartość łączona z `output_format_flag`. |

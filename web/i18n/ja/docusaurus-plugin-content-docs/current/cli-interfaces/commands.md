@@ -581,7 +581,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [--vendor <vendor>] [-w <worksp
 | `--resumed-from <run-id>` | 再試行を直前の実行の run ID に関連付けます。 |
 | `--task-id <id>` | セッションプランのタスク ID。省略時はエージェント ID です。 |
 | `--isolation <mode>` | 起動ごとの分離モード。現在は `worktree` に対応し、`${tmpdir}/oma-worktrees/{sessionId}/{agentId}` に `oma/{sessionId}/{agentId}` ブランチの新しい Git worktree を作ってそこでエージェントを実行します。終了後も worktree は保持され、エージェントの変更は未コミットのまま残ります。確認、コミット、マージ、破棄のコマンドを表示します（自動マージはしません）。 |
-| `--read-only` | 起動したエージェントを非破壊ツールに制限します（自動承認フラグを抑止します）。`oma skill eval --live` が内部的に使います。 |
+| `--read-only` | レビュアー用です。エージェントはファイルを変更せず、最後のメッセージが `.agents/results/` にレポートとして保存されます。`claude`、`codex`、`grok`、`qwen` は [`agent review`](#agent-review) のオプションで起動します。このようなエージェントにできることと必要なバージョンも、そのセクションにあります。`pi` は編集ツールとシェルツールなしで起動します。ほかのベンダーは設定に `read_only_flag` が必要で、なければ拒否されます。 |
 | `--fallback-vendors <vendors>` | 最大 3 つの設定済み CLI ベンダーを順序付きカンマ区切りで指定するフォールバックチェーンを有効にします。継続には、認識済みのクォータ・レート制限・一時的障害と、新しい安全な引き継ぎチェックポイントが必要です。 |
 
 **ベンダー解決順序:** `--vendor` フラグ > `oma-config.yaml` の `agents:` 上書き > 有効な `model_preset` のエージェントデフォルト値。

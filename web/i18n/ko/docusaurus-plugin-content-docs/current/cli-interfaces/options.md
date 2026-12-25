@@ -291,7 +291,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [options]
 | `--vendor` | — | CLI 벤더 오버라이드. `--help`에는 `antigravity`, `claude`, `codex`, `cursor`, `opencode`, `qwen`, `grok`, `pi`가 나열됩니다. | 설정에서 해석 |
 | `--workspace` | `-w` | 에이전트의 작업 디렉토리. 생략하거나 `.`로 설정하면 `apps/web`처럼 그 역할이 흔히 쓰는 폴더 중 처음 찾은 것을 쓰고, 없으면 현재 디렉토리를 씁니다. | 자동 감지 또는 `.` |
 | `--isolation` | — | 격리 모드입니다. `worktree`는 스폰마다 git 워크트리를 만들며, 기본값은 `none`입니다. | `none` |
-| `--read-only` | — | 스폰된 에이전트를 비파괴 도구로 제한하고 자동 승인 플래그를 억제합니다. | `false` |
+| `--read-only` | — | 리뷰어용입니다. 에이전트는 파일을 바꾸지 않고, 답변은 보고서로 저장됩니다. [`agent spawn`](./commands.md#agent-spawn)을 참고하세요. | `false` |
 
 **유효성 검사:**
 - `agent-id`와 `session-id`는 `..`, `?`, `#`, `%`, 또는 제어 문자를 포함해서는 안 됩니다. `agent spawn`에는 고정된 에이전트 ID 목록이 없습니다. 모델과 벤더 라우팅은 `architecture`, `design`, `qa`, `judge`, `pm`, `engineer`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra`, `explore`와 함께 `backend-engineer`, `qa-reviewer`, `research-explorer` 같은 별칭을 인식합니다.

@@ -945,7 +945,7 @@ oma agent spawn backend "Implement auth API" session-01 -w ./apps/api
 oma agent spawn frontend "Build login form" session-01 -w ./apps/web
 ```
 
-`-w`는 선택 사항이며, 생략하면 워크스페이스를 자동으로 감지합니다. 각 실행을 계획의 태스크와 맞추려면 `--task-id`를, 스폰마다 별도의 git 워크트리를 주려면 `--isolation worktree`를, 리뷰 단계를 비파괴적 도구로 제한하려면 `--read-only`를 사용합니다:
+`-w`는 선택 사항이며, 생략하면 워크스페이스를 자동으로 감지합니다. 각 실행을 계획의 태스크와 맞추려면 `--task-id`를, 스폰마다 별도의 git 워크트리를 주려면 `--isolation worktree`를, 리뷰가 파일을 바꾸지 않게 하려면 `--read-only`를 사용합니다:
 
 ```bash
 oma agent spawn backend prompts/auth-api.md session-01 --task-id task-2 --isolation worktree

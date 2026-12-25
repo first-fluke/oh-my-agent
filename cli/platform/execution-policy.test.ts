@@ -167,6 +167,10 @@ describe("shared execution policy", () => {
     expect(ultraworkSpawns.every((line) => line.includes("--task-id"))).toBe(
       true,
     );
+    // Without the option a reviewer starts with every right.
+    expect(ultraworkSpawns.every((line) => line.endsWith(" --read-only"))).toBe(
+      true,
+    );
     // The first run of a session freezes its plan, and a review can change the
     // plan or become due later: none of them runs in the session of the work.
     const reviewRuns =

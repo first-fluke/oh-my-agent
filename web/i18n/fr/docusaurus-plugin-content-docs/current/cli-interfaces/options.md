@@ -289,7 +289,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [options]
 | `--vendor` | — | Surcharge du fournisseur CLI. `--help` liste `antigravity`, `claude`, `codex`, `cursor`, `opencode`, `qwen`, `grok` et `pi`. | Résolu depuis la configuration |
 | `--workspace` | `-w` | Répertoire de travail de l'agent. Si l'option est omise ou vaut `.`, le premier dossier habituel du rôle qui existe, comme `apps/web`, sinon le répertoire courant. | Détecté automatiquement ou `.` |
 | `--isolation` | — | Mode d’isolation : `worktree` crée un worktree git par lancement ; la valeur par défaut est `none`. | `none` |
-| `--read-only` | — | Limite l’agent lancé aux outils non destructifs et supprime les indicateurs d’auto-approbation. | `false` |
+| `--read-only` | — | Pour un relecteur : l’agent ne modifie aucun fichier, et sa réponse est enregistrée comme rapport. Voir [`agent spawn`](./commands.md#agent-spawn). | `false` |
 
 **Validation :**
 - `agent-id` et `session-id` ne doivent pas contenir `..`, `?`, `#`, `%` ni de caractères de contrôle. `agent spawn` n’a pas de liste fixe d’identifiants d’agent ; le routage des modèles et des fournisseurs reconnaît `architecture`, `design`, `qa`, `judge`, `pm`, `engineer`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra` et `explore`, ainsi que des alias tels que `backend-engineer`, `qa-reviewer` et `research-explorer`.

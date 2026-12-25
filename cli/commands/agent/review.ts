@@ -18,6 +18,8 @@ import {
   type ReviewerLaunch,
   reviewerGap,
   reviewerLaunch,
+  reviewerNote,
+  reviewerStop,
 } from "../../io/runtime-dispatch/reviewer-launch.js";
 import type { AgentPlan } from "../../io/runtime-dispatch/types.js";
 import {
@@ -50,11 +52,6 @@ const REVIEW_FALLBACK_VENDOR = "codex";
 
 const DEFAULT_PROMPT =
   "Review for bugs, security vulnerabilities, performance issues, and code quality. Report findings with severity levels.";
-/** Codex runs every command, inside its sandbox; the others refuse some. */
-const READ_ONLY_NOTE =
-  "You can read files and run commands that change nothing, such as `git diff`, `git show`, `git log` and `git status`. A command that writes a file, also with `>`, is refused and can end the review.";
-/** Grok ends a run at the first call that needs a question, and reports success. */
-const GROK_REFUSED = /was not run, as a headless run cannot ask for approval$/;
 
 interface ReviewRequest {
   vendor: string;
@@ -79,11 +76,9 @@ function buildReviewPrompt({
     if (!command) throw new Error(`There is no commit to review in ${cwd}`);
     changes = `the committed changes that \`${command}\` shows`;
   }
-  return [
-    `Review only ${changes}.`,
-    ...(vendor === "codex" ? [] : [READ_ONLY_NOTE]),
-    prompt,
-  ].join(" ");
+  return [`Review only ${changes}.`, reviewerNote(vendor), prompt]
+    .filter(Boolean)
+    .join(" ");
 }
 
 /** The model and effort a fixed preset or `agents.qa` give a Claude review, if any. */
@@ -318,11 +313,10 @@ export async function reviewAgent(
           console.log("");
           console.log(log);
         }
-        if (vendor === "grok" && GROK_REFUSED.test(log)) {
+        const stop = reviewerStop(vendor, log);
+        if (stop) {
           console.log(
-            color.red(
-              `[${agentId}] Grok stopped at a command that a reviewer may not run. The review is not complete.`,
-            ),
+            color.red(`[${agentId}] ${stop} The review is not complete.`),
           );
           code = 1;
         } else {

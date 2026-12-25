@@ -241,7 +241,7 @@ The managed `.agents/skills/oma-orchestration/config/cli-config.yaml` contains t
 | `subcommand` | string | Subcommand inserted before options, such as `codex exec`. |
 | `prompt_flag` | string, or `none`/`null` to disable | Flag paired with the prompt; a positional prompt is used when disabled. |
 | `auto_approve_flag` | string | Vendor permission-bypass flag for writable runs. Suppressed in read-only mode, and never used by `oma agent review`. |
-| `read_only_flag` | string | Vendor read-only flag. If absent, the builder uses its vendor-specific fallback or warns. |
+| `read_only_flag` | string | Vendor read-only flag, used by `oma agent spawn --read-only`. If absent, the builder uses its built-in options for `claude`, `codex`, `grok`, `pi`, and `qwen`; any other vendor refuses the launch. |
 | `edit_only_flag` | string | Vendor flag that approves file edits and nothing else, used by `--edit-only`. If absent, the builder uses its built-in mode; a vendor without one refuses the launch. A flag that approves every tool is rejected. |
 | `output_format_flag` | string | Flag that selects machine-readable output. |
 | `output_format` | string | Value paired with `output_format_flag`. |

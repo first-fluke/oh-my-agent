@@ -3,12 +3,14 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readFileSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { reviewerLaunch } from "../../io/runtime-dispatch/reviewer-launch.js";
 import { loadSessionUsage } from "../../io/session-cost.js";
 import { writeTestPlan } from "../../state/__fixtures__/task-contract.js";
 import {
@@ -42,7 +44,7 @@ vi.mock("node:child_process", async (original) => ({
   spawn: fakeSpawn,
 }));
 vi.mock("../../platform/agent-config.js", () => ({
-  resolveVendor: () => ({ vendor: "codex", config: {} }),
+  resolveVendor: (_role: string, vendor = "codex") => ({ vendor, config: {} }),
   loadExecutionProtocol: () => "",
   loadAgentPersona: () => "",
   resolvePromptContent: (text: string) => text,
@@ -50,6 +52,13 @@ vi.mock("../../platform/agent-config.js", () => ({
 }));
 vi.mock("../../io/runtime-dispatch.js", () => ({
   planDispatch: fakePlanDispatch,
+}));
+// Its own tests say what each CLI gets.
+vi.mock("../../io/runtime-dispatch/reviewer-launch.js", async (original) => ({
+  ...(await original<
+    typeof import("../../io/runtime-dispatch/reviewer-launch.js")
+  >()),
+  reviewerLaunch: vi.fn(() => ({ args: [], env: {} })),
 }));
 
 describe("spawn structured result integration", () => {
@@ -246,6 +255,90 @@ describe("spawn structured result integration", () => {
     } finally {
       rmSync(vendorHome, { recursive: true, force: true });
     }
+  });
+
+  describe("with --read-only", () => {
+    const review = (vendor?: string) =>
+      spawnAgent(
+        "qa-reviewer",
+        "Review",
+        // The reviews of a workflow run in a session without a plan.
+        "s1-reviews",
+        root,
+        vendor,
+        undefined,
+        undefined,
+        true,
+        "verify",
+      );
+    /** Ends the agent after it has written `output` into its log. */
+    const end = async (output: string) => {
+      const options = fakeSpawn.mock.calls.at(-1)?.[2] as {
+        stdio: [string, number, number];
+      };
+      writeFileSync(options.stdio[1], output);
+      child.emit("exit", 0);
+      const exit = vi.mocked(process.exit);
+      await vi.waitUntil(() => exit.mock.calls.length > 0, { timeout: 10_000 });
+      const run = listAgentRuns(root)[0];
+      if (!run) throw new Error("Run was not registered");
+      return { run, exitCode: exit.mock.calls[0]?.[0] };
+    };
+
+    it("saves the last message of the agent as the report of its run", async () => {
+      await review("qwen");
+      const claim = {
+        status: "completed",
+        changedFiles: [],
+        unresolved: [],
+        artifacts: [],
+        verificationSkipped: "Read the diff; a review runs no checks",
+      };
+      const answer = `## Review Result: PASS\n\nOMA_RESULT_JSON: ${JSON.stringify(claim)}`;
+      const { run, exitCode } = await end(
+        JSON.stringify([
+          { type: "system" },
+          { type: "result", is_error: false, result: answer },
+        ]),
+      );
+
+      expect(exitCode).toBe(0);
+      expect(run.status).toBe("completed");
+      const report = join(
+        root,
+        `.agents/results/result-qa-reviewer-verify-${run.runId}-s1-reviews.md`,
+      );
+      expect(readFileSync(report, "utf8")).toBe("## Review Result: PASS\n");
+      expect(vi.mocked(console.log).mock.calls.flat().join("\n")).toContain(
+        `Report: ${report}`,
+      );
+      expect(JSON.stringify(fakePlanDispatch.mock.calls.at(-1))).toContain(
+        "Your last message is saved as the report of this run",
+      );
+    });
+
+    it("says why Grok ended the agent early", async () => {
+      await review("grok");
+      const { run, exitCode } = await end(
+        "permission required: Execute `rm b.txt` was not run, as a headless run cannot ask for approval\n",
+      );
+
+      expect(exitCode).toBe(3);
+      expect(run).toMatchObject({
+        status: "partial",
+        unresolved: ["Grok stopped at a command that a reviewer may not run."],
+      });
+    });
+
+    it("starts nothing when the CLI is too old for it", async () => {
+      vi.mocked(reviewerLaunch).mockImplementationOnce(() => {
+        throw new Error("Update it first.");
+      });
+
+      await expect(review("claude")).rejects.toThrow("Update it first.");
+      expect(fakeSpawn).not.toHaveBeenCalled();
+      expect(listAgentRuns(root)[0]?.status).toBe("failed");
+    });
   });
 
   it("places a single OpenCode wrapper in the requested workspace", async () => {

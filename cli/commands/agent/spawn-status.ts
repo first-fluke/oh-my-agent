@@ -18,6 +18,7 @@ import {
 } from "../../io/owned-process.js";
 import { loadUserConfig } from "../../io/runtime-dispatch/config-loader.js";
 import { prepareAgentDispatch } from "../../io/runtime-dispatch/prepared-agent-dispatch.js";
+import { reviewerGap } from "../../io/runtime-dispatch/reviewer-launch.js";
 import {
   checkCap,
   formatPromptMessage,
@@ -80,6 +81,11 @@ import {
   findSafeFailoverHandoff,
   resolveFailoverCandidates,
 } from "./failover.js";
+import {
+  readOnlyInstructions,
+  saveReadOnlyReport,
+  stoppedClaim,
+} from "./read-only-report.js";
 
 // ---------------------------------------------------------------------------
 // T12: Difficulty classification hints
@@ -394,6 +400,7 @@ export async function spawnAgent(
       editOnly,
     );
     if (resultInstructions) promptContent += `\n\n${resultInstructions}`;
+    if (readOnly) promptContent += `\n\n${readOnlyInstructions(vendor)}`;
     if (hasFailover && !restricted) {
       promptContent += `\n\n${failoverCheckpointInstructions({
         root: runRoot,
@@ -427,6 +434,8 @@ export async function spawnAgent(
     const promptFlag = resolvePromptFlag(vendor, vendorConfig.prompt_flag);
     if (readOnly) {
       console.log(color.dim("  Mode: read-only (auto-approve suppressed)"));
+      const gap = reviewerGap(vendor);
+      if (gap) console.log(color.yellow(`  ${gap}`));
     }
     if (editOnly) {
       console.log(
@@ -770,13 +779,23 @@ export async function spawnAgent(
         unregisterStop();
         console.log(color.blue(`[${agentId}] Exited with code ${code}`));
 
-        const claim =
+        const answer =
           restricted && fs.existsSync(logFile)
-            ? readOnlyClaim(fs.readFileSync(logFile, "utf8"))
-            : undefined;
-        const result = finishAgentRun(runRoot, run.runId, code, claim, {
-          logPath: logFile,
-        });
+            ? fs.readFileSync(logFile, "utf8")
+            : "";
+        const claim = answer ? readOnlyClaim(answer) : undefined;
+        const result = finishAgentRun(
+          runRoot,
+          run.runId,
+          code,
+          claim ?? (readOnly ? stoppedClaim(vendor, answer) : undefined),
+          { logPath: logFile },
+        );
+        if (readOnly && claim) {
+          console.log(
+            color.dim(`  ${saveReadOnlyReport(run, vendor, answer)}`),
+          );
+        }
         fs.writeFileSync(statusFile, `${result.status}\n`);
         // The vendor's own error is in the log, which follows for another code.
         if (code === 0 && result.status !== "completed") {

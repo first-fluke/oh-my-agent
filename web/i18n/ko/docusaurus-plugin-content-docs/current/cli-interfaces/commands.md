@@ -564,7 +564,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [--vendor <vendor>] [-w <worksp
 | `--resumed-from <run-id>` | 재시도를 선행 run ID에 연결합니다. |
 | `--task-id <id>` | 세션 계획의 태스크 ID입니다. 기본값은 에이전트 ID입니다. |
 | `--isolation <mode>` | 스폰별 격리 모드입니다. 현재 `worktree`를 지원하며, `${tmpdir}/oma-worktrees/{sessionId}/{agentId}`에 `oma/{sessionId}/{agentId}` 브랜치로 새 git 워크트리를 만들고 거기서 에이전트를 실행합니다. 종료 후에도 워크트리는 에이전트의 변경이 커밋되지 않은 채로 남으며, 확인·커밋·머지·폐기 명령을 출력합니다(자동 머지는 하지 않습니다). |
-| `--read-only` | 스폰된 에이전트를 비파괴 도구로 제한합니다(자동 승인 플래그를 억제합니다). `oma skill eval --live`가 내부적으로 씁니다. |
+| `--read-only` | 리뷰어용입니다. 에이전트는 파일을 바꾸지 않고, 마지막 메시지가 `.agents/results/`에 보고서로 저장됩니다. `claude`, `codex`, `grok`, `qwen`은 [`agent review`](#agent-review)의 옵션으로 시작합니다. 이런 에이전트가 할 수 있는 일과 필요한 버전도 그 절에 있습니다. `pi`는 편집 도구와 셸 도구 없이 시작합니다. 다른 벤더는 설정에 `read_only_flag`가 있어야 하며, 없으면 거부됩니다. |
 | `--fallback-vendors <vendors>` | 설정된 CLI 벤더를 최대 3개까지 쉼표로 구분해 순서대로 나열한 체인을 명시적으로 선택합니다. 이어서 실행하려면 인식된 쿼터/속도 제한/일시적 실패가 발생했고, 안전하게 인계할 수 있는 최신 체크포인트가 있어야 합니다. |
 
 **벤더 해석 순서:** `--vendor` 플래그 > `oma-config.yaml`의 `agents:` 오버라이드 > 활성 `model_preset`의 에이전트 기본값.

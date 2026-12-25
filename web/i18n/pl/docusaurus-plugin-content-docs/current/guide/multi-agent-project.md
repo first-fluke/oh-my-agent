@@ -86,7 +86,7 @@ oma agent spawn backend "Implement user auth API with JWT" 20260324-143000 -w ./
 | `-w, --workspace <path>` | Katalog roboczy agenta. Jeśli opcję pominięto lub podano `.`, pierwszy istniejący typowy folder tej roli, np. `apps/web`, a jeśli go nie ma, bieżący katalog. |
 | `--task-id <id>` | Wiąże uruchomienie z zadaniem w planie sesji; domyślnie używa identyfikatora agenta. |
 | `--isolation worktree` | Tworzy git worktree dla uruchomienia; domyślnie nie ma dodatkowej izolacji. |
-| `--read-only` | Ogranicza dziecko do narzędzi inspekcji i wyłącza flagi automatycznej akceptacji. |
+| `--read-only` | Dla recenzenta: agent nie zmienia żadnego pliku, a jego odpowiedź jest zapisywana jako raport. |
 | `--resumed-from <run-id>` | Łączy ponowienie z poprzedzającym je uruchomieniem. |
 | `--fallback-vendors <vendors>` | Uporządkowany, rozdzielony przecinkami łańcuch zapasowych dostawców dla tego uruchomienia. |
 

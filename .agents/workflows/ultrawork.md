@@ -51,7 +51,7 @@ Decide `plan` when the plan stands, and the others after IMPL, from the diff. Be
 
   ```bash
   oma agent begin qa-reviewer {id} {sessionId}-reviews
-  oma agent spawn qa {id}-review-prompt.md {sessionId}-reviews --task-id {id} -w {workspace}
+  oma agent spawn qa {id}-review-prompt.md {sessionId}-reviews --task-id {id} -w {workspace} --read-only
   ```
 
 - Its prompt says that it does the reviews of this one row. It holds the request word for word where the table names it, the paths of the other files, and the name of its section in `.agents/workflows/ultrawork/resources/multi-review-protocol.md`. It holds nothing else: no history of this session, no reasons of those who did the work, no verdict of another review. The reviewer reads that section; you do not need the file.

@@ -945,7 +945,7 @@ oma agent spawn backend "Implement auth API" session-01 -w ./apps/api
 oma agent spawn frontend "Build login form" session-01 -w ./apps/web
 ```
 
-`-w` là tùy chọn; workspace được tự động phát hiện khi bỏ qua. Dùng `--task-id` để mỗi run khớp với task trong plan, `--isolation worktree` để mỗi lần spawn có git worktree riêng, và `--read-only` để giới hạn một lượt review chỉ dùng công cụ không phá hủy:
+`-w` là tùy chọn; workspace được tự động phát hiện khi bỏ qua. Dùng `--task-id` để mỗi run khớp với task trong plan, `--isolation worktree` để mỗi lần spawn có git worktree riêng, và `--read-only` cho một lượt review, để nó không thay đổi file nào:
 
 ```bash
 oma agent spawn backend prompts/auth-api.md session-01 --task-id task-2 --isolation worktree

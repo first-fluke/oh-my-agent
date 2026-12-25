@@ -66,6 +66,29 @@ describe("fresh native process identity", () => {
     );
   });
 
+  const result = { type: "result", is_error: false, result: "done" };
+  it.each([
+    ["claude", JSON.stringify(result)],
+    // Qwen Code prints every message in one list.
+    ["qwen", JSON.stringify([{ type: "system" }, result])],
+  ])(
+    "finds the answer of %s between the warnings of its CLI",
+    (vendor, line) => {
+      expect(nativeResultOutput(vendor, line)).toBe("done");
+      expect(
+        nativeResultOutput(
+          vendor,
+          `Warning: no sandbox\n${line}\nTool x failed\n`,
+        ),
+      ).toBe("done");
+    },
+  );
+
+  it("takes no answer from a run that failed", () => {
+    const failed = JSON.stringify([{ ...result, is_error: true }]);
+    expect(nativeResultOutput("qwen", failed)).toBe(failed);
+  });
+
   it("extracts final answers without tool responses or commentary", () => {
     expect(
       nativeResultOutput(

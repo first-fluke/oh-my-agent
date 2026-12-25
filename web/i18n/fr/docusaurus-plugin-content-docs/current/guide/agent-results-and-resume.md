@@ -169,7 +169,7 @@ La commande de fin valide le claim, le contrat courant, les reçus courants et l
 
 ## Comportement des exécutions créées et natives
 
-`oma agent spawn` crée une exécution, injecte l’identité d’exécution et les instructions de résultat dans l’invite enfant, puis laisse le parent capturer le code de sortie de l’enfant. Un enfant doit écrire son claim et signaler ses artefacts ; le parent finalise le reçu géré. Un enfant en lecture seule renvoie une ligne `OMA_RESULT_JSON: {...}` ; le parent la conserve, et son explication `verificationSkipped` reste distincte d’une vérification exécutable.
+`oma agent spawn` crée une exécution, injecte l’identité d’exécution et les instructions de résultat dans l’invite enfant, puis laisse le parent capturer le code de sortie de l’enfant. Un enfant doit écrire son claim et signaler ses artefacts ; le parent finalise le reçu géré. Un enfant en lecture seule termine son dernier message par une ligne `OMA_RESULT_JSON: {...}`. Le parent conserve cette ligne et enregistre le reste du message comme rapport dans `.agents/results/`. L’explication `verificationSkipped` reste distincte d’une vérification exécutable.
 
 Les fichiers de résultat lisibles dans `.agents/results/` et les notes mémoire dans `.agents/state/memories/` aident les personnes à suivre l’avancement. Le reçu lisible par machine dans `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` est la preuve utilisée pour la réutilisation et la reprise.
 

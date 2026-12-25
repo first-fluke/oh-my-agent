@@ -176,7 +176,7 @@ wait
 oma link claude codex antigravity
 
 # After implementation, run QA
-oma agent spawn qa "Review notification feature across all platforms" session-notif-01
+oma agent spawn qa "Review notification feature across all platforms" session-notif-01 --read-only
 
 # Check session statistics after completion
 oma stats get

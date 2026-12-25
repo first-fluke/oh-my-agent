@@ -945,7 +945,7 @@ oma agent spawn backend "Implement auth API" session-01 -w ./apps/api
 oma agent spawn frontend "Build login form" session-01 -w ./apps/web
 ```
 
-`-w` は任意で、省略するとワークスペースは自動検出されます。各実行をプランのタスクに対応付けるには `--task-id` を、スポーンごとに専用の git worktree を与えるには `--isolation worktree` を、レビューのパスを非破壊的なツールに限定するには `--read-only` を使います。
+`-w` は任意で、省略するとワークスペースは自動検出されます。各実行をプランのタスクに対応付けるには `--task-id` を、スポーンごとに専用の git worktree を与えるには `--isolation worktree` を、レビューでファイルが変更されないようにするには `--read-only` を使います。
 
 ```bash
 oma agent spawn backend prompts/auth-api.md session-01 --task-id task-2 --isolation worktree

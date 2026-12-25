@@ -586,7 +586,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [--vendor <vendor>] [-w <worksp
 | `--resumed-from <run-id>` | Liên kết một lần retry với run ID trước đó. |
 | `--task-id <id>` | Task ID trong session plan. Mặc định là agent ID. |
 | `--isolation <mode>` | Chế độ cô lập cho từng lần spawn. Hiện hỗ trợ `worktree`: tạo một git worktree mới tại `${tmpdir}/oma-worktrees/{sessionId}/{agentId}` trên branch `oma/{sessionId}/{agentId}` và chạy agent ở đó. Worktree được giữ lại sau khi thoát, với các thay đổi chưa commit của agent; các lệnh để review, commit, merge hoặc discard được in ra (không tự động merge). |
-| `--read-only` | Giới hạn agent được spawn ở các tool không phá hủy (vô hiệu các flag auto-approve). Được `oma skill eval --live` dùng nội bộ. |
+| `--read-only` | Dành cho reviewer: agent không thay đổi file nào, và tin nhắn cuối cùng của nó được lưu thành báo cáo trong `.agents/results/`. `claude`, `codex`, `grok` và `qwen` khởi chạy với các tùy chọn của [`agent review`](#agent-review); phần đó cũng cho biết agent như vậy làm được gì và cần phiên bản nào. `pi` khởi chạy không có các tool chỉnh sửa và shell. Mọi vendor khác cần `read_only_flag` trong cấu hình và bị từ chối nếu không có. |
 | `--fallback-vendors <vendors>` | Opt-in một chuỗi có thứ tự, phân tách bằng dấu phẩy, gồm tối đa ba CLI vendor đã cấu hình. Việc tiếp tục yêu cầu một lỗi quota/rate-limit/tạm thời được nhận diện và một checkpoint safe-handoff mới. |
 
 **Thứ tự phân giải vendor:** flag `--vendor` > override `agents:` trong `oma-config.yaml` > mặc định agent của `model_preset` đang hoạt động.
