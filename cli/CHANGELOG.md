@@ -1,5 +1,25 @@
 # Changelog
 
+## [29.1.0](https://github.com/first-fluke/oh-my-agent/compare/cli-v29.0.4...cli-v29.1.0) (2026-12-25)
+
+
+### Features
+
+* **skills:** keep skills and workflows only in .agents ([0a88eaf](https://github.com/first-fluke/oh-my-agent/commit/0a88eaf7b2076ab14eddd3708d2e1bbee9107155))
+
+
+### Bug Fixes
+
+* **mcp:** migrate Windows backslash keys in host-mcp ledger ([230ad65](https://github.com/first-fluke/oh-my-agent/commit/230ad6504e5cca3394b445f85087bf0d70592ec2))
+* **pi:** give the hooks only what you typed when you call a skill ([bfb1e32](https://github.com/first-fluke/oh-my-agent/commit/bfb1e32e7bee4011ca91a74beb17c69924890608))
+* **skills:** harden symlink checks, retired cleanup, and link-text guards ([456665c](https://github.com/first-fluke/oh-my-agent/commit/456665cb48e95371af836d22dc6b437d80dbc899))
+* **skills:** make links in ~/.agents/skills that open when the folder is behind a link ([a6b340a](https://github.com/first-fluke/oh-my-agent/commit/a6b340a9da4b83a8d703277074967fda42737eb7))
+
+
+### Refactoring
+
+* **mcp:** name the files in the record of copied servers with / on Windows too ([b0a1d6e](https://github.com/first-fluke/oh-my-agent/commit/b0a1d6e05421f3c08b59d6dbbd602be24df65527))
+
 ## [29.0.4](https://github.com/first-fluke/oh-my-agent/compare/cli-v29.0.3...cli-v29.0.4) (2026-12-25)
 
 
