@@ -14,6 +14,10 @@ export interface Messages {
   runOk: (vendor: string, ms: number, file: string) => string;
   runFailed: (vendor: string, kind: string, reason: string) => string;
   manifestWritten: (path: string) => string;
+  cannotEdit: (vendor: string, editors: string[]) => string;
+  editOneVendor: string;
+  editResult: (result: string, original: string, path: string) => string;
+  editRedrawn: string;
 }
 
 const en: Messages = {
@@ -36,6 +40,16 @@ const en: Messages = {
   runFailed: (vendor, kind, reason) =>
     `[oma image] ${vendor} failed (${kind}): ${reason}`,
   manifestWritten: (p) => `[oma image] manifest: ${p}`,
+  cannotEdit: (vendor, editors) =>
+    editors.length === 0
+      ? "No enabled vendor can edit a picture. Enable codex or antigravity."
+      : `${vendor} cannot edit a picture. Use --vendor ${editors.join(" or --vendor ")}.`,
+  editOneVendor:
+    "--vendor all compares new pictures; an edit is made by one vendor. Leave --vendor out or name one.",
+  editResult: (result, original, p) =>
+    `[oma image] result ${result}; original ${original}, unchanged at ${p}`,
+  editRedrawn:
+    "[oma image] The whole picture was drawn anew. Compare the two before you use it.",
 };
 
 const ko: Messages = {
@@ -58,6 +72,16 @@ const ko: Messages = {
   runFailed: (vendor, kind, reason) =>
     `[oma image] ${vendor} 실패 (${kind}): ${reason}`,
   manifestWritten: (p) => `[oma image] manifest: ${p}`,
+  cannotEdit: (vendor, editors) =>
+    editors.length === 0
+      ? "그림을 고칠 수 있는 vendor가 켜져 있지 않습니다. codex 또는 antigravity를 켜세요."
+      : `${vendor}는 그림 고치기를 지원하지 않습니다. --vendor ${editors.join(" 또는 --vendor ")}를 쓰세요.`,
+  editOneVendor:
+    "--vendor all은 새 그림을 비교할 때 씁니다. 고치기는 vendor 하나가 합니다. --vendor를 빼거나 하나를 지정하세요.",
+  editResult: (result, original, p) =>
+    `[oma image] 결과 ${result}, 원본 ${original}. 원본은 그대로 있습니다: ${p}`,
+  editRedrawn:
+    "[oma image] 그림 전체를 다시 그렸습니다. 쓰기 전에 원본과 비교하세요.",
 };
 
 export function getMessages(language: string): Messages {

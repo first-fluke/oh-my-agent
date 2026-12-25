@@ -1,12 +1,12 @@
 ---
 title: "ガイド：画像生成"
 sidebar_label: 画像生成
-description: oh-my-agentで画像を生成するための完全ガイドです。Codex、Pollinations、Gemini Code Assist経由のAntigravityによるマルチベンダーディスパッチ、リファレンス画像、コストガードレール、出力レイアウト、トラブルシューティング、共有呼び出しパターンを扱います。
+description: oh-my-agentで画像を生成するための完全ガイドです。Codex、Pollinations、Gemini Code Assist経由のAntigravityによるマルチベンダーディスパッチ、リファレンス画像、画像の編集、コストガードレール、出力レイアウト、トラブルシューティング、共有呼び出しパターンを扱います。
 ---
 
 # 画像生成
 
-`oma-image`はoh-my-agentのマルチベンダー画像ルーターです。自然言語のプロンプトから画像を生成し、認証済みのベンダーCLIへディスパッチして、実行の監査や再実行に必要な入力とプロバイダーの選択を出力の隣にマニフェストとして書き出します。ライブプロバイダーの出力は変わる場合があります。
+`oma-image`はoh-my-agentのマルチベンダー画像ルーターです。自然言語のプロンプトから画像を生成し、手元の画像の一か所を変更し、認証済みのベンダーCLIへディスパッチして、実行の監査や再実行に必要な入力とプロバイダーの選択を出力の隣にマニフェストとして書き出します。ライブプロバイダーの出力は変わる場合があります。
 
 このスキルは、「generate an image」「create an image」「make a picture」「draw me …」「image of …」などのフレーズ、ベンダー名（`gpt-image`、`nano-banana`、`pollinations`）、または別のスキルが副作用として画像を必要とする場合（ヒーローショット、サムネイル、商品写真）にアクティベートされます。
 
@@ -18,12 +18,13 @@ description: oh-my-agentで画像を生成するための完全ガイドです�
 
 - 画像、イラスト、商品写真、コンセプトアート、ヒーローまたはランディング向けビジュアルを生成する
 - 同じプロンプトを複数モデルで横並びに比較する（`--vendor all`）
+- 既存画像の一か所を変更する（[`oma image edit`](#editing-a-picture)）
 - omaスキルをロードする任意のランタイム（Claude Code、Codex CLI、Antigravity、Cursorなど）の中でアセットを作成する
 - 別のスキル（design、marketing、docs）から共有インフラとして画像パイプラインを呼び出す
 
 ## 使わないタイミング
 
-- 既存画像を編集またはレタッチする（スコープ外のため、専用ツールを使う）
+- マスク、切り抜き、合成、または他のすべてのピクセルをそのまま残す必要がある変更（画像エディターを使う）
 - 動画や音声を生成する（スコープ外）
 - 構造化データからインラインSVGまたはベクターを合成する（テンプレートスキルを使う）
 - 単純なリサイズまたは形式変換を行う（生成パイプラインではなく画像ライブラリを使う）
@@ -116,14 +117,15 @@ CLIフラグを覚える必要はありません。自然な言葉で伝える�
 | 「高品質」 / 「下書き」 | `--quality high` / `--quality low` |
 | 「3 種類のバリエーション」 / 「3 つ」 | `-n 3` |
 | 「./hero に保存」 / 「docs/assets に出力」 | `--output-dir <dir>` |
-| 添付画像 + 「夜にして」 | `-r <attached path>` |
+| 添付画像 + 「同じカワウソを夜の場面で」 | `-r <attached path>` |
+| 添付画像 + 「看板を OPEN に変えて」 | `oma image edit <attached path>` |
 | 「コストだけ見積もる」 / 「dry run」 | `--dry-run` |
 
 例：
 
 > 「ランディングページのヒーロー用に、山々の上に昇るミニマルな朝日を、横長・高品質で生成して。」
 > 「セラミックマグの商品写真をすべてのベンダーで比較して。各3バリエーション。」
-> 「このカワウソの写真を、Codexでドラマチックな夜の雰囲気にして。」（リファレンス画像を添付）
+> 「この写真のカワウソを使って、Codexでドラマチックな夜の場面を作って。」（リファレンス画像を添付）
 
 エージェントは[ブリーフを解決](#clarification-protocol)し、不足をデフォルトで補ってから、推測したフラグで`oma image generate`を呼び出します。正確なフラグ値を指定したい場合はスラッシュコマンドを使います。
 
@@ -159,6 +161,12 @@ oma image generate "<prompt>"
   [--quality low|medium|high|auto]
   [--output-dir <dir>] [--allow-external-output]
   [-r <path>]...
+  [--timeout <duration>] [-y] [--no-prompt-in-manifest]
+  [--dry-run] [--output text|json]
+
+oma image edit <picture> "<what to change>"
+  [--vendor auto|codex|antigravity]
+  [--output-dir <dir>] [--allow-external-output]
   [--timeout <duration>] [-y] [--no-prompt-in-manifest]
   [--dry-run] [--output text|json]
 
@@ -208,7 +216,24 @@ oma image generate -r a.png,b.png "blend these styles" --vendor antigravity
 - **Antigravity**：ワークスペースのアップロードディレクトリ（IDEに正確なパスが表示されます）
 - **ホストとしてのCodex CLI**：明示的に渡す必要があります。会話内の添付ファイルは転送されません。
 
-ユーザーが画像を添付し、それを基に生成または編集するよう依頼した場合、呼び出し元のエージェントは散文で説明せず、`--reference <path>`で転送しなければなりません。ローカルCLIが`--reference`に対応していない場合は、`oma update`を実行して再試行します。
+ユーザーが画像を添付し、それを基に新しい画像を依頼した場合、呼び出し元のエージェントは散文で説明せず、`--reference <path>`で転送しなければなりません。画像そのものを変えたい場合は、そのパスを`oma image edit`に渡します。ローカルCLIが`--reference`に対応していない場合は、`oma update`を実行して再試行します。
+
+---
+
+## 画像を編集する {#editing-a-picture}
+
+`oma image edit` は手元の画像の一か所を変更します。`codex` と `antigravity` が対応しています。`pollinations` は対応しておらず、何も実行される前に終了コード 4 で拒否されます。
+
+```bash
+oma image edit cup.png "make only the background light gray, keep the cup" --output-dir out
+oma image edit banner.png "change 40% to 60%" --vendor antigravity
+```
+
+結果は `<name>-edit.<ext>`（次からは `-edit-2` など）として `manifest.json` とともに保存されます。元の画像と既にあるファイルはそのまま残ります。コマンドは結果と元画像のサイズと形式、そして指定した変更以外に異なる点を表示します。`--output json` では `source`、`result`、`differences` の各フィールドです。
+
+ベンダーは渡された画像をもとに画像全体を描き直します。描画したポスターと静物写真での試験では、レイアウト、物、文字は保たれ、色と細かな粒状感はわずかに変化しました。サイズと形式はベンダーが決めます。Codex は約 1.6 メガピクセルの PNG、Antigravity は約 1 メガピクセルの JPEG を返したため、大きな写真は小さくなって戻ります。顔や、一度に複数の変更は試していません。結果を使う前に2枚を見比べてください。
+
+`--vendor auto` は `codex`、次に `antigravity` を使います。編集は1つのベンダーが行うため、`--vendor all` は拒否されます。既定のベンダーが `all` の場合、`edit` は `auto` と同じように動きます。その他のオプションは `generate` と同じです。
 
 ---
 

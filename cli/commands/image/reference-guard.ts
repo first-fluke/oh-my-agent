@@ -20,6 +20,8 @@ export interface ValidateOptions {
   cwd?: string;
   maxBytes?: number;
   maxCount?: number;
+  /** What the file is called in a refusal. */
+  field?: "reference" | "picture";
 }
 
 export async function validateReferenceImages(
@@ -29,6 +31,7 @@ export async function validateReferenceImages(
   const cwd = opts.cwd ?? process.cwd();
   const maxBytes = opts.maxBytes ?? MAX_REFERENCE_BYTES;
   const maxCount = opts.maxCount ?? MAX_REFERENCE_COUNT;
+  const field = opts.field ?? "reference";
 
   if (paths.length > maxCount) {
     throw {
@@ -45,7 +48,7 @@ export async function validateReferenceImages(
     if (seen.has(abs)) {
       throw {
         kind: "invalid-input",
-        field: "reference",
+        field,
         reason: `duplicate reference path: ${raw}`,
       } satisfies VendorError;
     }
@@ -54,26 +57,26 @@ export async function validateReferenceImages(
     const st = await stat(abs).catch((err: NodeJS.ErrnoException) => {
       throw {
         kind: "invalid-input",
-        field: "reference",
-        reason: `cannot read reference: ${raw} (${err.code ?? "unknown error"})`,
+        field,
+        reason: `cannot read ${field}: ${raw} (${err.code ?? "unknown error"})`,
       } satisfies VendorError;
     });
     if (!st.isFile()) {
       throw {
         kind: "invalid-input",
-        field: "reference",
-        reason: `reference is not a regular file: ${raw}`,
+        field,
+        reason: `${field} is not a regular file: ${raw}`,
       } satisfies VendorError;
     }
     if (st.size > maxBytes) {
       throw {
         kind: "invalid-input",
-        field: "reference",
-        reason: `reference exceeds ${(maxBytes / (1024 * 1024)).toFixed(0)}MB limit: ${raw} (${st.size} bytes)`,
+        field,
+        reason: `${field} exceeds ${(maxBytes / (1024 * 1024)).toFixed(0)}MB limit: ${raw} (${st.size} bytes)`,
       } satisfies VendorError;
     }
 
-    const mime = await detectMime(abs, raw);
+    const mime = await detectMime(abs, raw, field);
     out.push({ absolutePath: abs, mime, bytes: st.size });
   }
   return out;
@@ -82,6 +85,7 @@ export async function validateReferenceImages(
 async function detectMime(
   absolutePath: string,
   displayName: string,
+  field: string,
 ): Promise<ReferenceMime> {
   const fh = await open(absolutePath, "r");
   try {
@@ -92,7 +96,7 @@ async function detectMime(
     if (!mime) {
       throw {
         kind: "invalid-input",
-        field: "reference",
+        field,
         reason: `unsupported format: ${displayName} (expected PNG, JPEG, GIF, or WebP)`,
       } satisfies VendorError;
     }

@@ -1,8 +1,8 @@
 ---
 name: oma-image
-description: Generate raster images or reference-guided variations through the
-  OMA image CLI. Use for image assets or explicit vendor comparisons; pixel
-  editing uses an editor.
+description: Generate raster images, reference-guided variations, or one
+  described change to a picture through the OMA image CLI. Use for image assets
+  or vendor comparisons; masks, crops, and resizing use an editor.
 ---
 
 # Image Agent - Multi-Vendor Image Router
@@ -10,12 +10,13 @@ description: Generate raster images or reference-guided variations through the
 ## Scheduling
 
 ### Goal
-Generate images and visual assets through authenticated multi-vendor routing while preserving prompt clarity, reference-guided regeneration, cost controls, and reproducible output manifests.
+Generate images and visual assets, and change one thing in an existing picture, through authenticated multi-vendor routing while preserving prompt clarity, reference-guided regeneration, cost controls, and reproducible output manifests.
 
 ### Intent signature
 - User asks to generate images, visual assets, illustrations, product photos, concept art, mockups, or AI art.
 - Another skill needs shared image-generation infrastructure.
 - User provides reference images for a new generated variation or asks for vendor comparison.
+- User asks to change something in an existing picture: a word, a color, an object, the background.
 
 ### When to use
 
@@ -24,16 +25,16 @@ Generate images and visual assets through authenticated multi-vendor routing whi
 - Producing images from prompts within editor workflows (Claude Code, Codex, Antigravity)
 - Other skills needing image generation infrastructure (shared invocation)
 - Regenerating a new image that follows a supplied reference's subject, style, lighting, or composition
+- Changing one thing in an existing picture and keeping the rest
 
 ### When NOT to use
 
-- Pixel-level editing, masking, inpainting, object removal, compositing, cropping, resizing, or format conversion -> out of scope; use an image editor or a tool that explicitly supports that operation.
+- Masks, compositing, cropping, resizing, format conversion, or a change that must leave every other pixel as it is -> use an image editor or library
 - Generating videos or audio -> out of scope
 - Inline vector art / SVG composition from structured data -> use a templating skill
-- Simple asset resizing or format conversion -> use a dedicated image library
 
 ### Expected inputs
-- Image prompt or creative brief
+- Image prompt or creative brief; for an edit, the picture and the change
 - Optional vendor, size, quality, count, output directory, and reference images
 - A signed-in vendor: Codex, Antigravity (`agy`), or Pollinations
 
@@ -43,7 +44,7 @@ Generate images and visual assets through authenticated multi-vendor routing whi
 - Vendor comparison outputs when `--vendor all` is used
 
 ### Dependencies
-- `oma image generate`, and `oma image doctor`, which says for each vendor whether it is ready, what it can do, and what a picture costs
+- `oma image generate`, `oma image edit`, and `oma image doctor`, which says for each vendor whether it is ready, what it can do, and what a picture costs
 - `resources/prompt-tips.md`, and the `image:` section of `.agents/oma-config.yaml`
 
 ## Structural Flow
@@ -53,12 +54,12 @@ Generate images and visual assets through authenticated multi-vendor routing whi
 - If `--vendor all` is requested, require every requested vendor to be available.
 - If the request is reference-guided regeneration and the selected vendor supports references, pass it automatically.
 - When the vendor is chosen by the agent (not fixed by an explicit `--vendor`), record it with subject `image.route-selection` per `../_shared/runtime/route-selection.md`: vendor/model, and the auth, reference-support, or cost fact that decided it.
-- If the request requires pixel, mask, crop, resize, or format editing, stop before generation and name the unsupported operation and an appropriate editor route.
+- If the request is to change an existing picture, use `oma image edit`. If it needs a mask, a crop, a resize, a format conversion, or untouched pixels, stop before generation and name the unsupported operation and an appropriate editor route.
 - If estimated cost exceeds guardrail, require confirmation unless bypassed.
 
 ### Failure and recovery
 - If auth is missing, report what `oma image doctor` asks for.
-- If the selected vendor cannot take the reference pictures, say which vendor can.
+- If the selected vendor cannot take the reference pictures or cannot edit (exit 4), say which vendor can.
 - If the Pollinations balance does not pay for the model (exit 4), name the cheaper models of the message.
 - If local CLI is outdated, ask user to run `oma update`.
 - If generation times out or is blocked, surface exit code and provider status.
@@ -72,7 +73,7 @@ Generate images and visual assets through authenticated multi-vendor routing whi
 
 ### Canonical command path
 1. Check that the request carries enough subject, setting, style, usage, and aspect-ratio signal; resolve gaps per Creative brief.
-2. Classify a supplied image as a reference for a newly generated variation, or as a request for unsupported pixel/mask editing (stop per Transitions). Confirm reference paths are accessible.
+2. Classify a supplied image: the picture to change (`edit`), a reference for a new picture (`--reference`), or work for an image editor (stop per Transitions). Confirm the paths are accessible.
 3. Check vendor authentication, what the vendor can do, and what a picture costs:
    ```bash
    oma image doctor
@@ -85,17 +86,30 @@ Generate images and visual assets through authenticated multi-vendor routing whi
    ```bash
    oma image generate --reference "<absolute-path>" "<prompt>" --output json
    ```
-5. Confirm the images and `manifest.json` exist in the output directory, run the checks in `resources/checklist.md`, and report the output paths; on failure, report the exit code and provider status. Where a size is only a hint, report the real size of the picture.
+   To change a picture, name the one change; the CLI tells the vendor to keep the rest:
+   ```bash
+   oma image edit "<absolute-path>" "<what to change>" --output json
+   ```
+5. Confirm the images and `manifest.json` exist in the output directory, run the checks in `resources/checklist.md`, and report the output paths; on failure, report the exit code and provider status. Where a size is only a hint, report the real size of the picture. After an edit, look at both pictures before you hand the new one over, and report the `differences` of the output.
+
+### What an edit does
+
+Codex and Antigravity redraw the whole picture from the one you give.
+
+- Kept in trials: layout, objects, and lettering, while a color, a word, or a number was changed.
+- Not kept exactly: colors and fine grain shift a little.
+- Size and format are the vendor's: Codex returns a PNG of about 1.6 megapixels, Antigravity a JPEG of about 1 megapixel, so a large photo comes back smaller. Shapes of 3:2, 2:3, and 8:3 stayed; the CLI says when the shape changed.
+- Tried with single changes to drawn posters and one still life, not with faces or several changes at once.
 
 ### Resource scope and effects
-Reads attached or reference images. Creates image files and `manifest.json` under `.agents/results/images/` or the requested output directory. Runs the provider CLIs (Codex, `agy`), which call their own backends, and calls the Pollinations API. Uses provider auth and API keys. Provider APIs may be paid or rate-limited.
+Reads attached or reference images. `edit` sends a copy of the picture to the vendor and never writes over the original. Creates image files and `manifest.json` under `.agents/results/images/` or the requested output directory. Runs the provider CLIs (Codex, `agy`), which call their own backends, and calls the Pollinations API. Uses provider auth and API keys. Provider APIs may be paid or rate-limited.
 
-The `antigravity` vendor starts `agy` in the output folder with `--dangerously-skip-permissions`: every tool request of `agy` during that run, commands included, is approved without asking.
+The `antigravity` vendor starts `agy` with `--dangerously-skip-permissions`, in the output folder (for `edit`, in a temporary folder that holds a copy of the picture): every tool request of `agy` during that run, commands included, is approved without asking.
 
 ### Guardrails
 
 1. **Resolve the brief**: use supplied details and reasonable creative defaults. Ask only when a missing choice materially changes the requested result. Do not require approval of an expanded prompt when generation is already authorized.
-2. **One vendor per request**: `auto` takes the first ready vendor in the order codex, antigravity, pollinations, and goes on to the next one only when it fails. `--vendor all` runs every enabled vendor for a comparison and needs all of them ready. A vendor can pass the check and still fail: a signed-out `agy`, or Codex on the ChatGPT Free plan, which has no image generation.
+2. **One vendor per request**: `auto` takes the first ready vendor in the order codex, antigravity, pollinations, and goes on to the next one only when it fails. `--vendor all` runs every enabled vendor for a comparison and needs all of them ready. `edit` takes codex, then antigravity, and has no `all`. A vendor can pass the check and still fail: a signed-out `agy`, or Codex on the ChatGPT Free plan, which has no image generation.
 3. **Cost guardrail**: confirm before executing runs whose estimated cost is ≥ `$0.20` (configurable). `--yes` / `OMA_IMAGE_YES=1` bypass. Choose generation from the requested outcome, not keyword presence. **Non-interactive contexts** (agents, CI — no TTY on stdin): the CLI cannot prompt, so a run at/over the threshold exits 1 with a message naming `--yes`. Use `--dry-run` to estimate cost. Reuse an existing budget authorization; otherwise confirm the additional spend before re-running with `-y`.
 4. **Path safety**: output paths outside `$PWD` require `--allow-external-output`.
 5. **Cancellable**: SIGINT/SIGTERM aborts in-flight provider calls and the orchestrator.

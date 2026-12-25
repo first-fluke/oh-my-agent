@@ -17,6 +17,7 @@ export interface WriteManifestArgs {
   runs: ManifestRun[];
   startedAt: number;
   referenceImages?: string[];
+  sourceImage?: string;
 }
 
 export async function writeManifest(args: WriteManifestArgs): Promise<string> {
@@ -35,6 +36,7 @@ export async function writeManifest(args: WriteManifestArgs): Promise<string> {
   if (args.referenceImages && args.referenceImages.length > 0) {
     manifest.reference_images = [...args.referenceImages];
   }
+  if (args.sourceImage) manifest.source_image = args.sourceImage;
 
   const manifestPath = path.join(args.outDir, "manifest.json");
   await writeFile(

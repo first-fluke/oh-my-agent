@@ -1,12 +1,12 @@
 ---
 title: "가이드: 이미지 생성"
 sidebar_label: 이미지 생성
-description: oh-my-agent 이미지 생성 종합 가이드입니다. Codex, Pollinations, Gemini Code Assist를 통한 Antigravity로의 멀티 벤더 디스패치, 참조 이미지, 비용 가드레일, 출력 레이아웃, 문제 해결, 공유 호출 패턴을 다룹니다.
+description: oh-my-agent 이미지 생성 종합 가이드입니다. Codex, Pollinations, Gemini Code Assist를 통한 Antigravity로의 멀티 벤더 디스패치, 참조 이미지, 그림 고치기, 비용 가드레일, 출력 레이아웃, 문제 해결, 공유 호출 패턴을 다룹니다.
 ---
 
 # 이미지 생성
 
-`oma-image`는 oh-my-agent의 멀티 벤더 이미지 라우터입니다. 자연어 프롬프트로 이미지를 생성하고, 인증된 벤더 CLI로 디스패치하며, 실행을 감사하거나 반복하는 데 필요한 입력과 프로바이더 결정을 기록한 매니페스트를 출력물 옆에 작성합니다. 라이브 프로바이더의 출력은 그래도 실행할 때마다 달라질 수 있습니다.
+`oma-image`는 oh-my-agent의 멀티 벤더 이미지 라우터입니다. 자연어 프롬프트로 이미지를 생성하거나 가진 그림의 한 부분을 고치고, 인증된 벤더 CLI로 디스패치하며, 실행을 감사하거나 반복하는 데 필요한 입력과 프로바이더 결정을 기록한 매니페스트를 출력물 옆에 작성합니다. 라이브 프로바이더의 출력은 그래도 실행할 때마다 달라질 수 있습니다.
 
 이 스킬은 "이미지 생성해줘", "이미지 만들어줘", "그림 만들어줘", "… 그려줘", "… 이미지" 같은 표현이나 벤더 이름(`gpt-image`, `nano-banana`, `pollinations`)에 반응해 활성화되며, 다른 스킬에 부수적으로 이미지가 필요할 때(히어로 샷, 썸네일, 제품 사진)도 활성화됩니다.
 
@@ -18,12 +18,13 @@ description: oh-my-agent 이미지 생성 종합 가이드입니다. Codex, Poll
 
 - 이미지, 일러스트, 제품 사진, 콘셉트 아트, 히어로/랜딩 비주얼 생성
 - 동일한 프롬프트를 여러 모델에서 나란히 비교 (`--vendor all`)
+- 있는 그림의 한 부분 고치기 ([`oma image edit`](#editing-a-picture))
 - oma 스킬을 로드하는 모든 런타임(Claude Code, Codex CLI, Antigravity, Cursor 등) 안에서 에셋 생성
 - 다른 스킬(디자인, 마케팅, 문서)이 공유 인프라로서 이미지 파이프라인을 호출하도록 허용
 
 ## 사용하지 말아야 할 때
 
-- 기존 이미지 편집 또는 보정 (범위 밖. 전용 도구 사용)
+- 마스크, 자르기, 합성, 또는 나머지 모든 픽셀이 그대로여야 하는 수정 (이미지 편집기 사용)
 - 비디오 또는 오디오 생성 (범위 밖)
 - 구조화된 데이터로 인라인 SVG / 벡터 합성 (템플릿 스킬 사용)
 - 단순 리사이즈 / 포맷 변환 (생성 파이프라인이 아닌 이미지 라이브러리 사용)
@@ -116,14 +117,15 @@ CLI 플래그를 외울 필요가 없습니다. 자연어로 말하면 스킬이
 | "고품질" / "초안" | `--quality high` / `--quality low` |
 | "세 가지 변형" / "3개 뽑아줘" | `-n 3` |
 | "./hero에 저장" / "docs/assets로" | `--output-dir <dir>` |
-| 첨부 이미지 + "야간으로 바꿔줘" | `-r <첨부 경로>` |
+| 첨부 이미지 + "같은 수달의 밤 장면" | `-r <첨부 경로>` |
+| 첨부 이미지 + "간판을 OPEN으로 바꿔줘" | `oma image edit <첨부 경로>` |
 | "비용만 추정" / "드라이런" | `--dry-run` |
 
 예시:
 
 > "랜딩 히어로용으로 산 너머 일출, 가로, 고품질로 만들어줘."
 > "세라믹 머그 제품 사진을 모든 벤더로 비교, 각각 세 장씩."
-> "이 수달 사진을 codex로 드라마틱한 야간 분위기로." (참조 이미지 첨부 시)
+> "이 사진의 수달로 드라마틱한 야간 장면을 codex로 만들어줘." (참조 이미지 첨부 시)
 
 에이전트는 [브리프를 해석](#clarification-protocol)하고, 빠진 부분은 기본값으로 채운 뒤 추론된 플래그로 `oma image generate`를 호출합니다. 정확한 플래그 값을 직접 통제하고 싶을 때는 슬래시 커맨드를 쓰세요.
 
@@ -159,6 +161,12 @@ oma image generate "<prompt>"
   [--quality low|medium|high|auto]
   [--output-dir <dir>] [--allow-external-output]
   [-r <path>]...
+  [--timeout <duration>] [-y] [--no-prompt-in-manifest]
+  [--dry-run] [--output text|json]
+
+oma image edit <picture> "<what to change>"
+  [--vendor auto|codex|antigravity]
+  [--output-dir <dir>] [--allow-external-output]
   [--timeout <duration>] [-y] [--no-prompt-in-manifest]
   [--dry-run] [--output text|json]
 
@@ -208,7 +216,24 @@ oma image generate -r a.png,b.png "blend these styles" --vendor antigravity
 - **Antigravity**: 워크스페이스 업로드 디렉토리 (IDE가 정확한 경로 표시)
 - **호스트로서의 Codex CLI**: 명시적으로 전달해야 함. 대화 내 첨부는 전달되지 않음
 
-사용자가 이미지를 첨부하고 그것을 기반으로 생성 또는 편집을 요청하면, 호출하는 에이전트는 **반드시** 말로 풀어 설명하지 말고 `--reference <path>`로 전달해야 합니다. 로컬 CLI가 너무 오래되어 `--reference`를 지원하지 않으면 `oma update`를 실행한 뒤 재시도합니다.
+사용자가 이미지를 첨부하고 그것을 기반으로 한 새 이미지를 요청하면, 호출하는 에이전트는 **반드시** 말로 풀어 설명하지 말고 `--reference <path>`로 전달해야 합니다. 그림 자체를 고쳐 달라는 요청이면 그 경로를 `oma image edit`에 넘깁니다. 로컬 CLI가 너무 오래되어 `--reference`를 지원하지 않으면 `oma update`를 실행한 뒤 재시도합니다.
+
+---
+
+## 그림 고치기 {#editing-a-picture}
+
+`oma image edit`는 가지고 있는 그림의 한 부분을 고칩니다. `codex`와 `antigravity`가 할 수 있습니다. `pollinations`는 할 수 없으며, 아무것도 실행하기 전에 종료 코드 4로 거부됩니다.
+
+```bash
+oma image edit cup.png "make only the background light gray, keep the cup" --output-dir out
+oma image edit banner.png "change 40% to 60%" --vendor antigravity
+```
+
+결과는 `<name>-edit.<ext>`(그다음은 `-edit-2` 식)로 저장되고 `manifest.json`이 함께 기록됩니다. 원본과 이미 있던 파일은 그대로 둡니다. 명령은 결과와 원본의 크기와 형식, 그리고 요청한 수정 말고 달라진 점을 알려 줍니다. `--output json`에서는 `source`, `result`, `differences` 필드입니다.
+
+벤더는 주어진 그림을 바탕으로 그림 전체를 다시 그립니다. 그려 만든 포스터와 정물 사진으로 시험했을 때 배치, 사물, 글자는 그대로였고 색과 미세한 질감은 조금 달라졌습니다. 크기와 형식은 벤더가 정합니다. Codex는 약 1.6메가픽셀 PNG를, Antigravity는 약 1메가픽셀 JPEG를 돌려주었으므로 큰 사진은 작아져서 돌아옵니다. 얼굴이나 여러 곳을 한 번에 고치는 일은 시험하지 않았습니다. 결과를 쓰기 전에 두 그림을 비교하세요.
+
+`--vendor auto`는 `codex`, 그다음 `antigravity`를 씁니다. 고치기는 벤더 하나가 하므로 `--vendor all`은 거부됩니다. 기본 벤더가 `all`이면 `edit`는 `auto`처럼 동작합니다. 나머지 옵션은 `generate`와 같습니다.
 
 ---
 

@@ -63,7 +63,7 @@ description: 모든 oh-my-agent CLI 명령어의 종합 레퍼런스입니다. �
 | `search` | `search`, `search providers`, `search web`, `search fetch`, `search meta`, `search media`, `search archive`, `search trust`, `search code`, `search doctor`, `search api`, `search api fetch`, `search api search`, `search rss`, `search rss fetch`, `search rss google` |
 | `slide` | `slide`, `slide validate`, `slide bundle`, `slide edit`, `slide doctor`, `slide create`, `slide preview`, `slide export`, `slide export pdf`, `slide export png`, `slide export pptx`, `slide import`, `slide import pptx`, `slide asset`, `slide asset fetch-video`, `slide style`, `slide style list`, `slide style preview`, `slide style get` |
 | `scholar` | `scholar`, `scholar search`, `scholar resolve`, `scholar get`, `scholar lint` |
-| `image` | `image`, `image generate`, `image doctor`, `image vendor`, `image vendor list` |
+| `image` | `image`, `image generate`, `image edit`, `image doctor`, `image vendor`, `image vendor list` |
 | `video` | `video`, `video generate`, `video doctor`, `video compose`, `video render`, `video provider`, `video provider list` |
 | `serena` | `serena`, `serena check`, `serena setup`, `serena reap`, `serena daemon`, `serena daemon gc`, `serena reaper`, `serena reaper enable`, `serena reaper disable` |
 | `explain` | `explain`, `explain render`, `explain lint`, `explain patch`, `explain components`, `explain validate` |
@@ -1546,6 +1546,7 @@ oma image <subcommand> ...
 | 서브커맨드 | 용도 |
 |:-----------|:--------|
 | `generate <prompt...>` | `codex`(ChatGPT 플랜), `antigravity`(`agy` CLI, Gemini Code Assist 로그인 시 무료), `pollinations`(API 키, pollen 잔액에서 차감)로 이미지를 생성합니다 |
+| `edit <picture> <change...>` | `codex` 또는 `antigravity`로 그림의 한 부분을 고칩니다. 원본은 그대로입니다 |
 | `doctor` | 벤더별로 사용할 수 있는지, 무엇을 할 수 있는지, 이미지 한 장의 비용을 보여 줍니다 |
 | `vendor list` | 등록된 벤더와 지원 모델을 나열합니다 |
 
@@ -1569,6 +1570,8 @@ oma image <subcommand> ...
 
 모든 실행은 생성된 이미지 옆에 `manifest.json`을 작성해 벤더, 모델, 프롬프트(또는 해시), 크기, 품질, 비용을 기록합니다.
 
+**`image edit` 옵션:** `--vendor auto|codex|antigravity`(`auto`는 `codex`, 그다음 `antigravity`), `--output-dir`, `--allow-external-output`, `--timeout`, `-y`, `--no-prompt-in-manifest`, `--dry-run`, `--output`(`generate`와 같음). 결과는 기존 파일을 바꾸지 않고 `<name>-edit.<ext>`로 저장합니다. `pollinations`와 `--vendor all`은 종료 코드 4로 거부됩니다. 벤더는 그림 전체를 다시 그리고 크기와 형식을 정합니다. [그림 고치기](../guide/image-generation.md#editing-a-picture)를 참고하세요.
+
 **예시:**
 
 ```bash
@@ -1591,6 +1594,9 @@ oma image generate "same otter in dramatic lighting" --vendor codex -r ~/Downloa
 # Multiple references (repeatable or comma-separated)
 oma image generate "blend these styles" --vendor antigravity -r a.png -r b.png
 oma image generate "blend these styles" --vendor antigravity -r a.png,b.png
+
+# 그림의 한 부분 고치기. cup.png는 그대로, out/cup-edit.png가 새로 생김
+oma image edit cup.png "make only the background light gray" --output-dir out
 
 # Per-vendor doctor check
 oma image doctor --output json

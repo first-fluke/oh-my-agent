@@ -413,7 +413,7 @@ Agenci koordynują się przez zwykłe pliki w `.agents/state/`, bez zewnętrznej
 | **oma-explanation** | Zamienia diff, PR, gałąź lub temat w samodzielny objaśniacz HTML, z quizem dla zmian w kodzie |
 | **oma-frontend** | Buduje UI w React/Next.js lub Angular |
 | **oma-hwp** | Odczytuje pliki HWP, HWPX, HWPML, Word, Excel i PowerPoint jako Markdown |
-| **oma-image** | Generuje obrazy i warianty na podstawie referencji oraz pozwala porównać dostawców AI obok siebie |
+| **oma-image** | Generuje obrazy i warianty na podstawie referencji, zmienia jedną rzecz na obrazie oraz pozwala porównać dostawców AI obok siebie |
 | **oma-market** | Bada Twój rynek na podstawie sygnałów ze społeczności i ujmuje go w ramy SWOT, 5F i PESTEL |
 | **oma-mobile** | Buduje aplikacje mobilne we Flutter, React Native lub natywnym Swift |
 | **oma-observability** | Kieruje pracę obserwabilności przez metryki, logi, traces, SLO i analizę incydentów |

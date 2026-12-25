@@ -15,6 +15,16 @@ export interface GenerateInput {
   runShortid?: string;
 }
 
+export interface EditInput {
+  /** A copy of the picture to change, in `workDir`. */
+  picture: ReferenceImage;
+  instruction: string;
+  /** Empty folder of this attempt; the result is made there. */
+  workDir: string;
+  signal: AbortSignal;
+  timeoutSec?: number;
+}
+
 export interface ReferenceImage {
   path: string;
   mime: "image/png" | "image/jpeg" | "image/gif" | "image/webp";
@@ -75,6 +85,8 @@ export interface VendorProvider {
   billing: string;
   health(): Promise<HealthResult>;
   generate(input: GenerateInput): Promise<GenerateResult[]>;
+  /** Changes an existing picture. Missing when the vendor cannot. */
+  edit?(input: EditInput): Promise<GenerateResult>;
 }
 
 export type VendorError =
@@ -108,6 +120,8 @@ export interface Manifest {
   cost_estimate_usd: number;
   runs: ManifestRun[];
   reference_images?: string[];
+  /** The picture that `oma image edit` changed. */
+  source_image?: string;
 }
 
 export function exitForError(kind: VendorError["kind"] | undefined): number {

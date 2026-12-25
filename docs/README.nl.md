@@ -413,7 +413,7 @@ Agents coördineren via gewone bestanden in `.agents/state/`, zonder externe die
 | **oma-explanation** | Zet een diff, PR, branch of onderwerp om in een zelfstandige HTML-uitleg, met een quiz bij codewijzigingen |
 | **oma-frontend** | Bouwt UI in React/Next.js of Angular |
 | **oma-hwp** | Leest HWP-, HWPX-, HWPML-, Word-, Excel- en PowerPoint-bestanden als Markdown |
-| **oma-image** | Genereert afbeeldingen en variaties op basis van referenties, en kan AI-providers naast elkaar vergelijken |
+| **oma-image** | Genereert afbeeldingen en variaties op basis van referenties, verandert één ding in een afbeelding en kan AI-providers naast elkaar vergelijken |
 | **oma-market** | Onderzoekt je markt op basis van community-signalen en structureert dit met SWOT, 5F en PESTEL |
 | **oma-mobile** | Bouwt mobiele apps met Flutter, React Native of native Swift |
 | **oma-observability** | Routeert observability-werk over metrics, logs, traces, SLO's en incident forensics |

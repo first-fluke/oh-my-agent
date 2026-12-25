@@ -413,7 +413,7 @@ Serena ให้บริการนำทางโค้ดและวิน�
 | **oma-explanation** | แปลง diff, PR, branch หรือหัวข้อเป็นเอกสารอธิบาย HTML ในไฟล์เดียว พร้อมแบบทดสอบสำหรับการเปลี่ยนแปลงโค้ด |
 | **oma-frontend** | สร้าง UI ด้วย React/Next.js หรือ Angular |
 | **oma-hwp** | อ่านไฟล์ HWP, HWPX, HWPML, Word, Excel และ PowerPoint เป็น Markdown |
-| **oma-image** | สร้างภาพและภาพแปรผันจากภาพอ้างอิง และเปรียบเทียบผู้ให้บริการ AI แบบเคียงข้างกันได้ |
+| **oma-image** | สร้างภาพและภาพแปรผันจากภาพอ้างอิง แก้จุดเดียวในภาพ และเปรียบเทียบผู้ให้บริการ AI แบบเคียงข้างกันได้ |
 | **oma-market** | วิจัยตลาดจากสัญญาณในคอมมิวนิตี้ และวิเคราะห์ด้วยกรอบ SWOT, 5F และ PESTEL |
 | **oma-mobile** | สร้างแอปมือถือด้วย Flutter, React Native หรือ Swift แบบเนทีฟ |
 | **oma-observability** | จัดเส้นทางงานด้าน observability ครอบคลุม metrics, logs, traces, SLO และ incident forensics |

@@ -1,12 +1,12 @@
 ---
 title: "Hướng dẫn: Sinh ảnh"
 sidebar_label: Sinh ảnh
-description: Hướng dẫn đầy đủ về sinh ảnh trong oh-my-agent, gồm điều phối nhiều vendor qua Codex, Pollinations và Antigravity qua Gemini Code Assist, ảnh tham chiếu, guardrail chi phí, layout đầu ra, troubleshooting và pattern gọi dùng chung.
+description: Hướng dẫn đầy đủ về sinh ảnh trong oh-my-agent, gồm điều phối nhiều vendor qua Codex, Pollinations và Antigravity qua Gemini Code Assist, ảnh tham chiếu, sửa ảnh, guardrail chi phí, layout đầu ra, troubleshooting và pattern gọi dùng chung.
 ---
 
 # Sinh ảnh
 
-`oma-image` là router ảnh nhiều vendor của oh-my-agent. Nó sinh ảnh từ prompt ngôn ngữ tự nhiên, dispatch tới CLI vendor mà bạn đã xác thực và ghi manifest cạnh output với input cùng quyết định provider cần để audit hoặc lặp lại run. Output provider live vẫn có thể thay đổi.
+`oma-image` là router ảnh nhiều vendor của oh-my-agent. Nó sinh ảnh từ prompt ngôn ngữ tự nhiên, sửa một chi tiết trong ảnh bạn có, dispatch tới CLI vendor mà bạn đã xác thực và ghi manifest cạnh output với input cùng quyết định provider cần để audit hoặc lặp lại run. Output provider live vẫn có thể thay đổi.
 
 Skill kích hoạt với các cụm như "generate an image", "create an image", "make a picture", "draw me …" hoặc "image of …", với tên vendor (`gpt-image`, `nano-banana`, `pollinations`), hoặc khi skill khác cần ảnh như một side effect, chẳng hạn hero shot, thumbnail hay product photo.
 
@@ -18,12 +18,13 @@ Skill kích hoạt với các cụm như "generate an image", "create an image",
 
 - Sinh image, illustration, product photo, concept art hoặc visual hero/landing.
 - So sánh cùng một prompt qua nhiều model song song (`--vendor all`).
+- Sửa một chi tiết trong ảnh có sẵn ([`oma image edit`](#editing-a-picture)).
 - Tạo asset bên trong bất kỳ runtime nào tải skill oma (Claude Code, Codex CLI, Antigravity, Cursor và các runtime khác).
 - Cho skill khác, như design, marketing hoặc docs, gọi image pipeline như shared infrastructure.
 
 ## Khi nào KHÔNG dùng
 
-- Chỉnh sửa hoặc retouch ảnh có sẵn, vì ngoài phạm vi; dùng tool chuyên dụng.
+- Mask, cắt ảnh, ghép ảnh, hoặc sửa mà mọi pixel khác phải giữ nguyên (dùng trình sửa ảnh).
 - Sinh video hoặc audio, vì ngoài phạm vi.
 - Tạo inline SVG hoặc vector composition từ structured data; dùng skill templating.
 - Resize hoặc đổi format đơn giản; dùng image library thay cho generation pipeline.
@@ -116,14 +117,15 @@ Không cần nhớ CLI flag. Nói bằng ngôn ngữ tự nhiên, skill sẽ án
 | “high quality” / “draft” | `--quality high` / `--quality low` |
 | “three variations” / “give me 3” | `-n 3` |
 | “save to ./hero” / “output to docs/assets” | `--output-dir <dir>` |
-| Ảnh đính kèm + “make it nighttime” | `-r <attached path>` |
+| Ảnh đính kèm + “cùng con rái cá đó vào ban đêm” | `-r <attached path>` |
+| Ảnh đính kèm + “đổi biển hiệu thành OPEN” | `oma image edit <attached path>` |
 | “just estimate the cost” / “dry run” | `--dry-run` |
 
 Ví dụ:
 
 > “Generate a minimalist sunrise over mountains for the landing hero, landscape, high quality.”
 > “Compare a ceramic mug product photo across all vendors, three variations each.”
-> “Use codex to make this otter photo dramatic and nighttime.” (kèm ảnh tham chiếu)
+> “Dùng codex tạo một cảnh đêm kịch tính với con rái cá trong ảnh này.” (kèm ảnh tham chiếu)
 
 Agent [xử lý brief](#clarification-protocol), lấp chỗ trống bằng giá trị mặc định rồi gọi `oma image generate` với flag suy luận. Dùng slash command khi muốn kiểm soát trực tiếp giá trị flag.
 
@@ -159,6 +161,12 @@ oma image generate "<prompt>"
   [--quality low|medium|high|auto]
   [--output-dir <dir>] [--allow-external-output]
   [-r <path>]...
+  [--timeout <duration>] [-y] [--no-prompt-in-manifest]
+  [--dry-run] [--output text|json]
+
+oma image edit <picture> "<what to change>"
+  [--vendor auto|codex|antigravity]
+  [--output-dir <dir>] [--allow-external-output]
   [--timeout <duration>] [-y] [--no-prompt-in-manifest]
   [--dry-run] [--output text|json]
 
@@ -208,7 +216,24 @@ oma image generate -r a.png,b.png "blend these styles" --vendor antigravity
 - **Antigravity:** thư mục upload của workspace, IDE hiển thị path chính xác.
 - **Codex CLI làm host:** phải truyền tường minh; attachment trong hội thoại không được forward.
 
-Khi user đính kèm ảnh và yêu cầu sinh hoặc edit dựa trên ảnh đó, agent gọi phải forward qua `--reference <path>` thay vì mô tả bằng prose. Nếu local CLI quá cũ và không hỗ trợ `--reference`, chạy `oma update` rồi retry.
+Khi user đính kèm ảnh và yêu cầu một ảnh mới dựa trên ảnh đó, agent gọi phải forward qua `--reference <path>` thay vì mô tả bằng prose; khi cần sửa chính ảnh đó, agent truyền đường dẫn cho `oma image edit`. Nếu local CLI quá cũ và không hỗ trợ `--reference`, chạy `oma update` rồi retry.
+
+---
+
+## Sửa ảnh {#editing-a-picture}
+
+`oma image edit` sửa một chi tiết trong ảnh bạn có. `codex` và `antigravity` làm được; `pollinations` không làm được và bị từ chối với exit code 4 trước khi có gì chạy.
+
+```bash
+oma image edit cup.png "make only the background light gray, keep the cup" --output-dir out
+oma image edit banner.png "change 40% to 60%" --vendor antigravity
+```
+
+Kết quả được lưu thành `<name>-edit.<ext>` (tiếp theo là `-edit-2`, v.v.) cùng `manifest.json`. Ảnh gốc và các file đã có được giữ nguyên. Lệnh cho biết kích thước và định dạng của kết quả và của ảnh gốc, cùng những gì khác đi ngoài thay đổi bạn yêu cầu; với `--output json` đó là các trường `source`, `result` và `differences`.
+
+Vendor vẽ lại toàn bộ ảnh dựa trên ảnh của bạn. Khi thử với các poster tự vẽ và một ảnh tĩnh vật, bố cục, đồ vật và chữ được giữ, còn màu sắc và hạt ảnh mịn thay đổi đôi chút. Kích thước và định dạng do vendor chọn: Codex trả về file PNG khoảng 1,6 megapixel, Antigravity trả về file JPEG khoảng 1 megapixel, nên ảnh lớn sẽ trở về nhỏ hơn. Chưa thử với khuôn mặt hay nhiều thay đổi cùng lúc. Hãy so sánh hai ảnh trước khi dùng kết quả.
+
+`--vendor auto` dùng `codex`, sau đó `antigravity`. `--vendor all` bị từ chối vì mỗi lần sửa do một vendor thực hiện; nếu vendor mặc định là `all`, `edit` hoạt động như `auto`. Các tuỳ chọn còn lại giống `generate`.
 
 ---
 

@@ -64,7 +64,7 @@ sidebar_label: CLI 命令
 | `search` | `search`, `search providers`, `search web`, `search fetch`, `search meta`, `search media`, `search archive`, `search trust`, `search code`, `search doctor`, `search api`, `search api fetch`, `search api search`, `search rss`, `search rss fetch`, `search rss google` |
 | `slide` | `slide`, `slide validate`, `slide bundle`, `slide edit`, `slide doctor`, `slide create`, `slide preview`, `slide export`, `slide export pdf`, `slide export png`, `slide export pptx`, `slide import`, `slide import pptx`, `slide asset`, `slide asset fetch-video`, `slide style`, `slide style list`, `slide style preview`, `slide style get` |
 | `scholar` | `scholar`, `scholar search`, `scholar resolve`, `scholar get`, `scholar lint` |
-| `image` | `image`, `image generate`, `image doctor`, `image vendor`, `image vendor list` |
+| `image` | `image`, `image generate`, `image edit`, `image doctor`, `image vendor`, `image vendor list` |
 | `video` | `video`, `video generate`, `video doctor`, `video compose`, `video render`, `video provider`, `video provider list` |
 | `serena` | `serena`, `serena check`, `serena setup`, `serena reap`, `serena daemon`, `serena daemon gc`, `serena reaper`, `serena reaper enable`, `serena reaper disable` |
 | `explain` | `explain`, `explain render`, `explain lint`, `explain patch`, `explain components`, `explain validate` |
@@ -1548,6 +1548,7 @@ oma image <subcommand> ...
 | 子命令 | 用途 |
 |:-----------|:--------|
 | `generate <prompt...>` | 通过 `codex`（你的 ChatGPT 套餐）、`antigravity`（`agy` CLI，登录 Gemini Code Assist 后免费）或 `pollinations`（API 密钥，从 pollen 余额中扣费）生成图像 |
+| `edit <picture> <change...>` | 用 `codex` 或 `antigravity` 修改图像中的一处内容；原图保持不变 |
 | `doctor` | 列出每个供应商是否就绪、能做什么以及一张图片的费用 |
 | `vendor list` | 列出已注册的供应商和支持的模型 |
 
@@ -1571,6 +1572,8 @@ oma image <subcommand> ...
 
 每次运行都会在生成的图像旁写入 `manifest.json`，记录供应商、模型、提示词（或其哈希）、尺寸、质量和成本。
 
+**`image edit` 选项**：`--vendor auto|codex|antigravity`（`auto` 先用 `codex`，再用 `antigravity`）、`--output-dir`、`--allow-external-output`、`--timeout`、`-y`、`--no-prompt-in-manifest`、`--dry-run` 和 `--output`，与 `generate` 相同。结果保存为 `<name>-edit.<ext>`，不替换任何文件；`pollinations` 和 `--vendor all` 以退出代码 4 拒绝。供应商会重新绘制整张图，并决定尺寸和格式；参见[修改图像](../guide/image-generation.md#editing-a-picture)。
+
 **示例**：
 
 ```bash
@@ -1593,6 +1596,9 @@ oma image generate "same otter in dramatic lighting" --vendor codex -r ~/Downloa
 # Multiple references (repeatable or comma-separated)
 oma image generate "blend these styles" --vendor antigravity -r a.png -r b.png
 oma image generate "blend these styles" --vendor antigravity -r a.png,b.png
+
+# 修改图像中的一处内容；cup.png 保持不变，out/cup-edit.png 是新文件
+oma image edit cup.png "make only the background light gray" --output-dir out
 
 # Per-vendor doctor check
 oma image doctor --output json

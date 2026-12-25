@@ -1,12 +1,12 @@
 ---
 title: "Guide: Image Generation"
 sidebar_label: Image Generation
-description: Complete guide to oh-my-agent image generation, covering multi-vendor dispatch via Codex, Pollinations, and Antigravity through Gemini Code Assist, with reference images, cost guardrails, output layout, troubleshooting, and shared invocation patterns.
+description: Complete guide to oh-my-agent image generation, covering multi-vendor dispatch via Codex, Pollinations, and Antigravity through Gemini Code Assist, with reference images, picture editing, cost guardrails, output layout, troubleshooting, and shared invocation patterns.
 ---
 
 # Image Generation
 
-`oma-image` is the multi-vendor image router for oh-my-agent. It generates images from natural-language prompts, dispatches to whichever vendor CLI you are authenticated with, and writes a manifest next to the output with the inputs and provider decisions needed to audit or repeat a run. Live provider output can still vary.
+`oma-image` is the multi-vendor image router for oh-my-agent. It generates images from natural-language prompts, changes one thing in a picture you have, dispatches to whichever vendor CLI you are authenticated with, and writes a manifest next to the output with the inputs and provider decisions needed to audit or repeat a run. Live provider output can still vary.
 
 The skill activates on phrases such as "generate an image", "create an image", "make a picture", "draw me …", or "image of …", on a vendor name (`gpt-image`, `nano-banana`, `pollinations`), or when another skill needs an image as a side effect (hero shot, thumbnail, product photo).
 
@@ -18,12 +18,13 @@ The skill activates on phrases such as "generate an image", "create an image", "
 
 - Generating images, illustrations, product photos, concept art, hero/landing visuals
 - Comparing the same prompt across multiple models side-by-side (`--vendor all`)
+- Changing one thing in an existing picture ([`oma image edit`](#editing-a-picture))
 - Producing assets from inside any runtime that loads oma skills (Claude Code, Codex CLI, Antigravity, Cursor, and others)
 - Letting another skill (design, marketing, docs) call the image pipeline as shared infrastructure
 
 ## When NOT to use
 
-- Editing or retouching an existing image (out of scope; use a dedicated tool)
+- Masks, cropping, compositing, or a change that must leave every other pixel as it is (use an image editor)
 - Generating videos or audio (out of scope)
 - Inline SVG / vector composition from structured data (use a templating skill)
 - Simple resize / format conversion (use an image library, not a generation pipeline)
@@ -116,14 +117,15 @@ You don't need to remember CLI flags. Say it in plain language and the skill map
 | "high quality" / "draft" | `--quality high` / `--quality low` |
 | "three variations" / "give me 3" | `-n 3` |
 | "save to ./hero" / "output to docs/assets" | `--output-dir <dir>` |
-| Attached image + "make it nighttime" | `-r <attached path>` |
+| Attached image + "the same otter at night" | `-r <attached path>` |
+| Attached image + "change the sign to OPEN" | `oma image edit <attached path>` |
 | "just estimate the cost" / "dry run" | `--dry-run` |
 
 Examples:
 
 > "Generate a minimalist sunrise over mountains for the landing hero, landscape, high quality."
 > "Compare a ceramic mug product photo across all vendors, three variations each."
-> "Use codex to make this otter photo dramatic and nighttime." (with attached reference)
+> "Use codex to make a dramatic night scene with the otter from this photo." (with attached reference)
 
 The agent [resolves the brief](#clarification-protocol), fills gaps with defaults, and calls `oma image generate` with the inferred flags. Use the slash command when you want explicit control over the exact flag values.
 
@@ -159,6 +161,12 @@ oma image generate "<prompt>"
   [--quality low|medium|high|auto]
   [--output-dir <dir>] [--allow-external-output]
   [-r <path>]...
+  [--timeout <duration>] [-y] [--no-prompt-in-manifest]
+  [--dry-run] [--output text|json]
+
+oma image edit <picture> "<what to change>"
+  [--vendor auto|codex|antigravity]
+  [--output-dir <dir>] [--allow-external-output]
   [--timeout <duration>] [-y] [--no-prompt-in-manifest]
   [--dry-run] [--output text|json]
 
@@ -208,7 +216,24 @@ oma image generate -r a.png,b.png "blend these styles" --vendor antigravity
 - **Antigravity**: workspace upload directory (the IDE shows the exact path)
 - **Codex CLI as host**: must be passed explicitly; in-conversation attachments are not forwarded
 
-When the user attaches an image and asks to generate or edit one based on it, the calling agent **must** forward it via `--reference <path>` rather than describing it in prose. If the local CLI is too old to support `--reference`, run `oma update` and retry.
+When the user attaches an image and asks for a new one based on it, the calling agent **must** forward it via `--reference <path>` rather than describing it in prose; when they want the picture itself changed, it passes the path to `oma image edit`. If the local CLI is too old to support `--reference`, run `oma update` and retry.
+
+---
+
+## Editing a picture {#editing-a-picture}
+
+`oma image edit` changes one thing in a picture you have. `codex` and `antigravity` can do it; `pollinations` cannot and is refused with exit code 4 before anything runs.
+
+```bash
+oma image edit cup.png "make only the background light gray, keep the cup" --output-dir out
+oma image edit banner.png "change 40% to 60%" --vendor antigravity
+```
+
+The result is saved as `<name>-edit.<ext>` (then `-edit-2`, and so on) with `manifest.json` next to it. The original and files already there stay as they are. The command prints the size and format of the result and of the original, and what differs besides your change; with `--output json` these are the fields `source`, `result`, and `differences`.
+
+The vendor redraws the whole picture from yours. In trials with drawn posters and a still life, layout, objects, and lettering stayed, while colors and fine grain shifted a little. Size and format are the vendor's choice: Codex returned PNG files of about 1.6 megapixels and Antigravity JPEG files of about 1 megapixel, so a large photo comes back smaller. Faces and several changes at once were not tried. Compare the two pictures before you use the result.
+
+`--vendor auto` takes `codex`, then `antigravity`. `--vendor all` is refused, because one vendor makes an edit; with `all` as your default vendor, `edit` works like `auto`. The other options are those of `generate`.
 
 ---
 

@@ -413,7 +413,7 @@ Os agentes se coordenam por arquivos simples em `.agents/state/`, sem nenhum ser
 | **oma-explanation** | Transforma um diff, PR, branch ou tópico em um explicador HTML autônomo, com quiz para mudanças de código |
 | **oma-frontend** | Constrói UI em React/Next.js ou Angular |
 | **oma-hwp** | Lê arquivos HWP, HWPX, HWPML, Word, Excel e PowerPoint como Markdown |
-| **oma-image** | Gera imagens e variações guiadas por referência, e pode comparar provedores de IA lado a lado |
+| **oma-image** | Gera imagens e variações guiadas por referência, muda uma coisa em uma imagem e pode comparar provedores de IA lado a lado |
 | **oma-market** | Pesquisa seu mercado a partir de sinais de comunidade e estrutura os resultados com SWOT, 5F e PESTEL |
 | **oma-mobile** | Constrói apps mobile com Flutter, React Native ou Swift nativo |
 | **oma-observability** | Roteia trabalho de observabilidade entre métricas, logs, traces, SLOs e forense de incidentes |

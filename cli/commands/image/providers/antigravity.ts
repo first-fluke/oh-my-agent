@@ -16,6 +16,7 @@ import {
 } from "../../../io/runtime-dispatch/agy-acp.js";
 import { buildOutputFilename, shortId } from "../naming.js";
 import type {
+  EditInput,
   GenerateInput,
   GenerateResult,
   HealthResult,
@@ -26,6 +27,7 @@ import type {
   VendorProvider,
 } from "../types.js";
 import { runCapture } from "./codex.js";
+import { editBrief } from "./edit-brief.js";
 
 export class AntigravityProvider implements VendorProvider {
   readonly name = "antigravity";
@@ -75,6 +77,31 @@ export class AntigravityProvider implements VendorProvider {
     };
   }
 
+  async edit(input: EditInput): Promise<GenerateResult> {
+    const target = path.join(input.workDir, "edited.img");
+    const { durationMs, reply } = await runAgy(
+      buildEditInstruction(input.picture.path, input.instruction, target),
+      {
+        cwd: input.workDir,
+        dirs: [input.workDir],
+        signal: input.signal,
+        timeoutSec: input.timeoutSec,
+      },
+    );
+    await requireImage(target, "the edited picture", reply);
+    return {
+      vendor: this.name,
+      model: "agy-internal",
+      strategy: "agy-acp",
+      strategyAttempts: [
+        { strategy: "agy-acp", status: "ok", duration_ms: durationMs },
+      ],
+      filePath: target,
+      mime: (await detectImageFormat(target)).mime,
+      durationMs,
+    };
+  }
+
   async generate(input: GenerateInput): Promise<GenerateResult[]> {
     const runShortid = input.runShortid ?? shortId();
 
@@ -107,56 +134,17 @@ export class AntigravityProvider implements VendorProvider {
         refPaths: refs?.refPaths ?? [],
       });
 
-      const timeoutMs = (input.timeoutSec ?? 180) * 1000;
-      const args = [
-        "--dangerously-skip-permissions",
-        "--add-dir",
-        input.outDir,
-      ];
-      if (refs) args.push("--add-dir", refs.dir);
-      args.push("-p", instruction);
-      // Run over agy's ACP server through the same driver as agy subagents
-      // (io/runtime-dispatch/agy-acp.ts). The timeout is enforced here: on
-      // expiry the driver gets SIGTERM, cancels the session, and stops agy.
-      const invocation = wrapAgyInvocationForAcp({
-        command: "agy",
-        args,
-        env: process.env,
+      const { durationMs, reply } = await runAgy(instruction, {
+        cwd: input.outDir,
+        dirs: refs ? [input.outDir, refs.dir] : [input.outDir],
+        signal: input.signal,
+        timeoutSec: input.timeoutSec,
       });
-
-      const start = Date.now();
-      // Force cwd to outDir so agy doesn't pick up a "recently active workspace"
-      // (e.g., the project we ran `oma image` from) and confuse its agent loop
-      // with that workspace's CLAUDE.md / docs / test commands. The ACP
-      // session is opened in this cwd.
-      const res = await runCapture(
-        invocation.command,
-        invocation.args,
-        input.signal,
-        timeoutMs,
-        { cwd: input.outDir },
-      );
-      const durationMs = Date.now() - start;
-
-      if (res.timedOut)
-        throw { kind: "timeout", after_ms: timeoutMs } as VendorError;
-      if (res.code !== 0) throw classifyAgyError(res);
-
-      const replyKind = classifyReplyKeyword(res.stdout);
-      if (replyKind) throw replyKind;
 
       const results: GenerateResult[] = [];
       for (let i = 0; i < targets.length; i += 1) {
         const src = targets[i] as string;
-        const st = await stat(src).catch(() => null);
-        if (!st || st.size === 0) {
-          throw {
-            kind: "other",
-            cause: new Error(
-              `agy did not produce image[${i}] at ${src}. stdout: ${res.stdout.slice(0, 400)}`,
-            ),
-          } as VendorError;
-        }
+        await requireImage(src, `image[${i}]`, reply);
         const { ext, mime } = await detectImageFormat(src);
         const finalPath = src.replace(/\.img$/, `.${ext}`);
         if (finalPath !== src) await rename(src, finalPath);
@@ -182,6 +170,71 @@ export class AntigravityProvider implements VendorProvider {
         await rm(refs.dir, { recursive: true, force: true }).catch(() => {});
       }
     }
+  }
+}
+
+/** One headless agy turn. */
+async function runAgy(
+  instruction: string,
+  opts: {
+    cwd: string;
+    dirs: string[];
+    signal: AbortSignal;
+    timeoutSec?: number;
+  },
+): Promise<{ durationMs: number; reply: string }> {
+  const timeoutMs = (opts.timeoutSec ?? 180) * 1000;
+  const args = [
+    "--dangerously-skip-permissions",
+    ...opts.dirs.flatMap((dir) => ["--add-dir", dir]),
+    "-p",
+    instruction,
+  ];
+  // Run over agy's ACP server through the same driver as agy subagents
+  // (io/runtime-dispatch/agy-acp.ts). The timeout is enforced here: on
+  // expiry the driver gets SIGTERM, cancels the session, and stops agy.
+  const invocation = wrapAgyInvocationForAcp({
+    command: "agy",
+    args,
+    env: process.env,
+  });
+
+  const start = Date.now();
+  // The cwd is a folder of this run, so agy doesn't pick up a "recently active
+  // workspace" (e.g., the project we ran `oma image` from) and confuse its
+  // agent loop with that workspace's CLAUDE.md / docs / test commands. The
+  // ACP session is opened in this cwd.
+  const res = await runCapture(
+    invocation.command,
+    invocation.args,
+    opts.signal,
+    timeoutMs,
+    { cwd: opts.cwd },
+  );
+  const durationMs = Date.now() - start;
+
+  if (res.timedOut)
+    throw { kind: "timeout", after_ms: timeoutMs } as VendorError;
+  if (res.code !== 0) throw classifyAgyError(res);
+
+  const replyKind = classifyReplyKeyword(res.stdout);
+  if (replyKind) throw replyKind;
+  return { durationMs, reply: res.stdout };
+}
+
+async function requireImage(
+  file: string,
+  label: string,
+  reply: string,
+): Promise<void> {
+  const st = await stat(file).catch(() => null);
+  if (!st || st.size === 0) {
+    throw {
+      kind: "other",
+      cause: new Error(
+        `agy did not produce ${label} at ${file}. stdout: ${reply.slice(0, 400)}`,
+      ),
+    } as VendorError;
   }
 }
 
@@ -275,6 +328,14 @@ function extFromMime(mime: ReferenceImage["mime"]): string {
   }
 }
 
+const FAILURE_TOKENS = [
+  "If neither native image-generation route is available, or generation fails, reply with exactly ONE of these tokens on its own line and nothing else. Use NO_IMAGE_TOOL only when neither route is available:",
+  "  NO_IMAGE_TOOL",
+  "  CONTENT_POLICY_REFUSAL",
+  "  RATE_LIMITED",
+  "  AUTH_REQUIRED",
+];
+
 export function buildInstruction(args: {
   prompt: string;
   size: string;
@@ -305,11 +366,25 @@ export function buildInstruction(args: {
     ...targetLines,
     "Once every file is saved, reply with these lines and nothing else (no prose, no markdown, no code fences):",
     ...replyLines,
-    "If neither native image-generation route is available, or generation fails, reply with exactly ONE of these tokens on its own line and nothing else. Use NO_IMAGE_TOOL only when neither route is available:",
-    "  NO_IMAGE_TOOL",
-    "  CONTENT_POLICY_REFUSAL",
-    "  RATE_LIMITED",
-    "  AUTH_REQUIRED",
+    ...FAILURE_TOKENS,
+  ].join("\n");
+}
+
+export function buildEditInstruction(
+  picture: string,
+  instruction: string,
+  target: string,
+): string {
+  return [
+    "Edit one picture with Antigravity's native image-generation capability.",
+    "If a built-in `image-generator` subagent is available, use it; otherwise use the `generate_image` tool. Call generate_image exactly once, with ImagePaths set to the picture below. Do not draw images with code or use external services.",
+    `picture: ${picture}`,
+    ...editBrief(instruction),
+    "Save or copy the result to the EXACT absolute path below — do not change directory, name, or extension. Preserve the image bytes.",
+    `  ${target}`,
+    "Then reply with this line and nothing else:",
+    `SAVED:${target}`,
+    ...FAILURE_TOKENS,
   ].join("\n");
 }
 

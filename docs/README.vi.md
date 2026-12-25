@@ -416,7 +416,7 @@ Các agent phối hợp qua các file thường trong `.agents/state/`, không c
 | **oma-explanation** | Biến diff, PR, nhánh hoặc một chủ đề thành tài liệu giải thích HTML độc lập, kèm quiz cho thay đổi code |
 | **oma-frontend** | Xây dựng giao diện với React/Next.js hoặc Angular |
 | **oma-hwp** | Đọc file HWP, HWPX, HWPML, Word, Excel và PowerPoint dưới dạng Markdown |
-| **oma-image** | Tạo ảnh và biến thể dựa trên ảnh tham chiếu, đồng thời có thể so sánh song song các nhà cung cấp AI |
+| **oma-image** | Tạo ảnh và biến thể dựa trên ảnh tham chiếu, sửa một chi tiết trong ảnh, đồng thời có thể so sánh song song các nhà cung cấp AI |
 | **oma-market** | Nghiên cứu thị trường từ tín hiệu cộng đồng và trình bày theo khung SWOT, 5F và PESTEL |
 | **oma-mobile** | Xây dựng ứng dụng di động với Flutter, React Native hoặc Swift native |
 | **oma-observability** | Định tuyến công việc observability qua metrics, logs, traces, SLO và điều tra sự cố |

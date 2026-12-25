@@ -415,7 +415,7 @@ agent 之间通过 `.agents/state/` 中的普通文件协调，不依赖任何�
 | **oma-explanation** | 把 diff、PR、分支或某个主题做成自包含的 HTML 讲解文档，代码变更还会附带测验 |
 | **oma-frontend** | 用 React/Next.js 或 Angular 构建 UI |
 | **oma-hwp** | 把 HWP、HWPX、HWPML、Word、Excel 和 PowerPoint 文件读成 Markdown |
-| **oma-image** | 生成图像及基于参考图的变体，也能并排比较多家 AI 供应商 |
+| **oma-image** | 生成图像及基于参考图的变体，修改图像中的一处内容，也能并排比较多家 AI 供应商 |
 | **oma-market** | 从社区信号研究你的市场，并用 SWOT、5F 和 PESTEL 框架梳理 |
 | **oma-mobile** | 用 Flutter、React Native 或原生 Swift 构建移动应用 |
 | **oma-observability** | 统一路由可观测性工作，覆盖指标、日志、追踪、SLO 与事故取证 |

@@ -63,7 +63,7 @@ Dùng `--help` của từng nhóm hoặc `oma describe <path>` để xem cú ph�
 | `search` | `search`, `search providers`, `search web`, `search fetch`, `search meta`, `search media`, `search archive`, `search trust`, `search code`, `search doctor`, `search api`, `search api fetch`, `search api search`, `search rss`, `search rss fetch`, `search rss google` |
 | `slide` | `slide`, `slide validate`, `slide bundle`, `slide edit`, `slide doctor`, `slide create`, `slide preview`, `slide export`, `slide export pdf`, `slide export png`, `slide export pptx`, `slide import`, `slide import pptx`, `slide asset`, `slide asset fetch-video`, `slide style`, `slide style list`, `slide style preview`, `slide style get` |
 | `scholar` | `scholar`, `scholar search`, `scholar resolve`, `scholar get`, `scholar lint` |
-| `image` | `image`, `image generate`, `image doctor`, `image vendor`, `image vendor list` |
+| `image` | `image`, `image generate`, `image edit`, `image doctor`, `image vendor`, `image vendor list` |
 | `video` | `video`, `video generate`, `video doctor`, `video compose`, `video render`, `video provider`, `video provider list` |
 | `serena` | `serena`, `serena check`, `serena setup`, `serena reap`, `serena daemon`, `serena daemon gc`, `serena reaper`, `serena reaper enable`, `serena reaper disable` |
 | `explain` | `explain`, `explain render`, `explain lint`, `explain patch`, `explain components`, `explain validate` |
@@ -1600,6 +1600,7 @@ oma image <subcommand> ...
 | Lệnh con | Mục đích |
 |:-----------|:--------|
 | `generate <prompt...>` | Tạo ảnh qua `codex` (gói ChatGPT của bạn), `antigravity` (CLI `agy`, miễn phí khi đăng nhập Gemini Code Assist) hoặc `pollinations` (API key, trả từ số dư pollen) |
+| `edit <picture> <change...>` | Sửa một chi tiết trong ảnh bằng `codex` hoặc `antigravity`; ảnh gốc giữ nguyên |
 | `doctor` | Cho biết từng vendor đã sẵn sàng chưa, làm được gì và một ảnh tốn bao nhiêu |
 | `vendor list` | Liệt kê các vendor đã đăng ký và các model được hỗ trợ |
 
@@ -1623,6 +1624,8 @@ oma image <subcommand> ...
 
 Mỗi lần chạy ghi một `manifest.json` bên cạnh các ảnh đã tạo, ghi lại vendor, model, prompt (hoặc hash), kích thước, chất lượng và chi phí.
 
+**Tuỳ chọn của `image edit`:** `--vendor auto|codex|antigravity` (`auto` dùng `codex`, sau đó `antigravity`), `--output-dir`, `--allow-external-output`, `--timeout`, `-y`, `--no-prompt-in-manifest`, `--dry-run` và `--output`, như `generate`. Kết quả được lưu thành `<name>-edit.<ext>` mà không thay thế file nào; `pollinations` và `--vendor all` bị từ chối với exit code 4. Vendor vẽ lại toàn bộ ảnh và chọn kích thước, định dạng; xem [Sửa ảnh](../guide/image-generation.md#editing-a-picture).
+
 **Ví dụ:**
 
 ```bash
@@ -1645,6 +1648,9 @@ oma image generate "same otter in dramatic lighting" --vendor codex -r ~/Downloa
 # Multiple references (repeatable or comma-separated)
 oma image generate "blend these styles" --vendor antigravity -r a.png -r b.png
 oma image generate "blend these styles" --vendor antigravity -r a.png,b.png
+
+# Sửa một chi tiết trong ảnh; cup.png giữ nguyên, out/cup-edit.png là file mới
+oma image edit cup.png "make only the background light gray" --output-dir out
 
 # Per-vendor doctor check
 oma image doctor --output json
