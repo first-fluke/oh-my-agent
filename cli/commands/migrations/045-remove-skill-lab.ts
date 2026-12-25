@@ -34,6 +34,9 @@ import { resolveOmaInvocation } from "../../utils/oma-invocation.js";
 import type { Migration } from "./index.js";
 import { allowsVendor, type MigrationContext } from "./vendor-scope.js";
 
+/** The overlay folder as a line that already uses `sep` shows it. */
+const OVERLAYS_LABEL = SKILL_OVERLAYS_DIR.replaceAll("/", sep);
+
 /** A failure is not reported: the job also removes itself when it next fires. */
 function deleteScheduledJob(id: string): boolean {
   const { command, prefixArgs } = resolveOmaInvocation();
@@ -81,7 +84,7 @@ function relinkOverlaidSkills(cwd: string, ctx?: MigrationContext): string[] {
     const { created, removed } = createVendorSymlinks(cwd, [cli], linked);
     return [...created, ...removed].map(
       (link) =>
-        `${link} (loads the installed skill again; the overlay text stays in ${SKILL_OVERLAYS_DIR}/)`,
+        `${link} (loads the installed skill again; the overlay text stays in ${OVERLAYS_LABEL}${sep})`,
     );
   });
 }

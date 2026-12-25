@@ -54,12 +54,12 @@ export function createVendorSymlinks(
       const retired = native && (name.startsWith("oma-") || managed.has(name));
       if (!entry || (entry.live && !retired)) continue;
       links.remove(join(dir, name));
-      removed.push(`${label}/${name}`);
+      removed.push(join(label, name));
     }
     if (native) {
       skipped.push(
         ...skillNames.map(
-          (name) => `${label}/${name} (native .agents/skills discovery)`,
+          (name) => `${join(label, name)} (native .agents/skills discovery)`,
         ),
       );
       continue;
@@ -74,8 +74,8 @@ export function createVendorSymlinks(
         : !fs.existsSync(source)
           ? "source missing"
           : links.place(join(dir, name), source, "dir", whole);
-      if (reason) skipped.push(`${label}/${name} (${reason})`);
-      else created.push(`${label}/${name}`);
+      if (reason) skipped.push(`${join(label, name)} (${reason})`);
+      else created.push(join(label, name));
     }
   }
   return { created, skipped, removed };

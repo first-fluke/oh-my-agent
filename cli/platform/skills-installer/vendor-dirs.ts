@@ -1,5 +1,5 @@
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { join, sep } from "node:path";
 import {
   CLI_SKILLS_DIR,
   EXTENSION_VENDORS,
@@ -93,12 +93,14 @@ export function vendorRequiresHomeConsent(cli: CliTool): boolean {
 
 /**
  * User-facing display path for a vendor's skill directory: the real folder,
- * with `~` for HOME, or the project-relative path verbatim.
+ * with `~` for HOME, or the project-relative path. It uses the separator of
+ * the system, so a line that adds a name to it shows one kind of separator.
  */
 export function getVendorDisplayPath(cli: CliTool): string {
-  return inUserFolder(cli)
+  const path = inUserFolder(cli)
     ? tildePath(vendorSkillsDir(cli, ""))
     : CLI_SKILLS_DIR[cli].projectPath;
+  return path.replaceAll("/", sep);
 }
 
 /**

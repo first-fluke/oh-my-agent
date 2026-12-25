@@ -65,9 +65,19 @@ describe("createVendorSymlinks (real fs)", () => {
 
     const result = createVendorSymlinks(root, ["cursor"], ["oma-test"]);
 
-    expect(result.created).toContain(`${CURSOR_SKILLS}/oma-test`);
+    expect(result.created.map(toPosixPath)).toContain(
+      `${CURSOR_SKILLS}/oma-test`,
+    );
     const link = join(root, CURSOR_SKILLS, "oma-test");
     expect(lstatSync(link).isSymbolicLink()).toBe(true);
+  });
+
+  it("shows a line with the separator of the system", () => {
+    setupSsotSkill(root, "oma-test");
+
+    const result = createVendorSymlinks(root, ["cursor"], ["oma-test"]);
+
+    expect(result.created).toEqual([join(CURSOR_SKILLS, "oma-test")]);
   });
 
   it("keeps an already-correct symlink instead of recreating it", () => {
@@ -79,7 +89,7 @@ describe("createVendorSymlinks (real fs)", () => {
 
     expect(result.created).toHaveLength(0);
     expect(result.removed).toHaveLength(0);
-    expect(result.skipped).toContain(
+    expect(result.skipped.map(toPosixPath)).toContain(
       `${CURSOR_SKILLS}/oma-test (already linked)`,
     );
     expect(readlinkSync(link)).toBe(before);
@@ -92,7 +102,9 @@ describe("createVendorSymlinks (real fs)", () => {
 
     const result = createVendorSymlinks(root, ["cursor"], ["oma-backend"]);
 
-    expect(result.removed).toContain(`${CURSOR_SKILLS}/backend-agent`);
+    expect(result.removed.map(toPosixPath)).toContain(
+      `${CURSOR_SKILLS}/backend-agent`,
+    );
     expect(existsSync(dangling)).toBe(false);
     expect(lstatSync(join(root, CURSOR_SKILLS, "oma-backend"))).toBeDefined();
   });
@@ -136,7 +148,9 @@ describe("createVendorSymlinks (real fs)", () => {
     const result = createVendorSymlinks(root, ["qwen", "cursor"], ["oma-test"]);
 
     expect(existsSync(join(root, ".qwen", "skills"))).toBe(false);
-    expect(result.created).toEqual([`${CURSOR_SKILLS}/oma-test`]);
+    expect(result.created.map(toPosixPath)).toEqual([
+      `${CURSOR_SKILLS}/oma-test`,
+    ]);
     expect(
       existsSync(join(root, ".agents", "skills", "oma-test", "SKILL.md")),
     ).toBe(true);
@@ -156,7 +170,7 @@ describe("createVendorSymlinks (real fs)", () => {
     const result = createVendorSymlinks(root, ["qwen"], ["oma-test"]);
 
     expect(result.created).toEqual([]);
-    expect(result.removed.sort()).toEqual([
+    expect(result.removed.map(toPosixPath).sort()).toEqual([
       ".qwen/skills/oma-old",
       ".qwen/skills/oma-test",
     ]);
@@ -211,7 +225,7 @@ describe("createVendorSymlinks (real fs)", () => {
 
     const result = createVendorSymlinks(root, ["qwen"], []);
 
-    expect(result.removed).toEqual([".qwen/skills/oma-old"]);
+    expect(result.removed.map(toPosixPath)).toEqual([".qwen/skills/oma-old"]);
     expect(() => lstatSync(link)).toThrow(
       expect.objectContaining({ code: "ENOENT" }),
     );
@@ -231,7 +245,7 @@ describe("createVendorSymlinks (real fs)", () => {
 
     const result = createVendorSymlinks(root, ["qwen"], ["oma-test"]);
 
-    expect(result.removed).toEqual([".qwen/skills/oma-test"]);
+    expect(result.removed.map(toPosixPath)).toEqual([".qwen/skills/oma-test"]);
     expect(() => lstatSync(link)).toThrow(
       expect.objectContaining({ code: "ENOENT" }),
     );
