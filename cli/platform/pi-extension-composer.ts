@@ -1,4 +1,5 @@
 import { join } from "node:path";
+import { hostPath } from "../utils/host-folder.js";
 import {
   installBridge,
   removeHookCopies,
@@ -21,11 +22,14 @@ import { safeGetInstallMode } from "./install-context.js";
 /** Directory (relative to the install root) of the pi directory-extension. */
 export const PI_EXTENSION_DIR = join(".pi", "extensions", "oma");
 
-/** Install the pi bridge as `<targetDir>/.pi/extensions/oma/index.ts`. */
+/**
+ * Install the pi bridge as `<targetDir>/.pi/extensions/oma/index.ts`, or into
+ * `extensions/oma/` of pi's user folder for a global installation.
+ */
 export function installPiExtension(sourceDir: string, targetDir: string): void {
   const global = safeGetInstallMode() === "global";
   const extDir = global
-    ? join(targetDir, ".pi", "agent", "extensions", "oma")
+    ? hostPath(targetDir, ".pi/agent/extensions/oma", true)
     : join(targetDir, PI_EXTENSION_DIR);
 
   removeHookCopies(extDir);

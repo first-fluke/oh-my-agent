@@ -10,13 +10,13 @@ import {
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { serenaTransportMode } from "../utils/config.js";
+import { hostPath } from "../utils/host-folder.js";
 import { DEFAULT_CODE_PROVIDER, loadProviders } from "../utils/providers.js";
 import { isRecord } from "../utils/type-guards.js";
 import { browserMcpDocument } from "../vendors/browser-mcp-document.js";
 import {
   type BrowserMcpOptions,
   nativeEntry,
-  piAgentDir,
   reconciliationMcpTargets,
 } from "../vendors/browser-mcp-targets.js";
 import {
@@ -145,7 +145,7 @@ export function syncProviderMcp(
   }
   if (selected !== "serena" && vendors.includes("pi")) {
     const path = options.global
-      ? join(piAgentDir(options.home ?? homedir()), "settings.json")
+      ? hostPath(options.home ?? homedir(), ".pi/agent/settings.json", true)
       : join(root, ".pi", "settings.json");
     const doc = browserMcpDocument({ path, keys: [], format: "json" });
     const packages = doc.get(["packages"]) ?? [];

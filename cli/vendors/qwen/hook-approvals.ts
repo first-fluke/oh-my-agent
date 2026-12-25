@@ -47,6 +47,7 @@ import {
   resolve,
   sep,
 } from "node:path";
+import { hostFolder } from "../../utils/host-folder.js";
 import { atomicWriteFileSync } from "../../utils/safe-write.js";
 import { isRecord } from "../../utils/type-guards.js";
 
@@ -76,21 +77,6 @@ export interface QwenHookApprovalResult {
   reason?: string;
 }
 
-function expandHome(value: string, home: string): string {
-  return value === "~" || value.startsWith(`~${sep}`) || value.startsWith("~/")
-    ? join(home, value.slice(1))
-    : value;
-}
-
-/** Qwen's global config dir: `$QWEN_HOME` or `~/.qwen`. */
-export function qwenGlobalDir(context: QwenApprovalContext = {}): string {
-  const home = context.home ?? homedir();
-  const env = context.env ?? process.env;
-  return env.QWEN_HOME
-    ? resolve(expandHome(env.QWEN_HOME, home))
-    : join(home, ".qwen");
-}
-
 /** Where Qwen reads and writes hook approvals. */
 export function qwenHookApprovalsPath(
   context: QwenApprovalContext = {},
@@ -98,7 +84,7 @@ export function qwenHookApprovalsPath(
   const env = context.env ?? process.env;
   return (
     env.QWEN_CODE_HOOK_APPROVALS_PATH ||
-    join(qwenGlobalDir(context), QWEN_HOOK_APPROVALS_FILENAME)
+    join(hostFolder("qwen", context).read, QWEN_HOOK_APPROVALS_FILENAME)
   );
 }
 
@@ -157,7 +143,7 @@ export function readQwenProjectEnvFiles(
   const home = context.home ?? homedir();
   const userLevel = new Set([
     normalize(join(home, ".env")),
-    normalize(join(qwenGlobalDir(context), ".env")),
+    normalize(join(hostFolder("qwen", context).read, ".env")),
     normalize(join(home, ".qwen", ".env")),
   ]);
   let workspaceRoot = resolve(root);

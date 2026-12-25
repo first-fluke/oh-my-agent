@@ -40,10 +40,14 @@ afterEach(() => {
   rmSync(project, { recursive: true, force: true });
 });
 
-function defineAgent(name: string, disallowedTools: string) {
-  mkdirSync(join(project, ".claude", "agents"), { recursive: true });
+function defineAgent(
+  name: string,
+  disallowedTools: string,
+  dir = join(project, ".claude"),
+) {
+  mkdirSync(join(dir, "agents"), { recursive: true });
   writeFileSync(
-    join(project, ".claude", "agents", `${name}.md`),
+    join(dir, "agents", `${name}.md`),
     `---\nname: ${name}\ndisallowedTools: ${disallowedTools}\n---\nbody\n`,
   );
 }
@@ -95,6 +99,17 @@ describe("scm-guard — commit while subagents run", () => {
     lifecycle("SubagentStart", { agent_id: "a1", agent_type: "qa-reviewer" });
 
     expect(await commit("git commit -m wip")).toBeNull();
+  });
+
+  it("finds the user's agents in the folder that Claude Code reads", async () => {
+    const all = "Write, Edit, NotebookEdit, Agent";
+    defineAgent("qa-reviewer", all, join(project, "user-claude"));
+    lifecycle("SubagentStart", { agent_id: "a1", agent_type: "qa-reviewer" });
+    expect(await commit("git commit -m wip")).toBeNull();
+
+    // A blank variable means ~/.claude, which has no such agent here.
+    vi.stubEnv("CLAUDE_CONFIG_DIR", "  ");
+    expect((await commit("git commit -m wip"))?.type).toBe("block");
   });
 
   it("counts a reviewer that keeps a way to edit", async () => {

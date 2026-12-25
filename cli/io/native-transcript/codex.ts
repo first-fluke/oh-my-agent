@@ -1,5 +1,6 @@
 import { type Dirent, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
+import { hostFolder } from "../../utils/host-folder.js";
 import { parseTimestampMs, readJsonlSync } from "../conversation-log.js";
 import {
   capDetail,
@@ -327,12 +328,9 @@ export function findCodexTranscriptPath(
   if (!isSafeVendorSid(vendorSid)) return null;
   const suffix = `-${vendorSid}.jsonl`;
   // Launchers such as Orca point CODEX_HOME at a per-account home.
+  const { read, standard } = hostFolder("codex", roots);
   const homes = new Set(
-    [
-      roots.vendorHome,
-      roots.env.CODEX_HOME?.trim(),
-      join(roots.home, ".codex"),
-    ].filter((home): home is string => Boolean(home)),
+    [roots.vendorHome, read, standard].filter((home) => home !== undefined),
   );
   let sourcePath: string | null = null;
   for (const home of homes) {

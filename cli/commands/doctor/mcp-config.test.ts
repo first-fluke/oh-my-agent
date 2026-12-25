@@ -1,4 +1,10 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -45,6 +51,23 @@ describe("checkMCPConfig", () => {
   it("knows every host, not only Claude and Codex", () => {
     const file = write(".qwen/settings.json", '{"mcpServers":{"a":{}}}');
     expect(checkMCPConfig(root, "qwen").path).toBe(file);
+  });
+
+  it("looks into the folder that the host reads, also when it is a mirror", () => {
+    const user = write("home/.claude.json", '{"mcpServers":{"a":{}}}');
+    vi.stubEnv("CLAUDE_CONFIG_DIR", join(root, "account"));
+    const file = write("account/.claude.json", '{"mcpServers":{"a":{}}}');
+    expect(checkMCPConfig(root, "claude").path).toBe(file);
+
+    const skills = join(testHome.path, ".claude", "skills");
+    mkdirSync(skills, { recursive: true });
+    symlinkSync(skills, join(root, "account", "skills"), "junction");
+    expect(checkMCPConfig(root, "claude").path).toBe(file);
+    rmSync(file);
+    expect(checkMCPConfig(root, "claude").configured).toBe(false);
+
+    vi.stubEnv("CLAUDE_CONFIG_DIR", "");
+    expect(checkMCPConfig(root, "claude").path).toBe(user);
   });
 
   it("does not count a config file without a server, or OMA's own template", () => {

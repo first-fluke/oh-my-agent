@@ -1,5 +1,5 @@
-import { homedir } from "node:os";
 import { join } from "node:path";
+import { hostFolder } from "../../utils/host-folder.js";
 import { safeReadJson } from "../../utils/safe-json.js";
 
 /**
@@ -19,18 +19,6 @@ const PI_PROVIDER_ENV_KEYS = [
 ] as const;
 
 /**
- * Resolve pi's agent directory. pi honors `PI_CODING_AGENT_DIR` as an override;
- * otherwise it defaults to `~/.pi/agent`.
- */
-function piAgentDir(env: NodeJS.ProcessEnv): string {
-  const override = env.PI_CODING_AGENT_DIR?.trim();
-  if (override) {
-    return override;
-  }
-  return join(homedir(), ".pi", "agent");
-}
-
-/**
  * Checks whether the user is authenticated for pi (Earendil pi-coding-agent).
  *
  * pi stores OAuth/API credentials in `~/.pi/agent/auth.json` (mode 0600), with
@@ -46,7 +34,7 @@ export function isPiAuthenticated(
     return true;
   }
 
-  const data = safeReadJson(join(piAgentDir(env), "auth.json"));
+  const data = safeReadJson(join(hostFolder("pi", { env }).read, "auth.json"));
 
   // auth.json is an object keyed by provider/issuer; entries carry a literal
   // key, a `$VAR` reference, or a `!command` to execute. Any non-empty entry

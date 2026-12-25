@@ -21,6 +21,10 @@ import {
   SKILL_OWNERSHIP_PATH,
 } from "../../platform/managed-skill-ownership.js";
 import {
+  HOST_FOLDERS_PATH,
+  otherHostFolders,
+} from "../../platform/other-host-folders.js";
+import {
   daemonGcServicePath,
   removeSerenaDaemonGcService,
 } from "../../platform/serena-daemon-gc-service.js";
@@ -30,10 +34,15 @@ import { findVendorWrappers } from "../../platform/skills-installer/dangling-wra
 import { vendorSkillsDir } from "../../platform/skills-installer/vendor-dirs.js";
 import type { CliTool } from "../../types/index.js";
 import { displayPath } from "../../utils/display-path.js";
+import {
+  type FolderHost,
+  type HostFolders,
+  hostFolder,
+  hostPath,
+} from "../../utils/host-folder.js";
 import { omaHome } from "../../utils/oma-home.js";
 import { atomicWriteFileSync } from "../../utils/safe-write.js";
 import { removeInstalledCommandCodeStatusline } from "../../vendors/commandcode/statusline.js";
-import { minimaxHome } from "../../vendors/minimax/auth.js";
 import { removeMiniMaxHooks } from "../../vendors/minimax/hooks.js";
 import { removeInstalledMiniMaxStatusline } from "../../vendors/minimax/statusline.js";
 import { hasQoderHooks, removeQoderHooks } from "../../vendors/qoder/hooks.js";
@@ -85,7 +94,9 @@ function listDir(dir: string): string[] {
 
 /**
  * What `oma uninstall` removes from an installation at `installRoot`, and what
- * it shows but never deletes because the user may have written it.
+ * it shows but never deletes because the user may have written it. A global one
+ * goes from every folder of a host that it can have filled: the shared files
+ * that open there go away with it.
  */
 export function buildRemovalPlan(installRoot: string): {
   omaOwned: RemovalEntry[];
@@ -95,11 +106,22 @@ export function buildRemovalPlan(installRoot: string): {
   const userOwned: RemovalEntry[] = [];
   const global = safeGetInstallMode() === "global";
   const nativeRoot = global ? homedir() : installRoot;
+  const layouts: (HostFolders | undefined)[] = [
+    undefined,
+    ...(global ? otherHostFolders(installRoot) : []).map((it) => it.folders),
+  ];
   const agents = (...parts: string[]) =>
     path.join(installRoot, ".agents", ...parts);
+  // Two layouts share the folders of the hosts that have only one.
+  const listed = new Set<string>();
+  const push = (list: RemovalEntry[], entry: RemovalEntry): void => {
+    if (listed.has(entry.path)) return;
+    listed.add(entry.path);
+    list.push(entry);
+  };
   const add = (list: RemovalEntry[], file: string, reason: string): void => {
     const kind = detectKind(file);
-    if (kind) list.push({ path: file, kind, reason });
+    if (kind) push(list, { path: file, kind, reason });
   };
 
   // ── .agents/ ─────────────────────────────────────────────────────────────
@@ -108,6 +130,7 @@ export function buildRemovalPlan(installRoot: string): {
   // in the folder is the user's own.
   const managedSkills = readManagedSkills(installRoot);
   add(omaOwned, path.join(installRoot, SKILL_OWNERSHIP_PATH), "skill record");
+  add(omaOwned, path.join(installRoot, HOST_FOLDERS_PATH), "folder record");
   const skillsDir = path.join(installRoot, INSTALLED_SKILLS_DIR);
   for (const name of listDir(skillsDir)) {
     const owned = name === "_version.json" || managedSkills.has(name);
@@ -144,7 +167,9 @@ export function buildRemovalPlan(installRoot: string): {
     add(userOwned, agents(name), "your settings");
 
   // ── Links and wrappers in the hosts' skill and command folders ───────────
-  for (const wrapper of findVendorWrappers(installRoot, nativeRoot)) {
+  for (const wrapper of layouts.flatMap((folders) =>
+    findVendorWrappers(installRoot, nativeRoot, folders),
+  )) {
     const skill = /^\.agents\/skills\/([^/]+)/.exec(wrapper.target)?.[1];
     if (skill && !managedSkills.has(skill)) continue;
     add(omaOwned, wrapper.path, `opens ${wrapper.target}`);
@@ -152,7 +177,7 @@ export function buildRemovalPlan(installRoot: string): {
       wrapper.container &&
       listDir(wrapper.container).every((name) => name === "SKILL.md")
     )
-      omaOwned.push({
+      push(omaOwned, {
         path: wrapper.container,
         kind: "dir",
         reason: "folder, if empty",
@@ -160,27 +185,33 @@ export function buildRemovalPlan(installRoot: string): {
       });
   }
   // Prompt files of older releases carry the marker around another body.
-  for (const dir of [".github/prompts", ".pi/prompts", ".pi/agent/prompts"])
-    for (const name of listDir(path.join(nativeRoot, dir))) {
-      const file = path.join(nativeRoot, dir, name);
-      if (name.endsWith(".md") && hasOmaMarker(file))
-        add(omaOwned, file, "generated prompt");
+  for (const folders of layouts)
+    for (const prompts of [
+      ".github/prompts",
+      ".pi/prompts",
+      ".pi/agent/prompts",
+    ]) {
+      const dir = hostPath(nativeRoot, prompts, global, folders);
+      for (const name of listDir(dir)) {
+        const file = path.join(dir, name);
+        if (name.endsWith(".md") && hasOmaMarker(file))
+          add(omaOwned, file, "generated prompt");
+      }
     }
-  const planned = new Set(omaOwned.map((entry) => entry.path));
-  for (const vendor of Object.keys(CLI_SKILLS_DIR) as CliTool[]) {
-    const dir = vendorSkillsDir(vendor, installRoot);
-    for (const name of listDir(dir)) {
-      const file = path.join(dir, name);
-      if (!planned.has(file))
-        add(userOwned, file, "not created by this install");
+  for (const folders of layouts)
+    for (const vendor of Object.keys(CLI_SKILLS_DIR) as CliTool[]) {
+      const dir = vendorSkillsDir(vendor, installRoot, folders);
+      for (const name of listDir(dir))
+        add(userOwned, path.join(dir, name), "not created by this install");
     }
-  }
 
   // ── Hooks, plugins, agents and MCP entries in the hosts ──────────────────
-  const wiring = findHostWiring(installRoot, nativeRoot, global);
-  omaOwned.push(...wiring.found);
-  for (const kept of wiring.kept)
-    add(userOwned, kept, "holds changed or unrecorded files");
+  for (const folders of layouts) {
+    const wiring = findHostWiring(installRoot, nativeRoot, global, folders);
+    for (const entry of wiring.found) push(omaOwned, entry);
+    for (const kept of wiring.kept)
+      add(userOwned, kept, "holds changed or unrecorded files");
+  }
   if (global) omaOwned.push(...sharedByProjects());
 
   return { omaOwned, userOwned };
@@ -273,19 +304,18 @@ function applyRemoval(entries: RemovalEntry[]): void {
  * Host settings with their own ownership check: each keeps a value the user
  * changed. A file that does not parse must not fail the uninstall.
  */
-function revertHostSettings(installRoot: string): void {
+function revertHostSettings(installRoot: string, minimaxDirs: string[]): void {
   const reverts: [string, () => { changed: boolean }][] = [
     ["Command Code status line", () => removeInstalledCommandCodeStatusline()],
     ["MiniMax Code project hooks", () => removeMiniMaxHooks(installRoot)],
     // A project install can be followed by a global one, so both scopes.
-    [
-      "MiniMax Code user hooks",
-      () => removeMiniMaxHooks(minimaxHome(), { userScope: true }),
-    ],
-    [
-      "MiniMax Code status line",
-      () => removeInstalledMiniMaxStatusline(minimaxHome()),
-    ],
+    ...minimaxDirs.flatMap((dir): [string, () => { changed: boolean }][] => [
+      [
+        "MiniMax Code user hooks",
+        () => removeMiniMaxHooks(dir, { userScope: true }),
+      ],
+      ["MiniMax Code status line", () => removeInstalledMiniMaxStatusline(dir)],
+    ]),
   ];
   for (const [label, revert] of reverts) {
     try {
@@ -321,7 +351,17 @@ export async function uninstall(options: UninstallOptions = {}): Promise<void> {
   }
 
   const { omaOwned, userOwned } = buildRemovalPlan(installRoot);
-  const qoderInstalled = hasQoderHooks(installRoot, global);
+  // Read before the record of the folders goes.
+  const others = global ? otherHostFolders(installRoot) : [];
+  const userDirs = (host: FolderHost): string[] => [
+    hostFolder(host).install,
+    ...others.filter((it) => it.host === host).map((it) => it.folder),
+  ];
+  const qoderDirs = userDirs("qoder");
+  const minimaxDirs = userDirs("minimax");
+  const qoderInstalled = qoderDirs.some((dir) =>
+    hasQoderHooks(installRoot, global, dir),
+  );
   if (qoderInstalled)
     p.log.info(
       "Remove OMA Qoder hooks and HUD in the active scope; custom hooks, settings and global approval/trust choices are preserved.",
@@ -349,13 +389,13 @@ export async function uninstall(options: UninstallOptions = {}): Promise<void> {
 
   applyRemoval(omaOwned);
   try {
-    removeQoderHooks(installRoot, global);
+    for (const dir of qoderDirs) removeQoderHooks(installRoot, global, dir);
   } catch {
     p.log.warn(
       "Could not remove OMA Qoder wiring; its settings and files were preserved where removal was unsafe.",
     );
   }
-  revertHostSettings(installRoot);
+  revertHostSettings(installRoot, minimaxDirs);
 
   const shared = global ? [] : sharedByProjects();
   if (shared.length > 0) {

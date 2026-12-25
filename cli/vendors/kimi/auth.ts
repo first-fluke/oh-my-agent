@@ -1,27 +1,6 @@
-import { homedir } from "node:os";
 import { join } from "node:path";
+import { hostFolder } from "../../utils/host-folder.js";
 import { safeReadJson } from "../../utils/safe-json.js";
-
-/**
- * Resolve Kimi Code CLI's config directory.
- *
- * Kimi honours `KIMI_CODE_HOME` to relocate its config dir; otherwise it uses
- * `~/.kimi-code/`. Kimi is global-only — it has no project-scoped config.
- */
-export function kimiHome(): string {
-  const override = process.env.KIMI_CODE_HOME?.trim();
-  return override && override.length > 0
-    ? override
-    : join(homedir(), ".kimi-code");
-}
-
-/**
- * Shared skip reason used by the HOME-scoped Kimi installers (hooks, global-mode
- * MCP) when `~/.kimi-code/` does not exist yet — Kimi creates it on first
- * `kimi login`, and oma must not pre-create HOME config dirs.
- */
-export const KIMI_HOME_MISSING_REASON =
-  "~/.kimi-code not found — run `kimi login` first, then re-link";
 
 /**
  * Candidate credential filenames written by Kimi's OAuth device-code flow
@@ -75,7 +54,7 @@ export function isKimiAuthenticated(): boolean {
   ) {
     return true;
   }
-  const base = kimiHome();
+  const base = hostFolder("kimi").read;
   return KIMI_CREDENTIAL_FILES.some((file) =>
     hasToken(safeReadJson<KimiCredential>(join(base, file))),
   );

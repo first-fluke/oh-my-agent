@@ -12,6 +12,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createPersistentFixture } from "../../test/persistent-fixture.js";
+import { _resetInstallContext, setInstallContext } from "../install-context.js";
 import {
   findDanglingVendorWrappers,
   removeDanglingVendorWrappers,
@@ -447,6 +448,48 @@ describe("removeDanglingVendorWrappers", () => {
       expect(present(fromTemp)).toBe(true);
       expect(present(fromPersistent)).toBe(false);
     } finally {
+      rmSync(persistent, { recursive: true, force: true });
+    }
+  });
+
+  it("cleans the folder that a variable names and the standard one", () => {
+    const persistent = createPersistentFixture("oma-dangling-folders-");
+    const agents = join(persistent, ".agents");
+    testHome.path = join(base, "home");
+    const named = join(base, "an other folder");
+    vi.stubEnv("CLAUDE_CONFIG_DIR", join(named, "claude"));
+    vi.stubEnv("PI_CODING_AGENT_DIR", join(named, "pi"));
+    setInstallContext({ installRoot: persistent, mode: "global" });
+    try {
+      write(join(agents, "skills", "oma-live", "SKILL.md"), "");
+      write(join(agents, "workflows", "work.md"), "");
+      const links = [join(named, "claude"), join(testHome.path, ".claude")].map(
+        (folder) => {
+          mkdirSync(join(folder, "skills"), { recursive: true });
+          const link = join(folder, "skills", "oma-retired");
+          symlinkSync(join(agents, "skills", "oma-retired"), link, "junction");
+          return link;
+        },
+      );
+      const prompt = write(
+        join(named, "pi", "prompts", "ralph.md"),
+        stampWorkflowWrapper(
+          piPrompt("ralph").replace(
+            ".agents/workflows/ralph.md",
+            join(agents, "workflows", "ralph.md"),
+          ),
+        ),
+      );
+
+      const removed = removeDanglingVendorWrappers(persistent, testHome.path);
+
+      expect(removed.map((wrapper) => wrapper.display).sort()).toEqual(
+        [links[0], prompt, ".claude/skills/oma-retired"].sort(),
+      );
+      expect([...links, prompt].filter(present)).toEqual([]);
+    } finally {
+      vi.unstubAllEnvs();
+      _resetInstallContext();
       rmSync(persistent, { recursive: true, force: true });
     }
   });

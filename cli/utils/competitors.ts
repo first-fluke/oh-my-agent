@@ -10,6 +10,7 @@ import { join, sep } from "node:path";
 import * as p from "@clack/prompts";
 import { applyEdits, modify, type ParseError, parse } from "jsonc-parser";
 import pc from "picocolors";
+import { hostFolder } from "./host-folder.js";
 import { safeWriteFile } from "./safe-write.js";
 
 interface Competitor {
@@ -26,7 +27,7 @@ interface Competitor {
 
 const OMC_BLOCK = /<!-- OMC:START[\s\S]*?OMC:END -->\n?/g;
 
-/** Names oh-my-claudecode has used under `~/.claude`; most are generic. */
+/** Names oh-my-claudecode has used in Claude Code's folder; most are generic. */
 const OMC_CLAUDE_PATHS = [
   ...[
     "architect",
@@ -104,10 +105,11 @@ function withoutOmo(config: string): unknown[] | undefined {
 
 function detectCompetitors(cwd: string): Competitor[] {
   const homeDir = process.env.HOME || process.env.USERPROFILE || "";
+  const user = { home: homeDir };
   const competitors: Competitor[] = [];
 
   // --- omc (oh-my-claudecode) ---
-  const claudeDir = join(homeDir, ".claude");
+  const claudeDir = hostFolder("claude", user).install;
   const claudeMdPath = join(claudeDir, "CLAUDE.md");
   const omcDetected = readText(claudeMdPath).search(OMC_BLOCK) !== -1;
   const omcLeftovers = [
@@ -134,7 +136,7 @@ function detectCompetitors(cwd: string): Competitor[] {
 
   // --- omo (oh-my-opencode) ---
   for (const name of ["opencode.json", "opencode.jsonc"]) {
-    const configPath = join(homeDir, ".config", "opencode", name);
+    const configPath = join(hostFolder("opencode", user).install, name);
     if (!withoutOmo(readText(configPath))) continue;
     competitors.push({
       displayName: "oh-my-opencode",
@@ -152,11 +154,16 @@ function detectCompetitors(cwd: string): Competitor[] {
 
   // --- superpowers ---
   const spSkillDir = join(homeDir, ".agents", "skills", "superpowers");
-  const spCloneDir = join(homeDir, ".codex", "superpowers");
-  const spLinked = isLinkInto(spSkillDir, spCloneDir);
-  const spLeftovers = [...(spLinked ? [] : [spSkillDir]), spCloneDir].filter(
-    (path) => existsSync(path),
+  // Its guide clones into ~/.codex, whatever folder Codex reads.
+  const codex = hostFolder("codex", user);
+  const spCloneDirs = [...new Set([codex.install, codex.standard])].map((dir) =>
+    join(dir, "superpowers"),
   );
+  const spLinked = spCloneDirs.some((dir) => isLinkInto(spSkillDir, dir));
+  const spLeftovers = [
+    ...(spLinked ? [] : [spSkillDir]),
+    ...spCloneDirs,
+  ].filter((path) => existsSync(path));
   if (spLeftovers.length > 0) {
     competitors.push({
       displayName: "superpowers",

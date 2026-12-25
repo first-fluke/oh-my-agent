@@ -38,6 +38,7 @@ import { resolveProjectRoot } from "../../../.agents/hooks/core/fs-utils.js";
 import { OMA_HOOK_WRAPPER_FILENAME } from "../../platform/hooks-composer/hook-command.js";
 import { HOOK_VARIANTS } from "../../platform/hooks-composer/variants.js";
 import type { VendorType } from "../../types/vendors.js";
+import { hostFolder } from "../../utils/host-folder.js";
 import type { Vendor } from "./types.js";
 
 /** Hosts known to load another vendor's hook settings files. */
@@ -67,17 +68,16 @@ function hostHookFiles(
 ): string[] {
   if (host === "copilot") {
     // Repository hooks, then the user-level copy a global install writes.
-    const copilotHome = process.env.COPILOT_HOME || join(home, ".copilot");
     return [
       join(projectRoot, ".github", "hooks", "oma.json"),
-      join(copilotHome, "hooks", "oma.json"),
+      join(hostFolder("copilot", { home }).read, "hooks", "oma.json"),
     ];
   }
-  const rel =
-    host === "grok"
-      ? join(".grok", "hooks", "oma-hooks.json")
-      : join(".cursor", "hooks.json");
-  return [join(projectRoot, rel), join(home, rel)];
+  if (host === "grok")
+    return [join(projectRoot, ".grok"), hostFolder("grok", { home }).read].map(
+      (dir) => join(dir, "hooks", "oma-hooks.json"),
+    );
+  return [projectRoot, home].map((dir) => join(dir, ".cursor", "hooks.json"));
 }
 
 const VENDOR_ARG = (host: CompatHost) =>

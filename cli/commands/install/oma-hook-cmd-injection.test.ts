@@ -96,6 +96,13 @@ describe("buildOmaHookCmd — shell-injection prevention", () => {
     expect(cmd).not.toMatch(/--vendor 'evil'[^\\]/);
   });
 
+  it("keeps a Windows folder with a space in one quoted word", () => {
+    const variant = makeVariant({ hookDir: "D:\\My data\\codex\\hooks" });
+    expect(buildOmaHookCmd(variant, "Stop")).toBe(
+      "'D:\\My data\\codex\\hooks/oma-hook.sh' --vendor 'codex' --event 'Stop'",
+    );
+  });
+
   it("does not include --matcher when matcher is undefined", () => {
     const variant = makeVariant();
     const cmd = buildOmaHookCmd(variant, "Stop");

@@ -21,6 +21,8 @@ Standardmäßig beschränkt `oma install` alles auf das aktuelle Projektverzeich
 
 Beide Modi können gleichzeitig bestehen. `oma doctor` meldet beide Installationen, sofern vorhanden, und weist auf Abweichungen zwischen ihnen hin.
 
+Vendor-Konfigurationen kommen in das Verzeichnis, das das jeweilige Werkzeug selbst liest. Nennt `CLAUDE_CONFIG_DIR` oder `CODEX_HOME` ein anderes Verzeichnis, schreibt oma Skills, Agenten, Hooks, Regeln und Einstellungen dorthin statt nach `~/.claude/` oder `~/.codex/`. Dasselbe gilt für `COPILOT_HOME`, `GROK_HOME`, `HERMES_HOME`, `KIMI_CODE_HOME`, `KIRO_HOME`, `MINIMAX_DATA_DIR`, `PI_CODING_AGENT_DIR`, `QODER_CONFIG_DIR`, `QWEN_HOME` und `XDG_CONFIG_HOME` (OpenCode und Kilo). Ein leerer Wert zählt als nicht gesetzt. Es gibt eine Ausnahme. Manche Programme geben jedem Konto ein Verzeichnis, das das Standardverzeichnis spiegelt; dessen `skills` ist ein Link in das Standardverzeichnis. Dann schreibt oma in das Standardverzeichnis, weil das alle Konten erreicht. Wenn Sie eine Variable später ändern, bleibt die Installation im anderen Verzeichnis bestehen, und `oma uninstall --global` entfernt oma aus allen Verzeichnissen.
+
 Prüfen Sie nach einer erfolgreichen globalen Installation die Dateien im Benutzerkontext und das aufgelöste Profil:
 
 ```bash
@@ -142,9 +144,9 @@ Setzen Sie `OMA_HOME` auf einen absoluten Pfad, um die globalen OMA-eigenen Date
 OMA_HOME=/tmp/oma-test oma install --global
 ```
 
-`OMA_HOME` ist der globale Speicherstamm, kein Ziel für Projektinstallationen. Mit dem obigen Wert liegen die globalen Definitionen unter `/tmp/oma-test/.agents/`; Projektinstallation und `link` verwenden weiterhin `<cwd>/.agents/`. Vendor-native Einstellungen und Authentifizierung bleiben außerhalb von `OMA_HOME`. Globale OpenCode-Integrationsdateien werden nach `~/.config/opencode/` unter dem tatsächlichen HOME-Verzeichnis geschrieben.
+`OMA_HOME` ist der globale Speicherstamm, kein Ziel für Projektinstallationen. Mit dem obigen Wert liegen die globalen Definitionen unter `/tmp/oma-test/.agents/`; Projektinstallation und `link` verwenden weiterhin `<cwd>/.agents/`. Vendor-native Einstellungen und Authentifizierung bleiben außerhalb von `OMA_HOME`. Globale OpenCode-Integrationsdateien werden nach `~/.config/opencode/` unter dem tatsächlichen HOME-Verzeichnis geschrieben oder, wenn `XDG_CONFIG_HOME` gesetzt ist, nach `$XDG_CONFIG_HOME/opencode/`.
 
-`OMA_STATE_HOME` ist eine ausdrückliche Ausnahme für den Laufzeitspeicher von Profilen, L1 und Projekten: Der Pfad muss absolut sein und enthält `u/`. Ist die Variable nicht gesetzt, folgen Profile `OMA_HOME`. `XDG_CONFIG_HOME` verlagert den OMA-Zustand nicht mehr und ändert auch nicht den OpenCode-Ausgabepfad von OMA. Secrets im OS-Schlüsselbund, AgentMemory/Honcho-Daten und Caches verwalteter Toolchains bleiben bei ihren bisherigen Besitzern.
+`OMA_STATE_HOME` ist eine ausdrückliche Ausnahme für den Laufzeitspeicher von Profilen, L1 und Projekten: Der Pfad muss absolut sein und enthält `u/`. Ist die Variable nicht gesetzt, folgen Profile `OMA_HOME`. `XDG_CONFIG_HOME` verlagert den OMA-Zustand nicht mehr. Secrets im OS-Schlüsselbund, AgentMemory/Honcho-Daten und Caches verwalteter Toolchains bleiben bei ihren bisherigen Besitzern.
 
 ## Layout des globalen Speichers
 

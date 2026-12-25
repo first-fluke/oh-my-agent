@@ -18,8 +18,8 @@
  */
 
 import { existsSync, readFileSync, realpathSync } from "node:fs";
-import { homedir } from "node:os";
 import { dirname, join } from "node:path";
+import { hostFolder } from "../../utils/host-folder.js";
 import { parseJsonForMerge } from "../../utils/merge-read.js";
 import { safeWriteFile } from "../../utils/safe-write.js";
 
@@ -27,11 +27,6 @@ export interface PiTrustResult {
   changed: boolean;
   alreadyTrusted: boolean;
   reason?: string;
-}
-
-/** `$PI_CODING_AGENT_DIR`, default `~/.pi/agent`. */
-export function piAgentHome(): string {
-  return process.env.PI_CODING_AGENT_DIR || join(homedir(), ".pi", "agent");
 }
 
 /** Record project trust for `projectRoot` in pi's `trust.json` at `trustPath`. */
@@ -79,5 +74,5 @@ export function trustPiProject(
 
 /** Pre-accept pi project trust for a project install. */
 export function ensurePiProjectTrust(projectRoot: string): PiTrustResult {
-  return trustPiProject(join(piAgentHome(), "trust.json"), projectRoot);
+  return trustPiProject(join(hostFolder("pi").read, "trust.json"), projectRoot);
 }

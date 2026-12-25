@@ -10,6 +10,7 @@ import {
   parseFrontmatter,
   serializeFrontmatter,
 } from "../utils/frontmatter.js";
+import { hostPath } from "../utils/host-folder.js";
 import { loadProviders } from "../utils/providers.js";
 import { atomicWriteFileSync } from "../utils/safe-write.js";
 import { vendorDescriptor } from "../vendors/descriptors.js";
@@ -434,13 +435,13 @@ function modelRouter(
 
 /** Where `vendor`'s role files go, and the variant that decides it. */
 export interface VendorAgentsTarget {
-  /** Folder of the role files, inside `targetDir`. */
+  /** Folder of the role files. A global one can lie outside `targetDir`. */
   dir: string;
   variant: AgentVariant;
 }
 
 /**
- * The folder of `vendor`'s role files under `targetDir` with its variant, or
+ * The folder of `vendor`'s role files for `targetDir` with its variant, or
  * undefined when the host has no variant or no folder in it.
  */
 export function vendorAgentsTarget(
@@ -461,12 +462,8 @@ export function vendorAgentsTarget(
   if (global && vendor === "copilot" && destDir === ".github/agents")
     destDir = ".copilot/agents";
   if (global && isOpencodeFamily(vendor))
-    destDir = join(
-      ".config",
-      OPENCODE_FAMILY_HOSTS[vendor].configDirName,
-      "agents",
-    );
-  return { dir: join(targetDir, destDir), variant };
+    destDir = `.config/${OPENCODE_FAMILY_HOSTS[vendor].configDirName}/agents`;
+  return { dir: hostPath(targetDir, destDir, global), variant };
 }
 
 /**

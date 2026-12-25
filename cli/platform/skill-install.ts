@@ -15,6 +15,7 @@ import {
   EXTERNAL_PACKAGES,
   EXTERNAL_SKILLS,
 } from "../constants/external-sources.js";
+import { hostFolder, isFolderHost } from "../utils/host-folder.js";
 
 export interface UpstreamSkill {
   /** `owner/name` on GitHub — the `skills add` source. */
@@ -50,6 +51,14 @@ const VENDOR_DIRS = [
   "copilot",
 ];
 
+/** The user folders of a host: the one it reads now, then the standard one. */
+function userFolders(vendor: string, home: string): string[] {
+  const standard = path.join(home, `.${vendor}`);
+  return isFolderHost(vendor)
+    ? [...new Set([hostFolder(vendor, { home }).read, standard])]
+    : [standard];
+}
+
 /** Well-known install locations, project-local first, then per-user. */
 export function skillCandidateDirs(
   skill: Pick<UpstreamSkill, "name" | "pluginCache">,
@@ -64,10 +73,13 @@ export function skillCandidateDirs(
     });
   }
   for (const v of VENDOR_DIRS) {
-    out.push({
-      dir: path.join(home, `.${v}`, "skills", skill.name),
-      source: `home:~/.${v}/skills`,
-    });
+    for (const folder of userFolders(v, home)) {
+      const skills = path.join(folder, "skills");
+      out.push({
+        dir: path.join(skills, skill.name),
+        source: `home:${folder === path.join(home, `.${v}`) ? `~/.${v}/skills` : skills}`,
+      });
+    }
   }
   out.push({
     dir: path.join(home, ".config", "agents", "skills", skill.name),
@@ -75,8 +87,7 @@ export function skillCandidateDirs(
   });
   if (skill.pluginCache) {
     const cache = path.join(
-      home,
-      ".claude",
+      hostFolder("claude", { home }).read,
       "plugins",
       "cache",
       skill.pluginCache,

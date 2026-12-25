@@ -2,10 +2,17 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { setInstallContext } from "./install-context.js";
 import {
   findUnlistedRoleFiles,
   unlistedRoleFilesMessage,
 } from "./unlisted-role-files.js";
+
+const fixture = vi.hoisted(() => ({ home: "/unused-fixture-home" }));
+vi.mock("node:os", async (original) => ({
+  ...(await original<typeof import("node:os")>()),
+  homedir: () => fixture.home,
+}));
 
 const roots: string[] = [];
 const GENERATED =
@@ -26,6 +33,14 @@ afterEach(() => {
     rmSync(root, { recursive: true, force: true });
 });
 
+function write(root: string, files: Record<string, string>): void {
+  for (const [path, content] of Object.entries(files)) {
+    const file = join(root, ...path.split("/"));
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(file, content);
+  }
+}
+
 /** A project whose `.agents/agents/variants` know claude, codex, cursor, grok. */
 function project(
   config: string | undefined,
@@ -42,11 +57,7 @@ function project(
     );
   if (config !== undefined)
     writeFileSync(join(root, ".agents", "oma-config.yaml"), config);
-  for (const [path, content] of Object.entries(files)) {
-    const file = join(root, ...path.split("/"));
-    mkdirSync(dirname(file), { recursive: true });
-    writeFileSync(file, content);
-  }
+  write(root, files);
   return root;
 }
 
@@ -109,6 +120,27 @@ describe("findUnlistedRoleFiles", () => {
     });
 
     expect(findUnlistedRoleFiles(root)).toEqual([]);
+  });
+
+  it("looks in the folder that a variable gives a host of a global installation", () => {
+    const root = project("vendors: [cursor]\n", {});
+    const scratch = mkdtempSync(join(tmpdir(), "oma-unlisted-global-"));
+    roots.push(scratch);
+    fixture.home = join(scratch, "home");
+    const codex = join(scratch, "an other folder");
+    write(scratch, {
+      "home/.claude/agents/oma-backend.md": GENERATED,
+      "home/.codex/agents/oma-backend.toml": GENERATED_TOML,
+      "an other folder/agents/oma-backend.toml": GENERATED_TOML,
+      "an other folder/agents/oma-frontend.toml": GENERATED_TOML,
+    });
+    vi.stubEnv("CODEX_HOME", codex);
+    setInstallContext({ mode: "global", installRoot: root });
+
+    expect(findUnlistedRoleFiles(root, fixture.home)).toEqual([
+      { host: "claude", folder: join("~", ".claude"), files: 1 },
+      { host: "codex", folder: codex, files: 2 },
+    ]);
   });
 });
 

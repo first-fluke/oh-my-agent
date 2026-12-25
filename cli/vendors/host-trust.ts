@@ -25,17 +25,18 @@
 import { homedir } from "node:os";
 import { join } from "node:path";
 import type { CliVendor } from "../types/index.js";
+import { type FolderHost, hostFolder } from "../utils/host-folder.js";
 import {
   agySettingsPath,
   ensureAgyWorkspaceTrust,
 } from "./antigravity/trust.js";
-import { codexHome, ensureCodexHookTrust } from "./codex/hook-trust.js";
+import { trustCodexOmaHooks } from "./codex/hook-trust.js";
 import { ensureCommandCodeFolderTrust } from "./commandcode/trust.js";
-import { copilotHome, ensureCopilotFolderTrust } from "./copilot/trust.js";
+import { ensureCopilotFolderTrust } from "./copilot/trust.js";
 import { cursorDataDir, ensureCursorWorkspaceTrust } from "./cursor/trust.js";
-import { ensureGrokFolderTrust, grokHome } from "./grok/trust.js";
-import { ensureKiroWorkspaceTrust, kiroHome } from "./kiro/trust.js";
-import { ensurePiProjectTrust, piAgentHome } from "./pi/trust.js";
+import { ensureGrokFolderTrust } from "./grok/trust.js";
+import { ensureKiroWorkspaceTrust } from "./kiro/trust.js";
+import { ensurePiProjectTrust } from "./pi/trust.js";
 import {
   ensureQwenFolderTrust,
   qwenTrustedFoldersPath,
@@ -65,23 +66,33 @@ export interface HostTrustOptions {
 
 /**
  * The trust steps for an install. A global install has no workspace to
- * trust, so only Codex's per-hook trust (which covers `~/.codex/hooks.json`
- * too) applies there.
+ * trust, so only Codex's per-hook trust (which covers the `hooks.json` of its
+ * user folder too) applies there. In a mirror (see `hostFolder`) Codex reads a
+ * copy of that file and wants the record for the copy, in the `config.toml`
+ * beside it, so each of the two folders gets the record for its own file.
  */
 export function hostTrustSteps(options: HostTrustOptions): HostTrustStep[] {
   const { root, nativeRoot, project } = options;
-  const steps: HostTrustStep[] = [
-    {
+  const read = (host: FolderHost): string => hostFolder(host).read;
+  const codex = hostFolder("codex");
+  const steps = [
+    ...new Set(project ? [codex.read] : [codex.install, codex.read]),
+  ].map(
+    (folder): HostTrustStep => ({
       vendor: "codex",
       label: "codex: trusted oma hooks",
-      target: join(codexHome(), "config.toml"),
+      target: join(folder, "config.toml"),
       apply: () =>
-        ensureCodexHookTrust(
-          join(nativeRoot, ".codex", "hooks.json"),
-          project ? root : undefined,
-        ),
-    },
-  ];
+        trustCodexOmaHooks({
+          configPath: join(folder, "config.toml"),
+          hooksPath: join(
+            project ? join(nativeRoot, ".codex") : folder,
+            "hooks.json",
+          ),
+          ...(project ? { projectRoot: root } : {}),
+        }),
+    }),
+  );
   if (!project) return steps;
   steps.push(
     {
@@ -93,13 +104,13 @@ export function hostTrustSteps(options: HostTrustOptions): HostTrustStep[] {
     {
       vendor: "copilot",
       label: "copilot: trusted folder",
-      target: join(copilotHome(), "config.json"),
+      target: join(read("copilot"), "config.json"),
       apply: () => ensureCopilotFolderTrust(root),
     },
     {
       vendor: "grok",
       label: "grok: trusted folder",
-      target: join(grokHome(), "trusted_folders.toml"),
+      target: join(read("grok"), "trusted_folders.toml"),
       apply: () => ensureGrokFolderTrust(root),
     },
     {
@@ -111,7 +122,7 @@ export function hostTrustSteps(options: HostTrustOptions): HostTrustStep[] {
     {
       vendor: "kiro",
       label: "kiro: trusted workspace",
-      target: join(kiroHome(), "workspace-roots"),
+      target: join(read("kiro"), "workspace-roots"),
       apply: () => ensureKiroWorkspaceTrust(root),
     },
     {
@@ -123,7 +134,7 @@ export function hostTrustSteps(options: HostTrustOptions): HostTrustStep[] {
     {
       vendor: "pi",
       label: "pi: trusted project",
-      target: join(piAgentHome(), "trust.json"),
+      target: join(read("pi"), "trust.json"),
       apply: () => ensurePiProjectTrust(root),
     },
     {

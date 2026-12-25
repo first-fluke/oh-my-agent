@@ -32,6 +32,7 @@ import {
   resolveVendor,
   type VendorConfig,
 } from "../../../platform/agent-config.js";
+import { hostPath, readFolders } from "../../../utils/host-folder.js";
 import {
   type DispatchUsage,
   parseVendorUsage,
@@ -296,8 +297,8 @@ export function resolveSkillIsolation(
     return "best-effort";
   }
   if (!getProtectedTextCapability(vendor).supported) return "best-effort";
-  const homeSkill = join(homedir(), spec.homePath, skillId);
-  return existsSync(homeSkill) ? "best-effort" : "enforced";
+  const homeSkills = hostPath(homedir(), spec.homePath, true, readFolders());
+  return existsSync(join(homeSkills, skillId)) ? "best-effort" : "enforced";
 }
 
 /**

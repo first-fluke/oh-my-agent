@@ -200,7 +200,9 @@ export async function collectDoctorReport(): Promise<DoctorReport> {
     ? readSerenaTrustedProjectPatterns()
     : { status: "opted-out" as const };
   const state = collectStateDoctorCheck(root);
-  const hookWrappers = collectHookWrapperChecks(root);
+  // The hosts' own files: below HOME in a global installation.
+  const nativeRoot = safeGetInstallMode() === "global" ? homedir() : root;
+  const hookWrappers = collectHookWrapperChecks(nativeRoot);
   const timezoneAdvisory = collectTimezoneAdvisory(root);
   const removedConfigKeys = collectRemovedConfigKeys(root);
   const codexReports = collectCodexReports(root);
@@ -210,10 +212,7 @@ export async function collectDoctorReport(): Promise<DoctorReport> {
   const retiredSkills = collectRetiredSkills(root);
   // About the project the user stands in, like the dual-install check.
   const pluginDuplicates = collectPluginDuplicates(resolveOmaRoot(cwd));
-  const unlistedRoleFiles = findUnlistedRoleFiles(
-    root,
-    safeGetInstallMode() === "global" ? homedir() : root,
-  );
+  const unlistedRoleFiles = findUnlistedRoleFiles(root, nativeRoot);
 
   const vendorDocIssues = vendorDocs.filter(
     (d) => d.required && (!d.hasOmaBlock || d.shadowedByClaudeMd === true),

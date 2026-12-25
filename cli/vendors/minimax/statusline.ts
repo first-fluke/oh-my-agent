@@ -47,9 +47,9 @@ import {
 import { join } from "node:path";
 import { parseDocument } from "yaml";
 import { removeHookCopies } from "../../platform/hooks-composer/script-copy.js";
+import { hostFolder } from "../../utils/host-folder.js";
 import { atomicWriteFileSync } from "../../utils/safe-write.js";
 import { isRecord } from "../../utils/type-guards.js";
-import { minimaxHome } from "./auth.js";
 
 /** Profile config file inside the mcode data directory. */
 export const MINIMAX_CONFIG_FILE = "config.yaml";
@@ -220,7 +220,7 @@ function loadConfig(path: string): LoadedConfig | null {
  */
 export function installMiniMaxStatusline(
   sourceDir: string,
-  dataDir: string = minimaxHome(),
+  dataDir: string = hostFolder("minimax").install,
 ): MiniMaxStatuslineResult {
   const configPath = join(dataDir, MINIMAX_CONFIG_FILE);
   if (!existsSync(dataDir)) {
@@ -312,7 +312,7 @@ export function installMiniMaxStatusline(
  * stay. `home` is injectable for tests.
  */
 export function removeInstalledMiniMaxStatusline(
-  dataDir: string = minimaxHome(),
+  dataDir: string = hostFolder("minimax").install,
 ): MiniMaxStatuslineResult {
   const configPath = join(dataDir, MINIMAX_CONFIG_FILE);
   // The HUD scripts are oma's whatever the config says now.

@@ -21,6 +21,8 @@ description: 将 oh-my-agent 安装到 OMA 全局主目录（`~/.oma/`），而�
 
 两种模式可以共存。`oma doctor` 会报告两种安装，并标记它们之间的漂移。
 
+供应商配置写入工具自身读取的目录。当 `CLAUDE_CONFIG_DIR` 或 `CODEX_HOME` 指向其他目录时，oma 会把技能、智能体、钩子、规则和设置写到那里，而不是 `~/.claude/` 或 `~/.codex/`。`COPILOT_HOME`、`GROK_HOME`、`HERMES_HOME`、`KIMI_CODE_HOME`、`KIRO_HOME`、`MINIMAX_DATA_DIR`、`PI_CODING_AGENT_DIR`、`QODER_CONFIG_DIR`、`QWEN_HOME` 以及 `XDG_CONFIG_HOME`（OpenCode 和 Kilo）也是如此。空值视为未设置。有一个例外。有些程序会为每个账户准备一个镜像默认目录的目录，其中的 `skills` 是指向默认目录的链接。这时 oma 写入默认目录，因为这样对所有账户都有效。以后更改变量时，另一个目录中的安装会保留；`oma uninstall --global` 会从所有目录中移除 oma。
+
 全局安装成功后，验证用户根目录下的文件和解析后的配置：
 
 ```bash
@@ -142,9 +144,9 @@ oma uninstall [--dry-run]
 OMA_HOME=/tmp/oma-test oma install --global
 ```
 
-`OMA_HOME` 是全局存储根目录，不是项目安装目标。使用上面的值时，全局定义位于 `/tmp/oma-test/.agents/`；项目安装和链接仍使用 `<cwd>/.agents/`。供应商原生设置和身份验证保留在 `OMA_HOME` 之外。全局 OpenCode 集成文件写入实际 HOME 目录下的 `~/.config/opencode/`。
+`OMA_HOME` 是全局存储根目录，不是项目安装目标。使用上面的值时，全局定义位于 `/tmp/oma-test/.agents/`；项目安装和链接仍使用 `<cwd>/.agents/`。供应商原生设置和身份验证保留在 `OMA_HOME` 之外。全局 OpenCode 集成文件写入实际 HOME 目录下的 `~/.config/opencode/`；设置了 `XDG_CONFIG_HOME` 时，则写入 `$XDG_CONFIG_HOME/opencode/`。
 
-`OMA_STATE_HOME` 是配置档/L1/项目运行时存储的显式例外：它必须是绝对路径，并包含 `u/`。未设置时，配置档跟随 `OMA_HOME`。`XDG_CONFIG_HOME` 不再迁移 OMA 状态，也不会改变 OMA 的 OpenCode 输出路径。OS Keychain 密钥、AgentMemory/Honcho 数据和托管工具链缓存仍归各自现有的所有者管理。
+`OMA_STATE_HOME` 是配置档/L1/项目运行时存储的显式例外：它必须是绝对路径，并包含 `u/`。未设置时，配置档跟随 `OMA_HOME`。`XDG_CONFIG_HOME` 不再迁移 OMA 状态。OS Keychain 密钥、AgentMemory/Honcho 数据和托管工具链缓存仍归各自现有的所有者管理。
 
 ## 全局存储布局 {#global-storage-layout}
 

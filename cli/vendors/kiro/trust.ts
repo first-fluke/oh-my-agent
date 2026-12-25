@@ -34,8 +34,9 @@ import {
   statSync,
 } from "node:fs";
 import { homedir } from "node:os";
-import { isAbsolute, join, relative, resolve } from "node:path";
+import { join } from "node:path";
 import { isMap, parseDocument } from "yaml";
+import { hostFolder } from "../../utils/host-folder.js";
 import { parseJsonForMerge } from "../../utils/merge-read.js";
 import { safeWriteFile } from "../../utils/safe-write.js";
 
@@ -43,24 +44,6 @@ export interface KiroTrustResult {
   changed: boolean;
   alreadyTrusted: boolean;
   reason?: string;
-}
-
-/** Kiro's home directory, resolved like the CLI does. */
-export function kiroHome(
-  env: NodeJS.ProcessEnv = process.env,
-  home: string = homedir(),
-): string {
-  const fallback = join(home, ".kiro");
-  const custom = env.KIRO_HOME?.trim();
-  if (!custom || !isAbsolute(custom)) return fallback;
-  const dir = resolve(custom);
-  if (dir === resolve("/")) return fallback;
-  const rel = relative(dir, resolve(home));
-  // KIRO_HOME at or above HOME is ignored.
-  if (rel === "" || (!rel.startsWith("..") && !isAbsolute(rel))) {
-    return fallback;
-  }
-  return dir;
 }
 
 /** Kiro's workspace identity for a POSIX folder. */
@@ -149,5 +132,5 @@ export function trustKiroWorkspace(
 
 /** Pre-accept Kiro workspace trust for a project install. */
 export function ensureKiroWorkspaceTrust(projectRoot: string): KiroTrustResult {
-  return trustKiroWorkspace(kiroHome(), projectRoot);
+  return trustKiroWorkspace(hostFolder("kiro").read, projectRoot);
 }

@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
 import { shellQuote } from "../../platform/hooks-composer/hook-command.js";
 import { safeGetInstallMode } from "../../platform/install-context.js";
+import { hostPath } from "../../utils/host-folder.js";
 import { readJsonMergeBaseOrWarn } from "../../utils/merge-read.js";
 import { safeWriteJson } from "../../utils/safe-write.js";
 import { isRecord } from "../../utils/type-guards.js";
@@ -85,9 +85,14 @@ function writeJson(path: string, data: JsonRecord): void {
   safeWriteJson(path, data);
 }
 
+/** A file of Kiro in the project `cwd`, or in Kiro's own folder below HOME. */
+export function kiroPath(cwd: string, path: string): string {
+  return hostPath(cwd, path, safeGetInstallMode() === "global");
+}
+
 function kiroOmaHooksAgent(cwd: string) {
   if (safeGetInstallMode() !== "global") return OMA_KIRO_HOOKS_AGENT;
-  const wrapper = shellQuote(join(cwd, ".kiro", "hooks", "oma-hook.sh"));
+  const wrapper = shellQuote(kiroPath(cwd, ".kiro/hooks/oma-hook.sh"));
   return {
     ...OMA_KIRO_HOOKS_AGENT,
     hooks: Object.fromEntries(
@@ -95,7 +100,10 @@ function kiroOmaHooksAgent(cwd: string) {
         event,
         entries.map((entry) => ({
           ...entry,
-          command: entry.command.replace(".kiro/hooks/oma-hook.sh", wrapper),
+          command: entry.command.replace(
+            ".kiro/hooks/oma-hook.sh",
+            () => wrapper,
+          ),
         })),
       ]),
     ),
@@ -103,8 +111,7 @@ function kiroOmaHooksAgent(cwd: string) {
 }
 
 export function needsKiroOmaHooksAgentUpdate(cwd: string): boolean {
-  const agentPath = join(cwd, KIRO_PROJECT_OMA_HOOKS_AGENT_PATH);
-  const agent = readJson(agentPath);
+  const agent = readJson(kiroPath(cwd, KIRO_PROJECT_OMA_HOOKS_AGENT_PATH));
   return (
     JSON.stringify(agent.hooks) !== JSON.stringify(kiroOmaHooksAgent(cwd).hooks)
   );
@@ -116,12 +123,14 @@ export function needsKiroOmaHooksAgentUpdate(cwd: string): boolean {
  * `kiro-cli chat` runs the OMA prompt/boundary/injection chain.
  */
 export function applyKiroOmaHooksAgent(cwd: string): void {
-  const agentPath = join(cwd, KIRO_PROJECT_OMA_HOOKS_AGENT_PATH);
   if (needsKiroOmaHooksAgentUpdate(cwd)) {
-    writeJson(agentPath, kiroOmaHooksAgent(cwd));
+    writeJson(
+      kiroPath(cwd, KIRO_PROJECT_OMA_HOOKS_AGENT_PATH),
+      kiroOmaHooksAgent(cwd),
+    );
   }
 
-  const settingsPath = join(cwd, KIRO_PROJECT_SETTINGS_PATH);
+  const settingsPath = kiroPath(cwd, KIRO_PROJECT_SETTINGS_PATH);
   const settings = readJsonMergeBaseOrWarn(settingsPath);
   if (!settings) return;
   let changed = false;

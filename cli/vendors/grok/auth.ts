@@ -1,14 +1,12 @@
-import { homedir } from "node:os";
 import { join } from "node:path";
+import { hostFolder } from "../../utils/host-folder.js";
 import { safeReadJson } from "../../utils/safe-json.js";
 import { isRecord } from "../../utils/type-guards.js";
-
-const AUTH_PATH = join(homedir(), ".grok", "auth.json");
 
 /**
  * Checks whether the user is authenticated for Grok.
  *
- * Grok stores credentials in `~/.grok/auth.json`.
+ * Grok stores credentials in `auth.json` in its user folder.
  * It also supports the `XAI_API_KEY` environment variable for headless/CI use.
  */
 export function isGrokAuthenticated(
@@ -21,7 +19,9 @@ export function isGrokAuthenticated(
 
   // auth.json structure is an object where keys are issuer::client_id
   // and values contain at minimum: key (access token) or refresh_token
-  const data = safeReadJson(AUTH_PATH);
+  const data = safeReadJson(
+    join(hostFolder("grok", { env }).read, "auth.json"),
+  );
   if (!isRecord(data)) {
     return false;
   }

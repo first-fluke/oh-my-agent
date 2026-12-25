@@ -1,9 +1,10 @@
 /**
  * Doctor check — oma-hook.sh binary resolvability (design 019 §T1-d).
  *
- * For each hook-model vendor, if `<projectDir>/<hookDir>/oma-hook.sh` is
- * present the check verifies that the oma binary is resolvable the same
- * way the wrapper does at runtime (any source is enough):
+ * For each hook-model vendor, if `<hookDir>/oma-hook.sh` is present in the
+ * project, or in the user folder that the host reads for a global install, the
+ * check verifies that the oma binary is resolvable the same way the wrapper
+ * does at runtime (any source is enough):
  *
  *   1. `$OMA_BIN`, when set to an executable
  *   2. `oma` on the current PATH
@@ -22,7 +23,9 @@
 import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { safeGetInstallMode } from "../../platform/install-context.js";
 import { findExecutable } from "../../utils/find-executable.js";
+import { hostPath, readFolders } from "../../utils/host-folder.js";
 import { VARIANT_ROUTES } from "../hook/dispatch.js";
 
 // ---------------------------------------------------------------------------
@@ -36,6 +39,13 @@ const PROJECT_HOOK_DIRS: Array<{ vendor: string; hookDir: string }> =
   Object.values(VARIANT_ROUTES)
     .filter((v) => v.vendor !== "antigravity")
     .map(({ vendor, hookDir }) => ({ vendor, hookDir }));
+
+/** The folder of a global install, for the hosts whose variant names another. */
+const USER_HOOK_DIRS: Record<string, string> = {
+  copilot: ".copilot/hooks",
+  kimi: ".kimi-code/hooks",
+  minimax: ".minimax",
+};
 
 /** Filename written by generateOmaHookWrapper / installHooksFromVariant. */
 const OMA_HOOK_WRAPPER_FILENAME = "oma-hook.sh";
@@ -136,25 +146,22 @@ function checkWrapper(
 /**
  * Collect oma-hook.sh resolvability checks for all hook-model vendors.
  *
- * @param projectDir - The project root (process.cwd() in normal usage).
+ * @param nativeRoot - The project root, or HOME for a global install.
  * @param env - Process environment; defaults to `process.env`.
  *   Override in tests to control PATH and env vars.
  */
 export function collectHookWrapperChecks(
-  projectDir: string,
+  nativeRoot: string,
   env: NodeJS.ProcessEnv = process.env,
   platform: NodeJS.Platform = process.platform,
 ): HookWrapperCheck[] {
-  const checks: HookWrapperCheck[] = [];
-
-  for (const { vendor, hookDir } of PROJECT_HOOK_DIRS) {
+  const global = safeGetInstallMode() === "global";
+  return PROJECT_HOOK_DIRS.map(({ vendor, hookDir }) => {
+    const dir = (global ? USER_HOOK_DIRS[vendor] : undefined) ?? hookDir;
     const wrapperPath = join(
-      projectDir,
-      ...hookDir.split("/"),
+      hostPath(nativeRoot, dir, global, readFolders()),
       OMA_HOOK_WRAPPER_FILENAME,
     );
-    checks.push(checkWrapper(vendor, wrapperPath, env, platform));
-  }
-
-  return checks;
+    return checkWrapper(vendor, wrapperPath, env, platform);
+  });
 }

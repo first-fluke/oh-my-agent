@@ -33,7 +33,8 @@ const EDITING_TOOLS = ["Write", "Edit", "NotebookEdit", "Agent"];
  */
 function deniesEditing(projectDir: string, agentType: string): boolean {
   if (!/^[\w-]+$/.test(agentType)) return false;
-  const userDir = process.env.CLAUDE_CONFIG_DIR || join(homedir(), ".claude");
+  const userDir =
+    process.env.CLAUDE_CONFIG_DIR?.trim() || join(homedir(), ".claude");
   for (const dir of [join(projectDir, ".claude"), userDir]) {
     const path = join(dir, "agents", `${agentType}.md`);
     if (!existsSync(path)) continue;

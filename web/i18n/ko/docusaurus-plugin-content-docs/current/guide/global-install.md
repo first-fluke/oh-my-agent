@@ -21,6 +21,8 @@ description: 프로젝트별 설치 대신 OMA 글로벌 홈(~/.oma/)에 oh-my-a
 
 두 방식은 공존할 수 있습니다. `oma doctor`는 두 설치가 모두 존재하면 함께 보고하며, 둘 사이의 드리프트가 있을 경우 이를 표시합니다.
 
+벤더 설정은 도구가 직접 읽는 디렉토리에 기록됩니다. `CLAUDE_CONFIG_DIR`이나 `CODEX_HOME`이 다른 디렉토리를 가리키면, oma는 스킬, 에이전트, 훅, 규칙, 설정을 `~/.claude/`나 `~/.codex/` 대신 그 디렉토리에 기록합니다. `COPILOT_HOME`, `GROK_HOME`, `HERMES_HOME`, `KIMI_CODE_HOME`, `KIRO_HOME`, `MINIMAX_DATA_DIR`, `PI_CODING_AGENT_DIR`, `QODER_CONFIG_DIR`, `QWEN_HOME`, `XDG_CONFIG_HOME`(OpenCode와 Kilo)도 마찬가지입니다. 빈 값은 설정하지 않은 것으로 봅니다. 예외가 하나 있습니다. 어떤 프로그램은 계정마다 기본 디렉토리를 그대로 비추는 디렉토리를 만들어 주는데, 그 안의 `skills`는 기본 디렉토리로 이어지는 링크입니다. 이때 oma는 기본 디렉토리에 기록합니다. 그래야 모든 계정에 적용되기 때문입니다. 나중에 변수를 바꿔도 다른 디렉토리에 있는 설치는 그대로 남고, `oma uninstall --global`은 모든 디렉토리에서 oma를 제거합니다.
+
 글로벌 설치가 성공하면 사용자 기준 파일과 해석된 프로필을 확인합니다.
 
 ```bash
@@ -142,9 +144,9 @@ OMA가 소유한 글로벌 데이터를 다른 위치로 옮기려면 `OMA_HOME`
 OMA_HOME=/tmp/oma-test oma install --global
 ```
 
-`OMA_HOME`은 글로벌 저장소 루트이며 프로젝트 설치 대상이 아닙니다. 위 값을 사용하면 글로벌 정의는 `/tmp/oma-test/.agents/`에 위치하고, 프로젝트 설치와 링크는 계속 `<cwd>/.agents/`를 사용합니다. 벤더 네이티브 설정과 인증 정보는 `OMA_HOME` 밖에 남습니다. 글로벌 OpenCode 통합 파일은 실제 HOME 디렉토리 아래의 `~/.config/opencode/`에 기록됩니다.
+`OMA_HOME`은 글로벌 저장소 루트이며 프로젝트 설치 대상이 아닙니다. 위 값을 사용하면 글로벌 정의는 `/tmp/oma-test/.agents/`에 위치하고, 프로젝트 설치와 링크는 계속 `<cwd>/.agents/`를 사용합니다. 벤더 네이티브 설정과 인증 정보는 `OMA_HOME` 밖에 남습니다. 글로벌 OpenCode 통합 파일은 실제 HOME 디렉토리 아래의 `~/.config/opencode/`에 기록되며, `XDG_CONFIG_HOME`이 설정되어 있으면 `$XDG_CONFIG_HOME/opencode/`에 기록됩니다.
 
-`OMA_STATE_HOME`은 프로필/L1/프로젝트 런타임 저장소에 대한 명시적인 예외입니다. 절대 경로여야 하며 `u/`를 포함합니다. 설정하지 않으면 프로필은 `OMA_HOME`을 따릅니다. `XDG_CONFIG_HOME`은 더 이상 OMA 상태의 위치를 바꾸지 않으며 OMA의 OpenCode 출력 경로도 바꾸지 않습니다. OS 키체인 비밀값, AgentMemory/Honcho 데이터, 관리형 툴체인 캐시는 기존 소유자 위치에 그대로 남습니다.
+`OMA_STATE_HOME`은 프로필/L1/프로젝트 런타임 저장소에 대한 명시적인 예외입니다. 절대 경로여야 하며 `u/`를 포함합니다. 설정하지 않으면 프로필은 `OMA_HOME`을 따릅니다. `XDG_CONFIG_HOME`은 더 이상 OMA 상태의 위치를 바꾸지 않습니다. OS 키체인 비밀값, AgentMemory/Honcho 데이터, 관리형 툴체인 캐시는 기존 소유자 위치에 그대로 남습니다.
 
 ## 글로벌 저장소 구조
 
