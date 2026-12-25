@@ -1,0 +1,105 @@
+=== package.json
+{ "name": "shop" }
+=== tsconfig.json
+{
+  "compilerOptions": {
+    "strict": true, "module": "esnext", "moduleResolution": "bundler", "target": "es2022", "types": [], "noEmit": true
+  }
+}
+=== src/cart.ts
+export interface Cart { total: number; } // is:Cart/total
+export const cart: Cart = { total: 1 }; // use:Cart/total is:cart
+export const sums = [1]; // is:sums
+export interface Row { sumOfAll: number; } // is:Row/sumOfAll
+=== src/Attributes.vue
+<script setup lang="ts">
+import { cart, sums } from "./cart"; // open:cart open:sums
+const label = "the total", other = 'the sums';
+</script>
+<template>
+  <b :title="cart.total">the total</b> <!-- open:Cart/total open:cart -->
+  <b :title='cart.total' /> <!-- open:Cart/total open:cart -->
+  <b :title = "cart.total" /> <!-- open:Cart/total open:cart -->
+  <b v-bind:title="cart.total" /> <!-- open:Cart/total open:cart -->
+  <b v-if="cart.total" /> <!-- open:Cart/total open:cart -->
+  <b v-html="cart.total" /> <!-- open:Cart/total open:cart -->
+  <input v-model="cart.total" /> <!-- open:Cart/total open:cart -->
+  <b v-for="sum in sums" /> <!-- open:sums -->
+  <b v-for="{ total } in [cart]" /> <!-- open:Cart/total open:cart -->
+  <b :title="'one of ' + cart.total" /> <!-- open:Cart/total open:cart -->
+  <b :title="
+    cart.total" /> <!-- open:Cart/total open:cart -->
+  <b :title="`${cart.total}`" /> <!-- open:Cart/total open:cart -->
+  <b :title="cart['total']" /> <!-- open:Cart/total open:cart -->
+  <b @click="cart.total" /> <!-- open:Cart/total open:cart -->
+  <b @click="cart.total++" /> <!-- open:Cart/total open:cart -->
+  <b #default="{ total }" /> <!-- open:Cart/total -->
+  <Row :total="1" /> <!-- open:Cart/total -->
+  <Row :total /> <!-- open:Cart/total -->
+  <b>{{ cart.total }}</b> <!-- open:Cart/total open:cart -->
+  <b title="the total" :title="say('the total')">the total of all sums</b>
+</template>
+<style>
+.a { width: v-bind(cart.total); } /* open:Cart/total open:cart */
+.b { width: v-bind("cart.total"); } /* open:Cart/total open:cart */
+.c { width: v-bind('cart.total'); } /* open:Cart/total open:cart */
+</style>
+=== src/Template.vue
+<script setup lang="ts">
+import { cart } from "./cart"; // open:cart
+</script>
+<template lang="pug">
+b(:title="cart.total" title="the total") // open:Cart/total open:cart
+b(title="one", :title="cart.total") // open:Cart/total open:cart
+</template>
+=== src/One.vue
+<script setup lang="ts">
+import { cart } from "./cart"; // open:cart
+</script>
+<template><b :title="cart.total" /> <!-- open:Cart/total open:cart --></template>
+=== src/Row.vue
+<script setup lang="ts">
+import type { Row } from "./cart";
+defineProps<Row>();
+</script>
+=== src/Rows.vue
+<script setup lang="ts">
+import Row from "./Row.vue";
+</script>
+<template>
+  <Row :sum-of-all="1" class="sum-of-all" /> <!-- open:Row/sumOfAll -->
+  <Row v-model:sum-of-all="one" /> <!-- open:Row/sumOfAll -->
+  <b class="sum-of-all">sum-of-all</b>
+</template>
+=== src/Page.svelte
+<script lang="ts">
+import { cart, sums } from "./cart"; // open:cart open:sums
+</script>
+<b title={cart.total} /> <!-- open:Cart/total open:cart -->
+<b title="{cart.total}" /> <!-- open:Cart/total open:cart -->
+<b title="one of {cart.total}" /> <!-- open:Cart/total open:cart -->
+{#if cart.total}the total{/if} <!-- open:Cart/total open:cart -->
+{#each sums as sum}{sum}{/each} <!-- open:sums -->
+<input bind:value={cart.total} /> <!-- open:Cart/total open:cart -->
+<b>{$cart.total}</b> <!-- open:Cart/total open:cart -->
+<b>{$sums}</b> <!-- open:sums -->
+<b title="the total">the total</b>
+=== src/Page.astro
+---
+import { cart } from "./cart"; // open:cart
+---
+<b title={cart.total} /> <!-- open:Cart/total open:cart -->
+<b title=`${cart.total}` /> <!-- open:Cart/total open:cart -->
+<b set:html={cart.total} /> <!-- open:Cart/total open:cart -->
+{[1].map(() => <b title={cart.total}>the total</b>)} <!-- open:Cart/total open:cart -->
+<style define:vars={{ width: cart.total }}>b { width: var(--width); }</style> <!-- open:Cart/total open:cart -->
+<style>.total { color: red; }</style>
+<b title="the total">the total</b>
+=== src/page.mdx
+import { cart } from "./cart" {/* open:cart */}
+
+export const sum = cart.total {/* open:Cart/total open:cart */}
+
+The total is {cart.total}. {/* open:Cart/total open:cart */}
+
+<b title={cart.total}>the total</b> {/* open:Cart/total open:cart */}

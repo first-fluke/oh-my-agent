@@ -518,6 +518,13 @@ fn references_to_what_is_added_to_a_package() {
     check(include_str!("../traps/not-installed.txt"), false);
 }
 
+/// Only the compiler of a framework understands its files, so each name that is code there is open. Much of it stands
+/// in quotation marks, like texts for people.
+#[test]
+fn references_in_files_of_frameworks() {
+    check(include_str!("../traps/frameworks.txt"), false);
+}
+
 /// Of two types that are alike the compiler keeps the one from the file that it has read first.
 #[test]
 fn references_to_members_of_types_that_are_alike() {
