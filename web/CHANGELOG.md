@@ -1,5 +1,12 @@
 # Changelog
 
+## [20.3.0](https://github.com/first-fluke/oh-my-agent/compare/web-v20.2.0...web-v20.3.0) (2026-12-25)
+
+
+### Features
+
+* **workflows:** move workflow sources into .agents/skills ([#1544](https://github.com/first-fluke/oh-my-agent/issues/1544)) ([4c896b6](https://github.com/first-fluke/oh-my-agent/commit/4c896b61dbcd4477f66fffa92c18c817901afc6d))
+
 ## [20.2.0](https://github.com/first-fluke/oh-my-agent/compare/web-v20.1.0...web-v20.2.0) (2026-12-25)
 
 
