@@ -1000,6 +1000,32 @@ class Late(Between):
     def run(self):
         self.cart.total  # use:Cart/total use:Other/total
 
+class Maybe(Between):
+    def __init__(self, flag: bool):
+        super().__init__()
+        if flag:
+            self.cart = shop.Other()
+
+    def run(self):
+        self.cart.total  # use:Cart/total use:Other/total
+
+class Deferred(Between):
+    def __init__(self):
+        super().__init__()
+        def reset():
+            self.cart = shop.Other()
+
+    def run(self):
+        self.cart.total  # use:Cart/total
+
+class Nested(Between):
+    class Inner:
+        def __init__(self):
+            self.cart = shop.Other()
+
+    def run(self):
+        self.cart.total  # use:Cart/total
+
 class Alone:
     def run(self, cart: shop.Cart):
         return cart.total  # use:Cart/total
@@ -1178,8 +1204,8 @@ class Cart(Base, Mixed):
     def total(self):
         return super().total + super(Cart, self).total  # use:Base/total
 
-    def more(self):
-        return super().size, super().kept  # use:Base/size use:Base/kept
+    def more(self, obj):
+        return super().size, super().kept, obj.super().size  # use:Base/size use:Base/kept open:Base/size
 
 class Other(Mixed, base.Base):
     def more(self):
@@ -1439,6 +1465,10 @@ class Order(Cart):
 
 partial(Cart, total=1, size=2)  # open:total open:Cart/size
 partial(Order, total=1)  # open:total
+
+def variadic(*total, **size): ...
+
+partial(variadic, total=1, size=2)  # open:total open:Cart/total open:Cart/size
 ",
     )]);
 }

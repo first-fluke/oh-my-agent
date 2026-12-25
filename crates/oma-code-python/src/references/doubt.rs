@@ -179,7 +179,9 @@ impl Search<'_> {
             return Ok(None);
         }
         let mut all = tokens.with_parameter(&self.asked.name);
-        let parameter = all.find(|(name, _)| Some(*name) == function);
+        let parameter = all.find(|(name, at)| {
+            Some(*name) == function && !matches!(tokens.before(*at), "*" | "**")
+        });
         Ok(parameter.map(|(_, at)| Spot::new(&spot.path, tokens.range(at).start)))
     }
 

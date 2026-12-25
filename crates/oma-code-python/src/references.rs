@@ -286,7 +286,9 @@ impl Search<'_> {
     /// this parameter, or to what the test makes of it.
     fn test_from(&self, parameter: &Spot) -> Result<Option<Range<Spot>>, Refusal> {
         let tokens = self.files.tokens(&parameter.path)?;
-        let token = tokens.at(parameter.offset).unwrap_or_default();
+        let Some(token) = tokens.at(parameter.offset) else {
+            return Ok(None);
+        };
         if self.asked.fixture.is_none() || tokens.role_of(token) != Role::Parameter {
             return Ok(None);
         }
@@ -402,11 +404,16 @@ impl Search<'_> {
         let (untyped, others): (Vec<_>, Vec<_>) = left.partition(|left| left.why == Why::Untyped);
         let spots = untyped.iter().map(|left| left.mention.spot.clone());
         let spots: Vec<_> = spots.collect();
-        if spots.is_empty() || !decorators::reveal(ty, self.files, &spots)? {
+        if spots.is_empty() {
             return Ok(untyped.into_iter().chain(others).collect());
         }
+        let Some(before) = decorators::reveal(ty, self.files, &spots)? else {
+            return Ok(untyped.into_iter().chain(others).collect());
+        };
         let mentions: Vec<_> = untyped.into_iter().map(|left| left.mention).collect();
-        let (still, texts) = self.explain(ty, &mentions, true)?;
+        let explained = self.explain(ty, &mentions, true);
+        decorators::restore(ty, before)?;
+        let (still, texts) = explained?;
         Ok(still.into_iter().chain(texts).chain(others).collect())
     }
 

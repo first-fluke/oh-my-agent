@@ -256,8 +256,12 @@ pub fn is_name(name: &str) -> bool {
 
 /// The path of a file or folder from another folder that it lies in.
 fn below<'p>(folder: &ProjectPath, path: &'p ProjectPath) -> Option<&'p str> {
-    let below = path.as_str().strip_prefix(folder.as_str())?;
-    Some(below.trim_start_matches('/'))
+    if folder.is_root() {
+        return Some(path.as_str());
+    }
+    path.as_str()
+        .strip_prefix(folder.as_str())?
+        .strip_prefix('/')
 }
 
 /// The module or package of a folder in which a file lies, or the file itself.
@@ -924,15 +928,23 @@ impl<'f> Around<'f> {
         let mut taken = Taken::default();
         let folders = &self.files.folders;
         let listed = folders.listed(folder.as_str());
-        let files = self.files.all().unwrap_or_default().into_iter();
+        let Ok(files) = self.files.all() else {
+            taken.is_begin = true;
+            return taken;
+        };
         let files = files
+            .into_iter()
             .filter(|file| file.is_within(folder) && Language::of(file) == Some(Language::Python));
         for file in files {
             let Ok(tokens) = self.files.imports(&file) else {
                 taken.is_begin = true;
                 continue;
             };
-            let above = || iter::successors(Some(file.folder()), |folder| Some(folder.folder()));
+            let above = || {
+                iter::successors(Some(file.folder()), |folder| {
+                    (!folder.is_root()).then(|| folder.folder())
+                })
+            };
             let is_plain =
                 |folder: &ProjectPath| folders.module(folder, &[]) != Some(Module::Package);
             taken.is_begin |=
@@ -1964,6 +1976,30 @@ mod tests {
                 ("lib/shop/warnings.py", "one = 1\n", None),
             ],
         );
+    }
+
+    /// A root with an `__init__.py` and a test must not loop while looking for a plain folder above it, and a folder
+    /// prefix must not match a sibling folder whose name starts with it.
+    #[test]
+    fn a_test_when_the_root_is_a_package() {
+        check(
+            Step::Hidden,
+            &[],
+            &[
+                ("__init__.py", "", None),
+                ("typing.py", "Any = 1\n", None),
+                (
+                    "test_a.py",
+                    "from typing import Any\nfrom ..... import x\n",
+                    Some("`typing` can be a module of Python or typing.py here"),
+                ),
+            ],
+        );
+        let shop = ProjectPath::new("shop").unwrap();
+        let sibling = ProjectPath::new("shop_extra/a.py").unwrap();
+        let inside = ProjectPath::new("shop/a.py").unwrap();
+        assert_eq!(below(&shop, &sibling), None);
+        assert_eq!(below(&shop, &inside), Some("a.py"));
     }
 
     /// The folder `tests` is no package here, and has a folder with the name of the package that is tested.

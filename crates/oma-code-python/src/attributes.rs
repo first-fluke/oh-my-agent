@@ -13,8 +13,8 @@ use crate::ty::{Spot, Target, Ty};
 /// Classes with all that are above them, in the order in which Python looks for a member.
 type Lines = BTreeMap<Spot, Vec<Spot>>;
 
-/// Attributes and methods by their names, with places.
-type Setting = HashMap<(String, String), Vec<usize>>;
+/// Attributes and methods by their names, with whether the method always sets them and the places of the `=`.
+type Setting = HashMap<(String, String), (bool, Vec<usize>)>;
 
 /// Where the members at these places lead in a class that has `self.cart = Order()` while one above it has
 /// `self.cart = Cart()` in a method with the same name. `ty` takes such an attribute for either of both, and only for a
@@ -51,19 +51,35 @@ pub fn by_own(
         let (mut names, mut twice) = (HashSet::new(), HashSet::new());
         let mut texts = BTreeMap::new();
         for class in line(ty, files, &class, &mut lines)? {
-            for ((name, method), signs) in set(files, &class, except)? {
-                if names.insert((name.clone(), method)) {
+            for ((name, method), (always, signs)) in set(files, &class, except)? {
+                let key = (name.clone(), method);
+                if !names.contains(&key) {
+                    if always {
+                        names.insert(key);
+                    }
                     continue;
                 }
                 let known = ty.text(&class.path)?;
-                let text = texts.entry(class.path.clone());
-                let text = text.or_insert_with(|| known.as_str().to_owned());
+                let mut changed = false;
                 for sign in signs {
-                    if text[sign..].starts_with("= ") {
-                        text.replace_range(sign..sign + 2, "==");
+                    let span = if known.as_str().get(sign..sign + 2) == Some("= ") {
+                        Some(sign..sign + 2)
+                    } else if sign > 0 && known.as_str().get(sign - 1..sign + 1) == Some(" =") {
+                        Some(sign - 1..sign + 1)
+                    } else {
+                        None
+                    };
+                    if let Some(span) = span {
+                        let text = texts
+                            .entry(class.path.clone())
+                            .or_insert_with(|| known.as_str().to_owned());
+                        text.replace_range(span, "==");
+                        changed = true;
                     }
                 }
-                twice.insert(name);
+                if changed {
+                    twice.insert(name);
+                }
             }
         }
         let is_twice = |name: usize| twice.contains(tokens.text(name));
@@ -91,20 +107,26 @@ pub fn by_own(
     Ok(all)
 }
 
-/// The attributes that the methods of a class set, each with the name of the method and the places of the `=` behind it.
+/// The attributes that the methods of a class set, each with the name of the method, whether it always runs in that
+/// method, and the places of the `=` behind it.
 fn set(files: &Files, class: &Spot, except: &str) -> Result<Setting, Refusal> {
     let tokens = files.tokens(&class.path)?;
     let mut all = Setting::new();
-    let class = tokens.at(class.offset).into_iter();
-    for name in class.flat_map(|class| tokens.of_self(class)) {
+    let Some(class) = tokens.at(class.offset) else {
+        return Ok(all);
+    };
+    for name in tokens.of_self(class) {
         let is_set = tokens.before(name - 2).is_empty() && tokens.is(name + 1, "=");
         if is_set
             && !tokens.is(name, except)
-            && let Some((_, method)) = tokens.method_around(name)
+            && let Some((owner, method)) = tokens.method_around(name)
+            && owner == class
         {
+            let always = tokens.above(name).next() == Some(method);
             let method = method + usize::from(tokens.is(method, "async")) + 1;
             let names = [name, method].map(|name| tokens.text(name).to_owned());
-            let signs = all.entry(names.into()).or_default();
+            let (is_always, signs) = all.entry(names.into()).or_default();
+            *is_always |= always;
             signs.push(tokens.range(name + 1).start);
         }
     }

@@ -199,8 +199,12 @@ fn in_decorated(
         }
     }
     let spots = some(spots, &numbers);
-    if !spots.is_empty() && decorators::reveal(ty, files, &spots)? {
-        for (number, led) in numbers.into_iter().zip(led(ty, files, spots)?) {
+    if !spots.is_empty()
+        && let Some(before) = decorators::reveal(ty, files, &spots)?
+    {
+        let found = led(ty, files, spots);
+        decorators::restore(ty, before)?;
+        for (number, led) in numbers.into_iter().zip(found?) {
             answers[number] = led;
         }
     }
@@ -755,6 +759,37 @@ mod tests {
         assert_eq!(
             all_known(&project, &places),
             ["shop.py:5:5", "shop.py:5:5", "shop.py:13:9", "shop.py:7:7"]
+        );
+    }
+
+    /// A spot inside a decorator argument is not erased when decorators are revealed, and incomplete `class` / `with`
+    /// statements do not panic.
+    #[test]
+    fn incomplete_syntax_and_spots_inside_decorators() {
+        let project = Project::new(&[
+            (
+                "shop.py",
+                "from contextlib import contextmanager\nfrom functools import cached_property, lru_cache\n\n\
+                 class Cart:\n    total = 1\n\n\
+                 class Shop:\n    @cached_property\n    def cart(self):\n        return Cart()\n\n    @contextmanager\n    \
+                 def held(self):\n        yield self.cart\n\n\
+                 @lru_cache(\n    maxsize=Shop().cart.total,\n)\ndef made():\n    return Cart()\n",
+            ),
+            (
+                "broken.py",
+                "from shop import Shop\n\nclass Base:\n    total = 1\n\n\
+                 class Cart(Base)\n    def run(self):\n        return super().total\n\n\
+                 with other(\"한글\")\nwith Shop().held() as cart:\n    cart.total\n",
+            ),
+        ]);
+        let found = all_known(&project, &[("shop.py", "Shop().cart.|total")]);
+        assert_eq!(found, ["shop.py:5:5"]);
+        let _ = declared(
+            &project,
+            &[
+                ("broken.py", "super().|total"),
+                ("broken.py", "cart.|total"),
+            ],
         );
     }
 

@@ -12,14 +12,17 @@ use crate::files::Files;
 use crate::tokens::{Import, Role, Tokens};
 use crate::ty::{Spot, Target, Ty};
 
+/// Texts that [`reveal`] changed in `ty`, to be given back to [`restore`].
+pub type Saved = BTreeMap<ProjectPath, Arc<SourceText>>;
+
 /// `ty` does not know what a function gives below `@cached_property`, `@cache` or `@contextmanager`, unless the function
 /// says it itself. Nor does it know a property whose setter says that it gives something. So `ty` gets the files in other
 /// words, in which every name stays where it is: without these decorators, except that a property stays one, without what
 /// setters give, and with `for cart in held() :` for `with held() as cart:` in the files of these places. After this it can
-/// say more about them, if this gives back `true`.
-pub fn reveal(ty: &mut Ty, files: &Files, spots: &[Spot]) -> Result<bool, Refusal> {
+/// say more about them, if this gives back `Some`.
+pub fn reveal(ty: &mut Ty, files: &Files, spots: &[Spot]) -> Result<Option<Saved>, Refusal> {
     if !is_hidden(ty, files, spots)? {
-        return Ok(false);
+        return Ok(None);
     }
     let words = [
         "cached_property",
@@ -36,10 +39,19 @@ pub fn reveal(ty: &mut Ty, files: &Files, spots: &[Spot]) -> Result<bool, Refusa
     let (mut managers, mut names) = (BTreeSet::new(), HashSet::new());
     for (path, _) in found {
         let tokens = files.tokens(&path)?;
-        let mut text = tokens.source().as_str().to_owned();
+        let known = ty.text(&path)?;
+        let mut text = known.as_str().to_owned();
         let functions = (1..tokens.len()).filter(|at| tokens.before(*at) == "def");
         let hiding = functions.flat_map(|name| hiding(&tokens, name).map(move |one| (name, one)));
         for (function, (decorator, all)) in hiding {
+            let all = written(&tokens, all);
+            // Do not erase a spot that is being asked about.
+            if spots
+                .iter()
+                .any(|spot| spot.path == path && all.contains(&spot.offset))
+            {
+                continue;
+            }
             let mut instead = "";
             if tokens.is(decorator, "cached_property") {
                 instead = "@property";
@@ -48,22 +60,23 @@ pub fn reveal(ty: &mut Ty, files: &Files, spots: &[Spot]) -> Result<bool, Refusa
                 managers.insert(Target::Inside(spot));
                 names.insert(tokens.text(function).to_owned());
             }
-            let all = written(&tokens, all);
-            let length = all.len();
-            text.replace_range(all, &format!("{instead:length$}"));
+            let replaced = blank(&tokens.source().as_str()[all.clone()], instead);
+            text.replace_range(all, &replaced);
         }
-        if text != tokens.source().as_str() {
+        if text != known.as_str() {
             texts.insert(path, text);
         }
     }
     if texts.is_empty() {
-        return Ok(false);
+        return Ok(None);
     }
     let (mut called, mut loops) = (Vec::new(), Vec::new());
     for path in spots.iter().map(|spot| &spot.path).collect::<BTreeSet<_>>() {
         let tokens = files.tokens(path)?;
-        let text = tokens.source().as_str();
-        texts.entry(path.clone()).or_insert_with(|| text.to_owned());
+        let known = ty.text(path)?;
+        texts
+            .entry(path.clone())
+            .or_insert_with(|| known.as_str().to_owned());
         let withs = (0..tokens.len()).filter_map(|at| With::new(&tokens, at));
         for with in withs.filter(|with| names.contains(tokens.text(with.called))) {
             // Names in it do not stay where they are.
@@ -74,7 +87,8 @@ pub fn reveal(ty: &mut Ty, files: &Files, spots: &[Spot]) -> Result<bool, Refusa
             }
         }
     }
-    write(ty, &texts)?;
+    let mut before = Saved::new();
+    write(ty, &texts, &mut before)?;
     let led = ty.definitions(&called)?.into_iter();
     for ((Spot { path, .. }, with), led) in called.iter().zip(loops).zip(led) {
         let led = led.unwrap_or_default();
@@ -85,17 +99,54 @@ pub fn reveal(ty: &mut Ty, files: &Files, spots: &[Spot]) -> Result<bool, Refusa
             text.replace_range(with.all, &with.as_loop);
         }
     }
-    write(ty, &texts)?;
-    Ok(true)
+    write(ty, &texts, &mut before)?;
+    Ok(Some(before))
 }
 
-fn write(ty: &mut Ty, texts: &BTreeMap<ProjectPath, String>) -> Result<(), Refusal> {
+/// Restores the texts that [`reveal`] changed in `ty`.
+pub fn restore(ty: &mut Ty, before: Saved) -> Result<(), Refusal> {
+    for (path, text) in before {
+        ty.write(&path, text)?;
+    }
+    Ok(())
+}
+
+fn write(
+    ty: &mut Ty,
+    texts: &BTreeMap<ProjectPath, String>,
+    before: &mut Saved,
+) -> Result<(), Refusal> {
     for (path, text) in texts {
-        if ty.text(path)?.as_str() != text {
+        let current = ty.text(path)?;
+        if current.as_str() != text {
+            before.entry(path.clone()).or_insert(current);
             ty.write(path, Arc::new(SourceText::new(text)))?;
         }
     }
     Ok(())
+}
+
+/// Replaces `original` with `instead` and spaces of the same byte length, keeping line endings in place.
+fn blank(original: &str, instead: &str) -> String {
+    let mut bytes: Vec<u8> = original
+        .bytes()
+        .map(|byte| {
+            if matches!(byte, b'\n' | b'\r') {
+                byte
+            } else {
+                b' '
+            }
+        })
+        .collect();
+    if !instead.is_empty()
+        && bytes.len() >= instead.len()
+        && !bytes[..instead.len()]
+            .iter()
+            .any(|byte| matches!(byte, b'\n' | b'\r'))
+    {
+        bytes[..instead.len()].copy_from_slice(instead.as_bytes());
+    }
+    String::from_utf8(bytes).expect("spaces and ascii")
 }
 
 /// How many variables in a row are followed to such a function.
@@ -121,6 +172,9 @@ fn is_hidden(ty: &mut Ty, files: &Files, spots: &[Spot]) -> Result<bool, Refusal
     let (mut seen, mut asked) = (BTreeSet::new(), BTreeSet::new());
     for _ in 0..STEPS {
         names.retain(|name: &Spot| asked.insert(name.clone()));
+        if names.is_empty() {
+            break;
+        }
         let led = ty.definitions(&Vec::from_iter(mem::take(&mut names)))?;
         for target in led.into_iter().flatten().flatten() {
             if !seen.insert(target.clone()) {
@@ -237,8 +291,9 @@ impl With {
         if !tokens.is(begin, "with") {
             return None;
         }
+        let statement = tokens.around(begin);
         let is_sign = |at: &usize| tokens.bracket(*at).is_none();
-        let mut signs = (begin + 1..tokens.len()).filter(is_sign);
+        let mut signs = (begin + 1..statement.end).filter(is_sign);
         let colon = signs.find(|at| tokens.is(*at, ":"))?;
         let signs = |sign| {
             let all = (begin + 1..colon).filter(is_sign);
@@ -328,15 +383,37 @@ mod tests {
             ("with held() as : ...", None),
             ("with held() as cart", None),
             ("with as cart:", None),
+            (
+                "with foo(\"한글\")\nwith held() as cart: ...",
+                Some("for cart in held()"),
+            ),
         ] {
             let tokens = Tokens::of(text);
-            let with = (0..tokens.len()).find_map(|at| With::new(&tokens, at));
-            let shown = with.map(|with| {
+            let withs: Vec<_> = (0..tokens.len())
+                .filter_map(|at| With::new(&tokens, at))
+                .collect();
+            // Statements never overlap.
+            assert!(withs.len() <= 1, "{text}");
+            let shown = withs.into_iter().next().map(|with| {
                 assert_eq!(tokens.text(with.called), "held");
                 assert_eq!(with.as_loop.len(), with.all.len());
                 with.as_loop.trim_end().to_owned()
             });
             assert_eq!(shown.as_deref(), as_loop, "{text}");
         }
+    }
+
+    #[test]
+    fn blank_preserves_newlines_and_length() {
+        let multi = "@functools.lru_cache(\r\n    maxsize=1,\r\n)";
+        let cleared = blank(multi, "");
+        assert_eq!(cleared.len(), multi.len());
+        assert_eq!(
+            cleared.match_indices("\r\n").count(),
+            multi.match_indices("\r\n").count()
+        );
+        let prop = blank("@functools.cached_property", "@property");
+        assert_eq!(prop.len(), "@functools.cached_property".len());
+        assert!(prop.starts_with("@property "));
     }
 }

@@ -604,7 +604,7 @@ impl Tokens {
     pub fn class_around(&self, token: usize) -> Option<usize> {
         let mut above = self.above(token);
         let class = above.find(|at| self.is(*at, "class"))?;
-        Some(class + 1)
+        self.is_name(class + 1).then_some(class + 1)
     }
 
     /// The same class, and the first token of the method around a token.
@@ -612,7 +612,10 @@ impl Tokens {
         let mut method = None;
         for at in self.above(token) {
             if self.is(at, "class") {
-                return Some((at + 1, method?));
+                let class = at + 1;
+                let method = method?;
+                let is_method = self.is(method + usize::from(self.is(method, "async")), "def");
+                return (self.is_name(class) && is_method).then_some((class, method));
             }
             method = Some(at);
         }
@@ -748,11 +751,10 @@ impl Tokens {
     }
 
     /// What stands between the name of a class and the colon: `[T](Base[T])`.
-    pub fn head(&self, class: usize) -> Range<usize> {
-        let mut behind = class + 1..self.len();
-        let colon = behind.find(|at| self.is(*at, ":") && self.bracket(*at).is_none());
-        let end = colon.map_or(self.source.as_str().len(), |colon| self.range(colon).start);
-        self.range(class).end..end
+    pub fn head(&self, class: usize) -> Option<Range<usize>> {
+        let mut behind = class + 1..self.around(class).end;
+        let colon = behind.find(|at| self.is(*at, ":") && self.bracket(*at).is_none())?;
+        Some(self.range(class).end..self.range(colon).start)
     }
 
     /// The class whose `super()` has this attribute.
@@ -760,9 +762,13 @@ impl Tokens {
         let end = attribute.checked_sub(2)?;
         let open = self.bracket(end)?;
         let class = self.class_around(attribute)?;
-        let is_super = self.is(end + 1, ".") && self.is(end, ")") && self.before(open) == "super";
+        let is_super = self.is(end + 1, ".")
+            && self.is(end, ")")
+            && self.before(open) == "super"
+            && open.checked_sub(1).is_some_and(|at| self.before(at) != ".");
         // `super(Cart, self)`
-        let is_own = open + 1 == end || self.is(open + 1, self.text(class));
+        let is_own =
+            open + 1 == end || (self.is(open + 1, self.text(class)) && self.is(open + 2, ","));
         (is_super && is_own).then_some(class)
     }
 

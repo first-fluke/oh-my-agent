@@ -110,11 +110,21 @@ fn above(ty: &mut Ty, files: &Files, spots: &[Spot], all: &mut Led) -> Result<()
         let Some(bases) = tokens.bases(class).into_iter().collect::<Option<Vec<_>>>() else {
             continue;
         };
-        let head = tokens.head(class);
+        if bases.is_empty() {
+            continue;
+        }
+        let Some(head) = tokens.head(class) else {
+            continue;
+        };
         let made = &tokens.source().as_str()[head.clone()];
         let bases = bases.into_iter().map(|base| tokens.range(base).start);
         // From the end of the head to each base in it.
-        let bases: Vec<_> = bases.map(|base| (base, head.end - base)).collect();
+        let Some(bases) = bases
+            .map(|base| Some((base, head.end.checked_sub(base)?)))
+            .collect::<Option<Vec<_>>>()
+        else {
+            continue;
+        };
         asked.push((number, bases));
         let name = tokens.text(name).to_owned();
         codes.push((
