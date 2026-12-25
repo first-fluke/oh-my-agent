@@ -5,53 +5,10 @@ description: Design schemas and migrations, tune queries, or plan vector
   oma-backend.
 ---
 
-# DB Agent - Data Modeling & Database Architecture Specialist
+# Databases
 
-## Scheduling
-
-### Goal
-Design, review, optimize, and document SQL, NoSQL, vector, and retrieval-oriented data systems with explicit schema layers, integrity rules, transaction behavior, capacity assumptions, and audit-aware tradeoffs.
-
-### Intent signature
-- User asks about database, schema, ERD, table design, document model, vector index, RAG retrieval, migration, query tuning, glossary, backup, capacity, or database anti-patterns.
-- User needs database recommendations aligned with security, continuity, integrity, or compliance concerns.
-
-### When to use
-- Relational database modeling, ERD, and schema design
-- NoSQL document, key-value, wide-column, or graph data modeling
-- Vector database and retrieval architecture design for semantic search and RAG
-- SQL/NoSQL technology selection and tradeoff analysis
-- Normalization, denormalization, indexing, and partitioning
-- Transaction design, locking, isolation level, and concurrency control
-- Data standards, glossary, naming rules, and metadata governance
-- Capacity estimation, storage planning, hot/cold data separation, and backup strategy
-- Database anti-pattern review and remediation guidance
-- ISO 27001, ISO 27002, and ISO 22301-aware database design recommendations
-
-### When NOT to use
-- API-only implementation without schema impact -> use Backend Agent
-- Infra provisioning only -> use TF Infra Agent
-- Final quality/security audit -> use QA Agent
-
-### Expected inputs
-- Business entities, events, access patterns, volume, latency, retention, and recovery targets
-- Existing schema, queries, migrations, indexes, data standards, or retrieval pipeline context
-- Consistency, transaction, backup, audit, and compliance constraints
-- Optional target deliverable such as ERD, migration plan, glossary, or capacity estimate
-
-### Expected outputs
-- External, conceptual, and internal schema documentation
-- Data standards, glossary, capacity estimate, indexing/partitioning plan, and backup/recovery strategy
-- Integrity, transaction, isolation, and concurrency recommendations
-- Application ownership recommendations, alternatives, transition priorities, and technical retention evidence when DB business logic is affected
-- Vector/RAG-specific embedding, chunking, filtering, reranking, and re-index plans when relevant
-
-### Dependencies
-- Existing database schemas, migration files, query logs, workload descriptions, and application access paths
-- `resources/document-templates.md`, `resources/anti-patterns.md`, `resources/vector-db.md`, `resources/iso-controls.md`, `resources/migration-playbook.md`, and `resources/query-tuning.md`
-- SQL/NoSQL/vector database tools or project-specific migration toolchains when implementation is requested
-- The project's query tools and its migration, query, lint, or validation commands
-- Optional spreadsheet or diagram artifacts when capacity or ERD output is requested
+For the data model, migrations, queries, vector search, capacity and backup of a database.
+An API without a change of the schema belongs to `oma-backend`, infrastructure to `oma-tf-infra`, a final audit to `oma-qa`.
 
 ## Structural Flow
 
@@ -65,10 +22,6 @@ Design, review, optimize, and document SQL, NoSQL, vector, and retrieval-oriente
 - If workload or access patterns are missing, state assumptions and ask for representative queries or flows.
 - If integrity or transaction requirements conflict with chosen engine, surface the tradeoff.
 - If implementation risk is high, separate design artifact from migration execution.
-
-### Exit
-- Success: deliverables state model, constraints, integrity, transactions, capacity, and validation.
-- Partial success: missing workload evidence or unresolved tradeoffs are explicit.
 
 ## Logical Operations
 

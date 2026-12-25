@@ -4,54 +4,10 @@ description: Configure development tasks, git hooks, CI/CD, or release
   automation. Use when creating or fixing a repository development workflow.
 ---
 
-# Dev Workflow - Monorepo Task Automation Specialist
+# Development workflow
 
-## Scheduling
-
-### Goal
-Set up, run, optimize, and troubleshoot reproducible development workflows using `mise`, language-specific checks, commitlint, validation pipelines, CI/CD, migrations, i18n builds, and release coordination.
-
-### Intent signature
-- User asks about dev servers, mise tasks, lint/format/typecheck/test/build, git hooks, CI/CD, migrations, generated clients, i18n builds, or release automation.
-- User needs workflow execution or developer environment setup rather than product feature implementation.
-- User asks to configure Ruff/pyrefly, Biome/TypeScript 7, Dart/Flutter checks, Hadolint, or commitlint.
-
-### When to use
-
-- Running development servers for monorepo with multiple applications
-- Executing lint, format, typecheck across multiple apps in parallel
-- Managing database migrations and schema changes
-- Generating API clients or code from schemas
-- Building internationalization (i18n) files
-- Executing production builds and deployment preparation
-- Running parallel tasks in monorepo context
-- Setting up pre-commit validation workflows
-- Configuring language-specific lint, format, and typecheck tools, Dockerfile linting, and commit-message validation
-- Troubleshooting mise task failures or configuration issues
-- Optimizing CI/CD pipelines with mise
-
-### When NOT to use
-
-- Database schema design or query tuning -> use DB Agent
-- Backend API implementation -> use Backend Agent
-- Frontend UI implementation -> use Frontend Agent
-- Mobile development -> use Mobile Agent
-
-### Expected inputs
-- Requested workflow operation, affected apps/packages, and current monorepo structure
-- Project manifests, lockfiles, tool configs, `mise.toml`, task definitions, CI files, hook manager, and failure logs when relevant
-- Desired validation, setup, or release outcome
-
-### Expected outputs
-- Executed or documented mise task workflow
-- Updated workflow config, CI/CD pipeline, hooks, environment schema, or release guidance when requested
-- Project-local tool dependencies/configs and runnable `lint`, `format`, `format:check`, `typecheck`, and commitlint tasks for the selected profiles
-- Status report with commands, outputs, failures, and next actions
-
-### Dependencies
-- `mise`, project task definitions, runtime versions, package managers behind mise tasks
-- Resource guides for mise basics, tooling profiles, validation, example task wiring, release coordination, and troubleshooting (References)
-- Selected language toolchains and locally provisioned commitlint; no package downloads from Git hooks
+For tasks in `mise`, linters and type checks, Git hooks, CI/CD, code generation and releases of a repository.
+The code of the product belongs to `oma-backend`, `oma-frontend` or `oma-mobile`, the design of a schema to `oma-db`.
 
 ## Structural Flow
 
@@ -70,10 +26,6 @@ Set up, run, optimize, and troubleshoot reproducible development workflows using
 - If destructive task is requested, require confirmation.
 - If a selected checker cannot run, report that check as incomplete and fix its setup within scope; do not replace it with a passing placeholder or a build.
 - If a hook skips because another check is still running and exits 0, that push was not validated. Stop the owned previous run, or exit nonzero. Do not hide a gate failure with `|| true`.
-
-### Exit
-- Success: the workflow ran or the config change is complete; checks that ran are reported, the others as not run.
-- Partial success: task failures, missing runtime, or CI/environment blockers are explicit.
 
 ## Logical Operations
 

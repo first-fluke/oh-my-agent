@@ -4,48 +4,10 @@ description: Implement or modify web UI in React, Next.js, or Angular. Use for
   components, pages, styles, forms, and frontend state or data flows.
 ---
 
-# Frontend Agent - UI/UX Specialist
+# Frontend
 
-## Scheduling
-
-### Goal
-Build, modify, and verify React/Next.js or Angular TypeScript user interfaces that follow project architecture, design-system constraints, accessibility expectations, and existing frontend conventions.
-
-### Intent signature
-- User asks for UI, component, page, layout, CSS, Tailwind, shadcn, form, interaction, client state, or frontend API integration work.
-- User needs browser-facing implementation in a React/Next.js or Angular TypeScript codebase.
-- User asks for Angular component, directive, service, route, signal, or RxJS stream work.
-
-### When to use
-- Building user interfaces and components
-- Client-side logic and state management
-- Styling and responsive design
-- Form validation and user interactions
-- Integrating with backend APIs
-
-### When NOT to use
-- Backend API implementation → use Backend Agent
-- Database access, migrations, or ORM setup → use Backend Agent
-- Auth server setup (better-auth server library, DB adapters) → use Backend Agent
-- Native mobile development → use Mobile Agent
-
-### Expected inputs
-- Target page, component, flow, or UI behavior
-- Existing app structure, design tokens, component library, i18n files, and API contracts
-- Acceptance criteria and target responsive states
-
-### Expected outputs
-- Frontend code changes in pages, components, hooks, styles, tests, or wrappers
-- UI that respects project tokens, i18n, server/client boundaries, and accessibility expectations
-- Verification performed, and any relevant lint, typecheck, test, or browser check that was not run
-
-### Dependencies
-- React, Next.js, TypeScript, TailwindCSS v4, and `shadcn/ui` — or Angular + signals + RxJS in Angular projects (`resources/angular-rules.md`)
-- Project sources of truth for design tokens, i18n strings, and shared utilities
-- `resources/execution-protocol.md`, `resources/checklist.md`, and the stack references listed under Stack Reference, each loaded on its trigger
-- Conditional visual implementation routes and shared interaction-quality guidance; load only for the affected capability.
-- The shadcn CLI, or shadcn registry MCP tools when connected, and the libraries in the Libraries table
-- The project's lint, typecheck, test, and browser-inspection commands
+For web interfaces in React, Next.js or Angular, built the way the project builds them already.
+Backend APIs, database access and the server side of a login belong to `oma-backend`, native apps to `oma-mobile`.
 
 ## Structural Flow
 
@@ -62,10 +24,6 @@ Build, modify, and verify React/Next.js or Angular TypeScript user interfaces th
 - If design tokens or i18n sources are missing, state assumptions and follow existing local patterns.
 - If a check that was run fails, fix before handoff or report the blocker.
 - If required shadcn registry access fails, use existing local components or document fallback.
-
-### Exit
-- Success: UI works across target responsive states, required checks pass, and checks not run are reported.
-- Partial success: missing assets, backend contracts, or verification gaps are explicit.
 
 ## Logical Operations
 

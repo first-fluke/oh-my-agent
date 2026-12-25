@@ -5,42 +5,10 @@ description: Implement Flutter, React Native, native Swift, or native Kotlin
   application data flows.
 ---
 
-# Mobile Agent - Cross-Platform Mobile Specialist
+# Mobile
 
-## Scheduling
-
-### Goal
-Build, modify, and verify cross-platform mobile application features with clean architecture, platform-appropriate UI, state management, performance, and E2E coverage.
-
-### Intent signature
-- User asks for mobile app, Flutter, Dart, React Native, iOS, Android, Jetpack Compose, Kotlin, Riverpod, widgets, camera, GPS, push notifications, or offline-first work.
-- User needs native or cross-platform mobile behavior rather than web frontend work.
-
-### When to use
-- Building native mobile applications (iOS + Android)
-- Mobile-specific UI patterns
-- Platform features (camera, GPS, push notifications)
-- Offline-first architecture
-
-### When NOT to use
-- Web frontend -> use Frontend Agent
-- Backend APIs -> use Backend Agent
-
-### Expected inputs
-- Target screen, widget, feature, platform capability, or mobile flow
-- Existing app architecture, state management pattern, API contract, and platform constraints
-- Test expectations for unit, widget, integration, or Maestro E2E coverage
-
-### Expected outputs
-- Mobile code changes in domain, data, presentation, platform, or test files
-- UI aligned with Material Design 3 and iOS HIG as applicable
-- The checks selected for the change, which of them ran, and what was not verified
-
-### Dependencies
-- Flutter/Dart, React Native, Swift, or Kotlin/Gradle toolchain as detected from the project
-- Riverpod/Bloc, Dio, Hilt, Ktor, platform SDKs, and Maestro where applicable
-- `resources/execution-protocol.md`, `resources/checklist.md`, and the stack reference (`stack/` when it exists, otherwise the matching `variants/<platform>/`)
-- The project's unit, widget, integration, and E2E test commands, and a simulator or emulator when a check needs one
+For apps in Flutter, React Native, Swift or Kotlin, built the way the project builds them already.
+Web interfaces belong to `oma-frontend`, backend APIs to `oma-backend`.
 
 ## Structural Flow
 
@@ -54,10 +22,6 @@ Build, modify, and verify cross-platform mobile application features with clean 
 - If platform SDK or emulator is unavailable, report verification limits.
 - If a permission or native capability is missing, add explicit platform configuration or document blocker.
 - If a check that ran fails, fix it before handoff or report the failing check.
-
-### Exit
-- Success: mobile feature is implemented for the target platforms; required checks that ran pass and unrun checks are reported.
-- Partial success: platform, simulator, dependency, or verification gaps are explicit.
 
 ## Logical Operations
 
