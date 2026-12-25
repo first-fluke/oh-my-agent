@@ -129,11 +129,14 @@ export function buildRemovalPlan(installRoot: string): {
   // Link makes these two. What an agent wrote in them stays.
   for (const dir of AGENT_OUTPUT_DIRS) {
     const folder = path.join(installRoot, dir);
-    if (detectKind(folder) === "dir" && listDir(folder).length === 0)
+    if (
+      detectKind(folder) === "dir" &&
+      listDir(folder).every((name) => `${dir}/${name}` === SKILL_OWNERSHIP_PATH)
+    )
       omaOwned.push({
         path: folder,
         kind: "dir",
-        reason: "empty folder",
+        reason: "folder, if empty",
         removeIfEmpty: true,
       });
   }

@@ -373,20 +373,31 @@ describe("uninstall (actual removal with --yes)", () => {
     ).toBe(false);
   });
 
-  it("removes the folders for reports and notes only when they are empty", async () => {
+  it("removes the folders for reports and notes unless an agent wrote there", async () => {
     const root = makeTmpDir();
     setInstallContext({ installRoot: root, mode: "project" });
     seedOmaLayout(root);
-    const state = path.join(root, ".agents", "state");
-    const report = path.join(root, ".agents", "results", "result-qa.md");
-    fs.mkdirSync(state);
-    fs.mkdirSync(path.dirname(report));
-    fs.writeFileSync(report, "mine");
+    const [results = "", state = ""] = ["results", "state"].map((name) =>
+      path.join(root, ".agents", name),
+    );
+    // Only the record of the skills, which goes with them.
+    expect(fs.readdirSync(state)).toEqual(["managed-skills.json"]);
+    fs.mkdirSync(results);
 
     await uninstall({ yes: true });
 
     expect(fs.existsSync(state)).toBe(false);
-    expect(fs.readFileSync(report, "utf-8")).toBe("mine");
+    expect(fs.existsSync(results)).toBe(false);
+
+    fs.mkdirSync(results);
+    fs.writeFileSync(path.join(results, "result-qa.md"), "mine");
+    seedOmaLayout(root);
+    fs.writeFileSync(path.join(state, "note.md"), "mine");
+
+    await uninstall({ yes: true });
+
+    expect(fs.readdirSync(results)).toEqual(["result-qa.md"]);
+    expect(fs.readdirSync(state)).toEqual(["note.md"]);
   });
 });
 
