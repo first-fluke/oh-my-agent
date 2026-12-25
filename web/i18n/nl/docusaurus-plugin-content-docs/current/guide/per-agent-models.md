@@ -228,7 +228,7 @@ models:
 Voor een geregistreerde slug waarnaar je vanuit `agents:` verwijst, gelden twee regels:
 
 1. **De sleutel moet de vorm `owner/model` hebben.** `agents.<id>.model` wordt gevalideerd tegen een patroon met `owner/model`. Een kale sleutel zoals `my-fast-model` wordt afgewezen; gebruik een sleutel met slash, zoals `antigravity/gemini-4-argon-low` (of de eigen slug `provider/model` van de vendor).
-2. **De spec moet volledig en geldig zijn.** `cli`, `cli_model`, `auth_hint` en elk veld onder `supports` zijn tijdens het oplossen verplicht. `cli` moet een van `antigravity`, `claude`, `codex`, `commandcode`, `cursor`, `grok`, `kimi`, `kiro`, `qwen` of `opencode` zijn; entries in `native_dispatch_from` moeten `antigravity`, `claude`, `codex`, `cursor`, `kimi`, `kiro`, `opencode` of `qwen` zijn. `gemini` is voor geen van beide een geldige waarde. Een ongeldige spec logt `[model-registry] User inline model "<slug>" failed validation — falling back to core registry`; als het core-register zo’n slug niet heeft, geldt hij als onbekend (zie **Model opzoeken**).
+2. **De spec moet geldig zijn.** Alleen `cli`, `cli_model` en `supports.native_dispatch_from` zijn verplicht. `cli` moet een van `antigravity`, `claude`, `codex`, `commandcode`, `cursor`, `grok`, `kilo`, `kimi`, `kiro`, `qoder`, `qwen` of `opencode` zijn; entries in `native_dispatch_from` moeten `antigravity`, `claude`, `codex`, `cursor`, `kilo`, `kimi`, `kiro`, `opencode`, `qoder` of `qwen` zijn. `gemini` is voor geen van beide een geldige waarde. Een ongeldige spec logt `[model-registry] User inline model "<slug>" failed validation — falling back to core registry`; als het core-register zo’n slug niet heeft, geldt hij als onbekend (zie **Model opzoeken**).
 
 > Als een door de gebruiker gedefinieerde slug botst met een ingebouwde slug, wint de gebruikersdefinitie en wordt een waarschuwing gegeven.
 
@@ -345,10 +345,11 @@ Je kunt ook `deadline` instellen op een ISO-tijdstempel met tijdzone. De command
 ```yaml
 # .agents/oma-config.yaml
 language: en
-model_preset: my-team
+model_preset: mixed
 
 agents:
   frontend: { model: anthropic/claude-sonnet-5-6 }
+  explore: { model: antigravity/gemini-4-argon-low }
 
 models:
   antigravity/gemini-4-argon-low:
@@ -440,7 +441,7 @@ Dit voert `opencode run --agent pm --dir <workspace> "<prompt>"` uit. De prompt 
 Routeer specifieke agenten naar een opencode-model door het model onder `models:` te registreren en er vanuit `agents:` naar te verwijzen. Er gelden twee vereisten (zie [Model-slugs inline definiëren](#inlining-model-slugs)):
 
 1. **De slug moet de vorm `owner/model` hebben.** Gebruik de slug `provider/model` van opencode als registersleutel; kale namen worden door het schema van `agents.<id>.model` afgewezen.
-2. **De spec moet volledig zijn:** `cli`, `cli_model`, `auth_hint` en elk veld onder `supports`. Een onvolledige spec faalt bij validatie; OMA logt een waarschuwing en valt terug op het core-register, waardoor de agent niet naar opencode wordt gerouteerd.
+2. **De spec moet `cli`, `cli_model` en `supports.native_dispatch_from` bevatten.** Ontbreekt er een, dan logt OMA een waarschuwing, behandelt het de slug als onbekend en start het de agent niet.
 
 ```yaml
 # .agents/oma-config.yaml

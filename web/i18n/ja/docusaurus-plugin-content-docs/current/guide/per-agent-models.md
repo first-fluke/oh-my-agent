@@ -228,7 +228,7 @@ models:
 `agents:` から登録済みスラッグを参照するときは、次の 2 つの規則があります。
 
 1. **キーは `owner/model` 形式でなければなりません。** `agents.<id>.model` は `owner/model` パターンで検証されるため、`my-fast-model` のような裸のキーは拒否されます。`antigravity/gemini-4-argon-low` のようにスラッシュを含むキー、またはベンダー固有の `provider/model` スラッグを使ってください。
-2. **仕様は完全かつ有効でなければなりません。** 解決時には `cli`、`cli_model`、`auth_hint`、すべての `supports` フィールドが必要です。`cli` は `antigravity`、`claude`、`codex`、`commandcode`、`cursor`、`grok`、`kimi`、`kiro`、`qwen`、`opencode` のいずれか、`native_dispatch_from` のエントリは `antigravity`、`claude`、`codex`、`cursor`、`kimi`、`kiro`、`opencode`、`qwen` のいずれかでなければなりません。`gemini` はどちらにも有効な値ではありません。無効な仕様では `[model-registry] User inline model "<slug>" failed validation — falling back to core registry` がログに出力されます。コアレジストリにそのスラッグがない場合は、未知のスラッグとして扱われます（**モデルの検索**を参照）。
+2. **仕様は有効でなければなりません。** 必須なのは `cli`、`cli_model`、`supports.native_dispatch_from` だけです。`cli` は `antigravity`、`claude`、`codex`、`commandcode`、`cursor`、`grok`、`kilo`、`kimi`、`kiro`、`qoder`、`qwen`、`opencode` のいずれか、`native_dispatch_from` のエントリは `antigravity`、`claude`、`codex`、`cursor`、`kilo`、`kimi`、`kiro`、`opencode`、`qoder`、`qwen` のいずれかでなければなりません。`gemini` はどちらにも有効な値ではありません。無効な仕様では `[model-registry] User inline model "<slug>" failed validation — falling back to core registry` がログに出力されます。コアレジストリにそのスラッグがない場合は、未知のスラッグとして扱われます（**モデルの検索**を参照）。
 
 > ユーザー定義のスラッグが組み込みスラッグと衝突すると、ユーザー定義が優先され、警告が出ます。
 
@@ -345,10 +345,11 @@ session:
 ```yaml
 # .agents/oma-config.yaml
 language: en
-model_preset: my-team
+model_preset: mixed
 
 agents:
   frontend: { model: anthropic/claude-sonnet-5-6 }
+  explore: { model: antigravity/gemini-4-argon-low }
 
 models:
   antigravity/gemini-4-argon-low:
@@ -440,7 +441,7 @@ oma agent spawn pm "Draft the rollout plan" <session> --vendor opencode
 特定のエージェントを OpenCode のモデルへルーティングするには、モデルを `models:` に登録して `agents:` から参照します。要件は 2 つあります（[モデルスラッグをインライン定義する](#inlining-model-slugs)を参照）。
 
 1. **スラッグは `owner/model` 形式でなければなりません。** レジストリキーには OpenCode の `provider/model` スラッグを使います。裸の名前は `agents.<id>.model` スキーマで拒否されます。
-2. **仕様は完全でなければなりません。** `cli`、`cli_model`、`auth_hint`、すべての `supports` フィールドが必要です。不完全な仕様は検証に失敗し、OMA は警告をログに出力してコアレジストリへフォールバックします。その場合、エージェントは OpenCode へルーティングされません。
+2. **仕様には `cli`、`cli_model`、`supports.native_dispatch_from` が必要です。** いずれかが欠けていると、OMA は警告をログに出力し、スラッグを未知のものとして扱い、エージェントを起動しません。
 
 ```yaml
 # .agents/oma-config.yaml

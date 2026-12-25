@@ -231,11 +231,11 @@ Do zarejestrowanego identyfikatora używanego w `agents:` stosują się dwie reg
    `owner/model`, więc zwykły klucz taki jak `my-fast-model` jest odrzucany — użyj
    klucza z ukośnikiem, takiego jak `antigravity/gemini-4-argon-low` (albo identyfikatora
    `provider/model` właściwego dla vendora).
-2. **Specyfikacja musi być kompletna i poprawna.** W czasie rozstrzygania wymagane są `cli`,
-   `cli_model`, `auth_hint` i każde pole `supports`. `cli` musi mieć jedną z wartości
-   `antigravity`, `claude`, `codex`, `commandcode`, `cursor`, `grok`, `kimi`,
-   `kiro`, `qwen` albo `opencode`; wpisy `native_dispatch_from` muszą mieć wartość
-   `antigravity`, `claude`, `codex`, `cursor`, `kimi`, `kiro`, `opencode` albo `qwen`.
+2. **Specyfikacja musi być poprawna.** Wymagane są tylko `cli`, `cli_model`
+   i `supports.native_dispatch_from`. `cli` musi mieć jedną z wartości
+   `antigravity`, `claude`, `codex`, `commandcode`, `cursor`, `grok`, `kilo`, `kimi`,
+   `kiro`, `qoder`, `qwen` albo `opencode`; wpisy `native_dispatch_from` muszą mieć wartość
+   `antigravity`, `claude`, `codex`, `cursor`, `kilo`, `kimi`, `kiro`, `opencode`, `qoder` albo `qwen`.
    `gemini` nie jest prawidłową wartością dla żadnego z nich. Niepoprawna specyfikacja zapisuje w logu
    `[model-registry] User inline model "<slug>" failed validation — falling back to core registry`;
    jeśli główny rejestr nie zawiera takiego identyfikatora, jest on traktowany jako nieznany (zobacz **Wyszukiwanie modelu**).
@@ -355,10 +355,11 @@ Można też ustawić `deadline` na znacznik czasu ISO ze strefą czasową. Polec
 ```yaml
 # .agents/oma-config.yaml
 language: en
-model_preset: my-team
+model_preset: mixed
 
 agents:
   frontend: { model: anthropic/claude-sonnet-5-6 }
+  explore: { model: antigravity/gemini-4-argon-low }
 
 models:
   antigravity/gemini-4-argon-low:
@@ -450,7 +451,7 @@ Uruchamia to `opencode run --agent pm --dir <workspace> "<prompt>"`. Prompt jest
 Aby skierować konkretne agenty do modelu opencode, zarejestruj model pod `models:` i odwołaj się do niego z `agents:`. Obowiązują dwa wymagania (zobacz [Wstawianie identyfikatorów modeli](#inlining-model-slugs)):
 
 1. **Identyfikator musi mieć postać `owner/model`.** Użyj identyfikatora `provider/model` opencode jako klucza rejestru — zwykłe nazwy są odrzucane przez schemat `agents.<id>.model`.
-2. **Specyfikacja musi być kompletna** — wymagane są `cli`, `cli_model`, `auth_hint` i każde pole `supports`. Niekompletna specyfikacja nie przechodzi walidacji; OMA zapisuje ostrzeżenie w logu i wraca do głównego rejestru, więc agent nie zostałby skierowany do opencode.
+2. **Specyfikacja musi zawierać `cli`, `cli_model` i `supports.native_dispatch_from`.** Gdy brakuje któregoś z nich, OMA zapisuje ostrzeżenie w logu, traktuje identyfikator jako nieznany i nie uruchamia agenta.
 
 ```yaml
 # .agents/oma-config.yaml

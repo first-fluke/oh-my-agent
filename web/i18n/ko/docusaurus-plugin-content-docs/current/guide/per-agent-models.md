@@ -231,11 +231,11 @@ models:
    패턴으로 검증하므로 `my-fast-model` 같은 단순 키는 거부됩니다.
    `antigravity/gemini-4-argon-low`처럼 슬래시가 들어간 키(또는 벤더 자체의
    `provider/model` 슬러그)를 쓰세요.
-2. **스펙은 완전하고 유효해야 합니다.** 해석 시점에 `cli`, `cli_model`, `auth_hint`, 그리고 모든
-   `supports` 필드가 필요합니다. `cli`는 `antigravity`, `claude`, `codex`, `commandcode`,
-   `cursor`, `grok`, `kimi`, `kiro`, `qwen`, `opencode` 중 하나여야 하고,
-   `native_dispatch_from` 항목은 `antigravity`, `claude`, `codex`, `cursor`, `kimi`,
-   `kiro`, `opencode`, `qwen` 중 하나여야 합니다. `gemini`는 어느 쪽에도 유효한 값이
+2. **스펙은 유효해야 합니다.** 필수 항목은 `cli`, `cli_model`,
+   `supports.native_dispatch_from`뿐입니다. `cli`는 `antigravity`, `claude`, `codex`, `commandcode`,
+   `cursor`, `grok`, `kilo`, `kimi`, `kiro`, `qoder`, `qwen`, `opencode` 중 하나여야 하고,
+   `native_dispatch_from` 항목은 `antigravity`, `claude`, `codex`, `cursor`, `kilo`, `kimi`,
+   `kiro`, `opencode`, `qoder`, `qwen` 중 하나여야 합니다. `gemini`는 어느 쪽에도 유효한 값이
    아닙니다. 유효하지 않은 스펙은
    `[model-registry] User inline model "<slug>" failed validation — falling back to core registry`를
    기록하며, 코어 레지스트리에 해당 슬러그가 없으면 알 수 없는 슬러그로 처리합니다(**모델 조회** 참고).
@@ -354,10 +354,11 @@ session:
 ```yaml
 # .agents/oma-config.yaml
 language: en
-model_preset: my-team
+model_preset: mixed
 
 agents:
   frontend: { model: anthropic/claude-sonnet-5-6 }
+  explore: { model: antigravity/gemini-4-argon-low }
 
 models:
   antigravity/gemini-4-argon-low:
@@ -488,9 +489,9 @@ oma agent spawn pm "Draft the rollout plan" <session> --vendor opencode
 1. **슬러그는 `owner/model` 형식이어야 합니다.** opencode의 `provider/model`
    슬러그를 레지스트리 키로 사용합니다. 단순 이름은 `agents.<id>.model` 스키마에서
    거부됩니다.
-2. **스펙은 완전해야 합니다.** `cli`, `cli_model`, `auth_hint`, 그리고 모든
-   `supports` 필드가 필요합니다. 불완전한 스펙은 검증에 실패하고, OMA가 경고를
-   기록한 뒤 코어 레지스트리로 폴백하므로 해당 에이전트는 opencode로 라우팅되지 않습니다.
+2. **스펙에는 `cli`, `cli_model`, `supports.native_dispatch_from`이 필요합니다.** 하나라도
+   빠지면 OMA가 경고를 기록하고, 그 슬러그를 알 수 없는 슬러그로 처리하며, 에이전트를
+   시작하지 않습니다.
 
 ```yaml
 # .agents/oma-config.yaml

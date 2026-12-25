@@ -231,11 +231,11 @@ Aplicam-se duas regras a um slug registrado que você referencia em `agents:`:
    contra um padrão `owner/model`, portanto uma chave simples como `my-fast-model`
    é rejeitada; use uma chave com barra, como `antigravity/gemini-4-argon-low` (ou o
    slug `provider/model` do próprio vendor).
-2. **A especificação deve estar completa e válida.** `cli`, `cli_model`, `auth_hint` e todos
-   os campos de `supports` são necessários no momento da resolução. `cli` deve ser um de
-   `antigravity`, `claude`, `codex`, `commandcode`, `cursor`, `grok`, `kimi`,
-   `kiro`, `qwen` ou `opencode`; as entradas de `native_dispatch_from` devem ser
-   `antigravity`, `claude`, `codex`, `cursor`, `kimi`, `kiro`, `opencode` ou `qwen`.
+2. **A especificação deve ser válida.** Somente `cli`, `cli_model` e
+   `supports.native_dispatch_from` são obrigatórios. `cli` deve ser um de
+   `antigravity`, `claude`, `codex`, `commandcode`, `cursor`, `grok`, `kilo`, `kimi`,
+   `kiro`, `qoder`, `qwen` ou `opencode`; as entradas de `native_dispatch_from` devem ser
+   `antigravity`, `claude`, `codex`, `cursor`, `kilo`, `kimi`, `kiro`, `opencode`, `qoder` ou `qwen`.
    `gemini` não é um valor válido em nenhum dos dois. Uma especificação inválida registra
    `[model-registry] User inline model "<slug>" failed validation — falling back to core registry`;
    se o registro principal não tiver esse slug, ele conta como desconhecido (consulte **Busca do modelo**).
@@ -355,10 +355,11 @@ Como alternativa, defina `deadline` como um timestamp ISO com fuso horário. Os 
 ```yaml
 # .agents/oma-config.yaml
 language: en
-model_preset: my-team
+model_preset: mixed
 
 agents:
   frontend: { model: anthropic/claude-sonnet-5-6 }
+  explore: { model: antigravity/gemini-4-argon-low }
 
 models:
   antigravity/gemini-4-argon-low:
@@ -488,9 +489,9 @@ Para encaminhar agentes específicos a um modelo do opencode, registre o modelo 
 
 1. **O slug deve estar no formato `owner/model`.** Use o slug `provider/model` do opencode
    como chave do registro; nomes simples são rejeitados pelo schema de `agents.<id>.model`.
-2. **A especificação deve estar completa:** `cli`, `cli_model`, `auth_hint` e todos os
-   campos de `supports`. Uma especificação incompleta falha na validação; o OMA registra um aviso e
-   recorre ao registro principal, portanto o agente não será encaminhado ao opencode.
+2. **A especificação deve conter `cli`, `cli_model` e `supports.native_dispatch_from`.** Se
+   faltar um deles, o OMA registra um aviso, trata o slug como desconhecido e não inicia
+   o agente.
 
 ```yaml
 # .agents/oma-config.yaml

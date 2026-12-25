@@ -228,7 +228,7 @@ models:
 Für einen registrierten Slug, den Sie unter `agents:` referenzieren, gelten zwei Regeln:
 
 1. **Der Schlüssel muss die Form `owner/model` haben.** `agents.<id>.model` wird gegen ein Muster `owner/model` validiert. Ein bloßer Schlüssel wie `my-fast-model` wird daher abgelehnt; verwenden Sie einen Schlüssel mit Schrägstrich wie `antigravity/gemini-4-argon-low` (oder den Slug `provider/model` des Vendors).
-2. **Die Spezifikation muss vollständig und gültig sein.** `cli`, `cli_model`, `auth_hint` und jedes Feld unter `supports` sind bei der Auflösung erforderlich. `cli` muss einer der Werte `antigravity`, `claude`, `codex`, `commandcode`, `cursor`, `grok`, `kimi`, `kiro`, `qwen` oder `opencode` sein; Einträge in `native_dispatch_from` müssen `antigravity`, `claude`, `codex`, `cursor`, `kimi`, `kiro`, `opencode` oder `qwen` sein. `gemini` ist für keines der beiden ein gültiger Wert. Eine ungültige Spezifikation protokolliert `[model-registry] User inline model "<slug>" failed validation — falling back to core registry`; enthält die Core-Registry keinen solchen Slug, gilt er als unbekannt (siehe **Modell-Suche**).
+2. **Die Spezifikation muss gültig sein.** Erforderlich sind nur `cli`, `cli_model` und `supports.native_dispatch_from`. `cli` muss einer der Werte `antigravity`, `claude`, `codex`, `commandcode`, `cursor`, `grok`, `kilo`, `kimi`, `kiro`, `qoder`, `qwen` oder `opencode` sein; Einträge in `native_dispatch_from` müssen `antigravity`, `claude`, `codex`, `cursor`, `kilo`, `kimi`, `kiro`, `opencode`, `qoder` oder `qwen` sein. `gemini` ist für keines der beiden ein gültiger Wert. Eine ungültige Spezifikation protokolliert `[model-registry] User inline model "<slug>" failed validation — falling back to core registry`; enthält die Core-Registry keinen solchen Slug, gilt er als unbekannt (siehe **Modell-Suche**).
 
 > Wenn ein benutzerdefinierter Slug mit einem eingebauten Slug kollidiert, gewinnt die Benutzerdefinition und es wird eine Warnung ausgegeben.
 
@@ -345,10 +345,11 @@ Alternativ können Sie `deadline` auf einen ISO-Zeitstempel mit Zeitzone setzen.
 ```yaml
 # .agents/oma-config.yaml
 language: en
-model_preset: my-team
+model_preset: mixed
 
 agents:
   frontend: { model: anthropic/claude-sonnet-5-6 }
+  explore: { model: antigravity/gemini-4-argon-low }
 
 models:
   antigravity/gemini-4-argon-low:
@@ -440,7 +441,7 @@ Dabei wird `opencode run --agent pm --dir <workspace> "<prompt>"` ausgeführt. D
 Um bestimmte Agenten auf ein OpenCode-Modell zu routen, registrieren Sie das Modell unter `models:` und referenzieren es aus `agents:`. Es gelten zwei Anforderungen (siehe [Modell-Slugs inline definieren](#inlining-model-slugs)):
 
 1. **Der Slug muss die Form `owner/model` haben.** Verwenden Sie den OpenCode-`provider/model`-Slug als Registry-Schlüssel; bloße Namen werden vom Schema `agents.<id>.model` abgelehnt.
-2. **Die Spezifikation muss vollständig sein:** `cli`, `cli_model`, `auth_hint` und jedes Feld unter `supports`. Eine unvollständige Spezifikation scheitert an der Validierung; OMA protokolliert eine Warnung und fällt auf die Core-Registry zurück, sodass der Agent nicht an OpenCode geroutet würde.
+2. **Die Spezifikation muss `cli`, `cli_model` und `supports.native_dispatch_from` enthalten.** Fehlt eines davon, protokolliert OMA eine Warnung, behandelt den Slug als unbekannt und startet den Agenten nicht.
 
 ```yaml
 # .agents/oma-config.yaml
