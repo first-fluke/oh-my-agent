@@ -201,3 +201,113 @@ describe.skipIf(!bash || !existsSync(bash))(
     });
   },
 );
+
+describe.skipIf(!bash || !existsSync(bash))(
+  "oma-hook wrapper with an npm oma",
+  () => {
+    let dir: string;
+    let prefix: string;
+    let wrapper: string;
+    const stdin = payload("git commit -m 'a b' && ls");
+
+    beforeEach(() => {
+      dir = mkdtempSync(join(tmpdir(), "oma-wrapper-npm-"));
+      prefix = join(dir, "npm");
+      mkdirSync(join(prefix, "node_modules", "oh-my-agent", "bin"), {
+        recursive: true,
+      });
+      wrapper = join(dir, "oma-hook.sh");
+      writeFileSync(wrapper, generateOmaHookWrapper(), { mode: 0o755 });
+      // The script npm writes; it must stay unused when cli.js lies beside it.
+      writeFileSync(join(prefix, "oma"), '#!/bin/sh\necho "sh script ran"\n', {
+        mode: 0o755,
+      });
+      writeFileSync(
+        join(prefix, "node_modules", "oh-my-agent", "bin", "cli.js"),
+        [
+          'let stdin = "";',
+          'process.stdin.setEncoding("utf-8");',
+          'process.stdin.on("data", (chunk) => (stdin += chunk));',
+          'process.stdin.on("end", () => {',
+          '  console.log("ARGS " + JSON.stringify(process.argv.slice(2)));',
+          '  console.log("STDIN " + JSON.stringify(stdin));',
+          "  process.exit(3);",
+          "});",
+          "",
+        ].join("\n"),
+      );
+    });
+
+    afterEach(() => {
+      rmSync(dir, { recursive: true, force: true });
+    });
+
+    function run(args: string[], env: Record<string, string> = {}) {
+      return spawnSync(bash as string, [wrapper, ...args], {
+        cwd: dir,
+        input: stdin,
+        encoding: "utf-8",
+        env: {
+          ...process.env,
+          HOME: dir,
+          USERPROFILE: dir,
+          OMA_BIN: join(prefix, "oma"),
+          ...env,
+        },
+      });
+    }
+
+    const args = [
+      "--vendor",
+      "claude",
+      "--event",
+      "PreToolUse",
+      "--matcher",
+      "Bash(git:*)",
+    ];
+
+    it("starts Node with the file beside oma, with the same arguments and stdin", () => {
+      const result = run(args);
+
+      expect(result.status).toBe(0);
+      expect(result.stdout).toContain(
+        'ARGS ["hook","run","--vendor","claude","--event","PreToolUse","--matcher","Bash(git:*)"]',
+      );
+      expect(result.stdout).toContain(`STDIN ${JSON.stringify(stdin)}`);
+      expect(result.stdout).not.toContain("sh script ran");
+    });
+
+    it("prefers node.exe beside oma", () => {
+      writeFileSync(
+        join(prefix, "node.exe"),
+        '#!/bin/sh\necho "node.exe ran"\n',
+        {
+          mode: 0o755,
+        },
+      );
+
+      const result = run(args);
+
+      expect(result.status).toBe(0);
+      expect(result.stdout).toContain("node.exe ran");
+      expect(result.stdout).not.toContain("ARGS");
+    });
+
+    it("starts Node when OMA_BIN uses forward slashes", () => {
+      const result = run(args, {
+        OMA_BIN: `${prefix.replaceAll("\\", "/")}/oma`,
+      });
+
+      expect(result.status).toBe(0);
+      expect(result.stdout).toContain('ARGS ["hook","run"');
+      expect(result.stdout).not.toContain("sh script ran");
+    });
+
+    it("calls oma itself when there is no Node", () => {
+      const result = run(args, { PATH: "" });
+
+      expect(result.status).toBe(0);
+      expect(result.stdout).toContain("sh script ran");
+    });
+  },
+);

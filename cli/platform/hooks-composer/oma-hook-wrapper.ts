@@ -78,6 +78,14 @@ export const MISSING_OMA_MERGE_INVARIANT_REASON =
  * When a project and a global install both register an event, the global one
  * yields: its wrapper sets `OMA_HOOK_GLOBAL`, see `shouldYieldToProject`.
  *
+ * On Windows npm's `oma` is a shell script that runs `dirname`, `sed`,
+ * `uname` and `cygpath` before Node. When `node_modules/oh-my-agent/bin/cli.js`
+ * lies beside the `oma` it found, the wrapper starts Node with that file
+ * itself: `node.exe` beside `oma` when there is one, else `node` from the
+ * PATH, and `oma` as before when there is no Node at all. The folder is
+ * what precedes the last `/` or backslash, because `$OMA_BIN` may hold a
+ * Windows path.
+ *
  * Passes `"$@"` verbatim so `--vendor`, `--event`, `--matcher` args that
  * the settings entry emits reach `oma hook run` unchanged (no shell injection).
  */
@@ -109,8 +117,35 @@ else
   done
 fi
 if [ -n "$__oma_bin" ]; then
+  # npm on Windows writes oma as a shell script that starts more processes
+  # before Node. Start Node with the file itself when it lies beside it.
+  # OMA_BIN may hold a Windows path, so either separator ends the folder.
+  __oma_dir=""
+  __oma_cli=""
+  case "$__oma_bin" in
+    */*)
+      __oma_dir=\${__oma_bin%/*}
+      __oma_cli="$__oma_dir/node_modules/oh-my-agent/bin/cli.js"
+      ;;
+    *\\\\*)
+      __oma_dir=\${__oma_bin%\\\\*}
+      __oma_cli="$__oma_dir/node_modules/oh-my-agent/bin/cli.js"
+      ;;
+  esac
+  __oma_node=""
+  if [ -f "$__oma_cli" ]; then
+    if [ -x "$__oma_dir/node.exe" ]; then
+      __oma_node="$__oma_dir/node.exe"
+    elif command -v node >/dev/null 2>&1; then
+      __oma_node="node"
+    fi
+  fi
   # Run oma hook; swallow a non-zero exit so the wrapper is always fail-open.
-  "$__oma_bin" hook run "$@" || true
+  if [ -n "$__oma_node" ]; then
+    "$__oma_node" "$__oma_cli" hook run "$@" || true
+  else
+    "$__oma_bin" hook run "$@" || true
+  fi
 else
   # No oma: every handler is skipped (fail-open), except that a declared
   # scm.merge_invariants gate must not vanish with it. Deny a merge/push shell
