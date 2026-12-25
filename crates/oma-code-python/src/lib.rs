@@ -3,8 +3,8 @@
 //! `ty` knows what a name means once it knows where the modules come from. `environment` finds that out for each
 //! file: the packages installed for it, and the packages of the repository itself; and `around` finds the modules
 //! that this one file means and `ty` would take from elsewhere. `setup` and `settings` turn it into what `ty` is
-//! told, and `ty` talks to the program. `tokens` reads a file without types: what a name does at a place, and what is
-//! imported.
+//! told, and `ty` talks to the program. `typeshed` keeps the files with the types of Python that it names. `tokens`
+//! reads a file without types: what a name does at a place, and what is imported.
 //!
 //! One `ty` can not always find for each file what this file means. So `walk` looks at all imports behind an answer, and
 //! `influence` at what depends on one of them. An answer that can come from another module says so.
@@ -29,6 +29,7 @@ mod setup;
 mod testing;
 mod tokens;
 mod ty;
+mod typeshed;
 mod walk;
 
 use oma_code_core::{

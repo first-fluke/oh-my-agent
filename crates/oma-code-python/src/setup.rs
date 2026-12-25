@@ -193,10 +193,7 @@ impl Temporary {
             }
         };
         let filled = made.and_then(|made| fill(&made.0).map(|()| made));
-        filled.map_err(|error| {
-            let message = format!("cannot write into {}: {error}", env::temp_dir().display());
-            Refusal::new(Reason::EngineFailed, message)
-        })
+        filled.map_err(|error| Refusal::new(Reason::EngineFailed, unwritable(&error)))
     }
 }
 
@@ -205,6 +202,11 @@ impl Drop for Temporary {
         // What stays behind is a few bytes in the temporary folder of the system.
         let _ = fs::remove_dir_all(&self.0);
     }
+}
+
+/// Why nothing can be put into the temporary folder of the system.
+pub fn unwritable(error: &io::Error) -> String {
+    format!("cannot write into {}: {error}", env::temp_dir().display())
 }
 
 /// An environment that has nothing but the packages of the repository.

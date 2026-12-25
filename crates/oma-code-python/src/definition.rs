@@ -68,6 +68,7 @@ pub fn definition(context: &Context, places: &[Place]) -> Answer<Vec<Vec<Declara
             let mut answers = ty.definitions(&spots)?;
             ty.sources(&spots, &mut answers)?;
             let checked = environments.check(&group, ty.seen()?);
+            ty.keep(&mut answers)?;
             drop(ty);
             let doubts = Doubts::new(&files, &checked.unsure)?;
             let missing = group.missing();
@@ -230,7 +231,10 @@ pub fn nowhere(tokens: &Tokens, offset: usize) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
-    use oma_code_core::testing::Project;
+    use std::path::Path;
+
+    use oma_code_core::testing::{Project, helper, work};
+    use oma_code_core::{Limits, Reason, Root, Tools};
 
     use super::*;
     use crate::testing::{at, environment, parts, path, site};
@@ -263,6 +267,74 @@ mod tests {
         let (found, open) = declared(project, places);
         assert_eq!(open, []);
         found
+    }
+
+    /// In a sandbox nobody can write into the home folder, where `ty` has its cache when nobody tells it otherwise.
+    #[test]
+    fn folders_that_cannot_be_written() {
+        let Some(temporary) = work() else {
+            let own = oma_code_core::own_folder().unwrap();
+            let taken = format!("taken/{}", own.file_name().unwrap().display());
+            let project = Project::new(&[
+                ("shop/a.py", "from abc import ABC\nABC\n"),
+                // Nobody can write below a file.
+                ("home/.cache", ""),
+                ("temporary/file", ""),
+                (&taken, ""),
+            ]);
+            let folder = |name: &str| project.root().path().join(name);
+            for temporary in ["temporary", "taken", "temporary/file"] {
+                let test = "definition::tests::folders_that_cannot_be_written";
+                let mut helper = helper(test, temporary);
+                helper.current_dir(folder("shop"));
+                helper.env("HOME", folder("home"));
+                // An installed Python would have the source of `abc`.
+                for name in ["XDG_CACHE_HOME", "PATH", "VIRTUAL_ENV", "CONDA_PREFIX"] {
+                    helper.env_remove(name);
+                }
+                helper.env("LOCALAPPDATA", folder("home/.cache"));
+                for name in ["TMPDIR", "TMP", "TEMP"] {
+                    helper.env(name, folder(temporary));
+                }
+                let done = helper.output().unwrap();
+                assert!(done.status.success(), "{done:?}");
+            }
+            return;
+        };
+        let root = Root::open(Path::new(".")).unwrap();
+        let tools = Tools::in_folder(std::env::var_os("OMA_CODE_TOOLS").unwrap());
+        let context = Context::new(root, tools, Limits::default());
+        let place = Place {
+            path: path("a.py"),
+            at: Position::new(2, 1).unwrap(),
+        };
+        let found = definition(&context, &[place]);
+        if temporary.ends_with("file") {
+            let refusal = found.unwrap_err();
+            assert_eq!(refusal.reason, Reason::EngineFailed);
+            assert!(refusal.message.starts_with("cannot write into "));
+            return;
+        }
+        let (found, open) = parts(found.unwrap());
+        if temporary == "taken" {
+            // Somebody else has the folder for the files that stay.
+            assert_eq!(found, [[]]);
+            assert_eq!(open[0].why, Why::Undecided);
+            assert!(open[0].message.starts_with("cannot write into "));
+            return;
+        }
+        assert_eq!(open, []);
+        let [Declaration { path, at }] = &found[0][..] else {
+            panic!("there is one: {found:?}");
+        };
+        let Location::Outside(file) = path else {
+            panic!("it is in the standard library: {path:?}");
+        };
+        // It is still there after the answer.
+        let text = context.read_outside(file).unwrap();
+        assert!(text.line(at.line()).unwrap().starts_with("class ABC"));
+        let temporary = std::env::temp_dir().canonicalize().unwrap();
+        assert!(file.canonicalize().unwrap().starts_with(temporary));
     }
 
     #[test]

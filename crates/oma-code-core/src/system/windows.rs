@@ -151,8 +151,12 @@ pub(crate) fn total_memory() -> u64 {
     if told == 0 { 0 } else { found.ullTotalPhys }
 }
 
-/// A folder that belongs to this user alone, made when it is missing.
-pub(crate) fn own_folder() -> io::Result<PathBuf> {
+/// A folder that belongs to this user alone, made when it is missing. It lies with the temporary files, and what
+/// stands in it is there for all questions, whichever process asks them.
+///
+/// # Errors
+/// It cannot be made, or somebody else has it.
+pub fn own_folder() -> io::Result<PathBuf> {
     // The temporary folder is the user's own here.
     let folder = std::env::temp_dir().join("oma-code");
     match fs::create_dir(&folder) {
