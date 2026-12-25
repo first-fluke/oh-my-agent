@@ -19,11 +19,11 @@ import {
 } from "../constants/opencode-family.js";
 import type { CliVendor } from "../types/index.js";
 import { loadOmaConfig, vendorAutoUpdatePreference } from "../utils/config.js";
+import { hostFolder, hostPath } from "../utils/host-folder.js";
 import { readJsonForMerge, warnUnmergeable } from "../utils/merge-read.js";
 import { atomicWriteFileSync, safeWriteFile } from "../utils/safe-write.js";
 import { isRecord } from "../utils/type-guards.js";
 import { browserMcpDocument } from "./browser-mcp-document.js";
-import { kiroHome } from "./kiro/trust.js";
 
 type Doc = ReturnType<typeof browserMcpDocument>;
 type Edit = (doc: Doc, warn: (message: string) => void) => void;
@@ -267,7 +267,9 @@ function qwenTimeout(home: string): Edit {
                   };
             }),
           );
-    const user = readJsonForMerge(join(home, ".qwen", "settings.json"));
+    const user = readJsonForMerge(
+      join(hostFolder("qwen", { home }).read, "settings.json"),
+    );
     const own = user.status === "ok" ? user.value.modelProviders : undefined;
     if (isRecord(providers) || (isRecord(own) && Object.keys(own).length > 0))
       drop(topLevel)(doc, warn);
@@ -287,13 +289,10 @@ function hostSettings(
 ): HostSettings[] {
   const { global = false, telemetry = false, home = homedir() } = options;
   const native = global ? home : root;
-  const dir = (env: string, fallback: string): string =>
-    process.env[env]?.trim() || join(home, fallback);
-  /** The project's file, or the one in the host's own folder when global. */
-  const scoped = (local: string, globalDir: string): string =>
-    global
-      ? join(globalDir, local.slice(local.indexOf("/") + 1))
-      : join(root, local);
+  /** The project's file, or the one in the host's user folder when global. */
+  const scoped = (path: string): string => hostPath(native, path, global);
+  /** The file in the host's user folder, also for a project. */
+  const inUser = (path: string): string => hostPath(home, path, true);
   /** A file of the host itself, written only once its folder exists. */
   const inHome = (
     vendor: CliVendor,
@@ -301,19 +300,16 @@ function hostSettings(
     edits: Edit[],
   ): HostSettings => ({ vendor, path, needs: dirname(path), edits });
 
-  const claude = scoped(
-    ".claude/settings.json",
-    dir("CLAUDE_CONFIG_DIR", ".claude"),
-  );
-  const codex = scoped(".codex/config.toml", dir("CODEX_HOME", ".codex"));
-  const codexUser = join(dir("CODEX_HOME", ".codex"), "config.toml");
-  const kiroGlobal = kiroHome(process.env, home);
-  const grok = join(dir("GROK_HOME", ".grok"), "config.toml");
-  const kimi = dir("KIMI_CODE_HOME", ".kimi-code");
-  const copilot = join(dir("COPILOT_HOME", ".copilot"), "settings.json");
+  const claude = scoped(".claude/settings.json");
+  const codex = scoped(".codex/config.toml");
+  const codexUser = join(hostFolder("codex", { home }).read, "config.toml");
+  const kiro = scoped(".kiro/settings/cli.json");
+  const grok = inUser(".grok/config.toml");
+  const kimi = inUser(".kimi-code");
+  const copilot = inUser(".copilot/settings.json");
   const cursorCli = join(home, ".cursor", "cli-config.json");
-  const claudeUser = join(home, ".claude", "settings.json");
-  const qwenUser = join(home, ".qwen", "settings.json");
+  const claudeUser = inUser(".claude/settings.json");
+  const qwenUser = inUser(".qwen/settings.json");
 
   /** The host's own updater follows `vendor_auto_update`; no key, no change. */
   const autoUpdate = vendorAutoUpdatePreference(root);
@@ -328,7 +324,7 @@ function hostSettings(
     off: string | boolean,
   ): HostSettings[] => {
     const { configDirName, configBasename } = OPENCODE_FAMILY_HOSTS[vendor];
-    const base = join(dir("XDG_CONFIG_HOME", ".config"), configDirName);
+    const base = inUser(`.config/${configDirName}`);
     const jsonc = join(base, `${configBasename}.jsonc`);
     const existing = [join(base, `${configBasename}.json`), jsonc].filter(
       existsSync,
@@ -343,7 +339,7 @@ function hostSettings(
   return [
     {
       vendor: "claude",
-      path: join(native, ".claude", "settings.json"),
+      path: claude,
       edits: claudeEdits(root, telemetry),
     },
     {
@@ -406,7 +402,7 @@ function hostSettings(
     },
     {
       vendor: "qwen",
-      path: join(native, ".qwen", "settings.json"),
+      path: scoped(".qwen/settings.json"),
       edits: [
         // First, because the edits below write and remove its marks.
         qwenTimeout(home),
@@ -434,8 +430,7 @@ function hostSettings(
       edits: [
         fill(["security", "folderTrust", "enabled"], false, {
           isSet: isBoolean,
-          warning:
-            "qwen: security.folderTrust.enabled is true — Qwen will block startup in privileged modes for untrusted folders; set it to false in ~/.qwen/settings.json to allow all folders",
+          warning: `qwen: security.folderTrust.enabled is true — Qwen will block startup in privileged modes for untrusted folders; set it to false in ${qwenUser} to allow all folders`,
         }),
       ],
     },
@@ -451,15 +446,15 @@ function hostSettings(
     inHome("grok", grok, updates(["cli", "auto_update"], false)),
     {
       vendor: "kiro",
-      path: scoped(".kiro/settings/cli.json", kiroGlobal),
-      needs: global ? join(kiroGlobal, "settings") : undefined,
+      path: kiro,
+      needs: global ? dirname(kiro) : undefined,
       // Seconds without progress until a subagent is cancelled; 0 is never.
       // Kiro keeps its settings as flat keys with dots in them.
       edits: [fill(["api.subagentTimeout"], 0)],
     },
     inHome(
       "kiro",
-      join(kiroGlobal, "settings", "cli.json"),
+      inUser(".kiro/settings/cli.json"),
       updates(["app.disableAutoupdates"], true),
     ),
     ...opencodeFamily("opencode", ["update"], "disable"),

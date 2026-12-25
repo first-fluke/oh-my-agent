@@ -25,6 +25,10 @@ import {
   opencodeFamilyConfigPath,
   registerOpencodePlugin,
 } from "../../platform/opencode-plugin-composer.js";
+import {
+  otherInstallations,
+  recordHostFolders,
+} from "../../platform/other-host-folders.js";
 import { installPiExtension } from "../../platform/pi-extension-composer.js";
 import { syncProviderMcp } from "../../platform/provider-mcp.js";
 import {
@@ -57,6 +61,9 @@ import {
   loadDevToolsBrowsers,
   loadOmaConfig,
 } from "../../utils/config.js";
+import { tildePath } from "../../utils/display-path.js";
+import { hostFolder, hostPath, isFolderHost } from "../../utils/host-folder.js";
+import { joinNames } from "../../utils/join-names.js";
 import { syncBrowserMcp } from "../../vendors/browser-mcp.js";
 import { syncRemoteMcp } from "../../vendors/remote-mcp.js";
 import { syncVendorSettings } from "./internal/vendor-settings.js";
@@ -220,6 +227,9 @@ export function link(opts: LinkOptions = {}): LinkResult {
   };
   // Printed even in quiet mode.
   const warn = (line: string): void => console.log(`${pc.yellow("⚠")} ${line}`);
+  /** A host's folder for a message: `local` in a project, else the real one. */
+  const shown = (path: string, local: string): string =>
+    global ? tildePath(path) : local;
 
   // 0. Remove oma's wrappers whose workflow or skill left `.agents/`, in every
   //    vendor folder: the per-vendor steps below prune only the vendors this
@@ -285,14 +295,15 @@ export function link(opts: LinkOptions = {}): LinkResult {
 
   // 2. Hosts without a settings-file hook bridge.
   if (vendors.includes("pi")) {
-    const piDir = join(nativeRoot, ".pi", ...(global ? ["agent"] : []));
+    const piDir = hostPath(nativeRoot, global ? ".pi/agent" : ".pi", global);
     step(join(piDir, "extensions", "oma"), "write", "installPiExtension", () =>
       installPiExtension(root, nativeRoot),
     );
     step(join(piDir, "prompts"), "write", "installPiPromptTemplates", () =>
       installPiPromptTemplates(root, nativeRoot),
     );
-    done("pi (.pi/extensions/oma/, .pi/prompts/)");
+    const dir = shown(piDir, ".pi");
+    done(`pi (${dir}/extensions/oma/, ${dir}/prompts/)`);
   }
   // The opencode family loads in-process plugins from `<host dir>/plugins/`.
   // The bridge sits in a nested `oma/` folder that their flat auto-discovery
@@ -302,6 +313,7 @@ export function link(opts: LinkOptions = {}): LinkResult {
     const { projectDir } = OPENCODE_FAMILY_HOSTS[host];
     const suffix = host === "opencode" ? "" : ` (${host})`;
     const hostDir = opencodeFamilyConfigDir(nativeRoot, host);
+    const dir = shown(hostDir, projectDir);
     step(
       join(hostDir, "plugins", "oma"),
       "write",
@@ -325,12 +337,10 @@ export function link(opts: LinkOptions = {}): LinkResult {
     // oma-config.yaml never reach <host dir>/agents/.
     if (agents === 0)
       warn(
-        `${host}: no agents generated from ${join(root, ".agents", "agents")} — ${projectDir}/agents/ left untouched.`,
+        `${host}: no agents generated from ${join(root, ".agents", "agents")} — ${dir}/agents/ left untouched.`,
       );
     else
-      done(
-        `${host} (${projectDir}/plugins/oma/, ${projectDir}/agents/ — ${agents} agents)`,
-      );
+      done(`${host} (${dir}/plugins/oma/, ${dir}/agents/ — ${agents} agents)`);
   }
   if (vendors.includes("zcode")) {
     const linked = step(
@@ -346,7 +356,7 @@ export function link(opts: LinkOptions = {}): LinkResult {
   // 3. Agents, hooks and rules of the hook vendors. Each vendor's output dirs
   //    are declared in its variant JSON, so the plan names the scope.
   const hosts = hookAndRoleHosts(hookVendors);
-  const codexHooksPath = join(nativeRoot, ".codex", "hooks.json");
+  const codexHooksPath = hostPath(nativeRoot, ".codex/hooks.json", global);
   const codexHooks = (): string | undefined =>
     vendors.includes("codex") && existsSync(codexHooksPath)
       ? readFileSync(codexHooksPath, "utf-8")
@@ -357,11 +367,20 @@ export function link(opts: LinkOptions = {}): LinkResult {
       console.log(
         `${pc.blue("●")} Linking vendors: ${hookVendors.map((v) => pc.cyan(v)).join(", ")}`,
       );
+    if (global)
+      for (const host of hosts) {
+        if (!isFolderHost(host)) continue;
+        const { install, standard } = hostFolder(host);
+        if (install !== standard)
+          record(install, "write", `installVendorAdaptations (${host})`);
+      }
     step(nativeRoot, "write", `installVendorAdaptations ×${hosts.length}`, () =>
       installVendorAdaptations(root, nativeRoot, hosts),
     );
-    if (hosts.length > hookVendors.length)
-      done("cursor (.grok/hooks/, .grok/agents/ for Grok Build 2)");
+    if (hosts.length > hookVendors.length) {
+      const dir = shown(hostPath(nativeRoot, ".grok", global), ".grok");
+      done(`cursor (${dir}/hooks/, ${dir}/agents/ for Grok Build 2)`);
+    }
   }
   const codexHooksChanged = codexHooks() !== codexHooksBefore;
 
@@ -455,7 +474,18 @@ export function link(opts: LinkOptions = {}): LinkResult {
     }
   }
 
-  // 7. Project hygiene. A global install has no repository of its own.
+  // 7. Folders that a variable gave the hosts, or gave them last time. What an
+  //    earlier run wrote into another folder stays: the user may use both.
+  if (global) {
+    if (!dryRun) recordHostFolders(root);
+    const others = otherInstallations(root).map(tildePath);
+    if (others.length > 0)
+      warn(
+        `oh-my-agent is also installed in ${joinNames(others)}, and stays there. ${pc.cyan("oma uninstall --global")} removes it from every folder.`,
+      );
+  }
+
+  // 8. Project hygiene. A global install has no repository of its own.
   if (!global) {
     step(join(root, ".gitignore"), "write", "ensureOmaProjectGitignore", () =>
       ensureOmaProjectGitignore(root),
@@ -475,7 +505,7 @@ export function link(opts: LinkOptions = {}): LinkResult {
     if (guard?.warning) warn(`co-author guard: ${guard.warning}`);
   }
 
-  // 8. Summary.
+  // 9. Summary.
   if (quiet) return result;
   if (dryRun) {
     renderLinkPlan(plan, root);

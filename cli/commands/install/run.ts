@@ -60,6 +60,8 @@ import {
   loadDevToolsBrowsers,
   loadSerenaConfig,
 } from "../../utils/config.js";
+import { tildePath } from "../../utils/display-path.js";
+import { type FolderHost, hostFolder } from "../../utils/host-folder.js";
 import { lockPath } from "../../utils/install-lock.js";
 import { loadProviders } from "../../utils/providers.js";
 import { ensureAsideInstalled } from "../../vendors/aside.js";
@@ -92,6 +94,10 @@ import {
   reportProviderSetup,
 } from "./provider-preferences.js";
 import { resolvePresetSkills } from "./skill-selection.js";
+
+/** The user folder of a host, as the questions name it. */
+const userFolder = (host: FolderHost): string =>
+  `${tildePath(hostFolder(host).install)}/`;
 
 export async function install(options: InstallOptions = {}): Promise<void> {
   const presetSkills = resolvePresetSkills(options.preset);
@@ -196,7 +202,7 @@ export async function install(options: InstallOptions = {}): Promise<void> {
     if (getInstallMode() === "global") {
       if (!nonInteractive) {
         const globalConsent = await p.confirm({
-          message: `You're about to install oh-my-agent globally to ${installRoot}/.agents/. This will modify ~/.claude/, ~/.codex/, etc. Proceed?`,
+          message: `You're about to install oh-my-agent globally to ${installRoot}/.agents/. This will modify ${userFolder("claude")}, ${userFolder("codex")}, etc. Proceed?`,
           initialValue: false,
         });
         if (p.isCancel(globalConsent) || !globalConsent) {
@@ -214,7 +220,7 @@ export async function install(options: InstallOptions = {}): Promise<void> {
             "This is your first global install of oh-my-agent.",
             "Scope:",
             `  - SSOT: ${join(installRoot, ".agents")}/  (all skills, workflows, rules)`,
-            "  - Vendor configs: ~/.claude/, ~/.codex/, ~/.gemini/, ~/.qwen/  (symlinks + settings)",
+            `  - Vendor configs: ${userFolder("claude")}, ${userFolder("codex")}, ~/.gemini/, ${userFolder("qwen")}  (symlinks + settings)`,
             `  - Lock file: ${lockPath(installRoot)}`,
             "Existing per-project installs are not affected.",
           ].join("\n"),

@@ -4,6 +4,7 @@ import {
   mkdtempSync,
   readFileSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -14,6 +15,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { parse as parseYaml } from "yaml";
 import { ALL_CLI_VENDORS } from "../platform/skills-installer.js";
 import { syncBrowserMcp } from "./browser-mcp.js";
+import { browserMcpTargets } from "./browser-mcp-targets.js";
 
 let temp: string;
 let root: string;
@@ -394,4 +396,46 @@ it("writes native global configs outside a separate OMA installation root", () =
     "aside",
   );
   expect(existsSync(join(root, ".codex/config.toml"))).toBe(false);
+});
+
+describe("the MCP file of a global installation", () => {
+  const files = (vendor: string): string[] =>
+    browserMcpTargets(home, [vendor], { global: true, home })
+      .map((target) => target.path)
+      .filter((path) => path !== join(home, ".agents", "mcp.json"));
+
+  it.each([
+    ["claude", "CLAUDE_CONFIG_DIR", ".claude.json"],
+    ["codex", "CODEX_HOME", "config.toml"],
+    ["copilot", "COPILOT_HOME", "mcp-config.json"],
+    ["grok", "GROK_HOME", "config.toml"],
+    ["hermes", "HERMES_HOME", "config.yaml"],
+    ["kilo", "XDG_CONFIG_HOME", "kilo/kilo.jsonc"],
+    ["kimi", "KIMI_CODE_HOME", "mcp.json"],
+    ["kiro", "KIRO_HOME", "settings/mcp.json"],
+    ["opencode", "XDG_CONFIG_HOME", "opencode/opencode.jsonc"],
+    ["pi", "PI_CODING_AGENT_DIR", "mcp.json"],
+    ["qoder", "QODER_CONFIG_DIR", "settings.json"],
+    ["qwen", "QWEN_HOME", "settings.json"],
+  ])("lies for %s in the folder that %s names", (vendor, variable, file) => {
+    const named = join(temp, "an other folder");
+    vi.stubEnv(variable, named);
+    expect(files(vendor)).toEqual([join(named, file)]);
+  });
+
+  it.each([
+    ["claude", "CLAUDE_CONFIG_DIR", ".claude", ".claude.json"],
+    ["codex", "CODEX_HOME", ".codex", ".codex/config.toml"],
+  ])(
+    "lies for %s below HOME when %s names a mirror",
+    (vendor, variable, folder, file) => {
+      const mirror = join(temp, "account");
+      const skills = join(home, folder, "skills");
+      mkdirSync(skills, { recursive: true });
+      mkdirSync(mirror);
+      symlinkSync(skills, join(mirror, "skills"), "junction");
+      vi.stubEnv(variable, mirror);
+      expect(files(vendor)).toEqual([join(home, file)]);
+    },
+  );
 });

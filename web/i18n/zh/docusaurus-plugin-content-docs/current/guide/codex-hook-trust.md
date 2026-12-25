@@ -26,7 +26,7 @@ oh-my-agent 只编辑 `config.toml` 中受影响的表。它会重新读取结�
 - 重新启用你关掉的钩子（`enabled = false`），
 - 在 Codex 创建自己的主目录之前去改动 Codex。
 
-全局安装（`~/.codex/hooks.json`）只得到按钩子的条目，因为没有可信任的项目。
+全局安装（`$CODEX_HOME/hooks.json`，默认 `~/.codex/hooks.json`）只得到按钩子的条目，因为没有可信任的项目。
 
 ---
 

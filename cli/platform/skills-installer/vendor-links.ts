@@ -35,6 +35,19 @@ export function readDir(dir: string): fs.Dirent[] {
   }
 }
 
+/**
+ * What a link in `folder` holds to reach `source`: the relative path, or the
+ * whole one when the folder itself is reached through a link. The system counts
+ * the `..` from the real folder and would end somewhere else.
+ */
+function linkTarget(folder: string, source: string): string {
+  const target = relative(folder, source);
+  return canonicalPath(resolve(canonicalPath(folder), target)) ===
+    canonicalPath(source)
+    ? target
+    : source;
+}
+
 /** `description` in a workflow file's frontmatter. */
 export function workflowDescription(file: string): string | null {
   let content: string;
@@ -131,7 +144,10 @@ export class VendorLinks {
   place(path: string, source: string, kind: LinkKind): string | undefined {
     const stat = lstat(path);
     if (stat?.isSymbolicLink()) {
-      if (resolve(dirname(path), fs.readlinkSync(path)) === resolve(source))
+      if (
+        resolve(dirname(path), fs.readlinkSync(path)) === resolve(source) &&
+        fs.existsSync(path)
+      )
         return "already linked";
       fs.unlinkSync(path);
     } else if (stat && kind === "dir") {
@@ -151,7 +167,7 @@ export class VendorLinks {
     }
     fs.mkdirSync(dirname(path), { recursive: true });
     try {
-      const target = relative(dirname(path), source);
+      const target = linkTarget(dirname(path), source);
       this.ledger.record(
         path,
         source,

@@ -26,7 +26,7 @@ oh-my-agent bewerkt alleen de betrokken tabellen in `config.toml`. Het leest het
 - een hook opnieuw inschakelen die je hebt uitgezet (`enabled = false`),
 - Codex aanraken voordat Codex zijn homedirectory heeft aangemaakt.
 
-Een globale installatie (`~/.codex/hooks.json`) krijgt alleen de vermeldingen per hook, omdat er geen project is om te vertrouwen.
+Een globale installatie (`$CODEX_HOME/hooks.json`, standaard `~/.codex/hooks.json`) krijgt alleen de vermeldingen per hook, omdat er geen project is om te vertrouwen.
 
 ---
 

@@ -26,7 +26,7 @@ oh-my-agent edits only the affected tables in `config.toml`. It re-reads the res
 - re-enables a hook you turned off (`enabled = false`),
 - touches Codex before Codex has created its home directory.
 
-A global install (`~/.codex/hooks.json`) gets the per-hook entries only, because there is no project to trust.
+A global install (`$CODEX_HOME/hooks.json`, default `~/.codex/hooks.json`) gets the per-hook entries only, because there is no project to trust.
 
 ---
 

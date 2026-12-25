@@ -2,6 +2,7 @@ import { readdirSync, readFileSync, realpathSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { parse as parseToml } from "smol-toml";
+import { hostFolder } from "../../utils/host-folder.js";
 
 type Config = {
   plugins?: Record<string, { enabled?: unknown }>;
@@ -40,7 +41,7 @@ export function enabledCodexPlugins(
   projectRoot: string,
   { env = process.env, home = homedir() } = {},
 ): Array<{ id: string; path: string }> {
-  const codex = env.CODEX_HOME?.trim() || join(home, ".codex");
+  const codex = hostFolder("codex", { env, home }).read;
   const user = readConfig(join(codex, "config.toml"));
   let real = projectRoot;
   try {

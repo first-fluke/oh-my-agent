@@ -59,7 +59,7 @@ Every installable OMA vendor except MiniMax, whose configuration file is not doc
 | Hermes | User configuration only | `~/.hermes/config.yaml` | `mcp_servers`, YAML |
 | ZCode | `.zcode/config.json` | `~/.zcode/cli/config.json` | `mcp.servers`, JSON |
 
-Native environment overrides are respected: `CODEX_HOME`, `KIMI_CODE_HOME`, `PI_CODING_AGENT_DIR`, `HERMES_HOME`, and OpenCode's `XDG_CONFIG_HOME`. OpenCode updates existing project-root and `.opencode/` JSON/JSONC configurations so higher-priority files do not retain an obsolete OMA browser selection. JSONC and YAML comments and unrelated settings are preserved.
+A variable of the host that names another folder counts for the global configuration, such as `CLAUDE_CONFIG_DIR` (its `.claude.json` then lies in that folder), `CODEX_HOME`, or `XDG_CONFIG_HOME` for OpenCode and Kilo. [Supported Agents](SUPPORTED_AGENTS.md#folders-of-a-global-installation) lists them all. OpenCode updates existing project-root and `.opencode/` JSON/JSONC configurations so higher-priority files do not retain an obsolete OMA browser selection. JSONC and YAML comments and unrelated settings are preserved.
 
 The retired Gemini CLI path `.gemini/settings.json` is not an Antigravity configuration target. With Antigravity selected, `oma update` removes matching OMA default Serena and browser MCP entries from that existing project file. It preserves customized launchers, unrelated MCP servers and other settings, and leaves HOME files and symlinked configurations alone. This cleanup does not create the file, register replacement servers there, or force a same-version download.
 

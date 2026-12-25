@@ -1,13 +1,13 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
+import { hostPath } from "../utils/host-folder.js";
 import { isRecord } from "../utils/type-guards.js";
 import { resolveAsideCommand } from "./aside.js";
 import { browserMcpDocument } from "./browser-mcp-document.js";
 import {
   type BrowserMcpOptions,
   nativeEntry,
-  piAgentDir,
   reconciliationMcpTargets,
 } from "./browser-mcp-targets.js";
 
@@ -116,7 +116,7 @@ export function syncBrowserMcp(
   const hasMcpBrowser = browsers.some((browser) => browser in SERVERS);
   if (vendors.includes("pi") && hasMcpBrowser) {
     const path = options.global
-      ? join(piAgentDir(options.home ?? homedir()), "settings.json")
+      ? hostPath(options.home ?? homedir(), ".pi/agent/settings.json", true)
       : join(root, ".pi", "settings.json");
     const doc = browserMcpDocument({ path, keys: [], format: "json" });
     const packages = doc.get(["packages"]) ?? [];

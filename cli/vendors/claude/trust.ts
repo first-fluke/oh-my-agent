@@ -45,8 +45,9 @@ import {
   unlinkSync,
   writeFileSync,
 } from "node:fs";
-import { homedir } from "node:os";
 import { dirname, join } from "node:path";
+import { tildePath } from "../../utils/display-path.js";
+import { claudeStateFile, hostFolder } from "../../utils/host-folder.js";
 import { isRecord } from "../../utils/type-guards.js";
 
 export interface ClaudeTrustResult {
@@ -65,7 +66,7 @@ export interface ClaudeTrustResult {
  * that points `CLAUDE_CONFIG_DIR` elsewhere never reads `~/.claude.json`.
  */
 export function claudeJsonPath(env: NodeJS.ProcessEnv = process.env): string {
-  return join(env.CLAUDE_CONFIG_DIR?.trim() || homedir(), ".claude.json");
+  return claudeStateFile(hostFolder("claude", { env }).read, { env });
 }
 
 /**
@@ -80,12 +81,12 @@ export function trustClaudeWorkspace(
   configPath: string,
   projectPath: string,
 ): ClaudeTrustResult {
+  const name = tildePath(configPath);
   if (!existsSync(configPath)) {
     return {
       changed: false,
       alreadyTrusted: false,
-      reason:
-        "~/.claude.json not found (Claude Code not initialized) — skipped",
+      reason: `${name} not found (Claude Code not initialized) — skipped`,
     };
   }
 
@@ -96,8 +97,7 @@ export function trustClaudeWorkspace(
     return {
       changed: false,
       alreadyTrusted: false,
-      reason:
-        "~/.claude.json is not valid JSON — skipped to avoid clobbering Claude Code state",
+      reason: `${name} is not valid JSON — skipped to avoid clobbering Claude Code state`,
     };
   }
 
@@ -105,7 +105,7 @@ export function trustClaudeWorkspace(
     return {
       changed: false,
       alreadyTrusted: false,
-      reason: "~/.claude.json is not a JSON object — skipped",
+      reason: `${name} is not a JSON object — skipped`,
     };
   }
 

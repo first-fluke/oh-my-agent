@@ -21,6 +21,8 @@ Mặc định, `oma install` giới hạn mọi thứ trong thư mục project h
 
 Hai mode có thể cùng tồn tại. `oma doctor` báo cáo cả hai install nếu có và chỉ ra drift giữa chúng.
 
+Config vendor được ghi vào thư mục mà chính công cụ đó đọc. Khi `CLAUDE_CONFIG_DIR` hoặc `CODEX_HOME` trỏ tới một thư mục khác, oma ghi skill, agent, hook, rule và setting vào đó thay vì vào `~/.claude/` hoặc `~/.codex/`. Điều này cũng đúng với `COPILOT_HOME`, `GROK_HOME`, `HERMES_HOME`, `KIMI_CODE_HOME`, `KIRO_HOME`, `MINIMAX_DATA_DIR`, `PI_CODING_AGENT_DIR`, `QODER_CONFIG_DIR`, `QWEN_HOME` và `XDG_CONFIG_HOME` (OpenCode và Kilo). Giá trị trống được coi như chưa đặt. Có một ngoại lệ. Một số chương trình cấp cho mỗi tài khoản một thư mục phản chiếu thư mục mặc định; `skills` trong đó là link tới thư mục mặc định. Khi đó oma ghi vào thư mục mặc định, vì như vậy mọi tài khoản đều nhận được. Nếu sau này bạn đổi biến, bản cài trong thư mục kia vẫn còn, và `oma uninstall --global` gỡ oma khỏi mọi thư mục.
+
 Sau khi global install thành công, xác minh các file theo user root và profile đã resolve:
 
 ```bash
@@ -142,9 +144,9 @@ oma uninstall [--dry-run]
 OMA_HOME=/tmp/oma-test oma install --global
 ```
 
-`OMA_HOME` là storage root toàn cục, không phải target của project install. Với giá trị trên, các định nghĩa global nằm ở `/tmp/oma-test/.agents/`; project install và link vẫn dùng `<cwd>/.agents/`. Setting native và thông tin xác thực của vendor nằm ngoài `OMA_HOME`. Các file tích hợp OpenCode global được ghi vào `~/.config/opencode/` dưới thư mục HOME thực.
+`OMA_HOME` là storage root toàn cục, không phải target của project install. Với giá trị trên, các định nghĩa global nằm ở `/tmp/oma-test/.agents/`; project install và link vẫn dùng `<cwd>/.agents/`. Setting native và thông tin xác thực của vendor nằm ngoài `OMA_HOME`. Các file tích hợp OpenCode global được ghi vào `~/.config/opencode/` dưới thư mục HOME thực, hoặc vào `$XDG_CONFIG_HOME/opencode/` khi đặt biến đó.
 
-`OMA_STATE_HOME` là ngoại lệ rõ ràng cho storage runtime của profile/L1/project: nó phải là path tuyệt đối và chứa `u/`. Khi không đặt, profile theo `OMA_HOME`. `XDG_CONFIG_HOME` không còn di chuyển state của OMA và không thay đổi output path OpenCode của OMA. Secret trong OS Keychain, dữ liệu AgentMemory/Honcho và cache của managed toolchain vẫn thuộc về owner hiện có của chúng.
+`OMA_STATE_HOME` là ngoại lệ rõ ràng cho storage runtime của profile/L1/project: nó phải là path tuyệt đối và chứa `u/`. Khi không đặt, profile theo `OMA_HOME`. `XDG_CONFIG_HOME` không còn di chuyển state của OMA. Secret trong OS Keychain, dữ liệu AgentMemory/Honcho và cache của managed toolchain vẫn thuộc về owner hiện có của chúng.
 
 ## Bố cục storage toàn cục {#global-storage-layout}
 

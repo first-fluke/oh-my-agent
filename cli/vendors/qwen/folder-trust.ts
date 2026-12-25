@@ -22,9 +22,10 @@
 
 import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { dirname, join, normalize, resolve, sep } from "node:path";
+import { hostFolder } from "../../utils/host-folder.js";
 import { parseJsonForMerge } from "../../utils/merge-read.js";
 import { safeWriteFile } from "../../utils/safe-write.js";
-import { type QwenApprovalContext, qwenGlobalDir } from "./hook-approvals.js";
+import type { QwenApprovalContext } from "./hook-approvals.js";
 
 export interface QwenFolderTrustResult {
   changed: boolean;
@@ -39,7 +40,7 @@ export function qwenTrustedFoldersPath(
   const env = context.env ?? process.env;
   return (
     env.QWEN_CODE_TRUSTED_FOLDERS_PATH ||
-    join(qwenGlobalDir(context), "trustedFolders.json")
+    join(hostFolder("qwen", context).read, "trustedFolders.json")
   );
 }
 

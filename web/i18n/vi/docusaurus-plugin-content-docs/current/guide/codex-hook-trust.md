@@ -26,7 +26,7 @@ oh-my-agent chỉ sửa các bảng bị ảnh hưởng trong `config.toml`. Nó
 - bật lại hook bạn đã tắt (`enabled = false`),
 - đụng tới Codex trước khi Codex tạo thư mục home của nó.
 
-Cài global (`~/.codex/hooks.json`) chỉ nhận các entry per-hook, vì không có project để trust.
+Cài global (`$CODEX_HOME/hooks.json`, mặc định `~/.codex/hooks.json`) chỉ nhận các entry per-hook, vì không có project để trust.
 
 ---
 

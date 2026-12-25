@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
-import { homedir } from "node:os";
 import { join } from "node:path";
+import { hostFolder } from "../../../utils/host-folder.js";
 import { parseTimestampMs, readJsonlSync } from "../../conversation-log.js";
 import { registerParser } from "../registry.js";
 import type { NormalizedEntry } from "../types.js";
@@ -13,8 +13,7 @@ import {
   toRawTurns,
 } from "../utils/history-parser.js";
 
-const CLAUDE_DIR =
-  process.env.CLAUDE_CONFIG_DIR?.trim() || join(homedir(), ".claude");
+const CLAUDE_DIR = hostFolder("claude").read;
 const HISTORY_PATH = join(CLAUDE_DIR, "history.jsonl");
 const PROJECTS_DIR = join(CLAUDE_DIR, "projects");
 

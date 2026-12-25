@@ -4,12 +4,14 @@ import {
   readFileSync,
   realpathSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parse as parseToml } from "smol-toml";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { canCreateFileSymlink } from "../../test/link-assertions.js";
 import {
   codexHookHash,
   codexOmaHookTrustEntries,
@@ -237,6 +239,41 @@ describe("trustCodexOmaHooks", () => {
     );
     trustCodexOmaHooks({ configPath, hooksPath });
     expect(config().hooks.state[key]).toEqual({ enabled: false });
+  });
+
+  it("names a hooks.json that is a link by its own path, as Codex does", {
+    skip: !canCreateFileSymlink(),
+  }, () => {
+    const link = join(codexHomeDir, "hooks.json");
+    symlinkSync(hooksPath, link);
+
+    trustCodexOmaHooks({ configPath, hooksPath: link });
+
+    expect(Object.keys(config().hooks.state).sort()).toEqual([
+      `${link}:pre_tool_use:0:0`,
+      `${link}:stop:0:0`,
+      `${link}:user_prompt_submit:0:0`,
+    ]);
+  });
+
+  it("names a folder behind a link by both paths", () => {
+    const link = join(dir, "by link");
+    symlinkSync(codexHomeDir, link, "junction");
+    writeFileSync(
+      join(codexHomeDir, "hooks.json"),
+      JSON.stringify({ hooks: { Stop: OMA_HOOKS.hooks.Stop } }),
+    );
+
+    trustCodexOmaHooks({
+      configPath: join(link, "config.toml"),
+      hooksPath: join(link, "hooks.json"),
+    });
+
+    expect(Object.keys(config().hooks.state).sort()).toEqual(
+      [link, codexHomeDir]
+        .map((folder) => `${join(folder, "hooks.json")}:stop:0:0`)
+        .sort(),
+    );
   });
 
   it("skips when Codex has no home yet", () => {

@@ -26,7 +26,7 @@ oh-my-agent bearbeitet in `config.toml` nur die betroffenen Tabellen. Es liest d
 - einen Hook wieder aktivieren, den Sie ausgeschaltet haben (`enabled = false`),
 - Codex berühren, bevor Codex sein Home-Verzeichnis angelegt hat.
 
-Eine globale Installation (`~/.codex/hooks.json`) erhält nur die Einträge pro Hook, weil es kein Projekt gibt, dem vertraut werden kann.
+Eine globale Installation (`$CODEX_HOME/hooks.json`, Standard `~/.codex/hooks.json`) erhält nur die Einträge pro Hook, weil es kein Projekt gibt, dem vertraut werden kann.
 
 ---
 

@@ -4,6 +4,7 @@ import {
   OPENCODE_FAMILY_HOSTS,
   type OpencodeFamilyVendor,
 } from "../constants/opencode-family.js";
+import { type HostFolders, hostPath } from "../utils/host-folder.js";
 import { readJsonForMerge, warnUnmergeable } from "../utils/merge-read.js";
 import {
   installBridge,
@@ -61,17 +62,19 @@ export const OPENCODE_PACKAGE_ENTRY_SOURCE = join(
 
 /**
  * Native config dir of an opencode-family host: `<root>/.opencode` in project
- * mode, `<home>/.config/opencode` in global mode (`.kilo` / `.config/kilo` for
- * Kilo). `nativeRoot` is the project root or HOME respectively.
+ * mode, `$XDG_CONFIG_HOME/opencode` or `<home>/.config/opencode` in global mode
+ * (`kilo` instead of `opencode` for Kilo). `nativeRoot` is the project root or
+ * HOME respectively.
  */
 export function opencodeFamilyConfigDir(
   nativeRoot: string,
   host: OpencodeFamilyVendor = "opencode",
   global = safeGetInstallMode() === "global",
+  folders?: HostFolders,
 ): string {
   const spec = OPENCODE_FAMILY_HOSTS[host];
   return global
-    ? join(nativeRoot, ".config", spec.configDirName)
+    ? hostPath(nativeRoot, `.config/${spec.configDirName}`, true, folders)
     : join(nativeRoot, spec.projectDir);
 }
 

@@ -8,6 +8,7 @@ import { safeGetInstallMode } from "../../../platform/install-context.js";
 import { applyCursorRules } from "../../../platform/rules.js";
 import { installCopilotWorkflowPrompts } from "../../../platform/skills-installer.js";
 import type { CliVendor } from "../../../types/index.js";
+import { hostFolder } from "../../../utils/host-folder.js";
 import {
   readJsonForMerge,
   warnUnmergeable,
@@ -27,26 +28,24 @@ import {
   ensureClaudeWorkspaceTrust,
 } from "../../../vendors/claude/trust.js";
 import { installCommandCodeStatusline } from "../../../vendors/commandcode/statusline.js";
-import { grokHome } from "../../../vendors/grok/trust.js";
 import { syncHostSettings } from "../../../vendors/host-settings.js";
 import {
   type HostTrustOutcome,
   hostTrustSteps,
 } from "../../../vendors/host-trust.js";
-import { kimiHome } from "../../../vendors/kimi/auth.js";
 import { installKimiHooks } from "../../../vendors/kimi/hooks.js";
-import { applyKiroOmaHooksAgent } from "../../../vendors/kiro/settings.js";
-import { minimaxHome } from "../../../vendors/minimax/auth.js";
+import {
+  applyKiroOmaHooksAgent,
+  KIRO_PROJECT_OMA_HOOKS_AGENT_PATH,
+  kiroPath,
+} from "../../../vendors/kiro/settings.js";
 import {
   installMiniMaxHooks,
   miniMaxHooksPath,
 } from "../../../vendors/minimax/hooks.js";
 import { installMiniMaxStatusline } from "../../../vendors/minimax/statusline.js";
 import { installQoderHooks } from "../../../vendors/qoder/hooks.js";
-import {
-  applyQoderGlobalDefaults,
-  qoderHome,
-} from "../../../vendors/qoder/settings.js";
+import { applyQoderGlobalDefaults } from "../../../vendors/qoder/settings.js";
 import {
   ensureQwenHookApproval,
   qwenHookApprovalsPath,
@@ -84,7 +83,8 @@ export function syncVendorSettings(
 ): VendorSettingsResult {
   if (ctx.configuredVendors.includes("qoder")) {
     const userScope = safeGetInstallMode() === "global";
-    const dir = userScope ? qoderHome() : join(ctx.nativeRoot, ".qoder");
+    const userDir = hostFolder("qoder").install;
+    const dir = userScope ? userDir : join(ctx.nativeRoot, ".qoder");
     ctx.record(join(dir, "settings.json"), "write", "installQoderHooks");
     ctx.record(join(dir, "hooks"), "write", "installQoderHooks");
     if (!userScope && existsSync(join(dir, "settings.local.json")))
@@ -95,7 +95,7 @@ export function syncVendorSettings(
       );
     if (ctx.qoderGlobalDefaults)
       ctx.record(
-        join(qoderHome(), "settings.json"),
+        join(userDir, "settings.json"),
         "write",
         "applyQoderGlobalDefaults (explicit opt-in)",
       );
@@ -194,7 +194,7 @@ export function syncVendorSettings(
   // 4f-kiro. Kiro uses agent configuration for hooks and mcp.json for MCP.
   if (configuredVendors.includes("kiro")) {
     record(
-      join(nativeRoot, ".kiro", "agents", "oma-hooks.json"),
+      kiroPath(nativeRoot, KIRO_PROJECT_OMA_HOOKS_AGENT_PATH),
       "write",
       "applyKiroOmaHooksAgent",
     );
@@ -316,9 +316,8 @@ export function syncVendorSettings(
   //     skipped (kimi.json is homeOnly) and we merge into HOME here. Gated on
   //     recorded consent (kimi in configuredVendors), like the agy block above.
   if (configuredVendors.includes("kimi")) {
-    // kimiHome() honors KIMI_CODE_HOME, exactly as installKimiHooks does.
     record(
-      join(kimiHome(), "config.toml"),
+      join(hostFolder("kimi").install, "config.toml"),
       "write",
       "installKimiHooks (merge)",
     );
@@ -339,7 +338,8 @@ export function syncVendorSettings(
   //     `tui.customStatusLine.command`. See vendors/minimax/{hooks,statusline}.ts.
   if (configuredVendors.includes("minimax")) {
     const userScope = safeGetInstallMode() === "global";
-    const targetDir = userScope ? minimaxHome() : nativeRoot;
+    const dataDir = hostFolder("minimax").install;
+    const targetDir = userScope ? dataDir : nativeRoot;
     const hooksPath = miniMaxHooksPath(targetDir, userScope);
     record(hooksPath, "write", "installMiniMaxHooks (merge)");
     if (!dryRun) {
@@ -359,7 +359,6 @@ export function syncVendorSettings(
       }
     }
 
-    const dataDir = minimaxHome();
     const configPath = join(dataDir, "config.yaml");
     record(configPath, "write", "installMiniMaxStatusline (HUD)");
     if (!dryRun) {
@@ -419,7 +418,7 @@ function syncHostTrust(
   });
   // Whoever chose Cursor may not have Grok Build 2, which asks this store.
   // Then there is nothing to trust, and nothing to report about it.
-  const hosts = existsSync(grokHome())
+  const hosts = existsSync(hostFolder("grok").read)
     ? hookAndRoleHosts(configuredVendors)
     : configuredVendors;
   const outcomes: Partial<Record<CliVendor, HostTrustOutcome>> = {};
@@ -437,7 +436,12 @@ function syncHostTrust(
         reason: error instanceof Error ? error.message : String(error),
       };
     }
-    outcomes[step.vendor] = outcome;
+    // Codex has two steps when it reads a copy of the hooks file.
+    const earlier = outcomes[step.vendor];
+    outcomes[step.vendor] = {
+      changed: outcome.changed || earlier?.changed === true,
+      reason: earlier?.reason ?? outcome.reason,
+    };
     if (quiet) continue;
     if (outcome.changed) {
       console.log(`${pc.green("✓")} ${step.label}`);

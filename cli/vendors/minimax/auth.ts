@@ -1,24 +1,7 @@
 import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-
-/**
- * MiniMax Code (mcode) data directory.
- *
- * mcode reads `MINIMAX_DATA_DIR`, then `MAVIS_DATA_DIR`, before falling back
- * to `~/.minimax` (docs/installation.md, "Accounts and data"). The profile
- * `config.yaml` and the user-scope `hooks.json` both live there.
- */
-export function minimaxHome(
-  env: NodeJS.ProcessEnv = process.env,
-  home: string = homedir(),
-): string {
-  return (
-    env.MINIMAX_DATA_DIR?.trim() ||
-    env.MAVIS_DATA_DIR?.trim() ||
-    join(home, ".minimax")
-  );
-}
+import { hostFolder } from "../../utils/host-folder.js";
 
 /**
  * Files whose presence means the user has run mcode in this data directory.
@@ -40,6 +23,6 @@ export function isMiniMaxAuthenticated(
   home: string = homedir(),
 ): boolean {
   if (env.MINIMAX_API_KEY?.trim()) return true;
-  const base = minimaxHome(env, home);
+  const base = hostFolder("minimax", { env, home }).read;
   return CONFIGURED_FILES.some((file) => existsSync(join(base, file)));
 }

@@ -24,6 +24,7 @@
 import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, parse } from "node:path";
+import { hostFolder } from "../../utils/host-folder.js";
 import { safeWriteFile } from "../../utils/safe-write.js";
 import { editTomlTables } from "../../utils/toml-table-edit.js";
 
@@ -31,11 +32,6 @@ export interface GrokTrustResult {
   changed: boolean;
   alreadyTrusted: boolean;
   reason?: string;
-}
-
-/** `$GROK_HOME`, default `~/.grok`. */
-export function grokHome(): string {
-  return process.env.GROK_HOME || join(homedir(), ".grok");
 }
 
 function realpathOr(path: string): string {
@@ -119,5 +115,8 @@ export function trustGrokFolder(
 
 /** Pre-accept Grok folder trust for a project install. */
 export function ensureGrokFolderTrust(projectRoot: string): GrokTrustResult {
-  return trustGrokFolder(join(grokHome(), "trusted_folders.toml"), projectRoot);
+  return trustGrokFolder(
+    join(hostFolder("grok").read, "trusted_folders.toml"),
+    projectRoot,
+  );
 }

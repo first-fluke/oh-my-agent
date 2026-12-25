@@ -8,6 +8,7 @@ import {
 import { basename, dirname, isAbsolute, join, relative } from "node:path";
 import { OPENCODE_FAMILY_VENDORS } from "../constants/opencode-family.js";
 import { ALL_CLI_VENDORS } from "../constants/vendors.js";
+import { type HostFolders, hostPath } from "../utils/host-folder.js";
 import { isRecord } from "../utils/type-guards.js";
 import { browserMcpDocument } from "../vendors/browser-mcp-document.js";
 import {
@@ -134,18 +135,23 @@ const runsOma = (value: unknown): boolean =>
 type ConfigDocument = ReturnType<typeof browserMcpDocument>;
 
 /**
- * Find everything oma wrote into the hosts under `nativeRoot`. Read-only.
- * `kept` lists script folders that hold changed or unrecorded files.
+ * Find everything oma wrote into the hosts under `nativeRoot`, or into their
+ * user folders. Read-only. `folders` names other user folders than the ones
+ * that the hosts have now. `kept` lists script folders that hold changed or
+ * unrecorded files.
  */
 export function findHostWiring(
   root: string,
   nativeRoot: string,
   global: boolean,
+  folders?: HostFolders,
 ): { found: HostWiring[]; kept: string[] } {
   const found: HostWiring[] = [];
   const kept: string[] = [];
   const containers = new Set<string>();
   const documents = new Map<string, ConfigDocument | undefined>();
+  const place = (path: string): string =>
+    hostPath(nativeRoot, path, global, folders);
   const inNative = (path: string): boolean => {
     const rel = relative(nativeRoot, path);
     return !rel.startsWith("..") && !isAbsolute(rel);
@@ -185,21 +191,21 @@ export function findHostWiring(
   };
 
   for (const [dir, settings] of HOOK_FILES) {
-    const doc = open(join(nativeRoot, settings));
+    const doc = open(place(settings));
     doc?.set(["hooks"], withoutOmaHooks(doc.get(["hooks"])));
     if (runsHud(doc?.get(["statusLine"]))) doc?.set(["statusLine"], undefined);
     if (isRecord(doc?.get(["ui"])) && runsHud(doc?.get(["ui", "statusLine"])))
       doc?.set(["ui", "statusLine"], undefined);
 
-    const wrapper = join(nativeRoot, dir, OMA_HOOK_WRAPPER_FILENAME);
+    const wrapper = join(place(dir), OMA_HOOK_WRAPPER_FILENAME);
     if (stat(wrapper)?.isFile() && isOmaWrapperScript(wrapper))
       addFile(wrapper, "hook wrapper");
-    const scripts = join(nativeRoot, dir, "oma");
+    const scripts = join(place(dir), "oma");
     addFolder(scripts, "hook scripts", isOwnedScriptDir(scripts));
   }
 
   // Kiro runs the hooks through an agent of that name, removed above.
-  const kiro = open(join(nativeRoot, KIRO_PROJECT_SETTINGS_PATH));
+  const kiro = open(place(KIRO_PROJECT_SETTINGS_PATH));
   if (kiro?.get(["chat.defaultAgent"]) === OMA_KIRO_HOOKS_AGENT_NAME)
     kiro.set(["chat.defaultAgent"], undefined);
 
@@ -209,11 +215,11 @@ export function findHostWiring(
     if (name.startsWith("oma-")) agyHooks?.set([name], undefined);
 
   for (const dir of PLUGIN_DIRS) {
-    const path = join(nativeRoot, dir);
+    const path = place(dir);
     addFolder(path, "hook plugin", isOwnedScriptDir(path, PLUGIN_ENTRIES));
   }
   for (const host of OPENCODE_FAMILY_VENDORS) {
-    const dir = opencodeFamilyConfigDir(nativeRoot, host, global);
+    const dir = opencodeFamilyConfigDir(nativeRoot, host, global, folders);
     const doc = open(opencodeFamilyConfigPath(dir, host));
     const plugins = doc?.get(["plugin"]);
     if (!Array.isArray(plugins) || !plugins.includes(OPENCODE_PLUGIN_ENTRY))
@@ -223,9 +229,14 @@ export function findHostWiring(
   }
 
   const ssotMcp = join(root, ".agents", "mcp.json");
-  for (const target of browserMcpTargets(root, ALL_CLI_VENDORS, { global })) {
+  for (const target of browserMcpTargets(root, ALL_CLI_VENDORS, {
+    global,
+    folders,
+  })) {
     // `.agents/mcp.json` is the user's own source of MCP servers.
-    if (!inNative(target.path) || target.path === ssotMcp) continue;
+    if (target.path === ssotMcp) continue;
+    // Some hosts have only a user file, which is not the project's.
+    if (!global && !inNative(target.path)) continue;
     const doc = open(target.path, target.format);
     let servers: unknown;
     try {
@@ -260,7 +271,7 @@ export function findHostWiring(
   }
 
   for (const dir of GENERATED_DIRS) {
-    const folder = join(nativeRoot, dir);
+    const folder = place(dir);
     if (!stat(folder)?.isDirectory()) continue;
     for (const entry of readdirSync(folder, { withFileTypes: true })) {
       const path = join(folder, entry.name);
@@ -270,7 +281,7 @@ export function findHostWiring(
   }
   // Claude's rule copies have no marker, so the text has to match the source.
   for (const rule of readRules(root)) {
-    const path = join(nativeRoot, ".claude", "rules", `${rule.name}.md`);
+    const path = join(place(".claude/rules"), `${rule.name}.md`);
     if (
       stat(path)?.isFile() &&
       readFileSync(path, "utf-8").includes(rule.body.trim())

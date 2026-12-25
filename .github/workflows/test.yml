@@ -164,6 +164,8 @@ jobs:
       #     which Windows does not have
       #   - oma run worktrees / merge: real git worktrees beside the project, in
       #     folders with spaces, removed after the merge
+      #   - folders of the hosts in a global installation: junctions, and hook
+      #     commands with a drive letter and spaces
       # Existing cases mock command runners / fs. The bootstrap harness runs
       # only its CLI install block in bounded pwsh processes with mocked bun.
       - name: Test win32-only code paths
@@ -192,7 +194,10 @@ jobs:
           __tests__/hooks-state-index-lock.test.ts
           io/oma-code-install.test io/oma-code-command.test
           platform/oma-invocation.test
-          run/command.test
+          run/command.test utils/host-folder.test
+          utils/host-folder-win32.test platform/other-host-folders.test
+          platform/vendor-adapter.test vendors/host-trust.test
+          __tests__/global-host-folders.test.ts
 
       - name: Smoke test install.sh (skip bunx)
         if: matrix.os != 'windows-latest'

@@ -10,6 +10,7 @@ import {
   parseFrontmatter,
   serializeFrontmatter,
 } from "../utils/frontmatter.js";
+import { hostPath } from "../utils/host-folder.js";
 import {
   type CodeProviderName,
   DEFAULT_CODE_PROVIDER,
@@ -21,6 +22,7 @@ import {
   vendorDescriptor,
 } from "../vendors/descriptors.js";
 import { bindDefinitionPaths } from "./definition-paths.js";
+import { safeGetInstallMode } from "./install-context.js";
 import { createSearchProviderRegistry } from "./search-providers.js";
 import { getInstalledSkillNames } from "./skills-installer/skill-symlinks.js";
 
@@ -81,7 +83,7 @@ function writeRuleFiles(
 ): string[] {
   const rules = readRules(sourceDir);
   if (rules.length === 0) return [];
-  const dir = join(targetDir, hostDir);
+  const dir = hostPath(targetDir, hostDir, safeGetInstallMode() === "global");
   mkdirSync(dir, { recursive: true });
   return rules
     .filter((rule) => {

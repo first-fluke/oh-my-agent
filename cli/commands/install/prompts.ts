@@ -18,6 +18,8 @@ import {
   vendorRequiresHomeConsent,
 } from "../../platform/skills-installer.js";
 import type { CliTool, CliVendor } from "../../types/index.js";
+import { tildePath } from "../../utils/display-path.js";
+import { hostFolder } from "../../utils/host-folder.js";
 import { answered } from "../../utils/prompt-answer.js";
 import { getExistingPreset, getExistingVendors } from "./preferences.js";
 
@@ -209,14 +211,14 @@ export async function promptVendors(
           {
             value: "kimi" as const,
             label: "Kimi Code CLI",
-            hint: "hooks — HOME (~/.kimi-code/) + native .agents/skills + project Serena MCP",
+            hint: `hooks — HOME (${tildePath(hostFolder("kimi").install)}/) + native .agents/skills + project Serena MCP`,
           },
         ]
       : []),
     {
       value: "minimax",
       label: "MiniMax Code (mcode)",
-      hint: "hooks in .minimax/hooks.json (activate them in mcode) + native .agents/skills + AGENTS.md + HUD via ~/.minimax/config.yaml",
+      hint: `hooks in .minimax/hooks.json (activate them in mcode) + native .agents/skills + AGENTS.md + HUD via ${tildePath(hostFolder("minimax").install)}/config.yaml`,
     },
     {
       value: "qoder",
@@ -396,9 +398,8 @@ export async function selectClisWithConsent(
         continue;
       }
       const nativeSkills = CLI_SKILLS_DIR[cli].native === true;
-      const homeTarget = nativeSkills
-        ? `~/${dirname(CLI_SKILLS_DIR[cli].homePath)}`
-        : getVendorDisplayPath(cli);
+      const skillsDir = getVendorDisplayPath(cli);
+      const homeTarget = nativeSkills ? dirname(skillsDir) : skillsDir;
       const consent = answered(
         await p.confirm({
           message: `${cli} ${nativeSkills ? "hooks write" : "export writes"} to HOME (${pc.cyan(homeTarget)}). Proceed?`,
