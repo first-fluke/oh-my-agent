@@ -62,6 +62,7 @@ import { syncRemoteMcp } from "../../vendors/remote-mcp.js";
 import { syncVendorSettings } from "./internal/vendor-settings.js";
 import type { LinkPlanEntry } from "./plan.js";
 import { renderLinkPlan } from "./plan.js";
+import { refuseUnknownHosts } from "./unknown-hosts.js";
 
 export interface LinkOptions {
   /**
@@ -69,6 +70,12 @@ export interface LinkOptions {
    * `.agents/oma-config.yaml`, then to `ALL_CLI_VENDORS`.
    */
   vendorFilter?: string[];
+  /**
+   * Stop on a name in `vendorFilter` that is no host. `oma link` sets it for
+   * the names the user typed; `install` and `update` pass a project's settings,
+   * where an old name must not stop the run.
+   */
+  rejectUnknownHosts?: boolean;
   qoderGlobalDefaults?: boolean;
   /** Print only errors and warnings; the caller renders the result. */
   quiet?: boolean;
@@ -185,6 +192,11 @@ export function link(opts: LinkOptions = {}): LinkResult {
     process.exitCode = 1;
     return result;
   }
+
+  // Before the first write, also in a preview: a name that is no host stops
+  // the run here.
+  if (opts.rejectUnknownHosts && refuseUnknownHosts(opts.vendorFilter))
+    return result;
 
   const record = (
     path: string,
