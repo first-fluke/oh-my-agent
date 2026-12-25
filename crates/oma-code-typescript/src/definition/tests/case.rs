@@ -22,7 +22,7 @@ const WORDS: &str = " abstract accessor any as async asserts await boolean break
     switch symbol throw true try type typeof undefined unique unknown using var void while with yield ";
 
 /// Lines for which only the engine has an answer, or a better one.
-const BETTER: [&str; 11] = [
+const BETTER: [&str; 13] = [
     // A name in a type.
     r#"const picked: Cart["price" | "total"] = 1;"#,
     r#"type Either = Entity["parcel" | "made"] | Entity["parcel"]["weight"];"#,
@@ -38,6 +38,9 @@ const BETTER: [&str; 11] = [
     // A package of the repository that is not built.
     r#"import { assemble } from "@more/built";"#,
     "export const bolt = assemble().bolt;",
+    // Of one that is built the server knows only what the build has made.
+    r#"import { label } from "@acme/built";"#,
+    "export const i = label.text;",
 ];
 
 pub const NO_LIMITS: Limits = Limits {

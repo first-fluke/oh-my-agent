@@ -13,6 +13,7 @@ use std::str::Chars;
 use oma_code_core::{Open, Position, ProjectPath, Reason, Why};
 use serde_json::{Map, Value, json};
 
+use crate::defaults::OF_NODE;
 use crate::disk::{self, Disk, folder, join, upward};
 use crate::own::{Own, package};
 
@@ -47,6 +48,9 @@ const VALUES: [&str; 19] = [
     "strict",
     "strictNullChecks",
 ];
+
+/// Options by which an import like `./cart` leads to a file that is called or lies otherwise.
+const FINDING: [&str; 2] = ["moduleSuffixes", "rootDirs"];
 
 /// What the config of a folder is called for an editor. The first one counts more.
 const OPENED: [&str; 2] = ["tsconfig.json", "jsconfig.json"];
@@ -193,6 +197,20 @@ impl Config {
         best.map_or(Vec::new(), |(_, targets)| targets)
     }
 
+    /// Does the compiler look for modules like Node does? Then an import in an ES module has to name the ending of the
+    /// file.
+    fn is_of_node(&self) -> bool {
+        let mut options = ["moduleResolution", "module"].into_iter();
+        let way = options.find_map(|option| self.options.get(option)?.as_str());
+        way.is_some_and(|way| OF_NODE.contains(&way.to_lowercase().as_str()))
+    }
+
+    /// Does an import like `./cart` that is written for another config lead to the same file here?
+    pub fn finds_like(&self, other: &Self) -> bool {
+        let is_same = |option: &&str| self.options.get(*option) == other.options.get(*option);
+        FINDING.iter().all(is_same) && (other.is_of_node() || !self.is_of_node())
+    }
+
     /// The import that the compiler adds to every file with tags like `<Cart />`, when the config says from where
     /// these come.
     pub fn runtime(&self) -> Option<String> {
@@ -250,6 +268,10 @@ pub struct Configs<'d> {
     written: RefCell<HashMap<String, Written>>,
     configs: RefCell<HashMap<String, Rc<Config>>>,
     owners: RefCell<HashMap<ProjectPath, Option<Rc<str>>>>,
+    /// By a config, all to which it refers, also by way of others.
+    referred: RefCell<HashMap<String, Rc<BTreeSet<String>>>>,
+    /// By a config and the folder of a package, whether the project has the source of that.
+    sources: RefCell<HashMap<(String, Rc<str>), bool>>,
     /// Folders, and whether a config for the files in them could not be read completely.
     near_gaps: RefCell<HashMap<String, bool>>,
 }
@@ -264,6 +286,8 @@ impl<'d> Configs<'d> {
             written: RefCell::default(),
             configs: RefCell::default(),
             owners: RefCell::default(),
+            referred: RefCell::default(),
+            sources: RefCell::default(),
             near_gaps: RefCell::default(),
         }
     }
@@ -333,6 +357,88 @@ impl<'d> Configs<'d> {
         let owner = self.look(file, &mut Vec::new()).map(Rc::from);
         let mut owners = self.owners.borrow_mut();
         owners.entry(file.clone()).or_insert(owner).clone()
+    }
+
+    /// The config by which the compiler has to follow the imports of a file, when that is not the one of the project
+    /// at which it looks.
+    ///
+    /// In `packages/ui` the path `@/cart` means another file than in `apps/web`. When the app gets the source of that
+    /// package, the compiler takes it for a part of the app. But when the app gets what a build makes of it, its own
+    /// config has said what its imports mean, although nothing is built here and the compiler sees the source. The
+    /// same holds for a project to which another one refers.
+    pub fn deciding(&self, project: Option<&str>, file: &ProjectPath) -> Option<Rc<str>> {
+        let referred = project.map(|project| self.referred(project));
+        let referred = referred.unwrap_or_default();
+        let home = self.own.around(&self.disk.full(&file.folder()));
+        let is_built =
+            home.is_some_and(|home| self.own.is_built(&home) && !self.has_source(project, &home));
+        if referred.is_empty() && !is_built {
+            return None;
+        }
+        let own = self.of(file).filter(|own| Some(&**own) != project)?;
+        let is_listed = |project| self.contains(project, &self.disk.full(file));
+        let is_guest = is_built && !project.is_some_and(is_listed);
+        (is_guest || referred.contains(&*own)).then_some(own)
+    }
+
+    /// Does a project get the source of the package in this folder, also when a build makes something else of it for
+    /// others? That is so in the package itself, and where the `paths` of a config lead to the source.
+    fn has_source(&self, project: Option<&str>, home: &Rc<str>) -> bool {
+        let Some(project) = project else {
+            return false;
+        };
+        let key = (project.to_owned(), home.clone());
+        if let Some(known) = self.sources.borrow().get(&key) {
+            return *known;
+        }
+        let config = self.read(project);
+        let is_source = |lead: &String| disk::is_below(lead, home) && !self.own.is_made(lead, home);
+        let name = self.own.about(home).name.clone().unwrap_or_default();
+        // `"@acme/*": ["./packages/*/src"]`
+        let by_name = || [config.leads(&name), config.leads(&format!("{name}/*"))].concat();
+        let has_source = self.own.around(&config.home).as_ref() == Some(home)
+            || config.paths().values().flatten().any(is_source)
+            || by_name().iter().any(is_source);
+        let mut sources = self.sources.borrow_mut();
+        sources.insert(key, has_source);
+        has_source
+    }
+
+    /// Where a config leads with an import path, see [`Config::leads`]. It can name the folder of a package of the
+    /// repository, or what a build makes in there. An answer goes to the source, so that comes in front.
+    pub fn leads(&self, config: &Config, path: &str) -> Vec<String> {
+        let name = package(path);
+        let source = |lead: &str| {
+            let inside = lead.strip_prefix(self.disk.root()).unwrap_or(lead);
+            let is_package = || self.disk.is_file(&join(lead, "package.json"));
+            // Nearly every path is another one, and to know all packages costs more than this.
+            if !disk::is_in_output(&join(inside, "*")) && !(name == path && is_package()) {
+                return None;
+            }
+            let home = self.own.folder(name)?;
+            let source = self.own.is_made(lead, &home).then(|| self.own.file(path));
+            source.flatten().map(|source| source.file)
+        };
+        let leads = config.leads(path).into_iter();
+        let leads = leads.flat_map(|lead| source(&lead).into_iter().chain([lead]));
+        leads.collect()
+    }
+
+    fn referred(&self, project: &str) -> Rc<BTreeSet<String>> {
+        if let Some(known) = self.referred.borrow().get(project) {
+            return known.clone();
+        }
+        let mut all = BTreeSet::new();
+        let mut queue = self.read(project).references.clone();
+        while let Some(path) = queue.pop() {
+            if all.insert(path.clone()) {
+                queue.extend(self.read(&path).references.iter().cloned());
+            }
+        }
+        let all = Rc::new(all);
+        let mut referred = self.referred.borrow_mut();
+        referred.insert(project.to_owned(), all.clone());
+        all
     }
 
     /// Why nobody knows for sure what an import in this file means: a config that decides about it, or about
@@ -505,11 +611,13 @@ impl<'d> Configs<'d> {
             // Of `"@acme/*": ["./stubs/*"]` and an entry for `@acme/ui` the compiler takes the second one. But the config
             // counts more here than the package, wherever a file lies at the path that it names.
             for (path, sources) in &mut paths {
-                let mut leads = config.leads(path);
+                let mut leads = self.leads(&config, path);
                 leads.append(sources);
                 *sources = leads;
             }
-            paths.extend(config.paths().clone());
+            for (path, leads) in config.paths() {
+                paths.entry(path.clone()).or_insert_with(|| leads.clone());
+            }
         } else {
             let usual = [
                 ("jsx", "preserve"),
@@ -1342,6 +1450,147 @@ mod tests {
             let [first, second] = all.each_ref().map(|config| Some(config.as_str()));
             let has = [first, second, None].map(|config| configs.has(config, &file));
             assert_eq!(has, wanted, "{file}");
+        }
+    }
+
+    #[test]
+    fn who_decides_about_imports() {
+        let with_paths = |paths| format!(r#"{{"compilerOptions": {{"paths": {{{paths}}}}}}}"#);
+        let near = with_paths(r#""@acme/ui": ["../../packages/ui/src/index.ts"]"#);
+        let parts = with_paths(r#""@acme/*": ["../../packages/*/src"]"#);
+        let other = with_paths(r#""~ui/*": ["../../packages/ui/src/*"]"#);
+        let far = with_paths(r#""@acme/ui": ["../../packages/ui/dist"]"#);
+        let project = Project::new(&[
+            ("package.json", r#"{"name": "acme"}"#),
+            ("tsconfig.json", r#"{"include": ["packages/*/src"]}"#),
+            (
+                "packages/ui/package.json",
+                r#"{"name": "@acme/ui", "main": "./dist/index.js"}"#,
+            ),
+            ("packages/ui/tsconfig.json", "{}"),
+            ("packages/ui/src/index.ts", ""),
+            ("packages/ui/test/tsconfig.json", "{}"),
+            (
+                "packages/plain/package.json",
+                r#"{"name": "@acme/plain", "main": "./src/index.ts"}"#,
+            ),
+            ("packages/plain/tsconfig.json", "{}"),
+            ("packages/plain/src/index.ts", ""),
+            ("apps/web/tsconfig.json", "{}"),
+            ("apps/near/tsconfig.json", &near),
+            ("apps/parts/tsconfig.json", &parts),
+            ("apps/other/tsconfig.json", &other),
+            ("apps/far/tsconfig.json", &far),
+            (
+                "apps/shop/tsconfig.json",
+                r#"{"files": [], "references": [{"path": "./tsconfig.app.json"}]}"#,
+            ),
+            (
+                "apps/shop/tsconfig.app.json",
+                r#"{"references": [{"path": "../../packages/plain"}]}"#,
+            ),
+        ]);
+        let context = project.context();
+        let disk = Disk::new(&context);
+        let own = Own::new(&disk);
+        let configs = Configs::new(&disk, &own, true);
+        // Whether the package decides itself: the one that a build makes, and the one with its source.
+        for (config, wanted) in [
+            (None, [true, false]),
+            (Some("apps/web/tsconfig.json"), [true, false]),
+            // The app gets the source of both.
+            (Some("apps/near/tsconfig.json"), [false, false]),
+            (Some("apps/parts/tsconfig.json"), [false, false]),
+            (Some("apps/other/tsconfig.json"), [false, false]),
+            (Some("apps/far/tsconfig.json"), [true, false]),
+            // It refers to one, also by way of another config.
+            (Some("apps/shop/tsconfig.app.json"), [true, true]),
+            (Some("apps/shop/tsconfig.json"), [true, true]),
+            // It has the files itself.
+            (Some("tsconfig.json"), [false, false]),
+            (Some("packages/ui/tsconfig.json"), [false, false]),
+            (Some("packages/ui/test/tsconfig.json"), [false, false]),
+            (Some("packages/plain/tsconfig.json"), [true, false]),
+        ] {
+            let config = config.map(|config| join(disk.root(), config));
+            let decides = ["packages/ui", "packages/plain"].map(|home| {
+                let file = ProjectPath::new(&join(home, "src/index.ts")).unwrap();
+                let own = configs.deciding(config.as_deref(), &file);
+                let itself = join(&join(disk.root(), home), "tsconfig.json");
+                assert!(own.is_none() || own.as_deref() == Some(&*itself));
+                own.is_some()
+            });
+            assert_eq!(decides, wanted, "{config:?}");
+        }
+    }
+
+    /// A config can name the folder of a package, or what a build makes in there. An answer goes to the source.
+    #[test]
+    fn paths_to_a_package_of_the_repository() {
+        let project = Project::new(&[
+            (
+                "packages/ui/package.json",
+                r#"{"name": "@acme/ui", "main": "./dist/index.js"}"#,
+            ),
+            ("packages/ui/src/index.ts", ""),
+            ("packages/ui/src/parts.ts", ""),
+            ("packages/ui/lib/cart.ts", ""),
+            (
+                "tsconfig.json",
+                r#"{"compilerOptions": {"paths": {
+                    "@acme/ui": ["./stubs/ui", "./packages/ui"],
+                    "@acme/ui/parts": ["./packages/ui/dist/parts"],
+                    "@acme/ui/none": ["./packages/ui/dist/none"],
+                    "@acme/ui/lib/*": ["./packages/ui/lib/*"],
+                    "@acme/*": ["./packages/*/src"]
+                }}}"#,
+            ),
+        ]);
+        let context = project.context();
+        let disk = Disk::new(&context);
+        let own = Own::new(&disk);
+        let configs = Configs::new(&disk, &own, true);
+        let own_paths = ["", "/parts", "/none", "/lib/cart", "/shelf"];
+        let own_paths =
+            own_paths.map(|path| (format!("@acme/ui{path}"), vec!["source".to_owned()]));
+        let told = configs.told(Some(&join(disk.root(), "tsconfig.json")), own_paths.into());
+        let at = |path| join(disk.root(), path);
+        let of_ui = |path| join(&at("packages/ui"), path);
+        let expected = json!({
+            "@acme/ui": [at("stubs/ui"), of_ui("src/index.ts"), of_ui(""), "source"],
+            "@acme/ui/parts": [of_ui("src/parts.ts"), of_ui("dist/parts"), "source"],
+            // Nobody knows from what this is made.
+            "@acme/ui/none": [of_ui("dist/none"), "source"],
+            // The source itself lies in a folder that is called like one of a build.
+            "@acme/ui/lib/cart": [of_ui("lib/cart"), "source"],
+            "@acme/ui/shelf": [of_ui("shelf/src"), "source"],
+            "@acme/ui/lib/*": [of_ui("lib/*")],
+            "@acme/*": [at("packages/*/src")],
+        });
+        assert_eq!(told["paths"], expected);
+    }
+
+    /// Whoever writes for Node names the ending of a file, and a bundler understands that, too.
+    #[test]
+    fn configs_that_find_the_same_file() {
+        let config = |options: Value| Config {
+            options: options.as_object().unwrap().clone(),
+            ..Config::default()
+        };
+        let node = config(json!({ "module": "NodeNext" }));
+        let old = config(json!({ "module": "commonjs", "moduleResolution": "node16" }));
+        let bundler = config(json!({ "module": "esnext", "moduleResolution": "bundler" }));
+        let phone = config(json!({ "module": "esnext", "moduleSuffixes": [".ios", ""] }));
+        for (here, there, wanted) in [
+            (&node, &node, true),
+            (&node, &old, true),
+            (&bundler, &node, true),
+            (&node, &bundler, false),
+            (&old, &bundler, false),
+            (&bundler, &phone, false),
+            (&phone, &phone, true),
+        ] {
+            assert_eq!(here.finds_like(there), wanted, "{here:?} {there:?}");
         }
     }
 

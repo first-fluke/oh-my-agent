@@ -32,7 +32,7 @@ use crate::own::Own;
 use crate::program::{Checker, Compiler, File, Level, Project};
 use crate::subject::{Source, Subject};
 use crate::tree::Node;
-use crate::ways::Ways;
+use crate::ways::{Decided, Ways};
 use crate::{alone, mixed, packages, parts};
 
 /// What is loaded, one step after the other.
@@ -243,8 +243,11 @@ impl<'q> Search<'q> {
         let (own, configs) = self.configs(compiler);
         let new = || Graph::new(self.context, self.disk, own, configs, scanned);
         let graph = known.graph.get_or_init(new);
-        let new = || Ways::new(self.disk, own, configs, self.texts).with_paths(graph.own_paths());
-        let ways = known.ways.get_or_init(new);
+        let ways = known.ways.get_or_init(|| {
+            let ways = Ways::new(self.disk, own, configs, self.texts);
+            ways.add_paths(graph.own_paths());
+            ways
+        });
         Ok(Around {
             own,
             configs,
@@ -451,7 +454,12 @@ impl<'q> Search<'q> {
         names: &Names,
         wanted: impl Iterator<Item = (Option<Rc<str>>, &'f ProjectPath)>,
     ) -> Result<Vec<Project>, Refusal> {
-        let Around { configs, graph, .. } = around;
+        let Around {
+            configs,
+            graph,
+            ways,
+            ..
+        } = around;
         // Without what is declared for everyone, projects in which imports lead to the same are one.
         let by_meaning = level < Level::Everything && !names.for_everyone;
         let mut groups = BTreeMap::new();
@@ -504,6 +512,11 @@ impl<'q> Search<'q> {
                 let (files, others) = (&project.files, &project.others);
                 project.order = graph.arrange(project.elsewhere(), files, others, true)?;
             }
+            let followed = match level {
+                Level::Files => Decided::new(),
+                _ => graph.guests(project.elsewhere(), &project.files)?,
+            };
+            project.guests = ways.guests(&project, followed);
             projects.push(project);
         }
         Ok(projects)

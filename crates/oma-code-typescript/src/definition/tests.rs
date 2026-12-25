@@ -240,6 +240,16 @@ fn everywhere_with_a_pattern_in_a_config() {
 }
 
 #[test]
+fn everywhere_with_the_same_pattern_in_two_configs() {
+    check(include_str!("../../traps/aliases.txt"));
+}
+
+#[test]
+fn everywhere_with_a_package_for_a_bundler() {
+    check(include_str!("../../traps/bundled.txt"));
+}
+
+#[test]
 fn everywhere_with_a_package_with_an_ending() {
     check(include_str!("../../traps/ending.txt"));
 }

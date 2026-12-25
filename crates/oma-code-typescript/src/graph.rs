@@ -1348,6 +1348,12 @@ pub fn modules_in(text: &str) -> impl Iterator<Item = &str> {
     modules.map(|(path, _)| path)
 }
 
+/// The same with those that it imports.
+pub fn paths_in(text: &str) -> impl Iterator<Item = &str> {
+    let paths = quoted(text).filter(|(_, front)| *front != Front::Other);
+    paths.map(|(path, _)| path)
+}
+
 /// A file that speaks for everyone, and the names of what it declares, see [`Graph::adding_to`].
 pub type Speaking = (ProjectPath, Vec<String>);
 

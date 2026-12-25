@@ -14,7 +14,9 @@ use oma_code_core::ProjectPath;
 use serde_json::Value;
 
 use crate::config::Paths;
-use crate::disk::{self, Disk, bare, folder, is_below, is_declaration, is_installed, join, upward};
+use crate::disk::{
+    self, Disk, bare, folder, is_below, is_declaration, is_in_output, is_installed, join, upward,
+};
 
 /// Endings of files with source, in the order in which they are tried.
 const SOURCES: [&str; 4] = ["ts", "tsx", "mts", "cts"];
@@ -66,6 +68,10 @@ pub struct Own<'d> {
     /// The folders of those that nobody can read.
     nameless: OnceCell<Vec<Rc<str>>>,
     folders: RefCell<HashMap<String, Option<Rc<str>>>>,
+    /// By folder, that of the package around it.
+    around: RefCell<HashMap<String, Option<Rc<str>>>>,
+    /// By the folder of a package, whether others get what a build makes of it.
+    built: RefCell<HashMap<String, bool>>,
     /// By folder, each `node_modules` that a file in it can use, the nearest first.
     modules: RefCell<HashMap<String, Rc<[String]>>>,
     abouts: RefCell<HashMap<String, Rc<About>>>,
@@ -120,6 +126,8 @@ impl<'d> Own<'d> {
             importing: OnceCell::new(),
             nameless: OnceCell::new(),
             folders: RefCell::default(),
+            around: RefCell::default(),
+            built: RefCell::default(),
             modules: RefCell::default(),
             abouts: RefCell::default(),
             sources: RefCell::default(),
@@ -208,11 +216,10 @@ impl<'d> Own<'d> {
     /// of the folder of the package itself come the files that lie there, without their endings: what `npm init` writes,
     /// `"main": "index.js"`, says nothing about the folders beside it.
     pub fn outputs(&self, file: &ProjectPath) -> Vec<String> {
-        let around = self.disk.full(&file.folder());
-        let mut above = self.above(&around);
-        let Some(home) = above.find(|at| self.about(at).name.is_some()) else {
+        let Some(home) = self.around(&self.disk.full(&file.folder())) else {
             return Vec::new();
         };
+        let home = &*home;
         let about = self.about(home);
         let targets = about.targets.iter();
         let targets = targets.filter(|(key, _)| !key.starts_with('#'));
@@ -230,6 +237,70 @@ impl<'d> Own<'d> {
             Some(folder.unwrap_or(bare(&begin)).to_owned())
         });
         places.collect()
+    }
+
+    /// The folder of the package around this one. Without a name it is none.
+    pub fn around(&self, folder: &str) -> Option<Rc<str>> {
+        if let Some(known) = self.around.borrow().get(folder) {
+            return known.clone();
+        }
+        let mut above = self.above(folder);
+        let home = above.find(|at| self.about(at).name.is_some()).map(Rc::from);
+        let mut around = self.around.borrow_mut();
+        around.insert(folder.to_owned(), home.clone());
+        home
+    }
+
+    /// Do others get what a build makes of the package in this folder? Otherwise its `package.json` names the source.
+    pub fn is_built(&self, home: &str) -> bool {
+        if let Some(known) = self.built.borrow().get(home) {
+            return *known;
+        }
+        let about = self.about(home);
+        let mut targets = about.targets.iter();
+        let is_built = targets.any(|(key, target)| match target.path.split_once('*') {
+            _ if key.starts_with('#') => false,
+            // `./dist/parts/*.js`
+            Some((begin, _)) => {
+                let ending = target.path[bare(&target.path).len()..].trim_start_matches('.');
+                let is_code = !ending.is_empty() || target.path.ends_with('*');
+                let (within, _) = begin.rsplit_once('/').unwrap_or_default();
+                let is_there = || self.disk.is_folder(&join(home, within));
+                let is_output = || !is_there() || self.is_made(&join(home, &target.path), home);
+                is_code && !SOURCES.contains(&ending) && is_output()
+            }
+            None => {
+                let source = self.source_of(home, &self.ways(home, key));
+                source.is_some_and(|source| !source.plain)
+            }
+        });
+        let mut built = self.built.borrow_mut();
+        built.insert(home.to_owned(), is_built);
+        is_built
+    }
+
+    /// Does an absolute path lead to what others get of the package in this folder, and not to its source? The folder
+    /// itself does that, too: `package.json` says what they find there. The path can have a `*`.
+    pub fn is_made(&self, path: &str, home: &str) -> bool {
+        let is_output = || is_below(path, home) && is_in_output(&join(&path[home.len()..], "*"));
+        path == home || is_output() && !self.has_source_at(path)
+    }
+
+    /// Is there a file with source at this path? It can have a `*`.
+    fn has_source_at(&self, path: &str) -> bool {
+        let Some((begin, _)) = path.split_once('*') else {
+            return self.source_at(path).is_some();
+        };
+        let begin = begin.strip_prefix(self.disk.root()).unwrap_or(begin);
+        let begin = begin.trim_start_matches('/');
+        let files = self.disk.files();
+        let first = files.partition_point(|file| file.as_str() < begin);
+        let near = files[first..].iter().map(ProjectPath::as_str);
+        let mut near = near.take_while(|file| file.starts_with(begin));
+        near.any(|file| {
+            let ending = file.rsplit_once('.').map(|(_, ending)| ending);
+            !is_declaration(file) && ending.is_some_and(|ending| SOURCES.contains(&ending))
+        })
     }
 
     /// The folders of the packages whose `package.json` is like this.
@@ -759,6 +830,52 @@ mod tests {
             files.insert(ProjectPath::new(file).unwrap());
         }
         specs
+    }
+
+    #[test]
+    fn what_others_get_of_a_package() {
+        for (about, is_built) in [
+            (r#""types": "./dist/index.d.ts""#, true),
+            (r#""main": "./src/index.ts""#, false),
+            // They can only import its files by their paths.
+            (r#""private": true"#, false),
+            (r#""exports": {"./*": "./dist/*.js"}"#, true),
+            (r#""exports": {"./*": "./made/*.js"}"#, true),
+            (r#""exports": {"./*": "./src/*.ts"}"#, false),
+            (r#""exports": {"./*": "./src/*"}"#, false),
+            (r#""exports": {"./part-*": "./src/part-*"}"#, false),
+            // The source can lie in a folder that is called like one of a build.
+            (r#""exports": {"./*": "./lib/*.js"}"#, false),
+            (r#""exports": {"./*": "./src/lib/*"}"#, false),
+            (r#""exports": {"./*": "./src/build/*"}"#, true),
+            // Styles have no imports.
+            (
+                r#""exports": {".": "./src/index.ts", "./a.css": "./dist/a.css", "./*.css": "./dist/*.css"}"#,
+                false,
+            ),
+            // The compiler takes the first one that is there.
+            (
+                r#""exports": {".": {"types": "./src/index.ts", "default": "./dist/index.js"}}"#,
+                false,
+            ),
+            // This one is for the package itself.
+            (
+                r##""main": "./src/index.ts", "imports": {"#inner": "./dist/index.js"}"##,
+                false,
+            ),
+        ] {
+            let about = format!(r#"{{"name": "ui", {about}}}"#);
+            let project = Project::new(&[
+                ("package.json", &about),
+                ("lib/cart.ts", ""),
+                ("src/build/cart.d.ts", ""),
+                ("src/index.ts", ""),
+                ("src/lib/cart.ts", ""),
+            ]);
+            with_own(&project, |disk, own| {
+                assert_eq!(own.is_built(disk.root()), is_built, "{about}");
+            });
+        }
     }
 
     #[test]

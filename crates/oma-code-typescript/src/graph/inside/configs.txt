@@ -151,3 +151,15 @@ export {};
 === packages/more/other.ts
 === node_modules/@acme/types -> ../../packages/types
 === node_modules/@acme/more -> ../../packages/more
+=== refers/tsconfig.json
+{"files": ["a.ts"], "references": [{"path": "../referred"}], "compilerOptions": {"module": "esnext", "moduleResolution": "bundler", "paths": {"@/*": ["./*"]}}}
+=== refers/a.ts
+import "../referred/b"; import "@/c";
+=== refers/c.ts
+=== refers/d.ts
+=== referred/tsconfig.json
+{"compilerOptions": {"composite": true, "module": "esnext", "moduleResolution": "bundler", "paths": {"@/*": ["./*"]}}}
+=== referred/b.ts
+import "@/c"; import "@/d";
+=== referred/c.ts
+=== referred/d.ts

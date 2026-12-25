@@ -209,6 +209,16 @@ A few checks are different in TypeScript 7 whatever it is told. Errors of an old
 import that needs `esModuleInterop`, and with the target `es5` for loops over iterators and for newer regular
 expressions. On the other hand a script without `strict` is read as strict code, in which `package` cannot be a name.
 
+## Which module an import means in TypeScript
+
+An answer goes to the source of a package of the repository, also when nothing is built yet. There an import can mean
+something else than in the project that uses the package, for example when both have `@/*` for their own `src/*`:
+
+- When others get what a build makes of the package, because its `package.json` names `./dist/index.js`, the config of
+  the package says what its imports mean. The same holds for a project that a config names in `references`.
+- When they get the source itself, because `package.json` names that or the `paths` of the project lead there, it is a
+  part of the project that uses it, and the config of that project counts. The compiler does the same.
+
 ## Which module an import means in Python
 
 In a repository with several packages `tests.utils` or `config` can be several files. `ty` takes the same one for
@@ -314,7 +324,7 @@ Only the job "Install on macos-latest" starts it, and nothing waits for that job
 for it, try the program on such a Mac before the merge, in this folder:
 
 ```sh
-gh release download oma-code-v0.2.2 --pattern oma-code-darwin-arm64 --dir target/arm64
+gh release download oma-code-v0.2.3 --pattern oma-code-darwin-arm64 --dir target/arm64
 program=$PWD/target/arm64/oma-code-darwin-arm64
 chmod +x "$program"
 codesign -dv "$program"

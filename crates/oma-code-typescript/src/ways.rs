@@ -15,11 +15,14 @@ use serde_json::{Map, Value};
 
 use crate::config::{Config, Configs, Paths};
 use crate::disk::{Disk, bare, folder, join, upward};
-use crate::graph::{is_mixed, modules_in, tags_from};
+use crate::graph::{is_mixed, modules_in, paths_in, tags_from};
 use crate::names::Texts;
 use crate::own::{Own, is_usual, package, without_file_ending};
-use crate::program::Project;
+use crate::program::{Guests, Project};
 use crate::statements::{ALL, DEFAULT, Passed, Reader, Statements, Token};
+
+/// Files by the config that decides about their imports, see [`Configs::deciding`].
+pub type Decided = BTreeMap<Rc<str>, BTreeSet<ProjectPath>>;
 
 /// In place of a name: only the module itself, whatever it takes from others.
 pub const FILE: &str = "";
@@ -96,11 +99,11 @@ impl<'q> Ways<'q> {
         }
     }
 
-    /// Import paths that begin with a package of the repository, without their endings, and the files with them.
-    pub fn with_paths(self, paths: BTreeMap<String, BTreeSet<ProjectPath>>) -> Self {
-        Self {
-            own_paths: RefCell::new(paths),
-            ..self
+    /// Adds import paths that begin with a package of the repository, without their endings, and the files with them.
+    pub fn add_paths(&self, paths: BTreeMap<String, BTreeSet<ProjectPath>>) {
+        let mut own_paths = self.own_paths.borrow_mut();
+        for (path, files) in paths {
+            own_paths.entry(path).or_default().extend(files);
         }
     }
 
@@ -222,6 +225,47 @@ impl<'q> Ways<'q> {
         self.own.paths(&self.own_paths.borrow())
     }
 
+    /// The files of a project whose imports the compiler has to follow by other configs than that of the project.
+    /// `others` are such files, too, to which it goes on by itself.
+    pub fn guests(&self, project: &Project, others: Decided) -> Vec<Guests> {
+        let mut all = others;
+        let config = project.config.as_deref();
+        for file in project.files.iter().chain(&project.others) {
+            if let Some(own) = self.configs.deciding(config, file)
+                && self.is_led_elsewhere(file, &own, config)
+            {
+                all.entry(own).or_default().insert(file.clone());
+            }
+        }
+        let guests = all.into_iter().map(|(config, files)| Guests {
+            options: self.options(Some(&config)),
+            config,
+            files,
+        });
+        guests.collect()
+    }
+
+    /// Does an import in this file lead elsewhere by the second one of these configs than by the first one?
+    fn is_led_elsewhere(&self, file: &ProjectPath, own: &str, other: Option<&str>) -> bool {
+        let own = self.configs.read(own);
+        let other = other.map(|config| self.configs.read(config));
+        let other = other.unwrap_or_default();
+        let text = self.texts.text(file);
+        let mut paths = paths_in(text.as_str());
+        paths.any(|path| {
+            let module = |config: &Config| {
+                let by_config = self.led_by(config, path);
+                by_config.or_else(|| self.of_own_package(file, path))
+            };
+            match path.as_bytes().first() {
+                // Without its config nobody knows from what a build makes `./dist/cart.js`.
+                Some(b'#') => true,
+                Some(b'.') => !other.finds_like(&own),
+                _ => !other.finds_like(&own) || module(&own) != module(&other),
+            }
+        })
+    }
+
     /// The path of a file that is no part of an installed package.
     pub fn inside(&self, full: &str) -> Option<ProjectPath> {
         let file = self.disk.inside(full)?;
@@ -280,7 +324,13 @@ impl<'q> Ways<'q> {
     }
 
     fn by_config(&self, file: &ProjectPath, path: &str) -> Option<String> {
-        self.by_paths(&self.configs.read(&self.configs.of(file)?), path)
+        self.led_by(&self.configs.read(&self.configs.of(file)?), path)
+    }
+
+    /// Where a config leads. For a package of the repository that is its source, see [`Configs::leads`].
+    fn led_by(&self, config: &Config, path: &str) -> Option<String> {
+        let leads = self.configs.leads(config, path);
+        leads.iter().find_map(|path| self.disk.source(path))
     }
 
     /// What `paths` and `baseUrl` of a project say.

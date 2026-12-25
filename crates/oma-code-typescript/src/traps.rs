@@ -484,6 +484,19 @@ fn references_with_a_pattern_in_a_config() {
     check(include_str!("../traps/pattern.txt"), false);
 }
 
+/// In two packages the same path can mean different files, and one of them can use the other. An import in a package
+/// that a build makes means what the config of that package says, whoever uses it.
+#[test]
+fn references_with_the_same_pattern_in_two_configs() {
+    check(include_str!("../traps/aliases.txt"), false);
+}
+
+/// What a bundler makes of a package can use it without the endings that Node wants to see in an import.
+#[test]
+fn references_to_a_package_for_a_bundler() {
+    check(include_str!("../traps/bundled.txt"), false);
+}
+
 /// The name of a package can look like a file: `chart.js`. And an import can name a file of the package with every
 /// ending that the compiler knows.
 #[test]

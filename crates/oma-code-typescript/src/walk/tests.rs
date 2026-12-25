@@ -22,6 +22,7 @@ use crate::random::Sample;
 use crate::role::{Role, is_pattern};
 use crate::testing::sources;
 use crate::traps::write;
+use crate::ways::Decided;
 
 /// Where the compiler says that a name is declared, in few words.
 #[derive(Debug, Default, Clone, PartialEq)]
@@ -146,6 +147,7 @@ impl<'q> Partial<'q> {
         };
         let mut walk = Walk::new(self.ways);
         loop {
+            project.guests = self.ways.guests(&project, Decided::new());
             let projects = vec![project.clone()];
             self.compiler.load(level, projects).unwrap();
             let checker = Checker::new(&self.compiler, &self.compiler.programs()[0]);

@@ -20,6 +20,7 @@ use crate::program::{Checker, Compiler, Handle, Level, Project};
 use crate::references::{Around, Known, Search};
 use crate::subject::Subject;
 use crate::walk::{Behind, Lack, Walk};
+use crate::ways::Decided;
 use crate::{packages, pinned};
 
 /// When more files than these have the name, or more others are on the way, or the way is longer, the whole
@@ -185,7 +186,11 @@ impl<'q> Narrow<'_, 'q> {
                     .arrange(project.elsewhere(), files, others, false)?;
                 part.project.order = order;
             }
-            let projects = loaded.iter().map(|(part, _)| part.project.clone());
+            let projects = loaded.iter().map(|(part, _)| {
+                let project = part.project.clone();
+                let guests = self.around.ways.guests(&project, Decided::new());
+                Project { guests, ..project }
+            });
             compiler.load(level, projects.collect())?;
             for (number, (mut part, mut walk)) in
                 std::mem::take(&mut loaded).into_iter().enumerate()
