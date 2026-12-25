@@ -139,7 +139,7 @@ describe("codexGeneratedImagesDir", () => {
   it("follows CODEX_HOME and falls back to ~/.codex", () => {
     const fallback = path.join(os.homedir(), ".codex", "generated_images");
     expect(codexGeneratedImagesDir({ CODEX_HOME: "/orca/home" })).toBe(
-      path.join("/orca/home", "generated_images"),
+      path.resolve("/orca/home", "generated_images"),
     );
     expect(codexGeneratedImagesDir({ CODEX_HOME: "  " })).toBe(fallback);
     expect(codexGeneratedImagesDir({})).toBe(fallback);
