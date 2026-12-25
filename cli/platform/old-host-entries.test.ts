@@ -93,6 +93,14 @@ function workflowLink(vendorSkills: string, name: string): string {
   return file;
 }
 
+/** `<shared>/<name>/SKILL.md` exposing the workflow in `.agents/skills`. */
+function sharedWorkflow(name: string): string {
+  return write(
+    join(root, ".agents", "skills", name, "SKILL.md"),
+    text(join(root, ".agents", "workflows", `${name}.md`)),
+  );
+}
+
 /** `<vendor>/skills/<name>` linked at the skill directory. */
 function skillLink(vendorSkills: string, name: string, target = name): string {
   const link = join(root, vendorSkills, name);
@@ -154,6 +162,7 @@ describe("old entries in a project", () => {
     "removes everything that the host reads in .agents/skills from %s",
     (vendorSkills) => {
       skill("my-skill");
+      sharedWorkflow("work");
       workflowLink(vendorSkills, "work");
       skillLink(vendorSkills, "oma-live");
       skillLink(vendorSkills, "my-skill");
@@ -184,6 +193,7 @@ describe("old entries in a project", () => {
   it("removes what stands for a link where Windows or Git made none", () => {
     recordManagedSkills(root, ["oma-live"]);
     const skills = join(root, ".codex", "skills");
+    sharedWorkflow("work");
     // A copy that a teammate committed, with the line ends of a checkout.
     write(
       join(skills, "work", "SKILL.md"),
@@ -193,6 +203,7 @@ describe("old entries in a project", () => {
       ),
     );
     workflow("plan");
+    sharedWorkflow("plan");
     mkdirSync(join(skills, "plan"));
     linkSync(
       join(root, ".agents", "workflows", "plan.md"),
@@ -209,6 +220,7 @@ describe("old entries in a project", () => {
     skill("oma-text");
     write(join(skills, "oma-text"), "../../.agents/skills/oma-text");
     workflow("review");
+    sharedWorkflow("review");
     write(
       join(skills, "review", "SKILL.md"),
       "../../../.agents/workflows/review.md",
@@ -225,6 +237,7 @@ describe("old entries in a project", () => {
   });
 
   it("removes the generated files and commands that the skills replace", () => {
+    sharedWorkflow("work");
     write(join(root, ".qwen/skills/work/SKILL.md"), router("work"));
     write(join(root, ".github/prompts/work.prompt.md"), copilotPrompt("work"));
     write(
@@ -313,6 +326,7 @@ describe("old entries in a project", () => {
   });
 
   it("removes only its own file from a folder that the user also uses", () => {
+    sharedWorkflow("work");
     const link = workflowLink(".codex/skills", "work");
     const notes = write(join(dirname(link), "notes.md"), "mine\n");
 
@@ -386,6 +400,7 @@ describe("old entries in a project", () => {
   });
 
   it("finds without removing, and has nothing to do the second time", () => {
+    sharedWorkflow("work");
     const link = workflowLink(".codex/skills", "work");
 
     expect(findOldEntries(root).map(label)).toEqual([
@@ -398,7 +413,38 @@ describe("old entries in a project", () => {
     expect(findOldEntries(root)).toEqual([]);
   });
 
+  it("keeps a retired live entry when .agents/skills lacks a usable replacement", () => {
+    const missingShared = workflowLink(".codex/skills", "work");
+    const prompt = write(
+      join(root, ".github/prompts/work.prompt.md"),
+      copilotPrompt("work"),
+    );
+
+    // Neither entry is in .agents/skills yet, so removing them would drop /work.
+    expect(findOldEntries(root)).toEqual([]);
+    expect(removeOldEntries(root)).toEqual([]);
+    expect(present(missingShared)).toBe(true);
+    expect(present(prompt)).toBe(true);
+
+    // Plain Git link-text in .agents/skills/work/SKILL.md is not usable either.
+    write(
+      join(root, ".agents", "skills", "work", "SKILL.md"),
+      "../../workflows/work.md",
+    );
+    expect(findOldEntries(root)).toEqual([]);
+    expect(present(missingShared)).toBe(true);
+    expect(present(prompt)).toBe(true);
+
+    // Once .agents/skills/work/SKILL.md is a real file or working link, both are old.
+    sharedWorkflow("work");
+    expect(findOldEntries(root).map(label)).toEqual([
+      ".codex/skills/work/SKILL.md",
+      ".github/prompts/work.prompt.md",
+    ]);
+  });
+
   it("names each entry that is gone, and one number for each folder", () => {
+    sharedWorkflow("work");
     workflowLink(".claude/skills", "ralph");
     workflowLink(".codex/skills", "work");
     skillLink(".codex/skills", "oma-live");
@@ -496,6 +542,10 @@ describe("the folders in HOME", () => {
     const kept = [
       homeLink(persistent, ".claude/skills", "oma-live"),
       homeLink(persistent, ".agents/skills", "oma-live"),
+      write(
+        join(home, ".agents", "skills", "work", "SKILL.md"),
+        text(join(persistent, ".agents", "workflows", "work.md")),
+      ),
     ];
 
     expect(
@@ -509,6 +559,7 @@ describe("the folders in HOME", () => {
 
   it("knows a mirror of a host when the standard folder has no skills left", () => {
     setInstallContext({ installRoot: persistent, mode: "global" });
+    homeLink(persistent, ".agents/skills", "oma-live");
     const link = homeLink(persistent, ".codex/skills", "oma-live");
     const standard = join(home, ".codex");
     const account = join(base, "account");
@@ -528,6 +579,7 @@ describe("the folders in HOME", () => {
 
   it("keeps a skill that another program linked from ~/.agents/skills", () => {
     setInstallContext({ installRoot: persistent, mode: "global" });
+    homeLink(persistent, ".agents/skills", "oma-live");
     homeLink(persistent, ".codex/skills", "oma-live");
     write(join(home, ".agents/skills/theirs/SKILL.md"), "# theirs\n");
     const theirs = join(home, ".codex", "skills", "theirs");
@@ -535,6 +587,21 @@ describe("the folders in HOME", () => {
 
     expect(removeOldEntries(persistent)).toHaveLength(1);
     expect(existsSync(join(theirs, "SKILL.md"))).toBe(true);
+  });
+
+  it("keeps a retired global entry when ~/.agents/skills has a broken link", {
+    skip: process.platform === "win32",
+  }, () => {
+    setInstallContext({ installRoot: persistent, mode: "global" });
+    const retired = homeLink(persistent, ".codex/skills", "oma-live");
+    const broken = join(home, ".agents", "skills", "oma-live");
+    mkdirSync(dirname(broken), { recursive: true });
+    symlinkSync(join(base, "does-not-exist"), broken, "dir");
+
+    expect(findOldEntries(persistent).map(({ path }) => path)).not.toContain(
+      retired,
+    );
+    expect(present(retired)).toBe(true);
   });
 
   it("puts everything into the shared folder before it takes anything away", () => {

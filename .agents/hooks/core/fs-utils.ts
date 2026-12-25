@@ -40,15 +40,22 @@ export function notesDir(projectDir: string): string {
   );
 }
 
+/** Maximum byte length of a Git link-text file (`linkedPath` skips larger files). */
+const MAX_LINK_TEXT_BYTES = 4096;
+
 /**
  * Where a link leads. A checkout of Git without links holds the path in a plain
  * file in place of the link.
  */
 export function linkedPath(path: string): string | undefined {
   try {
-    const target = lstatSync(path).isSymbolicLink()
-      ? readlinkSync(path)
-      : /^(?:\.\.\/)+[^\n]+$/.exec(readFileSync(path, "utf-8"))?.[0];
+    const stat = lstatSync(path);
+    if (stat.isSymbolicLink()) {
+      const target = readlinkSync(path);
+      return target ? resolve(dirname(path), target) : undefined;
+    }
+    if (!stat.isFile() || stat.size > MAX_LINK_TEXT_BYTES) return undefined;
+    const target = /^(?:\.\.\/)+[^\n]+$/.exec(readFileSync(path, "utf-8"))?.[0];
     return target && resolve(dirname(path), target);
   } catch {
     return undefined;

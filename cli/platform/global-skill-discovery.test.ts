@@ -137,6 +137,37 @@ describe("global common skill discovery", () => {
     });
   });
 
+  describe("when ~/.agents resolves to the installRoot's .agents", () => {
+    it("skips without ENOENT or moving skills into backup when ~/.agents -> ~/.oma/.agents", () => {
+      const source = skill(oma);
+      recordManagedSkills(oma, ["oma-test"]);
+      mkdirSync(context.home, { recursive: true });
+      createLink(join(oma, ".agents"), join(context.home, ".agents"), "dir");
+
+      expect(createGlobalSkillDiscoveryLinks(oma)).toEqual([]);
+      expect(lstatSync(source).isDirectory()).toBe(true);
+      expect(readFileSync(join(source, "SKILL.md"), "utf8")).toBe(
+        "original skill\n",
+      );
+      expect(existsSync(join(oma, "backup"))).toBe(false);
+    });
+
+    it("skips without ENOENT when ~/.agents/skills -> ~/.oma/.agents/skills", () => {
+      const source = skill(oma);
+      recordManagedSkills(oma, ["oma-test"]);
+      mkdirSync(join(context.home, ".agents"), { recursive: true });
+      createLink(
+        join(oma, ".agents", "skills"),
+        join(context.home, ".agents", "skills"),
+        "dir",
+      );
+
+      expect(createGlobalSkillDiscoveryLinks(oma)).toEqual([]);
+      expect(lstatSync(source).isDirectory()).toBe(true);
+      expect(existsSync(join(oma, "backup"))).toBe(false);
+    });
+  });
+
   // File symlinks need admin or Developer Mode on Windows.
   it("preserves nested asset bytes and symlink targets in the archive", {
     skip: process.platform === "win32",

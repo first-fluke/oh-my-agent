@@ -1,13 +1,26 @@
 import * as fs from "node:fs";
 import { homedir } from "node:os";
-import { basename, dirname, join, relative, resolve, sep } from "node:path";
+import {
+  basename,
+  dirname,
+  isAbsolute,
+  join,
+  relative,
+  resolve,
+  sep,
+} from "node:path";
 import {
   isSameFile,
   linkedPath,
   showsWorkflow,
 } from "../../../.agents/hooks/core/fs-utils.js";
 import { canonicalPath } from "../../utils/persistent-path.js";
-import { createLink, type LinkKind } from "../fs-link.js";
+import {
+  applyWin32LongPathPrefix,
+  assertTargetInsideSsot,
+  createLink,
+  type LinkKind,
+} from "../fs-link.js";
 import { safeGetInstallMode } from "../install-context.js";
 import { inside } from "./persistent-source.js";
 import { WorkflowLinkLedger } from "./workflow-link-ledger.js";
@@ -58,18 +71,35 @@ export function linkTarget(folder: string, source: string): string {
  * would be committed as the path of the link, so only a real link may replace
  * it. Returns why the text is still there, if it is.
  */
-function replaceLinkText(
+export function replaceLinkText(
   path: string,
   target: string,
   kind: LinkKind,
+  ssotBase?: string,
 ): string | undefined {
-  const text = fs.readFileSync(path);
-  fs.unlinkSync(path);
+  if (ssotBase !== undefined) {
+    try {
+      assertTargetInsideSsot(target, path, ssotBase);
+    } catch (error) {
+      if (
+        error instanceof Error &&
+        error.message.startsWith("createLink: target")
+      )
+        return "source escapes SSOT base";
+      throw error;
+    }
+  }
+  const longPath = applyWin32LongPathPrefix(resolve(path));
+  const linkTargetPath = isAbsolute(target)
+    ? applyWin32LongPathPrefix(target)
+    : target;
+  const text = fs.readFileSync(longPath);
+  fs.unlinkSync(longPath);
   try {
-    fs.symlinkSync(target, path, kind);
+    fs.symlinkSync(linkTargetPath, longPath, kind);
     return undefined;
   } catch {
-    fs.writeFileSync(path, text);
+    fs.writeFileSync(longPath, text);
     return "Git holds the link as text";
   }
 }
@@ -109,8 +139,10 @@ export class VendorLinks {
     this.roots = [this.agentsDir, canonicalPath(this.agentsDir)];
     // Global installs lived here before OMA_HOME, and it is still the shared
     // discovery folder that points at them.
-    if (safeGetInstallMode() === "global")
-      this.roots.push(resolve(homedir(), ".agents"));
+    if (safeGetInstallMode() === "global") {
+      const homeAgents = resolve(homedir(), ".agents");
+      this.roots.push(homeAgents, canonicalPath(homeAgents));
+    }
   }
 
   workflow(name: string): string {
@@ -119,10 +151,17 @@ export class VendorLinks {
 
   /** oma's entry at `path`; `workflow` names the one it would expose. */
   entry(path: string, workflow = ""): OwnedEntry | undefined {
+    const stat = lstat(path);
+    if (!stat) return undefined;
     const target = linkedPath(path);
-    if (target) return this.owned(target, "link", fs.existsSync(target));
+    if (target) {
+      const live = stat.isSymbolicLink()
+        ? fs.existsSync(path)
+        : fs.existsSync(target) || undefined;
+      return this.owned(target, "link", live);
+    }
     try {
-      if (!fs.lstatSync(path).isFile()) return undefined;
+      if (!stat.isFile()) return undefined;
       const source = this.workflow(workflow);
       const mirrored = showsWorkflow(path, source)
         ? source
@@ -143,12 +182,12 @@ export class VendorLinks {
   private owned(
     target: string,
     kind: OwnedEntry["kind"],
-    resolves = false,
+    live?: boolean,
   ): OwnedEntry | undefined {
     const root = this.roots.find((candidate) => inside(candidate, target));
     if (!root) return undefined;
     const source = join(this.agentsDir, relative(root, target));
-    return { source, kind, live: resolves || fs.existsSync(source) };
+    return { source, kind, live: live ?? fs.existsSync(source) };
   }
 
   /** Whether the folder `name` in `dir` only shows the workflow of that name. */
@@ -191,7 +230,12 @@ export class VendorLinks {
         return "another link exists";
       fs.unlinkSync(path);
     } else if (existing === resolve(source)) {
-      return replaceLinkText(path, linkTarget(dirname(path), source), kind);
+      return replaceLinkText(
+        path,
+        whole ? source : linkTarget(dirname(path), source),
+        kind,
+        this.agentsDir,
+      );
     } else if (stat && kind === "dir") {
       return "real dir exists";
     } else if (stat) {
