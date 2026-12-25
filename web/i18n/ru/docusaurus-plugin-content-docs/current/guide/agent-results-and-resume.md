@@ -185,7 +185,7 @@ oma agent finish RUN_ID CLAIM_PATH
 
 `oma agent spawn` создаёт run, внедряет в prompt child его identity и инструкции результата, а parent может получить exit code child. Child должен записать claim и сообщить artifact; parent завершает managed receipt. Read-only child заканчивает своё последнее сообщение одной строкой `OMA_RESULT_JSON: {...}`. Parent сохраняет эту строку, а остальную часть сообщения записывает как отчёт в `.agents/results/`. Объяснение `verificationSkipped` остаётся отдельным от исполняемой проверки.
 
-Читаемые человеком файлы результата в `.agents/results/` и заметки memory в `.agents/state/memories/` помогают отслеживать прогресс. Машинно-читаемый receipt в `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` — evidence, используемый для повторного применения и возобновления.
+Читаемые человеком файлы результата в `.agents/results/` и заметки memory в `.agents/state/memories/` помогают отслеживать прогресс. Машинно-читаемый receipt в `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` — evidence, используемый для повторного применения и возобновления. В сессии Codex, которую вы запускаете сами, агенты могут сохранять файлы в `.agents/` только с вашей настройкой; см. [Разрешения Codex](./codex-permissions.md).
 
 ## Проверьте восстановление перед повтором
 

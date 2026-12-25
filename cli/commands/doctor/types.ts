@@ -195,6 +195,11 @@ export interface DoctorReport {
    */
   removedConfigKeys?: import("./removed-config-keys.js").RemovedConfigKeyNotice[];
   /**
+   * Codex keeps the folders for reports and notes read-only in the user's own
+   * sessions. Advisory only: not counted in `totalIssues`.
+   */
+  codexReports?: import("./codex-reports.js").CodexReportsHint | null;
+  /**
    * Unknown keys and wrong values in the config files. Advisory only: not
    * counted in `totalIssues`.
    */

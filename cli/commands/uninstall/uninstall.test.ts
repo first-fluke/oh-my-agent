@@ -372,6 +372,33 @@ describe("uninstall (actual removal with --yes)", () => {
       fs.existsSync(path.join(root, ".agents", "skills", "_version.json")),
     ).toBe(false);
   });
+
+  it("removes the folders for reports and notes unless an agent wrote there", async () => {
+    const root = makeTmpDir();
+    setInstallContext({ installRoot: root, mode: "project" });
+    seedOmaLayout(root);
+    const [results = "", state = ""] = ["results", "state"].map((name) =>
+      path.join(root, ".agents", name),
+    );
+    // Only the record of the skills, which goes with them.
+    expect(fs.readdirSync(state)).toEqual(["managed-skills.json"]);
+    fs.mkdirSync(results);
+
+    await uninstall({ yes: true });
+
+    expect(fs.existsSync(state)).toBe(false);
+    expect(fs.existsSync(results)).toBe(false);
+
+    fs.mkdirSync(results);
+    fs.writeFileSync(path.join(results, "result-qa.md"), "mine");
+    seedOmaLayout(root);
+    fs.writeFileSync(path.join(state, "note.md"), "mine");
+
+    await uninstall({ yes: true });
+
+    expect(fs.readdirSync(results)).toEqual(["result-qa.md"]);
+    expect(fs.readdirSync(state)).toEqual(["note.md"]);
+  });
 });
 
 // ── Task 44 extended test suite ───────────────────────────────────────────────

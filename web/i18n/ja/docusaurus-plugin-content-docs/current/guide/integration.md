@@ -417,5 +417,6 @@ CLI パスで説明したとおり、install と update は対話的な同意を
 - [設定の読み込み](./oma-config-semantics.md)
 - [エージェントごとのモデル設定](./per-agent-models.md)：エージェントごとにモデルと CLI を選ぶ
 - [Codex フックの信頼設定](./codex-hook-trust.md)：Codex で一度だけ必要な `/hooks` の手順
+- [Codex の権限](./codex-permissions.md)：自分で開始した Codex セッションでエージェントがレポートを保存するための設定
 - [自動更新](./automated-updates.md)：CI からインストールを最新に保つ
 - [成果物の配置](./artifact-layout.md)：ドキュメントの配置場所、昇格、移行

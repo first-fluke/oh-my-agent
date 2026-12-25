@@ -416,5 +416,6 @@ Qwen 会直接读取 `.agents/skills/`，因此 OMA 不会创建 `.qwen/skills/o
 - [配置加载](./oma-config-semantics.md)
 - [按智能体配置模型](./per-agent-models.md)：为每个智能体选择模型和 CLI
 - [Codex 钩子信任](./codex-hook-trust.md)：Codex 一次性的 `/hooks` 步骤
+- [Codex 权限](./codex-permissions.md)：在你自行启动的 Codex 会话中保存智能体报告所需的设置
 - [自动更新](./automated-updates.md)：从 CI 保持安装为最新版本
 - [产物布局](./artifact-layout.md)：文档位置、晋升与迁移

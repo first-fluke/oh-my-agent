@@ -1,10 +1,10 @@
-import { mkdirSync, readFileSync, realpathSync, statSync } from "node:fs";
+import { readFileSync, realpathSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
-import { AGENTS_RESULTS_DIR, AGENTS_STATE_DIR } from "../../constants/paths.js";
 import { splitArgs } from "../../platform/agent-config.js";
 import { isLink, resolveProjectRoot } from "../../utils/fs-utils.js";
 import { profileStateHome } from "../../utils/oma-home.js";
+import { AGENT_OUTPUT_DIRS, ensureDirectory } from "../agent-output.js";
 
 /**
  * Codex full access: no sandbox and no approvals. Never a default; selected
@@ -63,9 +63,6 @@ const CODEX_PROTECTED_DIRS: readonly string[] = [
   ".git",
 ];
 
-/** What an agent writes in `.agents`: its report, and its notes and locks. */
-const AGENT_OUTPUT_DIRS = [AGENTS_RESULTS_DIR, AGENTS_STATE_DIR] as const;
-
 export interface CodexSandboxContext {
   /** Absolute workspace the Codex process runs in (its cwd). */
   workspace?: string;
@@ -81,15 +78,6 @@ function isDirectory(path: string): boolean {
   }
 }
 
-/** OMA makes its folders on first use, but Codex grants only what exists. */
-function ensureDirectory(path: string, mode?: number): void {
-  try {
-    mkdirSync(path, { recursive: true, mode });
-  } catch {
-    // Not writable: the grant is skipped like any other missing root.
-  }
-}
-
 /** The path without links, which is also how the system names a cwd. */
 function realPath(path: string): string {
   try {
@@ -100,7 +88,7 @@ function realPath(path: string): string {
 }
 
 /** Whether an agent that may write to `root` may also write to `path`. */
-function covers(root: string, path: string): boolean {
+export function covers(root: string, path: string): boolean {
   const rel = relative(root, path);
   if (rel.startsWith("..") || isAbsolute(rel)) return false;
   return !CODEX_PROTECTED_DIRS.includes(rel.split(sep)[0] ?? "");
@@ -149,6 +137,7 @@ export function codexWritableRoots(
     candidates.push(projectRoot);
     for (const dir of AGENT_OUTPUT_DIRS) {
       const outputDir = join(projectRoot, dir);
+      // OMA makes its folders on first use, but Codex grants only what exists.
       ensureDirectory(outputDir);
       candidates.push(outputDir);
     }

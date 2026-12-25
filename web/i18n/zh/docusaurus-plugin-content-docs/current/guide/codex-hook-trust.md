@@ -67,3 +67,4 @@ oh-my-agent 只编辑 `config.toml` 中受影响的表。它会重新读取结�
 
 - [现有项目集成](./integration.md)：安装器为每个供应商写入的内容
 - [全局安装](./global-install.md)：写入 `~/.codex/` 的用户级安装
+- [Codex 权限](./codex-permissions.md)：在你自行启动的 Codex 会话中保存智能体报告所需的设置

@@ -416,5 +416,6 @@ Wie oben im CLI-Weg beschrieben, konfigurieren `install` und `update` die empfoh
 - [Konfiguration laden](./oma-config-semantics.md)
 - [Modellkonfiguration pro Agent](./per-agent-models.md): Modell und CLI für jeden Agenten wählen
 - [Codex-Hook-Vertrauen](./codex-hook-trust.md): der einmalige `/hooks`-Schritt für Codex
+- [Codex-Berechtigungen](./codex-permissions.md): die Einstellung für Agentenberichte in einer selbst gestarteten Codex-Sitzung
 - [Automatisierte Updates](./automated-updates.md): die Installation aus CI aktuell halten
 - [Artefakt-Layout](./artifact-layout.md): Dokumentablageorte, Übernahme in die Projektdokumentation und Migration

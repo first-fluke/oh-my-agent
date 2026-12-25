@@ -67,3 +67,4 @@ oh-my-agent가 Codex 서브프로세스를 직접 실행할 때(예: `oma agent 
 
 - [기존 프로젝트 통합](./integration.md): 설치 프로그램이 벤더별로 작성하는 파일
 - [전역 설치](./global-install.md): `~/.codex/`에 쓰는 사용자 전체 설치
+- [Codex 권한](./codex-permissions.md): 직접 시작한 Codex 세션에서 에이전트가 보고서를 저장하기 위한 설정

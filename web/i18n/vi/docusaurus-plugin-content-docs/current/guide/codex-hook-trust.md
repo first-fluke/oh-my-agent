@@ -67,3 +67,4 @@ Các bản phát hành oh-my-agent cũ ghi `[features] codex_hooks = true` vào 
 
 - [Tích hợp vào project hiện có](./integration.md): những gì installer ghi cho từng vendor
 - [Cài đặt toàn cục](./global-install.md): cài đặt cho toàn người dùng, ghi vào `~/.codex/`
+- [Quyền của Codex](./codex-permissions.md): thiết lập cho báo cáo của agent trong phiên Codex do bạn tự khởi động

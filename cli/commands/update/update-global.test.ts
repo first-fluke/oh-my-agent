@@ -617,6 +617,19 @@ describe("update --global: _install.json lifecycle", () => {
     ).toBeLessThan(output.mock.invocationCallOrder[completed] ?? 0);
   });
 
+  it("makes missing folders for reports in a project that is current", async () => {
+    _resetInstallContext();
+    setInstallContext({ installRoot: tmpDir, mode: "project" });
+    manifestState.getLocalVersion.mockResolvedValue("8.1.0");
+
+    await update({ ci: true });
+
+    expect(linkState.link).not.toHaveBeenCalled();
+    expect(fs.readdirSync(path.join(tmpDir, ".agents"))).toEqual(
+      expect.arrayContaining(["results", "state"]),
+    );
+  });
+
   it("prepares shared memory when an already-current global update skips the download", async () => {
     manifestState.getLocalVersion.mockResolvedValue("8.1.0");
     migrationState.migrateGlobalHome.mockResolvedValueOnce({

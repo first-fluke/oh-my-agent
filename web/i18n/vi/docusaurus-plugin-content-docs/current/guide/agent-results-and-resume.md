@@ -172,7 +172,7 @@ Lệnh finish xác thực claim, contract hiện tại, receipt hiện tại và
 
 `oma agent spawn` tạo run, inject run identity và result instruction vào child prompt, sau đó để parent capture child exit code. Child nên ghi claim và báo artifact; parent finalize managed receipt. Read-only child kết thúc tin nhắn cuối cùng bằng một dòng `OMA_RESULT_JSON: {...}`. Parent lưu dòng này và lưu phần còn lại của tin nhắn thành báo cáo trong `.agents/results/`. Giải thích `verificationSkipped` được giữ riêng với executable verification.
 
-Human-readable result file trong `.agents/results/` và memory note trong `.agents/state/memories/` giúp mọi người theo dõi tiến độ. Machine-readable receipt trong `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` là bằng chứng dùng cho việc reuse và resume.
+Human-readable result file trong `.agents/results/` và memory note trong `.agents/state/memories/` giúp mọi người theo dõi tiến độ. Machine-readable receipt trong `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` là bằng chứng dùng cho việc reuse và resume. Trong phiên Codex do bạn tự khởi động, agent chỉ lưu được các file trong `.agents/` khi bạn thêm một thiết lập; xem [Quyền của Codex](./codex-permissions.md).
 
 ## Kiểm tra recovery trước khi retry {#inspect-recovery-before-retrying}
 

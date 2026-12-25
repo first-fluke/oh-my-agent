@@ -173,6 +173,7 @@ oma doctor [--json] [--output <format>] [--profile]
 - 대상이 없는 벤더 래퍼(JSON의 `danglingWrappers`): oma가 벤더 폴더에 만든 링크와 생성된 래퍼 파일 중, 연결된 워크플로우나 스킬이 `.agents/`에 더 이상 없는 것. 벤더를 선택했는지와 무관합니다. 호스트는 각각을 없는 파일을 읽는 명령으로 표시합니다. 하나마다 이슈 합계에 포함되며, 보고서에 제거 명령(`oma link`)이 표시됩니다.
 - 지원이 끝난 스킬(JSON의 `retiredSkills`): oma가 설치했지만 이번 릴리스에는 더 이상 포함되지 않는 스킬. 사용자가 수정했는지 디스크에서 확인할 수 없어서 그대로 두며, 보고서에 각 스킬을 제거하는 명령이 표시됩니다. 안내일 뿐 이슈로 세지 않습니다.
 - 두 번 표시되는 스킬(JSON의 `pluginDuplicates`): Claude Code나 Codex의 oh-my-agent 플러그인이 켜져 있는데 `oma install`도 같은 스킬을 프로젝트나 사용자에게 설치한 경우입니다. 보고서는 해당 스킬 이름과 이 프로젝트에서 플러그인을 끄는 방법을 알려 줍니다. 아무것도 끄지 않으며 이슈로 세지 않습니다.
+- Codex의 보고서(JSON의 `codexReports`): 프로젝트가 Codex를 쓰는데 사용자의 Codex 설정에서는 `.agents/results`와 `.agents/state`가 읽기 전용인 경우입니다. 보고서는 설정을 설명하는 [Codex 권한](../guide/codex-permissions.md) 페이지를 알려 줍니다. 이슈로 세지 않습니다.
 
 **자동 복구:** 누락된 스킬이 감지되면 `doctor`가 대화형으로 설치를 제안합니다. 권장 git 설정이 없거나 다르면 install/update와 동일한 opt-in 전역 수정을 제안합니다. 터미널이 없거나 `CI=true` 또는 `OMA_YES=1`이면 아무것도 묻지 않고, 각 항목을 고치는 명령과 함께 보고만 합니다.
 

@@ -9,6 +9,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import * as p from "@clack/prompts";
 import pc from "picocolors";
+import { AGENT_OUTPUT_DIRS, ensureDirectory } from "../../io/agent-output.js";
 import { pruneBackupRoot } from "../../io/backup.js";
 import { maybeApplyRecommendedGitConfig } from "../../io/git-recommended.js";
 import {
@@ -556,6 +557,8 @@ export async function update(options: UpdateOptions = {}): Promise<void> {
           provider !== "oma-code" || (await refreshOmaCode(ui));
         await refreshSharedMemory(cwd, ui);
         if (mode === "global") link({ root: cwd, quiet: true });
+        else
+          for (const dir of AGENT_OUTPUT_DIRS) ensureDirectory(join(cwd, dir));
         spinner.stop(
           migrationsDeferred || !serenaReady || !gortexReady || !omaCodeReady
             ? pc.yellow(

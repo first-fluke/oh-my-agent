@@ -108,6 +108,7 @@ oma agent spawn AGENT "print the resolved runtime and stop" SESSION --read-only
 | Nadpisanie modelu jest odrzucane | Nadpisanie nie ma formy `owner/model` akceptowanej przez schemat albo jego dostawca nie obsługuje wybranego transportu CLI | Użyj formy `owner/model` z dostawcą, który obsługuje ten transport |
 | `model_preset: free` nie może połączyć się z bramą | Rozstrzygnięty URL bramy albo model jest błędny albo skonfigurowana zmienna środowiskowa klucza API jest pusta | Sprawdź URL bramy i model za pomocą `oma doctor --profile`, a następnie ustaw klucz w zmiennej środowiskowej |
 | Dziecko kończy się bez artefaktu wyniku | Dziecko nie zapisało zgłoszenia we wstrzykniętej ścieżce | Sprawdź katalog uruchomienia i status rodzica (zobacz niżej) |
+| W samodzielnie uruchomionej sesji Codex agent nie może zapisać raportu albo Codex pyta za każdym razem | Codex utrzymuje `.agents` w trybie tylko do odczytu | Dodaj ustawienie ze strony [Uprawnienia Codex](./codex-permissions.md) |
 
 Jeśli pominiesz mapę `free`, wartości domyślne to `http://127.0.0.1:31415/v1`, `FREELLM_API_KEY` i model `auto`; nigdy nie umieszczaj samego klucza API w YAML.
 

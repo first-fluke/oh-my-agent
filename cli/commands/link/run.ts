@@ -7,6 +7,7 @@ import {
   OPENCODE_FAMILY_VENDORS,
 } from "../../constants/opencode-family.js";
 import { CLI_SKILLS_DIR, hookAndRoleHosts } from "../../constants/vendors.js";
+import { AGENT_OUTPUT_DIRS, ensureDirectory } from "../../io/agent-output.js";
 import { ensureCoAuthorGuardHook, OMA_HOOKS_DIR } from "../../io/git-hooks.js";
 import { ensureOmaProjectGitignore } from "../../io/gitignore.js";
 import { installVendorAgents } from "../../platform/agent-composer.js";
@@ -460,6 +461,11 @@ export function link(opts: LinkOptions = {}): LinkResult {
     step(join(root, ".gitignore"), "write", "ensureOmaProjectGitignore", () =>
       ensureOmaProjectGitignore(root),
     );
+    // On Linux, Codex opens a folder only when it is there before a command
+    // starts, so an agent there could not make these two itself.
+    for (const path of AGENT_OUTPUT_DIRS.map((dir) => join(root, dir)))
+      if (!existsSync(path))
+        step(path, "write", "ensureDirectory", () => ensureDirectory(path));
     // Agents type the `Co-authored-by:` trailer as literal text, and GitHub
     // credits whoever owns a mistyped address for good. Only a hook below the
     // agent can stop that, and it covers every vendor at once.

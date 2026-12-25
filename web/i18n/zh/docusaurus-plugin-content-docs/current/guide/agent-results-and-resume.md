@@ -173,7 +173,7 @@ finish 命令会验证声明、当前契约、当前回执和产物哈希。声�
 
 `oma agent spawn` 会创建运行，向子进程提示注入运行身份和结果说明，并让父进程捕获子进程退出码。子进程应写入声明并报告产物；父进程会完成托管回执。只读子进程的最后一条消息以一行 `OMA_RESULT_JSON: {...}` 结尾。父进程会持久化这一行，并把消息的其余部分作为报告保存到 `.agents/results/`。`verificationSkipped` 的说明仍与可执行验证区分开。
 
-`.agents/results/` 中的人类可读结果文件和 `.agents/state/memories/` 中的记忆笔记有助于人们追踪进度。`~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` 中的机器可读回执才是复用和恢复所使用的证据。
+`.agents/results/` 中的人类可读结果文件和 `.agents/state/memories/` 中的记忆笔记有助于人们追踪进度。`~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` 中的机器可读回执才是复用和恢复所使用的证据。在你自行启动的 Codex 会话中，只有添加一项设置，智能体才能保存 `.agents/` 中的文件；参见 [Codex 权限](./codex-permissions.md)。
 
 ## 重试前检查恢复状态 {#inspect-recovery-before-retrying}
 

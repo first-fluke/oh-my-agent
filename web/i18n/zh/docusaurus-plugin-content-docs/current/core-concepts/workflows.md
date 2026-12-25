@@ -362,13 +362,13 @@ Cloudflare 的 `security-audit` 技能是可选引擎，只使用一个经过审
 
 ### /docs
 
-**说明**：通过 `oma-docs` 检测文档漂移并同步。验证模式会检查仓库中全部 Markdown（默认 glob 为 `**/*.{md,mdx}`）的损坏引用；同步模式会为受 Git diff 影响的文档提出逐文档补丁。内联执行（不启动子智能体）；所有供应商都直接调用 `oma docs`。
+**说明**：通过 `oma-docs` 检测文档漂移并同步。验证模式会检查仓库中全部 Markdown（默认 glob 为 `**/*.{md,mdx}`）的损坏引用；同步模式会为受 Git diff 影响的文档提出逐文档补丁。`i18n` 模式列出过时或缺失的翻译，`lint` 模式检查译文文档的文体。内联执行（不启动子智能体）；所有供应商都直接调用 `oma docs`。
 
 **触发关键词**：无。请用 `/docs` 启动。关键词钩子不会从一句话打开此工作流。
 
-**步骤**：检测模式（默认 `verify`；提示包含 sync 或 Git diff 范围时使用 `sync`）-> 预检（`command -v oma`；同步时确认可用 diff，回退到 `HEAD~1..HEAD`）-> 验证：运行 `oma docs verify --json`（干净时退出 `0`，有损坏引用时退出 `1`），或同步：针对范围运行 `oma docs sync --json` -> 按宿主 LLM 契约综合结果（验证：按 CRITICAL/HIGH/MEDIUM/LOW 分组并给出具体修复；同步：起草最小统一 diff 补丁）-> 先决定每个同步补丁的处理方式：更新文档的请求涵盖其范围内的补丁；其余补丁和未定的选择则询问用户（`[y] apply [n] skip [d] show diff [s] show full proposal`）-> 为整次运行记录一个决定，应用补丁，并用 `oma docs verify --json` 重新生成一次索引 -> 报告模式、按类型统计的数量，以及 `docs/generated/doc-refs.json` / `url-drift.json` 的位置。
+**步骤**：检测模式（默认 `verify`；提示包含 sync 或 Git diff 范围时使用 `sync`；过时或缺失的翻译使用 `i18n`；译文的文体使用 `lint`）-> 预检（`command -v oma`；同步时确认可用 diff，回退到 `HEAD~1..HEAD`）-> 验证：运行 `oma docs verify --json`（干净时退出 `0`，有损坏引用时退出 `1`），同步：针对范围运行 `oma docs sync --json`，i18n：运行 `oma docs i18n --json`，或 lint：运行 `oma docs lint --json` -> 按宿主 LLM 契约综合结果（验证：按 CRITICAL/HIGH/MEDIUM/LOW 分组并给出具体修复；同步：起草最小统一 diff 补丁）-> 先决定每个同步补丁的处理方式：更新文档的请求涵盖其范围内的补丁；其余补丁和未定的选择则询问用户（`[y] apply [n] skip [d] show diff [s] show full proposal`）-> 为整次运行记录一个决定，应用补丁，并用 `oma docs verify --json` 重新生成一次索引 -> 报告模式、按类型统计的数量，以及 `docs/generated/doc-refs.json` / `url-drift.json` 的位置。
 
-**规则**：只有在请求涵盖该补丁或用户同意时，才应用同步补丁。绝不修改 `.agents/`（SSOT）。如果缺少 `oma docs`，打印安装提示后退出，不回退到手工 grep。
+**规则**：只有在请求涵盖该补丁或用户同意时，才应用同步补丁。`i18n` 和 `lint` 模式只报告：翻译通过 `oma-translation` 修正，并且只在获准修改时进行。绝不修改 `.agents/`（SSOT）。如果缺少 `oma docs`，打印安装提示后退出，不回退到手工 grep。
 
 **读取文件**：目标 Markdown（`**/*.{md,mdx}` 或请求的 glob），以及同步模式中 `changedFiles` 对应的 `git diff`。
 **写入文件：**`docs/generated/doc-refs.json`（验证时始终重新生成）、`docs/generated/url-drift.json`（运行 URL 检查时），以及获准的文档补丁（同步时）。

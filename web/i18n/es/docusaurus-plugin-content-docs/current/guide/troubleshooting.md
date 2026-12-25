@@ -108,6 +108,7 @@ oma agent spawn AGENT "print the resolved runtime and stop" SESSION --read-only
 | Se rechaza una sobreescritura del modelo | La sobreescritura no usa el formato `owner/model` que acepta el esquema, o su proveedor no admite el transporte CLI seleccionado | Usa el formato `owner/model` con un proveedor que admita el transporte |
 | `model_preset: free` no puede llegar a su gateway | La URL de gateway o el modelo resueltos son incorrectos, o la variable de entorno de la clave de API configurada está vacía | Comprueba la URL de gateway y el modelo con `oma doctor --profile` y después define la clave en la variable de entorno |
 | Un proceso hijo termina sin artefacto de resultado | El hijo no escribió su declaración de resultados (claim) en la ruta inyectada | Inspecciona el directorio de ejecución y el estado del padre (ver más abajo) |
+| En una sesión de Codex que inicias tú, un agente no puede guardar su informe, o Codex pregunta cada vez | Codex mantiene `.agents` en solo lectura | Añade el ajuste de [Permisos de Codex](./codex-permissions.md) |
 
 Si omites el mapa `free`, los valores predeterminados son `http://127.0.0.1:31415/v1`, `FREELLM_API_KEY` y el modelo `auto`; nunca pongas la clave de API en YAML.
 

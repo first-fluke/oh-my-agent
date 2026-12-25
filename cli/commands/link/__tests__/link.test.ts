@@ -7,7 +7,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../../../utils/safe-write.js", async (importOriginal) => ({
@@ -216,6 +216,45 @@ describe("link kernel", () => {
 
       consoleError.mockRestore();
       process.exitCode = 0;
+    });
+  });
+
+  // Codex on Linux opens a folder only when it is there before a command starts.
+  describe("folders for reports and notes", () => {
+    const planned = (): string[] =>
+      link({ quiet: true })
+        .plan.filter((entry) => entry.reason === "ensureDirectory")
+        .map((entry) => basename(entry.path));
+
+    it("makes the ones that are missing", () => {
+      const projectDir = makeProject(["claude"]);
+      process.chdir(projectDir);
+
+      expect(planned()).toEqual(["results", "state"]);
+      expect(readdirSync(join(projectDir, ".agents"))).toEqual(
+        expect.arrayContaining(["results", "state"]),
+      );
+      expect(planned()).toEqual([]);
+    });
+
+    it("leaves a file with that name alone", () => {
+      const projectDir = makeProject(["claude"]);
+      const file = join(projectDir, ".agents", "results");
+      writeFileSync(file, "mine");
+      process.chdir(projectDir);
+
+      expect(planned()).toEqual(["state"]);
+      expect(readFileSync(file, "utf-8")).toBe("mine");
+    });
+
+    it("makes none in a global install, which is no project", () => {
+      const homeRoot = makeProject(["claude"]);
+      setInstallContext({ installRoot: homeRoot, mode: "global" });
+
+      const reasons = planned();
+      _resetInstallContext();
+
+      expect(reasons).toEqual([]);
     });
   });
 
