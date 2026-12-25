@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { existsSync, realpathSync, unlinkSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
+import { toPosixPath } from "../utils/fs-utils.js";
 import { warnUnmergeable } from "../utils/merge-read.js";
 import { safeReadJson } from "../utils/safe-json.js";
 import { atomicWriteFileSync, safeWriteFile } from "../utils/safe-write.js";
@@ -115,7 +116,7 @@ export function seedHostMcp(
     const doc = openConfig(target);
     if (!doc) continue;
 
-    const file = relative(root, target.path);
+    const file = toPosixPath(relative(root, target.path));
     const mine: Record<string, unknown> = {};
     for (const [name, entry] of Object.entries(
       readable && isRecord(copied[file]) ? copied[file] : {},
