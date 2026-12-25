@@ -570,30 +570,16 @@ impl<'q> Judge<'q> {
     /// the keys that led to this one.
     fn key(&self, file: &File, name: Node, role: Role, way: &mut Vec<Handle>) -> Reply<Verdict> {
         let text = name.text();
-        // The compiler has no symbol for the keys of `({ total } = cart)`.
-        let is_assigned = matches!(role, Role::Key(object) if is_pattern(object));
         let of = match role {
-            Role::Key(pattern) if is_assigned => match self.checker.taken_apart(file, pattern)? {
-                None => {
-                    let found = match self.is_complete {
-                        true => self.searched(file, name)?,
-                        false => Verdict::Other,
-                    };
-                    let message = "a pattern without a declaration";
-                    // The compiler's search does not follow every module that is an object.
-                    let is_known = self.is_complete && self.subject.is_member;
-                    return Ok(match found {
-                        Verdict::Other if !is_known => Verdict::Open(Why::Undecided, message),
-                        found => found,
-                    });
-                }
-                of => of,
-            },
+            // The compiler has no symbol for the keys of `({ total } = cart)`.
+            Role::Key(pattern) if is_pattern(pattern) => {
+                return self.assigned(file, name, pattern, way);
+            }
             Role::Key(of) | Role::Attribute(of) => self.checker.expected_at(file, of)?,
             Role::Taken(pattern) => self.checker.type_at(file, pattern)?,
             _ => return Ok(Verdict::Other),
         };
-        let is_taken = is_assigned || matches!(role, Role::Taken(_));
+        let is_taken = matches!(role, Role::Taken(_));
         let verdict = self.leads(file, name, of.as_ref(), !is_taken)?;
         let mut is_unsaid = matches!(verdict, Verdict::Unsaid(_));
         if !is_unsaid && verdict != Verdict::Other {
@@ -626,13 +612,6 @@ impl<'q> Judge<'q> {
                 doubts.vague_pattern(file, pattern, &text)?,
                 "the type that this pattern takes apart is not known",
             ),
-            Role::Key(_) if is_assigned => (
-                match &of {
-                    Some(of) => doubts.vague_value(of, &text)?,
-                    None => Some(Why::Undecided),
-                },
-                "the type that this pattern takes apart is not known",
-            ),
             Role::Key(object) => (
                 doubts.vague_context(file, object, Some(&text))?,
                 "the type that is expected of this object is not known",
@@ -654,6 +633,117 @@ impl<'q> Judge<'q> {
         }
         let verdict = why.map_or(Verdict::undeclared(undeclared), |why| {
             Verdict::Open(why, message)
+        });
+        Ok(verdict.unsaid(is_unsaid))
+    }
+
+    /// A key of a pattern without a declaration: `({ total } = cart)`, `[{ total }] = carts`,
+    /// `for ({ total } of carts)`. The compiler has no symbol for it.
+    fn assigned(
+        &self,
+        file: &File,
+        name: Node,
+        pattern: Node,
+        way: &mut Vec<Handle>,
+    ) -> Reply<Verdict> {
+        let text = name.text();
+        let taken = self.checker.taken_apart(file, pattern)?;
+        let entry = Handle::new(file, name.parent());
+        let mut undeclared = Vec::new();
+        let mut is_unsaid = false;
+        let mut open = None;
+        let mut why = None;
+
+        let direct = taken
+            .exact
+            .iter()
+            .map(|of| (of, false))
+            .chain(taken.defaults.iter().map(|of| (of, true)));
+        for (of, is_default) in direct {
+            match self.leads(file, name, Some(of), false)? {
+                Verdict::Use => return Ok(Verdict::Use),
+                Verdict::Other => {}
+                Verdict::Unsaid(names) => {
+                    is_unsaid = true;
+                    undeclared.extend(names);
+                }
+                verdict if open.is_none() => open = Some(verdict),
+                _ => {}
+            }
+            if !of.flags.has(types::ANY) && !of.flags.has(types::UNKNOWN) {
+                let properties = self
+                    .checker
+                    .each(of, |part| self.checker.property(part, &text))?;
+                for symbol in properties {
+                    match self.by_key(&entry, &symbol, false, way)? {
+                        Verdict::Use => return Ok(Verdict::Use),
+                        Verdict::Other => {}
+                        Verdict::Undeclared(names) => undeclared.extend(names),
+                        Verdict::Unsaid(names) => {
+                            is_unsaid = true;
+                            undeclared.extend(names);
+                        }
+                        verdict if open.is_none() => open = Some(verdict),
+                        _ => {}
+                    }
+                }
+            }
+            if self.is_undeclared(Some(of), &text, &entry)? {
+                undeclared.push(Handle::new(file, name));
+            }
+            if why.is_none() {
+                why = match is_default {
+                    true => self.doubts().vague_default(of, &text)?,
+                    false => self.doubts().vague_value(of, &text)?,
+                };
+            }
+        }
+
+        let mut loose_matches = false;
+        for of in &taken.loose {
+            if let Some(reason) =
+                unknown(of).or_else(|| of.flags.has(types::UNKNOWN).then_some(Why::Undecided))
+            {
+                why.get_or_insert(reason);
+                continue;
+            }
+            if self.leads(file, name, Some(of), false)? != Verdict::Other {
+                loose_matches = true;
+            }
+        }
+
+        if let Some(verdict) = open {
+            return Ok(verdict);
+        }
+
+        if taken.is_partial || (taken.exact.is_empty() && taken.defaults.is_empty()) {
+            if self.is_complete {
+                let found = self.searched(file, name)?;
+                if found != Verdict::Other {
+                    return Ok(found);
+                }
+            }
+            if let Some(why) = why {
+                let message = "the type that this pattern takes apart is not known";
+                return Ok(Verdict::Open(why, message));
+            }
+            // The compiler's search does not follow every module that is an object, nor `require` in scripts.
+            let is_known = self.is_complete
+                && self.subject.is_member
+                && !loose_matches
+                && !is_script(&file.key)
+                && (!taken.loose.is_empty() || !is_script(self.subject.file.as_str()));
+            if !is_known {
+                return Ok(Verdict::Open(
+                    Why::Undecided,
+                    "a pattern without a declaration",
+                ));
+            }
+            return Ok(Verdict::undeclared(undeclared).unsaid(is_unsaid));
+        }
+
+        let verdict = why.map_or(Verdict::undeclared(undeclared), |why| {
+            Verdict::Open(why, "the type that this pattern takes apart is not known")
         });
         Ok(verdict.unsaid(is_unsaid))
     }

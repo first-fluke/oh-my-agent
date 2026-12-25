@@ -5,8 +5,14 @@
 }
 === src/app.js
 export function start(port) { return { port }; } // is:start
+export class App { static boot() {} } // is:App/boot
+export const bag = { start: () => 1 };
 === src/shop.js
 function launch(port) { return { port }; } module.exports = { launch, shut: 1 }; // is:launch use:launch
+=== src/bell.js
+module.exports = { ring() {} }; // is:ring
+=== src/box.js
+module.exports = { cart: { pack() {} } }; // is:pack
 === src/late.js
 export function wait(time) { return { time }; } // is:wait
 === src/other.js
@@ -28,6 +34,19 @@ const own = require("./shop"); ({ launch: make } = own); // more:launch
 beforeEach(async () => { ({ launch } = await import("./shop")); }); // more:launch
 [{ launch }] = [require("./shop")]; // open:launch
 for ({ start } of [require("./app")]) make(start); // open:start
+let boot, ring, pack;
+({ boot } = require("./app").App); // use:App/boot
+[{ boot }] = [require("./app").App]; // use:App/boot
+for ({ boot } of [require("./app").App]) make(boot); // use:App/boot
+const { boot: runBoot } = require("./app").App; runBoot(); // use:App/boot
+({ ring } = require("./bell")); // more:ring
+[{ ring }] = [require("./bell")]; // open:ring
+for ({ ring } of [require("./bell")]) make(ring); // open:ring
+({ pack } = require("./box").cart); // more:pack
+[{ pack }] = [require("./box").cart]; // open:pack
+for ({ pack } of [require("./box").cart]) make(pack); // open:pack
+const { pack: runPack } = require("./box").cart; runPack(); // use:pack
+const { start: runBag } = require("./app").bag; runBag(1); // other:start
 === src/rest.js
 const { port, ...rest } = require("./app"); rest.start(1); // open:start
 const { shut, ...others } = require("./shop"); others.launch(1); // open:launch
@@ -66,6 +85,14 @@ import { Cart, Bill } from "./cart";
 declare const text: string;
 declare const named: Record<string, any>;
 declare const bills: { cart: Bill };
+declare const maybeOrder: { cart: any } | undefined;
+declare const maybeCart: { cart: Cart } | undefined;
+declare const maybeBill: { cart: Bill } | undefined;
+declare const maybeList: any[] | Cart[];
+declare const maybeBills: any[] | Bill[];
+declare const orders: { cart: any }[];
+declare const none: any;
+const other = {} as Bill;
 let total: number;
 const [{ total: a }] = [JSON.parse(text)]; // open:Cart/total
 for (const { total: b } of JSON.parse(text)) {} // open:Cart/total
@@ -77,3 +104,17 @@ for ({ total } of JSON.parse(text)) {} // open:Cart/total
 for ([, { total }] of Object.entries(JSON.parse(text))) {} // open:Cart/total
 ({ cart: { total } } = named); // open:Cart/total
 ({ cart: { total } } = bills); // other:Cart/total
+({ cart: { total } } = maybeOrder); // open:Cart/total
+({ cart: { total } } = maybeCart); // open:Cart/total
+({ cart: { total } } = maybeBill); // other:Cart/total
+[{ total }] = maybeList; // open:Cart/total
+for ({ total } of maybeList) {} // open:Cart/total
+[{ total }] = maybeBills; // open:Cart/total
+for ({ total } of maybeBills) {} // open:Cart/total
+[{ cart: { total } }] = orders; // open:Cart/total
+for ({ cart: { total } } of orders) {} // open:Cart/total
+({ cart: { total } = none } = bills); // open:Cart/total
+[{ total } = none] = [other]; // open:Cart/total
+const { cart: { total: c = 0 } = {} } = bills; // other:Cart/total
+({ cart: { total = 0 } = {} } = bills); // other:Cart/total
+[{ total = 0 } = {}] = [other]; // other:Cart/total

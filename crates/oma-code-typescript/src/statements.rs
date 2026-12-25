@@ -150,29 +150,40 @@ impl Statements {
             self.objects.push(path.to_owned());
             return;
         };
-        self.ranges.push(begin..end);
         match target {
-            Target::Exports => match part {
-                Some(there) => {
-                    self.exports.push(passed(there, DEFAULT, from));
-                    self.objects.push(path.to_owned());
+            Target::Exports => {
+                self.ranges.push(begin..end);
+                match part {
+                    Some(there) => {
+                        self.exports.push(passed(there, DEFAULT, from));
+                        self.objects.push(path.to_owned());
+                    }
+                    None => self.stars.push(path.to_owned()),
                 }
-                None => self.stars.push(path.to_owned()),
-            },
-            Target::Pattern(pattern) => {
-                // What `{ total, ...rest }` leaves over can go anywhere.
-                if pattern.contains("...") {
-                    self.objects.push(path.to_owned());
-                }
-                let names = Reader {
-                    text: pattern,
-                    at: 0,
-                }
-                .list();
-                let names = names.iter().map(|(there, here)| passed(there, here, from));
-                self.imports.extend(names);
             }
+            Target::Pattern(pattern) => match part {
+                Some(there) => {
+                    // `const { total } = require("./shop").cart`: `cart` comes from `./shop`, not `total`.
+                    self.imports.push(passed(there, there, from));
+                    self.objects.push(path.to_owned());
+                }
+                None => {
+                    self.ranges.push(begin..end);
+                    // What `{ total, ...rest }` leaves over can go anywhere.
+                    if pattern.contains("...") {
+                        self.objects.push(path.to_owned());
+                    }
+                    let names = Reader {
+                        text: pattern,
+                        at: 0,
+                    }
+                    .list();
+                    let names = names.iter().map(|(there, here)| passed(there, here, from));
+                    self.imports.extend(names);
+                }
+            },
             Target::Name(name) => {
+                self.ranges.push(begin..end);
                 self.imports
                     .push(passed(part.unwrap_or(DEFAULT), name, from));
                 if is_promise && part.is_none() || goes_on(text, name) {
@@ -672,6 +683,7 @@ mod tests {
             ("const a = await import('x'); a.b()", false),
             ("const { a } = await import('x')", false),
             ("const { a, ...b } = require('x')", true),
+            ("const { a } = require('x').b", true),
             ("module.exports = require('x').a", true),
             ("const a = import('x').then(({ b }) => b)", true),
             (
@@ -703,6 +715,11 @@ mod tests {
                 vec!["a>a<x", "b>c<x", "d>d<x"],
             ),
             ("const a = require('x').b", vec!["b>a<x"]),
+            ("const { total } = require('x').cart", vec!["cart>cart<x"]),
+            (
+                "const { total: sum } = require('x').cart",
+                vec!["cart>cart<x"],
+            ),
             (
                 "var a = require('y'), b = require('x')",
                 vec!["default>a<y", "default>b<x"],
@@ -716,15 +733,15 @@ mod tests {
 
     #[test]
     fn where_the_statements_stand() {
-        let text =
-            "import { a } from 'x';\na();\nexport { a };\nexport default a;\nexport const b = a;\n";
+        let text = "import { a } from 'x';\na();\nexport { a };\nexport default a;\n\
+            export const b = a;\nconst { a: c } = require('x').cart;\n";
         let statements = Statements::read(text);
         let places = Word::new("a", Language::TypeScript);
         let passes: Vec<_> = places
             .places(text)
             .map(|at| statements.passes(at))
             .collect();
-        assert_eq!(passes, [true, false, true, true, false]);
+        assert_eq!(passes, [true, false, true, true, false, false]);
     }
 
     #[test]
