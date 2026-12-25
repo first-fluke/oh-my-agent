@@ -569,17 +569,68 @@ mod tests {
         let links = root.join("build/__editable__.shop-1.0");
         let link = links.join("shop/cart.py");
         environment(&project, ".venv", "shop.pth", &links.display().to_string());
-        // Where Windows allows no links the file has two names, and nothing leads from one to the other.
+        // Where Windows allows no links the file has two names.
         std::fs::hard_link(root.join("source/cart.py"), &link).unwrap();
         let places = [("app.py", "|total")];
-        let (_, open) = declared(&project, &places);
-        assert_eq!(open.len(), 1);
+        assert_eq!(all_known(&project, &places), ["source/cart.py:1:5"]);
         #[cfg(unix)]
         {
             std::fs::remove_file(&link).unwrap();
             std::os::unix::fs::symlink(root.join("source/cart.py"), link).unwrap();
             assert_eq!(all_known(&project, &places), ["source/cart.py:1:5"]);
         }
+    }
+
+    /// Without a link the environment has a copy of a package. Who gets there means the file that was copied.
+    #[test]
+    fn a_package_that_is_copied() {
+        let cart = "def total(): ...\n";
+        let project = Project::new(&[
+            ("source/__init__.py", ""),
+            ("source/cart.py", cart),
+            ("source/till.py", "def ring(): ...\n"),
+            // setuptools leaves one more copy.
+            ("build/lib/shop/cart.py", cart),
+            ("code/io/__init__.py", ""),
+            ("code/io/disk.py", "def read(): ...\n"),
+            ("code/disk.py", "def read(): ...\n"),
+            (
+                "app.py",
+                "from shop.cart import total\nfrom shop.io.disk import read\n\
+                 from shop.till import ring\nimport shop.io\n",
+            ),
+        ]);
+        let from = oma_code_core::uri::from_path(project.root().path());
+        for (file, text) in [
+            ("shop/__init__.py", ""),
+            ("shop/cart.py", cart),
+            ("shop/till.py", "def ring(): pass\n"),
+            ("shop/io/__init__.py", ""),
+            ("shop/io/disk.py", "def read(): ...\n"),
+            (
+                "shop-1.0.dist-info/direct_url.json",
+                &format!("{{ \"url\": \"{from}\" }}"),
+            ),
+            ("shop-1.0.dist-info/RECORD", "shop/cart.py,,\n"),
+        ] {
+            environment(&project, ".venv", file, text);
+        }
+        let places = [
+            ("app.py", "|total"),
+            // Two have this text, and the folder of one is called as that of the copy.
+            ("app.py", "|read"),
+            ("app.py", "shop.|io\n"),
+            // Somebody has changed it since.
+            ("app.py", "|ring"),
+        ];
+        let (found, open) = declared(&project, &places);
+        let expected = [
+            "source/cart.py:1:5",
+            "code/io/disk.py:1:5",
+            "code/io/__init__.py:1:1",
+        ];
+        assert_eq!(found[..3], expected);
+        assert_eq!(open, [(3, Why::Missing)]);
     }
 
     /// Nobody knows where Python lies, and `ty` finds another `json` when it looks for the source.

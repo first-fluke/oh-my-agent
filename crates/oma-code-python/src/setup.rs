@@ -7,13 +7,14 @@
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::{env, fs, io, iter};
 
 use oma_code_core::{ProjectPath, Reason, Refusal};
 use serde_json::{Value, json};
 
-use crate::environment::Modules;
+use crate::environment::{Installed, Modules};
 
 /// For an environment that does not say its version.
 const VERSION: &str = "3.14";
@@ -36,6 +37,8 @@ pub struct Setup {
     /// The virtual environment as a shell would name it. What the project says itself in its settings counts
     /// more. Without one `ty` finds the interpreter in the same way as we did.
     pub environment: Option<PathBuf>,
+    /// The packages that `ty` sees.
+    pub installed: Option<Rc<Installed>>,
     /// `ty` reads in them until it ends.
     pub temporary: Vec<Temporary>,
 }
@@ -55,6 +58,7 @@ impl Setup {
                 Self {
                     options: json!({ "configuration": { "environment": environment } }),
                     environment: None,
+                    installed: None,
                     temporary: vec![empty],
                 }
             }
@@ -144,6 +148,7 @@ impl Setup {
         Ok(Self {
             options,
             environment,
+            installed: modules.installed.clone(),
             temporary,
         })
     }
@@ -236,11 +241,10 @@ fn without_packages(modules: &Modules) -> Result<Temporary, Refusal> {
 
 #[cfg(test)]
 mod tests {
+    use std::cell::OnceCell;
     use std::collections::HashSet;
-    use std::rc::Rc;
 
     use super::*;
-    use crate::environment::Installed;
 
     fn modules(installed: Option<Installed>) -> Modules {
         Modules {
@@ -260,6 +264,7 @@ mod tests {
             linked: vec!["/a/src".into()],
             hooked: vec![],
             names: HashSet::new(),
+            copied: OnceCell::new(),
         }
     }
 

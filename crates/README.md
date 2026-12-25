@@ -235,6 +235,10 @@ name, as with `pkgutil.extend_path`, each of its modules is searched in this ord
 with its own name is not that module: `import yaml` in `examples/yaml.py` means the installed package, also for the
 files beside it.
 
+A package of the repository can be installed as a link or as a copy, as with `uv sync --no-editable`. Its file in the
+repository is meant in both cases. For a copy that is the one with the same name and text. When it was changed after the
+copy was made, the place is named as open.
+
 Where Python can take one module or another, every place that depends on it is named as open, with both files:
 
 - one in the sources of a package and one beside them, like `shop/src/config.py` and `shop/config.py`

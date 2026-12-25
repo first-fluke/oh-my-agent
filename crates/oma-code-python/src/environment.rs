@@ -4,7 +4,7 @@
 use std::borrow::Borrow;
 use std::cell::{OnceCell, RefCell};
 use std::collections::{BTreeSet, HashMap, HashSet};
-use std::ffi::OsString;
+use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::{env, fs, io};
@@ -14,7 +14,7 @@ use oma_code_core::{ProjectPath, Refusal, Root};
 use toml::Table;
 
 use crate::around::Around;
-use crate::files::{Files, Module, module_at};
+use crate::files::{Files, Module, module_at, tool};
 use crate::missing::Missing;
 use crate::settings;
 use crate::setup::Step;
@@ -42,6 +42,8 @@ pub struct Installed {
     pub hooked: Vec<PathBuf>,
     /// The first parts of the names of all files and folders among the packages.
     pub names: HashSet<String>,
+    /// Those that were copied here from the project.
+    pub copied: OnceCell<HashSet<String>>,
 }
 
 /// Where a search ends.
@@ -87,6 +89,7 @@ impl Installed {
             linked: links.linked,
             hooked: links.hooked,
             names: links.names,
+            copied: OnceCell::new(),
         })
     }
 
@@ -129,24 +132,44 @@ impl Installed {
         ends.max()
     }
 
+    /// Is this file a copy of one of the project?
+    pub fn has_copy(&self, file: &Path, root: &Root) -> bool {
+        let first = among_packages(file).and_then(|path| path.iter().next());
+        let name = first.and_then(OsStr::to_str).and_then(first_name);
+        name.is_some_and(|name| self.is_copied(name, root))
+    }
+
     /// Was the module with this name copied here from the project? Then nobody means another one than that of the
     /// project.
     pub fn is_copied(&self, name: &str, root: &Root) -> bool {
-        let is_package = |entry: &str| entry.ends_with(".dist-info").then_some(());
-        let mut packages = self.sites.iter().flat_map(|site| entries(site, is_package));
-        packages.any(|(folder, ())| {
-            let text = |file: &str| fs::read_to_string(folder.join(file)).unwrap_or_default();
-            let from: Option<serde_json::Value> =
-                serde_json::from_str(&text("direct_url.json")).ok();
-            let from = from.and_then(|from| to_path(from.get("url")?.as_str()?));
-            let is_ours = from.is_some_and(|from| root.relative(&from).is_some());
-            is_ours
-                && text("RECORD").lines().any(|line| {
-                    let first = line.split(['/', ',']).next().unwrap_or_default();
-                    first_name(first) == Some(name)
-                })
-        })
+        let find = || {
+            let is_package = |entry: &str| entry.ends_with(".dist-info").then_some(());
+            let packages = self.sites.iter().flat_map(|site| entries(site, is_package));
+            let ours = packages.filter_map(|(folder, ())| {
+                let text = |file: &str| fs::read_to_string(folder.join(file)).unwrap_or_default();
+                let from = serde_json::from_str::<serde_json::Value>(&text("direct_url.json"));
+                let from = to_path(from.ok()?.get("url")?.as_str()?)?;
+                root.relative(&from).map(|_| text("RECORD"))
+            });
+            let mut names = HashSet::new();
+            for record in ours {
+                let files = record
+                    .lines()
+                    .filter_map(|line| line.split(['/', ',']).next());
+                names.extend(files.filter_map(first_name).map(str::to_owned));
+            }
+            names
+        };
+        self.copied.get_or_init(find).contains(name)
     }
+}
+
+/// Does this path lie among the packages of an environment? Then this is where it begins there.
+pub fn among_packages(path: &Path) -> Option<&Path> {
+    let is_site = |name: &OsStr| name == "site-packages" || name == "dist-packages";
+    let mut above = path.ancestors();
+    let site = above.find(|folder| folder.file_name().is_some_and(is_site))?;
+    path.strip_prefix(site).ok()
 }
 
 /// The name by which a file or folder among the packages is imported. Nothing for what is no module: a link to the
@@ -697,8 +720,14 @@ pub fn layout(files: &Files, folder: &ProjectPath) -> Vec<ProjectPath> {
     let settings = files.table(&settings).unwrap_or_default();
     let root = files.context.root();
     let is_folder = |path: &ProjectPath| root.absolute(path).is_dir();
+    let mut named = named_sources(&settings);
+    for file in ["setup.cfg", "setup.py"] {
+        let file = folder.join(file).expect("a name is a path");
+        let of_all = |(name, folder): (String, String)| name.is_empty().then_some(folder);
+        named.extend(files.package_dirs(&file).into_iter().filter_map(of_all));
+    }
     let mut sources = Vec::new();
-    for named in named_sources(&settings) {
+    for named in named {
         if let Ok(source) = folder.join(&named)
             && is_folder(&source)
             && !sources.contains(&source)
@@ -723,20 +752,12 @@ pub fn layout(files: &Files, folder: &ProjectPath) -> Vec<ProjectPath> {
 
 /// The folders that the build settings of a package name as the place of its modules.
 fn named_sources(settings: &Table) -> Vec<String> {
-    let at = |keys: &[&str]| {
-        let (first, rest) = keys.split_first()?;
-        let mut value = settings.get("tool")?.get(first)?;
-        for key in rest {
-            value = value.get(key)?;
-        }
-        Some(value)
-    };
-    let one = |keys: &[&str]| at(keys).and_then(toml::Value::as_str).map(str::to_owned);
-    let many = |keys: &[&str]| {
-        let list = at(keys).and_then(toml::Value::as_array);
+    let text = |value: &toml::Value| value.as_str().map(str::to_owned);
+    let one = |at: &[&str]| tool(settings, at).and_then(text);
+    let many = |at: &[&str]| {
+        let list = tool(settings, at).and_then(toml::Value::as_array);
         list.map(Vec::as_slice).unwrap_or_default()
     };
-    let text = |value: &toml::Value| value.as_str().map(str::to_owned);
     let mut named = Vec::new();
     let found = many(&["setuptools", "packages", "find", "where"]);
     named.extend(found.iter().filter_map(text));
@@ -749,9 +770,10 @@ fn named_sources(settings: &Table) -> Vec<String> {
         let from = package.get("from").and_then(toml::Value::as_str);
         from.unwrap_or(".").to_owned()
     }));
-    let packages = many(&["hatch", "build", "targets", "wheel", "packages"]);
-    named.extend(packages.iter().filter_map(text).map(|package| {
-        // This one names the package itself.
+    let packages = many(&["hatch", "build", "targets", "wheel", "packages"]).iter();
+    let packages = packages.chain(many(&["scikit-build", "wheel", "packages"]));
+    named.extend(packages.filter_map(text).map(|package| {
+        // These name the package itself.
         let package = package.trim_end_matches('/');
         let folder = package.rsplit_once('/').map_or(".", |(folder, _)| folder);
         folder.to_owned()
@@ -1043,6 +1065,21 @@ mod tests {
             ),
             ("six/source/six/__init__.py", ""),
             ("seven/pyproject.toml", "[project\n"),
+            (
+                "eight/pyproject.toml",
+                "[project]\n[tool.scikit-build]\nwheel.packages = ['code/eight']\n",
+            ),
+            ("eight/code/eight/__init__.py", ""),
+            (
+                "nine/setup.cfg",
+                "[metadata]\n[options]\npackage_dir =\n    = lib\npackages = find:\n",
+            ),
+            ("nine/lib/nine.py", ""),
+            (
+                "ten/setup.py",
+                "from setuptools import setup\nsetup(package_dir={'': 'lib'}, name='ten')\n",
+            ),
+            ("ten/lib/ten.py", ""),
             ("apps/api/setup.py", "from setuptools import setup\n"),
             ("apps/api/server.py", ""),
             ("apps/api/tests/test_server.py", "import server\n"),
@@ -1059,7 +1096,15 @@ mod tests {
             assert_eq!(modules.installed, None);
             shown(&project, &modules.own)
         };
-        let always = ["five/py", "one/src", "six/source", "two/lib"];
+        let always = [
+            "eight/code",
+            "five/py",
+            "nine/lib",
+            "one/src",
+            "six/source",
+            "ten/lib",
+            "two/lib",
+        ];
         // Both have `tests`, so nobody can say whose are meant.
         assert_eq!(own("use.py"), [&always[..], &["four", "three"]].concat());
         // In the root `four` is only the folder around the module.

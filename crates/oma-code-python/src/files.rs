@@ -24,6 +24,24 @@ pub struct Files<'c> {
     pub folders: Rc<Folders<'c>>,
 }
 
+/// Where a build tool is told that a package is called otherwise than its folder.
+const RENAMED: [&[&str]; 7] = [
+    &["setuptools", "package-dir"],
+    &["poetry", "packages"],
+    &["scikit-build", "wheel", "packages"],
+    &["hatch", "build", "sources"],
+    &["hatch", "build", "force-include"],
+    &["hatch", "build", "targets", "wheel", "sources"],
+    &["hatch", "build", "targets", "wheel", "force-include"],
+];
+
+/// What a `pyproject.toml` says to a tool.
+pub fn tool<'t>(settings: &'t Table, at: &[&str]) -> Option<&'t toml::Value> {
+    let (first, rest) = at.split_first()?;
+    let value = settings.get("tool")?.get(first)?;
+    rest.iter().try_fold(value, |value, key| value.get(key))
+}
+
 /// What an import can find in the project, wherever it lies.
 #[derive(Debug, Default)]
 pub struct Tree {
@@ -554,8 +572,28 @@ impl<'c> Files<'c> {
                     names.extend(words.map(|word| word.replace(['-', '.'], "_").to_lowercase()));
                 }
             }
-            let renamed = self.renamed(path, text.as_str()).into_iter();
-            names.extend(renamed.map(|name| name.to_lowercase()));
+            if path.name() != "pyproject.toml" {
+                let named = self.package_dirs(path).into_iter();
+                names.extend(named.map(|(name, _)| name.to_lowercase()));
+                continue;
+            }
+            let table = self.table(path).unwrap_or_default();
+            let mut left: Vec<_> = RENAMED.iter().filter_map(|at| tool(&table, at)).collect();
+            while let Some(value) = left.pop() {
+                let mut add = |text: &str| {
+                    let text = text.strip_suffix(".py").unwrap_or(text);
+                    names.insert(text.trim_matches('/').replace('/', ".").to_lowercase());
+                };
+                match value {
+                    toml::Value::String(text) => add(text),
+                    toml::Value::Array(all) => left.extend(all),
+                    toml::Value::Table(all) => {
+                        all.keys().for_each(|key| add(key));
+                        left.extend(all.values());
+                    }
+                    _ => {}
+                }
+            }
         }
         if tree.modules.get("") == Some(&Module::Package) {
             let folder = self.context.root().path().file_name();
@@ -564,36 +602,41 @@ impl<'c> Files<'c> {
         Ok(self.own_names.get_or_init(|| names))
     }
 
-    /// The packages that setuptools finds in a folder with another name.
-    fn renamed(&self, settings: &ProjectPath, text: &str) -> Vec<String> {
-        if settings.name() == "pyproject.toml" {
-            let table = self.table(settings);
-            let folders = table.as_ref().and_then(|table| {
-                let settings = table.get("tool")?.get("setuptools")?;
-                settings.get("package-dir")?.as_table()
-            });
-            return folders.map_or(vec![], |folders| folders.keys().cloned().collect());
-        }
-        let mut names = Vec::new();
+    /// What `setup.cfg` or `setup.py` says about the folders of packages: the name of each and its folder. One without a
+    /// name is for all others.
+    pub fn package_dirs(&self, settings: &ProjectPath) -> Vec<(String, String)> {
+        let Ok(text) = self.context.read(settings) else {
+            return vec![];
+        };
+        let text = text.as_str();
+        let mut values = Vec::new();
         for (at, key) in text.match_indices("package_dir") {
-            let value = text[at + key.len()..].trim_start_matches([' ', '"', '\'', '=', ':']);
-            let end = if settings.name() == "setup.cfg" {
+            let value = text[at + key.len()..].trim_start_matches([' ', '"', '\'']);
+            let Some(value) = value.strip_prefix(['=', ':']) else {
+                continue;
+            };
+            if settings.name() == "setup.cfg" {
                 // It goes on as long as its lines start further right.
                 let mut lines = value.match_indices('\n');
                 let next = lines.find(|(at, _)| !value[at + 1..].starts_with([' ', '\t']));
-                next.map_or(value.len(), |(at, _)| at)
-            } else if value.starts_with('{') {
-                value.find('}').unwrap_or_default()
-            } else {
-                continue;
-            };
-            let folders = value[..end].split([',', '\n']);
-            names.extend(folders.filter_map(|folder| {
-                let (name, _) = folder.split_once([':', '='])?;
-                Some(name.replace(|c| !in_name(c) && c != '.', ""))
-            }));
+                values.push(&value[..next.map_or(value.len(), |(at, _)| at)]);
+            } else if let Some(table) = value.trim_start().strip_prefix('{') {
+                values.push(table.split('}').next().unwrap_or_default());
+            }
         }
-        names
+        if values.is_empty() && text.contains("package_dir") {
+            // The table stands elsewhere in the file.
+            values.push(text);
+        }
+        let parts = values
+            .iter()
+            .flat_map(|value| value.split([',', '\n', '(', '{']));
+        let named = parts.filter_map(|part| {
+            let (name, folder) = part.split_once([':', '='])?;
+            let [name, folder] = [name, folder].map(|word| word.trim().trim_matches(['"', '\'']));
+            Some((name.to_owned(), folder.to_owned()))
+        });
+        named.collect()
     }
 
     pub fn tree(&self) -> Result<&Tree, Refusal> {
@@ -708,7 +751,7 @@ mod tests {
         assert!(Files::new(&context).own_names().unwrap().contains(&folder));
     }
 
-    /// setuptools takes the names and folders of packages from three files, and each has several forms for that.
+    /// The build tools have several forms for that, and setuptools reads three files.
     #[test]
     fn packages_whose_folder_is_called_otherwise() {
         for (file, text) in [
@@ -736,6 +779,23 @@ mod tests {
                 "setup.py",
                 "package_dir = {\n    \"tools\": \"source\",\n    \"company.shop\": \"shop\",\n}\n\
                  setup(package_dir=package_dir, other={'other': 1})\n",
+            ),
+            (
+                "setup.py",
+                "FOLDERS = {'tools': 'source', 'company.shop': 'shop'}\nsetup(package_dir=FOLDERS)\n",
+            ),
+            (
+                "pyproject.toml",
+                "[tool.poetry]\npackages = [\n    { include = 'x', to = 'tools' },\n    \
+                 { include = 'y', from = 'z', to = 'company/shop' },\n]\n",
+            ),
+            (
+                "pyproject.toml",
+                "[tool.hatch.build.targets.wheel.sources]\nsource = 'tools'\nshop = 'company/shop'\n",
+            ),
+            (
+                "pyproject.toml",
+                "[tool.scikit-build.wheel.packages]\ntools = 'source'\n'company/shop' = 'shop'\n",
             ),
         ] {
             let project = Project::new(&[(file, text), ("source/__init__.py", "")]);

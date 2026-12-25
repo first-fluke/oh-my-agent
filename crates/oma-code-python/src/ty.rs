@@ -4,10 +4,12 @@
 //! cannot answer does not spoil the others.
 
 use std::collections::{BTreeSet, HashMap, HashSet};
+use std::ffi::OsStr;
 use std::fs::File;
 use std::io::{BufRead, BufReader, Write};
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::rc::Rc;
 use std::sync::Arc;
 
 use oma_code_core::{
@@ -19,7 +21,8 @@ use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
-use crate::environment::{is_among_links, real};
+use crate::environment::{Installed, among_packages, is_among_links, real};
+use crate::files::Files;
 use crate::setup::{Setup, Temporary, unwritable, written};
 use crate::tokens::in_name;
 use crate::typeshed;
@@ -130,6 +133,8 @@ pub struct Ty<'c> {
     names: BTreeSet<String>,
     /// It has written a file for the last answers.
     has_written: bool,
+    /// The packages that it sees.
+    installed: Option<Rc<Installed>>,
     /// They go when `ty` is gone.
     _temporary: Vec<Temporary>,
     /// Here are its log and its cache.
@@ -139,6 +144,8 @@ pub struct Ty<'c> {
 enum Named {
     Inside(ProjectPath),
     Outside(PathBuf),
+    /// A file of the project that lies in the environment once more, and nobody knows which one.
+    Copy(PathBuf),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
@@ -227,6 +234,7 @@ impl<'c> Ty<'c> {
             asked: BTreeSet::new(),
             names: BTreeSet::new(),
             has_written: false,
+            installed: None,
             _temporary: vec![],
             folder,
         })
@@ -238,6 +246,7 @@ impl<'c> Ty<'c> {
         let root = self.uri(folder);
         let mut options = setup.options;
         self._temporary = setup.temporary;
+        self.installed = setup.installed;
         options["logFile"] = written(&self.log()).into();
         options["logLevel"] = "debug".into();
         // `ty` asks for the settings of a file before it follows an import there, and writes down when they are not
@@ -641,7 +650,7 @@ impl<'c> Ty<'c> {
         let context = self.context;
         let named = self.named.entry(place.uri);
         let named = named.or_insert_with_key(|uri| {
-            let named = named_by(context, uri);
+            let named = named_by(context, self.installed.as_deref(), uri);
             if let Named::Outside(file) = &named {
                 self.has_written |= typeshed::below(self.folder.path(), file).is_some();
             }
@@ -649,9 +658,6 @@ impl<'c> Ty<'c> {
         });
         match named {
             // No name is empty, so this means the file as a module.
-            Named::Inside(path) if is_among_links(Path::new(path.as_str())) => {
-                Err(format!("nobody knows which file {path} stands for"))
-            }
             Named::Inside(path) if at == place.range.end => Ok(Target::Module(path.clone())),
             Named::Inside(path) => {
                 let path = path.clone();
@@ -667,6 +673,12 @@ impl<'c> Ty<'c> {
                 });
                 let place = place.unwrap_or(Position::from_zero(at.line, at.character));
                 Ok(Target::Outside(file.clone(), place))
+            }
+            Named::Copy(file) => {
+                let file = file.display();
+                Err(format!(
+                    "nobody knows which file of the project is behind {file}"
+                ))
             }
         }
     }
@@ -685,15 +697,49 @@ impl<'c> Ty<'c> {
 }
 
 /// The file that an address of `ty` means.
-fn named_by(context: &Context, uri: &str) -> Named {
-    let mut file = uri::to_path(uri).unwrap_or_else(|| uri.into());
-    if is_among_links(&file) {
-        file = real(&file).unwrap_or(file);
+fn named_by(context: &Context, installed: Option<&Installed>, uri: &str) -> Named {
+    let file = uri::to_path(uri).unwrap_or_else(|| uri.into());
+    if is_among_links(&file) || installed.is_some_and(|all| all.has_copy(&file, context.root())) {
+        return original(context, &file).map_or(Named::Copy(file), Named::Inside);
     }
     match in_project(context, &file) {
         Some(path) => Named::Inside(path),
         None => Named::Outside(file),
     }
+}
+
+/// The file of the project that a link or a copy was made from. A copy has the same name and the same text. Of several with
+/// them the one counts that has the most folders with the same names around it.
+fn original(context: &Context, copy: &Path) -> Option<ProjectPath> {
+    let is_own = |path: &ProjectPath| {
+        // setuptools leaves its own copies there.
+        let is_built = format!("/{path}").contains("/build/lib");
+        let path = Path::new(path.as_str());
+        !is_built && !is_among_links(path) && among_packages(path).is_none()
+    };
+    let behind = real(copy).ok().and_then(|file| in_project(context, &file));
+    if let Some(path) = behind.filter(is_own) {
+        return Some(path);
+    }
+    let text = context.read_outside(copy).ok()?;
+    let alike = |path: &ProjectPath| {
+        let names = copy.iter().rev().map(OsStr::to_str);
+        let own = path.as_str().rsplit('/').map(Some);
+        own.zip(names).take_while(|(own, name)| own == name).count()
+    };
+    let mut same = Files::new(context).all().ok()?;
+    same.retain(|path| {
+        let has_text = || {
+            context
+                .read(path)
+                .is_ok_and(|own| own.as_str() == text.as_str())
+        };
+        alike(path) > 0 && is_own(path) && has_text()
+    });
+    same.sort_by_key(alike);
+    let path = same.pop()?;
+    let is_only = same.last().is_none_or(|next| alike(next) < alike(&path));
+    is_only.then_some(path)
 }
 
 pub fn is_stub(path: &ProjectPath) -> bool {
@@ -708,10 +754,7 @@ fn module(path: &ProjectPath) -> &str {
 
 /// The path of a file in the project. What is installed is no part of it, although it can lie in its folder.
 fn in_project(context: &Context, file: &Path) -> Option<ProjectPath> {
-    let is_installed = |part: std::path::Component| {
-        ["site-packages", "dist-packages"].contains(&&*part.as_os_str().to_string_lossy())
-    };
-    if file.components().any(is_installed) {
+    if among_packages(file).is_some() {
         return None;
     }
     let root = context.root();
@@ -783,6 +826,7 @@ mod tests {
         Setup {
             options,
             environment: None,
+            installed: None,
             temporary: vec![],
         }
     }
@@ -1034,11 +1078,12 @@ mod tests {
         let context = project.context();
         let is_inside = |file: &str| {
             let file = context.root().absolute(&path(file));
-            matches!(named_by(&context, &uri::from_path(&file)), Named::Inside(_))
+            let named = named_by(&context, None, &uri::from_path(&file));
+            matches!(named, Named::Inside(_))
         };
         assert!(is_inside("a.py"));
         assert!(!is_inside(".venv/lib/site-packages/b.py"));
-        let other = named_by(&context, "untitled:1");
+        let other = named_by(&context, None, "untitled:1");
         assert!(matches!(other, Named::Outside(file) if file.as_os_str() == "untitled:1"));
     }
 }
