@@ -39,7 +39,7 @@ Wynikiem jest jeden raport w `.agents/results/market/{topic-slug}-{YYYYMMDD}.md`
 ## Zainstaluj silnik (wymagany Python 3.12+) {#always-the-latest-engine--nothing-to-install}
 
 ```bash
-oma market update   # installs the version that OMA has reviewed, or moves an installed one to it
+oma market update   # asks, then installs the version that OMA has reviewed, or moves an installed one to it
 ```
 
 ```bash
@@ -54,7 +54,8 @@ oma market resolve
 # save_dir: <workspace>/.agents/results/market/raw
 ```
 
-- `resolve` czyta wyłącznie katalogi zainstalowanych umiejętności i nigdy nie łączy się z siecią. Gdy nic nie jest zainstalowane, zwraca stan negatywny i podaje polecenie instalacji; umiejętność pyta przed uruchomieniem `oma market update`.
+- `resolve` czyta wyłącznie katalogi zainstalowanych umiejętności i nigdy nie łączy się z siecią. Gdy nic nie jest zainstalowane, zwraca stan negatywny i podaje `oma market update`.
+- `oma market update` pyta przed instalacją, ponieważ silnik jest programem innego autora. Gdy polecenie uruchamia agent albo podano `--json`, nikt nie może odpowiedzieć: niczego wtedy nie instaluje i o tym informuje. Agent pyta wówczas Ciebie i uruchamia `oma market update --yes`.
 - `oma update` nie rusza silnika. Uruchom potem `oma market update`: nowe wydanie OMA może przynieść [nowszą sprawdzoną wersję](../core-concepts/skills.md#skills-from-other-repositories).
 - Python: `LAST30DAYS_PYTHON` → `market.python` → `python3.14`, `python3.13`, `python3.12`, `python3`, `python` w PATH (musi być ≥ 3.12) → `uv python find '>=3.12'`. Jeśli nie ma żadnego interpretera, `resolve` nie jest poprawne i wypisuje wskazówkę instalacji; umiejętność zatrzymuje się zamiast zredukować badanie do samego wyszukiwania w sieci.
 - Konfiguracja silnika i klucze API znajdują się w `~/.config/last30days/` (zapisywane za zgodą użytkownika przez kreator upstream), więc przetrwają aktualizacje silnika.
@@ -117,7 +118,7 @@ flowchart TD
 | Sytuacja | Wynik |
 |---|---|
 | Temat odrzucony przez detect-trap | Pokazane przeformułowanie; silnik nie jest uruchamiany. `--force` dopiero po jawnym ponownym potwierdzeniu użytkownika |
-| Silnik nie jest zainstalowany | `ok: false` → `oma market update` (instaluje go przez CLI skills) |
+| Silnik nie jest zainstalowany | `ok: false`; agent pyta Ciebie, a potem uruchamia `oma market update --yes` (instaluje go przez CLI skills) |
 | Brak Pythona 3.12+ | `ok: false` ze wskazówką instalacji (brew / apt / `uv python install 3.12`) albo ustaw `LAST30DAYS_PYTHON` / `market.python`; brak zastępstwa w postaci samego wyszukiwania w sieci |
 | `oma market update` kończy się niepowodzeniem | Pokazywany jest błąd CLI skills; istniejąca instalacja nadal działa |
 | Źródła bez kluczy | Pomijane wewnątrz silnika i wymienione w stopce; włącz je przez upstreamowy kreator konfiguracji |

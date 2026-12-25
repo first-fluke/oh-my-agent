@@ -253,7 +253,7 @@ Een maintainer van OMA leest één commit van elke repository, en de agent laadt
 
 Drie werken anders:
 
-- **last30days** wordt geïnstalleerd: `oma market update` installeert de beoordeelde versie. Zie [Marktonderzoek](../guide/market-research.md).
+- **last30days** wordt geïnstalleerd: `oma market update` vraagt eerst toestemming en installeert dan de beoordeelde versie. Zie [Marktonderzoek](../guide/market-research.md).
 - **Understand-Anything** werkt alleen als volledige plugin: de agent gebruikt een geïnstalleerde of haalt na jouw ja de beoordeelde versie op en bouwt die. Zie [Code-uitlegger](../guide/code-explainer.md).
 - **HyperFrames** volgt zijn nieuwste release, en de skills moeten daarbij passen: `oma video doctor --install` installeert ze in de nieuwste versie. Zie [Video genereren](../guide/video-generation.md).
 

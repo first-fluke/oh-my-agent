@@ -253,7 +253,7 @@ OMA のメンテナーは各リポジトリのコミットを 1 つ読み、エ�
 
 次の 3 つは扱いが異なります。
 
-- **last30days** はインストールします。`oma market update` が、確認済みのバージョンをインストールします。[市場調査](../guide/market-research.md)を参照してください。
+- **last30days** はインストールします。`oma market update` が、許可を求めてから、確認済みのバージョンをインストールします。[市場調査](../guide/market-research.md)を参照してください。
 - **Understand-Anything** は、プラグイン全体がそろっていないと動きません。エージェントはインストール済みのものを使います。なければ、あなたの同意を得てから、確認済みのバージョンを取得してビルドします。[コード解説](../guide/code-explainer.md)を参照してください。
 - **HyperFrames** は常に最新リリースを使い、スキルもそれに合わせる必要があります。`oma video doctor --install` は最新バージョンのスキルをインストールします。[動画生成](../guide/video-generation.md)を参照してください。
 

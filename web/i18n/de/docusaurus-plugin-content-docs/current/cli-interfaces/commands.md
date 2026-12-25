@@ -1760,7 +1760,7 @@ oma market resolve --output json
 oma market run "$TOPIC" --days 30 --emit=compact
 ```
 
-`market detect-trap` beendet sich mit Exit 2 und einer Neuformulierung für Keyword-Trap- oder zu breite Themen; `--force` umgeht dieses Gate nur, wenn der Benutzer ausdrücklich fortfahren möchte. `market resolve` akzeptiert `--refresh` und `--offline`, `market update` installiert die von OMA geprüfte last30days-Version oder bringt eine installierte auf diesen Stand. `market run` reicht seine übrigen Argumente an die aufgelöste Python-Engine weiter und ergänzt bei einem angegebenen Thema `--save-dir` aus `market.save_dir`. Lies vor der Auswahl von Upstream-Flags [Marktrecherche](../guide/market-research.md); die `--help`-Ausgabe gehört zur verwalteten Engine und ändert sich mit dem Release.
+`market detect-trap` beendet sich mit Exit 2 und einer Neuformulierung für Keyword-Trap- oder zu breite Themen; `--force` umgeht dieses Gate nur, wenn der Benutzer ausdrücklich fortfahren möchte. `market resolve` akzeptiert `--refresh` und `--offline`, `market update` installiert die von OMA geprüfte last30days-Version oder bringt eine installierte auf diesen Stand. Der Befehl fragt vorher; ohne Terminal oder mit `--json` installiert er nur mit `--yes`. `market run` reicht seine übrigen Argumente an die aufgelöste Python-Engine weiter und ergänzt bei einem angegebenen Thema `--save-dir` aus `market.save_dir`. Lies vor der Auswahl von Upstream-Flags [Marktrecherche](../guide/market-research.md); die `--help`-Ausgabe gehört zur verwalteten Engine und ändert sich mit dem Release.
 
 ### docs
 

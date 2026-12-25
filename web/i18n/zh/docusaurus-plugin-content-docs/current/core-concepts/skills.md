@@ -253,7 +253,7 @@ OMA 的维护者会阅读每个仓库的一个提交，代理加载的正是这�
 
 有三个的方式不同：
 
-- **last30days** 需要安装：`oma market update` 会安装审阅过的版本。参见[市场研究](../guide/market-research.md)。
+- **last30days** 需要安装：`oma market update` 会先询问，再安装审阅过的版本。参见[市场研究](../guide/market-research.md)。
 - **Understand-Anything** 只能作为完整插件运行：代理使用已安装的插件，或者在你同意后检出并构建审阅过的版本。参见[代码讲解器](../guide/code-explainer.md)。
 - **HyperFrames** 始终使用最新版本，它的技能也必须与之匹配：`oma video doctor --install` 会安装最新版本的技能。参见[视频生成](../guide/video-generation.md)。
 

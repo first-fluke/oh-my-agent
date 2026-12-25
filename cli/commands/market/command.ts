@@ -7,6 +7,7 @@ import {
   resolveJsonMode,
   runAction,
 } from "../../utils/cli-framework.js";
+import { confirmInstall } from "./confirm-install.js";
 import {
   LAST30DAYS_ENV_PYTHON,
   type MarketResolution,
@@ -119,12 +120,20 @@ export function registerMarketCommand(program: Command): void {
     .command("update")
     .description(
       "Install the last30days version that OMA has reviewed, or move an installed one to it (bunx skills add)",
+    )
+    .option(
+      "-y, --yes",
+      "Install without asking; an agent passes it only after the user has agreed",
     );
   addOutputOptions(updateCmd);
   updateCmd.action(
     runAction(
-      async (opts: { json?: boolean }) => {
-        const res = await updateMarketEngine({ cwd: process.cwd() });
+      async (opts: { json?: boolean; yes?: boolean }) => {
+        const res = await updateMarketEngine({
+          cwd: process.cwd(),
+          confirm: (installed) => confirmInstall(opts, installed),
+        });
+        const stopped = res.action === "failed" || res.action === "declined";
         if (resolveJsonMode(opts)) {
           console.log(
             JSON.stringify(
@@ -133,7 +142,7 @@ export function registerMarketCommand(program: Command): void {
               2,
             ),
           );
-        } else if (res.action === "failed") {
+        } else if (stopped) {
           console.error(color.red(`last30days ${res.action}: ${res.detail}`));
         } else {
           const engine = res.resolution.engine;
@@ -141,8 +150,7 @@ export function registerMarketCommand(program: Command): void {
             `${color.green("last30days")} ${res.action}${res.detail ? ` — ${res.detail}` : ""}${engine ? ` (${engine.version ?? "unknown version"} via ${engine.source})` : ""}`,
           );
         }
-        if (res.action === "failed" || !res.resolution.engine)
-          process.exitCode = 1;
+        if (stopped || !res.resolution.engine) process.exitCode = 1;
       },
       { supportsJsonOutput: true },
     ),

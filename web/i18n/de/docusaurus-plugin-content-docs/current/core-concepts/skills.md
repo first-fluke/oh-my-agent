@@ -253,7 +253,7 @@ Ein Maintainer von OMA liest einen Commit jedes Repositorys, und der Agent lädt
 
 Drei funktionieren anders:
 
-- **last30days** wird installiert: `oma market update` installiert die geprüfte Version. Siehe [Marktforschung](../guide/market-research.md).
+- **last30days** wird installiert: `oma market update` fragt und installiert dann die geprüfte Version. Siehe [Marktforschung](../guide/market-research.md).
 - **Understand-Anything** läuft nur als vollständiges Plugin: Der Agent verwendet ein installiertes oder checkt nach Ihrem Ja die geprüfte Version aus und baut sie. Siehe [Code-Erklärer](../guide/code-explainer.md).
 - **HyperFrames** folgt seinem neuesten Release, und seine Skills müssen dazu passen: `oma video doctor --install` installiert sie in der neuesten Version. Siehe [Videoerzeugung](../guide/video-generation.md).
 

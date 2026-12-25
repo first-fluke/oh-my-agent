@@ -253,7 +253,7 @@ Un mainteneur d’OMA lit un commit de chaque dépôt, et l’agent charge exact
 
 Trois fonctionnent autrement :
 
-- **last30days** est installé : `oma market update` installe la version relue. Voir [Étude de marché](../guide/market-research.md).
+- **last30days** est installé : `oma market update` demande confirmation, puis installe la version relue. Voir [Étude de marché](../guide/market-research.md).
 - **Understand-Anything** ne fonctionne que comme plugin complet : l’agent en utilise un déjà installé ou, après votre accord, récupère et compile la version relue. Voir [Explicateur de code](../guide/code-explainer.md).
 - **HyperFrames** suit sa version la plus récente, et ses compétences doivent correspondre : `oma video doctor --install` les installe dans la version la plus récente. Voir [Génération vidéo](../guide/video-generation.md).
 

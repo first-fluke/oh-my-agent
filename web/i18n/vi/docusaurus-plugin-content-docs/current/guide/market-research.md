@@ -39,7 +39,7 @@ Kết quả là một brief tại `.agents/results/market/{topic-slug}-{YYYYMMDD
 ## Cài đặt engine (yêu cầu Python 3.12+) {#always-the-latest-engine--nothing-to-install}
 
 ```bash
-oma market update   # installs the version that OMA has reviewed, or moves an installed one to it
+oma market update   # asks, then installs the version that OMA has reviewed, or moves an installed one to it
 ```
 
 ```bash
@@ -54,7 +54,8 @@ oma market resolve
 # save_dir: <workspace>/.agents/results/market/raw
 ```
 
-- `resolve` chỉ đọc các thư mục skill đã cài và không bao giờ kết nối mạng. Khi chưa cài gì, nó trả về không ok và nêu tên lệnh cài đặt; skill hỏi trước khi chạy `oma market update`.
+- `resolve` chỉ đọc các thư mục skill đã cài và không bao giờ kết nối mạng. Khi chưa cài gì, nó trả về không ok và nêu `oma market update`.
+- `oma market update` hỏi trước khi cài, vì engine là chương trình của tác giả khác. Khi agent chạy lệnh, hoặc khi có `--json`, không ai trả lời được: lệnh không cài gì và báo điều đó. Khi ấy agent hỏi bạn rồi chạy `oma market update --yes`.
 - `oma update` không động đến engine. Sau đó hãy chạy `oma market update`: một bản phát hành OMA mới có thể mang theo [phiên bản đã xem xét mới hơn](../core-concepts/skills.md#skills-from-other-repositories).
 - Python: `LAST30DAYS_PYTHON` → `market.python` → `python3.14`, `python3.13`, `python3.12`, `python3`, `python` trong PATH (phải ≥ 3.12) → `uv python find '>=3.12'`. Nếu không tìm thấy, `resolve` không ok và in install hint; skill dừng thay vì degrade sang nghiên cứu chỉ dùng web search.
 - Engine config và API key nằm trong `~/.config/last30days/` (được upstream setup wizard ghi với sự đồng ý), nên tồn tại qua engine update.
@@ -117,7 +118,7 @@ flowchart TD
 | Tình huống | Kết quả |
 |---|---|
 | Topic bị detect-trap từ chối | Hiện reframe; engine không chạy. `--force` chỉ dùng sau explicit user reconfirmation |
-| Không có engine cache và offline | `ok: false` → chạy `oma market update` một lần khi online |
+| Engine chưa được cài | `ok: false`; agent hỏi bạn rồi chạy `oma market update --yes` (cài bằng skills CLI) |
 | Không có Python 3.12+ | `ok: false` kèm install hint (brew / apt / `uv python install 3.12`), hoặc đặt `LAST30DAYS_PYTHON` / `market.python`; không thay bằng web-search-only |
 | Release check thất bại | Dùng cached engine, báo `stale` |
 | Source không có key | Engine bỏ qua và liệt kê ở footer; bật qua upstream setup wizard |

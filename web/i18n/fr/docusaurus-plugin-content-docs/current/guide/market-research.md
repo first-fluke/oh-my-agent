@@ -39,7 +39,7 @@ Le résultat est un seul brief dans `.agents/results/market/{topic-slug}-{YYYYMM
 ## Installer le moteur (Python 3.12+ requis) {#always-the-latest-engine--nothing-to-install}
 
 ```bash
-oma market update   # installs the version that OMA has reviewed, or moves an installed one to it
+oma market update   # asks, then installs the version that OMA has reviewed, or moves an installed one to it
 ```
 
 ```bash
@@ -54,7 +54,8 @@ oma market resolve
 # save_dir: <workspace>/.agents/results/market/raw
 ```
 
-- `resolve` lit uniquement les répertoires de compétences installés et ne touche jamais au réseau. Lorsque rien n’est installé, le statut n’est pas ok et la commande d’installation est indiquée ; la compétence demande confirmation avant d’exécuter `oma market update`.
+- `resolve` lit uniquement les répertoires de compétences installés et ne touche jamais au réseau. Lorsque rien n’est installé, le statut n’est pas ok et `oma market update` est indiqué.
+- `oma market update` demande confirmation avant d’installer, car le moteur est le programme d’un autre auteur. Sous un agent, et avec `--json`, personne ne peut répondre : la commande n’installe rien et le dit. L’agent vous pose alors la question, puis exécute `oma market update --yes`.
 - `oma update` ne touche pas au moteur. Lancez ensuite `oma market update` : une nouvelle version d’OMA peut apporter [une version relue plus récente](../core-concepts/skills.md#skills-from-other-repositories).
 - Python : `LAST30DAYS_PYTHON` → `market.python` → `python3.14`, `python3.13`, `python3.12`, `python3`, `python` dans le PATH (doit être ≥ 3.12) → `uv python find '>=3.12'`. Si rien n’est trouvé, `resolve` n’est pas ok et affiche l’indication d’installation ; la compétence s’arrête au lieu de dégrader vers une recherche limitée au web.
 - La configuration du moteur et les clés API résident dans `~/.config/last30days/` (écrites par l’assistant de configuration amont avec votre accord) ; elles survivent aux mises à jour du moteur.
@@ -117,7 +118,7 @@ flowchart TD
 | Situation | Résultat |
 |---|---|
 | Sujet refusé par detect-trap | Reformulation affichée ; le moteur ne s’exécute pas. `--force` uniquement après reconfirmation explicite de l’utilisateur |
-| Moteur non installé | `ok: false` → `oma market update` (l’installe avec le CLI skills) |
+| Moteur non installé | `ok: false` ; l’agent vous pose la question, puis exécute `oma market update --yes` (l’installe avec le CLI skills) |
 | Aucun Python 3.12+ | `ok: false` avec indication d’installation (brew / apt / `uv python install 3.12`), ou définissez `LAST30DAYS_PYTHON` / `market.python` ; aucun substitut limité à la recherche web |
 | `oma market update` échoue | L’erreur du CLI skills est affichée ; une installation existante continue de fonctionner |
 | Sources sans clés | Ignorées dans le moteur et listées dans le pied de page ; activez-les via l’assistant de configuration amont |

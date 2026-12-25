@@ -39,7 +39,7 @@ O resultado é um único brief em `.agents/results/market/{topic-slug}-{YYYYMMDD
 ## Instale o engine (requer Python 3.12+) {#always-the-latest-engine--nothing-to-install}
 
 ```bash
-oma market update   # installs the version that OMA has reviewed, or moves an installed one to it
+oma market update   # asks, then installs the version that OMA has reviewed, or moves an installed one to it
 ```
 
 ```bash
@@ -54,7 +54,8 @@ oma market resolve
 # save_dir: <workspace>/.agents/results/market/raw
 ```
 
-- `resolve` lê apenas os diretórios de skills instalados e nunca acessa a rede. Quando nada está instalado, ele não fica ok e indica o comando de instalação; a skill pergunta antes de executar `oma market update`.
+- `resolve` lê apenas os diretórios de skills instalados e nunca acessa a rede. Quando nada está instalado, ele não fica ok e indica `oma market update`.
+- `oma market update` pergunta antes de instalar, porque o engine é um programa de outro autor. Sob um agente, e com `--json`, ninguém pode responder: o comando não instala nada e avisa. O agente então pergunta a você e executa `oma market update --yes`.
 - `oma update` não mexe no engine. Execute depois `oma market update`: uma nova versão da OMA pode trazer [uma versão revisada mais recente](../core-concepts/skills.md#skills-from-other-repositories).
 - Python: `LAST30DAYS_PYTHON` → `market.python` → `python3.14`, `python3.13`, `python3.12`, `python3`, `python` no PATH (deve ser ≥ 3.12) → `uv python find '>=3.12'`. Se nenhum for encontrado, `resolve` não fica ok e imprime a dica de instalação; a skill para em vez de degradar para uma pesquisa somente na web.
 - A configuração do engine e as chaves de API ficam em `~/.config/last30days/` (gravadas pelo assistente de configuração upstream com seu consentimento), portanto sobrevivem às atualizações do engine.
@@ -117,7 +118,7 @@ flowchart TD
 | Situação | Resultado |
 |---|---|
 | Tópico recusado por detect-trap | Reformulação exibida; o engine não é executado. `--force` somente após reconfirmação explícita do usuário |
-| Engine não instalado | `ok: false` → `oma market update` (instala com a skills CLI) |
+| Engine não instalado | `ok: false`; o agente pergunta a você e depois executa `oma market update --yes` (instala com a skills CLI) |
 | Nenhum Python 3.12+ | `ok: false` com dica de instalação (brew / apt / `uv python install 3.12`), ou defina `LAST30DAYS_PYTHON` / `market.python`; não há substituto somente com pesquisa web |
 | `oma market update` falha | O erro da skills CLI é exibido; uma instalação existente continua funcionando |
 | Fontes sem chaves | Ignoradas dentro do engine e listadas no rodapé; habilite-as pelo assistente de configuração upstream |

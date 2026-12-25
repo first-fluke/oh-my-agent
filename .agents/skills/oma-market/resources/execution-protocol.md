@@ -14,7 +14,7 @@ reframe suggestion, STOP. Exit 4 → invalid topic, STOP.
 `oma market resolve --json` → `{ ok, engine: { root, script, skillMd, version, source }, python, saveDir, reason, warnings }`.
 
 - `ok: false` → report `reason` and STOP. Missing engine: ask the user, then
-  `oma market update` (installs it with the skills CLI).
+  `oma market update --yes` (installs it with the skills CLI).
   Missing Python: relay the hint (brew / apt / `uv python install 3.12`).
 - `warnings` → relay deprecated config keys (`market.managed|channel|check_interval_min` are ignored).
 

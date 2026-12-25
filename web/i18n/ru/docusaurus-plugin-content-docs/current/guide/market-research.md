@@ -39,7 +39,7 @@ description: Как skill oma-market проводит исследование �
 ## Установка engine (нужен Python 3.12+) {#always-the-latest-engine--nothing-to-install}
 
 ```bash
-oma market update   # installs the version that OMA has reviewed, or moves an installed one to it
+oma market update   # asks, then installs the version that OMA has reviewed, or moves an installed one to it
 ```
 
 ```bash
@@ -54,7 +54,8 @@ oma market resolve
 # save_dir: <workspace>/.agents/results/market/raw
 ```
 
-- `resolve` читает только установленные каталоги навыков и никогда не обращается к сети. Если ничего не установлено, статус не равен ok и выводится команда установки; перед запуском `oma market update` skill спрашивает подтверждение.
+- `resolve` читает только установленные каталоги навыков и никогда не обращается к сети. Если ничего не установлено, статус не равен ok и выводится `oma market update`.
+- `oma market update` спрашивает перед установкой, потому что engine — программа другого автора. Под агентом и с `--json` ответить некому: команда ничего не устанавливает и сообщает об этом. Тогда агент спрашивает вас и запускает `oma market update --yes`.
 - `oma update` не трогает engine. После него запустите `oma market update`: новый релиз OMA может принести [более новую проверенную версию](../core-concepts/skills.md#skills-from-other-repositories).
 - Python: `LAST30DAYS_PYTHON` → `market.python` → `python3.14`, `python3.13`, `python3.12`, `python3`, `python` в PATH (версия должна быть ≥ 3.12) → `uv python find '>=3.12'`. Если interpreter не найден, статус `resolve` не равен ok и печатается подсказка по установке; skill останавливается, а не скатывается к исследованию одним web search.
 - Конфигурация engine и API key хранятся в `~/.config/last30days/` (их записывает upstream setup wizard с вашего согласия), поэтому переживают обновления engine.
@@ -117,7 +118,7 @@ flowchart TD
 | Ситуация | Результат |
 |---|---|
 | Тема отклонена detect-trap | Показывается переформулировка; engine не запускается. `--force` — только после явного повторного подтверждения пользователя |
-| Engine не установлен | `ok: false` → `oma market update` (устанавливает его через skills CLI) |
+| Engine не установлен | `ok: false`; агент спрашивает вас, затем запускает `oma market update --yes` (устанавливает его через skills CLI) |
 | Нет Python 3.12+ | `ok: false` с подсказкой по установке (brew / apt / `uv python install 3.12`) или задайте `LAST30DAYS_PYTHON` / `market.python`; замены одним web search нет |
 | `oma market update` не удался | Показывается ошибка skills CLI; уже существующая установка продолжает работать |
 | Источники без key | Пропускаются внутри engine и перечисляются в footer; включите их через upstream setup wizard |

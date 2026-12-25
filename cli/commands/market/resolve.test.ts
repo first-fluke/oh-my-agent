@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   EXTERNAL_PACKAGES,
   EXTERNAL_SKILLS,
@@ -9,7 +9,6 @@ import {
 import type { SkillsCliSpawn } from "../../platform/skill-install.js";
 import {
   findEngine,
-  LAST30DAYS_INSTALL_COMMAND,
   loadMarketConfig,
   marketConfigFrom,
   resolveMarketEngine,
@@ -121,7 +120,7 @@ describe("oma market engine resolution (last30days)", () => {
     );
   });
 
-  it("is not ok when nothing is installed, naming the install command", async () => {
+  it("is not ok when nothing is installed, naming the command that asks first", async () => {
     const res = await resolveMarketEngine({
       cwd,
       home,
@@ -131,10 +130,7 @@ describe("oma market engine resolution (last30days)", () => {
     });
     expect(res.ok).toBe(false);
     expect(res.reason).toContain("oma market update");
-    expect(res.reason).toContain(LAST30DAYS_INSTALL_COMMAND);
-    expect(LAST30DAYS_INSTALL_COMMAND).toBe(
-      `bunx ${ADD_ENGINE.join(" ")} -g -y`,
-    );
+    expect(res.reason).not.toContain("bunx");
   });
 
   describe("updateMarketEngine", () => {
@@ -147,11 +143,15 @@ describe("oma market engine resolution (last30days)", () => {
       };
       return { calls, spawn };
     }
+    const update = (
+      spawn: SkillsCliSpawn,
+      { env = {}, confirm = async () => true } = {},
+    ) => updateMarketEngine({ cwd, home, env, spawn, confirm });
 
     it("installs when missing", async () => {
       const dest = path.join(home, ".agents", "skills", "last30days");
       const { calls, spawn } = spawnThatInstalls(dest);
-      const res = await updateMarketEngine({ cwd, home, env: {}, spawn });
+      const res = await update(spawn);
       expect(calls).toEqual([[...ADD_ENGINE, "-g", "-y"]]);
       expect(res.action).toBe("installed");
       expect(res.resolution.engine?.version).toBe("3.22.0");
@@ -160,7 +160,7 @@ describe("oma market engine resolution (last30days)", () => {
     it("moves an installed copy to the listed version", async () => {
       fakeEngine(path.join(home, ".agents", "skills", "last30days"));
       const { calls, spawn } = spawnThatInstalls();
-      const res = await updateMarketEngine({ cwd, home, env: {}, spawn });
+      const res = await update(spawn);
       expect(calls).toEqual([[...ADD_ENGINE, "-g", "-y"]]);
       expect(res.action).toBe("updated");
     });
@@ -168,35 +168,37 @@ describe("oma market engine resolution (last30days)", () => {
     it("moves the copy of the project, not one beside it for the user", async () => {
       fakeEngine(path.join(cwd, ".agents", "skills", "last30days"));
       const { calls, spawn } = spawnThatInstalls();
-      const res = await updateMarketEngine({ cwd, home, env: {}, spawn });
+      const res = await update(spawn);
       expect(calls).toEqual([[...ADD_ENGINE, "-y"]]);
       expect(res.action).toBe("updated");
     });
 
-    it("leaves pins alone and reports skills CLI failures", async () => {
+    it("starts nothing after a no", async () => {
+      const { calls, spawn } = spawnThatInstalls();
+      const res = await update(spawn, { confirm: async () => false });
+      expect(calls).toEqual([]);
+      expect(res.action).toBe("declined");
+    });
+
+    it("leaves pins alone without a question, and reports skills CLI failures", async () => {
       const pin = path.join(home, "pin");
       fakeEngine(pin);
       const { calls, spawn } = spawnThatInstalls();
-      const pinned = await updateMarketEngine({
-        cwd,
-        home,
+      const confirm = vi.fn(async () => true);
+      const pinned = await update(spawn, {
         env: { LAST30DAYS_HOME: pin },
-        spawn,
+        confirm,
       });
       expect(pinned.action).toBe("skipped-pinned");
+      expect(confirm).not.toHaveBeenCalled();
       expect(calls).toHaveLength(0);
 
-      const failed = await updateMarketEngine({
-        cwd,
-        home,
-        env: {},
-        spawn: () => ({
-          status: 1,
-          stdout: "",
-          stderr: "boom",
-          error: undefined,
-        }),
-      });
+      const failed = await update(() => ({
+        status: 1,
+        stdout: "",
+        stderr: "boom",
+        error: undefined,
+      }));
       expect(failed.action).toBe("failed");
       expect(failed.detail).toContain("boom");
     });

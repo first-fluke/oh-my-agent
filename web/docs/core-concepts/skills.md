@@ -253,7 +253,7 @@ A maintainer of OMA reads one commit of each repository, and the agent loads exa
 
 Three work differently:
 
-- **last30days** is installed: `oma market update` installs the reviewed version. See [Market Research](../guide/market-research.md).
+- **last30days** is installed: `oma market update` asks, then installs the reviewed version. See [Market Research](../guide/market-research.md).
 - **Understand-Anything** runs only as a complete plugin: the agent uses an installed one or, after your yes, checks out and builds the reviewed version. See [Code Explainer](../guide/code-explainer.md).
 - **HyperFrames** follows its newest release, and its skills have to match: `oma video doctor --install` installs them in the newest version. See [Video Generation](../guide/video-generation.md).
 

@@ -51,7 +51,7 @@ No CLI gate reads this block for `oma-market` (`oma verify` checks `outputs:` on
 ### Dependencies
 - `oma market resolve` / `oma market run` — engine location, Python 3.12+ resolution, `--save-dir` default
 - `oma market detect-trap <topic>` — preflight gate
-- `oma market update` — installs the `last30days` version that OMA has reviewed, or moves an installed copy to it
+- `oma market update --yes` — installs the `last30days` version that OMA has reviewed, or moves an installed copy to it. Only after the user's yes, because it is another author's program; without `--yes` the command installs nothing and says what it is about
 - The engine is the skills-CLI install of `last30days`: `oma market resolve` reads installed skill dirs such as `~/.agents/skills/last30days/` (a `market.path` / `LAST30DAYS_HOME` pin wins)
 - The upstream `SKILL.md` at the resolved engine root (`skillMd` in `oma market resolve --json`) — the authoritative research contract
 - `resources/intent-rules.md`, `resources/frameworks/`, `resources/output-laws.md`, `resources/execution-protocol.md`
@@ -79,7 +79,7 @@ No CLI gate reads this block for `oma-market` (`oma verify` checks `outputs:` on
 
 ### Canonical command path
 1. Run `oma market detect-trap "<topic>"` before anything else. Exit 2 → surface the REFUSE reason and reframe suggestion, stop. Exit 4 → invalid topic, stop.
-2. Run `oma market resolve --json`. It is ok when the engine is present and Python ≥ 3.12 is found on PATH, via `uv`, or pinned with `market.python` / `LAST30DAYS_PYTHON`. `ok: false` → report `reason` (missing engine → ask the user, then `oma market update`; missing Python → the install hint) and stop.
+2. Run `oma market resolve --json`. It is ok when the engine is present and Python ≥ 3.12 is found on PATH, via `uv`, or pinned with `market.python` / `LAST30DAYS_PYTHON`. `ok: false` → report `reason` (missing engine → ask the user, then `oma market update --yes`; missing Python → the install hint) and stop.
 3. Read the upstream contract at `engine.skillMd` **top to bottom**. It is long by design; do not skim. Treat `engine.root` as its `SKILL_DIR`.
 4. Classify intent per `resources/intent-rules.md`; map to engine flags and framework set. Record the intent, flags, and frameworks with subject `market.route-selection` per `../_shared/runtime/route-selection.md` (explicit flag, `--vs`, or the keyword score that decided it).
 5. Follow the upstream SKILL.md exactly — Step 0 (first-run setup wizard, consent-driven), intent parsing, Step 0.45 (its own query-quality preflight), Step 0.5 / 0.55 (handle, subreddit, hashtag resolution when WebSearch is available), Step 0.75 (query plan). Skip only its "Runtime Preflight" Python-hunt block: `oma market run` already resolved the interpreter.
