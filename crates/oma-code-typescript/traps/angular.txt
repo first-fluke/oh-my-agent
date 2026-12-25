@@ -13,8 +13,8 @@ export const Directive = (of: object) => (one: Function) => {};
 export const Input = (of?: unknown) => (one: object, two: string) => {};
 export const define = (of: object) => of;
 === src/cart.ts
-export interface Cart { total: number; count: number; } // is:Cart/total is:Cart/count
-export const cart: Cart = { total: 1, count: 2 }; // use:Cart/total use:Cart/count is:cart
+export interface Cart { total: number; count: number; price: number; } // is:Cart/total is:Cart/count is:Cart/price
+export const cart: Cart = { total: 1, count: 2, price: 3 }; // use:Cart/total use:Cart/count use:Cart/price is:cart
 export const add = (one: number) => one; // is:add
 === src/page.component.ts
 import { Component } from "../kit";
@@ -33,9 +33,26 @@ export class Gone {}
 import { Component, Input } from "../kit";
 @Component({ selector: "app-row", template: "<b></b>" })
 export class Row { @Input() total = 1; }
+=== src/base.ts
+import { Input } from "../kit";
+export class Base { @Input() price = 1; }
+=== src/child.component.ts
+import { Component } from "../kit";
+import { Base } from "./base";
+@Component({ selector: "app-child", template: "<b></b>" })
+export class Child extends Base {}
+=== src/options.ts
+// templateUrl: x
+export interface Options { templateUrl: string; template?: '<b>{{ cart.total }}</b>'; }
+export type Config = { templateUrl: string };
+export function load(templateUrl: string, opts: { templateUrl: string }): { templateUrl: string } {
+  /* templateUrl: y */
+  const { templateUrl: url } = opts;
+  return url ? opts : { templateUrl };
+}
 === src/other.ts
 const file = "./page.component.html";
-export const other = { selector: "app-other", templateUrl: file }; // open:Cart/total open:Cart/count
+export const other = { selector: "app-other", templateUrl: file }; // open:Cart/total open:Cart/count open:Cart/price
 === src/other.component.ts
 import { Component } from "../kit";
 import { other } from "./other";
@@ -72,6 +89,9 @@ export class Secret { private sum = 1; } // is:Secret/sum
 @switch (cart.total) { @case (1) { a } } <!-- open:Cart/total -->
 @else if (cart.total) { <i></i> } <!-- open:Cart/total -->
 <b [title]="cart['total']"></b> <!-- open:Cart/total -->
+<b [title]="cart[ 'total' ]"></b> <!-- open:Cart/total -->
+<b [title] = "cart.total"></b> <!-- open:Cart/total -->
+@defer (when cart.total) { <b></b> } <!-- open:Cart/total -->
 <b [title]="'total' + cart.total"></b> <!-- open:Cart/total -->
 <b>{{ cart.total }}</b> ${cart.total} <!-- open:Cart/total -->
 <p>Größe: {{ cart.total }}</p> <!-- open:Cart/total -->
@@ -80,6 +100,7 @@ export class Secret { private sum = 1; } // is:Secret/sum
 <app-row [(total)]="one"></app-row> <!-- open:Cart/total -->
 <app-row total="1"></app-row> <!-- open:Cart/total -->
 <app-row bind-total="1" on-total="add(1)" bindon-total="one" *total></app-row> <!-- open:Cart/total -->
+<app-child [price]="1"></app-child> <!-- open:Cart/price -->
 <app-row count="1" [count]="1" (count)="add(1)"></app-row>
 <app-page></app-page> <app-row /> <app-two></app-two>
 <b>{{ secret.sum }}</b>
@@ -92,14 +113,17 @@ export class Secret { private sum = 1; } // is:Secret/sum
 === src/inline.component.ts
 import { Component } from "../kit";
 import { cart, add } from "./cart";
+const ok = true;
 @Component({ selector: "app-inline", template: `
 <b>{{ cart.total }}</b> <!-- open:Cart/total -->
 <b [title]="cart.total"></b> <!-- open:Cart/total -->
+<b [title] = "cart.total"></b> <!-- open:Cart/total -->
 <b (click)="add(cart.total)"></b> <!-- open:Cart/total -->
 <b *ngIf="cart.total"></b> <!-- open:Cart/total -->
 <b *ngFor="let one of cart.total"></b> <!-- open:Cart/total -->
 @if (cart.total) { <b></b> } <!-- open:Cart/total -->
 @for (one of cart.total; track one) { <b></b> } <!-- open:Cart/total -->
+@defer (when cart.total) { <b></b> } <!-- open:Cart/total -->
 @let a = cart.total; <!-- open:Cart/total -->
 <b [(ngModel)]="cart.total"></b> <!-- open:Cart/total -->
 <b bind-title="cart.total"></b> <!-- open:Cart/total -->
@@ -111,6 +135,7 @@ import { cart, add } from "./cart";
 <b (click)="total = 1"></b> <!-- open:Cart/total -->
 @switch (cart.total) { @case (1) { a } } <!-- open:Cart/total -->
 <b>{{ cart.total }}</b> ${cart.total} <!-- open:Cart/total -->
+${ok ? `<i>x</i>` : ''}<b>{{ cart.total }}</b> <!-- open:Cart/total -->
 <b title="größe">Größe {{ cart.total }}</b> <!-- open:Cart/total -->
 ` })
 export class Inline { cart = cart; add = add; }

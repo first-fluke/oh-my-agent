@@ -169,8 +169,17 @@ impl Seen {
         paths.append(&mut calls);
         let for_everyone =
             !is_mixed(path) && (!describes.is_empty() || is_for_everyone(path.as_str(), text));
-        let is_own = !is_mixed(path);
-        let is_component = is_own && (text.contains("@Component(") || text.contains("@Directive("));
+        let is_own = !is_mixed(path) && !is_declaration(path.as_str());
+        let is_angular = is_own && (text.contains("@Component(") || text.contains("@Directive("));
+        let is_component = is_angular
+            || (is_own
+                && (text.contains("@Input(")
+                    || text.contains("@Output(")
+                    || (text.contains("@angular/core")
+                        && (text.contains("input(")
+                            || text.contains("input.required(")
+                            || text.contains("output(")
+                            || text.contains("model(")))));
         Self {
             paths,
             describes,
@@ -184,7 +193,7 @@ impl Seen {
             for_everyone,
             ambient: for_everyone || has_only_declarations(path.as_str()) || !tags.is_empty(),
             has_template: is_own
-                && (text.contains("template") || (is_component && text.contains("host"))),
+                && (text.contains("template") || (is_angular && text.contains("host"))),
             is_component,
         }
     }

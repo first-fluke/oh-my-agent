@@ -461,14 +461,48 @@ impl<'t> Reader<'t> {
 
 /// Where a text in quotation marks ends. Nothing when it does not end in its line.
 fn closing(rest: &str, mark: char) -> Option<usize> {
-    let mut escaped = false;
-    let end = rest[1..].find(|sign| {
-        let ends = !escaped && (sign == mark || (sign == '\n' && mark != '`'));
-        escaped = !escaped && sign == '\\';
-        ends
-    });
-    end.map(|end| end + 1)
-        .filter(|end| rest[*end..].starts_with(mark))
+    if mark != '`' {
+        let mut escaped = false;
+        let end = rest[1..].find(|sign| {
+            let ends = !escaped && (sign == mark || sign == '\n');
+            escaped = !escaped && sign == '\\';
+            ends
+        });
+        return end
+            .map(|end| end + 1)
+            .filter(|end| rest[*end..].starts_with(mark));
+    }
+    let bytes = rest.as_bytes();
+    let mut at = 1;
+    while at < bytes.len() {
+        match bytes[at] {
+            b'\\' => {
+                at += 1;
+                if let Some(sign) = rest[at..].chars().next() {
+                    at += sign.len_utf8();
+                }
+            }
+            b'`' => return Some(at),
+            b'$' if bytes.get(at + 1) == Some(&b'{') => {
+                let mut read = Reader {
+                    text: rest,
+                    at: at + 2,
+                };
+                let mut depth = 1_u32;
+                while depth > 0 {
+                    match read.token() {
+                        Token::Sign('{') => depth += 1,
+                        Token::Sign('}') => depth -= 1,
+                        Token::End => return None,
+                        _ => {}
+                    }
+                }
+                at = read.at;
+            }
+            _ => at += 1,
+        }
+    }
+    None
 }
 
 #[cfg(test)]
@@ -661,9 +695,41 @@ mod tests {
     }
 
     #[test]
+    fn nested_backticks_in_a_template_text() {
+        let text = "`a ${ok ? `<i>${b ? `x` : ''}</i>` : ''} {{ cart.total }}` after";
+        let mut read = Reader { text, at: 0 };
+        assert_eq!(
+            read.token(),
+            Token::Text("a ${ok ? `<i>${b ? `x` : ''}</i>` : ''} {{ cart.total }}")
+        );
+        assert_eq!(read.token(), Token::Word("after"));
+        assert_eq!(read.token(), Token::End);
+
+        // Escaped backticks and braces inside comments or quotes do not close early.
+        let escaped = r"`\${not_expr} ${/* } */ '}'} \`still\`` end";
+        let mut read = Reader {
+            text: escaped,
+            at: 0,
+        };
+        assert_eq!(
+            read.token(),
+            Token::Text(r"\${not_expr} ${/* } */ '}'} \`still\`")
+        );
+        assert_eq!(read.token(), Token::Word("end"));
+
+        // An unclosed expression leaves the backtick unclosed.
+        let unclosed = "`a ${ok ? `<i>x</i>` : ''";
+        let mut read = Reader {
+            text: unclosed,
+            at: 0,
+        };
+        assert_eq!(read.token(), Token::Sign('`'));
+    }
+
+    #[test]
     fn texts_that_end_in_the_middle() {
         let text = "import a, { b as c } from 'x'; export * as d from 'y'; module.exports = { e: f }; \
-            — → 'é' <p>⺀</p> const { g } = require(`z`) /* ü */ // ü";
+            — → 'é' <p>⺀</p> const { g } = require(`z ${ok ? `ü` : ''}`) /* ü */ // ü";
         for end in 0..=text.len() {
             if text.is_char_boundary(end) {
                 Statements::read(&text[..end]);
