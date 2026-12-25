@@ -1611,3 +1611,4 @@ Sections 4 and 8.2 plan these two, but they leave open how each is done. Section
   - **Linux:** one CI job on ubuntu-latest, so that all numbers come from one machine.
   - **Windows:** the computer of the agents, right after R1 and before other work starts there again. The task of OMA that runs there every five minutes (above) is switched off for that time. A CI job on windows-latest only rehearses the command, and its numbers do not count.
 - **What is repeated.** Each computer measures once. Only if the probe stops with an error does it start again. The results name every such run.
+- **Linux.** The probe ran once, on 25 December (CI run 51688112840), and nothing was repeated. [results-overhead.md](results-overhead.md) has the result.

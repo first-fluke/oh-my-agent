@@ -127,7 +127,7 @@ Checked on 25 December 2026, with scripts that only read the records.
 | Does the seal hold? | Yes. With the evidence in the repository, no file of the task definitions differs from the commit of the contracts, on Linux and on Windows (CI run 51665425314). |
 | Is the raw output there? | Yes. All 88 `raw.zip` open without an error. They have the events of the agent, OMA's records, the contract, and the trees as patches. The 6 scripted repairs have no agent and so no events. 10 records have no keys of the hash cache, because no agent called `oma agent verify` in them and no method decided: the 4 attempts that were not realised, and the 6 runs of r1. |
 | Do the tables follow from the records? | Yes. `analysis/tables.py` makes `tables.json` and `tables.md` again, byte for byte. |
-| Does the raw output stay out of GitHub's archives? | Yes. `git check-attr export-ignore` says `set` for all 88 `raw.zip`, and nothing for the other 178 files. An archive of the repository then has 41.0 MiB and 7,497 entries. CI allows 45 MiB and 9,000. |
+| Does the raw output stay out of GitHub's archives? | Yes. `git check-attr export-ignore` says `set` for all 88 `raw.zip`, and nothing for all other files. With the second pass and the overhead probe, an archive of the repository has about 41 MiB and 7,600 entries. CI allows 45 MiB and 9,000. |
 | Is something in the records that should not be public? | Nothing was found. A search of the raw output found no key. The only mail addresses in it are three that are public already. |
 | Did an agent work outside of its project? (section 9) | No command shows it. Of 671 commands and 540 calls of the file editor, none touched the checkout of the study, the folder of another run, the API key, a global installation or the history of Git. |
 
@@ -135,4 +135,4 @@ Checked on 25 December 2026, with scripts that only read the records.
 
 - **R1.** The pass bar and every comparison of the two runtimes wait for it.
 - **The second pass of the oracle for R1,** with the same command as for R2.
-- **The overhead probe** (section 8.2) has only run as a small check in CI, not with the planned sizes and repetitions. It does not depend on R1 or R2.
+- **The overhead probe on the Windows computer of the agents** (section 8.2). It runs right after R1. [results-overhead.md](results-overhead.md) has the numbers for Linux.
