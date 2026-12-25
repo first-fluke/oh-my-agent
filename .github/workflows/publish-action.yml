@@ -1,57 +1,110 @@
 name: Publish Action
 
+# Copies action/ of an `action-v*` release to first-fluke/oma-update-action.
+# A release made by hand starts this by its event. A release made by
+# release-please.yml does not, because GITHUB_TOKEN made it, so that workflow
+# starts this one with the tag. Running it again for a tag changes nothing.
 on:
   release:
     types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Action release tag to publish (for example action-v1.2.3)
+        required: true
+        type: string
+
+env:
+  TAG: ${{ inputs.tag || github.event.release.tag_name }}
 
 jobs:
   publish:
-    if: startsWith(github.event.release.tag_name, 'action-v')
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.event.release.tag_name, 'action-v')
     runs-on: ubuntu-latest
+    # On the job: a run for another package's release takes no place in line.
+    concurrency:
+      group: publish-action
+      cancel-in-progress: false
     permissions:
       contents: write
     steps:
+      - name: Check the tag
+        run: |
+          if [[ ! "$TAG" =~ ^action-v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Not an action release tag: ${TAG}"
+            exit 1
+          fi
+
+      # The files of the release, not those of the branch that started the run.
       - uses: actions/checkout@v7
         with:
+          ref: refs/tags/${{ env.TAG }}
           fetch-depth: 0
-
-      - name: Update major version tag
-        env:
-          TAG: ${{ github.event.release.tag_name }}
-        run: |
-          VERSION="${TAG#action-}"
-          MAJOR="${VERSION%%.*}"
-          git tag -f "$MAJOR" "$TAG"
-          git push origin "$MAJOR" --force
 
       - name: Sync to marketplace repo
         env:
-          TAG: ${{ github.event.release.tag_name }}
           GH_TOKEN: ${{ secrets.ACTION_SYNC_TOKEN }}
         run: |
-          VERSION="${TAG#action-}"
-          MAJOR="${VERSION%%.*}"
-          SYNC_REPO="first-fluke/oma-update-action"
+          set -euo pipefail
+          : "${GH_TOKEN:?The secret ACTION_SYNC_TOKEN is not set}"
+          version="${TAG#action-}"
+          major="${version%%.*}"
+          sync_repo="first-fluke/oma-update-action"
+          newest() { git tag --list "$1" | sort -V | tail -n 1; }
 
-          git clone "https://x-access-token:${GH_TOKEN}@github.com/${SYNC_REPO}.git" /tmp/sync-repo
-          cd /tmp/sync-repo
+          dir="$(mktemp -d)"
+          git clone "https://x-access-token:${GH_TOKEN}@github.com/${sync_repo}.git" "$dir"
+          cd "$dir"
 
-          # Clear existing files and copy from action/
-          git rm -rf . 2>/dev/null || true
-          cp -r "${GITHUB_WORKSPACE}/action/." .
+          # The push below is all or nothing: with the version tag there,
+          # the branch and the major tag are there too.
+          if git rev-parse --quiet --verify "refs/tags/${version}" >/dev/null; then
+            echo "${version} is already pushed"
+          else
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git rm -rq --ignore-unmatch .
+            cp -R "${GITHUB_WORKSPACE}/action/." .
+            git add -A
+            git commit -q --allow-empty -m "chore: sync from oh-my-agent ${TAG}"
+            git tag "$version"
+            refs=("refs/tags/${version}")
+            # An older version, published late, takes nothing back.
+            if [ "$(newest "${major}.*")" = "$version" ]; then
+              git tag -f "$major"
+              refs+=("+refs/tags/${major}")
+            fi
+            if [ "$(newest 'v*.*.*')" = "$version" ]; then
+              refs+=("HEAD:refs/heads/main")
+            fi
+            git push --atomic origin "${refs[@]}"
+          fi
 
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A
-          git commit -m "chore: sync from oh-my-agent ${TAG}" || exit 0
+          if gh release view "$version" --repo "$sync_repo" >/dev/null 2>&1; then
+            echo "Release ${version} exists"
+          else
+            latest=false
+            if [ "$(newest 'v*.*.*')" = "$version" ]; then
+              latest=true
+            fi
+            gh release create "$version" \
+              --repo "$sync_repo" \
+              --verify-tag \
+              --latest="$latest" \
+              --title "oh-my-agent update action ${version}" \
+              --notes "Synced from [oh-my-agent ${TAG}](https://github.com/first-fluke/oh-my-agent/releases/tag/${TAG})"
+          fi
 
-          git tag -f "$VERSION"
-          git tag -f "$MAJOR"
-          git push origin main --force
-          git push origin "$VERSION" --force
-          git push origin "$MAJOR" --force
-
-          gh release create "$VERSION" \
-            --repo "$SYNC_REPO" \
-            --title "oh-my-agent update action ${VERSION}" \
-            --notes "Synced from [oh-my-agent ${TAG}](https://github.com/first-fluke/oh-my-agent/releases/tag/${TAG})"
+      # Last, so that a refused push here does not keep the action from its
+      # users, who use the tags of the other repository.
+      - name: Update major version tag
+        run: |
+          set -euo pipefail
+          version="${TAG#action-}"
+          major="${version%%.*}"
+          if [ "$(git tag --list "action-${major}.*" | sort -V | tail -n 1)" != "$TAG" ]; then
+            echo "${TAG} is not the newest ${major} release: ${major} stays"
+            exit 0
+          fi
+          git tag -f "$major" "refs/tags/${TAG}^{commit}"
+          git push --force origin "refs/tags/${major}"
