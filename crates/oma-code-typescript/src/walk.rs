@@ -212,6 +212,34 @@ enum Choice {
     Anywhere,
 }
 
+/// Declarations in two files. What the compiler finds depends on which of these it reads first.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct Ordered {
+    pub both: [Handle; 2],
+    /// They are types that are alike, or parts of such types, and these are the members that both have. Only for these
+    /// it counts which type stays. When there is nothing, it counts for everything behind them.
+    pub members: Option<Rc<[Shared]>>,
+}
+
+/// A member that two types have, each its own.
+#[derive(Debug, PartialEq, Eq, Hash)]
+pub struct Shared {
+    pub name: String,
+    pub both: [Handle; 2],
+}
+
+impl Ordered {
+    /// None when it counts for everything.
+    pub fn members(&self) -> impl Iterator<Item = &Shared> {
+        self.members.iter().flat_map(|members| members.iter())
+    }
+
+    /// Does it count for something that can be one of these members?
+    pub fn counts(&self, can_be: impl Fn(&Shared) -> bool) -> bool {
+        self.members.is_none() || self.members().any(can_be)
+    }
+}
+
 /// What a step leads to.
 #[derive(Debug, Default)]
 struct Seen {
@@ -231,8 +259,7 @@ struct Seen {
     /// The import that says what tags are, when that is missing. Nobody writes it.
     tags: Option<Import>,
     compared: Compared,
-    /// See [`Behind::alike`].
-    alike: Vec<[Handle; 2]>,
+    ordered: Vec<Ordered>,
 }
 
 impl Seen {

@@ -1,11 +1,18 @@
 //! What the compiler loads for the same configs is the measure.
 
+use std::fmt::Write;
+
+use serde_json::json;
+
 use super::*;
+use crate::api::Talk;
 use crate::complete::Complete;
 use crate::config::Configs;
 use crate::disk::Disk;
 use crate::graph::scan;
 use crate::own::Own;
+use crate::program::{Checker, Compiler, Level, Project};
+use crate::random::Random;
 use crate::traps::write;
 
 /// Runs with the graph of a repository, which is written like those in `traps/`.
@@ -27,6 +34,75 @@ fn have_the_same(text: &str) {
         let complete = Complete::load(graph.context, disk);
         assert_eq!(complete.differences(graph.configs, graph), [""; 0]);
     });
+}
+
+/// A project with files that import each other at random. Some come in only that way.
+fn at_random(random: &mut Random) -> String {
+    let count = 30;
+    let name = |file: usize| format!("{}f{file}", ["", "deep/", "deep/er/"][file % 3]);
+    let listed: Vec<_> = (0..random.below(5) + 2)
+        .map(|_| format!("src/{}.ts", name(random.below(count))))
+        .collect();
+    let options = json!({ "module": "esnext", "moduleResolution": "bundler", "paths": { "~/*": ["./src/*"] } });
+    let config = json!({ "files": listed, "compilerOptions": options });
+    let mut text = format!("\n=== tsconfig.json\n{config}\n");
+    for file in 0..count {
+        writeln!(text, "=== src/{}.ts\nexport {{}};", name(file)).unwrap();
+        for _ in 0..random.below(5) {
+            let path = format!("~/{}", name(random.below(count)));
+            match random.below(4) {
+                0 => writeln!(text, "import(\"{path}\");").unwrap(),
+                _ => writeln!(text, "import \"{path}\";").unwrap(),
+            }
+        }
+    }
+    text
+}
+
+/// Whatever part of a project the compiler gets, it reads the files in the same order as in the whole project.
+#[test]
+fn the_order_of_a_part() {
+    let mut random = Random(8);
+    for _ in 0..6 {
+        let text = at_random(&mut random);
+        with_graph(&text, |disk, graph| {
+            let config: Rc<str> = disk
+                .full(&ProjectPath::new("tsconfig.json").unwrap())
+                .into();
+            let all = graph.read_by(Some(&config)).unwrap();
+            let parts = (0..20).map(|_| {
+                let files = (0..=random.below(3)).map(|_| all[random.below(all.len())].clone());
+                files.collect::<BTreeSet<_>>()
+            });
+            let parts: Vec<_> = parts.collect();
+            let mut compiler = Compiler::start(graph.context, disk, Talk::InTurn).unwrap();
+            for level in [Level::Files, Level::Everything] {
+                let project = |files: &BTreeSet<ProjectPath>| Project {
+                    config: Some(config.clone()),
+                    files: files.clone(),
+                    order: graph
+                        .arrange(files, &BTreeSet::new(), level == Level::Everything)
+                        .unwrap(),
+                    ..Project::default()
+                };
+                compiler
+                    .load(level, parts.iter().map(project).collect())
+                    .unwrap();
+                for (program, part) in compiler.programs().iter().zip(&parts) {
+                    let checker = Checker::new(&compiler, program);
+                    let read = checker.find(|| checker.names()).unwrap().unwrap();
+                    let read = read.iter().filter_map(|path| disk.inside(path));
+                    let read: Vec<_> = read.filter(|file| all.contains(file)).collect();
+                    let expected = all.iter().filter(|file| read.contains(file));
+                    assert!(
+                        expected.eq(&read),
+                        "{part:?}: {read:?} of {all:?} in {text}"
+                    );
+                    assert!(part.iter().all(|file| read.contains(file)));
+                }
+            }
+        });
+    }
 }
 
 /// Every way to import something, and what only looks like one. A name with `no` in it is not in the project.

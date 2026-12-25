@@ -18,7 +18,7 @@ use serde_json::{Map, Value, json};
 
 use crate::api::{Api, Each, Failure, Request, Talk};
 use crate::disk::{Disk, folder, is_below, join, name};
-use crate::pinned::{Flags, Kind, symbols, types};
+use crate::pinned::{Flags, Kind, objects, symbols, types};
 use crate::tree::{Node, Tree};
 use crate::walk::guards::Guards;
 
@@ -88,6 +88,9 @@ pub struct Project {
     pub files: BTreeSet<ProjectPath>,
     /// More files without which it cannot be answered.
     pub others: BTreeSet<ProjectPath>,
+    /// All of these in the order in which the compiler gets them, see [`crate::graph::Graph::arrange`]. When it is empty, they
+    /// come by their names.
+    pub order: Vec<ProjectPath>,
     /// Files of packages, by their absolute paths.
     pub outside: BTreeSet<String>,
     /// Options that count more than those of the config.
@@ -105,8 +108,8 @@ pub struct Program {
     path: String,
     pub level: Level,
     project: Project,
-    /// The keys of its files, for those who ask.
-    files: OnceCell<HashSet<String>>,
+    /// The keys of its files, each with its place in the order in which the compiler reads them, for those who ask.
+    files: OnceCell<HashMap<String, usize>>,
 }
 
 impl Program {
@@ -203,6 +206,9 @@ pub struct Type {
     alias_symbol: Option<u64>,
     #[serde(default)]
     symbol: Option<u64>,
+    /// Is it a class, an interface, or one of these with types put in, like `Array<Cart>`?
+    #[serde(default, rename = "objectFlags", deserialize_with = "has_name")]
+    is_named: bool,
 }
 
 impl Type {
@@ -346,6 +352,13 @@ impl Message {
 
 fn or_nothing<'de, D: Deserializer<'de>, T: DeserializeOwned>(from: D) -> Result<Vec<T>, D::Error> {
     Ok(Option::deserialize(from)?.unwrap_or_default())
+}
+
+/// Reads this from the flags of an object. The others can change while the compiler works.
+fn has_name<'de, D: Deserializer<'de>>(from: D) -> Result<bool, D::Error> {
+    let flags = Flags::deserialize(from)?;
+    let named = [objects::CLASS, objects::INTERFACE, objects::REFERENCE];
+    Ok(named.into_iter().any(|one| flags.has(one)))
 }
 
 /// A file with its syntax tree.
@@ -618,8 +631,11 @@ impl<'q> Compiler<'q> {
     ) -> (String, String) {
         let config = project.config.as_deref();
         let home = config.and_then(folder).unwrap_or(self.disk.root());
-        let files = project.files.union(&project.others);
-        let mut files: Vec<_> = files.map(|path| self.disk.full(path)).collect();
+        let full = |path| self.disk.full(path);
+        let mut files: Vec<_> = match project.order.is_empty() {
+            true => project.files.union(&project.others).map(full).collect(),
+            false => project.order.iter().map(full).collect(),
+        };
         files.extend(project.outside.iter().cloned());
         let small = match level {
             Level::Files => &LIBRARY[..],
@@ -1052,6 +1068,16 @@ impl<'c> Checker<'c> {
         self.ask("getAliasSymbolOfType", json!({ "objectId": of.id }))
     }
 
+    /// The name by which the compiler sorts a type. `{ total: number }` and `typeof cart` have none.
+    pub fn name_of(&self, of: &Type) -> Reply<Option<String>> {
+        let named = match of.alias_symbol.is_some() {
+            true => self.alias_of(of)?,
+            false if of.is_named => self.symbol_of(of)?,
+            false => None,
+        };
+        Ok(named.map(|named| named.name))
+    }
+
     /// What an interface or a class extends.
     pub fn bases(&self, of: &Type) -> Reply<Vec<Type>> {
         let asked = json!({ "type": of.target.unwrap_or(of.id) });
@@ -1157,9 +1183,14 @@ impl<'c> Checker<'c> {
         Ok(name.unwrap_or(full))
     }
 
+    /// The file of the repository with this key.
+    pub fn path(&self, key: &str) -> Option<&'c ProjectPath> {
+        self.compiler.paths.get(key)
+    }
+
     /// Is the file with this key made by a program? Git ignores it then.
     pub fn is_made(&self, key: &str) -> bool {
-        let path = self.compiler.paths.get(key);
+        let path = self.path(key);
         path.is_some_and(|path| self.compiler.context.is_ignored(path))
     }
 
@@ -1188,12 +1219,17 @@ impl<'c> Checker<'c> {
             return Ok(false);
         }
         // From there on the compiler finds files by itself.
-        if self.program.files.get().is_none() {
+        Ok(self.files_before(&self.key(path))?.is_some())
+    }
+
+    /// So many files the compiler reads before the one with this key. Nothing when the project does not have it.
+    pub fn files_before(&self, key: &str) -> Reply<Option<usize>> {
+        let files = &self.program.files;
+        if files.get().is_none() {
             let names = self.names()?.into_iter().map(|name| self.key(&name));
-            self.program.files.set(names.collect()).ok();
+            files.set(names.zip(0..).collect()).ok();
         }
-        let files = self.program.files.get();
-        Ok(files.is_some_and(|files| files.contains(&self.key(path))))
+        Ok(files.get().and_then(|files| files.get(key)).copied())
     }
 
     /// Does the project have this file of the repository?

@@ -243,6 +243,7 @@ const TYPE_FLAGS = [
   "Union",
   "Intersection",
 ];
+const OBJECT_FLAGS = ["Class", "Interface", "Reference"];
 const SYMBOL_FLAGS = ["Alias", "Optional"];
 
 const PINNED = join(import.meta.dir, "..", "src", "pinned");
@@ -355,6 +356,13 @@ function kinds(files: Files): string {
     "    use super::Flags;",
     "",
     ...constants(members(files, "typeFlags"), TYPE_FLAGS, "Flags", bits),
+    "}",
+    "",
+    "/// `ObjectFlags` of the compiler.",
+    "pub mod objects {",
+    "    use super::Flags;",
+    "",
+    ...constants(members(files, "objectFlags"), OBJECT_FLAGS, "Flags", bits),
     "}",
     "",
     "/// `SymbolFlags` of the compiler.",

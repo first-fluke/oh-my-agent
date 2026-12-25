@@ -361,6 +361,15 @@ fn references_to_what_holds_for_everyone() {
     each_alone(include_str!("../traps/everyone.txt"));
 }
 
+/// Of two types that are alike the compiler keeps the one from the file that it has read first.
+#[test]
+fn references_to_members_of_types_that_are_alike() {
+    check(include_str!("../traps/alike.txt"), false);
+    each_alone(include_str!("../traps/alike.txt"));
+    check(include_str!("../traps/order.txt"), false);
+    each_alone(include_str!("../traps/order.txt"));
+}
+
 #[test]
 fn each_reference_behind_a_guess() {
     each_alone(include_str!("../traps/guessed.txt"));

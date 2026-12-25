@@ -119,7 +119,7 @@ impl<'l> Look<'l, '_> {
         }
         let kept = if whole.is_empty() { &all } else { &whole };
         match self.checker.alike(&gone, kept)? {
-            Some(alike) => self.seen.alike.extend(alike),
+            Some(alike) => self.seen.ordered.extend(alike),
             None => self.seen.lacks.push(Lack::Unknown),
         }
         all.extend(whole);

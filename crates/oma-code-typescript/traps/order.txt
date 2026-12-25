@@ -1,0 +1,291 @@
+=== package.json
+{ "name": "order", "private": true, "workspaces": ["packages/*"] }
+=== tsconfig.json
+{ "compilerOptions": { "strict": true, "module": "esnext", "moduleResolution": "bundler", "target": "es2022", "lib": ["es2022"], "types": [] }, "include": ["src", "early"] }
+=== src/deep/drawer.ts
+// Two objects are the same for the compiler when they have the same members. Then it keeps the type from the file
+// that it has read first. The files in a folder come before those in the folders in it.
+export const drawer = { knob: 1 }; // is:Drawer/knob
+=== src/table.ts
+export const table = { knob: 1 }; // is:Table/knob
+=== src/uses.ts
+import { drawer } from "./deep/drawer";
+import { table } from "./table";
+declare const ok: boolean;
+export const first = (ok ? drawer : table).knob; // use:Table/knob
+export const second = [drawer, table][0].knob; // use:Table/knob
+export const third = [table, drawer].map((one) => one.knob); // use:Table/knob
+const kept = ok ? drawer : table;
+// A key means what is expected of it, and so does a name that leads to this key.
+export const fourth = ({ knob: 1 } satisfies typeof kept).knob; // use:Table/knob more:Table/knob
+=== src/a-door.ts
+// What a file imports comes before the file itself.
+import "./b-door";
+export const door = { key: 1 }; // is:Door/key
+=== src/b-door.ts
+export const gate = { key: 1 }; // is:Gate/key
+=== src/doors.ts
+import { door } from "./a-door";
+import { gate } from "./b-door";
+declare const spare: typeof door | undefined;
+export const first = (spare || gate).key; // use:Gate/key
+export const second = (spare ?? gate).key; // use:Gate/key
+export function open(ok: boolean) {
+  if (ok) return door;
+  return gate;
+}
+export const third = open(true).key; // use:Gate/key
+const all = [];
+all.push(door);
+all.push(gate);
+export const fourth = all[0].key; // use:Gate/key
+let last;
+if (spare) last = door;
+else last = gate;
+export const fifth = last.key; // use:Gate/key
+declare function pick<T>(from: T[]): T;
+export const sixth = pick([door, gate]).key; // use:Gate/key
+export const seventh = { ...(spare ? door : gate) }.key; // use:Gate/key
+=== src/nests/deep/early.ts
+import type { Small } from "../eggs";
+export declare const early: { inner: Small };
+=== src/nests/eggs.ts
+// Both stand in one file. Which of them stays depends on the files of the objects around them.
+export type Small = { egg: number }; // is:Small/egg
+export type Large = { egg: number }; // is:Large/egg
+=== src/nests/late.ts
+import type { Large } from "./eggs";
+export declare const late: { inner: Large };
+=== src/nests/uses.ts
+import { early } from "./deep/early";
+import { late } from "./late";
+declare const ok: boolean;
+export const first = (ok ? early : late).inner.egg; // use:Large/egg
+=== src/made/deep/lamp.ts
+export const lamp = { wick: 1 }; // is:Lamp/wick
+=== src/made/made.ts
+// Nobody declares the name that this type has.
+export const made: { [K in "wick"]: number } = { wick: 1 };
+=== src/made/uses.ts
+import { lamp } from "./deep/lamp";
+import { made } from "./made";
+declare const ok: boolean;
+export const first = (ok ? lamp : made).wick; // other:Lamp/wick
+=== src/names/a-zebra.ts
+// The names of types count more than their files. Only of two with the same name the compiler keeps the first one.
+export interface Zebra { stripe: number; } // is:Zebra/stripe
+export interface Same { spot: number; } // is:FirstSame/spot
+export type Wide = { mane: number }; // is:Wide/mane
+=== src/names/b-ant.ts
+export interface Ant { stripe: number; } // is:Ant/stripe
+export interface Same { spot: number; } // is:SecondSame/spot
+export type Slim = { mane: number }; // is:Slim/mane
+=== src/names/uses.ts
+import type { Same, Wide, Zebra } from "./a-zebra";
+import type { Ant, Same as Spare, Slim } from "./b-ant";
+declare const ok: boolean;
+export const first = (one: Zebra, two: Ant) => (ok ? one : two).stripe; // use:Ant/stripe
+export const second = (one: Spare, two: Same) => (ok ? one : two).spot; // use:FirstSame/spot
+export const third = (one: Wide, two: Slim) => (ok ? one : two).mane; // use:Slim/mane
+=== src/shelf/a-load.ts
+// First come the files behind `/// <reference`, then those of statements, and at last those of calls.
+/// <reference path="./never.ts" />
+export const load = () => import("./b-called");
+import { stated } from "./c-stated";
+/// <reference path="./d-never.ts" />
+export { stated };
+=== src/shelf/b-called.ts
+export const called = { board: 1, nail: 1 }; // is:Called/board
+=== src/shelf/c-stated.ts
+export const stated = { board: 1, nail: 1 }; // is:Stated/board
+=== src/shelf/never.ts
+export {};
+=== src/shelf/uses.ts
+import { called } from "./b-called";
+import { stated } from "./c-stated";
+declare const ok: boolean;
+export const first = (ok ? called : stated).board; // use:Stated/board
+=== src/tags/a-first.ts
+/// <reference path="./c-named.ts" />
+import { imported } from "./b-imported";
+export { imported };
+=== src/tags/b-imported.ts
+export const imported = { hook: 1 }; // is:Imported/hook
+=== src/tags/c-named.ts
+export const named = { hook: 1 }; // is:Named/hook
+=== src/tags/uses.ts
+import { imported } from "./b-imported";
+import { named } from "./c-named";
+declare const ok: boolean;
+export const first = (ok ? imported : named).hook; // use:Named/hook
+=== src/ring/a-first.ts
+// Of files that import each other the one comes first to which the compiler comes last.
+import { close } from "./close";
+export const closed = close();
+=== src/ring/close.ts
+import { open } from "./open";
+export function close(): { bell: number } { return open(false); } // is:Close/bell
+=== src/ring/open.ts
+import { close } from "./close";
+export function open(ok: boolean) {
+  return ok ? close() : { bell: 1 }; // is:Open/bell
+}
+=== src/ring/uses.ts
+import { open } from "./open";
+export const first = open(true).bell; // use:Open/bell
+=== early/one.ts
+// The patterns of the config count before the names, so this comes after everything in `src`.
+export const early = { lamp: 1 }; // is:Early/lamp
+=== src/wide/late.ts
+export const late = { lamp: 1 }; // is:Late/lamp
+=== early/uses.ts
+import { early } from "./one";
+import { late } from "../src/wide/late";
+declare const ok: boolean;
+export const first = (ok ? early : late).lamp; // use:Late/lamp
+=== shared/left.ts
+export const left = { pin: 1 }; // is:Left/pin
+=== shared/right.ts
+export const right = { pin: 1 }; // is:Right/pin
+=== packages/one/tsconfig.json
+{ "extends": "../../tsconfig.json", "include": ["."] }
+=== packages/one/uses.ts
+// Each project reads the files in an order of its own.
+import { left } from "../../shared/left";
+import { right } from "../../shared/right";
+declare const ok: boolean;
+export const first = (ok ? left : right).pin; // use:Left/pin
+=== packages/two/tsconfig.json
+{ "extends": "../../tsconfig.json", "include": ["."] }
+=== packages/two/uses.ts
+import { right } from "../../shared/right";
+import { left } from "../../shared/left";
+declare const ok: boolean;
+export const first = (ok ? left : right).pin; // use:Right/pin
+=== lists/one.d.ts
+// Both projects have these two, but in another order. The first variable says the type, and so does the first of the
+// types that something extends. Of functions those of the last file come first.
+interface Lists { find(name: string): { row: number }; } // is:OneLists/row
+declare var grid: { cell: number }; // is:OneGrid/cell
+interface OnePegs { peg: number; } // is:OnePegs/peg
+interface Board extends OnePegs {}
+=== lists/two.d.ts
+interface Lists { find(name: string): { row: number }; } // is:TwoLists/row
+declare var grid: { cell: number }; // is:TwoGrid/cell
+interface TwoPegs { peg: number; } // is:TwoPegs/peg
+interface Board extends TwoPegs {}
+=== packages/one/lists.ts
+/// <reference path="../../lists/one.d.ts" />
+/// <reference path="../../lists/two.d.ts" />
+declare const lists: Lists;
+export const first = lists.find("cart").row; // use:TwoLists/row
+export const second = grid.cell; // use:OneGrid/cell
+export const third = (board: Board) => board.peg; // use:OnePegs/peg
+=== packages/two/lists.ts
+/// <reference path="../../lists/two.d.ts" />
+/// <reference path="../../lists/one.d.ts" />
+declare const lists: Lists;
+export const first = lists.find("cart").row; // use:OneLists/row
+export const second = grid.cell; // use:TwoGrid/cell
+export const third = (board: Board) => board.peg; // use:TwoPegs/peg
+=== merged/tsconfig.json
+{ "extends": "../tsconfig.json", "files": ["z-first.ts", "a-second.ts", "uses.ts"], "include": [] }
+=== merged/a-second.ts
+// Of functions with one name the compiler takes the first one that fits, and those of a later file come first.
+interface Shop { find(name: string): { price: number }; } // is:Second/price
+=== merged/z-first.ts
+interface Shop { find(name: string): { price: number }; } // is:First/price
+=== merged/uses.ts
+declare const shop: Shop;
+const first = shop.find("cart").price; // use:Second/price
+=== node_modules/crew/index.d.ts
+interface Sailors<T> { mast: T; wage: number; bunk: { width: number } }
+interface Crew extends Sailors<number> {}
+interface Fleet extends Ship {}
+interface Ship { hull: number; sail: Lost }
+interface Captain { cap: { size: number; peak: number } }
+interface Bridge extends Captain {}
+interface Watch { torch: Lost }
+interface Night extends Watch {}
+interface Hiring { (name: string): { rank: number } }
+interface Office extends Hiring {}
+declare const crew: Crew;
+declare const fleet: Fleet;
+declare const bridge: Bridge;
+declare const night: Night;
+declare const office: Office;
+=== src/crew/crew.d.ts
+// Two files say what a type extends. Which of them comes first only matters for a member that is there twice, and for
+// what stands behind it.
+interface Cooks<T> { pot: T; wage: number; bunk: { width: number } } // is:Cooks/pot is:Cooks/wage is:Bunk/width
+interface Crew extends Cooks<string> {}
+interface Fleet extends Ship {}
+interface Ship { keel: number } // is:Ship/keel
+interface Cooking { (name: string): { rank: number } } // is:Cooking/rank
+interface Office extends Cooking {}
+// The types of both are not the same. The compiler does not want that, but it says so in the package.
+interface Baker { cap: { size: number } } // is:Cap/size
+interface Bridge extends Baker {}
+interface Candle { torch: { light: number } } // is:Torch/light
+interface Night extends Candle {}
+=== src/crew/uses.ts
+import "crew";
+export const first = crew.pot; // use:Cooks/pot
+export const second = crew.wage; // open:Cooks/wage
+export const third = crew.bunk.width; // open:Bunk/width
+export const fourth = fleet.keel; // use:Ship/keel
+export const fifth = office("cook").rank; // open:Cooking/rank
+export const sixth = bridge.cap.size; // open:Cap/size
+export const seventh = night.torch.light; // open:Torch/light
+=== node_modules/kit/index.d.ts
+export declare const kit: { lid: number };
+export declare const tin: { cap: number };
+export declare const pan: { nib: number };
+export declare const rack: { rim: number };
+=== node_modules/jar/index.d.ts
+declare var jar: Jar;
+interface Jar { depth: number }
+=== src/kits/jar.d.ts
+// Two variables with one name have the same type as a rule. Then it does not matter which one comes first.
+declare var jar: Jar;
+interface Jar { brim: number } // is:Jar/brim
+=== src/kits/jars.ts
+import "jar";
+export const first = jar.brim; // use:Jar/brim
+=== src/caps/own.ts
+// The compiler reads this file before the one in the folder, and that one imports the package first.
+export const hat = { rim: 1 }; // is:Hat/rim
+=== src/caps/deep/uses.ts
+import { rack } from "kit";
+import { hat } from "../own";
+declare const ok: boolean;
+export const first = (ok ? hat : rack).rim; // open:Hat/rim
+=== src/kits/a-early.ts
+// This file brings the package first. But it has nothing to do with the question, so nobody looks at it.
+import { kit } from "kit";
+export { kit };
+=== src/kits/b-own.ts
+export const own = { lid: 1 }; // is:Own/lid
+=== src/kits/ring-a.ts
+import "./ring-b";
+export { pan } from "kit";
+=== src/kits/ring-b.ts
+// The same with a type that no other file can use.
+import { pan } from "./ring-a";
+declare const ok: boolean;
+const hidden = { nib: 1 }; // is:Hidden/nib
+export const first = (ok ? hidden : pan).nib; // open:Hidden/nib
+=== src/kits/uses.ts
+import { own } from "./b-own";
+import { kit } from "kit";
+declare const ok: boolean;
+export const first = (ok ? own : kit).lid; // open:Own/lid
+// Nobody asks here for a member that both have.
+export const boxed = { label: 1, kept: ok ? own : kit }; // is:Boxed/label
+export const second = boxed.label; // use:Boxed/label
+=== src/kits/z-late.ts
+// This file imports the package itself, so that one always comes first.
+import { tin } from "kit";
+declare const ok: boolean;
+export const late = { cap: 1 }; // is:Late/cap
+export const first = (ok ? late : tin).cap; // other:Late/cap

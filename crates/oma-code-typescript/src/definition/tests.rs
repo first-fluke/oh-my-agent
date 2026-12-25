@@ -129,6 +129,8 @@ fn everywhere_with_comparisons() {
 fn everywhere_with_types_that_are_alike() {
     check(include_str!("../../traps/alike.txt"));
     each_alone(include_str!("../../traps/alike.txt"));
+    check(include_str!("../../traps/order.txt"));
+    each_alone(include_str!("../../traps/order.txt"));
 }
 
 #[test]
@@ -145,16 +147,21 @@ fn everywhere_with_a_guess() {
     each_alone(include_str!("../../traps/indexed.txt"));
 }
 
-/// Asks for each marked use alone. The server has to say exactly what the marks say.
+/// Asks for each marked use alone. The server has to say exactly what the marks say. It cannot do so where only the
+/// engine finds the declaration.
 fn each_alone(text: &str) {
     let (folder, marks) = write(text);
     let context = folder.context();
+    let only_ours: BTreeSet<_> = marks
+        .values()
+        .flat_map(|marks| marks.lines("more"))
+        .collect();
     let mut wanted: BTreeMap<(&Line, &str), BTreeSet<&str>> = BTreeMap::new();
     let mut declared = BTreeMap::new();
     for (key, marks) in &marks {
         let place = marks.is.clone().unwrap();
         declared.insert((Location::Project(place.path), place.at), key.as_str());
-        for line in marks.lines("use") {
+        for line in marks.lines("use").filter(|line| !only_ours.contains(line)) {
             let name = key.rsplit('/').next().unwrap();
             wanted.entry((line, name)).or_default().insert(key);
         }

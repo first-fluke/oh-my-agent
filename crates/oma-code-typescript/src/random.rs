@@ -15,11 +15,25 @@ use crate::own::Own;
 use crate::parts;
 use crate::traps::{ask, is_named};
 
+/// Random numbers, the same ones each time. It begins with any number.
+pub struct Random(pub u64);
+
+impl Random {
+    /// The next one, smaller than `limit`.
+    pub fn below(&mut self, limit: usize) -> usize {
+        self.0 = self
+            .0
+            .wrapping_mul(6_364_136_223_846_793_005)
+            .wrapping_add(1_442_695_040_888_963_407);
+        usize::try_from(self.0 >> 33).unwrap() % limit
+    }
+}
+
 /// A random part of a real repository.
 pub struct Sample {
     pub root: Root,
     pub count: usize,
-    state: u64,
+    random: Random,
 }
 
 impl Sample {
@@ -34,17 +48,13 @@ impl Sample {
         Self {
             root: Root::open(Path::new(&root)).unwrap(),
             count: usize::try_from(number("OMA_COMPARE_COUNT", 100)).unwrap(),
-            state: number("OMA_COMPARE_SEED", 1),
+            random: Random(number("OMA_COMPARE_SEED", 1)),
         }
     }
 
     /// The next random number, smaller than `limit`.
     pub fn below(&mut self, limit: usize) -> usize {
-        self.state = self
-            .state
-            .wrapping_mul(6_364_136_223_846_793_005)
-            .wrapping_add(1_442_695_040_888_963_407);
-        usize::try_from(self.state >> 33).unwrap() % limit
+        self.random.below(limit)
     }
 }
 

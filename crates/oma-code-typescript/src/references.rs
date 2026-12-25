@@ -23,6 +23,7 @@ use crate::api::{Failure, Talk};
 use crate::class::{heir, is_class, is_made, makes_itself, selves, supers};
 use crate::config::{Configs, Paths};
 use crate::disk::Disk;
+use crate::doubt::MOVED;
 use crate::graph::{self, Graph, Scanned, is_mixed};
 use crate::judge::{Judge, Places, Verdict};
 use crate::names::{Finder, Names, Reach, Texts};
@@ -142,6 +143,13 @@ pub(crate) struct Doubt {
     place: Range<u32>,
     why: Why,
     message: Cow<'static, str>,
+}
+
+impl Doubt {
+    /// Does it only depend on the order in which the compiler reads the files? See [`Judge::is_moved`].
+    pub(crate) fn is_moved(&self) -> bool {
+        self.message == MOVED
+    }
 }
 
 /// What is known about the uses of a symbol.
@@ -284,7 +292,7 @@ impl<'q> Search<'q> {
             return Ok(Known::default());
         }
         compiler.load_only(&subject.file)?;
-        let mut known = judge(compiler, None, subject, &names, &places)?;
+        let mut known = judge(compiler, None, subject, &names, &places, &Places::new())?;
         let is_mistake = |doubt: &Doubt| doubt.message == MISTAKE;
         if known.doubts.iter().any(is_mistake) && self.configs(compiler).1.covers(&subject.file) {
             known.doubts.retain(|doubt| !is_mistake(doubt));
@@ -336,7 +344,7 @@ impl<'q> Search<'q> {
         if stays {
             // What the file says by itself is certain.
             wanted.remove(&subject.file);
-            wanted.extend(places_of(&known.doubts));
+            wanted.extend(places_of(known.doubts.iter()));
         }
         // What a member means depends on types, and they come from what the files import.
         let mut first = if subject.adds || subject.is_member || stays {
@@ -362,15 +370,17 @@ impl<'q> Search<'q> {
                 _ => projects.len(),
             };
             let mut found = Known::default();
+            let moved = places_of(known.doubts.iter().filter(|doubt| doubt.is_moved()));
             for projects in projects.chunks(at_once) {
                 compiler.load(level, projects.to_vec())?;
-                found.join(judge(compiler, Some(around), subject, &names, &wanted)?);
+                let judged = judge(compiler, Some(around), subject, &names, &wanted, &moved);
+                found.join(judged?);
             }
             if level == Level::Files && !found.doubts.is_empty() {
                 // Then what the files import is needed, and all places are looked at again with it.
                 continue;
             }
-            wanted = places_of(&found.doubts);
+            wanted = places_of(found.doubts.iter());
             known.doubts.clear();
             known.join(found);
         }
@@ -454,11 +464,17 @@ impl<'q> Search<'q> {
                 // Those that hold for everyone, although none of these files imports them.
                 packages = packages::speaking(self.disk, configs, graph, config.as_deref());
             }
+            // Where it counts in a step before, the whole project is asked, too, see [`Judge::is_moved`].
+            let order = match level {
+                Level::Everything => graph.arrange(&files, &others, true)?,
+                _ => Vec::new(),
+            };
             projects.push(Project {
                 options: self.options(around, config.as_deref()),
                 config,
                 files,
                 others,
+                order,
                 packages,
                 ..Project::default()
             });
@@ -571,13 +587,15 @@ impl<'q> Search<'q> {
     }
 }
 
-/// Asks about the places in the projects that are loaded. `around`: not when it is the own file alone.
+/// Asks about the places in the projects that are loaded. `around`: not when it is the own file alone. `moved`: see
+/// [`Judge::doubt`].
 fn judge<'q>(
     compiler: &'q Compiler,
     around: Option<Around<'q>>,
     subject: &'q Subject,
     names: &'q Names,
     wanted: &Places,
+    moved: &Places,
 ) -> Result<Known, Refusal> {
     let imports = around.filter(|_| subject.reach != Reach::File);
     let imports = imports.map(|around| (around.graph, around.own));
@@ -594,10 +612,8 @@ fn judge<'q>(
         let verdicts = match judge {
             Some(judge) => {
                 let mut verdicts = judge.verdicts(&places)?;
-                if let Some(around) = around
-                    && !is_complete
-                {
-                    judge.doubt(around.ways, &places, &mut verdicts)?;
+                if let Some(Around { graph, ways, .. }) = around {
+                    judge.doubt((graph, ways), &places, moved, &mut verdicts)?;
                 }
                 verdicts
             }
@@ -612,7 +628,7 @@ fn judge<'q>(
     Ok(known)
 }
 
-fn places_of(doubts: &[Doubt]) -> Places {
+fn places_of<'d>(doubts: impl Iterator<Item = &'d Doubt>) -> Places {
     let mut places = Places::new();
     for doubt in doubts {
         let places = places.entry(doubt.file.clone()).or_default();

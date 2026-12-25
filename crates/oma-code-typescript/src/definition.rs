@@ -32,6 +32,7 @@ use oma_code_core::{
 use crate::api::{Failure, Talk};
 use crate::config::Configs;
 use crate::disk::{Disk, folder, join};
+use crate::doubt::{MOVED, can_change_places};
 use crate::graph::{
     self, Graph, described, fits, has_only_declarations, is_script, speaks_for_everyone,
 };
@@ -43,7 +44,7 @@ use crate::pinned::{self, Kind};
 use crate::program::{Checker, Compiler, File, Handle, Level, Project, Reply};
 use crate::role::{Role, is_import_path};
 use crate::tree::{Node, Tree};
-use crate::walk::{Behind, Lack, Walk, holds_for_everyone};
+use crate::walk::{Behind, Lack, Ordered, Shared, Walk, holds_for_everyone};
 use crate::ways::Ways;
 use leads::{Doubt, Instead, Lead, Meaning, NO_NAME};
 use place::Places;
@@ -87,13 +88,15 @@ pub fn definition(context: &Context, places: &[Place]) -> Answer<Vec<Vec<Declara
 struct Said {
     declared: Vec<Declaration>,
     open: Option<Doubt>,
+    /// Which of two files the compiler reads first decides this, and one of them is in the repository.
+    needs_order: bool,
 }
 
 impl Said {
     fn unknown(why: Why, message: impl Into<String>) -> Self {
         Self {
-            declared: Vec::new(),
             open: Some(Doubt::new(why, message)),
+            ..Self::default()
         }
     }
 }
@@ -275,7 +278,7 @@ impl<'q> Search<'q> {
         if let Some(found) = self.other_file(&one.file, name) {
             return Ok(Step::Done(Said {
                 declared: vec![found],
-                open: None,
+                ..Said::default()
             }));
         }
         let place = Handle::new(&file, name);
@@ -289,7 +292,10 @@ impl<'q> Search<'q> {
         };
         let found = checker.find(|| self.say(lead, &behind, false))?;
         if let Ok(Some(said)) = found {
-            return Ok(Step::Done(said));
+            return Ok(match said.needs_order {
+                true => Step::Whole,
+                false => Step::Done(said),
+            });
         }
         // For a name that is imported it does not matter which types there are.
         let is_plain = matches!(Role::of(name), Role::Name | Role::Value);
@@ -361,7 +367,7 @@ impl<'q> Search<'q> {
             {
                 return Ok(Said {
                     declared: vec![found],
-                    open: None,
+                    ..Said::default()
                 });
             }
         }
@@ -392,7 +398,13 @@ impl<'q> Search<'q> {
             }
             let doubt = meaning.doubt.take();
             let doubt = doubt.map(|doubt| self.explained(doubt, lead, behind));
-            let doubt = doubt.or(add_alike(lead, &mut meaning, behind));
+            let is_declared = |one: &Handle| meaning.declared.contains(one);
+            let has_declared = |member: &Shared| member.both.iter().any(is_declared);
+            let ordered = behind.ordered().filter(|one| one.counts(has_declared));
+            let ordered: Vec<_> = ordered.collect();
+            let mut files = ordered.iter().flat_map(|one| &one.both).map(Handle::file);
+            said.needs_order |= files.any(|file| lead.checker.path(file).is_some());
+            let doubt = doubt.or(add_others(lead, &mut meaning, &ordered)?);
             said.open = said.open.or(doubt);
             for one in &meaning.declared {
                 said.declared.push(places.of(one)?);
@@ -581,9 +593,12 @@ impl<'q> Search<'q> {
             // What a place needs is not always imported: `declare module "./cart"` does not load that file.
             let needed = open.iter().flat_map(|one| &one.project.others);
             let outside = open.iter().flat_map(|one| &one.project.outside);
+            let files = open.iter().map(|one| one.file.clone()).collect();
+            let others = ambient.files.iter().chain(needed).cloned().collect();
             let project = Project {
-                files: open.iter().map(|one| one.file.clone()).collect(),
-                others: ambient.files.iter().chain(needed).cloned().collect(),
+                order: graph.arrange(&files, &others, true)?,
+                files,
+                others,
                 outside: outside.cloned().collect(),
                 options: self.configs.told(config.as_deref(), paths.clone()),
                 packages: packages::speaking(self.disk, self.configs, &graph, config.as_deref()),
@@ -682,12 +697,24 @@ fn chosen(lead: Lead, behind: &Behind) -> Doubt {
     Doubt::new(Why::Missing, message)
 }
 
-/// Adds the declarations that the compiler can have taken for one of these, see [`Behind::alike`].
-fn add_alike(lead: Lead, meaning: &mut Meaning, behind: &Behind) -> Option<Doubt> {
-    let pairs = behind.alike();
-    let pairs = pairs.flat_map(|[one, other]| [(one, other), (other, one)]);
+/// Adds what the compiler can find instead when it reads the files in another order. Those of the repository have the
+/// right one here, but for a file of a package nobody knows it.
+fn add_others(lead: Lead, meaning: &mut Meaning, ordered: &[&Ordered]) -> Reply<Option<Doubt>> {
+    let is_own = |one: &Handle| lead.checker.path(one.file()).is_some();
+    let (mut pairs, mut is_open) = (Vec::new(), false);
+    for one in ordered {
+        let is_unsure = can_change_places(lead.checker, &one.both)?;
+        is_open |= is_unsure;
+        if is_unsure || !one.both.iter().any(is_own) {
+            for Shared { both, .. } in one.members() {
+                let [one, other] = both;
+                pairs.extend([(one, other), (other, one)]);
+            }
+        }
+    }
     let is_known = |one: &Handle| meaning.declared.contains(one);
-    let others = pairs.filter(|(one, other)| is_known(one) && !is_known(other));
+    let others = pairs.into_iter();
+    let others = others.filter(|(one, other)| is_known(one) && !is_known(other));
     // Of those in one file it can only be the first.
     let mut first = BTreeMap::new();
     for (_, other) in others {
@@ -696,15 +723,11 @@ fn add_alike(lead: Lead, meaning: &mut Meaning, behind: &Behind) -> Option<Doubt
             *first = other;
         }
     }
-    if first.is_empty() {
-        return None;
+    if first.is_empty() && !is_open {
+        return Ok(None);
     }
     meaning.declared.extend(first.into_values().cloned());
-    let message = format!(
-        "two files declare `{}` in types that are alike, and the compiler names the one that it reads first",
-        lead.name.text()
-    );
-    Some(Doubt::new(Why::Undecided, message))
+    Ok(Some(Doubt::new(Why::Undecided, MOVED)))
 }
 
 #[cfg(test)]

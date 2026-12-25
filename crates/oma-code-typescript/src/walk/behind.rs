@@ -7,8 +7,7 @@ use std::collections::HashMap;
 use std::hash::Hash;
 use std::rc::Rc;
 
-use super::{Choice, Kept, Lack, Step};
-use crate::program::Handle;
+use super::{Choice, Kept, Lack, Ordered, Step};
 use crate::ways::Import;
 
 /// Things that have a number each, in the order in which they came.
@@ -98,7 +97,7 @@ struct Sum {
     lacks: Numbers,
     files: Numbers,
     tags: Numbers,
-    alike: Numbers,
+    ordered: Numbers,
     has_gap: bool,
     /// There is a gap that is more than a plain type of the library.
     is_vague: bool,
@@ -120,7 +119,7 @@ impl Sum {
         self.lacks.join(&other.lacks);
         self.files.join(&other.files);
         self.tags.join(&other.tags);
-        self.alike.join(&other.alike);
+        self.ordered.join(&other.ordered);
         self.has_gap |= other.has_gap;
         self.is_vague |= other.is_vague;
         self.is_chosen |= other.is_chosen;
@@ -137,7 +136,7 @@ pub struct Sums {
     lacks: Numbered<Lack>,
     files: Numbered<str>,
     tags: Numbered<Import>,
-    alike: Numbered<[Handle; 2]>,
+    ordered: Numbered<Ordered>,
     /// The ring of each step.
     rings: Vec<usize>,
     /// By the numbers of the rings.
@@ -169,8 +168,8 @@ impl Sums {
                 if let Some(tags) = &kept.seen.tags {
                     sum.tags.insert(self.tags.number(tags));
                 }
-                for alike in &kept.seen.alike {
-                    sum.alike.insert(self.alike.number(alike));
+                for pair in &kept.seen.ordered {
+                    sum.ordered.insert(self.ordered.number(pair));
                 }
                 sum.is_given |= kept.seen.is_given;
                 sum.has_own_types |= kept.seen.is_own_type;
@@ -318,10 +317,9 @@ impl<'w> Behind<'w> {
         self.sums.files.those(&self.sum.files)
     }
 
-    /// Members from two files that the compiler can take for each other. Which one it finds depends on the order in
-    /// which it reads all files of a project.
-    pub fn alike(&self) -> impl Iterator<Item = &[Handle; 2]> {
-        self.sums.alike.those(&self.sum.alike)
+    /// Where the order counts in which the compiler reads the files.
+    pub fn ordered(&self) -> impl Iterator<Item = &Ordered> {
+        self.sums.ordered.those(&self.sum.ordered)
     }
 
     /// Is it certain what the compiler finds here? Nothing of the repository is missing, and it had no choice
@@ -368,13 +366,17 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+    use crate::program::Handle;
     use crate::walk::Seen;
+
+    fn handle(number: usize, file: &str) -> Handle {
+        serde_json::from_value(json!(format!("{number}.80.{file}"))).unwrap()
+    }
 
     /// Adds up what stands behind some steps, and says it for each of them. Of each step it is given what was seen
     /// there, and to which others it leads.
     fn sums(all: Vec<(Seen, &[usize])>) -> Sums {
-        let handle = |number| serde_json::from_value(json!(format!("{number}.80.a.ts"))).unwrap();
-        let steps = (0..all.len()).map(|number| Rc::new(Step::Name(handle(number))));
+        let steps = (0..all.len()).map(|number| Rc::new(Step::Name(handle(number, "a.ts"))));
         let kept = all.into_iter().map(|(seen, next)| {
             let next = next.to_vec();
             Some(Kept { next, seen })
@@ -472,24 +474,26 @@ mod tests {
     /// Several places together have everything that stands behind one of them.
     #[test]
     fn what_stands_behind_several_places() {
-        let pair = [0, 1].map(|number| {
-            serde_json::from_value::<Handle>(json!(format!("{number}.80.b.ts"))).unwrap()
-        });
-        let alike = Seen {
-            alike: vec![pair.clone()],
+        let both = [0, 1].map(|number| handle(number, "b.ts"));
+        let one = Ordered {
+            both,
+            members: None,
+        };
+        let ordered = Seen {
+            ordered: vec![one.clone()],
             ..Seen::default()
         };
         let sums = sums(vec![
-            (alike, &[2]),
+            (ordered, &[2]),
             (lacking(missing()), &[2]),
             (Seen::default(), &[]),
         ]);
         let both = sums.behind([Some(0), Some(1)].into_iter());
-        assert_eq!(both.alike().collect::<Vec<_>>(), [&pair]);
+        assert_eq!(both.ordered().collect::<Vec<_>>(), [&one]);
         assert_eq!(both.lacks().collect::<Vec<_>>(), [&missing()]);
         assert_eq!(both.imports().count(), 1);
         let one = sums.behind([Some(2)].into_iter());
-        assert!(one.is_certain() && one.alike().next().is_none() && one.lacks().next().is_none());
+        assert!(one.is_certain() && one.ordered().next().is_none() && one.lacks().next().is_none());
         // Nobody has looked at a step that has no number.
         assert!(sums.behind([Some(2), None].into_iter()).is_beyond());
     }

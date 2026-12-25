@@ -250,9 +250,11 @@ fn outcome(found: &Meaning, behind: &Behind, truth: &[Meaning]) -> Outcome {
     if truth.iter().all(|truth| truth.declarations.is_empty()) {
         return Outcome::Unknown;
     }
-    let mut alike = behind.alike().flatten();
-    let is_alike = alike.any(|one| found.declarations.contains(&short(one)));
-    match behind.is_certain() && !is_alike {
+    // Then the order of the files counts, and here they come in another one.
+    let is_declared = |one: &Handle| found.declarations.contains(&short(one));
+    let has_declared = |member: &Shared| member.both.iter().any(is_declared);
+    let is_ordered = behind.ordered().any(|one| one.counts(has_declared));
+    match behind.is_certain() && !is_ordered {
         false => Outcome::Doubted,
         true if found.is_small => Outcome::Later,
         true if is_found => {
@@ -545,17 +547,23 @@ fn compared_types() {
     check(include_str!("../../traps/joined.txt"), Level::Library, 1);
 }
 
-/// The traps for types that are alike in two files.
+/// The traps for types that are alike in two files, and for everything else that depends on the order of the files. Here
+/// they come in another one, so the walk has to say where that counts.
 #[test]
 fn types_that_are_alike() {
-    let (folder, _) = write(include_str!("../../traps/alike.txt"));
-    let files = sources(&folder.context());
-    let asked = truth(folder.context(), &files, |names| names);
-    let all = outcomes(|| folder.context(), &asked, Level::Library);
-    let (counts, bad) = say(&all, |_, outcome, _| outcome == Outcome::Wrong);
-    assert!(bad.is_empty(), "{counts}{bad}");
-    let (_, doubted) = say(&all, |_, outcome, _| outcome == Outcome::Doubted);
-    println!("{counts}{doubted}");
+    for text in [
+        include_str!("../../traps/alike.txt"),
+        include_str!("../../traps/order.txt"),
+    ] {
+        let (folder, _) = write(text);
+        let files = sources(&folder.context());
+        let asked = truth(folder.context(), &files, |names| names);
+        let all = outcomes(|| folder.context(), &asked, Level::Library);
+        let (counts, bad) = say(&all, |_, outcome, _| outcome == Outcome::Wrong);
+        assert!(bad.is_empty(), "{counts}{bad}");
+        let (_, doubted) = say(&all, |_, outcome, _| outcome == Outcome::Doubted);
+        println!("{counts}{doubted}");
+    }
 }
 
 /// The traps for types that the compiler makes out of others.

@@ -4,14 +4,17 @@
 //! takes every name. So before a place counts as something else, these functions make sure that the types
 //! around it are known.
 
+use std::collections::BTreeSet;
+
 use oma_code_core::{Refusal, Why};
 
+use crate::graph::Graph;
 use crate::judge::{Judge, Places, Verdict};
 use crate::pinned::{Kind, Part, types};
 use crate::program::{Checker, File, Handle, Reply, Type};
 use crate::role::{Role, key};
 use crate::tree::Node;
-use crate::walk::{Lack, Walk};
+use crate::walk::{Behind, Lack, Walk};
 use crate::ways::Ways;
 
 /// Functions that are written where somebody takes them.
@@ -85,31 +88,113 @@ pub fn is_missing(type_: &Type) -> bool {
     unknown(type_) == Some(Why::Missing)
 }
 
+/// See [`Judge::is_moved`].
+pub const MOVED: &str = "what this means depends on which file the compiler reads first";
+
+/// Do these two stand in a file of the repository and in one of a package, and nobody knows which one comes first? In
+/// the whole project a file that is not loaded here can import the package, and then that comes sooner than here, but
+/// never later. So when it comes first here, it does so there, too. For that the files here have to be in the right
+/// order, see [`Graph::arrange`]. The library always comes first.
+pub fn can_change_places(checker: Checker, pair: &[Handle; 2]) -> Reply<bool> {
+    let [one, other] = pair;
+    let is_own = |one: &Handle| checker.path(one.file()).is_some();
+    let (own, package) = match (is_own(one), is_own(other)) {
+        (true, false) => (one, other),
+        (false, true) => (other, one),
+        _ => return Ok(false),
+    };
+    if checker.is_built_in(package.file()) {
+        return Ok(false);
+    }
+    let is_first = checker.files_before(package.file())? < checker.files_before(own.file())?;
+    Ok(!is_first || checker.project().order.is_empty())
+}
+
 impl Judge<'_> {
+    /// Does the compiler take something at this place only because of the order in which it has read the files, and can
+    /// that be another one in the project of the place? Several projects are looked at together, and each has its own.
+    ///
+    /// # Errors
+    /// The question is over.
+    pub fn is_moved(
+        &self,
+        graph: &Graph,
+        place: &Handle,
+        behind: &Behind,
+    ) -> Result<bool, Refusal> {
+        let checker = self.checker;
+        let Some(at) = checker.path(place.file()) else {
+            return Ok(false);
+        };
+        if behind.ordered().next().is_none() {
+            return Ok(false);
+        }
+        let files = checker.find(|| {
+            let file = checker.file_by(place.file())?;
+            let name = file.tree.node(place.index()).text();
+            // The place can lead to a key, and that one to a member of a type. But all of them have the same name.
+            let ordered = behind.ordered();
+            let ordered = ordered.filter(|one| one.counts(|member| member.name == name));
+            let pairs: Vec<_> = ordered.map(|one| &one.both).collect();
+            for pair in &pairs {
+                if can_change_places(checker, pair)? {
+                    return Ok(None);
+                }
+            }
+            let is_own = |one: &Handle| checker.path(one.file()).is_some();
+            let mut found = BTreeSet::new();
+            if !pairs.iter().any(|pair| pair.iter().all(is_own)) {
+                return Ok(Some(found));
+            }
+            let files = pairs.iter().flat_map(|pair| pair.iter().map(Handle::file));
+            for file in files.chain(behind.files()) {
+                if let Some(path) = checker.path(file) {
+                    found.insert((checker.files_before(file)?, path));
+                }
+            }
+            Ok(Some(found))
+        })?;
+        let Ok(Some(files)) = files else {
+            return Ok(true);
+        };
+        let files: Vec<_> = files.into_iter().map(|(_, file)| file).collect();
+        Ok(!files.is_empty() && !graph.is_in_order(at, &files)?)
+    }
+
     /// Where the compiler takes one of several ways, like one form of a function, and lacks something that
     /// decides which one, it takes a wrong one without a word. So what it says about a member counts only
     /// when nothing of that is missing.
+    ///
+    /// With everything nothing is, and then only those places are looked at that were [`MOVED`] before.
     ///
     /// # Errors
     /// The question is over.
     pub fn doubt(
         &self,
-        ways: &Ways,
+        (graph, ways): (&Graph, &Ways),
         places: &Places,
+        moved: &Places,
         verdicts: &mut [Verdict],
     ) -> Result<(), Refusal> {
-        if !self.subject.is_member && !self.names.as_property {
+        let is_known = self.is_complete && moved.is_empty();
+        if is_known || !self.subject.is_member && !self.names.as_property {
             return Ok(());
         }
         let files: Vec<_> = places.keys().collect();
         let files = self
             .checker
             .decide(&files, |file| self.checker.file(file))?;
-        let places = places.values().zip(&files);
-        let places = places.flat_map(|(places, file)| places.iter().map(move |at| (file, at)));
+        let places = places.iter().zip(&files);
+        let places = places.flat_map(|((path, places), file)| {
+            let moved = moved.get(path);
+            places.iter().map(move |at| (file, at, moved))
+        });
         let (mut asked, mut handles) = (Vec::new(), Vec::new());
-        for ((file, place), verdict) in places.zip(verdicts) {
+        for ((file, place, moved), verdict) in places.zip(verdicts) {
             let Ok(file) = file else { continue };
+            if self.is_complete && !moved.is_some_and(|moved| moved.contains(place)) {
+                continue;
+            }
             match &*verdict {
                 Verdict::Use | Verdict::Other => {}
                 Verdict::Undeclared(names) => handles.extend(names.iter().cloned()),
@@ -125,14 +210,18 @@ impl Judge<'_> {
         walk.go(self.checker, &handles)?;
         for (handle, verdict) in asked {
             let behind = walk.behind(&handle);
-            if behind.is_chosen || behind.lacks().any(|lack| *lack == Lack::Unknown) {
+            let is_unknown = behind.lacks().any(|lack| *lack == Lack::Unknown);
+            if !self.is_complete && (behind.is_chosen || is_unknown) {
                 let message = "what decides the type here is not loaded";
                 *verdict = Verdict::Open(Why::Missing, message);
             } else if let Verdict::Undeclared(names) = verdict
+                && !self.is_complete
                 && !names.iter().all(|name| walk.behind(name).is_undeclared())
             {
                 let message = "something that can declare this name is not loaded";
                 *verdict = Verdict::Open(Why::Missing, message);
+            } else if self.is_moved(graph, &handle, &behind)? {
+                *verdict = Verdict::Open(Why::Undecided, MOVED);
             }
         }
         Ok(())
