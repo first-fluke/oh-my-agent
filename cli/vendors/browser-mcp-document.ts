@@ -7,10 +7,32 @@ import {
 } from "jsonc-parser";
 import { parse as parseToml, stringify as stringifyToml } from "smol-toml";
 import { parseDocument } from "yaml";
+import {
+  editTomlTable,
+  type TomlTableChange,
+} from "../utils/toml-table-edit.js";
 import { isRecord } from "../utils/type-guards.js";
 import type { BrowserMcpTarget } from "./browser-mcp-targets.js";
 
-/** Path edits retain JSONC/YAML comments and every unrelated setting. */
+/** The in-place TOML edit for a path that names a table or a field of one. */
+function tomlChange(
+  keys: string[],
+  value: unknown,
+): TomlTableChange | undefined {
+  if (value === undefined || isRecord(value))
+    return keys.length > 0 ? { path: keys, table: value } : undefined;
+  const name = keys.at(-1);
+  const isField =
+    keys.length > 1 &&
+    (typeof value === "string" ||
+      typeof value === "number" ||
+      typeof value === "boolean");
+  return name !== undefined && isField
+    ? { path: keys.slice(0, -1), field: { name, value } }
+    : undefined;
+}
+
+/** Path edits retain JSONC, TOML and YAML comments and every unrelated setting. */
 export function browserMcpDocument(target: BrowserMcpTarget) {
   const original = existsSync(target.path)
     ? readFileSync(target.path, "utf-8")
@@ -34,6 +56,8 @@ export function browserMcpDocument(target: BrowserMcpTarget) {
     throw new Error(`Invalid ${target.format} object in ${target.path}`);
   const data = parsed;
   let content = original.trim() ? original : "{}\n";
+  /** TOML text edited in place; undefined once it has to be written anew. */
+  let toml = target.format === "toml" ? original : undefined;
   let changed = false;
   function get(keys: string[]): unknown {
     let current: unknown = data;
@@ -63,7 +87,12 @@ export function browserMcpDocument(target: BrowserMcpTarget) {
     if (yaml) {
       if (value === undefined) yaml.deleteIn(keys);
       else yaml.setIn(keys, value);
-    } else if (target.format !== "toml") {
+    } else if (target.format === "toml") {
+      const change = tomlChange(keys, value);
+      const edited =
+        toml === undefined || !change ? undefined : editTomlTable(toml, change);
+      toml = edited?.ok ? edited.text : undefined;
+    } else {
       content = applyEdits(
         content,
         modify(content, keys, value, {
@@ -86,7 +115,8 @@ export function browserMcpDocument(target: BrowserMcpTarget) {
             content: yaml
               ? yaml.toString()
               : target.format === "toml"
-                ? `${stringifyToml(data as Parameters<typeof stringifyToml>[0])}\n`
+                ? (toml ??
+                  `${stringifyToml(data as Parameters<typeof stringifyToml>[0])}\n`)
                 : content,
           }
         : undefined,

@@ -272,7 +272,8 @@ describe.each([false, true])("native browser config (global=%s)", (global) => {
         "firefox-devtools",
       ]);
       syncBrowserMcp(installRoot, [], [test.vendor], { global, home });
-      expect(at(read(path), test.keys)).toEqual({});
+      // TOML files lose the table with its last server, so the key is gone.
+      expect(at(read(path), test.keys) ?? {}).toEqual({});
     },
   );
 });
@@ -312,6 +313,28 @@ it("writes Kilo MCP into an existing .kilo/kilo.json and preserves its plugin re
   });
   // The existing layer is used; no root kilo.jsonc is invented beside it.
   expect(existsSync(join(root, "kilo.jsonc"))).toBe(false);
+});
+
+it("preserves Codex and Grok TOML comments and settings", () => {
+  const config = `# my settings
+model = "gpt-5"
+
+# my own server
+[mcp_servers.custom]
+command = "custom" # keep
+`;
+  for (const vendor of ["codex", "grok"]) {
+    const path = join(root, `.${vendor}`, "config.toml");
+    write(path, config);
+    syncBrowserMcp(root, ["aside"], [vendor], { home });
+    expect(readFileSync(path, "utf-8")).toBe(`${config}
+[mcp_servers.aside]
+command = "aside"
+args = [ "mcp" ]
+`);
+    syncBrowserMcp(root, [], [vendor], { home });
+    expect(readFileSync(path, "utf-8")).toBe(config);
+  }
 });
 
 it("preserves Hermes YAML comments and settings while honoring HERMES_HOME", () => {
