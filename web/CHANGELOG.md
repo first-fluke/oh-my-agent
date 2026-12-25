@@ -1,5 +1,19 @@
 # Changelog
 
+## [19.6.1](https://github.com/first-fluke/oh-my-agent/compare/web-v19.6.0...web-v19.6.1) (2026-12-25)
+
+
+### Bug Fixes
+
+* **agent:** a Codex agent that OMA starts can finish its task ([40ba141](https://github.com/first-fluke/oh-my-agent/commit/40ba1410514b48530655a067f8f291c27db1f8cd))
+* **cli:** repair small faults in checks, sessions, skill hints and texts ([df1c396](https://github.com/first-fluke/oh-my-agent/commit/df1c39614b75efc60706e547c44a1b0ae7460091))
+* repair small faults in slides, pictures, docs checks and hooks ([286a307](https://github.com/first-fluke/oh-my-agent/commit/286a307397905796d8c81b46db91dd8117f12a22))
+
+
+### Documentation
+
+* say what the commands do today ([7a1fb1f](https://github.com/first-fluke/oh-my-agent/commit/7a1fb1f31a94b8ee4cfbaea405a787d30f761003))
+
 ## [19.6.0](https://github.com/first-fluke/oh-my-agent/compare/web-v19.5.0...web-v19.6.0) (2026-12-25)
 
 
