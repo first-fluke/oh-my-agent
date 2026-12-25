@@ -161,6 +161,30 @@ describe("findHostWiring", () => {
     expect(find(".claude/rules/mine.md")).toBeUndefined();
   });
 
+  it("knows a Claude rule with absolute paths, and one that the user changed", () => {
+    const home = join(root, "home");
+    const rules = join(home, ".claude/rules");
+    const change = (name: string, edit: (text: string) => string): void => {
+      const file = join(rules, name);
+      fs.writeFileSync(file, edit(fs.readFileSync(file, "utf-8")));
+    };
+    for (const name of ["as-installed", "longer", "narrower"])
+      write(
+        `.agents/rules/${name}.md`,
+        "---\nalwaysApply: true\n---\nRead `.agents/oma-config.yaml`.\n",
+      );
+    generateClaudeRules(home, root);
+    change("longer.md", (text) => `${text}\nUse tabs.\n`);
+    change("narrower.md", (text) =>
+      text.replace("---\n", "---\npaths: src/**\n"),
+    );
+
+    const untouched = join(rules, "as-installed.md");
+    expect(fs.readFileSync(untouched, "utf-8")).toContain(`\`${root}`);
+    const { found } = findHostWiring(root, home, false);
+    expect(found.map(({ path }) => path)).toEqual([untouched, rules]);
+  });
+
   it("unregisters the OpenCode plugin and keeps the rest of the config", () => {
     write(
       ".opencode/opencode.jsonc",

@@ -28,7 +28,7 @@ import {
   opencodeFamilyConfigDir,
   opencodeFamilyConfigPath,
 } from "./opencode-plugin-composer.js";
-import { readRules, stripOmaBlock } from "./rules.js";
+import { isClaudeRuleCopy, readRules, stripOmaBlock } from "./rules.js";
 
 /** One thing `oma link` wrote for a host. `content` set: rewrite, not delete. */
 export interface HostWiring {
@@ -279,12 +279,11 @@ export function findHostWiring(
         addFile(path, "generated file");
     }
   }
-  // Claude's rule copies have no marker, so the text has to match the source.
   for (const rule of readRules(root)) {
     const path = join(place(".claude/rules"), `${rule.name}.md`);
     if (
       stat(path)?.isFile() &&
-      readFileSync(path, "utf-8").includes(rule.body.trim())
+      isClaudeRuleCopy(readFileSync(path, "utf-8"), rule, root)
     )
       addFile(path, "generated file");
   }
