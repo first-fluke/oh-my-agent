@@ -1258,6 +1258,133 @@ describe("scm-guard merge invariants — invariant command shell", () => {
     expect(script).toContain("taskkill.exe /T /F /PID");
   });
 
+  /** One hk stage (`test`) declared as a merge invariant. */
+  const hkStageConfig = {
+    scm: {
+      merge_invariants: [
+        { name: "hk invariant", hk_stage: "test", base_branches: ["main"] },
+      ],
+    },
+  };
+
+  /** What spawnSync returns for a check that hit its timeout. */
+  function timedOut(pid: number) {
+    return {
+      pid,
+      output: [],
+      status: null,
+      stdout: "",
+      stderr: "",
+      signal: "SIGTERM",
+      error: Object.assign(new Error("spawnSync hk ETIMEDOUT"), {
+        code: "ETIMEDOUT",
+      }),
+    };
+  }
+
+  it("stops the programs below hk when an hk stage times out on Windows", async () => {
+    setPlatform("win32");
+    mockGit(null);
+    mockSpawn((file) =>
+      file === "hk"
+        ? timedOut(4242)
+        : {
+            pid: 1,
+            output: [],
+            status: 0,
+            stdout: "",
+            stderr: "",
+            signal: null,
+          },
+    );
+
+    const result = await merge.blockMergeInvariant(
+      "git merge feature",
+      "/tmp/project",
+      hkStageConfig,
+      { budgetMs: 1_200 },
+    );
+    expect(result?.type).toBe("block");
+    expect((result as { reason: string }).reason).toContain("timed out");
+    const kills = invariantSpawns() as unknown as Array<
+      [string, string[], { timeout: number }]
+    >;
+    const kill = kills.find(([file]) => file === "powershell.exe");
+    expect(kill).toBeDefined();
+    const script = kill?.[1].at(-1) ?? "";
+    // Whatever hk started, so no program name narrows the search.
+    expect(script).toContain("ParentProcessId=4242");
+    expect(script).not.toContain("Name=");
+    expect(script).toContain("taskkill.exe /T /F /PID");
+    // A reused PID must not match a process older than the hk run.
+    expect(script).toContain("CreationDate -ge");
+    // Stopping may use two thirds of what is left; the rest is for cleanup.
+    expect(kill?.[2].timeout).toBeLessThanOrEqual(800);
+  });
+
+  it("stops nothing when an hk stage finishes in time on Windows", async () => {
+    setPlatform("win32");
+    mockGit(null);
+    mockSpawn((file) => ({
+      pid: file === "hk" ? 4242 : 1,
+      output: [],
+      status: 0,
+      stdout: "",
+      stderr: "",
+      signal: null,
+    }));
+
+    const result = await merge.blockMergeInvariant(
+      "git merge feature",
+      "/tmp/project",
+      hkStageConfig,
+    );
+    expect(result?.type).toBe("context");
+    const calls = invariantSpawns();
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.[0]).toBe("hk");
+    expect(calls.some(([file]) => file === "powershell.exe")).toBe(false);
+  });
+
+  it("still stops the process group of a timed-out hk stage on macOS/Linux", async () => {
+    setPlatform("linux");
+    mockGit(null);
+    mockSpawn((file) =>
+      file === "hk"
+        ? timedOut(777)
+        : {
+            pid: 1,
+            output: [],
+            status: 0,
+            stdout: "",
+            stderr: "",
+            signal: null,
+          },
+    );
+    const kill = vi.spyOn(process, "kill").mockImplementation(() => true);
+    try {
+      const result = await merge.blockMergeInvariant(
+        "git merge feature",
+        "/tmp/project",
+        hkStageConfig,
+      );
+      expect(result?.type).toBe("block");
+      expect(kill).toHaveBeenCalledWith(-777, "SIGKILL");
+      // The group is stopped; the Windows fallback stays unused.
+      expect(
+        invariantSpawns().some(([file]) => file === "powershell.exe"),
+      ).toBe(false);
+      const [, , options] = invariantSpawns()[0] as unknown as [
+        string,
+        string[],
+        Record<string, unknown>,
+      ];
+      expect(options.detached).toBe(true);
+    } finally {
+      kill.mockRestore();
+    }
+  });
+
   it("honours scm.git_bash before where.exe", async () => {
     setPlatform("win32");
     mockGit(`${GIT_BIN}\r\n`);
