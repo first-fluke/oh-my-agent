@@ -1,5 +1,21 @@
 # Changelog
 
+## [29.0.2](https://github.com/first-fluke/oh-my-agent/compare/cli-v29.0.1...cli-v29.0.2) (2026-12-25)
+
+
+### Bug Fixes
+
+* **link:** leave a CLAUDE.md alone that is a link to AGENTS.md ([fb52108](https://github.com/first-fluke/oh-my-agent/commit/fb52108ac6f3ffdd5ff0c3d5a52d2826a4baa31b))
+* **mcp:** give Claude Code the servers of a project that also uses Command Code ([6528e34](https://github.com/first-fluke/oh-my-agent/commit/6528e34ff933d30fcf2dcbf2ef9ca6e912186aa0))
+* **mcp:** keep your comments in the settings of Codex and Grok ([ab8b167](https://github.com/first-fluke/oh-my-agent/commit/ab8b1672354afbe0cfb8e3dfcf11dce6cdda0e35))
+* **mcp:** take a server out of your agent programs when it leaves .agents/mcp.json ([d34399c](https://github.com/first-fluke/oh-my-agent/commit/d34399c0f184ccff7c40761d2d50eebbb8a4510c))
+
+
+### Refactoring
+
+* **mcp:** keep the comment above a table that is replaced ([8ab3e74](https://github.com/first-fluke/oh-my-agent/commit/8ab3e74c8e934aecaea4e58c9994561f9e453db9))
+* **mcp:** write down only a hash of a copied server ([aff44a6](https://github.com/first-fluke/oh-my-agent/commit/aff44a696da6b90c10c52830c15805a5aec39c56))
+
 ## [29.0.1](https://github.com/first-fluke/oh-my-agent/compare/cli-v29.0.0...cli-v29.0.1) (2026-12-25)
 
 
