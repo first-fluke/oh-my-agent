@@ -67,3 +67,4 @@ Older oh-my-agent releases wrote `[features] codex_hooks = true` in Codex config
 
 - [Existing project integration](./integration.md): what the installer writes for each vendor
 - [Global install](./global-install.md): user-wide installs that write `~/.codex/`
+- [Codex permissions](./codex-permissions.md): the setting for agent reports in a Codex session you start yourself

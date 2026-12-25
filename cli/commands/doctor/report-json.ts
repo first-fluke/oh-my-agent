@@ -50,6 +50,7 @@ export function serializeReportAsJson(report: DoctorReport): string {
     state: report.state,
     timezoneAdvisory: report.timezoneAdvisory ?? null,
     removedConfigKeys: report.removedConfigKeys ?? [],
+    codexReports: report.codexReports ?? null,
     configProblems: report.configProblems ?? [],
     retiredSkills: report.retiredSkills ?? [],
     danglingWrappers: {

@@ -415,5 +415,6 @@ Comme indiqué dans la voie CLI, install/update peuvent configurer les réglages
 - [Chargement de la configuration](./oma-config-semantics.md)
 - [Configuration des modèles par agent](./per-agent-models.md) : choisir le modèle et la CLI de chaque agent
 - [Confiance accordée aux hooks Codex](./codex-hook-trust.md) : l'étape `/hooks` unique pour Codex
+- [Permissions de Codex](./codex-permissions.md) : le réglage pour les rapports des agents dans une session Codex que vous démarrez vous-même
 - [Mises à jour automatisées](./automated-updates.md) : maintenir l'installation à jour depuis la CI
 - [Disposition des artefacts](./artifact-layout.md) : emplacements des documents, promotion et migration

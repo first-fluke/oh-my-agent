@@ -108,6 +108,7 @@ oma agent spawn AGENT "print the resolved runtime and stop" SESSION --read-only
 | Eine Modellüberschreibung wird abgelehnt | Die Überschreibung hat nicht das vom Schema akzeptierte Format `owner/model`, oder ihr Vendor unterstützt den ausgewählten CLI-Transport nicht | Verwenden Sie das Format `owner/model` mit einem Vendor, der den Transport unterstützt |
 | `model_preset: free` erreicht sein Gateway nicht | Die aufgelöste Gateway-URL oder das Modell ist falsch, oder die konfigurierte API-Key-Umgebungsvariable ist leer | Prüfen Sie Gateway-URL und Modell mit `oma doctor --profile` und setzen Sie danach den Schlüssel in der Umgebungsvariable |
 | Ein Kind wird ohne Ergebnisartefakt beendet | Das Kind hat seine Ergebnisdeklaration (Claim) nicht an den injizierten Pfad geschrieben | Prüfen Sie Laufverzeichnis und Status des übergeordneten Prozesses (siehe unten) |
+| In einer selbst gestarteten Codex-Sitzung kann ein Agent seinen Bericht nicht speichern, oder Codex fragt jedes Mal | Codex hält `.agents` schreibgeschützt | Fügen Sie die Einstellung aus [Codex-Berechtigungen](./codex-permissions.md) hinzu |
 
 Wenn Sie die `free`-Map auslassen, sind die Standardwerte `http://127.0.0.1:31415/v1`, `FREELLM_API_KEY` und das Modell `auto`; legen Sie den API-Schlüssel niemals selbst in YAML ab.
 

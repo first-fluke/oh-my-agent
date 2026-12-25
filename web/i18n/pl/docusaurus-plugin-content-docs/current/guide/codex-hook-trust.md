@@ -67,3 +67,4 @@ Starsze wydania oh-my-agent zapisywały `[features] codex_hooks = true` w konfig
 
 - [Integracja z istniejącym projektem](./integration.md): co instalator zapisuje dla każdego dostawcy
 - [Instalacja globalna](./global-install.md): instalacje dla całego użytkownika, które zapisują `~/.codex/`
+- [Uprawnienia Codex](./codex-permissions.md): ustawienie dla raportów agentów w samodzielnie uruchomionej sesji Codex

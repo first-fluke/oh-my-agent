@@ -416,5 +416,6 @@ Qwen은 `.agents/skills/`를 직접 읽으므로 OMA는 `.qwen/skills/oma-*` 링
 - [설정 로딩](./oma-config-semantics.md)
 - [에이전트별 모델 설정](./per-agent-models.md): 에이전트마다 모델과 CLI 선택
 - [Codex 훅 신뢰](./codex-hook-trust.md): Codex에서 한 번 거치는 `/hooks` 단계
+- [Codex 권한](./codex-permissions.md): 직접 시작한 Codex 세션에서 에이전트가 보고서를 저장하기 위한 설정
 - [자동 업데이트](./automated-updates.md): CI에서 설치를 최신 상태로 유지
 - [산출물 레이아웃](./artifact-layout.md): 문서 위치, 승격, 마이그레이션

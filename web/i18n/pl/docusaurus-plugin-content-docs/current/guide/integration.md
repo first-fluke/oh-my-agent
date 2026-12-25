@@ -416,5 +416,6 @@ Jak opisano wyżej w ścieżce CLI, install/update opcjonalnie konfiguruje zalec
 - [Ładowanie konfiguracji](./oma-config-semantics.md)
 - [Konfiguracja modeli per agent](./per-agent-models.md): wybór modelu i CLI dla każdego agenta
 - [Zaufanie hookom Codex](./codex-hook-trust.md): jednorazowy krok `/hooks` w Codex
+- [Uprawnienia Codex](./codex-permissions.md): ustawienie dla raportów agentów w samodzielnie uruchomionej sesji Codex
 - [Automatyczne aktualizacje](./automated-updates.md): utrzymywanie aktualnej instalacji z poziomu CI
 - [Układ artefaktów](./artifact-layout.md): położenie dokumentów, promocja i migracja

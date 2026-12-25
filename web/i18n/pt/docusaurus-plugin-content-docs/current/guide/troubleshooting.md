@@ -108,6 +108,7 @@ oma agent spawn AGENT "print the resolved runtime and stop" SESSION --read-only
 | Uma substituição de modelo é rejeitada | A substituição não está no formato `owner/model` aceito pelo schema, ou seu vendor não oferece suporte ao transporte de CLI selecionado | Use o formato `owner/model` com um vendor que ofereça suporte ao transporte |
 | `model_preset: free` não alcança seu gateway | A URL do gateway ou o modelo resolvidos estão errados, ou a variável de ambiente de chave de API configurada está vazia | Verifique a URL do gateway e o modelo com `oma doctor --profile` e depois defina a chave na variável de ambiente |
 | Um filho termina sem artefato de resultado | O filho não gravou seu claim no caminho injetado | Inspecione o diretório da execução e o status do pai (veja abaixo) |
+| Em uma sessão do Codex que você inicia, um agente não consegue salvar seu relatório, ou o Codex pergunta toda vez | O Codex mantém `.agents` somente leitura | Adicione a configuração da página [Permissões do Codex](./codex-permissions.md) |
 
 Se você omitir o mapa `free`, os padrões são `http://127.0.0.1:31415/v1`, `FREELLM_API_KEY` e o modelo `auto`; nunca coloque a própria chave de API no YAML.
 

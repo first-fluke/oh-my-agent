@@ -8,12 +8,28 @@ type Config = {
   projects?: Record<string, { trust_level?: unknown }>;
 };
 
-function readConfig(path: string): Config {
+/** The settings in a `config.toml`; a missing or broken file has none. */
+export function readConfig(path: string): Config {
   try {
     return parseToml(readFileSync(path, "utf-8")) as Config;
   } catch {
     return {};
   }
+}
+
+/** A project's `.codex/config.toml`: it counts only when the user trusts the project. */
+export function readProjectConfig(projectRoot: string, user: Config): Config {
+  let real = projectRoot;
+  try {
+    real = realpathSync(projectRoot);
+  } catch {
+    // A missing folder has no config of its own.
+  }
+  return [projectRoot, real].some(
+    (path) => user.projects?.[path]?.trust_level === "trusted",
+  )
+    ? readConfig(join(projectRoot, ".codex", "config.toml"))
+    : {};
 }
 
 /** The folder of the installed copy: `plugins/cache/<market>/<name>/<version>`. */
@@ -42,18 +58,7 @@ export function enabledCodexPlugins(
 ): Array<{ id: string; path: string }> {
   const codex = env.CODEX_HOME?.trim() || join(home, ".codex");
   const user = readConfig(join(codex, "config.toml"));
-  let real = projectRoot;
-  try {
-    real = realpathSync(projectRoot);
-  } catch {
-    // A missing folder has no config of its own.
-  }
-  const trusted = [projectRoot, real].some(
-    (path) => user.projects?.[path]?.trust_level === "trusted",
-  );
-  const project = trusted
-    ? readConfig(join(projectRoot, ".codex", "config.toml"))
-    : {};
+  const project = readProjectConfig(projectRoot, user);
   const on = new Map<string, unknown>();
   for (const config of [user, project])
     for (const [id, plugin] of Object.entries(config.plugins ?? {}))

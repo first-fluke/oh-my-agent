@@ -67,3 +67,4 @@ Oudere releases van oh-my-agent schreven `[features] codex_hooks = true` in de C
 
 - [Integratie in een bestaand project](./integration.md): wat de installer voor elke vendor schrijft
 - [Globale installatie](./global-install.md): gebruikersbrede installaties die naar `~/.codex/` schrijven
+- [Codex-rechten](./codex-permissions.md): de instelling voor agentrapporten in een Codex-sessie die je zelf start

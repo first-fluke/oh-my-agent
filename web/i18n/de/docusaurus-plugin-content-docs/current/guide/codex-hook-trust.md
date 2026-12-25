@@ -67,3 +67,4 @@ Wenn oh-my-agent selbst einen Codex-Subprozess startet (zum Beispiel `oma agent 
 
 - [Integration in bestehende Projekte](./integration.md): was der Installer für jeden Vendor schreibt
 - [Globale Installation](./global-install.md): benutzerweite Installationen, die nach `~/.codex/` schreiben
+- [Codex-Berechtigungen](./codex-permissions.md): die Einstellung für Agentenberichte in einer selbst gestarteten Codex-Sitzung

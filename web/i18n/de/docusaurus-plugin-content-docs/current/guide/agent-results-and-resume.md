@@ -171,7 +171,7 @@ Der Finish-Befehl prüft die Ergebnisdeklaration, den aktuellen Vertrag, die akt
 
 `oma agent spawn` erzeugt einen Lauf, injiziert Laufidentität und Ergebnisanweisungen in den Kinder-Prompt und lässt den übergeordneten Prozess den Exit-Code des Kindes erfassen. Ein Kind schreibt seine Ergebnisdeklaration und meldet seine Artefakte; der übergeordnete Prozess finalisiert den verwalteten Ausführungsbeleg. Ein schreibgeschütztes Kind beendet seine letzte Nachricht mit einer Zeile `OMA_RESULT_JSON: {...}`. Der übergeordnete Prozess speichert diese Zeile und legt den Rest der Nachricht als Bericht in `.agents/results/` ab. Die Erklärung zu `verificationSkipped` bleibt von der ausführbaren Prüfung getrennt.
 
-Die menschenlesbaren Ergebnisdateien unter `.agents/results/` und Speichernotizen unter `.agents/state/memories/` helfen Menschen, den Fortschritt nachzuverfolgen. Der maschinenlesbare Ausführungsbeleg unter `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` ist der für Wiederverwendung und Fortsetzen verwendete Beleg.
+Die menschenlesbaren Ergebnisdateien unter `.agents/results/` und Speichernotizen unter `.agents/state/memories/` helfen Menschen, den Fortschritt nachzuverfolgen. Der maschinenlesbare Ausführungsbeleg unter `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` ist der für Wiederverwendung und Fortsetzen verwendete Beleg. In einer Codex-Sitzung, die Sie selbst starten, können Agenten die Dateien in `.agents/` nur speichern, wenn Sie das einstellen; siehe [Codex-Berechtigungen](./codex-permissions.md).
 
 ## Wiederherstellung vor dem erneuten Versuch prüfen
 

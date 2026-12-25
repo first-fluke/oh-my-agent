@@ -108,6 +108,7 @@ oma agent spawn AGENT "print the resolved runtime and stop" SESSION --read-only
 | 모델 오버라이드가 거부됨 | 오버라이드가 스키마가 허용하는 `owner/model` 형식이 아니거나, 해당 벤더가 선택한 CLI 전송 방식을 지원하지 않음 | 전송 방식을 지원하는 벤더로 `owner/model` 형식을 사용하세요 |
 | `model_preset: free`가 게이트웨이에 연결되지 않음 | 해석된 게이트웨이 URL 또는 모델이 잘못되었거나, 설정된 API 키 환경 변수가 비어 있음 | `oma doctor --profile`로 게이트웨이 URL과 모델을 확인한 뒤 환경 변수에 키를 설정하세요 |
 | 자식이 결과 산출물 없이 종료됨 | 자식이 주입된 경로에 클레임을 쓰지 않음 | 실행 디렉토리와 상위 프로세스 상태를 확인하세요(아래 참고) |
+| 직접 시작한 Codex 세션에서 에이전트가 보고서를 저장하지 못하거나 Codex가 매번 물음 | Codex가 `.agents`를 읽기 전용으로 둠 | [Codex 권한](./codex-permissions.md)의 설정을 추가하세요 |
 
 `free` 맵을 생략하면 기본값은 `http://127.0.0.1:31415/v1`, `FREELLM_API_KEY`, 모델 `auto`입니다. API 키 자체를 YAML에 넣지 마세요.
 

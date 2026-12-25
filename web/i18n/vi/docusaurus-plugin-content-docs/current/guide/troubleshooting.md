@@ -108,6 +108,7 @@ oma agent spawn AGENT "print the resolved runtime and stop" SESSION --read-only
 | Model override bị từ chối | Override không ở dạng `owner/model` mà schema chấp nhận, hoặc vendor của nó không hỗ trợ CLI transport đã chọn | Dùng dạng `owner/model` với một vendor hỗ trợ transport đó |
 | `model_preset: free` không kết nối được gateway | Gateway URL hoặc model đã resolve bị sai, hoặc biến môi trường API key đã cấu hình đang rỗng | Kiểm tra gateway URL và model bằng `oma doctor --profile`, sau đó đặt key vào biến môi trường |
 | Child thoát mà không có result artifact | Child không ghi claim tại path được inject | Kiểm tra run directory và parent status (xem bên dưới) |
+| Trong phiên Codex do bạn tự khởi động, agent không lưu được báo cáo, hoặc Codex hỏi mỗi lần | Codex giữ `.agents` ở chế độ chỉ đọc | Thêm thiết lập trong [Quyền của Codex](./codex-permissions.md) |
 
 Nếu bỏ qua `free` map, mặc định là `http://127.0.0.1:31415/v1`, `FREELLM_API_KEY` và model `auto`; không bao giờ đặt API key trực tiếp trong YAML.
 

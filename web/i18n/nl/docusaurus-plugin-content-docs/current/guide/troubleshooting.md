@@ -108,6 +108,7 @@ oma agent spawn AGENT "print the resolved runtime and stop" SESSION --read-only
 | Een modeloverride wordt geweigerd | De override gebruikt niet de door het schema geaccepteerde vorm `owner/model`, of de vendor ervan ondersteunt het geselecteerde CLI-transport niet | Gebruik de vorm `owner/model` met een vendor die het transport ondersteunt |
 | `model_preset: free` bereikt zijn gateway niet | De opgeloste gateway-URL of het model klopt niet, of de geconfigureerde omgevingsvariabele voor de API-sleutel is leeg | Controleer de gateway-URL en het model met `oma doctor --profile` en zet daarna de sleutel in de omgevingsvariabele |
 | Een child sluit af zonder result-artefact | De child heeft zijn claim niet op het geïnjecteerde pad geschreven | Bekijk de rundirectory en de status van de parent (zie hieronder) |
+| In een Codex-sessie die je zelf start, kan een agent zijn rapport niet opslaan, of Codex vraagt het elke keer | Codex houdt `.agents` alleen-lezen | Voeg de instelling uit [Codex-rechten](./codex-permissions.md) toe |
 
 Als je de `free`-map weglaat, zijn de standaardwaarden `http://127.0.0.1:31415/v1`, `FREELLM_API_KEY` en model `auto`; zet de API-sleutel zelf nooit in YAML.
 

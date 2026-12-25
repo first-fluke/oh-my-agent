@@ -416,5 +416,6 @@ Zoals hierboven in het CLI-pad beschreven, configureren install en update option
 - [Configuratie laden](./oma-config-semantics.md)
 - [Modelconfiguratie per agent](./per-agent-models.md): kies het model en de CLI voor elke agent
 - [Codex hook trust](./codex-hook-trust.md): de eenmalige `/hooks`-stap voor Codex
+- [Codex-rechten](./codex-permissions.md): de instelling voor agentrapporten in een Codex-sessie die je zelf start
 - [Geautomatiseerde updates](./automated-updates.md): houd de installatie actueel vanuit CI
 - [Artefactindeling](./artifact-layout.md): documentlocaties, promotie en migratie

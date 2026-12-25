@@ -182,7 +182,7 @@ oma agent finish RUN_ID CLAIM_PATH
 
 `oma agent spawn`은 실행을 만들고, 실행 식별자와 결과 지시를 자식 프롬프트에 주입한 뒤, 상위 프로세스가 자식 종료 코드를 수집하게 합니다. 자식은 `claim`과 산출물을 작성하고 상위 프로세스가 관리되는 실행 기록(`receipt`)을 마무리합니다. 읽기 전용 자식은 마지막 메시지를 `OMA_RESULT_JSON: {...}` 한 줄로 끝냅니다. 상위 프로세스는 이 줄을 저장하고, 메시지의 나머지를 `.agents/results/`에 보고서로 저장합니다. `verificationSkipped` 설명은 실행 가능한 검증과 별도로 유지됩니다.
 
-사람이 읽는 `.agents/results/` 결과 파일과 `.agents/state/memories/` 메모는 진행 상황을 파악하는 데 도움이 됩니다. 재사용과 재개에 사용되는 증거는 `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/`의 기계 판독용 실행 기록(`receipt`)입니다.
+사람이 읽는 `.agents/results/` 결과 파일과 `.agents/state/memories/` 메모는 진행 상황을 파악하는 데 도움이 됩니다. 재사용과 재개에 사용되는 증거는 `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/`의 기계 판독용 실행 기록(`receipt`)입니다. 직접 시작한 Codex 세션에서는 설정을 추가해야 에이전트가 `.agents/`의 파일을 저장할 수 있습니다. [Codex 권한](./codex-permissions.md)을 참고하세요.
 
 ## 재시도 전 복구 상태 확인
 

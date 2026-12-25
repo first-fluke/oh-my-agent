@@ -185,7 +185,7 @@ Polecenie finish sprawdza zgłoszenie, bieżący kontrakt, aktualne pokwitowania
 
 `oma agent spawn` tworzy uruchomienie, wstrzykuje do promptu dziecka jego tożsamość oraz instrukcje dotyczące wyniku i pozwala rodzicowi przechwycić kod wyjścia dziecka. Dziecko powinno zapisać zgłoszenie i zaraportować artefakty; rodzic finalizuje zarządzane pokwitowanie. Dziecko tylko do odczytu kończy swoją ostatnią wiadomość jedną linią `OMA_RESULT_JSON: {...}`. Rodzic utrwala tę linię, a resztę wiadomości zapisuje jako raport w `.agents/results/`. Wyjaśnienie `verificationSkipped` pozostaje odrębne od wykonywalnej weryfikacji.
 
-Czytelne dla człowieka pliki wyników w `.agents/results/` i notatki pamięci w `.agents/state/memories/` pomagają śledzić postęp. Pokwitowanie czytelne maszynowo w `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` jest dowodem używanym do ponownego wykorzystania i wznawiania.
+Czytelne dla człowieka pliki wyników w `.agents/results/` i notatki pamięci w `.agents/state/memories/` pomagają śledzić postęp. Pokwitowanie czytelne maszynowo w `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` jest dowodem używanym do ponownego wykorzystania i wznawiania. W samodzielnie uruchomionej sesji Codex agenci mogą zapisać pliki w `.agents/` tylko po dodaniu ustawienia; zobacz [Uprawnienia Codex](./codex-permissions.md).
 
 ## Sprawdź odzyskiwanie przed ponowieniem próby
 

@@ -416,5 +416,6 @@ As described in the CLI path above, install/update optionally configure recommen
 - [Configuration loading](./oma-config-semantics.md)
 - [Per-agent model configuration](./per-agent-models.md): choose the model and CLI for each agent
 - [Codex hook trust](./codex-hook-trust.md): the one-time `/hooks` step for Codex
+- [Codex permissions](./codex-permissions.md): the setting for agent reports in a Codex session you start yourself
 - [Automated updates](./automated-updates.md): keep the install current from CI
 - [Artifact layout](./artifact-layout.md): document locations, promotion, and migration
