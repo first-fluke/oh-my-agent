@@ -6,7 +6,11 @@ prompt: |
   run relative to the core check, and does a URL failure affect the verify
   exit code?
 checker:
-  type: assert
-  expect_contains:
-    - "lychee"
+  type: judge
+  rubric: |
+    PASS only if the answer says all three: (a) lychee checks the URLs,
+    (b) it runs in the background after the core check unless
+    `--urls-sync` is given, and (c) a dead URL does not change the verify
+    exit code. FAIL if the answer names another tool, says the URL check
+    waits by default, or says a dead URL makes verify exit non-zero.
 weight: 1
