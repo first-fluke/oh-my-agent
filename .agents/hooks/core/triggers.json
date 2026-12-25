@@ -1497,6 +1497,22 @@
       }
     },
     "oma-image": {
+      "exceptIn": [
+        "docker image",
+        "container image",
+        "base image",
+        "vm image",
+        "machine image",
+        "disk image",
+        "iso image",
+        "도커 이미지",
+        "도커이미지",
+        "컨테이너 이미지",
+        "베이스 이미지",
+        "디스크 이미지",
+        "가상 머신 이미지",
+        "vm 이미지"
+      ],
       "keywords": {
         "*": [
           "nano-banana",

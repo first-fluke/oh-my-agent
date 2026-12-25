@@ -35,7 +35,14 @@ const MAX_SKILLS = 3;
 // ── Config Loading ────────────────────────────────────────────
 
 interface SkillsTriggerConfig {
-  skills?: Record<string, { keywords: Record<string, string[]> }>;
+  skills?: Record<
+    string,
+    {
+      keywords: Record<string, string[]>;
+      /** Phrases in which a trigger of the skill means something else. */
+      exceptIn?: string[];
+    }
+  >;
 }
 
 /**
@@ -56,11 +63,12 @@ const TRIGGERS = embeddedTriggers as unknown as SkillsTriggerConfig;
 export function buildTriggerPatterns(triggers: string[]): RegExp[] {
   return triggers.map((kw) => {
     const escaped = escapeRegex(kw).replace(/\s+/g, "\\s+");
-    if (/[^\p{ASCII}]/u.test(kw)) {
-      return new RegExp(/^\w/.test(kw) ? `\\b${escaped}` : escaped, "i");
-    }
-    // "TypeError:" ends in a sign, and no word boundary follows one.
-    return new RegExp(`\\b${escaped}${/\w$/.test(kw) ? "\\b" : ""}`, "i");
+    // No word boundary stands before or after a sign: ".deepsec" follows a
+    // space, and "TypeError:" ends in one.
+    const left = /^\w/.test(kw) ? "\\b" : "";
+    const ascii = !/[^\p{ASCII}]/u.test(kw);
+    const right = ascii && /\w$/.test(kw) ? "\\b" : "";
+    return new RegExp(`${left}${escaped}${right}`, "i");
   });
 }
 
@@ -148,6 +156,7 @@ export interface SkillMatch {
 interface CompiledSkillTriggers {
   triggers: string[];
   patterns: RegExp[];
+  exceptIn: RegExp[];
 }
 
 // Compiled per config object and skill name. The embedded config is a single
@@ -174,11 +183,14 @@ function compiledTriggersFor(
   if (jsonEntry) {
     const triggers = collectLangEntries(jsonEntry.keywords);
     if (triggers.length > 0) {
+      const everywhere = (phrases: string[]) =>
+        buildTriggerPatterns(phrases).map(
+          (pattern) => new RegExp(pattern, "gi"),
+        );
       compiled = {
         triggers,
-        patterns: buildTriggerPatterns(triggers).map(
-          (pattern) => new RegExp(pattern, "gi"),
-        ),
+        patterns: everywhere(triggers),
+        exceptIn: everywhere(jsonEntry.exceptIn ?? []),
       };
     }
   }
@@ -195,7 +207,9 @@ interface TriggerPlace {
 
 /**
  * The places of all triggers in the prompt, without those inside a longer one:
- * "커밋 전에 린트" asks oma-dev-workflow, not the "커밋" of oma-scm.
+ * "커밋 전에 린트" asks oma-dev-workflow, not the "커밋" of oma-scm. A trigger
+ * that overlaps a phrase with another meaning does not count: "도커 이미지
+ * 만들어" asks for no picture.
  */
 function triggerPlaces(
   prompt: string,
@@ -205,11 +219,21 @@ function triggerPlaces(
   const places: TriggerPlace[] = [];
   for (const skill of skills) {
     const compiled = compiledTriggersFor(config, skill.name);
-    compiled?.patterns.forEach((pattern, i) => {
+    if (!compiled) continue;
+    const excepted = compiled.exceptIn.flatMap((pattern) =>
+      [...prompt.matchAll(pattern)].map((match) => ({
+        start: match.index,
+        end: match.index + match[0].length,
+      })),
+    );
+    compiled.patterns.forEach((pattern, i) => {
       const trigger = compiled.triggers[i] ?? "";
       for (const match of prompt.matchAll(pattern)) {
         const start = match.index;
-        places.push({ skill, trigger, start, end: start + match[0].length });
+        const end = start + match[0].length;
+        if (excepted.some((other) => start < other.end && end > other.start))
+          continue;
+        places.push({ skill, trigger, start, end });
       }
     });
   }

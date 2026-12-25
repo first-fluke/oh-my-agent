@@ -27,7 +27,7 @@ import type {
   HookInput,
   ModeState,
 } from "./types.ts";
-import { callsWorkflow } from "./workflow-call.ts";
+import { callsWorkflow, workOrder } from "./workflow-call.ts";
 import { callsWorkflowDone, stopWish } from "./workflow-stop.ts";
 
 // ── Unicode normalization ─────────────────────────────────────
@@ -204,6 +204,35 @@ export function buildInformationalPatterns(config: TriggerConfig): RegExp[] {
 }
 
 const INFORMATIONAL_PATTERNS = buildInformationalPatterns(TRIGGERS);
+
+/** Words that ask to be told something: after an order for work, its report. */
+const TELLING_WORDS = new Set([
+  "알려줘",
+  "설명해",
+  "explain",
+  "describe",
+  "tell me about",
+]);
+const TOPIC_PATTERNS = buildInformationalPatterns({
+  ...TRIGGERS,
+  informationalPatterns: Object.fromEntries(
+    Object.entries(TRIGGERS.informationalPatterns).map(([language, words]) => [
+      language,
+      words.filter((word) => !TELLING_WORDS.has(word)),
+    ]),
+  ),
+});
+
+/**
+ * The words that make the name a subject of talk. An order for work takes
+ * their say: "@로 키워드 검색 만들어줘", "@ 버그 고쳐줘, 끝나면 알려줘".
+ */
+function informationalPatternsFor(
+  order: ReturnType<typeof workOrder>,
+): RegExp[] {
+  if (order === "by-name") return [];
+  return order === "after-name" ? TOPIC_PATTERNS : INFORMATIONAL_PATTERNS;
+}
 
 // ── Filters ───────────────────────────────────────────────────
 
@@ -781,7 +810,13 @@ export function calledWorkflow(prompt: string): CalledWorkflow | undefined {
         if (
           // `ralph:verify`, `ralph.md`, `workflows/ralph` name an artifact.
           isTechnicalReference(cleaned, start, match[0]) ||
-          isInformationalContext(cleaned, start, INFORMATIONAL_PATTERNS) ||
+          // The sentence is read for an order only when a word is near.
+          (isInformationalContext(cleaned, start, INFORMATIONAL_PATTERNS) &&
+            isInformationalContext(
+              cleaned,
+              start,
+              informationalPatternsFor(workOrder(before, after)),
+            )) ||
           isQuestionSentence(before + match[0] + after, mark) ||
           !callsWorkflow(workflow, before, after)
         ) {

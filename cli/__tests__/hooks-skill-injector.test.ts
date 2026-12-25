@@ -191,6 +191,54 @@ describe("skill-injector", () => {
       expect(matchSkills(prompt, installedSkills, triggerConfig)).toEqual([]);
     });
 
+    it.each([
+      "도커 이미지 만들어줘",
+      "도커이미지 생성해줘",
+      "컨테이너 이미지를 뽑아줘",
+      "베이스 이미지 생성해",
+      "show the docker image of the service",
+      "what is the size of the base image of this app",
+    ])("asks for no picture in %s", (prompt) => {
+      expect(
+        matchSkills(prompt, installedSkills, triggerConfig).map(
+          ({ name }) => name,
+        ),
+      ).not.toContain("oma-image");
+    });
+
+    it.each([
+      "도커 로고 만들어줘",
+      "블로그 표지 이미지 만들어줘",
+      "도커 이미지 만들고 표지 이미지도 만들어줘",
+      "make an image of a whale carrying containers",
+      "create an image of docker's whale",
+    ])("still asks for a picture in %s", (prompt) => {
+      expect(
+        matchSkills(prompt, installedSkills, triggerConfig).map(
+          ({ name }) => name,
+        ),
+      ).toContain("oma-image");
+    });
+
+    it.each([
+      [".deepsec 폴더 설정 확인해줘", "oma-security", ".deepsec"],
+      ["check the .deepsec folder", "oma-security", ".deepsec"],
+      ["report.pdf 요약해줘", "oma-pdf", ".pdf"],
+      ["read the .pdf files", "oma-pdf", ".pdf"],
+    ])("finds a trigger that begins with a dot in %s", (prompt, name, kw) => {
+      expect(matchSkills(prompt, installedSkills, triggerConfig)[0]).toEqual(
+        expect.objectContaining({ name, matchedTriggers: [kw] }),
+      );
+    });
+
+    it.each([
+      "a.deepsecond 값을 확인해줘",
+      "the .pdfx format",
+      "rename the field to deepsecond",
+    ])("finds none inside a longer word in %s", (prompt) => {
+      expect(matchSkills(prompt, installedSkills, triggerConfig)).toEqual([]);
+    });
+
     it("matches English triggers and scores by hit count", () => {
       const config = {
         skills: {
