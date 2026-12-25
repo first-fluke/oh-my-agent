@@ -1,0 +1,20 @@
+=== tsconfig.json
+{ "compilerOptions": { "strict": true, "types": [], "module": "esnext", "moduleResolution": "bundler", "paths": { "~/*": ["./src/*"] } }, "include": ["src"] }
+=== src/basket.ts
+export const total = 1; // is:total
+export interface Cart { sum: number } // is:Cart is:Cart/sum
+export default class Shop { own = 1 } // is:Shop is:Shop/own
+=== src/uses.ts
+import { total } from "./cart"; // open:total
+import type { Cart } from "./cart"; // open:Cart
+import * as cart from "./cart";
+export const b = cart.total; // open:total
+export let c: cart.Cart; // open:Cart
+export const d = (one: cart.Cart) => one.sum; // open:Cart/sum open:Cart
+export { total as amount } from "./cart"; // open:total
+export let e: import("./cart").Cart; // open:Cart
+=== src/alias.ts
+import { total } from "~/cart"; // open:total
+export * from "~/cart";
+=== src/star.ts
+import { total } from "./alias"; // open:total

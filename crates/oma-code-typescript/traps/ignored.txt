@@ -1,0 +1,28 @@
+=== .gitignore
+src/generated/
+=== tsconfig.json
+{ "compilerOptions": { "strict": true, "types": [], "module": "esnext", "moduleResolution": "bundler" }, "include": ["src"] }
+=== src/cart.ts
+export const total = 1; // is:total
+export interface Cart { sum: number } // is:Cart is:Cart/sum
+=== src/generated/graph.ts
+import type { Cart } from "../cart";
+import * as cart from "../cart";
+export type Resolvers = { cart: (cart: Cart) => number };
+export const made: { one: Cart } = { one: { sum: 1 } };
+export { total, type Cart } from "../cart";
+export { cart };
+=== src/uses.ts
+import type { Resolvers } from "./generated/graph";
+import { made, total, cart } from "./generated/graph"; // use:total
+=== src/values.ts
+import type { Resolvers } from "./generated/graph";
+import { made, cart } from "./generated/graph";
+export const resolvers: Resolvers = { cart: (cart) => cart.sum }; // use:Cart/sum
+export const a = made.one.sum; // use:Cart/sum
+export const b = cart.total; // use:total
+export let c: cart.Cart; // use:Cart
+=== src/whole.ts
+import * as graph from "./generated/graph";
+export const a = (held: graph.Cart) => held.sum; // use:Cart use:Cart/sum
+export const b = graph.total + graph.cart.total; // use:total

@@ -3,11 +3,13 @@
 //! The graph decides which files are looked at. So it may have an edge too many, which costs time, but none
 //! too few. An import path that leads to no known file is therefore taken to mean every file with such a
 //! name: it can come from the settings of a bundler, or lead through folders that a build puts together.
+//! And where it certainly leads into the repository, but nothing is there, it can bring in anything of that
+//! package: somebody has moved or renamed a file, or a build makes it and Git ignores it.
 //!
 //! Files like `cart.vue` are part of it, too. They use what TypeScript declares, and only the compiler of
 //! their framework can say what a name in them means.
 
-use std::cell::RefCell;
+use std::cell::{OnceCell, RefCell};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::rc::Rc;
 
@@ -42,8 +44,8 @@ pub struct Scanned {
 }
 
 struct Seen {
-    /// In the order in which the compiler follows them.
-    paths: Vec<(Written, Sort)>,
+    /// In the order in which the compiler follows them. With each comes whether it brings in names.
+    paths: Vec<(Written, Sort, bool)>,
     /// What it describes with `declare module "name"`. Who imports that has this file, too.
     describes: Vec<Written>,
     /// It has the name that the scan looked for.
@@ -118,10 +120,10 @@ impl Seen {
                 Told::File(there) => Written::new(&format!("./{there}"), path),
                 Told::Types(name) => Written::Types(name.to_owned()),
             };
-            paths.push((written, Sort::Import));
+            paths.push((written, Sort::Import, false));
         }
         // First the files, then the packages.
-        paths.sort_by_key(|(written, _)| matches!(written, Written::Types(_)));
+        paths.sort_by_key(|(written, ..)| matches!(written, Written::Types(_)));
         let mut describes = Vec::new();
         let mut before = Before::new(path.as_str(), text);
         for (spec, front) in quoted(text) {
@@ -136,10 +138,11 @@ impl Seen {
                     false => before.sort(spec, front),
                 };
                 let paths = match front {
-                    Front::Import => &mut paths,
+                    Front::Import | Front::Alone => &mut paths,
                     _ => &mut calls,
                 };
-                paths.extend(sort.map(|sort| (Written::new(spec, path), sort)));
+                let has_names = front.is_import() && front != Front::Alone;
+                paths.extend(sort.map(|sort| (Written::new(spec, path), sort, has_names)));
             }
         }
         paths.append(&mut calls);
@@ -260,6 +263,10 @@ pub struct Graph<'q> {
     imports: Vec<Vec<(Written, Sort)>>,
     /// All paths, without their endings, by which files can be imported.
     known: HashMap<String, Named>,
+    /// What the files are called, without their folders and endings, once somebody has asked for it.
+    names: OnceCell<HashSet<String>>,
+    /// The other files, like `./logo.svg`, in lower case. The same holds for them.
+    plain: OnceCell<HashSet<String>>,
     /// The folders of the packages of this repository, in lower case.
     homes: HashSet<String>,
     /// What `declare module "*.svg"` fits: the text in front of the star, and behind it.
@@ -307,7 +314,7 @@ impl<'q> Graph<'q> {
             let folders = folders.map(|folder| disk.inside(folder).unwrap_or(ProjectPath::root()));
             let keys: Vec<_> = folders.map(|folder| within(folder.as_str())).collect();
             let has_free = || {
-                seen.paths.iter().any(|(written, sort)| {
+                seen.paths.iter().any(|(written, sort, _)| {
                     let is_import = *sort > Sort::Text;
                     matches!(written, Written::Other(spec) if is_import && is_free(own, spec, path))
                 })
@@ -330,6 +337,8 @@ impl<'q> Graph<'q> {
             files: Vec::with_capacity(files.len()),
             imports: Vec::with_capacity(files.len()),
             known: HashMap::new(),
+            names: OnceCell::new(),
+            plain: OnceCell::new(),
             homes: own.homes().map(|at| at.as_str().to_lowercase()).collect(),
             patterns: BTreeSet::new(),
             described: HashMap::new(),
@@ -386,7 +395,7 @@ impl<'q> Graph<'q> {
                 add(files, number, Sort::Import);
                 imports.push((Written::Runtime(spec.clone()), Sort::Import));
             }
-            for (written, sort) in seen.paths {
+            for (written, sort, has_names) in seen.paths {
                 if let Written::Other(spec) = &written {
                     // Many files have the same.
                     let spec = bare(spec).to_owned();
@@ -403,6 +412,9 @@ impl<'q> Graph<'q> {
                 {
                     // A file with the same name has nothing to do with what comes from elsewhere.
                     keys.retain(|key| graph.known.contains_key(key));
+                }
+                if has_names && sort > Sort::Text {
+                    keys.extend(graph.lost(&written, &path));
                 }
                 for key in keys {
                     add(graph.importers.entry(key).or_default(), number, sort);
@@ -431,6 +443,12 @@ impl<'q> Graph<'q> {
             let keys = graph.keys(&Written::Other(spec.clone()));
             if !keys.iter().any(|key| graph.known.contains_key(key)) {
                 elsewhere.insert(spec.clone());
+                let written = Written::Other(spec.clone());
+                for (file, sort) in files.iter().filter(|(_, sort)| **sort > Sort::Text) {
+                    for key in graph.lost(&written, &graph.files[*file]) {
+                        add(graph.importers.entry(key).or_default(), *file, *sort);
+                    }
+                }
             }
             for key in keys {
                 let importers = graph.importers.entry(key).or_default();
@@ -453,8 +471,7 @@ impl<'q> Graph<'q> {
     /// fits, and what [`vague`] and [`within`] make.
     fn keys(&self, written: &Written) -> Vec<String> {
         let (mut keys, text) = match written {
-            // Where one leads to no known file, a build makes a file. Nobody knows from what, but that has
-            // the same name and is in the package.
+            // Where one leads to no known file, a build can make it from one with the same name in the package.
             Written::Relative(path) => match self.known.contains_key(path) {
                 true => (vec![path.clone()], path),
                 false => (vec![vague(self.home(path), path)], path),
@@ -473,6 +490,89 @@ impl<'q> Graph<'q> {
         keys
     }
 
+    /// Does an import path certainly lead into the repository, but to nothing that is known there?
+    pub fn is_lost(&self, spec: &str, importer: &ProjectPath) -> bool {
+        let written = Written::new(spec, importer);
+        !self.lost(&written, importer).is_empty()
+    }
+
+    /// The keys of what an import path can bring in that certainly leads into the repository, but to nothing that is
+    /// known there; none for all others. Somebody has moved or renamed the file, or a build makes it. So it can have
+    /// everything in it that the package around it has, whatever that is called.
+    fn lost(&self, written: &Written, importer: &ProjectPath) -> Vec<String> {
+        let paths = match written {
+            // Not for a text that has code in it: "import './${name}'".
+            Written::Relative(path) if !path.contains("${") => vec![path.clone()],
+            Written::Other(spec) => {
+                // `*` stands for every package, too.
+                let aliases = self.aliases.iter();
+                let aliases = aliases.filter(|(pattern, _)| !pattern.starts_with('*'));
+                let targets = aliases.filter_map(|alias| target(alias, bare(spec)));
+                targets.map(|path| key(&path)).collect()
+            }
+            _ => Vec::new(),
+        };
+        let is_lost = |path: &String| {
+            let is_installed = path.split('/').any(|folder| folder == "node_modules");
+            !self.is_there(path) && !is_installed && !share_hidden(path, importer)
+        };
+        if !paths.iter().all(is_lost) {
+            return Vec::new();
+        }
+        if let (Written::Other(spec), false) = (written, paths.is_empty()) {
+            // `@acme/*` can stand for the packages of the repository, and others with this scope come from elsewhere.
+            // What one of the repository can mean `leads` says.
+            let is_own = self.own.folder(package(spec)).is_some();
+            if is_own || self.own.is_elsewhere(spec, importer) {
+                return Vec::new();
+            }
+        }
+        paths.iter().map(|path| within(self.home(path))).collect()
+    }
+
+    /// Is there a file at this path, with source or without?
+    fn is_there(&self, path: &str) -> bool {
+        // `./logo.svg?url`
+        let without_query = path.split('?').next().unwrap_or_default();
+        self.known.contains_key(path) || self.plain().contains(without_query)
+    }
+
+    /// The files without source, in lower case.
+    fn plain(&self) -> &HashSet<String> {
+        self.plain.get_or_init(|| {
+            let files = self.disk.files().iter().map(ProjectPath::as_str);
+            let files = files.filter(|path| bare(path) == *path);
+            files.map(str::to_lowercase).collect()
+        })
+    }
+
+    /// Is a file called like the last part of this path?
+    fn has_name(&self, path: &str) -> bool {
+        let names = self.names.get_or_init(|| {
+            let files = self.known.keys().chain(self.plain());
+            files.map(|path| name(path).to_owned()).collect()
+        });
+        names.contains(&name(path).to_lowercase())
+    }
+
+    /// Can this import path mean something in the repository, also when nothing is there? For a package that nobody
+    /// here knows that is so only when a file has its name: then the path can come from the settings of a bundler.
+    pub fn is_meant_here(&self, spec: &str, importer: &ProjectPath) -> bool {
+        let written = Written::new(spec, importer);
+        let is_here = match &written {
+            Written::Other(spec) => {
+                let is_own = self.own.folder(package(spec)).is_some();
+                is_own
+                    || !is_package(spec)
+                    || self.has_name(bare(spec))
+                    || self.is_lost(spec, importer)
+            }
+            Written::Relative(path) => !share_hidden(path, importer),
+            Written::Types(_) | Written::Runtime(_) => true,
+        };
+        is_here || self.is_known(spec, importer)
+    }
+
     /// The folder of the package around a path, or the root.
     fn home<'p>(&self, path: &'p str) -> &'p str {
         let mut above = std::iter::successors(folder(path), |path| folder(path));
@@ -485,14 +585,7 @@ impl<'q> Graph<'q> {
         if let Some(known) = self.leads.borrow().get(spec) {
             return known.clone();
         }
-        let fits = |(pattern, target): &(String, String)| match pattern.split_once('*') {
-            None => (bare(pattern) == spec).then(|| target.clone()),
-            Some((begin, end)) => {
-                let star = spec.strip_prefix(begin)?.strip_suffix(end)?;
-                Some(target.replace('*', star))
-            }
-        };
-        let by_config = self.aliases.iter().filter_map(fits);
+        let by_config = self.aliases.iter().filter_map(|alias| target(alias, spec));
         let own = self.own.leads(spec);
         let own = own.iter().filter_map(|path| self.disk.inside(path));
         let all = by_config.chain(own.map(|path| path.as_str().to_owned()));
@@ -605,6 +698,7 @@ impl<'q> Graph<'q> {
     pub fn means(&self, spec: &str, importer: &ProjectPath, modules: &Modules) -> bool {
         let written = Written::new(spec, importer);
         let mut keys = self.keys(&written);
+        keys.extend(self.lost(&written, importer));
         if let (Written::Other(spec), Some(blind)) = (&written, self.unsure.get(importer))
             && is_free(self.own, spec, importer)
         {
@@ -733,6 +827,36 @@ fn add(importers: &mut Importers, file: usize, sort: Sort) {
     *known = sort.max(*known);
 }
 
+/// What an import path stands for by a pattern of a config, if it fits.
+fn target((pattern, target): &(String, String), spec: &str) -> Option<String> {
+    match pattern.split_once('*') {
+        None => (bare(pattern) == spec).then(|| target.clone()),
+        Some((begin, end)) => {
+            let star = spec.strip_prefix(begin)?.strip_suffix(end)?;
+            Some(target.replace('*', star))
+        }
+    }
+}
+
+/// Do the two lie in the same folder with a dot in front, like `.agents`? The compiler takes no file from there by
+/// itself. Often they are templates, and what they import is only there where somebody has made something of them.
+fn share_hidden(path: &str, importer: &ProjectPath) -> bool {
+    let importer = importer.as_str().to_lowercase();
+    let mut folders = std::iter::successors(folder(path), |path| folder(path));
+    folders.any(|at| name(at).starts_with('.') && is_below(&importer, at))
+}
+
+/// Can an import path begin with the name of a package? `@/cart`, `~/cart`, `#cart` and `$lib/cart` do not.
+fn is_package(spec: &str) -> bool {
+    let name = package(spec);
+    match name.strip_prefix('@') {
+        Some(scoped) => scoped
+            .split_once('/')
+            .is_some_and(|(scope, _)| !scope.is_empty()),
+        None => name.starts_with(char::is_alphanumeric),
+    }
+}
+
 /// Can only a config say what this import path means in this file?
 fn is_free(own: &Own, spec: &str, file: &ProjectPath) -> bool {
     let is_own = spec.starts_with('.') || own.folder(package(spec)).is_some();
@@ -819,8 +943,10 @@ fn guesses(file: &str, names: &[(Form, String)]) -> Vec<String> {
 /// What stands in front of a text in quotation marks.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Front {
-    /// `import`, `from`, or `import cart = require(`.
+    /// `from`, or `import cart = require(`.
     Import,
+    /// `import`, and then only the path: it brings in no names.
+    Alone,
     /// `import(`.
     Call,
     /// `require(`. Only in JavaScript that is an import.
@@ -840,7 +966,7 @@ impl Front {
             Some(b'm') if words.ends_with("from") => Self::Import,
             Some(b't') if words.ends_with("import") => match called {
                 Some(_) => Self::Call,
-                None => Self::Import,
+                None => Self::Alone,
             },
             Some(b'e') => match words.strip_suffix("require") {
                 Some(before) if is_given_a_name(before) => Self::Import,
@@ -864,7 +990,10 @@ impl Front {
     }
 
     fn is_import(self) -> bool {
-        matches!(self, Self::Import | Self::Call | Self::Require)
+        matches!(
+            self,
+            Self::Import | Self::Alone | Self::Call | Self::Require
+        )
     }
 }
 
@@ -1377,12 +1506,12 @@ mod tests {
             ("a.js", "/** import './b' */", None),
         ] {
             let seen = Seen::new(&path(file), text, &Sought::new(None));
-            let is_wanted = |(written, _): &&(Written, Sort)| match written {
+            let is_wanted = |(written, ..): &&(Written, Sort, bool)| match written {
                 Written::Relative(path) => path == "b",
                 _ => false,
             };
             let found = seen.paths.iter().find(is_wanted);
-            assert_eq!(found.map(|(_, sort)| *sort), expected, "{file}: {text}");
+            assert_eq!(found.map(|(_, sort, _)| *sort), expected, "{file}: {text}");
         }
     }
 
@@ -1582,6 +1711,124 @@ mod tests {
         assert_eq!(importers(&files, "App/src/types.ts"), expected);
     }
 
+    #[test]
+    fn a_path_that_leads_nowhere_can_bring_in_everything() {
+        let config = r##"{"compilerOptions": {"baseUrl": ".", "paths": {"~/*": ["./src/*"]}}}"##;
+        let files = [
+            ("tsconfig.json", config),
+            ("src/basket.ts", ""),
+            ("src/logo.svg", ""),
+            ("src/Icon.vue", ""),
+            ("a.ts", "import { total } from './src/cart'"),
+            ("b.ts", "export * from '~/cart'"),
+            ("c.ts", "const cart = await import('./src/cart')"),
+            ("d.js", "const { total } = require('./src/cart')"),
+            // These bring in nothing that has a name, or they are no imports.
+            ("e.ts", "write(\"import { total } from './src/${name}'\")"),
+            ("g.ts", "import './src/cart'"),
+            ("h.ts", "/// <reference path='./src/cart.ts' />"),
+            ("i.ts", "read('./src/cart'); paint('#fff')"),
+            // These are there, or nobody says that they should be.
+            (
+                "j.ts",
+                "import logo from './src/logo.svg?url'; import L from '~/Logo.svg'",
+            ),
+            ("k.ts", "import Icon from './src/icon.vue'"),
+            (
+                "l.ts",
+                "import { total } from 'cart'; import kit from '@acme/kit'",
+            ),
+            ("m.ts", "import { total } from '@/cart'"),
+        ];
+        let expected = ["a.ts", "b.ts", "c.ts", "d.js"];
+        assert_eq!(importers(&files, "src/basket.ts"), expected);
+        with_graph(&Project::new(&files), "", |graph| {
+            let mut modules = Modules::default();
+            graph.add(&path("src/basket.ts"), &mut modules);
+            for (spec, means, meant) in [
+                ("./src/cart", true, true),
+                ("~/cart", true, true),
+                ("@/cart", false, true),
+                ("./src/basket", true, true),
+                ("@/basket", true, true),
+                ("shop/basket", true, true),
+                ("cart", false, false),
+                ("@acme/kit", false, false),
+                ("./src/logo.svg", false, true),
+            ] {
+                let from = path("a.ts");
+                assert_eq!(graph.means(spec, &from, &modules), means, "{spec}");
+                assert_eq!(graph.is_meant_here(spec, &from), meant, "{spec}");
+            }
+            // The compiler cannot take any of them for an importer.
+            let loading = graph.loading([path("src/basket.ts")]).unwrap();
+            assert_eq!(loading, [path("src/basket.ts")].into());
+        });
+    }
+
+    #[test]
+    fn what_a_path_that_leads_nowhere_cannot_bring_in() {
+        let config = r#"{"compilerOptions": {"paths": {
+            "@acme/*": ["./packages/*/src"], "~/*": ["./packages/web/src/*"],
+            "kit": ["./node_modules/kit-next"]}}}"#;
+        let web = r#"{"name": "web", "dependencies": {"@acme/icons": "^1.0.0"}}"#;
+        let files = [
+            ("tsconfig.json", config),
+            ("packages/cart/package.json", r#"{"name": "@acme/cart"}"#),
+            ("packages/cart/src/index.ts", ""),
+            ("packages/web/package.json", web),
+            ("packages/web/src/total.ts", ""),
+            // It is something of the package into which the path leads.
+            ("packages/web/a.ts", "import { total } from './gone'"),
+            ("packages/web/b.ts", "import { total } from '~/gone'"),
+            ("packages/web/c.ts", "import { total } from '../cart/gone'"),
+            // A package of the repository, one from elsewhere, and one of which nobody says anything.
+            (
+                "packages/web/d.ts",
+                "import { total } from '@acme/cart/gone'",
+            ),
+            ("packages/web/e.ts", "import { Icon } from '@acme/icons'"),
+            ("packages/web/f.ts", "import { total } from '@acme/kit'"),
+            (
+                "packages/web/j.ts",
+                "import { a } from 'kit'; import { b } from '../../node_modules/kit/b'",
+            ),
+            // A build can make what is in such a folder. But this template is not in use.
+            ("packages/web/g.ts", "import { total } from './.made/gone'"),
+            (".agents/shop/h.ts", "import { total } from '../gone'"),
+            (
+                ".agents/shop/i.ts",
+                "import { total } from '../../packages/web/gone'",
+            ),
+        ];
+        let of = |names: &str| {
+            let at = |name| match name {
+                "h" | "i" => format!(".agents/shop/{name}.ts"),
+                _ => format!("packages/web/{name}.ts"),
+            };
+            names.split(' ').map(at).collect::<Vec<_>>()
+        };
+        let total = "packages/web/src/total.ts";
+        assert_eq!(importers(&files, total), of("i a b f g"));
+        let cart = "packages/cart/src/index.ts";
+        assert_eq!(importers(&files, cart), of("c d f"));
+        with_graph(&Project::new(&files), "", |graph| {
+            for (spec, file, expected) in [
+                ("./gone", "packages/web/a.ts", true),
+                ("~/gone", "packages/web/b.ts", true),
+                ("@acme/icons", "packages/web/e.ts", false),
+                ("@acme/kit", "packages/web/f.ts", true),
+                ("kit", "packages/web/j.ts", false),
+                ("./.made/gone", "packages/web/g.ts", true),
+                ("../gone", ".agents/shop/h.ts", false),
+                ("../../packages/web/gone", ".agents/shop/i.ts", true),
+            ] {
+                assert_eq!(graph.is_lost(spec, &path(file)), expected, "{spec}");
+                assert_eq!(graph.is_meant_here(spec, &path(file)), expected, "{spec}");
+            }
+        });
+    }
+
     /// Only a compiler that is told of such endings takes one of these files.
     #[test]
     fn a_file_for_one_platform() {
@@ -1753,7 +2000,8 @@ mod tests {
             graph.add(&path("b.ts"), &mut b);
             assert!(graph.means("./b", &path("c.ts"), &b));
             assert!(!graph.means("./b", &path("c.ts"), &a));
-            assert!(!graph.means("./b", &path("x/c.ts"), &a));
+            // Nothing is there, so it can be anything.
+            assert!(graph.means("./b", &path("x/c.ts"), &a));
         });
     }
 }

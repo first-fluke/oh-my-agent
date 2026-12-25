@@ -205,11 +205,9 @@ impl<'q> Narrow<'_, 'q> {
         walk: &mut Walk,
         all: &mut Narrowed,
     ) -> Result<(), Refusal> {
-        let Around {
-            graph, own, ways, ..
-        } = self.around;
-        let imports = Some((graph, own));
-        let Some(judge) = Judge::new(checker, self.subject, self.names, imports, false)? else {
+        let Around { graph, ways, .. } = self.around;
+        let around = Some(self.around);
+        let Some(judge) = Judge::new(checker, self.subject, self.names, around, false)? else {
             // The compiler does not see the symbol.
             return Ok(());
         };
