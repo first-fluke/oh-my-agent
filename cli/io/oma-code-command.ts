@@ -31,12 +31,16 @@ function whatIsMissing(): string {
 }
 
 function run(program: string, args: string[]): Promise<void> {
-  try {
-    // Nothing stays between the host and the program.
-    process.execve?.(program, [program, ...args]);
-  } catch {
-    // Windows cannot do this. When there is another reason, the program does
-    // not start below either, and that says why.
+  // Nothing stays between the host and the program. Windows has no
+  // process.execve: the call throws and Node prints a warning about it, so
+  // there the program starts below, directly.
+  if (process.platform !== "win32") {
+    try {
+      process.execve?.(program, [program, ...args]);
+    } catch {
+      // When there is another reason, the program does not start below
+      // either, and that says why.
+    }
   }
   return new Promise((resolve) => {
     spawn(program, args, { stdio: "inherit", windowsHide: true })
