@@ -532,3 +532,40 @@ def live_only():
         ),
     ]);
 }
+
+/// A fallback variable assigned in `except ImportError:` alongside an import of a class or module under the same name
+/// (as in `try: from importlib.metadata import SelectableGroups as _SelectableGroups / except ImportError:
+/// _SelectableGroups = None`, or `try: import winreg / except ImportError: winreg = None`). Its `typeDefinition` is
+/// `NoneType`, never the variable declaration itself, so uses must not be dropped when narrowed or mixed with the
+/// imported class/module.
+#[test]
+fn a_fallback_variable_beside_a_conditional_import() {
+    check(&[
+        ("old.py", "class Group: ...\n"),
+        (
+            "app.py",
+            r#"import unittest
+
+try:
+    from old import Group as _Group
+except ImportError:
+    _Group = None  # is:_Group
+
+try:
+    import winreg
+except ImportError:
+    winreg = None  # is:winreg
+
+@unittest.skipIf(_Group is None, "missing")  # use:_Group
+def use_group():
+    return _Group()  # use:_Group
+
+@unittest.skipUnless(winreg is not None, "windows only")  # use:winreg
+def use_winreg():
+    if winreg is None:  # use:winreg
+        return None
+    return winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, "k")  # use:winreg
+"#,
+        ),
+    ]);
+}

@@ -589,6 +589,8 @@ impl Search<'_> {
             let mut mixed_indices = Vec::new();
             let mut mixed_spots = Vec::new();
             let mut matched = vec![false; mentions.len()];
+            let can_narrow_by_type =
+                (self.asked.is_class || self.asked.is_function) && !self.asked.is_member();
             for (idx, (mention, led)) in mentions.iter().zip(&led_all).enumerate() {
                 let led = led.as_deref().unwrap_or_default();
                 let has_ours = led.iter().any(|target| self.is_ours(target));
@@ -596,7 +598,7 @@ impl Search<'_> {
                     continue;
                 }
                 let has_others = led.iter().any(|target| !self.is_ours(target));
-                if has_others {
+                if has_others && can_narrow_by_type {
                     mixed_indices.push(idx);
                     mixed_spots.push(mention.spot.clone());
                 } else {

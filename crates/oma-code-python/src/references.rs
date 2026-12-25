@@ -496,13 +496,17 @@ impl Search<'_> {
         self.find_inherited(ty, led.iter().flatten().flatten())?;
         let (mut unknown, mut requests, mut parameters) = (Vec::new(), Vec::new(), Vec::new());
         let (mut mixed, mut live_other) = (Vec::new(), Vec::new());
+        // Only classes and functions appear as targets of `textDocument/typeDefinition`; a variable's type is its
+        // value's class (e.g. `NoneType` for `winreg = None`), never the variable declaration itself.
+        let can_narrow_by_type =
+            (self.asked.is_class || self.asked.is_function) && !self.asked.is_member();
         for (mention, led) in named.into_iter().zip(led) {
             match led {
                 Err(message) => left.push(Left::new(mention, Why::Undecided, message)),
                 Ok(led) if led.is_empty() => unknown.push(mention),
                 Ok(led) if led.iter().any(|target| self.is_ours(target)) => {
                     let has_others = led.iter().any(|target| !self.is_ours(target));
-                    if has_others {
+                    if has_others && can_narrow_by_type {
                         mixed.push((mention, led));
                     } else {
                         let tokens = self.files.tokens(&mention.spot.path)?;
