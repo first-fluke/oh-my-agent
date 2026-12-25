@@ -69,8 +69,8 @@ jobs:
           cp -R crates/oma-code-dart/compare/traps/. "$TREE"
           for folder in . settings; do (cd "$TREE/$folder" && dart pub get) || true; done
           echo "OMA_CODE_DART=$(command -v dart)" >> "$GITHUB_ENV"
-          # The action stops at the archive that it has left there.
-          rm "$RUNNER_TEMP"/dartsdk-*.zip
+          # The action stops at the archive that it has left there, unless it took the SDK from its cache.
+          rm -f "$RUNNER_TEMP"/dartsdk-*.zip
 
       # The program that asks the analyzer needs a new version itself.
       - uses: dart-lang/setup-dart@v1

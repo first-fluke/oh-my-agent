@@ -1,5 +1,6 @@
-//! These need a Dart SDK: the one of the PATH, or the one that `OMA_CODE_DART` names.
+//! Most of these need a Dart SDK: the one of the PATH, or the one that `OMA_CODE_DART` names.
 
+use std::collections::BTreeSet;
 use std::time::SystemTime;
 
 use oma_code_core::testing::Project;
@@ -350,4 +351,237 @@ fn a_file_that_changes_meanwhile() {
         open,
         ["lib/b.dart Changed lib/b.dart changed while the question was answered"]
     );
+}
+
+/// The text of a file in which nothing is wrong.
+const FINE: &str = "int m = 1;\n";
+
+/// So many files in a folder that the server looks at it as a whole.
+fn fill(project: &Project, folder: &str) -> Vec<String> {
+    let paths = (0..MANY).map(|number| format!("{folder}/m{number}.dart"));
+    let paths: Vec<_> = paths.collect();
+    for path in &paths {
+        project.write(path, FINE);
+    }
+    paths
+}
+
+/// What is said about these texts when nothing is wrong in the others. It has to be the same without the others: then
+/// the server is asked about each file.
+fn say_in_both_ways(
+    project: &Project,
+    texts: &[(&str, Option<&str>)],
+    others: &[(&str, Option<&str>)],
+) -> (Vec<String>, Vec<String>) {
+    let (mut said, open) = show(ask(&project.context(), &[texts, others].concat()));
+    let about_others = said.split_off(texts.len());
+    assert!(about_others.iter().all(String::is_empty));
+    let few = show(ask(&project.context(), texts));
+    assert_eq!((&said, &open), (&few.0, &few.1));
+    few
+}
+
+/// Files of a large package and one outside of it, and what is wrong in them.
+const LARGE: [(&str, &str, &str); 10] = [
+    (
+        "app/lib/wrong.dart",
+        "import 'many/m0.dart';\n\nString wrong = m;\n",
+        "3:16-3:17 Error invalid_assignment",
+    ),
+    (
+        "app/lib/print.dart",
+        "// TODO: no problem.\nvoid main() => print('');\n",
+        "2:16-2:21 Info avoid_print",
+    ),
+    ("app/lib/left.g.dart", "int left = '';\n", "excluded"),
+    // Parts that only name their library, one before and one behind it.
+    (
+        "app/lib/a_part.dart",
+        "part of the.whole;\n\nint a = b;\nint c = '';\n",
+        "4:9-4:11 Error invalid_assignment",
+    ),
+    (
+        "app/lib/whole.dart",
+        "library the.whole;\n\npart 'a_part.dart';\npart 'z_part.dart';\n\nint b = 1;\n",
+        "",
+    ),
+    (
+        "app/lib/z_part.dart",
+        "part of the.whole;\n\nString z = b;\n",
+        "3:12-3:13 Error invalid_assignment",
+    ),
+    // This folder has options of its own.
+    (
+        "app/test/a_test.dart",
+        "void main() => print('');\n",
+        "1:22-1:24 Info prefer_double_quotes",
+    ),
+    // A package with packages of its own.
+    (
+        "app/inner/lib/a.dart",
+        "import 'package:inner/b.dart';\n\nint a = b;\n",
+        "3:9-3:10 Error invalid_assignment",
+    ),
+    ("app/inner/lib/b.dart", "String b = '';\n", ""),
+    (
+        "outside.dart",
+        "int outside = '';\n",
+        "1:15-1:17 Error invalid_assignment",
+    ),
+];
+
+fn large() -> (Project, Vec<String>) {
+    let options = "analyzer:\n  exclude: ['**.g.dart']\nlinter:\n  rules: [avoid_print]\n";
+    let project = Project::new(&[
+        ("app/pubspec.yaml", PUBSPEC),
+        ("app/analysis_options.yaml", options),
+        (
+            "app/test/analysis_options.yaml",
+            "linter:\n  rules: [prefer_double_quotes]\n",
+        ),
+        ("app/inner/pubspec.yaml", "name: inner\n"),
+    ]);
+    installed(&project, "app", &[("app", "../")]);
+    installed(&project, "app/inner", &[("inner", "../")]);
+    for (path, text, _) in LARGE {
+        project.write(path, text);
+    }
+    let others = fill(&project, "app/lib/many");
+    (project, others)
+}
+
+#[test]
+fn many_files() {
+    let (project, others) = large();
+    let others: Vec<_> = others.iter().map(|path| (path.as_str(), None)).collect();
+    let texts = LARGE.map(|(path, ..)| (path, None));
+    let expected = LARGE.map(|(.., expected)| expected);
+    let said = say_in_both_ways(&project, &texts, &others);
+    assert_eq!(said, all(&expected));
+    // Only those in `lib`: the options lie above their folder then.
+    let said = say_in_both_ways(&project, &texts[..6], &others);
+    assert_eq!(said, all(&expected[..6]));
+}
+
+/// The server is asked about each file of which it says nothing here, so this is what makes the answer quick.
+#[test]
+fn what_the_server_says_about_a_folder() {
+    let (project, others) = large();
+    let context = project.context();
+    let sdk = Sdk::of(&context).unwrap();
+    let arena = Arena::default();
+    let world = World::new(&arena, &context, None, None);
+    let mut analyzer = Analyzer::start(&context, &sdk).unwrap();
+    let mut about = |folder: &str| {
+        let folder = format!("{}/{folder}", world.root());
+        let said = analyzer.check_folder(&folder).unwrap();
+        let said = said.keys().filter(|path| path.ends_with(".dart"));
+        let said = said.map(|path| world.own(path).unwrap().to_owned());
+        said.collect::<BTreeSet<_>>()
+    };
+    let is_said = |path: &str| path.starts_with("app/") && !path.ends_with(".g.dart");
+    let paths = LARGE.iter().map(|(path, ..)| (*path).to_owned());
+    let expected = paths.filter(|path| is_said(path)).chain(others);
+    let expected = expected.collect::<BTreeSet<_>>();
+    if sdk.number() >= (3, 12) {
+        assert_eq!(about("app"), expected);
+        assert_eq!(about("app/inner").len(), 2);
+        assert_eq!(about("app"), expected);
+    }
+}
+
+/// First all files as they are on the disk, then all with other texts.
+#[test]
+fn other_texts_of_many_files() {
+    let uses = "import '../a.dart';\n\nint b = a;\n";
+    let project = package(&[("lib/a.dart", "int a = 1;\n"), ("lib/many/b.dart", uses)]);
+    let others = fill(&project, "lib/many");
+    let others = others.iter().map(String::as_str);
+    let others: Vec<_> = others
+        .flat_map(|path| [(path, None), (path, Some(FINE))])
+        .collect();
+    let texts = [
+        ("lib/a.dart", None),
+        ("lib/many/b.dart", None),
+        ("lib/a.dart", Some("String a = '';\n")),
+        ("lib/many/b.dart", Some(uses)),
+        // New files, in a folder that is there and in one that is not.
+        ("lib/many/new.dart", Some(uses)),
+        ("lib/new/new.dart", Some(uses)),
+    ];
+    let wrong = "3:9-3:10 Error invalid_assignment";
+    let said = say_in_both_ways(&project, &texts, &others);
+    assert_eq!(said, all(&["", "", "", wrong, wrong, wrong]));
+}
+
+/// An older server does not see that its cache is out of date for a file when another file of the same library changes.
+#[test]
+fn a_part_that_changes() {
+    let project = package(&[("lib/a.dart", "import 'dart:math';\n\npart 'part.dart';\n")]);
+    let mut files = fill(&project, "lib/many");
+    files.push("lib/a.dart".to_owned());
+    let files: Vec<_> = files.iter().map(String::as_str).collect();
+    let used = ("max(1, 2)", "");
+    let unused = ("2", "1:8-1:19 Warning unused_import");
+    for (value, expected) in [used, unused, used, unused] {
+        let part = format!("part of 'a.dart';\n\nint part() => {value};\n");
+        project.write("lib/part.dart", &part);
+        assert_eq!(say(&project, &files).0[MANY], expected);
+    }
+}
+
+/// At which folders the server would look as a whole when it is asked about these files.
+fn wholes_for(dart: (u32, u32), project: &Project, asked: &[&[String]]) -> Vec<String> {
+    let context = project.context();
+    let arena = Arena::default();
+    let world = World::new(&arena, &context, None, None);
+    let mut settings = Settings::new(&world, dart);
+    let mut files = BTreeMap::<Setup, Files>::new();
+    for path in asked.concat() {
+        let file = world.own_file(&ProjectPath::new(&path).unwrap());
+        let folder = settings.folder(paths::folder(file.path));
+        let setup = [folder.config, folder.options].map(|file| Some(file?.path));
+        files.entry(setup).or_default().push((0, file));
+    }
+    let wholes = wholes(&world, &mut settings, &files);
+    let wholes = wholes.iter().map(|folder| world.own(folder));
+    wholes
+        .map(|folder| folder.unwrap_or(".").to_owned())
+        .collect()
+}
+
+#[test]
+fn which_folders_are_looked_at_as_a_whole() {
+    let project = package(&[
+        ("analysis_options.yaml", "analyzer:\n  exclude: [gen/**]\n"),
+        ("inner/pubspec.yaml", "name: inner\n"),
+    ]);
+    installed(&project, "inner", &[("inner", "../")]);
+    // Those in `gen` are left out and do not count.
+    let [lib, test, inner, _] =
+        ["lib", "test", "inner", "gen"].map(|folder| fill(&project, folder));
+    let new = |folder: &str| {
+        let paths = (0..MANY).map(|number| format!("{folder}/n{number}.dart"));
+        paths.collect::<Vec<_>>()
+    };
+    let cases: [(&[&[String]], &[&str]); 10] = [
+        // The other package lies in the folder of this one.
+        (&[&lib, &test, &inner], &["."]),
+        (&[&lib, &test], &["."]),
+        (&[&lib], &["lib"]),
+        (&[&inner], &["inner"]),
+        (&[&lib, &inner], &["lib", "inner"]),
+        // Too few of them.
+        (&[&lib[1..]], &[]),
+        // A half of what lies there, and a third.
+        (&[&lib[25..], &test[25..]], &["."]),
+        (&[&lib[50..], &test[50..]], &[]),
+        // Files that are only in the question.
+        (&[&new("lib")], &["lib"]),
+        (&[&new("new")], &[]),
+    ];
+    for (asked, expected) in cases {
+        assert_eq!(wholes_for((3, 12), &project, asked), expected);
+    }
+    assert!(wholes_for((3, 11), &project, &[&lib]).is_empty());
 }

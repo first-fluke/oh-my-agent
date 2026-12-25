@@ -51,6 +51,20 @@ pub fn folder(path: &str) -> &str {
     path.rsplit_once('/').map_or("", |(folder, _)| folder)
 }
 
+/// Does a path lie in this folder, or is it the folder itself?
+pub fn is_within(path: &str, folder: &str) -> bool {
+    let rest = path.strip_prefix(folder);
+    rest.is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
+}
+
+/// The deepest folder that holds both of these.
+pub fn common<'p>(one: &'p str, other: &str) -> &'p str {
+    let above = |path: &&'p str| (!path.is_empty()).then(|| folder(path));
+    let mut folders = std::iter::successors(Some(one), above);
+    let common = folders.find(|folder| is_within(other, folder));
+    common.unwrap_or_default()
+}
+
 /// Without `.`, `..` and slashes that say nothing. The drive of Windows gets its usual large letter.
 fn normal(path: &str) -> String {
     let (mut out, rest) = if has_drive(path) {
@@ -135,5 +149,14 @@ mod tests {
         assert_eq!(join("//server/x", "../y"), "//server/y");
         assert_eq!(folder("/a/b.dart"), "/a");
         assert_eq!(folder("/a"), "");
+    }
+
+    #[test]
+    fn folders_that_hold_others() {
+        assert_eq!(common("/a/b/c", "/a/b/d/e"), "/a/b");
+        assert_eq!(common("/a/b", "/a/b/c"), "/a/b");
+        assert_eq!(common("/a/b/c", "/a/b"), "/a/b");
+        assert_eq!(common("/a/bc", "/a/b"), "/a");
+        assert_eq!(common("/a", "/b"), "");
     }
 }

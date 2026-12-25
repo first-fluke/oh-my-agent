@@ -22,7 +22,7 @@ use crate::yaml::{self, Node};
 pub struct Settings<'w, 'a> {
     world: &'w World<'a>,
     /// The version of Dart, like 3 and 14.
-    dart: (u32, u32),
+    pub dart: (u32, u32),
     folders: FxHashMap<&'a str, Rc<Folder<'a>>>,
     /// By the numbers of the file and of the package configuration, which leads to the options that it includes.
     options: FxHashMap<(u32, Option<u32>), Rc<Options<'a>>>,
