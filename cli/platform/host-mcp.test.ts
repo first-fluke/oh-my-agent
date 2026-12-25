@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import {
   existsSync,
   lstatSync,
@@ -41,6 +42,8 @@ function write(path: string, value: unknown): void {
 }
 const template = (mcpServers: Record<string, unknown>) =>
   write(join(root, ".agents", "mcp.json"), { mcpServers });
+const hashOf = (entry: unknown): string =>
+  createHash("sha256").update(JSON.stringify(entry)).digest("hex");
 
 function targetOf(vendor: string): BrowserMcpTarget {
   const target = browserMcpTargets(root, [vendor], { home }).find(
@@ -231,8 +234,8 @@ describe("a server that leaves .agents/mcp.json", () => {
     });
     // The code server and the browser servers are not in the ledger.
     expect(ledger()).toEqual({
-      ".mcp.json": { own: { type: "http", url: own.url } },
-      ".agents/mcp_config.json": { own: { serverUrl: own.url } },
+      ".mcp.json": { own: hashOf({ url: own.url, type: "http" }) },
+      ".agents/mcp_config.json": { own: hashOf({ serverUrl: own.url }) },
     });
   });
 
@@ -249,9 +252,38 @@ describe("a server that leaves .agents/mcp.json", () => {
     ]);
     expect(servers(claude)).toMatchObject({ canva: changed });
     expect(ledger()).toEqual({
-      ".mcp.json": { own: { type: "http", url: own.url } },
-      ".agents/mcp_config.json": { own: { serverUrl: own.url } },
+      ".mcp.json": { own: hashOf({ url: own.url, type: "http" }) },
+      ".agents/mcp_config.json": { own: hashOf({ serverUrl: own.url }) },
     });
+  });
+
+  it("stays in the hosts when .agents/mcp.json is gone", () => {
+    template({ canva, own });
+    seedHostMcp(root, ["claude"], { home });
+    const claude = targetOf("claude");
+    const before = servers(claude);
+    const saved = ledger();
+    rmSync(join(root, ".agents", "mcp.json"));
+
+    expect(seedHostMcp(root, ["claude"], { home })).toEqual([]);
+    expect(servers(claude)).toEqual(before);
+    expect(ledger()).toEqual(saved);
+  });
+
+  it("stays in the hosts when .agents/mcp.json is broken", () => {
+    template({ canva, own });
+    seedHostMcp(root, ["claude"], { home });
+    const claude = targetOf("claude");
+    const before = servers(claude);
+    const saved = ledger();
+    writeFileSync(
+      join(root, ".agents", "mcp.json"),
+      '{"mcpServers": {"canva": , "own": }}',
+    );
+
+    expect(seedHostMcp(root, ["claude"], { home })).toEqual([]);
+    expect(servers(claude)).toEqual(before);
+    expect(ledger()).toEqual(saved);
   });
 
   it("is left alone in a host file that the ledger does not name", () => {
