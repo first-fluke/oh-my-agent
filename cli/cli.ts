@@ -22,6 +22,9 @@ async function registerFullCli(): Promise<void> {
   program
     .command("describe [command-path]")
     .description("Describe CLI commands as JSON for runtime introspection")
+    // Accepted like on every other command that prints JSON. It changes
+    // nothing, because the answer is always JSON.
+    .option("--json", "Output as JSON (the answer is always JSON)")
     .action(
       runAction(
         (commandPath) => {

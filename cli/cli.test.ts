@@ -8,6 +8,8 @@
  * to prevent "context already set" leakage across test cases.
  */
 
+import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
 import { Command } from "commander";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -59,6 +61,19 @@ function buildTestProgram() {
 }
 
 // ── Tests ─────────────────────────────────────────────────────────────────────
+
+describe("oma describe", () => {
+  it("accepts --json and still prints JSON", () => {
+    const result = spawnSync("bun", ["cli.ts", "describe", "--json"], {
+      cwd: fileURLToPath(new URL(".", import.meta.url)),
+      encoding: "utf8",
+      maxBuffer: 64 * 1024 * 1024,
+    });
+
+    expect(result.status).toBe(0);
+    expect(() => JSON.parse(result.stdout)).not.toThrow();
+  }, 60_000);
+});
 
 describe("cli preAction hook — --global flag wiring", () => {
   beforeEach(() => {

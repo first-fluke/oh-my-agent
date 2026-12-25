@@ -1725,7 +1725,7 @@ oma describe [command-path]
 |:---------|:---------|:-----------|
 | `command-path` | No | The command to describe. If omitted, describes the root program. |
 
-**What it does:** Outputs a JSON object with the command's name, description, arguments, options, and subcommands. Used by AI agents to understand available CLI capabilities. Paths use spaces, for example `skill eval`; colon and other removed spellings return `Unknown command`.
+**What it does:** Outputs a JSON object with the command's name, description, arguments, options, and subcommands. Used by AI agents to understand available CLI capabilities. Paths use spaces, for example `skill eval`; colon and other removed spellings return `Unknown command`. `--json` is accepted and changes nothing, because the answer is always JSON.
 
 **Examples:**
 ```bash
