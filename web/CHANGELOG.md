@@ -1,5 +1,16 @@
 # Changelog
 
+## [20.0.0](https://github.com/first-fluke/oh-my-agent/compare/web-v19.6.3...web-v20.0.0) (2026-12-25)
+
+
+### ⚠ BREAKING CHANGES
+
+* **code:** Questions about symbols work in TypeScript, JavaScript, Python and Dart. In other languages agents search the text. To keep Serena, add it to your agent yourself, under another name than `serena`. The commands `oma serena setup` and `oma serena reaper` are gone.
+
+### Features
+
+* **code:** replace Serena with OMA's own oma-code ([8a7c75b](https://github.com/first-fluke/oh-my-agent/commit/8a7c75b604365562faf37ba68172c648cc3fdcc7))
+
 ## [19.6.3](https://github.com/first-fluke/oh-my-agent/compare/web-v19.6.2...web-v19.6.3) (2026-12-25)
 
 
