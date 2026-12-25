@@ -3,7 +3,7 @@
 # Claude Code marketplace (`/plugin install oma@oh-my-agent`).
 #
 # Strategy: delegate to the OFFICIAL installer (cli/install.sh) for runtime
-# provisioning (bun + uv + serena + platform detection), then run the project
+# provisioning (bun + uv + platform detection), then run the project
 # wiring non-interactively. The official installer ends in an interactive
 # `bunx oh-my-agent@latest < /dev/tty` step that cannot run inside a no-TTY
 # hook, so we invoke it with OMA_INSTALL_NO_RUN=1 (deps only) and do the

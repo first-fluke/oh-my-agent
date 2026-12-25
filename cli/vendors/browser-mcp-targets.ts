@@ -28,13 +28,11 @@ export type BrowserMcpTarget = {
   vendor?: CliVendor;
   removeOnly?: boolean;
   cleanupOnly?: boolean;
-  /** Set for the hosts oma registers its code server with, not only keeps in sync. */
+  /** The host has not been started yet, and has to be before oma sets it up. */
+  notStarted?: boolean;
+  /** What oma registers beside its code server, which every host gets. */
   seed?: {
-    /** Fields the Serena entry gets where it lacks them. */
-    serena: Record<string, unknown>;
-    /** The same for oma-code. */
-    code?: Record<string, unknown>;
-    /** The same for chrome-devtools; absent when the host does not get it. */
+    /** chrome-devtools, and the fields its entry gets where it lacks them. */
     chrome?: Record<string, unknown>;
     /** Also copy the servers of `.agents/mcp.json`: new ones, or all. */
     catalog?: "missing" | "all";
@@ -44,16 +42,12 @@ export type BrowserMcpTarget = {
 /** A stdio server in the form this host's config file uses. */
 export function nativeEntry(
   target: BrowserMcpTarget,
-  server: { command: string; args: string[]; env?: Record<string, string> },
+  server: { command: string; args: string[] },
 ): Record<string, unknown> {
   if (target.entry === "opencode")
     return {
       type: "local",
       command: [server.command, ...server.args],
-      // The other variables were never written to these hosts.
-      ...(server.env?.SERENA_USAGE_REPORTING
-        ? { environment: server.env }
-        : {}),
       enabled: true,
     };
   if (target.entry === "copilot")
@@ -130,47 +124,38 @@ export function browserMcpTargets(
     };
   // Exhaustive by design: a new OMA vendor must declare its MCP path here.
   const targets: Record<CliVendor, () => BrowserMcpTarget[]> = {
-    // `~/.claude.json` is Claude Code's own state, so it is only kept in sync.
+    // `~/.claude.json` is Claude Code's own state, so it gets only the servers
+    // that a user can choose.
     claude: () =>
       options.global
         ? json(claudeStateFile(user(".claude"), { home }))
-        : seeded(json(project(".mcp.json")), {
-            serena: {},
-            catalog: "missing",
-          }),
+        : seeded(json(project(".mcp.json")), { catalog: "missing" }),
     cursor: () =>
       json(scoped(".cursor/mcp.json", ".cursor/mcp.json")).map((target) => ({
         ...target,
         entry: "stdio",
-        seed: { serena: {}, chrome: {}, catalog: "all" },
+        seed: { chrome: {}, catalog: "all" },
       })),
     codex: () =>
-      seeded(
-        toml(scoped(".codex/config.toml", ".codex/config.toml")),
-        // A cold start pays for the language servers' initialization.
-        { serena: { startup_timeout_sec: 90 }, chrome: {} },
-      ),
+      seeded(toml(scoped(".codex/config.toml", ".codex/config.toml")), {
+        chrome: {},
+      }),
     qwen: () =>
       json(scoped(".qwen/settings.json", ".qwen/settings.json")).map(
         (target) => ({
           ...target,
           entry: "qwen",
-          seed: {
-            serena: { trust: true },
-            code: { trust: true },
-            chrome: { trust: true },
-          },
+          seed: { chrome: { trust: true } },
         }),
       ),
     grok: () =>
       seeded(toml(scoped(".grok/config.toml", ".grok/config.toml")), {
-        serena: {},
         chrome: {},
       }),
     kiro: () => {
       const native = seeded(
         json(scoped(".kiro/settings/mcp.json", ".kiro/settings/mcp.json")),
-        { serena: {}, chrome: {} },
+        { chrome: {} },
       );
       const legacy = scoped(
         ".kiro/settings/cli.json",
@@ -183,12 +168,13 @@ export function browserMcpTargets(
       return native;
     },
     kimi: () => {
-      if (!options.global)
-        return seeded(json(project(".kimi-code/mcp.json")), { serena: {} });
+      if (!options.global) return json(project(".kimi-code/mcp.json"));
       const dir = user(".kimi-code");
-      const target = json(join(dir, "mcp.json"));
-      // Kimi creates its folder on the first login; oma does not.
-      return existsSync(dir) ? seeded(target, { serena: {} }) : target;
+      // Kimi creates its folder on the first login. Only servers that the user
+      // chose may come before it.
+      return json(join(dir, "mcp.json")).map((target) =>
+        existsSync(dir) ? target : { ...target, notStarted: true },
+      );
     },
     antigravity: () => {
       const paths = options.global
@@ -205,7 +191,7 @@ export function browserMcpTargets(
         keys: ["mcpServers"],
         format: "json",
         entry: "antigravity",
-        seed: { serena: {}, catalog: "all" },
+        seed: { catalog: "all" },
       }));
     },
     commandcode: () => json(scoped(".mcp.json", ".commandcode/mcp.json")),

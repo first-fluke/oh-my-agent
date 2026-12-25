@@ -40,9 +40,7 @@ describe("hook config inheritance", () => {
         semantic_memory: "none",
       },
     });
-    expect(detectCodeIntelligenceProvider(project, resolved.config)).toBe(
-      "gortex",
-    );
+    expect(detectCodeIntelligenceProvider(resolved.config)).toBe("gortex");
     expect(detectCodeIntelligenceGuardMode(resolved.config)).toBe("off");
     expect(resolved.config?.refactor_guard).toBeUndefined();
     expect(resolved.config?.language).toBeUndefined();
@@ -57,7 +55,7 @@ describe("hook config inheritance", () => {
     mkdirSync(definitions);
     writeFileSync(
       join(definitions, "oma-config.yaml"),
-      "providers:\n  code_intelligence: serena\nrefactor_guard:\n  enabled: false\n",
+      "providers:\n  code_intelligence: oma-code\nrefactor_guard:\n  enabled: false\n",
     );
     writeFileSync(
       join(definitions, "oma-config.local.yaml"),
@@ -65,9 +63,7 @@ describe("hook config inheritance", () => {
     );
     const resolved = resolveHookConfig(project);
     expect(resolved.memory).toBe("none");
-    expect(detectCodeIntelligenceProvider(project, resolved.config)).toBe(
-      "serena",
-    );
+    expect(detectCodeIntelligenceProvider(resolved.config)).toBe("oma-code");
     expect(detectCodeIntelligenceGuardMode(resolved.config)).toBe("block");
     expect(resolved.config?.refactor_guard).toEqual({ enabled: false });
   });
@@ -76,7 +72,7 @@ describe("hook config inheritance", () => {
     mkdirSync(join(root, ".agents"));
     writeFileSync(
       join(root, ".agents", "oma-config.yaml"),
-      "providers:\n  code_intelligence: serena\n  semantic_memory: honcho\n",
+      "providers:\n  code_intelligence: oma-code\n  semantic_memory: honcho\n",
     );
     writeFileSync(
       join(globalDefinitions, "oma-config.yaml"),
@@ -110,7 +106,7 @@ describe("hook config inheritance", () => {
   it("retains global diagnostic opt-outs alongside the global provider", () => {
     writeFileSync(
       join(globalDefinitions, "oma-config.yaml"),
-      "providers:\n  code_intelligence: serena\ndiagnostic_feedback:\n  enabled: false\n",
+      "providers:\n  code_intelligence: oma-code\ndiagnostic_feedback:\n  enabled: false\n",
     );
     expect(resolveHookConfig(project).config?.diagnostic_feedback).toEqual({
       enabled: false,

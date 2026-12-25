@@ -10,10 +10,9 @@
  *   - `--with-new-skills` for `oma update`: `all` grows with the release, the
  *     role bundles stay curated.
  *
- * Serena's MCP transport (`serena.mode`, bridge by default) is *not* an
- * install-time prompt, so it is intentionally absent: a preset must not add an
- * axis no prompt or flag can override. The same applies to vendor targets and
- * `model_preset`, which are prompt-first choices outside the skill bundle.
+ * Vendor targets and `model_preset` are prompt-first choices outside the skill
+ * bundle, so they are intentionally absent: a preset must not add an axis no
+ * prompt or flag can override.
  *
  * Membership is derived from each SKILL.md description; see the README table.
  * `all` is exactly the default install (`PRESETS.all`).
@@ -49,8 +48,7 @@ export interface InstallPreset {
 
 export const INSTALL_PRESETS: Record<InstallPresetName, InstallPreset> = {
   all: {
-    description:
-      "Everything — all skills, Serena, and today's default browser prompt",
+    description: "Everything — all skills and today's default browser prompt",
     skills: ALL_SKILLS,
     devToolsBrowsers: "default",
   },

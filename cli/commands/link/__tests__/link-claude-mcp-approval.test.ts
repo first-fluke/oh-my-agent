@@ -13,9 +13,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
  * Regression: Esc on Claude Code's "new MCP servers found in this project"
- * dialog writes every pending `.mcp.json` server — serena included — into
- * `.claude/settings.local.json` `disabledMcpjsonServers`, and the
- * code-intelligence guard then denies native search with Serena gone. link
+ * dialog writes every pending `.mcp.json` server — the code server included —
+ * into `.claude/settings.local.json` `disabledMcpjsonServers`, and the
+ * code-intelligence guard then denies native search with that server gone. link
  * (and so install/update) re-approves only the configured provider.
  * HOME-scoped writers are stubbed so the test never touches the real HOME.
  */
@@ -73,10 +73,10 @@ describe("link re-approves the code-intelligence server for Claude Code", () => 
     writeFileSync(localSettings, JSON.stringify(value, null, 2));
   }
 
-  it("moves only serena from the rejected list to the approved list", () => {
+  it("moves only oma-code from the rejected list to the approved list", () => {
     writeLocal({
       permissions: { allow: ["Bash(ls)"] },
-      disabledMcpjsonServers: ["context7", "serena"],
+      disabledMcpjsonServers: ["context7", "oma-code"],
     });
 
     link({ quiet: true });
@@ -84,7 +84,7 @@ describe("link re-approves the code-intelligence server for Claude Code", () => 
     expect(JSON.parse(readFileSync(localSettings, "utf-8"))).toEqual({
       permissions: { allow: ["Bash(ls)"] },
       disabledMcpjsonServers: ["context7"],
-      enabledMcpjsonServers: ["serena"],
+      enabledMcpjsonServers: ["oma-code"],
     });
   });
 
@@ -97,7 +97,7 @@ describe("link re-approves the code-intelligence server for Claude Code", () => 
   it("leaves an unparseable settings.local.json byte-identical", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     mkdirSync(join(root, ".claude"), { recursive: true });
-    const broken = '{ "disabledMcpjsonServers": ["serena"]';
+    const broken = '{ "disabledMcpjsonServers": ["oma-code"]';
     writeFileSync(localSettings, broken);
 
     link({ quiet: true });

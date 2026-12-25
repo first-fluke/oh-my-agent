@@ -21,6 +21,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Command } from "commander";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { placeOmaCode } from "./fake-oma-code.js";
 
 const { runHookDispatch } = await import("../commands/hook/dispatch.js");
 const { registerGoal } = await import("../commands/goal/command.js");
@@ -60,6 +61,7 @@ const grep = (cwd: string) =>
 beforeEach(() => {
   root = realpathSync(mkdtempSync(join(tmpdir(), "oma-hook-root-")));
   vi.stubEnv("OMA_HOME", join(root, "global-home"));
+  placeOmaCode(join(root, "global-home"));
   vi.stubEnv("OMA_STATE_HOME", join(root, "state-home"));
   vi.stubEnv("OMA_NO_AGENTMEMORY", "1");
   vi.stubEnv("CLAUDE_PROJECT_DIR", "");
@@ -167,13 +169,13 @@ describe("dispatcher config reaches the handlers", () => {
 
     write(
       join(project, ".agents", "oma-config.local.yaml"),
-      "providers:\n  code_intelligence: serena\n",
+      "providers:\n  code_intelligence: oma-code\n",
     );
     expect((await grep(project)).output).toContain("code-intelligence-guard");
 
     write(
       join(project, ".agents", "oma-config.local.yaml"),
-      "providers:\n  code_intelligence: serena\n  code_intelligence_guard: off\n",
+      "providers:\n  code_intelligence: oma-code\n  code_intelligence_guard: off\n",
     );
     expect((await grep(project)).output).toBe("");
   });
@@ -182,7 +184,7 @@ describe("dispatcher config reaches the handlers", () => {
     const home = join(root, "home");
     write(
       join(home, ".agents", "oma-config.yaml"),
-      "providers:\n  code_intelligence: serena\n",
+      "providers:\n  code_intelligence: oma-code\n",
     );
     const repo = join(home, "work", "repo");
     mkdirSync(join(repo, ".git"), { recursive: true });

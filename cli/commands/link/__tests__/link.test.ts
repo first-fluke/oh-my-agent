@@ -41,7 +41,7 @@ vi.mock("../../../platform/rules.js", () => ({
   ),
 }));
 
-// Covered by vendors/host-settings.test.ts and platform/host-mcp.test.ts.
+// Covered by vendors/host-settings.test.ts and by platform/{host,provider}-mcp.test.ts.
 vi.mock("../../../vendors/host-settings.js", () => ({
   syncHostSettings: vi.fn(() => []),
 }));
@@ -50,6 +50,9 @@ vi.mock("../../../platform/host-mcp.js", () => ({
 }));
 vi.mock("../../../vendors/remote-mcp.js", () => ({
   syncRemoteMcp: vi.fn(() => ({ written: [], notes: [] })),
+}));
+vi.mock("../../../platform/provider-mcp.js", () => ({
+  syncProviderMcp: vi.fn(() => []),
 }));
 
 vi.mock("../../../platform/pi-extension-composer.js", () => ({

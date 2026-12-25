@@ -14,16 +14,12 @@ import {
   detectNativeSearchCommand,
   run,
 } from "../../.agents/hooks/core/code-intelligence-guard.ts";
-import {
-  clearCodeIntelligenceUnavailable,
-  recordCodeIntelligenceUnavailable,
-  UNAVAILABLE_TTL_MS,
-} from "../../.agents/hooks/core/code-intelligence-unavailable.ts";
 import { resolveHookConfig } from "../commands/hook/hook-config.js";
 import { placeOmaCode } from "./fake-oma-code.js";
 
 let projectDir: string;
 let externalDir: string;
+let omaHome: string;
 
 function writeConfig(yaml: string, file = "oma-config.yaml"): void {
   mkdirSync(join(projectDir, ".agents"), { recursive: true });
@@ -48,7 +44,9 @@ function runShell(command: string, toolName = "Bash") {
 beforeEach(() => {
   projectDir = mkdtempSync(join(tmpdir(), "oma-ci-guard-"));
   externalDir = mkdtempSync(join(tmpdir(), "oma-ci-external-"));
-  vi.stubEnv("OMA_HOME", join(externalDir, "oma-home"));
+  omaHome = join(externalDir, "oma-home");
+  vi.stubEnv("OMA_HOME", omaHome);
+  placeOmaCode(omaHome);
 });
 
 afterEach(() => {
@@ -122,31 +120,43 @@ describe("detectNativeSearchCommand — shell command classification", () => {
   });
 });
 
-describe("code-intelligence-guard run() — serena configured", () => {
+describe("code-intelligence-guard run() — oma-code configured", () => {
   beforeEach(() => {
-    writeConfig("providers:\n  code_intelligence: serena\n");
+    writeConfig("providers:\n  code_intelligence: oma-code\n");
   });
 
-  it("denies the native Grep tool and points at Serena REPL searches", async () => {
-    const result = await runTool("Grep", { pattern: "foo" });
+  it.each([
+    [
+      "Grep",
+      () => runTool("Grep", { pattern: "foo" }),
+      ["`code_search`", "`code_symbols`"],
+    ],
+    ["Glob", () => runTool("Glob", { pattern: "**/*.ts" }), ["`code_files`"]],
+    [
+      "a shell search",
+      () => runShell("rg foo cli"),
+      ["`code_search`", "`code_files`"],
+    ],
+  ])("denies %s and names what replaces it", async (_kind, search, tools) => {
+    const result = await search();
     expect(result?.type).toBe("block");
-    const reason = (result as { reason: string }).reason;
-    expect(reason).toContain("`serena_repl`");
-    expect(reason).toContain("`s.fs.search_for_pattern`");
-    expect(reason).toContain("`s.lsp.find_symbol`");
-    expect(reason).toContain("Serena");
-    expect(reason).toContain("ignored paths");
-    expect(reason).toContain("outside this project");
-    expect(reason).toContain("git ls-files");
-    expect(reason).toContain("grep -n");
+    const { reason } = result as { reason: string };
+    for (const part of [
+      ...tools,
+      "oma-code",
+      "ignored paths",
+      "outside this project",
+      "that search is fine",
+      "git ls-files",
+      "grep -n",
+    ])
+      expect(reason).toContain(part);
   });
 
-  it("denies the native Glob tool and points at Serena REPL file lookup", async () => {
-    const result = await runTool("Glob", { pattern: "**/*.ts" });
-    expect(result?.type).toBe("block");
-    const reason = (result as { reason: string }).reason;
-    expect(reason).toContain("`serena_repl`");
-    expect(reason).toContain("`s.fs.find_file`");
+  it("lets native search pass while the program is not installed", async () => {
+    rmSync(omaHome, { recursive: true });
+    expect(await runTool("Grep", { pattern: "foo" })).toBeNull();
+    expect(await runShell("rg foo cli")).toBeNull();
   });
 
   it("denies antigravity run_command recursive search via CommandLine", async () => {
@@ -163,11 +173,7 @@ describe("code-intelligence-guard run() — serena configured", () => {
     for (const tool of ["Bash", "run_shell_command", "Shell", "execute_bash"]) {
       const result = await runShell("rg foo cli", tool);
       expect(result?.type, tool).toBe("block");
-      const reason = (result as { reason: string }).reason;
-      expect(reason).toContain("`rg`");
-      expect(reason).toContain("`serena_repl`");
-      expect(reason).toContain("`s.fs.search_for_pattern`");
-      expect(reason).toContain("`s.fs.find_file`");
+      expect((result as { reason: string }).reason).toContain("`rg`");
     }
   });
 
@@ -226,7 +232,7 @@ describe("code-intelligence-guard run() — serena configured", () => {
   it("ignores tools outside the search / shell set", async () => {
     expect(await runTool("Read", { file_path: "/x" })).toBeNull();
     expect(await runTool("Edit", { file_path: "/x" })).toBeNull();
-    expect(await runTool("mcp__serena__serena_repl", {})).toBeNull();
+    expect(await runTool("mcp__oma-code__code_search", {})).toBeNull();
   });
 
   it("ignores non pre_tool events", async () => {
@@ -243,41 +249,16 @@ describe("code-intelligence-guard run() — serena configured", () => {
   });
 });
 
-describe("code-intelligence-guard run() — oma-code configured", () => {
-  beforeEach(() => {
-    writeConfig("providers:\n  code_intelligence: oma-code\n");
-  });
-
-  it.each([
-    ["Grep", () => runTool("Grep", { pattern: "foo" }), "`code_search`"],
-    ["Glob", () => runTool("Glob", { pattern: "**/*.ts" }), "`code_files`"],
-    ["a shell search", () => runShell("rg foo cli"), "`code_search`"],
-  ])("names the tool that replaces %s", async (_kind, search, tool) => {
-    placeOmaCode(join(externalDir, "oma-home"));
-    const result = await search();
-    expect(result?.type).toBe("block");
-    const { reason } = result as { reason: string };
-    expect(reason).toContain(tool);
-    expect(reason).toContain("oma-code");
-    expect(reason).not.toContain("Serena");
-  });
-
-  it("lets native search pass while the program is not installed", async () => {
-    expect(await runTool("Grep", { pattern: "foo" })).toBeNull();
-    expect(await runShell("rg foo cli")).toBeNull();
-  });
-});
-
 describe("code-intelligence-guard run() — gating", () => {
   it("fails open when no provider is configured", async () => {
     expect(await runTool("Grep", { pattern: "foo" })).toBeNull();
     expect(await runShell("rg foo")).toBeNull();
   });
 
-  it("detects serena via .serena/project.yml", async () => {
-    mkdirSync(join(projectDir, ".serena"), { recursive: true });
-    writeFileSync(join(projectDir, ".serena", "project.yml"), "name: t\n");
-    expect((await runTool("Grep", { pattern: "foo" }))?.type).toBe("block");
+  it("takes a saved serena for the provider that replaced it", async () => {
+    writeConfig("providers:\n  code_intelligence: serena\n");
+    const result = await runTool("Grep", { pattern: "foo" });
+    expect((result as { reason: string }).reason).toContain("`code_search`");
   });
 
   it("names Gortex when it is the provider", async () => {
@@ -289,14 +270,14 @@ describe("code-intelligence-guard run() — gating", () => {
 
   it("is disabled by providers.code_intelligence_guard: off", async () => {
     writeConfig(
-      "providers:\n  code_intelligence: serena\n  code_intelligence_guard: off\n",
+      "providers:\n  code_intelligence: oma-code\n  code_intelligence_guard: off\n",
     );
     expect(await runTool("Grep", { pattern: "foo" })).toBeNull();
     expect(await runShell("rg foo")).toBeNull();
   });
 
   it("lets oma-config.local.yaml turn the guard off", async () => {
-    writeConfig("providers:\n  code_intelligence: serena\n");
+    writeConfig("providers:\n  code_intelligence: oma-code\n");
     writeConfig(
       "providers:\n  code_intelligence_guard: off\n",
       "oma-config.local.yaml",
@@ -304,31 +285,8 @@ describe("code-intelligence-guard run() — gating", () => {
     expect(await runTool("Grep", { pattern: "foo" })).toBeNull();
   });
 
-  it("fails open when provider unavailability marker is active and re-enables after clear or TTL", async () => {
-    writeConfig("providers:\n  code_intelligence: serena\n");
-
-    recordCodeIntelligenceUnavailable(projectDir, "gortex", "other provider");
-    expect((await runTool("Grep", { pattern: "foo" }))?.type).toBe("block");
-
-    recordCodeIntelligenceUnavailable(projectDir, "serena", "daemon crashed");
-    expect(await runTool("Grep", { pattern: "foo" })).toBeNull();
-    expect(await runTool("Glob", { pattern: "**/*.ts" })).toBeNull();
-    expect(await runShell("rg foo cli")).toBeNull();
-
-    clearCodeIntelligenceUnavailable(projectDir, "serena");
-    expect((await runTool("Grep", { pattern: "foo" }))?.type).toBe("block");
-
-    recordCodeIntelligenceUnavailable(
-      projectDir,
-      "serena",
-      "stale failure",
-      Date.now() - UNAVAILABLE_TTL_MS - 1_000,
-    );
-    expect((await runTool("Grep", { pattern: "foo" }))?.type).toBe("block");
-  });
-
   it("fails open when OMA_CODE_INTELLIGENCE_UNAVAILABLE=1 is set", async () => {
-    writeConfig("providers:\n  code_intelligence: serena\n");
+    writeConfig("providers:\n  code_intelligence: oma-code\n");
     vi.stubEnv("OMA_CODE_INTELLIGENCE_UNAVAILABLE", "1");
     expect(await runTool("Grep", { pattern: "foo" })).toBeNull();
     expect(await runShell("rg foo cli")).toBeNull();
@@ -337,21 +295,18 @@ describe("code-intelligence-guard run() — gating", () => {
 
 describe("code-intelligence-guard run() — excluded search scope", () => {
   beforeEach(() => {
-    writeConfig("providers:\n  code_intelligence: serena\n");
-    mkdirSync(join(projectDir, ".serena"));
-    writeFileSync(
-      join(projectDir, ".serena/project.yml"),
-      "ignore_all_files_in_gitignore: true\nignored_paths:\n  - third-party/\n  - '**/custom-env/**'\n  # reference\n  - \"/vendor/**\"\nname: t\n",
-    );
+    writeConfig("providers:\n  code_intelligence: oma-code\n");
     execFileSync("git", ["init", "-q", projectDir]);
-    writeFileSync(join(projectDir, ".gitignore"), "node_modules/\n.venv/\n");
+    writeFileSync(
+      join(projectDir, ".gitignore"),
+      "node_modules/\n.venv/\n/third-party/\n",
+    );
     for (const path of [
       "node_modules/pkg",
       ".venv/lib",
       "third-party/ours",
       "third-party/external",
       "packages/custom-env",
-      "vendor/lib",
       "src",
     ]) {
       mkdirSync(join(projectDir, path), { recursive: true });
@@ -368,7 +323,6 @@ describe("code-intelligence-guard run() — excluded search scope", () => {
     "grep -Rin foo .venv",
     "find third-party -name '*.ts'",
     "fd -e py foo node_modules/pkg",
-    "rg foo vendor/lib",
     "grep -rn foo --include '*.ts' .venv",
     "rg foo node_modules | head -20",
     "rg foo node_modules && rg bar third-party",
@@ -433,7 +387,7 @@ describe("code-intelligence-guard run() — excluded search scope", () => {
     ).toBe("block");
   });
 
-  it("uses provider configuration, not dependency directory names", async () => {
+  it("asks git, and does not go by the names of directories", async () => {
     writeFileSync(join(projectDir, ".gitignore"), "");
     expect((await runShell("rg foo node_modules"))?.type).toBe("block");
     expect((await runShell("rg foo .venv"))?.type).toBe("block");
@@ -452,23 +406,6 @@ describe("code-intelligence-guard run() — excluded search scope", () => {
     expect((await runShell("rg foo python-env"))?.type).toBe("block");
   });
 
-  it.each([
-    'ignored_paths: ["third-party/", "!third-party/ours/"]\n',
-    "ignored_paths: *shared\n",
-    "ignored_paths: []\nother:\n  - third-party\n",
-  ])("does not guess from other Serena rules: %s", async (yaml) => {
-    writeFileSync(join(projectDir, ".serena/project.yml"), yaml);
-    expect((await runShell("rg foo third-party"))?.type).toBe("block");
-  });
-
-  it("reads an inline ignored_paths list", async () => {
-    writeFileSync(
-      join(projectDir, ".serena/project.yml"),
-      "ignored_paths: ['vendor', third-party]\n",
-    );
-    expect(await runShell("rg foo third-party vendor")).toBeNull();
-  });
-
   it("keeps a tracked file in an ignored directory guarded", async () => {
     execFileSync("git", ["add", "-f", "node_modules/pkg/file.ts"], {
       cwd: projectDir,
@@ -481,10 +418,6 @@ describe("code-intelligence-guard run() — excluded search scope", () => {
     writeFileSync(
       join(projectDir, ".gitignore"),
       "third-party/*\n!third-party/ours/\n",
-    );
-    writeFileSync(
-      join(projectDir, ".serena/project.yml"),
-      "ignored_paths: []\n",
     );
     expect((await runShell("rg foo third-party/ours"))?.type).toBe("block");
     expect((await runShell("rg foo third-party"))?.type).toBe("block");
@@ -503,7 +436,7 @@ describe("code-intelligence-guard run() — excluded search scope", () => {
 
 describe("code-intelligence-guard run() — input blocks and redirections", () => {
   beforeEach(() => {
-    writeConfig("providers:\n  code_intelligence: serena\n");
+    writeConfig("providers:\n  code_intelligence: oma-code\n");
     mkdirSync(join(projectDir, "src"), { recursive: true });
     mkdirSync(join(externalDir, "d"), { recursive: true });
   });

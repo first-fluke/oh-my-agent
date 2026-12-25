@@ -152,13 +152,15 @@ export const EXPANDED_COMMANDS = [
 
 /**
  * Paths that other OMA processes invoke (installed hooks, OS schedulers,
- * supervisors). They stay runnable but are hidden from help and describe.
+ * supervisors), and names that only files of older releases still hold. They
+ * stay runnable but are hidden from help and describe.
  */
 export const INTERNAL_COMMAND_PATHS: ReadonlySet<string> = new Set([
-  "code install", // until oma-code is the default provider
+  "bridge",
   "hook script",
   "hook cli-update", // the background CLI self-update child
   "schedule inspect",
+  "serena",
 ]);
 
 /** Descriptions for command groups that exist only as public path prefixes. */
@@ -174,8 +176,6 @@ export const GROUP_DESCRIPTIONS: Readonly<Record<string, string>> = {
   schedule: "Create and manage scheduled agent jobs",
   "search api": "Fetch through or search platform APIs",
   "search rss": "Fetch RSS feeds or search Google News",
-  "serena daemon": "Stop idle shared Serena daemons",
-  "serena reaper": "Install or remove the periodic Serena Reaper task",
   "slide asset": "Download media assets into a deck",
   "slide export": "Export a deck to PDF, PNG, or PPTX",
   "slide import": "Import an existing deck",

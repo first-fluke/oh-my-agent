@@ -128,14 +128,6 @@ const miscState = vi.hoisted(() => ({
   saveLocalVersion: vi.fn(async () => {}),
   applyCursorRules: vi.fn(() => []),
   mergeRulesIndexForVendor: vi.fn(() => false),
-  ensureSerenaProject: vi.fn(() => ({
-    configured: "unchanged",
-    maxAnswerChars: false,
-    trustedProjects: { changed: false, status: "trusted-by-oma" },
-  })),
-  ensureOmaSerenaContexts: vi.fn(() => ({ changed: [], failed: [] })),
-  inferSerenaLanguages: vi.fn(() => ["typescript"]),
-  ensureSerenaBinary: vi.fn(() => ({ status: "present" })),
 }));
 
 vi.mock("@clack/prompts", () => promptState);
@@ -206,21 +198,8 @@ vi.mock("../../io/git-recommended.js", () => ({
   })),
 }));
 
-const handshakeState = vi.hoisted(() => ({
-  storeSerenaHandshakeDetached: vi.fn(async () => {}),
-}));
-vi.mock("../../platform/serena-handshake.js", () => handshakeState);
-
-vi.mock("../../io/serena.js", () => ({
-  ensureSerenaProject: miscState.ensureSerenaProject,
-  ensureOmaSerenaContexts: miscState.ensureOmaSerenaContexts,
-  inferSerenaLanguages: miscState.inferSerenaLanguages,
-  // Detection is exercised in io/serena.test.ts; here it passes the
-  // skill-derived set straight through.
-  deriveSerenaLanguages: (_cwd: string, languages: string[]) => ({ languages }),
-  ensureSerenaBinary: miscState.ensureSerenaBinary,
-  SERENA_INSTALL_HINT: "uv tool install -p 3.13 serena-agent@latest",
-}));
+const omaCodeState = vi.hoisted(() => ({ installOmaCode: vi.fn() }));
+vi.mock("../../io/oma-code-install.js", () => omaCodeState);
 const gortexState = vi.hoisted(() => ({
   ensureGortexProject: vi.fn(() => ({
     binaryAvailable: true,
@@ -270,7 +249,7 @@ describe("install home policy", () => {
     // Install preset, three providers, then model preset.
     promptState.select
       .mockResolvedValueOnce("all")
-      .mockResolvedValueOnce("serena")
+      .mockResolvedValueOnce("oma-code")
       .mockResolvedValueOnce("agentmemory")
       .mockResolvedValueOnce("native")
       .mockResolvedValueOnce("claude")
@@ -419,15 +398,14 @@ describe("install home policy", () => {
 
     expect(gortexState.ensureGortexProject).toHaveBeenCalledTimes(1);
     expect(gortexState.ensureGortexProject).toHaveBeenCalledWith(process.cwd());
-    expect(miscState.ensureSerenaProject).not.toHaveBeenCalled();
-    expect(miscState.ensureSerenaBinary).not.toHaveBeenCalled();
+    expect(omaCodeState.installOmaCode).not.toHaveBeenCalled();
   });
 
-  it("does not run Gortex project setup when Serena is selected", async () => {
-    await install({ yes: true, codeIntelligence: "serena" });
+  it("fetches oma-code by default, and leaves Gortex alone", async () => {
+    await install({ yes: true });
 
     expect(gortexState.ensureGortexProject).not.toHaveBeenCalled();
-    expect(miscState.ensureSerenaProject).toHaveBeenCalled();
+    expect(omaCodeState.installOmaCode).toHaveBeenCalledOnce();
   });
 
   // --- Hermes consent gate: explicit opt-in required ---

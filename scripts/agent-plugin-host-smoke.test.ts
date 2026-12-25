@@ -108,7 +108,7 @@ function fixture(
       return ok(
         `✓ ${manifest.name} (${manifest.version})\n Origin: AgentPlugins\n Skills:\n${skills
           .map((f) => `  ${f.split("/")[1]}`)
-          .join("\n")}\n MCP servers:\n  context7\n`,
+          .join("\n")}\n MCP servers:\n  oma-code\n`,
       );
     return {
       stdout: "",

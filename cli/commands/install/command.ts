@@ -60,8 +60,8 @@ export function registerInstall(program: Command): void {
     .addOption(
       new Option(
         "--code-intelligence <provider>",
-        "Code intelligence provider (default: Serena; retains saved choice)",
-      ).choices(["serena", "gortex"]),
+        "Code intelligence provider (default: oma-code, also for serena, which it replaces; retains saved choice)",
+      ).choices(["oma-code", "gortex", "serena"]),
     )
     .addOption(
       new Option(

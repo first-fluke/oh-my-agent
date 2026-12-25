@@ -6,19 +6,11 @@ vi.mock("node:path", async (importOriginal) => {
   return actual.win32;
 });
 
-vi.mock("node:fs", () => ({
-  readFileSync: vi.fn((path: string) => {
-    if (path === "C:\\repo\\.serena\\project.yml") {
-      return 'ignored_paths: ["node_modules/", "third-party/"]\n';
-    }
-    throw new Error("ENOENT");
-  }),
-}));
-
 vi.mock("node:child_process", () => ({
-  execFileSync: vi.fn(() => {
-    throw new Error("no git");
-  }),
+  // Git lists no file below a folder that it ignores.
+  execFileSync: vi.fn((_git: string, args: string[]) =>
+    args.at(-1)?.startsWith("node_modules/") ? "" : "src/a.ts\n",
+  ),
 }));
 
 describe("code intelligence search scope with Windows paths", () => {
@@ -31,7 +23,7 @@ describe("code intelligence search scope with Windows paths", () => {
   it("keeps mixed and parent-traversal scopes guarded", () => {
     expect(
       isExcludedSearchScope("C:\\repo", [
-        "C:\\repo\\node_modules",
+        "C:\\repo\\node_modules\\pkg",
         "C:\\repo\\src",
       ]),
     ).toBe(false);

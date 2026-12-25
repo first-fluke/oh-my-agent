@@ -387,7 +387,7 @@ describe("installVendorAgents — tools of the Claude and Grok roles", () => {
 
   // A `tools` list hides MCP tools, and the code-intelligence guard blocks
   // native search in subagents too.
-  it.each(["serena", "gortex", "oma-code"])(
+  it.each(["gortex", "oma-code"])(
     "adds the provider server (%s) to a Claude role that lists its tools",
     (provider) => {
       const targetDir = makeTargetDir(
@@ -604,7 +604,6 @@ describe("installVendorAgents — code-intelligence tools on other allowlist hos
   const sourceDir = fileURLToPath(new URL("../..", import.meta.url));
   const otherProvider =
     "language: en\nproviders:\n  code_intelligence: gortex\n";
-  const omaCode = otherProvider.replace("gortex", "oma-code");
 
   it("selects the provider server in every Kiro role and loads mcp.json", () => {
     const targetDir = makeTargetDir();
@@ -614,7 +613,7 @@ describe("installVendorAgents — code-intelligence tools on other allowlist hos
 
     const backend = agentFrontmatter(targetDir, ".kiro", "backend-engineer");
     expect(backend.tools).toContain("write");
-    expect(backend.tools).toContain("@serena");
+    expect(backend.tools).toContain("@oma-code");
     expect(backend.includeMcpJson).toBe(true);
     expect(backend.permissions).toBeUndefined();
   });
@@ -637,27 +636,24 @@ describe("installVendorAgents — code-intelligence tools on other allowlist hos
     }
   });
 
-  it("uses the same Serena REPL for the Kiro QA role", () => {
+  it("gives the Kiro QA role the server, but nothing that writes", () => {
     const targetDir = makeTargetDir();
     installVendorAgents(sourceDir, targetDir, "kiro");
 
     const qa = agentFrontmatter(targetDir, ".kiro", "qa-reviewer");
     expect(qa.tools).not.toContain("write");
-    expect(qa.tools).toContain("@serena");
+    expect(qa.tools).toContain("@oma-code");
     expect(qa.includeMcpJson).toBe(true);
     expect(qa.permissions).toBeUndefined();
   });
 
-  it.each([
-    ["@gortex", otherProvider],
-    ["@oma-code", omaCode],
-  ])("follows the configured provider on Kiro (%s)", (server, config) => {
-    const targetDir = makeTargetDir(config);
+  it("follows the configured provider on Kiro", () => {
+    const targetDir = makeTargetDir(otherProvider);
     installVendorAgents(sourceDir, targetDir, "kiro");
 
     const qa = agentFrontmatter(targetDir, ".kiro", "qa-reviewer");
-    expect(qa.tools).toContain(server);
-    expect(qa.tools).not.toContain("@serena");
+    expect(qa.tools).toContain("@gortex");
+    expect(qa.tools).not.toContain("@oma-code");
     expect(qa.permissions).toBeUndefined();
   });
 
@@ -681,15 +677,14 @@ describe("installVendorAgents — code-intelligence tools on other allowlist hos
       "grep",
       "glob",
     ]);
-    expect(tools.filter((tool) => tool.startsWith("mcp__serena__"))).toEqual([
-      "mcp__serena__initial_instructions",
-      "mcp__serena__serena_repl",
-    ]);
+    expect(tools.filter((tool) => tool.startsWith("mcp__"))).toEqual(
+      OMA_CODE_TOOLS.map((tool) => `mcp__oma-code__${tool}`),
+    );
     // Command Code documents no per-server wildcard.
     expect(tools.some((tool) => tool.includes("*"))).toBe(false);
   });
 
-  it("uses Serena REPL in the Command Code QA role", () => {
+  it("gives the Command Code QA role the same, but nothing that edits", () => {
     const targetDir = makeTargetDir();
     installVendorAgents(sourceDir, targetDir, "commandcode");
 
@@ -697,22 +692,10 @@ describe("installVendorAgents — code-intelligence tools on other allowlist hos
     const tools = qa.tools as string[];
     expect(tools).not.toContain("write_file");
     expect(tools).not.toContain("edit_file");
-    expect(tools.filter((tool) => tool.startsWith("mcp__serena__"))).toEqual([
-      "mcp__serena__initial_instructions",
-      "mcp__serena__serena_repl",
-    ]);
-    expect(qa.disallowedTools).toBeUndefined();
-  });
-
-  it("lists every tool of oma-code on Command Code", () => {
-    const targetDir = makeTargetDir(omaCode);
-    installVendorAgents(sourceDir, targetDir, "commandcode");
-
-    const qa = agentFrontmatter(targetDir, ".commandcode", "qa-reviewer");
-    const tools = qa.tools as string[];
     expect(tools.filter((tool) => tool.startsWith("mcp__"))).toEqual(
       OMA_CODE_TOOLS.map((tool) => `mcp__oma-code__${tool}`),
     );
+    expect(qa.disallowedTools).toBeUndefined();
   });
 
   // Command Code caps an agent at `maxTurns` (setting range 1-1000) and reads

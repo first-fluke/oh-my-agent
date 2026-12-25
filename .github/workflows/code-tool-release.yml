@@ -193,8 +193,7 @@ jobs:
           path: programs
           merge-multiple: true
 
-      # A release of the CLI stays the latest one. Until OMA uses oma-code by
-      # default, this is a prerelease.
+      # A release of the CLI stays the latest one.
       - name: Publish what the job above has built
         run: |
           for program in programs/*; do
@@ -202,7 +201,7 @@ jobs:
               --signer-workflow "$GH_REPO/.github/workflows/code-tool-release.yml"
           done
           gh release create "oma-code-v$VERSION" programs/* \
-            --target "$GITHUB_SHA" --prerelease --latest=false \
+            --target "$GITHUB_SHA" --latest=false \
             --title "oma-code $VERSION" \
             --notes "The program with which OMA answers questions about code. OMA fetches it itself, there is nothing to install by hand."
 
@@ -335,9 +334,8 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       VERSION: ${{ needs.version.outputs.version }}
       BRANCH: code/oma-code-${{ needs.version.outputs.version }}
-      # As soon as OMA uses oma-code by default, this has to be `feat(code)`:
-      # users get it with the release of the CLI that follows.
-      TITLE: "chore(code): use oma-code ${{ needs.version.outputs.version }}"
+      # `feat`, so that a release of the CLI follows. Users get it with that.
+      TITLE: "feat(code): use oma-code ${{ needs.version.outputs.version }}"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 

@@ -157,16 +157,6 @@ const miscState = vi.hoisted(() => ({
   hasInstalledProject: vi.fn(() => false),
   applyCursorRules: vi.fn(() => []),
   mergeRulesIndexForVendor: vi.fn(() => false),
-  ensureSerenaProject: vi.fn(() => ({
-    configured: "unchanged",
-    maxAnswerChars: false,
-    trustedProjects: { changed: false, status: "trusted-by-oma" },
-  })),
-  ensureOmaSerenaContexts: vi.fn(() => ({ changed: [], failed: [] })),
-  inferSerenaLanguages: vi.fn(() => ["typescript"]),
-  ensureSerenaBinary: vi.fn<
-    typeof import("../../io/serena.js").ensureSerenaBinary
-  >(() => ({ status: "present" })),
   acquireLock: vi.fn(() => ({ ok: true, release: vi.fn() })),
   bindInstallLockRelease: vi.fn((release: () => void) => release),
 }));
@@ -222,21 +212,8 @@ vi.mock("../../io/git-recommended.js", () => ({
   })),
 }));
 
-const handshakeState = vi.hoisted(() => ({
-  storeSerenaHandshakeDetached: vi.fn(async () => {}),
-}));
-vi.mock("../../platform/serena-handshake.js", () => handshakeState);
-
-vi.mock("../../io/serena.js", () => ({
-  ensureSerenaProject: miscState.ensureSerenaProject,
-  ensureOmaSerenaContexts: miscState.ensureOmaSerenaContexts,
-  inferSerenaLanguages: miscState.inferSerenaLanguages,
-  // Detection is exercised in io/serena.test.ts; here it passes the
-  // skill-derived set straight through.
-  deriveSerenaLanguages: (_cwd: string, languages: string[]) => ({ languages }),
-  ensureSerenaBinary: miscState.ensureSerenaBinary,
-  SERENA_INSTALL_HINT: "uv tool install -p 3.13 serena-agent@latest",
-}));
+const omaCodeState = vi.hoisted(() => ({ installOmaCode: vi.fn() }));
+vi.mock("../../io/oma-code-install.js", () => omaCodeState);
 const gortexState = vi.hoisted(() => ({
   ensureGortexProject: vi.fn(),
 }));
@@ -440,7 +417,7 @@ describe("install --global: _install.json schema and meta", () => {
     try {
       await install({
         preset: "frontend",
-        codeIntelligence: "serena",
+        codeIntelligence: "oma-code",
         semanticMemory: "none",
         webSearch: "native",
       });
@@ -620,25 +597,17 @@ describe("install --global: _install.json schema and meta", () => {
     expect(modeStampCalls).toHaveLength(1);
   });
 
-  it("says that the Serena check did not finish, not that Serena is missing", async () => {
-    const message =
-      "Serena is installed (/bin/serena), but `serena --version` did not finish within 20 seconds, so its version was not checked.";
-    miscState.ensureSerenaBinary.mockReturnValueOnce({
-      status: "unchecked",
-      timedOut: true,
-      message,
-    });
+  it("says why oma-code could not be fetched, and finishes", async () => {
+    const reason = "Could not fetch oma-code from github.com (offline).";
+    omaCodeState.installOmaCode.mockRejectedValueOnce(new Error(reason));
 
     await install({ yes: true });
 
-    expect(promptState.log.warn).toHaveBeenCalledWith(message);
-    expect(promptState.log.warn).not.toHaveBeenCalledWith(
-      expect.stringMatching(/not on PATH|not found/),
-    );
+    expect(promptState.log.warn).toHaveBeenCalledWith(reason);
     expect(promptState.outro).toHaveBeenCalledWith("Done!");
   });
 
-  it("saves alternative providers before linking and skips all Serena setup", async () => {
+  it("saves alternative providers before linking and sets up neither default", async () => {
     await install({
       yes: true,
       codeIntelligence: "gortex",
@@ -656,9 +625,7 @@ describe("install --global: _install.json schema and meta", () => {
     expect(
       fsState.writeFileSync.mock.invocationCallOrder[writeIndex],
     ).toBeLessThan(vi.mocked(link).mock.invocationCallOrder[0] ?? 0);
-    expect(miscState.ensureSerenaBinary).not.toHaveBeenCalled();
-    expect(miscState.ensureSerenaProject).not.toHaveBeenCalled();
-    expect(miscState.ensureOmaSerenaContexts).not.toHaveBeenCalled();
+    expect(omaCodeState.installOmaCode).not.toHaveBeenCalled();
     expect(memoryState.ensureAgentMemory).not.toHaveBeenCalled();
     // Global root is $HOME, not a codebase: never tracked in Gortex either.
     expect(gortexState.ensureGortexProject).not.toHaveBeenCalled();

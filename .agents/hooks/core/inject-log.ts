@@ -18,7 +18,7 @@ import type { MemoryFact } from "./vendor-renderer.ts";
  * Privacy (D57): logs are local-debug artifacts. They are created with
  * user-only permissions where supported, secret patterns are redacted before
  * write, and they live under `.agents/state/` (gitignored) and are never copied
- * into Serena mirrors (the mirror reads `events.jsonl` only).
+ * into a mirror of the session (a mirror reads `events.jsonl` only).
  */
 
 // Default secret shapes. Extend at runtime via OMA_REDACT_PATTERNS (comma-

@@ -10,6 +10,7 @@ import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { seedHostMcp } from "../platform/host-mcp.js";
 import { registerOpencodePlugin } from "../platform/opencode-plugin-composer.js";
+import { syncProviderMcp } from "../platform/provider-mcp.js";
 import { applyKiroOmaHooksAgent } from "./kiro/settings.js";
 
 /**
@@ -52,7 +53,10 @@ describe("config writers leave unparseable files untouched", () => {
     ["claude", ".mcp.json", '{ "mcpServers": [] }'],
   ])("%s MCP servers in %s", (vendor, path, broken) => {
     const read = seed(path, broken);
-    expect(seedHostMcp(root, [vendor])).not.toContain(join(root, path));
+    const written = [seedHostMcp, syncProviderMcp].flatMap((write) =>
+      write(root, [vendor], { home: root }),
+    );
+    expect(written).not.toContain(join(root, path));
     expect(read()).toBe(broken);
   });
 

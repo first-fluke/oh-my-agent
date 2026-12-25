@@ -128,7 +128,7 @@ describe("persistInstallPreferences", () => {
       providers: {
         providers: {
           web: "native",
-          code_intelligence: "serena",
+          code_intelligence: "oma-code",
           semantic_memory: "agentmemory",
         },
       },
@@ -137,7 +137,7 @@ describe("persistInstallPreferences", () => {
     const saved = parse(readFileSync(join(agents, "oma-config.yaml"), "utf8"));
     expect(saved.providers).toEqual({
       web: "native",
-      code_intelligence: "serena",
+      code_intelligence: "oma-code",
       semantic_memory: "agentmemory",
     });
   });

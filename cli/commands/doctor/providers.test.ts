@@ -11,7 +11,7 @@ beforeEach(() => {
   mkdirSync(join(root, ".agents"));
   writeFileSync(
     join(root, ".agents", "oma-config.yaml"),
-    "providers:\n  web: native\n  code_intelligence: serena\n  semantic_memory: agentmemory\n",
+    "providers:\n  web: native\n  code_intelligence: oma-code\n  semantic_memory: agentmemory\n",
   );
   vi.stubEnv("OMA_HOME", root);
   vi.stubEnv("PATH", root);

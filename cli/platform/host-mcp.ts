@@ -1,8 +1,6 @@
 import { existsSync, realpathSync, unlinkSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { serenaTransportMode } from "../utils/config.js";
 import { warnUnmergeable } from "../utils/merge-read.js";
-import { loadProviders } from "../utils/providers.js";
 import { safeReadJson } from "../utils/safe-json.js";
 import { safeWriteFile } from "../utils/safe-write.js";
 import { isRecord } from "../utils/type-guards.js";
@@ -14,9 +12,9 @@ import {
   browserMcpTargets,
   nativeEntry,
 } from "../vendors/browser-mcp-targets.js";
-import { OMA_CODE_SERVER, omaCodeMcpEntry } from "../vendors/oma-code.js";
+import { OMA_CODE_SERVER } from "../vendors/oma-code.js";
 import { holdsKeyOrReference, remoteEntry } from "../vendors/remote-mcp.js";
-import { refreshSerenaEntry, serenaMcpEntry } from "../vendors/serena.js";
+import { isOmaSerenaEntry } from "../vendors/serena.js";
 
 const TRANSPORT_KEYS = ["command", "url", "httpUrl", "tcp", "serverUrl"];
 
@@ -60,83 +58,83 @@ function catalogEntry(target: BrowserMcpTarget, server: unknown): unknown {
   );
 }
 
+/** Servers that provider-mcp.ts registers. Older templates name Serena. */
+const CODE_SERVERS = [OMA_CODE_SERVER, "serena"];
+
 /**
- * Register oma's MCP servers with the selected hosts: the code server,
- * chrome-devtools and, for some hosts, the servers of `.agents/mcp.json`. A
- * server the user configured stays; only a Serena launcher oma wrote is brought
- * up to date. Returns the files that changed.
+ * Old releases linked Cursor's file to the template. Such a link goes away
+ * before a write, so that the template stays as it is.
+ */
+export function unlinkFromTemplate(root: string, path: string): void {
+  const template = join(root, ".agents", "mcp.json");
+  if (
+    path !== template &&
+    existsSync(path) &&
+    existsSync(template) &&
+    realpathSync(path) === realpathSync(template)
+  )
+    unlinkSync(path);
+}
+
+/**
+ * Register what the selected hosts get beside the code server: chrome-devtools
+ * and, for some hosts, the servers of `.agents/mcp.json`. A server the user
+ * configured stays. Returns the files that changed.
  */
 export function seedHostMcp(
   root: string,
   vendors: readonly string[],
   options: BrowserMcpOptions = {},
 ): string[] {
-  const templatePath = join(root, ".agents", "mcp.json");
-  const template = safeReadJson<Record<string, unknown>>(templatePath);
+  const template = safeReadJson<Record<string, unknown>>(
+    join(root, ".agents", "mcp.json"),
+  );
   const catalog = isRecord(template?.mcpServers) ? template.mcpServers : {};
-  const usesOmaCode = loadProviders(root).code_intelligence === "oma-code";
-  const serena = serenaMcpEntry("ide", serenaTransportMode(root));
   const targets = browserMcpTargets(root, vendors, options);
   const written: string[] = [];
 
   for (const target of targets) {
     const { seed } = target;
     if (!seed) continue;
-    // Old releases linked Cursor's file to the template; do not write to that.
-    if (
-      !options.dryRun &&
-      existsSync(target.path) &&
-      existsSync(templatePath) &&
-      realpathSync(target.path) === realpathSync(templatePath)
-    )
-      unlinkSync(target.path);
+    if (!options.dryRun) unlinkFromTemplate(root, target.path);
     const doc = openConfig(target);
     if (!doc) continue;
+
+    for (const [name, server] of Object.entries(seed.catalog ? catalog : {})) {
+      const key = [...target.keys, name];
+      // A Context7 entry in the host's file is the user's.
+      const keep = seed.catalog === "missing" || name === "context7";
+      if (!CODE_SERVERS.includes(name) && !(keep && doc.get(key) !== undefined))
+        doc.set(key, catalogEntry(target, server));
+    }
+
     // Entries earlier releases wrote to a file the host does not read (Kiro).
     const legacy = targets.find(
       ({ path, removeOnly }) =>
         removeOnly && dirname(path) === dirname(target.path),
     );
     const legacyDoc = legacy && openConfig(legacy);
-
-    for (const [name, server] of Object.entries(seed.catalog ? catalog : {})) {
-      const key = [...target.keys, name];
-      // A Context7 entry in the host's file is the user's.
-      const keep = seed.catalog === "missing" || name === "context7";
-      if (name !== "serena" && !(keep && doc.get(key) !== undefined))
-        doc.set(key, catalogEntry(target, server));
-    }
-    const servers = [
-      usesOmaCode
-        ? {
-            name: OMA_CODE_SERVER,
-            launcher: omaCodeMcpEntry(),
-            extra: seed.code ?? {},
-          }
-        : { name: "serena", launcher: serena, extra: seed.serena },
-      {
-        name: "chrome-devtools",
-        launcher: RECOMMENDED_CHROME_DEVTOOLS_MCP,
-        extra: seed.chrome,
-      },
-    ];
-    for (const { name, launcher, extra } of servers) {
-      if (!extra) continue;
-      const key = [...target.keys, name];
-      const entry = nativeEntry(target, launcher);
+    if (seed.chrome) {
+      const key = [...target.keys, "chrome-devtools"];
       const existing = doc.get(key) ?? legacyDoc?.get(key);
       doc.set(
         key,
         hasTransport(existing)
-          ? refreshSerenaEntry(existing, entry)
-          : { ...(isRecord(existing) ? existing : {}), ...entry },
+          ? existing
+          : {
+              ...(isRecord(existing) ? existing : {}),
+              ...nativeEntry(target, RECOMMENDED_CHROME_DEVTOOLS_MCP),
+            },
       );
-      for (const [field, value] of Object.entries(extra))
+      for (const [field, value] of Object.entries(seed.chrome))
         if (doc.get([...key, field]) === undefined)
           doc.set([...key, field], value);
       legacyDoc?.set(key, undefined);
     }
     if (legacy && legacyDoc) {
+      const serena = legacyDoc.get([...legacy.keys, "serena"]);
+      if (isRecord(serena) && isOmaSerenaEntry(serena))
+        legacyDoc.set([...legacy.keys, "serena"], undefined);
       const left = legacyDoc.get(legacy.keys);
       if (isRecord(left) && Object.keys(left).length === 0)
         legacyDoc.set(legacy.keys, undefined);

@@ -45,7 +45,7 @@ it("registers the shared primer lifecycle while preserving user hooks", () => {
     expect(pre.test(name)).toBe(false);
   for (const name of ["edit", "write_file", "replace", "notebook_edit"])
     expect(post.test(name)).toBe(true);
-  expect(post.test("mcp__serena__initial_instructions")).toBe(false);
+  expect(post.test("mcp__oma-code__code_search")).toBe(false);
 });
 
 it("does not drop rapid Qwen tool events in the shell wrapper", () => {
@@ -121,7 +121,7 @@ it("executes generated Qwen hooks through the source CLI without a build", () =>
   mkdirSync(join(root, ".agents"));
   writeFileSync(
     join(root, ".agents/oma-config.yaml"),
-    "language: en\nmodel_preset: auto\nproviders:\n  code_intelligence: serena\n  semantic_memory: none\n",
+    "language: en\nmodel_preset: auto\nproviders:\n  code_intelligence: oma-code\n  semantic_memory: none\n",
   );
   const sourceOma = join(root, "source-oma");
   writeFileSync(
@@ -144,6 +144,8 @@ it("executes generated Qwen hooks through the source CLI without a build", () =>
         env: {
           ...process.env,
           OMA_BIN: sourceOma,
+          // The hooks only look whether it is there.
+          OMA_CODE_BIN: sourceOma,
           OMA_QWEN_SOURCE_CLI: join(repoRoot, "cli/cli.ts"),
           QWEN_PROJECT_DIR: root,
           OMA_NO_AGENTMEMORY: "1",
@@ -166,15 +168,15 @@ it("executes generated Qwen hooks through the source CLI without a build", () =>
   expect(
     invoke("SessionStart", { source: "startup" }).hookSpecificOutput
       .additionalContext,
-  ).toContain("[OMA SERENA PRIMER]");
+  ).toContain("[OMA CODE PRIMER]");
   expect(
     invoke("UserPromptSubmit", { prompt: "Inspect the code" })
       .hookSpecificOutput?.additionalContext ?? "",
-  ).not.toContain("[OMA SERENA PRIMER]");
+  ).not.toContain("[OMA CODE PRIMER]");
   expect(
     invoke("SessionStart", { source: "compact" }).hookSpecificOutput
       .additionalContext,
-  ).toContain("[OMA SERENA PRIMER]");
+  ).toContain("[OMA CODE PRIMER]");
   expect(
     invoke("PreToolUse", {
       tool_name: "grep_search",

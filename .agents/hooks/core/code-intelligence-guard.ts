@@ -1,10 +1,10 @@
 // PreToolUse hook — Deny native code search when a code-intelligence provider
-// (Serena / Gortex / oma-code) is configured, so the CLAUDE.md "Code Search" rule is
+// (oma-code / Gortex) is configured, so the AGENTS.md "Code Search" rule is
 // enforced mechanically instead of relying on model compliance.
 // Works with: Claude Code, Codex CLI, Cursor, Grok, Kimi, Kiro, Qwen Code.
 //
 // Scope decisions:
-//  - Native searches confined to provider-excluded or external paths pass.
+//  - Native searches confined to ignored or external paths pass.
 //    Other `Grep` / `Glob` calls use the provider. `Read` / `LS`
 //    style tools are never touched — the provider contract is about discovery,
 //    not reading.
@@ -14,14 +14,12 @@
 //    Non-recursive `grep` (filtering a pipe / a single file) and `find` without
 //    a name predicate pass through — they are not discovery. So do `rg` / `ag` /
 //    `ack` filtering a pipe, a search of named files only, and `--version`.
-//  - Gating: only fires when `providers.code_intelligence` resolves (yaml or
-//    `.serena/project.yml`) and `providers.code_intelligence_guard` is not
-//    `off`. Fails open when `$OMA_HOME/state/code-intelligence-unavailable.json`
-//    or `OMA_CODE_INTELLIGENCE_UNAVAILABLE=1` marks the provider unavailable,
-//    and when `oma-code` is selected but not installed.
-//  - Searches pass when every path lies outside the project, is a plain entry of
-//    Serena's `ignored_paths`, or holds nothing but files git ignores. A path the
-//    guard cannot resolve counts as project source.
+//  - Gating: only fires when `providers.code_intelligence` names a provider and
+//    `providers.code_intelligence_guard` is not `off`. Fails open when
+//    `OMA_CODE_INTELLIGENCE_UNAVAILABLE=1` marks the provider unavailable, and
+//    when `oma-code` is selected but not installed.
+//  - Searches pass when every path lies outside the project or holds nothing but
+//    files git ignores. A path the guard cannot resolve counts as project source.
 
 import { existsSync, statSync } from "node:fs";
 import { homedir } from "node:os";
@@ -330,9 +328,8 @@ function isFile(path: string): boolean {
 // --- Deny reasons ---
 
 const PROVIDER_LABELS: Record<CodeIntelligenceProvider, string> = {
-  serena: "Serena",
-  gortex: "Gortex",
   "oma-code": "oma-code",
+  gortex: "Gortex",
 };
 
 function replacementFor(
@@ -342,21 +339,11 @@ function replacementFor(
   if (provider === "gortex") {
     return "the Gortex MCP search/navigation tools";
   }
-  if (provider === "oma-code") {
-    return {
-      grep: "`code_search` for text or `code_symbols` for declarations",
-      glob: "`code_files`",
-      shell: "`code_search` for content and `code_files` for paths",
-    }[kind];
-  }
-  switch (kind) {
-    case "grep":
-      return "`serena_repl` with `s.fs.search_for_pattern` or `s.lsp.find_symbol`";
-    case "glob":
-      return "`serena_repl` with `s.fs.find_file`";
-    case "shell":
-      return "`serena_repl` with `s.fs.search_for_pattern` for content and `s.fs.find_file` for paths";
-  }
+  return {
+    grep: "`code_search` for text or `code_symbols` for declarations",
+    glob: "`code_files`",
+    shell: "`code_search` for content and `code_files` for paths",
+  }[kind];
 }
 
 function denyReason(
@@ -370,8 +357,9 @@ function denyReason(
     `(providers.code_intelligence in .agents/oma-config.yaml). Use ${replacementFor(provider, kind)} instead; ` +
     `load the deferred ${label} tools first if needed. ` +
     `If ${label} MCP tools are absent from this session, \`git ls-files\` and scoped \`Read\` or non-recursive single-file \`grep -n\` reads are always permitted without bypassing the guard. ` +
-    `Native search is only for paths outside this project or ignored paths. ` +
-    `Searches scoped entirely to confirmed provider exclusions or external paths are already allowed; ` +
+    `While ${label} answers, native search is only for paths outside this project or ignored paths. ` +
+    `When this guard lets a search of the project through, that search is fine. ` +
+    `Searches scoped entirely to ignored or external paths are already allowed; ` +
     `narrow the path if this search was meant to be one of those. ` +
     `Do not bypass this guard to search project source. ` +
     `Set providers.code_intelligence_guard: off to disable this guard.`
@@ -414,14 +402,12 @@ export async function run(
 
   // Config reads happen after the cheap tool/command checks so the common
   // (non-search) path never touches the filesystem.
-  const provider = detectCodeIntelligenceProvider(projectDir, ctx.config);
+  const provider = detectCodeIntelligenceProvider(ctx.config);
   if (!provider) return null;
   if (detectCodeIntelligenceGuardMode(ctx.config) === "off") {
     return null;
   }
-  if (isCodeIntelligenceUnavailable(projectDir, provider)) {
-    return null;
-  }
+  if (isCodeIntelligenceUnavailable(provider)) return null;
 
   let roots: string[] | null = null;
   if (isShell) {

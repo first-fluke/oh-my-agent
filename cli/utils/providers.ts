@@ -1,5 +1,8 @@
 import { z } from "zod";
-import { DEFAULT_CODE_PROVIDER } from "../../.agents/hooks/core/code-provider.js";
+import {
+  type CodeIntelligenceProvider,
+  DEFAULT_CODE_PROVIDER,
+} from "../../.agents/hooks/core/code-provider.js";
 import { loadOmaConfig } from "./config.js";
 
 export { DEFAULT_CODE_PROVIDER };
@@ -96,7 +99,7 @@ const CapabilityProvidersSchema = z
   .object({
     docs: z.literal("context7").optional(),
     web: SearchProviderIdSchema.optional(),
-    // `oma-code` can be written here by hand; no command offers it yet.
+    // `serena` is what older releases wrote into every project.
     code_intelligence: z.enum(["serena", "gortex", "oma-code"]).optional(),
     /**
      * PreToolUse guard (`code-intelligence-guard` hook) that denies native
@@ -131,11 +134,11 @@ export type ProvidersConfig = z.infer<typeof CapabilityProvidersSchema> & {
     string,
     LlmProviderConfig | BraveConfig | HonchoConfig | string | undefined
   >;
-/** The capability selectors only. */
+export type CodeProviderName = CodeIntelligenceProvider;
+/** The capability selectors only, each with a value. */
 export type CapabilityProviders = Required<
   z.infer<typeof CapabilityProvidersSchema>
->;
-export type CodeProviderName = CapabilityProviders["code_intelligence"];
+> & { code_intelligence: CodeProviderName };
 export type SemanticMemoryProviderName = "agentmemory" | "honcho" | "none";
 
 /** The LLM provider objects under `providers:`, without the reserved keys. */
@@ -158,11 +161,12 @@ export function llmProviderEntries(
 /** Apply shared defaults, rejecting an invalid explicit provider selection. */
 export function resolveProviders(value: unknown = {}): CapabilityProviders {
   const raw = ProvidersSchema.parse(value);
-  const code = raw.code_intelligence ?? "serena";
+  const code = raw.code_intelligence;
   return {
     docs: raw.docs ?? "context7",
     web: raw.web ?? "native",
-    code_intelligence: code === "serena" ? DEFAULT_CODE_PROVIDER : code,
+    code_intelligence:
+      code === undefined || code === "serena" ? DEFAULT_CODE_PROVIDER : code,
     code_intelligence_guard: raw.code_intelligence_guard ?? "block",
     semantic_memory: raw.semantic_memory ?? "agentmemory",
   };

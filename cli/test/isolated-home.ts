@@ -112,8 +112,9 @@ export function isolateHome(repositoryRoot: string): void {
   // The guard sees calls inside a test, not those of the programs it starts.
   const bin = join(root, "bin");
   mkdirSync(bin);
-  // `agentmemory stop` would end the developer's own memory server.
-  for (const name of [...SCHEDULER_COMMANDS, "agentmemory"])
+  // `agentmemory stop` would end the developer's own memory server, and
+  // migration 046 changes the Serena that it finds.
+  for (const name of [...SCHEDULER_COMMANDS, "agentmemory", "serena"])
     stubCommand(bin, name);
   env.PATH = `${bin}${delimiter}${env.PATH ?? ""}`;
   env.OMA_TEST_SCHEDULER_STUBS = bin;
@@ -149,9 +150,7 @@ function stubCommand(bin: string, name: string): void {
   }
   const file = join(bin, name);
   const log = `[ -z "$OMA_TEST_VIOLATIONS" ] || echo "${name} $*" >> "$OMA_TEST_VIOLATIONS"`;
-  writeFileSync(
-    file,
-    `#!/bin/sh\n${name === "agentmemory" ? "" : log}\nexit 97\n`,
-  );
+  const isScheduler = SCHEDULER_COMMANDS.some((command) => command === name);
+  writeFileSync(file, `#!/bin/sh\n${isScheduler ? log : ""}\nexit 97\n`);
   chmodSync(file, 0o755);
 }

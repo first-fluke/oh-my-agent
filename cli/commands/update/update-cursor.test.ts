@@ -1,4 +1,5 @@
 import {
+  appendFileSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -53,28 +54,12 @@ vi.mock(
   () => hyperframesState,
 );
 
-const handshakeState = vi.hoisted(() => ({
-  storeSerenaHandshakeDetached: vi.fn(async () => {}),
+const omaCodeState = vi.hoisted(() => ({
+  setUpOmaCode: vi.fn(async () => ({ ready: true, notes: [] })),
 }));
-vi.mock("../../platform/serena-handshake.js", () => handshakeState);
-
-const serenaState = vi.hoisted(() => ({
-  ensureSerenaProject: vi.fn(() => ({
-    configured: "unchanged",
-    maxAnswerChars: false,
-    trustedProjects: { changed: false, status: "trusted-by-oma" },
-  })),
-  ensureOmaSerenaContexts: vi.fn(() => ({ changed: [], failed: [] })),
-  inferSerenaLanguages: vi.fn(() => ["typescript"]),
-  deriveSerenaLanguages: vi.fn((_cwd: string, languages: string[]) => ({
-    languages,
-    prunable: true,
-  })),
-}));
-
-vi.mock("../../io/serena.js", async (original) => ({
-  ...(await original<typeof import("../../io/serena.js")>()),
-  ...serenaState,
+vi.mock("../../platform/install-lifecycle.js", async (original) => ({
+  ...(await original<typeof import("../../platform/install-lifecycle.js")>()),
+  ...omaCodeState,
 }));
 
 const gortexState = vi.hoisted(() => ({
@@ -91,7 +76,7 @@ const providerState = vi.hoisted(() => ({
   loadProviders: vi.fn(() => ({
     docs: "context7",
     web: "native",
-    code_intelligence: "serena" as CodeProviderName,
+    code_intelligence: "oma-code" as CodeProviderName,
     semantic_memory: "agentmemory",
   })),
 }));
@@ -99,14 +84,6 @@ const providerState = vi.hoisted(() => ({
 vi.mock("../../utils/providers.js", async (original) => ({
   ...(await original<typeof import("../../utils/providers.js")>()),
   loadProviders: providerState.loadProviders,
-}));
-
-vi.mock("../../utils/config.js", async (original) => ({
-  ...(await original<typeof import("../../utils/config.js")>()),
-  loadSerenaConfig: vi.fn(() => ({
-    autoUpdate: false,
-    trustAllProjects: true,
-  })),
 }));
 
 let extractedRepoDir = "";
@@ -251,7 +228,7 @@ describe("update cursor vendor adaptations", () => {
     providerState.loadProviders.mockReturnValue({
       docs: "context7",
       web: "native",
-      code_intelligence: "serena",
+      code_intelligence: "oma-code",
       semantic_memory: "agentmemory",
     });
     hyperframesState.describeToolchain.mockReturnValue({ version: null });
@@ -314,7 +291,8 @@ describe("update cursor vendor adaptations", () => {
     // The release ships one shared config: `oma-config.yaml`. The update
     // never touches the file a user already has unless --force resets it,
     // and seeds a missing one from the template.
-    const TEMPLATE_YAML = "language: en\nmodel_preset: auto\n";
+    const TEMPLATE_YAML =
+      "language: en\nmodel_preset: auto\nproviders:\n  code_intelligence: oma-code\n";
 
     function setupRelease(): { projectDir: string; agentsDir: string } {
       const projectDir = makeTempRoot("oma-update-config-project-");
@@ -402,7 +380,7 @@ describe("update cursor vendor adaptations", () => {
       providerState.loadProviders.mockReturnValue({
         docs: "context7",
         web: "native",
-        code_intelligence: "serena",
+        code_intelligence: "oma-code",
         semantic_memory,
       });
       vi.mocked(manifest.getLocalVersion).mockResolvedValueOnce("9.9.9");
@@ -512,7 +490,7 @@ describe("update cursor vendor adaptations", () => {
     expect(manifest.saveLocalVersion).not.toHaveBeenCalled();
   });
 
-  it("skips Serena maintenance when Gortex is selected", async () => {
+  it("sets up only Gortex when Gortex is selected", async () => {
     const projectDir = makeTempRoot("oma-update-gortex-project-");
     const repoDir = makeTempRoot("oma-update-gortex-repo-");
     extractedRepoDir = repoDir;
@@ -529,33 +507,25 @@ describe("update cursor vendor adaptations", () => {
     process.chdir(projectDir);
     await update({ ci: true });
 
-    expect(serenaState.ensureSerenaProject).not.toHaveBeenCalled();
-    expect(serenaState.ensureOmaSerenaContexts).not.toHaveBeenCalled();
-    // Gortex gets the same per-update project maintenance Serena gets:
-    // excludes reconciled and the root (re-)registered with the daemon.
+    expect(omaCodeState.setUpOmaCode).not.toHaveBeenCalled();
+    // On every update: the excludes, and the root registered with the daemon.
     expect(gortexState.ensureGortexProject).toHaveBeenCalledWith(
       expect.stringContaining("oma-update-gortex-project-"),
     );
   });
 
-  it("maintains neither Serena nor Gortex when oma-code is selected", async () => {
+  it("sets up only oma-code by default", async () => {
     const projectDir = makeTempRoot("oma-update-code-project-");
     const repoDir = makeTempRoot("oma-update-code-repo-");
     extractedRepoDir = repoDir;
     mockInstallRoot = projectDir;
     writeRepoConfig(repoDir, ["codex"]);
     createExistingVendorRoots(projectDir, ["codex"]);
-    providerState.loadProviders.mockReturnValue({
-      docs: "context7",
-      web: "native",
-      code_intelligence: "oma-code",
-      semantic_memory: "agentmemory",
-    });
 
     process.chdir(projectDir);
     await update({ ci: true });
 
-    expect(serenaState.ensureSerenaProject).not.toHaveBeenCalled();
+    expect(omaCodeState.setUpOmaCode).toHaveBeenCalledOnce();
     expect(gortexState.ensureGortexProject).not.toHaveBeenCalled();
     expect(
       readFileSync(join(projectDir, ".codex", "config.toml"), "utf8"),
@@ -566,6 +536,10 @@ describe("update cursor vendor adaptations", () => {
     const projectDir = makeTempRoot("oma-update-current-gortex-");
     mockInstallRoot = projectDir;
     writeRepoConfig(projectDir, ["codex"]);
+    appendFileSync(
+      join(projectDir, ".agents", "oma-config.yaml"),
+      "providers:\n  code_intelligence: gortex\n",
+    );
     createExistingVendorRoots(projectDir, ["codex"]);
     providerState.loadProviders.mockReturnValue({
       docs: "context7",
@@ -580,21 +554,6 @@ describe("update cursor vendor adaptations", () => {
     await update({ ci: true });
     expect(gortexState.ensureGortexProject).toHaveBeenCalledOnce();
     expect(manifest.saveLocalVersion).not.toHaveBeenCalled();
-  });
-
-  it("does not run Gortex project setup when Serena is selected", async () => {
-    const projectDir = makeTempRoot("oma-update-serena-project-");
-    const repoDir = makeTempRoot("oma-update-serena-repo-");
-    extractedRepoDir = repoDir;
-    mockInstallRoot = projectDir;
-    writeRepoConfig(repoDir, ["codex"]);
-    createExistingVendorRoots(projectDir, ["codex"]);
-
-    process.chdir(projectDir);
-    await update({ ci: true });
-
-    expect(serenaState.ensureSerenaProject).toHaveBeenCalled();
-    expect(gortexState.ensureGortexProject).not.toHaveBeenCalled();
   });
 
   it("reconciles Gortex MCP drift when the installed version is current", async () => {

@@ -2,6 +2,12 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { placeOmaCode } from "../../__tests__/fake-oma-code.js";
+
+vi.mock("./environment-checks.js", () => ({
+  checkCLI: async () => ({ installed: true }),
+}));
+
 import { collectProviderCheck } from "./providers.js";
 
 let root: string;
@@ -9,6 +15,8 @@ beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), "oma-doctor-search-"));
   mkdirSync(join(root, ".agents"));
   writeFileSync(join(root, ".agents", "oma-config.yaml"), "language: en\n");
+  vi.stubEnv("OMA_HOME", join(root, "home"));
+  placeOmaCode(join(root, "home"));
 });
 afterEach(() => {
   rmSync(root, { recursive: true, force: true });

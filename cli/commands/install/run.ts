@@ -4,15 +4,6 @@ import * as p from "@clack/prompts";
 import pc from "picocolors";
 import { PRESETS } from "../../constants/index.js";
 import { maybeApplyRecommendedGitConfig } from "../../io/git-recommended.js";
-import { serenaReplUpgradeMessage } from "../../io/serena/binary.js";
-import {
-  deriveSerenaLanguages,
-  ensureOmaSerenaContexts,
-  ensureSerenaBinary,
-  ensureSerenaProject,
-  inferSerenaLanguages,
-  SERENA_INSTALL_HINT,
-} from "../../io/serena.js";
 import { downloadAndExtract } from "../../io/tarball.js";
 import { maybePromptGitHubStar } from "../../platform/github-star.js";
 import {
@@ -39,7 +30,6 @@ import {
   readVersionInstallMode,
   saveLocalVersion,
 } from "../../platform/manifest.js";
-import { storeSerenaHandshakeDetached } from "../../platform/serena-handshake.js";
 import {
   createGlobalSkillDiscoveryLinks,
   createVendorSymlinks,
@@ -58,7 +48,6 @@ import { promptUninstallCompetitors } from "../../utils/competitors.js";
 import {
   isTelemetryEnabled,
   loadDevToolsBrowsers,
-  loadSerenaConfig,
 } from "../../utils/config.js";
 import { tildePath } from "../../utils/display-path.js";
 import { type FolderHost, hostFolder } from "../../utils/host-folder.js";
@@ -514,109 +503,10 @@ export async function install(options: InstallOptions = {}): Promise<void> {
         );
       }
 
-      // --- Serena Project Setup ---
-      if (providerSelection.providers.code_intelligence === "serena") {
-        // A global install has no project: its root is $HOME (or OMA_HOME),
-        // which is not a codebase. Running per-project setup against it wrote
-        // `~/.serena/project.yml` and appended $HOME to serena's `projects:`
-        // list on every (re)install — see isForbiddenSerenaProjectRoot for what
-        // that breaks. Serena resolves the real project from the session's
-        // working directory at MCP start (`--project-from-cwd`), so there is
-        // nothing for install to do here. Gating on the MODE (not just the
-        // path) also skips the language scan, which would otherwise walk up to
-        // 20k files under $HOME for no result.
-        if (getInstallMode() === "global") {
-          p.log.info(
-            pc.dim(
-              "Serena project setup skipped (global install) — serena resolves the project from your working directory.",
-            ),
-          );
-        } else {
-          // Detection from the project's own files wins; the skill-derived set
-          // is the fallback for an empty scaffold, where there is nothing to
-          // detect yet and pruning would be guesswork.
-          const { languages: serenaLangs, prunable } = deriveSerenaLanguages(
-            installRoot,
-            inferSerenaLanguages(installRoot),
-          );
-          const { configured, maxAnswerChars, trustedProjects } =
-            ensureSerenaProject(installRoot, serenaLangs, {
-              prunable,
-              trustAllProjects: loadSerenaConfig(installRoot).trustAllProjects,
-            });
-          if (configured === "created") {
-            p.log.success(
-              pc.green(`Serena project configured (${serenaLangs.join(", ")})`),
-            );
-          } else if (configured === "reconciled") {
-            p.log.success(
-              pc.green(`Serena languages updated (${serenaLangs.join(", ")})`),
-            );
-          }
-          if (maxAnswerChars) {
-            p.log.success(
-              pc.green(
-                "Serena default_max_tool_answer_chars set (avoids truncated search hits)",
-              ),
-            );
-          }
-          if (trustedProjects.changed) {
-            p.log.success(
-              pc.green(
-                "Serena trusted_project_path_patterns set to ['**'] (opt out: serena.trust_all_projects: false)",
-              ),
-            );
-          }
-        }
-
-        // The Serena MCP transport runs `command: "serena"` (migration 009), so
-        // the binary must be on PATH. Best-effort self-install when missing —
-        // graceful when `uv` is absent (e.g. CI), so install never hard-fails.
-        const serenaBinary = ensureSerenaBinary({
-          autoUpdate: loadSerenaConfig(installRoot).autoUpdate,
-          onInstallStart: () =>
-            p.log.info(
-              "Installing serena-agent (uv tool install — first run may take a minute)…",
-            ),
-        });
-        if (serenaBinary.status === "installed") {
-          p.log.success(pc.green("Installed serena-agent"));
-        } else if (serenaBinary.status === "upgraded") {
-          p.log.success(pc.green("Upgraded serena-agent"));
-        } else if (serenaBinary.status === "unchecked") {
-          p.log.warn(serenaBinary.message);
-        } else if (serenaBinary.status === "incompatible") {
-          p.log.warn(serenaReplUpgradeMessage(serenaBinary.version));
-        } else if (serenaBinary.status === "installed-not-on-path") {
-          p.log.warn(
-            "Installed serena-agent, but `serena` is not on PATH — run `uv tool update-shell`, then restart your terminal or IDE.",
-          );
-        } else if (serenaBinary.status === "install-failed") {
-          p.log.warn(
-            `serena-agent install failed — run \`${SERENA_INSTALL_HINT}\` manually.`,
-          );
-        } else if (serenaBinary.status === "uv-missing") {
-          p.log.warn(
-            `serena not found and uv is unavailable — install uv, then run \`${SERENA_INSTALL_HINT}\`.`,
-          );
-        }
-
-        const contexts = ensureOmaSerenaContexts();
-        if (contexts.changed.length > 0) {
-          p.log.success(
-            pc.green("Serena code-intelligence context configured"),
-          );
-        }
-        if (contexts.failed.length > 0) {
-          p.log.warn(
-            `Could not install Serena's OMA context: ${contexts.failed.join(", ")}`,
-          );
-        }
-        await storeSerenaHandshakeDetached(installRoot, { wait: false });
-      } else if (providerSelection.providers.code_intelligence === "gortex") {
-        // --- Gortex Project Setup ---
-        // Same gating as Serena: a global install's root is $HOME, which is
-        // not a codebase — tracking it would crawl the whole home directory.
+      // --- Code Intelligence ---
+      if (providerSelection.providers.code_intelligence === "gortex") {
+        // A global install's root is $HOME, which is not a codebase. Tracking
+        // it would crawl the whole home directory.
         if (getInstallMode() === "global") {
           p.log.info(
             pc.dim(
