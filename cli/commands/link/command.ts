@@ -15,6 +15,7 @@ export function registerLink(program: Command): void {
           vendorFilter: vendors.length > 0 ? vendors : undefined,
           qoderGlobalDefaults: vendors.includes("qoder"),
           dryRun: opts.dryRun,
+          rejectUnknownHosts: true,
         });
       }),
     );
