@@ -39,6 +39,7 @@ import {
   hostFolder,
   hostPath,
 } from "../../utils/host-folder.js";
+import { installCommand } from "../../utils/install-mode-text.js";
 import { omaHome } from "../../utils/oma-home.js";
 import { atomicWriteFileSync } from "../../utils/safe-write.js";
 import { removeInstalledCommandCodeStatusline } from "../../vendors/commandcode/statusline.js";
@@ -329,7 +330,7 @@ export async function uninstall(options: UninstallOptions = {}): Promise<void> {
   // a real removal requires --yes (or OMA_YES=1) even in CI.
   if (isCi && !explicitYes && !options.dryRun) {
     p.cancel(
-      "Refusing to uninstall in CI without --yes. Re-run with `oma uninstall --yes` to confirm.",
+      `Refusing to uninstall in CI without --yes. Re-run with \`${installCommand("oma uninstall --yes")}\` to confirm.`,
     );
     process.exitCode = 1;
     return;

@@ -1177,7 +1177,9 @@ describe("update --global: _install.json lifecycle", () => {
       expect(text).toContain(
         "Installed assets are 8.2.0, newer than this CLI (8.1.0).",
       );
-      expect(text).toContain("Run `oma update` again with the new CLI.");
+      expect(text).toContain(
+        "Run `oma update --global` again with the new CLI.",
+      );
     });
 
     it("stops without writing and names the command when auto_update_cli is off", async () => {
@@ -1365,7 +1367,7 @@ describe("update --global: _install.json lifecycle", () => {
     await update({ global: true, force: true, ci: true });
 
     expect(output.mock.calls.flat().join("\n")).toContain(
-      "Run `oma update` again to install the 8.2.0 assets.",
+      "Run `oma update --global` again to install the 8.2.0 assets.",
     );
   });
 

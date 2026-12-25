@@ -26,6 +26,7 @@ import {
 } from "node:fs";
 import { dirname, join } from "node:path";
 import { backupPathFromRoot } from "../../io/backup.js";
+import { settingsFile } from "../../utils/install-mode-text.js";
 import type { Migration } from "./index.js";
 import { allowsVendor, type MigrationContext } from "./vendor-scope.js";
 
@@ -123,9 +124,7 @@ export const migrateLegacyEpoch: Migration = {
     if (existsSync(legacyPrefs)) {
       cpSync(legacyPrefs, omaConfigPath, { force: true });
       rmSync(legacyPrefs);
-      actions.push(
-        ".agents/config/user-preferences.yaml → .agents/oma-config.yaml",
-      );
+      actions.push(`.agents/config/user-preferences.yaml → ${settingsFile()}`);
 
       const legacyConfigDir = join(cwd, ".agents", "config");
       if (
@@ -170,7 +169,7 @@ export const migrateLegacyEpoch: Migration = {
           );
           writeFileSync(omaConfigPath, updated, "utf-8");
           actions.push(
-            `.agents/oma-config.yaml: model_preset "${current}" → "${canonical}"`,
+            `${settingsFile()}: model_preset "${current}" → "${canonical}"`,
           );
         }
       } catch {

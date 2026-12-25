@@ -13,6 +13,7 @@ import {
 } from "../../state/events.js";
 import { tildePath } from "../../utils/display-path.js";
 import { hostPath, readFolders } from "../../utils/host-folder.js";
+import { installCommand } from "../../utils/install-mode-text.js";
 import { isRecord } from "../../utils/type-guards.js";
 import {
   qwenHookApprovalState,
@@ -417,7 +418,7 @@ export function collectStateDoctorCheck(projectDir: string): StateDoctorCheck {
   const issues: string[] = [];
   if (rootExists && !gitignoreSkipped && !gitignored) {
     issues.push(
-      ".agents/state/ is not gitignored (re-run `oma install` or `oma link` to add it)",
+      `.agents/state/ is not gitignored (re-run \`${installCommand("oma install")}\` or \`${installCommand("oma link")}\` to add it)`,
     );
   }
   if (!index.parseOk) issues.push("state index is corrupt");

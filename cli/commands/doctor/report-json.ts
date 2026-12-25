@@ -1,8 +1,9 @@
 import { DANGLING_WRAPPER_FIX_COMMAND } from "../../platform/skills-installer/dangling-wrappers.js";
 import {
   unlistedRoleFilesMessage,
-  VENDORS_CONFIG,
+  vendorsConfig,
 } from "../../platform/unlisted-role-files.js";
+import { installCommand } from "../../utils/install-mode-text.js";
 import { AUTH_CHECKERS } from "../../vendors/index.js";
 import type { DoctorReport } from "./types.js";
 
@@ -53,7 +54,7 @@ export function serializeReportAsJson(report: DoctorReport): string {
     configProblems: report.configProblems ?? [],
     retiredSkills: report.retiredSkills ?? [],
     danglingWrappers: {
-      fixCommand: DANGLING_WRAPPER_FIX_COMMAND,
+      fixCommand: installCommand(DANGLING_WRAPPER_FIX_COMMAND),
       items: (report.danglingWrappers ?? []).map((w) => ({
         path: w.display,
         kind: w.kind,
@@ -119,7 +120,7 @@ export function serializeReportAsJson(report: DoctorReport): string {
     gitRecommended: report.gitRecommended,
     pluginDuplicates: report.pluginDuplicates ?? [],
     unlistedRoleFiles: {
-      config: VENDORS_CONFIG,
+      config: vendorsConfig(),
       message: unlistedRoleFilesMessage(report.unlistedRoleFiles ?? []) ?? null,
       items: (report.unlistedRoleFiles ?? []).map(
         ({ host, folder, files }) => ({

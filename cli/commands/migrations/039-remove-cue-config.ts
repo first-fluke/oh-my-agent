@@ -14,6 +14,7 @@ import { Document, isMap, parseDocument } from "yaml";
 import { backupPathFromRoot } from "../../io/backup.js";
 import { ensureGitignored } from "../../io/gitignore.js";
 import { overlayConfig } from "../../utils/config-layers.js";
+import { installCommand } from "../../utils/install-mode-text.js";
 import { omaPaths } from "../../utils/oma-home.js";
 import { atomicWriteFileSync } from "../../utils/safe-write.js";
 import { isRecord } from "../../utils/type-guards.js";
@@ -82,14 +83,18 @@ function migrateFile(
       doc = parseDocument(readFileSync(yamlPath, "utf-8"));
       if (doc.errors.length > 0)
         return kept(
-          `Fix the invalid YAML in ${target} and rerun 'oma update'.`,
+          `Fix the invalid YAML in ${target} and rerun '${installCommand("oma update")}'.`,
         );
       const value: unknown = doc.toJS({ maxAliasCount: 100 });
       if (isRecord(value)) existing = value;
       else if (doc.contents !== null)
-        return kept(`Change ${target} to a map and rerun 'oma update'.`);
+        return kept(
+          `Change ${target} to a map and rerun '${installCommand("oma update")}'.`,
+        );
     } catch {
-      return kept(`Make ${target} readable and rerun 'oma update'.`);
+      return kept(
+        `Make ${target} readable and rerun '${installCommand("oma update")}'.`,
+      );
     }
   } else {
     doc = new Document();
@@ -119,7 +124,7 @@ function migrateFile(
             ? error.message
             : "cue export failed";
       return kept(
-        `${reason}. Rerun 'oma update' with a working cue CLI, or move your settings into ${target} manually.`,
+        `${reason}. Rerun '${installCommand("oma update")}' with a working cue CLI, or move your settings into ${target} manually.`,
       );
     }
   }
@@ -195,7 +200,7 @@ function migrateRoot(
       const code = (error as NodeJS.ErrnoException).code;
       const status = code ? ` (${code})` : "";
       reportDeferred(
-        `Could not migrate ${join(root, ".agents", `${name}.cue`)}${status}. Rerun 'oma update'.`,
+        `Could not migrate ${join(root, ".agents", `${name}.cue`)}${status}. Rerun '${installCommand("oma update")}'.`,
       );
     }
   }

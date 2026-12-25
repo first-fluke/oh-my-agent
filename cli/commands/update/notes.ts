@@ -7,6 +7,7 @@ import {
   unlistedRoleFilesMessage,
 } from "../../platform/unlisted-role-files.js";
 import { parseFrontmatter } from "../../utils/frontmatter.js";
+import { installCommand } from "../../utils/install-mode-text.js";
 import type { UpdateUI } from "./ui.js";
 
 const listDir = (dir: string) =>
@@ -87,7 +88,7 @@ export function noteNewSkills(ui: UpdateUI, newSkills: string[]): void {
       ),
       ...newSkills,
       pc.dim(
-        `Run ${pc.cyan("oma update --with-new-skills")} to add ${one ? "it" : "them"}.`,
+        `Run ${pc.cyan(installCommand("oma update --with-new-skills"))} to add ${one ? "it" : "them"}.`,
       ),
     ].join("\n"),
     "New skills available",
