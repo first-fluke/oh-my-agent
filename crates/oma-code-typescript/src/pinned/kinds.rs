@@ -144,6 +144,7 @@ impl Kind {
     pub const JSX_ELEMENT: Kind = Kind(285);
     pub const JSX_SELF_CLOSING_ELEMENT: Kind = Kind(286);
     pub const JSX_OPENING_ELEMENT: Kind = Kind(287);
+    pub const JSX_CLOSING_ELEMENT: Kind = Kind(288);
     pub const JSX_FRAGMENT: Kind = Kind(289);
     pub const JSX_ATTRIBUTE: Kind = Kind(292);
     pub const JSX_ATTRIBUTES: Kind = Kind(293);

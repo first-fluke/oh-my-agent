@@ -12,7 +12,7 @@ use std::ops::Range;
 use oma_code_core::{ProjectPath, Refusal, Why};
 
 use crate::disk::is_below;
-use crate::doubt::{Doubts, is_of_element, unknown};
+use crate::doubt::{Doubts, is_element, is_of_element, unknown};
 use crate::graph::Graph;
 use crate::names::{Names, Reach};
 use crate::own::Own;
@@ -90,6 +90,8 @@ pub struct Judge<'q> {
     /// None when the project does not have the file with the symbol, see [`Names::apart`]. Nothing there can
     /// mean it.
     declarations: HashSet<Handle>,
+    /// It adds something to a package that is not loaded.
+    is_lost: bool,
     found: OnceCell<HashSet<Handle>>,
 }
 
@@ -125,14 +127,16 @@ impl<'q> Judge<'q> {
     ) -> Result<Option<Self>, Refusal> {
         let look = |subject: &&Subject| {
             if !checker.has_own(&subject.file)? {
-                return Ok(Some(HashSet::new()));
+                return Ok(Some((HashSet::new(), false)));
             }
             let file = checker.file(&subject.file)?;
+            let is_lost = subject.adds && is_lost(checker, &file, subject.begin)?;
             let symbol = checker.symbol_at(&file, subject.begin)?;
-            Ok(symbol.map(|symbol| symbol.declarations.into_iter().collect()))
+            let declarations = symbol.map(|symbol| symbol.declarations.into_iter().collect());
+            Ok(declarations.map(|declarations| (declarations, is_lost)))
         };
-        let declarations = checker.decide(&[subject], look)?.pop();
-        let Some(Ok(Some(declarations))) = declarations else {
+        let known = checker.decide(&[subject], look)?.pop();
+        let Some(Ok(Some((declarations, is_lost)))) = known else {
             return Ok(None);
         };
         let built = imports.map(|(_, own)| own.outputs(&subject.file));
@@ -145,6 +149,7 @@ impl<'q> Judge<'q> {
             is_complete,
             built: built.map(|folder| checker.key(&folder)).collect(),
             declarations,
+            is_lost,
             found: OnceCell::new(),
         }))
     }
@@ -159,6 +164,13 @@ impl<'q> Judge<'q> {
     /// Can something that holds for everyone in this project know the symbol?
     fn for_everyone(&self) -> bool {
         self.names.for_everyone && !self.declarations.is_empty()
+    }
+
+    /// Does everyone in this project know the symbol by its name? Then a name of which nobody knows what it means can
+    /// be the same one. `declare namespace jest { interface Matchers {} }` only adds types, and what `jest.fn()` calls
+    /// a package says.
+    fn is_known_to_all(&self) -> bool {
+        self.subject.is_global && !self.declarations.is_empty()
     }
 
     /// What each of these places is, in the same order.
@@ -206,10 +218,20 @@ impl<'q> Judge<'q> {
 
     fn decided(&self, file: &ProjectPath, end: u32, symbol: Option<&Symbol>) -> Reply<Verdict> {
         let symbol = symbol.filter(|symbol| !symbol.is_made_up());
+        if (symbol.is_none() || !self.is_complete) && self.can_be_element(file, end)? {
+            let message = "it is not known which elements a tag can name here";
+            return Ok(Verdict::Open(Why::Missing, message));
+        }
+        if let Some(symbol) = symbol
+            && self.is_it(symbol)
+        {
+            return Ok(self.unless_shared(symbol));
+        }
+        if self.is_lost && self.can_be_joined(file, end, symbol)? {
+            let message = "several files add something to a package here, and that is not loaded";
+            return Ok(Verdict::Open(Why::Missing, message));
+        }
         if let Some(symbol) = symbol {
-            if self.is_it(symbol) {
-                return Ok(self.unless_shared(symbol));
-            }
             if symbol.flags.has(symbols::ALIAS) {
                 let target = self.checker.aliased(symbol)?;
                 if let Some(target) = target.filter(|target| !target.declarations.is_empty()) {
@@ -228,6 +250,34 @@ impl<'q> Judge<'q> {
             return Ok(Verdict::Other);
         }
         self.follow(&file, name, symbol)
+    }
+
+    /// `<shop-card />` is a member of `JSX.IntrinsicElements`. What that has only the whole project says: one file can
+    /// add to it for everyone, another one to a package, and the options decide which of the two counts.
+    fn can_be_element(&self, file: &ProjectPath, end: u32) -> Reply<bool> {
+        let has_elements = self.imports.is_some_and(|(graph, _)| graph.has_elements());
+        if !self.subject.is_member || !has_elements {
+            return Ok(false);
+        }
+        Ok(is_element(self.checker.file(file)?.tree.name_at(end)))
+    }
+
+    /// Can this be a part of what the symbol adds to a package? What several files say with `declare module "kit"`
+    /// becomes one only when the compiler has the package. Until then nobody knows that one is the other, and what
+    /// names there mean. The path does not have to be the same, because packages pass on what others have.
+    fn can_be_joined(&self, file: &ProjectPath, end: u32, symbol: Option<&Symbol>) -> Reply<bool> {
+        let file = self.checker.file(file)?;
+        if added_to(&file, file.tree.name_at(end)).is_some() {
+            return Ok(true);
+        }
+        let declarations = symbol.map_or(&[][..], |symbol| &symbol.declarations);
+        for one in declarations {
+            let file = self.checker.file_by(one.file())?;
+            if added_to(&file, file.tree.node(one.index())).is_none() {
+                return Ok(false);
+            }
+        }
+        Ok(!declarations.is_empty())
     }
 
     /// Has this symbol a declaration of ours?
@@ -299,6 +349,9 @@ impl<'q> Judge<'q> {
             // `{ total }` is a key and a variable.
             if entry.kind() == Kind::SHORTHAND_PROPERTY_ASSIGNMENT {
                 let value = self.checker.shorthand_value(file, entry)?;
+                if value.is_none() && self.is_known_to_all() {
+                    return Ok(UNKNOWN);
+                }
                 if self.leads_here(value)? {
                     return Ok(Verdict::Use);
                 }
@@ -562,8 +615,13 @@ impl<'q> Judge<'q> {
             let is_passed = [Kind::IMPORT_SPECIFIER, Kind::EXPORT_SPECIFIER];
             let is_passed =
                 is_passed.contains(&name.parent().kind()) || import_type(name).is_some();
-            let is_open = is_passed && self.comes_from_here(file, name) == Some(true);
-            return Ok(if is_open { open } else { Verdict::Other });
+            let comes = is_passed.then(|| self.comes_from_here(file, name));
+            return Ok(match comes.flatten() {
+                Some(true) => open,
+                Some(false) => Verdict::Other,
+                None if self.is_known_to_all() && !is_element(name) && !is_label(name) => UNKNOWN,
+                None => Verdict::Other,
+            });
         };
         if !symbol.flags.has(symbols::ALIAS) {
             return Ok(Verdict::Other);
@@ -625,6 +683,8 @@ impl<'q> Judge<'q> {
 
 const SHARED: Verdict = Verdict::Open(Why::Undecided, "only one of several possible types has it");
 
+const UNKNOWN: Verdict = Verdict::Open(Why::Missing, "nothing that is loaded declares this name");
+
 const BUILT: Verdict = Verdict::Open(
     Why::Undecided,
     "it leads to a built file, and nothing says from what that was made",
@@ -632,4 +692,34 @@ const BUILT: Verdict = Verdict::Open(
 
 fn is_key(declaration: &Handle) -> bool {
     KEYS.contains(&declaration.kind())
+}
+
+/// The `declare module "kit"` around a node with which a module adds something to another one. In a script it says all
+/// that there is.
+fn added_to<'t>(file: &'t File, node: Node<'t>) -> Option<Node<'t>> {
+    let is_addition =
+        |at: &Node| at.kind() == Kind::MODULE_DECLARATION && at.child(Part::Name).is_quoted();
+    let module = node.above().find(is_addition);
+    module.filter(|_| file.tree.is_module())
+}
+
+/// Does the declaration at this place add to a module that is not loaded? If it were, the compiler would have put
+/// both together.
+fn is_lost(checker: Checker, file: &File, begin: u32) -> Reply<bool> {
+    let Some(module) = added_to(file, file.tree.around(begin)) else {
+        return Ok(false);
+    };
+    let symbol = checker.symbol_at(file, module.child(Part::Name).end() - 1)?;
+    let declarations = symbol.map_or(Vec::new(), |symbol| symbol.declarations);
+    Ok(declarations.iter().all(|one| one.file() == file.key))
+}
+
+/// Is it the name of a loop, as in `continue outer`?
+fn is_label(name: Node) -> bool {
+    let owners = [
+        Kind::LABELED_STATEMENT,
+        Kind::BREAK_STATEMENT,
+        Kind::CONTINUE_STATEMENT,
+    ];
+    owners.contains(&name.parent().kind()) && name.parent().child(Part::Label) == name
 }

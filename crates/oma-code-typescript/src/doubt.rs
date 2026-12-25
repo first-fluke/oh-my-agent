@@ -456,10 +456,21 @@ impl Doubts<'_> {
     }
 }
 
-/// Are these the attributes of an element like `<div>`?
+/// Does this name stand in a tag, for an element like `<div>`? All others are variables.
+pub fn is_element(name: Node) -> bool {
+    let tags = [
+        Kind::JSX_OPENING_ELEMENT,
+        Kind::JSX_CLOSING_ELEMENT,
+        Kind::JSX_SELF_CLOSING_ELEMENT,
+    ];
+    let text = name.text();
+    let is_plain = text.starts_with(|first: char| first.is_ascii_lowercase()) || text.contains('-');
+    name.kind() == Kind::IDENTIFIER && tags.contains(&name.parent().kind()) && is_plain
+}
+
+/// Are these the attributes of one?
 pub fn is_of_element(attributes: Node) -> bool {
-    let tag = attributes.parent().child(Part::TagName);
-    tag.kind() == Kind::IDENTIFIER && tag.text().starts_with(char::is_lowercase)
+    is_element(attributes.parent().child(Part::TagName))
 }
 
 fn is_expression(node: Node) -> bool {

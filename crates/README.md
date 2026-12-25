@@ -232,12 +232,14 @@ Where Python can take one module or another, every place that depends on it is n
 
 ## What an answer does not promise
 
-An answer names nearly everything that it does not know. Two things it leaves out without a word, because to look for
-them would cost more than the rest of the answer:
+An answer names nearly everything that it does not know. Three things it leaves out without a word, because to look
+for them would cost more than the rest of the answer:
 
 - `definition` in TypeScript: more declarations of the same name in other files. A file can add to a type of another
   one with `declare module "./cart" { interface Cart { … } }`. When the place already leads to a declaration, nobody
   looks for these.
+- `references` in TypeScript: what a name means in a second project. When several projects have the same file, the one
+  whose config is nearest to it says what the names in it mean.
 - `diagnostics` in TypeScript: packages that change a type for the whole project, when only other packages import
   them. `@types/node` does that with `setTimeout`. What the files of the project import themselves is loaded, and the
   packages behind it are searched only when a name is missing.

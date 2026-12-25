@@ -179,6 +179,7 @@ const KINDS = [
   "JsxElement",
   "JsxSelfClosingElement",
   "JsxOpeningElement",
+  "JsxClosingElement",
   "JsxFragment",
   "JsxAttribute",
   "JsxAttributes",

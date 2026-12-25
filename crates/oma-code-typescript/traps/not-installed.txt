@@ -2,12 +2,33 @@
 { "name": "shop", "version": "1.0.0", "dependencies": { "kit": "1.0.0", "gone": "1.0.0" } }
 === tsconfig.json
 {
-  "compilerOptions": { "strict": true, "module": "esnext", "moduleResolution": "bundler", "types": [], "noEmit": true },
+  "compilerOptions": {
+    "strict": true, "module": "esnext", "moduleResolution": "bundler", "types": [], "noEmit": true, "jsx": "react-jsx"
+  },
   "include": ["src"]
 }
 === src/kit.ts
 import "kit";
 declare module "kit" { interface Style { extra?: string; } } // is:Style
+=== src/kit-again.ts
+import "kit";
+declare module "kit" { interface Style { third?: string; } } // open:Style
+=== src/kit-inside.ts
+import "kit";
+declare module "kit" { interface Frame { style: Style; } } // open:Style
+=== src/runner.ts
+export {};
+declare global { namespace Runner { interface Chain { login(): void; } } } // is:Runner
+=== src/run.ts
+export const chain = (one: Runner.Chain) => one.login(); // use:Runner
+Runner.Commands.add("login"); // open:Runner
+=== src/elements.ts
+import "react";
+declare module "react" {
+  namespace JSX { interface IntrinsicElements { "shop-card": { size?: number }; } } // is:React/shop-card
+}
+=== src/page.tsx
+export const one = <shop-card size={1} />; // open:React/shop-card
 === src/style.ts
 import * as Kit from "kit";
 import { Style } from "gone"; // open:Style

@@ -77,8 +77,9 @@ pub struct Names {
     pub for_everyone: bool,
     /// The files that see the symbol of a member and declare something for everyone.
     pub speaking: BTreeSet<ProjectPath>,
-    /// For some of the files: modules from which it can be had and that declare something for everyone, while no
-    /// project has both. When they are loaded together, the file sees what it does not see in truth.
+    /// For some of the files: modules from which it can be had and that declare something for everyone, while it is
+    /// certain of no project that it has both. When they are loaded together, the file sees what it does not see in
+    /// truth.
     pub apart: HashMap<ProjectPath, BTreeSet<ProjectPath>>,
     /// What nobody could read, and what can have to do with it: files, and the configs of those in which it
     /// can stand.
@@ -157,43 +158,55 @@ impl Finder<'_> {
         let context = self.texts.context;
         names.files.retain(|file| !context.is_ignored(file));
         if who != Reach::File {
-            names.open = self.open(&names);
-            names.apart = self.apart(&names)?;
+            let mut unsure = BTreeSet::new();
+            names.apart = self.apart(&names, &mut unsure)?;
+            names.open = self.open(&names, &unsure);
         }
         Ok(names)
     }
 
-    /// See [`Names::apart`].
-    fn apart(&self, names: &Names) -> Result<HashMap<ProjectPath, BTreeSet<ProjectPath>>, Refusal> {
+    /// See [`Names::apart`]. `unsure` gets the files with the imports because of which it is not certain.
+    fn apart(
+        &self,
+        names: &Names,
+        unsure: &mut BTreeSet<ProjectPath>,
+    ) -> Result<HashMap<ProjectPath, BTreeSet<ProjectPath>>, Refusal> {
         let mut apart: HashMap<_, BTreeSet<_>> = HashMap::new();
         let modules = names.through.files().iter();
         for module in modules.filter(|module| self.graph.speaks_for_everyone(module)) {
-            let told = Told::new(self, vec![module.clone()])?;
+            let certain = Told::new(self, vec![module.clone()], true)?;
+            let possible = Told::new(self, vec![module.clone()], false)?;
             for file in names.files.iter().filter(|file| *file != module) {
-                if !told.has(file)? {
-                    let modules = apart.entry(file.clone()).or_default();
-                    modules.insert(module.clone());
+                if certain.both(file)?.is_some() {
+                    continue;
                 }
+                if let Some((config, is_part)) = possible.both(file)? {
+                    unsure.extend(self.graph.unsure_in(config.as_deref(), is_part)?);
+                }
+                let modules = apart.entry(file.clone()).or_default();
+                modules.insert(module.clone());
             }
         }
         Ok(apart)
     }
 
     /// What nobody can read. A config counts where it alone says what an import path means. And for a symbol
-    /// that everyone sees it counts that it lists the files of a project.
-    fn open(&self, names: &Names) -> Vec<Open> {
+    /// that everyone sees it counts that it says which files a project has.
+    fn open(&self, names: &Names, unsure: &BTreeSet<ProjectPath>) -> Vec<Open> {
         let is_vague = |file: &ProjectPath| {
             let config = self.configs.of(file);
             config.is_some_and(|config| self.configs.read(&config).is_vague())
         };
         let mut open = self.graph.open().to_vec();
         // In a mixed file every place is open in any case.
-        for file in names.files.iter().filter(|file| !is_mixed(file)) {
-            if self.graph.is_unsure(file) || names.for_everyone && is_vague(file) {
-                for gap in self.configs.open(file) {
-                    if !open.contains(&gap) {
-                        open.push(gap);
-                    }
+        let files = names.files.iter().filter(|file| {
+            let is_unsure = self.graph.is_unsure(file) || names.for_everyone && is_vague(file);
+            is_unsure && !is_mixed(file)
+        });
+        for file in files.chain(unsure.iter().filter(|_| names.for_everyone)) {
+            for gap in self.configs.open(file) {
+                if !open.contains(&gap) {
+                    open.push(gap);
                 }
             }
         }
@@ -408,13 +421,16 @@ impl<'f> Sight<'f> {
             return Ok(false);
         }
         if self.told.get().is_none() {
-            let told = Told::new(self.finder, self.speaking.clone())?;
+            let told = Told::new(self.finder, self.speaking.clone(), false)?;
             self.told.set(told).ok();
         }
         let told = self.told.get();
-        told.map_or(Ok(false), |told| told.has(file))
+        told.map_or(Ok(false), |told| Ok(told.both(file)?.is_some()))
     }
 }
+
+/// A project: its config, and whether it has only what is a part of it, see [`Graph::has`].
+type Home = (Option<Rc<str>>, bool);
 
 /// Where does it hold what some files declare for everyone?
 struct Told<'f> {
@@ -424,43 +440,80 @@ struct Told<'f> {
     projects: BTreeSet<Rc<str>>,
     /// The nearest configs of all files that can lead to one of them; nothing stands for no config.
     near: BTreeSet<Option<Rc<str>>>,
+    /// Does it not count what a project only can have, because nobody can read its config?
+    is_certain: bool,
 }
 
 impl<'f> Told<'f> {
-    fn new(finder: &'f Finder<'f>, files: Vec<ProjectPath>) -> Result<Self, Refusal> {
+    fn new(
+        finder: &'f Finder<'f>,
+        files: Vec<ProjectPath>,
+        is_certain: bool,
+    ) -> Result<Self, Refusal> {
         let Finder { graph, configs, .. } = finder;
         let leading = graph.loading(files.iter().cloned())?;
-        Ok(Self {
+        let mut told = Self {
             finder,
-            projects: graph.projects(&files, &leading)?,
+            projects: BTreeSet::new(),
             near: leading.iter().map(|file| configs.of(file)).collect(),
             files,
-        })
+            is_certain,
+        };
+        for config in graph.projects(&told.files, &leading)? {
+            if told.is_told(Some(&config), true)? {
+                told.projects.insert(config);
+            }
+        }
+        Ok(told)
     }
 
-    /// Does a project have this file and one of those? The compiler cannot say so later, because it is given
-    /// both.
-    fn has(&self, file: &ProjectPath) -> Result<bool, Refusal> {
-        let Finder { graph, configs, .. } = self.finder;
+    fn is_in(
+        &self,
+        config: Option<&str>,
+        is_part: bool,
+        file: &ProjectPath,
+    ) -> Result<bool, Refusal> {
+        let graph = self.finder.graph;
+        match self.is_certain {
+            true => graph.surely_has(config, is_part, file),
+            false => graph.has(config, is_part, file),
+        }
+    }
+
+    /// Does this project have one of the files?
+    fn is_told(&self, config: Option<&str>, is_part: bool) -> Result<bool, Refusal> {
+        for file in &self.files {
+            if self.is_in(config, is_part, file)? {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+
+    /// A project that has this file and one of those. The compiler cannot say so later, because it is given both.
+    fn both(&self, file: &ProjectPath) -> Result<Option<Home>, Refusal> {
+        let configs = self.finder.configs;
         let own = configs.of(file);
+        // Nobody can say which files a project has when its config cannot be read.
+        let is_vague = |config| !self.is_certain && configs.read(config).is_vague();
         if let Some(config) = &own
-            // Nobody can say which files a project has when its config cannot be read.
-            && (self.projects.contains(config) || configs.read(config).is_vague())
+            && (self.projects.contains(config) || is_vague(config))
         {
-            return Ok(true);
+            return Ok(Some((own, true)));
         }
         // A file can be in several, like one that a config at the root lists together with those of all
         // packages.
         for config in &self.projects {
-            if graph.has(Some(config), true, file)? {
-                return Ok(true);
+            if self.is_in(Some(config), true, file)? {
+                return Ok(Some((Some(config.clone()), true)));
             }
         }
         // A file that is no part of its project sees also others that are none.
         let own_path = own.as_deref();
-        Ok(self.near.contains(&own)
-            && !graph.has(own_path, true, file)?
-            && graph.has_one(own_path, false, &self.files)?)
+        let has_both = self.near.contains(&own)
+            && !self.is_in(own_path, true, file)?
+            && self.is_told(own_path, false)?;
+        Ok(has_both.then_some((own, false)))
     }
 }
 
@@ -695,7 +748,8 @@ mod tests {
         assert_eq!(files, ["app/globals.d.ts: total", "lib/a.ts: total"]);
     }
 
-    /// Nobody can say which files a project has when its config cannot be read, so all of them can see it.
+    /// Nobody can say which files a project has when its config cannot be read. So the answer names that config, and
+    /// it does not claim that the files there see the name.
     #[test]
     fn a_name_that_everyone_sees_beside_a_config_with_a_gap() {
         let (files, names) = follow(
@@ -714,7 +768,38 @@ mod tests {
         assert_eq!(files, ["app/globals.d.ts: total", "web/a.ts: total"]);
         let open = names.open.iter().map(|open| open.path.as_str());
         assert_eq!(open.collect::<Vec<_>>(), ["web/tsconfig.json"]);
-        assert!(names.apart.is_empty());
+        let [globals, a] = ["app/globals.d.ts", "web/a.ts"].map(ProjectPath::new);
+        assert!(names.is_apart(&a.unwrap(), &globals.unwrap()));
+    }
+
+    /// An import in one project can lead to every file, as long as nobody can read what its config says. That does
+    /// not bring together what two others have.
+    #[test]
+    fn a_name_that_everyone_sees_in_two_projects_beside_a_gap() {
+        let (files, names) = follow(
+            &[
+                ("app/globals.d.ts", "declare var total: number;"),
+                ("app/tsconfig.json", "{}"),
+                ("lib/tsconfig.json", "{}"),
+                ("lib/a.ts", "export {}; total;"),
+                (
+                    "web/tsconfig.json",
+                    r#"{"extends": "./made/tsconfig.json"}"#,
+                ),
+                ("web/b.ts", "import '$lib/b';"),
+                (
+                    "kit/tsconfig.json",
+                    r#"{"extends": "./made/tsconfig.json"}"#,
+                ),
+            ],
+            "total",
+            Reach::Importers,
+        );
+        assert_eq!(files, ["app/globals.d.ts: total", "lib/a.ts: total"]);
+        let open = names.open.iter().map(|open| open.path.as_str());
+        assert_eq!(open.collect::<Vec<_>>(), ["web/tsconfig.json"]);
+        let [globals, a] = ["app/globals.d.ts", "lib/a.ts"].map(ProjectPath::new);
+        assert!(names.is_apart(&a.unwrap(), &globals.unwrap()));
     }
 
     #[test]

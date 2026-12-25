@@ -444,13 +444,14 @@ impl<'q> Search<'q> {
                 Level::Everything | Level::Errors => Some(graph.around(file)?),
                 _ => None,
             };
-            let group = groups.entry((key, ambient, names.apart.get(file)));
+            let is_stray = graph.is_stray(config.as_deref(), file)?;
+            let group = groups.entry((key, ambient, names.apart.get(file), is_stray));
             let (_, files) = group.or_insert((config, BTreeSet::new()));
             files.insert(file.clone());
         }
 
         let mut projects = Vec::new();
-        for ((_, ambient, apart), (config, files)) in groups {
+        for ((_, ambient, apart, _), (config, files)) in groups {
             let mut others = BTreeSet::from([subject.file.clone()]);
             let mut packages = Vec::new();
             if level == Level::Files {

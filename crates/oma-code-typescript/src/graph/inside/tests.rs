@@ -285,6 +285,17 @@ module.exports = 1;
         let script = script.unwrap();
         assert!(graph.has(Some(&config), false, &script).unwrap());
         assert!(!graph.has(Some(&config), true, &script).unwrap());
+        let is_stray = |file| graph.is_stray(Some(&config), &ProjectPath::new(file).unwrap());
+        let files = [
+            "src/kinds.d.ts",
+            "shared/b.d.ts",
+            "test/setup.d.ts",
+            "test/deep/kit.d.ts",
+        ];
+        assert_eq!(
+            files.map(is_stray),
+            [Ok(false), Ok(false), Ok(false), Ok(true)]
+        );
     });
 }
 
@@ -299,7 +310,8 @@ fn files_without_a_config() {
     });
 }
 
-/// Where the config says less than the compiler would read in it, an import can lead to every file.
+/// Where the config says less than the compiler would read in it, an import can lead to every file. But that is not
+/// certain of any.
 #[test]
 fn a_config_with_a_gap() {
     let text = r#"
@@ -317,11 +329,19 @@ import "./b";
 export {};
 === app/kinds.d.ts
 "#;
-    with_graph(text, |_, graph| {
-        assert_eq!(
-            around(graph, "web/a.ts"),
-            "web/deep/kinds.d.ts web/other.d.ts"
-        );
+    with_graph(text, |disk, graph| {
+        let config = disk.full(&ProjectPath::new("web/tsconfig.json").unwrap());
+        for (file, has, surely_has) in [
+            ("web/a.ts", true, true),
+            ("web/deep/kinds.d.ts", true, false),
+            ("web/other.d.ts", true, false),
+            ("app/b.ts", false, false),
+        ] {
+            let file = ProjectPath::new(file).unwrap();
+            assert_eq!(graph.has(Some(&config), true, &file), Ok(has));
+            assert_eq!(graph.surely_has(Some(&config), true, &file), Ok(surely_has));
+        }
+        assert_eq!(around(graph, "web/a.ts"), "");
         assert_eq!(around(graph, "app/a.ts"), "");
     });
 }

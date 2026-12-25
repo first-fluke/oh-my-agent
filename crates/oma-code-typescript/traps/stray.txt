@@ -1,0 +1,28 @@
+=== package.json
+{ "name": "root", "private": true, "workspaces": ["packages/*"] }
+=== tsconfig.json
+{
+  "compilerOptions": {
+    "strict": true, "module": "esnext", "moduleResolution": "bundler", "target": "es2022", "types": [], "noEmit": true,
+    "paths": { "@shop/*": ["./packages/*/src"] }
+  },
+  "include": ["packages/*/src"]
+}
+=== packages/core/package.json
+{ "name": "@shop/core", "version": "1.0.0", "main": "index.js", "types": "dist/core.d.ts" }
+=== packages/core/src/parts.ts
+export interface Parts { base: 1; } // use:Parts
+=== packages/core/src/index.ts
+export type { Parts } from "./parts"; // more:Parts
+=== packages/core/src/use.ts
+import type { Parts } from "./parts"; export const more = (one: Parts) => one.extra; // more:Parts use:Parts/extra
+=== packages/core/types/parts.d.ts
+// A build puts this file behind the types of the package. No project has it.
+declare module "@shop/core" { export interface Parts { wheel: 1; extra: 1; } } // more:Parts more:Parts/extra
+=== packages/web/package.json
+{ "name": "@shop/web", "version": "1.0.0", "dependencies": { "@shop/core": "1.0.0" } }
+=== packages/web/src/index.ts
+import "@shop/core";
+declare module "@shop/core" { interface Parts { extra: 1; } } // is:Parts is:Parts/extra
+=== packages/web/src/use.ts
+import type { Parts } from "@shop/core"; export const extra = (one: Parts) => one.extra; // use:Parts use:Parts/extra
