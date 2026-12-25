@@ -64,7 +64,7 @@ Nếu semantic memory không khả dụng, ảnh chụp chỉ dùng các event c
 
 ### Event log {#event-log}
 
-Event log là bản ghi chỉ-nối-thêm (append-only) của một session OMA, lưu dưới dạng `events.jsonl` trong `${OMA_STATE_HOME:-~/.oma}/u/<profile>/sessions/<sid>/`. Mỗi dòng là một event, chẳng hạn `session.created`, `workflow.phase`, `gate.passed`, `decision.made` hoặc `session.ended`. Workflow nối thêm các quyết định bắt buộc bằng `oma state emit` và kiểm tra chúng bằng `oma state verify`; hãy đọc log bằng `oma state get` hoặc `oma state trajectory` thay vì mở file trực tiếp. Xem [`state`](../cli-interfaces/commands.md#state).
+Event log là bản ghi chỉ-nối-thêm (append-only) của một session OMA, lưu dưới dạng `events.jsonl` trong `${OMA_STATE_HOME:-~/.oma}/u/<profile>/sessions/<sid>/`. Mỗi dòng là một event, chẳng hạn `session.created`, `workflow.phase`, `gate.passed`, `decision.made` hoặc `session.ended`. Workflow nối thêm các quyết định bắt buộc bằng `oma state emit`, và khi một workflow liên tục kết thúc, Stop hook hỏi về những quyết định còn thiếu; hãy đọc log bằng `oma state get` hoặc `oma state trajectory` thay vì mở file trực tiếp. Xem [`state`](../cli-interfaces/commands.md#state).
 
 ## Review và bằng chứng
 

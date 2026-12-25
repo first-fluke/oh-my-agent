@@ -702,10 +702,10 @@ oma agent review --vendor qwen -w ./apps/web --no-uncommitted
 为处于活动状态的持久化工作流（oma-mode、ultrawork、work）附加目标契约。契约由持久化模式的 Stop 钩子以机械方式强制执行，是否完成不再由模型自行判断。
 
 ```text
-oma goal set [--workflow <name>] [--session-id <id>] [--gate <keyword>] [--budget-minutes <n>] [--description <text>]
+oma goal set [--workflow <name>] [--session-id <id>] [--gate <keyword>] [--budget-minutes <n>] [--end <status> --reason <text>] [--description <text>]
 ```
 
-`--gate`、`--budget-minutes` 和 `--description` 至少要传入一个，否则命令会以 `Nothing to set` 失败。参见术语表中的[持久化工作流](../getting-started/glossary.md#persistent-workflow)和[停止关卡](../getting-started/glossary.md#stop-gate)。
+`--gate`、`--budget-minutes`、`--end` 和 `--description` 至少要传入一个，否则命令会以 `Nothing to set` 失败。参见术语表中的[持久化工作流](../getting-started/glossary.md#persistent-workflow)和[停止关卡](../getting-started/glossary.md#stop-gate)。
 
 **选项**：
 
@@ -713,14 +713,16 @@ oma goal set [--workflow <name>] [--session-id <id>] [--gate <keyword>] [--budge
 |:-----|:-----------|
 | `--gate <keyword>` | 确定性停止关卡：`typecheck`、`test` 或 `lint`。对应 package.json 中的同名脚本，以 argv 数组形式运行，不经过 shell。设置后，Stop 钩子**只有在这个脚本通过时**才允许工作流结束；失败时会阻止结束，并附上输出末尾，让智能体知道要修复什么。自由格式的命令会被拒绝：关卡值保存在智能体可写的状态文件中，如果执行其中的任意字符串，就会绕过权限层。 |
 | `--budget-minutes <n>` | 从工作流激活时开始计算的挂钟时间预算。超出后，Stop 钩子会停用工作流，并允许如实报告部分完成后停止（由机器判定，在会话事件轨迹中记录为带有 `gate: "budget"` 的 `gate.failed`）。 |
+| `--end <status>`, `--reason <text>` | 以 `partial` 或 `failed` 结束未完成的运行，并说明是什么让它结束。下一次停止时会直接结束工作流，不运行关卡（在 Orca 中也一样），并连同原因记录为失败。已完成的运行用 `--gate` 来证明。 |
 | `--description <text>` | 面向人的目标说明，仅供参考。 |
 | `--workflow <name>` | 多个持久化工作流同时处于活动状态时，指定目标工作流。 |
-| `--session-id <id>` | 状态文件的供应商会话 ID 后缀；仅在多个持久化工作流同时处于活动状态时需要。 |
+| `--session-id <id>` | 要设置的运行：它的会话 ID，或状态文件的供应商会话 ID 后缀。使用 `--end` 时，以及多个持久化工作流同时处于活动状态时需要。 |
 
 **行为说明**：
 - 关卡通过 → 工作流停用，发出 `gate.passed`，允许停止。
 - 每次关卡运行的预算为 25 秒（`OMA_GATE_TIMEOUT_MS` 只能调低它）。关卡失败和超时都会计入强化次数上限（5 次），因此始终失败的关卡不会永远阻止停止。只有当 `test` 脚本能在这个预算内轻松完成时，才优先使用 `--gate test`。
 - 会话在等待其子智能体或后台命令时，以及[在 Orca 中](../core-concepts/parallel-execution.md#inside-orca)时，允许停止且不运行关卡。`--budget-minutes` 仍然有效。
+- 在关卡通过或 `--end` 结束工作流之前，Stop 钩子会询问一次该运行尚未记录的必需决策。[`state verify`](#state) 会显示同样的列表。
 - 没有目标契约时，持久化模式的行为与以前完全相同（只有强化提示）；契约完全由用户选择启用。
 
 **示例**：
@@ -730,6 +732,9 @@ oma goal set --gate typecheck
 
 # Bound an autonomous run: stop honestly after 2 hours even if incomplete
 oma goal set --workflow ultrawork --budget-minutes 120
+
+# A limit ended the run before it was complete
+oma goal set --session-id 20261225-101500 --end partial --reason "no review round is left"
 ```
 
 ### goal cycle（审查轮次） {#goal-cycle}
@@ -1804,14 +1809,15 @@ oma state get <session-id> --json
 oma state trajectory <session-id>
 oma state trajectory <session-id> --open
 oma state decisions list work --json
+oma state verify --workflow work --session-id <session-id> --json
 oma state verify --workflow work --checkpoint remediation-choice --instance <review-round> --session-id <session-id> --json
 oma state archive --older-than 90d --dry-run --json
 oma state purge --older-than 90d --dry-run --json
 ```
 
-`state verify` 需要 `--workflow`、`--checkpoint` 和 `--instance`；用 `state decisions list <workflow>` 列出某个工作流的检查点。`state summary [session-id]` 将会话摘要导出到协调存储。
+`state verify --workflow <name>` 列出 `work`、`ultrawork` 或 `oma-mode` 的一次运行本应记录却没有记录的决策；哪些决策是必需的，可以从运行回执看出。加上 `--checkpoint` 和 `--instance` 时，它只检查任一工作流的一项决策；用 `state decisions list <workflow>` 列出某个工作流的检查点。`state summary [session-id]` 将会话摘要导出到协调存储。
 
-`state emit` 记录一条带有显式类别和会话元数据的 [L1](../getting-started/glossary.md#l1-and-l2-memory) 事件。`state migrate` 把旧版会话迁移到所选配置档。`state repair` 修复格式错误的状态文件。`state decisions list` 和 `state inject-log list|get` 用于查看必需的决策和注入审计条目。`state trajectory` 把会话的 L1 事件和对应供应商会话的转录合并，按回合列出提示词、模型响应、工具调用、耗时和 token 用量；加上 `--open` 会在 Web 仪表盘的 `/trajectory` 中打开。转录从各供应商自己的会话存储读取：Claude Code、Codex、Antigravity、Grok、Qwen Code、Kiro、pi、Command Code、Kimi、DeepSeek Harness 和 Cursor。会遵循 `CLAUDE_CONFIG_DIR`、`CODEX_HOME`、`KIMI_SHARE_DIR` 和 `DSH_HOME`。Kiro 只给提示词记录时间，Cursor 既不记录时间也不记录工具结果，因此 Cursor 的转录不按会话范围截取，而是完整显示。无法读取转录的供应商只显示 L1 事件。`state activate`、`state archive` 和 `state purge` 是显式操作；旧的布尔操作标志会被拒绝。这些命令会改变本地状态，因此请先审查试运行结果，再执行归档或清除。
+`state emit` 记录一条带有显式类别和会话元数据的 [L1](../getting-started/glossary.md#l1-and-l2-memory) 事件。工作流要求的决策如果没有 `instanceId`（说明该决策针对什么），会被拒绝。`state migrate` 把旧版会话迁移到所选配置档。`state repair` 修复格式错误的状态文件。`state decisions list` 和 `state inject-log list|get` 用于查看必需的决策和注入审计条目。`state trajectory` 把会话的 L1 事件和对应供应商会话的转录合并，按回合列出提示词、模型响应、工具调用、耗时和 token 用量；加上 `--open` 会在 Web 仪表盘的 `/trajectory` 中打开。转录从各供应商自己的会话存储读取：Claude Code、Codex、Antigravity、Grok、Qwen Code、Kiro、pi、Command Code、Kimi、DeepSeek Harness 和 Cursor。会遵循 `CLAUDE_CONFIG_DIR`、`CODEX_HOME`、`KIMI_SHARE_DIR` 和 `DSH_HOME`。Kiro 只给提示词记录时间，Cursor 既不记录时间也不记录工具结果，因此 Cursor 的转录不按会话范围截取，而是完整显示。无法读取转录的供应商只显示 L1 事件。`state activate`、`state archive` 和 `state purge` 是显式操作；旧的布尔操作标志会被拒绝。这些命令会改变本地状态，因此请先审查试运行结果，再执行归档或清除。
 
 ### model（模型） {#model}
 
@@ -2054,7 +2060,7 @@ oma version
 | `Removed option -r. Use --project-root.`（还有 `--root`、`--session`、`--timeout-minutes`、`--max-age-days`） | 选项已重命名 | 使用消息中打印的写法：`--project-root`、`--session-id`、`--timeout`、`--expires-after` 或 `--max-age` |
 | `Invalid duration: 30. Include a unit, e.g. 30s or 2m.` | `--expires-after` 或 `--max-age` 等时长选项收到了不带单位的数字 | 加上单位，例如 `30d` |
 | `Interval was rounded. Review with --dry-run, then re-run with --accept-rounded to register it.` | `--every` 的值无法精确表示为 cron 步长 | 先用 `--dry-run` 预览，再加上 `--accept-rounded`，或改用 `--cron` |
-| `Nothing to set: pass at least one of --gate, --budget-minutes, --description` | 运行 `oma goal set` 时没有提供契约 | 加上 `--gate`、`--budget-minutes` 或 `--description` |
+| `Nothing to set: pass at least one of --gate, --budget-minutes, --end, --description` | 运行 `oma goal set` 时没有提供契约 | 加上 `--gate`、`--budget-minutes`、`--end` 或 `--description` |
 
 安装、供应商、钩子和计划任务方面的问题，请参阅[故障排除指南](../guide/troubleshooting.md)。
 

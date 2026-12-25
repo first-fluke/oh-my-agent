@@ -41,7 +41,6 @@ Infer the mode as "Decide and confirm" in `SKILL.md` says, then state the mode, 
 
 ```bash
 oma state emit "decision.made" '{"subject":"video.mode-selection","instanceId":"<brief/script revision>","decision":"<resolved mode, aspect, source, and visual/compositor choices>","rationale":"<brief constraints and existing instruction or delegated choice>","evidence":["<brief or script artifact path>"]}' --session-id {sessionId}
-oma state verify --workflow video --checkpoint mode-selection --instance "<brief/script revision>" --session-id {sessionId}
 ```
 
 ---
@@ -66,7 +65,6 @@ Read `cost.usd` and its providers in the planning manifest. When the estimate re
 
 ```bash
 oma state emit "decision.made" '{"subject":"video.cost-confirmation","instanceId":"<script revision and provider plan>","decision":"<paid|limited|fallback|declined>: <providers, amount, and selected output scope>","rationale":"<estimate and existing authorization or actual decline/limitation>","evidence":["<planning manifest path>"]}' --session-id {sessionId}
-oma state verify --workflow video --checkpoint cost-confirmation --instance "<script revision and provider plan>" --session-id {sessionId}
 ```
 
 If the spend is declined, plan again with `--dry-run` on key-free providers, or stop. Below the limit, note the estimate and go on. A changed estimate or provider needs a new decision only when it needs new authorization. Pass `--yes` only for an authorized paid action. Do not author assets by hand.

@@ -108,11 +108,10 @@ Questions that help choose: {1–2 optional prompts for the user}
 
 Apply `.agents/skills/_shared/core/execution-policy.md`: proceed when the requested work or decision is already authorized; ask only for a material missing decision or new authorization.
 
-Once the option is resolved from the user request, delegated choice, or a clarification, emit and verify the required option-selection decision. Record how the choice was authorized:
+Once the option is resolved from the user request, delegated choice, or a clarification, emit the required option-selection decision. Record how the choice was authorized:
 
 ```bash
 oma state emit "decision.made" '{"subject":"brainstorm.option-selection","instanceId":"<design topic and option revision>","decision":"<selected approach, mechanism, and scoped goal>","rationale":"<comparison evidence and existing instruction, delegated choice, or actual user selection>","evidence":["<option comparison or design artifact path>"]}' --session-id {sessionId}
-oma state verify --workflow brainstorm --checkpoint option-selection --instance "<design topic and option revision>" --session-id {sessionId}
 ```
 
 ---

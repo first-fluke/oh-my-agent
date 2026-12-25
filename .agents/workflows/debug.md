@@ -12,11 +12,10 @@ Read `.agents/skills/oma-debug/SKILL.md` first, when the skill is installed, and
 
 1. **Collect** the error message, the steps to reproduce, what was expected and the environment from the request and the project. Ask only for what is missing there. An error message is enough to begin.
 2. **Reproduce**: run the smallest thing that shows the failure, such as one test, one command or one log query, and keep its output. When nothing shows it here, follow "Cannot Reproduce the Bug" in `.agents/skills/oma-debug/resources/error-playbook.md` and write this limit into the report.
-3. **Diagnose**: follow the failure back to the place where it begins. Record the cause before you change code. `{sessionId}` is the ID that the caller passed; otherwise make one in the form `YYYYMMDD-HHmmss`. More about these commands: `.agents/skills/_shared/runtime/event-spec.md`.
+3. **Diagnose**: follow the failure back to the place where it begins. Record the cause before you change code. `{sessionId}` is the ID that the caller passed; otherwise make one in the form `YYYYMMDD-HHmmss`. More about this command: `.agents/skills/_shared/runtime/event-spec.md`.
 
    ```bash
    oma state emit "decision.made" '{"subject":"debug.root-cause","instanceId":"<bug or reproduction revision>","decision":"<specific causal mechanism at the affected file/symbol and selected fix approach>","rationale":"<how the reproduction and trace establish this cause and reject competing hypotheses>","evidence":["<reproduction/log/test artifact paths>"]}' --session-id {sessionId}
-   oma state verify --workflow debug --checkpoint root-cause --instance "<bug or reproduction revision>" --session-id {sessionId}
    ```
 
 4. **Propose**: tell the user the cause, the smallest repair, and why it removes the cause and not only the symptom. Then go on. Ask only for a decision that is missing or for rights that the request does not give.

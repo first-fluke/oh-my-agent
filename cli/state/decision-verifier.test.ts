@@ -10,9 +10,11 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
+  checkDecision,
   listRequiredDecisionCheckpoints,
   resolveDecisionVerifierSid,
   verifyRequiredDecisions,
+  verifyRunDecisions,
 } from "./decision-verifier.js";
 import {
   activateWorkflowSession,
@@ -261,28 +263,19 @@ describe("required decision verifier", () => {
         );
       }
 
-      for (const [checkpoint, decisions] of Object.entries(checkpoints)) {
-        expect(
-          body,
-          `${workflow} should verify checkpoint ${checkpoint}`,
-        ).toContain(
-          `oma state verify --workflow ${workflow} --checkpoint ${checkpoint}`,
+      // `oma state emit` checks what it writes; no second command does.
+      expect(body, workflow).not.toContain("--checkpoint");
+      for (const { subject } of Object.values(checkpoints).flat()) {
+        expect(body, `${workflow} should emit subject ${subject}`).toContain(
+          `"subject":"${subject}"`,
         );
-
-        for (const decision of decisions) {
-          expect(
-            body,
-            `${workflow} should emit subject ${decision.subject}`,
-          ).toContain(`"subject":"${decision.subject}"`);
-        }
       }
     }
   });
 
-  // Without the option both commands use the active session of the project: they
-  // fail when a workflow opened none, and they can reach another chat's.
-  it("names the session in every decision command that the shipped texts show", () => {
-    const commands = ["skills", "workflows"].flatMap((folder) => {
+  /** Every decision command in the shipped texts, with the file it is in. */
+  const shippedCommands = (pattern: RegExp) =>
+    ["skills", "workflows"].flatMap((folder) => {
       const dir = fileURLToPath(
         new URL(`../../.agents/${folder}/`, import.meta.url),
       );
@@ -291,21 +284,106 @@ describe("required decision verifier", () => {
         .flatMap((file) =>
           readFileSync(join(dir, file), "utf-8")
             .split("\n")
-            .filter((line) =>
-              /oma state (?:emit "decision\.made" '|verify --workflow )/.test(
-                line,
-              ),
-            )
-            // A route selection finds or opens its own session.
-            .filter((line) => !line.includes("--category routing"))
+            .filter((line) => pattern.test(line))
             .map((line) => `${file}: ${line.trim()}`),
         );
     });
 
-    expect(commands.length).toBeGreaterThan(20);
+  // Without the option the command uses the active session of the project: it
+  // fails when a workflow opened none, and it can reach another chat's.
+  it("names the session in every decision command that the shipped texts show", () => {
+    const commands = shippedCommands(
+      /oma state (?:emit "decision\.made" '|verify --workflow )/,
+    )
+      // A route selection finds or opens its own session.
+      .filter((line) => !line.includes("--category routing"));
+
+    expect(commands.length).toBeGreaterThan(15);
     expect(commands.filter((line) => !line.includes("--session-id {"))).toEqual(
       [],
     );
+  });
+
+  it("accepts every decision that the shipped texts show, without a note", () => {
+    // A command with the placeholder `'<json>'` shows no decision to check.
+    const answers = shippedCommands(/oma state emit "decision\.made" '\{/).map(
+      (line) => {
+        const payload = JSON.parse(line.match(/'(\{.*\})'/)?.[1] ?? "null");
+        return `${payload.subject}: ${checkDecision(payload) ?? "fine"}`;
+      },
+    );
+
+    expect(answers.length).toBeGreaterThan(15);
+    expect(answers.filter((line) => !line.endsWith(": fine"))).toEqual([]);
+  });
+
+  describe("before a decision is written", () => {
+    it.each([undefined, "", "  "])(
+      "refuses one of a checkpoint that does not say what it is about: %j",
+      (instanceId) => {
+        expect(() =>
+          checkDecision({ subject: "work.qa-verdict", instanceId }),
+        ).toThrow('work.qa-verdict needs an "instanceId"');
+      },
+    );
+
+    it("points out a subject that the workflow does not know", () => {
+      expect(checkDecision({ subject: "work.qa-veredict" })).toBe(
+        "Note: work.qa-veredict is none of the decisions that /work asks for (work.qa-verdict, work.remediation-choice).",
+      );
+    });
+
+    it.each([
+      "plan.scope-tradeoff",
+      "video.route-selection",
+      "backend.api-contract",
+      "release",
+    ])("says nothing about %s", (subject) => {
+      expect(checkDecision({ subject })).toBeUndefined();
+    });
+  });
+
+  describe("for a whole run", () => {
+    const run = { sid: "oma-ultra", workflow: "ultrawork" };
+    const missingEvents = () =>
+      readEvents(projectDir, run.sid)
+        .filter((event) => event.kind === "decision.missing")
+        .map((event) => event.payload?.checkpoint);
+
+    it("names what is missing and records it", async () => {
+      activateWorkflowSession({ projectDir, ...run });
+      emitEvent(projectDir, run.sid, {
+        kind: "decision.made",
+        payload: {
+          subject: "ultrawork.plan-approved",
+          instanceId: "plan-v1",
+          decision: "Proceed with the scoped plan.",
+          rationale: "PLAN_GATE is met.",
+        },
+      });
+
+      const quiet = { projectDir, ...run, emitMissing: false };
+      expect(await verifyRunDecisions(quiet)).toMatchObject({
+        ok: false,
+        missing: [{ subject: "ultrawork.refine-outcome" }],
+      });
+      expect(missingEvents()).toEqual([]);
+
+      await verifyRunDecisions({ projectDir, ...run });
+      expect(missingEvents()).toEqual(["refine-outcome"]);
+    });
+
+    it("does not call a session without any record complete", async () => {
+      await expect(
+        verifyRunDecisions({ projectDir, sid: "typo", workflow: "work" }),
+      ).rejects.toThrow("Session typo has no records");
+    });
+
+    it("asks for the checkpoint of a workflow without receipts", async () => {
+      await expect(
+        verifyRunDecisions({ projectDir, sid: "oma-debug", workflow: "debug" }),
+      ).rejects.toThrow("Pass --checkpoint and --instance");
+    });
   });
 
   it.each(["execution-scope", "triage-outcome"])(

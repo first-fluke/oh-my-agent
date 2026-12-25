@@ -41,6 +41,12 @@ export interface ModeGoal {
      */
     gate?: string;
   };
+  /** The run ends without being complete. The next stop ends the workflow. */
+  end?: {
+    status: "partial" | "failed";
+    /** What ended it, for the session record. */
+    reason: string;
+  };
 }
 
 export interface ModeState {
@@ -58,6 +64,8 @@ export interface ModeState {
    * gate.passed / gate.failed events onto the same events.jsonl trail.
    */
   omaSid?: string;
+  /** The Stop hook has asked for the decisions that the run had not recorded. */
+  decisionsAsked?: boolean;
   goal?: ModeGoal;
 }
 

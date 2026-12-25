@@ -25,7 +25,7 @@ import {
   relative,
   resolve,
 } from "node:path";
-import { toPosixPath } from "./fs-utils.ts";
+import { notesDir, toPosixPath } from "./fs-utils.ts";
 import type {
   HandlerCtx,
   HandlerResult,
@@ -103,13 +103,7 @@ function splitAtAgentsDir(file: string): { root: string; rest: string } | null {
 
 /** True for a file in the notes folder that `.agents/mcp.json` sets. */
 function isNote(root: string, file: string): boolean {
-  const memory = readJson(join(root, ".agents", "mcp.json"))?.memoryConfig as
-    | { basePath?: unknown }
-    | undefined;
-  return (
-    typeof memory?.basePath === "string" &&
-    below(withoutLinks(resolve(root, memory.basePath)), file) !== null
-  );
+  return below(withoutLinks(notesDir(root)), file) !== null;
 }
 
 /**

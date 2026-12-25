@@ -736,10 +736,10 @@ oma agent review --vendor qwen -w ./apps/web --no-uncommitted
 Koppel een doelcontract aan een actieve persistente workflow (oma-mode, ultrawork, work). Het contract wordt mechanisch afgedwongen door de Stop-hook van de persistente modus; voltooiing is daardoor geen inschatting van het model.
 
 ```text
-oma goal set [--workflow <name>] [--session-id <id>] [--gate <keyword>] [--budget-minutes <n>] [--description <text>]
+oma goal set [--workflow <name>] [--session-id <id>] [--gate <keyword>] [--budget-minutes <n>] [--end <status> --reason <text>] [--description <text>]
 ```
 
-Geef minstens één van `--gate`, `--budget-minutes` of `--description` op; anders mislukt het commando met `Nothing to set`. Zie [Persistente workflow](../getting-started/glossary.md#persistent-workflow) en [Stop gate](../getting-started/glossary.md#stop-gate) in de woordenlijst.
+Geef minstens één van `--gate`, `--budget-minutes`, `--end` of `--description` op; anders mislukt het commando met `Nothing to set`. Zie [Persistente workflow](../getting-started/glossary.md#persistent-workflow) en [Stop gate](../getting-started/glossary.md#stop-gate) in de woordenlijst.
 
 **Opties:**
 
@@ -747,14 +747,16 @@ Geef minstens één van `--gate`, `--budget-minutes` of `--description` op; ande
 |:-----|:-----------|
 | `--gate <keyword>` | Deterministische stop gate: `typecheck`, `test` of `lint`. Koppelt aan het gelijknamige script in package.json, uitgevoerd als argv-array zonder shell. Zolang deze is ingesteld, mag de Stop-hook de workflow **alleen beëindigen wanneer dit script slaagt**; bij een fout blokkeert de hook met het einde van de uitvoer zodat de agent weet wat moet worden hersteld. Vrije commando's worden geweigerd — de gatewaarde staat in een door de agent beschrijfbaar statusbestand, dus willekeurige tekenreeksen daaruit uitvoeren zou de toestemmingslaag omzeilen. |
 | `--budget-minutes <n>` | Klokbudget gemeten vanaf workflowactivatie. Wanneer dit wordt overschreden, deactiveert de Stop-hook de workflow en staat een eerlijke gedeeltelijke stop toe (machineverdict, vastgelegd als `gate.failed` met `gate: "budget"` in het eventlog van de sessie). |
+| `--end <status>`, `--reason <text>` | Beëindigt een onvoltooide run als `partial` of `failed` en zegt wat hem heeft beëindigd. De volgende stop beëindigt de workflow zonder gaterun, ook binnen Orca, en legt hem met die reden vast als mislukt. Een voltooide run bewijs je met `--gate`. |
 | `--description <text>` | Menselijke beschrijving van het doel. Alleen informatief. |
 | `--workflow <name>` | Doelworkflow wanneer meerdere persistente workflows actief zijn. |
-| `--session-id <id>` | Achtervoegsel met de vendorsessie-ID in het statusbestand; alleen nodig wanneer meerdere persistente workflows actief zijn. |
+| `--session-id <id>` | De run waarvoor het geldt: zijn sessie-ID, of het achtervoegsel met de vendorsessie-ID in het statusbestand. Nodig met `--end` en wanneer meerdere persistente workflows actief zijn. |
 
 **Gedragsnotities:**
 - Gate geslaagd → de workflow wordt gedeactiveerd, `gate.passed` wordt uitgegeven en de stop wordt toegestaan.
 - Elke gaterun heeft een budget van 25 seconden (`OMA_GATE_TIMEOUT_MS` kan dit alleen verlagen). Een gatefout en een time-out tellen beide mee voor de reinforcementlimiet (5), zodat een permanent rode gate stops niet eindeloos blokkeert. Gebruik `--gate test` alleen wanneer het `test`-script ruim binnen dat budget klaar is.
 - Zolang de sessie op haar subagenten of achtergrondcommando's wacht, en [binnen Orca](../core-concepts/parallel-execution.md#inside-orca) altijd, is stoppen toegestaan en draait de gate niet. `--budget-minutes` telt wel door.
+- Voordat een geslaagde gate of `--end` de workflow beëindigt, vraagt de Stop-hook één keer naar de vereiste beslissingen die de run niet heeft vastgelegd. [`state verify`](#state) toont dezelfde lijst.
 - Zonder doelcontract gedraagt de persistente modus zich precies als voorheen (alleen reinforcementprompts); het contract is volledig opt-in.
 
 **Voorbeelden:**
@@ -764,6 +766,9 @@ oma goal set --gate typecheck
 
 # Bound an autonomous run: stop honestly after 2 hours even if incomplete
 oma goal set --workflow ultrawork --budget-minutes 120
+
+# A limit ended the run before it was complete
+oma goal set --session-id 20261225-101500 --end partial --reason "no review round is left"
 ```
 
 ### goal cycle
@@ -1852,14 +1857,15 @@ oma state get <session-id> --json
 oma state trajectory <session-id>
 oma state trajectory <session-id> --open
 oma state decisions list work --json
+oma state verify --workflow work --session-id <session-id> --json
 oma state verify --workflow work --checkpoint remediation-choice --instance <review-round> --session-id <session-id> --json
 oma state archive --older-than 90d --dry-run --json
 oma state purge --older-than 90d --dry-run --json
 ```
 
-`state verify` vereist `--workflow`, `--checkpoint` en `--instance`; toon de checkpoints van een workflow met `state decisions list <workflow>`. `state summary [session-id]` exporteert een sessiesamenvatting naar de coördinatieopslag.
+`state verify --workflow <name>` noemt de beslissingen die een run van `work`, `ultrawork` of `oma-mode` had moeten vastleggen en niet heeft vastgelegd; de run-receipts laten zien welke nodig waren. Met `--checkpoint` en `--instance` controleert het commando één beslissing van een willekeurige workflow; toon de checkpoints van een workflow met `state decisions list <workflow>`. `state summary [session-id]` exporteert een sessiesamenvatting naar de coördinatieopslag.
 
-`state emit` legt één [L1](../getting-started/glossary.md#l1-and-l2-memory)-event vast met expliciete categorie- en sessiemetadata. `state migrate` verplaatst legacy-sessies naar het geselecteerde profiel. `state repair` herstelt ongeldige statusbestanden. `state decisions list` en `state inject-log list|get` inspecteren verplichte beslissingen en injectie-auditregels. `state trajectory` koppelt de L1-events van een sessie aan de transcripten van de vendorsessies waarin die draaide. Het resultaat is één overzicht, beurt voor beurt, van prompts, modelantwoorden, toolaanroepen, duur en tokengebruik; `--open` toont het in het webdashboard op `/trajectory`. Transcripten worden gelezen uit de sessieopslag van elke vendor: Claude Code, Codex, Antigravity, Grok, Qwen Code, Kiro, pi, Command Code, Kimi, DeepSeek Harness en Cursor. `CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `KIMI_SHARE_DIR` en `DSH_HOME` worden gerespecteerd. Kiro legt alleen bij prompts een tijdstip vast, en Cursor legt geen tijdstippen of toolresultaten vast; een Cursor-transcript wordt daarom volledig getoond in plaats van afgebakend tot de sessie. Een vendor zonder leesbaar transcript verschijnt alleen met zijn L1-events. `state activate`, `state archive` en `state purge` zijn expliciete acties; de oude booleaanse actievlaggen worden geweigerd. Archiveer of purge pas na controle van een dry-run, omdat deze commando's de lokale status wijzigen.
+`state emit` legt één [L1](../getting-started/glossary.md#l1-and-l2-memory)-event vast met expliciete categorie- en sessiemetadata. Een beslissing die een workflow vereist, wordt zonder `instanceId` geweigerd; dat veld zegt waarover de beslissing gaat. `state migrate` verplaatst legacy-sessies naar het geselecteerde profiel. `state repair` herstelt ongeldige statusbestanden. `state decisions list` en `state inject-log list|get` inspecteren verplichte beslissingen en injectie-auditregels. `state trajectory` koppelt de L1-events van een sessie aan de transcripten van de vendorsessies waarin die draaide. Het resultaat is één overzicht, beurt voor beurt, van prompts, modelantwoorden, toolaanroepen, duur en tokengebruik; `--open` toont het in het webdashboard op `/trajectory`. Transcripten worden gelezen uit de sessieopslag van elke vendor: Claude Code, Codex, Antigravity, Grok, Qwen Code, Kiro, pi, Command Code, Kimi, DeepSeek Harness en Cursor. `CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `KIMI_SHARE_DIR` en `DSH_HOME` worden gerespecteerd. Kiro legt alleen bij prompts een tijdstip vast, en Cursor legt geen tijdstippen of toolresultaten vast; een Cursor-transcript wordt daarom volledig getoond in plaats van afgebakend tot de sessie. Een vendor zonder leesbaar transcript verschijnt alleen met zijn L1-events. `state activate`, `state archive` en `state purge` zijn expliciete acties; de oude booleaanse actievlaggen worden geweigerd. Archiveer of purge pas na controle van een dry-run, omdat deze commando's de lokale status wijzigen.
 
 ### model
 
@@ -2102,7 +2108,7 @@ Geeft de huidige CLI-versie terug en sluit af.
 | `Removed option -r. Use --project-root.` (ook `--root`, `--session`, `--timeout-minutes`, `--max-age-days`) | De optie is hernoemd | Gebruik de schrijfwijze die de melding print: `--project-root`, `--session-id`, `--timeout`, `--expires-after` of `--max-age` |
 | `Invalid duration: 30. Include a unit, e.g. 30s or 2m.` | Een duuroptie zoals `--expires-after` of `--max-age` kreeg een kaal getal | Voeg een eenheid toe, bijvoorbeeld `30d` |
 | `Interval was rounded. Review with --dry-run, then re-run with --accept-rounded to register it.` | De waarde van `--every` is geen zuivere cronstap | Bekijk de preview met `--dry-run` en voeg daarna `--accept-rounded` toe of gebruik `--cron` |
-| `Nothing to set: pass at least one of --gate, --budget-minutes, --description` | `oma goal set` is uitgevoerd zonder contract | Voeg `--gate`, `--budget-minutes` of `--description` toe |
+| `Nothing to set: pass at least one of --gate, --budget-minutes, --end, --description` | `oma goal set` is uitgevoerd zonder contract | Voeg `--gate`, `--budget-minutes`, `--end` of `--description` toe |
 
 Zie de [gids voor probleemoplossing](../guide/troubleshooting.md) voor problemen met installatie, vendors, hooks en schedules.
 

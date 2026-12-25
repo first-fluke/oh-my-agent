@@ -64,7 +64,7 @@ Ist das semantische Memory nicht verfügbar, verwendet der Snapshot nur die loka
 
 ### Ereignisprotokoll {#event-log}
 
-Das Ereignisprotokoll ist der nur anhängbare Verlauf einer OMA-Sitzung, gespeichert als `events.jsonl` unter `${OMA_STATE_HOME:-~/.oma}/u/<profile>/sessions/<sid>/`. Jede Zeile ist ein Ereignis, etwa `session.created`, `workflow.phase`, `gate.passed`, `decision.made` oder `session.ended`. Workflows hängen erforderliche Entscheidungen mit `oma state emit` an und prüfen sie mit `oma state verify`; lesen Sie das Protokoll mit `oma state get` oder `oma state trajectory`, statt die Datei direkt zu öffnen. Siehe [`state`](../cli-interfaces/commands.md#state).
+Das Ereignisprotokoll ist der nur anhängbare Verlauf einer OMA-Sitzung, gespeichert als `events.jsonl` unter `${OMA_STATE_HOME:-~/.oma}/u/<profile>/sessions/<sid>/`. Jede Zeile ist ein Ereignis, etwa `session.created`, `workflow.phase`, `gate.passed`, `decision.made` oder `session.ended`. Workflows hängen erforderliche Entscheidungen mit `oma state emit` an, und am Ende eines persistenten Workflows fragt der Stop-Hook nach fehlenden; lesen Sie das Protokoll mit `oma state get` oder `oma state trajectory`, statt die Datei direkt zu öffnen. Siehe [`state`](../cli-interfaces/commands.md#state).
 
 ## Review und Belege
 

@@ -230,11 +230,11 @@ Optional payload fields:
 
 - `alternatives`
 - `evidence`
-- `instanceId`: concrete finding, revision, or attempt identifier. Required when the event must satisfy a workflow checkpoint.
+- `instanceId`: concrete finding, revision, or attempt identifier. Required when the event must satisfy a workflow checkpoint: `oma state emit` refuses such a decision without it.
 
-> **Substitute real content.** Fill `decision` and `rationale` with the actual choice and cause. Preserve the fixed `subject`; use the same concrete `instanceId` in the emitted payload and verifier. Empty or whitespace-only decision fields are rejected. An optional decision without `instanceId` is retained but cannot satisfy a required checkpoint.
+> **Substitute real content.** Fill `decision` and `rationale` with the actual choice and cause. Preserve the fixed `subject`; use a concrete `instanceId`. Empty or whitespace-only decision fields are rejected. An optional decision without `instanceId` is retained but cannot satisfy a required checkpoint.
 
-Use an instance that changes when the reviewed item changes: iteration plus plan revision, a review round plus the reviewed revision, a finding ID plus patch/revalidation revision, or a target path plus patch revision. A single session-wide constant allows old decisions to satisfy later work. Keep IDs identical for emit and verify; do not emit literal angle-bracket placeholders.
+Use an instance that changes when the reviewed item changes: iteration plus plan revision, a review round plus the reviewed revision, a finding ID plus patch/revalidation revision, or a target path plus patch revision. A single session-wide constant allows old decisions to satisfy later work. Do not emit literal angle-bracket placeholders.
 
 ### `skill.routed`
 
@@ -258,7 +258,7 @@ Records go to the active main workflow session when it was created by the same v
 
 ### `decision.missing`
 
-Records deterministic verifier failure for a required `decision.made` event.
+Records that a required `decision.made` event does not exist. `oma state verify` writes it, and so does the Stop hook when a persistent workflow ends without the decision although it has asked for it.
 
 Required payload fields:
 
@@ -279,7 +279,8 @@ Required payload fields:
 Optional payload fields:
 
 - `reason`: completion cause or failure reason.
+- `summary`: what ended the run, in the words of the agent.
 
-Completion gates and explicit workflow completion end the session as `completed`. Exhausted budgets end it as `failed` with a reason. A failed retryable gate keeps the session active. Terminal events remove matching active-index entries. Persistent-mode termination also exports the coordination summary; other callers can use `oma state summary`. Unsupported terminal statuses are diagnosed and do not mark a session completed.
+Completion gates and explicit workflow completion end the session as `completed`. Exhausted budgets end it as `failed` with a reason. So does an end that the agent declares with `oma goal set --end`, with the reason `ended_partial` or `ended_failed`. A failed retryable gate keeps the session active. Terminal events remove matching active-index entries. Persistent-mode termination also exports the coordination summary; other callers can use `oma state summary`. Unsupported terminal statuses are diagnosed and do not mark a session completed.
 
 Core kinds above have stable contracts. Additional event kinds may be used by extensions; they do not satisfy core decision or terminal contracts.

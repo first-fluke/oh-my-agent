@@ -737,10 +737,10 @@ oma agent review --vendor qwen -w ./apps/web --no-uncommitted
 Gắn một goal contract vào workflow liên tục đang hoạt động (oma-mode, ultrawork, work). Contract được Stop hook của chế độ liên tục thực thi một cách cơ học — việc hoàn tất không còn phụ thuộc vào phán đoán của model.
 
 ```text
-oma goal set [--workflow <name>] [--session-id <id>] [--gate <keyword>] [--budget-minutes <n>] [--description <text>]
+oma goal set [--workflow <name>] [--session-id <id>] [--gate <keyword>] [--budget-minutes <n>] [--end <status> --reason <text>] [--description <text>]
 ```
 
-Truyền ít nhất một trong các tùy chọn `--gate`, `--budget-minutes` hoặc `--description`; nếu không, lệnh thất bại với `Nothing to set`. Xem [Workflow liên tục](../getting-started/glossary.md#persistent-workflow) và [Stop gate](../getting-started/glossary.md#stop-gate) trong bảng thuật ngữ.
+Truyền ít nhất một trong các tùy chọn `--gate`, `--budget-minutes`, `--end` hoặc `--description`; nếu không, lệnh thất bại với `Nothing to set`. Xem [Workflow liên tục](../getting-started/glossary.md#persistent-workflow) và [Stop gate](../getting-started/glossary.md#stop-gate) trong bảng thuật ngữ.
 
 **Tùy chọn:**
 
@@ -748,14 +748,16 @@ Truyền ít nhất một trong các tùy chọn `--gate`, `--budget-minutes` ho
 |:-----|:-----------|
 | `--gate <keyword>` | Stop gate xác định: `typecheck`, `test` hoặc `lint`. Ánh xạ tới script cùng tên trong package.json, chạy dưới dạng mảng argv không qua shell. Khi được đặt, Stop hook chỉ cho phép workflow kết thúc **khi script này pass**; nếu thất bại, hook chặn lại kèm phần cuối của đầu ra để agent biết cần sửa gì. Lệnh dạng tự do bị từ chối — giá trị gate nằm trong một state file mà agent có thể ghi, nên thực thi chuỗi tùy ý từ đó sẽ vượt qua lớp phân quyền. |
 | `--budget-minutes <n>` | Ngân sách thời gian thực tính từ lúc kích hoạt workflow. Khi vượt quá, Stop hook vô hiệu hóa workflow và cho phép dừng giữa chừng một cách trung thực (verdict do máy xác định, được ghi là `gate.failed` với `gate: "budget"` trên session event trail). |
+| `--end <status>`, `--reason <text>` | Kết thúc một lần chạy chưa hoàn thành với `partial` hoặc `failed` và nêu điều gì đã kết thúc nó. Lần dừng tiếp theo kết thúc workflow mà không chạy gate, kể cả bên trong Orca, và ghi nhận là thất bại kèm lý do. Một lần chạy đã hoàn thành thì được chứng minh bằng `--gate`. |
 | `--description <text>` | Mô tả mục tiêu cho người đọc. Chỉ mang tính thông tin. |
 | `--workflow <name>` | Workflow đích khi có nhiều workflow liên tục đang hoạt động. |
-| `--session-id <id>` | Hậu tố vendor session ID của state file; chỉ cần khi có nhiều workflow liên tục đang hoạt động. |
+| `--session-id <id>` | Lần chạy cần áp dụng: session ID của nó, hoặc hậu tố vendor session ID của state file. Bắt buộc với `--end` và khi có nhiều workflow liên tục đang hoạt động. |
 
 **Ghi chú hành vi:**
 - Gate pass → workflow bị vô hiệu hóa, `gate.passed` được phát ra và việc dừng được cho phép.
 - Mỗi lần chạy gate có ngân sách 25 giây (`OMA_GATE_TIMEOUT_MS` chỉ có thể giảm mức này). Gate thất bại và timeout đều được tính vào giới hạn reinforcement (5), nên một gate luôn đỏ không thể chặn việc dừng mãi mãi. Chỉ nên dùng `--gate test` khi script `test` hoàn tất trong phạm vi ngân sách đó một cách thoải mái.
 - Trong khi session chờ subagent hoặc lệnh chạy nền của nó, và luôn luôn khi ở [bên trong Orca](../core-concepts/parallel-execution.md#inside-orca), việc dừng được cho phép và gate không chạy. `--budget-minutes` vẫn được tính.
+- Trước khi một gate đã pass hoặc `--end` kết thúc workflow, Stop hook hỏi một lần về các quyết định bắt buộc mà lần chạy chưa ghi. [`state verify`](#state) cho thấy cùng danh sách đó.
 - Không có goal contract, chế độ liên tục hoạt động y như trước (chỉ có reinforcement prompt) — contract hoàn toàn là opt-in.
 
 **Ví dụ:**
@@ -765,6 +767,9 @@ oma goal set --gate typecheck
 
 # Bound an autonomous run: stop honestly after 2 hours even if incomplete
 oma goal set --workflow ultrawork --budget-minutes 120
+
+# A limit ended the run before it was complete
+oma goal set --session-id 20261225-101500 --end partial --reason "no review round is left"
 ```
 
 ### goal cycle
@@ -1856,14 +1861,15 @@ oma state get <session-id> --json
 oma state trajectory <session-id>
 oma state trajectory <session-id> --open
 oma state decisions list work --json
+oma state verify --workflow work --session-id <session-id> --json
 oma state verify --workflow work --checkpoint remediation-choice --instance <review-round> --session-id <session-id> --json
 oma state archive --older-than 90d --dry-run --json
 oma state purge --older-than 90d --dry-run --json
 ```
 
-`state verify` yêu cầu `--workflow`, `--checkpoint` và `--instance`; liệt kê các checkpoint của một workflow bằng `state decisions list <workflow>`. `state summary [session-id]` xuất bản tóm tắt session vào coordination store.
+`state verify --workflow <name>` liệt kê các quyết định mà một lần chạy `work`, `ultrawork` hoặc `oma-mode` đáng lẽ phải ghi nhưng chưa ghi; biên nhận run cho biết những quyết định nào là cần thiết. Với `--checkpoint` và `--instance`, lệnh kiểm tra một quyết định duy nhất của bất kỳ workflow nào; liệt kê các checkpoint của một workflow bằng `state decisions list <workflow>`. `state summary [session-id]` xuất bản tóm tắt session vào coordination store.
 
-`state emit` ghi một [L1](../getting-started/glossary.md#l1-and-l2-memory) event với category và metadata session tường minh. `state migrate` chuyển các session legacy sang profile đã chọn. `state repair` sửa các state file bị lỗi định dạng. `state decisions list` và `state inject-log list|get` kiểm tra các quyết định bắt buộc và các mục audit về injection. `state trajectory` ghép các L1 event của một session với transcript của các vendor session tương ứng. Kết quả là một bản ghi theo từng lượt gồm prompt, phản hồi của model, tool call, thời gian thực thi và lượng token sử dụng; `--open` mở bản ghi này trong web dashboard tại `/trajectory`. Transcript được đọc từ kho session riêng của từng vendor: Claude Code, Codex, Antigravity, Grok, Qwen Code, Kiro, pi, Command Code, Kimi, DeepSeek Harness và Cursor. Các biến `CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `KIMI_SHARE_DIR` và `DSH_HOME` được tôn trọng. Kiro chỉ ghi thời gian cho prompt, còn Cursor không ghi thời gian lẫn kết quả tool, nên transcript của Cursor được hiển thị toàn bộ thay vì cắt theo session. Vendor không có transcript đọc được chỉ hiển thị L1 event. `state activate`, `state archive` và `state purge` là các hành động tường minh; các flag hành động dạng boolean cũ bị từ chối. Chỉ archive hoặc purge sau khi đã xem kết quả dry-run, vì các lệnh này thay đổi state cục bộ.
+`state emit` ghi một [L1](../getting-started/glossary.md#l1-and-l2-memory) event với category và metadata session tường minh. Lệnh từ chối một quyết định mà workflow yêu cầu nếu thiếu `instanceId`, trường cho biết quyết định đó nói về điều gì. `state migrate` chuyển các session legacy sang profile đã chọn. `state repair` sửa các state file bị lỗi định dạng. `state decisions list` và `state inject-log list|get` kiểm tra các quyết định bắt buộc và các mục audit về injection. `state trajectory` ghép các L1 event của một session với transcript của các vendor session tương ứng. Kết quả là một bản ghi theo từng lượt gồm prompt, phản hồi của model, tool call, thời gian thực thi và lượng token sử dụng; `--open` mở bản ghi này trong web dashboard tại `/trajectory`. Transcript được đọc từ kho session riêng của từng vendor: Claude Code, Codex, Antigravity, Grok, Qwen Code, Kiro, pi, Command Code, Kimi, DeepSeek Harness và Cursor. Các biến `CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `KIMI_SHARE_DIR` và `DSH_HOME` được tôn trọng. Kiro chỉ ghi thời gian cho prompt, còn Cursor không ghi thời gian lẫn kết quả tool, nên transcript của Cursor được hiển thị toàn bộ thay vì cắt theo session. Vendor không có transcript đọc được chỉ hiển thị L1 event. `state activate`, `state archive` và `state purge` là các hành động tường minh; các flag hành động dạng boolean cũ bị từ chối. Chỉ archive hoặc purge sau khi đã xem kết quả dry-run, vì các lệnh này thay đổi state cục bộ.
 
 ### model
 
@@ -2106,7 +2112,7 @@ Xuất phiên bản CLI hiện tại rồi thoát.
 | `Removed option -r. Use --project-root.` (cũng như `--root`, `--session`, `--timeout-minutes`, `--max-age-days`) | Tùy chọn đã được đổi tên | Dùng cách viết mà thông báo in ra: `--project-root`, `--session-id`, `--timeout`, `--expires-after` hoặc `--max-age` |
 | `Invalid duration: 30. Include a unit, e.g. 30s or 2m.` | Một tùy chọn thời lượng như `--expires-after` hoặc `--max-age` nhận một số trần | Thêm đơn vị, ví dụ `30d` |
 | `Interval was rounded. Review with --dry-run, then re-run with --accept-rounded to register it.` | Giá trị `--every` không phải là một bước cron gọn | Xem trước bằng `--dry-run`, rồi thêm `--accept-rounded` hoặc dùng `--cron` |
-| `Nothing to set: pass at least one of --gate, --budget-minutes, --description` | `oma goal set` được chạy mà không có contract | Thêm `--gate`, `--budget-minutes` hoặc `--description` |
+| `Nothing to set: pass at least one of --gate, --budget-minutes, --end, --description` | `oma goal set` được chạy mà không có contract | Thêm `--gate`, `--budget-minutes`, `--end` hoặc `--description` |
 
 Với các sự cố về cài đặt, vendor, hook và schedule, xem [hướng dẫn Khắc phục sự cố](../guide/troubleshooting.md).
 

@@ -64,7 +64,7 @@ Se a memória semântica não estiver disponível, o snapshot usa apenas os even
 
 ### Log de eventos {#event-log}
 
-O log de eventos é o registro append-only de uma sessão do OMA, armazenado como `events.jsonl` em `${OMA_STATE_HOME:-~/.oma}/u/<profile>/sessions/<sid>/`. Cada linha é um evento, como `session.created`, `workflow.phase`, `gate.passed`, `decision.made` ou `session.ended`. Os workflows anexam as decisões obrigatórias com `oma state emit` e as verificam com `oma state verify`; leia o log com `oma state get` ou `oma state trajectory` em vez de abrir o arquivo. Consulte [`state`](../cli-interfaces/commands.md#state).
+O log de eventos é o registro append-only de uma sessão do OMA, armazenado como `events.jsonl` em `${OMA_STATE_HOME:-~/.oma}/u/<profile>/sessions/<sid>/`. Cada linha é um evento, como `session.created`, `workflow.phase`, `gate.passed`, `decision.made` ou `session.ended`. Os workflows anexam as decisões obrigatórias com `oma state emit`, e no fim de um workflow persistente o hook Stop pergunta pelas que faltam; leia o log com `oma state get` ou `oma state trajectory` em vez de abrir o arquivo. Consulte [`state`](../cli-interfaces/commands.md#state).
 
 ## Revisão e evidências
 

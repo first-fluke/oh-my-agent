@@ -55,7 +55,6 @@ Run the command of the mode. `i18n` and `lint` only report: the CLI never edits 
 
 ```bash
 oma state emit "decision.made" '{"subject":"docs.sync-patch-approval","instanceId":"<doc path>@<patch revision>","decision":"<apply|skip>: <doc path>; <specific correction or skip reason>","rationale":"<existing scoped edit authorization or actual unresolved patch choice>","evidence":["<patch proposal/diff artifact path>"]}' --session-id {sessionId}
-oma state verify --workflow docs --checkpoint sync-patch-approval --instance "<doc path>@<patch revision>" --session-id {sessionId}
 ```
 
 Apply with `git apply` or by writing the document. After the batch, run `oma docs verify --json > /dev/null` once, which writes the reference index again.

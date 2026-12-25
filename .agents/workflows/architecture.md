@@ -71,7 +71,6 @@ Record the recommendation, its authority status, and supporting comparison. Keep
 
 ```bash
 oma state emit "decision.made" '{"subject":"architecture.adr-complete","instanceId":"<artifact path and revision>","decision":"<Proposed|Accepted>: <recommended or authorized option and structural boundary>.","rationale":"<option comparison, constraints, and actual acceptance authority when Accepted>","evidence":["<architecture artifact path>","<supporting comparison/authorization evidence>"]}' --session-id {sessionId}
-oma state verify --workflow architecture --checkpoint adr-complete --instance "<artifact path and revision>" --session-id {sessionId}
 ```
 
 Then guide the next step:

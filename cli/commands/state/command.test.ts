@@ -122,15 +122,12 @@ describe("state command registration", () => {
       .filter((name) => name.startsWith("state:"));
 
     expect(verify).toBeDefined();
-    expect(verify?.options.some((option) => option.long === "--workflow")).toBe(
-      true,
-    );
+    // Without a checkpoint it checks a whole run.
     expect(
-      verify?.options.some((option) => option.long === "--checkpoint"),
-    ).toBe(true);
-    expect(
-      verify?.options.find((option) => option.long === "--instance")?.mandatory,
-    ).toBe(true);
+      verify?.options
+        .filter((option) => option.mandatory)
+        .map((option) => option.long),
+    ).toEqual(["--workflow"]);
     expect(stateCommandNames).toEqual(
       expect.arrayContaining([
         "state:emit",

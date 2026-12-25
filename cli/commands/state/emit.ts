@@ -3,6 +3,7 @@ import {
   ROUTING_CATEGORY,
   resolveRouteSid,
 } from "../../../.agents/hooks/core/skill-route.js";
+import { checkDecision } from "../../state/decision-verifier.js";
 import {
   emitEventWithMemory,
   getActiveSid,
@@ -83,6 +84,9 @@ export function registerEmit(program: Command): void {
         // from a monorepo sub-package writes to the repo-level `.agents/`
         // instead of materializing a stray `<sub-package>/.agents/`.
         const projectDir = resolveProjectRoot();
+        const payload = parsePayload(payloadRaw);
+        const note =
+          kind === "decision.made" ? checkDecision(payload) : undefined;
         // Route-selection decisions (`--category routing`) usually happen
         // outside any workflow: they land in the live workflow session when
         // there is one, otherwise in a skill-routing session created on demand.
@@ -100,7 +104,7 @@ export function registerEmit(program: Command): void {
           vendorSid: emitOptions.vendorSid,
           parentEventId: emitOptions.parentEventId,
           causalityKey: emitOptions.causalityKey,
-          payload: parsePayload(payloadRaw),
+          payload,
         });
 
         // A terminal session gets a best-effort human-readable summary. The
@@ -117,9 +121,12 @@ export function registerEmit(program: Command): void {
           const mirror = summary
             ? { ...summary, memoryName: summary.summaryName }
             : undefined;
-          console.log(JSON.stringify({ event, summary, mirror }, null, 2));
+          console.log(
+            JSON.stringify({ event, note, summary, mirror }, null, 2),
+          );
         } else {
           console.log(`Emitted ${event.kind} ${event.eventId} -> ${sid}`);
+          if (note) console.log(note);
           if (summary) {
             console.log(
               summary.written

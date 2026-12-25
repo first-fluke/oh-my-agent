@@ -64,7 +64,7 @@ flowchart LR
 
 ### イベントログ {#event-log}
 
-イベントログは OMA セッションの追記専用の記録で、`${OMA_STATE_HOME:-~/.oma}/u/<profile>/sessions/<sid>/` の下に `events.jsonl` として保存されます。1 行が 1 つのイベントで、`session.created`、`workflow.phase`、`gate.passed`、`decision.made`、`session.ended` などがあります。ワークフローは必須の決定を `oma state emit` で追記し、`oma state verify` で確認します。ログはファイルを直接開かず、`oma state get` または `oma state trajectory` で読みます。詳しくは [`state`](../cli-interfaces/commands.md#state) を参照してください。
+イベントログは OMA セッションの追記専用の記録で、`${OMA_STATE_HOME:-~/.oma}/u/<profile>/sessions/<sid>/` の下に `events.jsonl` として保存されます。1 行が 1 つのイベントで、`session.created`、`workflow.phase`、`gate.passed`、`decision.made`、`session.ended` などがあります。ワークフローは必須の決定を `oma state emit` で追記し、永続ワークフローの終わりには Stop フックが足りない決定を尋ねます。ログはファイルを直接開かず、`oma state get` または `oma state trajectory` で読みます。詳しくは [`state`](../cli-interfaces/commands.md#state) を参照してください。
 
 ## レビューと証拠
 

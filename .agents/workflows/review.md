@@ -13,11 +13,10 @@ Read `.agents/skills/oma-qa/SKILL.md` first and review as it says. This page add
 1. **Scope**: take it from the request: files, a branch, a pull request or the whole project. Compare a branch or a pull request with its base. When the request names nothing, review what is not committed and what the branch has changed, and say so. Ask only when there is nothing to review.
 2. **Review**: go through `.agents/skills/oma-qa/resources/checklist.md` and leave out the parts that the scope cannot touch. Run the audit tools for the stack (`npm audit`, `bandit` or their counterpart). Run tests, linters and coverage only when the user asks for them.
 3. **Report**: write `.agents/results/result-review-{sessionId}.md`, the most severe finding first. Each one has `file:line`, what is wrong, how you reproduced it, and the repair as code. What you could not reproduce or check stands apart as a gap, with the parts that you left out and the tools that were missing.
-4. **Record** the severity of every finding, once per review round and also when there is none, then show the report in the chat. More about these commands: `.agents/skills/_shared/runtime/event-spec.md`.
+4. **Record** the severity of every finding, once per review round and also when there is none, then show the report in the chat. More about this command: `.agents/skills/_shared/runtime/event-spec.md`.
 
    ```bash
    oma state emit "decision.made" '{"subject":"review.severity-classification","instanceId":"<review round>@<reviewed revision>","decision":"<F1 CRITICAL; F2 and F3 HIGH; F4 LOW|no findings in the identified scope>","rationale":"<observed impact, prerequisites, and evidence that decided the severities>","evidence":["<review report and relevant check/log paths>"]}' --session-id {sessionId}
-   oma state verify --workflow review --checkpoint severity-classification --instance "<review round>@<reviewed revision>" --session-id {sessionId}
    ```
 
 ## A large scope

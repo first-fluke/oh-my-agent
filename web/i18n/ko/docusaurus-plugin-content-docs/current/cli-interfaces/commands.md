@@ -702,10 +702,10 @@ oma agent review --vendor qwen -w ./apps/web --no-uncommitted
 활성 지속 워크플로우(oma-mode, ultrawork, work)에 목표 계약을 붙입니다. 이 계약은 지속 모드 Stop 훅이 기계적으로 강제하므로, 완료 여부가 더 이상 모델의 판단에 달려 있지 않습니다.
 
 ```text
-oma goal set [--workflow <name>] [--session-id <id>] [--gate <keyword>] [--budget-minutes <n>] [--description <text>]
+oma goal set [--workflow <name>] [--session-id <id>] [--gate <keyword>] [--budget-minutes <n>] [--end <status> --reason <text>] [--description <text>]
 ```
 
-`--gate`, `--budget-minutes`, `--description` 중 하나 이상을 전달해야 합니다. 그렇지 않으면 명령이 `Nothing to set`으로 실패합니다. 용어집의 [지속 워크플로우](../getting-started/glossary.md#persistent-workflow)와 [정지 게이트](../getting-started/glossary.md#stop-gate)를 참고합니다.
+`--gate`, `--budget-minutes`, `--end`, `--description` 중 하나 이상을 전달해야 합니다. 그렇지 않으면 명령이 `Nothing to set`으로 실패합니다. 용어집의 [지속 워크플로우](../getting-started/glossary.md#persistent-workflow)와 [정지 게이트](../getting-started/glossary.md#stop-gate)를 참고합니다.
 
 **옵션:**
 
@@ -713,14 +713,16 @@ oma goal set [--workflow <name>] [--session-id <id>] [--gate <keyword>] [--budge
 |:-----|:-----------|
 | `--gate <keyword>` | 결정론적 정지 게이트로 `typecheck`, `test`, `lint` 중 하나입니다. 같은 이름의 package.json 스크립트로 연결되며 셸 없이 argv 배열로 실행합니다. 설정된 동안 Stop 훅은 **이 스크립트가 통과할 때만** 워크플로우 종료를 허용하고, 실패하면 출력 끝부분과 함께 차단해 에이전트가 무엇을 고쳐야 할지 알게 합니다. 자유 형식 명령은 거부합니다. 게이트 값은 에이전트가 쓸 수 있는 상태 파일에 있으므로, 임의 문자열을 실행하면 권한 계층을 우회하게 되기 때문입니다. |
 | `--budget-minutes <n>` | 워크플로우 활성화 시점부터 재는 wall-clock 예산입니다. 이를 넘기면 Stop 훅이 워크플로우를 비활성화하고 솔직하게 부분 완료로 멈추도록 허용합니다(기계 판정이며, 세션 이벤트 기록에 `gate: "budget"`과 함께 `gate.failed`로 남습니다). |
+| `--end <status>`, `--reason <text>` | 완료되지 않은 실행을 `partial` 또는 `failed`로 끝내고 무엇 때문에 끝났는지 남깁니다. 다음 종료 때 게이트를 실행하지 않고 워크플로우를 끝내며(Orca 안에서도 같습니다), 그 이유와 함께 실패로 기록합니다. 완료된 실행은 `--gate`로 증명합니다. |
 | `--description <text>` | 목표에 대한 사람용 설명입니다. 정보 제공 목적으로만 씁니다. |
 | `--workflow <name>` | 여러 지속 워크플로우가 활성일 때 대상 워크플로우를 지정합니다. |
-| `--session-id <id>` | 상태 파일의 벤더 세션 ID 접미사입니다. 여러 지속 워크플로우가 활성일 때만 필요합니다. |
+| `--session-id <id>` | 대상 실행입니다. 그 실행의 세션 ID나 상태 파일의 벤더 세션 ID 접미사를 지정합니다. `--end`를 쓸 때와 여러 지속 워크플로우가 활성일 때 필요합니다. |
 
 **동작 참고:**
 - 게이트 통과 → 워크플로우가 비활성화되고 `gate.passed`가 발생하며 종료가 허용됩니다.
 - 게이트 실행마다 25초 예산이 있습니다(`OMA_GATE_TIMEOUT_MS`로는 줄이기만 할 수 있습니다). 게이트 실패와 타임아웃은 모두 강화 한도(5회)에 반영되므로, 계속 실패하는 게이트가 종료를 영원히 막을 수는 없습니다. `test` 스크립트가 이 예산 안에 넉넉히 끝날 때만 `--gate test`를 사용합니다.
 - 세션이 서브에이전트나 백그라운드 명령을 기다리는 동안과 [Orca 안](../core-concepts/parallel-execution.md#inside-orca)에서는 종료를 허용하고 게이트를 실행하지 않습니다. `--budget-minutes`는 그때도 적용됩니다.
+- 게이트 통과나 `--end`로 워크플로우가 끝나기 전에, Stop 훅은 그 실행이 기록하지 않은 필수 결정을 한 번 묻습니다. 같은 목록을 [`state verify`](#state)로 볼 수 있습니다.
 - 목표 계약이 없으면 지속 모드는 이전과 똑같이 동작합니다(강화 프롬프트만). 계약은 전적으로 선택 사항입니다.
 
 **예시:**
@@ -730,6 +732,9 @@ oma goal set --gate typecheck
 
 # Bound an autonomous run: stop honestly after 2 hours even if incomplete
 oma goal set --workflow ultrawork --budget-minutes 120
+
+# A limit ended the run before it was complete
+oma goal set --session-id 20261225-101500 --end partial --reason "no review round is left"
 ```
 
 ### goal cycle
@@ -1802,14 +1807,15 @@ oma state get <session-id> --json
 oma state trajectory <session-id>
 oma state trajectory <session-id> --open
 oma state decisions list work --json
+oma state verify --workflow work --session-id <session-id> --json
 oma state verify --workflow work --checkpoint remediation-choice --instance <review-round> --session-id <session-id> --json
 oma state archive --older-than 90d --dry-run --json
 oma state purge --older-than 90d --dry-run --json
 ```
 
-`state verify`에는 `--workflow`, `--checkpoint`, `--instance`가 필요합니다. 워크플로우의 체크포인트 목록은 `state decisions list <workflow>`로 확인합니다. `state summary [session-id]`는 세션 요약을 조율 저장소로 내보냅니다.
+`state verify --workflow <name>`은 `work`, `ultrawork`, `oma-mode` 실행이 기록했어야 하는데 기록하지 않은 결정을 보여 줍니다. 어떤 결정이 필요했는지는 실행 영수증으로 알 수 있습니다. `--checkpoint`와 `--instance`를 주면 어느 워크플로우든 결정 하나만 확인합니다. 워크플로우의 체크포인트 목록은 `state decisions list <workflow>`로 확인합니다. `state summary [session-id]`는 세션 요약을 조율 저장소로 내보냅니다.
 
-`state emit`은 명시적인 category와 세션 메타데이터를 포함한 [L1](../getting-started/glossary.md#l1-and-l2-memory) 이벤트를 하나 기록합니다. `state migrate`는 레거시 세션을 선택한 프로필로 옮깁니다. `state repair`는 잘못된 상태 파일을 복구합니다. `state decisions list`와 `state inject-log list|get`은 필수 결정과 주입 감사 항목을 검사합니다. `state trajectory`는 세션의 L1 이벤트를 그 세션이 실행된 벤더 세션의 트랜스크립트와 합쳐, 프롬프트, 모델 응답, 도구 호출, 소요 시간, 토큰 사용량을 턴 단위로 정리한 기록 하나로 보여줍니다. `--open`을 붙이면 웹 대시보드의 `/trajectory`에서 엽니다. 트랜스크립트는 각 벤더의 세션 저장소에서 읽으며, Claude Code, Codex, Antigravity, Grok, Qwen Code, Kiro, pi, Command Code, Kimi, DeepSeek Harness, Cursor를 지원합니다. `CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `KIMI_SHARE_DIR`, `DSH_HOME`을 따릅니다. Kiro는 프롬프트에만 시각을 기록하고 Cursor는 시각과 도구 결과를 기록하지 않으므로, Cursor 트랜스크립트는 세션 구간으로 자르지 않고 전체를 보여줍니다. 트랜스크립트를 읽을 수 없는 벤더는 L1 이벤트만 나옵니다. `state activate`, `state archive`, `state purge`는 명시적 작업이며 예전 불리언 작업 플래그는 거부됩니다. 이 명령은 로컬 상태를 바꾸므로 dry-run을 검토한 뒤에만 archive 또는 purge를 실행합니다.
+`state emit`은 명시적인 category와 세션 메타데이터를 포함한 [L1](../getting-started/glossary.md#l1-and-l2-memory) 이벤트를 하나 기록합니다. 워크플로우가 요구하는 결정에 무엇에 관한 결정인지 알려 주는 `instanceId`가 없으면 거부합니다. `state migrate`는 레거시 세션을 선택한 프로필로 옮깁니다. `state repair`는 잘못된 상태 파일을 복구합니다. `state decisions list`와 `state inject-log list|get`은 필수 결정과 주입 감사 항목을 검사합니다. `state trajectory`는 세션의 L1 이벤트를 그 세션이 실행된 벤더 세션의 트랜스크립트와 합쳐, 프롬프트, 모델 응답, 도구 호출, 소요 시간, 토큰 사용량을 턴 단위로 정리한 기록 하나로 보여줍니다. `--open`을 붙이면 웹 대시보드의 `/trajectory`에서 엽니다. 트랜스크립트는 각 벤더의 세션 저장소에서 읽으며, Claude Code, Codex, Antigravity, Grok, Qwen Code, Kiro, pi, Command Code, Kimi, DeepSeek Harness, Cursor를 지원합니다. `CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `KIMI_SHARE_DIR`, `DSH_HOME`을 따릅니다. Kiro는 프롬프트에만 시각을 기록하고 Cursor는 시각과 도구 결과를 기록하지 않으므로, Cursor 트랜스크립트는 세션 구간으로 자르지 않고 전체를 보여줍니다. 트랜스크립트를 읽을 수 없는 벤더는 L1 이벤트만 나옵니다. `state activate`, `state archive`, `state purge`는 명시적 작업이며 예전 불리언 작업 플래그는 거부됩니다. 이 명령은 로컬 상태를 바꾸므로 dry-run을 검토한 뒤에만 archive 또는 purge를 실행합니다.
 
 ### model
 
@@ -2052,7 +2058,7 @@ oma version
 | `Removed option -r. Use --project-root.` (`--root`, `--session`, `--timeout-minutes`, `--max-age-days`도 해당) | 옵션 이름이 바뀌었습니다 | 메시지가 출력하는 표기를 사용합니다: `--project-root`, `--session-id`, `--timeout`, `--expires-after` 또는 `--max-age` |
 | `Invalid duration: 30. Include a unit, e.g. 30s or 2m.` | `--expires-after`나 `--max-age` 같은 기간 옵션에 맨 숫자를 넣었습니다 | `30d`처럼 단위를 붙입니다 |
 | `Interval was rounded. Review with --dry-run, then re-run with --accept-rounded to register it.` | `--every` 값이 깔끔한 cron 단계가 아닙니다 | `--dry-run`으로 미리 본 뒤 `--accept-rounded`를 추가하거나 `--cron`을 사용합니다 |
-| `Nothing to set: pass at least one of --gate, --budget-minutes, --description` | 계약 없이 `oma goal set`을 실행했습니다 | `--gate`, `--budget-minutes`, `--description` 중 하나를 추가합니다 |
+| `Nothing to set: pass at least one of --gate, --budget-minutes, --end, --description` | 계약 없이 `oma goal set`을 실행했습니다 | `--gate`, `--budget-minutes`, `--end`, `--description` 중 하나를 추가합니다 |
 
 설치, 벤더, 훅, 예약 작업 문제는 [문제 해결 가이드](../guide/troubleshooting.md)를 참고합니다.
 

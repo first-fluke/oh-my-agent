@@ -1,4 +1,4 @@
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, resolve, sep } from "node:path";
 
@@ -9,6 +9,29 @@ import { dirname, join, resolve, sep } from "node:path";
  */
 export function toPosixPath(p: string): string {
   return sep === "/" ? p : p.split(sep).join("/");
+}
+
+/**
+ * The folder for the notes of a run: `memoryConfig.basePath` of
+ * `.agents/mcp.json`, or its default.
+ */
+export function notesDir(projectDir: string): string {
+  let basePath: unknown;
+  try {
+    const config = readFileSync(
+      join(projectDir, ".agents", "mcp.json"),
+      "utf-8",
+    );
+    basePath = JSON.parse(config).memoryConfig?.basePath;
+  } catch {
+    // no such file, or not JSON
+  }
+  return resolve(
+    projectDir,
+    typeof basePath === "string" && basePath
+      ? basePath
+      : ".agents/state/memories",
+  );
 }
 
 const MAX_DEPTH = 20;

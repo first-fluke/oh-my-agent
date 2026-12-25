@@ -1,5 +1,11 @@
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Command } from "commander";
@@ -214,13 +220,17 @@ describe("goal set", () => {
   let previousExitCode: typeof process.exitCode;
   let output: string[];
 
-  async function set() {
+  async function set(...args: string[]) {
     output.length = 0;
     const program = new Command().exitOverride();
     registerGoal(program);
     const surface = createCommandSurface(program);
     await program.parseAsync(
-      surface.normalize(["goal", "set", "--gate", "test"]),
+      surface.normalize([
+        "goal",
+        "set",
+        ...(args.length > 0 ? args : ["--gate", "test"]),
+      ]),
       { from: "user" },
     );
     return output.join("\n");
@@ -232,9 +242,10 @@ describe("goal set", () => {
     mkdirSync(join(projectDir, ".agents", "state"), { recursive: true });
     vi.spyOn(process, "cwd").mockReturnValue(projectDir);
     output = [];
-    vi.spyOn(console, "error").mockImplementation((...values) => {
-      output.push(values.join(" "));
-    });
+    for (const stream of ["log", "error"] as const)
+      vi.spyOn(console, stream).mockImplementation((...values) => {
+        output.push(values.join(" "));
+      });
   });
 
   afterEach(() => {
@@ -248,5 +259,66 @@ describe("goal set", () => {
     for (const name of ["work-state-a.json", "work-state-b.json"])
       writeFileSync(join(projectDir, ".agents", "state", name), "{}");
     expect(await set()).toContain("disambiguate with --workflow/--session-id:");
+  });
+
+  describe("for a run that ends before it is complete", () => {
+    const stateFile = () =>
+      join(projectDir, ".agents", "state", "work-state-a.json");
+    const goal = () => JSON.parse(readFileSync(stateFile(), "utf-8")).goal;
+
+    beforeEach(() => {
+      writeFileSync(
+        stateFile(),
+        JSON.stringify({
+          workflow: "work",
+          sessionId: "a",
+          goal: { completion: { gate: "lint" } },
+        }),
+      );
+    });
+
+    it("writes down how it ends and why", async () => {
+      const shown = await set(
+        ...["--session-id", "a", "--end", "partial"],
+        ...["--reason", " no review round is left "],
+      );
+      expect(goal()).toEqual({
+        completion: { gate: "lint" },
+        end: { status: "partial", reason: "no review round is left" },
+      });
+      expect(shown).toContain("end: partial (no review round is left)");
+    });
+
+    it("finds the run by its own session, and no other run", async () => {
+      const own = JSON.parse(readFileSync(stateFile(), "utf-8"));
+      writeFileSync(stateFile(), JSON.stringify({ ...own, omaSid: "oma-1" }));
+      const end = ["--end", "failed", "--reason", "no permission to deploy"];
+
+      expect(await set("--session-id", "oma-2", ...end)).toContain(
+        "No active persistent-workflow state file found",
+      );
+      expect(goal()).toEqual({ completion: { gate: "lint" } });
+
+      await set("--session-id", "oma-1", ...end);
+      expect(goal().end.status).toBe("failed");
+    });
+
+    it.each([
+      [["--end", "partial", "--reason", "a limit"], "--end needs --session-id"],
+      [["--end", "partial"], "--end and --reason belong together"],
+      [
+        ["--end", "failed", "--reason", " "],
+        "--end and --reason belong together",
+      ],
+      [["--reason", "a limit"], "--end and --reason belong together"],
+      [
+        ["--end", "completed", "--reason", "all done"],
+        "A completed run is proved with --gate",
+      ],
+    ])("refuses %j", async (args, message) => {
+      expect(await set(...args)).toContain(message);
+      expect(process.exitCode).toBe(1);
+      expect(goal()).toEqual({ completion: { gate: "lint" } });
+    });
   });
 });

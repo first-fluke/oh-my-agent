@@ -64,7 +64,7 @@ If semantic memory is unavailable, the snapshot uses the local events only.
 
 ### Event log
 
-The event log is the append-only record of an OMA session, stored as `events.jsonl` under `${OMA_STATE_HOME:-~/.oma}/u/<profile>/sessions/<sid>/`. Each line is one event, such as `session.created`, `workflow.phase`, `gate.passed`, `decision.made`, or `session.ended`. Workflows append required decisions with `oma state emit` and check them with `oma state verify`; read the log with `oma state get` or `oma state trajectory` rather than opening the file. See [`state`](../cli-interfaces/commands.md#state).
+The event log is the append-only record of an OMA session, stored as `events.jsonl` under `${OMA_STATE_HOME:-~/.oma}/u/<profile>/sessions/<sid>/`. Each line is one event, such as `session.created`, `workflow.phase`, `gate.passed`, `decision.made`, or `session.ended`. Workflows append required decisions with `oma state emit`, and at the end of a persistent workflow the Stop hook asks for missing ones; read the log with `oma state get` or `oma state trajectory` rather than opening the file. See [`state`](../cli-interfaces/commands.md#state).
 
 ## Review and evidence
 
