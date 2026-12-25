@@ -42,7 +42,7 @@ pub fn diagnostics(context: &Context, texts: &[TextToCheck]) -> Answer<Vec<Check
     for round in TextToCheck::rounds(texts, (0..texts.len()).collect()) {
         let asked = round.iter().map(|&number| &texts[number]);
         others.extend(asked.filter_map(|asked| Some((&asked.path, asked.text.as_deref()?))));
-        let world = World::new(&arena, context, None, None);
+        let world = World::new(&arena, context, None, Some(sdk.folder()));
         let changed = others.iter().map(|(path, text)| {
             world.put(path, text);
             (world.own_file(path).path, *text)
@@ -205,9 +205,22 @@ impl Check<'_> {
             }
             let folder = settings.folder(paths::folder(file.path));
             if let Some(message) = folder.is_bare.as_deref() {
-                let open = Open::file(path.clone(), Why::Missing, message);
-                self.bare.push(open);
-                continue;
+                // The analyzer needs no installed package for a file that leads to none, and for none of the
+                // files that set up a package.
+                let mut missing = folder.options_lack.clone();
+                if path.extension() == Some("dart") {
+                    let project = settings.project(folder.config);
+                    missing.extend(project.lacks_packages(file).into_iter().map(str::to_owned));
+                }
+                if !missing.is_empty() {
+                    missing.sort_unstable();
+                    missing.dedup();
+                    let names = missing.join("`, `");
+                    let message = format!("{message} (`{names}`)");
+                    let open = Open::file(path.clone(), Why::Missing, message);
+                    self.bare.push(open);
+                    continue;
+                }
             }
             if packages.insert([folder.config, folder.pubspec].map(|file| Some(file?.path))) {
                 let project = settings.project(folder.config);

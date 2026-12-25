@@ -18,6 +18,12 @@ const EXPORTS: &[DirectiveKind] = &[DirectiveKind::Export];
 const IMPORTS: &[DirectiveKind] = &[DirectiveKind::Import];
 const PARTS: &[DirectiveKind] = &[DirectiveKind::Part];
 const PART_OF: &[DirectiveKind] = &[DirectiveKind::PartOf];
+const LEADS: &[DirectiveKind] = &[
+    DirectiveKind::Import,
+    DirectiveKind::Export,
+    DirectiveKind::Part,
+    DirectiveKind::PartOf,
+];
 
 /// Which declarations are looked for.
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
@@ -46,6 +52,17 @@ struct Reach<'a> {
     unclear: Option<F<'a>>,
 }
 
+/// Which files lead to which, and which packages they lack, as far as it was looked at.
+#[derive(Default)]
+struct Lacks<'a> {
+    /// The files whose addresses were looked at.
+    seen: FxHashSet<u32>,
+    /// The files that lead to each file, by their numbers.
+    back: FxHashMap<u32, Vec<u32>>,
+    /// The packages that nobody has installed, by the number of a file that lacks them itself or through others.
+    names: FxHashMap<u32, Vec<&'a str>>,
+}
+
 /// The files of the question as one project sees them.
 pub struct Project<'w, 'a> {
     pub world: &'w World<'a>,
@@ -63,6 +80,7 @@ pub struct Project<'w, 'a> {
     reaches: FxHashMap<u32, &'a Reach<'a>>,
     exports: FxHashMap<(u32, &'a str, Whose), Found<'a>>,
     extensions: FxHashMap<(u32, &'a str), Ns<'a>>,
+    lacks: Lacks<'a>,
 }
 
 impl<'w, 'a> Project<'w, 'a> {
@@ -78,6 +96,7 @@ impl<'w, 'a> Project<'w, 'a> {
             reaches: FxHashMap::default(),
             exports: FxHashMap::default(),
             extensions: FxHashMap::default(),
+            lacks: Lacks::default(),
         }
     }
 
@@ -146,6 +165,77 @@ impl<'w, 'a> Project<'w, 'a> {
         let uris: Vec<&str> = uris.collect();
         let files = uris.into_iter().filter_map(|uri| self.find(uri, file));
         files.collect()
+    }
+
+    /// The packages that a file needs and nobody has installed, itself or through other files, and the `dart:`
+    /// libraries that only such a package brings. Sorted. An address of a package is not followed: what an installed package needs stands in the same configuration. Every file
+    /// is read once, and what was found out stays for the next file.
+    pub fn lacks_packages(&mut self, file: F<'a>) -> Vec<&'a str> {
+        let world = self.world;
+        let mut waiting = vec![file];
+        while let Some(next) = waiting.pop() {
+            if !self.lacks.seen.insert(next.id) {
+                continue;
+            }
+            let mut own = Vec::new();
+            let mut targets = Vec::new();
+            let mut uris: Vec<_> = doc_imports(world.text(next)).collect();
+            let directives = world.directives(next, LEADS).filter_map(directive);
+            for one in directives {
+                // The old form `part of name;` leads to the library that lists this file.
+                if one.kind == DirectiveKind::PartOf && one.uri.is_empty() {
+                    targets.extend(self.library_by_name(next));
+                    continue;
+                }
+                uris.push(one.uri);
+                uris.extend(one.others.iter().map(|&(_, uri)| uri));
+            }
+            for uri in uris {
+                if let Some(name) = self.packages.lacks(uri) {
+                    own.push(name);
+                } else if uri.starts_with("dart:") {
+                    // Flutter's package `sky_engine` brings `dart:ui`, which the SDK does not have.
+                    if self.find(uri, next).is_none() {
+                        own.push(uri);
+                    }
+                } else if !uri.starts_with("package:") {
+                    targets.extend(self.find(uri, next));
+                }
+            }
+            self.lack(next.id, &own);
+            for target in targets {
+                self.lacks.back.entry(target.id).or_default().push(next.id);
+                let names = self.lacks.names.get(&target.id).cloned();
+                self.lack(next.id, names.as_deref().unwrap_or_default());
+                waiting.push(target);
+            }
+        }
+        let mut names = self.lacks.names.get(&file.id).cloned().unwrap_or_default();
+        names.sort_unstable();
+        names
+    }
+
+    /// These packages are missing for the file with this number, and for all files that lead to it.
+    fn lack(&mut self, id: u32, names: &[&'a str]) {
+        if names.is_empty() {
+            return;
+        }
+        let mut waiting = vec![id];
+        while let Some(id) = waiting.pop() {
+            let known = self.lacks.names.entry(id).or_default();
+            let before = known.len();
+            for &name in names {
+                if !known.contains(&name) {
+                    known.push(name);
+                }
+            }
+            if known.len() == before {
+                continue;
+            }
+            if let Some(back) = self.lacks.back.get(&id) {
+                waiting.extend(back.iter().copied());
+            }
+        }
     }
 
     /// Notes the conditions of a directive when the name comes from behind it, or can come from there. It can mean
@@ -671,6 +761,18 @@ impl<'w, 'a> Project<'w, 'a> {
         let mut imports = self.imports(file).iter();
         imports.any(|node| names_it(node, name)) || exports.any(|node| names_it(node, name))
     }
+}
+
+/// The addresses in lines like `/// @docImport 'a.dart';`. The analyzer says it when one leads nowhere.
+fn doc_imports(text: &str) -> impl Iterator<Item = &str> {
+    text.lines().filter_map(|line| {
+        let line = line.trim_start();
+        let comment = line
+            .strip_prefix("///")
+            .or_else(|| line.strip_prefix('*'))?;
+        let says = comment.trim_start().strip_prefix("@docImport")?;
+        says.split(['\'', '"']).nth(1)
+    })
 }
 
 /// The address that a condition puts in the place of the usual one. Whoever does not name the condition itself can name

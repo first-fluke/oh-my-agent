@@ -148,6 +148,13 @@ impl<'a> Packages<'a> {
         self.folders.get(name).copied()
     }
 
+    /// The package that an address names, when nobody has installed it. Only what `pub get` wrote counts: without
+    /// it the analyzer knows the packages of the project itself as little as any other.
+    pub fn lacks<'t>(&self, address: &'t str) -> Option<&'t str> {
+        let (name, _) = address.strip_prefix("package:")?.split_once('/')?;
+        self.has(name).is_none().then_some(name)
+    }
+
     /// The `lib` folders of all packages.
     pub fn folders(&self) -> impl Iterator<Item = &'a str> {
         self.folders.values().copied()

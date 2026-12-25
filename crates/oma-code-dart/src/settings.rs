@@ -42,6 +42,9 @@ pub struct Folder<'a> {
     /// Nobody has loaded the packages that this one names, so the analyzer would only say that it knows none of them:
     /// a sentence about it.
     pub is_bare: Option<Rc<str>>,
+    /// The packages that the options which count here include, and that nobody has installed: nobody knows the
+    /// lints then.
+    pub options_lack: Vec<String>,
     rules: Vec<Rc<Rule<'a>>>,
     plugin: Option<Rc<str>>,
     is_left_out: bool,
@@ -54,6 +57,8 @@ struct Options<'a> {
     plugin: Option<Rc<str>>,
     /// Plugins of the new kind, and where the file names them or the options that do.
     plugins: Option<(Position, String)>,
+    /// The packages that these options include, and that nobody has installed.
+    lacks: Vec<String>,
 }
 
 /// A pattern of files that are left out.
@@ -138,6 +143,7 @@ impl<'w, 'a> Settings<'w, 'a> {
         folder.rules.clear();
         folder.plugin = None;
         folder.is_left_out = false;
+        folder.options_lack.clear();
         // Since Dart 3.9 the options of a workspace count for its members, also when they have their own.
         let is_shared = is_member && self.dart >= (3, 9);
         let workspace = folder.config.filter(|_| is_shared);
@@ -166,8 +172,10 @@ impl<'w, 'a> Settings<'w, 'a> {
         if has_other || self.dart < (3, 5) {
             folder.rules.clear();
             folder.plugin.clone_from(&options.plugin);
+            folder.options_lack.clear();
         }
         folder.rules.extend(options.rules.iter().cloned());
+        folder.options_lack.extend(options.lacks.iter().cloned());
     }
 
     fn options(&mut self, file: F<'a>, config: Option<F<'a>>) -> Rc<Options<'a>> {
@@ -177,6 +185,16 @@ impl<'w, 'a> Settings<'w, 'a> {
         }
         let mut all = Vec::new();
         self.with_included(file, config, &mut Vec::new(), &mut all);
+        // An included file of a package that nobody has installed is not found: then nobody knows the lints.
+        let packages = &self.project(config).packages;
+        let mut lacks = Vec::new();
+        for says in &all {
+            if let Some(include) = says.get("include") {
+                for address in names(include) {
+                    lacks.extend(packages.lacks(address).map(str::to_owned));
+                }
+            }
+        }
         let analyzer = || all.iter().filter_map(|says| says.get("analyzer"));
         let excluded = analyzer().filter_map(|analyzer| analyzer.get("exclude")?.list());
         let patterns = excluded.flatten().filter_map(Node::text);
@@ -207,6 +225,7 @@ impl<'w, 'a> Settings<'w, 'a> {
             rules: rules.collect(),
             plugin: plugin.next().map(Rc::from),
             plugins: place.map(|place| (place.at, plugins.join(", "))),
+            lacks,
         });
         self.options.insert(key, options.clone());
         options
