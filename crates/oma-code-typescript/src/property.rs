@@ -97,17 +97,28 @@ impl Checker<'_> {
         if outer.kind() == Kind::BINARY_EXPRESSION && is_pattern(outer) {
             outer = outer.parent();
         }
+        let is_open = |of: &Type| of.flags.has(types::ANY) || of.flags.has(types::UNKNOWN);
         match outer.kind() {
             Kind::BINARY_EXPRESSION => self.type_at(file, outer.child(Part::Right)),
             Kind::PROPERTY_ASSIGNMENT => {
                 let Some(of) = self.taken_apart(file, outer.parent())? else {
                     return Ok(None);
                 };
-                let found = self.property(&of, &outer.child(Part::Name).text())?;
-                found.map_or(Ok(None), |found| self.type_of(&found))
+                // `({ cart: { total } } = JSON.parse(text))`: nobody knows what `cart` is.
+                if is_open(&of) {
+                    return Ok(Some(of));
+                }
+                let name = outer.child(Part::Name).text();
+                if let Some(found) = self.property(&of, &name)? {
+                    return self.type_of(&found);
+                }
+                // `Record<string, any>` has no property of that name, only `[name: string]: any`.
+                let index = self.indexes(&of)?.into_iter().find(|one| one.fits(&name));
+                Ok(index.map(|one| one.value_type))
             }
             // `[{ total }] = [JSON.parse(text)]` and `for ({ total } of JSON.parse(text))`: what stands there is
-            // not known when the type of the list is not, or what it holds is not.
+            // not known when the type of the list is not, or what it holds is not. A list can hold lists:
+            // `[[JSON.parse(text)]]`, and `Object.entries(JSON.parse(text))` holds `[string, any]`.
             Kind::ARRAY_LITERAL_EXPRESSION | Kind::FOR_OF_STATEMENT => {
                 let whole = match outer.kind() {
                     Kind::ARRAY_LITERAL_EXPRESSION => self.taken_apart(file, outer)?,
@@ -116,10 +127,21 @@ impl Checker<'_> {
                 let Some(whole) = whole else {
                     return Ok(None);
                 };
-                let is_open = |of: &Type| of.flags.has(types::ANY) || of.flags.has(types::UNKNOWN);
-                let mut all = vec![whole.clone()];
-                all.extend(self.arguments(&whole)?);
-                Ok(all.iter().find(|one| is_open(one)).cloned())
+                if is_open(&whole) {
+                    return Ok(Some(whole));
+                }
+                let mut layer = vec![whole];
+                for _ in 0..3 {
+                    let mut next = Vec::new();
+                    for one in &layer {
+                        next.extend(self.arguments(one)?);
+                    }
+                    layer = next;
+                    if let Some(open) = layer.iter().find(|one| is_open(one)) {
+                        return Ok(Some(open.clone()));
+                    }
+                }
+                Ok(None)
             }
             _ => Ok(None),
         }

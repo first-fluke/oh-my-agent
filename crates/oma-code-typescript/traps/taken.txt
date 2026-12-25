@@ -62,10 +62,18 @@ for ({ total } of carts) {} // use:Cart/total
 [{ total }] = [other]; // other:Cart/total
 for ({ total } of [other]) {} // other:Cart/total
 === src/any.ts
-import { Cart } from "./cart";
+import { Cart, Bill } from "./cart";
 declare const text: string;
+declare const named: Record<string, any>;
+declare const bills: { cart: Bill };
 let total: number;
 const [{ total: a }] = [JSON.parse(text)]; // open:Cart/total
 for (const { total: b } of JSON.parse(text)) {} // open:Cart/total
 [{ total }] = [JSON.parse(text)]; // open:Cart/total
 for ({ total } of JSON.parse(text)) {} // open:Cart/total
+({ cart: { total } } = JSON.parse(text)); // open:Cart/total
+({ carts: [{ total }] } = JSON.parse(text)); // open:Cart/total
+[[{ total }]] = [[JSON.parse(text)]]; // open:Cart/total
+for ([, { total }] of Object.entries(JSON.parse(text))) {} // open:Cart/total
+({ cart: { total } } = named); // open:Cart/total
+({ cart: { total } } = bills); // other:Cart/total
