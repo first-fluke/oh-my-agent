@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { editTomlTables } from "./toml-table-edit.js";
+import { editTomlTable, editTomlTables } from "./toml-table-edit.js";
 
 const ORIGINAL = `# user comment kept verbatim
 model = "gpt-5"
@@ -176,5 +176,223 @@ trust_level = "trusted"
       outcomes: ["changed"],
       text: '[projects."/work/a"]\r\ntrust_level = "trusted"\r\n',
     });
+  });
+});
+
+describe("editTomlTable", () => {
+  const CONFIG = `# my settings
+model = "gpt-5"
+
+# the browser
+[mcp_servers."chrome-devtools"]
+command = "npx"
+# why this flag
+args = [
+  "-y",
+  "--isolated",
+]
+
+# the other one
+[mcp_servers.other]
+command = "other"
+
+# a note at the end
+`;
+  const path = ["mcp_servers", "chrome-devtools"];
+
+  it("keeps comments above, in, between and at the end when it replaces a table", () => {
+    const result = editTomlTable(CONFIG, {
+      path,
+      table: { command: "npx", args: ["--headless"] },
+    });
+
+    expect(result).toEqual({
+      ok: true,
+      outcomes: ["changed"],
+      text: `# my settings
+model = "gpt-5"
+
+[mcp_servers.chrome-devtools]
+command = "npx"
+args = [ "--headless" ]
+
+# the other one
+[mcp_servers.other]
+command = "other"
+
+# a note at the end
+`,
+    });
+  });
+
+  it("keeps comments above, in, between and at the end when it takes a table out", () => {
+    const result = editTomlTable(CONFIG, { path });
+
+    expect(result).toEqual({
+      ok: true,
+      outcomes: ["changed"],
+      text: `# my settings
+model = "gpt-5"
+
+# the other one
+[mcp_servers.other]
+command = "other"
+
+# a note at the end
+`,
+    });
+  });
+
+  it("sets one field and leaves the other lines of the table as they are", () => {
+    const added = editTomlTable(CONFIG, {
+      path,
+      field: { name: "startup_timeout_sec", value: 30 },
+    });
+    const replaced = editTomlTable(CONFIG, {
+      path,
+      field: { name: "command", value: "node" },
+    });
+
+    expect(added).toEqual({
+      ok: true,
+      outcomes: ["changed"],
+      text: CONFIG.replace(
+        '[mcp_servers."chrome-devtools"]\n',
+        '[mcp_servers."chrome-devtools"]\nstartup_timeout_sec = 30\n',
+      ),
+    });
+    expect(replaced).toEqual({
+      ok: true,
+      outcomes: ["changed"],
+      text: CONFIG.replace('command = "npx"', 'command = "node"'),
+    });
+  });
+
+  it("keeps a list over several lines in a table that stays", () => {
+    const original = `[mcp_servers.a]
+args = [
+  ["--flag"],
+]
+command = "x"
+
+[mcp_servers.b]
+command = "y"
+`;
+    const result = editTomlTable(original, { path: ["mcp_servers", "b"] });
+
+    expect(result).toEqual({
+      ok: true,
+      outcomes: ["changed"],
+      text: `[mcp_servers.a]
+args = [
+  ["--flag"],
+]
+command = "x"
+`,
+    });
+  });
+
+  it("takes out the last table with its sub-tables", () => {
+    const original = `[mcp_servers.a]
+command = "x"
+
+# b and its environment
+[mcp_servers.b]
+command = "y"
+
+[mcp_servers.b.env]
+A = "1"
+`;
+    const result = editTomlTable(original, { path: ["mcp_servers", "b"] });
+
+    expect(result).toEqual({
+      ok: true,
+      outcomes: ["changed"],
+      text: `[mcp_servers.a]
+command = "x"
+`,
+    });
+  });
+
+  it("adds a table to an empty file", () => {
+    const result = editTomlTable("", {
+      path: ["mcp_servers", "aside"],
+      table: { command: "aside", args: ["mcp"] },
+    });
+
+    expect(result).toEqual({
+      ok: true,
+      outcomes: ["changed"],
+      text: `[mcp_servers.aside]
+command = "aside"
+args = [ "mcp" ]
+`,
+    });
+  });
+
+  it("preserves CRLF line endings", () => {
+    const original = [
+      "[mcp_servers.a]",
+      'command = "x"',
+      "",
+      "# b",
+      "[mcp_servers.b]",
+      'command = "y"',
+      "",
+    ].join("\r\n");
+
+    const result = editTomlTable(original, {
+      path: ["mcp_servers", "b"],
+      table: { command: "z" },
+    });
+
+    expect(result).toEqual({
+      ok: true,
+      outcomes: ["changed"],
+      text: '[mcp_servers.a]\r\ncommand = "x"\r\n\r\n[mcp_servers.b]\r\ncommand = "z"\r\n',
+    });
+  });
+
+  it("returns the original text when the data already matches", () => {
+    const found = [
+      editTomlTable(CONFIG, {
+        path,
+        table: { command: "npx", args: ["-y", "--isolated"] },
+      }),
+      editTomlTable(CONFIG, { path: ["mcp_servers", "missing"] }),
+      editTomlTable(CONFIG, { path, field: { name: "command", value: "npx" } }),
+    ];
+
+    expect(found).toEqual([
+      { ok: true, outcomes: ["unchanged"], text: CONFIG },
+      { ok: true, outcomes: ["unchanged"], text: CONFIG },
+      { ok: true, outcomes: ["unchanged"], text: CONFIG },
+    ]);
+  });
+
+  it("refuses a table written as an inline table or with dotted keys", () => {
+    const originals = [
+      'mcp_servers = { x = { command = "npx" } }\n',
+      'mcp_servers.x.command = "npx"\n',
+    ];
+    const changes = [
+      { path: ["mcp_servers", "x"], table: { command: "node" } },
+      { path: ["mcp_servers", "x"] },
+      { path: ["mcp_servers", "x"], field: { name: "type", value: "http" } },
+    ];
+    const found = originals.flatMap((original) =>
+      changes.map((change) => editTomlTable(original, change).ok),
+    );
+
+    expect(found).toEqual([false, false, false, false, false, false]);
+  });
+
+  it("refuses a document that does not parse or names no table", () => {
+    const found = [
+      editTomlTable("[broken", { path: ["mcp_servers", "x"] }).ok,
+      editTomlTable("", { path: [] }).ok,
+    ];
+
+    expect(found).toEqual([false, false]);
   });
 });
