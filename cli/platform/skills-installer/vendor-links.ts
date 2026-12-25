@@ -140,8 +140,16 @@ export class VendorLinks {
     }
   }
 
-  /** Link `path` to `source`. Returns why it was left alone, if it was. */
-  place(path: string, source: string, kind: LinkKind): string | undefined {
+  /**
+   * Link `path` to `source`. Returns why it was left alone, if it was. `whole`
+   * writes the whole path instead of one relative to the folder.
+   */
+  place(
+    path: string,
+    source: string,
+    kind: LinkKind,
+    whole = false,
+  ): string | undefined {
     const stat = lstat(path);
     if (stat?.isSymbolicLink()) {
       if (
@@ -167,7 +175,7 @@ export class VendorLinks {
     }
     fs.mkdirSync(dirname(path), { recursive: true });
     try {
-      const target = linkTarget(dirname(path), source);
+      const target = whole ? source : linkTarget(dirname(path), source);
       this.ledger.record(
         path,
         source,

@@ -9,6 +9,7 @@ import { canProjectSource } from "./persistent-source.js";
 import {
   canLinkSkills,
   getVendorDisplayPath,
+  readsThroughLink,
   vendorSkillsDir,
 } from "./vendor-dirs.js";
 import { readDir, VendorLinks } from "./vendor-links.js";
@@ -36,6 +37,7 @@ export function createVendorSymlinks(
     const label = getVendorDisplayPath(cli);
     const dir = vendorSkillsDir(cli, installRoot);
     const native = CLI_SKILLS_DIR[cli].native === true;
+    const whole = readsThroughLink(cli);
     if (
       !canLinkSkills(installRoot, cli, [
         ssotSkillsDir,
@@ -71,7 +73,7 @@ export function createVendorSymlinks(
         ? "transient source"
         : !fs.existsSync(source)
           ? "source missing"
-          : links.place(join(dir, name), source, "dir");
+          : links.place(join(dir, name), source, "dir", whole);
       if (reason) skipped.push(`${label}/${name} (${reason})`);
       else created.push(`${label}/${name}`);
     }
