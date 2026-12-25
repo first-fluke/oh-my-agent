@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { cutIntoCode, cutIntoMarkdown } from "./cut-snippets.js";
+import { cutIntoCode, cutIntoMarkdown, findMisplaced } from "./cut-snippets.js";
 
 let project: string;
 
@@ -92,4 +92,33 @@ describe("cutIntoCode", () => {
   it("refuses a path that the project does not have", () => {
     expect(() => cutIntoCode("// src/gone.ts\n", project)).toThrow("gone.ts");
   });
+});
+
+describe("findMisplaced", () => {
+  const template = { path: "template.ts", text: "", files: ["src/a.ts"] };
+  const snippets = (text: string, ...files: string[]) => [
+    { path: "snippets.md", text, files },
+    template,
+  ];
+
+  it("accepts a file that one text shows and the other one names", () => {
+    const texts = snippets("- `// src/a.ts`: adds", "src/b.ts");
+
+    expect(findMisplaced(texts)).toEqual([]);
+  });
+
+  it("finds a file that stands in two texts", () => {
+    expect(findMisplaced(snippets("", "src/a.ts", "src/b.ts"))).toEqual([
+      "snippets.md and template.ts both show src/a.ts.",
+    ]);
+  });
+
+  it.each(["// src/gone.ts", "# app/gone.py", "-- gone.sql"])(
+    "finds the name `%s`, which no text shows",
+    (name) => {
+      expect(findMisplaced(snippets(`See \`${name}\`.`))).toEqual([
+        `snippets.md names ${name.split(" ")[1]}, which no text shows.`,
+      ]);
+    },
+  );
 });
