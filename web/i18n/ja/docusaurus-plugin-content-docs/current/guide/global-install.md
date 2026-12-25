@@ -13,6 +13,7 @@ description: プロジェクトごとではなく OMA のグローバルホー�
 | 項目 | プロジェクト（`oma install`） | グローバル（`oma install --global`、デフォルトの OMA ホーム） |
 |--------|------------------------|--------------------------------|
 | SSOT の場所 | `<cwd>/.agents/` | `~/.oma/.agents/` |
+| ツールが読むスキルとワークフロー | `<cwd>/.agents/skills/` | `~/.agents/skills/`（`~/.oma/.agents/` へのリンク） |
 | ベンダー設定 | `<cwd>/.claude/`、`<cwd>/.codex/` など | `~/.claude/`、`~/.codex/` など |
 | ロックファイル | `<cwd>/.agents/_install.lock` | `~/.oma/.agents/_install.lock` |
 | メタデータ | `<cwd>/.agents/skills/_version.json`（schemaVersion 2） | `~/.oma/.agents/skills/_version.json`（schemaVersion 2） |
@@ -21,7 +22,9 @@ description: プロジェクトごとではなく OMA のグローバルホー�
 
 両方のモードは共存できます。`oma doctor` は両方のインストールがあればレポートし、両者の差異も示します。
 
-ベンダー設定は、ツール自身が読むディレクトリに書き込まれます。`CLAUDE_CONFIG_DIR` または `CODEX_HOME` が別のディレクトリを指している場合、oma はスキル、エージェント、フック、ルール、設定を `~/.claude/` や `~/.codex/` ではなく、そのディレクトリに書き込みます。`COPILOT_HOME`、`GROK_HOME`、`HERMES_HOME`、`KIMI_CODE_HOME`、`KIRO_HOME`、`MINIMAX_DATA_DIR`、`PI_CODING_AGENT_DIR`、`QODER_CONFIG_DIR`、`QWEN_HOME`、`XDG_CONFIG_HOME`（OpenCode と Kilo）も同じです。空の値は未設定として扱います。例外が 1 つあります。アカウントごとに、デフォルトのディレクトリを写したディレクトリを用意するプログラムがあり、その中の `skills` はデフォルトのディレクトリへのリンクです。この場合、oma はデフォルトのディレクトリに書き込みます。すべてのアカウントに届くのはそこだからです。後で変数を変えても、別のディレクトリにあるインストールは残ります。`oma uninstall --global` は、すべてのディレクトリから oma を削除します。
+ほとんどのツールは `~/.agents/skills/` のスキルとワークフローを直接読みます。Claude Code、Hermes、Kiro には、それぞれのフォルダーにリンクを作成します。
+
+ベンダー設定は、ツール自身が読むディレクトリに書き込まれます。`CLAUDE_CONFIG_DIR` または `CODEX_HOME` が別のディレクトリを指している場合、oma はエージェント、フック、ルール、設定、Claude Code のスキルリンクを `~/.claude/` や `~/.codex/` ではなく、そのディレクトリに書き込みます。`COPILOT_HOME`、`GROK_HOME`、`HERMES_HOME`、`KIMI_CODE_HOME`、`KIRO_HOME`、`MINIMAX_DATA_DIR`、`PI_CODING_AGENT_DIR`、`QODER_CONFIG_DIR`、`QWEN_HOME`、`XDG_CONFIG_HOME`（OpenCode と Kilo）も同じです。空の値は未設定として扱います。例外が 1 つあります。アカウントごとに、デフォルトのディレクトリを写したディレクトリを用意するプログラムがあり、その中の `skills` はデフォルトのディレクトリへのリンクです。この場合、oma はデフォルトのディレクトリに書き込みます。すべてのアカウントに届くのはそこだからです。後で変数を変えても、別のディレクトリにあるインストールは残ります。`oma uninstall --global` は、すべてのディレクトリから oma を削除します。
 
 グローバルインストールが成功したら、ユーザーのホームを起点とするファイルと解決済みプロファイルを確認します。
 

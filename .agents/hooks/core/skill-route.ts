@@ -29,6 +29,7 @@
 
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { isWorkflowFolder } from "./fs-utils.ts";
 import { omaHome } from "./oma-home.ts";
 import {
   emitEvent as appendStateEvent,
@@ -379,7 +380,10 @@ export function knownSkillNames(
       for (const entry of readdirSync(skillsDir, { withFileTypes: true })) {
         if (entry.name.startsWith("_")) continue;
         if (!entry.isDirectory() && !entry.isSymbolicLink()) continue;
-        if (existsSync(join(skillsDir, entry.name, "SKILL.md"))) {
+        if (
+          existsSync(join(skillsDir, entry.name, "SKILL.md")) &&
+          !isWorkflowFolder(skillsDir, entry.name)
+        ) {
           names.add(entry.name);
         }
       }

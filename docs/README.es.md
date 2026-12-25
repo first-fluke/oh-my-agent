@@ -103,7 +103,7 @@ Esto selecciona las nueve skills del preset de frontend. El instalador sigue con
 - Instala **bun** (obligatorio). Intenta instalar **uv**, que necesitan las skills de PDF, diapositivas y mercados, y descarga **`oma-code`** con los compiladores que inicia en `~/.oma/tools/`; verifica cada descarga con su SHA-256. Continúa con una advertencia si alguno falla.
 - Preselecciona el MCP de navegador **Aside** en la configuración interactiva y solo lo instala con `curl -fsSL https://releases.aside.com/install.sh | bash` si lo mantienes seleccionado. Desmárcalo en el paso del MCP de navegador o cámbialo más tarde con `oma update mcp`.
 - Usa **AgentMemory** para la memoria semántica, lo que ejecuta `bun install -g @agentmemory/agentmemory` y lo registra como servicio de inicio de sesión (launchd, unidad de usuario de systemd o tarea programada de Windows). Elige el proveedor `none` o define `OMA_NO_AGENTMEMORY=1` para omitirlo.
-- Pregunta antes de enlazar skills en las carpetas de vendors de tu directorio personal (Antigravity, Hermes, Kimi). En `$HOME` sin `--global` pide confirmación.
+- Pregunta antes de enlazar skills en la carpeta de Hermes de tu directorio personal. En `$HOME` sin `--global` pide confirmación.
 - Escribe algunos archivos fuera del proyecto sin preguntar: `~/.claude.json` (marca el proyecto como espacio de trabajo de confianza de Claude Code), `~/.cursor/cli-config.json` (desactiva la atribución de commits de Cursor), `~/.grok/config.toml` (telemetría) y `~/.gemini/antigravity-cli/` (HUD), cada uno solo para un vendor que hayas seleccionado.
 - Escribe **exclusiones de telemetría** en los ajustes de los vendors (Claude `DISABLE_TELEMETRY=1`, que también desactiva Claude Code Remote Control; estadísticas de uso de Gemini, Qwen, Codex y Grok). Define `telemetry: true` para conservar los valores predeterminados de los vendors.
 - Desactiva el **guardado automático de memoria de Qwen Code** añadiendo `memory.enableManagedAutoMemory: false` cuando el ajuste no está. Se conservan las preferencias explícitas `true` o `false` y el resto de ajustes de memoria.
@@ -211,7 +211,7 @@ Cada paso le entrega un archivo al siguiente. `/brainstorm` guarda un diseño qu
 | El mismo desarrollo con revisiones aisladas | `/ultrawork` | Cinco fases con gates (PLAN, IMPL, VERIFY, REFINE, SHIP) con hasta 10 revisiones, tantas como el cambio necesite, siempre en una sesión de revisor nueva |
 | El equipo con temporizador | `oma schedule create qa-reviewer "review open PRs" --every 2h` | Un log en Markdown por ejecución en `~/.oma/schedule/runs/<id>/` |
 
-Un slash command inicia un workflow. Una petición en lenguaje natural no lo hace, pero en los runtimes con prompt hook recibe igualmente una sugerencia de skills: los bancos de palabras clave multilingües se comparan con el prompt y dirigen a tu agente hacia las skills correspondientes ("run a security audit" trae `oma-qa`). La sugerencia es orientativa, y las palabras clave dentro de bloques de código se ignoran.
+Un slash command inicia un workflow: `/work` en la mayoría de los runtimes, `/skill:work` en Kimi Code y Pi. OpenCode usa `@work` y ZCode `$work`; en Codex, nombra el workflow en tu mensaje ([detalles](./SUPPORTED_AGENTS.md#skills-and-workflows)). Una petición en lenguaje natural no inicia ninguno, pero en los runtimes con prompt hook recibe igualmente una sugerencia de skills: los bancos de palabras clave multilingües se comparan con el prompt y dirigen a tu agente hacia las skills correspondientes ("run a security audit" trae `oma-qa`). La sugerencia es orientativa, y las palabras clave dentro de bloques de código se ignoran.
 
 `/oma-mode`, `/work` y `/ultrawork` son **persistentes** cuando los invocas por su nombre, como slash command o en texto plano ("ultrawork: add rate limiting"). Entonces, cuando el agente intenta detenerse antes de tiempo, se le devuelve al trabajo (hasta 5 veces después de cada mensaje tuyo) hasta que digas **"workflow done"** o simplemente "stop". Estos son los únicos workflows que una frase en lenguaje natural puede iniciar, y solo por su nombre.
 
@@ -505,7 +505,7 @@ nativo = oma escribe los propios archivos de configuración del runtime; adaptad
 <td align="center">
 <a href="https://github.com/features/copilot"><img src="https://github.com/github.png?size=120" alt="GitHub Copilot" width="48" height="48" /></a><br/>
 <strong>GitHub Copilot</strong><br/>
-<sub>skills por symlink</sub>
+<sub>nativo + adaptador</sub>
 </td>
 <td align="center">
 <a href="https://grok.x.ai"><img src="./assets/agents/grok.png" alt="Grok Build" width="48" height="48" /></a><br/>

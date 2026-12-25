@@ -164,13 +164,16 @@ your-project/
 │   │   │   └── resources/
 │   │   │       └── triz-lite.md
 │   │   │
-│   │   └── oma-scm/
-│   │       ├── SKILL.md
-│   │       └── resources/
-│   │           ├── conventional-commits.md
-│   │           ├── merge-risk.md
-│   │           ├── merge-invariants.md
-│   │           └── ...
+│   │   ├── oma-scm/
+│   │   │   ├── SKILL.md
+│   │   │   └── resources/
+│   │   │       ├── conventional-commits.md
+│   │   │       ├── merge-risk.md
+│   │   │       ├── merge-invariants.md
+│   │   │       └── ...
+│   │   │
+│   │   └── work/                      ← One such folder for each workflow
+│   │       └── SKILL.md -> ../../workflows/work.md
 │   │
 │   ├── workflows/                    ← Process definitions
 │   │   ├── oma-mode.md                ← Persistent: autonomous mode with a judge
@@ -260,6 +263,8 @@ your-project/
 - `SKILL.md`: スキルがルーティングされたときに読み込む Layer 1。役割、ルーティング、コアルールを定義します。
 - `resources/`: オンデマンドで読む Layer 2。実行プロトコル、例、チェックリスト、エラー対応手順、技術スタック、スニペット、テンプレートを含みます。
 - 一部のスキルには追加のサブディレクトリがあります。`stack/`（インストール時に選んだ backend の variant、または `/stack-set` が生成するリファレンス）、`variants/`（同梱のスタックリファレンス。variant を選ばずにインストールしたスキルには `variants/` ディレクトリが残り、対応するものを読みます）、スキル固有のスクリプトや設定です。
+
+**`{workflow}/`** はワークフローごとに 1 つあるフォルダーです。その `SKILL.md` は `.agents/workflows/{workflow}.md` へのリンクで、`.agents/skills/` を読むツールがワークフローを一覧に表示できるようにします。これはスキルではありません。
 
 ### workflows/
 
@@ -396,7 +401,7 @@ oma 8.43.0 より前のインストールで、古い `bun "$CLAUDE_PROJECT_DIR/
 
 ### skills/
 
-`.agents/skills/` を指すシンボリックリンクです。`.claude/skills/` から読み取る IDE でも、SSOT は `.agents/` です。
+`.agents/skills/` の各スキルと `.agents/workflows/` の各ワークフローを指すシンボリックリンクです。Claude Code はこのフォルダーだけを読みますが、SSOT は `.agents/` です。ほかのほとんどのツールは `.agents/skills/` を直接読むため、このようなフォルダーは必要ありません。
 
 ### agents/
 

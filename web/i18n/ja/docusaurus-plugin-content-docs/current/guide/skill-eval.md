@@ -337,7 +337,7 @@ agents:
 |---|---|
 | `enforced` | 対象 ID が有効で HOME にコピーがない、保護された Claude。 |
 | `best-effort` | 保護されたテキストプロファイルを持たないランタイム、無効な対象 ID、Claude の HOME のコピーのいずれか。隔離は検証されない。 |
-| `unavailable` | HOME ベースのベンダー（例: `~/.gemini/antigravity-cli/skills` を読む **antigravity**）。クリーンな cwd では隠せない。警告を表示し、結果を低信頼度として扱う。 |
+| `unavailable` | HOME のスキル（`~/.hermes/skills/oma`）を読む **hermes**。クリーンな cwd では隠せない。警告を表示し、結果を低信頼度として扱う。 |
 | `n/a` | モックモード。ライブのディスパッチはありません。 |
 
 他のランタイムプロファイルも探索的な評価には使えます。評価ベンダーは `eval` エージェントロールに従います。Codex は `codex exec` として読み取り専用サンドボックスで実行され、既存のログイン、モデル、プロバイダーを使います。HOME の指示とスキルは引き続き読み込まれるため、ステータスは `best-effort` です。

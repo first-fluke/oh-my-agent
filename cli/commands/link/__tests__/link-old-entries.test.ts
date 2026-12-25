@@ -4,6 +4,7 @@ import {
   lstatSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   rmSync,
   symlinkSync,
   writeFileSync,
@@ -17,10 +18,9 @@ import {
 import { link } from "../run.js";
 
 /**
- * `oma update` and `oma install` reconcile through this kernel, so these
- * cover all three commands: a project that selected only Cursor must also be
- * rid of the wrappers earlier releases left in the folders of vendors it did
- * not select, once the workflow or skill behind them is gone.
+ * What earlier releases left in the folders of the hosts, selected or not: a
+ * second entry of a skill or workflow that the host reads in `.agents/skills`,
+ * and an entry whose target is gone.
  */
 
 const fixture = vi.hoisted(() => ({ home: "/unused-fixture-home" }));
@@ -44,17 +44,17 @@ vi.mock("../../../io/git-hooks.js", () => ({
   ensureCoAuthorGuardHook: () => ({ status: "unchanged" }),
 }));
 
-const SELECTED = ".cursor/skills";
-const UNSELECTED = [
-  ".claude/skills",
+/** The first host is the selected one. */
+const READ_SHARED = [
+  ".cursor/skills",
   ".codex/skills",
   ".commandcode/skills",
   ".github/skills",
-  ".kiro/skills",
   ".qwen/skills",
   // Retired vendor: oma no longer emits this folder at all.
   ".gemini/skills",
 ];
+const READ_THEIR_OWN = [".claude/skills", ".kiro/skills"];
 const RETIRED_WORKFLOW = "ralph";
 const RETIRED_SKILL = "oma-retired";
 // Not a shipped workflow name: those carry skill requirements this fixture
@@ -110,14 +110,15 @@ function seedVendor(vendorSkills: string): {
       workflowLink(vendorSkills, RETIRED_WORKFLOW),
       skillLink(vendorSkills, RETIRED_SKILL),
     ],
-    // Only the workflow: hosts that read `.agents/skills` natively have their
-    // skill links retired by the link step, which is not what is under test.
-    live: [workflowLink(vendorSkills, LIVE_WORKFLOW)],
+    live: [
+      workflowLink(vendorSkills, LIVE_WORKFLOW),
+      skillLink(vendorSkills, LIVE_SKILL),
+    ],
   };
 }
 
 beforeEach(() => {
-  scratch = mkdtempSync(join(process.cwd(), ".oma-link-dangling-"));
+  scratch = mkdtempSync(join(process.cwd(), ".oma-link-old-"));
   fixture.home = join(scratch, "home");
   mkdirSync(fixture.home);
   vi.stubEnv("HOME", fixture.home);
@@ -159,18 +160,24 @@ function run(options: { dryRun?: boolean } = {}): ReturnType<typeof link> {
   return link({ root, quiet: true, ...options });
 }
 
-describe("link removes dangling oma wrappers in every vendor folder", () => {
-  it("cleans the selected vendor's folder", () => {
-    const { retired, live } = seedVendor(SELECTED);
+describe("link removes oma's old entries in every vendor folder", () => {
+  it.each(READ_SHARED)(
+    "takes every entry out of %s and shows it in .agents/skills",
+    (vendorSkills) => {
+      seedVendor(vendorSkills);
 
-    run();
+      run();
 
-    expect(retired.filter((path) => present(path))).toEqual([]);
-    expect(live.filter((path) => !existsSync(path))).toEqual([]);
-  });
+      expect(present(join(root, vendorSkills))).toBe(false);
+      for (const name of [LIVE_WORKFLOW, LIVE_SKILL])
+        expect(
+          existsSync(join(root, ".agents", "skills", name, "SKILL.md")),
+        ).toBe(true);
+    },
+  );
 
-  it.each(UNSELECTED)(
-    "cleans %s although its vendor is not selected",
+  it.each(READ_THEIR_OWN)(
+    "takes only what is gone out of %s, which its host reads",
     (vendorSkills) => {
       const { retired, live } = seedVendor(vendorSkills);
 
@@ -182,6 +189,23 @@ describe("link removes dangling oma wrappers in every vendor folder", () => {
       for (const path of live) expect(existsSync(path)).toBe(true);
     },
   );
+
+  it("changes nothing the second time", () => {
+    for (const folder of [...READ_SHARED, ...READ_THEIR_OWN])
+      seedVendor(folder);
+    const entries = (): string[] =>
+      readdirSync(root, { recursive: true, encoding: "utf8" })
+        // AGENTS.md is written again on every run.
+        .filter((path) => !/^(?:\.git\b|AGENTS\.md)/.test(path))
+        .map((path) => `${path} ${lstatSync(join(root, path)).ctimeMs}`)
+        .sort();
+    run();
+    const before = entries();
+
+    run();
+
+    expect(entries()).toEqual(before);
+  });
 
   it("removes generated wrapper files and prompts of unselected vendors", () => {
     const router = write(
@@ -233,16 +257,18 @@ describe("link removes dangling oma wrappers in every vendor folder", () => {
 
   it("previews the removals under --dry-run without removing anything", () => {
     const { retired } = seedVendor(".kiro/skills");
+    const second = skillLink(".codex/skills", LIVE_SKILL);
 
     const result = run({ dryRun: true });
 
-    for (const path of retired) expect(present(path)).toBe(true);
+    for (const path of [...retired, second]) expect(present(path)).toBe(true);
     expect(
       result.plan
         .filter((entry) => entry.kind === "remove")
         .map((entry) => relative(root, entry.path).split("\\").join("/"))
         .sort(),
     ).toEqual([
+      ".codex/skills",
       `.kiro/skills/${RETIRED_SKILL}`,
       `.kiro/skills/${RETIRED_WORKFLOW}/SKILL.md`,
     ]);

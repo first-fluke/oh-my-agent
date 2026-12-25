@@ -190,11 +190,11 @@ oh-my-agent은 선택한 AI IDE와 CLI의 네이티브 스킬·프롬프트 로�
 | 도구 | 통합 방식 | 병렬 에이전트 |
 |------|-------------------|----------------|
 | **Claude Code** | 네이티브 스킬 + Agent 도구 | Agent 도구를 통한 완전한 병렬 처리 |
-| **Antigravity CLI/IDE** | `agy`용 스킬과 MCP 설정 투영 | `oma agent spawn` |
+| **Antigravity CLI/IDE** | 스킬 자동 로딩, `agy`용 MCP 설정 투영 | `oma agent spawn` |
 | **Codex CLI** | 스킬 자동 로딩 | 모델 중재 병렬 요청 |
-| **Cursor** | `.cursor/` 통합을 통한 스킬 | `Task` (`/agent-name`) + `oma agent spawn` |
+| **Cursor** | 스킬 자동 로딩, `.cursor/`의 규칙, 훅, 에이전트 | `Task` (`/agent-name`) + `oma agent spawn` |
 | **OpenCode** | 스킬 + 인프로세스 플러그인 브릿지 + 생성된 서브에이전트 (`.opencode/agents/`) | `oma agent spawn --vendor opencode` |
-| **Kimi Code CLI** | `~/.kimi-code/`의 훅과 스킬(동의를 받아 HOME에 기록하며, SSOT `.agents/skills/`도 네이티브로 읽습니다), 프로젝트 범위 `oma-code` MCP | `oma agent spawn --vendor kimi` |
+| **Kimi Code CLI** | 스킬 자동 로딩, `~/.kimi-code/`의 훅, 프로젝트 범위 `oma-code` MCP | `oma agent spawn --vendor kimi` |
 
 에이전트 스폰은 선택한 벤더와 활성 설정에 맞춰 조정됩니다. 같은 벤더 런타임은 네이티브 서브에이전트를 사용할 수 있고, 벤더가 다르면 `oma agent spawn`으로 폴백합니다. 디스패치 규칙은 [병렬 실행](../core-concepts/parallel-execution.md)을 참고하세요.
 

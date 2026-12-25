@@ -564,9 +564,8 @@ provider needs login or a subscription.
 
 [Kimi Code CLI](https://www.kimi.com/code) reads **hooks** only from a global
 config (`~/.kimi-code/config.toml`, `KIMI_CODE_HOME`), so `oma install`/`oma link`
-write the Kimi hook chain and its skill symlinks into HOME under explicit consent
-(like Antigravity). Kimi also scans oma's SSOT `.agents/skills/` directly, so
-skills resolve project-wide regardless. **MCP** needs no HOME write and is
+write the Kimi hook chain into HOME when Kimi is selected. Kimi reads the skills
+and workflows in oma's SSOT `.agents/skills/` itself. **MCP** needs no HOME write and is
 project-scoped — written mode-aware to `<cwd>/.kimi-code/mcp.json` (project) or
 `~/.kimi-code/mcp.json` (global).
 

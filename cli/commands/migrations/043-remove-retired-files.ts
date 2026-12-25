@@ -5,8 +5,8 @@
  * shipping. The rows in `retired-files-rows.ts` name a file by hand. The
  * list beside this file, `043-retired-files.json`, covers every path an older
  * release had; a row is no longer needed for those. The vendor commands and
- * skill links that point at a removed file are pruned by the link step and the
- * dangling-wrapper cleanup.
+ * skill links that point at a removed file are pruned by the link step and by
+ * `removeOldEntries`.
  *
  * Only released contents are removed: a project file that reuses the path does
  * not match `shipped` and stays.

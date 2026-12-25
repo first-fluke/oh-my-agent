@@ -337,7 +337,7 @@ agents:
 |---|---|
 | `enforced` | Защищённый Claude с допустимым ID target и без копии в HOME. |
 | `best-effort` | Runtime без защищённого текстового профиля, недопустимый ID target либо копия Claude в HOME; изоляция не проверена. |
-| `unavailable` | Vendor использует HOME (например, **antigravity**, который читает `~/.gemini/antigravity-cli/skills`); чистый cwd не может скрыть skill. Печатается warning, результат имеет низкую уверенность. |
+| `unavailable` | **hermes**, который читает свои навыки в HOME (`~/.hermes/skills/oma`); чистый cwd не может их скрыть. Печатается warning, результат имеет низкую уверенность. |
 | n/a | Mock mode — live dispatch отсутствует. |
 
 Другие runtime-профили остаются доступными для exploratory-оценки. Вендор eval определяется ролью агента `eval`. Codex запускается как `codex exec` в своей sandbox только для чтения с вашим входом, моделью и провайдером. Он по-прежнему загружает инструкции и skill из HOME, поэтому его статус — `best-effort`.

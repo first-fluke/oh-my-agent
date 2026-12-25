@@ -23,7 +23,8 @@ import { isRecord } from "../utils/type-guards.js";
 import { OMA_HOOK_WRAPPER_FILENAME } from "./hooks-composer/hook-command.js";
 import { isOmaWrapperScript } from "./hooks-composer/oma-hook-wrapper.js";
 import { findHostWiring } from "./host-wiring.js";
-import { findVendorWrappers } from "./skills-installer/dangling-wrappers.js";
+import { safeGetInstallMode } from "./install-context.js";
+import { findHostEntries } from "./skills-installer/host-entries.js";
 import { inside } from "./skills-installer/persistent-source.js";
 
 export const HOST_FOLDERS_PATH = ".agents/state/host-folders.json";
@@ -117,11 +118,22 @@ export function otherInstallations(installRoot: string): string[] {
       )
         return true;
       return [
-        ...findVendorWrappers(installRoot, home, folders),
+        ...findHostEntries(installRoot, folders),
         ...findHostWiring(installRoot, home, true, folders).found.filter(
           (entry) => !entry.removeIfEmpty,
         ),
       ].some(({ path }) => inside(folder, path));
     })
     .map(({ folder }) => folder);
+}
+
+/**
+ * Every set of user folders in which an installation can have written: the ones
+ * that the hosts have now (`undefined`), and for a global installation the ones
+ * with each other folder.
+ */
+export function hostLayouts(installRoot: string): (HostFolders | undefined)[] {
+  return safeGetInstallMode() === "global"
+    ? [undefined, ...otherHostFolders(installRoot).map((it) => it.folders)]
+    : [undefined];
 }

@@ -60,11 +60,13 @@ Si seleccionaste un preset que incluye la habilidad de backend, se te pedirá el
 - **Rust**: Axum/Actix-web
 - **Other / Auto-detect**: configurar más adelante con `/stack-set`
 
-### 6. Configurar los symlinks del IDE
+### 6. Configurar tus herramientas
 
 El instalador pregunta **CLI tools to configure (deselect all to skip):** y ofrece Claude Code, Codex, Command Code, GitHub Copilot, Cursor, Grok, Kiro CLI, OpenCode, pi (Earendil), Antigravity CLI (agy), Hermes Agent, Kimi Code CLI, Qwen Code y ZCode. Antigravity CLI, Hermes Agent y Kimi Code CLI no se ofrecen en Windows ni cuando `CI` está definido.
 
-Para cada herramienta seleccionada, crea symlinks de habilidades (por ejemplo `.claude/skills/` para Claude Code) y genera los archivos de agente nativos, hooks, configuraciones y archivos de integración del proveedor. pi y OpenCode son rutas de extensión. Al seleccionar **ZCode**, expone los flujos de trabajo como slash-commands mediante symlinks `.zcode/commands/*.md` (solo flujos de trabajo, sin archivos de agentes ni hooks).
+Para cada herramienta seleccionada, genera los archivos de agente nativos, hooks, configuraciones y archivos de integración del proveedor. pi y OpenCode son rutas de extensión. **ZCode** solo recibe servidores MCP.
+
+La mayoría de las herramientas leen por sí mismas las habilidades y los flujos de trabajo de `.agents/skills/`. Claude Code, Hermes Agent y Kiro CLI reciben symlinks en una carpeta propia, por ejemplo `.claude/skills/`.
 
 ### 7. Configuración global de git recomendada
 
@@ -260,6 +262,9 @@ your-project/
       oma-backend/                  # Backend skill
       oma-qa/                       # QA skill
       ...
+      work/                         # One folder per workflow
+        SKILL.md                    # -> .agents/workflows/work.md
+      ...
     workflows/                      # Workflow definitions
       work.md
       ultrawork.md
@@ -280,11 +285,8 @@ your-project/
   .claude/                          # Claude Code — skill symlinks + generated files
     skills/                         # -> .agents/skills/* and .agents/workflows/*
     agents/                         # generated from .agents/agents/*
-  .github/                          # GitHub Copilot — skill symlinks + prompt wrappers
-    skills/                         # -> .agents/skills/*
-    prompts/                        # generated *.prompt.md -> .agents/workflows/*
-  .zcode/                           # ZCode — workflow commands only (optional)
-    commands/                       # -> .agents/workflows/*
+  .codex/                           # Codex — generated files; it reads .agents/skills/ itself
+    agents/                         # generated from .agents/agents/*
 ```
 
 ### ¿Por qué symlinks?
@@ -322,7 +324,7 @@ rm -rf .agents/
 
 # Remove IDE symlinks
 rm -rf .claude/skills/ .claude/agents/
-rm -rf .github/skills/  # if created
+rm -rf .kiro/skills/  # if created
 ```
 
 O simplemente revierte los cambios con git:
@@ -382,13 +384,16 @@ Codex protege sus hooks tras un paso único de confianza, por lo que `.codex/hoo
 
 ### 9. Symlinks de la CLI
 
-`createVendorSymlinks()` y `createVendorWorkflowSymlinks()` crean symlinks desde los directorios específicos del IDE al SSOT:
+`linkSharedWorkflows()` muestra cada flujo de trabajo junto a las habilidades, para las herramientas que leen `.agents/skills/`:
+
+- `.agents/skills/{workflow}/SKILL.md` -> `../../workflows/{workflow}.md`
+
+`createVendorSymlinks()` y `createVendorWorkflowSymlinks()` crean symlinks para las herramientas que solo leen una carpeta propia (`.claude/skills/`, `.kiro/skills/`, `~/.hermes/skills/oma/`):
 
 - `.claude/skills/{skill}` -> `../../.agents/skills/{skill}`
 - `.claude/skills/{workflow}/SKILL.md` -> `../../../.agents/workflows/{workflow}.md`
-- `.github/skills/{skill}` -> `../../.agents/skills/{skill}` (si se selecciona Copilot)
 
-Qwen lee `.agents/skills/` directamente, así que OMA no crea enlaces `.qwen/skills/oma-*`. La reconciliación elimina los enlaces de habilidades de OMA heredados y conserva las entradas propiedad del usuario. Los enlaces de flujos de trabajo en `.qwen/skills/{workflow}/SKILL.md` siguen apuntando a `.agents/workflows/{workflow}.md`.
+Las entradas que OMA creó en la carpeta de cualquier otra herramienta se eliminan. Tus propios archivos se conservan.
 
 Los archivos de agentes nativos del proveedor se generan desde `.agents/agents/` mediante `oma link`, `oma install` u `oma update`, en lugar de enlazarse directamente.
 

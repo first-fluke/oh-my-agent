@@ -34,6 +34,8 @@ Algunos flujos de trabajo son [persistentes](../getting-started/glossary.md#pers
 | [`/unslop`](#unslop) | Revisar o reescribir textos de interfaz, de páginas de destino o borradores | No |
 | [`/explain`](#explain) | Una explicación HTML interactiva de un cambio de código o de un tema | No |
 
+La tabla muestra la forma que usa la mayoría de los hosts. Kimi Code y Pi usan `/skill:work`, OpenCode usa `@work` y ZCode usa `$work`. En Codex, nombra el flujo de trabajo en tu mensaje: «Ejecuta el flujo de trabajo work». Consulta cada host en [Capacidades de los proveedores](../guide/vendor-capabilities.md).
+
 ---
 
 ## Elegir una habilidad o un flujo de trabajo {#choosing-a-skill-or-workflow}

@@ -6,7 +6,6 @@ import { hookAndRoleHosts } from "../../../constants/vendors.js";
 import { seedHostMcp } from "../../../platform/host-mcp.js";
 import { safeGetInstallMode } from "../../../platform/install-context.js";
 import { applyCursorRules } from "../../../platform/rules.js";
-import { installCopilotWorkflowPrompts } from "../../../platform/skills-installer.js";
 import type { CliVendor } from "../../../types/index.js";
 import { hostFolder } from "../../../utils/host-folder.js";
 import {
@@ -176,18 +175,6 @@ export function syncVendorSettings(
           );
         }
       }
-    }
-  }
-
-  // 4d. Copilot workflow prompts.
-  if (configuredVendors.includes("copilot")) {
-    record(
-      join(nativeRoot, ".github", "prompts"),
-      "write",
-      "installCopilotWorkflowPrompts",
-    );
-    if (!dryRun) {
-      installCopilotWorkflowPrompts(root, nativeRoot);
     }
   }
 

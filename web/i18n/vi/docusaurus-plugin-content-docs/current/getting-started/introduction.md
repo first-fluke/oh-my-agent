@@ -191,11 +191,11 @@ oh-my-agent hoạt động với các IDE và CLI có AI đã chọn thông qua 
 | Công cụ | Phương thức tích hợp | Agent song song |
 |------|-------------------|----------------|
 | **Claude Code** | Skill native + Agent tool | Agent tool để chạy song song thực sự |
-| **Antigravity CLI/IDE** | Skill và MCP setting chiếu cho `agy` | `oma agent spawn` |
+| **Antigravity CLI/IDE** | Skill tự tải; MCP setting chiếu cho `agy` | `oma agent spawn` |
 | **Codex CLI** | Skill tự tải | Yêu cầu song song do model điều phối |
-| **Cursor** | Skill qua tích hợp `.cursor/` | `Task` (`/agent-name`) + `oma agent spawn` |
+| **Cursor** | Skill tự tải; rule, hook và agent trong `.cursor/` | `Task` (`/agent-name`) + `oma agent spawn` |
 | **OpenCode** | Skill + cầu nối plugin trong process + subagent được tạo (`.opencode/agents/`) | `oma agent spawn --vendor opencode` |
-| **Kimi Code CLI** | Hook + skill trong `~/.kimi-code/` (ghi HOME cần consent; cũng đọc SSOT `.agents/skills/` native); `oma-code` MCP theo project | `oma agent spawn --vendor kimi` |
+| **Kimi Code CLI** | Skill tự tải; hook trong `~/.kimi-code/`; `oma-code` MCP theo project | `oma agent spawn --vendor kimi` |
 
 Cách spawn agent thích ứng với từng vendor được chọn thông qua phát hiện vendor và cấu hình đang hoạt động. Runtime cùng vendor có thể dùng subagent native; công việc cross-vendor fallback về `oma agent spawn`. Xem [Parallel Execution](../core-concepts/parallel-execution.md) để biết quy tắc dispatch.
 

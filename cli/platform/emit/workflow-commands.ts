@@ -12,7 +12,7 @@ import { descriptionOf } from "./native-manifest.js";
 
 const WORKFLOWS_DIR = ".agents/workflows";
 
-/** Marker shared with the project-level `.github/prompts` wrappers. */
+/** Says that OMA wrote the file. */
 const GENERATED_MARKER = "<!-- oma:generated -->";
 
 export interface WorkflowCommand {

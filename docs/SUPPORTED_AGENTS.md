@@ -2,7 +2,7 @@
 
 `oh-my-agent` uses `.agents/` as the project-level source of truth for skills, workflows, agents, hooks, and shared resources.
 
-`oma install` and `oma link` project that source into each selected runtime's own layout: skill symlinks, generated agent files, hook registrations, MCP entries, and the managed block in `AGENTS.md`. The vendor list lives in `cli/constants/vendors.ts` (`ALL_CLI_VENDORS`); the projection runs in `cli/commands/link/run.ts`.
+`oma install` and `oma link` project that source into each selected runtime's own layout: generated agent files, hook registrations, MCP entries, and the managed block in `AGENTS.md`. Skills and workflows stay in `.agents/skills/`, which most runtimes read themselves (see [Skills and Workflows](#skills-and-workflows)). The vendor list lives in `cli/constants/vendors.ts` (`ALL_CLI_VENDORS`); the projection runs in `cli/commands/link/run.ts`.
 
 ## Support Matrix
 
@@ -10,34 +10,54 @@ The installer offers 16 targets. Amp is listed for reference only.
 
 | Tool / IDE | Skill path | Status | Interop Mode | Notes |
 |------------|------------|--------|--------------|-------|
-| Antigravity CLI (`agy`) | `.agents/skills/` (read directly) + `~/.gemini/antigravity-cli/skills/` | First-class | Native + HOME adapter | Workspace hooks in `.agents/hooks.json`, MCP in `.agents/mcp_config.json`, HUD status line in `~/.gemini/antigravity-cli/settings.json`. The HOME skill links need consent at install. No generated agent files |
-| Claude Code | `.claude/skills/` | First-class | Native + Adapter | Skill symlinks, workflow slash commands, `.claude/agents/`, `.claude/rules/`, hooks and HUD in `.claude/settings.json`, MCP in `.mcp.json`. Reads the OMA block in `AGENTS.md` |
-| Codex CLI | `.codex/skills/` | First-class | Native + Adapter | `.codex/agents/*.toml`, hooks in `.codex/hooks.json` (trust them once with `/hooks`), MCP in `.codex/config.toml`, `AGENTS.md` |
-| CommandCode | `.commandcode/skills/` | First-class (opt-in) | Native + Adapter | `.commandcode/agents/`, hooks and `attribution.commit: ""` (turns off Command Code's own `Co-authored-by: CommandCodeBot` trailer) in `.commandcode/settings.json`, MCP in the project `.mcp.json` it shares with Claude Code, and a one-time structured `statusline` HUD seed in `~/.commandcode/settings.json` (only when you have no `/statusline` config; `oma uninstall` reverts just that seed). Not selected by default |
-| Cursor | `.cursor/skills/` | First-class | Native + Adapter | `.cursor/rules/*.mdc`, `.cursor/agents/` (`/agent-name`), hooks in `.cursor/hooks.json`, a generated `.cursor/mcp.json`, `AGENTS.md`. Grok Build 2, which replaces Cursor's terminal program, reads all of this except the hooks and agents, so oma writes `.grok/hooks/` and `.grok/agents/` as well |
-| GitHub Copilot | `.github/skills/` | Supported | Symlinks + prompts + MCP + hooks | Workflow wrappers in `.github/prompts/*.prompt.md`, MCP in `.github/mcp.json`, `includeCoAuthoredBy: false` in `.github/copilot/settings.json` (turns off Copilot CLI's own commit trailer), hooks in `.github/hooks/oma.json` |
-| Grok Build | `.agents/skills/` (read directly, no symlinks) | First-class | Native + Adapter | `.grok/agents/`, hooks in `.grok/hooks/oma-hooks.json`, MCP in `.grok/config.toml` |
-| Hermes Agent | `~/.hermes/skills/oma/` | Supported | HOME skills + MCP | HOME-only, so it needs consent and has no per-project isolation. MCP in `~/.hermes/config.yaml`. No hooks |
-| Kimi Code CLI | `.agents/skills/` (read directly) + `~/.kimi-code/skills/` | First-class (opt-in) | Native + HOME adapter | Hooks are global-only `[[hooks]]` in `~/.kimi-code/config.toml`; MCP stays in the project `.kimi-code/mcp.json`. HOME writes need consent. No generated agent files |
-| Kiro CLI | `.kiro/skills/` | First-class (opt-in) | Native + Adapter | `.kiro/agents/*.md`, hook agent `.kiro/agents/oma-hooks.json` (set as the default agent when none is set), `.kiro/hooks/oma-hook.sh`, MCP under `.kiro/settings/` |
-| MiniMax Code (`mcode`) | `.agents/skills/` (read directly, no symlinks) | First-class (opt-in) | Native + dedicated installer | Hooks in `.minimax/hooks.json` (project) or `<data dir>/hooks.json` (global), HUD through `tui.statusLine` + `tui.customStatusLine.command` in `~/.minimax/config.yaml`, `AGENTS.md`. Project hooks stay disabled until you activate them in mcode's hook settings. No generated agent files, no MCP projection |
-| OpenCode | `.opencode/skills/` | First-class | In-process plugin | Plugin bridge in `.opencode/plugins/oma/`, registered in `.opencode/opencode.jsonc` (or an existing `.opencode/opencode.json`); generated `.opencode/agents/*.md` |
-| pi | `.agents/skills/` (read directly) | Supported | Extension bridge | Hooks through the `.pi/extensions/oma/` extension, workflow prompts in `.pi/prompts/*.md`, MCP in `.pi/mcp.json` through pi-mcp-adapter, `AGENTS.md` |
-| Qoder CLI (`qodercli`) | `.agents/skills/` and `~/.agents/skills/` (native discovery, no duplicate links) | First-class (opt-in) | Native + dedicated settings merger | Hooks and top-level `statusLine` in `.qoder/settings.json`, higher-precedence local hook arrays in `.qoder/settings.local.json`, user scope in `$QODER_CONFIG_DIR/settings.json` or `~/.qoder/settings.json`, `AGENTS.md`. No generated agent files |
-| Qwen Code | `.agents/skills/` (read directly) | First-class | Native + Adapter | Workflow links in `.qwen/skills/`; `.qwen/agents/*.md`, hooks, HUD, and MCP in `.qwen/settings.json`, `AGENTS.md`. No domain skill links |
-| ZCode | none (workflows only) | Supported | Workflow slash-commands | Workflow symlinks in `.zcode/commands/*.md`, MCP in `.zcode/config.json`. No skills, no hooks |
+| Antigravity CLI (`agy`) | `.agents/skills/` | First-class | Native + HOME adapter | Workspace hooks in `.agents/hooks.json`, MCP in `.agents/mcp_config.json`, HUD status line in `~/.gemini/antigravity-cli/settings.json`. No generated agent files |
+| Claude Code | `.claude/skills/` (links) | First-class | Native + Adapter | Skill symlinks, workflow slash commands, `.claude/agents/`, `.claude/rules/`, hooks and HUD in `.claude/settings.json`, MCP in `.mcp.json`. Reads the OMA block in `AGENTS.md` |
+| Codex CLI | `.agents/skills/` | First-class | Native + Adapter | `.codex/agents/*.toml`, hooks in `.codex/hooks.json` (trust them once with `/hooks`), MCP in `.codex/config.toml`, `AGENTS.md` |
+| CommandCode | `.agents/skills/` | First-class (opt-in) | Native + Adapter | `.commandcode/agents/`, hooks and `attribution.commit: ""` (turns off Command Code's own `Co-authored-by: CommandCodeBot` trailer) in `.commandcode/settings.json`, MCP in the project `.mcp.json` it shares with Claude Code, and a one-time structured `statusline` HUD seed in `~/.commandcode/settings.json` (only when you have no `/statusline` config; `oma uninstall` reverts just that seed). Not selected by default |
+| Cursor | `.agents/skills/` | First-class | Native + Adapter | `.cursor/rules/*.mdc`, `.cursor/agents/` (`/agent-name`), hooks in `.cursor/hooks.json`, a generated `.cursor/mcp.json`, `AGENTS.md`. Grok Build 2, which replaces Cursor's terminal program, reads all of this except the hooks and agents, so oma writes `.grok/hooks/` and `.grok/agents/` as well |
+| GitHub Copilot | `.agents/skills/` | Supported | Native + Adapter | `.github/agents/`, MCP in `.github/mcp.json`, `includeCoAuthoredBy: false` in `.github/copilot/settings.json` (turns off Copilot CLI's own commit trailer), hooks in `.github/hooks/oma.json`. Copilot reads skills in its CLI, its cloud agent, VS Code, Visual Studio 2026 (18.5 and later) and, as a preview, JetBrains IDEs; not in Eclipse and Xcode |
+| Grok Build | `.agents/skills/` | First-class | Native + Adapter | `.grok/agents/`, hooks in `.grok/hooks/oma-hooks.json`, MCP in `.grok/config.toml` |
+| Hermes Agent | `~/.hermes/skills/oma/` (links) | Supported | HOME skills + MCP | HOME-only, so it needs consent and has no per-project isolation. MCP in `~/.hermes/config.yaml`. No hooks |
+| Kimi Code CLI | `.agents/skills/` | First-class (opt-in) | Native + HOME adapter | Hooks are global-only `[[hooks]]` in `~/.kimi-code/config.toml`, so selecting Kimi writes them into HOME; MCP stays in the project `.kimi-code/mcp.json`. No generated agent files |
+| Kiro CLI | `.kiro/skills/` (links) | First-class (opt-in) | Native + Adapter | `.kiro/agents/*.md`, hook agent `.kiro/agents/oma-hooks.json` (set as the default agent when none is set), `.kiro/hooks/oma-hook.sh`, MCP under `.kiro/settings/` |
+| MiniMax Code (`mcode`) | `.agents/skills/` | First-class (opt-in) | Native + dedicated installer | Hooks in `.minimax/hooks.json` (project) or `<data dir>/hooks.json` (global), HUD through `tui.statusLine` + `tui.customStatusLine.command` in `~/.minimax/config.yaml`, `AGENTS.md`. Project hooks stay disabled until you activate them in mcode's hook settings. No generated agent files, no MCP projection |
+| OpenCode | `.agents/skills/` | First-class | In-process plugin | Plugin bridge in `.opencode/plugins/oma/`, registered in `.opencode/opencode.jsonc` (or an existing `.opencode/opencode.json`); generated `.opencode/agents/*.md` |
+| pi | `.agents/skills/` | Supported | Extension bridge | Hooks through the `.pi/extensions/oma/` extension, MCP in `.pi/mcp.json` through pi-mcp-adapter, `AGENTS.md` |
+| Qoder CLI (`qodercli`) | `.agents/skills/` | First-class (opt-in) | Native + dedicated settings merger | Hooks and top-level `statusLine` in `.qoder/settings.json`, higher-precedence local hook arrays in `.qoder/settings.local.json`, user scope in `$QODER_CONFIG_DIR/settings.json` or `~/.qoder/settings.json`, `AGENTS.md`. No generated agent files |
+| Qwen Code | `.agents/skills/` | First-class | Native + Adapter | `.qwen/agents/*.md`, hooks, HUD, and MCP in `.qwen/settings.json`, `AGENTS.md` |
+| ZCode | `.agents/skills/` | Supported | Native + MCP | MCP in `.zcode/config.json`. No hooks |
 | Amp | `.agents/skills/` | Compatible | Reads the SSOT | Not an installer target; Amp reads `.agents/skills/` on its own |
 | Gemini CLI | none | Removed | none | The Gemini CLI vendor is gone: oma no longer writes `.gemini/agents/` or Gemini hooks, and `oma link gemini` is rejected. Google stops serving Gemini CLI for Google One and unpaid tiers on June 18, 2026. `model_preset: gemini` redirects to `antigravity`. Use Antigravity CLI |
 
-Opt-in vendors appear in the installer but are not preselected; neither are the in-process plugin vendors (OpenCode, pi). HOME-scoped vendors (Antigravity, Hermes, Kimi) are not offered on Windows or in CI; an interactive install asks before linking their skills into HOME, and a non-interactive install (`-y`) skips that step.
+Opt-in vendors appear in the installer but are not preselected; neither are the in-process plugin vendors (OpenCode, pi). HOME-scoped vendors (Antigravity, Hermes, Kimi) are not offered on Windows or in CI. An interactive install asks before it links skills into the HOME folder of Hermes; a non-interactive install (`-y`) skips that step.
 
-Every vendor that gets skill symlinks also gets each workflow as a slash-command skill: `<skill dir>/<workflow>/SKILL.md` is a symlink to `.agents/workflows/<workflow>.md`. Vendors that read `.agents/skills/` directly (Grok, pi, Amp) get no such links.
+## Skills and Workflows
 
-Qwen reads domain skills from `.agents/skills/` directly and keeps only workflow links in `.qwen/skills/`. Install, update, and link remove legacy OMA skill links while preserving user-owned entries. Qwen does not consume optimizer overlays outside the shared discovery directory, so overlay promotion is refused in Qwen projects.
+`.agents/skills/` holds each skill as a folder, and each workflow as `<workflow>/SKILL.md`, a link to `.agents/workflows/<workflow>.md`. In a global installation the originals lie in `~/.oma/.agents/`, and `~/.agents/skills/` holds a link to each of them. OMA puts nothing into a skill folder of a runtime that reads this one, so the runtime shows each skill and each workflow once.
+
+Three runtimes get a link to each skill and workflow in a folder of their own:
+
+- Claude Code reads only `.claude/skills/` and `~/.claude/skills/`.
+- Hermes reads the shared folder only when `skills.external_dirs` in its settings names it.
+- Kiro CLI reads both folders from 3.7.1 on, but the documents of the Kiro IDE name only `.kiro/skills/`.
+
+A workflow gets no entry while a skill that it needs is not installed. When you have a skill with the name of a workflow, yours stays, and the runtimes show it in place of the workflow. Where Windows allows no links, the entry is a hard link or a copy of the workflow file: run `oma link` after you edit a workflow.
+
+`oma install`, `oma update`, and `oma link` remove entries that OMA made in a skill, prompt, or command folder of a runtime that needs none there. Your own files in these folders stay.
+
+How you start the workflow `work`:
+
+| Runtime | Type |
+|---------|------|
+| Antigravity, Claude Code, CommandCode, Copilot, Cursor, Grok Build, Hermes, Kilo Code, Kiro, MiniMax Code, Qoder, Qwen Code | `/work` |
+| Kimi Code, pi | `/skill:work` |
+| OpenCode | `@work` |
+| ZCode | `$work`, or choose it in the `/` menu |
+| Codex CLI | Name it in your message: "Run the work workflow". Codex leaves a `SKILL.md` that is a link out of its list. On Windows without the right to make links the entry is a real file, and `$work` works too |
 
 ## Folders of a Global Installation
 
-Most paths on this page are those in a project. A global installation writes into the user folder of each host, such as `~/.claude` and `~/.codex`. When a variable of the host names another folder, OMA writes there, because the host reads that folder: `CLAUDE_CONFIG_DIR` (Claude Code), `CODEX_HOME` (Codex), `COPILOT_HOME` (Copilot CLI), `GROK_HOME` (Grok), `HERMES_HOME` (Hermes), `KIMI_CODE_HOME` (Kimi Code), `KIRO_HOME` (Kiro, absolute paths only), `MINIMAX_DATA_DIR` or `MAVIS_DATA_DIR` (MiniMax Code), `PI_CODING_AGENT_DIR` (pi), `QODER_CONFIG_DIR` (Qoder), `QWEN_HOME` (Qwen Code), and `XDG_CONFIG_HOME` (OpenCode and Kilo, each in a folder of its own name below it). A blank value counts as not set. No such variable is known for the hooks and agents of Antigravity, Command Code, Cursor, and ZCode. OpenCode's skill links lie in `~/.opencode/skills` in any case.
+Most paths on this page are those in a project. A global installation writes into the user folder of each host, such as `~/.claude` and `~/.codex`. When a variable of the host names another folder, OMA writes there, because the host reads that folder: `CLAUDE_CONFIG_DIR` (Claude Code), `CODEX_HOME` (Codex), `COPILOT_HOME` (Copilot CLI), `GROK_HOME` (Grok), `HERMES_HOME` (Hermes), `KIMI_CODE_HOME` (Kimi Code), `KIRO_HOME` (Kiro, absolute paths only), `MINIMAX_DATA_DIR` or `MAVIS_DATA_DIR` (MiniMax Code), `PI_CODING_AGENT_DIR` (pi), `QODER_CONFIG_DIR` (Qoder), `QWEN_HOME` (Qwen Code), and `XDG_CONFIG_HOME` (OpenCode and Kilo, each in a folder of its own name below it). A blank value counts as not set. No such variable is known for the hooks and agents of Antigravity, Command Code, Cursor, and ZCode. The shared folder `~/.agents/skills` stays where it is in any case.
 
 There is one exception. Some programs that start the hosts give each account a folder that mirrors the default one: its `skills` folder, or each skill in it, is a link that leads into `~/.claude` or `~/.codex`. When it has no skills, another folder in it is such a link. What lies in the default folder reaches every account, so OMA writes there. Codex trusts a hook only at the path where it reads `hooks.json`, so OMA records that trust in both folders, each time for the `hooks.json` beside the `config.toml`.
 
@@ -99,7 +119,7 @@ Abstract agent definitions in `.agents/agents/` are vendor-neutral (name, descri
 | Kimi Code CLI | none | none | `oma agent spawn --vendor kimi` (external) |
 | MiniMax Code | none | none | mcode's native `task` tool; `oma agent spawn` has no MiniMax target, so cross-vendor roles run in the main session |
 | Qoder CLI | none | none | Native Agent tool; `oma agent spawn --vendor qoder` runs `qodercli -p` externally |
-| pi | none (`.pi/prompts/*.md` are workflow prompts, not agents) | none | `oma agent spawn --vendor pi` (external); pi has no native subagent API |
+| pi | none | none | `oma agent spawn --vendor pi` (external); pi has no native subagent API |
 
 ## What “First-class” Means
 

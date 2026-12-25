@@ -105,7 +105,7 @@ Cela sélectionne les neuf skills du preset frontend. L'installateur configure q
 - Installe **bun** (obligatoire). Tente d'installer **uv**, dont ont besoin les skills pour les PDF, les diapositives et les marchés, et télécharge **`oma-code`** avec les compilateurs qu'il démarre dans `~/.oma/tools/` ; chaque téléchargement est vérifié avec son SHA-256. Continue avec un avertissement si l'un d'eux échoue.
 - Présélectionne le MCP navigateur **Aside** dans la configuration interactive, et ne l'installe avec `curl -fsSL https://releases.aside.com/install.sh | bash` que si tu le laisses sélectionné. Désélectionne-le à l'étape du MCP navigateur, ou change-le plus tard avec `oma update mcp`.
 - Utilise **AgentMemory** pour la mémoire sémantique, ce qui exécute `bun install -g @agentmemory/agentmemory` et l'enregistre comme service de connexion (launchd, unité utilisateur systemd ou tâche planifiée Windows). Choisis le fournisseur `none` ou définis `OMA_NO_AGENTMEMORY=1` pour t'en passer.
-- Demande avant de lier des skills dans les dossiers des vendors de ton répertoire personnel (Antigravity, Hermes, Kimi). Dans `$HOME` sans `--global`, il demande une confirmation.
+- Demande avant de lier des skills dans le dossier de Hermes de ton répertoire personnel. Dans `$HOME` sans `--global`, il demande une confirmation.
 - Écrit certains fichiers hors du projet sans demander : `~/.claude.json` (marque le projet comme espace de travail Claude Code de confiance), `~/.cursor/cli-config.json` (désactive l'attribution des commits de Cursor), `~/.grok/config.toml` (télémétrie) et `~/.gemini/antigravity-cli/` (HUD), chacun uniquement pour un vendor que tu as sélectionné.
 - Écrit des **désactivations de télémétrie** dans les paramètres des vendors (Claude `DISABLE_TELEMETRY=1`, qui désactive aussi Claude Code Remote Control ; statistiques d'utilisation de Gemini, Qwen, Codex et Grok). Définis `telemetry: true` pour garder les valeurs par défaut des vendors.
 - Désactive la **sauvegarde automatique de mémoire de Qwen Code** en ajoutant `memory.enableManagedAutoMemory: false` lorsque le réglage est absent. Les préférences explicites `true` ou `false` et les autres réglages de mémoire sont conservés.
@@ -213,7 +213,7 @@ Chaque étape passe un fichier à la suivante. `/brainstorm` enregistre une conc
 | Le même build, avec des revues isolées | `/ultrawork` | Cinq phases à gates (PLAN, IMPL, VERIFY, REFINE, SHIP) avec jusqu'à 10 revues, autant que le changement en demande, toujours dans une session de relecteur neuve |
 | L'équipe sur minuterie | `oma schedule create qa-reviewer "review open PRs" --every 2h` | Un log Markdown par exécution dans `~/.oma/schedule/runs/<id>/` |
 
-Une slash command lance un workflow. Une simple demande ne le fait pas, mais sur les runtimes dotés d'un prompt hook, elle reçoit quand même une suggestion de skill : des banques de mots-clés multilingues analysent le prompt et orientent ton agent vers les skills correspondants (« run a security audit » fait intervenir `oma-qa`). La suggestion est indicative, et les mots-clés à l'intérieur des blocs de code sont ignorés.
+Une slash command lance un workflow : `/work` dans la plupart des runtimes, `/skill:work` dans Kimi Code et Pi. OpenCode utilise `@work` et ZCode `$work` ; dans Codex, nomme le workflow dans ton message ([détails](./SUPPORTED_AGENTS.md#skills-and-workflows)). Une simple demande n'en lance pas, mais sur les runtimes dotés d'un prompt hook, elle reçoit quand même une suggestion de skill : des banques de mots-clés multilingues analysent le prompt et orientent ton agent vers les skills correspondants (« run a security audit » fait intervenir `oma-qa`). La suggestion est indicative, et les mots-clés à l'intérieur des blocs de code sont ignorés.
 
 `/oma-mode`, `/work` et `/ultrawork` sont **persistants** quand tu les invoques par leur nom, en slash command ou en texte libre (« ultrawork: add rate limiting »). L'agent est alors renvoyé au travail quand il essaie de s'arrêter trop tôt (jusqu'à 5 fois après chacun de tes messages), jusqu'à ce que tu dises **« workflow done »** ou simplement « stop ». Ces workflows sont les seuls qu'une simple phrase peut lancer, et uniquement par leur nom.
 
@@ -507,7 +507,7 @@ natif = oma écrit les fichiers de configuration propres au runtime ; adaptateur
 <td align="center">
 <a href="https://github.com/features/copilot"><img src="https://github.com/github.png?size=120" alt="GitHub Copilot" width="48" height="48" /></a><br/>
 <strong>GitHub Copilot</strong><br/>
-<sub>skills via symlink</sub>
+<sub>natif + adaptateur</sub>
 </td>
 <td align="center">
 <a href="https://grok.x.ai"><img src="./assets/agents/grok.png" alt="Grok Build" width="48" height="48" /></a><br/>

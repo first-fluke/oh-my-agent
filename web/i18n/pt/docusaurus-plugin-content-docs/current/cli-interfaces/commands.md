@@ -125,7 +125,7 @@ podem, portanto, diferir do pacote selecionado.
 2. No modo interativo, detecta outras ferramentas de agente e pergunta se deve desinstalá-las (padrão: manter). Instalações com `--yes`, `OMA_YES` e CI as mantêm; `oma update` não oferece remoção.
 3. Usa `--preset` quando ele é informado; caso contrário, no modo interativo pede um preset de skills ou a seleção individual Custom. A configuração não supervisionada usa `all` por padrão.
 4. Se o backend for selecionado, pede a variante de linguagem (Python, Node.js, Rust, Other).
-5. Pergunta sobre os symlinks do GitHub Copilot.
+5. Pergunta quais ferramentas CLI configurar.
 6. Baixa o tarball mais recente do registro.
 7. Instala recursos compartilhados, workflows, configurações e as skills selecionadas.
 8. Instala as adaptações de vendor para os vendors selecionados. Veja os [efeitos da instalação](../getting-started/installation.md#what-the-installer-also-does-by-default) para as mudanças no projeto e no nível HOME.
@@ -179,7 +179,8 @@ oma doctor [--json] [--output <format>] [--profile]
   - Cada divergência é contabilizada no total de problemas (`issues` no JSON)
 - Arquivo de contexto do vendor do projeto (bloco OMA de `AGENTS.md` quando Codex, Qwen ou Claude Code ≥ 2.1.277 está instalado).
 - AgentMemory, estado/saúde dos hooks, linguagens para as quais o `oma-code` responde e contadores de incidentes associados.
-- Wrappers de vendor órfãos (`danglingWrappers` em JSON): links e arquivos wrapper gerados que o oma escreveu em uma pasta de vendor, selecionado ou não, cujo workflow ou skill não existe mais em `.agents/`. O host exibe cada um como um comando que lê um arquivo ausente. Cada um conta no total de incidentes, e o relatório indica o comando que os remove (`oma link`).
+- Skills e workflows dos vendors listados em `vendors` (`hostSkills` em JSON): o que falta na pasta que cada um lê, que é `.agents/skills` para a maioria e uma pasta própria para Claude Code, Hermes e Kiro. Cada pasta incompleta conta no total de incidentes, e `oma link` a completa.
+- Entradas antigas nas pastas de vendors: links e arquivos que o oma escreveu, para um vendor selecionado ou não. Aquelas cujo workflow ou skill não existe mais em `.agents/` (`danglingWrappers` em JSON) abrem um arquivo ausente, e cada uma conta no total de incidentes. As que mostram uma skill ou um workflow pela segunda vez (`secondEntries` em JSON) são apenas um aviso. `oma link` remove ambas.
 - Skills descontinuadas (`retiredSkills` em JSON): skills que o oma instalou e que esta versão não distribui mais. Elas são mantidas, porque nada no disco indica se você as alterou, e o relatório mostra o comando que remove cada uma. É um aviso e não conta como incidente.
 - Skills listadas duas vezes (`pluginDuplicates` no JSON): o plugin oh-my-agent do Claude Code ou do Codex está ativo e o `oma install` deu as mesmas skills ao projeto ou a você. O relatório nomeia as skills e como desativar o plugin neste projeto. Nada é desativado, e isso não conta como problema.
 - Relatórios no Codex (`codexReports` no JSON): o projeto usa o Codex, mas sua configuração do Codex mantém `.agents/results` e `.agents/state` somente leitura. O relatório nomeia a página com a configuração, [Permissões do Codex](../guide/codex-permissions.md). Isso não conta como problema.
@@ -304,8 +305,8 @@ Sem `--global`, o `link` tem como alvo `<cwd>/.agents/`; com essa opção, `~/.o
 1. Reconstrói os arquivos nativos de agentes dos vendors a partir de `.agents/agents/`.
 2. Atualiza os hooks e as configurações locais dos vendors selecionados.
 3. Regenera o bloco de integração `AGENTS.md` para todo vendor configurado, inclusive o Claude Code. `CLAUDE.md` e `GEMINI.md` nunca são criados nem recebem um bloco OMA. O Claude Code ≥ 2.1.277 lê `AGENTS.md` nativamente, mas o ignora sempre que existe um `CLAUDE.md`; por isso, quando há um `CLAUDE.md` pertencente ao usuário, o `oma link` acrescenta uma única linha de importação `@AGENTS.md`; o `oma update` também remove o bloco OMA legado do `CLAUDE.md` assim que essa versão é detectada, ou quando `vendors` não inclui `claude`.
-4. Vincula as skills e os workflows na pasta de skills de cada vendor e cria a pasta quando ela não existe; uma pasta no seu HOME (Antigravity, Hermes, Kimi) só é criada para um vendor listado em `vendors`.
-5. Remove os wrappers órfãos do oma de todas as pastas de vendors, não apenas dos vendors vinculados: links para `.agents/` e arquivos wrapper gerados cujo workflow ou skill não existe mais. Um arquivo que você escreveu ou alterou é mantido. `--dry-run` lista o que seria removido.
+4. Vincula cada workflow em `.agents/skills`, a pasta que a maioria dos vendors lê. Claude Code, Hermes e Kiro não a leem; por isso o comando coloca links para as skills e os workflows na pasta própria de cada um e a cria quando ela não existe. A do Hermes fica no seu HOME e só é criada quando `vendors` lista o Hermes.
+5. Remove as entradas antigas do oma de todas as pastas de vendors, não apenas dos vendors vinculados: links e arquivos gerados cujo workflow ou skill não existe mais e, quando o próprio vendor lê `.agents/skills`, todos eles. Um arquivo que você escreveu ou alterou é mantido. `--dry-run` lista o que seria removido.
 6. Grava cada servidor com um endereço (`url`) de `.agents/mcp.json` no arquivo MCP de cada vendor, na forma que esse vendor espera, e mostra onde entrar na conta. Um vendor mantém o servidor que já tem com esse nome; Cursor e Antigravity seguem o arquivo compartilhado. Um servidor que o OMA copiou para Claude Code, Cursor ou Antigravity é removido quando sai do arquivo compartilhado, a menos que você tenha alterado a entrada dele. Um servidor cujos cabeçalhos ou endereço contêm uma chave ou uma referência não vai para nenhum outro vendor; o link informa em quais ele falta.
 
 Use este comando depois de modificar `.agents/agents/`, `.agents/workflows/`, `.agents/rules/`, `.agents/mcp.json` ou as definições de hooks.

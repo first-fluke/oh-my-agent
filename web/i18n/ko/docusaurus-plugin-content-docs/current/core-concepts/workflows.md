@@ -34,6 +34,8 @@ description: OMA 워크플로우 레퍼런스입니다. 슬래시 명령, 지속
 | [`/unslop`](#unslop) | 제품 화면, 랜딩 페이지, 초안 문구 검토 및 수정 | 아니오 |
 | [`/explain`](#explain) | 코드 변경이나 주제에 대한 인터랙티브 HTML 설명서 | 아니오 |
 
+표는 대부분의 호스트에서 쓰는 형식입니다. Kimi Code와 Pi에서는 `/skill:work`, OpenCode에서는 `@work`, ZCode에서는 `$work`를 사용합니다. Codex에서는 "work 워크플로우를 실행해 줘"처럼 메시지에 워크플로우 이름을 적으세요. 호스트별 내용은 [벤더 기능](../guide/vendor-capabilities.md)을 참고하세요.
+
 ---
 
 ## 스킬과 워크플로우 선택 기준 {#choosing-a-skill-or-workflow}

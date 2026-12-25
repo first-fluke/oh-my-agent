@@ -163,13 +163,16 @@ your-project/
 │   │   │   └── resources/
 │   │   │       └── triz-lite.md
 │   │   │
-│   │   └── oma-scm/
-│   │       ├── SKILL.md
-│   │       └── resources/
-│   │           ├── conventional-commits.md
-│   │           ├── merge-risk.md
-│   │           ├── merge-invariants.md
-│   │           └── ...
+│   │   ├── oma-scm/
+│   │   │   ├── SKILL.md
+│   │   │   └── resources/
+│   │   │       ├── conventional-commits.md
+│   │   │       ├── merge-risk.md
+│   │   │       ├── merge-invariants.md
+│   │   │       └── ...
+│   │   │
+│   │   └── work/                      ← One such folder for each workflow
+│   │       └── SKILL.md -> ../../workflows/work.md
 │   │
 │   ├── workflows/                    ← Process definitions
 │   │   ├── oma-mode.md                ← Persistent: autonomous mode with a judge
@@ -259,6 +262,8 @@ Hier liegt das Fachwissen der Skills. Es enthält die Skill-Verzeichnisse und di
 - `SKILL.md`: Ebene 1, die beim Routing des Skills geladen wird; Identität, Routing und Kernregeln
 - `resources/`: Ebene 2, bedarfsgesteuert; Ausführungsprotokolle, Beispiele, Checklisten, Fehler-Playbooks, Tech-Stacks, Snippets und Vorlagen
 - Einige Skills haben zusätzliche Unterverzeichnisse: `stack/` (die bei der Installation gewählte Backend-Variante oder von `/stack-set` generierte Referenzen), `variants/` (die mitgelieferten Stack-Referenzen; ein ohne gewählte Variante installierter Skill behält sein `variants/`-Verzeichnis und liest die passende Variante) sowie skill-spezifische Skripte und Konfigurationen
+
+**`{workflow}/`** ist ein Ordner je Workflow. Seine `SKILL.md` ist ein Link auf `.agents/workflows/{workflow}.md`, damit die Werkzeuge, die `.agents/skills/` lesen, den Workflow auflisten. Er ist kein Skill.
 
 ### workflows/
 
@@ -395,7 +400,7 @@ Installationen älter als oma 8.43.0 mit den alten Einträgen `bun "$CLAUDE_PROJ
 
 ### skills/
 
-Symlinks auf `.agents/skills/`. Dadurch werden Skills für IDEs sichtbar, die aus `.claude/skills/` lesen, während `.agents/` die einzige Wahrheitsquelle bleibt.
+Symlinks auf jeden Skill in `.agents/skills/` und jeden Workflow in `.agents/workflows/`. Claude Code liest nur diesen Ordner; `.agents/` bleibt die einzige Wahrheitsquelle. Die meisten anderen Werkzeuge lesen `.agents/skills/` selbst und brauchen keinen solchen Ordner.
 
 ### agents/
 

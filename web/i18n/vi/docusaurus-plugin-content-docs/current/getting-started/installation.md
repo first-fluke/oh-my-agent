@@ -27,7 +27,7 @@ https://raw.githubusercontent.com/first-fluke/oh-my-agent/main/docs/agent-instal
 - **uv**: trình quản lý package Python (bootstrap script đề nghị cài khi thiếu)
 - **Provider code intelligence**: `oma-code` là provider mặc định. Gortex cũng được hỗ trợ khi chọn trong cấu hình provider. Installer tải `oma-code` cùng các compiler mà nó khởi chạy; nếu thất bại, installer vẫn tiếp tục và đưa ra cảnh báo, và `oma code install` sẽ thử lại. Khi chọn Gortex, `oma install` và `oma update` ở project mode đăng ký project với Gortex daemon (`gortex track`) nếu project chưa được theo dõi, đồng thời thêm các thư mục do OMA tạo vào danh sách loại trừ của project đó thông qua Gortex CLI; không có gì được ghi vào cây thư mục của project. Bản thân Gortex phải được cài riêng.
 
-Installer nhóm các tích hợp theo capability. Vendor hook gồm Antigravity, Claude, Codex, CommandCode, Copilot, Cursor, Grok, Kimi, Kiro và Qwen; OpenCode và pi dùng extension bridge; Hermes nhận link skill; ZCode nhận workflow command. Bạn có thể chọn nhiều vendor, nhưng task đầu tiên chỉ cần host bạn định dùng.
+Installer nhóm các tích hợp theo capability. Vendor hook gồm Antigravity, Claude, Codex, CommandCode, Copilot, Cursor, Grok, Kimi, Kiro và Qwen; OpenCode và pi dùng extension bridge; Hermes nhận link skill; ZCode nhận MCP server. Bạn có thể chọn nhiều vendor, nhưng task đầu tiên chỉ cần host bạn định dùng.
 
 ---
 

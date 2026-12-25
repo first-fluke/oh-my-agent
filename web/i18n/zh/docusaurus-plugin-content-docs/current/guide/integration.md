@@ -60,11 +60,13 @@ oma
 - **Rust**：Axum/Actix-web
 - **Other / Auto-detect**：稍后使用 `/stack-set` 配置
 
-### 6. 配置 IDE 符号链接 {#6-configure-ide-symlinks}
+### 6. 配置工具 {#6-configure-your-tools}
 
 安装器会询问 **CLI tools to configure (deselect all to skip):**，并提供 Claude Code、Codex、Command Code、GitHub Copilot、Cursor、Grok、Kiro CLI、OpenCode、pi (Earendil)、Antigravity CLI (agy)、Hermes Agent、Kimi Code CLI、Qwen Code 和 ZCode。在 Windows 上或设置了 `CI` 时，不提供 Antigravity CLI、Hermes Agent 和 Kimi Code CLI。
 
-对每个选中的工具，安装器都会创建技能符号链接（例如 Claude Code 的 `.claude/skills/`），并生成该供应商的原生智能体文件、钩子、设置和集成文件。pi 和 OpenCode 走扩展路径。选择 **ZCode** 时，会通过 `.zcode/commands/*.md` 符号链接把工作流暴露为斜杠命令（只有工作流，不包含智能体文件或钩子）。
+对每个选中的工具，安装器都会生成该供应商的原生智能体文件、钩子、设置和集成文件。pi 和 OpenCode 走扩展路径。**ZCode** 只会获得 MCP 服务器。
+
+大多数工具会自己读取 `.agents/skills/` 中的技能和工作流。Claude Code、Hermes Agent 和 Kiro CLI 会在各自的文件夹（例如 `.claude/skills/`）中得到符号链接。
 
 ### 7. 推荐的全局 git 配置 {#7-recommended-global-git-config}
 
@@ -260,6 +262,9 @@ your-project/
       oma-backend/                  # Backend skill
       oma-qa/                       # QA skill
       ...
+      work/                         # One folder per workflow
+        SKILL.md                    # -> .agents/workflows/work.md
+      ...
     workflows/                      # Workflow definitions
       work.md
       ultrawork.md
@@ -280,11 +285,8 @@ your-project/
   .claude/                          # Claude Code — skill symlinks + generated files
     skills/                         # -> .agents/skills/* and .agents/workflows/*
     agents/                         # generated from .agents/agents/*
-  .github/                          # GitHub Copilot — skill symlinks + prompt wrappers
-    skills/                         # -> .agents/skills/*
-    prompts/                        # generated *.prompt.md -> .agents/workflows/*
-  .zcode/                           # ZCode — workflow commands only (optional)
-    commands/                       # -> .agents/workflows/*
+  .codex/                           # Codex — generated files; it reads .agents/skills/ itself
+    agents/                         # generated from .agents/agents/*
 ```
 
 ### 为什么使用符号链接？ {#why-symlinks}
@@ -322,7 +324,7 @@ rm -rf .agents/
 
 # Remove IDE symlinks
 rm -rf .claude/skills/ .claude/agents/
-rm -rf .github/skills/  # if created
+rm -rf .kiro/skills/  # if created
 ```
 
 或简单地用 git 还原：
@@ -382,13 +384,16 @@ Codex 会将钩子置于一次性信任步骤之后，因此 `.codex/hooks.json`
 
 ### 9. CLI 符号链接 {#9-cli-symlinks}
 
-`createVendorSymlinks()` 和 `createVendorWorkflowSymlinks()` 从 IDE 特定目录创建指向 SSOT 的符号链接：
+`linkSharedWorkflows()` 把每个工作流放在技能旁边，供读取 `.agents/skills/` 的工具使用：
+
+- `.agents/skills/{workflow}/SKILL.md` -> `../../workflows/{workflow}.md`
+
+`createVendorSymlinks()` 和 `createVendorWorkflowSymlinks()` 为只读取自己文件夹的工具（`.claude/skills/`、`.kiro/skills/`、`~/.hermes/skills/oma/`）创建符号链接：
 
 - `.claude/skills/{skill}` -> `../../.agents/skills/{skill}`
 - `.claude/skills/{workflow}/SKILL.md` -> `../../../.agents/workflows/{workflow}.md`
-- `.github/skills/{skill}` -> `../../.agents/skills/{skill}`（如果选择了 Copilot）
 
-Qwen 会直接读取 `.agents/skills/`，因此 OMA 不会创建 `.qwen/skills/oma-*` 链接。协调过程会移除旧版 OMA 技能链接并保留用户自有的条目。位于 `.qwen/skills/{workflow}/SKILL.md` 的工作流链接仍会指向 `.agents/workflows/{workflow}.md`。
+OMA 在其他工具的文件夹中创建的条目会被移除。你自己放在那里的文件会保留。
 
 供应商原生智能体文件由 `.agents/agents/` 经 `oma link`、`oma install` 或 `oma update` 生成，不会直接创建符号链接。
 

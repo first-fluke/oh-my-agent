@@ -5,6 +5,7 @@ import {
   lstatSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   renameSync,
   rmSync,
@@ -23,11 +24,15 @@ import {
 import {
   createVendorWorkflowSymlinks,
   getInstalledWorkflowNames,
-} from "./skills-installer.js";
+  linkSharedWorkflows,
+} from "./skills-installer/workflow-links.js";
 
 const WF = "docs";
 const WF_BODY =
   "---\nname: docs\ndescription: Docs drift\ndisable-model-invocation: true\n---\n\n# /docs\n";
+/** What releases before 12 generated in place of a link. */
+const LEGACY_WRAPPER =
+  "---\nname: docs\ndescription: Docs drift\n---\n<!-- oma:generated -->\n\nRead and follow `.agents/workflows/docs.md` step by step.\n";
 
 function writeWorkflow(root: string, name: string, body: string): void {
   const dir = join(root, ".agents", "workflows");
@@ -95,7 +100,7 @@ describe("createVendorWorkflowSymlinks", () => {
     // privilege on Windows and is ignored on POSIX).
     const wrapper = join(root, ".agents", "skills", WF);
     mkdirSync(wrapper, { recursive: true });
-    writeFileSync(join(wrapper, "SKILL.md"), "<!-- oma:generated -->\n");
+    writeFileSync(join(wrapper, "SKILL.md"), LEGACY_WRAPPER);
     const vendorSkills = join(root, ".claude", "skills");
     mkdirSync(vendorSkills, { recursive: true });
     symlinkSync(resolve(wrapper), join(vendorSkills, WF), "junction");
@@ -112,10 +117,7 @@ describe("createVendorWorkflowSymlinks", () => {
   it("replaces a stale generated SKILL.md copy", () => {
     const dir = join(root, ".claude", "skills", WF);
     mkdirSync(dir, { recursive: true });
-    writeFileSync(
-      join(dir, "SKILL.md"),
-      "---\nname: docs\ndescription: Docs drift\n---\n<!-- oma:generated -->\n\nRead and follow `.agents/workflows/docs.md` step by step.\n",
-    );
+    writeFileSync(join(dir, "SKILL.md"), LEGACY_WRAPPER);
 
     const res = createVendorWorkflowSymlinks(root, ["claude"], [WF]);
     expect(res.created.map(toPosixPath)).toContain(`.claude/skills/${WF}`);
@@ -142,17 +144,24 @@ describe("createVendorWorkflowSymlinks", () => {
     const res = createVendorWorkflowSymlinks(root, ["claude"], ["nonexistent"]);
     expect(res.created).toHaveLength(0);
     expect(res.skipped.map(toPosixPath)).toContain(
-      ".claude/skills/nonexistent (workflow missing)",
+      ".claude/skills/nonexistent (disabled: workflow manifest missing, unreadable or invalid)",
     );
   });
 
-  it("handles multiple vendors", () => {
-    const res = createVendorWorkflowSymlinks(root, ["claude", "codex"], [WF]);
-    expect(res.created.map(toPosixPath)).toContain(`.claude/skills/${WF}`);
-    expect(res.created.map(toPosixPath)).toContain(`.codex/skills/${WF}`);
-    expect(linkedFile(skillFile("codex"), workflowFile())).toBe(
+  it("links for every host that does not read .agents/skills", () => {
+    const res = createVendorWorkflowSymlinks(
+      root,
+      ["claude", "codex", "kiro"],
+      [WF],
+    );
+    expect(res.created.map(toPosixPath)).toEqual([
+      `.claude/skills/${WF}`,
+      `.kiro/skills/${WF}`,
+    ]);
+    expect(linkedFile(skillFile("kiro"), workflowFile())).toBe(
       resolve(workflowFile()),
     );
+    expect(existsSync(join(root, ".codex"))).toBe(false);
   });
 
   // Windows without symlink privilege links workflow files as hardlinks (or
@@ -222,16 +231,17 @@ describe("createVendorWorkflowSymlinks", () => {
       expect(readFileSync(skillFile("claude"), "utf-8")).toBe("my edits\n");
     });
 
-    it("does not adopt a user file whose content merely matches", () => {
+    it("takes a copy that equals the workflow for its own without a record", () => {
+      // As a clone of a project has it that was committed from Windows.
       mkdirSync(join(root, ".claude", "skills", WF), { recursive: true });
-      copyFileSync(workflowFile(), skillFile("claude"));
+      writeFileSync(skillFile("claude"), WF_BODY.replaceAll("\n", "\r\n"));
 
       const res = createVendorWorkflowSymlinks(root, ["claude"], [WF]);
 
-      expect(res.skipped.map(toPosixPath)).toContain(
-        `.claude/skills/${WF} (real file exists)`,
+      expect(res.created.map(toPosixPath)).toEqual([`.claude/skills/${WF}`]);
+      expect(linkedFile(skillFile("claude"), workflowFile())).toBe(
+        resolve(workflowFile()),
       );
-      expect(existsSync(ledgerFile())).toBe(false);
     });
 
     it("writes no ledger when every link is a symlink, and records a fallback copy", () => {
@@ -244,5 +254,93 @@ describe("createVendorWorkflowSymlinks", () => {
         fellBack,
       );
     });
+  });
+});
+
+describe("linkSharedWorkflows", () => {
+  let root: string;
+  beforeEach(() => {
+    root = mkdtempSync(join(tmpdir(), "oma-wf-shared-"));
+    writeWorkflow(root, "daily", "---\nname: daily\n---\n# /daily\n");
+    writeWorkflow(root, "weekly", "---\nname: weekly\n---\n# /weekly\n");
+    writeSkill("oma-qa");
+  });
+  afterEach(() => rmSync(root, { recursive: true, force: true }));
+
+  const shared = (...names: string[]) =>
+    join(root, ".agents", "skills", ...names);
+  const workflowFile = (name: string) =>
+    resolve(root, ".agents", "workflows", `${name}.md`);
+
+  function writeSkill(name: string): void {
+    mkdirSync(shared(name), { recursive: true });
+    writeFileSync(
+      shared(name, "SKILL.md"),
+      `---\nname: ${name}\ndescription: Fixture\n---\n`,
+    );
+  }
+
+  it("shows each workflow beside the skills, and changes nothing again", () => {
+    expect(linkSharedWorkflows(root)).toEqual({
+      created: [
+        join(".agents/skills", "daily"),
+        join(".agents/skills", "weekly"),
+      ],
+      skipped: [],
+    });
+    for (const name of ["daily", "weekly"])
+      expect(linkedFile(shared(name, "SKILL.md"), workflowFile(name))).toBe(
+        workflowFile(name),
+      );
+    expect(linkSharedWorkflows(root).created).toEqual([]);
+  });
+
+  it("gives a workflow no entry while a skill that it needs is missing", () => {
+    const entry = () => existsSync(shared("weekly"));
+    writeWorkflow(
+      root,
+      "weekly",
+      "---\nname: weekly\ndependencies: {required: [oma-qa]}\n---\n",
+    );
+    linkSharedWorkflows(root);
+    expect(entry()).toBe(true);
+
+    rmSync(shared("oma-qa"), { recursive: true });
+    expect(linkSharedWorkflows(root).skipped).toContain(
+      `${join(".agents/skills", "weekly")} (disabled: missing required skills oma-qa)`,
+    );
+    expect(entry()).toBe(false);
+
+    writeSkill("oma-qa");
+    linkSharedWorkflows(root);
+    expect(entry()).toBe(true);
+  });
+
+  it("removes the entry of a workflow that is gone", () => {
+    linkSharedWorkflows(root);
+    rmSync(workflowFile("weekly"));
+
+    linkSharedWorkflows(root);
+
+    expect(readdirSync(shared()).sort()).toEqual(["daily", "oma-qa"]);
+  });
+
+  it("keeps a skill of the user with the name of a workflow", () => {
+    writeSkill("daily");
+
+    expect(linkSharedWorkflows(root)).toEqual({
+      created: [join(".agents/skills", "weekly")],
+      skipped: [`${join(".agents/skills", "daily")} (real file exists)`],
+    });
+    expect(readFileSync(shared("daily", "SKILL.md"), "utf-8")).toContain(
+      "Fixture",
+    );
+  });
+
+  it("does nothing without workflows", () => {
+    rmSync(join(root, ".agents", "workflows"), { recursive: true });
+
+    expect(linkSharedWorkflows(root)).toEqual({ created: [], skipped: [] });
+    expect(readdirSync(shared())).toEqual(["oma-qa"]);
   });
 });

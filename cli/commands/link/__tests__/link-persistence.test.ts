@@ -65,8 +65,8 @@ let main: string;
 let linked: string;
 const skill = "oma-fixture";
 const workflow = "fixture";
-const globalSkills = () =>
-  join(fixture.home, ".gemini", "antigravity-cli", "skills");
+/** Hermes reads its folder in HOME, also for a project. */
+const globalSkills = () => join(fixture.home, ".hermes", "skills", "oma");
 
 function seed(root: string): void {
   mkdirSync(join(root, ".agents", "skills", skill), { recursive: true });
@@ -81,9 +81,9 @@ function seed(root: string): void {
   );
   writeFileSync(
     join(root, ".agents", "oma-config.yaml"),
-    "language: en\nmodel_preset: auto\nvendors: [antigravity, cursor]\n",
+    "language: en\nmodel_preset: auto\nvendors: [hermes, claude]\n",
   );
-  mkdirSync(join(root, ".cursor", "skills"), { recursive: true });
+  mkdirSync(join(root, ".claude", "skills"), { recursive: true });
 }
 
 beforeEach(() => {
@@ -179,13 +179,13 @@ describe("link preserves global skill and workflow sources", () => {
       expect(lstatSync(dangling).isSymbolicLink()).toBe(true);
       expect(
         linkedFile(
-          join(source, ".cursor", "skills", skill),
+          join(source, ".claude", "skills", skill),
           join(source, ".agents", "skills", skill),
         ),
       ).toBe(resolve(join(source, ".agents", "skills", skill)));
       expect(
         linkedFile(
-          join(source, ".cursor", "skills", workflow, "SKILL.md"),
+          join(source, ".claude", "skills", workflow, "SKILL.md"),
           join(source, ".agents", "workflows", `${workflow}.md`),
         ),
       ).toBe(resolve(join(source, ".agents", "workflows", `${workflow}.md`)));
@@ -275,8 +275,8 @@ describe("link preserves global skill and workflow sources", () => {
   it("preserves global links from linked worktrees without starting git", () => {
     run(main);
     fixture.gitStarts = 0;
-    createVendorSymlinks(linked, ["antigravity", "cursor"], [skill]);
-    createVendorWorkflowSymlinks(linked, ["antigravity", "cursor"], [workflow]);
+    createVendorSymlinks(linked, ["hermes", "claude"], [skill]);
+    createVendorWorkflowSymlinks(linked, ["hermes", "claude"], [workflow]);
     expect(fixture.gitStarts).toBe(0);
     expect(
       linkedFile(
@@ -305,11 +305,11 @@ describe("link preserves global skill and workflow sources", () => {
     ).toBe(resolve(join(other, ".agents", "skills", skill)));
     _resetInstallContext();
     setInstallContext({ mode: "global", installRoot: other });
-    createVendorSymlinks(other, ["antigravity", "cursor"], [skill]);
-    createVendorWorkflowSymlinks(other, ["antigravity", "cursor"], [workflow]);
+    createVendorSymlinks(other, ["hermes", "claude"], [skill]);
+    createVendorWorkflowSymlinks(other, ["hermes", "claude"], [workflow]);
     expect(
       linkedFile(
-        join(fixture.home, ".cursor", "skills", skill),
+        join(fixture.home, ".claude", "skills", skill),
         join(other, ".agents", "skills", skill),
       ),
     ).toBe(resolve(join(other, ".agents", "skills", skill)));
@@ -327,19 +327,19 @@ describe("link preserves global skill and workflow sources", () => {
 // fresh checkout got agents and hooks, but no skill and no workflow command.
 describe("link fills the skill folders of its vendors", () => {
   beforeEach(() => {
-    rmSync(join(main, ".cursor"), { recursive: true });
+    rmSync(join(main, ".claude"), { recursive: true });
     rmSync(globalSkills(), { recursive: true });
   });
 
   it("creates the folders that are missing", () => {
     run(main);
-    for (const dir of [join(main, ".cursor", "skills"), globalSkills()]) {
+    for (const dir of [join(main, ".claude", "skills"), globalSkills()]) {
       expect(readFileSync(join(dir, skill, "SKILL.md"), "utf8")).toBe(
         "fixture skill",
       );
       expect(existsSync(join(dir, workflow, "SKILL.md"))).toBe(true);
     }
-    expect(existsSync(join(main, ".claude"))).toBe(false);
+    expect(existsSync(join(main, ".kiro"))).toBe(false);
   });
 
   it("creates no HOME folder without a vendor list, and refreshes one that is there", () => {

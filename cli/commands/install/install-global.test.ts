@@ -104,7 +104,6 @@ const skillsState = vi.hoisted(() => ({
   installHooks: vi.fn(),
   installAgents: vi.fn(),
   installWorkflows: vi.fn(),
-  installCopilotWorkflowPrompts: vi.fn(),
   installRules: vi.fn(),
   installConfigs: vi.fn(),
   installSkill: vi.fn(),
@@ -223,6 +222,20 @@ vi.mock("../../utils/install-lock.js", () => ({
   bindInstallLockRelease: miscState.bindInstallLockRelease,
   lockPath: (root: string) => path.join(root, ".agents", "_install.lock"),
 }));
+const sharedState = vi.hoisted(() => ({
+  moveToSharedFolder: vi.fn(
+    (_root: string): { removed: HostEntry[]; skipped: string[] } => ({
+      removed: [],
+      skipped: [],
+    }),
+  ),
+}));
+vi.mock("../../platform/old-host-entries.js", async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import("../../platform/old-host-entries.js")
+  >()),
+  ...sharedState,
+}));
 vi.mock("../link/run.js", () => ({
   link: vi.fn(() => ({
     mergedDocs: [],
@@ -237,6 +250,7 @@ import {
   setInstallContext,
 } from "../../platform/install-context.js";
 import { INSTALL_PRESETS } from "../../platform/install-presets.js";
+import type { HostEntry } from "../../platform/skills-installer/host-entries.js";
 import { install } from "../install/run.js";
 import { link } from "../link/run.js";
 import { registerDefaultInstallAction, registerInstall } from "./command.js";
@@ -489,6 +503,32 @@ describe("install --global: _install.json schema and meta", () => {
     expect(
       skillsState.createGlobalSkillDiscoveryLinks.mock.invocationCallOrder[0],
     ).toBeLessThan(skillsState.installShared.mock.invocationCallOrder[0] ?? 0);
+  });
+
+  it("takes old entries from the hosts before copying, and names them", async () => {
+    const dir = path.join(tmpDir, ".codex", "skills");
+    sharedState.moveToSharedFolder.mockReturnValueOnce({
+      removed: ["oma-pm", "work"].map((name) => ({
+        path: path.join(dir, name),
+        name,
+        folder: { dir, retired: true },
+        kind: "link",
+        target: `.agents/skills/${name}`,
+        live: true,
+      })),
+      skipped: [],
+    });
+
+    await install({ yes: true });
+
+    expect(sharedState.moveToSharedFolder).toHaveBeenCalledWith(tmpDir);
+    expect(
+      sharedState.moveToSharedFolder.mock.invocationCallOrder[0],
+    ).toBeLessThan(skillsState.installShared.mock.invocationCallOrder[0] ?? 0);
+    expect(promptState.note).toHaveBeenCalledWith(
+      expect.stringContaining("2 entries, the host reads"),
+      "Installed",
+    );
   });
 
   it.each(["conflicts", "deferred"] as const)(

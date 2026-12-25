@@ -13,6 +13,7 @@
 
 import { type Dirent, existsSync, readdirSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { isWorkflowFolder } from "./fs-utils.ts";
 import {
   collectLangEntries,
   escapeRegex,
@@ -108,7 +109,8 @@ function skillsUnder(root: string, project: boolean): SkillEntry[] {
     if (entry.name.startsWith("_")) continue;
 
     const skillPath = join(skillsDir, entry.name, "SKILL.md");
-    if (!existsSync(skillPath)) continue;
+    if (!existsSync(skillPath) || isWorkflowFolder(skillsDir, entry.name))
+      continue;
 
     out.push({
       name: entry.name,

@@ -60,11 +60,13 @@ Nếu preset gồm backend skill, bạn chọn variant ngôn ngữ:
 - **Rust:** Axum/Actix-web.
 - **Khác / tự phát hiện:** Cấu hình sau bằng `/stack-set`.
 
-### 6. Cấu hình symlink IDE
+### 6. Cấu hình các tool
 
 Installer hỏi **CLI tools to configure (deselect all to skip):** và đưa ra Claude Code, Codex, Command Code, GitHub Copilot, Cursor, Grok, Kiro CLI, OpenCode, pi (Earendil), Antigravity CLI (agy), Hermes Agent, Kimi Code CLI, Qwen Code và ZCode. Antigravity CLI, Hermes Agent và Kimi Code CLI không được đưa ra trên Windows hoặc khi đặt `CI`.
 
-Với mỗi tool được chọn, installer tạo symlink skill (ví dụ `.claude/skills/` cho Claude Code) và sinh agent file, hook, setting và file tích hợp native của vendor. pi và OpenCode là đường mở rộng. Nếu chọn **ZCode**, workflow được expose thành slash-command qua symlink `.zcode/commands/*.md`, chỉ dành cho workflow, không có agent file hoặc hook.
+Với mỗi tool được chọn, installer sinh agent file, hook, setting và file tích hợp native của vendor. pi và OpenCode là đường mở rộng. **ZCode** chỉ nhận MCP server.
+
+Hầu hết các tool tự đọc skill và workflow trong `.agents/skills/`. Claude Code, Hermes Agent và Kiro CLI nhận symlink trong thư mục riêng, ví dụ `.claude/skills/`.
 
 ### 7. Git config global khuyến nghị
 
@@ -261,6 +263,9 @@ your-project/
       oma-backend/                  # Backend skill
       oma-qa/                       # QA skill
       ...
+      work/                         # One folder per workflow
+        SKILL.md                    # -> .agents/workflows/work.md
+      ...
     workflows/                      # Workflow definitions
       work.md
       ultrawork.md
@@ -281,11 +286,8 @@ your-project/
   .claude/                          # Claude Code — skill symlinks + generated files
     skills/                         # -> .agents/skills/* and .agents/workflows/*
     agents/                         # generated from .agents/agents/*
-  .github/                          # GitHub Copilot — skill symlinks + prompt wrappers
-    skills/                         # -> .agents/skills/*
-    prompts/                        # generated *.prompt.md -> .agents/workflows/*
-  .zcode/                           # ZCode — workflow commands only (optional)
-    commands/                       # -> .agents/workflows/*
+  .codex/                           # Codex — generated files; it reads .agents/skills/ itself
+    agents/                         # generated from .agents/agents/*
 ```
 
 ### Vì sao dùng symlink?
@@ -323,7 +325,7 @@ rm -rf .agents/
 
 # Remove IDE symlinks
 rm -rf .claude/skills/ .claude/agents/
-rm -rf .github/skills/  # if created
+rm -rf .kiro/skills/  # if created
 ```
 
 Hoặc revert bằng Git:
@@ -383,13 +385,16 @@ Codex gate hook sau bước trust một lần, nên `.codex/hooks.json` không c
 
 ### 9. CLI symlink
 
-`createVendorSymlinks()` và `createVendorWorkflowSymlinks()` tạo symlink từ thư mục IDE tới SSOT:
+`linkSharedWorkflows()` đưa từng workflow vào cạnh các skill, cho những tool đọc `.agents/skills/`:
 
-- `.claude/skills/{skill}` -> `../../.agents/skills/{skill}`.
-- `.claude/skills/{workflow}/SKILL.md` -> `../../../.agents/workflows/{workflow}.md`.
-- `.github/skills/{skill}` -> `../../.agents/skills/{skill}` nếu chọn Copilot.
+- `.agents/skills/{workflow}/SKILL.md` -> `../../workflows/{workflow}.md`
 
-Qwen đọc `.agents/skills/` trực tiếp, nên OMA không tạo link `.qwen/skills/oma-*`. Reconciliation gỡ các link skill OMA cũ và giữ các entry do user sở hữu. Link workflow tại `.qwen/skills/{workflow}/SKILL.md` vẫn trỏ tới `.agents/workflows/{workflow}.md`.
+`createVendorSymlinks()` và `createVendorWorkflowSymlinks()` tạo symlink cho những tool chỉ đọc thư mục riêng (`.claude/skills/`, `.kiro/skills/`, `~/.hermes/skills/oma/`):
+
+- `.claude/skills/{skill}` -> `../../.agents/skills/{skill}`
+- `.claude/skills/{workflow}/SKILL.md` -> `../../../.agents/workflows/{workflow}.md`
+
+Các mục mà OMA đã tạo trong thư mục của tool khác sẽ bị gỡ. File của riêng bạn ở đó được giữ nguyên.
 
 File agent native được sinh từ `.agents/agents/` bởi `oma link`, `oma install` hoặc `oma update`, không symlink trực tiếp.
 

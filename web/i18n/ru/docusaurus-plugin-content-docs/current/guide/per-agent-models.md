@@ -489,7 +489,7 @@ opencode models opencode-go                            # list everything your pl
 
 ## Диспетчеризация через Kimi Code CLI
 
-[Kimi Code CLI](https://www.kimi.com/code) читает **хуки** только из глобальной конфигурации (`~/.kimi-code/config.toml`, `KIMI_CODE_HOME`), поэтому `oma install`/`oma link` с явного согласия записывают цепочку хуков Kimi и символические ссылки навыков в HOME (как для Antigravity). Kimi также напрямую сканирует SSOT OMA `.agents/skills/`, поэтому навыки доступны во всём проекте. **MCP** не требует записи в HOME и имеет область проекта: конфигурация записывается с учётом режима в `<cwd>/.kimi-code/mcp.json` (проект) или `~/.kimi-code/mcp.json` (глобальный режим).
+[Kimi Code CLI](https://www.kimi.com/code) читает **хуки** только из глобальной конфигурации (`~/.kimi-code/config.toml`, `KIMI_CODE_HOME`), поэтому `oma install`/`oma link` записывают цепочку хуков Kimi в HOME, если Kimi выбран. Навыки и рабочие процессы из SSOT OMA `.agents/skills/` Kimi читает сам. **MCP** не требует записи в HOME и имеет область проекта: конфигурация записывается с учётом режима в `<cwd>/.kimi-code/mcp.json` (проект) или `~/.kimi-code/mcp.json` (глобальный режим).
 
 ### Явная диспетчеризация
 

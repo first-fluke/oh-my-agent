@@ -163,13 +163,16 @@ your-project/
 │   │   │   └── resources/
 │   │   │       └── triz-lite.md
 │   │   │
-│   │   └── oma-scm/
-│   │       ├── SKILL.md
-│   │       └── resources/
-│   │           ├── conventional-commits.md
-│   │           ├── merge-risk.md
-│   │           ├── merge-invariants.md
-│   │           └── ...
+│   │   ├── oma-scm/
+│   │   │   ├── SKILL.md
+│   │   │   └── resources/
+│   │   │       ├── conventional-commits.md
+│   │   │       ├── merge-risk.md
+│   │   │       ├── merge-invariants.md
+│   │   │       └── ...
+│   │   │
+│   │   └── work/                      ← One such folder for each workflow
+│   │       └── SKILL.md -> ../../workflows/work.md
 │   │
 │   ├── workflows/                    ← Process definitions
 │   │   ├── oma-mode.md                ← Persistent: autonomous mode with a judge
@@ -259,6 +262,8 @@ your-project/
 - `SKILL.md`: слой 1, загружаемый при маршрутизации навыка. Идентичность, маршрутизация и основные правила.
 - `resources/`: слой 2, загружаемый по требованию. Протоколы выполнения, примеры, чек-листы, playbook ошибок, технологические стеки, фрагменты и шаблоны.
 - У некоторых навыков есть дополнительные подкаталоги: `stack/` (вариант backend, выбранный при установке, или справочники, созданные `/stack-set`), `variants/` (поставляемые справочники по стеку; навык, установленный без выбранного варианта, сохраняет свой каталог `variants/` и читает подходящий вариант) и скрипты или конфигурация, специфичные для навыка.
+
+**`{workflow}/`**: по одной папке на рабочий процесс. Её `SKILL.md` — ссылка на `.agents/workflows/{workflow}.md`, чтобы инструменты, которые читают `.agents/skills/`, показывали рабочий процесс. Это не навык.
 
 ### workflows/
 
@@ -396,7 +401,7 @@ echo '{"cwd":"/path/to/project"}' \
 
 ### skills/
 
-Символические ссылки на `.agents/skills/`. Благодаря им навыки видны IDE, читающим `.claude/skills/`, а `.agents/` остаётся единым источником истины.
+Символические ссылки на каждый навык в `.agents/skills/` и каждый рабочий процесс в `.agents/workflows/`. Claude Code читает только эту папку; `.agents/` остаётся единым источником истины. Большинство других инструментов сами читают `.agents/skills/`, и такая папка им не нужна.
 
 ### agents/
 

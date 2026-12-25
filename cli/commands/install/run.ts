@@ -31,6 +31,10 @@ import {
   saveLocalVersion,
 } from "../../platform/manifest.js";
 import {
+  moveToSharedFolder,
+  oldEntryNotes,
+} from "../../platform/old-host-entries.js";
+import {
   createGlobalSkillDiscoveryLinks,
   createVendorSymlinks,
   createVendorWorkflowSymlinks,
@@ -340,6 +344,9 @@ export async function install(options: InstallOptions = {}): Promise<void> {
 
     spinner.start("Installing skills...");
 
+    // Before the copy below changes the workflows of an earlier install: a copy
+    // of one can only be recognized while both are equal.
+    const oldEntries = moveToSharedFolder(installRoot).removed;
     let linkResult: ReturnType<typeof link> | null = null;
 
     try {
@@ -393,9 +400,9 @@ export async function install(options: InstallOptions = {}): Promise<void> {
 
         // Reconcile all vendor adaptations via the link kernel. agy HUD,
         // Claude .mcp.json seeding, vendor settings (Claude / Gemini / Qwen /
-        // Codex telemetry-aware), Codex / Copilot workflow skills, Cursor MCP
-        // + rules, and doc merging are all owned by link(). install handles
-        // its own CLI skill symlinks below with the explicit consent list
+        // Codex telemetry-aware), the shared skill folder, Cursor MCP + rules,
+        // and doc merging are all owned by link(). install handles its own CLI
+        // skill symlinks below with the explicit consent list
         // (`selectedClis`), so we skip link's auto-detection here.
         spinner.start("Installing vendor adaptations...");
         linkResult = link({
@@ -434,8 +441,6 @@ export async function install(options: InstallOptions = {}): Promise<void> {
         selectedSkills,
       );
 
-      // Expose workflows as slash-command skills by symlinking the workflow
-      // files directly (no generated wrapper under .agents/skills).
       const installedWorkflows = getInstalledWorkflowNames(installRoot);
       const manifestSummary = inspectInstallManifests(
         installRoot,
@@ -467,6 +472,15 @@ export async function install(options: InstallOptions = {}): Promise<void> {
                 "",
                 pc.dim("Skipped:"),
                 ...cliSymlinks.skipped.map((s) => pc.dim(`  ${s}`)),
+              ]
+            : []),
+          ...(oldEntries.length > 0
+            ? [
+                "",
+                pc.dim("Old entries removed:"),
+                ...oldEntryNotes(installRoot, oldEntries).map(
+                  ({ label, reason }) => pc.dim(`  ${label} (${reason})`),
+                ),
               ]
             : []),
         ].join("\n"),

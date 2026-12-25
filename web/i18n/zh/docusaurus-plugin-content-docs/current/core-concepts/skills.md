@@ -192,7 +192,7 @@ flowchart TD
 
 有三条路径会把技能带入上下文。它们本身都不会启动工作流，也不会授权委派。
 
-1. **宿主原生发现。** 支持技能的运行时会列出已安装的技能，模型读取与所需结果匹配的 SKILL.md。大多数运行时会列出每个技能的 `name` 和 `description`。Codex CLI（0.176.0 及更高版本）默认不列出描述。OMA 会在它所配置的 Codex 设置中关闭这一行为（`[features]` 下的 `omit_skill_descriptions = false`）：项目的 `.codex/config.toml`，全局安装时则是你自己的配置。你自己设定的值会保留。
+1. **宿主原生发现。** 支持技能的运行时会列出已安装的技能，模型读取与所需结果匹配的 SKILL.md。大多数运行时在 `.agents/skills/`（全局安装时为 `~/.agents/skills/`）中找到技能；Claude Code、Hermes 和 Kiro 则通过各自文件夹中的链接找到。大多数运行时会列出每个技能的 `name` 和 `description`。Codex CLI（0.176.0 及更高版本）默认不列出描述。OMA 会在它所配置的 Codex 设置中关闭这一行为（`[features]` 下的 `omit_skill_descriptions = false`）：项目的 `.codex/config.toml`，全局安装时则是你自己的配置。你自己设定的值会保留。
 2. **OMA 关键词提示。** 在 OMA 安装了提示钩子的地方，`skill-injector` 会将提示与 `.agents/hooks/core/triggers.json` 中的多语言关键词进行匹配，并添加一条建议性的 `[OMA SKILLS DETECTED: ...]` 注释，最多列出三个 SKILL.md 路径。对于“Build a login form with Tailwind CSS”，关键词 `login form`、`with tailwind` 和 `css` 匹配，因此该注释会建议 `oma-frontend`。
 3. **显式调用。** 使用 `/plan`、`/review` 或 `/debug` 等斜杠工作流，或在提示中点名该技能。
 

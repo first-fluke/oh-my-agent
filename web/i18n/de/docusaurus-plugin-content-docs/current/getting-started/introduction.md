@@ -188,11 +188,11 @@ oh-my-agent funktioniert mit den ausgewählten KI-gestützten IDEs und CLIs übe
 | Tool | Integrationsmethode | Parallele Agenten |
 |------|---------------------|------------------|
 | **Claude Code** | Native Skills + Agent-Tool | Agent-Tool für echte Parallelität |
-| **Antigravity CLI/IDE** | Skills und MCP-Einstellungen für `agy` projiziert | `oma agent spawn` |
+| **Antigravity CLI/IDE** | Skills automatisch geladen; MCP-Einstellungen für `agy` projiziert | `oma agent spawn` |
 | **Codex CLI** | Skills automatisch geladen | Modellvermittelte parallele Anfragen |
-| **Cursor** | Skills über `.cursor/`-Integration | `Task` (`/agent-name`) + `oma agent spawn` |
+| **Cursor** | Skills automatisch geladen; Regeln, Hooks und Agenten in `.cursor/` | `Task` (`/agent-name`) + `oma agent spawn` |
 | **OpenCode** | Skills + In-Process-Plugin-Bridge + erzeugte Subagenten (`.opencode/agents/`) | `oma agent spawn --vendor opencode` |
-| **Kimi Code CLI** | Hooks + Skills in `~/.kimi-code/` (zustimmungsgebundener HOME-Schreibzugriff; liest auch SSOT `.agents/skills/` nativ); projektbezogenes `oma-code`-MCP | `oma agent spawn --vendor kimi` |
+| **Kimi Code CLI** | Skills automatisch geladen; Hooks in `~/.kimi-code/`; projektbezogenes `oma-code`-MCP | `oma agent spawn --vendor kimi` |
 
 Das Starten von Agenten passt sich über Vendor-Erkennung und die aktive Konfiguration an jeden ausgewählten Vendor an. Laufzeiten desselben Vendors können native Subagenten verwenden; domänenübergreifende Arbeit fällt auf `oma agent spawn` zurück. Die Dispatch-Regeln stehen unter [Parallele Ausführung](../core-concepts/parallel-execution.md).
 

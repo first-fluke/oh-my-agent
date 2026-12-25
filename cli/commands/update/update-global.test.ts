@@ -179,7 +179,14 @@ const skillsState = vi.hoisted(() => ({
     qwen: { projectPath: ".qwen/skills", homePath: ".qwen/skills" },
   },
   getInstalledSkillNames: vi.fn((_root: string): string[] => []),
+  getInstalledWorkflowNames: vi.fn((_root: string): string[] => []),
   createGlobalSkillDiscoveryLinks: vi.fn(() => []),
+  createVendorSymlinks: vi.fn(() => ({
+    created: [],
+    skipped: [],
+    removed: [],
+  })),
+  createVendorWorkflowSymlinks: vi.fn(() => ({ created: [], skipped: [] })),
   vendorRequiresHomeConsent: vi.fn(
     (cli: string) => cli === "antigravity" || cli === "hermes",
   ),
@@ -504,6 +511,56 @@ describe("update --global: _install.json lifecycle", () => {
     ).toBeLessThan(
       tarballState.downloadAndExtract.mock.invocationCallOrder[0] ?? 0,
     );
+  });
+
+  describe("a project with entries of an older release", () => {
+    const file = (...parts: string[]) => path.join(tmpDir, ...parts);
+    const old = () => file(".codex", "skills");
+    const shared = () => file(".agents", "skills", "daily", "SKILL.md");
+    const write = (target: string, text: string): void => {
+      fs.mkdirSync(path.dirname(target), { recursive: true });
+      fs.writeFileSync(target, text);
+    };
+    let output: string[];
+    const notes = () => output.filter((text) => text.includes(".codex/skills"));
+
+    beforeEach(() => {
+      output = [];
+      vi.spyOn(console, "log").mockImplementation((text) => {
+        output.push(String(text));
+      });
+      _resetInstallContext();
+      setInstallContext({ installRoot: tmpDir, mode: "project" });
+      vi.spyOn(process, "cwd").mockReturnValue(tmpDir);
+      write(file(".agents", "workflows", "daily.md"), "# old text\n");
+      // Git gave this copy to a clone, so no record says that it is oma's.
+      write(path.join(old(), "daily", "SKILL.md"), "# old text\r\n");
+    });
+
+    it("recognizes a copy before the workflow gets its new text", async () => {
+      const { dir } = await tarballState.downloadAndExtract();
+      write(path.join(dir, ".agents", "workflows", "daily.md"), "# new text\n");
+
+      await update({ ci: true });
+
+      expect(fs.existsSync(old())).toBe(false);
+      expect(fs.readFileSync(shared(), "utf-8")).toBe("# new text\n");
+      expect(notes()).toEqual([
+        "✓ .codex/skills/* (1 entry, the host reads .agents/skills)",
+      ]);
+    });
+
+    it("cleans one that is already current, and only once", async () => {
+      manifestState.getLocalVersion.mockResolvedValue("8.1.0");
+
+      await update({ ci: true });
+      await update({ ci: true });
+
+      expect(tarballState.downloadAndExtract).not.toHaveBeenCalled();
+      expect(fs.existsSync(old())).toBe(false);
+      expect(fs.readFileSync(shared(), "utf-8")).toBe("# old text\n");
+      expect(notes()).toHaveLength(1);
+    });
   });
 
   it.each(["conflicts", "deferred"] as const)(

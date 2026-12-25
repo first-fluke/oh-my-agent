@@ -192,7 +192,7 @@ flowchart TD
 
 스킬이 컨텍스트에 들어오는 경로는 세 가지입니다. 어느 경로도 그 자체로 워크플로우를 시작하거나 위임을 승인하지 않습니다.
 
-1. **호스트 네이티브 탐색.** 스킬을 지원하는 런타임은 설치된 스킬을 나열하고, 모델은 요청한 결과에 맞는 SKILL.md를 읽습니다. 대부분은 스킬마다 `name`과 `description`을 보여 줍니다. Codex CLI(0.176.0 이상)는 기본적으로 설명을 뺍니다. OMA는 자신이 설정하는 Codex 설정(프로젝트의 `.codex/config.toml`, 전역 설치에서는 사용자의 설정)에서 이를 끕니다(`[features]`의 `omit_skill_descriptions = false`). 직접 지정한 값은 그대로 둡니다.
+1. **호스트 네이티브 탐색.** 스킬을 지원하는 런타임은 설치된 스킬을 나열하고, 모델은 요청한 결과에 맞는 SKILL.md를 읽습니다. 대부분은 `.agents/skills/`(전역 설치에서는 `~/.agents/skills/`)에서 스킬을 찾습니다. Claude Code, Hermes, Kiro는 자체 폴더에 있는 링크로 찾습니다. 대부분은 스킬마다 `name`과 `description`을 보여 줍니다. Codex CLI(0.176.0 이상)는 기본적으로 설명을 뺍니다. OMA는 자신이 설정하는 Codex 설정(프로젝트의 `.codex/config.toml`, 전역 설치에서는 사용자의 설정)에서 이를 끕니다(`[features]`의 `omit_skill_descriptions = false`). 직접 지정한 값은 그대로 둡니다.
 2. **OMA 키워드 힌트.** OMA가 프롬프트 훅을 설치한 곳에서는 `skill-injector`가 프롬프트를 `.agents/hooks/core/triggers.json`의 다국어 키워드와 대조하고, 최대 세 개의 SKILL.md 경로를 나열한 권고성 `[OMA SKILLS DETECTED: ...]` 노트를 추가합니다. "Build a login form with Tailwind CSS"라는 프롬프트에서는 `login form`, `with tailwind`, `css` 키워드가 매칭되므로 노트가 `oma-frontend`를 제안합니다.
 3. **명시적 호출.** `/plan`, `/review`, `/debug` 같은 슬래시 워크플로우를 쓰거나 프롬프트에서 스킬 이름을 지정하는 경우입니다.
 

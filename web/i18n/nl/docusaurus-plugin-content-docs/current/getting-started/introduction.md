@@ -190,11 +190,11 @@ oh-my-agent werkt met de geselecteerde AI-aangedreven IDE's en CLI's via hun nat
 | Tool | Integratiemethode | Parallelle agenten |
 |------|-------------------|-------------------|
 | **Claude Code** | Native skills + Agent-tool | Agent-tool voor echt parallelisme |
-| **Antigravity CLI/IDE** | Skills en MCP-instellingen geprojecteerd voor `agy` | `oma agent spawn` |
+| **Antigravity CLI/IDE** | Skills automatisch geladen; MCP-instellingen geprojecteerd voor `agy` | `oma agent spawn` |
 | **Codex CLI** | Skills automatisch geladen | Door het model gemedieerde parallelle verzoeken |
-| **Cursor** | Skills via `.cursor/`-integratie | `Task` (`/agent-name`) + `oma agent spawn` |
+| **Cursor** | Skills automatisch geladen; regels, hooks en agenten in `.cursor/` | `Task` (`/agent-name`) + `oma agent spawn` |
 | **OpenCode** | Skills + in-process plugin bridge + gegenereerde subagenten (`.opencode/agents/`) | `oma agent spawn --vendor opencode` |
-| **Kimi Code CLI** | Hooks + skills in `~/.kimi-code/` (toestemming vereist voor schrijven naar HOME; leest SSOT `.agents/skills/` ook native); projectgebonden `oma-code`-MCP | `oma agent spawn --vendor kimi` |
+| **Kimi Code CLI** | Skills automatisch geladen; hooks in `~/.kimi-code/`; projectgebonden `oma-code`-MCP | `oma agent spawn --vendor kimi` |
 
 Agent-spawning past zich aan elke geselecteerde vendor aan via vendordetectie en de actieve configuratie. Runtimes van dezelfde vendor kunnen native subagenten gebruiken; cross-vendor werk valt terug op `oma agent spawn`. Zie [Parallelle uitvoering](../core-concepts/parallel-execution.md) voor de dispatchregels.
 

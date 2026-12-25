@@ -9,7 +9,7 @@ import {
   safeGetInstallMode,
   safeGetInstallRoot,
 } from "../../platform/install-context.js";
-import { findDanglingVendorWrappers } from "../../platform/skills-installer/dangling-wrappers.js";
+import { findOldEntries } from "../../platform/old-host-entries.js";
 import {
   getAllSkills,
   installShared,
@@ -36,6 +36,7 @@ import {
   collectVendorDocChecks,
 } from "./environment-checks.js";
 import { collectHookWrapperChecks } from "./hook-wrapper-check.js";
+import { collectHostSkills } from "./host-skills.js";
 import { collectPluginDuplicates } from "./plugin-duplicates.js";
 import { collectProviderCheck } from "./providers.js";
 import { collectRemovedConfigKeys } from "./removed-config-keys.js";
@@ -172,8 +173,8 @@ export async function collectDoctorReport(): Promise<DoctorReport> {
   const removedConfigKeys = collectRemovedConfigKeys(root);
   const codexReports = collectCodexReports(root);
   const configProblems = collectConfigProblems(root);
-  // Vendor commands that read a missing file; `oma link` removes them.
-  const danglingWrappers = findDanglingVendorWrappers(root);
+  const hostSkills = collectHostSkills(root);
+  const oldEntries = findOldEntries(root);
   const retiredSkills = collectRetiredSkills(root);
   // About the project the user stands in, like the dual-install check.
   const pluginDuplicates = collectPluginDuplicates(resolveOmaRoot(cwd));
@@ -207,7 +208,8 @@ export async function collectDoctorReport(): Promise<DoctorReport> {
     providers.issues.length +
     state.issues.length +
     gitRecommended.issueCount +
-    danglingWrappers.length;
+    hostSkills.length +
+    oldEntries.filter(({ live }) => !live).length;
 
   return {
     installRoot: root,
@@ -232,7 +234,8 @@ export async function collectDoctorReport(): Promise<DoctorReport> {
     removedConfigKeys,
     codexReports,
     configProblems,
-    danglingWrappers,
+    hostSkills,
+    oldEntries,
     retiredSkills,
     pluginDuplicates,
     unlistedRoleFiles,

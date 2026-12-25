@@ -1,4 +1,10 @@
-import { existsSync, readFileSync } from "node:fs";
+import {
+  existsSync,
+  lstatSync,
+  readFileSync,
+  readlinkSync,
+  statSync,
+} from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, resolve, sep } from "node:path";
 
@@ -31,6 +37,59 @@ export function notesDir(projectDir: string): string {
     typeof basePath === "string" && basePath
       ? basePath
       : ".agents/state/memories",
+  );
+}
+
+/**
+ * Where a link leads. A checkout of Git without links holds the path in a plain
+ * file in place of the link.
+ */
+export function linkedPath(path: string): string | undefined {
+  try {
+    const target = lstatSync(path).isSymbolicLink()
+      ? readlinkSync(path)
+      : /^(?:\.\.\/)+[^\n]+$/.exec(readFileSync(path, "utf-8"))?.[0];
+    return target && resolve(dirname(path), target);
+  } catch {
+    return undefined;
+  }
+}
+
+/** Same underlying file (hardlink). bigint: win32 file IDs exceed 2^53. */
+export function isSameFile(a: string, b: string): boolean {
+  try {
+    const left = statSync(a, { bigint: true });
+    const right = statSync(b, { bigint: true });
+    return left.dev === right.dev && left.ino === right.ino && left.ino !== 0n;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Whether `file` shows the workflow at the path `workflow`: as a link, also when
+ * the workflow is gone, or as a copy where Windows can make no link.
+ */
+export function showsWorkflow(file: string, workflow: string): boolean {
+  if (isSameFile(file, workflow) || linkedPath(file) === workflow) return true;
+  const text = (path: string) =>
+    readFileSync(path, "utf-8").replaceAll("\r\n", "\n");
+  try {
+    return text(workflow) === text(file);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Whether the folder `name` in a project's `.agents/skills` is there to show the
+ * workflow of that name to the hosts. Such a folder is no skill.
+ */
+export function isWorkflowFolder(skillsDir: string, name: string): boolean {
+  const workflow = resolve(skillsDir, "..", "workflows", `${name}.md`);
+  return (
+    existsSync(workflow) &&
+    showsWorkflow(join(skillsDir, name, "SKILL.md"), workflow)
   );
 }
 

@@ -163,13 +163,16 @@ your-project/
 │   │   │   └── resources/
 │   │   │       └── triz-lite.md
 │   │   │
-│   │   └── oma-scm/
-│   │       ├── SKILL.md
-│   │       └── resources/
-│   │           ├── conventional-commits.md
-│   │           ├── merge-risk.md
-│   │           ├── merge-invariants.md
-│   │           └── ...
+│   │   ├── oma-scm/
+│   │   │   ├── SKILL.md
+│   │   │   └── resources/
+│   │   │       ├── conventional-commits.md
+│   │   │       ├── merge-risk.md
+│   │   │       ├── merge-invariants.md
+│   │   │       └── ...
+│   │   │
+│   │   └── work/                      ← One such folder for each workflow
+│   │       └── SKILL.md -> ../../workflows/work.md
 │   │
 │   ├── workflows/                    ← Process definitions
 │   │   ├── oma-mode.md                ← Persistent: autonomous mode with a judge
@@ -259,6 +262,8 @@ your-project/
 - `SKILL.md`：第一层，路由到该技能时加载，包含身份、路由和核心规则
 - `resources/`：第二层，按需加载，包含执行协议、示例、检查清单、错误处理手册、技术栈、代码片段和模板
 - 某些技能还有额外子目录：`stack/`（安装时选择的后端变体，或由 `/stack-set` 生成的参考资料）、`variants/`（随附的栈参考资料；未选定变体就安装的技能会保留其 `variants/` 目录，并读取其中匹配的变体）以及技能专用脚本或配置
+
+**`{workflow}/`**：每个工作流一个文件夹。其中的 `SKILL.md` 是指向 `.agents/workflows/{workflow}.md` 的链接，让读取 `.agents/skills/` 的工具能列出该工作流。它不是技能。
 
 ### workflows/
 
@@ -396,7 +401,7 @@ echo '{"cwd":"/path/to/project"}' \
 
 ### skills/
 
-指向 `.agents/skills/` 的符号链接。这样，读取 `.claude/skills/` 的 IDE 可以看到技能，同时 `.agents/` 仍是唯一事实来源。
+指向 `.agents/skills/` 中每个技能和 `.agents/workflows/` 中每个工作流的符号链接。Claude Code 只读取这个文件夹；`.agents/` 仍是唯一事实来源。其他工具大多会自己读取 `.agents/skills/`，不需要这样的文件夹。
 
 ### agents/
 

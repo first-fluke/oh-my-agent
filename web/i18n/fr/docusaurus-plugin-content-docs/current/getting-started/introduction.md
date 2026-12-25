@@ -189,11 +189,11 @@ oh-my-agent fonctionne avec les IDE et CLI sélectionnés grâce à leur chargem
 | Outil | Méthode d'intégration | Agents parallèles |
 |-------|-----------------------|-------------------|
 | **Claude Code** | Compétences natives + outil Agent | Outil Agent pour un vrai parallélisme |
-| **Antigravity CLI/IDE** | Compétences et paramètres MCP projetés pour `agy` | `oma agent spawn` |
+| **Antigravity CLI/IDE** | Chargement automatique des compétences ; paramètres MCP projetés pour `agy` | `oma agent spawn` |
 | **Codex CLI** | Chargement automatique des compétences | Requêtes parallèles arbitrées par le modèle |
-| **Cursor** | Compétences via l'intégration `.cursor/` | `Task` (`/agent-name`) + `oma agent spawn` |
+| **Cursor** | Chargement automatique des compétences ; règles, hooks et agents dans `.cursor/` | `Task` (`/agent-name`) + `oma agent spawn` |
 | **OpenCode** | Compétences + pont de plugin in-process + sous-agents générés (`.opencode/agents/`) | `oma agent spawn --vendor opencode` |
-| **Kimi Code CLI** | Hooks + compétences dans `~/.kimi-code/` (écriture dans HOME soumise au consentement ; lit aussi nativement les compétences SSOT `.agents/skills/`) ; serveur MCP `oma-code` limité au projet | `oma agent spawn --vendor kimi` |
+| **Kimi Code CLI** | Chargement automatique des compétences ; hooks dans `~/.kimi-code/` ; serveur MCP `oma-code` limité au projet | `oma agent spawn --vendor kimi` |
 
 Le lancement des agents s'adapte au fournisseur sélectionné grâce à la détection du fournisseur et à la configuration active. Les runtimes d'un même fournisseur peuvent utiliser des sous-agents natifs ; le travail inter-fournisseurs se rabat sur `oma agent spawn`. Voir [Exécution parallèle](../core-concepts/parallel-execution.md) pour les règles de dispatch.
 

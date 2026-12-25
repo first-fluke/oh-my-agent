@@ -4,6 +4,7 @@ import {
   realpathSync,
   rmSync,
   symlinkSync,
+  unlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -178,6 +179,15 @@ describe("a mirror", () => {
 
   it("can have no skills, but another folder that is a link", () => {
     folder(join(named, "projects"), join(standard, "projects"));
+    expect(installs()).toBe(standard);
+  });
+
+  it("is one also when it linked skills that are gone, and drops the links", () => {
+    folder(join(named, "projects"), join(standard, "projects"));
+    folder(join(named, "skills", "one"), join(standard, "skills", "one"));
+    rmSync(join(standard, "skills"), { recursive: true });
+    expect(installs()).toBe(standard);
+    unlinkSync(join(named, "skills", "one"));
     expect(installs()).toBe(standard);
   });
 

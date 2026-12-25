@@ -1,6 +1,7 @@
 import * as fs from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { parse as parseYaml } from "yaml";
+import { isWorkflowFolder } from "../../../.agents/hooks/core/fs-utils.js";
 import { PRESETS } from "../../constants/index.js";
 import { AGENT_CONFIG_ALIASES } from "../../platform/agent-config/agent-ids.js";
 import {
@@ -69,7 +70,10 @@ export function inspectInstallManifests(
       .readdirSync(skillsDir)
       .filter(
         (name) =>
-          !name.startsWith("_") && IDENTIFIER.test(name) && hasManifest(name),
+          !name.startsWith("_") &&
+          IDENTIFIER.test(name) &&
+          hasManifest(name) &&
+          !isWorkflowFolder(skillsDir, name),
       )
       .sort();
   } catch {

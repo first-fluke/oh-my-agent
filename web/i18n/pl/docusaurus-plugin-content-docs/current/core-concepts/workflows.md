@@ -34,6 +34,8 @@ Niektóre workflowy są [trwałe](../getting-started/glossary.md#persistent-work
 | [`/unslop`](#unslop) | Ocena lub poprawa tekstów interfejsu, strony docelowej albo szkicu | Nie |
 | [`/explain`](#explain) | Interaktywne objaśnienie HTML dla zmiany w kodzie lub tematu | Nie |
 
+Tabela pokazuje formę, której używa większość hostów. Kimi Code i Pi używają `/skill:work`, OpenCode `@work`, a ZCode `$work`. W Codex podaj nazwę workflowu w wiadomości: „Uruchom workflow work”. Każdy host opisuje strona [Możliwości dostawców](../guide/vendor-capabilities.md).
+
 ---
 
 ## Wybór umiejętności lub workflowu {#choosing-a-skill-or-workflow}

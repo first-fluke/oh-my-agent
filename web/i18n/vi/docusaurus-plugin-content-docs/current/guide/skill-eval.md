@@ -335,7 +335,7 @@ Working directory sạch che việc tìm skill cục bộ của project, nhưng 
 |---|---|
 | `enforced` | Protected Claude với target ID hợp lệ và không có bản copy ở HOME. |
 | `best-effort` | Một runtime không có protected text profile, target ID không hợp lệ, hoặc có bản copy HOME của Claude; isolation không được xác minh. |
-| `unavailable` | Vendor dựa trên HOME (ví dụ **antigravity**, đọc từ `~/.gemini/antigravity-cli/skills`); cwd sạch không thể che nó. In cảnh báo và đánh dấu kết quả độ tin cậy thấp. |
+| `unavailable` | **hermes**, đọc skill của nó trong HOME (`~/.hermes/skills/oma`); cwd sạch không thể che chúng. In cảnh báo và đánh dấu kết quả độ tin cậy thấp. |
 | n/a | Mock mode — không dispatch live. |
 
 Các runtime profile khác vẫn dùng được cho exploratory evaluation. Eval vendor theo agent role `eval`. Codex chạy dưới dạng `codex exec` trong sandbox chỉ đọc với login, model và provider của bạn. Nó vẫn nạp instruction và skill từ HOME, nên trạng thái là `best-effort`.

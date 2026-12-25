@@ -60,11 +60,13 @@ oma
 - **Rust**: Axum/Actix-web
 - **Other / Auto-detect**: настройте позже с помощью `/stack-set`
 
-### 6. Настройте символические ссылки IDE
+### 6. Настройте инструменты
 
 Установщик спрашивает **CLI tools to configure (deselect all to skip):** и предлагает Claude Code, Codex, Command Code, GitHub Copilot, Cursor, Grok, Kiro CLI, OpenCode, pi (Earendil), Antigravity CLI (agy), Hermes Agent, Kimi Code CLI, Qwen Code и ZCode. Antigravity CLI, Hermes Agent и Kimi Code CLI не предлагаются в Windows и при заданной переменной `CI`.
 
-Для каждого выбранного инструмента установщик создаёт символические ссылки на навыки (например, `.claude/skills/` для Claude Code) и генерирует нативные файлы агентов, хуки, настройки и файлы интеграции поставщика. pi и OpenCode подключаются как пути расширений. При выборе **ZCode** рабочие процессы публикуются как slash-команды через символические ссылки `.zcode/commands/*.md` (только рабочие процессы, без файлов агентов и хуков).
+Для каждого выбранного инструмента установщик генерирует нативные файлы агентов, хуки, настройки и файлы интеграции поставщика. pi и OpenCode подключаются как пути расширений. **ZCode** получает только серверы MCP.
+
+Большинство инструментов сами читают навыки и рабочие процессы в `.agents/skills/`. Claude Code, Hermes Agent и Kiro CLI получают символические ссылки в собственной папке, например `.claude/skills/`.
 
 ### 7. Рекомендуемые глобальные настройки Git
 
@@ -260,6 +262,9 @@ your-project/
       oma-backend/                  # Backend skill
       oma-qa/                       # QA skill
       ...
+      work/                         # One folder per workflow
+        SKILL.md                    # -> .agents/workflows/work.md
+      ...
     workflows/                      # Workflow definitions
       work.md
       ultrawork.md
@@ -280,11 +285,8 @@ your-project/
   .claude/                          # Claude Code — skill symlinks + generated files
     skills/                         # -> .agents/skills/* and .agents/workflows/*
     agents/                         # generated from .agents/agents/*
-  .github/                          # GitHub Copilot — skill symlinks + prompt wrappers
-    skills/                         # -> .agents/skills/*
-    prompts/                        # generated *.prompt.md -> .agents/workflows/*
-  .zcode/                           # ZCode — workflow commands only (optional)
-    commands/                       # -> .agents/workflows/*
+  .codex/                           # Codex — generated files; it reads .agents/skills/ itself
+    agents/                         # generated from .agents/agents/*
 ```
 
 ### Зачем нужны символические ссылки?
@@ -322,7 +324,7 @@ rm -rf .agents/
 
 # Remove IDE symlinks
 rm -rf .claude/skills/ .claude/agents/
-rm -rf .github/skills/  # if created
+rm -rf .kiro/skills/  # if created
 ```
 
 Или просто отмените изменения через Git:
@@ -382,13 +384,16 @@ Codex защищает свои хуки одноразовым шагом до�
 
 ### 9. Символические ссылки CLI
 
-`createVendorSymlinks()` и `createVendorWorkflowSymlinks()` создают символические ссылки из каталогов IDE в SSOT:
+`linkSharedWorkflows()` показывает каждый рабочий процесс рядом с навыками для инструментов, которые читают `.agents/skills/`:
+
+- `.agents/skills/{workflow}/SKILL.md` -> `../../workflows/{workflow}.md`
+
+`createVendorSymlinks()` и `createVendorWorkflowSymlinks()` создают символические ссылки для инструментов, которые читают только собственную папку (`.claude/skills/`, `.kiro/skills/`, `~/.hermes/skills/oma/`):
 
 - `.claude/skills/{skill}` -> `../../.agents/skills/{skill}`
 - `.claude/skills/{workflow}/SKILL.md` -> `../../../.agents/workflows/{workflow}.md`
-- `.github/skills/{skill}` -> `../../.agents/skills/{skill}` (если выбран Copilot)
 
-Qwen читает `.agents/skills/` напрямую, поэтому OMA не создаёт ссылки `.qwen/skills/oma-*`. Сверка удаляет устаревшие ссылки навыков OMA и сохраняет записи, принадлежащие пользователю. Ссылки рабочих процессов в `.qwen/skills/{workflow}/SKILL.md` по-прежнему указывают на `.agents/workflows/{workflow}.md`.
+Записи, которые OMA создал в папке любого другого инструмента, удаляются. Ваши собственные файлы там остаются.
 
 Нативные файлы агентов создаются из `.agents/agents/` командами `oma link`, `oma install` или `oma update`, а не напрямую связываются символическими ссылками.
 

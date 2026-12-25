@@ -110,7 +110,7 @@ oma install --preset marketing --yes
 - **bun**을 설치합니다(필수). PDF, 슬라이드, 시장 조사 스킬에 필요한 **uv** 설치도 시도하고, **`oma-code`** 프로그램과 그것이 실행하는 컴파일러를 `~/.oma/tools/`로 내려받아 각각 SHA-256으로 검증합니다. 이 중 하나가 실패해도 경고만 남기고 계속 진행합니다.
 - 대화형 설정에서 **Aside** 브라우저 MCP를 미리 선택해 두며, 선택을 유지한 경우에만 `curl -fsSL https://releases.aside.com/install.sh | bash`로 설치합니다. 브라우저 MCP 단계에서 선택을 해제하거나, 나중에 `oma update mcp`로 바꿀 수 있습니다.
 - 시맨틱 메모리로 **AgentMemory**를 사용합니다. 이때 `bun install -g @agentmemory/agentmemory`를 실행하고 로그인 서비스(launchd, systemd 사용자 유닛 또는 Windows 예약 작업)로 등록합니다. 건너뛰려면 프로바이더로 `none`을 고르거나 `OMA_NO_AGENTMEMORY=1`을 설정하세요.
-- 홈 디렉터리의 벤더 폴더(Antigravity, Hermes, Kimi)에 스킬을 링크하기 전에는 먼저 묻습니다. `--global` 없이 `$HOME`에서 실행하면 확인을 요청합니다.
+- 홈 디렉터리의 Hermes 폴더에 스킬을 링크하기 전에는 먼저 묻습니다. `--global` 없이 `$HOME`에서 실행하면 확인을 요청합니다.
 - 프로젝트 밖의 일부 파일은 묻지 않고 씁니다. `~/.claude.json`(프로젝트를 신뢰할 수 있는 Claude Code 워크스페이스로 표시), `~/.cursor/cli-config.json`(Cursor의 커밋 attribution 끄기), `~/.grok/config.toml`(텔레메트리), `~/.gemini/antigravity-cli/`(HUD)이며, 각 파일은 선택한 벤더에 대해서만 씁니다.
 - 벤더 설정에 **텔레메트리 옵트아웃**을 씁니다. Claude에는 `DISABLE_TELEMETRY=1`을 넣고(이 값은 Claude Code Remote Control도 끕니다), Gemini, Qwen, Codex, Grok에서는 사용 통계를 끕니다. 벤더 기본값을 유지하려면 `telemetry: true`를 설정하세요.
 - 설정이 없을 때 `memory.enableManagedAutoMemory: false`를 넣어 **Qwen Code 자동 메모리 저장**을 끕니다. 명시적인 `true` 또는 `false`와 다른 메모리 설정은 유지합니다.
@@ -218,7 +218,7 @@ oma install --preset marketing --yes
 | 같은 구축에 격리된 리뷰를 더한 것 | `/ultrawork` | 게이트가 있는 다섯 phase(PLAN, IMPL, VERIFY, REFINE, SHIP)와 변경에 필요한 만큼, 최대 10개의 리뷰. 모든 리뷰는 새 리뷰어 세션에서 실행 |
 | 정해진 주기로 일하는 팀 | `oma schedule create qa-reviewer "review open PRs" --every 2h` | 실행마다 `~/.oma/schedule/runs/<id>/`에 Markdown 로그 하나 |
 
-워크플로우는 슬래시 커맨드로 시작합니다. 평범한 요청은 워크플로우를 시작하지 않지만, 프롬프트 hook이 있는 런타임에서는 스킬 힌트를 받습니다. 다국어 키워드 뱅크가 프롬프트와 일치하는 키워드를 찾아 에이전트에 맞는 스킬을 알려 줍니다("run a security audit"은 `oma-qa`를 불러옵니다). 힌트는 권고일 뿐이며, 코드 블록 안의 키워드는 무시됩니다.
+워크플로우는 슬래시 커맨드로 시작합니다. 대부분의 런타임에서는 `/work`, Kimi Code와 Pi에서는 `/skill:work`입니다. OpenCode에서는 `@work`, ZCode에서는 `$work`를 쓰고, Codex에서는 메시지에 워크플로우 이름을 적습니다([자세히](./SUPPORTED_AGENTS.md#skills-and-workflows)). 평범한 요청은 워크플로우를 시작하지 않지만, 프롬프트 hook이 있는 런타임에서는 스킬 힌트를 받습니다. 다국어 키워드 뱅크가 프롬프트와 일치하는 키워드를 찾아 에이전트에 맞는 스킬을 알려 줍니다("run a security audit"은 `oma-qa`를 불러옵니다). 힌트는 권고일 뿐이며, 코드 블록 안의 키워드는 무시됩니다.
 
 `/oma-mode`, `/work`, `/ultrawork`는 슬래시 커맨드로든 평문으로든("ultrawork: add rate limiting") 이름으로 호출하면 **persistent** 워크플로우가 됩니다. 이때 에이전트가 일찍 멈추려 하면 "**workflow done**"이나 그냥 "그만"이라고 말할 때까지 다시 작업으로 돌려보냅니다(메시지를 보낼 때마다 최대 5회). 평범한 문장으로 시작할 수 있는 워크플로우는 이들뿐이며, 그것도 이름으로 호출할 때만 시작됩니다.
 
@@ -513,7 +513,7 @@ oma install --preset marketing --yes
 <td align="center">
 <a href="https://github.com/features/copilot"><img src="https://github.com/github.png?size=120" alt="GitHub Copilot" width="48" height="48" /></a><br/>
 <strong>GitHub Copilot</strong><br/>
-<sub>심볼릭 링크 스킬</sub>
+<sub>네이티브 + 어댑터</sub>
 </td>
 <td align="center">
 <a href="https://grok.x.ai"><img src="./assets/agents/grok.png" alt="Grok Build" width="48" height="48" /></a><br/>

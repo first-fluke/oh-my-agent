@@ -9,18 +9,19 @@ import {
   symlinkSync,
   writeFileSync,
 } from "node:fs";
-import { basename, join, relative, resolve } from "node:path";
+import { basename, join, relative } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { linkedFile } from "../../test/link-assertions.js";
 import { createPersistentFixture } from "../../test/persistent-fixture.js";
 import { toPosixPath } from "../../utils/fs-utils.js";
 import { _resetInstallContext, setInstallContext } from "../install-context.js";
-import { recordManagedSkills } from "../managed-skill-ownership.js";
 import {
-  createGlobalSkillDiscoveryLinks,
   createVendorSymlinks,
+  getInstalledSkillNames,
 } from "./skill-symlinks.js";
-import { createVendorWorkflowSymlinks } from "./workflow-links.js";
+import {
+  createVendorWorkflowSymlinks,
+  linkSharedWorkflows,
+} from "./workflow-links.js";
 
 const testHome = vi.hoisted(() => ({ path: undefined as string | undefined }));
 vi.mock("node:os", async (importOriginal) => {
@@ -28,7 +29,7 @@ vi.mock("node:os", async (importOriginal) => {
   return { ...actual, homedir: () => testHome.path ?? actual.homedir() };
 });
 
-const CURSOR_SKILLS = ".cursor/skills";
+const CLAUDE_SKILLS = ".claude/skills";
 
 function setupSsotSkill(root: string, name: string): string {
   const skillDir = join(root, ".agents", "skills", name);
@@ -38,7 +39,7 @@ function setupSsotSkill(root: string, name: string): string {
 }
 
 function linkSkill(root: string, name: string): string {
-  const linkRoot = join(root, CURSOR_SKILLS);
+  const linkRoot = join(root, CLAUDE_SKILLS);
   mkdirSync(linkRoot, { recursive: true });
   const link = join(linkRoot, name);
   symlinkSync(
@@ -63,21 +64,21 @@ describe("createVendorSymlinks (real fs)", () => {
   it("creates a missing symlink", () => {
     setupSsotSkill(root, "oma-test");
 
-    const result = createVendorSymlinks(root, ["cursor"], ["oma-test"]);
+    const result = createVendorSymlinks(root, ["claude"], ["oma-test"]);
 
     expect(result.created.map(toPosixPath)).toContain(
-      `${CURSOR_SKILLS}/oma-test`,
+      `${CLAUDE_SKILLS}/oma-test`,
     );
-    const link = join(root, CURSOR_SKILLS, "oma-test");
+    const link = join(root, CLAUDE_SKILLS, "oma-test");
     expect(lstatSync(link).isSymbolicLink()).toBe(true);
   });
 
   it("shows a line with the separator of the system", () => {
     setupSsotSkill(root, "oma-test");
 
-    const result = createVendorSymlinks(root, ["cursor"], ["oma-test"]);
+    const result = createVendorSymlinks(root, ["claude"], ["oma-test"]);
 
-    expect(result.created).toEqual([join(CURSOR_SKILLS, "oma-test")]);
+    expect(result.created).toEqual([join(CLAUDE_SKILLS, "oma-test")]);
   });
 
   it("keeps an already-correct symlink instead of recreating it", () => {
@@ -85,12 +86,12 @@ describe("createVendorSymlinks (real fs)", () => {
     const link = linkSkill(root, "oma-test");
     const before = readlinkSync(link);
 
-    const result = createVendorSymlinks(root, ["cursor"], ["oma-test"]);
+    const result = createVendorSymlinks(root, ["claude"], ["oma-test"]);
 
     expect(result.created).toHaveLength(0);
     expect(result.removed).toHaveLength(0);
     expect(result.skipped.map(toPosixPath)).toContain(
-      `${CURSOR_SKILLS}/oma-test (already linked)`,
+      `${CLAUDE_SKILLS}/oma-test (already linked)`,
     );
     expect(readlinkSync(link)).toBe(before);
   });
@@ -100,22 +101,22 @@ describe("createVendorSymlinks (real fs)", () => {
     // Legacy link whose SSOT target no longer exists
     const dangling = linkSkill(root, "backend-agent");
 
-    const result = createVendorSymlinks(root, ["cursor"], ["oma-backend"]);
+    const result = createVendorSymlinks(root, ["claude"], ["oma-backend"]);
 
     expect(result.removed.map(toPosixPath)).toContain(
-      `${CURSOR_SKILLS}/backend-agent`,
+      `${CLAUDE_SKILLS}/backend-agent`,
     );
     expect(existsSync(dangling)).toBe(false);
-    expect(lstatSync(join(root, CURSOR_SKILLS, "oma-backend"))).toBeDefined();
+    expect(lstatSync(join(root, CLAUDE_SKILLS, "oma-backend"))).toBeDefined();
   });
 
   it("keeps a broken link the user pointed outside .agents", () => {
     setupSsotSkill(root, "oma-test");
-    const link = join(root, CURSOR_SKILLS, "my-skill");
-    mkdirSync(join(root, CURSOR_SKILLS), { recursive: true });
+    const link = join(root, CLAUDE_SKILLS, "my-skill");
+    mkdirSync(join(root, CLAUDE_SKILLS), { recursive: true });
     symlinkSync(join(root, "unmounted", "my-skill"), link, "junction");
 
-    const result = createVendorSymlinks(root, ["cursor"], ["oma-test"]);
+    const result = createVendorSymlinks(root, ["claude"], ["oma-test"]);
 
     expect(result.removed).toEqual([]);
     expect(lstatSync(link).isSymbolicLink()).toBe(true);
@@ -125,225 +126,70 @@ describe("createVendorSymlinks (real fs)", () => {
     setupSsotSkill(root, "oma-test");
 
     // Workflow-style real dir with a SKILL.md inside
-    const workflowDir = join(root, CURSOR_SKILLS, "work");
+    const workflowDir = join(root, CLAUDE_SKILLS, "work");
     mkdirSync(workflowDir, { recursive: true });
     writeFileSync(join(workflowDir, "SKILL.md"), "---\nname: work\n---\n");
 
     // User-authored symlink pointing at a live target outside SSOT
     const userTarget = join(root, "my-skill");
     mkdirSync(userTarget, { recursive: true });
-    const userLink = join(root, CURSOR_SKILLS, "my-skill");
+    const userLink = join(root, CLAUDE_SKILLS, "my-skill");
     symlinkSync(userTarget, userLink, "junction");
 
-    const result = createVendorSymlinks(root, ["cursor"], ["oma-test"]);
+    const result = createVendorSymlinks(root, ["claude"], ["oma-test"]);
 
     expect(result.removed).toHaveLength(0);
     expect(existsSync(join(workflowDir, "SKILL.md"))).toBe(true);
     expect(lstatSync(userLink).isSymbolicLink()).toBe(true);
   });
 
-  it("lets qwen discover shared skills without creating a vendor skills directory", () => {
+  it("makes and removes nothing for a host that reads .agents/skills", () => {
     setupSsotSkill(root, "oma-test");
+    const folder = join(root, ".cursor", "skills");
+    mkdirSync(folder, { recursive: true });
+    const old = join(root, ".agents", "skills", "oma-old");
+    symlinkSync(old, join(folder, "oma-old"), "junction");
 
-    const result = createVendorSymlinks(root, ["qwen", "cursor"], ["oma-test"]);
-
-    expect(existsSync(join(root, ".qwen", "skills"))).toBe(false);
-    expect(result.created.map(toPosixPath)).toEqual([
-      `${CURSOR_SKILLS}/oma-test`,
-    ]);
     expect(
-      existsSync(join(root, ".agents", "skills", "oma-test", "SKILL.md")),
-    ).toBe(true);
+      createVendorSymlinks(root, ["cursor", "qwen"], ["oma-test"]),
+    ).toEqual({ created: [], skipped: [], removed: [] });
+
+    // `removeOldEntries` takes the old one away.
+    expect(readdirSync(folder)).toEqual(["oma-old"]);
+    expect(existsSync(join(root, ".qwen"))).toBe(false);
   });
+});
 
-  it("removes live and dangling legacy qwen links without recreating them", () => {
-    const source = setupSsotSkill(root, "oma-test");
-    const skills = join(root, ".qwen", "skills");
-    mkdirSync(skills, { recursive: true });
-    const targets: [string, string][] = [
-      ["oma-test", relative(skills, source)],
-      ["oma-old", join(root, ".agents", "skills", "oma-old")],
-    ];
-    for (const [name, target] of targets)
-      symlinkSync(target, join(skills, name), "junction");
-
-    const result = createVendorSymlinks(root, ["qwen"], ["oma-test"]);
-
-    expect(result.created).toEqual([]);
-    expect(result.removed.map(toPosixPath).sort()).toEqual([
-      ".qwen/skills/oma-old",
-      ".qwen/skills/oma-test",
-    ]);
-    for (const [name] of targets)
-      expect(() => lstatSync(join(skills, name))).toThrow(
-        expect.objectContaining({ code: "ENOENT" }),
+describe("getInstalledSkillNames", () => {
+  let root: string;
+  beforeEach(() => {
+    root = createPersistentFixture("oma-skill-names-");
+    setupSsotSkill(root, "oma-test");
+    mkdirSync(join(root, ".agents", "workflows"));
+    for (const name of ["daily", "demo"])
+      writeFileSync(
+        join(root, ".agents", "workflows", `${name}.md`),
+        `---\nname: ${name}\n---\n# ${name}\n`,
       );
-    expect(createVendorSymlinks(root, ["qwen"], ["oma-test"]).removed).toEqual(
-      [],
-    );
   });
+  afterEach(() => rmSync(root, { recursive: true, force: true }));
 
-  it("preserves qwen user skills and foreign links, including dangling links", () => {
-    setupSsotSkill(root, "oma-test");
-    const skills = join(root, ".qwen", "skills");
-    const userSkill = join(skills, "oma-user");
-    mkdirSync(userSkill, { recursive: true });
-    writeFileSync(join(userSkill, "SKILL.md"), "user skill");
-    const foreign = join(root, "user-skills");
-    mkdirSync(foreign);
-    symlinkSync(foreign, join(skills, "oma-live"), "junction");
-    symlinkSync(
-      join(foreign, "missing"),
-      join(skills, "oma-dangling"),
-      "junction",
-    );
-    symlinkSync(
-      join(root, "other", ".agents", "skills", "oma-other"),
-      join(skills, "oma-other"),
-      "junction",
-    );
-    const sharedCustom = setupSsotSkill(root, "user-skill");
-    symlinkSync(sharedCustom, join(skills, "user-skill"), "junction");
-    writeFileSync(join(skills, "oma-file"), "user file");
+  it("leaves out a folder that only shows a workflow", () => {
+    linkSharedWorkflows(root);
 
-    const result = createVendorSymlinks(root, ["qwen"], ["oma-test"]);
-
-    expect(result.removed).toEqual([]);
-    expect(readFileSync(join(userSkill, "SKILL.md"), "utf8")).toBe(
-      "user skill",
-    );
-    expect(readFileSync(join(skills, "oma-file"), "utf8")).toBe("user file");
-    for (const name of ["oma-live", "oma-dangling", "oma-other", "user-skill"])
-      expect(lstatSync(join(skills, name)).isSymbolicLink()).toBe(true);
-  });
-
-  it("retires legacy qwen links even after the last shared skill was removed", () => {
-    const skills = join(root, ".qwen", "skills");
-    mkdirSync(skills, { recursive: true });
-    const link = join(skills, "oma-old");
-    symlinkSync(join(root, ".agents", "skills", "oma-old"), link, "junction");
-
-    const result = createVendorSymlinks(root, ["qwen"], []);
-
-    expect(result.removed.map(toPosixPath)).toEqual([".qwen/skills/oma-old"]);
-    expect(() => lstatSync(link)).toThrow(
-      expect.objectContaining({ code: "ENOENT" }),
-    );
-  });
-
-  it("removes a legacy managed overlay link without creating another qwen link", () => {
-    setupSsotSkill(root, "oma-test");
-    const overlay = join(
-      root,
-      ".agents/evolution/skills/oma-test/versions/0123456789abcdef",
-    );
-    mkdirSync(overlay, { recursive: true });
-    const skills = join(root, ".qwen", "skills");
-    mkdirSync(skills, { recursive: true });
-    const link = join(skills, "oma-test");
-    symlinkSync(overlay, link, "junction");
-
-    const result = createVendorSymlinks(root, ["qwen"], ["oma-test"]);
-
-    expect(result.removed.map(toPosixPath)).toEqual([".qwen/skills/oma-test"]);
-    expect(() => lstatSync(link)).toThrow(
-      expect.objectContaining({ code: "ENOENT" }),
-    );
-    expect(result.created).toEqual([]);
-  });
-
-  it("keeps qwen workflow commands linked after retiring skill links", () => {
-    setupSsotSkill(root, "oma-test");
-    const workflows = join(root, ".agents", "workflows");
-    mkdirSync(workflows, { recursive: true });
-    writeFileSync(
-      join(workflows, "demo.md"),
-      "---\nname: demo\n---\nDemo workflow",
-    );
-    createVendorWorkflowSymlinks(root, ["qwen"], ["demo"]);
-
-    createVendorSymlinks(root, ["qwen"], ["oma-test"]);
-
-    const command = join(root, ".qwen", "skills", "demo", "SKILL.md");
-    // Symlink on POSIX; hardlink fallback on unprivileged Windows.
-    expect(linkedFile(command, join(workflows, "demo.md"))).toBe(
-      resolve(join(workflows, "demo.md")),
-    );
-    expect(readFileSync(command, "utf8")).toContain("Demo workflow");
-  });
-
-  it("uses global shared discovery while retiring HOME-scoped qwen skill links", () => {
-    setupSsotSkill(root, "oma-test");
-    setupSsotSkill(root, "oma-shared");
-    recordManagedSkills(root, ["oma-test", "oma-shared"]);
-    testHome.path = join(root, "home");
-    setInstallContext({ installRoot: root, mode: "global" });
-    createGlobalSkillDiscoveryLinks(root);
-    const skills = join(testHome.path, ".qwen", "skills");
-    mkdirSync(skills, { recursive: true });
-    const link = join(skills, "oma-test");
-    symlinkSync(join(root, ".agents", "skills", "oma-test"), link, "junction");
-    const sharedLink = join(skills, "oma-shared");
-    symlinkSync(
-      join(testHome.path, ".agents", "skills", "oma-shared"),
-      sharedLink,
-      "junction",
-    );
-
-    const result = createVendorSymlinks(
-      root,
-      ["qwen"],
-      ["oma-test", "oma-shared"],
-    );
-
-    expect(result.removed.map(toPosixPath).sort()).toEqual([
-      "~/.qwen/skills/oma-shared",
-      "~/.qwen/skills/oma-test",
+    expect(readdirSync(join(root, ".agents", "skills")).sort()).toEqual([
+      "daily",
+      "demo",
+      "oma-test",
     ]);
-    expect(() => lstatSync(link)).toThrow(
-      expect.objectContaining({ code: "ENOENT" }),
-    );
-    expect(() => lstatSync(sharedLink)).toThrow(
-      expect.objectContaining({ code: "ENOENT" }),
-    );
-    expect(
-      readFileSync(
-        join(testHome.path, ".agents", "skills", "oma-test", "SKILL.md"),
-        "utf8",
-      ),
-    ).toContain("name: oma-test");
+    expect(getInstalledSkillNames(root)).toEqual(["oma-test"]);
   });
 
-  it("lets kimi use native .agents/skills discovery while retiring legacy HOME skill links", () => {
-    setupSsotSkill(root, "oma-test");
-    recordManagedSkills(root, ["oma-test"]);
-    testHome.path = join(root, "home");
-    setInstallContext({ installRoot: root, mode: "global" });
-    createGlobalSkillDiscoveryLinks(root);
-    const kimiSkills = join(testHome.path, ".kimi-code", "skills");
-    mkdirSync(kimiSkills, { recursive: true });
-    const legacyLink = join(kimiSkills, "oma-test");
-    symlinkSync(
-      join(root, ".agents", "skills", "oma-test"),
-      legacyLink,
-      "junction",
-    );
-    const userSkill = join(kimiSkills, "my-custom");
-    mkdirSync(userSkill, { recursive: true });
-    writeFileSync(join(userSkill, "SKILL.md"), "user skill");
+  it("names a skill of the user that has the name of a workflow", () => {
+    setupSsotSkill(root, "demo");
+    linkSharedWorkflows(root);
 
-    const result = createVendorSymlinks(root, ["kimi"], ["oma-test"]);
-
-    expect(result.created).toEqual([]);
-    expect(result.removed.map(toPosixPath)).toEqual([
-      "~/.kimi-code/skills/oma-test",
-    ]);
-    expect(() => lstatSync(legacyLink)).toThrow(
-      expect.objectContaining({ code: "ENOENT" }),
-    );
-    expect(readFileSync(join(userSkill, "SKILL.md"), "utf8")).toBe(
-      "user skill",
-    );
+    expect(getInstalledSkillNames(root).sort()).toEqual(["demo", "oma-test"]);
   });
 });
 

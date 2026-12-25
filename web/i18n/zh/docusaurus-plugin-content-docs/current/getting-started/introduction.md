@@ -192,11 +192,11 @@ oh-my-agent 通过原生技能或提示加载，以及生成的集成文件，�
 | 工具 | 集成方式 | 并行智能体 |
 |------|----------|------------|
 | **Claude Code** | 原生技能 + Agent 工具 | Agent 工具实现真正的并行 |
-| **Antigravity CLI/IDE** | 为 `agy` 投影技能和 MCP 设置 | `oma agent spawn` |
+| **Antigravity CLI/IDE** | 自动加载技能；为 `agy` 投影 MCP 设置 | `oma agent spawn` |
 | **Codex CLI** | 自动加载技能 | 由模型介导的并行请求 |
-| **Cursor** | 通过 `.cursor/` 集成提供技能 | `Task` (`/agent-name`) + `oma agent spawn` |
+| **Cursor** | 自动加载技能；规则、钩子和智能体位于 `.cursor/` | `Task` (`/agent-name`) + `oma agent spawn` |
 | **OpenCode** | 技能 + 进程内插件桥接 + 生成的子智能体（`.opencode/agents/`） | `oma agent spawn --vendor opencode` |
-| **Kimi Code CLI** | `~/.kimi-code/` 中的钩子和技能（写入 HOME 需同意；也会原生读取 SSOT `.agents/skills/`）；项目范围的 `oma-code` MCP | `oma agent spawn --vendor kimi` |
+| **Kimi Code CLI** | 自动加载技能；钩子位于 `~/.kimi-code/`；项目范围的 `oma-code` MCP | `oma agent spawn --vendor kimi` |
 
 智能体启动会通过供应商检测和活动配置适配选定的供应商。同供应商运行时可以使用原生子智能体；跨供应商工作会回退到 `oma agent spawn`。调度规则见[并行执行](../core-concepts/parallel-execution.md)。
 

@@ -3,6 +3,7 @@ import { join, sep } from "node:path";
 import {
   CLI_SKILLS_DIR,
   EXTENSION_VENDORS,
+  INSTALLED_SKILLS_DIR,
   VENDORS,
 } from "../../constants/index.js";
 import type { CliTool, CliVendor, VendorType } from "../../types/index.js";
@@ -42,6 +43,14 @@ export function isExtensionVendor(v: string): boolean {
   return (EXTENSION_VENDORS as readonly string[]).includes(v);
 }
 
+/** The skills folder that hosts share: of the project, or of the user. */
+export function sharedSkillsDir(installRoot: string): string {
+  return join(
+    safeGetInstallMode() === "global" ? homedir() : installRoot,
+    INSTALLED_SKILLS_DIR,
+  );
+}
+
 /**
  * Resolve the absolute directory where vendor skill symlinks should live.
  *
@@ -64,6 +73,14 @@ export function vendorSkillsDir(
 
 function inUserFolder(cli: CliTool): boolean {
   return vendorRequiresHomeConsent(cli) || safeGetInstallMode() === "global";
+}
+
+/** Where a host finds the skills and workflows of an installation. */
+export function hostSkillsDir(vendor: CliVendor, installRoot: string): string {
+  const own = (Object.keys(CLI_SKILLS_DIR) as CliTool[]).find(
+    (cli) => cli === vendor && !CLI_SKILLS_DIR[cli].native,
+  );
+  return own ? vendorSkillsDir(own, installRoot) : sharedSkillsDir(installRoot);
 }
 
 /**

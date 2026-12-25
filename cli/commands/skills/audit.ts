@@ -1,5 +1,6 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
+import { isWorkflowFolder } from "../../../.agents/hooks/core/fs-utils.js";
 import { INSTALLED_SKILLS_DIR } from "../../constants/vendors.js";
 import { parseFrontmatter } from "../../utils/frontmatter.js";
 import {
@@ -87,7 +88,7 @@ function readSkillDescriptions(
 ): Array<{ id: string; text: string }> {
   if (!existsSync(skillsDir)) return [];
   const entries = readdirSync(skillsDir).filter((name) => {
-    if (name.startsWith("_")) return false;
+    if (name.startsWith("_") || isWorkflowFolder(skillsDir, name)) return false;
     const skillPath = join(skillsDir, name);
     try {
       return statSync(skillPath).isDirectory();

@@ -163,13 +163,16 @@ your-project/
 │   │   │   └── resources/
 │   │   │       └── triz-lite.md
 │   │   │
-│   │   └── oma-scm/
-│   │       ├── SKILL.md
-│   │       └── resources/
-│   │           ├── conventional-commits.md
-│   │           ├── merge-risk.md
-│   │           ├── merge-invariants.md
-│   │           └── ...
+│   │   ├── oma-scm/
+│   │   │   ├── SKILL.md
+│   │   │   └── resources/
+│   │   │       ├── conventional-commits.md
+│   │   │       ├── merge-risk.md
+│   │   │       ├── merge-invariants.md
+│   │   │       └── ...
+│   │   │
+│   │   └── work/                      ← One such folder for each workflow
+│   │       └── SKILL.md -> ../../workflows/work.md
 │   │
 │   ├── workflows/                    ← Process definitions
 │   │   ├── oma-mode.md                ← Persistent: autonomous mode with a judge
@@ -259,6 +262,8 @@ Hier staat de skillkennis. Hier staan de skilldirectories plus gedeelde `_shared
 - `SKILL.md`: Laag 1, geladen wanneer de skill wordt gerouteerd. Bevat identiteit, routering en kernregels.
 - `resources/`: Laag 2, on demand geladen. Bevat uitvoeringsprotocollen, voorbeelden, checklists, foutoplossingshandleidingen, techstacks, snippets en templates.
 - Sommige skills hebben extra subdirectories: `stack/` (de backendvariant die bij de installatie is gekozen, of referenties die `/stack-set` genereert), `variants/` (de meegeleverde stackreferenties; een skill die zonder gekozen variant is geïnstalleerd, behoudt zijn `variants/`-map en leest de bijbehorende variant) en skillspecifieke scripts/configuratie.
+
+**`{workflow}/`**: één map per workflow. De `SKILL.md` daarin is een link naar `.agents/workflows/{workflow}.md`, zodat tools die `.agents/skills/` lezen de workflow tonen. Het is geen skill.
 
 ### workflows/
 
@@ -396,7 +401,7 @@ Installaties ouder dan oma 8.43.0 met oude entries als `bun "$CLAUDE_PROJECT_DIR
 
 ### skills/
 
-Symlinks naar `.agents/skills/`. Hierdoor zijn skills zichtbaar voor IDE's die uit `.claude/skills/` lezen, terwijl `.agents/` de single source of truth blijft.
+Symlinks naar elke skill in `.agents/skills/` en elke workflow in `.agents/workflows/`. Claude Code leest alleen deze map; `.agents/` blijft de single source of truth. De meeste andere tools lezen `.agents/skills/` zelf en hebben zo'n map niet nodig.
 
 ### agents/
 

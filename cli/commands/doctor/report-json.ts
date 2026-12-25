@@ -1,4 +1,8 @@
-import { DANGLING_WRAPPER_FIX_COMMAND } from "../../platform/skills-installer/dangling-wrappers.js";
+import {
+  entryLabel,
+  OLD_ENTRIES_FIX_COMMAND,
+  oldEntryNotes,
+} from "../../platform/old-host-entries.js";
 import {
   unlistedRoleFilesMessage,
   vendorsConfig,
@@ -8,6 +12,8 @@ import { AUTH_CHECKERS } from "../../vendors/index.js";
 import type { DoctorReport } from "./types.js";
 
 export function serializeReportAsJson(report: DoctorReport): string {
+  const { installRoot, hostSkills = [], oldEntries = [] } = report;
+  const fixCommand = installCommand(OLD_ENTRIES_FIX_COMMAND);
   const payload = {
     providers: report.providers,
     ok: report.totalIssues === 0,
@@ -43,13 +49,23 @@ export function serializeReportAsJson(report: DoctorReport): string {
     codexReports: report.codexReports ?? null,
     configProblems: report.configProblems ?? [],
     retiredSkills: report.retiredSkills ?? [],
+    hostSkills: { fixCommand, items: hostSkills },
     danglingWrappers: {
-      fixCommand: installCommand(DANGLING_WRAPPER_FIX_COMMAND),
-      items: (report.danglingWrappers ?? []).map((w) => ({
-        path: w.display,
-        kind: w.kind,
-        target: w.target,
-      })),
+      fixCommand,
+      items: oldEntries
+        .filter(({ live }) => !live)
+        .map(({ path, kind, target }) => ({
+          path: entryLabel(installRoot, path),
+          kind,
+          target,
+        })),
+    },
+    secondEntries: {
+      fixCommand,
+      items: oldEntryNotes(
+        installRoot,
+        oldEntries.filter(({ live }) => live),
+      ).map(({ label, reason }) => ({ path: label, reason })),
     },
     vendorDocs: report.vendorDocs.map((d) => ({
       file: d.fileName,

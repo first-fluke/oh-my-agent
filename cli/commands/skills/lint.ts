@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 import { parseDocument } from "yaml";
+import { isWorkflowFolder } from "../../../.agents/hooks/core/fs-utils.js";
 import { INSTALLED_SKILLS_DIR } from "../../constants/vendors.js";
 import { parseFrontmatter } from "../../utils/frontmatter.js";
 
@@ -270,7 +271,9 @@ export function lintSkills(
   const entries = existsSync(skillsDir)
     ? readdirSync(skillsDir).filter(
         (name) =>
-          !name.startsWith("_") && isKind(join(skillsDir, name), "isDirectory"),
+          !name.startsWith("_") &&
+          isKind(join(skillsDir, name), "isDirectory") &&
+          !isWorkflowFolder(skillsDir, name),
       )
     : [];
 

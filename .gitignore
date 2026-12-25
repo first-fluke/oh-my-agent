@@ -97,6 +97,12 @@ web/.serena/
 .agents/backup/
 .migration-backup/   # legacy location (pre-consolidation; no longer written)
 
+# Links to the workflows, which `oma link` makes for the hosts. The folder of a
+# skill starts with `oma-`, and so does the name of one workflow.
+.agents/skills/*/SKILL.md
+!.agents/skills/oma-*/SKILL.md
+.agents/skills/oma-mode/
+
 # agy (Antigravity) hooks manifest — generated per-install with absolute paths
 .agents/hooks.json
 

@@ -60,11 +60,13 @@ Als je een preset met de backendskill kiest, vraagt de installer om een taalvari
 - **Rust:** Axum/Actix-web
 - **Other / Auto-detect:** later configureren met `/stack-set`
 
-### 6. Configureer IDE-symlinks
+### 6. Configureer je tools
 
 De installer vraagt **CLI tools to configure (deselect all to skip):** en biedt Claude Code, Codex, Command Code, GitHub Copilot, Cursor, Grok, Kiro CLI, OpenCode, pi (Earendil), Antigravity CLI (agy), Hermes Agent, Kimi Code CLI, Qwen Code en ZCode aan. Antigravity CLI, Hermes Agent en Kimi Code CLI worden niet aangeboden op Windows of wanneer `CI` is ingesteld.
 
-Voor elke geselecteerde tool maakt hij skill-symlinks aan (bijvoorbeeld `.claude/skills/` voor Claude Code) en genereert hij de native agentbestanden, hooks, settings en integratiebestanden van de vendor. pi en OpenCode zijn extensiepaden. Wanneer je **ZCode** selecteert, maakt hij workflows als slash-commands beschikbaar via symlinks naar `.zcode/commands/*.md` (alleen workflows, zonder agentbestanden of hooks).
+Voor elke geselecteerde tool genereert hij de native agentbestanden, hooks, settings en integratiebestanden van de vendor. pi en OpenCode zijn extensiepaden. **ZCode** krijgt alleen MCP-servers.
+
+De meeste tools lezen de skills en workflows in `.agents/skills/` zelf. Claude Code, Hermes Agent en Kiro CLI krijgen symlinks in een eigen map, bijvoorbeeld `.claude/skills/`.
 
 ### 7. Aanbevolen globale Git-configuratie
 
@@ -260,6 +262,9 @@ your-project/
       oma-backend/                  # Backend skill
       oma-qa/                       # QA skill
       ...
+      work/                         # One folder per workflow
+        SKILL.md                    # -> .agents/workflows/work.md
+      ...
     workflows/                      # Workflow definitions
       work.md
       ultrawork.md
@@ -280,11 +285,8 @@ your-project/
   .claude/                          # Claude Code — skill symlinks + generated files
     skills/                         # -> .agents/skills/* and .agents/workflows/*
     agents/                         # generated from .agents/agents/*
-  .github/                          # GitHub Copilot — skill symlinks + prompt wrappers
-    skills/                         # -> .agents/skills/*
-    prompts/                        # generated *.prompt.md -> .agents/workflows/*
-  .zcode/                           # ZCode — workflow commands only (optional)
-    commands/                       # -> .agents/workflows/*
+  .codex/                           # Codex — generated files; it reads .agents/skills/ itself
+    agents/                         # generated from .agents/agents/*
 ```
 
 ### Waarom symlinks?
@@ -322,7 +324,7 @@ rm -rf .agents/
 
 # Remove IDE symlinks
 rm -rf .claude/skills/ .claude/agents/
-rm -rf .github/skills/  # if created
+rm -rf .kiro/skills/  # if created
 ```
 
 Of zet de wijzigingen eenvoudig terug met Git:
@@ -382,13 +384,16 @@ Codex beveiligt zijn hooks achter een eenmalige vertrouwensstap. `.codex/hooks.j
 
 ### 9. CLI-symlinks
 
-`createVendorSymlinks()` en `createVendorWorkflowSymlinks()` maken symlinks van IDE-specifieke mappen naar de SSOT:
+`linkSharedWorkflows()` toont elke workflow naast de skills, voor de tools die `.agents/skills/` lezen:
+
+- `.agents/skills/{workflow}/SKILL.md` -> `../../workflows/{workflow}.md`
+
+`createVendorSymlinks()` en `createVendorWorkflowSymlinks()` maken symlinks voor de tools die alleen een eigen map lezen (`.claude/skills/`, `.kiro/skills/`, `~/.hermes/skills/oma/`):
 
 - `.claude/skills/{skill}` -> `../../.agents/skills/{skill}`
 - `.claude/skills/{workflow}/SKILL.md` -> `../../../.agents/workflows/{workflow}.md`
-- `.github/skills/{skill}` -> `../../.agents/skills/{skill}` (als Copilot is geselecteerd)
 
-Qwen leest `.agents/skills/` rechtstreeks, dus OMA maakt geen links `.qwen/skills/oma-*` aan. Reconciliation verwijdert verouderde OMA-skilllinks en behoudt items van de gebruiker. Workflowlinks op `.qwen/skills/{workflow}/SKILL.md` blijven naar `.agents/workflows/{workflow}.md` wijzen.
+Items die OMA in de map van een andere tool heeft gemaakt, worden verwijderd. Je eigen bestanden daar blijven staan.
 
 Vendor-native agentbestanden worden door `oma link`, `oma install` of `oma update` uit `.agents/agents/` gegenereerd en niet rechtstreeks als symlink aangemaakt.
 

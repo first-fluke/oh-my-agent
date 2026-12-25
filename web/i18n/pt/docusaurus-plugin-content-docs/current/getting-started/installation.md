@@ -27,7 +27,7 @@ O [guia de instalação por agente](https://github.com/first-fluke/oh-my-agent/b
 - **uv**: gerenciador de pacotes Python (o script de bootstrap oferece a instalação quando estiver ausente)
 - **Provider de inteligência de código**: `oma-code` é o provider padrão. Gortex também é compatível quando selecionado na configuração de providers. O instalador baixa o `oma-code` e os compiladores que ele inicia; se isso falhar, continua e exibe um aviso, e `oma code install` tenta de novo. Com o Gortex selecionado, `oma install` e `oma update` em modo de projeto registram o projeto no daemon do Gortex (`gortex track`) quando ele ainda não está rastreado e adicionam os diretórios gerados pelo OMA à lista de exclusão desse projeto por meio da CLI do Gortex; nada é gravado na árvore do projeto. O próprio Gortex precisa ser instalado separadamente.
 
-O instalador agrupa as integrações por capacidade. Os vendors de hooks incluem Antigravity, Claude, Codex, CommandCode, Copilot, Cursor, Grok, Kimi, Kiro e Qwen; OpenCode e pi usam bridges de extensão; Hermes recebe links para skills; e ZCode recebe comandos de workflow. Você pode selecionar mais de um vendor, mas a primeira tarefa precisa apenas do host que pretende usar.
+O instalador agrupa as integrações por capacidade. Os vendors de hooks incluem Antigravity, Claude, Codex, CommandCode, Copilot, Cursor, Grok, Kimi, Kiro e Qwen; OpenCode e pi usam bridges de extensão; Hermes recebe links para skills; e ZCode recebe servidores MCP. Você pode selecionar mais de um vendor, mas a primeira tarefa precisa apenas do host que pretende usar.
 
 ---
 

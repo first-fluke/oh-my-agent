@@ -1,12 +1,7 @@
-import {
-  chmodSync,
-  mkdirSync,
-  readdirSync,
-  readFileSync,
-  writeFileSync,
-} from "node:fs";
+import { chmodSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { DOMAIN_PRESETS } from "../cli/platform/domain-presets.js";
+import { getInstalledSkillNames } from "../cli/platform/skills-installer/skill-symlinks.js";
 import { isValidSkillManifest } from "../cli/platform/skills-installer/workflow-dependencies.js";
 import {
   invariant,
@@ -68,16 +63,11 @@ export function runScopedBootstrap(
     env,
     90_000,
   );
-  const selected = readdirSync(join(project, ".agents/skills"), {
-    withFileTypes: true,
-  })
-    .filter((entry) => entry.isDirectory() && !entry.name.startsWith("_"))
-    .map((entry) => entry.name)
-    .sort();
+  const selected = getInstalledSkillNames(project).sort();
   invariantDeepEqual(
     selected,
     [...DOMAIN_PRESETS[domain].skills].sort(),
-    "Bootstrap installed beyond the selected scope",
+    "Bootstrap did not install exactly the selected scope",
   );
   for (const skill of selected)
     invariant(

@@ -8,7 +8,9 @@ import {
   setInstallContext,
 } from "../../platform/install-context.js";
 import { recordManagedSkills } from "../../platform/managed-skill-ownership.js";
+import { moveToSharedFolder } from "../../platform/old-host-entries.js";
 import { serenaTimers } from "../../platform/serena-retirement.js";
+import { stampWorkflowWrapper } from "../../test/workflow-wrapper.js";
 import { buildRemovalPlan, uninstall } from "./run.js";
 
 // buildRemovalPlan resolves home-consent vendor dirs (hermes, antigravity,
@@ -576,6 +578,79 @@ describe("uninstall extended — definitions, hooks and services", () => {
   );
 });
 
+describe("the skills and workflows in the shared folder", () => {
+  function write(file: string, text: string): string {
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, text);
+    return file;
+  }
+
+  /** An entry that opens the workflow without a link, as Windows has it. */
+  function show(workflow: string, folder: string): string {
+    const file = path.join(folder, path.basename(workflow, ".md"), "SKILL.md");
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.linkSync(workflow, file);
+    return file;
+  }
+
+  it("go from a project, with what older releases left for the hosts", async () => {
+    const root = makeTmpDir();
+    setInstallContext({ installRoot: root, mode: "project" });
+    seedOmaLayout(root);
+    const workflow = (name: string) =>
+      write(path.join(root, ".agents/workflows", `${name}.md`), `# ${name}\n`);
+    const daily = workflow("daily");
+    workflow("weekly");
+    const skills = path.join(root, ".agents", "skills");
+    const mine = write(path.join(skills, "weekly", "SKILL.md"), "# Mine\n");
+    moveToSharedFolder(root);
+    const old = path.join(root, ".codex", "skills");
+    show(daily, old);
+    fs.symlinkSync(
+      path.join(skills, "oma-frontend"),
+      path.join(old, "oma-frontend"),
+      "junction",
+    );
+
+    const { userOwned } = buildRemovalPlan(root);
+    expect(userOwned.map((entry) => entry.path)).toContain(path.dirname(mine));
+    expect(userOwned.map((entry) => entry.path)).not.toContain(
+      path.join(skills, "daily"),
+    );
+
+    await uninstall({ yes: true });
+
+    expect(fs.readdirSync(skills)).toEqual(["weekly"]);
+    expect(fs.readFileSync(mine, "utf-8")).toBe("# Mine\n");
+    expect(fs.existsSync(old)).toBe(false);
+  });
+
+  it("go from HOME, and the user's own ones there stay", async () => {
+    const root = makeTmpDir();
+    mock.home = makeTmpDir();
+    setInstallContext({ installRoot: root, mode: "global" });
+    seedOmaLayout(root);
+    const daily = write(path.join(root, ".agents/workflows/daily.md"), "# d\n");
+    const shared = path.join(mock.home, ".agents", "skills");
+    const old = path.join(mock.home, ".codex", "skills");
+    for (const folder of [shared, old]) {
+      show(daily, folder);
+      fs.symlinkSync(
+        path.join(root, ".agents", "skills", "oma-frontend"),
+        path.join(folder, "oma-frontend"),
+        "junction",
+      );
+    }
+    const mine = write(path.join(shared, "mine", "SKILL.md"), "# Mine\n");
+
+    await uninstall({ yes: true });
+
+    expect(fs.readdirSync(shared)).toEqual(["mine"]);
+    expect(fs.readFileSync(mine, "utf-8")).toBe("# Mine\n");
+    expect(fs.existsSync(old)).toBe(false);
+  });
+});
+
 describe("uninstall extended — .github/prompts marker handling", () => {
   it("removes oma-generated prompt file; preserves user-authored prompt", async () => {
     const root = makeTmpDir();
@@ -601,6 +676,30 @@ describe("uninstall extended — .github/prompts marker handling", () => {
 
     expect(fs.existsSync(omaPrompt)).toBe(false);
     expect(fs.existsSync(userPrompt)).toBe(true);
+  });
+
+  it("keeps a generated prompt that the user changed, and removes an empty folder", async () => {
+    const root = makeTmpDir();
+    setInstallContext({ installRoot: root, mode: "project" });
+    seedOmaLayout(root);
+    const prompt = stampWorkflowWrapper(
+      "---\ndescription: Workflow: plan\nmode: agent\n---\n\n<!-- oma:generated -->\n\nRead and follow [.agents/workflows/plan.md](../../.agents/workflows/plan.md) step by step.\n",
+    );
+    const write = (file: string, text: string): string => {
+      const target = path.join(root, file);
+      fs.mkdirSync(path.dirname(target), { recursive: true });
+      fs.writeFileSync(target, text, "utf-8");
+      return target;
+    };
+    const generated = write(".github/prompts/plan.prompt.md", prompt);
+    const changed = write(".github/prompts/work.prompt.md", `${prompt}Mine\n`);
+    write(".pi/prompts/plan.md", "<!-- oma:generated -->\n# Plan\n");
+
+    await uninstall({ yes: true });
+
+    expect(fs.existsSync(generated)).toBe(false);
+    expect(fs.readFileSync(changed, "utf-8")).toBe(`${prompt}Mine\n`);
+    expect(fs.existsSync(path.join(root, ".pi", "prompts"))).toBe(false);
   });
 });
 

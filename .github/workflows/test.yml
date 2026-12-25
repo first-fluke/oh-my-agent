@@ -141,7 +141,7 @@ jobs:
       #   - doctor executable lookup (';' PATH + PATHEXT: agentmemory.exe,
       #     oma.exe) and the doctor/profile suites' separator-agnostic fs mocks
       #   - AgentMemory bearer auth + project-alias isolation (junction alias)
-      #   - workflow / ZCode command links: junction removal and the
+      #   - links of workflows and old entries of oma: junction removal and the
       #     hardlink/copy fallback ownership ledger (fixtures seed hardlinks,
       #     so they cover the fallback even on a symlink-capable runner)
       #   - the end of Serena servers from older releases (Win32_Process scan
@@ -176,7 +176,7 @@ jobs:
           state/events.test __tests__/install-ps1.test.ts find-executable.test
           agentmemory-auth.test hook-wrapper-check.test doctor/doctor.test
           doctor/profile.test agentmemory-isolation.test
-          platform/workflow-symlinks.test platform/zcode-workflow-commands.test
+          platform/workflow-symlinks.test platform/old-host-entries.test
           platform/workflow-dependencies.test
           platform/serena-retirement.test io/self-update.test
           io/backup.test utils/safe-write.test io/owned-process.test

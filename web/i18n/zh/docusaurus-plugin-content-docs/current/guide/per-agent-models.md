@@ -490,7 +490,7 @@ opencode models opencode-go                            # list everything your pl
 
 ## 通过 Kimi Code CLI 调度 {#dispatching-through-kimi-code-cli}
 
-[Kimi Code CLI](https://www.kimi.com/code) 只从全局配置（`~/.kimi-code/config.toml`、`KIMI_CODE_HOME`）读取**钩子**，因此 `oma install` 和 `oma link` 会在明确同意后，将 Kimi 钩子链及其技能符号链接写入 HOME（类似 Antigravity）。Kimi 也会直接扫描 OMA 的 SSOT `.agents/skills/`，因此技能在整个项目中都能解析。**MCP** 不需要写入 HOME，且作用域为项目；它会按模式写入项目的 `<cwd>/.kimi-code/mcp.json`，或全局的 `~/.kimi-code/mcp.json`。
+[Kimi Code CLI](https://www.kimi.com/code) 只从全局配置（`~/.kimi-code/config.toml`、`KIMI_CODE_HOME`）读取**钩子**，因此选择 Kimi 时，`oma install` 和 `oma link` 会将 Kimi 钩子链写入 HOME。OMA 的 SSOT `.agents/skills/` 中的技能和工作流由 Kimi 自己读取。**MCP** 不需要写入 HOME，且作用域为项目；它会按模式写入项目的 `<cwd>/.kimi-code/mcp.json`，或全局的 `~/.kimi-code/mcp.json`。
 
 ### 显式调度 {#explicit-dispatch-1}
 

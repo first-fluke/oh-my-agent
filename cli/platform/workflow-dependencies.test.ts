@@ -23,9 +23,6 @@ import {
 import {
   createVendorWorkflowSymlinks,
   getInstalledWorkflowNames,
-  installCopilotWorkflowPrompts,
-  installPiPromptTemplates,
-  installZcodeWorkflowCommands,
 } from "./skills-installer/workflow-links.js";
 
 const repository = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -109,7 +106,7 @@ describe("workflow selective-install requirements", () => {
       inspectWorkflowAvailability(f.root, "unslop").missingRequired,
     ).toEqual(["oma-unslop"]);
     expect(
-      createVendorWorkflowSymlinks(f.root, ["claude", "codex"], ["unslop"])
+      createVendorWorkflowSymlinks(f.root, ["claude", "kiro"], ["unslop"])
         .created,
     ).toEqual([]);
 
@@ -121,11 +118,11 @@ describe("workflow selective-install requirements", () => {
     expect(
       createVendorWorkflowSymlinks(
         f.root,
-        ["claude", "codex"],
+        ["claude", "kiro"],
         ["unslop"],
       ).created.map(toPosixPath),
-    ).toEqual([".claude/skills/unslop", ".codex/skills/unslop"]);
-    for (const vendor of ["claude", "codex"]) {
+    ).toEqual([".claude/skills/unslop", ".kiro/skills/unslop"]);
+    for (const vendor of ["claude", "kiro"]) {
       expect(
         readFileSync(join(f.root, `.${vendor}/skills/unslop/SKILL.md`), "utf8"),
       ).toBe(readFileSync(join(repository, source), "utf8"));
@@ -199,16 +196,16 @@ describe("workflow selective-install requirements", () => {
   it("removes stale owned workflow links on reinstall and restores them after repair", () => {
     const f = fixture();
     f.skill("oma-qa");
-    createVendorWorkflowSymlinks(f.root, ["claude", "codex"], ["custom"]);
+    createVendorWorkflowSymlinks(f.root, ["claude", "kiro"], ["custom"]);
     rmSync(join(f.root, ".agents/skills/oma-qa/SKILL.md"));
-    createVendorWorkflowSymlinks(f.root, ["claude", "codex"], ["custom"]);
-    for (const vendor of ["claude", "codex"])
+    createVendorWorkflowSymlinks(f.root, ["claude", "kiro"], ["custom"]);
+    for (const vendor of ["claude", "kiro"])
       expect(
         existsSync(join(f.root, `.${vendor}/skills/custom/SKILL.md`)),
       ).toBe(false);
     f.skill("oma-qa");
     expect(
-      createVendorWorkflowSymlinks(f.root, ["claude", "codex"], ["custom"])
+      createVendorWorkflowSymlinks(f.root, ["claude", "kiro"], ["custom"])
         .created,
     ).toHaveLength(2);
   });
@@ -218,38 +215,15 @@ describe("workflow selective-install requirements", () => {
     f.skill("oma-qa");
     createVendorWorkflowSymlinks(f.root, ["claude"], ["custom"]);
     f.write(".claude/skills/custom/notes.txt", "User notes");
-    f.write(".codex/skills/custom/SKILL.md", "User-owned skill");
+    f.write(".kiro/skills/custom/SKILL.md", "User-owned skill");
     rmSync(join(f.root, ".agents/skills/oma-qa/SKILL.md"));
-    createVendorWorkflowSymlinks(f.root, ["claude", "codex"], ["custom"]);
+    createVendorWorkflowSymlinks(f.root, ["claude", "kiro"], ["custom"]);
     expect(
       readFileSync(join(f.root, ".claude/skills/custom/notes.txt"), "utf8"),
     ).toBe("User notes");
     expect(
-      readFileSync(join(f.root, ".codex/skills/custom/SKILL.md"), "utf8"),
+      readFileSync(join(f.root, ".kiro/skills/custom/SKILL.md"), "utf8"),
     ).toBe("User-owned skill");
-  });
-
-  it("prunes stale ZCode and Copilot exposure using the definition root's requirements", () => {
-    const f = fixture();
-    const target = fixture().root;
-    f.skill("oma-qa");
-    installZcodeWorkflowCommands(f.root, target);
-    installCopilotWorkflowPrompts(f.root, target);
-    installPiPromptTemplates(f.root, target);
-    expect(existsSync(join(target, ".zcode/commands/custom.md"))).toBe(true);
-    expect(existsSync(join(target, ".github/prompts/custom.prompt.md"))).toBe(
-      true,
-    );
-    expect(existsSync(join(target, ".pi/prompts/custom.md"))).toBe(true);
-    rmSync(join(f.root, ".agents/skills/oma-qa/SKILL.md"));
-    installZcodeWorkflowCommands(f.root, target);
-    installCopilotWorkflowPrompts(f.root, target);
-    installPiPromptTemplates(f.root, target);
-    expect(existsSync(join(target, ".zcode/commands/custom.md"))).toBe(false);
-    expect(existsSync(join(target, ".github/prompts/custom.prompt.md"))).toBe(
-      false,
-    );
-    expect(existsSync(join(target, ".pi/prompts/custom.md"))).toBe(false);
   });
 
   it("keeps custom workflows without dependency metadata backward compatible", () => {
@@ -324,22 +298,25 @@ describe("workflow selective-install requirements", () => {
     skip: !canCreateFileSymlink(),
   }, () => {
     const f = fixture();
-    f.write(".agents/skills/custom/SKILL.md", "<!-- oma:generated -->\n");
+    f.write(
+      ".agents/skills/custom/SKILL.md",
+      "---\nname: custom\ndescription: Workflow: custom\n---\n<!-- oma:generated -->\n\nRead and follow `.agents/workflows/custom.md` step by step.\n",
+    );
     mkdirSync(join(f.root, ".claude/skills"), { recursive: true });
     symlinkSync(
       join(f.root, ".agents/skills/custom"),
       join(f.root, ".claude/skills/custom"),
     );
     f.write("private/SKILL.md", "Private skill\n");
-    mkdirSync(join(f.root, ".codex/skills/custom"), { recursive: true });
+    mkdirSync(join(f.root, ".kiro/skills/custom"), { recursive: true });
     symlinkSync(
       join(f.root, "private/SKILL.md"),
-      join(f.root, ".codex/skills/custom/SKILL.md"),
+      join(f.root, ".kiro/skills/custom/SKILL.md"),
     );
-    createVendorWorkflowSymlinks(f.root, ["claude", "codex"], ["custom"]);
+    createVendorWorkflowSymlinks(f.root, ["claude", "kiro"], ["custom"]);
     expect(existsSync(join(f.root, ".claude/skills/custom"))).toBe(false);
     expect(
-      readFileSync(join(f.root, ".codex/skills/custom/SKILL.md"), "utf8"),
+      readFileSync(join(f.root, ".kiro/skills/custom/SKILL.md"), "utf8"),
     ).toBe("Private skill\n");
   });
 });

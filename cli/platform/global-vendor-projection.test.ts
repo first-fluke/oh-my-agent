@@ -32,10 +32,6 @@ import {
   generateClaudeRules,
   mergeRulesIndexForVendor,
 } from "./rules.js";
-import {
-  installPiPromptTemplates,
-  installZcodeWorkflowCommands,
-} from "./skills-installer/workflow-links.js";
 
 // Generated commands/text join with "/"; compare separator-agnostically.
 const slash = (path: string): string => path.replace(/\\/g, "/");
@@ -115,18 +111,10 @@ describe("global definitions and native vendor projections", () => {
     expect(existsSync(join(oma, ".codex"))).toBe(false);
   });
 
-  it("projects pi, opencode and workflow commands into their native global locations", () => {
-    const workflows = join(oma, ".agents", "workflows");
-    mkdirSync(workflows);
-    writeFileSync(
-      join(workflows, "debug.md"),
-      "---\ndescription: Debug\n---\n# Debug\n",
-    );
+  it("projects the bridges of pi and opencode into their native global locations", () => {
     installPiExtension(oma, home);
-    installPiPromptTemplates(oma, home);
     installOpencodePlugin(oma, home);
     registerOpencodePlugin(home);
-    installZcodeWorkflowCommands(oma, home);
     for (const bridge of [
       join(home, ".pi", "agent", "extensions", "oma", "index.ts"),
       join(home, ".config", "opencode", "plugins", "oma", "oma.ts"),
@@ -136,25 +124,13 @@ describe("global definitions and native vendor projections", () => {
       );
     }
     expect(
-      readFileSync(join(home, ".pi", "agent", "prompts", "debug.md"), "utf8"),
-    ).toContain(join(workflows, "debug.md"));
-    expect(
       existsSync(join(home, ".config", "opencode", "opencode.jsonc")),
     ).toBe(true);
-    expect(
-      readFileSync(join(home, ".zcode", "commands", "debug.md"), "utf8"),
-    ).toContain("# Debug");
     expect(existsSync(join(oma, ".pi"))).toBe(false);
     expect(existsSync(join(oma, ".config"))).toBe(false);
   });
 
   it("follows the variables of pi, OpenCode, Kilo and Kiro to other folders", () => {
-    const workflows = join(oma, ".agents", "workflows");
-    mkdirSync(workflows);
-    writeFileSync(
-      join(workflows, "debug.md"),
-      "---\ndescription: Debug\n---\n# Debug\n",
-    );
     cpSync(
       join(repository, ".agents", "agents"),
       join(oma, ".agents", "agents"),
@@ -166,7 +142,6 @@ describe("global definitions and native vendor projections", () => {
     vi.stubEnv("KIRO_HOME", join(other, "kiro"));
 
     installPiExtension(oma, home);
-    installPiPromptTemplates(oma, home);
     for (const host of ["opencode", "kilo"] as const) {
       installOpencodePlugin(oma, home, host);
       registerOpencodePlugin(home, host);
@@ -177,7 +152,6 @@ describe("global definitions and native vendor projections", () => {
 
     const files = [
       "pi/extensions/oma/index.ts",
-      "pi/prompts/debug.md",
       "config/opencode/opencode.jsonc",
       "config/opencode/plugins/oma/oma.ts",
       "config/opencode/agents/backend-engineer.md",

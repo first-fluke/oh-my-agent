@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join, normalize } from "node:path";
 import pc from "picocolors";
+import { isWorkflowFolder } from "../../.agents/hooks/core/fs-utils.js";
 import { SKILLS } from "../constants/index.js";
 import { getCoordinationStorePath } from "../io/memory.js";
 
@@ -151,7 +152,8 @@ export function buildGraph(
     Custom: tryDir(skillsBase).filter(
       (name) =>
         !Object.values(SKILL_CATS).flat().includes(name) &&
-        existsSync(join(skillsBase, name, "SKILL.md")),
+        existsSync(join(skillsBase, name, "SKILL.md")) &&
+        !isWorkflowFolder(skillsBase, name),
     ),
   };
   for (const [cat, names] of Object.entries(categories)) {

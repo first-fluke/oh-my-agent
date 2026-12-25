@@ -60,11 +60,13 @@ Si vous sélectionnez un preset qui inclut la compétence backend, l'installateu
 - **Rust** : Axum/Actix-web
 - **Other / Auto-detect** : configurez-le ensuite avec `/stack-set`
 
-### 6. Configurer les liens symboliques des IDE
+### 6. Configurer vos outils
 
 L'installateur demande **CLI tools to configure (deselect all to skip):** et propose Claude Code, Codex, Command Code, GitHub Copilot, Cursor, Grok, Kiro CLI, OpenCode, pi (Earendil), Antigravity CLI (agy), Hermes Agent, Kimi Code CLI, Qwen Code et ZCode. Antigravity CLI, Hermes Agent et Kimi Code CLI ne sont pas proposés sous Windows ni lorsque `CI` est défini.
 
-Pour chaque outil sélectionné, il crée les liens symboliques des compétences (par exemple `.claude/skills/` pour Claude Code) et génère les fichiers d'agent natifs, hooks, réglages et fichiers d'intégration du fournisseur. pi et OpenCode sont des chemins d'extension. Lorsque vous sélectionnez **ZCode**, les workflows deviennent des commandes slash via les liens `.zcode/commands/*.md` (workflows uniquement — aucun fichier d'agent ni hook).
+Pour chaque outil sélectionné, il génère les fichiers d'agent natifs, hooks, réglages et fichiers d'intégration du fournisseur. pi et OpenCode sont des chemins d'extension. **ZCode** ne reçoit que des serveurs MCP.
+
+La plupart des outils lisent eux-mêmes les compétences et les workflows de `.agents/skills/`. Claude Code, Hermes Agent et Kiro CLI reçoivent des liens symboliques dans un dossier qui leur est propre, par exemple `.claude/skills/`.
 
 ### 7. Configuration git globale recommandée
 
@@ -261,6 +263,9 @@ your-project/
       oma-backend/                  # Backend skill
       oma-qa/                       # QA skill
       ...
+      work/                         # One folder per workflow
+        SKILL.md                    # -> .agents/workflows/work.md
+      ...
     workflows/                      # Workflow definitions
       work.md
       ultrawork.md
@@ -281,11 +286,8 @@ your-project/
   .claude/                          # Claude Code — skill symlinks + generated files
     skills/                         # -> .agents/skills/* and .agents/workflows/*
     agents/                         # generated from .agents/agents/*
-  .github/                          # GitHub Copilot — skill symlinks + prompt wrappers
-    skills/                         # -> .agents/skills/*
-    prompts/                        # generated *.prompt.md -> .agents/workflows/*
-  .zcode/                           # ZCode — workflow commands only (optional)
-    commands/                       # -> .agents/workflows/*
+  .codex/                           # Codex — generated files; it reads .agents/skills/ itself
+    agents/                         # generated from .agents/agents/*
 ```
 
 ### Pourquoi des liens symboliques ?
@@ -323,7 +325,7 @@ rm -rf .agents/
 
 # Remove IDE symlinks
 rm -rf .claude/skills/ .claude/agents/
-rm -rf .github/skills/  # if created
+rm -rf .kiro/skills/  # if created
 ```
 
 Vous pouvez aussi simplement revenir en arrière avec git :
@@ -383,11 +385,16 @@ Codex protège ses hooks derrière une étape de confiance unique : `.codex/hook
 
 ### 9. Liens symboliques de la CLI
 
-`createVendorSymlinks()` et `createVendorWorkflowSymlinks()` créent des liens symboliques depuis les répertoires propres aux IDE vers la SSOT :
+`linkSharedWorkflows()` place chaque workflow à côté des compétences, pour les outils qui lisent `.agents/skills/` :
+
+- `.agents/skills/{workflow}/SKILL.md` -> `../../workflows/{workflow}.md`
+
+`createVendorSymlinks()` et `createVendorWorkflowSymlinks()` créent des liens symboliques pour les outils qui ne lisent que leur propre dossier (`.claude/skills/`, `.kiro/skills/`, `~/.hermes/skills/oma/`) :
 
 - `.claude/skills/{skill}` -> `../../.agents/skills/{skill}`
 - `.claude/skills/{workflow}/SKILL.md` -> `../../../.agents/workflows/{workflow}.md`
-- `.github/skills/{skill}` -> `../../.agents/skills/{skill}` (si Copilot est sélectionné)
+
+Les entrées qu'OMA a créées dans le dossier de tout autre outil sont supprimées. Vos propres fichiers y restent.
 
 Les fichiers d'agents natifs sont générés à partir de `.agents/agents/` par `oma link`, `oma install` ou `oma update`, plutôt que d'être directement liés.
 

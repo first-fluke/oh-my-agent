@@ -335,7 +335,7 @@ Een schone werkmap verbergt de ontdekking van projectlokale skills, maar de runt
 |---|---|
 | `enforced` | Beschermde Claude met een geldige doel-ID en zonder HOME-kopie. |
 | `best-effort` | Een runtime zonder beschermd tekstprofiel, een ongeldige doel-ID of een HOME-kopie van Claude; de isolatie is niet geverifieerd. |
-| `unavailable` | HOME-gebaseerde vendor (bijvoorbeeld **antigravity**, die `~/.gemini/antigravity-cli/skills` leest); een schone CWD kan die niet verbergen. Er wordt een waarschuwing geprint en het resultaat krijgt lage betrouwbaarheid. |
+| `unavailable` | **hermes**, dat zijn skills in HOME leest (`~/.hermes/skills/oma`); een schone CWD kan die niet verbergen. Er wordt een waarschuwing geprint en het resultaat krijgt lage betrouwbaarheid. |
 | n/a | mock-modus — geen live dispatch. |
 
 Andere runtimeprofielen blijven beschikbaar voor exploratieve evaluatie. De eval-vendor volgt de agentrol `eval`. Codex draait als `codex exec` in zijn alleen-lezen sandbox met je eigen login, model en provider. Het laadt nog steeds instructies en skills uit HOME, dus de status is `best-effort`.

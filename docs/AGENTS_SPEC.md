@@ -27,6 +27,8 @@ It is not a formal external standard. It is the interoperability contract used b
 │   ├── <skill-name>/
 │   │   ├── SKILL.md
 │   │   └── resources/
+│   ├── <workflow-name>/
+│   │   └── SKILL.md        (link to ../../workflows/<workflow-name>.md)
 │   └── _version.json
 ├── workflows/
 ├── config/
@@ -43,6 +45,8 @@ Each skill lives at:
 ```text
 .agents/skills/<skill-name>/SKILL.md
 ```
+
+A folder whose `SKILL.md` links to `.agents/workflows/` is no skill. It shows a workflow to the runtimes, which list it beside the skills.
 
 ### Required file
 
@@ -150,12 +154,10 @@ See [web/docs/guide/per-agent-models.md](../web/docs/guide/per-agent-models.md) 
 
 Compatibility directories are projections, not separate sources of truth:
 
-- `.claude/skills/` (domain skill symlinks plus workflow `SKILL.md` symlinks into `.agents/workflows/`)
-- `.codex/agents/` (generated from `.agents/agents/`)
-- `.cursor/skills/`
-- `.github/skills/`
+- `.claude/skills/`, `.kiro/skills/`, `~/.hermes/skills/oma/` (links to the skills and workflows)
+- `.codex/agents/` and the other agent folders (generated from `.agents/agents/`)
 
-Where supported, these should point back to `.agents/` via symlinks or equivalent generated views. Every vendor that gets skill symlinks also gets each workflow as a slash-command skill: `<vendor skills dir>/<workflow>/SKILL.md` is a symlink to `.agents/workflows/<workflow>.md`, so the workflow file is its own skill manifest and no wrapper or copy is generated (`cli/platform/skills-installer/workflow-links.ts`).
+Most runtimes read `.agents/skills/` themselves and get no skills in a folder of their own. A workflow is shown through a link, `<skills dir>/<workflow>/SKILL.md`, to `.agents/workflows/<workflow>.md`, so the workflow file is its own skill manifest and no wrapper is generated (`cli/platform/skills-installer/workflow-links.ts`).
 
 ### Claude Code Native Adapter
 

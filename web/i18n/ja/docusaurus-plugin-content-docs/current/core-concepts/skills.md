@@ -192,7 +192,7 @@ flowchart TD
 
 スキルがコンテキストに入る経路は 3 つあります。どの経路も、それ単独ではワークフローを開始せず、委任を承認することもありません。
 
-1. **ホストのネイティブ検出。** スキルをサポートするランタイムはインストール済みのスキルを一覧にし、モデルは依頼された成果に合う SKILL.md を読みます。ほとんどのランタイムは各スキルの `name` と `description` を表示します。Codex CLI（0.176.0 以降）は既定で description を省きます。OMA は、自分が設定する Codex の構成（プロジェクトの `.codex/config.toml`、グローバルインストールではユーザーの構成）でこれを無効にします（`[features]` の `omit_skill_descriptions = false`）。自分で指定した値はそのまま残ります。
+1. **ホストのネイティブ検出。** スキルをサポートするランタイムはインストール済みのスキルを一覧にし、モデルは依頼された成果に合う SKILL.md を読みます。ほとんどのランタイムは `.agents/skills/`（グローバルインストールでは `~/.agents/skills/`）でスキルを見つけます。Claude Code、Hermes、Kiro は、それぞれのフォルダーにあるリンクから見つけます。ほとんどのランタイムは各スキルの `name` と `description` を表示します。Codex CLI（0.176.0 以降）は既定で description を省きます。OMA は、自分が設定する Codex の構成（プロジェクトの `.codex/config.toml`、グローバルインストールではユーザーの構成）でこれを無効にします（`[features]` の `omit_skill_descriptions = false`）。自分で指定した値はそのまま残ります。
 2. **OMA のキーワードヒント。** OMA がプロンプトフックをインストールしている環境では、`skill-injector` がプロンプトを `.agents/hooks/core/triggers.json` の多言語キーワードと照合します。そして、最大 3 つの SKILL.md パスを挙げた助言の `[OMA SKILLS DETECTED: ...]` ノートを追加します。「Build a login form with Tailwind CSS」の場合、キーワード `login form`、`with tailwind`、`css` が一致するので、ノートは `oma-frontend` を提案します。
 3. **明示的な呼び出し。** `/plan`、`/review`、`/debug` などのスラッシュワークフロー、またはプロンプトでスキル名を指定する方法です。
 

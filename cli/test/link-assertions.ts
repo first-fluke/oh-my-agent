@@ -8,7 +8,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
-import { isSameFile } from "../platform/skills-installer/workflow-link-ledger.js";
+import { isSameFile } from "../../.agents/hooks/core/fs-utils.js";
 
 /**
  * The file `linkPath` refers to, whatever mechanism `createLink` used, so a test

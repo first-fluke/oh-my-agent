@@ -34,9 +34,6 @@ export {
 export {
   createVendorWorkflowSymlinks,
   getInstalledWorkflowNames,
-  installCopilotWorkflowPrompts,
-  installPiPromptTemplates,
-  installZcodeWorkflowCommands,
 } from "./skills-installer/workflow-links.js";
 
 export function getAllSkills(): SkillInfo[] {

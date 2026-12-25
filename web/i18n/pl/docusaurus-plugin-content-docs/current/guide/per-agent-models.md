@@ -500,7 +500,7 @@ opencode models opencode-go                            # list everything your pl
 
 ## Dispatch przez Kimi Code CLI
 
-[Kimi Code CLI](https://www.kimi.com/code) odczytuje **hooki** tylko z konfiguracji globalnej (`~/.kimi-code/config.toml`, `KIMI_CODE_HOME`), dlatego `oma install`/`oma link` zapisują łańcuch hooków Kimi i dowiązania umiejętności w HOME za jawną zgodą (podobnie jak Antigravity). Kimi skanuje też bezpośrednio SSOT OMA `.agents/skills/`, więc umiejętności są rozstrzygane w całym projekcie niezależnie od tego. **MCP** nie wymaga zapisu w HOME i działa w zakresie projektu — jest zapisywany z uwzględnieniem trybu w `<cwd>/.kimi-code/mcp.json` (projekt) albo `~/.kimi-code/mcp.json` (globalnie).
+[Kimi Code CLI](https://www.kimi.com/code) odczytuje **hooki** tylko z konfiguracji globalnej (`~/.kimi-code/config.toml`, `KIMI_CODE_HOME`), dlatego `oma install`/`oma link` zapisują łańcuch hooków Kimi w HOME, gdy Kimi jest wybrane. Umiejętności i workflowy w SSOT OMA `.agents/skills/` Kimi czyta samo. **MCP** nie wymaga zapisu w HOME i działa w zakresie projektu — jest zapisywany z uwzględnieniem trybu w `<cwd>/.kimi-code/mcp.json` (projekt) albo `~/.kimi-code/mcp.json` (globalnie).
 
 ### Jawny dispatch
 

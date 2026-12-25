@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import * as fs from "node:fs";
 import { join, resolve } from "node:path";
+import { isSameFile } from "../../../.agents/hooks/core/fs-utils.js";
 import { atomicWriteFileSync } from "../../utils/safe-write.js";
 import type { LinkMechanism } from "../fs-link.js";
 
@@ -18,6 +19,8 @@ import type { LinkMechanism } from "../fs-link.js";
  *     cannot create by accident; or
  *   - the ledger recorded it and its content is still byte-identical to what
  *     oma wrote (a user edit to a copy forfeits ownership).
+ * A copy that equals its workflow needs no record (`showsWorkflow`). This ledger
+ * finds the ones whose workflow has changed since, or is gone.
  * POSIX installs always get symlinks, so they never write this file.
  */
 export const WORKFLOW_LINK_LEDGER_PATH = ".agents/state/workflow-links.json";
@@ -35,17 +38,6 @@ function hashFile(path: string): string | undefined {
     return createHash("sha256").update(fs.readFileSync(path)).digest("hex");
   } catch {
     return undefined;
-  }
-}
-
-/** Same underlying file (hardlink). bigint: win32 file IDs exceed 2^53. */
-export function isSameFile(a: string, b: string): boolean {
-  try {
-    const left = fs.statSync(a, { bigint: true });
-    const right = fs.statSync(b, { bigint: true });
-    return left.dev === right.dev && left.ino === right.ino && left.ino !== 0n;
-  } catch {
-    return false;
   }
 }
 

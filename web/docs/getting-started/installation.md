@@ -35,7 +35,7 @@ The [agent installation guide](https://github.com/first-fluke/oh-my-agent/blob/m
 - **uv**: Python package manager (the bootstrap script offers to install it when missing)
 - **Code intelligence provider**: `oma-code` is the default provider. The installer fetches it with the compilers it starts; if that fails, it continues with a warning, and `oma code install` tries again. Gortex is also supported when selected in provider configuration. With Gortex selected, project-mode `oma install` and `oma update` register the project with the Gortex daemon (`gortex track`) when it is not tracked yet and add OMA's generated directories to that project's exclude list through the Gortex CLI; nothing is written into the project tree. Gortex itself must be installed separately.
 
-The installer groups integrations by capability. Hook vendors include Antigravity, Claude, Codex, CommandCode, Copilot, Cursor, Grok, Kimi, Kiro, and Qwen; OpenCode and pi use extension bridges; Hermes receives skill links; and ZCode receives workflow commands. You can select more than one vendor, but the first task only needs the host you plan to use.
+The installer groups integrations by capability. Hook vendors include Antigravity, Claude, Codex, CommandCode, Copilot, Cursor, Grok, Kimi, Kiro, and Qwen; OpenCode and pi use extension bridges; Hermes receives skill links; and ZCode receives MCP servers. You can select more than one vendor, but the first task only needs the host you plan to use.
 
 ---
 

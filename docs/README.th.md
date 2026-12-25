@@ -103,7 +103,7 @@ oma install --preset frontend --yes
 - ติดตั้ง **bun** (จำเป็น) พยายามติดตั้ง **uv** ซึ่งสกิลด้าน PDF สไลด์ และตลาดต้องใช้ แล้วดาวน์โหลด **`oma-code`** พร้อมคอมไพเลอร์ที่มันเรียกใช้ไปไว้ที่ `~/.oma/tools/` โดยตรวจสอบทุกไฟล์ที่ดาวน์โหลดด้วย SHA-256 และทำงานต่อพร้อมคำเตือนถ้าตัวใดไม่สำเร็จ
 - เลือก browser MCP **Aside** ไว้ล่วงหน้าในการตั้งค่าแบบโต้ตอบ และจะติดตั้งด้วย `curl -fsSL https://releases.aside.com/install.sh | bash` ก็ต่อเมื่อคุณยังเลือกไว้เท่านั้น ยกเลิกการเลือกได้ในขั้นตอน browser MCP หรือเปลี่ยนภายหลังด้วย `oma update mcp`
 - ใช้ **AgentMemory** สำหรับ semantic memory ซึ่งจะรัน `bun install -g @agentmemory/agentmemory` และลงทะเบียนเป็น login service (launchd, systemd user unit หรือ Windows scheduled task) หากต้องการข้าม ให้เลือก provider เป็น `none` หรือตั้ง `OMA_NO_AGENTMEMORY=1`
-- ถามก่อนลิงก์ skill เข้าโฟลเดอร์ของ vendor ในโฮมไดเรกทอรี (Antigravity, Hermes, Kimi) ถ้าอยู่ใน `$HOME` โดยไม่มี `--global` จะขอให้ยืนยัน
+- ถามก่อนลิงก์ skill เข้าโฟลเดอร์ของ Hermes ในโฮมไดเรกทอรี ถ้าอยู่ใน `$HOME` โดยไม่มี `--global` จะขอให้ยืนยัน
 - เขียนไฟล์บางไฟล์นอกโปรเจกต์โดยไม่ถาม ได้แก่ `~/.claude.json` (ทำเครื่องหมายว่าโปรเจกต์เป็น workspace ของ Claude Code ที่เชื่อถือได้), `~/.cursor/cli-config.json` (ปิด commit attribution ของ Cursor), `~/.grok/config.toml` (telemetry) และ `~/.gemini/antigravity-cli/` (HUD) โดยแต่ละไฟล์จะเขียนเฉพาะเมื่อคุณเลือก vendor นั้น
 - เขียน **การ opt-out telemetry** ลงในการตั้งค่าของ vendor (Claude ใช้ `DISABLE_TELEMETRY=1` ซึ่งจะปิด Claude Code Remote Control ด้วย ส่วน Gemini, Qwen, Codex และ Grok จะปิดสถิติการใช้งาน) ตั้ง `telemetry: true` หากต้องการคงค่าเริ่มต้นของ vendor
 - ปิด **การบันทึก memory อัตโนมัติของ Qwen Code** โดยเพิ่ม `memory.enableManagedAutoMemory: false` เมื่อยังไม่มีการตั้งค่านั้น ค่าที่ระบุไว้ชัดเป็น `true` หรือ `false` และการตั้งค่า memory อื่นจะยังคงอยู่
@@ -211,7 +211,7 @@ oma install --preset frontend --yes
 | การสร้างแบบเดียวกัน แต่เพิ่มการรีวิวแบบแยกอิสระ | `/ultrawork` | 5 เฟสที่มี gate (PLAN, IMPL, VERIFY, REFINE, SHIP) พร้อมการรีวิวสูงสุด 10 รายการ เท่าที่การเปลี่ยนแปลงต้องใช้ ทุกการรีวิวรันในเซสชันผู้รีวิวใหม่ |
 | ทีมที่ทำงานตามเวลาที่ตั้งไว้ | `oma schedule create qa-reviewer "review open PRs" --every 2h` | log แบบ Markdown หนึ่งไฟล์ต่อการรันใน `~/.oma/schedule/runs/<id>/` |
 
-คำสั่ง slash เป็นตัวเริ่มเวิร์กโฟลว์ ส่วนคำขอธรรมดาไม่ได้เริ่มเวิร์กโฟลว์ แต่บน runtime ที่มี prompt hook คำขอนั้นยังได้รับคำแนะนำ skill อยู่ โดยคลังคำสำคัญหลายภาษาจะจับคู่กับ prompt แล้วชี้ให้เอเจนต์ของคุณใช้ skill ที่ตรงกัน ("run a security audit" จะดึง `oma-qa` เข้ามา) คำแนะนำนี้ไม่มีผลบังคับ และคำสำคัญที่อยู่ในบล็อกโค้ดจะถูกละเว้น
+คำสั่ง slash เป็นตัวเริ่มเวิร์กโฟลว์: ใช้ `/work` ใน runtime ส่วนใหญ่ และ `/skill:work` ใน Kimi Code กับ Pi ส่วน OpenCode ใช้ `@work` และ ZCode ใช้ `$work` สำหรับ Codex ให้ระบุชื่อเวิร์กโฟลว์ในข้อความของคุณ ([รายละเอียด](./SUPPORTED_AGENTS.md#skills-and-workflows)) คำขอธรรมดาไม่ได้เริ่มเวิร์กโฟลว์ แต่บน runtime ที่มี prompt hook คำขอนั้นยังได้รับคำแนะนำ skill อยู่ โดยคลังคำสำคัญหลายภาษาจะจับคู่กับ prompt แล้วชี้ให้เอเจนต์ของคุณใช้ skill ที่ตรงกัน ("run a security audit" จะดึง `oma-qa` เข้ามา) คำแนะนำนี้ไม่มีผลบังคับ และคำสำคัญที่อยู่ในบล็อกโค้ดจะถูกละเว้น
 
 `/oma-mode`, `/work` และ `/ultrawork` เป็นแบบ **persistent** เมื่อคุณเรียกด้วยชื่อ ไม่ว่าจะเป็นคำสั่ง slash หรือข้อความธรรมดา ("ultrawork: add rate limiting") จากนั้นเมื่อเอเจนต์พยายามหยุดก่อนเวลา มันจะถูกส่งกลับไปทำงานต่อ (สูงสุด 5 ครั้งหลังแต่ละข้อความของคุณ) จนกว่าคุณจะพูดว่า **"workflow done"** หรือแค่ "stop" มีเพียงเวิร์กโฟลว์เหล่านี้เท่านั้นที่ประโยคธรรมดาเริ่มได้ และต้องเรียกด้วยชื่อเท่านั้น
 
@@ -505,7 +505,7 @@ oma install --preset frontend --yes
 <td align="center">
 <a href="https://github.com/features/copilot"><img src="https://github.com/github.png?size=120" alt="GitHub Copilot" width="48" height="48" /></a><br/>
 <strong>GitHub Copilot</strong><br/>
-<sub>skills ผ่าน symlink</sub>
+<sub>เนทีฟ + อะแดปเตอร์</sub>
 </td>
 <td align="center">
 <a href="https://grok.x.ai"><img src="./assets/agents/grok.png" alt="Grok Build" width="48" height="48" /></a><br/>

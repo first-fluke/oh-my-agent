@@ -336,7 +336,7 @@ describe("real-host smoke control logic (fake CLI responses; no local host insta
         f.output,
         () => "",
       ),
-    ).toThrow(expect.objectContaining({ code: "ENOENT" }));
+    ).toThrow("Bootstrap did not install exactly the selected scope");
   });
 
   it.each(Object.keys(DOMAIN_PRESETS) as (keyof typeof DOMAIN_PRESETS)[])(
