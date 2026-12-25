@@ -4,7 +4,7 @@ use std::collections::BTreeSet;
 use std::rc::Rc;
 use std::time::Duration;
 
-use oma_code_core::{Context, Limits, Place, ProjectPath, SourceText};
+use oma_code_core::{Context, Language, Limits, Place, ProjectPath, SourceText, Word};
 use serde_json::{Map, Value};
 
 use crate::api::Talk;
@@ -184,9 +184,28 @@ impl<'q> Complete<'q> {
         all
     }
 
-    /// Does the name at a place mean what is declared at the other one? The search does not follow a module
-    /// that is passed on as an object, but the compiler knows what `<Menu.Items.Help />` is.
-    pub fn leads(&self, place: &Place, declared: &Place) -> bool {
+    /// All places with this name, also in comments and texts.
+    pub fn named(&self, name: &str) -> BTreeSet<Place> {
+        let word = Word::new(name, Language::TypeScript);
+        let files: BTreeSet<_> = self.inside.iter().flatten().collect();
+        let files = files
+            .into_iter()
+            .filter(|path| !self.context.is_ignored(path));
+        let places = files.flat_map(|path| {
+            let text = self.context.read(path).unwrap();
+            let places = word.places(text.as_str()).map(|begin| text.position(begin));
+            let places = places.map(|at| Place {
+                path: path.clone(),
+                at,
+            });
+            places.collect::<Vec<_>>()
+        });
+        places.collect()
+    }
+
+    /// Which of these places mean what is declared at the other one? The search does not follow a module that is
+    /// passed on as an object, but the compiler knows what `<Menu.Items.Help />` is.
+    pub fn meaning(&self, declared: &Place, places: &BTreeSet<Place>) -> BTreeSet<Place> {
         let meant = |checker: Checker, Place { path, at }: &Place| {
             let text = self.context.read(path).unwrap();
             let begin = text.to_utf16(text.offset(*at).unwrap());
@@ -200,18 +219,24 @@ impl<'q> Complete<'q> {
             let read = expected(checker, &file, file.tree.around(begin))?;
             Ok([declarations(symbol), read.unwrap_or_default()].concat())
         };
-        let mut projects = self.compiler.programs().iter().zip(&self.inside);
-        projects.any(|(program, files)| {
+        let projects = self.compiler.programs().iter().zip(&self.inside);
+        let mut found = BTreeSet::new();
+        for (program, files) in projects.filter(|(_, files)| files.contains(&declared.path)) {
             let checker = Checker::new(&self.compiler, program);
-            let both = [place, declared];
-            if !both.iter().all(|place| files.contains(&place.path)) {
-                return false;
+            let there = places.iter().filter(|place| files.contains(&place.path));
+            let there: Vec<_> = there.collect();
+            let ask = |places: &[&Place]| {
+                let said = self.compiler.decide(places, |place| meant(checker, place));
+                said.unwrap().into_iter().map(Result::unwrap)
+            };
+            let own: Vec<_> = ask(&[declared]).flatten().collect();
+            for (place, said) in there.iter().zip(ask(&there)) {
+                if said.iter().any(|one| own.contains(one)) {
+                    found.insert((*place).clone());
+                }
             }
-            let found = self.compiler.decide(&both, |place| meant(checker, place));
-            let found = found.unwrap().into_iter().map(Result::unwrap);
-            let found: Vec<_> = found.collect();
-            found[0].iter().any(|one| found[1].contains(one))
-        })
+        }
+        found
     }
 
     fn search(&self, checker: Checker, path: &ProjectPath, begin: u32) -> Reply<Uses> {

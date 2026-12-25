@@ -107,16 +107,18 @@ fn references_to_random_declarations() {
                 continue;
             }
         };
+        // The compiler's own search does not follow everything. So the compiler says what each place with the name means.
+        let places = &complete.named(&symbol.own_name) | have;
+        let mut uses = &truth.uses | &complete.meaning(&symbol.place, &places);
+        uses.remove(&symbol.place);
         let is_open = |place: &&Place| is_named(open, &(place.path.clone(), place.at.line()));
-        let lost = truth.uses.difference(have);
+        let lost = uses.difference(have);
+        let lost = lost.filter(|place| !truth.related.contains(place));
         let (open, lost): (Vec<_>, Vec<_>) = lost.partition(is_open);
-        all += truth.uses.len();
+        all += uses.len();
         named += open.len();
-        let more = have.difference(&truth.uses);
-        let more = more.filter(|place| {
-            let is_known = truth.related.contains(place) || complete.leads(place, &symbol.place);
-            !is_known && complete.has(&place.path)
-        });
+        let more = have.difference(&uses);
+        let more = more.filter(|place| !truth.related.contains(place) && complete.has(&place.path));
         let lost = lost.into_iter().map(|place| ("not a word about", place));
         for (what, place) in lost.chain(more.map(|place| ("the judge does not have", place))) {
             let text = context.line(&place.path, place.at).unwrap_or_default();
