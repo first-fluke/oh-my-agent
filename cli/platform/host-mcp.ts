@@ -163,6 +163,8 @@ export function seedHostMcp(
       for (const [field, value] of Object.entries(seed.chrome))
         if (doc.get([...key, field]) === undefined)
           doc.set([...key, field], value);
+      if (Object.hasOwn(mine, "chrome-devtools"))
+        mine["chrome-devtools"] = hash(JSON.stringify(doc.get(key)));
       legacyDoc?.set(key, undefined);
     }
     if (legacy && legacyDoc) {

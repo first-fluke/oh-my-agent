@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { isVersionAtLeast } from "../../utils/claude-version.js";
 import { resolveProjectRoot } from "../../utils/fs-utils.js";
 import { loadProviders } from "../../utils/providers.js";
+import { prepareCommand } from "../../utils/windows-cmd.js";
 import { readingTools } from "../../vendors/descriptors.js";
 import { OMA_CODE_SERVER, omaCodeMcpEntry } from "../../vendors/oma-code.js";
 import { tryGit } from "../git.js";
@@ -337,14 +338,19 @@ function ask<T>(
   read: (printed: string) => T,
 ): T {
   try {
+    const prepared = prepareCommand(command, args, { cwd });
     return read(
-      execFileSync(command, args, {
+      execFileSync(prepared.command, prepared.args, {
         cwd,
         encoding: "utf-8",
         stdio: ["ignore", "pipe", "pipe"],
         timeout: 30_000,
         // One that ignores SIGTERM would keep OMA waiting without end.
         killSignal: "SIGKILL",
+        windowsHide: true,
+        ...(prepared.windowsVerbatimArguments
+          ? { windowsVerbatimArguments: true }
+          : {}),
       }),
     );
   } catch (error) {

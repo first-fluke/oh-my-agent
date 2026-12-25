@@ -24,6 +24,7 @@ import { IGNORED_DIRS } from "../../io/project-languages.js";
 import { sanitize, worktreeStatus } from "../../io/worktree.js";
 import { loadOmaConfig } from "../../utils/config.js";
 import { isRecord } from "../../utils/type-guards.js";
+import { prepareCommand } from "../../utils/windows-cmd.js";
 import {
   isRunFile,
   listed,
@@ -213,9 +214,15 @@ export function assertClear(project: Project, { steps }: MergePlan): void {
         file,
         path.posix.relative(inner.replaceAll("\\", "/"), file),
       ];
-      return !scope.some((prefix) =>
-        names.some((name) => name.startsWith(prefix)),
-      );
+      return !scope.some((rawPrefix) => {
+        const prefix = rawPrefix.replaceAll("\\", "/").replace(/^\.\//, "");
+        if (!prefix) return false;
+        return names.some((name) =>
+          prefix.endsWith("/")
+            ? name.startsWith(prefix)
+            : name === prefix || name.startsWith(`${prefix}/`),
+        );
+      });
     });
     if (tasks.every((task) => task.scope.length > 0) && outside.length > 0)
       problems.push(
@@ -361,12 +368,27 @@ function runChecks(project: Project, tasks: RunTask[]): CheckRow[] {
         known.taskIds.push(task.id);
         continue;
       }
-      // What a check prints goes to stderr, so that --json stays readable.
-      const { status } = spawnSync(command[0] as string, command.slice(1), {
-        cwd: path.resolve(project.root, cwd),
-        stdio: ["ignore", 2, 2],
-        shell: false,
-      });
+      const checkCwd = path.resolve(project.root, cwd);
+      let status: number | null;
+      try {
+        const prepared = prepareCommand(
+          command[0] as string,
+          command.slice(1),
+          { cwd: checkCwd },
+        );
+        // What a check prints goes to stderr, so that --json stays readable.
+        ({ status } = spawnSync(prepared.command, prepared.args, {
+          cwd: checkCwd,
+          stdio: ["ignore", 2, 2],
+          shell: false,
+          windowsHide: true,
+          ...(prepared.windowsVerbatimArguments
+            ? { windowsVerbatimArguments: true }
+            : {}),
+        }));
+      } catch {
+        status = null;
+      }
       rows.set(key, { id, taskIds: [task.id], command, cwd, exitCode: status });
     }
   return [...rows.values()];

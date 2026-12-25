@@ -4,6 +4,7 @@ import {
   readdirSync,
   readFileSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from "node:fs";
 import { homedir } from "node:os";
@@ -15,6 +16,15 @@ import { atomicWriteFileSync } from "../utils/safe-write.js";
 
 /** What OMA up to version 28 changed in the user's Serena, and its way back. */
 
+/** True when `filePath` exists and resolves to a regular file. */
+function isRegularFile(filePath: string): boolean {
+  try {
+    return statSync(filePath).isFile();
+  } catch {
+    return false;
+  }
+}
+
 /**
  * The interpreter behind a `serena.exe` on PATH. In a venv it sits next to it.
  * `uv tool install` copies only the launcher to its bin directory; the launcher
@@ -24,7 +34,7 @@ import { atomicWriteFileSync } from "../utils/safe-write.js";
 function windowsSerenaPython(launcher: string): string | undefined {
   const { APPDATA, UV_TOOL_DIR } = process.env;
   const adjacent = join(dirname(launcher), "python.exe");
-  if (existsSync(adjacent)) return adjacent;
+  if (isRegularFile(adjacent)) return adjacent;
   for (const tools of [
     UV_TOOL_DIR,
     APPDATA && join(APPDATA, "uv", "tools"),
@@ -35,12 +45,14 @@ function windowsSerenaPython(launcher: string): string | undefined {
     const [python, original] = ["python.exe", "serena.exe"].map((name) =>
       join(scripts, name),
     ) as [string, string];
-    if (
-      existsSync(python) &&
-      existsSync(original) &&
-      readFileSync(original).equals(readFileSync(launcher))
-    )
-      return python;
+    if (isRegularFile(python) && isRegularFile(original)) {
+      try {
+        if (readFileSync(original).equals(readFileSync(launcher)))
+          return python;
+      } catch {
+        // Unreadable launcher or tool binary; keep scanning.
+      }
+    }
   }
   return undefined;
 }
@@ -48,19 +60,25 @@ function windowsSerenaPython(launcher: string): string | undefined {
 /** Follow the actual Serena entrypoint, not the system Python's packages. */
 export function serenaPython(): string | undefined {
   for (const directory of (process.env.PATH ?? "").split(delimiter)) {
+    if (!directory) continue;
     const launcher = join(directory, "serena.exe");
-    if (process.platform === "win32" && existsSync(launcher))
+    if (process.platform === "win32" && isRegularFile(launcher))
       return windowsSerenaPython(launcher);
     const executable = join(directory, "serena");
-    if (!existsSync(executable)) continue;
-    const firstLine = readFileSync(executable, "utf8").split("\n")[0] ?? "";
+    let firstLine: string;
+    try {
+      if (!statSync(executable).isFile()) continue;
+      firstLine = readFileSync(executable, "utf8").split("\n")[0] ?? "";
+    } catch {
+      continue;
+    }
     const interpreter = firstLine.startsWith("#!")
       ? firstLine.slice(2).trim()
       : "";
     if (
       interpreter &&
       !interpreter.includes("/env ") &&
-      existsSync(interpreter)
+      isRegularFile(interpreter)
     ) {
       return interpreter;
     }
@@ -71,7 +89,7 @@ export function serenaPython(): string | undefined {
     ".local/share/uv/tools/serena-agent",
     process.platform === "win32" ? "Scripts/python.exe" : "bin/python3",
   );
-  return existsSync(candidate) ? candidate : undefined;
+  return isRegularFile(candidate) ? candidate : undefined;
 }
 
 /** What OMA added to the package, and the lines from before it had marks. */
