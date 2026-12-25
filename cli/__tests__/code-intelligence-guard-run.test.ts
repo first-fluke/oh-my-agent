@@ -87,6 +87,8 @@ describe("detectNativeSearchCommand — shell command classification", () => {
     ["cat a.txt | grep -r foo", "grep"],
     ["ls || rg foo", "rg"],
     ["rg --version && rg foo", "rg"],
+    // A shell runs what it reads.
+    ["bash <<'E'\ngrep -r foo .\nE", "grep"],
   ])("flags %s", (command, expected) => {
     expect(detectNativeSearchCommand(command)).toBe(expected);
   });
@@ -113,6 +115,8 @@ describe("detectNativeSearchCommand — shell command classification", () => {
     "bun run lint 2>&1 | rg -v -e warning",
     "rg --version",
     "fd --help",
+    // The block is input: its lines are no commands.
+    "cat > x <<'E'\ngrep -r foo .\nE",
   ])("passes %s", (command) => {
     expect(detectNativeSearchCommand(command)).toBeNull();
   });
@@ -494,6 +498,59 @@ describe("code-intelligence-guard run() — excluded search scope", () => {
     expect(
       await runTool("Grep", { pattern: "foo", path: "/external/packages" }),
     ).toBeNull();
+  });
+});
+
+describe("code-intelligence-guard run() — input blocks and redirections", () => {
+  beforeEach(() => {
+    writeConfig("providers:\n  code_intelligence: serena\n");
+    mkdirSync(join(projectDir, "src"), { recursive: true });
+    mkdirSync(join(externalDir, "d"), { recursive: true });
+  });
+
+  function shell(text: string): string {
+    return text.replaceAll("EXT", externalDir.split(sep).join("/"));
+  }
+
+  it.each([
+    // A block is input, so the search behind it stays an external search.
+    ["cat > EXT/s.py <<'PY'\nprint(1)\nPY\ngrep -rln \"x y\" EXT"],
+    ['cat > EXT/s.py <<PY\nprint(1)\nPY\ngrep -rln "x y" EXT'],
+    ['cat > EXT/s.py <<"PY"\nprint(1)\nPY\ngrep -rln "x y" EXT'],
+    ['cat > EXT/s.py <<-PY\nprint(1)\n\tPY\ngrep -rln "x y" EXT'],
+    // Two blocks in one command.
+    [
+      "cat > EXT/a <<'A'\nfirst\nA\ncat > EXT/b <<'B'\nsecond\nB\ngrep -rln \"x y\" EXT",
+    ],
+    // The block only writes a report whose lines look like a search.
+    ["cat > EXT/report.md <<'E'\ngrep -r foo src\nE"],
+    ["cat > EXT/report.md <<'E'\nrun grep -r foo src to see\nE"],
+    // A redirection in a part that is neither the search nor cd.
+    ['echo hi > EXT/log.txt; grep -rln "x y" EXT'],
+  ])("allows %j", async (text) => {
+    expect(await runShell(shell(text))).toBeNull();
+  });
+
+  it.each([
+    // A project search in front of the block, behind it, or behind a separator.
+    ["rg foo src; cat > EXT/s.py <<'PY'\nprint(1)\nPY"],
+    ["cat > EXT/s.py <<'PY'\nprint(1)\nPY\nrg foo src"],
+    ["cat > EXT/s.py <<'PY'\nprint(1)\nPY\necho hi && rg foo src"],
+    ["cat > EXT/s.py <<'PY'\nprint(1)\nPY\necho hi; rg foo src"],
+    ["cat > EXT/s.py <<'PY'\nprint(1)\nPY\necho hi | rg foo src"],
+    ["cat > x <<'E'\nprint(1)\nE\ncd src && rg foo"],
+    // A redirection in the part with the search, or with cd.
+    ['grep -rln "x y" EXT > EXT/out.txt'],
+    ["cd src > EXT/log && rg foo"],
+    // A shell runs what it reads.
+    ["bash <<'E'\nrg foo src\nE"],
+    ["sh <<'E'\ncd src\nrg foo\nE"],
+    // Everything else that makes the guard give up.
+    ["cat > EXT/s.py <<'PY'\nprint(1)\nPY\ngrep -rln \"x y\" $EXT"],
+    ["cat > EXT/s.py <<'PY'\nprint(1)\nPY\ngrep -rln \"x y\" `pwd`"],
+    ["cat > EXT/s.py <<'PY'\nprint(1)\nPY\npushd src && rg foo"],
+  ])("still refuses %j", async (text) => {
+    expect((await runShell(shell(text)))?.type).toBe("block");
   });
 });
 

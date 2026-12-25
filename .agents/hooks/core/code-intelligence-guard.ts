@@ -36,6 +36,7 @@ import {
 } from "./code-intelligence-scope.ts";
 import { isCodeIntelligenceUnavailable } from "./code-intelligence-unavailable.ts";
 import type { CodeIntelligenceProvider } from "./code-provider.ts";
+import { HEREDOC } from "./test-filter.ts";
 import type { HandlerCtx, HandlerResult, HookInput } from "./types.ts";
 
 // --- Tool classification ---
@@ -90,6 +91,50 @@ function commandSegments(
     segment: part[0],
     piped: /(?:^|[^|])\|&?\s*$/.test(command.slice(0, part.index)),
   }));
+}
+
+/** Programs that run what they read: a block they read is a list of commands. */
+const SHELL_READERS = new Set([
+  "sh",
+  "bash",
+  "zsh",
+  "dash",
+  "ash",
+  "ksh",
+  "ksh93",
+  "mksh",
+  "fish",
+]);
+
+/**
+ * True when a shell runs the block that opens at `opener`: its lines are
+ * commands, so the guard looks at them as it does today. Any other program
+ * reads its block as input.
+ */
+function shellReadsBlock(command: string, opener: number): boolean {
+  const before = command.slice(0, opener);
+  const head = commandSegments(before).at(-1)?.segment ?? "";
+  const lineEnd = command.indexOf("\n", opener);
+  const rest = command.slice(opener, lineEnd === -1 ? undefined : lineEnd);
+  return [head, ...commandSegments(rest).map((part) => part.segment)].some(
+    (part) => {
+      const [program = ""] = stripPrefixes(tokenize(part.trim()));
+      return SHELL_READERS.has(basename(program));
+    },
+  );
+}
+
+/** The command without the text of the blocks a program reads as input. */
+function withoutInputBlocks(command: string): string {
+  let kept = "";
+  let copied = 0;
+  for (const match of command.matchAll(HEREDOC)) {
+    const opener = match.index;
+    kept += command.slice(copied, opener);
+    kept += shellReadsBlock(command, opener) ? match[0] : (match[1] ?? "");
+    copied = opener + match[0].length;
+  }
+  return kept + command.slice(copied);
 }
 
 /**
@@ -178,7 +223,9 @@ function searchBinary(segment: string, piped: boolean): string | null {
  * Exported for tests.
  */
 export function detectNativeSearchCommand(command: string): string | null {
-  for (const { segment, piped } of commandSegments(command)) {
+  for (const { segment, piped } of commandSegments(
+    withoutInputBlocks(command),
+  )) {
     const bin = searchBinary(segment, piped);
     if (bin) return bin;
   }
@@ -228,7 +275,7 @@ function shellSearchRoots(
   command: string,
   sessionCwd: string,
 ): string[] | null {
-  const cleaned = command
+  const cleaned = withoutInputBlocks(command)
     .replace(DISCARD_REDIRECTION, "$1")
     // `$HOME` is the one expansion agents routinely use for external paths.
     // Forward slashes on win32: a backslash would trip the escape check below.
@@ -236,14 +283,18 @@ function shellSearchRoots(
       /\$\{?HOME\}?(?=\/|\s|$)/g,
       process.platform === "win32" ? homedir().replace(/\\/g, "/") : homedir(),
     );
-  // Do not guess expansions, other redirections or subshells.
-  if (/[$`<>\\()]/.test(cleaned)) return null;
+  // Do not guess expansions, escapes or subshells.
+  if (/[$`\\()]/.test(cleaned)) return null;
   const roots: string[] = [];
   // A literal `cd <dir>` moves the base later relative paths resolve from.
   let base = sessionCwd;
   for (const { segment, piped } of commandSegments(cleaned)) {
     const tokens = stripPrefixes(tokenize(segment.trim()));
     const bin = basename(tokens[0] ?? "");
+    const searches = searchBinary(segment, piped) !== null;
+    // A redirection in the part with the search or with `cd` hides what it
+    // reads. One anywhere else changes nothing the guard looks at.
+    if ((bin === "cd" || searches) && /[<>]/.test(segment)) return null;
     if (bin === "cd") {
       const target = tokens[1];
       if (tokens.length !== 2 || !target || searchPathRoot(target) !== target)
@@ -252,7 +303,7 @@ function shellSearchRoots(
       continue;
     }
     if (["pushd", "popd"].includes(bin)) return null;
-    if (!searchBinary(segment, piped)) continue;
+    if (!searches) continue;
     const words = searchWords(bin, tokens.slice(1));
     if (!words) return null;
     const before = roots.length;
