@@ -13,6 +13,7 @@ import { basename, join, relative, resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { linkedFile } from "../../test/link-assertions.js";
 import { createPersistentFixture } from "../../test/persistent-fixture.js";
+import { toPosixPath } from "../../utils/fs-utils.js";
 import { _resetInstallContext, setInstallContext } from "../install-context.js";
 import { recordManagedSkills } from "../managed-skill-ownership.js";
 import {
@@ -281,7 +282,7 @@ describe("createVendorSymlinks (real fs)", () => {
       ["oma-test", "oma-shared"],
     );
 
-    expect(result.removed.sort()).toEqual([
+    expect(result.removed.map(toPosixPath).sort()).toEqual([
       "~/.qwen/skills/oma-shared",
       "~/.qwen/skills/oma-test",
     ]);
@@ -320,7 +321,9 @@ describe("createVendorSymlinks (real fs)", () => {
     const result = createVendorSymlinks(root, ["kimi"], ["oma-test"]);
 
     expect(result.created).toEqual([]);
-    expect(result.removed).toEqual(["~/.kimi-code/skills/oma-test"]);
+    expect(result.removed.map(toPosixPath)).toEqual([
+      "~/.kimi-code/skills/oma-test",
+    ]);
     expect(() => lstatSync(legacyLink)).toThrow(
       expect.objectContaining({ code: "ENOENT" }),
     );

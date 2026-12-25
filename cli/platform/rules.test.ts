@@ -1,5 +1,6 @@
 import * as fs from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { toPosixPath } from "../utils/fs-utils.js";
 import {
   applyCursorRules,
   generateClaudeRules,
@@ -377,7 +378,7 @@ describe("mergeRulesIndexForVendor", () => {
 
   it("says which installed skill to open for which request", () => {
     (fs.existsSync as unknown as ReturnType<typeof vi.fn>).mockImplementation(
-      (p: string) => p.endsWith(".agents/skills"),
+      (p: string) => toPosixPath(p).endsWith(".agents/skills"),
     );
     (fs.readdirSync as unknown as ReturnType<typeof vi.fn>).mockReturnValue(
       ["_shared", "oma-scm", "oma-debug"].map((name) => ({
