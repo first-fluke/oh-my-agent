@@ -8,6 +8,7 @@
  * - isAvailable: process.platform === "darwin"
  */
 
+import * as os from "node:os";
 import * as path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -42,6 +43,7 @@ vi.mock("node:os", async (importOriginal) => {
   return {
     ...original,
     homedir: vi.fn(() => FAKE_HOME),
+    userInfo: vi.fn(() => ({ ...original.userInfo(), homedir: FAKE_HOME })),
   };
 });
 
@@ -84,6 +86,21 @@ describe("LaunchdAdapter", () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
+  });
+
+  it("changes nothing from a home that is not the account's", async () => {
+    const account = { homedir: "/the/account" } as never;
+    vi.mocked(os.userInfo)
+      .mockReturnValueOnce(account)
+      .mockReturnValueOnce(account);
+
+    await expect(adapter.upsert(sampleSpec)).rejects.toThrow(
+      "not the home folder",
+    );
+    await expect(adapter.remove(LABEL)).rejects.toThrow("not the home folder");
+    expect(mockFsFunctions.writeFileSync).not.toHaveBeenCalled();
+    expect(mockFsFunctions.unlinkSync).not.toHaveBeenCalled();
+    expect(mockExecFileSync).not.toHaveBeenCalled();
   });
 
   // ---------------------------------------------------------------------------

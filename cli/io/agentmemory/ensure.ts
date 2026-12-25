@@ -285,6 +285,17 @@ async function ensureConfiguredAgentMemory(
         ]),
       ].join(platform === "win32" ? ";" : ":"),
     });
+    if (service.skippedReason) {
+      return {
+        state: "degraded",
+        endpoint,
+        installed,
+        started: false,
+        reused: false,
+        reason: service.skippedReason,
+        warning: `${service.message}. OMA continues without it.`,
+      };
+    }
     if (!service.activated) {
       throw new Error(
         `AgentMemory service activation failed: ${service.commandError ?? service.message}. Run oma memory setup --install --start to retry.`,

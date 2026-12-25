@@ -12,6 +12,7 @@ import {
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { isDaemonGcWatcherRunning } from "../io/serena-daemon.js";
+import { foreignHomeReason } from "../utils/account-home.js";
 import { omaHome } from "../utils/oma-home.js";
 import { servicePathEnvironment } from "./agentmemory/service-files.js";
 import {
@@ -273,6 +274,7 @@ export function ensureSerenaDaemonGcService(
   const runner = options.runner ?? defaultRunner;
   const path = daemonGcServicePath(homeDir, platform);
   if (!path) return false;
+  if (!options.runner && foreignHomeReason(homeDir)) return false;
   const invocation = options.invocation ?? currentOmaInvocation();
   const files = serviceFiles(path, homeDir, platform, invocation);
   if (filesCurrent(files, platform) && serviceActive(platform, runner))
@@ -383,9 +385,13 @@ export function removeSerenaDaemonGcService(
   } = {},
 ): boolean {
   const platform = options.platform ?? process.platform;
-  const runner = options.runner ?? defaultRunner;
-  const path = daemonGcServicePath(options.homeDir ?? homedir(), platform);
+  const homeDir = options.homeDir ?? homedir();
+  const path = daemonGcServicePath(homeDir, platform);
   if (!path || !existsSync(path)) return false;
+  // The files of another home go; the job of this account keeps running.
+  const runner =
+    options.runner ??
+    (foreignHomeReason(homeDir) ? () => false : defaultRunner);
   if (platform === "darwin") {
     const uid = typeof process.getuid === "function" ? process.getuid() : 0;
     // First the file: when the timer's own job calls this, bootout ends it.

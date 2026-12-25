@@ -25,6 +25,7 @@ import { execFileSync } from "node:child_process";
 import { parseCommand, shellCommand } from "../command-line.js";
 import { persistentScheduleCommand } from "../invocation.js";
 import type { ScheduledJobSpec, SchedulerPort } from "../port.js";
+import { assertAccountHome } from "./account.js";
 
 // ---------------------------------------------------------------------------
 // Constants
@@ -182,6 +183,7 @@ export class CrontabAdapter implements SchedulerPort {
   }
 
   async upsert(spec: ScheduledJobSpec): Promise<void> {
+    assertAccountHome();
     const resolvedCommand = persistentScheduleCommand(spec.command);
     if (!resolvedCommand) return;
 
@@ -203,6 +205,7 @@ export class CrontabAdapter implements SchedulerPort {
   }
 
   async remove(label: string): Promise<void> {
+    assertAccountHome();
     const rawCrontab = readCrontab();
     const { before, block, after } = parseCrontab(rawCrontab);
 

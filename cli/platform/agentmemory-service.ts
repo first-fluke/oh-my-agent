@@ -7,6 +7,7 @@ import type {
   MemoryServiceResult,
   MemoryServiceUninstallOptions,
 } from "../types/memory.js";
+import { foreignHomeReason } from "../utils/account-home.js";
 import { stableExecutable } from "../utils/stable-node.js";
 import {
   AGENTMEMORY_SERVICE,
@@ -95,8 +96,10 @@ export function hideAgentMemoryTaskWindow(
   args: { homeDir?: string; run?: SchtasksRunner } = {},
 ): string | undefined {
   const run = args.run ?? runSchtasks;
-  const file = agentMemoryServicePath(args.homeDir ?? homedir(), "win32");
+  const homeDir = args.homeDir ?? homedir();
+  const file = agentMemoryServicePath(homeDir, "win32");
   if (!file || !existsSync(file)) return undefined;
+  if (!args.run && foreignHomeReason(homeDir)) return undefined;
   const before = readFileSync(file, "utf8");
   const [conhost, ...options] = WINDOWS_NO_CONSOLE;
   // The two commands earlier versions registered. The rest of the task stays:

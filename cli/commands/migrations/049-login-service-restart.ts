@@ -20,6 +20,7 @@ import {
 } from "../../platform/agentmemory/service-files.js";
 import { defaultServiceCommandRunner } from "../../platform/os-service.js";
 import type { MemoryServiceCommandRunner } from "../../types/memory.js";
+import { foreignHomeReason } from "../../utils/account-home.js";
 import type { Migration } from "./index.js";
 
 /** For each system: what marks a file of OMA, and the lines to replace. */
@@ -85,6 +86,7 @@ export function repairLoginService({
   const change = CHANGES[platform];
   const file = agentMemoryServicePath(homeDir, platform);
   if (!change || !file || !existsSync(file)) return [];
+  if (!run && foreignHomeReason(homeDir)) return [];
   const content = readFileSync(file, "utf8");
   if (!content.includes(change.mark) || !content.includes(change.before))
     return [];

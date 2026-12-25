@@ -31,6 +31,7 @@ import {
   serenaReaperServicePath,
 } from "../../platform/serena-reaper/service-files.js";
 import { installSerenaReaperService } from "../../platform/serena-reaper-service.js";
+import { foreignHomeReason } from "../../utils/account-home.js";
 import {
   isVersionedOmaEntry,
   type StableNodeOptions,
@@ -164,7 +165,10 @@ function repairWindowsTasks(homeDir: string): string[] {
 export function rewriteJobFiles(deps: JobFileRewriteDeps): string[] {
   const { homeDir, platform } = deps;
   const reload =
-    deps.reload ?? defaultReload(deps.uid ?? process.getuid?.() ?? 0);
+    deps.reload ??
+    (foreignHomeReason(homeDir)
+      ? () => {}
+      : defaultReload(deps.uid ?? process.getuid?.() ?? 0));
   const jobs: Array<{
     kind: "launchd" | "systemd";
     label: string;

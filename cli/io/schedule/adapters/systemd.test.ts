@@ -43,6 +43,7 @@ vi.mock("node:os", async (importOriginal) => {
   return {
     ...original,
     homedir: vi.fn(() => FAKE_HOME),
+    userInfo: vi.fn(() => ({ ...original.userInfo(), homedir: FAKE_HOME })),
   };
 });
 
