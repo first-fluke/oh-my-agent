@@ -26,140 +26,124 @@ defaults:
     shell: bash
 
 jobs:
-  # What is wrong in a file, the SDK of the project says, and it can be an older
-  # one. Its rules for files that options leave out are not those of today. Beta
-  # shows early what the next one changes.
-  versions:
-    name: Dart ${{ matrix.dart }}
-    if: ${{ inputs.what == 'diagnostics' }}
-    strategy:
-      fail-fast: false
-      matrix:
-        dart: [3.0.0, 3.4.0, 3.5.0, 3.6.0, 3.8.0, 3.9.0, 3.10.0, 3.11.0, 3.12.0, 3.13.0, beta]
+  build:
+    name: Build both programs
     runs-on: ubuntu-latest
-    timeout-minutes: 20
-    env:
-      TREE: ${{ github.workspace }}/.compare/tree
-      CARGO_INCREMENTAL: "0"
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
-
       - name: Install the pinned toolchain
         working-directory: crates
         run: rustup toolchain install
-
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: crates
           save-if: false
+      - run: |
+          mkdir programs
+          git fetch --quiet --depth 1 origin a2a07b195582c931f96a5c89a7c982ff0d35c35a
+          git worktree add --quiet ../main FETCH_HEAD
+          (cd crates && cargo build --release --locked -p oma-code && cp target/release/oma-code ../programs/new)
+          (cd ../main/crates && CARGO_TARGET_DIR="$GITHUB_WORKSPACE/crates/target" cargo build --release --locked -p oma-code)
+          cp crates/target/release/oma-code programs/main
+          curl -sSfL -o programs/before https://github.com/first-fluke/oh-my-agent/releases/download/oma-code-v0.2.2/oma-code-linux-x64
+          chmod +x programs/*
+          for one in programs/*; do echo "$one $($one --version) $(sha256sum < $one)"; done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: programs
+          path: programs
 
+  program:
+    name: The program with Dart ${{ matrix.dart }}
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        dart: [3.12.0, 3.13.7, 3.14.3, beta]
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v4
+        with:
+          name: programs
+          path: programs
       - uses: dart-lang/setup-dart@v1
         with:
           sdk: ${{ matrix.dart }}
+      - run: |
+          chmod +x programs/*
+          dart=$(readlink -f "$(command -v dart)")
+          "$dart" --version
+          cd trial
+          for seed in 1 2 3; do python3 random_program.py "$dart" ../programs/new $seed 540 > whole-$seed.txt 2>&1 & done
+          python3 random_program.py "$dart" ../programs/new 4 540 few > few.txt 2>&1 &
+          wait
+          for file in whole-*.txt few.txt; do echo "=== $file"; cut -c1-420 $file | tail -60; done
 
-      - name: Test
-        working-directory: crates
-        run: cargo test --locked --package oma-code-dart --lib diagnostics
-
-      # A version that is too old for a package goes on without its packages.
-      - name: Load the traps
-        if: ${{ !cancelled() }}
-        run: |
-          git init --quiet "$TREE"
-          cp -R crates/oma-code-dart/compare/traps/. "$TREE"
-          for folder in . settings; do (cd "$TREE/$folder" && dart pub get) || true; done
-          echo "OMA_CODE_DART=$(command -v dart)" >> "$GITHUB_ENV"
-          # The action stops at the archive that it has left there, unless it took the SDK from its cache.
-          rm -f "$RUNNER_TEMP"/dartsdk-*.zip
-
-      # The program that asks the analyzer needs a new version itself.
+  pairs:
+    name: Every change with Dart ${{ matrix.dart }} ${{ matrix.way }}
+    strategy:
+      fail-fast: false
+      matrix:
+        dart: [3.12.0, 3.13.7, 3.14.3, beta]
+        way: [fine, coarse]
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
       - uses: dart-lang/setup-dart@v1
-        if: ${{ !cancelled() }}
         with:
-          sdk: 3.14.3
+          sdk: ${{ matrix.dart }}
+      - run: |
+          sdk=$(dirname "$(dirname "$(readlink -f "$(command -v dart)")")")
+          cd trial
+          if [ ${{ matrix.way }} = coarse ]; then export TRIAL_OPTIONS=--no-with-fine-dependencies; fi
+          export PARTS=4
+          for part in 0 1 2 3; do PART=$part python3 pairs.py "$sdk" > pairs-$part.txt 2>&1 & done
+          wait
+          for file in pairs-*.txt; do echo "=== $file"; cut -c1-330 $file; done
 
-      - name: Ask the analyzer
-        if: ${{ !cancelled() }}
-        working-directory: crates/oma-code-dart/compare
-        run: |
-          dart pub get --enforce-lockfile
-          dart run bin/diagnostics.dart "${OMA_CODE_DART%/bin/dart}" "$RUNNER_TEMP/analyzer.jsonl" "$TREE"
-
-      - name: Compare
-        if: ${{ !cancelled() }}
-        working-directory: crates
-        run: cargo run --locked -p oma-code-dart --example compare -- diagnostics "$TREE" "$RUNNER_TEMP/analyzer.jsonl"
-
-  compare:
-    name: ${{ matrix.name }}
+  moments:
+    name: Moments of ${{ matrix.name }}
+    needs: build
     strategy:
       fail-fast: false
       matrix:
         include:
-          # Files in every form of the language, which are also a unit test.
-          - name: traps
-          - name: base
-            address: first-fluke/fullstack-starter
-            commit: 808226a6388caf4966dd3d5722c2e3852cb43092
-          - name: localsend
-            address: localsend/localsend
-            commit: c9c3e3fc01fbf96a835838b067a30f51787344bc
-          - name: bloc
-            address: felangel/bloc
-            commit: 57a02264a155b6146deffbce7c0f19a4d8b2bbb5
-          - name: shelf
-            address: dart-lang/shelf
-            commit: ec6c15dcad7bedbde00d6c356bded07608834bd6
           - name: flame
             address: flame-engine/flame
             commit: 2b87e60d8c012ebaa06b4fd1c8eced79eb5adbef
-          - name: http
-            address: dart-lang/http
-            commit: 3dff6d3baae03f091b9ca615fc281d12fd4efbfd
-          - name: dio
-            address: cfug/dio
-            commit: 4158b919231ecf4c4df305d5a07ced417385f2e0
+            folders: packages/flame examples
           - name: riverpod
             address: rrousselGit/riverpod
             commit: 5096fa38473a9d51a7bc62ece6955f5e8ce59294
+            folders: website packages/riverpod_lint_flutter_test
+          - name: localsend
+            address: localsend/localsend
+            commit: c9c3e3fc01fbf96a835838b067a30f51787344bc
+            folders: app
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
       TREE: ${{ github.workspace }}/.compare/tree
-      CARGO_INCREMENTAL: "0"
     steps:
       - uses: actions/checkout@v7
-
-      - name: Install the pinned toolchain
-        working-directory: crates
-        run: rustup toolchain install
-
-      - uses: Swatinem/rust-cache@v2
+      - uses: actions/download-artifact@v4
         with:
-          workspaces: crates
-          save-if: false
-
+          name: programs
+          path: programs
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: 3.50.3
-
       - name: Load the repository
-        env:
-          ADDRESS: https://github.com/${{ matrix.address }}
-          COMMIT: ${{ matrix.commit }}
         run: |
           git init --quiet "$TREE"
-          if [ -z "$COMMIT" ]; then
-            cp -R crates/oma-code-dart/compare/traps/. "$TREE"
-            exit
-          fi
-          git -C "$TREE" fetch --quiet --depth 1 "$ADDRESS" "$COMMIT"
+          git -C "$TREE" fetch --quiet --depth 1 https://github.com/${{ matrix.address }} ${{ matrix.commit }}
           git -C "$TREE" checkout --quiet FETCH_HEAD
           patch=crates/check/patches/${{ matrix.name }}.patch
           if [ -f "$patch" ]; then git -C "$TREE" apply "$PWD/$patch"; fi
-
-      # A template or an example for another version can fail. The analyzer has
-      # the same packages as our crate, so both see the same.
       - name: Load the packages
         run: |
           cd "$TREE"
@@ -169,35 +153,9 @@ jobs:
                 || echo "no packages for $file"
             fi
           done
-
-      - name: Read every file
-        working-directory: crates
-        run: cargo run --release --locked -p oma-code-dart --example parse -- "$TREE" || true
-
-      - name: Ask the analyzer
-        working-directory: crates/oma-code-dart/compare
+      - name: Measure
         run: |
-          dart pub get --enforce-lockfile
-          program=${{ inputs.what == 'diagnostics' && 'diagnostics' || 'index' }}
-          dart run "bin/$program.dart" "$FLUTTER_ROOT/bin/cache/dart-sdk" "$RUNNER_TEMP/analyzer.jsonl" "$TREE"
-
-      - name: Compare
-        working-directory: crates
-        env:
-          WHAT: ${{ inputs.what || 'definitions' }}
-          ONE_OF: ${{ matrix.commit && (inputs.one_of || '10') || '1' }}
-        run: |
-          export OMA_CODE_DART="$FLUTTER_ROOT/bin/cache/dart-sdk/bin/dart"
-          cargo run --release --locked -p oma-code-dart --example compare -- \
-            "$WHAT" "$TREE" "$RUNNER_TEMP/analyzer.jsonl" 2000 "$ONE_OF" | tee "$RUNNER_TEMP/differences.txt"
-          exit "${PIPESTATUS[0]}"
-
-      - if: always()
-        uses: actions/upload-artifact@v7.0.2
-        with:
-          name: dart-${{ matrix.name }}
-          path: |
-            ${{ runner.temp }}/differences.txt
-            ${{ runner.temp }}/analyzer.jsonl
-          if-no-files-found: ignore
-          retention-days: 7
+          chmod +x programs/*
+          dart="$FLUTTER_ROOT/bin/cache/dart-sdk/bin/dart"
+          "$dart" --version; free -m
+          python3 trial/moments.py "$dart" "$TREE" 5 "0.2.2=$PWD/programs/before" "main=$PWD/programs/main" "new=$PWD/programs/new" -- ${{ matrix.folders }}
