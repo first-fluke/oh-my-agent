@@ -15,7 +15,7 @@ use crate::pinned::{Kind, Part, symbols, types};
 use crate::program::{Checker, File, Handle, Reply, Symbol, Type};
 use crate::role::{Role, bare_key};
 use crate::tree::Node;
-use crate::walk::is_const;
+use crate::walk::{is_const, parameters};
 
 /// What gives a value a name, so that others can say `typeof cart`.
 const NAMED: [Kind; 5] = [
@@ -96,15 +96,16 @@ impl<'w> Way<'w> {
 }
 
 impl Checker<'_> {
-    /// Everything that the key of this entry has to fit. Nothing when no call is around it, or when that asks for nothing.
-    /// `expected`: what the compiler expects of the object itself. Without `unseens` nobody wants to know [`Fit::unseen`].
+    /// Everything that the key of this entry has to fit. None when nothing around the object asks for anything, as in
+    /// `expect(cart).toEqual({ total: 1 })`. `expected`: what the compiler expects of the object itself. Without
+    /// `unseens` nobody wants to know [`Fit::unseen`].
     pub fn fits(
         &self,
         file: &File,
         entry: Node,
         expected: Option<&Type>,
         unseens: Option<&Unseens>,
-    ) -> Reply<Vec<Fit>> {
+    ) -> Reply<Option<Vec<Fit>>> {
         let mut is_expected = expected.is_some_and(|expected| !is_open(expected));
         let (mut entries, mut functions) = (vec![entry], 0);
         let mut inner = entry.parent();
@@ -165,38 +166,49 @@ impl Checker<'_> {
             }
             inner = outer;
         }
-        let mut found = all(found)?.concat();
+        let found = all(found)?;
+        if !found.is_empty() && found.iter().all(Option::is_none) {
+            return Ok(None);
+        }
+        let mut found: Vec<_> = found.into_iter().flatten().flatten().collect();
         for fit in &mut found {
             fit.is_certain &= !has_spread;
         }
-        Ok(found)
+        Ok(Some(found))
     }
 
     /// What a call takes for this value, or a tag for its attributes. As the function was written the type still names its
-    /// type parameters.
-    fn taken(&self, call: Node, value: Node, way: Way) -> Reply<Vec<Fit>> {
+    /// type parameters. None when it takes everything.
+    fn taken(&self, call: Node, value: Node, way: Way) -> Reply<Option<Vec<Fit>>> {
         let is_tag = value.kind() == Kind::JSX_ATTRIBUTES;
         let mut arguments = call.child(Part::Arguments).children();
         let position = match is_tag {
             true => Some(0),
             false => arguments.position(|one| one == value),
         };
+        let nobody_knows = || Ok(Some(Vec::new()));
         let Some(position) = position else {
-            return Ok(Vec::new());
+            return nobody_knows();
         };
         let Some(called) = self.called_at(way.file, call)? else {
-            return Ok(Vec::new());
+            return nobody_knows();
         };
+        if let Some(declared) = &called.declaration {
+            let file = self.file_by(declared.file())?;
+            if takes_everything(file.tree.node(declared.index()), position) {
+                return Ok(None);
+            }
+        }
         let parameters = self.written_parameters(&called)?;
         let Some(parameter) = parameters.get(position).or(parameters.last()) else {
-            return Ok(Vec::new());
+            return nobody_knows();
         };
         let given = match is_tag {
             true => self.expected_at(way.file, value),
             false => self.type_at(way.file, value),
         };
         let (Some(given), Some(taken)) = (given?, self.type_of(parameter)?) else {
-            return Ok(Vec::new());
+            return nobody_knows();
         };
         let mut found = self.compared(&given, &taken, way)?;
         if found.is_empty() {
@@ -225,17 +237,21 @@ impl Checker<'_> {
                 fit.is_certain &= forms == 1;
             }
         }
-        Ok(found)
+        Ok(Some(found))
     }
 
-    /// What is expected of a value in which the object is.
-    fn wanted(&self, value: Node, way: Way) -> Reply<Vec<Fit>> {
-        let Some(expected) = self.expected_at(way.file, value)? else {
-            return Ok(Vec::new());
+    /// What is expected of a value in which the object is, if anything.
+    fn wanted(&self, value: Node, way: Way) -> Reply<Option<Vec<Fit>>> {
+        if value.parent().kind() == Kind::EXPRESSION_STATEMENT {
+            return Ok(None);
+        }
+        let expected = self.expected_at(way.file, value)?;
+        let Some(expected) = expected.filter(|expected| !is_open(expected)) else {
+            return Ok(None);
         };
         match self.type_at(way.file, value)? {
-            Some(made) => self.compared(&made, &expected, way),
-            None => Ok(Vec::new()),
+            Some(made) => self.compared(&made, &expected, way).map(Some),
+            None => Ok(Some(Vec::new())),
         }
     }
 
@@ -438,6 +454,28 @@ fn all<T>(replies: impl IntoIterator<Item = Reply<T>>) -> Reply<Vec<T>> {
 /// Does it take everything?
 fn is_open(of: &Type) -> bool {
     of.flags.has(types::ANY) || of.flags.has(types::UNKNOWN)
+}
+
+/// Does a function take everything at this position? Then nothing else that it takes speaks of the type there:
+/// `toEqual<E>(expected: E)`, `assign<T extends {}, U>(target: T, source: U)`.
+fn takes_everything(function: Node, position: usize) -> bool {
+    let parameter = parameters(function).nth(position);
+    let type_ = parameter.map(|one| one.child(Part::Type));
+    let type_ = type_.filter(|one| one.kind() == Kind::TYPE_REFERENCE);
+    let Some(name) = type_.and_then(|one| one.below().next()) else {
+        return false;
+    };
+    let is_it = |word: &Node| word.is_word() && word.text() == name.text();
+    let takes = [Kind::TYPE_PARAMETER, Kind::PARAMETER];
+    let parts = function.children();
+    let parts: Vec<_> = parts.filter(|one| takes.contains(&one.kind())).collect();
+    let is_free = |one: &Node| {
+        one.kind() == Kind::TYPE_PARAMETER
+            && is_it(&one.child(Part::Name))
+            && one.child(Part::Constraint).is_missing()
+    };
+    let speaking = parts.iter().flat_map(|one| one.below()).filter(is_it);
+    parts.iter().any(is_free) && speaking.count() == 2
 }
 
 fn spreads(object: Node) -> usize {

@@ -660,7 +660,9 @@ impl<'q> Judge<'q> {
         if !is_made {
             return Ok(Verdict::Other);
         }
-        let fits = self.checker.fits(file, entry, of, Some(&self.unseens))?;
+        let Some(fits) = self.checker.fits(file, entry, of, Some(&self.unseens))? else {
+            return Ok(Verdict::Other);
+        };
         let ours: Vec<_> = fits
             .iter()
             .filter(|fit| self.is_it(&fit.property))

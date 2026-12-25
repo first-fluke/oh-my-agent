@@ -43,7 +43,7 @@ pub mod guards;
 mod look;
 
 pub use behind::Behind;
-pub use look::{WITHOUT_DECLARATION, holds_for_everyone, is_const};
+pub use look::{WITHOUT_DECLARATION, holds_for_everyone, is_const, parameters};
 
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::rc::Rc;
