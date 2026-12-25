@@ -253,7 +253,7 @@ Par défaut, chaque exécution écrit dans un dossier horodaté avec suffixe de 
     └── manifest.json
 ```
 
-`manifest.json` enregistre le fournisseur, le modèle, le prompt (ou son SHA-256), la taille, la qualité et le coût, afin que la demande puisse être auditée et reproduite. Il ne garantit pas des pixels identiques avec un fournisseur en production. Une exécution n’en remplace jamais : dans un dossier qui contient déjà un `manifest.json`, comme le `public/` d’une application web, elle écrit `manifest-2.json`, `manifest-3.json`, etc., et affiche le chemin.
+`manifest.json` enregistre le fournisseur, le modèle, le prompt (ou son SHA-256), la taille, la qualité et le coût, afin que la demande puisse être auditée et reproduite. Il ne garantit pas des pixels identiques avec un fournisseur en production. Pour Pollinations, il note aussi le seed de chaque image. Une exécution n’en remplace jamais : dans un dossier qui contient déjà un `manifest.json`, comme le `public/` d’une application web, elle écrit `manifest-2.json`, `manifest-3.json`, etc., et affiche le chemin.
 
 ---
 

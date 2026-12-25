@@ -56,6 +56,10 @@ export function registerVideoCommand(program: Command): void {
     .option("--seed <n>", "Deterministic seed")
     .option("--timeout <seconds>", "Timeout in seconds")
     .option("-y, --yes", "Skip cost confirmation")
+    .option(
+      "--force",
+      "Make every picture again instead of keeping those of earlier runs",
+    )
     .option("--dry-run", "Emit script/render-spec/manifest, skip rendering")
     .option(
       "--script <path>",

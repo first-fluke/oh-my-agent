@@ -253,7 +253,7 @@ oma image edit banner.png "change 40% to 60%" --vendor antigravity
     └── manifest.json
 ```
 
-`manifest.json` 记录供应商、模型、提示（或其 SHA-256）、尺寸、质量和成本，因此可以审计并重复请求。它无法让实时供应商输出完全相同的像素。运行绝不会替换已有清单：在已经有 `manifest.json` 的文件夹（例如 Web 应用的 `public/`）中，它会写入 `manifest-2.json`、`manifest-3.json`，依此类推，并打印路径。
+`manifest.json` 记录供应商、模型、提示（或其 SHA-256）、尺寸、质量和成本，因此可以审计并重复请求。它无法让实时供应商输出完全相同的像素。使用 Pollinations 时，还会记录每张图片的 seed。运行绝不会替换已有清单：在已经有 `manifest.json` 的文件夹（例如 Web 应用的 `public/`）中，它会写入 `manifest-2.json`、`manifest-3.json`，依此类推，并打印路径。
 
 ---
 

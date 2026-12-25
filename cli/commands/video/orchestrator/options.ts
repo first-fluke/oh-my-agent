@@ -37,6 +37,7 @@ const GenerateOptionsSchema = z.object({
   timeout: z.string().optional(),
   yes: z.boolean().optional(),
   dryRun: z.boolean().optional(),
+  force: z.boolean().optional(),
   format: z.enum(["text", "json"]).optional(),
   briefInManifest: z.boolean().optional(),
 });
@@ -67,6 +68,7 @@ export interface NormalizedGenerateOptions {
   timeoutSec: number;
   yes: boolean;
   dryRun: boolean;
+  force: boolean;
   includeBriefInManifest: boolean;
 }
 
@@ -145,6 +147,7 @@ export function normalizeGenerateOptions(
     timeoutSec,
     yes: parsed.yes === true || config.yes,
     dryRun: parsed.dryRun === true,
+    force: parsed.force === true,
     includeBriefInManifest: parsed.briefInManifest ?? true,
   };
 }

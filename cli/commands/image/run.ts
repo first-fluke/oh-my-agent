@@ -101,6 +101,9 @@ export async function runVendor(
       // Every result of one call shares the same attempts chain.
       strategy_attempts: results[0]?.strategyAttempts ?? [],
       files: results.map((r) => r.filePath),
+      seeds: results.every((r) => r.seed === undefined)
+        ? undefined
+        : results.flatMap((r) => r.seed ?? []),
       duration_ms: Date.now() - started,
       cost_usd:
         results.reduce((acc, r) => acc + (r.costUsd ?? 0), 0) || undefined,

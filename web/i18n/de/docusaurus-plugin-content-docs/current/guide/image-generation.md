@@ -253,7 +253,7 @@ Standardmäßig schreibt jeder Lauf unter `.agents/results/images/` in einen Ord
     └── manifest.json
 ```
 
-`manifest.json` erfasst Vendor, Modell, Prompt (oder dessen SHA-256), Größe, Qualität und Kosten, sodass die Anfrage geprüft und wiederholt werden kann. Bei einem Live-Anbieter erzwingt das nicht identische Pixel. Ein Lauf ersetzt keines: In einem Ordner, der schon eine `manifest.json` hat, etwa dem `public/` einer Web-App, schreibt er `manifest-2.json`, `manifest-3.json` und so weiter und gibt den Pfad aus.
+`manifest.json` erfasst Vendor, Modell, Prompt (oder dessen SHA-256), Größe, Qualität und Kosten, sodass die Anfrage geprüft und wiederholt werden kann. Bei einem Live-Anbieter erzwingt das nicht identische Pixel. Für Pollinations hält die Datei außerdem den Seed jedes Bildes fest. Ein Lauf ersetzt keines: In einem Ordner, der schon eine `manifest.json` hat, etwa dem `public/` einer Web-App, schreibt er `manifest-2.json`, `manifest-3.json` und so weiter und gibt den Pfad aus.
 
 ---
 

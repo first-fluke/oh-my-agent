@@ -30,7 +30,7 @@ export interface CostEstimate {
 export interface ProviderMeta {
   id: string;
   available(): Promise<Availability>;
-  estimateCost(input: unknown): CostEstimate;
+  estimateCost(input: unknown): CostEstimate | Promise<CostEstimate>;
 }
 
 export interface ScriptOpts {
@@ -65,6 +65,14 @@ export interface VisualOpts {
   aspect: "9:16" | "16:9" | "1:1";
   timeoutMs: number;
   dryRun?: boolean;
+  /** Make what an earlier run already made (--force). */
+  force?: boolean;
+}
+
+/** What `estimateCost` of a visual provider gets. */
+export interface VisualRequest {
+  scene: Scene;
+  opts: VisualOpts;
 }
 
 export interface CaptionOpts {
@@ -85,6 +93,8 @@ export interface VoiceProvider extends ProviderMeta {
 export interface VisualProvider extends ProviderMeta {
   kind: "still" | "clip" | "mixed";
   produce(scene: Scene, opts: VisualOpts): Promise<VisualAsset>;
+  /** Lines for the user about what was produced in this run. */
+  notes?(runDir: string, dryRun?: boolean): string[];
 }
 
 export interface CaptionProvider extends ProviderMeta {

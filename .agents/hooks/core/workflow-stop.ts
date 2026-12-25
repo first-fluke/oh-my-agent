@@ -148,25 +148,32 @@ const GOES_ON =
 
 const PUNCTUATION = String.raw`[\s,.!:;~、。…"'“”‘]+`;
 
-const LANGUAGES = Object.entries(WORDS).map(([language, words]) => {
-  // Korean, Japanese and Chinese join particles and endings to the word.
-  const joined = ["ko", "ja", "zh"].includes(language);
-  const word = (...sources: string[]) =>
-    joined
-      ? `(?:${sources.join("|")})`
-      : `(?<![\\p{L}\\p{N}])(?:${sources.join("|")})(?![\\p{L}\\p{N}])`;
-  const end = [...(DEACTIVATION_PHRASES[language] ?? []), words.end].join("|");
-  return {
-    wait: new RegExp(word(words.wait), "u"),
-    wish: new RegExp(word(end, words.wait), "gu"),
-    known: new RegExp(
-      `${word(end, words.wait, NAMES, COMMON_NAMES, words.and, words.beside)}|${PUNCTUATION}`,
-      "gu",
-    ),
-    and: new RegExp(`${word(words.and)}|[,.!:;、。\\n]`, "u"),
-    last: new RegExp(joined ? words.last : `^${word(words.last)}`, "u"),
-  };
-});
+function buildPatterns() {
+  return Object.entries(WORDS).map(([language, words]) => {
+    // Korean, Japanese and Chinese join particles and endings to the word.
+    const joined = ["ko", "ja", "zh"].includes(language);
+    const word = (...sources: string[]) =>
+      joined
+        ? `(?:${sources.join("|")})`
+        : `(?<![\\p{L}\\p{N}])(?:${sources.join("|")})(?![\\p{L}\\p{N}])`;
+    const end = [...(DEACTIVATION_PHRASES[language] ?? []), words.end].join(
+      "|",
+    );
+    return {
+      wait: new RegExp(word(words.wait), "u"),
+      wish: new RegExp(word(end, words.wait), "gu"),
+      known: new RegExp(
+        `${word(end, words.wait, NAMES, COMMON_NAMES, words.and, words.beside)}|${PUNCTUATION}`,
+        "gu",
+      ),
+      and: new RegExp(`${word(words.and)}|[,.!:;、。\\n]`, "u"),
+      last: new RegExp(joined ? words.last : `^${word(words.last)}`, "u"),
+    };
+  });
+}
+
+// Built at the first use: every hook loads this module, few read the patterns.
+let patterns: ReturnType<typeof buildPatterns> | undefined;
 
 /** How far into a message the wish and its last step may reach. */
 const MESSAGE_LIMIT = 200;
@@ -188,7 +195,8 @@ export function stopWish(message: string): StopWish | null {
     text = text.replaceAll("?", " ");
   const head = text.slice(0, MESSAGE_LIMIT);
 
-  for (const { wait, wish, known, and, last } of LANGUAGES) {
+  patterns ??= buildPatterns();
+  for (const { wait, wish, known, and, last } of patterns) {
     let length = 0;
     for (const match of head.matchAll(known)) {
       if (match.index !== length) break;

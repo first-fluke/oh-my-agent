@@ -362,7 +362,7 @@ De skill `security-audit` van Cloudflare is een opt-in engine op één beoordeel
 
 ### /docs
 
-**Beschrijving:** Documentatiedrift en sync via `oma-docs`. Verify vindt kapotte refs in alle repo-Markdown (standaardglob `**/*.md`); sync stelt per document patches voor die door een git-diff zijn geraakt. Voert inline uit (zonder subagenten); alle vendors roepen `oma docs` direct aan.
+**Beschrijving:** Documentatiedrift en sync via `oma-docs`. Verify vindt kapotte refs in alle repo-Markdown (standaardglob `**/*.{md,mdx}`); sync stelt per document patches voor die door een git-diff zijn geraakt. Voert inline uit (zonder subagenten); alle vendors roepen `oma docs` direct aan.
 
 **Trigger-keywords:** Geen. Start de workflow met `/docs`. De keyword-hook opent deze workflow niet vanuit een zin.
 
@@ -370,7 +370,7 @@ De skill `security-audit` van Cloudflare is een opt-in engine op één beoordeel
 
 **Regels:** Pas sync-patches nooit automatisch toe (per document is `[y]` vereist). Wijzig `.agents/` nooit (SSOT). Ontbreekt `oma docs`, toon dan een installatiehint en stop — val niet terug op handmatige greps.
 
-**Bestanden gelezen:** doel-Markdown (`**/*.md` of gevraagde glob), `git diff` voor sync-`changedFiles`.
+**Bestanden gelezen:** doel-Markdown (`**/*.{md,mdx}` of gevraagde glob), `git diff` voor sync-`changedFiles`.
 **Bestanden geschreven:** `docs/generated/doc-refs.json` (altijd opnieuw gegenereerd door verify), `docs/generated/url-drift.json` (wanneer URL-check draait), goedgekeurde doc-patches (bij sync `[y]`).
 
 **Wanneer gebruiken:** Controleren of docs bij de codebase passen (kapotte bestandspaden, CLI-commando's, configkeys, env-vars), of patches voorstellen na een codewijziging.

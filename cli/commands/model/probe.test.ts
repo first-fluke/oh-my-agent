@@ -80,6 +80,18 @@ describe("classifyProbeError", () => {
     );
   });
 
+  it.each([
+    ["API Error: 401", "auth_required"],
+    ['{"status":403}', "auth_required"],
+    ["request failed with status code 429", "quota_exceeded"],
+    ["error_code=401", "auth_required"],
+    ["request req_8401429403 failed", "unknown"],
+    ["model claude-4290 is not supported (trace 0f403a)", "rejected"],
+    ["unknown model: error-429x", "rejected"],
+  ])("reads a status number only as a status: %s", (output, status) => {
+    expect(classifyProbeError(output, 1)).toBe(status);
+  });
+
   it("classifies rejected on 'model not found'", () => {
     expect(classifyProbeError("model not found: claude-opus-99", 1)).toBe(
       "rejected",

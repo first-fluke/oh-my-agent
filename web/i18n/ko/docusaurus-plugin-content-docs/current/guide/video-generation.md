@@ -148,6 +148,7 @@ oma video provider list         # provider availability + key/fallback status
 | `--seed <n>` | 결정론적 시드. |
 | `--dry-run` | 스크립트, render-spec, 매니페스트만 내보내고 렌더링은 건너뜁니다. |
 | `--script <path>` | 에이전트가 작성한 `script.json`을 주입합니다(스켈레톤을 대체하며 내레이션, 화면 텍스트, 장면별 비주얼 프롬프트를 제어합니다). |
+| `--force` | 모든 그림을 다시 만듭니다. 이 플래그가 없으면 같은 출력 폴더의 이전 실행과 프롬프트, 크기, 벤더, 모델이 같은 그림은 다시 만들지 않고 복사합니다. |
 | `-y, --yes` | 추정치가 `--max-usd`에 도달하는 프로바이더를 허용합니다(`OMA_VIDEO_YES=1`과 동일). |
 | `--timeout <sec>` | 비주얼·음악 프로바이더 호출마다 적용하는 제한 시간(정수 초, 기본값 `600`)입니다. 단위 접미사는 해석하지 않으므로 `2m`은 2초를 뜻합니다. |
 | `--output <f>` | CLI 출력: `text`(기본값) 또는 `json`. |

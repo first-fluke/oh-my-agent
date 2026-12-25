@@ -1,3 +1,4 @@
+import { randomInt } from "node:crypto";
 import { writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { ImageConfig } from "../config.js";
@@ -17,6 +18,8 @@ import type {
 // we avoid it on purpose. API key is required (sk_ for server, pk_ for client).
 const API_URL = "https://gen.pollinations.ai/v1/images/generations";
 const DEFAULT_MODEL = "flux";
+// The largest `seed` the API takes (https://gen.pollinations.ai/openapi.json).
+const MAX_SEED = 2147483647;
 
 const MODELS = [
   "flux",
@@ -113,13 +116,20 @@ export class PollinationsProvider implements VendorProvider {
 
     const results: GenerateResult[] = [];
     const runShortid = input.runShortid ?? shortId();
+    // Without a seed of its own, a request that was made before is answered
+    // with the same picture.
+    const firstSeed = randomInt(0, MAX_SEED - input.n);
     for (let i = 0; i < input.n; i += 1) {
       const started = Date.now();
+      const seed = firstSeed + i;
       const bytes = await generateOne({
         apiKey,
         model,
         prompt: input.prompt,
         size: normalizeSize(input.size),
+        // "auto" keeps the service's default, "medium", which the prices count.
+        quality: input.quality === "auto" ? undefined : input.quality,
+        seed,
         signal: input.signal,
         timeoutMs,
         cheapestModels: cheapest(this.config),
@@ -149,6 +159,7 @@ export class PollinationsProvider implements VendorProvider {
         filePath,
         mime: ext === "png" ? "image/png" : ("image/jpeg" as "image/png"),
         durationMs: Date.now() - started,
+        seed,
         costUsd:
           this.config &&
           imagePrice(this.config, this.name, model, input.quality),
@@ -163,6 +174,8 @@ interface GenerateOneArgs {
   model: string;
   prompt: string;
   size: string;
+  quality?: string;
+  seed: number;
   signal: AbortSignal;
   timeoutMs: number;
   cheapestModels: string;
@@ -184,6 +197,8 @@ async function generateOne(args: GenerateOneArgs): Promise<Buffer> {
         prompt: args.prompt,
         n: 1,
         size: args.size,
+        quality: args.quality,
+        seed: args.seed,
         response_format: "b64_json",
       }),
       signal,

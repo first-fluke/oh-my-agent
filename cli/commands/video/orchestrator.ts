@@ -184,19 +184,20 @@ export class VideoOrchestrator {
       );
       const visualTimeoutMs = normalized.timeoutSec * 1000;
       for (const scene of script.scenes) {
+        const opts = {
+          runDir,
+          seed: normalized.seed,
+          aspect: script.aspect,
+          timeoutMs: visualTimeoutMs,
+          dryRun: normalized.dryRun,
+          force: normalized.force,
+        };
         const visual = await this.runFallbackChain<VisualProvider, VisualAsset>(
           "visual",
           sceneVisualProviderOrder(visualOrder, scene),
-          scene,
+          { scene, opts },
           ctx,
-          (provider) =>
-            provider.produce(scene, {
-              runDir,
-              seed: normalized.seed,
-              aspect: script.aspect,
-              timeoutMs: visualTimeoutMs,
-              dryRun: normalized.dryRun,
-            }),
+          (provider) => provider.produce(scene, opts),
         );
         visualAssets.push(visual);
         ctx.providers.visual.push(visual.providerId);
@@ -207,6 +208,14 @@ export class VideoOrchestrator {
         }
       }
       ctx.providers.visual = [...new Set(ctx.providers.visual)];
+      for (const provider of this.registry.resolve(
+        "visual",
+        ctx.providers.visual,
+      ) as VisualProvider[]) {
+        ctx.warnings.push(
+          ...(provider.notes?.(runDir, normalized.dryRun) ?? []),
+        );
+      }
 
       let captions: Captions | undefined;
       if (normalized.captions !== "none") {
@@ -460,7 +469,7 @@ export class VideoOrchestrator {
         );
         continue;
       }
-      const estimate = provider.estimateCost(input);
+      const estimate = await provider.estimateCost(input);
       ctx.costBreakdown[provider.id] =
         (ctx.costBreakdown[provider.id] ?? 0) + estimate.usd;
       // Gate on the CUMULATIVE total across providers, not this provider's

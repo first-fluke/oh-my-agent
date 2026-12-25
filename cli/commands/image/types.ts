@@ -48,6 +48,8 @@ export interface GenerateResult {
   mime: ImageMime;
   durationMs: number;
   costUsd?: number;
+  /** The `seed` the picture was asked with; only Pollinations takes one. */
+  seed?: number;
 }
 
 export type HealthResult =
@@ -105,6 +107,8 @@ export interface ManifestRun {
   strategy: string;
   strategy_attempts: StrategyAttempt[];
   files: string[];
+  /** One for each file, where the vendor takes a seed. */
+  seeds?: number[];
   duration_ms: number;
   cost_usd?: number;
   status: "ok" | "failed" | "timeout" | "auth-required" | "safety-refused";

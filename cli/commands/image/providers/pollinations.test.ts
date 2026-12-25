@@ -207,4 +207,28 @@ describe("PollinationsProvider.generate", () => {
     const body = JSON.parse(String(firstCall?.[1]?.body ?? "{}"));
     expect(body.model).toBe("zimage");
   });
+
+  it("asks every picture with a seed of its own, and sends the quality", async () => {
+    process.env.POLLINATIONS_API_KEY = "sk_test";
+    const b64 = Buffer.from([0xff, 0xd8, 0xff, 0xe0]).toString("base64");
+    const fetchMock = vi.fn(
+      async (_url: string, _init?: { body?: string }) =>
+        new Response(JSON.stringify({ data: [{ b64_json: b64 }] })),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const p = new PollinationsProvider(stubConfig);
+    const results = await p.generate(
+      makeInput({ outDir: tmp, n: 3, quality: "high" }),
+    );
+    await p.generate(makeInput({ outDir: tmp, quality: "auto" }));
+
+    const bodies = fetchMock.mock.calls.map(([, init]) =>
+      JSON.parse(String(init?.body)),
+    );
+    const seeds = bodies.slice(0, 3).map((body) => body.seed);
+    expect(new Set(seeds).size).toBe(3);
+    expect(results.map((result) => result.seed)).toEqual(seeds);
+    expect(bodies[0].quality).toBe("high");
+    expect(bodies[3]).not.toHaveProperty("quality");
+  });
 });

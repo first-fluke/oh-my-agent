@@ -253,7 +253,7 @@ Mặc định mỗi run ghi vào một thư mục có timestamp và hash suffix 
     └── manifest.json
 ```
 
-`manifest.json` ghi vendor, model, prompt hoặc SHA-256, size, quality và cost để request có thể audit và lặp lại. Nó không đảm bảo pixel giống hệt provider live. Lần chạy không bao giờ thay thế file này: trong thư mục đã có `manifest.json`, ví dụ `public/` của một web app, nó ghi `manifest-2.json`, `manifest-3.json`, v.v. và in ra đường dẫn.
+`manifest.json` ghi vendor, model, prompt hoặc SHA-256, size, quality và cost để request có thể audit và lặp lại. Nó không đảm bảo pixel giống hệt provider live. Với Pollinations, tệp còn ghi lại seed của từng ảnh. Lần chạy không bao giờ thay thế file này: trong thư mục đã có `manifest.json`, ví dụ `public/` của một web app, nó ghi `manifest-2.json`, `manifest-3.json`, v.v. và in ra đường dẫn.
 
 ---
 

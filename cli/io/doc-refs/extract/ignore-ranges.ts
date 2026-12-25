@@ -28,8 +28,11 @@ export interface IgnoreRange {
 // Markers must appear as standalone HTML comment lines, not inside backticks
 // or fenced code blocks. This prevents false positives when oma-docs's own
 // docs (SKILL.md, design doc) describe the marker syntax in prose.
-const IGNORE_START_RE = /^<!--\s*oma-docs:ignore-start\s*-->$/;
-const IGNORE_END_RE = /^<!--\s*oma-docs:ignore-end\s*-->$/;
+// `.mdx` pages have no HTML comments; theirs are `{/* … */}`.
+const IGNORE_START_RE =
+  /^(?:<!--\s*oma-docs:ignore-start\s*-->|\{\/\*\s*oma-docs:ignore-start\s*\*\/\})$/;
+const IGNORE_END_RE =
+  /^(?:<!--\s*oma-docs:ignore-end\s*-->|\{\/\*\s*oma-docs:ignore-end\s*\*\/\})$/;
 const FENCE_RE = /^(```|~~~)/;
 
 export function parseIgnoreRanges(content: string): {

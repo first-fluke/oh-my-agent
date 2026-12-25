@@ -119,11 +119,6 @@ export function registerSlideCommand(program: Command): void {
     .description("Export slides to PDF via puppeteer-core")
     .requiredOption("--dir <path>", "Slide working directory")
     .option("--out <file>", "Output PDF file (default: out/deck.pdf)")
-    .option(
-      "--mode <mode>",
-      "Export mode: capture | print (currently identical pipelines; default: capture)",
-      "capture",
-    )
     .action(action((opts: { dir: string; out?: string }) => runSlidePdf(opts)));
 
   // ── png ────────────────────────────────────────────────────────────────────

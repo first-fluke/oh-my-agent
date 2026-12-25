@@ -362,7 +362,7 @@ A skill `security-audit` da Cloudflare é um motor opcional, usado em um único 
 
 ### /docs
 
-**Descrição:** Detecta deriva documental e sincroniza documentos por meio de `oma-docs`. O modo verify encontra referências quebradas em todo o Markdown do repositório (glob padrão `**/*.md`); o modo sync propõe patches por documento para docs afetados por um diff do git. Executa inline (sem iniciar subagentes); todos os vendors chamam `oma docs` diretamente.
+**Descrição:** Detecta deriva documental e sincroniza documentos por meio de `oma-docs`. O modo verify encontra referências quebradas em todo o Markdown do repositório (glob padrão `**/*.{md,mdx}`); o modo sync propõe patches por documento para docs afetados por um diff do git. Executa inline (sem iniciar subagentes); todos os vendors chamam `oma docs` diretamente.
 
 **Palavras-chave gatilho:** Nenhuma. Inicie-o com `/docs`. O hook de palavras-chave não abre este workflow a partir de uma frase.
 
@@ -370,7 +370,7 @@ A skill `security-audit` da Cloudflare é um motor opcional, usado em um único 
 
 **Regras:** Nunca aplique patches de sync automaticamente (é necessária confirmação `[y]` por documento). Nunca modifique `.agents/` (SSOT). Se `oma docs` não existir, mostre uma dica de instalação e saia — não recorra a greps manuais.
 
-**Arquivos lidos:** Markdown-alvo (`**/*.md` ou glob solicitado), `git diff` dos `changedFiles` de sync.
+**Arquivos lidos:** Markdown-alvo (`**/*.{md,mdx}` ou glob solicitado), `git diff` dos `changedFiles` de sync.
 **Arquivos escritos:** `docs/generated/doc-refs.json` (sempre regenerado por verify), `docs/generated/url-drift.json` (quando a checagem de URL roda), patches documentais aprovados (em sync `[y]`).
 
 **Quando usar:** Verificar se os documentos continuam compatíveis com o código (caminhos, comandos CLI, chaves de configuração e variáveis de ambiente) ou propor patches depois de uma mudança de código.

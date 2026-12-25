@@ -33,6 +33,15 @@ export function omaImageGenerateArgs(
   ];
 }
 
+/** The same call as a plan: the vendor that would run and its price. */
+export function omaImagePlanArgs(
+  prompt: string,
+  size: { width: number; height: number },
+  outDir: string,
+): string[] {
+  return [...omaImageGenerateArgs(prompt, size, outDir), "--dry-run"];
+}
+
 /** `oma slide export png` — every slide of the deck at `deckDir` into `outDir`. */
 export function omaSlideExportPngArgs(
   deckDir: string,

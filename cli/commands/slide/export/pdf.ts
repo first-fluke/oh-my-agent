@@ -1,9 +1,8 @@
 /**
- * export/pdf.ts — oma slide export pdf --dir --out [--mode capture|print]
+ * export/pdf.ts — oma slide export pdf --dir --out
  *
  * Opens viewer.html and prints it once at the 1920×1080 design size. The
  * @media print CSS in viewport-base.css puts each .slide on its own page.
- * `--mode` is still accepted, but both values have always done the same.
  */
 
 import { writeFileSync } from "node:fs";

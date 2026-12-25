@@ -69,6 +69,16 @@ const REJECTED_PATTERNS = [
   /not a valid model/i,
 ];
 
+/**
+ * The number as a status: after a word such as HTTP, status, error or code.
+ * A request or model id can hold the same digits.
+ */
+const statusCode = (code: number) =>
+  new RegExp(
+    `(?<![a-z])(?:http(?:/[\\d.]+)?|status(?:[ _-]?code)?|error(?:[ _-]?code)?|code)["']?[\\s:=(]*["']?${code}(?![\\w-])`,
+    "i",
+  );
+
 const AUTH_PATTERNS = [
   /unauthorized/i,
   /not logged in/i,
@@ -76,8 +86,9 @@ const AUTH_PATTERNS = [
   /login required/i,
   /authentication required/i,
   /unauthenticated/i,
-  /401/,
-  /403/,
+  statusCode(401),
+  statusCode(403),
+  /\b403 forbidden\b/i,
   /access denied/i,
   /api key/i,
   /sign in/i,
@@ -88,7 +99,7 @@ const QUOTA_PATTERNS = [
   /rate limit/i,
   /rate.?limit/i,
   /too many requests/i,
-  /429/,
+  statusCode(429),
   /usage limit/i,
   /exceeded/i,
 ];

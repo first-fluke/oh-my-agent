@@ -68,7 +68,8 @@ and the caption times are estimated. `warnings` names the reason.
 | Transport | `oma image generate "<prompt>" --size <16-multiple> --output json --output-dir <runDir>/visuals`; the vendor is `image.default_vendor` |
 | Aspect -> size | snapped to nearest 16-multiple: 9:16 -> 1088×1920, 16:9 -> 1920×1088, 1:1 -> 1088×1088 |
 | Crop | HyperFrames crops the still to the exact frame; the still stays static |
-| Cost | that of the vendor (`oma-image`); the estimate of a video counts it as `$0` |
+| Cost | per picture what `oma image generate` counts (`image.cost_guardrail`); a vendor with no price there uses your plan |
+| Reuse | a picture whose prompt, size, vendor and model are those of an earlier run in the same output folder is copied; `--force` makes it again |
 
 ## oma-slide (VisualProvider: slide, explainer) — key-free
 

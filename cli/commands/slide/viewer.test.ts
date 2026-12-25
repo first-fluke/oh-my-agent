@@ -193,4 +193,16 @@ describe("runSlideViewer — print pagination reset placement", () => {
     expect(html).not.toContain("position: relative !important");
     expect(html).not.toContain("transform: none !important");
   });
+
+  it("takes the language of the viewer from the slide files", async () => {
+    writeFileSync(
+      join(dir, "slide-02.html"),
+      '<html lang="zh-TW"><section class="slide" id="slide-02"></section></html>',
+    );
+    expect(await runSlideViewer({ dir })).toBe(0);
+
+    expect(readFileSync(join(dir, "viewer.html"), "utf8")).toContain(
+      '<html lang="zh-TW">',
+    );
+  });
 });

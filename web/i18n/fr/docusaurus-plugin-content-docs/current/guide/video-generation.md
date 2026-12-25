@@ -147,6 +147,7 @@ oma video provider list         # provider availability + key/fallback status
 | `--seed <n>` | Graine déterministe. |
 | `--dry-run` | Émettre script / render-spec / manifeste et ignorer le rendu. |
 | `--script <path>` | `script.json` écrit par l’agent à injecter (remplace le squelette ; contrôle narration, texte à l’écran et prompts visuels par scène). |
+| `--force` | Recrée chaque image. Sans ce drapeau, une image dont le prompt, la taille, le vendor et le modèle sont ceux d’une exécution précédente dans le même dossier de sortie est copiée au lieu d’être recréée. |
 | `-y, --yes` | Autoriser les fournisseurs dont l’estimation atteint `--max-usd` (équivalent à `OMA_VIDEO_YES=1`). |
 | `--timeout <sec>` | Délai maximal, en secondes entières, de chaque appel à un fournisseur visuel ou musical (`600` par défaut). Les suffixes d’unité ne sont pas analysés : `2m` signifie 2 secondes. |
 | `--output <f>` | Sortie CLI : `text` (par défaut) ou `json`. |

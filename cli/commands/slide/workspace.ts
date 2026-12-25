@@ -9,6 +9,7 @@ import {
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import color from "picocolors";
+import { loadOmaConfig } from "../../utils/config.js";
 import { omaHome } from "../../utils/oma-home.js";
 
 const FRAME_W = 1920;
@@ -33,6 +34,21 @@ export interface SlideWorkspace {
   metaPath: string;
 }
 
+/** A language tag, such as `ko` or `zh-TW`. */
+const LANGUAGE_TAG = /^[a-z]{2,3}(?:-[a-z0-9]{2,8})*$/i;
+
+/** The language a new deck is written in: `language` of oma-config, else English. */
+export function configuredLanguage(): string {
+  const language = loadOmaConfig()?.language;
+  return language && LANGUAGE_TAG.test(language) ? language : "en";
+}
+
+/** The language a slide file declares on its `<html>` tag. */
+export function declaredLanguage(html: string): string | undefined {
+  const language = /<html\b[^>]*?\slang=["']([^"']*)["']/i.exec(html)?.[1];
+  return language && LANGUAGE_TAG.test(language) ? language : undefined;
+}
+
 /**
  * Canonical starter slide using the deck-stage.js DOM contract (generation-protocol.md §3b):
  *
@@ -49,8 +65,8 @@ export interface SlideWorkspace {
  * The validator (validate.ts IN_PAGE_CHECK_FN) also keys on `.deck-stage > .slide`
  * to anchor geometry measurements at the correct 1920×1080 frame origin.
  */
-const DEFAULT_SLIDE_HTML = `<!DOCTYPE html>
-<html lang="en">
+const defaultSlideHtml = (language: string) => `<!DOCTYPE html>
+<html lang="${language}">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -319,7 +335,7 @@ export async function runSlideNew(opts: {
   // Write starter slide
   const starterPath = join(workDir, "slide-01.html");
   if (!existsSync(starterPath)) {
-    writeFileSync(starterPath, DEFAULT_SLIDE_HTML, "utf8");
+    writeFileSync(starterPath, defaultSlideHtml(configuredLanguage()), "utf8");
   }
 
   // Write meta.json
