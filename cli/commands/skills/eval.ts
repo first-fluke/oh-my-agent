@@ -1,6 +1,7 @@
-import { mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve, sep } from "node:path";
+import { INSTALLED_SKILLS_DIR } from "../../constants/index.js";
 import { AGENTS_DIR } from "../../constants/paths.js";
 import { compareTexts, type Draft } from "./eval/compare-texts.js";
 import { createDispatchPool } from "./eval/concurrency.js";
@@ -204,7 +205,13 @@ function assertMeasurable(
   tasks: TaskFixture[],
   skill: SkillVersion,
   { vendor }: EvalRunner,
+  /** Folder the skill was read from; absent when no single skill is measured. */
+  folder?: string,
 ): void {
+  if (folder && !existsSync(join(folder, "SKILL.md")))
+    throw new Error(
+      `Skill ${skill.id} is not installed: no SKILL.md in ${folder}`,
+    );
   for (const { id, project, replace_in_skill: names = {} } of tasks) {
     const missing = Object.keys(names).find(
       (name) => !skillMentions(skill, name),
@@ -234,7 +241,12 @@ async function evaluateLive(
   const draft: Draft | undefined = options.against
     ? { path: options.against, version: loadDraft(options.against, skill) }
     : undefined;
-  assertMeasurable(tasks, skill, runner);
+  assertMeasurable(
+    tasks,
+    skill,
+    runner,
+    target && join(workspace, INSTALLED_SKILLS_DIR, target),
+  );
   if (!(await confirmLiveEval(run, trials, runner, info))) {
     info("Aborted by user. No spawns issued.");
     return null;
