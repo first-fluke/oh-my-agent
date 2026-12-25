@@ -14,6 +14,7 @@ import {
   mkdirSync,
   mkdtempSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -219,9 +220,20 @@ describe.skipIf(!bash || !existsSync(bash))(
       wrapper = join(dir, "oma-hook.sh");
       writeFileSync(wrapper, generateOmaHookWrapper(), { mode: 0o755 });
       // The script npm writes; it must stay unused when cli.js lies beside it.
-      writeFileSync(join(prefix, "oma"), '#!/bin/sh\necho "sh script ran"\n', {
-        mode: 0o755,
-      });
+      writeFileSync(
+        join(prefix, "oma"),
+        [
+          "#!/bin/sh",
+          `basedir=$(dirname "$(echo "$0" | sed -e 's,\\\\,/,g')")`,
+          'if [ -x "$basedir/node" ]; then',
+          '  exec "$basedir/node"  "$basedir/node_modules/oh-my-agent/bin/cli.js" "$@"',
+          "else",
+          '  echo "sh script ran"',
+          "fi",
+          "",
+        ].join("\n"),
+        { mode: 0o755 },
+      );
       writeFileSync(
         join(prefix, "node_modules", "oh-my-agent", "bin", "cli.js"),
         [
@@ -308,6 +320,86 @@ describe.skipIf(!bash || !existsSync(bash))(
 
       expect(result.status).toBe(0);
       expect(result.stdout).toContain("sh script ran");
+    });
+
+    it("does not take the node shortcut for a non-oma executable beside node_modules", () => {
+      const custom = join(prefix, "fake-oma");
+      writeFileSync(custom, '#!/bin/sh\necho "custom executable ran"\n', {
+        mode: 0o755,
+      });
+
+      const result = run(args, { OMA_BIN: custom });
+
+      expect(result.status).toBe(0);
+      expect(result.stdout).toContain("custom executable ran");
+      expect(result.stdout).not.toContain("ARGS");
+    });
+
+    it("does not take the node shortcut for a custom script named oma", () => {
+      writeFileSync(
+        join(prefix, "oma"),
+        '#!/bin/sh\necho "custom oma script ran"\n',
+        { mode: 0o755 },
+      );
+
+      const result = run(args);
+
+      expect(result.status).toBe(0);
+      expect(result.stdout).toContain("custom oma script ran");
+      expect(result.stdout).not.toContain("ARGS");
+    });
+
+    it("does not take the node shortcut when oma is a symlink", {
+      skip: process.platform === "win32",
+    }, () => {
+      const target = join(dir, "real-oma");
+      writeFileSync(target, '#!/bin/sh\necho "symlinked oma ran"\n', {
+        mode: 0o755,
+      });
+      rmSync(join(prefix, "oma"));
+      symlinkSync(target, join(prefix, "oma"));
+
+      const result = run(args);
+
+      expect(result.status).toBe(0);
+      expect(result.stdout).toContain("symlinked oma ran");
+      expect(result.stdout).not.toContain("ARGS");
+    });
+
+    it("splits mixed forward and backslash separators at the last separator", () => {
+      const script = generateOmaHookWrapper();
+      expect(script).toContain(`\${__oma_bin%[/\\\\]*}`);
+      expect(script).toContain(`\${__oma_bin##*[/\\\\]}`);
+
+      const probe = spawnSync(
+        bash as string,
+        [
+          "-c",
+          [
+            'for p in "C:/Users/a\\npm\\oma" "C:\\Users\\a/npm\\oma" "C:\\Users\\a\\npm/oma"; do',
+            `  printf "%s|%s\\n" "\${p%[/\\\\]*}" "\${p##*[/\\\\]}"`,
+            "done",
+          ].join("\n"),
+        ],
+        { encoding: "utf-8" },
+      );
+      expect(probe.status).toBe(0);
+      expect(probe.stdout.trim().split("\n")).toEqual([
+        "C:/Users/a\\npm|oma",
+        "C:\\Users\\a/npm|oma",
+        "C:\\Users\\a\\npm|oma",
+      ]);
+    });
+
+    it("starts Node when OMA_BIN mixes forward and backslashes on Windows", {
+      skip: process.platform !== "win32",
+    }, () => {
+      const mixed = `${prefix.replaceAll("\\", "/")}\\oma`;
+      const result = run(args, { OMA_BIN: mixed });
+
+      expect(result.status).toBe(0);
+      expect(result.stdout).toContain('ARGS ["hook","run"');
+      expect(result.stdout).not.toContain("sh script ran");
     });
   },
 );

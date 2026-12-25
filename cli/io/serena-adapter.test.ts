@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
 import {
+  chmodSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
@@ -8,7 +9,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { delimiter, join } from "node:path";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { foreignHomeReason } from "../utils/account-home.js";
 import { restoreSerena, serenaPython } from "./serena-adapter.js";
@@ -135,4 +136,41 @@ it("finds nothing when Python does not know the package", () => {
   });
 
   expect(restoreSerena()).toEqual([]);
+});
+
+it("skips a serena directory on PATH instead of crashing with EISDIR", () => {
+  const dirWithFolder = join(directory, "has-folder");
+  mkdirSync(join(dirWithFolder, "serena"), { recursive: true });
+  vi.stubEnv("PATH", `${dirWithFolder}${delimiter}${directory}`);
+
+  expect(serenaPython()).toBe(join(directory, "python"));
+
+  vi.stubEnv("PATH", dirWithFolder);
+  expect(() => serenaPython()).not.toThrow();
+});
+
+it("skips a serena.exe directory on Windows PATH without throwing", () => {
+  Object.defineProperty(process, "platform", { ...platform, value: "win32" });
+  const dirWithFolder = join(directory, "win-folder");
+  mkdirSync(join(dirWithFolder, "serena.exe"), { recursive: true });
+  vi.stubEnv("PATH", dirWithFolder);
+
+  expect(() => serenaPython()).not.toThrow();
+});
+
+it("skips an unreadable serena entry on PATH", {
+  skip: process.platform === "win32" || process.getuid?.() === 0,
+}, () => {
+  const restricted = join(directory, "restricted");
+  mkdirSync(restricted, { recursive: true });
+  const unreadable = join(restricted, "serena");
+  writeFileSync(unreadable, "#!/usr/bin/env python3\n");
+  chmodSync(unreadable, 0o000);
+  vi.stubEnv("PATH", `${restricted}${delimiter}${directory}`);
+
+  try {
+    expect(serenaPython()).toBe(join(directory, "python"));
+  } finally {
+    chmodSync(unreadable, 0o600);
+  }
 });

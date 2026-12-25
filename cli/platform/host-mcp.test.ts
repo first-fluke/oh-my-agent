@@ -314,4 +314,31 @@ describe("a server that leaves .agents/mcp.json", () => {
     expect(readFileSync(claude.path, "utf-8")).toBe(before);
     expect(ledger()).toHaveProperty([".mcp.json", "canva"]);
   });
+
+  it("records the final chrome-devtools hash when seed.chrome mutates it", () => {
+    const partialChrome = { env: { CHROME_PATH: "/usr/bin/chrome" } };
+    template({ "chrome-devtools": partialChrome });
+    const cursor = targetOf("cursor");
+
+    seedHostMcp(root, ["cursor"], { home });
+
+    const written = {
+      ...partialChrome,
+      type: "stdio",
+      ...RECOMMENDED_CHROME_DEVTOOLS_MCP,
+    };
+    expect(servers(cursor)).toEqual({ "chrome-devtools": written });
+    expect(ledger()).toEqual({
+      ".cursor/mcp.json": { "chrome-devtools": hashOf(written) },
+    });
+
+    // Removing chrome-devtools from .agents/mcp.json clears oma's copied entry
+    // and falls back to the default recommended browser server.
+    template({});
+    expect(seedHostMcp(root, ["cursor"], { home })).toEqual([cursor.path]);
+    expect(servers(cursor)).toEqual({
+      "chrome-devtools": { ...RECOMMENDED_CHROME_DEVTOOLS_MCP, type: "stdio" },
+    });
+    expect(ledger()).toEqual({});
+  });
 });

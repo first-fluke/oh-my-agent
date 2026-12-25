@@ -193,6 +193,7 @@ jobs:
           platform/oma-invocation.test
           run/command.test utils/host-folder.test
           utils/host-folder-win32.test platform/other-host-folders.test
+          utils/windows-cmd.test
           platform/vendor-adapter.test vendors/host-trust.test
           __tests__/global-host-folders.test.ts
           commands/skills/eval/project.test

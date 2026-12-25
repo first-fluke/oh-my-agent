@@ -2,6 +2,7 @@ import { chmodSync, existsSync, rmSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { git, runGit } from "../../io/git.js";
+import { writeLauncher } from "../../test/launcher.js";
 import {
   needs,
   PLAN,
@@ -272,5 +273,56 @@ describe("oma run merge", () => {
       "docs/plans/login.md",
       "docs/plans/same.md",
     ]);
+  });
+
+  it("checks directory boundaries on task scope prefixes", async () => {
+    await finished(
+      {
+        "task-1": (folder) => {
+          app.write("src/new.txt", "ok\n", folder);
+          app.write("src-other/leak.txt", "outside\n", folder);
+          app.write("lib/a.txt", "ok\n", folder);
+          app.write("lib/a.txt.bak", "outside\n", folder);
+        },
+      },
+      { scope: ["src", "lib/a.txt"] },
+    );
+
+    const text = await app.oma("merge", "--yes");
+    expect(text).toContain(
+      "changed files outside its scope: lib/a.txt.bak, src-other/leak.txt.",
+    );
+    expect(text).not.toContain("src/new.txt");
+    expect(text).not.toContain("lib/a.txt,");
+    expect(process.exitCode).toBe(1);
+  });
+
+  it("runs a launcher-based required check (including .cmd on Windows)", async () => {
+    const checkBin = writeLauncher(
+      path.join(path.dirname(app.dir), "check tool"),
+      "node",
+      'const fs = require("node:fs"); fs.accessSync(process.argv[2]);\n',
+    );
+    app.plan([
+      task("task-1", {
+        required_checks: [
+          {
+            id: "launcher",
+            criteria: ["AC1"],
+            command: [checkBin, "src/created.txt"],
+            cwd: ".",
+          },
+        ],
+      }),
+    ]);
+    await app.oma("worktrees");
+    app.agent("task-1", change("src/created.txt", "ok\n"));
+
+    const report = await app.json<MergeReport>("merge", "--yes");
+    expect(report).toMatchObject({
+      ok: true,
+      checks: [{ id: "launcher", taskIds: ["task-1"], exitCode: 0 }],
+    });
+    expect(process.exitCode).toBe(0);
   });
 });

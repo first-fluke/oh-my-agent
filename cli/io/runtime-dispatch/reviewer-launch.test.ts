@@ -23,7 +23,10 @@ vi.mock("node:child_process", async (original) => {
   const real = await original<typeof import("node:child_process")>();
   const answer = (command: string, args: string[], options: object) => {
     if (command === "git") return real.execFileSync(command, args, options);
-    return args[0] === "--version" ? says.version : says.servers;
+    const isVersion =
+      args[0] === "--version" ||
+      (args[2] === "/c" && Boolean(args[3]?.includes("--version")));
+    return isVersion ? says.version : says.servers;
   };
   return { ...real, execFileSync: vi.fn(answer) };
 });
@@ -67,6 +70,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.unstubAllEnvs();
   if (platform) Object.defineProperty(process, "platform", platform);
   rmSync(project, { recursive: true, force: true });
 });
@@ -195,6 +199,42 @@ describe("reviewerLaunch", () => {
     expect(valuesOf(launchArgs("grok"), "--allow")).not.toContain("Bash");
     expect(valuesOf(launchArgs("grok"), "--allow")).toEqual(
       expect.arrayContaining(["Bash(git diff *)", "Bash(git status *)"]),
+    );
+  });
+
+  it("invokes .cmd npm shims through cmd.exe /d /s /c on Windows", () => {
+    const bin = join(project, "npm-bin");
+    mkdirSync(bin, { recursive: true });
+    const shim = join(bin, "codex.cmd");
+    writeFileSync(shim, "@echo off\r\n");
+    setPlatform("win32");
+    vi.stubEnv("PATH", bin);
+    vi.stubEnv("PATHEXT", ".COM;.EXE;.BAT;.CMD");
+    vi.stubEnv("ComSpec", "C:\\Windows\\System32\\cmd.exe");
+    vi.mocked(execFileSync).mockClear();
+
+    launchArgs("codex");
+
+    expect(execFileSync).toHaveBeenCalledWith(
+      "C:\\Windows\\System32\\cmd.exe",
+      ["/d", "/s", "/c", `""${shim}" ^^^"--version^^^""`],
+      expect.objectContaining({
+        windowsVerbatimArguments: true,
+        windowsHide: true,
+      }),
+    );
+    expect(execFileSync).toHaveBeenCalledWith(
+      "C:\\Windows\\System32\\cmd.exe",
+      [
+        "/d",
+        "/s",
+        "/c",
+        expect.stringContaining(`"${shim}" ^^^"mcp^^^" ^^^"list^^^"`),
+      ],
+      expect.objectContaining({
+        windowsVerbatimArguments: true,
+        windowsHide: true,
+      }),
     );
   });
 });
