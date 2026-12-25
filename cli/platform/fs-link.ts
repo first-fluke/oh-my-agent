@@ -31,6 +31,38 @@ export function resetLinkWarnings(): void {
   warnedMechanisms = new Set();
 }
 
+const stripWin32LongPathPrefix = (p: string): string =>
+  p.replace(/^\\\\\?\\/, "");
+
+/**
+ * Verify that `target` (resolved relative to `linkPath`'s parent when relative)
+ * has a realpath equal to or inside `ssotBase`. Throws with a
+ * `createLink: target` prefix when it escapes.
+ */
+export function assertTargetInsideSsot(
+  target: string,
+  linkPath: string,
+  ssotBase: string,
+): void {
+  const absTarget = isAbsolute(target)
+    ? target
+    : resolve(dirname(linkPath), target);
+  const realTarget = stripWin32LongPathPrefix(
+    fs.realpathSync(applyWin32LongPathPrefix(absTarget)),
+  );
+  const realSsotBase = stripWin32LongPathPrefix(
+    fs.realpathSync(applyWin32LongPathPrefix(ssotBase)),
+  );
+  if (
+    realTarget !== realSsotBase &&
+    !realTarget.startsWith(realSsotBase + sep)
+  ) {
+    throw new Error(
+      `createLink: target ${realTarget} escapes SSOT base ${realSsotBase}`,
+    );
+  }
+}
+
 /**
  * Cross-platform link creator.
  *
@@ -59,19 +91,7 @@ export function createLink(
   ssotBase?: string,
 ): LinkMechanism {
   if (ssotBase !== undefined) {
-    const absTarget = isAbsolute(target)
-      ? target
-      : resolve(dirname(linkPath), target);
-    const realTarget = fs.realpathSync(absTarget);
-    const realSsotBase = fs.realpathSync(ssotBase);
-    if (
-      realTarget !== realSsotBase &&
-      !realTarget.startsWith(realSsotBase + sep)
-    ) {
-      throw new Error(
-        `createLink: target ${realTarget} escapes SSOT base ${realSsotBase}`,
-      );
-    }
+    assertTargetInsideSsot(target, linkPath, ssotBase);
   }
   if (process.platform !== "win32") {
     fs.symlinkSync(target, linkPath, kind);

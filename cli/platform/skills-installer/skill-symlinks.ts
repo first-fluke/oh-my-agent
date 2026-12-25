@@ -3,6 +3,7 @@ import { homedir } from "node:os";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { CLI_SKILLS_DIR, INSTALLED_SKILLS_DIR } from "../../constants/index.js";
 import type { CliTool } from "../../types/index.js";
+import { sameFolder } from "../../utils/host-folder.js";
 import { createLink } from "../fs-link.js";
 import { readManagedSkills } from "../managed-skill-ownership.js";
 import { canProjectSource } from "./persistent-source.js";
@@ -109,7 +110,7 @@ export function sameSkillTree(left: string, right: string): boolean {
 export function createGlobalSkillDiscoveryLinks(installRoot: string): string[] {
   const sourceDir = resolve(installRoot, INSTALLED_SKILLS_DIR);
   const discoveryDir = join(homedir(), INSTALLED_SKILLS_DIR);
-  if (resolve(discoveryDir) === sourceDir) return [];
+  if (sameFolder(discoveryDir, sourceDir)) return [];
   if (!canProjectSource(installRoot, discoveryDir, sourceDir, true)) return [];
   const legacyOwnership = readManagedSkills(homedir());
   const created: string[] = [];

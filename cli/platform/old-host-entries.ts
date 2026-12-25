@@ -3,11 +3,13 @@
  * folder would list a skill twice when it has one in its own folder too, and an
  * entry whose target is gone opens nothing.
  */
-import { existsSync, rmdirSync, rmSync } from "node:fs";
+import { existsSync, rmdirSync, rmSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, relative, resolve, sep } from "node:path";
+import { linkedPath } from "../../.agents/hooks/core/fs-utils.js";
 import { INSTALLED_SKILLS_DIR } from "../constants/index.js";
 import { tildePath } from "../utils/display-path.js";
+import { isLink } from "../utils/fs-utils.js";
 import { safeGetInstallMode } from "./install-context.js";
 import { readManagedSkills } from "./managed-skill-ownership.js";
 import { hostLayouts } from "./other-host-folders.js";
@@ -29,6 +31,16 @@ import { linkSharedWorkflows } from "./skills-installer/workflow-links.js";
 
 /** Command that removes every entry that {@link findOldEntries} finds. */
 export const OLD_ENTRIES_FIX_COMMAND = "oma link";
+
+/** Whether `shared/<name>/SKILL.md` opens as a usable file (not Git link-text). */
+function hasUsableSharedEntry(shared: string, name: string): boolean {
+  const file = join(shared, name, "SKILL.md");
+  try {
+    return statSync(file).isFile() && (isLink(file) || !linkedPath(file));
+  } catch {
+    return false;
+  }
+}
 
 /**
  * The entries to remove, in the folders of every host, selected or not.
@@ -57,6 +69,7 @@ export function findOldEntries(installRoot: string): HostEntry[] {
     // Without that folder the installation is broken, and nothing in it is gone.
     if (!live) return existsSync(join(root, ...target.split("/").slice(0, 2)));
     if (!folder.retired) return false;
+    if (!hasUsableSharedEntry(shared, name)) return false;
     return (
       kind !== "link" ||
       target === `.agents/workflows/${name}.md` ||
@@ -76,7 +89,8 @@ export function findOldEntries(installRoot: string): HostEntry[] {
     if (
       filled.has(entry.folder.dir) &&
       entry.target === `${INSTALLED_SKILLS_DIR}/${entry.name}` &&
-      [originals, shared].every((dir) => existsSync(join(dir, entry.name)))
+      existsSync(join(originals, entry.name)) &&
+      hasUsableSharedEntry(shared, entry.name)
     )
       old.add(entry);
   return [...old];
