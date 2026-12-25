@@ -10,6 +10,8 @@ on:
       - examples/**
       - .agents/skills/oma-backend/variants/node/api-template.ts
       - .agents/skills/oma-backend/variants/node/snippets.md
+      - .agents/skills/oma-backend/variants/python/api-template.py
+      - .agents/skills/oma-backend/variants/python/snippets.md
       - scripts/cut-snippets.ts
       - .github/workflows/examples.yml
   schedule:
@@ -89,3 +91,54 @@ jobs:
           status=$(curl --silent --retry 20 --retry-delay 1 --retry-connrefused \
             --output /dev/null --write-out '%{http_code}' http://localhost:3000/api/resources)
           test "$status" = 401
+
+  backend-python:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: examples/backend-python
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 30
+        ports:
+          - 5432:5432
+    env:
+      DATABASE_URL: postgresql+asyncpg://postgres:postgres@localhost:5432/postgres
+      JWT_SECRET: only-for-this-job-0123456789abcdef
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+
+      # The weekly run ignores uv.lock
+      - name: Install
+        run: |
+          python -m pip install --disable-pip-version-check uv
+          uv sync ${{ github.event_name == 'pull_request' && '--locked' || '--upgrade' }}
+
+      - name: Lint and types
+        run: |
+          uv run ruff check
+          uv run ruff format --check
+          uv run mypy app tests
+
+      # `check` fails when the migrations lead to other tables than the models.
+      - name: Migrate
+        run: |
+          uv run litestar --app app.main:app database upgrade --no-prompt
+          uv run litestar --app app.main:app database check
+
+      - name: Test
+        run: uv run pytest

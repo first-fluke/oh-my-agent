@@ -6,6 +6,7 @@ so what an agent copies from a skill works. They are not part of the npm package
 | Project | Texts that show its files |
 |---|---|
 | `backend-node` | `snippets.md` and `api-template.ts` in `.agents/skills/oma-backend/variants/node/` |
+| `backend-python` | `snippets.md` and `api-template.py` in `.agents/skills/oma-backend/variants/python/` |
 
 ## Change an example
 
@@ -20,7 +21,7 @@ the script.
 
 ## Run a project
 
-`backend-node` needs PostgreSQL and the two variables of its `.env.example`:
+Each one needs PostgreSQL and the two variables of its `.env.example`.
 
 ```bash
 cd examples/backend-node
@@ -31,4 +32,13 @@ bun run migrate
 bun run typecheck
 bun run test
 bun run test:e2e
+```
+
+```bash
+cd examples/backend-python
+cp .env.example .env
+export UV_ENV_FILE=.env
+uv run litestar --app app.main:app database upgrade
+uv run mypy app tests
+uv run pytest
 ```
