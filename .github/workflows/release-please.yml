@@ -60,6 +60,25 @@ jobs:
           manifest-file: .release-please-manifest.json
           include-component-in-tag: true
 
+      # People look for the CLI on the releases page, so the newest cli-v
+      # release is the latest one, whatever this run released. A failure here
+      # must not hold up the publishing to npm.
+      - name: Make the newest CLI release the latest one
+        if: >-
+          steps.release.outputs.release_created == 'true' ||
+          steps.release.outputs['web--release_created'] == 'true' ||
+          steps.release.outputs['action--release_created'] == 'true'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          tag=$(gh release list --repo "$GH_REPO" --limit 1000 --json tagName,createdAt \
+            --jq '[.[] | select(.tagName | startswith("cli-v"))] | sort_by(.createdAt) | last | .tagName // empty')
+          : "${tag:?no cli-v release found}"
+          gh release edit "$tag" --repo "$GH_REPO" --latest
+
   # Squash-merge every open release PR, including one this run left
   # untouched because the new commit was not itself releasable. main has no
   # required reviews. A release that changes more than its version and date is
