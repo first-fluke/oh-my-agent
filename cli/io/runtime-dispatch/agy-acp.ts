@@ -23,8 +23,11 @@ import type { Invocation } from "./types.js";
  *      `--effort` → the `thought_level` config option),
  *   3. sends the prompt and streams the agent's message text to stdout,
  *   4. answers permission requests: approve when the launch carries
- *      `--dangerously-skip-permissions`, deny otherwise (read-only / edit-only),
- *   5. exits 0 on `end_turn`, non-zero on any other stop reason or failure.
+ *      `--dangerously-skip-permissions`, deny otherwise (read-only / edit-only /
+ *      pictures),
+ *   5. names the session and every denied request on stderr, for a caller that
+ *      needs them (`readAgyAcpReport`),
+ *   6. exits 0 on `end_turn`, non-zero on any other stop reason or failure.
  *
  * ACP is stdio JSON-RPC, so the agent's output no longer depends on a TTY
  * (print mode dropped stdout on non-TTY runs), the turn runs to completion
@@ -152,6 +155,27 @@ export function choosePermissionOutcome(
     outcome: option
       ? { outcome: "selected", optionId: option.optionId }
       : { outcome: "cancelled" },
+  };
+}
+
+/** What the driver says about a run on stderr. */
+export interface AgyAcpReport {
+  /** Also the name of the folder where agy keeps what the session made. */
+  sessionId?: string;
+  /** Titles of the tool calls that asked for a permission and got none. */
+  denied: string[];
+}
+
+export function readAgyAcpReport(stderr: string): AgyAcpReport {
+  return {
+    // The id names a folder, so reject anything that could escape it.
+    sessionId: /^\[agy-acp\] session ([\w-]+)$/m.exec(stderr)?.[1],
+    denied: Array.from(
+      stderr.matchAll(
+        /^\[agy-acp\] denied permission for (.+) \(restricted launch\)$/gm,
+      ),
+      ([, title]) => title as string,
+    ),
   };
 }
 
@@ -302,10 +326,12 @@ export async function runAgyAcp(
     onRequest: (method, params) => {
       if (method !== "session/request_permission") return undefined;
       const request = (params ?? {}) as PermissionRequest;
-      if (!autoApprove)
-        log(
-          `denied permission for ${request.toolCall?.title ?? request.toolCall?.name ?? "a tool call"} (restricted launch)`,
-        );
+      if (!autoApprove) {
+        const { title, name = "a tool call" } = request.toolCall ?? {};
+        // The title of a command is the command, which can have many lines.
+        const what = (title ?? name).replace(/\s+/g, " ").trim();
+        log(`denied permission for ${what} (restricted launch)`);
+      }
       return choosePermissionOutcome(request, autoApprove);
     },
     onStrayOutput: (line) => write(stderr, `${line}\n`),
@@ -359,6 +385,7 @@ export async function runAgyAcp(
       models?: { availableModels?: AgyModelInfo[] };
     }>("session/new", { cwd, mcpServers: [] });
     sessionId = session.sessionId;
+    log(`session ${sessionId}`);
 
     if (args.model) {
       const available = session.models?.availableModels ?? [];

@@ -9,6 +9,7 @@ import {
   choosePermissionOutcome,
   isSupportedAgyVersion,
   parseAgyAcpArgs,
+  readAgyAcpReport,
   resolveAgyModelId,
   runAgyAcp,
   wrapAgyInvocationForAcp,
@@ -158,6 +159,14 @@ describe("wrapAgyInvocationForAcp", () => {
   });
 });
 
+describe("readAgyAcpReport", () => {
+  it("takes no session id that could lead out of agy's folder", () => {
+    expect(readAgyAcpReport("[agy-acp] session ../../x\n")).toEqual({
+      denied: [],
+    });
+  });
+});
+
 // ---------------------------------------------------------------------------
 // runAgyAcp against a scripted fake `agy acp` server
 // ---------------------------------------------------------------------------
@@ -170,8 +179,8 @@ type Rpc = {
 };
 
 interface FakeAgentOptions {
-  /** Permission request the agent sends during the prompt turn. */
-  permission?: boolean;
+  /** Title of a permission request the agent sends during the prompt turn. */
+  permission?: string;
   stopReason?: string;
   /** agentInfo.version reported by initialize. */
   version?: string;
@@ -284,7 +293,7 @@ function fakeAgent(options: FakeAgentOptions = {}) {
                 method: "session/request_permission",
                 params: {
                   sessionId,
-                  toolCall: { title: "echo hi" },
+                  toolCall: { title: options.permission },
                   options: [
                     { optionId: "allow", kind: "allow_once" },
                     { optionId: "deny", kind: "reject_once" },
@@ -397,7 +406,7 @@ describe("runAgyAcp", () => {
   });
 
   it("denies permission requests on a restricted launch", async () => {
-    const agent = fakeAgent({ permission: true });
+    const agent = fakeAgent({ permission: "echo hi" });
     const result = await run(
       ["agy", "--mode", "accept-edits", "-p", "hello"],
       agent,
@@ -409,11 +418,22 @@ describe("runAgyAcp", () => {
     expect(reply?.result).toEqual({
       outcome: { outcome: "selected", optionId: "deny" },
     });
-    expect(result.stderr).toMatch(/denied permission for echo hi/);
+    expect(readAgyAcpReport(result.stderr)).toEqual({
+      sessionId: "s-1",
+      denied: ["echo hi"],
+    });
+  });
+
+  it("reports a denied command of many lines as one line", async () => {
+    const agent = fakeAgent({ permission: "cat > a.sh <<'EOF'\nls\nEOF" });
+    const result = await run(["agy", "-p", "hello"], agent);
+    expect(readAgyAcpReport(result.stderr).denied).toEqual([
+      "cat > a.sh <<'EOF' ls EOF",
+    ]);
   });
 
   it("approves permission requests on an auto-approve launch", async () => {
-    const agent = fakeAgent({ permission: true });
+    const agent = fakeAgent({ permission: "echo hi" });
     await run(["agy", "--dangerously-skip-permissions", "-p", "hello"], agent);
     const reply = agent.received.find(
       (message) => message.id === "1" && message.method === undefined,

@@ -1,9 +1,20 @@
-import { mkdtempSync, rmSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { GenerateInput } from "../types.js";
 import {
   AntigravityProvider,
+  buildEditInstruction,
   buildInstruction,
   classifyAgyError,
   classifyReplyKeyword,
@@ -14,6 +25,31 @@ import { runCapture } from "./codex.js";
 vi.mock("./codex.js", () => ({
   runCapture: vi.fn(),
 }));
+
+const JPEG = [0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10];
+const SESSION = "19e6c2c5-0f9c-4941-8684-0c224e6c5c77";
+
+/** Saves a picture as agy does: in the folder that it keeps for a session. */
+function agySaves(root: string, name: string, session = SESSION): string {
+  const dir = path.join(root, "brain", session);
+  mkdirSync(dir, { recursive: true });
+  const file = path.join(dir, name);
+  writeFileSync(file, Buffer.from([...JPEG, ...Buffer.from(name)]));
+  return file;
+}
+
+/** What `runCapture` returns for an agy turn: its reply and the driver's log. */
+function agyTurn(reply: string, ...log: string[]) {
+  return {
+    code: 0,
+    stdout: `${reply}\n`,
+    stderr: [`session ${SESSION}`, ...log]
+      .map((line) => `[agy-acp] ${line}\n`)
+      .join(""),
+  };
+}
+
+const DENIED = "denied permission for cp a.jpg b.jpg (restricted launch)";
 
 describe("sniffImageFormat", () => {
   it("detects JPEG from magic bytes", () => {
@@ -45,20 +81,17 @@ describe("sniffImageFormat", () => {
 });
 
 describe("buildInstruction", () => {
-  it("lists every target path the agent must write to", () => {
+  it("asks for one line per picture, with the path that the tool saved", () => {
     const out = buildInstruction({
       prompt: "a red apple",
       size: "1024x1024",
       quality: "auto",
       n: 2,
-      targets: ["/tmp/a/img-1.img", "/tmp/a/img-2.img"],
       refPaths: [],
     });
-    expect(out).toContain("image[0] -> /tmp/a/img-1.img");
-    expect(out).toContain("image[1] -> /tmp/a/img-2.img");
-    expect(out).toContain("SAVED:/tmp/a/img-1.img");
-    expect(out).toContain("SAVED:/tmp/a/img-2.img");
     expect(out).toContain("2 distinct images");
+    expect(out).toContain("reply with 2 lines");
+    expect(out).toContain("SAVED:<absolute path>");
   });
 
   it("supports native image-generator routing with legacy tool fallback", () => {
@@ -67,13 +100,11 @@ describe("buildInstruction", () => {
       size: "1024x1024",
       quality: "auto",
       n: 1,
-      targets: ["/tmp/a/img.img"],
       refPaths: [],
     });
     expect(out).toContain("image-generator");
     expect(out).toContain("otherwise use the `generate_image` tool");
     expect(out).toContain("Wait for all image generation to finish");
-    expect(out).toContain("Preserve the original image bytes");
     expect(out).toContain(
       "If neither native image-generation route is available",
     );
@@ -88,7 +119,6 @@ describe("buildInstruction", () => {
       size: "auto",
       quality: "auto",
       n: 1,
-      targets: ["/tmp/o.img"],
       refPaths: ["/tmp/refs/ref-0.jpg"],
     });
     expect(out).toContain("Reference images");
@@ -101,11 +131,26 @@ describe("buildInstruction", () => {
       size: "auto",
       quality: "auto",
       n: 1,
-      targets: ["/tmp/x.img"],
       refPaths: [],
     });
     expect(out).toContain("one image");
     expect(out).not.toContain("distinct images");
+  });
+
+  // Every one of these needs a permission, and a refused one ends the turn.
+  it("keeps agy from commands and from moving the pictures", () => {
+    const rule =
+      /do not copy, move, rename, or convert it, and do not run commands/;
+    expect(
+      buildInstruction({
+        prompt: "x",
+        size: "auto",
+        quality: "auto",
+        n: 1,
+        refPaths: [],
+      }),
+    ).toMatch(rule);
+    expect(buildEditInstruction("/tmp/cup.png", "blue")).toMatch(rule);
   });
 });
 
@@ -153,6 +198,15 @@ describe("classifyAgyError", () => {
         stderr: "",
       }).kind,
     ).toBe("rate-limit");
+  });
+  it("takes no 429 inside a session id for a rate limit", () => {
+    expect(
+      classifyAgyError({
+        code: 1,
+        stdout: "",
+        stderr: "[agy-acp] session 19e6c429-0f9c-4941-8684-0c224e6c5c77\n",
+      }).kind,
+    ).toBe("other");
   });
   it("maps content-policy errors to safety-refused", () => {
     expect(
@@ -226,6 +280,19 @@ describe("AntigravityProvider.generate", () => {
     vi.restoreAllMocks();
   });
 
+  function generate(input: Partial<GenerateInput> = {}) {
+    return new AntigravityProvider().generate({
+      prompt: "a red apple",
+      size: "auto",
+      quality: "auto",
+      n: 1,
+      outDir: tmp,
+      runShortid: "abc123",
+      signal: new AbortController().signal,
+      ...input,
+    });
+  }
+
   it("throws timeout error when runCapture times out", async () => {
     vi.mocked(runCapture).mockResolvedValue({
       code: 124,
@@ -233,19 +300,7 @@ describe("AntigravityProvider.generate", () => {
       stderr: "",
       timedOut: true,
     });
-    const p = new AntigravityProvider();
-    await expect(
-      p.generate({
-        prompt: "test",
-        size: "auto",
-        quality: "auto",
-        n: 1,
-        outDir: tmp,
-        signal: new AbortController().signal,
-      }),
-    ).rejects.toMatchObject({
-      kind: "timeout",
-    });
+    await expect(generate()).rejects.toMatchObject({ kind: "timeout" });
   });
 
   it("throws classified error when runCapture fails with non-zero code", async () => {
@@ -254,19 +309,7 @@ describe("AntigravityProvider.generate", () => {
       stdout: "",
       stderr: "Sign in required to continue",
     });
-    const p = new AntigravityProvider();
-    await expect(
-      p.generate({
-        prompt: "test",
-        size: "auto",
-        quality: "auto",
-        n: 1,
-        outDir: tmp,
-        signal: new AbortController().signal,
-      }),
-    ).rejects.toMatchObject({
-      kind: "auth-required",
-    });
+    await expect(generate()).rejects.toMatchObject({ kind: "auth-required" });
   });
 
   it("throws classified reply keyword error if stdout contains NO_IMAGE_TOOL", async () => {
@@ -275,156 +318,133 @@ describe("AntigravityProvider.generate", () => {
       stdout: "NO_IMAGE_TOOL\n",
       stderr: "",
     });
-    const p = new AntigravityProvider();
-    await expect(
-      p.generate({
-        prompt: "test",
-        size: "auto",
-        quality: "auto",
-        n: 1,
-        outDir: tmp,
-        signal: new AbortController().signal,
-      }),
-    ).rejects.toMatchObject({
-      kind: "not-installed",
-    });
+    await expect(generate()).rejects.toMatchObject({ kind: "not-installed" });
   });
 
-  it("throws other error if output file is not written", async () => {
-    vi.mocked(runCapture).mockResolvedValue({
-      code: 0,
-      stdout: "SAVED:/tmp/nonexistent.img\n",
-      stderr: "",
-    });
-    const p = new AntigravityProvider();
-    await expect(
-      p.generate({
-        prompt: "test",
-        size: "auto",
-        quality: "auto",
-        n: 1,
-        outDir: tmp,
-        signal: new AbortController().signal,
-      }),
-    ).rejects.toMatchObject({
-      kind: "other",
-    });
-  });
+  it("takes the pictures that the reply names, in its order", async () => {
+    const saved = ["second_2.jpg", "first_1.jpg"].map((name) =>
+      agySaves(tmp, name),
+    );
+    vi.mocked(runCapture).mockResolvedValue(
+      agyTurn(
+        `Generating image...\n\nSAVED:${saved[0]}\nSAVED: \`${saved[1]}\``,
+      ),
+    );
 
-  it("creates the files and returns successful results on success", async () => {
-    vi.mocked(runCapture).mockImplementation(async (_bin, args) => {
-      const instruction = args[args.length - 1];
-      if (typeof instruction === "string") {
-        const matches = instruction.matchAll(/image\[\d+\]\s+->\s+(\S+)/g);
-        for (const match of matches) {
-          const filePath = match[1];
-          if (filePath) {
-            const fs = await import("node:fs/promises");
-            const jpegMagic = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10]);
-            await fs.writeFile(filePath, jpegMagic);
-          }
-        }
-      }
-      return { code: 0, stdout: "SAVED", stderr: "" };
-    });
+    const results = await generate({ n: 2 });
 
-    const p = new AntigravityProvider();
-    const results = await p.generate({
-      prompt: "test",
-      size: "auto",
-      quality: "auto",
-      n: 2,
-      outDir: tmp,
-      signal: new AbortController().signal,
-    });
-
-    expect(results).toHaveLength(2);
-    expect(results[0]?.vendor).toBe("antigravity");
-    expect(results[0]?.model).toBe("agy-internal");
-    expect(results[0]?.mime).toBe("image/jpeg");
-    expect(results[0]?.filePath).toMatch(/\.jpg$/);
     // Filename must not embed a fictional model name; only vendor + runShortid.
-    expect(results[0]?.filePath).not.toMatch(/gemini|nano-banana/);
-    expect(results[1]?.vendor).toBe("antigravity");
-    expect(results[1]?.model).toBe("agy-internal");
-    expect(results[1]?.mime).toBe("image/jpeg");
-    expect(results[1]?.filePath).toMatch(/\.jpg$/);
+    expect(results.map((r) => path.basename(r.filePath))).toEqual([
+      "antigravity-abc123-1.jpg",
+      "antigravity-abc123-2.jpg",
+    ]);
+    expect(results.map((r) => readFileSync(r.filePath))).toEqual(
+      saved.map((file) => readFileSync(file)),
+    );
+    expect(results[0]).toMatchObject({
+      vendor: "antigravity",
+      model: "agy-internal",
+      mime: "image/jpeg",
+    });
+  });
+
+  it("replaces no file of the output folder", async () => {
+    const mine = path.join(tmp, "antigravity-abc123.jpg");
+    writeFileSync(mine, "mine");
+    vi.mocked(runCapture).mockResolvedValue(
+      agyTurn(`SAVED:${agySaves(tmp, "apple_1.jpg")}`),
+    );
+
+    const [result] = await generate();
+
+    expect(result?.filePath).toBe(path.join(tmp, "antigravity-abc123-2.jpg"));
+    expect(readFileSync(mine, "utf8")).toBe("mine");
+  });
+
+  // Another agy can be saving pictures at the same moment.
+  it("takes no picture from the folder of another session", async () => {
+    const foreign = agySaves(tmp, "apple_1.jpg", "another-session");
+    vi.mocked(runCapture).mockResolvedValue(agyTurn(`SAVED:${foreign}`));
+
+    await expect(generate()).rejects.toMatchObject({
+      kind: "other",
+      cause: { message: expect.stringContaining("0 of 1") },
+    });
+  });
+
+  it("fails when the reply names fewer pictures than asked for", async () => {
+    const saved = agySaves(tmp, "apple_1.jpg");
+    const missing = path.join(path.dirname(saved), "apple_2.jpg");
+    vi.mocked(runCapture).mockResolvedValue(
+      agyTurn(`SAVED:${saved}\nSAVED:${saved}\nSAVED:${missing}`),
+    );
+
+    await expect(generate({ n: 2 })).rejects.toMatchObject({
+      kind: "other",
+      cause: { message: expect.stringContaining("1 of 2") },
+    });
+  });
+
+  // agy ends the turn without a word once a request is denied.
+  it.each([
+    ["a turn that ends", {}],
+    ["a turn that runs into the time limit", { code: 124, timedOut: true }],
+  ])("names what agy asked for in vain, after %s", async (_when, end) => {
+    vi.mocked(runCapture).mockResolvedValue({ ...agyTurn("", DENIED), ...end });
+
+    await expect(generate()).rejects.toMatchObject({
+      kind: "other",
+      cause: { message: expect.stringContaining("cp a.jpg b.jpg") },
+    });
   });
 
   it("generates when the session only exposes the image-generator route", async () => {
-    vi.mocked(runCapture).mockImplementation(async (_bin, args) => {
-      const instruction = args[args.length - 1] ?? "";
-      if (!instruction.includes("image-generator")) {
-        return { code: 0, stdout: "NO_IMAGE_TOOL\n", stderr: "" };
-      }
-      const fs = await import("node:fs/promises");
-      for (const match of instruction.matchAll(/image\[\d+\]\s+->\s+(\S+)/g)) {
-        if (match[1]) {
-          await fs.writeFile(
-            match[1],
-            Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10]),
-          );
-        }
-      }
-      return { code: 0, stdout: "SAVED", stderr: "" };
-    });
+    const saved = agySaves(tmp, "robot_1.jpg");
+    vi.mocked(runCapture).mockImplementation(async (_bin, args) =>
+      agyTurn(
+        args.at(-1)?.includes("image-generator")
+          ? `SAVED:${saved}`
+          : "NO_IMAGE_TOOL",
+      ),
+    );
 
-    const results = await new AntigravityProvider().generate({
-      prompt: "a robot with a blue umbrella",
-      size: "auto",
-      quality: "auto",
-      n: 1,
-      outDir: tmp,
-      signal: new AbortController().signal,
-    });
-
-    expect(results).toHaveLength(1);
-    expect(results[0]?.mime).toBe("image/jpeg");
-    expect(results[0]?.filePath).toMatch(/\.jpg$/);
+    expect(await generate()).toHaveLength(1);
   });
 
   // agy runs over ACP through `oma agent:acp`; the agy argv follows the
   // binary. Regression for 21141241: `-p` is a value flag, so it must sit
   // immediately before the instruction and never lead the agy argv.
-  it("runs agy through the ACP driver with -p immediately before the prompt", async () => {
-    let captured: readonly string[] = [];
-    vi.mocked(runCapture).mockImplementation(async (_bin, args) => {
-      captured = args;
-      const instruction = args[args.length - 1];
-      if (typeof instruction === "string") {
-        for (const m of instruction.matchAll(/image\[\d+\]\s+->\s+(\S+)/g)) {
-          const filePath = m[1];
-          if (filePath) {
-            const fs = await import("node:fs/promises");
-            await fs.writeFile(
-              filePath,
-              Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10]),
-            );
-          }
-        }
-      }
-      return { code: 0, stdout: "SAVED", stderr: "" };
+  it("starts agy without approvals, in a folder with copies of the references", async () => {
+    const reference = path.join(tmp, "cup.jpg");
+    writeFileSync(reference, Buffer.from(JPEG));
+    let argv: readonly string[] = [];
+    let cwd = "";
+    let seen: string[] = [];
+    vi.mocked(runCapture).mockImplementation(
+      async (_bin, args, _signal, _timeoutMs, options) => {
+        argv = args;
+        cwd = options?.cwd ?? "";
+        seen = readdirSync(cwd);
+        return agyTurn(`SAVED:${agySaves(tmp, "apple_1.jpg")}`);
+      },
+    );
+
+    await generate({
+      referenceImages: [{ path: reference, mime: "image/jpeg" }],
     });
 
-    const p = new AntigravityProvider();
-    await p.generate({
-      prompt: "a red apple",
-      size: "auto",
-      quality: "auto",
-      n: 1,
-      outDir: tmp,
-      signal: new AbortController().signal,
-    });
-
-    const driver = captured.indexOf("agent:acp");
-    expect(driver).toBeGreaterThanOrEqual(0);
-    const agyArgs = captured.slice(driver + 1);
-    expect(agyArgs[0]).toBe("agy");
-    expect(agyArgs[1]).toBe("--dangerously-skip-permissions");
-    expect(agyArgs).not.toContain("--print-timeout");
-    const pIndex = agyArgs.indexOf("-p");
-    expect(pIndex).toBe(agyArgs.length - 2);
-    expect(agyArgs[pIndex + 1]).toContain("a red apple");
+    expect(argv.slice(argv.indexOf("agent:acp") + 1)).toEqual([
+      "agy",
+      "--mode",
+      "default",
+      "--add-dir",
+      cwd,
+      "-p",
+      expect.stringContaining("a red apple"),
+    ]);
+    expect(seen).toEqual(["ref-0.jpg"]);
+    expect(argv.at(-1)).toContain(path.join(cwd, "ref-0.jpg"));
+    expect(existsSync(cwd)).toBe(false);
   });
 });
 
@@ -453,35 +473,44 @@ describe("AntigravityProvider.edit", () => {
   }
 
   it("passes the picture to the image tool and takes what agy saves", async () => {
+    const saved = agySaves(tmp, "cup_blue_1.jpg");
     let argv: readonly string[] = [];
     vi.mocked(runCapture).mockImplementation(async (_bin, args) => {
       argv = args;
-      const fs = await import("node:fs/promises");
-      await fs.writeFile(
-        path.join(tmp, "edited.img"),
-        Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10]),
-      );
-      return { code: 0, stdout: "SAVED", stderr: "" };
+      return agyTurn(`SAVED:${saved}`);
     });
 
     const result = await new AntigravityProvider().edit(input());
 
-    expect(result).toMatchObject({ mime: "image/jpeg", vendor: "antigravity" });
-    expect(argv).toContain("--dangerously-skip-permissions");
-    expect(argv[argv.indexOf("--add-dir") + 1]).toBe(tmp);
+    expect(result).toMatchObject({
+      filePath: realpathSync.native(saved),
+      mime: "image/jpeg",
+      vendor: "antigravity",
+    });
+    expect(argv.slice(argv.indexOf("agent:acp") + 1, -1)).toEqual([
+      "agy",
+      "--mode",
+      "default",
+      "--add-dir",
+      tmp,
+      "-p",
+    ]);
     expect(argv.at(-1)).toContain("ImagePaths");
     expect(argv.at(-1)).toContain(input().picture.path);
     expect(argv.at(-1)).toContain("The change: make the cup blue");
   });
 
   it("fails when agy saves no picture", async () => {
-    vi.mocked(runCapture).mockResolvedValue({
-      code: 0,
-      stdout: "done",
-      stderr: "",
-    });
+    vi.mocked(runCapture).mockResolvedValue(agyTurn("done"));
     await expect(new AntigravityProvider().edit(input())).rejects.toMatchObject(
       { kind: "other" },
+    );
+  });
+
+  it("names what agy asked for in vain", async () => {
+    vi.mocked(runCapture).mockResolvedValue(agyTurn("", DENIED));
+    await expect(new AntigravityProvider().edit(input())).rejects.toMatchObject(
+      { cause: { message: expect.stringContaining("cp a.jpg b.jpg") } },
     );
   });
 });

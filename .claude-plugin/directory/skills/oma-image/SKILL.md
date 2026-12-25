@@ -104,7 +104,7 @@ Codex and Antigravity redraw the whole picture from the one you give.
 ### Resource scope and effects
 Reads attached or reference images. `edit` sends a copy of the picture to the vendor and never writes over the original. Creates image files and `manifest.json` under `.agents/results/images/` or the requested output directory. Runs the provider CLIs (Codex, `agy`), which call their own backends, and calls the Pollinations API. Uses provider auth and API keys. Provider APIs may be paid or rate-limited.
 
-The `antigravity` vendor starts `agy` with `--dangerously-skip-permissions`, in the output folder (for `edit`, in a temporary folder that holds a copy of the picture): every tool request of `agy` during that run, commands included, is approved without asking.
+The `antigravity` vendor starts `agy` in a temporary folder that holds nothing but copies of the pictures you pass, and approves nothing: `agy` can only do what the user's own `agy` settings allow. When it asks for more, such as a command, the run fails and names the request.
 
 ### Guardrails
 
