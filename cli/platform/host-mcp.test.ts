@@ -341,4 +341,47 @@ describe("a server that leaves .agents/mcp.json", () => {
     });
     expect(ledger()).toEqual({});
   });
+
+  it("migrates legacy Windows backslash ledger keys and cleans orphaned servers", () => {
+    const agy = targetOf("antigravity");
+    const canvaEntry = { serverUrl: canva.url };
+    const ownEntry = { serverUrl: own.url };
+    setServers(agy, { canva: canvaEntry, own: ownEntry });
+    write(join(root, ".agents", "state", "host-mcp.json"), {
+      ".agents\\mcp_config.json": {
+        canva: hashOf(canvaEntry),
+        own: hashOf(ownEntry),
+      },
+    });
+    template({ own });
+
+    expect(seedHostMcp(root, ["antigravity"], { home })).toEqual([agy.path]);
+    expect(servers(agy)).toEqual({ own: ownEntry });
+    expect(ledger()).toEqual({
+      ".agents/mcp_config.json": { own: hashOf(ownEntry) },
+    });
+  });
+
+  it("merges legacy backslash and POSIX ledger keys with POSIX taking precedence", () => {
+    const agy = targetOf("antigravity");
+    const canvaEntry = { serverUrl: canva.url };
+    const ownEntry = { serverUrl: own.url };
+    setServers(agy, { canva: canvaEntry, own: ownEntry });
+    write(join(root, ".agents", "state", "host-mcp.json"), {
+      ".agents/mcp_config.json": {
+        own: hashOf(ownEntry),
+      },
+      ".agents\\mcp_config.json": {
+        canva: hashOf(canvaEntry),
+        own: "stale-hash-from-29.0.2",
+      },
+    });
+    template({ own });
+
+    expect(seedHostMcp(root, ["antigravity"], { home })).toEqual([agy.path]);
+    expect(servers(agy)).toEqual({ own: ownEntry });
+    expect(ledger()).toEqual({
+      ".agents/mcp_config.json": { own: hashOf(ownEntry) },
+    });
+  });
 });

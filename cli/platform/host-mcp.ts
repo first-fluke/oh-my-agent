@@ -83,6 +83,10 @@ export function unlinkFromTemplate(root: string, path: string): void {
     unlinkSync(path);
 }
 
+/** Normalize saved ledger keys to POSIX separators (migrating Windows `\` keys). */
+const normalizeLedgerKey = (key: string): string =>
+  toPosixPath(key).replaceAll("\\", "/");
+
 /**
  * Register what the selected hosts get beside the code server: chrome-devtools
  * and, for some hosts, the servers of `.agents/mcp.json`. A server the user
@@ -107,7 +111,20 @@ export function seedHostMcp(
   // project.
   const ledgerPath = join(root, ".agents", "state", "host-mcp.json");
   const saved: unknown = safeReadJson(ledgerPath);
-  const copied: Record<string, unknown> = isRecord(saved) ? { ...saved } : {};
+  const copied: Record<string, Record<string, unknown>> = {};
+  if (isRecord(saved)) {
+    // Load legacy backslash keys first so newer POSIX keys take precedence.
+    const entries = Object.entries(saved).sort(
+      ([a], [b]) =>
+        Number(a === normalizeLedgerKey(a)) -
+        Number(b === normalizeLedgerKey(b)),
+    );
+    for (const [key, value] of entries) {
+      if (!isRecord(value)) continue;
+      const file = normalizeLedgerKey(key);
+      copied[file] = { ...copied[file], ...value };
+    }
+  }
 
   for (const target of targets) {
     const { seed } = target;
