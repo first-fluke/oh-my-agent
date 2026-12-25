@@ -1,5 +1,12 @@
 # Changelog
 
+## [20.1.0](https://github.com/first-fluke/oh-my-agent/compare/web-v20.0.2...web-v20.1.0) (2026-12-25)
+
+
+### Features
+
+* **skills:** keep skills and workflows only in .agents ([0a88eaf](https://github.com/first-fluke/oh-my-agent/commit/0a88eaf7b2076ab14eddd3708d2e1bbee9107155))
+
 ## [20.0.2](https://github.com/first-fluke/oh-my-agent/compare/web-v20.0.1...web-v20.0.2) (2026-12-25)
 
 
