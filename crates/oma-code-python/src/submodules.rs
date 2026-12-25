@@ -9,9 +9,14 @@ use std::sync::Arc;
 
 use oma_code_core::{ProjectPath, Refusal, SourceText};
 
+use crate::around::is_name;
 use crate::files::Files;
 use crate::tokens::{Role, Tokens};
 use crate::ty::{Said, Spot, Target, Ty};
+
+/// The modules of one file, by the offsets at which the imports begin that give their first names. Their own names are
+/// those behind the dots of the import.
+pub type Further = BTreeMap<usize, BTreeSet<Vec<String>>>;
 
 /// Where the names at these places lead. A file in which one leads nowhere goes to `ty` once more, with an import for each of
 /// these modules at its end. It stands in a function, so it gives no name to the file.
@@ -33,7 +38,9 @@ pub fn definitions(
         if !modules.is_empty() {
             let tokens = files.tokens(path)?;
             let modules = Vec::from_iter(modules).join(", ");
-            let text = format!("{}\ndef __(): import {modules}\n", tokens.source().as_str());
+            let source = tokens.source().as_str();
+            // The last line of the file can go on in the next one.
+            let text = format!("{source}\n\ndef __(): import {modules}\n");
             ty.write(path, Arc::new(SourceText::new(text)))?;
             again.extend(numbers);
         }
@@ -45,43 +52,79 @@ pub fn definitions(
     Ok(all)
 }
 
-/// Their whole names, as far as nothing else can be meant.
+/// Their whole names, as far as nothing else can be meant. The files remember which import counts for each of them.
 fn modules(files: &Files, path: &ProjectPath) -> Result<BTreeSet<String>, Refusal> {
     let tokens = files.tokens(path)?;
     let texts = |parts: &[usize]| Vec::from_iter(parts.iter().map(|part| tokens.text(*part)));
-    // What the file calls by a name, with its whole name. Behind dots nobody knows that one.
+    // What the file calls by a name: a module, or what an import takes from one.
     let mut known = BTreeMap::<_, Vec<_>>::new();
-    for import in tokens.imports().iter().filter(|import| import.dots == 0) {
+    for import in tokens.imports() {
         for (parts, alias) in &import.names {
-            let module = match alias {
-                None if !import.is_from() => &parts[..1],
-                _ => &parts[..],
+            let (module, taken) = match alias {
+                _ if import.is_from() => (&import.module[..], &parts[..]),
+                None => (&parts[..1], &[][..]),
+                Some(_) => (&parts[..], &[][..]),
             };
-            let module = [texts(&import.module), texts(module)].concat();
             let name = tokens.text(alias.unwrap_or(parts[0]));
-            known.entry(name).or_default().push(module);
+            let named = (import, texts(module), texts(taken));
+            known.entry(name).or_default().push(named);
+        }
+    }
+    // Such a name, and those behind it.
+    let mut chains = BTreeSet::new();
+    for token in 0..tokens.len() {
+        let dots = (token + 1..).step_by(2);
+        let dots = dots.take_while(|dot| tokens.is(*dot, "."));
+        let chain: Vec<_> = dots.map(|dot| tokens.text(dot + 1)).collect();
+        let name = tokens.text(token);
+        if !chain.is_empty() && known.contains_key(name) && tokens.role_of(token) == Role::Name {
+            chains.insert((name, chain));
         }
     }
     let mut all = BTreeSet::new();
-    for token in 0..tokens.len() {
-        let modules = known.get(tokens.text(token)).into_iter().flatten();
-        for module in modules.filter(|_| tokens.role_of(token) == Role::Name) {
-            let mut parts = module.clone();
-            let mut dot = token + 1;
-            while tokens.is(dot, ".") && has(files, &parts, tokens.text(dot + 1))? {
-                parts.push(tokens.text(dot + 1));
-                dot += 2;
-            }
-            if parts.len() > module.len() {
-                all.insert(parts.join("."));
+    let mut further = Further::new();
+    for (name, chain) in chains {
+        for (import, module, taken) in &known[name] {
+            for package in packages(path, import.dots) {
+                let mut parts = [&package[..], module].concat();
+                let least = parts.len() + taken.len();
+                for name in taken.iter().chain(&chain) {
+                    if !has(files, &parts, name)? {
+                        break;
+                    }
+                    parts.push(name);
+                }
+                if parts.len() > least {
+                    let own = parts[package.len()..].iter();
+                    let own = own.map(|part| (*part).to_owned()).collect();
+                    let begin = tokens.range(import.all.start).start;
+                    further.entry(begin).or_default().insert(own);
+                    all.insert(parts.join("."));
+                }
             }
         }
     }
+    files.further.borrow_mut().insert(path.clone(), further);
     Ok(all)
+}
+
+/// The names that a package can have that is named by so many dots. Only `ty` knows from which folder around it they count.
+fn packages(path: &ProjectPath, dots: usize) -> Vec<Vec<&str>> {
+    if dots == 0 {
+        return vec![vec![]];
+    }
+    let parts: Vec<_> = path.as_str().split('/').rev().skip(dots).collect();
+    let names = parts.iter().take_while(|name| is_name(name));
+    let all = (1..=names.count()).map(|count| parts[..count].iter().rev().copied().collect());
+    all.collect()
 }
 
 /// Is there a module with this name in a package, and does the package leave the name to it?
 fn has(files: &Files, package: &[&str], name: &str) -> Result<bool, Refusal> {
+    // Nobody can import a file with the name of a keyword, and an import of it would be an error.
+    if !is_name(name) {
+        return Ok(false);
+    }
     let mut is_there = false;
     for folder in files.tree()?.around(package, name) {
         for file in files.folders.files_of(folder) {
@@ -118,4 +161,50 @@ fn is_taken(tokens: &Tokens, package: &[&str], name: &str) -> bool {
             let is_same = tokens.is(token, name) || tokens.is(token, "__getattr__");
             is_same && matches!(tokens.role_of(token), Role::Name | Role::Declared)
         })
+}
+
+#[cfg(test)]
+mod tests {
+    use oma_code_core::testing::Project;
+
+    use super::*;
+    use crate::testing::path;
+
+    /// Such a name in an import would be an error, and nobody could rely on the others in it.
+    #[test]
+    fn names_that_no_import_can_have() {
+        let project = Project::new(&[
+            ("shop/__init__.py", ""),
+            ("shop/cart.py", ""),
+            ("shop/class.py", ""),
+            ("shop/match.py", ""),
+            (
+                "main.py",
+                "import shop\nshop.cart, shop.class, shop.match\n",
+            ),
+        ]);
+        let context = project.context();
+        let files = Files::new(&context);
+        let found = modules(&files, &path("main.py")).unwrap();
+        assert_eq!(Vec::from_iter(found), ["shop.cart", "shop.match"]);
+        for (file, dots, names) in [
+            ("main.py", 1, &[][..]),
+            ("shop/main.py", 1, &["shop"]),
+            ("shop/main.py", 2, &[]),
+            (
+                "src/shop/goods/main.py",
+                1,
+                &["goods", "shop.goods", "src.shop.goods"],
+            ),
+            ("src/shop/goods/__init__.py", 2, &["shop", "src.shop"]),
+            ("my-app/shop/main.py", 1, &["shop"]),
+            ("lambda/shop/main.py", 1, &["shop"]),
+        ] {
+            let path = path(file);
+            let found = packages(&path, dots)
+                .into_iter()
+                .map(|parts| parts.join("."));
+            assert_eq!(found.collect::<Vec<_>>(), names, "{file} {dots}");
+        }
+    }
 }

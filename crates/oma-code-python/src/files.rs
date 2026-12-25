@@ -12,6 +12,7 @@ use oma_code_core::{Context, Found, Language, ProjectPath, Refusal, Unread};
 use oma_code_syntax::Outline;
 use toml::Table;
 
+use crate::submodules::Further;
 use crate::tokens::{Kind, Tokens, in_name};
 
 pub struct Files<'c> {
@@ -21,6 +22,8 @@ pub struct Files<'c> {
     tables: RefCell<HashMap<ProjectPath, Option<Rc<Table>>>>,
     tree: OnceCell<Tree>,
     own_names: OnceCell<HashSet<String>>,
+    /// Modules that `ty` got for a file, although the file does not import them itself.
+    pub further: RefCell<HashMap<ProjectPath, Further>>,
     pub folders: Rc<Folders<'c>>,
 }
 
@@ -470,6 +473,7 @@ impl<'c> Files<'c> {
             tables: RefCell::default(),
             tree: OnceCell::new(),
             own_names: OnceCell::new(),
+            further: RefCell::default(),
             folders: Rc::new(Folders::new(context)),
         }
     }

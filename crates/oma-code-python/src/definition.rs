@@ -209,7 +209,7 @@ pub fn write_behind<'s>(
         // What `ty` has got there before stays, like the imports of modules.
         let source = ty.text(path)?;
         let source = source.as_str();
-        let text = texts.entry(path).or_insert_with(|| format!("{source}\n"));
+        let text = texts.entry(path).or_insert_with(|| format!("{source}\n\n"));
         text.push_str(&before);
         ends.push(Spot::new(path, text.len()));
         let name = source[*offset..].split(|c| !in_name(c)).next();
@@ -890,6 +890,12 @@ mod tests {
                 "start.py",
                 "from config import load\nimport os\nload, os.path\n",
             ),
+            // Its name is there as soon as somebody has imported it.
+            ("a/src/plain/near.py", ""),
+            ("a/src/plain/far.py", "def load(): ...\n"),
+            ("b/src/plain/far.py", "\ndef load(): ...\n"),
+            ("b/src/whole.py", "import plain.near\nplain.far.load\n"),
+            ("whole.py", "import plain.near\nplain.far.load\n"),
         ]);
         let main = ("b/src/main.py", "import |load");
         assert_eq!(all_known(&project, &[main]), ["b/src/config.py:2:5"]);
@@ -902,6 +908,11 @@ mod tests {
         let first = "a/src/config.py:1:5";
         assert_eq!(found[..2], [first, first]);
         assert_eq!(open, [(1, Why::Undecided), (3, Why::Undecided)]);
+        let whole = ("b/src/whole.py", "far.|load");
+        assert_eq!(all_known(&project, &[whole]), ["b/src/plain/far.py:2:5"]);
+        let (found, open) = declared(&project, &[("whole.py", "far.|load")]);
+        assert_eq!(found, ["a/src/plain/far.py:1:5"]);
+        assert_eq!(open, [(2, Why::Undecided)]);
     }
 
     /// Only `ty` knows through which modules it gets to a type. One of them imports what two services have.

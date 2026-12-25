@@ -366,7 +366,8 @@ impl Search<'_> {
     fn without_exits(&mut self, ty: &mut Ty, never: Vec<Left>) -> Result<Vec<Left>, Refusal> {
         let spots: Vec<_> = never.iter().map(|left| left.mention.spot.clone()).collect();
         for path in spots.iter().map(|spot| &spot.path).collect::<BTreeSet<_>>() {
-            let text = self.files.tokens(path)?.without_exits();
+            let text = ty.text(path)?;
+            let text = self.files.tokens(path)?.without_exits(text.as_str());
             ty.write(path, Arc::new(SourceText::new(text)))?;
         }
         let mut still = Vec::new();

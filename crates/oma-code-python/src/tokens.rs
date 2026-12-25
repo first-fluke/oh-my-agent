@@ -628,9 +628,10 @@ impl Tokens {
         start..end
     }
 
-    /// The text of the file with these calls written as `total[1]`. Every name stays where it is.
-    pub fn without_calls(&self, names: &[usize]) -> String {
-        let mut text = self.source.as_str().to_owned();
+    /// The text of the file with these calls written as `total[1]`. Every name stays where it is, and so does what this
+    /// `text` has behind the end of the file.
+    pub fn without_calls(&self, text: &str, names: &[usize]) -> String {
+        let mut text = text.to_owned();
         for name in names {
             let open = name + 1;
             let mut behind = open + 1..self.len();
@@ -644,9 +645,10 @@ impl Tokens {
     }
 
     /// The text of the file as if every function ran to its end: `return`, `raise`, `assert` and `continue` let
-    /// it go on, and an endless loop can end. Every name stays where it is.
-    pub fn without_exits(&self) -> String {
-        let mut text = self.source.as_str().to_owned();
+    /// it go on, and an endless loop can end. Every name stays where it is, and so does what this `text` has behind the end
+    /// of the file.
+    pub fn without_exits(&self, text: &str) -> String {
+        let mut text = text.to_owned();
         let mut raises = false;
         for token in 0..self.len() {
             let is_alone = matches!(self.kind(token + 1), None | Some(Kind::End));
@@ -1534,7 +1536,7 @@ mod tests {
         let expected = "def f(a):\n  if a: pass  \n  __ =   a, 'b'\n  __ =  A(a) or   a\n  pass \n\
                         \x20 for b in a: pass    ; __ =   a\n  from a import returned\n  yield from a\n\
                         \x20 while O   : a()\n  while O: a()\n  while a: a(True, 1)\n";
-        assert_eq!(Tokens::of(text).without_exits(), expected);
+        assert_eq!(Tokens::of(text).without_exits(text), expected);
     }
 
     #[test]

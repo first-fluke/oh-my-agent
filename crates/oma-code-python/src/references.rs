@@ -404,16 +404,20 @@ impl Search<'_> {
                 calls.entry(&spot.path).or_default().push(name);
             }
         }
-        for (path, names) in &calls {
-            let text = self.files.tokens(path)?.without_calls(names);
-            ty.write(path, Arc::new(SourceText::new(text)))?;
+        let mut before = Vec::new();
+        for (path, names) in calls {
+            let text = ty.text(path)?;
+            let other = self.files.tokens(path)?;
+            let other = other.without_calls(text.as_str(), &names);
+            ty.write(path, Arc::new(SourceText::new(other)))?;
+            before.push((path, text));
         }
         let spots: Vec<_> = held.iter().map(|number| spots[*number].clone()).collect();
         for (number, led) in held.into_iter().zip(ty.definitions(&spots)?) {
             all[number] = led;
         }
-        for path in calls.into_keys() {
-            ty.write(path, self.files.context.read(path)?)?;
+        for (path, text) in before {
+            ty.write(path, text)?;
         }
         Ok(all)
     }
