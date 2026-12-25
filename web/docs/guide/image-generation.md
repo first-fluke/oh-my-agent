@@ -253,7 +253,7 @@ By default each run writes to a timestamped, hash-suffixed folder under `.agents
     └── manifest.json
 ```
 
-`manifest.json` records the vendor, model, prompt (or its SHA-256), size, quality, and cost, so the request can be audited and repeated. It does not force identical pixels from a live provider.
+`manifest.json` records the vendor, model, prompt (or its SHA-256), size, quality, and cost, so the request can be audited and repeated. It does not force identical pixels from a live provider. A run never replaces one: in a folder that already has a `manifest.json`, such as the `public/` of a web app, it writes `manifest-2.json`, `manifest-3.json`, and so on, and prints the path.
 
 ---
 
@@ -262,7 +262,7 @@ By default each run writes to a timestamped, hash-suffixed folder under `.agents
 1. **Cost guardrail**: runs estimated at ≥ `$0.20` ask for confirmation; without an interactive terminal the run exits 1 with a message naming `--yes`. Bypass with `-y` or `OMA_IMAGE_YES=1`. With `auto`, the dearest ready vendor counts, because any of them can end up making the image.
 2. **Path safety**: output paths outside `$PWD` require `--allow-external-output` to avoid surprising writes.
 3. **Cancellable**: `Ctrl+C` (SIGINT/SIGTERM) aborts every in-flight provider call and the orchestrator together.
-4. **Stable run record**: `manifest.json` is always written next to the images.
+4. **Stable run record**: a manifest is always written next to the images, and never over a file that is there.
 5. **Max `n` = 5**: a wall-time bound, not a quota.
 6. **Exit codes**: aligned with `oma search fetch`: `0` ok, `1` general, `2` safety, `3` not-found, `4` invalid-input, `5` auth-required, `6` timeout.
 

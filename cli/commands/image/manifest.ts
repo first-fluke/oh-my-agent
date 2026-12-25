@@ -1,11 +1,10 @@
-import { writeFile } from "node:fs/promises";
-import path from "node:path";
 import { sha256Hex } from "../../utils/hash.js";
 import { isoWithOffset } from "../../utils/run-naming.js";
 
 export { isoWithOffset } from "../../utils/run-naming.js";
 
 import type { Manifest, ManifestRun } from "./types.js";
+import { writeNew } from "./write-new.js";
 
 export interface WriteManifestArgs {
   outDir: string;
@@ -20,6 +19,10 @@ export interface WriteManifestArgs {
   sourceImage?: string;
 }
 
+/**
+ * Returns the path written: `manifest.json`, or `manifest-2.json` and so on in
+ * a folder that has one, such as the `public/` of a web app.
+ */
 export async function writeManifest(args: WriteManifestArgs): Promise<string> {
   const manifest: Manifest = {
     schema_version: 1,
@@ -38,11 +41,10 @@ export async function writeManifest(args: WriteManifestArgs): Promise<string> {
   }
   if (args.sourceImage) manifest.source_image = args.sourceImage;
 
-  const manifestPath = path.join(args.outDir, "manifest.json");
-  await writeFile(
-    manifestPath,
+  return writeNew(
+    args.outDir,
+    "manifest",
+    "json",
     `${JSON.stringify(manifest, null, 2)}\n`,
-    "utf8",
   );
-  return manifestPath;
 }

@@ -1666,7 +1666,7 @@ oma image <subcommand> ...
 | `--dry-run` | Print plan and cost estimate; do not execute | `false` |
 | `--output <format>` | CLI output format: `text` \| `json` | `text` |
 
-Each run writes a `manifest.json` next to the generated images recording vendor, model, prompt (or hash), size, quality, and cost.
+Each run writes a `manifest.json` next to the generated images recording vendor, model, prompt (or hash), size, quality, and cost. It replaces none: in a folder that has one, it writes `manifest-2.json`, `manifest-3.json`, and so on, and prints the path.
 
 **`image edit` options:** `--vendor auto|codex|antigravity` (`auto` takes codex, then antigravity), `--output-dir`, `--allow-external-output`, `--timeout`, `-y`, `--no-prompt-in-manifest`, `--dry-run`, and `--output`, as for `generate`. The result is saved as `<name>-edit.<ext>` without replacing a file; `pollinations` and `--vendor all` are refused with exit code 4. The vendor redraws the whole picture and chooses size and format; see [Editing a picture](../guide/image-generation.md#editing-a-picture).
 

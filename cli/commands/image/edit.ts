@@ -1,11 +1,4 @@
-import {
-  copyFile,
-  mkdir,
-  mkdtemp,
-  readFile,
-  rm,
-  writeFile,
-} from "node:fs/promises";
+import { copyFile, mkdir, mkdtemp, readFile, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import color from "picocolors";
@@ -32,6 +25,7 @@ import {
   runVendor,
 } from "./run.js";
 import type { ManifestRun, VendorError } from "./types.js";
+import { writeNew } from "./write-new.js";
 
 export interface RunEditOptions {
   picture: string;
@@ -186,7 +180,7 @@ export async function runEdit({
         const { ext, mime } = sniffImageFormat(bytes);
         const filePath = await writeNew(
           outDir,
-          path.parse(source.absolutePath).name,
+          `${path.parse(source.absolutePath).name}-edit`,
           ext,
           bytes,
         );
@@ -262,25 +256,6 @@ export async function runEdit({
   }
   console.error(color.cyan(msgs.manifestWritten(manifestPath)));
   return exitCode;
-}
-
-/** Writes `<stem>-edit.<ext>`, or the next free number; nothing is replaced. */
-async function writeNew(
-  dir: string,
-  stem: string,
-  ext: string,
-  bytes: Buffer,
-): Promise<string> {
-  for (let n = 1; ; n += 1) {
-    const suffix = n > 1 ? `-${n}` : "";
-    const file = path.join(dir, `${stem}-edit${suffix}.${ext}`);
-    try {
-      await writeFile(file, bytes, { flag: "wx" });
-      return file;
-    } catch (err) {
-      if ((err as NodeJS.ErrnoException).code !== "EEXIST") throw err;
-    }
-  }
 }
 
 function facts({ size, mime }: PictureFacts) {

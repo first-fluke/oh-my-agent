@@ -80,6 +80,8 @@ Other skills call `oma image generate --output json` and parse the JSON manifest
 
 ## Output Layout
 
+A run never replaces a manifest: in a folder that has `manifest.json` it writes `manifest-2.json`, `manifest-3.json`, and so on, and prints the path (`manifestPath` with `--output json`).
+
 Filenames follow `<vendor>[-<model>]-<shortid>[-<n>].<ext>` — the model segment is omitted when the vendor picks the model, the extension reflects the file's real format (JPEG is common), and `-<n>` appears only when `-n` > 1.
 
 ```

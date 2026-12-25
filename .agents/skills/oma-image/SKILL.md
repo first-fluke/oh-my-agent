@@ -38,7 +38,7 @@ Generate images and visual assets, and change one thing in an existing picture, 
 
 ### Expected outputs
 - Generated image files under `.agents/results/images/` or requested output directory
-- `manifest.json` with prompt, vendor, model, and reproducibility metadata
+- A manifest with prompt, vendor, model, and reproducibility metadata: `manifest.json`, or `manifest-2.json` and so on in a folder that has one
 - Vendor comparison outputs when `--vendor all` is used
 
 ### Dependencies
@@ -88,7 +88,7 @@ Generate images and visual assets, and change one thing in an existing picture, 
    ```bash
    oma image edit "<absolute-path>" "<what to change>" --output json
    ```
-5. Confirm the images and `manifest.json` exist in the output directory, run the checks in `resources/checklist.md`, and report the output paths; on failure, report the exit code and provider status. Where a size is only a hint, report the real size of the picture. After an edit, look at both pictures before you hand the new one over, and report the `differences` of the output.
+5. Confirm the images and the manifest exist, at the paths the command printed (`files`, `manifestPath`), run the checks in `resources/checklist.md`, and report the output paths; on failure, report the exit code and provider status. Where a size is only a hint, report the real size of the picture. After an edit, look at both pictures before you hand the new one over, and report the `differences` of the output.
 
 ### What an edit does
 
@@ -111,7 +111,7 @@ The `antigravity` vendor starts `agy` with `--dangerously-skip-permissions`, in 
 3. **Cost guardrail**: confirm before executing runs whose estimated cost is ≥ `$0.20` (configurable). `--yes` / `OMA_IMAGE_YES=1` bypass. Choose generation from the requested outcome, not keyword presence. **Non-interactive contexts** (agents, CI — no TTY on stdin): the CLI cannot prompt, so a run at/over the threshold exits 1 with a message naming `--yes`. Use `--dry-run` to estimate cost. Reuse an existing budget authorization; otherwise confirm the additional spend before re-running with `-y`.
 4. **Path safety**: output paths outside `$PWD` require `--allow-external-output`.
 5. **Cancellable**: SIGINT/SIGTERM aborts in-flight provider calls and the orchestrator.
-6. **Deterministic outputs**: every run writes `manifest.json` next to the images for reproducibility.
+6. **Deterministic outputs**: every run writes a manifest next to the images for reproducibility and replaces none that is there.
 7. **Max `n` = 5**: wall-time bound.
 8. **Exit codes align with `oma search fetch`** (0, 1, 2=safety, 3=not-found, 4=invalid-input, 5=auth-required, 6=timeout). A safety refusal ends the run; `auto` takes no other vendor then.
 

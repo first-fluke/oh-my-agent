@@ -253,7 +253,7 @@ Mặc định mỗi run ghi vào một thư mục có timestamp và hash suffix 
     └── manifest.json
 ```
 
-`manifest.json` ghi vendor, model, prompt hoặc SHA-256, size, quality và cost để request có thể audit và lặp lại. Nó không đảm bảo pixel giống hệt provider live.
+`manifest.json` ghi vendor, model, prompt hoặc SHA-256, size, quality và cost để request có thể audit và lặp lại. Nó không đảm bảo pixel giống hệt provider live. Lần chạy không bao giờ thay thế file này: trong thư mục đã có `manifest.json`, ví dụ `public/` của một web app, nó ghi `manifest-2.json`, `manifest-3.json`, v.v. và in ra đường dẫn.
 
 ---
 
@@ -262,7 +262,7 @@ Mặc định mỗi run ghi vào một thư mục có timestamp và hash suffix 
 1. **Guardrail chi phí:** run ước tính ≥ `$0.20` sẽ hỏi xác nhận; nếu không có terminal tương tác, run thoát với code 1 kèm thông báo nêu `--yes`. Bypass bằng `-y` hoặc `OMA_IMAGE_YES=1`. Với `auto`, chi phí được tính theo vendor sẵn sàng đắt nhất, vì bất kỳ vendor nào cũng có thể là vendor tạo ảnh.
 2. **An toàn path:** output path ngoài `$PWD` cần `--allow-external-output` để tránh ghi ngoài ý muốn.
 3. **Có thể hủy:** `Ctrl+C` (SIGINT/SIGTERM) hủy mọi provider call đang chạy và orchestrator.
-4. **Run record ổn định:** `manifest.json` luôn được ghi cạnh ảnh.
+4. **Bản ghi lần chạy ổn định**: luôn ghi một manifest cạnh ảnh, và không bao giờ ghi đè file đã có.
 5. **Tối đa `n` = 5:** giới hạn wall-time, không phải quota.
 6. **Exit code:** phù hợp với `oma search fetch`: `0` ok, `1` general, `2` safety, `3` not-found, `4` invalid-input, `5` auth-required, `6` timeout.
 

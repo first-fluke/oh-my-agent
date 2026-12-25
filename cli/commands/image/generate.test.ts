@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { Command } from "commander";
@@ -137,6 +137,14 @@ describe("oma image generate", () => {
     );
     expect(result).toEqual({ exitCode: 0, statuses: ["failed", "ok"] });
     expect(state.ran).toEqual(["a", "b"]);
+  });
+
+  it("leaves a manifest.json that is there and writes the next one", async () => {
+    const taken = path.join(dir, "manifest.json");
+    writeFileSync(taken, "of the app");
+    await generate([vendor("a")], { vendor: "auto", out: dir });
+    expect(readFileSync(taken, "utf8")).toBe("of the app");
+    expect(printed().manifestPath).toBe(path.join(dir, "manifest-2.json"));
   });
 
   it("does not take a refused prompt to the next vendor", async () => {

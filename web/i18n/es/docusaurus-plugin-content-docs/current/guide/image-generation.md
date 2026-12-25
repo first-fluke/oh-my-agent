@@ -253,7 +253,7 @@ De forma predeterminada, cada ejecución escribe en `.agents/results/images/` de
     └── manifest.json
 ```
 
-`manifest.json` registra el proveedor, el modelo, el prompt (o su SHA-256), el tamaño, la calidad y el costo para que la solicitud pueda auditarse y repetirse. No obliga a que una salida de un proveedor activo tenga píxeles idénticos.
+`manifest.json` registra el proveedor, el modelo, el prompt (o su SHA-256), el tamaño, la calidad y el costo para que la solicitud pueda auditarse y repetirse. No obliga a que una salida de un proveedor activo tenga píxeles idénticos. Una ejecución nunca reemplaza uno: en una carpeta que ya tiene un `manifest.json`, como el `public/` de una aplicación web, escribe `manifest-2.json`, `manifest-3.json`, etc., y muestra la ruta.
 
 ---
 
@@ -262,7 +262,7 @@ De forma predeterminada, cada ejecución escribe en `.agents/results/images/` de
 1. **Control de costos**: las ejecuciones con una estimación ≥ `$0.20` piden confirmación; sin una terminal interactiva, la ejecución sale con código 1 y un mensaje que menciona `--yes`. Omítela con `-y` o `OMA_IMAGE_YES=1`. Con `auto` cuenta el proveedor disponible más caro, porque cualquiera de ellos puede acabar creando la imagen.
 2. **Seguridad de las rutas**: las rutas de salida fuera de `$PWD` requieren `--allow-external-output` para evitar escrituras inesperadas.
 3. **Cancelación**: `Ctrl+C` (SIGINT/SIGTERM) cancela todas las llamadas de proveedores en curso y el orquestador.
-4. **Registro estable de la ejecución**: `manifest.json` siempre se escribe junto a las imágenes.
+4. **Registro estable de la ejecución**: junto a las imágenes siempre se escribe un manifiesto, y nunca sobre un archivo existente.
 5. **Máximo de `n` = 5**: es un límite de tiempo transcurrido, no una cuota.
 6. **Códigos de salida**: coinciden con los de `oma search fetch`: `0` correcto, `1` general, `2` seguridad, `3` no encontrado, `4` entrada no válida, `5` autenticación requerida y `6` tiempo de espera.
 
