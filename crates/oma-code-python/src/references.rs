@@ -19,7 +19,7 @@ use oma_code_core::{
 };
 
 use self::classes::Classes;
-use crate::definition::{is_of_module, nowhere, of_modules};
+use crate::definition::{UNREACHED, is_of_module, nowhere, of_modules};
 use crate::environment::{Environments, Group, Order, ROUNDS, next_round};
 use crate::files::Files;
 use crate::fixtures::{asking, is_given};
@@ -167,8 +167,20 @@ impl Search<'_> {
         mentions: &[Mention],
     ) -> Result<(), Refusal> {
         let asked = self.asked;
-        let led = ty.definitions(renamed)?;
-        let led = renamed.iter().zip(led).filter(|(_, led)| {
+        // An alias bound in more than one place (e.g. both branches of an `if`) has its references mixed together by
+        // `ty`. Leave it out of `list` so `explain` checks every mention on its own.
+        let mut unique_renamed = Vec::new();
+        for spot in renamed {
+            let tokens = self.files.tokens(&spot.path)?;
+            let is_shared = tokens
+                .at(spot.offset)
+                .is_some_and(|token| tokens.is_bound_elsewhere(token));
+            if !is_shared {
+                unique_renamed.push(spot.clone());
+            }
+        }
+        let led = ty.definitions(&unique_renamed)?;
+        let led = unique_renamed.iter().zip(led).filter(|(_, led)| {
             let led = led.as_deref().unwrap_or_default();
             led.iter().any(|target| self.is_ours(target))
         });
@@ -204,6 +216,26 @@ impl Search<'_> {
         }
         // Another file can see other modules than this `ty` does.
         uses.retain(|spot| inside.contains(&spot.path));
+        // Where a file binds the same name in more than one place (e.g. `from old import X` in one branch and
+        // `from new import Y as X` in the other), `ty` mixes their references together; let `explain` check them.
+        if !matches!(asked.scope, Scope::Member(_)) {
+            let mut deferred = Vec::new();
+            for spot in &uses {
+                if asked.declared.contains(spot) {
+                    continue;
+                }
+                let tokens = self.files.tokens(&spot.path)?;
+                if tokens
+                    .at(spot.offset)
+                    .is_some_and(|token| tokens.is_bound_elsewhere(token))
+                {
+                    deferred.push(spot.clone());
+                }
+            }
+            for spot in deferred {
+                uses.remove(&spot);
+            }
+        }
         self.drop_names_of_modules(ty, &mut uses)?;
         let first = &asked.declared[0];
         let tokens = self.files.tokens(&first.path)?;
@@ -422,7 +454,7 @@ impl Search<'_> {
         Ok(all)
     }
 
-    fn is_ours(&self, target: &Target) -> bool {
+    pub(super) fn is_ours(&self, target: &Target) -> bool {
         matches!(target, Target::Inside(spot) if self.asked.declared.contains(spot) || self.uses.contains(spot))
     }
 
@@ -446,20 +478,43 @@ impl Search<'_> {
                 Look::Name | Look::Type | Look::Quoted | Look::Key | Look::Text
             )
         });
-        let spots: Vec<_> = named.iter().map(|mention| mention.spot.clone()).collect();
+        // On an `as` import alias `ty` returns declarations of every binding with that alias name in the file; query
+        // the imported name right before `as` instead so another branch's import is never mixed in.
+        let mut spots = Vec::with_capacity(named.len());
+        for mention in &named {
+            let tokens = self.files.tokens(&mention.spot.path)?;
+            let query = if tokens.role_of(mention.token) == Role::Import
+                && let Some(target) = tokens.import_alias_target(mention.token)
+            {
+                Spot::new(&mention.spot.path, tokens.range(target).start)
+            } else {
+                mention.spot.clone()
+            };
+            spots.push(query);
+        }
         let led = self.definitions(ty, &spots)?;
         self.find_inherited(ty, led.iter().flatten().flatten())?;
         let (mut unknown, mut requests, mut parameters) = (Vec::new(), Vec::new(), Vec::new());
+        let (mut mixed, mut live_other) = (Vec::new(), Vec::new());
+        // Only classes and functions appear as targets of `textDocument/typeDefinition`; a variable's type is its
+        // value's class (e.g. `NoneType` for `winreg = None`), never the variable declaration itself.
+        let can_narrow_by_type =
+            (self.asked.is_class || self.asked.is_function) && !self.asked.is_member();
         for (mention, led) in named.into_iter().zip(led) {
             match led {
                 Err(message) => left.push(Left::new(mention, Why::Undecided, message)),
                 Ok(led) if led.is_empty() => unknown.push(mention),
                 Ok(led) if led.iter().any(|target| self.is_ours(target)) => {
-                    let tokens = self.files.tokens(&mention.spot.path)?;
-                    if tokens.role_of(mention.token) == Role::Parameter {
-                        parameters.push(mention.spot.clone());
+                    let has_others = led.iter().any(|target| !self.is_ours(target));
+                    if has_others && can_narrow_by_type {
+                        mixed.push((mention, led));
+                    } else {
+                        let tokens = self.files.tokens(&mention.spot.path)?;
+                        if tokens.role_of(mention.token) == Role::Parameter {
+                            parameters.push(mention.spot.clone());
+                        }
+                        self.uses.insert(mention.spot);
                     }
-                    self.uses.insert(mention.spot);
                 }
                 Ok(led) => {
                     if is_of_module(self.files, &mention.spot, &led)? {
@@ -469,10 +524,41 @@ impl Search<'_> {
                         left.push(Left::new(mention, why, message));
                     } else if self.can_be_request(&mention, &led)? {
                         requests.push(mention.spot);
+                    } else {
+                        live_other.push(mention);
                     }
                 }
             }
         }
+        let mut unreached_mixed = Vec::new();
+        if !mixed.is_empty() {
+            let mixed_spots: Vec<_> = mixed.iter().map(|(m, _)| m.spot.clone()).collect();
+            for ((mention, led), tdefs) in mixed.into_iter().zip(ty.type_definitions(&mixed_spots)?)
+            {
+                let tdefs = tdefs.unwrap_or_default();
+                if tdefs.iter().any(|target| ty.is_never(target)) {
+                    let item = Left::new(mention, Why::Undecided, UNREACHED.to_owned());
+                    unreached_mixed.push((item, led));
+                } else if self.targets_overlap(&tdefs, &led) {
+                    if tdefs.iter().any(|target| self.is_ours(target)) {
+                        let tokens = self.files.tokens(&mention.spot.path)?;
+                        if tokens.role_of(mention.token) == Role::Parameter {
+                            parameters.push(mention.spot.clone());
+                        }
+                        self.uses.insert(mention.spot);
+                    } else {
+                        live_other.push(mention);
+                    }
+                } else {
+                    let tokens = self.files.tokens(&mention.spot.path)?;
+                    if tokens.role_of(mention.token) == Role::Parameter {
+                        parameters.push(mention.spot.clone());
+                    }
+                    self.uses.insert(mention.spot);
+                }
+            }
+        }
+        left.extend(self.in_dead_branches(ty, live_other)?);
         // Nothing but `ty` finds what a test does with its fixture. In another file it can be another fixture.
         let paths: HashSet<_> = parameters.iter().map(|spot| &spot.path).collect();
         let used = used(ty, &parameters)?.into_iter();
@@ -484,12 +570,14 @@ impl Search<'_> {
         let mut untyped = Vec::new();
         for (doubt, value) in doubts {
             match value {
-                Some(value) if is_last => untyped.push((doubt, value)),
                 None if doubt.why == Why::Text => named_texts.push(doubt),
+                Some(_) if is_last => untyped.push((doubt, value)),
+                None if is_last && doubt.why == Why::Untyped => untyped.push((doubt, value)),
                 _ => left.push(doubt),
             }
         }
         left.extend(self.by_types(ty, untyped)?);
+        left.extend(self.in_unreached_mixed(ty, unreached_mixed)?);
         Ok((left, named_texts))
     }
 

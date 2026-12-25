@@ -2,6 +2,7 @@
 
 use std::collections::{BTreeMap, HashSet};
 use std::mem;
+use std::ops::Range;
 use std::sync::Arc;
 
 use oma_code_core::{
@@ -15,8 +16,11 @@ use crate::influence::Doubts;
 use crate::setup::{Setup, Step};
 use crate::submodules;
 use crate::tokens::{Kind, Role, Tokens, in_name};
-use crate::ty::{Said, Spot, Target, Ty, is_stub};
+use crate::ty::{Said, Spot, Target, Ty, Type, is_stub};
 use crate::walk::About;
+
+/// Why a place is open in code that nobody has been able to make reachable.
+pub const UNREACHED: &str = "`ty` thinks that the program never comes here";
 
 /// What is known about one place of the question.
 #[derive(Debug, Default)]
@@ -71,6 +75,7 @@ pub fn definition(context: &Context, places: &[Place]) -> Answer<Vec<Vec<Declara
             let mut answers = submodules::definitions(&mut ty, &files, &spots)?;
             of_modules(&mut ty, &files, &mut spots, &mut answers)?;
             ty.sources(&spots, &mut answers)?;
+            in_unreached(&mut ty, &files, &spots, &mut answers)?;
             let checked = environments.check(&group, ty.seen()?);
             ty.keep(&mut answers)?;
             drop(ty);
@@ -197,6 +202,266 @@ pub fn is_of_module(files: &Files, spot: &Spot, led: &[Target]) -> Result<bool, 
     Ok(name.is_some_and(|name| tokens.is_of_module(name, &own)))
 }
 
+/// Looks once more for the names that lead nowhere because the program never comes to them.
+fn in_unreached(
+    ty: &mut Ty,
+    files: &Files,
+    spots: &[Spot],
+    answers: &mut [Said<Vec<Target>>],
+) -> Result<(), Refusal> {
+    let places = answers.iter().enumerate();
+    let places = places.filter(|(_, led)| led.as_ref().is_ok_and(Vec::is_empty));
+    let places: Vec<_> = places.map(|(at, _)| (at, spots[at].clone())).collect();
+    let typed = places.iter().map(|(_, spot)| typed(files, spot));
+    let types = ty.types(&typed.collect::<Result<Vec<_>, _>>()?)?;
+    let never = places.into_iter().zip(types).filter(|(_, types)| {
+        let types = types.as_deref().unwrap_or_default();
+        types.contains(&Type::Never)
+    });
+    let (places, asked): (Vec<_>, Vec<_>) = never.map(|(place, _)| place).unzip();
+    let mut found = unreached(ty, files, &asked)?;
+    ty.sources(&asked, &mut found)?;
+    for (at, led) in places.into_iter().zip(found) {
+        if led.is_ok() {
+            answers[at] = led;
+        }
+    }
+    Ok(())
+}
+
+/// The place whose type tells whether the program comes to a name.
+pub fn typed(files: &Files, spot: &Spot) -> Result<Spot, Refusal> {
+    let tokens = files.tokens(&spot.path)?;
+    let typed = tokens.at(spot.offset).map(|name| tokens.typed(name));
+    let offset = typed.map_or(spot.offset, |name| tokens.range(name).start);
+    Ok(Spot::new(&spot.path, offset))
+}
+
+/// Where names lead that stand in code to which the program never comes. `ty` gives no type to anything there, and it takes
+/// more for that than there is: what stands behind an `assert` that it holds to be false, for example. So it gets these
+/// files once more, first without the statements that leave a function early, and then without the conditions around the
+/// places that are left.
+pub fn unreached(
+    ty: &mut Ty,
+    files: &Files,
+    spots: &[Spot],
+) -> Result<Vec<Said<Vec<Target>>>, Refusal> {
+    unreached_with(ty, files, spots, false)
+}
+
+/// Like [`unreached`], but queries `textDocument/typeDefinition` instead of declarations, for names whose static
+/// declarations mix several branches while their type says which branch actually runs.
+pub fn unreached_types(
+    ty: &mut Ty,
+    files: &Files,
+    spots: &[Spot],
+) -> Result<Vec<Said<Vec<Target>>>, Refusal> {
+    unreached_with(ty, files, spots, true)
+}
+
+fn unreached_with(
+    ty: &mut Ty,
+    files: &Files,
+    spots: &[Spot],
+    by_type: bool,
+) -> Result<Vec<Said<Vec<Target>>>, Refusal> {
+    let mut all = vec![Err(UNREACHED.to_owned()); spots.len()];
+    if spots.is_empty() {
+        return Ok(all);
+    }
+    // What `ty` has got behind the end of a file stays there.
+    let mut texts: BTreeMap<ProjectPath, Arc<SourceText>> = BTreeMap::new();
+    // Pass 1: remove exits (`return`, `raise`, `assert`, `continue`, `break`, endless loops, NoReturn calls).
+    let (mut left, mut places) = (Vec::new(), BTreeMap::<_, Vec<_>>::new());
+    for (at, Spot { path, offset }) in spots.iter().enumerate() {
+        let tokens = files.tokens(path)?;
+        if let Some(place) = tokens.at(*offset) {
+            left.push(at);
+            places.entry(path.clone()).or_default().push(place);
+        }
+    }
+    for (path, places) in places {
+        let tokens = files.tokens(&path)?;
+        let saved = match texts.get(&path) {
+            Some(text) => text.clone(),
+            None => {
+                let text = ty.text(&path)?;
+                texts.insert(path.clone(), text.clone());
+                text
+            }
+        };
+        let text = tokens.without_exits(saved.as_str(), &places);
+        ty.write(&path, Arc::new(SourceText::new(text)))?;
+    }
+    let asked: Vec<_> = left.iter().map(|at| spots[*at].clone()).collect();
+    let answers = if by_type {
+        ty.type_definitions(&asked)?
+    } else {
+        ty.definitions(&asked)?
+    };
+    for (at, led) in left.into_iter().zip(answers) {
+        if is_resolved(ty, &led, by_type) {
+            all[at] = led;
+        }
+    }
+
+    // Pass 2: force conditions around remaining places, and neutralize any other dead branches in their files.
+    let mut by_path: BTreeMap<ProjectPath, Vec<(usize, usize)>> = BTreeMap::new();
+    for (at, Spot { path, offset }) in spots.iter().enumerate() {
+        let tokens = files.tokens(path)?;
+        if let Some(place) = tokens.at(*offset)
+            && all[at].is_err()
+            && !tokens.is_told(place)
+        {
+            by_path.entry(path.clone()).or_default().push((at, place));
+        }
+    }
+    if !by_path.is_empty() {
+        // Restore original (pre-Pass-1) texts so `dead_conditions` probes real dead branches.
+        let pass2_paths: Vec<ProjectPath> = by_path.keys().cloned().collect();
+        for path in &pass2_paths {
+            if let Some(saved) = texts.get(path) {
+                ty.write(path, saved.clone())?;
+            } else {
+                texts.insert(path.clone(), ty.text(path)?);
+            }
+        }
+        let dead = dead_conditions(ty, files, &pass2_paths)?;
+        for (path, items) in by_path {
+            let tokens = files.tokens(&path)?;
+            let saved = texts[&path].clone();
+            let extra = dead.get(&path).map(Vec::as_slice).unwrap_or_default();
+            for group in group_non_conflicting(&tokens, items) {
+                let places: Vec<usize> = group.iter().map(|(_, place)| *place).collect();
+                let text = tokens.without_conditions(saved.as_str(), &places, extra);
+                ty.write(&path, Arc::new(SourceText::new(text)))?;
+                let asked: Vec<_> = group.iter().map(|(at, _)| spots[*at].clone()).collect();
+                let answers = if by_type {
+                    ty.type_definitions(&asked)?
+                } else {
+                    ty.definitions(&asked)?
+                };
+                for ((at, _), led) in group.into_iter().zip(answers) {
+                    if is_resolved(ty, &led, by_type) {
+                        all[at] = led;
+                    }
+                }
+            }
+        }
+    }
+    for (path, saved) in texts {
+        ty.write(&path, saved)?;
+    }
+    Ok(all)
+}
+
+fn is_resolved(ty: &Ty, led: &Said<Vec<Target>>, by_type: bool) -> bool {
+    led.as_ref().is_ok_and(|led| {
+        !led.is_empty() && (!by_type || !led.iter().any(|target| ty.is_never(target)))
+    })
+}
+
+/// Groups `(index, token)` pairs in one file so no two places in a group force opposite truth values on the same
+/// condition.
+fn group_non_conflicting(tokens: &Tokens, items: Vec<(usize, usize)>) -> Vec<Vec<(usize, usize)>> {
+    type Requirement<'a> = (Vec<&'a str>, bool);
+    type Group<'a> = (Vec<Requirement<'a>>, Vec<(usize, usize)>);
+    let mut groups: Vec<Group<'_>> = Vec::new();
+    for item @ (_, place) in items {
+        let (branches, _) = tokens.branch_conditions(place);
+        let reqs: Vec<Requirement<'_>> = branches
+            .into_iter()
+            .filter_map(|(range, truth)| {
+                let (key, negated) = tokens.condition_key(range);
+                (!key.is_empty()).then_some((key, truth ^ negated))
+            })
+            .collect();
+        let target = groups.iter_mut().find(|(existing, _)| {
+            !reqs
+                .iter()
+                .any(|(key, truth)| existing.iter().any(|(ek, et)| ek == key && *et != *truth))
+        });
+        match target {
+            Some((existing, members)) => {
+                for req in reqs {
+                    if !existing.contains(&req) {
+                        existing.push(req);
+                    }
+                }
+                members.push(item);
+            }
+            None => groups.push((reqs, vec![item])),
+        }
+    }
+    groups.into_iter().map(|(_, members)| members).collect()
+}
+
+/// Finds the condition ranges in each of `paths` that guard a branch `ty` takes for unreachable (or an import-only
+/// conditional branch whose reachability `ty` does not report via expression types).
+pub fn dead_conditions(
+    ty: &mut Ty,
+    files: &Files,
+    paths: &[ProjectPath],
+) -> Result<BTreeMap<ProjectPath, Vec<Range<usize>>>, Refusal> {
+    let mut probes = Vec::new();
+    for path in paths {
+        let tokens = files.tokens(path)?;
+        probes.push((path.clone(), tokens.branch_probes()));
+    }
+    eval_dead_probes(ty, files, probes)
+}
+
+/// Like [`dead_conditions`], but only probes branches that can affect the `(scope, name)` targets in each file.
+pub fn relevant_dead_conditions(
+    ty: &mut Ty,
+    files: &Files,
+    targets: &BTreeMap<ProjectPath, Vec<(Option<usize>, String)>>,
+) -> Result<BTreeMap<ProjectPath, Vec<Range<usize>>>, Refusal> {
+    let mut probes = Vec::new();
+    for (path, file_targets) in targets {
+        let tokens = files.tokens(path)?;
+        let list = tokens.relevant_branch_probes(file_targets);
+        if !list.is_empty() {
+            probes.push((path.clone(), list));
+        }
+    }
+    eval_dead_probes(ty, files, probes)
+}
+
+fn eval_dead_probes(
+    ty: &mut Ty,
+    files: &Files,
+    probes: Vec<(ProjectPath, Vec<crate::tokens::BranchProbe>)>,
+) -> Result<BTreeMap<ProjectPath, Vec<Range<usize>>>, Refusal> {
+    let mut probe_spots = Vec::new();
+    let mut probe_meta: Vec<(ProjectPath, Vec<Range<usize>>)> = Vec::new();
+    let mut dead: BTreeMap<ProjectPath, Vec<Range<usize>>> = BTreeMap::new();
+    for (path, list) in probes {
+        let tokens = files.tokens(&path)?;
+        for probe in list {
+            if let Some(tok) = probe.token {
+                probe_spots.push(Spot::new(&path, tokens.range(tok).start));
+                probe_meta.push((path.clone(), probe.conditions));
+            } else if probe.has_import {
+                dead.entry(path.clone())
+                    .or_default()
+                    .extend(probe.conditions);
+            }
+        }
+    }
+    if !probe_spots.is_empty() {
+        for ((path, conditions), types) in probe_meta.into_iter().zip(ty.types(&probe_spots)?) {
+            if types
+                .as_deref()
+                .is_ok_and(|types| types.contains(&Type::Never))
+            {
+                dead.entry(path).or_default().extend(conditions);
+            }
+        }
+    }
+    Ok(dead)
+}
+
 /// Writes these names once more at the end of their files, each with some code in front of it and behind it. Gives back where they
 /// stand there.
 pub fn write_behind<'s>(
@@ -304,6 +569,7 @@ mod tests {
 
     use oma_code_core::testing::{Project, helper, work};
     use oma_code_core::{Limits, Reason, Root, Tools};
+    use serde_json::json;
 
     use super::*;
     use crate::testing::{at, environment, parts, path, site};
@@ -672,6 +938,81 @@ mod tests {
         ];
         assert_eq!(found[..3], expected);
         assert_eq!(open, [(3, Why::Missing)]);
+    }
+
+    /// `ty` gives no type to code that the program never comes to. Where nothing but the condition says what a value is,
+    /// nobody knows it.
+    #[test]
+    fn code_that_the_program_never_comes_to() {
+        let text = "import sys\nfrom shop import Cart\n\ndef run(cart: Cart):\n    \
+                    if sys.version_info < (3, 8):\n        return cart.total\n    \
+                    if not isinstance(cart, Cart):\n        Cart().total\n        cart.close()\n    \
+                    sys.exit(1)\n    cart.add(count=1)\n    cart.gone\n    len('x')\n    'x'.upper()\n";
+        let shop =
+            "class Cart:\n    total = 0\n    def close(self): ...\n    def add(self, count): ...\n";
+        let project = Project::new(&[("shop.py", shop), ("app.py", text)]);
+        let places = [
+            ("app.py", "return cart.|total"),
+            ("app.py", "Cart().|total"),
+            ("app.py", ".|add"),
+            ("app.py", "|count"),
+            ("app.py", ".|upper"),
+            ("app.py", ".|close"),
+            ("app.py", ".|gone"),
+        ];
+        let (found, open) = declared(&project, &places);
+        let known = ["shop.py:2:5", "shop.py:2:5", "shop.py:4:9", "shop.py:4:19"];
+        assert_eq!(found[..4], known);
+        assert!(found[4].starts_with("~builtins.pyi:"), "{found:?}");
+        assert_eq!(open, [(9, Why::Untyped), (12, Why::Untyped)]);
+    }
+
+    /// A value that comes from a dead branch keeps that branch's type in a use under the same condition.
+    #[test]
+    fn a_value_from_a_decided_branch() {
+        let text = "import sys\nPY2 = sys.version_info[0] == 2\n\
+                    class Old:\n    def close(self): ...\n\
+                    class New:\n    def close(self): ...\n\
+                    tool = Old() if PY2 else New()\n\
+                    if PY2:\n    tool.close()\n";
+        let project = Project::new(&[("app.py", text)]);
+        assert_eq!(
+            all_known(&project, &[("app.py", "tool.|close()")]),
+            ["app.py:4:9"]
+        );
+    }
+
+    /// Such code uses a module by a name that only an import behind the end of the file gives.
+    #[test]
+    fn unreached_code_in_a_text_with_more_at_its_end() {
+        let text = "import shop\n\ndef run():\n    exit()\n    shop.cart.Cart().total\n\n\
+                    if False:\n    shop.cart.Cart().close\n";
+        let cart = "class Cart:\n    total = 0\n    close = 1\n";
+        let project = Project::new(&[
+            ("shop/__init__.py", ""),
+            ("shop/cart.py", cart),
+            ("app.py", text),
+        ]);
+        let context = project.context();
+        let mut ty = Ty::start(&context, None).unwrap();
+        let setup = Setup {
+            options: json!({}),
+            environment: None,
+            installed: None,
+            temporary: vec![],
+        };
+        ty.begin(&ProjectPath::root(), setup).unwrap();
+        let app = path("app.py");
+        let more = format!("{text}\ndef __(): import shop.cart\n");
+        ty.write(&app, Arc::new(SourceText::new(more))).unwrap();
+        let places = ["total", "close"];
+        let spots = places.map(|name| Spot::new(&app, text.find(name).unwrap()));
+        let found = unreached(&mut ty, &Files::new(&context), &spots).unwrap();
+        let declared = places.map(|name| {
+            let spot = Spot::new(&path("shop/cart.py"), cart.find(name).unwrap());
+            Ok(vec![Target::Inside(spot)])
+        });
+        assert_eq!(found, declared);
     }
 
     /// Nobody knows where Python lies, and `ty` finds another `json` when it looks for the source.

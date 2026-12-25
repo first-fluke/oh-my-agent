@@ -1,5 +1,6 @@
 //! A Python file as tokens. This is enough to say what a name does at a place; what it means is for `ty`.
 
+use std::collections::{HashMap, HashSet};
 use std::iter;
 use std::ops::Range;
 use std::sync::Arc;
@@ -50,6 +51,17 @@ pub enum Role {
 }
 
 /// `from module import a, b as c`, or `import a.b, c as d`. The numbers are those of tokens.
+/// The tokens of a condition, paired with whether it must hold (`true`) or not (`false`).
+pub type Branch = (Range<usize>, bool);
+
+/// What a branch needs for the program to enter it, and a token in its body whose type tells whether `ty` thinks it can.
+#[derive(Debug, Clone)]
+pub struct BranchProbe {
+    pub conditions: Vec<Range<usize>>,
+    pub token: Option<usize>,
+    pub has_import: bool,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Import {
     /// From `from` or `import` to the last name, or to the star.
@@ -211,6 +223,55 @@ impl Tokens {
         import.all.contains(&token).then_some(import)
     }
 
+    /// The imported name behind an `as` alias: `Y` in `from new import Y as T`, or `engine` in `import shop.engine as e`.
+    pub fn import_alias_target(&self, token: usize) -> Option<usize> {
+        let import = self.import_at(token)?;
+        import
+            .names
+            .iter()
+            .find_map(|(parts, alias)| (*alias == Some(token)).then(|| parts.last().copied())?)
+    }
+
+    /// Does this file bind the name of `token` in more than one place (e.g. two imports in different branches, or an
+    /// import alongside a declaration/assignment)?
+    pub fn is_bound_elsewhere(&self, token: usize) -> bool {
+        let name = self.text(token);
+        let mut imports = 0;
+        for import in &self.imports {
+            for (parts, other) in &import.names {
+                let bound = other.unwrap_or(parts[0]);
+                if self.is(bound, name) {
+                    imports += 1;
+                    if imports > 1 {
+                        return true;
+                    }
+                }
+            }
+        }
+        if imports == 0 {
+            return false;
+        }
+        (0..self.len()).any(|at| {
+            if at == token || !self.is(at, name) {
+                return false;
+            }
+            match self.role_of(at) {
+                Role::Declared => true,
+                Role::Name if !self.is_in_type(at) => {
+                    let next = self.text(at + 1);
+                    next == "=" || (next == ":" && self.bracket(at).is_none())
+                }
+                _ => false,
+            }
+        })
+    }
+
+    /// The first token of the `def` or `async def` that encloses a place, if there is one.
+    pub fn enclosing_def(&self, token: usize) -> Option<usize> {
+        self.above(token)
+            .find(|at| self.is(*at, "def") || (self.is(*at, "async") && self.is(*at + 1, "def")))
+    }
+
     /// The module behind `from`, as it is written: `..a.b`.
     pub fn module(&self, import: &Import) -> String {
         let parts = import.module.iter().map(|part| self.text(*part));
@@ -305,6 +366,14 @@ impl Tokens {
     /// What gets the argument with this name: `submit` in `pool.submit(total=1)`.
     pub fn called(&self, argument: usize) -> Option<usize> {
         self.named(self.bracket(argument)?)
+    }
+
+    /// The name whose type tells what stands at a place. An argument has the one of what gets it.
+    pub fn typed(&self, name: usize) -> usize {
+        let called = self.called(name);
+        called
+            .filter(|_| self.role_of(name) == Role::Argument)
+            .unwrap_or(name)
     }
 
     /// Is this the name of an attribute that a pattern looks at: `case Cart(total=1)`?
@@ -490,6 +559,20 @@ impl Tokens {
         })
     }
 
+    /// The first tokens of the statements in front of that of a token, in its block and in those around it. The nearest
+    /// one comes first.
+    fn in_front(&self, token: usize) -> impl Iterator<Item = usize> {
+        let before = |at: usize| Some(self.statement(at.checked_sub(1)?));
+        let own = self.statement(token);
+        let mut limit = self.column(own);
+        iter::successors(before(own), move |at| before(*at)).filter(move |at| {
+            let column = self.column(*at);
+            let is_around = column <= limit;
+            limit = limit.min(column);
+            is_around
+        })
+    }
+
     /// The name of the class in whose methods a token stands.
     pub fn class_around(&self, token: usize) -> Option<usize> {
         let mut above = self.above(token);
@@ -644,28 +727,43 @@ impl Tokens {
         text
     }
 
-    /// The text of the file as if every function ran to its end: `return`, `raise`, `assert` and `continue` let
-    /// it go on, and an endless loop can end. Every name stays where it is, and so does what this `text` has behind the end
-    /// of the file.
-    pub fn without_exits(&self, text: &str) -> String {
+    /// The text of the file as if every function ran to its end: `return`, `raise`, `assert`, `continue` and `break` let
+    /// it go on, an endless loop can end, and nobody knows what is called where a statement does nothing else. Every name
+    /// stays where it is, and those at these `places` stay as they are. So does what this `text` has behind the end of the file.
+    pub fn without_exits(&self, text: &str, places: &[usize]) -> String {
+        let typed: Vec<_> = places.iter().map(|place| self.typed(*place)).collect();
+        let in_front = places.iter().flat_map(|place| self.in_front(*place));
+        let in_front: HashSet<_> = in_front.collect();
+        // Nobody comes to what stands behind an exit. When no place is there either, it would tell something wrong about
+        // what comes later.
+        let hides_code = |exit| {
+            let Range { start, end } = self.around(exit);
+            let next = end + 1;
+            let has_more = next < self.len() && self.column(next) >= self.column(start);
+            has_more && !in_front.contains(&start)
+        };
         let mut text = text.to_owned();
         let mut raises = false;
         for token in 0..self.len() {
             let is_alone = matches!(self.kind(token + 1), None | Some(Kind::End));
             let instead = match self.text(token) {
-                "return" | "assert" if !is_alone => "__ =  ",
+                "assert" if !is_alone => "__ =  ",
+                "return" | "raise" | "continue" | "break" if hides_code(token) => continue,
+                "return" if !is_alone => "__ =  ",
                 "return" => "pass  ",
                 "raise" if !is_alone => "__ = ",
                 "raise" => "pass ",
                 // `raise Lost from error`
                 "from" if raises => "or  ",
                 "continue" => "pass    ",
-                // Nobody knows whether this name is true.
-                "True" if self.is_endless(token) => "O   ",
-                "1" if self.is_endless(token) => "O",
+                "break" => "pass ",
                 other => {
                     // The end of a statement has no text.
                     raises &= !other.is_empty();
+                    let is_exit = || self.is_only_call(token) && !hides_code(token);
+                    if !typed.contains(&token) && (self.is_endless(token) || is_exit()) {
+                        text.replace_range(self.range(token), &unknown(self.range(token).len()));
+                    }
                     continue;
                 }
             };
@@ -675,9 +773,937 @@ impl Tokens {
         text
     }
 
-    /// Is this the whole condition of a loop?
+    /// The same, and nobody knows either whether the program comes to these places: the conditions around them are
+    /// forced to the side that holds each place, and where two places need different sides, nobody knows them. Any
+    /// other dead conditions in `extra_dead` that do not match one of the forced conditions become unknown as well.
+    pub fn without_conditions(
+        &self,
+        text: &str,
+        places: &[usize],
+        extra_dead: &[Range<usize>],
+    ) -> String {
+        let mut text = self.without_exits(text, places);
+        let mut forced: Vec<(Vec<&str>, Option<bool>)> = Vec::new();
+        for place in places {
+            let (branches, matchers) = self.branch_conditions(*place);
+            for (range, truth) in branches {
+                let (key, negated) = self.condition_key(range);
+                if key.is_empty() {
+                    continue;
+                }
+                let value = truth ^ negated;
+                match forced.iter_mut().find(|(known, _)| *known == key) {
+                    Some((_, existing)) if *existing != Some(value) => *existing = None,
+                    Some(_) => {}
+                    None => forced.push((key, Some(value))),
+                }
+            }
+            for range in matchers {
+                let (key, _) = self.condition_key(range);
+                if !key.is_empty() && !forced.iter().any(|(known, _)| *known == key) {
+                    forced.push((key, None));
+                }
+            }
+        }
+        for range in extra_dead {
+            let (key, _) = self.condition_key(range.clone());
+            if !key.is_empty() && !forced.iter().any(|(known, _)| *known == key) {
+                forced.push((key, None));
+            }
+        }
+        let mut scopes = vec![None];
+        for place in places {
+            let def = self.enclosing_def(*place);
+            if !scopes.contains(&def) {
+                scopes.push(def);
+            }
+        }
+        let mut choice_statements = HashSet::new();
+        for place in places {
+            if self.choices(*place).next().is_some() {
+                choice_statements.insert(self.statement(*place));
+            }
+        }
+        text = self.with_conditions(&text, &forced, Some(&scopes), places, &choice_statements);
+        for place in places {
+            for token in self.choices(*place) {
+                // Both sides count, whatever the other one is.
+                let length = self.range(token).len();
+                text.replace_range(self.range(token), &format!("{:length$}", "|"));
+            }
+        }
+        text
+    }
+
+    /// Replaces matching condition slots in `text` with `1`, `0`, or `O` in the same byte length, preserving newlines,
+    /// matching brackets, any token in `keep`, and any extra text appended after the original file.
+    pub fn with_conditions(
+        &self,
+        text: &str,
+        forced: &[(Vec<&str>, Option<bool>)],
+        scopes: Option<&[Option<usize>]>,
+        keep: &[usize],
+        skip_ternary_statements: &HashSet<usize>,
+    ) -> String {
+        let mut text = text.to_owned();
+        if forced.is_empty() {
+            return text;
+        }
+        let mut edits: Vec<(Range<usize>, String)> = Vec::new();
+        for (range, is_matcher, is_ternary, stmt) in self.decision_slots() {
+            if range.is_empty() {
+                continue;
+            }
+            if is_ternary && skip_ternary_statements.contains(&stmt) {
+                continue;
+            }
+            if keep.iter().any(|place| range.contains(place)) {
+                continue;
+            }
+            if let Some(allowed) = scopes {
+                let def = self.enclosing_def(stmt);
+                if !allowed.contains(&def) {
+                    continue;
+                }
+            }
+            let (key, negated) = self.condition_key(range.clone());
+            let Some((_, truth)) = forced.iter().find(|(known, _)| *known == key) else {
+                continue;
+            };
+            let effective = if is_matcher {
+                None
+            } else {
+                truth.map(|t| t ^ negated)
+            };
+            let span = self.range(range.start).start..self.range(range.end - 1).end;
+            let replacement = mark(self.source.as_str(), span.clone(), effective);
+            edits.push((span, replacement));
+        }
+        // Outer spans win over nested ones, e.g. a ternary inside an `if` condition.
+        edits.sort_by(|(a, _), (b, _)| a.start.cmp(&b.start).then_with(|| b.end.cmp(&a.end)));
+        let mut kept: Vec<(Range<usize>, String)> = Vec::new();
+        for (span, replacement) in edits {
+            if kept.last().is_some_and(|(prev, _)| span.start < prev.end) {
+                continue;
+            }
+            kept.push((span, replacement));
+        }
+        for (span, replacement) in kept.into_iter().rev() {
+            text.replace_range(span, &replacement);
+        }
+        text
+    }
+
+    /// Replaces the exact condition token ranges in `ranges` with `1`, `0`, or `O` in the same byte length,
+    /// preserving newlines, matching brackets, and any extra text appended after the original file.
+    pub fn replace_conditions(
+        &self,
+        text: &str,
+        ranges: &[(Range<usize>, Option<bool>)],
+    ) -> String {
+        let mut text = text.to_owned();
+        if ranges.is_empty() {
+            return text;
+        }
+        let mut edits: Vec<(Range<usize>, String)> = Vec::new();
+        for (range, truth) in ranges {
+            if range.is_empty() {
+                continue;
+            }
+            let span = self.range(range.start).start..self.range(range.end - 1).end;
+            let replacement = mark(self.source.as_str(), span.clone(), *truth);
+            edits.push((span, replacement));
+        }
+        edits.sort_by(|(a, _), (b, _)| a.start.cmp(&b.start).then_with(|| b.end.cmp(&a.end)));
+        let mut kept: Vec<(Range<usize>, String)> = Vec::new();
+        for (span, replacement) in edits {
+            if kept.last().is_some_and(|(prev, _)| span.start < prev.end) {
+                continue;
+            }
+            kept.push((span, replacement));
+        }
+        for (span, replacement) in kept.into_iter().rev() {
+            text.replace_range(span, &replacement);
+        }
+        text
+    }
+
+    /// Canonicalizes a condition range so `not PY2` and `(PY2)` share the key `["PY2"]`, returning `(words, negated)`.
+    pub fn condition_key(&self, mut range: Range<usize>) -> (Vec<&str>, bool) {
+        let mut negated = false;
+        loop {
+            while range.len() >= 2
+                && self.is(range.start, "(")
+                && self.is(range.end - 1, ")")
+                && self.bracket(range.end - 1) == Some(range.start)
+            {
+                range = range.start + 1..range.end - 1;
+            }
+            if range.len() >= 2 && self.is(range.start, "not") {
+                let outer = self.bracket(range.start);
+                let has_top_logic = (range.start + 1..range.end)
+                    .any(|at| self.bracket(at) == outer && matches!(self.text(at), "and" | "or"));
+                if !has_top_logic {
+                    negated = !negated;
+                    range.start += 1;
+                    continue;
+                }
+            }
+            break;
+        }
+        let words = range.map(|at| self.text(at)).collect();
+        (words, negated)
+    }
+
+    /// Every condition that decides whether the program reaches `place`, paired with whether it must hold (`true`)
+    /// or not (`false`). `match` expressions are returned separately.
+    pub fn branch_conditions(&self, place: usize) -> (Vec<Branch>, Vec<Range<usize>>) {
+        let mut conditions = Vec::new();
+        let mut matchers = Vec::new();
+        for header in iter::once(self.statement(place)).chain(self.above(place)) {
+            let mut at = header;
+            let mut truth = true;
+            loop {
+                let colon = self
+                    .top_colon(at)
+                    .filter(|colon| (at + 2..place).contains(colon));
+                if let Some(colon) = colon
+                    && matches!(self.text(at), "if" | "elif" | "while" | "match")
+                {
+                    if self.is(at, "match") {
+                        matchers.push(at + 1..colon);
+                    } else {
+                        conditions.push((at + 1..colon, truth));
+                    }
+                }
+                let is_other = matches!(self.text(at), "elif" | "else");
+                match self.in_front(at).next().filter(|_| is_other) {
+                    Some(before) => {
+                        at = before;
+                        truth = false;
+                    }
+                    None => break,
+                }
+            }
+        }
+        (conditions, matchers)
+    }
+
+    /// One probe per branch body and ternary arm in this file, so `ty` can say which branches it takes for unreachable.
+    pub fn branch_probes(&self) -> Vec<BranchProbe> {
+        let mut probes = Vec::new();
+        for at in 0..self.len() {
+            if self.kind(at) == Some(Kind::End) || (at > 0 && self.kind(at - 1) != Some(Kind::End))
+            {
+                continue;
+            }
+            let word = self.text(at);
+            if matches!(word, "if" | "elif" | "else" | "while")
+                && let Some(colon) = self.top_colon(at)
+            {
+                let conditions = self.immediate_conditions(at);
+                if !conditions.is_empty()
+                    && let Some(body) = self.branch_body(at, colon)
+                {
+                    let (token, has_import) = self.probe_in_body(body);
+                    let import_only =
+                        token.is_none() && has_import && !self.is_live_type_checking(at, colon);
+                    if token.is_some() || import_only {
+                        probes.push(BranchProbe {
+                            conditions,
+                            token,
+                            has_import: import_only,
+                        });
+                    }
+                }
+            }
+            let all = self.around(at);
+            for tok in all.clone() {
+                if tok == at || !self.is(tok, "if") {
+                    continue;
+                }
+                let bracket = self.bracket(tok);
+                let Some(else_tok) = (tok + 1..all.end)
+                    .find(|other| self.is(*other, "else") && self.bracket(*other) == bracket)
+                else {
+                    continue;
+                };
+                let cond = tok + 1..else_tok;
+                if cond.is_empty() {
+                    continue;
+                }
+                if let Some(left) = self.probe_ternary_left(all.start, tok, bracket) {
+                    probes.push(BranchProbe {
+                        conditions: vec![cond.clone()],
+                        token: Some(left),
+                        has_import: false,
+                    });
+                }
+                if let Some(right) = self.probe_ternary_right(else_tok + 1, all.end, bracket) {
+                    probes.push(BranchProbe {
+                        conditions: vec![cond],
+                        token: Some(right),
+                        has_import: false,
+                    });
+                }
+            }
+        }
+        probes
+    }
+
+    /// Expands `(scope, name)` targets in this file by up to 2 hops over in-scope simple assignments (`x = y`,
+    /// `x = f(...)`). When `include_annotations` is true, also includes parameter type annotations (`def f(x: T)`).
+    pub fn expand_targets(
+        &self,
+        initial: &[(Option<usize>, String)],
+        include_annotations: bool,
+    ) -> Vec<(Option<usize>, String)> {
+        let mut wanted: HashMap<Option<usize>, HashSet<String>> = HashMap::new();
+        for (scope, name) in initial {
+            wanted.entry(*scope).or_default().insert(name.clone());
+            wanted.entry(None).or_default().insert(name.clone());
+        }
+        // Include type-annotation names of parameters in `wanted` (e.g. `def f(x: T): x.close()`).
+        if include_annotations {
+            let defs: Vec<usize> = wanted.keys().flatten().copied().collect();
+            for def in defs {
+                let Some(colon) = self.top_colon(def) else {
+                    continue;
+                };
+                let Some(open) = (def..colon).find(|at| self.is(*at, "(")) else {
+                    continue;
+                };
+                let scope_names = wanted.get(&Some(def)).cloned().unwrap_or_default();
+                for at in open + 1..colon {
+                    if self.role_of(at) == Role::Parameter
+                        && scope_names.contains(self.text(at))
+                        && self.is(at + 1, ":")
+                    {
+                        let mut cur = at + 2;
+                        while cur < colon {
+                            if self.bracket(cur) == Some(open)
+                                && matches!(self.text(cur), "," | "=" | ")")
+                            {
+                                break;
+                            }
+                            if self.is_probe_name(cur) {
+                                let ann = self.text(cur).to_owned();
+                                wanted.entry(None).or_default().insert(ann.clone());
+                                wanted.entry(Some(def)).or_default().insert(ann);
+                            }
+                            cur += 1;
+                        }
+                    }
+                }
+            }
+        }
+        // Up to 2 hops over in-scope assignments `target = other` / `target = fn(...)` / `self.target = ...`.
+        for _ in 0..2 {
+            let mut added: Vec<(Option<usize>, String)> = Vec::new();
+            let mut def_stack: Vec<(u32, usize)> = Vec::new();
+            let mut at = 0;
+            while at < self.len() {
+                if self.kind(at) == Some(Kind::End) {
+                    at += 1;
+                    continue;
+                }
+                let stmt_end = self.around(at).end;
+                let col = self.column(at);
+                while def_stack.last().is_some_and(|&(dcol, _)| col <= dcol) {
+                    def_stack.pop();
+                }
+                let scope = def_stack.last().map(|&(_, def)| def);
+                if self.is(at, "def") || (self.is(at, "async") && self.is(at + 1, "def")) {
+                    def_stack.push((col, at));
+                    at = stmt_end + 1;
+                    continue;
+                }
+                if let Some(names) = wanted.get(&scope)
+                    && let Some((lhs, rhs_start)) = self.assigned_target(at, stmt_end)
+                    && names.contains(lhs)
+                    && let Some(rhs_name) = self.rhs_origin_name(rhs_start, stmt_end)
+                    && !names.contains(rhs_name)
+                {
+                    added.push((scope, rhs_name.to_owned()));
+                }
+                at = stmt_end + 1;
+            }
+            if added.is_empty() {
+                break;
+            }
+            for (scope, name) in added {
+                wanted.entry(scope).or_default().insert(name.clone());
+                wanted.entry(None).or_default().insert(name);
+            }
+        }
+        let mut out = Vec::new();
+        for (scope, names) in wanted {
+            for name in names {
+                out.push((scope, name));
+            }
+        }
+        out
+    }
+
+    /// Branches in this file that could supply a value, return, or import for one of `targets` (already expanded via
+    /// [`expand_targets`](Self::expand_targets)). Ordinary `if` statements and live `if TYPE_CHECKING:` blocks are
+    /// skipped completely without probing `ty`.
+    pub fn relevant_branch_probes(&self, targets: &[(Option<usize>, String)]) -> Vec<BranchProbe> {
+        if targets.is_empty() {
+            return Vec::new();
+        }
+        let mut wanted: HashMap<Option<usize>, HashSet<&str>> = HashMap::new();
+        for (scope, name) in targets {
+            wanted.entry(*scope).or_default().insert(name.as_str());
+            wanted.entry(None).or_default().insert(name.as_str());
+        }
+        let mut probes = Vec::new();
+        let mut def_stack: Vec<(u32, usize, bool)> = Vec::new();
+        let mut at = 0;
+        while at < self.len() {
+            if self.kind(at) == Some(Kind::End) {
+                at += 1;
+                continue;
+            }
+            let stmt_end = self.around(at).end;
+            let col = self.column(at);
+            while def_stack.last().is_some_and(|&(dcol, _, _)| col <= dcol) {
+                def_stack.pop();
+            }
+            let scope = def_stack.last().map(|&(_, def, _)| def);
+            let in_wanted_def = def_stack.last().is_some_and(|&(_, _, is_wanted)| is_wanted);
+            if self.is(at, "def") || (self.is(at, "async") && self.is(at + 1, "def")) {
+                let name_tok = if self.is(at, "async") { at + 2 } else { at + 1 };
+                let fn_name = self.text(name_tok);
+                let is_wanted = wanted
+                    .get(&scope)
+                    .is_some_and(|names| names.contains(fn_name))
+                    || wanted
+                        .get(&None)
+                        .is_some_and(|names| names.contains(fn_name));
+                def_stack.push((col, at, is_wanted));
+                at = stmt_end + 1;
+                continue;
+            }
+            let names = wanted.get(&scope);
+            if names.is_none() && !in_wanted_def {
+                at = stmt_end + 1;
+                continue;
+            }
+            let word = self.text(at);
+            if matches!(word, "if" | "elif" | "else" | "while")
+                && let Some(colon) = self.top_colon(at)
+            {
+                let conditions = self.immediate_conditions(at);
+                if !conditions.is_empty()
+                    && let Some(body) = self.branch_body(at, colon)
+                    && self.body_affects(body.clone(), names, in_wanted_def)
+                {
+                    let (token, has_import) = self.probe_in_body(body);
+                    let import_only =
+                        token.is_none() && has_import && !self.is_live_type_checking(at, colon);
+                    if token.is_some() || import_only {
+                        probes.push(BranchProbe {
+                            conditions,
+                            token,
+                            has_import: import_only,
+                        });
+                    }
+                }
+            }
+            // Check ternary expressions on statements that assign to a wanted name or return from a wanted def.
+            let affects_stmt = (in_wanted_def && (at..stmt_end).any(|t| self.is(t, "return")))
+                || names.is_some_and(|names| {
+                    self.assigned_target(at, stmt_end)
+                        .is_some_and(|(lhs, _)| names.contains(lhs))
+                });
+            if affects_stmt {
+                for tok in at + 1..stmt_end {
+                    if !self.is(tok, "if") {
+                        continue;
+                    }
+                    let bracket = self.bracket(tok);
+                    let Some(else_tok) = (tok + 1..stmt_end)
+                        .find(|other| self.is(*other, "else") && self.bracket(*other) == bracket)
+                    else {
+                        continue;
+                    };
+                    let cond = tok + 1..else_tok;
+                    if cond.is_empty() {
+                        continue;
+                    }
+                    if let Some(left) = self.probe_ternary_left(at, tok, bracket) {
+                        probes.push(BranchProbe {
+                            conditions: vec![cond.clone()],
+                            token: Some(left),
+                            has_import: false,
+                        });
+                    }
+                    if let Some(right) = self.probe_ternary_right(else_tok + 1, stmt_end, bracket) {
+                        probes.push(BranchProbe {
+                            conditions: vec![cond],
+                            token: Some(right),
+                            has_import: false,
+                        });
+                    }
+                }
+            }
+            at = stmt_end + 1;
+        }
+        probes
+    }
+
+    fn is_live_type_checking(&self, header: usize, colon: usize) -> bool {
+        if !self.is(header, "if") || colon <= header + 1 {
+            return false;
+        }
+        let (key, negated) = self.condition_key(header + 1..colon);
+        !negated && key == ["TYPE_CHECKING"]
+    }
+
+    /// Is `token` directly inside a live `if TYPE_CHECKING:` block (which `ty` always evaluates as true)?
+    pub fn in_live_type_checking(&self, token: usize) -> bool {
+        self.above(token).any(|header| {
+            self.top_colon(header)
+                .is_some_and(|colon| self.is_live_type_checking(header, colon))
+        })
+    }
+
+    /// If `stmt_start..stmt_end` is an assignment to `name` or `self.name`, returns `(name, rhs_start)`.
+    fn assigned_target(&self, stmt_start: usize, stmt_end: usize) -> Option<(&str, usize)> {
+        let sign = (stmt_start..stmt_end).find(|at| {
+            self.bracket(*at).is_none()
+                && self.kind(*at) == Some(Kind::Sign)
+                && self.text(*at).ends_with('=')
+                && !matches!(self.text(*at), "==" | "!=" | "<=" | ">=" | ":=" | "->")
+        })?;
+        if sign <= stmt_start || sign + 1 >= stmt_end {
+            return None;
+        }
+        // `name = ...` or `name: T = ...`
+        if self.is_name(stmt_start) && (stmt_start + 1 == sign || self.is(stmt_start + 1, ":")) {
+            return Some((self.text(stmt_start), sign + 1));
+        }
+        // `self.name = ...` or `self.name: T = ...`
+        if self.is(stmt_start, "self")
+            && self.is(stmt_start + 1, ".")
+            && self.is_name(stmt_start + 2)
+            && (stmt_start + 3 == sign || self.is(stmt_start + 3, ":"))
+        {
+            return Some((self.text(stmt_start + 2), sign + 1));
+        }
+        None
+    }
+
+    /// For a simple RHS like `other` or `make(...)` or `await make(...)`, returns the leading name.
+    fn rhs_origin_name(&self, rhs_start: usize, stmt_end: usize) -> Option<&str> {
+        let start = if self.is(rhs_start, "await") {
+            rhs_start + 1
+        } else {
+            rhs_start
+        };
+        if start >= stmt_end || !self.is_probe_name(start) {
+            return None;
+        }
+        let next = start + 1;
+        if next == stmt_end || self.is(next, "(") {
+            Some(self.text(start))
+        } else {
+            None
+        }
+    }
+
+    /// Does `body` assign to or import a name in `names`, or contain a `return` when `in_wanted_def`?
+    /// Skips nested `def`/`class` bodies.
+    fn body_affects(
+        &self,
+        body: Range<usize>,
+        names: Option<&HashSet<&str>>,
+        in_wanted_def: bool,
+    ) -> bool {
+        let Some(first) = (body.clone()).find(|at| self.kind(*at) != Some(Kind::End)) else {
+            return false;
+        };
+        let mut skip_col: Option<u32> = None;
+        let mut at = first;
+        while at < body.end {
+            if self.kind(at) == Some(Kind::End) {
+                at += 1;
+                continue;
+            }
+            let stmt_end = self.around(at).end.min(body.end);
+            let col = self.column(at);
+            if let Some(limit) = skip_col {
+                if col > limit {
+                    at = stmt_end + 1;
+                    continue;
+                }
+                skip_col = None;
+            }
+            let word = self.text(at);
+            if matches!(word, "def" | "class" | "async") {
+                skip_col = Some(col);
+                at = stmt_end + 1;
+                continue;
+            }
+            if in_wanted_def && (at..stmt_end).any(|t| self.is(t, "return")) {
+                return true;
+            }
+            if let Some(names) = names {
+                if let Some(import) = self.import_at(at) {
+                    if import.star
+                        || import.names.iter().any(|(parts, alias)| {
+                            names.contains(self.text(alias.unwrap_or(parts[0])))
+                        })
+                    {
+                        return true;
+                    }
+                } else if self
+                    .assigned_target(at, stmt_end)
+                    .is_some_and(|(lhs, _)| names.contains(lhs))
+                {
+                    return true;
+                }
+            }
+            at = stmt_end + 1;
+        }
+        false
+    }
+
+    fn top_colon(&self, header: usize) -> Option<usize> {
+        let bracket = self.bracket(header);
+        self.around(header)
+            .find(|at| *at > header && self.is(*at, ":") && self.bracket(*at) == bracket)
+    }
+
+    /// Conditions of the immediate `if`/`elif`/`else`/`while` chain ending at `header`.
+    fn immediate_conditions(&self, header: usize) -> Vec<Range<usize>> {
+        let mut all = Vec::new();
+        let mut at = header;
+        loop {
+            if let Some(colon) = self.top_colon(at)
+                && matches!(self.text(at), "if" | "elif" | "while")
+                && colon > at + 1
+            {
+                all.push(at + 1..colon);
+            }
+            let is_other = matches!(self.text(at), "elif" | "else");
+            match self.in_front(at).next().filter(|_| is_other) {
+                Some(before) => at = before,
+                None => break,
+            }
+        }
+        all
+    }
+
+    fn branch_body(&self, header: usize, colon: usize) -> Option<Range<usize>> {
+        let stmt_end = self.around(header).end;
+        if colon + 1 < stmt_end {
+            return Some(colon + 1..stmt_end);
+        }
+        let start = (colon + 1..self.len()).find(|at| self.kind(*at) != Some(Kind::End))?;
+        let col = self.column(header);
+        if self.column(start) <= col {
+            return None;
+        }
+        let end = (start + 1..self.len())
+            .find(|at| {
+                self.kind(*at) != Some(Kind::End)
+                    && self.kind(*at - 1) == Some(Kind::End)
+                    && self.column(*at) <= col
+            })
+            .unwrap_or(self.len());
+        Some(start..end)
+    }
+
+    /// Finds an expression token in a branch body to probe for `Type::Never`, and whether the body contains an import.
+    /// Descends into `try`/`except`/`finally`/`with`/`for` blocks, but skips nested `if`/`elif`/`else`/`while`/`match`
+    /// (which have their own probes) and `def`/`class` bodies.
+    fn probe_in_body(&self, body: Range<usize>) -> (Option<usize>, bool) {
+        let mut token = None;
+        let mut has_import = false;
+        let Some(first) = (body.clone()).find(|at| self.kind(*at) != Some(Kind::End)) else {
+            return (None, false);
+        };
+        let body_col = self.column(first);
+        let mut skip_col: Option<u32> = None;
+        let mut at = first;
+        while at < body.end {
+            if self.kind(at) == Some(Kind::End) {
+                at += 1;
+                continue;
+            }
+            let stmt_end = self.around(at).end.min(body.end);
+            let col = self.column(at);
+            if let Some(limit) = skip_col {
+                if col > limit {
+                    at = stmt_end + 1;
+                    continue;
+                }
+                skip_col = None;
+            }
+            if col >= body_col {
+                let word = self.text(at);
+                if matches!(
+                    word,
+                    "if" | "elif" | "else" | "while" | "match" | "def" | "class" | "async"
+                ) {
+                    skip_col = Some(col);
+                } else if self.import_at(at).is_some() {
+                    has_import = true;
+                } else if token.is_none() && !is_header_keyword(word) {
+                    token = self.probe_in_statement(at..stmt_end);
+                }
+            }
+            at = stmt_end + 1;
+        }
+        (token, has_import)
+    }
+
+    fn probe_in_statement(&self, range: Range<usize>) -> Option<usize> {
+        let start = range.start;
+        // Prefer the RHS of an assignment or the expression behind `return` / `yield`.
+        let rhs_start = (range.clone())
+            .find(|at| {
+                self.bracket(*at).is_none()
+                    && (matches!(self.text(*at), "return" | "yield")
+                        || (self.kind(*at) == Some(Kind::Sign)
+                            && self.text(*at).ends_with('=')
+                            && !matches!(self.text(*at), "==" | "!=" | "<=" | ">=" | ":=" | "->")))
+            })
+            .map(|at| at + 1);
+        let search = rhs_start.unwrap_or(start)..range.end;
+        search
+            .clone()
+            .find(|at| self.is_probe_name(*at))
+            .or_else(|| (start..range.end).find(|at| self.is_probe_name(*at)))
+    }
+
+    fn probe_ternary_left(
+        &self,
+        stmt_start: usize,
+        if_tok: usize,
+        bracket: Option<usize>,
+    ) -> Option<usize> {
+        let mut start = if_tok;
+        while start > stmt_start {
+            let prev = start - 1;
+            if self.bracket(prev) == bracket
+                && matches!(
+                    self.text(prev),
+                    "=" | "return" | "yield" | "," | ":" | "elif" | "if" | "else"
+                )
+            {
+                break;
+            }
+            if let Some(open) = bracket
+                && prev == open
+            {
+                break;
+            }
+            start = prev;
+        }
+        (start..if_tok).find(|at| self.is_probe_name(*at))
+    }
+
+    fn probe_ternary_right(
+        &self,
+        after_else: usize,
+        stmt_end: usize,
+        bracket: Option<usize>,
+    ) -> Option<usize> {
+        let mut end = after_else;
+        while end < stmt_end {
+            if self.bracket(end) == bracket && matches!(self.text(end), "," | ":" | "else") {
+                break;
+            }
+            if let Some(open) = bracket
+                && self.bracket(end) == Some(open)
+                && matches!(self.text(end), ")" | "]" | "}")
+            {
+                break;
+            }
+            end += 1;
+        }
+        (after_else..end).find(|at| self.is_probe_name(*at))
+    }
+
+    fn is_probe_name(&self, token: usize) -> bool {
+        self.is_name(token)
+            && !matches!(
+                self.text(token),
+                "and"
+                    | "as"
+                    | "assert"
+                    | "async"
+                    | "await"
+                    | "break"
+                    | "case"
+                    | "class"
+                    | "continue"
+                    | "def"
+                    | "del"
+                    | "elif"
+                    | "else"
+                    | "except"
+                    | "False"
+                    | "finally"
+                    | "for"
+                    | "from"
+                    | "global"
+                    | "if"
+                    | "import"
+                    | "in"
+                    | "is"
+                    | "lambda"
+                    | "match"
+                    | "None"
+                    | "nonlocal"
+                    | "not"
+                    | "or"
+                    | "pass"
+                    | "raise"
+                    | "return"
+                    | "True"
+                    | "try"
+                    | "while"
+                    | "with"
+                    | "yield"
+            )
+    }
+
+    /// `(condition_range, is_matcher, is_ternary, statement_start)` for every condition slot in the file.
+    fn decision_slots(&self) -> Vec<(Range<usize>, bool, bool, usize)> {
+        let mut slots = Vec::new();
+        for at in 0..self.len() {
+            if self.kind(at) == Some(Kind::End) || (at > 0 && self.kind(at - 1) != Some(Kind::End))
+            {
+                continue;
+            }
+            let word = self.text(at);
+            if matches!(word, "if" | "elif" | "while" | "match")
+                && let Some(colon) = self.top_colon(at)
+                && colon > at + 1
+            {
+                slots.push((at + 1..colon, word == "match", false, at));
+            }
+            let all = self.around(at);
+            for tok in all.clone() {
+                if tok == at || !self.is(tok, "if") {
+                    continue;
+                }
+                let bracket = self.bracket(tok);
+                if let Some(other) = (tok + 1..all.end)
+                    .find(|other| self.is(*other, "else") && self.bracket(*other) == bracket)
+                    && other > tok + 1
+                {
+                    slots.push((tok + 1..other, false, true, at));
+                }
+            }
+        }
+        slots
+    }
+
+    /// Is this the name of what a statement calls that does nothing else: `exit` in `sys.exit(1)`?
+    fn is_only_call(&self, name: usize) -> bool {
+        let open = name + 1;
+        // `find()(1)` and `all[0](1)` have no such name.
+        if !self.is_name(name) || !self.is(open, "(") || !self.is_behind_value(open) {
+            return false;
+        }
+        let start = self.value(open);
+        let start = start - usize::from(self.before(start) == "await");
+        let is_begin = self.before(start).is_empty() || self.before(start) == ":";
+        let mut behind = open + 1..self.len();
+        let close = behind.find(|at| self.bracket(*at) == Some(open) && self.is(*at, ")"));
+        is_begin
+            && close.is_some_and(|close| matches!(self.kind(close + 1), None | Some(Kind::End)))
+    }
+
+    /// Is this the whole condition of a loop, as in `while (True):`?
     fn is_endless(&self, condition: usize) -> bool {
-        self.before(condition) == "while" && self.is(condition + 1, ":")
+        let is_value = match self.kind(condition) {
+            Some(Kind::Name | Kind::Text) => !self.is(condition, "not"),
+            // Everything else is a sign: `while ():` never runs.
+            _ => self
+                .text(condition)
+                .starts_with(|sign: char| sign.is_ascii_digit()),
+        };
+        if !is_value {
+            return false;
+        }
+        let mut before = (0..condition).rev();
+        let start = before.find(|at| !matches!(self.text(*at), "(" | "not"));
+        let mut behind = condition + 1..self.len();
+        let end = behind.find(|at| !self.is(*at, ")"));
+        start.is_some_and(|at| self.is(at, "while")) && end.is_some_and(|at| self.is(at, ":"))
+    }
+
+    /// The conditions that decide whether the program comes to a place: those of the branches and loops around it, and
+    /// of the other branches in front of an `elif` or `else`.
+    fn conditions(&self, place: usize) -> Vec<Range<usize>> {
+        let (branches, matchers) = self.branch_conditions(place);
+        branches
+            .into_iter()
+            .map(|(range, _)| range)
+            .chain(matchers)
+            .collect()
+    }
+
+    /// The signs in the statement of a place that decide which part of a value counts: `and`, `or`, and both words of
+    /// `a if b else c`.
+    fn choices(&self, place: usize) -> impl Iterator<Item = usize> {
+        let all = self.around(place);
+        all.clone().skip(1).filter(move |at| match self.text(*at) {
+            "and" | "or" | "else" => true,
+            "if" => (at + 1..all.end)
+                .any(|other| self.is(other, "else") && self.bracket(other) == self.bracket(*at)),
+            _ => false,
+        })
+    }
+
+    /// Does one of these conditions tell what the value is that something is taken from at a place? It does so for `cart` in
+    /// `if isinstance(cart, Cart): cart.total`, as long as it gets no new value in between.
+    pub fn is_told(&self, place: usize) -> bool {
+        let place = self.typed(place);
+        let value = self.value(place.saturating_sub(1));
+        // Somebody can still be writing the value in front of the dot.
+        if self.before(place) != "." || value + 1 >= place {
+            return false;
+        }
+        let text = |start, end| &self.source.as_str()[self.range(start).start..self.range(end).end];
+        let own = text(value, place - 2);
+        let is_new = |since: usize| {
+            let mut front = self.in_front(place).take_while(|at| *at > since);
+            front.any(|at| {
+                let sign = at + place - 1 - value;
+                self.is(sign, "=") && text(at, sign - 1) == own
+            })
+        };
+        let is_class = |name: usize| {
+            let mut around = iter::successors(self.bracket(name), |open| self.bracket(*open));
+            around.any(|open| {
+                matches!(self.before(open), "isinstance" | "issubclass") && name > open + 1
+            })
+        };
+        let mut parts = self.conditions(place);
+        if self.choices(place).next().is_some() {
+            let all = self.around(place);
+            parts.extend([all.start..value, place + 1..all.end]);
+        }
+        let mut begins = parts.into_iter().flatten();
+        begins.any(|begin| {
+            if !self.is_name(begin) || self.before(begin) == "." || is_class(begin) {
+                return false;
+            }
+            let mut end = begin;
+            while self.is(end + 1, ".") && self.is_name(end + 2) {
+                end += 2;
+            }
+            let rest = own.strip_prefix(text(begin, end));
+            rest.is_some_and(|rest| rest.is_empty() || rest.starts_with(['.', '[', '(']))
+                && !is_new(begin)
+        })
     }
 
     fn import(&self, keyword: usize) -> Import {
@@ -739,6 +1765,58 @@ struct Reader<'t> {
     brackets: Vec<u32>,
     frames: Vec<Frame>,
     sound: bool,
+}
+
+/// A name that nobody knows, with so many letters. The spaces behind it change nothing.
+fn unknown(length: usize) -> String {
+    format!("{:length$}", "O")
+}
+
+fn is_header_keyword(word: &str) -> bool {
+    matches!(
+        word,
+        "if" | "elif"
+            | "else"
+            | "for"
+            | "while"
+            | "with"
+            | "try"
+            | "except"
+            | "finally"
+            | "match"
+            | "case"
+            | "def"
+            | "class"
+            | "async"
+            | "pass"
+    )
+}
+
+/// Replaces a condition span with `1`, `0`, or `O` in the same byte length, preserving newlines and brackets.
+fn mark(source: &str, span: Range<usize>, truth: Option<bool>) -> String {
+    let original = &source[span];
+    let is_long = original.contains('\n');
+    let mut gone: Vec<u8> = original
+        .bytes()
+        .map(|byte| if byte == b'\n' { byte } else { b' ' })
+        .collect();
+    let ch = match truth {
+        Some(true) => b'1',
+        Some(false) => b'0',
+        None => b'O',
+    };
+    if let [first, middle @ .., last] = &mut gone[..]
+        && is_long
+        && *first == b' '
+        && *last == b' '
+        && let Some(slot) = middle.iter_mut().find(|byte| **byte == b' ')
+    {
+        (*first, *last) = (b'(', b')');
+        *slot = ch;
+    } else if let Some(slot) = gone.iter_mut().find(|byte| **byte == b' ') {
+        *slot = ch;
+    }
+    String::from_utf8(gone).expect("these are letters")
 }
 
 /// `$` and the like belong to no name in Python.
@@ -1528,15 +2606,40 @@ mod tests {
         );
     }
 
+    /// Where the first of these names stands.
+    fn first(tokens: &Tokens, name: &str) -> usize {
+        let mut all = 0..tokens.len();
+        all.find(|at| tokens.is(*at, name)).unwrap()
+    }
+
     #[test]
     fn code_that_runs_to_its_end() {
         let text = "def f(a):\n  if a: return\n  assert a, 'b'\n  raise A(a) from a\n  raise\n\
                     \x20 for b in a: continue; return a\n  from a import returned\n  yield from a\n\
-                    \x20 while True: a()\n  while 1: a()\n  while a: a(True, 1)\n";
+                    \x20 while True: a(); break\n  while (not 1): await a.b(c())\n\
+                    \x20 while a > 1: a.b(1).c\n  a(b, last=1)\n";
         let expected = "def f(a):\n  if a: pass  \n  __ =   a, 'b'\n  __ =  A(a) or   a\n  pass \n\
                         \x20 for b in a: pass    ; __ =   a\n  from a import returned\n  yield from a\n\
-                        \x20 while O   : a()\n  while O: a()\n  while a: a(True, 1)\n";
-        assert_eq!(Tokens::of(text).without_exits(text), expected);
+                        \x20 while O   : O(); pass \n  while (not O): await a.O(c())\n\
+                        \x20 while a > 1: a.b(1).c\n  a(b, last=1)\n";
+        let tokens = Tokens::of(text);
+        assert_eq!(
+            tokens.without_exits(text, &[first(&tokens, "last")]),
+            expected
+        );
+        // There is no name for what is called, and an empty tuple is no endless loop.
+        for text in [
+            "a()(1)\nlast",
+            "a[0](1)\nlast",
+            "(a)(1)\nlast",
+            "'a'(1)\nlast",
+            "while ():\n  a\nlast",
+            "while not ():\n  a\nlast",
+            "while :\n  a\nlast",
+        ] {
+            let tokens = Tokens::of(text);
+            assert_eq!(tokens.without_exits(text, &[first(&tokens, "last")]), text);
+        }
     }
 
     #[test]
@@ -1575,6 +2678,152 @@ mod tests {
         ] {
             check(line, false);
         }
+    }
+
+    /// Nobody comes to what stands there, as long as nobody asks for it.
+    #[test]
+    fn code_behind_an_exit() {
+        let text =
+            "with a:\n  return\n  b = 1\nwith a:\n  exit(1)\n  c = 1\nwith a:\n  exit(1)\nd\n";
+        let tokens = Tokens::of(text);
+        let behind_all = text.replace("exit(1)\nd", "O   (1)\nd");
+        assert_eq!(
+            tokens.without_exits(text, &[first(&tokens, "d")]),
+            behind_all
+        );
+        let both = behind_all.replace("return", "pass  ");
+        let places = ["b", "d"].map(|name| first(&tokens, name));
+        assert_eq!(tokens.without_exits(text, &places), both);
+    }
+
+    #[test]
+    fn code_without_its_conditions() {
+        let text = "if a: b\nif a:\n  b\nelif (a and\n  b):\n  c\nelse:\n  while a > 1:\n    \
+                    match a, b:\n      case 1: a.last if a else b or c\n";
+        let expected = "if 0: b\nif 0:\n  b\nelif (0    \n   ):\n  c\nelse:\n  while 1    :\n    \
+                        match O   :\n      case 1: a.last |  a |    b |  c\n";
+        let tokens = Tokens::of(text);
+        assert_eq!(
+            tokens.without_conditions(text, &[first(&tokens, "last")], &[]),
+            expected
+        );
+        for text in [
+            "if : a.last",
+            "while :\n  a.last",
+            "match :\n  case 1: a.last",
+            "if :\n  b\nelif :\n  a.last",
+        ] {
+            let tokens = Tokens::of(text);
+            assert_eq!(
+                tokens.without_conditions(text, &[first(&tokens, "last")], &[]),
+                text
+            );
+        }
+    }
+
+    #[test]
+    fn values_that_a_condition_tells_about() {
+        let is_told = |text: &str| {
+            let tokens = Tokens::of(text);
+            tokens.is_told(first(&tokens, "last"))
+        };
+        for text in [
+            "if a: a.last",
+            "if b(a, 1):\n  if c: a.last",
+            "if a is None:\n  b\nelse:\n  a.last",
+            "if a.b: a.b[0].last",
+            "a and a.last",
+            "a.last if a else b",
+            "if a: a.b(last=1)",
+            "if isinstance(a, B):\n  if b:\n    a = B()\n  a.last",
+        ] {
+            assert!(is_told(text), "{text}");
+        }
+        for text in [
+            "if a: b\na.last",
+            "if b: a.last",
+            "if b.a: a.last",
+            "if a.b: a.last",
+            "if ab: a.last",
+            "if isinstance(b, (a, c)): a().last",
+            "if a.b is None:\n  a.b = B()\n  if c: a.b.last",
+            "if a: last",
+            ".last",
+            "if a: .last",
+            "if a: a..last",
+            "if : a.last",
+        ] {
+            assert!(!is_told(text), "{text}");
+        }
+    }
+
+    /// Somebody can be in the middle of writing it. Then every line and every asked name still stays where it is, and
+    /// brackets that match do so afterwards.
+    #[test]
+    fn broken_code_that_runs_to_its_end() {
+        const WORDS: [&str; 6] = ["if", "elif", "else", "while", "not", "return"];
+        let signs = [
+            "exit", ".", ":", "(", ")", "()", "[", "]", "'a'", "\n", "\n  ",
+        ];
+        let mut texts = vec![String::new()];
+        for _ in 0..4 {
+            let pieces = signs.iter().copied().chain(WORDS);
+            let pieces: Vec<_> = pieces.map(|piece| format!("{piece} ")).collect();
+            let longer = texts
+                .iter()
+                .flat_map(|text| pieces.iter().map(move |piece| format!("{text}{piece}")));
+            texts = longer.collect();
+        }
+        for text in texts {
+            let tokens = Tokens::of(&text);
+            let lines = |text: &str| Vec::from_iter(text.match_indices('\n').map(|(at, _)| at));
+            for place in 0..tokens.len() {
+                tokens.is_told(place);
+                let is_asked = !WORDS.contains(&tokens.text(place));
+                for other in [
+                    tokens.without_exits(&text, &[place]),
+                    tokens.without_conditions(&text, &[place], &[]),
+                ] {
+                    assert_eq!(other.len(), text.len(), "{text:?} {place}");
+                    assert_eq!(lines(&other), lines(&text), "{text:?} {place}");
+                    let name = &other[tokens.range(place)];
+                    assert!(
+                        !is_asked || name == &text[tokens.range(place)],
+                        "{text:?} {place}"
+                    );
+                    let is_sound = Tokens::of(&other).is_sound();
+                    assert!(!tokens.is_sound() || is_sound, "{text:?} {place}");
+                }
+            }
+        }
+    }
+
+    /// Ordinary `if` statements and live `if TYPE_CHECKING:` blocks produce no relevant probes for unrelated receivers.
+    #[test]
+    fn relevant_probes_skip_ordinary_code_and_live_type_checking() {
+        let text = "\
+from typing import TYPE_CHECKING
+if TYPE_CHECKING:
+    from shop import Cart
+
+def unrelated(flag):
+    if flag:
+        x = 1
+    else:
+        x = 2
+    return x
+
+def handler(data, flag):
+    if flag:
+        y = 1
+    return data.get('k')
+";
+        let tokens = Tokens::of(text);
+        let data = first(&tokens, "data");
+        let scope = tokens.enclosing_def(data);
+        let expanded = tokens.expand_targets(&[(scope, "data".to_owned())], true);
+        assert!(tokens.relevant_branch_probes(&expanded).is_empty());
+        assert!(tokens.branch_probes().iter().all(|p| !p.has_import));
     }
 
     /// Whatever a file holds, reading it comes to an end and every token lies in the text.

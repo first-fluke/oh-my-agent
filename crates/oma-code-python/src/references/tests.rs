@@ -4,6 +4,7 @@
 
 mod bodies;
 mod traps;
+mod unreachable;
 
 use std::collections::BTreeSet;
 use std::fmt::Write;

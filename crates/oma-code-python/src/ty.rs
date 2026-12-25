@@ -468,10 +468,20 @@ impl<'c> Ty<'c> {
         self.about_places("textDocument/references", spots, &context)
     }
 
+    /// Where the types of the values at these places are declared.
+    pub fn type_definitions(&mut self, spots: &[Spot]) -> Result<Vec<Said<Vec<Target>>>, Refusal> {
+        self.about_places("textDocument/typeDefinition", spots, &json!({}))
+    }
+
+    /// Does this target from [`type_definitions`](Self::type_definitions) say that the program never comes here?
+    pub fn is_never(&self, target: &Target) -> bool {
+        self.type_at(target.clone()) == Type::Never
+    }
+
     /// What the values at these places are: several where it can be one or the other, and nothing for what is
     /// written nowhere, like the method `get` of a `TypedDict`.
     pub fn types(&mut self, spots: &[Spot]) -> Result<Vec<Said<Vec<Type>>>, Refusal> {
-        let all = self.about_places("textDocument/typeDefinition", spots, &json!({}))?;
+        let all = self.type_definitions(spots)?;
         let all = all.into_iter().map(|targets| {
             let targets = targets?.into_iter();
             Ok(targets.map(|target| self.type_at(target)).collect())

@@ -20,7 +20,7 @@ pub struct Asked {
     /// and the same in the stub of the module.
     pub declared: Vec<Spot>,
     pub scope: Scope,
-    is_class: bool,
+    pub is_class: bool,
     pub is_function: bool,
     /// pytest gives it to every test that has a parameter with this name.
     pub fixture: Option<String>,

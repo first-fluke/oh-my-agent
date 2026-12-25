@@ -1,16 +1,19 @@
 //! Places that `ty` says nothing about: a value without a type, the name of an argument, a name between quotes.
 //! What stands around them can tell more.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use oma_code_core::{ProjectPath, Refusal, SourceText, Why};
 
 use super::classes::{Way, Whose};
 use super::{Left, Search};
-use crate::definition::{nowhere, unknown, write_behind};
+use crate::definition::{
+    UNREACHED, nowhere, relevant_dead_conditions, typed, unknown, unreached, unreached_types,
+    write_behind,
+};
 use crate::mentions::{Look, Mention, Scope};
-use crate::tokens::{Role, Tokens};
+use crate::tokens::{Kind, Role, Tokens};
 use crate::ty::{Spot, Target, Ty, Type};
 
 /// Functions that set fields of any class by the names of their arguments.
@@ -239,17 +242,19 @@ impl Search<'_> {
         Ok(doubts)
     }
 
-    /// Whose member is it, by the type of the value in front?
+    /// Whose member is it, by the type of the value in front? Without such a value `ty` can only say that the program
+    /// never comes here.
     pub(super) fn by_types(
         &mut self,
         ty: &mut Ty,
-        untyped: Vec<(Left, Spot)>,
+        untyped: Vec<Doubt>,
     ) -> Result<Vec<Left>, Refusal> {
         let asked = self.asked;
-        let spots = untyped
-            .iter()
-            .flat_map(|(left, value)| [value, &left.mention.spot]);
-        let spots: Vec<_> = spots.cloned().collect();
+        let mut spots = Vec::new();
+        for (left, value) in &untyped {
+            let own = typed(self.files, &left.mention.spot)?;
+            spots.extend([value.as_ref().unwrap_or(&own).clone(), own]);
+        }
         let mut types = ty.types(&spots)?.into_iter();
         let mut types = types
             .by_ref()
@@ -260,7 +265,8 @@ impl Search<'_> {
             let own = types.next().unwrap_or_default();
             // `ty` does not say what `self` and `cls` are.
             if !values.iter().any(|one| matches!(one, Type::Class(_)))
-                && let Some(class) = self.class_of_self(&value)?
+                && let Some(value) = &value
+                && let Some(class) = self.class_of_self(value)?
             {
                 match self.whose(ty, &class, Way::Attribute)? {
                     Whose::Ours => {
@@ -279,6 +285,10 @@ impl Search<'_> {
                 never.push(left);
                 continue;
             }
+            let Some(value) = value else {
+                still.push(left);
+                continue;
+            };
             let classes = values.iter().map(|one| match one {
                 Type::Class(class) => Some(class),
                 Type::Any | Type::Object | Type::Never | Type::Other => None,
@@ -320,7 +330,7 @@ impl Search<'_> {
             }
         }
         still.extend(self.by_declared_types(ty, declared)?);
-        still.extend(self.without_exits(ty, never)?);
+        still.extend(self.in_unreached(ty, never)?);
         Ok(still)
     }
 
@@ -360,28 +370,412 @@ impl Search<'_> {
         Ok(still)
     }
 
-    /// `ty` gives no type to code that the program never comes to, and it takes more for that than there is: what
-    /// stands behind an `assert` that it holds to be false, for example. So it gets these files once more, without
-    /// the statements that leave a function early. After this it can say nothing else about them.
-    fn without_exits(&mut self, ty: &mut Ty, never: Vec<Left>) -> Result<Vec<Left>, Refusal> {
+    /// Whose member is it in code that the program never comes to?
+    fn in_unreached(&mut self, ty: &mut Ty, never: Vec<Left>) -> Result<Vec<Left>, Refusal> {
         let spots: Vec<_> = never.iter().map(|left| left.mention.spot.clone()).collect();
-        for path in spots.iter().map(|spot| &spot.path).collect::<BTreeSet<_>>() {
-            let text = ty.text(path)?;
-            let text = self.files.tokens(path)?.without_exits(text.as_str());
-            ty.write(path, Arc::new(SourceText::new(text)))?;
-        }
         let mut still = Vec::new();
-        for (mut left, led) in never.into_iter().zip(ty.definitions(&spots)?) {
+        for (mut left, led) in never.into_iter().zip(unreached(ty, self.files, &spots)?) {
             let led = led.unwrap_or_default();
             let ours = led.iter().filter(|target| self.is_ours(target)).count();
             if !led.is_empty() && ours == led.len() {
                 self.uses.insert(left.mention.spot);
             } else if led.is_empty() || ours > 0 || self.lost(&led)?.is_some() {
-                left.message = "`ty` thinks that the program never comes here".to_owned();
+                left.message = UNREACHED.to_owned();
                 still.push(left);
             }
         }
         Ok(still)
+    }
+
+    /// Names in unreachable code whose static declarations mix several branches (e.g. `if PY2: from old import X as T`
+    /// / `else: from new import Y as T`). Re-evaluate their type with the branch made reachable so only the branch
+    /// that actually runs there counts.
+    pub(super) fn in_unreached_mixed(
+        &mut self,
+        ty: &mut Ty,
+        items: Vec<(Left, Vec<Target>)>,
+    ) -> Result<Vec<Left>, Refusal> {
+        if items.is_empty() {
+            return Ok(Vec::new());
+        }
+        let spots: Vec<_> = items
+            .iter()
+            .map(|(left, _)| left.mention.spot.clone())
+            .collect();
+        let mut still = Vec::new();
+        for ((mut left, led), tdefs) in items
+            .into_iter()
+            .zip(unreached_types(ty, self.files, &spots)?)
+        {
+            let tdefs = tdefs.unwrap_or_default();
+            if self.targets_overlap(&tdefs, &led) {
+                let ours = tdefs.iter().filter(|target| self.is_ours(target)).count();
+                if ours == tdefs.len() && ours > 0 {
+                    self.uses.insert(left.mention.spot);
+                } else if ours > 0 {
+                    left.message = UNREACHED.to_owned();
+                    still.push(left);
+                }
+            } else {
+                left.message = UNREACHED.to_owned();
+                still.push(left);
+            }
+        }
+        Ok(still)
+    }
+
+    /// Do `tdefs` from `textDocument/typeDefinition` identify one or more of the static declarations in `led`?
+    pub(super) fn targets_overlap(&self, tdefs: &[Target], led: &[Target]) -> bool {
+        !tdefs.is_empty()
+            && tdefs.iter().any(|td| {
+                led.contains(td) || (self.is_ours(td) && led.iter().any(|one| self.is_ours(one)))
+            })
+    }
+
+    /// Mentions in living code that `ty` resolved to something else, when a dead branch (e.g. `if PY2:`) could have
+    /// supplied a value or alias of ours instead. Short-circuits in memory by receiver/target scope before touching
+    /// `ty`, probes only branches that can affect those targets, and batches rewrites across all unguarded mentions.
+    pub(super) fn in_dead_branches(
+        &mut self,
+        ty: &mut Ty,
+        mentions: Vec<Mention>,
+    ) -> Result<Vec<Left>, Refusal> {
+        let mut live = Vec::new();
+        let mut initial_targets: BTreeMap<ProjectPath, Vec<(Option<usize>, String)>> =
+            BTreeMap::new();
+        // Module-qualified receiver accesses like `compat.tool.close()`: `(file, mod_name, member_name)`.
+        let mut mod_accesses: Vec<(ProjectPath, String, String)> = Vec::new();
+        for mention in mentions {
+            let path = &mention.spot.path;
+            let tokens = self.files.tokens(path)?;
+            if tokens.role_of(mention.token) == Role::Import
+                && tokens.import_alias_target(mention.token).is_some()
+            {
+                continue;
+            }
+            let scope = tokens.enclosing_def(mention.token);
+            let target = if tokens.before(mention.token) == "." && mention.token >= 2 {
+                let prev = mention.token - 2;
+                let base = if tokens.is(prev, ")") {
+                    tokens
+                        .bracket(prev)
+                        .and_then(|open| open.checked_sub(1))
+                        .filter(|at| tokens.kind(*at) == Some(Kind::Name))
+                } else if tokens.kind(prev) == Some(Kind::Name) {
+                    Some(prev)
+                } else {
+                    None
+                };
+                let Some(base) = base else { continue };
+                let name = tokens.text(base);
+                if matches!(name, "self" | "cls") {
+                    continue;
+                }
+                if tokens.before(base) == "." {
+                    if base >= 2 && tokens.is(base - 2, "self") {
+                        // `self.tool.close()` -> check assignments to `self.tool` in this file.
+                        Some((scope, name.to_owned()))
+                    } else {
+                        let root = tokens.value(mention.token - 1);
+                        let root_name = tokens.text(root);
+                        if tokens.kind(root) == Some(Kind::Name)
+                            && !matches!(root_name, "self" | "cls")
+                        {
+                            mod_accesses.push((
+                                path.clone(),
+                                root_name.to_owned(),
+                                name.to_owned(),
+                            ));
+                            Some((scope, root_name.to_owned()))
+                        } else {
+                            None
+                        }
+                    }
+                } else {
+                    Some((scope, name.to_owned()))
+                }
+            } else {
+                Some((scope, tokens.text(mention.token).to_owned()))
+            };
+            if let Some(target) = target {
+                initial_targets
+                    .entry(path.clone())
+                    .or_default()
+                    .push(target);
+                live.push(mention);
+            }
+        }
+        if live.is_empty() {
+            return Ok(Vec::new());
+        }
+        // Expand targets in memory: local probing includes parameter annotations (`def f(x: T)`), while cross-file
+        // import lookup only follows direct receivers and assignments (avoiding `ty.definitions` on every type
+        // annotation in the project).
+        let mut targets: BTreeMap<ProjectPath, Vec<(Option<usize>, String)>> = BTreeMap::new();
+        let mut import_targets: BTreeMap<ProjectPath, Vec<(Option<usize>, String)>> =
+            BTreeMap::new();
+        for (path, init) in &initial_targets {
+            let tokens = self.files.tokens(path)?;
+            targets.insert(path.clone(), tokens.expand_targets(init, true));
+            import_targets.insert(path.clone(), tokens.expand_targets(init, false));
+        }
+        // Only follow non-foreign project imports whose bound name is in `import_targets` (skipping local variables,
+        // parameters, attributes, live `if TYPE_CHECKING:` imports, and stdlib/third-party imports completely).
+        let mut origin_spots: Vec<Spot> = Vec::new();
+        let mut origin_meta: Vec<(ProjectPath, String)> = Vec::new();
+        let mut seen_origins: BTreeSet<(Spot, String)> = BTreeSet::new();
+        let mut push_origin = |spot: Spot, from_file: &ProjectPath, orig_name: &str| {
+            if seen_origins.insert((spot.clone(), orig_name.to_owned())) {
+                origin_spots.push(spot);
+                origin_meta.push((from_file.clone(), orig_name.to_owned()));
+            }
+        };
+        for (path, file_targets) in &import_targets {
+            let tokens = self.files.tokens(path)?;
+            let wanted_names: BTreeSet<&str> =
+                file_targets.iter().map(|(_, n)| n.as_str()).collect();
+            for import in tokens.imports() {
+                if tokens.in_live_type_checking(import.all.start) {
+                    continue;
+                }
+                if import.is_from() {
+                    let mod_tok = import
+                        .module
+                        .last()
+                        .copied()
+                        .or_else(|| (import.dots > 0).then_some(import.all.start + 1));
+                    if import.star {
+                        if let Some(mod_tok) = mod_tok
+                            && !self.files.is_foreign(&tokens, import.all.end - 1)?
+                        {
+                            let spot = Spot::new(path, tokens.range(mod_tok).start);
+                            for name in &wanted_names {
+                                push_origin(spot.clone(), path, name);
+                            }
+                        }
+                        continue;
+                    }
+                    for (parts, alias) in &import.names {
+                        let bound_tok = alias.unwrap_or(parts[0]);
+                        let bound_name = tokens.text(bound_tok);
+                        if !wanted_names.contains(bound_name)
+                            || self.files.is_foreign(&tokens, bound_tok)?
+                        {
+                            continue;
+                        }
+                        let orig_name = tokens.text(parts[0]);
+                        if let Some(mod_tok) = mod_tok {
+                            push_origin(
+                                Spot::new(path, tokens.range(mod_tok).start),
+                                path,
+                                orig_name,
+                            );
+                        }
+                        push_origin(
+                            Spot::new(path, tokens.range(parts[0]).start),
+                            path,
+                            orig_name,
+                        );
+                    }
+                } else {
+                    for (parts, alias) in &import.names {
+                        let bound_tok = alias.unwrap_or(parts[0]);
+                        let bound_name = tokens.text(bound_tok);
+                        let Some(&last_part) = parts.last() else {
+                            continue;
+                        };
+                        if self.files.is_foreign(&tokens, bound_tok)? {
+                            continue;
+                        }
+                        for (acc_path, mod_name, member_name) in &mod_accesses {
+                            if acc_path == path && mod_name == bound_name {
+                                push_origin(
+                                    Spot::new(path, tokens.range(last_part).start),
+                                    path,
+                                    member_name,
+                                );
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        let mut depends_on: BTreeMap<ProjectPath, BTreeSet<ProjectPath>> = BTreeMap::new();
+        if !origin_spots.is_empty() {
+            let mut extra_targets: BTreeMap<ProjectPath, Vec<(Option<usize>, String)>> =
+                BTreeMap::new();
+            for ((from_file, orig_name), led) in
+                origin_meta.into_iter().zip(ty.definitions(&origin_spots)?)
+            {
+                for target in led.unwrap_or_default() {
+                    let target_path = match target {
+                        Target::Inside(spot) => spot.path,
+                        Target::Module(path) => path,
+                        Target::Outside(..) => continue,
+                    };
+                    depends_on
+                        .entry(from_file.clone())
+                        .or_default()
+                        .insert(target_path.clone());
+                    extra_targets
+                        .entry(target_path)
+                        .or_default()
+                        .push((None, orig_name.clone()));
+                }
+            }
+            for (path, init) in extra_targets {
+                let tokens = self.files.tokens(&path)?;
+                let expanded = tokens.expand_targets(&init, false);
+                targets.entry(path).or_default().extend(expanded);
+            }
+        }
+        let dead = relevant_dead_conditions(ty, self.files, &targets)?;
+        if dead.is_empty() {
+            return Ok(Vec::new());
+        }
+        // Only keep mentions whose own file or resolved origin file actually has a dead condition.
+        live.retain(|mention| {
+            let path = &mention.spot.path;
+            dead.contains_key(path)
+                || depends_on
+                    .get(path)
+                    .is_some_and(|deps| deps.iter().any(|dep| dead.contains_key(dep)))
+        });
+        if live.is_empty() {
+            return Ok(Vec::new());
+        }
+        // Precompute canonical dead keys per file so each mention only keeps enclosing conditions that match a dead
+        // branch key (never touching live type-narrowing conditions).
+        let mut dead_keys: BTreeMap<ProjectPath, BTreeSet<Vec<String>>> = BTreeMap::new();
+        for (path, ranges) in &dead {
+            let tokens = self.files.tokens(path)?;
+            let keys = dead_keys.entry(path.clone()).or_default();
+            for range in ranges {
+                let (key, _) = tokens.condition_key(range.clone());
+                if !key.is_empty() {
+                    keys.insert(key.into_iter().map(str::to_owned).collect());
+                }
+            }
+        }
+        type Enclosing = Vec<(Vec<String>, bool)>;
+        let mut unguarded: Vec<Mention> = Vec::new();
+        let mut guarded: BTreeMap<(ProjectPath, Enclosing), Vec<Mention>> = BTreeMap::new();
+        for mention in live {
+            let path = mention.spot.path.clone();
+            let mut enclosing = Vec::new();
+            if let Some(keys) = dead_keys.get(&path) {
+                let tokens = self.files.tokens(&path)?;
+                for (range, truth) in tokens.branch_conditions(mention.token).0 {
+                    let (key, negated) = tokens.condition_key(range);
+                    let owned: Vec<String> = key.into_iter().map(str::to_owned).collect();
+                    if keys.contains(&owned) {
+                        let req = (owned, truth ^ negated);
+                        if !enclosing.contains(&req) {
+                            enclosing.push(req);
+                        }
+                    }
+                }
+            }
+            if enclosing.is_empty() {
+                unguarded.push(mention);
+            } else {
+                guarded.entry((path, enclosing)).or_default().push(mention);
+            }
+        }
+        let mut saved: BTreeMap<ProjectPath, Arc<SourceText>> = BTreeMap::new();
+        let mut neutralized: BTreeMap<ProjectPath, Arc<SourceText>> = BTreeMap::new();
+        for (dead_path, ranges) in &dead {
+            let original = ty.text(dead_path)?;
+            let tokens = self.files.tokens(dead_path)?;
+            let edits: Vec<_> = ranges.iter().map(|r| (r.clone(), None)).collect();
+            let rewritten = Arc::new(SourceText::new(
+                tokens.replace_conditions(original.as_str(), &edits),
+            ));
+            ty.write(dead_path, rewritten.clone())?;
+            saved.insert(dead_path.clone(), original);
+            neutralized.insert(dead_path.clone(), rewritten);
+        }
+        let mut open = Vec::new();
+        if !unguarded.is_empty() {
+            self.collect_dead_branch_matches(ty, unguarded, &mut open)?;
+        }
+        for ((group_path, enclosing), mentions) in guarded {
+            if let Some(ranges) = dead.get(&group_path) {
+                let tokens = self.files.tokens(&group_path)?;
+                let mut edits = Vec::with_capacity(ranges.len());
+                for range in ranges {
+                    let (key, negated) = tokens.condition_key(range.clone());
+                    let forced_truth = enclosing
+                        .iter()
+                        .find(|(ek, _)| {
+                            ek.len() == key.len() && ek.iter().zip(&key).all(|(a, b)| a == b)
+                        })
+                        .map(|(_, truth)| *truth ^ negated);
+                    edits.push((range.clone(), forced_truth));
+                }
+                let rewritten = tokens.replace_conditions(saved[&group_path].as_str(), &edits);
+                ty.write(&group_path, Arc::new(SourceText::new(rewritten)))?;
+            }
+            self.collect_dead_branch_matches(ty, mentions, &mut open)?;
+            if let Some(neut) = neutralized.get(&group_path) {
+                ty.write(&group_path, neut.clone())?;
+            }
+        }
+        for (path, text) in saved {
+            ty.write(&path, text)?;
+        }
+        Ok(open)
+    }
+
+    fn collect_dead_branch_matches(
+        &self,
+        ty: &mut Ty,
+        mentions: Vec<Mention>,
+        open: &mut Vec<Left>,
+    ) -> Result<(), Refusal> {
+        let spots: Vec<_> = mentions.iter().map(|m| m.spot.clone()).collect();
+        let led_all = ty.definitions(&spots)?;
+        let mut mixed_indices = Vec::new();
+        let mut mixed_spots = Vec::new();
+        let mut matched = vec![false; mentions.len()];
+        let can_narrow_by_type =
+            (self.asked.is_class || self.asked.is_function) && !self.asked.is_member();
+        for (idx, (mention, led)) in mentions.iter().zip(&led_all).enumerate() {
+            let led = led.as_deref().unwrap_or_default();
+            let has_ours = led.iter().any(|target| self.is_ours(target));
+            if !has_ours {
+                continue;
+            }
+            let has_others = led.iter().any(|target| !self.is_ours(target));
+            if has_others && can_narrow_by_type {
+                mixed_indices.push(idx);
+                mixed_spots.push(mention.spot.clone());
+            } else {
+                matched[idx] = true;
+            }
+        }
+        if !mixed_spots.is_empty() {
+            for (idx, tdefs) in mixed_indices
+                .into_iter()
+                .zip(ty.type_definitions(&mixed_spots)?)
+            {
+                let led = led_all[idx].as_deref().unwrap_or_default();
+                let tdefs = tdefs.unwrap_or_default();
+                if self.targets_overlap(&tdefs, led) {
+                    matched[idx] = tdefs.iter().any(|target| self.is_ours(target));
+                } else {
+                    matched[idx] = true;
+                }
+            }
+        }
+        for (mention, is_match) in mentions.into_iter().zip(matched) {
+            if is_match {
+                let message =
+                    "the value can come from a branch that `ty` takes for unreachable".to_owned();
+                open.push(Left::new(mention, Why::Undecided, message));
+            }
+        }
+        Ok(())
     }
 
     /// When a method sets an attribute that its class inherits, `ty` takes that for a new one of this class, and
