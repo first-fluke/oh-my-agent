@@ -2,8 +2,8 @@
 //!
 //! The texts say where a name of it stands, and the compiler says what the name means there. What stays in its
 //! file is answered from that file, see `alone.rs`. For all else the compiler gets at first only the files
-//! with a name. What is open then it is asked again with everything that these files import, and at last
-//! with everything.
+//! with a name. Places that are open then get what decides them, file by file, see `narrow.rs`, and at last
+//! everything.
 
 use std::borrow::Cow;
 use std::cell::{Cell, OnceCell};
@@ -25,7 +25,7 @@ use crate::config::{Configs, Paths};
 use crate::disk::Disk;
 use crate::doubt::MOVED;
 use crate::graph::{self, Graph, Scanned, is_mixed};
-use crate::judge::{Judge, Places, Verdict};
+use crate::judge::{Judge, Places, Verdict, spots};
 use crate::names::{Finder, Names, Reach, Texts};
 use crate::own::Own;
 use crate::program::{Checker, Compiler, File, Level, Project};
@@ -34,8 +34,14 @@ use crate::tree::Node;
 use crate::ways::Ways;
 use crate::{alone, mixed, packages, parts};
 
-/// What is loaded, one step after the other.
-const STEPS: [Level; 3] = [Level::Files, Level::Imports, Level::Everything];
+/// What the compiler gets, one step after the other. Each is only for the places that are still open.
+#[derive(Clone, Copy)]
+enum Step {
+    /// So much of each project with such a place.
+    Load(Level),
+    /// The files that decide these places.
+    Follow,
+}
 
 /// # Errors
 /// There is no answer at all.
@@ -170,13 +176,12 @@ impl Known {
         self.open.extend(other.open);
     }
 
-    /// Adds what the compiler says about these places.
-    pub(crate) fn collect(&mut self, places: Places, verdicts: Vec<Verdict>) {
-        let places = places.into_iter().flat_map(|(file, places)| {
-            let places = places.into_iter();
-            places.map(move |place| (file.clone(), place))
-        });
-        for ((file, place), verdict) in places.zip(verdicts) {
+    /// Adds what the compiler says about some places.
+    pub(crate) fn collect(
+        &mut self,
+        said: impl IntoIterator<Item = ((ProjectPath, Range<u32>), Verdict)>,
+    ) {
+        for ((file, place), verdict) in said {
             let (why, message) = match verdict {
                 Verdict::Use => {
                     self.uses.entry(file).or_default().push(place);
@@ -346,47 +351,70 @@ impl<'q> Search<'q> {
             wanted.remove(&subject.file);
             wanted.extend(places_of(known.doubts.iter()));
         }
-        // What a member means depends on types, and they come from what the files import.
-        let mut first = if subject.adds || subject.is_member || stays {
-            Level::Imports
+        let steps: &[Step] = if subject.adds || stays && !subject.is_member {
+            &[Step::Load(Level::Imports), Step::Load(Level::Everything)]
+        } else if subject.is_member {
+            &[Step::Follow, Step::Load(Level::Everything)]
         } else {
-            Level::Files
+            // What a name on the top level means does not depend on a type, unless it stands behind a dot.
+            &[
+                Step::Load(Level::Files),
+                Step::Follow,
+                Step::Load(Level::Everything),
+            ]
         };
-        if subject.is_member && !subject.adds {
-            let found = self.narrowly(compiler, around, subject, &names, &wanted)?;
-            known.doubts.clear();
-            known.join(found.known);
-            wanted = found.open;
-            first = Level::Everything;
+        // Those that the next step decides.
+        let mut doubts = std::mem::take(&mut known.doubts);
+        for step in steps.iter().copied() {
+            if wanted.is_empty() {
+                break;
+            }
+            match step {
+                Step::Load(level) => {
+                    let mut found =
+                        self.load(compiler, level, around, (subject, &names), &wanted, &doubts)?;
+                    doubts = std::mem::take(&mut found.doubts);
+                    wanted = places_of(doubts.iter());
+                    known.join(found);
+                }
+                Step::Follow => {
+                    let found = self.narrowly(compiler, around, subject, &names, &wanted)?;
+                    doubts = found.moved.doubts;
+                    wanted = found.open;
+                    known.join(found.known);
+                }
+            }
         }
-        for level in STEPS {
-            if level < first || wanted.is_empty() {
-                continue;
-            }
-            let projects = self.projects(around, level, subject, &names, &wanted)?;
-            // One whole project after the other, because each can need nearly all the memory there is.
-            let at_once = match level {
-                Level::Everything => 1,
-                _ => projects.len(),
-            };
-            let mut found = Known::default();
-            let moved = places_of(known.doubts.iter().filter(|doubt| doubt.is_moved()));
-            for projects in projects.chunks(at_once) {
-                compiler.load(level, projects.to_vec())?;
-                let judged = judge(compiler, Some(around), subject, &names, &wanted, &moved);
-                found.join(judged?);
-            }
-            if level == Level::Files && !found.doubts.is_empty() {
-                // Then what the files import is needed, and all places are looked at again with it.
-                continue;
-            }
-            wanted = places_of(found.doubts.iter());
-            known.doubts.clear();
-            known.join(found);
-        }
+        known.doubts.extend(doubts);
         known.open.extend(names.open);
         known.open.extend(mixed);
         Ok(known)
+    }
+
+    /// What the compiler says about these places with this much of their projects. `doubts`: what it has said before.
+    fn load(
+        &self,
+        compiler: &mut Compiler,
+        level: Level,
+        around: Around<'q>,
+        (subject, names): (&Subject, &Names),
+        wanted: &Places,
+        doubts: &[Doubt],
+    ) -> Result<Known, Failure> {
+        let moved = places_of(doubts.iter().filter(|doubt| doubt.is_moved()));
+        let projects = self.projects(around, level, subject, names, wanted)?;
+        // One whole project after the other, because each can need nearly all the memory there is.
+        let at_once = match level {
+            Level::Everything => 1,
+            _ => projects.len(),
+        };
+        let mut found = Known::default();
+        for projects in projects.chunks(at_once) {
+            compiler.load(level, projects.to_vec())?;
+            let judged = judge(compiler, Some(around), subject, names, wanted, &moved);
+            found.join(judged?);
+        }
+        Ok(found)
     }
 
     /// All places with one of the names, except for the declaration itself. Those in files of frameworks are
@@ -624,7 +652,7 @@ fn judge<'q>(
                 vec![Verdict::Open(Why::Undecided, message); count]
             }
         };
-        known.collect(places, verdicts);
+        known.collect(spots(places).zip(verdicts));
     }
     Ok(known)
 }
@@ -652,9 +680,19 @@ mod tests {
 
     use super::*;
 
-    /// Follows what the first of these files declares by each of these names. How many uses are there, was any
-    /// config read, and how much was loaded at last?
-    fn follow(files: &[(&str, &str)], names: &[&str]) -> Vec<(usize, bool, Level)> {
+    /// What it took to follow a name.
+    struct Course {
+        uses: usize,
+        doubts: usize,
+        /// Was any config read?
+        is_read: bool,
+        /// How much was loaded at last, and which files with a place were in it?
+        level: Level,
+        files: Vec<String>,
+    }
+
+    /// Follows what the first of these files declares by each of these names.
+    fn courses(files: &[(&str, &str)], names: &[&str]) -> Vec<Course> {
         let folder = Folder::new(files);
         let context = folder.context();
         let (disk, texts) = (Disk::new(&context), Texts::new(&context));
@@ -680,15 +718,31 @@ mod tests {
             let at = text.position(text.as_str().find(name).unwrap());
             let subject = &source.asked(at).unwrap().subjects[0];
             let found = search.follow(&mut compiler, subject).unwrap();
-            assert!(found.doubts.is_empty() && found.open.is_empty(), "{name}");
-            let uses = found.uses.values().map(Vec::len).sum::<usize>();
-            let is_read = known.configs.get().is_some();
-            let level = compiler.programs()[0].level;
+            assert!(found.open.is_empty(), "{name}");
+            let loaded = compiler.programs();
+            let level = loaded[0].level;
             // A whole project can need nearly all the memory there is.
-            assert!(level < Level::Everything || compiler.programs().len() == 1);
-            (uses, is_read, level)
+            assert!(level < Level::Everything || loaded.len() == 1);
+            let files = loaded.iter().flat_map(|one| &one.project().files);
+            Course {
+                uses: found.uses.values().map(Vec::len).sum(),
+                doubts: found.doubts.len(),
+                is_read: known.configs.get().is_some(),
+                level,
+                files: files.map(ToString::to_string).collect(),
+            }
         };
         names.iter().map(follow).collect()
+    }
+
+    /// The same for names of which every place is decided: the uses, whether any config was read, and how much was
+    /// loaded at last.
+    fn follow(files: &[(&str, &str)], names: &[&str]) -> Vec<(usize, bool, Level)> {
+        let courses = courses(files, names).into_iter();
+        let courses = courses.inspect(|one| assert_eq!(one.doubts, 0));
+        courses
+            .map(|one| (one.uses, one.is_read, one.level))
+            .collect()
     }
 
     /// What stays in its file is answered without a word about the others: neither who imports whom nor any
@@ -806,6 +860,56 @@ mod tests {
                 ("uses.ts", &uses),
             ];
             assert_eq!(follow(&files, &["total"]), [(1, true, wanted)], "{code}");
+        }
+    }
+
+    /// What an import brings in means the same whatever types there are. Only a name behind a module can depend on them.
+    /// Then nothing but its file is looked at again, with what decides it. Where somebody has written `any`, that is
+    /// all there is to know.
+    #[test]
+    fn as_little_as_a_name_needs() {
+        let shelf = "import * as cart from \"./cart\"; import type { Rack } from \"./rack\";
+            export const shelf = { cart, shim: {} as any };
+            export declare function get<K extends keyof Rack>(name: K): Rack[K];";
+        let user = "import { total } from \"./cart\"; export const sum = total + total;";
+        for (code, doubts, wanted) in [
+            ("cart.total", 0, Level::Files),
+            ("shelf.cart.total", 0, Level::Files),
+            ("clone(shelf.cart).total", 0, Level::Library),
+            ("shelf.shim.total", 1, Level::Library),
+            ("get(\"held\").cart.total", 0, Level::Everything),
+        ] {
+            let uses = format!(
+                "import {{ clone }} from \"kit\"; import * as cart from \"./cart\";
+                import {{ get, shelf }} from \"./shelf\"; export const one = {code};"
+            );
+            let files = [
+                ("cart.ts", "export const total = 1;"),
+                ("tsconfig.json", "{}"),
+                ("shelf.ts", shelf),
+                (
+                    "rack.ts",
+                    "import type { Held } from \"./held\"; export interface Rack { held: Held }",
+                ),
+                (
+                    "held.ts",
+                    "export interface Held { cart: typeof import(\"./cart\") }",
+                ),
+                (
+                    "node_modules/kit/index.d.ts",
+                    "export declare function clone<T>(one: T): T;",
+                ),
+                ("user.ts", user),
+                ("uses.ts", &uses),
+            ];
+            let course = &courses(&files, &["total"])[0];
+            let found = (course.uses, course.doubts, course.level);
+            assert_eq!(found, (4 - doubts, doubts, wanted), "{code}");
+            let last = match code {
+                "cart.total" => &["user.ts", "uses.ts"][..],
+                _ => &["uses.ts"],
+            };
+            assert_eq!(course.files, last, "{code}");
         }
     }
 

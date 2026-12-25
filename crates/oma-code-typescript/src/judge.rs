@@ -37,6 +37,12 @@ const KEYS: [Kind; 7] = [
 /// Places in the files, in UTF-16 units and without quotes.
 pub type Places = BTreeMap<ProjectPath, Vec<Range<u32>>>;
 
+/// One place after the other.
+pub fn spots(places: Places) -> impl Iterator<Item = (ProjectPath, Range<u32>)> {
+    let places = places.into_iter();
+    places.flat_map(|(file, places)| places.into_iter().map(move |place| (file.clone(), place)))
+}
+
 /// What a place is.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Verdict {
@@ -95,22 +101,27 @@ pub struct Judge<'q> {
     found: OnceCell<HashSet<Handle>>,
 }
 
-/// The names of members at these places; nothing for a name that means the same whatever types there are.
+/// The names at these places that can mean the symbol. A member is only meant by a property or a key.
 ///
 /// # Errors
 /// The question is over.
-pub fn members(checker: Checker, places: &Places) -> Result<Vec<Option<Handle>>, Refusal> {
+pub fn names_at(
+    checker: Checker,
+    subject: &Subject,
+    places: &Places,
+) -> Result<Vec<Option<Handle>>, Refusal> {
     let files: Vec<_> = places.keys().collect();
     let files = checker.decide(&files, |file| checker.file(file))?;
     let places = places.values().zip(&files);
     let places = places.flat_map(|(places, file)| places.iter().map(move |at| (file, at)));
-    let members = places.map(|(file, place)| {
+    let names = places.map(|(file, place)| {
         let file = file.as_ref().ok()?;
         let name = file.tree.name_at(place.end);
-        let is_member = !name.is_missing() && !matches!(Role::of(name), Role::Name | Role::Value);
-        is_member.then(|| Handle::new(file, name))
+        let is_plain = matches!(Role::of(name), Role::Name | Role::Value);
+        let can_mean_it = !name.is_missing() && !(is_plain && subject.is_member);
+        can_mean_it.then(|| Handle::new(file, name))
     });
-    Ok(members.collect())
+    Ok(names.collect())
 }
 
 impl<'q> Judge<'q> {

@@ -414,6 +414,13 @@ fn references_to_members_of_types_that_are_alike() {
     each_alone(include_str!("../traps/order.txt"));
 }
 
+/// Somebody has written `any`. Then nobody can say what a name behind it means, unless another file adds to the type
+/// in which it stands.
+#[test]
+fn references_behind_a_written_any() {
+    check(include_str!("../traps/untyped.txt"), false);
+}
+
 #[test]
 fn each_reference_behind_a_guess() {
     each_alone(include_str!("../traps/guessed.txt"));

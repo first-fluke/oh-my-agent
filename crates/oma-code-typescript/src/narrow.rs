@@ -1,10 +1,14 @@
-//! Decides what a member's name means with few files.
+//! Decides what a name means with few files, where that depends on types: the name of a member, or one behind a
+//! module, as in `shop.total` with `import * as shop`.
 //!
 //! Most of a project has nothing to do with a question. So the compiler gets only the files with the name at
 //! first, and [`Walk`] says which others the types there go through. With those it is asked again, then with
 //! the packages on the way and the real library, and at last with the browser's part of that. What is certain
 //! by then needs nothing else. The rest is left to the whole project, and so is everything as soon as too much is on
 //! the way, or something that the walk does not follow.
+//!
+//! Where somebody has written `any`, the whole project knows no more. When nothing is missing on the way there, the
+//! place stays open without it.
 
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 
@@ -12,7 +16,7 @@ use oma_code_core::{Language, ProjectPath, Refusal, Why, Word};
 
 use crate::api::Failure;
 use crate::doubt::MOVED;
-use crate::judge::{Judge, Places, Verdict, members};
+use crate::judge::{Judge, Places, Verdict, names_at, spots};
 use crate::names::Names;
 use crate::program::{Checker, Compiler, Handle, Level, Project};
 use crate::references::{Around, Known, Search};
@@ -28,7 +32,7 @@ const MOST_STEPS: usize = 2500;
 /// The same for steps inside of packages.
 const MOST_OUTSIDE: usize = 600;
 
-/// A question about a member.
+/// A question about a name.
 struct Narrow<'n, 'q> {
     search: &'n Search<'q>,
     around: Around<'q>,
@@ -42,8 +46,8 @@ struct Part {
     places: Places,
     /// Keys of objects that say what some of these places mean.
     keys: Vec<Handle>,
-    /// The files that hold there without an import: that of the declaration, and those that declare something
-    /// for everyone when one of them knows the symbol.
+    /// The files that hold there without an import: those from which others have the symbol, and those that declare
+    /// something for everyone when one of them knows the symbol.
     around: BTreeSet<ProjectPath>,
     /// Files of packages that declare something for everyone in the project, once somebody has looked for them.
     packages: Option<Vec<String>>,
@@ -64,12 +68,15 @@ enum Next {
     Judge,
 }
 
-/// What few files say about a member.
+/// What few files say about a name.
 #[derive(Default)]
 pub(crate) struct Narrowed {
+    /// The doubts in it are those that stay.
     pub known: Known,
     /// Places for which only the whole project is enough, or costs less.
     pub open: Places,
+    /// Those of them that mean something else when the compiler reads the files in another order.
+    pub moved: Known,
 }
 
 impl Narrowed {
@@ -81,7 +88,7 @@ impl Narrowed {
 }
 
 impl<'q> Search<'q> {
-    /// Decides the places of a member as far as few files are enough.
+    /// Decides these places as far as few files are enough.
     pub(crate) fn narrowly(
         &self,
         compiler: &mut Compiler,
@@ -179,9 +186,10 @@ impl<'q> Narrow<'_, 'q> {
         part: &mut Part,
         walk: &mut Walk,
     ) -> Result<Next, Refusal> {
-        let members = members(checker, &part.places)?.into_iter().flatten();
-        let members: Vec<_> = members.chain(part.keys.iter().cloned()).collect();
-        walk.go(checker, &members)?;
+        let names = names_at(checker, self.subject, &part.places)?;
+        let names = names.into_iter().flatten();
+        let names: Vec<_> = names.chain(part.keys.iter().cloned()).collect();
+        walk.go(checker, &names)?;
         let mut has_more = walk.extend(&mut part.project, checker.has_library());
         if for_everyone {
             let names: BTreeSet<_> = walk.asked_by_packages().collect();
@@ -214,11 +222,11 @@ impl<'q> Narrow<'_, 'q> {
             return Ok(());
         };
         let mut verdicts = judge.verdicts(&part.places)?;
-        let members = members(checker, &part.places)?;
+        let names = names_at(checker, self.subject, &part.places)?;
         let keys: Vec<_> = verdicts.iter().map(Verdict::keys).collect();
         let keys: Vec<Vec<_>> = keys.into_iter().map(<[_]>::to_vec).collect();
         // Most of them are places themselves.
-        let places: HashSet<_> = members.iter().flatten().collect();
+        let places: HashSet<_> = names.iter().flatten().collect();
         let new = keys.iter().flatten().filter(|key| !places.contains(key));
         let new: Vec<_> = new.cloned().collect();
         if !new.is_empty() {
@@ -227,12 +235,12 @@ impl<'q> Narrow<'_, 'q> {
 
         let has_order = part.needs_order;
         let mut moved = Vec::new();
-        for (member, verdict) in members.iter().zip(&mut verdicts) {
+        for (name, verdict) in names.iter().zip(&mut verdicts) {
             let mut is_moved = false;
-            if let Some(member) = member {
-                let behind = walk.behind(member);
+            if let Some(name) = name {
+                let behind = walk.behind(name);
                 settle(verdict, &behind, walk);
-                is_moved = judge.is_moved(graph, member, &behind)?;
+                is_moved = judge.is_moved(graph, name, &behind)?;
             }
             if is_moved {
                 *verdict = Verdict::Open(Why::Undecided, MOVED);
@@ -243,39 +251,37 @@ impl<'q> Narrow<'_, 'q> {
             Some(config) => self.around.configs.read(config).has_browser(),
             None => true,
         };
-        let (mut open, mut beyond) = (Places::new(), Places::new());
+        let (mut open, mut beyond, mut settled) = (Places::new(), Places::new(), Vec::new());
         let (mut left, mut left_keys) = (Vec::new(), Vec::new());
-        let spots = part.places.iter();
-        let spots = spots.flat_map(|(file, places)| places.iter().map(move |place| (file, place)));
-        let spots = spots.zip(&members).zip(moved);
-        for ((((file, place), member), is_moved), (keys, verdict)) in
-            spots.zip(keys.into_iter().zip(&verdicts))
-        {
+        let said = spots(std::mem::take(&mut part.places)).zip(verdicts);
+        let said = said.zip(moved).zip(names.iter().zip(keys));
+        for ((((file, place), verdict), is_moved), (name, keys)) in said {
             if !verdict.is_open() {
+                settled.push(((file, place), verdict));
                 continue;
             }
-            let behind = walk.behind_all(member.iter().chain(&keys));
+            let behind = walk.behind_all(name.iter().chain(&keys));
             // Also the small library can be the reason, or the small part of the browser.
             let is_small = !checker.has_library() || has_browser && is_of_browser(checker, &behind);
             // No type decides what a name is that does not belong to a value.
-            let is_beyond =
-                member.is_none() || is_moved && has_order || !is_small && behind.is_beyond();
+            let is_beyond = name.is_none() || !is_small && behind.is_beyond();
             part.needs_order |= is_moved;
-            let places = if is_beyond { &mut beyond } else { &mut open };
-            let places = places.entry(file.clone()).or_default();
-            places.push(place.clone());
-            if !is_beyond {
-                left.extend(member);
+            if is_moved && has_order {
+                beyond.entry(file.clone()).or_default().push(place.clone());
+                all.moved.collect([((file, place), verdict)]);
+            } else if is_beyond {
+                beyond.entry(file).or_default().push(place);
+            } else if !is_small && is_last_word(&verdict, &behind) {
+                settled.push(((file, place), verdict));
+            } else {
+                open.entry(file).or_default().push(place);
+                left.extend(name);
                 left_keys.extend(keys);
             }
         }
         all.leave(beyond);
-        let places = std::mem::replace(&mut part.places, open);
-        let mut found = Known::default();
-        found.collect(places, verdicts);
-        // Those that are open get asked again.
-        found.doubts.retain(|doubt| has_order && doubt.is_moved());
-        all.known.join(found);
+        all.known.collect(settled);
+        part.places = open;
         part.keys = left_keys;
 
         // What is on the way to those that are left?
@@ -362,10 +368,10 @@ impl<'q> Narrow<'_, 'q> {
                     around.clone_from(&ambient.speaking);
                 }
             }
-            let home = &self.subject.file;
-            if !self.names.is_apart(file, home) {
-                around.insert(home.clone());
-            }
+            let homes = self.names.through.files().iter();
+            let homes = homes.chain([&self.subject.file]);
+            let homes = homes.filter(|home| !self.names.is_apart(file, home));
+            around.extend(homes.cloned());
             let meaning = config.as_ref();
             let meaning = meaning.map(|config| configs.read(config).meaning().to_owned());
             let is_stray = graph.is_stray(config.as_deref(), file)?;
@@ -413,6 +419,14 @@ fn settle(verdict: &mut Verdict, behind: &Behind, walk: &Walk) {
     if !is_certain {
         *verdict = Verdict::Open(Why::Missing, "what decides the type here is not loaded");
     }
+}
+
+/// Is the type at a place `any` because somebody has written that? Then nothing is missing on the way there, and no
+/// other file can add to what is on it.
+fn is_last_word(verdict: &Verdict, behind: &Behind) -> bool {
+    let is_untyped = matches!(verdict, Verdict::Open(Why::Untyped, _));
+    let mut lacks = behind.lacks();
+    is_untyped && !behind.can_grow && lacks.all(|lack| matches!(lack, Lack::Property(_)))
 }
 
 /// Does something of the browser stand behind a place? The small library has only the names of it.

@@ -1,0 +1,31 @@
+=== package.json
+{ "name": "untyped", "private": true }
+=== tsconfig.json
+{ "compilerOptions": { "strict": true, "module": "esnext", "moduleResolution": "bundler", "target": "es2022", "lib": ["es2022", "dom"], "types": [] }, "include": ["src"] }
+=== src/cart.ts
+export interface Cart { total: number; } // is:Cart/total
+export const price = 1; // is:price
+=== src/shim.ts
+import * as cart from "./cart";
+let made: any = JSON.parse("{}");
+export const shim = made;
+export const shelf = { cart, made };
+=== src/shim-user.ts
+import { shelf, shim } from "./shim";
+shim.total; // open:Cart/total
+shim.price; // open:price
+shelf.made.price; // open:price
+shelf.cart.price; // more:price
+export const { price } = shim; // open:price
+export const sum = shim.map(({ total }) => total); // open:Cart/total
+=== src/box.ts
+export interface Box { [name: string]: any; }
+export declare const box: Box;
+=== src/extend.ts
+import type { Cart } from "./cart";
+declare module "./box" { interface Box { cart: Cart; module: typeof import("./cart"); } }
+=== src/box-user.ts
+import { box } from "./box";
+box.cart.total; // use:Cart/total
+box.module.price; // more:price
+box.other.price; // open:price
