@@ -1,0 +1,44 @@
+name: Release
+
+# Makes the release page of a version tag in first-fluke/oma-update-action.
+# first-fluke/oh-my-agent copies this folder there and pushes the tag. Its
+# deploy key cannot make a release, the token of this workflow can.
+on:
+  push:
+    tags:
+      # Not the major tag, such as v1.
+      - "v[0-9]+.[0-9]+.[0-9]+"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      # All tags, to tell whether this one is the newest.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release ${TAG} exists"
+            exit 0
+          fi
+          # An older version, published late, is not the latest release.
+          latest=false
+          if [ "$(git tag --list 'v*.*.*' | sort -V | tail -n 1)" = "$TAG" ]; then
+            latest=true
+          fi
+          source_tag="action-${TAG}"
+          gh release create "$TAG" \
+            --verify-tag \
+            --latest="$latest" \
+            --title "oh-my-agent update action ${TAG}" \
+            --notes "Synced from [oh-my-agent ${source_tag}](https://github.com/first-fluke/oh-my-agent/releases/tag/${source_tag})"
