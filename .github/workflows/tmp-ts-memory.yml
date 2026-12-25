@@ -1,0 +1,123 @@
+name: Memory of the questions about TypeScript (temporary)
+
+# Lies only on this branch and starts only by a push to it. The branch goes
+# away as soon as the results are known.
+on:
+  push:
+    branches: [gracefullight/tmp-ts-memory]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tmp-ts-memory-${{ github.sha }}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  ask:
+    name: ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      # Open pull requests need the same runners.
+      max-parallel: 6
+      matrix:
+        include:
+          # What had no answer, with several limits.
+          - { name: needs midday 1, tree: midday, list: midday-1 }
+          - { name: needs midday 2, tree: midday, list: midday-2 }
+          - { name: needs midday 3, tree: midday, list: midday-3 }
+          - { name: needs midday 4, tree: midday, list: midday-4 }
+          - { name: needs formbricks 1, tree: formbricks, list: formbricks-1 }
+          - { name: needs formbricks 2, tree: formbricks, list: formbricks-2 }
+          # The same declarations before and after a change.
+          - { name: both midday packages, tree: midday, seed: 8115, count: 400, within: packages/ }
+          - { name: both midday new, tree: midday, seed: 9102, count: 200 }
+          - { name: both midday told, tree: midday, seed: 8113, count: 400, told: "1" }
+          - { name: both formbricks packages, tree: formbricks, seed: 8115, count: 400, within: packages/ }
+          - { name: both formbricks new, tree: formbricks, seed: 9102, count: 200 }
+          - { name: both formbricks told, tree: formbricks, seed: 8113, count: 400, told: "1" }
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    env:
+      OMA_CODE_TOOLS: ${{ github.workspace }}/.known/tools
+      OMA_COMPARE: ${{ github.workspace }}/.known/trees/${{ matrix.tree }}
+      OMA_COMPARE_COUNT: ${{ matrix.count || '1' }}
+      OMA_COMPARE_SEED: ${{ matrix.seed || '1' }}
+      OMA_COMPARE_IN: ${{ matrix.within }}
+      TEST: cargo test --locked --package oma-code-typescript random::costs_of_random_declarations -- --ignored --nocapture --test-threads=1
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+
+      - name: Install the pinned toolchain
+        working-directory: crates
+        run: rustup toolchain install
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: crates
+          save-if: false
+
+      - name: Fetch the compilers
+        run: python crates/check/check.py tools "$OMA_CODE_TOOLS"
+
+      - name: What the runner has
+        run: |
+          nproc
+          free -m
+          uname -r
+          cat /sys/kernel/mm/transparent_hugepage/enabled /sys/kernel/mm/transparent_hugepage/defrag
+
+      - name: Fetch the repository with its packages
+        run: |
+          case "${{ matrix.tree }}" in
+            midday) from=midday-ai/midday commit=51587319f26a0ffaa9dfccab1920373cb65689b7 ;;
+            formbricks) from=formbricks/formbricks commit=e92872ebb847c593989710a51a38a2c4230981a3 ;;
+          esac
+          git init -q "$OMA_COMPARE"
+          git -C "$OMA_COMPARE" fetch -q --depth 1 "https://github.com/$from" "$commit"
+          git -C "$OMA_COMPARE" checkout -q FETCH_HEAD
+          if [ -f "$OMA_COMPARE/pnpm-lock.yaml" ]; then
+            version="$(python -I -c 'import json, sys; print(json.load(open(sys.argv[1]))["packageManager"].split("@")[1].split("+")[0])' "$OMA_COMPARE/package.json")"
+            npm install --global "pnpm@$version"
+            (cd "$OMA_COMPARE" && pnpm install --frozen-lockfile --ignore-scripts --config.engine-strict=false)
+          else
+            npm install --global bun@1.5.0
+            (cd "$OMA_COMPARE" && bun install --frozen-lockfile --ignore-scripts)
+          fi
+          git -C "$OMA_COMPARE" status --short | head
+
+      - name: Ask what had no answer
+        if: matrix.list
+        working-directory: crates
+        env:
+          OMA_COMPARE_AT: ${{ github.workspace }}/.github/tmp-ts-memory/${{ matrix.list }}.txt
+        run: $TEST
+
+      - name: Ask after the change
+        if: matrix.seed
+        working-directory: crates
+        run: |
+          if [ -n "${{ matrix.told }}" ]; then export OMA_COMPARE_TOLD=1; fi
+          $TEST
+
+      - name: Ask before the change
+        if: ${{ !cancelled() && matrix.seed }}
+        run: |
+          if [ -n "${{ matrix.told }}" ]; then export OMA_COMPARE_TOLD=1; fi
+          git checkout -q HEAD~1
+          cd crates
+          grep -m1 '^version' Cargo.toml
+          $TEST

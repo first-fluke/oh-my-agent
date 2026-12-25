@@ -23,7 +23,7 @@ use crate::config::Configs;
 use crate::disk::{
     Disk, bare, folder, is_below, is_declaration, is_in_output, is_installed, join, name,
 };
-use crate::own::{Own, is_output, package};
+use crate::own::{Own, is_output, package, without_file_ending};
 use crate::parts;
 use crate::statements::{Reader, Token, in_name};
 
@@ -59,6 +59,8 @@ struct Seen {
     for_everyone: bool,
     /// The names of what it declares then, see [`Graph::adding_to`].
     declares: Vec<String>,
+    /// See [`tags_from`].
+    tags_from: Option<String>,
     /// It holds in its project without an import.
     ambient: bool,
 }
@@ -162,6 +164,7 @@ impl Seen {
                 true => declared(text),
                 false => Vec::new(),
             },
+            tags_from: tags_from(text).map(str::to_owned),
             for_everyone,
             ambient: for_everyone || has_only_declarations(path.as_str()) || !tags.is_empty(),
         }
@@ -394,7 +397,7 @@ impl<'q> Graph<'q> {
             .all()
             .filter_map(|config| configs.read(&config).runtime());
         let runtimes: BTreeSet<_> = runtimes.collect();
-        for (number, (path, seen)) in files.into_iter().enumerate() {
+        for (number, (path, mut seen)) in files.into_iter().enumerate() {
             if !seen.describes.is_empty() {
                 let keys = seen.describes.iter().flat_map(|name| graph.keys(name));
                 graph.described.insert(path.clone(), keys.collect());
@@ -407,15 +410,23 @@ impl<'q> Graph<'q> {
                 }
             }
             let mut imports = Vec::new();
-            for spec in runtimes.iter().filter(|_| can_have_tags(&path)) {
-                let files = graph.others.entry(spec.clone()).or_default();
-                add(files, number, Sort::Import);
-                imports.push((Written::Runtime(spec.clone()), Sort::Import));
+            if let Some(from) = seen.tags_from {
+                // Whatever the configs say about this counts less.
+                let config = configs.of(&path).map(|config| configs.read(&config));
+                let spec = config.unwrap_or_default().runtime_from(&from);
+                let runtime = (Written::new(&spec, &path), Sort::Import, false);
+                seen.paths.insert(0, runtime);
+            } else if can_have_tags(&path) {
+                for spec in &runtimes {
+                    let files = graph.others.entry(spec.clone()).or_default();
+                    add(files, number, Sort::Import);
+                    imports.push((Written::Runtime(spec.clone()), Sort::Import));
+                }
             }
             for (written, sort, has_names) in seen.paths {
                 if let Written::Other(spec) = &written {
                     // Many files have the same.
-                    let spec = bare(spec).to_owned();
+                    let spec = without_file_ending(spec).to_owned();
                     let files = graph.others.entry(spec.clone()).or_default();
                     add(files, number, sort);
                     if sort > Sort::Text {
@@ -555,7 +566,8 @@ impl<'q> Graph<'q> {
                 // `*` stands for every package, too.
                 let aliases = self.aliases.iter();
                 let aliases = aliases.filter(|(pattern, _)| !pattern.starts_with('*'));
-                let targets = aliases.filter_map(|alias| target(alias, bare(spec)));
+                let without_ending = without_file_ending(spec);
+                let targets = aliases.filter_map(|alias| target(alias, without_ending));
                 let inner = spec.starts_with('#');
                 let inner = inner.then(|| self.own.inner(spec, importer));
                 let inner = inner.into_iter().flatten();
@@ -680,7 +692,7 @@ impl<'q> Graph<'q> {
 
     /// The keys that an import path without a dot in front stands for.
     fn leads(&self, spec: &str) -> Rc<[String]> {
-        let spec = bare(spec.trim_end_matches('/'));
+        let spec = without_file_ending(spec.trim_end_matches('/'));
         if let Some(known) = self.leads.borrow().get(spec) {
             return known.clone();
         }
@@ -701,7 +713,7 @@ impl<'q> Graph<'q> {
                 let homes = self.own.nameless(package(spec)).iter();
                 let homes = homes.filter_map(|home| self.disk.inside(home));
                 keys.extend(homes.map(|home| within(home.as_str())));
-                keys.push(vague("", spec));
+                keys.push(vague("", bare(spec)));
             }
         }
         // It can name several modules, and then only the compiler knows which one an import means.
@@ -944,7 +956,7 @@ fn add(importers: &mut Importers, file: usize, sort: Sort) {
 /// What an import path stands for by a pattern of a config, if it fits.
 fn target((pattern, target): &(String, String), spec: &str) -> Option<String> {
     match pattern.split_once('*') {
-        None => (bare(pattern) == spec).then(|| target.clone()),
+        None => (without_file_ending(pattern) == spec).then(|| target.clone()),
         Some((begin, end)) => {
             let star = spec.strip_prefix(begin)?.strip_suffix(end)?;
             Some(target.replace('*', star))
@@ -1336,6 +1348,12 @@ pub fn modules_in(text: &str) -> impl Iterator<Item = &str> {
     modules.map(|(path, _)| path)
 }
 
+/// The same with those that it imports.
+pub fn paths_in(text: &str) -> impl Iterator<Item = &str> {
+    let paths = quoted(text).filter(|(_, front)| *front != Front::Other);
+    paths.map(|(path, _)| path)
+}
+
 /// A file that speaks for everyone, and the names of what it declares, see [`Graph::adding_to`].
 pub type Speaking = (ProjectPath, Vec<String>);
 
@@ -1408,31 +1426,61 @@ pub fn has_only_declarations(path: &str) -> bool {
         || name.ends_with(".ts") && name.contains(".d.")
 }
 
-/// What a file asks for with `/// <reference types="node" />`: `types="node" />`. This counts only in the
-/// comments at the beginning.
-fn referred(text: &str) -> impl Iterator<Item = &str> {
+/// The comments at the beginning of a file.
+enum Comment<'t> {
+    /// `// one line`
+    Line(&'t str),
+    /// `/* any number of lines */`
+    Block(&'t str),
+}
+
+fn first_comments(text: &str) -> impl Iterator<Item = Comment<'_>> {
     let mut rest = text.trim_start_matches('\u{feff}');
     if rest.starts_with("#!") {
         rest = rest.split_once('\n').unwrap_or_default().1;
     }
-    let comments = std::iter::from_fn(move || {
+    std::iter::from_fn(move || {
         rest = rest.trim_start();
         let (comment, behind) = if let Some(comment) = rest.strip_prefix("/*") {
-            comment.split_once("*/").unwrap_or_default()
+            let (comment, behind) = comment.split_once("*/").unwrap_or_default();
+            (Comment::Block(comment), behind)
         } else {
             let comment = rest.strip_prefix("//")?;
-            comment.split_once('\n').unwrap_or((comment, ""))
+            let (comment, behind) = comment.split_once('\n').unwrap_or((comment, ""));
+            (Comment::Line(comment), behind)
         };
-        let is_line = rest.starts_with("//");
         rest = behind;
-        Some(if is_line { comment } else { "" })
-    });
-    let tags = comments.filter_map(|line| {
-        line.strip_prefix('/')?
+        Some(comment)
+    })
+}
+
+/// What a file asks for with `/// <reference types="node" />`: `types="node" />`. This counts only in the
+/// comments at the beginning.
+fn referred(text: &str) -> impl Iterator<Item = &str> {
+    let tags = first_comments(text).filter_map(|comment| match comment {
+        Comment::Line(line) => line
+            .strip_prefix('/')?
             .trim_start()
-            .strip_prefix("<reference")
+            .strip_prefix("<reference"),
+        Comment::Block(_) => None,
     });
     tags.map(str::trim_start)
+}
+
+/// Where the types of the tags in a file come from, when it says so itself: `../jsx` in
+/// `/** @jsxImportSource ../jsx */`. This counts only in the comments at the beginning, and the last one counts.
+pub fn tags_from(text: &str) -> Option<&str> {
+    let blocks = first_comments(text).filter_map(|comment| match comment {
+        Comment::Block(block) => Some(block),
+        Comment::Line(_) => None,
+    });
+    let said = blocks.flat_map(str::lines).filter_map(|line| {
+        let (_, told) = line.split_once('@')?;
+        let mut words = told.split_whitespace();
+        let is_source = words.next()?.eq_ignore_ascii_case("jsxImportSource");
+        is_source.then(|| words.next())?
+    });
+    said.last()
 }
 
 /// What a file gets with `/// <reference`.
@@ -1810,6 +1858,50 @@ mod tests {
         assert_eq!(
             importers(&files, "src/cart.ts"),
             ["src/a.ts", "src/b.ts", "src/d.ts", "src/deep/c.ts"]
+        );
+    }
+
+    #[test]
+    fn a_file_that_says_where_its_tags_come_from() {
+        for (text, expected) in [
+            ("/** @jsxImportSource ../jsx */\n<p />", Some("../jsx")),
+            (
+                "#!/usr/bin/env node\n// @jsxImportSource no\n/*\n * @jsx h\n * @JSXImportSource  @acme/jsx, really\n */",
+                Some("@acme/jsx,"),
+            ),
+            (
+                "/* @jsxImportSource a */ /* @jsxImportSource b */",
+                Some("b"),
+            ),
+            ("/** @jsxImportSource */ import 'a'", None),
+            ("import 'a'; /** @jsxImportSource b */", None),
+        ] {
+            assert_eq!(tags_from(text), expected, "{text}");
+        }
+        let page = "/** @jsxImportSource ./jsx */\n<p />";
+        let files = [
+            (
+                "tsconfig.json",
+                r#"{"compilerOptions": {"jsx": "react-jsx", "jsxImportSource": "./other"}}"#,
+            ),
+            ("jsx/jsx-runtime.ts", ""),
+            ("jsx/jsx-dev-runtime.ts", ""),
+            ("page.tsx", page),
+            (
+                "test/tsconfig.json",
+                r#"{"compilerOptions": {"jsx": "react-jsxdev"}}"#,
+            ),
+            ("test/jsx/jsx-dev-runtime.ts", ""),
+            ("test/page.tsx", page),
+        ];
+        assert_eq!(importers(&files, "jsx/jsx-runtime.ts"), ["page.tsx"]);
+        assert_eq!(
+            importers(&files, "jsx/jsx-dev-runtime.ts"),
+            Vec::<String>::new()
+        );
+        assert_eq!(
+            importers(&files, "test/jsx/jsx-dev-runtime.ts"),
+            ["test/page.tsx"]
         );
     }
 

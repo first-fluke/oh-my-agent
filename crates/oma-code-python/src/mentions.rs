@@ -21,6 +21,7 @@ pub struct Asked {
     pub declared: Vec<Spot>,
     pub scope: Scope,
     is_class: bool,
+    pub is_function: bool,
     /// pytest gives it to every test that has a parameter with this name.
     pub fixture: Option<String>,
     /// Why uses can be somewhere else.
@@ -131,6 +132,9 @@ impl Asked {
             declared: spots,
             scope,
             is_class: symbol.kind == SymbolKind::Class,
+            is_function: tokens
+                .at(offset)
+                .is_some_and(|name| tokens.before(name) == "def"),
             fixture,
             open,
         })
