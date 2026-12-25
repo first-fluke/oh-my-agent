@@ -221,7 +221,8 @@ impl Symbol {
     }
 
     /// Has the compiler made it from members of other types? `Pick<Cart, "total">`, `Cart & Order` and `{ ...cart }`
-    /// have such ones. Their declarations are those of all the others, as far as the compiler knows them.
+    /// have such ones. Their declarations are those of all the others, as far as the compiler knows them. What
+    /// `Array<Cart>` has is declared for every array.
     pub fn is_combined(&self) -> bool {
         let is_made = self.flags.has(symbols::TRANSIENT) && !self.checks.has(checks::INSTANTIATED);
         is_made || self.declarations.is_empty()

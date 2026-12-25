@@ -13,8 +13,8 @@
 
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
-use std::mem;
 use std::rc::Rc;
+use std::{iter, mem};
 
 use oma_code_core::Why;
 
@@ -411,7 +411,7 @@ impl<'l> Search<'l> {
 
     fn written(&mut self, aim: Aim, file: &File, node: Node, given: &Rc<Given>) -> Reply<()> {
         let mut then = aim;
-        if self.lead.is_none() && aim != Aim::Texts && self.is_general(node, given)? {
+        if self.lead.is_none() && aim != Aim::Texts && self.is_general(file, node, given)? {
             match node.kind() {
                 Kind::UNION_TYPE | Kind::INTERSECTION_TYPE => {
                     return self.each(file, node, given);
@@ -601,7 +601,7 @@ impl<'l> Search<'l> {
         let from = self.meaning(&file, from, given)?;
         if let Piece::Written(at, given) = &from {
             let file = self.checker.file_by(at.file())?;
-            if self.is_general(file.tree.node(at.index()), given)? {
+            if self.is_general(&file, file.tree.node(at.index()), given)? {
                 return Ok(self.inside(from)?.unseen);
             }
         }
@@ -653,12 +653,21 @@ impl<'l> Search<'l> {
     }
 
     /// Does this name a type parameter for which something is given? At this place the compiler does not know what that is.
-    fn is_general(&self, node: Node, given: &Given) -> Reply<bool> {
+    fn is_general(&self, file: &File, node: Node, given: &Given) -> Reply<bool> {
+        let mut parameters = HashSet::new();
         for one in given.keys() {
             let file = self.checker.file_by(one.file())?;
-            let parameter = file.tree.node(one.index()).child(Part::Name).text();
-            let is_named = |one: Node| one.kind() == Kind::IDENTIFIER && one.text() == parameter;
-            if node.below().any(is_named) {
+            let name = file.tree.node(one.index()).child(Part::Name);
+            parameters.insert(name.text().into_owned());
+        }
+        let mut names: Vec<_> = iter::once(node).chain(node.below()).collect();
+        names.retain(|one| one.kind() == Kind::IDENTIFIER && parameters.contains(&*one.text()));
+        // `{ T: string }` and `<T>(one: T) => void` have a `T` of their own. All of them are asked at once.
+        let meant: Vec<_> = names.iter().map(|name| self.meant(file, *name)).collect();
+        for symbol in meant {
+            let symbol = symbol?;
+            let mut declared = symbol.iter().flat_map(|symbol| &symbol.declarations);
+            if declared.any(|one| given.contains_key(one)) {
                 return Ok(true);
             }
         }

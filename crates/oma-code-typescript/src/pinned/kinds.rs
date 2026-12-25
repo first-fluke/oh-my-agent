@@ -200,6 +200,13 @@ pub mod symbols {
     pub const TRANSIENT: Flags = Flags(1 << 25);
 }
 
+/// `CheckFlags` of the compiler: what else it says about a symbol that it has made.
+pub mod checks {
+    use super::Flags;
+
+    pub const INSTANTIATED: Flags = Flags(1 << 0);
+}
+
 /// What a child is to its node.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Part {

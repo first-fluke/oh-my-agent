@@ -104,6 +104,30 @@ export const known = [{} as Cart];
 interface Round extends Pick<Turn, "total"> {}
 interface Turn extends Pick<Round, "total"> {}
 export const ii = (of: Round) => of.total; // other:Cart/total
+=== src/basket.ts
+import type { Cart } from "./cart";
+export interface Basket extends Cart { full: boolean }
+export declare const basket: Basket;
+=== src/given.ts
+import { basket } from "./basket";
+import type { Cart } from "./cart";
+// As the function is written, `total` is that of `Priced`. What `T` has, only the call says.
+interface Priced { id: string; total: unknown }
+type Update<T> = Omit<T & Priced, "id">;
+type Keys<T> = keyof T;
+type Some<T, K extends Keys<T>> = { [P in K]: T[P] };
+declare function update<T, U extends Update<T>>(of: T, by: U): U;
+declare function some<T extends { [name: string]: any }, S extends Some<T, "total">>(of: T, by: S): S;
+declare const cart: Cart;
+declare const priced: Priced;
+export const a = update(cart, { total: 1, weight: 1 }); // open:Cart/total open:Cart/weight
+export const b = some(cart, { total: 1 }); // open:Cart/total
+export const c = update(priced, { total: 1 }); // other:Cart/total
+export const d = some(priced, { total: 1 }); // other:Cart/total
+export const g = update(basket, { total: 1, weight: 1, full: true }); // open:Cart/total open:Cart/weight
+// In a `switch` the compiler does not say what it proposes.
+export const e = (one: 1 | 2) => { switch (one) { case 1: return update(cart, { total: 1, weight: 1 }); } }; // open:Cart/total open:Cart/weight
+export const f = (one: 1 | 2) => { switch (one) { case 1: return some(cart, { total: 1 }); } }; // open:Cart/total
 === src/browser.ts
 import type { Cart } from "./cart";
 export const a = (of: Pick<Cart & DOMRect, "weight">) => of.weight; // use:Cart/weight
@@ -135,6 +159,10 @@ declare function wrap<T extends { in: Row<Shown & { total: string }> }>(of: T): 
 export const o = wrap({ in: { total: "" } }); // open:Cart/total
 declare function own<T extends { in: Row<{ id: 1; total: string }> }>(of: T): T;
 export const p = own({ in: { total: "" } }); // other:Cart/total
+// A key or another parameter with the name of `T` is not what stands for it.
+type Without<T> = Omit<{ in: { T: 1; total: string; same<T>(one: T): T } }["in"], keyof T>;
+export const q = (of: Without<{ T: 1 }> & { gone?: Gone }) => of.total; // other:Cart/total
+export const r: Without<{ same: 1 }> & { gone?: Gone } = { T: 1, total: "" }; // other:Cart/total
 interface Round extends Pick<Turn & Gone, "total"> {}
 interface Turn extends Pick<Round, "total"> {}
 export const n = (of: Turn) => of.total; // open:Cart/total

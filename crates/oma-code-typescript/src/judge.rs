@@ -660,7 +660,7 @@ impl<'q> Judge<'q> {
         if !is_made {
             return Ok(Verdict::Other);
         }
-        let fits = self.checker.fits(file, entry, of)?;
+        let fits = self.checker.fits(file, entry, of, Some(&self.unseens))?;
         let ours: Vec<_> = fits
             .iter()
             .filter(|fit| self.is_it(&fit.property))
@@ -671,28 +671,30 @@ impl<'q> Judge<'q> {
         if !ours.is_empty() {
             return Ok(LOOSE);
         }
-        if let Some(unseen) = fits.iter().filter_map(|fit| fit.unseen).max() {
+        let unseen = fits.iter().filter_map(|fit| fit.unseen).max();
+        // The compiler proposes what the function takes in this call, and there it knows what stands for a type parameter.
+        let is_unsaid = unseen == Some(Unseen::Unsaid);
+        if let Some(unseen) = unseen.filter(|_| !is_unsaid) {
             return Ok(Verdict::unseen(unseen));
         }
         if found.is_empty() {
-            return Ok(Verdict::Other);
+            return Ok(Verdict::Other.unsaid(is_unsaid));
         }
-        match self.checker.proposed(file, name)? {
-            Proposed::By(proposed) if self.is_it(&proposed) => Ok(LOOSE),
+        let verdict = match self.checker.proposed(file, name)? {
+            Proposed::By(proposed) if self.is_it(&proposed) => LOOSE,
             Proposed::By(mut proposed) => {
                 // `make(() => is_full ? { total: 1 } : { total: 2 })`: the type is made from the first object, and only
                 // there the compiler says what was expected of both.
                 proposed.declarations.retain(is_own);
-                Ok(
-                    match self.by_key(&Handle::new(file, entry), &proposed, false, way)? {
-                        Verdict::Undeclared(_) => Verdict::Other,
-                        verdict => verdict,
-                    },
-                )
+                match self.by_key(&Handle::new(file, entry), &proposed, false, way)? {
+                    Verdict::Undeclared(_) => Verdict::Other,
+                    verdict => verdict,
+                }
             }
-            Proposed::Unknown if fits.is_empty() => Ok(Verdict::Undecided(UNSAID)),
-            Proposed::Unknown | Proposed::No => Ok(Verdict::Other),
-        }
+            Proposed::Unknown if fits.is_empty() || is_unsaid => Verdict::Undecided(UNSAID),
+            Proposed::Unknown | Proposed::No => Verdict::Other,
+        };
+        Ok(verdict.unsaid(is_unsaid))
     }
 
     /// Is this name one that nobody declares in a type? `[name: string]: Cart` and `unknown` take every name, and

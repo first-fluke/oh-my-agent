@@ -45,7 +45,7 @@ use crate::tree::{Node, Tree};
 use crate::walk::{Behind, Lack, Ordered, Shared, Walk, holds_for_everyone};
 use crate::ways::{Decided, Ways};
 use leads::{Doubt, Instead, Lead, Meaning, NO_NAME};
-use made::Unseen;
+use made::{Unseen, Unseens};
 use place::Places;
 
 /// So many places are looked at together. Each has a project of its own, and these take memory.
@@ -316,6 +316,7 @@ impl<'q> Search<'q> {
             file: &file,
             name,
             walk: &one.walk,
+            unseens: &Unseens::default(),
         };
         // For a name that is imported it does not matter which types there are.
         let is_plain = matches!(Role::of(name), Role::Name | Role::Value);
@@ -731,6 +732,7 @@ impl<'q> Search<'q> {
             file: &file,
             name,
             walk: &one.walk,
+            unseens: &Unseens::default(),
         };
         let found = checker.find(|| self.say(lead, &behind, true))?;
         Ok(match found {

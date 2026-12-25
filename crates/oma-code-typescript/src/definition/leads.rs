@@ -81,6 +81,7 @@ pub struct Lead<'l> {
     pub name: Node<'l>,
     /// It went from this name.
     pub walk: &'l Walk<'l>,
+    pub unseens: &'l Unseens,
 }
 
 impl<'l> Lead<'l> {
@@ -123,7 +124,7 @@ impl<'l> Lead<'l> {
     /// [`Unseens::why`].
     fn properties(self, of: Option<Type>) -> Reply<(Vec<Vec<Handle>>, Option<Unseen>)> {
         let name = self.name.text();
-        let (mut found, mut unseen, unseens) = (Vec::new(), None, Unseens::default());
+        let (mut found, mut unseen) = (Vec::new(), None);
         let mut parts = Vec::from_iter(of);
         while let Some(part) = parts.pop() {
             if part.flags.has(types::UNION) {
@@ -133,7 +134,7 @@ impl<'l> Lead<'l> {
                 && let Some(property) = self.checker.property(&part, &name)?
             {
                 if property.is_combined() {
-                    unseen = unseen.max(unseens.why(self.checker, &name, &part)?);
+                    unseen = unseen.max(self.unseens.why(self.checker, &name, &part)?);
                 }
                 let mut declared = property.declarations;
                 if declared.is_empty() {
@@ -276,7 +277,7 @@ impl<'l> Lead<'l> {
             meaning.is_mixed = meaning.declared.len() > 1 && type_.flags.has(types::UNION);
             if is_combined {
                 let name = self.name.text();
-                meaning.unseen = Unseens::default().why(self.checker, &name, &type_)?;
+                meaning.unseen = self.unseens.why(self.checker, &name, &type_)?;
             }
             return Ok(meaning);
         }
@@ -291,13 +292,13 @@ impl<'l> Lead<'l> {
 
     /// `[name: string]: number` declares every name, and a mapped type can make this one.
     fn allowed(self, meaning: &mut Meaning, of: Option<Type>) -> Reply<()> {
-        let (mut parts, unseens) = (Vec::from_iter(of), Unseens::default());
+        let mut parts = Vec::from_iter(of);
         while let Some(part) = parts.pop() {
             if part.flags.has(types::UNION) {
                 parts.extend(self.checker.parts(&part)?);
                 continue;
             }
-            let unseen = unseens.why(self.checker, &self.name.text(), &part)?;
+            let unseen = self.unseens.why(self.checker, &self.name.text(), &part)?;
             meaning.unseen = meaning.unseen.max(unseen);
             let made = Made::find(self, &part)?;
             meaning.is_any |= made.is_any;

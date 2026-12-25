@@ -9,7 +9,7 @@ use std::sync::LazyLock;
 use serde::Deserialize;
 
 pub use kinds::VERSION;
-pub use kinds::{ENCODING, Part, objects, place, symbols, types};
+pub use kinds::{ENCODING, Part, checks, objects, place, symbols, types};
 
 /// The kind of a node in a syntax tree.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -24,14 +24,6 @@ impl Flags {
     pub fn has(self, other: Self) -> bool {
         self.0 & other.0 != 0
     }
-}
-
-/// `CheckFlags` of the compiler: what else it says about a symbol that it has made. The package has no list of them.
-pub mod checks {
-    use super::Flags;
-
-    /// It is a member of a type with parameters, as in `Array<Cart>`.
-    pub const INSTANTIATED: Flags = Flags(1 << 0);
 }
 
 /// What the library of the language and of the browser declares, and whether each is a plain type.
