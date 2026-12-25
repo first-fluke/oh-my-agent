@@ -93,15 +93,23 @@ const FOLDERS = [
 describe.each(FOLDERS)("a global installation for %s", (...spec) => {
   const [vendor, variable, path, settings] = spec;
   let root: string;
+  let omaHome: string;
   let standard: string;
   let named: string;
 
   beforeEach(() => {
     root = mkdtempSync(join(tmpdir(), "oma-host-folder-"));
     fakeHome.dir = join(root, "home");
+    omaHome = join(root, "it's oma home");
+    mkdirSync(omaHome, { recursive: true });
+    symlinkSync(
+      join(repoRoot, ".agents"),
+      join(omaHome, ".agents"),
+      "junction",
+    );
     standard = join(fakeHome.dir, path);
     named = join(root, "it's an other folder");
-    setInstallContext({ mode: "global", installRoot: repoRoot });
+    setInstallContext({ mode: "global", installRoot: omaHome });
   });
 
   afterEach(() => {
@@ -113,7 +121,7 @@ describe.each(FOLDERS)("a global installation for %s", (...spec) => {
 
   /** Install, and say what lies in `folder` afterwards. */
   function install(folder: string) {
-    installVendorAdaptations(repoRoot, fakeHome.dir, [vendor]);
+    installVendorAdaptations(omaHome, fakeHome.dir, [vendor]);
     const commands: string[] = [];
     JSON.parse(
       readFileSync(join(folder, settings), "utf8"),
@@ -123,15 +131,17 @@ describe.each(FOLDERS)("a global installation for %s", (...spec) => {
         return value;
       },
     );
-    const wrapper = join(folder, "hooks", "oma-hook.sh");
+    const sharedWrapper = join(omaHome, "hooks", "oma-hook.sh");
+    const vendorWrapper = join(folder, "hooks", "oma-hook.sh");
     const hooks = commands.filter((command) => command.includes("oma-hook.sh"));
     return {
       hooks,
       // Generated commands join with "/", also on Windows.
       foreign: hooks.filter(
-        (command) => !slash(command).includes(slash(shellQuote(wrapper))),
+        (command) => !slash(command).includes(slash(shellQuote(sharedWrapper))),
       ),
-      wrapper: existsSync(wrapper),
+      sharedWrapper: existsSync(sharedWrapper),
+      vendorWrapper: existsSync(vendorWrapper),
       agents: existsSync(join(folder, "agents")),
       rules: existsSync(join(folder, "rules")),
     };
@@ -140,7 +150,8 @@ describe.each(FOLDERS)("a global installation for %s", (...spec) => {
   const complete = {
     hooks: expect.arrayContaining([expect.any(String)]),
     foreign: [],
-    wrapper: true,
+    sharedWrapper: true,
+    vendorWrapper: false,
     agents: true,
     rules: vendor === "claude",
   };

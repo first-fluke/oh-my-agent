@@ -16,6 +16,7 @@ export function omaPaths(
   return {
     home,
     definitions: join(home, ".agents"),
+    hooks: join(home, "hooks"),
     state,
     serena: join(state, "serena"),
     schedule: join(home, "schedule"),

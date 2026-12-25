@@ -20,6 +20,8 @@ import {
 } from "../utils/host-folder.js";
 import { atomicWriteFileSync } from "../utils/safe-write.js";
 import { isRecord } from "../utils/type-guards.js";
+import { hasMiniMaxHooks } from "../vendors/minimax/hooks.js";
+import { hasQoderHooks } from "../vendors/qoder/hooks.js";
 import { OMA_HOOK_WRAPPER_FILENAME } from "./hooks-composer/hook-command.js";
 import { isOmaWrapperScript } from "./hooks-composer/oma-hook-wrapper.js";
 import { findHostWiring } from "./host-wiring.js";
@@ -109,8 +111,12 @@ export function otherHostFolders(installRoot: string): OtherHostFolder[] {
 export function otherInstallations(installRoot: string): string[] {
   const home = homedir();
   return otherHostFolders(installRoot)
-    .filter(({ folder, folders }) => {
-      // Qoder and MiniMax Code have an uninstaller of their own.
+    .filter(({ host, folder, folders }) => {
+      // Qoder and MiniMax Code have an uninstaller of their own; check both
+      // their hook registrations and any legacy local oma-hook.sh copy.
+      if (host === "qoder" && hasQoderHooks(installRoot, true, folder))
+        return true;
+      if (host === "minimax" && hasMiniMaxHooks(folder, true)) return true;
       if (
         ["", "hooks"].some((dir) =>
           isOmaWrapperScript(join(folder, dir, OMA_HOOK_WRAPPER_FILENAME)),

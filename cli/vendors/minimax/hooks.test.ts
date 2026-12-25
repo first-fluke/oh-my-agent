@@ -10,6 +10,7 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { generateOmaHookWrapper } from "../../platform/hooks-composer/oma-hook-wrapper.js";
 import {
   buildMiniMaxHookGroups,
   installMiniMaxHooks,
@@ -224,16 +225,50 @@ describe("installMiniMaxHooks / removeMiniMaxHooks", () => {
     expect(second.changed).toBe(false);
   });
 
-  it("writes the user-scope file in the data dir itself", () => {
-    const result = installMiniMaxHooks(REPO_ROOT, targetDir, {
+  it("writes the user-scope file pointing at OMA_HOME/hooks/oma-hook.sh and cleans up old duplicates", () => {
+    const omaHome = join(targetDir, "oma-home");
+    const dataDir = join(targetDir, "minimax-data");
+    mkdirSync(omaHome, { recursive: true });
+    mkdirSync(dataDir, { recursive: true });
+    // Seed an old OMA-managed duplicate inside the data dir.
+    writeFileSync(
+      join(dataDir, "oma-hook.sh"),
+      generateOmaHookWrapper(omaHome),
+    );
+
+    const result = installMiniMaxHooks(omaHome, dataDir, {
       userScope: true,
     });
     expect(result.action).toBe("installed");
     expect(result.activationRequired).toBe(false);
-    expect(result.path).toBe(join(targetDir, MINIMAX_HOOKS_FILE));
-    expect(existsSync(join(targetDir, "oma-hook.sh"))).toBe(true);
-    expect(existsSync(join(targetDir, ".minimax"))).toBe(false);
-    expect(readHooks(targetDir, true).enabled).toBe(true);
+    expect(result.path).toBe(join(dataDir, MINIMAX_HOOKS_FILE));
+    expect(existsSync(join(omaHome, "hooks", "oma-hook.sh"))).toBe(true);
+    expect(existsSync(join(dataDir, "oma-hook.sh"))).toBe(false);
+    expect(existsSync(join(dataDir, ".minimax"))).toBe(false);
+    const doc = readHooks(dataDir, true);
+    expect(doc.enabled).toBe(true);
+    const hooks = doc.hooks as Record<
+      string,
+      Array<{ hooks: Array<{ command: string; commandWindows: string }> }>
+    >;
+    const preTool = hooks.PreToolUse?.[0]?.hooks[0];
+    expect(preTool?.command).toContain(join(omaHome, "hooks", "oma-hook.sh"));
+    expect(preTool?.commandWindows).toContain(
+      join(omaHome, "hooks", "oma-hook.sh").replaceAll("\\", "/"),
+    );
+  });
+
+  it("preserves a user-modified oma-hook.sh in the MiniMax data dir during user-scope install", () => {
+    const omaHome = join(targetDir, "oma-home");
+    const dataDir = join(targetDir, "minimax-data");
+    mkdirSync(omaHome, { recursive: true });
+    mkdirSync(dataDir, { recursive: true });
+    const modified = `${generateOmaHookWrapper(omaHome)}# custom line\n`;
+    writeFileSync(join(dataDir, "oma-hook.sh"), modified);
+
+    installMiniMaxHooks(omaHome, dataDir, { userScope: true });
+
+    expect(readFileSync(join(dataDir, "oma-hook.sh"), "utf-8")).toBe(modified);
   });
 
   it("writes a command that starts the wrapper in a shell", {
@@ -271,14 +306,26 @@ describe("installMiniMaxHooks / removeMiniMaxHooks", () => {
   ])(
     "repairs the command of earlier releases in the %s file",
     (_, userScope) => {
+      const omaHome = join(targetDir, "oma-home");
+      const scopeTarget = join(targetDir, userScope ? "user-data" : "project");
+      mkdirSync(omaHome, { recursive: true });
+      mkdirSync(scopeTarget, { recursive: true });
       const install = () =>
-        installMiniMaxHooks(REPO_ROOT, targetDir, { userScope });
+        installMiniMaxHooks(userScope ? omaHome : REPO_ROOT, scopeTarget, {
+          userScope,
+        });
       const { path } = install();
       const right = readFileSync(path, "utf-8");
-      writeFileSync(
-        path,
-        right.replaceAll("$MINIMAX", () => "$$MINIMAX"),
-      );
+      const escapedWrapper = JSON.stringify(
+        `'${join(omaHome, "hooks", "oma-hook.sh")}'`,
+      ).slice(1, -1);
+      const broken = userScope
+        ? right.replaceAll(
+            escapedWrapper,
+            '\\"$MINIMAX_HOOKS_DIR/oma-hook.sh\\"',
+          )
+        : right.replaceAll("$MINIMAX", () => "$$MINIMAX");
+      writeFileSync(path, broken);
 
       expect(install().action).toBe("installed");
 
@@ -330,24 +377,28 @@ describe("installMiniMaxHooks / removeMiniMaxHooks", () => {
   });
 
   it("keeps a user file and a wrapper oma did not write", () => {
-    installMiniMaxHooks(REPO_ROOT, targetDir, { userScope: true });
-    const hooksPath = miniMaxHooksPath(targetDir, true);
-    const document = readHooks(targetDir, true);
+    const omaHome = join(targetDir, "oma-home");
+    const dataDir = join(targetDir, "minimax-data");
+    mkdirSync(omaHome, { recursive: true });
+    mkdirSync(dataDir, { recursive: true });
+    installMiniMaxHooks(omaHome, dataDir, { userScope: true });
+    const hooksPath = miniMaxHooksPath(dataDir, true);
+    const document = readHooks(dataDir, true);
     const hooks = document.hooks as Record<string, unknown[]>;
     hooks.Stop = [
       ...(hooks.Stop ?? []),
       { hooks: [{ type: "command", command: "mine.sh" }] },
     ];
     writeFileSync(hooksPath, JSON.stringify(document));
-    writeFileSync(join(targetDir, "oma-hook.sh"), "#!/bin/sh\necho mine\n");
+    writeFileSync(join(dataDir, "oma-hook.sh"), "#!/bin/sh\necho mine\n");
 
-    const removed = removeMiniMaxHooks(targetDir, { userScope: true });
+    const removed = removeMiniMaxHooks(dataDir, { userScope: true });
     expect(removed.action).toBe("removed");
-    const after = readHooks(targetDir, true).hooks as Record<string, unknown[]>;
+    const after = readHooks(dataDir, true).hooks as Record<string, unknown[]>;
     expect(after.Stop).toHaveLength(1);
-    expect(readFileSync(join(targetDir, "oma-hook.sh"), "utf-8")).toContain(
+    expect(readFileSync(join(dataDir, "oma-hook.sh"), "utf-8")).toContain(
       "echo mine",
     );
-    expect(existsSync(targetDir)).toBe(true);
+    expect(existsSync(dataDir)).toBe(true);
   });
 });

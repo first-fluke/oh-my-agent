@@ -11,7 +11,7 @@ import {
 import { homedir, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { normalizedContentSha256 } from "../utils/hash.js";
 import { HOOK_VARIANTS } from "./hooks-composer/variants.js";
 import {
@@ -22,6 +22,7 @@ import {
   mergeHookGroups,
   mergeMatchers,
 } from "./hooks-composer.js";
+import { _resetInstallContext, setInstallContext } from "./install-context.js";
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 
@@ -614,6 +615,134 @@ describe("Kiro settings-merge skip (skipSettingsMerge)", () => {
       );
     } finally {
       rmSync(targetDir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("global install single OMA_HOME hook wrapper", () => {
+  afterEach(() => {
+    _resetInstallContext();
+  });
+
+  it("writes ONE wrapper in OMA_HOME, registers it across hosts, and cleans up unmodified duplicates", () => {
+    const scratch = mkdtempSync(join(tmpdir(), "oma-global-single-wrapper-"));
+    try {
+      const omaHome = join(scratch, "my oma's home");
+      const home = join(scratch, "home");
+      mkdirSync(omaHome, { recursive: true });
+      mkdirSync(home, { recursive: true });
+      setInstallContext({ mode: "global", installRoot: omaHome });
+
+      // Seed old OMA-managed duplicates in vendor hook dirs + one user-modified copy.
+      const claudeOld = join(home, ".claude", "hooks", "oma-hook.sh");
+      const codexOld = join(home, ".codex", "hooks", "oma-hook.sh");
+      const cursorOld = join(home, ".cursor", "hooks", "oma-hook.sh");
+      mkdirSync(join(home, ".claude", "hooks"), { recursive: true });
+      mkdirSync(join(home, ".codex", "hooks"), { recursive: true });
+      mkdirSync(join(home, ".cursor", "hooks"), { recursive: true });
+      writeFileSync(claudeOld, generateOmaHookWrapper(omaHome));
+      writeFileSync(codexOld, generateOmaHookWrapper(omaHome));
+      const userModified = `${generateOmaHookWrapper(omaHome)}# user edit\n`;
+      writeFileSync(cursorOld, userModified);
+
+      installHooksFromVariant(omaHome, home, HOOK_VARIANTS.claude);
+      installHooksFromVariant(omaHome, home, HOOK_VARIANTS.codex);
+      installHooksFromVariant(omaHome, home, HOOK_VARIANTS.cursor);
+      installHooksFromVariant(omaHome, home, HOOK_VARIANTS.copilot);
+      installHooksFromVariant(omaHome, home, HOOK_VARIANTS.grok);
+
+      const sharedWrapper = join(omaHome, "hooks", "oma-hook.sh");
+      expect(existsSync(sharedWrapper)).toBe(true);
+      expect(readFileSync(sharedWrapper, "utf-8")).toBe(
+        generateOmaHookWrapper(omaHome),
+      );
+
+      // Old unmodified duplicates are removed (and empty hooks/ dirs pruned).
+      expect(existsSync(claudeOld)).toBe(false);
+      expect(existsSync(join(home, ".claude", "hooks"))).toBe(false);
+      expect(existsSync(codexOld)).toBe(false);
+      expect(existsSync(join(home, ".codex", "hooks"))).toBe(false);
+      expect(existsSync(join(home, ".copilot", "hooks", "oma-hook.sh"))).toBe(
+        false,
+      );
+      expect(existsSync(join(home, ".copilot", "hooks", "oma.json"))).toBe(
+        true,
+      );
+      expect(existsSync(join(home, ".grok", "hooks", "oma-hook.sh"))).toBe(
+        false,
+      );
+      expect(existsSync(join(home, ".grok", "hooks", "oma-hooks.json"))).toBe(
+        true,
+      );
+
+      // User-modified copy is preserved untouched.
+      expect(readFileSync(cursorOld, "utf-8")).toBe(userModified);
+
+      // Every host's settings point at the single OMA_HOME wrapper.
+      const escapedBase = `${join(omaHome, "hooks").replaceAll("'", "'\\''")}/oma-hook.sh`;
+      const extractCommands = (file: string): string[] => {
+        const doc = JSON.parse(readFileSync(file, "utf-8")) as {
+          hooks: Record<string, Array<Record<string, unknown>>>;
+        };
+        return Object.values(doc.hooks)
+          .flat()
+          .flatMap((entry) =>
+            Array.isArray(entry.hooks)
+              ? (entry.hooks as Array<Record<string, unknown>>)
+              : [entry],
+          )
+          .map((h) => String(h.command ?? h.bash ?? ""));
+      };
+      for (const file of [
+        join(home, ".claude", "settings.json"),
+        join(home, ".codex", "hooks.json"),
+        join(home, ".cursor", "hooks.json"),
+        join(home, ".copilot", "hooks", "oma.json"),
+        join(home, ".grok", "hooks", "oma-hooks.json"),
+      ]) {
+        const commands = extractCommands(file);
+        expect(commands.length).toBeGreaterThan(0);
+        for (const cmd of commands) {
+          expect(cmd).toContain(escapedBase);
+        }
+      }
+
+      // Codex commandWindows uses forward slashes and PowerShell single-quote doubling.
+      const codexHooks = JSON.parse(
+        readFileSync(join(home, ".codex", "hooks.json"), "utf-8"),
+      );
+      expect(codexHooks.hooks.Stop[0].hooks[0].commandWindows).toContain(
+        `bash -- '${join(omaHome, "hooks").replaceAll("\\", "/").replaceAll("'", "''")}/oma-hook.sh'`,
+      );
+    } finally {
+      rmSync(scratch, { recursive: true, force: true });
+    }
+  });
+
+  it("keeps the old vendor wrapper when settings.json is invalid JSON", () => {
+    const scratch = mkdtempSync(join(tmpdir(), "oma-global-invalid-settings-"));
+    try {
+      const omaHome = join(scratch, "oma");
+      const home = join(scratch, "home");
+      mkdirSync(join(home, ".claude", "hooks"), { recursive: true });
+      mkdirSync(omaHome, { recursive: true });
+      setInstallContext({ mode: "global", installRoot: omaHome });
+
+      const claudeOld = join(home, ".claude", "hooks", "oma-hook.sh");
+      writeFileSync(claudeOld, generateOmaHookWrapper(omaHome));
+      writeFileSync(join(home, ".claude", "settings.json"), "{ invalid json");
+
+      const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+      try {
+        installHooksFromVariant(omaHome, home, HOOK_VARIANTS.claude);
+      } finally {
+        warnSpy.mockRestore();
+      }
+
+      // Settings could not be updated, so the old wrapper stays intact.
+      expect(existsSync(claudeOld)).toBe(true);
+    } finally {
+      rmSync(scratch, { recursive: true, force: true });
     }
   });
 });

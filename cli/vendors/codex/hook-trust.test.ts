@@ -282,4 +282,78 @@ describe("trustCodexOmaHooks", () => {
     expect(result.changed).toBe(false);
     expect(result.reason).toContain("not initialized");
   });
+
+  it("re-records trust for global hooks when wrapper path migrates to OMA_HOME/hooks/oma-hook.sh", () => {
+    const globalHooksPath = join(codexHomeDir, "hooks.json");
+    const oldGlobalHooks = {
+      hooks: {
+        UserPromptSubmit: [
+          {
+            hooks: [
+              {
+                name: "oma-hook-UserPromptSubmit",
+                type: "command",
+                command: `'${join(codexHomeDir, "hooks")}/oma-hook.sh' --vendor 'codex' --event 'UserPromptSubmit'`,
+                timeout: 21,
+              },
+            ],
+          },
+        ],
+        Stop: [
+          {
+            hooks: [
+              {
+                name: "oma-hook-Stop",
+                type: "command",
+                command: `'${join(codexHomeDir, "hooks")}/oma-hook.sh' --vendor 'codex' --event 'Stop'`,
+                timeout: 40,
+              },
+            ],
+          },
+        ],
+      },
+    };
+    writeFileSync(globalHooksPath, JSON.stringify(oldGlobalHooks));
+    expect(
+      trustCodexOmaHooks({ configPath, hooksPath: globalHooksPath }).changed,
+    ).toBe(true);
+    const oldPromptHash =
+      config().hooks.state[`${globalHooksPath}:user_prompt_submit:0:0`]
+        .trusted_hash;
+
+    // Migrate hooks.json to point at the single OMA_HOME wrapper.
+    const omaHomeHooks = join(dir, "oma-home", "hooks");
+    const newGlobalHooks = structuredClone(oldGlobalHooks);
+    for (const groups of Object.values(newGlobalHooks.hooks)) {
+      const handler = groups[0]?.hooks[0];
+      if (handler) {
+        handler.command = handler.command.replace(
+          join(codexHomeDir, "hooks"),
+          omaHomeHooks,
+        );
+      }
+    }
+    writeFileSync(globalHooksPath, JSON.stringify(newGlobalHooks));
+
+    const migrated = trustCodexOmaHooks({
+      configPath,
+      hooksPath: globalHooksPath,
+    });
+    expect(migrated.changed).toBe(true);
+    expect(migrated.trusted).toEqual([
+      `${globalHooksPath}:user_prompt_submit:0:0`,
+      `${globalHooksPath}:stop:0:0`,
+    ]);
+    const newPromptHash =
+      config().hooks.state[`${globalHooksPath}:user_prompt_submit:0:0`]
+        .trusted_hash;
+    expect(newPromptHash).not.toBe(oldPromptHash);
+    expect(newPromptHash).toBe(
+      codexHookHash(
+        "UserPromptSubmit",
+        undefined,
+        newGlobalHooks.hooks.UserPromptSubmit[0]?.hooks[0] ?? {},
+      ),
+    );
+  });
 });

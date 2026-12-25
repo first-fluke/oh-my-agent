@@ -11,11 +11,13 @@ import {
 } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { parse as parseToml } from "smol-toml";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createPersistentFixture } from "../test/persistent-fixture.js";
 import { installKimiHooks } from "../vendors/kimi/hooks.js";
 import { applyKiroOmaHooksAgent } from "../vendors/kiro/settings.js";
 import { type AgentVariant, installVendorAgents } from "./agent-composer.js";
+import { shellQuote } from "./hooks-composer/hook-command.js";
 import {
   generateOmaHookWrapper,
   type HookVariant,
@@ -78,7 +80,7 @@ describe("global definitions and native vendor projections", () => {
     expect(result.stdout).toBe(oma);
   });
 
-  it("writes absolute native hook registrations and pins Kiro and Kimi wrappers", () => {
+  it("writes ONE global wrapper in OMA_HOME and points Codex, Kiro and Kimi to it", () => {
     const variant = JSON.parse(
       readFileSync(
         join(repository, ".agents", "hooks", "variants", "codex.json"),
@@ -86,28 +88,40 @@ describe("global definitions and native vendor projections", () => {
       ),
     ) as HookVariant;
     installHooksFromVariant(oma, home, variant);
+    const sharedWrapper = join(oma, "hooks", "oma-hook.sh");
+    const quotedSharedWrapper = shellQuote(sharedWrapper);
     const config = JSON.parse(
       readFileSync(join(home, ".codex", "hooks.json"), "utf8"),
     );
     expect(slash(config.hooks.UserPromptSubmit[0].hooks[0].command)).toContain(
-      slash(join(home, ".codex", "hooks", "oma-hook.sh")),
+      slash(shellQuote(`${join(oma, "hooks")}/oma-hook.sh`)),
     );
-    expect(
-      readFileSync(join(home, ".codex", "hooks", "oma-hook.sh"), "utf8"),
-    ).toBe(generateOmaHookWrapper(oma));
-    applyKiroOmaHooksAgent(home);
+    expect(existsSync(join(home, ".codex", "hooks", "oma-hook.sh"))).toBe(
+      false,
+    );
+    expect(readFileSync(sharedWrapper, "utf8")).toBe(
+      generateOmaHookWrapper(oma),
+    );
+    applyKiroOmaHooksAgent(home, oma);
     const kiro = JSON.parse(
       readFileSync(join(home, ".kiro", "agents", "oma-hooks.json"), "utf8"),
     );
     expect(slash(kiro.hooks.userPromptSubmit[0].command)).toContain(
-      slash(join(home, ".kiro", "hooks", "oma-hook.sh")),
+      slash(quotedSharedWrapper),
     );
+    expect(existsSync(join(home, ".kiro", "hooks", "oma-hook.sh"))).toBe(false);
     vi.stubEnv("KIMI_CODE_HOME", join(home, ".kimi-code"));
     mkdirSync(join(home, ".kimi-code"));
     expect(installKimiHooks(oma).installed).toBe(true);
-    expect(
-      readFileSync(join(home, ".kimi-code", "hooks", "oma-hook.sh"), "utf8"),
-    ).toBe(generateOmaHookWrapper(oma));
+    expect(existsSync(join(home, ".kimi-code", "hooks", "oma-hook.sh"))).toBe(
+      false,
+    );
+    const kimiConfig = parseToml(
+      readFileSync(join(home, ".kimi-code", "config.toml"), "utf8"),
+    ) as { hooks: Array<{ command: string }> };
+    expect(slash(kimiConfig.hooks[0]?.command ?? "")).toContain(
+      slash(quotedSharedWrapper),
+    );
     expect(existsSync(join(oma, ".codex"))).toBe(false);
   });
 

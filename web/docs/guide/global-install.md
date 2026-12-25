@@ -13,6 +13,7 @@ By default, `oma install` scopes everything to the current project directory: th
 | Aspect | Project (`oma install`) | Global (`oma install --global`, default OMA home) |
 |--------|------------------------|--------------------------------|
 | SSOT location | `<cwd>/.agents/` | `~/.oma/.agents/` |
+| Hook wrapper | Per-vendor `<cwd>/.<host>/hooks/oma-hook.sh` (self-contained in repo) | One shared `~/.oma/hooks/oma-hook.sh`, referenced from each host's global config |
 | Skills and workflows for the tools | `<cwd>/.agents/skills/` | `~/.agents/skills/`, with links to `~/.oma/.agents/` |
 | Vendor configs | `<cwd>/.claude/`, `<cwd>/.codex/`, etc. | `~/.claude/`, `~/.codex/`, etc. |
 | Lock file | `<cwd>/.agents/_install.lock` | `~/.oma/.agents/_install.lock` |
@@ -96,7 +97,7 @@ A WSL install and a PowerShell install are independent. If you want global cover
 
 ### cwd = HOME guard (project mode)
 
-`oma link` and `oma update` (without `--global`) refuse to run while your current directory is your HOME. In project mode `<cwd>/.claude/settings.json` would be `~/.claude/settings.json` — your global Claude Code settings — and the project-scoped render would rewrite its `$HOME/.claude/hooks/...` commands to `$CLAUDE_PROJECT_DIR/...`, breaking every hook and the statusline in projects without their own `.claude/hooks/`. Use `oma link --global` / `oma update --global` for the global install instead, or `cd` into a project first.
+`oma link` and `oma update` (without `--global`) refuse to run while your current directory is your HOME. In project mode `<cwd>/.claude/settings.json` would be `~/.claude/settings.json` — your global Claude Code settings — and the project-scoped render would rewrite its `~/.oma/hooks/oma-hook.sh` commands to `$CLAUDE_PROJECT_DIR/...`, breaking every hook and the statusline in projects without their own `.claude/hooks/`. Use `oma link --global` / `oma update --global` for the global install instead, or `cd` into a project first.
 
 If you run `oma install` (without `--global`) while your current directory is your HOME, oma warns you:
 
@@ -158,6 +159,7 @@ Global data lives under `~/.oma` by default. When `OMA_HOME` is set, replace `~/
 | Data | Location |
 |---|---|
 | Global definitions, config, install metadata | `~/.oma/.agents/` |
+| Shared global hook wrapper (`oma-hook.sh`) | `~/.oma/hooks/` |
 | Schedule manifest, captured environment, run logs | `~/.oma/schedule/` |
 | Global backups | `~/.oma/backup/` |
 | `oma-code` and the compilers it starts | `~/.oma/tools/oma-code/` |

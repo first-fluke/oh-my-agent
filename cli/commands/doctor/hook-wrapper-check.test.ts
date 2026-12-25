@@ -18,6 +18,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const fsState = vi.hoisted(() => ({
   existsSyncFn: vi.fn((_p: unknown) => false),
   accessSyncFn: vi.fn((_p: unknown, _mode?: unknown): void => undefined),
+  readFileSyncFn: vi.fn((_p: unknown) => ""),
 }));
 
 vi.mock("node:fs", async (importOriginal) => {
@@ -26,6 +27,7 @@ vi.mock("node:fs", async (importOriginal) => {
     ...original,
     existsSync: fsState.existsSyncFn,
     accessSync: fsState.accessSyncFn,
+    readFileSync: fsState.readFileSyncFn,
   };
 });
 
@@ -36,7 +38,10 @@ vi.mock("node:os", async (importOriginal) => {
   return { ...original, homedir: () => "/home/testuser" };
 });
 
-import { setInstallContext } from "../../platform/install-context.js";
+import {
+  _resetInstallContext,
+  setInstallContext,
+} from "../../platform/install-context.js";
 import { collectHookWrapperChecks } from "./hook-wrapper-check.js";
 
 // ---------------------------------------------------------------------------
@@ -73,8 +78,11 @@ function onlyTheseExist(wrapperSuffix: string, paths: string[]): void {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  _resetInstallContext();
+  fsState.readFileSyncFn.mockReturnValue("");
 });
 afterEach(() => {
+  _resetInstallContext();
   vi.unstubAllEnvs();
 });
 
@@ -138,12 +146,72 @@ describe("collectHookWrapperChecks", () => {
   });
 
   it.each([
+    ["claude", "", "/home/testuser/.claude/settings.json"],
+    ["claude", "/data/claude config", "/data/claude config/settings.json"],
+    ["copilot", "", "/home/testuser/.copilot/hooks/oma.json"],
+    ["minimax", "", "/home/testuser/.minimax/hooks.json"],
+    ["kiro", "", "/home/testuser/.kiro/agents/oma-hooks.json"],
+  ])(
+    "finds the shared OMA_HOME wrapper for a global %s install (CLAUDE_CONFIG_DIR=%j)",
+    (vendor, folder, settingsPath) => {
+      vi.stubEnv("CLAUDE_CONFIG_DIR", folder);
+      setInstallContext({ mode: "global", installRoot: "/home/testuser/.oma" });
+      const sharedWrapper = "/home/testuser/.oma/hooks/oma-hook.sh";
+      fsState.existsSyncFn.mockImplementation((p: unknown) => {
+        const path = String(p).replace(/\\/g, "/");
+        return (
+          path.endsWith(settingsPath) ||
+          path.endsWith(sharedWrapper) ||
+          path === "/usr/local/bin/oma"
+        );
+      });
+      fsState.readFileSyncFn.mockImplementation((p: unknown) =>
+        String(p).replace(/\\/g, "/").endsWith(settingsPath)
+          ? `'${sharedWrapper}' --vendor '${vendor}'`
+          : "",
+      );
+      fsState.accessSyncFn.mockImplementation(() => {});
+
+      const checks = checkPosix("/home/testuser", makeEnv(["/usr/local/bin"]));
+
+      expect(checks.filter((c) => c.status === "pass")).toEqual([
+        expect.objectContaining({
+          vendor,
+          wrapperPath: expect.stringMatching(
+            /\.oma[\\/]hooks[\\/]oma-hook\.sh$/,
+          ),
+        }),
+      ]);
+    },
+  );
+
+  it("warns when a global host registers oma-hook.sh but the shared OMA_HOME wrapper is missing", () => {
+    setInstallContext({ mode: "global", installRoot: "/home/testuser/.oma" });
+    const settingsPath = "/home/testuser/.codex/hooks.json";
+    fsState.existsSyncFn.mockImplementation((p: unknown) => {
+      const path = String(p).replace(/\\/g, "/");
+      return path.endsWith(settingsPath) || path === "/usr/local/bin/oma";
+    });
+    fsState.readFileSyncFn.mockImplementation((p: unknown) =>
+      String(p).replace(/\\/g, "/").endsWith(settingsPath)
+        ? "'/home/testuser/.oma/hooks/oma-hook.sh' --vendor 'codex'"
+        : "",
+    );
+
+    const checks = checkPosix("/home/testuser", makeEnv(["/usr/local/bin"]));
+    const codex = checks.find((c) => c.vendor === "codex");
+    expect(codex?.status).toBe("warning");
+    expect(codex?.reason).toMatch(/missing/i);
+    expect(codex?.remediation).toContain("oma link --global");
+  });
+
+  it.each([
     ["claude", "", "/home/testuser/.claude/hooks/oma-hook.sh"],
     ["claude", "/data/claude config", "/data/claude config/hooks/oma-hook.sh"],
     ["copilot", "", "/home/testuser/.copilot/hooks/oma-hook.sh"],
     ["minimax", "", "/home/testuser/.minimax/oma-hook.sh"],
   ])(
-    "finds the wrapper of a global install for %s (CLAUDE_CONFIG_DIR=%j)",
+    "still checks a legacy per-vendor wrapper of a global install for %s (CLAUDE_CONFIG_DIR=%j)",
     (vendor, folder, wrapper) => {
       vi.stubEnv("CLAUDE_CONFIG_DIR", folder);
       setInstallContext({ mode: "global", installRoot: "/home/testuser/.oma" });

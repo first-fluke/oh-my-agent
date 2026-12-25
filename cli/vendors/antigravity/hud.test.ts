@@ -7,6 +7,8 @@ import {
   setInstallContext,
 } from "../../platform/install-context.js";
 import {
+  AGY_GLOBAL_LAUNCHER,
+  agyGlobalLauncherSource,
   agyScriptCommand,
   HUD_GLOBAL_LAUNCHER,
   hudLauncherSource,
@@ -64,6 +66,7 @@ vi.mock("node:fs", () => ({
   readFileSync: vi.fn(),
   writeFileSync: vi.fn(),
   lstatSync: vi.fn(),
+  rmdirSync: vi.fn(),
   rmSync: vi.fn(),
   unlinkSync: vi.fn(),
 }));
@@ -201,7 +204,7 @@ describe("installAntigravityHud", () => {
     expect(settings.defaultHooksPath).toBeUndefined();
   });
 
-  it("binds global hooks and native HUD to the custom OMA home", () => {
+  it("binds global hooks and native HUD to the custom OMA home without copying into agy's hooks folder", () => {
     const omaHome = "/custom OMA's $root";
     setInstallContext({ installRoot: omaHome, mode: "global" });
     vi.mocked(fs.existsSync).mockImplementation((path) => {
@@ -222,39 +225,50 @@ describe("installAntigravityHud", () => {
 
     expect(result.hooksJsonPath).toBe(join(omaHome, ".agents/hooks.json"));
     const writes = vi.mocked(fs.writeFileSync).mock.calls;
-    const handler = writes.find(
-      ([path]) => path === join(HOME_HOOKS_DIR, "state-boundary.ts"),
-    );
-    expect(handler?.[1]).toContain(
-      `env: { ...process.env, OMA_HOME: ${JSON.stringify(omaHome)} }`,
-    );
-    // Global hooks.json is not committed to a project, so it keeps the HOME
-    // wrapper (which carries the baked OMA_HOME).
+    // Global install must not copy core hook files into ~/.gemini/antigravity-cli/hooks/.
+    expect(
+      writes.some(([path]) =>
+        toPosix(String(path)).startsWith(`${toPosix(HOME_HOOKS_DIR)}/`),
+      ),
+    ).toBe(false);
+
+    const omaHooksDir = join(omaHome, "hooks");
+    const agyLauncher = join(omaHooksDir, AGY_GLOBAL_LAUNCHER);
     const globalHooks = writes.find(
       ([path]) => path === join(omaHome, ".agents/hooks.json"),
     );
     const globalDoc = JSON.parse(globalHooks?.[1] as string);
-    expect(globalDoc["oma-state-boundary"].PreInvocation[0].command).toBe(
-      cmd("state-boundary.ts"),
+    expect({
+      command: globalDoc["oma-state-boundary"].PreInvocation[0].command,
+      launcher: writes.find(([path]) => path === agyLauncher)?.[1],
+    }).toMatchObject(
+      process.platform === "win32"
+        ? {
+            command: `${agyScriptCommand(agyLauncher)} state-boundary.ts`,
+            launcher: agyGlobalLauncherSource(omaHome),
+          }
+        : {
+            command:
+              "OMA_HOME='/custom OMA'\\''s $root' oma hook script --vendor antigravity --script state-boundary.ts",
+          },
     );
+
     const settingsWrite = writes.find(([path]) => path === SETTINGS);
     const settings = JSON.parse(settingsWrite?.[1] as string);
+    const hudSource = join(omaHome, ".agents", "hooks", "core", "hud.ts");
     // agy's Windows runner has no shell for an inline OMA_HOME= prefix:
-    // the HUD runs through a generated launcher that binds it.
-    const launcher = join(HOME_HOOKS_DIR, HUD_GLOBAL_LAUNCHER);
-    const launcherSource = hudLauncherSource(
-      join(HOME_HOOKS_DIR, "hud.ts"),
-      omaHome,
-    );
+    // the HUD runs through a generated launcher in OMA_HOME/hooks/ that binds it.
+    const launcher = join(omaHooksDir, HUD_GLOBAL_LAUNCHER);
+    const launcherSource = hudLauncherSource(hudSource, omaHome);
     expect(launcherSource).toContain(`OMA_HOME: ${JSON.stringify(omaHome)}`);
     expect({
       command: settings.statusLine.command,
       launcher: writes.find(([path]) => path === launcher)?.[1],
     }).toMatchObject(
       process.platform === "win32"
-        ? { command: `bun ${launcher}`, launcher: launcherSource }
+        ? { command: agyScriptCommand(launcher), launcher: launcherSource }
         : {
-            command: `OMA_HOME='/custom OMA'\\''s $root' bun "${join(HOME_HOOKS_DIR, "hud.ts")}"`,
+            command: `OMA_HOME='/custom OMA'\\''s $root' bun "${hudSource}"`,
           },
     );
     expect(
@@ -263,6 +277,42 @@ describe("installAntigravityHud", () => {
           path === join(omaHome, ".gemini/antigravity-cli/settings.json"),
       ),
     ).toBe(false);
+  });
+
+  it("cleans up unmodified legacy hook copies in agy's folder during global install while preserving user edits", () => {
+    const omaHome = "/custom-oma";
+    setInstallContext({ installRoot: omaHome, mode: "global" });
+    const hudFile = join(HOME_HOOKS_DIR, "hud.ts");
+    const modifiedFile = join(HOME_HOOKS_DIR, "state-boundary.ts");
+    vi.mocked(fs.existsSync).mockImplementation((path) => {
+      const value = toPosix(String(path));
+      return (
+        value === toPosix(AGY_DIR) ||
+        value === toPosix(HOME_HOOKS_DIR) ||
+        value.includes(".agents/hooks/core") ||
+        value.endsWith(".agents/hooks/variants/antigravity.json")
+      );
+    });
+    vi.mocked(fs.lstatSync).mockImplementation((path) => {
+      if (path === hudFile || path === modifiedFile) {
+        return { isFile: () => true } as fs.Stats;
+      }
+      throw new Error("ENOENT");
+    });
+    vi.mocked(fs.readFileSync).mockImplementation((path) => {
+      const value = toPosix(String(path));
+      if (value.endsWith(".agents/hooks/variants/antigravity.json"))
+        return variantJson;
+      if (value.endsWith(".agents/hooks/core/hud.ts") || path === hudFile)
+        return "// shipped hud\n";
+      if (path === modifiedFile) return "// user-modified state-boundary\n";
+      return "{}";
+    });
+
+    installAntigravityHud(omaHome);
+
+    expect(fs.unlinkSync).toHaveBeenCalledWith(hudFile);
+    expect(fs.unlinkSync).not.toHaveBeenCalledWith(modifiedFile);
   });
 
   it("preserves unrelated keys and removes the legacy settings.hooks key", () => {
