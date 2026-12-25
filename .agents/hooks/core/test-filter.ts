@@ -29,7 +29,7 @@ const TEST_COMMANDS = [
 /** `jest --init` and `vitest init` ask questions; they run no tests. */
 const SETUP = /\s(?:--)?init\b/;
 /** A heredoc body is the input of a command, not a command. */
-const HEREDOC =
+export const HEREDOC =
   /((?<!<)<<(?!<)-?[ \t]*(["']?)(\w+)\2[^\n]*)\n[\s\S]*?\n[ \t]*\3(?![^\n])/g;
 /** Parts of a command. Quoted text stays together, as in code-intelligence-guard. */
 const PARTS = /(?:"[^"]*"|'[^']*'|[^;|&\n])+/g;
