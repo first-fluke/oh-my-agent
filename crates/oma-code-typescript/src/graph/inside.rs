@@ -32,6 +32,9 @@ pub struct Order {
     /// So many files it has come to, and so many it has taken.
     met: u32,
     taken: u32,
+    /// So many of the first ones are certain. The others are there because nobody can say what an import means. Nothing
+    /// when there are none of these.
+    certain: Option<u32>,
 }
 
 /// One file on this way.
@@ -50,6 +53,11 @@ struct Stop {
 impl Order {
     fn has(&self, file: usize) -> bool {
         self.stops[file].met.is_some()
+    }
+
+    fn surely_has(&self, file: usize) -> bool {
+        let is_certain = |met| self.certain.is_none_or(|certain| met < certain);
+        self.stops[file].met.is_some_and(is_certain)
     }
 
     fn meet(&mut self, file: usize, from: Option<usize>) {
@@ -112,6 +120,51 @@ impl Graph<'_> {
         let number = self.files.binary_search(file);
         let order = self.order(config, is_part)?;
         Ok(number.is_ok_and(|number| order.has(number)))
+    }
+
+    /// The same without the files that it only can have, because nobody can read what its config says about some
+    /// import.
+    ///
+    /// # Errors
+    /// The question is over.
+    pub fn surely_has(
+        &self,
+        config: Option<&str>,
+        is_part: bool,
+        file: &ProjectPath,
+    ) -> Result<bool, Refusal> {
+        let number = self.files.binary_search(file);
+        let order = self.order(config, is_part)?;
+        Ok(number.is_ok_and(|number| order.surely_has(number)))
+    }
+
+    /// The files of a project with an import that can lead to every file, because nobody can read what its config says.
+    ///
+    /// # Errors
+    /// The question is over.
+    pub fn unsure_in(
+        &self,
+        config: Option<&str>,
+        is_part: bool,
+    ) -> Result<Vec<ProjectPath>, Refusal> {
+        let mut files = Vec::new();
+        for file in self.unsure.keys() {
+            if self.has(config, is_part, file)? {
+                files.push(file.clone());
+            }
+        }
+        Ok(files)
+    }
+
+    /// Does a file say something to everyone, but its project does not have it? Nobody there hears it, and all others
+    /// have to be looked at without it.
+    ///
+    /// # Errors
+    /// The question is over.
+    pub fn is_stray(&self, config: Option<&str>, file: &ProjectPath) -> Result<bool, Refusal> {
+        let is_listed = |config| self.configs.contains(config, &self.disk.full(file));
+        let can_be = config.is_some_and(|config| !is_listed(config));
+        Ok(can_be && self.speaks_for_everyone(file) && !self.surely_has(config, true, file)?)
     }
 
     fn order(&self, config: Option<&str>, is_part: bool) -> Result<Rc<Order>, Refusal> {
@@ -220,7 +273,7 @@ impl Graph<'_> {
     ///
     /// # Errors
     /// The question is over.
-    pub fn has_one(
+    fn has_one(
         &self,
         config: Option<&str>,
         is_part: bool,
@@ -248,7 +301,7 @@ impl Graph<'_> {
         Ok(taken.is_some_and(|taken| taken.is_sorted()))
     }
 
-    /// What holds for this file without an import, because it is in the same project.
+    /// What holds for this file without an import, because it is certainly in the same project.
     ///
     /// # Errors
     /// The question is over.
@@ -260,7 +313,7 @@ impl Graph<'_> {
             return Ok(known.clone());
         }
         let order = self.order(config.as_deref(), is_part)?;
-        let numbers = (0..self.files.len()).filter(|number| order.has(*number));
+        let numbers = (0..self.files.len()).filter(|number| order.surely_has(*number));
         let files = numbers.map(|number| &self.files[number]);
         let files: BTreeSet<_> = files.filter(|file| self.ambient.contains(*file)).collect();
         let speaking = files.iter().filter(|file| self.speaks_for_everyone(file));
@@ -485,6 +538,7 @@ impl<'f, 'q> Follower<'f, 'q> {
             let Some(at) = unsure.iter().position(|(file, _)| has(file)) else {
                 return Ok(order);
             };
+            order.certain.get_or_insert(order.met);
             let (_, folders) = unsure.swap_remove(at);
             let can_be = |file: &ProjectPath| folders.iter().any(|folder| is_within(folder, file));
             later.extend((0..graph.files.len()).filter(|number| can_be(&graph.files[*number])));

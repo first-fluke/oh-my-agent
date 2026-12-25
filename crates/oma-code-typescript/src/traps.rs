@@ -368,6 +368,28 @@ fn references_to_what_holds_for_everyone() {
     each_alone(include_str!("../traps/everyone.txt"));
 }
 
+/// A file that no project has says nothing to the others, and as long as nobody can read a config it is not certain
+/// which files its project has.
+#[test]
+fn references_to_what_holds_for_nobody() {
+    check(include_str!("../traps/stray.txt"), false);
+    check(include_str!("../traps/generated.txt"), false);
+}
+
+/// What a file and a package both declare for everyone is one thing, also where a file only adds a type.
+#[test]
+fn references_to_what_a_package_declares_too() {
+    check(include_str!("../traps/shared.txt"), false);
+    each_alone(include_str!("../traps/shared.txt"));
+}
+
+/// Files can say for everyone which elements a tag can name, or add them to a package.
+#[test]
+fn references_to_elements() {
+    check(include_str!("../traps/elements.txt"), false);
+    each_alone(include_str!("../traps/elements.txt"));
+}
+
 /// What a file adds to a package can come in by every import that leads out of the repository.
 #[test]
 fn references_to_what_is_added_to_a_package() {

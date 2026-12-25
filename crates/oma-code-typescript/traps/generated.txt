@@ -1,0 +1,43 @@
+=== package.json
+{ "name": "root", "private": true, "workspaces": ["apps/*"] }
+=== base.json
+{
+  "compilerOptions": {
+    "strict": true, "module": "esnext", "moduleResolution": "bundler", "target": "es2022",
+    "lib": ["es2022"], "types": [], "noEmit": true
+  }
+}
+=== apps/shop/tsconfig.json
+{ "extends": "../../base.json", "include": ["src"] }
+=== apps/shop/src/pages.d.ts
+declare module "*.page" {
+  const page: { title: string }; export default page; // is:page
+}
+=== apps/shop/src/theme.ts
+export {};
+declare global { interface Theme { dark: boolean; } } // is:Theme is:Theme/dark
+=== apps/shop/src/main.ts
+import first from "./first.page"; export const title = first.title; // use:page
+export const dark = (one: Theme) => one.dark; // use:Theme use:Theme/dark
+=== apps/admin/tsconfig.json
+{ "extends": "../../base.json", "include": ["src"] }
+=== apps/admin/src/pages.d.ts
+declare module "*.page" { const page: { title: string }; export default page; } // other:page
+declare module "*.theme" { interface Theme { dark: boolean; } } // other:Theme other:Theme/dark
+=== apps/admin/src/theme.ts
+export {};
+declare global { interface Theme { dark: boolean; } } // other:Theme other:Theme/dark
+=== apps/admin/src/main.ts
+import first from "./first.page"; export const title = first.title; // other:page
+export const dark = (one: Theme) => one.dark; // other:Theme other:Theme/dark
+=== apps/site/tsconfig.json
+{ "extends": "./.made/tsconfig.json" } // open:Theme open:Theme/dark open:page open:App open:App/user
+=== apps/site/src/main.ts
+// Only a tool can say what this path means, and it has not run yet.
+import { one } from "$lib/one"; export const two = one;
+=== apps/site/src/app.d.ts
+declare namespace App { interface Locals { user: string; } } // is:App is:App/user
+=== apps/site/src/hooks.ts
+export const user = (one: App.Locals) => one.user; // use:App use:App/user
+=== apps/site/src/theme.ts
+export const dark = (one: Theme) => one; // other:Theme other:Theme/dark

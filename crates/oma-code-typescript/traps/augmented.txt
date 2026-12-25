@@ -51,6 +51,18 @@ declare module "parts" {
   export class Wide extends Base { width: number; } // is:Wide
   export enum Side { left, right } // is:Side is:Side/left
 }
+=== src/kit-again.ts
+import "kit";
+declare module "kit" { interface Style { third?: string; } } // use:Style
+=== src/kit-inside.ts
+import "kit";
+declare module "kit" { interface Frame { style: Style; } } // use:Style
+=== src/wrapper.ts
+import "wrapper";
+declare module "wrapper" { interface Part { deep?: string; } } // use:Part
+=== src/other-again.ts
+import "other";
+declare module "other" { interface Style { third?: string; } } // other:Style
 === src/by-object.ts
 import * as Kit from "kit";
 export const style: Kit.Style = { extra: "1" }; // use:Style

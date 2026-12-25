@@ -1,0 +1,105 @@
+=== .gitignore
+node_modules
+=== base.json
+{
+  "compilerOptions": {
+    "strict": true, "module": "esnext", "moduleResolution": "bundler", "target": "es2022",
+    "lib": ["es2022", "dom"], "types": [], "noEmit": true
+  }
+}
+=== web/tsconfig.json
+{ "extends": "../base.json", "include": ["src"], "compilerOptions": { "jsx": "react-jsx" } }
+=== web/node_modules/react/package.json
+{ "name": "react", "version": "19.0.0", "types": "./index.d.ts" }
+=== web/node_modules/react/index.d.ts
+export = React;
+export as namespace React;
+declare namespace React {
+  namespace JSX {
+    interface Element { type: string; }
+    interface IntrinsicElements { div: { id?: string }; label: { id?: string }; }
+  }
+}
+=== web/node_modules/react/jsx-runtime.d.ts
+import * as React from "./";
+export namespace JSX {
+  interface Element extends React.JSX.Element {}
+  interface IntrinsicElements extends React.JSX.IntrinsicElements {}
+}
+export function jsx(type: unknown, props: unknown): JSX.Element;
+export const jsxs: typeof jsx;
+=== web/src/elements.ts
+import "react";
+import type { Carts } from "./carts";
+declare module "react" {
+  namespace JSX {
+    interface IntrinsicElements extends Carts {
+      "shop-card": { size?: number }; // is:React/shop-card
+      "shop-both": { size?: number }; // is:React/shop-both
+    }
+  }
+}
+=== web/src/carts.ts
+export interface Carts { "shop-cart": { total?: number }; } // is:Carts/shop-cart is:Carts/total
+export interface Form { label: string; } // is:Form/label
+=== web/src/old.ts
+export {};
+declare global {
+  namespace JSX { interface IntrinsicElements { "shop-both": { side?: number }; } } // is:Global/shop-both
+}
+=== web/src/page.tsx
+export const one = <shop-card size={1} />; // use:React/shop-card
+export const two = <shop-card></shop-card>; // use:React/shop-card
+export const three = <shop-cart total={1} />; // use:Carts/shop-cart use:Carts/total
+export const four = <shop-both />; // use:React/shop-both other:Global/shop-both
+export const five = <label id="a" />; // other:Form/label
+export const six = <div></div>;
+=== old/tsconfig.json
+{ "extends": "../base.json", "include": ["src"], "compilerOptions": { "jsx": "react" } }
+=== old/node_modules/react/package.json
+{ "name": "react", "version": "18.0.0", "types": "./index.d.ts" }
+=== old/node_modules/react/index.d.ts
+export = React;
+export as namespace React;
+declare namespace React {
+  function createElement(type: unknown, props: unknown): JSX.Element;
+  namespace JSX {
+    interface Element { type: string; }
+    interface IntrinsicElements extends GlobalElements { div: { id?: string }; }
+  }
+}
+declare global {
+  namespace JSX { interface Element { type: string; } interface IntrinsicElements { label: { id?: string }; } }
+}
+interface GlobalElements extends JSX.IntrinsicElements {}
+=== old/src/elements.ts
+import "react";
+declare module "react" {
+  namespace JSX { interface IntrinsicElements { "shop-row": { size?: number }; } } // is:React/shop-row
+}
+=== old/src/global.ts
+export {};
+declare global {
+  namespace JSX { interface IntrinsicElements { "shop-list": { size?: number }; } } // is:Global/shop-list
+}
+=== old/src/page.tsx
+import * as React from "react";
+export const one = <shop-row size={1} />; // use:React/shop-row
+export const two = <shop-list></shop-list>; // use:Global/shop-list
+=== own/tsconfig.json
+{
+  "extends": "../base.json", "include": ["src"],
+  "compilerOptions": { "jsx": "react-jsx", "jsxImportSource": "@own/jsx", "paths": { "@own/jsx/*": ["./src/*"] } }
+}
+=== own/src/elements.ts
+export namespace JSX {
+  export interface Element { type: string; }
+  export interface IntrinsicElements { "own-card": { size?: number }; } // is:Own/own-card
+}
+=== own/src/jsx-runtime.ts
+export type { JSX } from "./elements";
+export function jsx(type: unknown, props: unknown): { type: string } { return { type: String(type) }; }
+export const jsxs = jsx;
+=== own/src/page.tsx
+export const one = <own-card size={1} />; // use:Own/own-card
+export const two = <own-card></own-card>; // use:Own/own-card

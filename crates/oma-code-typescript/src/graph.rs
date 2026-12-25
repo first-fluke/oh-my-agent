@@ -48,6 +48,8 @@ struct Seen {
     describes: Vec<Written>,
     /// It has the name that the scan looked for.
     named: bool,
+    /// It says which elements like `<div>` there are.
+    elements: bool,
     /// It declares something for files that do not import it.
     for_everyone: bool,
     /// It holds in its project without an import.
@@ -89,8 +91,25 @@ impl Written {
     }
 }
 
+/// Names that the scan looks for in each file.
+struct Sought<'n> {
+    name: Option<Word<'n>>,
+    /// The type of all elements that a tag can name.
+    elements: Word<'n>,
+}
+
+impl<'n> Sought<'n> {
+    fn new(name: Option<&'n str>) -> Self {
+        let word = |name| Word::new(name, Language::TypeScript);
+        Self {
+            name: name.map(word),
+            elements: word("IntrinsicElements"),
+        }
+    }
+}
+
 impl Seen {
-    fn new(path: &ProjectPath, text: &str, word: Option<&Word>) -> Self {
+    fn new(path: &ProjectPath, text: &str, sought: &Sought) -> Self {
         // The compiler begins with the tags, goes on with all statements, and ends with calls.
         let (mut paths, mut calls) = (Vec::new(), Vec::new());
         let tags: Vec<_> = referred(text).collect();
@@ -129,7 +148,8 @@ impl Seen {
         Self {
             paths,
             describes,
-            named: word.is_some_and(|word| word.is_in(text)),
+            named: sought.name.as_ref().is_some_and(|word| word.is_in(text)),
+            elements: is_declared(&sought.elements, text),
             for_everyone,
             ambient: for_everyone || has_only_declarations(path.as_str()) || !tags.is_empty(),
         }
@@ -142,9 +162,9 @@ impl Seen {
 /// # Errors
 /// The question is over.
 pub fn scan(context: &Context, name: Option<&str>) -> Result<Scanned, Refusal> {
-    let word = name.map(|name| Word::new(name, Language::TypeScript));
+    let sought = Sought::new(name);
     let found = each(context, |path, text| {
-        Some(Seen::new(path, text.as_str(), word.as_ref()))
+        Some(Seen::new(path, text.as_str(), &sought))
     })?;
     let (mut files, open) = parts(found);
     files.sort_unstable_by(|(one, _), (other, _)| one.cmp(other));
@@ -266,6 +286,8 @@ pub struct Graph<'q> {
     /// The name that was looked for, and the files that have it.
     name: Option<String>,
     named: BTreeSet<ProjectPath>,
+    /// Does a file say which elements like `<div>` there are?
+    has_elements: bool,
     for_everyone: BTreeSet<ProjectPath>,
     ambient: BTreeSet<ProjectPath>,
     open: Vec<Open>,
@@ -321,6 +343,7 @@ impl<'q> Graph<'q> {
             read: RefCell::default(),
             name,
             named: BTreeSet::new(),
+            has_elements: files.iter().any(|(_, seen)| seen.elements),
             for_everyone: BTreeSet::new(),
             ambient: BTreeSet::new(),
             open,
@@ -658,6 +681,11 @@ impl<'q> Graph<'q> {
     /// Those that have this name, when the scan looked for it.
     pub fn named(&self, name: &str) -> Option<&BTreeSet<ProjectPath>> {
         (self.name.as_deref() == Some(name)).then_some(&self.named)
+    }
+
+    /// Does the repository say anywhere which elements like `<div>` there are?
+    pub fn has_elements(&self) -> bool {
+        self.has_elements
     }
 
     /// Does this file declare something for files that do not import it?
@@ -1010,6 +1038,15 @@ fn behind<'t>(text: &'t str, word: &str) -> Vec<(Token<'t>, Token<'t>)> {
     places.collect()
 }
 
+/// Does this text declare a type with this name? Many only ask for one, as in `keyof JSX.IntrinsicElements`.
+fn is_declared(name: &Word, text: &str) -> bool {
+    name.places(text).any(|at| {
+        let before = text[..at].trim_end();
+        let mut words = ["interface", "type", "as"].iter();
+        words.any(|word| before.ends_with(word))
+    })
+}
+
 /// With `declare global`, `declare module "name"`, a name for the whole module, or because it is no module.
 pub fn speaks_for_everyone(path: &str, text: &str) -> bool {
     quoted(text).any(|(_, front)| front == Front::Module) || is_for_everyone(path, text)
@@ -1332,7 +1369,7 @@ mod tests {
             ("a.js", "/**\n * @import { B } from './b'\n */", IMPORT),
             ("a.js", "/** import './b' */", None),
         ] {
-            let seen = Seen::new(&path(file), text, None);
+            let seen = Seen::new(&path(file), text, &Sought::new(None));
             let is_wanted = |(written, _): &&(Written, Sort)| match written {
                 Written::Relative(path) => path == "b",
                 _ => false,
@@ -1380,6 +1417,25 @@ mod tests {
         assert!(speaks("/// <reference types='node' />\nexport {};\n"));
         assert!(speaks("export {};\ndeclare global {}\n") && speaks("declare module '*.svg';\n"));
         assert!(speaks("var a = 1;\n") && !speaks("export const a = 1;\n"));
+    }
+
+    #[test]
+    fn who_says_which_elements_there_are() {
+        for (text, expected) in [
+            (
+                "namespace JSX { interface IntrinsicElements { 'shop-card': {} } }",
+                true,
+            ),
+            ("export type IntrinsicElements = { 'shop-card': {} };", true),
+            ("export { type Tags as IntrinsicElements };", true),
+            ("export type Name = keyof JSX.IntrinsicElements;", false),
+            ("export const one = <shop-card />;", false),
+        ] {
+            let project = Project::new(&[("a.tsx", text), ("b.ts", "")]);
+            with_graph(&project, "", |graph| {
+                assert_eq!(graph.has_elements(), expected)
+            });
+        }
     }
 
     #[test]

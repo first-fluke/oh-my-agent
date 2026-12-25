@@ -257,7 +257,9 @@ impl<'q> Narrow<'_, 'q> {
             let behind = walk.behind_all(member.iter().chain(&keys));
             // Also the small library can be the reason, or the small part of the browser.
             let is_small = !checker.has_library() || has_browser && is_of_browser(checker, &behind);
-            let is_beyond = is_moved && has_order || !is_small && behind.is_beyond();
+            // No type decides what a name is that does not belong to a value.
+            let is_beyond =
+                member.is_none() || is_moved && has_order || !is_small && behind.is_beyond();
             part.needs_order |= is_moved;
             let places = if is_beyond { &mut beyond } else { &mut open };
             let places = places.entry(file.clone()).or_default();
@@ -366,8 +368,9 @@ impl<'q> Narrow<'_, 'q> {
             }
             let meaning = config.as_ref();
             let meaning = meaning.map(|config| configs.read(config).meaning().to_owned());
+            let is_stray = graph.is_stray(config.as_deref(), file)?;
             let part = parts
-                .entry((meaning, around.clone()))
+                .entry((meaning, around.clone(), is_stray))
                 .or_insert_with(|| Part {
                     project: Project {
                         options: ways.options(config.as_deref()),

@@ -1,0 +1,45 @@
+=== .gitignore
+node_modules
+=== tsconfig.json
+{
+  "compilerOptions": {
+    "strict": true, "module": "esnext", "moduleResolution": "bundler", "target": "es2022",
+    "lib": ["es2022"], "types": ["runner"], "jsx": "preserve", "noEmit": true
+  },
+  "include": ["src"]
+}
+=== node_modules/@types/runner/index.d.ts
+declare namespace Runner {
+  interface Chain { first: string; }
+  interface Commands { add(name: string): void; }
+}
+declare const Runner: { Commands: Runner.Commands };
+declare namespace probe { function spy(name: string): void; }
+declare var Store: { new (): Store };
+interface Store { first: string; }
+=== src/runner.ts
+export {};
+declare global {
+  namespace Runner { interface Chain { login(): void; } } // is:Runner
+}
+=== src/probe.d.ts
+declare namespace probe { interface Matchers { fits(): void; } } // is:probe
+interface Store { extra: number; } // is:Store
+declare var form: number; // is:form
+declare var outer: number; // is:outer
+=== src/run.ts
+Runner.Commands.add("login"); // more:Runner
+probe.spy("fits"); // use:probe
+export const all = { probe }; // use:probe
+export const kept = { run: Runner }; // more:Runner
+export const store = new Store(); // more:Store
+export const extra = (one: Store) => one.extra; // use:Store
+=== src/form.tsx
+export const tag = <form />; // other:form
+export const size = form; // use:form
+=== src/loops.ts
+export {};
+outer: for (;;) { if (outer) break outer; } // use:outer
+=== src/own.ts
+export const form = 1;
+export const size = form; // other:form

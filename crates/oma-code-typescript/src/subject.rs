@@ -57,6 +57,9 @@ pub struct Subject {
     pub is_member: bool,
     /// It adds something to another module, or to what everyone has.
     pub adds: bool,
+    /// Everyone knows it by its name: it stands at the top of a script, or of `declare global`. Then a package can say
+    /// more about the same name.
+    pub is_global: bool,
 }
 
 impl Subject {
@@ -199,15 +202,25 @@ impl<'s> Source<'s> {
         let mut modules = declared
             .above()
             .filter(|at| at.kind() == Kind::MODULE_DECLARATION);
+        let reach = self.reach(declared, name);
         Subject {
             file: self.path.clone(),
             begin: place.start,
             end: place.end,
             name: name.to_owned(),
-            reach: self.reach(declared, name),
             is_member: is_member(declared),
             adds: modules.any(is_addition),
+            is_global: reach == Reach::Importers && self.is_global(declared),
+            reach,
         }
+    }
+
+    fn is_global(&self, declared: Node<'s>) -> bool {
+        let home = declared.above().find(|at| HOMES.contains(&at.kind()));
+        home.is_some_and(|home| match home.kind() {
+            Kind::SOURCE_FILE => !self.is_module(),
+            _ => is_addition(home.parent()) && !home.parent().child(Part::Name).is_quoted(),
+        })
     }
 
     fn reach(&self, declared: Node<'s>, name: &str) -> Reach {
@@ -423,6 +436,24 @@ mod tests {
             let asked = asked("a.ts", marked).unwrap();
             assert_eq!(asked.subjects[0].reach, wanted, "{marked}");
             assert!(asked.subjects[0].adds, "{marked}");
+        }
+    }
+
+    #[test]
+    fn whom_everyone_knows_by_the_name() {
+        for (marked, expected) in [
+            ("declare const |total: 1;", true),
+            ("interface |Cart {}", true),
+            ("export {}; declare global { const |total: 1 }", true),
+            ("declare module \"x\" { const |total: 1 }", false),
+            ("export const |total = 1;", false),
+            ("export {}; const |total = 1;", false),
+            ("function f() { const |total = 1; }", false),
+            ("namespace Shop { export const |total = 1; }", false),
+            ("interface Cart { |total: 1 }", false),
+        ] {
+            let asked = asked("a.ts", marked).unwrap();
+            assert_eq!(asked.subjects[0].is_global, expected, "{marked}");
         }
     }
 
