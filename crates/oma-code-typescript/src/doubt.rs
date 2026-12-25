@@ -158,7 +158,8 @@ impl Judge<'_> {
             return Ok(true);
         };
         let files: Vec<_> = files.into_iter().map(|(_, file)| file).collect();
-        Ok(!files.is_empty() && !graph.is_in_order(at, &files)?)
+        let elsewhere = checker.project().elsewhere();
+        Ok(!files.is_empty() && !graph.is_in_order(elsewhere, at, &files)?)
     }
 
     /// Where the compiler takes one of several ways, like one form of a function, and lacks something that

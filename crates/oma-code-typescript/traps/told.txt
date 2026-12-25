@@ -1,0 +1,69 @@
+=== .gitignore
+node_modules
+=== package.json
+{ "name": "told", "private": true }
+=== tsconfig.json
+{ "compilerOptions": { "strict": true, "module": "esnext", "moduleResolution": "bundler", "jsx": "react-jsx", "jsxImportSource": "@acme/usual", "types": [] }, "include": ["pages"] }
+=== packages/usual/package.json
+{ "name": "@acme/usual", "exports": { "./jsx-runtime": "./src/jsx-runtime.ts" } }
+=== packages/usual/src/jsx-runtime.ts
+export declare namespace JSX {
+  interface Element { kind: string }
+  interface IntrinsicElements {
+    box: Box; // is:usual/box
+  }
+}
+interface Box {
+  wide?: boolean; // is:usual/wide
+}
+export declare const jsx: (tag: string, props: object) => JSX.Element;
+export declare const jsxs: typeof jsx;
+=== src/own/jsx-runtime.ts
+export declare namespace JSX {
+  interface Element { kind: string }
+  interface IntrinsicElements {
+    box: Box; // is:own/box
+  }
+}
+interface Box {
+  wide?: boolean; // is:own/wide
+}
+export declare const jsx: (tag: string, props: object) => JSX.Element;
+export declare const jsxs: typeof jsx;
+=== pages/usual.tsx
+export const usual = <box // more:usual/box other:own/box
+  wide />; // more:usual/wide other:own/wide
+=== pages/own.tsx
+/** @jsxImportSource ../src/own */
+export const own = <box // use:own/box other:usual/box
+  wide />; // use:own/wide other:usual/wide
+=== node_modules/@acme/tags -> ../../packages/tags
+=== packages/tags/package.json
+{ "name": "@acme/tags", "exports": { ".": { "types": "./dist/index.d.ts" }, "./jsx-runtime": { "types": "./dist/jsx-runtime.d.ts" } } }
+=== packages/tags/tsconfig.json
+{ "compilerOptions": { "strict": true, "module": "esnext", "moduleResolution": "bundler", "types": [] }, "include": ["src"] }
+=== packages/tags/src/index.ts
+export {};
+=== packages/tags/src/jsx-runtime.ts
+export declare namespace JSX {
+  interface Element { kind: string }
+  interface IntrinsicElements {
+    box: Box; // is:linked/box
+  }
+}
+interface Box {
+  wide?: boolean; // is:linked/wide
+}
+export declare const jsx: (tag: string, props: object) => JSX.Element;
+export declare const jsxs: typeof jsx;
+=== apps/web/tsconfig.json
+{ "compilerOptions": { "strict": true, "module": "esnext", "moduleResolution": "bundler", "jsx": "preserve", "types": [] }, "include": ["."] }
+=== apps/web/linked.tsx
+/*
+ * The first comment says something else.
+ */
+/**
+ * @jsxImportSource @acme/tags
+ */
+export const linked = <box // more:linked/box other:own/box
+  wide />; // more:linked/wide other:own/wide

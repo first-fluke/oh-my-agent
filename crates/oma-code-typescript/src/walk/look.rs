@@ -933,8 +933,11 @@ impl<'l> Look<'l, '_> {
                 self.go(Step::Branch, node);
             }
             // `keyof Cart`, but not `readonly Cart[]`. In `K extends keyof Cart` and `[K in keyof Cart]` one more
-            // name changes nothing for the others.
-            Kind::TYPE_OPERATOR if parent.kind() != Kind::TYPE_PARAMETER => {
+            // name changes nothing for the others, nor in the `Omit` of the small library.
+            Kind::TYPE_OPERATOR
+                if parent.kind() != Kind::TYPE_PARAMETER
+                    && !self.checker.is_small_library(&self.file.key) =>
+            {
                 let of = node.children().next().unwrap_or(node.missing());
                 let is_list = [Kind::ARRAY_TYPE, Kind::TUPLE_TYPE].contains(&of.kind());
                 self.seen.takes_all |= !is_list;
@@ -1013,7 +1016,9 @@ impl<'l> Look<'l, '_> {
                 .any(|part| parent.child(*part) == word);
         if !is_name {
             self.go(Step::Name, word);
-            let is_branch = BRANCHES.contains(&word.text().as_ref());
+            // The `Omit` of the small library only takes names out.
+            let is_branch = BRANCHES.contains(&word.text().as_ref())
+                && !self.checker.is_small_library(&self.file.key);
             if is_branch && !parent.child(Part::TypeArguments).is_missing() {
                 self.go(Step::Branch, parent);
             }
@@ -1164,6 +1169,7 @@ impl<'l> Look<'l, '_> {
         self.seen.can_grow = is_class(node) || kind == Kind::INTERFACE_DECLARATION;
         if GROWING.contains(&kind) {
             let name = node.child(Part::Name).text().into_owned();
+            self.seen.is_of_library = pinned::in_library(&name) && is_global(self.file, node);
             self.seen.declares.push(name);
         }
         let (type_, value) = (node.child(Part::Type), node.child(Part::Initializer));
@@ -1371,15 +1377,19 @@ pub fn holds_for_everyone(checker: Checker, declared: &Handle) -> Reply<bool> {
         return Ok(false);
     }
     let file = checker.file_by(declared.file())?;
-    let node = file.tree.node(declared.index());
-    let mut above = node.above();
+    Ok(is_global(&file, file.tree.node(declared.index())))
+}
+
+/// Does this declaration hold for every file?
+fn is_global(file: &File, declared: Node) -> bool {
+    let mut above = declared.above();
     let holder = above.find(|outer| outer.kind() != Kind::MODULE_BLOCK);
-    let holder = holder.unwrap_or(node.missing());
-    Ok(match holder.kind() {
+    let holder = holder.unwrap_or(declared.missing());
+    match holder.kind() {
         Kind::SOURCE_FILE => !file.tree.is_module(),
         Kind::MODULE_DECLARATION => holder.child(Part::Name).text() == "global",
         _ => false,
-    })
+    }
 }
 
 /// `as const`

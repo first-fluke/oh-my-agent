@@ -1,0 +1,96 @@
+=== .gitignore
+node_modules
+dist
+=== packages/lib/package.json
+{"name": "@acme/lib", "type": "module", "exports": {".": {"types": "./dist/index.d.ts", "import": "./dist/index.js"}}}
+=== packages/lib/tsconfig.json
+{"compilerOptions": {"module": "esnext", "moduleResolution": "bundler", "outDir": "dist", "rootDir": "src", "strict": true, "types": []}, "include": ["src"]}
+=== packages/lib/src/index.ts
+export * from "./cart";
+export { Shelf } from "./shelf"; // use:Shelf
+=== packages/lib/src/shelf.ts
+import type { Cart } from "./cart";
+export class Shelf { // is:Shelf
+  first(): Cart { return { total: 1 }; } // use:total
+  static made: Shelf; // use:Shelf
+}
+=== packages/lib/src/cart.ts
+export interface Cart {
+  total: number; // is:total
+}
+export const sum = ( // is:sum
+  cart: Cart) => cart.total; // use:total
+=== packages/built/package.json
+{"name": "@acme/built", "type": "module", "types": "./dist/index.d.ts"}
+=== packages/built/tsconfig.json
+{"extends": "../lib/tsconfig.json", "include": ["src"]}
+=== packages/built/dist/index.d.ts
+export declare const label: { text: string };
+=== packages/built/src/index.ts
+export { label } from "./label"; // use:label
+=== packages/built/src/label.ts
+export const label = { // is:label
+  text: "" }; // is:text
+=== node_modules/@acme/built -> ../../packages/built
+=== node_modules/kit/package.json
+{"name": "kit", "exports": {"node": {"types": "./node.d.ts"}, "default": {"types": "./web.d.ts"}}}
+=== node_modules/kit/node.d.ts
+export declare function wrap<T>(of: T): { inner: T };
+=== node_modules/kit/web.d.ts
+export declare function wrap<T>(of: T): { outer: T };
+=== apps/server/package.json
+{"name": "server", "type": "module", "dependencies": {"@acme/lib": "workspace:*", "kit": "1"}}
+=== apps/server/tsconfig.json
+{"compilerOptions": {"module": "nodenext", "strict": true, "types": []}}
+=== apps/server/main.ts
+import { sum, type Cart } from "@acme/lib"; // more:sum
+import * as lib from "@acme/lib";
+import { Shelf } from "@acme/lib"; // more:Shelf
+export const a = sum({ // more:sum
+  total: 1 }); // more:total
+export const b = lib.sum({ // more:sum
+  total: 1 }); // more:total
+export const c: lib.Cart = {
+  total: 2 }; // more:total
+export const d = new Shelf().first(); // more:Shelf
+export const e = d.total; // more:total
+export const { total } = d; // more:total
+export const f = Shelf.made.first().total; // more:Shelf more:total
+export type T = Cart["total"]; // more:total
+export class Own extends Shelf { // more:Shelf
+  more() { return this.first().total; } // more:total
+}
+=== apps/server/again.ts
+export { sum as add } from "@acme/lib"; // more:sum
+export * from "@acme/lib";
+=== apps/server/far.ts
+import { add, Shelf } from "./again.js"; // more:sum more:Shelf
+export const g = add(new Shelf().first()); // more:sum more:Shelf
+export const h = new Shelf().first().total; // more:Shelf more:total
+=== apps/server/label.ts
+import { label } from "@acme/built"; // more:label
+export const i = label.text; // more:label more:text
+=== apps/server/kit.ts
+import type { Cart } from "@acme/lib";
+import { wrap } from "kit";
+export const j = (cart: Cart) => wrap(cart).inner.total; // more:total
+=== apps/server/one.ts
+const job = 1; // is:job
+console.log(job); // use:job
+=== apps/server/two.ts
+const job = 2;
+console.log(job); // other:job
+=== packages/plain/package.json
+{"name": "@acme/plain", "types": "./index.ts"}
+=== packages/plain/index.ts
+const shelf = {
+  price: 1 }; // is:price
+export default shelf;
+=== node_modules/@acme/plain -> ../../packages/plain
+=== tools/package.json
+{"type": "module"}
+=== tools/tsconfig.json
+{"compilerOptions": {"module": "nodenext", "strict": true, "types": []}}
+=== tools/run.ts
+import plain from "@acme/plain";
+export const l = plain.default.price; // use:price

@@ -81,7 +81,7 @@ fn the_order_of_a_part() {
                     config: Some(config.clone()),
                     files: files.clone(),
                     order: graph
-                        .arrange(files, &BTreeSet::new(), level == Level::Everything)
+                        .arrange(None, files, &BTreeSet::new(), level == Level::Everything)
                         .unwrap(),
                     ..Project::default()
                 };
@@ -196,6 +196,29 @@ import "@acme/tools"; import "@acme/told"; import "@acme/made";
         let Graph { own, configs, .. } = graph;
         let complete = Complete::with_sources(graph.context, disk, own, configs, graph);
         assert_eq!(complete.differences(configs, graph), [""; 0]);
+    });
+}
+
+/// The same import means something else in the package that somebody uses. There the config of the package decides.
+#[test]
+fn files_with_imports_that_another_config_explains() {
+    let text = include_str!("../../../traps/aliases.txt");
+    with_graph(text, |disk, graph| {
+        let Graph { own, configs, .. } = graph;
+        let complete = Complete::with_sources(graph.context, disk, own, configs, graph);
+        assert_eq!(complete.differences(configs, graph), [""; 0]);
+        let guests = |app: &str| {
+            let [config, file] = ["tsconfig.json", "src/main.ts"]
+                .map(|name| ProjectPath::new(&format!("{app}/{name}")).unwrap());
+            let config = disk.full(&config).into();
+            let guests = graph.guests(Some(&config), &BTreeSet::from([file]));
+            let guests = guests.unwrap().into_values().flatten();
+            guests.map(|file| file.to_string()).collect::<Vec<_>>()
+        };
+        // Only these two have such an import, and `@acme/near` is a part of the shop.
+        let of_ui = ["packages/ui/src/cart.ts", "packages/ui/src/index.ts"];
+        assert_eq!(guests("apps/web"), of_ui);
+        assert_eq!(guests("apps/shop"), of_ui);
     });
 }
 
