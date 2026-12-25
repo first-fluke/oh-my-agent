@@ -12,7 +12,7 @@ import {
   readsThroughLink,
   vendorSkillsDir,
 } from "./vendor-dirs.js";
-import { readDir, VendorLinks } from "./vendor-links.js";
+import { linkTarget, readDir, VendorLinks } from "./vendor-links.js";
 
 /** Project overlays that `oma harness evolution` wrote before 28.0.0. */
 export const SKILL_OVERLAYS_DIR = ".agents/evolution/skills";
@@ -125,11 +125,13 @@ export function createGlobalSkillDiscoveryLinks(installRoot: string): string[] {
       const stat = fs.lstatSync(link);
       if (stat.isSymbolicLink()) {
         const existing = resolve(dirname(link), fs.readlinkSync(link));
-        if (existing === source) continue;
         const priorRoot = dirname(dirname(dirname(existing)));
+        // A link of an older release can name the source and open nothing.
         if (
-          existing !== resolve(priorRoot, INSTALLED_SKILLS_DIR, name) ||
-          !readManagedSkills(priorRoot).has(name)
+          existing === source
+            ? fs.existsSync(link)
+            : existing !== resolve(priorRoot, INSTALLED_SKILLS_DIR, name) ||
+              !readManagedSkills(priorRoot).has(name)
         )
           continue;
         fs.unlinkSync(link);
@@ -165,7 +167,7 @@ export function createGlobalSkillDiscoveryLinks(installRoot: string): string[] {
     }
     fs.mkdirSync(discoveryDir, { recursive: true });
     createLink(
-      relative(discoveryDir, source),
+      linkTarget(discoveryDir, source),
       link,
       "dir",
       join(installRoot, ".agents"),

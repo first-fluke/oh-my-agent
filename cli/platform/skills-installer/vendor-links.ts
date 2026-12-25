@@ -45,7 +45,7 @@ export function readDir(dir: string): fs.Dirent[] {
  * whole one when the folder itself is reached through a link. The system counts
  * the `..` from the real folder and would end somewhere else.
  */
-function linkTarget(folder: string, source: string): string {
+export function linkTarget(folder: string, source: string): string {
   const target = relative(folder, source);
   return canonicalPath(resolve(canonicalPath(folder), target)) ===
     canonicalPath(source)
