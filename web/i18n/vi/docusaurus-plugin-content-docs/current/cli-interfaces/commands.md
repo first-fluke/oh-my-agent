@@ -51,6 +51,7 @@ Dùng `--help` của từng nhóm hoặc `oma describe <path>` để xem cú ph�
 | `home` | `home`, `home migrate` |
 | `retro` | `retro` |
 | `code` | `code`, `code install`, `code check`, `code hotspots` |
+| `test-smells` | `test-smells` |
 | `recap` | `recap` |
 | `docs` | `docs`, `docs migrate`, `docs verify`, `docs sync`, `docs i18n`, `docs lint` |
 | `emit` | `emit` |
