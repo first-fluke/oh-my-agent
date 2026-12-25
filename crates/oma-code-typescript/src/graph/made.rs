@@ -61,10 +61,8 @@ impl Graph<'_> {
                     let spec = without_file_ending(spec);
                     let by_config = self.aliases.iter().filter_map(|alias| target(alias, spec));
                     let by_config = by_config.map(|path| join(self.disk.root(), &path));
-                    let leads: Vec<_> = by_config.chain(self.own.leads(spec)).collect();
-                    if leads.iter().all(leads_nowhere) {
-                        out.extend(leads);
-                    }
+                    let leads = by_config.chain(self.own.leads(spec));
+                    out.extend(leads.filter(leads_nowhere));
                 }
                 _ => {}
             }

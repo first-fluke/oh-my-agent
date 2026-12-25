@@ -554,11 +554,37 @@ impl Tokens {
 
     /// Does a name belong to the type of a variable, of a parameter or of a result?
     fn is_in_type(&self, name: usize) -> bool {
-        let mut before = self.statement(name)..name;
+        let start = self.statement(name);
+        let mut before = start..name;
         let sign = before.rfind(|at| matches!(self.text(*at), "->" | ":" | "="));
         sign.is_some_and(|sign| match self.bracket(sign) {
             Some(bracket) => self.is(sign, ":") && self.function(bracket).is_some(),
-            None => !self.is(sign, "="),
+            None if self.is(sign, "->") => true,
+            None if self.is(sign, ":") => {
+                let after_colon =
+                    (start..sign).rfind(|at| self.is(*at, ":") && self.bracket(*at).is_none());
+                let is_header = after_colon.is_none()
+                    && (matches!(
+                        self.text(start),
+                        "if" | "elif"
+                            | "else"
+                            | "for"
+                            | "while"
+                            | "with"
+                            | "try"
+                            | "except"
+                            | "finally"
+                            | "class"
+                            | "def"
+                            | "async"
+                    ) || matches!(self.text(start), "match" | "case") && sign > start + 1);
+                let from = after_colon.map_or(start, |at| at + 1);
+                let is_expression = (from..sign).any(|at| {
+                    self.bracket(at).is_none() && matches!(self.text(at), "=" | "lambda")
+                });
+                !is_header && !is_expression
+            }
+            None => false,
         })
     }
 
@@ -1509,6 +1535,44 @@ mod tests {
                         \x20 for b in a: pass    ; __ =   a\n  from a import returned\n  yield from a\n\
                         \x20 while O   : a()\n  while O: a()\n  while a: a(True, 1)\n";
         assert_eq!(Tokens::of(text).without_exits(), expected);
+    }
+
+    #[test]
+    fn control_flow_headers_are_not_type_annotations() {
+        let check = |body: &str, expected: bool| {
+            let text = format!(
+                "from __future__ import annotations\ntotal = 1\nclass Cart:\n{body}\n    total = 2\n"
+            );
+            let tokens = Tokens::of(&text);
+            let class_start = text.find("class Cart:").unwrap();
+            let used_offset = class_start + text[class_start..].find("total").unwrap();
+            let defined_offset = text.rfind("total = 2").unwrap();
+            let used = tokens.at(used_offset).unwrap();
+            let defined = tokens.at(defined_offset).unwrap();
+            assert_eq!(tokens.is_of_module(used, &[defined]), expected, "{body}");
+        };
+        for line in [
+            "    if flag: print(total)",
+            "    if a:\n        pass\n    elif flag: print(total)",
+            "    if a:\n        pass\n    else: print(total)",
+            "    for x in items: print(total)",
+            "    while flag: print(total)",
+            "    with ctx: print(total)",
+            "    try: print(total)\n    except Exception: pass",
+            "    try: pass\n    except Exception: print(total)",
+            "    try: pass\n    finally: print(total)",
+            "    f = lambda x: total",
+        ] {
+            check(line, true);
+        }
+        // Genuine annotations in a class body are deferred under `from __future__ import annotations`.
+        for line in [
+            "    x: total",
+            "    x: list[total] = []",
+            "    if flag: x: total",
+        ] {
+            check(line, false);
+        }
     }
 
     /// Whatever a file holds, reading it comes to an end and every token lies in the text.

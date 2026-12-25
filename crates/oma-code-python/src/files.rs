@@ -12,7 +12,7 @@ use oma_code_core::{Context, Found, Language, ProjectPath, Refusal, Unread};
 use oma_code_syntax::Outline;
 use toml::Table;
 
-use crate::tokens::{Tokens, in_name};
+use crate::tokens::{Kind, Tokens, in_name};
 
 pub struct Files<'c> {
     pub context: &'c Context,
@@ -605,32 +605,32 @@ impl<'c> Files<'c> {
     /// What `setup.cfg` or `setup.py` says about the folders of packages: the name of each and its folder. One without a
     /// name is for all others.
     pub fn package_dirs(&self, settings: &ProjectPath) -> Vec<(String, String)> {
+        if settings.name() != "setup.cfg" {
+            let Ok(tokens) = self.tokens(settings) else {
+                return vec![];
+            };
+            return setup_package_dirs(&tokens);
+        }
         let Ok(text) = self.context.read(settings) else {
             return vec![];
         };
         let text = text.as_str();
         let mut values = Vec::new();
         for (at, key) in text.match_indices("package_dir") {
-            let value = text[at + key.len()..].trim_start_matches([' ', '"', '\'']);
+            let line_start = text[..at].rfind('\n').map_or(0, |end| end + 1);
+            if !text[line_start..at].trim().is_empty() {
+                continue;
+            }
+            let value = text[at + key.len()..].trim_start_matches([' ', '\t']);
             let Some(value) = value.strip_prefix(['=', ':']) else {
                 continue;
             };
-            if settings.name() == "setup.cfg" {
-                // It goes on as long as its lines start further right.
-                let mut lines = value.match_indices('\n');
-                let next = lines.find(|(at, _)| !value[at + 1..].starts_with([' ', '\t']));
-                values.push(&value[..next.map_or(value.len(), |(at, _)| at)]);
-            } else if let Some(table) = value.trim_start().strip_prefix('{') {
-                values.push(table.split('}').next().unwrap_or_default());
-            }
+            // It goes on as long as its lines start further right.
+            let mut lines = value.match_indices('\n');
+            let next = lines.find(|(at, _)| !value[at + 1..].starts_with([' ', '\t']));
+            values.push(&value[..next.map_or(value.len(), |(at, _)| at)]);
         }
-        if values.is_empty() && text.contains("package_dir") {
-            // The table stands elsewhere in the file.
-            values.push(text);
-        }
-        let parts = values
-            .iter()
-            .flat_map(|value| value.split([',', '\n', '(', '{']));
+        let parts = values.iter().flat_map(|value| value.split([',', '\n']));
         let named = parts.filter_map(|part| {
             let (name, folder) = part.split_once([':', '='])?;
             let [name, folder] = [name, folder].map(|word| word.trim().trim_matches(['"', '\'']));
@@ -646,6 +646,93 @@ impl<'c> Files<'c> {
         let tree = Tree::new(&self.all()?);
         Ok(self.tree.get_or_init(|| tree))
     }
+}
+
+/// Extracts string entries from `package_dir` dict literals (or assignments to a variable referenced by `package_dir`)
+/// in a Python `setup.py`.
+fn setup_package_dirs(tokens: &Tokens) -> Vec<(String, String)> {
+    let source = tokens.source().as_str();
+    let mut dicts = Vec::new();
+    let mut names = Vec::new();
+    for at in 0..tokens.len() {
+        let assign = match tokens.kind(at) {
+            Some(Kind::Name) if tokens.is(at, "package_dir") => {
+                if tokens.is(at + 1, "=") {
+                    Some(at + 1)
+                } else if tokens.statement(at) == at && tokens.is(at + 1, ":") {
+                    (at + 2..tokens.len())
+                        .take_while(|i| tokens.kind(*i) != Some(Kind::End))
+                        .find(|i| tokens.bracket(*i).is_none() && tokens.is(*i, "="))
+                } else {
+                    None
+                }
+            }
+            Some(Kind::Text)
+                if &source[tokens.content(at)] == "package_dir" && tokens.is(at + 1, ":") =>
+            {
+                Some(at + 1)
+            }
+            _ => None,
+        };
+        let Some(assign) = assign else {
+            continue;
+        };
+        let rhs = assign + 1;
+        if tokens.is(rhs, "{") {
+            dicts.push(rhs);
+        } else if tokens.kind(rhs) == Some(Kind::Name)
+            && matches!(tokens.text(rhs + 1), "" | "," | ")" | "}")
+        {
+            let var = tokens.text(rhs);
+            if var != "package_dir" && !names.contains(&var) {
+                names.push(var);
+            }
+        }
+    }
+    if !names.is_empty() {
+        for at in 0..tokens.len() {
+            if tokens.kind(at) == Some(Kind::Name)
+                && names.contains(&tokens.text(at))
+                && tokens.statement(at) == at
+            {
+                let mut assign = at + 1;
+                if tokens.is(assign, ":") {
+                    let eq = (assign + 1..tokens.len())
+                        .take_while(|i| tokens.kind(*i) != Some(Kind::End))
+                        .find(|i| tokens.bracket(*i).is_none() && tokens.is(*i, "="));
+                    let Some(eq) = eq else { continue };
+                    assign = eq;
+                }
+                if tokens.is(assign, "=") && tokens.is(assign + 1, "{") {
+                    dicts.push(assign + 1);
+                }
+            }
+        }
+    }
+    let mut out = Vec::new();
+    for open in dicts {
+        for at in open + 1..tokens.len() {
+            if tokens.bracket(at).is_none_or(|bracket| bracket < open) {
+                break;
+            }
+            if tokens.bracket(at) != Some(open) {
+                continue;
+            }
+            if tokens.is(at, "}") {
+                break;
+            }
+            if tokens.kind(at) == Some(Kind::Text)
+                && tokens.is(at + 1, ":")
+                && tokens.kind(at + 2) == Some(Kind::Text)
+                && matches!(tokens.text(at + 3), "," | "}")
+            {
+                let name = source[tokens.content(at)].trim().to_owned();
+                let folder = source[tokens.content(at + 2)].trim().to_owned();
+                out.push((name, folder));
+            }
+        }
+    }
+    out
 }
 
 #[cfg(test)]
@@ -1046,6 +1133,51 @@ mod tests {
         let module = |parts: &[&str]| files.folders.module(&app, parts);
         assert_eq!(module(&["two", "x"]), Some(Module::File));
         assert_eq!(module(&["three"]), None);
+    }
+
+    #[test]
+    fn package_dirs_ignores_comments_and_unrelated_entries() {
+        let parse = |text: &str| {
+            let project = Project::new(&[("setup.py", text)]);
+            let context = project.context();
+            let files = Files::new(&context);
+            files.package_dirs(&ProjectPath::new("setup.py").unwrap())
+        };
+        // `package_dir` only in a comment must not scan the whole file.
+        assert_eq!(
+            parse(
+                "# package_dir = {'fake': 'dir'}\nsetup(name='x', url='https://example.com', other={'other': 'src'})\n"
+            ),
+            Vec::<(String, String)>::new()
+        );
+        // Unresolved variable or call must not scan arbitrary dicts/kwargs.
+        assert_eq!(
+            parse("setup(name='x', package_dir=get_dirs(), extras={'other': 'src'})\n"),
+            Vec::<(String, String)>::new()
+        );
+        assert_eq!(
+            parse("setup(name='x', package_dir=EXTERNAL, extras={'other': 'src'})\n"),
+            Vec::<(String, String)>::new()
+        );
+        // Variable assigned to a dict literal only reads that dict, not unrelated dicts.
+        assert_eq!(
+            parse(
+                "FOLDERS = {'tools': 'source', '': 'src'}\n\
+                 OTHER = {'other': 'bad'}\n\
+                 setup(name='x', package_dir=FOLDERS, extras={'extra': 'val'})\n"
+            ),
+            vec![
+                ("tools".to_owned(), "source".to_owned()),
+                (String::new(), "src".to_owned()),
+            ]
+        );
+        // Dict literal passed via kwargs dict.
+        assert_eq!(
+            parse(
+                "kwargs = {'package_dir': {'tools': 'source'}, 'other': {'bad': 'dir'}}\nsetup(**kwargs)\n"
+            ),
+            vec![("tools".to_owned(), "source".to_owned())]
+        );
     }
 
     #[test]

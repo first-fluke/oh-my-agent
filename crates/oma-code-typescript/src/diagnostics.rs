@@ -362,9 +362,15 @@ impl<'q> Check<'q> {
 
 /// Does this say that a file is not one of the project, only because the compiler was not told of it?
 fn is_listed(configs: &Configs, config: Option<&str>, finding: &Finding) -> bool {
-    let file = finding.message.text.split('\'').nth(1);
+    let file = unlisted_file(&finding.message.text);
     let has = |config| file.is_some_and(|file| configs.contains(config, file));
     config.is_some_and(has)
+}
+
+fn unlisted_file(message: &str) -> Option<&str> {
+    let rest = message.strip_prefix("File '")?;
+    let (file, _) = rest.rsplit_once("' is not listed")?;
+    Some(file)
 }
 
 /// Of what the whole project says about some files, only that counts which `is_out` means. `is_part`: the project

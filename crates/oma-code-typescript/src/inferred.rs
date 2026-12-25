@@ -427,14 +427,79 @@ fn spreads(object: Node) -> usize {
 /// Is it the key of this entry, or one of an object beside its own one? In `make(() => is_full ? { total: 1 } :
 /// { total: 2 })` the type can be made from both, but none of them says what the other one means.
 pub fn is_beside(file: &File, entry: Node, declared: &Handle) -> bool {
+    if declared.file() != file.key {
+        return false;
+    }
     if *declared == Handle::new(file, entry) {
         return true;
     }
     let key = file.tree.node(declared.index());
-    if declared.file() != file.key || key.parent().kind() != Kind::OBJECT_LITERAL_EXPRESSION {
+    if key.parent().kind() != Kind::OBJECT_LITERAL_EXPRESSION {
         return false;
     }
     let is_around = |outer: &Node| entry.parent().above().any(|above| above == *outer);
     let mut between = key.above().take_while(|outer| !is_around(outer));
     between.all(|outer| !NAMED.contains(&outer.kind()))
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+    use crate::pinned::ENCODING;
+    use crate::tree::Tree;
+
+    fn synthetic_tree(nodes: &[(Kind, u32, u32)]) -> Tree {
+        let mut bytes = vec![0u8; 44];
+        bytes[3] = ENCODING;
+        bytes[40..44].copy_from_slice(&44u32.to_le_bytes());
+        // Node 0 is the missing sentinel.
+        bytes.extend_from_slice(&[0u8; 28]);
+        for &(kind, next, parent) in nodes {
+            for word in [kind.0, 0, 0, next, parent, 0, 0] {
+                bytes.extend_from_slice(&word.to_le_bytes());
+            }
+        }
+        Tree::read(bytes).unwrap()
+    }
+
+    #[test]
+    fn is_beside_rejects_handles_from_other_files() {
+        // 1: SOURCE_FILE, 2: OBJECT_LITERAL_EXPRESSION, 3: entry, 4: sibling entry
+        let tree = synthetic_tree(&[
+            (Kind::SOURCE_FILE, 0, 0),
+            (Kind::OBJECT_LITERAL_EXPRESSION, 0, 1),
+            (Kind::PROPERTY_ASSIGNMENT, 4, 2),
+            (Kind::PROPERTY_ASSIGNMENT, 0, 2),
+        ]);
+        let file = File::of("/shop/a.ts", tree);
+        let entry = file.tree.node(3);
+        let sibling = Handle::new(&file, file.tree.node(4));
+        let same = Handle::new(&file, entry);
+        let other_same_index: Handle = serde_json::from_value(json!(format!(
+            "3.{}.{}",
+            Kind::PROPERTY_ASSIGNMENT.0,
+            "/shop/b.ts"
+        )))
+        .unwrap();
+        let other_sibling_index: Handle = serde_json::from_value(json!(format!(
+            "4.{}.{}",
+            Kind::PROPERTY_ASSIGNMENT.0,
+            "/shop/b.ts"
+        )))
+        .unwrap();
+        let other_oob_index: Handle = serde_json::from_value(json!(format!(
+            "{}.{}.{}",
+            u32::MAX,
+            Kind::PROPERTY_ASSIGNMENT.0,
+            "/shop/b.ts"
+        )))
+        .unwrap();
+        assert!(is_beside(&file, entry, &same));
+        assert!(is_beside(&file, entry, &sibling));
+        assert!(!is_beside(&file, entry, &other_same_index));
+        assert!(!is_beside(&file, entry, &other_sibling_index));
+        assert!(!is_beside(&file, entry, &other_oob_index));
+    }
 }
