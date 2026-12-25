@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 use std::{env, fs, thread};
 
-use oma_code_core::{Context, Protocol, Reason, Refusal, Server, Severity};
+use oma_code_core::{Context, Notice, Protocol, Reason, Refusal, Server, Severity};
 use rustc_hash::FxHashMap;
 use serde::de::{Deserialize, Deserializer, IgnoredAny};
 use serde_json::{Map, Value, json};
@@ -57,9 +57,22 @@ struct Failure {
     message: String,
 }
 
+/// What the server says when it begins to work, and when it has nothing left to do.
+#[derive(serde::Deserialize)]
+struct Status {
+    analysis: Option<Work>,
+}
+
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Work {
+    is_analyzing: bool,
+}
+
 pub struct Analyzer {
     server: Server,
     failures: Vec<String>,
+    is_busy: bool,
 }
 
 impl Analyzer {
@@ -78,6 +91,7 @@ impl Analyzer {
         Ok(Analyzer {
             server,
             failures: Vec::new(),
+            is_busy: false,
         })
     }
 
@@ -132,6 +146,35 @@ impl Analyzer {
         said.collect()
     }
 
+    /// What is wrong in the files of a folder, by their paths. The folder is the only root afterwards.
+    ///
+    /// For many files this is much quicker than [`Self::check`]: there the server works on each file anew, and here it
+    /// takes from its cache what it has found before. It says nothing about files that the options leave out, and
+    /// nothing about one at which it failed.
+    ///
+    /// # Errors
+    /// The server is gone, or it cannot work with the settings.
+    pub fn check_folder(
+        &mut self,
+        folder: &str,
+    ) -> Result<FxHashMap<String, Vec<Finding>>, Refusal> {
+        let status = json!({ "subscriptions": ["STATUS"] });
+        self.tell("server.setSubscriptions", &status)?;
+        // It does not say again what is wrong in a root that it has already.
+        self.set_roots(&[])?;
+        // Until here it has spoken about others.
+        self.published();
+        self.set_roots(&[folder])?;
+        // It can answer before it says that it has begun.
+        self.is_free()?;
+        let mut said = self.published();
+        while self.is_busy {
+            let notice = self.server.notice()?;
+            self.hear(&notice, &mut said);
+        }
+        Ok(said)
+    }
+
     /// What is wrong in files in YAML, given by their paths and texts. They are the roots afterwards.
     ///
     /// # Errors
@@ -175,23 +218,35 @@ impl Analyzer {
     /// What the server has said about files without being asked, by their paths.
     fn published(&mut self) -> FxHashMap<String, Vec<Finding>> {
         let mut files = FxHashMap::default();
-        for notice in self.server.notices() {
-            match notice.method.as_str() {
-                "analysis.errors" => match notice.read::<Published>() {
-                    Ok(about) => {
-                        files.insert(paths::from_system(&about.file), about.errors);
-                    }
-                    Err(why) => self.failures.push(why),
-                },
-                "server.error" => {
-                    let failure = notice.read::<Failure>();
-                    let failure = failure.map_or_else(|why| why, |failure| failure.message);
-                    self.failures.push(failure);
-                }
-                _ => {}
-            }
+        for notice in self.server.notices().collect::<Vec<_>>() {
+            self.hear(&notice, &mut files);
         }
         files
+    }
+
+    fn hear(&mut self, notice: &Notice, files: &mut FxHashMap<String, Vec<Finding>>) {
+        match notice.method.as_str() {
+            "analysis.errors" => match notice.read::<Published>() {
+                Ok(about) => {
+                    files.insert(paths::from_system(&about.file), about.errors);
+                }
+                Err(why) => self.failures.push(why),
+            },
+            "server.status" => match notice.read::<Status>() {
+                Ok(status) => {
+                    self.is_busy = status
+                        .analysis
+                        .map_or(self.is_busy, |work| work.is_analyzing);
+                }
+                Err(why) => self.failures.push(why),
+            },
+            "server.error" => {
+                let failure = notice.read::<Failure>();
+                let failure = failure.map_or_else(|why| why, |failure| failure.message);
+                self.failures.push(failure);
+            }
+            _ => {}
+        }
     }
 
     /// What failed in the server since the last time. It goes on then, and can leave something out.

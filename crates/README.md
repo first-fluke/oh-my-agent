@@ -7,7 +7,8 @@ daemon, no index, no cache on disk and no file watcher. Only the analysis server
 its own in `~/.dartServer`, as it does for every editor, and the files with the types of Python that an answer names
 stay in the temporary folder.
 
-OMA fetches it at install and update, and coding agents ask it over MCP: see
+OMA fetches it at install and update. Coding agents ask it over MCP. OMA itself asks it which errors an edit has
+brought, and `oma code check` asks it what is wrong in a Dart package: see
 [Capability providers](../docs/capability-providers.md#oma-code).
 
 | Crate | Content |
