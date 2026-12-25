@@ -552,6 +552,36 @@ mod tests {
         assert_eq!(found, ["~__init__.py:2:5", "shop/__init__.py:1:1"]);
     }
 
+    /// In its strict mode setuptools installs a folder with links to the files of a package. Who gets there means the
+    /// file behind the link.
+    #[test]
+    fn a_package_that_is_a_folder_of_links() {
+        let project = Project::new(&[
+            (
+                "pyproject.toml",
+                "[tool.setuptools]\npackage-dir = {shop = 'source'}\n",
+            ),
+            ("source/cart.py", "def total(): ...\n"),
+            ("build/__editable__.shop-1.0/shop/__init__.py", ""),
+            ("app.py", "from shop.cart import total\n"),
+        ]);
+        let root = project.root().path();
+        let links = root.join("build/__editable__.shop-1.0");
+        let link = links.join("shop/cart.py");
+        environment(&project, ".venv", "shop.pth", &links.display().to_string());
+        // Where Windows allows no links the file has two names, and nothing leads from one to the other.
+        std::fs::hard_link(root.join("source/cart.py"), &link).unwrap();
+        let places = [("app.py", "|total")];
+        let (_, open) = declared(&project, &places);
+        assert_eq!(open.len(), 1);
+        #[cfg(unix)]
+        {
+            std::fs::remove_file(&link).unwrap();
+            std::os::unix::fs::symlink(root.join("source/cart.py"), link).unwrap();
+            assert_eq!(all_known(&project, &places), ["source/cart.py:1:5"]);
+        }
+    }
+
     /// Nobody knows where Python lies, and `ty` finds another `json` when it looks for the source.
     #[test]
     fn a_module_with_a_name_from_python() {

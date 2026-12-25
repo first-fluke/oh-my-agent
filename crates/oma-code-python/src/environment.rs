@@ -206,10 +206,13 @@ enum Link {
 
 impl Link {
     fn by_name(name: &str) -> Option<Self> {
+        let is_hook = ["__editable__", "_editable_impl_"]
+            .iter()
+            .any(|start| name.starts_with(start) && name.ends_with(".py"));
         if name.ends_with(".pth") {
             Some(Self::Path)
         } else {
-            (name.starts_with("__editable__") && name.ends_with(".py")).then_some(Self::Hook)
+            is_hook.then_some(Self::Hook)
         }
     }
 }
@@ -231,6 +234,7 @@ impl Links {
                 // What lies in the environment came from elsewhere, also as a link.
                 if let Ok(folder) = real(&site.join(folder))
                     && folder.is_dir()
+                    && !is_among_links(&folder)
                     && !environment.is_some_and(|inside| folder.starts_with(inside))
                     && !known.contains(&folder)
                 {
@@ -252,29 +256,45 @@ fn linked(text: &str) -> Vec<PathBuf> {
 }
 
 /// The hook of setuptools has two tables: the folder of each package behind its name, and the same for each folder in
-/// them without an `__init__.py`. A module is searched from as many folders above as its name has parts. Where the folder is
-/// called otherwise, no search comes to it.
+/// them without an `__init__.py`. That of the package `editables` has the file of each package or module behind its name.
+/// A module is searched from as many folders above as its name has parts. Where the folder is called otherwise, no search
+/// comes to it.
 fn hooked(text: &str) -> Vec<PathBuf> {
     let tokens = Tokens::of(text);
     let texts = (0..tokens.len()).filter(|token| tokens.kind(*token) == Some(Kind::Text));
     let mut module = PathBuf::new();
     let folders = texts.filter_map(|token| {
-        let written = &text[tokens.content(token)];
-        if tokens.is(token + 1, ":") {
+        let written = text[tokens.content(token)].replace("\\\\", "\\");
+        let place = Path::new(&written);
+        if !place.is_absolute() {
             module = written.split('.').collect();
             return None;
         }
-        let written = written.replace("\\\\", "\\");
-        let package = Path::new(&written);
-        let is_found = package.is_absolute() && package.ends_with(&module);
-        let folder = is_found.then(|| package.ancestors().nth(module.iter().count()))??;
+        let file = written.strip_suffix(".py").map(Path::new);
+        let place = match file {
+            Some(file) if file.ends_with("__init__") => file.parent()?,
+            Some(file) => file,
+            None => place,
+        };
+        let is_found = place.ends_with(&module);
+        let folder = is_found.then(|| place.ancestors().nth(module.iter().count()))??;
         Some(folder.to_path_buf())
     });
     folders.collect()
 }
 
+/// Does this lie in the folder where setuptools makes a link to each file of a package? It does so in its strict mode.
+pub fn is_among_links(path: &Path) -> bool {
+    let mut parts = path.components();
+    parts.any(|part| {
+        part.as_os_str()
+            .to_string_lossy()
+            .starts_with("__editable__.")
+    })
+}
+
 /// The path without links, in the form in which programs on Windows understand it.
-fn real(path: &Path) -> io::Result<PathBuf> {
+pub fn real(path: &Path) -> io::Result<PathBuf> {
     let real = path.canonicalize()?;
     let plain = real.to_str().and_then(|text| text.strip_prefix(r"\\?\"));
     Ok(match plain {
@@ -867,6 +887,53 @@ mod tests {
         let installed = modules.installed.unwrap();
         assert!(installed.is_virtual);
         assert_eq!(shown(&project, &installed.linked), ["packages/a/src"]);
+    }
+
+    /// hatchling and pdm-backend can use a hook of the package `editables`. It names the files.
+    #[test]
+    fn packages_that_editables_links() {
+        let project = Project::new(&[
+            ("packages/a/src/a/__init__.py", ""),
+            ("packages/b/b.py", ""),
+            ("packages/c/source/__init__.py", ""),
+            ("main.py", ""),
+        ]);
+        let place = |path: &str| project.root().path().join(path).display().to_string();
+        let hook = format!(
+            "from editables.redirector import RedirectingFinder as F\nF.install()\n\
+             F.map_module('a', {:?})\nF.map_module('b', {:?})\nF.map_module('c', {:?})",
+            place("packages/a/src/a/__init__.py"),
+            place("packages/b/b.py"),
+            place("packages/c/source/__init__.py"),
+        );
+        environment(&project, ".venv", "_editable_impl_a.py", &hook);
+        let context = project.context();
+        let files = Files::new(&context);
+        let environments = Environments::with(&files, nothing);
+        let modules = modules(&files, &environments, &["main.py"]);
+        assert_eq!(
+            shown(&project, &modules.own),
+            ["packages/a/src", "packages/b"]
+        );
+    }
+
+    /// In its strict mode setuptools makes a folder with links to all files of a package. That is no place of its own.
+    #[test]
+    fn packages_that_are_a_folder_of_links() {
+        let project = Project::new(&[
+            ("shop/pyproject.toml", "[project]\n"),
+            ("shop/src/shop/cart.py", ""),
+            ("shop/build/__editable__.shop-1.0/shop/cart.py", ""),
+            ("main.py", ""),
+        ]);
+        let tree = "shop/build/__editable__.shop-1.0";
+        let tree = project.root().path().join(tree).display().to_string();
+        environment(&project, ".venv", "__editable__.shop-1.0.pth", &tree);
+        let context = project.context();
+        let files = Files::new(&context);
+        let environments = Environments::with(&files, nothing);
+        let modules = modules(&files, &environments, &["main.py"]);
+        assert_eq!(shown(&project, &modules.own), ["shop/src"]);
     }
 
     #[test]

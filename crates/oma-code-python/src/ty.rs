@@ -19,6 +19,7 @@ use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
+use crate::environment::{is_among_links, real};
 use crate::setup::{Setup, Temporary, unwritable, written};
 use crate::tokens::in_name;
 use crate::typeshed;
@@ -648,6 +649,9 @@ impl<'c> Ty<'c> {
         });
         match named {
             // No name is empty, so this means the file as a module.
+            Named::Inside(path) if is_among_links(Path::new(path.as_str())) => {
+                Err(format!("nobody knows which file {path} stands for"))
+            }
             Named::Inside(path) if at == place.range.end => Ok(Target::Module(path.clone())),
             Named::Inside(path) => {
                 let path = path.clone();
@@ -682,7 +686,10 @@ impl<'c> Ty<'c> {
 
 /// The file that an address of `ty` means.
 fn named_by(context: &Context, uri: &str) -> Named {
-    let file = uri::to_path(uri).unwrap_or_else(|| uri.into());
+    let mut file = uri::to_path(uri).unwrap_or_else(|| uri.into());
+    if is_among_links(&file) {
+        file = real(&file).unwrap_or(file);
+    }
     match in_project(context, &file) {
         Some(path) => Named::Inside(path),
         None => Named::Outside(file),

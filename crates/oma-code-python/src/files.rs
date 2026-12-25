@@ -526,12 +526,13 @@ impl<'c> Files<'c> {
         let named = named.map_or(&[][..], |(parts, _)| parts);
         let parts = import.module.iter().chain(named);
         let parts: Vec<_> = parts.map(|part| tokens.text(*part)).collect();
-        let Some(first) = parts.first() else {
-            return Ok(false);
-        };
         let tree = self.tree()?;
-        let is_here = tree.has(&parts) || tree.has_end_of(&parts);
-        Ok(!is_here && !self.own_names()?.contains(&first.to_lowercase()))
+        if parts.is_empty() || tree.has(&parts) || tree.has_end_of(&parts) {
+            return Ok(false);
+        }
+        let own = self.own_names()?;
+        let mut packages = (1..=parts.len()).map(|end| parts[..end].join(".").to_lowercase());
+        Ok(!packages.any(|package| own.contains(&package)))
     }
 
     /// The names of the packages that are made here. Their folders can be called otherwise, as with
@@ -548,17 +549,51 @@ impl<'c> Files<'c> {
             };
             for line in text.as_str().lines() {
                 let key = line.split('=').next().unwrap_or_default().trim();
-                if matches!(key, "name" | "package-dir" | "package_dir") {
+                if key == "name" {
                     let words = line.split(|c| !in_name(c) && !matches!(c, '-' | '.'));
                     names.extend(words.map(|word| word.replace(['-', '.'], "_").to_lowercase()));
                 }
             }
+            let renamed = self.renamed(path, text.as_str()).into_iter();
+            names.extend(renamed.map(|name| name.to_lowercase()));
         }
         if tree.modules.get("") == Some(&Module::Package) {
             let folder = self.context.root().path().file_name();
             names.extend(folder.map(|name| name.to_string_lossy().to_lowercase()));
         }
         Ok(self.own_names.get_or_init(|| names))
+    }
+
+    /// The packages that setuptools finds in a folder with another name.
+    fn renamed(&self, settings: &ProjectPath, text: &str) -> Vec<String> {
+        if settings.name() == "pyproject.toml" {
+            let table = self.table(settings);
+            let folders = table.as_ref().and_then(|table| {
+                let settings = table.get("tool")?.get("setuptools")?;
+                settings.get("package-dir")?.as_table()
+            });
+            return folders.map_or(vec![], |folders| folders.keys().cloned().collect());
+        }
+        let mut names = Vec::new();
+        for (at, key) in text.match_indices("package_dir") {
+            let value = text[at + key.len()..].trim_start_matches([' ', '"', '\'', '=', ':']);
+            let end = if settings.name() == "setup.cfg" {
+                // It goes on as long as its lines start further right.
+                let mut lines = value.match_indices('\n');
+                let next = lines.find(|(at, _)| !value[at + 1..].starts_with([' ', '\t']));
+                next.map_or(value.len(), |(at, _)| at)
+            } else if value.starts_with('{') {
+                value.find('}').unwrap_or_default()
+            } else {
+                continue;
+            };
+            let folders = value[..end].split([',', '\n']);
+            names.extend(folders.filter_map(|folder| {
+                let (name, _) = folder.split_once([':', '='])?;
+                Some(name.replace(|c| !in_name(c) && c != '.', ""))
+            }));
+        }
+        names
     }
 
     pub fn tree(&self) -> Result<&Tree, Refusal> {
@@ -671,6 +706,55 @@ mod tests {
         let folder = context.root().path().file_name().unwrap().to_owned();
         let folder = folder.to_string_lossy().to_lowercase();
         assert!(Files::new(&context).own_names().unwrap().contains(&folder));
+    }
+
+    /// setuptools takes the names and folders of packages from three files, and each has several forms for that.
+    #[test]
+    fn packages_whose_folder_is_called_otherwise() {
+        for (file, text) in [
+            (
+                "pyproject.toml",
+                "[tool.setuptools]\npackage-dir = {tools = 'source', 'company.shop' = 'shop'}\n",
+            ),
+            (
+                "pyproject.toml",
+                "[tool.setuptools.package-dir]\ntools = 'source'\n'company.shop' = 'shop'\n",
+            ),
+            (
+                "setup.cfg",
+                "[options]\npackage_dir =\n    tools = source\n    company.shop = shop\n\nother = 1\n",
+            ),
+            (
+                "setup.cfg",
+                "[options]\npackage_dir = tools=source, company.shop=shop\r\nother = 1\r\n",
+            ),
+            (
+                "setup.py",
+                "setup(name='x', package_dir={'tools': 'source', 'company.shop': 'shop'}, other=1)\n",
+            ),
+            (
+                "setup.py",
+                "package_dir = {\n    \"tools\": \"source\",\n    \"company.shop\": \"shop\",\n}\n\
+                 setup(package_dir=package_dir, other={'other': 1})\n",
+            ),
+        ] {
+            let project = Project::new(&[(file, text), ("source/__init__.py", "")]);
+            let context = project.context();
+            let files = Files::new(&context);
+            for (line, is_foreign) in [
+                ("from tools.cart import Cart", false),
+                ("from company.shop.cart import Cart", false),
+                ("from company import shop as Cart", false),
+                // Others can have this name in front as well.
+                ("from company.far import Cart", true),
+                ("from other import Cart", true),
+            ] {
+                let tokens = Tokens::of(line);
+                let token = tokens.at(line.rfind("Cart").unwrap()).unwrap();
+                let found = files.is_foreign(&tokens, token);
+                assert_eq!(found, Ok(is_foreign), "{line} {text}");
+            }
+        }
     }
 
     #[test]
