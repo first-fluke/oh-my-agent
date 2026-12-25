@@ -167,6 +167,7 @@ vi.mock("../../io/git-recommended.js", () => ({
 
 // ---- import module under test AFTER mocks ----
 import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import {
   _resetInstallContext,
   setInstallContext,
@@ -915,7 +916,8 @@ describe("install-root resolution (#658)", () => {
   });
 
   it("resolves install-scoped paths under the global root", async () => {
-    await reportWithContext("/fake/home", "global");
+    const globalRoot = resolve("/fake/home");
+    await reportWithContext(globalRoot, "global");
 
     // The install-owned trees (skills / state / eval) must be probed under the
     // global root. Excluded on purpose: `_version.json`, because the
@@ -931,8 +933,9 @@ describe("install-root resolution (#658)", () => {
           ),
       );
     expect(installProbes.length).toBeGreaterThan(0);
+    const expectedPrefix = `${slash(globalRoot)}/`;
     for (const probe of installProbes) {
-      expect(probe.startsWith("/fake/home/")).toBe(true);
+      expect(probe.startsWith(expectedPrefix), probe).toBe(true);
     }
   });
 });

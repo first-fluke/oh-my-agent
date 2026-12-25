@@ -58,7 +58,9 @@ export function findOldEntries(installRoot: string): HostEntry[] {
   const managed = readManagedSkills(root);
   const originals = join(root, INSTALLED_SKILLS_DIR);
   const shared = sharedSkillsDir(root);
-  const hasNativeWorkflows = getNativeWorkflowNames(root).length > 0;
+  let nativeWorkflows: boolean | undefined;
+  const hasNativeWorkflows = (): boolean =>
+    (nativeWorkflows ??= getNativeWorkflowNames(root).length > 0);
 
   const entries = new Map<string, HostEntry>();
   for (const folders of hostLayouts(root))
@@ -76,7 +78,7 @@ export function findOldEntries(installRoot: string): HostEntry[] {
     if (!live) {
       return (
         existsSync(join(root, ...target.split("/").slice(0, 2))) ||
-        (target.startsWith(".agents/workflows/") && hasNativeWorkflows)
+        (target.startsWith(".agents/workflows/") && hasNativeWorkflows())
       );
     }
     if (!folder.retired) return false;
