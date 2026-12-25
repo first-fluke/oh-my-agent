@@ -235,6 +235,7 @@ const TYPE_FLAGS = [
   "Null",
   "String",
   "Number",
+  "Boolean",
   "ESSymbol",
   "Never",
   "TypeParameter",

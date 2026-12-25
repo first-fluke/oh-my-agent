@@ -450,6 +450,9 @@ fn calls_that_stand_alone() {
         ("request.after(cart);", true),
         // What else the function is given does not matter.
         ("kit(cart, order);", true),
+        // A function of the cart that says nothing about it, and one that only says something about what has it.
+        ("cart.show();", false),
+        ("holder.check(cart);", false),
     ];
     let bodies = calls.map(|(call, _)| {
         format!("export function _(cart: Cart) {{ {call} return cart.total; }}\n")
@@ -457,9 +460,11 @@ fn calls_that_stand_alone() {
     let app = format!(
         "import type {{ Cart }} from \"./cart\";\n\
          import {{ order }} from \"./order\";\n\
-         import {{ type Check, kit, type Request }} from \"kit\";\n\
+         import {{ type Check, type Full, kit, type Request }} from \"kit\";\n\
          declare global {{ interface ImageData {{ own: number; }} }}\n\
          interface Blob {{ own: number; }}\n\
+         interface Holder {{ check(one: Cart): asserts this is Full; }}\n\
+         declare const holder: Holder;\n\
          declare const checks: {{ ok: Check }};\n\
          declare const all: Check[];\n\
          declare const shop: any;\n\
@@ -494,8 +499,15 @@ fn calls_that_stand_alone() {
     let folder = Folder::new(&[
         ("package.json", r#"{"dependencies": {"kit": "1"}}"#),
         ("tsconfig.json", r#"{"compilerOptions": {"allowJs": true}}"#),
-        ("cart.ts", "export interface Cart { total: number; }\n"),
-        ("order.ts", "export const order = { price: 1 };\n"),
+        (
+            "cart.ts",
+            "import type { Order } from \"./order\";\n\
+             export interface Cart { total: number; show(by: Order): void; show(): void; }\n",
+        ),
+        (
+            "order.ts",
+            "export interface Order { price: number; }\nexport const order: Order = { price: 1 };\n",
+        ),
         ("app.ts", &app),
         ("old.js", &old),
     ]);

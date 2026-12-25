@@ -3,6 +3,7 @@
 use std::collections::HashSet;
 use std::rc::Rc;
 
+use super::found::finds;
 use super::{FUNCTIONS, plain};
 use crate::class::is_class;
 use crate::pinned::{Kind, Part, types};
@@ -10,7 +11,7 @@ use crate::program::{Checker, File, Handle, Reply, Type};
 use crate::tree::Node;
 use crate::walk::Choice;
 use crate::walk::compare::is_known;
-use crate::walk::guards::{By, WHOLE, is_constructor};
+use crate::walk::guards::By;
 
 /// A function, or a class: `new Cart(…)` is a cart, whichever constructor makes it.
 pub struct Form {
@@ -128,15 +129,17 @@ impl Form {
 
     /// It can say something about what it is given, like `node is Text`, or about what has it, like `this is Text`.
     /// When nobody has written that, the compiler finds out only the first.
-    fn can_test(&self, by: By) -> bool {
+    fn can_test(&self, by: By, checker: Checker) -> Reply<bool> {
         let result = self.result();
         let is_about_itself = result.child(Part::ParameterName).kind() == Kind::THIS_TYPE;
-        match by {
-            By::Given if result.is_missing() => !findings(self.node()).is_empty(),
+        Ok(match by {
+            By::Given if result.is_missing() => {
+                !finds(checker, &self.file, self.node())?.is_empty()
+            }
             By::Given => result.kind() == Kind::TYPE_PREDICATE && !is_about_itself,
             By::Itself => is_about_itself,
             By::End => false,
-        }
+        })
     }
 }
 
@@ -203,8 +206,18 @@ impl Forms {
         depths.max().unwrap_or(0)
     }
 
-    pub fn can_test(&self, by: By) -> bool {
-        self.has_more || self.all.iter().any(|form| form.can_test(by))
+    /// Has somebody written what comes back from each of them?
+    pub fn are_written(&self) -> bool {
+        let mut all = self.all.iter();
+        !self.has_more && all.all(|form| !form.result().is_missing())
+    }
+
+    pub fn can_test(&self, by: By, checker: Checker) -> Reply<bool> {
+        // All of them are asked at once.
+        let all = self.all.iter().map(|form| form.can_test(by, checker));
+        let all: Vec<_> = all.collect();
+        let all: Reply<Vec<_>> = all.into_iter().collect();
+        Ok(self.has_more || all?.contains(&true))
     }
 
     /// Can something more say that such a call never comes back? `halt(): Ends` can do it as long as nobody knows this
@@ -386,35 +399,6 @@ pub fn returned(block: Node) -> Vec<Node> {
         false
     });
     values
-}
-
-/// `(node) => node instanceof Text`: the compiler finds out by itself what a function with a single result says
-/// about what it is given. These are the tests in it.
-pub fn findings(function: Node) -> Vec<Node> {
-    let body = function.child(Part::Body);
-    let results = match body.kind() {
-        Kind::BLOCK => returned(body),
-        _ => vec![body],
-    };
-    let mut parts = function.children();
-    let is_open = parts.any(|part| part.kind() == Kind::PARAMETER);
-    let mut tests = Vec::new();
-    if let ([result], true) = (&results[..], is_open) {
-        result.visit(|node| {
-            let operator = node.child(Part::OperatorToken).kind();
-            let mut sides = [Part::Left, Part::Right]
-                .map(|side| node.child(side))
-                .into_iter();
-            let is_test = node.kind() == Kind::CALL_EXPRESSION
-                || operator == Kind::INSTANCE_OF_KEYWORD
-                || sides.any(is_constructor);
-            if is_test {
-                tests.push(node);
-            }
-            !is_test && WHOLE.contains(&node.kind())
-        });
-    }
-    tests
 }
 
 #[cfg(test)]

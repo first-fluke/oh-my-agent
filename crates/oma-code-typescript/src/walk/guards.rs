@@ -33,6 +33,21 @@ pub struct Guards {
     groups: HashMap<String, Vec<usize>>,
     /// Values, by the way to what they are assigned to.
     assigned: HashMap<String, Vec<u32>>,
+    /// For each test that a variable holds, as in `const is = isText(node)`, the conditions that depend on it.
+    held: HashMap<u32, Vec<u32>>,
+    /// By the number of the function.
+    finds: HashMap<u32, Vec<Finds>>,
+}
+
+/// What a function finds out about something that it is given, as in `(node) => node instanceof Text`. When nobody
+/// has written that, the compiler reads it from the result.
+#[derive(Debug)]
+pub struct Finds {
+    /// The number of the parameter.
+    pub parameter: u32,
+    pub test: Test,
+    /// It only says which part of a union that is.
+    pub is_pick: bool,
 }
 
 /// What a test says about a value.
@@ -70,8 +85,6 @@ pub struct Test {
     pub by: By,
     /// The number of the node of the test. For `for (cart of carts)` it is that of the carts.
     pub node: u32,
-    /// The conditions that depend on it besides itself: each `is` behind `const is = isText(node)`.
-    uses: Vec<u32>,
     /// Where that stands. It says nothing about what is inside of it.
     place: Range<u32>,
     /// The function around it. No other one knows what it says.
@@ -100,11 +113,18 @@ impl Test {
             root: root(tested).index(),
             by: By::Given,
             node: by.index(),
-            uses: Vec::new(),
             place: place.begin()..place.end(),
             inside,
             around,
         })
+    }
+
+    /// The value that is reached in this way, where the test has it: `shop.cart` in `shop.cart.kind === "full"`.
+    pub fn value<'t>(&self, tree: &'t Tree, value: &str) -> Node<'t> {
+        let root = tree.node(self.root);
+        let mut all = std::iter::once(root).chain(root.above());
+        let found = all.find(|one| way(*one).is_some_and(|way| way == value));
+        found.unwrap_or(root)
     }
 
     /// What is left of the way to a value behind that which is tested. Nothing when this is about another value.
@@ -145,7 +165,7 @@ impl Guards {
                 Kind::IDENTIFIER
                 | Kind::PROPERTY_ACCESS_EXPRESSION
                 | Kind::ELEMENT_ACCESS_EXPRESSION => {
-                    let is_condition = is_condition(node);
+                    let is_condition = is_condition(node) || is_result(node);
                     if is_condition || is_optional(node) {
                         // `if (cart.error)`, `cart.items ?? cart.total`
                         tests.push((node, node, Says::Whole));
@@ -192,7 +212,8 @@ impl Guards {
                 Kind::CALL_EXPRESSION => {
                     let function = called(node);
                     let of = function.child(Part::Expression);
-                    let (is_condition, is_statement) = (is_condition(node), is_statement(node));
+                    let is_condition = is_condition(node) || is_result(node);
+                    let is_statement = is_statement(node);
                     let given = || node.child(Part::Arguments).children().map(plain);
                     if is_condition || is_statement {
                         tests.extend(given().map(|value| (value, node, Says::Type)));
@@ -247,28 +268,51 @@ impl Guards {
             }
         }
         for (tested, test, says) in tests {
-            // `const is = isText(node)`: it says something where `is` is a condition.
-            let uses = uses(test, &conditions);
-            if !holder(test).is_missing() && uses.is_empty() {
-                continue;
+            if !holder(test).is_missing() {
+                let held = out.held.entry(test.index());
+                held.or_insert_with(|| uses(test, &conditions));
             }
-            let whole = tested.child(Part::Expression);
-            let by = match says {
-                Says::Own => By::Itself,
-                _ => By::Given,
+            let conditions = out.conditions(tree, test);
+            let (by, about) = match says {
+                Says::Own => (By::Itself, tested),
+                Says::Whole => (By::Given, tested.child(Part::Expression)),
+                _ => (By::Given, tested),
             };
             let new = |tested| {
                 Some(Test {
                     by,
-                    uses: uses.clone(),
                     ..Test::new(tested, test, test)?
                 })
             };
-            match says {
-                Says::Type | Says::Own => out.tests.extend(new(tested)),
-                Says::Part => keep(&mut out.picking, new(tested)),
-                Says::Whole if tested.is_word() => keep(&mut out.members, new(tested)),
-                Says::Whole => keep(&mut out.picking, new(whole)),
+            let function = function_around(test);
+            let is_found = |one: &Node| is_result(*one) && function_around(*one) == function;
+            if conditions.iter().any(is_found) {
+                let about = match says {
+                    Says::Whole if tested.is_word() => out.owners(tree, tested),
+                    _ => vec![about],
+                };
+                for about in about {
+                    let Some(parameter) = parameter(function, about) else {
+                        continue;
+                    };
+                    let finds = out.finds.entry(function.index()).or_default();
+                    finds.extend(new(about).map(|test| Finds {
+                        parameter: parameter.index(),
+                        test,
+                        is_pick: matches!(says, Says::Part | Says::Whole),
+                    }));
+                }
+            }
+            // Behind `return isText(node);` nothing stands for which it counts.
+            let is_followed =
+                |one: &Node| !is_result(*one) || is_condition(*one) || is_optional(*one);
+            if conditions.iter().any(is_followed) {
+                match says {
+                    Says::Type | Says::Own => out.tests.extend(new(about)),
+                    Says::Part => keep(&mut out.picking, new(about)),
+                    Says::Whole if tested.is_word() => keep(&mut out.members, new(tested)),
+                    Says::Whole => keep(&mut out.picking, new(about)),
+                }
             }
         }
         // `cart = next(cart)` in a loop also says something about the second cart.
@@ -291,6 +335,19 @@ impl Guards {
             }
             self.together.push(all);
         }
+    }
+
+    /// What this name is a member of: the cart behind `const { kind } = cart` and `const kind = cart.kind`.
+    fn owners<'t>(&self, tree: &'t Tree, name: Node) -> Vec<Node<'t>> {
+        let groups = self.groups.get(&*name.text()).into_iter().flatten();
+        let all = groups.flat_map(|group| &self.together[*group]);
+        let owners = all.filter_map(|(way, root)| {
+            let root = tree.node(*root);
+            // Not `total` in `const { kind, total } = cart`, and nothing for `cart.held.kind`.
+            let is_name = root.parent().child(Part::Name) == root;
+            (!is_name && root.text() == *way).then_some(root)
+        });
+        owners.collect()
     }
 
     fn assign(&mut self, target: Node, value: Node) {
@@ -340,13 +397,19 @@ impl Guards {
         own.chain(others).filter(move |test| test.holds_at(at))
     }
 
+    /// Does something in front of this test say of which type a value is? `isCase(cart) && cart.kind === "full"`
+    pub fn is_told(&self, tree: &Tree, test: &Test, value: &str) -> bool {
+        let at = tree.node(test.node).begin();
+        self.about(value, at).next().is_some()
+    }
+
     /// The calls that stand alone in the branches around a test: `if (isText(node)) { … } else { stop(); }`. `at`: the
     /// place behind it for which that matters. `declared`: the variable at the beginning of what is tested.
     pub fn ends<'t>(&self, test: &Test, tree: &'t Tree, at: u32, declared: Node) -> Vec<Node<'t>> {
         let has = |outer: &Node| (outer.begin()..outer.end()).contains(&at);
         let mut found = Vec::new();
-        for test in std::iter::once(&test.node).chain(&test.uses) {
-            let above = tree.node(*test).above();
+        for condition in self.conditions(tree, tree.node(test.node)) {
+            let above = condition.above();
             let above = above.take_while(|outer| !FUNCTIONS.contains(&outer.kind()));
             // A loop that declares the variable has another one each time.
             let comes_back = |outer: &Node| {
@@ -373,6 +436,20 @@ impl Guards {
         found
     }
 
+    /// The conditions that depend on a test: itself, or each `is` behind `const is = isText(node)`.
+    pub fn conditions<'t>(&self, tree: &'t Tree, test: Node<'t>) -> Vec<Node<'t>> {
+        match self.held.get(&test.index()) {
+            Some(uses) => uses.iter().map(|one| tree.node(*one)).collect(),
+            None => vec![test],
+        }
+    }
+
+    /// What a function finds out when it returns what a test says.
+    pub fn finds(&self, function: Node) -> &[Finds] {
+        let finds = self.finds.get(&function.index());
+        finds.map_or(&[], Vec::as_slice)
+    }
+
     /// The nodes of all values that the file assigns to a variable or a field, and of those that it puts into
     /// a list.
     pub fn assigned(&self, way: &str) -> &[u32] {
@@ -394,6 +471,15 @@ fn handed(value: Node) -> Node {
         operator if ASSIGNING.contains(&operator) => handed(value.child(Part::Left)),
         _ => value,
     }
+}
+
+/// Does a value get something here? `cart = load()`, `for (cart of carts)`
+pub fn is_assigning(by: Node) -> bool {
+    let outer = by.parent();
+    let is_loop = [Kind::FOR_OF_STATEMENT, Kind::FOR_IN_STATEMENT].contains(&outer.kind());
+    ASSIGNING.contains(&by.child(Part::OperatorToken).kind())
+        || by.kind() == Kind::VARIABLE_DECLARATION
+        || is_loop && outer.child(Part::Expression) == by
 }
 
 /// What a comparison is about: `cart.kind` in `typeof cart.kind === "string"`.
@@ -473,7 +559,7 @@ const BRANCHING: [Kind; 11] = [
 ];
 
 /// What hands on the meaning of a condition.
-pub const WHOLE: [Kind; 5] = [
+const WHOLE: [Kind; 5] = [
     Kind::BINARY_EXPRESSION,
     Kind::NON_NULL_EXPRESSION,
     Kind::PARENTHESIZED_EXPRESSION,
@@ -486,16 +572,50 @@ pub fn is_constructor(value: Node) -> bool {
     value.child(Part::Name).text() == "constructor"
 }
 
-/// The variable that has what a test says: `const isText = …`.
-fn holder(test: Node) -> Node {
+/// What gets the meaning of a test.
+fn taker(test: Node) -> Node {
     let mut outer = test.parent();
     while WHOLE.contains(&outer.kind()) {
         outer = outer.parent();
     }
-    match outer.kind() {
-        Kind::VARIABLE_DECLARATION => outer,
-        _ => outer.missing(),
+    outer
+}
+
+/// The variable that has what a test says: `const isText = …`.
+fn holder(test: Node) -> Node {
+    let taker = taker(test);
+    match taker.kind() {
+        Kind::VARIABLE_DECLARATION => taker,
+        _ => taker.missing(),
     }
+}
+
+fn function_around(node: Node) -> Node {
+    let mut functions = node
+        .above()
+        .filter(|outer| FUNCTIONS.contains(&outer.kind()));
+    functions.next().unwrap_or(node.missing())
+}
+
+/// `(node) => isText(node)`: is this what a function returns, and nobody has written what that is?
+fn is_result(test: Node) -> bool {
+    let taker = taker(test);
+    let function = match taker.kind() {
+        Kind::RETURN_STATEMENT => function_around(taker),
+        kind if FUNCTIONS.contains(&kind) && taker.child(Part::Body).covers(test) => taker,
+        _ => return false,
+    };
+    function.child(Part::Type).is_missing()
+}
+
+/// The parameter with the name of this value.
+fn parameter<'t>(function: Node<'t>, value: Node<'t>) -> Option<Node<'t>> {
+    let value = plain(value);
+    let mut all = function.children().filter(|one| {
+        let is_one = one.kind() == Kind::PARAMETER && one.child(Part::Name).is_word();
+        is_one && one.child(Part::DotDotDotToken).is_missing()
+    });
+    all.find(|one| value.is_word() && one.child(Part::Name).text() == value.text())
 }
 
 /// The conditions that depend on a test because a variable has what it says. `conditions`: all of a file, by name.
@@ -586,11 +706,8 @@ fn is_statement(call: Node) -> bool {
 
 /// `ok(shape instanceof Derived);`: the call that a test is given to.
 pub fn asserting(test: Node) -> Option<Node> {
-    let mut outer = test.parent();
-    while WHOLE.contains(&outer.kind()) {
-        outer = outer.parent();
-    }
-    (outer.kind() == Kind::CALL_EXPRESSION && is_statement(outer)).then_some(outer)
+    let taker = taker(test);
+    (taker.kind() == Kind::CALL_EXPRESSION && is_statement(taker)).then_some(taker)
 }
 
 /// How a value is reached from a variable: `cart.items.0` for `cart!.items[0]`, `carts.[Kind:Full]` for
@@ -754,6 +871,17 @@ mod tests {
             ("await ok(a); a|.total;", &[]),
             ("if (!isB(a)) { log(); } a|.total;", &["isB(a)"]),
             ("function f() { if (isB(a)) {} } a|.total;", &[]),
+            // Nothing follows behind a result.
+            ("function f() { if (c) { return isB(a); } a|.total; }", &[]),
+            (
+                "function f() { if (c) { const is = isB(a); return is; } a|.total; }",
+                &[],
+            ),
+            (
+                "function f() { return a instanceof B && a|.total; }",
+                &["a instanceof B"],
+            ),
+            ("function f() { return isB(a) ?? a|.total; }", &["isB(a)"]),
             ("if (isB(a)) { run(() => a|.total); }", &["isB(a)"]),
             ("if (isB(a|)) { a.total; }", &[]),
             ("if (B === a|.constructor) { a.total; }", &[]),
@@ -782,6 +910,7 @@ mod tests {
             ("if (a === b) a|.total;", "a === b"),
             ("if ((a = b) === c) a|.total;", "(a = b) === c"),
             ("if ((a = b).c === 1) a|.total;", "(a = b).c === 1"),
+            ("if ((a.b = c) === 1) a|.total;", "(a.b = c) === 1"),
             ("if (\"b\" in a) a|.total;", "\"b\" in a"),
             ("if (a.b) a|.total;", "a.b"),
             ("a.b && a|.total;", "a.b"),
@@ -820,6 +949,61 @@ mod tests {
         }
     }
 
+    /// What only picks a part of a union has a `?` behind it.
+    #[test]
+    fn what_a_function_finds_out() {
+        for (text, wanted) in [
+            ("(a) => isB(a);", &["a isB(a)"][..]),
+            ("(a) => a instanceof B;", &["a a instanceof B"]),
+            ("(a) => !((a).isB()!);", &["a (a).isB()"]),
+            ("(a) => a.b === 1;", &["a a.b === 1?", "a a.b?"]),
+            ("(a) => typeof a.b === c;", &["a typeof a.b === c?"]),
+            ("(a) => \"b\" in a;", &["a \"b\" in a?"]),
+            ("(a) => !a.b;", &["a a.b?"]),
+            (
+                "(a) => { const b = a.c; return b === 1; }",
+                &["a a.c?", "a b === 1?", "a b?"],
+            ),
+            ("(a) => { const { b } = a; return !b; }", &["a b?"]),
+            // This says nothing about the other one.
+            ("(a, b) => b === 1;", &["b b === 1?"]),
+            ("(a) => { const b = a.c.d; return b === 1; }", &[]),
+            ("(a, b) => c && isB(b);", &["b isB(b)"]),
+            ("function f(a) { return isB(a); }", &["a isB(a)"]),
+            ("(a) => { const is = isB(a); return is; }", &["a isB(a)"]),
+            (
+                "(a) => { const is = isB(a), it = is; return !it; }",
+                &["a isB(a)"],
+            ),
+            // Somebody has written what comes back.
+            ("(a): boolean => isB(a);", &[]),
+            // The test is about something else, or not what comes back.
+            ("(a) => isB(b);", &[]),
+            ("(a) => isB(a.b);", &[]),
+            ("(a) => a.b.c;", &[]),
+            ("(...a) => isB(a);", &[]),
+            ("({ a }) => isB(a);", &[]),
+            ("(a) => () => isB(a);", &[]),
+            ("(a) => { const is = isB(a); return () => is; }", &[]),
+            ("(a) => isB(a) ? 1 : 2;", &[]),
+            ("(a) => { if (isB(a)) {} };", &[]),
+        ] {
+            let tree = tree("a.ts", text);
+            let guards = Guards::read(&tree);
+            let source = tree.root().text();
+            let mut below = tree.root().below();
+            let function = below.find(|node| FUNCTIONS.contains(&node.kind())).unwrap();
+            let finds = guards.finds(function).iter().map(|one| {
+                let test = tree.node(one.test.node);
+                let test = source[test.begin() as usize..test.end() as usize].trim();
+                let name = tree.node(one.parameter).child(Part::Name).text();
+                format!("{name} {test}{}", if one.is_pick { "?" } else { "" })
+            });
+            let finds: Vec<_> = finds.collect();
+            assert_eq!(finds, wanted, "{text}");
+        }
+    }
+
     #[test]
     fn calls_that_may_never_come_back() {
         for (text, wanted) in [
@@ -843,6 +1027,10 @@ mod tests {
             ),
             (
                 "switch (c) { case 1: a = b; stop(); case 2: a|.total; }",
+                &["stop()"],
+            ),
+            (
+                "switch (c) { default: a = b; stop(); case 2: a|.total; }",
                 &["stop()"],
             ),
             ("try { a = b; } catch { stop(); } a|.total;", &["stop()"]),

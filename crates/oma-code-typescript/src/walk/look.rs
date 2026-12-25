@@ -4,12 +4,14 @@ mod around;
 mod calculated;
 mod calls;
 mod forms;
+mod found;
 mod joined;
 mod picked;
 
 use calculated::is_calculated;
 pub use forms::called;
-use forms::{findings, returned};
+use forms::returned;
+use found::can_find;
 
 use std::collections::HashSet;
 use std::slice;
@@ -99,6 +101,7 @@ pub fn look(walk: &Walk, checker: Checker, step: &Step) -> Reply<Seen> {
         }
         Step::Inside(_) => look.names(node),
         Step::Test(_, by) => look.test(node, *by)?,
+        Step::Found(_) => look.found(node)?,
         Step::Picked(_) => look.picked(node)?,
         Step::Based(_) => {
             look.choose(Choice::Here);
@@ -886,8 +889,8 @@ impl<'l> Look<'l, '_> {
                 // `function* load()` gives a type of the library, and the small one does not have it.
                 self.seen.lacks.push(Lack::Global("Generator".to_owned()));
             }
-            for test in findings(parent) {
-                self.by(test, By::Given);
+            if !can_find(self.file, parent).is_empty() {
+                self.go(Step::Found, parent);
             }
             if node.kind() == Kind::BLOCK {
                 self.join(node);
