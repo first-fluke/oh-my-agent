@@ -254,8 +254,8 @@ oma video doctor --install-strudel     # Strudel music renderer for --music (ins
 | `--capture` が拒否される（終了コード 4） | ファイルが存在しない、プロジェクトディレクトリの外にある、または `.mp4` / `.mov` / `.webm` / `.mkv` ではありません。録画をプロジェクト内（例: `./captures/demo.mp4`）にコピーします。 |
 | コストの上限で実行が停止する（終了コード 1） | 実行中の推定額が `--max-usd` に達しました。`-y` を付けるか、より大きい `--max-usd` で再実行します。 |
 | `--out path "…" is outside $PWD. Use --allow-external-out to override.`（終了コード 1） | `--output-dir` がプロジェクトの外を指しています。`--allow-external-output` を付けて再実行するか（メッセージには古いフラグ名が表示されます）、プロジェクト内のディレクトリを選びます。 |
-| `oma video doctor` が `oma-image` を不足として表示する | 詳細が `Removed option --format. Use --output.` の場合は、準備状況の確認そのものが失敗しており、ベンダーの状態については何も示していません。`oma image doctor` で直接確認してください。それ以外の場合は準備済みの画像ベンダーがないため、映像はプレースホルダーにフォールバックします。`oma image doctor` を実行し、ベンダーを 1 つ設定してください。 |
-| 初回レンダーが遅い | HyperFrames ブラウザー／MPT のチェックアウトを一度準備しています。以降の実行ではキャッシュを再利用します。 |
+| `oma video doctor` が `oma-image` を不足として表示する | 準備済みの画像ベンダーがないため、映像はプレースホルダーにフォールバックします。`oma image doctor` を実行し、ベンダーを 1 つ設定してください。 |
+| 初回レンダーが遅い | HyperFrames のツールチェーンとブラウザーを一度だけ準備しています。以降の実行ではキャッシュを再利用します。`--compositor mpt` はレンダー中に MoneyPrinterTurbo を取得しません。レンダーは停止し、`oma video doctor --install-mpt` を案内します。 |
 
 <!-- oma-docs:ignore-end -->
 

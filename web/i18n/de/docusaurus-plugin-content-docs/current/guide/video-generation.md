@@ -254,8 +254,8 @@ oma video doctor --install-strudel     # Strudel music renderer for --music (ins
 | `--capture` wird abgelehnt (Exit-Code 4) | Die Datei existiert nicht, liegt außerhalb des Projektverzeichnisses oder ist keine `.mp4` / `.mov` / `.webm` / `.mkv`. Kopieren Sie die Aufnahme ins Projekt, zum Beispiel nach `./captures/demo.mp4`. |
 | Der Lauf stoppt an der Kostenobergrenze (Exit-Code 1) | Die laufende Schätzung hat `--max-usd` erreicht. Führen Sie den Lauf mit `-y` oder einem höheren `--max-usd` erneut aus. |
 | `--out path "…" is outside $PWD. Use --allow-external-out to override.` (Exit-Code 1) | `--output-dir` zeigt außerhalb des Projekts. Führen Sie den Lauf mit `--allow-external-output` erneut aus (die Meldung zeigt noch den alten Flag-Namen), oder wählen Sie ein Verzeichnis innerhalb des Projekts. |
-| `oma video doctor` führt `oma-image` als fehlend auf | Lautet das Detail `Removed option --format. Use --output.`, ist die Bereitschaftsprüfung selbst fehlgeschlagen und sagt nichts über Ihre Vendors aus; prüfen Sie diese direkt mit `oma image doctor`. Andernfalls ist kein Bild-Vendor bereit, sodass das Bildmaterial auf Platzhalter zurückfällt: Führen Sie `oma image doctor` aus und richten Sie einen Vendor ein. |
-| Der erste Lauf rendert langsam | HyperFrames-Browser bzw. MPT-Checkout werden einmal bereitgestellt; spätere Läufe verwenden den Cache erneut. |
+| `oma video doctor` führt `oma-image` als fehlend auf | Kein Bild-Vendor ist bereit, sodass das Bildmaterial auf Platzhalter zurückfällt: Führen Sie `oma image doctor` aus und richten Sie einen Vendor ein. |
+| Der erste Lauf rendert langsam | Die HyperFrames-Toolchain und ihr Browser werden einmal eingerichtet; spätere Läufe verwenden den Cache erneut. `--compositor mpt` lädt MoneyPrinterTurbo nicht während des Renderns: Das Rendern bricht ab und nennt `oma video doctor --install-mpt`. |
 
 <!-- oma-docs:ignore-end -->
 

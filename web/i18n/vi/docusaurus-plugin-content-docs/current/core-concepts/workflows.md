@@ -416,7 +416,7 @@ Skill `security-audit` của Cloudflare là engine tùy chọn, chỉ dùng tạ
 
 **Các bước:**
 1. **Xác định brief và mode:** Chọn `shorts` (9:16), `explainer` (16:9) hoặc `demo` (bản ghi màn hình do người quay, cung cấp qua `--capture`); áp dụng mặc định của mode, có thể ghi đè bằng flag.
-2. **Soạn script:** Tạo scene + narration (dùng LLM khi có key, nếu không thì dùng outline xác định từ brief).
+2. **Soạn script:** Agent viết scene và narration rồi truyền vào bằng `--script <path>`. Không có file này, CLI dựng một outline xác định từ brief. CLI không gọi LLM nào.
 3. **Tổng hợp asset:** Narration qua `oma-voice`, visuals mặc định qua `oma-image`, căn caption không cần key, và với `demo` là bản ghi của người quay đã được nạp vào. Frame `oma-slide` chỉ được dùng cho scene có `visual.ref` trỏ tới một thư mục deck có sẵn; visual stock (Pexels) được dùng với `--visual stock` khi key của nó đã được đặt. `--source web --url` chỉ thêm ngữ cảnh URL; CLI không mở hay ghi hình browser. Mỗi provider đều lùi về một fallback xác định.
 4. **Dựng render-spec:** Ghi `render-spec.json` (ranh giới tính xác định) cùng asset vào run directory.
 5. **Render:** Spawn project HyperFrames được quản lý (hoặc MoneyPrinterTurbo) làm subprocess. Lỗi compositor hoặc toolchain thông thường làm run thất bại; placeholder xác định chỉ có qua đường mock/test tường minh (`OMA_VIDEO_MOCK=1`). Một run `demo` cần `--polish` để đưa capture qua composition `Demo`, nơi thông tin cá nhân được che; không có nó thì MP4 output là capture thô, chưa che.

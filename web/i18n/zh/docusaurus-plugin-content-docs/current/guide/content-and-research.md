@@ -24,6 +24,7 @@ description: 为 PDF、HWP 和 Office 提取、语音、学术与 Web 研究、�
 | 带供应商 logo 的技术栈海报 | `/architecture`（技术栈路线） | Python 3.9+，获取 logo 需要网络 | Mermaid 代码块，另有上游 stack-diagram 技能生成的 `.stack.html` | [图表引擎](./diagram-engine.md#stack-posters-stack-diagram) |
 | 社区市场研究 | `oma-market` 技能、`oma market` | Python 3.12+ | `.agents/results/market/` 下的简报 | [市场研究](./market-research.md) |
 | 汇总智能体对话 | `/recap`、`oma recap` | 无 | CLI 输出回顾 JSON；`/recap` 生成带日期的 Markdown 回顾 | [见下文](#recap-agent-conversations) |
+| 审阅或修改产品文案 | `/unslop` | `oma-unslop` 技能 | 审阅意见或修改后的文案 | [文案审阅](../core-concepts/workflows.md#unslop) |
 | 翻译或审阅本地化文本 | `oma-translation` 技能 | 无 | 目标语言文本或有证据支持的审阅结果 | [见下文](#translate-or-review-localized-content) |
 | 起草或审计学术文本 | `oma-academic-writing` 技能 | 无 | 草稿、修订稿或带 Claim-Evidence Map 的合规报告 | [见下文](#draft-or-audit-academic-writing) |
 

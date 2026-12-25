@@ -149,7 +149,7 @@ O preset free configura a inferência dos agentes. Ele não altera a configuraç
 
 Referências upstream: [configuração do cliente](https://github.com/tashfeenahmed/freellmapi/blob/main/docs/en/clients/01-agent-clients.md), [famílias de API e embeddings](https://github.com/tashfeenahmed/freellmapi/blob/main/docs/en/api/01-rest-api.md).
 
-## Providers de LLM personalizados
+## Providers de LLM personalizados {#custom-llm-providers}
 
 `free` é uma instância de um mecanismo geral: qualquer endpoint compatível com OpenAI ou Anthropic pode ser declarado em `providers:`, e os agentes criados são encaminhados por ele. A chave é o nome do provider; o valor nunca guarda um segredo.
 

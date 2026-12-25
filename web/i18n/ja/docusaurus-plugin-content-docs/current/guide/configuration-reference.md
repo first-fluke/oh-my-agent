@@ -47,8 +47,9 @@ oma doctor --profile
 | `translation_voice` | `formal`、`balanced`、`interpreter` | 同梱テンプレートでは `balanced` | `oma-translation` の文体選択。 |
 | `date_format` | `ISO`、`US`、`EU` | 同梱テンプレートでは `ISO`。省略時は明示的な上書きなし | 日付形式の設定。 |
 | `timezone` | IANA 名 | システムのタイムゾーン | スケジュールとレポートで使う日時。 |
-| `auto_update_cli` | boolean | `true` | CLI バージョンのバックグラウンド確認。`false` でオプトアウト。 |
+| `auto_update_cli` | boolean | `true` | CLI のバックグラウンド更新。`oma update` の最後と、プロジェクトのアセットが CLI より新しいときの `oma hook` で実行します（CLI のみ、最短 6 時間間隔）。`false` でオプトアウトします。 |
 | `telemetry` | boolean | `false` | install、update、link の調整で使うベンダーテレメトリのオプトイン。 |
+| `vendor_auto_update` | boolean | 未設定 | 選択した全ベンダー CLI の自己更新をまとめて切り替えます。`false` は各ベンダーの更新オプトアウトを書き込み、`true` は OMA が書いたオプトアウトを取り除き、キーがなければベンダーの更新設定には触れません。ベンダーごとのキーは[注意点](/docs/guide/oma-config-semantics#notes)を参照してください。 |
 | `model_preset` | 空でない string | 新しいテンプレートでは `auto` | `auto`、組み込みのモデルプリセット、または `providers.<name>` キー。`OMA_MODEL_PRESET` は 1 プロセスだけ上書きします。 |
 | `free` | `base_url`、`api_key_env`、`model` | 未設定 | `providers.free` の古い書き方です（そこでの `model` は `default_model`）。引き続き読み込まれ、`oma update` が移動します。 |
 | `providers` | `docs`、`web`、`code_intelligence`、`code_intelligence_guard`、`semantic_memory`。`brave`、`exa`、`honcho` の認証情報セクション。それ以外の `<name>` は LLM プロバイダーオブジェクト | `context7`、`native`、`serena`、`block`、`agentmemory`。認証情報や LLM プロバイダーはなし | ドキュメント、検索、コードインテリジェンス、意味メモリのプロバイダーを選び、認証情報の参照を保持し、エージェントを通せる LLM エンドポイントを宣言します。[プロバイダー](#providers)を参照してください。 |
@@ -233,6 +234,7 @@ vendors:
 | `prompt_flag` | 文字列、または無効化する `none` / `null` | プロンプトと組み合わせるフラグ。無効化すると位置引数のプロンプトを使います。 |
 | `auto_approve_flag` | 文字列 | 書き込み可能な実行で使うベンダーの権限バイパスフラグ。読み取り専用では抑制されます。 |
 | `read_only_flag` | 文字列 | ベンダーの読み取り専用フラグ。ない場合はベンダー固有のフォールバックを使うか警告します。 |
+| `edit_only_flag` | 文字列 | ファイルの編集だけを承認するベンダーのフラグ。`--edit-only` で使います。ない場合はビルダーの組み込みモードを使い、そのモードがないベンダーは起動を拒否します。すべてのツールを承認するフラグは受け付けません。 |
 | `output_format_flag` | 文字列 | 機械可読出力を選ぶフラグ。 |
 | `output_format` | 文字列 | `output_format_flag` と組み合わせる値。 |
 | `model_flag` | 文字列 | `default_model` と組み合わせるフラグ。 |

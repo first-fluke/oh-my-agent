@@ -84,6 +84,7 @@ Ejecuta `oma update` para migrar una configuración CUE antigua. OMA guarda una 
 | `serena.mode` | `bridge` | Faltan ambos archivos o falta la clave |
 | `serena.auto_update` | `true` | Faltan ambos archivos o falta la clave |
 | `telemetry` | `false` | Faltan ambos archivos o falta la clave |
+| `vendor_auto_update` | sin definir | Faltan ambos archivos o falta la clave; en ese caso no se tocan los ajustes de actualización de los proveedores |
 | `language` | `en` | Faltan ambos archivos o falta la clave |
 | `model_preset` | Obligatorio | La plantilla de proyecto distribuida usa `auto`; el esquema exige un valor no vacío. |
 | `translation_voice` | `balanced` | Faltan ambos archivos o falta la clave |
@@ -96,11 +97,12 @@ para los valores predeterminados de todo el usuario. Los archivos compartidos y 
 sin heredar proyectos ancestrales no relacionados. Si un proyecto selecciona `none`
 para la memoria semántica, esa elección sobrescribe la selección global de AgentMemory.
 
-## Notas
+## Notas {#notes}
 
 - `language` en `oma-config.yaml` controla el idioma de las respuestas del agente. La instalación conserva un valor guardado tanto en modo interactivo como desatendido. Las instalaciones nuevas leen `LC_ALL`, `LC_MESSAGES` y después `LANG`, y recurren a la locale del runtime cuando ninguna está definida. Los sufijos de región, escritura y codificación se asignan a un idioma base admitido; las locales no admitidas, `C` y `POSIX` usan `en`. No hay pregunta de idioma. Los mensajes de advertencia de instalación y actualización usan la locale del sistema (`$LANG`).
 - `auto_update_cli` usa las sobrescrituras del proyecto antes que los valores predeterminados globales y queda activado por defecto cuando ningún ámbito lo define.
 - `telemetry` (valor predeterminado `false`) se asigna a la exclusión de telemetría propia de cada proveedor, escrita por `oma install` / `oma update` / `oma link`: Claude `DISABLE_TELEMETRY` + `CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY`, Gemini/Qwen `privacy.usageStatisticsEnabled`, Codex `analytics.enabled` + `feedback.enabled`, Grok `[features] telemetry` y Antigravity (agy) `enableTelemetry` en `~/.gemini/antigravity-cli/settings.json`. Establecer `telemetry: true` vuelve a aceptar la telemetría al eliminar la exclusión de oma para ese proveedor.
+- `vendor_auto_update` no está definido por defecto, y oma deja entonces intactos los ajustes de actualización de cada proveedor. `false` escribe en `oma install` / `oma update` / `oma link` la exclusión propia de cada proveedor: Claude `env.DISABLE_AUTOUPDATER`, Codex `check_for_update_on_startup` y Qwen `general.enableAutoUpdate` en la configuración del proyecto; Grok `[cli] auto_update`, Kiro `app.disableAutoupdates`, opencode `update`, Kilo `autoupdate`, Kimi `[upgrade] auto_install` y Copilot `autoUpdate` en la configuración de usuario de cada CLI, una vez que esa CLI ha creado su directorio de configuración. `true` quita las exclusiones que escribió oma. Antigravity, Cursor, pi, Command Code, ZCode y Hermes no tienen una exclusión en un archivo de configuración y no se modifican.
 - `diagram` está retirada y se ignora: `archify` y `stack-diagram` se resuelven ahora directamente como habilidades de agente upstream, sin comando propio en la CLI ni sección de configuración. Consulta [Motor de diagramas](/docs/guide/diagram-engine).
 - `video.hyperframes.check_interval_min` limita las comprobaciones de la última versión de la toolchain de HyperFrames por ejecución (`oma video compose`, `oma update`); las skills heygen-com/hyperframes son instalaciones de la CLI de skills.
 - `market` (`path|python|save_dir`) configura el motor `last30days` instalado que hay detrás de `oma market`; `managed|channel|check_interval_min` están obsoletos y se ignoran. Consulta [Investigación de mercado](/docs/guide/market-research).

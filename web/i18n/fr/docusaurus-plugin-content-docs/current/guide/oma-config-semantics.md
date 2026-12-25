@@ -84,6 +84,7 @@ Exécutez `oma update` pour migrer une ancienne configuration CUE. OMA sauvegard
 | `serena.mode` | `bridge` | Les deux fichiers sont absents ou la clé manque |
 | `serena.auto_update` | `true` | Les deux fichiers sont absents ou la clé manque |
 | `telemetry` | `false` | Les deux fichiers sont absents ou la clé manque |
+| `vendor_auto_update` | non défini | Les deux fichiers sont absents ou la clé manque ; les réglages de mise à jour des fournisseurs restent alors intacts |
 | `language` | `en` | Les deux fichiers sont absents ou la clé manque |
 | `model_preset` | Requis | Le modèle de projet fourni utilise `auto` ; le schéma exige une valeur non vide. |
 | `translation_voice` | `balanced` | Les deux fichiers sont absents ou la clé manque |
@@ -96,11 +97,12 @@ pour les valeurs par défaut à l'échelle de l'utilisateur. Les fichiers partag
 sans hériter de projets ancêtres sans rapport. Une sélection `none` dans un projet
 pour la mémoire sémantique remplace la sélection globale d'AgentMemory.
 
-## Notes
+## Notes {#notes}
 
 - `language` dans `oma-config.yaml` contrôle la langue des réponses des agents. L'installation conserve une valeur enregistrée, en mode interactif comme non interactif. Les nouvelles installations lisent `LC_ALL`, `LC_MESSAGES`, puis `LANG`, et reviennent à la locale de l'environnement d'exécution si aucune n'est définie. Les suffixes de région, d'écriture et d'encodage sont ramenés à une langue de base prise en charge ; les locales non prises en charge, `C` et `POSIX` utilisent `en`. Il n'y a pas d'invite de langue. Les messages d'avertissement d'installation et de mise à jour utilisent la locale système (`$LANG`).
 - `auto_update_cli` consulte les surcharges du projet avant les valeurs par défaut globales et vaut « activé » par défaut lorsqu'aucune des deux portées ne le définit.
 - `telemetry` (valeur par défaut `false`) correspond au mécanisme de désactivation propre à chaque fournisseur, écrit par `oma install` / `oma update` / `oma link` : Claude `DISABLE_TELEMETRY` + `CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY`, Gemini/Qwen `privacy.usageStatisticsEnabled`, Codex `analytics.enabled` + `feedback.enabled`, Grok `[features] telemetry` et Antigravity (agy) `enableTelemetry` dans `~/.gemini/antigravity-cli/settings.json`. Définir `telemetry: true` réactive la télémétrie en supprimant la désactivation d'oma pour le fournisseur concerné.
+- `vendor_auto_update` n'est pas défini par défaut, et oma laisse alors intacts les réglages de mise à jour de chaque fournisseur. `false` écrit, lors de `oma install` / `oma update` / `oma link`, la désactivation propre à chaque fournisseur : Claude `env.DISABLE_AUTOUPDATER`, Codex `check_for_update_on_startup` et Qwen `general.enableAutoUpdate` dans la configuration du projet ; Grok `[cli] auto_update`, Kiro `app.disableAutoupdates`, opencode `update`, Kilo `autoupdate`, Kimi `[upgrade] auto_install` et Copilot `autoUpdate` dans la configuration utilisateur de chaque CLI, une fois que ce CLI a créé son répertoire de configuration. `true` retire les désactivations écrites par oma. Antigravity, Cursor, pi, Command Code, ZCode et Hermes n'ont pas de désactivation dans un fichier de configuration et ne sont pas modifiés.
 - `diagram` est retirée et ignorée : `archify` et `stack-diagram` sont désormais résolus directement comme compétences d’agent amont, sans commande CLI dédiée ni section de configuration. Consultez [Moteur de diagrammes](/docs/guide/diagram-engine).
 - `video.hyperframes.check_interval_min` limite la fréquence des contrôles de dernière version pour la toolchain HyperFrames de chaque exécution (`oma video compose`, `oma update`) ; les compétences heygen-com/hyperframes sont des installations de la CLI skills.
 - `market` (`path|python|save_dir`) configure le moteur `last30days` installé derrière `oma market` ; `managed|channel|check_interval_min` sont obsolètes et ignorés. Consultez [Étude de marché](/docs/guide/market-research).

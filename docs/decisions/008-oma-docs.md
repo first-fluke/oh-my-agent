@@ -6,6 +6,8 @@
 **Issue**: [#326 documentation agent](https://github.com/gracefullight/oh-my-agent/issues/326)
 **Stakeholders**: Melivo (issue author, end user), gracefullight (maintainer)
 
+**Note (2026-12-25)**: Git does not track the index. `.gitignore` has ignored `docs/generated/` since the implementation landed (2026-05-07), and `oma docs verify` writes `doc-refs.json` again on each run. Where this record says "git-tracked", it describes the plan, not the code.
+
 ---
 
 ## Overview

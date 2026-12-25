@@ -84,6 +84,7 @@ oma doctor --profile                           # loaded files, resolved preset, 
 | `serena.mode` | `bridge` | 両方のファイルがないか、キーがない場合 |
 | `serena.auto_update` | `true` | 両方のファイルがないか、キーがない場合 |
 | `telemetry` | `false` | 両方のファイルがないか、キーがない場合 |
+| `vendor_auto_update` | 未設定 | 両方のファイルがないか、キーがない場合。ベンダーの更新設定はそのままにします |
 | `language` | `en` | 両方のファイルがないか、キーがない場合 |
 | `model_preset` | 必須 | 配布されるプロジェクトテンプレートは `auto` を使いますが、スキーマでは空でない値が必要です。 |
 | `translation_voice` | `balanced` | 両方のファイルがないか、キーがない場合 |
@@ -96,11 +97,12 @@ oma doctor --profile                           # loaded files, resolved preset, 
 これらのデフォルトを上書きします。セマンティックメモリについてプロジェクトで `none` を選択すると、
 グローバルの AgentMemory の選択より優先されます。
 
-## 注意点
+## 注意点 {#notes}
 
 - `oma-config.yaml` の `language` は、エージェントの応答言語を制御します。インストールは、対話でも無人でも、保存済みの値を維持します。新規インストールは `LC_ALL`、`LC_MESSAGES`、次に `LANG` を読み、どれも未設定ならランタイムのロケールに戻します。地域、文字体系、エンコーディングの接尾辞は、対応する基本言語に対応付けます。未対応のロケール、`C`、`POSIX` は `en` を使います。言語の確認プロンプトはありません。インストールと更新の警告メッセージは、システムロケール（`$LANG`）を使います。
 - `auto_update_cli` はグローバルのデフォルトより先にプロジェクトの上書きを使い、どちらのスコープでも設定されていなければ有効になります。
 - `telemetry`（デフォルトは `false`）は、各ベンダーのオプトアウト設定に対応します。`oma install`、`oma update`、`oma link` が設定を書き込みます。Claude では `DISABLE_TELEMETRY` と `CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY`、Gemini と Qwen では `privacy.usageStatisticsEnabled`、Codex では `analytics.enabled` と `feedback.enabled`、Grok では `[features] telemetry`、Antigravity（agy）では `~/.gemini/antigravity-cli/settings.json` の `enableTelemetry` を使います。`telemetry: true` にすると、そのベンダーに対して oma が設定したオプトアウトを削除し、再びオプトインします。
+- `vendor_auto_update` はデフォルトでは未設定で、その場合 oma は各ベンダーの更新設定を変更しません。`false` にすると、`oma install`、`oma update`、`oma link` が各ベンダー自身の更新オプトアウトを書き込みます。プロジェクトの設定には Claude の `env.DISABLE_AUTOUPDATER`、Codex の `check_for_update_on_startup`、Qwen の `general.enableAutoUpdate` を書きます。各 CLI のユーザー設定には、その CLI が設定ディレクトリを作成した後で、Grok の `[cli] auto_update`、Kiro の `app.disableAutoupdates`、opencode の `update`、Kilo の `autoupdate`、Kimi の `[upgrade] auto_install`、Copilot の `autoUpdate` を書きます。`true` は oma が書いたオプトアウトを取り除きます。Antigravity、Cursor、pi、Command Code、ZCode、Hermes には設定ファイルでのオプトアウトがないため、変更しません。
 - `diagram` は廃止され、無視されます。`archify` と `stack-diagram` は、専用の CLI コマンドも設定セクションもなく、上流のエージェントスキルとして直接解決されるようになりました。[ダイアグラムエンジン](/docs/guide/diagram-engine)を参照してください。
 - `video.hyperframes.check_interval_min` は、1 回の実行で使う HyperFrames ツールチェーンの最新バージョン確認を間引きます（`oma video compose`、`oma update`）。heygen-com/hyperframes のスキルは skills-CLI でインストールします。`oma-config.yaml` またはローカルの YAML オーバーレイで設定してください。
 - `market`（`path|python|save_dir`）は、`oma market` が使うインストール済みの `last30days` エンジンを設定します。`managed|channel|check_interval_min` は非推奨で、無視されます。[市場調査](/docs/guide/market-research)を参照してください。

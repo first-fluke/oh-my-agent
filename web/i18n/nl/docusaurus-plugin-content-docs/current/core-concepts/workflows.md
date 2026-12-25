@@ -416,7 +416,7 @@ De skill `security-audit` van Cloudflare is een opt-in engine op één beoordeel
 
 **Stappen:**
 1. **Briefing en modus oplossen:** Kies `shorts` (9:16), `explainer` (16:9) of `demo` (een door een mens gemaakte schermopname, aangeleverd met `--capture`); pas modusdefaults toe, overschrijfbaar met vlaggen.
-2. **Script samenstellen:** Genereer scènes + narratie (LLM wanneer een key aanwezig is, anders een deterministische outline uit de briefing).
+2. **Script samenstellen:** De agent schrijft de scènes en de narratie en geeft ze door met `--script <path>`. Zonder dat bestand bouwt de CLI een deterministische outline uit de briefing. De CLI roept geen LLM aan.
 3. **Assets synthetiseren:** Narratie via `oma-voice`, visuals standaard via `oma-image`, key-free captionalignment en voor `demo` de ingelezen opname van de mens. Een `oma-slide`-frame wordt alleen gebruikt voor een scène waarvan `visual.ref` een bestaande deckmap noemt; stockvisuals (Pexels) worden bereikt met `--visual stock` wanneer hun key is ingesteld. `--source web --url` voegt alleen URL-context toe; de CLI opent geen browser en neemt er geen op. Elke provider valt terug op een deterministische fallback.
 4. **Render-spec bouwen:** Schrijf `render-spec.json` (de determinismegrens) plus assets in de runmap.
 5. **Renderen:** Spawn het beheerde HyperFrames-project (of MoneyPrinterTurbo) als subprocess. Een normale compositor- of toolchainfout laat de run falen; de deterministische placeholder is alleen beschikbaar via het expliciete mock/testpad (`OMA_VIDEO_MOCK=1`). Een `demo`-run heeft `--polish` nodig om de opname door de `Demo`-compositie te leiden, waar persoonsgegevens worden gemaskeerd; zonder die optie is de uitvoer-MP4 de ruwe, ongemaskeerde opname.

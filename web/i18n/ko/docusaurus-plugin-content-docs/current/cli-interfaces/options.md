@@ -408,13 +408,13 @@ oma image <subcommand> [...]
 | 플래그 | 축약 | 설명 | 기본값 |
 |:-------|:-----|:-----|:-------|
 | `--vendor <name>` | | `auto` \| `codex` \| `antigravity` \| `pollinations` \| `all`. `auto`는 처음 준비된 벤더를 쓰고, `all`은 모든 벤더를 비교합니다. | `image.default_vendor`, 없으면 `auto` |
-| `--size <size>` | | 양쪽이 16으로 나누어지는 `WxH`, 각 변 16~3840, 종횡비 1:3~3:1 또는 `auto`. | 벤더 기본값 |
-| `--quality <level>` | | `low` \| `medium` \| `high` \| `auto`. | 벤더 기본값 |
+| `--size <size>` | | 양쪽이 16으로 나누어지는 `WxH`, 각 변 16~3840, 종횡비 1:3~3:1 또는 `auto`. | `image.default_size`, 없으면 `1024x1024` |
+| `--quality <level>` | | `low` \| `medium` \| `high` \| `auto`. | `image.default_quality`, 없으면 `auto` |
 | `--count <n>` | `-n` | 이미지 개수, 1..5. | `1` |
 | `--output-dir <dir>` | | 출력 디렉토리입니다. `--allow-external-output`이 없으면 `$PWD` 안에 있어야 합니다. | `.agents/results/images/{timestamp}/` |
 | `--allow-external-output` | | `$PWD` 밖의 `--output-dir` 경로를 허용합니다. | `false` |
 | `--model <name>` | | `pollinations` 벤더의 모델입니다. `codex`와 `antigravity`는 모델을 스스로 선택합니다. | `flux` |
-| `--timeout <duration>` | | duration 값으로 지정하는 이미지당 타임아웃입니다. | 벤더 기본값 |
+| `--timeout <duration>` | | duration 값으로 지정하는 이미지당 타임아웃입니다. | `image.default_timeout_sec`, 없으면 `180` |
 | `--reference <path>` | `-r` | 스타일/주제 전이를 위한 참조 이미지입니다. 반복 지정(`-r a.png -r b.png`) 또는 쉼표 구분이 가능합니다. 크기(≤5MB), 형식(매직 바이트로 PNG/JPEG/GIF/WebP), 개수를 검증합니다. `codex`는 5장까지, `antigravity`는 3장까지 받습니다. 이보다 많거나 `pollinations`에 지정하면 종료 코드 4로 거부됩니다. | |
 | `--yes` | `-y` | 비용 확인 프롬프트를 건너뜁니다. | `false` |
 | `--no-prompt-in-manifest` | | `manifest.json`에 원문 대신 프롬프트의 SHA256을 저장합니다. | `false` |

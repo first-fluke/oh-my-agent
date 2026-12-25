@@ -254,8 +254,8 @@ oma video doctor --install-strudel     # Strudel music renderer for --music (ins
 | `--capture` zostaje odrzucone (kod 4) | Plik nie istnieje, znajduje się poza katalogiem projektu albo nie jest plikiem `.mp4` / `.mov` / `.webm` / `.mkv`. Skopiuj nagranie do projektu, na przykład do `./captures/demo.mp4`. |
 | Uruchomienie zatrzymuje się na pułapie kosztu (kod 1) | Bieżące oszacowanie osiągnęło `--max-usd`. Uruchom ponownie z `-y` albo wyższym `--max-usd`. |
 | `--out path "…" is outside $PWD. Use --allow-external-out to override.` (kod 1) | `--output-dir` wskazuje miejsce poza projektem. Uruchom ponownie z `--allow-external-output` (komunikat nadal pokazuje starą nazwę flagi) albo wybierz katalog wewnątrz projektu. |
-| `oma video doctor` wykazuje brak `oma-image` | Jeśli szczegóły brzmią `Removed option --format. Use --output.`, zawiodła sama sonda gotowości i nie mówi nic o Twoich dostawcach; sprawdź ich bezpośrednio przez `oma image doctor`. W przeciwnym razie żaden dostawca obrazów nie jest gotowy, więc wizualizacje przechodzą na placeholdery: uruchom `oma image doctor` i skonfiguruj jednego dostawcę. |
-| Render jest wolny przy pierwszym uruchomieniu | Przeglądarka HyperFrames / checkout MPT są dostarczane raz; kolejne uruchomienia ponownie używają cache. |
+| `oma video doctor` wykazuje brak `oma-image` | Żaden dostawca obrazów nie jest gotowy, więc wizualizacje przechodzą na placeholdery: uruchom `oma image doctor` i skonfiguruj jednego dostawcę. |
+| Render jest wolny przy pierwszym uruchomieniu | Toolchain HyperFrames i jego przeglądarka są przygotowywane raz; kolejne uruchomienia ponownie używają cache. `--compositor mpt` nie pobiera MoneyPrinterTurbo podczas renderowania: render zatrzymuje się i podaje `oma video doctor --install-mpt`. |
 
 <!-- oma-docs:ignore-end -->
 

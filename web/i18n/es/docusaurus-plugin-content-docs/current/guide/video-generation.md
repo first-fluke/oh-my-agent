@@ -253,8 +253,8 @@ El `render-spec.json` y los recursos son el límite de determinismo.
 | Se rechaza `--capture` (código 4) | El archivo no existe, está fuera del directorio del proyecto o no es `.mp4` / `.mov` / `.webm` / `.mkv`. Copia la grabación dentro del proyecto, por ejemplo en `./captures/demo.mp4`. |
 | La ejecución se detiene en el límite de coste (código 1) | La estimación acumulada alcanzó `--max-usd`. Vuelve a ejecutar con `-y` o con un `--max-usd` más alto. |
 | `--out path "…" is outside $PWD. Use --allow-external-out to override.` (código 1) | `--output-dir` apunta fuera del proyecto. Vuelve a ejecutar con `--allow-external-output` (el mensaje aún muestra el nombre antiguo del flag) o elige un directorio dentro del proyecto. |
-| `oma video doctor` indica que falta `oma-image` | Si el detalle dice `Removed option --format. Use --output.`, la propia sonda de disponibilidad falló y no dice nada de tus proveedores; compruébalos directamente con `oma image doctor`. En caso contrario, no hay ningún proveedor de imágenes listo, así que los elementos visuales recurren a placeholders: ejecuta `oma image doctor` y configura un proveedor. |
-| El primer renderizado es lento | El navegador HyperFrames o el checkout de MPT se provisiona una vez; las ejecuciones posteriores reutilizan la caché. |
+| `oma video doctor` indica que falta `oma-image` | No hay ningún proveedor de imágenes listo, así que los elementos visuales recurren a placeholders: ejecuta `oma image doctor` y configura un proveedor. |
+| El primer renderizado es lento | La toolchain de HyperFrames y su navegador se preparan una vez; las ejecuciones posteriores reutilizan la caché. `--compositor mpt` no descarga MoneyPrinterTurbo durante un renderizado: el renderizado se detiene y nombra `oma video doctor --install-mpt`. |
 
 <!-- oma-docs:ignore-end -->
 

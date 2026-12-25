@@ -84,6 +84,7 @@ Chạy `oma update` để chuyển cấu hình CUE cũ. OMA sao lưu file gốc 
 | `serena.mode` | `bridge` | Cả hai file vắng hoặc thiếu key |
 | `serena.auto_update` | `true` | Cả hai file vắng hoặc thiếu key |
 | `telemetry` | `false` | Cả hai file vắng hoặc thiếu key |
+| `vendor_auto_update` | chưa đặt | Cả hai file vắng hoặc thiếu key; khi đó cài đặt cập nhật của vendor được giữ nguyên |
 | `language` | `en` | Cả hai file vắng hoặc thiếu key |
 | `model_preset` | Bắt buộc | Template project đã ship dùng `auto`; schema yêu cầu giá trị không rỗng. |
 | `translation_voice` | `balanced` | Cả hai file vắng hoặc thiếu key |
@@ -101,6 +102,7 @@ cho semantic memory override lựa chọn AgentMemory global.
 - `language` trong `oma-config.yaml` điều khiển ngôn ngữ phản hồi của agent. Nó **không** quyết định ngôn ngữ warning lúc install/update; phần đó dùng locale hệ thống (`$LANG`) vì `oma-config.yaml` chưa được load lúc install.
 - `auto_update_cli` dùng override của project trước giá trị mặc định global, và mặc định bật khi không scope nào đặt nó.
 - `telemetry` (mặc định `false`) ánh xạ tới opt-out riêng của từng vendor, được `oma install` / `oma update` / `oma link` ghi ra: Claude dùng `DISABLE_TELEMETRY` và `CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY`; Gemini/Qwen dùng `privacy.usageStatisticsEnabled`; Codex dùng `analytics.enabled` và `feedback.enabled`; Grok dùng `[features] telemetry`; Antigravity (agy) dùng `enableTelemetry` trong `~/.gemini/antigravity-cli/settings.json`. Đặt `telemetry: true` để opt in lại bằng cách bỏ opt-out của oma cho vendor đó.
+- `vendor_auto_update` mặc định chưa đặt, và khi đó oma giữ nguyên cài đặt cập nhật của từng vendor. `false` khiến `oma install` / `oma update` / `oma link` ghi opt-out cập nhật riêng của vendor: Claude `env.DISABLE_AUTOUPDATER`, Codex `check_for_update_on_startup` và Qwen `general.enableAutoUpdate` trong config của project; Grok `[cli] auto_update`, Kiro `app.disableAutoupdates`, opencode `update`, Kilo `autoupdate`, Kimi `[upgrade] auto_install` và Copilot `autoUpdate` trong config người dùng của từng CLI, khi CLI đó đã tạo thư mục config. `true` gỡ các opt-out mà oma đã ghi. Antigravity, Cursor, pi, Command Code, ZCode và Hermes không có opt-out trong file config nên không bị thay đổi.
 - `diagram` đã ngừng dùng và bị bỏ qua: `archify` và `stack-diagram` giờ được resolve trực tiếp như các upstream agent skill, không có lệnh CLI riêng và không có phần cấu hình. Xem [Diagram Engine](/docs/guide/diagram-engine).
 - `video.hyperframes.check_interval_min` giới hạn tần suất check latest-version cho HyperFrames toolchain và heygen-com/hyperframes theo từng run (`oma video compose`, `oma update`).
 - `market`, gồm `managed|channel|check_interval_min|path|python|save_dir`, cấu hình engine `last30days` luôn mới phía sau `oma market`; xem [Market Research](/docs/guide/market-research).

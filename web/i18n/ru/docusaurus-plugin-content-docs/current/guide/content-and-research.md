@@ -24,6 +24,7 @@ description: Выберите правильный путь oh-my-agent и ег�
 | Tech-stack-постер с логотипами вендоров | `/architecture` (stack route) | Python 3.9+, сеть для логотипов | Блок Mermaid, а также `.stack.html` из upstream skill stack-diagram | [Diagram Engine](./diagram-engine.md#stack-posters-stack-diagram) |
 | Исследование рынка по сигналам сообществ | skill `oma-market`, `oma market` | Python 3.12+ | Отчёт в `.agents/results/market/` | [Исследование рынка](./market-research.md) |
 | Суммировать разговоры агентов | `/recap`, `oma recap` | нет | JSON recap от CLI; датированный Markdown recap от `/recap` | [ниже](#recap-agent-conversations) |
+| Проверить или переписать тексты продукта | `/unslop` | skill `oma-unslop` | Замечания или исправленный текст | [Проверка текста](../core-concepts/workflows.md#unslop) |
 | Перевести или проверить локализованный текст | skill `oma-translation` | нет | Текст на целевом языке или review с evidence | [ниже](#translate-or-review-localized-content) |
 | Создать или проверить академическую прозу | skill `oma-academic-writing` | нет | Draft, revision или compliance report с Claim-Evidence Map | [ниже](#draft-or-audit-academic-writing) |
 

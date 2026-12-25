@@ -255,8 +255,8 @@ oma video doctor --install-strudel     # Strudel music renderer for --music (ins
 | `--capture`가 거부됨(종료 코드 4) | 파일이 없거나, 프로젝트 디렉토리 밖에 있거나, `.mp4` / `.mov` / `.webm` / `.mkv`가 아닙니다. 녹화를 프로젝트 안(예: `./captures/demo.mp4`)으로 복사하세요. |
 | 비용 상한에서 실행이 멈춤(종료 코드 1) | 누적 추정치가 `--max-usd`에 도달했습니다. `-y` 또는 더 높은 `--max-usd`로 다시 실행하세요. |
 | `--out path "…" is outside $PWD. Use --allow-external-out to override.`(종료 코드 1) | `--output-dir`이 프로젝트 밖을 가리킵니다. `--allow-external-output`으로 다시 실행하거나(메시지에는 여전히 이전 플래그 이름이 표시됨) 프로젝트 안의 디렉토리를 고르세요. |
-| `oma video doctor`가 `oma-image`를 누락으로 표시 | 상세 내용이 `Removed option --format. Use --output.`이라면 준비 상태 점검 자체가 실패한 것이며 벤더 상태와는 무관합니다. `oma image doctor`로 직접 확인하세요. 그렇지 않다면 준비된 이미지 벤더가 없어 비주얼이 플레이스홀더로 폴백합니다. `oma image doctor`를 실행하고 벤더 하나를 설정하세요. |
-| 첫 실행에서 렌더링이 느림 | HyperFrames 브라우저나 MPT 체크아웃을 한 번 준비하는 중입니다. 이후 실행은 캐시를 재사용합니다. |
+| `oma video doctor`가 `oma-image`를 누락으로 표시 | 준비된 이미지 벤더가 없어 비주얼이 플레이스홀더로 폴백합니다. `oma image doctor`를 실행하고 벤더 하나를 설정하세요. |
+| 첫 실행에서 렌더링이 느림 | HyperFrames 툴체인과 브라우저를 한 번만 준비합니다. 이후 실행은 캐시를 재사용합니다. `--compositor mpt`는 렌더링 중에 MoneyPrinterTurbo를 받지 않습니다. 렌더링이 멈추고 `oma video doctor --install-mpt`를 알려줍니다. |
 
 <!-- oma-docs:ignore-end -->
 

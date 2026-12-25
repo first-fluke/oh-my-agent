@@ -254,8 +254,8 @@ The `render-spec.json` + assets are the determinism boundary.
 | `--capture` rejected (exit 4) | The file does not exist, is outside the project directory, or is not `.mp4` / `.mov` / `.webm` / `.mkv`. Copy the recording into the project, for example `./captures/demo.mp4`. |
 | Run stops at the cost ceiling (exit 1) | The running estimate reached `--max-usd`. Rerun with `-y` or a higher `--max-usd`. |
 | `--out path "…" is outside $PWD. Use --allow-external-out to override.` (exit 1) | `--output-dir` points outside the project. Rerun with `--allow-external-output` (the message still shows the old flag name), or pick a directory inside the project. |
-| `oma video doctor` lists `oma-image` as missing | If the detail reads `Removed option --format. Use --output.`, the readiness probe itself failed and says nothing about your vendors; check them directly with `oma image doctor`. Otherwise no image vendor is ready, so visuals fall back to placeholders: run `oma image doctor` and set up one vendor. |
-| Render is slow on the first run | The HyperFrames browser / MPT checkout is being provisioned once; subsequent runs reuse the cache. |
+| `oma video doctor` lists `oma-image` as missing | No image vendor is ready, so visuals fall back to placeholders: run `oma image doctor` and set up one vendor. |
+| Render is slow on the first run | The HyperFrames toolchain and its browser are set up once; later runs use the cache again. `--compositor mpt` does not fetch MoneyPrinterTurbo during a render: the render stops and names `oma video doctor --install-mpt`. |
 
 <!-- oma-docs:ignore-end -->
 

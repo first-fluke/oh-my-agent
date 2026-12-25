@@ -24,7 +24,7 @@ sidebar_label: 重要默认值
 | 网页搜索 | `native` | 除非选择了提供方，否则搜索使用运行时的原生网页通道。 | `providers.web` |
 | 文档提供方 | `context7` | 技能请求文档查找时使用 Context7 提供方。 | `providers.docs` |
 | 遥测 | disabled | OMA 在链接时写入供应商退出设置。 | `telemetry: true` |
-| CLI 自动更新 | enabled | 除非禁用，否则 CLI 会检查更新。当项目资源比 CLI 更新时，钩子会告知代理，并在后台只更新 CLI。 | `auto_update_cli: false` |
+| CLI 自动更新 | enabled | 除非禁用，否则 CLI 会检查更新。当项目资源比 CLI 更新时，钩子会告知智能体，并在后台只更新 CLI。 | `auto_update_cli: false` |
 | 日期格式 | `ISO` | 项目未设置格式时使用 ISO 风格格式。 | `date_format: US` 或 `EU` |
 | 时区 | system time zone | 省略 `timezone` 时，计划任务和报告时间遵循宿主时区。 | `timezone: Australia/Sydney`（或其他 IANA 名称） |
 | Serena 传输 | `bridge` | 会话共享一个按项目划分的 Serena 服务器。bridge 是唯一路径：会话中途守护进程崩溃时会自行恢复，且没有自动回退到 stdio。 | `serena.mode: stdio` |

@@ -406,13 +406,13 @@ Het uitvoerformaat wordt per subcommando geregeld met `--output <text|json>`.
 | Vlag | Kort | Beschrijving | Standaard |
 |:-----|:------|:-----------|:--------|
 | `--vendor <name>` | | `auto` \| `codex` \| `antigravity` \| `pollinations` \| `all`. `auto` gebruikt de eerste beschikbare vendor, `all` vergelijkt ze. | `image.default_vendor`, anders `auto` |
-| `--size <size>` | | `WxH` waarbij beide randen deelbaar zijn door 16, 16–3840 bedragen, de beeldverhouding 1:3–3:1 is, of `auto`. | vendorstandaard |
-| `--quality <level>` | | `low` \| `medium` \| `high` \| `auto`. | vendorstandaard |
+| `--size <size>` | | `WxH` waarbij beide randen deelbaar zijn door 16, 16–3840 bedragen, de beeldverhouding 1:3–3:1 is, of `auto`. | `image.default_size`, anders `1024x1024` |
+| `--quality <level>` | | `low` \| `medium` \| `high` \| `auto`. | `image.default_quality`, anders `auto` |
 | `--count <n>` | `-n` | Aantal afbeeldingen, 1..5. | `1` |
 | `--output-dir <dir>` | | Uitvoermap. Deze moet binnen `$PWD` liggen tenzij `--allow-external-output` is ingesteld. | `.agents/results/images/{timestamp}/` |
 | `--allow-external-output` | | Sta `--output-dir`-paden buiten `$PWD` toe. | `false` |
 | `--model <name>` | | Model van de vendor `pollinations`; `codex` en `antigravity` kiezen hun model zelf. | `flux` |
-| `--timeout <duration>` | | Time-out per afbeelding met een duurwaarde. | vendorstandaard |
+| `--timeout <duration>` | | Time-out per afbeelding met een duurwaarde. | `image.default_timeout_sec`, anders `180` |
 | `--reference <path>` | `-r` | Referentieafbeelding voor overdracht van stijl/onderwerp. Herhaalbaar (`-r a.png -r b.png`) of kommagescheiden. Wordt gecontroleerd op grootte (≤5MB), formaat (PNG/JPEG/GIF/WebP via magic bytes) en aantal: `codex` neemt er hoogstens 5, `antigravity` hoogstens 3. Meer, of ook maar één bij `pollinations`, wordt afgewezen met exitcode 4. | |
 | `--yes` | `-y` | Sla de bevestigingsvraag over kosten over. | `false` |
 | `--no-prompt-in-manifest` | | Sla de SHA256 van de prompt op in plaats van de ruwe tekst in `manifest.json`. | `false` |

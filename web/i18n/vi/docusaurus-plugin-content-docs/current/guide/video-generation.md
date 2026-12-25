@@ -254,8 +254,8 @@ oma video doctor --install-strudel     # Strudel music renderer for --music (ins
 | `--capture` bị từ chối (exit 4) | File không tồn tại, nằm ngoài project directory, hoặc không phải `.mp4` / `.mov` / `.webm` / `.mkv`. Copy recording vào project, ví dụ `./captures/demo.mp4`. |
 | Run dừng ở trần chi phí (exit 1) | Chi phí ước tính lũy kế đã chạm `--max-usd`. Chạy lại với `-y` hoặc `--max-usd` cao hơn. |
 | `--out path "…" is outside $PWD. Use --allow-external-out to override.` (exit 1) | `--output-dir` trỏ ra ngoài project. Chạy lại với `--allow-external-output` (thông báo vẫn hiển thị tên flag cũ), hoặc chọn một thư mục bên trong project. |
-| `oma video doctor` liệt kê `oma-image` là thiếu | Nếu phần chi tiết ghi `Removed option --format. Use --output.`, thì chính readiness probe đã thất bại và không nói gì về vendor của bạn; hãy kiểm tra trực tiếp bằng `oma image doctor`. Nếu không, chưa có image vendor nào sẵn sàng nên visual fallback về placeholder: chạy `oma image doctor` và thiết lập một vendor. |
-| Render chậm ở lần đầu | HyperFrames browser / MPT checkout đang được provision một lần; run sau dùng lại cache. |
+| `oma video doctor` liệt kê `oma-image` là thiếu | Chưa có image vendor nào sẵn sàng nên visual fallback về placeholder: chạy `oma image doctor` và thiết lập một vendor. |
+| Render chậm ở lần đầu | HyperFrames toolchain và browser của nó được chuẩn bị một lần; run sau dùng lại cache. `--compositor mpt` không tải MoneyPrinterTurbo trong lúc render: render dừng lại và nêu `oma video doctor --install-mpt`. |
 
 <!-- oma-docs:ignore-end -->
 

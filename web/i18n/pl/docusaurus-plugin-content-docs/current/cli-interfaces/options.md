@@ -406,13 +406,13 @@ Format wyjścia jest kontrolowany osobno dla każdego podpolecenia przez `--outp
 | Flaga | Skrót | Opis | Domyślnie |
 |:-----|:------|:-----------|:--------|
 | `--vendor <name>` | | `auto` \| `codex` \| `antigravity` \| `pollinations` \| `all`. `auto` używa pierwszego gotowego dostawcy, `all` porównuje wszystkich. | `image.default_vendor`, w przeciwnym razie `auto` |
-| `--size <size>` | | `WxH` z obiema krawędziami podzielnymi przez 16, w zakresie 16–3840 i proporcją 1:3–3:1, albo `auto`. | domyślne dostawcy |
-| `--quality <level>` | | `low` \| `medium` \| `high` \| `auto`. | domyślne dostawcy |
+| `--size <size>` | | `WxH` z obiema krawędziami podzielnymi przez 16, w zakresie 16–3840 i proporcją 1:3–3:1, albo `auto`. | `image.default_size`, w przeciwnym razie `1024x1024` |
+| `--quality <level>` | | `low` \| `medium` \| `high` \| `auto`. | `image.default_quality`, w przeciwnym razie `auto` |
 | `--count <n>` | `-n` | Liczba obrazów, 1..5. | `1` |
 | `--output-dir <dir>` | | Katalog wyjściowy. Musi znajdować się w `$PWD`, chyba że ustawiono `--allow-external-output`. | `.agents/results/images/{timestamp}/` |
 | `--allow-external-output` | | Zezwala na ścieżki `--output-dir` poza `$PWD`. | `false` |
 | `--model <name>` | | Model dostawcy `pollinations`; `codex` i `antigravity` same wybierają swój model. | `flux` |
-| `--timeout <duration>` | | Timeout obrazu podany jako czas trwania. | domyślne dostawcy |
+| `--timeout <duration>` | | Timeout obrazu podany jako czas trwania. | `image.default_timeout_sec`, w przeciwnym razie `180` |
 | `--reference <path>` | `-r` | Obraz referencyjny do przeniesienia stylu/tematu. Można powtarzać (`-r a.png -r b.png`) lub podać listę rozdzielaną przecinkami. Sprawdzany jest rozmiar (≤5 MB), format (PNG/JPEG/GIF/WebP przez magic bytes) i liczba: `codex` przyjmuje do 5, `antigravity` do 3. Więcej, albo choćby jeden przy `pollinations`, jest odrzucane z kodem 4. | |
 | `--yes` | `-y` | Pomija pytanie o potwierdzenie kosztu. | `false` |
 | `--no-prompt-in-manifest` | | Zapisuje SHA256 promptu zamiast tekstu źródłowego w `manifest.json`. | `false` |

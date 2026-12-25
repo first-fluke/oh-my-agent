@@ -47,8 +47,9 @@ As chaves a seguir são lidas pelo schema atual do runtime ou por consumidores d
 | `translation_voice` | `formal`, `balanced`, `interpreter` | `balanced` no template distribuído | Seleção de voz para `oma-translation`. |
 | `date_format` | `ISO`, `US`, `EU` | `ISO` no template distribuído; a omissão não define uma substituição explícita | Preferência de formatação de datas. |
 | `timezone` | nome IANA | fuso horário do sistema | Datas usadas por agendamentos e relatórios. |
-| `auto_update_cli` | boolean | `true` | Verificações de versão da CLI em segundo plano; desative com `false`. |
+| `auto_update_cli` | boolean | `true` | Atualizações da CLI em segundo plano: no fim do `oma update` e pelo `oma hook` quando os assets do projeto são mais novos que a CLI (só a CLI, no máximo a cada seis horas); desative com `false`. |
 | `telemetry` | boolean | `false` | Ativação de telemetria do vendor usada pela instalação, atualização e reconciliação de links. |
+| `vendor_auto_update` | boolean | não definido | Uma só chave para a atualização automática de todas as CLIs de vendors selecionadas: `false` grava o opt-out de cada vendor, `true` remove os opt-outs que o OMA gravou e, sem a chave, as configurações de atualização dos vendors não são alteradas. Veja em [observações](/docs/guide/oma-config-semantics#notes) as chaves de cada vendor. |
 | `model_preset` | string não vazia | `auto` nos novos templates | `auto`, um preset de modelo integrado ou uma chave `providers.<name>`. `OMA_MODEL_PRESET` o substitui em um processo. |
 | `free` | `base_url`, `api_key_env`, `model` | não definido | Grafia legada de `providers.free` (ali, `model` é `default_model`); ainda é lida, e `oma update` a move. |
 | `providers` | `docs`, `web`, `code_intelligence`, `code_intelligence_guard`, `semantic_memory`; seções de credenciais `brave`, `exa`, `honcho`; qualquer outro `<name>` → objeto de provider de LLM | `context7`, `native`, `serena`, `block`, `agentmemory`; sem credenciais nem providers de LLM | Seleciona os providers de documentação, busca, inteligência de código e memória semântica, guarda as referências de credenciais e declara endpoints de LLM pelos quais os agentes podem ser encaminhados. Consulte [Providers](#providers). |
@@ -233,6 +234,7 @@ O arquivo gerenciado `.agents/skills/oma-orchestration/config/cli-config.yaml` c
 | `prompt_flag` | string, ou `none`/`null` para desabilitar | Flag pareada com o prompt; usa-se um prompt posicional quando desabilitada. |
 | `auto_approve_flag` | string | Flag do vendor que ignora permissões em execuções graváveis. Suprimida no modo somente leitura. |
 | `read_only_flag` | string | Flag de somente leitura do vendor. Se ausente, o builder usa o fallback específico do vendor ou avisa. |
+| `edit_only_flag` | string | Flag do vendor que aprova edições de arquivos e nada mais, usada por `--edit-only`. Se ausente, o builder usa o modo embutido; um vendor sem esse modo recusa a execução. Uma flag que aprova todas as ferramentas é rejeitada. |
 | `output_format_flag` | string | Flag que seleciona uma saída legível por máquina. |
 | `output_format` | string | Valor pareado com `output_format_flag`. |
 | `model_flag` | string | Flag pareada com `default_model`. |

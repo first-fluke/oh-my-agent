@@ -47,8 +47,9 @@ Les clés suivantes sont lues par le schéma d’exécution actuel ou par les co
 | `translation_voice` | `formal`, `balanced`, `interpreter` | `balanced` dans le modèle fourni | Choix de voix pour `oma-translation`. |
 | `date_format` | `ISO`, `US`, `EU` | `ISO` dans le modèle fourni ; l’omission ne crée aucun remplacement explicite | Préférence de formatage des dates. |
 | `timezone` | nom IANA | fuseau horaire du système | Dates utilisées par les plannings et les rapports. |
-| `auto_update_cli` | booléen | `true` | Vérifications en arrière-plan de la version du CLI ; désactivez avec `false`. |
+| `auto_update_cli` | booléen | `true` | Mises à jour du CLI en arrière-plan : à la fin de `oma update`, et depuis `oma hook` quand les assets du projet sont plus récents que le CLI (le CLI seulement, au plus toutes les six heures) ; désactivez avec `false`. |
 | `telemetry` | booléen | `false` | Activation de la télémétrie des fournisseurs utilisée par l’installation, la mise à jour et la réconciliation des liens. |
+| `vendor_auto_update` | booléen | non défini | Un seul réglage pour la mise à jour automatique de tous les CLI fournisseurs sélectionnés : `false` écrit la désactivation propre à chaque fournisseur, `true` retire les désactivations écrites par OMA, et sans la clé les réglages de mise à jour des fournisseurs restent intacts. Les clés de chaque fournisseur figurent dans [les notes](/docs/guide/oma-config-semantics#notes). |
 | `model_preset` | chaîne non vide | `auto` dans les nouveaux modèles | `auto`, un preset de modèles intégré ou une clé `providers.<name>`. `OMA_MODEL_PRESET` le remplace pour un seul processus. |
 | `free` | `base_url`, `api_key_env`, `model` | non défini | Ancienne forme de `providers.free` (`model` y est `default_model`) ; encore lue, et `oma update` la déplace. |
 | `providers` | `docs`, `web`, `code_intelligence`, `code_intelligence_guard`, `semantic_memory` ; sections d’identifiants `brave`, `exa`, `honcho` ; tout autre `<name>` → objet de fournisseur LLM | `context7`, `native`, `serena`, `block`, `agentmemory` ; aucun identifiant ni fournisseur LLM | Sélectionne les fournisseurs de documentation, de recherche, d’intelligence du code et de mémoire sémantique, conserve leurs références d’identifiants et déclare les endpoints LLM par lesquels les agents peuvent être routés. Consultez [Fournisseurs](#providers). |
@@ -233,6 +234,7 @@ Le fichier de capacités géré `.agents/skills/oma-orchestration/config/cli-con
 | `prompt_flag` | chaîne, ou `none`/`null` pour désactiver | Option associée à l’invite ; une invite positionnelle est utilisée lorsque l’option est désactivée. |
 | `auto_approve_flag` | chaîne | Option de contournement des permissions du fournisseur pour les exécutions en écriture. Supprimée en mode lecture seule. |
 | `read_only_flag` | chaîne | Option en lecture seule du fournisseur. Si elle est absente, le constructeur utilise son repli propre au fournisseur ou avertit. |
+| `edit_only_flag` | chaîne | Option du fournisseur qui approuve les modifications de fichiers et rien d’autre, utilisée par `--edit-only`. Si elle est absente, le constructeur utilise son mode intégré ; un fournisseur qui n’en a pas refuse le lancement. Une option qui approuve tous les outils est rejetée. |
 | `output_format_flag` | chaîne | Option qui sélectionne une sortie lisible par machine. |
 | `output_format` | chaîne | Valeur associée à `output_format_flag`. |
 | `model_flag` | chaîne | Option associée à `default_model`. |

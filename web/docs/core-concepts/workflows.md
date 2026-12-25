@@ -416,7 +416,7 @@ Cloudflare's `security-audit` skill is an opt-in engine, used at one reviewed co
 
 **Steps:**
 1. **Resolve the brief and mode:** Pick `shorts` (9:16), `explainer` (16:9), or `demo` (a human screen recording supplied with `--capture`); apply mode defaults, overridable by flags.
-2. **Compose the script:** Generate scenes + narration (LLM when a key is present, else a deterministic outline from the brief).
+2. **Compose the script:** The agent writes the scenes and the narration and passes them with `--script <path>`. Without that file, the CLI builds a deterministic outline from the brief. It calls no LLM.
 3. **Synthesize assets:** Narration via `oma-voice`, visuals via `oma-image` by default, key-free caption alignment, and for `demo` the ingested human recording. An `oma-slide` frame is used only for a scene whose `visual.ref` names an existing deck directory; stock (Pexels) visuals are reached with `--visual stock` when the key is set. `--source web --url` adds URL context only; the CLI does not open or record a browser. Each provider degrades to a deterministic fallback.
 4. **Build the render-spec:** Write `render-spec.json` (the determinism boundary) plus assets into the run directory.
 5. **Render:** Spawn the managed HyperFrames project (or MoneyPrinterTurbo) as a subprocess. A normal compositor or toolchain failure fails the run; the deterministic placeholder is available only through the explicit mock/test path (`OMA_VIDEO_MOCK=1`). A `demo` run needs `--polish` to pass the capture through the `Demo` composition, where personal information is masked; without it the output MP4 is the raw, unmasked capture.

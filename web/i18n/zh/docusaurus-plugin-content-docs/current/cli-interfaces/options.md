@@ -407,13 +407,13 @@ oma image <subcommand> [...]
 | 标志 | 短标志 | 说明 | 默认值 |
 |:-----|:------|:-----------|:--------|
 | `--vendor <name>` | | `auto` \| `codex` \| `antigravity` \| `pollinations` \| `all`。`auto` 使用第一个可用供应商，`all` 比较所有供应商。 | `image.default_vendor`，未设置时为 `auto` |
-| `--size <size>` | | `WxH`，两边都须能被 16 整除，取值 16 到 3840，宽高比在 1:3 到 3:1 之间；也可以是 `auto`。 | 供应商默认值 |
-| `--quality <level>` | | `low` \| `medium` \| `high` \| `auto`。 | 供应商默认值 |
+| `--size <size>` | | `WxH`，两边都须能被 16 整除，取值 16 到 3840，宽高比在 1:3 到 3:1 之间；也可以是 `auto`。 | `image.default_size`，未设置时为 `1024x1024` |
+| `--quality <level>` | | `low` \| `medium` \| `high` \| `auto`。 | `image.default_quality`，未设置时为 `auto` |
 | `--count <n>` | `-n` | 图像数量，1 到 5。 | `1` |
 | `--output-dir <dir>` | | 输出目录。除非设置了 `--allow-external-output`，否则必须位于 `$PWD` 内。 | `.agents/results/images/{timestamp}/` |
 | `--allow-external-output` | | 允许 `--output-dir` 路径位于 `$PWD` 之外。 | `false` |
 | `--model <name>` | | `pollinations` 供应商的模型；`codex` 和 `antigravity` 自行选择模型。 | `flux` |
-| `--timeout <duration>` | | 每张图像的超时时间，取值为时长。 | 供应商默认值 |
+| `--timeout <duration>` | | 每张图像的超时时间，取值为时长。 | `image.default_timeout_sec`，未设置时为 `180` |
 | `--reference <path>` | `-r` | 用于迁移风格或主体的参考图像。可重复使用（`-r a.png -r b.png`），也可以用逗号分隔。会校验大小（≤5MB）、格式（通过魔数识别 PNG/JPEG/GIF/WebP）和数量：`codex` 最多接受 5 张，`antigravity` 最多 3 张。超过上限，或在 `pollinations` 上指定任何参考图，都会以退出码 4 拒绝。 | |
 | `--yes` | `-y` | 跳过成本确认提示。 | `false` |
 | `--no-prompt-in-manifest` | | 在 `manifest.json` 中存储提示词的 SHA256，而不是原文。 | `false` |

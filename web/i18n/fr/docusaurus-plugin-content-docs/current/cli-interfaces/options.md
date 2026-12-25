@@ -406,13 +406,13 @@ Le format de sortie est contrôlé par chaque sous-commande via `--output <text|
 | Option | Court | Description | Valeur par défaut |
 |:-----|:------|:-----------|:--------|
 | `--vendor <name>` | | `auto` \| `codex` \| `antigravity` \| `pollinations` \| `all`. `auto` utilise le premier fournisseur prêt, `all` les compare. | `image.default_vendor`, sinon `auto` |
-| `--size <size>` | | `WxH` avec deux bords divisibles par 16, de 16 à 3840, rapport d’aspect 1:3–3:1, ou `auto`. | valeur par défaut du fournisseur |
-| `--quality <level>` | | `low` \| `medium` \| `high` \| `auto`. | valeur par défaut du fournisseur |
+| `--size <size>` | | `WxH` avec deux bords divisibles par 16, de 16 à 3840, rapport d’aspect 1:3–3:1, ou `auto`. | `image.default_size`, sinon `1024x1024` |
+| `--quality <level>` | | `low` \| `medium` \| `high` \| `auto`. | `image.default_quality`, sinon `auto` |
 | `--count <n>` | `-n` | Nombre d’images, 1..5. | `1` |
 | `--output-dir <dir>` | | Répertoire de sortie. Doit se trouver dans `$PWD` sauf si `--allow-external-output` est défini. | `.agents/results/images/{timestamp}/` |
 | `--allow-external-output` | | Autorise les chemins `--output-dir` hors de `$PWD`. | `false` |
 | `--model <name>` | | Modèle du fournisseur `pollinations` ; `codex` et `antigravity` choisissent eux-mêmes le leur. | `flux` |
-| `--timeout <duration>` | | Délai par image sous forme de durée. | valeur par défaut du fournisseur |
+| `--timeout <duration>` | | Délai par image sous forme de durée. | `image.default_timeout_sec`, sinon `180` |
 | `--reference <path>` | `-r` | Image de référence pour le transfert de style/sujet. Répétable (`-r a.png -r b.png`) ou séparée par des virgules. Validée selon la taille (≤5 Mo), le format (PNG/JPEG/GIF/WebP via octets magiques) et la quantité : `codex` en prend jusqu'à 5, `antigravity` jusqu'à 3. Davantage, ou une seule avec `pollinations`, est refusé avec le code de sortie 4. | |
 | `--yes` | `-y` | Ignore l’invite de confirmation du coût. | `false` |
 | `--no-prompt-in-manifest` | | Stocke le SHA256 du prompt au lieu du texte brut dans `manifest.json`. | `false` |

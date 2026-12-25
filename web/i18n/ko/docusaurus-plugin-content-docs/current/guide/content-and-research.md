@@ -24,6 +24,7 @@ description: PDF, HWP, Office 문서 추출, 음성, 학술 및 웹 리서치, �
 | 벤더 로고가 들어간 기술 스택 포스터 | `/architecture`(stack route) | Python 3.9 이상, 로고용 네트워크 | Mermaid 블록, upstream stack-diagram 스킬이 만든 `.stack.html`도 생성 | [다이어그램 엔진](./diagram-engine.md#stack-posters-stack-diagram) |
 | 커뮤니티 시장 조사 | `oma-market` 스킬, `oma market` | Python 3.12 이상 | `.agents/results/market/` 아래의 브리프 | [시장 조사](./market-research.md) |
 | 에이전트 대화 요약 | `/recap`, `oma recap` | 없음 | CLI에서는 리캡 JSON, `/recap`에서는 날짜가 붙은 Markdown 리캡 | [아래](#recap-agent-conversations) |
+| 제품 문구 검토 또는 수정 | `/unslop` | `oma-unslop` 스킬 | 지적 사항 또는 수정한 문구 | [문구 검토](../core-concepts/workflows.md#unslop) |
 | 현지화된 문장 번역 또는 검토 | `oma-translation` 스킬 | 없음 | 대상 언어 텍스트 또는 증거 기반 검토 | [아래](#translate-or-review-localized-content) |
 | 학술 문장 초안 또는 검토 | `oma-academic-writing` 스킬 | 없음 | Claim-Evidence Map이 포함된 초안, 수정본 또는 준수 보고서 | [아래](#draft-or-audit-academic-writing) |
 

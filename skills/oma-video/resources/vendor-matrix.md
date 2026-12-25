@@ -81,7 +81,7 @@ and the caption times are estimated. `warnings` names the reason.
 | Fallback | no `visual.ref`, a missing directory, no browser, or a failed export -> oma-image |
 | Use | explainer structure and code frames |
 
-## Pexels (VisualProvider: stock) — paid, opt-in
+## Pexels (VisualProvider: stock) — free with a key, opt-in
 
 | Field | Value |
 |-------|-------|

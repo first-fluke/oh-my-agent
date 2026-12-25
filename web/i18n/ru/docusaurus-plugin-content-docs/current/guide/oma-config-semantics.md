@@ -84,6 +84,7 @@ oma doctor --profile                           # loaded files, resolved preset, 
 | `serena.mode` | `bridge` | Оба файла отсутствуют или ключ не задан |
 | `serena.auto_update` | `true` | Оба файла отсутствуют или ключ не задан |
 | `telemetry` | `false` | Оба файла отсутствуют или ключ не задан |
+| `vendor_auto_update` | не задано | Оба файла отсутствуют или ключ не задан; настройки обновления вендоров тогда не меняются |
 | `language` | `en` | Оба файла отсутствуют или ключ не задан |
 | `model_preset` | Требуется | Поставляемый шаблон проекта использует `auto`; схема требует непустое значение. |
 | `translation_voice` | `balanced` | Оба файла отсутствуют или ключ не задан |
@@ -96,11 +97,12 @@ oma doctor --profile                           # loaded files, resolved preset, 
 не наследуя настройки посторонних проектов-предков. Выбор `none` в проекте
 для семантической памяти переопределяет глобальный выбор AgentMemory.
 
-## Примечания
+## Примечания {#notes}
 
 - `language` в `oma-config.yaml` управляет языком ответов агента. Установка сохраняет уже записанное значение и в интерактивном, и в автоматическом режиме. Новые установки читают `LC_ALL`, `LC_MESSAGES`, затем `LANG` и переходят к локали runtime, если ни одна не задана. Региональные, скриптовые и кодировочные суффиксы сопоставляются с поддерживаемым базовым языком; неподдерживаемые локали, `C` и `POSIX` используют `en`. Запроса языка нет. Предупреждения install/update используют локаль системы (`$LANG`).
 - `auto_update_cli` использует проектные переопределения раньше глобальных значений по умолчанию и по умолчанию включён, если ни одна из областей его не задаёт.
 - `telemetry` (по умолчанию `false`) сопоставляется с собственной настройкой отказа каждого поставщика, которую `oma install` / `oma update` / `oma link` записывает следующим образом: Claude `DISABLE_TELEMETRY` + `CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY`, Gemini/Qwen `privacy.usageStatisticsEnabled`, Codex `analytics.enabled` + `feedback.enabled`, Grok `[features] telemetry`, Antigravity (agy) `enableTelemetry` в `~/.gemini/antigravity-cli/settings.json`. Значение `telemetry: true` снова включает участие, удаляя отказ OMA для данного поставщика.
+- `vendor_auto_update` по умолчанию не задан, и тогда oma не меняет настройки обновления ни одного вендора. При `false` команды `oma install` / `oma update` / `oma link` записывают собственный отказ вендора от обновлений: Claude `env.DISABLE_AUTOUPDATER`, Codex `check_for_update_on_startup` и Qwen `general.enableAutoUpdate` в конфигурации проекта; Grok `[cli] auto_update`, Kiro `app.disableAutoupdates`, opencode `update`, Kilo `autoupdate`, Kimi `[upgrade] auto_install` и Copilot `autoUpdate` в пользовательской конфигурации каждого CLI, когда этот CLI уже создал свой каталог конфигурации. `true` убирает отказы, записанные oma. У Antigravity, Cursor, pi, Command Code, ZCode и Hermes нет отказа через файл конфигурации, и они не меняются.
 - `diagram` выведен из использования и игнорируется: `archify` и `stack-diagram` теперь разрешаются напрямую как upstream agent skill, без отдельной команды CLI и без раздела конфигурации. См. [Diagram Engine](/docs/guide/diagram-engine).
 - `video.hyperframes.check_interval_min` ограничивает проверки последней версии инструментальной цепочки HyperFrames на каждый запуск (`oma video compose`, `oma update`); навыки heygen-com/hyperframes устанавливаются через skills CLI.
 - `market` (`path|python|save_dir`) настраивает установленный движок `last30days` за `oma market`; `managed|channel|check_interval_min` устарели и игнорируются. См. [Market Research](/docs/guide/market-research).

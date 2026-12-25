@@ -122,7 +122,7 @@ Für große Scopes wird an den QA-Agent-Subagenten delegiert. Mit der `--fix`-Op
 
 ---
 
-## Sitzungs-ID-Strategie
+## Sitzungs-ID-Strategie {#session-id-strategy}
 
 Eine Sitzungs-ID benennt einen ganzen Lauf: seine Entscheidungen, Notizen, den Plan, die Agentenläufe und die Berichte. `/work`, `/ultrawork` und `/oma-mode` nehmen die erste, die zutrifft:
 

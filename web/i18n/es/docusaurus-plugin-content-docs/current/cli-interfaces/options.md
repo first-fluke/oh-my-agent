@@ -406,13 +406,13 @@ El formato de salida se controla por subcomando mediante `--output <text|json>`.
 | Flag | Corto | Descripción | Predeterminado |
 |:-----|:------|:-----------|:--------|
 | `--vendor <name>` | | `auto` \| `codex` \| `antigravity` \| `pollinations` \| `all`. `auto` usa el primer proveedor disponible; `all` los compara. | `image.default_vendor` o, en su defecto, `auto` |
-| `--size <size>` | | `WxH` con ambos bordes divisibles por 16, entre 16 y 3840, con una relación de aspecto de 1:3 a 3:1, o `auto`. | predeterminado del proveedor |
-| `--quality <level>` | | `low` \| `medium` \| `high` \| `auto`. | predeterminado del proveedor |
+| `--size <size>` | | `WxH` con ambos bordes divisibles por 16, entre 16 y 3840, con una relación de aspecto de 1:3 a 3:1, o `auto`. | `image.default_size` o, en su defecto, `1024x1024` |
+| `--quality <level>` | | `low` \| `medium` \| `high` \| `auto`. | `image.default_quality` o, en su defecto, `auto` |
 | `--count <n>` | `-n` | Número de imágenes, 1..5. | `1` |
 | `--output-dir <dir>` | | Directorio de salida. Debe estar dentro de `$PWD`, salvo que se establezca `--allow-external-output`. | `.agents/results/images/{timestamp}/` |
 | `--allow-external-output` | | Permite rutas de `--output-dir` fuera de `$PWD`. | `false` |
 | `--model <name>` | | Modelo del proveedor `pollinations`; `codex` y `antigravity` eligen el suyo por sí mismos. | `flux` |
-| `--timeout <duration>` | | Timeout por imagen mediante un valor de duración. | predeterminado del proveedor |
+| `--timeout <duration>` | | Timeout por imagen mediante un valor de duración. | `image.default_timeout_sec` o, en su defecto, `180` |
 | `--reference <path>` | `-r` | Imagen de referencia para transferir estilo o tema. Repetible (`-r a.png -r b.png`) o separada por comas. Se valida el tamaño (≤5 MB), el formato (PNG/JPEG/GIF/WebP mediante magic bytes) y la cantidad: `codex` admite hasta 5 y `antigravity` hasta 3. Más, o cualquiera en `pollinations`, se rechaza con el código de salida 4. | |
 | `--yes` | `-y` | Omite el prompt de confirmación del coste. | `false` |
 | `--no-prompt-in-manifest` | | Guarda el SHA256 del prompt en lugar del texto sin procesar en `manifest.json`. | `false` |

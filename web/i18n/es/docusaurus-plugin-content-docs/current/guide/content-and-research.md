@@ -24,6 +24,7 @@ Elige según el artefacto que necesitas y después usa el comando o punto de ent
 | Póster de stack tecnológico con logotipos de proveedores | `/architecture` (ruta stack) | Python 3.9+, red para los logotipos | Bloque Mermaid y `.stack.html` de la habilidad upstream stack-diagram | [Motor de diagramas](./diagram-engine.md#stack-posters-stack-diagram) |
 | Investigación de mercado en comunidades | habilidad `oma-market`, `oma market` | Python 3.12+ | Un informe bajo `.agents/results/market/` | [Investigación de mercado](./market-research.md) |
 | Resumir conversaciones de agentes | `/recap`, `oma recap` | ninguno | JSON de recap desde el CLI; un recap en Markdown fechado desde `/recap` | [abajo](#recap-agent-conversations) |
+| Revisar o corregir textos de producto | `/unslop` | habilidad `oma-unslop` | Hallazgos o texto revisado | [Revisión de textos](../core-concepts/workflows.md#unslop) |
 | Traducir o revisar prosa localizada | habilidad `oma-translation` | ninguno | Texto en el idioma de destino o revisión respaldada por evidencia | [abajo](#translate-or-review-localized-content) |
 | Redactar o auditar prosa académica | habilidad `oma-academic-writing` | ninguno | Borrador, revisión o informe de cumplimiento con Claim-Evidence Map | [abajo](#draft-or-audit-academic-writing) |
 

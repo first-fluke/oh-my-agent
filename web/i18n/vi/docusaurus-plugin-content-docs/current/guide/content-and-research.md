@@ -24,6 +24,7 @@ Hướng dẫn này định tuyến công việc về tài liệu, âm thanh, ng
 | Poster tech-stack kèm logo vendor | `/architecture` (stack route) | Python 3.9+, network để lấy logo | Mermaid block, kèm `.stack.html` từ upstream skill stack-diagram | [Diagram Engine](./diagram-engine.md#stack-posters-stack-diagram) |
 | Nghiên cứu thị trường từ cộng đồng | Skill `oma-market`, `oma market` | Python 3.12+ | Một brief dưới `.agents/results/market/` | [Nghiên cứu thị trường](./market-research.md) |
 | Tóm tắt hội thoại agent | `/recap`, `oma recap` | không có | Recap JSON từ CLI; recap Markdown theo ngày từ `/recap` | [bên dưới](#recap-agent-conversations) |
+| Review hoặc sửa văn bản sản phẩm | `/unslop` | Skill `oma-unslop` | Phát hiện hoặc văn bản đã sửa | [Review văn bản](../core-concepts/workflows.md#unslop) |
 | Dịch hoặc review prose đã localize | Skill `oma-translation` | không có | Text ngôn ngữ đích hoặc review có evidence | [bên dưới](#translate-or-review-localized-content) |
 | Soạn hoặc audit prose học thuật | Skill `oma-academic-writing` | không có | Draft, revision hoặc compliance report kèm Claim-Evidence Map | [bên dưới](#draft-or-audit-academic-writing) |
 

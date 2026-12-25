@@ -416,7 +416,7 @@ A skill `security-audit` da Cloudflare é um motor opcional, usado em um único 
 
 **Etapas:**
 1. **Resolver o brief e o modo:** escolha `shorts` (9:16), `explainer` (16:9) ou `demo` (uma gravação de tela feita por uma pessoa, fornecida com `--capture`); aplique os padrões do modo, que podem ser substituídos por flags.
-2. **Compor o script:** gere cenas e narração (LLM quando houver uma chave; caso contrário, outline determinístico do brief).
+2. **Compor o script:** O agente escreve as cenas e a narração e as passa com `--script <path>`. Sem esse arquivo, a CLI monta um outline determinístico a partir do brief. Ela não chama nenhum LLM.
 3. **Sintetizar assets:** narração via `oma-voice`, visuais via `oma-image` por padrão, alinhamento de legendas sem chave e, para `demo`, a gravação humana ingerida. Um frame de `oma-slide` é usado somente em uma cena cujo `visual.ref` nomeia um diretório de deck existente; os visuais de estoque (Pexels) são alcançados com `--visual stock` quando a chave correspondente está definida. `--source web --url` acrescenta apenas o contexto da URL; a CLI não abre nem grava um navegador. Cada provider degrada para um fallback determinístico.
 4. **Construir o render-spec:** escreva `render-spec.json` (a fronteira de determinismo) e assets no diretório de execução.
 5. **Renderizar:** inicie o projeto HyperFrames gerenciado (ou MoneyPrinterTurbo) como subprocesso. Falha normal do compositor ou toolchain reprova a execução; o placeholder determinístico só fica disponível no caminho explícito de mock/teste (`OMA_VIDEO_MOCK=1`). Uma execução `demo` precisa de `--polish` para passar a captura pela composição `Demo`, na qual as informações pessoais são mascaradas; sem ele, o MP4 de saída é a captura bruta, sem mascaramento.

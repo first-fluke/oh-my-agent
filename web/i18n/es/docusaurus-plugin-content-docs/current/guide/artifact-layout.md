@@ -52,7 +52,7 @@ Si la evidencia de ejecución estructurada registra el archivo original o su has
 
 Install, update y link ignoran `.agents/results/`, `.agents/state/` y `docs/plans/` en Git de forma predeterminada. `docs/decisions/` queda fuera de esa exclusión predeterminada. Revisa el `.gitignore` del proyecto cuando adoptes un contrato o un plan de trabajo que el equipo deba versionar.
 
-## Migrar un proyecto existente
+## Migrar un proyecto existente {#migrate-an-existing-project}
 
 Previsualiza primero la migración:
 

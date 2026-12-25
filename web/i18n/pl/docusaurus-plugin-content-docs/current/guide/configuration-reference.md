@@ -47,8 +47,9 @@ Poniższe klucze są odczytywane przez bieżący schemat runtime’u albo przez 
 | `translation_voice` | `formal`, `balanced`, `interpreter` | `balanced` w dostarczonym szablonie | Wybór głosu dla `oma-translation`. |
 | `date_format` | `ISO`, `US`, `EU` | `ISO` w dostarczonym szablonie; pominięcie nie ustawia jawnego nadpisania | Preferencja formatowania dat. |
 | `timezone` | nazwa IANA | systemowa strefa czasowa | Daty używane w harmonogramach i raportach. |
-| `auto_update_cli` | boolean | `true` | Tła sprawdzające wersję CLI; wyłącz je wartością `false`. |
+| `auto_update_cli` | boolean | `true` | Aktualizacje CLI w tle: na końcu `oma update` oraz z `oma hook`, gdy zasoby projektu są nowsze niż CLI (tylko CLI, najwyżej co sześć godzin); wyłącz je wartością `false`. |
 | `telemetry` | boolean | `false` | Zgoda na telemetrię dostawcy używana podczas instalacji, aktualizacji i uzgadniania linków. |
+| `vendor_auto_update` | boolean | nieustawione | Jeden przełącznik dla samoaktualizacji wszystkich wybranych CLI dostawców: `false` zapisuje wyłączenie aktualizacji każdego dostawcy, `true` usuwa wyłączenia zapisane przez OMA, a bez tego klucza ustawienia aktualizacji dostawców pozostają bez zmian. Klucze poszczególnych dostawców podają [uwagi](/docs/guide/oma-config-semantics#notes). |
 | `model_preset` | niepusty string | `auto` w nowych szablonach | `auto`, wbudowany preset modeli albo klucz `providers.<name>`. `OMA_MODEL_PRESET` nadpisuje go dla jednego procesu. |
 | `free` | `base_url`, `api_key_env`, `model` | nieustawione | Starsza pisownia `providers.free` (`model` to tam `default_model`); nadal jest odczytywana, a `oma update` ją przenosi. |
 | `providers` | `docs`, `web`, `code_intelligence`, `code_intelligence_guard`, `semantic_memory`; sekcje poświadczeń `brave`, `exa`, `honcho`; każdy inny `<name>` → obiekt dostawcy LLM | `context7`, `native`, `serena`, `block`, `agentmemory`; brak poświadczeń i dostawców LLM | Wybór dostawców dokumentacji, wyszukiwania, inteligencji kodu i pamięci semantycznej, przechowywanie odwołań do ich poświadczeń oraz deklaracja endpointów LLM, przez które można kierować agentów. Zobacz [Dostawcy](#providers). |
@@ -233,6 +234,7 @@ Zarządzany `.agents/skills/oma-orchestration/config/cli-config.yaml` zawiera t�
 | `prompt_flag` | string albo `none`/`null` w celu wyłączenia | Flaga łączona z promptem; po wyłączeniu używany jest prompt pozycyjny. |
 | `auto_approve_flag` | string | Flaga dostawcy wyłączająca pytanie o zgodę podczas zapisu. Pomijana w trybie tylko do odczytu. |
 | `read_only_flag` | string | Flaga dostawcy tylko do odczytu. Gdy jej brak, builder używa zapasowej wartości właściwej dla dostawcy albo ostrzega. |
+| `edit_only_flag` | string | Flaga dostawcy, która zatwierdza edycje plików i nic więcej; używa jej `--edit-only`. Gdy jej brak, builder używa wbudowanego trybu, a dostawca bez takiego trybu odmawia uruchomienia. Flaga zatwierdzająca każde narzędzie jest odrzucana. |
 | `output_format_flag` | string | Flaga wybierająca wynik czytelny maszynowo. |
 | `output_format` | string | Wartość łączona z `output_format_flag`. |
 | `model_flag` | string | Flaga łączona z `default_model`. |
