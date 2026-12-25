@@ -423,6 +423,58 @@ fn equal_fixtures() {
     ]);
 }
 
+/// The star can give another `cart`, so everything that `ty` lists is asked about once more.
+#[test]
+fn a_fixture_beside_a_star_import() {
+    check(&[
+        ("tests/__init__.py", ""),
+        (
+            "tests/more.py",
+            "import pytest\n\n@pytest.fixture\ndef shop(): ...  # is:shop\n",
+        ),
+        (
+            "tests/conftest.py",
+            r"
+import pytest
+from tests.more import *
+
+@pytest.fixture
+def cart(shop):  # is:cart use:shop
+    return shop  # use:shop
+
+@pytest.fixture
+def full(cart):  # use:cart
+    return cart  # use:cart
+",
+        ),
+        (
+            "tests/test_cart.py",
+            r"
+import pytest
+
+def test_total(
+    cart: object,  # use:cart
+    shop,  # use:shop
+):
+    cart = cart or shop  # use:cart use:cart use:shop
+    print(cart, lambda: cart)  # use:cart use:cart
+
+    def inner(cart):
+        return cart
+
+    return inner(cart)  # use:cart
+
+def helper(cart):
+    return cart
+
+@pytest.mark.parametrize('cart', [1])
+def test_given(cart):
+    return cart
+",
+        ),
+    ]);
+}
+
 /// The same in folders without an `__init__.py`, and below a folder whose name can be in no import.
 #[test]
 fn equal_modules_without_packages() {
@@ -743,6 +795,20 @@ fn modules_by_their_whole_names_in_other_words() {
     ]);
 }
 
+/// The module `cart` is no use of the function, also where `ty` ends at the import that has loaded the module.
+#[test]
+fn a_module_that_its_package_loads() {
+    check(&[
+        ("shop/__init__.py", "from .cart import Cart  # use:Cart\n"),
+        ("shop/cart.py", "class Cart: ...  # is:Cart\n"),
+        ("shop/price.py", "def cart(): ...  # is:cart\n"),
+        (
+            "main.py",
+            "from shop import cart\nimport shop\n\ncart.Cart()  # use:Cart\nshop.cart.Cart()  # use:Cart\n",
+        ),
+    ]);
+}
+
 /// Only `ty` knows from which folder the name of a package counts that an import names by dots. And the last line can go on
 /// where the file ends.
 #[test]
@@ -823,6 +889,319 @@ fn a_module_whose_name_is_taken() {
     }
 }
 
+/// `ty` gives a module no declaration, only a type.
+#[test]
+fn a_module_with_the_name_of_an_attribute() {
+    check(&[
+        ("shop/__init__.py", ""),
+        ("shop/cart.py", "class Cart: ...\n"),
+        (
+            "main.py",
+            "import shop.cart\n\nclass Shop:\n    cart = 1  # is:Shop/cart\n\nshop.cart.Cart()\n",
+        ),
+    ]);
+}
+
+/// For `ty` the name `routes` is nothing in this circle, but it knows which module it means.
+#[test]
+fn modules_that_import_everything_from_each_other() {
+    check(&[
+        ("tests/__init__.py", ""),
+        ("tests/utils/__init__.py", "from .login import *\n"),
+        (
+            "tests/utils/login.py",
+            "from tests.utils import routes\n\ndef login():\n    return routes.users  # use:users\n",
+        ),
+        (
+            "tests/utils/routes/__init__.py",
+            "users = 1  # is:users\ndef one(name): ...  # is:one\n",
+        ),
+        (
+            "tests/test_a.py",
+            r"
+from tests.utils import routes
+
+def test_a():
+    routes.users  # use:users
+    routes.one('a')  # use:one
+    routes.one('b')  # use:one
+",
+        ),
+        ("tests/other.py", "def open(): ...  # is:open\n"),
+        (
+            "tests/test_b.py",
+            "from tests.utils import routes\n\nroutes.open()  # open:open\n",
+        ),
+    ]);
+}
+
+/// `ty` takes an attribute for either value when a class and one above it both set it.
+#[test]
+fn attributes_that_two_classes_set() {
+    check(&[
+        (
+            "shop.py",
+            r"
+class Cart:
+    total = 1  # is:Cart/total
+
+class Order(Cart):
+    total = 2  # is:Order/total
+
+class Other:
+    total = 3  # is:Other/total
+
+class Base:
+    def __init__(self):
+        self.kind = Cart
+        self.cart = self.kind()
+        self.plain = Cart()
+        self.same = Cart()
+
+    def first(self):
+        return self.cart.total + self.plain.total  # use:Cart/total
+
+class Between(Base):
+    def between(self):
+        return self.cart.total  # use:Cart/total
+
+class More(Base):
+    def __init__(self):
+        self.plain = Other()
+",
+        ),
+        (
+            "main.py",
+            r"
+import shop
+from shop import Between, More
+
+class Sub(Between, More):
+    def __init__(self):
+        self.kind = shop.Order
+        self.cart = self.kind()
+
+    def run(self):
+        cart = self.kind()
+        self.cart.total + cart.total  # use:Order/total
+        self.same.total  # use:Cart/total
+        self.plain.total  # use:Other/total
+
+class Last(Sub):
+    def run(self):
+        def inner():
+            return self.cart.total  # use:Order/total
+        return inner
+
+class Late(Between):
+    def change(self):
+        self.cart = shop.Other()
+
+    def run(self):
+        self.cart.total  # use:Cart/total use:Other/total
+
+class Alone:
+    def run(self, cart: shop.Cart):
+        return cart.total  # use:Cart/total
+",
+        ),
+    ]);
+}
+
+/// These functions do not say what they give, and behind their decorators `ty` does not know it.
+#[test]
+fn values_behind_decorators_of_python() {
+    check(&[
+        (
+            "shop.py",
+            r#"
+import contextlib
+import functools
+from contextlib import asynccontextmanager
+from functools import cached_property, lru_cache
+
+class Cart:
+    total = 1  # is:Cart/total
+
+    def refill(self, size): ...  # is:size
+
+class Other:
+    total = 2  # is:Other/total
+
+class Shop:
+    @cached_property
+    def cart(self):
+        return Cart()
+
+    @contextlib.contextmanager
+    def held(self, size=1):  # is:size@held
+        try:
+            yield Cart()
+        finally:
+            self.cart.total  # use:Cart/total
+
+    @functools.cache
+    def kept(self):
+        return Cart()
+
+    @cached_property
+    def told(self) -> "Other":
+        return Other()
+
+    @property
+    def near(self) -> "Cart": ...
+
+    @near.setter
+    def near(self, cart) -> "Shop": ...
+
+@lru_cache(
+    maxsize=Cart().total,  # use:Cart/total
+)
+def made():
+    return Cart()
+
+@asynccontextmanager
+async def ahead():
+    yield Cart()
+"#,
+        ),
+        (
+            "main.py",
+            r"
+from shop import Shop, ahead, made
+
+class Till:
+    def __init__(self):
+        self.shop = Shop()
+
+    def run(self, last=1):
+        cart = self.shop.cart
+        cart.total + self.shop.told.total  # use:Cart/total use:Other/total
+        self.shop.near.total  # use:Cart/total
+        with self.shop.held(
+            size=1,  # use:size@held
+        ) as other: other.total  # use:Cart/total
+        with self.shop.held(cart.total) as (one): one.refill(size=2)  # use:Cart/total use:size
+        return self.shop.kept().total + made().total  # use:Cart/total
+
+async def run():
+    async with ahead() as cart:
+        with Shop().held() as other:
+            cart.total + other.total  # use:Cart/total
+",
+        ),
+    ]);
+}
+
+/// Decorators that only have such a name can make anything of a function.
+#[test]
+fn values_behind_other_decorators() {
+    check(&[
+        (
+            "shop.py",
+            r#"
+import functools
+from contextlib import contextmanager
+
+class Cart:
+    total = 1  # is:Cart/total
+
+def cache(function):
+    return functools.partial(function)
+
+@cache
+def made():
+    return Cart()
+
+class Held:
+    total = 2
+
+    def __enter__(self) -> "Held": ...
+    def __exit__(self, *all): ...
+
+def held():
+    return Held()
+
+@functools.wraps(held)
+@contextmanager
+def other():
+    yield Cart()
+"#,
+        ),
+        (
+            "main.py",
+            r"
+from shop import held, made, other
+
+made().total  # open:Cart/total
+with held() as cart:
+    cart.total
+with other() as cart, held() as more:
+    cart.total  # open:Cart/total
+",
+        ),
+    ]);
+}
+
+/// Without a call `ty` knows nothing of what stands behind `super()`.
+#[test]
+fn members_of_the_classes_above() {
+    check(&[
+        (
+            "base.py",
+            r"
+from functools import cached_property
+
+class Base:
+    size = 1  # is:Base/size
+
+    @property
+    def total(self): ...  # is:Base/total
+
+    @cached_property
+    def kept(self): ...  # is:Base/kept
+",
+        ),
+        (
+            "main.py",
+            r"
+import base
+from base import Base
+
+class Mixed:
+    size = 2
+
+class Cart(Base, Mixed):
+    size = 3
+
+    @property
+    def total(self):
+        return super().total + super(Cart, self).total  # use:Base/total
+
+    def more(self):
+        return super().size, super().kept  # use:Base/size use:Base/kept
+
+class Other(Mixed, base.Base):
+    def more(self):
+        return super().size
+
+class Last(Cart):
+    def more(self):
+        first = super().size
+        return super(Cart, self).size  # open:Base/size
+
+def made():
+    class Base:
+        size = 4
+
+    class Near(Base):
+        def more(self):
+            return super().size  # open:Base/size
+",
+        ),
+    ]);
+}
+
 /// The tests of a package have its name, and import it.
 #[test]
 fn tests_with_the_name_of_their_package() {
@@ -852,20 +1231,22 @@ shop.Cart().total  # use:Cart use:Cart/total
 
 #[test]
 fn a_module_with_a_stub() {
-    check(&[
-        (
-            "cart.py",
-            "class Cart:  # is:Cart@code\n    total = 0  # is:Cart/total@code\n    def close(self): ...  # is:Cart/close@code\n",
-        ),
-        (
-            "cart.pyi",
-            "class Cart:\n    total: int\n    def close(self) -> Cart: ...  # use:Cart@code\n",
-        ),
-        (
-            "app.py",
-            "from cart import Cart  # use:Cart@code\n\nCart(total=1).close()  # use:Cart@code use:Cart/total@code use:Cart/close@code\n",
-        ),
-    ]);
+    for stub in ["cart.pyi", "cart-stubs/__init__.pyi"] {
+        check(&[
+            (
+                "cart.py",
+                "class Cart:  # is:Cart@code\n    total = 0  # is:Cart/total@code\n    def close(self): ...  # is:Cart/close@code\n",
+            ),
+            (
+                stub,
+                "class Cart:\n    total: int\n    def close(self) -> Cart: ...  # use:Cart@code\n",
+            ),
+            (
+                "app.py",
+                "from cart import Cart  # use:Cart@code\n\nCart(total=1).close()  # use:Cart@code use:Cart/total@code use:Cart/close@code\n",
+            ),
+        ]);
+    }
 }
 
 /// `ty` takes the first parameter of every method for the object.
@@ -1032,6 +1413,34 @@ def f(one: One, two: Two, three: Three, under: Under, hidden: Hidden, outside: O
 ",
         ),
     ]);
+}
+
+/// A class with a constructor of its own gives what `partial` keeps for it to that, and not to its attributes.
+#[test]
+fn arguments_that_are_kept_for_a_class() {
+    check(&[(
+        "shop.py",
+        r"
+from functools import partial
+
+class Cart:
+    def __init__(self, total, **more):  # is:total
+        self.total = total  # is:Cart/total use:total
+        self.size = more  # is:Cart/size
+
+class Order(Cart):
+    def refill(self, total):
+        return partial(self.refill, total=1)
+
+    @classmethod
+    def later(cls, loose):
+        partial(loose.refill, total=1)  # open:total open:Cart/total
+        return partial(cls, total=1)  # open:total
+
+partial(Cart, total=1, size=2)  # open:total open:Cart/size
+partial(Order, total=1)  # open:total
+",
+    )]);
 }
 
 /// The type of the value tells whose member a text means.
@@ -1229,7 +1638,7 @@ def read(size): ...  # is:size
 make(total=1)  # use:total@make
 make(total)  # use:total@module
 other(total=1)
-partial(make, total=1)  # open:total@make open:total@add open:total@half
+partial(make, total=1)  # use:total@make
 asyncio.to_thread(make, total=1)  # open:total@make open:total@add open:total@half
 
 def f(cart):

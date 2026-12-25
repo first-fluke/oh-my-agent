@@ -25,7 +25,7 @@ use serde_json::{Value, json};
 use crate::environment::{Installed, among_packages, is_among_links, real};
 use crate::files::Files;
 use crate::setup::{Setup, Temporary, unwritable, written};
-use crate::tokens::in_name;
+use crate::tokens::{in_name, name_at};
 use crate::typeshed;
 
 /// The memory that `ty` needs for a question as a rule.
@@ -281,6 +281,10 @@ impl<'c> Ty<'c> {
 
     /// What it has looked at for everything that it has answered so far.
     pub fn seen(&self) -> Result<Seen, Refusal> {
+        if self.asked.is_empty() {
+            // Then its log can be missing.
+            return Ok(Seen::default());
+        }
         let failed = |why: &str| {
             let message = format!("cannot read what `ty` has written down: {why}");
             Refusal::new(Reason::EngineFailed, message)
@@ -415,6 +419,9 @@ impl<'c> Ty<'c> {
             let (Ok(declared), Ok(further)) = (&all[at], further) else {
                 continue;
             };
+            if further.is_empty() {
+                continue;
+            }
             let is_known = |target: &&Target| {
                 let name = target.path().map(module);
                 declared
@@ -489,6 +496,28 @@ impl<'c> Ty<'c> {
         Ok(all.collect())
     }
 
+    /// The modules that the names at these places stand for. Of `shop.cart.Cart` this alone leads from `cart` to its file.
+    pub fn modules(&mut self, spots: &[Spot]) -> Result<Vec<Option<Target>>, Refusal> {
+        let all = self.about_places("textDocument/typeDefinition", spots, &json!({}))?;
+        let all = all.into_iter().zip(spots).map(|(types, spot)| {
+            let text = self.text(&spot.path).ok()?;
+            let name = name_at(text.as_str(), spot.offset);
+            types.ok()?.into_iter().find_map(|target| match target {
+                // The range that `ty` gives is the whole file.
+                Target::Inside(Spot { path, offset: 0 }) | Target::Module(path)
+                    if is_called(Path::new(path.as_str()), name) =>
+                {
+                    Some(Target::Module(path))
+                }
+                Target::Outside(file, Position::START) if is_called(&file, name) => {
+                    Some(Target::Outside(file, Position::START))
+                }
+                _ => None,
+            })
+        });
+        Ok(all.collect())
+    }
+
     /// What the declaration of a type says about its values.
     fn type_at(&self, target: Target) -> Type {
         let (text, offset, file) = match &target {
@@ -529,7 +558,7 @@ impl<'c> Ty<'c> {
     /// The classes in the brackets behind a class of the project. Of several that one can be it is the first, and
     /// those that `ty` is not sure about are missing.
     pub fn bases(&mut self, class: &Spot) -> Result<Said<Vec<Target>>, Refusal> {
-        let (line, character) = self.context.read(&class.path)?.to_lsp(class.offset);
+        let (line, character) = self.text(&class.path)?.to_lsp(class.offset);
         let at = json!({ "line": line, "character": character });
         let range = json!({ "start": at, "end": at });
         let uri = self.uri(&class.path);
@@ -584,8 +613,7 @@ impl<'c> Ty<'c> {
             if !self.asked.contains(path) {
                 self.asked.insert(path.clone());
             }
-            let behind = &self.opened[path].0.as_str()[*offset..];
-            let name = behind.split(|c| !in_name(c)).next().unwrap_or_default();
+            let name = name_at(self.opened[path].0.as_str(), *offset);
             if !self.names.contains(name) {
                 self.names.insert(name.to_owned());
             }
@@ -753,6 +781,12 @@ fn original(context: &Context, copy: &Path) -> Option<ProjectPath> {
     is_only.then_some(path)
 }
 
+/// Is this the file of a module with this name?
+fn is_called(file: &Path, name: &str) -> bool {
+    let module = file.with_extension("");
+    module.ends_with(name) || module.ends_with(Path::new(name).join("__init__"))
+}
+
 fn normalize_newlines(text: &str) -> Cow<'_, str> {
     if text.contains("\r\n") {
         Cow::Owned(text.replace("\r\n", "\n"))
@@ -777,10 +811,11 @@ pub fn is_stub(path: &ProjectPath) -> bool {
     path.name().ends_with(".pyi")
 }
 
-/// The path of a module, which a stub has in common with its source.
-fn module(path: &ProjectPath) -> &str {
+/// The path of a module, which a stub has in common with its source. The stubs of `shop` can lie beside it in `shop-stubs`.
+fn module(path: &ProjectPath) -> String {
     let (path, _) = path.as_str().rsplit_once('.').unwrap_or_default();
-    path.strip_suffix("/__init__").unwrap_or(path)
+    let path = path.strip_suffix("/__init__").unwrap_or(path);
+    format!("{path}/").replace("-stubs/", "/")
 }
 
 /// The path of a file in the project. What is installed is no part of it, although it can lie in its folder.
@@ -922,6 +957,14 @@ mod tests {
             assert!(file.starts_with(&lasting) && file.exists(), "{file:?}");
         }
         assert_eq!(ask(), found);
+    }
+
+    /// Its log is not there before it has something to do.
+    #[test]
+    fn nothing_was_asked() {
+        let project = Project::new(&[("a.py", "")]);
+        let context = project.context();
+        assert_eq!(begun(&context).seen().unwrap().used, HashSet::new());
     }
 
     #[test]

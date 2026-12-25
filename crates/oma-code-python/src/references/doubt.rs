@@ -10,10 +10,10 @@ use super::classes::{Way, Whose};
 use super::{Left, Search};
 use crate::definition::{
     UNREACHED, nowhere, relevant_dead_conditions, typed, unknown, unreached, unreached_types,
-    write_behind,
 };
+use crate::meaning::write_behind;
 use crate::mentions::{Look, Mention, Scope};
-use crate::tokens::{Kind, Role, Tokens};
+use crate::tokens::{Kind, Role, Tokens, name_at};
 use crate::ty::{Spot, Target, Ty, Type};
 
 /// Functions that set fields of any class by the names of their arguments.
@@ -119,6 +119,7 @@ impl Search<'_> {
                 }
             }
         }
+        let mut kept = Vec::new();
         for ((mention, called), led) in asked.into_iter().zip(ty.definitions(&spots)?) {
             let tokens = self.files.tokens(&mention.spot.path)?;
             let led = led.unwrap_or_default();
@@ -140,7 +141,7 @@ impl Search<'_> {
             } else if is_outside && SETS_FIELDS.contains(&called) {
                 let message = format!("`{called}` takes the names of all fields");
                 let value = subject(&tokens, &mention);
-                doubts.push((Left::new(mention, Why::Text, message), value));
+                kept.push((Left::new(mention, Why::Text, message), value));
             } else if whose != Whose::Other && !(is_outside && in_pattern) {
                 let (why, mut message) = unknown(&tokens, mention.spot.offset);
                 if !led.is_empty() {
@@ -150,7 +151,36 @@ impl Search<'_> {
                 doubts.push((Left::new(mention, why, message), None));
             }
         }
+        let values = kept.iter().filter_map(|(_, value)| value.clone());
+        let mut led = ty.definitions(&values.collect::<Vec<_>>())?.into_iter();
+        for (left, value) in kept {
+            let led = value.as_ref().and_then(|_| led.next()?.ok());
+            // `partial(add, total=1)` keeps it for `add`.
+            match self.parameter(&led.unwrap_or_default())? {
+                Some(parameter) if self.asked.declared.contains(&parameter) => {
+                    self.uses.insert(left.mention.spot);
+                }
+                Some(_) => {}
+                None => doubts.push((left, value)),
+            }
+        }
         Ok(doubts)
+    }
+
+    /// The parameter with the asked name, when a name leads to a function that has one. Decorators can make another function
+    /// of it.
+    fn parameter(&self, led: &[Target]) -> Result<Option<Spot>, Refusal> {
+        let [Target::Inside(spot)] = led else {
+            return Ok(None);
+        };
+        let tokens = self.files.tokens(&spot.path)?;
+        let function = tokens.at(spot.offset);
+        if function.is_none_or(|function| !tokens.decorators(function).is_empty()) {
+            return Ok(None);
+        }
+        let mut all = tokens.with_parameter(&self.asked.name);
+        let parameter = all.find(|(name, _)| Some(*name) == function);
+        Ok(parameter.map(|(_, at)| Spot::new(&spot.path, tokens.range(at).start)))
     }
 
     /// The class of the project that a name means, by what it leads to. In a method `cls` is the one around it.
@@ -219,12 +249,14 @@ impl Search<'_> {
         // asks for it. So this gets written there.
         let mut names = Vec::new();
         for mention in &others {
-            let tokens = self.files.tokens(&mention.spot.path)?;
+            let Spot { path, offset } = &mention.spot;
+            let tokens = self.files.tokens(path)?;
             let class = tokens.class_around(mention.token);
             let (before, behind) = asking(mention.look, class.map(|class| tokens.text(class)));
-            names.push((&mention.spot, before, behind));
+            let name = name_at(tokens.source().as_str(), *offset);
+            names.push((path, before, name.to_owned() + behind));
         }
-        let ends = write_behind(ty, names.into_iter())?;
+        let ends = write_behind(ty, self.files, names)?;
         let led = ty.definitions(&ends)?;
         for ((mention, end), led) in others.into_iter().zip(ends).zip(led) {
             let led = led.unwrap_or_default();
@@ -263,12 +295,17 @@ impl Search<'_> {
         for (left, value) in untyped {
             let values = types.next().unwrap_or_default();
             let own = types.next().unwrap_or_default();
+            let tokens = self.files.tokens(&left.mention.spot.path)?;
+            let way = match tokens.role_of(left.mention.token) {
+                Role::Argument => Way::Call,
+                _ => Way::Attribute,
+            };
             // `ty` does not say what `self` and `cls` are.
             if !values.iter().any(|one| matches!(one, Type::Class(_)))
                 && let Some(value) = &value
                 && let Some(class) = self.class_of_self(value)?
             {
-                match self.whose(ty, &class, Way::Attribute)? {
+                match self.whose(ty, &class, way)? {
                     Whose::Ours => {
                         self.uses.insert(left.mention.spot);
                         continue;
@@ -301,7 +338,7 @@ impl Search<'_> {
             let mut whose = Vec::new();
             for class in classes {
                 whose.push(match class {
-                    Target::Inside(class) => self.whose(ty, class, Way::Attribute)?,
+                    Target::Inside(class) => self.whose(ty, class, way)?,
                     Target::Module(_) | Target::Outside(..) => Whose::Unknown,
                 });
             }
@@ -872,7 +909,7 @@ fn asking(look: Look, class: Option<&str>) -> (String, &'static str) {
         (Look::Request | Look::Value, Some(class)) => {
             format!("{IMPORT}\nclass TestMore({class}):\n    @fixture\n    def more(self, ")
         }
-        _ => return (String::new(), "\n"),
+        _ => return (String::new(), ""),
     };
-    (before, "): ...\n")
+    (before, "): ...")
 }

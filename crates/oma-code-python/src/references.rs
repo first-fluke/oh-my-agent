@@ -11,24 +11,25 @@ mod tests;
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::mem;
-use std::sync::Arc;
+use std::ops::Range;
 
 use oma_code_core::{
-    Answer, Context, Found, Open, Place, ProjectPath, Refusal, SourceText, Symbol, Use, UseKind,
-    Why,
+    Answer, Context, Found, Open, Place, ProjectPath, Refusal, Symbol, Use, UseKind, Why,
 };
 
 use self::classes::Classes;
-use crate::definition::{UNREACHED, is_of_module, nowhere, of_modules};
+use crate::attributes::by_own;
+use crate::decorators;
+use crate::definition::{UNREACHED, nowhere};
 use crate::environment::{Environments, Group, Order, ROUNDS, next_round};
 use crate::files::Files;
 use crate::fixtures::{asking, is_given};
 use crate::influence::Doubts;
+use crate::meaning::{self, Led, is_of_module};
 use crate::mentions::{Asked, Look, Mention, Mentions, Scope};
 use crate::setup::{Setup, Step};
-use crate::submodules;
 use crate::tokens::Role;
-use crate::ty::{Said, Spot, Target, Ty, Type};
+use crate::ty::{Spot, Target, Ty, Type};
 use crate::walk::{About, Unsure};
 
 pub fn references(context: &Context, symbol: &Symbol) -> Answer<Vec<Use>> {
@@ -257,17 +258,41 @@ impl Search<'_> {
         let others = others.filter(|spot| !inside.contains(&spot.path) || is_hidden(spot));
         if is_mixed || self.is_held(uses.iter().chain(others))? {
             let all: Vec<_> = uses.iter().cloned().collect();
+            let mut tests = Vec::new();
             for (spot, led) in all.iter().zip(self.definitions(ty, &all)?) {
                 let led = led.unwrap_or_default();
+                if led.iter().any(|target| self.is_ours(target)) {
+                    tests.extend(self.test_from(spot)?);
+                    continue;
+                }
                 // A name between quotes leads nowhere.
                 let is_text = led.is_empty() && self.called(spot)?.is_none();
-                if !is_text && !led.iter().any(|target| self.is_ours(target)) {
+                let is_in_test = |target: &Target| match target {
+                    Target::Inside(at) => {
+                        tests.iter().rev().any(|test: &Range<_>| test.contains(at))
+                    }
+                    _ => false,
+                };
+                if !is_text && !led.iter().any(is_in_test) {
                     uses.remove(spot);
                 }
             }
         }
         self.uses.extend(uses);
         Ok(())
+    }
+
+    /// The rest of a test, from the parameter that asks for the fixture. All that is done with the fixture there leads to
+    /// this parameter, or to what the test makes of it.
+    fn test_from(&self, parameter: &Spot) -> Result<Option<Range<Spot>>, Refusal> {
+        let tokens = self.files.tokens(&parameter.path)?;
+        let token = tokens.at(parameter.offset).unwrap_or_default();
+        if self.asked.fixture.is_none() || tokens.role_of(token) != Role::Parameter {
+            return Ok(None);
+        }
+        let last = tokens.inside(token).end - 1;
+        let end = Spot::new(&parameter.path, tokens.range(last).end);
+        Ok(Some(parameter.clone()..end))
     }
 
     /// Leaves out the names in the body of a class that mean one of the module, because the class does not have its own
@@ -286,7 +311,7 @@ impl Search<'_> {
         }
         let mut led = ty.definitions(&names)?;
         let mut ends = names.clone();
-        of_modules(ty, self.files, &mut ends, &mut led)?;
+        meaning::of_modules(ty, self.files, &mut ends, &mut led)?;
         for (name, end) in names.iter().zip(ends) {
             if *name != end {
                 uses.remove(name);
@@ -307,6 +332,10 @@ impl Search<'_> {
     ) -> Result<(), Refusal> {
         let is_last = step == Step::Real || group.modules.installed.is_none();
         let (mut left, mut texts) = self.explain(&mut ty, &mentions, is_last)?;
+        if is_last {
+            left = self.explain_decorated(&mut ty, left)?;
+        }
+        self.explain_own(&mut ty, &mentions, &mut left)?;
         let checked = environments.check(group, ty.seen()?);
         if !checked.unsure.is_empty() {
             let mut unsure = Vec::new();
@@ -336,6 +365,49 @@ impl Search<'_> {
             rest.put(next_round(round, false, true), left);
         }
         Ok(())
+    }
+
+    /// Asks once more about values of attributes that a class and one above it both set.
+    fn explain_own(
+        &mut self,
+        ty: &mut Ty,
+        mentions: &[Mention],
+        left: &mut Vec<Left>,
+    ) -> Result<(), Refusal> {
+        if !self.asked.is_member() {
+            return Ok(());
+        }
+        let named = mentions.iter();
+        let named = named.filter(|mention| mention.look == Look::Name);
+        let spots: Vec<_> = named.map(|mention| mention.spot.clone()).collect();
+        let ask = |ty: &mut Ty, spots: &[Spot]| self.definitions(ty, spots);
+        for (number, led) in by_own(ty, self.files, &spots, &self.asked.name, ask)? {
+            let spot = &spots[number];
+            if self.lost(&led)?.is_some() {
+                continue;
+            }
+            left.retain(|left| left.mention.spot != *spot);
+            if led.iter().any(|target| self.is_ours(target)) {
+                self.uses.insert(spot.clone());
+            } else {
+                self.uses.remove(spot);
+            }
+        }
+        Ok(())
+    }
+
+    /// Asks once more about the values that `ty` does not know, when a decorator can hide what they are.
+    fn explain_decorated(&mut self, ty: &mut Ty, left: Vec<Left>) -> Result<Vec<Left>, Refusal> {
+        let left = left.into_iter();
+        let (untyped, others): (Vec<_>, Vec<_>) = left.partition(|left| left.why == Why::Untyped);
+        let spots = untyped.iter().map(|left| left.mention.spot.clone());
+        let spots: Vec<_> = spots.collect();
+        if spots.is_empty() || !decorators::reveal(ty, self.files, &spots)? {
+            return Ok(untyped.into_iter().chain(others).collect());
+        }
+        let mentions: Vec<_> = untyped.into_iter().map(|left| left.mention).collect();
+        let (still, texts) = self.explain(ty, &mentions, true)?;
+        Ok(still.into_iter().chain(texts).chain(others).collect())
     }
 
     /// Takes out the places where a name can mean something else than `ty` says, and gives back the other mentions.
@@ -415,42 +487,17 @@ impl Search<'_> {
         Ok(name.filter(|name| tokens.is(name + 1, "(")))
     }
 
-    /// Where the names at these places lead.
-    ///
-    /// From a call `ty` also leads to the function that is called in the end. When a variable or a property gives that
-    /// function, the name is theirs, and it stays when the function gets another one. So `ty` gets such a call once more in
-    /// other brackets: then it says only what the name is.
-    fn definitions(&self, ty: &mut Ty, spots: &[Spot]) -> Result<Vec<Said<Vec<Target>>>, Refusal> {
-        let mut all = submodules::definitions(ty, self.files, spots)?;
-        let (mut held, mut calls) = (Vec::new(), BTreeMap::<_, Vec<_>>::new());
-        for (number, (spot, led)) in spots.iter().zip(&all).enumerate() {
-            let led = led.iter().flatten();
-            let inside = led.filter(|target| matches!(target, Target::Inside(_)));
-            let (ours, others): (Vec<_>, Vec<_>) = inside.partition(|target| self.is_ours(target));
-            if self.asked.is_function
-                && !ours.is_empty()
-                && !others.is_empty()
-                && let Some(name) = self.called(spot)?
-            {
-                held.push(number);
-                calls.entry(&spot.path).or_default().push(name);
-            }
-        }
-        let mut before = Vec::new();
-        for (path, names) in calls {
-            let text = ty.text(path)?;
-            let other = self.files.tokens(path)?;
-            let other = other.without_calls(text.as_str(), &names);
-            ty.write(path, Arc::new(SourceText::new(other)))?;
-            before.push((path, text));
-        }
-        let spots: Vec<_> = held.iter().map(|number| spots[*number].clone()).collect();
-        for (number, led) in held.into_iter().zip(ty.definitions(&spots)?) {
-            all[number] = led;
-        }
-        for (path, text) in before {
-            ty.write(path, text)?;
-        }
+    /// Where the names at these places lead. When something else can hold the function, a call of it leads to both.
+    fn definitions(&self, ty: &mut Ty, spots: &[Spot]) -> Result<Led, Refusal> {
+        let mut all = meaning::definitions(ty, self.files, spots)?;
+        let is_held = |led: &[Target]| {
+            let inside = led.iter();
+            let inside = inside.filter(|target| matches!(target, Target::Inside(_)));
+            let ours = inside.clone().filter(|target| self.is_ours(target)).count();
+            self.asked.is_function && ours > 0 && ours < inside.count()
+        };
+        let ask = |ty: &mut Ty, spots: &[Spot]| ty.definitions(spots);
+        meaning::without_calls(ty, self.files, spots, &mut all, is_held, ask)?;
         Ok(all)
     }
 

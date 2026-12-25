@@ -658,6 +658,11 @@ impl<'c> Files<'c> {
         let tree = Tree::new(&self.all()?);
         Ok(self.tree.get_or_init(|| tree))
     }
+
+    /// Are the files listed already?
+    pub fn has_tree(&self) -> bool {
+        self.tree.get().is_some()
+    }
 }
 
 /// Extracts string entries from `package_dir` dict literals (or assignments to a variable referenced by `package_dir`)

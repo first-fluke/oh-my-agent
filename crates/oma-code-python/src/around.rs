@@ -10,7 +10,7 @@
 
 use std::cell::{OnceCell, RefCell};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::LazyLock;
 use std::{iter, slice};
@@ -49,8 +49,8 @@ pub struct Around<'f> {
     /// Modules that are installed, or are not.
     packages: RefCell<HashMap<String, Option<End>>>,
     sources: OnceCell<Sources>,
-    /// For plain folders in which somebody can start a program: see [`is_started`](Self::is_started).
-    started: RefCell<HashMap<ProjectPath, Option<HashSet<String>>>>,
+    /// How the files below plain folders import what lies in these.
+    taken: RefCell<HashMap<ProjectPath, Rc<Taken>>>,
     places: RefCell<HashMap<ProjectPath, Rc<Surroundings>>>,
     /// Where the imports of a file lead.
     leads: RefCell<HashMap<ProjectPath, LeadsByImport>>,
@@ -97,6 +97,18 @@ enum Cause {
     Package,
     /// None is known. Somebody can start a program there.
     Unknown,
+}
+
+/// How the files below a plain folder import what lies in it.
+#[derive(Default)]
+struct Taken {
+    /// By these names alone, like `import shop` for `src/app/shop`. They are also names of modules of Python or of installed
+    /// packages.
+    alone: HashSet<String>,
+    /// By a name alone that can mean nothing else. So somebody starts a program there.
+    is_begin: bool,
+    /// By these names behind that of the folder, or behind dots.
+    whole: HashSet<String>,
 }
 
 /// Where an import leads. One that takes several modules from a plain folder leads to each of them.
@@ -242,6 +254,22 @@ pub fn is_name(name: &str) -> bool {
         && !KEYWORDS.contains(&name)
 }
 
+/// The path of a file or folder from another folder that it lies in.
+fn below<'p>(folder: &ProjectPath, path: &'p ProjectPath) -> Option<&'p str> {
+    let below = path.as_str().strip_prefix(folder.as_str())?;
+    Some(below.trim_start_matches('/'))
+}
+
+/// The module or package of a folder in which a file lies, or the file itself.
+fn part<'p>(folder: &ProjectPath, path: &'p ProjectPath) -> Option<&'p str> {
+    below(folder, path)?.split(['/', '.']).next()
+}
+
+/// Does pytest begin at this file, as far as its name says it?
+fn is_test(name: &str) -> bool {
+    name == "conftest.py" || name.starts_with("test_") || name.ends_with("_test.py")
+}
+
 fn owned(names: &[&str]) -> Vec<String> {
     names.iter().map(|name| (*name).to_owned()).collect()
 }
@@ -276,7 +304,7 @@ impl<'f> Around<'f> {
             everywhere: RefCell::default(),
             packages: RefCell::default(),
             sources: OnceCell::new(),
-            started: RefCell::default(),
+            taken: RefCell::default(),
             places: RefCell::default(),
             leads: RefCell::default(),
         }
@@ -768,7 +796,15 @@ impl<'f> Around<'f> {
                 && self.has_name(folder, module[0])
                 && (!is_bare || self.is_started(folder, path))
         });
-        let mut near = around.near.iter().chain(inner);
+        // What is only imported as a part of a package hides nothing.
+        let can_be_other = is_standard(module) || self.installed(&module[..1]).is_some();
+        let is_place = |near: &&Near| {
+            !can_be_other
+                || near.cause == Cause::Package
+                || !self.has_name(&near.folder, module[0])
+                || !self.is_part(&near.folder, path)
+        };
+        let mut near = around.near.iter().chain(inner).filter(is_place);
         let Some(nearest) = near.find_map(inside) else {
             return vec![];
         };
@@ -864,40 +900,69 @@ impl<'f> Around<'f> {
     /// the folder by its name alone, like `import shop` for `src/app/shop`. Where the name can also mean a module of Python or
     /// an installed package, that says something only about the files of `shop`.
     fn is_started(&self, folder: &ProjectPath, path: &ProjectPath) -> bool {
-        let part = |path: &ProjectPath| {
-            let below = path.as_str().strip_prefix(folder.as_str())?;
-            let name = below.trim_start_matches('/').split(['/', '.']).next()?;
-            Some(name.to_owned())
-        };
-        let find = || {
-            let listed = self.files.folders.listed(folder.as_str());
-            let mut names = HashSet::new();
-            let files = self.files.all().ok()?.into_iter().filter(|file| {
-                file.is_within(folder) && Language::of(file) == Some(Language::Python)
-            });
-            for file in files {
-                let own = part(&file);
-                let tokens = self.files.imports(&file).ok()?;
-                let imports = tokens.imports().iter().filter(|import| import.dots == 0);
-                for (module, _) in imports.flat_map(|import| tokens.modules(import)) {
-                    let name = module[0];
-                    if !listed.has(name) {
+        let taken = self.taken(folder);
+        taken.is_begin || part(folder, path).is_some_and(|name| taken.alone.contains(name))
+    }
+
+    /// Is this plain folder only a part of a package for a file in it? Then the files there import each other by their whole
+    /// names, or with dots, and no test begins there. A file that lies in the folder itself can be a program as long as
+    /// nobody imports it.
+    fn is_part(&self, folder: &ProjectPath, path: &ProjectPath) -> bool {
+        let taken = self.taken(folder);
+        let is_imported = || part(folder, path).is_some_and(|name| taken.whole.contains(name));
+        let is_whole = !taken.whole.is_empty() && !taken.is_begin;
+        is_whole && (path.folder() != *folder || is_imported())
+    }
+
+    fn taken(&self, folder: &ProjectPath) -> Rc<Taken> {
+        let mut known = self.taken.borrow_mut();
+        let find = || Rc::new(self.taken_from(folder));
+        known.entry(folder.clone()).or_insert_with(find).clone()
+    }
+
+    fn taken_from(&self, folder: &ProjectPath) -> Taken {
+        let mut taken = Taken::default();
+        let folders = &self.files.folders;
+        let listed = folders.listed(folder.as_str());
+        let files = self.files.all().unwrap_or_default().into_iter();
+        let files = files
+            .filter(|file| file.is_within(folder) && Language::of(file) == Some(Language::Python));
+        for file in files {
+            let Ok(tokens) = self.files.imports(&file) else {
+                taken.is_begin = true;
+                continue;
+            };
+            let above = || iter::successors(Some(file.folder()), |folder| Some(folder.folder()));
+            let is_plain =
+                |folder: &ProjectPath| folders.module(folder, &[]) != Some(Module::Package);
+            taken.is_begin |=
+                is_test(file.name()) && above().find(is_plain).as_ref() == Some(folder);
+            for import in tokens.imports() {
+                for (module, names) in tokens.modules(import) {
+                    // So many parts of the name are those of the folder.
+                    let own = match import.dots {
+                        0 => (1..=module.len()).rev().find(|count| {
+                            Path::new(folder.as_str()).ends_with(module[..*count].join("/"))
+                        }),
+                        dots => (above().nth(dots - 1).as_ref() == Some(folder)).then_some(0),
+                    };
+                    if let Some(own) = own {
+                        let behind = module.get(own).map_or(&names[..], slice::from_ref);
+                        let behind = behind.iter().filter(|name| listed.has(name));
+                        taken.whole.extend(behind.map(|name| (*name).to_owned()));
+                    }
+                    if import.dots > 0 || !listed.has(module[0]) {
                         continue;
                     }
-                    if !is_standard(&[name]) && self.installed(&[name]).is_none() {
-                        return None;
-                    }
-                    if own.as_deref() != Some(name) {
-                        names.insert(name.to_owned());
+                    let name = module[0];
+                    taken.is_begin |= !is_standard(&[name]) && self.installed(&[name]).is_none();
+                    if part(folder, &file) != Some(name) {
+                        taken.alone.insert(name.to_owned());
                     }
                 }
             }
-            Some(names)
-        };
-        let mut known = self.started.borrow_mut();
-        let names = known.entry(folder.clone()).or_insert_with(find);
-        let names = names.as_ref();
-        names.is_none_or(|names| part(path).is_some_and(|name| names.contains(&name)))
+        }
+        taken
     }
 
     /// What a module means that is named from the folder of the file. That is always clear, but `ty` counts the names of the
@@ -937,7 +1002,11 @@ impl<'f> Around<'f> {
         let project = above
             .iter()
             .filter(|folder| folders.has_settings(folder, &PROJECT));
-        let mut begins = seen.chain(project).chain(highest).chain([package]);
+        // The folder with the outermost package around the file.
+        let is_plain = |folder: &&ProjectPath| folders.module(folder, &[]) != Some(Module::Package);
+        let outside = above.iter().find(is_plain);
+        let begins = seen.chain(project).chain(highest).chain(outside);
+        let mut begins = begins.chain([package]);
         let folder = begins.find(|folder| {
             let then = self.found(slice::from_ref(*folder), path, dots, module);
             then.is_some_and(|then| then.path == there)
@@ -1811,6 +1880,25 @@ mod tests {
         );
     }
 
+    /// A repository inside of another one can have the name of its package, and the package can be installed as well. That one
+    /// hides the folder, so the names of the modules in it count from there.
+    #[test]
+    fn a_folder_with_the_name_of_its_package() {
+        let use_ = "from .lib import make\nfrom ..cart import make as other\n";
+        check(
+            Step::Real,
+            &[("shop/__init__.py", ""), ("shop/cart.py", MAKE)],
+            &[
+                ("shop/setup.py", "", None),
+                ("shop/shop/__init__.py", "", None),
+                ("shop/shop/cart.py", MAKE, None),
+                ("shop/shop/test/__init__.py", "", None),
+                ("shop/shop/test/lib.py", MAKE, None),
+                ("shop/shop/test/a.py", use_, Some("shop")),
+            ],
+        );
+    }
+
     /// Behind the links `ty` finds the `json` of Python, and only takes the name for the file when it does not know where
     /// Python lies. Nobody can tell from here.
     #[test]
@@ -1825,6 +1913,57 @@ mod tests {
         link(&project, &["my-lib/src"]);
         let files = ["my-lib/src/json/__init__.py", "my-lib/src/json/a.py"];
         assert_eq!(needs(&project, Step::Hidden, &files), ["my-lib", ""]);
+    }
+
+    /// Nobody starts a program in a plain folder whose files import each other as parts of a package. So nothing there hides a
+    /// module of Python, except for a file that lies there itself and that nobody imports.
+    #[test]
+    fn a_plain_folder_that_is_a_package() {
+        let whole = "from shop.errors import Lost\n";
+        let why = "`warnings` can be a module of Python or lib/shop/warnings.py here; \
+                   `typing` can be a module of Python or lib/shop/typing.py here";
+        for (import, other, needed) in [
+            (whole, "more.py", ""),
+            ("from shop import errors\n", "more.py", ""),
+            ("import shop.errors\n", "more.py", ""),
+            ("from ..errors import Lost\n", "more.py", ""),
+            ("from .. import errors\n", "more.py", ""),
+            ("", "more.py", why),
+            // The folder has no such module, so another one is meant.
+            ("from shop.others import Lost\n", "more.py", why),
+            // A program starts there, or pytest does.
+            ("from errors import Lost\n", "more.py", why),
+            (whole, "test_more.py", why),
+        ] {
+            let text = format!("import warnings\nfrom typing import Any\n{import}");
+            let other = format!("lib/shop/graph/{other}");
+            check(
+                Step::Hidden,
+                &[],
+                &[
+                    ("lib/pyproject.toml", PROJECT, None),
+                    ("lib/shop/errors.py", "class Lost: ...\n", None),
+                    ("lib/shop/typing.py", "Any = 1\n", None),
+                    ("lib/shop/warnings.py", "one = 1\n", None),
+                    ("lib/shop/graph/__init__.py", "", None),
+                    ("lib/shop/graph/state.py", &text, Some(needed)),
+                    (&other, "", None),
+                ],
+            );
+        }
+        // These lie in the folder itself, and one of them is imported.
+        let imports = "import warnings\nfrom typing import Any\n";
+        check(
+            Step::Hidden,
+            &[],
+            &[
+                ("lib/pyproject.toml", PROJECT, None),
+                ("lib/shop/errors.py", imports, Some("")),
+                ("lib/shop/run.py", &format!("{imports}{whole}"), Some(why)),
+                ("lib/shop/typing.py", "Any = 1\n", None),
+                ("lib/shop/warnings.py", "one = 1\n", None),
+            ],
+        );
     }
 
     /// The folder `tests` is no package here, and has a folder with the name of the package that is tested.
@@ -2661,12 +2800,8 @@ mod tests {
                     Some(""),
                 ),
                 ("lib/src/far/shop/__init__.py", "import json\n", Some("")),
-                // This takes something that the module there has.
-                (
-                    "lib/src/far/shop/a.py",
-                    "from json import make\n",
-                    Some(&far),
-                ),
+                // The files in the folder import each other by their whole names, so nobody starts a program there.
+                ("lib/src/far/shop/a.py", "from json import make\n", Some("")),
                 // The installed one is meant.
                 (
                     "lib/src/far/grpc/__init__.py",

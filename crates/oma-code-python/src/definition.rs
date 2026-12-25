@@ -10,13 +10,15 @@ use oma_code_core::{
     SourceText, Why,
 };
 
+use crate::attributes::by_own;
+use crate::decorators;
 use crate::environment::{Environments, ROUNDS, next_round};
 use crate::files::Files;
 use crate::influence::Doubts;
+use crate::meaning::{self, Led, some};
 use crate::setup::{Setup, Step};
-use crate::submodules;
-use crate::tokens::{Kind, Role, Tokens, in_name};
-use crate::ty::{Said, Spot, Target, Ty, Type, is_stub};
+use crate::tokens::{Kind, Role, Tokens};
+use crate::ty::{Said, Spot, Target, Ty, Type};
 use crate::walk::About;
 
 /// Why a place is open in code that nobody has been able to make reachable.
@@ -65,17 +67,21 @@ pub fn definition(context: &Context, places: &[Place]) -> Answer<Vec<Vec<Declara
         let paths: Vec<_> = asked.iter().map(|(_, spot)| spot.path.clone()).collect();
         for group in environments.groups(&files, &paths, &ProjectPath::root(), way)? {
             let spots = group.numbers.iter().map(|at| asked[*at].1.clone());
-            let mut spots: Vec<_> = spots.collect();
+            let spots: Vec<_> = spots.collect();
             let setup = Setup::for_names(&group.modules, step)?;
             let mut ty = match ready.take() {
                 Some(ty) => ty,
                 None => Ty::start(context, setup.environment.as_deref())?,
             };
             ty.begin(&ProjectPath::root(), setup)?;
-            let mut answers = submodules::definitions(&mut ty, &files, &spots)?;
-            of_modules(&mut ty, &files, &mut spots, &mut answers)?;
-            ty.sources(&spots, &mut answers)?;
-            in_unreached(&mut ty, &files, &spots, &mut answers)?;
+            let mut answers = led(&mut ty, &files, spots.clone())?;
+            if step == Step::Real || group.modules.installed.is_none() {
+                in_decorated(&mut ty, &files, &spots, &mut answers)?;
+            }
+            let ask = |ty: &mut Ty, spots: &[Spot]| led(ty, &files, spots.to_vec());
+            for (number, led) in by_own(&mut ty, &files, &spots, "", ask)? {
+                answers[number] = Ok(led);
+            }
             let checked = environments.check(&group, ty.seen()?);
             ty.keep(&mut answers)?;
             drop(ty);
@@ -162,44 +168,43 @@ fn spot(files: &Files, place: &Place) -> Result<Spot, (Why, String)> {
     Ok(Spot::new(&place.path, offset))
 }
 
-/// `ty` leads to the name of a class from everywhere in its body, also where the class does not have it yet. So it is
-/// asked once more what these names mean in the module. That is at other `spots`, behind the text of the file.
-pub fn of_modules(
+/// Where the names at these places lead.
+fn led(ty: &mut Ty, files: &Files, mut spots: Vec<Spot>) -> Result<Led, Refusal> {
+    let mut answers = meaning::definitions(ty, files, &spots)?;
+    meaning::of_modules(ty, files, &mut spots, &mut answers)?;
+    ty.sources(&spots, &mut answers)?;
+    let ask = |ty: &mut Ty, spots: &[Spot]| {
+        let mut answers = ty.definitions(spots)?;
+        ty.sources(spots, &mut answers)?;
+        Ok(answers)
+    };
+    let is_unclear = |targets: &[Target]| targets.len() > 1;
+    meaning::without_calls(ty, files, &spots, &mut answers, is_unclear, ask)?;
+    in_unreached(ty, files, &spots, &mut answers)?;
+    Ok(answers)
+}
+
+/// Asks once more about members of values that `ty` does not know, when a decorator can hide what they are.
+fn in_decorated(
     ty: &mut Ty,
     files: &Files,
-    spots: &mut [Spot],
-    answers: &mut [Said<Vec<Target>>],
+    spots: &[Spot],
+    answers: &mut Led,
 ) -> Result<(), Refusal> {
-    let mut places = Vec::new();
-    for (at, (spot, led)) in spots.iter().zip(&*answers).enumerate() {
-        if is_of_module(files, spot, led.as_deref().unwrap_or_default())? {
-            places.push(at);
+    let mut numbers = Vec::new();
+    for (number, (spot, led)) in spots.iter().zip(&*answers).enumerate() {
+        let role = files.tokens(&spot.path)?.role(spot.offset);
+        if matches!(role, Role::Attribute | Role::Argument) && led.as_deref() == Ok(&[]) {
+            numbers.push(number);
         }
     }
-    let names = places.iter().map(|at| (&spots[*at], String::new(), "\n"));
-    let ends = write_behind(ty, names)?;
-    for ((at, end), led) in places.into_iter().zip(&ends).zip(ty.definitions(&ends)?) {
-        if led.as_ref().is_ok_and(|led| !led.is_empty()) {
-            (spots[at], answers[at]) = (end.clone(), led);
+    let spots = some(spots, &numbers);
+    if !spots.is_empty() && decorators::reveal(ty, files, &spots)? {
+        for (number, led) in numbers.into_iter().zip(led(ty, files, spots)?) {
+            answers[number] = led;
         }
     }
     Ok(())
-}
-
-/// Does this name in the body of a class mean that of the module, and not the one of the class that it `led` to? Nobody
-/// runs a stub, so its classes have all their names from the start.
-pub fn is_of_module(files: &Files, spot: &Spot, led: &[Target]) -> Result<bool, Refusal> {
-    if is_stub(&spot.path) {
-        return Ok(false);
-    }
-    let tokens = files.tokens(&spot.path)?;
-    let own = led.iter().filter_map(|target| match target {
-        Target::Inside(own) if own.path == spot.path => tokens.at(own.offset),
-        _ => None,
-    });
-    let own: Vec<_> = own.collect();
-    let name = tokens.at(spot.offset);
-    Ok(name.is_some_and(|name| tokens.is_of_module(name, &own)))
 }
 
 /// Looks once more for the names that lead nowhere because the program never comes to them.
@@ -462,31 +467,6 @@ fn eval_dead_probes(
     Ok(dead)
 }
 
-/// Writes these names once more at the end of their files, each with some code in front of it and behind it. Gives back where they
-/// stand there.
-pub fn write_behind<'s>(
-    ty: &mut Ty,
-    names: impl Iterator<Item = (&'s Spot, String, &'static str)>,
-) -> Result<Vec<Spot>, Refusal> {
-    let mut texts = BTreeMap::new();
-    let mut ends = Vec::new();
-    for (Spot { path, offset }, before, behind) in names {
-        // What `ty` has got there before stays, like the imports of modules.
-        let source = ty.text(path)?;
-        let source = source.as_str();
-        let text = texts.entry(path).or_insert_with(|| format!("{source}\n\n"));
-        text.push_str(&before);
-        ends.push(Spot::new(path, text.len()));
-        let name = source[*offset..].split(|c| !in_name(c)).next();
-        text.push_str(name.unwrap_or_default());
-        text.push_str(behind);
-    }
-    for (path, text) in texts {
-        ty.write(path, Arc::new(SourceText::new(text)))?;
-    }
-    Ok(ends)
-}
-
 /// What an answer of `ty` is worth.
 fn judge(files: &Files, spot: &Spot, said: Said<Vec<Target>>) -> Result<State, Refusal> {
     let targets = match said {
@@ -685,6 +665,131 @@ mod tests {
         ]);
         let found = all_known(&project, &[("main.py", "shop.cart.|Cart()")]);
         assert_eq!(found, ["shop/cart.py:1:7"]);
+    }
+
+    /// From a call `ty` also leads to the function that is called in the end.
+    #[test]
+    fn a_call_of_something_that_holds_a_function() {
+        let shop = "import functools\ndef plain(f):\n    def inner(*args): return f(*args)\n    return inner\n\
+                    class Kept:\n    def __init__(self, f): ...\n    def __call__(self): ...\n\
+                    @plain\ndef price(): ...\n@functools.cache\ndef size(): ...\n@Kept\ndef weight(): ...\n\
+                    held = price\n";
+        let project = Project::new(&[
+            ("shop.py", shop),
+            (
+                "main.py",
+                "import shop\nfrom shop import held, price, size, weight\nprice(1, b=2)\nsize()\nweight()\n\
+                 held()\nshop.price().real\n",
+            ),
+        ]);
+        let places = [
+            ("main.py", "|price(1"),
+            ("main.py", "|size()"),
+            ("main.py", "|weight()"),
+            ("main.py", "|held()"),
+            ("main.py", "shop.|price()"),
+        ];
+        let price = "shop.py:9:5";
+        assert_eq!(
+            all_known(&project, &places),
+            [price, "shop.py:11:5", "shop.py:13:5", "shop.py:14:1", price]
+        );
+    }
+
+    /// `ty` says nothing about these names, although it knows everything around them.
+    #[test]
+    fn names_that_lead_nowhere() {
+        let project = Project::new(&[
+            ("shop/__init__.py", ""),
+            (
+                "shop/cart.py",
+                "class Base:\n    size = 1\n    @property\n    def total(self): ...\n",
+            ),
+            (
+                "main.py",
+                "import shop.cart\nclass Cart(shop.cart.Base):\n    size = 2\n    @property\n    \
+                 def total(self): return super().total, super(Cart, self).size\n\
+                 def check(one: Cart):\n    assert not one\n    one.size\n\
+                 import xml.etree.ElementTree\nxml.etree.ElementTree.parse\n",
+            ),
+        ]);
+        let places = [
+            ("main.py", "(shop.|cart.Base"),
+            ("main.py", "super().|total"),
+            ("main.py", "self).|size"),
+            ("main.py", "one.|size"),
+            ("main.py", "xml.|etree.ElementTree.parse"),
+        ];
+        let found = all_known(&project, &places);
+        let expected = [
+            "shop/cart.py:1:1",
+            "shop/cart.py:4:9",
+            "shop/cart.py:2:5",
+            "main.py:3:5",
+        ];
+        assert_eq!(found[..4], expected);
+        assert!(found[4].starts_with("~__init__.py"), "{found:?}");
+    }
+
+    /// `ty` knows nothing of these values, because the functions do not say what they give.
+    #[test]
+    fn members_of_values_behind_decorators() {
+        let project = Project::new(&[
+            (
+                "shop.py",
+                "from contextlib import contextmanager\nfrom functools import cached_property\n\nclass Cart:\n    total = 1\n\n\
+                 class Shop:\n    @cached_property\n    def cart(self):\n        return Cart()\n\n    @contextmanager\n    \
+                 def held(self):\n        yield self.cart\n",
+            ),
+            (
+                "main.py",
+                "from shop import Shop\n\nShop().cart.total\nwith Shop().held() as one: one.total\n",
+            ),
+        ]);
+        let places = [
+            ("main.py", "Shop().cart.|total"),
+            ("main.py", "one: one.|total"),
+            ("main.py", "Shop().|held()"),
+            ("main.py", "with |Shop()"),
+        ];
+        assert_eq!(
+            all_known(&project, &places),
+            ["shop.py:5:5", "shop.py:5:5", "shop.py:13:9", "shop.py:7:7"]
+        );
+    }
+
+    /// `ty` ends at the import in the package that has loaded the module.
+    #[test]
+    fn a_module_from_which_its_package_takes_something() {
+        let project = Project::new(&[
+            (
+                "shop/__init__.py",
+                "from .cart import Cart\nfrom ._core.runner import run\nfrom .gone import lost\n",
+            ),
+            ("shop/cart.py", "class Cart: ...\n"),
+            ("shop/_core/__init__.py", ""),
+            ("shop/_core/runner.py", "def run(): ...\n"),
+            (
+                "shop/tests/test_a.py",
+                "from .. import _core\nfrom shop import cart, gone\nimport shop\n\
+                 cart.Cart, shop.cart, _core.runner.run\n",
+            ),
+        ]);
+        let file = "shop/tests/test_a.py";
+        let places = [
+            "import |cart",
+            "|cart.Cart",
+            "shop.|cart",
+            "import |_core",
+            "|_core.runner",
+            "_core.runner.|run",
+        ];
+        let found = all_known(&project, &places.map(|place| (file, place)));
+        assert_eq!(found[..3], ["shop/cart.py:1:1"; 3]);
+        assert_eq!(found[3..5], ["shop/_core/__init__.py:1:1"; 2]);
+        assert_eq!(found[5], "shop/_core/runner.py:1:5");
+        let (_, open) = declared(&project, &[(file, "cart, |gone")]);
+        assert_eq!(open, [(2, Why::Missing)]);
     }
 
     #[test]

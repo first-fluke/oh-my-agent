@@ -247,6 +247,9 @@ name, as with `pkgutil.extend_path`, each of its modules is searched in this ord
 with its own name is not that module: `import yaml` in `examples/yaml.py` means the installed package, also for the
 files beside it.
 
+A folder without an `__init__.py` is a package, too, when its files import each other by their whole names or with dots,
+and no test lies in it. No program begins there, so a `typing.py` in it hides nothing.
+
 A package of the repository can be installed as a link or as a copy, as with `uv sync --no-editable`. Its file in the
 repository is meant in both cases. For a copy that is the one with the same name and text. When it was changed after the
 copy was made, the place is named as open.
@@ -254,6 +257,8 @@ copy was made, the place is named as open.
 A package has a module as soon as any file has imported it. So `shop.cart.Cart()` is a use of the class in `shop/cart.py`
 also in a file that says only `import shop` or `from . import shop`. When the `__init__.py` of the package can give the name
 `cart` to something else, the place stays open. For all others it counts as if the file imported `shop.cart` itself.
+
+The stubs of `shop` can lie beside it in `shop-stubs`. A name and its stub are one declaration.
 
 Where Python can take one module or another, every place that depends on it is named as open, with both files:
 
@@ -264,9 +269,22 @@ Where Python can take one module or another, every place that depends on it is n
   has what the import takes, it is meant.
 - modules of two packages, when the file lies in neither of them
 
+## What a value is in Python
+
+`ty` says to which class a value belongs. In these cases an answer knows more than `ty`:
+
+- A function does not say what it gives, and `@cached_property`, `@cache`, `@lru_cache`, `@contextmanager` or
+  `@asynccontextmanager` hides it. `ty` is asked once more without them. Behind a decorator of the project the place stays
+  open.
+- The setter of a property says that it returns something, as with `-> "Shop"`. Then `ty` knows no type for the property,
+  and it is asked once more without this.
+- A class has `self.cart = Order()` where one above it has `self.cart = Cart()`, and both methods have the same name. In
+  the class itself this is an `Order`.
+- `super().total` is a property or a variable of the class.
+
 ## What an answer does not promise
 
-An answer names nearly everything that it does not know. Four things it leaves out without a word. To look for most
+An answer names nearly everything that it does not know. Five things it leaves out without a word. To look for most
 of them would cost more than the rest of the answer:
 
 - `definition` in TypeScript: what other files add to a type with `declare module "./cart" { interface Cart { … } }`,
@@ -283,6 +301,8 @@ of them would cost more than the rest of the answer:
 - `diagnostics` in TypeScript: packages that change a type for the whole project, when only other packages import
   them. `@types/node` does that with `setTimeout`. What the files of the project import themselves is loaded, and the
   packages behind it are searched only when a name is missing.
+- `definition` and `references` in Python: the members of the lower class when a value can belong to a class or to one
+  made from it. `cart = Order() if new else Cart()` is only a `Cart` for `ty`, so `cart.total` counts as that of `Cart`.
 
 ## Work on it
 

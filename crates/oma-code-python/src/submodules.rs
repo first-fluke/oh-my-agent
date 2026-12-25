@@ -5,55 +5,19 @@
 //! `import shop.cart` itself.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::sync::Arc;
 
-use oma_code_core::{ProjectPath, Refusal, SourceText};
+use oma_code_core::{ProjectPath, Refusal};
 
 use crate::around::is_name;
 use crate::files::Files;
 use crate::tokens::{Role, Tokens};
-use crate::ty::{Said, Spot, Target, Ty};
 
 /// The modules of one file, by the offsets at which the imports begin that give their first names. Their own names are
 /// those behind the dots of the import.
 pub type Further = BTreeMap<usize, BTreeSet<Vec<String>>>;
 
-/// Where the names at these places lead. A file in which one leads nowhere goes to `ty` once more, with an import for each of
-/// these modules at its end. It stands in a function, so it gives no name to the file.
-pub fn definitions(
-    ty: &mut Ty,
-    files: &Files,
-    spots: &[Spot],
-) -> Result<Vec<Said<Vec<Target>>>, Refusal> {
-    let mut all = ty.definitions(spots)?;
-    let mut nowhere = BTreeMap::<_, Vec<_>>::new();
-    for (number, (spot, led)) in spots.iter().zip(&all).enumerate() {
-        if led.as_ref().is_ok_and(Vec::is_empty) {
-            nowhere.entry(&spot.path).or_default().push(number);
-        }
-    }
-    let mut again = Vec::new();
-    for (path, numbers) in nowhere {
-        let modules = modules(files, path)?;
-        if !modules.is_empty() {
-            let tokens = files.tokens(path)?;
-            let modules = Vec::from_iter(modules).join(", ");
-            let source = tokens.source().as_str();
-            // The last line of the file can go on in the next one.
-            let text = format!("{source}\n\ndef __(): import {modules}\n");
-            ty.write(path, Arc::new(SourceText::new(text)))?;
-            again.extend(numbers);
-        }
-    }
-    let spots: Vec<_> = again.iter().map(|number| spots[*number].clone()).collect();
-    for (number, led) in again.into_iter().zip(ty.definitions(&spots)?) {
-        all[number] = led;
-    }
-    Ok(all)
-}
-
 /// Their whole names, as far as nothing else can be meant. The files remember which import counts for each of them.
-fn modules(files: &Files, path: &ProjectPath) -> Result<BTreeSet<String>, Refusal> {
+pub fn modules(files: &Files, path: &ProjectPath) -> Result<BTreeSet<String>, Refusal> {
     let tokens = files.tokens(path)?;
     let texts = |parts: &[usize]| Vec::from_iter(parts.iter().map(|part| tokens.text(*part)));
     // What the file calls by a name: a module, or what an import takes from one.

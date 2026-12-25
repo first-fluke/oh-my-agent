@@ -29,7 +29,7 @@ pub(super) enum Whose {
 pub(super) enum Way {
     /// `cart.total`, and `case Cart(total=1)` as well.
     Attribute,
-    /// `Cart(total=1)`
+    /// `Cart(total=1)`, and `partial(Cart, total=1)` as well.
     Call,
 }
 
@@ -44,6 +44,8 @@ struct Own {
     sets: bool,
     /// Somebody has written what it does with its arguments.
     has_constructor: bool,
+    /// One of them has the name of the asked member.
+    takes: bool,
     /// Somebody has written what it does with names that it does not have.
     answers_to_all: bool,
 }
@@ -88,7 +90,11 @@ impl Search<'_> {
         for class in &line.classes {
             let own = self.own(class)?;
             if way == Way::Call && own.has_constructor {
-                return Ok(Whose::Unknown);
+                return Ok(if own.takes {
+                    Whose::Other
+                } else {
+                    Whose::Unknown
+                });
             }
             if own.is_owner {
                 return Ok(Whose::Ours);
@@ -196,11 +202,16 @@ impl Search<'_> {
             return Ok(*known);
         }
         let mut own = Own::default();
+        let tokens = self.files.tokens(&class.path)?;
+        let name = tokens.at(class.offset);
         if let Scope::Member(owner) = &self.asked.scope {
             own.is_owner = owner.is(&Target::Inside(class.clone()));
+            let mut functions = tokens.with_parameter(&self.asked.name);
+            own.takes = functions.any(|(function, _)| {
+                is_constructor(tokens.text(function)) && tokens.class_around(function) == name
+            });
         }
-        let tokens = self.files.tokens(&class.path)?;
-        if let Some(name) = tokens.at(class.offset) {
+        if let Some(name) = name {
             // The class alone, and not its file, which can be large.
             let text = tokens.block(name);
             let is_inside = text.starts_with([' ', '\t']);
@@ -218,11 +229,15 @@ impl Search<'_> {
                     own.sets |= is_set;
                     own.declares |= !is_set;
                 }
-                own.has_constructor |= matches!(name, "__init__" | "__new__");
+                own.has_constructor |= is_constructor(name);
                 own.answers_to_all |= matches!(name, "__getattr__" | "__getattribute__");
             }
         }
         self.classes.own.insert(class.clone(), own);
         Ok(own)
     }
+}
+
+fn is_constructor(name: &str) -> bool {
+    matches!(name, "__init__" | "__new__")
 }
