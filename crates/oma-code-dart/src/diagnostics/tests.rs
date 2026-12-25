@@ -471,7 +471,7 @@ fn what_the_server_says_about_a_folder() {
     let sdk = Sdk::of(&context).unwrap();
     let arena = Arena::default();
     let world = World::new(&arena, &context, None, None);
-    let mut analyzer = Analyzer::start(&context, &sdk).unwrap();
+    let mut analyzer = Analyzer::start(&context, &sdk, true).unwrap();
     let mut about = |folder: &str| {
         let folder = format!("{}/{folder}", world.root());
         let said = analyzer.check_folder(&folder).unwrap();
@@ -514,20 +514,61 @@ fn other_texts_of_many_files() {
     assert_eq!(said, all(&["", "", "", wrong, wrong, wrong]));
 }
 
-/// An older server does not see that its cache is out of date for a file when another file of the same library changes.
+/// What is said about one file among many others each time after its neighbour has got another text.
+fn say_after(project: &Project, path: &str, neighbour: &str, texts: &[&str]) -> Vec<String> {
+    let mut files = fill(project, "lib/many");
+    files.push(path.to_owned());
+    let files: Vec<_> = files.iter().map(String::as_str).collect();
+    let said = texts.iter().map(|text| {
+        project.write(neighbour, text);
+        say(project, &files).0.swap_remove(MANY)
+    });
+    said.collect()
+}
+
+/// The server does not see that its cache is out of date when only the inside of a function has changed in another file
+/// of the same library.
 #[test]
 fn a_part_that_changes() {
-    let project = package(&[("lib/a.dart", "import 'dart:math';\n\npart 'part.dart';\n")]);
-    let mut files = fill(&project, "lib/many");
-    files.push("lib/a.dart".to_owned());
-    let files: Vec<_> = files.iter().map(String::as_str).collect();
-    let used = ("max(1, 2)", "");
-    let unused = ("2", "1:8-1:19 Warning unused_import");
-    for (value, expected) in [used, unused, used, unused] {
-        let part = format!("part of 'a.dart';\n\nint part() => {value};\n");
-        project.write("lib/part.dart", &part);
-        assert_eq!(say(&project, &files).0[MANY], expected);
-    }
+    let whole = "import 'dart:math';\n\npart 'part.dart';\n";
+    let project = package(&[("lib/a.dart", whole)]);
+    let used = "part of 'a.dart';\n\nint part() => max(1, 2);\n";
+    let unused = "part of 'a.dart';\n\nint part() => 2;\n";
+    let texts = [used, unused, used, unused];
+    let said = say_after(&project, "lib/a.dart", "lib/part.dart", &texts);
+    let is_unused = "1:8-1:19 Warning unused_import";
+    assert_eq!(said, ["", is_unused, "", is_unused]);
+}
+
+/// Until Dart 3.13 it also forgets a library that only a comment imports.
+#[test]
+fn a_comment_that_imports() {
+    let options = "linter:\n  rules: [comment_references]\n";
+    let text = "/// @docImport 'b.dart';\nlibrary;\n\n/// See [B].\nint a = 1;\n";
+    let project = package(&[("analysis_options.yaml", options), ("lib/a.dart", text)]);
+    let texts = ["class B {}\n", "class C {}\n", "class B {}\n"];
+    let said = say_after(&project, "lib/a.dart", "lib/b.dart", &texts);
+    assert_eq!(said, ["", "4:10-4:11 Info comment_references", ""]);
+}
+
+/// Usually the server notes for each file what it has used of others. It does not note these things.
+#[test]
+fn a_neighbour_that_changes() {
+    let options = "linter:\n  rules: [avoid_renaming_method_parameters]\n";
+    let text = "import 'a.dart';\n\nclass B extends A {\n  void m(int a) {}\n}\n";
+    let project = package(&[("analysis_options.yaml", options), ("lib/b.dart", text)]);
+    let usual = "import 'b.dart';\n\nB? b;\n\nclass A {\n  void m(int a) {}\n}\n";
+    let texts = [
+        usual,
+        &usual.replace("int a", "int b"),
+        usual,
+        &usual.replace("class A", "class A extends B"),
+        usual,
+    ];
+    let said = say_after(&project, "lib/b.dart", "lib/a.dart", &texts);
+    let name = "4:14-4:15 Info avoid_renaming_method_parameters";
+    let circle = "3:7-3:8 Error recursive_interface_inheritance";
+    assert_eq!(said, ["", name, "", circle, ""]);
 }
 
 /// At which folders the server would look as a whole when it is asked about these files.

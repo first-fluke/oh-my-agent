@@ -14,6 +14,7 @@ use crate::paths;
 use crate::sdk::Sdk;
 use crate::settings::Settings;
 use crate::syntax::arena::Arena;
+use crate::syntax::ast::DirectiveKind;
 use crate::world::{F, World, found};
 
 /// The packages and the options that count for a file. The server can work with one of each at a time.
@@ -54,7 +55,7 @@ pub fn diagnostics(context: &Context, texts: &[TextToCheck]) -> Answer<Vec<Check
         }
         let analyzer = match &mut started {
             Some(analyzer) => analyzer,
-            None => started.insert(Analyzer::start(context, &sdk)?),
+            None => started.insert(Analyzer::start(context, &sdk, texts.len() >= MANY)?),
         };
         if !changed.is_empty() {
             analyzer.set_texts(&changed)?;
@@ -77,12 +78,9 @@ pub fn diagnostics(context: &Context, texts: &[TextToCheck]) -> Answer<Vec<Check
         for (setup, files) in dart {
             let folder = settings.folder(paths::folder(files[0].1.path));
             let project = settings.project(folder.config);
-            // What it has said about a part is right only when it knows the library, too.
-            let (known, files): (Files, Files) = files.into_iter().partition(|(_, file)| {
-                let library = project.library_by_name(file);
-                let is_said = |file: F| said.contains_key(file.path);
-                is_said(file) && library.is_none_or(is_said)
-            });
+            let (known, files): (Files, Files) = files
+                .into_iter()
+                .partition(|&(_, file)| is_alone(&world, file) && said.contains_key(file.path));
             let found = known.iter().map(|(_, file)| said.remove(file.path));
             let found = found.map(|found| Ok(found.unwrap_or_default()));
             let found = found.collect();
@@ -153,6 +151,15 @@ fn wholes<'a>(
         }
     }
     wholes
+}
+
+/// Is what the server takes from its cache about this file never out of date? It does not see that something inside of
+/// a function has changed in another file of the same library, or in one that is imported only for a comment.
+fn is_alone<'a>(world: &World<'a>, file: F<'a>) -> bool {
+    let mut others = world.directives(file, &[DirectiveKind::Part, DirectiveKind::PartOf]);
+    others.next().is_none()
+        && !world.header(file).broken
+        && !world.text(file).contains("@docImport")
 }
 
 /// What is known so far.
