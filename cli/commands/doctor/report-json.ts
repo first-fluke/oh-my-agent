@@ -36,17 +36,6 @@ export function serializeReportAsJson(report: DoctorReport): string {
       exists: report.hasCoordinationStore,
       fileCount: report.coordinationFileCount,
     },
-    serena: {
-      exists: report.hasSerena,
-      fileCount: report.serenaFileCount,
-      binary: {
-        installed: report.serenaBinary.installed,
-        replCompatible: report.serenaBinary.replCompatible,
-        version: report.serenaBinary.version || null,
-        installCmd: report.serenaBinary.installCmd,
-      },
-      trust: report.serenaTrust ?? null,
-    },
     agentMemory: report.agentMemory,
     state: report.state,
     timezoneAdvisory: report.timezoneAdvisory ?? null,
@@ -111,13 +100,6 @@ export function serializeReportAsJson(report: DoctorReport): string {
       status: w.status,
       remediation: w.remediation ?? null,
     })),
-    serenaDaemons: report.serenaDaemons,
-    serenaDaemonCleanup: report.serenaDaemonCleanup ?? null,
-    serenaAdapter: report.serenaAdapter,
-    serenaReap: {
-      rootCount: report.serenaReap.roots.length,
-      ...report.serenaReap,
-    },
     gitRecommended: report.gitRecommended,
     pluginDuplicates: report.pluginDuplicates ?? [],
     unlistedRoleFiles: {

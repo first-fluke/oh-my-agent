@@ -96,29 +96,7 @@ export interface StateDoctorCheck {
   hookOrder: HookOrderDoctorCheck[];
 }
 
-import type { SerenaLanguageAdvisory } from "../../io/serena.js";
-import type { SerenaReaperConfig } from "../../io/serena-reaper.js";
 import type { HookWrapperCheck } from "./hook-wrapper-check.js";
-import type { SerenaDaemonCleanupCheck } from "./serena-daemon-cleanup.js";
-import type { SerenaDaemonDoctorCheck } from "./serena-daemons.js";
-import type { SerenaRootSummary } from "./serena-reap.js";
-
-export interface SerenaReapDoctorCheck {
-  /** All discovered Serena root processes with per-root diagnostics. */
-  roots: SerenaRootSummary[];
-  /** Total LSP RSS across all roots (MB). */
-  totalLspRssMb: number;
-  /** Projected RSS that would be freed under current config (MB). */
-  reapableRssMb: number;
-  /** Number of roots that are reap targets under current config. */
-  reapTargetCount: number;
-  /** The reaper config in effect (from oma-config.yaml or defaults). */
-  config: SerenaReaperConfig;
-  /** Track-A advisories: heavy/unmapped languages in .serena/project.yml (T2-2). */
-  languageAdvisories: SerenaLanguageAdvisory[];
-  /** Summarised issues for the doctor issue counter. */
-  issues: string[];
-}
 
 /** Recommended global git settings checked by doctor (rerere, defaultBranch). */
 export interface GitRecommendedDoctorCheck {
@@ -150,32 +128,7 @@ export interface DoctorReport {
   vendorDocs: VendorDocCheck[];
   hasCoordinationStore: boolean;
   coordinationFileCount: number;
-  /** Whether this project has Serena's project configuration. */
-  hasSerena: boolean;
-  /** Files in Serena's legacy/knowledge memory directory. */
-  serenaFileCount: number;
-  /** Availability of the Serena binary and its REPL interface. */
-  serenaBinary: CLICheck & { replCompatible: boolean | null };
   agentMemory: AgentMemoryDoctorCheck;
-  serenaReap: SerenaReapDoctorCheck;
-  /** Shared per-project serena daemons started by `oma bridge`. */
-  serenaDaemons: SerenaDaemonDoctorCheck;
-  /**
-   * Idle-daemon cleanup timer and its watcher fallback. Advisory only: not
-   * counted in `totalIssues`.
-   */
-  serenaDaemonCleanup: SerenaDaemonCleanupCheck;
-  serenaTrust?: {
-    status:
-      | "trusted-by-oma"
-      | "user-patterns"
-      | "empty"
-      | "missing-config"
-      | "invalid-config"
-      | "opted-out";
-    patterns?: string[];
-  };
-  serenaAdapter?: import("./serena-adapter.js").SerenaAdapterDoctorCheck;
   /** Recommended global git config (rerere.enabled, init.defaultBranch). */
   gitRecommended: GitRecommendedDoctorCheck;
   totalIssues: number;

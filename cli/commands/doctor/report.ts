@@ -3,8 +3,6 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { inspectRecommendedGitConfig } from "../../io/git-recommended.js";
 import { getCoordinationStorePath } from "../../io/memory.js";
-import { readSerenaTrustedProjectPatterns } from "../../io/serena.js";
-import { resolveProjectRoot } from "../../io/serena-daemon.js";
 import { downloadAndExtract } from "../../io/tarball.js";
 import { collectConfigProblems } from "../../platform/agent-config/config-problems.js";
 import {
@@ -19,7 +17,7 @@ import {
 } from "../../platform/skills-installer.js";
 import { findUnlistedRoleFiles } from "../../platform/unlisted-role-files.js";
 import type { SkillCheck } from "../../types/index.js";
-import { loadOmaConfig, loadSerenaConfig } from "../../utils/config.js";
+import { loadOmaConfig } from "../../utils/config.js";
 import { resolveProjectRoot as resolveOmaRoot } from "../../utils/fs-utils.js";
 import { auditSkills } from "../skills/audit.js";
 import { MIN_TASKS } from "../skills/eval/types.js";
@@ -42,11 +40,6 @@ import { collectPluginDuplicates } from "./plugin-duplicates.js";
 import { collectProviderCheck } from "./providers.js";
 import { collectRemovedConfigKeys } from "./removed-config-keys.js";
 import { collectRetiredSkills } from "./retired-skills.js";
-import { collectSerenaAdapterCheck } from "./serena-adapter.js";
-import { checkSerenaBinary } from "./serena-binary.js";
-import { collectSerenaDaemonCleanupCheck } from "./serena-daemon-cleanup.js";
-import { collectSerenaDaemonCheck } from "./serena-daemons.js";
-import { collectSerenaReapCheck } from "./serena-reap.js";
 import { collectStateDoctorCheck } from "./state-health.js";
 import { collectTimezoneAdvisory } from "./timezone-advisory.js";
 import type {
@@ -116,10 +109,10 @@ export async function collectDoctorReport(): Promise<DoctorReport> {
   // resolved install root so `oma doctor --global` inspects ~/.agents/ from any
   // directory. Project mode resolves to process.cwd(), so nothing changes there.
   const root = safeGetInstallRoot();
-  // The dual-install comparison and the serena project registration are about
-  // the directory the user is standing in, not the install root: probing the
-  // same path as `home` would make every --global run report the global install
-  // as a phantom project install with mode=global.
+  // The dual-install comparison is about the directory the user is standing in,
+  // not the install root: probing the same path as `home` would make every
+  // --global run report the global install as a phantom project install with
+  // mode=global.
   const cwd = process.cwd();
   const dualInstall = await checkDualInstall(cwd);
   dualInstall.warnings.push(
@@ -127,17 +120,11 @@ export async function collectDoctorReport(): Promise<DoctorReport> {
     ...checkOmaPathInstalls(),
   );
 
-  // Probe the serena binary in the same batch as the vendor CLIs so every
-  // `spawn` is created up front (migration 009's MCP transport runs
-  // `command: "serena"`, so a missing binary is a real failure mode).
-  const [clis, serenaBinary] = await Promise.all([
-    Promise.all(
-      CLI_DEFINITIONS.map(([name, cmd, installCmd]) =>
-        checkCLI(name, cmd, installCmd),
-      ),
+  const clis = await Promise.all(
+    CLI_DEFINITIONS.map(([name, cmd, installCmd]) =>
+      checkCLI(name, cmd, installCmd),
     ),
-    checkSerenaBinary(),
-  ]);
+  );
 
   const mcpChecks: McpCheck[] = clis
     .filter((c) => c.installed)
@@ -147,23 +134,12 @@ export async function collectDoctorReport(): Promise<DoctorReport> {
 
   const vendorDocs = collectVendorDocChecks(root, clis);
 
-  // OMA coordination state and Serena activation are independent concerns.
   const coordinationDir = getCoordinationStorePath(root);
   const hasCoordinationStore = existsSync(coordinationDir);
   let coordinationFileCount = 0;
   if (hasCoordinationStore) {
     try {
       coordinationFileCount = readdirSync(coordinationDir).length;
-    } catch {}
-  }
-
-  const serenaProjectFile = join(root, ".serena", "project.yml");
-  const serenaMemoryDir = join(root, ".serena", "memories");
-  const hasSerena = existsSync(serenaProjectFile);
-  let serenaFileCount = 0;
-  if (existsSync(serenaMemoryDir)) {
-    try {
-      serenaFileCount = readdirSync(serenaMemoryDir).length;
     } catch {}
   }
 
@@ -188,17 +164,6 @@ export async function collectDoctorReport(): Promise<DoctorReport> {
   const skillEval = computeEvalCoverage(root, skillAudit.skillCount);
   const agentMemory = await collectAgentMemoryCheck(root);
   const providers = await collectProviderCheck(root, agentMemory.status);
-  const serenaDaemons = collectSerenaDaemonCheck();
-  const serenaDaemonCleanup = collectSerenaDaemonCleanupCheck();
-  const registryBlocked = serenaDaemons.registries !== undefined;
-  const serenaReap = collectSerenaReapCheck(cwd, registryBlocked);
-  const serenaAdapter = collectSerenaAdapterCheck(
-    resolveProjectRoot(cwd),
-    registryBlocked,
-  );
-  const serenaTrust = loadSerenaConfig(root).trustAllProjects
-    ? readSerenaTrustedProjectPatterns()
-    : { status: "opted-out" as const };
   const state = collectStateDoctorCheck(root);
   // The hosts' own files: below HOME in a global installation.
   const nativeRoot = safeGetInstallMode() === "global" ? homedir() : root;
@@ -240,9 +205,6 @@ export async function collectDoctorReport(): Promise<DoctorReport> {
       ? agentMemory.issues.length
       : 0) +
     providers.issues.length +
-    serenaReap.issues.length +
-    serenaDaemons.issues.length +
-    serenaAdapter.issues.length +
     state.issues.length +
     gitRecommended.issueCount +
     danglingWrappers.length;
@@ -258,15 +220,7 @@ export async function collectDoctorReport(): Promise<DoctorReport> {
     vendorDocs,
     hasCoordinationStore,
     coordinationFileCount,
-    hasSerena,
-    serenaFileCount,
-    serenaBinary,
     agentMemory,
-    serenaReap,
-    serenaDaemons,
-    serenaDaemonCleanup,
-    serenaTrust,
-    serenaAdapter,
     gitRecommended,
     totalIssues,
     skillAudit,

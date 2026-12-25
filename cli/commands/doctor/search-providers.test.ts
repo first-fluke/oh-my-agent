@@ -4,8 +4,8 @@ import { join } from "node:path";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { placeOmaCode } from "../../__tests__/fake-oma-code.js";
 
-vi.mock("./environment-checks.js", () => ({
-  checkCLI: async () => ({ installed: true }),
+vi.mock("../../io/oma-code.js", () => ({
+  askOmaCode: async () => ({ status: "complete", result: { engines: [] } }),
 }));
 
 import { collectProviderCheck } from "./providers.js";

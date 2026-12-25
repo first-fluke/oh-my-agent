@@ -20,6 +20,17 @@ export interface CodeDiagnostic {
   message: string;
 }
 
+/** What answers the questions that need types in one language. */
+export interface CodeEngine {
+  language: string;
+  /** Its program, such as `tsc`. */
+  engine: string;
+  version?: string;
+  ready: boolean;
+  /** Why it is not. */
+  message?: string;
+}
+
 /** Only a complete reply has a `result`. */
 export type CodeReply<T> =
   | { status: "complete"; result: T }
@@ -51,7 +62,18 @@ interface DiagnosticsQuestion {
   limit?: number;
 }
 
-type ResultOf<Q> = Q extends DiagnosticsQuestion ? CodeDiagnostic[] : string[];
+interface StatusQuestion {
+  operation: "status";
+}
+
+type Question = FilesQuestion | DiagnosticsQuestion | StatusQuestion;
+
+/** What each question is answered with. */
+interface Results {
+  files: string[];
+  diagnostics: CodeDiagnostic[];
+  status: { version: string; engines: CodeEngine[] };
+}
 
 /** More than any reply. Node would stop at 1 MB. */
 const LARGEST_REPLY = 256 * 1024 * 1024;
@@ -69,11 +91,11 @@ interface Options {
  * Ask about the project at `root`. A refusal is a reply, too; this rejects only
  * when there is none.
  */
-export async function askOmaCode<Q extends FilesQuestion | DiagnosticsQuestion>(
+export async function askOmaCode<Q extends Question>(
   root: string,
   question: Q,
   { seconds, signal, dart }: Options = {},
-): Promise<CodeReply<ResultOf<Q>>> {
+): Promise<CodeReply<Results[Q["operation"]]>> {
   const program = findOmaCode();
   if (!program) throw new Error("oma-code is not installed");
   const args = ["ask", "--project", root];
