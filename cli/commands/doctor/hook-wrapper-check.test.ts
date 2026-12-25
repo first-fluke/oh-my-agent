@@ -160,13 +160,13 @@ describe("collectHookWrapperChecks", () => {
       fsState.existsSyncFn.mockImplementation((p: unknown) => {
         const path = String(p).replace(/\\/g, "/");
         return (
-          path === settingsPath ||
-          path === sharedWrapper ||
+          path.endsWith(settingsPath) ||
+          path.endsWith(sharedWrapper) ||
           path === "/usr/local/bin/oma"
         );
       });
       fsState.readFileSyncFn.mockImplementation((p: unknown) =>
-        String(p).replace(/\\/g, "/") === settingsPath
+        String(p).replace(/\\/g, "/").endsWith(settingsPath)
           ? `'${sharedWrapper}' --vendor '${vendor}'`
           : "",
       );
@@ -190,10 +190,10 @@ describe("collectHookWrapperChecks", () => {
     const settingsPath = "/home/testuser/.codex/hooks.json";
     fsState.existsSyncFn.mockImplementation((p: unknown) => {
       const path = String(p).replace(/\\/g, "/");
-      return path === settingsPath || path === "/usr/local/bin/oma";
+      return path.endsWith(settingsPath) || path === "/usr/local/bin/oma";
     });
     fsState.readFileSyncFn.mockImplementation((p: unknown) =>
-      String(p).replace(/\\/g, "/") === settingsPath
+      String(p).replace(/\\/g, "/").endsWith(settingsPath)
         ? "'/home/testuser/.oma/hooks/oma-hook.sh' --vendor 'codex'"
         : "",
     );

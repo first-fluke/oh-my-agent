@@ -154,9 +154,12 @@ describe("a global installation when a host has two folders", () => {
       false,
     );
     expect(existsSync(join(root, "hooks", "oma-hook.sh"))).toBe(true);
-    expect(
+    const claudeSettings = JSON.parse(
       readFileSync(join(named, "claude", "settings.json"), "utf8"),
-    ).toContain(`${join(root, "hooks")}/oma-hook.sh`);
+    ) as { hooks: { Stop: Array<{ hooks: Array<{ command: string }> }> } };
+    expect(claudeSettings.hooks.Stop[0]?.hooks[0]?.command).toContain(
+      `${join(root, "hooks")}/oma-hook.sh`,
+    );
   });
 
   it("remembers a named folder for a run without the variable", () => {

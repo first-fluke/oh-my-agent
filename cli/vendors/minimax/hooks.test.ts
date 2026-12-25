@@ -316,9 +316,12 @@ describe("installMiniMaxHooks / removeMiniMaxHooks", () => {
         });
       const { path } = install();
       const right = readFileSync(path, "utf-8");
+      const escapedWrapper = JSON.stringify(
+        `'${join(omaHome, "hooks", "oma-hook.sh")}'`,
+      ).slice(1, -1);
       const broken = userScope
         ? right.replaceAll(
-            `'${join(omaHome, "hooks", "oma-hook.sh")}'`,
+            escapedWrapper,
             '\\"$MINIMAX_HOOKS_DIR/oma-hook.sh\\"',
           )
         : right.replaceAll("$MINIMAX", () => "$$MINIMAX");
