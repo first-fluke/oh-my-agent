@@ -38,9 +38,9 @@ OMA はスキルにドメインを割り当て、タスクをエージェント�
 
 カタログでは、混同しやすい3つを分けています。
 
-- **[スキル](./glossary.md#skill)**は `.agents/skills/*/SKILL.md` にあるドメイン知識パッケージです。自然言語の意図からルーティングし、リソースを段階的に読み込みます。
-- **[エージェント定義](./glossary.md#agent-definition)**は `.agents/agents/` にあるファイルです。ベンダーのネイティブなサブエージェント人格を提供し、1つ以上のスキルを参照します。
-- **[ワークフロー](./glossary.md#workflow)**は `.agents/workflows/` にあるプロセス定義です。`oma-mode`、`work`、`ultrawork` が[永続的](./glossary.md#persistent-workflow)で、残りはレポートまで実行して永続モードを維持しません。
+- [**スキル**](./glossary.md#skill)は `.agents/skills/*/SKILL.md` にあるドメイン知識パッケージです。自然言語の意図からルーティングし、リソースを段階的に読み込みます。
+- [**エージェント定義**](./glossary.md#agent-definition)は `.agents/agents/` にあるファイルです。ベンダーのネイティブなサブエージェント人格を提供し、1つ以上のスキルを参照します。
+- [**ワークフロー**](./glossary.md#workflow)は `.agents/workflows/` にあるプロセス定義です。`oma-mode`、`work`、`ultrawork` が[永続的](./glossary.md#persistent-workflow)で、残りはレポートまで実行して永続モードを維持しません。
 
 以下では詳細なスキルカタログを保持します。名前や説明が変わった場合は、各 `SKILL.md` のフロントマターが最新の基準です。
 

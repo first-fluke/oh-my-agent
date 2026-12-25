@@ -39,9 +39,9 @@ OMA는 도메인을 스킬에 할당하고 작업을 에이전트에 라우팅�
 
 카탈로그는 혼동하기 쉬운 세 가지 대상을 분리합니다.
 
-- **[스킬](./glossary.md#skill)**은 `.agents/skills/*/SKILL.md` 아래의 도메인 지식 패키지입니다. 자연어 의도에서 라우팅되고 리소스를 점진적으로 로드합니다.
-- **[에이전트 정의](./glossary.md#agent-definition)**는 `.agents/agents/` 아래의 파일입니다. 벤더 네이티브 서브에이전트 페르소나를 제공하고 하나 이상의 스킬을 참조합니다.
-- **[워크플로우](./glossary.md#workflow)**는 `.agents/workflows/` 아래의 프로세스 정의입니다. `oma-mode`, `work`, `ultrawork`는 [지속 워크플로우](./glossary.md#persistent-workflow)이고 나머지는 보고서까지 실행한 뒤 지속 모드를 유지하지 않습니다.
+- [**스킬**](./glossary.md#skill)은 `.agents/skills/*/SKILL.md` 아래의 도메인 지식 패키지입니다. 자연어 의도에서 라우팅되고 리소스를 점진적으로 로드합니다.
+- [**에이전트 정의**](./glossary.md#agent-definition)는 `.agents/agents/` 아래의 파일입니다. 벤더 네이티브 서브에이전트 페르소나를 제공하고 하나 이상의 스킬을 참조합니다.
+- [**워크플로우**](./glossary.md#workflow)는 `.agents/workflows/` 아래의 프로세스 정의입니다. `oma-mode`, `work`, `ultrawork`는 [지속 워크플로우](./glossary.md#persistent-workflow)이고 나머지는 보고서까지 실행한 뒤 지속 모드를 유지하지 않습니다.
 
 아래 섹션은 자세한 스킬 카탈로그를 유지합니다. 이름이나 설명이 달라질 때는 실제 `SKILL.md` 프론트매터를 기준으로 삼으세요.
 

@@ -237,7 +237,7 @@ oma agent status <session-id> <agent-id>
 
 1. **不要让两个智能体修改相同的文件。** 它们会互相覆盖。给每个智能体分配各自的文件，或者独立的 worktree：单次启动用 `--isolation worktree`，计划中的任务用 [`oma run worktrees` 和 `oma run merge`](../cli-interfaces/commands.md#run-worktrees)。
 
-2. **不要同时运行超过 3 个智能体。**更多并发不一定更快。每个智能体都需要内存和 CPU，默认值适合大多数系统。
+2. **不要同时运行超过 3 个智能体**。更多并发不一定更快。每个智能体都需要内存和 CPU，默认值适合大多数系统。
 
 3. **不要跳过计划步骤**。没有计划就启动智能体，会导致实现错位，例如前端和后端使用不同的 API 形状。
 

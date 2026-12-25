@@ -49,7 +49,7 @@ oma
 
 ### 4. 프로젝트 타입 선택
 
-설치 프로그램은 **What type of project?**라고 묻고 [스킬 프리셋](../getting-started/glossary.md#skill-preset)을 제시합니다: All, Fullstack, Fullstack Web, Fullstack Mobile, Frontend, Backend, Mobile, DevOps, Research, Content, Custom(개별 스킬 선택). 비대화형 실행은 All을 사용합니다. 각 프리셋에 포함되는 스킬은 [설치 → 프리셋](../getting-started/installation.md#presets)에 나와 있습니다.
+설치 프로그램은 **What type of project**?라고 묻고 [스킬 프리셋](../getting-started/glossary.md#skill-preset)을 제시합니다: All, Fullstack, Fullstack Web, Fullstack Mobile, Frontend, Backend, Mobile, DevOps, Research, Content, Custom(개별 스킬 선택). 비대화형 실행은 All을 사용합니다. 각 프리셋에 포함되는 스킬은 [설치 → 프리셋](../getting-started/installation.md#presets)에 나와 있습니다.
 
 ### 5. 백엔드 언어 선택 (해당되는 경우)
 
@@ -62,7 +62,7 @@ oma
 
 ### 6. IDE 심볼릭 링크 설정
 
-설치 프로그램은 **CLI tools to configure (deselect all to skip):**라고 묻고 Claude Code, Codex, Command Code, GitHub Copilot, Cursor, Grok, Kiro CLI, OpenCode, pi (Earendil), Antigravity CLI (agy), Hermes Agent, Kimi Code CLI, Qwen Code, ZCode를 제시합니다. Antigravity CLI, Hermes Agent, Kimi Code CLI는 Windows에서나 `CI`가 설정된 경우에는 제시되지 않습니다.
+설치 프로그램은 **CLI tools to configure (deselect all to skip)**:라고 묻고 Claude Code, Codex, Command Code, GitHub Copilot, Cursor, Grok, Kiro CLI, OpenCode, pi (Earendil), Antigravity CLI (agy), Hermes Agent, Kimi Code CLI, Qwen Code, ZCode를 제시합니다. Antigravity CLI, Hermes Agent, Kimi Code CLI는 Windows에서나 `CI`가 설정된 경우에는 제시되지 않습니다.
 
 선택한 도구마다 스킬 심볼릭 링크(예: Claude Code는 `.claude/skills/`)를 만들고 벤더의 네이티브 에이전트 파일, 훅, 설정, 통합 파일을 생성합니다. pi와 OpenCode는 확장 경로입니다. **ZCode**를 선택하면 워크플로우만 `.zcode/commands/*.md` 심볼릭 링크를 통해 슬래시 명령으로 노출합니다(에이전트 파일이나 훅은 없음).
 

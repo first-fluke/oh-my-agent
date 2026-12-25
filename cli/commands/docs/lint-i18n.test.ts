@@ -499,3 +499,111 @@ describe("summarizeStyleIssues", () => {
     expect(s.byFile[1]).toEqual({ file: "b.md", lang: "ja", count: 1 });
   });
 });
+
+describe("lintI18nStyle - broken-bold rule", () => {
+  const brokenBold = (root: string) =>
+    lintI18nStyle({ repoRoot: root }).filter(
+      (issue) => issue.rule === "broken-bold",
+    );
+
+  it("flags a closing ** after a punctuation mark that a letter follows", () => {
+    const root = mkrepo();
+    try {
+      writeFile(
+        root,
+        "web/i18n/ko/docusaurus-plugin-content-docs/current/a.md",
+        "- **[스킬](./glossary.md#skill)**은 패키지입니다.\n",
+      );
+      const issues = brokenBold(root);
+      expect(issues).toHaveLength(1);
+      expect(issues[0]?.line).toBe(1);
+      expect(issues[0]?.lang).toBe("ko");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("accepts the link outside the bold text", () => {
+    const root = mkrepo();
+    try {
+      writeFile(
+        root,
+        "web/i18n/ko/docusaurus-plugin-content-docs/current/a.md",
+        "- [**스킬**](./glossary.md#skill)은 패키지입니다.\n",
+      );
+      expect(brokenBold(root)).toEqual([]);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("accepts punctuation or a space after the closing **", () => {
+    const root = mkrepo();
+    try {
+      writeFile(
+        root,
+        "web/i18n/zh/docusaurus-plugin-content-docs/current/a.md",
+        "**默认文件夹**：说明\n\n**技能** 是领域知识包。\n",
+      );
+      expect(brokenBold(root)).toEqual([]);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("ignores code", () => {
+    const root = mkrepo();
+    try {
+      writeFile(
+        root,
+        "web/i18n/ja/docusaurus-plugin-content-docs/current/a.md",
+        "```bash\necho **[スキル](x)**は\n```\n\n本文 `**[スキル](x)**は` です。\n",
+      );
+      expect(brokenBold(root)).toEqual([]);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("reads a paragraph as a whole, over a line break", () => {
+    const root = mkrepo();
+    try {
+      writeFile(
+        root,
+        "web/i18n/ko/docusaurus-plugin-content-docs/current/a.md",
+        "**스킬\n설명**입니다.\n\n**[스킬](./glossary.md#skill)\n**은 패키지입니다.\n",
+      );
+      expect(brokenBold(root).map((issue) => issue.line)).toEqual([5]);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("does not carry bold text into the next list item", () => {
+    const root = mkrepo();
+    try {
+      writeFile(
+        root,
+        "web/i18n/ko/docusaurus-plugin-content-docs/current/a.md",
+        "- **열린 항목\n- **둘째 항목**은 끝\n",
+      );
+      expect(brokenBold(root)).toEqual([]);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("does not flag other locales", () => {
+    const root = mkrepo();
+    try {
+      writeFile(
+        root,
+        "web/i18n/de/docusaurus-plugin-content-docs/current/a.md",
+        "- **[Skill](./glossary.md#skill)**ist ein Paket.\n",
+      );
+      expect(brokenBold(root)).toEqual([]);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+});
