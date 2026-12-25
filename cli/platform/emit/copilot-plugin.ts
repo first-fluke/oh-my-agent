@@ -130,9 +130,13 @@ export function buildCopilotHooksConfig(
  * `com.firstfluke.oma/workflows/`, but its own references resolve against
  * the project's `.agents/` tree, which the SessionStart bootstrap installs.
  */
-export function buildCopilotCommand(name: string, description: string): string {
+export function buildCopilotCommand(
+  name: string,
+  description: string,
+  path?: string,
+): string {
   return buildWorkflowCommand(
-    { name, description, manual: false },
+    { name, description, manual: false, path },
     "If that file is missing, run `oma install` in the project first (the oma plugin's session-start hook does this automatically when the oma CLI is installed).",
   );
 }
@@ -189,7 +193,8 @@ export function emitCopilotExtension(repoRoot: string, packageRoot: string) {
   const commands = writeWorkflowCommands(
     repoRoot,
     join(dir, "commands"),
-    ({ name, description }) => buildCopilotCommand(name, description),
+    ({ name, description, path }) =>
+      buildCopilotCommand(name, description, path),
   ).map((name) => `${name}.md`);
 
   // Copilot's rule files are `NAME.instructions.md`.

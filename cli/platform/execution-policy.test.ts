@@ -1,10 +1,13 @@
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, lstatSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { hasWorkflowKindFrontmatter } from "../../.agents/hooks/core/fs-utils.js";
 import { toPosixPath } from "../utils/fs-utils.js";
 import { loadExecutionProtocol, normalizeAgentId } from "./agent-config.js";
 
 const root = join(import.meta.dirname, "../..");
+const workflowPath = (name: string) =>
+  join(root, ".agents", "skills", name, "SKILL.md");
 describe("shared execution policy", () => {
   it("injects the common policy and result contract exactly once before the host note", () => {
     const prompt = loadExecutionProtocol("codex", root);
@@ -39,20 +42,32 @@ describe("shared execution policy", () => {
   // first 5,000 tokens of a skill, about 12,000 characters of such a text, and
   // the last steps of a longer one are lost in the middle of the work.
   it("keeps every workflow short enough to outlast a compaction", () => {
-    const folder = join(root, ".agents/workflows");
-    const tooLong = readdirSync(folder).filter(
-      (file) =>
-        file.endsWith(".md") &&
-        readFileSync(join(folder, file), "utf8").length > 12_000,
+    const folder = join(root, ".agents/skills");
+    const workflows = readdirSync(folder, { withFileTypes: true }).filter(
+      (entry) =>
+        entry.isDirectory() &&
+        hasWorkflowKindFrontmatter(join(folder, entry.name, "SKILL.md")),
+    );
+    expect(workflows.length).toBeGreaterThan(0);
+    const tooLong = workflows.filter(
+      (entry) =>
+        readFileSync(join(folder, entry.name, "SKILL.md"), "utf8").length >
+        12_000,
     );
     expect(tooLong).toEqual([]);
   });
+  // Release archives pack `.agents/` directly; symlinks break Windows extraction.
+  it("keeps no symlinks under .agents/", () => {
+    const agentsDir = join(root, ".agents");
+    const symlinks = readdirSync(agentsDir, {
+      encoding: "utf8",
+      recursive: true,
+    }).filter((entry) => lstatSync(join(agentsDir, entry)).isSymbolicLink());
+    expect(symlinks).toEqual([]);
+  });
   it("does not reintroduce unconditional approval for authorized fixes or plans", () => {
     for (const workflow of ["debug", "work", "plan", "brainstorm", "design"]) {
-      const body = readFileSync(
-        join(root, `.agents/workflows/${workflow}.md`),
-        "utf8",
-      );
+      const body = readFileSync(workflowPath(workflow), "utf8");
       expect(body).toContain("execution-policy.md");
       expect(body).not.toMatch(
         /MUST get user confirmation|Do NOT proceed without confirmation/,
@@ -64,20 +79,17 @@ describe("shared execution policy", () => {
       ["debug", "oma-debug"],
       ["plan", "oma-pm"],
       ["brainstorm", "oma-brainstorm"],
-    ]) {
-      expect(
-        readFileSync(join(root, `.agents/workflows/${workflow}.md`), "utf8"),
-      ).toContain(`Read \`.agents/skills/${skill}/SKILL.md\``);
+    ] as const) {
+      expect(readFileSync(workflowPath(workflow), "utf8")).toContain(
+        `Read \`.agents/skills/${skill}/SKILL.md\``,
+      );
     }
   });
   it("keeps the form of a plan's tracker in one file of oma-pm", () => {
     const form = ".agents/skills/oma-pm/resources/tracker-template.md";
     expect(existsSync(join(root, form))).toBe(true);
     for (const workflow of ["plan", "work"]) {
-      const body = readFileSync(
-        join(root, `.agents/workflows/${workflow}.md`),
-        "utf8",
-      );
+      const body = readFileSync(workflowPath(workflow), "utf8");
       expect(body).toContain(form);
       expect(body).not.toContain("## Progress Notes");
     }
@@ -86,7 +98,7 @@ describe("shared execution policy", () => {
   it("keeps the points of a review in the checklist of oma-qa", () => {
     const list = ".agents/skills/oma-qa/resources/checklist.md";
     const read = (file: string) => readFileSync(join(root, file), "utf8");
-    const review = read(".agents/workflows/review.md");
+    const review = read(".agents/skills/review/SKILL.md");
     expect(review).toContain(list);
     for (const point of [/N\+1/, /injection/i, /contrast/i, /strict/i]) {
       expect(read(list)).toMatch(point);
@@ -97,9 +109,7 @@ describe("shared execution policy", () => {
   it("asks for a review round where the review runs", () => {
     const asks = (workflow: string) =>
       /`oma goal cycle --session-id (\S+) --task-id ([^\s`]+)`/
-        .exec(
-          readFileSync(join(root, `.agents/workflows/${workflow}.md`), "utf8"),
-        )
+        .exec(readFileSync(workflowPath(workflow), "utf8"))
         ?.slice(1);
     expect(asks("work")).toEqual(["{sessionId}", "{task.id}"]);
     expect(asks("ultrawork")).toEqual(["{sessionId}-reviews", "{id}"]);
@@ -107,7 +117,7 @@ describe("shared execution policy", () => {
   });
   // Projects receive .agents/ only: a path into cli/ leads nowhere there.
   it("names no source file of the CLI in the texts that projects receive", () => {
-    const texts = ["skills", "workflows", "rules", "agents"].flatMap((folder) =>
+    const texts = ["skills", "rules", "agents"].flatMap((folder) =>
       readdirSync(join(root, ".agents", folder), {
         encoding: "utf8",
         recursive: true,
@@ -127,25 +137,19 @@ describe("shared execution policy", () => {
     expect(readFileSync(join(root, config), "utf8")).not.toContain("web/docs/");
   });
   it("keeps source workflow recovery and dispatch contracts truthful", () => {
-    const work = readFileSync(join(root, ".agents/workflows/work.md"), "utf8");
+    const work = readFileSync(workflowPath("work"), "utf8");
     const dispatch = readFileSync(
       join(root, ".agents/skills/_shared/core/dispatch.md"),
       "utf8",
     );
-    const ultrawork = readFileSync(
-      join(root, ".agents/workflows/ultrawork.md"),
-      "utf8",
-    );
+    const ultrawork = readFileSync(workflowPath("ultrawork"), "utf8");
     const judge = readFileSync(
-      join(root, ".agents/workflows/oma-mode/resources/judge-protocol.md"),
+      join(root, ".agents/skills/oma-mode/resources/judge-protocol.md"),
       "utf8",
     );
-    const omaMode = readFileSync(
-      join(root, ".agents/workflows/oma-mode.md"),
-      "utf8",
-    );
+    const omaMode = readFileSync(workflowPath("oma-mode"), "utf8");
     const openEnded = readFileSync(
-      join(root, ".agents/workflows/oma-mode/resources/open-ended-protocol.md"),
+      join(root, ".agents/skills/oma-mode/resources/open-ended-protocol.md"),
       "utf8",
     );
     const intelligence = readFileSync(
@@ -155,10 +159,12 @@ describe("shared execution policy", () => {
 
     expect(dispatch).toContain("--task-id {task.id}");
     // Retired aliases ship no workflow file; migration 040 removes old copies.
-    for (const retired of ["orchestrate", "ralph"])
+    for (const retired of ["orchestrate", "ralph"]) {
       expect(existsSync(join(root, `.agents/workflows/${retired}.md`))).toBe(
         false,
       );
+      expect(existsSync(workflowPath(retired))).toBe(false);
+    }
     // Inside Orca the cost cap does not apply; the limits must say so.
     expect(dispatch).toMatch(
       /`session\.quota_cap`.+`oma agent spawn`, for its own runs only/,
@@ -214,7 +220,7 @@ describe("shared execution policy", () => {
     expect(intelligence).toContain("Do not install, initialize, track");
   });
   it("keeps the rule for native search in code-intelligence.md", () => {
-    const restated = ["skills", "workflows", "agents"]
+    const restated = ["skills", "agents"]
       .flatMap((dir) =>
         readdirSync(join(root, ".agents", dir), {
           encoding: "utf8",
@@ -266,9 +272,9 @@ describe("shared execution policy", () => {
   // in a workflow leads into an error.
   it("keeps the numbers for repeated work in dispatch.md", () => {
     for (const file of [
-      "workflows/work.md",
-      "workflows/ultrawork.md",
-      "workflows/review.md",
+      "skills/work/SKILL.md",
+      "skills/ultrawork/SKILL.md",
+      "skills/review/SKILL.md",
       "skills/oma-orchestration/SKILL.md",
     ]) {
       const body = readFileSync(join(root, ".agents", file), "utf8");
@@ -282,8 +288,8 @@ describe("shared execution policy", () => {
   // record by the same id whether that row was due.
   it("names the reviews of /ultrawork alike in the table, the guide and the record", () => {
     const read = (file: string) =>
-      readFileSync(join(root, ".agents/workflows", file), "utf8");
-    const ultrawork = read("ultrawork.md");
+      readFileSync(join(root, ".agents/skills/ultrawork", file), "utf8");
+    const ultrawork = read("SKILL.md");
     const table = [
       ...ultrawork.matchAll(/^\| [A-Z]+ \| `([a-z]+)` \| ([a-z, ]+) \|/gm),
     ].map(([, id = "", reviews = ""]) => ({
@@ -292,9 +298,9 @@ describe("shared execution policy", () => {
     }));
     expect(table.flatMap(({ reviews }) => reviews)).toHaveLength(10);
 
-    const [, , ...sections] = read(
-      "ultrawork/resources/multi-review-protocol.md",
-    ).split(/^## /m);
+    const [, , ...sections] = read("resources/multi-review-protocol.md").split(
+      /^## /m,
+    );
     expect(
       sections.map((section) => ({
         id: section.split("\n", 1)[0],

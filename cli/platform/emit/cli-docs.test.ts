@@ -39,7 +39,7 @@ describe("renderCliVendorDoc", () => {
 
   it("routes to workflow instructions without embedding the workflow catalog", () => {
     const doc = renderCliVendorDoc("claude", null);
-    expect(doc).toContain("`.agents/workflows/{name}.md`");
+    expect(doc).toContain("`.agents/skills/{name}/SKILL.md`");
     expect(doc).toContain(
       "only when explicitly requested or detected by a hook; never self-initiate",
     );

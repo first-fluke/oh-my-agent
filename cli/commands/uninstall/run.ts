@@ -7,6 +7,7 @@ import {
   CLI_SKILLS_DIR,
   INSTALLED_SKILLS_DIR,
   SHIPPED_DEFINITIONS,
+  SHIPPED_WORKFLOWS,
 } from "../../constants/index.js";
 import { AGENT_OUTPUT_DIRS } from "../../io/agent-output.js";
 import { agentMemoryServicePath } from "../../platform/agentmemory/service-files.js";
@@ -132,13 +133,26 @@ export function buildRemovalPlan(installRoot: string): {
   add(omaOwned, path.join(installRoot, HOST_FOLDERS_PATH), "folder record");
   const skillsDir = path.join(installRoot, INSTALLED_SKILLS_DIR);
   const links = new VendorLinks(installRoot);
+  const isWorkflowLink = (name: string) =>
+    links.isWorkflowLink(skillsDir, name);
   const isWorkflow = (name: string) => links.isWorkflow(skillsDir, name);
+  const shippedWorkflowSet = new Set(SHIPPED_WORKFLOWS);
   for (const name of listDir(skillsDir)) {
-    if (isWorkflow(name)) continue;
+    if (isWorkflowLink(name)) continue;
+    if (isWorkflow(name)) {
+      const owned = shippedWorkflowSet.has(name);
+      add(owned ? omaOwned : userOwned, path.join(skillsDir, name), "workflow");
+      continue;
+    }
     const owned = name === "_version.json" || managedSkills.has(name);
     add(owned ? omaOwned : userOwned, path.join(skillsDir, name), "skill");
   }
-  for (const [kind, shipped] of Object.entries(SHIPPED_DEFINITIONS)) {
+  const definitions: Record<string, readonly string[]> = {
+    ...SHIPPED_DEFINITIONS,
+    // Legacy `.agents/workflows/` from pre-Stage-2A installs.
+    workflows: SHIPPED_WORKFLOWS.flatMap((name) => [`${name}.md`, name]),
+  };
+  for (const [kind, shipped] of Object.entries(definitions)) {
     if (detectKind(agents(kind)) !== "dir") continue;
     const names = listDir(agents(kind));
     for (const name of names)
@@ -173,7 +187,12 @@ export function buildRemovalPlan(installRoot: string): {
     .flatMap((folders) => findHostEntries(installRoot, folders))
     .filter(({ target }) => {
       const skill = /^\.agents\/skills\/([^/]+)/.exec(target)?.[1];
-      return !skill || managedSkills.has(skill) || isWorkflow(skill);
+      return (
+        !skill ||
+        managedSkills.has(skill) ||
+        isWorkflowLink(skill) ||
+        (isWorkflow(skill) && shippedWorkflowSet.has(skill))
+      );
     });
   for (const { path: file, target } of entries)
     add(omaOwned, file, `opens ${target}`);

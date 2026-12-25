@@ -399,7 +399,7 @@ async function askForDecisions(
         ...missing.map(
           ({ subject, instanceId }) => `  ${subject}: ${instanceId}`,
         ),
-        `Record each with \`oma state emit\`, as .agents/workflows/${first.subject.split(".")[0]}.md shows, and stop again.`,
+        `Record each with \`oma state emit\`, as .agents/skills/${first.subject.split(".")[0]}/SKILL.md shows, and stop again.`,
         "Leave out a decision that was never made. This question comes once.",
       ].join("\n"),
     };
@@ -938,7 +938,7 @@ export async function run(
     const reason = [
       `[OMA PERSISTENT MODE: ${workflow.toUpperCase()}]`,
       `The /${workflow} workflow is still active (reinforcement ${state.reinforcementCount}/${MAX_REINFORCEMENTS}).`,
-      `Read .agents/workflows/${workflow}.md again and compare it with the session record (session-${workflow}*.md).`,
+      `Read .agents/skills/${workflow}/SKILL.md again and compare it with the session record (session-${workflow}*.md).`,
       `Continue at the first step that has no result, and name that step before you go on.`,
       `If all tasks are genuinely complete:`,
       proof

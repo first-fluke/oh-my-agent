@@ -41,7 +41,7 @@ The catalog separates three things that are easy to confuse:
 
 - **[Skills](./glossary.md#skill)** are the domain knowledge packages under `.agents/skills/*/SKILL.md`. They route from natural-language intent and load their resources progressively.
 - **[Agent definitions](./glossary.md#agent-definition)** are the files under `.agents/agents/`. They provide vendor-native subagent personas and reference one or more skills.
-- **[Workflows](./glossary.md#workflow)** are the process definitions under `.agents/workflows/`. `oma-mode`, `work`, and `ultrawork` are [persistent](./glossary.md#persistent-workflow); the rest run to a report and do not keep persistent mode active.
+- **[Workflows](./glossary.md#workflow)** are the process definitions under `.agents/skills/<name>/SKILL.md` (`metadata.oma-kind: workflow`). `oma-mode`, `work`, and `ultrawork` are [persistent](./glossary.md#persistent-workflow); the rest run to a report and do not keep persistent mode active.
 
 The sections below preserve the detailed skill catalog. When a name or description changes, the live `SKILL.md` frontmatter is authoritative.
 
@@ -163,10 +163,10 @@ Everything oh-my-agent needs lives in the `.agents/` directory:
 .agents/
 ├── oma-config.yaml   # Shared preferences and provider/model settings
 ├── mcp.json          # MCP server configuration
-├── skills/           # Skill directories + _shared resources
+├── skills/           # Skill and workflow directories + _shared resources
 │   ├── _shared/      # Core resources used by all agents
-│   └── oma-{skill}/  # Per-skill SKILL.md + resources/variants
-├── workflows/        # Workflow definitions
+│   ├── oma-{skill}/  # Per-skill SKILL.md + resources/variants
+│   └── {workflow}/   # Workflow SKILL.md (metadata.oma-kind: workflow)
 ├── agents/           # Subagent definitions
 ├── hooks/            # Hook sources, including core/triggers.json
 ├── rules/            # Project rules projected into vendor files
@@ -207,7 +207,7 @@ The keyword hook, skill injector, and Stop hook run only on hosts whose hook int
 ```mermaid
 flowchart TD
   P["User prompt"] --> SL{"Starts with a /command?"}
-  SL -->|yes| WF["Workflow: .agents/workflows/name.md"]
+  SL -->|yes| WF["Workflow: .agents/skills/name/SKILL.md"]
   SL -->|no| KD["Keyword hook checks triggers.json"]
   KD -->|"explicit name of oma-mode, ultrawork, or work"| CTX["Inject OMA WORKFLOW context"]
   CTX --> WF
@@ -220,7 +220,7 @@ flowchart TD
   GATE --> STOP["Stop hook keeps a persistent workflow open until done or 'workflow done'"]
 ```
 
-Sources: `.agents/hooks/core/keyword-detector.ts` (slash-command skip, explicit mode-name matching), `.agents/hooks/core/skill-injector.ts`, `.agents/hooks/core/persistent-mode.ts`, and the workflow files under `.agents/workflows/`. Not every workflow has every gate: `/work` runs the verify script, `/review` runs QA review, and `/oma-mode` adds the [judge](./glossary.md#judge).
+Sources: `.agents/hooks/core/keyword-detector.ts` (slash-command skip, explicit mode-name matching), `.agents/hooks/core/skill-injector.ts`, `.agents/hooks/core/persistent-mode.ts`, and the workflow files under `.agents/skills/*/SKILL.md`. Not every workflow has every gate: `/work` runs the verify script, `/review` runs QA review, and `/oma-mode` adds the [judge](./glossary.md#judge).
 
 ---
 

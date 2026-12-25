@@ -2,6 +2,8 @@
 name: explain
 description: Drive a diff/PR/branch or a topic → self-contained interactive HTML explainer via the oma-explanation skill, or route codebase knowledge-graph, interactive dashboard, onboarding, domain-flow, and wiki-graph requests to upstream Understand-Anything.
 disable-model-invocation: true
+metadata:
+  oma-kind: workflow
 ---
 
 - Follow `.agents/skills/_shared/core/execution-policy.md` for authorization, clarification, verification, and completion. Execute required steps on the selected path in dependency order; apply documented branch and skip conditions.

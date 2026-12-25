@@ -11,7 +11,7 @@ description: Skill discovery, agent definitions, hooks, and package formats acro
 | --- | --- | --- | --- | --- | --- |
 | Antigravity CLI | `.agents/skills` | `/work` | — | Settings | `antigravity-plugin/plugin.json` |
 | Claude Code | `.claude/skills` | `/work` | `.claude/agents` | Settings | `.claude-plugin/plugin.json` |
-| Codex | `.agents/skills` | its name (see below) | `.codex/agents` | Settings | `plugin.json` |
+| Codex | `.agents/skills` | `$work` | `.codex/agents` | Settings | `plugin.json` |
 | Command Code | `.agents/skills` | `/work` | `.commandcode/agents` | Settings | `commandcode-mod/package.json` |
 | Copilot CLI | `.agents/skills` | `/work` | `.github/agents` | Settings | `plugin.json` (Agent Plugins package) |
 | Cursor | `.agents/skills` | `/work` | `.cursor/agents`, `.grok/agents` | Settings | `.cursor-plugin/plugin.json` |
@@ -27,9 +27,7 @@ description: Skill discovery, agent definitions, hooks, and package formats acro
 | Qwen Code | `.agents/skills` | `/work` | `.qwen/agents` | Settings | `plugin.json` (Agent Plugins package) |
 | ZCode | `.agents/skills` | `$work` | — | — | `.zcode-plugin/plugin.json` |
 
-`.agents/skills` is the shared folder: the one of the project, and `~/.agents/skills` for a global install. It holds each skill and, as `<workflow>/SKILL.md`, a link to each workflow. OMA puts nothing into a skill folder of a host that reads the shared one. Claude Code reads only its own folders, Hermes reads the shared one only when its settings name it, and the documents of the Kiro IDE name only `.kiro/skills`; these three get a link to each skill and workflow in their own folder.
-
-Codex leaves a `SKILL.md` that is itself a link out of its list. On macOS and Linux it therefore shows the skills and no workflow: name the workflow in your message, for example "Run the work workflow". On Windows without the right to make links the entry is a real file, and `$work` works too.
+`.agents/skills` is the shared folder: the one of the project, and `~/.agents/skills` for a global install. It holds each skill (`<skill>/SKILL.md`) and each OMA workflow (`<workflow>/SKILL.md`, marked with `metadata.oma-kind: workflow`); in a global install `~/.agents/skills/<name>` is a directory link into `~/.oma/.agents/skills/<name>`. Because every `SKILL.md` is a real file (never a file symlink), Codex lists workflows alongside skills directly (`$work` or `/` menu), and Antigravity sees no legacy `.agents/workflows/` duplicates. User-created custom workflows placed in `.agents/workflows/<name>.md` are still linked into `.agents/skills/<name>/SKILL.md`. OMA puts nothing into a skill folder of a host that reads the shared one. Claude Code reads only its own folders, Hermes reads the shared one only when its settings name it, and the documents of the Kiro IDE name only `.kiro/skills`; these three get a directory link to each skill and available workflow in their own folder.
 
 A hook bridge or an agent directory does not imply a subprocess runtime adapter. Gemini is not an OMA vendor; Antigravity CLI has its own integration.
 
@@ -61,7 +59,7 @@ The manifest keywords (`oma`, `oh-my-agent`, `multi-agent`, `orchestrator`, `orc
 Copilot reads non-portable components from the `com.github.copilot/` namespace that `oma emit` fills from the SSOT:
 
 - `agents/<name>.agent.md`: the same Copilot custom agents a project install writes to `.github/agents/`.
-- `commands/<workflow>.md`: one slash command per available workflow; each reads the project's `.agents/workflows/<workflow>.md`.
+- `commands/<workflow>.md`: one slash command per available workflow; each reads the project's `.agents/skills/<workflow>/SKILL.md`.
 - `rules/<rule>.instructions.md`: the rules with a file glob (`applyTo`) or `alwaysApply: true`; on-request rules stay with the project install.
 - `hooks/hooks.json` with `scripts/plugin-bootstrap.sh` and `scripts/plugin-hook.sh`: the same fail-open scripts as the Claude Code marketplace entry, run with `OMA_PLUGIN_VENDOR=copilot`. SessionStart provisions the CLI and runs `oma install --yes` for the current project; UserPromptSubmit, PreToolUse (Bash), and Stop forward to `oma hook --vendor copilot` until the project's own `.github/hooks/oma.json` registration takes over. Every command ends in `|| true`, so a missing CLI or an unresolved plugin root never blocks a tool call.
 

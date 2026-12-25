@@ -15,6 +15,10 @@ import { auditSkills } from "../commands/skills/audit.js";
 import { loadSkillCatalog } from "../commands/skills/eval/routing.js";
 import { lintSkills } from "../commands/skills/lint.js";
 import { discoverSkillDirs } from "../platform/emit/agent-skills.js";
+import {
+  readManagedSkills,
+  recordUpdatedSkills,
+} from "../platform/managed-skill-ownership.js";
 import { getInstalledSkillNames } from "../platform/skills-installer/skill-symlinks.js";
 import { linkSharedWorkflows } from "../platform/skills-installer/workflow-links.js";
 import { collectSkills } from "../scripts/generate-skill-catalog.mjs";
@@ -38,6 +42,12 @@ beforeEach(() => {
     write(
       `.agents/workflows/${name}.md`,
       `---\nname: ${name}\ndescription: ${name}\n---\n`,
+    );
+  // Native OMA workflow living directly under .agents/skills/ (including an `oma-` prefix).
+  for (const name of ["native", "oma-mode"])
+    write(
+      `.agents/skills/${name}/SKILL.md`,
+      `---\nname: ${name}\ndescription: ${name}\ndisable-model-invocation: true\nmetadata:\n  oma-kind: workflow\n---\n`,
     );
   linkSharedWorkflows(root);
   // As Windows and Git have it where they can make no link.
@@ -74,7 +84,14 @@ it.each<[string, count: () => number]>([
     "the list in the README",
     () => collectSkills(join(root, ".agents", "skills")).length,
   ],
+  [
+    "recordUpdatedSkills",
+    () => {
+      recordUpdatedSkills(root, root);
+      return readManagedSkills(root).size;
+    },
+  ],
 ])("a folder that only shows a workflow is no skill for %s", (_, count) => {
-  expect(readdirSync(join(root, ".agents", "skills"))).toHaveLength(5);
+  expect(readdirSync(join(root, ".agents", "skills"))).toHaveLength(7);
   expect(count()).toBe(2);
 });

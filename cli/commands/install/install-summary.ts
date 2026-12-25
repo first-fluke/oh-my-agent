@@ -6,6 +6,8 @@ import { PRESETS } from "../../constants/index.js";
 import { AGENT_CONFIG_ALIASES } from "../../platform/agent-config/agent-ids.js";
 import {
   inspectWorkflowAvailability,
+  resolveWorkflowSource,
+  WORKFLOW_DEPENDENCIES,
   type WorkflowAvailability,
 } from "../../platform/skills-installer/workflow-dependencies.js";
 
@@ -124,8 +126,12 @@ export function inspectInstallManifests(
         /\.agents\/skills\/([A-Za-z0-9_][A-Za-z0-9_-]*)\/([A-Za-z0-9_./-]+\.[A-Za-z0-9]+)\b/g,
       )) {
         const skill = match[1] as string;
+        const isWf =
+          Object.hasOwn(WORKFLOW_DEPENDENCIES, skill) ||
+          isWorkflowFolder(skillsDir, skill);
         if (
           skill !== "_shared" &&
+          !isWf &&
           (match[2] === "SKILL.md" || knownSkills.has(skill))
         )
           skills.add(skill);
@@ -156,17 +162,36 @@ export function inspectInstallManifests(
       ))
         refs.add(match[0]);
       for (const match of prose.matchAll(
+        /\.agents\/skills\/([A-Za-z0-9_][A-Za-z0-9_-]*)\/[A-Za-z0-9_./-]+\.md\b/g,
+      )) {
+        const folder = match[1] as string;
+        if (
+          Object.hasOwn(WORKFLOW_DEPENDENCIES, folder) ||
+          isWorkflowFolder(skillsDir, folder)
+        )
+          refs.add(match[0]);
+      }
+      for (const match of prose.matchAll(
         /\]\(([^)\s]+\.md(?:#[^)\s]*)?)\)|`((?:\.{1,2}\/)[A-Za-z0-9_./-]+\.md(?:#[^`\s]*)?)`/g,
       )) {
         const ref = (match[1] ?? match[2] ?? "").split("#")[0] ?? "";
         if (ref && !/[{}<>*?]/.test(ref) && !/^[a-z]+:/i.test(ref))
           refs.add(ref);
       }
+      const inWorkflowTree = (target: string): boolean => {
+        if (inDirectory(target, workflowsDir)) return true;
+        if (!inDirectory(target, skillsDir)) return false;
+        const folder = relative(skillsDir, target).split(sep)[0] ?? "";
+        return (
+          Object.hasOwn(WORKFLOW_DEPENDENCIES, folder) ||
+          isWorkflowFolder(skillsDir, folder)
+        );
+      };
       for (const ref of refs) {
         const target = ref.startsWith(".agents/")
           ? resolve(root, ref)
           : resolve(dirname(file), ref);
-        if (inDirectory(target, workflowsDir) || inDirectory(target, agentsDir))
+        if (inWorkflowTree(target) || inDirectory(target, agentsDir))
           inspectDocument(target);
       }
 
@@ -183,9 +208,10 @@ export function inspectInstallManifests(
         inspectDocument(join(agentsDir, `${agent}.md`));
       }
     };
-    if (IDENTIFIER.test(name))
-      inspectDocument(join(workflowsDir, `${name}.md`));
-    else unreadable.add("invalid workflow filename");
+    if (IDENTIFIER.test(name)) {
+      const source = resolveWorkflowSource(root, name);
+      inspectDocument(source?.file ?? join(workflowsDir, `${name}.md`));
+    } else unreadable.add("invalid workflow filename");
     const missingSkills: string[] = [];
     for (const skill of skills) {
       const file = skillFile(skill);

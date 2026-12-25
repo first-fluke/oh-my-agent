@@ -8,7 +8,8 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { SKILLS } from "./skill-data.js";
+import { isWorkflowFolder } from "../../.agents/hooks/core/fs-utils.js";
+import { SHIPPED_WORKFLOWS, SKILLS } from "./skill-data.js";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 
@@ -19,7 +20,22 @@ function skillDirNames(): string[] {
       (e) =>
         e.isDirectory() &&
         !e.name.startsWith("_") &&
-        existsSync(join(skillsDir, e.name, "SKILL.md")),
+        existsSync(join(skillsDir, e.name, "SKILL.md")) &&
+        !isWorkflowFolder(skillsDir, e.name),
+    )
+    .map((e) => e.name)
+    .sort();
+}
+
+function workflowDirNames(): string[] {
+  const skillsDir = join(repoRoot, ".agents", "skills");
+  return readdirSync(skillsDir, { withFileTypes: true })
+    .filter(
+      (e) =>
+        e.isDirectory() &&
+        !e.name.startsWith("_") &&
+        existsSync(join(skillsDir, e.name, "SKILL.md")) &&
+        isWorkflowFolder(skillsDir, e.name),
     )
     .map((e) => e.name)
     .sort();
@@ -70,6 +86,10 @@ describe("skill registry drift guard", () => {
       failures,
       `READMEs missing a skill row:\n${failures.join("\n")}`,
     ).toEqual([]);
+  });
+
+  it("every workflow folder under .agents/skills/ is in SHIPPED_WORKFLOWS", () => {
+    expect([...SHIPPED_WORKFLOWS].sort()).toEqual(workflowDirNames());
   });
 
   it("every agent's skills frontmatter references an existing skill", () => {

@@ -2,6 +2,8 @@
 name: unslop
 description: Review or tighten product UI, landing-page copy, or a draft through oma-unslop
 disable-model-invocation: true
+metadata:
+  oma-kind: workflow
 ---
 
 Follow `.agents/skills/_shared/core/execution-policy.md` and read `.agents/skills/oma-unslop/SKILL.md`. Run its scan, rewrite, and verification steps inline.

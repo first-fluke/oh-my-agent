@@ -2,6 +2,8 @@
 name: scm
 description: SCM workflow for Git operations (branching/merge/conflict/worktree) plus Conventional Commit execution.
 disable-model-invocation: true
+metadata:
+  oma-kind: workflow
 ---
 
 - Follow `.agents/skills/_shared/core/execution-policy.md` for authorization and completion.

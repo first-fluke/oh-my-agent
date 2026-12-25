@@ -1221,7 +1221,7 @@ describe("keyword-detector", () => {
       }
       expect(result.additionalContext).toContain("ULTRAWORK");
       expect(result.additionalContext).toContain(
-        ".agents/workflows/ultrawork.md",
+        ".agents/skills/ultrawork/SKILL.md",
       );
       expect(result.additionalContext).not.toContain("the deployment");
     });

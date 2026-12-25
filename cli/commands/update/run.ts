@@ -55,6 +55,10 @@ import { moveToSharedFolder } from "../../platform/old-host-entries.js";
 import { syncProviderMcp } from "../../platform/provider-mcp.js";
 import { installConfigs } from "../../platform/skills-installer/ssot-install.js";
 import {
+  clearLegacyWorkflowLinks,
+  getNativeWorkflowNames,
+} from "../../platform/skills-installer/workflow-links.js";
+import {
   createGlobalSkillDiscoveryLinks,
   createVendorSymlinks,
   createVendorWorkflowSymlinks,
@@ -78,6 +82,7 @@ import { isUnattended } from "../../utils/unattended.js";
 import { syncBrowserMcp } from "../../vendors/browser-mcp.js";
 import { isClaudeMcpServerRejected } from "../../vendors/claude/mcp-approval.js";
 import { link } from "../link/run.js";
+import olderReleases from "../migrations/043-retired-files.json";
 import { runMigrations, runMigrationsWithStatus } from "../migrations/index.js";
 import { resolveAutoUpdateCli } from "./auto-update-config.js";
 import { refreshBackendPreset } from "./backend-preset.js";
@@ -411,6 +416,11 @@ export async function update(options: UpdateOptions = {}): Promise<void> {
       }
     }
 
+    // Capture artifacts before migrations so workflows moved into
+    // .agents/skills/ are not reported as newly added after 043 removes
+    // their retired .agents/workflows/ copies.
+    const beforeArtifacts = readArtifacts(cwd);
+
     // Run all migrations (after confirming project is installed)
     const migrationStatus = runMigrationsWithStatus(cwd, {
       vendors: migrationVendors,
@@ -546,10 +556,18 @@ export async function update(options: UpdateOptions = {}): Promise<void> {
         const hadUserPrefs = !force && existsSync(userPrefsPath);
         const legacyPythonStack = !force && hasLegacyPythonStack(cwd);
 
-        const beforeArtifacts = readArtifacts(cwd);
+        // Remove legacy workflow symlinks/hardlinks/copies in .agents/skills/
+        // BEFORE cpSync so copying real SKILL.md files never writes through a
+        // symlink or mutates .agents/workflows/ through a hardlink.
+        const workflowCollisions = clearLegacyWorkflowLinks(
+          cwd,
+          getNativeWorkflowNames(repoDir),
+          olderReleases,
+        );
 
-        // Never put user-owned config or unselected skills in the write set:
-        // a crash at any point during cpSync must leave the selection intact.
+        // Never put user-owned config, user skill collisions, or unselected
+        // skills in the write set: a crash at any point during cpSync must
+        // leave the selection intact.
         const prunedSkills = selectSkillsToPrune(
           beforeArtifacts.skills,
           getInstalledSkillNames(repoDir),
@@ -557,7 +575,9 @@ export async function update(options: UpdateOptions = {}): Promise<void> {
           collectAgentRequiredSkills(cwd, repoDir),
         );
         const skipped = new Set(
-          prunedSkills.map((name) => join(repoDir, ".agents", "skills", name)),
+          [...prunedSkills, ...workflowCollisions].map((name) =>
+            join(repoDir, ".agents", "skills", name),
+          ),
         );
         setNeedsReconcile(cwd, true);
         cpSync(join(repoDir, ".agents"), join(cwd, ".agents"), {

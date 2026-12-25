@@ -2,6 +2,8 @@
 name: design
 description: Design workflow that scopes a design task, selects the applicable design guidance, and delivers findings, DESIGN.md, or design tokens through oma-design
 disable-model-invocation: true
+metadata:
+  oma-kind: workflow
 ---
 
 - Follow `.agents/skills/_shared/core/execution-policy.md` for authorization, clarification, verification, and completion. Execute required steps on the selected path in dependency order; apply documented branch and skip conditions.

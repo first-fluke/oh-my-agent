@@ -2,6 +2,8 @@
 name: stack-set
 description: Auto-detect project tech stack and generate stack-specific references for domain skills
 disable-model-invocation: true
+metadata:
+  oma-kind: workflow
 ---
 
 - Follow `.agents/skills/_shared/core/execution-policy.md` for authorization, clarification, verification, and completion. Execute required steps on the selected path in dependency order; apply documented branch and skip conditions.

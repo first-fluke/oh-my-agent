@@ -10,6 +10,6 @@ Use `.agents/skills/_shared/core/code-intelligence.md` for the configured provid
 
 ## Workflows
 
-Run workflows only when explicitly requested or detected by a hook; never self-initiate. Read `.agents/workflows/{name}.md` for the selected workflow.
+Run workflows only when explicitly requested or detected by a hook; never self-initiate. Read `.agents/skills/{name}/SKILL.md` for the selected workflow.
 
 <!-- OMA:END -->

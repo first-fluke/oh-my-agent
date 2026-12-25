@@ -90,7 +90,7 @@ describe("buildCopilotCommand", () => {
     const { frontmatter, body } = parseFrontmatter(command);
     expect(frontmatter).toEqual({ description: "Plan the work" });
     expect(body).toContain("<!-- oma:generated -->");
-    expect(body).toContain("`.agents/workflows/plan.md`");
+    expect(body).toContain("`.agents/skills/plan/SKILL.md`");
     expect(command).not.toContain("mode:");
   });
 });

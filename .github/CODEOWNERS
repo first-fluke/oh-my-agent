@@ -3,5 +3,4 @@
 
 # Critical SSOT paths (see .agents/oma-config.yaml scm.ownership.critical_paths)
 /.agents/hooks/ @gracefullight
-/.agents/workflows/ @gracefullight
 /.agents/skills/ @gracefullight

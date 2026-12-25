@@ -1,5 +1,6 @@
 import { existsSync, lstatSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { isWorkflowFolder } from "../../.agents/hooks/core/fs-utils.js";
 import { atomicWriteFileSync } from "../utils/safe-write.js";
 
 export const SKILL_OWNERSHIP_PATH = ".agents/state/managed-skills.json";
@@ -34,13 +35,14 @@ export function recordManagedSkills(
   );
 }
 
-/** Bulk updates record only directories shipped by this release and retained locally. */
+/** Bulk updates record only skill directories shipped by this release and retained locally (never workflows). */
 export function recordUpdatedSkills(source: string, root: string): void {
   const sourceDir = join(source, ".agents/skills");
   if (!existsSync(sourceDir)) return;
   const names = readdirSync(sourceDir, { withFileTypes: true })
     .filter((entry) => {
       if (!entry.isDirectory() || !validName(entry.name)) return false;
+      if (isWorkflowFolder(sourceDir, entry.name)) return false;
       try {
         return lstatSync(
           join(root, ".agents/skills", entry.name),

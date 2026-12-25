@@ -2,6 +2,8 @@
 name: work
 description: Canonical multi-agent workflow that loads or creates a plan, dispatches parallel specialist agents, monitors progress, verifies results, and runs QA review
 disable-model-invocation: true
+metadata:
+  oma-kind: workflow
 ---
 
 # /work
@@ -14,7 +16,7 @@ Read only when it happens:
 
 | When | Read |
 |---|---|
-| There is no plan for this request | `.agents/workflows/plan.md` |
+| There is no plan for this request | `.agents/skills/plan/SKILL.md` |
 | You write notes or reports of the run | `.agents/skills/_shared/runtime/memory-protocol.md` |
 | A task failed, or its evidence is refused | `.agents/skills/_shared/runtime/result-contract.md`, "Plan lineage and evidence failures" |
 | The request asks for a measured comparison | `.agents/skills/_shared/conditional/experiments.md` |
@@ -28,7 +30,7 @@ When one agent can finish the change and the user did not ask for a team, use th
 ## 1. Plan
 
 1. **Session**: one `{sessionId}` names all of this run. `.agents/skills/_shared/runtime/memory-protocol.md`, "The id of a run", says which: that of a caller such as `/oma-mode`, that of the run you go on with, the `sid` of the hook, or a new one. A second goal never takes the id of an earlier one. Write the id, the start time, the commit (`git rev-parse HEAD`) and the request into `session-work-{sessionId}.md`, and the hook's `sid` when the id is another. When the user names a time limit, also run `oma goal set --session-id {sessionId} --budget-minutes {n}`: the Stop hook then lets the session end at that time.
-2. **Plan**: take `.agents/results/plan-{sessionId}.json`. Without it, read the `description` of the plans in `.agents/results/`. Take one only when the user named it or its goal is the goal of this request, and say in one line which plan you load. Its `session_id` is then the `{sessionId}` of this run, unless a caller gave you one, and the notes move to it. Otherwise follow `.agents/workflows/plan.md` with this `{sessionId}`.
+2. **Plan**: take `.agents/results/plan-{sessionId}.json`. Without it, read the `description` of the plans in `.agents/results/`. Take one only when the user named it or its goal is the goal of this request, and say in one line which plan you load. Its `session_id` is then the `{sessionId}` of this run, unless a caller gave you one, and the notes move to it. Otherwise follow `.agents/skills/plan/SKILL.md` with this `{sessionId}`.
 3. A plan is **usable** when every task has an agent, a priority tier, its dependencies and acceptance criteria, when the dependencies have no cycle, and when no task plans or reviews the plan itself. The review of step 6 is a task of the plan as well, for `qa` and without `required_checks`; add it when it is missing. Start nobody without a usable plan.
 4. Show the tasks, their agents and the order, then go on. Ask only for a decision that is missing or for rights that the request does not give. Stop when the user does not want a plan or the request is too vague to divide.
 

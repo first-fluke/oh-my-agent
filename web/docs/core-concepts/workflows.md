@@ -468,7 +468,7 @@ In the OMA source checkout, `oma skill eval --skill oma-unslop --live` runs the 
 | Aspect | Skills | Workflows |
 |--------|--------|-----------|
 | **What they are** | Agent expertise (what an agent knows) | Orchestrated processes (how agents work together) |
-| **Location** | `.agents/skills/oma-{name}/` | `.agents/workflows/{name}.md` |
+| **Location** | `.agents/skills/oma-{name}/` | `.agents/skills/{name}/SKILL.md` (`metadata.oma-kind: workflow`) |
 | **Activation** | Host matches the skill name and, on most hosts, the description; the skill injector may add hints | Slash command. `oma-mode`, `ultrawork`, and `work` also start when a sentence calls the mode by its name |
 | **Scope** | Single-domain execution | Multi-step, often multi-agent |
 | **Examples** | "Build a React component" | "Plan the feature -> build -> review -> commit" |
@@ -496,7 +496,7 @@ oh-my-agent uses a `UserPromptSubmit` hook that runs before each user message is
 5. If informational (e.g., "what is ultrawork?"), filter it out (no workflow triggers)
 6. If the sentence calls the mode ("use ultrawork for this", "work 모드로 고쳐줘"), inject `[OMA WORKFLOW: {workflow-name}]` and tell the agent to start that workflow immediately. A sentence that only mentions the name ("ultrawork is slow", "Add a work mode toggle") triggers nothing. When several names are called, the longest one wins, then the earliest one
 7. The same call writes the persistent-mode state file. Naming the mode inside a short question still starts it (`ultrawork로 해줄래?`). A question about the mode (`What is ultrawork?`) does not
-8. The agent reads the injected tag and loads the corresponding workflow file from `.agents/workflows/`
+8. The agent reads the injected tag and loads the corresponding workflow file from `.agents/skills/{name}/SKILL.md`
 
 ### Language section convention
 
@@ -529,7 +529,7 @@ If the input matches both an explicit mode name and an informational pattern, th
 
 ### Workflows the keyword hook does not open
 
-Every workflow other than `oma-mode`, `ultrawork`, and `work` starts from its slash command. The procedure file stays in `.agents/workflows/`. `/explain` stays slash-only because "explain" is everyday vocabulary. Skill keyword hints in the same file are separate and still inject skill context.
+Every workflow other than `oma-mode`, `ultrawork`, and `work` starts from its slash command. The procedure file lives at `.agents/skills/{name}/SKILL.md` (with `disable-model-invocation: true` and `metadata.oma-kind: workflow`). `/explain` stays slash-only because "explain" is everyday vocabulary. Skill keyword hints in the same file are separate and still inject skill context.
 
 ---
 

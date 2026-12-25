@@ -431,7 +431,7 @@ describe("what replaced the retired files", () => {
       expect([...required, ...conditional]).not.toContain("oma-coordination");
     for (const workflow of ["work", "ultrawork"]) {
       const body = readFileSync(
-        join(repoRoot, ".agents/workflows", `${workflow}.md`),
+        join(repoRoot, ".agents/skills", workflow, "SKILL.md"),
         "utf-8",
       );
       expect(body).not.toContain("oma-coordination");
@@ -448,10 +448,7 @@ describe("what replaced the retired files", () => {
   it("ships the judge protocol under oma-mode only", () => {
     expect(
       readFileSync(
-        join(
-          repoRoot,
-          ".agents/workflows/oma-mode/resources/judge-protocol.md",
-        ),
+        join(repoRoot, ".agents/skills/oma-mode/resources/judge-protocol.md"),
         "utf-8",
       ),
     ).toContain("# JUDGE Protocol: Independent Verifier");
@@ -516,6 +513,20 @@ describe("files of older releases", () => {
     expect(existsSync(join(root, ".agents/skills/oma-demo/resources"))).toBe(
       true,
     );
+  });
+
+  it("removes empty .agents/workflows once retired workflows go, while keeping custom ones", () => {
+    const wfPath = ".agents/workflows/plan.md";
+    const wfList = { [wfPath]: [hash(BODY)] };
+    put(wfPath, BODY);
+    expect(removeOlderReleaseFiles(root, wfList)).toBe(line(1));
+    expect(existsSync(join(root, ".agents/workflows"))).toBe(false);
+
+    put(wfPath, BODY);
+    const custom = put(".agents/workflows/my-custom.md", "# Mine\n");
+    expect(removeOlderReleaseFiles(root, wfList)).toBe(line(1));
+    expect(existsSync(join(root, wfPath))).toBe(false);
+    expect(readFileSync(custom, "utf-8")).toBe("# Mine\n");
   });
 
   it("reports all of them in one line", () => {

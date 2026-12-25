@@ -276,7 +276,7 @@ describe("persistent-mode", () => {
       const result = await run(stopInput, ctx);
 
       const reason = (result as { reason: string }).reason;
-      expect(reason).toContain("Read .agents/workflows/ultrawork.md again");
+      expect(reason).toContain("Read .agents/skills/ultrawork/SKILL.md again");
       expect(reason).toContain("session-ultrawork*.md");
       expect(reason).toContain("the first step that has no result");
     });

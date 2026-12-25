@@ -2,6 +2,8 @@
 name: security
 description: Scan application source, agent skills or MCP components; run scoped web test penetration tests, validate findings and configure security gates through oma-security.
 disable-model-invocation: true
+metadata:
+  oma-kind: workflow
 ---
 
 - Follow `.agents/skills/_shared/core/execution-policy.md` for authorization, clarification, verification and completion. Existing authorization persists.

@@ -65,6 +65,7 @@ export function hasInstalledProject(targetDir: string): boolean {
     join(targetDir, ".agents", "oma-config.yaml"),
     join(targetDir, ".agents", "mcp.json"),
     join(targetDir, ".agents", "workflows"),
+    join(targetDir, ".agents", "skills", "_version.json"),
   ];
 
   return installationMarkers.some((path) => existsSync(path));

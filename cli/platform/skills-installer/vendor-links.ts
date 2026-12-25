@@ -10,10 +10,12 @@ import {
   sep,
 } from "node:path";
 import {
+  hasWorkflowKindFrontmatter,
   isSameFile,
   linkedPath,
   showsWorkflow,
 } from "../../../.agents/hooks/core/fs-utils.js";
+import { sameFolder } from "../../utils/host-folder.js";
 import { canonicalPath } from "../../utils/persistent-path.js";
 import {
   applyWin32LongPathPrefix,
@@ -149,6 +151,10 @@ export class VendorLinks {
     return join(this.agentsDir, "workflows", `${name}.md`);
   }
 
+  skillWorkflow(name: string): string {
+    return join(this.agentsDir, "skills", name, "SKILL.md");
+  }
+
   /** oma's entry at `path`; `workflow` names the one it would expose. */
   entry(path: string, workflow = ""): OwnedEntry | undefined {
     const stat = lstat(path);
@@ -162,14 +168,25 @@ export class VendorLinks {
     }
     try {
       if (!stat.isFile()) return undefined;
-      const source = this.workflow(workflow);
-      const mirrored = showsWorkflow(path, source)
-        ? source
-        : this.ledger.recordedSource(path);
+      const legacySource = this.workflow(workflow);
+      const nativeSource = this.skillWorkflow(workflow);
+      const isNativeOriginal =
+        Boolean(workflow) && resolve(path) === nativeSource;
+      const mirrored = showsWorkflow(path, legacySource)
+        ? legacySource
+        : !isNativeOriginal &&
+            workflow &&
+            hasWorkflowKindFrontmatter(nativeSource) &&
+            showsWorkflow(path, nativeSource)
+          ? nativeSource
+          : this.ledger.recordedSource(path);
       if (mirrored) return this.owned(mirrored, "link");
       const ref = generatedWrapperWorkflow(
         fs.readFileSync(path, "utf-8"),
-        workflowDescription(source),
+        workflowDescription(legacySource) ??
+          (hasWorkflowKindFrontmatter(nativeSource)
+            ? workflowDescription(nativeSource)
+            : null),
       );
       return ref
         ? this.owned(resolve(this.installRoot, ref), "generated")
@@ -190,10 +207,28 @@ export class VendorLinks {
     return { source, kind, live: live ?? fs.existsSync(source) };
   }
 
-  /** Whether the folder `name` in `dir` only shows the workflow of that name. */
-  isWorkflow(dir: string, name: string): boolean {
+  /**
+   * Whether `<dir>/<name>/SKILL.md` is an oma-managed link, copy or wrapper
+   * exposing the workflow of that name (never the native workflow original
+   * itself).
+   */
+  isWorkflowLink(dir: string, name: string): boolean {
     const file = join(dir, name, "SKILL.md");
-    return this.entry(file, name)?.source === this.workflow(name);
+    const owned = this.entry(file, name);
+    if (!owned) return false;
+    if (owned.source === this.workflow(name)) return true;
+    return (
+      owned.source === this.skillWorkflow(name) &&
+      !sameFolder(dir, join(this.agentsDir, "skills"))
+    );
+  }
+
+  /** Whether the folder `name` in `dir` holds or shows a workflow. */
+  isWorkflow(dir: string, name: string): boolean {
+    return (
+      this.isWorkflowLink(dir, name) ||
+      hasWorkflowKindFrontmatter(join(dir, name, "SKILL.md"))
+    );
   }
 
   /** Remove an entry, and its `container` folder when nothing else is in it. */
@@ -226,7 +261,17 @@ export class VendorLinks {
         return "already linked";
       // Under the name of a workflow, a link to anything else is the user's.
       const workflow = join(".agents", "workflows", basename(source));
-      if (kind === "file" && !existing?.endsWith(`${sep}${workflow}`))
+      const skillWorkflow = join(
+        ".agents",
+        "skills",
+        basename(dirname(source)),
+        "SKILL.md",
+      );
+      if (
+        kind === "file" &&
+        !existing?.endsWith(`${sep}${workflow}`) &&
+        !existing?.endsWith(`${sep}${skillWorkflow}`)
+      )
         return "another link exists";
       fs.unlinkSync(path);
     } else if (existing === resolve(source)) {
@@ -247,7 +292,10 @@ export class VendorLinks {
         );
         return "already linked";
       }
-      const name = source.slice(dirname(source).length + 1, -".md".length);
+      const name =
+        basename(source) === "SKILL.md"
+          ? basename(dirname(source))
+          : source.slice(dirname(source).length + 1, -".md".length);
       if (this.entry(path, name)?.source !== source) return "real file exists";
       this.remove(path);
     }

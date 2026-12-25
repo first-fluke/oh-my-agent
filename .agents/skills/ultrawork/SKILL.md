@@ -2,6 +2,8 @@
 name: ultrawork
 description: Ultrawork - high-quality 5-phase development workflow with up to ten reviews, as many as the change needs
 disable-model-invocation: true
+metadata:
+  oma-kind: workflow
 ---
 
 # /ultrawork
@@ -16,7 +18,7 @@ Do `/work`, and add the reviews that the change needs, up to ten. Each row of th
 | SHIP | `flow` | user flow | the change touches screens, routes or texts that a user sees | the diff, the routes and screens that it touches |
 | SHIP | `release` | release | the change touches migrations, secrets or the deployment | the diff, SHIP_GATE, the outputs of the checks |
 
-Read now: this page, `.agents/workflows/work.md`, `.agents/skills/_shared/core/dispatch.md` and `.agents/workflows/ultrawork/resources/phase-gates.md`.
+Read now: this page, `.agents/skills/work/SKILL.md`, `.agents/skills/_shared/core/dispatch.md` and `.agents/skills/ultrawork/resources/phase-gates.md`.
 
 Go on to the next phase when the gate of this one is met and no CRITICAL or HIGH finding is open.
 
@@ -54,7 +56,7 @@ Decide `plan` when the plan stands, and the others after IMPL, from the diff. Be
   oma agent spawn qa {id}-review-prompt.md {sessionId}-reviews --task-id {id} -w {workspace} --read-only
   ```
 
-- Its prompt says that it does the reviews of this one row. It holds the request word for word where the table names it, the paths of the other files, and the name of its section in `.agents/workflows/ultrawork/resources/multi-review-protocol.md`. It holds nothing else: no history of this session, no reasons of those who did the work, no verdict of another review. The reviewer reads that section; you do not need the file.
+- Its prompt says that it does the reviews of this one row. It holds the request word for word where the table names it, the paths of the other files, and the name of its section in `.agents/skills/ultrawork/resources/multi-review-protocol.md`. It holds nothing else: no history of this session, no reasons of those who did the work, no verdict of another review. The reviewer reads that section; you do not need the file.
 - The diff is everything since the run began: name the commit, for `git diff {commit}`, and the files that Git does not track yet.
 - You make the outputs that the reviews and the gates need, with the project's own commands and the audit tools for its language (`npm audit`, `bandit` or their counterpart). Run each once in the project folder before its phase and save it as `.agents/results/{name}-{sessionId}.txt`. Use it again as long as the code is the same. When a command is missing, say so in the prompt; the reviewer then judges by reading and names this limit.
 - Two reviews of one phase run at the same time.

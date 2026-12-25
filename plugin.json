@@ -24,7 +24,6 @@
     "com.firstfluke.oma": {
       "entries": [
         "./.agents/agents",
-        "./.agents/workflows",
         "./.agents/rules",
         "./.agents/oma-config.yaml"
       ]

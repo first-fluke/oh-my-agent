@@ -242,14 +242,14 @@ describe("required decision verifier", () => {
       ".agents/skills/oma-security/resources/findings-contract.md";
     expect(
       readFileSync(
-        new URL("../../.agents/workflows/security.md", import.meta.url),
+        new URL("../../.agents/skills/security/SKILL.md", import.meta.url),
         "utf-8",
       ),
     ).toContain(securityContract);
 
     for (const [workflow, checkpoints] of Object.entries(table)) {
       let body = readFileSync(
-        new URL(`../../.agents/workflows/${workflow}.md`, import.meta.url),
+        new URL(`../../.agents/skills/${workflow}/SKILL.md`, import.meta.url),
         "utf-8",
       );
 
@@ -275,7 +275,7 @@ describe("required decision verifier", () => {
 
   /** Every decision command in the shipped texts, with the file it is in. */
   const shippedCommands = (pattern: RegExp) =>
-    ["skills", "workflows"].flatMap((folder) => {
+    ["skills"].flatMap((folder) => {
       const dir = fileURLToPath(
         new URL(`../../.agents/${folder}/`, import.meta.url),
       );

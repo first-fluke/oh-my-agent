@@ -1,16 +1,13 @@
-import {
-  cpSync,
-  mkdirSync,
-  mkdtempSync,
-  readdirSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 import { PRESETS } from "../../constants/index.js";
+import {
+  getInstalledWorkflowNames,
+  getNativeWorkflowNames,
+} from "../../platform/skills-installer/workflow-links.js";
 import {
   inspectInstallManifests,
   renderInstallManifestSummary,
@@ -33,10 +30,15 @@ function fixture(copyDefinitions = false) {
   mkdirSync(join(root, ".agents", "skills"), { recursive: true });
   mkdirSync(join(root, ".agents", "workflows"), { recursive: true });
   if (copyDefinitions) {
-    for (const directory of ["workflows", "agents"]) {
+    cpSync(
+      join(repository, ".agents", "agents"),
+      join(root, ".agents", "agents"),
+      { recursive: true },
+    );
+    for (const name of getNativeWorkflowNames(repository)) {
       cpSync(
-        join(repository, ".agents", directory),
-        join(root, ".agents", directory),
+        join(repository, ".agents", "skills", name),
+        join(root, ".agents", "skills", name),
         { recursive: true },
       );
     }
@@ -46,10 +48,7 @@ function fixture(copyDefinitions = false) {
       `.agents/skills/${name}/SKILL.md`,
       `---\nname: ${name}\ndescription: Fixture skill\n---\n`,
     );
-  const workflows = () =>
-    readdirSync(join(root, ".agents", "workflows"))
-      .filter((name) => name.endsWith(".md"))
-      .map((name) => name.slice(0, -3));
+  const workflows = () => getInstalledWorkflowNames(root);
   return { root, write, skill, workflows };
 }
 

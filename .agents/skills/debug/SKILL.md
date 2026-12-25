@@ -2,6 +2,8 @@
 name: debug
 description: Structured bug diagnosis and fixing workflow that reproduces, diagnoses root cause, applies a minimal fix, writes regression tests, and scans for similar patterns
 disable-model-invocation: true
+metadata:
+  oma-kind: workflow
 ---
 
 # /debug

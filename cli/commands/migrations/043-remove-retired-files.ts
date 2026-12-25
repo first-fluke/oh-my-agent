@@ -43,10 +43,12 @@ function isShipped({ shipped }: RetiredFile, path: string): boolean {
  */
 const OLDER_RELEASES: Record<string, readonly string[]> = olderReleases;
 
-/** Never a skill folder itself, and never a folder above it. */
+/** Never a skill folder itself, and never a folder above it (except empty `.agents/workflows`). */
 function mayRemoveFolder(root: string, folder: string): boolean {
   const parts = relative(root, folder).split(/[\\/]/);
-  if (parts[0] !== ".agents" || parts.length < 3) return false;
+  if (parts[0] !== ".agents") return false;
+  if (parts.length === 2) return parts[1] === "workflows";
+  if (parts.length < 3) return false;
   return !(parts[1] === "skills" && parts.length === 3);
 }
 

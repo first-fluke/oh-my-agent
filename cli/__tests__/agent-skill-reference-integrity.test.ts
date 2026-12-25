@@ -11,6 +11,7 @@ import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { parse as parseYaml } from "yaml";
+import { hasWorkflowKindFrontmatter } from "../../.agents/hooks/core/fs-utils.ts";
 
 /**
  * Cross-file reference integrity for the shipped `.agents/` SSOT:
@@ -25,6 +26,7 @@ const REPO_ROOT = join(__dirname, "..", "..");
 const NON_SKILL_TOKENS = new Set([
   "oma-config", // .agents/oma-config.yaml
   "oma-deferred", // `TODO(oma-deferred)` marker convention
+  "oma-kind", // frontmatter `metadata.oma-kind: workflow` marker
   "oma-mode", // the /oma-mode router workflow, not a skill
 ]);
 
@@ -33,6 +35,7 @@ const NON_SKILL_TOKENS = new Set([
 const OPTIONAL_EXTERNAL_SKILLS: Record<string, ReadonlySet<string>> = {
   // Angular team's agent skill; stack-set falls back to oma-frontend.
   "stack-set.md": new Set(["angular-developer"]),
+  "stack-set/SKILL.md": new Set(["angular-developer"]),
 };
 
 function markdownFiles(dir: string): string[] {
@@ -75,12 +78,30 @@ function agentSkillViolations(root: string): string[] {
   return violations;
 }
 
-function workflowSkillViolations(root: string): string[] {
+function workflowFiles(root: string): Array<{ file: string; rel: string }> {
+  const results: Array<{ file: string; rel: string }> = [];
+  const skillsDir = join(root, ".agents", "skills");
+  if (existsSync(skillsDir)) {
+    for (const entry of readdirSync(skillsDir, { withFileTypes: true })) {
+      if (!entry.isDirectory() || entry.name.startsWith("_")) continue;
+      const dir = join(skillsDir, entry.name);
+      if (!hasWorkflowKindFrontmatter(join(dir, "SKILL.md"))) continue;
+      for (const file of markdownFiles(dir)) {
+        results.push({ file, rel: relative(skillsDir, file) });
+      }
+    }
+  }
   const workflowsDir = join(root, ".agents", "workflows");
-  const violations: string[] = [];
   for (const file of markdownFiles(workflowsDir)) {
+    results.push({ file, rel: relative(workflowsDir, file) });
+  }
+  return results;
+}
+
+function workflowSkillViolations(root: string): string[] {
+  const violations: string[] = [];
+  for (const { file, rel } of workflowFiles(root)) {
     const text = readFileSync(file, "utf8");
-    const rel = relative(workflowsDir, file);
     const optional = OPTIONAL_EXTERNAL_SKILLS[rel] ?? new Set<string>();
     const names = new Set<string>();
     for (const m of text.matchAll(/\boma-[a-z0-9]+(?:-[a-z0-9]+)*/g)) {
