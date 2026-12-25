@@ -35,6 +35,8 @@ use crate::tree::Node;
 use crate::ways::{Decided, Ways};
 use crate::{alone, mixed, packages, parts, templates};
 
+mod unimported;
+
 /// What is loaded, one step after the other.
 const STEPS: [Level; 3] = [Level::Files, Level::Imports, Level::Everything];
 
@@ -356,7 +358,8 @@ impl<'q> Search<'q> {
 
         let around = self.around(compiler)?;
         let names = self.names(around, subject, &past)?;
-        let (mut wanted, mixed) = self.places(subject, &names);
+        let (mut wanted, mut mixed) = self.places(subject, &names);
+        mixed.extend(self.unimported(compiler, &names)?);
         if stays {
             // What the file says by itself is certain.
             wanted.remove(&subject.file);
@@ -437,11 +440,11 @@ impl<'q> Search<'q> {
     /// open.
     fn places(&self, subject: &Subject, names: &Names) -> (Places, Vec<Open>) {
         let (mut places, mut open) = (Places::new(), Vec::new());
-        for file in &names.files {
+        for file in names.files.difference(&names.unimported) {
             let text = self.texts.text(file);
             if is_mixed(file) {
                 let message = "only the compiler of the framework understands this file";
-                for at in mixed::places(file, text.as_str(), &names.of(file)) {
+                for at in mixed::places(file, text.as_str(), &names.of(file)).into_keys() {
                     let at = text.position(at);
                     open.push(Open::at(file.clone(), at, Why::Undecided, message));
                 }

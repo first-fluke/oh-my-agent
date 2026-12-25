@@ -938,6 +938,10 @@ impl<'q> Graph<'q> {
         self.made.contains(file)
     }
 
+    pub fn own(&self) -> &'q Own<'q> {
+        self.own
+    }
+
     /// All files that take part, those that Git ignores, too.
     pub fn files(&self) -> &[ProjectPath] {
         &self.files

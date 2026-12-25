@@ -4,7 +4,7 @@
 //! as open. But much of such a file is text for people, and a word there is no name. Where a look at the text
 //! does not tell, it counts as code.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Range;
 
 use oma_code_core::{Language, ProjectPath, Word};
@@ -12,17 +12,27 @@ use oma_code_core::{Language, ProjectPath, Word};
 use crate::references::is_end_of_text;
 use crate::statements::{Reader, Token};
 
-/// Where one of these names stands in code.
-pub fn places(path: &ProjectPath, text: &str, names: &BTreeSet<&str>) -> BTreeSet<usize> {
+mod attributes;
+mod module;
+
+use attributes::{attributes, bound, name_of};
+pub use module::modules;
+
+/// Where one of these names stands in code, and which one it is.
+pub fn places<'n>(
+    path: &ProjectPath,
+    text: &str,
+    names: &BTreeSet<&'n str>,
+) -> BTreeMap<usize, &'n str> {
     let code = code(path, text);
     let part = |at: usize| code.iter().find(|part| part.contains(&at));
-    let mut found = BTreeSet::new();
+    let mut found = BTreeMap::new();
     for name in names {
         for at in Word::new(name, Language::TypeScript).places(text) {
             let (before, behind) = (&text[..at], &text[at + name.len()..]);
             let is_text = is_end_of_text(before, behind) && !is_end_of_code(before, behind);
             if !is_text && part(at).is_some() {
-                found.insert(at);
+                found.insert(at, *name);
             }
         }
         let Some(other) = other_name(path, name) else {
@@ -35,7 +45,7 @@ pub fn places(path: &ProjectPath, text: &str, names: &BTreeSet<&str>) -> BTreeSe
                 false => true,
             };
             if part(at).is_some_and(is_used) {
-                found.insert(at);
+                found.insert(at, *name);
             }
         }
     }
@@ -72,8 +82,8 @@ fn is_attribute(before: &str) -> bool {
             _ => {}
         }
     }
-    let others = ["<script", "<style"];
-    let is_tag = before.starts_with('<') && !others.iter().any(|tag| before.starts_with(tag));
+    let is_tag =
+        before.starts_with('<') && !["script", "style"].contains(&&before[name_of(before, 0)]);
     is_tag && mark.is_none()
 }
 
@@ -92,14 +102,48 @@ fn is_end_of_code(before: &str, behind: &str) -> bool {
     });
     // In `@click="mode='the total'"` the text for people stands inside of the code.
     let is_bound = |name: &str| {
-        let is_bound = name.starts_with([':', '@', '#', '.']) || name.starts_with("v-");
+        let signs = [':', '@', '#', '.'];
+        let is_bound = name.starts_with(signs) || name.starts_with("v-") || is_generic(name);
         is_bound && !name.contains(['"', '\''])
     };
     front.ends_with("v-bind(") || name.is_some_and(is_bound)
 }
 
+/// `<script generic="T extends Cart">` in Vue, `generics` in Svelte.
+fn is_generic(attribute: &str) -> bool {
+    ["generic", "generics"].contains(&attribute)
+}
+
 /// The parts that are code: scripts, tags with their attributes, and what stands in `{braces}`.
 pub fn code(path: &ProjectPath, text: &str) -> Vec<Range<usize>> {
+    let mut found = Vec::new();
+    for part in pieces(path, text) {
+        let piece = &text[part.clone()];
+        let tag_name = (piece.starts_with('<') && !piece.starts_with("</"))
+            .then(|| &text[name_of(text, part.start)]);
+        let is_script = tag_name == Some("script");
+        if !is_script && tag_name != Some("style") {
+            found.push(part);
+            continue;
+        }
+        // `lang` and `setup` in such a tag are no names, but `<style define:vars={{ total }}>` has some.
+        let begin = tag(text, part.start);
+        for one in attributes(text, part.start..begin) {
+            let name = &text[one.name];
+            if is_generic(name) || name.starts_with("define:") {
+                found.extend(one.value);
+            }
+        }
+        match is_script {
+            true => found.push(begin..part.end),
+            false => found.extend(bound(text, part)),
+        }
+    }
+    found
+}
+
+/// The same with whole scripts and styles, each with its tag.
+fn pieces(path: &ProjectPath, text: &str) -> Vec<Range<usize>> {
     let is_markdown = path.extension() == Some("mdx");
     let mut found = Vec::new();
     let mut at = 0;
@@ -149,16 +193,14 @@ fn piece(text: &str, at: usize, is_markdown: bool) -> (usize, bool) {
             let end = tag(text, at);
             let tag = &text[at..end];
             let inside = end - at;
-            if tag.ends_with("/>") {
+            let tag_name = &text[name_of(text, at)];
+            if tag.ends_with("/>") || tag.starts_with("</") {
                 (end, true)
-            } else if tag.starts_with("<script") {
+            } else if tag_name == "script" {
                 (behind(inside, "</script"), true)
-            } else if tag.starts_with("<style") {
-                // `color: v-bind(color)`, and `<style define:vars={{ color }}>`
-                let close = behind(inside, "</style");
-                let has_code = tag.contains('{') || text[at..close].contains("v-bind(");
-                (close, has_code)
-            } else if tag.starts_with("<template") && tag.contains("lang=") {
+            } else if tag_name == "style" {
+                (behind(inside, "</style"), true)
+            } else if tag_name == "template" && tag.contains("lang=") {
                 // There are no tags inside, but another way to write them.
                 (behind(inside, "</template"), true)
             } else {
@@ -232,7 +274,7 @@ mod tests {
     fn vue_and_svelte() {
         check(
             "cart.vue",
-            "«<script setup lang=\"ts\">import { total } from './cart'; // </b>\n</script»>
+            "<script setup lang=\"ts\">«import { total } from './cart'; // </b>\n</script»>
 «<template>» The total is «{{ cart.total + '}' }}», it's «<b :title=\"total > 1\">»total«</b>».
 <!-- total --> 1 < 2 «<Cart @sum=\"(total) => total\" />» «</template>»
 <style>.total { color: red }</style>
@@ -244,7 +286,7 @@ mod tests {
         );
         check(
             "cart.vue",
-            "«<style>.a { color: v-bind(total) }</style»>«<template lang=\"pug\">\np= total\n</template»>",
+            "<style lang=\"scss\">.a { color: v-bind(«total») }</style>«<template lang=\"pug\">\np= total\n</template»>",
         );
     }
 
@@ -254,8 +296,9 @@ mod tests {
         let text = marked.replace('«', "");
         let mut found = text.clone();
         let path = ProjectPath::new(path).unwrap();
-        for at in places(&path, &text, &BTreeSet::from([name])).iter().rev() {
-            found.insert(*at, '«');
+        let places = places(&path, &text, &BTreeSet::from([name]));
+        for at in places.into_keys().rev() {
+            found.insert(at, '«');
         }
         assert_eq!(found, marked);
     }
@@ -267,6 +310,7 @@ mod tests {
             "<b class=\"a\" v-if='«total' v-for=\"a in «total\" @click = \"«total\" />",
             "<b :title=\"say('the total') + 'a' + «total\" #default=\"{ «total }\" />",
             "<b @click=\"mode='the total'\" @input='mode=\"the total\"' v-if=\"mode=='the total'\" />",
+            "<script setup total=\"a\" generic=\"T extends «total\"></script>",
             "<style>a { width: v-bind(\"cart.«total\"); height: v-bind('«total'); }</style>",
             "<template lang=\"pug\">\nb(title=\"the total\", :title=\"cart.«total\")\n</template>",
             "<script>const a = 'the total', b = \"total\", c = «total;</script>",
@@ -295,6 +339,21 @@ mod tests {
             "<«cart-item></«cart-item> <my-cart-item />",
         );
         check_places(
+            "cart.vue",
+            "StyleGuide",
+            "<«style-guide :a=\"1\"></«style-guide> <style>.style-guide {}</style>",
+        );
+        check_places(
+            "cart.vue",
+            "ScriptLoader",
+            "<«script-loader :a=\"1\"></«script-loader>",
+        );
+        check_places(
+            "cart.vue",
+            "total",
+            "<style-guide :title=\"«total\">total</style-guide><script-loader :title=\"«total\" />",
+        );
+        check_places(
             "cart.astro",
             "cartTotal",
             "<Row cart-total=\"1\" «cartTotal=\"1\" />",
@@ -303,6 +362,21 @@ mod tests {
             "cart.svelte",
             "cart",
             "<script>const a = «$cart.total, b = «cart, $carts = 1;</script>{«$cart} $cart",
+        );
+    }
+
+    /// Only what is code in a style counts, and the attributes of its tag do not.
+    #[test]
+    fn names_in_a_style() {
+        check_places(
+            "cart.vue",
+            "color",
+            "<style color=\"a\">.color { color: v-bind(«color); --color: red; }</style>",
+        );
+        check_places(
+            "cart.astro",
+            "color",
+            "<style define:vars={{ «color, a: 1 }}>.a { color: var(--color); }</style>",
         );
     }
 

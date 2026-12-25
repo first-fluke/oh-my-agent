@@ -161,6 +161,70 @@ pub fn import_type(name: Node) -> Option<Node> {
     outer.filter(|outer| outer.kind() == Kind::IMPORT_TYPE)
 }
 
+/// Does this text name a component, as in `resolveComponent("CartItem")`? Nuxt puts the component in its place.
+pub fn is_component(text: Node) -> bool {
+    let call = text.parent();
+    call.kind() == Kind::CALL_EXPRESSION
+        && call.child(Part::Expression).text() == "resolveComponent"
+}
+
+/// The name in another module that an ambient declaration stands for by its type alone: `total` in
+/// `const sum: typeof import("./cart")["total"]`, and `Cart` in `type Row = import("./cart").Cart`. So a tool that
+/// brings names in says what they are.
+pub fn stands_for<'t>(declaration: Node<'t>, in_declaration: bool) -> Option<Node<'t>> {
+    if !is_ambient(declaration, in_declaration) {
+        return None;
+    }
+    let of = declaration.child(Part::Type);
+    let is_module = |node: Node| node.kind() == Kind::IMPORT_TYPE;
+    let last = |module: Node<'t>| {
+        let kinds = [Kind::IDENTIFIER, Kind::QUALIFIED_NAME];
+        let mut names = module.children().filter(|one| kinds.contains(&one.kind()));
+        match names.next() {
+            Some(name) if name.kind() == Kind::QUALIFIED_NAME => name.child(Part::Right),
+            name => name.unwrap_or(module.missing()),
+        }
+    };
+    let name = match (declaration.kind(), of.kind()) {
+        (Kind::VARIABLE_DECLARATION, Kind::INDEXED_ACCESS_TYPE) => {
+            let module = of.child(Part::ObjectType);
+            let is_whole = is_module(module) && module.is_typeof() && last(module).is_missing();
+            let name = of.child(Part::IndexType).children().next()?;
+            name.is_quoted().then_some(name).filter(|_| is_whole)?
+        }
+        (Kind::VARIABLE_DECLARATION, Kind::IMPORT_TYPE) if of.is_typeof() => last(of),
+        (Kind::TYPE_ALIAS_DECLARATION, Kind::IMPORT_TYPE) if !of.is_typeof() => last(of),
+        _ => return None,
+    };
+    let is_value = !declaration.child(Part::Initializer).is_missing();
+    (!name.is_missing() && !is_value).then_some(name)
+}
+
+/// Is this declaration ambient (in a `.d.ts` file, inside `declare global`, or top-level `declare`)?
+fn is_ambient(declaration: Node, in_declaration: bool) -> bool {
+    let statement = match declaration.kind() {
+        Kind::VARIABLE_DECLARATION => declaration.parent().parent(),
+        _ => declaration,
+    };
+    let holder = statement.parent();
+    match holder.kind() {
+        Kind::MODULE_BLOCK => {
+            let module = holder.parent();
+            let is_global = module.kind() == Kind::MODULE_DECLARATION
+                && module.child(Part::Name).text() == "global";
+            in_declaration || is_global
+        }
+        Kind::SOURCE_FILE => {
+            in_declaration
+                || statement
+                    .child(Part::Modifiers)
+                    .children()
+                    .any(|word| word.kind() == Kind::DECLARE_KEYWORD)
+        }
+        _ => false,
+    }
+}
+
 /// The import path of the statement in which a name stands: of an import, of an export, or of
 /// `const { total } = await import("./cart")`. And that of `import("./cart").Cart`.
 pub fn import_path(name: Node) -> Option<String> {
@@ -292,6 +356,44 @@ mod tests {
             ("run(total|);", "name"),
         ] {
             assert_eq!(role(text), wanted, "{text}");
+        }
+    }
+
+    #[test]
+    fn what_stands_for_a_name_of_a_module() {
+        for (text, in_declaration, wanted) in [
+            ("const a|: typeof import(\"b\")[\"c\"];", true, "c"),
+            ("const a|: typeof import(\"b\").c;", true, "c"),
+            ("const a|: typeof import(\"b\").c.d;", true, "d"),
+            ("type A| = import(\"b\").C;", true, "C"),
+            ("type A|<T> = import(\"b\").C<T>;", true, "C"),
+            ("const a|: typeof import(\"b\");", true, ""),
+            ("const a|: typeof import(\"b\").c[\"d\"];", true, ""),
+            ("const a|: typeof import(\"b\")[c];", true, ""),
+            ("const a|: import(\"b\").C;", true, ""),
+            ("const a|: typeof import(\"b\").c = 1;", true, ""),
+            ("type A| = typeof import(\"b\").c;", true, ""),
+            ("type A| = import(\"b\").C[];", true, ""),
+            (
+                "declare global { const a|: typeof import(\"b\")[\"c\"]; }",
+                false,
+                "c",
+            ),
+            ("declare global { type A| = import(\"b\").C; }", false, "C"),
+            ("declare const a|: typeof import(\"b\")[\"c\"];", false, "c"),
+            ("declare type A| = import(\"b\").C;", false, "C"),
+            ("let a|: typeof import(\"b\")[\"c\"];", false, ""),
+            ("type A| = import(\"b\").C;", false, ""),
+            (
+                "function f() { let a|: typeof import(\"b\")[\"c\"]; }",
+                false,
+                "",
+            ),
+        ] {
+            let (tree, end) = marked(text);
+            let name = stands_for(tree.name_at(end).parent(), in_declaration);
+            let name = name.map(|name| name.text().into_owned());
+            assert_eq!(name.unwrap_or_default(), wanted, "{text}");
         }
     }
 

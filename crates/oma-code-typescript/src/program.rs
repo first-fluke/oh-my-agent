@@ -778,7 +778,10 @@ impl<'q> Compiler<'q> {
     }
 
     /// Loads some files, and nothing that says what their imports mean.
-    fn load_alone(&mut self, files: BTreeSet<ProjectPath>) -> Result<(), Failure> {
+    ///
+    /// # Errors
+    /// The question is over, or the compiler fails.
+    pub fn load_alone(&mut self, files: BTreeSet<ProjectPath>) -> Result<(), Failure> {
         let project = Project {
             files,
             ..Project::default()
