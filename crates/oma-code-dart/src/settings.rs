@@ -8,12 +8,13 @@
 use std::iter::Peekable;
 use std::rc::Rc;
 use std::str::Chars;
+use std::sync::LazyLock;
 
 use oma_code_core::Position;
 use regex::Regex;
 use rustc_hash::FxHashMap;
 
-use crate::packages::Packages;
+use crate::packages::{self, Packages};
 use crate::paths;
 use crate::project::Project;
 use crate::world::{F, World};
@@ -23,6 +24,8 @@ pub struct Settings<'w, 'a> {
     world: &'w World<'a>,
     /// The version of Dart, like 3 and 14.
     pub dart: (u32, u32),
+    /// The configurations that were made up for packages without their packages.
+    pub made: Vec<F<'a>>,
     folders: FxHashMap<&'a str, Rc<Folder<'a>>>,
     /// By the numbers of the file and of the package configuration, which leads to the options that it includes.
     options: FxHashMap<(u32, Option<u32>), Rc<Options<'a>>>,
@@ -35,13 +38,21 @@ pub struct Settings<'w, 'a> {
 pub struct Folder<'a> {
     /// The nearest `analysis_options.yaml`.
     pub options: Option<F<'a>>,
-    /// The nearest `.dart_tool/package_config.json`, written by `pub get`.
+    /// The nearest `.dart_tool/package_config.json`: written by `pub get`, or made up for a package without its
+    /// packages.
     pub config: Option<F<'a>>,
+    /// The nearest that `pub get` wrote.
+    installed: Option<F<'a>>,
     /// The nearest `pubspec.yaml`.
     pub pubspec: Option<F<'a>>,
     /// Nobody has loaded the packages that this one names, so the analyzer would only say that it knows none of them:
     /// a sentence about it.
     pub is_bare: Option<Rc<str>>,
+    /// Such a package for which nothing can be made up, so nobody knows its language: a sentence about it.
+    pub is_closed: Option<Rc<str>>,
+    /// The packages that the options which count here include, and that nobody has installed: nobody knows the
+    /// lints then.
+    pub options_lack: Vec<String>,
     rules: Vec<Rc<Rule<'a>>>,
     plugin: Option<Rc<str>>,
     is_left_out: bool,
@@ -54,6 +65,8 @@ struct Options<'a> {
     plugin: Option<Rc<str>>,
     /// Plugins of the new kind, and where the file names them or the options that do.
     plugins: Option<(Position, String)>,
+    /// The packages that these options include, and that nobody has installed.
+    lacks: Vec<String>,
 }
 
 /// A pattern of files that are left out.
@@ -77,6 +90,7 @@ impl<'w, 'a> Settings<'w, 'a> {
         Settings {
             world,
             dart,
+            made: Vec::new(),
             folders: FxHashMap::default(),
             options: FxHashMap::default(),
             projects: FxHashMap::default(),
@@ -107,19 +121,39 @@ impl<'w, 'a> Settings<'w, 'a> {
         let config = here(".dart_tool/package_config.json");
         let pubspec = here("pubspec.yaml");
         folder.options = options.or(folder.options);
+        folder.installed = config.or(folder.installed);
         folder.config = config.or(folder.config);
         folder.pubspec = pubspec.or(folder.pubspec);
         let says = pubspec.and_then(|file| yaml::read(world.text(file)));
+        let mut made = None;
         if pubspec.is_some() {
             let says = says.as_ref();
-            folder.is_bare = says.and_then(|says| self.is_bare(says, path, folder.config));
+            folder.is_bare = says.and_then(|says| self.is_bare(says, path, folder.installed));
+            folder.is_closed = None;
+            // A package without its packages has no entry in a configuration, and neither has one inside of it.
+            let has_none = folder.is_bare.is_some() || folder.config != folder.installed;
+            if let Some(says) = says.filter(|_| has_none) {
+                // An uninstalled package must not inherit packages from an enclosing one: those may be other
+                // versions, or packages that this one does not depend on.
+                let installed = folder.installed.filter(|_| folder.is_bare.is_none());
+                match self.make_config(says, path, installed) {
+                    Ok(file) => {
+                        made = Some(file);
+                        folder.config = made;
+                    }
+                    Err(why) => {
+                        let bare = folder.is_bare.as_deref();
+                        folder.is_closed = bare.map(|bare| format!("{bare}{why}").into());
+                    }
+                }
+            }
         }
 
         let is_root = path == world.root();
         if is_root || world.is_inside(path) {
             let resolution = says.as_ref().and_then(|says| says.value("resolution"));
             let is_member = config.is_none() && resolution == Some("workspace");
-            if is_root || is_member || config.is_some() {
+            if is_root || is_member || config.or(made).is_some() {
                 self.begin(&mut folder, path, is_member);
             } else {
                 folder.is_left_out |= is_left_out(&folder, path);
@@ -138,6 +172,7 @@ impl<'w, 'a> Settings<'w, 'a> {
         folder.rules.clear();
         folder.plugin = None;
         folder.is_left_out = false;
+        folder.options_lack.clear();
         // Since Dart 3.9 the options of a workspace count for its members, also when they have their own.
         let is_shared = is_member && self.dart >= (3, 9);
         let workspace = folder.config.filter(|_| is_shared);
@@ -166,8 +201,10 @@ impl<'w, 'a> Settings<'w, 'a> {
         if has_other || self.dart < (3, 5) {
             folder.rules.clear();
             folder.plugin.clone_from(&options.plugin);
+            folder.options_lack.clear();
         }
         folder.rules.extend(options.rules.iter().cloned());
+        folder.options_lack.extend(options.lacks.iter().cloned());
     }
 
     fn options(&mut self, file: F<'a>, config: Option<F<'a>>) -> Rc<Options<'a>> {
@@ -177,6 +214,16 @@ impl<'w, 'a> Settings<'w, 'a> {
         }
         let mut all = Vec::new();
         self.with_included(file, config, &mut Vec::new(), &mut all);
+        // An included file of a package that nobody has installed is not found: then nobody knows the lints.
+        let packages = &self.project(config).packages;
+        let mut lacks = Vec::new();
+        for says in &all {
+            if let Some(include) = says.get("include") {
+                for address in names(include) {
+                    lacks.extend(packages.lacks(address).map(str::to_owned));
+                }
+            }
+        }
         let analyzer = || all.iter().filter_map(|says| says.get("analyzer"));
         let excluded = analyzer().filter_map(|analyzer| analyzer.get("exclude")?.list());
         let patterns = excluded.flatten().filter_map(Node::text);
@@ -207,6 +254,7 @@ impl<'w, 'a> Settings<'w, 'a> {
             rules: rules.collect(),
             plugin: plugin.next().map(Rc::from),
             plugins: place.map(|place| (place.at, plugins.join(", "))),
+            lacks,
         });
         self.options.insert(key, options.clone());
         options
@@ -257,6 +305,39 @@ impl<'w, 'a> Settings<'w, 'a> {
         Some((file, *at, names.clone()))
     }
 
+    /// Makes up what `pub get` would write for the package in a folder. Or else says why nobody can know it, as an end
+    /// of the sentence about the package.
+    fn make_config(
+        &mut self,
+        says: &Node,
+        path: &str,
+        installed: Option<F<'a>>,
+    ) -> Result<F<'a>, String> {
+        let world = self.world;
+        let at = format!("{path}/.dart_tool/package_config.json");
+        // One that is there stays. The one of a member lies in the folder of its workspace.
+        let is_taken = world.source(world.file(&at)).is_some()
+            || says.value("resolution") == Some("workspace");
+        let name = says.value("name").filter(|_| !is_taken);
+        let name = name.ok_or_else(String::new)?;
+        let sdk = says.get("environment").and_then(|says| says.value("sdk"));
+        let Some(oldest) = sdk.and_then(lowest) else {
+            let why = "; its pubspec.yaml does not say under `sdk` which language it is written in";
+            return Err(why.to_owned());
+        };
+        // Dart 3 does not take a package for a language before 2.12.
+        if oldest > self.dart || oldest < (2, 12) {
+            let ((major, minor), (runs, its)) = (oldest, self.dart);
+            return Err(format!(
+                "; its `sdk` begins at Dart {major}.{minor}, which Dart {runs}.{its} does not take"
+            ));
+        }
+        let text = packages::configuration(world, installed, name, path, oldest);
+        let file = world.make(&at, &text);
+        self.made.push(file);
+        Ok(file)
+    }
+
     /// See [`Folder::is_bare`]; for the package in a folder, by what its `pubspec.yaml` says.
     fn is_bare(&mut self, says: &Node, path: &str, config: Option<F<'a>>) -> Option<Rc<str>> {
         let packages = &self.project(config).packages;
@@ -283,6 +364,14 @@ impl<'w, 'a> Settings<'w, 'a> {
         let message = format!("the packages are not installed: run `{program} pub get` {place}");
         Some(message.into())
     }
+}
+
+/// The first two numbers of the oldest version that a constraint like `^3.1.0` or `>=2.19.0 <4.0.0` allows.
+fn lowest(constraint: &str) -> Option<(u32, u32)> {
+    static BOUND: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(r"(?:^|\^|>=?)\s*(\d+)\.(\d+)\.\d+").expect("valid regex"));
+    let numbers = BOUND.captures(constraint.trim())?;
+    Some((numbers[1].parse().ok()?, numbers[2].parse().ok()?))
 }
 
 fn is_left_out(folder: &Folder, path: &str) -> bool {

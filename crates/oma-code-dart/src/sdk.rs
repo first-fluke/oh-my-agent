@@ -33,6 +33,11 @@ impl Sdk {
         })
     }
 
+    /// Its folder, with `/`.
+    pub fn folder(&self) -> &str {
+        &self.folder
+    }
+
     /// The first two numbers of the version. Without any it is an old one.
     pub fn number(&self) -> (u32, u32) {
         let mut numbers = self.version.split('.').map(|part| part.parse().ok());

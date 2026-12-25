@@ -45,6 +45,22 @@ fn matches(pattern: &str, path: &str, dart: (u32, u32)) -> bool {
 }
 
 #[test]
+fn oldest_versions() {
+    let cases = [
+        ("^3.1.0", Some((3, 1))),
+        (">=2.19.0 <4.0.0", Some((2, 19))),
+        ("<4.0.0 >= 3.2.0-0", Some((3, 2))),
+        ("3.4.1", Some((3, 4))),
+        ("<4.0.0", None),
+        ("<=3.0.0", None),
+        ("any", None),
+    ];
+    for (constraint, expected) in cases {
+        assert_eq!(lowest(constraint), expected, "{constraint}");
+    }
+}
+
+#[test]
 fn patterns() {
     let yes = [
         ("lib/a.dart", "lib/a.dart"),
@@ -384,4 +400,38 @@ fn packages_that_nobody_has_loaded() {
     let message = "the packages are not installed: run `dart pub get` in needs";
     assert_eq!(without("needs/lib").as_deref(), Some(message));
     assert_eq!(without("broken"), None);
+}
+
+/// An uninstalled nested package does not inherit packages from the enclosing package's configuration.
+#[test]
+fn bare_nested_package_does_not_inherit_parent_packages() {
+    let config = r#"{"packages": [
+        {"name": "app", "rootUri": "../", "packageUri": "lib/"},
+        {"name": "http", "rootUri": "../../http", "packageUri": "lib/"}
+    ]}"#;
+    let nested_pubspec = "\
+name: nested
+environment:
+  sdk: ^3.0.0
+dependencies:
+  http: ^2.0.0
+  gone: ^1.0.0
+";
+    let project = Project::new(&[
+        ("pubspec.yaml", "name: app\ndependencies:\n  http: ^1.0.0\n"),
+        (".dart_tool/package_config.json", config),
+        ("nested/pubspec.yaml", nested_pubspec),
+        ("nested/lib/a.dart", ""),
+    ]);
+    let context = project.context();
+    let arena = Arena::default();
+    let world = World::new(&arena, &context, None, None);
+    let mut settings = Settings::new(&world, (3, 14));
+    let folder = settings.folder(&paths::join(world.root(), "nested/lib"));
+    assert!(folder.is_bare.is_some());
+    assert_eq!(settings.made.len(), 1);
+    let packages = &settings.project(folder.config).packages;
+    assert!(packages.has("nested").is_some());
+    assert!(packages.has("http").is_none());
+    assert!(packages.has("app").is_none());
 }

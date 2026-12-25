@@ -116,6 +116,19 @@ impl Analyzer {
         self.tell("analysis.updateContent", &json!({ "files": files }))
     }
 
+    /// What was put in place of these files is gone again; the disk counts once more.
+    ///
+    /// # Errors
+    /// The server is gone.
+    pub fn remove_texts(&mut self, paths: &[&str]) -> Result<(), Refusal> {
+        let files = paths.iter().map(|path| {
+            let text = json!({ "type": "remove" });
+            (paths::to_system(path), text)
+        });
+        let files: Map<String, Value> = files.collect();
+        self.tell("analysis.updateContent", &json!({ "files": files }))
+    }
+
     /// Begins to work on these files with the settings that count for them. What was before is over. The server watches
     /// each of the files, so many of them take long.
     ///

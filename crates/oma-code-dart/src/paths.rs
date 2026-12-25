@@ -1,6 +1,7 @@
 //! Paths as this crate has them: absolute, with `/` on every system, and nothing to resolve in them.
 
 use std::borrow::Cow;
+use std::fmt::Write;
 use std::path::Path;
 
 /// From a path of the system.
@@ -35,6 +36,25 @@ pub fn from_uri(uri: &str) -> Option<String> {
         // `file://server/x` is a folder of another computer.
         None => normal(&format!("//{path}")),
     })
+}
+
+/// `file:///…` for a path.
+pub fn to_uri(path: &str) -> String {
+    let mut uri = String::from(if path.starts_with("//") {
+        "file:"
+    } else if has_drive(path) {
+        "file:///"
+    } else {
+        "file://"
+    });
+    for byte in path.bytes() {
+        if byte.is_ascii_alphanumeric() || b"/:-._~".contains(&byte) {
+            uri.push(char::from(byte));
+        } else {
+            let _ = write!(uri, "%{byte:02X}");
+        }
+    }
+    uri
 }
 
 /// The path that `relative` means when it is written in this folder. It may also be absolute.
@@ -136,6 +156,9 @@ mod tests {
         assert_eq!(from_uri("file:///c:/x/y").as_deref(), Some("C:/x/y"));
         assert_eq!(from_uri("file://server/x").as_deref(), Some("//server/x"));
         assert_eq!(from_uri("../x"), None);
+        assert_eq!(to_uri("/a/b c%"), "file:///a/b%20c%25");
+        assert_eq!(to_uri("C:/x"), "file:///C:/x");
+        assert_eq!(to_uri("//server/x"), "file://server/x");
         assert_eq!(decoded("100%"), "100%");
         assert_eq!(decoded("%C3%BC%zz"), "\u{fc}%zz");
     }

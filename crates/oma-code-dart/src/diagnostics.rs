@@ -39,10 +39,11 @@ pub fn diagnostics(context: &Context, texts: &[TextToCheck]) -> Answer<Vec<Check
     let mut started = None;
     let mut begun: Option<Setup> = None;
     let mut others = BTreeMap::new();
+    let mut overlaid: Vec<&str> = Vec::new();
     for round in TextToCheck::rounds(texts, (0..texts.len()).collect()) {
         let asked = round.iter().map(|&number| &texts[number]);
         others.extend(asked.filter_map(|asked| Some((&asked.path, asked.text.as_deref()?))));
-        let world = World::new(&arena, context, None, None);
+        let world = World::new(&arena, context, None, Some(sdk.folder()));
         let changed = others.iter().map(|(path, text)| {
             world.put(path, text);
             (world.own_file(path).path, *text)
@@ -57,11 +58,26 @@ pub fn diagnostics(context: &Context, texts: &[TextToCheck]) -> Answer<Vec<Check
             Some(analyzer) => analyzer,
             None => started.insert(Analyzer::start(context, &sdk, texts.len() >= MANY)?),
         };
+        let made = settings.made.iter();
+        let made: Vec<_> = made.map(|file| (file.path, world.text(file))).collect();
+        let removed: Vec<_> = overlaid
+            .iter()
+            .copied()
+            .filter(|path| !made.iter().any(|(now, _)| now == path))
+            .collect();
+        if !removed.is_empty() {
+            analyzer.remove_texts(&removed)?;
+        }
         if !changed.is_empty() {
             analyzer.set_texts(&changed)?;
         }
+        if !made.is_empty() {
+            analyzer.set_texts(&made)?;
+        }
+        overlaid = made.iter().map(|(path, _)| *path).collect();
         // The server reads settings only when it begins.
-        if !yaml.is_empty() || changed.iter().any(|(path, _)| !path.ends_with(".dart")) {
+        let is_setup = |(path, _): &(&str, &str)| !path.ends_with(".dart");
+        if !yaml.is_empty() || !removed.is_empty() || changed.iter().chain(&made).any(is_setup) {
             analyzer.set_roots(&[])?;
             begun = None;
         }
@@ -204,7 +220,23 @@ impl Check<'_> {
                 self.read.insert(path.clone());
             }
             let folder = settings.folder(paths::folder(file.path));
-            if let Some(message) = folder.is_bare.as_deref() {
+            let mut lacking = folder.is_closed.as_deref().map(str::to_owned);
+            if let (None, Some(message)) = (&lacking, folder.is_bare.as_deref()) {
+                // The analyzer needs no installed package for a file that leads to none, and for none of the
+                // files that set up a package.
+                let mut missing = folder.options_lack.clone();
+                if path.extension() == Some("dart") {
+                    let project = settings.project(folder.config);
+                    missing.extend(project.lacks_packages(file).into_iter().map(str::to_owned));
+                }
+                if !missing.is_empty() {
+                    missing.sort_unstable();
+                    missing.dedup();
+                    let names = missing.join("`, `");
+                    lacking = Some(format!("{message} (`{names}`)"));
+                }
+            }
+            if let Some(message) = lacking {
                 let open = Open::file(path.clone(), Why::Missing, message);
                 self.bare.push(open);
                 continue;

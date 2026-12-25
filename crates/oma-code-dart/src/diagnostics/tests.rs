@@ -231,7 +231,8 @@ fn a_part_that_only_names_its_library() {
 
 #[test]
 fn a_package_without_its_packages() {
-    let pubspec = "name: new\ndependencies:\n  flutter:\n    sdk: flutter\n";
+    let pubspec =
+        "name: new\nenvironment:\n  sdk: ^3.0.0\ndependencies:\n  flutter:\n    sdk: flutter\n";
     let project = package(&[
         ("lib/a.dart", "int a = '';\n"),
         ("new/pubspec.yaml", pubspec),
@@ -239,23 +240,429 @@ fn a_package_without_its_packages() {
             "new/lib/b.dart",
             "import 'package:flutter/material.dart';\n",
         ),
+        ("new/lib/clean.dart", "int clean = '';\n"),
+        ("new/lib/through.dart", "import 'b.dart';\n"),
+        (
+            "new/lib/whole.dart",
+            "import 'package:flutter/material.dart';\npart 'part.dart';\n",
+        ),
+        ("new/lib/part.dart", "part of 'whole.dart';\n"),
     ]);
-    let message = "the packages are not installed: run `flutter pub get` in new";
+    let message = "the packages are not installed: run `flutter pub get` in new (`flutter`)";
     let refused = ask(&project.context(), &[("new/lib/b.dart", None)]).unwrap_err();
     assert_eq!(
         (refused.reason, refused.message.as_str()),
         (Reason::NotInstalled, message)
     );
 
-    let (said, open) = say(
-        &project,
-        &["lib/a.dart", "new/lib/b.dart", "new/pubspec.yaml"],
+    let files = [
+        "lib/a.dart",
+        "new/lib/b.dart",
+        "new/pubspec.yaml",
+        "new/lib/clean.dart",
+        "new/lib/through.dart",
+        "new/lib/part.dart",
+    ];
+    let (said, open) = say(&project, &files);
+    assert_eq!(
+        said,
+        [
+            "1:9-1:11 Error invalid_assignment",
+            "",
+            "",
+            "1:13-1:15 Error invalid_assignment",
+            "",
+            "",
+        ]
     );
-    assert_eq!(said, ["1:9-1:11 Error invalid_assignment", "", ""]);
-    let expected = ["new/lib/b.dart", "new/pubspec.yaml"];
+    let expected = [
+        "new/lib/b.dart",
+        "new/lib/through.dart",
+        "new/lib/part.dart",
+    ];
     assert_eq!(
         open,
         expected.map(|path| format!("{path} Missing {message}"))
+    );
+}
+
+/// A package `new` in the root package. Its `pubspec.yaml` names `gone`, which nobody has installed.
+fn needs_gone(files: &[(&str, &str)]) -> Project {
+    let pubspec = "name: new\nenvironment:\n  sdk: ^3.0.0\ndependencies:\n  gone: ^1.0.0\n";
+    let mut all = vec![("new/pubspec.yaml", pubspec)];
+    all.extend_from_slice(files);
+    package(&all)
+}
+
+/// What an open file of `new` says.
+const GONE: &str = "the packages are not installed: run `dart pub get` in new (`gone`)";
+
+/// A file that needs nothing of the missing package is answered, also beside one that needs it.
+#[test]
+fn a_file_that_does_not_need_the_missing_package() {
+    let project = needs_gone(&[
+        ("new/lib/clean.dart", "int a = '';\n"),
+        ("new/lib/needs.dart", "import 'package:gone/gone.dart';\n"),
+    ]);
+    let (said, open) = say(&project, &["new/lib/clean.dart", "new/lib/needs.dart"]);
+    assert_eq!(said, ["1:9-1:11 Error invalid_assignment", ""]);
+    assert_eq!(open, [format!("new/lib/needs.dart Missing {GONE}")]);
+}
+
+/// `dart:ui` is not in the SDK: Flutter's package `sky_engine` brings it.
+#[test]
+fn a_library_that_only_a_package_brings() {
+    let project = needs_gone(&[
+        ("new/lib/ui.dart", "import 'dart:ui';\n"),
+        (
+            "new/lib/of_sdk.dart",
+            "import 'dart:async';\nTimer? t;\nint a = '';\n",
+        ),
+    ]);
+    let (said, open) = say(&project, &["new/lib/ui.dart", "new/lib/of_sdk.dart"]);
+    assert_eq!(said, ["", "3:9-3:11 Error invalid_assignment"]);
+    let message = "the packages are not installed: run `dart pub get` in new (`dart:ui`)";
+    assert_eq!(open, [format!("new/lib/ui.dart Missing {message}")]);
+}
+
+/// Without an entry of its own the analyzer would take the newest language for the files of a package: it would name
+/// the first of these as wrong, and not the second.
+#[test]
+fn the_language_of_a_package_without_its_packages() {
+    let pubspec =
+        "name: new\nenvironment:\n  sdk: \">=2.19.0 <4.0.0\"\ndependencies:\n  gone: ^1.0.0\n";
+    let project = package(&[
+        ("new/pubspec.yaml", pubspec),
+        ("new/lib/a.dart", "class Base {}\nclass A with Base {}\n"),
+        ("new/lib/b.dart", "enum Color { red }\nColor c = .red;\n"),
+    ]);
+    let said = say(&project, &["new/lib/a.dart", "new/lib/b.dart"]);
+    assert_eq!(said, all(&["", "2:11-2:12 Error experiment_not_enabled"]));
+}
+
+/// Where nobody can tell what `pub get` would write, every file of the package stays open.
+#[test]
+fn a_package_whose_language_nobody_knows() {
+    let needs = "dependencies:\n  gone: ^1.0.0\n";
+    let cases = [
+        (
+            "silent",
+            "",
+            "; its pubspec.yaml does not say under `sdk` which language it is written in",
+        ),
+        (
+            "newer",
+            "environment:\n  sdk: ^99.1.0\n",
+            "; its `sdk` begins at Dart 99.1, which Dart",
+        ),
+        (
+            "member",
+            "environment:\n  sdk: ^3.6.0\nresolution: workspace\n",
+            "",
+        ),
+    ];
+    for (folder, says, why) in cases {
+        let pubspec = format!("name: new\n{says}{needs}");
+        let project = package(&[
+            ("lib/a.dart", "int a = 1;\n"),
+            (&format!("{folder}/pubspec.yaml"), &pubspec),
+            (&format!("{folder}/lib/a.dart"), "int a = '';\n"),
+        ]);
+        let (said, open) = say(&project, &["lib/a.dart", &format!("{folder}/lib/a.dart")]);
+        assert_eq!(said, ["", ""]);
+        let expected = format!(
+            "{folder}/lib/a.dart Missing the packages are not installed: run `dart pub get` in {folder}{why}"
+        );
+        assert!(
+            open.len() == 1 && open[0].starts_with(&expected),
+            "{open:?}"
+        );
+    }
+}
+
+/// Every way to a missing package: by an import, through another file, through an export, as a part of a library
+/// that needs it, by a part that the library lists, by one address of a condition, and by a doc import.
+#[test]
+fn ways_to_a_missing_package() {
+    let project = needs_gone(&[
+        ("new/lib/own.dart", "int own = '';\n"),
+        ("new/lib/direct.dart", "import 'package:gone/gone.dart';\n"),
+        ("new/lib/through.dart", "import 'direct.dart';\n"),
+        ("new/lib/exporting.dart", "export 'direct.dart';\n"),
+        (
+            "new/lib/whole.dart",
+            "library the.whole;\nimport 'package:gone/gone.dart';\npart 'part_uri.dart';\npart 'part_name.dart';\n",
+        ),
+        ("new/lib/part_uri.dart", "part of 'whole.dart';\n"),
+        ("new/lib/part_name.dart", "part of the.whole;\n"),
+        ("new/lib/lists.dart", "part 'part_of_package.dart';\n"),
+        (
+            "new/lib/part_of_package.dart",
+            "part of 'package:gone/gone.dart';\n",
+        ),
+        (
+            "new/lib/conditional.dart",
+            "import 'own.dart' if (dart.library.io) 'package:gone/gone.dart';\n",
+        ),
+        (
+            "new/lib/own_package.dart",
+            "import 'package:new/own.dart';\nString b = own;\n",
+        ),
+        (
+            "new/lib/own_way.dart",
+            "import 'package:new/direct.dart';\n",
+        ),
+        (
+            "new/lib/doc.dart",
+            "/// @docImport 'package:gone/gone.dart';\nlibrary;\n",
+        ),
+        (
+            "new/lib/doc_block.dart",
+            "/**\n * @docImport \"package:gone/gone.dart\";\n */\nlibrary;\n",
+        ),
+        (
+            "new/lib/doc_block_plain.dart",
+            "/**\n  @docImport 'package:gone/gone.dart';\n */\nlibrary;\n",
+        ),
+        (
+            "new/lib/doc_single.dart",
+            "/** @docImport 'package:gone/gone.dart'; */\nlibrary;\n",
+        ),
+    ]);
+    let files = [
+        "new/lib/own.dart",
+        "new/lib/direct.dart",
+        "new/lib/through.dart",
+        "new/lib/exporting.dart",
+        "new/lib/whole.dart",
+        "new/lib/part_uri.dart",
+        "new/lib/part_name.dart",
+        "new/lib/lists.dart",
+        "new/lib/conditional.dart",
+        "new/lib/own_package.dart",
+        "new/lib/own_way.dart",
+        "new/lib/doc.dart",
+        "new/lib/doc_block.dart",
+        "new/lib/doc_block_plain.dart",
+        "new/lib/doc_single.dart",
+    ];
+    let (said, open) = say(&project, &files);
+    let mut expected = vec![String::new(); files.len()];
+    expected[0] = "1:11-1:13 Error invalid_assignment".to_owned();
+    // The package itself needs no `pub get`.
+    expected[9] = "2:12-2:15 Error invalid_assignment".to_owned();
+    assert_eq!(said, expected);
+    let expected = [
+        format!("new/lib/direct.dart Missing {GONE}"),
+        format!("new/lib/through.dart Missing {GONE}"),
+        format!("new/lib/exporting.dart Missing {GONE}"),
+        format!("new/lib/whole.dart Missing {GONE}"),
+        format!("new/lib/part_uri.dart Missing {GONE}"),
+        format!("new/lib/part_name.dart Missing {GONE}"),
+        format!("new/lib/lists.dart Missing {GONE}"),
+        format!("new/lib/conditional.dart Missing {GONE}"),
+        format!("new/lib/own_way.dart Missing {GONE}"),
+        format!("new/lib/doc.dart Missing {GONE}"),
+        format!("new/lib/doc_block.dart Missing {GONE}"),
+        format!("new/lib/doc_block_plain.dart Missing {GONE}"),
+        format!("new/lib/doc_single.dart Missing {GONE}"),
+    ];
+    assert_eq!(open, expected);
+}
+
+/// Two files that import each other, and one of them needs the missing package.
+#[test]
+fn files_that_import_each_other() {
+    let project = needs_gone(&[
+        (
+            "new/lib/one.dart",
+            "import 'two.dart';\nimport 'package:gone/gone.dart';\n",
+        ),
+        ("new/lib/two.dart", "import 'one.dart';\n"),
+        ("new/lib/three.dart", "import 'two.dart';\n"),
+        ("new/lib/clean.dart", "int a = '';\n"),
+    ]);
+    let files = [
+        "new/lib/one.dart",
+        "new/lib/two.dart",
+        "new/lib/three.dart",
+        "new/lib/clean.dart",
+    ];
+    let (said, open) = say(&project, &files);
+    assert_eq!(said, ["", "", "", "1:9-1:11 Error invalid_assignment"]);
+    let expected = files[..3]
+        .iter()
+        .map(|path| format!("{path} Missing {GONE}"));
+    assert_eq!(open, expected.collect::<Vec<_>>());
+}
+
+/// Nobody knows the lints of options that include an address of a missing package.
+#[test]
+fn options_that_include_a_missing_package() {
+    let project = needs_gone(&[
+        (
+            "new/analysis_options.yaml",
+            "include: package:gone/lints.yaml\n",
+        ),
+        ("new/lib/clean.dart", "int a = '';\n"),
+        ("lib/a.dart", "int a = '';\n"),
+    ]);
+    let files = [
+        "lib/a.dart",
+        "new/lib/clean.dart",
+        "new/analysis_options.yaml",
+        "new/pubspec.yaml",
+    ];
+    let (said, open) = say(&project, &files);
+    assert_eq!(said, ["1:9-1:11 Error invalid_assignment", "", "", ""]);
+    let expected = [
+        "new/lib/clean.dart",
+        "new/analysis_options.yaml",
+        "new/pubspec.yaml",
+    ];
+    assert_eq!(open, expected.map(|path| format!("{path} Missing {GONE}")));
+}
+
+/// A missing package that no file uses leaves every file answered.
+#[test]
+fn a_missing_package_that_nobody_uses() {
+    let project = needs_gone(&[
+        ("new/lib/a.dart", "int a = '';\n"),
+        ("new/lib/b.dart", "import 'a.dart';\nint b = a;\n"),
+    ]);
+    let files = ["new/lib/a.dart", "new/lib/b.dart", "new/pubspec.yaml"];
+    let said = say(&project, &files);
+    assert_eq!(said, all(&["1:9-1:11 Error invalid_assignment", "", ""]));
+}
+
+/// An uninstalled nested package does not inherit installed packages from an enclosing package.
+#[test]
+fn a_nested_bare_package_is_isolated_from_parent_packages() {
+    let project = Project::new(&[
+        ("pubspec.yaml", "name: app\nenvironment:\n  sdk: ^3.0.0\n"),
+        ("lib/app.dart", "int appValue = 1;\n"),
+        ("vendor_http/lib/http.dart", "int httpVersion = 1;\n"),
+        (
+            "new/pubspec.yaml",
+            "name: new\nenvironment:\n  sdk: ^3.0.0\ndependencies:\n  http: ^2.0.0\n  gone: ^1.0.0\n",
+        ),
+        ("new/lib/clean.dart", "int a = '';\n"),
+        (
+            "new/lib/own.dart",
+            "import 'package:new/clean.dart';\nString s = a;\n",
+        ),
+        (
+            "new/lib/uses_http.dart",
+            "import 'package:http/http.dart';\nint x = httpVersion;\n",
+        ),
+        (
+            "new/lib/uses_app.dart",
+            "import 'package:app/app.dart';\nint y = appValue;\n",
+        ),
+    ]);
+    installed(&project, "", &[("app", "../"), ("http", "../vendor_http")]);
+    let files = [
+        "new/lib/clean.dart",
+        "new/lib/own.dart",
+        "new/lib/uses_http.dart",
+        "new/lib/uses_app.dart",
+    ];
+    let (said, open) = say(&project, &files);
+    assert_eq!(
+        said,
+        [
+            "1:9-1:11 Error invalid_assignment",
+            "2:12-2:13 Error invalid_assignment",
+            "",
+            "",
+        ]
+    );
+    let prefix = "the packages are not installed: run `dart pub get` in new";
+    assert_eq!(
+        open,
+        [
+            format!("new/lib/uses_http.dart Missing {prefix} (`http`)"),
+            format!("new/lib/uses_app.dart Missing {prefix} (`app`)"),
+        ]
+    );
+}
+
+/// A synthetic package configuration from an earlier round is removed once a later round no longer makes it, even across
+/// an intermediate round whose files were all closed and skipped.
+#[test]
+fn synthetic_config_overlay_is_removed_across_rounds() {
+    let pubspec =
+        "name: new\nenvironment:\n  sdk: \">=2.19.0 <4.0.0\"\ndependencies:\n  gone: ^1.0.0\n";
+    let code = "class Base {}\nclass A with Base {}\n";
+    let project = package(&[("new/pubspec.yaml", pubspec), ("new/lib/a.dart", code)]);
+    let texts = [
+        // Round 0: bare package at Dart 2.19 via synthetic overlay, where `class A with Base` is valid.
+        ("new/lib/a.dart", None),
+        // Round 1: edited to missing `sdk` (`is_closed`), so both files stay open and the round skips the server.
+        (
+            "new/pubspec.yaml",
+            Some("name: new\ndependencies:\n  gone: ^1.0.0\n"),
+        ),
+        ("new/lib/a.dart", Some(code)),
+        // Round 2: edited to `resolution: workspace` without missing deps, so no synthetic config is made.
+        // Removing the Round 0 overlay lets the analyzer fall back to root's Dart 3.0 config.
+        (
+            "new/pubspec.yaml",
+            Some("name: new\nenvironment:\n  sdk: ^3.0.0\nresolution: workspace\n"),
+        ),
+        ("new/lib/a.dart", Some(code)),
+    ];
+    let (said, open) = show(ask(&project.context(), &texts));
+    assert_eq!(
+        said,
+        ["", "", "", "", "2:14-2:18 Error class_used_as_mixin"]
+    );
+    let closed = "Missing the packages are not installed: run `dart pub get` in new; its pubspec.yaml does not say under `sdk` which language it is written in";
+    assert_eq!(
+        open,
+        [
+            format!("new/pubspec.yaml {closed}"),
+            format!("new/lib/a.dart {closed}"),
+        ]
+    );
+}
+
+/// Nobody has run `pub get` at all. The files that need nothing are answered, and every other file says what it
+/// lacks.
+#[test]
+fn no_packages_at_all() {
+    let project = Project::new(&[
+        (
+            "pubspec.yaml",
+            "name: app\nenvironment:\n  sdk: ^3.0.0\ndependencies:\n  gone: ^1.0.0\n  other: ^1.0.0\n",
+        ),
+        ("lib/clean.dart", "int a = '';\n"),
+        ("lib/gone.dart", "import 'package:gone/gone.dart';\n"),
+        ("lib/other.dart", "import 'package:other/other.dart';\n"),
+        (
+            "lib/both.dart",
+            "import 'gone.dart';\nimport 'other.dart';\n",
+        ),
+    ]);
+    let files = [
+        "lib/clean.dart",
+        "lib/gone.dart",
+        "lib/other.dart",
+        "lib/both.dart",
+        "pubspec.yaml",
+    ];
+    let (said, open) = say(&project, &files);
+    assert_eq!(said, ["1:9-1:11 Error invalid_assignment", "", "", "", ""]);
+    let to_do = "run `dart pub get` for this project";
+    assert_eq!(
+        open,
+        [
+            format!("lib/gone.dart Missing the packages are not installed: {to_do} (`gone`)"),
+            format!("lib/other.dart Missing the packages are not installed: {to_do} (`other`)"),
+            format!(
+                "lib/both.dart Missing the packages are not installed: {to_do} (`gone`, `other`)"
+            ),
+        ]
     );
 }
 
@@ -488,6 +895,27 @@ fn what_the_server_says_about_a_folder() {
         assert_eq!(about("app/inner").len(), 2);
         assert_eq!(about("app"), expected);
     }
+}
+
+/// The server also looks at a large folder as a whole when the packages of its package are not installed.
+#[test]
+fn many_files_without_their_packages() {
+    let project = needs_gone(&[
+        (
+            "new/lib/wrong.dart",
+            "import 'many/m0.dart';\n\nString wrong = m;\n",
+        ),
+        (
+            "new/lib/needs.dart",
+            "import 'package:gone/gone.dart';\n\nint a = '';\n",
+        ),
+    ]);
+    let others = fill(&project, "new/lib/many");
+    let others: Vec<_> = others.iter().map(|path| (path.as_str(), None)).collect();
+    let texts = [("new/lib/wrong.dart", None), ("new/lib/needs.dart", None)];
+    let (said, open) = say_in_both_ways(&project, &texts, &others);
+    assert_eq!(said, ["3:16-3:17 Error invalid_assignment", ""]);
+    assert_eq!(open, [format!("new/lib/needs.dart Missing {GONE}")]);
 }
 
 /// First all files as they are on the disk, then all with other texts.
