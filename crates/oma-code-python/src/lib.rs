@@ -14,12 +14,15 @@
 //! names.
 
 mod around;
+mod attributes;
+mod decorators;
 mod definition;
 mod diagnostics;
 mod environment;
 mod files;
 mod fixtures;
 mod influence;
+mod meaning;
 mod mentions;
 mod missing;
 mod references;

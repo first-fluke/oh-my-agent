@@ -344,6 +344,13 @@ impl Tokens {
         self.declared("def", bracket)
     }
 
+    /// The functions that have a parameter with this name, each with the parameter.
+    pub fn with_parameter(&self, name: &str) -> impl Iterator<Item = (usize, usize)> {
+        let named = (0..self.len()).filter(move |at| self.is(*at, name));
+        let parameters = named.filter(|at| self.role_of(*at) == Role::Parameter);
+        parameters.filter_map(|at| Some((self.function(self.bracket(at)?)?, at)))
+    }
+
     /// Does this bracket hold the bases of a class?
     pub fn has_bases(&self, bracket: usize) -> bool {
         self.declared("class", bracket).is_some()
@@ -528,21 +535,41 @@ impl Tokens {
     /// The whole lines of a `class` or `def` with everything in it, from a token in its first line. What belongs to
     /// it starts further right.
     pub fn block(&self, token: usize) -> &str {
-        let start = self.statement(token);
-        let ends = (start..self.len()).filter(|at| self.kind(*at) == Some(Kind::End));
-        let mut statements = ends.map(|end| end + 1).filter(|next| *next < self.len());
-        let next = statements.find(|next| self.column(*next) <= self.column(start));
+        let Range { start, end } = self.inside(token);
         let text = self.source.as_str();
         let line = |token: usize| {
             let before = &text[..self.range(token).start];
             before.rfind(['\n', '\r']).map_or(0, |end| end + 1)
         };
-        &text[line(start)..next.map_or(text.len(), line)]
+        let end = if end < self.len() {
+            line(end)
+        } else {
+            text.len()
+        };
+        &text[line(start)..end]
+    }
+
+    /// The same as tokens.
+    pub fn inside(&self, token: usize) -> Range<usize> {
+        let start = self.statement(token);
+        let ends = (start..self.len()).filter(|at| self.kind(*at) == Some(Kind::End));
+        let mut statements = ends.map(|end| end + 1).filter(|next| *next < self.len());
+        let next = statements.find(|next| self.column(*next) <= self.column(start));
+        start..next.unwrap_or(self.len())
+    }
+
+    /// The names that are taken from `self` in a `class` or `def`: `cart` in `self.cart`.
+    pub fn of_self(&self, token: usize) -> impl Iterator<Item = usize> {
+        self.inside(token).filter(|name| self.is_of_self(*name))
+    }
+
+    pub fn is_of_self(&self, name: usize) -> bool {
+        self.before(name) == "." && self.before(name - 1) == "self"
     }
 
     /// The first tokens of the statements around that of a token, from the inside to the outside. What is around a
     /// line starts further left than it.
-    fn above(&self, token: usize) -> impl Iterator<Item = usize> {
+    pub fn above(&self, token: usize) -> impl Iterator<Item = usize> {
         let mut at = self.statement(token);
         let mut limit = self.column(at);
         iter::from_fn(move || {
@@ -577,7 +604,31 @@ impl Tokens {
     pub fn class_around(&self, token: usize) -> Option<usize> {
         let mut above = self.above(token);
         let class = above.find(|at| self.is(*at, "class"))?;
-        Some(class + 1)
+        self.is_name(class + 1).then_some(class + 1)
+    }
+
+    /// The same class, and the first token of the method around a token.
+    pub fn method_around(&self, token: usize) -> Option<(usize, usize)> {
+        let mut method = None;
+        for at in self.above(token) {
+            if self.is(at, "class") {
+                let class = at + 1;
+                let method = method?;
+                let is_method = self.is(method + usize::from(self.is(method, "async")), "def");
+                return (self.is_name(class) && is_method).then_some((class, method));
+            }
+            method = Some(at);
+        }
+        None
+    }
+
+    /// Does the program come here as soon as it has done everything above? What stands in a function has to wait for a call.
+    pub fn runs_at_once(&self, token: usize) -> bool {
+        let own = self.statement(token);
+        let is_function = |at: usize| self.is(at + usize::from(self.is(at, "async")), "def");
+        let mut before = own..token;
+        !before.any(|at| self.is(at, "lambda"))
+            && !iter::once(own).chain(self.above(token)).any(is_function)
     }
 
     /// The class in whose body a token stands, and in none of its methods.
@@ -697,6 +748,28 @@ impl Tokens {
             begin = end + 1;
         }
         bases
+    }
+
+    /// What stands between the name of a class and the colon: `[T](Base[T])`.
+    pub fn head(&self, class: usize) -> Option<Range<usize>> {
+        let mut behind = class + 1..self.around(class).end;
+        let colon = behind.find(|at| self.is(*at, ":") && self.bracket(*at).is_none())?;
+        Some(self.range(class).end..self.range(colon).start)
+    }
+
+    /// The class whose `super()` has this attribute.
+    pub fn super_of(&self, attribute: usize) -> Option<usize> {
+        let end = attribute.checked_sub(2)?;
+        let open = self.bracket(end)?;
+        let class = self.class_around(attribute)?;
+        let is_super = self.is(end + 1, ".")
+            && self.is(end, ")")
+            && self.before(open) == "super"
+            && open.checked_sub(1).is_some_and(|at| self.before(at) != ".");
+        // `super(Cart, self)`
+        let is_own =
+            open + 1 == end || (self.is(open + 1, self.text(class)) && self.is(open + 2, ","));
+        (is_super && is_own).then_some(class)
     }
 
     /// The decorators above a `def`, from the name behind it.
@@ -1822,6 +1895,12 @@ fn mark(source: &str, span: Range<usize>, truth: Option<bool>) -> String {
 /// `$` and the like belong to no name in Python.
 pub fn in_name(character: char) -> bool {
     character.is_alphanumeric() || character == '_'
+}
+
+/// The name that begins at this place of a text.
+pub fn name_at(text: &str, offset: usize) -> &str {
+    let mut names = text[offset..].split(|c| !in_name(c));
+    names.next().unwrap_or_default()
 }
 
 impl<'t> Reader<'t> {

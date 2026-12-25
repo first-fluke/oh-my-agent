@@ -36,8 +36,7 @@ impl Doubts {
     /// Why the name at this place can mean something else than `ty` says.
     pub fn at(&self, spot: &Spot) -> Option<&Reason> {
         let (tokens, influence) = self.0.get(&spot.path)?;
-        let number = influence.on(tokens, tokens.at(spot.offset)?)?;
-        Some(&influence.why[number])
+        influence.at(tokens, tokens.at(spot.offset)?)
     }
 }
 
@@ -54,6 +53,8 @@ struct Influence {
     names: HashMap<String, usize>,
     /// Classes with a base in doubt: whatever comes from `self` is in doubt there.
     classes: Vec<(Range<usize>, usize)>,
+    /// Where the first star import stands, and what is in doubt as long as the program has not come to it.
+    before: Option<(usize, Box<Self>)>,
 }
 
 /// Without the brackets around it, a part of the file up to the end of a line or to `;`.
@@ -143,6 +144,24 @@ fn is_request(tokens: &Tokens, token: usize) -> bool {
 
 impl Influence {
     fn new(tokens: &Tokens, unsure: &Unsure) -> Self {
+        let mut all = Self::of(tokens, unsure);
+        let import = |begin: Option<usize>| tokens.import_from(begin?);
+        let is_star = |begin: &Option<usize>| import(*begin).is_some_and(|import| import.star);
+        let stars = unsure.iter().filter(|(begin, _)| is_star(begin));
+        let first = stars
+            .filter_map(|(begin, _)| Some(import(*begin)?.all.start))
+            .min();
+        // In a loop it comes back to what stands above.
+        let is_loop = |at: usize| ["for", "while"].contains(&tokens.text(at));
+        if let Some(star) = first.filter(|star| !tokens.above(*star).any(is_loop)) {
+            let others = unsure.iter().filter(|(begin, _)| !is_star(begin));
+            let others = Self::of(tokens, &others.cloned().collect());
+            all.before = Some((star, Box::new(others)));
+        }
+        all
+    }
+
+    fn of(tokens: &Tokens, unsure: &Unsure) -> Self {
         let mut all = Self::default();
         let reader = OnceCell::new();
         for (number, (begin, why)) in unsure.iter().enumerate() {
@@ -179,7 +198,17 @@ impl Influence {
         all
     }
 
-    /// The number of the reason why this can mean something else.
+    /// Why this can mean something else.
+    fn at(&self, tokens: &Tokens, token: usize) -> Option<&Reason> {
+        match &self.before {
+            Some((star, before)) if token < *star && tokens.runs_at_once(token) => {
+                before.at(tokens, token)
+            }
+            _ => Some(&self.why[self.on(tokens, token)?]),
+        }
+    }
+
+    /// The number of the reason for it.
     fn on(&self, tokens: &Tokens, token: usize) -> Option<usize> {
         if let Some(import) = tokens.import_at(token) {
             return self.imports.get(&import.all.start).copied();
@@ -680,7 +709,7 @@ mod tests {
         let line = |token: usize| tokens.source().position(tokens.range(token).start).line();
         let places = (0..tokens.len()).filter(|token| tokens.text(*token).contains("total"));
         let (doubted, sure): (Vec<_>, Vec<_>) =
-            places.partition(|token| influence.on(&tokens, *token).is_some());
+            places.partition(|token| influence.at(&tokens, *token).is_some());
         for (number, text) in (1..).zip(text.lines()) {
             let is_doubted = doubted.iter().any(|token| line(*token) == number);
             let is_sure = sure.iter().any(|token| line(*token) == number);
@@ -869,7 +898,7 @@ print("total of all")
         let why = (Why::Undecided, "why".to_owned());
         let influence = Influence::new(&tokens, &vec![(Some(0), why)]);
         let places = (0..tokens.len()).filter(|token| tokens.is(*token, "cls"));
-        let doubted = places.map(|token| influence.on(&tokens, token).is_some());
+        let doubted = places.map(|token| influence.at(&tokens, token).is_some());
         assert_eq!(doubted.collect::<Vec<_>>(), [false, false, true]);
     }
 
@@ -925,11 +954,26 @@ cart.total  # doubt
             true,
             "\
 before = 1; other = 1; import json
+before.total + json.total
+def late(): before.total  # doubt
+later = lambda: before.total  # doubt
+class At:
+    once = before.total
+    async def late(self):
+        return before.total  # doubt
 from near import *  # and no doubt
 before.total  # doubt
 json.total  # doubt
 other = 2
 other.total
+",
+        );
+        check(
+            true,
+            "before = 1
+while before:
+    before.total  # doubt
+    from near import *  # and no doubt
 ",
         );
     }

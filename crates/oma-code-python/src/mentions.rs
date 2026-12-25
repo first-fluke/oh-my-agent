@@ -145,15 +145,32 @@ impl Asked {
     }
 }
 
-/// Every place where a file or its other half, `cart.py` or `cart.pyi`, declares this name.
+/// The files that can be the other half of a module: `cart.pyi` of `cart.py`. The stubs of `shop` can lie beside it in
+/// `shop-stubs`.
+fn halves(files: &Files, path: &ProjectPath) -> Vec<ProjectPath> {
+    let folders = &files.folders;
+    let (stem, ending) = path.as_str().rsplit_once('.').unwrap_or_default();
+    let twin = if ending == "pyi" { "py" } else { "pyi" };
+    let twin = ProjectPath::new(&format!("{stem}.{twin}"));
+    let mut halves = Vec::from_iter(twin);
+    let module = stem.strip_suffix("/__init__").unwrap_or(stem);
+    let parts: Vec<_> = module.split('/').collect();
+    for (at, part) in parts.iter().enumerate() {
+        let source = part.strip_suffix("-stubs").map(str::to_owned);
+        let other = source.unwrap_or_else(|| format!("{part}-stubs"));
+        let (before, behind) = (&parts[..at], &parts[at + 1..]);
+        if folders.listed(&before.join("/")).has(&other) {
+            let module = [before, &[&other], behind].concat().join("/");
+            halves.extend(folders.files_of(&module));
+        }
+    }
+    halves
+}
+
+/// Every place where a file or its other half declares this name.
 fn declared(files: &Files, path: &ProjectPath, name: &str) -> Vec<Spot> {
-    let twin = match path.as_str().strip_suffix(".pyi") {
-        Some(stem) => format!("{stem}.py"),
-        None => format!("{path}i"),
-    };
-    let twin = ProjectPath::new(&twin).ok();
     let mut spots = Vec::new();
-    for path in [Some(path), twin.as_ref()].into_iter().flatten() {
+    for path in [path].into_iter().chain(&halves(files, path)) {
         // Most files have no other half.
         if let (Ok(outline), Ok(tokens)) = (files.outline(path), files.tokens(path)) {
             let same = outline.all().iter().filter(|one| one.name == name);
@@ -182,15 +199,9 @@ fn other_parameters(files: &Files, parameter: &Spot) -> Result<Vec<Spot>, Refusa
     for form in function.map_or(vec![], |function| declared(files, path, &function.name)) {
         let tokens = files.tokens(&form.path)?;
         let function = tokens.at(form.offset);
-        let mut inside = (function.unwrap_or_default()..tokens.len())
-            .take_while(|token| tokens.kind(*token) != Some(Kind::End));
-        let same = inside.find(|token| {
-            let bracket = tokens.bracket(*token);
-            tokens.is(*token, name)
-                && tokens.role_of(*token) == Role::Parameter
-                && bracket.and_then(|bracket| tokens.function(bracket)) == function
-        });
-        others.extend(same.map(|token| Spot::new(&form.path, tokens.range(token).start)));
+        let mut all = tokens.with_parameter(name);
+        let same = all.find(|(name, _)| Some(*name) == function);
+        others.extend(same.map(|(_, token)| Spot::new(&form.path, tokens.range(token).start)));
     }
     Ok(others)
 }
@@ -649,7 +660,7 @@ impl Search<'_> {
 }
 
 /// Does a file get this name from another one?
-fn imports(tokens: &Tokens, name: &str) -> bool {
+pub fn imports(tokens: &Tokens, name: &str) -> bool {
     let has = |import: &Import| {
         import.star
             || import.names.iter().any(|(parts, alias)| {
