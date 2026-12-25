@@ -27,6 +27,7 @@ import {
 } from "../platform/skills-installer.js";
 import { createPersistentFixture } from "../test/persistent-fixture.js";
 import type { CliTool } from "../types/index.js";
+import { hostHookFiles } from "../vendors/antigravity/hud.js";
 
 const fixture = vi.hoisted(() => ({ home: "/unused-fixture-home" }));
 vi.mock("node:os", async (original) => ({
@@ -226,5 +227,51 @@ describe("a global installation when a host has two folders", () => {
         ),
       ).toEqual([mine]);
     expect(existsSync(join(root, HOST_FOLDERS_PATH))).toBe(false);
+  });
+
+  /** Antigravity's folder of hook copies, filled the way install fills it. */
+  function agyHookCopies(): { dir: string; copies: Map<string, string> } {
+    cpSync(
+      join(repository, ".agents/hooks/core"),
+      join(root, ".agents/hooks/core"),
+      {
+        recursive: true,
+      },
+    );
+    const dir = join(fixture.home, ".gemini/antigravity-cli/hooks");
+    mkdirSync(dir, { recursive: true });
+    const copies = hostHookFiles(root, dir, root);
+    for (const [name, text] of copies) {
+      mkdirSync(dirname(join(dir, name)), { recursive: true });
+      writeFileSync(join(dir, name), text);
+    }
+    return { dir, copies };
+  }
+
+  it("removes the hook copies of the status line from Antigravity's folder", async () => {
+    const { dir, copies } = agyHookCopies();
+    const before = snapshot(scratch);
+
+    await uninstall({ dryRun: true });
+    expect(snapshot(scratch)).toEqual(before);
+    await uninstall({ yes: true });
+
+    for (const name of copies.keys())
+      expect(existsSync(join(dir, name))).toBe(false);
+    expect(existsSync(dir)).toBe(false);
+  });
+
+  it("keeps a hook copy the user changed, and a file of the user", async () => {
+    const { dir, copies } = agyHookCopies();
+    const changed = join(dir, "hud.ts");
+    writeFileSync(changed, "// my version\n");
+    writeFileSync(join(dir, "mine.ts"), "// my own hook\n");
+
+    await uninstall({ yes: true });
+
+    expect(readFileSync(changed, "utf8")).toBe("// my version\n");
+    expect(readFileSync(join(dir, "mine.ts"), "utf8")).toBe("// my own hook\n");
+    const rest = [...copies.keys()].filter((name) => name !== "hud.ts");
+    for (const name of rest) expect(existsSync(join(dir, name))).toBe(false);
   });
 });

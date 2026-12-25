@@ -43,14 +43,15 @@
 
 import { execSync } from "node:child_process";
 import {
-  cpSync,
   existsSync,
   mkdirSync,
   readdirSync,
+  readFileSync,
   unlinkSync,
+  writeFileSync,
 } from "node:fs";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { isStandaloneHookScript } from "../../constants/standalone-hooks.js";
 import { shellQuote } from "../../platform/hooks-composer/hook-command.js";
 import { standaloneHookSources } from "../../platform/hooks-composer/standalone-wrapper.js";
@@ -60,7 +61,7 @@ import { safeGetInstallMode } from "../../platform/install-context.js";
 import { clearNonDirectory } from "../../utils/fs-utils.js";
 import { readJsonMergeBaseOrWarn } from "../../utils/merge-read.js";
 import { safeReadJson } from "../../utils/safe-json.js";
-import { safeWriteFile, safeWriteJson } from "../../utils/safe-write.js";
+import { safeWriteJson } from "../../utils/safe-write.js";
 import { isRecord } from "../../utils/type-guards.js";
 
 /**
@@ -174,26 +175,65 @@ function homePaths() {
   return { home, settingsPath, hooksDir, staleHooksJson };
 }
 
+/** The hook agy's status line runs. */
+function statusLineHook(): string {
+  return HOOK_VARIANTS.antigravity.statusLine?.hook ?? "hud.ts";
+}
+
+/**
+ * Every file that belongs in agy's HOME hooks folder, with its text, by its
+ * path in that folder: the core hooks with their subfolders, the standalone
+ * sources that replace some of them, and on Windows the launcher of a global
+ * installation. Install writes them; `oma uninstall --global` removes the
+ * copies that still are these.
+ */
+export function hostHookFiles(
+  sourceDir: string,
+  hooksDir: string,
+  omaHome?: string,
+): Map<string, string> {
+  const files = new Map<string, string>();
+  const src = join(sourceDir, PROJECT_CORE_HOOKS);
+  const walk = (dir: string, folder: string): void => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const name = join(folder, entry.name);
+      if (entry.isDirectory()) walk(join(dir, entry.name), name);
+      else files.set(name, readFileSync(join(dir, entry.name), "utf-8"));
+    }
+  };
+  if (existsSync(src)) {
+    walk(src, "");
+    for (const [script, content] of standaloneHookSources(
+      "antigravity",
+      omaHome,
+    )) {
+      if (files.has(script)) files.set(script, content);
+    }
+  }
+  if (omaHome && process.platform === "win32")
+    files.set(
+      HUD_GLOBAL_LAUNCHER,
+      hudLauncherSource(join(hooksDir, statusLineHook()), omaHome),
+    );
+  return files;
+}
+
 function copyCoreHooks(
   sourceDir: string,
   hooksDir: string,
   omaHome?: string,
 ): void {
-  const src = join(sourceDir, PROJECT_CORE_HOOKS);
-  if (!existsSync(src)) return;
+  const files = hostHookFiles(sourceDir, hooksDir, omaHome);
+  if (files.size === 0) return;
 
   mkdirSync(hooksDir, { recursive: true });
   for (const entry of readdirSync(hooksDir, { withFileTypes: true })) {
     clearNonDirectory(join(hooksDir, entry.name));
   }
-  cpSync(src, hooksDir, { recursive: true, force: true, dereference: true });
-  for (const [script, content] of standaloneHookSources(
-    "antigravity",
-    omaHome,
-  )) {
-    if (existsSync(join(src, script))) {
-      safeWriteFile(join(hooksDir, script), content);
-    }
+  for (const [name, content] of files) {
+    const path = join(hooksDir, name);
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(path, content, "utf-8");
   }
 }
 
@@ -368,7 +408,6 @@ export function installAntigravityHud(
   copyCoreHooks(sourceDir, hooksDir, globalHome);
 
   const variant = HOOK_VARIANTS.antigravity;
-  const statusLineHook = variant.statusLine?.hook ?? "hud.ts";
 
   // Project hooks.json — agy auto-loads it from the workspace `.agents/` root.
   // Project installs use path-free `oma hook script` commands so the committed
@@ -407,13 +446,11 @@ export function installAntigravityHud(
     };
   }
   const settings: AgySettings = parsedSettings;
-  const hudScript = join(hooksDir, statusLineHook);
+  const hudScript = join(hooksDir, statusLineHook());
   let statusLineCommand: string;
   if (globalHome && process.platform === "win32") {
-    // No shell on this runner: bind OMA_HOME inside a generated launcher.
-    const launcher = join(hooksDir, HUD_GLOBAL_LAUNCHER);
-    safeWriteFile(launcher, hudLauncherSource(hudScript, globalHome));
-    statusLineCommand = agyScriptCommand(launcher);
+    // No shell on this runner: bind OMA_HOME inside the generated launcher.
+    statusLineCommand = agyScriptCommand(join(hooksDir, HUD_GLOBAL_LAUNCHER));
   } else {
     statusLineCommand = `${globalHome ? `OMA_HOME=${shellQuote(globalHome)} ` : ""}${agyScriptCommand(hudScript)}`;
   }

@@ -19,7 +19,8 @@ const AGY_DIR = join(FAKE_HOME, ".gemini/antigravity-cli");
 const SETTINGS = join(AGY_DIR, "settings.json");
 const HOME_HOOKS_DIR = join(AGY_DIR, "hooks"); // HOME copy backing statusLine
 const PROJECT_HOOKS_JSON = join("/repo", ".agents", "hooks.json"); // agy auto-loads this
-const CORE = join("/repo", ".agents", "hooks", "core"); // protected project source
+// What the source folder `.agents/hooks/core` holds in these tests.
+const CORE_FILES = ["hud.ts", "state-boundary.ts"];
 const VARIANT = join(
   "/repo",
   ".agents",
@@ -89,7 +90,12 @@ describe("installAntigravityHud", () => {
     (os.homedir as unknown as ReturnType<typeof vi.fn>).mockReturnValue(
       FAKE_HOME,
     );
-    (fs.readdirSync as unknown as ReturnType<typeof vi.fn>).mockReturnValue([]);
+    (fs.readdirSync as unknown as ReturnType<typeof vi.fn>).mockImplementation(
+      (dir: string) =>
+        toPosix(String(dir)).endsWith(".agents/hooks/core")
+          ? CORE_FILES.map((name) => ({ name, isDirectory: () => false }))
+          : [],
+    );
     (fs.lstatSync as unknown as ReturnType<typeof vi.fn>).mockImplementation(
       () => {
         throw new Error("ENOENT");
@@ -137,15 +143,15 @@ describe("installAntigravityHud", () => {
 
     expect(result.installed).toBe(true);
     expect(result.hooksJsonPath).toBe(PROJECT_HOOKS_JSON);
-    // HOME copy of core hooks backs the statusLine
-    expect(fs.cpSync).toHaveBeenCalledWith(CORE, HOME_HOOKS_DIR, {
-      recursive: true,
-      force: true,
-      dereference: true,
-    });
-
     const writes = (fs.writeFileSync as unknown as ReturnType<typeof vi.fn>)
       .mock.calls;
+
+    // HOME copy of core hooks backs the statusLine
+    expect(
+      writes.some(
+        (call: string[]) => call[0] === join(HOME_HOOKS_DIR, "hud.ts"),
+      ),
+    ).toBe(true);
 
     // hooks.json: official top-level map of NAME -> event config (no `hooks` wrapper).
     const hooksWrite = writes.find(
@@ -215,11 +221,6 @@ describe("installAntigravityHud", () => {
     const result = installAntigravityHud(omaHome);
 
     expect(result.hooksJsonPath).toBe(join(omaHome, ".agents/hooks.json"));
-    expect(fs.cpSync).toHaveBeenCalledWith(
-      join(omaHome, ".agents/hooks/core"),
-      HOME_HOOKS_DIR,
-      { recursive: true, force: true, dereference: true },
-    );
     const writes = vi.mocked(fs.writeFileSync).mock.calls;
     const handler = writes.find(
       ([path]) => path === join(HOME_HOOKS_DIR, "state-boundary.ts"),
