@@ -1,5 +1,30 @@
 # Changelog
 
+## [19.4.0](https://github.com/first-fluke/oh-my-agent/compare/web-v19.3.0...web-v19.4.0) (2026-12-25)
+
+
+### Features
+
+* **codex:** let Codex list skills with their descriptions again ([f510db1](https://github.com/first-fluke/oh-my-agent/commit/f510db12f827f97c7d742589a2d2e368dfbadaf3))
+* **mcp:** write a server with an address for every host in its form ([5b1d125](https://github.com/first-fluke/oh-my-agent/commit/5b1d125673fd5cacbf0a0e5192be91742d4c65a2))
+* **oma-mode:** an engineer role takes a change that needs several skills ([a43994d](https://github.com/first-fluke/oh-my-agent/commit/a43994d45e777bd0ec0249dcf78e6395e11aa359))
+* **plugin:** offer the workflow commands from the first session ([29c577e](https://github.com/first-fluke/oh-my-agent/commit/29c577e1249560258fb06b5ebc5ad75615f4a183))
+* **stack:** find a project's languages and frameworks with oma stack detect ([d059462](https://github.com/first-fluke/oh-my-agent/commit/d05946276d7a93d604e12d70ed5fee536f2c36f8))
+* **ultrawork:** a check shows that each due review ran on its own ([60dae74](https://github.com/first-fluke/oh-my-agent/commit/60dae740b18dc252c7cac544f922215302e32314))
+* **voice:** oma voice say and transcribe make files over Voicebox or VoiceStudio ([69b5828](https://github.com/first-fluke/oh-my-agent/commit/69b58283db4d12bde53c895880da42ae1df6d04d))
+
+
+### Bug Fixes
+
+* **cursor:** hooks and roles also run in its new terminal program ([70976b2](https://github.com/first-fluke/oh-my-agent/commit/70976b29dbb7cd842121f5d24b56832aec2f319d))
+* **ultrawork:** the size and the kind of a change decide which of the ten reviews run ([456e93d](https://github.com/first-fluke/oh-my-agent/commit/456e93de9d890e95e1f032ef5b94420ff343ae6d))
+
+
+### Refactoring
+
+* **oma-mode:** one table picks the route, and every round runs every check ([d0fdcba](https://github.com/first-fluke/oh-my-agent/commit/d0fdcbadfb8ada1405b72e1ce7ee9cf722dbe6f4))
+* **review:** /review uses the checklist of oma-qa and says where its report is ([68d21ca](https://github.com/first-fluke/oh-my-agent/commit/68d21ca7233cc2f2a669e7214fed78d17514fe5c))
+
 ## [19.3.0](https://github.com/first-fluke/oh-my-agent/compare/web-v19.2.0...web-v19.3.0) (2026-12-24)
 
 
