@@ -129,4 +129,16 @@ describe("collectCodexReports", () => {
   it("says nothing on a computer that never ran Codex", () => {
     expect(collect()).toBeNull();
   });
+
+  it("reads the folder that CODEX_HOME names", () => {
+    const named = join(base, "named");
+    write(join(named, "config.toml"), "");
+
+    const hint = collectCodexReports(project, {
+      env: { CODEX_HOME: named },
+      home,
+    });
+
+    expect(hint?.message).toContain(".agents/results and .agents/state");
+  });
 });
