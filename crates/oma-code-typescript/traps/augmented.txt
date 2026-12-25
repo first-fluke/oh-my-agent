@@ -1,0 +1,132 @@
+=== .gitignore
+node_modules
+=== node_modules/kit/package.json
+{ "name": "kit", "version": "1.0.0", "types": "index.d.ts" }
+=== node_modules/kit/index.d.ts
+export = Kit;
+export as namespace Kit;
+declare namespace Kit {
+  interface Style { color?: string; }
+  namespace Tags { interface Names { a: string; } }
+}
+=== node_modules/parts/package.json
+{ "name": "parts", "version": "1.0.0", "types": "index.d.ts" }
+=== node_modules/parts/index.d.ts
+export interface Part { size: number; }
+export class Base { size: number; }
+=== node_modules/wrapper/package.json
+{ "name": "wrapper", "version": "1.0.0", "types": "index.d.ts" }
+=== node_modules/wrapper/index.d.ts
+export * from "parts";
+=== node_modules/chosen/package.json
+{ "name": "chosen", "version": "1.0.0", "types": "index.d.ts" }
+=== node_modules/chosen/index.d.ts
+export { Part } from "parts";
+=== node_modules/other/package.json
+{ "name": "other", "version": "1.0.0", "types": "index.d.ts" }
+=== node_modules/other/index.d.ts
+export interface Style { side: string; }
+export interface Part { side: string; }
+export interface Cart { side: string; }
+=== tsconfig.json
+{
+  "compilerOptions": {
+    "strict": true, "module": "esnext", "moduleResolution": "bundler", "target": "es2022",
+    "types": [], "allowJs": true, "checkJs": true, "noEmit": true
+  },
+  "include": ["src"]
+}
+=== src/kit.ts
+import "kit";
+declare module "kit" {
+  interface Style { extra?: string; } // is:Style
+  namespace Tags { interface Names { b: string; } } // is:Tags is:Names
+}
+=== src/parts.ts
+import "parts";
+declare module "parts" {
+  interface Part { extra?: string; } // is:Part
+  export const total: number; // is:total
+  export function run(): void; // is:run
+  export class Wide extends Base { width: number; } // is:Wide
+  export enum Side { left, right } // is:Side is:Side/left
+}
+=== src/by-object.ts
+import * as Kit from "kit";
+export const style: Kit.Style = { extra: "1" }; // use:Style
+export interface Wide extends Kit.Style { width: number; } // use:Style
+export class Wider implements Kit.Style { extra = "1"; } // use:Style
+export const names = (all: Kit.Tags.Names) => all.b; // use:Tags use:Names
+=== src/by-default.ts
+import Kit from "kit";
+export const style: Kit.Style = {}; // use:Style
+=== src/by-type.ts
+import type * as K from "kit";
+export const paint = (one: K.Style): K.Style => one; // use:Style
+=== src/by-import-type.ts
+export type Mine = import("kit").Style; // use:Style
+export type Names = import("kit").Tags.Names; // more:Tags use:Names
+=== src/by-global-name.ts
+export const style: Kit.Style = {}; // use:Style
+=== src/by-equals.ts
+import * as Kit from "kit";
+import Style = Kit.Style; export const style: Style = {}; // use:Style more:Style
+=== src/by-comment.js
+/** @type {import("kit").Style} */ // use:Style
+export const style = {};
+=== src/by-name.ts
+import { Part, Side, Wide, run, total } from "parts";
+export const part: Part = { size: total }; // use:Part use:total
+export let left: Side.left = Side.left; // use:Side use:Side/left
+export class Big extends Wide {} // use:Wide
+run(); // use:run
+=== src/by-parts.ts
+import * as parts from "parts";
+export type Total = typeof parts.total; // use:total
+export const sum = parts.total; // use:total
+export class Big extends parts.Wide {} // use:Wide
+export let left: parts.Side.left = parts.Side.left; // use:Side use:Side/left
+parts.run(); // use:run
+=== src/by-import.ts
+export type Total = typeof import("parts").total; // use:total
+export let left: import("parts").Side.left; // use:Side use:Side/left
+export async function late() {
+  const { total } = await import("parts"); // use:total
+  return total;
+}
+=== src/wrapped.ts
+import { Part } from "wrapper";
+export const part: Part = { size: 1 }; // use:Part
+=== src/wrapped-object.ts
+import * as wrapper from "wrapper";
+export const part: wrapper.Part = { size: wrapper.total }; // use:Part use:total
+=== src/chosen.ts
+import { Part } from "chosen";
+export const part: Part = { size: 1 }; // use:Part
+=== src/passed.ts
+export * from "wrapper";
+export * as Named from "kit";
+=== src/by-passed.ts
+import { Named, Part } from "./passed";
+export const part: Part = { size: 1 }; // use:Part
+export const style: Named.Style = {}; // use:Style
+=== src/by-passed-object.ts
+import * as passed from "./passed";
+export const part: passed.Part = { size: 1 }; // use:Part
+export const style: passed.Named.Style = {}; // use:Style
+export type Mine = import("./passed").Named.Style; // use:Style
+=== src/other.ts
+import * as others from "other";
+import { Part } from "other";
+export const style: others.Style = { side: "left" }; // other:Style
+export const part: Part = { side: "left" }; // other:Part
+export type Mine = import("other").Style; // other:Style
+=== src/cart.ts
+export interface Cart { total: number; } // is:Cart
+=== src/shop.ts
+import * as shop from "./cart";
+import * as others from "other";
+export const total = (one: shop.Cart) => one.total; // use:Cart
+export const side = (one: others.Cart) => one.side; // other:Cart
+export type Mine = import("other").Cart; // other:Cart
+export interface Deep extends others.Cart { deep: number; } // other:Cart

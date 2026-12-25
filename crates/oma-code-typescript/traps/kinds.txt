@@ -59,9 +59,9 @@ interface GlobalThing { inner: number }
 function globalRun() { return globalCounter; }
 === src/virtual.d.ts
 declare module 'virtual:thing' { export const token: string; export interface Shape { edge: number } }
-declare module '*.svg' { const url: string; export default url; }
+declare module '*.svg' { const url: string; export default url; } // refused:*.svg
 === src/declared.d.ts
-declare module 'virtual:lost' { export const lost: string }
+declare module 'virtual:lost' { export const lost: string } // refused:virtual:lost
 declare global { interface Window { app: import('./kinds').Machine } }
 export {};
 === src/parts.tsx

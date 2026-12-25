@@ -189,6 +189,13 @@ impl Symbol {
     pub fn is(&self, other: &Self) -> bool {
         self.id == other.id
     }
+
+    /// Does it only stand for a type that the compiler does not find? That is how it answers at `Cart` in
+    /// `let cart: Shop.Cart` and `class Order extends Shop.Cart` as long as nobody knows `Shop`.
+    pub fn is_made_up(&self) -> bool {
+        let stands_in = self.flags.has(symbols::TYPE_ALIAS) || self.name == "unknown";
+        stands_in && self.declarations.is_empty()
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Deserialize)]

@@ -19,7 +19,7 @@ use crate::own::Own;
 use crate::pinned::{Kind, Part, symbols, types};
 use crate::program::{Checker, File, Handle, NoAnswer, Reply, Symbol, Type};
 use crate::property::Bound;
-use crate::role::{Role, import_path, is_pattern, key};
+use crate::role::{Role, import_path, import_type, is_pattern, key};
 use crate::subject::Subject;
 use crate::tree::Node;
 
@@ -205,6 +205,7 @@ impl<'q> Judge<'q> {
     }
 
     fn decided(&self, file: &ProjectPath, end: u32, symbol: Option<&Symbol>) -> Reply<Verdict> {
+        let symbol = symbol.filter(|symbol| !symbol.is_made_up());
         if let Some(symbol) = symbol {
             if self.is_it(symbol) {
                 return Ok(self.unless_shared(symbol));
@@ -348,7 +349,7 @@ impl<'q> Judge<'q> {
             let undeclared = is_undeclared.then_some(place);
             return Ok(Verdict::undeclared(undeclared.into_iter().collect()));
         };
-        if self.subject.is_member && !self.for_everyone() && self.is_foreign(file, of)? {
+        if !self.for_everyone() && self.is_foreign(file, of)? {
             return Ok(Verdict::Other);
         }
         let message = "the type of what stands in front of the name is not known";
@@ -559,7 +560,8 @@ impl<'q> Judge<'q> {
         );
         let Some(symbol) = symbol else {
             let is_passed = [Kind::IMPORT_SPECIFIER, Kind::EXPORT_SPECIFIER];
-            let is_passed = is_passed.contains(&name.parent().kind());
+            let is_passed =
+                is_passed.contains(&name.parent().kind()) || import_type(name).is_some();
             let is_open = is_passed && self.comes_from_here(file, name) == Some(true);
             return Ok(if is_open { open } else { Verdict::Other });
         };
@@ -584,7 +586,11 @@ impl<'q> Judge<'q> {
         let file = file.path.as_ref()?;
         let path = import_path(name)?;
         let through = &self.names.through;
-        // `declare module "kit"` adds to what lies elsewhere.
+        // What somebody adds to a package, others can pass on, and packages are the last to be loaded.
+        if self.for_everyone() && graph.adds_elsewhere(through) {
+            return Some(true);
+        }
+        // `declare module "*.svg"` says what something elsewhere is.
         let is_here = || !own.is_elsewhere(&path, file) || graph.is_described(&path, file, through);
         Some(graph.means(&path, file, through) && is_here())
     }
@@ -592,20 +598,21 @@ impl<'q> Judge<'q> {
     /// Does `thing.a.b` come from a package, or from a global name that nobody here declares? Such a thing
     /// has no type of this repository, as nothing here that holds for everyone knows the symbol.
     fn is_foreign(&self, file: &File, thing: Node) -> Reply<bool> {
-        let through = [
-            Kind::PROPERTY_ACCESS_EXPRESSION,
-            Kind::PARENTHESIZED_EXPRESSION,
-            Kind::NON_NULL_EXPRESSION,
-        ];
         let mut first = thing;
-        while through.contains(&first.kind()) {
-            first = first.child(Part::Expression);
+        loop {
+            first = match first.kind() {
+                Kind::PROPERTY_ACCESS_EXPRESSION
+                | Kind::PARENTHESIZED_EXPRESSION
+                | Kind::NON_NULL_EXPRESSION => first.child(Part::Expression),
+                Kind::QUALIFIED_NAME => first.child(Part::Left),
+                Kind::IDENTIFIER => break,
+                _ => return Ok(false),
+            };
         }
-        if first.kind() != Kind::IDENTIFIER {
-            return Ok(false);
-        }
-        let Some(symbol) = self.checker.symbol_at(file, first.end() - 1)? else {
-            return Ok(true);
+        let symbol = self.checker.symbol_at(file, first.end() - 1)?;
+        let Some(symbol) = symbol.filter(|symbol| !symbol.is_made_up()) else {
+            // `import("kit").Shop.Cart`
+            return Ok(self.comes_from_here(file, first) != Some(true));
         };
         if !symbol.flags.has(symbols::ALIAS) {
             return Ok(false);

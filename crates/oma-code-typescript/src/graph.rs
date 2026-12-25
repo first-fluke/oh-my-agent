@@ -246,6 +246,8 @@ pub struct Graph<'q> {
     patterns: BTreeSet<(String, String)>,
     /// The keys that a file has by what it describes.
     described: HashMap<ProjectPath, Vec<String>>,
+    /// The files that say something about a package which is no part of the repository.
+    adding: BTreeSet<ProjectPath>,
     /// Which files import what a key stands for, see [`keys_of`].
     importers: HashMap<String, Importers>,
     /// The same for a file, once somebody has asked for it.
@@ -309,6 +311,7 @@ impl<'q> Graph<'q> {
             homes: own.homes().map(|at| at.as_str().to_lowercase()).collect(),
             patterns: BTreeSet::new(),
             described: HashMap::new(),
+            adding: BTreeSet::new(),
             importers: HashMap::new(),
             near: RefCell::default(),
             others: BTreeMap::new(),
@@ -346,6 +349,13 @@ impl<'q> Graph<'q> {
             if !seen.describes.is_empty() {
                 let keys = seen.describes.iter().flat_map(|name| graph.keys(name));
                 graph.described.insert(path.clone(), keys.collect());
+                let is_package = |module: &Written| match module {
+                    Written::Other(name) => own.is_elsewhere(name, &path),
+                    _ => false,
+                };
+                if seen.describes.iter().any(is_package) {
+                    graph.adding.insert(path.clone());
+                }
             }
             let mut imports = Vec::new();
             for spec in runtimes.iter().filter(|_| can_have_tags(&path)) {
@@ -586,6 +596,11 @@ impl<'q> Graph<'q> {
         let described = modules.files.iter();
         let described = described.filter_map(|file| self.described.get(file));
         described.flatten().any(|key| keys.contains(key))
+    }
+
+    /// Does one of these modules add something to a package that is no part of the repository?
+    pub fn adds_elsewhere(&self, modules: &Modules) -> bool {
+        !modules.files.is_disjoint(&self.adding)
     }
 
     /// These files, and all that can have one of them somewhere in their chain of imports.

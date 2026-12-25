@@ -6,7 +6,7 @@
 //! engine finds: it knows the source of a package that is not built, follows the `exports` of old modules like
 //! an `export`, knows that `cart["total"]` gets at a private member from everywhere, and looks into files that
 //! no project has, like tests. `open:Cart/total` stands behind a line that nobody can decide: an answer has to
-//! name it.
+//! name it. `refused:*.svg` is a declaration that nobody can ask for.
 //!
 //! The judge is the complete compiler, see [`Complete`]. It must agree with the marks, and the engine must
 //! agree with it: nothing else, and nothing less without saying so.
@@ -17,8 +17,8 @@ use std::path::Path;
 
 use oma_code_core::testing::Project;
 use oma_code_core::{
-    Context, Engine, Language, Open, Place, Position, ProjectPath, Refusal, Symbol, SymbolKind,
-    Word,
+    Context, Engine, Language, Open, Place, Position, ProjectPath, Reason, Refusal, Symbol,
+    SymbolKind, Word,
 };
 
 use crate::complete::{Complete, Uses};
@@ -80,7 +80,7 @@ pub fn write(text: &str) -> (Project, BTreeMap<String, Marks>) {
                         let path = path.clone();
                         marks.entry(key.to_owned()).or_default().is = Some(Place { path, at });
                     }
-                    "use" | "other" | "open" | "more" => {
+                    "use" | "other" | "open" | "more" | "refused" => {
                         let marks = marks.entry(key.to_owned()).or_default();
                         let lines = marks.lines.entry(word.to_owned()).or_default();
                         lines.insert((path.clone(), number));
@@ -149,7 +149,14 @@ fn compare(project: &Project, symbol: &Symbol, marks: &Marks, truth: &Uses) -> S
     let context = project.context();
     let (have, open) = match ask(&context, symbol) {
         Ok(answer) => answer,
-        Err(refusal) => return format!("{key}: {refusal:?}\n"),
+        Err(refusal) => {
+            let line = (symbol.place.path.clone(), symbol.place.at.line());
+            let is_expected = marks.has("refused", &line) && refusal.reason == Reason::Unsupported;
+            return match is_expected {
+                true => String::new(),
+                false => format!("{key}: {refusal:?}\n"),
+            };
+        }
     };
 
     let mut out = String::new();
@@ -359,6 +366,14 @@ fn references_behind_a_package() {
 fn references_to_what_holds_for_everyone() {
     check(include_str!("../traps/everyone.txt"), false);
     each_alone(include_str!("../traps/everyone.txt"));
+}
+
+/// What a file adds to a package can come in by every import that leads out of the repository.
+#[test]
+fn references_to_what_is_added_to_a_package() {
+    check(include_str!("../traps/augmented.txt"), false);
+    each_alone(include_str!("../traps/augmented.txt"));
+    check(include_str!("../traps/not-installed.txt"), false);
 }
 
 /// Of two types that are alike the compiler keeps the one from the file that it has read first.

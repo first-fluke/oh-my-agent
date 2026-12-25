@@ -28,6 +28,7 @@ impl Kind {
     pub const EQUALS_EQUALS_EQUALS_TOKEN: Kind = Kind(36);
     pub const EXCLAMATION_EQUALS_TOKEN: Kind = Kind(35);
     pub const EXCLAMATION_EQUALS_EQUALS_TOKEN: Kind = Kind(37);
+    pub const DECLARE_KEYWORD: Kind = Kind(137);
     pub const DEFAULT_KEYWORD: Kind = Kind(89);
     pub const EXPORT_KEYWORD: Kind = Kind(94);
     pub const PRIVATE_KEYWORD: Kind = Kind(122);
@@ -192,6 +193,7 @@ pub mod objects {
 pub mod symbols {
     use super::Flags;
 
+    pub const TYPE_ALIAS: Flags = Flags(1 << 19);
     pub const ALIAS: Flags = Flags(1 << 21);
     pub const OPTIONAL: Flags = Flags(1 << 24);
 }

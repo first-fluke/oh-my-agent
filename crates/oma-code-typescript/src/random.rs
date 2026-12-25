@@ -5,7 +5,7 @@ use std::fmt::Write;
 use std::path::Path;
 
 use oma_code_core::testing::Project;
-use oma_code_core::{Language, Place, Root};
+use oma_code_core::{Language, Place, Reason, Root};
 
 use crate::complete::Complete;
 use crate::config::Configs;
@@ -100,6 +100,8 @@ fn references_to_random_declarations() {
         let name = format!("{} at {}", symbol.name, symbol.place);
         let (have, open) = match answer {
             Ok(answer) => answer,
+            // Nobody can ask for `[names.total]` or `declare module "*.svg"`.
+            Err(refusal) if refusal.reason == Reason::Unsupported => continue,
             Err(refusal) => {
                 writeln!(wrong, "{name}: {}", refusal.message).unwrap();
                 continue;
