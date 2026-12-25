@@ -5,7 +5,7 @@
 //! those imports, at whatever depth. So the texts are followed from file to file, as the compiler does it. What
 //! lies deep in packages is much more than the rest, and hardly ever says something that is missing elsewhere.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::path::Path;
 use std::rc::Rc;
 
@@ -33,6 +33,8 @@ pub struct Reach<'q> {
     edge: Vec<(String, Part)>,
     /// Those that declare something for everyone.
     speaking: Vec<String>,
+    /// Files that add something to a module, each with the import path of that.
+    adding: Vec<(String, String)>,
 }
 
 impl<'q> Reach<'q> {
@@ -57,6 +59,7 @@ impl<'q> Reach<'q> {
             places: HashMap::new(),
             edge: Vec::new(),
             speaking: Vec::new(),
+            adding: Vec::new(),
         };
         for file in &files {
             reach.is_new(file);
@@ -79,6 +82,38 @@ impl<'q> Reach<'q> {
     /// The files that declare something for everyone, as far as somebody has looked.
     pub fn speaking(&self) -> &[String] {
         &self.speaking
+    }
+
+    /// Remembers to which modules a file adds something.
+    pub fn remember(&mut self, file: &str, part: &Part) {
+        let paths = part.adds_to.iter();
+        self.adding
+            .extend(paths.map(|path| (file.to_owned(), path.clone())));
+    }
+
+    /// The modules to which these files add something, as far as the project has them. The compiler loads a module only
+    /// for somebody who imports it. Without it, it says that nobody can find the module, and what is added is lost.
+    ///
+    /// # Errors
+    /// The question is over.
+    pub fn added_to(&mut self) -> Result<Vec<String>, Refusal> {
+        let files = self.adding.iter().filter_map(|(file, path)| {
+            let found = self.means(folder(file)?, path);
+            // A package can also name itself.
+            found.or_else(|| self.ways.module(file, path))
+        });
+        let mut files: BTreeSet<_> = files.collect();
+        if files.iter().any(|file| !self.has(file)) {
+            // Perhaps a package deep below another one imports it.
+            self.finish()?;
+        }
+        files.retain(|file| self.has(file));
+        Ok(files.into_iter().collect())
+    }
+
+    /// Is the project known to have this file?
+    fn has(&self, file: &str) -> bool {
+        self.known.contains(bare(file))
     }
 
     /// Follows the packages to their ends.
@@ -121,6 +156,7 @@ impl<'q> Reach<'q> {
             Ok(part) => {
                 if part.for_everyone {
                     self.speaking.push(file.clone());
+                    self.remember(file, &part);
                 }
                 take(self, file, part);
             }
@@ -141,17 +177,23 @@ impl<'q> Reach<'q> {
     /// The file that an import path means in a folder, when nobody has seen it yet. It has to be one that the
     /// compiler finds by itself.
     fn lead(&mut self, home: &str, path: &str) -> Option<String> {
-        let file = if path.starts_with(['.', '/']) {
-            let path = join(home, path);
-            if self.known.contains(bare(&path)) {
-                return None;
-            }
-            self.ways.source(&path)
+        let is_seen = if path.starts_with(['.', '/']) {
+            self.has(&join(home, path))
         } else {
             let place = self.place(home);
-            if !self.asked.insert((place, path.to_owned(), false)) {
-                return None;
-            }
+            !self.asked.insert((place, path.to_owned(), false))
+        };
+        if is_seen {
+            return None;
+        }
+        self.means(home, path).filter(|file| self.is_new(file))
+    }
+
+    /// The file that an import path means in a folder.
+    fn means(&self, home: &str, path: &str) -> Option<String> {
+        let file = if path.starts_with(['.', '/']) {
+            self.ways.source(&join(home, path))
+        } else {
             let config = self.config.as_deref();
             let conditions = config.and_then(|config| config.options().get("customConditions"));
             let conditions = conditions
@@ -161,7 +203,7 @@ impl<'q> Reach<'q> {
             by_config.or_else(|| self.ways.types(home, path, Some(conditions)))
         };
         // JSON says nothing to anybody who does not import it.
-        file.filter(|file| !file.ends_with(".json") && self.is_new(file))
+        file.filter(|file| !file.ends_with(".json"))
     }
 
     /// The same for `/// <reference types="node" />`.

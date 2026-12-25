@@ -6,9 +6,13 @@ use crate::disk::Disk;
 use crate::names::Texts;
 use crate::own::Own;
 
-/// The files that speak for everyone when a project has these files, and maybe a `tsconfig.json`: at first,
-/// and after all packages were followed to their ends.
-fn speaking(project: &Project, files: &[&str]) -> (Vec<String>, Vec<String>) {
+/// Looks at what a project with these files brings, and maybe with a `tsconfig.json`. `look` also gets what makes
+/// paths of the repository from absolute ones.
+fn reached<T>(
+    project: &Project,
+    files: &[&str],
+    look: impl FnOnce(&mut Reach, &dyn Fn(&[String]) -> Vec<String>) -> T,
+) -> T {
     let context = project.context();
     let disk = Disk::new(&context);
     let own = Own::new(&disk);
@@ -20,17 +24,23 @@ fn speaking(project: &Project, files: &[&str]) -> (Vec<String>, Vec<String>) {
     let config = format!("{root}tsconfig.json");
     let config = disk.is_file(&config).then(|| configs.read(&config));
     let mut reach = Reach::new(&context, &disk, &ways, config, files).unwrap();
-    let shown = |files: &[String]| {
+    look(&mut reach, &|files| {
         let files = files
             .iter()
             .map(|file| file.strip_prefix(&root).unwrap().to_owned());
-        files.collect::<Vec<_>>()
-    };
-    let first = shown(reach.speaking());
-    reach.finish().unwrap();
-    let all = shown(reach.speaking());
-    assert!(all.starts_with(&first));
-    (first.clone(), all[first.len()..].to_vec())
+        files.collect()
+    })
+}
+
+/// The files that speak for everyone: at first, and after all packages were followed to their ends.
+fn speaking(project: &Project, files: &[&str]) -> (Vec<String>, Vec<String>) {
+    reached(project, files, |reach, shown| {
+        let first = shown(reach.speaking());
+        reach.finish().unwrap();
+        let all = shown(reach.speaking());
+        assert!(all.starts_with(&first));
+        (first.clone(), all[first.len()..].to_vec())
+    })
 }
 
 #[test]
@@ -112,6 +122,39 @@ fn files_of_packages() {
     );
     let [index, buffer] = ["index", "buffer"].map(|name| format!("{node}/{name}.d.ts"));
     assert_eq!(more, [inner, far, &index, &buffer]);
+}
+
+/// Only those count that the project has. Nobody follows the packages to their ends as long as that is clear.
+#[test]
+fn modules_to_which_files_add_something() {
+    for (path, expected, is_far) in [
+        ("..", "src/index.ts", false),
+        ("../index", "src/index.ts", false),
+        ("kit", "node_modules/kit/index.d.ts", false),
+        ("gone", "", false),
+        ("core", "node_modules/core/index.d.ts", true),
+        ("alone", "", true),
+        ("../../apart", "", true),
+    ] {
+        let adding = format!("export {{}};\ndeclare module '{path}' {{}}\n");
+        let project = Project::new(&[
+            ("src/deep/a.ts", &adding),
+            ("src/index.ts", "import 'kit';\n"),
+            ("apart.ts", "export {};\n"),
+            ("node_modules/kit/index.d.ts", "export * from 'core';\n"),
+            ("node_modules/core/index.d.ts", "export {};\n"),
+            ("node_modules/alone/index.d.ts", "export {};\n"),
+        ]);
+        let files = ["src/index.ts", "src/deep/a.ts"];
+        let found = reached(&project, &files, |reach, shown| {
+            (shown(&reach.added_to().unwrap()), reach.edge.is_empty())
+        });
+        assert_eq!(
+            (found.0.concat().as_str(), found.1),
+            (expected, is_far),
+            "{path}"
+        );
+    }
 }
 
 /// Two versions of the same types in one program would contradict each other.
