@@ -171,6 +171,57 @@ it("covers every installable OMA vendor", () => {
   expect(covered.sort()).toEqual([...ALL_CLI_VENDORS].sort());
 });
 
+// Two hosts can read one file: Claude Code and Command Code by layout, the
+// others when their folder variables name the same folder.
+it("gives a shared file one target, seeded by whichever host seeds it", () => {
+  const folder = join(temp, "one-folder");
+  const template = join(root, ".agents", "mcp.json");
+  const pairs: [string, string, string, string][] = [
+    ["claude", "commandcode", "", ""],
+    ["codex", "grok", "CODEX_HOME", "GROK_HOME"],
+    ["kimi", "pi", "KIMI_CODE_HOME", "PI_CODING_AGENT_DIR"],
+    ["qoder", "qwen", "QODER_CONFIG_DIR", "QWEN_HOME"],
+  ];
+  const found: unknown[] = [];
+  const wanted: unknown[] = [];
+  for (const [a, b, variableA, variableB] of pairs) {
+    for (const variable of [variableA, variableB])
+      if (variable) vi.stubEnv(variable, folder);
+    const options = { global: variableA !== "", home };
+    const orders: [string, string][] = [
+      [a, b],
+      [b, a],
+    ];
+    for (const [one, other] of orders) {
+      const first = browserMcpTargets(root, [one], options);
+      const second = browserMcpTargets(root, [other], options);
+      const kept = first.find(
+        ({ path }) =>
+          path !== template && second.some((target) => target.path === path),
+      );
+      if (!kept) throw new Error(`${one} and ${other} share no file`);
+      const hosts = `${one} + ${other}`;
+      found.push({
+        hosts,
+        targets: browserMcpTargets(root, [one, other], options).filter(
+          ({ path }) => path === kept.path,
+        ),
+      });
+      wanted.push({
+        hosts,
+        targets: [
+          {
+            ...kept,
+            seed:
+              kept.seed ?? second.find(({ path }) => path === kept.path)?.seed,
+          },
+        ],
+      });
+    }
+  }
+  expect(found).toEqual(wanted);
+});
+
 it("projects no vendor MCP file for a vendor without a target", () => {
   const changes = syncBrowserMcp(root, ["aside"], noBrowserMcpVendors);
   // Only the shared OMA target exists; minimax contributes none.

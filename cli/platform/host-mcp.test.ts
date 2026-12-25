@@ -126,6 +126,20 @@ describe("servers copied from .agents/mcp.json", () => {
     expect(servers(target)).not.toHaveProperty("serena");
   });
 
+  // Claude Code and Command Code read one file.
+  it.each([
+    ["claude", "commandcode"],
+    ["commandcode", "claude"],
+  ])("reach %s and %s together", (first, second) => {
+    template(shipped);
+
+    seedHostMcp(root, [first, second], { home });
+
+    expect(servers(targetOf("claude"))).toMatchObject({
+      remote: shipped.remote,
+    });
+  });
+
   it("also go into the file agy reads before agy has made its folder", () => {
     template(shipped);
 
