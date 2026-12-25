@@ -27,11 +27,6 @@ const mockFsFunctions = vi.hoisted(() => ({
   closeSync: vi.fn(),
 }));
 
-const mockMemoryFunctions = vi.hoisted(() => ({
-  getSessionMeta: vi.fn(),
-  formatSessionId: vi.fn(),
-}));
-
 vi.mock("node:fs", async () => ({
   default: mockFsFunctions,
   ...mockFsFunctions,
@@ -42,7 +37,6 @@ vi.mock("node:child_process", () => ({
   execSync: vi.fn(),
 }));
 
-vi.mock("../../lib/memory.js", () => mockMemoryFunctions);
 vi.mock("../../io/runtime-dispatch/config-loader.js", () => ({
   loadUserConfig: vi.fn(() => ({})),
 }));
@@ -55,10 +49,6 @@ describe("agent/review.ts", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(loadUserConfig).mockReturnValue({});
-    mockMemoryFunctions.getSessionMeta.mockReturnValue({});
-    mockMemoryFunctions.formatSessionId.mockReturnValue(
-      "session-20260327-120000",
-    );
   });
 
   afterEach(() => {
@@ -85,6 +75,29 @@ describe("agent/review.ts", () => {
         cwd: expect.stringMatching(/[\\/]tmp(?:[\\/]|$)/),
       }),
     );
+  });
+
+  it("runs in a session of its own without --session", async () => {
+    // `oma memory init` writes this file, and nothing updates it afterwards.
+    mockFsFunctions.existsSync.mockImplementation((file: string) =>
+      String(file).endsWith("orchestrator-session.md"),
+    );
+    mockFsFunctions.readFileSync.mockReturnValue(
+      "## ID: session-20260101-000000\n## Status: idle\n",
+    );
+    mockFsFunctions.openSync.mockReturnValue(123);
+    vi.mocked(child_process.spawn).mockReturnValue({
+      pid: 44452,
+      on: vi.fn(),
+    } as unknown as child_process.ChildProcess);
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+
+    await reviewAgent({ model: "codex", workspace: "/tmp" });
+
+    const lines = log.mock.calls.flat().map(String);
+    const session = lines.find((line) => line.includes("Session:"));
+    expect(session).toMatch(/Session: \d{8}-\d{6}/);
+    expect(session).not.toContain("20260101-000000");
   });
 
   it("spawns codex review without --uncommitted when disabled", async () => {

@@ -43,9 +43,10 @@ const RUN_ARTIFACT_AGED = [
   /^progress-.*\.md$/,
   /^result-.*\.md$/,
   /^orchestrator-session.*\.md$/,
-  // The run id is required: a person may have written session-work-notes.md.
+  // The run id is required: a person may have written session-work-notes.md
+  // or lessons-learned.md.
   new RegExp(
-    `^(?:session-(?:work|ultrawork|oma-mode|summary-[\\w.-]+)|task-board)-${RUN_ID}\\.md$`,
+    `^(?:session-(?:work|ultrawork|oma-mode|projected|summary-[\\w.-]+)|task-board|lessons|experiment-ledger)-${RUN_ID}\\.md$`,
   ),
 ];
 

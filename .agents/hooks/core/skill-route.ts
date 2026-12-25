@@ -19,9 +19,10 @@
  * `skills/<name>/SKILL.md`. Only skills present in `.agents/skills/` count.
  *
  * Events go to the L1 session that owns this work: the active main workflow
- * session when it belongs to this vendor session or has recent non-boundary
- * activity, otherwise a per-vendor-session `skill-routing` session (category
- * `routing`). Prompt text is never recorded — only matched trigger keywords.
+ * session when it belongs to this vendor session, otherwise a
+ * per-vendor-session `skill-routing` session (category `routing`). An agent that
+ * OMA started works for the main session. Prompt text is never recorded — only
+ * matched trigger keywords.
  *
  * Never blocks and never injects context; every failure is swallowed.
  */
@@ -127,10 +128,10 @@ function isEnded(events: OmaEvent[]): boolean {
 /**
  * Whether a main workflow session should receive routing events.
  *
- * state-boundary appends a `boundary` event to the active main session on
- * every vendor session start, which keeps an abandoned session looking fresh.
- * So freshness is judged on non-boundary events only, and a session created
- * by this very vendor session is always ours.
+ * A session belongs to the vendor session that created it, however active it
+ * is. Without a known creator its recent activity decides, and `boundary`
+ * events do not count: state-boundary appends one to the active main session on
+ * every vendor session start, also to an abandoned one.
  */
 export function isMainSessionForRouting(
   events: OmaEvent[],
@@ -139,8 +140,10 @@ export function isMainSessionForRouting(
 ): boolean {
   if (events.length === 0 || isEnded(events)) return false;
   if (vendorSid && vendorSid !== "unknown") {
-    const created = events.find((event) => event.kind === "session.created");
-    if (created?.vendorSid === vendorSid) return true;
+    const owner = events.find(
+      (event) => event.kind === "session.created",
+    )?.vendorSid;
+    if (owner && owner !== "unknown") return owner === vendorSid;
   }
   for (let i = events.length - 1; i >= 0; i--) {
     const event = events[i];
@@ -238,9 +241,11 @@ export async function resolveRouteSid(
   const index = readIndex(projectDir);
 
   const main = index.active.main;
+  // An agent that OMA started has a chat id of its own but no work of its own.
+  const chat = process.env.OMA_EXECUTION_STATE ? undefined : vendorSid;
   if (
     main &&
-    isMainSessionForRouting(readEvents(projectDir, main), vendorSid, now)
+    isMainSessionForRouting(readEvents(projectDir, main), chat, now)
   ) {
     return main;
   }

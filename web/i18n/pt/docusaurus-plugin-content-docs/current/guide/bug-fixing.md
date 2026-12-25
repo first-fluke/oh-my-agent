@@ -193,7 +193,7 @@ Métodos de criação específicos do vendor:
 |:-------|:------------|
 | Claude Code | Ferramenta Agent com `.claude/agents/debug-investigator.md` |
 | Codex CLI | Solicitação de subagente mediada pelo modelo, resultados como JSON |
-| Antigravity / Fallback | `oma agent spawn debug "scan prompt" {session_id} -w {workspace}` |
+| Antigravity / Fallback | `oma agent spawn debug "scan prompt" {sessionId} -w {workspace}` |
 
 Todas as localizações vulneráveis similares são relatadas. Instâncias confirmadas são corrigidas na mesma sessão.
 

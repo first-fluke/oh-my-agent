@@ -193,7 +193,7 @@ Vendorspecifieke spawnmethoden:
 |:-------|:-------------|
 | Claude Code | Agenttool met `.claude/agents/debug-investigator.md` |
 | Codex CLI | Modelgestuurd subagentverzoek, resultaten als JSON |
-| Antigravity / fallback | `oma agent spawn debug "scan prompt" {session_id} -w {workspace}` |
+| Antigravity / fallback | `oma agent spawn debug "scan prompt" {sessionId} -w {workspace}` |
 
 Alle kwetsbare locaties die overeenkomen worden gerapporteerd. Bevestigde gevallen worden in dezelfde sessie opgelost.
 

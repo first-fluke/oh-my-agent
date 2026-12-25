@@ -193,7 +193,7 @@ Phương thức spawn theo vendor:
 |:-------|:------------|
 | Claude Code | Agent tool với `.claude/agents/debug-investigator.md` |
 | Codex CLI | Yêu cầu subagent do model điều phối, kết quả JSON |
-| Antigravity / Fallback | `oma agent spawn debug "scan prompt" {session_id} -w {workspace}` |
+| Antigravity / Fallback | `oma agent spawn debug "scan prompt" {sessionId} -w {workspace}` |
 
 Mọi vị trí có nguy cơ tương tự đều được báo cáo. Các instance đã xác nhận được sửa trong cùng session.
 

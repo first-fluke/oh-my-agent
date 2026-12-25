@@ -3,7 +3,7 @@ import { homedir } from "node:os";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import { AGENTS_RESULTS_DIR, AGENTS_STATE_DIR } from "../../constants/paths.js";
 import { splitArgs } from "../../platform/agent-config.js";
-import { resolveProjectRoot } from "../../utils/fs-utils.js";
+import { isLink, resolveProjectRoot } from "../../utils/fs-utils.js";
 import { profileStateHome } from "../../utils/oma-home.js";
 
 /**
@@ -204,6 +204,15 @@ function selectsDefaultPolicy(configured: string | undefined): boolean {
   );
 }
 
+/** Codex protects the folder behind a linked `.agents`; no option opens it. */
+function warnAboutLinkedAgents(workspace: string): void {
+  const agentsDir = join(resolveProjectRoot(resolve(workspace)), ".agents");
+  if (!isLink(agentsDir)) return;
+  console.warn(
+    `[agent-spawn] ${agentsDir} is a link. In its sandbox Codex cannot write there, so this agent cannot hand in its report and its run ends as "partial". Use a real folder instead of the link, or start the agent with another vendor.`,
+  );
+}
+
 /**
  * Codex permission argv for a write-capable spawn. The default keeps Codex's
  * workspace-write sandbox, enables network for installs and searches, and
@@ -221,6 +230,7 @@ export function resolveCodexAutoApproveArgs(
   }
   if (override === "danger-full-access") return [CODEX_FULL_ACCESS_FLAG];
   if (override === "read-only") return ["--sandbox", "read-only"];
+  if (context.workspace) warnAboutLinkedAgents(context.workspace);
   return [
     "--sandbox",
     "workspace-write",

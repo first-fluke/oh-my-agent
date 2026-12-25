@@ -706,7 +706,7 @@ oma agent review [--vendor <vendor>] [-p <prompt>] [-w <path>] [--no-uncommitted
 | `--no-uncommitted` | Пропускает ревью незакоммиченных изменений. Если флаг задан, проверяются только изменения, закоммиченные в рамках сессии. |
 
 **Что делает команда:**
-- Автоматически определяет ID текущей сессии по окружению или недавней активности git.
+- Выполняется в новой сессии или в той, что указана через `--session-id`.
 - Для `codex`: использует нативную подкоманду `codex review`.
 - Для `claude`, `qwen`: формирует запрос на ревью на основе промпта и вызывает CLI с этим промптом.
 - По умолчанию проверяет незакоммиченные изменения в рабочем каталоге.
@@ -1410,7 +1410,7 @@ oma vault store openai --value sk-test-...
 
 # Use in a shell pipeline
 export ANTHROPIC_API_KEY=$(oma vault get anthropic)
-oma agent spawn backend "Refactor /api/auth" session-20260517-150000
+oma agent spawn backend "Refactor /api/auth" 20260517-150000
 
 # List entries (names only)
 oma vault list

@@ -51,10 +51,10 @@ Run the command of the mode. `i18n` and `lint` only report: the CLI never edits 
 
 **verify.** Group the broken references: CRITICAL for `file` refs in entry documents (CLAUDE.md, top-level READMEs, install docs), HIGH for `script` refs under `docs/`, MEDIUM for `file` refs deeper in the docs, LOW for URL drift (`docs/generated/url-drift.json`). Suggest a concrete fix for each, files central to the project first. Write any summary from the JSON, never from earlier prose.
 
-**sync.** For each candidate document, read it and the `git diff` of its `changedFiles`, and draft the smallest unified diff that corrects what the change made wrong. Apply patches inside the authorized scope; for an open choice, ask `[y] apply  [n] skip  [d] show diff  [s] show full proposal`. Before applying or skipping each patch, record the actual action and its authorization, bound to the document and the patch revision:
+**sync.** For each candidate document, read it and the `git diff` of its `changedFiles`, and draft the smallest unified diff that corrects what the change made wrong. Apply patches inside the authorized scope; for an open choice, ask `[y] apply  [n] skip  [d] show diff  [s] show full proposal`. Settle every patch first. Then record one decision for the whole run, before you apply anything:
 
 ```bash
-oma state emit "decision.made" '{"subject":"docs.sync-patch-approval","instanceId":"<doc path>@<patch revision>","decision":"<apply|skip>: <doc path>; <specific correction or skip reason>","rationale":"<existing scoped edit authorization or actual unresolved patch choice>","evidence":["<patch proposal/diff artifact path>"]}' --session-id {sessionId}
+oma state emit "decision.made" '{"subject":"docs.sync-patch-approval","instanceId":"<range or staged>@<HEAD commit>","decision":"Apply: <doc paths>. Skip: <doc paths>.","rationale":"<who authorized the edits; the reason for each skipped patch>"}' --session-id {sessionId}
 ```
 
 Apply with `git apply` or by writing the document. After the batch, run `oma docs verify --json > /dev/null` once, which writes the reference index again.

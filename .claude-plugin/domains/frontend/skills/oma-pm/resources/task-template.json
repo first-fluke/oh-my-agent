@@ -23,7 +23,7 @@
     {
       "id": "task-1",
       "goal_id": "task-1",
-      "agent": "backend|frontend|mobile|db|qa|debug|pm|architecture|refactor|tf-infra|docs",
+      "agent": "backend|frontend|mobile|db|qa|debug|pm|architecture|refactor|tf-infra|docs|design|explore|engineer",
       "title": "",
       "description": "",
       "priority": 1,

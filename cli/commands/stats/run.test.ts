@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { listAllSessionUsage } from "../../io/session-cost.js";
+import { emitEvent } from "../../state/events.js";
 import { aggregateCost, stats } from "./run.js";
 
 vi.mock("../../io/session-cost.js", async (original) => ({
@@ -115,6 +116,41 @@ describe("metrics of repeated runs", () => {
     });
     commit(11);
     expect((await run()).linesAdded).toBe(11);
+  });
+
+  it("counts each workflow session once, when it has ended", async () => {
+    const at = (minutes: number) =>
+      new Date(Date.now() + minutes * 60_000).toISOString();
+    const session = (sid: string, category: string, start: string) =>
+      emitEvent(root, sid, {
+        kind: "session.created",
+        ts: start,
+        payload: { workflow: category, category },
+      });
+    const end = (sid: string, ts: string) =>
+      emitEvent(root, sid, {
+        kind: "session.ended",
+        ts,
+        payload: { status: "completed" },
+      });
+    session("done", "main", at(-20));
+    end("done", at(-10));
+    session("open", "main", at(-5));
+    session("hints", "routing", at(-20));
+    end("hints", at(-10));
+    // Written by `oma memory init` and never updated.
+    const store = join(root, ".agents", "state", "memories");
+    mkdirSync(store, { recursive: true });
+    writeFileSync(
+      join(store, "orchestrator-session.md"),
+      "## ID: session-20260101-000000\n## Status: idle\n",
+    );
+
+    const first = { sessions: 1, totalSessionTime: 600, lastSessionId: "done" };
+    expect(await run()).toMatchObject(first);
+    expect(await run()).toMatchObject(first);
+    end("open", at(1));
+    expect(await run()).toMatchObject({ sessions: 2, lastSessionId: "open" });
   });
 
   it("does not add the recent commits again to metrics of an older version", async () => {

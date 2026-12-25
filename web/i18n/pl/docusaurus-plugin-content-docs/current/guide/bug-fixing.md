@@ -193,7 +193,7 @@ Metody uruchamiania zależne od dostawcy:
 |:-------|:------------|
 | Claude Code | Narzędzie agenta z `.claude/agents/debug-investigator.md` |
 | Codex CLI | Prośba o subagenta pośredniczona przez model, wyniki jako JSON |
-| Antigravity / fallback | `oma agent spawn debug "scan prompt" {session_id} -w {workspace}` |
+| Antigravity / fallback | `oma agent spawn debug "scan prompt" {sessionId} -w {workspace}` |
 
 Raportowane są wszystkie podatne lokalizacje podobnych wzorców. Potwierdzone przypadki naprawia się w tej samej sesji.
 

@@ -706,7 +706,7 @@ oma agent review [--vendor <vendor>] [-p <prompt>] [-w <path>] [--no-uncommitted
 | `--no-uncommitted` | Bỏ qua việc review các thay đổi chưa commit. Khi được đặt, chỉ các thay đổi đã commit trong session được review. |
 
 **Hoạt động:**
-- Tự động phát hiện session ID hiện tại từ môi trường hoặc hoạt động git gần đây.
+- Chạy trong một session mới, hoặc trong session được chỉ định bằng `--session-id`.
 - Với `codex`: dùng lệnh con native `codex review`.
 - Với `claude`, `qwen`: tạo một yêu cầu review dựa trên prompt và gọi CLI với prompt review đó.
 - Theo mặc định, review các thay đổi chưa commit trong thư mục làm việc.
@@ -1410,7 +1410,7 @@ oma vault store openai --value sk-test-...
 
 # Use in a shell pipeline
 export ANTHROPIC_API_KEY=$(oma vault get anthropic)
-oma agent spawn backend "Refactor /api/auth" session-20260517-150000
+oma agent spawn backend "Refactor /api/auth" 20260517-150000
 
 # List entries (names only)
 oma vault list

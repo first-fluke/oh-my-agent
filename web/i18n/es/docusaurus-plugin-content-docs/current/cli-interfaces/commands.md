@@ -706,7 +706,7 @@ oma agent review [--vendor <vendor>] [-p <prompt>] [-w <path>] [--no-uncommitted
 | `--no-uncommitted` | Omite la revisión de cambios sin commit. Al indicarlo, solo se revisan los cambios confirmados de la sesión. |
 
 **Qué hace:**
-- Detecta automáticamente el ID de la sesión actual a partir del entorno o de la actividad reciente de git.
+- Se ejecuta en una sesión nueva o en la que se indique con `--session-id`.
 - Para `codex`: usa el subcomando nativo `codex review`.
 - Para `claude`, `qwen`: construye una solicitud de revisión basada en un prompt e invoca el CLI con el prompt de revisión.
 - De forma predeterminada, revisa los cambios sin commit del directorio de trabajo.
@@ -1410,7 +1410,7 @@ oma vault store openai --value sk-test-...
 
 # Use in a shell pipeline
 export ANTHROPIC_API_KEY=$(oma vault get anthropic)
-oma agent spawn backend "Refactor /api/auth" session-20260517-150000
+oma agent spawn backend "Refactor /api/auth" 20260517-150000
 
 # List entries (names only)
 oma vault list

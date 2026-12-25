@@ -1,6 +1,5 @@
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { formatSessionId, getSessionMeta } from "../../io/memory.js";
 import {
   type ExecutionOptions,
   SessionExecution,
@@ -33,15 +32,6 @@ export function isProcessRunning(pid: number): boolean {
   } catch {
     return false;
   }
-}
-
-export function resolveSessionId(): string {
-  const meta = getSessionMeta(process.cwd());
-  if (meta.id && meta.status !== "completed" && meta.status !== "failed") {
-    return meta.id;
-  }
-
-  return formatSessionId(new Date());
 }
 
 export function buildTempFile(
