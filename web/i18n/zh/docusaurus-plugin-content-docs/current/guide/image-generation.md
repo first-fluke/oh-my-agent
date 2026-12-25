@@ -253,7 +253,7 @@ oma image edit banner.png "change 40% to 60%" --vendor antigravity
     └── manifest.json
 ```
 
-`manifest.json` 记录供应商、模型、提示（或其 SHA-256）、尺寸、质量和成本，因此可以审计并重复请求。它无法让实时供应商输出完全相同的像素。
+`manifest.json` 记录供应商、模型、提示（或其 SHA-256）、尺寸、质量和成本，因此可以审计并重复请求。它无法让实时供应商输出完全相同的像素。运行绝不会替换已有清单：在已经有 `manifest.json` 的文件夹（例如 Web 应用的 `public/`）中，它会写入 `manifest-2.json`、`manifest-3.json`，依此类推，并打印路径。
 
 ---
 
@@ -262,7 +262,7 @@ oma image edit banner.png "change 40% to 60%" --vendor antigravity
 1. **成本护栏**：估算至少为 `$0.20` 的运行会请求确认；没有交互式终端时，运行以退出码 1 结束，并在消息中提示 `--yes`。使用 `-y` 或 `OMA_IMAGE_YES=1` 绕过。使用 `auto` 时按最贵的可用供应商估算，因为最终可能由其中任何一个生成图像。
 2. **路径安全**：`$PWD` 之外的输出路径需要 `--allow-external-output`，避免意外写入。
 3. **可取消**：`Ctrl+C`（SIGINT/SIGTERM）会同时中止所有进行中的供应商调用和编排器。
-4. **稳定运行记录**：每次都在图像旁写入 `manifest.json`。
+4. **稳定的运行记录**：图像旁总会写入清单，并且绝不覆盖已有文件。
 5. **最大 `n` = 5**：这是墙钟时间限制，不是配额。
 6. **退出码**：与 `oma search fetch` 对齐：`0` 成功，`1` 通用错误，`2` 安全错误，`3` 未找到，`4` 输入无效，`5` 需要认证，`6` 超时。
 

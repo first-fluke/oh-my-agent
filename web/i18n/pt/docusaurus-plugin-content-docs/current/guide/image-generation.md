@@ -253,7 +253,7 @@ Por padrão, cada execução grava em uma pasta com timestamp e sufixo de hash e
     └── manifest.json
 ```
 
-`manifest.json` registra o vendor, o modelo, o prompt (ou seu SHA-256), o tamanho, a qualidade e o custo, para que a solicitação possa ser auditada e repetida. Ele não força pixels idênticos de um provider ao vivo.
+`manifest.json` registra o vendor, o modelo, o prompt (ou seu SHA-256), o tamanho, a qualidade e o custo, para que a solicitação possa ser auditada e repetida. Ele não força pixels idênticos de um provider ao vivo. Uma execução nunca substitui um: em uma pasta que já tem um `manifest.json`, como a `public/` de um app web, ela grava `manifest-2.json`, `manifest-3.json` e assim por diante, e mostra o caminho.
 
 ---
 
@@ -262,7 +262,7 @@ Por padrão, cada execução grava em uma pasta com timestamp e sufixo de hash e
 1. **Controle de custo:** execuções estimadas em pelo menos `$0.20` pedem confirmação; sem um terminal interativo, a execução sai com código 1 e uma mensagem que menciona `--yes`. Ignore com `-y` ou `OMA_IMAGE_YES=1`. Com `auto`, vale o vendor pronto mais caro, porque qualquer um deles pode acabar criando a imagem.
 2. **Segurança de caminho:** caminhos de saída fora de `$PWD` exigem `--allow-external-output` para evitar gravações inesperadas.
 3. **Cancelável:** `Ctrl+C` (SIGINT/SIGTERM) aborta toda chamada de provider em andamento e o orquestrador.
-4. **Registro de execução estável:** `manifest.json` é sempre escrito ao lado das imagens.
+4. **Registro estável da execução**: um manifesto é sempre gravado ao lado das imagens, e nunca por cima de um arquivo existente.
 5. **Máximo de `n` = 5:** é um limite de tempo de parede, não uma cota.
 6. **Códigos de saída:** alinhados a `oma search fetch`: `0` ok, `1` geral, `2` segurança, `3` não encontrado, `4` entrada inválida, `5` autenticação necessária, `6` timeout.
 

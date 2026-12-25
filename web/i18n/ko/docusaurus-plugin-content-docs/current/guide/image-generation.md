@@ -253,7 +253,7 @@ oma image edit banner.png "change 40% to 60%" --vendor antigravity
     └── manifest.json
 ```
 
-`manifest.json`은 벤더, 모델, 프롬프트(또는 그 SHA-256), 크기, 품질, 비용을 기록하므로 요청을 감사하고 반복할 수 있습니다. 라이브 프로바이더가 동일한 픽셀을 생성하도록 강제하지는 않습니다.
+`manifest.json`은 벤더, 모델, 프롬프트(또는 그 SHA-256), 크기, 품질, 비용을 기록하므로 요청을 감사하고 반복할 수 있습니다. 라이브 프로바이더가 동일한 픽셀을 생성하도록 강제하지는 않습니다. 실행은 기존 파일을 바꾸지 않습니다. 웹 앱의 `public/`처럼 `manifest.json`이 이미 있는 폴더에는 `manifest-2.json`, `manifest-3.json` 순으로 쓰고 그 경로를 출력합니다.
 
 ---
 
@@ -262,7 +262,7 @@ oma image edit banner.png "change 40% to 60%" --vendor antigravity
 1. **비용 가드레일**: `$0.20` 이상으로 추정되는 실행은 확인을 요청합니다. 대화형 터미널이 없으면 `--yes`를 안내하는 메시지와 함께 exit 1로 종료합니다. `-y` 또는 `OMA_IMAGE_YES=1`로 우회할 수 있습니다. `auto`에서는 어느 벤더가 이미지를 만들게 될지 정해져 있지 않으므로, 준비된 벤더 중 가장 비싼 벤더의 비용으로 추정합니다.
 2. **경로 안전성**: 예상치 못한 쓰기를 막기 위해 `$PWD` 외부의 출력 경로에는 `--allow-external-output`이 필요합니다.
 3. **취소 가능**: `Ctrl+C` (SIGINT/SIGTERM)는 진행 중인 모든 프로바이더 호출과 오케스트레이터를 함께 중단시킵니다.
-4. **안정적인 실행 기록**: `manifest.json`은 항상 이미지 옆에 작성됩니다.
+4. **안정적인 실행 기록**: 이미지 옆에는 항상 매니페스트를 쓰며, 있던 파일은 덮어쓰지 않습니다.
 5. **최대 `n` = 5**: 쿼터가 아니라 wall-clock 시간 제한입니다.
 6. **Exit code**: `oma search fetch`와 정렬됨. `0` ok, `1` general, `2` safety, `3` not-found, `4` invalid-input, `5` auth-required, `6` timeout.
 

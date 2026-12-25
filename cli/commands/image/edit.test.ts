@@ -144,6 +144,7 @@ describe("oma image edit", () => {
     expect(readdirSync(path.join(dir, "out")).sort()).toEqual([
       "cup-edit-2.png",
       "cup-edit.png",
+      "manifest-2.json",
       "manifest.json",
     ]);
   });
@@ -154,6 +155,14 @@ describe("oma image edit", () => {
     expect(await edit([vendor("a")], { out: dir })).toBe(0);
     expect(printed().result.path).toBe(path.join(dir, "cup-edit-2.png"));
     expect(readFileSync(taken, "utf8")).toBe("mine");
+  });
+
+  it("leaves a manifest.json that is there and writes the next one", async () => {
+    const taken = path.join(dir, "manifest.json");
+    writeFileSync(taken, "of the app");
+    expect(await edit([vendor("a")], { out: dir })).toBe(0);
+    expect(readFileSync(taken, "utf8")).toBe("of the app");
+    expect(printed().manifestPath).toBe(path.join(dir, "manifest-2.json"));
   });
 
   it("gives the vendor a copy of the picture, not the original", async () => {

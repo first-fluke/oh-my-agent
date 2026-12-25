@@ -253,7 +253,7 @@ Standaard schrijft elke run naar een map met timestamp en hash-suffix onder `.ag
     └── manifest.json
 ```
 
-`manifest.json` registreert vendor, model, prompt (of de SHA-256 ervan), formaat, kwaliteit en kosten, zodat het verzoek kan worden geaudit en herhaald. Het dwingt geen identieke pixels af bij een live provider.
+`manifest.json` registreert vendor, model, prompt (of de SHA-256 ervan), formaat, kwaliteit en kosten, zodat het verzoek kan worden geaudit en herhaald. Het dwingt geen identieke pixels af bij een live provider. Een run vervangt er nooit een: in een map die al een `manifest.json` heeft, zoals de `public/` van een webapp, schrijft hij `manifest-2.json`, `manifest-3.json`, enzovoort, en toont hij het pad.
 
 ---
 
@@ -262,7 +262,7 @@ Standaard schrijft elke run naar een map met timestamp en hash-suffix onder `.ag
 1. **Kostenbeveiliging:** runs met een schatting van ≥ `$0.20` vragen om bevestiging; zonder interactieve terminal stopt de run met exitcode 1 en een melding die `--yes` noemt. Omzeil dit met `-y` of `OMA_IMAGE_YES=1`. Bij `auto` telt de duurste beschikbare vendor, omdat elk van hen de afbeelding uiteindelijk kan maken.
 2. **Padveiligheid:** uitvoerpaden buiten `$PWD` vereisen `--allow-external-output` om onverwachte schrijfacties te voorkomen.
 3. **Annuleerbaar:** `Ctrl+C` (SIGINT/SIGTERM) breekt elke lopende provideraanroep en de orchestrator samen af.
-4. **Stabiele runregistratie:** `manifest.json` wordt altijd naast de afbeeldingen geschreven.
+4. **Stabiele runregistratie**: naast de afbeeldingen wordt altijd een manifest geschreven, en nooit over een bestaand bestand heen.
 5. **Maximaal `n` = 5:** een begrenzing van de wandeltijd, geen quotum.
 6. **Exitcodes:** gelijk aan `oma search fetch`: `0` ok, `1` algemeen, `2` safety, `3` niet gevonden, `4` ongeldige invoer, `5` auth vereist, `6` timeout.
 

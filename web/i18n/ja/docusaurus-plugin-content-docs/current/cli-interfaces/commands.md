@@ -1612,7 +1612,7 @@ oma image <subcommand> ...
 | `--dry-run` | 計画とコスト見積もりを表示し、実行しません。 | `false` |
 | `--output <format>` | CLI 出力形式: `text` \| `json` | `text` |
 
-各実行は生成画像の隣に `manifest.json` を書き、ベンダー、モデル、プロンプト（またはハッシュ）、サイズ、品質、コストを記録します。
+各実行は生成画像の隣に `manifest.json` を書き、ベンダー、モデル、プロンプト（またはハッシュ）、サイズ、品質、コストを記録します。既存のものは置き換えません。すでにあるフォルダーでは `manifest-2.json`、`manifest-3.json` のように書き出し、そのパスを表示します。
 
 **`image edit` のオプション:** `--vendor auto|codex|antigravity`（`auto` は `codex`、次に `antigravity`）、`--output-dir`、`--allow-external-output`、`--timeout`、`-y`、`--no-prompt-in-manifest`、`--dry-run`、`--output`（`generate` と同じ）。結果はファイルを置き換えずに `<name>-edit.<ext>` として保存されます。`pollinations` と `--vendor all` は終了コード 4 で拒否されます。ベンダーは画像全体を描き直し、サイズと形式を決めます。[画像を編集する](../guide/image-generation.md#editing-a-picture)を参照してください。
 

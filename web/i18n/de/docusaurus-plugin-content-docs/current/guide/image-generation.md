@@ -253,7 +253,7 @@ Standardmäßig schreibt jeder Lauf unter `.agents/results/images/` in einen Ord
     └── manifest.json
 ```
 
-`manifest.json` erfasst Vendor, Modell, Prompt (oder dessen SHA-256), Größe, Qualität und Kosten, sodass die Anfrage geprüft und wiederholt werden kann. Bei einem Live-Anbieter erzwingt das nicht identische Pixel.
+`manifest.json` erfasst Vendor, Modell, Prompt (oder dessen SHA-256), Größe, Qualität und Kosten, sodass die Anfrage geprüft und wiederholt werden kann. Bei einem Live-Anbieter erzwingt das nicht identische Pixel. Ein Lauf ersetzt keines: In einem Ordner, der schon eine `manifest.json` hat, etwa dem `public/` einer Web-App, schreibt er `manifest-2.json`, `manifest-3.json` und so weiter und gibt den Pfad aus.
 
 ---
 
@@ -262,7 +262,7 @@ Standardmäßig schreibt jeder Lauf unter `.agents/results/images/` in einen Ord
 1. **Kosten-Guardrail**: Läufe mit geschätzten Kosten ≥ `$0.20` fragen nach Bestätigung; ohne interaktives Terminal endet der Lauf mit Exit-Code 1 und einer Meldung, die `--yes` nennt. Umgehung mit `-y` oder `OMA_IMAGE_YES=1`. Bei `auto` zählt der teuerste bereite Vendor, weil am Ende jeder von ihnen das Bild erstellen kann.
 2. **Pfadsicherheit**: Output-Pfade außerhalb von `$PWD` erfordern `--allow-external-output`, um unerwartete Schreibvorgänge zu vermeiden.
 3. **Abbrechbar**: `Ctrl+C` (SIGINT/SIGTERM) bricht jeden laufenden Provider-Aufruf und den Orchestrator gemeinsam ab.
-4. **Stabiler Laufdatensatz**: `manifest.json` wird stets neben den Bildern geschrieben.
+4. **Stabiler Laufdatensatz**: Neben den Bildern wird immer ein Manifest geschrieben, und nie über eine vorhandene Datei.
 5. **Max `n` = 5**: eine Wall-Time-Grenze, kein Kontingent.
 6. **Exit-Codes**: abgestimmt mit `oma search fetch`: `0` ok, `1` general, `2` safety, `3` not-found, `4` invalid-input, `5` auth-required, `6` timeout.
 

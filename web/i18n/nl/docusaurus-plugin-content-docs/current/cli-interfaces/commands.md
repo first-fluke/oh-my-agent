@@ -1618,7 +1618,7 @@ oma image <subcommand> ...
 | `--dry-run` | Print plan en kostenraming; voer niets uit | `false` |
 | `--output <format>` | CLI-uitvoerformaat: `text` \| `json` | `text` |
 
-Elke run schrijft naast de gegenereerde afbeeldingen een `manifest.json` met vendor, model, prompt (of hash), grootte, kwaliteit en kosten.
+Elke run schrijft naast de gegenereerde afbeeldingen een `manifest.json` met vendor, model, prompt (of hash), grootte, kwaliteit en kosten. Er wordt er geen vervangen: in een map die er al een heeft, schrijft hij `manifest-2.json`, `manifest-3.json`, enzovoort, en toont hij het pad.
 
 **Opties van `image edit`:** `--vendor auto|codex|antigravity` (`auto` neemt `codex`, daarna `antigravity`), `--output-dir`, `--allow-external-output`, `--timeout`, `-y`, `--no-prompt-in-manifest`, `--dry-run` en `--output`, zoals bij `generate`. Het resultaat wordt opgeslagen als `<name>-edit.<ext>` zonder een bestand te vervangen; `pollinations` en `--vendor all` worden met exitcode 4 geweigerd. De vendor tekent de hele afbeelding opnieuw en kiest grootte en formaat; zie [Een afbeelding aanpassen](../guide/image-generation.md#editing-a-picture).
 

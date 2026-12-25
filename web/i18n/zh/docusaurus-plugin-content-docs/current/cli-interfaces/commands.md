@@ -1570,7 +1570,7 @@ oma image <subcommand> ...
 | `--dry-run` | 打印计划和成本估算，不实际执行 | `false` |
 | `--output <format>` | CLI 输出格式：`text` \| `json` | `text` |
 
-每次运行都会在生成的图像旁写入 `manifest.json`，记录供应商、模型、提示词（或其哈希）、尺寸、质量和成本。
+每次运行都会在生成的图像旁写入 `manifest.json`，记录供应商、模型、提示词（或其哈希）、尺寸、质量和成本。已有的不会被替换：在已经有它的文件夹中，会写入 `manifest-2.json`、`manifest-3.json`，依此类推，并打印路径。
 
 **`image edit` 选项**：`--vendor auto|codex|antigravity`（`auto` 先用 `codex`，再用 `antigravity`）、`--output-dir`、`--allow-external-output`、`--timeout`、`-y`、`--no-prompt-in-manifest`、`--dry-run` 和 `--output`，与 `generate` 相同。结果保存为 `<name>-edit.<ext>`，不替换任何文件；`pollinations` 和 `--vendor all` 以退出代码 4 拒绝。供应商会重新绘制整张图，并决定尺寸和格式；参见[修改图像](../guide/image-generation.md#editing-a-picture)。
 

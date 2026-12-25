@@ -253,7 +253,7 @@ Domyślnie każde uruchomienie zapisuje wynik w `.agents/results/images/`, w kat
     └── manifest.json
 ```
 
-`manifest.json` rejestruje vendora, model, prompt (albo jego SHA-256), rozmiar, jakość i koszt, dzięki czemu żądanie można prześledzić i powtórzyć. Nie wymusza identycznych pikseli u dostawcy działającego na żywo.
+`manifest.json` rejestruje vendora, model, prompt (albo jego SHA-256), rozmiar, jakość i koszt, dzięki czemu żądanie można prześledzić i powtórzyć. Nie wymusza identycznych pikseli u dostawcy działającego na żywo. Uruchomienie nigdy go nie zastępuje: w folderze, który ma już `manifest.json`, na przykład w `public/` aplikacji webowej, zapisuje `manifest-2.json`, `manifest-3.json` i tak dalej oraz wypisuje ścieżkę.
 
 ---
 
@@ -262,7 +262,7 @@ Domyślnie każde uruchomienie zapisuje wynik w `.agents/results/images/`, w kat
 1. **Zabezpieczenie kosztowe**: uruchomienia szacowane na co najmniej `$0.20` proszą o potwierdzenie; bez interaktywnego terminala uruchomienie kończy się kodem 1 z komunikatem wskazującym `--yes`. Pomiń je przez `-y` lub `OMA_IMAGE_YES=1`. Przy `auto` liczy się najdroższy gotowy vendor, ponieważ obraz może ostatecznie utworzyć każdy z nich.
 2. **Bezpieczeństwo ścieżek**: ścieżki wyjściowe poza `$PWD` wymagają `--allow-external-output`, aby uniknąć nieoczekiwanych zapisów.
 3. **Możliwość anulowania**: `Ctrl+C` (SIGINT/SIGTERM) przerywa każde wywołanie dostawcy będące w toku oraz cały orkiestrator.
-4. **Stabilny zapis uruchomienia**: `manifest.json` jest zawsze zapisywany obok obrazów.
+4. **Trwały zapis przebiegu**: obok obrazów zawsze powstaje manifest i nigdy nie nadpisuje istniejącego pliku.
 5. **Maksymalne `n` = 5**: to ograniczenie czasu rzeczywistego, a nie limit kwoty.
 6. **Kody wyjścia**: zgodne z `oma search fetch`: `0` ok, `1` ogólny, `2` bezpieczeństwo, `3` nie znaleziono, `4` nieprawidłowe dane wejściowe, `5` wymagane uwierzytelnienie, `6` przekroczony czas.
 

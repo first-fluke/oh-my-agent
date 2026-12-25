@@ -253,7 +253,7 @@ Par défaut, chaque exécution écrit dans un dossier horodaté avec suffixe de 
     └── manifest.json
 ```
 
-`manifest.json` enregistre le fournisseur, le modèle, le prompt (ou son SHA-256), la taille, la qualité et le coût, afin que la demande puisse être auditée et reproduite. Il ne garantit pas des pixels identiques avec un fournisseur en production.
+`manifest.json` enregistre le fournisseur, le modèle, le prompt (ou son SHA-256), la taille, la qualité et le coût, afin que la demande puisse être auditée et reproduite. Il ne garantit pas des pixels identiques avec un fournisseur en production. Une exécution n’en remplace jamais : dans un dossier qui contient déjà un `manifest.json`, comme le `public/` d’une application web, elle écrit `manifest-2.json`, `manifest-3.json`, etc., et affiche le chemin.
 
 ---
 
@@ -262,7 +262,7 @@ Par défaut, chaque exécution écrit dans un dossier horodaté avec suffixe de 
 1. **Garde-fou de coût :** les exécutions estimées à ≥ `$0.20` demandent une confirmation ; sans terminal interactif, l'exécution se termine avec le code 1 et un message mentionnant `--yes`. Contournez-la avec `-y` ou `OMA_IMAGE_YES=1`. Avec `auto`, c'est le fournisseur prêt le plus cher qui compte, car n'importe lequel peut finir par créer l'image.
 2. **Sécurité des chemins :** les chemins de sortie hors de `$PWD` nécessitent `--allow-external-output` pour éviter les écritures inattendues.
 3. **Annulable :** `Ctrl+C` (SIGINT/SIGTERM) annule tous les appels de fournisseurs en cours et l'orchestrateur.
-4. **Trace stable :** `manifest.json` est toujours écrit à côté des images.
+4. **Trace d’exécution stable** : un manifeste est toujours écrit à côté des images, et jamais par-dessus un fichier existant.
 5. **`n` maximal = 5 :** il s'agit d'une limite de temps réel, pas d'un quota.
 6. **Codes de sortie :** alignés sur `oma search fetch` : `0` ok, `1` général, `2` sécurité, `3` introuvable, `4` entrée invalide, `5` authentification requise, `6` délai dépassé.
 

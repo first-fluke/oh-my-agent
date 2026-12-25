@@ -1622,7 +1622,7 @@ oma image <subcommand> ...
 | `--dry-run` | In kế hoạch và ước tính chi phí; không thực thi | `false` |
 | `--output <format>` | Định dạng đầu ra của CLI: `text` \| `json` | `text` |
 
-Mỗi lần chạy ghi một `manifest.json` bên cạnh các ảnh đã tạo, ghi lại vendor, model, prompt (hoặc hash), kích thước, chất lượng và chi phí.
+Mỗi lần chạy ghi một `manifest.json` bên cạnh các ảnh đã tạo, ghi lại vendor, model, prompt (hoặc hash), kích thước, chất lượng và chi phí. Không file nào bị thay thế: trong thư mục đã có file này, nó ghi `manifest-2.json`, `manifest-3.json`, v.v. và in ra đường dẫn.
 
 **Tuỳ chọn của `image edit`:** `--vendor auto|codex|antigravity` (`auto` dùng `codex`, sau đó `antigravity`), `--output-dir`, `--allow-external-output`, `--timeout`, `-y`, `--no-prompt-in-manifest`, `--dry-run` và `--output`, như `generate`. Kết quả được lưu thành `<name>-edit.<ext>` mà không thay thế file nào; `pollinations` và `--vendor all` bị từ chối với exit code 4. Vendor vẽ lại toàn bộ ảnh và chọn kích thước, định dạng; xem [Sửa ảnh](../guide/image-generation.md#editing-a-picture).
 
