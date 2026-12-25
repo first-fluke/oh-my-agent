@@ -526,23 +526,8 @@ impl Tokens {
         start..end
     }
 
-    /// The text of the file with these calls written as `total[1]`. Every name stays where it is.
-    pub fn without_calls(&self, names: &[usize]) -> String {
-        let mut text = self.source.as_str().to_owned();
-        for name in names {
-            let open = name + 1;
-            let mut behind = open + 1..self.len();
-            let end = behind.find(|at| self.bracket(*at) == Some(open) && self.is(*at, ")"));
-            text.replace_range(self.range(open), "[");
-            if let Some(end) = end {
-                text.replace_range(self.range(end), "]");
-            }
-        }
-        text
-    }
-
     /// The text of the file as if every function ran to its end: `return`, `raise`, `assert` and `continue` let
-    /// it go on, and an endless loop can end. Every name stays where it is.
+    /// it go on. Every name stays where it is.
     pub fn without_exits(&self) -> String {
         let mut text = self.source.as_str().to_owned();
         let mut raises = false;
@@ -556,9 +541,6 @@ impl Tokens {
                 // `raise Lost from error`
                 "from" if raises => "or  ",
                 "continue" => "pass    ",
-                // Nobody knows whether this name is true.
-                "True" if self.is_endless(token) => "O   ",
-                "1" if self.is_endless(token) => "O",
                 other => {
                     // The end of a statement has no text.
                     raises &= !other.is_empty();
@@ -569,11 +551,6 @@ impl Tokens {
             text.replace_range(self.range(token), instead);
         }
         text
-    }
-
-    /// Is this the whole condition of a loop?
-    fn is_endless(&self, condition: usize) -> bool {
-        self.before(condition) == "while" && self.is(condition + 1, ":")
     }
 
     fn import(&self, keyword: usize) -> Import {
@@ -1427,11 +1404,9 @@ mod tests {
     #[test]
     fn code_that_runs_to_its_end() {
         let text = "def f(a):\n  if a: return\n  assert a, 'b'\n  raise A(a) from a\n  raise\n\
-                    \x20 for b in a: continue; return a\n  from a import returned\n  yield from a\n\
-                    \x20 while True: a()\n  while 1: a()\n  while a: a(True, 1)\n";
+                    \x20 for b in a: continue; return a\n  from a import returned\n  yield from a\n";
         let expected = "def f(a):\n  if a: pass  \n  __ =   a, 'b'\n  __ =  A(a) or   a\n  pass \n\
-                        \x20 for b in a: pass    ; __ =   a\n  from a import returned\n  yield from a\n\
-                        \x20 while O   : a()\n  while O: a()\n  while a: a(True, 1)\n";
+                        \x20 for b in a: pass    ; __ =   a\n  from a import returned\n  yield from a\n";
         assert_eq!(Tokens::of(text).without_exits(), expected);
     }
 

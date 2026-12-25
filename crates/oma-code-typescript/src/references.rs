@@ -8,7 +8,6 @@
 use std::borrow::Cow;
 use std::cell::{Cell, OnceCell};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
-use std::iter;
 use std::ops::Range;
 use std::panic::resume_unwind;
 use std::rc::Rc;
@@ -32,7 +31,7 @@ use crate::own::Own;
 use crate::program::{Checker, Compiler, File, Level, Project};
 use crate::subject::{Source, Subject};
 use crate::tree::Node;
-use crate::ways::{Decided, Ways};
+use crate::ways::Ways;
 use crate::{alone, mixed, packages, parts};
 
 /// What is loaded, one step after the other.
@@ -243,11 +242,8 @@ impl<'q> Search<'q> {
         let (own, configs) = self.configs(compiler);
         let new = || Graph::new(self.context, self.disk, own, configs, scanned);
         let graph = known.graph.get_or_init(new);
-        let ways = known.ways.get_or_init(|| {
-            let ways = Ways::new(self.disk, own, configs, self.texts);
-            ways.add_paths(graph.own_paths());
-            ways
-        });
+        let new = || Ways::new(self.disk, own, configs, self.texts).with_paths(graph.own_paths());
+        let ways = known.ways.get_or_init(new);
         Ok(Around {
             own,
             configs,
@@ -360,46 +356,31 @@ impl<'q> Search<'q> {
         } else {
             Level::Files
         };
-        // What is open in projects that are not the nearest ones of the files.
-        let mut elsewhere = BTreeMap::new();
         if subject.is_member && !subject.adds {
             let found = self.narrowly(compiler, around, subject, &names, &wanted)?;
             known.doubts.clear();
             known.join(found.known);
-            (wanted, elsewhere) = (found.open, found.elsewhere);
+            wanted = found.open;
             first = Level::Everything;
         }
         for level in STEPS {
-            if level < first || wanted.is_empty() && elsewhere.is_empty() {
+            if level < first || wanted.is_empty() {
                 continue;
             }
+            let projects = self.projects(around, level, subject, &names, &wanted)?;
+            // One whole project after the other, because each can need nearly all the memory there is.
+            let at_once = match level {
+                Level::Everything => 1,
+                _ => projects.len(),
+            };
             let mut found = Known::default();
             let moved = places_of(known.doubts.iter().filter(|doubt| doubt.is_moved()));
-            let others = elsewhere
-                .iter()
-                .map(|(config, places)| (Some(config), places));
-            for (config, places) in iter::once((None, &wanted)).chain(others) {
-                // What is a use in one project, or open, needs no answer from another one.
-                let open = places_of(found.doubts.iter());
-                let places = &without(places, &[&known.uses, &found.uses, &open]);
-                if places.is_empty() {
-                    continue;
-                }
-                let files = places.keys().map(|file| {
-                    let nearest = || around.configs.of(file);
-                    (config.cloned().or_else(nearest), file)
-                });
-                let projects = self.projects(around, level, subject, &names, files)?;
-                // One whole project after the other, because each can need nearly all the memory there is.
-                let at_once = match level {
-                    Level::Everything => 1,
-                    _ => projects.len(),
-                };
-                for projects in projects.chunks(at_once) {
-                    compiler.load(level, projects.to_vec())?;
-                    let judged = judge(compiler, Some(around), subject, &names, places, &moved);
-                    found.join(judged?);
-                }
+            for projects in projects.chunks(at_once) {
+                crate::cost::wanted(level, &wanted);
+                compiler.load(level, projects.to_vec())?;
+                let judged = judge(compiler, Some(around), subject, &names, &wanted, &moved);
+                found.join(judged?);
+                crate::cost::judged(level, compiler.memory_mb());
             }
             if level == Level::Files && !found.doubts.is_empty() {
                 // Then what the files import is needed, and all places are looked at again with it.
@@ -420,21 +401,22 @@ impl<'q> Search<'q> {
         let (mut places, mut open) = (Places::new(), Vec::new());
         for file in &names.files {
             let text = self.texts.text(file);
-            if is_mixed(file) {
-                let message = "only the compiler of the framework understands this file";
-                for at in mixed::places(file, text.as_str(), &names.of(file)) {
-                    let at = text.position(at);
-                    open.push(Open::at(file.clone(), at, Why::Undecided, message));
-                }
-                continue;
-            }
+            let code = is_mixed(file).then(|| mixed::code(file, text.as_str()));
             for name in names.of(file) {
                 let units = u32::try_from(name.encode_utf16().count()).unwrap_or(u32::MAX);
                 for at in Word::new(name, Language::TypeScript).places(text.as_str()) {
-                    let (before, behind) = text.as_str().split_at(at);
+                    if is_end_of_text(text.as_str(), at, name) {
+                        continue;
+                    }
                     let begin = text.to_utf16(at);
-                    let is_own = *file == subject.file && begin == subject.begin;
-                    if !is_own && !is_end_of_text(before, &behind[name.len()..]) {
+                    if let Some(code) = &code {
+                        if code.iter().any(|part| part.contains(&at)) {
+                            let message =
+                                "only the compiler of the framework understands this file";
+                            let at = text.position(at);
+                            open.push(Open::at(file.clone(), at, Why::Undecided, message));
+                        }
+                    } else if *file != subject.file || begin != subject.begin {
                         let places = places.entry(file.clone()).or_insert_with(Vec::new);
                         places.push(begin..begin + units);
                     }
@@ -444,46 +426,38 @@ impl<'q> Search<'q> {
         (places, open)
     }
 
-    /// The projects with these configs and files, with as much of each as this step needs.
-    fn projects<'f>(
+    /// The projects of the files with these places, with as much of each as this step needs.
+    pub(crate) fn projects(
         &self,
         around: Around<'q>,
         level: Level,
         subject: &Subject,
         names: &Names,
-        wanted: impl Iterator<Item = (Option<Rc<str>>, &'f ProjectPath)>,
+        wanted: &Places,
     ) -> Result<Vec<Project>, Refusal> {
-        let Around {
-            configs,
-            graph,
-            ways,
-            ..
-        } = around;
+        let Around { configs, graph, .. } = around;
         // Without what is declared for everyone, projects in which imports lead to the same are one.
         let by_meaning = level < Level::Everything && !names.for_everyone;
         let mut groups = BTreeMap::new();
-        for (config, file) in wanted {
+        for file in wanted.keys() {
+            let config = configs.of(file);
             let key = config.as_ref().map(|config| match by_meaning {
                 true => configs.read(config).meaning().to_owned(),
                 false => config.to_string(),
             });
             // For a file beside a project can hold more than for those in it.
             let ambient = match level {
-                Level::Everything | Level::Errors => {
-                    Some(graph.around_in(config.as_deref(), file)?)
-                }
+                Level::Everything | Level::Errors => Some(graph.around(file)?),
                 _ => None,
             };
             let is_stray = graph.is_stray(config.as_deref(), file)?;
-            let is_elsewhere = config != configs.of(file);
-            let apart = names.apart.get(file);
-            let group = groups.entry((key, ambient, apart, is_stray, is_elsewhere));
+            let group = groups.entry((key, ambient, names.apart.get(file), is_stray));
             let (_, files) = group.or_insert((config, BTreeSet::new()));
             files.insert(file.clone());
         }
 
         let mut projects = Vec::new();
-        for ((_, ambient, apart, _, is_elsewhere), (config, files)) in groups {
+        for ((_, ambient, apart, _), (config, files)) in groups {
             let mut others = BTreeSet::from([subject.file.clone()]);
             let mut packages = Vec::new();
             if level == Level::Files {
@@ -497,26 +471,20 @@ impl<'q> Search<'q> {
                 // Those that hold for everyone, although none of these files imports them.
                 packages = packages::speaking(self.disk, configs, graph, config.as_deref());
             }
-            let mut project = Project {
+            // Where it counts in a step before, the whole project is asked, too, see [`Judge::is_moved`].
+            let order = match level {
+                Level::Everything => graph.arrange(&files, &others, true)?,
+                _ => Vec::new(),
+            };
+            projects.push(Project {
                 options: self.options(around, config.as_deref()),
                 config,
-                is_elsewhere,
                 files,
                 others,
+                order,
                 packages,
                 ..Project::default()
-            };
-            // Where it counts in a step before, the whole project is asked, too, see [`Judge::is_moved`].
-            if level == Level::Everything {
-                let (files, others) = (&project.files, &project.others);
-                project.order = graph.arrange(project.elsewhere(), files, others, true)?;
-            }
-            let followed = match level {
-                Level::Files => Decided::new(),
-                _ => graph.guests(project.elsewhere(), &project.files)?,
-            };
-            project.guests = ways.guests(&project, followed);
-            projects.push(project);
+            });
         }
         Ok(projects)
     }
@@ -599,14 +567,7 @@ impl<'q> Search<'q> {
         Ok(known)
     }
 
-    fn answer(&self, mut known: Known) -> Found<Vec<Use>> {
-        // What is a use in one project needs no answer from the others.
-        let found = &known.uses;
-        let is_found = |Doubt { file, place, .. }: &Doubt| {
-            let places = found.get(file);
-            places.is_some_and(|places| places.contains(place))
-        };
-        known.doubts.retain(|doubt| !is_found(doubt));
+    fn answer(&self, known: Known) -> Found<Vec<Use>> {
         let mut uses = BTreeSet::new();
         for (file, places) in known.uses {
             let (text, statements) = (self.texts.text(&file), self.texts.statements(&file));
@@ -673,18 +634,6 @@ fn judge<'q>(
     Ok(known)
 }
 
-/// Those of these places that are not among the others.
-fn without(places: &Places, others: &[&Places]) -> Places {
-    let mut left = places.clone();
-    for (file, places) in &mut left {
-        let known = others.iter().filter_map(|others| others.get(file));
-        let known: Vec<_> = known.collect();
-        places.retain(|place| !known.iter().any(|known| known.contains(place)));
-    }
-    left.retain(|_, places| !places.is_empty());
-    left
-}
-
 fn places_of<'d>(doubts: impl Iterator<Item = &'d Doubt>) -> Places {
     let mut places = Places::new();
     for doubt in doubts {
@@ -694,10 +643,12 @@ fn places_of<'d>(doubts: impl Iterator<Item = &'d Doubt>) -> Places {
     places
 }
 
-/// Does a text end behind the name between these two, as in `"the total"`? Only the whole text can be a name.
-pub(crate) fn is_end_of_text(before: &str, behind: &str) -> bool {
-    let mut marks = ['"', '\''].iter();
-    marks.any(|mark| behind.starts_with(*mark) && !before.ends_with(*mark))
+/// `"the total"`: only the whole text can be a name.
+fn is_end_of_text(text: &str, at: usize, name: &str) -> bool {
+    let (before, behind) = (&text[..at], &text[at + name.len()..]);
+    ['"', '\'']
+        .iter()
+        .any(|mark| behind.starts_with(*mark) && !before.ends_with(*mark))
 }
 
 #[cfg(test)]

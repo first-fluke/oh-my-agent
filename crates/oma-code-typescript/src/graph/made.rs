@@ -9,8 +9,7 @@ use std::collections::{BTreeSet, HashSet};
 use oma_code_core::{Language, ProjectPath, parallel};
 
 use super::{Graph, Seen, Sort, Sought, Written, key, quoted, target};
-use crate::disk::{is_installed, join};
-use crate::own::without_file_ending;
+use crate::disk::{bare, is_installed, join};
 
 impl Graph<'_> {
     /// Adds the files that a build has made to the others, and says which ones they are. When the question is over,
@@ -57,8 +56,8 @@ impl Graph<'_> {
         for (written, ..) in imports {
             match written {
                 Written::Relative(path) => has_missing |= is_missing(path),
-                Written::Other(spec) if asked.insert(without_file_ending(spec).to_owned()) => {
-                    let spec = without_file_ending(spec);
+                Written::Other(spec) if asked.insert(bare(spec).to_owned()) => {
+                    let spec = bare(spec);
                     let by_config = self.aliases.iter().filter_map(|alias| target(alias, spec));
                     let by_config = by_config.map(|path| join(self.disk.root(), &path));
                     let leads: Vec<_> = by_config.chain(self.own.leads(spec)).collect();

@@ -7,8 +7,7 @@ daemon, no index, no cache on disk and no file watcher. Only the analysis server
 its own in `~/.dartServer`, as it does for every editor, and the files with the types of Python that an answer names
 stay in the temporary folder.
 
-OMA fetches it at install and update. Coding agents ask it over MCP. OMA itself asks it which errors an edit has
-brought, and `oma code check` asks it what is wrong in a Dart package: see
+OMA fetches it at install and update, and coding agents ask it over MCP: see
 [Capability providers](../docs/capability-providers.md#oma-code).
 
 | Crate | Content |
@@ -210,16 +209,6 @@ A few checks are different in TypeScript 7 whatever it is told. Errors of an old
 import that needs `esModuleInterop`, and with the target `es5` for loops over iterators and for newer regular
 expressions. On the other hand a script without `strict` is read as strict code, in which `package` cannot be a name.
 
-## Which module an import means in TypeScript
-
-An answer goes to the source of a package of the repository, also when nothing is built yet. There an import can mean
-something else than in the project that uses the package, for example when both have `@/*` for their own `src/*`:
-
-- When others get what a build makes of the package, because its `package.json` names `./dist/index.js`, the config of
-  the package says what its imports mean. The same holds for a project that a config names in `references`.
-- When they get the source itself, because `package.json` names that or the `paths` of the project lead there, it is a
-  part of the project that uses it, and the config of that project counts. The compiler does the same.
-
 ## Which module an import means in Python
 
 In a repository with several packages `tests.utils` or `config` can be several files. `ty` takes the same one for
@@ -258,9 +247,7 @@ of them would cost more than the rest of the answer:
   file adds to a module as a whole. Such a type can choose something else because of it, and then a member behind it
   belongs to another type.
 - `references` in TypeScript: what a name means in a second project. When several projects have the same file, the one
-  whose config is nearest to it says what the names in it mean. Others are asked only about members, and only when few
-  files show that another file adds to a type on the way, and that this one belongs to some of these projects and not to
-  all. What files add to a type of the standard library, like `Window`, does not count for that.
+  whose config is nearest to it says what the names in it mean.
 - `diagnostics` in TypeScript: packages that change a type for the whole project, when only other packages import
   them. `@types/node` does that with `setTimeout`. What the files of the project import themselves is loaded, and the
   packages behind it are searched only when a name is missing.
@@ -325,7 +312,7 @@ Only the job "Install on macos-latest" starts it, and nothing waits for that job
 for it, try the program on such a Mac before the merge, in this folder:
 
 ```sh
-gh release download oma-code-v0.2.3 --pattern oma-code-darwin-arm64 --dir target/arm64
+gh release download oma-code-v0.2.2 --pattern oma-code-darwin-arm64 --dir target/arm64
 program=$PWD/target/arm64/oma-code-darwin-arm64
 chmod +x "$program"
 codesign -dv "$program"

@@ -43,7 +43,7 @@ use crate::program::{Checker, Compiler, File, Handle, Level, Project, Reply};
 use crate::role::{Role, is_import_path};
 use crate::tree::{Node, Tree};
 use crate::walk::{Behind, Lack, Ordered, Shared, Walk, holds_for_everyone};
-use crate::ways::{Decided, Ways};
+use crate::ways::Ways;
 use leads::{Doubt, Instead, Lead, Meaning, NO_NAME};
 use place::Places;
 
@@ -265,8 +265,7 @@ impl<'q> Search<'q> {
                 break;
             }
             let mut projects: Vec<Project> = Vec::new();
-            for one in &mut open {
-                one.project.guests = self.ways.guests(&one.project, Decided::new());
+            for one in &open {
                 if !projects.contains(&one.project) {
                     projects.push(one.project.clone());
                 }
@@ -669,7 +668,7 @@ impl<'q> Search<'q> {
     ) -> Result<(), Failure> {
         let graph = self.graph()?;
         compiler.know(self.disk.files());
-        self.ways.add_paths(graph.own_paths());
+        let paths = self.own.paths(&graph.own_paths());
         let mut groups: BTreeMap<_, Vec<Asked>> = BTreeMap::new();
         for one in left {
             let group = (one.project.config.clone(), graph.around(&one.file)?);
@@ -681,18 +680,16 @@ impl<'q> Search<'q> {
             let outside = open.iter().flat_map(|one| &one.project.outside);
             let files = open.iter().map(|one| one.file.clone()).collect();
             let others = ambient.files.iter().chain(needed).cloned().collect();
-            let followed = graph.guests(None, &files)?;
-            let mut project = Project {
-                order: graph.arrange(None, &files, &others, true)?,
+            let project = Project {
+                order: graph.arrange(&files, &others, true)?,
                 files,
                 others,
                 outside: outside.cloned().collect(),
-                options: self.ways.options(config.as_deref()),
+                options: self.configs.told(config.as_deref(), paths.clone()),
                 packages: packages::speaking(self.disk, self.configs, graph, config.as_deref()),
                 config,
                 ..Project::default()
             };
-            project.guests = self.ways.guests(&project, followed);
             compiler.load(Level::Everything, vec![project])?;
             let checker = Checker::new(compiler, &compiler.programs()[0]);
             for mut one in open {

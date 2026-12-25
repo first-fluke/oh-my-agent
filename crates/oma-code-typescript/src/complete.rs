@@ -1,10 +1,11 @@
 //! The complete compiler as a judge for the tests: all projects of a repository are loaded as they are.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 use std::rc::Rc;
 use std::time::Duration;
 
 use oma_code_core::{Context, Limits, Place, ProjectPath, SourceText};
+use serde_json::{Map, Value};
 
 use crate::api::Talk;
 use crate::class::is_made;
@@ -13,7 +14,7 @@ use crate::disk::Disk;
 use crate::graph::{Graph, is_mixed};
 use crate::own::Own;
 use crate::pinned::{Kind, Part, symbols, types};
-use crate::program::{Checker, Compiler, File, Guests, Handle, Project, Reply, Symbol};
+use crate::program::{Checker, Compiler, File, Handle, Reply, Symbol};
 use crate::role::{Role, is_pattern};
 use crate::subject::is_member;
 use crate::tree::Node;
@@ -46,16 +47,12 @@ impl<'q> Complete<'q> {
         let names = ["tsconfig.json", "jsconfig.json"];
         let configs = disk.files().iter();
         let configs = configs.filter(|path| names.contains(&path.name()));
-        let projects = configs.map(|path| Project {
-            config: Some(disk.full(path).into()),
-            ..Project::default()
-        });
-        Self::open(context, disk, projects.collect())
+        let configs = configs.map(|path| (disk.full(path), Map::new()));
+        Self::open(context, disk, &configs.collect::<Vec<_>>())
     }
 
     /// The same, but an import of a package of the repository leads to its source, whether the package is
-    /// built or not. The engine takes it for that, and tells the compiler so. Imports in what others get as built mean
-    /// what they mean in the package itself, whether that makes a difference or not.
+    /// built or not. The engine takes it for that, and tells the compiler so.
     pub fn with_sources(
         context: &'q Context,
         disk: &'q Disk<'q>,
@@ -64,30 +61,18 @@ impl<'q> Complete<'q> {
         graph: &Graph,
     ) -> Self {
         let paths = own.paths(&graph.own_paths());
-        let options = |config: &str| configs.told(Some(config), paths.clone());
-        let projects = configs.projects().into_iter().map(|config| {
-            let mut guests: BTreeMap<_, BTreeSet<_>> = BTreeMap::new();
-            for file in graph.files().iter().filter(|file| !is_mixed(file)) {
-                if let Some(own) = configs.deciding(Some(&config), file) {
-                    guests.entry(own).or_default().insert(file.clone());
-                }
-            }
-            let guests = guests.into_iter().map(|(config, files)| Guests {
-                options: options(&config),
-                config,
-                files,
-            });
-            Project {
-                guests: guests.collect(),
-                options: options(&config),
-                config: Some(config.into()),
-                ..Project::default()
-            }
+        let configs = configs.projects().into_iter().map(|config| {
+            let options = configs.told(Some(&config), paths.clone());
+            (config, options)
         });
-        Self::open(context, disk, projects.collect())
+        Self::open(context, disk, &configs.collect::<Vec<_>>())
     }
 
-    fn open(context: &'q Context, disk: &'q Disk<'q>, projects: Vec<Project>) -> Self {
+    fn open(
+        context: &'q Context,
+        disk: &'q Disk<'q>,
+        configs: &[(String, Map<String, Value>)],
+    ) -> Self {
         // It may take what it needs.
         context.set_limits(Limits {
             memory_mb: 8000,
@@ -95,7 +80,7 @@ impl<'q> Complete<'q> {
         });
         let mut compiler = Compiler::start(context, disk, Talk::OneByOne).unwrap();
         compiler.know(disk.files());
-        compiler.open(projects).unwrap();
+        compiler.open(configs).unwrap();
         let orders = compiler.programs().iter().map(|program| {
             let checker = Checker::new(&compiler, program);
             let names = compiler.decide(&[()], |()| checker.names()).unwrap();

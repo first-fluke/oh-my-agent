@@ -61,6 +61,11 @@ impl Project {
         Context::new(self.root.clone(), tools(), limits)
     }
 
+    /// The same with other limits.
+    pub fn context_of(&self, root: Root, limits: Limits) -> Context {
+        Context::new(root, tools(), limits)
+    }
+
     /// A question to a project that is only a folder of this one.
     pub fn context_in(&self, root: Root) -> Context {
         Context::new(root, tools(), Limits::default())

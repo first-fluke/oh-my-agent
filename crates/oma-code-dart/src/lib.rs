@@ -61,10 +61,9 @@ impl Engine for Dart {
 
     fn limits(&self, operation: Operation) -> Limits {
         match operation {
-            // The first question on a new computer, or after a new Flutter: the analyzer has to read all of Flutter and
-            // of every package. With an app of 3,000 files, `dart analyze` takes 2,700 MB then.
+            // The first question on a new computer: the analyzer has to read the whole of Flutter.
             Operation::Diagnostics => Limits {
-                memory_mb: 4000,
+                memory_mb: 2500,
                 time: Duration::from_secs(180),
             },
             _ => Limits::default(),

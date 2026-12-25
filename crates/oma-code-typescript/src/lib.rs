@@ -7,6 +7,7 @@ mod class;
 #[cfg(test)]
 mod complete;
 mod config;
+mod cost;
 mod defaults;
 mod definition;
 mod diagnostics;

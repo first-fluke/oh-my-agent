@@ -14,9 +14,7 @@ use oma_code_core::ProjectPath;
 use serde_json::Value;
 
 use crate::config::Paths;
-use crate::disk::{
-    self, Disk, bare, folder, is_below, is_declaration, is_in_output, is_installed, join, upward,
-};
+use crate::disk::{self, Disk, bare, folder, is_below, is_declaration, is_installed, join, upward};
 
 /// Endings of files with source, in the order in which they are tried.
 const SOURCES: [&str; 4] = ["ts", "tsx", "mts", "cts"];
@@ -68,10 +66,6 @@ pub struct Own<'d> {
     /// The folders of those that nobody can read.
     nameless: OnceCell<Vec<Rc<str>>>,
     folders: RefCell<HashMap<String, Option<Rc<str>>>>,
-    /// By folder, that of the package around it.
-    around: RefCell<HashMap<String, Option<Rc<str>>>>,
-    /// By the folder of a package, whether others get what a build makes of it.
-    built: RefCell<HashMap<String, bool>>,
     /// By folder, each `node_modules` that a file in it can use, the nearest first.
     modules: RefCell<HashMap<String, Rc<[String]>>>,
     abouts: RefCell<HashMap<String, Rc<About>>>,
@@ -91,16 +85,6 @@ pub fn package(spec: &str) -> &str {
     let parts = if spec.starts_with('@') { 2 } else { 1 };
     let end = spec.match_indices('/').nth(parts - 1);
     end.map_or(spec, |(at, _)| &spec[..at])
-}
-
-/// An import path without the ending of a source file: `@acme/ui/cart` for `@acme/ui/cart.js`. The name of a package can
-/// look as if it had one, like `chart.js`, and keeps it.
-pub fn without_file_ending(spec: &str) -> &str {
-    let bare = bare(spec);
-    match bare.len() < package(spec).len() {
-        true => spec,
-        false => bare,
-    }
 }
 
 /// Does the compiler go by this condition in a `package.json` without being told?
@@ -126,8 +110,6 @@ impl<'d> Own<'d> {
             importing: OnceCell::new(),
             nameless: OnceCell::new(),
             folders: RefCell::default(),
-            around: RefCell::default(),
-            built: RefCell::default(),
             modules: RefCell::default(),
             abouts: RefCell::default(),
             sources: RefCell::default(),
@@ -216,10 +198,11 @@ impl<'d> Own<'d> {
     /// of the folder of the package itself come the files that lie there, without their endings: what `npm init` writes,
     /// `"main": "index.js"`, says nothing about the folders beside it.
     pub fn outputs(&self, file: &ProjectPath) -> Vec<String> {
-        let Some(home) = self.around(&self.disk.full(&file.folder())) else {
+        let around = self.disk.full(&file.folder());
+        let mut above = self.above(&around);
+        let Some(home) = above.find(|at| self.about(at).name.is_some()) else {
             return Vec::new();
         };
-        let home = &*home;
         let about = self.about(home);
         let targets = about.targets.iter();
         let targets = targets.filter(|(key, _)| !key.starts_with('#'));
@@ -237,70 +220,6 @@ impl<'d> Own<'d> {
             Some(folder.unwrap_or(bare(&begin)).to_owned())
         });
         places.collect()
-    }
-
-    /// The folder of the package around this one. Without a name it is none.
-    pub fn around(&self, folder: &str) -> Option<Rc<str>> {
-        if let Some(known) = self.around.borrow().get(folder) {
-            return known.clone();
-        }
-        let mut above = self.above(folder);
-        let home = above.find(|at| self.about(at).name.is_some()).map(Rc::from);
-        let mut around = self.around.borrow_mut();
-        around.insert(folder.to_owned(), home.clone());
-        home
-    }
-
-    /// Do others get what a build makes of the package in this folder? Otherwise its `package.json` names the source.
-    pub fn is_built(&self, home: &str) -> bool {
-        if let Some(known) = self.built.borrow().get(home) {
-            return *known;
-        }
-        let about = self.about(home);
-        let mut targets = about.targets.iter();
-        let is_built = targets.any(|(key, target)| match target.path.split_once('*') {
-            _ if key.starts_with('#') => false,
-            // `./dist/parts/*.js`
-            Some((begin, _)) => {
-                let ending = target.path[bare(&target.path).len()..].trim_start_matches('.');
-                let is_code = !ending.is_empty() || target.path.ends_with('*');
-                let (within, _) = begin.rsplit_once('/').unwrap_or_default();
-                let is_there = || self.disk.is_folder(&join(home, within));
-                let is_output = || !is_there() || self.is_made(&join(home, &target.path), home);
-                is_code && !SOURCES.contains(&ending) && is_output()
-            }
-            None => {
-                let source = self.source_of(home, &self.ways(home, key));
-                source.is_some_and(|source| !source.plain)
-            }
-        });
-        let mut built = self.built.borrow_mut();
-        built.insert(home.to_owned(), is_built);
-        is_built
-    }
-
-    /// Does an absolute path lead to what others get of the package in this folder, and not to its source? The folder
-    /// itself does that, too: `package.json` says what they find there. The path can have a `*`.
-    pub fn is_made(&self, path: &str, home: &str) -> bool {
-        let is_output = || is_below(path, home) && is_in_output(&join(&path[home.len()..], "*"));
-        path == home || is_output() && !self.has_source_at(path)
-    }
-
-    /// Is there a file with source at this path? It can have a `*`.
-    fn has_source_at(&self, path: &str) -> bool {
-        let Some((begin, _)) = path.split_once('*') else {
-            return self.source_at(path).is_some();
-        };
-        let begin = begin.strip_prefix(self.disk.root()).unwrap_or(begin);
-        let begin = begin.trim_start_matches('/');
-        let files = self.disk.files();
-        let first = files.partition_point(|file| file.as_str() < begin);
-        let near = files[first..].iter().map(ProjectPath::as_str);
-        let mut near = near.take_while(|file| file.starts_with(begin));
-        near.any(|file| {
-            let ending = file.rsplit_once('.').map(|(_, ending)| ending);
-            !is_declaration(file) && ending.is_some_and(|ending| SOURCES.contains(&ending))
-        })
     }
 
     /// The folders of the packages whose `package.json` is like this.
@@ -578,24 +497,12 @@ impl<'d> Own<'d> {
             let there = sees(self.disk.root())
                 || folders.iter().all(|folder| sees(&self.disk.full(folder)));
             if !(there && source.plain) {
-                let endings = match spec == name {
-                    true => BTreeSet::new(),
-                    false => endings(&source.file),
-                };
-                for ending in endings {
-                    out.insert(format!("{spec}{ending}"), vec![source.file.clone()]);
-                }
+                out.insert(format!("{spec}.js"), vec![source.file.clone()]);
                 out.insert(spec.clone(), vec![source.file]);
             }
         }
         out
     }
-}
-
-/// The endings with which an import can name this file: its own one, and that of what is made from it.
-fn endings(file: &str) -> BTreeSet<String> {
-    let own = file[bare(file).len()..].trim_start_matches(".d");
-    [own.to_owned(), own.replacen('t', "j", 1), ".js".to_owned()].into()
 }
 
 /// The names, up to the ending, of the files that a path can stand for, whatever its own ending is.
@@ -833,52 +740,6 @@ mod tests {
     }
 
     #[test]
-    fn what_others_get_of_a_package() {
-        for (about, is_built) in [
-            (r#""types": "./dist/index.d.ts""#, true),
-            (r#""main": "./src/index.ts""#, false),
-            // They can only import its files by their paths.
-            (r#""private": true"#, false),
-            (r#""exports": {"./*": "./dist/*.js"}"#, true),
-            (r#""exports": {"./*": "./made/*.js"}"#, true),
-            (r#""exports": {"./*": "./src/*.ts"}"#, false),
-            (r#""exports": {"./*": "./src/*"}"#, false),
-            (r#""exports": {"./part-*": "./src/part-*"}"#, false),
-            // The source can lie in a folder that is called like one of a build.
-            (r#""exports": {"./*": "./lib/*.js"}"#, false),
-            (r#""exports": {"./*": "./src/lib/*"}"#, false),
-            (r#""exports": {"./*": "./src/build/*"}"#, true),
-            // Styles have no imports.
-            (
-                r#""exports": {".": "./src/index.ts", "./a.css": "./dist/a.css", "./*.css": "./dist/*.css"}"#,
-                false,
-            ),
-            // The compiler takes the first one that is there.
-            (
-                r#""exports": {".": {"types": "./src/index.ts", "default": "./dist/index.js"}}"#,
-                false,
-            ),
-            // This one is for the package itself.
-            (
-                r##""main": "./src/index.ts", "imports": {"#inner": "./dist/index.js"}"##,
-                false,
-            ),
-        ] {
-            let about = format!(r#"{{"name": "ui", {about}}}"#);
-            let project = Project::new(&[
-                ("package.json", &about),
-                ("lib/cart.ts", ""),
-                ("src/build/cart.d.ts", ""),
-                ("src/index.ts", ""),
-                ("src/lib/cart.ts", ""),
-            ]);
-            with_own(&project, |disk, own| {
-                assert_eq!(own.is_built(disk.root()), is_built, "{about}");
-            });
-        }
-    }
-
-    #[test]
     fn a_package_without_a_name() {
         let json = serde_json::json!({"imports": {"#inner": {"default": "./src/inner.ts"}}});
         let about = read(&json);
@@ -948,27 +809,6 @@ mod tests {
         assert_eq!(package("@acme/ui"), "@acme/ui");
         assert_eq!(package("react/jsx-runtime"), "react");
         assert_eq!(package("react"), "react");
-        for (spec, expected) in [
-            ("@acme/ui/cart.js", "@acme/ui/cart"),
-            ("chart.js/auto.d.ts", "chart.js/auto"),
-            ("chart.js", "chart.js"),
-            ("@acme/chart.js", "@acme/chart.js"),
-            ("#cart.ts", "#cart.ts"),
-        ] {
-            assert_eq!(without_file_ending(spec), expected);
-        }
-    }
-
-    #[test]
-    fn the_endings_of_an_import_path() {
-        for (file, expected) in [
-            ("a.ts", ".js .ts"),
-            ("a.tsx", ".js .jsx .tsx"),
-            ("a.d.mts", ".js .mjs .mts"),
-            ("a.cjs", ".cjs .js"),
-        ] {
-            assert_eq!(Vec::from_iter(endings(file)).join(" "), expected);
-        }
     }
 
     #[test]
@@ -1130,9 +970,9 @@ mod tests {
             let entry = |spec: &str, file| (spec.to_owned(), vec![join(disk.root(), file)]);
             let expected = [
                 entry("@acme/ui", "packages/ui/src/index.ts"),
+                entry("@acme/ui.js", "packages/ui/src/index.ts"),
                 entry("@acme/ui/kinds/part", "packages/ui/kinds/part.d.ts"),
                 entry("@acme/ui/kinds/part.js", "packages/ui/kinds/part.d.ts"),
-                entry("@acme/ui/kinds/part.ts", "packages/ui/kinds/part.d.ts"),
             ];
             assert_eq!(paths, Paths::from(expected));
         });
@@ -1165,14 +1005,14 @@ mod tests {
         // The compiler follows the link to a file that is source itself.
         assert_eq!(count("@acme/ui/theme", "apps/web/a.ts"), 0);
         // Another file does not see the link.
-        assert_eq!(count("@acme/ui/theme", "apps/shop/a.ts"), 3);
+        assert_eq!(count("@acme/ui/theme", "apps/shop/a.ts"), 2);
         // Only a condition of its own names the source.
-        assert_eq!(count("@acme/ui/ours", "apps/web/a.ts"), 3);
+        assert_eq!(count("@acme/ui/ours", "apps/web/a.ts"), 2);
         // `package.json` names a file that nobody has built yet: the compiler would find nothing.
-        assert_eq!(count("@acme/ui", "apps/web/a.ts"), 1);
+        assert_eq!(count("@acme/ui", "apps/web/a.ts"), 2);
         // When it is built, the compiler finds that and not the source.
         project.write("packages/ui/dist/index.d.ts", "");
-        assert_eq!(count("@acme/ui", "apps/web/a.ts"), 1);
+        assert_eq!(count("@acme/ui", "apps/web/a.ts"), 2);
         // The link at the root counts more than a second package with this name.
         std::fs::create_dir_all(at("node_modules/@acme")).unwrap();
         let link = at("node_modules/@acme/ui");

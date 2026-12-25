@@ -125,10 +125,7 @@ impl<'l> Look<'l, '_> {
                     self.tag(outer.parent().parent())?;
                     return Ok(true);
                 }
-                // `for ({ total } of carts)`: only the whole project says what the list holds, but not what other files add
-                // to a type there.
                 Kind::FOR_OF_STATEMENT | Kind::FOR_IN_STATEMENT => {
-                    self.names(outer.child(Part::Expression));
                     self.seen.lacks.push(Lack::Unknown);
                     return Ok(true);
                 }

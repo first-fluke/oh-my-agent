@@ -7,7 +7,6 @@ use oma_code_core::{
     Answer, Checked, Context, Diagnostic, Found, Open, ProjectPath, Reason, Refusal, Severity,
     TextToCheck, Why,
 };
-use rustc_hash::FxHashMap;
 
 use crate::analyzer::{Analyzer, Finding, Said};
 use crate::paths;
@@ -18,9 +17,6 @@ use crate::world::{F, World, found};
 
 /// The packages and the options that count for a file. The server can work with one of each at a time.
 type Setup<'a> = [Option<&'a str>; 2];
-
-/// From so many files on, the server looks at their folder as a whole.
-const MANY: usize = 100;
 
 pub fn diagnostics(context: &Context, texts: &[TextToCheck]) -> Answer<Vec<Checked>> {
     context.set_lasting("the analyzer still reads the SDK and the packages of this project");
@@ -69,27 +65,7 @@ pub fn diagnostics(context: &Context, texts: &[TextToCheck]) -> Answer<Vec<Check
             let said = analyzer.check_yaml(&files.collect::<Vec<_>>())?;
             check.judge(&world, yaml, said);
         }
-        let mut said = FxHashMap::default();
-        for folder in wholes(&world, &mut settings, &dart) {
-            said.extend(analyzer.check_folder(folder)?);
-            begun = None;
-        }
         for (setup, files) in dart {
-            let folder = settings.folder(paths::folder(files[0].1.path));
-            let project = settings.project(folder.config);
-            // What it has said about a part is right only when it knows the library, too.
-            let (known, files): (Files, Files) = files.into_iter().partition(|(_, file)| {
-                let library = project.library_by_name(file);
-                let is_said = |file: F| said.contains_key(file.path);
-                is_said(file) && library.is_none_or(is_said)
-            });
-            let found = known.iter().map(|(_, file)| said.remove(file.path));
-            let found = found.map(|found| Ok(found.unwrap_or_default()));
-            let found = found.collect();
-            check.judge(&world, known, found);
-            if files.is_empty() {
-                continue;
-            }
             if begun != Some(setup) {
                 let mut roots = files.iter().map(|(_, file)| file.path);
                 let on_disk = roots.clone().find(|path| Path::new(path).is_file());
@@ -98,6 +74,8 @@ pub fn diagnostics(context: &Context, texts: &[TextToCheck]) -> Answer<Vec<Check
                 begun = Some(setup);
             }
             // The server has to know the library of a part that says only its name.
+            let folder = settings.folder(paths::folder(files[0].1.path));
+            let project = settings.project(folder.config);
             let libraries = files
                 .iter()
                 .filter_map(|(_, file)| project.library_by_name(file));
@@ -114,45 +92,6 @@ pub fn diagnostics(context: &Context, texts: &[TextToCheck]) -> Answer<Vec<Check
         analyzer.finish(context);
     }
     check.answer()
-}
-
-/// The folders at which the server looks as a whole: for each package configuration the one that holds its asked files,
-/// if there are many, and if they are at least half of what the server would look at there.
-fn wholes<'a>(
-    world: &World<'a>,
-    settings: &mut Settings<'_, 'a>,
-    dart: &BTreeMap<Setup<'a>, Files<'a>>,
-) -> Vec<&'a str> {
-    // An older server also runs plugins there. And until Dart 3.10 its cache is out of date for a file when only
-    // another file of the same library has changed.
-    if settings.dart < (3, 12) {
-        return Vec::new();
-    }
-    let mut folders = BTreeMap::<Option<&str>, (&str, usize)>::new();
-    for ([config, _], files) in dart {
-        for (_, file) in files {
-            let folder = paths::folder(file.path);
-            let (whole, asked) = folders.entry(*config).or_insert((folder, 0));
-            *whole = paths::common(whole, folder);
-            *asked += 1;
-        }
-    }
-    let mut wholes = Vec::<&str>::new();
-    for (folder, asked) in folders.into_values() {
-        let is_known = wholes.iter().any(|whole| paths::is_within(folder, whole));
-        // It cannot watch a folder that is only in the question.
-        if asked < MANY || is_known || !Path::new(folder).is_dir() {
-            continue;
-        }
-        let dart = |path: &&ProjectPath| path.extension() == Some("dart");
-        let files = world.files().iter().filter(dart);
-        let files = files.map(|path| world.own_file(path));
-        let files = files.filter(|file| paths::is_within(file.path, folder));
-        if files.filter(|file| !settings.leaves_out(file)).count() <= 2 * asked {
-            wholes.push(folder);
-        }
-    }
-    wholes
 }
 
 /// What is known so far.

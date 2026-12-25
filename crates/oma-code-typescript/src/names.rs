@@ -15,7 +15,6 @@ use oma_code_core::{Context, Language, Open, ProjectPath, Refusal, SourceText, W
 
 use crate::config::Configs;
 use crate::graph::{Graph, Modules, is_mixed};
-use crate::mixed::other_name;
 use crate::statements::{DEFAULT, Passed, Statements};
 
 /// Who can use a declaration?
@@ -386,12 +385,7 @@ impl Finder<'_> {
         let words: Vec<_> = words.collect();
         let has = |file: &&ProjectPath| {
             let text = self.texts.text(file);
-            let mut others = names
-                .public
-                .iter()
-                .filter_map(|name| other_name(file, name));
             words.iter().any(|word| word.is_in(text.as_str()))
-                || others.any(|other| text.as_str().contains(&other))
         };
         self.graph.files().iter().filter(has).cloned().collect()
     }

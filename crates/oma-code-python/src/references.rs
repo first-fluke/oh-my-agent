@@ -11,11 +11,9 @@ mod tests;
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::mem;
-use std::sync::Arc;
 
 use oma_code_core::{
-    Answer, Context, Found, Open, Place, ProjectPath, Refusal, SourceText, Symbol, Use, UseKind,
-    Why,
+    Answer, Context, Found, Open, Place, ProjectPath, Refusal, Symbol, Use, UseKind, Why,
 };
 
 use self::classes::Classes;
@@ -27,7 +25,7 @@ use crate::influence::Doubts;
 use crate::mentions::{Asked, Look, Mention, Mentions, Scope};
 use crate::setup::{Setup, Step};
 use crate::tokens::Role;
-use crate::ty::{Said, Spot, Target, Ty, Type};
+use crate::ty::{Spot, Target, Ty, Type};
 use crate::walk::{About, Unsure};
 
 pub fn references(context: &Context, symbol: &Symbol) -> Answer<Vec<Use>> {
@@ -81,7 +79,7 @@ pub fn references(context: &Context, symbol: &Symbol) -> Answer<Vec<Use>> {
             ty.begin(&root, setup)?;
             // Later everything that is left is asked about by its place.
             if order == Order::Shared {
-                search.list(&mut ty, &mentions.renamed, &inside, &all)?;
+                search.list(&mut ty, &mentions.renamed, &inside)?;
                 search.drop_texts(&mut ty, &mut here)?;
             }
             search.ask(ty, &environments, &group, (round, step), here, &mut rest)?;
@@ -163,7 +161,6 @@ impl Search<'_> {
         ty: &mut Ty,
         renamed: &[Spot],
         inside: &BTreeSet<&ProjectPath>,
-        mentions: &[Mention],
     ) -> Result<(), Refusal> {
         let asked = self.asked;
         let led = ty.definitions(renamed)?;
@@ -212,20 +209,15 @@ impl Search<'_> {
             };
             import.star || names.any(is_same)
         });
-        // The same name comes from elsewhere as well, and `ty` has listed the uses of both.
-        let is_mixed = is_imported && !matches!(asked.scope, Scope::Member(_));
-        let others = mentions.iter().map(|mention| &mention.spot);
-        let others = others.filter(|spot| !inside.contains(&spot.path));
-        if is_mixed || self.is_held(uses.iter().chain(others))? {
-            let all: Vec<_> = uses.iter().cloned().collect();
-            for (spot, led) in all.iter().zip(self.definitions(ty, &all)?) {
-                let led = led.unwrap_or_default();
-                // A name between quotes leads nowhere.
-                let is_text = led.is_empty() && self.called(spot)?.is_none();
-                if !is_text && !led.iter().any(|target| self.is_ours(target)) {
-                    uses.remove(spot);
-                }
-            }
+        if is_imported && !matches!(asked.scope, Scope::Member(_)) {
+            // The same name comes from elsewhere as well, and `ty` has listed the uses of both.
+            let all: Vec<_> = uses.into_iter().collect();
+            let led = ty.definitions(&all)?;
+            let ours = all.into_iter().zip(led).filter(|(_, led)| {
+                let led = led.as_deref().unwrap_or_default();
+                led.is_empty() || led.iter().any(|target| self.is_ours(target))
+            });
+            uses = ours.map(|(spot, _)| spot).collect();
         }
         self.uses.extend(uses);
         Ok(())
@@ -326,66 +318,6 @@ impl Search<'_> {
         Ok(())
     }
 
-    /// Can something else hold the function that was asked? Then one of its uses is no call.
-    fn is_held<'s>(&self, uses: impl Iterator<Item = &'s Spot>) -> Result<bool, Refusal> {
-        if !self.asked.is_function || self.asked.fixture.is_some() {
-            return Ok(false);
-        }
-        for spot in uses {
-            let tokens = self.files.tokens(&spot.path)?;
-            if let Some(name) = tokens.at(spot.offset)
-                && matches!(tokens.role_of(name), Role::Name | Role::Attribute)
-                && !tokens.is(name + 1, "(")
-                && !tokens.is(tokens.statement(name), "@")
-            {
-                return Ok(true);
-            }
-        }
-        Ok(false)
-    }
-
-    /// The name at this place, if it is called there.
-    fn called(&self, spot: &Spot) -> Result<Option<usize>, Refusal> {
-        let tokens = self.files.tokens(&spot.path)?;
-        let name = tokens.at(spot.offset);
-        Ok(name.filter(|name| tokens.is(name + 1, "(")))
-    }
-
-    /// Where the names at these places lead.
-    ///
-    /// From a call `ty` also leads to the function that is called in the end. When a variable or a property gives that
-    /// function, the name is theirs, and it stays when the function gets another one. So `ty` gets such a call once more in
-    /// other brackets: then it says only what the name is.
-    fn definitions(&self, ty: &mut Ty, spots: &[Spot]) -> Result<Vec<Said<Vec<Target>>>, Refusal> {
-        let mut all = ty.definitions(spots)?;
-        let (mut held, mut calls) = (Vec::new(), BTreeMap::<_, Vec<_>>::new());
-        for (number, (spot, led)) in spots.iter().zip(&all).enumerate() {
-            let led = led.iter().flatten();
-            let inside = led.filter(|target| matches!(target, Target::Inside(_)));
-            let (ours, others): (Vec<_>, Vec<_>) = inside.partition(|target| self.is_ours(target));
-            if self.asked.is_function
-                && !ours.is_empty()
-                && !others.is_empty()
-                && let Some(name) = self.called(spot)?
-            {
-                held.push(number);
-                calls.entry(&spot.path).or_default().push(name);
-            }
-        }
-        for (path, names) in &calls {
-            let text = self.files.tokens(path)?.without_calls(names);
-            ty.write(path, Arc::new(SourceText::new(text)))?;
-        }
-        let spots: Vec<_> = held.iter().map(|number| spots[*number].clone()).collect();
-        for (number, led) in held.into_iter().zip(ty.definitions(&spots)?) {
-            all[number] = led;
-        }
-        for path in calls.into_keys() {
-            ty.write(path, self.files.context.read(path)?)?;
-        }
-        Ok(all)
-    }
-
     fn is_ours(&self, target: &Target) -> bool {
         matches!(target, Target::Inside(spot) if self.asked.declared.contains(spot) || self.uses.contains(spot))
     }
@@ -411,7 +343,7 @@ impl Search<'_> {
             )
         });
         let spots: Vec<_> = named.iter().map(|mention| mention.spot.clone()).collect();
-        let led = self.definitions(ty, &spots)?;
+        let led = ty.definitions(&spots)?;
         self.find_inherited(ty, led.iter().flatten().flatten())?;
         let (mut unknown, mut requests, mut parameters) = (Vec::new(), Vec::new(), Vec::new());
         for (mention, led) in named.into_iter().zip(led) {

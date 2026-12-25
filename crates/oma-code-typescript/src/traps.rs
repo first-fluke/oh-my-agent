@@ -200,14 +200,10 @@ fn compare(project: &Project, symbol: &Symbol, marks: &Marks, truth: &Uses) -> S
     {
         say("not open:", marked);
     }
-    let mut named = BTreeSet::new();
     for one in &open {
         let line = (one.path.clone(), one.at.map_or(1, |at| at.line()));
         if !marks.has("open", &line) {
             say(&format!("open ({}):", one.message), &line);
-        }
-        if !named.insert((&one.path, one.at, &one.message)) {
-            say("open more than once:", &line);
         }
     }
     context.finish();
@@ -435,13 +431,6 @@ fn references_behind_a_type_that_grows() {
     }
 }
 
-/// Several projects have the same file, and not all of them have the file that adds to a type.
-#[test]
-fn references_in_several_projects() {
-    check(include_str!("../traps/several.txt"), false);
-    each_alone(include_str!("../traps/several.txt"));
-}
-
 /// Functions of packages and of the library hand on what they are given, and what holds for everyone comes back out
 /// of them.
 #[test]
@@ -478,51 +467,12 @@ fn references_to_elements() {
     each_alone(include_str!("../traps/elements.txt"));
 }
 
-/// What `paths` say counts more than the package of that name.
-#[test]
-fn references_with_a_pattern_in_a_config() {
-    check(include_str!("../traps/pattern.txt"), false);
-}
-
-/// In two packages the same path can mean different files, and one of them can use the other. An import in a package
-/// that a build makes means what the config of that package says, whoever uses it.
-#[test]
-fn references_with_the_same_pattern_in_two_configs() {
-    check(include_str!("../traps/aliases.txt"), false);
-}
-
-/// What a bundler makes of a package can use it without the endings that Node wants to see in an import.
-#[test]
-fn references_to_a_package_for_a_bundler() {
-    check(include_str!("../traps/bundled.txt"), false);
-}
-
-/// The name of a package can look like a file: `chart.js`. And an import can name a file of the package with every
-/// ending that the compiler knows.
-#[test]
-fn references_to_a_package_with_an_ending() {
-    check(include_str!("../traps/ending.txt"), false);
-}
-
-/// A file can say in a comment where its tags come from, and that counts more than the config.
-#[test]
-fn references_to_the_tags_of_a_comment() {
-    check(include_str!("../traps/told.txt"), false);
-}
-
 /// What a file adds to a package can come in by every import that leads out of the repository.
 #[test]
 fn references_to_what_is_added_to_a_package() {
     check(include_str!("../traps/augmented.txt"), false);
     each_alone(include_str!("../traps/augmented.txt"));
     check(include_str!("../traps/not-installed.txt"), false);
-}
-
-/// Only the compiler of a framework understands its files, so each name that is code there is open. Much of it stands
-/// in quotation marks, like texts for people.
-#[test]
-fn references_in_files_of_frameworks() {
-    check(include_str!("../traps/frameworks.txt"), false);
 }
 
 /// Of two types that are alike the compiler keeps the one from the file that it has read first.

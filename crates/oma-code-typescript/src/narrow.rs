@@ -6,13 +6,12 @@
 //! by then needs nothing else. The rest is left to the whole project, and so is everything as soon as too much is on
 //! the way, or something that the walk does not follow.
 
-use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet, HashSet};
-use std::rc::Rc;
 
 use oma_code_core::{Language, ProjectPath, Refusal, Why, Word};
 
 use crate::api::Failure;
+use crate::cost;
 use crate::doubt::MOVED;
 use crate::judge::{Judge, Places, Verdict, members};
 use crate::names::Names;
@@ -20,7 +19,6 @@ use crate::program::{Checker, Compiler, Handle, Level, Project};
 use crate::references::{Around, Known, Search};
 use crate::subject::Subject;
 use crate::walk::{Behind, Lack, Walk};
-use crate::ways::Decided;
 use crate::{packages, pinned};
 
 /// When more files than these have the name, or more others are on the way, or the way is longer, the whole
@@ -37,10 +35,6 @@ struct Narrow<'n, 'q> {
     around: Around<'q>,
     subject: &'n Subject,
     names: &'n Names,
-    /// The places that the question is about.
-    wanted: &'n Places,
-    /// In which projects each file is looked at, by their configs. At first it is only the nearest one.
-    asked: RefCell<HashSet<(Rc<str>, ProjectPath)>>,
 }
 
 /// Some files of one project with places that are open.
@@ -53,8 +47,6 @@ struct Part {
     /// The files that hold there without an import: that of the declaration, those that declare something for
     /// everyone when one of them knows the symbol, and those that add to something on the way.
     around: BTreeSet<ProjectPath>,
-    /// The files that add to something on the way, when somebody has looked last whether other projects have the same.
-    compared: BTreeSet<ProjectPath>,
     /// Files of packages that declare something for everyone in the project, once somebody has looked for them.
     packages: Option<Vec<String>>,
     /// Can a package that nobody imports at these places help?
@@ -63,15 +55,6 @@ struct Part {
     /// Does something here depend on the order in which the compiler reads the files? That is rare, and it takes time
     /// to find out the right one. So at first they come by their names.
     needs_order: bool,
-}
-
-impl Part {
-    /// Begins with what holds around the files with the places.
-    fn surround(&mut self) {
-        let files = &self.project.files;
-        let others = self.around.iter().filter(|file| !files.contains(*file));
-        self.project.others = others.cloned().collect();
-    }
 }
 
 /// What to do with a part after the walk went through it.
@@ -91,20 +74,12 @@ pub(crate) struct Narrowed {
     pub known: Known,
     /// Places for which only the whole project is enough, or costs less.
     pub open: Places,
-    /// The same in projects that are not the nearest ones of the files, by their configs.
-    pub elsewhere: BTreeMap<Rc<str>, Places>,
-    /// Parts of such projects at which nobody has looked yet.
-    begun: Vec<Part>,
 }
 
 impl Narrowed {
-    fn leave(&mut self, project: &Project, places: Places) {
-        let open = match project.elsewhere() {
-            Some(config) => self.elsewhere.entry(config.clone()).or_default(),
-            None => &mut self.open,
-        };
+    fn leave(&mut self, places: Places) {
         for (file, places) in places {
-            open.entry(file).or_default().extend(places);
+            self.open.entry(file).or_default().extend(places);
         }
     }
 }
@@ -119,21 +94,20 @@ impl<'q> Search<'q> {
         names: &Names,
         wanted: &Places,
     ) -> Result<Narrowed, Failure> {
-        let nearest = |file: &ProjectPath| Some((around.configs.of(file)?, file.clone()));
         let narrow = Narrow {
             search: self,
             around,
             subject,
             names,
-            wanted,
-            asked: RefCell::new(wanted.keys().filter_map(nearest).collect()),
         };
         let mut all = Narrowed::default();
         let parts = narrow.apart(wanted)?.into_iter();
-        let is_large = |part: &Part| part.places.len() > MOST_FILES;
+        let farther = cost::tries().farther;
+        let is_large = |part: &Part| part.places.len() > MOST_FILES * farther;
         let (large, mut parts): (Vec<_>, Vec<_>) = parts.partition(is_large);
         for part in large {
-            all.leave(&part.project, part.places);
+            cost::left("many files", &part.project, &part.places);
+            all.leave(part.places);
         }
         for level in [Level::Files, Level::Library] {
             parts = narrow.step(compiler, level, false, parts, &mut all)?;
@@ -144,13 +118,17 @@ impl<'q> Search<'q> {
             match (part.needs_browser, part.needs_packages) {
                 (true, _) => groups[1].1.push(part),
                 (false, true) => groups[0].1.push(part),
-                (false, false) => all.leave(&part.project, part.places),
+                (false, false) => {
+                    cost::left("nothing helps", &part.project, &part.places);
+                    all.leave(part.places);
+                }
             }
         }
         for (level, parts) in groups {
             let left = narrow.step(compiler, level, true, parts, &mut all)?;
             for part in left {
-                all.leave(&part.project, part.places);
+                cost::left("open at last", &part.project, &part.places);
+                all.leave(part.places);
             }
         }
         Ok(all)
@@ -171,35 +149,29 @@ impl<'q> Narrow<'_, 'q> {
         let new = |part| {
             (
                 part,
-                Walk::new(self.around.ways).at_most(MOST_STEPS, MOST_OUTSIDE),
+                Walk::new(self.around.ways).at_most(
+                    MOST_STEPS * cost::tries().farther,
+                    MOST_OUTSIDE * cost::tries().farther,
+                ),
             )
         };
         let mut loaded: Vec<_> = parts.into_iter().map(new).collect();
         let mut left = Vec::new();
         while !loaded.is_empty() {
             for (part, _) in loaded.iter_mut().filter(|(part, _)| part.needs_order) {
-                let project = &part.project;
-                let (files, others) = (&project.files, &project.others);
-                let order = self
-                    .around
-                    .graph
-                    .arrange(project.elsewhere(), files, others, false)?;
-                part.project.order = order;
+                let Project { files, others, .. } = &part.project;
+                part.project.order = self.around.graph.arrange(files, others, false)?;
             }
-            let projects = loaded.iter().map(|(part, _)| {
-                let project = part.project.clone();
-                let guests = self.around.ways.guests(&project, Decided::new());
-                Project { guests, ..project }
-            });
+            let projects = loaded.iter().map(|(part, _)| part.project.clone());
             compiler.load(level, projects.collect())?;
             for (number, (mut part, mut walk)) in
                 std::mem::take(&mut loaded).into_iter().enumerate()
             {
                 let checker = Checker::new(compiler, &compiler.programs()[number]);
-                match self.walked(checker, for_everyone, &mut part, &mut walk, all)? {
+                match self.walked(checker, for_everyone, &mut part, &mut walk)? {
                     Next::More => loaded.push((part, walk)),
                     Next::Again(parts) => loaded.extend(parts.into_iter().map(new)),
-                    Next::Leave => all.leave(&part.project, part.places),
+                    Next::Leave => all.leave(part.places),
                     Next::Judge => {
                         let has_order = part.needs_order;
                         self.judged(checker, &mut part, &mut walk, all)?;
@@ -213,7 +185,6 @@ impl<'q> Narrow<'_, 'q> {
                     }
                 }
             }
-            loaded.extend(all.begun.drain(..).map(new));
         }
         Ok(left)
     }
@@ -225,13 +196,12 @@ impl<'q> Narrow<'_, 'q> {
         for_everyone: bool,
         part: &mut Part,
         walk: &mut Walk,
-        all: &mut Narrowed,
     ) -> Result<Next, Refusal> {
         let members = members(checker, &part.places)?.into_iter().flatten();
         let members: Vec<_> = members.chain(part.keys.iter().cloned()).collect();
         walk.go(checker, &members)?;
-        if let Some(parts) = self.grown(part, walk, all)? {
-            return Ok(Next::Again(parts));
+        if let Some(next) = self.grown(part, walk)? {
+            return Ok(next);
         }
         let mut has_more = walk.extend(&mut part.project, checker.has_library());
         if for_everyone {
@@ -240,7 +210,16 @@ impl<'q> Narrow<'_, 'q> {
         }
         let project = &part.project;
         let added = project.others.len() + project.outside.len();
-        let is_large = !walk.is_whole() || added > MOST_ADDED + part.around.len();
+        let most = MOST_ADDED * cost::tries().farther;
+        let is_large = !walk.is_whole() || added > most + part.around.len();
+        if is_large {
+            let around = part.around.len();
+            let why = format!(
+                "walk is whole: {}, added {added}, around {around}",
+                walk.is_whole()
+            );
+            cost::left(&why, project, &part.places);
+        }
         Ok(match (is_large, has_more) {
             (true, _) => Next::Leave,
             (false, true) => Next::More,
@@ -248,18 +227,15 @@ impl<'q> Narrow<'_, 'q> {
         })
     }
 
-    /// The same places with the files that add to something on the way, if some of these are new. Nothing has to import
-    /// them, but `Cart extends { total: number } ? Full : Empty` depends on what they say.
-    fn grown(
-        &self,
-        part: &mut Part,
-        walk: &Walk,
-        all: &mut Narrowed,
-    ) -> Result<Option<Vec<Part>>, Refusal> {
+    /// What to do when other files add to something on the way. Nothing has to import them, but
+    /// `Cart extends { total: number } ? Full : Empty` depends on what they say.
+    fn grown(&self, part: &Part, walk: &Walk) -> Result<Option<Next>, Refusal> {
         let Around { graph, ways, .. } = self.around;
+        let Project { files, others, .. } = &part.project;
+        let is_new = |file: &&ProjectPath| !files.contains(*file) && !others.contains(*file);
         let mut adding: BTreeMap<_, BTreeSet<_>> = BTreeMap::new();
         for name in walk.declares() {
-            for file in graph.adding_to(name) {
+            for file in graph.adding_to(name).iter().filter(is_new) {
                 adding.entry(file).or_default().insert(name);
             }
         }
@@ -267,125 +243,37 @@ impl<'q> Narrow<'_, 'q> {
             return Ok(None);
         }
         // The files with the places can be in several projects, and not each of these has the same ones.
-        let mut groups: BTreeMap<BTreeSet<_>, Places> = BTreeMap::new();
+        let mut groups: BTreeMap<Vec<_>, Places> = BTreeMap::new();
         for (file, places) in &part.places {
-            let around = match part.project.elsewhere() {
-                Some(config) => graph.around_in(Some(config), file)?,
-                None => graph.around(file)?,
-            };
+            let around = graph.around(file)?;
             let own = adding
                 .keys()
                 .filter(|file| around.speaking.contains(**file));
             let group = groups.entry(own.copied().collect()).or_default();
             group.insert(file.clone(), places.clone());
         }
-        // And one file can be in several. But what somebody adds to a window changes nothing for the others.
-        let counting: BTreeSet<_> = walk.declares_itself().collect();
-        let adds = adding
-            .iter()
-            .filter(|(_, names)| !names.is_disjoint(&counting));
-        let adds: BTreeSet<_> = adds.map(|(file, _)| *file).collect();
-        if !adds.iter().copied().eq(&part.compared) {
-            part.compared = adds.iter().copied().cloned().collect();
-            let parts = self.elsewhere(&adds, &groups)?;
-            all.begun.extend(parts);
-        }
-        let Project { files, others, .. } = &part.project;
-        let is_new = |file: &&&ProjectPath| !files.contains(**file) && !others.contains(**file);
-        if !groups.keys().flatten().any(|file| is_new(&file)) {
-            return Ok(None);
-        }
-        let mut parts = Vec::new();
-        for (own, places) in groups {
-            let new: Vec<_> = own.iter().filter(is_new).collect();
-            if new.len() > MOST_ADDED {
-                all.leave(&part.project, places);
-                continue;
+        match groups.keys().map(Vec::len).max() {
+            None | Some(0) => return Ok(None),
+            Some(1..=MOST_ADDED) => {}
+            Some(_) => {
+                cost::left("many files add to it", &part.project, &part.places);
+                return Ok(Some(Next::Leave));
             }
+        }
+        let parts = groups.into_iter().map(|(own, places)| {
+            let mut part = part.clone();
+            part.project.files = places.keys().cloned().collect();
             let mut grown = part.project.clone();
-            grown.files = places.keys().cloned().collect();
-            for file in new {
+            for file in own {
                 ways.grow(&mut grown, file, adding[file].iter().copied());
             }
-            let mut part = part.clone();
             let new = grown.others.difference(&part.project.others);
             part.around.extend(new.cloned());
             part.project = grown;
             part.places = places;
-            parts.push(part);
-        }
-        Ok(Some(parts))
-    }
-
-    /// The same files in other projects that certainly have them, too, but not the same ones of those that are `adding`
-    /// something. For each such choice one project is enough. `groups`: which ones the files are together with so far.
-    fn elsewhere(
-        &self,
-        adding: &BTreeSet<&ProjectPath>,
-        groups: &BTreeMap<BTreeSet<&ProjectPath>, Places>,
-    ) -> Result<Vec<Part>, Refusal> {
-        let graph = self.around.graph;
-        let home = &self.subject.file;
-        let files: Vec<_> = groups.values().flat_map(Places::keys).cloned().collect();
-        let leading = graph.loading(files.iter().cloned())?;
-        let mut asked = self.asked.borrow_mut();
-        let (mut parts, mut seen) = (Vec::new(), HashSet::new());
-        for config in graph.projects(&files, &leading)? {
-            let has = |file: &ProjectPath| graph.surely_has(Some(&config), true, file);
-            if !has(home)? {
-                continue;
-            }
-            let ambient = graph.around_in(Some(&config), home)?;
-            let there = adding
-                .iter()
-                .filter(|file| ambient.speaking.contains(**file));
-            let there: BTreeSet<_> = there.copied().collect();
-            let mut places = Places::new();
-            let others = groups
-                .iter()
-                .filter(|(own, _)| !own.intersection(adding).eq(&there));
-            for file in others.flat_map(|(_, places)| places.keys()) {
-                if has(file)?
-                    && seen.insert((file, there.clone()))
-                    && asked.insert((config.clone(), file.clone()))
-                {
-                    places.insert(file.clone(), self.wanted[file].clone());
-                }
-            }
-            if places.is_empty() {
-                continue;
-            }
-            let mut around = BTreeSet::from([home.clone()]);
-            if !ambient.speaking.is_disjoint(&self.names.speaking) {
-                around.extend(ambient.speaking.iter().cloned());
-            }
-            let mut part = self.part(Some(config), around);
-            part.project.is_elsewhere = true;
-            part.project.files = places.keys().cloned().collect();
-            part.places = places;
-            part.surround();
-            parts.push(part);
-        }
-        Ok(parts)
-    }
-
-    /// A part of the project with this config that has no files yet.
-    fn part(&self, config: Option<Rc<str>>, around: BTreeSet<ProjectPath>) -> Part {
-        Part {
-            project: Project {
-                options: self.around.ways.options(config.as_deref()),
-                config,
-                ..Project::default()
-            },
-            places: Places::new(),
-            keys: Vec::new(),
-            around,
-            compared: BTreeSet::new(),
-            packages: None,
-            needs_packages: false,
-            needs_browser: false,
-            needs_order: false,
-        }
+            part
+        });
+        Ok(Some(Next::Again(parts.collect())))
     }
 
     /// Says what is certain about the places of a part, and leaves only what can help the others in its project.
@@ -458,7 +346,8 @@ impl<'q> Narrow<'_, 'q> {
                 left_keys.extend(keys);
             }
         }
-        all.leave(&part.project, beyond);
+        cost::left("beyond the packages", &part.project, &beyond);
+        all.leave(beyond);
         let places = std::mem::replace(&mut part.places, open);
         let mut found = Known::default();
         found.collect(places, verdicts);
@@ -534,7 +423,12 @@ impl<'q> Narrow<'_, 'q> {
     /// The files with these places, by what the imports in their projects mean, and by what holds there for
     /// everyone.
     fn apart(&self, wanted: &Places) -> Result<Vec<Part>, Refusal> {
-        let Around { graph, configs, .. } = self.around;
+        let Around {
+            graph,
+            configs,
+            ways,
+            ..
+        } = self.around;
         let mut parts = BTreeMap::new();
         for (file, places) in wanted {
             let config = configs.of(file);
@@ -555,12 +449,31 @@ impl<'q> Narrow<'_, 'q> {
             let is_stray = graph.is_stray(config.as_deref(), file)?;
             let part = parts
                 .entry((meaning, around.clone(), is_stray))
-                .or_insert_with(|| self.part(config, around));
+                .or_insert_with(|| Part {
+                    project: Project {
+                        options: ways.options(config.as_deref()),
+                        config,
+                        ..Project::default()
+                    },
+                    places: Places::new(),
+                    keys: Vec::new(),
+                    around,
+                    packages: None,
+                    needs_packages: false,
+                    needs_browser: false,
+                    needs_order: false,
+                });
             part.project.files.insert(file.clone());
             part.places.insert(file.clone(), places.clone());
         }
         let mut parts: Vec<_> = parts.into_values().collect();
-        parts.iter_mut().for_each(Part::surround);
+        for Part {
+            project, around, ..
+        } in &mut parts
+        {
+            let others = around.iter().filter(|file| !project.files.contains(*file));
+            project.others = others.cloned().collect();
+        }
         Ok(parts)
     }
 }

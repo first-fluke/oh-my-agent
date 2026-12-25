@@ -26,6 +26,7 @@ mod system;
 pub mod testing;
 mod text;
 mod threads;
+pub mod trace;
 pub mod uri;
 mod word;
 

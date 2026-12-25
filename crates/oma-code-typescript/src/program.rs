@@ -17,6 +17,7 @@ use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::{Map, Value, json};
 
 use crate::api::{Api, Each, Failure, Request, Talk};
+use crate::cost::{self, Cost};
 use crate::disk::{Disk, folder, is_below, is_installed, join, name};
 use crate::pinned::{Flags, Kind, objects, symbols, types};
 use crate::tree::{Node, Tree};
@@ -84,8 +85,6 @@ const STAND_INS: &str = "oma-names.d.ts";
 pub struct Project {
     /// The real config, when there is one.
     pub config: Option<Rc<str>>,
-    /// Is another config nearer to the files that the question is about? Then they are in both projects.
-    pub is_elsewhere: bool,
     /// The files that the question is about in this project.
     pub files: BTreeSet<ProjectPath>,
     /// More files without which it cannot be answered.
@@ -101,25 +100,6 @@ pub struct Project {
     pub packages: Vec<String>,
     /// The configs of the projects that this one builds upon. An import of what they build leads to their source.
     pub references: Vec<String>,
-    /// Those of its files whose imports another config explains.
-    pub guests: Vec<Guests>,
-}
-
-/// Files of other projects by the config that says what their imports mean, see
-/// [`Configs::deciding`](crate::config::Configs::deciding).
-#[derive(Debug, Clone, PartialEq)]
-pub struct Guests {
-    pub config: Rc<str>,
-    pub files: BTreeSet<ProjectPath>,
-    /// Options that count more than those of the config.
-    pub options: Map<String, Value>,
-}
-
-impl Project {
-    /// Its config when that is not the nearest one of its files.
-    pub fn elsewhere(&self) -> Option<&Rc<str>> {
-        self.config.as_ref().filter(|_| self.is_elsewhere)
-    }
 }
 
 /// A project that is loaded.
@@ -512,9 +492,14 @@ impl<'q> Compiler<'q> {
     /// # Errors
     /// The question is over, or the compiler fails.
     pub fn load(&mut self, level: Level, projects: Vec<Project>) -> Result<(), Failure> {
-        if !self.api.get_mut().reserve(level.usual_mb()) {
+        let is_apart = cost::tries().is_apart && level == Level::Everything;
+        if is_apart || !self.api.get_mut().reserve(level.usual_mb()) {
             self.restart(level)?;
         }
+        if cost::tries().is_first && level == Level::Everything {
+            self.let_go()?;
+        }
+        let mut cost = Cost::begin(level, &projects, self.memory_mb());
         let gone: Vec<_> = self.programs.drain(..).map(|gone| gone.path).collect();
         for project in &projects {
             for path in project.files.union(&project.others) {
@@ -549,6 +534,7 @@ impl<'q> Compiler<'q> {
             path.contains("/node_modules/") && !is_below(&key_of(path, exact), library)
         };
         let text = |path: &str| {
+            cost.reads(path, is_below(&key_of(path, exact), library));
             let other = || texts.get(&key_of(path, exact));
             if let Some(text) = written.get(path).or_else(other) {
                 return Some(text.clone());
@@ -566,7 +552,9 @@ impl<'q> Compiler<'q> {
             text.ok().map(|text| text.as_str().to_owned())
         };
         let answer = Request::<Snapshot>::new("updateSnapshot", &asked);
-        let answer = self.api.get_mut().ask(&answer, text)?;
+        let answer = self.api.get_mut().ask(&answer, text);
+        cost.end(answer.is_ok(), self.memory_mb());
+        let answer = answer?;
         let opened = answer.projects.into_iter();
         let mut ids: HashMap<_, _> = opened.map(|one| (one.config_file_name, one.id)).collect();
         for (path, project) in configs.into_iter().zip(projects) {
@@ -598,6 +586,26 @@ impl<'q> Compiler<'q> {
         Ok(())
     }
 
+    pub fn memory_mb(&self) -> u32 {
+        self.api.borrow().memory_mb()
+    }
+
+    /// Closes what is loaded before anything else is opened.
+    fn let_go(&mut self) -> Result<(), Failure> {
+        let gone: Vec<_> = self.programs.drain(..).map(|gone| gone.path).collect();
+        if gone.is_empty() {
+            return Ok(());
+        }
+        let close = json!({ "closeProjects": gone });
+        let close = Request::<Snapshot>::new("updateSnapshot", &close);
+        let empty = self.api.get_mut().ask(&close, |_| None::<&str>)?;
+        if let Some(snapshot) = self.snapshot.replace(empty.snapshot) {
+            let release = Request::<Value>::new("release", &json!({ "snapshot": snapshot }));
+            self.api.get_mut().ask(&release, |_| None::<&str>)?;
+        }
+        Ok(())
+    }
+
     /// Ends the compiler and waits for memory for another one. Whoever holds some while waiting for more
     /// keeps others from ending.
     fn restart(&mut self, level: Level) -> Result<(), Failure> {
@@ -610,27 +618,18 @@ impl<'q> Compiler<'q> {
         Ok(())
     }
 
-    /// Loads these projects as they are, for tests that compare with everything. Each has a config, and perhaps options
-    /// and guests.
+    /// Loads the projects of these configs as they are, for tests that compare with everything. The options count
+    /// more than what a config says itself.
     #[cfg(test)]
-    pub fn open(&mut self, projects: Vec<Project>) -> Result<(), Failure> {
+    pub fn open(&mut self, configs: &[(String, Map<String, Value>)]) -> Result<(), Failure> {
         let mut written = HashMap::new();
-        let paths = projects.iter().map(|project| {
-            let config = project.config.as_deref().expect("it has one");
-            if project.options.is_empty() && project.guests.is_empty() {
-                return config.to_owned();
+        let paths = configs.iter().map(|(config, options)| {
+            if options.is_empty() {
+                return config.clone();
             }
-            self.count += 1;
-            let told = |options: &Map<String, Value>| json!(options);
-            let references = self.invite(&project.guests, told, &mut written);
-            let mut text = json!({
-                "extends": format!("./{}", name(config)),
-                "references": references,
-                "compilerOptions": project.options,
-            });
-            // Nobody asks about the projects of the guests themselves.
-            text["compilerOptions"]["disableReferencedProjectLoad"] = true.into();
             let path = format!("{config}.whole.json");
+            let base = format!("./{}", name(config));
+            let text = json!({ "extends": base, "compilerOptions": options });
             written.insert(path.clone(), text.to_string());
             path
         });
@@ -644,40 +643,19 @@ impl<'q> Compiler<'q> {
         let mut ids: HashMap<_, _> = opened.map(|one| (one.config_file_name, one.id)).collect();
         let programs = paths
             .into_iter()
-            .zip(projects)
-            .map(|(path, project)| Program {
+            .zip(configs)
+            .map(|(path, (config, _))| Program {
                 id: ids.remove(&path).expect(&path),
                 path,
                 level: Level::Everything,
-                project,
+                project: Project {
+                    config: Some(Rc::from(config.as_str())),
+                    ..Project::default()
+                },
                 files: OnceCell::new(),
             });
         self.programs = programs.collect();
         Ok(())
-    }
-
-    /// Writes configs for guests: the compiler follows the imports of a file by the config of a project to which the
-    /// first one refers, when that has the file. `told` are all options that count more than those of a config.
-    fn invite(
-        &self,
-        guests: &[Guests],
-        told: impl Fn(&Map<String, Value>) -> Value,
-        written: &mut HashMap<String, String>,
-    ) -> Vec<Value> {
-        let configs = guests.iter().enumerate().map(|(number, guests)| {
-            let files = guests.files.iter().map(|path| self.disk.full(path));
-            let text = json!({
-                "extends": format!("./{}", name(&guests.config)),
-                "files": files.collect::<Vec<_>>(),
-                "include": [],
-                "compilerOptions": told(&guests.options),
-            });
-            let home = folder(&guests.config).unwrap_or(self.disk.root());
-            let path = join(home, &format!("tsconfig.oma{}.{number}.json", self.count));
-            written.insert(path.clone(), text.to_string());
-            json!({ "path": path })
-        });
-        configs.collect()
     }
 
     /// Writes the config of a project: its path, and its text. Other files that it needs are added.
@@ -711,32 +689,28 @@ impl<'q> Compiler<'q> {
             written.insert(path.clone(), project.packages.iter().map(import).collect());
             files.push(path);
         }
-        let told = |options: &Map<String, Value>| {
-            let mut all = match level {
-                Level::Errors => json!({}),
-                _ => json!({
-                    "allowJs": true,
-                    "composite": false,
-                    "disableReferencedProjectLoad": true,
-                    "disableSolutionSearching": true,
-                    "incremental": false,
-                    "noEmit": true,
-                    "skipLibCheck": true,
-                }),
-            };
-            let object = all.as_object_mut().expect("it is written above");
-            object.extend(options.clone());
-            object.extend(level.options().as_object().cloned().unwrap_or_default());
-            all
+        let mut options = match level {
+            Level::Errors => json!({}),
+            _ => json!({
+                "allowJs": true,
+                "composite": false,
+                "disableReferencedProjectLoad": true,
+                "disableSolutionSearching": true,
+                "incremental": false,
+                "noEmit": true,
+                "skipLibCheck": true,
+            }),
         };
-        let mut references = self.invite(&project.guests, told, written);
-        let named = project.references.iter();
-        references.extend(named.map(|path| json!({ "path": path })));
+        let all = options.as_object_mut().expect("it is written above");
+        all.extend(project.options.clone());
+        all.extend(level.options().as_object().cloned().unwrap_or_default());
+        let references = project.references.iter();
+        let references: Vec<_> = references.map(|path| json!({ "path": path })).collect();
         let mut text = json!({
             "files": files,
             "include": [],
             "references": references,
-            "compilerOptions": told(&project.options),
+            "compilerOptions": options,
         });
         if let Some(config) = config {
             text["extends"] = json!(format!("./{}", name(config)));

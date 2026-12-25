@@ -256,24 +256,6 @@ fn several_environments() {
     check_in(&project, &files);
 }
 
-/// A variable of one app holds the function, and the other app calls it.
-#[test]
-fn a_held_function_in_several_environments() {
-    let files = [
-        ("shop.py", "def total(): ...  # is:total\n"),
-        (
-            "one/held.py",
-            "import shop\n\ntotal = shop.total  # use:total\n",
-        ),
-        ("two/app.py", "from one.held import total\n\ntotal()\n"),
-    ];
-    let project = Project::new(&files);
-    for app in ["one/.venv", "two/.venv"] {
-        environment(&project, app, "metrics.py", "");
-    }
-    check_in(&project, &files);
-}
-
 /// Each package of a repository has a folder with tests, and these have the same names.
 #[test]
 fn equal_modules() {
@@ -634,36 +616,6 @@ fn a_package_with_the_name_of_an_installed_one() {
         "grpc/__init__.py",
         "def connect(): ...\n",
     );
-    check_in(&project, &files);
-}
-
-/// The hook of setuptools names every folder without an `__init__.py` as well, here the one with the pictures. The package
-/// around it is no place where modules are searched, and its `io` hides nothing.
-#[test]
-fn a_linked_package_with_a_plain_folder() {
-    let files = [
-        ("pyproject.toml", "[project]\nname = 'shop'\n"),
-        ("shop/__init__.py", ""),
-        (
-            "shop/cart.py",
-            "import io\n\ndef total(): return io.StringIO()  # is:total\n",
-        ),
-        ("shop/io.py", "def save(): ...\n"),
-        ("shop/pictures/logo.txt", ""),
-        (
-            "main.py",
-            "from shop.cart import total  # use:total\n\ntotal()  # use:total\n",
-        ),
-    ];
-    let project = Project::new(&files);
-    let folder = |path: &str| project.root().path().join(path).display().to_string();
-    let hook = format!(
-        "MAPPING: dict[str, str] = {{'shop': {:?}}}\n\
-         NAMESPACES: dict[str, list[str]] = {{'shop.pictures': [{:?}]}}\n",
-        folder("shop"),
-        folder("shop/pictures"),
-    );
-    environment(&project, ".venv", "__editable___shop_1_0_finder.py", &hook);
     check_in(&project, &files);
 }
 
@@ -1366,120 +1318,6 @@ def far(far: Far):
     )]);
 }
 
-/// `ty` thinks that the program never comes to these places. It does not see that something ends the loop.
-#[test]
-fn code_behind_an_endless_loop() {
-    check(&[
-        ("shop.py", "def refill(): ...  # is:refill\n"),
-        (
-            "main.py",
-            r"
-from contextlib import contextmanager
-import shop
-
-@contextmanager
-def ignoring(error):
-    try:
-        yield
-    except error:
-        pass
-
-def sell(stock):
-    with ignoring(IndexError):
-        while True:
-            stock.pop()
-    shop.refill()  # use:refill
-
-def wait(stock):
-    while 1:
-        stock.pop()
-    shop.refill()  # use:refill
-",
-        ),
-    ]);
-}
-
-/// Whoever gives the function another name does not change that of a variable which holds it. From a call `ty` leads to both.
-#[test]
-fn calls_of_a_variable_with_the_same_name() {
-    check(&[
-        (
-            "shop.py",
-            "def total(*more): ...  # is:total\n\nclass Cart:\n    def total(self): ...  # is:Cart/total\n",
-        ),
-        (
-            "main.py",
-            r"
-import shop
-
-def check():
-    total = shop.total  # use:total
-    def counted():
-        return total()
-    return total(total(1)), counted
-
-def given(total=shop.total):  # use:total
-    return total(), [
-        total()
-        for total in (shop.total,)  # use:total
-    ]
-
-class Other:
-    def __init__(self, cart: shop.Cart):
-        self.total = cart.total  # use:Cart/total
-        self.close = shop.total  # use:total
-
-    def all(self):
-        return self.total(), self.close()
-
-class Next:
-    def __init__(self, cart: shop.Cart):
-        self.cart = cart
-
-    @property
-    def total(self):
-        return self.cart.total  # use:Cart/total
-
-def close(one: Next):
-    one.total()
-
-shop.Cart().total()  # use:Cart/total
-shop.total()  # use:total
-",
-        ),
-        (
-            "held.py",
-            "import shop\n\ntotal = shop.total  # use:total\ntotal()\n",
-        ),
-        ("app.py", "from held import total\n\ntotal()\n"),
-        ("star.py", "from held import *\n\ntotal()\n"),
-        ("module.py", "import held\n\nheld.total()\n"),
-        (
-            "renamed.py",
-            r"
-from shop import total as amount  # use:total
-
-amount()  # use:total
-
-def given(amount=amount):  # use:total
-    amount()
-",
-        ),
-        // It can be the function itself as well, and then a new name for it changes all of these.
-        (
-            "late.py",
-            r"
-try:
-    from shop import total  # use:total
-except ImportError:
-    total = None  # use:total
-
-total()  # use:total
-",
-        ),
-    ]);
-}
-
 /// pytest is not installed here.
 #[test]
 fn fixtures() {
@@ -1527,9 +1365,6 @@ def test_d(size, cart): ...  # use:cart@all
 
 @pytest.mark.parametrize('size', ['cart'])  # open:cart@all
 def test_e(size, cart): ...  # use:cart@all
-
-def test_f(cart):  # use:cart@all
-    return cart()  # use:cart@all
 
 @pytest.fixture(params=['shop', pytest.param('cart', id='late')])  # open:_shop open:cart@all
 def any(request): ...

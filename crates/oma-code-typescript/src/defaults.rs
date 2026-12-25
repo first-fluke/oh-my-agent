@@ -23,7 +23,7 @@ const TURNED: [(Version, &str, bool); 5] = [
 ];
 
 /// Kinds of modules for which imports are found in the way of Node, `exports` of packages included.
-pub const OF_NODE: [&str; 4] = ["node16", "node18", "node20", "nodenext"];
+const OF_NODE: [&str; 4] = ["node16", "node18", "node20", "nodenext"];
 
 /// The version of TypeScript that the package around a config uses: the installed one, else the newest that
 /// `package.json` allows. Nothing when neither says one.

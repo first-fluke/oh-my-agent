@@ -78,6 +78,11 @@ impl Process {
         self.memory.enlarge(usual_mb)
     }
 
+    /// What it uses now, in MB.
+    pub fn memory_mb(&self) -> u32 {
+        u32::try_from(self.group.memory() / 1024 / 1024).unwrap_or(u32::MAX)
+    }
+
     /// Why the program answers no more: the limit at which it was ended, or how it ended by itself and what
     /// it said about that. For whoever finds a pipe to it closed.
     pub fn failure(&self) -> Refusal {
@@ -297,6 +302,7 @@ impl Watch {
     fn look(&self) -> Result<(), Refusal> {
         self.bounds.check()?;
         let mb = u32::try_from(self.group.memory() / 1024 / 1024).unwrap_or(u32::MAX);
+        crate::trace::seen(mb);
         let limit = self.bounds.limits().memory_mb;
         if mb > limit {
             let message = format!("`{}` needs more than {limit} MB", self.name);
@@ -321,6 +327,7 @@ fn listen(mut errors: ChildStderr) -> Receiver<String> {
         let (mut said, mut left_out) = (Vec::new(), false);
         let mut buffer = [0; 4096];
         while let Ok(count @ 1..) = errors.read(&mut buffer) {
+            crate::trace::said(&buffer[..count]);
             said.extend_from_slice(&buffer[..count]);
             if said.len() > 2 * KEPT {
                 left_out = true;

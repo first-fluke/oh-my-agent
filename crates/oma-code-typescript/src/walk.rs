@@ -256,8 +256,6 @@ struct Seen {
     can_grow: bool,
     /// The names of what is declared here, or comes in here from another module. Other files can add to that.
     declares: Vec<String>,
-    /// This itself only adds something to a type of the library: `interface Window { cart: Cart }`.
-    is_of_library: bool,
     /// `keyof Cart` is here: that takes everything that the cart has.
     takes_all: bool,
     /// The compiler had to find out a type for it. So it depends on everything that stands behind the step
@@ -480,12 +478,6 @@ impl<'q> Walk<'q> {
     pub fn declares(&self) -> impl Iterator<Item = &str> {
         let declares = self.looked().flat_map(|(_, seen)| &seen.declares);
         declares.map(String::as_str)
-    }
-
-    /// The same without types of the library, like `Window`. Most of what files add to these is only for themselves.
-    pub fn declares_itself(&self) -> impl Iterator<Item = &str> {
-        let own = self.looked().filter(|(_, seen)| !seen.is_of_library);
-        own.flat_map(|(_, seen)| &seen.declares).map(String::as_str)
     }
 
     /// Does something on the way depend on all that a type has? With `Cart extends { total: number } ? Full : Empty` and

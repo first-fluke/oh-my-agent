@@ -251,23 +251,15 @@ fn linked(text: &str) -> Vec<PathBuf> {
     folders.map(PathBuf::from).collect()
 }
 
-/// The hook of setuptools has two tables: the folder of each package behind its name, and the same for each folder in
-/// them without an `__init__.py`. A module is searched from as many folders above as its name has parts. Where the folder is
-/// called otherwise, no search comes to it.
+/// The hook of setuptools has a table: the name of each package and the folder where it lies. Its modules
+/// are imported from the folder around that one.
 fn hooked(text: &str) -> Vec<PathBuf> {
     let tokens = Tokens::of(text);
     let texts = (0..tokens.len()).filter(|token| tokens.kind(*token) == Some(Kind::Text));
-    let mut module = PathBuf::new();
     let folders = texts.filter_map(|token| {
-        let written = &text[tokens.content(token)];
-        if tokens.is(token + 1, ":") {
-            module = written.split('.').collect();
-            return None;
-        }
-        let written = written.replace("\\\\", "\\");
+        let written = text[tokens.content(token)].replace("\\\\", "\\");
         let package = Path::new(&written);
-        let is_found = package.is_absolute() && package.ends_with(&module);
-        let folder = is_found.then(|| package.ancestors().nth(module.iter().count()))??;
+        let folder = package.is_absolute().then(|| package.parent())??;
         Some(folder.to_path_buf())
     });
     folders.collect()
@@ -828,10 +820,7 @@ mod tests {
         let project = Project::new(&[
             ("packages/a/src/a/__init__.py", ""),
             ("packages/b/b/__init__.py", ""),
-            ("packages/b/b/texts/b.txt", ""),
             ("packages/c/pyproject.toml", "[project]\n"),
-            ("packages/d/shared/d/__init__.py", ""),
-            ("packages/e/source/__init__.py", ""),
             ("main.py", ""),
         ]);
         let root = project.root().path().to_path_buf();
@@ -843,15 +832,7 @@ mod tests {
         );
         environment(&project, ".venv", "links.pth", &links);
         project.write(".venv/src/vendored/v.py", "");
-        let hook = format!(
-            "MAPPING: dict[str, str] = {{'b': {:?}, 'shared.d': {:?}, 'e': {:?}}}\n\
-             NAMESPACES: dict[str, list[str]] = {{'b.texts': [{:?}], 'shared': []}}\n",
-            inside("packages/b/b"),
-            inside("packages/d/shared/d"),
-            // No search for its name comes to this folder.
-            inside("packages/e/source"),
-            inside("packages/b/b/texts"),
-        );
+        let hook = format!("MAPPING = {{'b': {:?}}}\n", inside("packages/b/b"));
         project.write(
             &format!("{}/__editable___b_finder.py", site(".venv")),
             &hook,
@@ -862,7 +843,7 @@ mod tests {
         let modules = modules(&files, &environments, &["main.py"]);
         assert_eq!(
             shown(&project, &modules.own),
-            ["packages/a/src", "packages/b", "packages/d"]
+            ["packages/a/src", "packages/b"]
         );
         let installed = modules.installed.unwrap();
         assert!(installed.is_virtual);

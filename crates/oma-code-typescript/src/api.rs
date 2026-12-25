@@ -162,6 +162,9 @@ impl Api {
         let mut command = Command::new(context.tool(Tool::Tsc)?);
         // Whoever gets past the limit of the question is ended, so it stays a little below.
         let most_mb = context.limits().memory_mb / 10 * 9;
+        let tries = crate::cost::tries();
+        let most_mb = tries.most_mb.unwrap_or(most_mb);
+        let debug = if tries.is_traced { "gctrace=1" } else { "" };
         command
             .args(["--api", "--callbacks", "readFile", "--cwd"])
             .arg(context.root().path())
@@ -171,7 +174,8 @@ impl Api {
             // with 520 MB, which is this percentage of 4 MB, and from then on as late as the limit lets it. A
             // question about thousands of places needs 700 MB at once. With a limit below that it would
             // collect garbage all the time.
-            .env("GOGC", "13000")
+            .env("GODEBUG", debug)
+            .env("GOGC", tries.growth.to_string())
             .env("GOMEMLIMIT", format!("{most_mb}MiB"));
         if talk == Talk::Overlapping {
             command.arg("--async");
@@ -192,6 +196,10 @@ impl Api {
     pub fn reserve(&self, usual_mb: u32) -> bool {
         let process = self.process();
         process.is_some_and(|process| process.reserve(usual_mb))
+    }
+
+    pub fn memory_mb(&self) -> u32 {
+        self.process().map_or(0, Process::memory_mb)
     }
 
     fn process(&self) -> Option<&Process> {

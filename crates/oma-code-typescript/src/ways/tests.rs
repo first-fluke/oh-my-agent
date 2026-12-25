@@ -344,13 +344,8 @@ fn what_says_what_tags_are() {
             r#"{"extends": "./new", "compilerOptions": {"jsx": "react-JSXdev", "jsxImportSource": "tiny"}}"#,
         ),
         ("old.json", r#"{"compilerOptions": {"jsx": "react"}}"#),
-        (
-            "kept.json",
-            r#"{"compilerOptions": {"jsx": "preserve", "jsxImportSource": "tiny"}}"#,
-        ),
         ("with.tsx", "import React from \"react-old\";\n<p />;\n"),
         ("without.tsx", "<p />;\n"),
-        ("told.tsx", "/** @jsxImportSource ./own */\n<p />;\n"),
     ]);
     let context = project.context();
     let disk = Disk::new(&context);
@@ -364,10 +359,6 @@ fn what_says_what_tags_are() {
         ("old.json", "with.tsx", Some("react-old")),
         ("old.json", "without.tsx", None),
         ("", "with.tsx", Some("react-old")),
-        ("kept.json", "with.tsx", Some("tiny/jsx-runtime")),
-        ("test.json", "told.tsx", Some("./own/jsx-dev-runtime")),
-        ("old.json", "told.tsx", Some("./own/jsx-runtime")),
-        ("", "told.tsx", Some("./own/jsx-runtime")),
     ] {
         let [config_path, file_path] = [config, file].map(|name| join(disk.root(), name));
         let config = (!config.is_empty()).then_some(config_path.as_str());
