@@ -19,7 +19,7 @@ use oma_code_core::{
 use serde_json::{Map, Value};
 
 use crate::alone::{MISTAKE, Past};
-use crate::api::{Failure, Talk};
+use crate::api::{Failure, Talk, patiently};
 use crate::class::{heir, is_class, is_made, makes_itself, selves, supers};
 use crate::config::{Configs, Paths};
 use crate::disk::Disk;
@@ -40,6 +40,10 @@ const STEPS: [Level; 3] = [Level::Files, Level::Imports, Level::Everything];
 /// # Errors
 /// There is no answer at all.
 pub fn references(context: &Context, symbol: &Symbol) -> Answer<Vec<Use>> {
+    patiently(|talk| find(context, symbol, talk))
+}
+
+fn find(context: &Context, symbol: &Symbol, talk: Talk) -> Answer<Vec<Use>> {
     let Place { path, at } = &symbol.place;
     let text = context.read(path)?;
     let (disk, texts) = (Disk::new(context), Texts::new(context));
@@ -52,7 +56,7 @@ pub fn references(context: &Context, symbol: &Symbol) -> Answer<Vec<Use>> {
             Reach::Private => Others::past(context, &symbol.own_name),
             Reach::Importers | Reach::Holders => Others::scanned(context, Some(&symbol.own_name)),
         });
-        let begun = Compiler::start(context, &disk, Talk::InTurn).and_then(|mut compiler| {
+        let begun = Compiler::start(context, &disk, talk).and_then(|mut compiler| {
             let trees = compiler.trees(BTreeSet::from([path.clone()]))?;
             Ok((compiler, trees))
         });

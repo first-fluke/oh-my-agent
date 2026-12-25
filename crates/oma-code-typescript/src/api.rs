@@ -1,13 +1,13 @@
 //! A conversation with `tsc --api`, the compiler as a program that answers questions about a project.
 //!
-//! While it works on a question that loads files it asks back for their texts and waits for nothing but them.
-//! So such a question goes out alone, and only questions that load nothing are sent many at a time. There are
-//! two ways to talk with it, see [`Talk`].
+//! While it works on a question it can ask back for the text of a file and waits for nothing but this text. So a
+//! question that loads files goes out alone. The others are sent many at a time, because nearly none of them needs
+//! a file. What happens when one does says [`patiently`].
 
 use std::io::{self, BufReader, ErrorKind, Read, Write};
 use std::process::{ChildStdin, ChildStdout, Command};
 
-use oma_code_core::{Context, Process, Protocol, Reason, Refusal, Server, Tool};
+use oma_code_core::{Answer, Context, Process, Protocol, Reason, Refusal, Server, Tool};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::value::RawValue;
@@ -18,6 +18,9 @@ pub enum Talk {
     /// One message after the other. The compiler answers in the order of the questions, and it asks for one
     /// text at a time.
     InTurn,
+    /// The same, but each question waits for the answer to the last one. So the compiler can ask for a text while
+    /// it works on any of them.
+    OneByOne,
     /// Everybody at the same time. The compiler asks for many texts at once, so it loads a large project
     /// sooner. It would work on many questions at once, too, and then chance would decide which one comes
     /// first: so each of them waits for the answer to the last one. It writes no syntax trees then.
@@ -33,6 +36,26 @@ const WANTS_TEXT: u8 = 6;
 
 /// So much fits into an empty pipe on every system.
 const FITS: usize = 4096;
+
+/// Why many questions at a time have no answers.
+const WANTS_MORE: &str = "it wants to read a file and got the next question instead";
+
+/// Answers with a compiler that gets many questions at a time, and if it cannot work like that, with one that gets
+/// them one by one.
+///
+/// It can need a file for any question: when its message about a mistake in the code names a type, it looks for a way
+/// to import that one, and in a package that is linked it reads the `package.json` for this. It takes the next
+/// question for the text then, and stops in the middle of its work. Nobody knows what its answers are worth after
+/// that.
+///
+/// # Errors
+/// Those of the answer.
+pub fn patiently<T>(answer: impl Fn(Talk) -> Answer<T>) -> Answer<T> {
+    match answer(Talk::InTurn) {
+        Err(refusal) if refusal.message.ends_with(WANTS_MORE) => answer(Talk::OneByOne),
+        answer => answer,
+    }
+}
 
 /// Why a step has no result.
 #[derive(Debug)]
@@ -157,6 +180,7 @@ impl Api {
         }
         let started = context.start(command, usual_mb)?;
         Ok(Self::InTurn(Turns {
+            is_one_by_one: talk == Talk::OneByOne,
             process: Ok(started.process),
             input: started.input,
             output: BufReader::with_capacity(1 << 16, started.output),
@@ -206,9 +230,12 @@ impl Api {
         request.read(answer).map_err(Failure::Unexpected)
     }
 
-    /// Asks many questions that make the compiler read no file. Each has a result of its own.
+    /// Asks many questions that load no file. Each has a result of its own.
     pub fn ask_all<T>(&mut self, requests: &[Request<T>]) -> Result<Each<T>, Refusal> {
-        if let Self::InTurn(turns) = self {
+        if let Self::InTurn(turns) = self
+            && !turns.is_one_by_one
+            && requests.len() > 1
+        {
             return turns.ask_all(requests);
         }
         let one_by_one = requests
@@ -248,6 +275,7 @@ fn ask_overlapping(
 /// A conversation where one waits for the other. A message is a tuple in MessagePack: its kind, the name of a
 /// method, and a JSON text.
 pub struct Turns {
+    is_one_by_one: bool,
     /// What became of the compiler, after a mistake in the conversation: nobody knows then what the next message
     /// means.
     process: Result<Process, Refusal>,
@@ -287,7 +315,12 @@ impl Turns {
             ..
         } = self;
         let mut receive_all = || -> io::Result<Vec<_>> {
-            let answers = requests.iter().map(|_| receive(output));
+            let answers = requests.iter().map(|_| match receive(output)? {
+                Message {
+                    kind: WANTS_TEXT, ..
+                } => Err(io::Error::new(ErrorKind::InvalidData, WANTS_MORE)),
+                answer => Ok(answer),
+            });
             // When the compiler stays while nobody reads, whoever writes to it waits forever.
             answers
                 .collect::<Result<_, _>>()
@@ -396,6 +429,7 @@ fn array<const N: usize>(from: &mut impl Read) -> io::Result<[u8; N]> {
 
 #[cfg(test)]
 mod tests {
+    use oma_code_core::ProjectPath;
     use oma_code_core::testing::Project;
     use serde_json::{Value, json};
 
@@ -437,6 +471,53 @@ mod tests {
             let nothing = api.ask(&symbol_at(&program, &file, 2), NOTHING).unwrap();
             assert_eq!(nothing, Value::Null);
         }
+    }
+
+    /// The compiler can need a file in the middle of its answers. Here it looks for a way to import `Cart`, to say what
+    /// is wrong with `first`.
+    #[test]
+    fn a_text_that_is_wanted_late() {
+        let files = r#"=== package.json
+{ "dependencies": { "cart": "1" } }
+=== node_modules/cart -> ../packages/cart
+=== packages/cart/package.json
+{ "name": "cart" }
+=== packages/cart/index.ts
+export interface Cart { total: number }
+export declare const cart: Cart;
+=== tsconfig.json
+{ "compilerOptions": { "module": "esnext", "moduleResolution": "bundler", "paths": { "cart": ["./packages/cart"] } } }
+=== made.ts
+export { cart } from "cart";
+=== a.ts
+import { cart } from "./made";
+declare function take<T>(price: { euros: T }): number;
+const first = take({ cart });
+const second = "two";
+"#;
+        let (project, _) = crate::traps::write(files);
+        let types = |talk| {
+            let context = project.context();
+            let mut api = Api::start(&context, talk, 25).unwrap();
+            let mut program = open(&mut api, &context, |_| None);
+            program["file"] = format!("{}/a.ts", context.root().path().display()).into();
+            let text = context.read(&ProjectPath::new("a.ts").unwrap()).unwrap();
+            let requests = ["first", "second"].map(|name| {
+                let mut asked = program.clone();
+                asked["position"] = text.as_str().find(name).into();
+                Request::<Value>::new("getTypeAtPosition", &asked)
+            });
+            api.ask_all(&requests)
+        };
+        for talk in [Talk::OneByOne, Talk::Overlapping] {
+            let [first, second] = &types(talk).unwrap()[..] else {
+                panic!("two questions");
+            };
+            assert_eq!(first.as_ref().unwrap()["intrinsicName"], "number");
+            assert_eq!(second.as_ref().unwrap()["value"], "two");
+        }
+        let refusal = types(Talk::InTurn).unwrap_err();
+        assert!(refusal.message.ends_with(WANTS_MORE), "{refusal:?}");
     }
 
     /// More than fits into the pipes in both directions.
