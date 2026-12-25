@@ -263,8 +263,11 @@ fn each_alone(text: &str) {
     let files: Vec<Vec<_>> = files.map(|file| file.lines().collect()).collect();
     let is_marked = |line: &str| {
         let words = line.split_whitespace();
-        let mut marks = words.filter_map(|word| word.split_once(':'));
-        marks.any(|(mark, _)| ["use", "other", "open", "more"].contains(&mark))
+        let marks = words.filter_map(|word| word.split_once(':'));
+        let marks: Vec<_> = marks.map(|(mark, _)| mark).collect();
+        // The others need what is declared.
+        let mut wanted = ["use", "other", "open", "more"].iter();
+        !marks.contains(&"is") && wanted.any(|mark| marks.contains(mark))
     };
     let lines = files.iter().flatten();
     let marked: Vec<&&str> = lines.filter(|line| is_marked(line)).collect();
@@ -355,6 +358,13 @@ fn references_behind_a_module_in_an_object() {
 fn references_behind_a_name_from_a_type_that_is_not_known() {
     check(include_str!("../traps/unseen.txt"), false);
     each_alone(include_str!("../traps/unseen.txt"));
+}
+
+/// `({ start } = require("./app"))`: tests take a name anew each time, without `const` in front.
+#[test]
+fn references_behind_a_pattern_without_a_declaration() {
+    check(include_str!("../traps/taken.txt"), false);
+    each_alone(include_str!("../traps/taken.txt"));
 }
 
 /// Somebody has moved or renamed a file, and others still import it by its old path. Or a build makes it.

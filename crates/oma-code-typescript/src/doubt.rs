@@ -323,6 +323,22 @@ impl Doubts<'_> {
         }
     }
 
+    /// Why is it not known what this name is in a default value of a pattern, as in
+    /// `({ cart: { total = 0 } = {} } = bills)`? An empty object or fallback without this property is
+    /// normal there; only `any`, `unknown`, or an index of `any` leaves it open.
+    pub fn vague_default(&self, type_: &Type, name: &str) -> Reply<Option<Why>> {
+        if type_.flags.has(types::UNKNOWN) {
+            return Ok(Some(Why::Undecided));
+        }
+        let parts = self
+            .checker
+            .each(type_, |part| self.vague_part(part, name, true))?;
+        Ok(parts.iter().find_map(|part| match part {
+            Has::Unknown(why) => Some(*why),
+            _ => None,
+        }))
+    }
+
     /// An object or a function gets its type from what stands around it. Why is that not known? `name` is the
     /// key of the object that it is about.
     pub fn vague_context(&self, file: &File, node: Node, name: Option<&str>) -> Reply<Option<Why>> {
