@@ -1,0 +1,61 @@
+=== tsconfig.json
+{
+  "compilerOptions": { "module": "commonjs", "target": "es2022", "types": [], "allowJs": true, "noEmit": true },
+  "include": ["src"]
+}
+=== src/app.js
+export function start(port) { return { port }; } // is:start
+=== src/shop.js
+function launch(port) { return { port }; } module.exports = { launch, shut: 1 }; // is:launch use:launch
+=== src/late.js
+export function wait(time) { return { time }; } // is:wait
+=== src/other.js
+exports.start = () => 1;
+exports.launch = () => 1;
+=== src/taken.test.js
+// The compiler's own search does not follow `require`, but the types say it.
+let start, launch, make, app;
+beforeEach(() => { ({ start } = require("./app")); }); // more:start
+beforeEach(() => { ({ launch } = require("./shop")); }); // more:launch
+beforeEach(() => { ({ start, launch } = require("./other")); }); // other:start other:launch
+({ start: make } = require("./app")); // more:start
+({ launch: make } = require("./shop")); // more:launch
+({ start = make } = require("./app")); // more:start
+app = require("./app"); ({ start: make } = app); // more:start
+const own = require("./shop"); ({ launch: make } = own); // more:launch
+({ app: { start: make } } = { app: require("./app") }); // more:start
+({ shop: { launch: make } = own } = { shop: require("./shop") }); // more:launch
+beforeEach(async () => { ({ launch } = await import("./shop")); }); // more:launch
+[{ launch }] = [require("./shop")]; // open:launch
+for ({ start } of [require("./app")]) make(start); // open:start
+=== src/rest.js
+const { port, ...rest } = require("./app"); rest.start(1); // open:start
+const { shut, ...others } = require("./shop"); others.launch(1); // open:launch
+=== src/whole.js
+module.exports = require("./app").start; // more:start
+=== src/part.js
+module.exports = require("./shop").launch; // more:launch
+=== src/late.test.js
+let wait, make;
+beforeEach(async () => { ({ wait } = await import("./late")); }); // use:wait
+beforeEach(async () => { ({ wait: make } = await import("./late")); }); // use:wait
+=== src/typed.ts
+export async function one() { let wait; ({ wait } = await import("./late")); return wait; } // use:wait
+export async function two() { let start; ({ start } = await import("./other")); return start; } // other:start
+=== src/cart.ts
+export interface Cart { total: number } // is:Cart/total
+export interface Order { cart: Cart }
+export interface Bill { total: number }
+=== src/taken.ts
+import { Cart, Order, Bill } from "./cart";
+declare const cart: Cart, order: Order, carts: Cart[];
+const other = {} as Bill;
+let total: number, sum: number;
+({ total } = cart); // use:Cart/total
+({ total: sum } = cart); // use:Cart/total
+({ total = 0 } = cart); // use:Cart/total
+export const head = () => ({ total } = cart); // use:Cart/total
+[{ total }] = [cart]; // use:Cart/total
+({ cart: { total } } = order); // use:Cart/total
+for ({ total } of carts) {} // use:Cart/total
+({ total } = other); // other:Cart/total

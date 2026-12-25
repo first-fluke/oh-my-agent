@@ -136,16 +136,34 @@ impl Statements {
         let is_promise = awaited.is_none() && text[at..].starts_with("import");
         let before = awaited.unwrap_or(before).trim_end();
         let target = before.strip_suffix('=').map(str::trim_end);
+        let end = read.at;
+        read.close();
+        // `const total = require("./cart").total`
+        let part = match (read.token(), read.token()) {
+            (Token::Sign('.'), Token::Word(part)) => Some(part),
+            _ => None,
+        };
         // Then this gets something else, and a function the module.
-        let target = target.filter(|_| !read.clone().waits());
+        let waits = matches!(part, Some("then" | "catch" | "finally"));
+        let target = target.filter(|_| !waits);
         let Some((begin, target)) = target.and_then(assigned) else {
             self.objects.push(path.to_owned());
             return;
         };
-        self.ranges.push(begin..read.at);
+        self.ranges.push(begin..end);
         match target {
-            Target::Exports => self.stars.push(path.to_owned()),
+            Target::Exports => match part {
+                Some(there) => {
+                    self.exports.push(passed(there, DEFAULT, from));
+                    self.objects.push(path.to_owned());
+                }
+                None => self.stars.push(path.to_owned()),
+            },
             Target::Pattern(pattern) => {
+                // What `{ total, ...rest }` leaves over can go anywhere.
+                if pattern.contains("...") {
+                    self.objects.push(path.to_owned());
+                }
                 let names = Reader {
                     text: pattern,
                     at: 0,
@@ -155,14 +173,9 @@ impl Statements {
                 self.imports.extend(names);
             }
             Target::Name(name) => {
-                read.token();
-                // `const total = require("./cart").total`
-                let there = match (read.token(), read.token()) {
-                    (Token::Sign('.'), Token::Word(there)) => there,
-                    _ => DEFAULT,
-                };
-                self.imports.push(passed(there, name, from));
-                if is_promise && there == DEFAULT || goes_on(text, name) {
+                self.imports
+                    .push(passed(part.unwrap_or(DEFAULT), name, from));
+                if is_promise && part.is_none() || goes_on(text, name) {
                     self.objects.push(path.to_owned());
                 }
             }
@@ -388,10 +401,17 @@ impl<'t> Reader<'t> {
         }
     }
 
-    /// Does `.then(…)` follow behind the closing bracket?
-    fn waits(mut self) -> bool {
-        let is_call = self.token() == Token::Sign(')') && self.token() == Token::Sign('.');
-        is_call && matches!(self.token(), Token::Word("then" | "catch" | "finally"))
+    /// Goes on behind the bracket that closes the open one.
+    fn close(&mut self) {
+        let mut depth = 1;
+        while depth > 0 {
+            match self.token() {
+                Token::Sign('(' | '[' | '{') => depth += 1,
+                Token::Sign(')' | ']' | '}') => depth -= 1,
+                Token::End => return,
+                _ => {}
+            }
+        }
     }
 
     /// The path in `from "path"`, if that follows.
@@ -631,6 +651,13 @@ mod tests {
     }
 
     #[test]
+    fn a_part_of_a_module_that_is_passed_on() {
+        let statements = Statements::read("module.exports = require('x').a");
+        assert!(shown(&statements.exports).contains(&"a>default<x".to_owned()));
+        assert!(statements.stars.is_empty());
+    }
+
+    #[test]
     fn modules_that_are_an_object() {
         for (text, goes) in [
             ("import * as a from 'x'; a.b()", false),
@@ -644,12 +671,18 @@ mod tests {
             ("const a = require('x'); load(a)", true),
             ("const a = await import('x'); a.b()", false),
             ("const { a } = await import('x')", false),
+            ("const { a, ...b } = require('x')", true),
+            ("module.exports = require('x').a", true),
             ("const a = import('x').then(({ b }) => b)", true),
             (
                 "const a = await import('x')\n.then(({ b }) => b); a.b()",
                 true,
             ),
             ("const { a } = await import('x').catch(() => b)", true),
+            (
+                "const a = await import('x', { with: {} },).then(({ b }) => b)",
+                true,
+            ),
             ("const a = import('x'); a.then(({ b }) => b)", true),
             ("load(() => import('x'))", true),
             ("this.a = require('x')", true),

@@ -23,6 +23,8 @@ export const f = import("./app").catch(() => import("./app")).then(({ start }) =
 export const g = import("./app").then(({ start: open }) => open(1)); // use:start
 export const h = import("./app").then((app) => app.start(1)); // use:start
 export const i = import("./other").then(({ start }) => start()); // other:start
+export const l = await import("./app", { with: {} }).then(({ start }) => start(1)); // use:start
+export const m = await import("./app",).then(({ start }) => start(1)); // use:start
 const loading = import("./app"); export const j = loading.then(({ start }) => start(1)); // use:start
 const loaded = import("./app"); export const k = async () => { const { start } = await loaded; start(1); }; // use:start
 === src/plain.js

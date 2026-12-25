@@ -570,20 +570,30 @@ impl<'q> Judge<'q> {
     /// the keys that led to this one.
     fn key(&self, file: &File, name: Node, role: Role, way: &mut Vec<Handle>) -> Reply<Verdict> {
         let text = name.text();
+        // The compiler has no symbol for the keys of `({ total } = cart)`.
+        let is_assigned = matches!(role, Role::Key(object) if is_pattern(object));
         let of = match role {
-            Role::Key(object) if is_pattern(object) => {
-                // The compiler has no symbol for the keys of `({ total } = cart)`.
-                let message = "a pattern without a declaration";
-                return match self.is_complete {
-                    true => self.searched(file, name),
-                    false => Ok(Verdict::Open(Why::Undecided, message)),
-                };
-            }
+            Role::Key(pattern) if is_assigned => match self.checker.taken_apart(file, pattern)? {
+                None => {
+                    let found = match self.is_complete {
+                        true => self.searched(file, name)?,
+                        false => Verdict::Other,
+                    };
+                    let message = "a pattern without a declaration";
+                    // The compiler's search does not follow every module that is an object.
+                    let is_known = self.is_complete && self.subject.is_member;
+                    return Ok(match found {
+                        Verdict::Other if !is_known => Verdict::Open(Why::Undecided, message),
+                        found => found,
+                    });
+                }
+                of => of,
+            },
             Role::Key(of) | Role::Attribute(of) => self.checker.expected_at(file, of)?,
             Role::Taken(pattern) => self.checker.type_at(file, pattern)?,
             _ => return Ok(Verdict::Other),
         };
-        let is_taken = matches!(role, Role::Taken(_));
+        let is_taken = is_assigned || matches!(role, Role::Taken(_));
         let verdict = self.leads(file, name, of.as_ref(), !is_taken)?;
         let mut is_unsaid = matches!(verdict, Verdict::Unsaid(_));
         if !is_unsaid && verdict != Verdict::Other {
@@ -614,6 +624,13 @@ impl<'q> Judge<'q> {
             ),
             Role::Taken(pattern) => (
                 doubts.vague_pattern(file, pattern, &text)?,
+                "the type that this pattern takes apart is not known",
+            ),
+            Role::Key(_) if is_assigned => (
+                match &of {
+                    Some(of) => doubts.vague_value(of, &text)?,
+                    None => Some(Why::Undecided),
+                },
                 "the type that this pattern takes apart is not known",
             ),
             Role::Key(object) => (
