@@ -15,7 +15,7 @@ Written on 25 December 2026. The numbers for Linux are complete. Those for the W
 
 ## Next to a real check
 
-`suite` is the check of the study's contracts that runs one to three of the project's own test files.
+`suite` comes from the contracts of the four control tasks (C1 to C4). It runs one to three of the project's own test files.
 
 | Repository | `suite` alone | `verify` adds | Share of the check's own time |
 |---|---|---|---|
