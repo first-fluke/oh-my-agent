@@ -1,5 +1,43 @@
 # Changelog
 
+## [28.7.0](https://github.com/first-fluke/oh-my-agent/compare/cli-v28.6.0...cli-v28.7.0) (2026-12-25)
+
+
+### Features
+
+* **hooks:** the Stop hook asks once for the decisions a run has not recorded ([970e734](https://github.com/first-fluke/oh-my-agent/commit/970e734125bed25ea92fe2ee4612b15a78e1f250))
+* **image:** change one thing in a picture with oma image edit ([d050681](https://github.com/first-fluke/oh-my-agent/commit/d050681b27ad3ec41d83beb28b4adefa4f28a386))
+* **market:** ask before last30days is installed ([31111d5](https://github.com/first-fluke/oh-my-agent/commit/31111d51292fd230ad51fc7ef6e8bc1b0828698b))
+* **oma-backend:** agents copy Node examples that CI builds and tests ([691aa24](https://github.com/first-fluke/oh-my-agent/commit/691aa247e5af9ce23c61fec0b8f78f967a90d031))
+* **oma-backend:** agents copy Python examples that CI builds and tests ([f72e9ea](https://github.com/first-fluke/oh-my-agent/commit/f72e9eaf9fd250295f718b958eeeebc88a610237))
+* **oma-backend:** agents copy Rust examples that CI builds and tests ([68ebca7](https://github.com/first-fluke/oh-my-agent/commit/68ebca7e1b9b2f264f5bdd1988d4872e65ea4b2a))
+* **run:** give each task of a plan a folder, and merge the finished ones after a yes ([fd2bee1](https://github.com/first-fluke/oh-my-agent/commit/fd2bee13163358860d3494559bbeb2fb3ddbc290))
+* **verify:** run the stack checks of what an engineer changed ([6033fbb](https://github.com/first-fluke/oh-my-agent/commit/6033fbb4b34e288524616668907569de7f955bbc))
+
+
+### Bug Fixes
+
+* **cli:** a scratch HOME no longer replaces the real background services ([bf9be02](https://github.com/first-fluke/oh-my-agent/commit/bf9be0254ca25d309d29621470c5fd18d7c542f5))
+* **hooks:** a workflow that has ended is not sent back to work ([ca98830](https://github.com/first-fluke/oh-my-agent/commit/ca98830f41042b78851cfbb078f178e7dc8d2a2d))
+* **hooks:** fewer wrong hints, and no missed workflow calls ([0812ba8](https://github.com/first-fluke/oh-my-agent/commit/0812ba8f9564d1519c3427000dd4a064a32b9dfc))
+* **image:** a run never replaces a manifest.json that is already there ([8f4280c](https://github.com/first-fluke/oh-my-agent/commit/8f4280c8b97bb5603dae2d91ab268b809d14b464))
+* **image:** agy makes pictures without any permission ([7bb27dd](https://github.com/first-fluke/oh-my-agent/commit/7bb27dd3e0b8beb6c760b1e8b564bc598c4daf74))
+* **memory:** the login service started again every ten seconds on macOS ([0c8f846](https://github.com/first-fluke/oh-my-agent/commit/0c8f846ba5fef696e59ed332f24d4b87306eac24))
+* **oma-backend:** the Litestar example left every path with /schema in it open without a token ([fd8770d](https://github.com/first-fluke/oh-my-agent/commit/fd8770d341920502bfa1138e909851ed0b2c708e))
+* repair more small faults found beside the review ([593696d](https://github.com/first-fluke/oh-my-agent/commit/593696d2834baf4005b9dcba8a80d731e58ab26a))
+
+
+### Performance
+
+* **cli:** start the hooks of your agent faster ([1a099dc](https://github.com/first-fluke/oh-my-agent/commit/1a099dccaf78a2f151e8f823a154d434f24ce512))
+
+
+### Refactoring
+
+* **oma-backend:** each example file stands in one text only ([732233b](https://github.com/first-fluke/oh-my-agent/commit/732233b7a4e4af2cf4788c462af2cee42bee56c3))
+* **oma-refactor:** a quarter of the text does the same work ([b2950e3](https://github.com/first-fluke/oh-my-agent/commit/b2950e3d66c4fd87ff866a76b30b6c1a4b6dc5b1))
+* **skills:** four code skills begin with the work instead of a form ([32e6619](https://github.com/first-fluke/oh-my-agent/commit/32e6619fa26738f25fbcb3a04ba3e4c691839c1a))
+
 ## [28.6.0](https://github.com/first-fluke/oh-my-agent/compare/cli-v28.5.0...cli-v28.6.0) (2026-12-25)
 
 
