@@ -36,6 +36,7 @@ export const SHIPPED_PRESET_FILES: Readonly<
     "snippets.md": [
       "61cbe1c450a1a1e5d3ebb4d547ce9f4d8e6a9d7e26f350ae8162c4b33e9a8b20",
       "da89a5de0c393e471de6c532cee65ba08fe6c92300d5e5fc114746b89a1ade45",
+      "74606a52570be7797d930cfc8adaff5cddbcd169cec84fd877c3da897f5a79de",
     ],
     "tech-stack.md": [
       "dc86fd1a870f7065933e796848ed6ebb7111aa0f65aefe79429220817eea491c",

@@ -200,7 +200,8 @@ jwt_auth = JWTAuth[User](
     retrieve_user_handler=retrieve_user_handler,
     token_secret=os.environ["JWT_SECRET"],  # fails at startup when unset
     default_token_expiration=timedelta(minutes=15),
-    exclude=["/api/auth/login", "/schema"],
+    # Regular expressions: without the anchors, "/schema" would open "/api/schemas" as well
+    exclude=["^/api/auth/login$", "^/schema(/|$)"],
 )
 
 # Five attempts a minute for one client address. Behind a proxy pass `identifier_for_request`, or all
