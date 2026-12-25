@@ -196,14 +196,17 @@ impl Config {
     /// The import that the compiler adds to every file with tags like `<Cart />`, when the config says from where
     /// these come.
     pub fn runtime(&self) -> Option<String> {
-        let text = |option| self.options.get(option)?.as_str();
-        let is_dev = text("jsx").is_some_and(|jsx| jsx.eq_ignore_ascii_case("react-jsxdev"));
-        let part = if is_dev {
-            "jsx-dev-runtime"
-        } else {
-            "jsx-runtime"
-        };
-        Some(format!("{}/{part}", text("jsxImportSource")?))
+        let from = self.options.get("jsxImportSource")?.as_str()?;
+        Some(self.runtime_from(from))
+    }
+
+    /// The same for a file that says itself from where they come.
+    pub fn runtime_from(&self, from: &str) -> String {
+        let jsx = self.options.get("jsx").and_then(Value::as_str);
+        match jsx.is_some_and(|jsx| jsx.eq_ignore_ascii_case("react-jsxdev")) {
+            true => format!("{from}/jsx-dev-runtime"),
+            false => format!("{from}/jsx-runtime"),
+        }
     }
 
     /// Does its library have the part of the browser? So it is when it says nothing about that.
@@ -498,6 +501,13 @@ impl<'d> Configs<'d> {
             let config = self.read(config);
             if config.is_pieced() {
                 options.extend(config.options().clone());
+            }
+            // Of `"@acme/*": ["./stubs/*"]` and an entry for `@acme/ui` the compiler takes the second one. But the config
+            // counts more here than the package, wherever a file lies at the path that it names.
+            for (path, sources) in &mut paths {
+                let mut leads = config.leads(path);
+                leads.append(sources);
+                *sources = leads;
             }
             paths.extend(config.paths().clone());
         } else {

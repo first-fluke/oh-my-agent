@@ -87,6 +87,16 @@ pub fn package(spec: &str) -> &str {
     end.map_or(spec, |(at, _)| &spec[..at])
 }
 
+/// An import path without the ending of a source file: `@acme/ui/cart` for `@acme/ui/cart.js`. The name of a package can
+/// look as if it had one, like `chart.js`, and keeps it.
+pub fn without_file_ending(spec: &str) -> &str {
+    let bare = bare(spec);
+    match bare.len() < package(spec).len() {
+        true => spec,
+        false => bare,
+    }
+}
+
 /// Does the compiler go by this condition in a `package.json` without being told?
 pub fn is_usual(condition: &str) -> bool {
     match condition.strip_prefix("types@") {
@@ -497,12 +507,24 @@ impl<'d> Own<'d> {
             let there = sees(self.disk.root())
                 || folders.iter().all(|folder| sees(&self.disk.full(folder)));
             if !(there && source.plain) {
-                out.insert(format!("{spec}.js"), vec![source.file.clone()]);
+                let endings = match spec == name {
+                    true => BTreeSet::new(),
+                    false => endings(&source.file),
+                };
+                for ending in endings {
+                    out.insert(format!("{spec}{ending}"), vec![source.file.clone()]);
+                }
                 out.insert(spec.clone(), vec![source.file]);
             }
         }
         out
     }
+}
+
+/// The endings with which an import can name this file: its own one, and that of what is made from it.
+fn endings(file: &str) -> BTreeSet<String> {
+    let own = file[bare(file).len()..].trim_start_matches(".d");
+    [own.to_owned(), own.replacen('t', "j", 1), ".js".to_owned()].into()
 }
 
 /// The names, up to the ending, of the files that a path can stand for, whatever its own ending is.
@@ -809,6 +831,27 @@ mod tests {
         assert_eq!(package("@acme/ui"), "@acme/ui");
         assert_eq!(package("react/jsx-runtime"), "react");
         assert_eq!(package("react"), "react");
+        for (spec, expected) in [
+            ("@acme/ui/cart.js", "@acme/ui/cart"),
+            ("chart.js/auto.d.ts", "chart.js/auto"),
+            ("chart.js", "chart.js"),
+            ("@acme/chart.js", "@acme/chart.js"),
+            ("#cart.ts", "#cart.ts"),
+        ] {
+            assert_eq!(without_file_ending(spec), expected);
+        }
+    }
+
+    #[test]
+    fn the_endings_of_an_import_path() {
+        for (file, expected) in [
+            ("a.ts", ".js .ts"),
+            ("a.tsx", ".js .jsx .tsx"),
+            ("a.d.mts", ".js .mjs .mts"),
+            ("a.cjs", ".cjs .js"),
+        ] {
+            assert_eq!(Vec::from_iter(endings(file)).join(" "), expected);
+        }
     }
 
     #[test]
@@ -970,9 +1013,9 @@ mod tests {
             let entry = |spec: &str, file| (spec.to_owned(), vec![join(disk.root(), file)]);
             let expected = [
                 entry("@acme/ui", "packages/ui/src/index.ts"),
-                entry("@acme/ui.js", "packages/ui/src/index.ts"),
                 entry("@acme/ui/kinds/part", "packages/ui/kinds/part.d.ts"),
                 entry("@acme/ui/kinds/part.js", "packages/ui/kinds/part.d.ts"),
+                entry("@acme/ui/kinds/part.ts", "packages/ui/kinds/part.d.ts"),
             ];
             assert_eq!(paths, Paths::from(expected));
         });
@@ -1005,14 +1048,14 @@ mod tests {
         // The compiler follows the link to a file that is source itself.
         assert_eq!(count("@acme/ui/theme", "apps/web/a.ts"), 0);
         // Another file does not see the link.
-        assert_eq!(count("@acme/ui/theme", "apps/shop/a.ts"), 2);
+        assert_eq!(count("@acme/ui/theme", "apps/shop/a.ts"), 3);
         // Only a condition of its own names the source.
-        assert_eq!(count("@acme/ui/ours", "apps/web/a.ts"), 2);
+        assert_eq!(count("@acme/ui/ours", "apps/web/a.ts"), 3);
         // `package.json` names a file that nobody has built yet: the compiler would find nothing.
-        assert_eq!(count("@acme/ui", "apps/web/a.ts"), 2);
+        assert_eq!(count("@acme/ui", "apps/web/a.ts"), 1);
         // When it is built, the compiler finds that and not the source.
         project.write("packages/ui/dist/index.d.ts", "");
-        assert_eq!(count("@acme/ui", "apps/web/a.ts"), 2);
+        assert_eq!(count("@acme/ui", "apps/web/a.ts"), 1);
         // The link at the root counts more than a second package with this name.
         std::fs::create_dir_all(at("node_modules/@acme")).unwrap();
         let link = at("node_modules/@acme/ui");

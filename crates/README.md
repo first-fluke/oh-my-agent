@@ -247,7 +247,9 @@ of them would cost more than the rest of the answer:
   file adds to a module as a whole. Such a type can choose something else because of it, and then a member behind it
   belongs to another type.
 - `references` in TypeScript: what a name means in a second project. When several projects have the same file, the one
-  whose config is nearest to it says what the names in it mean.
+  whose config is nearest to it says what the names in it mean. Others are asked only about members, and only when few
+  files show that another file adds to a type on the way, and that this one belongs to some of these projects and not to
+  all. What files add to a type of the standard library, like `Window`, does not count for that.
 - `diagnostics` in TypeScript: packages that change a type for the whole project, when only other packages import
   them. `@types/node` does that with `setTimeout`. What the files of the project import themselves is loaded, and the
   packages behind it are searched only when a name is missing.

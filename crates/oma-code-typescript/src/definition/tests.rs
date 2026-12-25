@@ -229,6 +229,19 @@ fn everywhere_with_additions() {
 #[test]
 fn everywhere_in_tags() {
     check(include_str!("../../traps/tags.txt"));
+    check(include_str!("../../traps/told.txt"));
+    each_alone(include_str!("../../traps/told.txt"));
+}
+
+#[test]
+fn everywhere_with_a_pattern_in_a_config() {
+    check(include_str!("../../traps/pattern.txt"));
+    each_alone(include_str!("../../traps/pattern.txt"));
+}
+
+#[test]
+fn everywhere_with_a_package_with_an_ending() {
+    check(include_str!("../../traps/ending.txt"));
 }
 
 /// What a place means does not depend on what else is asked, or in which order.

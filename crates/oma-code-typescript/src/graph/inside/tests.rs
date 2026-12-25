@@ -81,7 +81,7 @@ fn the_order_of_a_part() {
                     config: Some(config.clone()),
                     files: files.clone(),
                     order: graph
-                        .arrange(files, &BTreeSet::new(), level == Level::Everything)
+                        .arrange(None, files, &BTreeSet::new(), level == Level::Everything)
                         .unwrap(),
                     ..Project::default()
                 };

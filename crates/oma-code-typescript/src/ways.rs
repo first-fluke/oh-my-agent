@@ -15,9 +15,9 @@ use serde_json::{Map, Value};
 
 use crate::config::{Config, Configs, Paths};
 use crate::disk::{Disk, bare, folder, join, upward};
-use crate::graph::{is_mixed, modules_in};
+use crate::graph::{is_mixed, modules_in, tags_from};
 use crate::names::Texts;
-use crate::own::{Own, is_usual, package};
+use crate::own::{Own, is_usual, package, without_file_ending};
 use crate::program::Project;
 use crate::statements::{ALL, DEFAULT, Passed, Reader, Statements, Token};
 
@@ -189,19 +189,20 @@ impl<'q> Ways<'q> {
         Some(Import::new(file, path, there))
     }
 
-    /// The import by which a file knows what its tags are. The compiler makes it up when the config says
-    /// `"jsx": "react-jsx"`, and otherwise takes the `JSX` of what is called `React` there.
+    /// The import by which a file knows what its tags are. The compiler makes it up when the file or the config says
+    /// from where they come, or the config says `"jsx": "react-jsx"`. Otherwise it takes the `JSX` of what is called
+    /// `React` there.
     pub fn tags(&self, config: Option<&str>, file: &str) -> Option<Import> {
         let config = config.map(|config| self.configs.read(config));
-        let option = |name| {
-            let value = config.as_ref()?.options().get(name)?.as_str()?;
-            Some(value.to_owned())
-        };
-        let from = option("jsxImportSource").unwrap_or("react".to_owned());
-        let path = match option("jsx").unwrap_or_default().to_lowercase().as_str() {
-            "react-jsx" => format!("{from}/jsx-runtime"),
-            "react-jsxdev" => format!("{from}/jsx-dev-runtime"),
-            _ => self.imported(file, "React")?.path,
+        let config = config.unwrap_or_default();
+        let option = |name| config.options().get(name)?.as_str();
+        let text = self.text(file);
+        let from = tags_from(text.as_str()).or_else(|| option("jsxImportSource"));
+        let jsx = option("jsx").unwrap_or_default().to_lowercase();
+        let path = match from {
+            Some(from) => config.runtime_from(from),
+            None if jsx.starts_with("react-jsx") => config.runtime_from("react"),
+            None => self.imported(file, "React")?.path,
         };
         Some(Import::new(file, &path, "JSX"))
     }
@@ -296,9 +297,10 @@ impl<'q> Ways<'q> {
         if self.own.is_elsewhere(path, file) {
             return None;
         }
-        let source = self.own.source(bare(path))?;
+        let path = without_file_ending(path);
+        let source = self.own.source(path)?;
         let mut paths = self.own_paths.borrow_mut();
-        let files = paths.entry(bare(path).to_owned()).or_default();
+        let files = paths.entry(path.to_owned()).or_default();
         files.insert(file.clone());
         Some(source.file)
     }

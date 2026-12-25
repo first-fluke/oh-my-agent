@@ -84,6 +84,8 @@ const STAND_INS: &str = "oma-names.d.ts";
 pub struct Project {
     /// The real config, when there is one.
     pub config: Option<Rc<str>>,
+    /// Is another config nearer to the files that the question is about? Then they are in both projects.
+    pub is_elsewhere: bool,
     /// The files that the question is about in this project.
     pub files: BTreeSet<ProjectPath>,
     /// More files without which it cannot be answered.
@@ -99,6 +101,13 @@ pub struct Project {
     pub packages: Vec<String>,
     /// The configs of the projects that this one builds upon. An import of what they build leads to their source.
     pub references: Vec<String>,
+}
+
+impl Project {
+    /// Its config when that is not the nearest one of its files.
+    pub fn elsewhere(&self) -> Option<&Rc<str>> {
+        self.config.as_ref().filter(|_| self.is_elsewhere)
+    }
 }
 
 /// A project that is loaded.

@@ -1,0 +1,23 @@
+=== package.json
+{ "name": "pattern", "private": true }
+=== packages/ui/package.json
+{ "name": "@acme/ui", "types": "./dist/index.d.ts" }
+=== packages/ui/tsconfig.json
+{ "compilerOptions": { "strict": true, "module": "esnext", "moduleResolution": "bundler", "types": [] }, "include": ["src"] }
+=== packages/ui/src/index.ts
+export interface Look { size: number; } // is:ui/Look is:ui/Look/size
+export const wide = (look: Look) => look.size; // use:ui/Look use:ui/Look/size other:stub/Look other:stub/Look/size
+=== packages/data/package.json
+{ "name": "@acme/data", "types": "./dist/index.d.ts" }
+=== packages/data/src/index.ts
+export interface Row { size: number; } // is:Row is:Row/size
+=== apps/web/tsconfig.json
+{ "compilerOptions": { "strict": true, "module": "esnext", "moduleResolution": "bundler", "types": [], "paths": { "@acme/*": ["./stubs/*"] } }, "include": ["."] }
+=== apps/web/stubs/ui.ts
+export interface Look { size: number; } // is:stub/Look is:stub/Look/size
+=== apps/web/main.ts
+// The config has something in place of the one package, and nothing for the other.
+import type { Look } from "@acme/ui"; // use:stub/Look other:ui/Look
+import type { Row } from "@acme/data"; // more:Row
+export const wide = (look: Look) => look.size; // use:stub/Look use:stub/Look/size other:ui/Look other:ui/Look/size
+export const long = (row: Row) => row.size; // more:Row more:Row/size

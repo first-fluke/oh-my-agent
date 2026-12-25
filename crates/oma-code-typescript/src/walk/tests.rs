@@ -13,6 +13,7 @@ use crate::api::Talk;
 use crate::complete::Complete;
 use crate::config::Configs;
 use crate::disk::Disk;
+use crate::graph::{Graph, scan};
 use crate::names::Texts;
 use crate::own::Own;
 use crate::pinned::{Part, symbols, types};
@@ -186,7 +187,11 @@ fn truth(
     mut pick: impl FnMut(Vec<Handle>) -> Vec<Handle>,
 ) -> Vec<Asked> {
     let disk = Disk::new(&context);
-    let complete = Complete::load(&context, &disk);
+    let own = Own::new(&disk);
+    let configs = Configs::new(&disk, &own, true);
+    let scanned = scan(&context, None).unwrap();
+    let graph = Graph::new(&context, &disk, &own, &configs, scanned);
+    let complete = Complete::with_sources(&context, &disk, &own, &configs, &graph);
     let mut asked = Vec::new();
     for path in files {
         let checkers: Vec<_> = complete.checkers(path).collect();
@@ -645,6 +650,44 @@ fn a_walk_with_limits() {
             assert!(walk.is_whole() || is_beyond, "{steps}");
         }
         assert!(!walk(3, 100).is_whole());
+    });
+}
+
+/// To which types on the way can another file add something, and does something there ask for all that one has?
+#[test]
+fn what_can_grow() {
+    let folder = Folder::new(&[(
+        "a.ts",
+        "export interface Cart { total: number; tax: number }
+        declare global { interface Window { cart: Cart } interface Shop { open: true } }
+        declare const page: Window;
+        declare const some: Omit<Cart, \"tax\">;
+        declare const rest: Omit<Shop, keyof Cart>;
+        page.cart.total; some.total; rest.open;",
+    )]);
+    let file = ProjectPath::new("a.ts").unwrap();
+    let project = Project {
+        files: BTreeSet::from([file.clone()]),
+        ..Project::default()
+    };
+    partly(folder.context(), Level::Files, |partial| {
+        partial.compiler.load(Level::Files, vec![project]).unwrap();
+        let checker = Checker::new(&partial.compiler, &partial.compiler.programs()[0]);
+        let names = checker.decide(&[()], |()| Ok(names(&*checker.file(&file)?)));
+        let names = names.unwrap().remove(0).unwrap();
+        for (from_end, all, own, takes_all) in [
+            (5, "Cart Window", "Cart", false),
+            (3, "Cart", "Cart", false),
+            (1, "Cart Shop", "Cart Shop", true),
+        ] {
+            let mut walk = Walk::new(partial.ways);
+            let place = &names[names.len() - from_end];
+            walk.go(checker, std::slice::from_ref(place)).unwrap();
+            let text = |names: BTreeSet<&str>| Vec::from_iter(names).join(" ");
+            assert_eq!(text(walk.declares().collect()), all);
+            assert_eq!(text(walk.declares_itself().collect()), own);
+            assert_eq!(walk.takes_all(), takes_all, "{all}");
+        }
     });
 }
 

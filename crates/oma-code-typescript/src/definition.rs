@@ -681,7 +681,7 @@ impl<'q> Search<'q> {
             let files = open.iter().map(|one| one.file.clone()).collect();
             let others = ambient.files.iter().chain(needed).cloned().collect();
             let project = Project {
-                order: graph.arrange(&files, &others, true)?,
+                order: graph.arrange(None, &files, &others, true)?,
                 files,
                 others,
                 outside: outside.cloned().collect(),

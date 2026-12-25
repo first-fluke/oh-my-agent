@@ -18,6 +18,7 @@ use super::{Form, Graph, Sort, Written, can_have_tags, is_mixed, is_script, is_w
 use crate::config::Config;
 use crate::disk::ENDINGS;
 use crate::disk::{bare, join};
+use crate::own::without_file_ending;
 use crate::statements::{Reader, Token};
 
 /// Projects by their config, and by whether only their own files count.
@@ -199,20 +200,22 @@ impl Graph<'_> {
     /// project. Of two types that are alike it keeps the one from the file that it has read first, and functions with
     /// one name it tries in this order, too.
     ///
-    /// `files` are those that a question is about, and `others` what else it needs. `follows`: the compiler goes on to
-    /// what they import. Then the list has some more, to which it would come anyway.
+    /// `files` are those that a question is about, and `others` what else it needs. `elsewhere`: the config of the
+    /// project when that is not the nearest one of the files. `follows`: the compiler goes on to what they import. Then
+    /// the list has some more, to which it would come anyway.
     ///
     /// # Errors
     /// The question is over.
     pub fn arrange(
         &self,
+        elsewhere: Option<&Rc<str>>,
         files: &BTreeSet<ProjectPath>,
         others: &BTreeSet<ProjectPath>,
         follows: bool,
     ) -> Result<Vec<ProjectPath>, Refusal> {
         let mut projects: BTreeMap<_, Vec<_>> = BTreeMap::new();
         for file in files {
-            let config = self.configs.of(file);
+            let config = elsewhere.cloned().or_else(|| self.configs.of(file));
             projects.entry(config).or_default().push(file);
         }
         let mut left: BTreeSet<_> = files.union(others).collect();
@@ -288,12 +291,17 @@ impl Graph<'_> {
     }
 
     /// Does the compiler read these files in this order, too, when it has the project of `at`? Not when that lacks
-    /// one of them.
+    /// one of them. `elsewhere`: the config of the project when that is not the nearest one of this file.
     ///
     /// # Errors
     /// The question is over.
-    pub fn is_in_order(&self, at: &ProjectPath, files: &[&ProjectPath]) -> Result<bool, Refusal> {
-        let config = self.configs.of(at);
+    pub fn is_in_order(
+        &self,
+        elsewhere: Option<&Rc<str>>,
+        at: &ProjectPath,
+        files: &[&ProjectPath],
+    ) -> Result<bool, Refusal> {
+        let config = elsewhere.cloned().or_else(|| self.configs.of(at));
         let is_part = self.has(config.as_deref(), true, at)?;
         let order = self.order(config.as_deref(), is_part)?;
         let taken = |file: &&ProjectPath| order.stops[self.files.binary_search(file).ok()?].taken;
@@ -306,13 +314,24 @@ impl Graph<'_> {
     /// # Errors
     /// The question is over.
     pub fn around(&self, file: &ProjectPath) -> Result<Rc<Ambient>, Refusal> {
-        let config = self.configs.of(file);
-        let is_part = self.has(config.as_deref(), true, file)?;
-        let project = (config.as_deref().map(str::to_owned), is_part);
+        self.around_in(self.configs.of(file).as_deref(), file)
+    }
+
+    /// The same when the file is asked about in the project with this config.
+    ///
+    /// # Errors
+    /// The question is over.
+    pub fn around_in(
+        &self,
+        config: Option<&str>,
+        file: &ProjectPath,
+    ) -> Result<Rc<Ambient>, Refusal> {
+        let is_part = self.has(config, true, file)?;
+        let project = (config.map(str::to_owned), is_part);
         if let Some(known) = self.around.borrow().get(&project) {
             return Ok(known.clone());
         }
-        let order = self.order(config.as_deref(), is_part)?;
+        let order = self.order(config, is_part)?;
         let numbers = (0..self.files.len()).filter(|number| order.surely_has(*number));
         let files = numbers.map(|number| &self.files[number]);
         let files: BTreeSet<_> = files.filter(|file| self.ambient.contains(*file)).collect();
@@ -336,7 +355,7 @@ impl Graph<'_> {
         let text = text.as_ref().map_or("", |text| text.as_str());
         let paths = imported(text, is_script(file.as_str())).into_iter();
         let written = paths.map(|path| match Written::new(path, file) {
-            Written::Other(spec) => Written::Other(bare(&spec).to_owned()),
+            Written::Other(spec) => Written::Other(without_file_ending(&spec).to_owned()),
             written => written,
         });
         let written: Rc<[_]> = written.collect();
