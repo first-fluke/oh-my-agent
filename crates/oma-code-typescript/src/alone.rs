@@ -395,8 +395,9 @@ mod tests {
                 let guess = guess(&symbol, text.as_str(), &statements);
                 let name = format!("{path} {}: {guess:?}", symbol.name);
                 let who = asked.subjects[0].reach;
-                // For both of these all files are read.
-                let is_same = guess == Reach::Importers && who == Reach::Holders;
+                // For all of these all files are read.
+                let others = [Reach::Holders, Reach::Renamed];
+                let is_same = guess == Reach::Importers && others.contains(&who);
                 assert!(
                     asked.is_constructor || is_same || guess == who,
                     "{name}, but {who:?}"

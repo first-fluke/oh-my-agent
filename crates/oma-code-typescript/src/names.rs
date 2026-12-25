@@ -25,6 +25,8 @@ pub enum Reach {
     File,
     /// Whoever has its name: by an import, or without one when the file declares it for everyone.
     Importers,
+    /// Whoever imports it by another name, like `default`. Only its own file has this one.
+    Renamed,
     /// It is a member: whoever has a value of its type.
     Holders,
     /// The same, but only few files get past `private`.
@@ -148,10 +150,16 @@ impl Finder<'_> {
     ) -> Result<Names, Refusal> {
         let mut names = Names::alone(file, name);
         names.as_property = matches!(who, Reach::Holders | Reach::Private);
+        if who == Reach::Renamed {
+            names.public.clear();
+            names
+                .local
+                .insert(file.clone(), BTreeSet::from([name.to_owned()]));
+        }
         self.graph.add(file, &mut names.through);
         match who {
             Reach::File => {}
-            Reach::Importers => self.pass_on(&mut names)?,
+            Reach::Importers | Reach::Renamed => self.pass_on(&mut names, file, name)?,
             Reach::Holders => self.hold(&mut names)?,
             Reach::Private => {
                 self.hold(&mut names)?;
@@ -233,7 +241,7 @@ impl Finder<'_> {
     }
 
     /// Finds the modules that pass a name on, what they call it, and the files that use them.
-    fn pass_on(&self, names: &mut Names) -> Result<(), Refusal> {
+    fn pass_on(&self, names: &mut Names, origin: &ProjectPath, own: &str) -> Result<(), Refusal> {
         // Modules that have it as their default export: who imports that calls it as they like.
         let mut defaults = Modules::default();
         if names.public.contains(DEFAULT) {
@@ -262,7 +270,7 @@ impl Finder<'_> {
             files.extend(names.through.files().iter().cloned());
             for file in &files {
                 self.graph.check()?;
-                self.examine(file, names, &mut defaults, everyone.contains(file));
+                self.examine(file, names, &mut defaults, everyone.contains(file), own);
             }
         }
 
@@ -276,19 +284,35 @@ impl Finder<'_> {
                     knowing.insert(file);
                 }
             }
-            names
-                .local
-                .retain(|file, _| knowing.contains(file) || everyone.contains(file));
+            names.local.retain(|file, _| {
+                file == origin || knowing.contains(file) || everyone.contains(file)
+            });
             importers = knowing;
         }
         let lost = importers.iter().filter(|file| self.sees_lost(file));
         let behind_lost = Sight::new(self, lost.cloned().collect())?;
         names.files.extend(behind_lost.with_name(names)?);
+        if !names.public.contains(own) {
+            // A file that is not there could have given it back its own name.
+            for file in behind_lost.with_words(std::iter::once(own))? {
+                names
+                    .local
+                    .entry(file.clone())
+                    .or_default()
+                    .insert(own.to_owned());
+                names.files.insert(file);
+            }
+        }
         names.behind_lost = behind_lost.reach;
-        let objects = self.objects(names, &importers);
+        // An object that has it as `default` has no property with its name.
+        let is_named = !names.public.is_empty();
+        let objects = match is_named {
+            true => self.objects(names, &importers),
+            false => BTreeSet::new(),
+        };
         let holds = !objects.is_empty();
         let sight = Sight::new(self, objects)?;
-        names.as_property = holds || !speaking.is_empty();
+        names.as_property = is_named && (holds || !speaking.is_empty());
         names.for_everyone = sight.is_wide() || !speaking.is_empty();
         let named = self.with_name(names);
         let named = named.into_iter().filter(|file| importers.contains(file));
@@ -308,6 +332,7 @@ impl Finder<'_> {
         names: &mut Names,
         defaults: &mut Modules,
         everywhere: bool,
+        own: &str,
     ) {
         let statements = self.texts.statements(file);
         let comes = |passed: &Passed, names: &Names, defaults: &Modules| {
@@ -315,14 +340,16 @@ impl Finder<'_> {
             match &passed.from {
                 Some(path) if there == DEFAULT => self.graph.means(path, file, defaults),
                 Some(path) => {
-                    names.public.contains(there)
-                        && (everywhere || self.graph.means(path, file, &names.through))
+                    let is_named = names.public.contains(there)
+                        || there == own && self.graph.is_lost(path, file);
+                    is_named && (everywhere || self.graph.means(path, file, &names.through))
                 }
                 None => names.of(file).contains(there),
             }
         };
         for passed in &statements.imports {
-            if passed.here != passed.there && comes(passed, names, defaults) {
+            let is_new = passed.here != passed.there || !names.public.contains(&passed.here);
+            if is_new && comes(passed, names, defaults) {
                 let local = names.local.entry(file.clone()).or_default();
                 local.insert(passed.here.clone());
             }
@@ -376,21 +403,29 @@ impl Finder<'_> {
 
     /// The files that have one of the public names.
     fn with_name(&self, names: &Names) -> Vec<ProjectPath> {
-        if let (1, Some(name)) = (names.public.len(), names.public.first())
-            && let Some(files) = self.graph.named(name)
+        self.with_words(names.public.iter().map(String::as_str))
+    }
+
+    /// The files that have one of these names.
+    fn with_words<'a>(&self, words: impl Iterator<Item = &'a str> + Clone) -> Vec<ProjectPath> {
+        let mut iter = words.clone();
+        let Some(first) = iter.next() else {
+            return Vec::new();
+        };
+        if iter.next().is_none()
+            && let Some(files) = self.graph.named(first)
         {
             return files.iter().cloned().collect();
         }
-        let words = names.public.iter();
-        let words = words.map(|name| Word::new(name, Language::TypeScript));
-        let words: Vec<_> = words.collect();
+        let list: Vec<_> = words.collect();
+        let compiled: Vec<_> = list
+            .iter()
+            .map(|name| Word::new(name, Language::TypeScript))
+            .collect();
         let has = |file: &&ProjectPath| {
             let text = self.texts.text(file);
-            let mut others = names
-                .public
-                .iter()
-                .filter_map(|name| other_name(file, name));
-            words.iter().any(|word| word.is_in(text.as_str()))
+            let mut others = list.iter().filter_map(|name| other_name(file, name));
+            compiled.iter().any(|word| word.is_in(text.as_str()))
                 || others.any(|other| text.as_str().contains(&other))
         };
         self.graph.files().iter().filter(has).cloned().collect()
@@ -429,9 +464,16 @@ impl<'f> Sight<'f> {
 
     /// The files with one of the public names that see it.
     fn with_name(&self, names: &Names) -> Result<BTreeSet<ProjectPath>, Refusal> {
+        self.with_words(names.public.iter().map(String::as_str))
+    }
+
+    fn with_words<'a>(
+        &self,
+        words: impl Iterator<Item = &'a str> + Clone,
+    ) -> Result<BTreeSet<ProjectPath>, Refusal> {
         let mut out = BTreeSet::new();
         if !self.reach.is_empty() {
-            for file in self.finder.with_name(names) {
+            for file in self.finder.with_words(words) {
                 if self.has_in_view(&file)? {
                     out.insert(file);
                 }
@@ -628,6 +670,79 @@ mod tests {
         );
         assert_eq!(files, ["a.ts: open", "c.ts: open"]);
         assert!(names.as_property);
+    }
+
+    /// Then nothing outside of its file has this name because of it: `door.open` is something else, and so is a key.
+    #[test]
+    fn a_name_that_only_its_own_file_knows() {
+        let mut files = [
+            ("a.ts", "const open = 1; export default open;"),
+            (
+                "b.ts",
+                "import * as door from './a'; export { door }; declare global { var shut: 1 }",
+            ),
+            (
+                "c.ts",
+                "import { door } from './b'; door.default; ({ open: 1 });",
+            ),
+            ("d.ts", "import any from './a'; any;"),
+            ("e.ts", "export {}; ({ open: 1 });"),
+            ("tsconfig.json", "{}"),
+        ];
+        let (found, names) = follow(&files, "open", Reach::Renamed);
+        assert_eq!(found, ["a.ts: open", "d.ts: any"]);
+        assert!(!names.as_property);
+        // Another module gives it back its name.
+        files[3].1 = "export { default as open } from './a';";
+        let (found, names) = follow(&files, "open", Reach::Renamed);
+        assert_eq!(
+            found,
+            ["a.ts: open", "c.ts: open", "d.ts: open", "e.ts: open"]
+        );
+        assert!(names.as_property);
+        // Exported only by another name: properties with its own name stay out until a module gives it back.
+        let mut renamed = [
+            ("a.ts", "const theme = 1; export { theme as dark };"),
+            ("b.ts", "import * as all from './a'; export { all };"),
+            (
+                "c.ts",
+                "import { all } from './b'; all.dark; ({ theme: 1 });",
+            ),
+            ("d.ts", "import { all } from './b'; all.theme;"),
+            ("e.ts", "import { dark } from './a'; dark;"),
+        ];
+        let (found, names) = follow(&renamed, "theme", Reach::Renamed);
+        assert_eq!(found, ["a.ts: dark theme", "c.ts: dark", "e.ts: dark"]);
+        assert!(names.as_property);
+        // Behind a file that is not there, its own name can come back.
+        renamed[3].1 = "import * as gone from './gone'; gone.theme;";
+        let (found, names) = follow(&renamed, "theme", Reach::Renamed);
+        assert_eq!(
+            found,
+            [
+                "a.ts: dark theme",
+                "c.ts: dark",
+                "d.ts: dark theme",
+                "e.ts: dark",
+            ]
+        );
+        assert!(
+            names
+                .behind_lost
+                .contains(&ProjectPath::new("d.ts").unwrap())
+        );
+        // Its own file keeps its local name even when that file also declares something for everyone.
+        let global = [
+            (
+                "a.ts",
+                "const open = 1; export default open; declare global { var shut: 1 }",
+            ),
+            ("b.ts", "import any from './a'; any;"),
+            ("tsconfig.json", "{}"),
+        ];
+        let (found, names) = follow(&global, "open", Reach::Renamed);
+        assert_eq!(found, ["a.ts: open", "b.ts: any"]);
+        assert!(!names.as_property);
     }
 
     #[test]

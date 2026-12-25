@@ -241,10 +241,12 @@ impl<'s> Source<'s> {
         match home.kind() {
             // A script gives everyone what it declares.
             Kind::SOURCE_FILE if !self.is_module() => Reach::Importers,
-            Kind::SOURCE_FILE if self.is_exported(declared, name) => Reach::Importers,
+            Kind::SOURCE_FILE => self.importers(home, declared, name),
             Kind::MODULE_BLOCK if is_addition(home.parent()) => Reach::Importers,
             // `Shop.total`
-            Kind::MODULE_BLOCK if self.is_exported(declared, name) => Reach::Holders,
+            Kind::MODULE_BLOCK if self.importers(home, declared, name) != Reach::File => {
+                Reach::Holders
+            }
             _ => Reach::File,
         }
     }
@@ -254,11 +256,12 @@ impl<'s> Source<'s> {
         self.tree.is_module() || is_script(self.path.as_str()) && nodes.any(is_of_module)
     }
 
-    /// Can others import this? In a file that only describes, all is exported if nothing says what is. The same
-    /// holds inside of `declare global { namespace Shop {} }`.
-    fn is_exported(&self, declared: Node<'s>, name: &str) -> bool {
-        let mut passed = self.statements.exports.iter();
-        let passes = passed.any(|passed| passed.from.is_none() && passed.there == name);
+    /// Can others import this, and by its own name? In a file that only describes, all is exported if nothing says what
+    /// is. The same holds inside of `declare global { namespace Shop {} }`.
+    fn importers(&self, home: Node<'s>, declared: Node<'s>, name: &str) -> Reach {
+        let passed = self.statements.exports.iter();
+        let passed = passed.filter(|passed| passed.from.is_none() && passed.there == name);
+        let passed = passed.map(|passed| passed.here == name);
         let mut statement = std::iter::once(declared).chain(declared.above());
         let mut statement = statement
             .by_ref()
@@ -272,7 +275,50 @@ impl<'s> Source<'s> {
         };
         let describes = [".d.ts", ".d.mts", ".d.cts"];
         let describes = describes.iter().any(|end| self.path.name().ends_with(end));
-        passes || describes || statement.any(says) || declared.above().any(is_told)
+        if describes || declared.above().any(is_told) {
+            return Reach::Importers;
+        }
+        // `export default class Cart {}`
+        let is_default = |at: Node| name != DEFAULT && has_modifier(at, Kind::DEFAULT_KEYWORD);
+        let own = statement.find(|at| says(*at)).map(|at| !is_default(at));
+        // Another declaration of the same name can export it, as in `interface Cart {} export class Cart {}`.
+        let siblings = home
+            .children()
+            .filter(|at| has_modifier(*at, Kind::EXPORT_KEYWORD) && declares_name(*at, name))
+            .map(|at| !is_default(at));
+        match passed.chain(own).chain(siblings).max() {
+            Some(true) => Reach::Importers,
+            Some(false) => Reach::Renamed,
+            None => Reach::File,
+        }
+    }
+}
+
+/// Does a statement of a module or namespace declare this name?
+fn declares_name(statement: Node, name: &str) -> bool {
+    let own = statement.child(Part::Name);
+    if !own.is_missing() && own.text() == name {
+        return true;
+    }
+    let list = statement
+        .children()
+        .find(|child| child.kind() == Kind::VARIABLE_DECLARATION_LIST);
+    let Some(list) = list else {
+        return false;
+    };
+    list.children()
+        .any(|var| binds_name(var.child(Part::Name), name))
+}
+
+/// Does a variable name or binding pattern declare this name?
+fn binds_name(pattern: Node, name: &str) -> bool {
+    match pattern.kind() {
+        Kind::IDENTIFIER => pattern.text() == name,
+        Kind::OBJECT_BINDING_PATTERN | Kind::ARRAY_BINDING_PATTERN => pattern
+            .children()
+            .filter(|child| child.kind() == Kind::BINDING_ELEMENT)
+            .any(|element| binds_name(element.child(Part::Name), name)),
+        _ => false,
     }
 }
 
@@ -355,12 +401,43 @@ mod tests {
         for (marked, wanted) in [
             ("export const |total = 1;", Reach::Importers),
             ("export const { a: [|total] } = b;", Reach::Importers),
+            ("const |total = 1; export { total };", Reach::Importers),
+            ("const |total = 1; export { total as sum };", Reach::Renamed),
+            ("export default class |Cart {}", Reach::Renamed),
+            ("class |Cart {} export default Cart;", Reach::Renamed),
+            ("class |Cart {} export = Cart;", Reach::Renamed),
             (
-                "const |total = 1; export { total as sum };",
+                "export const |total = 1; export default total;",
                 Reach::Importers,
             ),
-            ("export default class |Cart {}", Reach::Importers),
-            ("class |Cart {} export default Cart;", Reach::Importers),
+            (
+                "const |total = 1; export { total }; export default total;",
+                Reach::Importers,
+            ),
+            (
+                "const |theme = { dark: true }; export type theme = typeof theme; export default theme;",
+                Reach::Importers,
+            ),
+            (
+                "interface |Cart {} export class Cart {} export default Cart;",
+                Reach::Importers,
+            ),
+            (
+                "export const theme = { dark: true }; type |theme = typeof theme; export default theme;",
+                Reach::Importers,
+            ),
+            (
+                "export const { a: [theme] } = config; type |theme = typeof theme; export default theme;",
+                Reach::Importers,
+            ),
+            (
+                "const |theme = { dark: true }; export const other = theme; export default theme;",
+                Reach::Renamed,
+            ),
+            (
+                "interface |Cart {} export default class Cart {}",
+                Reach::Renamed,
+            ),
             ("export import |total = Shop.total;", Reach::Importers),
             ("export * as |shop from \"./shop\";", Reach::Importers),
             ("export {}; const |total = 1;", Reach::File),
@@ -375,8 +452,17 @@ mod tests {
             assert_eq!(reach("a.ts", marked), wanted, "{marked}");
         }
         assert_eq!(reach("a.d.ts", "export {}; type |A = 1;"), Reach::Importers);
-        let common = "function |close() {} module.exports = { close };";
-        assert_eq!(reach("a.js", common), Reach::Importers);
+        let told = "declare module \"x\" { const |total: 1; export default total; }";
+        assert_eq!(reach("a.ts", told), Reach::Importers);
+        for (text, wanted) in [
+            ("module.exports = { close };", Reach::Importers),
+            ("exports.close = close;", Reach::Importers),
+            ("module.exports = { shut: close };", Reach::Renamed),
+            ("module.exports = close;", Reach::Renamed),
+        ] {
+            let common = format!("function |close() {{}} {text}");
+            assert_eq!(reach("a.js", &common), wanted, "{text}");
+        }
         for (text, wanted) in [
             ("exports.open = 1;", Reach::File),
             ("function f() { module.exports = 1; }", Reach::File),
