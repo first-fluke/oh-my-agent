@@ -1,5 +1,27 @@
 # Changelog
 
+## [29.0.1](https://github.com/first-fluke/oh-my-agent/compare/cli-v29.0.0...cli-v29.0.1) (2026-12-25)
+
+
+### Bug Fixes
+
+* **cli:** let oma describe take --json like every other JSON command ([d86a25d](https://github.com/first-fluke/oh-my-agent/commit/d86a25d67abc260ea0b44e2441dec79f54fe62ce))
+* **docs:** show bold text in the Korean, Japanese and Chinese docs ([6c67787](https://github.com/first-fluke/oh-my-agent/commit/6c6778705c61b59161f22a236b4500f44279c692))
+* **eval:** stop a live skill eval when the skill is not installed ([2088243](https://github.com/first-fluke/oh-my-agent/commit/208824355ff64ac73e6d52bcb516788091ed7885))
+* **install:** show a skill folder line with one kind of separator on Windows ([e726c2e](https://github.com/first-fluke/oh-my-agent/commit/e726c2ea4a1ad55f4831e341fbd967806f7e9158))
+* **retro:** keep snapshots with OMA's other records ([fad61a7](https://github.com/first-fluke/oh-my-agent/commit/fad61a7cf0bfee4617c089107354c0f613192e83))
+* **skills:** run the projects of a live evaluation on Windows ([5f68aab](https://github.com/first-fluke/oh-my-agent/commit/5f68aab6831bb27e41ca1607e6ea923e0182c339))
+
+
+### Performance
+
+* **hooks:** start the hooks of your agent faster on Windows ([8c0596f](https://github.com/first-fluke/oh-my-agent/commit/8c0596fde5ff9076518bb8a02ef22d0d5df9f333))
+
+
+### Refactoring
+
+* **doctor:** read the Codex folder through the one place that knows the hosts ([5c015f2](https://github.com/first-fluke/oh-my-agent/commit/5c015f220578f1bca6c61215d0b00d823063a932))
+
 ## [29.0.0](https://github.com/first-fluke/oh-my-agent/compare/cli-v28.7.4...cli-v29.0.0) (2026-12-25)
 
 
