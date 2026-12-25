@@ -129,6 +129,7 @@ export {};
 /// <reference types="@acme/more" />
 /// <reference types="node" />
 /// <reference types="kit" />
+/// <reference path="../referred.d.ts" />
 import "#more"; import "#types"; import "kit";
 === types/node_modules/kit/index.d.ts
 export {};
@@ -138,6 +139,7 @@ export {};
 === types/env.d.ts
 === types/deep/all.d.ts
 === types/missing.d.ts
+=== types/referred.d.ts
 === types/node.d.ts
 === packages/types/package.json
 {"name": "@acme/types", "types": "./all.d.ts"}

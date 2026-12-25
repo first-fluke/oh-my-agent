@@ -195,7 +195,30 @@ import { cart } from "./b";
 import { kit } from "kit";
 declare const ok: boolean;
 (ok ? cart : kit).~total;
-##### the same when nobody asks for a member that both have
+##### the same when the package comes first here, because then it comes first in the whole project, too
+lists all files
+loads everything
+=== node_modules/kit/index.d.ts
+export declare const kit: { ^total: number };
+=== b.ts
+export declare const cart: { total: number };
+=== a.ts
+import { kit } from "kit";
+import { cart } from "./b";
+declare const ok: boolean;
+(ok ? cart : kit).~total;
+##### a member of both parts of a union, one of them in a package
+loads the library
+=== node_modules/kit/index.d.ts
+export interface Kit { ^total: string }
+=== b.ts
+export interface Cart { ^total: number }
+=== a.ts
+import type { Cart } from "./b";
+import type { Kit } from "kit";
+declare const one: Cart | Kit;
+one.~total;
+##### two types that are alike when nobody asks for a member that both have
 === node_modules/kit/index.d.ts
 export declare const kit: { total: number };
 === b.ts
@@ -213,10 +236,10 @@ loads everything
 declare namespace jest { interface Matchers { ^toBe(what: unknown): void } }
 declare function expect(what: unknown): jest.Matchers;
 === node_modules/more/index.d.ts
-interface MoreMatchers { toBeThere(): void }
+interface MoreMatchers { toBeThere(): void; toBeBoth(): void }
 declare namespace jest { interface Matchers extends MoreMatchers {} }
 === a.d.ts
-interface OwnMatchers { toBeEven(): void }
+interface OwnMatchers { toBeEven(): void; toBeBoth(): void }
 declare namespace jest { interface Matchers extends OwnMatchers {} }
 === b.ts
 import "jest";
@@ -236,6 +259,32 @@ declare namespace jest { interface Matchers extends OwnMatchers {} }
 === b.ts
 import "more";
 expect(1).~toBeEven();
+##### a member that both of them add, each with another type
+open: Undecided: what this means depends on which file the compiler reads first
+lists all files
+loads everything
+=== node_modules/more/index.d.ts
+interface MoreMatchers { is: { there: boolean } }
+declare namespace jest { interface Matchers extends MoreMatchers {} }
+declare function expect(what: unknown): jest.Matchers;
+=== a.d.ts
+interface OwnMatchers { is: { ^even: boolean } }
+declare namespace jest { interface Matchers extends OwnMatchers {} }
+=== b.ts
+import "more";
+expect(1).is.~even;
+##### a member of two types that are alike, each in another package
+open: Undecided: what this means depends on which file the compiler reads first
+loads the library
+=== node_modules/kit/index.d.ts
+export declare const kit: { ^total: number };
+=== node_modules/pan/index.d.ts
+export declare const pan: { ^total: number };
+=== a.ts
+import { kit } from "kit";
+import { pan } from "pan";
+declare const ok: boolean;
+(ok ? kit : pan).~total;
 ##### the same when the types around them stand in two files
 lists all files
 loads everything
