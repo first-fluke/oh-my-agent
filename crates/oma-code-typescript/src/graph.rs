@@ -64,6 +64,10 @@ struct Seen {
     tags_from: Option<String>,
     /// It holds in its project without an import.
     ambient: bool,
+    /// It has a template in it, or the values of a `host` object.
+    has_template: bool,
+    /// It declares a component or a directive.
+    is_component: bool,
 }
 
 /// What can a text be that looks like an import path?
@@ -165,6 +169,17 @@ impl Seen {
         paths.append(&mut calls);
         let for_everyone =
             !is_mixed(path) && (!describes.is_empty() || is_for_everyone(path.as_str(), text));
+        let is_own = !is_mixed(path) && !is_declaration(path.as_str());
+        let is_angular = is_own && (text.contains("@Component(") || text.contains("@Directive("));
+        let is_component = is_angular
+            || (is_own
+                && (text.contains("@Input(")
+                    || text.contains("@Output(")
+                    || (text.contains("@angular/core")
+                        && (text.contains("input(")
+                            || text.contains("input.required(")
+                            || text.contains("output(")
+                            || text.contains("model(")))));
         Self {
             paths,
             describes,
@@ -177,6 +192,9 @@ impl Seen {
             tags_from: tags_from(text).map(str::to_owned),
             for_everyone,
             ambient: for_everyone || has_only_declarations(path.as_str()) || !tags.is_empty(),
+            has_template: is_own
+                && (text.contains("template") || (is_angular && text.contains("host"))),
+            is_component,
         }
     }
 }
@@ -321,6 +339,10 @@ pub struct Graph<'q> {
     named: BTreeSet<ProjectPath>,
     /// Does a file say which elements like `<div>` there are?
     has_elements: bool,
+    /// The files with a template in them, or the values of a `host` object.
+    templates: Vec<ProjectPath>,
+    /// The files that declare a component or a directive.
+    components: Vec<ProjectPath>,
     for_everyone: BTreeSet<ProjectPath>,
     ambient: BTreeSet<ProjectPath>,
     open: Vec<Open>,
@@ -384,6 +406,8 @@ impl<'q> Graph<'q> {
             name,
             named: BTreeSet::new(),
             has_elements: false,
+            templates: Vec::new(),
+            components: Vec::new(),
             for_everyone: BTreeSet::new(),
             ambient: BTreeSet::new(),
             open,
@@ -395,6 +419,16 @@ impl<'q> Graph<'q> {
         }
         graph.unsure = files.iter().filter_map(blind).collect();
         graph.has_elements = files.iter().any(|(_, seen)| seen.elements);
+        graph.templates = files
+            .iter()
+            .filter(|(_, seen)| seen.has_template)
+            .map(|(path, _)| path.clone())
+            .collect();
+        graph.components = files
+            .iter()
+            .filter(|(_, seen)| seen.is_component)
+            .map(|(path, _)| path.clone())
+            .collect();
         for (_, seen) in &files {
             let patterns = seen.describes.iter().filter_map(|module| match module {
                 Written::Other(name) => name.split_once('*'),
@@ -917,6 +951,16 @@ impl<'q> Graph<'q> {
     /// Does the repository say anywhere which elements like `<div>` there are?
     pub fn has_elements(&self) -> bool {
         self.has_elements
+    }
+
+    /// The files with a template in them, or the values of a `host` object.
+    pub fn templates(&self) -> &[ProjectPath] {
+        &self.templates
+    }
+
+    /// The files that declare a component or a directive.
+    pub fn components(&self) -> &[ProjectPath] {
+        &self.components
     }
 
     /// The files that speak for everyone and declare something with this name. Where another file has the same, they

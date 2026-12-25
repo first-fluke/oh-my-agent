@@ -1,0 +1,182 @@
+=== package.json
+{ "name": "shop" }
+=== tsconfig.json
+{
+  "compilerOptions": {
+    "strict": true, "module": "esnext", "moduleResolution": "bundler", "target": "es2022", "types": [], "noEmit": true,
+    "experimentalDecorators": true
+  }
+}
+=== kit.ts
+export const Component = (of: object) => (one: Function) => {};
+export const Directive = (of: object) => (one: Function) => {};
+export const Input = (of?: unknown) => (one: object, two: string) => {};
+export const define = (of: object) => of;
+=== src/cart.ts
+export interface Cart { total: number; count: number; price: number; } // is:Cart/total is:Cart/count is:Cart/price
+export const cart: Cart = { total: 1, count: 2, price: 3 }; // use:Cart/total use:Cart/count use:Cart/price is:cart
+export const add = (one: number) => one; // is:add
+=== src/page.component.ts
+import { Component } from "../kit";
+import { cart, add } from "./cart";
+@Component({ selector: "app-page", templateUrl: "./page.component.html" })
+export class Page { cart = cart; add = add; } // is:Page use:cart use:add
+=== src/two.component.ts
+import { Component } from "../kit";
+@Component({ selector: "app-two", templateUrl: "./page.component.html" })
+export class Two {}
+=== src/gone.component.ts
+import { Component } from "../kit";
+@Component({ selector: "app-gone", templateUrl: "./gone.component.html" })
+export class Gone {}
+=== src/row.component.ts
+import { Component, Input } from "../kit";
+@Component({ selector: "app-row", template: "<b></b>" })
+export class Row { @Input() total = 1; }
+=== src/base.ts
+import { Input } from "../kit";
+export class Base { @Input() price = 1; }
+=== src/child.component.ts
+import { Component } from "../kit";
+import { Base } from "./base";
+@Component({ selector: "app-child", template: "<b></b>" })
+export class Child extends Base {}
+=== src/options.ts
+// templateUrl: x
+export interface Options { templateUrl: string; template?: '<b>{{ cart.total }}</b>'; }
+export type Config = { templateUrl: string };
+export function load(templateUrl: string, opts: { templateUrl: string }): { templateUrl: string } {
+  /* templateUrl: y */
+  const { templateUrl: url } = opts;
+  return url ? opts : { templateUrl };
+}
+=== src/other.ts
+const file = "./page.component.html";
+export const other = { selector: "app-other", templateUrl: file }; // open:Cart/total open:Cart/count open:Cart/price
+=== src/other.component.ts
+import { Component } from "../kit";
+import { other } from "./other";
+@Component(other)
+export class Other {}
+=== src/host.directive.ts
+import { Directive } from "../kit";
+import { cart, add } from "./cart";
+@Directive({
+  selector: "[appHost]",
+  host: { '(click)': 'add(cart.total)', '[title]': 'cart.total', 'class': 'the total' }, // open:Cart/total
+})
+export class Host {}
+=== src/secret.ts
+export class Secret { private sum = 1; } // is:Secret/sum
+=== src/page.component.html
+<b>{{ cart.total }}</b> <!-- open:Cart/total -->
+<b [title]="cart.total"></b> <!-- open:Cart/total -->
+<b (click)="add(cart.total)"></b> <!-- open:Cart/total -->
+<b *ngIf="cart.total"></b> <!-- open:Cart/total -->
+<b *ngFor="let one of cart.total"></b> <!-- open:Cart/total -->
+@if (cart.total) { <b></b> } <!-- open:Cart/total -->
+@for (one of cart.total; track one) { <b></b> } <!-- open:Cart/total -->
+@let a = cart.total; <!-- open:Cart/total -->
+@let total = 2; <!-- open:Cart/total -->
+<b [(ngModel)]="cart.total"></b> <!-- open:Cart/total -->
+<b bind-title="cart.total"></b> <!-- open:Cart/total -->
+<b>{{ cart.total | number }}</b> <!-- open:Cart/total -->
+<b title="a {{ cart.total }}"></b> <!-- open:Cart/total -->
+<b [style.width.px]="cart.total"></b> <!-- open:Cart/total -->
+<b [title]="total"></b> <!-- open:Cart/total -->
+<b>{{ total }}</b> <!-- open:Cart/total -->
+<b (click)="total = 1"></b> <!-- open:Cart/total -->
+@switch (cart.total) { @case (1) { a } } <!-- open:Cart/total -->
+@else if (cart.total) { <i></i> } <!-- open:Cart/total -->
+<b [title]="cart['total']"></b> <!-- open:Cart/total -->
+<b [title]="cart[ 'total' ]"></b> <!-- open:Cart/total -->
+<b [title] = "cart.total"></b> <!-- open:Cart/total -->
+@defer (when cart.total) { <b></b> } <!-- open:Cart/total -->
+<b [title]="'total' + cart.total"></b> <!-- open:Cart/total -->
+<b>{{ cart.total }}</b> ${cart.total} <!-- open:Cart/total -->
+<p>Größe: {{ cart.total }}</p> <!-- open:Cart/total -->
+<app-row [total]="1"></app-row> <!-- open:Cart/total -->
+<app-row (total)="add(1)"></app-row> <!-- open:Cart/total -->
+<app-row [(total)]="one"></app-row> <!-- open:Cart/total -->
+<app-row total="1"></app-row> <!-- open:Cart/total -->
+<app-row bind-total="1" on-total="add(1)" bindon-total="one" *total></app-row> <!-- open:Cart/total -->
+<app-child [price]="1"></app-child> <!-- open:Cart/price -->
+<app-row count="1" [count]="1" (count)="add(1)"></app-row>
+<app-page></app-page> <app-row /> <app-two></app-two>
+<b>{{ secret.sum }}</b>
+<p>The total is {{ cart.total }}</p> <!-- open:Cart/total -->
+<b title="the total" [title]="'the total'">the total</b>
+<!-- cart.total -->
+<script>const total = cart.total;</script>
+<style>.total { color: red }</style>
+<b title="total" [attr.title]="one" [class.total]="one" [style.total.px]="one" let-total></b>
+=== src/inline.component.ts
+import { Component } from "../kit";
+import { cart, add } from "./cart";
+const ok = true;
+@Component({ selector: "app-inline", template: `
+<b>{{ cart.total }}</b> <!-- open:Cart/total -->
+<b [title]="cart.total"></b> <!-- open:Cart/total -->
+<b [title] = "cart.total"></b> <!-- open:Cart/total -->
+<b (click)="add(cart.total)"></b> <!-- open:Cart/total -->
+<b *ngIf="cart.total"></b> <!-- open:Cart/total -->
+<b *ngFor="let one of cart.total"></b> <!-- open:Cart/total -->
+@if (cart.total) { <b></b> } <!-- open:Cart/total -->
+@for (one of cart.total; track one) { <b></b> } <!-- open:Cart/total -->
+@defer (when cart.total) { <b></b> } <!-- open:Cart/total -->
+@let a = cart.total; <!-- open:Cart/total -->
+<b [(ngModel)]="cart.total"></b> <!-- open:Cart/total -->
+<b bind-title="cart.total"></b> <!-- open:Cart/total -->
+<b>{{ cart.total | number }}</b> <!-- open:Cart/total -->
+<b title="a {{ cart.total }}"></b> <!-- open:Cart/total -->
+<b [style.width.px]="cart.total"></b> <!-- open:Cart/total -->
+<b [title]="total"></b> <!-- open:Cart/total -->
+<b>{{ total }}</b> <!-- open:Cart/total -->
+<b (click)="total = 1"></b> <!-- open:Cart/total -->
+@switch (cart.total) { @case (1) { a } } <!-- open:Cart/total -->
+<b>{{ cart.total }}</b> ${cart.total} <!-- open:Cart/total -->
+${ok ? `<i>x</i>` : ''}<b>{{ cart.total }}</b> <!-- open:Cart/total -->
+<b title="größe">Größe {{ cart.total }}</b> <!-- open:Cart/total -->
+` })
+export class Inline { cart = cart; add = add; }
+=== src/quoted.component.ts
+import { Component } from "../kit";
+import { cart, add } from "./cart";
+@Component({ selector: "app-a", template: '<b>{{ cart.total }}</b>' }) // open:Cart/total
+@Component({ selector: "app-b", template: '<b [title]="cart.total"></b>' }) // open:Cart/total
+@Component({ selector: "app-c", template: '<b (click)="add(cart.total)"></b>' }) // open:Cart/total
+@Component({ selector: "app-d", template: '<b *ngIf="cart.total"></b>' }) // open:Cart/total
+@Component({ selector: "app-e", template: '<b *ngFor="let one of cart.total"></b>' }) // open:Cart/total
+@Component({ selector: "app-f", template: '@if (cart.total) { <b></b> }' }) // open:Cart/total
+@Component({ selector: "app-g", template: '@for (one of cart.total; track one) { <b></b> }' }) // open:Cart/total
+@Component({ selector: "app-h", template: '@let a = cart.total;' }) // open:Cart/total
+@Component({ selector: "app-i", template: '<b [(ngModel)]="cart.total"></b>' }) // open:Cart/total
+@Component({ selector: "app-j", template: '<b bind-title="cart.total"></b>' }) // open:Cart/total
+@Component({ selector: "app-k", template: '<b>{{ cart.total | number }}</b>' }) // open:Cart/total
+@Component({ selector: "app-l", template: '<b title="a {{ cart.total }}"></b>' }) // open:Cart/total
+@Component({ selector: "app-m", template: '<b [style.width.px]="cart.total"></b>' }) // open:Cart/total
+@Component({ selector: "app-n", template: '<b [title]="total"></b>' }) // open:Cart/total
+@Component({ selector: "app-o", template: '<b>{{ total }}</b>' }) // open:Cart/total
+@Component({ selector: "app-p", template: '<b (click)="total = 1"></b>' }) // open:Cart/total
+@Component({ selector: "app-q", template: '@switch (cart.total) { @case (1) { a } }' }) // open:Cart/total
+export class Quoted { cart = cart; add = add; }
+=== src/vue.ts
+import { define } from "../kit";
+import { cart, add } from "./cart";
+export const braces = define({ setup: () => ({ cart, add }), template: '<b>{{ cart.total }}</b>' }); // open:Cart/total
+export const bound = define({ setup: () => ({ cart, add }), template: '<b :title="cart.total" />' }); // open:Cart/total
+export const ngIf = define({ setup: () => ({ cart, add }), template: '<b v-if="cart.total" />' }); // open:Cart/total
+export const event = define({ setup: () => ({ cart, add }), template: '<b @click="add(cart.total)" />' }); // open:Cart/total
+export const own = define({ setup: () => ({ cart, add }), template: '<b :title="total" />' }); // open:Cart/total
+export const late = define({ setup: () => ({ cart, add }), template: `<b>{{ cart.total }}</b> ${cart.total}` }); // open:Cart/total
+export const text = define({ setup: () => ({ cart, add }), template: '<b title="the total">the total</b>' });
+=== src/other.html
+<b>{{ cart.total }}</b>
+=== src/crlf.component.ts
+import { Component } from "../kit";
+@Component({ selector: "app-crlf", templateUrl: "./crlf.component.html" })
+export class Crlf {}
+=== src/crlf.component.html
+<b>{{ cart.total }}</b> <!-- crlf --> <!-- open:Cart/total -->
+<b [title]="cart.total"></b> <!-- crlf --> <!-- open:Cart/total -->
+<b (click)="add(cart.total)"></b> <!-- crlf --> <!-- open:Cart/total -->
