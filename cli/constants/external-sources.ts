@@ -8,7 +8,8 @@
  *
  * To move one forward, read what changed between the two versions
  * (`git diff <old> <new>` in a clone), then replace the old one everywhere
- * (`git grep -lF <old>`) and emit again.
+ * (`git grep -lF <old>`) and emit again. The weekly run of
+ * `scripts/check-skill-versions.ts` tells when a repository has a newer commit.
  */
 
 /** Repository of a skill on GitHub → commit; the comment is its release. */

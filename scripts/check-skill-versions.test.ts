@@ -2,8 +2,10 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { EXTERNAL_SKILLS } from "../cli/constants/external-sources.js";
 import {
   findMentions,
+  findMoved,
   findOutdated,
   isBehind,
   newestVersions,
@@ -274,6 +276,61 @@ describe("newestVersions", () => {
     await expect(newestVersions(["npm:zod", "npm:gone"])).rejects.toThrow(
       "npm:gone: https://registry.npmjs.org/gone/latest: HTTP 404",
     );
+  });
+});
+
+describe("findMoved", () => {
+  const head = (repository: string) =>
+    `GET https://api.github.com/repos/${repository}/commits/HEAD`;
+
+  it("lists a repository with a newer commit than the pinned one", async () => {
+    serve({
+      [head("a/moved")]: { sha: "new" },
+      [head("a/still")]: { sha: "pinned" },
+      [head("a/read")]: { sha: "seen" },
+      [head("a/again")]: { sha: "newer" },
+    });
+
+    expect(
+      await findMoved(
+        {
+          "a/moved": "old",
+          "a/still": "pinned",
+          "a/read": "old",
+          "a/again": "old",
+        },
+        { "a/read": "seen", "a/again": "seen" },
+      ),
+    ).toMatchObject([
+      {
+        place: "cli/constants/external-sources.ts",
+        text: "a/moved@old",
+        newest: "new",
+      },
+      { text: "a/again@old", newest: "newer" },
+    ]);
+  });
+
+  it("asks for the repositories that OMA loads skills from", async () => {
+    const fetch = serve(
+      Object.fromEntries(
+        Object.entries(EXTERNAL_SKILLS).map(([repository, sha]) => [
+          head(repository),
+          { sha },
+        ]),
+      ),
+    );
+
+    expect(await findMoved()).toEqual([]);
+    expect(fetch).toHaveBeenCalledTimes(Object.keys(EXTERNAL_SKILLS).length);
+  });
+
+  it("gives no incomplete list when a repository does not answer", async () => {
+    serve({ [head("a/still")]: { sha: "pinned" } });
+
+    await expect(
+      findMoved({ "a/still": "pinned", "a/gone": "old" }),
+    ).rejects.toThrow("a/gone/commits/HEAD: HTTP 404");
   });
 });
 
