@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.2.5](https://github.com/first-fluke/oh-my-agent/compare/action-v1.2.4...action-v1.2.5) (2026-12-25)
+
+
+### Bug Fixes
+
+* repair small faults in slides, pictures, docs checks and hooks ([286a307](https://github.com/first-fluke/oh-my-agent/commit/286a307397905796d8c81b46db91dd8117f12a22))
+
 ## [1.2.4](https://github.com/first-fluke/oh-my-agent/compare/action-v1.2.3...action-v1.2.4) (2026-12-25)
 
 
