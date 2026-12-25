@@ -25,6 +25,8 @@ pub enum Reach {
     File,
     /// Whoever has its name: by an import, or without one when the file declares it for everyone.
     Importers,
+    /// Whoever imports it by another name, like `default`. Only its own file has this one.
+    Renamed,
     /// It is a member: whoever has a value of its type.
     Holders,
     /// The same, but only few files get past `private`.
@@ -65,6 +67,8 @@ impl<'q> Texts<'q> {
 pub struct Names {
     /// What it is called by the modules that pass it on.
     public: BTreeSet<String>,
+    /// Does a module give it away by such a name? Otherwise all of them call it `default`.
+    is_named: bool,
     /// What else it is called inside of single files.
     local: HashMap<ProjectPath, BTreeSet<String>>,
     /// The modules it can be had from.
@@ -95,6 +99,7 @@ impl Names {
     pub fn alone(file: &ProjectPath, name: &str) -> Self {
         Self {
             public: BTreeSet::from([name.to_owned()]),
+            is_named: false,
             local: HashMap::new(),
             through: Modules::default(),
             files: BTreeSet::from([file.clone()]),
@@ -148,10 +153,11 @@ impl Finder<'_> {
     ) -> Result<Names, Refusal> {
         let mut names = Names::alone(file, name);
         names.as_property = matches!(who, Reach::Holders | Reach::Private);
+        names.is_named = who == Reach::Importers;
         self.graph.add(file, &mut names.through);
         match who {
             Reach::File => {}
-            Reach::Importers => self.pass_on(&mut names)?,
+            Reach::Importers | Reach::Renamed => self.pass_on(&mut names)?,
             Reach::Holders => self.hold(&mut names)?,
             Reach::Private => {
                 self.hold(&mut names)?;
@@ -285,10 +291,14 @@ impl Finder<'_> {
         let behind_lost = Sight::new(self, lost.cloned().collect())?;
         names.files.extend(behind_lost.with_name(names)?);
         names.behind_lost = behind_lost.reach;
-        let objects = self.objects(names, &importers);
+        // An object that has it as `default` has no property with its name.
+        let objects = match names.is_named {
+            true => self.objects(names, &importers),
+            false => BTreeSet::new(),
+        };
         let holds = !objects.is_empty();
         let sight = Sight::new(self, objects)?;
-        names.as_property = holds || !speaking.is_empty();
+        names.as_property = names.is_named && (holds || !speaking.is_empty());
         names.for_everyone = sight.is_wide() || !speaking.is_empty();
         let named = self.with_name(names);
         let named = named.into_iter().filter(|file| importers.contains(file));
@@ -334,6 +344,7 @@ impl Finder<'_> {
                     self.graph.add(file, defaults);
                 } else {
                     names.public.insert(passed.here.clone());
+                    names.is_named = true;
                 }
             }
         }
@@ -627,6 +638,36 @@ mod tests {
             Reach::Importers,
         );
         assert_eq!(files, ["a.ts: open", "c.ts: open"]);
+        assert!(names.as_property);
+    }
+
+    /// Then nothing outside of its file has this name because of it: `door.open` is something else, and so is a key.
+    #[test]
+    fn a_name_that_only_its_own_file_knows() {
+        let mut files = [
+            ("a.ts", "const open = 1; export default open;"),
+            (
+                "b.ts",
+                "import * as door from './a'; export { door }; declare global { var shut: 1 }",
+            ),
+            (
+                "c.ts",
+                "import { door } from './b'; door.default; ({ open: 1 });",
+            ),
+            ("d.ts", "import any from './a'; any;"),
+            ("e.ts", "export {}; ({ open: 1 });"),
+            ("tsconfig.json", "{}"),
+        ];
+        let (found, names) = follow(&files, "open", Reach::Renamed);
+        assert_eq!(found, ["a.ts: open", "d.ts: any open"]);
+        assert!(!names.as_property);
+        // Another module gives it back its name.
+        files[3].1 = "export { default as open } from './a';";
+        let (found, names) = follow(&files, "open", Reach::Renamed);
+        assert_eq!(
+            found,
+            ["a.ts: open", "c.ts: open", "d.ts: open", "e.ts: open"]
+        );
         assert!(names.as_property);
     }
 

@@ -55,7 +55,9 @@ fn find(context: &Context, symbol: &Symbol, talk: Talk) -> Answer<Vec<Use>> {
         let others = scope.spawn(|| match guess {
             Reach::File => Ok(Others::default()),
             Reach::Private => Others::past(context, &symbol.own_name),
-            Reach::Importers | Reach::Holders => Others::scanned(context, Some(&symbol.own_name)),
+            Reach::Importers | Reach::Renamed | Reach::Holders => {
+                Others::scanned(context, Some(&symbol.own_name))
+            }
         });
         let begun = Compiler::start(context, &disk, talk).and_then(|mut compiler| {
             let trees = compiler.trees(BTreeSet::from([path.clone()]))?;
