@@ -1,5 +1,12 @@
 # Changelog
 
+## [20.0.2](https://github.com/first-fluke/oh-my-agent/compare/web-v20.0.1...web-v20.0.2) (2026-12-25)
+
+
+### Bug Fixes
+
+* **mcp:** take a server out of your agent programs when it leaves .agents/mcp.json ([d34399c](https://github.com/first-fluke/oh-my-agent/commit/d34399c0f184ccff7c40761d2d50eebbb8a4510c))
+
 ## [20.0.1](https://github.com/first-fluke/oh-my-agent/compare/web-v20.0.0...web-v20.0.1) (2026-12-25)
 
 
