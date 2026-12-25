@@ -1,6 +1,6 @@
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   claudeJsonPath,
@@ -153,7 +153,7 @@ describe("ensureClaudeWorkspaceTrust", () => {
 describe("claudeJsonPath", () => {
   it("follows CLAUDE_CONFIG_DIR like Claude Code does", () => {
     expect(claudeJsonPath({ CLAUDE_CONFIG_DIR: "/profiles/a" })).toBe(
-      join("/profiles/a", ".claude.json"),
+      resolve("/profiles/a", ".claude.json"),
     );
     expect(
       claudeJsonPath({ CLAUDE_CONFIG_DIR: "  " }).endsWith(".claude.json"),

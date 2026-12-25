@@ -571,7 +571,9 @@ describe("createVendorSymlinks", () => {
       join("/fixture-home", ".hermes/skills/oma/oma-frontend"),
       "dir",
     );
-    expect(result.created).toContain("~/.hermes/skills/oma/oma-frontend");
+    expect(result.created.map(n)).toContain(
+      "~/.hermes/skills/oma/oma-frontend",
+    );
   });
 
   it("should reject sources whose realpath escapes the SSOT base", () => {
@@ -624,7 +626,9 @@ describe("createVendorSymlinks", () => {
     );
 
     expect(result.created).toContain(".claude/skills/oma-frontend");
-    expect(result.created).toContain("~/.hermes/skills/oma/oma-frontend");
+    expect(result.created.map(n)).toContain(
+      "~/.hermes/skills/oma/oma-frontend",
+    );
   });
 
   it("should skip hermes when target real directory exists", () => {
@@ -642,7 +646,7 @@ describe("createVendorSymlinks", () => {
     );
 
     expect(fs.symlinkSync).not.toHaveBeenCalled();
-    expect(result.skipped).toContain(
+    expect(result.skipped.map(n)).toContain(
       "~/.hermes/skills/oma/oma-frontend (real dir exists)",
     );
   });

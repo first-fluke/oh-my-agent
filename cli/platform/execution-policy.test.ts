@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { toPosixPath } from "../utils/fs-utils.js";
 import { loadExecutionProtocol, normalizeAgentId } from "./agent-config.js";
 
 const root = join(import.meta.dirname, "../..");
@@ -112,7 +113,7 @@ describe("shared execution policy", () => {
         recursive: true,
       })
         .filter((file) => /\.(md|ya?ml|json)$/.test(file))
-        .map((file) => `.agents/${folder}/${file}`),
+        .map((file) => `.agents/${folder}/${toPosixPath(file)}`),
     );
     const config = ".agents/oma-config.yaml";
     expect(
