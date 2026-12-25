@@ -163,6 +163,12 @@ impl Config {
         texts.into_iter().flatten().filter_map(Value::as_str)
     }
 
+    /// The folders into which the compiler writes what it makes of the project.
+    pub fn outputs(&self) -> impl Iterator<Item = &str> {
+        let options = ["outDir", "declarationDir"].into_iter();
+        options.filter_map(|option| self.options.get(option)?.as_str())
+    }
+
     /// Does it have files of JavaScript, also those that only an import brings?
     pub fn has_scripts(&self) -> bool {
         self.scripts

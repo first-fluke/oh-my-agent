@@ -88,6 +88,27 @@ pub fn is_below(path: &str, folder: &str) -> bool {
     rest.is_some_and(|rest| folder.ends_with('/') || rest.starts_with('/'))
 }
 
+/// Is it a part of an installed package?
+pub fn is_installed(path: &str) -> bool {
+    path.split('/').any(|part| part == "node_modules")
+}
+
+/// How folders are called into which builds write.
+const OUTPUTS: [&str; 8] = ["dist", "build", "out", "lib", "es", "esm", "cjs", "umd"];
+
+/// Does it lie in a folder that is called so? People write source into some of those as well, so this is for files
+/// that Git ignores.
+pub fn is_in_output(path: &str) -> bool {
+    let mut folders = folder(path).unwrap_or_default().split('/');
+    folders.any(|folder| OUTPUTS.contains(&folder))
+}
+
+/// Has this file nothing but declarations?
+pub fn is_declaration(path: &str) -> bool {
+    let endings = [".d.ts", ".d.mts", ".d.cts"];
+    endings.iter().any(|ending| path.ends_with(ending))
+}
+
 /// A path without the ending of a source file: `src/cart` for `src/cart.d.mts`.
 pub fn bare(path: &str) -> &str {
     let Some((rest, ending)) = path.rsplit_once('.') else {
@@ -108,6 +129,11 @@ pub struct Disk<'c> {
     links: RefCell<HashMap<String, Option<ProjectPath>>>,
     files: OnceCell<Vec<ProjectPath>>,
 }
+
+/// Endings of files with source, in the order in which the compiler tries them.
+pub const ENDINGS: [&str; 11] = [
+    ".ts", ".tsx", ".d.ts", ".mts", ".cts", ".d.mts", ".d.cts", ".js", ".jsx", ".mjs", ".cjs",
+];
 
 /// So often somebody can ask for something in a folder before all of it is listed. To list a small folder costs
 /// as much as to look up two or three files.
@@ -218,6 +244,23 @@ impl<'c> Disk<'c> {
         self.kind(full) == Kind::Folder
     }
 
+    /// The source file at a path, which can lack its ending or name a folder.
+    pub fn source(&self, path: &str) -> Option<String> {
+        let with_ending =
+            |path: String| ENDINGS.iter().map(move |ending| format!("{path}{ending}"));
+        let same = path.ends_with(".json").then(|| path.to_owned());
+        let mut tries = same
+            .into_iter()
+            .chain(with_ending(bare(path).to_owned()))
+            .chain(with_ending(path.to_owned()));
+        let is_file = |path: &String| self.is_file(path);
+        tries.find(is_file).or_else(|| {
+            let is_folder = self.is_folder(path);
+            let inner = is_folder.then(|| with_ending(join(path, "index")));
+            inner?.find(is_file)
+        })
+    }
+
     /// Is there a folder in which the compiler looks for the packages of this file?
     pub fn has_packages(&self, file: &str) -> bool {
         let mut folders = upward(file).skip(1);
@@ -229,9 +272,14 @@ impl<'c> Disk<'c> {
     pub fn listing(&self, folder: &str) -> Option<&[ProjectPath]> {
         let inside = folder.strip_prefix(&self.root).unwrap_or_default();
         let is_part = folder == self.root || is_below(folder, &self.root);
-        let is_installed = inside.split('/').any(|part| part == "node_modules");
-        let files = self.files.get().filter(|_| is_part && !is_installed);
+        let files = self.files.get();
+        let files = files.filter(|_| is_part && !is_installed(inside));
         files.map(Vec::as_slice)
+    }
+
+    /// Has the listing this file?
+    pub fn is_listed(&self, path: &ProjectPath) -> bool {
+        self.files().binary_search(path).is_ok()
     }
 
     /// Is this file of the listing one that Git ignores?

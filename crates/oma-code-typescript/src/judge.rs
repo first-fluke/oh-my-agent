@@ -11,9 +11,11 @@ use std::ops::Range;
 
 use oma_code_core::{ProjectPath, Refusal, Why};
 
-use crate::disk::is_below;
+use crate::disk::is_declaration;
 use crate::doubt::{Doubts, is_element, is_of_element, unknown};
+use crate::graph::is_script;
 use crate::names::{Names, Reach};
+use crate::own::is_output;
 use crate::pinned::{Kind, Part, symbols, types};
 use crate::program::{Checker, File, Handle, NoAnswer, Reply, Symbol, Type};
 use crate::property::Bound;
@@ -86,8 +88,10 @@ pub struct Judge<'q> {
     around: Option<Around<'q>>,
     /// Everything is loaded, so what is missing is not there at all.
     pub(crate) is_complete: bool,
-    /// The folders with the built files of the package that the symbol belongs to.
-    built: Vec<String>,
+    /// Where a build puts what it makes of the package that the symbol belongs to, once somebody has asked for it.
+    built: OnceCell<Vec<String>>,
+    /// The folders of all packages of which a build can make something with a copy of the symbol.
+    copying: OnceCell<HashSet<String>>,
     /// None when the project does not have the file with the symbol, see [`Names::apart`]. Nothing there can
     /// mean it.
     declarations: HashSet<Handle>,
@@ -140,15 +144,14 @@ impl<'q> Judge<'q> {
         let Some(Ok(Some((declarations, is_lost)))) = known else {
             return Ok(None);
         };
-        let built = around.map(|around| around.own.outputs(&subject.file));
-        let built = built.unwrap_or_default().into_iter();
         Ok(Some(Self {
             checker,
             subject,
             names,
             around,
             is_complete,
-            built: built.map(|folder| checker.key(&folder)).collect(),
+            built: OnceCell::new(),
+            copying: OnceCell::new(),
             declarations,
             is_lost,
             found: OnceCell::new(),
@@ -289,13 +292,34 @@ impl<'q> Judge<'q> {
         declarations.any(|one| self.declarations.contains(one))
     }
 
-    /// Does it stand in a built file of the package? The symbol can be what that was made from.
+    /// Does it stand in a built file? The symbol can be what that was made from. A build makes scripts and declarations.
+    /// All other files that Git ignores are source, too: a program has written them, but not from ours.
     fn is_built(&self, symbol: &Symbol) -> bool {
-        let built = |file: &str| {
-            let mut folders = self.built.iter();
-            folders.any(|at| is_below(file, at)) && self.checker.is_made(file)
+        let is_product = |file: &str| is_script(file) || is_declaration(file);
+        let is_built = |file: &str| {
+            is_product(file) && self.checker.is_made(file) && self.can_be_made_from_it(file)
         };
-        symbol.declarations.iter().any(|one| built(one.file()))
+        symbol.declarations.iter().any(|one| is_built(one.file()))
+    }
+
+    /// Can a build have put a copy of the symbol into this file? Bundlers copy what they take from other packages, too.
+    fn can_be_made_from_it(&self, file: &str) -> bool {
+        let Some(Around { graph, .. }) = self.around else {
+            return false;
+        };
+        let built = self.built.get_or_init(|| {
+            let built = graph.outputs(&self.subject.file).into_iter();
+            built.map(|at| self.checker.key(&at)).collect()
+        });
+        let copying = self.copying.get_or_init(|| match self.subject.is_member {
+            true => {
+                // When the question is over, somebody else says so.
+                let reach = graph.reach([self.subject.file.clone()]);
+                graph.homes(&reach.unwrap_or_default())
+            }
+            false => graph.homes(self.names.through.files()),
+        });
+        is_output(file, built) || graph.is_product_of(file, copying)
     }
 
     fn is_shared(&self, symbol: &Symbol) -> bool {
@@ -387,6 +411,9 @@ impl<'q> Judge<'q> {
         symbol: Option<&Symbol>,
     ) -> Reply<Verdict> {
         if let Some(symbol) = symbol {
+            if self.leads_nowhere(symbol)? {
+                return Ok(NOWHERE);
+            }
             let place = Handle::new(file, name.parent());
             let inside = of.kind() == Kind::THIS_KEYWORD;
             return self.by_key(&place, symbol, inside, &mut Vec::new());
@@ -430,7 +457,8 @@ impl<'q> Judge<'q> {
         else {
             return Ok(Verdict::Other);
         };
-        let (mut ours, mut others, mut built) = (false, false, false);
+        let (mut ours, mut others) = (false, false);
+        let mut open = None;
         let property = |part: &Type| self.checker.property(part, &name.text());
         for found in self.checker.each(of, property)? {
             if self.is_it(&found) {
@@ -438,12 +466,15 @@ impl<'q> Judge<'q> {
                 others |= of.flags.has(types::UNION) && self.is_shared(&found);
             } else {
                 others = true;
-                built |= self.is_built(&found);
+                if self.is_built(&found) {
+                    open = Some(BUILT);
+                } else if self.leads_nowhere(&found)? {
+                    open = Some(NOWHERE);
+                }
             }
         }
         Ok(match (ours, others && self.subject.is_member) {
-            (false, _) if built => BUILT,
-            (false, _) => Verdict::Other,
+            (false, _) => open.unwrap_or(Verdict::Other),
             (true, false) => Verdict::Use,
             (true, true) if !self.is_complete => SHARED,
             (true, true) if is_expected => self.searched(file, name)?,
@@ -614,27 +645,30 @@ impl<'q> Judge<'q> {
         if self.around.is_none() {
             return Ok(Verdict::Other);
         }
-        let open = Verdict::Open(
-            Why::Missing,
-            "the import that this name comes from leads nowhere",
-        );
         let Some(symbol) = symbol else {
             let is_passed = [Kind::IMPORT_SPECIFIER, Kind::EXPORT_SPECIFIER];
             let is_passed =
                 is_passed.contains(&name.parent().kind()) || import_type(name).is_some();
             let comes = is_passed.then(|| self.comes_from_here(file, name));
             return Ok(match comes.flatten() {
-                Some(true) => open,
+                Some(true) => NOWHERE,
                 Some(false) => Verdict::Other,
                 None if self.is_known_to_all() && !is_element(name) && !is_label(name) => UNKNOWN,
                 None => Verdict::Other,
             });
         };
-        // `look` has asked whether it leads somewhere.
-        let is_alias = symbol.flags.has(symbols::ALIAS);
-        let can_be_it =
-            is_alias && self.is_imported(symbol, |file, name| self.comes_from_here(file, name))?;
-        Ok(if can_be_it { open } else { Verdict::Other })
+        Ok(match self.leads_nowhere(symbol)? {
+            true => NOWHERE,
+            false => Verdict::Other,
+        })
+    }
+
+    /// Is this an import or an export that can bring in the symbol? Who asks knows that it leads to nothing. It can be
+    /// in another file, as with `cart.total` where `cart` has `export { total } from "./gone"`.
+    fn leads_nowhere(&self, symbol: &Symbol) -> Reply<bool> {
+        let can_be_it = self.around.is_some() && !self.subject.is_member;
+        let is_alias = can_be_it && symbol.flags.has(symbols::ALIAS);
+        Ok(is_alias && self.is_imported(symbol, |file, name| self.comes_from_here(file, name))?)
     }
 
     /// Can an import behind this name bring in what counts? `can` says it for one of them.
@@ -716,6 +750,11 @@ impl<'q> Judge<'q> {
 const SHARED: Verdict = Verdict::Open(Why::Undecided, "only one of several possible types has it");
 
 const UNKNOWN: Verdict = Verdict::Open(Why::Missing, "nothing that is loaded declares this name");
+
+const NOWHERE: Verdict = Verdict::Open(
+    Why::Missing,
+    "the import that this name comes from leads nowhere",
+);
 
 const BUILT: Verdict = Verdict::Open(
     Why::Undecided,

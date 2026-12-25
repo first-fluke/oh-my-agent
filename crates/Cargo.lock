@@ -152,7 +152,7 @@ dependencies = [
 
 [[package]]
 name = "oma-code"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "mimalloc",
  "oma-code-core",
@@ -166,7 +166,7 @@ dependencies = [
 
 [[package]]
 name = "oma-code-core"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "ignore",
  "libc",
@@ -180,7 +180,7 @@ dependencies = [
 
 [[package]]
 name = "oma-code-dart"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "bumpalo",
  "granit-parser",
@@ -194,7 +194,7 @@ dependencies = [
 
 [[package]]
 name = "oma-code-python"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "ignore",
  "oma-code-core",
@@ -206,7 +206,7 @@ dependencies = [
 
 [[package]]
 name = "oma-code-syntax"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "oma-code-core",
  "regex",
@@ -219,7 +219,7 @@ dependencies = [
 
 [[package]]
 name = "oma-code-typescript"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "memchr",
  "oma-code-core",

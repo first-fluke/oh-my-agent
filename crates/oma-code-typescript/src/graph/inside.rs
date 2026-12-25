@@ -16,9 +16,9 @@ use oma_code_core::{ProjectPath, Refusal};
 
 use super::{Form, Graph, Sort, Written, can_have_tags, is_mixed, is_script, is_within, key};
 use crate::config::Config;
+use crate::disk::ENDINGS;
 use crate::disk::{bare, join};
 use crate::statements::{Reader, Token};
-use crate::ways::ENDINGS;
 
 /// Projects by their config, and by whether only their own files count.
 pub type Projects<T> = RefCell<HashMap<(Option<String>, bool), T>>;

@@ -1,0 +1,29 @@
+=== tsconfig.json
+{
+  "compilerOptions": {
+    "strict": true, "module": "esnext", "moduleResolution": "bundler", "target": "es2022", "types": [], "allowJs": true,
+    "noEmit": true
+  },
+  "include": ["src"]
+}
+=== src/app.ts
+export function start(port: number) { return { port, stop() {} }; } // is:start
+export class Shop { run() { return 1; } } // is:Shop is:Shop/run
+=== src/other.ts
+export function start() { return 1; }
+=== src/then.ts
+export const a = import("./app").then(({ start }) => start(1)); // use:start
+export const b = await import("./app").then(({ start }) => start(1)); // use:start
+export const c = await import("./app") // the function is on the next line
+  .then(({ start }) => start(1)); // use:start
+export const { port } = await import("./app").then(({ start }) => start(1)); // use:start
+export const d = import("./app").then(async function ({ start, Shop }) { return start(new Shop().run()); }); // use:start use:Shop use:Shop/run
+export const e = import("./app").then((app) => app).then(({ start }) => start(1)); // use:start
+export const f = import("./app").catch(() => import("./app")).then(({ start }) => start(1)); // use:start
+export const g = import("./app").then(({ start: open }) => open(1)); // use:start
+export const h = import("./app").then((app) => app.start(1)); // use:start
+export const i = import("./other").then(({ start }) => start()); // other:start
+const loading = import("./app"); export const j = loading.then(({ start }) => start(1)); // use:start
+const loaded = import("./app"); export const k = async () => { const { start } = await loaded; start(1); }; // use:start
+=== src/plain.js
+export const a = import("./app").then(({ start }) => start(1)); // use:start

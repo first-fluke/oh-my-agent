@@ -1,0 +1,193 @@
+=== .gitignore
+node_modules
+dist
+/packages/lib/lib
+/packages/out/out
+/packages/beside/*.cjs
+/packages/main/src/client
+=== package.json
+{ "name": "more", "private": true, "workspaces": ["packages/*", "apps/*"] }
+=== tsconfig.json
+{
+  "compilerOptions": {
+    "strict": true, "allowJs": true, "noEmit": true, "types": [], "module": "esnext", "moduleResolution": "bundler"
+  },
+  "include": ["packages/*/src", "packages/*/test", "packages/*/bin", "apps"]
+}
+=== packages/main/package.json
+{ "name": "@more/main", "main": "./dist/index.js", "bin": { "main": "./bin/run.js" } }
+=== packages/main/src/index.js
+export const total = 1; // is:main/total
+export class Cart { sum() { return 1; } } // is:main/Cart is:main/Cart/sum
+=== packages/main/dist/index.js
+export { total, Cart } from "./chunk.js";
+=== packages/main/dist/chunk.js
+const total = 1;
+class C { sum() { return 1; } }
+export { total, C as Cart };
+=== packages/main/bin/run.js
+import { total } from "../dist/index.js"; // open:main/total
+=== packages/main/test/folder.js
+import * as main from "../dist";
+new main.Cart().sum(); // open:main/Cart open:main/Cart/sum
+=== packages/main/test/name.js
+import * as main from "@more/main";
+main.total; // open:main/total
+=== node_modules/@more/main -> ../../packages/main
+=== apps/shop/main.js
+import * as main from "@more/main";
+import { total } from "@more/main"; // open:main/total
+import { total as all } from "@more/main"; // open:main/total
+export const sum = (cart = new main.Cart()) => cart.sum(); // open:main/Cart open:main/Cart/sum
+export { total } from "@more/main"; // open:main/total
+=== apps/shop/deep.ts
+import { total } from "@more/main/dist/chunk.js"; // open:main/total
+import { total as all } from "@more/main/dist/chunk"; // open:main/total
+=== packages/main/src/client/index.js
+exports.total = 1;
+exports.Cart = class Cart { sum() {} };
+=== packages/main/src/client/index.d.ts
+export declare const total: number;
+export declare class Cart { sum(): void }
+=== packages/main/src/data.js
+import * as client from "./client";
+client.total; // other:main/total
+new client.Cart().sum(); // other:main/Cart other:main/Cart/sum
+=== packages/common/package.json
+{ "name": "@more/common", "main": "dist/index.cjs", "module": "dist/index.mjs" }
+=== packages/common/src/index.js
+const amount = 1; // is:amount
+module.exports = { amount };
+=== packages/common/dist/index.cjs
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.amount = void 0;
+exports.amount = 1;
+=== packages/common/dist/index.mjs
+const a=1;export{a as amount};
+=== packages/common/test/common.cjs
+const common = require("..");
+common.amount; // open:amount
+const { amount } = require("../dist/index.cjs"); // open:amount
+=== node_modules/@more/common -> ../../packages/common
+=== apps/shop/common.cjs
+const common = require("@more/common");
+common.amount; // open:amount
+const { amount } = require("@more/common"); // open:amount
+=== apps/shop/common.js
+import common from "@more/common";
+common.amount; // open:amount
+import("@more/common").then(({ amount }) => amount); // open:amount
+=== packages/none/package.json
+{ "name": "@more/none", "main": "./dist/index.js", "imports": { "#none": "./dist/none.js" } }
+=== packages/none/src/index.js
+export const total = 1; // is:none/total
+=== packages/none/test/inner.js
+import { total } from "#none"; // open:none/total
+=== node_modules/@more/none -> ../../packages/none
+=== apps/shop/none.js
+import none from "@more/none";
+none.total; // open:none/total
+import("@more/none").then(({ total }) => total); // open:none/total
+=== packages/exports/package.json
+{
+  "name": "@more/exports",
+  "main": "./src/other.js",
+  "exports": {
+    ".": { "types": "./dist/index.d.ts", "import": "./dist/index.mjs", "require": "./dist/index.cjs" },
+    "./parts/*": { "default": "./dist/parts/*.js" }
+  }
+}
+=== packages/exports/src/index.js
+export const total = 1; // is:exports/total
+=== packages/exports/src/other.js
+export const other = 1;
+=== packages/exports/src/parts/one.js
+export const one = 1; // is:one
+=== packages/exports/dist/index.mjs
+export const total = 1;
+=== packages/exports/dist/index.cjs
+module.exports = { total: 1 };
+=== packages/exports/dist/parts/one.js
+export const one = 1;
+=== node_modules/@more/exports -> ../../packages/exports
+=== apps/shop/exports.ts
+import { total } from "@more/exports"; // open:exports/total
+import { one } from "@more/exports/parts/one"; // open:one
+=== packages/two/package.json
+{ "name": "@more/two", "main": "./dist/index.js", "module": "./src/other.js" }
+=== packages/two/src/index.js
+export const total = 1; // is:two/total
+=== packages/two/src/other.js
+export const other = 1;
+=== packages/two/dist/index.js
+export const total = 1;
+=== node_modules/@more/two -> ../../packages/two
+=== apps/shop/two.js
+import { total } from "@more/two"; // open:two/total
+=== packages/lib/package.json
+{ "name": "@more/lib" }
+=== packages/lib/src/part.js
+export const total = 1; // is:lib/total
+=== packages/lib/lib/part.js
+export const total = 1;
+=== node_modules/@more/lib -> ../../packages/lib
+=== apps/shop/lib.js
+import { total } from "@more/lib/lib/part"; // open:lib/total
+=== packages/out/package.json
+{ "name": "@more/out", "exports": "./out/index.js", "imports": { "#out": "./out/index.js" } }
+=== packages/out/src/index.js
+export const total = 1; // is:out/total
+=== packages/out/out/index.js
+export const total = 1;
+=== packages/out/test/inner.js
+import { total } from "#out"; // open:out/total
+=== node_modules/@more/out -> ../../packages/out
+=== apps/shop/out.js
+import { total } from "@more/out"; // open:out/total
+=== packages/beside/package.json
+{ "name": "@more/beside", "main": "./index.cjs" }
+=== packages/beside/src/index.js
+export const total = 1; // is:beside/total
+=== packages/beside/index.cjs
+exports.total = 1;
+=== node_modules/@more/beside -> ../../packages/beside
+=== apps/shop/beside.js
+import { total } from "@more/beside"; // open:beside/total
+=== packages/typed/package.json
+{ "name": "@more/typed", "main": "index.js" }
+=== packages/typed/src/index.ts
+export const total = 1; // is:typed/total
+export interface Part { size: number } // is:Part is:Part/size
+=== packages/typed/dist/index.js
+export const total = 1;
+=== packages/typed/dist/index.d.ts
+export declare const total = 1;
+export interface Part { size: number }
+=== packages/typed/test/script.js
+import { total } from "../dist/index.js"; // open:typed/total
+=== packages/typed/test/typed.ts
+import type * as typed from "../dist";
+export const size = (part: typed.Part) => part.size; // open:Part open:Part/size
+=== packages/bundle/package.json
+{ "name": "@more/bundle", "main": "./dist/index.js", "devDependencies": { "@more/main": "workspace:*" } }
+=== packages/bundle/src/index.js
+export * from "@more/main";
+=== packages/bundle/dist/index.js
+const total = 1;
+class Cart { sum() { return 1; } }
+export { total, Cart };
+=== node_modules/@more/bundle -> ../../packages/bundle
+=== apps/shop/bundle.js
+import * as bundle from "@more/bundle";
+bundle.total; // open:main/total
+new bundle.Cart().sum(); // open:main/Cart open:main/Cart/sum
+=== apps/shop/generated/.gitignore
+*
+=== apps/shop/generated/graph.ts
+export const total = 1;
+export interface Cart { sum(): number }
+=== apps/shop/graph.ts
+import "@more/main";
+import * as graph from "./generated/graph";
+export const sum = (cart: graph.Cart) => cart.sum() + graph.total; // other:main/total other:main/Cart other:main/Cart/sum

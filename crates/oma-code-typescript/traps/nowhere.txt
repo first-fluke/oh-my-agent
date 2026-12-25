@@ -1,0 +1,29 @@
+=== tsconfig.json
+{
+  "compilerOptions": { "strict": true, "module": "esnext", "moduleResolution": "bundler", "types": [], "noEmit": true },
+  "include": ["src"]
+}
+=== src/shop.ts
+export class Shop { size = 1; } // is:Shop
+=== src/parts.ts
+export { Shop } from "./gone"; // open:Shop
+=== src/named.ts
+import { Shop } from "./gone"; // open:Shop
+export { Shop }; // open:Shop
+=== src/other.ts
+export class Shop { size = 2; }
+=== src/others.ts
+export { Shop } from "./other"; // other:Shop
+=== src/use.ts
+import * as parts from "./parts";
+import * as named from "./named";
+import * as others from "./others";
+export const a = new parts.Shop(); // open:Shop
+export const b = new named.Shop(); // open:Shop
+export const c = parts["Shop"]; // open:Shop
+export const { Shop } = parts; // open:Shop
+export let d: parts.Shop; // open:Shop
+export let e: typeof parts.Shop; // open:Shop
+export const f = import("./parts").then(({ Shop }) => new Shop()); // open:Shop
+export const g = import("./parts").then((all) => all.Shop); // open:Shop
+export const h = new others.Shop(); // other:Shop

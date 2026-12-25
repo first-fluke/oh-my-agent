@@ -17,7 +17,7 @@ use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::{Map, Value, json};
 
 use crate::api::{Api, Each, Failure, Request, Talk};
-use crate::disk::{Disk, folder, is_below, join, name};
+use crate::disk::{Disk, folder, is_below, is_installed, join, name};
 use crate::pinned::{Flags, Kind, objects, symbols, types};
 use crate::tree::{Node, Tree};
 use crate::walk::guards::Guards;
@@ -1195,10 +1195,15 @@ impl<'c> Checker<'c> {
         self.compiler.paths.get(key)
     }
 
-    /// Is the file with this key made by a program? Git ignores it then.
+    /// Is this a file of the repository that a program has made? Git ignores it then. Only those with nothing but
+    /// declarations are listed all the same; the compiler has found all others by itself.
     pub fn is_made(&self, key: &str) -> bool {
-        let path = self.path(key);
-        path.is_some_and(|path| self.compiler.context.is_ignored(path))
+        let disk = self.compiler.disk;
+        if let Some(path) = self.path(key) {
+            return disk.is_ignored(path) || !disk.is_listed(path);
+        }
+        let is_ours = !is_installed(key) && !self.is_library(key);
+        is_ours && is_below(key, &self.key(disk.root()))
     }
 
     /// The text of a file, as the compiler has got it. One that nobody can read counts as empty.
