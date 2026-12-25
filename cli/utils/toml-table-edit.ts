@@ -250,11 +250,9 @@ function applyChange(
     const wanted = asParsed(change.table);
     if (isRecord(node) && isDeepStrictEqual(node, wanted)) return "unchanged";
     const added = tableLines(path, change.table);
+    // The comment above the header stays with the table that is still there.
     if (index === -1) append(lines, added);
-    else {
-      const start = commentStart(lines, index);
-      lines.splice(start, tableEnd(lines, path, index) - start, ...added);
-    }
+    else lines.splice(index, tableEnd(lines, path, index) - index, ...added);
     parent[key] = wanted;
     return "changed";
   }

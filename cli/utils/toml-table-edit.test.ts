@@ -200,7 +200,7 @@ command = "other"
 `;
   const path = ["mcp_servers", "chrome-devtools"];
 
-  it("keeps comments above, in, between and at the end when it replaces a table", () => {
+  it("keeps comments above, between and at the end, and only takes out those inside of the replaced table", () => {
     const result = editTomlTable(CONFIG, {
       path,
       table: { command: "npx", args: ["--headless"] },
@@ -212,6 +212,7 @@ command = "other"
       text: `# my settings
 model = "gpt-5"
 
+# the browser
 [mcp_servers.chrome-devtools]
 command = "npx"
 args = [ "--headless" ]
@@ -225,7 +226,7 @@ command = "other"
     });
   });
 
-  it("keeps comments above, in, between and at the end when it takes a table out", () => {
+  it("takes out the comment above the table and those inside it, and keeps the others", () => {
     const result = editTomlTable(CONFIG, { path });
 
     expect(result).toEqual({
@@ -349,7 +350,7 @@ args = [ "mcp" ]
     expect(result).toEqual({
       ok: true,
       outcomes: ["changed"],
-      text: '[mcp_servers.a]\r\ncommand = "x"\r\n\r\n[mcp_servers.b]\r\ncommand = "z"\r\n',
+      text: '[mcp_servers.a]\r\ncommand = "x"\r\n\r\n# b\r\n[mcp_servers.b]\r\ncommand = "z"\r\n',
     });
   });
 
