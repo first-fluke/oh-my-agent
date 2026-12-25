@@ -119,8 +119,29 @@ pub fn is_usual(condition: &str) -> bool {
 /// Does this package bring names into files that do not import them? Nuxt does so with whatever lies in folders like
 /// `composables`, and some plugins for bundlers do it, too.
 fn is_supplier(package: &str) -> bool {
-    let names = ["nitro", "nitropack", "unplugin-vue-components", "wxt"];
-    let parts = ["auto-import", "autoimport", "nuxt", "unimport"];
+    let linters = [
+        "eslint-plugin-",
+        "eslint-config-",
+        "prettier-",
+        "stylelint-",
+    ];
+    if linters.iter().any(|prefix| package.starts_with(prefix)) {
+        return false;
+    }
+    let names = [
+        "nuxt",
+        "nuxt3",
+        "nuxt-nightly",
+        "nuxt-edge",
+        "@nuxt/kit",
+        "@nuxt/schema",
+        "@nuxt/bridge",
+        "nitro",
+        "nitropack",
+        "unplugin-vue-components",
+        "wxt",
+    ];
+    let parts = ["auto-import", "autoimport", "unimport"];
     names.contains(&package) || parts.iter().any(|part| package.contains(part))
 }
 
@@ -737,6 +758,11 @@ fn read(json: &Value) -> About {
     }
     // These are for the files of the package itself, so it needs no name for them.
     collect("", &json["imports"], true, &mut targets);
+    let has_supplier = ["dependencies", "devDependencies"]
+        .iter()
+        .filter_map(|kind| json[kind].as_object())
+        .flatten()
+        .any(|(name, _)| is_supplier(name));
     let kinds = [
         "dependencies",
         "devDependencies",
@@ -745,7 +771,6 @@ fn read(json: &Value) -> About {
     ];
     let asked = kinds.iter().filter_map(|kind| json[kind].as_object());
     let asked = asked.flatten();
-    let has_supplier = asked.clone().any(|(name, _)| is_supplier(name));
     let asked = asked.filter(|(_, version)| {
         // The other ones are folders of the repository.
         let version = version.as_str().unwrap_or_default();
@@ -1183,6 +1208,12 @@ mod tests {
                 assert_eq!(own.app(&file(path)).as_str(), app, "{path}");
             }
         });
+        // `peerDependencies` and `optionalDependencies` do not trigger supplier detection.
+        let peer_only = r#"{"name": "peer", "peerDependencies": {"nuxt": "4"}, "optionalDependencies": {"unplugin-auto-import": "1"}}"#;
+        project.write("apps/plain/package.json", peer_only);
+        with_own(&project, |_, own| {
+            assert!(!own.is_supplied(&file("apps/plain/src/cart.ts")));
+        });
         // The whole workspace asks for the tool.
         let root = r#"{"dependencies": {"unplugin-auto-import": "1"}}"#;
         project.write("package.json", root);
@@ -1191,15 +1222,25 @@ mod tests {
         });
         for (package, wanted) in [
             ("nuxt", true),
+            ("nuxt3", true),
             ("nuxt-nightly", true),
+            ("nuxt-edge", true),
             ("@nuxt/kit", true),
+            ("@nuxt/schema", true),
             ("nitropack", true),
             ("unplugin-auto-import", true),
             ("unplugin-vue-components", true),
+            ("unimport", true),
             ("wxt", true),
             ("vue", false),
             ("next", false),
             ("react-native-nitro-modules", false),
+            ("eslint-plugin-nuxt", false),
+            ("eslint-plugin-auto-import", false),
+            ("prettier-plugin-nuxt", false),
+            ("stylelint-config-nuxt", false),
+            ("@nuxt/eslint", false),
+            ("my-nuxt-theme", false),
         ] {
             assert_eq!(is_supplier(package), wanted, "{package}");
         }

@@ -12,6 +12,7 @@ use oma_code_core::{ProjectPath, SourceText};
 
 use super::attributes::{Attribute, attributes, bound, name_of, until};
 use super::{pieces, tag};
+use crate::statements::in_name;
 
 pub struct Module {
     /// It lies beside the file, so its import paths mean the same.
@@ -33,29 +34,42 @@ pub fn modules(
     let (mut ending, mut is_setup) = (None, false);
     let mut script = Canvas::new(source);
     let mut template = Canvas::new(source);
+    let mut generics = Vec::new();
     for part in pieces(path, text) {
         let piece = &text[part.clone()];
-        if piece.starts_with("<script") {
+        let is_open_tag = piece.starts_with('<') && !piece.starts_with("</");
+        let tag_name = is_open_tag.then(|| &text[name_of(text, part.start)]);
+        if tag_name == Some("script") {
             let begin = tag(text, part.start);
             let mut lang = "js";
             for Attribute { name, value } in attributes(text, part.start..begin) {
                 match (&text[name], value) {
                     ("lang", Some(value)) => lang = &text[value],
-                    ("generic", Some(value)) => script.take(value, ["(", ")"]),
+                    ("generic", Some(value)) if !value.is_empty() => {
+                        let mut generic = Canvas::new(source);
+                        if !generic.take_generic(value) {
+                            return None;
+                        }
+                        generics.push(generic);
+                    }
                     ("setup", _) => is_setup = true,
                     _ => {}
                 }
             }
-            if !["ts", "tsx", "js", "jsx"].contains(&lang) {
-                return None;
-            }
-            ending = Some(lang);
+            let lang = match lang {
+                "ts" => "ts",
+                "tsx" => "tsx",
+                "js" => "js",
+                "jsx" => "jsx",
+                _ => return None,
+            };
+            ending = Some(merge_ending(ending, lang));
             let end = piece.strip_suffix("</script").map_or(0, str::len);
             let end = if end == 0 { part.end } else { part.start + end };
             if begin < end {
                 script.take(begin..end, [";", ";"]);
             }
-        } else if piece.starts_with("<style") {
+        } else if tag_name == Some("style") {
             for value in bound(text, part) {
                 template.take(value, ["(", ")"]);
             }
@@ -65,7 +79,7 @@ pub fn modules(
             template.take(begin..begin + inside.len(), ["(", ")"]);
         } else if piece.starts_with('<') {
             let has_lang = |Attribute { name, .. }: Attribute| &text[name] == "lang";
-            if piece.starts_with("<template") && attributes(text, part.clone()).any(has_lang) {
+            if tag_name == Some("template") && attributes(text, part.clone()).any(has_lang) {
                 return None;
             }
             template.tag(part, names);
@@ -73,21 +87,49 @@ pub fn modules(
     }
     // What a script without `setup` declares the template does not see.
     let ending = ending.unwrap_or("ts");
-    let module = |kind: &str, canvas: Canvas| {
+    let module = |kind: &str, ending: &str, canvas: Canvas, tail: &str| {
         Some(Module {
             path: ProjectPath::new(&format!("{path}{kind}.{ending}")).ok()?,
             // Then nobody else sees what it declares.
-            text: canvas.text() + "\nexport {};",
+            text: canvas.text() + tail,
         })
     };
-    if is_setup {
+    let mut out = if is_setup {
         script.add(&template);
-        return Some(vec![module(".oma", script)?]);
+        vec![module(".oma", ending, script, "\nexport {};")?]
+    } else {
+        vec![
+            module(".oma", ending, script, "\nexport {};")?,
+            module(".template.oma", ending, template, "\nexport {};")?,
+        ]
+    };
+    let generic_ending = if ending == "tsx" { "tsx" } else { "ts" };
+    for (index, generic) in generics.into_iter().enumerate() {
+        let kind = if index == 0 {
+            ".generic.oma".to_owned()
+        } else {
+            format!(".generic{index}.oma")
+        };
+        out.push(module(
+            &kind,
+            generic_ending,
+            generic,
+            "\n> = 0;\nexport {};",
+        )?);
     }
-    Some(vec![
-        module(".oma", script)?,
-        module(".template.oma", template)?,
-    ])
+    Some(out)
+}
+
+/// Combines script languages across multiple `<script>` blocks without downgrading `ts`/`tsx` back to `js`.
+fn merge_ending(current: Option<&'static str>, next: &'static str) -> &'static str {
+    let has_ts = matches!(current, Some("ts" | "tsx")) || matches!(next, "ts" | "tsx");
+    let has_jsx = matches!(current, Some("jsx" | "tsx")) || matches!(next, "jsx" | "tsx");
+    match (has_ts, has_jsx) {
+        (true, true) => "tsx",
+        (true, false) => "ts",
+        (false, true) => "jsx",
+        (false, false) => "js",
+    }
 }
 
 /// A text as long as the file, blank where nobody has written into it.
@@ -116,11 +158,35 @@ impl<'t> Canvas<'t> {
         }
     }
 
+    fn put_utf16(&mut self, at: usize, text: &str) {
+        for (place, unit) in self.units[at..].iter_mut().zip(text.encode_utf16()) {
+            *place = unit;
+        }
+    }
+
     /// Takes over a part of the file. Each of the signs around it is written in place of one that stands there.
+    /// Any trailing `//…` or unclosed `/*…` comment is left blank so it cannot swallow later code on the same line.
     fn take(&mut self, part: Range<usize>, [before, behind]: [&str; 2]) {
+        let slice = &self.source.as_str()[part.clone()];
+        let end = trailing_comment_start(slice).unwrap_or(slice.len());
         self.put(part.start - 1, before);
-        self.put(part.start, &self.source.as_str()[part.clone()]);
+        self.put(part.start, &slice[..end]);
         self.put(part.end, behind);
+    }
+
+    /// Writes `generic="T extends Cart"` as `type _<T extends Cart` in a dedicated canvas so it parses cleanly as
+    /// TypeScript without corrupting the main script module.
+    fn take_generic(&mut self, part: Range<usize>) -> bool {
+        const PREFIX: &str = "type _<";
+        let start = self.source.to_utf16(part.start) as usize;
+        if start < PREFIX.len() {
+            return false;
+        }
+        let slice = &self.source.as_str()[part.clone()];
+        let end = trailing_comment_start(slice).unwrap_or(slice.len());
+        self.put_utf16(start - PREFIX.len(), PREFIX);
+        self.put(part.start, &slice[..end]);
+        true
     }
 
     /// Writes a name at a place where the template can have it in another way.
@@ -186,6 +252,172 @@ impl<'t> Canvas<'t> {
     }
 }
 
+/// If `slice` ends in a single-line `//…` comment with no trailing line terminator, or an unclosed `/*…` comment,
+/// returns its byte offset in `slice` so it can be left blank and cannot swallow code placed later on the same line.
+fn trailing_comment_start(slice: &str) -> Option<usize> {
+    let bytes = slice.as_bytes();
+    let mut at = 0usize;
+    let mut template_depths: Vec<usize> = Vec::new();
+    let mut in_template = false;
+    let mut regex_allowed = true;
+
+    while at < bytes.len() {
+        if in_template {
+            match bytes[at] {
+                b'\\' => {
+                    at += 1;
+                    if let Some(ch) = slice[at..].chars().next() {
+                        at += ch.len_utf8();
+                    }
+                }
+                b'`' => {
+                    at += 1;
+                    in_template = false;
+                    regex_allowed = false;
+                }
+                b'$' if bytes.get(at + 1) == Some(&b'{') => {
+                    at += 2;
+                    template_depths.push(0);
+                    in_template = false;
+                    regex_allowed = true;
+                }
+                _ => at += slice[at..].chars().next().unwrap().len_utf8(),
+            }
+            continue;
+        }
+
+        if bytes[at] == b'/' && bytes.get(at + 1) == Some(&b'/') {
+            match slice[at + 2..].find(['\n', '\r', '\u{2028}', '\u{2029}']) {
+                Some(end) => {
+                    let term = slice[at + 2 + end..].chars().next().unwrap().len_utf8();
+                    at = at + 2 + end + term;
+                    continue;
+                }
+                None => return Some(at),
+            }
+        }
+        if bytes[at] == b'/' && bytes.get(at + 1) == Some(&b'*') {
+            match slice[at + 2..].find("*/") {
+                Some(end) => {
+                    at = at + 2 + end + 2;
+                    continue;
+                }
+                None => return Some(at),
+            }
+        }
+        if bytes[at] == b'/'
+            && regex_allowed
+            && let Some(end) = regex_end(slice, at)
+        {
+            at = end;
+            regex_allowed = false;
+            continue;
+        }
+
+        let ch = slice[at..].chars().next().unwrap();
+        match ch {
+            c if c.is_whitespace() => at += c.len_utf8(),
+            '\'' | '"' => {
+                let mark = ch;
+                at += 1;
+                let mut escaped = false;
+                while at < bytes.len() {
+                    let next = slice[at..].chars().next().unwrap();
+                    at += next.len_utf8();
+                    if !escaped && (next == mark || next == '\n') {
+                        break;
+                    }
+                    escaped = !escaped && next == '\\';
+                }
+                regex_allowed = false;
+            }
+            '`' => {
+                at += 1;
+                in_template = true;
+            }
+            '{' => {
+                if let Some(depth) = template_depths.last_mut() {
+                    *depth += 1;
+                }
+                at += 1;
+                regex_allowed = true;
+            }
+            '}' => {
+                at += 1;
+                if let Some(depth) = template_depths.last_mut() {
+                    if *depth == 0 {
+                        template_depths.pop();
+                        in_template = true;
+                    } else {
+                        *depth -= 1;
+                    }
+                }
+                regex_allowed = true;
+            }
+            ')' | ']' => {
+                at += 1;
+                regex_allowed = false;
+            }
+            _ if in_name(ch) => {
+                let end = slice[at..]
+                    .find(|sign| !in_name(sign))
+                    .unwrap_or(bytes.len() - at);
+                let word = &slice[at..at + end];
+                regex_allowed = matches!(
+                    word,
+                    "return"
+                        | "case"
+                        | "throw"
+                        | "in"
+                        | "of"
+                        | "typeof"
+                        | "void"
+                        | "delete"
+                        | "new"
+                        | "yield"
+                        | "await"
+                        | "instanceof"
+                        | "else"
+                        | "do"
+                );
+                at += end;
+            }
+            _ => {
+                at += ch.len_utf8();
+                regex_allowed = true;
+            }
+        }
+    }
+    None
+}
+
+/// If a regex literal begins at `start` (pointing at `/`), returns the byte offset right behind its closing `/`.
+fn regex_end(slice: &str, start: usize) -> Option<usize> {
+    let bytes = slice.as_bytes();
+    let mut at = start + 1;
+    let mut in_class = false;
+    let mut escaped = false;
+    while at < bytes.len() {
+        let ch = slice[at..].chars().next().unwrap();
+        if matches!(ch, '\n' | '\r' | '\u{2028}' | '\u{2029}') {
+            return None;
+        }
+        at += ch.len_utf8();
+        if escaped {
+            escaped = false;
+            continue;
+        }
+        match ch {
+            '\\' => escaped = true,
+            '[' => in_class = true,
+            ']' => in_class = false,
+            '/' if !in_class => return Some(at),
+            _ => {}
+        }
+    }
+    None
+}
+
 #[cfg(test)]
 mod tests {
     use std::collections::BTreeSet;
@@ -200,12 +432,20 @@ mod tests {
         let names = places(&path, text, &BTreeSet::from([name]));
         let modules = modules(&path, &source, &names).unwrap_or_default();
         let shown = modules.into_iter().map(|module| {
-            let (code, _) = module.text.rsplit_once("\nexport {};").unwrap();
+            let is_generic = module.path.as_str().contains(".generic");
+            let tail = if is_generic {
+                "\n> = 0;\nexport {};"
+            } else {
+                "\nexport {};"
+            };
+            let (code, _) = module.text.rsplit_once(tail).unwrap();
             assert_eq!(code.encode_utf16().count(), text.encode_utf16().count());
             let units: Vec<_> = text.encode_utf16().collect();
             for (at, unit) in code.encode_utf16().enumerate() {
                 let sign = char::from_u32(unit.into()).unwrap_or(' ');
-                let is_put = " ;()".contains(sign) || name.contains(sign);
+                let is_put = " ;()".contains(sign)
+                    || (is_generic && "type_<".contains(sign))
+                    || name.contains(sign);
                 assert!(is_put || units[at] == unit, "{at} in {code}");
             }
             let code: Vec<_> = code.split_whitespace().collect();
@@ -287,5 +527,47 @@ mod tests {
         ] {
             assert!(read("total", text).is_empty(), "{text}");
         }
+    }
+
+    #[test]
+    fn custom_tags_trailing_comments_generics_and_endings() {
+        // Custom components starting with `style` or `script` keep their tags and attributes.
+        let text = "<script setup lang=\"ts\"></script><style-guide :title=\"total\" /><script-loader :title=\"total\" />";
+        assert_eq!(read("total", text), ["cart.vue.oma.ts: (total) (total)"]);
+        assert_eq!(
+            read("StyleGuide", "<script setup></script><style-guide />"),
+            ["cart.vue.oma.js: ;StyleGuide"]
+        );
+
+        // Trailing `//` comments do not swallow subsequent code on the same line, while strings and regexes survive.
+        let text = "<script setup lang=\"ts\">const u = \"https://a\"; const r = /a\\//; // end</script><template><b @click=\"go() // c\" :title=\"total\" />{{ total }}</template>";
+        assert_eq!(
+            read("total", text),
+            [
+                "cart.vue.oma.ts: ;const u = \"https://a\"; const r = /a\\//; ; ;go() ; (total) ( total )"
+            ]
+        );
+
+        // Second `<script setup>` without `lang` does not downgrade `ts`/`tsx` back to `js`.
+        let text = "<script lang=\"ts\">export interface A {}</script><script setup>const a = total;</script>";
+        assert_eq!(
+            read("total", text),
+            ["cart.vue.oma.ts: ;export interface A {}; ;const a = total;;"]
+        );
+        let text = "<script lang=\"tsx\">const a = 1;</script><script setup lang=\"ts\">const b = total;</script>";
+        assert_eq!(
+            read("total", text),
+            ["cart.vue.oma.tsx: ;const a = 1;; ;const b = total;;"]
+        );
+
+        // `generic="..."` lives in its own module so it cannot break parsing of `<script setup>`.
+        let text = "<script setup lang=\"ts\" generic=\"T extends Cart\">const a = total;</script>";
+        assert_eq!(
+            read("total", text),
+            [
+                "cart.vue.oma.ts: ;const a = total;;",
+                "cart.vue.generic.oma.ts: type _<T extends Cart",
+            ]
+        );
     }
 }

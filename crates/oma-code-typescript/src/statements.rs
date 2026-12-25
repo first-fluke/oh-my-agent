@@ -318,10 +318,16 @@ fn assigned(before: &str) -> Option<(usize, Target<'_>)> {
 /// Where the bracket begins that ends with a text.
 fn opening(text: &str, open: char, close: char) -> Option<usize> {
     let mut depth = 0;
-    text.rfind(|sign| {
+    for (at, sign) in text.char_indices().rev() {
+        if close == '>' && sign == '>' && text[..at].ends_with('=') {
+            continue;
+        }
         depth += i32::from(sign == close) - i32::from(sign == open);
-        depth == 0
-    })
+        if depth == 0 {
+            return Some(at);
+        }
+    }
+    None
 }
 
 /// The names `there` and `here` in `const here: typeof import("./cart")["there"]` and in
@@ -341,10 +347,18 @@ fn typed<'t>(before: &'t str, mut read: Reader<'t>) -> Option<(&'t str, &'t str)
     }
     let begin = before.trim_end_matches(in_name).len();
     let (front, here) = (before[..begin].trim_end(), &before[begin..]);
-    let is_declared = words.iter().any(|word| front.ends_with(word));
+    let is_declared = words.iter().any(|word| {
+        front
+            .strip_suffix(word)
+            .is_some_and(|rest| !rest.ends_with(in_name))
+    });
     read.token();
-    let there = match (read.token(), read.token()) {
-        (Token::Sign('.'), Token::Word(there)) | (Token::Sign('['), Token::Text(there)) => there,
+    let there = match read.token() {
+        Token::Sign('.') => read.last_name()?,
+        Token::Sign('[') => match read.token() {
+            Token::Text(there) => there,
+            _ => return None,
+        },
         _ => return None,
     };
     (is_declared && !here.is_empty()).then_some((there, here))
@@ -744,6 +758,15 @@ mod tests {
                 "type A<T = Set<any>, U = 1> = import('x').B<T, U>",
                 vec!["B>A<x"],
             ),
+            (
+                "type Foo<T = () => void> = import('./x').Foo<T>",
+                vec!["Foo>Foo<./x"],
+            ),
+            (
+                "type Foo<T = (a: Set<number>) => Promise<void>> = import('./x').Bar.Foo<T>",
+                vec!["Foo>Foo<./x"],
+            ),
+            ("const a: typeof import('b').c.d", vec!["d>a<b"]),
             ("const a: typeof import('x')", vec![]),
             ("const a: Ref<typeof import('x')['b']>", vec![]),
             ("type A = typeof import('x')['b']", vec![]),

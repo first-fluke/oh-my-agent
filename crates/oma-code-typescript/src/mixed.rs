@@ -15,7 +15,7 @@ use crate::statements::{Reader, Token};
 mod attributes;
 mod module;
 
-use attributes::{attributes, bound};
+use attributes::{attributes, bound, name_of};
 pub use module::modules;
 
 /// Where one of these names stands in code, and which one it is.
@@ -82,8 +82,8 @@ fn is_attribute(before: &str) -> bool {
             _ => {}
         }
     }
-    let others = ["<script", "<style"];
-    let is_tag = before.starts_with('<') && !others.iter().any(|tag| before.starts_with(tag));
+    let is_tag =
+        before.starts_with('<') && !["script", "style"].contains(&&before[name_of(before, 0)]);
     is_tag && mark.is_none()
 }
 
@@ -118,8 +118,11 @@ fn is_generic(attribute: &str) -> bool {
 pub fn code(path: &ProjectPath, text: &str) -> Vec<Range<usize>> {
     let mut found = Vec::new();
     for part in pieces(path, text) {
-        let is_script = text[part.clone()].starts_with("<script");
-        if !is_script && !text[part.clone()].starts_with("<style") {
+        let piece = &text[part.clone()];
+        let tag_name = (piece.starts_with('<') && !piece.starts_with("</"))
+            .then(|| &text[name_of(text, part.start)]);
+        let is_script = tag_name == Some("script");
+        if !is_script && tag_name != Some("style") {
             found.push(part);
             continue;
         }
@@ -190,13 +193,14 @@ fn piece(text: &str, at: usize, is_markdown: bool) -> (usize, bool) {
             let end = tag(text, at);
             let tag = &text[at..end];
             let inside = end - at;
-            if tag.ends_with("/>") {
+            let tag_name = &text[name_of(text, at)];
+            if tag.ends_with("/>") || tag.starts_with("</") {
                 (end, true)
-            } else if tag.starts_with("<script") {
+            } else if tag_name == "script" {
                 (behind(inside, "</script"), true)
-            } else if tag.starts_with("<style") {
+            } else if tag_name == "style" {
                 (behind(inside, "</style"), true)
-            } else if tag.starts_with("<template") && tag.contains("lang=") {
+            } else if tag_name == "template" && tag.contains("lang=") {
                 // There are no tags inside, but another way to write them.
                 (behind(inside, "</template"), true)
             } else {
@@ -333,6 +337,21 @@ mod tests {
             "cart.vue",
             "CartItem",
             "<«cart-item></«cart-item> <my-cart-item />",
+        );
+        check_places(
+            "cart.vue",
+            "StyleGuide",
+            "<«style-guide :a=\"1\"></«style-guide> <style>.style-guide {}</style>",
+        );
+        check_places(
+            "cart.vue",
+            "ScriptLoader",
+            "<«script-loader :a=\"1\"></«script-loader>",
+        );
+        check_places(
+            "cart.vue",
+            "total",
+            "<style-guide :title=\"«total\">total</style-guide><script-loader :title=\"«total\" />",
         );
         check_places(
             "cart.astro",

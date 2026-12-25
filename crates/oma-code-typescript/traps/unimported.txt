@@ -40,10 +40,44 @@ import { useCart as mine } from "#imports"; // open:useCart
 const { useCart: other } = await import("#imports"); // open:useCart
 all.useCart(); // open:useCart
 other.useCart();
+(await import("#imports")).useCart(); // open:useCart
+const dyn = await import("#imports");
+dyn.useCart(); // open:useCart
+const alias = (dyn);
+(alias).useCart(); // open:useCart
+const { useCart: fromAlias } = alias; // open:useCart
+type T = (typeof all)["useCart"]; // open:useCart
+window.close();
 </script>
 <template>
   <b>{{ all.useCart() }}</b> <!-- open:useCart -->
 </template>
+=== apps/shop/pages/global.vue
+<script setup lang="ts">
+declare global {
+  const useCart: () => number;
+}
+useCart();
+</script>
+=== apps/shop/pages/inline.vue
+<script setup lang="ts">const a = 1; // comment</script><template>{{ useCart() }}</template> <!-- open:useCart -->
+=== apps/shop/pages/tags.vue
+<template>
+  <style-guide :title="useCart()" /> <!-- open:useCart -->
+  <script-loader :title="useCart()" /> <!-- open:useCart -->
+</template>
+=== apps/shop/pages/unclosed-style.vue
+<style>.a { color: v-bind(x }</style>
+<script setup lang="ts">
+const useCart = () => 1;
+useCart();
+</script>
+=== apps/shop/pages/generic.vue
+<script setup lang="ts" generic="T extends { id: string }">
+const useCart = () => 1;
+useCart();
+</script>
+<template>{{ useCart() }}</template>
 === apps/shop/composables/again.ts
 export { useCart } from "./useCart"; // use:useCart
 === apps/shop/utils/close.ts
@@ -125,11 +159,37 @@ export const one = () => useCart(); // other:useCart
 { "name": "layer", "private": true, "devDependencies": { "nuxt": "4" } }
 === packages/layer/tsconfig.json
 { "extends": "../../base.json" }
+=== packages/layer/nuxt.config.ts
+export default { extends: ["../deep-layer"] };
 === packages/layer/composables/useLayer.ts
 export interface Layer { depth: number } // is:Layer/depth
 export const useLayer = (): Layer => ({ depth: 1 }); // is:useLayer use:Layer/depth
+=== packages/deep-layer/package.json
+{ "name": "deep-layer", "private": true, "devDependencies": { "nuxt": "4" } }
+=== packages/deep-layer/tsconfig.json
+{ "extends": "../../base.json" }
+=== packages/deep-layer/composables/useDeep.ts
+export interface Deep { level: number } // is:Deep/level
+export const useDeep = (): Deep => ({ level: 1 }); // is:useDeep use:Deep/level
+=== apps/shop/layers/auto/package.json
+{ "name": "auto", "private": true }
+=== apps/shop/layers/auto/tsconfig.json
+{ "extends": "../../../../base.json" }
+=== apps/shop/layers/auto/composables/useAuto.ts
+export interface Auto { val: number } // is:Auto/val
+export const useAuto = (): Auto => ({ val: 1 }); // is:useAuto use:Auto/val
 === apps/shop/composables/layer.ts
 export const one = () => useLayer().depth; // open:useLayer open:Layer/depth
+export const two = () => useDeep().level; // open:useDeep open:Deep/level
+export const three = () => useAuto().val; // open:useAuto open:Auto/val
+=== apps/guest/package.json
+{ "name": "guest", "private": true, "dependencies": { "nuxt": "4" } }
+=== apps/guest/tsconfig.json
+{ "extends": "../../base.json" }
+=== apps/guest/composables/fake.ts
+// export const useCart = () => 1;
+=== apps/guest/composables/more.ts
+export const one = () => useCart(); // open:useCart
 === apps/shop/server/layer.ts
 export const useLayer = 1; // other:useLayer
 === apps/shop/pages/layer.vue
@@ -163,15 +223,26 @@ declare global {
   const useWeb: typeof import('../../composables/useSite')['useSite']
   const usePage: typeof import('../../composables/useSite').useSite
   const useMenu: typeof import('../../composables/useMenu')['default']
+  const Merged: typeof import('../../composables/other')['Merged']
 }
 declare global {
   type Site = import('../../composables/useSite').Site
+  type Merged = import('../../composables/useSite').Merged
 }
+=== apps/site/composables/other.ts
+export const Merged = 1;
 === apps/site/composables/useSite.ts
 export interface Site { width: number } // is:Site/width is:Site
+export interface Merged { count: number } // is:Merged
 export const useSite = (): Site => ({ width: 1 }); // is:useSite use:Site use:Site/width
 === apps/site/composables/useMenu.ts
 export default function useMenu() { return 1; } // is:useMenu
+=== apps/site/composables/local.ts
+export { useSite } from "./useSite"; // use:useSite
+export function uninit() {
+  let useSite: typeof import("./useSite")["useSite"]; // use:useSite
+  return useSite; // other:useSite
+}
 === apps/site/composables/more.ts
 export const one = () => useSite(); // more:useSite
 export const two = () => useWeb().width; // more:useSite use:Site/width
@@ -180,6 +251,7 @@ export const four = () => ({ useSite }); // more:useSite
 export const five = () => useMenu(); // more:useMenu
 export const six = (of: Site) => of.width; // more:Site use:Site/width
 export const seven = (useSite: number) => useSite; // other:useSite
+export const eight = (of: Merged) => of.count; // more:Merged
 === apps/site/composables/from.ts
 import { useSite } from "#imports"; // use:useSite
 export const site = useSite(); // use:useSite

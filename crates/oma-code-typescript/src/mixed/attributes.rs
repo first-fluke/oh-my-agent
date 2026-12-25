@@ -47,8 +47,12 @@ pub fn name_of(text: &str, tag: usize) -> Range<usize> {
 
 /// What stands in each `v-bind(…)` in a style: `total`, or `"cart.total"` without its quotation marks.
 pub fn bound(text: &str, style: Range<usize>) -> impl Iterator<Item = Range<usize>> {
+    let end = text[style.clone()]
+        .strip_suffix("</style")
+        .map_or(style.end, |inner| style.start + inner.len());
+    let text = &text[..end];
     let front = "v-bind(";
-    let found = text[style.clone()].match_indices(front);
+    let found = text[style.start..end].match_indices(front);
     found.map(move |(at, _)| {
         let begin = style.start + at + front.len();
         let begin = until(text, begin, |sign| !sign.is_whitespace());
@@ -95,5 +99,11 @@ mod tests {
         let style = "<style>a { b: v-bind(c); d: v-bind( 'e.f' ); g: v-bind(";
         let found = bound(style, 0..style.len()).map(|part| &style[part]);
         assert_eq!(found.collect::<Vec<_>>(), ["c", "e.f", ""]);
+
+        // An unclosed `v-bind(` must stop inside `<style>` and never scan into `<script setup>`.
+        let full = "<style>a { b: v-bind(x }</style><script setup>const y = () => 1;</script>";
+        let style_end = full.find("</style").unwrap() + "</style".len();
+        let found: Vec<_> = bound(full, 0..style_end).map(|part| &full[part]).collect();
+        assert_eq!(found, ["x }"]);
     }
 }

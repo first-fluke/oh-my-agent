@@ -423,6 +423,7 @@ impl<'q> Judge<'q> {
     /// brings into every file without an import. Such a name means what its type names. Nothing for all others.
     fn by_type(&self, symbol: &Symbol) -> Reply<Option<Verdict>> {
         let through = self.names.through.files();
+        let mut found = None;
         for one in &symbol.declarations {
             let Some(path) = self.checker.path(one.file()) else {
                 continue;
@@ -432,16 +433,24 @@ impl<'q> Judge<'q> {
             }
             let home = self.checker.file_by(one.file())?;
             let declared = home.tree.node(one.index());
-            let Some(name) = stands_for(declared) else {
+            let Some(name) = stands_for(declared, is_declaration(one.file())) else {
                 continue;
             };
             let meant = self.checker.symbol_at(&home, name.word().start)?;
             if self.leads_here(meant.clone())? {
                 return Ok(Some(Verdict::Use));
             }
-            return Ok(Some(self.follow(&home, name, meant.as_ref())?));
+            match self.follow(&home, name, meant.as_ref())? {
+                Verdict::Use => return Ok(Some(Verdict::Use)),
+                Verdict::Other => {}
+                verdict => {
+                    if found.is_none() || matches!(found, Some(Verdict::Undeclared(_))) {
+                        found = Some(verdict);
+                    }
+                }
+            }
         }
-        Ok(None)
+        Ok(found)
     }
 
     /// Can a tool bring the symbol in where the compiler knows this one? It brings in what nothing declares, and its
@@ -472,6 +481,7 @@ impl<'q> Judge<'q> {
                 }
                 if let Some(value) = &value
                     && let Some(verdict) = self.by_type(value)?
+                    && verdict != Verdict::Other
                 {
                     return Ok(verdict);
                 }

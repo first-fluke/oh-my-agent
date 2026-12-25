@@ -168,10 +168,13 @@ pub fn is_component(text: Node) -> bool {
         && call.child(Part::Expression).text() == "resolveComponent"
 }
 
-/// The name in another module that a declaration stands for by its type alone: `total` in
+/// The name in another module that an ambient declaration stands for by its type alone: `total` in
 /// `const sum: typeof import("./cart")["total"]`, and `Cart` in `type Row = import("./cart").Cart`. So a tool that
 /// brings names in says what they are.
-pub fn stands_for<'t>(declaration: Node<'t>) -> Option<Node<'t>> {
+pub fn stands_for<'t>(declaration: Node<'t>, in_declaration: bool) -> Option<Node<'t>> {
+    if !is_ambient(declaration, in_declaration) {
+        return None;
+    }
     let of = declaration.child(Part::Type);
     let is_module = |node: Node| node.kind() == Kind::IMPORT_TYPE;
     let last = |module: Node<'t>| {
@@ -195,6 +198,31 @@ pub fn stands_for<'t>(declaration: Node<'t>) -> Option<Node<'t>> {
     };
     let is_value = !declaration.child(Part::Initializer).is_missing();
     (!name.is_missing() && !is_value).then_some(name)
+}
+
+/// Is this declaration ambient (in a `.d.ts` file, inside `declare global`, or top-level `declare`)?
+fn is_ambient(declaration: Node, in_declaration: bool) -> bool {
+    let statement = match declaration.kind() {
+        Kind::VARIABLE_DECLARATION => declaration.parent().parent(),
+        _ => declaration,
+    };
+    let holder = statement.parent();
+    match holder.kind() {
+        Kind::MODULE_BLOCK => {
+            let module = holder.parent();
+            let is_global = module.kind() == Kind::MODULE_DECLARATION
+                && module.child(Part::Name).text() == "global";
+            in_declaration || is_global
+        }
+        Kind::SOURCE_FILE => {
+            in_declaration
+                || statement
+                    .child(Part::Modifiers)
+                    .children()
+                    .any(|word| word.kind() == Kind::DECLARE_KEYWORD)
+        }
+        _ => false,
+    }
 }
 
 /// The import path of the statement in which a name stands: of an import, of an export, or of
@@ -333,22 +361,37 @@ mod tests {
 
     #[test]
     fn what_stands_for_a_name_of_a_module() {
-        for (text, wanted) in [
-            ("const a|: typeof import(\"b\")[\"c\"];", "c"),
-            ("const a|: typeof import(\"b\").c;", "c"),
-            ("const a|: typeof import(\"b\").c.d;", "d"),
-            ("type A| = import(\"b\").C;", "C"),
-            ("type A|<T> = import(\"b\").C<T>;", "C"),
-            ("const a|: typeof import(\"b\");", ""),
-            ("const a|: typeof import(\"b\").c[\"d\"];", ""),
-            ("const a|: typeof import(\"b\")[c];", ""),
-            ("const a|: import(\"b\").C;", ""),
-            ("const a|: typeof import(\"b\").c = 1;", ""),
-            ("type A| = typeof import(\"b\").c;", ""),
-            ("type A| = import(\"b\").C[];", ""),
+        for (text, in_declaration, wanted) in [
+            ("const a|: typeof import(\"b\")[\"c\"];", true, "c"),
+            ("const a|: typeof import(\"b\").c;", true, "c"),
+            ("const a|: typeof import(\"b\").c.d;", true, "d"),
+            ("type A| = import(\"b\").C;", true, "C"),
+            ("type A|<T> = import(\"b\").C<T>;", true, "C"),
+            ("const a|: typeof import(\"b\");", true, ""),
+            ("const a|: typeof import(\"b\").c[\"d\"];", true, ""),
+            ("const a|: typeof import(\"b\")[c];", true, ""),
+            ("const a|: import(\"b\").C;", true, ""),
+            ("const a|: typeof import(\"b\").c = 1;", true, ""),
+            ("type A| = typeof import(\"b\").c;", true, ""),
+            ("type A| = import(\"b\").C[];", true, ""),
+            (
+                "declare global { const a|: typeof import(\"b\")[\"c\"]; }",
+                false,
+                "c",
+            ),
+            ("declare global { type A| = import(\"b\").C; }", false, "C"),
+            ("declare const a|: typeof import(\"b\")[\"c\"];", false, "c"),
+            ("declare type A| = import(\"b\").C;", false, "C"),
+            ("let a|: typeof import(\"b\")[\"c\"];", false, ""),
+            ("type A| = import(\"b\").C;", false, ""),
+            (
+                "function f() { let a|: typeof import(\"b\")[\"c\"]; }",
+                false,
+                "",
+            ),
         ] {
             let (tree, end) = marked(text);
-            let name = stands_for(tree.name_at(end).parent());
+            let name = stands_for(tree.name_at(end).parent(), in_declaration);
             let name = name.map(|name| name.text().into_owned());
             assert_eq!(name.unwrap_or_default(), wanted, "{text}");
         }
