@@ -12,7 +12,7 @@ export const AGENTMEMORY_SERVICE: OsService = {
   taskFile: [".agentmemory", "oma-agentmemory.task.xml"],
 };
 
-export function servicePathEnvironment(
+function servicePathEnvironment(
   homeDir: string,
   runtimePath?: string,
   platform: NodeJS.Platform = process.platform,

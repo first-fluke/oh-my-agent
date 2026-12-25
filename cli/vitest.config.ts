@@ -53,10 +53,7 @@ export default defineConfig({
     projects: [
       {
         extends: true,
-        test: {
-          name: "main",
-          exclude: ["**/node_modules/**", "io/serena-daemon.test.ts"],
-        },
+        test: { name: "main" },
       },
       {
         // Repo scripts (scripts/sns, scripts/utils) live outside cli/ but are
@@ -79,21 +76,6 @@ export default defineConfig({
           include: ["**/*.test.ts"],
           setupFiles: [GUARD],
           testTimeout: 60_000,
-        },
-      },
-      {
-        // Quarantine for the serena-daemon tests: their forks worker kept
-        // dying or wedging during COLLECTION (tests 0ms) under load — locally
-        // and on CI — and it survived removal of child spawns, top-level
-        // await, and module mocks, so the file's content was ruled out. The
-        // threads pool sidesteps the fork+IPC lifecycle entirely; these files
-        // are safe there because they mutate no process-global state (env,
-        // cwd) and use a direct state-dir seam instead of module mocks.
-        extends: true,
-        test: {
-          name: "daemon-threads",
-          include: ["io/serena-daemon.test.ts"],
-          pool: "threads",
         },
       },
     ],

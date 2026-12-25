@@ -7,7 +7,6 @@ import {
   rmSync,
   statSync,
   symlinkSync,
-  utimesSync,
   writeFileSync,
 } from "node:fs";
 import { hostname, tmpdir } from "node:os";
@@ -127,262 +126,12 @@ describe("global service migration", () => {
     },
   );
 
-  it("defers unregistered HTTP daemons and all Serena log files", async () => {
-    file(join(home, ".config/oma/serena-daemon-18500.log"), "running");
-    const result = await migrate({
-      listProcesses: () =>
-        "12345 python serena start-mcp-server --transport streamable-http --port 18500",
-    });
-    expect(result.deferred.join(" ")).toContain("Legacy Serena");
-    expect(
-      existsSync(join(destination, "state/serena/serena-daemon-18500.log")),
-    ).toBe(false);
-  });
-
-  it("holds the legacy startup lock while rechecking and copying Serena state", async () => {
-    const lock = join(home, ".config/oma/serena-daemons.lock");
-    file(join(home, ".config/oma/serena-daemons.json"), "{}");
-    file(join(home, ".config/oma/serena-daemon-18500.log"), "old log");
-    let inspected = false;
-    const result = await migrate({
-      listProcesses: () => {
-        inspected = true;
-        expect(readFileSync(lock, "utf8")).toBe(String(process.pid));
-        return "";
-      },
-    });
-    expect(inspected).toBe(true);
-    expect(result.conflicts).toEqual([]);
-    expect(result.deferred).toEqual([]);
-    expect(result.copied).toContain(
-      join(destination, "state/serena/serena-daemons.json"),
-    );
-    expect(existsSync(lock)).toBe(false);
-  });
-
-  it("reclaims a stale empty Serena startup lock before migration", async () => {
-    const lock = join(home, ".config/oma/serena-daemons.lock");
-    file(join(home, ".config/oma/serena-daemons.json"), "{}");
-    file(lock, "");
-    utimesSync(lock, new Date(0), new Date(0));
-
-    const result = await migrate();
-
-    expect(result.conflicts).toEqual([]);
-    expect(result.deferred).toEqual([]);
-    expect(result.copied).toContain(
-      join(destination, "state/serena/serena-daemons.json"),
-    );
-    expect(existsSync(lock)).toBe(false);
-  });
-
-  it("defers migration while a fresh empty Serena startup lock is held", async () => {
-    const lock = join(home, ".config/oma/serena-daemons.lock");
-    file(join(home, ".config/oma/serena-daemons.json"), "{}");
-    file(lock, "");
-
-    const result = await migrate();
-
-    expect(result.conflicts).toEqual([]);
-    expect(result.deferred.join(" ")).toContain("Legacy Serena");
-    expect(readFileSync(lock, "utf8")).toBe("");
-    expect(
-      existsSync(join(destination, "state/serena/serena-daemons.json")),
-    ).toBe(false);
-  });
-
-  it("defers if a live daemon is discovered in the locked registry recheck", async () => {
-    const registry = join(home, ".config/oma/serena-daemons.json");
-    const lock = join(home, ".config/oma/serena-daemons.lock");
-    file(registry, "{}");
-    const result = await migrate({
-      isProcessAlive: (pid) => pid === 101,
-      listProcesses: () => {
-        expect(readFileSync(lock, "utf8")).toBe(String(process.pid));
-        file(registry, JSON.stringify({ root: { pid: 101, clients: [] } }));
-        return "";
-      },
-    });
-    expect(result.deferred.join(" ")).toContain("Legacy Serena");
-    expect(result.copied).toEqual([]);
-    expect(existsSync(lock)).toBe(false);
-    expect(JSON.parse(readFileSync(registry, "utf8")).root.pid).toBe(101);
-  });
-
-  it("preserves the canonical registry while migrating quiescent legacy logs", async () => {
-    const registry = join(home, ".config/oma/serena-daemons.json");
-    const target = join(destination, "state/serena/serena-daemons.json");
-    const current = JSON.stringify({ canonical: { pid: 201, clients: [] } });
-    file(registry, JSON.stringify({ legacy: { pid: 100, clients: [] } }));
-    file(join(home, ".config/oma/serena-daemon-18500.log"), "old log");
-    file(target, current);
-    const result = await migrate({ isProcessAlive: (pid) => pid === 201 });
-    expect(result.conflicts).toEqual([]);
-    expect(result.deferred).toEqual([]);
-    expect(result.copied).not.toContain(target);
-    expect(readFileSync(target, "utf8")).toBe(current);
-    expect(
-      readFileSync(
-        join(destination, "state/serena/serena-daemon-18500.log"),
-        "utf8",
-      ),
-    ).toBe("old log");
-    expect((await migrate()).copied).toEqual([]);
-  });
-
-  it("preserves a canonical daemon log when the same port has a legacy log", async () => {
-    const source = join(home, ".config/oma/serena-daemon-18500.log");
-    const target = join(destination, "state/serena/serena-daemon-18500.log");
-    file(join(home, ".config/oma/serena-daemons.json"), "{}");
-    file(join(destination, "state/serena/serena-daemons.json"), "{}");
-    file(source, "past legacy daemon output");
-    file(target, "current canonical daemon output");
-    const result = await migrate();
-    expect(result.conflicts).toEqual([]);
-    expect(result.deferred).toEqual([]);
-    expect(result.copied).not.toContain(target);
-    expect(readFileSync(source, "utf8")).toBe("past legacy daemon output");
-    expect(readFileSync(target, "utf8")).toBe(
-      "current canonical daemon output",
-    );
-    expect(await migrate()).toEqual({
-      copied: [],
-      conflicts: [],
-      deferred: [],
-    });
-  });
-
-  it("still rejects a canonical daemon log target that is a directory", async () => {
-    const target = join(destination, "state/serena/serena-daemon-18500.log");
-    file(join(home, ".config/oma/serena-daemon-18500.log"), "past output");
-    mkdirSync(target, { recursive: true });
-    const result = await migrate();
-    expect(result.conflicts).toHaveLength(1);
-    expect(result.conflicts[0]).toContain("Differing destination");
-  });
-
-  // File symlinks need elevated privileges on Windows.
-  it("still rejects a canonical daemon log target that is a symlink", {
-    skip: process.platform === "win32",
-  }, async () => {
-    const target = join(destination, "state/serena/serena-daemon-18500.log");
-    file(join(home, ".config/oma/serena-daemon-18500.log"), "past output");
-    const outside = join(home, "outside-log");
-    file(outside, "keep outside output");
-    mkdirSync(join(target, ".."), { recursive: true });
-    symlinkSync(outside, target);
-    const result = await migrate();
-    expect(result.conflicts).toHaveLength(1);
-    expect(result.conflicts[0]).toContain("Unsafe destination");
-    expect(readFileSync(target, "utf8")).toBe("keep outside output");
-  });
-
-  it("reports a canonical registry directory and retries after reconciliation", async () => {
-    const registry = join(home, ".config/oma/serena-daemons.json");
-    const target = join(destination, "state/serena/serena-daemons.json");
-    file(registry, "{}");
-    mkdirSync(target, { recursive: true });
-
-    expect((await migrate()).conflicts.join(" ")).toContain(
-      "Invalid canonical Serena registry",
-    );
-    expect(statSync(target).isDirectory()).toBe(true);
-    expect(readFileSync(registry, "utf8")).toBe("{}");
-
-    rmSync(target, { recursive: true });
-    expect((await migrate()).conflicts).toEqual([]);
-    expect(readFileSync(target, "utf8")).toBe("{}");
-  });
-
-  it("recovers a dead legacy startup owner without leaving its lock behind", async () => {
-    const lock = join(home, ".config/oma/serena-daemons.lock");
-    file(lock, "100");
-    file(join(home, ".config/oma/serena-daemons.json"), "{}");
-    const result = await migrate();
-    expect(result.conflicts).toEqual([]);
-    expect(result.deferred).toEqual([]);
-    expect(existsSync(lock)).toBe(false);
-    expect(result.copied).toContain(
-      join(destination, "state/serena/serena-daemons.json"),
-    );
-  });
-
-  it("never removes an old legacy startup lock whose owner is still active", async () => {
-    const lock = join(home, ".config/oma/serena-daemons.lock");
-    file(lock, "101");
-    utimesSync(lock, new Date(0), new Date(0));
-    file(join(home, ".config/oma/serena-daemons.json"), "{}");
-    const result = await migrate({ isProcessAlive: (pid) => pid === 101 });
-    expect(result.deferred.join(" ")).toContain("Legacy Serena");
-    expect(readFileSync(lock, "utf8")).toBe("101");
-    expect(
-      existsSync(join(destination, "state/serena/serena-daemons.json")),
-    ).toBe(false);
-  });
-
-  // File symlinks need elevated privileges on Windows.
-  it("does not acquire through a legacy startup lock symlink", {
-    skip: process.platform === "win32",
-  }, async () => {
-    const outside = join(home, "outside-lock");
-    file(outside, "100");
-    mkdirSync(join(home, ".config/oma"), { recursive: true });
-    symlinkSync(outside, join(home, ".config/oma/serena-daemons.lock"));
-    file(join(home, ".config/oma/serena-daemons.json"), "{}");
-    const result = await migrate();
-    expect(result.conflicts.join(" ")).toContain(
-      "Unsafe legacy Serena startup lock",
-    );
-    expect(result.deferred).toEqual([]);
-    expect(readFileSync(outside, "utf8")).toBe("100");
-    expect(
-      existsSync(join(destination, "state/serena/serena-daemons.json")),
-    ).toBe(false);
-  });
-
-  it.each(["invalid", "0"])(
-    "reports a malformed legacy startup lock as a conflict: %j",
-    async (content) => {
-      const lock = join(home, ".config/oma/serena-daemons.lock");
-      file(lock, content);
-      file(join(home, ".config/oma/serena-daemons.json"), "{}");
-      const result = await migrate();
-      expect(result.conflicts.join(" ")).toContain(
-        "Invalid legacy Serena startup lock",
-      );
-      expect(result.deferred).toEqual([]);
-      expect(readFileSync(lock, "utf8")).toBe(content);
-      expect(
-        existsSync(join(destination, "state/serena/serena-daemons.json")),
-      ).toBe(false);
-    },
-  );
-
-  it("keeps dry-run Serena inspection free of legacy lock writes", async () => {
-    const lock = join(home, ".config/oma/serena-daemons.lock");
-    file(join(home, ".config/oma/serena-daemons.json"), "{}");
-    const result = await migrate({
-      dryRun: true,
-      listProcesses: () => {
-        expect(existsSync(lock)).toBe(false);
-        return "";
-      },
-    });
-    expect(result.deferred).toEqual([]);
-    expect(result.copied).toContain(
-      join(destination, "state/serena/serena-daemons.json"),
-    );
-    expect(existsSync(destination)).toBe(false);
-    expect(existsSync(lock)).toBe(false);
-  });
   async function migrateServiceState() {
-    const registry = join(home, ".config/oma/serena-daemons.json");
+    const vault = join(home, ".config/oma/vault-index.json");
     const env = join(home, ".agents/schedule/env/sch_one");
     const backup = join(home, ".agents/backup/safe-write/settings.original");
-    file(registry, JSON.stringify({ root: { pid: 100, clients: [] } }));
-    file(join(home, ".config/oma/serena-daemon-18500.log"), "log");
     file(
-      join(home, ".config/oma/vault-index.json"),
+      vault,
       JSON.stringify({
         version: 1,
         entries: [{ name: "openai", createdAt: "old" }],
@@ -395,15 +144,15 @@ describe("global service migration", () => {
     file(env, '{"TOKEN":"secret"}');
     file(backup, "original");
     const result = await migrate();
-    return { registry, env, backup, result };
+    return { vault, env, backup, result };
   }
 
   it("copies service state and secret env, preserving originals", async () => {
-    const { registry, env, backup, result } = await migrateServiceState();
+    const { vault, env, backup, result } = await migrateServiceState();
     expect(result.conflicts).toEqual([]);
     expect(result.deferred).toEqual([]);
-    expect(result.copied).toHaveLength(6);
-    expect(readFileSync(registry, "utf8")).toContain('"pid":100');
+    expect(result.copied).toHaveLength(4);
+    expect(readFileSync(vault, "utf8")).toContain('"name":"openai"');
     expect(readFileSync(backup, "utf8")).toBe("original");
     expect(
       readFileSync(join(destination, "schedule/env/sch_one"), "utf8"),
@@ -669,41 +418,6 @@ describe("global service migration", () => {
     );
   });
 
-  it.each(["daemon", "client"])(
-    "defers every Serena file while an old %s is live",
-    async (kind) => {
-      file(
-        join(home, ".config/oma/serena-daemons.json"),
-        JSON.stringify({
-          root: {
-            pid: kind === "daemon" ? 101 : 100,
-            clients: kind === "client" ? [101] : [],
-          },
-        }),
-      );
-      file(join(home, ".config/oma/serena-daemon-18500.log"), "live log");
-      file(
-        join(home, ".config/oma/vault-index.json"),
-        '{"version":1,"entries":[]}',
-      );
-      const result = await migrate({ isProcessAlive: (pid) => pid === 101 });
-      expect(result.deferred.join(" ")).toContain("Serena");
-      expect(
-        existsSync(join(destination, "state/serena/serena-daemons.json")),
-      ).toBe(false);
-      expect(
-        existsSync(join(destination, "state/serena/serena-daemon-18500.log")),
-      ).toBe(false);
-      expect(existsSync(join(destination, "state/vault-index.json"))).toBe(
-        true,
-      );
-      expect((await migrate()).deferred).toEqual([]);
-      expect(
-        existsSync(join(destination, "state/serena/serena-daemons.json")),
-      ).toBe(true);
-    },
-  );
-
   it("defers schedule files for legacy runners and active manifest owners", async () => {
     file(
       join(home, ".agents/schedule/schedules.json"),
@@ -744,20 +458,6 @@ describe("global service migration", () => {
     result = await migrate();
     expect(result.conflicts.join(" ")).toContain("Unsafe destination");
     expect(readFileSync(join(home, "outside.txt"), "utf8")).toBe("private");
-  });
-
-  it("runs only the requested areas", async () => {
-    file(join(home, ".config/oma/serena-daemons.json"), "{}\n");
-    file(join(home, ".agents/backup/a"), "old");
-
-    const result = await migrate({ areas: ["serena"] });
-
-    expect(result.conflicts).toEqual([]);
-    expect(result.deferred).toEqual([]);
-    expect(
-      existsSync(join(destination, "state/serena/serena-daemons.json")),
-    ).toBe(true);
-    expect(existsSync(join(destination, "backup/a"))).toBe(false);
   });
 
   it("dry run reports copies without creating the destination or receipts", async () => {

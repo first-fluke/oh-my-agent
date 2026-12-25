@@ -17,8 +17,9 @@ import {
   type BrowserMcpTarget,
   browserMcpTargets,
 } from "../vendors/browser-mcp-targets.js";
-import { serenaMcpEntry } from "../vendors/serena.js";
 import { seedHostMcp } from "./host-mcp.js";
+
+const OMA_SERENA = { command: "oma", args: ["bridge", "--context", "oma"] };
 
 let root: string;
 let home: string;
@@ -102,7 +103,7 @@ describe("servers copied from .agents/mcp.json", () => {
     remote: { url: "https://remote.example/mcp" },
     // The selected one is registered elsewhere. Old templates name Serena.
     "oma-code": { command: "oma-code", args: ["mcp"] },
-    serena: serenaMcpEntry("ide"),
+    serena: OMA_SERENA,
   };
 
   it.each([
@@ -169,7 +170,7 @@ it("clears oma's servers out of Kiro's cli.json", () => {
   write(cli, {
     "chat.defaultAgent": "custom-agent",
     mcpServers: {
-      serena: serenaMcpEntry("ide"),
+      serena: OMA_SERENA,
       "chrome-devtools": custom,
       other,
     },

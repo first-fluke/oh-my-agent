@@ -59,14 +59,12 @@ import { migrateLegacyEpoch } from "./000-legacy-epoch.js";
 // Pre-v22 non-vendor-scoped migrations (`001`–`005`, `008`, `010`, `012`–`014`,
 // `016`–`021`) were compressed into `000-legacy-epoch.ts`.
 // 006-gemini-cli-compat was removed with the Gemini CLI vendor.
-// `007`, `009`, `015`, `024`, `025` and `029` repaired old Serena launchers;
-// link replaces every one of them (see refreshSerenaEntry).
+// `007`, `009`, `015`, `024`–`027` and `029` repaired old Serena launchers;
+// link replaces every one of them (see isOmaSerenaEntry).
 // `034`, `036`–`038` and `040`–`042` are rows of `043-remove-retired-files.ts`.
 import { migrateUnifyWorkflowSkills } from "./011-unify-workflow-skills.js";
 import { migrateUnifySkillConfigs } from "./022-unify-skill-configs.js";
 import { migrateCapabilitySkillNames } from "./023-capability-skill-names.js";
-import { migrateGlobalCodexSerenaTransport } from "./026-global-codex-serena-transport.js";
-import { migrateAntigravityDesktopSerenaBridge } from "./027-antigravity-desktop-serena-bridge.js";
 import { migrateProfileSessions } from "./028-profile-sessions.js";
 import { migrateLegacyGeminiMcp } from "./030-legacy-gemini-mcp.js";
 import { migrateClaudeMdAgents } from "./031-claude-md-agents.js";
@@ -87,8 +85,6 @@ const migrations: Migration[] = [
   migrateUnifyWorkflowSkills,
   migrateUnifySkillConfigs,
   migrateCapabilitySkillNames,
-  migrateGlobalCodexSerenaTransport,
-  migrateAntigravityDesktopSerenaBridge,
   migrateProfileSessions,
   migrateLegacyGeminiMcp,
   migrateClaudeMdAgents,

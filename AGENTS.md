@@ -18,7 +18,6 @@ Repository instructions for developing `oh-my-agent` itself.
 ## Testing & Releases
 
 - Colocate unit tests next to the unit under test (`<slice>/<name>.test.ts`); cross-cutting infrastructure tests live in `cli/__tests__/`.
-- Never place tests that mutate process-global state (`process.env`, `process.cwd`) in the `daemon-threads` vitest project (`cli/vitest.config.ts`).
 - Add new Windows-specific (`win32`) test files to the `Test win32-only code paths` step in `.github/workflows/test.yml` (full vitest is skipped on Windows).
 - Do not run `build` unless explicitly requested. Do not bump versions by hand; release-please owns releases.
 - Write code, comments, commit messages, and PRs in English.

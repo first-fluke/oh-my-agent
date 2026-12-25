@@ -50,16 +50,11 @@ describe("home command", () => {
   });
 
   it.each([
-    {
-      name: "legacy Serena remains active",
-      conflicts: [],
-      deferred: ["Legacy Serena daemon or bridge is active: /legacy/oma"],
-      exitCode: 0,
-    },
+    { name: "everything is copied", conflicts: [], deferred: [], exitCode: 0 },
     {
       name: "destination conflicts",
       conflicts: ["Differing destination: /new/schedules.json"],
-      deferred: ["Legacy Serena daemon or bridge is active: /legacy/oma"],
+      deferred: [],
       exitCode: 1,
     },
     {
@@ -92,8 +87,8 @@ describe("home command", () => {
     },
   );
 
-  it("prints an active legacy Serena deferral while returning success", async () => {
-    const pending = "Legacy Serena daemon or bridge is active: /legacy/oma";
+  it("prints what waits for something else", async () => {
+    const pending = "Another global home migration is running";
     vi.mocked(migrateGlobalHome).mockResolvedValue({
       copied: [],
       conflicts: [],
@@ -107,7 +102,6 @@ describe("home command", () => {
       from: "user",
     });
 
-    expect(process.exitCode).toBe(0);
     expect(log).toHaveBeenCalledWith(`deferred: ${pending}`);
   });
 });

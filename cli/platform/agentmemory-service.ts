@@ -59,9 +59,9 @@ export function installAgentMemoryService(
         executable,
         runtimePath: args.runtimePath,
       };
-      if (platform === "darwin") return [renderLaunchdService(spec)];
-      if (platform === "linux") return [renderSystemdService(spec)];
-      return [renderWindowsTaskXml({ ...spec, userId: windowsTaskUserId() })];
+      if (platform === "darwin") return renderLaunchdService(spec);
+      if (platform === "linux") return renderSystemdService(spec);
+      return renderWindowsTaskXml({ ...spec, userId: windowsTaskUserId() });
     },
     args,
   );

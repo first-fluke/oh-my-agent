@@ -24,12 +24,7 @@ import {
   HOST_FOLDERS_PATH,
   otherHostFolders,
 } from "../../platform/other-host-folders.js";
-import {
-  daemonGcServicePath,
-  removeSerenaDaemonGcService,
-} from "../../platform/serena-daemon-gc-service.js";
-import { serenaReaperServicePath } from "../../platform/serena-reaper/service-files.js";
-import { uninstallSerenaReaperService } from "../../platform/serena-reaper-service.js";
+import { serenaTimers } from "../../platform/serena-retirement.js";
 import { findVendorWrappers } from "../../platform/skills-installer/dangling-wrappers.js";
 import { vendorSkillsDir } from "../../platform/skills-installer/vendor-dirs.js";
 import type { CliTool } from "../../types/index.js";
@@ -220,31 +215,25 @@ export function buildRemovalPlan(installRoot: string): {
 
 /** Background services and programs that every project on the machine uses. */
 function sharedByProjects(): RemovalEntry[] {
-  const home = homedir();
-  const services = [
-    {
-      reason: "AgentMemory service",
-      path: agentMemoryServicePath(home, process.platform),
-      unload: () => uninstallAgentMemoryService(),
-    },
-    {
-      reason: "Serena cleanup timer",
-      path: daemonGcServicePath(home, process.platform),
-      unload: () => removeSerenaDaemonGcService(),
-    },
-    {
-      reason: "Serena reaper",
-      path: serenaReaperServicePath(home, process.platform),
-      unload: () => uninstallSerenaReaperService(),
-    },
-  ];
+  const memory = agentMemoryServicePath(homedir(), process.platform);
   const tools = path.join(omaHome(), "tools");
   return [
-    ...services.flatMap(({ path: file, ...service }) =>
-      file && detectKind(file) === "file"
-        ? [{ ...service, path: file, kind: "file" as const }]
-        : [],
-    ),
+    ...(memory && detectKind(memory) === "file"
+      ? [
+          {
+            path: memory,
+            kind: "file" as const,
+            reason: "AgentMemory service",
+            unload: () => uninstallAgentMemoryService(),
+          },
+        ]
+      : []),
+    ...serenaTimers().map((timer) => ({
+      path: timer.path,
+      kind: "file" as const,
+      reason: "timer for Serena",
+      unload: timer.remove,
+    })),
     ...(detectKind(tools) === "dir"
       ? [{ path: tools, kind: "dir" as const, reason: "oma-code" }]
       : []),

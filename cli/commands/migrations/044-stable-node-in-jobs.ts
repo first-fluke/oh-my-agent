@@ -13,24 +13,14 @@
  * the stable `oma` bin (shims) when one exists.
  *
  * Idempotent: a stable path never matches a versioned layout. Windows Task
- * Scheduler jobs are re-registered here (Serena reaper and daemon GC) or by the
- * schedule sync `oma update` runs after migrations (agent schedules). The
- * AgentMemory task only gets a start without a window.
+ * Scheduler jobs are re-registered by the schedule sync `oma update` runs after
+ * migrations. The AgentMemory task only gets a start without a window.
  */
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, join } from "node:path";
 import { hideAgentMemoryTaskWindow } from "../../platform/agentmemory-service.js";
-import {
-  daemonGcServicePath,
-  ensureSerenaDaemonGcService,
-} from "../../platform/serena-daemon-gc-service.js";
-import {
-  renderSerenaReaperWindowsTaskXml,
-  serenaReaperServicePath,
-} from "../../platform/serena-reaper/service-files.js";
-import { installSerenaReaperService } from "../../platform/serena-reaper-service.js";
 import { foreignHomeReason } from "../../utils/account-home.js";
 import {
   isVersionedOmaEntry,
@@ -97,7 +87,7 @@ export interface JobFileRewriteDeps {
     label: string;
     file: string;
   }) => void;
-  /** Windows: re-register Task Scheduler jobs OMA owns. Defaults to the real installers. */
+  /** Windows: repair the Task Scheduler jobs OMA owns. */
   repairWindows?: (homeDir: string) => string[];
 }
 
@@ -133,33 +123,9 @@ function defaultReload(uid: number) {
   };
 }
 
-/**
- * Task Scheduler registrations cannot be patched as text (the agentmemory task
- * embeds an encoded PowerShell script), so the Serena services are
- * re-registered from the current invocation. Schedule jobs are renewed by the `oma update`
- * schedule sync that follows the migrations.
- */
 function repairWindowsTasks(homeDir: string): string[] {
-  const actions: string[] = [];
-  const reaperFile = serenaReaperServicePath(homeDir, "win32");
-  if (reaperFile && existsSync(reaperFile)) {
-    const current = renderSerenaReaperWindowsTaskXml();
-    if (readFileSync(reaperFile, "utf8") !== current) {
-      const result = installSerenaReaperService({ homeDir, platform: "win32" });
-      if (result.wroteFile)
-        actions.push(`${reaperFile} (re-registered with a stable launcher)`);
-    }
-  }
-  const gcFile = daemonGcServicePath(homeDir, "win32");
-  if (gcFile && existsSync(gcFile)) {
-    if (ensureSerenaDaemonGcService({ homeDir, platform: "win32" }))
-      actions.push(
-        `${gcFile} (verified or re-registered with a stable launcher)`,
-      );
-  }
   const memoryFile = hideAgentMemoryTaskWindow({ homeDir });
-  if (memoryFile) actions.push(`${memoryFile} (starts without a window)`);
-  return actions;
+  return memoryFile ? [`${memoryFile} (starts without a window)`] : [];
 }
 
 export function rewriteJobFiles(deps: JobFileRewriteDeps): string[] {

@@ -43,7 +43,7 @@ export function resolveDartExecutable(
 }
 
 /** What `.serena/project.yml` names as the project's Dart: a path or `mise`. */
-export function configuredDart(root: string): string | undefined {
+function configuredDart(root: string): string | undefined {
   const path = join(root, ".serena/project.yml");
   if (!existsSync(path)) return undefined;
   const value = parseDocument(readFileSync(path, "utf8")).getIn([
@@ -63,8 +63,6 @@ export function projectDart(root: string): string | undefined {
     return resolveDartExecutable(root, configured);
   } catch (error) {
     if (configured) throw error;
-    // Code discovery can use Serena's bundled Dart. A package check requires
-    // a project SDK, but unrelated MCP sessions must still be able to start.
     return undefined;
   }
 }

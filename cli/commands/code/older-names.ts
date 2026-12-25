@@ -35,15 +35,10 @@ export function registerOlderNames(program: Command): void {
       .option("--watch", "Wait until no server is used any more")
       .action(
         runAction(async (options: { quiet?: boolean; watch?: boolean }) => {
-          if (options.watch) {
-            const { runSerenaDaemonGcWatch } = await import(
-              "../../io/serena-daemon.js"
-            );
-            await runSerenaDaemonGcWatch();
-          }
-          const { retireSerena } = await import(
+          const { retireSerena, untilSerenaIsUnused } = await import(
             "../../platform/serena-retirement.js"
           );
+          if (options.watch) await untilSerenaIsUnused();
           const done = retireSerena();
           if (!options.quiet) for (const line of done) console.log(line);
         }),
