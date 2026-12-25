@@ -304,6 +304,65 @@ of them would cost more than the rest of the answer:
 - `definition` and `references` in Python: the members of the lower class when a value can belong to a class or to one
   made from it. `cart = Order() if new else Cart()` is only a `Cart` for `ty`, so `cart.total` counts as that of `Cart`.
 
+## Benchmark (`oma-code 0.2.3`)
+
+Evaluated once on a sealed multi-repository set of **661** questions covering TypeScript (229), Python (224)
+and Dart (208) across seven categories: `references` (331), `references (no use)` (68), `definition` (49),
+`definition (many)` (all 49 asked together), `outline` (57), `diagnostics` (69) and `live` edits (87).
+
+### Accuracy
+
+`oma-code 0.2.3` answered **657 of 661 (99.4%)** right with **0 False Complete** (no wrong or silently
+incomplete answer claiming to be complete), and **49 of 49** batched `definition (many)` questions right.
+That is **+17 right** over the prototype (640/661, 17 False Complete: 2 wrong + 15 silent) and **+21 right**
+over `0.2.2` (636/661) with zero regressions.
+
+| Language | Asked | Right | Wrong | Silent | Open | Refused | False Complete |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| TypeScript | 229 | 227 (99.1%) | 0 | 0 | 2 | 0 | 0 |
+| Python | 224 | 223 (99.6%) | 0 | 0 | 0 | 1 | 0 |
+| Dart | 208 | 207 (99.5%) | 0 | 0 | 0 | 1 | 0 |
+| **Total** | **661** | **657 (99.4%)** | **0** | **0** | **2** | **2** | **0** |
+
+The 4 non-right answers never misled the caller:
+
+- **2 `open`** (TypeScript `references`): every missing site (6 of 6) was explicitly named in `open` with
+  `why: "undecided"` (100% uncertainty precision).
+- **2 `refused`**: 1 Python `references` question exceeding the 1,000 MB per-query memory ceiling (also
+  refused by the prototype) and 1 Dart `diagnostics` question in a package with an uninstalled dependency
+  (`notInstalled`).
+
+### Speed and memory
+
+Measured in 3 interleaved rounds against the prototype (one question at a time, alternating start order).
+Ratios are per-question medians (`oma-code 0.2.3 / prototype`; lower is better). Resident memory between
+questions is **0 MB** because no daemon stays running.
+
+| Language | Questions | Wall time p50 (p95) | Time ratio | Peak RSS p50 (p95) | Memory ratio | Instructions ratio (with client) |
+|---|---:|---:|---:|---:|---:|---:|
+| TypeScript | 229 | 52 ms (1,218 ms) | 1.08x | 78 MB (800 MB) | 1.34x | 1.04x |
+| Python | 223 | 101 ms (757 ms) | 1.04x | 35 MB (247 MB) | 1.09x | 1.00x |
+| Dart | 207 | 93 ms (3,741 ms) | 0.56x | 26 MB (329 MB) | 0.38x | 0.67x |
+| **All** | **659** | **89 ms (1,446 ms)** | **0.94x** | **35 MB (613 MB)** | **1.05x** | **0.91x** |
+
+- **Overall vs prototype**: median wall time **89 ms** vs 116 ms (**0.94x**, IQR 0.61–1.24), median peak RSS
+  **35 MB** vs 42 MB (**1.05x**, IQR 0.43–1.32), and **0.91x** CPU instructions when counting the prototype's
+  Python client (1.10x server-only).
+- **Outliers and outlines**: worst-case TypeScript latency dropped from 13.7 s (`0.2.2`) to **2.52 s** (below
+  the prototype's 5.07 s). `outline` queries take 10–12 ms vs 0–2 ms for the prototype because `oma-code`
+  spawns a fresh CLI process per call instead of keeping tree-sitter in-process.
+- **Note on `659` vs `653`**: the 659 total includes 6 Dart `diagnostics` questions refused by the frozen
+  prototype; restricting strictly to the 653 questions answered by both yields the same ratios (0.94x time,
+  1.05x memory, 0.91x instructions; median 87 vs 114 ms and 35 vs 39 MB).
+
+### Conditions
+
+- **Hardware and OS**: Apple M5 Pro, 24 GB RAM, macOS (`arm64`).
+- **Program and compilers**: `oma-code 0.2.3` with bundled `tsc 7.0.2` and `ty 1.5.0`, plus Dart SDK `3.14.3`.
+- **Caches and aggregation**: final grading ran once (`JOBS=3`, 3m 30s) with a fresh empty Dart cache;
+  interleaved timing ran with warm Dart caches on both sides, taking the fastest wall time and median peak
+  RSS / instructions across 3 rounds.
+
 ## Work on it
 
 Rust comes from [rustup](https://rustup.rs); `rust-toolchain.toml` names the version. In this folder:
