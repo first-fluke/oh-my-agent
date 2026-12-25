@@ -246,6 +246,8 @@ pub fn unreached(
     spots: &[Spot],
 ) -> Result<Vec<Said<Vec<Target>>>, Refusal> {
     let mut all = vec![Err(UNREACHED.to_owned()); spots.len()];
+    // What `ty` has got behind the end of a file stays there.
+    let mut texts = BTreeMap::new();
     for is_first in [true, false] {
         let (mut left, mut places) = (Vec::new(), BTreeMap::<_, Vec<_>>::new());
         for (at, Spot { path, offset }) in spots.iter().enumerate() {
@@ -260,9 +262,10 @@ pub fn unreached(
         }
         for (path, places) in places {
             let tokens = files.tokens(path)?;
+            let text = texts.entry(path).or_insert(ty.text(path)?).as_str();
             let text = match is_first {
-                true => tokens.without_exits(&places),
-                false => tokens.without_conditions(&places),
+                true => tokens.without_exits(text, &places),
+                false => tokens.without_conditions(text, &places),
             };
             ty.write(path, Arc::new(SourceText::new(text)))?;
         }
@@ -383,6 +386,7 @@ mod tests {
 
     use oma_code_core::testing::{Project, helper, work};
     use oma_code_core::{Limits, Reason, Root, Tools};
+    use serde_json::json;
 
     use super::*;
     use crate::testing::{at, environment, parts, path, site};
@@ -613,33 +617,6 @@ mod tests {
         assert!(found[3].starts_with("~__init__.py"), "{found:?}");
     }
 
-    /// `ty` gives no type to code that the program never comes to. Where nothing but the condition says what a value is,
-    /// nobody knows it.
-    #[test]
-    fn code_that_the_program_never_comes_to() {
-        let text = "import sys\nfrom shop import Cart\n\ndef run(cart: Cart):\n    \
-                    if sys.version_info < (3, 8):\n        return cart.total\n    \
-                    if not isinstance(cart, Cart):\n        Cart().total\n        cart.close()\n    \
-                    sys.exit(1)\n    cart.add(count=1)\n    cart.gone\n    len('x')\n    'x'.upper()\n";
-        let shop =
-            "class Cart:\n    total = 0\n    def close(self): ...\n    def add(self, count): ...\n";
-        let project = Project::new(&[("shop.py", shop), ("app.py", text)]);
-        let places = [
-            ("app.py", "return cart.|total"),
-            ("app.py", "Cart().|total"),
-            ("app.py", ".|add"),
-            ("app.py", "|count"),
-            ("app.py", ".|upper"),
-            ("app.py", ".|close"),
-            ("app.py", ".|gone"),
-        ];
-        let (found, open) = declared(&project, &places);
-        let known = ["shop.py:2:5", "shop.py:2:5", "shop.py:4:9", "shop.py:4:19"];
-        assert_eq!(found[..4], known);
-        assert!(found[4].starts_with("~builtins.pyi:"), "{found:?}");
-        assert_eq!(open, [(9, Why::Untyped), (12, Why::Untyped)]);
-    }
-
     #[test]
     fn a_hidden_package() {
         let project = Project::new(&[(
@@ -778,6 +755,66 @@ mod tests {
         ];
         assert_eq!(found[..3], expected);
         assert_eq!(open, [(3, Why::Missing)]);
+    }
+
+    /// `ty` gives no type to code that the program never comes to. Where nothing but the condition says what a value is,
+    /// nobody knows it.
+    #[test]
+    fn code_that_the_program_never_comes_to() {
+        let text = "import sys\nfrom shop import Cart\n\ndef run(cart: Cart):\n    \
+                    if sys.version_info < (3, 8):\n        return cart.total\n    \
+                    if not isinstance(cart, Cart):\n        Cart().total\n        cart.close()\n    \
+                    sys.exit(1)\n    cart.add(count=1)\n    cart.gone\n    len('x')\n    'x'.upper()\n";
+        let shop =
+            "class Cart:\n    total = 0\n    def close(self): ...\n    def add(self, count): ...\n";
+        let project = Project::new(&[("shop.py", shop), ("app.py", text)]);
+        let places = [
+            ("app.py", "return cart.|total"),
+            ("app.py", "Cart().|total"),
+            ("app.py", ".|add"),
+            ("app.py", "|count"),
+            ("app.py", ".|upper"),
+            ("app.py", ".|close"),
+            ("app.py", ".|gone"),
+        ];
+        let (found, open) = declared(&project, &places);
+        let known = ["shop.py:2:5", "shop.py:2:5", "shop.py:4:9", "shop.py:4:19"];
+        assert_eq!(found[..4], known);
+        assert!(found[4].starts_with("~builtins.pyi:"), "{found:?}");
+        assert_eq!(open, [(9, Why::Untyped), (12, Why::Untyped)]);
+    }
+
+    /// Such code uses a module by a name that only an import behind the end of the file gives.
+    #[test]
+    fn unreached_code_in_a_text_with_more_at_its_end() {
+        let text = "import shop\n\ndef run():\n    exit()\n    shop.cart.Cart().total\n\n\
+                    if False:\n    shop.cart.Cart().close\n";
+        let cart = "class Cart:\n    total = 0\n    close = 1\n";
+        let project = Project::new(&[
+            ("shop/__init__.py", ""),
+            ("shop/cart.py", cart),
+            ("app.py", text),
+        ]);
+        let context = project.context();
+        let mut ty = Ty::start(&context, None).unwrap();
+        let setup = Setup {
+            options: json!({}),
+            environment: None,
+            installed: None,
+            temporary: vec![],
+        };
+        ty.begin(&ProjectPath::root(), setup).unwrap();
+        let app = path("app.py");
+        let more = format!("{text}\ndef __(): import shop.cart\n");
+        ty.write(&app, Arc::new(SourceText::new(more))).unwrap();
+        let places = ["total", "close"];
+        let spots = places.map(|name| Spot::new(&app, text.find(name).unwrap()));
+        let found = unreached(&mut ty, &Files::new(&context), &spots).unwrap();
+        let declared = places.map(|name| {
+            let spot = Spot::new(&path("shop/cart.py"), cart.find(name).unwrap());
+            Ok(vec![Target::Inside(spot)])
+        });
+        assert_eq!(found, declared);
     }
 
     /// Nobody knows where Python lies, and `ty` finds another `json` when it looks for the source.
