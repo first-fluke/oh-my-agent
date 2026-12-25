@@ -199,3 +199,87 @@ it("clears oma's servers out of Kiro's cli.json", () => {
   expect(servers(targetOf("kiro"))).toEqual({ "chrome-devtools": custom });
   expect(seedHostMcp(root, ["kiro"], { home })).toEqual([]);
 });
+
+describe("a server that leaves .agents/mcp.json", () => {
+  const canva = { type: "http", url: "https://canva.example/mcp" };
+  const own = { url: "https://own.example/mcp" };
+  const ledger = () =>
+    JSON.parse(
+      readFileSync(join(root, ".agents", "state", "host-mcp.json"), "utf-8"),
+    );
+
+  it("is taken out of the hosts that got it from oma", () => {
+    template({ canva, own });
+    seedHostMcp(root, ["claude", "antigravity"], { home });
+    const claude = targetOf("claude");
+    setServers(claude, {
+      ...(servers(claude) as object),
+      mine: { command: "mine" },
+    });
+    template({ own });
+
+    expect(seedHostMcp(root, ["claude", "antigravity"], { home })).toEqual([
+      claude.path,
+      targetOf("antigravity").path,
+    ]);
+    expect(servers(claude)).toEqual({
+      own: { type: "http", url: own.url },
+      mine: { command: "mine" },
+    });
+    expect(servers(targetOf("antigravity"))).toEqual({
+      own: { serverUrl: own.url },
+    });
+    // The code server and the browser servers are not in the ledger.
+    expect(ledger()).toEqual({
+      ".mcp.json": { own: { type: "http", url: own.url } },
+      ".agents/mcp_config.json": { own: { serverUrl: own.url } },
+    });
+  });
+
+  it("stays in a host whose user changed it, and oma forgets it", () => {
+    template({ canva, own });
+    seedHostMcp(root, ["claude", "antigravity"], { home });
+    const claude = targetOf("claude");
+    const changed = { ...canva, headers: { "X-Team": "mine" } };
+    setServers(claude, { ...(servers(claude) as object), canva: changed });
+    template({ own });
+
+    expect(seedHostMcp(root, ["claude", "antigravity"], { home })).toEqual([
+      targetOf("antigravity").path,
+    ]);
+    expect(servers(claude)).toMatchObject({ canva: changed });
+    expect(ledger()).toEqual({
+      ".mcp.json": { own: { type: "http", url: own.url } },
+      ".agents/mcp_config.json": { own: { serverUrl: own.url } },
+    });
+  });
+
+  it("is left alone in a host file that the ledger does not name", () => {
+    template({ own });
+    const claude = targetOf("claude");
+    setServers(claude, { canva, own: { type: "http", url: own.url } });
+
+    expect(seedHostMcp(root, ["claude"], { home })).toEqual([]);
+    expect(servers(claude)).toEqual({
+      canva,
+      own: { type: "http", url: own.url },
+    });
+    expect(existsSync(join(root, ".agents", "state", "host-mcp.json"))).toBe(
+      false,
+    );
+  });
+
+  it("is only previewed with --dry-run", () => {
+    template({ canva, own });
+    seedHostMcp(root, ["claude"], { home });
+    template({ own });
+    const claude = targetOf("claude");
+    const before = readFileSync(claude.path, "utf-8");
+
+    expect(seedHostMcp(root, ["claude"], { home, dryRun: true })).toEqual([
+      claude.path,
+    ]);
+    expect(readFileSync(claude.path, "utf-8")).toBe(before);
+    expect(ledger()).toHaveProperty([".mcp.json", "canva"]);
+  });
+});

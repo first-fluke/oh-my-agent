@@ -81,7 +81,7 @@ A server that is reached at an address instead of being started is written once,
 
 `oma link`, `oma install`, and `oma update` write it to the MCP file of every selected vendor in the form of that vendor, and `oma link` prints where to sign in. `"type": "sse"` marks a server that only speaks SSE. Plain `headers` go along, but a server whose headers or address hold a key or a reference such as `${NAME}` is written to no further host: `oma link` names those hosts, and you add it there in the host's own way. A server with `disabled: true` or `enabled: false` is left out.
 
-A vendor keeps an entry it already has under the same name; Cursor and Antigravity follow `.agents/mcp.json`. An entry with the same address and without the field its host needs (`type` for Claude Code, `httpUrl` for Qwen) gets that field. ZCode reads `.agents/mcp.json` itself until its own file names a server, so OMA writes there only after that.
+A vendor keeps an entry it already has under the same name; Cursor and Antigravity follow `.agents/mcp.json`. A server that OMA copied to Claude Code, Cursor or Antigravity is taken out again when it leaves `.agents/mcp.json`, unless you changed its entry. An entry with the same address and without the field its host needs (`type` for Claude Code, `httpUrl` for Qwen) gets that field. ZCode reads `.agents/mcp.json` itself until its own file names a server, so OMA writes there only after that.
 
 | Vendor | Entry | Sign-in | Source |
 | --- | --- | --- | --- |
