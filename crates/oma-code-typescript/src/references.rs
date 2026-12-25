@@ -26,7 +26,7 @@ use crate::config::{Configs, Paths};
 use crate::disk::Disk;
 use crate::doubt::MOVED;
 use crate::graph::{self, Graph, Scanned, is_mixed};
-use crate::judge::{Judge, Places, Verdict};
+use crate::judge::{Judge, Places, UNSEEN, Verdict};
 use crate::names::{Finder, Names, Reach, Texts};
 use crate::own::Own;
 use crate::program::{Checker, Compiler, File, Level, Project};
@@ -191,6 +191,7 @@ impl Known {
                     continue;
                 }
                 Verdict::Other | Verdict::Undeclared(_) => continue,
+                Verdict::Unsaid(_) => (Why::Missing, UNSEEN.into()),
                 Verdict::Open(why, message) => (why, message.into()),
                 Verdict::Undecided(message) => (Why::Undecided, message.into()),
                 Verdict::Failed(message) => (Why::Undecided, message.into()),

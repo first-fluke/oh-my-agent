@@ -18,7 +18,7 @@ use serde_json::{Map, Value, json};
 
 use crate::api::{Api, Each, Failure, Request, Talk};
 use crate::disk::{Disk, folder, is_below, is_installed, join, name};
-use crate::pinned::{Flags, Kind, objects, symbols, types};
+use crate::pinned::{Flags, Kind, checks, objects, symbols, types};
 use crate::tree::{Node, Tree};
 use crate::walk::guards::Guards;
 
@@ -201,6 +201,8 @@ pub struct Symbol {
     id: u64,
     pub name: String,
     pub flags: Flags,
+    #[serde(rename = "checkFlags", default)]
+    checks: Flags,
     #[serde(default, deserialize_with = "or_nothing")]
     pub declarations: Vec<Handle>,
 }
@@ -216,6 +218,13 @@ impl Symbol {
     pub fn is_made_up(&self) -> bool {
         let stands_in = self.flags.has(symbols::TYPE_ALIAS) || self.name == "unknown";
         stands_in && self.declarations.is_empty()
+    }
+
+    /// Has the compiler made it from members of other types? `Pick<Cart, "total">`, `Cart & Order` and `{ ...cart }`
+    /// have such ones. Their declarations are those of all the others, as far as the compiler knows them.
+    pub fn is_combined(&self) -> bool {
+        let is_made = self.flags.has(symbols::TRANSIENT) && !self.checks.has(checks::INSTANTIATED);
+        is_made || self.declarations.is_empty()
     }
 }
 
@@ -894,6 +903,11 @@ impl<'c> Checker<'c> {
 
     fn ask<T: DeserializeOwned>(&self, method: &str, more: Value) -> Reply<T> {
         self.compiler.get(Request::new(method, &self.asked(more)))
+    }
+
+    /// So many questions have an answer. Whoever got [`NoAnswer::Yet`] gets it again as long as there are no more.
+    pub fn count_answers(&self) -> usize {
+        self.compiler.known.borrow().len()
     }
 
     /// See [`Compiler::decide`].

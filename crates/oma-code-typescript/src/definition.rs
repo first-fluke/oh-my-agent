@@ -17,7 +17,7 @@
 //! `made.rs`.
 
 mod leads;
-mod made;
+pub(crate) mod made;
 mod place;
 
 use std::cell::OnceCell;
@@ -45,10 +45,14 @@ use crate::tree::{Node, Tree};
 use crate::walk::{Behind, Lack, Ordered, Shared, Walk, holds_for_everyone};
 use crate::ways::{Decided, Ways};
 use leads::{Doubt, Instead, Lead, Meaning, NO_NAME};
+use made::Unseen;
 use place::Places;
 
 /// So many places are looked at together. Each has a project of its own, and these take memory.
 const TOGETHER: usize = 64;
+
+const UNSEEN: &str =
+    "the type from which this name is taken is not known, so what declares it there is missing";
 
 /// When a place needs more than this, the whole project is not much more, and says all.
 const MOST_ROUNDS: usize = 14;
@@ -489,7 +493,7 @@ impl<'q> Search<'q> {
         for mut meaning in lead.meanings()? {
             let is_found = !meaning.declared.is_empty();
             let is_enough = match is_found {
-                true => self.is_certain(lead, &mut meaning, behind)?,
+                true => self.is_certain(lead, &mut meaning, behind, is_last)?,
                 false => self.is_lost(lead, &mut meaning, behind, is_last)?,
             };
             if !is_enough && !is_last {
@@ -541,10 +545,7 @@ impl<'q> Search<'q> {
             Lack::Property(name) | Lack::Absent(name) => *name == own,
             lack => is_unsaid && *lack == Lack::Unknown,
         };
-        // Where the small library knows no type, the compiler says `any`, and its `Window` has nothing.
-        let mut files = behind.files();
-        let is_all_there = lead.checker.has_library()
-            && !files.any(|file| lead.checker.is_small_library(file))
+        let is_all_there = behind.has_library(lead.checker)
             && !behind.is_conditional
             && behind.lacks().all(follows);
         let is_known = is_last || self.is_absent(lead.file, behind);
@@ -579,9 +580,22 @@ impl<'q> Search<'q> {
     }
 
     /// Does what is found here stay when more is loaded? Says why there can be more.
-    fn is_certain(&self, lead: Lead, meaning: &mut Meaning, behind: &Behind) -> Reply<bool> {
+    fn is_certain(
+        &self,
+        lead: Lead,
+        meaning: &mut Meaning,
+        behind: &Behind,
+        is_last: bool,
+    ) -> Reply<bool> {
         if behind.is_chosen {
             meaning.doubt = Some(chosen(lead, behind));
+        }
+        let is_unseen =
+            |unseen: Unseen| !unseen.is_mild() || behind.has_more(lead.checker, is_last);
+        if meaning.unseen.is_some_and(is_unseen) {
+            meaning.doubt = Some(Doubt::new(Why::Missing, UNSEEN));
+            // Without the package the whole project does not know more.
+            return Ok(self.is_absent(lead.file, behind));
         }
         let has_gap = behind.lacks().any(Lack::is_gap);
         if meaning.doubt.is_some() || !behind.is_certain() || meaning.is_mixed && has_gap {
@@ -604,7 +618,7 @@ impl<'q> Search<'q> {
 
     /// A doubt with what is missing on the way.
     fn explained(&self, mut doubt: Doubt, lead: Lead, behind: &Behind) -> Doubt {
-        let Some(missing) = missing(behind).filter(|_| !doubt.is_none()) else {
+        let Some(missing) = behind.missing().filter(|_| !doubt.is_none()) else {
             return doubt;
         };
         doubt.why = Why::Missing;
@@ -736,7 +750,8 @@ fn helps(lead: Lead, behind: &Behind, has_packages: bool) -> Reply<bool> {
     };
     // Or does the name lead nowhere, although nothing seems to be missing?
     let lacks_nothing = behind.lacks().next().is_none();
-    let is_lost = |meaning: &Meaning| lacks_nothing && meaning.declared.is_empty();
+    let is_nowhere = |meaning: &Meaning| meaning.declared.is_empty() || meaning.unseen.is_some();
+    let is_lost = |meaning: &Meaning| lacks_nothing && is_nowhere(meaning);
     Ok(behind.lacks().any(helps) || lead.meanings()?.iter().any(is_lost) || stands_in(lead)?)
 }
 
@@ -766,20 +781,10 @@ fn is_package(lack: &Lack) -> bool {
     matches!(lack, Lack::Package(_))
 }
 
-/// Something that is still missing when everything is loaded.
-fn missing<'b>(behind: &'b Behind) -> Option<&'b str> {
-    let named = |lack: &'b Lack| match lack {
-        Lack::File(import) | Lack::Package(import) => Some(import.path.as_str()),
-        Lack::Global(name) | Lack::Tag(name) => Some(name.as_str()),
-        _ => None,
-    };
-    let all = behind.lacks().filter_map(|lack| Some((lack, named(lack)?)));
-    all.min().map(|(_, name)| name)
-}
-
 /// The compiler had a choice that something missing decides.
 fn chosen(lead: Lead, behind: &Behind) -> Doubt {
-    let missing = missing(behind).map_or("something".to_owned(), |name| format!("`{name}`"));
+    let missing = behind.missing();
+    let missing = missing.map_or("something".to_owned(), |name| format!("`{name}`"));
     let name = lead.name.text();
     let message = format!("{missing} decides what `{name}` means here, and nobody finds it");
     Doubt::new(Why::Missing, message)

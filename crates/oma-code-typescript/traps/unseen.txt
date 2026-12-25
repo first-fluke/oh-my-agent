@@ -1,0 +1,140 @@
+=== tsconfig.json
+{
+  "compilerOptions": { "module": "esnext", "moduleResolution": "bundler", "target": "es2022", "lib": ["es2022", "dom"], "types": [], "jsx": "preserve", "strict": true, "noEmit": true },
+  "include": ["src"]
+}
+=== node_modules/ui/package.json
+{ "name": "ui", "version": "1.0.0", "types": "index.d.ts" }
+=== node_modules/ui/index.d.ts
+export interface ButtonProps { kind: string; click(): void }
+export declare function Button(props: ButtonProps): null;
+=== src/cart.ts
+export interface Cart { total: number; weight: number } // is:Cart/total is:Cart/weight
+=== src/both.ts
+import type { ButtonProps } from "ui";
+import type { Cart } from "./cart";
+export type Both = ButtonProps & Cart;
+export type Some<T, K extends keyof T> = { [P in K]?: T[P] };
+export declare function pick<T, K extends keyof T>(of: T, ...names: K[]): Pick<T, K>;
+export declare function take<T, K extends keyof T>(of: T, ...names: K[]): { [P in K]: T[P] };
+=== src/uses.ts
+import type { Button, ButtonProps } from "ui";
+import type { Cart } from "./cart";
+import { pick, take, type Both, type Some } from "./both";
+// As long as nobody knows the props of a button, `Both` is `any`, and nothing declares what `Pick` takes from it.
+export const a = (of: Pick<Both, "total">) => of.total; // use:Cart/total
+export const b = (of: Pick<Both, "total" | "kind">) => of["total"]; // use:Cart/total
+export const d = (of: Partial<Pick<Both, "total">>) => of.total; // use:Cart/total
+export const e = (of: Pick<Readonly<Pick<Both, "total">>, "total">) => of.total; // use:Cart/total
+export const f: Pick<Both, "total"> = { total: 1 }; // use:Cart/total
+export const g = ({ total }: Pick<Both, "total">) => total; // use:Cart/total
+export const h = (of: Some<Both, "total">) => of.total; // use:Cart/total
+export const i = (of: Omit<Both, "kind">) => of.total; // use:Cart/total
+export const j = (of: Pick<Cart & Parameters<typeof Button>[0], "total">) => of.total; // use:Cart/total
+export const k = (of: Both) => pick(of, "total").total; // use:Cart/total
+export const l = (of: Both) => take(of, "total").total; // use:Cart/total
+export const m = (of?: Pick<Both, "total">) => of?.total; // use:Cart/total
+export const n = (of: Pick<Both, "total"> & { full: boolean }) => of.total; // use:Cart/total
+export interface Named extends Pick<Both, "total"> { full: boolean }
+export const o = (of: Named) => of.total; // use:Cart/total
+export const p = (of: Pick<ButtonProps & { total: string }, "total">) => of.total; // other:Cart/total
+export const q = (of: Record<"total" | "kind", Both>) => of.total; // other:Cart/total
+export const r = (of: Pick<any, "kind">) => of.kind;
+// Another part of the type declares the name, too.
+interface Order { total: number }
+export const s = (of: Pick<Both, "total"> | { total: string }) => of.total; // use:Cart/total
+export const t = (of: { total: string } | Pick<Both, "total">) => of.total; // use:Cart/total
+export const u = ({ total }: Pick<Both, "total"> | Order) => total; // use:Cart/total
+export const v: Pick<Both, "total"> | Order = { total: 1 }; // use:Cart/total
+export const w = (of: Pick<Both, "total"> & { total: 1 }) => of.total; // use:Cart/total
+export const x = (of: Pick<Both, "total"> | Pick<Order, "total">) => of.total; // use:Cart/total
+export const y = (of: Partial<Pick<Both, "total"> & Order>) => of.total; // use:Cart/total
+export const z = (of: Pick<Pick<Both, "total"> & Order, "total">) => of.total; // use:Cart/total
+export const aa = (of: Pick<Both, "total">) => ({ ...of }).total; // use:Cart/total
+export const bb = (of: Partial<Pick<Both, "total">>) => ({ total: "1", ...of }).total; // use:Cart/total
+export const cc = (of: false | Pick<Both, "total">) => ({ total: "1", ...of }).total; // use:Cart/total
+export const taken = ({ total } = { total: "1", ...({} as Partial<Pick<Both, "total">>) }) => total; // use:Cart/total
+type Kinds = ({ kind: "a" } & Pick<Both, "total">) | { kind: "b"; total: string };
+export const either = (of: Kinds) => of.total; // use:Cart/total
+declare function base<T>(): new () => T;
+export class Based extends base<Pick<Both, "total">>() {}
+export const based = new Based().total; // use:Cart/total
+type Shown = Pick<ButtonProps, "kind"> & Partial<Order>;
+export const dd = (of: Shown) => of.total; // other:Cart/total
+export const ee = (of: Pick<ButtonProps, "kind"> | Order) => "total" in of && of.total; // other:Cart/total
+export const ff = (of: Order) => take(of, "total").total; // other:Cart/total
+const TOTAL = "total";
+type Late = { [TOTAL]: number };
+export const gg = (of: Late) => of.total; // other:Cart/total
+// The compiler makes the type from the object itself, and only what that has to fit says what the key means.
+declare function freeze<T>(of: T): T;
+declare function keep<T extends Pick<Both, "total">>(of: T): T;
+export const frozen: Pick<Both, "total"> = freeze({ total: 1 }); // more:Cart/total
+export const kept = keep({ total: 1 }); // more:Cart/total
+=== src/ways.ts
+import type { Cart } from "./cart";
+import type { Both } from "./both";
+// At its place `Partial<T>` has no names, and only what is given for `T` has this one.
+type Update<T> = Omit<Partial<T>, "id">;
+type Shown<T> = Omit<Update<NonNullable<T>> & { extra: 1 }, "extra">;
+type Either<T> = Omit<T | { id: 1; total: string }, "id">;
+type Mine<T> = { readonly [P in keyof T]: T[P] };
+type Own<T> = Omit<Mine<T>, "id">;
+type Row<T extends object> = Omit<{ in: T }["in"], "id">;
+type Some<T, K extends keyof T> = Pick<Required<T>, K>;
+export const a = (of: Update<Both>) => of.total; // use:Cart/total
+export const b = (of: Shown<Both>) => of.total; // use:Cart/total
+export const c = (of: Either<Both>) => of.total; // use:Cart/total
+export const d = (of: Own<Both>) => of.total; // use:Cart/total
+export const e = (of: Row<Both>) => of.total; // use:Cart/total
+export const f = (of: Some<Both, "total">) => of.total; // use:Cart/total
+export const g: Update<Both> = { total: 1 }; // use:Cart/total
+export const h = ({ total }: Row<Both>) => total; // use:Cart/total
+interface Order { id: string; total: number }
+export const aa = (of: Update<Order>) => of.total; // other:Cart/total
+export const bb = (of: Shown<Order>) => of.total; // other:Cart/total
+export const cc = (of: Either<Order>) => of.total; // other:Cart/total
+export const dd = (of: Own<Order>) => of.total; // other:Cart/total
+export const ee = (of: Row<Order>) => of.total; // other:Cart/total
+export const ff = (of: Some<Order, "total">) => of.total; // other:Cart/total
+export const gg: Update<Order> = { total: 1 }; // other:Cart/total
+export const hh = ({ total }: Row<Order>) => total; // other:Cart/total
+export const known = [{} as Cart];
+// Each of the two takes the name from the other one.
+interface Round extends Pick<Turn, "total"> {}
+interface Turn extends Pick<Round, "total"> {}
+export const ii = (of: Round) => of.total; // other:Cart/total
+=== src/browser.ts
+import type { Cart } from "./cart";
+export const a = (of: Pick<Cart & DOMRect, "weight">) => of.weight; // use:Cart/weight
+export const b = (of: Pick<HTMLDivElement & Cart, "weight" | "id">) => of.weight; // use:Cart/weight
+export const c = (of: Pick<DOMRect & { weight: 1 }, "weight">) => of.weight; // other:Cart/weight
+=== src/gone.tsx
+import type { Gone } from "gone";
+import type { Cart } from "./cart";
+export const a = (of: Pick<Cart & Gone, "total">) => of.total; // open:Cart/total
+export const b = (of: Pick<Cart & Gone, "total">) => of["total"]; // open:Cart/total
+export type C = Pick<Cart & Gone, "total">["total"]; // open:Cart/total
+export const d: Pick<Cart & Gone, "total"> = { total: 1 }; // open:Cart/total
+export const e = ({ total }: Partial<Pick<Cart & Gone, "total">>) => total; // open:Cart/total
+declare function Mine(props: Pick<Cart & Gone, "total">): null;
+export const f = <Mine total={1} />; // open:Cart/total
+export const g = (of: Record<"total", Gone>) => of.total; // other:Cart/total
+type Update<T> = Omit<Partial<T>, "id">;
+type Row<T extends object> = Omit<{ in: T }["in"], "id">;
+interface Shown extends Gone { id: string; kind: string }
+export const h = (of: Update<Cart & Gone>) => of.total; // open:Cart/total
+export const i = (of: Update<Shown>) => of.total; // open:Cart/total
+export const j = (of: Row<Shown & { total: string }>) => of.total; // open:Cart/total
+export const k: Row<Shown & { total: string }> = { total: "" }; // open:Cart/total
+declare function freeze<T>(of: T): T;
+declare function keep<T extends Pick<Cart & Gone, "total">>(of: T): T;
+export const l: Pick<Cart & Gone, "total"> = freeze({ total: 1 }); // open:Cart/total
+export const m = keep({ total: 1 }); // open:Cart/total
+declare function wrap<T extends { in: Row<Shown & { total: string }> }>(of: T): T;
+export const o = wrap({ in: { total: "" } }); // open:Cart/total
+declare function own<T extends { in: Row<{ id: 1; total: string }> }>(of: T): T;
+export const p = own({ in: { total: "" } }); // other:Cart/total
+interface Round extends Pick<Turn & Gone, "total"> {}
+interface Turn extends Pick<Round, "total"> {}
+export const n = (of: Turn) => of.total; // open:Cart/total

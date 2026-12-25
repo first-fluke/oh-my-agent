@@ -197,6 +197,7 @@ pub mod symbols {
     pub const TYPE_ALIAS: Flags = Flags(1 << 19);
     pub const ALIAS: Flags = Flags(1 << 21);
     pub const OPTIONAL: Flags = Flags(1 << 24);
+    pub const TRANSIENT: Flags = Flags(1 << 25);
 }
 
 /// What a child is to its node.

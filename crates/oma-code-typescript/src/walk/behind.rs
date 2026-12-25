@@ -8,6 +8,7 @@ use std::hash::Hash;
 use std::rc::Rc;
 
 use super::{Choice, Kept, Lack, Ordered, Step};
+use crate::program::Checker;
 use crate::ways::Import;
 
 /// Things that have a number each, in the order in which they came.
@@ -328,6 +329,35 @@ impl<'w> Behind<'w> {
     pub fn is_certain(&self) -> bool {
         let is_open = |lack: &Lack| matches!(lack, Lack::File(_) | Lack::Tag(_) | Lack::Unknown);
         !self.is_chosen && !self.lacks().any(is_open)
+    }
+
+    /// Something that is still missing when everything is loaded.
+    pub fn missing(&self) -> Option<&str> {
+        let all = self.lacks().filter_map(|lack| {
+            let name = match lack {
+                Lack::File(import) | Lack::Package(import) => &import.path,
+                Lack::Global(name) | Lack::Tag(name) => name,
+                _ => return None,
+            };
+            Some((lack, name.as_str()))
+        });
+        all.min().map(|(_, name)| name)
+    }
+
+    /// Is something missing that can say more about a type? With everything loaded only what nobody finds is.
+    pub fn has_more(&self, checker: Checker, is_complete: bool) -> bool {
+        if is_complete {
+            return self.missing().is_some();
+        }
+        let mut lacks = self.lacks();
+        !self.has_library(checker) || lacks.any(|lack| !matches!(lack, Lack::Property(_)))
+    }
+
+    /// Is all of the library there that matters? Where the small one knows no type, the compiler says `any`, and its
+    /// `Window` has nothing.
+    pub fn has_library(&self, checker: Checker) -> bool {
+        let mut files = self.files();
+        checker.has_library() && !files.any(|file| checker.is_small_library(file))
     }
 
     /// Does something decide here that the walk does not follow? Then only the whole project can help.

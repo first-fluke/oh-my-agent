@@ -9,6 +9,7 @@
 use std::borrow::Cow;
 use std::iter::successors;
 
+use crate::definition::made::{Unseen, Unseens};
 use crate::doubt::is_function;
 use crate::pinned::{Kind, Part, symbols, types};
 use crate::program::{Checker, File, Handle, Reply, Symbol, Type};
@@ -53,6 +54,8 @@ pub struct Fit {
     /// Does the compiler refuse the object when only this property gets another name? It takes one that lacks a property,
     /// when that can be missing or can come from somewhere else.
     pub is_certain: bool,
+    /// `Pick<Gone, "total">` asks for a property that something else declares, and nobody sees what.
+    pub unseen: Option<Unseen>,
 }
 
 /// How a key stands in a value.
@@ -376,8 +379,13 @@ impl Checker<'_> {
         (other, mut theirs): (&Type, Symbol),
     ) -> Reply<Option<Fit>> {
         let is_own = |declared: &Handle| is_beside(file, entry, declared);
+        let unseen = match theirs.is_combined() {
+            true => Unseens::default().why(*self, &theirs.name, other)?,
+            false => None,
+        };
         theirs.declarations.retain(|declared| !is_own(declared));
-        if !mine.declarations.iter().any(is_own) || theirs.declarations.is_empty() {
+        let is_nothing = theirs.declarations.is_empty() && unseen.is_none();
+        if !mine.declarations.iter().any(is_own) || is_nothing {
             return Ok(None);
         }
         let mut is_certain = mine.declarations.iter().all(is_own);
@@ -395,6 +403,7 @@ impl Checker<'_> {
         Ok(Some(Fit {
             property: theirs,
             is_certain,
+            unseen,
         }))
     }
 

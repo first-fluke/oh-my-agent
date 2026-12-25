@@ -26,6 +26,14 @@ impl Flags {
     }
 }
 
+/// `CheckFlags` of the compiler: what else it says about a symbol that it has made. The package has no list of them.
+pub mod checks {
+    use super::Flags;
+
+    /// It is a member of a type with parameters, as in `Array<Cart>`.
+    pub const INSTANTIATED: Flags = Flags(1 << 0);
+}
+
 /// What the library of the language and of the browser declares, and whether each is a plain type.
 static LIBRARY: LazyLock<HashMap<&str, bool>> = LazyLock::new(|| {
     include_str!("library.txt")

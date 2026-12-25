@@ -420,6 +420,7 @@ impl<'q> Narrow<'_, 'q> {
             let mut is_moved = false;
             if let Some(member) = member {
                 let behind = walk.behind(member);
+                verdict.unless_missing(behind.has_more(checker, false));
                 settle(verdict, &behind, walk);
                 is_moved = judge.is_moved(graph, member, &behind)?;
             }
@@ -575,7 +576,7 @@ fn settle(verdict: &mut Verdict, behind: &Behind, walk: &Walk) {
             let mut keys = verdict.keys().iter();
             behind.is_certain() && keys.all(|key| walk.behind(key).is_undeclared())
         }
-        Verdict::Open(..) | Verdict::Failed(_) => true,
+        Verdict::Unsaid(_) | Verdict::Open(..) | Verdict::Failed(_) => true,
     };
     if !is_certain {
         *verdict = Verdict::Open(Why::Missing, "what decides the type here is not loaded");
