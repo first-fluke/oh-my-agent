@@ -724,14 +724,14 @@ oma agent review [--vendor <vendor>] [-p <prompt>] [-w <path>] [--no-uncommitted
 | `--vendor <vendor>` | CLI vendor to use: `codex`, `claude`, `qwen`, or `grok`. Defaults to `codex` when the resolved config vendor is unsupported. |
 | `-p, --prompt <prompt>` | Custom review prompt. If omitted, a default code review prompt is used. |
 | `-w, --workspace <path>` | Path to review. Defaults to the current working directory. |
-| `--no-uncommitted` | Skip uncommitted changes review. When set, only committed changes in the session are reviewed. |
+| `--no-uncommitted` | Review committed changes only: the commits that the default branch does not have, or the last commit when there are none. |
 
 **What it does:**
 - Runs in a new session, or in the one that you name with `--session-id`.
 - For `codex`: uses the native `codex review` subcommand.
 - For `claude`, `qwen`: constructs a prompt-based review request and invokes the CLI with the review prompt.
 - By default, reviews uncommitted changes in the working directory.
-- With `--no-uncommitted`, restricts review to changes committed within the current session.
+- With `--no-uncommitted`, reviews the commits since the branch left the default branch (`origin/HEAD`, otherwise `main` or `master`). Without such commits, for example on the default branch after a push, reviews the last commit. Uncommitted changes are left out.
 
 **Examples:**
 ```bash

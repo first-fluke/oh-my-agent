@@ -366,12 +366,12 @@ Skill `security-audit` của Cloudflare là engine tùy chọn, chỉ dùng tạ
 
 **Từ khóa trigger:** Không có. Hãy khởi động bằng `/docs`. Hook từ khóa không mở workflow này từ một câu.
 
-**Các bước:** Xác định chế độ (mặc định `verify`; `sync` khi prompt nhắc đến sync hoặc cung cấp một git diff range) -> preflight (`command -v oma`; với sync, xác nhận diff dùng được, nếu không thì dùng `HEAD~1..HEAD`) -> Verify: `oma docs verify --json` (exit `0` là sạch, `1` là có broken ref) hoặc Sync: `oma docs sync --json` theo range -> tổng hợp phát hiện theo host-LLM contract (verify: nhóm theo CRITICAL/HIGH/MEDIUM/LOW kèm cách sửa cụ thể; sync: soạn patch unified-diff tối thiểu) -> trình bày từng patch sync một cách tương tác (`[y] apply [n] skip [d] show diff [s] show full proposal`; không bao giờ tự apply) -> khi apply, tạo lại index qua `oma docs verify --json` -> báo cáo chế độ, số lượng theo loại và trỏ tới `docs/generated/doc-refs.json` / `url-drift.json`.
+**Các bước:** Xác định chế độ (mặc định `verify`; `sync` khi prompt nhắc đến sync hoặc cung cấp một git diff range) -> preflight (`command -v oma`; với sync, xác nhận diff dùng được, nếu không thì dùng `HEAD~1..HEAD`) -> Verify: `oma docs verify --json` (exit `0` là sạch, `1` là có broken ref) hoặc Sync: `oma docs sync --json` theo range -> tổng hợp phát hiện theo host-LLM contract (verify: nhóm theo CRITICAL/HIGH/MEDIUM/LOW kèm cách sửa cụ thể; sync: soạn patch unified-diff tối thiểu) -> quyết định từng patch sync trước: yêu cầu cập nhật tài liệu bao gồm các patch trong phạm vi của nó; với các patch khác và những lựa chọn còn mở thì hỏi (`[y] apply [n] skip [d] show diff [s] show full proposal`) -> ghi một quyết định cho cả lần chạy, apply các patch và tạo lại index một lần qua `oma docs verify --json` -> báo cáo chế độ, số lượng theo loại và trỏ tới `docs/generated/doc-refs.json` / `url-drift.json`.
 
-**Quy tắc:** Không bao giờ tự apply patch sync (cần xác nhận `[y]` cho từng tài liệu). Không bao giờ sửa `.agents/` (SSOT). Nếu thiếu `oma docs`, in gợi ý cài đặt và thoát — không fallback sang grep thủ công.
+**Quy tắc:** Chỉ apply một patch sync khi yêu cầu bao gồm nó hoặc người dùng đồng ý. Không bao giờ sửa `.agents/` (SSOT). Nếu thiếu `oma docs`, in gợi ý cài đặt và thoát — không fallback sang grep thủ công.
 
 **File đọc:** Markdown mục tiêu (`**/*.{md,mdx}` hoặc glob được yêu cầu), `git diff` cho `changedFiles` của sync.
-**File ghi:** `docs/generated/doc-refs.json` (luôn được verify tạo lại), `docs/generated/url-drift.json` (khi chạy kiểm tra URL), các patch tài liệu được duyệt (khi chọn `[y]` trong sync).
+**File ghi:** `docs/generated/doc-refs.json` (luôn được verify tạo lại), `docs/generated/url-drift.json` (khi chạy kiểm tra URL), các patch tài liệu được duyệt (trong sync).
 
 **Khi sử dụng:** Kiểm tra tài liệu còn khớp với codebase hay không (đường dẫn file, lệnh CLI, config key, biến môi trường bị hỏng), hoặc đề xuất patch tài liệu sau một thay đổi code.
 

@@ -3,7 +3,12 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { getGitStats, git as gitOutput, runGit } from "./git.js";
+import {
+  committedChangesCommand,
+  getGitStats,
+  git as gitOutput,
+  runGit,
+} from "./git.js";
 
 let repo: string;
 let plainDir: string;
@@ -66,8 +71,64 @@ describe("git and runGit", () => {
   });
 });
 
+describe("committedChangesCommand", () => {
+  const commit = (file: string) => {
+    writeFileSync(join(repo, file), "committed\n");
+    git(repo, ["add", file]);
+    git(repo, ["commit", "--quiet", "-m", `feat: ${file}`]);
+  };
+  const shown = () =>
+    git(repo, committedChangesCommand(repo)?.split(" ").slice(1) ?? []);
+  const files = () =>
+    Array.from(shown().matchAll(/^\+\+\+ b\/(.+)$/gm), ([, file]) => file);
+
+  beforeEach(() => {
+    git(repo, ["branch", "-M", "main"]);
+  });
+
+  it("shows the commits of the branch and nothing that is uncommitted", () => {
+    git(repo, ["switch", "--quiet", "-c", "feature"]);
+    commit("one.txt");
+    commit("two.txt");
+    git(repo, ["switch", "--quiet", "main"]);
+    commit("later.txt");
+    git(repo, ["switch", "--quiet", "feature"]);
+    writeFileSync(join(repo, "one.txt"), "not yet\n");
+    expect(files()).toEqual(["one.txt", "two.txt"]);
+    expect(shown()).not.toContain("not yet");
+  });
+
+  it("compares with the default branch of the remote when there is one", () => {
+    commit("pushed.txt");
+    git(repo, ["update-ref", "refs/remotes/origin/develop", "HEAD"]);
+    git(repo, [
+      "symbolic-ref",
+      "refs/remotes/origin/HEAD",
+      "refs/remotes/origin/develop",
+    ]);
+    commit("one.txt");
+    commit("two.txt");
+    expect(files()).toEqual(["one.txt", "two.txt"]);
+  });
+
+  it("shows the last commit when the default branch has them all", () => {
+    expect(files()).toEqual(["a.txt"]);
+    commit("one.txt");
+    commit("two.txt");
+    expect(files()).toEqual(["two.txt"]);
+    // A merge counts with all that it brought.
+    git(repo, ["switch", "--quiet", "-c", "feature"]);
+    commit("three.txt");
+    commit("four.txt");
+    git(repo, ["switch", "--quiet", "main"]);
+    git(repo, ["merge", "--quiet", "--no-ff", "--no-edit", "feature"]);
+    expect(files()).toEqual(["four.txt", "three.txt"]);
+  });
+});
+
 describe("failure contracts outside a git repo", () => {
   it("returns empty/zero fallbacks instead of throwing", () => {
+    expect(committedChangesCommand(plainDir)).toBeNull();
     expect(getGitStats(plainDir)).toEqual({
       filesChanged: 0,
       linesAdded: 0,
