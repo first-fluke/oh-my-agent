@@ -63,7 +63,7 @@ description: "Полный справочник всех команд CLI oh-my-
 | `search` | `search`, `search providers`, `search web`, `search fetch`, `search meta`, `search media`, `search archive`, `search trust`, `search code`, `search doctor`, `search api`, `search api fetch`, `search api search`, `search rss`, `search rss fetch`, `search rss google` |
 | `slide` | `slide`, `slide validate`, `slide bundle`, `slide edit`, `slide doctor`, `slide create`, `slide preview`, `slide export`, `slide export pdf`, `slide export png`, `slide export pptx`, `slide import`, `slide import pptx`, `slide asset`, `slide asset fetch-video`, `slide style`, `slide style list`, `slide style preview`, `slide style get` |
 | `scholar` | `scholar`, `scholar search`, `scholar resolve`, `scholar get`, `scholar lint` |
-| `image` | `image`, `image generate`, `image doctor`, `image vendor`, `image vendor list` |
+| `image` | `image`, `image generate`, `image edit`, `image doctor`, `image vendor`, `image vendor list` |
 | `video` | `video`, `video generate`, `video doctor`, `video compose`, `video render`, `video provider`, `video provider list` |
 | `serena` | `serena`, `serena check`, `serena setup`, `serena reap`, `serena daemon`, `serena daemon gc`, `serena reaper`, `serena reaper enable`, `serena reaper disable` |
 | `explain` | `explain`, `explain render`, `explain lint`, `explain patch`, `explain components`, `explain validate` |
@@ -1600,6 +1600,7 @@ oma image <subcommand> ...
 | Подкоманда | Назначение |
 |:-----------|:--------|
 | `generate <prompt...>` | Генерирует изображения через `codex` (ваш тариф ChatGPT), `antigravity` (CLI `agy`, бесплатно при входе в Gemini Code Assist) или `pollinations` (API-ключ, оплата с баланса pollen) |
+| `edit <picture> <change...>` | Меняет одну деталь на картинке через `codex` или `antigravity`; оригинал остаётся как есть |
 | `doctor` | Показывает по каждому провайдеру, готов ли он, что умеет и сколько стоит одно изображение |
 | `vendor list` | Перечисляет зарегистрированных вендоров и поддерживаемые модели |
 
@@ -1623,6 +1624,8 @@ oma image <subcommand> ...
 
 Каждый запуск записывает рядом со сгенерированными изображениями `manifest.json` с вендором, моделью, промптом (или его хешем), размером, качеством и стоимостью.
 
+**Опции `image edit`:** `--vendor auto|codex|antigravity` (`auto` берёт `codex`, затем `antigravity`), `--output-dir`, `--allow-external-output`, `--timeout`, `-y`, `--no-prompt-in-manifest`, `--dry-run` и `--output`, как у `generate`. Результат сохраняется как `<name>-edit.<ext>` без замены файлов; `pollinations` и `--vendor all` отклоняются с кодом выхода 4. Вендор перерисовывает всю картинку и выбирает размер и формат; см. [Изменение картинки](../guide/image-generation.md#editing-a-picture).
+
 **Примеры:**
 
 ```bash
@@ -1645,6 +1648,9 @@ oma image generate "same otter in dramatic lighting" --vendor codex -r ~/Downloa
 # Multiple references (repeatable or comma-separated)
 oma image generate "blend these styles" --vendor antigravity -r a.png -r b.png
 oma image generate "blend these styles" --vendor antigravity -r a.png,b.png
+
+# Изменить одну деталь на картинке; cup.png остаётся, out/cup-edit.png — новый
+oma image edit cup.png "make only the background light gray" --output-dir out
 
 # Per-vendor doctor check
 oma image doctor --output json

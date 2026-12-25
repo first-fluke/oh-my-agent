@@ -72,7 +72,7 @@ export const SKILLS: SkillsRegistry = {
     },
     {
       name: "oma-image",
-      desc: `Generate raster images or reference-guided variations through the OMA image CLI. Use for image assets or explicit vendor comparisons; pixel editing uses an editor.`,
+      desc: `Generate raster images, reference-guided variations, or one described change to a picture through the OMA image CLI. Use for image assets or vendor comparisons; masks, crops, and resizing use an editor.`,
     },
     {
       name: "oma-market",

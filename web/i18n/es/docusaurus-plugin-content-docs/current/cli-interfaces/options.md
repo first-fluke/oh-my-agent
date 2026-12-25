@@ -419,6 +419,8 @@ El formato de salida se controla por subcomando mediante `--output <text|json>`.
 | `--dry-run` | | Imprime el plan y la estimación de coste; no ejecuta nada. | `false` |
 | `--output <format>` | | `text` \| `json`. | `text` |
 
+`image edit <picture> <change...>` acepta `--vendor auto|codex|antigravity`, `--output-dir`, `--allow-external-output`, `--timeout`, `--yes`, `--no-prompt-in-manifest`, `--dry-run` y `--output`; consulta [Editar una imagen](../guide/image-generation.md#editing-a-picture).
+
 `image doctor` y `image vendor list` aceptan `--output <text|json>`. Usa `image vendor list` para descubrir proveedores; la grafía antigua `image list-vendors` falla.
 
 ### video
@@ -628,6 +630,7 @@ Esta tabla se genera a partir de `oma describe`. No la edites a mano: ejecuta `n
 | `hook probe` | — | `--vendor <list>`, `--output <format>` (default: `text`), `--hooks-dir <dir>` | Probe per-vendor L1 hook compatibility and print a matrix |
 | `hook run` | — | `--vendor <v>`, `--event <e>`, `--matcher <m>`, `--raw` | Dispatch a vendor hook event through the centralised oma hook router |
 | `image doctor` | — | `--output <format>` (default: `text`) | Show per vendor whether it is ready, what it can do and what a picture costs |
+| `image edit` | `<picture> <change...>` | `--vendor <name>`, `--output-dir <path>`, `--allow-external-output`, `--timeout <duration>`, `-y, --yes`, `--no-prompt-in-manifest`, `--dry-run`, `--output <format>` (default: `text`) | Change one thing in a picture with codex or antigravity; the original stays as it is |
 | `image generate` | `<prompt...>` | `--vendor <name>`, `--size <size>`, `--quality <level>`, `-n, --count <n>`, `--output-dir <path>`, `--allow-external-output`, `--model <name>`, `--timeout <duration>`, `-r, --reference <path>`, `-y, --yes`, `--no-prompt-in-manifest`, `--dry-run`, `--output <format>` (default: `text`) | Generate images via codex (your ChatGPT plan), antigravity (`agy` CLI, free with Gemini Code Assist sign-in), or pollinations (API key, paid from its pollen balance) |
 | `image vendor list` | — | `--output <format>` (default: `text`) | List registered vendors and supported models |
 | `install` | — | `--target <name>`, `--workflows-dir <path>`, `--preset <name>`, `--web-search <provider>`, `--code-intelligence <provider>`, `--semantic-memory <provider>`, `--honcho-url <url>`, `--honcho-workspace <id>` | Install oh-my-agent skills and configurations |

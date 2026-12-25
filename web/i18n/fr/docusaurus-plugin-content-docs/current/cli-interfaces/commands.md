@@ -63,7 +63,7 @@ Utilisez `--help` de chaque famille ou `oma describe <path>` pour connaître la 
 | `search` | `search`, `search providers`, `search web`, `search fetch`, `search meta`, `search media`, `search archive`, `search trust`, `search code`, `search doctor`, `search api`, `search api fetch`, `search api search`, `search rss`, `search rss fetch`, `search rss google` |
 | `slide` | `slide`, `slide validate`, `slide bundle`, `slide edit`, `slide doctor`, `slide create`, `slide preview`, `slide export`, `slide export pdf`, `slide export png`, `slide export pptx`, `slide import`, `slide import pptx`, `slide asset`, `slide asset fetch-video`, `slide style`, `slide style list`, `slide style preview`, `slide style get` |
 | `scholar` | `scholar`, `scholar search`, `scholar resolve`, `scholar get`, `scholar lint` |
-| `image` | `image`, `image generate`, `image doctor`, `image vendor`, `image vendor list` |
+| `image` | `image`, `image generate`, `image edit`, `image doctor`, `image vendor`, `image vendor list` |
 | `video` | `video`, `video generate`, `video doctor`, `video compose`, `video render`, `video provider`, `video provider list` |
 | `serena` | `serena`, `serena check`, `serena setup`, `serena reap`, `serena daemon`, `serena daemon gc`, `serena reaper`, `serena reaper enable`, `serena reaper disable` |
 | `explain` | `explain`, `explain render`, `explain lint`, `explain patch`, `explain components`, `explain validate` |
@@ -1549,6 +1549,7 @@ oma image <subcommand> ...
 | Sous-commande | Rôle |
 |:-----------|:--------|
 | `generate <prompt...>` | Génère des images via `codex` (votre forfait ChatGPT), `antigravity` (CLI `agy`, gratuit avec une connexion Gemini Code Assist) ou `pollinations` (clé API, payé sur son solde de pollen) |
+| `edit <picture> <change...>` | Modifier un élément d'une image avec `codex` ou `antigravity` ; l'original reste tel quel |
 | `doctor` | Indiquer pour chaque fournisseur s'il est prêt, ce qu'il sait faire et ce que coûte une image |
 | `vendor list` | Liste les fournisseurs enregistrés et les modèles pris en charge |
 
@@ -1572,6 +1573,8 @@ oma image <subcommand> ...
 
 Chaque exécution écrit un `manifest.json` à côté des images générées ; il enregistre le fournisseur, le modèle, le prompt (ou son hash), la taille, la qualité et le coût.
 
+**Options de `image edit` :** `--vendor auto|codex|antigravity` (`auto` prend `codex`, puis `antigravity`), `--output-dir`, `--allow-external-output`, `--timeout`, `-y`, `--no-prompt-in-manifest`, `--dry-run` et `--output`, comme pour `generate`. Le résultat est enregistré sous `<name>-edit.<ext>` sans remplacer de fichier ; `pollinations` et `--vendor all` sont refusés avec le code de sortie 4. Le fournisseur redessine toute l'image et choisit la taille et le format ; voir [Modifier une image](../guide/image-generation.md#editing-a-picture).
+
 **Exemples :**
 
 ```bash
@@ -1594,6 +1597,9 @@ oma image generate "same otter in dramatic lighting" --vendor codex -r ~/Downloa
 # Multiple references (repeatable or comma-separated)
 oma image generate "blend these styles" --vendor antigravity -r a.png -r b.png
 oma image generate "blend these styles" --vendor antigravity -r a.png,b.png
+
+# Modifier un élément d'une image ; cup.png reste, out/cup-edit.png est nouveau
+oma image edit cup.png "make only the background light gray" --output-dir out
 
 # Per-vendor doctor check
 oma image doctor --output json

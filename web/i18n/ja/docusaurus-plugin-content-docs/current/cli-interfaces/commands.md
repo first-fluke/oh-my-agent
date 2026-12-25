@@ -63,7 +63,7 @@ description: oh-my-agent CLIの全コマンドを対象に、構文、オプシ�
 | `search` | `search`, `search providers`, `search web`, `search fetch`, `search meta`, `search media`, `search archive`, `search trust`, `search code`, `search doctor`, `search api`, `search api fetch`, `search api search`, `search rss`, `search rss fetch`, `search rss google` |
 | `slide` | `slide`, `slide validate`, `slide bundle`, `slide edit`, `slide doctor`, `slide create`, `slide preview`, `slide export`, `slide export pdf`, `slide export png`, `slide export pptx`, `slide import`, `slide import pptx`, `slide asset`, `slide asset fetch-video`, `slide style`, `slide style list`, `slide style preview`, `slide style get` |
 | `scholar` | `scholar`, `scholar search`, `scholar resolve`, `scholar get`, `scholar lint` |
-| `image` | `image`, `image generate`, `image doctor`, `image vendor`, `image vendor list` |
+| `image` | `image`, `image generate`, `image edit`, `image doctor`, `image vendor`, `image vendor list` |
 | `video` | `video`, `video generate`, `video doctor`, `video compose`, `video render`, `video provider`, `video provider list` |
 | `serena` | `serena`, `serena check`, `serena setup`, `serena reap`, `serena daemon`, `serena daemon gc`, `serena reaper`, `serena reaper enable`, `serena reaper disable` |
 | `explain` | `explain`, `explain render`, `explain lint`, `explain patch`, `explain components`, `explain validate` |
@@ -1590,6 +1590,7 @@ oma image <subcommand> ...
 | サブコマンド | 用途 |
 |:-----------|:--------|
 | `generate <prompt...>` | `codex`（ChatGPT プラン）、`antigravity`（`agy` CLI、Gemini Code Assist へのサインインで無料）、`pollinations`（API キー、pollen 残高から支払い）で画像を生成します。 |
+| `edit <picture> <change...>` | `codex` か `antigravity` で画像の一か所を変更します。元の画像はそのままです |
 | `doctor` | ベンダーごとに、利用できるか、何ができるか、画像1枚の料金を表示します。 |
 | `vendor list` | 登録済みベンダーと対応モデルを一覧表示します。 |
 
@@ -1613,6 +1614,8 @@ oma image <subcommand> ...
 
 各実行は生成画像の隣に `manifest.json` を書き、ベンダー、モデル、プロンプト（またはハッシュ）、サイズ、品質、コストを記録します。
 
+**`image edit` のオプション:** `--vendor auto|codex|antigravity`（`auto` は `codex`、次に `antigravity`）、`--output-dir`、`--allow-external-output`、`--timeout`、`-y`、`--no-prompt-in-manifest`、`--dry-run`、`--output`（`generate` と同じ）。結果はファイルを置き換えずに `<name>-edit.<ext>` として保存されます。`pollinations` と `--vendor all` は終了コード 4 で拒否されます。ベンダーは画像全体を描き直し、サイズと形式を決めます。[画像を編集する](../guide/image-generation.md#editing-a-picture)を参照してください。
+
 **例:**
 
 ```bash
@@ -1635,6 +1638,9 @@ oma image generate "same otter in dramatic lighting" --vendor codex -r ~/Downloa
 # Multiple references (repeatable or comma-separated)
 oma image generate "blend these styles" --vendor antigravity -r a.png -r b.png
 oma image generate "blend these styles" --vendor antigravity -r a.png,b.png
+
+# 画像の一か所を変更。cup.png はそのまま、out/cup-edit.png が新しくできる
+oma image edit cup.png "make only the background light gray" --output-dir out
 
 # Per-vendor doctor check
 oma image doctor --output json

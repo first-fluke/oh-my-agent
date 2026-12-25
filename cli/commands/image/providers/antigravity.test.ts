@@ -427,3 +427,61 @@ describe("AntigravityProvider.generate", () => {
     expect(agyArgs[pIndex + 1]).toContain("a red apple");
   });
 });
+
+describe("AntigravityProvider.edit", () => {
+  let tmp: string;
+
+  beforeEach(() => {
+    tmp = mkdtempSync(path.join(os.tmpdir(), "oma-agy-edit-"));
+  });
+
+  afterEach(() => {
+    rmSync(tmp, { recursive: true, force: true });
+    vi.restoreAllMocks();
+  });
+
+  function input() {
+    return {
+      picture: {
+        path: path.join(tmp, "source.png"),
+        mime: "image/png" as const,
+      },
+      instruction: "make the cup blue",
+      workDir: tmp,
+      signal: new AbortController().signal,
+    };
+  }
+
+  it("passes the picture to the image tool and takes what agy saves", async () => {
+    let argv: readonly string[] = [];
+    vi.mocked(runCapture).mockImplementation(async (_bin, args) => {
+      argv = args;
+      const fs = await import("node:fs/promises");
+      await fs.writeFile(
+        path.join(tmp, "edited.img"),
+        Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10]),
+      );
+      return { code: 0, stdout: "SAVED", stderr: "" };
+    });
+
+    const result = await new AntigravityProvider().edit(input());
+
+    expect(result).toMatchObject({ mime: "image/jpeg", vendor: "antigravity" });
+    expect(argv).toContain("--dangerously-skip-permissions");
+    expect(argv[argv.indexOf("--add-dir") + 1]).toBe(tmp);
+    expect(argv.at(-1)).toContain("ImagePaths");
+    expect(argv.at(-1)).toContain(input().picture.path);
+    expect(argv.at(-1)).toContain("The change: make the cup blue");
+  });
+
+  it("fails when agy saves no picture", async () => {
+    vi.mocked(runCapture).mockResolvedValue({
+      code: 0,
+      stdout: "done",
+      stderr: "",
+    });
+    await expect(new AntigravityProvider().edit(input())).rejects.toMatchObject(
+      { kind: "other" },
+    );
+  });
+});

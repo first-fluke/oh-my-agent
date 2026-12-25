@@ -1,6 +1,7 @@
 import type { Command } from "commander";
 import color from "picocolors";
 import { runDoctor } from "./doctor.js";
+import { runEdit } from "./edit.js";
 import { runGenerate } from "./generate.js";
 import { runListVendors } from "./list-vendors.js";
 
@@ -68,6 +69,44 @@ export function registerImageCommand(program: Command): void {
             opts,
           });
           process.exitCode = exitCode;
+        } catch (err) {
+          console.error(color.red((err as Error).message));
+          process.exitCode = 1;
+        }
+      },
+    );
+
+  image
+    .command("edit <picture> <change...>")
+    .description(
+      "Change one thing in a picture with codex or antigravity; the original stays as it is",
+    )
+    .option(
+      "--vendor <name>",
+      "Vendor: auto (the first that is ready) | codex | antigravity. Default: image.default_vendor, or auto",
+    )
+    .option("--out <dir>", "Output directory")
+    .option("--allow-external-out", "Allow --output-dir paths outside $PWD")
+    .option("--timeout <seconds>", "Timeout")
+    .option("-y, --yes", "Skip cost confirmation")
+    .option(
+      "--no-prompt-in-manifest",
+      "Store SHA256 of the instruction instead of raw text",
+    )
+    .option("--dry-run", "Print plan and cost estimate; do not execute")
+    .option("--format <format>", "CLI output format: text | json", "text")
+    .action(
+      async (
+        picture: string,
+        changeWords: string[],
+        opts: Record<string, unknown>,
+      ): Promise<void> => {
+        try {
+          process.exitCode = await runEdit({
+            picture,
+            instruction: changeWords.join(" "),
+            opts,
+          });
         } catch (err) {
           console.error(color.red((err as Error).message));
           process.exitCode = 1;

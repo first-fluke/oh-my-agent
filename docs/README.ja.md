@@ -416,7 +416,7 @@ Serena は LSP ベースのコードナビゲーションと診断を提供し�
 | **oma-explanation** | diff、PR、ブランチ、トピックを自己完結型のHTML解説にまとめる（コード変更にはクイズ付き） |
 | **oma-frontend** | React/Next.jsまたはAngularでUIを構築する |
 | **oma-hwp** | HWP、HWPX、HWPML、Word、Excel、PowerPointファイルをMarkdownとして読み込む |
-| **oma-image** | 画像や参照画像ベースのバリエーションを生成し、AIベンダーを並べて比較することもできる |
+| **oma-image** | 画像や参照画像ベースのバリエーションを生成し、画像の一か所を変更し、AIベンダーを並べて比較することもできる |
 | **oma-market** | コミュニティのシグナルから市場を調査し、SWOT・5F・PESTELで整理する |
 | **oma-mobile** | Flutter、React Native、ネイティブSwiftでモバイルアプリを構築する |
 | **oma-observability** | メトリクス、ログ、トレース、SLO、インシデント調査にまたがるオブザーバビリティ作業をルーティングする |

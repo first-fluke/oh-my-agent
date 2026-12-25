@@ -421,7 +421,7 @@ Serena는 LSP 기반 코드 탐색과 진단을 제공하며, 지원되는 경�
 | **oma-explanation** | diff, PR, 브랜치 또는 주제를 self-contained HTML 설명서로 만들고, 코드 변경에는 퀴즈를 추가 |
 | **oma-frontend** | React/Next.js 또는 Angular로 UI 구축 |
 | **oma-hwp** | HWP, HWPX, HWPML, Word, Excel, PowerPoint 파일을 Markdown으로 읽기 |
-| **oma-image** | 이미지와 레퍼런스 기반 변형을 생성하고, AI 공급업체별 결과를 나란히 비교 |
+| **oma-image** | 이미지와 레퍼런스 기반 변형을 생성하고, 그림의 한 부분을 고치며, AI 공급업체별 결과를 나란히 비교 |
 | **oma-market** | 커뮤니티 시그널로 시장을 조사하고 SWOT, 5F, PESTEL로 정리 |
 | **oma-mobile** | Flutter, React Native, 네이티브 Swift로 모바일 앱 구축 |
 | **oma-observability** | 메트릭, 로그, 트레이스, SLO, 인시던트 포렌식을 아우르는 관측성 작업을 라우팅 |

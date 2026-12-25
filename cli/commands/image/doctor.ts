@@ -48,6 +48,7 @@ function describeVendor(
     models.length > 0
       ? `model: --model, default ${config.vendors[provider.name]?.model}`
       : "model: the service picks it",
+    provider.edit ? "edits pictures" : "cannot edit pictures",
   ].join("; ");
   const prices = cost.usdPerModel
     ? Object.entries(cost.usdPerModel)
@@ -73,7 +74,10 @@ export async function runDoctor({
         vendors: entries.map((e) => ({
           name: e.provider.name,
           health: e.health,
-          capabilities: e.provider.capabilities,
+          capabilities: {
+            ...e.provider.capabilities,
+            edit: Boolean(e.provider.edit),
+          },
           cost: vendorCost(config, e.provider),
         })),
         limits: { size: SIZE_RULE, reference: REFERENCE_RULE },

@@ -6,6 +6,7 @@
 /oma-image a red apple on white background
 /oma-image --vendor all --size 1536x1024 jeju coastline at sunset
 /oma-image -n 3 --quality high --output-dir ./hero "minimalist dashboard hero illustration"
+/oma-image change the word Juice to Tea in ./menu.png
 ```
 
 ```
@@ -17,11 +18,23 @@ oma image generate "<prompt>" [--vendor auto|codex|pollinations|antigravity|all]
                              [-r <path>]... \
                              [--timeout 180] [-y] [--no-prompt-in-manifest] \
                              [--dry-run] [--output text|json]
+oma image edit <picture> "<what to change>" [--vendor auto|codex|antigravity] \
+                             [--output-dir <dir>] [--allow-external-output] \
+                             [--timeout 180] [-y] [--no-prompt-in-manifest] \
+                             [--dry-run] [--output text|json]
 oma image doctor
 oma image vendor list
 ```
 
 `--model <name>` picks a model of a vendor for which `oma image doctor` lists models; the others pick their own and ignore it.
+
+## Changing a picture (`oma image edit`)
+
+```
+oma image edit banner.png "change 40% to 60%"
+```
+
+The result is saved as `<name>-edit.<ext>` (then `-edit-2`, ...) with `manifest.json` next to it; the original and files already there stay as they are. With `--output json`, `source` and `result` give the sizes and `differences` says what differs besides the change. A vendor that cannot edit is refused with exit code 4 before anything runs. What holds after an edit: "What an edit does" in `SKILL.md`.
 
 ## Reference-guided regeneration (`-r`, `--reference`)
 
@@ -49,7 +62,7 @@ When ALL of the following are true, the calling agent MUST pass the attached ima
 2. A host-surfaced attached image is visible to the agent (e.g. a Claude Code system message with `[Image: source: <path>]`, or an Antigravity workspace upload path, or an explicit filesystem path in the user's message).
 3. The selected vendor takes reference images (`auto` takes one that does).
 
-**Required action**: invoke `oma image generate --reference <absolute-path> "<prompt>"`, with `--vendor` only if the user named one. Do NOT:
+**Required action**: invoke `oma image generate --reference <absolute-path> "<prompt>"`, with `--vendor` only if the user named one. When the user wants the attached picture itself changed, pass its path to `oma image edit` instead. Do NOT:
 
 - Fall back to prose description ("I'll describe the otter's appearance...").
 - Ask the user to re-type or re-attach the path.
@@ -59,7 +72,7 @@ When ALL of the following are true, the calling agent MUST pass the attached ima
 
 **If the reference path is from Claude Code's `image-cache`**: note to the user that the path is session-scoped and suggest copying the file to a durable location if they want to reuse it later. Still proceed with the generation.
 
-**Unsupported edit requests**: Do not route requests such as "remove this object", "change only the background", "paint inside this mask", "keep every pixel except", "crop", "resize", or "convert this file" through `--reference`. They need pixel/mask editing or deterministic image processing, neither of which this CLI provides. Say whether the request can instead be phrased as a reference-guided regeneration; otherwise route to an appropriate image editor or processing tool.
+**Unsupported edit requests**: "paint inside this mask", "keep every pixel except", "crop", "resize", and "convert this file" need an image editor or library; neither `edit` nor `--reference` does them.
 
 ## Shared Infrastructure (from other skills)
 
@@ -71,6 +84,9 @@ Filenames follow `<vendor>[-<model>]-<shortid>[-<n>].<ext>` — the model segmen
 
 ```
 .agents/results/images/
+├── 20260424-143010-6rh75w/                    # oma image edit banner.png "..."
+│   ├── banner-edit.png
+│   └── manifest.json
 ├── 20260424-143052-ab12cd/                    # single-vendor run
 │   ├── pollinations-flux-ab12cd.jpg
 │   │   (or codex-ab12cd.png, antigravity-ab12cd.jpg)

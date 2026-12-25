@@ -8,6 +8,7 @@ import type { ImageConfig } from "../config.js";
 import { imagePrice } from "../cost.js";
 import { buildOutputFilename, shortId } from "../naming.js";
 import type {
+  EditInput,
   GenerateInput,
   GenerateResult,
   HealthResult,
@@ -15,6 +16,7 @@ import type {
   VendorError,
   VendorProvider,
 } from "../types.js";
+import { editBrief } from "./edit-brief.js";
 
 // Codex saves image_gen output under $CODEX_HOME/generated_images/<thread id>/.
 // Launchers such as Orca point CODEX_HOME at a per-account home, so ~/.codex
@@ -87,44 +89,12 @@ export class CodexProvider implements VendorProvider {
   }
 
   async generate(input: GenerateInput): Promise<GenerateResult[]> {
-    const generatedDir = codexGeneratedImagesDir();
-    const existingBefore = await listGenerated(generatedDir);
-    const instruction = buildInstruction(input);
-
-    const start = Date.now();
-    const res = await runCapture(
-      "codex",
-      buildCodexExecArgs(input, instruction),
+    const { pictures, durationMs } = await this.runImageTool(
+      buildCodexExecArgs(input, buildInstruction(input)),
       input.signal,
-      (input.timeoutSec ?? 180) * 1000,
+      input.timeoutSec,
     );
-    const durationMs = Date.now() - start;
-
-    if (res.code !== 0) throw classifyCodexError(res);
-
-    // Each run saves into a folder named after its thread, so concurrent runs
-    // never claim each other's images. The folder-wide diff covers a Codex
-    // that does not report its thread id.
-    const output = parseCodexExecOutput(res.stdout);
-    const searchedDir = output.threadId
-      ? path.join(generatedDir, output.threadId)
-      : generatedDir;
-    const newFiles = output.threadId
-      ? await listImages(searchedDir)
-      : (await listGenerated(generatedDir)).filter(
-          (f) => !existingBefore.includes(f),
-        );
-    if (newFiles.length === 0) {
-      const reply = output.reply ?? res.stdout;
-      const err: VendorError = {
-        kind: "other",
-        cause: new Error(
-          `No image produced in ${searchedDir}. Codex reply: ${reply.slice(0, 400)}`,
-        ),
-      };
-      throw err;
-    }
-    const files = newFiles.slice(0, input.n);
+    const files = pictures.slice(0, input.n);
     const results: GenerateResult[] = [];
     const runShortid = input.runShortid ?? shortId();
     for (let i = 0; i < files.length; i += 1) {
@@ -139,26 +109,113 @@ export class CodexProvider implements VendorProvider {
       });
       const dst = path.join(input.outDir, dstName);
       await copyFile(src, dst);
-      results.push({
-        vendor: this.name,
-        model: "codex-internal",
-        strategy: "codex-exec-oauth",
-        strategyAttempts: [
-          {
-            strategy: "codex-exec-oauth",
-            status: "ok",
-            duration_ms: Math.round(durationMs / files.length),
-          },
-        ],
-        filePath: dst,
-        mime: "image/png",
-        durationMs,
-        costUsd:
-          this.config && imagePrice(this.config, this.name, "", input.quality),
-      });
+      results.push(this.result(dst, durationMs, files.length, input.quality));
     }
     return results;
   }
+
+  async edit(input: EditInput): Promise<GenerateResult> {
+    const instruction = buildEditInstruction(
+      input.picture.path,
+      input.instruction,
+    );
+    const { pictures, durationMs } = await this.runImageTool(
+      buildCodexExecArgs({ referenceImages: [input.picture] }, instruction),
+      input.signal,
+      input.timeoutSec,
+      // Not the user's project, whose instructions Codex would take up.
+      input.workDir,
+    );
+    // Codex may call its tool more than once; the last picture is the answer.
+    const dated = await Promise.all(
+      pictures.map(async (file) => ({
+        file,
+        at: (await stat(file)).mtimeMs,
+      })),
+    );
+    const last = dated.sort((a, b) => b.at - a.at)[0]?.file as string;
+    const filePath = path.join(input.workDir, `edited${path.extname(last)}`);
+    await copyFile(last, filePath);
+    return this.result(filePath, durationMs, 1, "auto");
+  }
+
+  /** Runs Codex once and returns the pictures that its image tool saved. */
+  private async runImageTool(
+    args: string[],
+    signal: AbortSignal,
+    timeoutSec = 180,
+    cwd?: string,
+  ): Promise<{ pictures: string[]; durationMs: number }> {
+    const generatedDir = codexGeneratedImagesDir();
+    const existingBefore = await listGenerated(generatedDir);
+
+    const start = Date.now();
+    const res = await runCapture("codex", args, signal, timeoutSec * 1000, {
+      cwd,
+    });
+    const durationMs = Date.now() - start;
+
+    if (res.code !== 0) throw classifyCodexError(res);
+
+    // Each run saves into a folder named after its thread, so concurrent runs
+    // never claim each other's images. The folder-wide diff covers a Codex
+    // that does not report its thread id.
+    const output = parseCodexExecOutput(res.stdout);
+    const searchedDir = output.threadId
+      ? path.join(generatedDir, output.threadId)
+      : generatedDir;
+    const pictures = output.threadId
+      ? await listImages(searchedDir)
+      : (await listGenerated(generatedDir)).filter(
+          (f) => !existingBefore.includes(f),
+        );
+    if (pictures.length === 0) {
+      const reply = output.reply ?? res.stdout;
+      const err: VendorError = {
+        kind: "other",
+        cause: new Error(
+          `No image produced in ${searchedDir}. Codex reply: ${reply.slice(0, 400)}`,
+        ),
+      };
+      throw err;
+    }
+    return { pictures, durationMs };
+  }
+
+  private result(
+    filePath: string,
+    durationMs: number,
+    count: number,
+    quality: string,
+  ): GenerateResult {
+    return {
+      vendor: this.name,
+      model: "codex-internal",
+      strategy: "codex-exec-oauth",
+      strategyAttempts: [
+        {
+          strategy: "codex-exec-oauth",
+          status: "ok",
+          duration_ms: Math.round(durationMs / count),
+        },
+      ],
+      filePath,
+      mime: "image/png",
+      durationMs,
+      costUsd: this.config && imagePrice(this.config, this.name, "", quality),
+    };
+  }
+}
+
+export function buildEditInstruction(
+  picture: string,
+  instruction: string,
+): string {
+  return [
+    `Edit the attached picture with the image_gen tool. Call the tool once and pass the picture through referenced_image_paths: ${picture}`,
+    ...editBrief(instruction),
+    "Do not create, modify, or save any files in the working directory. Only call the image_gen tool and return.",
+  ].join("\n");
 }
 
 // Assemble the full `codex exec` argv. `--json` makes Codex print its thread
@@ -168,7 +225,7 @@ export class CodexProvider implements VendorProvider {
 // emit `--` before the instruction so the prompt is delimited
 // unambiguously, even when no references are attached.
 export function buildCodexExecArgs(
-  input: GenerateInput,
+  input: Pick<GenerateInput, "referenceImages">,
   instruction: string,
 ): string[] {
   const imageArgs = (input.referenceImages ?? []).flatMap((r) => [

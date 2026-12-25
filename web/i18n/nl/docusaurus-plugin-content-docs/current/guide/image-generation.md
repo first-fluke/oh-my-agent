@@ -1,12 +1,12 @@
 ---
 title: "Gids: Afbeeldingen genereren"
 sidebar_label: Afbeeldingen genereren
-description: Complete gids voor het genereren van afbeeldingen met oh-my-agent, met multi-vendor-dispatch via Codex, Pollinations en Antigravity via Gemini Code Assist, plus referentiebeelden, kostenbeveiliging, uitvoerindeling, probleemoplossing en gedeelde aanroeppatronen.
+description: Complete gids voor het genereren van afbeeldingen met oh-my-agent, met multi-vendor-dispatch via Codex, Pollinations en Antigravity via Gemini Code Assist, plus referentiebeelden, afbeeldingen aanpassen, kostenbeveiliging, uitvoerindeling, probleemoplossing en gedeelde aanroeppatronen.
 ---
 
 # Afbeeldingen genereren
 
-`oma-image` is de multi-vendor afbeeldingsrouter voor oh-my-agent. De skill genereert afbeeldingen vanuit prompts in natuurlijke taal, stuurt de opdracht naar de vendor-CLI waarvoor je geauthenticeerd bent en schrijft naast de uitvoer een manifest met de invoer en providerkeuzes die nodig zijn om een run te auditen of te herhalen. Live provideruitvoer kan nog steeds variëren.
+`oma-image` is de multi-vendor afbeeldingsrouter voor oh-my-agent. De skill genereert afbeeldingen vanuit prompts in natuurlijke taal, verandert één ding in een bestaande afbeelding, stuurt de opdracht naar de vendor-CLI waarvoor je geauthenticeerd bent en schrijft naast de uitvoer een manifest met de invoer en providerkeuzes die nodig zijn om een run te auditen of te herhalen. Live provideruitvoer kan nog steeds variëren.
 
 De skill activeert bij zinnen zoals "generate an image", "create an image", "make a picture", "draw me …" of "image of …", bij een vendornaam (`gpt-image`, `nano-banana`, `pollinations`), of wanneer een andere skill een afbeelding als bijeffect nodig heeft (hero-afbeelding, thumbnail, productfoto).
 
@@ -18,12 +18,13 @@ De skill activeert bij zinnen zoals "generate an image", "create an image", "mak
 
 - Afbeeldingen, illustraties, productfoto's, concept art en hero-/landingvisuals genereren
 - Dezelfde prompt naast elkaar met meerdere modellen vergelijken (`--vendor all`)
+- Eén ding in een bestaande afbeelding veranderen ([`oma image edit`](#editing-a-picture))
 - Assets produceren vanuit elke runtime die oma-skills laadt (Claude Code, Codex CLI, Antigravity, Cursor en andere)
 - Een andere skill (design, marketing, docs) de imagepipeline als gedeelde infrastructuur laten aanroepen
 
 ## Wanneer NIET gebruiken
 
-- Een bestaande afbeelding bewerken of retoucheren (buiten scope; gebruik een dedicated tool)
+- Maskers, bijsnijden, compositing of een wijziging waarbij alle andere pixels gelijk moeten blijven (gebruik een beeldbewerker)
 - Video's of audio genereren (buiten scope)
 - Inline SVG/vectorcompositie vanuit gestructureerde data (gebruik een templatingskill)
 - Eenvoudig formaat wijzigen of converteren (gebruik een imagelibrary, geen generatiepipeline)
@@ -116,14 +117,15 @@ Je hoeft CLI-vlaggen niet te onthouden. Beschrijf het in gewone taal; de skill v
 | "hoge kwaliteit" / "kladversie" | `--quality high` / `--quality low` |
 | "drie varianten" / "geef me 3" | `-n 3` |
 | "opslaan naar ./hero" / "uitvoer naar docs/assets" | `--output-dir <dir>` |
-| Bijgevoegde afbeelding + "maak het nachtelijk" | `-r <attached path>` |
+| Bijgevoegde afbeelding + "dezelfde otter bij nacht" | `-r <attached path>` |
+| Bijgevoegde afbeelding + "verander het bord in OPEN" | `oma image edit <attached path>` |
 | "schat alleen de kosten" / "dry run" | `--dry-run` |
 
 Voorbeelden:
 
 > "Genereer een minimalistische zonsopgang boven bergen voor de hero van de landingspagina, liggend formaat, hoge kwaliteit."
 > "Vergelijk een productfoto van een keramische mok bij alle vendors, met drie varianten per vendor."
-> "Gebruik codex om deze otterfoto dramatischer en nachtelijk te maken." (met een bijgevoegde referentie)
+> "Gebruik codex om een dramatische nachtscène te maken met de otter van deze foto." (met een bijgevoegde referentie)
 
 De agent [werkt de briefing uit](#clarification-protocol), vult ontbrekende onderdelen aan met standaardwaarden en roept `oma image generate` aan met de afgeleide vlaggen. Gebruik het slashcommando wanneer je expliciete controle over de exacte flagwaarden wilt.
 
@@ -159,6 +161,12 @@ oma image generate "<prompt>"
   [--quality low|medium|high|auto]
   [--output-dir <dir>] [--allow-external-output]
   [-r <path>]...
+  [--timeout <duration>] [-y] [--no-prompt-in-manifest]
+  [--dry-run] [--output text|json]
+
+oma image edit <picture> "<what to change>"
+  [--vendor auto|codex|antigravity]
+  [--output-dir <dir>] [--allow-external-output]
   [--timeout <duration>] [-y] [--no-prompt-in-manifest]
   [--dry-run] [--output text|json]
 
@@ -208,7 +216,24 @@ oma image generate -r a.png,b.png "blend these styles" --vendor antigravity
 - **Antigravity:** uploadmap van de workspace (de IDE toont het exacte pad).
 - **Codex CLI als host:** moet expliciet worden doorgegeven; bijlagen uit het gesprek worden niet doorgestuurd.
 
-Wanneer de gebruiker een afbeelding bijvoegt en vraagt om die als basis voor generatie of bewerking te gebruiken, **moet** de aanroepende agent deze doorgeven met `--reference <path>` in plaats van de afbeelding in proza te beschrijven. Als de lokale CLI `--reference` nog niet ondersteunt, voer je `oma update` uit en probeer je opnieuw.
+Wanneer de gebruiker een afbeelding bijvoegt en op basis daarvan om een nieuwe vraagt, **moet** de aanroepende agent deze doorgeven met `--reference <path>` in plaats van de afbeelding in proza te beschrijven; moet de afbeelding zelf veranderen, dan geeft de agent het pad aan `oma image edit`. Als de lokale CLI `--reference` nog niet ondersteunt, voer je `oma update` uit en probeer je opnieuw.
+
+---
+
+## Een afbeelding aanpassen {#editing-a-picture}
+
+`oma image edit` verandert één ding in een afbeelding die je hebt. `codex` en `antigravity` kunnen dat; `pollinations` kan het niet en wordt met exitcode 4 geweigerd voordat er iets draait.
+
+```bash
+oma image edit cup.png "make only the background light gray, keep the cup" --output-dir out
+oma image edit banner.png "change 40% to 60%" --vendor antigravity
+```
+
+Het resultaat wordt opgeslagen als `<name>-edit.<ext>` (daarna `-edit-2`, enzovoort) met `manifest.json` ernaast. Het origineel en de bestanden die er al stonden, blijven zoals ze zijn. Het commando toont grootte en formaat van het resultaat en het origineel, en wat er naast jouw wijziging verschilt; met `--output json` zijn dat de velden `source`, `result` en `differences`.
+
+De vendor tekent de hele afbeelding opnieuw op basis van de jouwe. In proeven met getekende posters en een stilleven bleven indeling, voorwerpen en tekst behouden, terwijl kleuren en fijne korrel iets verschoven. Grootte en formaat kiest de vendor: Codex gaf PNG-bestanden van ongeveer 1,6 megapixel terug en Antigravity JPEG-bestanden van ongeveer 1 megapixel, dus een grote foto komt kleiner terug. Gezichten en meerdere wijzigingen tegelijk zijn niet geprobeerd. Vergelijk de twee afbeeldingen voordat je het resultaat gebruikt.
+
+`--vendor auto` neemt `codex`, daarna `antigravity`. `--vendor all` wordt geweigerd, omdat één vendor een wijziging maakt; is `all` je standaardvendor, dan werkt `edit` zoals `auto`. De overige opties zijn die van `generate`.
 
 ---
 

@@ -1,12 +1,12 @@
 ---
 title: "Guia: Geração de imagens"
 sidebar_label: Geração de imagens
-description: "Guia completo da geração de imagens do oh-my-agent, com dispatch multi-vendor via Codex, Pollinations e Antigravity por meio do Gemini Code Assist, imagens de referência, controles de custo, layout de saída, solução de problemas e padrões compartilhados de invocação."
+description: "Guia completo da geração de imagens do oh-my-agent, com dispatch multi-vendor via Codex, Pollinations e Antigravity por meio do Gemini Code Assist, imagens de referência, edição de imagens, controles de custo, layout de saída, solução de problemas e padrões compartilhados de invocação."
 ---
 
 # Geração de imagens
 
-`oma-image` é o roteador multi-vendor de imagens do oh-my-agent. Ele gera imagens a partir de prompts em linguagem natural, encaminha a solicitação para a CLI do vendor em que você está autenticado e grava um manifesto ao lado da saída com as entradas e decisões do provider necessárias para auditar ou repetir uma execução. A saída ao vivo do provider ainda pode variar.
+`oma-image` é o roteador multi-vendor de imagens do oh-my-agent. Ele gera imagens a partir de prompts em linguagem natural, muda uma coisa em uma imagem que você já tem, encaminha a solicitação para a CLI do vendor em que você está autenticado e grava um manifesto ao lado da saída com as entradas e decisões do provider necessárias para auditar ou repetir uma execução. A saída ao vivo do provider ainda pode variar.
 
 A skill é ativada por frases como "generate an image", "create an image", "make a picture", "draw me …" ou "image of …", pelo nome de um vendor (`gpt-image`, `nano-banana`, `pollinations`) ou quando outra skill precisa de uma imagem como efeito colateral (hero shot, thumbnail, foto de produto).
 
@@ -18,12 +18,13 @@ A skill é ativada por frases como "generate an image", "create an image", "make
 
 - Gerar imagens, ilustrações, fotos de produto, concept art e visuais para hero ou landing page
 - Comparar o mesmo prompt entre vários modelos lado a lado (`--vendor all`)
+- Mudar uma coisa em uma imagem existente ([`oma image edit`](#editing-a-picture))
 - Produzir assets a partir de qualquer runtime que carregue skills do oma (Claude Code, Codex CLI, Antigravity, Cursor e outros)
 - Permitir que outra skill (design, marketing ou docs) chame o pipeline de imagens como infraestrutura compartilhada
 
 ## Quando NÃO usar
 
-- Editar ou retocar uma imagem existente (fora do escopo; use uma ferramenta dedicada)
+- Máscaras, recorte, composição ou uma mudança que precise deixar todos os outros pixels como estão (use um editor de imagens)
 - Gerar vídeos ou áudio (fora do escopo)
 - Fazer composição SVG inline ou vetorial a partir de dados estruturados (use uma skill de templating)
 - Apenas redimensionar ou converter formato (use uma biblioteca de imagens, não um pipeline de geração)
@@ -116,14 +117,15 @@ Você não precisa memorizar flags da CLI. Descreva o que deseja em linguagem si
 | "high quality" / "draft" | `--quality high` / `--quality low` |
 | "three variations" / "give me 3" | `-n 3` |
 | "save to ./hero" / "output to docs/assets" | `--output-dir <dir>` |
-| Imagem anexada + "make it nighttime" | `-r <attached path>` |
+| Imagem anexada + "a mesma lontra à noite" | `-r <attached path>` |
+| Imagem anexada + "mude a placa para OPEN" | `oma image edit <attached path>` |
 | "just estimate the cost" / "dry run" | `--dry-run` |
 
 Exemplos:
 
 > "Gere um nascer do sol minimalista sobre montanhas para o hero da landing page, em paisagem e alta qualidade."
 > "Compare uma foto de produto de uma caneca de cerâmica entre todos os vendors, com três variações de cada."
-> "Use codex para deixar esta foto de lontra dramática e noturna." (com uma referência anexada)
+> "Use codex para criar uma cena noturna dramática com a lontra desta foto." (com uma referência anexada)
 
 O agente [interpreta o briefing](#clarification-protocol), preenche as lacunas com valores padrão e chama `oma image generate` com as flags inferidas. Use o slash command quando quiser controlar explicitamente os valores exatos das flags.
 
@@ -159,6 +161,12 @@ oma image generate "<prompt>"
   [--quality low|medium|high|auto]
   [--output-dir <dir>] [--allow-external-output]
   [-r <path>]...
+  [--timeout <duration>] [-y] [--no-prompt-in-manifest]
+  [--dry-run] [--output text|json]
+
+oma image edit <picture> "<what to change>"
+  [--vendor auto|codex|antigravity]
+  [--output-dir <dir>] [--allow-external-output]
   [--timeout <duration>] [-y] [--no-prompt-in-manifest]
   [--dry-run] [--output text|json]
 
@@ -208,7 +216,24 @@ oma image generate -r a.png,b.png "blend these styles" --vendor antigravity
 - **Antigravity:** diretório de upload do workspace (a IDE mostra o caminho exato)
 - **Codex CLI como host:** é preciso passar o caminho explicitamente; anexos da conversa não são encaminhados
 
-Quando o usuário anexa uma imagem e pede para gerar ou editar uma imagem com base nela, o agente que faz a chamada **deve** encaminhá-la usando `--reference <path>`, em vez de descrevê-la em prosa. Se a CLI local for antiga demais para oferecer suporte a `--reference`, execute `oma update` e tente novamente.
+Quando o usuário anexa uma imagem e pede uma nova com base nela, o agente que faz a chamada **deve** encaminhá-la usando `--reference <path>`, em vez de descrevê-la em prosa; quando a própria imagem deve mudar, ele passa o caminho para `oma image edit`. Se a CLI local for antiga demais para oferecer suporte a `--reference`, execute `oma update` e tente novamente.
+
+---
+
+## Editar uma imagem {#editing-a-picture}
+
+`oma image edit` muda uma coisa em uma imagem que você tem. `codex` e `antigravity` conseguem; `pollinations` não consegue e é recusado com o código de saída 4 antes que qualquer coisa seja executada.
+
+```bash
+oma image edit cup.png "make only the background light gray, keep the cup" --output-dir out
+oma image edit banner.png "change 40% to 60%" --vendor antigravity
+```
+
+O resultado é salvo como `<name>-edit.<ext>` (depois `-edit-2`, e assim por diante) com `manifest.json` ao lado. O original e os arquivos que já existiam ficam como estão. O comando mostra o tamanho e o formato do resultado e do original, e o que difere além da sua mudança; com `--output json`, são os campos `source`, `result` e `differences`.
+
+O vendor redesenha a imagem inteira a partir da sua. Em testes com cartazes desenhados e uma natureza-morta, o layout, os objetos e o texto foram mantidos, enquanto as cores e a granulação fina mudaram um pouco. O tamanho e o formato são escolhidos pelo vendor: o Codex devolveu arquivos PNG de cerca de 1,6 megapixel e o Antigravity arquivos JPEG de cerca de 1 megapixel, então uma foto grande volta menor. Rostos e várias mudanças de uma vez não foram testados. Compare as duas imagens antes de usar o resultado.
+
+`--vendor auto` usa `codex` e depois `antigravity`. `--vendor all` é recusado, porque uma edição é feita por um só vendor; se o seu vendor padrão é `all`, `edit` funciona como `auto`. As demais opções são as de `generate`.
 
 ---
 

@@ -200,7 +200,7 @@ oma-image
 ├── skills
 │   └── none delegated in the current scope
 ├── CLI
-│   ├── oma image generate / doctor / vendor list
+│   ├── oma image generate / edit / doctor / vendor list
 │   └── codex exec / agy: conditional provider subprocesses
 ├── MCP
 │   └── none declared

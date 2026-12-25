@@ -1,11 +1,6 @@
 import color from "picocolors";
 import { loadConfig } from "./config.js";
-import {
-  costGateDecision,
-  estimateCost,
-  formatCost,
-  promptConfirm,
-} from "./cost.js";
+import { estimateCost } from "./cost.js";
 import { startHeartbeat } from "./heartbeat.js";
 import { writeManifest } from "./manifest.js";
 import { getMessages } from "./messages.js";
@@ -16,13 +11,20 @@ import {
   validateReferenceImages,
 } from "./reference-guard.js";
 import { defaultRegistry } from "./registry.js";
-import { validateSize } from "./size-guard.js";
 import {
-  exitForError,
-  type GenerateInput,
-  type ManifestRun,
-  type VendorError,
-  type VendorProvider,
+  aggregateExitCode,
+  checkHealth,
+  confirmCost,
+  onInterrupt,
+  printAuthFailure,
+  runVendor,
+} from "./run.js";
+import { validateSize } from "./size-guard.js";
+import type {
+  GenerateInput,
+  ManifestRun,
+  VendorError,
+  VendorProvider,
 } from "./types.js";
 
 export interface RunGenerateOptions {
@@ -119,16 +121,7 @@ export async function runGenerate({
     return 4;
   }
 
-  const healthResults = await Promise.all(
-    requested.map(async (p) => ({
-      provider: p,
-      health: await p.health().catch((err) => ({
-        ok: false as const,
-        reason: "other" as const,
-        hint: (err as Error).message,
-      })),
-    })),
-  );
+  const healthResults = await checkHealth(requested);
 
   const healthy = healthResults.filter((r) => r.health.ok);
   const unhealthy = healthResults.filter((r) => !r.health.ok);
@@ -225,32 +218,9 @@ export async function runGenerate({
     return 0;
   }
 
-  const costGate = costGateDecision({
-    estimate: costEstimate,
-    thresholdUsd: config.costGuardrail.estimateThresholdUsd,
-    skipConfirm,
-    isTTY: Boolean(process.stdin.isTTY),
-  });
-  if (costGate === "block-non-interactive") {
-    console.error(
-      color.red(msgs.costConfirmNonInteractive(formatCost(costEstimate))),
-    );
-    return 1;
-  }
-  if (costGate === "prompt") {
-    const proceed = await promptConfirm(
-      msgs.costConfirm(formatCost(costEstimate)),
-    );
-    if (!proceed) {
-      console.error(color.yellow(msgs.costDeclined));
-      return 1;
-    }
-  }
+  if (!(await confirmCost(costEstimate, config, skipConfirm, msgs))) return 1;
 
-  const controller = new AbortController();
-  const onSig = () => controller.abort();
-  process.on("SIGINT", onSig);
-  process.on("SIGTERM", onSig);
+  const interrupt = onInterrupt();
 
   const startedAt = Date.now();
   const hb = startHeartbeat({
@@ -269,21 +239,20 @@ export async function runGenerate({
     console.error(color.cyan(msgs.using(running.join(", "))));
     const outcomes = await Promise.all(
       round.map((p) =>
-        runSingleProvider({
-          provider: p,
-          input: {
+        runVendor(p.name, () =>
+          p.generate({
             prompt,
             size,
             quality: quality as GenerateInput["quality"],
             n: count,
             model: modelByVendor[p.name],
             outDir,
-            signal: controller.signal,
+            signal: interrupt.signal,
             timeoutSec,
             referenceImages,
             runShortid: runId.shortid,
-          },
-        }),
+          }),
+        ),
       ),
     );
     runs.push(...outcomes);
@@ -291,12 +260,11 @@ export async function runGenerate({
     const done = outcomes.some(
       ({ status }) => status === "ok" || status === "safety-refused",
     );
-    if (done || controller.signal.aborted) break;
+    if (done || interrupt.signal.aborted) break;
   }
 
   hb.stop();
-  process.off("SIGINT", onSig);
-  process.off("SIGTERM", onSig);
+  interrupt.dispose();
 
   const manifestPath = await writeManifest({
     outDir,
@@ -346,98 +314,6 @@ export async function runGenerate({
   return aggregateExitCode(failures);
 }
 
-async function runSingleProvider({
-  provider,
-  input,
-}: {
-  provider: VendorProvider;
-  input: GenerateInput & { timeoutSec: number };
-}): Promise<ManifestRun> {
-  const started = Date.now();
-  try {
-    const results = await provider.generate(input);
-    const files = results.map((r) => r.filePath);
-    const firstStrategy = results[0]?.strategy ?? provider.name;
-    // Every GenerateResult from one provider call shares the same attempts chain.
-    const attempts = results[0]?.strategyAttempts ?? [];
-    return {
-      vendor: provider.name,
-      model: results[0]?.model ?? "unknown",
-      strategy: firstStrategy,
-      strategy_attempts: attempts,
-      files,
-      duration_ms: Date.now() - started,
-      cost_usd:
-        results.reduce((acc, r) => acc + (r.costUsd ?? 0), 0) || undefined,
-      status: "ok",
-    };
-  } catch (err) {
-    const ve = classifyError(err);
-    return {
-      vendor: provider.name,
-      model: "unknown",
-      strategy: "unknown",
-      strategy_attempts: [],
-      files: [],
-      duration_ms: Date.now() - started,
-      status: statusFromError(ve),
-      error: { kind: ve.kind, message: errorMessage(ve) },
-    };
-  }
-}
-
-function classifyError(err: unknown): VendorError {
-  if (err && typeof err === "object" && "kind" in err) {
-    return err as VendorError;
-  }
-  if (err instanceof Error && err.name === "AbortError") {
-    return { kind: "timeout", after_ms: 0 };
-  }
-  return { kind: "other", cause: err };
-}
-
-function errorMessage(err: VendorError): string {
-  switch (err.kind) {
-    case "not-installed":
-    case "auth-required":
-      return err.hint;
-    case "invalid-input":
-      return `${err.field}: ${err.reason}`;
-    case "safety-refused":
-      return err.message;
-    case "rate-limit":
-      return `rate-limited${err.retry_after_sec ? ` (retry after ${err.retry_after_sec}s)` : ""}`;
-    case "timeout":
-      return `timed out after ${err.after_ms}ms`;
-    case "network":
-      return `network error${err.retryable ? " (retryable)" : ""}`;
-    default:
-      return (err.cause as Error | undefined)?.message ?? "unknown error";
-  }
-}
-
-function statusFromError(err: VendorError): ManifestRun["status"] {
-  switch (err.kind) {
-    case "safety-refused":
-      return "safety-refused";
-    case "auth-required":
-      return "auth-required";
-    case "timeout":
-      return "timeout";
-    default:
-      return "failed";
-  }
-}
-
-function aggregateExitCode(failures: ManifestRun[]): number {
-  if (failures.length === 0) return 1;
-  for (const f of failures) {
-    const code = exitForError(f.error?.kind);
-    if (code !== 1) return code;
-  }
-  return 1;
-}
-
 function resolveRequestedProviders(
   vendorFlag: string,
   providers: VendorProvider[],
@@ -475,22 +351,4 @@ function referenceRefusal(
       ? `Use --vendor ${able.map((p) => p.name).join(" or --vendor ")}.`
       : "No enabled vendor takes them.";
   return `${reasons.join("; ")}. ${hint}`;
-}
-
-function printAuthFailure(
-  results: Array<{
-    provider: VendorProvider;
-    health: { ok: boolean; hint?: string };
-  }>,
-  msgs: ReturnType<typeof getMessages>,
-): void {
-  console.error(color.red(msgs.authFailureHeader));
-  for (const r of results) {
-    if (!r.health.ok) {
-      console.error(
-        `  ${r.provider.name}: ${r.health.hint ?? "not available"}`,
-      );
-    }
-  }
-  console.error(color.cyan(msgs.runDoctor));
 }

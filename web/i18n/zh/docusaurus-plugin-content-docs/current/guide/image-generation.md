@@ -1,12 +1,12 @@
 ---
 title: "指南：图像生成"
 sidebar_label: 图像生成
-description: oh-my-agent 图像生成完整指南，涵盖通过 Codex、Pollinations 和 Gemini Code Assist 上的 Antigravity 进行多供应商分发，以及参考图像、成本护栏、输出布局、故障排查和共享调用模式。
+description: oh-my-agent 图像生成完整指南，涵盖通过 Codex、Pollinations 和 Gemini Code Assist 上的 Antigravity 进行多供应商分发，以及参考图像、图像修改、成本护栏、输出布局、故障排查和共享调用模式。
 ---
 
 # 图像生成
 
-`oma-image` 是 oh-my-agent 的多供应商图像路由器。它根据自然语言提示生成图像，分发到你已认证的供应商 CLI，并在输出旁写入清单，记录审计或重复运行所需的输入和供应商决策。实时供应商输出仍可能变化。
+`oma-image` 是 oh-my-agent 的多供应商图像路由器。它根据自然语言提示生成图像，修改现有图像中的一处内容，分发到你已认证的供应商 CLI，并在输出旁写入清单，记录审计或重复运行所需的输入和供应商决策。实时供应商输出仍可能变化。
 
 当出现“generate an image”“create an image”“make a picture”“draw me …”或“image of …”等说法，提到供应商名称（`gpt-image`、`nano-banana`、`pollinations`），或其他技能需要图像作为副产物（hero 图、缩略图、产品照片）时，该技能会激活。
 
@@ -18,12 +18,13 @@ description: oh-my-agent 图像生成完整指南，涵盖通过 Codex、Pollina
 
 - 生成图像、插画、产品照片、概念艺术、hero 或落地页视觉素材
 - 使用同一提示在多个模型间并排比较（`--vendor all`）
+- 修改已有图像中的一处内容（[`oma image edit`](#editing-a-picture)）
 - 在任何加载 oma 技能的运行时（Claude Code、Codex CLI、Antigravity、Cursor 等）中生产素材
 - 让其他技能（设计、营销、文档）将图像管线作为共享基础设施调用
 
 ## 何时不使用 {#when-not-to-use}
 
-- 编辑或修饰已有图像（超出范围，使用专用工具）
+- 蒙版、裁剪、合成，或要求其余每个像素都保持原样的修改（使用图像编辑器）
 - 生成视频或音频（超出范围）
 - 从结构化数据生成内联 SVG 或矢量合成（使用模板技能）
 - 简单调整尺寸或转换格式（使用图像库，不使用生成管线）
@@ -116,14 +117,15 @@ oma image vendor list
 | “高质量”/“草稿” | `--quality high` / `--quality low` |
 | “三个变体”/“给我 3 个” | `-n 3` |
 | “保存到 ./hero”/“输出到 docs/assets” | `--output-dir <dir>` |
-| 附加图像并说“改成夜景” | `-r <attached path>` |
+| 附加图像并说“同一只水獭的夜景” | `-r <attached path>` |
+| 附加图像并说“把招牌改成 OPEN” | `oma image edit <attached path>` |
 | “只估算成本”/“试运行” | `--dry-run` |
 
 示例：
 
 > “为落地页 hero 生成一张极简山间日出图，横版，高质量。”
 > “在所有供应商之间比较一张陶瓷马克杯产品照，每家生成三个变体。”
-> “使用 codex 把这张水獭照片变成戏剧化的夜景。”（附带参考图）
+> “使用 codex，用这张照片里的水獭做一个戏剧化的夜景。”（附带参考图）
 
 智能体会[解析需求简报](#clarification-protocol)，用默认值补全空缺，然后使用推断出的标志调用 `oma image generate`。想精确控制每个标志值时，使用斜杠命令。
 
@@ -159,6 +161,12 @@ oma image generate "<prompt>"
   [--quality low|medium|high|auto]
   [--output-dir <dir>] [--allow-external-output]
   [-r <path>]...
+  [--timeout <duration>] [-y] [--no-prompt-in-manifest]
+  [--dry-run] [--output text|json]
+
+oma image edit <picture> "<what to change>"
+  [--vendor auto|codex|antigravity]
+  [--output-dir <dir>] [--allow-external-output]
   [--timeout <duration>] [-y] [--no-prompt-in-manifest]
   [--dry-run] [--output text|json]
 
@@ -208,7 +216,24 @@ oma image generate -r a.png,b.png "blend these styles" --vendor antigravity
 - **Antigravity**：工作区上传目录（IDE 会显示确切路径）
 - **Codex CLI 作为宿主**：必须显式传入；对话中的附件不会被转发
 
-当用户附加图像并要求基于该图像生成或编辑时，调用方智能体**必须**通过 `--reference <path>` 转发它，而不是用文字描述。若本地 CLI 太旧而不支持 `--reference`，运行 `oma update` 后重试。
+当用户附加图像并要求基于它生成新图像时，调用方智能体**必须**通过 `--reference <path>` 转发它，而不是用文字描述；如果要修改的是这张图本身，则把路径传给 `oma image edit`。若本地 CLI 太旧而不支持 `--reference`，运行 `oma update` 后重试。
+
+---
+
+## 修改图像 {#editing-a-picture}
+
+`oma image edit` 修改你现有图像中的一处内容。`codex` 和 `antigravity` 可以做到；`pollinations` 做不到，会在运行任何操作之前以退出代码 4 拒绝。
+
+```bash
+oma image edit cup.png "make only the background light gray, keep the cup" --output-dir out
+oma image edit banner.png "change 40% to 60%" --vendor antigravity
+```
+
+结果保存为 `<name>-edit.<ext>`（之后是 `-edit-2`，依此类推），旁边写入 `manifest.json`。原图和已有文件保持原样。命令会给出结果与原图的尺寸和格式，以及除你的修改之外还有哪些不同；使用 `--output json` 时对应 `source`、`result` 和 `differences` 字段。
+
+供应商会根据你的图像重新绘制整张图。在用绘制的海报和一张静物照片所做的试验中，版面、物体和文字得以保留，颜色和细微颗粒略有变化。尺寸和格式由供应商决定：Codex 返回约 160 万像素的 PNG，Antigravity 返回约 100 万像素的 JPEG，因此大照片返回后会变小。未试过人脸，也未试过一次修改多处。使用结果前请对比两张图。
+
+`--vendor auto` 先用 `codex`，再用 `antigravity`。修改由单个供应商完成，因此 `--vendor all` 会被拒绝；如果默认供应商是 `all`，`edit` 的行为与 `auto` 相同。其他选项与 `generate` 相同。
 
 ---
 

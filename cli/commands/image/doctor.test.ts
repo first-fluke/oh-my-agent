@@ -45,6 +45,8 @@ describe("oma image doctor", () => {
     expect(text).toContain("no reference pictures");
     expect(text).toContain("flux $0.002, zimage $0.004");
     expect(text).toContain("--size: WxH");
+    expect(text).toContain("edits pictures");
+    expect(text).toContain("cannot edit pictures");
   });
 
   it("adds what a vendor can do and costs to the JSON, beside its health", async () => {
@@ -53,12 +55,18 @@ describe("oma image doctor", () => {
     expect(vendors[0]).toMatchObject({
       name: "codex",
       health: { ok: true, supportedModels: [] },
-      capabilities: { maxReferences: 5, size: "hint", models: [] },
+      capabilities: {
+        maxReferences: 5,
+        size: "hint",
+        models: [],
+        edit: true,
+      },
       cost: { usdPerImage: 0.03 },
     });
     expect(vendors[2]).toMatchObject({
       name: "pollinations",
       health: { ok: false, hint: "Set POLLINATIONS_API_KEY" },
+      capabilities: { edit: false },
       cost: { usdPerModel: { flux: 0.002 } },
     });
     expect(limits.reference).toContain("5 MB");

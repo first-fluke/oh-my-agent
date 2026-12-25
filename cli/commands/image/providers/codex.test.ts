@@ -4,6 +4,7 @@ import {
   mkdtempSync,
   readFileSync,
   rmSync,
+  utimesSync,
   writeFileSync,
 } from "node:fs";
 import os from "node:os";
@@ -265,6 +266,33 @@ describe("CodexProvider.generate", () => {
     });
 
     expect(contents(results)).toEqual(["own"]);
+  });
+
+  it("edits the attached picture and keeps the picture made last", async () => {
+    const picture = path.join(tmp, "source.png");
+    writeFileSync(picture, "original");
+    fakeCodexRun(jsonl({ type: "thread.started", thread_id: THREAD }), () => {
+      saveImage(THREAD, "exec-a.png", "newer");
+      saveImage(THREAD, "exec-b.png", "older");
+      const dir = path.join(codexHome, "generated_images", THREAD);
+      utimesSync(path.join(dir, "exec-b.png"), 1000, 1000);
+    });
+
+    const result = await new CodexProvider().edit({
+      picture: { path: picture, mime: "image/png" },
+      instruction: "make the cup blue",
+      workDir: outDir,
+      signal: new AbortController().signal,
+    });
+
+    expect(contents([result])).toEqual(["newer"]);
+    expect(path.dirname(result.filePath)).toBe(outDir);
+    expect(state.spawn.mock.lastCall?.[2]).toMatchObject({ cwd: outDir });
+    const argv = state.spawn.mock.lastCall?.[1] as string[];
+    expect(argv[argv.indexOf("-i") + 1]).toBe(picture);
+    expect(argv.at(-1)).toContain("referenced_image_paths");
+    expect(argv.at(-1)).toContain("The change: make the cup blue");
+    expect(argv.at(-1)).toContain("Keep everything else exactly");
   });
 
   it("falls back to the folder diff when codex reports no thread id", async () => {
