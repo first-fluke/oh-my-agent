@@ -105,7 +105,7 @@ description: OMA 工作流的完整参考，涵盖斜杠命令、持久化与非
 3. **步骤 2：启动** 为每个任务选择技能参考资料，把任务记录在 `task-board-{sessionId}.md` 或 Orca Tasks 中，并启动所有依赖已完成的任务：在 Orca 内使用 Orca worker；本会话能为该角色的 CLI 启动原生子智能体时使用原生子智能体；其余情况使用 `oma agent spawn`。
 4. **步骤 3：等待** 等待智能体完成的消息。只有宿主不发送消息时，才以逐渐加长的间隔查询 `oma agent status`。
 5. **步骤 4：检查** 对每个完成的任务检查：带有计划必需检查的回执，用于范围、密钥和角色检查的 `oma verify agent`，以及它共享的 API 契约。
-6. **步骤 5：合并** 各个 worktree 中的工作按依赖顺序合并，并整体检查一次。下一层级从该提交开始。
+6. **步骤 5：合并** `oma run merge` 按依赖顺序合并各个 worktree 中的工作，并整体检查一次。由于这会在你的分支中写入提交，创建第一个 worktree 之前会询问你一次。下一层级从该提交开始。
 7. **步骤 6：审查** 由一个 QA 智能体审查合并后的结果：安全（OWASP）、性能、无障碍和代码质量。`WARNING` 表示只有 MEDIUM 发现，视为通过，发现写入报告。
 8. **步骤 7：修复** 为每个 CRITICAL 和 HIGH 发现记录决定，并把修复交给代码的负责方。每个任务总共有 3 次尝试（或 `max_attempts`），每项变更有 2 轮审查。`session.quota_cap` 只统计 `oma agent spawn` 的运行，不统计 Orca worker。
 9. **步骤 8：报告** 更新 `docs/plans/work/` 中的跟踪表，可选地验证文档（`docs.auto_verify`），并列出已完成、部分完成和失败的内容。

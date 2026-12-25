@@ -234,7 +234,7 @@ Sitzungs-IDs bestimmen:
 
 ### Nicht empfohlen
 
-1. **Nicht zwei Agenten dieselben Dateien ändern lassen.** Sie überschreiben gegenseitig ihre Arbeit. Geben Sie jedem Agenten eigene Dateien oder mit `--isolation worktree` einen eigenen Worktree.
+1. **Nicht zwei Agenten dieselben Dateien ändern lassen.** Sie überschreiben gegenseitig ihre Arbeit. Geben Sie jedem Agenten eigene Dateien oder einen eigenen Worktree: mit `--isolation worktree` für einen einzelnen Spawn, mit [`oma run worktrees` und `oma run merge`](../cli-interfaces/commands.md#run-worktrees) für die Aufgaben eines Plans.
 
 2. **Nicht mehr als 3 Agenten gleichzeitig starten.** Mehr gleichzeitige Agenten bedeuten nicht immer schnellere Ergebnisse. Jeder Agent benötigt Memory- und CPU-Ressourcen. Der Standard von 3 ist für die meisten Systeme optimiert.
 

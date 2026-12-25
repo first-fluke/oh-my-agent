@@ -160,6 +160,8 @@ jobs:
       #   - OpenCode and Pi bridges starting oma through a .cmd launcher
       #   - installation of oma-code: a folder with a running program is refused,
       #     and new programs can be locked for a moment
+      #   - oma run worktrees / merge: real git worktrees beside the project, in
+      #     folders with spaces, removed after the merge
       # Existing cases mock command runners / fs. The bootstrap harness runs
       # only its CLI install block in bounded pwsh processes with mocked bun.
       - name: Test win32-only code paths
@@ -187,6 +189,7 @@ jobs:
           opencode-plugin.test pi-extension.test antigravity/trust.test
           __tests__/hooks-state-index-lock.test.ts
           io/oma-code-install.test platform/oma-invocation.test
+          run/command.test
 
       - name: Smoke test install.sh (skip bunx)
         if: matrix.os != 'windows-latest'

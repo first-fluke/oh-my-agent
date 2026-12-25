@@ -234,7 +234,7 @@ Sessie-ID's bepalen:
 
 ### Niet doen
 
-1. **Laat geen twee agenten dezelfde bestanden wijzigen.** Ze overschrijven elkaars werk. Geef elke agent eigen bestanden, of een eigen worktree met `--isolation worktree`.
+1. **Laat geen twee agenten dezelfde bestanden wijzigen.** Ze overschrijven elkaars werk. Geef elke agent eigen bestanden, of een eigen worktree: `--isolation worktree` voor één spawn, [`oma run worktrees` en `oma run merge`](../cli-interfaces/commands.md#run-worktrees) voor de taken van een plan.
 
 2. **Draai niet meer dan 3 agenten tegelijk.** Meer gelijktijdige agenten zijn niet altijd sneller. Elke agent heeft geheugen en CPU nodig. De standaard 3 is voor de meeste systemen afgestemd.
 

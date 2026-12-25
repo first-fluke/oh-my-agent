@@ -102,6 +102,7 @@ async function registerFullCli(): Promise<void> {
     import("./commands/profile/command.js").then((m) => m.registerProfile),
     import("./commands/home/command.js").then((m) => m.registerHome),
     import("./commands/goal/command.js").then((m) => m.registerGoal),
+    import("./commands/run/command.js").then((m) => m.registerRun),
     import("./commands/stats/command.js").then((m) => m.registerStats),
     import("./commands/retro/command.js").then((m) => m.registerRetro),
     import("./commands/recap/command.js").then((m) => m.registerRecap),

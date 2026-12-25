@@ -73,6 +73,7 @@ description: oh-my-agent CLIの全コマンドを対象に、構文、オプシ�
 | `hook` | `hook`, `hook run`, `hook probe` |
 | `state` | `state`, `state emit`, `state migrate`, `state get`, `state list`, `state repair`, `state verify`, `state decisions`, `state decisions list`, `state inject-log`, `state inject-log list`, `state inject-log get`, `state summary`, `state trajectory`, `state activate`, `state archive`, `state purge` |
 | `goal` | `goal`, `goal set`, `goal status`, `goal cycle` |
+| `run` | `run`, `run worktrees`, `run merge` |
 | `stack` | `stack`, `stack detect` |
 | `stats` | `stats`, `stats get`, `stats reset` |
 | `agent` | `agent`, `agent context`, `agent resume`, `agent begin`, `agent verify`, `agent finish`, `agent spawn`, `agent status`, `agent review` |
@@ -790,6 +791,59 @@ oma goal cycle --session-id <id> --task-id <id> [--max <n>]
 ```bash
 oma goal cycle --session-id 20261225-101500-reviews --task-id verify
 # Review round 2/2 may start: 1 finished, 1 of 3 attempts used.
+```
+
+### run worktrees {#run-worktrees}
+
+プランのタスクごとに専用のフォルダーとブランチを用意し、エージェントが互いのファイルに触れずに同時に作業できるようにします。いま始められるタスクのすべてが対象です。`oma run merge` のたびに、もう一度実行してください。
+
+```text
+oma run worktrees --session-id <id> [--task-id <ids...>]
+```
+
+**オプション:**
+
+| フラグ | 説明 |
+|:-----|:-----------|
+| `--session-id <id>` | プラン `.agents/results/plan-{sessionId}.json` のセッション。必須です。 |
+| `--task-id <ids...>` | 指定したタスクだけを対象にします。マージ済みで修正が必要になったタスクにも使えます。 |
+
+**動作メモ:**
+- フォルダーはリポジトリの隣の `{repository}-{sessionId}-{taskId}` に作られ、ブランチは `oma/{sessionId}/{taskId}` です。現在のブランチの最新コミットから始まります。未コミットの変更は含まれず、コマンドがそのファイル名を表示します。
+- プランと、`docs/plans/` および `.agents/results/api-contracts/` で Git が無視しているファイルは入りますが、インストール済みのパッケージと `.env` ファイルは入りません。
+- `qa`、`design`、`judge`、`explore` の各ロールはファイルを変更しないため、フォルダーは作られません。失敗したタスクのフォルダーは、次の試行のために残ります。
+
+### run merge {#run-merge}
+
+完了したタスクがフォルダーに残した変更をコミットし、依存関係の順に現在のブランチへマージして、その結果に対してプランのチェックを実行します。
+
+```text
+oma run merge --session-id <id> [--yes]
+```
+
+**オプション:**
+
+| フラグ | 説明 |
+|:-----|:-----------|
+| `--session-id <id>` | プランのセッション。必須です。 |
+| `-y, --yes` | 確認せずにコミットを書き込みます。エージェントが指定してよいのは、あなたが同意した場合だけです。指定しなければ、実行する内容を表示して確認します。ターミナルがない場合は何も変更せず、`1` で終了します。 |
+
+**動作メモ:**
+- `oma agent spawn --isolation worktree`、Claude Code、Orca が作った worktree もマージします。どこで作業したかは、タスクの実行記録からわかります。
+- タスクのタイトルがコミットメッセージになります。コミットにはあなたの Git の名前とメールアドレスが使われ、プロジェクトの Git フックと `scm.merge_invariants` を通ります。共同作成者の行が付くのは、`scm.co_author` が求めている場合だけです。push は行いません。
+- 自分の変更が未コミットのとき、新しいファイルが両側にあるとき、またはタスクがシークレットらしいファイルや `scope` 外のファイルを残したときは、最初のコミットの前に停止し、該当するファイルを表示します。
+- 競合は、あなたのフォルダーで未解決のまま残ります。解決してコミットし、もう一度実行すると、残りのタスクから続けます。`git merge --abort` でマージを取り消すこともできます。
+- エージェントが書いたレポート、プラン、契約はプロジェクトへコピーされます。`oma run worktrees` が作ったフォルダーは、マージが済むと削除されます。Git が無視しているファイルがそこにしかない場合は残ります。
+
+**終了コード:** `0` は、完了した作業がすべてマージされ、全チェックに合格した場合です。`1` は、未完了のタスク、競合、失敗したチェックなど、残っていることがある場合です。
+
+**例:**
+```bash
+oma run worktrees --session-id 20261225-101500
+# task-1  backend   created  /projects/shop-20261225-101500-task-1  on oma/20261225-101500/task-1
+# task-2  frontend  waits for task-1
+oma agent spawn backend "Build the login API" 20261225-101500 --task-id task-1 -w ../shop-20261225-101500-task-1
+oma run merge --session-id 20261225-101500
 ```
 
 ---

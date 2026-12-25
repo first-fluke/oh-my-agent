@@ -58,7 +58,7 @@ A failure goes to step 7. When the checks pass and only the claim or a file name
 
 ## 5. Merge
 
-When a tier worked in worktrees, merge it as `dispatch.md` says. Then start the next tier with step 2.
+When a tier worked in worktrees, join its work with `oma run merge`, as `dispatch.md` says. Then start the next tier with step 2.
 
 ## 6. Review
 

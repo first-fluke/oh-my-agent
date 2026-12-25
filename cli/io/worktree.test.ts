@@ -7,11 +7,23 @@
  */
 
 import { execFileSync, execSync, spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { createWorktree, formatWorktreeSummary } from "./worktree.js";
+import {
+  createWorktree,
+  formatWorktreeSummary,
+  listWorktrees,
+  worktreeStatus,
+} from "./worktree.js";
 
 let repoDir: string;
 let sessionsToCleanup: string[] = [];
@@ -144,6 +156,58 @@ describe("createWorktree", () => {
     expect(() => createWorktree(sessId, "agent", repoDir)).toThrow(
       /Worktree path already exists/,
     );
+  });
+});
+
+describe("listWorktrees", () => {
+  it("has the real path and the branch, and skips a folder that is gone", () => {
+    const run = (...args: string[]) =>
+      execFileSync("git", args, {
+        cwd: repoDir,
+        encoding: "utf-8",
+        stdio: "pipe",
+      }).trim();
+    const head = run("rev-parse", "HEAD");
+    const topic = path.join(repoDir, "a space ü");
+    const detached = path.join(repoDir, "detached");
+    const gone = path.join(repoDir, "gone");
+    run("worktree", "add", "-q", "-b", "topic/one", topic);
+    run("worktree", "add", "-q", "--detach", detached);
+    run("worktree", "add", "-q", "--detach", gone);
+    rmSync(gone, { recursive: true });
+
+    expect(listWorktrees(topic)).toEqual([
+      { path: realpathSync.native(repoDir), head, branch: "main" },
+      { path: realpathSync.native(topic), head, branch: "topic/one" },
+      { path: realpathSync.native(detached), head, branch: null },
+    ]);
+  });
+});
+
+describe("worktreeStatus", () => {
+  it("tells staged, changed, new and ignored files apart", () => {
+    const write = (file: string, text: string) =>
+      writeFileSync(path.join(repoDir, file), text);
+    const run = (...args: string[]) =>
+      execFileSync("git", args, { cwd: repoDir, stdio: "pipe" });
+    write(".gitignore", "data/\n*.log\n");
+    write("deleted.txt", "1\n");
+    write("changed.txt", "1\n");
+    run("add", "-A");
+    run("commit", "-q", "-m", "files");
+
+    run("rm", "-q", "deleted.txt");
+    write("changed.txt", "2\n");
+    write("new ü [1].txt", "1\n");
+    write("x.log", "1\n");
+    mkdirSync(path.join(repoDir, "data"));
+    write("data/a", "1\n");
+    expect(worktreeStatus(repoDir)).toEqual({
+      uncommitted: ["changed.txt", "deleted.txt", "new ü [1].txt"],
+      unstaged: ["changed.txt", "new ü [1].txt"],
+      untracked: ["new ü [1].txt"],
+      ignored: ["data/", "x.log"],
+    });
   });
 });
 

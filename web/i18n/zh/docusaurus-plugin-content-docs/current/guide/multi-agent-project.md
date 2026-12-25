@@ -64,7 +64,7 @@ flowchart LR
 3. 选择每个任务需要的技能参考并记录任务：写入记忆目录中的 `task-board-{sessionId}.md`，在 Orca 会话中则记录为带依赖关系的 Orca Task。所选参考是协调者笔记，启动器不会强制执行。
 4. 按优先级层级调度智能体（先第 1 层，再第 2 层，依此类推），同层任务并行。每个智能体获得任务描述、API 契约、上下文和所选参考。在 Orca 中每个智能体都是 Orca worker；其他情况下，供应商匹配时是原生子智能体，否则使用 `oma agent spawn`。
 5. 等待智能体完成的消息。在 Orca 中，协调者结束本轮，worker 汇报或提问时由 Orca 唤醒。只有宿主不发送消息时，才以逐渐加长的间隔查询 `oma agent status`。
-6. 检查每个完成的任务：带有计划必需检查的回执，用于范围、密钥和角色检查的 `oma verify agent`，以及 API 契约。然后合并各个 worktree 中的工作，由一个 QA 智能体审查合并后的结果（OWASP Top 10、性能、无障碍、代码质量）。`WARNING` 表示只有 MEDIUM 发现，视为通过。
+6. 检查每个完成的任务：带有计划必需检查的回执，用于范围、密钥和角色检查的 `oma verify agent`，以及 API 契约。然后用 `oma run merge` 合并各个 worktree 中的工作（创建第一个 worktree 之前会询问你一次），由一个 QA 智能体审查合并后的结果（OWASP Top 10、性能、无障碍、代码质量）。`WARNING` 表示只有 MEDIUM 发现，视为通过。
 7. 把 CRITICAL 和 HIGH 发现发回给代码的负责方。每个任务总共有 3 次尝试，首次尝试、重试和探索假设都计算在内；每项变更有 2 轮审查。原因不明时，**探索循环**会并行尝试两种方案并保留较好的一种。达到上限时，任务会报告为 `partial` 或 `failed`。
 8. 收集所有 `result-{agentId}-{taskId}-{runId}-{sessionId}.md` 文件并编译最终报告。
 

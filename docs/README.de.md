@@ -356,6 +356,7 @@ Diese Pipelines melden eine fehlende Quelle oder einen fehlenden Vendor-Key, sta
 <summary><strong>Parallele Agenten und Sessions</strong></summary>
 
 - `oma agent spawn <role> "<task>" <sid>` führt eine Rolle auf Antigravity, Claude Code, Codex, Cursor, Grok, Kimi Code, Kiro, OpenCode, pi oder Qwen Code aus, mit `--isolation worktree` und `--fallback-vendors`. Diese Dispatch-Ziele sind eine Teilmenge der Installer-Integrationen.
+- `oma run worktrees` gibt jeder Aufgabe eines Plans einen eigenen Ordner. `oma run merge` fragt dich, committet die fertigen, führt sie zusammen und lässt die Prüfungen des Plans über das Ergebnis laufen.
 - Füge `--read-only` hinzu, wenn vor dem Start eine Vendor-Beschränkung gelten soll. Codex nutzt seine Nur-Lese-Sandbox, Claude den Plan-Modus, und Pi schließt `edit`, `write`, `bash` und `powershell` aus. Andere CLIs brauchen ein ausdrückliches `read_only_flag`; fehlende, leere oder bekanntermaßen widersprüchliche Flags stoppen den Dispatch. Eigene Flags erklären die Unterstützung in deiner CLI oder deinem Wrapper. Die Tool-Ausschlüsse von Pi beschränken beliebige Extension- oder MCP-Tools nicht; OMA fügt keine Betriebssystem-Sandbox hinzu.
 - `oma state list --all-projects` und `oma state get <sid>`: Sessions und jedes aufgezeichnete Event.
 - `oma stats get` (Produktivitätsmetriken), `oma retro` (eine Git-Retrospektive), `oma recap --window 7d` (was du über alle KI-Tools hinweg getan hast).

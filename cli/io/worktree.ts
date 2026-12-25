@@ -4,20 +4,18 @@
  * Git worktree isolation for `oma agent spawn --isolation=worktree`.
  *
  * Creates a fresh worktree + branch per spawn so parallel agents do not
- * step on each other's working tree. Cleanup is intentionally manual:
- * after the agent exits we surface the path + branch and let the user
- * commit and merge, or discard, via the regular git/scm workflow. Auto-merge is
- * out of scope because it would re-introduce the LLM-judgment failure
- * mode that `oma verify` was built to avoid.
+ * step on each other's working tree. A spawn never merges: after the agent
+ * exits we surface the path + branch, and the user commits and merges, or
+ * discards. For the tasks of a plan, `oma run merge` does both and asks first.
  *
  * Requires the host repo to be a git checkout. Non-git directories
  * error out instead of silently falling back to in-place execution.
  */
 
-import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync } from "node:fs";
+import { existsSync, mkdirSync, realpathSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { git } from "./git.js";
 import { isGitRepo } from "./gitignore.js";
 
 export interface WorktreeHandle {
@@ -27,17 +25,8 @@ export interface WorktreeHandle {
 }
 
 /** Sanitize an arbitrary identifier for safe inclusion in a branch name. */
-function sanitize(input: string): string {
+export function sanitize(input: string): string {
   return input.replace(/[^A-Za-z0-9._-]/g, "-").slice(0, 64);
-}
-
-function runGit(args: string[], cwd: string): string {
-  // Arg-array invocation: no shell means cmd.exe quoting/escaping can never
-  // mangle paths or branch names (JSON.stringify quoting is POSIX-only).
-  return execFileSync("git", args, {
-    cwd,
-    encoding: "utf-8",
-  }).trim();
 }
 
 /**
@@ -67,7 +56,7 @@ export function createWorktree(
   const wtRoot = path.join(tmpdir(), "oma-worktrees", safeSession);
   const wtPath = path.join(wtRoot, safeAgent);
   const branch = `oma/${safeSession}/${safeAgent}`;
-  const base = runGit(["rev-parse", "--abbrev-ref", "HEAD"], sourceRepo);
+  const base = git(sourceRepo, ["rev-parse", "--abbrev-ref", "HEAD"]);
 
   if (existsSync(wtPath)) {
     throw new Error(
@@ -76,7 +65,7 @@ export function createWorktree(
   }
 
   mkdirSync(wtRoot, { recursive: true });
-  runGit(["worktree", "add", "-b", branch, wtPath], sourceRepo);
+  git(sourceRepo, ["worktree", "add", "-b", branch, wtPath]);
 
   return { path: wtPath, branch, base };
 }
@@ -96,4 +85,62 @@ export function formatWorktreeSummary(handle: WorktreeHandle): string {
     `merge (after the commit): git merge ${handle.branch}`,
     `discard (loses uncommitted work): git worktree remove ${worktree} --force && git branch -D ${handle.branch}`,
   ].join("\n");
+}
+
+export interface Worktree {
+  /** Real path, so that two spellings of one folder compare equal. */
+  path: string;
+  head: string;
+  /** Null when no branch is checked out there. */
+  branch: string | null;
+}
+
+/** The worktrees of the repository around `cwd` whose folder still exists. */
+export function listWorktrees(cwd: string): Worktree[] {
+  return git(cwd, ["worktree", "list", "--porcelain"])
+    .split(/\r?\n\r?\n/)
+    .flatMap((block) => {
+      const field = (name: string) =>
+        block.match(new RegExp(`^${name} (.+)$`, "m"))?.[1]?.trimEnd();
+      const folder = field("worktree");
+      const head = field("HEAD");
+      if (!folder || !head || !existsSync(folder)) return [];
+      const branch = field("branch")?.replace(/^refs\/heads\//, "") ?? null;
+      return [{ path: realpathSync.native(folder), head, branch }];
+    });
+}
+
+export interface WorktreeStatus {
+  /** Changed, new and deleted files that no commit has. */
+  uncommitted: string[];
+  /** Those among them that `git add` still has to see. */
+  unstaged: string[];
+  /** Those among them that Git does not track. */
+  untracked: string[];
+  /** Ignored files and folders. */
+  ignored: string[];
+}
+
+/** Paths from the root of the worktree; a folder ends with "/". */
+export function worktreeStatus(cwd: string): WorktreeStatus {
+  const options =
+    "--porcelain -z --no-renames --untracked-files=all --ignored=matching";
+  const status: WorktreeStatus = {
+    uncommitted: [],
+    unstaged: [],
+    untracked: [],
+    ignored: [],
+  };
+  for (const entry of git(cwd, ["status", ...options.split(" ")]).split("\0")) {
+    const file = entry.slice(3);
+    if (!file) continue;
+    if (entry.startsWith("!!")) {
+      status.ignored.push(file);
+      continue;
+    }
+    status.uncommitted.push(file);
+    if (entry[1] !== " ") status.unstaged.push(file);
+    if (entry.startsWith("??")) status.untracked.push(file);
+  }
+  return status;
 }

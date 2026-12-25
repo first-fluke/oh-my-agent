@@ -73,6 +73,7 @@ Use `--help` de cada família ou `oma describe <path>` para conhecer a gramátic
 | `hook` | `hook`, `hook run`, `hook probe` |
 | `state` | `state`, `state emit`, `state migrate`, `state get`, `state list`, `state repair`, `state verify`, `state decisions`, `state decisions list`, `state inject-log`, `state inject-log list`, `state inject-log get`, `state summary`, `state trajectory`, `state activate`, `state archive`, `state purge` |
 | `goal` | `goal`, `goal set`, `goal status`, `goal cycle` |
+| `run` | `run`, `run worktrees`, `run merge` |
 | `stack` | `stack`, `stack detect` |
 | `stats` | `stats`, `stats get`, `stats reset` |
 | `agent` | `agent`, `agent context`, `agent resume`, `agent begin`, `agent verify`, `agent finish`, `agent spawn`, `agent status`, `agent review` |
@@ -773,6 +774,59 @@ oma goal cycle --session-id <id> --task-id <id> [--max <n>]
 ```bash
 oma goal cycle --session-id 20261225-101500-reviews --task-id verify
 # Review round 2/2 may start: 1 finished, 1 of 3 attempts used.
+```
+
+### run worktrees {#run-worktrees}
+
+Dá a cada tarefa de um plano sua própria pasta e sua própria branch, para que os agentes possam trabalhar ao mesmo tempo sem tocar nos arquivos uns dos outros. Toda tarefa que pode começar agora recebe uma. Execute o comando de novo depois de cada `oma run merge`.
+
+```text
+oma run worktrees --session-id <id> [--task-id <ids...>]
+```
+
+**Opções:**
+
+| Opção | Descrição |
+|:-----|:-----------|
+| `--session-id <id>` | Sessão do plano `.agents/results/plan-{sessionId}.json`. Obrigatório. |
+| `--task-id <ids...>` | Somente estas tarefas, mesmo que o trabalho delas já esteja mesclado e precise de uma correção. |
+
+**Notas de comportamento:**
+- A pasta fica ao lado do repositório, `{repository}-{sessionId}-{taskId}`, na branch `oma/{sessionId}/{taskId}`, e parte do último commit da sua branch. Ela não contém as mudanças sem commit; o comando as cita.
+- Ela contém o plano e o que o Git ignora em `docs/plans/` e `.agents/results/api-contracts/`, mas não pacotes instalados nem um arquivo `.env`.
+- Os papéis `qa`, `design`, `judge` e `explore` não alteram arquivos e não recebem pasta. Uma tarefa que falhou mantém sua pasta para a próxima tentativa.
+
+### run merge {#run-merge}
+
+Faz commit do que as tarefas concluídas deixaram em suas pastas, mescla-as na sua branch atual na ordem das dependências e executa as verificações do plano no resultado.
+
+```text
+oma run merge --session-id <id> [--yes]
+```
+
+**Opções:**
+
+| Opção | Descrição |
+|:-----|:-----------|
+| `--session-id <id>` | Sessão do plano. Obrigatório. |
+| `-y, --yes` | Grava os commits sem perguntar. Um agente só pode usar esta opção quando você concordou. Sem ela, o comando mostra o que faria e pergunta; onde não há terminal, não muda nada e termina com `1`. |
+
+**Notas de comportamento:**
+- Também mescla worktrees criadas por `oma agent spawn --isolation worktree`, Claude Code ou Orca: a execução de uma tarefa informa onde ela trabalhou.
+- O título da tarefa vira a mensagem do commit. Os commits têm sua identidade do Git, passam pelos hooks do Git do projeto e por `scm.merge_invariants`, e só recebem uma linha de coautor quando `scm.co_author` a pede. Nenhum push é feito.
+- O comando para antes do primeiro commit e cita os arquivos quando suas próprias mudanças não têm commit, quando um arquivo novo existe nos dois lados ou quando uma tarefa deixou um provável segredo ou um arquivo fora do seu `scope`.
+- Um conflito fica aberto na sua pasta. Resolva-o, faça commit e execute o comando de novo: ele continua com as tarefas que restam. Ou desfaça o merge com `git merge --abort`.
+- Relatórios, planos e contratos escritos pelos agentes são copiados para o projeto. Depois do merge, uma pasta de `oma run worktrees` é removida, a menos que um arquivo ignorado só exista ali.
+
+**Códigos de saída:** `0` se todo o trabalho concluído está mesclado e todas as verificações passam; `1` se algo está em aberto, como uma tarefa não concluída, um conflito ou uma verificação que falhou.
+
+**Exemplo:**
+```bash
+oma run worktrees --session-id 20261225-101500
+# task-1  backend   created  /projects/shop-20261225-101500-task-1  on oma/20261225-101500/task-1
+# task-2  frontend  waits for task-1
+oma agent spawn backend "Build the login API" 20261225-101500 --task-id task-1 -w ../shop-20261225-101500-task-1
+oma run merge --session-id 20261225-101500
 ```
 
 ---
