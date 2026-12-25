@@ -253,7 +253,7 @@ Opiekun OMA czyta jeden commit każdego repozytorium, a agent ładuje dokładnie
 
 Trzy działają inaczej:
 
-- **last30days** jest instalowany: `oma market update` instaluje sprawdzoną wersję. Zobacz [Badania rynku](../guide/market-research.md).
+- **last30days** jest instalowany: `oma market update` pyta, a potem instaluje sprawdzoną wersję. Zobacz [Badania rynku](../guide/market-research.md).
 - **Understand-Anything** działa tylko jako kompletna wtyczka: agent używa zainstalowanej albo po Twojej zgodzie pobiera i buduje sprawdzoną wersję. Zobacz [Objaśnianie kodu](../guide/code-explainer.md).
 - **HyperFrames** podąża za swoim najnowszym wydaniem, a jego umiejętności muszą do niego pasować: `oma video doctor --install` instaluje je w najnowszej wersji. Zobacz [Generowanie wideo](../guide/video-generation.md).
 

@@ -39,7 +39,7 @@ Cursor と Windsurf のコミュニティの反応を直近 90 日間で比較�
 ## エンジンをインストールする（Python 3.12 以降が必要） {#always-the-latest-engine--nothing-to-install}
 
 ```bash
-oma market update   # installs the version that OMA has reviewed, or moves an installed one to it
+oma market update   # asks, then installs the version that OMA has reviewed, or moves an installed one to it
 ```
 
 ```bash
@@ -54,7 +54,8 @@ oma market resolve
 # save_dir: <workspace>/.agents/results/market/raw
 ```
 
-- `resolve` はインストール済みのスキルディレクトリだけを参照し、ネットワークには一切アクセスしません。何もインストールされていない場合は `ok` にならず、インストールコマンドを示します。`oma market update` を実行する前にスキルが確認を求めます。
+- `resolve` はインストール済みのスキルディレクトリだけを参照し、ネットワークには一切アクセスしません。何もインストールされていない場合は `ok` にならず、`oma market update` を示します。
+- エンジンは別の作者のプログラムなので、`oma market update` はインストールする前に許可を求めます。エージェントが実行した場合と `--json` を付けた場合は答える人がいないため、何もインストールせず、その旨を表示します。そのときはエージェントがあなたに尋ねてから `oma market update --yes` を実行します。
 - `oma update` はエンジンに触れません。そのあとに `oma market update` を実行してください。OMA の新しいリリースで、[確認済みのバージョン](../core-concepts/skills.md#skills-from-other-repositories)が新しくなっていることがあります。
 - Python の選択順は `LAST30DAYS_PYTHON` → `market.python` → PATH 上の `python3.14`、`python3.13`、`python3.12`、`python3`、`python`（3.12 以上が必要）→ `uv python find '>=3.12'` です。見つからない場合、`resolve` は ok にならず、インストール方法を表示します。スキルは Web 検索だけの調査に劣化させず、停止します。
 - エンジンの設定と API キーは `~/.config/last30days/` にあります。上流のセットアップウィザードが同意を得て書き込むため、エンジン更新後も残ります。
@@ -117,7 +118,7 @@ flowchart TD
 | 状況 | 結果 |
 |---|---|
 | detect-trap がトピックを拒否 | 言い換えを表示し、エンジンを実行しません。`--force` はユーザーが明示的に再確認した後だけ使います |
-| エンジンが未インストール | `ok: false` → `oma market update`（skills CLI でインストールします） |
+| エンジンが未インストール | `ok: false`。エージェントがあなたに尋ねてから `oma market update --yes` を実行します（skills CLI でインストールします） |
 | Python 3.12 以降がない | インストール方法（brew / apt / `uv python install 3.12`）を含む `ok: false`。または `LAST30DAYS_PYTHON` / `market.python` を設定します。Web 検索だけの代替はありません |
 | `oma market update` が失敗 | skills CLI のエラーが表示されます。既存のインストールは引き続き動作します |
 | キーのないソース | エンジン内でスキップし、フッターに列挙します。上流のセットアップウィザードで有効にできます |

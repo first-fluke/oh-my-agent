@@ -39,7 +39,7 @@ description: skills CLI를 통해 스킬로 설치되는 upstream mvanhorn/last3
 ## 엔진 설치(Python 3.12 이상 필요) {#always-the-latest-engine--nothing-to-install}
 
 ```bash
-oma market update   # installs the version that OMA has reviewed, or moves an installed one to it
+oma market update   # asks, then installs the version that OMA has reviewed, or moves an installed one to it
 ```
 
 ```bash
@@ -54,7 +54,8 @@ oma market resolve
 # save_dir: <workspace>/.agents/results/market/raw
 ```
 
-- `resolve`는 설치된 스킬 디렉토리만 읽으며 네트워크에 접근하지 않습니다. 설치된 것이 없으면 ok가 아니며 설치 명령을 알려줍니다. 스킬은 `oma market update`를 실행하기 전에 사용자에게 묻습니다.
+- `resolve`는 설치된 스킬 디렉토리만 읽으며 네트워크에 접근하지 않습니다. 설치된 것이 없으면 ok가 아니며 `oma market update`를 알려줍니다.
+- 엔진은 다른 제작자의 프로그램이므로 `oma market update`는 설치하기 전에 묻습니다. 에이전트가 실행하거나 `--json`을 붙이면 대답할 사람이 없으므로 아무것도 설치하지 않고 그 사실을 알립니다. 그러면 에이전트가 사용자에게 묻고 `oma market update --yes`를 실행합니다.
 - `oma update`는 엔진을 건드리지 않습니다. 그다음에 `oma market update`를 실행하세요. OMA의 새 릴리스에 [더 새로운 검토 버전](../core-concepts/skills.md#skills-from-other-repositories)이 들어 있을 수 있습니다.
 - Python 선택 순서: `LAST30DAYS_PYTHON` → `market.python` → PATH의 `python3.14`, `python3.13`, `python3.12`, `python3`, `python`(3.12 이상이어야 함) → `uv python find '>=3.12'`. 사용할 Python이 없으면 `resolve`가 ok가 아니며 설치 힌트를 출력합니다. 스킬은 웹 검색 전용 조사로 낮추지 않고 중지합니다.
 - 엔진 설정과 API 키는 upstream 설정 마법사가 동의를 받아 기록하는 `~/.config/last30days/`에 저장되므로 엔진을 업데이트한 뒤에도 유지됩니다.
@@ -117,7 +118,7 @@ flowchart TD
 | 상황 | 결과 |
 |---|---|
 | detect-trap이 주제를 거부함 | 재구성안을 보여주고 엔진은 실행하지 않습니다. 사용자가 명시적으로 다시 확인한 뒤에만 `--force`를 사용합니다 |
-| 엔진이 설치되지 않음 | `ok: false`가 됩니다. `oma market update`를 실행합니다(skills CLI로 설치합니다) |
+| 엔진이 설치되지 않음 | `ok: false`가 됩니다. 에이전트가 사용자에게 묻고 `oma market update --yes`를 실행합니다(skills CLI로 설치합니다) |
 | Python 3.12 이상이 없음 | 설치 힌트(brew / apt / `uv python install 3.12`)와 함께 `ok: false`가 됩니다. 또는 `LAST30DAYS_PYTHON` / `market.python`을 설정합니다. 웹 검색 전용 대체 경로는 없습니다 |
 | `oma market update` 실패 | skills CLI 오류를 보여줍니다. 기존 설치는 계속 동작합니다 |
 | 키가 없는 소스 | 엔진 안에서 건너뛰고 푸터에 기록합니다. upstream 설정 마법사에서 활성화합니다 |

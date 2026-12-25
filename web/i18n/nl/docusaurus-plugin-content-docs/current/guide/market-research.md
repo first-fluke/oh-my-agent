@@ -39,7 +39,7 @@ Het resultaat is één brief in `.agents/results/market/{topic-slug}-{YYYYMMDD}.
 ## De engine installeren (Python 3.12+ vereist) {#always-the-latest-engine--nothing-to-install}
 
 ```bash
-oma market update   # installs the version that OMA has reviewed, or moves an installed one to it
+oma market update   # asks, then installs the version that OMA has reviewed, or moves an installed one to it
 ```
 
 ```bash
@@ -54,7 +54,8 @@ oma market resolve
 # save_dir: <workspace>/.agents/results/market/raw
 ```
 
-- `resolve` leest alleen geïnstalleerde skillmappen en raakt het netwerk nooit aan. Wanneer niets is geïnstalleerd, is `resolve` niet ok en noemt het het installatiecommando; de skill vraagt eerst toestemming voordat `oma market update` wordt uitgevoerd.
+- `resolve` leest alleen geïnstalleerde skillmappen en raakt het netwerk nooit aan. Wanneer niets is geïnstalleerd, is `resolve` niet ok en noemt het `oma market update`.
+- `oma market update` vraagt toestemming voordat het iets installeert, omdat de engine een programma van een andere auteur is. Onder een agent, en met `--json`, kan niemand antwoorden: het commando installeert dan niets en meldt dat. De agent vraagt het daarna aan jou en voert `oma market update --yes` uit.
 - `oma update` laat de engine ongemoeid. Voer daarna `oma market update` uit: een nieuwe OMA-release kan [een nieuwere beoordeelde versie](../core-concepts/skills.md#skills-from-other-repositories) meebrengen.
 - Python: `LAST30DAYS_PYTHON` → `market.python` → `python3.14`, `python3.13`, `python3.12`, `python3`, `python` op PATH (moet ≥ 3.12 zijn) → `uv python find '>=3.12'`. Als niets wordt gevonden, is `resolve` niet ok en geeft het de installatietip; de skill stopt in plaats van terug te vallen op onderzoek dat alleen via websearch werkt.
 - Engineconfiguratie en API-keys staan in `~/.config/last30days/` (geschreven door de upstream-setupwizard met jouw toestemming), zodat ze updates van de engine overleven.
@@ -117,7 +118,7 @@ flowchart TD
 | Situatie | Resultaat |
 |---|---|
 | Onderwerp geweigerd door detect-trap | Herformulering getoond; engine wordt niet uitgevoerd. `--force` alleen na expliciete herbevestiging van de gebruiker |
-| Engine niet geïnstalleerd | `ok: false` → `oma market update` (installeert deze met de skills CLI) |
+| Engine niet geïnstalleerd | `ok: false`; de agent vraagt het aan jou en voert dan `oma market update --yes` uit (installeert deze met de skills CLI) |
 | Geen Python 3.12+ | `ok: false` met installatietip (brew / apt / `uv python install 3.12`), of stel `LAST30DAYS_PYTHON` / `market.python` in; geen vervanging die alleen websearch gebruikt |
 | `oma market update` faalt | De foutmelding van de skills CLI wordt getoond; een bestaande installatie blijft werken |
 | Bronnen zonder keys | Binnen de engine overgeslagen en in de footer vermeld; activeer ze via de upstream-setupwizard |

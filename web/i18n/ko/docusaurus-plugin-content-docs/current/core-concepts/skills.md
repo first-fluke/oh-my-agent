@@ -253,7 +253,7 @@ OMA 메인테이너가 저장소마다 커밋 하나를 읽고, 에이전트는 
 
 세 가지는 방식이 다릅니다.
 
-- **last30days**는 설치합니다. `oma market update`가 검토된 버전을 설치합니다. [시장 조사](../guide/market-research.md)를 참고하세요.
+- **last30days**는 설치합니다. `oma market update`가 먼저 묻고 검토된 버전을 설치합니다. [시장 조사](../guide/market-research.md)를 참고하세요.
 - **Understand-Anything**은 플러그인 전체가 있어야 실행됩니다. 에이전트는 설치된 플러그인을 쓰고, 없으면 동의를 받은 뒤 검토된 버전을 내려받아 빌드합니다. [코드 설명서](../guide/code-explainer.md)를 참고하세요.
 - **HyperFrames**는 항상 최신 릴리스를 쓰므로 스킬도 그에 맞아야 합니다. `oma video doctor --install`이 최신 버전의 스킬을 설치합니다. [영상 생성](../guide/video-generation.md)을 참고하세요.
 

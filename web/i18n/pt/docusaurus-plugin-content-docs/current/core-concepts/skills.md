@@ -253,7 +253,7 @@ Um mantenedor da OMA lê um commit de cada repositório, e o agente carrega exat
 
 Três funcionam de outra forma:
 
-- **last30days** é instalado: `oma market update` instala a versão revisada. Consulte [Pesquisa de mercado](../guide/market-research.md).
+- **last30days** é instalado: `oma market update` pergunta e depois instala a versão revisada. Consulte [Pesquisa de mercado](../guide/market-research.md).
 - **Understand-Anything** só funciona como plugin completo: o agente usa um já instalado ou, depois do seu sim, baixa e compila a versão revisada. Consulte [Explicador de código](../guide/code-explainer.md).
 - **HyperFrames** segue sua versão mais recente, e as skills dele precisam corresponder: `oma video doctor --install` as instala na versão mais recente. Consulte [Geração de vídeo](../guide/video-generation.md).
 

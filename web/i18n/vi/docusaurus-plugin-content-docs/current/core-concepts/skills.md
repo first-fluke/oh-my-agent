@@ -253,7 +253,7 @@ Người bảo trì OMA đọc một commit của mỗi repository, và agent t�
 
 Ba trường hợp hoạt động khác:
 
-- **last30days** được cài đặt: `oma market update` cài phiên bản đã xem xét. Xem [Nghiên cứu thị trường](../guide/market-research.md).
+- **last30days** được cài đặt: `oma market update` hỏi trước rồi cài phiên bản đã xem xét. Xem [Nghiên cứu thị trường](../guide/market-research.md).
 - **Understand-Anything** chỉ chạy khi có plugin đầy đủ: agent dùng plugin đã cài hoặc, sau khi bạn đồng ý, checkout và build phiên bản đã xem xét. Xem [Code Explainer](../guide/code-explainer.md).
 - **HyperFrames** theo bản phát hành mới nhất của nó, và các skill của nó phải khớp theo: `oma video doctor --install` cài chúng ở phiên bản mới nhất. Xem [Tạo video](../guide/video-generation.md).
 

@@ -21,7 +21,6 @@ import {
   installSkills,
   probeSkillDir,
   type SkillsCliSpawn,
-  skillsAddCommand,
   type UpstreamSkill,
 } from "../../platform/skill-install.js";
 
@@ -36,10 +35,6 @@ export const LAST30DAYS_SKILL: UpstreamSkill = {
   entryRelative: LAST30DAYS_ENTRY,
   pluginCache: path.join("last30days-skill", "last30days"),
 };
-
-export const LAST30DAYS_INSTALL_COMMAND = skillsAddCommand(LAST30DAYS_REPO, [
-  LAST30DAYS_SKILL.name,
-]);
 
 /** Keys from the retired managed-copy policy: accepted, ignored, reported. */
 export const DEPRECATED_MARKET_KEYS = [
@@ -300,7 +295,7 @@ export async function resolveMarketEngine(
       ok: false,
       python,
       saveDir,
-      reason: `last30days is not installed — run \`oma market update\` (runs \`${LAST30DAYS_INSTALL_COMMAND}\`), or set market.path / ${LAST30DAYS_ENV_HOME}`,
+      reason: `last30days is not installed — run \`oma market update\`, or set market.path / ${LAST30DAYS_ENV_HOME}`,
       probed,
       warnings,
     };
@@ -333,7 +328,12 @@ export async function resolveMarketEngine(
 // ---------------------------------------------------------------------------
 
 export type MarketUpdateAction =
-  "installed" | "updated" | "skipped-pinned" | "skipped-plugin" | "failed";
+  | "installed"
+  | "updated"
+  | "skipped-pinned"
+  | "skipped-plugin"
+  | "declined"
+  | "failed";
 
 export interface MarketUpdateResult {
   action: MarketUpdateAction;
@@ -345,9 +345,15 @@ export interface MarketUpdateResult {
  * Install the listed version of last30days, over an older copy too: `skills
  * update` would stay on the ref that copy came from. Pinned copies (market.path
  * / LAST30DAYS_HOME) and Claude plugin installs are left to their owners.
+ *
+ * `confirm` gets the copy that would be replaced. The skills CLI asks nothing,
+ * so another author's program arrives only when this says yes.
  */
 export async function updateMarketEngine(
-  opts: Omit<ResolveMarketOptions, "skipPython"> & { spawn?: SkillsCliSpawn },
+  opts: Omit<ResolveMarketOptions, "skipPython"> & {
+    confirm: (installed?: EngineInstall) => Promise<boolean>;
+    spawn?: SkillsCliSpawn;
+  },
 ): Promise<MarketUpdateResult> {
   const before = await resolveMarketEngine({ ...opts, skipPython: true });
   const source = before.engine?.source ?? "";
@@ -359,6 +365,9 @@ export async function updateMarketEngine(
   } else if (source.startsWith("home:claude-plugin-cache")) {
     action = "skipped-plugin";
     detail = "installed as a Claude Code plugin; update it with /plugin";
+  } else if (!(await opts.confirm(before.engine))) {
+    action = "declined";
+    detail = "nothing was installed";
   } else {
     const r = installSkills(LAST30DAYS_REPO, [LAST30DAYS_SKILL.name], {
       spawn: opts.spawn,

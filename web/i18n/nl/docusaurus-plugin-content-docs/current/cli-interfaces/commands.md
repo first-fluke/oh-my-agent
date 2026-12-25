@@ -1759,7 +1759,7 @@ oma market resolve --output json
 oma market run "$TOPIC" --days 30 --emit=compact
 ```
 
-`market detect-trap` geeft exitcode 2 terug met een herformulering voor keyword traps of te brede onderwerpen; `--force` omzeilt die gate alleen wanneer de gebruiker expliciet wil doorgaan. `market resolve` accepteert `--refresh` en `--offline`, en `market update` installeert de versie van last30days die OMA heeft beoordeeld, of brengt een geïnstalleerde engine naar die versie. `market run` geeft de resterende argumenten door aan de opgeloste Python-engine en voegt `--save-dir` uit `market.save_dir` toe wanneer een onderwerp is opgegeven. Lees [Marktonderzoek](../guide/market-research.md) voordat je upstreamvlaggen kiest; de `--help`-uitvoer hoort bij de beheerde engine en verandert per release.
+`market detect-trap` geeft exitcode 2 terug met een herformulering voor keyword traps of te brede onderwerpen; `--force` omzeilt die gate alleen wanneer de gebruiker expliciet wil doorgaan. `market resolve` accepteert `--refresh` en `--offline`, en `market update` installeert de versie van last30days die OMA heeft beoordeeld, of brengt een geïnstalleerde engine naar die versie. Het vraagt eerst toestemming; zonder terminal, of met `--json`, installeert het niets zonder `--yes`. `market run` geeft de resterende argumenten door aan de opgeloste Python-engine en voegt `--save-dir` uit `market.save_dir` toe wanneer een onderwerp is opgegeven. Lees [Marktonderzoek](../guide/market-research.md) voordat je upstreamvlaggen kiest; de `--help`-uitvoer hoort bij de beheerde engine en verandert per release.
 
 ### docs
 
