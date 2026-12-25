@@ -6,9 +6,10 @@
  * reads `CLAUDE.md` alone — unless that file imports `AGENTS.md`. oma never
  * writes an OMA block into `CLAUDE.md`; the single import line below is the
  * only thing it adds, so the file stays user-owned while AGENTS.md still
- * reaches Claude Code.
+ * reaches Claude Code. A `CLAUDE.md` that is a link to `AGENTS.md` is left
+ * alone: both names lead to one file, and Claude Code reads it either way.
  */
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { join } from "node:path";
 import { atomicWriteFileSync } from "../utils/safe-write.js";
 
@@ -16,6 +17,19 @@ export const AGENTS_MD_IMPORT_LINE = "@AGENTS.md";
 
 /** Matches `@AGENTS.md` / `@./AGENTS.md` on its own line (Claude Code import). */
 const IMPORT_PATTERN = /^\s*@(?:\.\/)?AGENTS\.md\s*$/m;
+
+/** Whether both names in `targetDir` lead to one file, through a link. */
+function leadsToAgentsMd(targetDir: string): boolean {
+  try {
+    return (
+      realpathSync(join(targetDir, "CLAUDE.md")) ===
+      realpathSync(join(targetDir, "AGENTS.md"))
+    );
+  } catch {
+    // A link that leads nowhere, or no AGENTS.md.
+    return false;
+  }
+}
 
 /** True when `content` already imports AGENTS.md. */
 export function hasAgentsMdImport(content: string): boolean {
@@ -36,7 +50,7 @@ export function appendAgentsMdImport(content: string): string {
  */
 export function claudeMdShadowsAgentsMd(targetDir: string): boolean {
   const path = join(targetDir, "CLAUDE.md");
-  if (!existsSync(path)) return false;
+  if (!existsSync(path) || leadsToAgentsMd(targetDir)) return false;
   try {
     return !hasAgentsMdImport(readFileSync(path, "utf-8"));
   } catch {
@@ -50,7 +64,7 @@ export function claudeMdShadowsAgentsMd(targetDir: string): boolean {
  */
 export function ensureAgentsMdImport(targetDir: string): boolean {
   const path = join(targetDir, "CLAUDE.md");
-  if (!existsSync(path)) return false;
+  if (!existsSync(path) || leadsToAgentsMd(targetDir)) return false;
   let content: string;
   try {
     content = readFileSync(path, "utf-8");
