@@ -169,6 +169,15 @@ pub const TYPES: [Kind; 6] = [
     Kind::ENUM_DECLARATION,
 ];
 
+/// What several files can declare together.
+const GROWING: [Kind; 5] = [
+    Kind::CLASS_DECLARATION,
+    Kind::INTERFACE_DECLARATION,
+    Kind::ENUM_DECLARATION,
+    Kind::MODULE_DECLARATION,
+    Kind::FUNCTION_DECLARATION,
+];
+
 /// Keys of objects and patterns, and attributes: they mean what somebody else says.
 const KEYS: [Kind; 7] = [
     Kind::BINDING_ELEMENT,
@@ -510,6 +519,9 @@ impl<'l> Look<'l, '_> {
         if !symbol.flags.has(symbols::ALIAS) {
             return Ok(Some(symbol));
         }
+        // Another file adds to it by the name that its module has for it.
+        let imports = self.imports(&symbol)?.into_iter();
+        self.seen.declares.extend(imports.map(|import| import.name));
         let target = self.checker.aliased(&symbol)?;
         let target = target.filter(|target| !target.declarations.is_empty());
         if target.is_none() {
@@ -920,6 +932,13 @@ impl<'l> Look<'l, '_> {
                 self.choose(Choice::Anywhere);
                 self.go(Step::Branch, node);
             }
+            // `keyof Cart`, but not `readonly Cart[]`. In `K extends keyof Cart` and `[K in keyof Cart]` one more
+            // name changes nothing for the others.
+            Kind::TYPE_OPERATOR if parent.kind() != Kind::TYPE_PARAMETER => {
+                let of = node.children().next().unwrap_or(node.missing());
+                let is_list = [Kind::ARRAY_TYPE, Kind::TUPLE_TYPE].contains(&of.kind());
+                self.seen.takes_all |= !is_list;
+            }
             Kind::AS_EXPRESSION | Kind::TYPE_ASSERTION_EXPRESSION => {
                 let type_ = node.child(Part::Type);
                 if is_const(type_) {
@@ -1143,6 +1162,10 @@ impl<'l> Look<'l, '_> {
         let kind = node.kind();
         self.seen.is_own_type = TYPES.contains(&kind) && self.file.path.is_some();
         self.seen.can_grow = is_class(node) || kind == Kind::INTERFACE_DECLARATION;
+        if GROWING.contains(&kind) {
+            let name = node.child(Part::Name).text().into_owned();
+            self.seen.declares.push(name);
+        }
         let (type_, value) = (node.child(Part::Type), node.child(Part::Initializer));
         match kind {
             _ if VALUES.contains(&kind) => match type_.is_missing() {

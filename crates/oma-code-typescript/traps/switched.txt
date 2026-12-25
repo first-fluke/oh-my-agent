@@ -1,0 +1,300 @@
+=== .gitignore
+node_modules
+=== package.json
+{ "name": "switched", "private": true, "dependencies": { "kit": "1" } }
+=== tsconfig.json
+{ "compilerOptions": { "strict": true, "module": "esnext", "moduleResolution": "bundler", "target": "es2022", "types": [] }, "include": ["src"] }
+=== node_modules/kit/package.json
+{ "name": "kit", "types": "./index.d.ts" }
+=== node_modules/kit/index.d.ts
+export interface Register {}
+=== src/own/register.ts
+export interface Register {}
+=== src/own/kinds.ts
+import type { Register } from "./register";
+export interface Plain { total: number; } // is:own/Plain/total
+export interface Rich { total: number; } // is:own/Rich/total
+export declare function cart(): Register extends { rich: true } ? Rich : Plain;
+=== src/own/more.ts
+export {};
+declare module "./register" { interface Register { rich: true } }
+=== src/own/page.ts
+import { cart } from "./kinds";
+export const direct = cart().total; // use:own/Rich/total other:own/Plain/total
+=== src/own/shelf.ts
+import { cart } from "./kinds";
+export const first = () => cart();
+=== src/own/far.ts
+import { first } from "./shelf";
+export const indirect = first().total; // use:own/Rich/total other:own/Plain/total
+=== src/passed/register.ts
+export interface Switches {}
+=== src/passed/index.ts
+export * from "./register";
+=== src/passed/kinds.ts
+import type { Switches } from "./index";
+export interface Plain { total: number; } // is:passed/Plain/total
+export interface Rich { total: number; } // is:passed/Rich/total
+export declare function cart(): Switches extends { rich: true } ? Rich : Plain;
+=== src/passed/more.ts
+export {};
+declare module "./index" { interface Switches { rich: true } }
+=== src/passed/page.ts
+import { cart } from "./kinds";
+export const passed = cart().total; // use:passed/Rich/total other:passed/Plain/total
+=== src/key/table.ts
+export interface Table { plain: 1 }
+=== src/key/kinds.ts
+import type { Table } from "./table";
+export interface Plain { total: number; } // is:key/Plain/total
+export interface Rich { total: number; } // is:key/Rich/total
+export declare function cart(): "rich" extends keyof Table ? Rich : Plain;
+=== src/key/more.ts
+export {};
+declare module "./table" { interface Table { rich: true } }
+=== src/key/page.ts
+import { cart } from "./kinds";
+export const byKey = cart().total; // use:key/Rich/total other:key/Plain/total
+=== src/value/options.ts
+export interface Options {}
+export interface Usual { rich: false }
+export type All = Omit<Usual, keyof Options> & Options;
+=== src/value/kinds.ts
+import type { All } from "./options";
+export interface Plain { total: number; } // is:value/Plain/total
+export interface Rich { total: number; } // is:value/Rich/total
+export declare function cart(): All["rich"] extends true ? Rich : Plain;
+=== src/value/more.ts
+export {};
+declare module "./options" { interface Options { rich: true } }
+=== src/value/page.ts
+import { cart } from "./kinds";
+export const byValue = cart().total; // use:value/Rich/total other:value/Plain/total
+=== src/without/options.ts
+export interface Plain { total: number; } // is:without/Plain/total
+export interface Rich { total: number; } // is:without/Rich/total
+export interface Options {}
+export interface Usual { cart: Plain }
+export declare const all: Omit<Usual, keyof Options> & Options;
+=== src/without/more.ts
+import type { Rich } from "./options";
+declare module "./options" { interface Options { cart: Rich } }
+=== src/without/page.ts
+import { all } from "./options";
+export const without = all.cart.total; // use:without/Rich/total other:without/Plain/total
+=== src/each/table.ts
+export interface Plain { total: number; } // is:each/Plain/total
+export interface Shelves { plain: Plain }
+export declare const some: Shelves[keyof Shelves];
+=== src/each/more.ts
+export interface Rich { total: number; } // is:each/Rich/total
+declare module "./table" { interface Shelves { rich: Rich } }
+=== src/each/page.ts
+import { some } from "./table";
+export const ofEach = some.total; // use:each/Plain/total use:each/Rich/total
+=== src/class/shelf.ts
+export class Shelf { static readonly kind = "shelf"; }
+=== src/class/kinds.ts
+import type { Shelf } from "./shelf";
+export interface Plain { total: number; } // is:class/Plain/total
+export interface Rich { total: number; } // is:class/Rich/total
+export declare function cart(): Shelf extends { rich: true } ? Rich : Plain;
+=== src/class/more.ts
+export {};
+declare module "./shelf" { interface Shelf { rich: true } }
+=== src/class/page.ts
+import { cart } from "./kinds";
+export const byClass = cart().total; // use:class/Rich/total other:class/Plain/total
+=== src/space/shop.ts
+export namespace Shop { export interface Parts { plain: 1 } }
+=== src/space/kinds.ts
+import type { Shop } from "./shop";
+export interface Plain { total: number; } // is:space/Plain/total
+export interface Rich { total: number; } // is:space/Rich/total
+export declare function cart(): Shop.Parts extends { rich: true } ? Rich : Plain;
+=== src/space/more.ts
+export {};
+declare module "./shop" { namespace Shop { interface Parts { rich: true } } }
+=== src/space/page.ts
+import { cart } from "./kinds";
+export const inSpace = cart().total; // use:space/Rich/total other:space/Plain/total
+=== src/list/color.ts
+export enum Color { Red = "red" }
+=== src/list/kinds.ts
+import type { Color } from "./color";
+export interface Plain { total: number; } // is:list/Plain/total
+export interface Rich { total: number; } // is:list/Rich/total
+export declare function cart(): "Blue" extends keyof typeof Color ? Rich : Plain;
+=== src/list/more.ts
+export {};
+declare module "./color" { enum Color { Blue = "blue" } }
+=== src/list/page.ts
+import { cart } from "./kinds";
+export const inList = cart().total; // use:list/Rich/total other:list/Plain/total
+=== src/infer/register.ts
+export interface Slots {}
+export interface Plain { total: number; } // is:infer/Plain/total
+export type Chosen = Slots extends { cart: infer C } ? C : Plain;
+export declare function cart(): Chosen;
+=== src/infer/rich.ts
+export interface Rich { total: number; } // is:infer/Rich/total
+=== src/infer/more.ts
+import type { Rich } from "./rich";
+declare module "./register" { interface Slots { cart: Rich } }
+=== src/infer/page.ts
+import { cart } from "./register";
+export const inferred = cart().total; // use:infer/Rich/total other:infer/Plain/total
+=== src/global/register.ts
+declare global { interface Shown {} }
+export interface Plain { total: number; } // is:global/Plain/total
+export interface Rich { total: number; } // is:global/Rich/total
+export declare function cart(): Shown extends { rich: true } ? Rich : Plain;
+=== src/global/more.ts
+export {};
+declare global { interface Shown { rich: true } }
+=== src/global/page.ts
+import { cart } from "./register";
+export const forAll = cart().total; // use:global/Rich/total other:global/Plain/total
+=== src/package/more.d.ts
+import "kit";
+declare module "kit" { interface Register { rich: true } }
+=== src/package/page.ts
+import type { Register } from "kit";
+interface Plain { total: number; } // is:package/Plain/total
+interface Rich { total: number; } // is:package/Rich/total
+declare const cart: Register extends { rich: true } ? Rich : Plain;
+export const ofPackage = cart.total; // use:package/Rich/total other:package/Plain/total
+=== src/same/register.ts
+export interface Unchanged {}
+=== src/same/kinds.ts
+import type { Unchanged } from "./register";
+export interface Plain { total: number; } // is:same/Plain/total
+export interface Rich { total: number; } // is:same/Rich/total
+export declare function cart(): Unchanged extends { rich: true } ? Rich : Plain;
+=== src/same/more.ts
+export {};
+declare module "./other" { interface Unchanged { rich: true } }
+=== src/same/other.ts
+export interface Unchanged { second: 1 }
+=== src/same/page.ts
+import { cart } from "./kinds";
+export const unchanged = cart().total; // use:same/Plain/total other:same/Rich/total
+=== src/around/register.ts
+export interface Wide {}
+=== src/around/index.ts
+export { Wide } from "./register";
+=== src/around/kinds.ts
+import type { Wide } from "./register";
+export interface Plain { total: number; } // is:around/Plain/total
+export interface Rich { total: number; } // is:around/Rich/total
+export declare function cart(): Wide extends { rich: true } ? Rich : Plain;
+=== src/around/more.ts
+export {};
+declare module "./index" { interface Wide { rich: true } }
+=== src/around/page.ts
+import { cart } from "./kinds";
+export const around = cart().total; // use:around/Rich/total other:around/Plain/total
+=== src/renamed/register.ts
+export interface Inner {}
+=== src/renamed/inner.ts
+export { Inner as Outer } from "./register";
+=== src/renamed/index.ts
+export * from "./inner";
+=== src/renamed/kinds.ts
+import type { Outer } from "./index";
+export interface Plain { total: number; } // is:renamed/Plain/total
+export interface Rich { total: number; } // is:renamed/Rich/total
+export declare function cart(): Outer extends { rich: true } ? Rich : Plain;
+=== src/renamed/more.ts
+import "./index";
+declare module "./index" { interface Outer { rich: true } }
+=== src/renamed/page.ts
+import { cart } from "./kinds";
+export const renamed = cart().total; // use:renamed/Rich/total other:renamed/Plain/total
+=== node_modules/bundle/package.json
+{ "name": "bundle", "types": "./index.d.ts" }
+=== node_modules/bundle/index.d.ts
+export { T as Theme, C as Choose } from "./chunk";
+=== node_modules/bundle/chunk.d.ts
+interface Theme {}
+type Choose<A, B> = Theme extends { rich: true } ? A : B;
+export { type Theme as T, type Choose as C };
+=== src/bundle/kinds.ts
+import type { Choose } from "bundle";
+export interface Plain { total: number; } // is:bundle/Plain/total
+export interface Rich { total: number; } // is:bundle/Rich/total
+export declare function cart(): Choose<Rich, Plain>;
+=== src/bundle/more.ts
+export {};
+declare module "bundle" { interface Theme { rich: true } }
+=== src/bundle/page.ts
+import { cart } from "./kinds";
+export const bundled = cart().total; // use:bundle/Rich/total other:bundle/Plain/total
+=== src/base/shelf.ts
+export interface Case { size: number }
+export declare const shelf: Case;
+=== src/base/extra.ts
+export interface Extra { total: number; } // is:base/Extra/total
+=== src/base/more.ts
+import type { Extra } from "./extra";
+declare module "./shelf" { interface Case extends Extra {} }
+=== src/base/page.ts
+import { shelf } from "./shelf";
+export const ofBase = shelf.total; // use:base/Extra/total
+=== src/event/bus.ts
+export interface Bus { on(event: string, listen: (...given: any[]) => void): void }
+export declare const bus: Bus;
+=== src/event/app.ts
+export interface App { start(): void } // is:event/App/start
+=== src/event/more.ts
+import type { App } from "./app";
+declare module "./bus" { interface Bus { on(event: "ready", listen: (app: App) => void): void } }
+=== src/event/page.ts
+import { bus } from "./bus";
+bus.on("ready", (app) => app.start()); // use:event/App/start
+=== src/render/render.ts
+export interface Render { (content: string): void }
+export declare const render: Render;
+=== src/render/head.ts
+export interface Head { title: string; } // is:render/Head/title
+=== src/render/more.ts
+import type { Head } from "./head";
+declare module "./render" { interface Render { (content: string, head: Head): void } }
+=== src/render/page.ts
+import { render } from "./render";
+render("cart", { title: "Cart" }); // use:render/Head/title
+=== core/register.ts
+export interface Register {}
+=== core/kinds.ts
+import type { Register } from "./register";
+export interface Plain { total: number; } // is:core/Plain/total
+export interface Rich { total: number; } // is:core/Rich/total
+export declare function cart(): Register extends { rich: true } ? Rich : Plain;
+=== core/shelf.ts
+import { cart } from "./kinds";
+export const first = () => cart();
+=== apps/left/tsconfig.json
+{ "compilerOptions": { "strict": true, "module": "esnext", "moduleResolution": "bundler", "types": [] }, "include": ["."] }
+=== apps/left/register.d.ts
+import "../../core/register";
+declare module "../../core/register" { interface Register { rich: true } }
+=== apps/left/page.ts
+import { cart } from "../../core/kinds";
+import { first } from "../../core/shelf";
+export const inLeft = cart().total; // use:core/Rich/total other:core/Plain/total
+export const farLeft = first().total; // use:core/Rich/total other:core/Plain/total
+=== apps/right/tsconfig.json
+{ "compilerOptions": { "strict": true, "module": "esnext", "moduleResolution": "bundler", "types": [] }, "include": ["."] }
+=== apps/right/page.ts
+import { cart } from "../../core/kinds";
+import { first } from "../../core/shelf";
+export const inRight = cart().total; // use:core/Plain/total other:core/Rich/total
+export const farRight = first().total; // use:core/Plain/total other:core/Rich/total
+=== apps/third/tsconfig.json
+{ "compilerOptions": { "strict": true, "module": "esnext", "moduleResolution": "bundler", "types": [] }, "include": ["."] }
+=== apps/third/register.d.ts
+import "../../core/register";
+declare module "../../core/register" { interface Register { poor: true } }
+=== apps/third/page.ts
+import { cart } from "../../core/kinds";
+export const inThird = cart().total; // use:core/Plain/total other:core/Rich/total

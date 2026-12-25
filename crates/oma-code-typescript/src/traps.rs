@@ -396,6 +396,21 @@ fn references_behind_a_guess() {
     check(include_str!("../traps/indexed.txt"), false);
 }
 
+/// Another file adds to a type, although nothing imports that file, and the compiler chooses something else, or finds
+/// one more form of a function, or a member that hides the one of a base.
+#[test]
+fn references_behind_a_type_that_grows() {
+    for text in [
+        include_str!("../traps/switched.txt"),
+        include_str!("../traps/grown.txt"),
+        // A file on the way has another name now, or Git ignores it.
+        include_str!("../traps/lost.txt"),
+    ] {
+        check(text, false);
+        each_alone(text);
+    }
+}
+
 /// Functions of packages and of the library hand on what they are given, and what holds for everyone comes back out
 /// of them.
 #[test]

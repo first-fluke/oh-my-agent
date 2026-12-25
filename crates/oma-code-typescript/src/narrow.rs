@@ -37,13 +37,14 @@ struct Narrow<'n, 'q> {
 }
 
 /// Some files of one project with places that are open.
+#[derive(Clone)]
 struct Part {
     project: Project,
     places: Places,
     /// Keys of objects that say what some of these places mean.
     keys: Vec<Handle>,
-    /// The files that hold there without an import: that of the declaration, and those that declare something
-    /// for everyone when one of them knows the symbol.
+    /// The files that hold there without an import: that of the declaration, those that declare something for
+    /// everyone when one of them knows the symbol, and those that add to something on the way.
     around: BTreeSet<ProjectPath>,
     /// Files of packages that declare something for everyone in the project, once somebody has looked for them.
     packages: Option<Vec<String>>,
@@ -59,6 +60,8 @@ struct Part {
 enum Next {
     /// Something on the way is missing, and there is more to load.
     More,
+    /// Other files add to something on the way. With them it can lead elsewhere, so everything is looked at again.
+    Again(Vec<Part>),
     /// So much is on the way that the whole project costs less.
     Leave,
     Judge,
@@ -153,6 +156,7 @@ impl<'q> Narrow<'_, 'q> {
                 let checker = Checker::new(compiler, &compiler.programs()[number]);
                 match self.walked(checker, for_everyone, &mut part, &mut walk)? {
                     Next::More => loaded.push((part, walk)),
+                    Next::Again(parts) => loaded.extend(parts.into_iter().map(new)),
                     Next::Leave => all.leave(part.places),
                     Next::Judge => {
                         let has_order = part.needs_order;
@@ -182,6 +186,9 @@ impl<'q> Narrow<'_, 'q> {
         let members = members(checker, &part.places)?.into_iter().flatten();
         let members: Vec<_> = members.chain(part.keys.iter().cloned()).collect();
         walk.go(checker, &members)?;
+        if let Some(next) = self.grown(part, walk)? {
+            return Ok(next);
+        }
         let mut has_more = walk.extend(&mut part.project, checker.has_library());
         if for_everyone {
             let names: BTreeSet<_> = walk.asked_by_packages().collect();
@@ -195,6 +202,52 @@ impl<'q> Narrow<'_, 'q> {
             (false, true) => Next::More,
             (false, false) => Next::Judge,
         })
+    }
+
+    /// What to do when other files add to something on the way. Nothing has to import them, but
+    /// `Cart extends { total: number } ? Full : Empty` depends on what they say.
+    fn grown(&self, part: &Part, walk: &Walk) -> Result<Option<Next>, Refusal> {
+        let Around { graph, ways, .. } = self.around;
+        let Project { files, others, .. } = &part.project;
+        let is_new = |file: &&ProjectPath| !files.contains(*file) && !others.contains(*file);
+        let mut adding: BTreeMap<_, BTreeSet<_>> = BTreeMap::new();
+        for name in walk.declares() {
+            for file in graph.adding_to(name).iter().filter(is_new) {
+                adding.entry(file).or_default().insert(name);
+            }
+        }
+        if adding.is_empty() {
+            return Ok(None);
+        }
+        // The files with the places can be in several projects, and not each of these has the same ones.
+        let mut groups: BTreeMap<Vec<_>, Places> = BTreeMap::new();
+        for (file, places) in &part.places {
+            let around = graph.around(file)?;
+            let own = adding
+                .keys()
+                .filter(|file| around.speaking.contains(**file));
+            let group = groups.entry(own.copied().collect()).or_default();
+            group.insert(file.clone(), places.clone());
+        }
+        match groups.keys().map(Vec::len).max() {
+            None | Some(0) => return Ok(None),
+            Some(1..=MOST_ADDED) => {}
+            Some(_) => return Ok(Some(Next::Leave)),
+        }
+        let parts = groups.into_iter().map(|(own, places)| {
+            let mut part = part.clone();
+            part.project.files = places.keys().cloned().collect();
+            let mut grown = part.project.clone();
+            for file in own {
+                ways.grow(&mut grown, file, adding[file].iter().copied());
+            }
+            let new = grown.others.difference(&part.project.others);
+            part.around.extend(new.cloned());
+            part.project = grown;
+            part.places = places;
+            part
+        });
+        Ok(Some(Next::Again(parts.collect())))
     }
 
     /// Says what is certain about the places of a part, and leaves only what can help the others in its project.

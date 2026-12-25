@@ -6,10 +6,12 @@
 //! with the real one and with the packages on the way, then also with what browsers have. Only for what is open
 //! after that the whole project is loaded.
 //!
-//! What a small project says counts when nothing that is missing can change it. One thing it does not show:
-//! other files can add to a type, with `declare module "./cart"` for example. They are looked for when that can
-//! change the answer: a key stands only for itself, or an index signature allows the name, see
-//! [`Search::is_added`]. When the place has a declaration without them, more of the same name are not looked for.
+//! What a small project says counts when nothing that is missing can change it. One thing it does not show: another
+//! file can add to a type, with `declare module "./cart"` for example. To find these files all are read, and that costs
+//! more than most answers. So it happens only when a type on the way asks for all that the cart has, like
+//! `Cart extends { total: number } ? Full : Empty`, or when nothing else declares the name, see [`Search::grown`].
+//! Otherwise a declaration without them is enough: more of the same name are not looked for, and no further forms of a
+//! function.
 //!
 //! Nothing declares a name that only a mapped type makes. The answer is the text or the key that it comes from, see
 //! `made.rs`.
@@ -18,28 +20,24 @@ mod leads;
 mod made;
 mod place;
 
-use std::cell::{OnceCell, RefCell};
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::cell::OnceCell;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write;
-use std::rc::Rc;
 use std::slice;
 
 use oma_code_core::{
     Answer, Context, Declaration, Found, Language, Location, Open, Place, Position, ProjectPath,
-    Refusal, Why, name_at,
+    Refusal, Why, Word, name_at,
 };
 
 use crate::api::{Failure, Talk};
 use crate::config::Configs;
 use crate::disk::{Disk, folder, join};
 use crate::doubt::{MOVED, can_change_places};
-use crate::graph::{
-    self, Graph, described, fits, has_only_declarations, is_script, speaks_for_everyone,
-};
+use crate::graph::{self, Graph, Speaking, described, fits, has_only_declarations};
 use crate::names::Texts;
 use crate::own::Own;
 use crate::packages;
-use crate::parts;
 use crate::pinned::{self, Kind};
 use crate::program::{Checker, Compiler, File, Handle, Level, Project, Reply};
 use crate::role::{Role, is_import_path};
@@ -151,8 +149,8 @@ struct Search<'q> {
     configs: &'q Configs<'q>,
     ways: &'q Ways<'q>,
     described: OnceCell<Vec<String>>,
-    /// See [`Search::is_added`].
-    adding: RefCell<HashMap<String, Rc<[ProjectPath]>>>,
+    speaking: OnceCell<Vec<Speaking>>,
+    graph: OnceCell<Graph<'q>>,
 }
 
 impl<'q> Search<'q> {
@@ -170,8 +168,28 @@ impl<'q> Search<'q> {
             configs,
             ways,
             described: OnceCell::new(),
-            adding: RefCell::default(),
+            speaking: OnceCell::new(),
+            graph: OnceCell::new(),
         }
+    }
+
+    /// The files that can add to a type although nothing imports them. For this all texts are read.
+    fn speaking(&self) -> Result<&[Speaking], Refusal> {
+        if let Some(speaking) = self.speaking.get() {
+            return Ok(speaking);
+        }
+        let speaking = graph::speaking(self.context)?;
+        Ok(self.speaking.get_or_init(|| speaking))
+    }
+
+    /// Who imports whom. Only few questions need it.
+    fn graph(&self) -> Result<&Graph<'q>, Refusal> {
+        if let Some(graph) = self.graph.get() {
+            return Ok(graph);
+        }
+        let scanned = graph::scan(self.context, None)?;
+        let new = || Graph::new(self.context, self.disk, self.own, self.configs, scanned);
+        Ok(self.graph.get_or_init(new))
     }
 
     fn all(&self, compiler: &mut Compiler<'q>, places: &[Place]) -> Result<Vec<Said>, Failure> {
@@ -290,15 +308,29 @@ impl<'q> Search<'q> {
             name,
             walk: &one.walk,
         };
+        // For a name that is imported it does not matter which types there are.
+        let is_plain = matches!(Role::of(name), Role::Name | Role::Value);
         let found = checker.find(|| self.say(lead, &behind, false))?;
         if let Ok(Some(said)) = found {
+            // Nobody expects this key of an object, or knows the type of what stands in front of the name.
+            let is_free = match &said.open {
+                Some(doubt) => doubt.why == Why::Untyped,
+                None => {
+                    let itself = checker.find(|| self.places(checker).of(&place))?;
+                    itself.is_ok_and(|itself| said.declared == [itself])
+                }
+            };
+            if !is_plain
+                && (is_free || one.walk.takes_all())
+                && let Some(step) = self.grown(one)?
+            {
+                return Ok(step);
+            }
             return Ok(match said.needs_order {
                 true => Step::Whole,
                 false => Step::Done(said),
             });
         }
-        // For a name that is imported it does not matter which types there are.
-        let is_plain = matches!(Role::of(name), Role::Name | Role::Value);
         let with_packages = is_plain || level > Level::Files;
         let is_small = |one: &Asked| {
             let Project {
@@ -322,10 +354,72 @@ impl<'q> Search<'q> {
             _ => Ok(false),
         };
         if !is_small(one) || !can_help.unwrap_or(false) {
-            return Ok(Step::Whole);
+            // The whole project needs the graph, too, and with that no file has to be read once more.
+            self.graph()?;
+            let grown = match is_plain {
+                true => None,
+                false => self.grown(one)?,
+            };
+            return Ok(grown.unwrap_or(Step::Whole));
         }
         one.walk.extend(&mut one.project, true);
         Ok(Step::Next)
+    }
+
+    /// What to do when files of the same project declare more under names on the way. Nothing has to import them.
+    fn grown(&self, one: &mut Asked<'q>) -> Result<Option<Step>, Refusal> {
+        let adding = self.adding(one)?;
+        if adding.is_empty() {
+            return Ok(None);
+        }
+        if adding.len() > MOST_FILES {
+            return Ok(Some(Step::Whole));
+        }
+        for (file, names) in adding {
+            let names = names.iter().map(String::as_str);
+            self.ways.grow(&mut one.project, file, names);
+        }
+        // With them it can lead elsewhere, so everything is looked at again.
+        one.walk = Walk::new(self.ways);
+        Ok(Some(Step::Again))
+    }
+
+    /// The files of the same project that declare more under names on the way, and that are not loaded yet.
+    fn adding(&self, one: &Asked) -> Result<BTreeMap<&ProjectPath, BTreeSet<String>>, Refusal> {
+        let names: BTreeSet<_> = one.walk.declares().collect();
+        let mut adding: BTreeMap<_, BTreeSet<_>> = BTreeMap::new();
+        let mut add = |file, name: &str| {
+            let names = adding.entry(file).or_default();
+            names.insert(name.to_owned());
+        };
+        if let Some(graph) = self.graph.get() {
+            for name in names {
+                let files = graph.adding_to(name).iter();
+                files.for_each(|file| add(file, name));
+            }
+        } else if !names.is_empty() {
+            for (file, declared) in self.speaking()? {
+                let declared = declared.iter().map(String::as_str);
+                let more = declared.filter(|name| names.contains(name));
+                more.for_each(|name| add(file, name));
+            }
+        }
+        let Project {
+            files,
+            others,
+            config,
+            ..
+        } = &one.project;
+        adding.retain(|file, _| !files.contains(file) && !others.contains(file));
+        let is_listed = |file: &ProjectPath| match config {
+            Some(config) => self.configs.contains(config, &self.disk.full(file)),
+            None => self.configs.of(file).is_none(),
+        };
+        if !adding.keys().all(|file| is_listed(file)) {
+            let around = self.graph()?.around(&one.file)?;
+            adding.retain(|file, _| is_listed(file) || around.speaking.contains(file));
+        }
+        Ok(adding)
     }
 
     /// `import "./cart.css"` names a file that is no module for the compiler, `./cart.svg?url` one for a bundler.
@@ -466,29 +560,17 @@ impl<'q> Search<'q> {
     /// `declare global` or `declare module "./cart"`, or it is no module.
     fn is_added(&self, lead: Lead) -> bool {
         let name = lead.name.text();
-        let known = self.adding.borrow().get(&*name).cloned();
-        let files = known.unwrap_or_else(|| {
-            // Without them the question is over, and whoever checks that next says so.
-            let named = self.context.files_with(Language::TypeScript, &[&*name]);
-            let named = named.map_or(Vec::new(), |named| parts(named).0);
-            let files = named.into_iter().map(|(file, _)| file);
-            let adds = |file: &ProjectPath| {
-                let text = self.context.read(file);
-                let speaks = |text: &str| speaks_for_everyone(file.as_str(), text);
-                !is_script(file.as_str()) && text.is_ok_and(|text| speaks(text.as_str()))
-            };
-            let files: Rc<[_]> = files.filter(adds).collect();
-            let mut adding = self.adding.borrow_mut();
-            adding.insert(name.into_owned(), files.clone());
-            files
-        });
-        let Project {
-            files: asked,
-            others,
-            ..
-        } = lead.checker.project();
-        let mut files = files.iter();
-        files.any(|file| !asked.contains(file) && !others.contains(file))
+        let word = Word::new(&name, Language::TypeScript);
+        let Project { files, others, .. } = lead.checker.project();
+        // When nobody can read these texts the question is over, and whoever checks that next says so.
+        let speaking = self.speaking().unwrap_or_default().iter();
+        let mut absent = speaking
+            .map(|(file, _)| file)
+            .filter(|file| !files.contains(file) && !others.contains(file));
+        absent.any(|file| {
+            let text = self.context.read(file);
+            text.is_ok_and(|text| word.is_in(text.as_str()))
+        })
     }
 
     /// Does what is found here stay when more is loaded? Says why there can be more.
@@ -580,9 +662,8 @@ impl<'q> Search<'q> {
         left: Vec<Asked<'q>>,
         said: &mut [Said],
     ) -> Result<(), Failure> {
-        let scanned = graph::scan(self.context, None)?;
+        let graph = self.graph()?;
         compiler.know(self.disk.files());
-        let graph = Graph::new(self.context, self.disk, self.own, self.configs, scanned);
         let paths = self.own.paths(&graph.own_paths());
         let mut groups: BTreeMap<_, Vec<Asked>> = BTreeMap::new();
         for one in left {
@@ -601,7 +682,7 @@ impl<'q> Search<'q> {
                 others,
                 outside: outside.cloned().collect(),
                 options: self.configs.told(config.as_deref(), paths.clone()),
-                packages: packages::speaking(self.disk, self.configs, &graph, config.as_deref()),
+                packages: packages::speaking(self.disk, self.configs, graph, config.as_deref()),
                 config,
                 ..Project::default()
             };

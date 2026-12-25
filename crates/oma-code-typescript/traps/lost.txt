@@ -1,0 +1,61 @@
+=== .gitignore
+src/made/
+=== tsconfig.json
+{ "compilerOptions": { "strict": true, "module": "esnext", "moduleResolution": "bundler", "target": "es2022", "types": [] }, "include": ["src"] }
+=== src/moved/base.ts
+export interface Register {}
+=== src/moved/kinds.ts
+// Nobody knows what is in the file with the old name, so the compiler takes both.
+import type { Register } from "./register";
+export interface Plain { total: number; } // is:moved/Plain/total
+export interface Rich { total: number; } // is:moved/Rich/total
+export declare function cart(): Register extends { rich: true } ? Rich : Plain;
+=== src/moved/more.ts
+export {};
+declare module "./register" { interface Register { rich: true } }
+=== src/moved/page.ts
+import { cart } from "./kinds";
+export const moved = cart().total; // use:moved/Rich/total use:moved/Plain/total
+=== src/behind/base.ts
+import type { Register } from "../moved/base";
+export interface Plain { sum: number; } // is:behind/Plain/sum
+export interface Rich { sum: number; } // is:behind/Rich/sum
+export declare function cart(): Register extends { rich: true } ? Rich : Plain;
+=== src/behind/more.ts
+export {};
+declare module "../moved/base" { interface Register { rich: true } }
+=== src/behind/page.ts
+// Here it is the file with the function that has another name now.
+import { cart } from "./kinds";
+export const behind = cart().sum; // open:behind/Rich/sum open:behind/Plain/sum
+=== src/behind/found.ts
+import { cart } from "./base";
+export const found = cart().sum; // use:behind/Rich/sum other:behind/Plain/sum
+=== src/stale/base.ts
+export interface Register {}
+=== src/stale/kinds.ts
+import type { Register } from "./base";
+export interface Plain { total: number; } // is:stale/Plain/total
+export interface Rich { total: number; } // is:stale/Rich/total
+export declare function cart(): Register extends { rich: true } ? Rich : Plain;
+=== src/stale/more.ts
+// The compiler calls this a mistake, and adds nothing to the type in the file with the new name.
+export {};
+declare module "./register" { interface Register { rich: true } }
+=== src/stale/page.ts
+import { cart } from "./kinds";
+export const stale = cart().total; // use:stale/Plain/total other:stale/Rich/total
+=== src/made/register.ts
+export interface Register {}
+=== src/built/kinds.ts
+// Git ignores the file with the type, but it is there.
+import type { Register } from "../made/register";
+export interface Plain { total: number; } // is:built/Plain/total
+export interface Rich { total: number; } // is:built/Rich/total
+export declare function cart(): Register extends { rich: true } ? Rich : Plain;
+=== src/built/more.ts
+export {};
+declare module "../made/register" { interface Register { rich: true } }
+=== src/built/page.ts
+import { cart } from "./kinds";
+export const built = cart().total; // use:built/Rich/total other:built/Plain/total

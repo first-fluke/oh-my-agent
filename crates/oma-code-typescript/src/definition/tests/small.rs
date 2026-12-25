@@ -99,7 +99,7 @@ fn compare(case: &str) -> String {
         _ => Some("loads everything"),
     };
     let is_listed = disk.listing(disk.root()).is_some();
-    let is_searched = !search.adding.borrow().is_empty();
+    let is_searched = search.speaking.get().is_some();
     drop(compiler);
     context.finish();
     let said = open

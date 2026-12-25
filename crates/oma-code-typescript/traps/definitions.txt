@@ -101,6 +101,7 @@ make(() => {
   return { ~total: 2 };
 });
 ##### the same where nothing is expected of them
+searches all files
 loads the library
 declare function make<T>(f: () => T): T;
 make(() => {
@@ -346,7 +347,7 @@ function* load(): Generator<number, void, Cart> {
 }
 ##### a member that another file adds
 lists all files
-loads everything
+loads the library
 === b.ts
 export interface Cart { price: number }
 === more.ts
@@ -358,7 +359,7 @@ declare const cart: Cart;
 cart.~total;
 ##### a member of a type that another file registers
 lists all files
-loads everything
+loads the library
 === b.ts
 export interface Register {}
 export type Current = Register extends { cart: infer C } ? C : any;
@@ -371,7 +372,7 @@ declare const cart: Current;
 cart.~total;
 ##### a key for such a type
 lists all files
-loads everything
+loads the library
 === b.ts
 export interface Register {}
 export type Current = Register extends { cart: infer C } ? C : any;
@@ -542,6 +543,7 @@ interface MouseEvent { ^shiftKey: string; }
 === a.ts
 export const click = (event: MouseEvent) => event.~shiftKey;
 ##### a key where a type of the browser decides
+searches all files
 loads the browser
 type Made<T> = T extends HTMLElement ? { ^total: number } : { total: string };
 declare function make(from: Made<HTMLDivElement>): void;
@@ -569,7 +571,7 @@ import * as React from "react";
 <div ~total={1} />;
 ##### the same when another file adds it to all tags
 lists all files
-loads everything
+loads the library
 === tsconfig.json
 { "compilerOptions": { "jsx": "react-jsx" } }
 === node_modules/react/index.d.ts
@@ -597,6 +599,7 @@ export namespace JSX { interface Element {} interface IntrinsicElements { div: A
 === a.tsx
 <div onShow={(cart) => cart.~total} />;
 ##### an attribute of a component that a package wraps
+searches all files
 loads the library
 === tsconfig.json
 { "compilerOptions": { "jsx": "react-jsx" } }
@@ -641,7 +644,6 @@ export const some: Partial<Window> = { ~total: 1 };
 ##### a name that an index signature allows, and that another file declares
 lists all files
 searches all files
-loads everything
 === b.ts
 export interface Rates { [name: string]: number }
 === more.ts
@@ -664,7 +666,7 @@ rates.~total;
 ##### a key that an index signature allows, and that another file declares
 lists all files
 searches all files
-loads everything
+loads the library
 === b.ts
 export interface Rates { [name: string]: number }
 === more.ts
@@ -676,7 +678,7 @@ export const rates: Rates = { ~total: 1 };
 ##### a name taken out of such a type, and another file declares it
 lists all files
 searches all files
-loads everything
+loads the library
 === b.ts
 export interface Rates { [name: string]: number }
 === more.ts
@@ -689,7 +691,7 @@ const { ~total } = rates;
 ##### one more key for a function that takes everything with a price, and another file declares it
 lists all files
 searches all files
-loads everything
+loads the library
 === b.ts
 export interface Sale { price: number }
 export declare function make<T extends Sale>(sale: T): T;
@@ -702,7 +704,7 @@ make({ price: 1, ~total: 2 });
 ##### the same when nobody declares it, although a file that adds something has the word
 lists all files
 searches all files
-loads everything
+loads the library
 === b.ts
 export interface Sale { price: number }
 export declare function make<T extends Sale>(sale: T): T;
@@ -727,7 +729,7 @@ make({ price: 1, ^~total: 2 });
 ##### a key where a part of an interface without properties is expected, and another file declares it
 lists all files
 searches all files
-loads everything
+loads the library
 === b.ts
 export interface Register {}
 export declare const set: (part: Partial<Register>) => void;
@@ -770,6 +772,7 @@ export declare const fire: ((kind: string) => void) & Fire;
 import { fire } from "./events";
 fire.~click();
 ##### the same where the names are the keys of another type
+searches all files
 === events.ts
 interface Events { ^click: 1; wheel: 2 }
 export declare const fire: { [K in keyof Events]: () => void };
@@ -824,6 +827,7 @@ const { ~click } = fire;
 type EventType = ^"click" | "wheel";
 const fire: Record<EventType, () => void> = { ~click() {}, wheel() {} };
 ##### such a type with a name of its own
+searches all files
 === a.ts
 interface Cart { ^total: number }
 type Table<T> = Record<keyof T, string>;
@@ -869,6 +873,7 @@ export declare const fire: FireFunction & FireObject;
 import { fire } from "@own/fire";
 fire.~click({});
 ##### the same where the other type takes every name
+searches all files
 === a.ts
 interface Open { ^[name: string]: number }
 declare const texts: Record<keyof Open, string>;
@@ -906,6 +911,7 @@ const LABELS = { ^full: "Full", empty: "Empty" };
 declare const carts: Record<keyof typeof LABELS, number>;
 carts.~full;
 ##### the same where the names are those of an enum
+searches all files
 === a.ts
 enum Kind { ^Full = "full", Empty = "empty" }
 declare const carts: Record<keyof typeof Kind, number>;
@@ -979,6 +985,7 @@ const fire: Record<^"click" | "wheel", () => void> = { ~click() {}, wheel() {} }
 declare function on(fire: Partial<Record<^"click" | "wheel", () => void>>): void;
 on({ ~click() {} });
 ##### a key that such a type has from another type
+searches all files
 === a.ts
 interface Cart { ^total: number }
 declare function same(one: Partial<Record<keyof Cart, unknown>>): void;
