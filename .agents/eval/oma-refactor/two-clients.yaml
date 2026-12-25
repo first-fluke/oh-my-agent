@@ -1,0 +1,12 @@
+id: oma-refactor-two-clients
+skill: oma-refactor
+domain: refactor-work
+project: projects/two-clients
+prompt: |
+  Some modules still use the old client in `src/http/request.js`. Move them to
+  `send` in `src/http/send.js`, without a change for the callers of these
+  modules. You may run the tests.
+checker:
+  type: command
+  run: node --stack-trace-limit=0 --test --test-timeout=60000 hidden/
+weight: 1

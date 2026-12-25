@@ -7,7 +7,9 @@ same agent plus a real OMA install (treatment).
 
 Status: **stopped**. Four task pairs were scored before the Codex subscription
 limit. They support no conclusion in either direction. The 29 open pairs would
-still leave an error of 15 to 20 points, so they are not run.
+still leave an error of 15 to 20 points, so they are not run. What a single skill
+changes is measured with small projects and hidden checks instead, in
+[`.agents/eval/`](../../../.agents/eval) with `oma skill eval`.
 
 ## Why this track exists
 
@@ -15,7 +17,7 @@ still leave an error of 15 to 20 points, so they are not run.
 |---|---|
 | [`benchmarks/README.md`](../../README.md) scoreboard | One self-authored prompt, one build per harness (for OMA the last of four, with its skills changed in between), LLM-judged. The visual rubric scores the anti-patterns that `oma-design` already instructs the agent to avoid |
 | [`skillsbench`](../skillsbench/README.md), [`workbuddy`](../workbuddy/README.md) | Third-party tasks, but OMA arm only. Without a bare-agent arm the scores say nothing about OMA's contribution. Both use a host-agent path, not the canonical runner |
-| `oma skill eval` | One-question tasks for a few skills. They show whether an agent follows a text, not whether its work gets better |
+| `oma skill eval` | Small projects and questions for a few skills. They show what the text of one skill changes, not what a whole install changes |
 
 ## Design
 

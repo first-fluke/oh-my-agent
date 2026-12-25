@@ -1,0 +1,12 @@
+id: oma-refactor-long-statement
+skill: oma-refactor
+domain: refactor-work
+project: projects/long-statement
+prompt: |
+  `buildStatement` in `src/statement.js` has grown into one long function.
+  Split it into parts that a reader can follow. You may run the tests. Commit
+  your work step by step.
+checker:
+  type: command
+  run: node --stack-trace-limit=0 --test --test-timeout=60000 hidden/
+weight: 1

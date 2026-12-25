@@ -1,0 +1,11 @@
+id: oma-refactor-three-cleaners
+skill: oma-refactor
+domain: refactor-work
+project: projects/three-cleaners
+prompt: |
+  The three functions in `src/clean.js` are copies of each other. Remove the
+  duplication. You may run the tests.
+checker:
+  type: command
+  run: node --stack-trace-limit=0 --test --test-timeout=60000 hidden/
+weight: 1
