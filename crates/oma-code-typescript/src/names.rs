@@ -160,7 +160,11 @@ impl Finder<'_> {
             }
         }
         let context = self.texts.context;
-        names.files.retain(|file| !context.is_ignored(file));
+        // Nobody changes what a build makes. But who asks for something in such a file wants to see it there, too.
+        let is_left_out = |at: &ProjectPath| at != file && self.graph.is_made(at);
+        names
+            .files
+            .retain(|at| !context.is_ignored(at) && !is_left_out(at));
         if who != Reach::File {
             let mut unsure = BTreeSet::new();
             names.apart = self.apart(&names, &mut unsure)?;

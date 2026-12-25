@@ -20,12 +20,15 @@ use oma_code_core::{
 };
 
 use crate::config::Configs;
-use crate::disk::{Disk, bare, folder, is_below, join, name};
-use crate::own::{Own, package};
+use crate::disk::{
+    Disk, bare, folder, is_below, is_declaration, is_in_output, is_installed, join, name,
+};
+use crate::own::{Own, is_output, package};
 use crate::parts;
 use crate::statements::{Reader, Token, in_name};
 
 mod inside;
+mod made;
 
 pub use inside::Ambient;
 use inside::{Order, Projects};
@@ -234,7 +237,7 @@ enum Form {
 /// The files that an import path can name.
 #[derive(Debug, Default)]
 struct Named {
-    /// Was one of them written by a person? Those that Git ignores were made from something else.
+    /// Is one of them source? Git ignores all others: scripts and declarations that were made from something else.
     is_written: bool,
     files: Vec<(Form, usize)>,
 }
@@ -267,6 +270,8 @@ pub struct Graph<'q> {
     /// What the compiler can find with the imports of each file, by the number of the file, in the order in which it
     /// follows them.
     imports: Vec<Vec<(Written, Sort)>>,
+    /// Those that a program has made and nobody has listed, see [`add_made`](Self::add_made).
+    made: BTreeSet<ProjectPath>,
     /// All paths, without their endings, by which files can be imported.
     known: HashMap<String, Named>,
     /// What the files are called, without their folders and endings, once somebody has asked for it.
@@ -314,7 +319,11 @@ impl<'q> Graph<'q> {
         disk: &'q Disk<'q>,
         own: &'q Own<'q>,
         configs: &'q Configs<'q>,
-        Scanned { name, files, open }: Scanned,
+        Scanned {
+            name,
+            mut files,
+            open,
+        }: Scanned,
     ) -> Self {
         let blind = |(path, seen): &(ProjectPath, Seen)| {
             let gaps = configs.with_gaps(path);
@@ -329,7 +338,6 @@ impl<'q> Graph<'q> {
             };
             (!keys.is_empty() && has_free()).then(|| (path.clone(), keys))
         };
-        let unsure = files.iter().filter_map(blind).collect();
         let has_suffixes = |config: String| {
             let config = configs.read(&config);
             config.options().contains_key("moduleSuffixes")
@@ -341,9 +349,10 @@ impl<'q> Graph<'q> {
             configs,
             aliases: aliases(disk, configs),
             has_suffixes: configs.all().any(has_suffixes),
-            unsure,
-            files: Vec::with_capacity(files.len()),
-            imports: Vec::with_capacity(files.len()),
+            unsure: BTreeMap::new(),
+            files: Vec::new(),
+            imports: Vec::new(),
+            made: BTreeSet::new(),
             known: HashMap::new(),
             names: OnceCell::new(),
             plain: OnceCell::new(),
@@ -361,18 +370,19 @@ impl<'q> Graph<'q> {
             read: RefCell::default(),
             name,
             named: BTreeSet::new(),
-            has_elements: files.iter().any(|(_, seen)| seen.elements),
+            has_elements: false,
             for_everyone: BTreeSet::new(),
             ambient: BTreeSet::new(),
             open,
         };
-        for (number, (path, seen)) in files.iter().enumerate() {
-            let is_written = !context.is_ignored(path);
-            for (form, name) in import_names(path.as_str()) {
-                let named = graph.known.entry(name).or_default();
-                named.is_written |= is_written;
-                named.files.push((form, number));
-            }
+        graph.know(&files);
+        graph.made = graph.add_made(&mut files);
+        if !graph.made.is_empty() {
+            graph.know(&files);
+        }
+        graph.unsure = files.iter().filter_map(blind).collect();
+        graph.has_elements = files.iter().any(|(_, seen)| seen.elements);
+        for (_, seen) in &files {
             let patterns = seen.describes.iter().filter_map(|module| match module {
                 Written::Other(name) => name.split_once('*'),
                 _ => None,
@@ -384,9 +394,7 @@ impl<'q> Graph<'q> {
             .all()
             .filter_map(|config| configs.read(&config).runtime());
         let runtimes: BTreeSet<_> = runtimes.collect();
-        for (path, seen) in files {
-            let number = graph.files.len();
-            graph.files.push(path.clone());
+        for (number, (path, seen)) in files.into_iter().enumerate() {
             if !seen.describes.is_empty() {
                 let keys = seen.describes.iter().flat_map(|name| graph.keys(name));
                 graph.described.insert(path.clone(), keys.collect());
@@ -453,10 +461,13 @@ impl<'q> Graph<'q> {
         }
         let mut elsewhere = HashSet::new();
         for (spec, files) in std::mem::take(&mut graph.others) {
-            let keys = graph.keys(&Written::Other(spec.clone()));
-            if !keys.iter().any(|key| graph.known.contains_key(key)) {
+            let written = Written::Other(spec.clone());
+            let keys = graph.keys(&written);
+            let named: Vec<_> = keys.iter().filter_map(|key| graph.known.get(key)).collect();
+            if named.is_empty() {
                 elsewhere.insert(spec.clone());
-                let written = Written::Other(spec.clone());
+            }
+            if !named.iter().any(|named| named.is_written) {
                 for (file, sort) in files.iter().filter(|(_, sort)| **sort > Sort::Text) {
                     for key in graph.lost(&written, &graph.files[*file]) {
                         add(graph.importers.entry(key).or_default(), *file, *sort);
@@ -478,6 +489,21 @@ impl<'q> Graph<'q> {
             });
         }
         graph
+    }
+
+    /// Takes the files, and the names by which they can be imported.
+    fn know(&mut self, files: &[(ProjectPath, Seen)]) {
+        self.files = files.iter().map(|(path, _)| path.clone()).collect();
+        self.known.clear();
+        for (number, (path, _)) in files.iter().enumerate() {
+            let is_product = is_script(path.as_str()) && self.is_made(path);
+            let is_written = !is_product && !self.context.is_ignored(path);
+            for (form, name) in import_names(path.as_str()) {
+                let named = self.known.entry(name).or_default();
+                named.is_written |= is_written;
+                named.files.push((form, number));
+            }
+        }
     }
 
     /// Everything that an import path stands for: paths of files without their endings, patterns that it
@@ -503,51 +529,90 @@ impl<'q> Graph<'q> {
         keys
     }
 
-    /// Does an import path certainly lead into the repository, but to nothing that is known there?
+    /// Does an import path certainly lead into the repository, but to no source that is there?
     pub fn is_lost(&self, spec: &str, importer: &ProjectPath) -> bool {
         let written = Written::new(spec, importer);
         !self.lost(&written, importer).is_empty()
     }
 
-    /// The keys of what an import path can bring in that certainly leads into the repository, but to nothing that is
-    /// known there; none for all others. Somebody has moved or renamed the file, or a build makes it. So it can have
-    /// everything in it that the package around it has, whatever that is called.
+    /// The keys of what an import path can bring in that certainly leads into the repository, but to no source that is
+    /// there; none for all others. The file was moved or renamed, or a build makes it. So it can have everything in it
+    /// that the package around it has, whatever that is called.
     fn lost(&self, written: &Written, importer: &ProjectPath) -> Vec<String> {
         let paths = match written {
             // Not for a text that has code in it: "import './${name}'".
             Written::Relative(path) if !path.contains("${") => vec![path.clone()],
+            Written::Other(spec) if self.own.folder(package(spec)).is_some() => {
+                let leads = self.leads(spec);
+                let mut lost: Vec<_> = leads.iter().filter(|key| is_whole(key)).cloned().collect();
+                // Another package with this name can be installed.
+                if !lost.is_empty() && self.own.is_elsewhere(spec, importer) {
+                    lost.clear();
+                }
+                return lost;
+            }
             Written::Other(spec) => {
                 // `*` stands for every package, too.
                 let aliases = self.aliases.iter();
                 let aliases = aliases.filter(|(pattern, _)| !pattern.starts_with('*'));
                 let targets = aliases.filter_map(|alias| target(alias, bare(spec)));
-                targets.map(|path| key(&path)).collect()
+                let inner = spec.starts_with('#');
+                let inner = inner.then(|| self.own.inner(spec, importer));
+                let inner = inner.into_iter().flatten();
+                let inner = inner.filter_map(|path| self.disk.inside(&path));
+                let all = targets.chain(inner.map(|path| path.as_str().to_owned()));
+                all.map(|path| key(&path)).collect()
             }
             _ => Vec::new(),
         };
         let is_lost = |path: &String| {
-            let is_installed = path.split('/').any(|folder| folder == "node_modules");
-            !self.is_there(path) && !is_installed && !share_hidden(path, importer)
+            !self.is_there(path) && !is_installed(path) && !share_hidden(path, importer)
         };
         if !paths.iter().all(is_lost) {
             return Vec::new();
         }
-        if let (Written::Other(spec), false) = (written, paths.is_empty()) {
-            // `@acme/*` can stand for the packages of the repository, and others with this scope come from elsewhere.
-            // What one of the repository can mean `leads` says.
-            let is_own = self.own.folder(package(spec)).is_some();
-            if is_own || self.own.is_elsewhere(spec, importer) {
-                return Vec::new();
-            }
+        // `@acme/*` can stand for the packages of the repository, and others with this scope come from elsewhere.
+        if let (Written::Other(spec), false) = (written, paths.is_empty())
+            && self.own.is_elsewhere(spec, importer)
+        {
+            return Vec::new();
         }
         paths.iter().map(|path| within(self.home(path))).collect()
     }
 
-    /// Is there a file at this path, with source or without?
+    /// Is there a file at this path that says itself what it has, or one without source? What a build has made does not
+    /// say what it was made from.
     fn is_there(&self, path: &str) -> bool {
-        // `./logo.svg?url`
+        let is_source = |(_, number): &(Form, usize)| !self.is_product(&self.files[*number]);
+        match self.known.get(path) {
+            Some(named) => named.is_written || named.files.iter().any(is_source),
+            None => self.is_plain(path),
+        }
+    }
+
+    /// Is it a file without source, like `./logo.svg?url`?
+    fn is_plain(&self, path: &str) -> bool {
         let without_query = path.split('?').next().unwrap_or_default();
-        self.known.contains_key(path) || self.plain().contains(without_query)
+        self.plain().contains(without_query)
+    }
+
+    /// Did a build make this file, which Git ignores? Every script counts, but other programs make declarations, too:
+    /// `src/client/index.d.ts` says what a data base has. So these only count where builds put them.
+    fn is_product(&self, file: &ProjectPath) -> bool {
+        let path = file.as_str();
+        let is_output = || is_output(&self.disk.full(file), &self.outputs(file));
+        is_script(path) || is_declaration(path) && (is_in_output(path) || is_output())
+    }
+
+    /// Where a build puts what it makes of the package around a file, by its `package.json` and by the config of the
+    /// file, see [`Own::outputs`].
+    pub fn outputs(&self, file: &ProjectPath) -> Vec<String> {
+        let mut outputs = self.own.outputs(file);
+        if let Some(config) = self.configs.of(file) {
+            let config = self.configs.read(&config);
+            outputs.extend(config.outputs().map(str::to_owned));
+        }
+        outputs
     }
 
     /// The files without source, in lower case.
@@ -592,6 +657,27 @@ impl<'q> Graph<'q> {
         above.find(|at| self.homes.contains(*at)).unwrap_or("")
     }
 
+    /// The folders of the packages to which these files belong, in lower case. The root stands for all files that
+    /// belong to none.
+    pub fn homes<'f>(&self, files: impl IntoIterator<Item = &'f ProjectPath>) -> HashSet<String> {
+        let paths = files.into_iter().map(|file| file.as_str().to_lowercase());
+        paths.map(|path| self.home(&path).to_owned()).collect()
+    }
+
+    /// Can the file at this absolute path, which Git ignores, be made of what one of these packages has, or a package
+    /// below it? See [`is_product`](Self::is_product).
+    pub fn is_product_of(&self, full: &str, homes: &HashSet<String>) -> bool {
+        let (full, root) = (full.to_lowercase(), self.disk.root().to_lowercase());
+        let Some(path) = full.strip_prefix(&root) else {
+            return false;
+        };
+        let path = path.trim_start_matches('/');
+        let home = self.home(path);
+        let mut homes = homes.iter();
+        (is_script(path) || is_in_output(path))
+            && homes.any(|at| at == home || home.is_empty() || is_below(at, home))
+    }
+
     /// The keys that an import path without a dot in front stands for.
     fn leads(&self, spec: &str) -> Rc<[String]> {
         let spec = bare(spec.trim_end_matches('/'));
@@ -618,6 +704,10 @@ impl<'q> Graph<'q> {
                 keys.push(vague("", spec));
             }
         }
+        // It can name several modules, and then only the compiler knows which one an import means.
+        let behind = self.own.behind(spec);
+        let behind = behind.iter().filter_map(|path| self.disk.inside(path));
+        keys.extend(behind.map(|path| key(bare(path.as_str()))));
         for other in self.own.renamed(spec) {
             keys.extend(self.leads(&other).iter().cloned());
         }
@@ -787,6 +877,11 @@ impl<'q> Graph<'q> {
         self.context.check()
     }
 
+    /// Has a build made this file, and only an import leads to it?
+    pub fn is_made(&self, file: &ProjectPath) -> bool {
+        self.made.contains(file)
+    }
+
     /// All files that take part, those that Git ignores, too.
     pub fn files(&self) -> &[ProjectPath] {
         &self.files
@@ -916,6 +1011,11 @@ fn vague(folder: &str, path: &str) -> String {
 /// Stands for every file in this folder.
 fn within(folder: &str) -> String {
     format!("{}/**", folder.to_lowercase())
+}
+
+/// Did [`within`] make this key?
+fn is_whole(key: &str) -> bool {
+    key.ends_with("/**")
 }
 
 /// Does what [`within`] makes stand for this file, too?
@@ -1885,6 +1985,8 @@ mod tests {
             for (spec, file, expected) in [
                 ("./gone", "packages/web/a.ts", true),
                 ("~/gone", "packages/web/b.ts", true),
+                ("@acme/cart/gone", "packages/web/d.ts", true),
+                ("@acme/cart", "packages/web/d.ts", false),
                 ("@acme/icons", "packages/web/e.ts", false),
                 ("@acme/kit", "packages/web/f.ts", true),
                 ("kit", "packages/web/j.ts", false),
@@ -1893,7 +1995,12 @@ mod tests {
                 ("../../packages/web/gone", ".agents/shop/i.ts", true),
             ] {
                 assert_eq!(graph.is_lost(spec, &path(file)), expected, "{spec}");
-                assert_eq!(graph.is_meant_here(spec, &path(file)), expected, "{spec}");
+                let is_own = spec == "@acme/cart";
+                assert_eq!(
+                    graph.is_meant_here(spec, &path(file)),
+                    expected || is_own,
+                    "{spec}"
+                );
             }
         });
     }
@@ -1978,6 +2085,67 @@ mod tests {
         for file in ["ui/dist/all.d.ts", "ui/src/parts.ts"] {
             assert_eq!(importers(&files, file), ["app/a.ts", "app/b.ts"], "{file}");
         }
+    }
+
+    /// Git ignores them, so nobody lists them. Only what somebody imports is read, with what that imports.
+    #[test]
+    fn files_that_a_build_has_made() {
+        let config = r#"{"compilerOptions": {"paths": {"~/*": ["./src/*"]}}}"#;
+        let files = [
+            (".gitignore", "Made\ndist\nnode_modules\n"),
+            ("tsconfig.json", config),
+            ("src/cart.ts", ""),
+            ("src/a.ts", "import { sum } from './Made/graph.js'"),
+            ("src/b.ts", "import { sum } from '~/Made/parts'"),
+            ("src/c.ts", "import { sum } from './Made'"),
+            ("src/d.ts", "import '../node_modules/kit/index.js'"),
+            (
+                "src/Made/graph.ts",
+                "export * from './Deep/all'; export * from '../cart'",
+            ),
+            ("src/Made/parts.ts", "export * from '../cart'"),
+            ("src/Made/Deep/all.js", "export * from '../../cart'"),
+            ("src/Made/alone.ts", "export * from '../cart'"),
+            (
+                "node_modules/kit/index.js",
+                "export * from '../../src/cart'",
+            ),
+            // Nothing is there but what a build has made.
+            (
+                "ui/package.json",
+                r#"{"name": "@acme/ui", "main": "./dist/all.js"}"#,
+            ),
+            ("ui/dist/all.js", "export * from '../../src/cart'"),
+            ("app/e.ts", "import '@acme/ui'"),
+        ];
+        let made = [
+            "src/Made/Deep/all.js",
+            "src/Made/graph.ts",
+            "src/Made/parts.ts",
+        ];
+        // Nobody knows what `./Made` can bring in. The other two say it themselves.
+        let expected = [&made[..], &["src/c.ts", "ui/dist/all.js"]].concat();
+        assert_eq!(importers(&files, "src/cart.ts"), expected);
+        // The same holds for a script that a program has made.
+        let expected = ["app/e.ts", "src/Made/graph.ts", "src/c.ts"];
+        assert_eq!(importers(&files, "ui/dist/all.js"), expected);
+        with_graph(&Project::new(&files), "", |graph| {
+            let mut parts = Modules::default();
+            graph.add(&path("src/Made/Deep/all.js"), &mut parts);
+            assert!(graph.means("./Deep/all", &path("src/Made/graph.ts"), &parts));
+            let read = graph.files().iter().filter(|file| graph.is_made(file));
+            let read: Vec<_> = read.map(ProjectPath::as_str).collect();
+            assert_eq!(read, [&made[..], &["ui/dist/all.js"]].concat());
+            for (spec, file, is_lost) in [
+                ("./Made/graph.js", "src/a.ts", false),
+                ("./Made/parts", "src/b.ts", false),
+                ("./Made", "src/c.ts", true),
+                ("./Deep/all", "src/Made/graph.ts", true),
+                ("@acme/ui", "app/e.ts", true),
+            ] {
+                assert_eq!(graph.is_lost(spec, &path(file)), is_lost, "{spec}");
+            }
+        });
     }
 
     #[test]

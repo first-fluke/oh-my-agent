@@ -21,11 +21,6 @@ use crate::own::{Own, is_usual, package};
 use crate::program::Project;
 use crate::statements::{ALL, DEFAULT, Passed, Reader, Statements, Token};
 
-/// Endings of files with source, in the order in which the compiler tries them.
-pub const ENDINGS: [&str; 11] = [
-    ".ts", ".tsx", ".d.ts", ".mts", ".cts", ".d.mts", ".d.cts", ".js", ".jsx", ".mjs", ".cjs",
-];
-
 /// In place of a name: only the module itself, whatever it takes from others.
 pub const FILE: &str = "";
 
@@ -259,7 +254,7 @@ impl<'q> Ways<'q> {
             return known.clone();
         }
         let module = match self.inside(file) {
-            _ if path.starts_with(['.', '/']) => self.source(&join(home, path)),
+            _ if path.starts_with(['.', '/']) => self.disk.source(&join(home, path)),
             Some(file) => self
                 .by_config(&file, path)
                 .or_else(|| self.of_own_package(&file, path))
@@ -283,23 +278,6 @@ impl<'q> Ways<'q> {
         found.collect()
     }
 
-    /// The source file at a path, which can lack its ending or name a folder.
-    pub fn source(&self, path: &str) -> Option<String> {
-        let with_ending =
-            |path: String| ENDINGS.iter().map(move |ending| format!("{path}{ending}"));
-        let same = path.ends_with(".json").then(|| path.to_owned());
-        let mut tries = same
-            .into_iter()
-            .chain(with_ending(bare(path).to_owned()))
-            .chain(with_ending(path.to_owned()));
-        let is_file = |path: &String| self.disk.is_file(path);
-        tries.find(is_file).or_else(|| {
-            let is_folder = self.disk.is_folder(path);
-            let inner = is_folder.then(|| with_ending(join(path, "index")));
-            inner?.find(is_file)
-        })
-    }
-
     fn by_config(&self, file: &ProjectPath, path: &str) -> Option<String> {
         self.by_paths(&self.configs.read(&self.configs.of(file)?), path)
     }
@@ -307,13 +285,13 @@ impl<'q> Ways<'q> {
     /// What `paths` and `baseUrl` of a project say.
     pub fn by_paths(&self, config: &Config, path: &str) -> Option<String> {
         let targets = config.leads(path);
-        targets.iter().find_map(|target| self.source(target))
+        targets.iter().find_map(|target| self.disk.source(target))
     }
 
     fn of_own_package(&self, file: &ProjectPath, path: &str) -> Option<String> {
         if path.starts_with('#') {
             let leads = self.own.inner(path, file);
-            return leads.iter().find_map(|path| self.source(path));
+            return leads.iter().find_map(|path| self.disk.source(path));
         }
         if self.own.is_elsewhere(path, file) {
             return None;

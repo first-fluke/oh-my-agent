@@ -35,6 +35,9 @@ Those that Git tracks, also when a rule ignores them, and those that Git would a
 the same. Links are not followed. Packages in `node_modules` and other worktrees inside of the project are
 left out.
 
+What a generator or a build has made is ignored as a rule, and imports lead there. TypeScript follows them, but
+names no use in such a file. What a build has made from other files does not say so: a name from there is open.
+
 ## A language
 
 A language fills the trait `Engine` with `references`, `definition` and `diagnostics`. It gets a `Context`:
@@ -308,7 +311,7 @@ Only the job "Install on macos-latest" starts it, and nothing waits for that job
 for it, try the program on such a Mac before the merge, in this folder:
 
 ```sh
-gh release download oma-code-v0.2.1 --pattern oma-code-darwin-arm64 --dir target/arm64
+gh release download oma-code-v0.2.2 --pattern oma-code-darwin-arm64 --dir target/arm64
 program=$PWD/target/arm64/oma-code-darwin-arm64
 chmod +x "$program"
 codesign -dv "$program"

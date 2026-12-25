@@ -14,7 +14,7 @@ use oma_code_core::ProjectPath;
 use serde_json::Value;
 
 use crate::config::Paths;
-use crate::disk::{Disk, bare, folder, join, upward};
+use crate::disk::{self, Disk, bare, folder, is_below, is_declaration, is_installed, join, upward};
 
 /// Endings of files with source, in the order in which they are tried.
 const SOURCES: [&str; 4] = ["ts", "tsx", "mts", "cts"];
@@ -74,6 +74,12 @@ pub struct Own<'d> {
     files: RefCell<HashMap<String, Option<Source>>>,
 }
 
+/// Does a file lie at one of these places, see [`Own::outputs`]?
+pub fn is_output(file: &str, outputs: &[String]) -> bool {
+    let mut outputs = outputs.iter();
+    outputs.any(|at| is_below(file, at) || bare(file) == at)
+}
+
 /// The package that an import path begins with: `@scope/name` of `@scope/name/part`.
 pub fn package(spec: &str) -> &str {
     let parts = if spec.starts_with('@') { 2 } else { 1 };
@@ -95,12 +101,6 @@ const BUILT_IN: &str = " assert async_hooks buffer child_process cluster console
     diagnostics_channel dns domain events fs http http2 https inspector module net os path perf_hooks \
     process punycode querystring readline repl stream string_decoder sys test timers tls trace_events \
     tty url util v8 vm wasi worker_threads zlib ";
-
-fn is_declaration(path: &str) -> bool {
-    [".d.ts", ".d.mts", ".d.cts"]
-        .iter()
-        .any(|ending| path.ends_with(ending))
-}
 
 impl<'d> Own<'d> {
     pub fn new(disk: &'d Disk<'d>) -> Self {
@@ -162,8 +162,7 @@ impl<'d> Own<'d> {
     /// The folder of the repository that a link in `node_modules` leads to.
     fn linked(&self, installed: &str) -> Option<String> {
         let to = self.disk.link(installed)?;
-        let packed = to.as_str().split('/').any(|part| part == "node_modules");
-        (!packed).then(|| self.disk.full(&to))
+        (!is_installed(to.as_str())).then(|| self.disk.full(&to))
     }
 
     /// Every folder of the repository with a `package.json`.
@@ -195,26 +194,32 @@ impl<'d> Own<'d> {
         homes.filter_map(|home| self.disk.inside(home))
     }
 
-    /// The folders in which the package around a file has what others get from it, by its `package.json`.
+    /// The folders in which a build puts what others get from the package around a file, by its `package.json`. In place
+    /// of the folder of the package itself come the files that lie there, without their endings: what `npm init` writes,
+    /// `"main": "index.js"`, says nothing about the folders beside it.
     pub fn outputs(&self, file: &ProjectPath) -> Vec<String> {
-        let folder = self.disk.full(&file.folder());
-        let mut above = self.above(&folder);
+        let around = self.disk.full(&file.folder());
+        let mut above = self.above(&around);
         let Some(home) = above.find(|at| self.about(at).name.is_some()) else {
             return Vec::new();
         };
         let about = self.about(home);
         let targets = about.targets.iter();
-        let targets =
-            targets.filter(|(key, target)| !key.starts_with('#') && target.path.contains('.'));
-        let folders = targets.map(|(_, target)| {
+        let targets = targets.filter(|(key, _)| !key.starts_with('#'));
+        let is_written = |path: &str| {
+            let is_there = |endings| self.written_at(path, endings).is_some();
+            self.source_at(path).is_some() || is_there(&DECLARATIONS) || is_there(&SCRIPTS)
+        };
+        let places = targets.filter_map(|(_, target)| {
             // `./dist/parts/*.js`
-            let begin = target.path.split('*').next().unwrap_or_default();
-            join(
-                home,
-                begin.rsplit_once('/').map_or("", |(folder, _)| folder),
-            )
+            let begin = join(home, target.path.split('*').next().unwrap_or_default());
+            if begin == home || is_written(&begin) {
+                return None;
+            }
+            let folder = folder(&begin).filter(|at| *at != home && !is_below(home, at));
+            Some(folder.unwrap_or(bare(&begin)).to_owned())
         });
-        folders.collect()
+        places.collect()
     }
 
     /// The folders of the packages whose `package.json` is like this.
@@ -398,18 +403,8 @@ impl<'d> Own<'d> {
             source.plain &= !ways.iter().any(built);
             return Some(source);
         }
-        // `dist/types/a.d.ts` was made from `src/a.ts`, or from `a.ts`.
-        let made_from = |way: &Target| {
-            let ends = std::iter::successors(Some(way.path.as_str()), |way| {
-                way.split_once('/').map(|(_, rest)| rest)
-            });
-            ends.skip(usize::from(way.is_named)).find_map(|end| {
-                let folders = ["src", "source", "lib", ""];
-                let mut tries = folders.iter().map(|at| format!("{at}/{end}"));
-                tries.find_map(|path| self.source_at(&join(home, &path)))
-            })
-        };
-        let file = ways.iter().find_map(made_from)?;
+        let mut ways = ways.iter();
+        let file = ways.find_map(|way| made_from(home, way, |path| self.source_at(path)))?;
         Some(Source { file, plain: false })
     }
 
@@ -456,6 +451,21 @@ impl<'d> Own<'d> {
         let named = ways.iter().map(|way| join(home, &way.path));
         let all = named.chain(source).map(|path| bare(&path).to_owned());
         all.collect()
+    }
+
+    /// The files of which those can be made that `package.json` names for an import path: `src/index.js` for
+    /// `dist/index.js`, also when it names `src/server.js` beside that.
+    pub fn behind(&self, spec: &str) -> Vec<String> {
+        let Some(home) = self.folder(package(spec)) else {
+            return Vec::new();
+        };
+        let ways = self.ways(&home, spec);
+        let named = ways.iter().filter(|way| way.is_named);
+        let at = |path: &str| {
+            let script = || self.written_at(path, &SCRIPTS);
+            self.source_at(path).or_else(script)
+        };
+        named.filter_map(|way| made_from(&home, way, at)).collect()
     }
 
     /// The same for a path like `#inner` in this file. The next `package.json` above it says what that means.
@@ -516,6 +526,19 @@ fn listed_ending(
     endings.iter().find(is_there).copied()
 }
 
+/// The file that this one was made from: `dist/types/a.d.ts` from `src/a.ts`, or from `a.ts`.
+fn made_from(home: &str, way: &Target, at: impl Fn(&str) -> Option<String>) -> Option<String> {
+    let ends = std::iter::successors(Some(way.path.as_str()), |way| {
+        way.split_once('/').map(|(_, rest)| rest)
+    });
+    let mut ends = ends.skip(usize::from(way.is_named));
+    ends.find_map(|end| {
+        let folders = ["src", "source", "lib", ""];
+        let mut tries = folders.iter().map(|at| format!("{at}/{end}"));
+        tries.find_map(|path| at(&join(home, &path)))
+    })
+}
+
 /// The first file that is found on one of these ways, and whether the compiler finds the same one by itself.
 fn first(home: &str, ways: &[Target], at: impl Fn(&str) -> Option<String>) -> Option<Source> {
     let mut found = ways
@@ -553,14 +576,26 @@ fn read(json: &Value) -> About {
         .is_some_and(|exports| !exports.is_null());
     let mut targets = Vec::new();
     if let Some(name) = &name {
-        for key in ["main", "types", "typings"] {
+        let mut exports = Vec::new();
+        collect(name, &json["exports"], true, &mut exports);
+        collect(name, &json["main"], !is_closed, &mut targets);
+        // Beside `exports` the compiler does not look at `main`. That still says that `dist/index.cjs.js` was made
+        // from `src/index.js`, but `src/server.js` is something else.
+        let module = |target: &Target| {
+            let file = disk::name(&target.path);
+            file.split('.').next().map(str::to_owned)
+        };
+        let entries = exports.iter().filter(|(key, _)| key == name);
+        let entries: HashSet<_> = entries.map(|(_, target)| module(target)).collect();
+        if !entries.is_empty() {
+            targets.retain(|(_, main)| entries.contains(&module(main)));
+        }
+        for key in ["types", "typings"] {
             collect(name, &json[key], !is_closed, &mut targets);
         }
         for key in ["module", "source", "tsconfig"] {
             collect(name, &json[key], false, &mut targets);
         }
-        let mut exports = Vec::new();
-        collect(name, &json["exports"], true, &mut exports);
         for (_, target) in &mut exports {
             // Here the compiler tries no endings.
             target.is_usual &= bare(&target.path) != target.path;
@@ -712,6 +747,26 @@ mod tests {
         assert_eq!(shown(&about), ["#inner ./src/inner.ts"]);
     }
 
+    #[test]
+    fn a_main_file_beside_exports() {
+        let kept = |main: &str, exports: &str| {
+            let text = format!(r#"{{"name": "ui", "main": "{main}", "exports": {exports}}}"#);
+            let about = read(&serde_json::from_str(&text).unwrap());
+            shown(&about).contains(&format!("ui {main}"))
+        };
+        let built = r#"{".": {"types": "./dist/a.d.ts", "import": "./dist/index.mjs"}}"#;
+        assert!(kept("./src/index.js", built));
+        assert!(kept(
+            "./src/index.js",
+            r#"{"require": "./dist/index.cjs.js"}"#
+        ));
+        assert!(!kept("./src/server.js", built));
+        assert!(!kept("./src/server.js", r#""./dist/index.js""#));
+        // These do not say what the name of the package means.
+        assert!(kept("./src/server.js", r#"{"./part": "./dist/part.js"}"#));
+        assert!(kept("./src/server.js", "null"));
+    }
+
     fn shown(about: &About) -> Vec<String> {
         let targets = about.targets.iter();
         let targets = targets.map(|(key, target)| format!("{key} {}", target.path));
@@ -754,6 +809,62 @@ mod tests {
         assert_eq!(package("@acme/ui"), "@acme/ui");
         assert_eq!(package("react/jsx-runtime"), "react");
         assert_eq!(package("react"), "react");
+    }
+
+    #[test]
+    fn where_a_build_puts_its_files() {
+        for (says, expected, file, is_there) in [
+            (
+                r#""main": "./dist/index.js""#,
+                "dist",
+                "dist/deep/a.js",
+                true,
+            ),
+            (
+                r#""main": "./dist/index.js""#,
+                "dist",
+                "distant/a.js",
+                false,
+            ),
+            (r#""main": "dist""#, "dist", "dist/index.cjs", true),
+            (r#""main": "index.js""#, "index", "index.d.ts", true),
+            (r#""main": "index.js""#, "index", "src/index.d.ts", false),
+            (
+                r#""main": "../../dist/ui/index.js""#,
+                "../../dist/ui",
+                "../../dist/ui/a.js",
+                true,
+            ),
+            // These two are source.
+            (
+                r#""main": "./src/cart.js", "types": "src/cart.ts""#,
+                "",
+                "src/cart.js",
+                false,
+            ),
+            (
+                r#""exports": {"./*": "./*.js", "./parts/*": {"import": "./out/esm/*.js"}}"#,
+                "out",
+                "out/cjs/a.js",
+                true,
+            ),
+        ] {
+            let about = format!("{{\"name\": \"ui\", {says}}}");
+            let files = [
+                ("package.json", "{}"),
+                ("packages/ui/package.json", about.as_str()),
+                ("packages/ui/src/cart.ts", ""),
+                ("packages/ui/src/cart.js", ""),
+            ];
+            with_own(&Project::new(&files), |disk, own| {
+                let at = |path: &str| join(disk.root(), &format!("packages/ui/{path}"));
+                let source = ProjectPath::new("packages/ui/src/cart.ts").unwrap();
+                let outputs = own.outputs(&source);
+                let places = expected.split_whitespace().map(at);
+                assert_eq!(outputs, places.collect::<Vec<_>>(), "{says}");
+                assert_eq!(is_output(&at(file), &outputs), is_there, "{says}: {file}");
+            });
+        }
     }
 
     #[test]

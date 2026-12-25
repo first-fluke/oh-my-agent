@@ -132,8 +132,12 @@ impl Statements {
         };
         let from = Some(path);
         let before = text[..at].trim_end();
-        let before = before.strip_suffix("await").unwrap_or(before).trim_end();
+        let awaited = before.strip_suffix("await");
+        let is_promise = awaited.is_none() && text[at..].starts_with("import");
+        let before = awaited.unwrap_or(before).trim_end();
         let target = before.strip_suffix('=').map(str::trim_end);
+        // Then this gets something else, and a function the module.
+        let target = target.filter(|_| !read.clone().waits());
         let Some((begin, target)) = target.and_then(assigned) else {
             self.objects.push(path.to_owned());
             return;
@@ -158,7 +162,7 @@ impl Statements {
                     _ => DEFAULT,
                 };
                 self.imports.push(passed(there, name, from));
-                if goes_on(text, name) {
+                if is_promise && there == DEFAULT || goes_on(text, name) {
                     self.objects.push(path.to_owned());
                 }
             }
@@ -384,6 +388,12 @@ impl<'t> Reader<'t> {
         }
     }
 
+    /// Does `.then(…)` follow behind the closing bracket?
+    fn waits(mut self) -> bool {
+        let is_call = self.token() == Token::Sign(')') && self.token() == Token::Sign('.');
+        is_call && matches!(self.token(), Token::Word("then" | "catch" | "finally"))
+    }
+
     /// The path in `from "path"`, if that follows.
     fn from(&mut self) -> Option<&'t str> {
         let mut ahead = self.clone();
@@ -600,6 +610,13 @@ mod tests {
             ("const a = require('x'); load(a)", true),
             ("const a = await import('x'); a.b()", false),
             ("const { a } = await import('x')", false),
+            ("const a = import('x').then(({ b }) => b)", true),
+            (
+                "const a = await import('x')\n.then(({ b }) => b); a.b()",
+                true,
+            ),
+            ("const { a } = await import('x').catch(() => b)", true),
+            ("const a = import('x'); a.then(({ b }) => b)", true),
             ("load(() => import('x'))", true),
             ("this.a = require('x')", true),
             ("let a: typeof import('x')", true),

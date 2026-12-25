@@ -296,11 +296,16 @@ fn references_in_a_repository() {
     check(include_str!("../traps/repository.txt"), false);
 }
 
-/// A file can pass on a module without a word of what is in it.
+/// A file can pass on a module without a word of what is in it. A function behind `then` gets it, too.
 #[test]
 fn references_behind_a_module_in_an_object() {
-    check(include_str!("../traps/passed.txt"), false);
-    each_alone(include_str!("../traps/passed.txt"));
+    for text in [
+        include_str!("../traps/passed.txt"),
+        include_str!("../traps/then.txt"),
+    ] {
+        check(text, false);
+        each_alone(text);
+    }
 }
 
 /// Somebody has moved or renamed a file, and others still import it by its old path. Or a build makes it.
@@ -313,6 +318,8 @@ fn references_behind_a_file_that_is_not_there() {
         check(text, false);
         each_alone(text);
     }
+    // Here the uses need the lines that pass the name on.
+    check(include_str!("../traps/nowhere.txt"), false);
 }
 
 /// Not every path that leads nowhere is a gap: the templates of an agent are waiting to be copied, and a package from
@@ -342,6 +349,13 @@ fn references_behind_a_file_that_git_ignores() {
 #[test]
 fn references_with_a_file_that_is_wanted_late() {
     check(include_str!("../traps/late.txt"), true);
+}
+
+/// A build lies on the disk of everyone who works on a package. Its files say nothing about what they were made from.
+#[test]
+fn references_behind_a_build() {
+    check(include_str!("../traps/built.txt"), false);
+    each_alone(include_str!("../traps/built.txt"));
 }
 
 /// Names that stay in their file, `#total`, and private members.

@@ -192,7 +192,7 @@ impl<'q> Reach<'q> {
     /// The file that an import path means in a folder.
     fn means(&self, home: &str, path: &str) -> Option<String> {
         let file = if path.starts_with(['.', '/']) {
-            self.ways.source(&join(home, path))
+            self.disk.source(&join(home, path))
         } else {
             let config = self.config.as_deref();
             let conditions = config.and_then(|config| config.options().get("customConditions"));
