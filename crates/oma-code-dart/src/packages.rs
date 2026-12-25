@@ -5,6 +5,7 @@ use std::cell::OnceCell;
 use oma_code_core::parallel;
 use rustc_hash::{FxHashMap, FxHashSet};
 use serde::Deserialize;
+use serde_json::{Value, json};
 
 use crate::paths;
 use crate::world::{F, World};
@@ -254,6 +255,40 @@ impl<'a> Packages<'a> {
         self.sdk.insert(world.arena.text(name), found);
         found
     }
+}
+
+/// What `pub get` would write for a package in `folder`: the packages of the configuration that counts there now, and
+/// the package itself.
+pub fn configuration<'a>(
+    world: &World<'a>,
+    installed: Option<F<'a>>,
+    name: &str,
+    folder: &str,
+    (major, minor): (u32, u32),
+) -> String {
+    let mut config = installed
+        .and_then(|file| serde_json::from_str::<Value>(world.text(file)).ok())
+        .filter(|config| config["packages"].is_array())
+        .unwrap_or_else(|| json!({ "configVersion": 2, "packages": [] }));
+    if let Some(packages) = config["packages"].as_array_mut() {
+        packages.retain(|package| package["name"] != name);
+        // Their addresses begin in the folder of the file that they stand in.
+        let from = installed.map_or("", |file| paths::folder(file.path));
+        for package in packages.iter_mut() {
+            let root = package["rootUri"].as_str();
+            if let Some(root) = root.filter(|root| paths::from_uri(root).is_none()) {
+                let root = paths::join(from, &paths::decoded(root));
+                package["rootUri"] = paths::to_uri(&root).into();
+            }
+        }
+        packages.push(json!({
+            "name": name,
+            "rootUri": paths::to_uri(folder),
+            "packageUri": "lib/",
+            "languageVersion": format!("{major}.{minor}"),
+        }));
+    }
+    config.to_string()
 }
 
 /// What a `pubspec.yaml` says. One that is broken or not there says nothing.

@@ -168,8 +168,9 @@ impl<'w, 'a> Project<'w, 'a> {
     }
 
     /// The packages that a file needs and nobody has installed, itself or through other files, and the `dart:`
-    /// libraries that only such a package brings. Sorted. An address of a package is not followed: what an installed package needs stands in the same configuration. Every file
-    /// is read once, and what was found out stays for the next file.
+    /// libraries that only such a package brings. Sorted. An address of a package is followed only to a file of the
+    /// project: what another installed package needs stands in the same configuration. Every file is read once, and
+    /// what was found out stays for the next file.
     pub fn lacks_packages(&mut self, file: F<'a>) -> Vec<&'a str> {
         let world = self.world;
         let mut waiting = vec![file];
@@ -198,8 +199,9 @@ impl<'w, 'a> Project<'w, 'a> {
                     if self.find(uri, next).is_none() {
                         own.push(uri);
                     }
-                } else if !uri.starts_with("package:") {
-                    targets.extend(self.find(uri, next));
+                } else {
+                    let is_ours = |file: &F| !uri.starts_with("package:") || file.own.is_some();
+                    targets.extend(self.find(uri, next).filter(is_ours));
                 }
             }
             self.lack(next.id, &own);

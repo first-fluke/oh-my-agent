@@ -231,7 +231,8 @@ fn a_part_that_only_names_its_library() {
 
 #[test]
 fn a_package_without_its_packages() {
-    let pubspec = "name: new\ndependencies:\n  flutter:\n    sdk: flutter\n";
+    let pubspec =
+        "name: new\nenvironment:\n  sdk: ^3.0.0\ndependencies:\n  flutter:\n    sdk: flutter\n";
     let project = package(&[
         ("lib/a.dart", "int a = '';\n"),
         ("new/pubspec.yaml", pubspec),
@@ -287,7 +288,7 @@ fn a_package_without_its_packages() {
 
 /// A package `new` in the root package. Its `pubspec.yaml` names `gone`, which nobody has installed.
 fn needs_gone(files: &[(&str, &str)]) -> Project {
-    let pubspec = "name: new\ndependencies:\n  gone: ^1.0.0\n";
+    let pubspec = "name: new\nenvironment:\n  sdk: ^3.0.0\ndependencies:\n  gone: ^1.0.0\n";
     let mut all = vec![("new/pubspec.yaml", pubspec)];
     all.extend_from_slice(files);
     package(&all)
@@ -324,6 +325,61 @@ fn a_library_that_only_a_package_brings() {
     assert_eq!(open, [format!("new/lib/ui.dart Missing {message}")]);
 }
 
+/// Without an entry of its own the analyzer would take the newest language for the files of a package: it would name
+/// the first of these as wrong, and not the second.
+#[test]
+fn the_language_of_a_package_without_its_packages() {
+    let pubspec =
+        "name: new\nenvironment:\n  sdk: \">=2.19.0 <4.0.0\"\ndependencies:\n  gone: ^1.0.0\n";
+    let project = package(&[
+        ("new/pubspec.yaml", pubspec),
+        ("new/lib/a.dart", "class Base {}\nclass A with Base {}\n"),
+        ("new/lib/b.dart", "enum Color { red }\nColor c = .red;\n"),
+    ]);
+    let said = say(&project, &["new/lib/a.dart", "new/lib/b.dart"]);
+    assert_eq!(said, all(&["", "2:11-2:12 Error experiment_not_enabled"]));
+}
+
+/// Where nobody can tell what `pub get` would write, every file of the package stays open.
+#[test]
+fn a_package_whose_language_nobody_knows() {
+    let needs = "dependencies:\n  gone: ^1.0.0\n";
+    let cases = [
+        (
+            "silent",
+            "",
+            "; its pubspec.yaml does not say under `sdk` which language it is written in",
+        ),
+        (
+            "newer",
+            "environment:\n  sdk: ^99.1.0\n",
+            "; its `sdk` begins at Dart 99.1, which Dart",
+        ),
+        (
+            "member",
+            "environment:\n  sdk: ^3.6.0\nresolution: workspace\n",
+            "",
+        ),
+    ];
+    for (folder, says, why) in cases {
+        let pubspec = format!("name: new\n{says}{needs}");
+        let project = package(&[
+            ("lib/a.dart", "int a = 1;\n"),
+            (&format!("{folder}/pubspec.yaml"), &pubspec),
+            (&format!("{folder}/lib/a.dart"), "int a = '';\n"),
+        ]);
+        let (said, open) = say(&project, &["lib/a.dart", &format!("{folder}/lib/a.dart")]);
+        assert_eq!(said, ["", ""]);
+        let expected = format!(
+            "{folder}/lib/a.dart Missing the packages are not installed: run `dart pub get` in {folder}{why}"
+        );
+        assert!(
+            open.len() == 1 && open[0].starts_with(&expected),
+            "{open:?}"
+        );
+    }
+}
+
 /// Every way to a missing package: by an import, through another file, through an export, as a part of a library
 /// that needs it, by a part that the library lists, by one address of a condition, and by a doc import.
 #[test]
@@ -350,7 +406,11 @@ fn ways_to_a_missing_package() {
         ),
         (
             "new/lib/own_package.dart",
-            "import 'package:new/own.dart';\n",
+            "import 'package:new/own.dart';\nString b = own;\n",
+        ),
+        (
+            "new/lib/own_way.dart",
+            "import 'package:new/direct.dart';\n",
         ),
         (
             "new/lib/doc.dart",
@@ -372,14 +432,16 @@ fn ways_to_a_missing_package() {
         "new/lib/lists.dart",
         "new/lib/conditional.dart",
         "new/lib/own_package.dart",
+        "new/lib/own_way.dart",
         "new/lib/doc.dart",
         "new/lib/doc_block.dart",
     ];
     let (said, open) = say(&project, &files);
-    let mut expected = vec!["1:11-1:13 Error invalid_assignment".to_owned()];
-    expected.extend(files[1..].iter().map(|_| String::new()));
+    let mut expected = vec![String::new(); files.len()];
+    expected[0] = "1:11-1:13 Error invalid_assignment".to_owned();
+    // The package itself needs no `pub get`.
+    expected[9] = "2:12-2:15 Error invalid_assignment".to_owned();
     assert_eq!(said, expected);
-    let own = "the packages are not installed: run `dart pub get` in new (`new`)";
     let expected = [
         format!("new/lib/direct.dart Missing {GONE}"),
         format!("new/lib/through.dart Missing {GONE}"),
@@ -389,7 +451,7 @@ fn ways_to_a_missing_package() {
         format!("new/lib/part_name.dart Missing {GONE}"),
         format!("new/lib/lists.dart Missing {GONE}"),
         format!("new/lib/conditional.dart Missing {GONE}"),
-        format!("new/lib/own_package.dart Missing {own}"),
+        format!("new/lib/own_way.dart Missing {GONE}"),
         format!("new/lib/doc.dart Missing {GONE}"),
         format!("new/lib/doc_block.dart Missing {GONE}"),
     ];
@@ -468,7 +530,7 @@ fn no_packages_at_all() {
     let project = Project::new(&[
         (
             "pubspec.yaml",
-            "name: app\ndependencies:\n  gone: ^1.0.0\n  other: ^1.0.0\n",
+            "name: app\nenvironment:\n  sdk: ^3.0.0\ndependencies:\n  gone: ^1.0.0\n  other: ^1.0.0\n",
         ),
         ("lib/clean.dart", "int a = '';\n"),
         ("lib/gone.dart", "import 'package:gone/gone.dart';\n"),

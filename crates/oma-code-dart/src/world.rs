@@ -175,6 +175,18 @@ impl<'a> World<'a> {
         if let Some(file) = self.by_path.borrow().get(path) {
             return file;
         }
+        self.new_file(path)
+    }
+
+    /// A file with this text that is not on the disk. From now on it is the one at its path.
+    pub fn make(&self, path: &str, text: &str) -> F<'a> {
+        let file = self.new_file(path);
+        let text = Arc::new(SourceText::new(text));
+        file.text.get_or_init(|| Some(self.arena.keep(text)));
+        file
+    }
+
+    fn new_file(&self, path: &str) -> F<'a> {
         let path = self.arena.text(path);
         let mut seen = self.seen.borrow_mut();
         let file = self.arena.alloc(File {

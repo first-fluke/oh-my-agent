@@ -45,6 +45,22 @@ fn matches(pattern: &str, path: &str, dart: (u32, u32)) -> bool {
 }
 
 #[test]
+fn oldest_versions() {
+    let cases = [
+        ("^3.1.0", Some((3, 1))),
+        (">=2.19.0 <4.0.0", Some((2, 19))),
+        ("<4.0.0 >= 3.2.0-0", Some((3, 2))),
+        ("3.4.1", Some((3, 4))),
+        ("<4.0.0", None),
+        ("<=3.0.0", None),
+        ("any", None),
+    ];
+    for (constraint, expected) in cases {
+        assert_eq!(lowest(constraint), expected, "{constraint}");
+    }
+}
+
+#[test]
 fn patterns() {
     let yes = [
         ("lib/a.dart", "lib/a.dart"),
