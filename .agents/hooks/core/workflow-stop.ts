@@ -24,6 +24,14 @@ export const DEACTIVATION_PHRASES: Record<string, string[]> = {
   pl: ["workflow zakończony", "workflow ukończony"],
 };
 
+/** Whether a message calls the workflow done, and does not merely stop it. */
+export function callsWorkflowDone(message: string): boolean {
+  const text = message.normalize("NFKC").toLowerCase();
+  return Object.values(DEACTIVATION_PHRASES)
+    .flat()
+    .some((phrase) => text.includes(phrase));
+}
+
 /** Pattern sources, one alternative per word. */
 interface Words {
   end: string;

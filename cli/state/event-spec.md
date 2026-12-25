@@ -281,6 +281,6 @@ Optional payload fields:
 - `reason`: completion cause or failure reason.
 - `summary`: what ended the run, in the words of the agent.
 
-Completion gates and explicit workflow completion end the session as `completed`. Exhausted budgets end it as `failed` with a reason. So does an end that the agent declares with `oma goal set --end`, with the reason `ended_partial` or `ended_failed`. A failed retryable gate keeps the session active. Terminal events remove matching active-index entries. Persistent-mode termination also exports the coordination summary; other callers can use `oma state summary`. Unsupported terminal statuses are diagnosed and do not mark a session completed.
+Completion gates and explicit workflow completion end the session as `completed`. Exhausted budgets end it as `failed` with a reason. So does an end that the agent declares with `oma goal set --end`, with the reason `ended_partial` or `ended_failed`. A user message that stops a running workflow without calling it done, such as "stop" or "cancel", ends it as `failed` with the reason `stopped_by_user`. A failed retryable gate keeps the session active. Terminal events remove matching active-index entries. Persistent-mode termination also exports the coordination summary; other callers can use `oma state summary`. Unsupported terminal statuses are diagnosed and do not mark a session completed.
 
 Core kinds above have stable contracts. Additional event kinds may be used by extensions; they do not satisfy core decision or terminal contracts.
