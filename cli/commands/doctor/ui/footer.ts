@@ -4,6 +4,7 @@ import { maybeApplyRecommendedGitConfig } from "../../../io/git-recommended.js";
 import { checkStarred } from "../../../io/github.js";
 import { serenaReplUpgradeMessage } from "../../../io/serena/binary.js";
 import { formatDaemonFailure } from "../../../io/serena-daemon/failure.js";
+import { installCommand } from "../../../utils/install-mode-text.js";
 import { isUnattended } from "../../../utils/unattended.js";
 import type { DoctorReport } from "../types.js";
 
@@ -69,7 +70,7 @@ export async function renderFooter(report: DoctorReport): Promise<void> {
     const label = `./${doc.fileName}`;
     if (doc.hasOmaBlock && doc.shadowedByClaudeMd === true) {
       p.note(
-        `${pc.yellow("⚠️")} OMA block found in ${label}, but ./CLAUDE.md has no @AGENTS.md import\n${pc.dim("Claude Code reads CLAUDE.md alone when both exist. Run 'oma link' to add the import")}`,
+        `${pc.yellow("⚠️")} OMA block found in ${label}, but ./CLAUDE.md has no @AGENTS.md import\n${pc.dim(`Claude Code reads CLAUDE.md alone when both exist. Run '${installCommand("oma link")}' to add the import`)}`,
         doc.fileName,
       );
     } else if (doc.hasOmaBlock) {

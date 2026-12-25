@@ -88,6 +88,7 @@ import {
   loadSerenaConfig,
 } from "../../utils/config.js";
 import { LOCAL_CONFIG_NAME } from "../../utils/config-layers.js";
+import { installCommand } from "../../utils/install-mode-text.js";
 import { loadProviders } from "../../utils/providers.js";
 import { isUnattended } from "../../utils/unattended.js";
 import { syncBrowserMcp } from "../../vendors/browser-mcp.js";
@@ -156,7 +157,7 @@ async function finishUpdate(
   // newer assets that this run did not install.
   if (isNewCli && cli.latest) {
     ui.note(
-      `Run \`oma update\` again to install the ${cli.latest} assets.`,
+      `Run \`${installCommand("oma update")}\` again to install the ${cli.latest} assets.`,
       "CLI update",
     );
   }
@@ -299,10 +300,12 @@ async function resolveOlderCli(
     !(cli.latest && olderVersion && isOutdated(cli.latest, installed));
   if (upgraded) {
     ui.note(
-      `${found} The CLI was updated${cli.latest ? ` to ${cli.latest}` : ""}. No assets were changed. Run \`oma update\` again with the new CLI.`,
+      `${found} The CLI was updated${cli.latest ? ` to ${cli.latest}` : ""}. No assets were changed. Run \`${installCommand("oma update")}\` again with the new CLI.`,
       "Older CLI",
     );
-    ui.outro("CLI updated; run `oma update` again to update the assets.");
+    ui.outro(
+      `CLI updated; run \`${installCommand("oma update")}\` again to update the assets.`,
+    );
     return "stop";
   }
 
@@ -323,7 +326,7 @@ async function resolveOlderCli(
   const hint = info.updateCommand
     ? `Update it with: ${info.updateCommand}`
     : `${info.updateMessage ?? "Update the CLI with the command you used to install it."} Or run: ${newerCli}`;
-  const message = `${found} Updating would replace them with ${cliVersion}, so nothing was changed. ${why} ${hint}. To downgrade on purpose, run \`oma update --allow-downgrade\`.`;
+  const message = `${found} Updating would replace them with ${cliVersion}, so nothing was changed. ${why} ${hint}. To downgrade on purpose, run \`${installCommand("oma update --allow-downgrade")}\`.`;
 
   if (!nonInteractive) {
     const confirmed = await p.confirm({

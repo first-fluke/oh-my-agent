@@ -6,6 +6,7 @@ import {
 } from "jsonc-parser";
 import pc from "picocolors";
 import { parse as parseToml } from "smol-toml";
+import { installCommand } from "./install-mode-text.js";
 import { isRecord } from "./type-guards.js";
 
 /**
@@ -116,7 +117,7 @@ export function warnUnmergeable(path: string, reason: string): void {
   if (warnedPaths.has(path)) return;
   warnedPaths.add(path);
   console.warn(
-    `${pc.yellow("⚠")} Skipped ${path}: could not parse it (${reason}). oma left the file unchanged — fix it, then re-run ${pc.cyan("oma link")}.`,
+    `${pc.yellow("⚠")} Skipped ${path}: could not parse it (${reason}). oma left the file unchanged — fix it, then re-run ${pc.cyan(installCommand("oma link"))}.`,
   );
 }
 

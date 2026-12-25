@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { INSTALLED_SKILLS_DIR, SKILLS } from "../../constants/index.js";
 import { resolveReleaseVersion } from "../../io/tarball.js";
 import { readManagedSkills } from "../../platform/managed-skill-ownership.js";
+import { installCommand } from "../../utils/install-mode-text.js";
 
 export interface RetiredSkillNotice {
   name: string;
@@ -60,7 +61,7 @@ export function collectRetiredSkills(
       notices.push({
         name,
         path,
-        message: `${name} is no longer shipped by oma and is not updated any more. It is kept because oma cannot tell whether you changed it. To remove it: rm -r ${path} && oma link`,
+        message: `${name} is no longer shipped by oma and is not updated any more. It is kept because oma cannot tell whether you changed it. To remove it: rm -r ${path} && ${installCommand("oma link")}`,
       });
     }
     return notices;

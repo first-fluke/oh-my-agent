@@ -4,13 +4,16 @@ import { ALL_CLI_VENDORS, hookAndRoleHosts } from "../constants/vendors.js";
 import type { CliVendor } from "../types/index.js";
 import { loadOmaConfig } from "../utils/config.js";
 import { tildePath } from "../utils/display-path.js";
+import { installCommand, settingsFile } from "../utils/install-mode-text.js";
 import { joinNames } from "../utils/join-names.js";
 import { vendorAgentsTarget } from "./agent-composer.js";
 import { GENERATED } from "./host-wiring.js";
 import { safeGetInstallMode } from "./install-context.js";
 
 /** The settings file whose `vendors` list decides what an update touches. */
-export const VENDORS_CONFIG = ".agents/oma-config.yaml";
+export function vendorsConfig(): string {
+  return settingsFile();
+}
 
 export interface UnlistedRoleFiles {
   /** The host that `vendors` does not list. */
@@ -98,8 +101,8 @@ export function unlistedRoleFilesMessage(
   const hosts = joinNames(items.map((item) => item.host));
   return (
     `${folders} ${one ? "has" : "have"} role files from an older OMA, but ` +
-    `${hosts} ${one ? "is" : "are"} not in \`vendors\` (${VENDORS_CONFIG}), ` +
-    `so they were not updated. Add ${one ? "it" : "them"} there and run \`oma link\`, ` +
+    `${hosts} ${one ? "is" : "are"} not in \`vendors\` (${vendorsConfig()}), ` +
+    `so they were not updated. Add ${one ? "it" : "them"} there and run \`${installCommand("oma link")}\`, ` +
     "or delete the files."
   );
 }

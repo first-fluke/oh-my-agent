@@ -25,6 +25,7 @@ import {
   omitPaths,
   sparseDiff,
 } from "../../platform/agent-config/skill-sections.js";
+import { settingsFile } from "../../utils/install-mode-text.js";
 import type { Migration } from "./index.js";
 
 const APPEND_HEADER =
@@ -392,7 +393,7 @@ function writeSections(
 ): string[] {
   if (!omaConfig) {
     return [
-      "kept legacy skill configs — .agents/oma-config.yaml is missing or unreadable",
+      `kept legacy skill configs — ${settingsFile()} is missing or unreadable`,
     ];
   }
 
@@ -400,9 +401,7 @@ function writeSections(
   try {
     userRaw = readFileSync(omaConfigPath, "utf-8");
   } catch {
-    return [
-      "kept legacy skill configs — .agents/oma-config.yaml is unreadable",
-    ];
+    return [`kept legacy skill configs — ${settingsFile()} is unreadable`];
   }
 
   // appendMissingConfigKeys takes the incoming keys as YAML text, so hand it the
@@ -417,9 +416,7 @@ function writeSections(
   try {
     writeFileSync(omaConfigPath, content);
   } catch {
-    return [
-      "kept legacy skill configs — .agents/oma-config.yaml is not writable",
-    ];
+    return [`kept legacy skill configs — ${settingsFile()} is not writable`];
   }
-  return [`updated .agents/oma-config.yaml (${addedKeys.join(", ")})`];
+  return [`updated ${settingsFile()} (${addedKeys.join(", ")})`];
 }

@@ -23,6 +23,7 @@ import {
   resolveLlmProvider,
   resolveProviderVendor,
 } from "../../utils/free-provider.js";
+import { installCommand, settingsFile } from "../../utils/install-mode-text.js";
 import { isRecord } from "../../utils/type-guards.js";
 import { ConfigError, UnknownModelError } from "./config-error.js";
 import { loadUserConfig } from "./config-loader.js";
@@ -102,7 +103,7 @@ export function resolveAgentPlanFromConfig(
   const { model_preset: presetName } = config;
   if (!presetName)
     throw new ConfigError(
-      `'model_preset' is missing from .agents/oma-config.yaml. Run 'oma install --preset <name>' to set one.`,
+      `'model_preset' is missing from ${settingsFile()}. Run '${installCommand("oma install --preset <name>")}' to set one.`,
     );
   // Callers may use subagent file names ("backend-engineer") or dispatch ids
   // ("eval-agent") for a role configured under its short key.
