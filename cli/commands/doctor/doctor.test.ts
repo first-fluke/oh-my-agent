@@ -58,8 +58,6 @@ const spawnState = vi.hoisted(() => {
 vi.mock("node:child_process", () => ({
   execFileSync: spawnState.execFileSyncFn,
   spawn: spawnState.spawnFn,
-  // spawnSync is used by serena-reaper-runtime (runPs) — return empty stdout so
-  // discoverSerenaRoots finds no roots and serenaReap.issues stays empty.
   spawnSync: vi.fn(() => ({ stdout: "", status: 0 })),
 }));
 
@@ -128,20 +126,6 @@ vi.mock("node:fs", async (importOriginal) => {
   };
 });
 
-// Registry inspection uses the real filesystem in serena-daemons.test.ts.
-vi.mock("./serena-daemons.js", () => ({
-  collectSerenaDaemonCheck: vi.fn(() => ({
-    daemons: [],
-    prunedCount: 0,
-    issues: [],
-  })),
-}));
-
-vi.mock("../../io/serena-daemon.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../../io/serena-daemon.js")>()),
-  daemonPidsWithLiveClients: vi.fn(() => new Set()),
-}));
-
 vi.mock("../../state/memory-retry-queue.js", async (importOriginal) => ({
   ...(await importOriginal<
     typeof import("../../state/memory-retry-queue.js")
@@ -183,7 +167,6 @@ vi.mock("../../io/git-recommended.js", () => ({
 
 // ---- import module under test AFTER mocks ----
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { SERENA_PROBE_TIMEOUT_MS } from "../../io/serena/binary.js";
 import {
   _resetInstallContext,
   setInstallContext,
@@ -238,7 +221,7 @@ describe("checkCLI via collectDoctorReport", () => {
 
     // Let the Promise constructors run so spawn() is called for all CLIs
     await vi.advanceTimersByTimeAsync(0);
-    expect(spawnState.lastProcs).toHaveLength(12);
+    expect(spawnState.lastProcs).toHaveLength(11);
 
     settleProcs(0, "1.2.3\n");
     await vi.advanceTimersByTimeAsync(0);
@@ -256,7 +239,7 @@ describe("checkCLI via collectDoctorReport", () => {
     const reportPromise = collectDoctorReport();
 
     await vi.advanceTimersByTimeAsync(0);
-    expect(spawnState.lastProcs).toHaveLength(12);
+    expect(spawnState.lastProcs).toHaveLength(11);
 
     settleProcs(1);
     await vi.advanceTimersByTimeAsync(0);
@@ -272,7 +255,7 @@ describe("checkCLI via collectDoctorReport", () => {
     const reportPromise = collectDoctorReport();
 
     await vi.advanceTimersByTimeAsync(0);
-    expect(spawnState.lastProcs).toHaveLength(12);
+    expect(spawnState.lastProcs).toHaveLength(11);
 
     errorProcs();
     await vi.advanceTimersByTimeAsync(0);
@@ -289,10 +272,10 @@ describe("checkCLI via collectDoctorReport", () => {
     const reportPromise = collectDoctorReport();
 
     await vi.advanceTimersByTimeAsync(0);
-    expect(spawnState.lastProcs).toHaveLength(12);
+    expect(spawnState.lastProcs).toHaveLength(11);
 
-    // Advance past the longest probe timeout (serena) + 200ms SIGKILL grace
-    await vi.advanceTimersByTimeAsync(SERENA_PROBE_TIMEOUT_MS + 200);
+    // Advance past the probe timeout + 200ms SIGKILL grace
+    await vi.advanceTimersByTimeAsync(5_000 + 200);
 
     const report = await reportPromise;
 
@@ -443,76 +426,6 @@ describe("vendor doc OMA block checks", () => {
     expect(agents?.hasOmaBlock).toBe(true);
     expect(agents?.shadowedByClaudeMd).toBe(true);
     expect(report.totalIssues).toBeGreaterThanOrEqual(1);
-  });
-});
-
-describe("serena binary doctor check", () => {
-  beforeEach(() => {
-    vi.useFakeTimers();
-    spawnState.lastProcs.length = 0;
-    vi.clearAllMocks();
-    spawnState.execFileSyncFn.mockReturnValue("");
-    // Mark the project as Serena-activated so a missing binary counts as an issue.
-    vi.mocked(existsSync).mockImplementation((p) =>
-      slash(p).endsWith(".serena/project.yml"),
-    );
-    vi.mocked(readFileSync).mockReturnValue("");
-  });
-
-  afterEach(() => {
-    vi.useRealTimers();
-  });
-
-  it("flags a missing serena binary as an issue with the uv install hint", async () => {
-    const reportPromise = collectDoctorReport();
-    await vi.advanceTimersByTimeAsync(0);
-    settleProcs(1); // every probe (incl. serena) exits non-zero → not installed
-    await vi.advanceTimersByTimeAsync(0);
-
-    const report = await reportPromise;
-
-    expect(report.serenaBinary.installed).toBe(false);
-    expect(report.serenaBinary.installCmd).toContain("uv tool install");
-    expect(report.totalIssues).toBeGreaterThanOrEqual(1);
-  });
-
-  it.each([
-    ["Serena 1.3.0", false, "uv tool upgrade"],
-    ["Serena 2.1.0", true, "uv tool install"],
-    ["unknown version", null, "uv tool install"],
-  ])(
-    "checks REPL compatibility for %s on PATH",
-    async (version, compatible, hint) => {
-      const reportPromise = collectDoctorReport();
-      await vi.advanceTimersByTimeAsync(0);
-      settleProcs(0, `${version}\n`);
-      await vi.advanceTimersByTimeAsync(0);
-
-      const report = await reportPromise;
-
-      expect(report.serenaBinary.installed).toBe(true);
-      expect(report.serenaBinary.version).toBe(version);
-      expect(report.serenaBinary.replCompatible).toBe(compatible);
-      const json = JSON.parse(serializeReportAsJson(report));
-      expect(json.serena.binary.replCompatible).toBe(compatible);
-      expect(json.serena.trust.status).toBe("missing-config");
-      expect(report.serenaBinary.installCmd).toContain(hint);
-    },
-  );
-
-  it("does not infer Serena activation from the OMA coordination store", async () => {
-    vi.mocked(existsSync).mockImplementation((p) =>
-      slash(p).endsWith(".agents/state/memories"),
-    );
-
-    const reportPromise = collectDoctorReport();
-    await vi.advanceTimersByTimeAsync(0);
-    settleProcs(1);
-    await vi.advanceTimersByTimeAsync(0);
-
-    const report = await reportPromise;
-    expect(report.hasCoordinationStore).toBe(true);
-    expect(report.hasSerena).toBe(false);
   });
 });
 
@@ -1005,9 +918,8 @@ describe("install-root resolution (#658)", () => {
     await reportWithContext("/fake/home", "global");
 
     // The install-owned trees (skills / state / eval) must be probed under the
-    // global root. Excluded on purpose: `_version.json` (the dual-install
-    // comparison probes the cwd by design) and `oma-config.yaml` (serena-reap's
-    // resolver has its own project-then-HOME fallback).
+    // global root. Excluded on purpose: `_version.json`, because the
+    // dual-install comparison probes the cwd by design.
     const installProbes = vi
       .mocked(existsSync)
       .mock.calls.map((c) => slash(c[0]))

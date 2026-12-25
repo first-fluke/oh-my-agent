@@ -7,13 +7,6 @@ import {
   ownedProcessHasLiveMembers,
   stopOwnedProcess,
 } from "../../io/owned-process.js";
-import { readRegistry, reclaimIdleDaemons } from "../../io/serena-daemon.js";
-import {
-  type ActivitySignal,
-  discoverSerenaRoots,
-  selectOrphanedSerenaRoots,
-} from "../../io/serena-reaper.js";
-import { runPs } from "../../io/serena-reaper-runtime.js";
 import {
   forgetSubagentProcess,
   isOwnedOrphan,
@@ -51,21 +44,6 @@ export async function cleanup(dryRun = false, jsonMode = false): Promise<void> {
   };
 
   const isProcessRunning = processIsAlive;
-
-  const killProcess = async (pid: number, stillOwned?: () => boolean) => {
-    if (dryRun) return;
-    if (!Number.isSafeInteger(pid) || pid <= 1 || (stillOwned && !stillOwned()))
-      return;
-    try {
-      process.kill(pid, "SIGTERM");
-    } catch {}
-    await new Promise((resolve) => setTimeout(resolve, 1000));
-    try {
-      if (isProcessRunning(pid) && (!stillOwned || stillOwned())) {
-        process.kill(pid, "SIGKILL");
-      }
-    } catch {}
-  };
 
   try {
     const pidFiles = readdirSync(tmpDir).filter(
@@ -153,43 +131,6 @@ export async function cleanup(dryRun = false, jsonMode = false): Promise<void> {
 
       logAction(`Removing stale log file: ${logPath}`);
       safeRemove(logPath);
-    }
-  } catch {}
-
-  // Orphaned Serena language servers: when an MCP client (e.g. claude) exits,
-  // its `serena start-mcp-server` reparents to init (ppid === 1) and its LSP
-  // children (tsserver/pyright/…, hundreds of MB) keep running with no client.
-  // These are pure waste and always safe to reap — the idle-but-live case is
-  // handled separately by `oma serena reap` / the reaper scheduler.
-  //
-  // Bridge daemons are the exception: they are detached on purpose (ppid 1
-  // while fully in use), so ppid alone cannot tell them apart. They belong to
-  // the daemon registry, whose sweep re-adopts any that fell out of it and
-  // stops the idle ones after their grace period; cleanup leaves them to it.
-  try {
-    if (!dryRun) reclaimIdleDaemons();
-    const managed = new Set(
-      Object.values(readRegistry()).map((record) => record.pid),
-    );
-    const noActivity = (): ActivitySignal => ({
-      lastActivityMs: 0,
-      signalSource: "mtime",
-    });
-    const roots = discoverSerenaRoots(runPs(), noActivity);
-    const orphans = selectOrphanedSerenaRoots(roots).filter(
-      (root) => !managed.has(root.pid),
-    );
-    for (const orphan of orphans) {
-      for (const lsp of orphan.lspChildren) {
-        logAction(
-          `Killing orphaned Serena LSP PID=${lsp.pid} (${lsp.name}, ${lsp.rssMb.toFixed(0)}MB; ${orphan.project})`,
-        );
-        await killProcess(lsp.pid);
-      }
-      logAction(
-        `Killing orphaned Serena root PID=${orphan.pid} (${orphan.project})`,
-      );
-      await killProcess(orphan.pid);
     }
   } catch {}
 

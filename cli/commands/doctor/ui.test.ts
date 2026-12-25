@@ -75,7 +75,6 @@ const report = {
       },
     ],
   },
-  serenaBinary: { installed: true, version: "Serena 2.1.0" },
   vendorDocs: [],
   totalIssues: 2,
 } as unknown as DoctorReport;
@@ -151,6 +150,36 @@ describe("renderDoctorReport", () => {
     // A hint, not a problem: the count at the end stays as it was.
     expect(prompts.outro).toHaveBeenCalledWith(
       expect.stringContaining("Found 2 issue(s)"),
+    );
+  });
+
+  it("shows the compiler of each language, or why there is none", async () => {
+    await renderDoctorReport({
+      ...report,
+      providers: {
+        ...report.providers,
+        codeIntelligence: {
+          provider: "oma-code",
+          languages: [
+            {
+              language: "python",
+              engine: "ty",
+              version: "0.0.40",
+              ready: true,
+            },
+            {
+              language: "dart",
+              engine: "dart",
+              ready: false,
+              message: "no SDK",
+            },
+          ],
+        },
+      },
+    } as unknown as DoctorReport);
+
+    expect(notes()).toContain(
+      "Code intelligence: oma-code\n  python: ty 0.0.40\n  dart: dart is not ready: no SDK\n",
     );
   });
 

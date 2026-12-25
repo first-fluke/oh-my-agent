@@ -4,7 +4,7 @@ import * as os from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const state = vi.hoisted(() => ({ root: "", reclaim: vi.fn() }));
+const state = vi.hoisted(() => ({ root: "" }));
 vi.mock("node:os", async (importOriginal) => {
   const actual = await importOriginal<typeof import("node:os")>();
   return { ...actual, tmpdir: () => state.root || actual.tmpdir() };
@@ -12,15 +12,6 @@ vi.mock("node:os", async (importOriginal) => {
 vi.mock("../../utils/fs-utils.js", () => ({
   resolveProjectRoot: () => state.root,
 }));
-vi.mock("../../io/serena-daemon.js", () => ({
-  readRegistry: () => ({}),
-  reclaimIdleDaemons: state.reclaim,
-}));
-vi.mock("../../io/serena-reaper.js", () => ({
-  discoverSerenaRoots: () => [],
-  selectOrphanedSerenaRoots: () => [],
-}));
-vi.mock("../../io/serena-reaper-runtime.js", () => ({ runPs: () => "" }));
 vi.mock("node:child_process", async (importOriginal) => ({
   ...(await importOriginal<typeof import("node:child_process")>()),
   execFileSync: vi.fn(),
@@ -31,7 +22,6 @@ import { cleanup } from "./run.js";
 beforeEach(async () => {
   const actual = await vi.importActual<typeof import("node:os")>("node:os");
   state.root = fs.mkdtempSync(join(actual.tmpdir(), "oma-cleanup-safety-"));
-  state.reclaim.mockClear();
   vi.mocked(childProcess.execFileSync).mockReset();
   vi.spyOn(console, "log").mockImplementation(() => {});
 });
@@ -42,14 +32,13 @@ afterEach(() => {
 });
 
 describe("cleanup safety", () => {
-  it("does not reclaim daemons or modify files in dry-run mode", async () => {
+  it("does not modify files in dry-run mode", async () => {
     const file = join(os.tmpdir(), "subagent-stale.pid");
     fs.writeFileSync(file, "12345\n");
     const kill = vi.spyOn(process, "kill").mockImplementation(() => {
       throw Object.assign(new Error("gone"), { code: "ESRCH" });
     });
     await cleanup(true, true);
-    expect(state.reclaim).not.toHaveBeenCalled();
     expect(kill.mock.calls.every(([, signal]) => signal === 0)).toBe(true);
     expect(fs.existsSync(file)).toBe(true);
   });

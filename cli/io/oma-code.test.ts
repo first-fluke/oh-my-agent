@@ -36,7 +36,7 @@ describe.skipIf(process.platform === "win32")("askOmaCode", () => {
       options,
     );
 
-  it.each(["diagnostics", "files"])(
+  it.each(["diagnostics", "files", "status"])(
     "asks and reads %s in the form of the program",
     async (operation) => {
       const { question, reply } = example(operation);

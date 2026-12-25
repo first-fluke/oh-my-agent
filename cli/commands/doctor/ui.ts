@@ -70,6 +70,10 @@ export async function renderDoctorReport(report: DoctorReport): Promise<void> {
               ]
             : []),
           `Code intelligence: ${providers.codeIntelligence.provider}${providers.codeIntelligence.experimental ? " (experimental)" : ""}${providers.codeIntelligence.tracked === undefined ? "" : `; project ${providers.codeIntelligence.tracked ? "tracked" : "not tracked"}`}`,
+          ...(providers.codeIntelligence.languages ?? []).map(
+            ({ language, engine, version, ready, message }) =>
+              `  ${language}: ${engine} ${ready ? (version ?? "ready") : `is not ready: ${message}`}`,
+          ),
           `Semantic memory: ${providers.semanticMemory.provider} (${providers.semanticMemory.reachable ? "reachable" : (providers.semanticMemory.reason ?? "offline")})`,
           ...providers.issues,
         ].join("\n"),

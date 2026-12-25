@@ -55,11 +55,7 @@ export default defineConfig({
         extends: true,
         test: {
           name: "main",
-          exclude: [
-            "**/node_modules/**",
-            "io/serena-daemon.test.ts",
-            "commands/doctor/serena-daemons.test.ts",
-          ],
+          exclude: ["**/node_modules/**", "io/serena-daemon.test.ts"],
         },
       },
       {
@@ -96,10 +92,7 @@ export default defineConfig({
         extends: true,
         test: {
           name: "daemon-threads",
-          include: [
-            "io/serena-daemon.test.ts",
-            "commands/doctor/serena-daemons.test.ts",
-          ],
+          include: ["io/serena-daemon.test.ts"],
           pool: "threads",
         },
       },
