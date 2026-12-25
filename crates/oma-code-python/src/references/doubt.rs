@@ -2,13 +2,12 @@
 //! What stands around them can tell more.
 
 use std::collections::BTreeSet;
-use std::sync::Arc;
 
-use oma_code_core::{ProjectPath, Refusal, SourceText, Why};
+use oma_code_core::{ProjectPath, Refusal, Why};
 
 use super::classes::{Way, Whose};
 use super::{Left, Search};
-use crate::definition::{nowhere, unknown, write_behind};
+use crate::definition::{UNREACHED, nowhere, typed, unknown, unreached, write_behind};
 use crate::mentions::{Look, Mention, Scope};
 use crate::tokens::{Role, Tokens};
 use crate::ty::{Spot, Target, Ty, Type};
@@ -239,17 +238,19 @@ impl Search<'_> {
         Ok(doubts)
     }
 
-    /// Whose member is it, by the type of the value in front?
+    /// Whose member is it, by the type of the value in front? Without such a value `ty` can only say that the program
+    /// never comes here.
     pub(super) fn by_types(
         &mut self,
         ty: &mut Ty,
-        untyped: Vec<(Left, Spot)>,
+        untyped: Vec<Doubt>,
     ) -> Result<Vec<Left>, Refusal> {
         let asked = self.asked;
-        let spots = untyped
-            .iter()
-            .flat_map(|(left, value)| [value, &left.mention.spot]);
-        let spots: Vec<_> = spots.cloned().collect();
+        let mut spots = Vec::new();
+        for (left, value) in &untyped {
+            let own = typed(self.files, &left.mention.spot)?;
+            spots.extend([value.as_ref().unwrap_or(&own).clone(), own]);
+        }
         let mut types = ty.types(&spots)?.into_iter();
         let mut types = types
             .by_ref()
@@ -260,7 +261,8 @@ impl Search<'_> {
             let own = types.next().unwrap_or_default();
             // `ty` does not say what `self` and `cls` are.
             if !values.iter().any(|one| matches!(one, Type::Class(_)))
-                && let Some(class) = self.class_of_self(&value)?
+                && let Some(value) = &value
+                && let Some(class) = self.class_of_self(value)?
             {
                 match self.whose(ty, &class, Way::Attribute)? {
                     Whose::Ours => {
@@ -279,6 +281,10 @@ impl Search<'_> {
                 never.push(left);
                 continue;
             }
+            let Some(value) = value else {
+                still.push(left);
+                continue;
+            };
             let classes = values.iter().map(|one| match one {
                 Type::Class(class) => Some(class),
                 Type::Any | Type::Object | Type::Never | Type::Other => None,
@@ -320,7 +326,7 @@ impl Search<'_> {
             }
         }
         still.extend(self.by_declared_types(ty, declared)?);
-        still.extend(self.without_exits(ty, never)?);
+        still.extend(self.in_unreached(ty, never)?);
         Ok(still)
     }
 
@@ -360,24 +366,17 @@ impl Search<'_> {
         Ok(still)
     }
 
-    /// `ty` gives no type to code that the program never comes to, and it takes more for that than there is: what
-    /// stands behind an `assert` that it holds to be false, for example. So it gets these files once more, without
-    /// the statements that leave a function early. After this it can say nothing else about them.
-    fn without_exits(&mut self, ty: &mut Ty, never: Vec<Left>) -> Result<Vec<Left>, Refusal> {
+    /// Whose member is it in code that the program never comes to?
+    fn in_unreached(&mut self, ty: &mut Ty, never: Vec<Left>) -> Result<Vec<Left>, Refusal> {
         let spots: Vec<_> = never.iter().map(|left| left.mention.spot.clone()).collect();
-        for path in spots.iter().map(|spot| &spot.path).collect::<BTreeSet<_>>() {
-            let text = ty.text(path)?;
-            let text = self.files.tokens(path)?.without_exits(text.as_str());
-            ty.write(path, Arc::new(SourceText::new(text)))?;
-        }
         let mut still = Vec::new();
-        for (mut left, led) in never.into_iter().zip(ty.definitions(&spots)?) {
+        for (mut left, led) in never.into_iter().zip(unreached(ty, self.files, &spots)?) {
             let led = led.unwrap_or_default();
             let ours = led.iter().filter(|target| self.is_ours(target)).count();
             if !led.is_empty() && ours == led.len() {
                 self.uses.insert(left.mention.spot);
             } else if led.is_empty() || ours > 0 || self.lost(&led)?.is_some() {
-                left.message = "`ty` thinks that the program never comes here".to_owned();
+                left.message = UNREACHED.to_owned();
                 still.push(left);
             }
         }

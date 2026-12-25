@@ -484,8 +484,9 @@ impl Search<'_> {
         let mut untyped = Vec::new();
         for (doubt, value) in doubts {
             match value {
-                Some(value) if is_last => untyped.push((doubt, value)),
                 None if doubt.why == Why::Text => named_texts.push(doubt),
+                Some(_) if is_last => untyped.push((doubt, value)),
+                None if is_last && doubt.why == Why::Untyped => untyped.push((doubt, value)),
                 _ => left.push(doubt),
             }
         }

@@ -15,8 +15,11 @@ use crate::influence::Doubts;
 use crate::setup::{Setup, Step};
 use crate::submodules;
 use crate::tokens::{Kind, Role, Tokens, in_name};
-use crate::ty::{Said, Spot, Target, Ty, is_stub};
+use crate::ty::{Said, Spot, Target, Ty, Type, is_stub};
 use crate::walk::About;
+
+/// Why a place is open in code that nobody has been able to make reachable.
+pub const UNREACHED: &str = "`ty` thinks that the program never comes here";
 
 /// What is known about one place of the question.
 #[derive(Debug, Default)]
@@ -71,6 +74,7 @@ pub fn definition(context: &Context, places: &[Place]) -> Answer<Vec<Vec<Declara
             let mut answers = submodules::definitions(&mut ty, &files, &spots)?;
             of_modules(&mut ty, &files, &mut spots, &mut answers)?;
             ty.sources(&spots, &mut answers)?;
+            in_unreached(&mut ty, &files, &spots, &mut answers)?;
             let checked = environments.check(&group, ty.seen()?);
             ty.keep(&mut answers)?;
             drop(ty);
@@ -195,6 +199,81 @@ pub fn is_of_module(files: &Files, spot: &Spot, led: &[Target]) -> Result<bool, 
     let own: Vec<_> = own.collect();
     let name = tokens.at(spot.offset);
     Ok(name.is_some_and(|name| tokens.is_of_module(name, &own)))
+}
+
+/// Looks once more for the names that lead nowhere because the program never comes to them.
+fn in_unreached(
+    ty: &mut Ty,
+    files: &Files,
+    spots: &[Spot],
+    answers: &mut [Said<Vec<Target>>],
+) -> Result<(), Refusal> {
+    let places = answers.iter().enumerate();
+    let places = places.filter(|(_, led)| led.as_ref().is_ok_and(Vec::is_empty));
+    let places: Vec<_> = places.map(|(at, _)| (at, spots[at].clone())).collect();
+    let typed = places.iter().map(|(_, spot)| typed(files, spot));
+    let types = ty.types(&typed.collect::<Result<Vec<_>, _>>()?)?;
+    let never = places.into_iter().zip(types).filter(|(_, types)| {
+        let types = types.as_deref().unwrap_or_default();
+        types.contains(&Type::Never)
+    });
+    let (places, asked): (Vec<_>, Vec<_>) = never.map(|(place, _)| place).unzip();
+    let mut found = unreached(ty, files, &asked)?;
+    ty.sources(&asked, &mut found)?;
+    for (at, led) in places.into_iter().zip(found) {
+        if led.is_ok() {
+            answers[at] = led;
+        }
+    }
+    Ok(())
+}
+
+/// The place whose type tells whether the program comes to a name.
+pub fn typed(files: &Files, spot: &Spot) -> Result<Spot, Refusal> {
+    let tokens = files.tokens(&spot.path)?;
+    let typed = tokens.at(spot.offset).map(|name| tokens.typed(name));
+    let offset = typed.map_or(spot.offset, |name| tokens.range(name).start);
+    Ok(Spot::new(&spot.path, offset))
+}
+
+/// Where names lead that stand in code to which the program never comes. `ty` gives no type to anything there, and it takes
+/// more for that than there is: what stands behind an `assert` that it holds to be false, for example. So it gets these
+/// files once more, first without the statements that leave a function early, and then without the conditions around the
+/// places that are left. After this it can say nothing else about these files.
+pub fn unreached(
+    ty: &mut Ty,
+    files: &Files,
+    spots: &[Spot],
+) -> Result<Vec<Said<Vec<Target>>>, Refusal> {
+    let mut all = vec![Err(UNREACHED.to_owned()); spots.len()];
+    for is_first in [true, false] {
+        let (mut left, mut places) = (Vec::new(), BTreeMap::<_, Vec<_>>::new());
+        for (at, Spot { path, offset }) in spots.iter().enumerate() {
+            let tokens = files.tokens(path)?;
+            if let Some(place) = tokens.at(*offset)
+                && all[at].is_err()
+                && (is_first || !tokens.is_told(place))
+            {
+                left.push(at);
+                places.entry(path).or_default().push(place);
+            }
+        }
+        for (path, places) in places {
+            let tokens = files.tokens(path)?;
+            let text = match is_first {
+                true => tokens.without_exits(&places),
+                false => tokens.without_conditions(&places),
+            };
+            ty.write(path, Arc::new(SourceText::new(text)))?;
+        }
+        let asked: Vec<_> = left.iter().map(|at| spots[*at].clone()).collect();
+        for (at, led) in left.into_iter().zip(ty.definitions(&asked)?) {
+            if led.as_ref().is_ok_and(|led| !led.is_empty()) {
+                all[at] = led;
+            }
+        }
+    }
+    Ok(all)
 }
 
 /// Writes these names once more at the end of their files, each with some code in front of it and behind it. Gives back where they
@@ -532,6 +611,33 @@ mod tests {
         let found = all_known(&project, &places);
         assert_eq!(found[..3], ["shop/cart.py:3:7", "app.py:3:5", "app.py:3:5"]);
         assert!(found[3].starts_with("~__init__.py"), "{found:?}");
+    }
+
+    /// `ty` gives no type to code that the program never comes to. Where nothing but the condition says what a value is,
+    /// nobody knows it.
+    #[test]
+    fn code_that_the_program_never_comes_to() {
+        let text = "import sys\nfrom shop import Cart\n\ndef run(cart: Cart):\n    \
+                    if sys.version_info < (3, 8):\n        return cart.total\n    \
+                    if not isinstance(cart, Cart):\n        Cart().total\n        cart.close()\n    \
+                    sys.exit(1)\n    cart.add(count=1)\n    cart.gone\n    len('x')\n    'x'.upper()\n";
+        let shop =
+            "class Cart:\n    total = 0\n    def close(self): ...\n    def add(self, count): ...\n";
+        let project = Project::new(&[("shop.py", shop), ("app.py", text)]);
+        let places = [
+            ("app.py", "return cart.|total"),
+            ("app.py", "Cart().|total"),
+            ("app.py", ".|add"),
+            ("app.py", "|count"),
+            ("app.py", ".|upper"),
+            ("app.py", ".|close"),
+            ("app.py", ".|gone"),
+        ];
+        let (found, open) = declared(&project, &places);
+        let known = ["shop.py:2:5", "shop.py:2:5", "shop.py:4:9", "shop.py:4:19"];
+        assert_eq!(found[..4], known);
+        assert!(found[4].starts_with("~builtins.pyi:"), "{found:?}");
+        assert_eq!(open, [(9, Why::Untyped), (12, Why::Untyped)]);
     }
 
     #[test]

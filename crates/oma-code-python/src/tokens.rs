@@ -1,5 +1,6 @@
 //! A Python file as tokens. This is enough to say what a name does at a place; what it means is for `ty`.
 
+use std::collections::HashSet;
 use std::iter;
 use std::ops::Range;
 use std::sync::Arc;
@@ -307,6 +308,14 @@ impl Tokens {
         self.named(self.bracket(argument)?)
     }
 
+    /// The name whose type tells what stands at a place. An argument has the one of what gets it.
+    pub fn typed(&self, name: usize) -> usize {
+        let called = self.called(name);
+        called
+            .filter(|_| self.role_of(name) == Role::Argument)
+            .unwrap_or(name)
+    }
+
     /// Is this the name of an attribute that a pattern looks at: `case Cart(total=1)`?
     pub fn in_pattern(&self, argument: usize) -> bool {
         let start = self.statement(argument);
@@ -490,6 +499,20 @@ impl Tokens {
         })
     }
 
+    /// The first tokens of the statements in front of that of a token, in its block and in those around it. The nearest
+    /// one comes first.
+    fn in_front(&self, token: usize) -> impl Iterator<Item = usize> {
+        let before = |at: usize| Some(self.statement(at.checked_sub(1)?));
+        let own = self.statement(token);
+        let mut limit = self.column(own);
+        iter::successors(before(own), move |at| before(*at)).filter(move |at| {
+            let column = self.column(*at);
+            let is_around = column <= limit;
+            limit = limit.min(column);
+            is_around
+        })
+    }
+
     /// The name of the class in whose methods a token stands.
     pub fn class_around(&self, token: usize) -> Option<usize> {
         let mut above = self.above(token);
@@ -644,28 +667,43 @@ impl Tokens {
         text
     }
 
-    /// The text of the file as if every function ran to its end: `return`, `raise`, `assert` and `continue` let
-    /// it go on, and an endless loop can end. Every name stays where it is, and so does what this `text` has behind the end
-    /// of the file.
-    pub fn without_exits(&self, text: &str) -> String {
-        let mut text = text.to_owned();
+    /// The text of the file as if every function ran to its end: `return`, `raise`, `assert`, `continue` and `break` let
+    /// it go on, an endless loop can end, and nobody knows what is called where a statement does nothing else. Every name
+    /// stays where it is, and those at these `places` stay as they are.
+    pub fn without_exits(&self, places: &[usize]) -> String {
+        let typed: Vec<_> = places.iter().map(|place| self.typed(*place)).collect();
+        let in_front = places.iter().flat_map(|place| self.in_front(*place));
+        let in_front: HashSet<_> = in_front.collect();
+        // Nobody comes to what stands behind an exit. When no place is there either, it would tell something wrong about
+        // what comes later.
+        let hides_code = |exit| {
+            let Range { start, end } = self.around(exit);
+            let next = end + 1;
+            let has_more = next < self.len() && self.column(next) >= self.column(start);
+            has_more && !in_front.contains(&start)
+        };
+        let mut text = self.source.as_str().to_owned();
         let mut raises = false;
         for token in 0..self.len() {
             let is_alone = matches!(self.kind(token + 1), None | Some(Kind::End));
             let instead = match self.text(token) {
-                "return" | "assert" if !is_alone => "__ =  ",
+                "assert" if !is_alone => "__ =  ",
+                "return" | "raise" | "continue" | "break" if hides_code(token) => continue,
+                "return" if !is_alone => "__ =  ",
                 "return" => "pass  ",
                 "raise" if !is_alone => "__ = ",
                 "raise" => "pass ",
                 // `raise Lost from error`
                 "from" if raises => "or  ",
                 "continue" => "pass    ",
-                // Nobody knows whether this name is true.
-                "True" if self.is_endless(token) => "O   ",
-                "1" if self.is_endless(token) => "O",
+                "break" => "pass ",
                 other => {
                     // The end of a statement has no text.
                     raises &= !other.is_empty();
+                    let is_called = self.is_only_call(token) && !typed.contains(&token);
+                    if is_called && !hides_code(token) || self.is_endless(token) {
+                        text.replace_range(self.range(token), &unknown(self.range(token).len()));
+                    }
                     continue;
                 }
             };
@@ -675,9 +713,138 @@ impl Tokens {
         text
     }
 
-    /// Is this the whole condition of a loop?
+    /// The same, and nobody knows either whether the program comes to these places: every condition around them is gone.
+    pub fn without_conditions(&self, places: &[usize]) -> String {
+        let mut text = self.without_exits(places);
+        for place in places {
+            for token in self.choices(*place) {
+                // Both sides count, whatever the other one is.
+                let length = self.range(token).len();
+                text.replace_range(self.range(token), &format!("{:length$}", "|"));
+            }
+            for condition in self.conditions(*place) {
+                let range = self.range(condition.start).start..self.range(condition.end - 1).end;
+                let is_long = text[range.clone()].contains('\n');
+                let gone = text[range.clone()].bytes();
+                let mut gone: Vec<_> = gone
+                    .map(|byte| if byte == b'\n' { byte } else { b' ' })
+                    .collect();
+                if let [first, .., last] = &mut gone[..]
+                    && is_long
+                {
+                    (*first, *last) = (b'(', b')');
+                }
+                let name = usize::from(is_long);
+                gone[name] = b'O';
+                let gone = String::from_utf8(gone).expect("these are letters");
+                text.replace_range(range, &gone);
+            }
+        }
+        text
+    }
+
+    /// Is this the name of what a statement calls that does nothing else: `exit` in `sys.exit(1)`?
+    fn is_only_call(&self, name: usize) -> bool {
+        let open = name + 1;
+        if !self.is(open, "(") || !self.is_behind_value(open) {
+            return false;
+        }
+        let start = self.value(open);
+        let start = start - usize::from(self.before(start) == "await");
+        let is_begin = self.before(start).is_empty() || self.before(start) == ":";
+        let mut behind = open + 1..self.len();
+        let close = behind.find(|at| self.bracket(*at) == Some(open) && self.is(*at, ")"));
+        is_begin
+            && close.is_some_and(|close| matches!(self.kind(close + 1), None | Some(Kind::End)))
+    }
+
+    /// Is this the whole condition of a loop, as in `while (True):`?
     fn is_endless(&self, condition: usize) -> bool {
-        self.before(condition) == "while" && self.is(condition + 1, ":")
+        let mut before = (0..condition).rev();
+        let start = before.find(|at| !matches!(self.text(*at), "(" | "not"));
+        let mut behind = condition + 1..self.len();
+        let end = behind.find(|at| !self.is(*at, ")"));
+        start.is_some_and(|at| self.is(at, "while")) && end.is_some_and(|at| self.is(at, ":"))
+    }
+
+    /// The conditions that decide whether the program comes to a place: those of the branches and loops around it, and
+    /// of the other branches in front of an `elif` or `else`.
+    fn conditions(&self, place: usize) -> Vec<Range<usize>> {
+        let mut all = Vec::new();
+        for header in iter::once(self.statement(place)).chain(self.above(place)) {
+            let mut at = header;
+            loop {
+                let mut inside = self.around(at);
+                let colon = inside.find(|at| self.is(*at, ":") && self.bracket(*at).is_none());
+                let colon = colon.filter(|colon| *colon < place);
+                if let Some(colon) = colon
+                    && matches!(self.text(at), "if" | "elif" | "while" | "match")
+                {
+                    all.push(at + 1..colon);
+                }
+                let is_other = matches!(self.text(at), "elif" | "else");
+                match self.in_front(at).next().filter(|_| is_other) {
+                    Some(before) => at = before,
+                    None => break,
+                }
+            }
+        }
+        all
+    }
+
+    /// The signs in the statement of a place that decide which part of a value counts: `and`, `or`, and both words of
+    /// `a if b else c`.
+    fn choices(&self, place: usize) -> impl Iterator<Item = usize> {
+        let all = self.around(place);
+        all.clone().skip(1).filter(move |at| match self.text(*at) {
+            "and" | "or" | "else" => true,
+            "if" => (at + 1..all.end)
+                .any(|other| self.is(other, "else") && self.bracket(other) == self.bracket(*at)),
+            _ => false,
+        })
+    }
+
+    /// Does one of these conditions tell what the value is that something is taken from at a place? It does so for `cart` in
+    /// `if isinstance(cart, Cart): cart.total`, as long as it gets no new value in between.
+    pub fn is_told(&self, place: usize) -> bool {
+        let place = self.typed(place);
+        if self.before(place) != "." {
+            return false;
+        }
+        let value = self.value(place - 1);
+        let text = |start, end| &self.source.as_str()[self.range(start).start..self.range(end).end];
+        let own = text(value, place - 2);
+        let is_new = |since: usize| {
+            let mut front = self.in_front(place).take_while(|at| *at > since);
+            front.any(|at| {
+                let sign = at + place - 1 - value;
+                self.is(sign, "=") && text(at, sign - 1) == own
+            })
+        };
+        let is_class = |name: usize| {
+            let mut around = iter::successors(self.bracket(name), |open| self.bracket(*open));
+            around.any(|open| {
+                matches!(self.before(open), "isinstance" | "issubclass") && name > open + 1
+            })
+        };
+        let mut parts = self.conditions(place);
+        if self.choices(place).next().is_some() {
+            let all = self.around(place);
+            parts.extend([all.start..value, place + 1..all.end]);
+        }
+        let mut begins = parts.into_iter().flatten();
+        begins.any(|begin| {
+            if !self.is_name(begin) || self.before(begin) == "." || is_class(begin) {
+                return false;
+            }
+            let mut end = begin;
+            while self.is(end + 1, ".") && self.is_name(end + 2) {
+                end += 2;
+            }
+            let rest = own.strip_prefix(text(begin, end));
+            rest.is_some_and(|rest| rest.is_empty() || rest.starts_with(['.', '[', '(']))
+                && !is_new(begin)
+        })
     }
 
     fn import(&self, keyword: usize) -> Import {
@@ -739,6 +906,11 @@ struct Reader<'t> {
     brackets: Vec<u32>,
     frames: Vec<Frame>,
     sound: bool,
+}
+
+/// A name that nobody knows, with so many letters. The spaces behind it change nothing.
+fn unknown(length: usize) -> String {
+    format!("{:length$}", "O")
 }
 
 /// `$` and the like belong to no name in Python.
@@ -1528,15 +1700,24 @@ mod tests {
         );
     }
 
+    /// Where the first of these names stands.
+    fn first(tokens: &Tokens, name: &str) -> usize {
+        let mut all = 0..tokens.len();
+        all.find(|at| tokens.is(*at, name)).unwrap()
+    }
+
     #[test]
     fn code_that_runs_to_its_end() {
         let text = "def f(a):\n  if a: return\n  assert a, 'b'\n  raise A(a) from a\n  raise\n\
                     \x20 for b in a: continue; return a\n  from a import returned\n  yield from a\n\
-                    \x20 while True: a()\n  while 1: a()\n  while a: a(True, 1)\n";
+                    \x20 while True: a(); break\n  while (not 1): await a.b(c())\n\
+                    \x20 while a > 1: a.b(1).c\n  a(b, last=1)\n";
         let expected = "def f(a):\n  if a: pass  \n  __ =   a, 'b'\n  __ =  A(a) or   a\n  pass \n\
                         \x20 for b in a: pass    ; __ =   a\n  from a import returned\n  yield from a\n\
-                        \x20 while O   : a()\n  while O: a()\n  while a: a(True, 1)\n";
-        assert_eq!(Tokens::of(text).without_exits(text), expected);
+                        \x20 while O   : O(); pass \n  while (not O): await a.O(c())\n\
+                        \x20 while a > 1: a.b(1).c\n  a(b, last=1)\n";
+        let tokens = Tokens::of(text);
+        assert_eq!(tokens.without_exits(&[first(&tokens, "last")]), expected);
     }
 
     #[test]
@@ -1574,6 +1755,64 @@ mod tests {
             "    if flag: x: total",
         ] {
             check(line, false);
+        }
+    }
+
+    /// Nobody comes to what stands there, as long as nobody asks for it.
+    #[test]
+    fn code_behind_an_exit() {
+        let text =
+            "with a:\n  return\n  b = 1\nwith a:\n  exit(1)\n  c = 1\nwith a:\n  exit(1)\nd\n";
+        let tokens = Tokens::of(text);
+        let behind_all = text.replace("exit(1)\nd", "O   (1)\nd");
+        assert_eq!(tokens.without_exits(&[first(&tokens, "d")]), behind_all);
+        let both = behind_all.replace("return", "pass  ");
+        let places = ["b", "d"].map(|name| first(&tokens, name));
+        assert_eq!(tokens.without_exits(&places), both);
+    }
+
+    #[test]
+    fn code_without_its_conditions() {
+        let text = "if a: b\nif a:\n  b\nelif (a and\n  b):\n  c\nelse:\n  while a > 1:\n    \
+                    match a, b:\n      case 1: a.last if a else b or c\n";
+        let expected = "if a: b\nif O:\n  b\nelif (O    \n   ):\n  c\nelse:\n  while O    :\n    \
+                        match O   :\n      case 1: a.last |  a |    b |  c\n";
+        let tokens = Tokens::of(text);
+        assert_eq!(
+            tokens.without_conditions(&[first(&tokens, "last")]),
+            expected
+        );
+    }
+
+    #[test]
+    fn values_that_a_condition_tells_about() {
+        let is_told = |text: &str| {
+            let tokens = Tokens::of(text);
+            tokens.is_told(first(&tokens, "last"))
+        };
+        for text in [
+            "if a: a.last",
+            "if b(a, 1):\n  if c: a.last",
+            "if a is None:\n  b\nelse:\n  a.last",
+            "if a.b: a.b[0].last",
+            "a and a.last",
+            "a.last if a else b",
+            "if a: a.b(last=1)",
+            "if isinstance(a, B):\n  if b:\n    a = B()\n  a.last",
+        ] {
+            assert!(is_told(text), "{text}");
+        }
+        for text in [
+            "if a: b\na.last",
+            "if b: a.last",
+            "if b.a: a.last",
+            "if a.b: a.last",
+            "if ab: a.last",
+            "if isinstance(b, (a, c)): a().last",
+            "if a.b is None:\n  a.b = B()\n  if c: a.b.last",
+            "if a: last",
+        ] {
+            assert!(!is_told(text), "{text}");
         }
     }
 
