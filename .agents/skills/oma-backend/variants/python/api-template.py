@@ -1,44 +1,35 @@
 """
 API Endpoint Template for Backend Agent (Python / Litestar)
 
-Demonstrates the Controller -> Service -> Repository pattern
-using Litestar, Advanced Alchemy (SQLAlchemy 2.0 async), and msgspec.
-
-File layout (split into real modules in production):
-  app/core/database.py           <- SQLAlchemy plugin config
-  app/core/errors.py             <- AppError types + exception handler
-  app/models/resource.py         <- SQLAlchemy model (Advanced Alchemy base)
-  app/schemas/resource.py        <- msgspec request/response Structs
-  app/services/resource.py       <- service (business logic) + inner repository
-  app/controllers/resource.py    <- controller (HTTP concerns only)
-  app/main.py                    <- application wiring
+One endpoint with the Controller -> Service -> Repository pattern, using
+Litestar, Advanced Alchemy (SQLAlchemy 2.0 async), and msgspec. These are
+several files: a comment with its path starts each of them.
 """
 
+# app/core/database.py
 import os
-from collections.abc import Sequence
-from datetime import UTC, datetime
-from typing import Annotated, Any
-from uuid import UUID
 
-import msgspec
-from advanced_alchemy.base import UUIDv7AuditBase
 from advanced_alchemy.extensions.litestar import (
+    AlembicAsyncConfig,
     AsyncSessionConfig,
     SQLAlchemyAsyncConfig,
     SQLAlchemyPlugin,
-    providers,
 )
-from advanced_alchemy.filters import FilterTypes
-from advanced_alchemy.repository import SQLAlchemyAsyncRepository
-from advanced_alchemy.service import (
-    OffsetPagination,
-    SQLAlchemyAsyncRepositoryService,
-    schema_dump,
+
+alchemy_config = SQLAlchemyAsyncConfig(
+    connection_string=os.environ["DATABASE_URL"],  # fails at startup when unset
+    session_config=AsyncSessionConfig(expire_on_commit=False),
+    # One request is one unit of work: commit on a 2xx response, roll back otherwise
+    before_send_handler="autocommit",
+    # Without this, `make-migrations` overlooks a changed column type or length
+    alembic_config=AlembicAsyncConfig(compare_type=True),
 )
-from litestar import Controller, Litestar, Request, Response, delete, get, patch, post
-from litestar.di import NamedDependency
-from litestar.params import FromPath, JSONBody, SkipValidation
-from litestar.security.jwt import Token
+alchemy_plugin = SQLAlchemyPlugin(config=alchemy_config)  # provides `db_session`
+
+# app/core/errors.py
+from typing import Any
+
+from litestar import Request, Response
 from litestar.status_codes import (
     HTTP_400_BAD_REQUEST,
     HTTP_401_UNAUTHORIZED,
@@ -46,29 +37,9 @@ from litestar.status_codes import (
     HTTP_404_NOT_FOUND,
     HTTP_500_INTERNAL_SERVER_ERROR,
 )
-from sqlalchemy import DateTime, ForeignKey, String, Text
-from sqlalchemy.orm import Mapped, mapped_column
 
-from app.core.auth import jwt_auth  # JWTAuth instance, see snippets.md
-from app.models.user import User
 
-# ---------------------------------------------------------------------------
-# app/core/database.py: SQLAlchemy plugin config
-# ---------------------------------------------------------------------------
-
-alchemy_config = SQLAlchemyAsyncConfig(
-    connection_string=os.environ["DATABASE_URL"],  # fails at startup when unset
-    session_config=AsyncSessionConfig(expire_on_commit=False),
-    # One request is one unit of work: commit on a 2xx response, roll back otherwise
-    before_send_handler="autocommit",
-)
-
-# ---------------------------------------------------------------------------
-# app/core/errors.py: centralized error types
 # Services raise these; controllers never build HTTP errors by hand.
-# ---------------------------------------------------------------------------
-
-
 class AppError(Exception):
     status_code = HTTP_500_INTERNAL_SERVER_ERROR
     code = "internal_error"
@@ -98,19 +69,28 @@ class NotFoundError(AppError):
     code = "not_found"
 
 
-def app_error_handler(_request: Request[Any, Any, Any], exc: AppError) -> Response[dict[str, str]]:
+def app_error_handler(
+    _request: Request[Any, Any, Any], exc: AppError
+) -> Response[dict[str, str]]:
     return Response(
         {"code": exc.code, "message": exc.message},
         status_code=exc.status_code,
     )
 
+# app/models/resource.py
+from datetime import datetime
+from typing import TYPE_CHECKING
+from uuid import UUID
 
-# ---------------------------------------------------------------------------
-# app/models/resource.py: SQLAlchemy model
-# UUIDv7AuditBase supplies `id`, `created_at`, and `updated_at` (timezone-aware UTC).
-# ---------------------------------------------------------------------------
+from advanced_alchemy.base import UUIDv7AuditBase
+from sqlalchemy import DateTime, ForeignKey, String, Text
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+if TYPE_CHECKING:
+    from app.models.user import User
 
 
+# UUIDv7AuditBase supplies `id`, `created_at`, and `updated_at` (timezone-aware UTC)
 class Resource(UUIDv7AuditBase):
     __tablename__ = "resources"
 
@@ -120,10 +100,14 @@ class Resource(UUIDv7AuditBase):
     # Soft delete: stamped on delete, and every read filters on it
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
+    user: Mapped["User"] = relationship(back_populates="resources")
 
-# ---------------------------------------------------------------------------
-# app/schemas/resource.py: request/response Structs
-# ---------------------------------------------------------------------------
+# app/schemas/resource.py
+from datetime import datetime
+from typing import Annotated
+from uuid import UUID
+
+import msgspec
 
 Title = Annotated[str, msgspec.Meta(min_length=1, max_length=200)]
 Description = Annotated[str, msgspec.Meta(max_length=1000)]
@@ -148,16 +132,26 @@ class ResourceResponse(msgspec.Struct):
     created_at: datetime
     updated_at: datetime
 
+# app/services/resource.py
+from collections.abc import Sequence
+from datetime import UTC, datetime
+from uuid import UUID
 
-# ---------------------------------------------------------------------------
-# app/services/resource.py: business logic and authorization
-# The inner repository owns data access; writes are flushed and the
-# request-scoped session commits them (see database.py).
-# ---------------------------------------------------------------------------
+from advanced_alchemy.filters import FilterTypes
+from advanced_alchemy.repository import SQLAlchemyAsyncRepository
+from advanced_alchemy.service import SQLAlchemyAsyncRepositoryService, schema_dump
+
+from app.core.errors import ForbiddenError, NotFoundError
+from app.models.resource import Resource
+from app.schemas.resource import ResourceCreate, ResourceUpdate
 
 
 class ResourceService(SQLAlchemyAsyncRepositoryService[Resource]):
+    """Business rules and ownership checks. Writes are flushed; the request-scoped session commits them."""
+
     class Repo(SQLAlchemyAsyncRepository[Resource]):
+        """Data access only."""
+
         model_type = Resource
 
     repository_type = Repo
@@ -166,7 +160,10 @@ class ResourceService(SQLAlchemyAsyncRepositoryService[Resource]):
         self, user_id: UUID, *filters: FilterTypes
     ) -> tuple[Sequence[Resource], int]:
         return await self.get_many_and_count(
-            *filters, Resource.user_id == user_id, Resource.deleted_at.is_(None)
+            *filters,
+            Resource.user_id == user_id,
+            Resource.deleted_at.is_(None),
+            order_by=(Resource.id, True),  # newest first: a UUIDv7 starts with the time
         )
 
     async def get_for_user(self, resource_id: UUID, user_id: UUID) -> Resource:
@@ -194,26 +191,48 @@ class ResourceService(SQLAlchemyAsyncRepositoryService[Resource]):
         # Soft delete: stamp deleted_at instead of removing the row
         await self.update({"deleted_at": datetime.now(UTC)}, item_id=resource_id)
 
+# app/controllers/resource.py
+from typing import Annotated, Any
+from uuid import UUID
 
-# ---------------------------------------------------------------------------
-# app/controllers/resource.py: controller layer (NO business logic here)
-# ---------------------------------------------------------------------------
+from advanced_alchemy.extensions.litestar import providers
+from advanced_alchemy.filters import FilterTypes, LimitOffset
+from advanced_alchemy.service import OffsetPagination
+from litestar import Controller, Request, delete, get, patch, post
+from litestar.di import NamedDependency, Provide
+from litestar.params import FromPath, JSONBody, QueryParameter, SkipValidation
+from litestar.security.jwt import Token
+
+from app.models.user import User
+from app.schemas.resource import ResourceCreate, ResourceResponse, ResourceUpdate
+from app.services.resource import ResourceService
 
 
+def provide_page(
+    current_page: Annotated[int, QueryParameter(name="currentPage", ge=1)] = 1,
+    page_size: Annotated[int, QueryParameter(name="pageSize", ge=1, le=100)] = 20,
+) -> LimitOffset:
+    return LimitOffset(limit=page_size, offset=page_size * (current_page - 1))
+
+
+# HTTP concerns only: the service owns business rules and ownership checks
 class ResourceController(Controller):
     path = "/api/resources"
-    # Provides `resource_service` plus the query-parameter filters aggregated as `filters`
+    # Provides `resource_service`, and `filters` with the page and the search of the query string
     dependencies = providers.create_service_dependencies(
         ResourceService,
         "resource_service",
         filters={
             "pagination_type": "limit_offset",
-            "pagination_size": 20,
             "search": "title",
             "search_ignore_case": True,
         },
-    )
+    ) | {
+        # The provider of the library accepts a page of any size
+        "limit_offset_filter": Provide(provide_page, sync_to_thread=False),
+    }
 
+    # JWTAuth protects every route that is not excluded and sets request.user
     @get()
     async def list_resources(
         self,
@@ -243,7 +262,7 @@ class ResourceController(Controller):
         resource_service: NamedDependency[ResourceService],
         data: JSONBody[ResourceCreate],
     ) -> ResourceResponse:
-        """POST /api/resources (201 by default)"""
+        """Answers 201 by default"""
         resource = await resource_service.create_for_user(request.user.id, data)
         return resource_service.to_schema(resource, schema_type=ResourceResponse)
 
@@ -268,17 +287,20 @@ class ResourceController(Controller):
         resource_service: NamedDependency[ResourceService],
         resource_id: FromPath[UUID],
     ) -> None:
-        """DELETE /api/resources/{resource_id} (soft delete, 204 by default)"""
+        """Soft delete, answers 204 by default"""
         await resource_service.delete_for_user(resource_id, request.user.id)
 
+# app/main.py
+from litestar import Litestar
 
-# ---------------------------------------------------------------------------
-# app/main.py: application wiring
-# ---------------------------------------------------------------------------
+from app.controllers.resource import ResourceController
+from app.core.auth import jwt_auth, login
+from app.core.database import alchemy_plugin
+from app.core.errors import AppError, app_error_handler
 
 app = Litestar(
-    route_handlers=[ResourceController],
-    plugins=[SQLAlchemyPlugin(config=alchemy_config)],
+    route_handlers=[ResourceController, login],
+    plugins=[alchemy_plugin],
     on_app_init=[jwt_auth.on_app_init],
     exception_handlers={AppError: app_error_handler},
 )

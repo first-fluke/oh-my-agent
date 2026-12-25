@@ -32,11 +32,13 @@ export const SHIPPED_PRESET_FILES: Readonly<
   python: {
     "api-template.py": [
       "5168919071a24a1a5ba1751137184312e149570ce370031cf5e350ecb8d57d0c",
+      "1f967efefecd3f8cc83c6da893eb1f11929a1ec665677e75164c3403320bbbea",
     ],
     "snippets.md": [
       "61cbe1c450a1a1e5d3ebb4d547ce9f4d8e6a9d7e26f350ae8162c4b33e9a8b20",
       "da89a5de0c393e471de6c532cee65ba08fe6c92300d5e5fc114746b89a1ade45",
       "74606a52570be7797d930cfc8adaff5cddbcd169cec84fd877c3da897f5a79de",
+      "ede246af6ee93836406122603139fe9cdb041a262c10dae650b733ffd0c6e50a",
     ],
     "tech-stack.md": [
       "dc86fd1a870f7065933e796848ed6ebb7111aa0f65aefe79429220817eea491c",
