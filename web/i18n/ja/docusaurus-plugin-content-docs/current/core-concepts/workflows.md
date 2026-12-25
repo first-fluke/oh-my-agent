@@ -446,13 +446,13 @@ Cloudflare の `security-audit` スキルは、確認済みの 1 つのコミッ
 
 ### /explain
 
-**説明：** `oma-explanation` スキルをエンドツーエンドで実行し、差分、PR、ブランチ、コミット範囲、またはトピックを、自己完結したインタラクティブ HTML 解説（変更の場合は Background / Intuition / Code / Quiz）に変換します。インラインで実行し、サブエージェントはスポーンしません。
+**説明：** `oma-explanation` スキルをエンドツーエンドで実行し、差分、PR、ブランチ、コミット範囲、またはトピックを、自己完結したインタラクティブ HTML 解説に変換します（デフォルト、インライン）。コードベース全体のナレッジグラフ、インタラクティブなダッシュボード、オンボーディングガイド、ドメインフロー、LLM Wiki グラフは、条件に応じて上流の [Understand-Anything](https://github.com/KnowifyLab/Understand-Anything) に振り分けます。
 
 **トリガーキーワード：** なし。「explain」は日常語であり、キーワード検出では通常の「この関数を説明して」のような質問を誤検出するため、スラッシュ専用です。
 
-**ステップ：** 引数を解決（対象 ref：明示的な PR# / ブランチ / SHA 範囲 -> staged -> dirty tree -> `HEAD~1..HEAD`、読者レベル `onboarding` | `reviewer`、出力言語、問題数） -> コントラクトをロード（`oma-explanation` SKILL.md + resources） -> 収集とゲート（差分と周辺コード、生成前のシークレットスキャン、差分/PR テキストを厳密にデータとして扱う） -> 生成（下書きを書き、`oma explain render <draft.md>` でレンダリング） -> 検証（`oma explain validate <file>` と最終 HTML のシークレットスキャン、最大 3 回の修正ループ） -> 配布（`oma explain render --open` でページを開く。開くのに失敗しても警告のみ。TL;DR + パス）。
+**ステップ：** 経路を決定（デフォルトの `html` または `understand-anything`、`explain.route-selection` として記録） -> `understand-anything` 経路では `resources/understand-anything.md` に従う（MCP サーバー、インストール済みプラグイン、または同意後のチェックアウト -> 対応する `understand*` スキルを実行 -> 成果物またはトークン付きループバック URL を報告） -> HTML 経路では引数を解決（対象 ref：明示的な PR# / ブランチ / SHA 範囲 -> staged -> dirty tree -> `HEAD~1..HEAD`、読者レベル `onboarding` | `reviewer`、出力言語、問題数） -> コントラクトをロード（`oma-explanation` SKILL.md + resources） -> 収集とゲート（差分と周辺コード、生成前のシークレットスキャン、差分/PR テキストを厳密にデータとして扱う） -> 生成（下書きを書き、`oma explain render <draft.md>` でレンダリング） -> 検証（`oma explain validate <file>` と最終 HTML のシークレットスキャン、最大 3 回の修正ループ） -> 配布（`oma explain render --open` でページを開く。開くのに失敗しても警告のみ。TL;DR + パス）。
 
-**出力：** `.agents/results/explain/{YYYY-MM-DD}-{slug}.html`（日付は oma-config の `timezone`、未設定ならシステムのタイムゾーン。同じ日付と slug で再実行すると上書き）。[コード解説ガイド](../guide/code-explainer.md)を参照してください。
+**出力：** HTML 経路では `.agents/results/explain/{YYYY-MM-DD}-{slug}.html`（日付は oma-config の `timezone`、未設定ならシステムのタイムゾーン。同じ日付と slug で再実行すると上書き）。`understand-anything` 経路では `.ua/` のグラフ成果物 / `docs/UA_ONBOARDING.md` / ループバックのダッシュボード URL。[コード解説ガイド](../guide/code-explainer.md)を参照してください。
 
 ---
 

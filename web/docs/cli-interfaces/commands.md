@@ -67,7 +67,6 @@ Use each family’s `--help` or `oma describe <path>` for the exact argument gra
 | `video` | `video`, `video generate`, `video doctor`, `video compose`, `video render`, `video provider`, `video provider list` |
 | `serena` | `serena`, `serena check`, `serena setup`, `serena reap`, `serena daemon`, `serena daemon gc`, `serena reaper`, `serena reaper enable`, `serena reaper disable` |
 | `explain` | `explain`, `explain render`, `explain lint`, `explain patch`, `explain components`, `explain validate` |
-| `diagram` | `diagram`, `diagram resolve`, `diagram update`, `diagram archify` |
 | `help` | `help` |
 | `version` | `version` |
 | `auth` | `auth`, `auth status` |
@@ -84,7 +83,7 @@ Use each family’s `--help` or `oma describe <path>` for the exact argument gra
 
 Other OMA processes call a few internal entry points (`hook script`, `schedule inspect`). They still run, but help and `oma describe` hide them; you do not need them by hand.
 
-When a command delegates its remaining arguments to another tool, the registry intentionally leaves its options open. This applies to `market run` and `diagram archify`; read the resolved upstream help before running a mutating or networked operation.
+When a command delegates its remaining arguments to another tool, the registry intentionally leaves its options open. This applies to `market run` and `profile run`; read the resolved upstream help before running a mutating or networked operation.
 
 ---
 

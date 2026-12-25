@@ -24,7 +24,7 @@ sidebar_label: CLI 命令
 | 规划或渲染视频 | `oma video generate "<brief>" --dry-run` | 包含规划产物的运行目录；编写好组合之后再进行合成和渲染。 |
 | 生成语音或转录音频 | `oma voice say "<text>" --profile <name>` 或 `oma voice transcribe <file>` | `.agents/results/voice/` 下的 WAV 文件或 Markdown 转录稿，各带一份清单。 |
 | 制作交互式代码讲解 | `/explain` | `.agents/results/explain/` 下经过校验、自包含的 HTML 产物。 |
-| 解析图表引擎 | `oma diagram resolve --output json` | 选中的 Mermaid 或 archify 引擎及选择原因。 |
+| 检查 HTML 讲解文档 | `oma explain validate <file>` | 对自包含的 HTML 文件进行确定性检查。 |
 | 研究社区信号 | `oma market detect-trap "<topic>"` | 预检结果；只有通过后，才继续执行 `oma market resolve --output json` 和上游运行。 |
 | 转换或查看论文 | `oma scholar search "<query>"` | 来自 Knows、OpenAlex 或 Semantic Scholar 的搜索结果；用 `oma scholar get` 获取 sidecar。 |
 | 制作幻灯片 | `oma slide create --output-dir <dir>` | 可在其中编写、校验、打包和导出的工作目录。 |
@@ -68,7 +68,6 @@ sidebar_label: CLI 命令
 | `video` | `video`, `video generate`, `video doctor`, `video compose`, `video render`, `video provider`, `video provider list` |
 | `serena` | `serena`, `serena check`, `serena setup`, `serena reap`, `serena daemon`, `serena daemon gc`, `serena reaper`, `serena reaper enable`, `serena reaper disable` |
 | `explain` | `explain`, `explain render`, `explain lint`, `explain patch`, `explain components`, `explain validate` |
-| `diagram` | `diagram`, `diagram resolve`, `diagram update`, `diagram archify` |
 | `help` | `help` |
 | `version` | `version` |
 | `auth` | `auth`, `auth status` |
@@ -85,7 +84,7 @@ sidebar_label: CLI 命令
 
 其他 OMA 进程会调用几个内部入口点（`hook script`、`schedule inspect`）。它们仍可运行，但帮助和 `oma describe` 会将其隐藏；无需手动使用。
 
-当命令把剩余参数交给其他工具时，注册表会有意不限定它的选项。`market run` 和 `diagram archify` 就属于这种情况；在执行会修改状态或访问网络的操作之前，请先阅读解析出的上游工具帮助。
+当命令把剩余参数交给其他工具时，注册表会有意不限定它的选项。`market run` 和 `profile run` 就属于这种情况；在执行会修改状态或访问网络的操作之前，请先阅读解析出的上游工具帮助。
 
 ---
 
@@ -1769,7 +1768,7 @@ oma scholar lint paper.knows.yaml
 `/explain` 是撰写工作流。CLI 负责渲染工作流写出的草稿，并校验结果：
 
 ```bash
-oma explain render draft.md --archify
+oma explain render draft.md
 oma explain render draft.md --template doc --theme card
 oma explain lint draft.md
 oma explain components flow
@@ -1778,23 +1777,9 @@ oma explain validate .agents/results/explain/2026-09-09-change.html
 oma explain validate --input-dir .agents/results/explain --output json --report-file .agents/results/explain/report.json
 ```
 
-`render` 把 Markdown 草稿（文件，或用 `-` 从 stdin 读取）转换成一个自包含的 HTML 页面，保存到 `.agents/results/explain/{YYYY-MM-DD}-{slug}.html`；用 `--output-file` 可以指定其他路径。草稿只写内容：每个 `## ` 标题是一个面板，另加组件块（`flow`、`sequence`、`tree`、`timeline`、`limits`、`annot`、`kv`、`callout`、`quiz`）。图的布局、面板的分行和主题（`--theme blueprint|card`、`--mode auto|light|dark`）由渲染器决定。`--style off|warn|strict` 设置文字检查的级别，`strict` 下只要有一条警告，渲染就失败。`--archify` 从 `flow` 或 `sequence` 块生成可交互的 archify 图并添加链接；这一步失败时，页面仍会写出。`components [name]` 输出组件的语法。`patch` 利用页面内嵌的草稿，只替换一个面板。`render --template sheet|doc` 在面板网格和带目录的单栏文档之间选择。`lint` 只检查草稿的文字，不渲染页面。
+`render` 把 Markdown 草稿（文件，或用 `-` 从 stdin 读取）转换成一个自包含的 HTML 页面，保存到 `.agents/results/explain/{YYYY-MM-DD}-{slug}.html`；用 `--output-file` 可以指定其他路径。草稿只写内容：每个 `## ` 标题是一个面板，另加组件块（`flow`、`sequence`、`tree`、`timeline`、`limits`、`annot`、`kv`、`callout`、`quiz`）。图的布局、面板的分行和主题（`--theme blueprint|card`、`--mode auto|light|dark`）由渲染器决定。`--style off|warn|strict` 设置文字检查的级别，`strict` 下只要有一条警告，渲染就失败。`components [name]` 输出组件的语法。`patch` 利用页面内嵌的草稿，只替换一个面板。`render --template sheet|doc` 在面板网格和带目录的单栏文档之间选择。`lint` 只检查草稿的文字，不渲染页面。
 
 传入文件或 `--input-dir`，二者只能选其一。校验涵盖自包含 HTML 契约，并以机器可读的格式报告失败；它不评判讲解内容是否准确。参见[代码讲解器](../guide/code-explainer.md)。
-
-### diagram（图表） {#diagram}
-
-在工作流输出结构图之前，先解析引擎：
-
-```text
-oma diagram resolve --output json
-oma diagram resolve --engine mermaid --offline
-oma diagram update
-oma diagram archify validate architecture <stem>.archify.json --quality showcase --json
-oma diagram archify deliver architecture <stem>.archify.json <stem>.archify.html --quality showcase --json
-```
-
-`diagram resolve` 接受 `--engine auto|archify|mermaid`、`--refresh` 和 `--offline`。`diagram update` 刷新受管的 archify 副本。`diagram archify` 把剩余参数转发给解析出的上游可执行文件，并传回其退出码。Mermaid 仍是 Markdown 中的事实来源；HTML 是派生产物。参见[图表引擎](../guide/diagram-engine.md)。
 
 ## 状态、模型与记忆检查 {#state-model-and-memory-inspection}
 

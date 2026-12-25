@@ -709,11 +709,11 @@ Przewodniki obejmują cztery warstwy (L3, L4, mesh, L7), cztery granice (multi-t
 
 ### oma-explanation
 
-**Domena:** Offline'owe, samodzielne objaśnienia HTML w dwóch trybach: tryb zmiany (diff, PR, branch lub zakres commitów, z tłem, intuicją, przejściem po kodzie i quizem z pięcioma pytaniami) oraz tryb tematu (pojęcie, system lub pytanie jako jednostronicowy arkusz wizualny).
+**Domena:** Offline'owe, samodzielne objaśnienia HTML w dwóch trybach: tryb zmiany (diff, PR, branch lub zakres commitów, z tłem, intuicją, przejściem po kodzie i quizem z pięcioma pytaniami) oraz tryb tematu (pojęcie, system lub pytanie jako jednostronicowy arkusz wizualny), a także warunkowa ścieżka `understand-anything` do nadrzędnego projektu [KnowifyLab/Understand-Anything](https://github.com/KnowifyLab/Understand-Anything) dla grafów wiedzy całych baz kodu, interaktywnych pulpitów, przewodników onboardingowych, przepływów domenowych i grafów wiki dla LLM.
 
-**Kiedy używać:** Objaśnianie diffu, pull requestu, brancha lub zakresu commitów albo tematu, systemu lub pytania w postaci jednej strony HTML działającej offline.
+**Kiedy używać:** Objaśnianie diffu, pull requestu, brancha lub zakresu commitów albo tematu, systemu lub pytania w postaci jednej strony HTML działającej offline; albo poznawanie bazy kodu, domeny biznesowej lub wiki dla LLM w postaci interaktywnego grafu wiedzy z pulpitem.
 
-**Workflow:** Model pisze szkic w Markdown; `oma explain render` zamienia go w jeden plik HTML w `.agents/results/explain/{YYYY-MM-DD}-{slug}.html`, a `oma explain validate` go sprawdza (poprawka i ponowna walidacja najwyżej 3 razy). Stronę otwiera `oma explain render --open`; nieudane otwarcie nie jest błędem. Umiejętność aktywuje się wyłącznie przez `/explain`, podanie jej nazwy lub delegowanie; jest wykluczona z podpowiedzi słów kluczowych.
+**Workflow:** Wybierz domyślną ścieżkę HTML albo warunkową ścieżkę `understand-anything` (zapisywaną jako `explain.route-selection`). Na ścieżce HTML model pisze szkic w Markdown, `oma explain render` zapisuje `.agents/results/explain/{YYYY-MM-DD}-{slug}.html`, `oma explain validate` go sprawdza (najwyżej 3 pętle poprawek), a `oma explain render --open` go otwiera. Na ścieżce `understand-anything` plik `resources/understand-anything.md` wybiera już połączony serwer MCP, zainstalowaną wtyczkę albo checkout sprawdzonej wersji, wymaga zgody przed klonowaniem, budowaniem i pobraniem przeglądarki grafu, a następnie uruchamia pasującą nadrzędną umiejętność `understand*`. Umiejętność aktywuje się przez `/explain`, podanie jej nazwy lub delegowanie; niezobowiązujące podpowiedzi umiejętności reagują tylko na sformułowania właściwe dla objaśnień.
 
 **Kiedy NIE używać:** Zwykła strona dokumentacji, implementacja działającej funkcji albo talia slajdów (prezentacji używa `oma-slide`).
 

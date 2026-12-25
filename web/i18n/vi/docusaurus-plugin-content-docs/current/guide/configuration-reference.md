@@ -69,7 +69,7 @@ Các khóa sau được runtime schema hiện tại hoặc consumer OMA được
 | `hwp` | `format`, `version.*`, `output.*` | skill default; xem [Workflow nội dung và nghiên cứu](/docs/guide/content-and-research#extract-hwp-family-documents) | Định dạng Kordoc, kênh version và vị trí output. |
 | `pdf` | `format`, `image_output`, `image_format`, `use_struct_tree`, `ocr.*`, `output.*` | skill default; xem [Workflow nội dung và nghiên cứu](/docs/guide/content-and-research#extract-pdf-content) | Thiết lập trích xuất PDF, OCR, image và overwrite. |
 | `scholar` | `base_url` | skill default; xem [Workflow nội dung và nghiên cứu](/docs/guide/content-and-research#search-and-validate-scholarly-material) | Host endpoint Knows; protocol shape do skill sở hữu. |
-| `diagram` | `engine`, `explain_sidecar`, `archify.path`, `archify.quality`, `archify.open` | skill default; xem [Diagram Engine](/docs/guide/diagram-engine) | Chọn Mermaid/archify và thiết lập pin/chất lượng archify. Các khóa đã ngừng `archify.managed`, `archify.channel` và `archify.check_interval_min` bị bỏ qua kèm thông báo, và `oma update` xóa chúng. |
+| `diagram` | *(đã ngừng dùng)* | — | Đã ngừng dùng: agent tự tải `archify` như một upstream skill (xem [Diagram Engine](/docs/guide/diagram-engine)). Các key hiện có bị bỏ qua. |
 | `market` | `path`, `python`, `save_dir` | skill default; xem [Nghiên cứu thị trường](/docs/guide/market-research) | Pin engine last30days, interpreter và vị trí kết quả. Các khóa đã ngừng `managed`, `channel` và `check_interval_min` bị bỏ qua kèm thông báo, và `oma update` xóa chúng. |
 
 Template được phát hành cũng có các block do consumer sở hữu. Các khóa và mặc định hiện tại:

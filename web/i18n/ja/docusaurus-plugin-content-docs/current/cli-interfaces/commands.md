@@ -23,7 +23,7 @@ description: oh-my-agent CLIの全コマンドを対象に、構文、オプシ�
 | 動画を計画またはレンダリングする | `oma video generate "<brief>" --dry-run` | 計画成果物を含む実行ディレクトリ。composition を作成してから compose と render を実行します。 |
 | 音声の生成または文字起こし | `oma voice say "<text>" --profile <name>` または `oma voice transcribe <file>` | `.agents/results/voice/` の下の WAV ファイルまたは Markdown の文字起こし（それぞれマニフェスト付き）。 |
 | インタラクティブなコード解説を作る | `/explain` | `.agents/results/explain/` 配下の検証済み自己完結 HTML 成果物。 |
-| ダイアグラムエンジンを解決する | `oma diagram resolve --output json` | 選択された Mermaid または archify エンジンと、その理由。 |
+| HTML 解説を検証する | `oma explain validate <file>` | 自己完結 HTML の決定的なチェック。 |
 | コミュニティの兆候を調べる | `oma market detect-trap "<topic>"` | preflight の結果。通過した場合だけ `oma market resolve --output json` と上流実行に進みます。 |
 | 論文を変換または確認する | `oma scholar search "<query>"` | Knows、OpenAlex、Semantic Scholar の検索結果。`oma scholar get` で sidecar を取得します。 |
 | スライドデッキを作る | `oma slide create --output-dir <dir>` | 作成、検証、バンドル、エクスポートができる作業ディレクトリ。 |
@@ -67,7 +67,6 @@ description: oh-my-agent CLIの全コマンドを対象に、構文、オプシ�
 | `video` | `video`, `video generate`, `video doctor`, `video compose`, `video render`, `video provider`, `video provider list` |
 | `serena` | `serena`, `serena check`, `serena setup`, `serena reap`, `serena daemon`, `serena daemon gc`, `serena reaper`, `serena reaper enable`, `serena reaper disable` |
 | `explain` | `explain`, `explain render`, `explain lint`, `explain patch`, `explain components`, `explain validate` |
-| `diagram` | `diagram`, `diagram resolve`, `diagram update`, `diagram archify` |
 | `help` | `help` |
 | `version` | `version` |
 | `auth` | `auth`, `auth status` |
@@ -84,7 +83,7 @@ description: oh-my-agent CLIの全コマンドを対象に、構文、オプシ�
 
 OMA の他のプロセスは、いくつかの内部エントリーポイント（`hook script`、`schedule inspect`）を呼び出します。これらは引き続き動作しますが、ヘルプと `oma describe` には表示されません。手動で実行する必要はありません。
 
-コマンドが残りの引数を別のツールに渡す場合、レジストリでは意図的にオプションを限定していません。`market run` と `diagram archify` が該当します。状態を変更する操作やネットワーク操作の前に、解決された上流ツールのヘルプを確認してください。
+コマンドが残りの引数を別のツールに渡す場合、レジストリでは意図的にオプションを限定していません。`market run` と `profile run` が該当します。状態を変更する操作やネットワーク操作の前に、解決された上流ツールのヘルプを確認してください。
 
 ---
 
@@ -1811,7 +1810,7 @@ oma scholar lint paper.knows.yaml
 `/explain` が作成ワークフローです。CLI はワークフローが書いた下書きをレンダリングし、結果を検証します。
 
 ```bash
-oma explain render draft.md --archify
+oma explain render draft.md
 oma explain render draft.md --template doc --theme card
 oma explain lint draft.md
 oma explain components flow
@@ -1820,23 +1819,9 @@ oma explain validate .agents/results/explain/2026-09-09-change.html
 oma explain validate --input-dir .agents/results/explain --output json --report-file .agents/results/explain/report.json
 ```
 
-`render` は Markdown の下書き（ファイル、または `-` で受け取る stdin）を自己完結 HTML 1 ページに変換し、`.agents/results/explain/{YYYY-MM-DD}-{slug}.html` に保存します。別のパスは `--output-file` で指定します。下書きには内容だけを書きます。`## ` 見出し 1 つがパネル 1 つになり、その中にコンポーネントブロック（`flow`, `sequence`, `tree`, `timeline`, `limits`, `annot`, `kv`, `callout`, `quiz`）を置きます。図のレイアウト、パネルの行組み、テーマ（`--theme blueprint|card`、`--mode auto|light|dark`）はレンダラーが決めます。`--style off|warn|strict` は文章チェックの厳しさで、`strict` では警告が 1 件でもあるとレンダリングが失敗します。`--archify` は `flow` または `sequence` ブロックからインタラクティブな archify 図を生成してリンクします。この手順が失敗してもページ本体は保存されます。`components [name]` はコンポーネントの構文を表示します。`patch` はページに埋め込まれた下書きを使い、パネル 1 つだけを差し替えます。`render --template sheet|doc` はパネルのグリッドと目次付きの 1 カラムのどちらかを選びます。`lint` はレンダリングせずに下書きの文章だけを検査します。
+`render` は Markdown の下書き（ファイル、または `-` で受け取る stdin）を自己完結 HTML 1 ページに変換し、`.agents/results/explain/{YYYY-MM-DD}-{slug}.html` に保存します。別のパスは `--output-file` で指定します。下書きには内容だけを書きます。`## ` 見出し 1 つがパネル 1 つになり、その中にコンポーネントブロック（`flow`, `sequence`, `tree`, `timeline`, `limits`, `annot`, `kv`, `callout`, `quiz`）を置きます。図のレイアウト、パネルの行組み、テーマ（`--theme blueprint|card`、`--mode auto|light|dark`）はレンダラーが決めます。`--style off|warn|strict` は文章チェックの厳しさで、`strict` では警告が 1 件でもあるとレンダリングが失敗します。`components [name]` はコンポーネントの構文を表示します。`patch` はページに埋め込まれた下書きを使い、パネル 1 つだけを差し替えます。`render --template sheet|doc` はパネルのグリッドと目次付きの 1 カラムのどちらかを選びます。`lint` はレンダリングせずに下書きの文章だけを検査します。
 
 ファイルまたは `--input-dir` のどちらか一方を渡します。検証は自己完結 HTML の契約と機械可読の失敗を確認しますが、説明の正確さは判定しません。[コード解説](../guide/code-explainer.md) を参照してください。
-
-### diagram {#diagram}
-
-構造ダイアグラムを出力する前にエンジンを解決します。
-
-```text
-oma diagram resolve --output json
-oma diagram resolve --engine mermaid --offline
-oma diagram update
-oma diagram archify validate architecture <stem>.archify.json --quality showcase --json
-oma diagram archify deliver architecture <stem>.archify.json <stem>.archify.html --quality showcase --json
-```
-
-`diagram resolve` は `--engine auto|archify|mermaid`、`--refresh`、`--offline` を受け付けます。`diagram update` は管理対象 archify コピーを更新します。`diagram archify` は残りの引数を解決済み上流実行ファイルへ渡し、終了コードを伝播します。Mermaid が Markdown の正規ソースで、HTML は派生成果物です。[ダイアグラムエンジン](../guide/diagram-engine.md) を参照してください。
 
 ## 状態、モデル、メモリの確認 {#state-model-and-memory-inspection}
 

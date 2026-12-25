@@ -23,7 +23,7 @@ Kies het kleinste commando dat je vraag beantwoordt. Elk commando hieronder prin
 | Video plannen of renderen | `oma video generate "<brief>" --dry-run` | Een runmap met planningsartefacten; compose en render pas nadat de compositie is geschreven. |
 | Spraak genereren of audio transcriberen | `oma voice say "<text>" --profile <name>` of `oma voice transcribe <file>` | Een WAV-bestand of een Markdown-transcript, elk met een manifest, onder `.agents/results/voice/`. |
 | Een interactieve code-uitleg maken | `/explain` | Een gevalideerd zelfstandig HTML-artefact onder `.agents/results/explain/`. |
-| Een diagramengine bepalen | `oma diagram resolve --output json` | De geselecteerde Mermaid- of archify-engine en de reden daarvoor. |
+| Een HTML-uitleg valideren | `oma explain validate <file>` | Deterministische controle van de zelfstandige HTML. |
 | Communitysignalen onderzoeken | `oma market detect-trap "<topic>"` | Een preflightresultaat; ga alleen verder met `oma market resolve --output json` en de upstream-run wanneer de controle slaagt. |
 | Een paper converteren of inspecteren | `oma scholar search "<query>"` | Zoekresultaten van Knows, OpenAlex of Semantic Scholar; haal een sidecar op met `oma scholar get`. |
 | Een slide deck bouwen | `oma slide create --output-dir <dir>` | Een werkmap die je kunt schrijven, valideren, bundelen en exporteren. |
@@ -67,7 +67,6 @@ Gebruik `--help` van een familie of `oma describe <path>` voor de exacte argumen
 | `video` | `video`, `video generate`, `video doctor`, `video compose`, `video render`, `video provider`, `video provider list` |
 | `serena` | `serena`, `serena check`, `serena setup`, `serena reap`, `serena daemon`, `serena daemon gc`, `serena reaper`, `serena reaper enable`, `serena reaper disable` |
 | `explain` | `explain`, `explain render`, `explain lint`, `explain patch`, `explain components`, `explain validate` |
-| `diagram` | `diagram`, `diagram resolve`, `diagram update`, `diagram archify` |
 | `help` | `help` |
 | `version` | `version` |
 | `auth` | `auth`, `auth status` |
@@ -84,7 +83,7 @@ Gebruik `--help` van een familie of `oma describe <path>` voor de exacte argumen
 
 Andere OMA-processen roepen een paar interne entrypoints aan (`hook script`, `schedule inspect`). Ze werken nog steeds, maar help en `oma describe` verbergen ze; je hebt ze niet handmatig nodig.
 
-Wanneer een commando de resterende argumenten doorgeeft aan een andere tool, laat het register de opties bewust open. Dit geldt voor `market run` en `diagram archify`; lees de opgeloste upstream-help voordat je een wijzigende of netwerkgebonden bewerking uitvoert.
+Wanneer een commando de resterende argumenten doorgeeft aan een andere tool, laat het register de opties bewust open. Dit geldt voor `market run` en `profile run`; lees de opgeloste upstream-help voordat je een wijzigende of netwerkgebonden bewerking uitvoert.
 
 ---
 
@@ -1817,7 +1816,7 @@ oma scholar lint paper.knows.yaml
 `/explain` is de schrijfworkflow. De CLI rendert het concept dat de workflow schrijft en valideert het resultaat:
 
 ```bash
-oma explain render draft.md --archify
+oma explain render draft.md
 oma explain render draft.md --template doc --theme card
 oma explain lint draft.md
 oma explain components flow
@@ -1826,23 +1825,9 @@ oma explain validate .agents/results/explain/2026-09-09-change.html
 oma explain validate --input-dir .agents/results/explain --output json --report-file .agents/results/explain/report.json
 ```
 
-`render` zet een Markdown-concept (een bestand, of stdin met `-`) om in één zelfstandige HTML-pagina op `.agents/results/explain/{YYYY-MM-DD}-{slug}.html`; met `--output-file` kies je een ander pad. Het concept bevat alleen inhoud: één paneel per `## `-kop, met daarin componentblokken (`flow`, `sequence`, `tree`, `timeline`, `limits`, `annot`, `kv`, `callout`, `quiz`). De renderer berekent de diagramindeling, verdeelt de panelen over rijen en past het thema toe (`--theme blueprint|card`, `--mode auto|light|dark`). `--style off|warn|strict` bepaalt de tekstcontrole; bij `strict` mislukt het renderen al bij één waarschuwing. `--archify` leidt een interactief archify-diagram af uit een `flow`- of `sequence`-blok en linkt ernaar; als die stap mislukt, wordt de pagina toch geschreven. `components [name]` toont de syntaxis van een component. `patch` vervangt één paneel op basis van het concept dat in de pagina is ingesloten. `render --template sheet|doc` kiest tussen een raster van panelen en één kolom met inhoudsopgave. `lint` controleert alleen de tekst van een concept, zonder te renderen.
+`render` zet een Markdown-concept (een bestand, of stdin met `-`) om in één zelfstandige HTML-pagina op `.agents/results/explain/{YYYY-MM-DD}-{slug}.html`; met `--output-file` kies je een ander pad. Het concept bevat alleen inhoud: één paneel per `## `-kop, met daarin componentblokken (`flow`, `sequence`, `tree`, `timeline`, `limits`, `annot`, `kv`, `callout`, `quiz`). De renderer berekent de diagramindeling, verdeelt de panelen over rijen en past het thema toe (`--theme blueprint|card`, `--mode auto|light|dark`). `--style off|warn|strict` bepaalt de tekstcontrole; bij `strict` mislukt het renderen al bij één waarschuwing. `components [name]` toont de syntaxis van een component. `patch` vervangt één paneel op basis van het concept dat in de pagina is ingesloten. `render --template sheet|doc` kiest tussen een raster van panelen en één kolom met inhoudsopgave. `lint` controleert alleen de tekst van een concept, zonder te renderen.
 
 Geef een bestand of `--input-dir` op, niet beide. Validatie controleert het contract voor zelfstandig HTML en rapporteert machineleesbare fouten; de nauwkeurigheid van de uitleg wordt niet beoordeeld. Zie [Code-uitlegger](../guide/code-explainer.md).
-
-### diagram
-
-Bepaal de engine voordat een workflow een structureel diagram genereert:
-
-```text
-oma diagram resolve --output json
-oma diagram resolve --engine mermaid --offline
-oma diagram update
-oma diagram archify validate architecture <stem>.archify.json --quality showcase --json
-oma diagram archify deliver architecture <stem>.archify.json <stem>.archify.html --quality showcase --json
-```
-
-`diagram resolve` accepteert `--engine auto|archify|mermaid`, `--refresh` en `--offline`. `diagram update` vernieuwt de beheerde archify-kopie. `diagram archify` geeft de resterende argumenten door aan het opgeloste upstream-executable en geeft diens exitcode door. Mermaid blijft de Markdown-bron van waarheid; de HTML is een afgeleid artefact. Zie [Diagramengine](../guide/diagram-engine.md).
 
 ## Inspectie van state, modellen en memory
 

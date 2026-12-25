@@ -709,11 +709,11 @@ Các hướng dẫn bao quát bốn tầng (L3, L4, mesh, L7), bốn ranh giới
 
 ### oma-explanation
 
-**Lĩnh vực:** Bản giải thích HTML ngoại tuyến, tự chứa, với hai chế độ: chế độ thay đổi (một diff, PR, branch hoặc commit range, gồm bối cảnh, trực giác, walkthrough mã và quiz năm câu hỏi) và chế độ chủ đề (một khái niệm, hệ thống hoặc câu hỏi dưới dạng trang trực quan một trang).
+**Lĩnh vực:** Bản giải thích HTML ngoại tuyến, tự chứa, với hai chế độ: chế độ thay đổi (một diff, PR, branch hoặc commit range, gồm bối cảnh, trực giác, walkthrough mã và quiz năm câu hỏi) và chế độ chủ đề (một khái niệm, hệ thống hoặc câu hỏi dưới dạng trang trực quan một trang), cùng với route có điều kiện `understand-anything` sang dự án upstream [KnowifyLab/Understand-Anything](https://github.com/KnowifyLab/Understand-Anything) cho đồ thị tri thức của cả codebase, dashboard tương tác, hướng dẫn onboarding, domain flow và wiki graph cho LLM.
 
-**Khi nào sử dụng:** Giải thích diff, pull request, branch hoặc commit range, hoặc một chủ đề, hệ thống hay câu hỏi, dưới dạng một trang HTML chạy được ngoại tuyến.
+**Khi nào sử dụng:** Giải thích diff, pull request, branch hoặc commit range, hoặc một chủ đề, hệ thống hay câu hỏi, dưới dạng một trang HTML chạy được ngoại tuyến; hoặc khám phá một codebase, lĩnh vực nghiệp vụ hay wiki cho LLM dưới dạng đồ thị tri thức tương tác có dashboard.
 
-**Quy trình:** Model viết bản nháp Markdown; `oma explain render` chuyển nó thành một file HTML tại `.agents/results/explain/{YYYY-MM-DD}-{slug}.html`, và `oma explain validate` kiểm tra file đó (sửa và validate lại tối đa 3 lần). Trang được mở bằng `oma explain render --open`; mở không thành công không bị coi là thất bại. Skill chỉ được kích hoạt bằng `/explain`, bằng cách nêu tên skill hoặc qua ủy quyền; skill này bị loại khỏi gợi ý theo từ khóa.
+**Quy trình:** Chọn HTML route mặc định hoặc route có điều kiện `understand-anything` (ghi lại thành `explain.route-selection`). Trên HTML route, model viết bản nháp Markdown, `oma explain render` ghi `.agents/results/explain/{YYYY-MM-DD}-{slug}.html`, `oma explain validate` kiểm tra file đó (tối đa 3 vòng sửa) và `oma explain render --open` mở nó. Trên route `understand-anything`, `resources/understand-anything.md` chọn một MCP server đã kết nối, một plugin đã cài hoặc checkout của phiên bản đã xem xét, yêu cầu sự đồng ý trước khi clone, build và tải viewer, rồi chạy upstream skill `understand*` tương ứng. Skill được kích hoạt bằng `/explain`, bằng cách nêu tên skill hoặc qua ủy quyền; các gợi ý skill mang tính tham khảo chỉ phản ứng với những cụm từ dành riêng cho explainer.
 
 **Khi nào KHÔNG sử dụng:** Trang tài liệu thông thường, triển khai feature trực tiếp hoặc slide deck (dùng `oma-slide` cho presentation).
 

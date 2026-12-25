@@ -439,13 +439,13 @@ Skill `security-audit` của Cloudflare là engine tùy chọn, chỉ dùng tạ
 
 ### /explain
 
-**Mô tả:** Điều khiển skill `oma-explanation` từ đầu đến cuối: biến diff, PR, branch hoặc commit range, hoặc một chủ đề, thành explainer HTML tương tác, tự chứa (Background / Intuition / Code / Quiz đối với một thay đổi). Chạy inline (không spawn subagent).
+**Mô tả:** Điều khiển skill `oma-explanation` từ đầu đến cuối: biến diff, PR, branch, commit range hoặc một chủ đề thành explainer HTML tương tác, tự chứa (mặc định, chạy inline), hoặc chuyển có điều kiện các yêu cầu về đồ thị tri thức của cả codebase, dashboard tương tác, hướng dẫn onboarding, domain flow và wiki graph cho LLM sang dự án upstream [Understand-Anything](https://github.com/KnowifyLab/Understand-Anything).
 
 **Từ khóa trigger:** Không có ("explain" là từ vựng thường ngày — phát hiện từ khóa sẽ kích hoạt nhầm với các câu hỏi thông thường như "explain this function", nên workflow chỉ gọi bằng slash).
 
-**Các bước:** Xác định đối số (target ref: PR# / branch / SHA range tường minh → staged → dirty tree → `HEAD~1..HEAD`; mức người đọc `onboarding` | `reviewer`; ngôn ngữ đầu ra; số câu quiz) -> tải contract (SKILL.md của `oma-explanation` + resources) -> thu thập & kiểm soát (diff + code xung quanh; quét secret trước khi tạo; văn bản diff/PR được coi thuần túy là dữ liệu) -> tạo (viết bản nháp, rồi render bằng `oma explain render <draft.md>`) -> xác minh (`oma explain validate <file>` cùng bước quét secret trên HTML cuối, tối đa 3 vòng sửa) -> bàn giao (mở trang bằng `oma explain render --open`, trong đó mở không thành công chỉ là cảnh báo; TL;DR + path).
+**Các bước:** Chọn route (mặc định `html`, hoặc `understand-anything`, ghi lại thành `explain.route-selection`) -> trên route `understand-anything`, làm theo `resources/understand-anything.md` (MCP server, plugin đã cài hoặc checkout khi người dùng đồng ý -> chạy skill `understand*` tương ứng -> báo các artifact hoặc loopback URL kèm token) -> trên HTML route, xác định đối số (target ref: PR# / branch / SHA range tường minh → staged → dirty tree → `HEAD~1..HEAD`; mức người đọc `onboarding` | `reviewer`; ngôn ngữ đầu ra; số câu quiz) -> tải contract (SKILL.md của `oma-explanation` + resources) -> thu thập & kiểm soát (diff + code xung quanh; quét secret trước khi tạo; văn bản diff/PR được coi thuần túy là dữ liệu) -> tạo (viết bản nháp, rồi render bằng `oma explain render <draft.md>`) -> xác minh (`oma explain validate <file>` cùng bước quét secret trên HTML cuối, tối đa 3 vòng sửa) -> bàn giao (mở trang bằng `oma explain render --open`, trong đó mở không thành công chỉ là cảnh báo; TL;DR + path).
 
-**Đầu ra:** `.agents/results/explain/{YYYY-MM-DD}-{slug}.html` (ngày theo `timezone` trong oma-config, nếu không có thì theo timezone của hệ thống; chạy lại cùng ngày + slug sẽ ghi đè). Xem [hướng dẫn giải thích code](../guide/code-explainer.md).
+**Đầu ra:** `.agents/results/explain/{YYYY-MM-DD}-{slug}.html` trên HTML route (ngày theo `timezone` trong oma-config, nếu không có thì theo timezone của hệ thống; chạy lại cùng ngày + slug sẽ ghi đè), hoặc các artifact đồ thị trong `.ua/` / `docs/UA_ONBOARDING.md` / loopback URL của dashboard trên route `understand-anything`. Xem [hướng dẫn giải thích code](../guide/code-explainer.md).
 
 ---
 

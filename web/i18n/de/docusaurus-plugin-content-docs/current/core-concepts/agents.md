@@ -709,11 +709,11 @@ Die Leitfäden umfassen vier Schichten (L3, L4, Mesh, L7), vier Grenzen (Multi-T
 
 ### oma-explanation
 
-**Domäne:** Eigenständige Offline-HTML-Erklärungen in zwei Modi: Änderungsmodus (ein Diff, PR, Branch oder Commit-Bereich mit Hintergrund, Intuition, Code-Walkthrough und einem Quiz mit fünf Fragen) und Themenmodus (ein Konzept, System oder eine Frage als einseitiges visuelles Blatt).
+**Domäne:** Eigenständige Offline-HTML-Erklärungen in zwei Modi: Änderungsmodus (ein Diff, PR, Branch oder Commit-Bereich mit Hintergrund, Intuition, Code-Walkthrough und einem Quiz mit fünf Fragen) und Themenmodus (ein Konzept, System oder eine Frage als einseitiges visuelles Blatt), dazu bei Bedarf eine Route `understand-anything` zum Upstream-Projekt [KnowifyLab/Understand-Anything](https://github.com/KnowifyLab/Understand-Anything) für Wissensgraphen ganzer Codebasen, interaktive Dashboards, Onboarding-Anleitungen, fachliche Abläufe und LLM-Wiki-Graphen.
 
-**Einsatzbereich:** Einen Diff, Pull Request, Branch oder Commit-Bereich oder ein Thema, System oder eine Frage als eine offlinefähige HTML-Seite erklären.
+**Einsatzbereich:** Einen Diff, Pull Request, Branch oder Commit-Bereich oder ein Thema, System oder eine Frage als eine offlinefähige HTML-Seite erklären; oder eine Codebasis, eine Fachdomäne oder ein LLM-Wiki als interaktiven Wissensgraphen mit Dashboard erkunden.
 
-**Workflow:** Das Modell schreibt einen Markdown-Entwurf; `oma explain render` macht daraus eine HTML-Datei unter `.agents/results/explain/{YYYY-MM-DD}-{slug}.html`, und `oma explain validate` prüft sie (Korrektur und erneute Validierung höchstens 3-mal). Die Seite wird mit `oma explain render --open` geöffnet; ein fehlgeschlagenes Öffnen gilt nicht als Fehler. Aktiviert wird der Skill nur über `/explain`, durch Nennung des Skills oder per Delegation; von Keyword-Hinweisen ist er ausgeschlossen.
+**Workflow:** Zwischen der HTML-Route (Standard) und der bedingten Route `understand-anything` wählen (aufgezeichnet als `explain.route-selection`). Auf der HTML-Route schreibt das Modell einen Markdown-Entwurf, `oma explain render` schreibt `.agents/results/explain/{YYYY-MM-DD}-{slug}.html`, `oma explain validate` prüft die Seite (höchstens 3 Korrekturschleifen), und `oma explain render --open` öffnet sie. Auf der Route `understand-anything` nimmt `resources/understand-anything.md` einen bereits verbundenen MCP-Server, ein installiertes Plugin oder einen Checkout der geprüften Version, verlangt eine Zustimmung, bevor es klont, baut oder den Viewer herunterlädt, und führt den passenden Upstream-Skill `understand*` aus. Aktiviert wird der Skill über `/explain`, durch Nennung des Skills oder per Delegation; unverbindliche Skill-Hinweise reagieren nur auf Formulierungen, die einen Explainer meinen.
 
 **Nicht verwenden bei:** Einer normalen Dokumentationsseite, einer laufenden Feature-Implementierung oder einer Präsentation (für Präsentationen `oma-slide` verwenden).
 

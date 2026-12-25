@@ -69,7 +69,7 @@ Poniższe klucze są odczytywane przez bieżący schemat runtime’u albo przez 
 | `hwp` | `format`, `version.*`, `output.*` | domyślna umiejętności; zobacz [Workflowy treści i badań](/docs/guide/content-and-research#extract-hwp-family-documents) | Format Kordoc, kanał wersji i lokalizacja wyniku. |
 | `pdf` | `format`, `image_output`, `image_format`, `use_struct_tree`, `ocr.*`, `output.*` | domyślna umiejętności; zobacz [Workflowy treści i badań](/docs/guide/content-and-research#extract-pdf-content) | Ekstrakcja PDF, OCR, obrazy i ustawienia nadpisywania. |
 | `scholar` | `base_url` | domyślna umiejętności; zobacz [Workflowy treści i badań](/docs/guide/content-and-research#search-and-validate-scholarly-material) | Host endpointu Knows; kształt protokołu pozostaje własnością umiejętności. |
-| `diagram` | `engine`, `explain_sidecar`, `archify.path`, `archify.quality`, `archify.open` | domyślna umiejętności; zobacz [Diagram Engine](/docs/guide/diagram-engine) | Wybór Mermaid/archify oraz ustawienia przypięcia i jakości archify. Wycofane `archify.managed`, `archify.channel` i `archify.check_interval_min` są ignorowane z powiadomieniem, a `oma update` je usuwa. |
+| `diagram` | *(wycofane)* | — | Wycofane: agent sam wczytuje `archify` jako nadrzędną umiejętność (zobacz [Silnik diagramów](/docs/guide/diagram-engine)). Istniejące klucze są ignorowane. |
 | `market` | `path`, `python`, `save_dir` | domyślna umiejętności; zobacz [Badania rynku](/docs/guide/market-research) | Przypięcie silnika last30days, interpreter i lokalizacja wyników. Wycofane `managed`, `channel` i `check_interval_min` są ignorowane z powiadomieniem, a `oma update` je usuwa. |
 
 Dostarczony szablon zawiera też bloki należące do konsumentów. Ich bieżące klucze i wartości domyślne to:

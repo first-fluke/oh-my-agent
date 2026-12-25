@@ -709,11 +709,11 @@ flowchart TD
 
 ### oma-explanation
 
-**领域：** 两种模式的离线、自包含 HTML 讲解：变更模式（diff、PR、分支或提交范围，包含背景、直觉、代码导读和五题测验）和主题模式（将概念、系统或问题做成一页可视化讲解）。
+**领域：** 两种模式的离线、自包含 HTML 讲解：变更模式（diff、PR、分支或提交范围，包含背景、直觉、代码导读和五题测验）和主题模式（将概念、系统或问题做成一页可视化讲解）；另有一条按条件启用的 `understand-anything` 路线，通往上游项目 [KnowifyLab/Understand-Anything](https://github.com/KnowifyLab/Understand-Anything)，用于整个代码库的知识图谱、交互式仪表盘、入门指南、领域流程和 LLM wiki 图谱。
 
-**何时使用：** 将 diff、拉取请求、分支或提交范围，或者主题、系统、问题讲解为一个可离线使用的 HTML 页面。
+**何时使用：** 将 diff、拉取请求、分支或提交范围，或者主题、系统、问题讲解为一个可离线使用的 HTML 页面；或者以带仪表盘的交互式知识图谱来探索代码库、业务领域或 LLM wiki。
 
-**工作流：** 模型先写 Markdown 草稿；`oma explain render` 将其转为位于 `.agents/results/explain/{YYYY-MM-DD}-{slug}.html` 的单个 HTML 文件，`oma explain validate` 对其进行检查（最多修复并重新验证 3 次）。页面通过 `oma explain render --open` 打开；打开失败不算失败。只能通过 `/explain`、点名该技能或委派来激活；该技能不参与关键词提示。
+**工作流：** 选择默认的 HTML 路线，或按条件启用的 `understand-anything` 路线（记录为 `explain.route-selection`）。在 HTML 路线上，模型先写 Markdown 草稿，`oma explain render` 写出 `.agents/results/explain/{YYYY-MM-DD}-{slug}.html`，`oma explain validate` 对其进行检查（最多 3 个修复循环），`oma explain render --open` 将其打开。在 `understand-anything` 路线上，`resources/understand-anything.md` 会选择已连接的 MCP 服务器、已安装的插件，或审阅过的版本的检出；在克隆、构建和下载查看器之前需要征得同意，然后运行匹配的上游 `understand*` 技能。该技能通过 `/explain`、点名该技能或委派来激活；建议性的技能提示只对讲解文档特有的说法作出反应。
 
 **何时不使用：** 普通文档页面、实际功能实现或幻灯片（演示文稿使用 `oma-slide`）。
 

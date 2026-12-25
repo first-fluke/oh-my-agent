@@ -23,7 +23,7 @@ Wähle den kleinsten Befehl, der deine Frage beantwortet. Jeder unten aufgeführ
 | Ein Video planen oder rendern | `oma video generate "<brief>" --dry-run` | Ein Laufverzeichnis mit Planungsartefakten; Composition und Render erst nach dem Authoring ausführen. |
 | Sprache erzeugen oder Audio transkribieren | `oma voice say "<text>" --profile <name>` oder `oma voice transcribe <file>` | Eine WAV-Datei oder ein Markdown-Transkript, jeweils mit Manifest, unter `.agents/results/voice/`. |
 | Einen interaktiven Code-Explainer erstellen | `/explain` | Ein validiertes eigenständiges HTML-Artefakt unter `.agents/results/explain/`. |
-| Eine Diagramm-Engine auflösen | `oma diagram resolve --output json` | Die ausgewählte Mermaid- oder archify-Engine und ihre Begründung. |
+| Eine HTML-Erklärung prüfen | `oma explain validate <file>` | Deterministische Prüfung der eigenständigen HTML-Datei. |
 | Community-Signale recherchieren | `oma market detect-trap "<topic>"` | Ein Vorabprüfungsergebnis; fahre nur bei bestandenem Gate mit `oma market resolve --output json` und dem Upstream-Lauf fort. |
 | Ein Paper konvertieren oder prüfen | `oma scholar search "<query>"` | Suchergebnisse von Knows, OpenAlex oder Semantic Scholar; ein Sidecar mit `oma scholar get` abrufen. |
 | Ein Slide-Deck erstellen | `oma slide create --output-dir <dir>` | Ein Arbeitsverzeichnis, das erstellt, validiert, gebündelt und exportiert werden kann. |
@@ -67,7 +67,6 @@ Für die genaue Argumentgrammatik nutze das `--help` der jeweiligen Familie oder
 | `video` | `video`, `video generate`, `video doctor`, `video compose`, `video render`, `video provider`, `video provider list` |
 | `serena` | `serena`, `serena check`, `serena setup`, `serena reap`, `serena daemon`, `serena daemon gc`, `serena reaper`, `serena reaper enable`, `serena reaper disable` |
 | `explain` | `explain`, `explain render`, `explain lint`, `explain patch`, `explain components`, `explain validate` |
-| `diagram` | `diagram`, `diagram resolve`, `diagram update`, `diagram archify` |
 | `help` | `help` |
 | `version` | `version` |
 | `auth` | `auth`, `auth status` |
@@ -84,7 +83,7 @@ Für die genaue Argumentgrammatik nutze das `--help` der jeweiligen Familie oder
 
 Andere OMA-Prozesse rufen einige interne Einstiegspunkte auf (`hook script`, `schedule inspect`). Sie funktionieren weiterhin, werden aber in der Hilfe und in `oma describe` ausgeblendet; du brauchst sie nicht von Hand auszuführen.
 
-Wenn ein Befehl seine übrigen Argumente an ein anderes Tool delegiert, lässt die Registry seine Optionen absichtlich offen. Das gilt für `market run` und `diagram archify`; lies die aufgelöste Upstream-Hilfe, bevor du eine ändernde oder netzwerkgebundene Operation ausführst.
+Wenn ein Befehl seine übrigen Argumente an ein anderes Tool delegiert, lässt die Registry seine Optionen absichtlich offen. Das gilt für `market run` und `profile run`; lies die aufgelöste Upstream-Hilfe, bevor du eine ändernde oder netzwerkgebundene Operation ausführst.
 
 ---
 
@@ -1818,7 +1817,7 @@ oma scholar lint paper.knows.yaml
 `/explain` ist der Workflow zum Verfassen. Die CLI rendert den Entwurf, den der Workflow schreibt, und validiert das Ergebnis:
 
 ```bash
-oma explain render draft.md --archify
+oma explain render draft.md
 oma explain render draft.md --template doc --theme card
 oma explain lint draft.md
 oma explain components flow
@@ -1827,23 +1826,9 @@ oma explain validate .agents/results/explain/2026-09-09-change.html
 oma explain validate --input-dir .agents/results/explain --output json --report-file .agents/results/explain/report.json
 ```
 
-`render` wandelt einen Markdown-Entwurf (eine Datei oder stdin mit `-`) in eine eigenständige HTML-Seite unter `.agents/results/explain/{YYYY-MM-DD}-{slug}.html` um; `--output-file` wählt einen anderen Pfad. Der Entwurf enthält nur Inhalt: ein Panel pro `## `-Überschrift und darin Komponentenblöcke (`flow`, `sequence`, `tree`, `timeline`, `limits`, `annot`, `kv`, `callout`, `quiz`). Der Renderer berechnet das Diagrammlayout, verteilt die Panels auf Zeilen und wendet das Theme an (`--theme blueprint|card`, `--mode auto|light|dark`). `--style off|warn|strict` legt die Textprüfung fest; bei `strict` schlägt das Rendern schon bei einer Warnung fehl. `--archify` leitet aus einem `flow`- oder `sequence`-Block ein interaktives archify-Diagramm ab und verlinkt es; schlägt dieser Schritt fehl, wird die Seite trotzdem geschrieben. `components [name]` gibt die Syntax einer Komponente aus. `patch` ersetzt ein einzelnes Panel anhand des in die Seite eingebetteten Entwurfs. `render --template sheet|doc` wählt zwischen einem Panel-Raster und einer Spalte mit Inhaltsverzeichnis. `lint` prüft den Text eines Entwurfs, ohne ihn zu rendern.
+`render` wandelt einen Markdown-Entwurf (eine Datei oder stdin mit `-`) in eine eigenständige HTML-Seite unter `.agents/results/explain/{YYYY-MM-DD}-{slug}.html` um; `--output-file` wählt einen anderen Pfad. Der Entwurf enthält nur Inhalt: ein Panel pro `## `-Überschrift und darin Komponentenblöcke (`flow`, `sequence`, `tree`, `timeline`, `limits`, `annot`, `kv`, `callout`, `quiz`). Der Renderer berechnet das Diagrammlayout, verteilt die Panels auf Zeilen und wendet das Theme an (`--theme blueprint|card`, `--mode auto|light|dark`). `--style off|warn|strict` legt die Textprüfung fest; bei `strict` schlägt das Rendern schon bei einer Warnung fehl. `components [name]` gibt die Syntax einer Komponente aus. `patch` ersetzt ein einzelnes Panel anhand des in die Seite eingebetteten Entwurfs. `render --template sheet|doc` wählt zwischen einem Panel-Raster und einer Spalte mit Inhaltsverzeichnis. `lint` prüft den Text eines Entwurfs, ohne ihn zu rendern.
 
 Übergib entweder eine Datei oder `--input-dir`, nicht beides. Die Validierung prüft den Vertrag für eigenständiges HTML und meldet maschinenlesbare Fehler; sie bewertet nicht die inhaltliche Richtigkeit der Erklärung. Siehe [Code-Explainer](../guide/code-explainer.md).
-
-### diagram
-
-Die Engine auflösen, bevor ein Workflow ein strukturelles Diagramm ausgibt:
-
-```text
-oma diagram resolve --output json
-oma diagram resolve --engine mermaid --offline
-oma diagram update
-oma diagram archify validate architecture <stem>.archify.json --quality showcase --json
-oma diagram archify deliver architecture <stem>.archify.json <stem>.archify.html --quality showcase --json
-```
-
-`diagram resolve` akzeptiert `--engine auto|archify|mermaid`, `--refresh` und `--offline`. `diagram update` aktualisiert die verwaltete archify-Kopie. `diagram archify` reicht die übrigen Argumente an die aufgelöste Upstream-Executable weiter und übernimmt deren Exit-Code. Mermaid bleibt die Markdown-SSOT; das HTML ist ein abgeleitetes Artefakt. Siehe [Diagramm-Engine](../guide/diagram-engine.md).
 
 ## Status-, Modell- und Memory-Inspektion {#state-model-and-memory-inspection}
 

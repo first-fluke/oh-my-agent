@@ -709,11 +709,11 @@ flowchart TD
 
 ### oma-explanation
 
-**도메인:** 두 가지 모드의 오프라인 자체 완결형 HTML 설명서. 변경 모드는 diff, PR, 브랜치, 커밋 범위를 배경, 직관, 코드 워크스루, 다섯 문항 퀴즈로 설명하고, 주제 모드는 개념, 시스템, 질문을 한 페이지짜리 시각 자료로 정리합니다.
+**도메인:** 두 가지 모드의 오프라인 자체 완결형 HTML 설명서. 변경 모드는 diff, PR, 브랜치, 커밋 범위를 배경, 직관, 코드 워크스루, 다섯 문항 퀴즈로 설명하고, 주제 모드는 개념, 시스템, 질문을 한 페이지짜리 시각 자료로 정리합니다. 여기에 조건부 `understand-anything` route를 더해 코드베이스 전체 지식 그래프, 대화형 대시보드, 온보딩 가이드, 도메인 흐름, LLM 위키 그래프 요청을 upstream [KnowifyLab/Understand-Anything](https://github.com/KnowifyLab/Understand-Anything)으로 보냅니다.
 
-**사용 시기:** diff, pull request, 브랜치, 커밋 범위, 또는 주제·시스템·질문을 오프라인에서도 볼 수 있는 HTML 페이지 하나로 설명할 때.
+**사용 시기:** diff, pull request, 브랜치, 커밋 범위, 또는 주제·시스템·질문을 오프라인에서도 볼 수 있는 HTML 페이지 하나로 설명할 때. 또는 코드베이스, 비즈니스 도메인, LLM 위키를 대화형 지식 그래프와 대시보드로 탐색할 때.
 
-**워크플로우:** 모델이 Markdown 초안을 쓰면 `oma explain render`가 이를 `.agents/results/explain/{YYYY-MM-DD}-{slug}.html` HTML 파일 하나로 만들고, `oma explain validate`가 검사합니다(수정과 재검증은 최대 3회). 페이지는 `oma explain render --open`으로 열며, 열기에 실패해도 실패로 보지 않습니다. 이 스킬은 `/explain`, 스킬 이름 지정, 위임으로만 활성화되며 키워드 힌트에서는 제외됩니다.
+**워크플로우:** 기본 HTML route와 조건부 `understand-anything` route 중에서 고릅니다(`explain.route-selection`으로 기록). HTML route에서는 모델이 Markdown 초안을 쓰고, `oma explain render`가 `.agents/results/explain/{YYYY-MM-DD}-{slug}.html`을 만들고, `oma explain validate`가 검사하며(수정 루프 최대 3회), `oma explain render --open`으로 엽니다. `understand-anything` route에서는 `resources/understand-anything.md`에 따라 이미 연결된 MCP 서버, 설치된 플러그인, 또는 검토된 버전의 체크아웃을 쓰고, 클론·빌드·뷰어 다운로드 전에 동의를 받은 뒤 해당하는 upstream `understand*` 스킬을 실행합니다. 이 스킬은 `/explain`, 스킬 이름 지정, 위임으로 활성화되며, 참고용 스킬 힌트는 설명서를 뜻하는 표현에만 반응합니다.
 
 **사용하지 말아야 할 때:** 일반 문서 페이지, 실제 기능 구현, 발표 덱 작성에는 사용하지 않습니다(발표에는 `oma-slide` 사용).
 

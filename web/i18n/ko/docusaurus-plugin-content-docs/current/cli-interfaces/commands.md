@@ -23,7 +23,7 @@ description: 모든 oh-my-agent CLI 명령어의 종합 레퍼런스입니다. �
 | 비디오 계획 또는 렌더링 | `oma video generate "<brief>" --dry-run` | 계획 산출물이 있는 실행 디렉토리입니다. 컴포지션을 작성한 뒤에만 compose와 render를 실행합니다. |
 | 음성 생성 또는 전사 | `oma voice say "<text>" --profile <name>` 또는 `oma voice transcribe <file>` | `.agents/results/voice/` 아래의 WAV 파일 또는 Markdown 전사문과 각각의 매니페스트. |
 | 대화형 코드 설명서 만들기 | `/explain` | `.agents/results/explain/` 아래 검증된 자체 완결 HTML 산출물입니다. |
-| 다이어그램 엔진 해석 | `oma diagram resolve --output json` | 선택된 Mermaid 또는 archify 엔진과 그 이유입니다. |
+| HTML 설명서 검증 | `oma explain validate <file>` | 자체 완결형 HTML에 대한 결정론적 검사입니다. |
 | 커뮤니티 신호 조사 | `oma market detect-trap "<topic>"` | 사전 점검 결과입니다. 통과한 경우에만 `oma market resolve --output json`과 upstream 실행으로 이어갑니다. |
 | 논문 변환 또는 검사 | `oma scholar search "<query>"` | Knows, OpenAlex, Semantic Scholar 검색 결과입니다. 사이드카는 `oma scholar get`으로 가져옵니다. |
 | 슬라이드 덱 만들기 | `oma slide create --output-dir <dir>` | 작성, 검증, 번들링, 내보내기에 사용할 작업 디렉토리입니다. |
@@ -67,7 +67,6 @@ description: 모든 oh-my-agent CLI 명령어의 종합 레퍼런스입니다. �
 | `video` | `video`, `video generate`, `video doctor`, `video compose`, `video render`, `video provider`, `video provider list` |
 | `serena` | `serena`, `serena check`, `serena setup`, `serena reap`, `serena daemon`, `serena daemon gc`, `serena reaper`, `serena reaper enable`, `serena reaper disable` |
 | `explain` | `explain`, `explain render`, `explain lint`, `explain patch`, `explain components`, `explain validate` |
-| `diagram` | `diagram`, `diagram resolve`, `diagram update`, `diagram archify` |
 | `help` | `help` |
 | `version` | `version` |
 | `auth` | `auth`, `auth status` |
@@ -84,7 +83,7 @@ description: 모든 oh-my-agent CLI 명령어의 종합 레퍼런스입니다. �
 
 다른 OMA 프로세스는 몇 가지 내부 진입점(`hook script`, `schedule inspect`)을 호출합니다. 이 진입점은 여전히 실행되지만 help와 `oma describe`에는 나오지 않으며, 직접 실행할 필요가 없습니다.
 
-명령이 남은 인자를 다른 도구에 위임하면 레지스트리는 해당 옵션을 의도적으로 열어 둡니다. 이는 `market run`과 `diagram archify`에 적용됩니다. 변경을 일으키거나 네트워크를 사용하는 작업 전에 해석된 upstream 도움말을 읽습니다.
+명령이 남은 인자를 다른 도구에 위임하면 레지스트리는 해당 옵션을 의도적으로 열어 둡니다. 이는 `market run`과 `profile run`에 적용됩니다. 변경을 일으키거나 네트워크를 사용하는 작업 전에 해석된 upstream 도움말을 읽습니다.
 
 ---
 
@@ -1767,7 +1766,7 @@ oma scholar lint paper.knows.yaml
 `/explain`은 작성 워크플로우입니다. CLI는 워크플로우가 쓴 초안을 렌더링하고 결과를 검증합니다.
 
 ```bash
-oma explain render draft.md --archify
+oma explain render draft.md
 oma explain render draft.md --template doc --theme card
 oma explain lint draft.md
 oma explain components flow
@@ -1776,23 +1775,9 @@ oma explain validate .agents/results/explain/2026-09-09-change.html
 oma explain validate --input-dir .agents/results/explain --output json --report-file .agents/results/explain/report.json
 ```
 
-`render`는 Markdown 초안(파일 또는 `-`로 받는 stdin)을 자체 완결 HTML 한 장으로 만들어 `.agents/results/explain/{YYYY-MM-DD}-{slug}.html`에 저장합니다. 다른 경로는 `--output-file`로 지정합니다. 초안에는 내용만 씁니다. `## ` 제목 하나가 패널 하나이고, 그 안에 컴포넌트 블록(`flow`, `sequence`, `tree`, `timeline`, `limits`, `annot`, `kv`, `callout`, `quiz`)을 넣습니다. 다이어그램 배치, 패널 행 구성, 테마(`--theme blueprint|card`, `--mode auto|light|dark`)는 렌더러가 정합니다. `--style off|warn|strict`는 문장 검사 수준이며 `strict`에서는 경고가 하나라도 있으면 렌더가 실패합니다. `--archify`는 `flow` 또는 `sequence` 블록에서 인터랙티브 archify 다이어그램을 만들어 링크합니다. 이 단계가 실패해도 페이지는 저장됩니다. `components [name]`은 컴포넌트 문법을 출력합니다. `patch`는 페이지에 들어 있는 초안을 써서 패널 하나만 바꿉니다. `render --template sheet|doc`은 패널 격자와 목차가 있는 한 열 문서 중 하나를 고릅니다. `lint`는 렌더링 없이 초안의 문장만 검사합니다.
+`render`는 Markdown 초안(파일 또는 `-`로 받는 stdin)을 자체 완결 HTML 한 장으로 만들어 `.agents/results/explain/{YYYY-MM-DD}-{slug}.html`에 저장합니다. 다른 경로는 `--output-file`로 지정합니다. 초안에는 내용만 씁니다. `## ` 제목 하나가 패널 하나이고, 그 안에 컴포넌트 블록(`flow`, `sequence`, `tree`, `timeline`, `limits`, `annot`, `kv`, `callout`, `quiz`)을 넣습니다. 다이어그램 배치, 패널 행 구성, 테마(`--theme blueprint|card`, `--mode auto|light|dark`)는 렌더러가 정합니다. `--style off|warn|strict`는 문장 검사 수준이며 `strict`에서는 경고가 하나라도 있으면 렌더가 실패합니다. `components [name]`은 컴포넌트 문법을 출력합니다. `patch`는 페이지에 들어 있는 초안을 써서 패널 하나만 바꿉니다. `render --template sheet|doc`은 패널 격자와 목차가 있는 한 열 문서 중 하나를 고릅니다. `lint`는 렌더링 없이 초안의 문장만 검사합니다.
 
 파일 또는 `--input-dir` 중 하나만 전달합니다. 검증은 자체 완결 HTML 계약을 검사하고 기계 판독 가능한 실패를 보고하지만, 설명의 정확성을 판단하지는 않습니다. [코드 설명서](../guide/code-explainer.md)를 참고합니다.
-
-### diagram
-
-워크플로우가 구조 다이어그램을 내보내기 전에 엔진을 해석합니다.
-
-```text
-oma diagram resolve --output json
-oma diagram resolve --engine mermaid --offline
-oma diagram update
-oma diagram archify validate architecture <stem>.archify.json --quality showcase --json
-oma diagram archify deliver architecture <stem>.archify.json <stem>.archify.html --quality showcase --json
-```
-
-`diagram resolve`는 `--engine auto|archify|mermaid`, `--refresh`, `--offline`을 받습니다. `diagram update`는 관리되는 archify 사본을 갱신합니다. `diagram archify`는 남은 인자를 해석된 upstream 실행 파일로 전달하고 그 종료 코드를 그대로 전달합니다. Mermaid는 Markdown의 원본(source of truth)이며 HTML은 파생 산출물입니다. [다이어그램 엔진](../guide/diagram-engine.md)을 참고합니다.
 
 ## 상태, 모델 및 메모리 검사 {#state-model-and-memory-inspection}
 

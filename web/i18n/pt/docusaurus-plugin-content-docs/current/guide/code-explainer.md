@@ -1,23 +1,24 @@
 ---
 title: "Guia: Explicador de código"
 sidebar_label: Explicadores de código
-description: Guia completo do workflow /explain do oh-my-agent e da skill oma-explanation — transforma um diff, PR, branch, intervalo de commits ou um tema em um documento HTML interativo autocontido, cobrindo os dois modos, a resolução de referências, os níveis de leitor, o pipeline de rascunho até a renderização, os gates de segredos, o checklist de validação e os casos-limite.
+description: "Guia completo do workflow /explain e da skill oma-explanation — transforma um diff, PR, branch, intervalo de commits ou tema em um documento HTML interativo autocontido e encaminha pedidos de grafo de conhecimento, dashboard, onboarding, fluxo de domínio e grafo wiki para a skill upstream Understand-Anything."
 ---
 
 # Explicador de código
 
-`/explain` transforma uma alteração de código em um documento HTML autocontido que explica o que mudou e por quê. A página inclui um contexto que pode ser pulado por quem está começando, uma seção de intuição central com dados de brinquedo, um walkthrough de código ordenado para compreensão e um quiz acessível com cinco perguntas por padrão. O arquivo `.html`, que funciona offline, inclui diagramas e callouts, é salvo em `.agents/results/explain/` e é validado contra um checklist determinístico antes da entrega.
+`/explain` transforma uma alteração de código em um documento HTML autocontido que explica o que mudou e por quê. A página inclui um contexto que pode ser pulado por quem está começando, uma seção de intuição central com dados de brinquedo, um walkthrough de código ordenado para compreensão e um quiz acessível com cinco perguntas por padrão. O arquivo `.html`, que funciona offline, inclui diagramas e callouts, é salvo em `.agents/results/explain/` e é validado contra um checklist determinístico antes da entrega. Para explorar uma base de código inteira, com dashboards interativos de grafo de conhecimento, tours guiados de onboarding, fluxos de domínio de negócio ou wikis para LLM no padrão de Karpathy, o `/explain` encaminha condicionalmente para o projeto upstream [Understand-Anything](https://github.com/KnowifyLab/Understand-Anything).
 
-O workflow `/explain` não se ativa sozinho a partir de linguagem natural, porque "explain" é vocabulário cotidiano. A detecção de palavras-chave exclui o termo, como faz com `/convert`. Diga `/explain` explicitamente, ou peça a outra skill que produza um "documento explicativo" como saída delegada.
+O workflow `/explain` não se ativa sozinho a partir de linguagem natural, porque "explain" é vocabulário cotidiano. A detecção de palavras-chave exclui o termo, como faz com `/convert`. Diga `/explain` explicitamente, ou peça a outra skill que produza um "documento explicativo" como saída delegada. Um prompt que cita o explainer diretamente ("html explainer", "walkthrough document", "understand-anything", "codebase knowledge graph") recebe uma dica de skill não vinculante para `oma-explanation`; ela não inicia o workflow.
 
-## Dois modos
+## Duas rotas (e modos HTML) {#two-routes-and-html-modes}
 
-| Modo | Você digita | Precisa de git | O que a página explica |
+| Rota / Modo | Você digita | Precisa de git | O que é produzido |
 |---|---|---|---|
-| Change | `/explain`, `/explain #640`, `/explain a..b`, `/explain <branch>` | sim (`gh` para referências de PR) | Uma alteração de código: Background, Intuition, Code, Quiz |
-| Topic | `/explain how does session windowing work` (texto que não resolve para nenhum PR, branch ou intervalo SHA) | não | Um conceito, um sistema ou a resposta a uma pergunta, como uma folha visual de uma página: uma resposta inicial, depois painéis de diagramas, tabelas e prosa curta |
+| HTML — Change (padrão) | `/explain`, `/explain #640`, `/explain a..b`, `/explain <branch>` | sim (`gh` para referências de PR) | Uma única página HTML offline que explica uma alteração de código: Background, Intuition, Code, Quiz |
+| HTML — Topic | `/explain how does session windowing work` (texto que não resolve para nenhum PR, branch ou intervalo SHA) | não | Uma folha visual de uma página em HTML offline que explica um conceito, um sistema ou uma pergunta |
+| Grafo de conhecimento (`understand-anything`) | `/explain codebase knowledge graph`, `/explain dashboard`, `/explain onboard`, `/explain domain flows`, `/explain wiki ~/notes` | opcional (para verificações de atualidade e sobreposição de diff) | Grafo de conhecimento do `Understand-Anything` upstream em `.ua/`, guia de onboarding (`docs/UA_ONBOARDING.md`), sobreposição de diff ou dashboard em loopback (`127.0.0.1`) |
 
-Se o texto puder ser tanto um nome de branch quanto um assunto, o workflow o verifica primeiro como referência git; a referência prevalece.
+Na rota HTML, se o texto puder ser tanto um nome de branch quanto um tema, o workflow o verifica primeiro como referência git; a referência prevalece.
 
 ---
 
@@ -114,7 +115,7 @@ O agente escreve um rascunho em Markdown, e `oma explain render` o transforma na
 
 | Comando | Uso |
 |---|---|
-| `oma explain render draft.md` | Renderiza um rascunho (um arquivo ou stdin) em `.agents/results/explain/{YYYY-MM-DD}-{slug}.html`. As opções incluem `--template sheet\|doc`, `--theme`, `--mode`, `--archify` e `--open`. |
+| `oma explain render draft.md` | Renderiza um rascunho (um arquivo ou stdin) em `.agents/results/explain/{YYYY-MM-DD}-{slug}.html`. As opções incluem `--template sheet\|doc`, `--theme`, `--mode` e `--open`. |
 | `oma explain lint draft.md` | Verifica a prosa sem renderizar (`--style strict` sai com 1 diante de um aviso). |
 | `oma explain components [name]` | Lista os componentes que um rascunho pode usar (`flow`, `sequence`, `tree`, `timeline`, `limits`, `annot`, `kv`, `callout`, `quiz`) ou imprime a sintaxe de um componente. |
 | `oma explain patch <page.html> --panel <id>` | Substitui um painel de uma página renderizada (por letra ou título) e mantém o restante. |
@@ -191,7 +192,21 @@ A data segue o `timezone` do oma-config ou, se ausente, o fuso horário do siste
 
 ## Sidecar archify opcional
 
-Quando `diagram.explain_sidecar: true` está definido em `oma-config.yaml` ou você o solicita (`/explain 640 with archify`), `/explain` renderiza com `--archify`: ele deriva um `{date}-{slug}.archify.html` interativo de um bloco `flow` ou `sequence` do rascunho e o vincula por uma âncora simples. Ele nunca é incorporado: o explainer continua sendo um único arquivo autocontido, e uma falha do sidecar nunca impede a entrega. Consulte [Diagram Engine](./diagram-engine.md#explain).
+Quando você o solicita no prompt (`/explain 640 with archify`), o `/explain` carrega a skill upstream [archify](https://github.com/tt-a1i/archify) como descrito em [Motor de diagramas](./diagram-engine.md), grava `{date}-{slug}.archify.html` (+ `.archify.json`) ao lado do explainer e o vincula por uma âncora relativa simples. Ele nunca é incorporado: o explainer continua sendo um único arquivo autocontido, e uma falha do sidecar nunca impede a entrega. Consulte [Motor de diagramas](./diagram-engine.md#explain).
+
+---
+
+## Grafos de conhecimento interativos (rota Understand-Anything) {#interactive-knowledge-graphs-understand-anything-route}
+
+Quando você pede um grafo de conhecimento interativo da base de código inteira, um dashboard visual do grafo, um guia ou tour de onboarding, a extração de fluxos de domínio de negócio, um grafo wiki para LLM no padrão de Karpathy, ou perguntas e respostas baseadas no grafo, análise aprofundada de arquivos ou sobreposição de diff com raio de impacto (inclusive quando já existe `.ua/knowledge-graph.json` ou o antigo `.understand-anything/knowledge-graph.json`), `oma-explanation` encaminha para o projeto upstream [KnowifyLab/Understand-Anything](https://github.com/KnowifyLab/Understand-Anything) (MIT). Walkthroughs HTML offline em arquivo único e quizzes continuam na rota HTML padrão acima; não há subcomando extra de `oma explain` nem chave de configuração.
+
+- **Mapeamento de operações:** encaminha para a skill upstream correspondente (`understand`, `understand-dashboard`, `understand-chat`, `understand-explain`, `understand-diff`, `understand-onboard`, `understand-domain`, `understand-knowledge` ou, somente a pedido explícito, `understand-figma`) e registra `explain.route-selection`.
+- **Resolução:** verifica primeiro um servidor MCP `@understand-anything/mcp` já conectado (somente leitura, em grafos existentes) e depois um plugin instalado. Sem nenhum dos dois, o agente pergunta se pode baixar o repositório e fazer o build [da versão que a OMA revisou](../core-concepts/skills.md#skills-from-other-repositories).
+- **Consentimento e limites do runtime:** com exceção do servidor MCP, toda operação precisa do plugin completo; `chat`, `explain`, `diff` e `onboard` também precisam de um `$UA_DIR/knowledge-graph.json` existente. A OMA usa `bun` / `bunx` em vez de `pnpm` / `npx`; os scripts auxiliares do upstream exigem Node.js ≥ 22. A OMA nunca clona, compila nem baixa o pacote de release do visualizador sem o seu consentimento e exibe um aviso antes da varredura do repositório inteiro, que consome muitos tokens.
+- **Segurança do dashboard:** o dashboard escuta somente em `127.0.0.1`, exige um parâmetro de consulta `?token=` de uso único (sempre incluído no relatório final) e é encerrado de forma limpa quando você termina.
+- **Fallback:** se o plugin ou seus pré-requisitos não estiverem disponíveis, ou se você recusar a instalação, o `/explain` oferece a rota HTML offline integrada (`oma explain render`) para um diff ou tema delimitado.
+
+Contrato completo de roteamento e consentimento: `.agents/skills/oma-explanation/resources/understand-anything.md`.
 
 ## Casos-limite
 
