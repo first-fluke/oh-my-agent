@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { existsSync, realpathSync, unlinkSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { warnUnmergeable } from "../utils/merge-read.js";
@@ -21,6 +22,11 @@ const TRANSPORT_KEYS = ["command", "url", "httpUrl", "tcp", "serverUrl"];
 const hasTransport = (server: unknown): server is Record<string, unknown> =>
   isRecord(server) &&
   TRANSPORT_KEYS.some((key) => typeof server[key] === "string");
+
+/** SHA-256 of the JSON text of an entry, so that no key is written down. */
+function hash(text: string): string {
+  return createHash("sha256").update(text).digest("hex");
+}
 
 /** Null when the file is broken: user servers live there, so it is left alone. */
 function openConfig(
@@ -80,8 +86,8 @@ export function unlinkFromTemplate(root: string, path: string): void {
  * Register what the selected hosts get beside the code server: chrome-devtools
  * and, for some hosts, the servers of `.agents/mcp.json`. A server the user
  * configured stays. A server oma copied is taken out when it leaves
- * `.agents/mcp.json`, unless the user changed its entry. Returns the files
- * that changed.
+ * `.agents/mcp.json`, unless the user changed its entry or the file cannot be
+ * read. Returns the files that changed.
  */
 export function seedHostMcp(
   root: string,
@@ -91,10 +97,13 @@ export function seedHostMcp(
   const template = safeReadJson<Record<string, unknown>>(
     join(root, ".agents", "mcp.json"),
   );
+  // A template that is missing or broken takes nothing out.
+  const readable = isRecord(template);
   const catalog = isRecord(template?.mcpServers) ? template.mcpServers : {};
   const targets = browserMcpTargets(root, vendors, options);
   const written: string[] = [];
-  // What oma copied into each host file, by path relative to the project.
+  // SHA-256 of what oma copied into each host file, by path relative to the
+  // project.
   const ledgerPath = join(root, ".agents", "state", "host-mcp.json");
   const saved: unknown = safeReadJson(ledgerPath);
   const copied: Record<string, unknown> = isRecord(saved) ? { ...saved } : {};
@@ -109,11 +118,13 @@ export function seedHostMcp(
     const file = relative(root, target.path);
     const mine: Record<string, unknown> = {};
     for (const [name, entry] of Object.entries(
-      isRecord(copied[file]) ? copied[file] : {},
+      readable && isRecord(copied[file]) ? copied[file] : {},
     )) {
       const key = [...target.keys, name];
+      const current = doc.get(key);
       // The user changed it: it stays, and oma forgets it.
-      if (JSON.stringify(doc.get(key)) !== JSON.stringify(entry)) continue;
+      if (current === undefined || hash(JSON.stringify(current)) !== entry)
+        continue;
       if (Object.hasOwn(catalog, name)) mine[name] = entry;
       else doc.set(key, undefined);
     }
@@ -127,7 +138,7 @@ export function seedHostMcp(
         !(keep && doc.get(key) !== undefined)
       ) {
         doc.set(key, catalogEntry(target, server));
-        mine[name] = doc.get(key);
+        mine[name] = hash(JSON.stringify(doc.get(key)));
       }
     }
 
@@ -172,6 +183,7 @@ export function seedHostMcp(
     else delete copied[file];
   }
   if (
+    readable &&
     !options.dryRun &&
     JSON.stringify(copied) !== JSON.stringify(isRecord(saved) ? saved : {})
   )
