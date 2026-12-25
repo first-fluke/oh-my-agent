@@ -6,6 +6,7 @@ Repository instructions for developing `oh-my-agent` itself.
 
 - `.agents/` is the canonical source of truth for shipped skills, workflows, roles, rules, hooks, and config. Edit `.agents/` or the emitters under `cli/platform/emit/` and re-run `bun cli/cli.ts emit --target all` — never hand-edit committed emitted outputs (`skills/`, `plugin.json`, `mcp.json`, `.claude-plugin/`, `.grok-plugin/`, `.zcode-plugin/`, `.kimi-plugin/`, `com.github.copilot/`, `cli/AGENTS.md`).
 - Do not edit gitignored per-vendor copies (`.claude/`, `.codex/`, `.cursor/`, etc.) as sources.
+- Deleting or renaming a file under `.agents/` also retires it from older projects: run `bun cli/scripts/generate-retired-files.ts`, commit the list beside migration 043, or the pre-push hook fails.
 - Code that a skill copies from a project in `examples/` changes there: `examples/README.md` says how.
 - `oma-security` runs Cloudflare's `security-audit` skill at one reviewed commit. To move it forward, first read everything that changed between the two commits, scripts included (`git diff <old> <new> -- skills/security-audit`); then change the commit in `.agents/skills/oma-security/resources/cloudflare-audit.md`, the only place that names it.
 - The other outside skills also run at one commit that a maintainer has read. `cli/constants/external-sources.ts` lists them and says how to move one forward. Only HyperFrames follows its newest release.
