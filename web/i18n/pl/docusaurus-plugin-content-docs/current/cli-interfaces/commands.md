@@ -71,7 +71,7 @@ Użyj `--help` danej rodziny albo `oma describe <path>`, aby poznać dokładną 
 | `help` | `help` |
 | `version` | `version` |
 | `auth` | `auth`, `auth status` |
-| `hook` | `hook`, `hook run`, `hook cli-update`, `hook probe` |
+| `hook` | `hook`, `hook run`, `hook probe` |
 | `state` | `state`, `state emit`, `state migrate`, `state get`, `state list`, `state repair`, `state verify`, `state decisions`, `state decisions list`, `state inject-log`, `state inject-log list`, `state inject-log get`, `state summary`, `state sync-views`, `state trajectory`, `state activate`, `state archive`, `state purge` |
 | `goal` | `goal`, `goal set`, `goal status`, `goal cycle` |
 | `run` | `run`, `run worktrees`, `run merge` |
@@ -83,7 +83,7 @@ Użyj `--help` danej rodziny albo `oma describe <path>`, aby poznać dokładną 
 | `skill` | `skill`, `skill audit`, `skill lint`, `skill eval` |
 | `schedule` | `schedule`, `schedule create`, `schedule list`, `schedule delete`, `schedule run`, `schedule sync` |
 
-Inne procesy OMA wywołują kilka wewnętrznych punktów wejścia (`hook script`, `schedule inspect`). Nadal działają, ale pomoc i `oma describe` je ukrywają; nie musisz uruchamiać ich ręcznie.
+Inne procesy OMA wywołują kilka wewnętrznych punktów wejścia (`hook script`, `hook cli-update`, `schedule inspect`). Nadal działają, ale pomoc i `oma describe` je ukrywają; nie musisz uruchamiać ich ręcznie.
 
 Gdy polecenie przekazuje pozostałe argumenty innemu narzędziu, rejestr celowo pozostawia jego opcje otwarte. Dotyczy to `market run` i `profile run`; przed operacją zmieniającą dane lub korzystającą z sieci przeczytaj pomoc rozpoznanego narzędzia nadrzędnego.
 

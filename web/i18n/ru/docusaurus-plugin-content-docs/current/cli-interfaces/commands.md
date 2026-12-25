@@ -71,7 +71,7 @@ description: "Полный справочник всех команд CLI oh-my-
 | `help` | `help` |
 | `version` | `version` |
 | `auth` | `auth`, `auth status` |
-| `hook` | `hook`, `hook run`, `hook cli-update`, `hook probe` |
+| `hook` | `hook`, `hook run`, `hook probe` |
 | `state` | `state`, `state emit`, `state migrate`, `state get`, `state list`, `state repair`, `state verify`, `state decisions`, `state decisions list`, `state inject-log`, `state inject-log list`, `state inject-log get`, `state summary`, `state sync-views`, `state trajectory`, `state activate`, `state archive`, `state purge` |
 | `goal` | `goal`, `goal set`, `goal status`, `goal cycle` |
 | `run` | `run`, `run worktrees`, `run merge` |
@@ -83,7 +83,7 @@ description: "Полный справочник всех команд CLI oh-my-
 | `skill` | `skill`, `skill audit`, `skill lint`, `skill eval` |
 | `schedule` | `schedule`, `schedule create`, `schedule list`, `schedule delete`, `schedule run`, `schedule sync` |
 
-Другие процессы OMA вызывают несколько внутренних точек входа (`hook script`, `schedule inspect`). Они по-прежнему работают, но скрыты из справки и `oma describe`; вручную они вам не понадобятся.
+Другие процессы OMA вызывают несколько внутренних точек входа (`hook script`, `hook cli-update`, `schedule inspect`). Они по-прежнему работают, но скрыты из справки и `oma describe`; вручную они вам не понадобятся.
 
 Когда команда передаёт оставшиеся аргументы другому инструменту, реестр намеренно оставляет её параметры открытыми. Это относится к `market run` и `profile run`; перед изменяющей или сетевой операцией прочитайте справку разрешённого upstream-инструмента.
 

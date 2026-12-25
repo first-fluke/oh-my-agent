@@ -72,7 +72,7 @@ sidebar_label: CLI 命令
 | `help` | `help` |
 | `version` | `version` |
 | `auth` | `auth`, `auth status` |
-| `hook` | `hook`, `hook run`, `hook cli-update`, `hook probe` |
+| `hook` | `hook`, `hook run`, `hook probe` |
 | `state` | `state`, `state emit`, `state migrate`, `state get`, `state list`, `state repair`, `state verify`, `state decisions`, `state decisions list`, `state inject-log`, `state inject-log list`, `state inject-log get`, `state summary`, `state sync-views`, `state trajectory`, `state activate`, `state archive`, `state purge` |
 | `goal` | `goal`, `goal set`, `goal status`, `goal cycle` |
 | `run` | `run`, `run worktrees`, `run merge` |
@@ -84,7 +84,7 @@ sidebar_label: CLI 命令
 | `skill` | `skill`, `skill audit`, `skill lint`, `skill eval` |
 | `schedule` | `schedule`, `schedule create`, `schedule list`, `schedule delete`, `schedule run`, `schedule sync` |
 
-其他 OMA 进程会调用几个内部入口点（`hook script`、`schedule inspect`）。它们仍可运行，但帮助和 `oma describe` 会将其隐藏；无需手动使用。
+其他 OMA 进程会调用几个内部入口点（`hook script`、`hook cli-update`、`schedule inspect`）。它们仍可运行，但帮助和 `oma describe` 会将其隐藏；无需手动使用。
 
 当命令把剩余参数交给其他工具时，注册表会有意不限定它的选项。`market run` 和 `profile run` 就属于这种情况；在执行会修改状态或访问网络的操作之前，请先阅读解析出的上游工具帮助。
 

@@ -31,13 +31,19 @@ export const CLI_SUPPORTED_SCHEMA_VERSION = 2;
 export const NOTICE_INTERVAL_MS = 24 * 60 * 60 * 1000;
 /** One background CLI update attempt per project per six hours. */
 export const UPDATE_ATTEMPT_INTERVAL_MS = 6 * 60 * 60 * 1000;
+/** An attempt that wrote no outcome is reported to the agent after this long. */
+export const STALE_ATTEMPT_MS = 10 * 60 * 1000;
 
 const NOTICE_STAMP = join(".agents", "state", "cli-version-notice.json");
 const UPDATE_STAMP = join(".agents", "state", "cli-self-update.json");
 const DEFAULT_MANUAL_COMMAND = "npm install -g oh-my-agent@latest";
 
-/** Hidden command the background child runs; registered in command.ts. */
-export const BACKGROUND_UPDATE_COMMAND = "hook:cli-update";
+/**
+ * Words of the hidden command the background child runs: `oma hook cli-update`.
+ * The parser registers them as one colon name (see command.ts); the command
+ * surface answers to the words. This is the only place that names them.
+ */
+export const BACKGROUND_UPDATE_COMMAND = ["hook", "cli-update"] as const;
 
 export interface CliVersionGap {
   projectRoot: string;
@@ -183,6 +189,17 @@ export function readUpdateOutcome(projectRoot: string): UpdateOutcome | null {
   );
 }
 
+/**
+ * True when an attempt was started long ago and never wrote its outcome: the
+ * child died, or it never ran the command it was given.
+ */
+function hasStaleAttempt(projectRoot: string, now: number): boolean {
+  const stamp = readJson<UpdateStamp>(join(projectRoot, UPDATE_STAMP));
+  if (!stamp || stamp.outcome) return false;
+  const last = stamp.attemptedAt ? Date.parse(stamp.attemptedAt) : Number.NaN;
+  return Number.isFinite(last) && now - last > STALE_ATTEMPT_MS;
+}
+
 function describeOutcome(outcome: UpdateOutcome | null): string {
   if (!outcome?.reason) return "";
   const why: Record<string, string> = {
@@ -207,6 +224,7 @@ export function formatCliVersionNotice(
   gap: CliVersionGap,
   outcome: UpdateOutcome | null,
   autoUpdate: "started" | "pending" | "off",
+  staleAttempt = false,
 ): string {
   const project =
     gap.reason === "version"
@@ -220,7 +238,8 @@ export function formatCliVersionNotice(
   return (
     `[OMA] The oma CLI is ${gap.cliVersion}, but ${project}. ` +
     `OMA hooks may be skipped until the CLI is updated.${update}` +
-    `${describeOutcome(outcome)} ` +
+    `${describeOutcome(outcome)}` +
+    `${staleAttempt ? " The last background update left no result." : ""} ` +
     `Ask the user to run \`${command}\` (or the package manager they installed oma with).`
   );
 }
@@ -263,6 +282,7 @@ export function takeCliVersionNotice(
       gap,
       readUpdateOutcome(gap.projectRoot),
       opts.autoUpdate ?? "pending",
+      hasStaleAttempt(gap.projectRoot, now),
     );
   } catch {
     return null;
@@ -313,8 +333,10 @@ export async function maybeStartBackgroundCliUpdate(
       return "throttled";
     }
     // Stamp before spawning so concurrent hooks do not start a second child.
+    // A new attempt starts without the outcome of the one before: the old
+    // outcome would make a child that died look like it had already reported.
     const attemptedAt = new Date(now).toISOString();
-    writeStateJson(gap.projectRoot, UPDATE_STAMP, { ...stamp, attemptedAt });
+    writeStateJson(gap.projectRoot, UPDATE_STAMP, { attemptedAt });
 
     const platform = deps.platform ?? process.platform;
     if (platform === "win32") {
@@ -353,7 +375,15 @@ export async function maybeStartBackgroundCliUpdate(
   }
 }
 
-/** Re-run this oma's own entry point, detached, as `oma hook:cli-update`. */
+/** Argv of the detached child: this oma's entry, the command, the project. */
+export function backgroundUpdateArgv(
+  entry: string,
+  projectRoot: string,
+): string[] {
+  return [entry, ...BACKGROUND_UPDATE_COMMAND, "--project", projectRoot];
+}
+
+/** Re-run this oma's own entry point, detached, as `oma hook cli-update`. */
 function spawnBackgroundUpdate(projectRoot: string): boolean {
   const entry = process.argv[1];
   // Only re-run a recognisable oma entry point: a bare `oma` from PATH could
@@ -369,7 +399,7 @@ function spawnBackgroundUpdate(projectRoot: string): boolean {
   try {
     const child = spawn(
       process.execPath,
-      [entry, BACKGROUND_UPDATE_COMMAND, "--project", projectRoot],
+      backgroundUpdateArgv(entry, projectRoot),
       {
         cwd: projectRoot,
         detached: true,
@@ -389,7 +419,7 @@ function spawnBackgroundUpdate(projectRoot: string): boolean {
 const ANSI_RE = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, "g");
 
 /**
- * Body of the detached `oma hook:cli-update` child: CLI self-update only
+ * Body of the detached `oma hook cli-update` child: CLI self-update only
  * (never the asset update), under the project's install lock, with the
  * outcome recorded for the next notice.
  */
