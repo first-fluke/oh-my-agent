@@ -19,7 +19,7 @@ export interface EditInput {
   /** A copy of the picture to change, in `workDir`. */
   picture: ReferenceImage;
   instruction: string;
-  /** Empty folder of this attempt; the result is made there. */
+  /** Folder of this attempt; nothing else is in it. */
   workDir: string;
   signal: AbortSignal;
   timeoutSec?: number;

@@ -3,7 +3,7 @@ import {
   mkdir,
   mkdtemp,
   readFile,
-  rename,
+  realpath,
   rm,
   stat,
 } from "node:fs/promises";
@@ -12,6 +12,7 @@ import path from "node:path";
 import {
   isSupportedAgyVersion,
   MIN_AGY_ACP_VERSION,
+  readAgyAcpReport,
   wrapAgyInvocationForAcp,
 } from "../../../io/runtime-dispatch/agy-acp.js";
 import { buildOutputFilename, shortId } from "../naming.js";
@@ -26,6 +27,7 @@ import type {
   VendorError,
   VendorProvider,
 } from "../types.js";
+import { writeNew } from "../write-new.js";
 import { runCapture } from "./codex.js";
 import { editBrief } from "./edit-brief.js";
 
@@ -78,124 +80,100 @@ export class AntigravityProvider implements VendorProvider {
   }
 
   async edit(input: EditInput): Promise<GenerateResult> {
-    const target = path.join(input.workDir, "edited.img");
-    const { durationMs, reply } = await runAgy(
-      buildEditInstruction(input.picture.path, input.instruction, target),
-      {
-        cwd: input.workDir,
-        dirs: [input.workDir],
-        signal: input.signal,
-        timeoutSec: input.timeoutSec,
-      },
+    const { pictures, durationMs } = await runAgy(
+      buildEditInstruction(input.picture.path, input.instruction),
+      { ...input, count: 1 },
     );
-    await requireImage(target, "the edited picture", reply);
+    const filePath = pictures[0] as string;
+    const { mime } = await detectImageFormat(filePath);
+    return this.result(filePath, mime, durationMs, 1);
+  }
+
+  async generate(input: GenerateInput): Promise<GenerateResult[]> {
+    const runShortid = input.runShortid ?? shortId();
+    // Not the output folder: agy needs nothing from there, and would take up
+    // the instructions of a project that it finds there.
+    const workDir = await mkdtemp(path.join(os.tmpdir(), "oma-image-agy-"));
+    try {
+      const refPaths = await copyReferences(
+        input.referenceImages ?? [],
+        workDir,
+      );
+      const { pictures, durationMs } = await runAgy(
+        buildInstruction({ ...input, refPaths }),
+        { ...input, workDir, count: input.n },
+      );
+
+      await mkdir(input.outDir, { recursive: true });
+      const results: GenerateResult[] = [];
+      for (const [index, picture] of pictures.entries()) {
+        const bytes = await readFile(picture);
+        const { ext, mime } = sniffImageFormat(bytes);
+        const { name } = path.parse(
+          buildOutputFilename({
+            vendor: this.name,
+            runShortid,
+            index,
+            total: input.n,
+            ext,
+          }),
+        );
+        const filePath = await writeNew(input.outDir, name, ext, bytes);
+        results.push(this.result(filePath, mime, durationMs, input.n));
+      }
+      return results;
+    } finally {
+      await rm(workDir, { recursive: true, force: true }).catch(() => {});
+    }
+  }
+
+  private result(
+    filePath: string,
+    mime: ImageMime,
+    durationMs: number,
+    count: number,
+  ): GenerateResult {
     return {
       vendor: this.name,
       model: "agy-internal",
       strategy: "agy-acp",
       strategyAttempts: [
-        { strategy: "agy-acp", status: "ok", duration_ms: durationMs },
+        {
+          strategy: "agy-acp",
+          status: "ok",
+          duration_ms: Math.round(durationMs / count),
+        },
       ],
-      filePath: target,
-      mime: (await detectImageFormat(target)).mime,
+      filePath,
+      mime,
       durationMs,
     };
   }
-
-  async generate(input: GenerateInput): Promise<GenerateResult[]> {
-    const runShortid = input.runShortid ?? shortId();
-
-    await mkdir(input.outDir, { recursive: true });
-
-    // Pre-compute target paths. The placeholder ".img" extension is rewritten
-    // to .png/.jpg/.webp/.gif after sniffing magic bytes — agy's image tool
-    // currently returns JPEG regardless of the requested extension.
-    const targets = Array.from({ length: input.n }, (_, i) =>
-      path.join(
-        input.outDir,
-        buildOutputFilename({
-          vendor: this.name,
-          runShortid,
-          index: i,
-          total: input.n,
-          ext: "img",
-        }),
-      ),
-    );
-
-    const refs = await prepareReferenceDir(input.referenceImages ?? []);
-    try {
-      const instruction = buildInstruction({
-        prompt: input.prompt,
-        size: input.size,
-        quality: input.quality,
-        n: input.n,
-        targets,
-        refPaths: refs?.refPaths ?? [],
-      });
-
-      const { durationMs, reply } = await runAgy(instruction, {
-        cwd: input.outDir,
-        dirs: refs ? [input.outDir, refs.dir] : [input.outDir],
-        signal: input.signal,
-        timeoutSec: input.timeoutSec,
-      });
-
-      const results: GenerateResult[] = [];
-      for (let i = 0; i < targets.length; i += 1) {
-        const src = targets[i] as string;
-        await requireImage(src, `image[${i}]`, reply);
-        const { ext, mime } = await detectImageFormat(src);
-        const finalPath = src.replace(/\.img$/, `.${ext}`);
-        if (finalPath !== src) await rename(src, finalPath);
-        results.push({
-          vendor: this.name,
-          model: "agy-internal",
-          strategy: "agy-acp",
-          strategyAttempts: [
-            {
-              strategy: "agy-acp",
-              status: "ok",
-              duration_ms: Math.round(durationMs / targets.length),
-            },
-          ],
-          filePath: finalPath,
-          mime,
-          durationMs,
-        });
-      }
-      return results;
-    } finally {
-      if (refs) {
-        await rm(refs.dir, { recursive: true, force: true }).catch(() => {});
-      }
-    }
-  }
 }
 
-/** One headless agy turn. */
+/**
+ * One headless agy turn that gets no permission for anything. agy's image tool
+ * needs none: it saves into the folder that agy keeps for the session, and the
+ * reply names the files.
+ */
 async function runAgy(
   instruction: string,
   opts: {
-    cwd: string;
-    dirs: string[];
+    /** Holds the pictures that agy may read, and nothing else. */
+    workDir: string;
+    count: number;
     signal: AbortSignal;
     timeoutSec?: number;
   },
-): Promise<{ durationMs: number; reply: string }> {
+): Promise<{ pictures: string[]; durationMs: number }> {
   const timeoutMs = (opts.timeoutSec ?? 180) * 1000;
-  const args = [
-    "--dangerously-skip-permissions",
-    ...opts.dirs.flatMap((dir) => ["--add-dir", dir]),
-    "-p",
-    instruction,
-  ];
   // Run over agy's ACP server through the same driver as agy subagents
   // (io/runtime-dispatch/agy-acp.ts). The timeout is enforced here: on
   // expiry the driver gets SIGTERM, cancels the session, and stops agy.
   const invocation = wrapAgyInvocationForAcp({
     command: "agy",
-    args,
+    // Without a mode agy can start in `auto`, which approves edits and commands.
+    args: ["--mode", "default", "--add-dir", opts.workDir, "-p", instruction],
     env: process.env,
   });
 
@@ -209,33 +187,55 @@ async function runAgy(
     invocation.args,
     opts.signal,
     timeoutMs,
-    { cwd: opts.cwd },
+    { cwd: opts.workDir },
   );
   const durationMs = Date.now() - start;
 
+  const { sessionId, denied } = readAgyAcpReport(res.stderr);
+  const pictures = await savedPictures(res.stdout, sessionId);
+  if (res.code === 0 && pictures.length >= opts.count)
+    return { pictures: pictures.slice(0, opts.count), durationMs };
+
+  // agy ends its turn without a word once a request is denied.
+  if (denied.length > 0)
+    throw failure(
+      `agy asked for a permission that oma image never gives: ${denied.join("; ")}`,
+    );
   if (res.timedOut)
     throw { kind: "timeout", after_ms: timeoutMs } as VendorError;
   if (res.code !== 0) throw classifyAgyError(res);
-
-  const replyKind = classifyReplyKeyword(res.stdout);
-  if (replyKind) throw replyKind;
-  return { durationMs, reply: res.stdout };
+  throw (
+    classifyReplyKeyword(res.stdout) ??
+    failure(
+      `agy named ${pictures.length} of ${opts.count} new pictures. Reply: ${res.stdout.trim().slice(0, 400)}`,
+    )
+  );
 }
 
-async function requireImage(
-  file: string,
-  label: string,
+const failure = (message: string): VendorError => ({
+  kind: "other",
+  cause: new Error(message),
+});
+
+/**
+ * The pictures that the reply names, in its order. Only the folder of this
+ * session counts: another agy may be saving pictures at the same moment, and a
+ * reply can name any file of the computer.
+ */
+async function savedPictures(
   reply: string,
-): Promise<void> {
-  const st = await stat(file).catch(() => null);
-  if (!st || st.size === 0) {
-    throw {
-      kind: "other",
-      cause: new Error(
-        `agy did not produce ${label} at ${file}. stdout: ${reply.slice(0, 400)}`,
-      ),
-    } as VendorError;
+  sessionId: string | undefined,
+): Promise<string[]> {
+  const pictures = new Set<string>();
+  if (!sessionId) return [];
+  for (const part of reply.split("SAVED:").slice(1)) {
+    // A model can put quotes around the path in spite of the instruction.
+    const named = /^[\s"'`]*(.+\.(?:png|jpe?g|webp|gif))/i.exec(part)?.[1];
+    const file = named && (await realpath(named).catch(() => undefined));
+    if (!file || path.basename(path.dirname(file)) !== sessionId) continue;
+    if ((await stat(file)).size > 0) pictures.add(file);
   }
+  return [...pictures];
 }
 
 export async function detectImageFormat(
@@ -299,20 +299,18 @@ export function sniffImageFormat(buf: Buffer): {
   return { ext: "jpg", mime: "image/jpeg" };
 }
 
-async function prepareReferenceDir(
+async function copyReferences(
   refs: readonly ReferenceImage[],
-): Promise<{ dir: string; refPaths: string[] } | null> {
-  if (refs.length === 0) return null;
-  const dir = await mkdtemp(path.join(os.tmpdir(), "oma-agy-refs-"));
+  dir: string,
+): Promise<string[]> {
   const refPaths: string[] = [];
-  for (let i = 0; i < refs.length; i += 1) {
-    const r = refs[i] as ReferenceImage;
-    const ext = path.extname(r.path) || extFromMime(r.mime);
-    const dst = path.join(dir, `ref-${i}${ext}`);
-    await copyFile(r.path, dst);
-    refPaths.push(dst);
+  for (const [i, ref] of refs.entries()) {
+    const ext = path.extname(ref.path) || extFromMime(ref.mime);
+    const copy = path.join(dir, `ref-${i}${ext}`);
+    await copyFile(ref.path, copy);
+    refPaths.push(copy);
   }
-  return { dir, refPaths };
+  return refPaths;
 }
 
 function extFromMime(mime: ReferenceImage["mime"]): string {
@@ -328,7 +326,11 @@ function extFromMime(mime: ReferenceImage["mime"]): string {
   }
 }
 
-const FAILURE_TOKENS = [
+/** How both instructions end. */
+const replyLines = (count: number) => [
+  "Leave every picture where the image tool saves it: do not copy, move, rename, or convert it, and do not run commands. Every permission request in this session is refused.",
+  `Then reply with ${count === 1 ? "this line" : `${count} lines of this form, one per image,`} and nothing else (no prose, no markdown, no code fences), with the absolute path of the file that the image tool saved:`,
+  "SAVED:<absolute path>",
   "If neither native image-generation route is available, or generation fails, reply with exactly ONE of these tokens on its own line and nothing else. Use NO_IMAGE_TOOL only when neither route is available:",
   "  NO_IMAGE_TOOL",
   "  CONTENT_POLICY_REFUSAL",
@@ -341,7 +343,6 @@ export function buildInstruction(args: {
   size: string;
   quality: string;
   n: number;
-  targets: string[];
   refPaths: string[];
 }): string {
   const sizeHint = args.size === "auto" ? "" : ` Size: ${args.size}.`;
@@ -354,37 +355,26 @@ export function buildInstruction(args: {
           ...args.refPaths.map((p, i) => `  ref[${i}]: ${p}`),
         ]
       : [];
-  const targetLines = args.targets.map((p, i) => `  image[${i}] -> ${p}`);
-  const replyLines = args.targets.map((p) => `SAVED:${p}`);
   return [
     `Generate ${args.n === 1 ? "one image" : `${args.n} distinct images`} using Antigravity's native image-generation capability.${sizeHint}${qualityHint}`,
     "If a built-in `image-generator` subagent is available, use it; otherwise use the `generate_image` tool. Do not draw images with code or use external services.",
     `Image prompt: ${args.prompt}`,
     ...refLines,
     "Pass the image prompt, references, and size/quality hints to the native image generator. Wait for all image generation to finish before responding.",
-    "Save or copy each generated raster image to the EXACT absolute path below — do not change directory, name, or extension. Preserve the original image bytes. Overwrite any existing file.",
-    ...targetLines,
-    "Once every file is saved, reply with these lines and nothing else (no prose, no markdown, no code fences):",
-    ...replyLines,
-    ...FAILURE_TOKENS,
+    ...replyLines(args.n),
   ].join("\n");
 }
 
 export function buildEditInstruction(
   picture: string,
   instruction: string,
-  target: string,
 ): string {
   return [
     "Edit one picture with Antigravity's native image-generation capability.",
     "If a built-in `image-generator` subagent is available, use it; otherwise use the `generate_image` tool. Call generate_image exactly once, with ImagePaths set to the picture below. Do not draw images with code or use external services.",
     `picture: ${picture}`,
     ...editBrief(instruction),
-    "Save or copy the result to the EXACT absolute path below — do not change directory, name, or extension. Preserve the image bytes.",
-    `  ${target}`,
-    "Then reply with this line and nothing else:",
-    `SAVED:${target}`,
-    ...FAILURE_TOKENS,
+    ...replyLines(1),
   ].join("\n");
 }
 
@@ -428,7 +418,7 @@ export function classifyAgyError(res: {
   if (/content.?policy|policy.?refus|safety|prohibited/.test(blob)) {
     return { kind: "safety-refused", message: blob.slice(0, 400) };
   }
-  if (/rate[- ]?limit|429|quota.?exceed/.test(blob)) {
+  if (/rate[- ]?limit|\b429\b|quota.?exceed/.test(blob)) {
     return { kind: "rate-limit" };
   }
   if (/command not found|enoent/.test(blob)) {
