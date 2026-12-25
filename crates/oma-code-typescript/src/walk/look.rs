@@ -26,7 +26,7 @@ use crate::graph::is_script;
 use crate::pinned::{self, Kind, Part, symbols, types};
 use crate::program::{Checker, File, Handle, Reply, Symbol, Type};
 use crate::property::Proposed;
-use crate::role::{Role, import_path, is_import_path, is_pattern, key};
+use crate::role::{Role, bare_key, import_path, is_import_path, is_pattern, key};
 use crate::statements::{ALL, DEFAULT};
 use crate::tree::Node;
 use crate::ways::{FILE, Import, Way};
@@ -77,14 +77,11 @@ pub fn look(walk: &Walk, checker: Checker, step: &Step) -> Reply<Seen> {
             if look.check(type_.as_ref()) {
                 look.go(Step::Around, node);
             }
-            let is_expected = type_.is_some();
             // `clone({ total: 1 })`: a function can take an object that has more than it asks for.
             let lack = Some(Lack::Property(name.clone()));
             let found = look.property(type_.clone(), name, lack)?;
             look.parted(node, type_.as_ref(), name, &found)?;
-            if is_expected {
-                look.proposed(node, name, &found)?;
-            }
+            look.proposed(node, name, &found, type_.as_ref())?;
             look.added(node, &found)?;
         }
         Step::Around(_) => {
@@ -380,9 +377,15 @@ impl<'l> Look<'l, '_> {
 
     /// `register({ cart: { total: 1 } })`: when the type is made from the object, the property `cart` is the key
     /// itself. What it should be is what the compiler proposes there.
-    fn proposed(&mut self, object: Node<'l>, name: &str, found: &[Symbol]) -> Reply<()> {
+    fn proposed(
+        &mut self,
+        object: Node<'l>,
+        name: &str,
+        found: &[Symbol],
+        expected: Option<&Type>,
+    ) -> Reply<()> {
         let mut entries = object.children();
-        let Some(entry) = entries.find(|entry| key(*entry).text() == name) else {
+        let Some(entry) = entries.find(|entry| bare_key(*entry).text() == name) else {
             return Ok(());
         };
         let itself = self.at(entry);
@@ -390,7 +393,14 @@ impl<'l> Look<'l, '_> {
         if !found.all(|one| *one == itself) {
             return Ok(());
         }
-        match self.checker.proposed(self.file, key(entry))? {
+        let fits = self.checker.fits(self.file, entry, expected)?;
+        for fit in &fits {
+            self.declarations(&fit.property, false)?;
+        }
+        if !fits.is_empty() || expected.is_none() {
+            return Ok(());
+        }
+        match self.checker.proposed(self.file, bare_key(entry))? {
             Proposed::By(mut proposed) => {
                 proposed.declarations.retain(|one| *one != itself);
                 self.declarations(&proposed, false)?;
@@ -407,11 +417,7 @@ impl<'l> Look<'l, '_> {
         for one in declarations.iter().filter(|one| KEYS.contains(&one.kind())) {
             if !self.checker.is_library(one.file()) {
                 let file = self.checker.file_by(one.file())?;
-                let name = key(file.tree.node(one.index()));
-                let name = match name.kind() {
-                    Kind::COMPUTED_PROPERTY_NAME => name.child(Part::Expression),
-                    _ => name,
-                };
+                let name = bare_key(file.tree.node(one.index()));
                 let is_key = !matches!(Role::of(name), Role::Name | Role::Value);
                 if is_key {
                     self.seen.next.push(Step::Place(Handle::new(&file, name)));

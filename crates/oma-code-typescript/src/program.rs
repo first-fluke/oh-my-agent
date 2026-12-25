@@ -244,6 +244,11 @@ impl Type {
     pub fn has_origin(&self) -> bool {
         self.alias_symbol.is_some() || self.symbol.is_some()
     }
+
+    /// Are both written at the same place, like all types that are made from one object?
+    pub fn shares_origin(&self, other: &Self) -> bool {
+        self.symbol.is_some() && self.symbol == other.symbol
+    }
 }
 
 #[derive(Debug, Clone, Deserialize)]

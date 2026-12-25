@@ -15,6 +15,7 @@ mod doubt;
 #[cfg(test)]
 mod editor;
 mod graph;
+mod inferred;
 mod judge;
 mod mixed;
 mod names;

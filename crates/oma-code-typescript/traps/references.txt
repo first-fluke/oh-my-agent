@@ -376,7 +376,7 @@ class Entity implements Order { parcel!: Parcel; made!: Date; bytes!: Uint8Array
 find(Entity, { select: { parcel: { weight: true } } }); // use:Parcel/weight
 new Search<Order>({ where: { parcel: { weight: true } } }); // use:Parcel/weight
 new Deep<Order>({ where: { parcel: { weight: true } } }); // use:Parcel/weight
-register({ on: { parcel: { weight: true } } });
+register({ on: { parcel: { weight: true } } }); // more:Parcel/weight
 const { first } = names, { now } = clock;
 pick(first).weight; // use:Parcel/weight
 pick(now).weight; // other:Parcel/weight
@@ -428,7 +428,7 @@ export function Second({ first = { title: "x" } }: ViewProps) { return first; } 
 const { render = (one) => one.title }: ViewProps = {}; // use:Badge/title
 const { render: again = ({ title }) => title }: ViewProps = {}; // use:Badge/title
 visit((one = { title: "a" }) => one); // use:Badge/title
-take({ first: { title: "a" } } as const); // other:Badge/title
+take({ first: { title: "a" } } as const); // more:Badge/title
 take({ run: (one) => one.title } as const); // use:Badge/title
 export function show(this: Holding) { return this.badge.title; } // use:Badge/title
 listen("a", function () { this.title; }); // use:Badge/title
@@ -441,20 +441,20 @@ for ({ title } of [] as Row["cell"][]) title.length; // use:Badge/title
 === apps/shop/src/contexts-results.ts
 import type { Badge } from "../../../packages/core/src/parts/badge";
 import { holding, numbers, same, wrap, Book, type BadgeMap, type Badges, type Holding } from "../../../packages/core/src/parts/badge-holders";
-export const one: Badges = numbers.map(() => ({ title: "b" })); // other:Badge/title
-export const two: Badges = numbers.map((n) => { return { title: "b" }; }); // other:Badge/title
+export const one: Badges = numbers.map(() => ({ title: "b" })); // more:Badge/title
+export const two: Badges = numbers.map((n) => { return { title: "b" }; }); // more:Badge/title
 export const three: Badges = numbers.map((n): any => ({ title: "b" })); // open:Badge/title
-export const four: Holding = { badge: wrap(() => ({ title: "b" })) }; // other:Badge/title
-export const five: Holding = wrap(() => ({ badge: { title: "b" } })); // other:Badge/title
-export const six: Holding = same(same({ badge: { title: "b" } })); // other:Badge/title
-export function seven(): Holding { return wrap(() => ({ badge: { title: "b" } })); } // other:Badge/title
-export const eight = (): Badges => numbers.map((n) => ({ title: String(n) })); // other:Badge/title
-export const nine: Book<Badge> = new Book([{ title: "b" }]); // other:Badge/title
-export const ten: { book: Book<Holding> } = { book: new Book([{ badge: { title: "b" } }]) }; // other:Badge/title
+export const four: Holding = { badge: wrap(() => ({ title: "b" })) }; // more:Badge/title
+export const five: Holding = wrap(() => ({ badge: { title: "b" } })); // more:Badge/title
+export const six: Holding = same(same({ badge: { title: "b" } })); // more:Badge/title
+export function seven(): Holding { return wrap(() => ({ badge: { title: "b" } })); } // more:Badge/title
+export const eight = (): Badges => numbers.map((n) => ({ title: String(n) })); // more:Badge/title
+export const nine: Book<Badge> = new Book([{ title: "b" }]); // more:Badge/title
+export const ten: { book: Book<Holding> } = { book: new Book([{ badge: { title: "b" } }]) }; // more:Badge/title
 export const loose = numbers.map(() => ({ title: "b" })); // other:Badge/title
 export const run: (one: Badge) => string = same((one) => one.title); // use:Badge/title
 export const taker: { pick(one: Holding): string } = { pick: same(({ badge: { title } }) => title) }; // use:Badge/title
-export const methods: { pick(one: Holding): string; readonly own: Holding } = { pick(one) { return one.badge.title; }, get own() { return { badge: { title: "x" } }; } }; // use:Badge/title
+export const methods: { pick(one: Holding): string; readonly own: Holding } = { pick(one) { return one.badge.title; }, get own() { return { badge: { title: "x" } }; } }; // use:Badge/title more:Badge/title
 === apps/shop/src/contexts-library.ts
 import type { Badge } from "../../../packages/core/src/parts/badge";
 import { holding, numbers, type BadgeMap, type Badges, type Holding } from "../../../packages/core/src/parts/badge-holders";
@@ -468,18 +468,18 @@ Promise.resolve<Badge>({ title: "b" }); // use:Badge/title
 Array.from<Badge>([{ title: "b" }]); // use:Badge/title
 Object.freeze<Badge>({ title: "b" }); // use:Badge/title
 Object.assign({} as Badge, { title: "b" }); // other:Badge/title
-export const a: BadgeMap = new Map([["a", { title: "b" }]]); // other:Badge/title
-export const b: Map<string, Holding> = new Map([["a", { badge: { title: "b" } }]]); // other:Badge/title
-export const c: Promise<Badge> = Promise.resolve({ title: "b" }); // other:Badge/title
-export const d: Promise<Holding> = Promise.resolve({ badge: { title: "b" } }); // other:Badge/title
-export const e: Badges = Array.from({ length: 3 }, () => ({ title: "b" })); // other:Badge/title
-export const f: Badges = [...numbers].map(() => ({ title: "b" })); // other:Badge/title
-export const g: Promise<Badges> = Promise.all(numbers.map(async () => ({ title: "b" }))); // other:Badge/title
-export async function h(): Promise<Badges> { return numbers.map(() => ({ title: "b" })); } // other:Badge/title
-export async function i(): Promise<Holding> { return Promise.resolve({ badge: { title: "b" } }); } // other:Badge/title
-export const j: Badges = Object.keys(holding).map((key) => ({ title: key })); // other:Badge/title
-export const k: Record<string, Badge> = Object.fromEntries(numbers.map((n) => [n, { title: "b" }])); // other:Badge/title
-export const l: Badges = Object.entries(holding).flatMap(([key]) => [{ title: key }]); // other:Badge/title
+export const a: BadgeMap = new Map([["a", { title: "b" }]]); // more:Badge/title
+export const b: Map<string, Holding> = new Map([["a", { badge: { title: "b" } }]]); // more:Badge/title
+export const c: Promise<Badge> = Promise.resolve({ title: "b" }); // more:Badge/title
+export const d: Promise<Holding> = Promise.resolve({ badge: { title: "b" } }); // more:Badge/title
+export const e: Badges = Array.from({ length: 3 }, () => ({ title: "b" })); // more:Badge/title
+export const f: Badges = [...numbers].map(() => ({ title: "b" })); // more:Badge/title
+export const g: Promise<Badges> = Promise.all(numbers.map(async () => ({ title: "b" }))); // more:Badge/title
+export async function h(): Promise<Badges> { return numbers.map(() => ({ title: "b" })); } // more:Badge/title
+export async function i(): Promise<Holding> { return Promise.resolve({ badge: { title: "b" } }); } // more:Badge/title
+export const j: Badges = Object.keys(holding).map((key) => ({ title: key })); // more:Badge/title
+export const k: Record<string, Badge> = Object.fromEntries(numbers.map((n) => [n, { title: "b" }])); // more:Badge/title
+export const l: Badges = Object.entries(holding).flatMap(([key]) => [{ title: key }]); // more:Badge/title
 export const m: Badges = numbers.reduce((all, n) => [...all, { title: "b" }], [] as Badges); // use:Badge/title
 export const n: Badges = numbers.reduce<Badges>((all, n) => { all.push({ title: "b" }); return all; }, []); // use:Badge/title
 === apps/shop/src/contexts-view.tsx

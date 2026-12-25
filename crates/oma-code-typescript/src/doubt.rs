@@ -197,7 +197,7 @@ impl Judge<'_> {
                 continue;
             }
             match &*verdict {
-                Verdict::Use | Verdict::Other => {}
+                Verdict::Use | Verdict::Other | Verdict::Undecided(_) => {}
                 Verdict::Undeclared(names) => handles.extend(names.iter().cloned()),
                 Verdict::Open(..) | Verdict::Failed(_) => continue,
             }

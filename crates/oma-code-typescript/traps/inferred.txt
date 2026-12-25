@@ -1,0 +1,207 @@
+=== package.json
+{ "name": "inferred", "private": true }
+=== tsconfig.json
+{ "compilerOptions": { "strict": true, "noEmit": true, "module": "esnext", "moduleResolution": "bundler", "target": "es2022", "lib": ["es2022", "dom"], "types": [], "jsx": "preserve", "allowJs": true, "checkJs": true }, "include": ["src"] }
+=== src/cart.ts
+export interface Cart { readonly total: number; note?: string; } // is:Cart/total
+export interface Page { total: string; } // is:Page/total
+=== src/named.ts
+export interface Named {
+  name: string; // is:Named/name
+  length: number; // is:Named/length
+}
+=== src/index.ts
+export type { Cart } from "./cart";
+=== src/trees.ts
+import type { Cart } from "./cart";
+export type Tree = Cart | string | Tree[] | { [name: string]: Tree };
+export type Leaves = string | Leaves[] | { [name: string]: Leaves };
+=== src/shelf.ts
+import type { Cart } from "./index";
+export interface Shelf { cart: Cart; } // is:Shelf/cart
+export interface Deep { shelves: Shelf[]; make(): Cart; }
+=== src/options.ts
+export interface Options { when?: string; unless?: string; } // is:Options/when
+=== src/job.ts
+export interface Job { run(): void; } // is:Job/run
+=== src/row.ts
+export interface Row { size: "s" | "m"; gap?: number; } // is:Row/size
+=== src/hand.ts
+import type { Cart } from "./cart";
+export declare function same<T>(value: T): T;
+export declare function freeze<T>(value: T): Readonly<T>;
+export declare function loose<T>(value: T): Partial<T>;
+export declare function box<T>(value: T): { value: T };
+export declare function useState<S>(first: S | (() => S)): [S, (next: S) => void];
+export declare function useState<S = undefined>(): [S | undefined, (next: S) => void];
+export declare function both<T>(value: T, react: (value: T) => void): void;
+export declare function join<A, B>(one: A, two: B): A & B;
+export declare function count<T>(value: T): Cart;
+=== src/take.ts
+import type { Cart } from "./cart";
+import type { Job } from "./job";
+import type { Options } from "./options";
+import type { Deep, Shelf } from "./shelf";
+export declare function field<F extends Options>(options: F): F;
+export declare function put<C extends Cart>(cart: C): void;
+export declare function createStore<S extends Shelf>(shelf: S): S;
+export declare function deep<D extends Deep>(deep: D): D;
+export declare function plan<J extends Job>(job: J): J;
+export declare function list<C extends Cart>(carts: readonly C[]): C[];
+export declare function many<C extends Cart>(...carts: C[]): C[];
+export declare function pair<P extends [Cart, Cart]>(...carts: P): P;
+export declare function tuple<T extends readonly Cart[]>(carts: [...T]): T;
+export declare function lazy<C extends Cart>(make: () => C): C;
+export declare function usual<C extends Cart = Cart>(cart?: C): C;
+export declare function maybe<C extends Cart | string>(cart: C): C;
+export declare function named<R extends Record<string, Cart>>(carts: R): R;
+export declare function wide<C extends Cart>(cart: C): C;
+export declare function wide(cart: object): void;
+export declare function exact<const C extends Cart>(cart: C): C;
+export declare function later<T>(): <C extends T>(cart: C) => C;
+export declare class Store<C extends Cart> { constructor(cart: C); }
+=== src/results.ts
+import type { Cart, Page } from "./cart";
+import type { Named } from "./named";
+import type { Options } from "./options";
+import type { Shelf } from "./shelf";
+import type { Leaves, Tree } from "./trees";
+import { both, box, count, freeze, join, loose, same, useState } from "./hand";
+declare const cart: Cart;
+declare const leaves: Leaves;
+declare const isFull: boolean;
+const total = 1;
+export function a1(): Cart { return freeze({ total: 0 }); } // more:Cart/total
+export const a2: Cart = Object.freeze({ total: 0 }); // more:Cart/total
+export const a3: Cart = same({ total }); // more:Cart/total
+export const a4: Cart = same(freeze(Object.freeze({ total: 0 }))); // more:Cart/total
+export const a5: Cart = same({ total: 0 } as const); // more:Cart/total
+export const a6 = same({ total: 0 }) satisfies Cart; // more:Cart/total
+export const a7 = { total: 0 } satisfies Cart; // use:Cart/total
+export const a8: Cart = same(isFull ? { total: 0 } : cart); // use:Cart/total
+export const a9: Page = same({ total: "" }); // more:Page/total other:Cart/total
+export const b1: Cart[] = same([{ total: 0 }]); // more:Cart/total
+export const b2: [Cart, string] = same([{ total: 0 }, ""]); // more:Cart/total
+export const b3: Shelf = same({ cart: { total: 0 } }); // more:Cart/total more:Shelf/cart
+export const b4: Shelf[] = same([{ cart: { total: 0 } }]); // more:Cart/total more:Shelf/cart
+export const b5: Record<string, Cart> = same({ first: { total: 0 } }); // more:Cart/total
+export const b6: Map<string, Cart> = new Map([["", { total: 0 }]]); // more:Cart/total
+export const c1: Cart[] = [1].map(() => ({ total: 0 })); // more:Cart/total
+export const c2: Cart[] = [1].map(() => { return { total: 0 }; }); // more:Cart/total
+export const c3: Options[] = [1].map(() => ({ when: "" })); // more:Options/when
+export const c4: Options[] = [1].map(() => ({ when: "", unless: "" })); // open:Options/when
+export const d1: Promise<Cart> = Promise.resolve({ total: 0 }); // more:Cart/total
+export const d2: Promise<Cart[]> = Promise.all([{ total: 0 }]); // more:Cart/total
+export async function d3(): Promise<Cart> { return Promise.resolve({ total: 0 }); } // more:Cart/total
+export async function d4(): Promise<Cart> { return same({ total: 0 }); } // more:Cart/total
+export async function d5(): Promise<Cart> { return { total: 0 }; } // use:Cart/total
+export const d6: Promise<Cart> = Promise.resolve().then(() => ({ total: 0 })); // more:Cart/total
+export const e1: [Cart, (next: Cart) => void] = useState({ total: 0 }); // more:Cart/total
+export const e2 = useState<Cart>({ total: 0 }); // use:Cart/total
+export const e3 = (one: Cart = freeze({ total: 0 })) => one; // more:Cart/total
+export const e4 = (one: number): Cart => { switch (one) { case 1: return same({ total: 0 }); default: return cart; } }; // more:Cart/total
+export const f1: Cart = same({ ...cart, total: 0 }); // open:Cart/total
+export const f2: Cart = Object.assign({}, { total: 0 }); // more:Cart/total
+export const f3: Cart = Object.assign({}, cart, { total: 0 }); // open:Cart/total
+export const f4: Partial<Cart> = loose({ total: 0 }); // more:Cart/total
+export const f5: Partial<Cart> = loose({ total: 0, note: "" }); // open:Cart/total
+export const f6: Cart | string = same({ total: 0 }); // more:Cart/total
+export const f7: Cart | object = same({ total: 0 }); // open:Cart/total
+export const g1: { value: Cart } = box({ total: 0 }); // open:Cart/total
+export const g2 = both({ total: 0 }, (one: Cart) => one); // open:Cart/total
+export const g3 = (one: number) => { switch (one) { case 1: return both({ total: 0 }, (one: Cart) => one); } }; // open:Cart/total
+export const h1: Cart = same({ "total": 0 }); // more:Cart/total
+export const h2: Cart = same({ ["total"]: 0 }); // more:Cart/total
+export const h3: Cart & Options = join({ total: 0 }, { when: "" }); // more:Cart/total open:Options/when
+export const h4: Cart = structuredClone({ total: 0 }); // more:Cart/total
+export const h5 = ((one: Cart) => one)(same({ total: 0 })); // more:Cart/total
+export const h6 = ({ cart = same({ total: 0 }) }: Partial<Shelf>) => cart; // more:Cart/total use:Shelf/cart
+export class H7 { one: Cart = same({ total: 0 }); } // more:Cart/total
+export const h9: Record<string, Cart> = Object.fromEntries([1].map((one) => [one, { total: 0 }])); // more:Cart/total
+export const h10: Record<string, Cart> = same({ [cart.total]: { total: 0 } }); // more:Cart/total
+export const h11: Record<string, Shelf> = Object.fromEntries([1].map((one) => [one, { cart: { total: 0 } }])); // more:Cart/total more:Shelf/cart
+export const h13: { readonly shelf: Shelf } = { get shelf() { return { cart: { total: 0 } }; } }; // more:Cart/total more:Shelf/cart
+export const h8: Partial<Shelf> = { get cart() { return { total: 0 }; } }; // more:Cart/total use:Shelf/cart
+export const h12: Tree = same([leaves, { total: 0 }]); // more:Cart/total
+export const i1: Named[] = [1].map(() => ({ name: "", length: 1 })); // more:Named/name more:Named/length
+export const i2: Named[] = same([{ name: "", length: 1 }]); // more:Named/name more:Named/length
+export const i3: { values: Cart }[] = same([{ values: { total: 0 } }]); // more:Cart/total
+export const j1 = same({ total: 0 }); // other:Cart/total
+export const j2 = same({ total: 0 }).total; // other:Cart/total
+export const j3: Cart = count({ total: 0 }); // other:Cart/total
+export const j4: number = same({ total: 0 }).total; // other:Cart/total
+=== src/bounds.ts
+import type { Cart } from "./cart";
+import { createStore, deep, exact, field, later, lazy, list, many, maybe, named, pair, plan, put, Store, tuple, usual, wide } from "./take";
+import { same } from "./hand";
+declare const cart: Cart;
+declare const isFull: boolean;
+const total = 1;
+const made = field({ when: "ready" }); // more:Options/when
+export const a1 = field({ when: "", unless: "" }); // open:Options/when
+export const a2 = field({ when: "", extra: 1 }); // more:Options/when
+export const a3 = field({ when: "ready" }).when; // more:Options/when
+export const a4 = put({ total: 0 }); // more:Cart/total
+export const a5 = put({ total }); // more:Cart/total
+export const a6 = put({ get total() { return 0; } }); // more:Cart/total
+export const a7 = put(same({ total: 0 })); // more:Cart/total
+export const a8 = put({ ...cart, total: 0 }); // open:Cart/total
+export const a9 = plan({ run() {} }); // more:Job/run
+export const b1 = plan({ run: () => {} }); // more:Job/run
+export const b2 = createStore({ cart: { total: 0 } }); // more:Cart/total more:Shelf/cart
+export const b3 = deep({ shelves: [{ cart: { total: 0 } }], make: () => cart }); // more:Cart/total more:Shelf/cart
+export const b4 = deep({ shelves: [], make: () => ({ total: 0 }) }); // more:Cart/total
+export const b5 = deep({ shelves: [], make() { return { total: 0 }; } }); // more:Cart/total
+export const c1 = list([{ total: 0 }]); // more:Cart/total
+export const c2 = many({ total: 0 }, { total: 1 }); // more:Cart/total
+export const c3 = pair({ total: 0 }, cart); // more:Cart/total
+export const c4 = tuple([{ total: 0 }]); // more:Cart/total
+export const c5 = lazy(() => ({ total: 0 })); // more:Cart/total
+export const c6 = usual({ total: 0 }); // more:Cart/total
+export const c7 = maybe({ total: 0 }); // more:Cart/total
+export const c8 = named({ first: { total: 0 } }); // more:Cart/total
+export const c9 = new Store({ total: 0 }); // more:Cart/total
+export const d1 = exact({ total: 0 }); // more:Cart/total
+export const d2 = later<Cart>()({ total: 0 }); // more:Cart/total
+export const d3 = wide({ total: 0 }); // open:Cart/total
+=== src/tags.d.ts
+declare namespace JSX {
+  interface Element { readonly element: true; }
+  interface ElementAttributesProperty { props: {}; }
+  interface ElementChildrenAttribute { children: {}; }
+  interface IntrinsicElements { div: { id?: string }; }
+}
+=== src/line.tsx
+import type { Cart } from "./cart";
+import type { Row } from "./row";
+export declare function Line<P extends Row>(props: P): JSX.Element;
+export declare function Long<P extends Row>(props: P & { more?: number }): JSX.Element;
+export declare function Any<P>(props: P): JSX.Element;
+export declare function Items<C extends Cart>(props: { items: C[] }): JSX.Element;
+export declare class Old<P extends Row> { constructor(props: P); props: P; }
+=== src/rows.tsx
+import type { Row } from "./row";
+import { Any, Items, Line, Long, Old } from "./line";
+declare const row: Row;
+export const first = <Line size="s" />; // more:Row/size
+export const second = <Line {...row} size="s" />; // open:Row/size
+export const third = <Old size="s" gap={1} />; // more:Row/size
+export const fourth = <Items items={[{ total: 0 }]} />; // more:Cart/total
+export const fifth = <Line {...{ size: "s" }} />; // more:Row/size
+export const sixth = <Long size="s" />; // more:Row/size
+export const last = <Any size="s" />; // other:Row/size
+=== src/old.js
+/** @import { Cart } from "./cart" */
+/** @import { Options } from "./options" */
+/** @template T @param {T} value @returns {T} */
+const same = (value) => value;
+/** @template {Options} F @param {F} options @returns {F} */
+const field = (options) => options;
+/** @returns {Cart} */ export function first() { return same({ total: 0 }); } // more:Cart/total
+/** @returns {Cart} */ export function second() { return Object.freeze({ total: 0 }); } // more:Cart/total
+/** @type {Cart[]} */ export const third = [1].map(() => ({ total: 0 })); // more:Cart/total
+export const fourth = field({ when: "" }); // more:Options/when
+export const fifth = field({ when: "", unless: "" }); // open:Options/when
+export const sixth = /** @type {Cart} */ (same({ total: 0 })); // more:Cart/total
+/** @satisfies {Cart} */ export const seventh = same({ total: 0 }); // more:Cart/total
+/** @type {Promise<Cart>} */ export const last = Promise.resolve({ total: 0 }); // more:Cart/total

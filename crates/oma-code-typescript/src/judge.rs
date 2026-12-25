@@ -14,13 +14,14 @@ use oma_code_core::{ProjectPath, Refusal, Why};
 use crate::disk::is_declaration;
 use crate::doubt::{Doubts, is_element, is_of_element, unknown};
 use crate::graph::is_script;
+use crate::inferred::is_beside;
 use crate::names::{Names, Reach};
 use crate::own::is_output;
 use crate::pinned::{Kind, Part, symbols, types};
 use crate::program::{Checker, File, Handle, NoAnswer, Reply, Symbol, Type};
-use crate::property::Bound;
+use crate::property::{Bound, Proposed, UNSAID};
 use crate::references::Around;
-use crate::role::{Role, import_path, import_type, is_pattern, key};
+use crate::role::{Role, bare_key, import_path, import_type, is_pattern};
 use crate::statements::ALL;
 use crate::subject::Subject;
 use crate::tree::Node;
@@ -53,6 +54,8 @@ pub enum Verdict {
     Undeclared(Vec<Handle>),
     /// What is loaded does not say it.
     Open(Why, &'static str),
+    /// Nobody can say it, and nothing that is missing would help.
+    Undecided(&'static str),
     /// The compiler fails at this place, and says why.
     Failed(String),
 }
@@ -524,6 +527,12 @@ impl<'q> Judge<'q> {
         if verdict != Verdict::Other {
             return Ok(verdict);
         }
+        if let Role::Key(object) | Role::Attribute(object) = role {
+            let verdict = self.inferred(file, name, object, of.as_ref(), way)?;
+            if verdict != Verdict::Other {
+                return Ok(verdict);
+            }
+        }
         let entry = Handle::new(file, name.parent());
         let mut undeclared = Vec::new();
         if !matches!(role, Role::Attribute(of) if is_of_element(of))
@@ -559,6 +568,57 @@ impl<'q> Judge<'q> {
         Ok(why.map_or(Verdict::undeclared(undeclared), |why| {
             Verdict::Open(why, message)
         }))
+    }
+
+    /// `freeze({ total: 1 })`: the compiler can have made the type from the object itself. Then only what the object has to
+    /// fit says what the key means.
+    fn inferred(
+        &self,
+        file: &File,
+        name: Node,
+        object: Node,
+        of: Option<&Type>,
+        way: &mut Vec<Handle>,
+    ) -> Reply<Verdict> {
+        let mut above = std::iter::once(name).chain(name.above());
+        let entry = above.find(|outer| outer.parent() == object);
+        let entry = entry.unwrap_or(name.missing());
+        let is_own = |declared: &Handle| is_beside(file, entry, declared);
+        let found = self.checker.declared_in(of.cloned(), &name.text())?;
+        let is_made = found.iter().flat_map(|one| &one.declarations).all(is_own);
+        if !is_made {
+            return Ok(Verdict::Other);
+        }
+        let fits = self.checker.fits(file, entry, of)?;
+        let ours: Vec<_> = fits
+            .iter()
+            .filter(|fit| self.is_it(&fit.property))
+            .collect();
+        if ours.iter().any(|fit| fit.is_certain) {
+            return Ok(Verdict::Use);
+        }
+        if !ours.is_empty() {
+            return Ok(LOOSE);
+        }
+        if found.is_empty() {
+            return Ok(Verdict::Other);
+        }
+        match self.checker.proposed(file, name)? {
+            Proposed::By(proposed) if self.is_it(&proposed) => Ok(LOOSE),
+            Proposed::By(mut proposed) => {
+                // `make(() => is_full ? { total: 1 } : { total: 2 })`: the type is made from the first object, and only
+                // there the compiler says what was expected of both.
+                proposed.declarations.retain(is_own);
+                Ok(
+                    match self.by_key(&Handle::new(file, entry), &proposed, false, way)? {
+                        Verdict::Undeclared(_) => Verdict::Other,
+                        verdict => verdict,
+                    },
+                )
+            }
+            Proposed::Unknown if fits.is_empty() => Ok(Verdict::Undecided(UNSAID)),
+            Proposed::Unknown | Proposed::No => Ok(Verdict::Other),
+        }
     }
 
     /// Is this name one that nobody declares in a type? `[name: string]: Cart` and `unknown` take every name, and
@@ -600,18 +660,17 @@ impl<'q> Judge<'q> {
             if self.is_value_of(&file, entry)? {
                 return Ok(Verdict::Use);
             }
-            let name = key(entry);
-            let name = match name.kind() {
-                Kind::COMPUTED_PROPERTY_NAME => name.child(Part::Expression),
-                _ => name,
-            };
+            let name = bare_key(entry);
             let mut verdict = self.key(&file, name, Role::of(name), way)?;
             if let Verdict::Undeclared(names) = verdict {
                 undeclared.extend(names);
                 verdict = Verdict::Other;
             }
-            if verdict == Verdict::Other && inside {
-                verdict = self.by_constraint(&file, entry, &name.text())?;
+            if inside && matches!(verdict, Verdict::Other | Verdict::Undecided(_)) {
+                let bound = self.by_constraint(&file, entry, &name.text())?;
+                if bound != Verdict::Other {
+                    verdict = bound;
+                }
             }
             if verdict != Verdict::Other {
                 return Ok(verdict);
@@ -748,6 +807,10 @@ impl<'q> Judge<'q> {
 }
 
 const SHARED: Verdict = Verdict::Open(Why::Undecided, "only one of several possible types has it");
+
+const LOOSE: Verdict = Verdict::Undecided(
+    "the type is made from this object, and the compiler can take it with another key, too",
+);
 
 const UNKNOWN: Verdict = Verdict::Open(Why::Missing, "nothing that is loaded declares this name");
 

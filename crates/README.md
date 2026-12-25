@@ -220,6 +220,17 @@ something else than in the project that uses the package, for example when both 
 - When they get the source itself, because `package.json` names that or the `paths` of the project lead there, it is a
   part of the project that uses it, and the config of that project counts. The compiler does the same.
 
+## What a key means in TypeScript
+
+In `const cart: Cart = freeze({ total: 1 })` the compiler makes a type from the object itself, so for it the key is the
+only declaration of `total`. An answer goes by what the calls around the object take, like `C extends Cart`, and by what
+is expected of their result. The key is a use when the compiler refuses the object as soon as nothing but the property
+gets another name. The key is open when the compiler can take the object all the same:
+
+- the property can be missing, and the object has others of the same type
+- something like `...cart` stands in the object, too
+- the function has several forms, or it takes other types beside this one, as in `Cart | object`
+
 ## Which module an import means in Python
 
 In a repository with several packages `tests.utils` or `config` can be several files. `ty` takes the same one for

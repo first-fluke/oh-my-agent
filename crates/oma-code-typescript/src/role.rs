@@ -91,6 +91,15 @@ pub fn key(entry: Node) -> Node {
     }
 }
 
+/// The same without brackets around it: `"total"` in `{ ["total"]: 1 }`.
+pub fn bare_key(entry: Node) -> Node {
+    let name = key(entry);
+    match name.kind() {
+        Kind::COMPUTED_PROPERTY_NAME => name.child(Part::Expression),
+        _ => name,
+    }
+}
+
 /// The type `Cart` when this is the text in `Cart["total"]`, or one of those in `Cart["total" | "price"]`.
 fn indexed(literal: Node) -> Option<Node> {
     let inside = [Kind::UNION_TYPE, Kind::PARENTHESIZED_TYPE];
