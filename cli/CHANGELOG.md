@@ -1,5 +1,27 @@
 # Changelog
 
+## [28.6.0](https://github.com/first-fluke/oh-my-agent/compare/cli-v28.5.0...cli-v28.6.0) (2026-12-25)
+
+
+### Features
+
+* **goal:** oma goal cycle says whether a review round is left ([8bef58a](https://github.com/first-fluke/oh-my-agent/commit/8bef58a56c356b0cde257b0fbddc4185bc3294f8))
+* **hooks:** a reviewing role can no longer edit the project ([b11d527](https://github.com/first-fluke/oh-my-agent/commit/b11d527b226440fe053fb115880e6dd412adff5d))
+* **image:** say what each image service can do in oma image doctor ([c6f585d](https://github.com/first-fluke/oh-my-agent/commit/c6f585df491853c86a043b0b4bc9b7fb2a97277a))
+* **skills:** let the check of an evaluation task read the answer ([cc0b019](https://github.com/first-fluke/oh-my-agent/commit/cc0b01942ccfe7e4e08d4eba7971cd2c04e36400))
+* **slide:** the text of an exported PPTX can be edited ([99c7423](https://github.com/first-fluke/oh-my-agent/commit/99c74235ed7d56889efb9d7230612aeb833af4ce))
+
+
+### Bug Fixes
+
+* **doctor:** report the skills that the plugin and oma install both bring ([1cfd292](https://github.com/first-fluke/oh-my-agent/commit/1cfd2927767753aa5e5ce5992c7261921f9828e4))
+* **plugin:** put back the workflow commands and the engineer role that a release removed ([119253c](https://github.com/first-fluke/oh-my-agent/commit/119253ca470bf50f49a886fad582c2b52d92d638))
+* repair the small faults that turned up beside other findings ([395d68c](https://github.com/first-fluke/oh-my-agent/commit/395d68c19acb10953034a28dab7f78b65830302d))
+* **skills:** let a skill be as short as it can be ([75523ce](https://github.com/first-fluke/oh-my-agent/commit/75523cec03e467f7918c90cf98f496c76d06b99a))
+* **skills:** outside skills run at the version that was read, not at the newest one ([e1549d7](https://github.com/first-fluke/oh-my-agent/commit/e1549d76d4c3847c2f5b62532079030fc03545d5))
+* **workflows:** a run has one session number ([14b1dde](https://github.com/first-fluke/oh-my-agent/commit/14b1dde86ab6ff79962bd5215ac3586a3052037a))
+* **workflows:** an agent reads its workflow or skill again after a context compaction ([360c796](https://github.com/first-fluke/oh-my-agent/commit/360c796d7473d4ae34f4826e3a2824ddef94a123))
+
 ## [28.5.0](https://github.com/first-fluke/oh-my-agent/compare/cli-v28.4.0...cli-v28.5.0) (2026-12-25)
 
 
