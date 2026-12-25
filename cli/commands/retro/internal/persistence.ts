@@ -6,9 +6,19 @@ import {
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
+import {
+  AGENTS_STATE_DIR,
+  agentsPathFromRoot,
+} from "../../../constants/paths.js";
 import type { RetroSnapshot } from "./analysis.js";
 
+/** New snapshots go where OMA keeps its other records. */
 function getRetroDir(cwd: string): string {
+  return agentsPathFromRoot(cwd, `${AGENTS_STATE_DIR}/retrospectives`);
+}
+
+/** The folder of older versions. OMA only reads it. */
+function getLegacyRetroDir(cwd: string): string {
   return join(cwd, ".serena", "retrospectives");
 }
 
@@ -27,8 +37,8 @@ export function saveSnapshot(cwd: string, snapshot: RetroSnapshot): string {
   return filepath;
 }
 
-export function loadPreviousSnapshot(cwd: string): RetroSnapshot | null {
-  const dir = getRetroDir(cwd);
+/** The newest snapshot in `dir`, or null when there is none. */
+function newestSnapshot(dir: string): RetroSnapshot | null {
   if (!existsSync(dir)) return null;
 
   try {
@@ -46,4 +56,10 @@ export function loadPreviousSnapshot(cwd: string): RetroSnapshot | null {
   } catch {
     return null;
   }
+}
+
+export function loadPreviousSnapshot(cwd: string): RetroSnapshot | null {
+  return (
+    newestSnapshot(getRetroDir(cwd)) ?? newestSnapshot(getLegacyRetroDir(cwd))
+  );
 }
