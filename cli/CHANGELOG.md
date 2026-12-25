@@ -1,5 +1,12 @@
 # Changelog
 
+## [29.0.3](https://github.com/first-fluke/oh-my-agent/compare/cli-v29.0.2...cli-v29.0.3) (2026-12-25)
+
+
+### Bug Fixes
+
+* **cli:** fix 24h review CLI, Windows shim, and release tag issues ([#1532](https://github.com/first-fluke/oh-my-agent/issues/1532)) ([47df82b](https://github.com/first-fluke/oh-my-agent/commit/47df82bf799ea20c0261e774225c792b6ebf6458))
+
 ## [29.0.2](https://github.com/first-fluke/oh-my-agent/compare/cli-v29.0.1...cli-v29.0.2) (2026-12-25)
 
 

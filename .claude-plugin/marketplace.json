@@ -7,7 +7,7 @@
   },
   "metadata": {
     "description": "Portable multi-agent harness for .agents-based skills and workflows",
-    "version": "29.0.2"
+    "version": "29.0.3"
   },
   "plugins": [
     {
