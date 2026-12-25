@@ -443,6 +443,76 @@ describe("persistent stop event lifecycle", () => {
     });
   });
 
+  describe("when the session has ended", () => {
+    const say = (prompt: string) =>
+      runPromptHook({ kind: "prompt", prompt, cwd: projectDir }, context());
+    const stop = () => run({ kind: "stop", cwd: projectDir }, context());
+    const endings = () =>
+      readEvents(projectDir, omaSid)
+        .filter((event) => event.kind === "session.ended")
+        .map((event) => event.payload);
+
+    it.each([
+      ["workflow done", "completed", "workflow_done"],
+      ["워크플로우 완료", "completed", "workflow_done"],
+      ["workflow done, thanks", "completed", "workflow_done"],
+      ["stop", "failed", "stopped_by_user"],
+      ["cancel", "failed", "stopped_by_user"],
+      ["그만", "failed", "stopped_by_user"],
+      ["stop and commit", "failed", "stopped_by_user"],
+    ])(
+      "closes the record when the user ends the workflow with %j",
+      async (prompt, status, reason) => {
+        const stateFile = mode();
+        await say(prompt);
+        expect(existsSync(stateFile)).toBe(false);
+        expect(endings()).toEqual([{ workflow: "ultrawork", status, reason }]);
+        expect(readIndex(projectDir).active).toEqual({ other: "oma-other" });
+        expect(
+          existsSync(
+            join(
+              projectDir,
+              ".agents",
+              "state",
+              "memories",
+              `session-summary-ultrawork-${omaSid}.md`,
+            ),
+          ),
+        ).toBe(true);
+      },
+    );
+
+    it("leaves the record open for a message that ends nothing", async () => {
+      const stateFile = mode();
+      for (const prompt of ["is the workflow done?", "잠깐만"]) {
+        await say(prompt);
+        expect(existsSync(stateFile), prompt).toBe(true);
+        expect(endings(), prompt).toEqual([]);
+      }
+    });
+
+    it("lets the agent go that ended the session itself", async () => {
+      const stateFile = mode({ goal: undefined });
+      await emitEvent(projectDir, omaSid, {
+        kind: "session.ended",
+        payload: { status: "completed" },
+      });
+      expect(await stop()).toBeNull();
+      expect(existsSync(stateFile)).toBe(false);
+      expect(endings()).toEqual([{ status: "completed" }]);
+    });
+
+    it("records no second end", async () => {
+      mode();
+      await emitEvent(projectDir, omaSid, {
+        kind: "session.ended",
+        payload: { status: "failed" },
+      });
+      await say("workflow done");
+      expect(endings()).toEqual([{ status: "failed" }]);
+    });
+  });
+
   describe("when the run has not recorded its decisions", () => {
     const stop = () => run({ kind: "stop", cwd: projectDir }, context());
     const recorded = (kind: string) =>

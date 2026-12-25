@@ -28,7 +28,7 @@ import type {
   ModeState,
 } from "./types.ts";
 import { callsWorkflow } from "./workflow-call.ts";
-import { stopWish } from "./workflow-stop.ts";
+import { callsWorkflowDone, stopWish } from "./workflow-stop.ts";
 
 // ── Unicode normalization ─────────────────────────────────────
 
@@ -642,6 +642,97 @@ export function deactivateAllPersistentModes(
   }
 }
 
+/** Whether the L1 record of a session says that it has ended. */
+export async function hasSessionEnded(
+  projectDir: string,
+  sid: string,
+): Promise<boolean> {
+  try {
+    const { readEvents } = await import("./state-core.ts");
+    return readEvents(projectDir, sid).some(
+      (event) => event.kind === "session.ended",
+    );
+  } catch {
+    return false;
+  }
+}
+
+/** Close the L1 record of a session, once, and write its summary. */
+export async function recordSessionEnd(
+  projectDir: string,
+  sid: string,
+  payload: {
+    workflow: string;
+    status: "completed" | "failed";
+    reason: string;
+    summary?: string;
+  },
+): Promise<void> {
+  if (await hasSessionEnded(projectDir, sid)) return;
+  try {
+    const { emitEvent } = await import("./state-emit.ts");
+    await emitEvent(projectDir, sid, { kind: "session.ended", payload });
+  } catch (error) {
+    process.stderr.write(
+      `[oma] Could not record the end of ${sid}: ${error instanceof Error ? error.message : String(error)}\n`,
+    );
+    return;
+  }
+  // Summary export is optional and follows successful terminal persistence.
+  try {
+    const { exportSessionSummary } = await import("./session-summary.ts");
+    await exportSessionSummary({ projectDir, sid });
+  } catch {
+    // Optional export failure must not undo the terminal event or stop.
+  }
+}
+
+/** The L1 sessions that the state files of this chat name, with their workflow. */
+function openSessions(
+  projectDir: string,
+  sessionId: string,
+): Map<string, string> {
+  const sessions = new Map<string, string>();
+  const stateDir = join(projectDir, ".agents", "state");
+  if (!existsSync(stateDir)) return sessions;
+  try {
+    for (const file of readdirSync(stateDir)) {
+      if (!file.endsWith(`-state-${sessionId}.json`)) continue;
+      try {
+        const { omaSid, workflow } = JSON.parse(
+          readFileSync(join(stateDir, file), "utf-8"),
+        ) as ModeState;
+        if (omaSid) sessions.set(omaSid, workflow);
+      } catch {
+        // a corrupt state file names no session
+      }
+    }
+  } catch {
+    // best-effort, as the removal of the files is
+  }
+  return sessions;
+}
+
+/**
+ * The user ends the workflows of this chat: remove them and close their records.
+ * `done` says that the user calls them finished; a stopped run is not completed.
+ */
+async function endPersistentModes(
+  projectDir: string,
+  sessionId: string,
+  done: boolean,
+): Promise<void> {
+  const sessions = openSessions(projectDir, sessionId);
+  deactivateAllPersistentModes(projectDir, sessionId);
+  for (const [sid, workflow] of sessions) {
+    await recordSessionEnd(projectDir, sid, {
+      workflow,
+      status: done ? "completed" : "failed",
+      reason: done ? "workflow_done" : "stopped_by_user",
+    });
+  }
+}
+
 /** Injected context that starts a workflow the user named. */
 export function buildWorkflowContext(workflow: string): string {
   return [
@@ -739,7 +830,8 @@ export async function run(
   if (prompt.trimStart().startsWith("[OMA PERSISTENT MODE:")) return null;
 
   const wish = stopWish(prompt);
-  if (wish?.kind === "end") deactivateAllPersistentModes(projectDir, sessionId);
+  if (wish?.kind === "end")
+    await endPersistentModes(projectDir, sessionId, callsWorkflowDone(prompt));
   noteUserMessage(projectDir, sessionId, wish?.kind === "wait");
 
   if (startsWithSlashCommand(prompt)) {

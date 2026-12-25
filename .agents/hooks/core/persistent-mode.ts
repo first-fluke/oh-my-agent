@@ -24,7 +24,9 @@ import {
 import { UNKNOWN_SESSION_ID } from "./constants.ts";
 import {
   deactivateAllPersistentModes,
+  hasSessionEnded,
   normalizeForMatching,
+  recordSessionEnd,
   stripSystemEchoes,
 } from "./keyword-detector.ts";
 import { hasOpenSubagents } from "./open-subagents.ts";
@@ -454,43 +456,36 @@ async function finishPersistentSessions(
       )
     )
       continue;
-    try {
-      const { readEvents } = await import("./state-core.ts");
-      const { emitEvent } = await import("./state-emit.ts");
-      const previousStopFailure =
-        ending.reason === "workflow_done"
-          ? undefined
-          : readEvents(projectDir, sid).findLast(
-              (event) =>
-                event.kind === "gate.failed" &&
-                ["budget_exhausted", "reinforcement_exhausted"].includes(
-                  String(event.payload?.reason ?? ""),
-                ),
-            );
-      await emitEvent(projectDir, sid, {
-        kind: "session.ended",
-        payload: {
-          workflow: ending.state.workflow,
-          status: previousStopFailure ? "failed" : ending.status,
-          reason: previousStopFailure
-            ? String(previousStopFailure.payload?.reason)
-            : ending.reason,
-          ...(ending.summary ? { summary: ending.summary } : {}),
-        },
-      });
-    } catch (error) {
-      process.stderr.write(
-        `[oma] Could not record the end of ${sid}: ${error instanceof Error ? error.message : String(error)}\n`,
-      );
-      continue;
-    }
-    // Summary export is optional and follows successful terminal persistence.
-    try {
-      const { exportSessionSummary } = await import("./session-summary.ts");
-      await exportSessionSummary({ projectDir, sid });
-    } catch {
-      // Optional export failure must not undo the terminal event or stop.
-    }
+    const previousStopFailure =
+      ending.reason === "workflow_done"
+        ? undefined
+        : await stopFailure(projectDir, sid);
+    await recordSessionEnd(projectDir, sid, {
+      workflow: ending.state.workflow,
+      status: previousStopFailure ? "failed" : ending.status,
+      reason: previousStopFailure ?? ending.reason,
+      ...(ending.summary ? { summary: ending.summary } : {}),
+    });
+  }
+}
+
+/** Why an earlier Stop gave a workflow of the session up, when one did. */
+async function stopFailure(
+  projectDir: string,
+  sid: string,
+): Promise<string | undefined> {
+  try {
+    const { readEvents } = await import("./state-core.ts");
+    const reason = readEvents(projectDir, sid).findLast(
+      (event) =>
+        event.kind === "gate.failed" &&
+        ["budget_exhausted", "reinforcement_exhausted"].includes(
+          String(event.payload?.reason ?? ""),
+        ),
+    )?.payload?.reason;
+    return reason === undefined ? undefined : String(reason);
+  } catch {
+    return undefined;
   }
 }
 
@@ -675,10 +670,11 @@ function incrementReinforcement(
  * up its reinforcements.
  *
  * Deactivation (H4): a genuine user "workflow done" arrives through the PROMPT
- * hook (keyword-detector's run() → deactivateAllPersistentModes), which deletes
- * the state file BEFORE Stop fires. Assistant/response/transcript text must
- * NEVER deactivate — narration like "the workflow completed successfully" and
- * the hook's own echoed block reason both contain the phrases. The sole vendor
+ * hook (keyword-detector's run() → endPersistentModes), which deletes the state
+ * file and records the end of the session BEFORE Stop fires.
+ * Assistant/response/transcript text must NEVER deactivate — narration like
+ * "the workflow completed successfully" and the hook's own echoed block reason
+ * both contain the phrases. The sole vendor
  * with no prompt-submit event is commandcode (commandcode.json registers only
  * SessionStart/PostToolUse/Stop), so it alone keeps a guarded fallback: the
  * response text must be a STANDALONE phrase after system echoes are stripped
@@ -749,6 +745,13 @@ export async function run(
   for (const workflow of persistentWorkflows) {
     const state = readModeState(projectDir, workflow, sessionId);
     if (!state) continue;
+
+    // The agent ended the session itself (`oma state emit session.ended`), so
+    // nothing is left to hold it to.
+    if (state.omaSid && (await hasSessionEnded(projectDir, state.omaSid))) {
+      deactivate(projectDir, workflow, sessionId);
+      continue;
+    }
 
     // (1) Wall-clock budget: exhausted → failed terminal stop. A machine
     // verdict, not model discretion — the stop is allowed and the exhaustion
