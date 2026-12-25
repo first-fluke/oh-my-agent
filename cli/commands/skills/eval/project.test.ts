@@ -99,6 +99,21 @@ describe("evaluation tasks with a project", () => {
     ).rejects.toThrow("could not run");
   });
 
+  it("gives the check no variable outside its list", async () => {
+    process.env.OMA_TEST_SECRET = "from the session";
+    try {
+      const seen = await checkProject(
+        project,
+        run,
+        'echo "secret=[$OMA_TEST_SECRET]"',
+        "Done.",
+      );
+      expect(seen.output).toBe("secret=[]");
+    } finally {
+      delete process.env.OMA_TEST_SECRET;
+    }
+  });
+
   it("gives the check the answer of the agent, also without hidden files", async () => {
     rmSync(join(project, "hidden"), { recursive: true });
     await prepareProject(project, run);
