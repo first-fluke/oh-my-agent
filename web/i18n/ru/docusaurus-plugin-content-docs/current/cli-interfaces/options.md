@@ -310,7 +310,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [options]
 
 Эти значения по умолчанию можно переопределить в `.agents/skills/oma-orchestration/config/cli-config.yaml`.
 
-Codex сохраняет свою песочницу workspace-write. oma включает доступ к сети и добавляет корень проекта, домашний каталог состояния OMA (`~/.oma`) и существующие кэши менеджеров пакетов как каталоги, доступные для записи. `oma update` заменяет `cli-config.yaml`, поэтому для постоянного режима задайте `OMA_CODEX_SANDBOX`: `read-only`, `workspace-write` (по умолчанию) или `danger-full-access` (без песочницы и без подтверждений).
+Codex сохраняет свою песочницу workspace-write. oma включает доступ к сети и добавляет корень проекта, домашний каталог состояния OMA (`~/.oma`) и существующие кэши менеджеров пакетов как каталоги, доступные для записи. Codex оставляет `.agents/` доступным только для чтения, поэтому oma открывает в нём лишь `.agents/results` и `.agents/state`, куда агент записывает отчёт и заметки. `oma update` заменяет `cli-config.yaml`, поэтому для постоянного режима задайте `OMA_CODEX_SANDBOX`: `read-only`, `workspace-write` (по умолчанию) или `danger-full-access` (без песочницы и без подтверждений).
 
 ### agent status
 

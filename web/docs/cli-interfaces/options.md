@@ -326,7 +326,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [options]
 
 These defaults can be overridden in `.agents/skills/oma-orchestration/config/cli-config.yaml`.
 
-Codex keeps its workspace-write sandbox. oma enables network access and adds the project root, the OMA state home (`~/.oma`), and existing package-manager caches as writable directories. `oma update` replaces `cli-config.yaml`, so set a lasting mode with `OMA_CODEX_SANDBOX`: `read-only`, `workspace-write` (default), or `danger-full-access` (no sandbox and no approvals).
+Codex keeps its workspace-write sandbox. oma enables network access and adds the project root, the OMA state home (`~/.oma`), and existing package-manager caches as writable directories. Codex keeps `.agents/` read-only, so oma opens only `.agents/results` and `.agents/state` in it, where an agent writes its report and notes. `oma update` replaces `cli-config.yaml`, so set a lasting mode with `OMA_CODEX_SANDBOX`: `read-only`, `workspace-write` (default), or `danger-full-access` (no sandbox and no approvals).
 
 ### agent status
 

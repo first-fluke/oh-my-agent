@@ -312,7 +312,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [options]
 
 이 기본값은 `.agents/skills/oma-orchestration/config/cli-config.yaml`에서 오버라이드할 수 있습니다.
 
-Codex는 workspace-write 샌드박스를 유지합니다. oma는 네트워크 접근을 활성화하고, 프로젝트 루트, OMA 상태 홈(`~/.oma`), 기존 패키지 매니저 캐시를 쓰기 가능한 디렉토리로 추가합니다. `oma update`는 `cli-config.yaml`을 교체하므로 오래 유지할 모드는 `OMA_CODEX_SANDBOX`로 설정하세요. 값은 `read-only`, `workspace-write`(기본값), `danger-full-access`(샌드박스도 승인도 없음) 중 하나입니다.
+Codex는 workspace-write 샌드박스를 유지합니다. oma는 네트워크 접근을 활성화하고, 프로젝트 루트, OMA 상태 홈(`~/.oma`), 기존 패키지 매니저 캐시를 쓰기 가능한 디렉토리로 추가합니다. Codex는 `.agents/`를 읽기 전용으로 유지하므로, oma는 그 안에서 에이전트가 보고서와 메모를 쓰는 `.agents/results`와 `.agents/state`만 엽니다. `oma update`는 `cli-config.yaml`을 교체하므로 오래 유지할 모드는 `OMA_CODEX_SANDBOX`로 설정하세요. 값은 `read-only`, `workspace-write`(기본값), `danger-full-access`(샌드박스도 승인도 없음) 중 하나입니다.
 
 ### agent status
 

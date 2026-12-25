@@ -1,6 +1,7 @@
-import { mkdirSync, readFileSync, statSync } from "node:fs";
+import { mkdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { homedir } from "node:os";
-import { isAbsolute, join, relative, resolve } from "node:path";
+import { isAbsolute, join, relative, resolve, sep } from "node:path";
+import { AGENTS_RESULTS_DIR, AGENTS_STATE_DIR } from "../../constants/paths.js";
 import { splitArgs } from "../../platform/agent-config.js";
 import { resolveProjectRoot } from "../../utils/fs-utils.js";
 import { profileStateHome } from "../../utils/oma-home.js";
@@ -50,6 +51,21 @@ const PACKAGE_CACHE_DIRS: readonly (readonly string[])[] = [
   [".pub-cache"],
 ];
 
+/**
+ * Codex keeps these folders read-only at the top of every writable root. What
+ * an agent has to write in one of them needs a root of its own.
+ * https://developers.openai.com/codex/agent-approvals-security
+ */
+const CODEX_PROTECTED_DIRS: readonly string[] = [
+  ".agents",
+  ".aws",
+  ".codex",
+  ".git",
+];
+
+/** What an agent writes in `.agents`: its report, and its notes and locks. */
+const AGENT_OUTPUT_DIRS = [AGENTS_RESULTS_DIR, AGENTS_STATE_DIR] as const;
+
 export interface CodexSandboxContext {
   /** Absolute workspace the Codex process runs in (its cwd). */
   workspace?: string;
@@ -65,9 +81,29 @@ function isDirectory(path: string): boolean {
   }
 }
 
-function isWithin(path: string, parent: string): boolean {
-  const rel = relative(parent, path);
-  return rel === "" || (!rel.startsWith("..") && !isAbsolute(rel));
+/** OMA makes its folders on first use, but Codex grants only what exists. */
+function ensureDirectory(path: string, mode?: number): void {
+  try {
+    mkdirSync(path, { recursive: true, mode });
+  } catch {
+    // Not writable: the grant is skipped like any other missing root.
+  }
+}
+
+/** The path without links, which is also how the system names a cwd. */
+function realPath(path: string): string {
+  try {
+    return realpathSync(path);
+  } catch {
+    return resolve(path);
+  }
+}
+
+/** Whether an agent that may write to `root` may also write to `path`. */
+function covers(root: string, path: string): boolean {
+  const rel = relative(root, path);
+  if (rel.startsWith("..") || isAbsolute(rel)) return false;
+  return !CODEX_PROTECTED_DIRS.includes(rel.split(sep)[0] ?? "");
 }
 
 /**
@@ -95,39 +131,43 @@ function externalGitDir(root: string): string | null {
 
 /**
  * Directories a sandboxed Codex agent needs beyond its cwd: the project root
- * when the workspace is a subdirectory (result claims and verification
- * receipts live in `<root>/.agents/state`), an external git directory, the
- * OMA state home (`oma state emit`, `oma agent verify`), and package caches.
+ * when the workspace is a subdirectory, the folders in `.agents` that an agent
+ * writes to, an external git directory, the OMA state home (`oma state emit`,
+ * `oma agent verify`), and package caches.
  */
 export function codexWritableRoots(
   context: CodexSandboxContext = {},
 ): string[] {
   const env = context.env ?? process.env;
   const home = context.home ?? homedir();
-  const workspace = context.workspace ? resolve(context.workspace) : undefined;
+  const workspace = context.workspace ? realPath(context.workspace) : undefined;
   const candidates: string[] = [];
-  if (workspace) {
-    const projectRoot = resolve(resolveProjectRoot(workspace));
+  if (context.workspace) {
+    const projectRoot = realPath(
+      resolveProjectRoot(resolve(context.workspace)),
+    );
     candidates.push(projectRoot);
+    for (const dir of AGENT_OUTPUT_DIRS) {
+      const outputDir = join(projectRoot, dir);
+      ensureDirectory(outputDir);
+      candidates.push(outputDir);
+    }
     const gitDir = externalGitDir(projectRoot);
     if (gitDir) candidates.push(gitDir);
   }
   const omaStateHome = profileStateHome(env, home);
-  // OMA creates its state home on first use. Create it now so the grant also
-  // covers the first `oma state emit` a sandboxed agent makes on a fresh machine.
-  try {
-    mkdirSync(omaStateHome, { recursive: true, mode: 0o700 });
-  } catch {
-    // Unwritable home: the grant is skipped like any other missing root.
-  }
+  ensureDirectory(omaStateHome, 0o700);
   candidates.push(omaStateHome);
   for (const parts of PACKAGE_CACHE_DIRS) candidates.push(join(home, ...parts));
 
   const roots: string[] = [];
-  for (const dir of candidates) {
-    if (workspace && isWithin(dir, workspace)) continue;
-    if (roots.some((root) => isWithin(dir, root))) continue;
-    if (isDirectory(dir)) roots.push(dir);
+  for (const candidate of candidates) {
+    if (!isDirectory(candidate)) continue;
+    // One root with a link in its path, and Codex refuses every command.
+    const dir = realPath(candidate);
+    if (workspace && covers(workspace, dir)) continue;
+    if (roots.some((root) => covers(root, dir))) continue;
+    roots.push(dir);
   }
   return roots;
 }

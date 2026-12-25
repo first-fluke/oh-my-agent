@@ -18,7 +18,8 @@ vendors:
     isolation_method: "flags"
 
   # Codex runs in its workspace-write sandbox. oma also enables network and
-  # grants the project root, the OMA state home (~/.oma), and existing
+  # grants the project root, its .agents/results and .agents/state (Codex keeps
+  # the rest of .agents read-only), the OMA state home (~/.oma), and existing
   # package-manager caches. This file is replaced by `oma update`; choose
   # another mode durably with OMA_CODEX_SANDBOX=read-only|workspace-write|
   # danger-full-access (danger-full-access = no sandbox, no approvals).

@@ -310,7 +310,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [options]
 
 Diese Standards können in `.agents/skills/oma-orchestration/config/cli-config.yaml` überschrieben werden.
 
-Codex behält seine Workspace-Write-Sandbox. oma aktiviert den Netzwerkzugriff und fügt den Projektstamm, das OMA-Statusverzeichnis (`~/.oma`) sowie vorhandene Paketmanager-Caches als beschreibbare Verzeichnisse hinzu. `oma update` ersetzt `cli-config.yaml`; lege daher einen dauerhaften Modus mit `OMA_CODEX_SANDBOX` fest: `read-only`, `workspace-write` (Standard) oder `danger-full-access` (keine Sandbox und keine Genehmigungen).
+Codex behält seine Workspace-Write-Sandbox. oma aktiviert den Netzwerkzugriff und fügt den Projektstamm, das OMA-Statusverzeichnis (`~/.oma`) sowie vorhandene Paketmanager-Caches als beschreibbare Verzeichnisse hinzu. Codex hält `.agents/` schreibgeschützt; oma öffnet darin nur `.agents/results` und `.agents/state`, wohin ein Agent seinen Bericht und seine Notizen schreibt. `oma update` ersetzt `cli-config.yaml`; lege daher einen dauerhaften Modus mit `OMA_CODEX_SANDBOX` fest: `read-only`, `workspace-write` (Standard) oder `danger-full-access` (keine Sandbox und keine Genehmigungen).
 
 ### agent status
 

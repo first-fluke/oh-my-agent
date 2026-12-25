@@ -311,7 +311,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [options]
 
 这些默认值可以在 `.agents/skills/oma-orchestration/config/cli-config.yaml` 中覆盖。
 
-Codex 保持其 workspace-write 沙箱。oma 会启用网络访问，并把项目根目录、OMA 状态主目录（`~/.oma`）和已有的包管理器缓存添加为可写目录。`oma update` 会替换 `cli-config.yaml`，因此请用 `OMA_CODEX_SANDBOX` 设置持久的模式：`read-only`、`workspace-write`（默认）或 `danger-full-access`（无沙箱、无审批）。
+Codex 保持其 workspace-write 沙箱。oma 会启用网络访问，并把项目根目录、OMA 状态主目录（`~/.oma`）和已有的包管理器缓存添加为可写目录。Codex 让 `.agents/` 保持只读，因此 oma 只开放其中的 `.agents/results` 和 `.agents/state`，供智能体写入报告和笔记。`oma update` 会替换 `cli-config.yaml`，因此请用 `OMA_CODEX_SANDBOX` 设置持久的模式：`read-only`、`workspace-write`（默认）或 `danger-full-access`（无沙箱、无审批）。
 
 ### agent status（智能体状态） {#agent-status}
 

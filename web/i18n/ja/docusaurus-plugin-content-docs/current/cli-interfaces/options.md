@@ -310,7 +310,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [options]
 
 これらのデフォルト値は `.agents/skills/oma-orchestration/config/cli-config.yaml` で上書きできます。
 
-Codex は workspace-write サンドボックスを維持します。oma はネットワークアクセスを有効にし、プロジェクトルート、OMA の状態保存ディレクトリ（`~/.oma`）、既存のパッケージマネージャーのキャッシュを書き込み可能なディレクトリとして追加します。`oma update` は `cli-config.yaml` を置き換えるため、継続して使うモードは `OMA_CODEX_SANDBOX` で設定します。値は `read-only`、`workspace-write`（デフォルト）、`danger-full-access`（サンドボックスも承認もなし）です。
+Codex は workspace-write サンドボックスを維持します。oma はネットワークアクセスを有効にし、プロジェクトルート、OMA の状態保存ディレクトリ（`~/.oma`）、既存のパッケージマネージャーのキャッシュを書き込み可能なディレクトリとして追加します。Codex は `.agents/` を読み取り専用に保つため、oma はその中でエージェントがレポートとメモを書き込む `.agents/results` と `.agents/state` だけを開きます。`oma update` は `cli-config.yaml` を置き換えるため、継続して使うモードは `OMA_CODEX_SANDBOX` で設定します。値は `read-only`、`workspace-write`（デフォルト）、`danger-full-access`（サンドボックスも承認もなし）です。
 
 ### agent status {#agent-status}
 

@@ -310,7 +310,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [options]
 
 Deze standaardwaarden kunnen worden overschreven in `.agents/skills/oma-orchestration/config/cli-config.yaml`.
 
-Codex blijft in zijn workspace-write-sandbox draaien. oma schakelt netwerktoegang in en voegt de projectroot, de OMA-statemap (`~/.oma`) en bestaande package-managercaches toe als schrijfbare mappen. `oma update` vervangt `cli-config.yaml`; stel daarom een blijvende modus in met `OMA_CODEX_SANDBOX`: `read-only`, `workspace-write` (standaard) of `danger-full-access` (geen sandbox en geen goedkeuringen).
+Codex blijft in zijn workspace-write-sandbox draaien. oma schakelt netwerktoegang in en voegt de projectroot, de OMA-statemap (`~/.oma`) en bestaande package-managercaches toe als schrijfbare mappen. Codex houdt `.agents/` alleen-lezen; oma opent daarin alleen `.agents/results` en `.agents/state`, waar een agent zijn rapport en notities schrijft. `oma update` vervangt `cli-config.yaml`; stel daarom een blijvende modus in met `OMA_CODEX_SANDBOX`: `read-only`, `workspace-write` (standaard) of `danger-full-access` (geen sandbox en geen goedkeuringen).
 
 ### agent status
 
