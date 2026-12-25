@@ -4,6 +4,9 @@
 //! they import by itself. What holds in the project without an import comes with them, see `reach.rs`. Nothing
 //! else in the project can change what is wrong in a file, so nobody has to load all of it.
 //!
+//! There is one exception: about a file that should not be in the project the compiler complains only once, at the
+//! first import of it. Which one that is depends on all files, so then the whole project is loaded, too.
+//!
 //! When a name is missing then, a file deep in the packages can still declare it for everyone. Only for that
 //! their texts are followed to the ends, and the compiler is asked once more with the files that have it.
 //!
@@ -24,7 +27,7 @@ use serde_json::{Map, Value, json};
 use crate::api::{Each, Failure, Talk};
 use crate::config::{Config, Configs, Paths};
 use crate::defaults;
-use crate::disk::{Disk, join, upward};
+use crate::disk::{Disk, is_below, join, upward};
 use crate::graph::{Part, has_only_declarations, is_script};
 use crate::names::Texts;
 use crate::own::Own;
@@ -37,6 +40,10 @@ const NOT_UNDER_ROOT: u32 = 6059;
 
 /// `File '/shop/cart.ts' is not listed within the file list of project`
 const NOT_LISTED: u32 = 6307;
+
+/// These are about a file that should not be in the project. The compiler says them once for each such file: at the
+/// first import to which it comes.
+const OUT_OF_PLACE: [u32; 2] = [NOT_UNDER_ROOT, NOT_LISTED];
 
 /// These messages go on with the reasons why a file is there at all, and only the whole project knows them. The
 /// first two are about names that differ in upper and lower case.
@@ -183,19 +190,26 @@ impl<'q> Check<'q> {
             Some(known) => known,
             None => self.reach(config.as_deref(), is_part)?,
         };
-        let others = others.iter();
-        let others = others.filter(|file| self.configs.has(config.as_deref(), file));
+        let near = others.iter();
+        let near = near.filter(|file| self.configs.has(config.as_deref(), file));
         let mut project = Project {
             files: paths.iter().copied().cloned().collect(),
-            others: others.cloned().collect(),
-            references: about.map_or(Vec::new(), |about| about.references().to_vec()),
+            others: near.cloned().collect(),
+            references: about
+                .as_ref()
+                .map_or(Vec::new(), |about| about.references().to_vec()),
             config: config.clone(),
             options,
             ..Project::default()
         };
+        let mut is_one_out = false;
         for (number, path) in numbers.iter().zip(&paths) {
             let full = self.disk.full(path);
             let part = Part::new(path.as_str(), self.sources[number].as_str());
+            if let (Some(config), Some(about), true) = (config.as_deref(), &about, is_part) {
+                let root = about.root().filter(|_| !has_no_root);
+                is_one_out |= self.leads_out(config, root, &full, &part.leads);
+            }
             // The compiler complains about a wrong spelling only when it has the file with the right one, too.
             project
                 .others
@@ -213,6 +227,19 @@ impl<'q> Check<'q> {
         if let Some(key) = key {
             self.reaches.insert(key, reach);
         }
+        let configs = self.configs;
+        let holds = |one: &Finding| match one.code {
+            NOT_UNDER_ROOT => !has_no_root,
+            NOT_LISTED => !is_listed(configs, config.as_deref(), one),
+            _ => true,
+        };
+        let is_out = |one: &Finding| OUT_OF_PLACE.contains(&one.code) && holds(one);
+        if is_one_out || said.iter().flatten().flatten().any(is_out) {
+            // Only the whole project knows which import comes first.
+            let whole = self.whole(&project, others);
+            let all = ask(compiler, &whole, &paths, is_declared)?;
+            take_over(&mut said, all, is_part, is_out);
+        }
         let checker = Checker::new(compiler, &compiler.programs()[0]);
         for ((number, path), said) in numbers.into_iter().zip(paths).zip(said) {
             let said = match said {
@@ -224,12 +251,7 @@ impl<'q> Check<'q> {
                 }
             };
             let text = &self.sources[&number];
-            let said = said.into_iter();
-            let said = said.filter(|one| match one.code {
-                NOT_UNDER_ROOT if has_no_root => false,
-                NOT_UNDER_ROOT | NOT_LISTED => !self.is_in_project(config.as_deref(), one),
-                _ => true,
-            });
+            let said = said.into_iter().filter(holds);
             let found = said.map(|one| Diagnostic {
                 path: path.clone(),
                 span: text.span(text.from_utf16(one.pos), text.from_utf16(one.end)),
@@ -299,11 +321,69 @@ impl<'q> Check<'q> {
         }
     }
 
-    /// Does this say that a file is not one of the project, only because the compiler was not told of it?
-    fn is_in_project(&self, config: Option<&str>, finding: &Finding) -> bool {
-        let file = finding.message.text.split('\'').nth(1);
-        let has = |config| file.is_some_and(|file| self.configs.contains(config, file));
-        config.is_some_and(has)
+    /// Does one of these paths in a file lead to one that should not be in the project? The compiler can say so at
+    /// another file that comes with this one, when the imports of both go in a circle. `root`: the folder in which
+    /// all files have to lie.
+    fn leads_out(&self, config: &str, root: Option<&str>, file: &str, leads: &[String]) -> bool {
+        let about = self.configs.read(config);
+        let is_composite = about.options().get("composite") == Some(&Value::Bool(true));
+        // What another package brings is all right, also when that is a link to a folder of the repository.
+        let module = |path: &String| match path.starts_with(['.', '#']) {
+            true => self.ways.module(file, path),
+            false => self.ways.by_paths(&about, path),
+        };
+        let is_out = |file: String| {
+            let is_listed = |config: &str| self.configs.contains(config, &file);
+            let is_outside = root.is_some_and(|root| !is_below(&file, root));
+            let can_be_written = !has_only_declarations(&file)
+                && (about.has_scripts() || !is_script(&file))
+                && !about.references().iter().any(|config| is_listed(config));
+            can_be_written && (is_outside || is_composite && !is_listed(config))
+        };
+        leads.iter().filter_map(module).any(is_out)
+    }
+
+    /// The same project with all files that its config lists, and with nothing else. `others` can be new files.
+    fn whole(&self, project: &Project, others: &BTreeSet<ProjectPath>) -> Project {
+        let files: BTreeSet<_> = self.disk.files().iter().chain(others).collect();
+        let files = files.into_iter().map(|file| (file.clone(), file));
+        let config = project.config.as_deref();
+        let listed = config.map(|config| self.configs.listed(config, files));
+        let order = listed.unwrap_or_default();
+        Project {
+            files: BTreeSet::new(),
+            others: order.iter().cloned().collect(),
+            order,
+            outside: BTreeSet::new(),
+            ..project.clone()
+        }
+    }
+}
+
+/// Does this say that a file is not one of the project, only because the compiler was not told of it?
+fn is_listed(configs: &Configs, config: Option<&str>, finding: &Finding) -> bool {
+    let file = finding.message.text.split('\'').nth(1);
+    let has = |config| file.is_some_and(|file| configs.contains(config, file));
+    config.is_some_and(has)
+}
+
+/// Of what the whole project says about some files, only that counts which `is_out` means. `is_part`: the project
+/// has to have them.
+fn take_over(
+    said: &mut Each<Vec<Finding>>,
+    whole: Each<Vec<Finding>>,
+    is_part: bool,
+    is_out: impl Fn(&Finding) -> bool,
+) {
+    for (said, whole) in said.iter_mut().zip(whole) {
+        match (said, whole) {
+            (Ok(said), Ok(whole)) => {
+                said.retain(|one| !is_out(one));
+                said.extend(whole.into_iter().filter(&is_out));
+            }
+            (Ok(said), Err(_)) if !is_part => said.retain(|one| !is_out(one)),
+            (said, whole) => *said = whole,
+        }
     }
 }
 

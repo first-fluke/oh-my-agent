@@ -251,6 +251,114 @@ export const a = b;
 export const b = 1;
 === c.ts
 export const c = 1;
+##### a composite project that comes to files from outside in several places
+=== tsconfig.json
+{"compilerOptions": {"composite": true, "strict": true, "outDir": "dist", "resolveJsonModule": true, "types": []}, "include": ["src"]}
+=== lib/cart.ts
+export const cart = 1;
+=== lib/bag.ts
+export const bag = 1;
+=== lib/alone.ts
+export const alone = 1;
+=== lib/size.json
+{"size": 1}
+=== src/a.ts
+import { last } from "./z";
+import { cart } from "../lib/cart";
+import { bag } from "../lib/bag"; // error:6307
+import size from "../lib/size.json"; // error:6307
+export const first: number = cart + last + bag + size.size;
+=== src/b.ts
+import { bag } from "../lib/bag";
+import { cart } from "../lib/cart";
+import size from "../lib/size.json";
+export const second: number = cart + bag + size.size;
+=== src/z.ts
+import { cart } from "../lib/cart"; // error:6307
+export const last: number = cart;
+=== test/apart.ts
+import { alone } from "../lib/alone";
+import { cart } from "../lib/cart";
+export const apart: number = alone + cart;
+##### a composite project with imports in a circle
+=== tsconfig.json
+{"compilerOptions": {"composite": true, "strict": true, "outDir": "dist", "types": [], "module": "esnext", "moduleResolution": "bundler", "paths": {"@shop/*": ["./lib/*"]}}, "include": ["src"]}
+=== package.json
+{"name": "shop", "imports": {"#note": "./lib/note.ts"}}
+=== lib/bag.ts
+export const bag = 1;
+=== lib/cart.ts
+export const cart = 1;
+=== lib/note.ts
+export const note = 1;
+=== lib/wide.ts
+declare global {
+  var wide: number;
+}
+export const narrow = 1;
+=== src/a.ts
+import { b } from "./b";
+import { cart } from "../lib/cart";
+export const a = (): number => cart + b();
+=== src/b.ts
+import { a } from "./a";
+import { cart } from "../lib/cart"; // error:6307
+export const b = (): number => cart + a();
+=== src/c.ts
+import { d } from "./d";
+import { note } from "#note";
+export const c = (): number => note + d();
+=== src/d.ts
+import { c } from "./c";
+import { note } from "#note"; // error:6307
+export const d = (): number => note + c();
+=== src/deep/everyone.ts
+import { bag } from "@shop/bag";
+declare global {
+  var most: typeof bag;
+}
+=== src/last.ts
+import { bag } from "@shop/bag"; // error:6307
+import { narrow } from "../lib/wide"; // error:6307
+export const last: number = bag + most + narrow + wide;
+##### a composite project that comes to a file from outside through a package
+=== tsconfig.json
+{"compilerOptions": {"composite": true, "strict": true, "module": "esnext", "moduleResolution": "bundler", "types": [], "paths": {"@shop/*": ["./lib/*"]}}, "include": ["src"]}
+=== lib/cart.ts
+export const cart = 1;
+=== node_modules/plugin/index.d.ts
+export { cart } from "@shop/cart";
+=== src/a.ts
+import { cart } from "plugin";
+export const first: number = cart;
+=== src/b.ts
+import { cart } from "@shop/cart";
+export const second: number = cart;
+##### a rootDir that does not hold all files of the project
+=== tsconfig.json
+{"compilerOptions": {"strict": true, "rootDir": "src", "outDir": "dist", "types": []}, "include": ["src", "test"]}
+=== src/a.ts
+export const a = 1;
+=== test/aid.ts
+export const aid = 1;
+=== test/b.test.ts
+export const text = `
+import("./aid")`;
+=== test/c.test.ts
+import { a } from "../src/a";
+import { aid } from "./aid"; // error:6059
+export const one: number = a + aid;
+=== test/d.test.ts
+import { three } from "./e.test"; // error:6059
+import { aid } from "./aid";
+import { late } from "./late";
+export const two = (): number => aid + late + three();
+=== test/e.test.ts
+import { two } from "./d.test"; // error:6059
+import { late } from "./late"; // error:6059
+export const three = (): number => late + two();
+=== test/late.ts
+export const late = 1;
 ##### a file beside the root
 === app/tsconfig.json
 {"compilerOptions": {"strict": true, "rootDir": "src", "outDir": "dist"}, "include": ["src"]}

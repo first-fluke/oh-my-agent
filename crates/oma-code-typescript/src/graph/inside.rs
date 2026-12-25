@@ -15,7 +15,7 @@ use std::rc::Rc;
 use oma_code_core::{ProjectPath, Refusal};
 
 use super::{Form, Graph, Sort, Written, can_have_tags, is_mixed, is_script, is_within, key};
-use crate::config::{Config, as_found};
+use crate::config::Config;
 use crate::disk::{bare, join};
 use crate::statements::{Reader, Token};
 use crate::ways::ENDINGS;
@@ -557,20 +557,9 @@ impl<'f, 'q> Follower<'f, 'q> {
 
     /// The files that the config lists, in its order.
     fn listed(&self) -> Vec<usize> {
-        let graph = self.graph;
-        let Some(path) = self.path else {
-            return Vec::new();
-        };
-        let place = |number: usize| {
-            let file = &graph.files[number];
-            let place = graph.configs.place(path, &graph.disk.full(file))?;
-            Some((place, file.as_str(), number))
-        };
-        let mut listed: Vec<_> = (0..graph.files.len()).filter_map(place).collect();
-        listed.sort_by(|(place, one, _), (other_place, other, _)| {
-            place.cmp(other_place).then_with(|| as_found(one, other))
-        });
-        listed.into_iter().map(|(.., number)| number).collect()
+        let files = self.graph.files.iter().enumerate();
+        let listed = self.path.map(|path| self.graph.configs.listed(path, files));
+        listed.unwrap_or_default()
     }
 
     /// The files of the repository that come in by `types`.

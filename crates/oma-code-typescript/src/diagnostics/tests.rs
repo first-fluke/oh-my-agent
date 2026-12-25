@@ -120,6 +120,43 @@ fn what_a_new_text_adds_to_a_module() {
     assert_eq!(open, [""; 0]);
 }
 
+/// The compiler says it only at the first import in the whole project. Which one that is depends on files that nobody
+/// asked for, and on new texts.
+#[test]
+fn a_file_from_outside_is_said_once() {
+    let options = r#""composite": true, "outDir": "dist", "resolveJsonModule": true"#;
+    let config = format!(r#"{{"compilerOptions": {{{options}}}, "include": ["src"]}}"#);
+    let import = "import { cart } from '../lib/cart';\nexport const mine = cart;\n";
+    let size = "import size from '../lib/size.json';\nexport const mine = size;\n";
+    let project = Folder::new(&[
+        ("tsconfig.json", &config),
+        ("lib/cart.ts", "import './deep';\nexport const cart = 1;\n"),
+        ("lib/deep.ts", "export const deep = 1;\n"),
+        ("lib/late.ts", "export const late = 1;\n"),
+        ("lib/size.json", "{}"),
+        ("src/a.ts", "import './z';\n"),
+        ("src/b.ts", import),
+        ("src/c.ts", size),
+        ("src/z.ts", import),
+    ]);
+    let ask = |texts: &[_]| say(&project, texts).0;
+    assert_eq!(ask(&[("src/b.ts", None)]), [""]);
+    let files = ["src/b.ts", "src/c.ts", "src/z.ts"].map(|file| (file, None));
+    assert_eq!(ask(&files), ["", "1 6307", "1 6307"]);
+    // The language server has another project for this file, but `tsc` says it.
+    assert_eq!(ask(&[("lib/cart.ts", None)]), ["1 6307"]);
+    let texts = [
+        ("src/b.ts", None),
+        ("src/a.ts", Some(import)),
+        ("src/b.ts", Some(size)),
+        ("src/c.ts", Some(size)),
+        ("src/z.ts", Some(import)),
+    ];
+    assert_eq!(ask(&texts), ["", "1 6307", "1 6307", "", ""]);
+    let late = "const late = import('../lib/late');\nexport {};\n";
+    assert_eq!(ask(&[("src/b.ts", Some(late))]), ["1 6307"]);
+}
+
 /// The compiler here is a 7, but the project has its own, for which a config means something else.
 #[test]
 fn a_project_with_an_older_compiler() {
