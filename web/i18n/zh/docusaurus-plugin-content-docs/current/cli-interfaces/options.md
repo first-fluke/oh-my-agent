@@ -290,7 +290,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [options]
 | `--vendor` | 无 | 覆盖 CLI 供应商。`--help` 列出 `antigravity`、`claude`、`codex`、`cursor`、`opencode`、`qwen`、`grok` 和 `pi`。 | 从配置解析 |
 | `--workspace` | `-w` | 智能体的工作目录。省略或设为 `.` 时，使用该角色常用文件夹中第一个存在的，例如 `apps/web`；都不存在则使用当前目录。 | 自动检测或 `.` |
 | `--isolation` | 无 | 隔离模式：`worktree` 会为每次启动创建一个 Git 工作树；默认值为 `none`。 | `none` |
-| `--read-only` | 无 | 将启动的智能体限制为只能使用非破坏性工具，并且不附加自动批准标志。 | `false` |
+| `--read-only` | 无 | 用于审查者：智能体不会更改任何文件，它的回答会保存为报告。参见 [`agent spawn`](./commands.md#agent-spawn)。 | `false` |
 
 **验证：**
 - `agent-id` 和 `session-id` 不得包含 `..`、`?`、`#`、`%` 或控制字符。`agent spawn` 没有固定的智能体 ID 列表；模型和供应商路由识别 `architecture`、`design`、`qa`、`judge`、`pm`、`engineer`、`backend`、`frontend`、`mobile`、`db`、`debug`、`refactor`、`docs`、`tf-infra` 和 `explore`，以及 `backend-engineer`、`qa-reviewer`、`research-explorer` 等别名。

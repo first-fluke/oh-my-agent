@@ -183,7 +183,7 @@ O comando de finalização valida o claim, o contrato atual, os recibos atuais e
 
 ## Comportamento de execuções criadas e nativas
 
-`oma agent spawn` cria uma execução, injeta a identidade da execução e as instruções de resultado no prompt filho e deixa o pai capturar o código de saída do filho. Um filho deve escrever seu claim e informar seus artefatos; o pai finaliza o recibo gerenciado. Um filho somente leitura retorna uma linha `OMA_RESULT_JSON: {...}`; o pai a preserva, e sua explicação `verificationSkipped` continua distinta de uma verificação executável.
+`oma agent spawn` cria uma execução, injeta a identidade da execução e as instruções de resultado no prompt filho e deixa o pai capturar o código de saída do filho. Um filho deve escrever seu claim e informar seus artefatos; o pai finaliza o recibo gerenciado. Um filho somente leitura termina a última mensagem com uma linha `OMA_RESULT_JSON: {...}`. O pai preserva essa linha e salva o restante da mensagem como relatório em `.agents/results/`. A explicação `verificationSkipped` continua distinta de uma verificação executável.
 
 Os arquivos de resultado legíveis por humanos em `.agents/results/` e as notas de memória em `.agents/state/memories/` ajudam as pessoas a acompanhar o progresso. O recibo legível por máquina em `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` é a evidência usada para reutilização e retomada.
 

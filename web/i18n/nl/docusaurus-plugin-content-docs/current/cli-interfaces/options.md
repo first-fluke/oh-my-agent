@@ -289,7 +289,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [options]
 | `--vendor` | — | Overschrijving van de CLI-vendor. `--help` noemt `antigravity`, `claude`, `codex`, `cursor`, `opencode`, `qwen`, `grok` en `pi`. | Uit configuratie opgelost |
 | `--workspace` | `-w` | Werkmap voor de agent. Zonder waarde of met `.` de eerste gebruikelijke map van de rol die bestaat, zoals `apps/web`, en anders de huidige map. | Automatisch gedetecteerd of `.` |
 | `--isolation` | — | Isolatiemodus: `worktree` maakt per spawn een git-worktree aan; de standaard is `none`. | `none` |
-| `--read-only` | — | Beperk de gespawnde agent tot niet-destructieve tools en onderdruk auto-approve-vlaggen. | `false` |
+| `--read-only` | — | Voor een reviewer: de agent wijzigt geen bestand, en zijn antwoord wordt als rapport opgeslagen. Zie [`agent spawn`](./commands.md#agent-spawn). | `false` |
 
 **Validatie:**
 - `agent-id` en `session-id` mogen geen `..`, `?`, `#`, `%` of control-tekens bevatten. `agent spawn` heeft geen vaste lijst met agent-ID's; model- en vendorroutering herkennen `architecture`, `design`, `qa`, `judge`, `pm`, `engineer`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra` en `explore`, plus aliassen zoals `backend-engineer`, `qa-reviewer` en `research-explorer`.

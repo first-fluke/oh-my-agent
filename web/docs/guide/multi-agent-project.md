@@ -86,7 +86,7 @@ oma agent spawn backend "Implement user auth API with JWT" 20260324-143000 -w ./
 | `-w, --workspace <path>` | Working directory for the agent. If omitted or `.`, the first usual folder of the role that exists, such as `apps/web`, or else the current directory. |
 | `--task-id <id>` | Binds the spawn to a task in the session plan; defaults to the agent ID. |
 | `--isolation worktree` | Creates a git worktree for the spawn; the default is no extra isolation. |
-| `--read-only` | Restricts the child to inspection tools and suppresses auto-approve flags. |
+| `--read-only` | For a reviewer: the agent changes no file, and its answer is saved as its report. |
 | `--resumed-from <run-id>` | Links a retry to its preceding run. |
 | `--fallback-vendors <vendors>` | Ordered, comma-separated fallback vendor chain for this spawn. |
 

@@ -36,7 +36,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [options]
 | `--fallback-vendors <vendors>` |  | 主供应商无法运行时使用的、有序逗号分隔供应商回退列表。 |
 | `--task-id <id>` |  | 将启动绑定到会话计划中的任务 ID。 |
 | `--isolation <mode>` |  | `worktree` 会在临时 OMA 工作树目录下创建新的 Git 工作树。工作树会保留，智能体的改动尚未提交，你可以审查后提交并合并，或者丢弃。 |
-| `--read-only` |  | 将启动的智能体限制为非破坏性工具。 |
+| `--read-only` |  | 用于审查者：智能体不会更改任何文件，它的回答会保存为报告。 |
 
 ### 示例 {#examples}
 
@@ -88,7 +88,7 @@ oma agent spawn mobile "Auth screens + offline token storage" session-02 -w ./ap
 wait
 
 # After implementation, run QA (sequential; depends on implementation)
-oma agent spawn qa "Review all implementations for security and accessibility" session-02
+oma agent spawn qa "Review all implementations for security and accessibility" session-02 --read-only
 ```
 
 ---
@@ -226,7 +226,7 @@ oma agent status <session-id> <agent-id>
    oma agent spawn backend "task" session-01 -w ./apps/api &
    oma agent spawn frontend "task" session-01 -w ./apps/web &
    wait
-   oma agent spawn qa "Review all changes" session-01
+   oma agent spawn qa "Review all changes" session-01 --read-only
    ```
 
 6. **通过重新启动进行迭代**。如果智能体输出需要改进，带上原始任务和修正上下文重新启动。不要创建新会话。
@@ -266,13 +266,13 @@ oma agent spawn mobile "Create auth screens (login, register, forgot password) w
 wait
 
 # Step 4: Run QA review
-oma agent spawn qa "Review all auth implementations across backend, frontend, and mobile for OWASP Top 10 compliance, accessibility, and cross-domain consistency." session-auth-01
+oma agent spawn qa "Review all auth implementations across backend, frontend, and mobile for OWASP Top 10 compliance, accessibility, and cross-domain consistency." session-auth-01 --read-only
 
 # Step 5: If QA finds issues, re-spawn specific agents with fixes
 oma agent spawn backend "Fix: QA found missing rate limiting on login endpoint and SQL injection risk in user search. Apply fixes per QA report." session-auth-01 -w ./apps/api
 
 # Step 6: Re-run QA to verify fixes
-oma agent spawn qa "Re-review backend auth after fixes." session-auth-01
+oma agent spawn qa "Re-review backend auth after fixes." session-auth-01 --read-only
 ```
 
 ---

@@ -233,7 +233,7 @@ Managed `.agents/skills/oma-orchestration/config/cli-config.yaml` chứa capabil
 | `subcommand` | string | Subcommand chèn trước option, chẳng hạn `codex exec`. |
 | `prompt_flag` | string, hoặc `none`/`null` để tắt | Flag đi cùng prompt; dùng positional prompt khi tắt. |
 | `auto_approve_flag` | string | Vendor permission-bypass flag cho writable run. Bị suppress ở read-only mode và không bao giờ được `oma agent review` dùng. |
-| `read_only_flag` | string | Vendor read-only flag. Nếu thiếu, builder dùng fallback theo vendor hoặc cảnh báo. |
+| `read_only_flag` | string | Vendor read-only flag, được `oma agent spawn --read-only` dùng. Nếu thiếu, builder dùng các tùy chọn có sẵn cho `claude`, `codex`, `grok`, `pi` và `qwen`; mọi vendor khác sẽ từ chối khởi chạy. |
 | `edit_only_flag` | string | Vendor flag chỉ phê duyệt việc sửa file, được `--edit-only` dùng. Nếu thiếu, builder dùng chế độ có sẵn; vendor không có chế độ đó sẽ từ chối khởi chạy. Flag phê duyệt mọi tool bị từ chối. |
 | `output_format_flag` | string | Flag chọn output machine-readable. |
 | `output_format` | string | Giá trị đi cùng `output_format_flag`. |

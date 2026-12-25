@@ -364,7 +364,7 @@ oma install --preset marketing --yes
 
 - `oma agent spawn <role> "<task>" <sid>`는 Antigravity, Claude Code, Codex, Cursor, Grok, Kimi Code, Kiro, OpenCode, pi, Qwen Code에서 역할을 실행하며 `--isolation worktree`와 `--fallback-vendors`를 지원합니다. 이 디스패치 대상은 설치 프로그램이 연동하는 런타임 중 일부입니다.
 - `oma run worktrees`는 계획의 태스크마다 폴더를 따로 만듭니다. `oma run merge`는 먼저 묻고, 끝난 태스크를 커밋해 병합한 뒤 합친 결과에서 계획의 검사를 실행합니다.
-- 실행 전에 `--read-only`를 붙이면 벤더 제한을 요구합니다. Codex는 읽기 전용 샌드박스를 쓰고, Claude는 plan mode를 쓰며, Pi는 `edit`, `write`, `bash`, `powershell`을 제외합니다. 다른 CLI에는 명시적인 `read_only_flag`가 있어야 합니다. 플래그가 없거나 비어 있거나 충돌이 알려져 있으면 디스패치가 멈춥니다. 사용자 정의 플래그는 사용하는 CLI나 래퍼에서 지원을 선언합니다. Pi가 제외하는 도구는 임의의 확장이나 MCP 도구까지 막지는 않습니다. OMA는 운영체제 샌드박스를 더하지 않습니다.
+- 리뷰에는 `--read-only`를 붙입니다. 에이전트는 파일을 바꾸지 않고, 답변은 보고서로 저장됩니다. Claude Code, Codex, Grok, Qwen Code는 `oma agent review`와 같은 방식으로 시작하고, Pi는 `edit`, `write`, `bash`, `powershell` 없이 시작합니다. 다른 CLI에는 명시적인 `read_only_flag`가 있어야 합니다. 플래그가 없거나 비어 있거나 충돌이 알려져 있으면 디스패치가 멈춥니다. 사용자 정의 플래그는 사용하는 CLI나 래퍼에서 지원을 선언합니다. Pi가 제외하는 도구는 임의의 확장이나 MCP 도구까지 막지는 않습니다. OMA는 운영체제 샌드박스를 더하지 않습니다.
 - `oma state list --all-projects`와 `oma state get <sid>`: 세션과 기록된 모든 이벤트.
 - `oma stats get`(생산성 지표), `oma retro`(git 회고), `oma recap --window 7d`(여러 AI 도구에서 한 일).
 - `oma visualize --affected <paths>`: 변경한 `.agents/` 파일에 의존하는 스킬, 워크플로우, 에이전트, 체크.

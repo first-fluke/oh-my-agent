@@ -86,7 +86,7 @@ oma agent spawn backend "Implement user auth API with JWT" 20260324-143000 -w ./
 | `-w, --workspace <path>` | 에이전트의 작업 디렉토리. 생략하거나 `.`로 설정하면 `apps/web`처럼 그 역할이 흔히 쓰는 폴더 중 처음 찾은 것을 쓰고, 없으면 현재 디렉토리를 씁니다. |
 | `--task-id <id>` | 세션 계획의 태스크에 스폰을 바인딩합니다. 기본값은 에이전트 ID입니다. |
 | `--isolation worktree` | 스폰용 git worktree를 만듭니다. 기본값은 추가 격리 없음입니다. |
-| `--read-only` | 자식을 검사 도구로 제한하고 auto-approve 플래그를 억제합니다. |
+| `--read-only` | 리뷰어용입니다. 에이전트는 파일을 바꾸지 않고, 답변은 보고서로 저장됩니다. |
 | `--resumed-from <run-id>` | 재시도를 직전 실행에 연결합니다. |
 | `--fallback-vendors <vendors>` | 이 spawn에 쓸 폴백 벤더 체인으로, 순서대로 쉼표로 구분합니다. |
 

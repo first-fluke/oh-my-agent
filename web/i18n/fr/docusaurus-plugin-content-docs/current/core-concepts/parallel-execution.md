@@ -36,7 +36,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [options]
 | `--fallback-vendors <vendors>` | | Fournisseurs de repli dans l’ordre lorsque le fournisseur principal ne peut pas s’exécuter. |
 | `--task-id <id>` | | Lie le lancement à une tâche du plan de session. |
 | `--isolation <mode>` | | `worktree` crée un worktree Git séparé dans le répertoire temporaire des worktrees OMA. Le worktree reste disponible, avec les changements non commités de l’agent, pour les relire, les commiter et les fusionner ou les supprimer. |
-| `--read-only` | | Limite l’agent aux outils non destructifs. |
+| `--read-only` | | Pour un relecteur : l’agent ne modifie aucun fichier, et sa réponse est enregistrée comme rapport. |
 
 ### Exemples
 
@@ -88,7 +88,7 @@ oma agent spawn mobile "Auth screens + offline token storage" session-02 -w ./ap
 wait
 
 # After implementation, run QA (sequential; depends on implementation)
-oma agent spawn qa "Review all implementations for security and accessibility" session-02
+oma agent spawn qa "Review all implementations for security and accessibility" session-02 --read-only
 ```
 
 ---
@@ -225,7 +225,7 @@ Les identifiants de session déterminent :
    oma agent spawn backend "task" session-01 -w ./apps/api &
    oma agent spawn frontend "task" session-01 -w ./apps/web &
    wait
-   oma agent spawn qa "Review all changes" session-01
+   oma agent spawn qa "Review all changes" session-01 --read-only
    ```
 
 6. **Itérer avec des relancements.** Si la sortie d’un agent doit être affinée, le relancer avec la tâche d’origine et le contexte de correction. Ne pas créer une nouvelle session.
@@ -265,13 +265,13 @@ oma agent spawn mobile "Create auth screens (login, register, forgot password) w
 wait
 
 # Step 4: Run QA review
-oma agent spawn qa "Review all auth implementations across backend, frontend, and mobile for OWASP Top 10 compliance, accessibility, and cross-domain consistency." session-auth-01
+oma agent spawn qa "Review all auth implementations across backend, frontend, and mobile for OWASP Top 10 compliance, accessibility, and cross-domain consistency." session-auth-01 --read-only
 
 # Step 5: If QA finds issues, re-spawn specific agents with fixes
 oma agent spawn backend "Fix: QA found missing rate limiting on login endpoint and SQL injection risk in user search. Apply fixes per QA report." session-auth-01 -w ./apps/api
 
 # Step 6: Re-run QA to verify fixes
-oma agent spawn qa "Re-review backend auth after fixes." session-auth-01
+oma agent spawn qa "Re-review backend auth after fixes." session-auth-01 --read-only
 ```
 
 ---

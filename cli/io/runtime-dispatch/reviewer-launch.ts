@@ -211,6 +211,21 @@ export function reviewerEnv(cwd: string): Record<string, string> {
   return codeServer(cwd) ? {} : { OMA_CODE_INTELLIGENCE_UNAVAILABLE: "1" };
 }
 
+/** What the prompt has to say. Codex runs every command, the others refuse some. */
+export function reviewerNote(vendor: string): string | undefined {
+  return vendor !== "codex" && hasReviewMode(vendor)
+    ? "You can read files and run commands that change nothing, such as `git diff`, `git show`, `git log` and `git status`. A command that writes a file, also with `>`, is refused and can end the review."
+    : undefined;
+}
+
+/** Why a run did not reach its end although the CLI reports success. */
+export function reviewerStop(vendor: string, log: string): string | undefined {
+  return vendor === "grok" &&
+    /was not run, as a headless run cannot ask for approval\s*$/.test(log)
+    ? "Grok stopped at a command that a reviewer may not run."
+    : undefined;
+}
+
 /** What a reviewer can still change on this computer, or undefined. */
 export function reviewerGap(vendor: string): string | undefined {
   return process.platform === "win32" && ["claude", "grok"].includes(vendor)

@@ -7,6 +7,7 @@ import {
 import type { VendorConfig } from "../../platform/agent-config.js";
 import { planDispatch } from "../runtime-dispatch.js";
 import { applyAgentDefinition } from "./agent-definition.js";
+import { hasReviewMode, reviewerLaunch } from "./reviewer-launch.js";
 import type { DispatchPlan } from "./types.js";
 
 /**
@@ -71,16 +72,24 @@ export function prepareAgentDispatch(options: {
   /** Explicit model for this launch, spelled as the target CLI expects it. */
   model?: string;
 }) {
-  const { agentId, sessionId, workspace } = options;
+  const { agentId, sessionId, workspace, vendor, vendorConfig } = options;
+  // A `read_only_flag` in the config is the user's own choice.
+  const reviewer =
+    options.readOnly &&
+    vendorConfig.read_only_flag === undefined &&
+    hasReviewMode(vendor)
+      ? reviewerLaunch(vendor, vendorConfig.command || vendor, workspace)
+      : undefined;
   const dispatch = planDispatch(
     agentId,
-    options.vendor,
-    options.vendorConfig,
+    vendor,
+    vendorConfig,
     options.promptFlag,
     options.promptContent,
     undefined,
-    options,
+    { ...options, restricted: reviewer?.args },
   );
+  Object.assign(dispatch.invocation.env, reviewer?.env);
   applyAgentDefinition(dispatch, agentId, workspace);
   const wrapper = wrapOpencodeAgent(dispatch, agentId, sessionId, workspace);
   return {

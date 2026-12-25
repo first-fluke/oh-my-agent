@@ -428,6 +428,43 @@ describe("installVendorAgents — tools of the Claude and Grok roles", () => {
     },
   );
 
+  // A native reviewer could edit there, so the coordinator has to know it.
+  it("names in dispatch.md every host whose role file leaves a reviewer all tools", () => {
+    const hosts = {
+      claude: "Claude Code",
+      codex: "Codex",
+      commandcode: "Command Code",
+      copilot: "Copilot",
+      cursor: "Cursor",
+      grok: "Grok",
+      kilo: "Kilo",
+      kiro: "Kiro",
+      opencode: "OpenCode",
+      qwen: "Qwen Code",
+    };
+    const open = Object.entries(hosts).flatMap(([vendor, name]) => {
+      const targetDir = makeTargetDir();
+      installVendorAgents(sourceDir, targetDir, vendor);
+      const files = readdirSync(targetDir, {
+        encoding: "utf8",
+        recursive: true,
+      });
+      const file = files.find((path) => /qa-reviewer\.\w+$/.test(path)) ?? "";
+      const role = readFileSync(join(targetDir, file), "utf-8");
+      return /^(?:tools|disallowedTools|readonly):/m.test(role) ? [] : [name];
+    });
+    const dispatch = readFileSync(
+      join(sourceDir, ".agents/skills/_shared/core/dispatch.md"),
+      "utf-8",
+    );
+
+    expect(
+      / On (.+) a native agent has the rights of the session/
+        .exec(dispatch)?.[1]
+        ?.split(/, | and /),
+    ).toEqual(open);
+  });
+
   // Grok keeps its MCP meta-tools (`search_tool`, `use_tool`) under a `tools`
   // allowlist, so its roles need no provider entry.
   it("leaves a host that keeps MCP tools under an allowlist untouched", () => {

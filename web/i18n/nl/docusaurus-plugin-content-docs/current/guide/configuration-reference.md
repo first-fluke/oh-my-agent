@@ -233,7 +233,7 @@ Het beheerde `.agents/skills/oma-orchestration/config/cli-config.yaml` bevat die
 | `subcommand` | string | Subcommando dat vóór de opties wordt ingevoegd, zoals `codex exec`. |
 | `prompt_flag` | string, of `none`/`null` om uit te schakelen | Vlag die bij de prompt hoort; als die is uitgeschakeld, wordt een positionele prompt gebruikt. |
 | `auto_approve_flag` | string | Vendorvlag die de toestemming voor schrijfbare runs omzeilt. Onderdrukt in read-onlymodus en nooit gebruikt door `oma agent review`. |
-| `read_only_flag` | string | Vendorvlag voor read-only. Als die ontbreekt, gebruikt de builder de vendorfallback of geeft een waarschuwing. |
+| `read_only_flag` | string | Vendorvlag voor read-only, gebruikt door `oma agent spawn --read-only`. Als die ontbreekt, gebruikt de builder zijn ingebouwde opties voor `claude`, `codex`, `grok`, `pi` en `qwen`; elke andere vendor weigert de start. |
 | `edit_only_flag` | string | Vendorvlag die bestandsbewerkingen goedkeurt en verder niets, gebruikt door `--edit-only`. Als die ontbreekt, gebruikt de builder zijn ingebouwde modus; een vendor zonder zo'n modus weigert de start. Een vlag die elke tool goedkeurt, wordt geweigerd. |
 | `output_format_flag` | string | Vlag die machineleesbare uitvoer selecteert. |
 | `output_format` | string | Waarde die bij `output_format_flag` hoort. |

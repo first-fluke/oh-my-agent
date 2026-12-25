@@ -305,7 +305,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [options]
 | `--vendor` | — | CLI vendor override. `--help` lists `antigravity`, `claude`, `codex`, `cursor`, `opencode`, `qwen`, `grok`, and `pi`. | Resolved from config |
 | `--workspace` | `-w` | Working directory for the agent. If omitted or `.`, the first usual folder of the role that exists, such as `apps/web`, or else the current directory. | Auto-detected or `.` |
 | `--isolation` | — | Isolation mode: `worktree` creates a git worktree per spawn; the default is `none`. | `none` |
-| `--read-only` | — | Restrict the spawned agent to non-destructive tools and suppress auto-approve flags. | `false` |
+| `--read-only` | — | For a reviewer: the agent changes no file, and its answer is saved as its report. See [`agent spawn`](./commands.md#agent-spawn). | `false` |
 
 **Validation:**
 - `agent-id` and `session-id` must not contain `..`, `?`, `#`, `%`, or control characters. `agent spawn` has no fixed list of agent IDs; model and vendor routing recognize `architecture`, `design`, `qa`, `judge`, `pm`, `engineer`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra`, and `explore`, plus aliases such as `backend-engineer`, `qa-reviewer`, and `research-explorer`.

@@ -575,7 +575,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [--vendor <vendor>] [-w <worksp
 | `--resumed-from <run-id>` | Vincula uma nova tentativa ao ID da execução anterior. |
 | `--task-id <id>` | ID da tarefa no plano da sessão. Por padrão, o ID do agente. |
 | `--isolation <mode>` | Modo de isolamento por execução. Atualmente suporta `worktree`: cria um novo worktree git em `${tmpdir}/oma-worktrees/{sessionId}/{agentId}` na branch `oma/{sessionId}/{agentId}` e executa o agente nele. O worktree é mantido após o término, com as alterações do agente sem commit; os comandos para revisá-las, fazer commit, fazer merge ou descartá-las são exibidos (sem merge automático). |
-| `--read-only` | Limita o agente iniciado a ferramentas não destrutivas e remove as opções de autoaprovação. Usado internamente por `oma skill eval --live`. |
+| `--read-only` | Para um revisor: o agente não altera nenhum arquivo, e a última mensagem dele é salva como relatório em `.agents/results/`. `claude`, `codex`, `grok` e `qwen` iniciam com as opções de [`agent review`](#agent-review); essa seção também diz o que um agente assim pode fazer e de qual versão ele precisa. `pi` inicia sem as ferramentas de edição e de shell. Qualquer outro vendor precisa de um `read_only_flag` na configuração e é recusado sem ele. |
 | `--fallback-vendors <vendors>` | Ativa uma cadeia ordenada, separada por vírgulas, de até três vendors de CLI configurados. A continuação exige uma falha reconhecida de cota, limite de taxa ou falha transitória, além de um novo ponto de controle de transferência segura. |
 
 **Resolução do vendor:** a opção `--vendor` tem prioridade, seguida pela substituição `agents:` em `oma-config.yaml` e, depois, pelos valores padrão de agente do `model_preset` ativo.

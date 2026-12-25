@@ -86,7 +86,7 @@ oma agent spawn backend "Implement user auth API with JWT" 20260324-143000 -w ./
 | `-w, --workspace <path>` | Werkmap voor de agent. Zonder waarde of met `.` de eerste gebruikelijke map van de rol die bestaat, zoals `apps/web`, en anders de huidige map. |
 | `--task-id <id>` | Koppelt de spawn aan een taak in het sessieplan; standaard de agent-ID. |
 | `--isolation worktree` | Maakt een git-worktree voor de spawn; standaard is er geen extra isolatie. |
-| `--read-only` | Beperkt het child tot inspectietools en onderdrukt auto-approve-vlaggen. |
+| `--read-only` | Voor een reviewer: de agent wijzigt geen bestand, en zijn antwoord wordt als rapport opgeslagen. |
 | `--resumed-from <run-id>` | Koppelt een retry aan de voorafgaande run. |
 | `--fallback-vendors <vendors>` | Geordende, door komma's gescheiden keten van fallbackvendors voor deze spawn. |
 

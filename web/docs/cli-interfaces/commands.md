@@ -607,7 +607,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [--vendor <vendor>] [-w <worksp
 | `--resumed-from <run-id>` | Link a retry to its preceding run ID. |
 | `--task-id <id>` | Task ID from the session plan. Defaults to the agent ID. |
 | `--isolation <mode>` | Per-spawn isolation mode. Currently supports `worktree`: creates a fresh git worktree at `${tmpdir}/oma-worktrees/{sessionId}/{agentId}` on branch `oma/{sessionId}/{agentId}` and runs the agent there. The worktree is retained after exit, with the agent's changes uncommitted; the commands to review, commit, merge, or discard them are printed (no auto-merge). |
-| `--read-only` | Restrict the spawned agent to non-destructive tools (suppresses auto-approve flags). Used internally by `oma skill eval --live`. |
+| `--read-only` | For a reviewer: the agent changes no file, and its last message is saved as its report in `.agents/results/`. `claude`, `codex`, `grok`, and `qwen` start with the options of [`agent review`](#agent-review); that section says what such an agent can do and which version it needs. `pi` starts without its edit and shell tools. Any other vendor needs a `read_only_flag` in its configuration and is refused without one. |
 | `--fallback-vendors <vendors>` | Opt in to an ordered, comma-separated chain of up to three configured CLI vendors. Continuation requires a recognized quota/rate-limit/transient failure and a fresh safe-handoff checkpoint. |
 
 **Vendor resolution order:** `--vendor` flag > `agents:` override in `oma-config.yaml` > active `model_preset` agent defaults.

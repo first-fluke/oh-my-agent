@@ -185,7 +185,7 @@ The finish command validates the claim, current contract, current receipts, and 
 
 ## Spawned and native behavior
 
-`oma agent spawn` creates a run, injects the run identity and result instructions into the child prompt, and lets the parent capture the child exit code. A child should write its claim and report its artifacts; the parent finalizes the managed receipt. A read-only child returns one `OMA_RESULT_JSON: {...}` line; the parent persists it, and its `verificationSkipped` explanation remains distinct from executable verification.
+`oma agent spawn` creates a run, injects the run identity and result instructions into the child prompt, and lets the parent capture the child exit code. A child should write its claim and report its artifacts; the parent finalizes the managed receipt. A read-only child ends its last message with one `OMA_RESULT_JSON: {...}` line. The parent persists that line and saves the rest of the message as the report in `.agents/results/`. The `verificationSkipped` explanation remains distinct from executable verification.
 
 The human-readable result files in `.agents/results/` and memory notes in `.agents/state/memories/` help people follow progress. The machine-readable receipt in `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` is the evidence used for reuse and resume.
 

@@ -233,7 +233,7 @@ Le fichier de capacités géré `.agents/skills/oma-orchestration/config/cli-con
 | `subcommand` | chaîne | Sous-commande insérée avant les options, comme `codex exec`. |
 | `prompt_flag` | chaîne, ou `none`/`null` pour désactiver | Option associée à l’invite ; une invite positionnelle est utilisée lorsque l’option est désactivée. |
 | `auto_approve_flag` | chaîne | Option de contournement des permissions du fournisseur pour les exécutions en écriture. Supprimée en mode lecture seule, et jamais utilisée par `oma agent review`. |
-| `read_only_flag` | chaîne | Option en lecture seule du fournisseur. Si elle est absente, le constructeur utilise son repli propre au fournisseur ou avertit. |
+| `read_only_flag` | chaîne | Option en lecture seule du fournisseur, utilisée par `oma agent spawn --read-only`. Si elle est absente, le constructeur utilise ses options intégrées pour `claude`, `codex`, `grok`, `pi` et `qwen` ; tout autre fournisseur refuse le lancement. |
 | `edit_only_flag` | chaîne | Option du fournisseur qui approuve les modifications de fichiers et rien d’autre, utilisée par `--edit-only`. Si elle est absente, le constructeur utilise son mode intégré ; un fournisseur qui n’en a pas refuse le lancement. Une option qui approuve tous les outils est rejetée. |
 | `output_format_flag` | chaîne | Option qui sélectionne une sortie lisible par machine. |
 | `output_format` | chaîne | Valeur associée à `output_format_flag`. |

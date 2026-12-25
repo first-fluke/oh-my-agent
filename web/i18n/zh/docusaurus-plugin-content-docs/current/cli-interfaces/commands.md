@@ -564,7 +564,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [--vendor <vendor>] [-w <worksp
 | `--resumed-from <run-id>` | 将这次重试关联到前一次运行的 ID。 |
 | `--task-id <id>` | 会话计划中的任务 ID。默认为智能体 ID。 |
 | `--isolation <mode>` | 单次启动的隔离模式。目前支持 `worktree`：在 `${tmpdir}/oma-worktrees/{sessionId}/{agentId}` 创建新的 Git 工作树（分支为 `oma/{sessionId}/{agentId}`），并在其中运行智能体。退出后工作树会保留，智能体的改动尚未提交；会打印用于审查、提交、合并或丢弃的命令（不会自动合并）。 |
-| `--read-only` | 将启动的智能体限制为只能使用非破坏性工具（不附加自动批准标志）。`oma skill eval --live` 在内部使用此选项。 |
+| `--read-only` | 用于审查者：智能体不会更改任何文件，它的最后一条消息会作为报告保存到 `.agents/results/`。`claude`、`codex`、`grok` 和 `qwen` 使用 [`agent review`](#agent-review) 的选项启动；该节还说明这样的智能体能做什么以及需要哪个版本。`pi` 启动时不带编辑工具和 shell 工具。其他供应商需要在配置中设置 `read_only_flag`，否则会被拒绝。 |
 | `--fallback-vendors <vendors>` | 选择启用一条有序的回退链，以逗号分隔，最多包含三个已配置的 CLI 供应商。只有出现可识别的配额、速率限制或暂时性故障，并且有新的安全交接检查点时，才会继续执行。 |
 
 **供应商解析顺序**：`--vendor` 标志 > `oma-config.yaml` 中的 `agents:` 覆盖项 > 当前 `model_preset` 的智能体默认值。

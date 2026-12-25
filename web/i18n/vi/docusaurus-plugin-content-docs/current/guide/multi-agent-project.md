@@ -86,7 +86,7 @@ oma agent spawn backend "Implement user auth API with JWT" 20260324-143000 -w ./
 | `-w, --workspace <path>` | Thư mục làm việc của agent. Nếu bỏ qua hoặc đặt là `.`, dùng thư mục thông dụng đầu tiên của vai trò có tồn tại, ví dụ `apps/web`; nếu không có thì dùng thư mục hiện tại. |
 | `--task-id <id>` | Gắn spawn với task trong session plan; mặc định là agent ID. |
 | `--isolation worktree` | Tạo git worktree cho spawn; mặc định không thêm isolation. |
-| `--read-only` | Chỉ cho child dùng tool inspection và tắt flag auto-approve. |
+| `--read-only` | Dành cho reviewer: agent không thay đổi file nào, và câu trả lời của nó được lưu thành báo cáo. |
 | `--resumed-from <run-id>` | Liên kết một lần retry với run trước nó. |
 | `--fallback-vendors <vendors>` | Chuỗi vendor fallback có thứ tự, phân tách bằng dấu phẩy, cho lần spawn này. |
 
