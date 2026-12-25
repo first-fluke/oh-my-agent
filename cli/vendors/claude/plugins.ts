@@ -1,5 +1,6 @@
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { hostFolder } from "../../utils/host-folder.js";
 import { safeReadJson } from "../../utils/safe-json.js";
 
 type Settings = { enabledPlugins?: Record<string, unknown> };
@@ -20,7 +21,7 @@ export function enabledClaudePlugins(
   projectRoot: string,
   { env = process.env, home = homedir() } = {},
 ): Array<{ id: string; path: string }> {
-  const config = env.CLAUDE_CONFIG_DIR?.trim() || join(home, ".claude");
+  const config = hostFolder("claude", { env, home }).read;
   const plugins =
     env.CLAUDE_CODE_PLUGIN_CACHE_DIR?.trim() || join(config, "plugins");
   const on: Record<string, unknown> = {};

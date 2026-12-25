@@ -13,24 +13,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
-  kiroHome,
   kiroWorkspaceId,
   kiroWorkspaceRoot,
   trustKiroWorkspace,
 } from "./trust.js";
-
-describe.skipIf(process.platform === "win32")("kiroHome", () => {
-  it("uses an absolute KIRO_HOME outside HOME, else ~/.kiro", () => {
-    expect(kiroHome({}, "/Users/me")).toBe("/Users/me/.kiro");
-    expect(kiroHome({ KIRO_HOME: "/opt/kiro" }, "/Users/me")).toBe("/opt/kiro");
-    expect(kiroHome({ KIRO_HOME: "relative" }, "/Users/me")).toBe(
-      "/Users/me/.kiro",
-    );
-    expect(kiroHome({ KIRO_HOME: "/Users" }, "/Users/me")).toBe(
-      "/Users/me/.kiro",
-    );
-  });
-});
 
 describe.skipIf(process.platform === "win32")("trustKiroWorkspace", () => {
   let dir: string;

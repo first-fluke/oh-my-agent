@@ -1,5 +1,18 @@
 import { homedir } from "node:os";
-import { relative, sep } from "node:path";
+import { isAbsolute, relative, sep } from "node:path";
+
+/** `path` seen from `root`, or undefined when it is not below it. */
+function below(root: string, path: string): string | undefined {
+  const rel = relative(root, path);
+  // On Windows a path on another drive stays absolute.
+  return rel.startsWith("..") || isAbsolute(rel) ? undefined : rel;
+}
+
+/** `~/…` for a path below the user's HOME, any other path as it is. */
+export function tildePath(path: string): string {
+  const fromHome = below(homedir(), path);
+  return fromHome ? `~${sep}${fromHome}` : path;
+}
 
 /**
  * Format an absolute path for display. Paths under the install root render as
@@ -8,16 +21,7 @@ import { relative, sep } from "node:path";
  * root-relative-only formatter would emit unreadable `../../` chains.
  */
 export function displayPath(entryPath: string, installRoot: string): string {
-  const fromRoot = relative(installRoot, entryPath);
+  const fromRoot = below(installRoot, entryPath);
   if (fromRoot === "") return "<root>";
-  if (!fromRoot.startsWith("..")) {
-    return `<root>${sep}${fromRoot}`;
-  }
-
-  const fromHome = relative(homedir(), entryPath);
-  if (fromHome !== "" && !fromHome.startsWith("..")) {
-    return `~${sep}${fromHome}`;
-  }
-
-  return entryPath;
+  return fromRoot ? `<root>${sep}${fromRoot}` : tildePath(entryPath);
 }

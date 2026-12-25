@@ -26,7 +26,7 @@ oh-my-agent edytuje w `config.toml` tylko objęte tabele. Ponownie odczytuje wyn
 - nie włącza ponownie hooka wyłączonego (`enabled = false`),
 - nie dotyka Codex, zanim Codex utworzy swój katalog domowy.
 
-Instalacja globalna (`~/.codex/hooks.json`) dostaje wyłącznie wpisy per hook, bo nie ma projektu, któremu można zaufać.
+Instalacja globalna (`$CODEX_HOME/hooks.json`, domyślnie `~/.codex/hooks.json`) dostaje wyłącznie wpisy per hook, bo nie ma projektu, któremu można zaufać.
 
 ---
 

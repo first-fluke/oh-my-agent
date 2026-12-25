@@ -9,6 +9,7 @@ import {
 } from "../../platform/skills-installer.js";
 import type { CLICheck, SkillCheck } from "../../types/index.js";
 import { claudeReadsAgentsMd } from "../../utils/claude-version.js";
+import { readFolders } from "../../utils/host-folder.js";
 import { isRecord } from "../../utils/type-guards.js";
 import { browserMcpDocument } from "../../vendors/browser-mcp-document.js";
 import { browserMcpTargets } from "../../vendors/browser-mcp-targets.js";
@@ -127,8 +128,12 @@ export function checkMCPConfig(
   root: string,
   vendor: string,
 ): { configured: boolean; path?: string } {
+  const folders = readFolders();
   for (const global of [false, true]) {
-    for (const target of browserMcpTargets(root, [vendor], { global })) {
+    for (const target of browserMcpTargets(root, [vendor], {
+      global,
+      folders,
+    })) {
       // Every target list starts with OMA's own template, which no host reads.
       if (target.removeOnly || target.path === join(root, ".agents/mcp.json"))
         continue;

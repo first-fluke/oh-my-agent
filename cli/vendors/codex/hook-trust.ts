@@ -13,6 +13,9 @@
  *     changed hook shows "Hooks need review" in the TUI and is silently left
  *     out by `codex exec`, so every oma update that touches a hook command
  *     would otherwise switch the hooks off until the user reviews them.
+ *     The path is the one of the file that Codex reads (0.180,
+ *     `find_codex_home`): `$CODEX_HOME` with its links resolved, `~/.codex` as
+ *     it is spelled; a link that stands for the file itself is not resolved.
  *
  * oma writes both for its own hooks only (`oma-hook-*` name or the
  * `oma-hook.sh` wrapper): a user's hooks in the same file stay theirs to
@@ -32,8 +35,7 @@
 
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, realpathSync } from "node:fs";
-import { homedir } from "node:os";
-import { join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { safeWriteFile } from "../../utils/safe-write.js";
 import {
   editTomlTables,
@@ -85,11 +87,6 @@ const DEFAULT_TIMEOUT_SEC = 600;
 const SESSION_END_DEFAULT_TIMEOUT_SEC = 1;
 const SESSION_END_MAX_TIMEOUT_SEC = 3;
 const DEFAULT_HOOK_OUTPUT_TOKEN_LIMIT = 2500;
-
-/** `$CODEX_HOME`, default `~/.codex`. */
-export function codexHome(): string {
-  return process.env.CODEX_HOME || join(homedir(), ".codex");
-}
 
 function normalizedTimeout(event: string, timeout: unknown): number {
   const value =
@@ -211,11 +208,11 @@ export interface CodexHookTrustResult {
 }
 
 export interface CodexHookTrustOptions {
-  /** `$CODEX_HOME/config.toml`. */
+  /** `config.toml` in the folder that Codex reads. */
   configPath: string;
-  /** The hooks.json oma wrote. */
+  /** The hooks.json that Codex reads. */
   hooksPath: string;
-  /** Project root to trust; omit for a global (`~/.codex`) install. */
+  /** Project root to trust; omit for a global install. */
   projectRoot?: string;
 }
 
@@ -252,9 +249,13 @@ export function trustCodexOmaHooks(
   } catch {
     return none(`${hooksPath} is not valid JSON — skipped`);
   }
-  // Codex keys hooks by the discovered path (not realpath'd); cover a
-  // symlinked checkout under both spellings.
-  const keySources = [...new Set([hooksPath, realpathOr(hooksPath)])];
+  // Cover a folder that is reached through a link under both spellings.
+  const keySources = [
+    ...new Set([
+      hooksPath,
+      join(realpathOr(dirname(hooksPath)), basename(hooksPath)),
+    ]),
+  ];
   const entries = keySources.flatMap((source) =>
     codexOmaHookTrustEntries(hooksDoc, source),
   );
@@ -299,16 +300,4 @@ export function trustCodexOmaHooks(
   if (!result.outcomes.includes("changed")) return none();
   safeWriteFile(configPath, result.text);
   return { changed: true, trusted };
-}
-
-/** Trust oma's Codex hooks for a project (or, without a root, a global) install. */
-export function ensureCodexHookTrust(
-  hooksPath: string,
-  projectRoot?: string,
-): CodexHookTrustResult {
-  return trustCodexOmaHooks({
-    configPath: join(codexHome(), "config.toml"),
-    hooksPath,
-    ...(projectRoot ? { projectRoot } : {}),
-  });
 }

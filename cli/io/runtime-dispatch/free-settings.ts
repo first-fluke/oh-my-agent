@@ -6,6 +6,7 @@ import {
   FreeProviderError,
   type LlmProvider,
 } from "../../utils/free-provider.js";
+import { hostFolder } from "../../utils/host-folder.js";
 import { isRecord } from "../../utils/type-guards.js";
 
 interface FreeSettingsRequest {
@@ -26,16 +27,14 @@ export function assertFreeSettings({
   const files = new Set<string>();
   const home = env.HOME ?? homedir();
   if (vendor === "claude") {
-    files.add(
-      join(env.CLAUDE_CONFIG_DIR ?? join(home, ".claude"), "settings.json"),
-    );
+    files.add(join(hostFolder("claude", { env, home }).read, "settings.json"));
     files.add(
       process.platform === "darwin"
         ? "/Library/Application Support/ClaudeCode/managed-settings.json"
         : "/etc/claude-code/managed-settings.json",
     );
   } else {
-    files.add(join(home, ".qwen", "settings.json"));
+    files.add(join(hostFolder("qwen", { env, home }).read, "settings.json"));
     files.add(
       env.QWEN_CODE_SYSTEM_SETTINGS_PATH ??
         (process.platform === "darwin"

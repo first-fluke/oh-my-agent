@@ -26,7 +26,7 @@ oh-my-agent edita solo las tablas afectadas de `config.toml`. Vuelve a leer el r
 - vuelve a activar un hook que hayas desactivado (`enabled = false`),
 - toca Codex antes de que Codex haya creado su directorio home.
 
-Una instalación global (`~/.codex/hooks.json`) recibe solo las entradas por hook, porque no hay un proyecto en el que confiar.
+Una instalación global (`$CODEX_HOME/hooks.json`, por defecto `~/.codex/hooks.json`) recibe solo las entradas por hook, porque no hay un proyecto en el que confiar.
 
 ---
 

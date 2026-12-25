@@ -1,16 +1,23 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { homedir } from "node:os";
 import { join } from "node:path";
 import { validateEventEnvelope } from "../../../.agents/hooks/core/event-contract.ts";
 import { AGENTS_STATE_DIR, agentsPathFromRoot } from "../../constants/paths.js";
 import { isGitRepo, isPathGitIgnored } from "../../io/gitignore.js";
+import { safeGetInstallMode } from "../../platform/install-context.js";
 import {
   listSessionIds,
   readableIndexPath,
   sessionArchiveRoots,
   sessionDir,
 } from "../../state/events.js";
+import { tildePath } from "../../utils/display-path.js";
+import { hostPath, readFolders } from "../../utils/host-folder.js";
 import { isRecord } from "../../utils/type-guards.js";
-import { qwenHookApprovalState } from "../../vendors/qwen/hook-approvals.js";
+import {
+  qwenHookApprovalState,
+  qwenHookApprovalsPath,
+} from "../../vendors/qwen/hook-approvals.js";
 import { dispatchedHandlerIds } from "../hook/dispatch.js";
 import type {
   HookOrderDoctorCheck,
@@ -242,9 +249,12 @@ function collectAntigravityHookOrder(projectDir: string): HookOrderDoctorCheck {
   };
 }
 
+/** The hooks of a global install are in the user folders that the hosts read. */
 function collectHookOrder(projectDir: string): HookOrderDoctorCheck[] {
+  const global = safeGetInstallMode() === "global";
+  const nativeRoot = global ? homedir() : projectDir;
   const checks: HookOrderDoctorCheck[] = HOOK_SETTINGS.map((spec) => {
-    const settingsPath = join(projectDir, ...spec.path.split("/"));
+    const settingsPath = hostPath(nativeRoot, spec.path, global, readFolders());
     if (!existsSync(settingsPath)) {
       return {
         vendor: spec.vendor,
@@ -274,6 +284,9 @@ function collectHookOrder(projectDir: string): HookOrderDoctorCheck[] {
     for (const promptEvent of spec.promptEvents) {
       const order = eventOrder(parsed.value, spec.vendor, promptEvent);
       if (order.length === 0) continue;
+      // In user settings all of them can be the user's own.
+      if (global && !EXPECTED_PROMPT_HOOKS.some((name) => order.includes(name)))
+        continue;
       const memory = agentMemoryOrder(order);
       return {
         vendor: spec.vendor,
@@ -431,15 +444,20 @@ export function collectStateDoctorCheck(projectDir: string): StateDoctorCheck {
   }
   // Qwen withholds project hooks until that exact configuration is approved
   // in ~/.qwen/hookApprovals.json (`oma link qwen` records it for oma hooks).
-  if (hookOrder.some((check) => check.vendor === "qwen" && check.configured)) {
+  // The hooks in its user settings need no approval.
+  if (
+    safeGetInstallMode() === "project" &&
+    hookOrder.some((check) => check.vendor === "qwen" && check.configured)
+  ) {
     const approval = qwenHookApprovalState(projectDir);
+    const approvals = tildePath(qwenHookApprovalsPath());
     if (approval === "pending") {
       issues.push(
-        "qwen project hooks are not approved in ~/.qwen/hookApprovals.json (run `oma link qwen`, or review them with /hooks in Qwen Code)",
+        `qwen project hooks are not approved in ${approvals} (run \`oma link qwen\`, or review them with /hooks in Qwen Code)`,
       );
     } else if (approval === "rejected") {
       issues.push(
-        "qwen project hooks were rejected in Qwen Code (remove the entry from ~/.qwen/hookApprovals.json to reconsider)",
+        `qwen project hooks were rejected in Qwen Code (remove the entry from ${approvals} to reconsider)`,
       );
     }
   }

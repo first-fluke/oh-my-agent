@@ -22,8 +22,8 @@
  */
 
 import { existsSync, readFileSync, realpathSync } from "node:fs";
-import { homedir } from "node:os";
 import { isAbsolute, join, sep } from "node:path";
+import { hostFolder } from "../../utils/host-folder.js";
 import { parseJsonForMerge } from "../../utils/merge-read.js";
 import { safeWriteFile } from "../../utils/safe-write.js";
 
@@ -31,11 +31,6 @@ export interface CopilotTrustResult {
   changed: boolean;
   alreadyTrusted: boolean;
   reason?: string;
-}
-
-/** `$COPILOT_HOME`, default `~/.copilot`. */
-export function copilotHome(): string {
-  return process.env.COPILOT_HOME || join(homedir(), ".copilot");
 }
 
 function realpathOr(path: string): string {
@@ -122,5 +117,8 @@ export function trustCopilotFolder(
 export function ensureCopilotFolderTrust(
   projectRoot: string,
 ): CopilotTrustResult {
-  return trustCopilotFolder(join(copilotHome(), "config.json"), projectRoot);
+  return trustCopilotFolder(
+    join(hostFolder("copilot").read, "config.json"),
+    projectRoot,
+  );
 }

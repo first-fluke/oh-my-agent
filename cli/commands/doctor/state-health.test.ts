@@ -7,7 +7,8 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { setInstallContext } from "../../platform/install-context.js";
 import { activateWorkflowSession, eventsPath } from "../../state/events.js";
 import { collectStateDoctorCheck } from "./state-health.js";
 
@@ -61,7 +62,10 @@ describe("prompt hook order", () => {
   beforeEach(() => {
     projectDir = mkdtempSync(join(tmpdir(), "oma-hook-order-doctor-"));
   });
-  afterEach(() => rmSync(projectDir, { recursive: true, force: true }));
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    rmSync(projectDir, { recursive: true, force: true });
+  });
 
   function writeSettings(path: string, hooks: Record<string, unknown>): void {
     const file = join(projectDir, ...path.split("/"));
@@ -134,6 +138,27 @@ describe("prompt hook order", () => {
     });
     expect(order?.order.slice(0, 3)).toEqual(CHAIN_PREFIX);
     expect(check.issues).not.toContain("hook order invalid: cursor");
+  });
+
+  it("reads the hooks of a global install in the folder that the host reads", () => {
+    vi.stubEnv("CODEX_HOME", join(projectDir, "codex home"));
+    setInstallContext({ mode: "global", installRoot: projectDir });
+    const codex = () =>
+      collectStateDoctorCheck(projectDir).hookOrder.find(
+        (entry) => entry.vendor === "codex",
+      );
+    // Without oma in it, the order of the user's own hooks is their business.
+    const own = { hooks: [{ command: "./my-hook.sh" }] };
+    writeSettings("codex home/hooks.json", { UserPromptSubmit: [own] });
+    expect(codex()?.configured).toBe(false);
+
+    writeSettings("codex home/hooks.json", {
+      UserPromptSubmit: [
+        wrapperGroup("codex", "codex home/hooks", "UserPromptSubmit"),
+        own,
+      ],
+    });
+    expect(codex()).toMatchObject({ configured: true, ok: true });
   });
 
   it("still reports per-script entries registered out of order", () => {

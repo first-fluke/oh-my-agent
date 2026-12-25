@@ -5,6 +5,7 @@ import { existsSync, readdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { DOMAIN_PRESETS } from "../../platform/domain-presets.js";
+import { hostFolder } from "../../utils/host-folder.js";
 import { enabledClaudePlugins } from "../../vendors/claude/plugins.js";
 import { enabledCodexPlugins } from "../../vendors/codex/plugins.js";
 
@@ -39,8 +40,8 @@ export function collectPluginDuplicates(
   { env = process.env, home = homedir() } = {},
 ): PluginDuplicate[] {
   const options = { env, home };
-  const claude = env.CLAUDE_CONFIG_DIR?.trim() || join(home, ".claude");
-  const codex = env.CODEX_HOME?.trim() || join(home, ".codex");
+  const claude = hostFolder("claude", options).read;
+  const codex = hostFolder("codex", options).read;
   const hosts = [
     {
       host: "Claude Code" as const,

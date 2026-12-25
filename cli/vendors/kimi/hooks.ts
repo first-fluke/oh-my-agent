@@ -15,10 +15,11 @@ import { removeHookCopies } from "../../platform/hooks-composer/script-copy.js";
 import type { HookVariant } from "../../platform/hooks-composer/variant-types.js";
 import { chainTimeoutSeconds } from "../../platform/hooks-composer.js";
 import { safeGetInstallMode } from "../../platform/install-context.js";
+import { tildePath } from "../../utils/display-path.js";
+import { hostFolder } from "../../utils/host-folder.js";
 import { readTomlMergeBaseOrWarn } from "../../utils/merge-read.js";
 import { atomicWriteFileSync, safeWriteFile } from "../../utils/safe-write.js";
 import { isRecord } from "../../utils/type-guards.js";
-import { KIMI_HOME_MISSING_REASON, kimiHome } from "./auth.js";
 
 const VARIANT = withDiagnosticFeedbackHookEvents(kimiVariant as HookVariant);
 
@@ -88,12 +89,16 @@ function isOmaManagedKimiHook(hook: unknown): boolean {
  *
  * Idempotent: re-running replaces oma-managed `[[hooks]]` entries and preserves
  * the user's own hooks and other config. Skips silently (returns a reason) when
- * `~/.kimi-code/` does not exist yet — Kimi creates it on first `kimi login`.
+ * the folder does not exist yet: Kimi creates it on first `kimi login`, and oma
+ * must not do that for it.
  */
 export function installKimiHooks(sourceDir: string): KimiHookInstallResult {
-  const base = kimiHome();
+  const base = hostFolder("kimi").install;
   if (!existsSync(base)) {
-    return { installed: false, reason: KIMI_HOME_MISSING_REASON };
+    return {
+      installed: false,
+      reason: `${tildePath(base)} not found — run \`kimi login\` first, then re-link`,
+    };
   }
 
   const hooksDir = join(base, "hooks");

@@ -6,6 +6,8 @@ import {
   VENDORS,
 } from "../../constants/index.js";
 import type { CliTool, CliVendor, VendorType } from "../../types/index.js";
+import { tildePath } from "../../utils/display-path.js";
+import { type HostFolders, hostPath } from "../../utils/host-folder.js";
 import { safeGetInstallMode } from "../install-context.js";
 import { canProjectSource } from "./persistent-source.js";
 
@@ -40,22 +42,24 @@ export function isExtensionVendor(v: string): boolean {
  * Resolve the absolute directory where vendor skill symlinks should live.
  *
  * Mode-aware: when the active install context is "global", uses `spec.homePath`
- * under the actual `homedir()`. Otherwise uses
- * `spec.projectPath`. Vendors with `requiresHomeConsent` always resolve under
- * the user's HOME regardless of mode (matches hermes legacy semantics).
+ * in the user folder of the host (`hostFolder`; `folders` names another one).
+ * Otherwise uses `spec.projectPath`. Vendors with `requiresHomeConsent` always
+ * resolve to the user folder regardless of mode (matches hermes legacy
+ * semantics).
  */
-export function vendorSkillsDir(cli: CliTool, installRoot: string): string {
+export function vendorSkillsDir(
+  cli: CliTool,
+  installRoot: string,
+  folders?: HostFolders,
+): string {
   const spec = CLI_SKILLS_DIR[cli];
+  return inUserFolder(cli)
+    ? hostPath(homedir(), spec.homePath, true, folders)
+    : join(installRoot, spec.projectPath);
+}
 
-  if (spec.requiresHomeConsent === true) {
-    return join(homedir(), spec.homePath);
-  }
-
-  if (safeGetInstallMode() === "global") {
-    return join(homedir(), spec.homePath);
-  }
-
-  return join(installRoot, spec.projectPath);
+function inUserFolder(cli: CliTool): boolean {
+  return vendorRequiresHomeConsent(cli) || safeGetInstallMode() === "global";
 }
 
 /**
@@ -68,13 +72,13 @@ export function vendorRequiresHomeConsent(cli: CliTool): boolean {
 }
 
 /**
- * User-facing display path for a vendor's skill directory.
- * Vendors that require home consent get a `~/...` prefix; project-base
- * vendors return the project-relative path verbatim.
+ * User-facing display path for a vendor's skill directory: the real folder,
+ * with `~` for HOME, or the project-relative path verbatim.
  */
 export function getVendorDisplayPath(cli: CliTool): string {
-  const spec = CLI_SKILLS_DIR[cli];
-  return spec.requiresHomeConsent ? `~/${spec.homePath}` : spec.projectPath;
+  return inUserFolder(cli)
+    ? tildePath(vendorSkillsDir(cli, ""))
+    : CLI_SKILLS_DIR[cli].projectPath;
 }
 
 /**
@@ -87,9 +91,7 @@ export function canLinkSkills(
   sources: readonly string[],
 ): boolean {
   const dir = vendorSkillsDir(cli, installRoot);
-  const global =
-    vendorRequiresHomeConsent(cli) || safeGetInstallMode() === "global";
   return sources.every((source) =>
-    canProjectSource(installRoot, dir, source, global),
+    canProjectSource(installRoot, dir, source, inUserFolder(cli)),
   );
 }

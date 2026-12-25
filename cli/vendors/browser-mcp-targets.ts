@@ -6,11 +6,18 @@ import {
   type OpencodeFamilyVendor,
 } from "../constants/opencode-family.js";
 import type { CliVendor } from "../types/index.js";
+import {
+  claudeStateFile,
+  type HostFolders,
+  hostPath,
+} from "../utils/host-folder.js";
 
 export type BrowserMcpOptions = {
   global?: boolean;
   dryRun?: boolean;
   home?: string;
+  /** The user folders of the hosts, if not the ones oma installs into. */
+  folders?: HostFolders;
 };
 export type BrowserMcpTarget = {
   path: string;
@@ -77,10 +84,6 @@ export function reconciliationMcpTargets(
   return targets;
 }
 
-export function piAgentDir(home: string): string {
-  return process.env.PI_CODING_AGENT_DIR?.trim() || join(home, ".pi", "agent");
-}
-
 /** Native load paths; references and scope semantics are recorded in docs/browser-mcp.md. */
 export function browserMcpTargets(
   root: string,
@@ -89,8 +92,9 @@ export function browserMcpTargets(
 ): BrowserMcpTarget[] {
   const home = options.home ?? homedir();
   const project = (path: string) => join(root, path);
+  const user = (path: string) => hostPath(home, path, true, options.folders);
   const scoped = (local: string, global: string) =>
-    options.global ? join(home, global) : project(local);
+    options.global ? user(global) : project(local);
   const json = (path: string, keys = ["mcpServers"]): BrowserMcpTarget[] => [
     { path, keys, format: "json" },
   ];
@@ -108,10 +112,7 @@ export function browserMcpTargets(
       const spec = OPENCODE_FAMILY_HOSTS[host];
       const name = spec.configBasename;
       const base = options.global
-        ? join(
-            process.env.XDG_CONFIG_HOME?.trim() || join(home, ".config"),
-            spec.configDirName,
-          )
+        ? user(`.config/${spec.configDirName}`)
         : root;
       const candidates = [
         join(base, `${name}.json`),
@@ -132,7 +133,7 @@ export function browserMcpTargets(
     // `~/.claude.json` is Claude Code's own state, so it is only kept in sync.
     claude: () =>
       options.global
-        ? json(join(home, ".claude.json"))
+        ? json(claudeStateFile(user(".claude"), { home }))
         : seeded(json(project(".mcp.json")), {
             serena: {},
             catalog: "missing",
@@ -145,14 +146,7 @@ export function browserMcpTargets(
       })),
     codex: () =>
       seeded(
-        toml(
-          options.global
-            ? join(
-                process.env.CODEX_HOME?.trim() || join(home, ".codex"),
-                "config.toml",
-              )
-            : project(".codex/config.toml"),
-        ),
+        toml(scoped(".codex/config.toml", ".codex/config.toml")),
         // A cold start pays for the language servers' initialization.
         { serena: { startup_timeout_sec: 90 }, chrome: {} },
       ),
@@ -191,8 +185,7 @@ export function browserMcpTargets(
     kimi: () => {
       if (!options.global)
         return seeded(json(project(".kimi-code/mcp.json")), { serena: {} });
-      const dir =
-        process.env.KIMI_CODE_HOME?.trim() || join(home, ".kimi-code");
+      const dir = user(".kimi-code");
       const target = json(join(dir, "mcp.json"));
       // Kimi creates its folder on the first login; oma does not.
       return existsSync(dir) ? seeded(target, { serena: {} }) : target;
@@ -220,33 +213,17 @@ export function browserMcpTargets(
     // public docs do not pin a project/user file oma may write, so the browser
     // MCP is not projected for this vendor.
     minimax: () => [],
-    qoder: () =>
-      json(
-        options.global
-          ? join(
-              process.env.QODER_CONFIG_DIR || join(home, ".qoder"),
-              "settings.json",
-            )
-          : project(".qoder/settings.json"),
-      ),
+    qoder: () => json(scoped(".qoder/settings.json", ".qoder/settings.json")),
     copilot: () =>
       json(scoped(".github/mcp.json", ".copilot/mcp-config.json")).map(
         (target) => ({ ...target, entry: "copilot" }),
       ),
     opencode: opencodeFamily("opencode"),
     kilo: opencodeFamily("kilo"),
-    pi: () =>
-      json(
-        options.global
-          ? join(piAgentDir(home), "mcp.json")
-          : project(".pi/mcp.json"),
-      ),
+    pi: () => json(scoped(".pi/mcp.json", ".pi/agent/mcp.json")),
     hermes: () => [
       {
-        path: join(
-          process.env.HERMES_HOME?.trim() || join(home, ".hermes"),
-          "config.yaml",
-        ),
+        path: user(".hermes/config.yaml"),
         keys: ["mcp_servers"],
         format: "yaml",
       },

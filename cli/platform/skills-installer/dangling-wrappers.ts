@@ -9,15 +9,17 @@
  * its target is missing while the directory that should hold it still exists:
  * a missing `.agents/workflows/` is a broken install, not a retired workflow.
  *
- * Folders outside the install's native root (HOME-scoped vendor folders of a
- * project install) are not scanned: writing there needs the consent the vendor
- * selection records.
+ * A global installation is scanned in the folders that the hosts have now and in
+ * the standard ones below HOME: a target that is gone is gone for both. The
+ * HOME-scoped vendor folders of a project install are not scanned: writing there
+ * needs the consent the vendor selection records.
  */
 import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, relative, resolve, sep } from "node:path";
 import { CLI_SKILLS_DIR } from "../../constants/index.js";
 import type { CliTool } from "../../types/index.js";
+import { type HostFolders, hostPath } from "../../utils/host-folder.js";
 import { safeGetInstallMode } from "../install-context.js";
 import { canProjectSource, inside } from "./persistent-source.js";
 import { vendorSkillsDir } from "./vendor-dirs.js";
@@ -29,7 +31,7 @@ export const DANGLING_WRAPPER_FIX_COMMAND = "oma link";
 export interface DanglingWrapper {
   /** Absolute path of the entry to remove. */
   path: string;
-  /** `path` relative to the native root, with forward slashes. */
+  /** `path` relative to the native root, with forward slashes, if below it. */
   display: string;
   /** How ownership was proven. */
   kind: "link" | "generated";
@@ -53,10 +55,12 @@ function skillFolders(
   installRoot: string,
   nativeRoot: string,
   danglingOnly: boolean,
+  hostFolders?: HostFolders,
 ): string[] {
   const clis = Object.keys(CLI_SKILLS_DIR) as CliTool[];
   const folders = [
-    ...clis.map((cli) => vendorSkillsDir(cli, installRoot)),
+    ...clis.map((cli) => vendorSkillsDir(cli, installRoot, hostFolders)),
+    ...clis.map((cli) => join(nativeRoot, CLI_SKILLS_DIR[cli].homePath)),
     // The project path too: a global install can still hold project-era links.
     ...clis.map((cli) => join(nativeRoot, CLI_SKILLS_DIR[cli].projectPath)),
     // Retired vendor: nothing else prunes what earlier releases wrote.
@@ -82,21 +86,27 @@ export function findDanglingVendorWrappers(
   return scanWrappers(installRoot, nativeRoot, true);
 }
 
-/** Every wrapper this install owns, HOME-scoped folders included. */
+/**
+ * Every wrapper this install owns, HOME-scoped folders included. `hostFolders`
+ * names other user folders of the hosts than the ones they have now.
+ */
 export function findVendorWrappers(
   installRoot: string,
   nativeRoot: string,
+  hostFolders?: HostFolders,
 ): DanglingWrapper[] {
-  return scanWrappers(installRoot, nativeRoot, false);
+  return scanWrappers(installRoot, nativeRoot, false, hostFolders);
 }
 
 function scanWrappers(
   installRoot: string,
   nativeRoot: string,
   danglingOnly: boolean,
+  hostFolders?: HostFolders,
 ): DanglingWrapper[] {
   const links = new VendorLinks(installRoot);
   const native = resolve(nativeRoot);
+  const global = safeGetInstallMode() === "global";
   // A global projection is only pruned from a persistent install source (not
   // a temp directory or linked worktree).
   const persistent =
@@ -104,7 +114,8 @@ function scanWrappers(
     canProjectSource(installRoot, nativeRoot, installRoot, true);
   const scanned = (dir: string): boolean =>
     !danglingOnly ||
-    (inside(native, dir) && (persistent || inside(resolve(installRoot), dir)));
+    ((global || inside(native, dir)) &&
+      (persistent || inside(resolve(installRoot), dir)));
 
   const found: DanglingWrapper[] = [];
   const check = (path: string, container?: string): void => {
@@ -116,7 +127,7 @@ function scanWrappers(
     if (danglingOnly && !existsSync(join(installRoot, agents, holder))) return;
     found.push({
       path,
-      display: posix(relative(nativeRoot, path)),
+      display: inside(native, path) ? posix(relative(native, path)) : path,
       kind: entry.kind,
       target: posix(target),
       ...(container ? { container } : {}),
@@ -128,6 +139,7 @@ function scanWrappers(
       installRoot,
       nativeRoot,
       danglingOnly,
+      hostFolders,
     ).filter(scanned)) {
       for (const entry of readDir(dir)) {
         const path = join(dir, entry.name);
@@ -136,10 +148,12 @@ function scanWrappers(
       }
     }
     for (const [folder, suffix] of FILE_FOLDERS) {
-      const dir = resolve(nativeRoot, folder);
-      if (!scanned(dir)) continue;
-      for (const { name } of readDir(dir))
-        if (name.endsWith(suffix)) check(join(dir, name));
+      const own = hostPath(nativeRoot, folder, global, hostFolders);
+      for (const dir of new Set([resolve(own), resolve(nativeRoot, folder)])) {
+        if (!scanned(dir)) continue;
+        for (const { name } of readDir(dir))
+          if (name.endsWith(suffix)) check(join(dir, name));
+      }
     }
   } catch {
     return [];

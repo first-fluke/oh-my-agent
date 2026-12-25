@@ -7,9 +7,10 @@
  *   3. Wrapper exists + oma only in a well-known install dir → "pass"
  *   4. Wrapper exists + oma only via $OMA_BIN → "pass"
  *   5. No wrapper installed for a vendor → "skip" (no crash)
+ *   6. Global install → the wrapper in the user folder that the host reads
  */
 
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // ---------------------------------------------------------------------------
 // Hoist mock state so it is available before imports.
@@ -35,6 +36,7 @@ vi.mock("node:os", async (importOriginal) => {
   return { ...original, homedir: () => "/home/testuser" };
 });
 
+import { setInstallContext } from "../../platform/install-context.js";
 import { collectHookWrapperChecks } from "./hook-wrapper-check.js";
 
 // ---------------------------------------------------------------------------
@@ -71,6 +73,9 @@ function onlyTheseExist(wrapperSuffix: string, paths: string[]): void {
 
 beforeEach(() => {
   vi.clearAllMocks();
+});
+afterEach(() => {
+  vi.unstubAllEnvs();
 });
 
 // ---------------------------------------------------------------------------
@@ -131,6 +136,26 @@ describe("collectHookWrapperChecks", () => {
 
     expect(checks.find((c) => c.vendor === "claude")?.status).toBe("pass");
   });
+
+  it.each([
+    ["claude", "", "/home/testuser/.claude/hooks/oma-hook.sh"],
+    ["claude", "/data/claude config", "/data/claude config/hooks/oma-hook.sh"],
+    ["copilot", "", "/home/testuser/.copilot/hooks/oma-hook.sh"],
+    ["minimax", "", "/home/testuser/.minimax/oma-hook.sh"],
+  ])(
+    "finds the wrapper of a global install for %s (CLAUDE_CONFIG_DIR=%j)",
+    (vendor, folder, wrapper) => {
+      vi.stubEnv("CLAUDE_CONFIG_DIR", folder);
+      setInstallContext({ mode: "global", installRoot: "/home/testuser/.oma" });
+      onlyTheseExist(wrapper, ["/usr/local/bin/oma"]);
+
+      const checks = checkPosix("/home/testuser", makeEnv(["/usr/local/bin"]));
+
+      expect(checks.filter((c) => c.status === "pass")).toEqual([
+        expect.objectContaining({ vendor }),
+      ]);
+    },
+  );
 
   it("excludes the antigravity vendor (no oma-hook.sh — .agents/hooks.json runs handlers directly)", () => {
     fsState.existsSyncFn.mockReturnValue(false);

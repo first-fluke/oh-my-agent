@@ -21,6 +21,8 @@ Standaard beperkt `oma install` alles tot de huidige projectmap: de SSOT staat i
 
 Beide modi kunnen naast elkaar bestaan. `oma doctor` rapporteert beide installaties als ze aanwezig zijn en meldt afwijkingen tussen beide.
 
+Vendorconfiguraties komen in de map die de tool zelf leest. Wijst `CLAUDE_CONFIG_DIR` of `CODEX_HOME` een andere map aan, dan schrijft oma de skills, agenten, hooks, regels en instellingen daarheen in plaats van naar `~/.claude/` of `~/.codex/`. Hetzelfde geldt voor `COPILOT_HOME`, `GROK_HOME`, `HERMES_HOME`, `KIMI_CODE_HOME`, `KIRO_HOME`, `MINIMAX_DATA_DIR`, `PI_CODING_AGENT_DIR`, `QODER_CONFIG_DIR`, `QWEN_HOME` en `XDG_CONFIG_HOME` (OpenCode en Kilo). Een lege waarde telt als niet ingesteld. Er is één uitzondering. Sommige programma's geven elk account een map die de standaardmap spiegelt; de `skills` daarin is een link naar de standaardmap. Dan schrijft oma in de standaardmap, want zo bereikt het elk account. Als je later een variabele wijzigt, blijft de installatie in de andere map staan, en `oma uninstall --global` verwijdert oma uit alle mappen.
+
 Na een geslaagde globale installatie controleer je de bestanden onder de gebruikersmap en het opgeloste profiel:
 
 ```bash
@@ -142,9 +144,9 @@ Stel `OMA_HOME` in op een absoluut pad om globale gegevens die van OMA zijn naar
 OMA_HOME=/tmp/oma-test oma install --global
 ```
 
-`OMA_HOME` is de root voor globale opslag, geen installatiedoel voor projecten. Met de waarde hierboven staan de globale definities in `/tmp/oma-test/.agents/`; projectinstallatie en link gebruiken nog steeds `<cwd>/.agents/`. Vendoreigen instellingen en authenticatie blijven buiten `OMA_HOME`. Globale OpenCode-integratiebestanden worden geschreven naar `~/.config/opencode/` onder de echte HOME-map.
+`OMA_HOME` is de root voor globale opslag, geen installatiedoel voor projecten. Met de waarde hierboven staan de globale definities in `/tmp/oma-test/.agents/`; projectinstallatie en link gebruiken nog steeds `<cwd>/.agents/`. Vendoreigen instellingen en authenticatie blijven buiten `OMA_HOME`. Globale OpenCode-integratiebestanden worden geschreven naar `~/.config/opencode/` onder de echte HOME-map, of naar `$XDG_CONFIG_HOME/opencode/` wanneer die variabele is ingesteld.
 
-`OMA_STATE_HOME` is een expliciete uitzondering voor de runtimeopslag van profielen, L1 en projecten: het moet absoluut zijn en bevat `u/`. Als het niet is ingesteld, volgen profielen `OMA_HOME`. `XDG_CONFIG_HOME` verplaatst de OMA-status niet meer en wijzigt het OpenCode-uitvoerpad van OMA niet. Geheimen in de OS-keychain, AgentMemory/Honcho-gegevens en caches van beheerde toolchains blijven bij hun bestaande eigenaars.
+`OMA_STATE_HOME` is een expliciete uitzondering voor de runtimeopslag van profielen, L1 en projecten: het moet absoluut zijn en bevat `u/`. Als het niet is ingesteld, volgen profielen `OMA_HOME`. `XDG_CONFIG_HOME` verplaatst de OMA-status niet meer. Geheimen in de OS-keychain, AgentMemory/Honcho-gegevens en caches van beheerde toolchains blijven bij hun bestaande eigenaars.
 
 ## Indeling van de globale opslag {#global-storage-layout}
 

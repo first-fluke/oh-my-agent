@@ -1,5 +1,6 @@
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { hostPath } from "../utils/host-folder.js";
 import { loadProviders } from "../utils/providers.js";
 import { atomicWriteFileSync } from "../utils/safe-write.js";
 import { OMA_CODE_SERVER } from "../vendors/oma-code.js";
@@ -99,13 +100,17 @@ function withCodeServerPermission(
  * ($OMA_BIN → PATH → known install dirs → exit 0 fail-open) and `exec`s
  * `oma hook "$@"`. The script is identical on every machine — no install-time
  * path is baked in, so a committed hook dir carries nobody's home directory.
+ *
+ * `targetDir` is the project, or HOME for a global installation, whose files go
+ * into the user folder of the host (`hostPath`).
  */
 export function installHooksFromVariant(
   sourceDir: string,
   targetDir: string,
   variant: HookVariant,
 ): void {
-  if (safeGetInstallMode() === "global" && variant.vendor === "copilot") {
+  const global = safeGetInstallMode() === "global";
+  if (global && variant.vendor === "copilot") {
     variant = {
       ...variant,
       hookDir:
@@ -121,18 +126,15 @@ export function installHooksFromVariant(
   variant = withLifecycleHookEvents(
     withDiagnosticFeedbackHookEvents(withQwenHookEvents(variant)),
   );
-  const globalHome = safeGetInstallMode() === "global" ? sourceDir : undefined;
+  const globalHome = global ? sourceDir : undefined;
   variant = withCodeServerPermission(variant, globalHome ?? targetDir);
+  const hooksDest = hostPath(targetDir, variant.hookDir, global);
+  const settingsFile = hostPath(targetDir, variant.settingsFile, global);
   const commandVariant = globalHome
-    ? {
-        ...variant,
-        projectDirEnv: null,
-        hookDir: join(targetDir, variant.hookDir),
-      }
+    ? { ...variant, projectDirEnv: null, hookDir: hooksDest }
     : variant;
   const bindHome = (command: string) =>
     globalHome ? `OMA_HOME=${shellQuote(globalHome)} ${command}` : command;
-  const hooksDest = join(targetDir, variant.hookDir);
   const wrapperPath = join(hooksDest, OMA_HOOK_WRAPPER_FILENAME);
   const wrapper = generateOmaHookWrapper(globalHome);
   if (
@@ -241,12 +243,7 @@ export function installHooksFromVariant(
 
   // 4. Merge into settings file (or write Grok-native hook file).
   if (variant.vendor === "qoder") {
-    mergeQoderSettings(
-      join(targetDir, variant.settingsFile),
-      hookEntries,
-      extra,
-      safeGetInstallMode() === "global",
-    );
+    mergeQoderSettings(settingsFile, hookEntries, extra, global);
   } else if (variant.style === "copilot") {
     // Copilot reads one flat JSON file per source. Its entries use `bash` and
     // `timeoutSec` and are not nested under `hooks[]`, unlike Claude settings.
@@ -263,19 +260,14 @@ export function installHooksFromVariant(
         })),
       );
     }
-    const copilotHookFile = join(targetDir, variant.settingsFile);
-    mergeIntoSettings(copilotHookFile, copilotEntries, {
-      ...extra,
-      version: 1,
-    });
+    mergeIntoSettings(settingsFile, copilotEntries, { ...extra, version: 1 });
   } else if (variant.vendor === "grok") {
     // Grok discovers hooks from .grok/hooks/*.json files (directory-based).
     // Write a single well-named file with the double-nested shape Grok expects.
-    const grokHookFile = join(targetDir, variant.settingsFile);
-    mkdirSync(dirname(grokHookFile), { recursive: true });
+    mkdirSync(dirname(settingsFile), { recursive: true });
     const grokPayload = { hooks: hookEntries };
     atomicWriteFileSync(
-      grokHookFile,
+      settingsFile,
       `${JSON.stringify(grokPayload, null, 2)}\n`,
     );
   } else if (variant.skipSettingsMerge) {
@@ -286,11 +278,11 @@ export function installHooksFromVariant(
     // `extra` (statusLine/permissions) is still merged, when the variant has any
     // (Kiro has none today).
     if (Object.keys(extra).length > 0) {
-      mergeIntoSettings(join(targetDir, variant.settingsFile), {}, extra);
+      mergeIntoSettings(settingsFile, {}, extra);
     }
   } else {
     mergeIntoSettings(
-      join(targetDir, variant.settingsFile),
+      settingsFile,
       hookEntries,
       Object.keys(extra).length > 0 ? extra : undefined,
     );

@@ -3,14 +3,11 @@ import { join } from "node:path";
 import { isOmaWrapperScript } from "@cli/platform/hooks-composer/oma-hook-wrapper.js";
 import { removeHookCopies } from "@cli/platform/hooks-composer/script-copy.js";
 import { installHooksFromVariant } from "@cli/platform/hooks-composer.js";
+import { hostFolder } from "@cli/utils/host-folder.js";
 import variant from "../../../.agents/hooks/variants/qoder.json" with {
   type: "json",
 };
-import {
-  hasQoderSettings,
-  qoderHome,
-  removeQoderSettings,
-} from "./settings.js";
+import { hasQoderSettings, removeQoderSettings } from "./settings.js";
 
 export function installQoderHooks(
   sourceDir: string,
@@ -18,7 +15,7 @@ export function installQoderHooks(
   userScope: boolean,
 ): void {
   if (userScope) {
-    installHooksFromVariant(sourceDir, qoderHome(), {
+    installHooksFromVariant(sourceDir, hostFolder("qoder").install, {
       ...variant,
       hookDir: "hooks",
       settingsFile: "settings.json",
@@ -29,8 +26,13 @@ export function installQoderHooks(
   }
 }
 
-export function hasQoderHooks(nativeRoot: string, userScope: boolean): boolean {
-  const dir = userScope ? qoderHome() : join(nativeRoot, ".qoder");
+/** `nativeRoot` is the project; `userDir` is Qoder's folder in user scope. */
+export function hasQoderHooks(
+  nativeRoot: string,
+  userScope: boolean,
+  userDir: string = hostFolder("qoder").install,
+): boolean {
+  const dir = userScope ? userDir : join(nativeRoot, ".qoder");
   if (
     hasQoderSettings(join(dir, "settings.json")) ||
     (!userScope && hasQoderSettings(join(dir, "settings.local.json")))
@@ -39,8 +41,12 @@ export function hasQoderHooks(nativeRoot: string, userScope: boolean): boolean {
   return isOmaWrapperScript(join(dir, "hooks/oma-hook.sh"));
 }
 
-export function removeQoderHooks(nativeRoot: string, userScope: boolean): void {
-  const dir = userScope ? qoderHome() : join(nativeRoot, ".qoder");
+export function removeQoderHooks(
+  nativeRoot: string,
+  userScope: boolean,
+  userDir: string = hostFolder("qoder").install,
+): void {
+  const dir = userScope ? userDir : join(nativeRoot, ".qoder");
   removeQoderSettings(join(dir, "settings.json"));
   if (!userScope) removeQoderSettings(join(dir, "settings.local.json"));
   const hooksDir = join(dir, "hooks");

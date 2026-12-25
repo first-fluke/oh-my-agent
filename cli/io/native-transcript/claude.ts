@@ -1,5 +1,6 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
+import { hostFolder } from "../../utils/host-folder.js";
 import { parseTimestampMs, readJsonlSync } from "../conversation-log.js";
 import {
   capDetail,
@@ -293,12 +294,9 @@ export function findClaudeTranscriptPath(
   vendorSid: string,
   roots: TranscriptRoots,
 ): string | null {
+  const { read, standard } = hostFolder("claude", roots);
   const homes = new Set(
-    [
-      roots.vendorHome,
-      roots.env.CLAUDE_CONFIG_DIR?.trim(),
-      join(roots.home, ".claude"),
-    ].filter((home): home is string => Boolean(home)),
+    [roots.vendorHome, read, standard].filter((home) => home !== undefined),
   );
   for (const home of homes) {
     const projects = join(home, "projects");

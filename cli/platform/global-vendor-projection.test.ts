@@ -4,6 +4,7 @@ import {
   cpSync,
   existsSync,
   mkdirSync,
+  readdirSync,
   readFileSync,
   rmSync,
   writeFileSync,
@@ -145,6 +146,50 @@ describe("global definitions and native vendor projections", () => {
     ).toContain("# Debug");
     expect(existsSync(join(oma, ".pi"))).toBe(false);
     expect(existsSync(join(oma, ".config"))).toBe(false);
+  });
+
+  it("follows the variables of pi, OpenCode, Kilo and Kiro to other folders", () => {
+    const workflows = join(oma, ".agents", "workflows");
+    mkdirSync(workflows);
+    writeFileSync(
+      join(workflows, "debug.md"),
+      "---\ndescription: Debug\n---\n# Debug\n",
+    );
+    cpSync(
+      join(repository, ".agents", "agents"),
+      join(oma, ".agents", "agents"),
+      { recursive: true },
+    );
+    const other = join(root, "other folders");
+    vi.stubEnv("PI_CODING_AGENT_DIR", join(other, "pi"));
+    vi.stubEnv("XDG_CONFIG_HOME", join(other, "config"));
+    vi.stubEnv("KIRO_HOME", join(other, "kiro"));
+
+    installPiExtension(oma, home);
+    installPiPromptTemplates(oma, home);
+    for (const host of ["opencode", "kilo"] as const) {
+      installOpencodePlugin(oma, home, host);
+      registerOpencodePlugin(home, host);
+      installVendorAgents(oma, home, host);
+    }
+    applyKiroOmaHooksAgent(home);
+    installVendorAgents(oma, home, "kiro");
+
+    const files = [
+      "pi/extensions/oma/index.ts",
+      "pi/prompts/debug.md",
+      "config/opencode/opencode.jsonc",
+      "config/opencode/plugins/oma/oma.ts",
+      "config/opencode/agents/backend-engineer.md",
+      "config/kilo/kilo.jsonc",
+      "config/kilo/plugins/oma/oma.ts",
+      "config/kilo/agents/backend-engineer.md",
+      "kiro/settings/cli.json",
+      "kiro/agents/oma-hooks.json",
+      "kiro/agents/backend-engineer.md",
+    ];
+    expect(files.filter((file) => !existsSync(join(other, file)))).toEqual([]);
+    expect(readdirSync(home)).toEqual([]);
   });
 
   it("binds agent definitions while leaving plan, result and state output in the project", () => {

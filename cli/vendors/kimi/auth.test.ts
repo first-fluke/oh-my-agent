@@ -1,4 +1,3 @@
-import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mockFsFunctions = vi.hoisted(() => ({
@@ -15,23 +14,7 @@ vi.mock("node:os", () => ({
   homedir: vi.fn(() => "/home/testuser"),
 }));
 
-import { isKimiAuthenticated, kimiHome } from "./auth.js";
-
-const DEFAULT_HOME = join("/home/testuser", ".kimi-code");
-
-describe("kimiHome", () => {
-  afterEach(() => vi.unstubAllEnvs());
-
-  it("defaults to ~/.kimi-code", () => {
-    vi.stubEnv("KIMI_CODE_HOME", "");
-    expect(kimiHome()).toBe(DEFAULT_HOME);
-  });
-
-  it("honours KIMI_CODE_HOME override", () => {
-    vi.stubEnv("KIMI_CODE_HOME", "/custom/kimi");
-    expect(kimiHome()).toBe("/custom/kimi");
-  });
-});
+import { isKimiAuthenticated } from "./auth.js";
 
 describe("isKimiAuthenticated", () => {
   beforeEach(() => {

@@ -1,6 +1,7 @@
 import * as fs from "node:fs";
 import { join, relative } from "node:path";
 import type { CliTool } from "../../types/index.js";
+import { hostPath } from "../../utils/host-folder.js";
 import { atomicWriteFileSync } from "../../utils/safe-write.js";
 import { safeGetInstallMode } from "../install-context.js";
 import { canProjectSource } from "./persistent-source.js";
@@ -268,13 +269,18 @@ export function installCopilotWorkflowPrompts(
   );
 }
 
-/** pi prompt templates (`.pi/prompts/<name>.md`), exposed as slash commands. */
+/**
+ * pi prompt templates (`.pi/prompts/<name>.md`, or `prompts/` in pi's user
+ * folder), exposed as slash commands.
+ */
 export function installPiPromptTemplates(
   sourceDir: string,
   targetDir: string,
 ): string[] {
   const global = safeGetInstallMode() === "global";
-  const dir = join(targetDir, ".pi", ...(global ? ["agent"] : []), "prompts");
+  const dir = global
+    ? hostPath(targetDir, ".pi/agent/prompts", true)
+    : join(targetDir, ".pi", "prompts");
   return installWorkflowPrompts(sourceDir, dir, ".md", (name) => ({
     body: `\`${global ? join(sourceDir, ".agents", "workflows", `${name}.md`) : `.agents/workflows/${name}.md`}\` step by step.\n\nUser request:\n$ARGUMENTS`,
   })).map((file) => relative(targetDir, file));

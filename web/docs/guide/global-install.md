@@ -21,6 +21,8 @@ By default, `oma install` scopes everything to the current project directory: th
 
 Both modes can coexist. `oma doctor` reports both installs if present and flags drift between them.
 
+Vendor configs go into the folder that the tool itself reads. When `CLAUDE_CONFIG_DIR` or `CODEX_HOME` names another folder, oma writes the skills, agents, hooks, rules, and settings there instead of into `~/.claude/` or `~/.codex/`. The same holds for `COPILOT_HOME`, `GROK_HOME`, `HERMES_HOME`, `KIMI_CODE_HOME`, `KIRO_HOME`, `MINIMAX_DATA_DIR`, `PI_CODING_AGENT_DIR`, `QODER_CONFIG_DIR`, `QWEN_HOME`, and `XDG_CONFIG_HOME` (OpenCode and Kilo). A blank value counts as not set. There is one exception. Some programs give each account a folder that mirrors the default one; its `skills` is a link into the default folder. Then oma writes into the default folder, because that reaches every account. If you change a variable later, the install in the other folder stays, and `oma uninstall --global` removes oma from every folder.
+
 After a successful global install, verify the user-rooted files and resolved profile:
 
 ```bash
@@ -126,7 +128,7 @@ oma uninstall --global --dry-run
 oma uninstall --global
 ```
 
-The uninstall command separates oma-owned files from user-owned files. It removes only the skills recorded as OMA-managed in `managed-skills.json` under `.agents/state/`; the `<!-- oma:generated -->` marker identifies generated prompt files. It also takes OMA's hooks, generated agents, and MCP entries out of the vendor folders in HOME, and stops the AgentMemory service, the Serena cleanup timer, and the Serena reaper. User-owned content (`oma-config.yaml`, `mcp.json`, skills not recorded as managed, and your own agents, workflows, and rules) is never deleted. Run `--dry-run` first to see the exact list.
+The uninstall command separates oma-owned files from user-owned files. It removes only the skills recorded as OMA-managed in `managed-skills.json` under `.agents/state/`; the `<!-- oma:generated -->` marker identifies generated prompt files. It also takes OMA's hooks, generated agents, and MCP entries out of every vendor folder, and stops the AgentMemory service, the Serena cleanup timer, and the Serena reaper. User-owned content (`oma-config.yaml`, `mcp.json`, skills not recorded as managed, and your own agents, workflows, and rules) is never deleted. Run `--dry-run` first to see the exact list.
 
 To uninstall a project install, omit `--global`:
 
@@ -142,9 +144,9 @@ Set `OMA_HOME` to an absolute path to relocate OMA-owned global data:
 OMA_HOME=/tmp/oma-test oma install --global
 ```
 
-`OMA_HOME` is the global storage root, not a project install target. With the value above, global definitions live at `/tmp/oma-test/.agents/`; project install and link still use `<cwd>/.agents/`. Vendor-native settings and authentication stay outside `OMA_HOME`. Global OpenCode integration files are written to `~/.config/opencode/` under the actual HOME directory.
+`OMA_HOME` is the global storage root, not a project install target. With the value above, global definitions live at `/tmp/oma-test/.agents/`; project install and link still use `<cwd>/.agents/`. Vendor-native settings and authentication stay outside `OMA_HOME`. Global OpenCode integration files are written to `~/.config/opencode/` under the actual HOME directory, or to `$XDG_CONFIG_HOME/opencode/` when that variable is set.
 
-`OMA_STATE_HOME` is an explicit exception for profile/L1/project runtime storage: it must be absolute and contains `u/`. When unset, profiles follow `OMA_HOME`. `XDG_CONFIG_HOME` no longer relocates OMA state and does not change OMA's OpenCode output path. OS Keychain secrets, AgentMemory/Honcho data, and managed toolchain caches stay with their existing owners.
+`OMA_STATE_HOME` is an explicit exception for profile/L1/project runtime storage: it must be absolute and contains `u/`. When unset, profiles follow `OMA_HOME`. `XDG_CONFIG_HOME` no longer relocates OMA state. OS Keychain secrets, AgentMemory/Honcho data, and managed toolchain caches stay with their existing owners.
 
 ## Global storage layout
 

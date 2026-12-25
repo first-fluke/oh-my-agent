@@ -1,13 +1,9 @@
-import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
+import { hostFolder } from "@cli/utils/host-folder.js";
 import { readJsonForMerge, warnUnmergeable } from "@cli/utils/merge-read.js";
 import { safeWriteJson } from "@cli/utils/safe-write.js";
 import { isRecord } from "@cli/utils/type-guards.js";
-
-export function qoderHome(): string {
-  return process.env.QODER_CONFIG_DIR || join(homedir(), ".qoder");
-}
 
 function readSettings(path: string): Record<string, unknown> | null {
   const result = readJsonForMerge(path);
@@ -86,7 +82,7 @@ export function mergeQoderSettings(
   if (!before) return;
   const user = userScope
     ? {}
-    : readSettings(join(qoderHome(), "settings.json"));
+    : readSettings(join(hostFolder("qoder").read, "settings.json"));
   const localPath = join(dirname(path), "settings.local.json");
   const local = userScope ? {} : readSettings(localPath);
   if (!user || !local) return;
@@ -121,7 +117,7 @@ export function mergeQoderSettings(
 }
 
 export function applyQoderGlobalDefaults(): string[] {
-  const path = join(qoderHome(), "settings.json");
+  const path = join(hostFolder("qoder").install, "settings.json");
   const before = readSettings(path);
   if (!before) return [];
   const after = structuredClone(before);

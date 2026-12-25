@@ -26,7 +26,7 @@ oh-my-agent는 `config.toml`에서 해당 테이블만 고칩니다. 고친 결�
 - 사용자가 끈 훅(`enabled = false`) 다시 켜기
 - Codex가 홈 디렉터리를 만들기 전의 Codex 설정 변경
 
-전역 설치(`~/.codex/hooks.json`)에는 신뢰할 프로젝트가 없으므로 훅별 항목만 기록합니다.
+전역 설치(`$CODEX_HOME/hooks.json`, 기본값 `~/.codex/hooks.json`)에는 신뢰할 프로젝트가 없으므로 훅별 항목만 기록합니다.
 
 ---
 

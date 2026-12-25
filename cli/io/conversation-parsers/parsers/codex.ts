@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
-import { homedir } from "node:os";
 import { join } from "node:path";
+import { hostFolder } from "../../../utils/host-folder.js";
 import { parseTimestampMs, readJsonlSync } from "../../conversation-log.js";
 import { registerParser } from "../registry.js";
 import {
@@ -14,7 +14,7 @@ import {
   toRawTurns,
 } from "../utils/history-parser.js";
 
-const CODEX_DIR = process.env.CODEX_HOME?.trim() || join(homedir(), ".codex");
+const CODEX_DIR = hostFolder("codex").read;
 const HISTORY_PATH = join(CODEX_DIR, "history.jsonl");
 const SESSION_DIRS = ["sessions", "archived_sessions"].map((name) =>
   join(CODEX_DIR, name),

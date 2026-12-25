@@ -1,8 +1,8 @@
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { copyFile, readdir, stat } from "node:fs/promises";
-import os from "node:os";
 import path from "node:path";
+import { hostFolder } from "../../../utils/host-folder.js";
 import { safeParseJson } from "../../../utils/safe-json.js";
 import type { ImageConfig } from "../config.js";
 import { imagePrice } from "../cost.js";
@@ -18,14 +18,12 @@ import type {
 } from "../types.js";
 import { editBrief } from "./edit-brief.js";
 
-// Codex saves image_gen output under $CODEX_HOME/generated_images/<thread id>/.
-// Launchers such as Orca point CODEX_HOME at a per-account home, so ~/.codex
-// is only the fallback.
+// Codex saves image_gen output under generated_images/<thread id>/ in the folder
+// that it reads, which a launcher such as Orca may have set for one account.
 export function codexGeneratedImagesDir(
   env: NodeJS.ProcessEnv = process.env,
 ): string {
-  const home = env.CODEX_HOME?.trim() || path.join(os.homedir(), ".codex");
-  return path.join(home, "generated_images");
+  return path.join(hostFolder("codex", { env }).read, "generated_images");
 }
 
 export class CodexProvider implements VendorProvider {
