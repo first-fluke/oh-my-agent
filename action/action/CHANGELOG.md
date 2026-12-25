@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.2.4](https://github.com/first-fluke/oh-my-agent/compare/action-v1.2.3...action-v1.2.4) (2026-12-25)
+
+
+### Documentation
+
+* **action:** the examples use actions/checkout@v7 ([ef3d374](https://github.com/first-fluke/oh-my-agent/commit/ef3d374383bc42a4a34a908bb2fac2324e3f433b))
+
 ## [1.2.3](https://github.com/first-fluke/oh-my-agent/compare/action-v1.2.2...action-v1.2.3) (2026-11-13)
 
 
