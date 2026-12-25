@@ -63,6 +63,15 @@ const BETTER: [(&str, &[&str]); 7] = [
     (".cjs", &[".cts", ".d.cts"]),
 ];
 
+/// With one of these options the compiler wants to have all files of a project in one folder.
+const WITH_ROOT: [&str; 5] = [
+    "outDir",
+    "rootDir",
+    "declarationDir",
+    "sourceRoot",
+    "mapRoot",
+];
+
 /// In a config it stands for the folder of the project, also when another config is extended.
 const CONFIG_DIR: &str = "${configDir}";
 
@@ -109,6 +118,15 @@ impl Config {
     /// All options, with the paths absolute.
     pub fn options(&self) -> &Map<String, Value> {
         &self.options
+    }
+
+    /// The folder in which all files of the project have to lie, when something is said about that.
+    pub fn root(&self) -> Option<&str> {
+        let is_said = WITH_ROOT
+            .iter()
+            .any(|name| self.options.contains_key(*name));
+        let root = self.options.get("rootDir").and_then(Value::as_str);
+        is_said.then_some(root.unwrap_or(&self.home))
     }
 
     /// The configs of the projects that this one builds upon.
@@ -412,6 +430,24 @@ impl<'d> Configs<'d> {
         (!gives_way).then_some((config.files.len() + pattern, is_outside))
     }
 
+    /// Those of these files that belong to a config, in the order in which the compiler takes them. Each has with it
+    /// what the caller knows it by.
+    pub fn listed<'f, T>(
+        &self,
+        config: &str,
+        files: impl Iterator<Item = (T, &'f ProjectPath)>,
+    ) -> Vec<T> {
+        let place = |(known, file): (T, &'f ProjectPath)| {
+            Some((self.place(config, &self.disk.full(file))?, file, known))
+        };
+        let mut listed: Vec<_> = files.filter_map(place).collect();
+        listed.sort_by(|(place, one, _), (other_place, other, _)| {
+            let in_folders = || as_found(one.as_str(), other.as_str());
+            place.cmp(other_place).then_with(in_folders)
+        });
+        listed.into_iter().map(|(.., known)| known).collect()
+    }
+
     /// The files beside this one that a pattern finds instead of it.
     fn better(&self, file: &str) -> impl Iterator<Item = String> {
         let (name, ending) = file.split_at(disk::bare(file).len());
@@ -694,6 +730,7 @@ fn each_path(options: &mut Map<String, Value>, change: impl Fn(&str) -> String) 
         "baseUrl",
         "outDir",
         "declarationDir",
+        "rootDir",
         "rootDirs",
         "typeRoots",
     ] {
@@ -1529,7 +1566,7 @@ mod tests {
             ),
             (
                 "config/shared/base.json",
-                r#"{"compilerOptions": {"strict": true, "typeRoots": ["./types"]}}"#,
+                r#"{"compilerOptions": {"strict": true, "rootDir": "src", "typeRoots": ["./types"]}}"#,
             ),
             (
                 "node/node_modules/@acme/config/package.json",
@@ -1543,8 +1580,11 @@ mod tests {
         let configs = Configs::new(&disk, &own, true);
         for path in ["web/tsconfig.json", "web/tsconfig.test.json"] {
             let config = configs.read(&join(disk.root(), path));
-            let types = config.options()["typeRoots"][0].as_str().unwrap();
-            assert_eq!(disk.inside(types).unwrap().as_str(), "config/shared/types");
+            let options = config.options();
+            let paths = [&options["rootDir"], &options["typeRoots"][0]];
+            let paths = paths.map(|path| disk.inside(path.as_str().unwrap()).unwrap());
+            let paths = paths.each_ref().map(ProjectPath::as_str);
+            assert_eq!(paths, ["config/shared/src", "config/shared/types"]);
             assert!(config.is_pieced && config.open.is_empty(), "{path}");
         }
         let config = configs.read(&join(disk.root(), "node/tsconfig.json"));
