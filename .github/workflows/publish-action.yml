@@ -1,6 +1,8 @@
 name: Publish Action
 
-# Copies action/ of an `action-v*` release to first-fluke/oma-update-action.
+# Copies action/ of an `action-v*` release to first-fluke/oma-update-action,
+# with a deploy key of that repository (secret ACTION_SYNC_KEY). Such a key
+# cannot make a release, so that repository makes its release pages itself.
 # A release made by hand starts this by its event. A release made by
 # release-please.yml does not, because GITHUB_TOKEN made it, so that workflow
 # starts this one with the tag. Running it again for a tag changes nothing.
@@ -35,26 +37,41 @@ jobs:
             exit 1
           fi
 
+      # actions/checkout takes GITHUB_TOKEN when ssh-key is empty, which reads
+      # the public repository and fails only at the push.
+      - name: Check the sync key
+        env:
+          HAS_SYNC_KEY: ${{ secrets.ACTION_SYNC_KEY != '' }}
+        run: |
+          if [[ "$HAS_SYNC_KEY" != "true" ]]; then
+            echo "::error::The secret ACTION_SYNC_KEY is not set"
+            exit 1
+          fi
+
       # The files of the release, not those of the branch that started the run.
+      # The two checkouts lie side by side, so that the copy and `git add -A`
+      # below never take files of the other one.
       - uses: actions/checkout@v7
         with:
           ref: refs/tags/${{ env.TAG }}
+          path: source
+          fetch-depth: 0
+
+      # The key stays in this folder for the push and goes when the job ends.
+      - uses: actions/checkout@v7
+        with:
+          repository: first-fluke/oma-update-action
+          ssh-key: ${{ secrets.ACTION_SYNC_KEY }}
+          path: sync
           fetch-depth: 0
 
       - name: Sync to marketplace repo
-        env:
-          GH_TOKEN: ${{ secrets.ACTION_SYNC_TOKEN }}
+        working-directory: sync
         run: |
           set -euo pipefail
-          : "${GH_TOKEN:?The secret ACTION_SYNC_TOKEN is not set}"
           version="${TAG#action-}"
           major="${version%%.*}"
-          sync_repo="first-fluke/oma-update-action"
           newest() { git tag --list "$1" | sort -V | tail -n 1; }
-
-          dir="$(mktemp -d)"
-          git clone "https://x-access-token:${GH_TOKEN}@github.com/${sync_repo}.git" "$dir"
-          cd "$dir"
 
           # The push below is all or nothing: with the version tag there,
           # the branch and the major tag are there too.
@@ -64,7 +81,7 @@ jobs:
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git rm -rq --ignore-unmatch .
-            cp -R "${GITHUB_WORKSPACE}/action/." .
+            cp -R "${GITHUB_WORKSPACE}/source/action/." .
             git add -A
             git commit -q --allow-empty -m "chore: sync from oh-my-agent ${TAG}"
             git tag "$version"
@@ -80,24 +97,10 @@ jobs:
             git push --atomic origin "${refs[@]}"
           fi
 
-          if gh release view "$version" --repo "$sync_repo" >/dev/null 2>&1; then
-            echo "Release ${version} exists"
-          else
-            latest=false
-            if [ "$(newest 'v*.*.*')" = "$version" ]; then
-              latest=true
-            fi
-            gh release create "$version" \
-              --repo "$sync_repo" \
-              --verify-tag \
-              --latest="$latest" \
-              --title "oh-my-agent update action ${version}" \
-              --notes "Synced from [oh-my-agent ${TAG}](https://github.com/first-fluke/oh-my-agent/releases/tag/${TAG})"
-          fi
-
       # Last, so that a refused push here does not keep the action from its
       # users, who use the tags of the other repository.
       - name: Update major version tag
+        working-directory: source
         run: |
           set -euo pipefail
           version="${TAG#action-}"
