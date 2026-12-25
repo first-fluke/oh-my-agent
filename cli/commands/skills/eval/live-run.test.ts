@@ -29,6 +29,13 @@ describe("runSkillsEval — live runs", () => {
     root = mkdtempSync(join(tmpdir(), "oma-live-run-"));
     const taskDir = join(root, ".agents", "eval", "oma-test");
     mkdirSync(taskDir, { recursive: true });
+    // A live run measures the installed skill, so the fixture installs one.
+    const skillDir = join(root, ".agents", "skills", "oma-test");
+    mkdirSync(skillDir, { recursive: true });
+    writeFileSync(
+      join(skillDir, "SKILL.md"),
+      "---\nname: oma-test\ndescription: Fixture skill\n---\n",
+    );
     for (let index = 0; index < MIN_TASKS; index += 1) {
       const task = {
         id: `task-${index}`,

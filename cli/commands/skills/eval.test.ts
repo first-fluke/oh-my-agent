@@ -3344,3 +3344,33 @@ describe("discoverNeighborTasks — cross-domain fallback", () => {
     rmSync(evalRoot, { recursive: true, force: true });
   });
 });
+
+describe("runSkillsEval — a skill that is not installed", () => {
+  it("stops before the first model runs and names the folder", async () => {
+    const rootDir = mkdtempSync(join(tmpdir(), "oma-eval-missing-"));
+    const evalRoot = join(rootDir, ".agents", "eval");
+    const taskDir = join(evalRoot, "skill-x");
+    for (const task of Array.from({ length: MIN_TASKS }, (_, i) =>
+      makeTaskFixture(`task-${i}`, { skill: "skill-x" }),
+    ))
+      writeTask(taskDir, task);
+    const dispatch = vi.fn(() => "no");
+
+    await expect(
+      runSkillsEval(true, {
+        skill: "skill-x",
+        taskDir,
+        live: true,
+        yes: true,
+        _evalRoot: evalRoot,
+        _workspace: rootDir,
+        _liveDispatchFn: dispatch as unknown as LiveDispatchFn,
+      }),
+    ).rejects.toThrow(
+      `Skill skill-x is not installed: no SKILL.md in ${join(rootDir, ".agents", "skills", "skill-x")}`,
+    );
+
+    expect(dispatch).not.toHaveBeenCalled();
+    rmSync(rootDir, { recursive: true, force: true });
+  });
+});
