@@ -228,7 +228,7 @@ models:
 Для зарегистрированного слага, на который есть ссылка из `agents:`, действуют два правила:
 
 1. **Ключ должен иметь форму `owner/model`.** `agents.<id>.model` проверяется по шаблону `owner/model`, поэтому голый ключ вроде `my-fast-model` отклоняется — используйте ключ со слэшем, например `antigravity/gemini-4-argon-low` (или слаг `provider/model` самого поставщика).
-2. **Спецификация должна быть полной и корректной.** На этапе разрешения обязательны `cli`, `cli_model`, `auth_hint` и каждое поле `supports`. `cli` должен быть одним из `antigravity`, `claude`, `codex`, `commandcode`, `cursor`, `grok`, `kimi`, `kiro`, `qwen` или `opencode`; записи `native_dispatch_from` должны быть `antigravity`, `claude`, `codex`, `cursor`, `kimi`, `kiro`, `opencode` или `qwen`. `gemini` не является допустимым значением ни для одного из них. Для некорректной спецификации в журнал пишется `[model-registry] User inline model "<slug>" failed validation — falling back to core registry`; если в реестре ядра такого слага нет, он считается неизвестным (см. **Поиск модели**).
+2. **Спецификация должна быть корректной.** Обязательны только `cli`, `cli_model` и `supports.native_dispatch_from`. `cli` должен быть одним из `antigravity`, `claude`, `codex`, `commandcode`, `cursor`, `grok`, `kilo`, `kimi`, `kiro`, `qoder`, `qwen` или `opencode`; записи `native_dispatch_from` должны быть `antigravity`, `claude`, `codex`, `cursor`, `kilo`, `kimi`, `kiro`, `opencode`, `qoder` или `qwen`. `gemini` не является допустимым значением ни для одного из них. Для некорректной спецификации в журнал пишется `[model-registry] User inline model "<slug>" failed validation — falling back to core registry`; если в реестре ядра такого слага нет, он считается неизвестным (см. **Поиск модели**).
 
 > Если пользовательский слаг совпадает со встроенным, побеждает пользовательское определение и выводится предупреждение.
 
@@ -345,10 +345,11 @@ session:
 ```yaml
 # .agents/oma-config.yaml
 language: en
-model_preset: my-team
+model_preset: mixed
 
 agents:
   frontend: { model: anthropic/claude-sonnet-5-6 }
+  explore: { model: antigravity/gemini-4-argon-low }
 
 models:
   antigravity/gemini-4-argon-low:
@@ -440,7 +441,7 @@ oma agent spawn pm "Draft the rollout plan" <session> --vendor opencode
 Чтобы направить отдельных агентов на модель opencode, зарегистрируйте модель в `models:` и укажите её в `agents:`. Действуют два требования (см. [Встроенные слаги моделей](#inlining-model-slugs)):
 
 1. **Слаг должен иметь форму `owner/model`.** Используйте слаг opencode `provider/model` как ключ реестра — голые имена схема `agents.<id>.model` отклоняет.
-2. **Спецификация должна быть полной** — `cli`, `cli_model`, `auth_hint` и каждое поле `supports`. Неполная спецификация не проходит проверку; OMA выводит предупреждение и переключается на реестр ядра, поэтому агент не будет направлен в opencode.
+2. **Спецификация должна содержать `cli`, `cli_model` и `supports.native_dispatch_from`.** Если чего-то из этого нет, OMA выводит предупреждение, считает слаг неизвестным и не запускает агента.
 
 ```yaml
 # .agents/oma-config.yaml

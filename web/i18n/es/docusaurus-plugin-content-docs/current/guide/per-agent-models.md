@@ -228,7 +228,7 @@ models:
 Se aplican dos reglas al slug registrado que referencias desde `agents:`:
 
 1. **La clave debe tener la forma `owner/model`.** `agents.<id>.model` se valida contra un patrón `owner/model`, por lo que se rechaza una clave simple como `my-fast-model`; usa una clave con barra como `antigravity/gemini-4-argon-low` (o el slug `provider/model` propio del proveedor).
-2. **La especificación debe estar completa y ser válida.** En el momento de resolverla son obligatorios `cli`, `cli_model`, `auth_hint` y cada campo de `supports`. `cli` debe ser uno de `antigravity`, `claude`, `codex`, `commandcode`, `cursor`, `grok`, `kimi`, `kiro`, `qwen` u `opencode`; las entradas de `native_dispatch_from` deben ser `antigravity`, `claude`, `codex`, `cursor`, `kimi`, `kiro`, `opencode` o `qwen`. `gemini` no es un valor válido en ninguno de los dos. Una especificación no válida registra `[model-registry] User inline model "<slug>" failed validation — falling back to core registry`; si el registro principal no tiene ese slug, cuenta como desconocido (consulta **Búsqueda del modelo**).
+2. **La especificación debe ser válida.** Solo son obligatorios `cli`, `cli_model` y `supports.native_dispatch_from`. `cli` debe ser uno de `antigravity`, `claude`, `codex`, `commandcode`, `cursor`, `grok`, `kilo`, `kimi`, `kiro`, `qoder`, `qwen` u `opencode`; las entradas de `native_dispatch_from` deben ser `antigravity`, `claude`, `codex`, `cursor`, `kilo`, `kimi`, `kiro`, `opencode`, `qoder` o `qwen`. `gemini` no es un valor válido en ninguno de los dos. Una especificación no válida registra `[model-registry] User inline model "<slug>" failed validation — falling back to core registry`; si el registro principal no tiene ese slug, cuenta como desconocido (consulta **Búsqueda del modelo**).
 
 > Si un slug definido por el usuario colisiona con un slug integrado, gana la definición del usuario y se emite una advertencia.
 
@@ -345,10 +345,11 @@ También puedes definir `deadline` como una marca de tiempo ISO con zona horaria
 ```yaml
 # .agents/oma-config.yaml
 language: en
-model_preset: my-team
+model_preset: mixed
 
 agents:
   frontend: { model: anthropic/claude-sonnet-5-6 }
+  explore: { model: antigravity/gemini-4-argon-low }
 
 models:
   antigravity/gemini-4-argon-low:
@@ -440,7 +441,7 @@ Esto ejecuta `opencode run --agent pm --dir <workspace> "<prompt>"`. El prompt e
 Para enrutar agentes concretos a un modelo de opencode, registra el modelo en `models:` y referéncialo desde `agents:`. Se aplican dos requisitos (consulta [Insertar slugs de modelos](#inlining-model-slugs)):
 
 1. **El slug debe tener la forma `owner/model`.** Usa el slug `provider/model` de opencode como clave del registro; el esquema de `agents.<id>.model` rechaza los nombres simples.
-2. **La especificación debe estar completa**: `cli`, `cli_model`, `auth_hint` y cada campo de `supports`. Una especificación incompleta falla la validación; OMA registra una advertencia y recurre al registro principal, por lo que el agente no se enrutaría a opencode.
+2. **La especificación debe incluir `cli`, `cli_model` y `supports.native_dispatch_from`.** Si falta alguno, OMA registra una advertencia, trata el slug como desconocido y no inicia el agente.
 
 ```yaml
 # .agents/oma-config.yaml

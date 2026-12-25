@@ -228,7 +228,7 @@ models:
 在 `agents:` 中引用已注册 slug 时需要遵守两条规则：
 
 1. **键必须使用 `owner/model` 形式。** `agents.<id>.model` 会针对 `owner/model` 模式进行校验，因此 `my-fast-model` 这样的裸键会被拒绝。请使用带斜杠的键，例如 `antigravity/gemini-4-argon-low`（或供应商自己的 `provider/model` slug）。
-2. **规范必须完整且有效。** 解析时必须提供 `cli`、`cli_model`、`auth_hint` 以及 `supports` 中的每个字段。`cli` 必须是 `antigravity`、`claude`、`codex`、`commandcode`、`cursor`、`grok`、`kimi`、`kiro`、`qwen` 或 `opencode` 之一；`native_dispatch_from` 的条目必须是 `antigravity`、`claude`、`codex`、`cursor`、`kimi`、`kiro`、`opencode` 或 `qwen`。`gemini` 对两者都不是有效值。无效的规范会记录 `[model-registry] User inline model "<slug>" failed validation — falling back to core registry`；如果核心注册表中也没有该 slug，则按未知 slug 处理（参见**模型查找**）。
+2. **规范必须有效。** 只有 `cli`、`cli_model` 和 `supports.native_dispatch_from` 是必填项。`cli` 必须是 `antigravity`、`claude`、`codex`、`commandcode`、`cursor`、`grok`、`kilo`、`kimi`、`kiro`、`qoder`、`qwen` 或 `opencode` 之一；`native_dispatch_from` 的条目必须是 `antigravity`、`claude`、`codex`、`cursor`、`kilo`、`kimi`、`kiro`、`opencode`、`qoder` 或 `qwen`。`gemini` 对两者都不是有效值。无效的规范会记录 `[model-registry] User inline model "<slug>" failed validation — falling back to core registry`；如果核心注册表中也没有该 slug，则按未知 slug 处理（参见**模型查找**）。
 
 > 如果用户定义的 slug 与内置 slug 冲突，用户定义会优先，并发出警告。
 
@@ -345,10 +345,11 @@ session:
 ```yaml
 # .agents/oma-config.yaml
 language: en
-model_preset: my-team
+model_preset: mixed
 
 agents:
   frontend: { model: anthropic/claude-sonnet-5-6 }
+  explore: { model: antigravity/gemini-4-argon-low }
 
 models:
   antigravity/gemini-4-argon-low:
@@ -440,7 +441,7 @@ oma agent spawn pm "Draft the rollout plan" <session> --vendor opencode
 要将指定智能体路由到 opencode 模型，请在 `models:` 下注册模型，并在 `agents:` 中引用它。需要满足两点（参见[内联模型 slug](#inlining-model-slugs)）：
 
 1. **slug 必须使用 `owner/model` 形式。** 使用 opencode 的 `provider/model` slug 作为注册表键；`agents.<id>.model` 模式不接受裸名称。
-2. **规范必须完整**，包括 `cli`、`cli_model`、`auth_hint` 以及 `supports` 中的每个字段。不完整的规范会校验失败；OMA 会记录警告并回退到核心注册表，因此智能体不会路由到 opencode。
+2. **规范必须包含 `cli`、`cli_model` 和 `supports.native_dispatch_from`。** 缺少任何一项时，OMA 会记录警告，将该 slug 视为未知，并且不会启动智能体。
 
 ```yaml
 # .agents/oma-config.yaml

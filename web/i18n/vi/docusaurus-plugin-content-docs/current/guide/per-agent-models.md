@@ -226,7 +226,7 @@ models:
 Hai quy tắc áp dụng cho slug đã đăng ký khi tham chiếu từ `agents:`:
 
 1. **Key phải ở dạng `owner/model`:** `agents.<id>.model` validate theo pattern `owner/model`, nên key trần như `my-fast-model` bị từ chối; dùng key có slash như `antigravity/gemini-4-argon-low` hoặc slug `provider/model` của vendor.
-2. **Spec phải đầy đủ và hợp lệ:** `cli`, `cli_model`, `auth_hint` và mọi field trong `supports` bắt buộc ở thời điểm resolve. `cli` phải là một trong `antigravity`, `claude`, `codex`, `commandcode`, `cursor`, `grok`, `kimi`, `kiro`, `qwen` hoặc `opencode`; các entry của `native_dispatch_from` phải là `antigravity`, `claude`, `codex`, `cursor`, `kimi`, `kiro`, `opencode` hoặc `qwen`. `gemini` không phải giá trị hợp lệ cho cả hai. Spec không hợp lệ sẽ log `[model-registry] User inline model "<slug>" failed validation — falling back to core registry`; nếu core registry không có slug đó, slug được coi là không xác định (xem **Tra cứu model**).
+2. **Spec phải hợp lệ:** chỉ `cli`, `cli_model` và `supports.native_dispatch_from` là bắt buộc. `cli` phải là một trong `antigravity`, `claude`, `codex`, `commandcode`, `cursor`, `grok`, `kilo`, `kimi`, `kiro`, `qoder`, `qwen` hoặc `opencode`; các entry của `native_dispatch_from` phải là `antigravity`, `claude`, `codex`, `cursor`, `kilo`, `kimi`, `kiro`, `opencode`, `qoder` hoặc `qwen`. `gemini` không phải giá trị hợp lệ cho cả hai. Spec không hợp lệ sẽ log `[model-registry] User inline model "<slug>" failed validation — falling back to core registry`; nếu core registry không có slug đó, slug được coi là không xác định (xem **Tra cứu model**).
 
 > Nếu user-defined slug trùng built-in slug, định nghĩa user thắng và phát warning.
 
@@ -343,10 +343,11 @@ Hoặc đặt `deadline` thành timestamp ISO có timezone. Các lệnh `oma age
 ```yaml
 # .agents/oma-config.yaml
 language: en
-model_preset: my-team
+model_preset: mixed
 
 agents:
   frontend: { model: anthropic/claude-sonnet-5-6 }
+  explore: { model: antigravity/gemini-4-argon-low }
 
 models:
   antigravity/gemini-4-argon-low:
@@ -438,7 +439,7 @@ Command chạy `opencode run --agent pm --dir <workspace> "<prompt>"`. Prompt l�
 Để route agent cụ thể tới model opencode, đăng ký model dưới `models:` rồi tham chiếu từ `agents:`. Có hai yêu cầu, xem [Khai báo model slug inline](#inlining-model-slugs):
 
 1. **Slug dạng `owner/model`:** Dùng slug `provider/model` của opencode làm registry key; tên trần bị schema `agents.<id>.model` từ chối.
-2. **Spec đầy đủ:** `cli`, `cli_model`, `auth_hint` và mọi field `supports`. Spec thiếu fail validation; OMA log một warning và fallback về core registry, nên agent không route vào opencode.
+2. **Spec phải có `cli`, `cli_model` và `supports.native_dispatch_from`:** nếu thiếu một trong số đó, OMA log một warning, coi slug là không xác định và không khởi chạy agent.
 
 ```yaml
 # .agents/oma-config.yaml

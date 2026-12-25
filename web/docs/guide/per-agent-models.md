@@ -235,9 +235,9 @@ Two rules apply to a registered slug you reference from `agents:`:
    a slashed key such as `antigravity/gemini-4-argon-low` (or the vendor's own
    `provider/model` slug).
 2. **The spec must be valid.** `cli` must be one of
-   `antigravity`, `claude`, `codex`, `commandcode`, `cursor`, `grok`, `kimi`,
-   `kiro`, `qwen`, or `opencode`; `native_dispatch_from` entries must be
-   `antigravity`, `claude`, `codex`, `cursor`, `kimi`, `kiro`, `opencode`, or `qwen`.
+   `antigravity`, `claude`, `codex`, `commandcode`, `cursor`, `grok`, `kilo`, `kimi`,
+   `kiro`, `qoder`, `qwen`, or `opencode`; `native_dispatch_from` entries must be
+   `antigravity`, `claude`, `codex`, `cursor`, `kilo`, `kimi`, `kiro`, `opencode`, `qoder`, or `qwen`.
    `gemini` is not a valid value for either. An invalid spec logs
    `[model-registry] User inline model "<slug>" failed validation — falling back to core registry`;
    if the core registry has no such slug, it counts as unknown (see **Model lookup**).
@@ -356,10 +356,11 @@ Alternatively, set `deadline` to an ISO timestamp with a timezone. The `oma agen
 ```yaml
 # .agents/oma-config.yaml
 language: en
-model_preset: my-team
+model_preset: mixed
 
 agents:
   frontend: { model: anthropic/claude-sonnet-5-6 }
+  explore: { model: antigravity/gemini-4-argon-low }
 
 models:
   antigravity/gemini-4-argon-low:
@@ -489,9 +490,9 @@ and reference it from `agents:`. Two requirements apply (see
 
 1. **Slug must be in `owner/model` form.** Use the opencode `provider/model` slug
    as the registry key — bare names are rejected by the `agents.<id>.model` schema.
-2. **The spec must be complete** — `cli`, `cli_model`, `auth_hint`, and every
-   `supports` field. An incomplete spec fails validation; OMA logs a warning and
-   falls back to the core registry, so the agent would not route to opencode.
+2. **The spec must contain `cli`, `cli_model`, and `supports.native_dispatch_from`.**
+   Without one of them OMA logs a warning, treats the slug as unknown, and does not
+   start the agent.
 
 ```yaml
 # .agents/oma-config.yaml
