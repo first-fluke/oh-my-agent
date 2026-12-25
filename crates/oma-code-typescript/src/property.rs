@@ -89,7 +89,8 @@ impl Checker<'_> {
     }
 
     /// The type of what a pattern without a declaration takes apart: that of `cart` in `({ total } = cart)`. Nothing
-    /// where only the compiler's own search knows it, for a part of a list and for `for ({ total } of carts)`.
+    /// where only the compiler's own search knows it, for a part of a list and for `for ({ total } of carts)` with a
+    /// type that is known. Where nobody knows the type of what stands there, it is that type.
     pub fn taken_apart(&self, file: &File, pattern: Node) -> Reply<Option<Type>> {
         let mut outer = pattern.parent();
         // In `({ cart: { total } = none } = shop)` there is another value for when the shop has no cart.
@@ -104,6 +105,21 @@ impl Checker<'_> {
                 };
                 let found = self.property(&of, &outer.child(Part::Name).text())?;
                 found.map_or(Ok(None), |found| self.type_of(&found))
+            }
+            // `[{ total }] = [JSON.parse(text)]` and `for ({ total } of JSON.parse(text))`: what stands there is
+            // not known when the type of the list is not, or what it holds is not.
+            Kind::ARRAY_LITERAL_EXPRESSION | Kind::FOR_OF_STATEMENT => {
+                let whole = match outer.kind() {
+                    Kind::ARRAY_LITERAL_EXPRESSION => self.taken_apart(file, outer)?,
+                    _ => self.type_at(file, outer.child(Part::Expression))?,
+                };
+                let Some(whole) = whole else {
+                    return Ok(None);
+                };
+                let is_open = |of: &Type| of.flags.has(types::ANY) || of.flags.has(types::UNKNOWN);
+                let mut all = vec![whole.clone()];
+                all.extend(self.arguments(&whole)?);
+                Ok(all.iter().find(|one| is_open(one)).cloned())
             }
             _ => Ok(None),
         }

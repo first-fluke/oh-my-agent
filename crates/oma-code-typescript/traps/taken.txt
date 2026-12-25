@@ -59,3 +59,13 @@ export const head = () => ({ total } = cart); // use:Cart/total
 ({ cart: { total } } = order); // use:Cart/total
 for ({ total } of carts) {} // use:Cart/total
 ({ total } = other); // other:Cart/total
+[{ total }] = [other]; // other:Cart/total
+for ({ total } of [other]) {} // other:Cart/total
+=== src/any.ts
+import { Cart } from "./cart";
+declare const text: string;
+let total: number;
+const [{ total: a }] = [JSON.parse(text)]; // open:Cart/total
+for (const { total: b } of JSON.parse(text)) {} // open:Cart/total
+[{ total }] = [JSON.parse(text)]; // open:Cart/total
+for ({ total } of JSON.parse(text)) {} // open:Cart/total
