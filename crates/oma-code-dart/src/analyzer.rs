@@ -76,15 +76,23 @@ pub struct Analyzer {
 }
 
 impl Analyzer {
+    /// Only one that is `for_folders` can [`Self::check_folder`].
+    ///
     /// # Errors
     /// The SDK has no server, or it does not start.
-    pub fn start(context: &Context, sdk: &Sdk) -> Result<Self, Refusal> {
+    pub fn start(context: &Context, sdk: &Sdk, for_folders: bool) -> Result<Self, Refusal> {
         let mut command = sdk.analysis_server()?;
         command.args(["--protocol=analyzer", "--client-id=oma-code"]);
         command.arg("--suppress-analytics");
         // Plugins load packages from the network first. An older server does not know the option.
         if sdk.number() >= (3, 12) {
             command.arg("--no-plugins");
+            // For each file the server notes what it has used of others, and leaves something out: it does not see that
+            // a class has become a part of a circle, or that a parameter has another name. Without these notes it looks
+            // at a file again after every change in what the file can import.
+            if for_folders {
+                command.arg("--no-with-fine-dependencies");
+            }
         }
         command.current_dir(context.root().path());
         let server = Server::start(context, command, USUAL_MB, Protocol::Dart)?;
