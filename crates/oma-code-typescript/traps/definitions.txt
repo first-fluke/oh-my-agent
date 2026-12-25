@@ -1043,6 +1043,127 @@ type Full = Carts["~full"];
 /** @type {Carts} */
 const carts = JSON.parse("1");
 carts.~full;
+##### a name that `Pick` takes from a type of the browser
+leads to lib.dom.d.ts
+loads the browser
+export const at = (box: Pick<DOMRect, "left" | "top">) => box.~left;
+##### the same for a key, with the type in another file
+leads to lib.dom.d.ts
+loads the browser
+=== at.ts
+export const at = ({ box }: { box: Pick<DOMRect, "left" | "top"> }) => box.left;
+=== a.ts
+import { at } from "./at";
+at({ box: { left: 1, ~top: 2 } });
+##### the same from a type of which the small library knows only the name
+leads to lib.dom.d.ts
+loads the browser
+export const at = (of: Pick<Document, "title">) => of.~title;
+##### a name that `Pick` takes from a type of a package
+loads the library
+=== node_modules/ui/index.d.ts
+export interface ButtonProps { ^size: string; kind: string }
+=== a.ts
+import type { ButtonProps } from "ui";
+export const at = (props: Pick<ButtonProps, "size" | "kind">) => props.~size;
+##### the same for a name that is taken out
+loads the library
+=== node_modules/ui/index.d.ts
+export interface ButtonProps { ^size: string; kind: string }
+=== a.ts
+import type { ButtonProps } from "ui";
+export const at = ({ ~size }: Pick<ButtonProps, "size" | "kind">) => size;
+##### the same inside of another mapped type
+loads the library
+=== node_modules/ui/index.d.ts
+export interface ButtonProps { ^size: string; kind: string }
+=== a.ts
+import type { ButtonProps } from "ui";
+export const at = (props: Pick<Partial<Pick<ButtonProps, "size">>, "size">) => props.~size;
+##### the same with a type of the repository in place of `Pick`
+searches all files
+loads the library
+=== node_modules/ui/index.d.ts
+export interface ButtonProps { ^size: string; kind: string }
+=== a.ts
+import type { ButtonProps } from "ui";
+type Keys<T> = keyof T;
+type Some<T, K extends Keys<T>> = { [P in K]?: T[P] };
+export const at = (props: Some<ButtonProps, "size">) => props.~size;
+##### the same for a type that is put together with one of a package
+loads the library
+=== node_modules/ui/index.d.ts
+export interface ButtonProps { size: string; kind: string }
+=== a.ts
+import type { ButtonProps } from "ui";
+interface Look { ^full: boolean }
+export const at = (props: Pick<ButtonProps & Look, "size" | "full">) => props.~full;
+##### the same where the package is not installed
+open: Missing: the type from which this name is taken is not known, so what declares it there is missing; nobody finds `ui`; there is no `node_modules` here
+lists all files
+import type { ButtonProps } from "ui";
+export const at = (props: Pick<ButtonProps, ^"size" | "kind">) => props.~size;
+##### the same beside others that are
+open: Missing: the type from which this name is taken is not known, so what declares it there is missing; nobody finds `ui`
+lists all files
+loads everything
+=== node_modules/other/index.d.ts
+export {};
+=== a.ts
+import type { ButtonProps } from "ui";
+export const at = (props: Pick<ButtonProps, ^"size" | "kind">) => props.~size;
+##### a name that `Pick` takes from a type to which another file adds it
+lists all files
+loads the library
+=== cart.ts
+export interface Cart { total: number }
+=== more.ts
+import "./cart";
+declare module "./cart" { interface Cart { ^extra: string } }
+=== a.ts
+import type { Cart } from "./cart";
+export const at = (cart: Pick<Cart, "extra">) => cart.~extra;
+##### a name that `Pick` takes from something that has every name
+export const at = (box: Pick<Record<string, number>, ^"left" | "top">) => box.~left;
+##### the same where somebody has written `any`
+loads the library
+export const at = (box: Pick<any, ^"left" | "top">) => box.~left;
+##### a name that a function takes from what it is given
+loads the library
+declare function pick<T, K extends keyof T>(of: T, ...names: K[]): { [^P in K]: T[P] };
+export const at = (box: Record<string, number>) => pick(box, "left").~left;
+##### a name with values that nobody knows
+lists all files
+loads everything
+import type { Node } from "ui";
+export const at = (texts: Record<^"full" | "empty", Node>) => texts.~full;
+##### the same in an object that has the names of another one
+export const at = (texts: Record<^"full" | "empty", string>) => ({ ...texts }).~full;
+##### a name behind an alias with a type parameter: only what is given for `T` has it
+type Cart = { id: string; ^total: number };
+type Update<T> = Omit<Partial<T>, "id">;
+export const at = (cart: Update<Cart>) => cart.~total;
+##### the same for a key
+type Cart = { id: string; ^total: number };
+type Update<T> = Omit<Partial<T>, "id">;
+export const at: Update<Cart> = { ~total: 1 };
+##### the same behind several of them, and with a part that does not have it
+type Cart = { id: string; ^total: number };
+type Update<T> = Omit<Partial<T>, "id">;
+type Shown<T> = Omit<Update<NonNullable<T>> & { kind: string }, "kind">;
+export const at = (cart: Shown<Cart>) => cart.~total;
+##### the same with a type of which only the compiler knows what it is
+loads the library
+type Cart = { id: string; ^total: number };
+type Row<T extends object> = Omit<{ in: T }["in"], "id">;
+export const at = (cart: Row<Cart>) => cart.~total;
+##### the same where a part of that can have the name, too
+open: Missing: the type from which this name is taken is not known, so what declares it there is missing; nobody finds `ui`; there is no `node_modules` here
+lists all files
+import type { Model } from "ui";
+interface Cart extends Model { id: string }
+type Row<T extends object> = Omit<{ in: T }["in"], "id">;
+export const at = (cart: Row<Cart & { ^total: number }>) => cart.~total;
 ##### a name that holds for everyone, but only beside the project
 open: Missing: nothing declares `Tool`; there is no `node_modules` here
 lists all files

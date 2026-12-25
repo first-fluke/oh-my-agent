@@ -166,7 +166,8 @@ impl Judge<'_> {
     /// decides which one, it takes a wrong one without a word. So what it says about a member counts only
     /// when nothing of that is missing.
     ///
-    /// With everything nothing is, and then only those places are looked at that were [`MOVED`] before.
+    /// With everything nothing is, and then only those places are looked at that were [`MOVED`] before, or that are
+    /// [`Verdict::Unsaid`].
     ///
     /// # Errors
     /// The question is over.
@@ -177,7 +178,8 @@ impl Judge<'_> {
         moved: &Places,
         verdicts: &mut [Verdict],
     ) -> Result<(), Refusal> {
-        let is_known = self.is_complete && moved.is_empty();
+        let is_unsaid = |verdict: &Verdict| matches!(verdict, Verdict::Unsaid(_));
+        let is_known = self.is_complete && moved.is_empty() && !verdicts.iter().any(is_unsaid);
         if is_known || !self.subject.is_member && !self.names.as_property {
             return Ok(());
         }
@@ -193,24 +195,31 @@ impl Judge<'_> {
         let (mut asked, mut handles) = (Vec::new(), Vec::new());
         for ((file, place, moved), verdict) in places.zip(verdicts) {
             let Ok(file) = file else { continue };
-            if self.is_complete && !moved.is_some_and(|moved| moved.contains(place)) {
+            let is_moved = moved.is_some_and(|moved| moved.contains(place));
+            if self.is_complete && !is_moved && !is_unsaid(verdict) {
                 continue;
             }
             match &*verdict {
                 Verdict::Use | Verdict::Other | Verdict::Undecided(_) => {}
-                Verdict::Undeclared(names) => handles.extend(names.iter().cloned()),
+                Verdict::Undeclared(names) | Verdict::Unsaid(names) => {
+                    handles.extend(names.iter().cloned());
+                }
                 Verdict::Open(..) | Verdict::Failed(_) => continue,
             }
             let name = file.tree.name_at(place.end);
             if !name.is_missing() && !matches!(Role::of(name), Role::Name | Role::Value) {
-                asked.push((Handle::new(file, name), verdict));
+                asked.push((Handle::new(file, name), is_moved, verdict));
             }
         }
-        handles.extend(asked.iter().map(|(handle, _)| handle.clone()));
+        handles.extend(asked.iter().map(|(handle, ..)| handle.clone()));
         let mut walk = Walk::new(ways);
         walk.go(self.checker, &handles)?;
-        for (handle, verdict) in asked {
+        for (handle, is_moved, verdict) in asked {
             let behind = walk.behind(&handle);
+            verdict.unless_missing(behind.has_more(self.checker, self.is_complete));
+            if verdict.is_open() || self.is_complete && !is_moved {
+                continue;
+            }
             let is_unknown = behind.lacks().any(|lack| *lack == Lack::Unknown);
             if !self.is_complete && (behind.is_chosen || is_unknown) {
                 let message = "what decides the type here is not loaded";

@@ -9,6 +9,7 @@
 use std::borrow::Cow;
 use std::iter::successors;
 
+use crate::definition::made::{Unseen, Unseens};
 use crate::doubt::is_function;
 use crate::pinned::{Kind, Part, symbols, types};
 use crate::program::{Checker, File, Handle, Reply, Symbol, Type};
@@ -53,6 +54,8 @@ pub struct Fit {
     /// Does the compiler refuse the object when only this property gets another name? It takes one that lacks a property,
     /// when that can be missing or can come from somewhere else.
     pub is_certain: bool,
+    /// `Pick<Gone, "total">` asks for a property that something else declares, and nobody sees what.
+    pub unseen: Option<Unseen>,
 }
 
 /// How a key stands in a value.
@@ -65,6 +68,7 @@ struct Way<'w> {
     functions: usize,
     /// The two types from which the ones come that are compared now.
     from: Option<&'w Pair<'w>>,
+    unseens: Option<&'w Unseens>,
 }
 
 /// Two types that are compared, and what is left of the way there.
@@ -75,12 +79,11 @@ struct Pair<'w> {
 }
 
 impl<'w> Way<'w> {
-    fn new(file: &'w File, entries: &'w [Node<'w>], functions: usize) -> Self {
+    fn with(self, entries: &'w [Node<'w>], functions: usize) -> Self {
         Self {
-            file,
             entries,
             functions,
-            from: None,
+            ..self
         }
     }
 
@@ -94,13 +97,26 @@ impl<'w> Way<'w> {
 
 impl Checker<'_> {
     /// Everything that the key of this entry has to fit. Nothing when no call is around it, or when that asks for nothing.
-    /// `expected`: what the compiler expects of the object itself.
-    pub fn fits(&self, file: &File, entry: Node, expected: Option<&Type>) -> Reply<Vec<Fit>> {
+    /// `expected`: what the compiler expects of the object itself. Without `unseens` nobody wants to know [`Fit::unseen`].
+    pub fn fits(
+        &self,
+        file: &File,
+        entry: Node,
+        expected: Option<&Type>,
+        unseens: Option<&Unseens>,
+    ) -> Reply<Vec<Fit>> {
         let mut is_expected = expected.is_some_and(|expected| !is_open(expected));
         let (mut entries, mut functions) = (vec![entry], 0);
         let mut inner = entry.parent();
         let mut has_spread = spreads(inner) > 0;
         let mut found = Vec::new();
+        let start = Way {
+            file,
+            entries: &[],
+            functions,
+            from: None,
+            unseens,
+        };
         loop {
             let mut outer = inner.parent();
             match outer.kind() {
@@ -119,7 +135,7 @@ impl Checker<'_> {
                             outer = outer.parent();
                             // Nothing is expected of what a `get` gives back, but of the object around it.
                             is_expected = true;
-                            let way = Way::new(file, &entries, functions);
+                            let way = start.with(&entries, functions);
                             found.push(self.wanted(outer, way));
                         }
                         _ => break,
@@ -137,11 +153,11 @@ impl Checker<'_> {
                 // Nobody knows the function.
                 kind if CALLS.contains(&kind) && !is_expected => break,
                 Kind::CALL_EXPRESSION | Kind::NEW_EXPRESSION => {
-                    let way = Way::new(file, &entries, functions);
+                    let way = start.with(&entries, functions);
                     found.extend([self.taken(outer, inner, way), self.wanted(outer, way)]);
                 }
                 Kind::JSX_SELF_CLOSING_ELEMENT | Kind::JSX_OPENING_ELEMENT => {
-                    let way = Way::new(file, &entries, functions);
+                    let way = start.with(&entries, functions);
                     found.push(self.taken(outer, inner, way));
                     break;
                 }
@@ -309,7 +325,7 @@ impl Checker<'_> {
         };
         if inner.is_empty() {
             let fit = match theirs {
-                Some(theirs) => self.fit(*entry, way.file, (one, mine), (other, theirs))?,
+                Some(theirs) => self.fit(*entry, way, (one, mine), (other, theirs))?,
                 None => None,
             };
             return Ok(fit.into_iter().collect());
@@ -371,13 +387,18 @@ impl Checker<'_> {
     fn fit(
         &self,
         entry: Node,
-        file: &File,
+        way: Way,
         (one, mine): (&Type, Symbol),
         (other, mut theirs): (&Type, Symbol),
     ) -> Reply<Option<Fit>> {
-        let is_own = |declared: &Handle| is_beside(file, entry, declared);
+        let is_own = |declared: &Handle| is_beside(way.file, entry, declared);
+        let unseen = match way.unseens.filter(|_| theirs.is_combined()) {
+            Some(unseens) => unseens.why(*self, &theirs.name, other)?,
+            None => None,
+        };
         theirs.declarations.retain(|declared| !is_own(declared));
-        if !mine.declarations.iter().any(is_own) || theirs.declarations.is_empty() {
+        let is_nothing = theirs.declarations.is_empty() && unseen.is_none();
+        if !mine.declarations.iter().any(is_own) || is_nothing {
             return Ok(None);
         }
         let mut is_certain = mine.declarations.iter().all(is_own);
@@ -395,6 +416,7 @@ impl Checker<'_> {
         Ok(Some(Fit {
             property: theirs,
             is_certain,
+            unseen,
         }))
     }
 

@@ -134,6 +134,11 @@ fn everywhere_with_types_that_are_alike() {
 }
 
 #[test]
+fn everywhere_behind_a_name_from_a_type_that_is_not_known() {
+    check(include_str!("../../traps/unseen.txt"));
+}
+
+#[test]
 fn everywhere_with_a_part_of_a_union() {
     check(include_str!("../../traps/picked.txt"));
     each_alone(include_str!("../../traps/picked.txt"));

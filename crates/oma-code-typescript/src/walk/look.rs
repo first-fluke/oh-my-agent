@@ -393,7 +393,7 @@ impl<'l> Look<'l, '_> {
         if !found.all(|one| *one == itself) {
             return Ok(());
         }
-        let fits = self.checker.fits(self.file, entry, expected)?;
+        let fits = self.checker.fits(self.file, entry, expected, None)?;
         for fit in &fits {
             self.declarations(&fit.property, false)?;
         }

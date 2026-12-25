@@ -7,7 +7,7 @@ use std::collections::HashSet;
 
 use oma_code_core::Why;
 
-use super::made::Made;
+use super::made::{Made, Unseen, Unseens};
 use crate::doubt::Doubts;
 use crate::inferred::is_beside;
 use crate::pinned::{Kind, Part, symbols, types};
@@ -29,6 +29,8 @@ pub struct Meaning {
     pub is_mixed: bool,
     /// The type has every name, and this is where it says so.
     pub is_any: bool,
+    /// See [`Unseens::why`].
+    pub unseen: Option<Unseen>,
     pub instead: Instead,
     /// Why there can be more declarations than these.
     pub doubt: Option<Doubt>,
@@ -79,6 +81,7 @@ pub struct Lead<'l> {
     pub name: Node<'l>,
     /// It went from this name.
     pub walk: &'l Walk<'l>,
+    pub unseens: &'l Unseens,
 }
 
 impl<'l> Lead<'l> {
@@ -117,10 +120,11 @@ impl<'l> Lead<'l> {
         entry.unwrap_or(self.name.missing())
     }
 
-    /// The declarations of the property with this name, for each part of a type that has some of its own.
-    fn properties(self, of: Option<Type>) -> Reply<Vec<Vec<Handle>>> {
+    /// The declarations of the property with this name, for each part of a type that has some of its own, and
+    /// [`Unseens::why`].
+    fn properties(self, of: Option<Type>) -> Reply<(Vec<Vec<Handle>>, Option<Unseen>)> {
         let name = self.name.text();
-        let mut found = Vec::new();
+        let (mut found, mut unseen) = (Vec::new(), None);
         let mut parts = Vec::from_iter(of);
         while let Some(part) = parts.pop() {
             if part.flags.has(types::UNION) {
@@ -129,6 +133,9 @@ impl<'l> Lead<'l> {
                 && !part.flags.has(types::UNKNOWN)
                 && let Some(property) = self.checker.property(&part, &name)?
             {
+                if property.is_combined() {
+                    unseen = unseen.max(self.unseens.why(self.checker, &name, &part)?);
+                }
                 let mut declared = property.declarations;
                 if declared.is_empty() {
                     // A mapped type makes it.
@@ -139,7 +146,7 @@ impl<'l> Lead<'l> {
                 }
             }
         }
-        Ok(found)
+        Ok((found, unseen))
     }
 
     /// The names that lead to what this one means, those that are near to it first.
@@ -149,7 +156,7 @@ impl<'l> Lead<'l> {
 
     /// The same for a property that every part has to have, because somebody takes it out.
     fn needed(self, of: Option<Type>) -> Reply<Meaning> {
-        let found = self.properties(of.clone())?;
+        let (found, unseen) = self.properties(of.clone())?;
         let of = of.filter(|of| of.flags.has(types::UNION) && !found.is_empty());
         let mut doubt = None;
         if let Some(of) = of {
@@ -161,6 +168,7 @@ impl<'l> Lead<'l> {
         Ok(Meaning {
             is_mixed: found.len() > 1,
             declared: found.concat(),
+            unseen,
             doubt,
             ..Meaning::default()
         })
@@ -196,7 +204,7 @@ impl<'l> Lead<'l> {
         let is_beside = |one: &Handle| is_beside(self.file, entry, one);
         let expected = self.checker.expected_at(self.file, object)?;
         let is_expected = expected.is_some();
-        let mut found = self.properties(expected)?;
+        let (mut found, unseen) = self.properties(expected)?;
         let mut beside = Vec::new();
         for declared in &mut found {
             beside.extend(declared.extract_if(.., |one| is_beside(one)));
@@ -205,6 +213,7 @@ impl<'l> Lead<'l> {
         let mut meaning = Meaning {
             is_mixed: found.len() > 1,
             declared: found.concat(),
+            unseen,
             instead: Instead::Itself,
             ..Meaning::default()
         };
@@ -215,10 +224,12 @@ impl<'l> Lead<'l> {
         // object, as for `register({ total: 1 })`, the property is the key itself.
         match self.checker.proposed(self.file, self.name)? {
             Proposed::By(proposed) => {
+                let is_combined = proposed.is_combined();
                 let mut proposed = proposed.declarations;
                 beside.extend(proposed.extract_if(.., |one| is_beside(one)));
                 if !proposed.is_empty() {
                     meaning.declared = proposed;
+                    meaning.unseen = meaning.unseen.filter(|_| is_combined);
                 }
             }
             Proposed::Unknown if found.is_empty() => {
@@ -253,13 +264,21 @@ impl<'l> Lead<'l> {
     /// `cart.total`, `Shop.Cart`, `Cart["total"]`
     fn property(self, left: Node<'l>) -> Reply<Meaning> {
         let symbol = self.checker.symbol_at(self.file, self.name.end() - 1)?;
+        let is_combined = symbol.as_ref().is_some_and(Symbol::is_combined);
         let mut meaning = self.through(symbol)?;
-        if meaning.declared.len() == 1 {
+        if meaning.declared.len() == 1 && !is_combined {
             return Ok(meaning);
         }
         let type_ = self.checker.type_at(self.file, left)?;
         if !meaning.declared.is_empty() {
-            meaning.is_mixed = type_.is_some_and(|type_| type_.flags.has(types::UNION));
+            let Some(type_) = type_ else {
+                return Ok(meaning);
+            };
+            meaning.is_mixed = meaning.declared.len() > 1 && type_.flags.has(types::UNION);
+            if is_combined {
+                let name = self.name.text();
+                meaning.unseen = self.unseens.why(self.checker, &name, &type_)?;
+            }
             return Ok(meaning);
         }
         // A parameter that gets its type from the call around it has no symbol when nobody has asked for the
@@ -279,6 +298,8 @@ impl<'l> Lead<'l> {
                 parts.extend(self.checker.parts(&part)?);
                 continue;
             }
+            let unseen = self.unseens.why(self.checker, &self.name.text(), &part)?;
+            meaning.unseen = meaning.unseen.max(unseen);
             let made = Made::find(self, &part)?;
             meaning.is_any |= made.is_any;
             meaning.declared.extend(made.best());

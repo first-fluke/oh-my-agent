@@ -197,6 +197,14 @@ pub mod symbols {
     pub const TYPE_ALIAS: Flags = Flags(1 << 19);
     pub const ALIAS: Flags = Flags(1 << 21);
     pub const OPTIONAL: Flags = Flags(1 << 24);
+    pub const TRANSIENT: Flags = Flags(1 << 25);
+}
+
+/// `CheckFlags` of the compiler: what else it says about a symbol that it has made.
+pub mod checks {
+    use super::Flags;
+
+    pub const INSTANTIATED: Flags = Flags(1 << 0);
 }
 
 /// What a child is to its node.

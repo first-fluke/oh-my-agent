@@ -10,6 +10,7 @@ use oma_code_core::{
     Context, Declaration, Engine, Limits, Location, Open, Place, Position, Root, Why, name_at,
 };
 
+use super::super::UNSEEN;
 use crate::editor::Editor;
 use crate::property::UNSAID;
 use crate::{TypeScript, parts};
@@ -219,7 +220,8 @@ impl Case {
             let is_none = is_number || is_word_of_language(&self.word) || self.is_comment();
             return theirs.is_subset(mine)
                 || open.why == Why::NoName && is_none
-                || open.message == UNSAID;
+                || open.message == UNSAID
+                || open.message.starts_with(UNSEEN);
         }
         // The answer may not be silent about a place.
         if mine.is_empty() {

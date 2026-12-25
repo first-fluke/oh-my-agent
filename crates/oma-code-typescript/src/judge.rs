@@ -7,10 +7,12 @@
 
 use std::cell::OnceCell;
 use std::collections::{BTreeMap, HashSet};
+use std::mem;
 use std::ops::Range;
 
 use oma_code_core::{ProjectPath, Refusal, Why};
 
+use crate::definition::made::{Unseen, Unseens};
 use crate::disk::is_declaration;
 use crate::doubt::{Doubts, is_element, is_of_element, unknown};
 use crate::graph::is_script;
@@ -52,6 +54,9 @@ pub enum Verdict {
     /// name. Something that is missing there can still do it, and the compiler does not say so, see
     /// [`Judge::doubt`].
     Undeclared(Vec<Handle>),
+    /// The same with keys, and without any it is another one. But it counts only when nothing at all is missing there:
+    /// the compiler does not say what it lacks, see [`Unseen::Unsaid`].
+    Unsaid(Vec<Handle>),
     /// What is loaded does not say it.
     Open(Why, &'static str),
     /// Nobody can say it, and nothing that is missing would help.
@@ -63,14 +68,41 @@ pub enum Verdict {
 impl Verdict {
     /// Can more say something else?
     pub fn is_open(&self) -> bool {
-        matches!(self, Self::Open(..) | Self::Failed(_))
+        matches!(self, Self::Unsaid(_) | Self::Open(..) | Self::Failed(_))
     }
 
     /// The keys of objects that say what the place means, as long as nobody declares it.
     pub fn keys(&self) -> &[Handle] {
         match self {
-            Self::Undeclared(keys) => keys,
+            Self::Undeclared(keys) | Self::Unsaid(keys) => keys,
             _ => &[],
+        }
+    }
+
+    /// Decides what is [`Unsaid`](Self::Unsaid).
+    pub fn unless_missing(&mut self, is_missing: bool) {
+        if let Self::Unsaid(keys) = self {
+            *self = match is_missing {
+                true => Self::Open(Why::Missing, UNSEEN),
+                false => Self::undeclared(mem::take(keys)),
+            };
+        }
+    }
+
+    fn unsaid(self, is_unsaid: bool) -> Self {
+        match self {
+            Self::Other if is_unsaid => Self::Unsaid(Vec::new()),
+            Self::Undeclared(keys) if is_unsaid => Self::Unsaid(keys),
+            verdict => verdict,
+        }
+    }
+
+    /// Nobody sees from which type a name is taken.
+    fn unseen(unseen: Unseen) -> Self {
+        match unseen {
+            Unseen::Unsaid => Self::Unsaid(Vec::new()),
+            Unseen::Any => Self::Open(Why::Untyped, UNSEEN),
+            Unseen::Unknown(why) => Self::Open(why, UNSEEN),
         }
     }
 
@@ -101,6 +133,7 @@ pub struct Judge<'q> {
     /// It adds something to a package that is not loaded.
     is_lost: bool,
     found: OnceCell<HashSet<Handle>>,
+    unseens: Unseens,
 }
 
 /// The names of members at these places; nothing for a name that means the same whatever types there are.
@@ -158,6 +191,7 @@ impl<'q> Judge<'q> {
             declarations,
             is_lost,
             found: OnceCell::new(),
+            unseens: Unseens::default(),
         }))
     }
 
@@ -246,7 +280,7 @@ impl<'q> Judge<'q> {
                 }
             } else if self.is_built(symbol) {
                 return Ok(BUILT);
-            } else if !symbol.declarations.is_empty() && !symbol.declarations.iter().any(is_key) {
+            } else if !symbol.is_combined() && !symbol.declarations.iter().any(is_key) {
                 return Ok(Verdict::Other);
             }
         }
@@ -413,21 +447,32 @@ impl<'q> Judge<'q> {
         of: Node,
         symbol: Option<&Symbol>,
     ) -> Reply<Verdict> {
+        let mut by_key = Verdict::Other;
         if let Some(symbol) = symbol {
             if self.leads_nowhere(symbol)? {
                 return Ok(NOWHERE);
             }
             let place = Handle::new(file, name.parent());
             let inside = of.kind() == Kind::THIS_KEYWORD;
-            return self.by_key(&place, symbol, inside, &mut Vec::new());
+            by_key = self.by_key(&place, symbol, inside, &mut Vec::new())?;
+            // `{ total: 1, ...cart }.total`: this key is not all that the name can mean.
+            let is_open = matches!(
+                by_key,
+                Verdict::Use | Verdict::Open(..) | Verdict::Failed(_)
+            );
+            if is_open || !symbol.is_combined() {
+                return Ok(by_key);
+            }
         }
         // The compiler had no symbol when it was asked in passing. Asked for the type it can know one, for a
-        // parameter that gets its type from the call around it.
+        // parameter that gets its type from the call around it. And one that is made from others needs a closer look.
         let is_type = matches!(Role::of(name), Role::Indexed(_));
         let left = self.checker.type_at(file, of)?;
-        let verdict = self.leads(file, name, left.as_ref(), is_type)?;
-        if verdict != Verdict::Other {
-            return Ok(verdict);
+        match self.leads(file, name, left.as_ref(), is_type)? {
+            Verdict::Other if symbol.is_none() => {}
+            Verdict::Other => return Ok(by_key),
+            Verdict::Unsaid(_) => return Ok(by_key.unsaid(true)),
+            verdict => return Ok(verdict),
         }
         let why = match &left {
             Some(left) => self.doubts().vague_value(left, &name.text())?,
@@ -461,9 +506,19 @@ impl<'q> Judge<'q> {
             return Ok(Verdict::Other);
         };
         let (mut ours, mut others) = (false, false);
-        let mut open = None;
-        let property = |part: &Type| self.checker.property(part, &name.text());
-        for found in self.checker.each(of, property)? {
+        let (mut open, mut is_unsaid) = (None, false);
+        let text = name.text();
+        let property = |part: &Type| {
+            let Some(found) = self.checker.property(part, &text)? else {
+                return Ok(None);
+            };
+            let unseen = match self.is_it(&found) || !found.is_combined() {
+                true => None,
+                false => self.unseens.why(self.checker, &text, part)?,
+            };
+            Ok(Some((found, unseen)))
+        };
+        for (found, unseen) in self.checker.each(of, property)? {
             if self.is_it(&found) {
                 ours = true;
                 others |= of.flags.has(types::UNION) && self.is_shared(&found);
@@ -473,11 +528,17 @@ impl<'q> Judge<'q> {
                     open = Some(BUILT);
                 } else if self.leads_nowhere(&found)? {
                     open = Some(NOWHERE);
+                } else {
+                    match unseen.map(Verdict::unseen) {
+                        None => {}
+                        Some(Verdict::Unsaid(_)) => is_unsaid = true,
+                        verdict => open = verdict,
+                    }
                 }
             }
         }
         Ok(match (ours, others && self.subject.is_member) {
-            (false, _) => open.unwrap_or(Verdict::Other),
+            (false, _) => open.unwrap_or(Verdict::Other.unsaid(is_unsaid)),
             (true, false) => Verdict::Use,
             (true, true) if !self.is_complete => SHARED,
             (true, true) if is_expected => self.searched(file, name)?,
@@ -524,17 +585,22 @@ impl<'q> Judge<'q> {
         };
         let is_taken = matches!(role, Role::Taken(_));
         let verdict = self.leads(file, name, of.as_ref(), !is_taken)?;
-        if verdict != Verdict::Other {
+        let mut is_unsaid = matches!(verdict, Verdict::Unsaid(_));
+        if !is_unsaid && verdict != Verdict::Other {
             return Ok(verdict);
         }
+        let mut undeclared = Vec::new();
         if let Role::Key(object) | Role::Attribute(object) = role {
-            let verdict = self.inferred(file, name, object, of.as_ref(), way)?;
-            if verdict != Verdict::Other {
-                return Ok(verdict);
+            match self.inferred(file, name, object, of.as_ref(), way)? {
+                Verdict::Other => {}
+                Verdict::Unsaid(names) => {
+                    is_unsaid = true;
+                    undeclared.extend(names);
+                }
+                verdict => return Ok(verdict),
             }
         }
         let entry = Handle::new(file, name.parent());
-        let mut undeclared = Vec::new();
         if !matches!(role, Role::Attribute(of) if is_of_element(of))
             && self.is_undeclared(of.as_ref(), &text, &entry)?
         {
@@ -562,12 +628,17 @@ impl<'q> Judge<'q> {
             match self.by_key(&entry, &symbol, false, way)? {
                 Verdict::Other => {}
                 Verdict::Undeclared(names) => undeclared.extend(names),
+                Verdict::Unsaid(names) => {
+                    is_unsaid = true;
+                    undeclared.extend(names);
+                }
                 verdict => return Ok(verdict),
             }
         }
-        Ok(why.map_or(Verdict::undeclared(undeclared), |why| {
+        let verdict = why.map_or(Verdict::undeclared(undeclared), |why| {
             Verdict::Open(why, message)
-        }))
+        });
+        Ok(verdict.unsaid(is_unsaid))
     }
 
     /// `freeze({ total: 1 })`: the compiler can have made the type from the object itself. Then only what the object has to
@@ -589,7 +660,7 @@ impl<'q> Judge<'q> {
         if !is_made {
             return Ok(Verdict::Other);
         }
-        let fits = self.checker.fits(file, entry, of)?;
+        let fits = self.checker.fits(file, entry, of, Some(&self.unseens))?;
         let ours: Vec<_> = fits
             .iter()
             .filter(|fit| self.is_it(&fit.property))
@@ -600,25 +671,30 @@ impl<'q> Judge<'q> {
         if !ours.is_empty() {
             return Ok(LOOSE);
         }
-        if found.is_empty() {
-            return Ok(Verdict::Other);
+        let unseen = fits.iter().filter_map(|fit| fit.unseen).max();
+        // The compiler proposes what the function takes in this call, and there it knows what stands for a type parameter.
+        let is_unsaid = unseen == Some(Unseen::Unsaid);
+        if let Some(unseen) = unseen.filter(|_| !is_unsaid) {
+            return Ok(Verdict::unseen(unseen));
         }
-        match self.checker.proposed(file, name)? {
-            Proposed::By(proposed) if self.is_it(&proposed) => Ok(LOOSE),
+        if found.is_empty() {
+            return Ok(Verdict::Other.unsaid(is_unsaid));
+        }
+        let verdict = match self.checker.proposed(file, name)? {
+            Proposed::By(proposed) if self.is_it(&proposed) => LOOSE,
             Proposed::By(mut proposed) => {
                 // `make(() => is_full ? { total: 1 } : { total: 2 })`: the type is made from the first object, and only
                 // there the compiler says what was expected of both.
                 proposed.declarations.retain(is_own);
-                Ok(
-                    match self.by_key(&Handle::new(file, entry), &proposed, false, way)? {
-                        Verdict::Undeclared(_) => Verdict::Other,
-                        verdict => verdict,
-                    },
-                )
+                match self.by_key(&Handle::new(file, entry), &proposed, false, way)? {
+                    Verdict::Undeclared(_) => Verdict::Other,
+                    verdict => verdict,
+                }
             }
-            Proposed::Unknown if fits.is_empty() => Ok(Verdict::Undecided(UNSAID)),
-            Proposed::Unknown | Proposed::No => Ok(Verdict::Other),
-        }
+            Proposed::Unknown if fits.is_empty() || is_unsaid => Verdict::Undecided(UNSAID),
+            Proposed::Unknown | Proposed::No => Verdict::Other,
+        };
+        Ok(verdict.unsaid(is_unsaid))
     }
 
     /// Is this name one that nobody declares in a type? `[name: string]: Cart` and `unknown` take every name, and
@@ -647,7 +723,7 @@ impl<'q> Judge<'q> {
         inside: bool,
         way: &mut Vec<Handle>,
     ) -> Reply<Verdict> {
-        let mut undeclared = Vec::new();
+        let (mut undeclared, mut is_unsaid) = (Vec::new(), false);
         for handle in symbol.declarations.iter().filter(|one| is_key(one)) {
             let is_package = handle.file().contains("/node_modules/");
             // A key that leads to itself says nothing.
@@ -662,7 +738,8 @@ impl<'q> Judge<'q> {
             }
             let name = bare_key(entry);
             let mut verdict = self.key(&file, name, Role::of(name), way)?;
-            if let Verdict::Undeclared(names) = verdict {
+            is_unsaid |= matches!(verdict, Verdict::Unsaid(_));
+            if let Verdict::Undeclared(names) | Verdict::Unsaid(names) = verdict {
                 undeclared.extend(names);
                 verdict = Verdict::Other;
             }
@@ -676,7 +753,7 @@ impl<'q> Judge<'q> {
                 return Ok(verdict);
             }
         }
-        Ok(Verdict::undeclared(undeclared))
+        Ok(Verdict::undeclared(undeclared).unsaid(is_unsaid))
     }
 
     /// `register({ total: 1, run() { this.total } })` with `register<T extends Cart>(cart: T)`: the compiler
@@ -813,6 +890,8 @@ const LOOSE: Verdict = Verdict::Undecided(
 );
 
 const UNKNOWN: Verdict = Verdict::Open(Why::Missing, "nothing that is loaded declares this name");
+
+pub const UNSEEN: &str = "the type from which this name is taken is not known";
 
 const NOWHERE: Verdict = Verdict::Open(
     Why::Missing,

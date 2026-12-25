@@ -20,7 +20,10 @@ import { gunzipSync } from "node:zlib";
 
 const VERSION = "7.0.2";
 
-/** As the npm registry gives them for VERSION. */
+/** The one file that is not in the package, but in the source of the compiler. */
+const CHECK_FLAGS_FILE = "internal/ast/checkflags.go";
+
+/** As the npm registry gives them for VERSION, and that of the file above. */
 const INTEGRITY: Record<string, string> = {
   typescript:
     "sha512-8FYau96o3NKOhbjKi/qNvG/W5jhzxkbdm5sj9AbZ/5T5sWqn3hJgLfGx27sRKZWTvyzCP8dLRBTf5tBTSRVUNA==",
@@ -34,6 +37,8 @@ const INTEGRITY: Record<string, string> = {
     "sha512-Qh4eU4/y3yDjnfjjyPYihMj5/ODIlmt+Bzu17OI+fiSRDW57QmU5SiN63exPRNJPKUzcc1INa1NXdrJ+MqHjUQ==",
   "@typescript/typescript-win32-x64":
     "sha512-0BQ3HkAHHlKLSp1qRvf3SUhGpGsDuhB/jgFw75guyqbxJqEaS0Cw/VFO8i2nHglJUzQCRtMMR/IBAKE3ETMC4g==",
+  [CHECK_FLAGS_FILE]:
+    "sha512-E/hOeipvIAZUhSQ0K9bVs0EDCauw/Pfh1/YvX+5uFrIgiEiD6ZzOZymMpyjD05dTIEo6mmU4bkKcCmK9LVLlMw==",
 };
 
 /** The library is the same text in the package of every platform. */
@@ -247,28 +252,32 @@ const TYPE_FLAGS = [
   "Intersection",
 ];
 const OBJECT_FLAGS = ["Class", "Interface", "Reference"];
-const SYMBOL_FLAGS = ["TypeAlias", "Alias", "Optional"];
+const SYMBOL_FLAGS = ["TypeAlias", "Alias", "Optional", "Transient"];
+const CHECK_FLAGS = ["Instantiated"];
 
 const PINNED = join(import.meta.dir, "..", "src", "pinned");
 const HEADER = `// Written by scripts/typescript.ts from typescript ${VERSION}. Do not edit.\n`;
 
 type Files = Map<string, Buffer>;
 
-/** The files of an npm package, by their path in it. */
-async function unpacked(name: string): Promise<Files> {
-  const expected = INTEGRITY[name];
-  if (!expected)
-    throw new Error(`no pinned package for this platform: ${name}`);
-  const url = `https://registry.npmjs.org/${name}/-/${basename(name)}-${VERSION}.tgz`;
+/** What stands at an address, when it is what INTEGRITY says for this name. */
+async function fetched(url: string, name: string): Promise<Buffer> {
   const answer = await fetch(url);
   if (!answer.ok) throw new Error(`${url}: ${answer.status}`);
-  const packed = Buffer.from(await answer.arrayBuffer());
-  const found = `sha512-${createHash("sha512").update(packed).digest("base64")}`;
-  if (found !== expected)
-    throw new Error(`${url} is ${found}, not ${expected}`);
+  const body = Buffer.from(await answer.arrayBuffer());
+  const found = `sha512-${createHash("sha512").update(body).digest("base64")}`;
+  if (found !== INTEGRITY[name])
+    throw new Error(`${url} is ${found}, not ${INTEGRITY[name]}`);
+  return body;
+}
 
+/** The files of an npm package, by their path in it. */
+async function unpacked(name: string): Promise<Files> {
+  if (!INTEGRITY[name])
+    throw new Error(`no pinned package for this platform: ${name}`);
+  const url = `https://registry.npmjs.org/${name}/-/${basename(name)}-${VERSION}.tgz`;
   const files: Files = new Map();
-  const tar = gunzipSync(packed);
+  const tar = gunzipSync(await fetched(url, name));
   const text = (from: number, length: number) =>
     tar.toString("utf8", from, from + length).replace(/\0.*$/s, "");
   for (let at = 0; at + 512 <= tar.length && tar[at] !== 0; ) {
@@ -301,6 +310,17 @@ function members(files: Files, file: string): Map<string, number> {
   );
 }
 
+/** `CheckFlags` of the compiler. The package has no list of them, but it says from which commit it is made. */
+async function checkFlags(files: Files): Promise<Map<string, number>> {
+  const { gitHead } = JSON.parse(read(files, "package.json"));
+  const url = `https://raw.githubusercontent.com/microsoft/typescript-go/${gitHead}/${CHECK_FLAGS_FILE}`;
+  const text = (await fetched(url, CHECK_FLAGS_FILE)).toString("utf8");
+  const found = text.matchAll(/^\tCheckFlags(\w+) +CheckFlags = 1 << (\d+)/gm);
+  return new Map(
+    [...found].map(([, name, bit]) => [name as string, 2 ** Number(bit)]),
+  );
+}
+
 /** `PropertyAccessExpression` as `PROPERTY_ACCESS_EXPRESSION`, `JSDocLink` as `JS_DOC_LINK`. */
 function constant(name: string): string {
   return name
@@ -328,7 +348,7 @@ function variant(name: string): string {
   return name.charAt(0).toUpperCase() + name.slice(1);
 }
 
-function kinds(files: Files): string {
+async function kinds(files: Files): Promise<string> {
   const encoding = read(files, "dist/api/node/protocol.js").match(
     /PROTOCOL_VERSION = (\d+)/,
   )?.[1];
@@ -373,6 +393,13 @@ function kinds(files: Files): string {
     "    use super::Flags;",
     "",
     ...constants(members(files, "symbolFlags"), SYMBOL_FLAGS, "Flags", bits),
+    "}",
+    "",
+    "/// `CheckFlags` of the compiler: what else it says about a symbol that it has made.",
+    "pub mod checks {",
+    "    use super::Flags;",
+    "",
+    ...constants(await checkFlags(files), CHECK_FLAGS, "Flags", bits),
     "}",
     "",
     "/// What a child is to its node.",
@@ -514,7 +541,7 @@ if (command === "--compiler" && folder) {
 } else {
   const typescript = await unpacked("typescript");
   const written: [string, string][] = [
-    ["kinds.rs", await formatted(kinds(typescript))],
+    ["kinds.rs", await formatted(await kinds(typescript))],
     ["library.txt", library(await unpacked(LIBRARY))],
   ];
   for (const [name, text] of written) {

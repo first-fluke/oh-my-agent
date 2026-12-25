@@ -259,7 +259,10 @@ impl Judge<'_> {
         // Outside of the class nobody writes `cart.total`. When it looks like that, the compiler can have taken
         // another function than it does when it knows the other files.
         Ok(match look()? {
-            Verdict::Other | Verdict::Undeclared(_) | Verdict::Open(Why::Missing, _) => mistake(),
+            Verdict::Other
+            | Verdict::Undeclared(_)
+            | Verdict::Unsaid(_)
+            | Verdict::Open(Why::Missing, _) => mistake(),
             _ => OTHERS,
         })
     }

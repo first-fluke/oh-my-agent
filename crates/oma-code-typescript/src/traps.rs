@@ -350,6 +350,13 @@ fn references_behind_a_module_in_an_object() {
     }
 }
 
+/// `Pick<Cart & ButtonProps, "total">`: what `Pick` takes from a type is declared nowhere as long as that is not known.
+#[test]
+fn references_behind_a_name_from_a_type_that_is_not_known() {
+    check(include_str!("../traps/unseen.txt"), false);
+    each_alone(include_str!("../traps/unseen.txt"));
+}
+
 /// Somebody has moved or renamed a file, and others still import it by its old path. Or a build makes it.
 #[test]
 fn references_behind_a_file_that_is_not_there() {
