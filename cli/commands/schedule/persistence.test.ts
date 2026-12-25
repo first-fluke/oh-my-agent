@@ -25,6 +25,7 @@ const fixture = vi.hoisted(() => ({
 vi.mock("node:os", async (original) => ({
   ...(await original<typeof import("node:os")>()),
   homedir: () => fixture.home,
+  userInfo: () => ({ homedir: fixture.home }),
 }));
 vi.mock("node:child_process", () => ({
   execFileSync: vi.fn(

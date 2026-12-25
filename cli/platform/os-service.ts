@@ -10,6 +10,7 @@ import type {
   MemoryServicePresence,
   MemoryServiceResult,
 } from "../types/memory.js";
+import { foreignHomeReason } from "../utils/account-home.js";
 
 /** A job OMA registers with launchd, systemd --user or Windows Task Scheduler. */
 export interface OsService {
@@ -166,6 +167,8 @@ function prepare(
     commands: commands.map(formatCommand),
     message: `${service.title} ${action} is not supported on ${platform}`,
   };
+  // A stand-in runner reaches no scheduler, so it may work in any folder.
+  const foreignHome = args.runner ? undefined : foreignHomeReason(homeDir);
   const run = () => {
     for (const command of commands) {
       const { status, error } = runner(command);
@@ -185,7 +188,15 @@ function prepare(
     result.commands.push(formatCommand(command));
     return runner(command).status === 0;
   };
-  return { result, platform, homeDir, servicePath, run, runLegacy };
+  return {
+    result,
+    platform,
+    homeDir,
+    servicePath,
+    foreignHome,
+    run,
+    runLegacy,
+  };
 }
 
 /** Write the service files (a timer has two) and activate the service. */
@@ -194,16 +205,26 @@ export function installOsService(
   render: (homeDir: string, platform: NodeJS.Platform) => string[],
   args: MemoryServiceOptions = {},
 ): MemoryServiceResult {
-  const { result, platform, homeDir, servicePath, run, runLegacy } = prepare(
-    service,
-    "install",
-    args,
-  );
+  const {
+    result,
+    platform,
+    homeDir,
+    servicePath,
+    foreignHome,
+    run,
+    runLegacy,
+  } = prepare(service, "install", args);
   if (!servicePath) return result;
   const [content = "", companion] = render(homeDir, platform);
   if (result.dryRun) {
     result.content = content;
     result.message = `${service.title} file would be written and activated`;
+    return result;
+  }
+  if (foreignHome) {
+    result.commands = [];
+    result.skippedReason = foreignHome;
+    result.message = `${service.title} not installed: ${foreignHome}`;
     return result;
   }
 
@@ -229,24 +250,29 @@ export function uninstallOsService(
   service: OsService,
   args: Omit<MemoryServiceOptions, "port"> = {},
 ): MemoryServiceResult {
-  const { result, platform, servicePath, run, runLegacy } = prepare(
-    service,
-    "uninstall",
-    args,
-  );
+  const { result, platform, servicePath, foreignHome, run, runLegacy } =
+    prepare(service, "uninstall", args);
   if (!servicePath) return result;
   if (result.dryRun) {
     result.message = `${service.title} would be disabled and removed`;
     return result;
   }
 
-  run();
-  if (platform === "darwin") runLegacy("unload");
+  // The files of another home go; the service of this account keeps running.
+  if (foreignHome) {
+    result.commands = [];
+    result.skippedReason = foreignHome;
+  } else {
+    run();
+    if (platform === "darwin") runLegacy("unload");
+  }
   result.removedFile = existsSync(servicePath);
   rmSync(servicePath, { force: true });
   rmSync(companionUnit(servicePath), { force: true });
-  result.message = result.commandError
-    ? `${service.title} file removed but disable failed`
-    : `${service.title} disabled and removed`;
+  result.message = foreignHome
+    ? `${service.title} file removed, nothing disabled: ${foreignHome}`
+    : result.commandError
+      ? `${service.title} file removed but disable failed`
+      : `${service.title} disabled and removed`;
   return result;
 }

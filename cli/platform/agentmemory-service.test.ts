@@ -359,6 +359,25 @@ describe("agentmemory-service", () => {
       expect(result.message).toContain("activation failed");
     });
 
+    it.each(["darwin", "linux", "win32"] as const)(
+      "registers nothing for a home that is not the account's (%s)",
+      (platform) => {
+        // No runner: these calls would reach the real scheduler.
+        const result = installAgentMemoryService({ homeDir, platform });
+
+        expect(result).toMatchObject({
+          wroteFile: false,
+          activated: false,
+          commands: [],
+        });
+        expect(result.message).toContain("not the home folder");
+        expect(existsSync(result.servicePath ?? "")).toBe(false);
+        expect(
+          uninstallAgentMemoryService({ homeDir, platform }).message,
+        ).toContain("nothing disabled");
+      },
+    );
+
     it("is a no-op on unsupported platforms", () => {
       const result = installAgentMemoryService({ homeDir, platform: "aix" });
       expect(result).toMatchObject({

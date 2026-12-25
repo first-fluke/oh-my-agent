@@ -20,6 +20,7 @@ import { windowsCommand } from "../command-line.js";
 import { type CronField, parseCron } from "../cron.js";
 import { persistentScheduleCommand } from "../invocation.js";
 import type { ScheduledJobSpec, SchedulerPort } from "../port.js";
+import { assertAccountHome } from "./account.js";
 
 const WEEKDAYS = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
 
@@ -114,6 +115,7 @@ export class SchtasksAdapter implements SchedulerPort {
   }
 
   async upsert(spec: ScheduledJobSpec): Promise<void> {
+    assertAccountHome();
     const resolvedCommand = persistentScheduleCommand(spec.command);
     if (!resolvedCommand) return;
 
@@ -136,6 +138,7 @@ export class SchtasksAdapter implements SchedulerPort {
   }
 
   async remove(label: string): Promise<void> {
+    assertAccountHome();
     try {
       execFileSync("schtasks", ["/Delete", "/TN", label, "/F"], {
         encoding: "utf-8",

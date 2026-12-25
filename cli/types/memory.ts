@@ -376,6 +376,8 @@ export interface MemoryServiceResult {
   commands: string[];
   commandExitCode?: number | null;
   commandError?: string;
+  /** Why the scheduler of the system was left alone. */
+  skippedReason?: string;
   content?: string;
   message: string;
 }

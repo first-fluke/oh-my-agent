@@ -23,6 +23,7 @@ import { parseCron } from "../cron.js";
 import { persistentScheduleCommand } from "../invocation.js";
 import { getRunsDir } from "../manifest.js";
 import type { ScheduledJobSpec, SchedulerPort } from "../port.js";
+import { assertAccountHome } from "./account.js";
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -176,6 +177,7 @@ export class LaunchdAdapter implements SchedulerPort {
   }
 
   async upsert(spec: ScheduledJobSpec): Promise<void> {
+    assertAccountHome();
     const command = persistentScheduleCommand(spec.command);
     if (!command) return;
     spec = { ...spec, command };
@@ -213,6 +215,7 @@ export class LaunchdAdapter implements SchedulerPort {
   }
 
   async remove(label: string): Promise<void> {
+    assertAccountHome();
     const pPath = plistPath(label);
     const uid = getCurrentUid();
     const target = `gui/${uid}`;

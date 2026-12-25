@@ -26,6 +26,7 @@ import { type CronField, parseCron } from "../cron.js";
 import { persistentScheduleCommand } from "../invocation.js";
 import { getRunsDir } from "../manifest.js";
 import type { ScheduledJobSpec, SchedulerPort } from "../port.js";
+import { assertAccountHome } from "./account.js";
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -150,6 +151,7 @@ export class SystemdAdapter implements SchedulerPort {
   }
 
   async upsert(spec: ScheduledJobSpec): Promise<void> {
+    assertAccountHome();
     const command = persistentScheduleCommand(spec.command);
     if (!command) return;
     spec = { ...spec, command };
@@ -191,6 +193,7 @@ export class SystemdAdapter implements SchedulerPort {
   }
 
   async remove(label: string): Promise<void> {
+    assertAccountHome();
     const unitName = sanitizeUnitName(label);
 
     try {
