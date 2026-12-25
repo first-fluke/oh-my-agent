@@ -689,7 +689,7 @@ fn named_by(context: &Context, uri: &str) -> Named {
     }
 }
 
-fn is_stub(path: &ProjectPath) -> bool {
+pub fn is_stub(path: &ProjectPath) -> bool {
     path.name().ends_with(".pyi")
 }
 

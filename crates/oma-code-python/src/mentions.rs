@@ -229,6 +229,8 @@ pub enum Look {
     Key,
     /// In `__all__`, or in `__slots__` or `__match_args__` of the class.
     Listed,
+    /// In the body of a class that does not have its own yet, so it means that of the module: `total = total`.
+    Module,
     /// The text says which member of a value is meant: `getattr(cart, "total")`, or `cart.get("total")` where the
     /// class is a `TypedDict`.
     Member,

@@ -1,18 +1,20 @@
 //! Where names are declared.
 
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
 use std::mem;
+use std::sync::Arc;
 
 use oma_code_core::{
-    Answer, Context, Declaration, Found, Location, Open, Place, Position, ProjectPath, Refusal, Why,
+    Answer, Context, Declaration, Found, Location, Open, Place, Position, ProjectPath, Refusal,
+    SourceText, Why,
 };
 
 use crate::environment::{Environments, ROUNDS, next_round};
 use crate::files::Files;
 use crate::influence::Doubts;
 use crate::setup::{Setup, Step};
-use crate::tokens::{Kind, Role, Tokens};
-use crate::ty::{Said, Spot, Target, Ty};
+use crate::tokens::{Kind, Role, Tokens, in_name};
+use crate::ty::{Said, Spot, Target, Ty, is_stub};
 use crate::walk::About;
 
 /// What is known about one place of the question.
@@ -58,7 +60,7 @@ pub fn definition(context: &Context, places: &[Place]) -> Answer<Vec<Vec<Declara
         let paths: Vec<_> = asked.iter().map(|(_, spot)| spot.path.clone()).collect();
         for group in environments.groups(&files, &paths, &ProjectPath::root(), way)? {
             let spots = group.numbers.iter().map(|at| asked[*at].1.clone());
-            let spots: Vec<_> = spots.collect();
+            let mut spots: Vec<_> = spots.collect();
             let setup = Setup::for_names(&group.modules, step)?;
             let mut ty = match ready.take() {
                 Some(ty) => ty,
@@ -66,6 +68,7 @@ pub fn definition(context: &Context, places: &[Place]) -> Answer<Vec<Vec<Declara
             };
             ty.begin(&ProjectPath::root(), setup)?;
             let mut answers = ty.definitions(&spots)?;
+            of_modules(&mut ty, &files, &mut spots, &mut answers)?;
             ty.sources(&spots, &mut answers)?;
             let checked = environments.check(&group, ty.seen()?);
             ty.keep(&mut answers)?;
@@ -151,6 +154,71 @@ fn spot(files: &Files, place: &Place) -> Result<Spot, (Why, String)> {
         _ => offset,
     });
     Ok(Spot::new(&place.path, offset))
+}
+
+/// `ty` leads to the name of a class from everywhere in its body, also where the class does not have it yet. So it is
+/// asked once more what these names mean in the module. That is at other `spots`, behind the text of the file.
+pub fn of_modules(
+    ty: &mut Ty,
+    files: &Files,
+    spots: &mut [Spot],
+    answers: &mut [Said<Vec<Target>>],
+) -> Result<(), Refusal> {
+    let mut places = Vec::new();
+    for (at, (spot, led)) in spots.iter().zip(&*answers).enumerate() {
+        if is_of_module(files, spot, led.as_deref().unwrap_or_default())? {
+            places.push(at);
+        }
+    }
+    let names = places.iter().map(|at| (&spots[*at], String::new(), "\n"));
+    let ends = write_behind(ty, files, names)?;
+    for ((at, end), led) in places.into_iter().zip(&ends).zip(ty.definitions(&ends)?) {
+        if led.as_ref().is_ok_and(|led| !led.is_empty()) {
+            (spots[at], answers[at]) = (end.clone(), led);
+        }
+    }
+    Ok(())
+}
+
+/// Does this name in the body of a class mean that of the module, and not the one of the class that it `led` to? Nobody
+/// runs a stub, so its classes have all their names from the start.
+pub fn is_of_module(files: &Files, spot: &Spot, led: &[Target]) -> Result<bool, Refusal> {
+    if is_stub(&spot.path) {
+        return Ok(false);
+    }
+    let tokens = files.tokens(&spot.path)?;
+    let own = led.iter().filter_map(|target| match target {
+        Target::Inside(own) if own.path == spot.path => tokens.at(own.offset),
+        _ => None,
+    });
+    let own: Vec<_> = own.collect();
+    let name = tokens.at(spot.offset);
+    Ok(name.is_some_and(|name| tokens.is_of_module(name, &own)))
+}
+
+/// Writes these names once more at the end of their files, each with some code in front of it and behind it. Gives back where they
+/// stand there.
+pub fn write_behind<'s>(
+    ty: &mut Ty,
+    files: &Files,
+    names: impl Iterator<Item = (&'s Spot, String, &'static str)>,
+) -> Result<Vec<Spot>, Refusal> {
+    let mut texts = BTreeMap::new();
+    let mut ends = Vec::new();
+    for (Spot { path, offset }, before, behind) in names {
+        let tokens = files.tokens(path)?;
+        let source = tokens.source().as_str();
+        let text = texts.entry(path).or_insert_with(|| format!("{source}\n"));
+        text.push_str(&before);
+        ends.push(Spot::new(path, text.len()));
+        let name = source[*offset..].split(|c| !in_name(c)).next();
+        text.push_str(name.unwrap_or_default());
+        text.push_str(behind);
+    }
+    for (path, text) in texts {
+        ty.write(path, Arc::new(SourceText::new(text)))?;
+    }
+    Ok(ends)
 }
 
 /// What an answer of `ty` is worth.
@@ -404,6 +472,25 @@ mod tests {
         environment(&project, ".venv", "webpay/client.py", "\nlevel = 1\n");
         let found = all_known(&project, &places);
         assert_eq!(found, ["~client.py:1:1"; 2]);
+    }
+
+    /// `ty` leads to the name of the class from everywhere in its body, also where the class does not have it yet.
+    #[test]
+    fn a_name_that_a_class_takes_from_its_module() {
+        let text = "from shop import total\n\nclass Held:\n    total = staticmethod(total)\n    \
+                    other = total\n    list = list\n    def late(self) -> Cart: ...\n    class Cart: ...\n";
+        let project = Project::new(&[("shop.py", "def total(): ...\n"), ("app.py", text)]);
+        let places = [
+            ("app.py", "(|total)"),
+            ("app.py", "|total ="),
+            ("app.py", "other = |total"),
+            ("app.py", "-> |Cart"),
+            ("app.py", "= |list"),
+        ];
+        let found = all_known(&project, &places);
+        let known = ["shop.py:1:5", "app.py:4:5", "app.py:4:5", "app.py:8:11"];
+        assert_eq!(found[..4], known);
+        assert!(found[4].starts_with("~builtins.pyi"), "{found:?}");
     }
 
     #[test]

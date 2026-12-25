@@ -1,16 +1,16 @@
 //! Places that `ty` says nothing about: a value without a type, the name of an argument, a name between quotes.
 //! What stands around them can tell more.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use oma_code_core::{ProjectPath, Refusal, SourceText, Why};
 
 use super::classes::{Way, Whose};
 use super::{Left, Search};
-use crate::definition::{nowhere, unknown};
+use crate::definition::{nowhere, unknown, write_behind};
 use crate::mentions::{Look, Mention, Scope};
-use crate::tokens::{Role, Tokens, in_name};
+use crate::tokens::{Role, Tokens};
 use crate::ty::{Spot, Target, Ty, Type};
 
 /// Functions that set fields of any class by the names of their arguments.
@@ -214,24 +214,14 @@ impl Search<'_> {
         }
         // A name in `__all__` means what it means at the end of the file, and one for pytest what a fixture gets that
         // asks for it. So this gets written there.
-        let mut texts = BTreeMap::new();
-        let mut ends = Vec::new();
+        let mut names = Vec::new();
         for mention in &others {
-            let path = &mention.spot.path;
-            let tokens = self.files.tokens(path)?;
-            let source = tokens.source().as_str();
-            let text = texts.entry(path).or_insert_with(|| format!("{source}\n"));
+            let tokens = self.files.tokens(&mention.spot.path)?;
             let class = tokens.class_around(mention.token);
             let (before, behind) = asking(mention.look, class.map(|class| tokens.text(class)));
-            text.push_str(&before);
-            ends.push(Spot::new(path, text.len()));
-            let name = source[mention.spot.offset..].split(|c| !in_name(c)).next();
-            text.push_str(name.unwrap_or_default());
-            text.push_str(behind);
+            names.push((&mention.spot, before, behind));
         }
-        for (path, text) in texts {
-            ty.write(path, Arc::new(SourceText::new(text)))?;
-        }
+        let ends = write_behind(ty, self.files, names.into_iter())?;
         let led = ty.definitions(&ends)?;
         for ((mention, end), led) in others.into_iter().zip(ends).zip(led) {
             let led = led.unwrap_or_default();

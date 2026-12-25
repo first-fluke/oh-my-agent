@@ -19,7 +19,7 @@ use oma_code_core::{
 };
 
 use self::classes::Classes;
-use crate::definition::nowhere;
+use crate::definition::{is_of_module, nowhere, of_modules};
 use crate::environment::{Environments, Group, Order, ROUNDS, next_round};
 use crate::files::Files;
 use crate::fixtures::{asking, is_given};
@@ -203,6 +203,7 @@ impl Search<'_> {
         }
         // Another file can see other modules than this `ty` does.
         uses.retain(|spot| inside.contains(&spot.path));
+        self.drop_names_of_modules(ty, &mut uses)?;
         let first = &asked.declared[0];
         let tokens = self.files.tokens(&first.path)?;
         let is_imported = tokens.imports().iter().any(|import| {
@@ -228,6 +229,31 @@ impl Search<'_> {
             }
         }
         self.uses.extend(uses);
+        Ok(())
+    }
+
+    /// Leaves out the names in the body of a class that mean one of the module, because the class does not have its own
+    /// yet.
+    fn drop_names_of_modules(&self, ty: &mut Ty, uses: &mut BTreeSet<Spot>) -> Result<(), Refusal> {
+        if !self.asked.is_member() {
+            return Ok(());
+        }
+        let own = self.asked.declared.iter().cloned().map(Target::Inside);
+        let own: Vec<_> = own.collect();
+        let mut names = Vec::new();
+        for spot in &*uses {
+            if is_of_module(self.files, spot, &own)? {
+                names.push(spot.clone());
+            }
+        }
+        let mut led = ty.definitions(&names)?;
+        let mut ends = names.clone();
+        of_modules(ty, self.files, &mut ends, &mut led)?;
+        for (name, end) in names.iter().zip(ends) {
+            if *name != end {
+                uses.remove(name);
+            }
+        }
         Ok(())
     }
 
@@ -404,7 +430,7 @@ impl Search<'_> {
         let others = mentions.iter();
         let others = others.filter(|mention| !self.uses.contains(&mention.spot));
         let others = others.cloned();
-        let (named, texts): (Vec<_>, Vec<_>) = others.partition(|mention| {
+        let (named, mut texts): (Vec<_>, Vec<_>) = others.partition(|mention| {
             matches!(
                 mention.look,
                 Look::Name | Look::Type | Look::Quoted | Look::Key | Look::Text
@@ -426,7 +452,10 @@ impl Search<'_> {
                     self.uses.insert(mention.spot);
                 }
                 Ok(led) => {
-                    if let Some((why, message)) = self.lost(&led)? {
+                    if is_of_module(self.files, &mention.spot, &led)? {
+                        let look = Look::Module;
+                        texts.push(Mention { look, ..mention });
+                    } else if let Some((why, message)) = self.lost(&led)? {
                         left.push(Left::new(mention, why, message));
                     } else if self.can_be_request(&mention, &led)? {
                         requests.push(mention.spot);
