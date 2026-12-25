@@ -216,7 +216,12 @@ impl Search<'_> {
         // The same name comes from elsewhere as well, and `ty` has listed the uses of both.
         let is_mixed = is_imported && !matches!(asked.scope, Scope::Member(_));
         let others = mentions.iter().map(|mention| &mention.spot);
-        let others = others.filter(|spot| !inside.contains(&spot.path));
+        // `ty` does not list `total = total` in the body of a class either.
+        let is_hidden = |spot: &&Spot| {
+            let tokens = self.files.tokens(&spot.path);
+            tokens.is_ok_and(|tokens| tokens.is_read_by_class(spot.offset))
+        };
+        let others = others.filter(|spot| !inside.contains(&spot.path) || is_hidden(spot));
         if is_mixed || self.is_held(uses.iter().chain(others))? {
             let all: Vec<_> = uses.iter().cloned().collect();
             for (spot, led) in all.iter().zip(self.definitions(ty, &all)?) {
