@@ -8,6 +8,7 @@ import { canProjectSource } from "./persistent-source.js";
 import {
   canLinkSkills,
   getVendorDisplayPath,
+  readsThroughLink,
   vendorSkillsDir,
 } from "./vendor-dirs.js";
 import {
@@ -70,6 +71,7 @@ function syncWorkflowLinks(
   label: string,
   names: readonly string[],
   nested: boolean,
+  whole = false,
 ): LinkOutcome {
   const outcome: LinkOutcome = { created: [], skipped: [] };
   const fileOf = (name: string) =>
@@ -97,7 +99,7 @@ function syncWorkflowLinks(
     const reason =
       stat && !stat.isSymbolicLink() && !stat.isDirectory()
         ? "unexpected entry"
-        : links.place(fileOf(name), links.workflow(name), "file");
+        : links.place(fileOf(name), links.workflow(name), "file", whole);
     if (reason) outcome.skipped.push(`${label}/${name} (${reason})`);
     else outcome.created.push(`${label}/${name}`);
   }
@@ -137,6 +139,7 @@ export function createVendorWorkflowSymlinks(
       if (cli === "qoder") continue;
       const label = getVendorDisplayPath(cli);
       const dir = vendorSkillsDir(cli, installRoot);
+      const whole = readsThroughLink(cli);
       const sources = workflowNames.map((name) => links.workflow(name));
       if (
         !canLinkSkills(installRoot, cli, [
@@ -148,7 +151,14 @@ export function createVendorWorkflowSymlinks(
         continue;
       }
       skipped.push(...unavailable.map((reason) => `${label}/${reason}`));
-      const outcome = syncWorkflowLinks(links, dir, label, available, true);
+      const outcome = syncWorkflowLinks(
+        links,
+        dir,
+        label,
+        available,
+        true,
+        whole,
+      );
       created.push(...outcome.created);
       skipped.push(...outcome.skipped);
     }
