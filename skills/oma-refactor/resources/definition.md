@@ -1,6 +1,6 @@
 # Refactoring - Rules in Detail
 
-The workflow and the guardrails stand in `SKILL.md`; this document holds the details behind them.
+The steps stand in `SKILL.md`; here are the details behind them.
 
 ## What must stay the same
 
@@ -54,7 +54,7 @@ Comments in the touched scope:
 
 - A comment that explains what the code does marks a naming or structure failure: rename, extract, or introduce a type until the comment is redundant, then delete it.
 - Delete section banners, commented-out code, and comments justifying a workaround. Do not reword `TODO`, `HACK`, or `FIXME` comments.
-- Keep only: license headers; short reasons for non-obvious behavior forced by external dependencies, platforms, or protocols; doc comments defining a public API contract; issue links for constraints code cannot express; formatter or justified lint directives; the entry-file split map (SKILL.md canonical workflow path step 8).
+- Keep only: license headers; short reasons for non-obvious behavior forced by external dependencies, platforms, or protocols; doc comments defining a public API contract; issue links for constraints code cannot express; formatter or justified lint directives; a short map of the files in the entry file of a feature that was split over several, kept current.
 - When unsure, delete.
 
 ## Execution contexts

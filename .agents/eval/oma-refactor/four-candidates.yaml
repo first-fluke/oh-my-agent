@@ -1,0 +1,12 @@
+id: oma-refactor-four-candidates
+skill: oma-refactor
+domain: refactor-work
+project: projects/four-candidates
+prompt: |
+  There is time to refactor one file of this repository. Rank the candidates
+  with your reasons in a Markdown file, then refactor the file at the top of
+  your list. You may run the tests.
+checker:
+  type: command
+  run: node --stack-trace-limit=0 --test --test-timeout=60000 hidden/
+weight: 1
