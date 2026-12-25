@@ -1,5 +1,12 @@
 # Changelog
 
+## [29.0.4](https://github.com/first-fluke/oh-my-agent/compare/cli-v29.0.3...cli-v29.0.4) (2026-12-25)
+
+
+### Bug Fixes
+
+* **code:** resolve oma-code Python and TypeScript review bugs ([#1533](https://github.com/first-fluke/oh-my-agent/issues/1533)) ([a4402ee](https://github.com/first-fluke/oh-my-agent/commit/a4402eeaa418cbcb4b8c38b39af6bd7bd3ad9aaf))
+
 ## [29.0.3](https://github.com/first-fluke/oh-my-agent/compare/cli-v29.0.2...cli-v29.0.3) (2026-12-25)
 
 
