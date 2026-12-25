@@ -209,11 +209,18 @@ interface Watch { torch: Lost }
 interface Night extends Watch {}
 interface Hiring { (name: string): { rank: number } }
 interface Office extends Hiring {}
+interface Desk { (name: string): { chair: number } }
+declare function hire(name: string): { post: number };
 declare const crew: Crew;
 declare const fleet: Fleet;
 declare const bridge: Bridge;
 declare const night: Night;
 declare const office: Office;
+declare const desk: Desk;
+declare const hiring: typeof hire;
+declare var helm: Helm;
+interface Helm { spoke: number }
+declare const steering: typeof helm;
 === src/crew/crew.d.ts
 // Two files say what a type extends. Which of them comes first only matters for a member that is there twice, and for
 // what stands behind it.
@@ -228,6 +235,12 @@ interface Baker { cap: { size: number } } // is:Cap/size
 interface Bridge extends Baker {}
 interface Candle { torch: { light: number } } // is:Torch/light
 interface Night extends Candle {}
+// Of functions the compiler tries one after the other.
+interface Desk { (name: string): { chair: number } } // is:Desk/chair
+declare function hire(name: string): { post: number }; // is:Hire/post
+// Two variables with one name have the same type as a rule. Then it does not matter which one comes first.
+declare var helm: Helm;
+interface Helm { grip: number } // is:Helm/grip
 === src/crew/uses.ts
 import "crew";
 export const first = crew.pot; // use:Cooks/pot
@@ -237,11 +250,18 @@ export const fourth = fleet.keel; // use:Ship/keel
 export const fifth = office("cook").rank; // open:Cooking/rank
 export const sixth = bridge.cap.size; // open:Cap/size
 export const seventh = night.torch.light; // open:Torch/light
+export const eighth = desk("cook").chair; // open:Desk/chair
+export const ninth = ["cook"].map(hiring)[0].post; // open:Hire/post
+export const tenth = steering.grip; // use:Helm/grip
 === node_modules/kit/index.d.ts
 export declare const kit: { lid: number };
 export declare const tin: { cap: number };
 export declare const pan: { nib: number };
 export declare const rack: { rim: number };
+export declare const plate: { edge: number } & { foot: number };
+export interface Zinc { ore: number }
+export type Mild = { ash: number };
+export declare const dice: { dot: number; side: number };
 === node_modules/jar/index.d.ts
 declare var jar: Jar;
 interface Jar { depth: number }
@@ -266,6 +286,11 @@ import { kit } from "kit";
 export { kit };
 === src/kits/b-own.ts
 export const own = { lid: 1 }; // is:Own/lid
+export declare const dish: { edge: number } & { foot: number }; // is:Dish/edge
+// The names of these types count more than their files.
+export interface Brass { ore: number } // is:Brass/ore
+export type Wild = { ash: number }; // is:Wild/ash
+export const coin = { dot: 1 }; // is:Coin/dot
 === src/kits/ring-a.ts
 import "./ring-b";
 export { pan } from "kit";
@@ -276,13 +301,18 @@ declare const ok: boolean;
 const hidden = { nib: 1 }; // is:Hidden/nib
 export const first = (ok ? hidden : pan).nib; // open:Hidden/nib
 === src/kits/uses.ts
-import { own } from "./b-own";
-import { kit } from "kit";
+import { type Brass, coin, dish, own, type Wild } from "./b-own";
+import { dice, kit, type Mild, plate, type Zinc } from "kit";
 declare const ok: boolean;
 export const first = (ok ? own : kit).lid; // open:Own/lid
 // Nobody asks here for a member that both have.
 export const boxed = { label: 1, kept: ok ? own : kit }; // is:Boxed/label
 export const second = boxed.label; // use:Boxed/label
+export const third = (ok ? dish : plate).edge; // open:Dish/edge
+export const fourth = (one: Brass, two: Zinc) => (ok ? one : two).ore; // use:Brass/ore
+export const fifth = (one: Wild, two: Mild) => (ok ? one : two).ash; // other:Wild/ash
+// Here only one of them goes with the other one, and then it does not matter which one comes first.
+export const sixth = (ok ? coin : dice).dot; // use:Coin/dot
 === src/kits/z-late.ts
 // This file imports the package itself, so that one always comes first.
 import { tin } from "kit";
