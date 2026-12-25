@@ -343,6 +343,8 @@ function ask<T>(
         encoding: "utf-8",
         stdio: ["ignore", "pipe", "pipe"],
         timeout: 30_000,
+        // One that ignores SIGTERM would keep OMA waiting without end.
+        killSignal: "SIGKILL",
       }),
     );
   } catch (error) {
