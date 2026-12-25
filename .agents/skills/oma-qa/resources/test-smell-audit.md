@@ -16,11 +16,12 @@ For Vitest and pytest it does not repeat lint rules or the `Test Smells` check o
 
 ## Run it
 
-Run the script in any folder of the project. It prints its result as JSON.
-`<skill-directory>` is the absolute path of this skill's directory.
+Run `oma test-smells` in any folder of the project. It prints a short summary by
+default; pass `--json` for the full structured report.
 
 ```sh
-python3 <skill-directory>/resources/test-smell-audit.py --base origin/main
+oma test-smells --base origin/main
+oma test-smells --base origin/main --json
 ```
 
 | Goal | Arguments |
@@ -29,9 +30,12 @@ python3 <skill-directory>/resources/test-smell-audit.py --base origin/main
 | An explicit list | `src/cart.test.ts tests/test_cart.py test/cart_test.dart` |
 | Every test file Git does not ignore | none |
 | With options | `--base origin/main --options '{"verbose_max_lines": 40}'` |
-| A checkout or package below the root of the project | add `--root packages/app` (`--root apps/mobile` for a Flutter app in a monorepo); files are then relative to it |
+| A checkout or package below the root of the project | add `--project-root packages/app` (`--project-root apps/mobile` for a Flutter app in a monorepo); files are then relative to it |
+| Structured JSON output (for agents or scripts) | `--json` |
 
-Start with the changed files: that is where the fix is cheapest.
+Start with the changed files: that is where the fix is cheapest. You can also
+invoke `python3 <skill-directory>/resources/test-smell-audit.py` directly (uses
+`--root` instead of `--project-root`, and always prints JSON).
 
 ### Which files are tests
 
@@ -46,7 +50,7 @@ Test files are `*.test.*` / `*.spec.*` (`js`, `jsx`, `ts`, `tsx`, `mjs`, `cjs`,
 - `unchecked`: files no rule ran on. `unresolved`: candidates that needed an answer about a symbol and did not get one;
   `reason` says why and where. A clean result means `findings`, `unchecked` and `unresolved` are all empty.
 - Before you act on a smell, read what counts, what the audit misses and the fix for the smells in the result:
-  `python3 <skill-directory>/resources/test-smell-audit.py --explain eager-test lazy-test`. The topic `limits` says
+  `oma test-smells --explain eager-test lazy-test`. The topic `limits` says
   what it does not read at all.
 - The thresholds in use are under `options`; `--explain` names the ones that move a smell.
 
