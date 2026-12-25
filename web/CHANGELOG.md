@@ -1,5 +1,12 @@
 # Changelog
 
+## [20.2.0](https://github.com/first-fluke/oh-my-agent/compare/web-v20.1.0...web-v20.2.0) (2026-12-25)
+
+
+### Features
+
+* **hooks:** consolidate global hook wrapper into single OMA_HOME copy ([#1543](https://github.com/first-fluke/oh-my-agent/issues/1543)) ([d646c5d](https://github.com/first-fluke/oh-my-agent/commit/d646c5d81f3c4190d2e516ff6da13bac7a157893))
+
 ## [20.1.0](https://github.com/first-fluke/oh-my-agent/compare/web-v20.0.2...web-v20.1.0) (2026-12-25)
 
 
