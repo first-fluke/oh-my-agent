@@ -245,6 +245,16 @@ describe("agentmemory-service", () => {
       expect(result.content).toContain("<key>III_REST_PORT</key>");
       expect(result.content).toContain("3456");
       expect(result.content).toContain("dev.oma.agentmemory");
+      // `agentmemory` ends once its engine runs: that is no reason to restart.
+      expect(result.content).toMatch(
+        /<key>KeepAlive<\/key>\s*<dict>\s*<key>SuccessfulExit<\/key>\s*<false\/>\s*<\/dict>/,
+      );
+      expect(result.content).toMatch(
+        /<key>AbandonProcessGroup<\/key>\s*<true\/>/,
+      );
+      expect(result.content).toMatch(
+        /<key>ThrottleInterval<\/key>\s*<integer>60<\/integer>/,
+      );
       // Pins the cwd-relative ./data store to the config home (D: data home).
       expect(result.content).toContain("<key>WorkingDirectory</key>");
       expect(result.content).toMatch(
@@ -255,6 +265,8 @@ describe("agentmemory-service", () => {
           expect.stringContaining("launchctl bootstrap"),
         ]),
       );
+      // It would block for the whole `ThrottleInterval`.
+      expect(result.commands.join("\n")).not.toContain("kickstart");
     });
 
     it("renders a systemd unit on linux with the default port", () => {
@@ -267,9 +279,14 @@ describe("agentmemory-service", () => {
       expect(result.content).toContain(
         `III_REST_PORT=${DEFAULT_AGENTMEMORY_PORT}`,
       );
-      expect(result.commands).toEqual(
-        expect.arrayContaining([expect.stringContaining("systemctl --user")]),
-      );
+      expect(result.content).toContain("Type=simple");
+      expect(result.content).toContain("RemainAfterExit=yes");
+      expect(result.content).toContain("RestartSec=60");
+      expect(result.commands).toEqual([
+        "systemctl --user daemon-reload",
+        "systemctl --user enable oma-agentmemory.service",
+        "systemctl --user restart oma-agentmemory.service",
+      ]);
     });
 
     it("writes the file and runs activation commands when not a dry run", () => {

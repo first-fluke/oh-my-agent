@@ -94,11 +94,9 @@ export function osServiceCommands(
     return [
       bootout,
       command("launchctl", ["bootstrap", domain, path]),
+      // No `kickstart`: `RunAtLoad` or the timer starts the job, and a second
+      // start waits until `ThrottleInterval` is over.
       command("launchctl", ["enable", id]),
-      // A timer starts by itself.
-      ...(isTimer(service)
-        ? []
-        : [command("launchctl", ["kickstart", "-k", id])]),
     ];
   }
 
@@ -106,7 +104,15 @@ export function osServiceCommands(
     const systemctl = (args: string[], optional?: boolean) =>
       command("systemctl", ["--user", ...args], optional);
     const reload = systemctl(["daemon-reload"]);
-    if (install) return [reload, systemctl(["enable", "--now", service.unit])];
+    if (install)
+      return isTimer(service)
+        ? [reload, systemctl(["enable", "--now", service.unit])]
+        : [
+            reload,
+            systemctl(["enable", service.unit]),
+            // A unit stays active after its command ended: `start` does nothing.
+            systemctl(["restart", service.unit]),
+          ];
     return [
       systemctl(["disable", "--now", service.unit], true),
       ...(isTimer(service)
