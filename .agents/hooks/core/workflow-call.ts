@@ -73,9 +73,62 @@ const CALLS_OF_OWN_NAMES = patterns(
   " (?:con|avec|mit|com|met|с|z) (?:modo |mode )?@[\\s.!]*$",
 );
 
+// An order for a change, as against a question: "고쳐줘", "구현하고", but not
+// "고치면 뭐가 좋은지" or "알려줘".
+const KO_VERB =
+  "(?:구현|수정|추가|리팩토링|해결|처리|작성|배포|개선|적용|마이그레이션|업데이트|작업|진행|마무리)";
+const KO_ORDER = [
+  `(?:고쳐|만들어|바꿔|옮겨|지워|${KO_VERB}해|(?<!설명 (?:좀 )?)(?<=[ 로])해)(?:줘|주세요|줄래)(?=[.!,]|$| (?:그리고|그런 ?다음|끝나|다 |결과|원인))`,
+  `(?:고쳐|만들어|바꿔|옮겨|지워|${KO_VERB}해)(?:주고|서)`,
+  `(?:고치|만들|바꾸|옮기|지우|${KO_VERB}하)고(?! ?(?:싶|있|나면))`,
+].join("|");
+const EN_VERB =
+  "(?:fix|solve|resolve|finish|complete|build|implement|refactor|migrate|rewrite|add|update|write|create|make|ship|deploy|remove|rename|upgrade|optimi[sz]e|improve|handle|do)";
+
+/** The sentence orders work and names the workflow as the means to do it. */
+const WORK_BY_NAME = patterns(
+  // "@로 키워드 검색 만들어줘"
+  `@ ?(?:으로|로)(?=[ ,]).*(?:${KO_ORDER})`,
+  // "@: add keyword search", "@ fix it"
+  String.raw`${LEAD}@(?:\s*[:,])? (?:please )?${EN_VERB}\b`,
+  // "fix the login bug with @", but not "explain how to fix it with @"
+  String.raw`${LEAD}${EN_VERB}\b(?![^@]*\b(?:how|what|why|whether)\b).* (?:with|using|in) @`,
+  // "use @ to fix it"
+  String.raw`${LEAD}(?:use|run) @ (?:to|and) ${EN_VERB}\b`,
+);
+
+/** The sentence orders work after the name, so what follows asks for a report. */
+const WORK_AFTER_NAME = patterns(
+  `@ .*(?:${KO_ORDER})`,
+  // "@ the migration and tell me …"
+  String.raw`${LEAD}@ (?:the|this|these|it)\b`,
+);
+
 // "ultrawork mode", "ultrawork 모드": the word belongs to the name.
 const TAIL =
   /^\s?(?:mode|workflow|모드|워크플로우|モード|ワークフロー|模式|工作流)(?![\w-])/;
+
+/** The sentence with `@` in the place of the name. */
+function withoutName(before: string, after: string): string {
+  const plain = (text: string) =>
+    text.replaceAll("@", " ").replace(/\s+/g, " ");
+  return `${plain(before).replace(/^[^\p{L}\p{N}]+/u, "")}@${plain(after.replace(TAIL, "")).trimEnd()}`;
+}
+
+/**
+ * How clearly the sentence orders work: "by-name" with the workflow as the
+ * means, "after-name" with a request behind the name, or not at all.
+ */
+export function workOrder(
+  before: string,
+  after: string,
+): "by-name" | "after-name" | null {
+  const sentence = withoutName(before, after);
+  if (WORK_BY_NAME.some((order) => order.test(sentence))) return "by-name";
+  return WORK_AFTER_NAME.some((order) => order.test(sentence))
+    ? "after-name"
+    : null;
+}
 
 /**
  * Whether a sentence calls `workflow`, whose name stands between `before` and
@@ -86,9 +139,7 @@ export function callsWorkflow(
   before: string,
   after: string,
 ): boolean {
-  const plain = (text: string) =>
-    text.replaceAll("@", " ").replace(/\s+/g, " ");
-  const sentence = `${plain(before).replace(/^[^\p{L}\p{N}]+/u, "")}@${plain(after.replace(TAIL, "")).trimEnd()}`;
+  const sentence = withoutName(before, after);
   return (
     CALLS.some((call) => call.test(sentence)) ||
     (workflow !== "work" &&

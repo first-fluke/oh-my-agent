@@ -183,6 +183,56 @@ describe("a workflow starts only when it is called", () => {
     ).toEqual([]);
   });
 
+  it("when work is ordered beside a word that asks to be told", () => {
+    expect(
+      wronglyRouted(
+        [
+          "ultrawork로 로그인 버그 고쳐줘. 끝나면 알려줘",
+          "ultrawork로 로그인 버그 고쳐주고 결과 알려줘",
+          "ultrawork로 고치고 원인 설명해줘",
+          "ultrawork 로그인 버그 고쳐줘, 끝나면 알려줘",
+          "ultrawork로 해줘, 끝나면 알려줘",
+          "ultrawork로 키워드 검색 기능 구현해줘",
+          "ultrawork로 알림 트리거 추가해줘",
+          "finish the migration with ultrawork and explain the changes",
+          "ultrawork fix the flaky test, then explain what was wrong",
+          "ultrawork: add rate limiting and describe the changes",
+          "ultrawork the migration and tell me about anything odd",
+          "ultrawork: add keyword search to the product list",
+          "use ultrawork and add the export button, then explain the changes",
+        ],
+        "ultrawork",
+      ),
+    ).toEqual([]);
+  });
+
+  it("not for a question about the workflow with such a word", () => {
+    expect(
+      wronglyRouted([
+        "ultrawork 알려줘",
+        "ultrawork 사용법 알려줘",
+        "ultrawork 설명해줘",
+        "ultrawork 설명 좀 해줘",
+        "ultrawork 끝나면 알려줘",
+        "ultrawork로 뭘 할 수 있는지 알려줘",
+        "ultrawork로 고치면 뭐가 좋은지 설명해줘",
+        "ultrawork로 고쳐줘야 하는지 알려줘",
+        "ultrawork 사용법 정리해주고 알려줘",
+        "ultrawork 트리거 조건 알려줘",
+        "ultrawork 트리거 버그 고쳐줘",
+        "explain ultrawork",
+        "ultrawork explain",
+        "tell me about ultrawork",
+        "ultrawork: explain how it works",
+        "use ultrawork and explain what it does",
+        "add a section that explains how to use ultrawork",
+        "fix the page that describes ultrawork",
+        "the ultrawork keyword is detected too often",
+        "ultrawork trigger conditions, explain them",
+      ]),
+    ).toEqual([]);
+  });
+
   it("looks at every place of the name, not only at the first", () => {
     expect(
       calledWorkflow(
