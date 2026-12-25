@@ -108,6 +108,7 @@ oma agent spawn AGENT "print the resolved runtime and stop" SESSION --read-only
 | モデルの上書きが拒否される | 上書きがスキーマの受け付ける `owner/model` 形式ではない、またはそのベンダーが選択した CLI トランスポートに対応していない | `owner/model` 形式を使い、そのトランスポートに対応するベンダーを指定する |
 | `model_preset: free` がゲートウェイに到達できない | 解決されたゲートウェイ URL またはモデルが間違っている、または設定された API キー環境変数が空 | `oma doctor --profile` でゲートウェイ URL とモデルを確認し、環境変数にキーを設定する |
 | 子プロセスが結果成果物なしで終了する | 子プロセスが注入されたパスに申告を書かなかった | 実行ディレクトリと親の状態を確認する（下記参照） |
+| 自分で開始した Codex セッションで、エージェントがレポートを保存できない、または Codex が毎回確認を求める | Codex が `.agents` を読み取り専用にしている | [Codex の権限](./codex-permissions.md)の設定を追加する |
 
 `free` マップを省略した場合のデフォルトは `http://127.0.0.1:31415/v1`、`FREELLM_API_KEY`、モデル `auto` です。API キー自体を YAML に書かないでください。
 

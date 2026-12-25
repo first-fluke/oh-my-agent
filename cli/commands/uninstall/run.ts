@@ -8,6 +8,7 @@ import {
   INSTALLED_SKILLS_DIR,
   SHIPPED_DEFINITIONS,
 } from "../../constants/index.js";
+import { AGENT_OUTPUT_DIRS } from "../../io/agent-output.js";
 import { agentMemoryServicePath } from "../../platform/agentmemory/service-files.js";
 import { uninstallAgentMemoryService } from "../../platform/agentmemory-service.js";
 import { findHostWiring } from "../../platform/host-wiring.js";
@@ -125,6 +126,17 @@ export function buildRemovalPlan(installRoot: string): {
       add(omaOwned, agents(kind), kind);
   }
   add(omaOwned, agents("config"), "retired config folder");
+  // Link makes these two. What an agent wrote in them stays.
+  for (const dir of AGENT_OUTPUT_DIRS) {
+    const folder = path.join(installRoot, dir);
+    if (detectKind(folder) === "dir" && listDir(folder).length === 0)
+      omaOwned.push({
+        path: folder,
+        kind: "dir",
+        reason: "empty folder",
+        removeIfEmpty: true,
+      });
+  }
   for (const name of ["oma-config.cue", "oma-config.yaml", "mcp.json"])
     add(userOwned, agents(name), "your settings");
 

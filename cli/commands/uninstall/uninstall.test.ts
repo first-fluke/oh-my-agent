@@ -372,6 +372,22 @@ describe("uninstall (actual removal with --yes)", () => {
       fs.existsSync(path.join(root, ".agents", "skills", "_version.json")),
     ).toBe(false);
   });
+
+  it("removes the folders for reports and notes only when they are empty", async () => {
+    const root = makeTmpDir();
+    setInstallContext({ installRoot: root, mode: "project" });
+    seedOmaLayout(root);
+    const state = path.join(root, ".agents", "state");
+    const report = path.join(root, ".agents", "results", "result-qa.md");
+    fs.mkdirSync(state);
+    fs.mkdirSync(path.dirname(report));
+    fs.writeFileSync(report, "mine");
+
+    await uninstall({ yes: true });
+
+    expect(fs.existsSync(state)).toBe(false);
+    expect(fs.readFileSync(report, "utf-8")).toBe("mine");
+  });
 });
 
 // ── Task 44 extended test suite ───────────────────────────────────────────────

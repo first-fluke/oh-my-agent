@@ -121,6 +121,21 @@ describe("renderDoctorReport", () => {
     expect(notes()).toContain("Fix: oma install");
   });
 
+  it("tells about the reports of a Codex session, as a hint only", async () => {
+    const message =
+      "Codex keeps .agents/results read-only: https://example.com";
+
+    await renderDoctorReport({
+      ...report,
+      codexReports: { message, url: "https://example.com" },
+    });
+
+    expect(notes()).toContain(message);
+    expect(prompts.outro).toHaveBeenCalledWith(
+      expect.stringContaining("Found 2 issue(s)"),
+    );
+  });
+
   it("names role files of hosts that vendors does not list, as a hint only", async () => {
     await renderDoctorReport({
       ...report,

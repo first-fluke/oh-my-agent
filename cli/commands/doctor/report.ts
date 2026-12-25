@@ -24,6 +24,7 @@ import { resolveProjectRoot as resolveOmaRoot } from "../../utils/fs-utils.js";
 import { auditSkills } from "../skills/audit.js";
 import { MIN_TASKS } from "../skills/eval/types.js";
 import { collectAgentMemoryCheck } from "./agent-memory.js";
+import { collectCodexReports } from "./codex-reports.js";
 import {
   checkCliOlderThanInstalls,
   checkDualInstall,
@@ -202,6 +203,7 @@ export async function collectDoctorReport(): Promise<DoctorReport> {
   const hookWrappers = collectHookWrapperChecks(root);
   const timezoneAdvisory = collectTimezoneAdvisory(root);
   const removedConfigKeys = collectRemovedConfigKeys(root);
+  const codexReports = collectCodexReports(root);
   const configProblems = collectConfigProblems(root);
   // Vendor commands that read a missing file; `oma link` removes them.
   const danglingWrappers = findDanglingVendorWrappers(root);
@@ -284,6 +286,7 @@ export async function collectDoctorReport(): Promise<DoctorReport> {
     hookWrappers,
     timezoneAdvisory,
     removedConfigKeys,
+    codexReports,
     configProblems,
     danglingWrappers,
     retiredSkills,

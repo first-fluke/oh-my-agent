@@ -65,6 +65,7 @@ const sidebars: SidebarsConfig = {
         "guide/integration",
         "guide/global-install",
         "guide/codex-hook-trust",
+        "guide/codex-permissions",
         "guide/oma-config-semantics",
         "guide/per-agent-models",
         "guide/automated-updates",

@@ -67,3 +67,4 @@ Las versiones antiguas de oh-my-agent escribían `[features] codex_hooks = true`
 
 - [Integración en un proyecto existente](./integration.md): qué escribe el instalador para cada proveedor
 - [Instalación global](./global-install.md): instalaciones para todo el usuario que escriben `~/.codex/`
+- [Permisos de Codex](./codex-permissions.md): el ajuste para los informes de los agentes en una sesión de Codex que inicias tú

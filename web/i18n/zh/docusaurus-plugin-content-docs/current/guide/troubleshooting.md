@@ -108,6 +108,7 @@ oma agent spawn AGENT "print the resolved runtime and stop" SESSION --read-only
 | 模型覆盖被拒绝 | 覆盖值不是模式接受的 `owner/model` 形式，或其供应商不支持所选 CLI 传输 | 使用 `owner/model` 形式，并选择支持该传输的供应商 |
 | `model_preset: free` 无法连接网关 | 解析出的网关 URL 或模型有误，或配置的 API 密钥环境变量为空 | 用 `oma doctor --profile` 检查网关 URL 和模型，然后在该环境变量中设置密钥 |
 | 子进程退出时没有结果产物 | 子进程没有在注入的路径写入声明 | 检查运行目录和父级状态（见下文） |
+| 在你自行启动的 Codex 会话中，智能体无法保存报告，或 Codex 每次都询问 | Codex 将 `.agents` 保持为只读 | 添加 [Codex 权限](./codex-permissions.md)中的设置 |
 
 如果省略 `free` 映射，默认值为 `http://127.0.0.1:31415/v1`、`FREELLM_API_KEY` 和模型 `auto`；绝不要把 API 密钥本身放进 YAML。
 

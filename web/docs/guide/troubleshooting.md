@@ -108,6 +108,7 @@ oma agent spawn AGENT "print the resolved runtime and stop" SESSION --read-only
 | A model override is rejected | The override is not in the `owner/model` form accepted by the schema, or its vendor does not support the selected CLI transport | Use the `owner/model` form with a vendor that supports the transport |
 | `model_preset: free` cannot reach its gateway | The resolved gateway URL or model is wrong, or the configured API-key environment variable is empty | Check the gateway URL and model with `oma doctor --profile`, then set the key in the environment variable |
 | A child exits with no result artifact | The child did not write its claim at the injected path | Inspect the run directory and parent status (see below) |
+| In a Codex session that you start yourself, an agent cannot save its report, or Codex asks each time | Codex keeps `.agents` read-only | Add the setting from [Codex Permissions](./codex-permissions.md) |
 
 If you omit the `free` map, the defaults are `http://127.0.0.1:31415/v1`, `FREELLM_API_KEY`, and model `auto`; never put the API key itself in YAML.
 

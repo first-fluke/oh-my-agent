@@ -417,5 +417,6 @@ Như mô tả ở đường CLI, install/update tùy chọn cấu hình global g
 - [Nạp cấu hình](./oma-config-semantics.md)
 - [Cấu hình model theo từng agent](./per-agent-models.md): chọn model và CLI cho từng agent
 - [Codex hook trust](./codex-hook-trust.md): bước `/hooks` một lần cho Codex
+- [Quyền của Codex](./codex-permissions.md): thiết lập cho báo cáo của agent trong phiên Codex do bạn tự khởi động
 - [Cập nhật tự động](./automated-updates.md): giữ bản cài luôn mới từ CI
 - [Bố cục artifact](./artifact-layout.md): vị trí tài liệu, nâng cấp trạng thái và di trú

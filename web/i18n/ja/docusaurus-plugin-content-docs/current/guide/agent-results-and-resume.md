@@ -173,7 +173,7 @@ finish コマンドは申告、現在のコントラクト、現在の受領記�
 
 `oma agent spawn` は実行を作成し、実行 ID と結果の指示を子プロセスへ注入し、子プロセスの終了コードを親が取得できるようにします。子は申告を書き、成果物を報告します。親は管理対象の受領記録を確定します。読み取り専用の子は、最後のメッセージを `OMA_RESULT_JSON: {...}` の 1 行で終えます。親はこの行を保存し、メッセージの残りをレポートとして `.agents/results/` に保存します。`verificationSkipped` の説明は実行可能な検証とは別に扱います。
 
-`.agents/results/` の人間向け結果ファイルと `.agents/state/memories/` のメモは、作業を追うために役立ちます。再利用と再開の根拠になるのは、`~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` の機械可読な受領記録です。
+`.agents/results/` の人間向け結果ファイルと `.agents/state/memories/` のメモは、作業を追うために役立ちます。再利用と再開の根拠になるのは、`~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` の機械可読な受領記録です。自分で開始した Codex セッションでは、エージェントが `.agents/` のファイルを保存するには設定が必要です。[Codex の権限](./codex-permissions.md)を参照してください。
 
 ## 再試行前に復旧状態を確認する
 

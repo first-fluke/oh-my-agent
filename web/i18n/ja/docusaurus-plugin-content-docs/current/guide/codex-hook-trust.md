@@ -67,3 +67,4 @@ oh-my-agent 自身が Codex サブプロセスを起動する場合（たとえ�
 
 - [既存プロジェクトへの統合](./integration.md): インストーラーが各ベンダー向けに書き込む内容
 - [グローバルインストール](./global-install.md): `~/.codex/` に書き込むユーザー全体のインストール
+- [Codex の権限](./codex-permissions.md)：自分で開始した Codex セッションでエージェントがレポートを保存するための設定
