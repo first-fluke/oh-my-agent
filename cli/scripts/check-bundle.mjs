@@ -3,17 +3,20 @@
 // left inside bundled UMD dependencies (jsonc-parser in CLI 14.0.0).
 import { spawnSync } from "node:child_process";
 import {
+  cpSync,
   existsSync,
+  mkdirSync,
   mkdtempSync,
   readFileSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { inspect } from "node:util";
-import { BUNDLE_FILE } from "./write-bin-entry.mjs";
+import { BUNDLE_FILE, HOOK_BUNDLE_FILE } from "./write-bin-entry.mjs";
 
 // Runtime checks against the real bundle; each throws a descriptive Error.
 function invariant(condition, message) {
@@ -75,6 +78,215 @@ for (const args of [["--version"], ["--help"], ["update", "--help"]]) {
     invariantMatch(result.stdout, /update/, `${label}: missing update command`);
   }
   console.log(`${label} OK`);
+}
+
+// `oma hook …` starts on every event of an agent and reads a bundle of its own.
+// That bundle stays small, needs no other, and answers as the whole CLI does.
+const hookBundle = join(dirname(entry), HOOK_BUNDLE_FILE);
+invariant(existsSync(hookBundle), `missing hook bundle: ${hookBundle}`);
+
+// A quarter above the size of the bundle when the limit was set.
+const HOOK_BUNDLE_LIMIT = 1_030_000;
+const hookBytes = statSync(hookBundle).size;
+invariant(
+  hookBytes <= HOOK_BUNDLE_LIMIT,
+  `${hookBundle} has ${hookBytes} bytes and may have ${HOOK_BUNDLE_LIMIT}: every hook of every agent reads all of it. Something large is now imported under cli/cli-hook.ts. Build that file as the build script of package.json does, with --metafile-md=hook.md, find the new input and keep it out of the hooks. Raise HOOK_BUNDLE_LIMIT in cli/scripts/check-bundle.mjs only when the hooks need it.`,
+);
+console.log(`CLI hook bundle size OK (${hookBytes} bytes)`);
+
+const toolCall = {
+  hook_event_name: "PreToolUse",
+  tool_name: "Bash",
+  tool_input: { command: "git add .env" },
+};
+const hookCases = [
+  {
+    args: ["run", "--vendor", "claude", "--event", "PreToolUse"],
+    payload: toolCall,
+    answer: /scm-guard/,
+  },
+  {
+    args: ["run", "--vendor", "claude", "--event", "UserPromptSubmit"],
+    payload: { prompt: "ultrawork this" },
+    answer: /ULTRAWORK/,
+  },
+  {
+    args: ["run", "--vendor", "claude", "--event", "Stop"],
+    payload: { hook_event_name: "Stop" },
+    answer: /ULTRAWORK/,
+  },
+  {
+    args: ["run", "--raw", "--vendor", "opencode", "--event", "PreToolUse"],
+    payload: toolCall,
+    answer: /scm-guard/,
+  },
+  {
+    args: ["script", "--vendor", "opencode", "--script", "scm-guard.ts"],
+    payload: toolCall,
+    answer: /scm-guard/,
+  },
+  { args: ["--help"], answer: /Usage:/ },
+  {
+    args: ["run", "--vendor", "claude", "--event", "Stop", "--nope"],
+    answer: /unknown option '--nope'/,
+  },
+];
+
+// The copy stands beside the real folder, so that it finds the same
+// node_modules. Its bundle of the whole CLI cannot be loaded.
+// To compare, the same file name then holds the whole CLI: the entry, the paths
+// and the arguments stay what they were, and only the bundle differs.
+const copy = mkdtempSync(join(dirname(entry), "..", ".hook-check-"));
+const scratch = mkdtempSync(join(tmpdir(), "oma-bundle-hooks-"));
+try {
+  cpSync(entry, join(copy, basename(entry)));
+  writeFileSync(
+    join(copy, BUNDLE_FILE),
+    'throw new Error("a hook loaded the bundle of the whole CLI");\n',
+  );
+
+  const project = join(scratch, "project");
+  const home = join(scratch, "home");
+  const env = {
+    ...process.env,
+    HOME: home,
+    USERPROFILE: home,
+    OMA_HOME: join(home, ".oma"),
+    OMA_SKIP_VERSION_CHECK: "1",
+  };
+  for (const name of [
+    "CLAUDE_CONFIG_DIR",
+    "CLAUDE_PROJECT_DIR",
+    "CODEX_HOME",
+    "GEMINI_CONFIG_DIR",
+    "GROK_HOME",
+    "OMA_HOOK_BRIDGE_DIR",
+    "OMA_HOOK_GLOBAL",
+    "OMA_STATE_HOME",
+  ])
+    delete env[name];
+
+  // The answer of the copy, from a project and a home that are new.
+  const answerOf = ({ args, payload }) => {
+    rmSync(project, { recursive: true, force: true });
+    rmSync(home, { recursive: true, force: true });
+    mkdirSync(join(project, ".agents", "state"), { recursive: true });
+    mkdirSync(home);
+    spawnSync("git", ["init", "--quiet"], { cwd: project });
+    writeFileSync(
+      join(project, ".agents", "state", "ultrawork-state-check.json"),
+      JSON.stringify({
+        workflow: "ultrawork",
+        sessionId: "check",
+        activatedAt: new Date().toISOString(),
+        reinforcementCount: 0,
+      }),
+    );
+    const script = join(copy, basename(entry));
+    const result = spawnSync(process.execPath, [script, "hook", ...args], {
+      cwd: project,
+      encoding: "utf8",
+      timeout: 30_000,
+      env,
+      input: payload
+        ? JSON.stringify({ ...payload, cwd: project, session_id: "check" })
+        : "",
+    });
+    if (result.error) throw result.error;
+    // Each run makes its own session number and times.
+    return `exit ${result.status}\n${result.stdout}\n${result.stderr}`
+      .replace(/\d{4}-\d{2}-\d{2}_[\w-]{16}/g, "<sid>")
+      .replace(/\d{4}-\d{2}-\d{2}T[\d:.]+Z/g, "<time>");
+  };
+
+  const answersOf = (content) => {
+    cpSync(content, join(copy, HOOK_BUNDLE_FILE));
+    return hookCases.map(answerOf);
+  };
+  const own = answersOf(hookBundle);
+
+  // The HTTP client and Node's network modules wait for a request
+  // (cli/io/http.ts). A hook that sends none must not load them.
+  const probe = join(scratch, "loaded.cjs");
+  const loaded = join(scratch, "loaded.txt");
+  writeFileSync(
+    probe,
+    `process.on("exit", () => require("node:fs").writeFileSync(${JSON.stringify(loaded)}, process.moduleLoadList.join("\\n")));\n`,
+  );
+  const probed = spawnSync(
+    process.execPath,
+    [
+      "--require",
+      probe,
+      join(copy, basename(entry)),
+      "hook",
+      ...hookCases[0].args,
+    ],
+    {
+      cwd: project,
+      encoding: "utf8",
+      timeout: 30_000,
+      env,
+      input: JSON.stringify({ ...toolCall, cwd: project, session_id: "check" }),
+    },
+  );
+  if (probed.error) throw probed.error;
+  invariantNoMatch(
+    readFileSync(loaded, "utf8"),
+    /^NativeModule (http|https|http2|tls)$/m,
+    "a hook loads Node's network modules at start. Something imports them, or axios, at the top of a file under cli/cli-hook.ts; load them where the request is made, as cli/io/http.ts does",
+  );
+  console.log("CLI hook bundle loads no network modules OK");
+
+  const whole = answersOf(bundle);
+  for (const [index, { args, answer }] of hookCases.entries()) {
+    const label = `CLI hook bundle hook ${args.join(" ")}`;
+    invariantMatch(own[index], answer, `${label}: wrong answer`);
+    invariantEqual(
+      own[index],
+      whole[index],
+      `${label}: the two bundles answer differently`,
+    );
+    console.log(`${label} OK`);
+  }
+} finally {
+  rmSync(copy, { recursive: true, force: true });
+  rmSync(scratch, { recursive: true, force: true });
+}
+
+// The HTTP client is loaded at the first request, so a bundle that cannot load
+// it starts well and fails at the first download. Ask a closed port.
+const offline = mkdtempSync(join(tmpdir(), "oma-bundle-request-"));
+try {
+  const result = spawnSync(
+    process.execPath,
+    [entry, "memory", "status", "--json"],
+    {
+      cwd: offline,
+      encoding: "utf8",
+      timeout: 30_000,
+      env: {
+        ...process.env,
+        HOME: offline,
+        USERPROFILE: offline,
+        OMA_HOME: offline,
+        OMA_SKIP_VERSION_CHECK: "1",
+        OMA_NO_AGENTMEMORY: "",
+        AGENTMEMORY_URL: "http://127.0.0.1:1",
+        NO_PROXY: "127.0.0.1",
+        no_proxy: "127.0.0.1",
+      },
+    },
+  );
+  if (result.error) throw result.error;
+  invariantMatch(
+    result.stdout,
+    /ECONNREFUSED|timeout of \d+ms exceeded/,
+    `CLI bundle must be able to send a request:\n${result.stderr}`,
+  );
+  console.log("CLI bundle HTTP request OK");
+} finally {
+  rmSync(offline, { recursive: true, force: true });
 }
 
 // The second command of the package. Without the program that it stands for, a
