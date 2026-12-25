@@ -31,7 +31,7 @@ import { clone, map, pass } from "kit";
 import type { Cart } from "./cart";
 export const first = (cart: Cart) => clone(cart).total; // use:Cart/total
 export const second = (carts: Cart[]) => map(carts, (cart) => cart.total); // use:Cart/total
-export const third: Cart = pass({ total: 1 }); // other:Cart/total
+export const third: Cart = pass({ total: 1 }); // more:Cart/total
 export const fourth = () => pass({ total: 1 }).total; // other:Cart/total
 export const fifth = (carts: Record<string, Cart>) => Object.values(carts).map((cart) => cart.total); // use:Cart/total
 export const sixth = async (carts: Promise<Cart>[]) => (await Promise.all(carts)).map(({ total }) => total); // use:Cart/total

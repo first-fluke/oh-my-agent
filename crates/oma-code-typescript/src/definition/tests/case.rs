@@ -10,8 +10,8 @@ use oma_code_core::{
     Context, Declaration, Engine, Limits, Location, Open, Place, Position, Root, Why, name_at,
 };
 
-use super::super::leads::UNSAID;
 use crate::editor::Editor;
+use crate::property::UNSAID;
 use crate::{TypeScript, parts};
 
 /// Words of the language. From most of them the language server goes to what comes next.

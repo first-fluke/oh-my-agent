@@ -59,7 +59,7 @@ export function second({ one = [{ total: 1 }] }: With<{ one?: Cart[] }>) { retur
 each<{ one: Cart }>(({ one = { total: 1 } }: { one?: Cart } = {}) => one); // use:Cart/total
 each<{ one?: Cart }>(({ one = { total: 1 } } = {}) => one); // other:Cart/total
 export class Shelf { one: With<Cart> = { total: 1 }; } // use:Cart/total
-export const third: With<{ one: Cart }> = { get one() { return { total: 1 }; } }; // other:Cart/total
+export const third: With<{ one: Cart }> = { get one() { return { total: 1 }; } }; // more:Cart/total
 export const fourth: Handler<Cart> = (one = { total: 1 }) => { console.log(one); }; // use:Cart/total
 export const fifth: With<{ show(one: Cart): unknown }> = { show(one = { total: 1 }) { return one; } }; // use:Cart/total
 export const sixth: Parameters<Handler<Cart>> = [{ total: 1 }]; // use:Cart/total
@@ -138,3 +138,17 @@ type Texts = Partial<Record<keyof Cart, string>>;
 export const texts: Texts = { total: "a" };
 export const text = (one: Texts) => one.total;
 export const taken = ({ total }: Texts) => total;
+=== src/made.ts
+import { make, ok } from "kit";
+import type { Cart } from "./cart";
+interface Options { when?: string; unless?: string; run?(): void; } // is:Options/when
+declare function field<F extends Options>(options: F): F;
+// The type is made from both objects, and only one of them declares the key.
+export const first: Cart = make(() => ok
+  ? { total: 1 } // more:Cart/total
+  : { total: 2 }); // more:Cart/total
+export const second = field({
+  when: "", // open:Options/when
+  unless: "",
+  run() { this.when; }, // more:Options/when
+});

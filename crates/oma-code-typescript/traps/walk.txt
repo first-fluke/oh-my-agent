@@ -422,16 +422,16 @@ declare function register<T extends Action>(action: T): T;
 declare const amounts: { amount: number }[];
 export const action = register({
   /** What it is called. */
-  name: "sell",
-  "run": (amount) => {
-    if (amount > 9) { return { total: 9 }; }
-    return { total: amount };
+  name: "sell", // more:Action/name
+  "run": (amount) => { // more:Action/run
+    if (amount > 9) { return { total: 9 }; } // more:Sale/total
+    return { total: amount }; // more:Sale/total
   },
 });
-export const sales: Sale[] = amounts.map(({ amount }) => ({ total: amount }));
+export const sales: Sale[] = amounts.map(({ amount }) => ({ total: amount })); // more:Sale/total
 export function sell(kind: "one" | "all"): Sale[] {
   switch (kind) {
     case "one": return [{ total: 1 }];
-    case "all": return amounts.map(({ amount }) => ({ total: amount }));
+    case "all": return amounts.map(({ amount }) => ({ total: amount })); // more:Sale/total
   }
 }

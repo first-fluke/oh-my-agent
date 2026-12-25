@@ -7,7 +7,7 @@
 
 use std::borrow::Cow;
 use std::cell::{Cell, OnceCell};
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::iter;
 use std::ops::Range;
 use std::panic::resume_unwind;
@@ -148,6 +148,8 @@ pub(crate) struct Doubt {
     place: Range<u32>,
     why: Why,
     message: Cow<'static, str>,
+    /// Nothing that is missing would help, see [`Verdict::Undecided`].
+    pub(crate) is_final: bool,
 }
 
 impl Doubt {
@@ -182,6 +184,7 @@ impl Known {
             places.map(move |place| (file.clone(), place))
         });
         for ((file, place), verdict) in places.zip(verdicts) {
+            let is_final = matches!(verdict, Verdict::Undecided(_));
             let (why, message) = match verdict {
                 Verdict::Use => {
                     self.uses.entry(file).or_default().push(place);
@@ -189,6 +192,7 @@ impl Known {
                 }
                 Verdict::Other | Verdict::Undeclared(_) => continue,
                 Verdict::Open(why, message) => (why, message.into()),
+                Verdict::Undecided(message) => (Why::Undecided, message.into()),
                 Verdict::Failed(message) => (Why::Undecided, message.into()),
             };
             self.doubts.push(Doubt {
@@ -196,6 +200,7 @@ impl Known {
                 place,
                 why,
                 message,
+                is_final,
             });
         }
     }
@@ -405,8 +410,8 @@ impl<'q> Search<'q> {
                 // Then what the files import is needed, and all places are looked at again with it.
                 continue;
             }
-            wanted = places_of(found.doubts.iter());
-            known.doubts.clear();
+            wanted = places_of(found.doubts.iter().filter(|doubt| !doubt.is_final));
+            known.doubts.retain(|doubt| doubt.is_final);
             known.join(found);
         }
         known.open.extend(names.open);
@@ -606,7 +611,12 @@ impl<'q> Search<'q> {
             let places = found.get(file);
             places.is_some_and(|places| places.contains(place))
         };
-        known.doubts.retain(|doubt| !is_found(doubt));
+        // And several projects can have the same place.
+        let mut named = HashSet::new();
+        let mut is_new = |doubt: &Doubt| named.insert((doubt.file.clone(), doubt.place.start));
+        known
+            .doubts
+            .retain(|doubt| !is_found(doubt) && is_new(doubt));
         let mut uses = BTreeSet::new();
         for (file, places) in known.uses {
             let (text, statements) = (self.texts.text(&file), self.texts.statements(&file));

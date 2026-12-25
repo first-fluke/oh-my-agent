@@ -17,12 +17,13 @@ use std::path::Path;
 
 use oma_code_core::testing::Project;
 use oma_code_core::{
-    Context, Engine, Language, Open, Place, Position, ProjectPath, Reason, Refusal, Symbol,
-    SymbolKind, Word,
+    Checked, Context, Engine, Language, Open, Place, Position, ProjectPath, Reason, Refusal,
+    Severity, Symbol, SymbolKind, TextToCheck, Word,
 };
 
 use crate::complete::{Complete, Uses};
 use crate::disk::Disk;
+use crate::testing::sources;
 use crate::{TypeScript, parts};
 
 /// A line of a file.
@@ -288,6 +289,43 @@ fn each_alone(text: &str) {
     assert!(out.is_empty(), "{out}");
 }
 
+/// Gives each declaration another name, and nothing else, and asks the compiler what is wrong then. That is what a use is:
+/// every line with one is wrong, and no other line that has no mark for it.
+fn renamed(text: &str) {
+    let mut out = String::new();
+    for (key, marks) in write(text).1 {
+        let name = key.rsplit('/').next().unwrap();
+        let mark = format!(" // is:{key}");
+        let line = text.lines().find(|line| line.contains(&mark)).expect(&key);
+        let (project, _) = write(&text.replace(line, &line.replacen(name, "renamed", 1)));
+        let context = project.context();
+        let files = sources(&context).into_iter();
+        let files: Vec<_> = files.map(|path| TextToCheck { path, text: None }).collect();
+        let (checked, _) = parts(TypeScript.diagnostics(&context, &files).unwrap());
+        context.finish();
+        let found = checked.into_iter().flat_map(|checked| match checked {
+            Checked::Analysed(found) => found,
+            Checked::Excluded => Vec::new(),
+        });
+        let errors = found.filter(|one| one.severity == Severity::Error);
+        let broken: BTreeSet<Line> = errors.map(|one| (one.path, one.span.from.line())).collect();
+        for word in ["use", "more"] {
+            for (path, line) in marks.lines(word).filter(|line| !broken.contains(line)) {
+                writeln!(out, "{word}:{key} is fine without it: {path}:{line}").unwrap();
+            }
+        }
+        let is_marked = |line: &Line| {
+            ["use", "more", "open"]
+                .iter()
+                .any(|word| marks.has(word, line))
+        };
+        for (path, line) in broken.iter().filter(|line| !is_marked(line)) {
+            writeln!(out, "{key} is needed: {path}:{line}").unwrap();
+        }
+    }
+    assert!(out.is_empty(), "{out}");
+}
+
 /// The traps of the prototype.
 #[test]
 fn references() {
@@ -403,6 +441,23 @@ fn references_behind_a_part_of_a_union() {
 #[test]
 fn references_behind_an_expected_type() {
     check(include_str!("../traps/expected.txt"), false);
+}
+
+/// The compiler makes a type from an object, and then the key there is the only declaration of its property. Only what is
+/// expected of the type says which one it should be.
+#[test]
+fn references_from_which_a_type_is_made() {
+    check(include_str!("../traps/inferred.txt"), false);
+}
+
+#[test]
+fn each_reference_from_which_a_type_is_made() {
+    each_alone(include_str!("../traps/inferred.txt"));
+}
+
+#[test]
+fn a_type_without_its_property() {
+    renamed(include_str!("../traps/inferred.txt"));
 }
 
 /// A type seems not to have a name, because the small library has only a part of it, or because another file adds

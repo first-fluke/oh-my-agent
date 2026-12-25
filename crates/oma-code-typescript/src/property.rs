@@ -23,6 +23,9 @@ pub enum Proposed {
     Unknown,
 }
 
+/// See [`Proposed::Unknown`].
+pub const UNSAID: &str = "the compiler does not say if anything else declares this key";
+
 impl Checker<'_> {
     /// The properties with this name in a type or in the parts of a union, as far as anything declares them.
     pub fn declared_in(&self, of: Option<Type>, name: &str) -> Reply<Vec<Symbol>> {

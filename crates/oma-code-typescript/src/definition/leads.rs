@@ -9,27 +9,16 @@ use oma_code_core::Why;
 
 use super::made::Made;
 use crate::doubt::Doubts;
+use crate::inferred::is_beside;
 use crate::pinned::{Kind, Part, symbols, types};
 use crate::program::{Checker, File, Handle, Reply, Symbol, Type};
-use crate::property::{Bound, Proposed};
+use crate::property::{Bound, Proposed, UNSAID};
 use crate::role::{Role, import_path, is_import_path, is_pattern, key};
 use crate::tree::Node;
 use crate::walk::{Behind, WITHOUT_DECLARATION, Walk};
 
 pub const NO_NAME: &str =
     "no name of the program stands here, but a word of the language, a number, a text or a comment";
-
-/// See [`Proposed::Unknown`].
-pub const UNSAID: &str = "the compiler does not say if anything else declares this key";
-
-/// What gives a value a name, so that others can say `typeof cart`.
-const NAMED: [Kind; 5] = [
-    Kind::VARIABLE_DECLARATION,
-    Kind::FUNCTION_DECLARATION,
-    Kind::CLASS_DECLARATION,
-    Kind::PROPERTY_DECLARATION,
-    Kind::PARAMETER,
-];
 
 /// One thing that a name means. `{ total }` is a key and a variable, all other names mean one.
 #[derive(Debug, Default)]
@@ -203,8 +192,8 @@ impl<'l> Lead<'l> {
 
     /// The same for this object alone, and the keys of other objects from which the type is made.
     fn expected_in(self, object: Node<'l>) -> Reply<(Meaning, Vec<Handle>)> {
-        let itself = Handle::new(self.file, self.entry(object));
-        let is_beside = |one: &Handle| *one == itself || self.is_beside(object, one);
+        let entry = self.entry(object);
+        let is_beside = |one: &Handle| is_beside(self.file, entry, one);
         let expected = self.checker.expected_at(self.file, object)?;
         let is_expected = expected.is_some();
         let mut found = self.properties(expected)?;
@@ -241,20 +230,6 @@ impl<'l> Lead<'l> {
             Proposed::Unknown | Proposed::No => {}
         }
         Ok((meaning, beside))
-    }
-
-    /// Is it the key of an object beside this one? In `register(() => is_full ? { total: 1 } : { total: 2 })` the
-    /// type can be made from both, but none of them says what the other one means.
-    fn is_beside(self, object: Node<'l>, declared: &Handle) -> bool {
-        let key = self.file.tree.node(declared.index());
-        if declared.file() != self.file.key
-            || key.parent().kind() != Kind::OBJECT_LITERAL_EXPRESSION
-        {
-            return false;
-        }
-        let is_around = |outer: &Node| object.above().any(|above| above == *outer);
-        let mut between = key.above().take_while(|outer| !is_around(outer));
-        between.all(|outer| !NAMED.contains(&outer.kind()))
     }
 
     /// `({ total } = cart)`: only the compiler's own search knows the property. It goes on to the variable.

@@ -463,7 +463,9 @@ impl<'q> Narrow<'_, 'q> {
         let mut found = Known::default();
         found.collect(places, verdicts);
         // Those that are open get asked again.
-        found.doubts.retain(|doubt| has_order && doubt.is_moved());
+        found
+            .doubts
+            .retain(|doubt| doubt.is_final || has_order && doubt.is_moved());
         all.known.join(found);
         part.keys = left_keys;
 
@@ -568,7 +570,7 @@ impl<'q> Narrow<'_, 'q> {
 /// Leaves a verdict only when nothing is missing that can change it.
 fn settle(verdict: &mut Verdict, behind: &Behind, walk: &Walk) {
     let is_certain = match verdict {
-        Verdict::Use => behind.is_certain(),
+        Verdict::Use | Verdict::Undecided(_) => behind.is_certain(),
         Verdict::Other | Verdict::Undeclared(_) => {
             let mut keys = verdict.keys().iter();
             behind.is_certain() && keys.all(|key| walk.behind(key).is_undeclared())
