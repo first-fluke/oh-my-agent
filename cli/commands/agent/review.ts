@@ -1,9 +1,10 @@
-import { execSync, spawn as spawnProcess } from "node:child_process";
+import { spawn as spawnProcess } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import color from "picocolors";
+import { committedChangesCommand } from "../../io/git.js";
 import { formatSessionId } from "../../io/memory.js";
 import {
   ownedProcessSpawnOptions,
@@ -42,32 +43,17 @@ import { beginSessionExecution } from "./common.js";
 const REVIEW_FALLBACK_VENDOR = "codex";
 const REVIEW_SUPPORTED_VENDORS = ["codex", "claude", "qwen", "grok"];
 
-function buildReviewDiffPrompt(
+function buildReviewPrompt(
   prompt: string,
   uncommitted: boolean,
   cwd: string,
-  deadline?: number,
 ): string {
   if (uncommitted) {
     return `Review the uncommitted changes (git diff) in this repository. ${prompt}`;
   }
-
-  try {
-    const diff = execSync("git --no-pager diff --no-ext-diff HEAD~1", {
-      cwd,
-      encoding: "utf-8",
-      ...(deadline === undefined
-        ? {}
-        : {
-            timeout: Math.max(1, deadline - Date.now()),
-            killSignal: "SIGKILL",
-          }),
-    }).trim();
-    if (!diff) return `No committed changes found. ${prompt}`;
-    return `Review the following committed diff:\n\n\`\`\`diff\n${diff}\n\`\`\`\n\n${prompt}`;
-  } catch {
-    return `Review the latest committed changes. ${prompt}`;
-  }
+  const command = committedChangesCommand(cwd);
+  if (!command) throw new Error(`There is no commit to review in ${cwd}`);
+  return `Review only the committed changes that \`${command}\` shows. ${prompt}`;
 }
 
 /** The model and effort a fixed preset or `agents.qa` give a Claude review, if any. */
@@ -88,7 +74,6 @@ interface ReviewArgsRequest {
   prompt: string;
   uncommitted: boolean;
   cwd: string;
-  deadline?: number;
 }
 
 function buildReviewArgs({
@@ -97,22 +82,16 @@ function buildReviewArgs({
   prompt,
   uncommitted,
   cwd,
-  deadline,
 }: ReviewArgsRequest): string[] {
   const command = vendorConfig.command || vendor;
+  const reviewPrompt = buildReviewPrompt(prompt, uncommitted, cwd);
 
   if (vendor === "codex") {
-    return uncommitted
-      ? [command, "review", "--uncommitted"]
-      : [command, "review"];
+    // `--base` makes Codex run `git diff <merge base>`, which also shows what is
+    // not committed. A prompt gets the same review and names the exact range.
+    return [command, "review", uncommitted ? "--uncommitted" : reviewPrompt];
   }
 
-  const reviewPrompt = buildReviewDiffPrompt(
-    prompt,
-    uncommitted,
-    cwd,
-    deadline,
-  );
   const promptFlag = vendorConfig.prompt_flag || "-p";
   const args = [command, promptFlag, reviewPrompt];
 
@@ -198,12 +177,7 @@ export async function reviewAgent(
         vendor,
         vendorConfig,
         vendorConfig.prompt_flag ?? "-p",
-        buildReviewDiffPrompt(
-          prompt,
-          uncommitted,
-          resolvedWorkspace,
-          execution.deadline,
-        ),
+        buildReviewPrompt(prompt, uncommitted, resolvedWorkspace),
         process.env,
         { workspace: resolvedWorkspace, readOnly: true },
       ).invocation;
@@ -214,7 +188,6 @@ export async function reviewAgent(
         prompt,
         uncommitted,
         cwd: resolvedWorkspace,
-        deadline: execution.deadline,
       });
       invocation = {
         command: reviewArgs[0] ?? vendor,

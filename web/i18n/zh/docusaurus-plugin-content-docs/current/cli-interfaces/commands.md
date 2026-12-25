@@ -668,14 +668,14 @@ oma agent review [--vendor <vendor>] [-p <prompt>] [-w <path>] [--no-uncommitted
 | `--vendor <vendor>` | 要使用的 CLI 供应商：`codex`、`claude`、`qwen` 或 `grok`。如果从配置解析出的供应商不受支持，则默认使用 `codex`。 |
 | `-p, --prompt <prompt>` | 自定义审查提示词。省略时使用默认的代码审查提示词。 |
 | `-w, --workspace <path>` | 要审查的路径。默认为当前工作目录。 |
-| `--no-uncommitted` | 跳过未提交变更的审查。设置后只审查本会话中已提交的变更。 |
+| `--no-uncommitted` | 只审查已提交的变更：默认分支没有的提交；如果没有这样的提交，则审查最后一次提交。 |
 
 **功能**：
 - 在新会话中运行；指定 `--session-id` 时，在该会话中运行。
 - 对于 `codex`：使用原生的 `codex review` 子命令。
 - 对于 `claude`、`qwen`：构造基于提示词的审查请求，并用审查提示词调用 CLI。
 - 默认审查工作目录中未提交的变更。
-- 使用 `--no-uncommitted` 时，只审查当前会话中已提交的变更。
+- 使用 `--no-uncommitted` 时，审查分支从默认分支（`origin/HEAD`，没有时为 `main` 或 `master`）分出之后的提交。如果没有这样的提交，例如推送后的默认分支，则审查最后一次提交。不包括未提交的变更。
 
 **示例**：
 ```bash

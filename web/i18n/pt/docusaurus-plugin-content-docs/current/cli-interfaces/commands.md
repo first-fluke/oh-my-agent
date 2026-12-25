@@ -679,14 +679,14 @@ oma agent review [--vendor <vendor>] [-p <prompt>] [-w <path>] [--no-uncommitted
 | `--vendor <vendor>` | Vendor de CLI a usar: `codex`, `claude`, `qwen` ou `grok`. Por padrão, `codex` quando o vendor resolvido não é compatível. |
 | `-p, --prompt <prompt>` | Prompt de revisão personalizado. Sem esta opção, um prompt de revisão padrão é usado. |
 | `-w, --workspace <path>` | Caminho a revisar. Por padrão, o diretório de trabalho atual. |
-| `--no-uncommitted` | Ignora a revisão das alterações não commitadas. Com esta opção, somente as alterações commitadas na sessão são revisadas. |
+| `--no-uncommitted` | Revisa somente as alterações commitadas: os commits que a branch padrão não tem ou, se não houver nenhum, o último commit. |
 
 **O que o comando faz:**
 - Executa em uma nova sessão ou na indicada com `--session-id`.
 - Para `codex`, usa o subcomando nativo `codex review`.
 - Para `claude` e `qwen`, monta uma chamada baseada em um prompt e inicia a CLI com o prompt de revisão.
 - Por padrão, examina as alterações não commitadas no diretório de trabalho.
-- Com `--no-uncommitted`, limita a revisão às alterações commitadas na sessão.
+- Com `--no-uncommitted`, revisa os commits feitos desde que a branch se separou da branch padrão (`origin/HEAD` ou, na falta dela, `main` ou `master`). Se não houver nenhum, por exemplo na branch padrão após um push, revisa o último commit. As alterações não commitadas ficam de fora.
 
 **Exemplos:**
 ```bash
