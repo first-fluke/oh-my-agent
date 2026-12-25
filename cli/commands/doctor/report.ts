@@ -1,4 +1,5 @@
 import { existsSync, readdirSync } from "node:fs";
+import { homedir } from "node:os";
 import { join } from "node:path";
 import { inspectRecommendedGitConfig } from "../../io/git-recommended.js";
 import { getCoordinationStorePath } from "../../io/memory.js";
@@ -6,13 +7,17 @@ import { readSerenaTrustedProjectPatterns } from "../../io/serena.js";
 import { resolveProjectRoot } from "../../io/serena-daemon.js";
 import { downloadAndExtract } from "../../io/tarball.js";
 import { collectConfigProblems } from "../../platform/agent-config/config-problems.js";
-import { safeGetInstallRoot } from "../../platform/install-context.js";
+import {
+  safeGetInstallMode,
+  safeGetInstallRoot,
+} from "../../platform/install-context.js";
 import { findDanglingVendorWrappers } from "../../platform/skills-installer/dangling-wrappers.js";
 import {
   getAllSkills,
   installShared,
   installSkill,
 } from "../../platform/skills-installer.js";
+import { findUnlistedRoleFiles } from "../../platform/unlisted-role-files.js";
 import type { SkillCheck } from "../../types/index.js";
 import { loadOmaConfig, loadSerenaConfig } from "../../utils/config.js";
 import { resolveProjectRoot as resolveOmaRoot } from "../../utils/fs-utils.js";
@@ -203,6 +208,10 @@ export async function collectDoctorReport(): Promise<DoctorReport> {
   const retiredSkills = collectRetiredSkills(root);
   // About the project the user stands in, like the dual-install check.
   const pluginDuplicates = collectPluginDuplicates(resolveOmaRoot(cwd));
+  const unlistedRoleFiles = findUnlistedRoleFiles(
+    root,
+    safeGetInstallMode() === "global" ? homedir() : root,
+  );
 
   const vendorDocIssues = vendorDocs.filter(
     (d) => d.required && (!d.hasOmaBlock || d.shadowedByClaudeMd === true),
@@ -279,6 +288,7 @@ export async function collectDoctorReport(): Promise<DoctorReport> {
     danglingWrappers,
     retiredSkills,
     pluginDuplicates,
+    unlistedRoleFiles,
   };
 }
 

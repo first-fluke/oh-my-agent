@@ -106,6 +106,7 @@ import {
   noteArtifactDiff,
   noteNewSkills,
   noteRemovedWrappers,
+  noteUnlistedRoleFiles,
   readArtifacts,
 } from "./notes.js";
 import type { UpdateOptions } from "./types.js";
@@ -118,9 +119,21 @@ const UPDATE_COPY_EXCLUSIONS = [
   "/.agents/skills/oma-image/config/image-config.yaml",
 ] as const;
 
-async function finishUpdate(cwd: string, ui: UpdateUI, assetStatus: string) {
+async function finishUpdate(
+  cwd: string,
+  ui: UpdateUI,
+  assetStatus: string,
+  updatedHosts: readonly string[] = [],
+) {
   const configProblems = collectConfigProblems(cwd);
   if (configProblems.length > 0) ui.note(configProblems.join("\n"), "Config");
+  // Once, at the end: what this run left as it was.
+  noteUnlistedRoleFiles(
+    ui,
+    cwd,
+    getInstallMode() === "global" ? homedir() : cwd,
+    updatedHosts,
+  );
   // Reconcile the assets before replacing the executable for the next run.
   const cli = await maybeSelfUpdate({
     currentVersion: pkg.version,
@@ -879,6 +892,7 @@ export async function update(options: UpdateOptions = {}): Promise<void> {
           isReconcileOnly
             ? `Reconciled OMA assets at version ${pc.cyan(targetVersion)}`
             : `Updated OMA assets to version ${pc.cyan(targetVersion)}`,
+          updateVendors,
         );
       } finally {
         cleanup();

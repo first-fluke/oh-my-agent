@@ -1,5 +1,6 @@
 import * as p from "@clack/prompts";
 import pc from "picocolors";
+import { unlistedRoleFilesMessage } from "../../platform/unlisted-role-files.js";
 import { formatDanglingWrappers } from "./dangling-wrappers.js";
 import { formatPluginDuplicates } from "./plugin-duplicates.js";
 import type { DoctorReport } from "./types.js";
@@ -42,6 +43,8 @@ export async function renderDoctorReport(report: DoctorReport): Promise<void> {
       report.danglingWrappers ?? [],
     );
     if (danglingWrappers) p.note(danglingWrappers, "Vendor wrappers");
+    const roleFiles = unlistedRoleFilesMessage(report.unlistedRoleFiles ?? []);
+    if (roleFiles) p.note(`${pc.cyan("ℹ")}  ${roleFiles}`, "Role files");
     const twice = formatPluginDuplicates(report.pluginDuplicates ?? []);
     if (twice) p.note(twice, "Skills listed twice");
     renderCliTable(report);
