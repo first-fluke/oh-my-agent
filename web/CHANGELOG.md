@@ -1,5 +1,12 @@
 # Changelog
 
+## [20.3.1](https://github.com/first-fluke/oh-my-agent/compare/web-v20.3.0...web-v20.3.1) (2026-12-25)
+
+
+### Documentation
+
+* **code:** document oma-code 0.2.3 benchmark results ([#1549](https://github.com/first-fluke/oh-my-agent/issues/1549)) ([96411ab](https://github.com/first-fluke/oh-my-agent/commit/96411ab0f1e0ad4c41fe8af909d0f1900c3fb41a))
+
 ## [20.3.0](https://github.com/first-fluke/oh-my-agent/compare/web-v20.2.0...web-v20.3.0) (2026-12-25)
 
 
