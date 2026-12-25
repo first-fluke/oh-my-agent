@@ -232,7 +232,7 @@ flowchart TD
 
 **Mots-clés de déclenchement :** aucun. Lancez-le avec `/architecture`. Le hook de mots-clés n’ouvre pas ce workflow à partir d’une phrase.
 
-**Étapes :** cadrer la décision (nouvelle architecture / revue / analyse de compromis / priorisation d’investissement / rédaction d’ADR) -> sélectionner la méthode par routage diagnostique -> analyser l’architecture actuelle avec Serena REPL (`s.lsp.get_symbols_overview`, `s.lsp.find_symbol`, `s.lsp.find_referencing_symbols`) -> synthétiser l’avis des parties prenantes lorsque le caractère transversal justifie le coût -> produire une recommandation avec hypothèses, compromis, risques et étapes de validation explicites -> transmettre à `/plan` lorsqu’une implémentation est nécessaire.
+**Étapes :** cadrer la décision (nouvelle architecture / revue / analyse de compromis / priorisation d’investissement / rédaction d’ADR) -> sélectionner la méthode par routage diagnostique -> analyser l’architecture actuelle avec `oma-code` (`code_symbols`, `code_definition`, `code_references`) -> synthétiser l’avis des parties prenantes lorsque le caractère transversal justifie le coût -> produire une recommandation avec hypothèses, compromis, risques et étapes de validation explicites -> transmettre à `/plan` lorsqu’une implémentation est nécessaire.
 
 **Règles :** ne pas écrire de code d’implémentation ni de plan de tâches dans ce workflow. Passer à `/plan` après la décision d’architecture. Utiliser les outils MCP tout au long du workflow ; ne pas les remplacer par des lectures brutes ou grep.
 
@@ -309,7 +309,7 @@ La compétence `security-audit` de Cloudflare est un moteur sur demande, utilis�
 
 **Mots-clés de déclenchement :** aucun. Lancez-le avec `/debug`. Le hook de mots-clés n’ouvre pas ce workflow à partir d’une phrase.
 
-**Étapes :** recueillir les informations d’erreur -> reproduire (Serena REPL `s.fs.search_for_pattern`, `s.lsp.find_symbol`) -> diagnostiquer la cause profonde (Serena REPL `s.lsp.find_referencing_symbols` pour suivre le chemin d’exécution) -> proposer la correction minimale (question seulement s’il manque une décision) -> écrire un test de régression qui échoue, puis appliquer la correction -> rechercher les motifs similaires (peut lancer un sous-agent debug-investigator au-delà de 10 fichiers) -> enregistrer le rapport de bug dans `.agents/results/bugs/`.
+**Étapes :** recueillir les informations d’erreur -> reproduire (`code_search`, `code_symbols`) -> diagnostiquer la cause profonde (`code_references` pour suivre le chemin d’exécution) -> proposer la correction minimale (question seulement s’il manque une décision) -> écrire un test de régression qui échoue, puis appliquer la correction -> rechercher les motifs similaires (peut lancer un sous-agent debug-investigator au-delà de 10 fichiers) -> enregistrer le rapport de bug dans `.agents/results/bugs/`.
 
 **Critères de lancement d’un sous-agent :** erreur qui traverse plusieurs domaines, périmètre de plus de 10 fichiers ou traçage de dépendances approfondi.
 

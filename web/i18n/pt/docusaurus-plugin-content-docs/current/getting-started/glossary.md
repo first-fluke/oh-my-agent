@@ -92,7 +92,7 @@ L1 é o [log de eventos](#event-log): estado local e append-only dos workflows, 
 
 ### Provider de capacidade {#capability-provider}
 
-Um provider de capacidade é a ferramenta ou o serviço externo que o OMA usa para uma capacidade, selecionado em `providers` no `.agents/oma-config.yaml`. As capacidades são documentação (`docs`, padrão `context7`), busca na web (`web`, padrão `native`), inteligência de código (`code_intelligence`, padrão `serena`) e memória semântica (`semantic_memory`, padrão `agentmemory`). Execute `oma link` depois de trocar um provider. Consulte [Chaves de nível superior](../guide/configuration-reference.md#top-level-keys) e [Padrões importantes](./important-defaults.md).
+Um provider de capacidade é a ferramenta ou o serviço externo que o OMA usa para uma capacidade, selecionado em `providers` no `.agents/oma-config.yaml`. As capacidades são documentação (`docs`, padrão `context7`), busca na web (`web`, padrão `native`), inteligência de código (`code_intelligence`, padrão `oma-code`) e memória semântica (`semantic_memory`, padrão `agentmemory`). Execute `oma link` depois de trocar um provider. Consulte [Chaves de nível superior](../guide/configuration-reference.md#top-level-keys) e [Padrões importantes](./important-defaults.md).
 
 ## Planos e arquivos-fonte
 

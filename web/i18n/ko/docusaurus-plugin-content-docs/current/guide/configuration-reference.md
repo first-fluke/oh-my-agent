@@ -52,17 +52,17 @@ oma doctor --profile
 | `vendor_auto_update` | 불리언 | 지정 없음 | 선택한 모든 벤더 CLI의 자체 업데이트를 한 번에 정합니다. `false`는 벤더별 업데이트 opt-out을 쓰고, `true`는 OMA가 쓴 opt-out을 지우며, 키가 없으면 벤더의 업데이트 설정을 건드리지 않습니다. 벤더별 키는 [참고 사항](/docs/guide/oma-config-semantics#notes)을 보세요. |
 | `model_preset` | 비어 있지 않은 문자열 | 새 템플릿에서는 `auto` | 기본 제공 또는 사용자 정의 모델 프리셋입니다. `OMA_MODEL_PRESET`으로 현재 프로세스에서만 바꿀 수 있습니다. |
 | `free` | `base_url`, `api_key_env`, `model` | 지정 없음 | `providers.free`의 예전 표기입니다. 그쪽의 `model`은 `default_model`입니다. 여전히 읽히며 `oma update`가 옮깁니다. |
-| `providers` | `docs`, `web`, `code_intelligence`, `code_intelligence_guard`, `semantic_memory`, `brave`·`exa`·`honcho` 자격 증명 섹션, 그 외 `<name>` → LLM 프로바이더 객체 | `context7`, `native`, `serena`, `block`, `agentmemory`. 자격 증명이나 LLM 프로바이더는 없음 | 문서, 검색, 코드 인텔리전스, 시맨틱 메모리 프로바이더를 고르고, 자격 증명 참조를 담으며, 에이전트를 보낼 LLM 엔드포인트를 선언합니다. [프로바이더](#providers)를 참고하세요. |
+| `providers` | `docs`, `web`, `code_intelligence`, `code_intelligence_guard`, `semantic_memory`, `brave`·`exa`·`honcho` 자격 증명 섹션, 그 외 `<name>` → LLM 프로바이더 객체 | `context7`, `native`, `oma-code`, `block`, `agentmemory`. 자격 증명이나 LLM 프로바이더는 없음 | 문서, 검색, 코드 인텔리전스, 시맨틱 메모리 프로바이더를 고르고, 자격 증명 참조를 담으며, 에이전트를 보낼 LLM 엔드포인트를 선언합니다. [프로바이더](#providers)를 참고하세요. |
 | `brave`, `exa`, `honcho` | `providers` 아래와 같음 | 지정 없음 | `providers.brave`, `providers.exa`, `providers.honcho`의 예전 최상위 표기입니다. 여전히 읽히며 `oma update`가 옮깁니다. |
 | `agents` | 에이전트 ID → `model`, 선택적 `effort`, `thinking`, `memory`. `default` → `cli`, `effort`, `thinking`, `memory` | 프리셋 해석. `default.cli`는 `claude`로 폴백(`codex`는 프로바이더 경로) | 선택한 프리셋 위에 적용할 에이전트별 설정입니다. `effort`는 `none`, `low`, `medium`, `high`, `xhigh`이고 `memory`는 `user`, `project`, `local`입니다. `agents.default`는 자체 값을 하나도 설정하지 않은 모든 역할에 그 필드를 채우고, `cli`(`claude`, `codex`, `cursor`, `antigravity`, `qwen`, `grok`, `kimi`, `kiro`, `opencode`, `pi` 중 하나)는 다른 곳에서 벤더를 고르지 않을 때 씁니다. `auto`에서 런타임을 감지하지 못한 경우, 또는 프로바이더 경로에서 `--vendor`, `OMA_RUNTIME_VENDOR`, 감지된 런타임 다음입니다. `<provider>/<model-id>` 모델은 그 역할을 해당 LLM 프로바이더로 보냅니다. |
 | `models` | 모델 식별자 → CLI 매핑 | 지정 없음 | 지원하는 벤더 CLI에서 사용할 모델을 직접 정의합니다. `cli_model`과 `supports.native_dispatch_from`은 `oma agent spawn`만 읽습니다. |
 | `custom_presets`, `agents.orchestrator` | 임의 | 무시 | 제거된 키입니다. 둘 다 읽지 않습니다. 이 키가 남아 있는 파일도 그대로 파싱되며 `oma doctor`가 알려 줍니다. `auto`나 빌트인 `model_preset`을 쓰고 차이는 `agents.<id>`에 두세요. |
+| `serena`, `serena_reaper` | 임의 | 무시 | 제거된 키입니다. 둘 다 읽지 않습니다. 이 키가 남아 있는 파일도 그대로 파싱되며 `oma doctor`가 알려 줍니다. |
 | `vendors` | 선택한 벤더 ID의 `string[]` | 생략 시: `oma link`는 연동 가능한 모든 벤더, `oma update`는 프로젝트 디렉토리가 있는 벤더를 사용 | `oma install`과 `oma update`가 어떤 벤더의 연동 파일을 생성할지 선택합니다. 벤더별 실행 방식은 관리되는 오케스트레이션 설정에 있습니다. [벤더 선택 및 디스패치 메타데이터](#vendor-selection-and-dispatch-metadata)를 참고하세요. |
 | `default_cli` | 벤더 ID | 지정 없음 | `agents.default.cli`의 예전 표기입니다. 여전히 읽히며 `oma update`가 옮깁니다. |
 | `session.quota_cap` | `tokens`, `spawn_count`, `per_vendor: map<string, integer>` | 생략한 항목은 제한 없음 | 다음 `oma agent spawn` 전에 확인하는 기록된 토큰 사용량과 스폰 상한입니다. 네이티브 서브에이전트와 Orca 워커는 세지 않습니다. [세션 사용량 상한](#session-quota-caps)을 참고하세요. |
-| `diagnostic_feedback` | `enabled`, `host_diagnostics`, `timeout_ms` | 지원하는 터미널 호스트에서는 자동, `false`, `1400` | 네이티브 파일 편집 전후의 Serena 진단을 비교합니다. [진단 피드백](#diagnostic-feedback)을 참고하세요. |
+| `diagnostic_feedback` | `enabled`, `host_diagnostics`, `timeout_ms` | 지원하는 터미널 호스트에서는 자동, `false`, `1400` | 네이티브 파일 편집 전후의 `oma-code` 진단을 비교합니다. [진단 피드백](#diagnostic-feedback)을 참고하세요. |
 | `docs` | `auto_verify`, `check_urls`, `exclude`, `i18n` | `false`, `true`, `[]`, `web/`의 Docusaurus 폴더 | `oma docs verify`의 동작과 검사 제외 항목입니다. `i18n`은 `oma docs i18n`과 `oma docs lint`가 읽을 원문과 번역의 위치를 정합니다. 예: `{ locales: [ko], paths: { docs/en: "docs/{lang}", README.md: "README.{lang}.md" } }`. |
-| `serena` | `mode: bridge\|stdio`, `auto_update`, `language_server_idle_minutes`, `idle_minutes` | `bridge`, `true`, `5`, `15` | Serena v2 REPL. 두 제한은 쓰지 않는 언어 서버와 공유 Serena를 멈춥니다. `0`이면 제한을 끕니다. |
 | `mcp.devtools_browsers` | `aside`, `chrome`, `ego`, `firefox` 또는 `[]` | 지정하지 않으면 기존 설정 유지 | 연동 설정을 갱신할 때 사용할 브라우저 DevTools MCP를 선택합니다. 명시적인 빈 목록은 선택된 브라우저 항목을 제거합니다. |
 | `video` | 필요한 값만 지정하는 스킬 설정 맵 | 스킬 기본값; [영상 생성](/docs/guide/video-generation) 참고 | 영상 생성 경로, 프로바이더 순서, 출력, 비용, 제한, HyperFrames 갱신 설정입니다. |
 | `image` | 필요한 값만 지정하는 스킬 설정 맵 | 스킬 기본값; [이미지 생성](/docs/guide/image-generation) 참고 | 이미지 벤더, 크기, 품질, 출력, 비교, 비용 설정입니다. |
@@ -77,21 +77,14 @@ oma doctor --profile
 
 | 블록 | 담당 기능이 읽는 키 | 기본값 | 효과 |
 | --- | --- | --- | --- |
-| `memory.gc` | `keep_sessions`, `max_age_days` | 세션 100개 유지; 50일보다 오래된 Serena 산출물 정리; `0`이면 경과 일수에 따른 정리 비활성화 | `oma memory gc`의 기본값입니다. 명령 옵션이 이 값보다 우선합니다. |
-| `serena_reaper` | `enabled`, `policy: lru\|idle`, `keep_warm`, `idle_minutes`, `grace_seconds` | `false`, `lru`, `2`, `10`, `90` | 예약된 Serena 언어 서버 정리를 제어합니다. `oma serena reap`을 직접 실행하는 경우와 별개이며, 예약된 조용한 실행은 명시적으로 켜야 동작합니다. |
+| `memory.gc` | `keep_sessions`, `max_age_days` | 세션 100개 유지; 50일보다 오래된 실행 산출물 정리; `0`이면 경과 일수에 따른 정리 비활성화 | `oma memory gc`의 기본값입니다. 명령 옵션이 이 값보다 우선합니다. |
 | `refactor_guard` | `enabled`, `max_lines` | `false`, `500` | 종료 훅에서 코드 줄 수를 제한하는 검사를 켜고 파일별 상한을 설정합니다. |
 | `role_guard` | `enabled` | `true` | Claude Code와 Codex에서, 리뷰나 조사만 하는 역할(`qa-reviewer`, `design-reviewer`, `judge`, `research-explorer`)은 프로젝트를, 모든 역할은 `.agents/`를 고치지 못하게 합니다. 에이전트가 `.agents/` 안의 내용을 개발하는 프로젝트에서는 끕니다. |
 | `scm` | `conventional_commits`, `branching_strategy`, `require_pr_for_default_branch`, `co_author.*`, `forbidden_patterns`, `allowed_exceptions` | 배포 템플릿은 Conventional Commits와 PR 보호를 켜고 템플릿의 공동 작성자·파일명 목록을 사용 | SCM 스킬, 커밋 훅, 비밀정보 패턴 검사를 제어합니다. 공동 작성자 표시를 켜기 전에 템플릿의 신원 정보를 자신의 값으로 바꿉니다. |
 
-이 블록은 설정 파서가 그대로 전달하고 해당 기능이나 워크플로우가 해석합니다. `serena_reaper` 파서는 위에 나온 snake_case 키만 읽고 camelCase는 무시합니다. 중첩 키를 추가하기 전에 해당 기능의 가이드를 확인합니다. 이 페이지는 여기에 나열된 기능이 읽는 키만 다룹니다.
+이 블록은 설정 파서가 그대로 전달하고 해당 기능이나 워크플로우가 해석합니다. 중첩 키를 추가하기 전에 해당 기능의 가이드를 확인합니다. 이 페이지는 여기에 나열된 기능이 읽는 키만 다룹니다.
 
 ## 중첩 객체의 키와 기본값 {#exact-nested-objects}
-
-### Serena v2 REPL {#serena-v2-repl}
-
-OMA는 기존 `serena` MCP 서버의 `serena_repl`을 사용합니다. `mode: bridge`는 프로젝트마다 서버 하나를 공유하고, `mode: stdio`는 세션마다 서버를 실행합니다. OMA는 `.serena/project.yml`과 `.serena/project.local.yml`의 기존 `agent_interface: tools` 설정을 `REPL`로 바꿉니다. 업데이트 후 `oma link`를 실행하면 기존 호스트 설정이 갱신됩니다.
-
-`initial_instructions`에서 받은 `session` ID를 `serena_repl`에 전달하세요. `s.info("fs", "lsp", "edit")`로 API를 찾고, 관련 작업을 한 번에 실행한 뒤 마지막 Python 표현식으로 결과를 반환합니다. [Serena v2 REPL](https://oraios.github.io/serena/01-about/035_tools.html#serena-s-repl-code-execution-based-interface)
 
 ### 프로바이더 {#providers}
 
@@ -101,7 +94,7 @@ OMA는 기존 `serena` MCP 서버의 `serena_repl`을 사용합니다. `mode: br
 | --- | --- | --- |
 | `docs` | `context7` | `context7` |
 | `web` | 검색 프로바이더 ID(영문 소문자, 숫자, `_`, `-`). 예: `native`, `brave` | `native` |
-| `code_intelligence` | `serena`, `gortex` | `serena` |
+| `code_intelligence` | `oma-code`, `gortex` | `oma-code` |
 | `code_intelligence_guard` | `block`, `off` | `block` |
 | `semantic_memory` | `agentmemory`, `honcho`, `none` | `agentmemory` |
 
@@ -118,7 +111,7 @@ OMA는 기존 `serena` MCP 서버의 `serena_repl`을 사용합니다. `mode: br
 
 ```yaml
 providers:
-  code_intelligence: serena
+  code_intelligence: oma-code
   exaone:
     base_url: https://api.exaone.ai/v1
     api_key_env: EXAONE_API_KEY
@@ -131,7 +124,7 @@ agents:
 
 `free`는 로컬 FreeLLMAPI 게이트웨이용 빌트인 프로바이더입니다. 모든 필드에 기본값이 있고, `FREELLM_BASE_URL`과 `FREELLM_MODEL`이 파일 값을 덮어쓰며, 레거시 최상위 `free:` 블록도 여전히 읽습니다. 그 `model`이 여기서의 `default_model`입니다. [커스텀 LLM 프로바이더](/docs/guide/per-agent-models#custom-llm-providers)를 참고하세요.
 
-`code_intelligence_guard`는 PreToolUse 검색 가드를 제어합니다. 확인된 프로바이더 제외 대상이나 프로젝트 밖 경로로 한정된 네이티브 검색은 우회 없이 허용됩니다. 가드는 git이 무시하는 경로와 Serena `ignored_paths`에서 와일드카드가 없는 항목을 제외 대상으로 처리하며, 디렉토리 이름으로 의존성을 추정하지 않습니다.
+`code_intelligence_guard`는 PreToolUse 검색 가드를 제어합니다. 확인된 프로바이더 제외 대상이나 프로젝트 밖 경로로 한정된 네이티브 검색은 우회 없이 허용됩니다. 가드는 git이 무시하는 경로를 제외 대상으로 처리하며, 디렉토리 이름으로 의존성을 추정하지 않습니다.
 
 ### Honcho 의미 기반 메모리 {#honcho-semantic-memory}
 
@@ -209,7 +202,7 @@ session:
 
 ### 진단 피드백 {#diagnostic-feedback}
 
-지원하는 터미널 호스트에서는 OMA가 네이티브 파일 편집 전후의 오류와 경고를 비교하고, 새로 보고된 진단을 다음 도구 피드백에 넣습니다. Serena가 유효한 코드 인텔리전스 프로바이더일 때(프로바이더를 지정하지 않으면 기본값) 이미 실행 중이고 프로젝트가 일치하는 Serena HTTP 데몬을 사용합니다. 데몬을 시작하거나 빌드를 실행하지는 않습니다. Serena 자신의 심볼 편집은 이미 진단을 제공하므로 제외합니다.
+지원하는 터미널 호스트에서는 네이티브 파일 편집 뒤에 OMA가 새로 생긴 오류와 경고를 `oma-code`에 묻고, 이를 다음 도구 피드백에 넣습니다. `oma-code`가 유효한 코드 인텔리전스 프로바이더일 때(프로바이더를 지정하지 않으면 기본값) TypeScript, JavaScript, Python, Dart에서 동작합니다. 빌드는 실행하지 않습니다.
 
 ```yaml
 diagnostic_feedback:
@@ -280,7 +273,7 @@ agents:
 
 ```yaml
 providers:
-  code_intelligence: serena
+  code_intelligence: oma-code
   code_intelligence_guard: block   # off → advisory primer only, no tool denial
   semantic_memory: none
 ```

@@ -92,7 +92,7 @@ L1 是[事件日志](#event-log)：本地、只追加的工作流状态，供 `o
 
 ### 能力提供商 {#capability-provider}
 
-能力提供商是 OMA 为某项能力使用的外部工具或服务，在 `.agents/oma-config.yaml` 的 `providers` 下选择。这些能力包括文档（`docs`，默认 `context7`）、Web 搜索（`web`，默认 `native`）、代码智能（`code_intelligence`，默认 `serena`）和语义记忆（`semantic_memory`，默认 `agentmemory`）。更换提供商后请运行 `oma link`。参见[顶层键](../guide/configuration-reference.md#top-level-keys)和[重要默认值](./important-defaults.md)。
+能力提供商是 OMA 为某项能力使用的外部工具或服务，在 `.agents/oma-config.yaml` 的 `providers` 下选择。这些能力包括文档（`docs`，默认 `context7`）、Web 搜索（`web`，默认 `native`）、代码智能（`code_intelligence`，默认 `oma-code`）和语义记忆（`semantic_memory`，默认 `agentmemory`）。更换提供商后请运行 `oma link`。参见[顶层键](../guide/configuration-reference.md#top-level-keys)和[重要默认值](./important-defaults.md)。
 
 ## 计划与源文件 {#plans-and-source-files}
 

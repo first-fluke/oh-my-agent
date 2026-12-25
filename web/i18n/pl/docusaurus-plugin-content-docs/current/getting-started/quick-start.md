@@ -19,7 +19,7 @@ Przejdź do zadania w kroku 3. Operacje CLI tej umiejętności, pozostałe umiej
 
 ### Zainstaluj runtime, gdy jest potrzebny
 
-Instalator początkowy runtime'u może przygotować `bun`, `uv`, Serenę oraz globalne polecenie `oma`. Wybierz używane już CLI AI lub IDE; integracje dostawców i przeglądarki zależą od planowanych zadań.
+Instalator początkowy runtime'u może przygotować `bun`, `uv`, `oma-code` oraz globalne polecenie `oma`. Wybierz używane już CLI AI lub IDE; integracje dostawców i przeglądarki zależą od planowanych zadań.
 
 W katalogu projektu uruchom instalator początkowy:
 
@@ -91,7 +91,7 @@ Dla zadania przekraczającego granice API i UI wybierz jawnie `/work`. Dla jedne
 
 Tymczasowe ładowanie umiejętności nie konfiguruje tych domyślnych ustawień runtime'u. Dla hooków projektowych, konfiguracji dostawców lub workflowów zespołowych użyj ścieżki runtime'u opisanej w [Wybór konfiguracji](./choose-setup.md).
 
-OMA rozpoczyna z `model_preset: auto`, Sereną do inteligencji kodu, Agent Memory do pamięci semantycznej, natywnym wyszukiwaniem w sieci i wyłączoną telemetrią. Serena używa współdzielonego transportu `bridge` i automatycznie się aktualizuje, chyba że skonfigurujesz inaczej. Browser DevTools MCP jest opcjonalny; nowa konfiguracja interaktywna najpierw oferuje Aside. Skutki tych ustawień i klucze nadpisywania opisano w [Ważnych wartościach domyślnych](./important-defaults.md).
+OMA rozpoczyna z `model_preset: auto`, `oma-code` do inteligencji kodu, Agent Memory do pamięci semantycznej, natywnym wyszukiwaniem w sieci i wyłączoną telemetrią. Browser DevTools MCP jest opcjonalny; nowa konfiguracja interaktywna najpierw oferuje Aside. Skutki tych ustawień i klucze nadpisywania opisano w [Ważnych wartościach domyślnych](./important-defaults.md).
 
 Jeśli zarządzane zadanie utknie, zacznij od `oma agent status <session-id> [agent-id]`, a następnie sprawdź jego pokwitowanie w `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` oraz wstrzykniętą ścieżkę ustrukturyzowanego zgłoszenia. Rekordy te pokazują uruchomienie, zadanie, workspace, kod wyjścia i status weryfikacji. Czytelne dla człowieka pliki `result-*.md` i `progress-*.md` w `.agents/state/memories/` dodają kontekst, gdy są dostępne. Ponów tylko najmniejsze nieudane polecenie po potwierdzeniu, że uruchomienie nie jest już aktywne. [Trwały workflow](./glossary.md#persistent-workflow) pozostaje aktywny do ukończenia albo do chwili wypowiedzenia `workflow done`; odzyskiwanie z pliku stanu opisano w [Workflowach](../core-concepts/workflows.md#persistent-mode-mechanics).
 

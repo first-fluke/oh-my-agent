@@ -95,21 +95,20 @@ git config --global init.defaultBranch main
 
 ### 8. Настройте MCP
 
-Отдельного вопроса о MCP нет. Если провайдером code intelligence служит Serena (по умолчанию), install и update записывают запись Serena MCP для выбранных поставщиков. При установке в проект запись выглядит так:
+Отдельного вопроса о MCP нет. Если провайдером code intelligence служит `oma-code` (по умолчанию), install и update записывают его MCP-запись для выбранных поставщиков. При установке в проект запись выглядит так:
 
 ```json
 {
   "mcpServers": {
-    "serena": {
-      "command": "oma",
-      "args": ["bridge", "--context", "oma"],
-      "env": { "SERENA_LOG_LEVEL": "info" }
+    "oma-code": {
+      "command": "oma-code",
+      "args": ["mcp"]
     }
   }
 }
 ```
 
-`oma bridge` сам запускает сервер Serena или повторно использует уже запущенный. При глобальной установке в `args` добавляется `--oma-home <OMA_HOME>`. Не копируйте старые фрагменты, запускающие `npx -y oh-my-agent@latest bridge http://localhost:12341/mcp`: этот порт принадлежал демону, который мог уже завершиться, поэтому клиенты могли ждать его бесконечно. Миграция 027 переписывает эту устаревшую запись в конфигурации Antigravity Desktop.
+`oma-code` — это команда пакета `oh-my-agent`. Она запускает программу, которую `oma install` загрузил для этой версии. Если программы нет, сервер называет команду, которая её загружает.
 
 ### 9. Завершение
 
@@ -164,7 +163,7 @@ oma link
 
 Для Qwen Code сгенерированные Markdown-определения находятся в `.qwen/agents/`. Выберите роль OMA через `subagent_type` Agent tool, например `backend-engineer`. Проверьте доступные определения командой `/agents manage` в Qwen Code. Нативные агенты используют тот же [жизненный цикл результата](./agent-results-and-resume.md), что и запуски через CLI: `oma agent begin`, `oma agent verify` и `oma agent finish`. При `model_preset: free` используйте `oma agent spawn`, чтобы дочерний процесс получил конфигурацию шлюза.
 
-Qwen Code использует тот же `code-intelligence-primer`, что и остальные поставщики. Как и Claude Code, он регистрирует общий primer на `SessionStart` и `UserPromptSubmit`: указания внедряются один раз за сессию и снова после сжатия контекста. Primer следует настроенному провайдеру (Serena или Gortex), включает указания по отложенным инструментам и допускает нативный fallback, когда провайдер недоступен или отвечает слишком долго. Qwen не добавляет отдельную блокировку поиска по коду или отслеживание результатов провайдера.
+Qwen Code использует тот же `code-intelligence-primer`, что и остальные поставщики. Как и Claude Code, он регистрирует общий primer на `SessionStart` и `UserPromptSubmit`: указания внедряются один раз за сессию и снова после сжатия контекста. Primer следует настроенному провайдеру (`oma-code` или Gortex), включает указания по отложенным инструментам и допускает нативный fallback, когда провайдер недоступен или отвечает слишком долго. Qwen не добавляет отдельную блокировку поиска по коду или отслеживание результатов провайдера.
 
 После обновления CLI выполните `oma link qwen`, чтобы заново создать настройки хуков и wrapper, затем запустите новую сессию Qwen. Qwen Code запускает проектные хуки только после того, как вы одобрите именно эту конфигурацию (`~/.qwen/hookApprovals.json`); `oma link` записывает это одобрение для хуков, которые он записал, поэтому их не удерживает ни первая интерактивная сессия, ни `qwen -p`. Он никогда не одобряет хуки, которые oma не записывал, и никогда не отменяет отказ, который вы сделали в Qwen. Тесты вывода хуков проверяют контракт интеграции; они не гарантируют, какой инструмент выберет модель.
 
@@ -208,7 +207,7 @@ oma doctor --json
 |:---------|:----------------|
 | **Установки CLI** | agy, claude, codex, qwen (версия и доступность) |
 | **Аутентификация** | Состояние API-ключа или OAuth для каждого CLI |
-| **Конфигурация MCP** | Настройка сервера Serena MCP для каждой среды CLI |
+| **Конфигурация MCP** | Настройка MCP-сервера `oma-code` для каждой среды CLI |
 | **Состояние навыков** | Какие навыки установлены и актуальны ли они |
 
 Команды для ручной проверки:
@@ -286,9 +285,6 @@ your-project/
     prompts/                        # generated *.prompt.md -> .agents/workflows/*
   .zcode/                           # ZCode — workflow commands only (optional)
     commands/                       # -> .agents/workflows/*
-  .serena/                          # Serena MCP storage (separate from OMA state)
-    memories/                       # Serena's own onboarding memories
-    metrics.json                    # Productivity metrics
 ```
 
 ### Зачем нужны символические ссылки?
@@ -307,12 +303,7 @@ your-project/
 ### После установки
 
 1. **Проверьте, что изменилось.** Выполните `git status`, чтобы осмотреть SSOT, файлы интеграции поставщиков и любой перенос документов. Для игнорируемых runtime-артефактов также просмотрите сводку миграции.
-2. **Проверьте `.gitignore`.** В Git-репозитории команды install/update/link автоматически добавляют runtime-записи в корневой `.gitignore` (`.antigravitycli/`, `.agents/results/`, `.agents/state/`, `.agents/backup/`, `docs/plans/`) — убедитесь, что они добавлены. Большинство команд фиксирует `.agents/` и `.claude/`, чтобы делиться настройкой. Единственный оставленный на ваше усмотрение каталог — `.serena/`: Serena сама управляет своим кэшем через внутренний `.serena/.gitignore`, поэтому можно зафиксировать `.serena/project.yml` (общая конфигурация проекта) или полностью игнорировать каталог:
-
-```gitignore
-# optional — ignore Serena entirely (runtime memory)
-.serena/
-```
+2. **Проверьте `.gitignore`.** В Git-репозитории команды install/update/link автоматически добавляют runtime-записи в корневой `.gitignore` (`.antigravitycli/`, `.agents/results/`, `.agents/state/`, `.agents/backup/`, `docs/plans/`) — убедитесь, что они добавлены. Большинство команд фиксирует `.agents/` и `.claude/`, чтобы делиться настройкой.
 
 ### Откат
 
@@ -332,16 +323,13 @@ rm -rf .agents/
 # Remove IDE symlinks
 rm -rf .claude/skills/ .claude/agents/
 rm -rf .github/skills/  # if created
-
-# Remove runtime files
-rm -rf .serena/
 ```
 
 Или просто отмените изменения через Git:
 
 ```bash
 git checkout -- .agents/ .claude/
-git clean -fd .agents/ .claude/ .serena/
+git clean -fd .agents/ .claude/
 ```
 
 ---

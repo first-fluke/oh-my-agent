@@ -37,7 +37,6 @@ tree, including newly visible groups; its path strings therefore change.
 | `slide import-pptx`, `slide fetch-video` | `slide import pptx`, `slide asset fetch-video` |
 | `slide styles <action>` | `slide style <action>` |
 | `image list-vendors`, `video list-providers` | `image vendor list`, `video provider list` |
-| `serena reaper:enable/disable` | `serena reaper enable/disable` |
 | `intel run` | `intel suggest` |
 
 Previous command aliases such as `vid`, `img`, `sl`, `s`, and `viz` are removed.

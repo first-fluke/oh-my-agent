@@ -95,21 +95,20 @@ git config --global init.defaultBranch main
 
 ### 8. MCP-configuratie
 
-Er is geen aparte MCP-prompt. Wanneer Serena de code-intelligence-provider is (de standaard), schrijven install en update de Serena-MCP-entry voor de geselecteerde vendors. Bij een projectinstallatie ziet de entry er zo uit:
+Er is geen aparte MCP-prompt. Wanneer `oma-code` de code-intelligence-provider is (de standaard), schrijven install en update de MCP-entry ervan voor de geselecteerde vendors. Bij een projectinstallatie ziet de entry er zo uit:
 
 ```json
 {
   "mcpServers": {
-    "serena": {
-      "command": "oma",
-      "args": ["bridge", "--context", "oma"],
-      "env": { "SERENA_LOG_LEVEL": "info" }
+    "oma-code": {
+      "command": "oma-code",
+      "args": ["mcp"]
     }
   }
 }
 ```
 
-`oma bridge` start de Serena-server zelf of hergebruikt die. Een globale installatie voegt `--oma-home <OMA_HOME>` toe aan `args`. Kopieer geen oudere snippets die `npx -y oh-my-agent@latest bridge http://localhost:12341/mcp` uitvoeren: die poort hoorde bij een daemon die mogelijk is gestopt, waardoor clients er eindeloos op konden wachten. Migratie 027 herschrijft die afgeschafte entry in de configuratie van Antigravity Desktop.
+`oma-code` is een commando van het pakket `oh-my-agent`. Het start het programma dat `oma install` voor deze versie heeft opgehaald. Ontbreekt het programma, dan noemt de server het commando dat het ophaalt.
 
 ### 9. Voltooiing
 
@@ -164,7 +163,7 @@ oma link
 
 Voor Qwen Code staan de gegenereerde Markdown-definities in `.qwen/agents/`. Selecteer een OMA-rol via de `subagent_type` van de Agent-tool, bijvoorbeeld `backend-engineer`. Controleer de beschikbare definities met `/agents manage` in Qwen Code. Native agenten gebruiken dezelfde [resultaatlevenscyclus](./agent-results-and-resume.md) als CLI-spawns: `oma agent begin`, `oma agent verify` en `oma agent finish`. Gebruik bij `model_preset: free` het commando `oma agent spawn`, zodat het kindproces de gatewayconfiguratie ontvangt.
 
-Qwen Code gebruikt dezelfde `code-intelligence-primer` als de andere vendors. Net als Claude Code registreert het de gedeelde primer op `SessionStart` en `UserPromptSubmit`: de richtlijnen worden eenmaal per sessie geïnjecteerd en opnieuw na compactie. De primer volgt de geconfigureerde provider (Serena of Gortex), bevat richtlijnen voor uitgestelde tools en staat een native fallback toe wanneer de provider niet beschikbaar is of een timeout geeft. Qwen voegt geen aparte blokkering van codezoekopdrachten of tracking van providerresultaten toe.
+Qwen Code gebruikt dezelfde `code-intelligence-primer` als de andere vendors. Net als Claude Code registreert het de gedeelde primer op `SessionStart` en `UserPromptSubmit`: de richtlijnen worden eenmaal per sessie geïnjecteerd en opnieuw na compactie. De primer volgt de geconfigureerde provider (`oma-code` of Gortex), bevat richtlijnen voor uitgestelde tools en staat een native fallback toe wanneer de provider niet beschikbaar is of een timeout geeft. Qwen voegt geen aparte blokkering van codezoekopdrachten of tracking van providerresultaten toe.
 
 Voer na het bijwerken van de CLI `oma link qwen` uit om de hookinstellingen en de wrapper opnieuw te genereren en start daarna een nieuwe Qwen-sessie. Qwen Code voert projecthooks pas uit nadat je die exacte configuratie hebt goedgekeurd (`~/.qwen/hookApprovals.json`). `oma link` legt die goedkeuring vast voor de hooks die het zelf heeft geschreven, zodat noch de eerste interactieve sessie noch `qwen -p` ze achterhoudt. Het keurt nooit hooks goed die oma niet heeft geschreven en overschrijft nooit een afwijzing die je in Qwen hebt gemaakt. Tests van de hookuitvoer verifiëren het integratiecontract; ze garanderen niet welke tool een model kiest.
 
@@ -208,7 +207,7 @@ De doctor-opdracht controleert onder meer:
 |:------|:----------------|
 | **CLI-installaties** | agy, claude, codex en qwen (versie en beschikbaarheid) |
 | **Authenticatie** | API-key- of OAuth-status voor elke CLI |
-| **MCP-configuratie** | Serena MCP-serverconfiguratie voor elke CLI-omgeving |
+| **MCP-configuratie** | Configuratie van de MCP-server `oma-code` voor elke CLI-omgeving |
 | **Skillstatus** | Welke skills zijn geïnstalleerd en of ze actueel zijn |
 
 Handmatige verificatieopdrachten:
@@ -286,9 +285,6 @@ your-project/
     prompts/                        # generated *.prompt.md -> .agents/workflows/*
   .zcode/                           # ZCode — workflow commands only (optional)
     commands/                       # -> .agents/workflows/*
-  .serena/                          # Serena MCP storage (separate from OMA state)
-    memories/                       # Serena's own onboarding memories
-    metrics.json                    # Productivity metrics
 ```
 
 ### Waarom symlinks?
@@ -307,12 +303,7 @@ Wanneer `oma update` `.agents/` vernieuwt, neemt elke IDE die ernaar verwijst de
 ### Na de installatie
 
 1. **Controleer wat is gewijzigd.** Voer `git status` uit om de SSOT, de vendorintegratiebestanden en eventuele documentmigratie te inspecteren. Bekijk voor genegeerde runtime-artefacten ook de migratiesamenvatting.
-2. **Controleer `.gitignore`.** In een Git-repository voegen install, update en link automatisch runtime-entry’s toe aan de root-`.gitignore` (`.antigravitycli/`, `.agents/results/`, `.agents/state/`, `.agents/backup/` en `docs/plans/`). Controleer of ze zijn toegevoegd. De meeste teams committen `.agents/` en `.claude/` om de setup te delen. Alleen voor `.serena/` moet je zelf kiezen: Serena beheert zijn eigen cache via een interne `.serena/.gitignore`. Je kunt dus `.serena/project.yml` committen als gedeelde projectconfiguratie, of de hele map negeren:
-
-```gitignore
-# optional — ignore Serena entirely (runtime memory)
-.serena/
-```
+2. **Controleer `.gitignore`.** In een Git-repository voegen install, update en link automatisch runtime-entry’s toe aan de root-`.gitignore` (`.antigravitycli/`, `.agents/results/`, `.agents/state/`, `.agents/backup/` en `docs/plans/`). Controleer of ze zijn toegevoegd. De meeste teams committen `.agents/` en `.claude/` om de setup te delen.
 
 ### Rollback
 
@@ -332,16 +323,13 @@ rm -rf .agents/
 # Remove IDE symlinks
 rm -rf .claude/skills/ .claude/agents/
 rm -rf .github/skills/  # if created
-
-# Remove runtime files
-rm -rf .serena/
 ```
 
 Of zet de wijzigingen eenvoudig terug met Git:
 
 ```bash
 git checkout -- .agents/ .claude/
-git clean -fd .agents/ .claude/ .serena/
+git clean -fd .agents/ .claude/
 ```
 
 ---

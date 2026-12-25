@@ -40,7 +40,7 @@ Changing the preset replaces OMA's previous selection and removes obsolete owned
 files; unrelated skills and user-authored additions remain.
 It tracks ownership, refuses collisions and local edits, and preserves unrelated
 Bot skills. This target is noninteractive and does not configure runtime vendors,
-Serena, MCP servers, or hooks. Tools required by individual skills still need to
+MCP servers or hooks. Tools required by individual skills still need to
 be available on the Bot computer; installing instructions does not grant access
 to apps, credentials, or other model providers.
 

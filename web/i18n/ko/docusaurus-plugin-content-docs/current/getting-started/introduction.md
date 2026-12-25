@@ -83,7 +83,7 @@ OMA는 도메인을 스킬에 할당하고 작업을 에이전트에 라우팅�
 | 에이전트 | 역할 | 핵심 기능 |
 |-------|------|-----------------|
 | **oma-qa** | 품질 보증 | 보안 감사 (OWASP Top 10), 성능 분석, 접근성 (WCAG 2.2 AA), 코드 품질 리뷰. 심각도: CRITICAL/HIGH/MEDIUM/LOW(파일:라인 및 수정 코드 포함). ISO/IEC 25010 품질 특성 및 ISO/IEC 29119 테스트 정렬 지원. 스캐너 기반 스캔과 침투 테스트는 `oma-security`가 담당합니다. 리소스: `execution-protocol.md`, `iso-quality.md`, `checklist.md`, `error-playbook.md`. |
-| **oma-debug** | 버그 진단 및 수정 | 재현 우선 방법론. 근본 원인 분석, 최소 수정, 필수 회귀 테스트, 유사 패턴 스캔. 심볼 추적에 코드 인텔리전스 MCP 도구(Gortex 또는 Serena) 사용. 리소스: `execution-protocol.md`, `bug-report-template.md`, `error-playbook.md`. |
+| **oma-debug** | 버그 진단 및 수정 | 재현 우선 방법론. 근본 원인 분석, 최소 수정, 필수 회귀 테스트, 유사 패턴 스캔. 심볼 추적에 코드 인텔리전스 MCP 도구(`oma-code` 또는 Gortex) 사용. 리소스: `execution-protocol.md`, `bug-report-template.md`, `error-playbook.md`. |
 | **oma-refactor** | 동작을 보존하는 리팩터링 | 특성화 테스트 안전망으로 게이팅하는 안전한 점진적 구조 개선. 핫스팟 타기팅(복잡도 × 변경 빈도), 코드 스멜과 SATD 선별, 실패 시 미카도 방식 되돌리기, 상태 변경에는 expand-contract, 리팩터링만 하는 작은 단계(동작 변경을 섞지 않음). 엔진 우선 변환(IDE rename, jscodeshift/ast-grep)과 설치된 `lizard` / `radon` 기반 지표를 씁니다. 성공 기준은 가독성이며 지표는 대리 지표일 뿐입니다. |
 
 ### 현지화, 조율 및 Git
@@ -194,7 +194,7 @@ oh-my-agent은 선택한 AI IDE와 CLI의 네이티브 스킬·프롬프트 로�
 | **Codex CLI** | 스킬 자동 로딩 | 모델 중재 병렬 요청 |
 | **Cursor** | `.cursor/` 통합을 통한 스킬 | `Task` (`/agent-name`) + `oma agent spawn` |
 | **OpenCode** | 스킬 + 인프로세스 플러그인 브릿지 + 생성된 서브에이전트 (`.opencode/agents/`) | `oma agent spawn --vendor opencode` |
-| **Kimi Code CLI** | `~/.kimi-code/`의 훅과 스킬(동의를 받아 HOME에 기록하며, SSOT `.agents/skills/`도 네이티브로 읽습니다), 프로젝트 범위 Serena MCP | `oma agent spawn --vendor kimi` |
+| **Kimi Code CLI** | `~/.kimi-code/`의 훅과 스킬(동의를 받아 HOME에 기록하며, SSOT `.agents/skills/`도 네이티브로 읽습니다), 프로젝트 범위 `oma-code` MCP | `oma agent spawn --vendor kimi` |
 
 에이전트 스폰은 선택한 벤더와 활성 설정에 맞춰 조정됩니다. 같은 벤더 런타임은 네이티브 서브에이전트를 사용할 수 있고, 벤더가 다르면 `oma agent spawn`으로 폴백합니다. 디스패치 규칙은 [병렬 실행](../core-concepts/parallel-execution.md)을 참고하세요.
 

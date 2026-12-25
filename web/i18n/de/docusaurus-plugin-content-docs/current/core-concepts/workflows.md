@@ -232,7 +232,7 @@ flowchart TD
 
 **Trigger-Keywords:** Keine. Starten Sie ihn mit `/architecture`. Der Keyword-Hook öffnet diesen Workflow nicht aus einem Satz heraus.
 
-**Schritte:** Entscheidung rahmen (neue Architektur / Review / Tradeoff-Analyse / Investitionspriorisierung / ADR-Erstellung) -> Methodologie per diagnostischem Routing auswählen -> Aktuelle Architektur mittels Serena REPL (`s.lsp.get_symbols_overview`, `s.lsp.find_symbol`, `s.lsp.find_referencing_symbols`) analysieren -> Stakeholder-Input synthetisieren (nur wenn die Entscheidung übergreifend genug ist, um den Aufwand zu rechtfertigen) -> Empfehlung mit expliziten Annahmen, Tradeoffs, Risiken, Validierungsschritten erstellen -> An `/plan` übergeben, wenn eine Implementierung erforderlich ist.
+**Schritte:** Entscheidung rahmen (neue Architektur / Review / Tradeoff-Analyse / Investitionspriorisierung / ADR-Erstellung) -> Methodologie per diagnostischem Routing auswählen -> Aktuelle Architektur mittels `oma-code` (`code_symbols`, `code_definition`, `code_references`) analysieren -> Stakeholder-Input synthetisieren (nur wenn die Entscheidung übergreifend genug ist, um den Aufwand zu rechtfertigen) -> Empfehlung mit expliziten Annahmen, Tradeoffs, Risiken, Validierungsschritten erstellen -> An `/plan` übergeben, wenn eine Implementierung erforderlich ist.
 
 **Regeln:** Schreiben Sie in diesem Workflow KEINE Implementierungscode oder Task-Pläne. Nach der Architekturentscheidung an `/plan` übergeben. MCP-Tools durchgängig verwenden; nicht durch rohe Dateilesungen oder grep ersetzen.
 
@@ -309,7 +309,7 @@ Cloudflares Skill `security-audit` ist eine Opt-in-Engine in genau einem geprüf
 
 **Trigger-Keywords:** Keine. Starten Sie ihn mit `/debug`. Der Keyword-Hook öffnet diesen Workflow nicht aus einem Satz heraus.
 
-**Schritte:** Fehlerinformationen sammeln -> Reproduzieren (Serena REPL `s.fs.search_for_pattern`, `s.lsp.find_symbol`) -> Grundursache diagnostizieren (Serena REPL `s.lsp.find_referencing_symbols` zur Rückverfolgung des Ausführungspfads) -> Minimale Korrektur vorschlagen (Rückfrage nur, wenn eine Entscheidung fehlt) -> Fehlschlagenden Regressionstest schreiben + Korrektur anwenden -> Nach ähnlichen Mustern scannen (kann debug-investigator-Subagenten starten, wenn Umfang > 10 Dateien) -> Fehlerbericht in `.agents/results/bugs/` speichern.
+**Schritte:** Fehlerinformationen sammeln -> Reproduzieren (`code_search`, `code_symbols`) -> Grundursache diagnostizieren (`code_references` zur Rückverfolgung des Ausführungspfads) -> Minimale Korrektur vorschlagen (Rückfrage nur, wenn eine Entscheidung fehlt) -> Fehlschlagenden Regressionstest schreiben + Korrektur anwenden -> Nach ähnlichen Mustern scannen (kann debug-investigator-Subagenten starten, wenn Umfang > 10 Dateien) -> Fehlerbericht in `.agents/results/bugs/` speichern.
 
 **Kriterien für Subagenten-Start:** Fehler umfasst mehrere Domänen, Scan-Umfang > 10 Dateien oder tiefe Abhängigkeitsverfolgung erforderlich.
 

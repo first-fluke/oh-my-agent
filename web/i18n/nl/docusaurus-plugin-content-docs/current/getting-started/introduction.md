@@ -83,7 +83,7 @@ De ingecheckte definitiebestanden dekken de runtime-rollen, één bestand per ro
 | Agent | Rol | Belangrijkste mogelijkheden |
 |-------|------|-----------------|
 | **oma-qa** | Quality assurance | Security-audit (OWASP Top 10), prestatieanalyse, toegankelijkheid (WCAG 2.2 AA) en codekwaliteitsreview. Ernst: CRITICAL/HIGH/MEDIUM/LOW met bestand:regel en remediatiecode. Ondersteunt ISO/IEC 25010-kwaliteitskenmerken en ISO/IEC 29119-testuitlijning. Scannergestuurde scans en penetratietests behoren toe aan `oma-security`. Resources: `execution-protocol.md`, `iso-quality.md`, `checklist.md` en `error-playbook.md`. |
-| **oma-debug** | Bugdiagnose en -oplossing | Reproduce-first-methodologie. Oorzaakanalyse, minimale fixes, verplichte regressietests en zoeken naar vergelijkbare patronen. Gebruikt code-intelligence-MCP-tools (Gortex of Serena) voor het traceren van symbolen. Resources: `execution-protocol.md`, `bug-report-template.md` en `error-playbook.md`. |
+| **oma-debug** | Bugdiagnose en -oplossing | Reproduce-first-methodologie. Oorzaakanalyse, minimale fixes, verplichte regressietests en zoeken naar vergelijkbare patronen. Gebruikt code-intelligence-MCP-tools (`oma-code` of Gortex) voor het traceren van symbolen. Resources: `execution-protocol.md`, `bug-report-template.md` en `error-playbook.md`. |
 | **oma-refactor** | Gedragsbehoudende refactoring | Veilige, stapsgewijze herstructurering met karakteriseringstests als vangnet. Hotspots selecteren (complexiteit × churn), code smells/SATD selecteren, terugvallen via de Mikado-methode bij fouten, expand-contract voor stateful wijzigingen en kleine refactor-only stappen (geen gedragswijzigingen combineren). Engine-first-transformaties (IDE rename, jscodeshift/ast-grep), metrics via een geïnstalleerde `lizard` / `radon`. Leesbaarheid is het succescriterium; metrics zijn proxy's. |
 
 ### Lokalisatie, coördinatie en git
@@ -194,7 +194,7 @@ oh-my-agent werkt met de geselecteerde AI-aangedreven IDE's en CLI's via hun nat
 | **Codex CLI** | Skills automatisch geladen | Door het model gemedieerde parallelle verzoeken |
 | **Cursor** | Skills via `.cursor/`-integratie | `Task` (`/agent-name`) + `oma agent spawn` |
 | **OpenCode** | Skills + in-process plugin bridge + gegenereerde subagenten (`.opencode/agents/`) | `oma agent spawn --vendor opencode` |
-| **Kimi Code CLI** | Hooks + skills in `~/.kimi-code/` (toestemming vereist voor schrijven naar HOME; leest SSOT `.agents/skills/` ook native); projectgebonden Serena MCP | `oma agent spawn --vendor kimi` |
+| **Kimi Code CLI** | Hooks + skills in `~/.kimi-code/` (toestemming vereist voor schrijven naar HOME; leest SSOT `.agents/skills/` ook native); projectgebonden `oma-code`-MCP | `oma agent spawn --vendor kimi` |
 
 Agent-spawning past zich aan elke geselecteerde vendor aan via vendordetectie en de actieve configuratie. Runtimes van dezelfde vendor kunnen native subagenten gebruiken; cross-vendor werk valt terug op `oma agent spawn`. Zie [Parallelle uitvoering](../core-concepts/parallel-execution.md) voor de dispatchregels.
 

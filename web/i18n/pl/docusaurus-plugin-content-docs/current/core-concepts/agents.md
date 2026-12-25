@@ -464,7 +464,7 @@ Przewodniki obejmują cztery warstwy (L3, L4, mesh, L7), cztery granice (multi-t
 - Każde ustalenie dotyczące defektu musi dać się odtworzyć; hipotezy i niedostępne kontrole zapisuje się jako luki w weryfikacji, a dopóki wymagane kontrole pozostają niezweryfikowane, nie wydaje się PASS
 - Ustalenia bezpieczeństwa są tu ustaleniami z przeglądu kodu; kandydaci ze skanerów, dowód exploita i statusy `confirmed` / `needs_validation` należą do oma-security
 - Dostarczaj kod remediacji, a nie tylko opisy
-- Dla testów Vitest, pytest i Dart (`package:test`, `flutter_test`) uruchamiaj audyt test smelli (`resources/test-smell-audit.md`) przez REPL Sereny, gdy jest dostępny. Zgłasza on general fixture, eager test, lazy test, dependent test, verbose test, overcommented test, complex snapshot wraz z plikiem, symbolem i dowodem, a dla Darta także test smelle, których nie zgłasza żaden lint Darta (brak asercji, asercje warunkowe i zbędne, obsługa wyjątków przez try/catch, stałe czasy oczekiwania, skipy bez powodu, zduplikowane nazwy, puste testy, `debugPrint`); ustalenia poprawia się w testach, nie wycisza
+- Dla testów Vitest, pytest i Dart (`package:test`, `flutter_test`) uruchamiaj audyt test smelli (`resources/test-smell-audit.md`), gdy dostawcą code intelligence jest `oma-code`. Zgłasza on general fixture, eager test, lazy test, dependent test, verbose test, overcommented test, complex snapshot wraz z plikiem, symbolem i dowodem, a dla Darta także test smelle, których nie zgłasza żaden lint Darta (brak asercji, asercje warunkowe i zbędne, obsługa wyjątków przez try/catch, stałe czasy oczekiwania, skipy bez powodu, zduplikowane nazwy, puste testy, `debugPrint`); ustalenia poprawia się w testach, nie wycisza
 
 ---
 
@@ -484,10 +484,10 @@ Przewodniki obejmują cztery warstwy (L3, L4, mesh, L7), cztery granice (multi-t
 - Wyszukaj podobne wzorce w innych miejscach
 - Napisz raport o błędzie w `.agents/results/bugs/`, gdy prosi o to użytkownik lub aktywny workflow albo gdy błąd jest CRITICAL/HIGH (szablon: `resources/bug-report-template.md`)
 
-**Narzędzia code intelligence (Gortex lub Serena):**
-- `s.lsp.find_symbol` lub nawigacja po symbolach Gortex: znajdź funkcję
-- `s.lsp.find_referencing_symbols` lub analiza wpływu Gortex: znajdź wszystkie użycia
-- `s.fs.search_for_pattern` lub wyszukiwanie Gortex: znajdź podobne problemy
+**Narzędzia code intelligence (`oma-code` lub Gortex):**
+- `code_symbols` lub nawigacja po symbolach Gortex: znajdź funkcję
+- `code_references` lub analiza wpływu Gortex: znajdź wszystkie użycia
+- `code_search` lub wyszukiwanie Gortex: znajdź podobne problemy
 
 ---
 

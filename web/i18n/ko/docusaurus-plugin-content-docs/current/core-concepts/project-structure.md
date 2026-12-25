@@ -5,7 +5,7 @@ description: oh-my-agent 설치의 독자를 위한 구조 지도입니다. .age
 
 # 프로젝트 구조
 
-oh-my-agent을 설치하면 프로젝트에 두 가지 핵심 디렉토리 트리가 추가됩니다: `.agents/`(`.agents/state/memories/` 조율 저장소를 포함하는 단일 진실 원천)와 런타임 통합 계층(예: `.claude/`, `.cursor/`, `.codex/`)입니다. Serena를 코드 인텔리전스 프로바이더로 선택하면 Serena 온보딩 메모리를 위한 선택적 `.serena/` 디렉토리가 생길 수도 있습니다.
+oh-my-agent을 설치하면 프로젝트에 두 가지 핵심 디렉토리 트리가 추가됩니다: `.agents/`(`.agents/state/memories/` 조율 저장소를 포함하는 단일 진실 원천)와 런타임 통합 계층(예: `.claude/`, `.cursor/`, `.codex/`)입니다.
 
 ---
 
@@ -221,11 +221,7 @@ your-project/
 │       ├── frontend-engineer.md
 │       └── ...
 │
-└── .serena/                           ← Optional: Serena project configuration and cache
-    └── memories/                       ← Serena's own onboarding knowledge (code_style.md,
-        │                                 project_purpose.md, ...); legacy coordination
-        │                                 fallback for older projects
-        └── ...
+└── .serena/                           ← Older projects only: the former coordination store, still read
 ```
 
 ---
@@ -302,7 +298,7 @@ Agent 도구(Claude Code) 또는 CLI를 통해 에이전트를 스폰할 때 사
 ### mcp.json
 
 다음을 포함하는 MCP 서버 설정:
-- 서버 정의 (Serena 등)
+- 서버 정의 (`oma-code` 등)
 - 메모리 설정: `memoryConfig.provider`, `memoryConfig.basePath`, `memoryConfig.tools` (읽기/쓰기/편집 도구 이름)
 
 ---
@@ -359,7 +355,7 @@ Claude Code용 훅과 권한을 등록합니다. 이제 각 이벤트 훅 항목
 
 **`scm-guard.ts`**: `PreToolUse`(Bash/셸 도구)에서 동작하는 순수 핸들러(`run()`)로, 시크릿일 가능성이 있는 파일의 `git add`를 거부합니다. `.agents/skills/oma-scm/config/commit-config.yaml`의 `forbidden_patterns`에서 `allowed_exceptions`를 뺀 목록을 강제합니다(설정이 없으면 내장 기본값을 씁니다). claude, codex, cursor, grok, kimi, kiro, qwen에서는 체인상 `test-filter`보다 먼저 실행되고, opencode 브릿지에서는 `tool.execute.before`가 예외를 던져 차단하며, pi 브릿지에서는 `tool_call`이 `{ block: true, reason }`을 반환합니다. 사용자가 명시적으로 승인한 뒤 명령 앞에 `OMA_SCM_ALLOW_SECRETS=1`을 붙이면 가드를 우회합니다. 광범위 스테이징(`git add -A` / `git add .`)은 의도적으로 막지 않는데, 이 규칙은 훅이 관찰할 수 없는 사용자 동의에 달려 있기 때문입니다.
 
-**`code-intelligence-guard.ts`**: `PreToolUse`에서 동작하는 순수 핸들러(`run()`)로, "Code Search" 규칙을 기계적으로 강제합니다. `providers.code_intelligence`가 `serena`(또는 `gortex`)로 해석되고 `providers.code_intelligence_guard`가 `off`가 아닌 동안에는 네이티브 검색 도구(Claude Code의 `Grep`, `Glob`)와, 맨 앞에 오는 바이너리가 재귀 코드 검색인 셸 명령(`rg`, `ag`, `ack`, `fd`, `grep -r`, `find -name`/`-path`, `git grep`)을 거부하며, 거부 사유는 대신 써야 할 프로바이더 도구(Serena의 경우 `serena_repl`)의 이름을 알려 줍니다. 재귀가 아닌 `grep`(파이프 필터, 단일 파일), 파이프를 거르는 `rg`, 지정한 파일만 찾는 검색, 이름 조건이 없는 `find`, 읽기는 어떤 경우에도 건드리지 않습니다. claude, codex, cursor, grok, kimi, kiro, qwen에서는 `scm-guard` 바로 뒤에 등록되며, 설치 프로그램이 체인의 matcher를 하나로 합치므로 Claude의 `PreToolUse` 항목은 `Bash|Grep|Glob|Edit|Write|NotebookEdit|MultiEdit`이 됩니다.
+**`code-intelligence-guard.ts`**: `PreToolUse`에서 동작하는 순수 핸들러(`run()`)로, "Code Search" 규칙을 기계적으로 강제합니다. `providers.code_intelligence`가 `oma-code`(또는 `gortex`)로 해석되고 `providers.code_intelligence_guard`가 `off`가 아닌 동안에는 네이티브 검색 도구(Claude Code의 `Grep`, `Glob`)와, 맨 앞에 오는 바이너리가 재귀 코드 검색인 셸 명령(`rg`, `ag`, `ack`, `fd`, `grep -r`, `find -name`/`-path`, `git grep`)을 거부하며, 거부 사유는 대신 써야 할 프로바이더 도구(`oma-code`의 경우 `code_search`, `code_files`, `code_symbols`)의 이름을 알려 줍니다. 재귀가 아닌 `grep`(파이프 필터, 단일 파일), 파이프를 거르는 `rg`, 지정한 파일만 찾는 검색, 이름 조건이 없는 `find`, 읽기는 어떤 경우에도 건드리지 않습니다. claude, codex, cursor, grok, kimi, kiro, qwen에서는 `scm-guard` 바로 뒤에 등록되며, 설치 프로그램이 체인의 matcher를 하나로 합치므로 Claude의 `PreToolUse` 항목은 `Bash|Grep|Glob|Edit|Write|NotebookEdit|MultiEdit`이 됩니다.
 
 **`role-guard.ts`**: `PreToolUse`에서 동작하는 순수 핸들러(`run()`)로, 이벤트에 역할 이름을 함께 보내는 호스트(Claude Code와 Codex)에서 하위 에이전트가 자기 역할의 한도를 지키게 합니다. `qa-reviewer`, `design-reviewer`, `judge`, `research-explorer`가 프로젝트를 고치는 것과, 설치된 역할이 `.agents/`를 고치는 것을 거부합니다. `.agents/results/`, `.agents/state/`, `.agents/mcp.json`이 정한 메모 폴더, 프로젝트 밖의 파일은 그대로 쓸 수 있습니다. `.agents/`가 설치된 것이 아니라 소스인 곳(`_version.json`에 `mode`가 없음)에서는 `.agents/`도 고칠 수 있습니다. 편집 도구와 `apply_patch`의 경로만 읽으므로, 셸 명령이 쓰는 파일은 잡지 못합니다. `role_guard.enabled: false`로 끕니다.
 
@@ -428,8 +424,6 @@ echo '{"cwd":"/path/to/project"}' \
 
 메모리 파일 경로와 도구 이름은 `.agents/mcp.json`의 `memoryConfig`를 통해 설정할 수 있습니다.
 
-Serena 자체의 온보딩 메모리(`code_style.md`, `project_purpose.md` 및 유사 지식 파일)는 `.serena/memories/`에 남으며 이 조율 산출물과 별개입니다.
-
 ---
 
 ## oh-my-agent 소스 리포지토리 구조
@@ -453,7 +447,7 @@ oh-my-agent/
 │   └── i18n/             ← Translated documentation pages
 ├── action/               ← GitHub Action for automated skill updates
 ├── benchmarks/           ← Benchmark harness and results
-├── integrations/         ← dsh, orca, and serena integrations
+├── integrations/         ← dsh, grok-bot, and orca integrations
 ├── docs/                 ← Translated READMEs and specifications
 ├── plugin.json / skills/ / mcp.json / com.firstfluke.oma/
 │                         ← Agent Plugins package generated from .agents/ by `oma emit` (do not edit)

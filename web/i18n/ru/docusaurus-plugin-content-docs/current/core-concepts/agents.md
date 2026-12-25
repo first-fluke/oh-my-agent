@@ -464,7 +464,7 @@ flowchart TD
 - Каждое замечание о дефекте должно быть воспроизводимым; гипотезы и недоступные проверки записываются как пробелы в верификации, и PASS не выдаётся, пока обязательные проверки остаются непроверенными
 - Замечания по безопасности здесь — это замечания ревью кода; кандидаты от сканеров, доказательство эксплуатации и статусы `confirmed` / `needs_validation` относятся к oma-security
 - Предоставлять код исправления, а не только описания
-- Для тестов Vitest, pytest и Dart (`package:test`, `flutter_test`) запускать аудит тестовых запахов (`resources/test-smell-audit.md`) через Serena REPL, когда он доступен. Он сообщает о general fixture, eager test, lazy test, dependent test, verbose test, overcommented test, complex snapshot с файлом, символом и подтверждением, а для Dart ещё и о тестовых запахах, которые не находит ни один линт Dart (отсутствующие, условные и избыточные проверки, обработка исключений через try/catch, фиксированные ожидания, skip без причины, повторяющиеся имена, пустые тесты, `debugPrint`); замечания исправляются в тестах, а не подавляются
+- Для тестов Vitest, pytest и Dart (`package:test`, `flutter_test`) запускать аудит тестовых запахов (`resources/test-smell-audit.md`), если провайдером code intelligence служит `oma-code`. Он сообщает о general fixture, eager test, lazy test, dependent test, verbose test, overcommented test, complex snapshot с файлом, символом и подтверждением, а для Dart ещё и о тестовых запахах, которые не находит ни один линт Dart (отсутствующие, условные и избыточные проверки, обработка исключений через try/catch, фиксированные ожидания, skip без причины, повторяющиеся имена, пустые тесты, `debugPrint`); замечания исправляются в тестах, а не подавляются
 
 ---
 
@@ -484,10 +484,10 @@ flowchart TD
 - Искать похожие паттерны в других местах
 - Писать отчёт о баге в `.agents/results/bugs/`, если об этом просит пользователь или активный рабочий процесс либо баг уровня CRITICAL/HIGH (шаблон: `resources/bug-report-template.md`)
 
-**Используемые инструменты code intelligence (Gortex или Serena):**
-- `s.lsp.find_symbol` или навигация по символам Gortex: найти функцию
-- `s.lsp.find_referencing_symbols` или анализ влияния Gortex: найти все использования
-- `s.fs.search_for_pattern` или поиск Gortex: найти похожие проблемы
+**Используемые инструменты code intelligence (`oma-code` или Gortex):**
+- `code_symbols` или навигация по символам Gortex: найти функцию
+- `code_references` или анализ влияния Gortex: найти все использования
+- `code_search` или поиск Gortex: найти похожие проблемы
 
 ---
 

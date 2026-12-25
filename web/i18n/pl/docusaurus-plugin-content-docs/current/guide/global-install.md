@@ -128,7 +128,7 @@ oma uninstall --global --dry-run
 oma uninstall --global
 ```
 
-Polecenie odinstalowania rozdziela pliki należące do oma od plików użytkownika. Usuwa wyłącznie umiejętności zapisane jako zarządzane przez OMA w `managed-skills.json` w `.agents/state/`; znacznik `<!-- oma:generated -->` identyfikuje wygenerowane pliki promptów Copilota. Treści użytkownika (`oma-config.yaml`, `mcp.json` i umiejętności niezapisane jako zarządzane) nigdy nie są usuwane. Najpierw uruchom `--dry-run`, aby zobaczyć dokładną listę.
+Polecenie odinstalowania rozdziela pliki należące do oma od plików użytkownika. Usuwa wyłącznie umiejętności zapisane jako zarządzane przez OMA w `managed-skills.json` w `.agents/state/`; znacznik `<!-- oma:generated -->` identyfikuje wygenerowane pliki promptów Copilota. Wyjmuje też ze wszystkich folderów dostawców hooki, wygenerowanych agentów i wpisy MCP należące do OMA oraz usuwa usługę AgentMemory, `oma-code` i timery, które starsze wersje utworzyły dla Sereny. Treści użytkownika (`oma-config.yaml`, `mcp.json` i umiejętności niezapisane jako zarządzane) nigdy nie są usuwane. Najpierw uruchom `--dry-run`, aby zobaczyć dokładną listę.
 
 Aby odinstalować instalację projektową, pomiń `--global`:
 
@@ -157,7 +157,7 @@ Dane globalne domyślnie znajdują się w `~/.oma`. Gdy ustawiono `OMA_HOME`, za
 | Globalne definicje, konfiguracja, metadane instalacji | `~/.oma/.agents/` |
 | Manifest harmonogramu, przechwycone środowisko, logi uruchomień | `~/.oma/schedule/` |
 | Globalne kopie zapasowe | `~/.oma/backup/` |
-| Rejestr, blokady i logi Sereny | `~/.oma/state/serena/` |
+| `oma-code` i kompilatory, które on uruchamia | `~/.oma/tools/oma-code/` |
 | Indeks nazw kluczy sejfu | `~/.oma/state/vault-index.json` |
 | Profile, sesje L1, runtime projektu | `~/.oma/u/<profile>/` (`<OMA_STATE_HOME>/u/<profile>/`, gdy ustawiono `OMA_STATE_HOME`) |
 

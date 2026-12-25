@@ -118,14 +118,12 @@ There's a bug. Clicking the save button shows "Cannot read property 'map' of und
 
 **Wat gebeurt er:**
 
-Roep in Serena `initial_instructions` aan voor een sessie-ID en geef die door aan `serena_repl`.
-
 1. `oma-debug` activeert automatisch (keywords: "bug", "error", "Cannot read property").
 2. **Stap 1, verzamelen:** De foutmelding en context worden vastgelegd.
 <!-- oma-docs:ignore-start -->
-3. **Stap 2, reproduceren:** In Serena REPL `s.fs.search_for_pattern` vindt de `.map()`-call in `src/features/tasks/components/task-list.tsx`.
+3. **Stap 2, reproduceren:** `code_search` vindt de `.map()`-call in `src/features/tasks/components/task-list.tsx`.
 <!-- oma-docs:ignore-end -->
-4. **Stap 3, diagnosticeren:** `s.lsp.find_referencing_symbols` volgt de datastroom:
+4. **Stap 3, diagnosticeren:** `code_references` volgt de datastroom:
    - `useQuery`-hook haalt taken uit de API
    - Component rendert voordat data binnen is
    - `tasks` is `undefined` tijdens de loading state
@@ -135,7 +133,7 @@ Roep in Serena `initial_instructions` aan voor een sessie-ID en geef die door aa
    - Voeg een laadskelet toe terwijl data wordt opgehaald
    - Voeg een null-check toe: `tasks?.map()` of vroeg terugkeren bij de loading state
    - Schrijf een regressietest die verifieert dat de component correct rendert wanneer `tasks` `undefined` is
-7. **Stap 6, scan op vergelijkbare patronen:** `s.fs.search_for_pattern` zoekt andere `.map()`-calls op mogelijk undefined arrays.
+7. **Stap 6, scan op vergelijkbare patronen:** `code_search` zoekt andere `.map()`-calls op mogelijk undefined arrays.
    - Vindt 3 vergelijkbare patronen in `user-list.tsx`, `comment-list.tsx`, `notification-list.tsx`
    - Past hetzelfde fixpatroon proactief toe
 8. **Stap 7, documenteren:** Er wordt een bugrapport naar `.agents/results/bugs/` geschreven met grondoorzaak, fix en preventie.
@@ -335,7 +333,7 @@ Skills laden in twee lagen om tokens te besparen. Laag 1 (`SKILL.md`) komt in de
 ### Tokenoptimalisatie
 
 Naast progressieve onthulling optimaliseert oh-my-agent tokens via:
-- Gebruik `s.lsp.find_symbol(..., include_body=True)` om de code te lezen die voor de taak relevant is.
+- Gebruik `code_body` om de code te lezen die voor de taak relevant is.
 - **Lazy resource loading:** error playbooks alleen bij fouten laden, checklists pas bij verificatie
 - **Voortgangstracking:** agenten registreren gelezen bestanden om herlezen te voorkomen
 
@@ -404,7 +402,7 @@ Veelvoorkomende problemen staan hieronder. Zie [Probleemoplossing](./troubleshoo
 | Een persistente modus start terwijl je alleen de naam noemde | De zin leest als een aanroep, bijvoorbeeld omdat hij met `ultrawork` begint | Zeg "stop" om de modus vrij te geven. Meld false triggers ter verbetering |
 | Persistente workflow stopt niet | Statusbestand bestaat nog | Stuur "stop" of "workflow done" als apart bericht, of verwijder het statusbestand handmatig uit `.agents/state/` |
 | Agent is geblokkeerd op HIGH-clarification | Requirements zijn te ambigue | Geef de gevraagde antwoorden en voer daarna opnieuw uit |
-| MCP-tools werken niet | Serena is niet geconfigureerd of draait niet | Voer `oma doctor` uit om de MCP-configuratie te controleren |
+| MCP-tools werken niet | `oma-code` is niet geïnstalleerd, of de host heeft er geen vermelding voor | Voer `oma doctor` uit en daarna `oma code install` of `oma link` |
 | Agent overschrijdt uitvoeringsbudget | Taak is te complex voor één run | Deel de taak op, gebruik een workflow met expliciete taakgrenzen of retry met een smallere acceptatie-omschrijving |
 | Verkeerde CLI voor agent gebruikt | `model_preset` niet geconfigureerd of agentoverride ontbreekt | Voer `oma install` uit om te configureren, of stel `model_preset` in `oma-config.yaml` in. Zie [Modellen per agent](./per-agent-models.md). |
 

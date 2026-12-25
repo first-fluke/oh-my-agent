@@ -5,7 +5,7 @@ description: Reader-oriented map of an oh-my-agent installation, covering the SS
 
 # Project Structure
 
-After installing oh-my-agent, your project gains two core directory trees: `.agents/` (the single source of truth, including the `.agents/state/memories/` coordination store) and runtime integration layers (e.g. `.claude/`, `.cursor/`, `.codex/`). If Serena is the code-intelligence provider, an optional `.serena/` directory may contain Serena onboarding memories.
+After installing oh-my-agent, your project gains two core directory trees: `.agents/` (the single source of truth, including the `.agents/state/memories/` coordination store) and runtime integration layers (e.g. `.claude/`, `.cursor/`, `.codex/`).
 
 ---
 
@@ -220,11 +220,7 @@ your-project/
 │       ├── frontend-engineer.md
 │       └── ...
 │
-└── .serena/                           ← Optional: Serena project configuration and cache
-    └── memories/                       ← Serena's own onboarding knowledge (code_style.md,
-        │                                 project_purpose.md, ...); legacy coordination
-        │                                 fallback for older projects
-        └── ...
+└── .serena/                           ← Older projects only: the former coordination store, still read
 ```
 
 ---
@@ -301,7 +297,7 @@ Agent result files. Created by completed agents with status (completed/failed), 
 ### mcp.json
 
 MCP server configuration including:
-- Server definitions (Serena, etc.)
+- Server definitions (`oma-code`, etc.)
 - Memory configuration: `memoryConfig.provider`, `memoryConfig.basePath`, `memoryConfig.tools` (read/write/edit tool names)
 
 ---
@@ -357,7 +353,7 @@ The handler sources are the SSOT at `.agents/hooks/core/` and run in-process via
 
 **`scm-guard.ts`**: Pure handler (`run()`) on `PreToolUse` (Bash/shell tools) that denies `git add`, `git stage`, and `git commit -a` when they would stage a likely-secret file. Enforces `scm.forbidden_patterns` minus `scm.allowed_exceptions` from `.agents/oma-config.yaml` (embedded defaults when they are absent); `*.env.schema` (Varlock) is always allowed. Runs before `test-filter` in the chain for claude, codex, cursor, grok, kimi, kiro, and qwen, and in the opencode bridge (`tool.execute.before` throws to block) and pi bridge (`tool_call` returns `{ block: true, reason }`); a command prefixed with `OMA_SCM_ALLOW_SECRETS=1` bypasses the guard after explicit user approval. Broad staging (`git add -A`, `git add .`, `git add <folder>`) is not blocked for being broad — that rule depends on user consent the hook cannot observe. The guard asks git which new or changed files it would stage and blocks only when one of them matches. A search, an `echo` or a commit message that only quotes such a command is left alone. The same handler denies `git commit` while a subagent of the session is still running, because a pre-commit hook that stashes unstaged changes can discard the edits the subagent is writing. Open subagents come from the host's `SubagentStart` / `SubagentStop` hooks (Claude Code, Codex, Copilot), recorded one file each under `.agents/state/open-subagents/`; a start without a stop expires after two hours, and two kinds of agents are ignored: the built-in read-only `Explore` and `Plan`, and on Claude Code a subagent of the session whose definition takes `Write`, `Edit`, `NotebookEdit` and `Agent` away (the reviewers). A commit prefixed with `OMA_SCM_ALLOW_BUSY=1` bypasses the check after the user confirms the agents are not editing the tree.
 
-**`code-intelligence-guard.ts`**: Pure handler (`run()`) on `PreToolUse` that enforces the "Code Search" rule mechanically. While `providers.code_intelligence` resolves to `serena` (or `gortex`) and `providers.code_intelligence_guard` is not `off`, it denies the native search tools (`Grep`, `Glob` on Claude Code) and shell commands whose leading binary is a recursive code search (`rg`, `ag`, `ack`, `fd`, `grep -r`, `find -name`/`-path`, `git grep`), and the deny reason names the provider tool to use instead (for Serena, `serena_repl`). Non-recursive `grep` (pipe filters, single files), `rg` filtering a pipe, a search of named files only, `find` without a name predicate, and reads are never touched. Registered right after `scm-guard` for claude, codex, cursor, grok, kimi, kiro, and qwen; the installer unions the chain's matchers, so Claude's `PreToolUse` entry becomes `Bash|Grep|Glob|Edit|Write|NotebookEdit|MultiEdit`.
+**`code-intelligence-guard.ts`**: Pure handler (`run()`) on `PreToolUse` that enforces the "Code Search" rule mechanically. While `providers.code_intelligence` resolves to `oma-code` (or `gortex`) and `providers.code_intelligence_guard` is not `off`, it denies the native search tools (`Grep`, `Glob` on Claude Code) and shell commands whose leading binary is a recursive code search (`rg`, `ag`, `ack`, `fd`, `grep -r`, `find -name`/`-path`, `git grep`), and the deny reason names the provider tool to use instead (for `oma-code`: `code_search`, `code_files` or `code_symbols`). Non-recursive `grep` (pipe filters, single files), `rg` filtering a pipe, a search of named files only, `find` without a name predicate, and reads are never touched. Registered right after `scm-guard` for claude, codex, cursor, grok, kimi, kiro, and qwen; the installer unions the chain's matchers, so Claude's `PreToolUse` entry becomes `Bash|Grep|Glob|Edit|Write|NotebookEdit|MultiEdit`.
 
 **`role-guard.ts`**: Pure handler (`run()`) on `PreToolUse` that keeps a subagent within the limits of its role, on the hosts that name the role in the event (Claude Code and Codex). It denies edits of the project by `qa-reviewer`, `design-reviewer`, `judge` and `research-explorer`, and edits of `.agents/` by any role that the installation defines. `.agents/results/`, `.agents/state/`, the notes folder that `.agents/mcp.json` sets, and files outside the project stay allowed. `.agents/` is open for edits where it is the source and nothing installed it (`_version.json` has no `mode`). The guard reads the paths of the edit tools and of `apply_patch`; a file that a shell command writes is not seen. `role_guard.enabled: false` turns it off.
 
@@ -426,8 +422,6 @@ Where agents write their progress during orchestration sessions. This is the can
 
 Memory file paths and tool names are configurable in `.agents/mcp.json` via `memoryConfig`.
 
-Serena's own onboarding memories (`code_style.md`, `project_purpose.md`, and similar knowledge files) remain in `.serena/memories/` and are separate from these coordination artifacts.
-
 ---
 
 ## oh-my-agent source repository structure
@@ -451,7 +445,7 @@ oh-my-agent/
 │   └── i18n/             ← Translated documentation pages
 ├── action/               ← GitHub Action for automated skill updates
 ├── benchmarks/           ← Benchmark harness and results
-├── integrations/         ← dsh, orca, and serena integrations
+├── integrations/         ← dsh, grok-bot, and orca integrations
 ├── docs/                 ← Translated READMEs and specifications
 ├── plugin.json / skills/ / mcp.json / com.firstfluke.oma/
 │                         ← Agent Plugins package generated from .agents/ by `oma emit` (do not edit)

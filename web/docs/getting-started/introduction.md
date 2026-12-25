@@ -83,7 +83,7 @@ The checked-in definition files cover the runtime roles, one file per role: `res
 | Agent | Role | Key Capabilities |
 |-------|------|-----------------|
 | **oma-qa** | Quality assurance | Security audit (OWASP Top 10), performance analysis, accessibility (WCAG 2.2 AA), code quality review. Severity: CRITICAL/HIGH/MEDIUM/LOW with file:line and remediation code. Supports ISO/IEC 25010 quality characteristics and ISO/IEC 29119 test alignment. Scanner-driven scans and penetration tests belong to `oma-security`. Resources: `execution-protocol.md`, `iso-quality.md`, `checklist.md`, `error-playbook.md`. |
-| **oma-debug** | Bug diagnosis and fixing | Reproduce-first methodology. Root cause analysis, minimal fixes, mandatory regression tests, similar pattern scanning. Uses code-intelligence MCP tools (Gortex or Serena) for symbol tracing. Resources: `execution-protocol.md`, `bug-report-template.md`, `error-playbook.md`. |
+| **oma-debug** | Bug diagnosis and fixing | Reproduce-first methodology. Root cause analysis, minimal fixes, mandatory regression tests, similar pattern scanning. Uses code-intelligence MCP tools (`oma-code` or Gortex) for symbol tracing. Resources: `execution-protocol.md`, `bug-report-template.md`, `error-playbook.md`. |
 | **oma-refactor** | Behavior-preserving refactoring | Safe incremental restructuring gated by characterization-test safety nets. Hotspot targeting (complexity × churn), code-smell/SATD selection, Mikado-method revert on failure, expand-contract for stateful change, small refactor-only steps (no behavior change mixed in). Engine-first transforms (IDE rename, jscodeshift/ast-grep), metrics via an installed `lizard` / `radon`. Readability is the success criterion; metrics are proxies. |
 
 ### Localization, coordination, and git
@@ -194,7 +194,7 @@ oh-my-agent works with the selected AI-powered IDEs and CLIs through their nativ
 | **Codex CLI** | Skills auto-loaded | Model-mediated parallel requests |
 | **Cursor** | Skills via `.cursor/` integration | `Task` (`/agent-name`) + `oma agent spawn` |
 | **OpenCode** | Skills + in-process plugin bridge + generated subagents (`.opencode/agents/`) | `oma agent spawn --vendor opencode` |
-| **Kimi Code CLI** | Hooks + skills in `~/.kimi-code/` (consent-gated HOME write; also reads SSOT `.agents/skills/` natively); project-scoped Serena MCP | `oma agent spawn --vendor kimi` |
+| **Kimi Code CLI** | Hooks + skills in `~/.kimi-code/` (consent-gated HOME write; also reads SSOT `.agents/skills/` natively); project-scoped `oma-code` MCP | `oma agent spawn --vendor kimi` |
 
 Agent spawning adapts to each selected vendor through vendor detection and the active configuration. Same-vendor runtimes may use native subagents; cross-vendor work falls back to `oma agent spawn`. See [Parallel Execution](../core-concepts/parallel-execution.md) for the dispatch rules.
 

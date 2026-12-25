@@ -464,7 +464,7 @@ Os guias cobrem quatro camadas (L3, L4, mesh, L7), quatro fronteiras (multi-tena
 - Cada achado de defeito deve ser reproduzível; hipóteses e verificações indisponíveis são registradas como lacunas de verificação, e nenhum PASS é emitido enquanto verificações obrigatórias continuarem sem verificação
 - Os achados de segurança aqui são achados de revisão de código; candidatos de scanner, prova de exploit e as disposições `confirmed` / `needs_validation` pertencem ao oma-security
 - Fornecer código de correção, não apenas descrições
-- Para testes Vitest, pytest e Dart (`package:test`, `flutter_test`), executar a auditoria de test smells (`resources/test-smell-audit.md`) pelo REPL do Serena quando estiver disponível. Ela reporta general fixture, eager test, lazy test, dependent test, verbose test, overcommented test, complex snapshot com arquivo, símbolo e evidência e, para Dart, também os test smells que nenhum lint de Dart reporta (asserções ausentes, condicionais e redundantes, tratamento de exceção com try/catch, esperas fixas, skips sem motivo, nomes duplicados, testes vazios, `debugPrint`); os achados são corrigidos nos testes, não suprimidos
+- Para testes Vitest, pytest e Dart (`package:test`, `flutter_test`), executar a auditoria de test smells (`resources/test-smell-audit.md`) quando o `oma-code` for o provider de inteligência de código. Ela reporta general fixture, eager test, lazy test, dependent test, verbose test, overcommented test, complex snapshot com arquivo, símbolo e evidência e, para Dart, também os test smells que nenhum lint de Dart reporta (asserções ausentes, condicionais e redundantes, tratamento de exceção com try/catch, esperas fixas, skips sem motivo, nomes duplicados, testes vazios, `debugPrint`); os achados são corrigidos nos testes, não suprimidos
 
 ---
 
@@ -484,10 +484,10 @@ Os guias cobrem quatro camadas (L3, L4, mesh, L7), quatro fronteiras (multi-tena
 - Buscar padrões similares em outros lugares
 - Escrever um relatório do bug em `.agents/results/bugs/` quando o usuário ou o workflow ativo pedir, ou para um bug CRITICAL/HIGH (modelo: `resources/bug-report-template.md`)
 
-**Ferramentas de inteligência de código usadas (Gortex ou Serena):**
-- `s.lsp.find_symbol` ou a navegação de símbolos do Gortex: localizar a função
-- `s.lsp.find_referencing_symbols` ou a análise de impacto do Gortex: encontrar todos os usos
-- `s.fs.search_for_pattern` ou a busca do Gortex: encontrar problemas similares
+**Ferramentas de inteligência de código usadas (`oma-code` ou Gortex):**
+- `code_symbols` ou a navegação de símbolos do Gortex: localizar a função
+- `code_references` ou a análise de impacto do Gortex: encontrar todos os usos
+- `code_search` ou a busca do Gortex: encontrar problemas similares
 
 ---
 

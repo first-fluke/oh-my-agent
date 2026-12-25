@@ -232,7 +232,7 @@ flowchart TD
 
 **Palavras-chave gatilho:** Nenhuma. Inicie-o com `/architecture`. O hook de palavras-chave não abre este workflow a partir de uma frase.
 
-**Etapas:** Enquadrar a decisão (nova arquitetura / revisão / análise de tradeoff / priorização de investimento / autoria de ADR) -> Selecionar metodologia via roteamento diagnóstico -> Analisar arquitetura atual via Serena REPL (`s.lsp.get_symbols_overview`, `s.lsp.find_symbol`, `s.lsp.find_referencing_symbols`) -> Sintetizar input de stakeholders (apenas quando a decisão for transversal o suficiente para justificar o custo) -> Produzir recomendação com premissas, tradeoffs, riscos e etapas de validação explícitos -> Entregar para `/plan` quando a implementação for necessária.
+**Etapas:** Enquadrar a decisão (nova arquitetura / revisão / análise de tradeoff / priorização de investimento / autoria de ADR) -> Selecionar metodologia via roteamento diagnóstico -> Analisar arquitetura atual via `oma-code` (`code_symbols`, `code_definition`, `code_references`) -> Sintetizar input de stakeholders (apenas quando a decisão for transversal o suficiente para justificar o custo) -> Produzir recomendação com premissas, tradeoffs, riscos e etapas de validação explícitos -> Entregar para `/plan` quando a implementação for necessária.
 
 **Regras:** NÃO escrever código de implementação ou planos de tarefas neste workflow. Entregar para `/plan` após a decisão de arquitetura. Usar ferramentas MCP durante todo o processo; não substituir por leituras de arquivos brutas ou grep.
 
@@ -309,7 +309,7 @@ A skill `security-audit` da Cloudflare é um motor opcional, usado em um único 
 
 **Palavras-chave gatilho:** Nenhuma. Inicie-o com `/debug`. O hook de palavras-chave não abre este workflow a partir de uma frase.
 
-**Etapas:** Coletar informações do erro -> Reproduzir (Serena REPL `s.fs.search_for_pattern`, `s.lsp.find_symbol`) -> Diagnosticar causa raiz (Serena REPL `s.lsp.find_referencing_symbols` para rastrear caminho de execução) -> Propor correção mínima (pergunta só quando falta uma decisão) -> Escrever um teste de regressão que falha + aplicar a correção -> Varrer padrões similares (pode spawnar subagente debug-investigator se escopo > 10 arquivos) -> Salvar o relatório de bug em `.agents/results/bugs/`.
+**Etapas:** Coletar informações do erro -> Reproduzir (`code_search`, `code_symbols`) -> Diagnosticar causa raiz (`code_references` para rastrear caminho de execução) -> Propor correção mínima (pergunta só quando falta uma decisão) -> Escrever um teste de regressão que falha + aplicar a correção -> Varrer padrões similares (pode spawnar subagente debug-investigator se escopo > 10 arquivos) -> Salvar o relatório de bug em `.agents/results/bugs/`.
 
 **Critérios de spawn de subagente:** Erro abrange múltiplos domínios, escopo de varredura > 10 arquivos ou rastreamento profundo de dependências necessário.
 

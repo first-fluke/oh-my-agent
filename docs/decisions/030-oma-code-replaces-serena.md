@@ -1,6 +1,6 @@
 # 030 · `oma-code` replaces Serena
 
-- Status: **In progress**. Serena stays the default until the switch.
+- Status: **Implemented**. `oma-code` is the default, and OMA no longer runs Serena.
 - Date: 2026-12-24
 - Checked against `main` at `4918655ed` (CLI 28.0.18)
 - Scope: every place where OMA uses, installs, configures, starts, patches, cleans up, documents or tests Serena
@@ -18,7 +18,7 @@
 | `oma serena reap`, `reaper`, `daemon gc` and `setup`, `serena.mode: stdio`, the settings `serena:` and `serena_reaper:` | Nobody needs them once no server stays. |
 | The keys `serena`, `serenaDaemons`, `serenaDaemonCleanup`, `serenaAdapter` and `serenaReap` in `oma doctor --json` | Scripts that read them. |
 
-The test-smell audit is not lost: the same file runs inside Serena, and as a script that asks `oma-code`.
+The test-smell audit is not lost: it is a script that asks `oma-code`.
 
 ## Every place, and what happens to it
 
@@ -44,7 +44,7 @@ The test-smell audit is not lost: the same file runs inside Serena, and as a scr
 
 | Place | Then |
 |---|---|
-| `cli/utils/providers.ts` (`serena` or `gortex`, default `serena`), `.agents/oma-config.yaml`, `oma install --code-intelligence`, the install prompt and presets | Replaced: `oma-code` becomes a third choice, later the default. A saved `serena` stays readable and then means `oma-code`. |
+| `cli/utils/providers.ts` (`serena` or `gortex`, default `serena`), `.agents/oma-config.yaml`, `oma install --code-intelligence`, the install prompt and presets | Replaced: `oma-code` was a third choice first and is the default now. A saved `serena` stays readable and means `oma-code`. |
 | `serena:` and `serena_reaper:` in `oma-config.yaml`, `loadSerenaConfig`, the config schema | Removed. `oma doctor` names keys that no longer do anything. |
 
 ### MCP entries, permissions and rules
@@ -69,7 +69,7 @@ The test-smell audit is not lost: the same file runs inside Serena, and as a scr
 | Place | Then |
 |---|---|
 | Installing and upgrading `serena-agent` with uv, `cli/install.sh`, `cli/install.ps1`, `scripts/plugin-bootstrap.sh`, the bootstrap skill | Replaced: `oma install` and `oma update` fetch `oma-code`, `tsc` and `ty` once, each checked against a pinned hash. uv is no longer needed for code intelligence. |
-| Serena's project file, contexts, trust and answer size (`cli/io/serena.ts`, `cli/io/serena/*`, `serena-config.ts`, `serena-runtime-settings.ts`, `project-languages.ts`) | Removed. `oma-code` needs no project file. |
+| Serena's project file, contexts, trust and answer size (`cli/io/serena.ts`, `cli/io/serena/*`, `serena-config.ts`, `serena-runtime-settings.ts`, `project-languages.ts`) | Removed. `oma-code` needs no project file. Two lists of `project-languages.ts` stay for `oma stack detect` and `oma run merge`. |
 | `oma uninstall`: timers, servers, registry | Kept as long as older installations can have them |
 | `cli/commands/doctor/serena-*.ts`, the provider section, the report | Replaced by the answer of `status` |
 
@@ -113,7 +113,7 @@ OMA's older versions kept their own records there: `.serena/memories/`, `.serena
 
 | What | At the update |
 |---|---|
-| OMA's own `serena` entries in the hosts' MCP files, and their permissions | Replaced, also in the user's files that serve every project and in the one of Antigravity's desktop app. An entry with one argument of the user's own stays. In a file that OMA does not know, the entry keeps its name and starts `oma-code` through `oma bridge`. |
+| OMA's own `serena` entries in the hosts' MCP files, and their permissions | Replaced, also in the project's `.agents/mcp.json`, in the user's files that serve every project and in the one of Antigravity's desktop app. An entry with one argument of the user's own stays. In a file that OMA does not know, the entry keeps its name and starts `oma-code` through `oma bridge`. |
 | Running servers, registry, locks, logs and stored handshakes in `$OMA_HOME/state/serena/` | Servers without a session ended, then removed |
 | `oma_*.py` and OMA's block in the package `serena-agent` | Removed |
 | Timers `dev.oma.serena-daemon-gc` and `dev.oma.serena-reaper`, with their systemd and Windows forms | Removed |
@@ -125,14 +125,15 @@ OMA's older versions kept their own records there: `.serena/memories/`, `.serena
 
 A session from before the update can still use one of OMA's servers. As long as one does, nothing on the machine is removed except the entries and the permissions. The cleanup timer ends that server later, does the rest, and removes itself last.
 
+When `HOME` is not the home folder of the account, as in a test, only files in that folder are removed. The timers and the package `serena-agent` belong to the account and stay as they are.
+
 ## Order of work
 
 1. This list.
 2. `oma-code` as a third provider, chosen by hand.
 3. The test-smell audit without Serena.
 4. Skills and shared text that name operations.
-5. The new default and the migration, prepared and not switched on. Both follow `DEFAULT_CODE_PROVIDER` in `.agents/hooks/core/code-provider.ts`.
-6. The switch, then the removal of the Serena code.
+5. The new default, the migration, the removal of the Serena code and the documents. They are reviewed in parts and released together.
 
 ## Decisions
 

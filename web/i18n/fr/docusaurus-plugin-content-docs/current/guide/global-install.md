@@ -128,7 +128,7 @@ oma uninstall --global --dry-run
 oma uninstall --global
 ```
 
-La commande de désinstallation sépare les fichiers appartenant à oma de ceux appartenant à l'utilisateur. Elle supprime uniquement les compétences enregistrées comme gérées par OMA dans `managed-skills.json` sous `.agents/state/` ; le marqueur `<!-- oma:generated -->` identifie les fichiers de prompt Copilot générés. Le contenu utilisateur (`oma-config.yaml`, `mcp.json` et les compétences non enregistrées comme gérées) n'est jamais supprimé. Lancez d'abord `--dry-run` pour voir la liste exacte.
+La commande de désinstallation sépare les fichiers appartenant à oma de ceux appartenant à l'utilisateur. Elle supprime uniquement les compétences enregistrées comme gérées par OMA dans `managed-skills.json` sous `.agents/state/` ; le marqueur `<!-- oma:generated -->` identifie les fichiers de prompt Copilot générés. Elle retire aussi de tous les dossiers des fournisseurs les hooks, les agents générés et les entrées MCP d'OMA, et supprime le service AgentMemory, `oma-code` et les minuteurs que d'anciennes versions avaient créés pour Serena. Le contenu utilisateur (`oma-config.yaml`, `mcp.json` et les compétences non enregistrées comme gérées) n'est jamais supprimé. Lancez d'abord `--dry-run` pour voir la liste exacte.
 
 Pour désinstaller une installation de projet, omettez `--global` :
 
@@ -157,7 +157,7 @@ Les données globales se trouvent par défaut sous `~/.oma`. Lorsque `OMA_HOME` 
 | Définitions globales, configuration, métadonnées d'installation | `~/.oma/.agents/` |
 | Manifeste des plannings, environnement capturé, journaux d'exécution | `~/.oma/schedule/` |
 | Sauvegardes globales | `~/.oma/backup/` |
-| Registre, verrous et journaux Serena | `~/.oma/state/serena/` |
+| `oma-code` et les compilateurs qu'il démarre | `~/.oma/tools/oma-code/` |
 | Index des noms de clés du coffre | `~/.oma/state/vault-index.json` |
 | Profils, sessions L1, exécution des projets | `~/.oma/u/<profile>/` (`<OMA_STATE_HOME>/u/<profile>/` lorsque `OMA_STATE_HOME` est défini) |
 

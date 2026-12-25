@@ -232,7 +232,7 @@ flowchart TD
 
 **Trigger-keywords:** Geen. Start de workflow met `/architecture`. De keyword-hook opent deze workflow niet vanuit een zin.
 
-**Stappen:** Beslissing kaderen (nieuwe architectuur/review/afwegingsanalyse/investeringsprioritering/ADR) -> methode kiezen via diagnostische routering -> huidige architectuur analyseren via Serena REPL (`s.lsp.get_symbols_overview`, `s.lsp.find_symbol`, `s.lsp.find_referencing_symbols`) -> stakeholderinput synthetiseren (alleen wanneer de beslissing transversaal genoeg is om de kosten te rechtvaardigen) -> aanbeveling met expliciete aannames, afwegingen, risico's en validatiestappen maken -> bij implementatie doorgeven aan `/plan`.
+**Stappen:** Beslissing kaderen (nieuwe architectuur/review/afwegingsanalyse/investeringsprioritering/ADR) -> methode kiezen via diagnostische routering -> huidige architectuur analyseren via `oma-code` (`code_symbols`, `code_definition`, `code_references`) -> stakeholderinput synthetiseren (alleen wanneer de beslissing transversaal genoeg is om de kosten te rechtvaardigen) -> aanbeveling met expliciete aannames, afwegingen, risico's en validatiestappen maken -> bij implementatie doorgeven aan `/plan`.
 
 **Regels:** Schrijf in deze workflow GEEN implementatiecode of taakplannen. Geef na de architectuurbeslissing door aan `/plan`. Gebruik MCP-tools overal; vervang ze niet door ruwe file reads of grep.
 
@@ -309,7 +309,7 @@ De skill `security-audit` van Cloudflare is een opt-in engine op één beoordeel
 
 **Trigger-keywords:** Geen. Start de workflow met `/debug`. De keyword-hook opent deze workflow niet vanuit een zin.
 
-**Stappen:** Foutinformatie verzamelen -> reproduceren (Serena REPL `s.fs.search_for_pattern`, `s.lsp.find_symbol`) -> grondoorzaak diagnosticeren (Serena REPL `s.lsp.find_referencing_symbols` om uitvoeringspad te volgen) -> minimale fix voorstellen (vraagt alleen iets als er een beslissing ontbreekt) -> falende regressietest schrijven + fix toepassen -> vergelijkbare patronen zoeken (kan een debug-investigator-subagent spawnen wanneer scope > 10 bestanden) -> bugrapport opslaan in `.agents/results/bugs/`.
+**Stappen:** Foutinformatie verzamelen -> reproduceren (`code_search`, `code_symbols`) -> grondoorzaak diagnosticeren (`code_references` om uitvoeringspad te volgen) -> minimale fix voorstellen (vraagt alleen iets als er een beslissing ontbreekt) -> falende regressietest schrijven + fix toepassen -> vergelijkbare patronen zoeken (kan een debug-investigator-subagent spawnen wanneer scope > 10 bestanden) -> bugrapport opslaan in `.agents/results/bugs/`.
 
 **Criteria voor subagent-spawn:** Fout overspant meerdere domeinen, scope > 10 bestanden of diepe afhankelijkheidstracing is nodig.
 

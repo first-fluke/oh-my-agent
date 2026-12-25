@@ -196,7 +196,7 @@ oma schedule list [--json]
 | `missing-in-os` | 任务在清单中，但在操作系统调度器中缺失。运行 `schedule sync` 修复。 |
 | `orphan-in-os` | 某个智能体计划（`dev.oma.sch_*`）存在于操作系统调度器中，但不在清单中。运行 `schedule sync --prune` 移除。 |
 
-`dev.oma.agentmemory`、`dev.oma.serena-daemon-gc` 和 `dev.oma.serena-reaper` 等内部服务有各自的服务管理器。`schedule list` 不会把它们算作孤立任务，`schedule sync --prune` 也会保留它们。
+`dev.oma.agentmemory` 等内部服务有各自的服务管理器。`schedule list` 不会把它们算作孤立任务，`schedule sync --prune` 也会保留它们。
 
 **输出（文本）：**
 

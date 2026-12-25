@@ -51,7 +51,7 @@ Befehlspfade verwenden Leerzeichen statt Doppelpunkten, und mehrere Befehle und 
 - Die bloßen Gruppennamen `state` und `stats` geben jetzt die Hilfe der Gruppe aus, statt etwas auszuführen.
 - Eine alte Option schlägt mit `Removed option <old>. Use <new>.` fehl; die entfernten Aktions-Flags von `state` und `stats` schlagen mit `Removed option <old>. Use an explicit action; see oma --help.` fehl.
 
-Nur `schedule:run` und `serena daemon:gc` werden noch aufgelöst, damit Einträge im OS-Scheduler, die ältere Versionen geschrieben haben, weiter funktionieren.
+Was ältere Versionen in Scheduler, MCP-Dateien und Git-Hooks geschrieben haben, funktioniert weiter: `schedule:run`, `bridge`, `serena check`, `serena reap` und `serena daemon:gc` werden noch aufgelöst.
 
 | Alter Befehl | Jetzt verwenden |
 |:------------|:--------|
@@ -169,7 +169,7 @@ Verwende `select(.supportsDryRun? == true)` auf dieselbe Weise, um Befehle mit `
 oma install [--preset <name>] [--web-search <provider>] [--code-intelligence <provider>] [--semantic-memory <provider>] [--honcho-url <url>] [--honcho-workspace <id>]
 ```
 
-`--preset` wählt ein Installationspreset aus [Presets](../getting-started/installation.md#presets): ein Rollenpaket (`all`, `engineer`, `researcher`, `marketing`) oder einen älteren, nur Skills betreffenden Namen (`fullstack`, `frontend`, `research`, `content` usw.). Es ersetzt die interaktive Preset-Abfrage und den unbeaufsichtigten Standard `all`. Rollenpakete füllen Skills, die DevTools-Browserauswahl und den Code-Intelligence-Provider (Serena) vor und werden als `preset:` gespeichert, damit `oma update` sie erneut anwendet; ältere Namen wählen nur Skills. Unbekannte Namen, leere Werte und `custom` schlagen vor der Installation fehl; die Einzelauswahl erfolgt über das interaktive Custom-Menü. Siehe [Setup wählen](../getting-started/choose-setup.md) für das vorübergehende Laden der Anweisungen eines einzelnen Skills.
+`--preset` wählt ein Installationspreset aus [Presets](../getting-started/installation.md#presets): ein Rollenpaket (`all`, `engineer`, `researcher`, `marketing`) oder einen älteren, nur Skills betreffenden Namen (`fullstack`, `frontend`, `research`, `content` usw.). Es ersetzt die interaktive Preset-Abfrage und den unbeaufsichtigten Standard `all`. Rollenpakete füllen Skills, die DevTools-Browserauswahl und den Code-Intelligence-Provider (`oma-code`) vor und werden als `preset:` gespeichert, damit `oma update` sie erneut anwendet; ältere Namen wählen nur Skills. Unbekannte Namen, leere Werte und `custom` schlagen vor der Installation fehl; die Einzelauswahl erfolgt über das interaktive Custom-Menü. Siehe [Setup wählen](../getting-started/choose-setup.md) für das vorübergehende Laden der Anweisungen eines einzelnen Skills.
 
 Der interaktive Installer schreibt die ausgewählten Provider-Einstellungen nach `.agents/oma-config.yaml`. Für die Browser-DevTools-Auswahl und die Vault-Referenz von `oma memory keys` gilt dieselbe Regel, für die CLI-Vendor-Auswahl und `oma model propose --write`, wenn keine `oma-config.yaml` existiert. Die Provider-Flags wählen die Integrationen für Websuche, Codeintelligenz und semantischen Speicher; `--honcho-url` und `--honcho-workspace` konfigurieren den Honcho-Speicherdienst, wenn dieser Provider ausgewählt ist. Das Root-Flag `-y, --yes` gilt, wenn ein Installationsablauf eine Bestätigung anfordert.
 

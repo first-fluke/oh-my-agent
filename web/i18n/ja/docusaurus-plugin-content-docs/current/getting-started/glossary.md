@@ -92,7 +92,7 @@ L1 は[イベントログ](#event-log)です。ローカルの追記専用のワ
 
 ### 機能プロバイダー {#capability-provider}
 
-機能プロバイダーは、OMA が 1 つの機能に使う外部ツールまたはサービスで、`.agents/oma-config.yaml` の `providers` で選択します。対象の機能は、ドキュメント（`docs`、デフォルトは `context7`）、Web 検索（`web`、デフォルトは `native`）、コードインテリジェンス（`code_intelligence`、デフォルトは `serena`）、セマンティックメモリ（`semantic_memory`、デフォルトは `agentmemory`）です。プロバイダーを変更したら `oma link` を実行します。詳しくは[トップレベルキー](../guide/configuration-reference.md#top-level-keys)と[重要なデフォルト](./important-defaults.md)を参照してください。
+機能プロバイダーは、OMA が 1 つの機能に使う外部ツールまたはサービスで、`.agents/oma-config.yaml` の `providers` で選択します。対象の機能は、ドキュメント（`docs`、デフォルトは `context7`）、Web 検索（`web`、デフォルトは `native`）、コードインテリジェンス（`code_intelligence`、デフォルトは `oma-code`）、セマンティックメモリ（`semantic_memory`、デフォルトは `agentmemory`）です。プロバイダーを変更したら `oma link` を実行します。詳しくは[トップレベルキー](../guide/configuration-reference.md#top-level-keys)と[重要なデフォルト](./important-defaults.md)を参照してください。
 
 ## プランとソースファイル
 

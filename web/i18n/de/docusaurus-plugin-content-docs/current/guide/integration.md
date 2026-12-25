@@ -95,21 +95,20 @@ git config --global init.defaultBranch main
 
 ### 8. MCP-Konfiguration
 
-Es gibt keine separate MCP-Abfrage. Wenn Serena der Code-Intelligence-Provider ist (Standard), schreiben `install` und `update` den Serena-MCP-Eintrag für die ausgewählten Vendors. Bei einer Projektinstallation sieht der Eintrag so aus:
+Es gibt keine separate MCP-Abfrage. Wenn `oma-code` der Code-Intelligence-Provider ist (Standard), schreiben `install` und `update` dessen MCP-Eintrag für die ausgewählten Vendors. Bei einer Projektinstallation sieht der Eintrag so aus:
 
 ```json
 {
   "mcpServers": {
-    "serena": {
-      "command": "oma",
-      "args": ["bridge", "--context", "oma"],
-      "env": { "SERENA_LOG_LEVEL": "info" }
+    "oma-code": {
+      "command": "oma-code",
+      "args": ["mcp"]
     }
   }
 }
 ```
 
-`oma bridge` startet den Serena-Server selbst oder verwendet einen laufenden wieder. Eine globale Installation ergänzt `args` um `--oma-home <OMA_HOME>`. Kopieren Sie keine älteren Snippets, die `npx -y oh-my-agent@latest bridge http://localhost:12341/mcp` ausführen: Dieser Port gehörte zu einem Daemon, der beendet sein kann, sodass Clients unbegrenzt darauf warten könnten. Migration 027 schreibt diesen ausgemusterten Eintrag in der Konfiguration von Antigravity Desktop um.
+`oma-code` ist ein Befehl des Pakets `oh-my-agent`. Er startet das Programm, das `oma install` für diese Version geladen hat. Fehlt das Programm, nennt der Server den Befehl, der es lädt.
 
 ### 9. Abschluss
 
@@ -164,7 +163,7 @@ oma link
 
 Für Qwen Code liegen die erzeugten Markdown-Definitionen in `.qwen/agents/`. Wählen Sie eine OMA-Rolle über den `subagent_type` des Agent-Tools aus, zum Beispiel `backend-engineer`. Prüfen Sie die verfügbaren Definitionen mit `/agents manage` in Qwen Code. Native Agenten verwenden denselben [Ergebnis-Lebenszyklus](./agent-results-and-resume.md) wie CLI-Spawns: `oma agent begin`, `oma agent verify` und `oma agent finish`. Verwenden Sie bei `model_preset: free` `oma agent spawn`, damit der untergeordnete Prozess die Gateway-Konfiguration erhält.
 
-Qwen Code verwendet denselben `code-intelligence-primer` wie die anderen Vendors. Wie Claude Code registriert es den gemeinsamen Primer bei `SessionStart` und `UserPromptSubmit`: Die Hinweise werden einmal pro Sitzung und nach einer Kompaktierung erneut eingefügt. Der Primer folgt dem konfigurierten Provider (Serena oder Gortex), enthält Hinweise zu zurückgestellten Tools (Deferred Tools) und erlaubt den nativen Fallback, wenn der Provider nicht verfügbar ist oder eine Zeitüberschreitung auftritt. Qwen fügt keine eigene Blockierung der Codesuche und keine Nachverfolgung von Provider-Ergebnissen hinzu.
+Qwen Code verwendet denselben `code-intelligence-primer` wie die anderen Vendors. Wie Claude Code registriert es den gemeinsamen Primer bei `SessionStart` und `UserPromptSubmit`: Die Hinweise werden einmal pro Sitzung und nach einer Kompaktierung erneut eingefügt. Der Primer folgt dem konfigurierten Provider (`oma-code` oder Gortex), enthält Hinweise zu zurückgestellten Tools (Deferred Tools) und erlaubt den nativen Fallback, wenn der Provider nicht verfügbar ist oder eine Zeitüberschreitung auftritt. Qwen fügt keine eigene Blockierung der Codesuche und keine Nachverfolgung von Provider-Ergebnissen hinzu.
 
 Führen Sie nach einem Update der CLI `oma link qwen` aus, um die Hook-Einstellungen und den Wrapper neu zu erzeugen, und starten Sie danach eine neue Qwen-Sitzung. Qwen Code führt Projekt-Hooks erst aus, nachdem Sie genau diese Konfiguration genehmigt haben (`~/.qwen/hookApprovals.json`); `oma link` zeichnet diese Genehmigung für die Hooks auf, die es geschrieben hat, sodass weder die erste interaktive Sitzung noch `qwen -p` sie zurückhält. Es genehmigt nie Hooks, die oma nicht geschrieben hat, und überschreibt nie eine Ablehnung, die Sie in Qwen vorgenommen haben. Tests der Hook-Ausgabe prüfen den Integrationsvertrag; sie garantieren nicht, welches Tool ein Modell auswählt.
 
@@ -208,7 +207,7 @@ Der Doctor-Befehl prüft unter anderem:
 |:------|:----------------|
 | **CLI installations** | agy, claude, codex, qwen (Version und Verfügbarkeit) |
 | **Authentication** | API-Key- oder OAuth-Status für jede CLI |
-| **MCP configuration** | Serena-MCP-Server-Setup für jede CLI-Umgebung |
+| **MCP configuration** | Einrichtung des MCP-Servers `oma-code` für jede CLI-Umgebung |
 | **Skill status** | Welche Skills installiert und ob sie aktuell sind |
 
 Manuelle Verifikationsbefehle:
@@ -286,9 +285,6 @@ your-project/
     prompts/                        # generated *.prompt.md -> .agents/workflows/*
   .zcode/                           # ZCode — workflow commands only (optional)
     commands/                       # -> .agents/workflows/*
-  .serena/                          # Serena MCP storage (separate from OMA state)
-    memories/                       # Serena's own onboarding memories
-    metrics.json                    # Productivity metrics
 ```
 
 ### Warum Symlinks?
@@ -307,12 +303,7 @@ Wenn `oma update` `.agents/` aktualisiert, übernimmt jede darauf verweisende ID
 ### Nach der Installation
 
 1. **Prüfen, was sich geändert hat.** Führen Sie `git status` aus, um die SSOT, die Vendor-Integrationsdateien und jede Dokumentmigration zu prüfen. Prüfen Sie bei ignorierten Laufzeit-Artefakten auch die Migrationszusammenfassung.
-2. **`.gitignore` prüfen.** In einem Git-Repository hängen `install`, `update` und `link` die Laufzeiteinträge (`.antigravitycli/`, `.agents/results/`, `.agents/state/`, `.agents/backup/`, `docs/plans/`) automatisch an die `.gitignore` im Projektstamm an. Prüfen Sie, ob sie vorhanden sind. Die meisten Teams committen `.agents/` und `.claude/`, um das Setup zu teilen. Bei `.serena/` können Sie selbst entscheiden: Serena verwaltet seinen Cache über eine interne `.serena/.gitignore`, daher können Sie entweder `.serena/project.yml` (gemeinsame Projektkonfiguration) committen oder das Verzeichnis vollständig ignorieren:
-
-```gitignore
-# optional — ignore Serena entirely (runtime memory)
-.serena/
-```
+2. **`.gitignore` prüfen.** In einem Git-Repository hängen `install`, `update` und `link` die Laufzeiteinträge (`.antigravitycli/`, `.agents/results/`, `.agents/state/`, `.agents/backup/`, `docs/plans/`) automatisch an die `.gitignore` im Projektstamm an. Prüfen Sie, ob sie vorhanden sind. Die meisten Teams committen `.agents/` und `.claude/`, um das Setup zu teilen.
 
 ### Rollback
 
@@ -332,16 +323,13 @@ rm -rf .agents/
 # Remove IDE symlinks
 rm -rf .claude/skills/ .claude/agents/
 rm -rf .github/skills/  # if created
-
-# Remove runtime files
-rm -rf .serena/
 ```
 
 Oder setzen Sie einfach mit Git zurück:
 
 ```bash
 git checkout -- .agents/ .claude/
-git clean -fd .agents/ .claude/ .serena/
+git clean -fd .agents/ .claude/
 ```
 
 ---

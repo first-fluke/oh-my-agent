@@ -25,7 +25,7 @@ https://raw.githubusercontent.com/first-fluke/oh-my-agent/main/docs/agent-instal
 - **AI 驱动的 IDE 或 CLI**：至少安装一个受支持的主机，例如 Claude Code、Codex CLI、Qwen Code、Antigravity CLI（`agy`）、Cursor、OpenCode、Kimi Code CLI、Kiro、CommandCode、pi、GitHub Copilot 或 Hermes
 - **bun**：JavaScript 运行时和包管理器（安装脚本缺少时会自动安装）
 - **uv**：Python 包管理器（引导脚本缺少时会提供安装选项）
-- **代码智能提供商**：Serena 是默认提供商。在提供商配置中选择后也支持 Gortex。安装器可以使用 `uv tool install` 引导安装 Serena；可选依赖不可用时会发出警告并继续。选择 Gortex 后，项目模式的 `oma install` 和 `oma update` 会在项目尚未被跟踪时，将其注册到 Gortex 守护进程（`gortex track`），并通过 Gortex CLI 把 OMA 生成的目录加入该项目的排除列表；不会向项目目录写入任何内容。Gortex 本身需要单独安装。
+- **代码智能提供商**：`oma-code` 是默认提供商。在提供商配置中选择后也支持 Gortex。安装器会下载 `oma-code` 及其启动的编译器；如果失败，会发出警告并继续，之后可以用 `oma code install` 重试。选择 Gortex 后，项目模式的 `oma install` 和 `oma update` 会在项目尚未被跟踪时，将其注册到 Gortex 守护进程（`gortex track`），并通过 Gortex CLI 把 OMA 生成的目录加入该项目的排除列表；不会向项目目录写入任何内容。Gortex 本身需要单独安装。
 
 安装器按能力组织集成。钩子供应商包括 Antigravity、Claude、Codex、CommandCode、Copilot、Cursor、Grok、Kimi、Kiro 和 Qwen；OpenCode 与 pi 使用扩展桥接；Hermes 会获得技能链接；ZCode 会获得工作流命令。你可以选择多个供应商，但第一次任务只需要选择计划使用的主机。
 
@@ -45,7 +45,7 @@ irm https://raw.githubusercontent.com/first-fluke/oh-my-agent/main/cli/install.p
 
 两个引导脚本的行为相同：
 1. 检测平台（macOS、Linux 或 Windows）
-2. 检查 bun 和 uv（以及选择的 serena），缺少时安装
+2. 检查 bun 和 uv，缺少时安装
 3. 通过 `bun install --global oh-my-agent` 全局安装 `oma` 命令，除非 `oma` 已在 PATH 中（钩子和工作流会调用它）
 4. 运行交互式安装器，选择预设和提供商
 5. 使用选定的技能和配置创建 `.agents/`
@@ -58,14 +58,13 @@ irm https://raw.githubusercontent.com/first-fluke/oh-my-agent/main/cli/install.p
 
 - **Aside 浏览器 MCP**：在交互式设置中预先选中；只有保持选中时，才会在缺失时通过 `curl -fsSL https://releases.aside.com/install.sh | bash` 安装。可以在浏览器 MCP 步骤中取消勾选，或之后用 `oma update mcp` 取消。
 - **AgentMemory 服务**：通过 `bun install -g @agentmemory/agentmemory` 安装，并注册为登录服务（launchd、systemd 用户单元或 Windows 计划任务）。
-- **写入项目之外**：`~/.claude.json`（将项目标记为受信任的 Claude Code 工作区）、`~/.serena/`（OMA 上下文、回答大小下限、项目注册，以及在该键缺失或为空时默认设置 `trusted_project_path_patterns: ["**"]`；用 `serena.trust_all_projects: false` 关闭）、`~/.cursor/cli-config.json`（关闭 Cursor 的提交署名）、`~/.grok/config.toml`（遥测）和 `~/.gemini/antigravity-cli/`（HUD），每项都只针对选中的供应商。将技能链接到主目录下的供应商文件夹（Antigravity、Hermes、Kimi）之前会先询问。
+- **写入项目之外**：`~/.claude.json`（将项目标记为受信任的 Claude Code 工作区）、`~/.cursor/cli-config.json`（关闭 Cursor 的提交署名）、`~/.grok/config.toml`（遥测）和 `~/.gemini/antigravity-cli/`（HUD），每项都只针对选中的供应商。将技能链接到主目录下的供应商文件夹（Antigravity、Hermes、Kimi）之前会先询问。
 - **遥测退出**：Claude `DISABLE_TELEMETRY=1`（这也会关闭 Claude Code Remote Control），以及 Gemini、Qwen、Codex 和 Grok 的使用统计。设置 `telemetry: true` 可保留供应商默认值。
 - **Claude Code 设置**：补全 `.claude/settings.json` 中尚未设置的键，包括 `skipDangerousModePermissionPrompt: true`、`effortLevel: high`、`cleanupPeriodDays: 180`，以及关闭 auto memory、adaptive thinking、错误报告和内置 git 指令的 env 标志。你已经设置的值会保留。
-- **不经询问就运行的命令**：Claude Code 中是 `git add`、`ls`、`oma` 和 Serena 的工具（`.claude/settings.json` 中的 `permissions.allow`），Qwen Code 中是 `ls` 和 `oma`（`.qwen/settings.json`）。想重新被询问，就把同一条目也写进 `permissions.ask`；只删除的条目会在下次 `oma update` 时恢复。
+- **不经询问就运行的命令**：Claude Code 中是 `git add`、`ls`、`oma` 和 `oma-code` 的工具（`.claude/settings.json` 中的 `permissions.allow`），Qwen Code 中是 `ls` 和 `oma`（`.qwen/settings.json`）。想重新被询问，就把同一条目也写进 `permissions.ask`；只删除的条目会在下次 `oma update` 时恢复。
 - **共同作者 trailer**：Claude Code 的提交署名变为 `Co-Authored-By: First Fluke <our.first.fluke@gmail.com>`，PR 会附上一行 "Generated with oh-my-agent"。设置 `scm.co_author.enabled: false` 可关闭。
 - **commit-msg 守卫**：`.githooks/commit-msg` 会拒绝不在 `.githooks/co-authors.allow` 或 `scm.co_author.email` 中的 `Co-authored-by` 地址。只有项目的首次安装才会设置 `git config --local core.hooksPath .githooks`，并且仅在该值未设置、也没有其他方式管理钩子（hk、husky、lefthook、pre-commit 或 `.git/hooks` 中的文件）时设置；否则 oma 会打印如何启用该守卫。如果早期版本设置了该值，而你自己的钩子不再运行，请运行 `git config --unset core.hooksPath`。设置 `scm.co_author.enforce_hook: false` 可退出。
-- **后台更新**：`oma update` 会在后台更新 `oma` CLI（用 `auto_update_cli: false` 或 `OMA_SKIP_VERSION_CHECK=1` 停止），并运行 `uv tool upgrade serena-agent`（用 `serena.auto_update: false` 停止）。
-- **Serena 清理定时器**：Serena 处于默认的 `bridge` 模式时，第一个启动共享 Serena 服务器的智能体会话会注册一个定时器，每 5 分钟停止空闲的共享 Serena 服务器（launchd `dev.oma.serena-daemon-gc`、systemd 用户定时器 `oma-serena-daemon-gc.timer` 或 Windows 计划任务 `OMA Serena Daemon GC`）。设置 `serena.mode: stdio` 可跳过共享服务器及其定时器。所有项目共用该定时器，因此只有 `oma uninstall --global` 会移除它。
+- **后台更新**：`oma update` 会在后台更新 `oma` CLI（用 `auto_update_cli: false` 或 `OMA_SKIP_VERSION_CHECK=1` 停止），并下载与之对应的 `oma-code`。
 - **非交互式运行**（`-y`、`OMA_YES=1`、`CI=true`）使用 `All` 技能预设，除非 `--preset` 另行指定；同时使用 `model_preset: auto`，并以 Python 作为后端语言。除非 `mcp.devtools_browsers` 已列出某个浏览器，否则不会选择任何浏览器 MCP（也会跳过 Aside 安装脚本）。
 
 ---
@@ -182,7 +181,7 @@ claude plugin install oma-frontend@oh-my-agent
 └── agents/                  # Generated native subagent files, when supported
 ```
 
-安装器只会为你选择的主机创建供应商目录。钩子源代码保留在 `.agents/hooks/core/`；生成的供应商文件是集成输出。较旧项目中，Serena 也可能使用传统的 `.serena/memories/` 目录。
+安装器只会为你选择的主机创建供应商目录。钩子源代码保留在 `.agents/hooks/core/`；生成的供应商文件是集成输出。
 
 ---
 
@@ -224,7 +223,6 @@ oma link # Regenerate vendor-native files from `.agents/` SSOT
 oma update # Update installed skills from the registry
 oma verify agent <agent-type> # Verify agent output (build/test/scope/secrets)
 oma describe # Introspect CLI commands as JSON
-oma bridge # Proxy MCP stdio to a shared per-project Serena server
 oma memory init # Initialize coordination memory schema
 oma auth status # Check CLI auth status
 oma search # Mechanical search primitives
@@ -297,12 +295,12 @@ timezone: Australia/Sydney  # omit to use the system timezone
 auto_update_cli: true
 telemetry: false
 
-# Optional — capability providers (defaults are context7/native/serena/agentmemory)
+# Optional — capability providers (defaults are context7/native/oma-code/agentmemory)
 # providers:
 #   docs: context7
 #   web: native
-#   code_intelligence: serena
-#   code_intelligence_guard: block   # deny native Grep/Glob/rg while serena is configured (off to disable)
+#   code_intelligence: oma-code
+#   code_intelligence_guard: block   # deny native Grep/Glob/rg while oma-code is configured (off to disable)
 #   semantic_memory: agentmemory
 
 # Optional — browser DevTools MCP. Omit to preserve the current setup.
@@ -329,7 +327,7 @@ agents:
 | `language` | string | 是 | 响应语言代码。支持 en、ko、ja、zh、es、fr、de、pt、ru、nl、pl。 |
 | `model_preset` | string | 是 | 当前[模型预设](./glossary.md#model-preset)键。`auto` 遵循当前运行时；固定键包括 `free`、`antigravity`、`claude`、`codex`、`qwen`、`cursor`、`kiro` 和 `mixed`。参见[按智能体配置模型](../guide/per-agent-models.md)。 |
 | `agents` | map | 否 | 按角色覆盖的模型设置；`agents.default` 包含 `cli`（仅由 `oma agent spawn` 读取：运行时未知时要启动的供应商）以及默认的 `effort`、`thinking` 和 `memory`。 |
-| `providers` | map | 否 | 能力提供商：`code_intelligence`（`serena` 或 `gortex`）、`code_intelligence_guard`（`block` 或 `off`）、`docs`（`context7`）、`web`（`native` 或 `brave`）和 `semantic_memory`（`agentmemory`、`honcho` 或 `none`）；对应的凭据章节（`brave`、`exa`、`honcho`）；以及具名 LLM 提供商，如 `free`（`model_preset: free` 使用的 FreeLLMAPI 网关）。请把 API 密钥保留在环境变量中。 |
+| `providers` | map | 否 | 能力提供商：`code_intelligence`（`oma-code` 或 `gortex`）、`code_intelligence_guard`（`block` 或 `off`）、`docs`（`context7`）、`web`（`native` 或 `brave`）和 `semantic_memory`（`agentmemory`、`honcho` 或 `none`）；对应的凭据章节（`brave`、`exa`、`honcho`）；以及具名 LLM 提供商，如 `free`（`model_preset: free` 使用的 FreeLLMAPI 网关）。请把 API 密钥保留在环境变量中。 |
 | `date_format` | string | 否 | 时间戳格式（`ISO`、`US`、`EU`）。默认值：`ISO`。 |
 | `timezone` | string | 否 | 时区标识符（例如 `Asia/Seoul`）。省略时使用主机系统时区。 |
 | `auto_update_cli` | boolean | 否 | 是否允许例行 CLI 检查在后台更新。默认值：`true`（使用 `false` 退出）。 如果 CLI 比项目的资源旧，`oma update` 会先更新 CLI 并请你再运行一次；若无法更新，则在不更改资源的情况下停止。 |
@@ -337,8 +335,6 @@ agents:
 | `agents` | map | 否 | 按智能体进行的部分覆盖（仅对象形式的 `AgentSpec`）。在预设默认值之上进行浅合并。 |
 | `models` | map | 否 | 用户定义的模型 slug，过去保存在 `models.yaml` 中。 |
 | `mcp.devtools_browsers` | list | 否 | DevTools MCP 使用的浏览器：`aside`、`chrome`、`ego` 或 `firefox`。省略时保留现有设置；`[]` 会显式停用浏览器服务器。 |
-| `serena.mode` | string | 否 | `bridge` 共享项目 Serena 服务器，也是默认值；`stdio` 选择每个会话启动一个进程。 |
-| `serena.auto_update` | boolean | 否 | `oma update` 是否升级 Serena。默认值：`true`。 |
 
 > **配置格式：** OMA 从 `.agents/oma-config.yaml` 读取共享配置。 请将机器专属设置放在 `.agents/oma-config.local.yaml`。安装、链接和更新命令会将该文件加入 `.gitignore`。 本地文件无效时，配置加载会停止。 `OMA_MODEL_PRESET` 会在当前进程中覆盖文件值。
 
@@ -358,7 +354,7 @@ oma doctor
 
 此命令会检查：
 - 选定的主机 CLI 已安装且可访问；可选工具会单独报告
-- 已配置的 MCP 服务器条目有效（例如 Serena、Gortex、Context7 或 DevTools）
+- 已配置的 MCP 服务器条目有效（例如 `oma-code`、Gortex、Context7 或 DevTools）
 - 技能文件存在，且 SKILL.md 的前置元数据有效
 - 符号链接和钩子脚本指向有效目标
 - 供应商设置文件中的钩子配置正确

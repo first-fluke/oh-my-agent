@@ -95,21 +95,20 @@ git config --global init.defaultBranch main
 
 ### 8. Cấu hình MCP
 
-Không có prompt MCP riêng. Khi Serena là code-intelligence provider (mặc định), install và update ghi entry Serena MCP cho các vendor đã chọn. Trong project install, entry trông như sau:
+Không có prompt MCP riêng. Khi `oma-code` là code-intelligence provider (mặc định), install và update ghi MCP entry của nó cho các vendor đã chọn. Trong project install, entry trông như sau:
 
 ```json
 {
   "mcpServers": {
-    "serena": {
-      "command": "oma",
-      "args": ["bridge", "--context", "oma"],
-      "env": { "SERENA_LOG_LEVEL": "info" }
+    "oma-code": {
+      "command": "oma-code",
+      "args": ["mcp"]
     }
   }
 }
 ```
 
-`oma bridge` tự khởi động hoặc dùng lại Serena server. Global install thêm `--oma-home <OMA_HOME>` vào `args`. Đừng copy các snippet cũ chạy `npx -y oh-my-agent@latest bridge http://localhost:12341/mcp`: port đó thuộc về một daemon có thể đã thoát, nên client có thể chờ nó vô thời hạn. Migration 027 viết lại entry đã ngừng dùng đó trong config của Antigravity Desktop.
+`oma-code` là một lệnh của package `oh-my-agent`. Nó khởi chạy chương trình mà `oma install` đã tải cho phiên bản này. Nếu thiếu chương trình, server cho biết lệnh nào tải nó.
 
 ### 9. Hoàn tất
 
@@ -165,7 +164,7 @@ oma link
 
 Với Qwen Code, các định nghĩa Markdown được sinh ra nằm trong `.qwen/agents/`. Chọn một vai trò OMA thông qua `subagent_type` của Agent tool, ví dụ `backend-engineer`. Kiểm tra các định nghĩa khả dụng bằng `/agents manage` trong Qwen Code. Agent native dùng cùng [lifecycle của result](./agent-results-and-resume.md) như CLI spawn: `oma agent begin`, `oma agent verify` và `oma agent finish`. Với `model_preset: free`, hãy dùng `oma agent spawn` để child nhận được cấu hình gateway.
 
-Qwen Code dùng cùng `code-intelligence-primer` như các vendor khác. Giống Claude Code, nó đăng ký primer dùng chung trên `SessionStart` và `UserPromptSubmit`: hướng dẫn được inject một lần mỗi session và inject lại sau khi compaction. Primer theo provider đã cấu hình (Serena hoặc Gortex), gồm hướng dẫn về deferred tool, và cho phép fallback sang native khi provider không khả dụng hoặc timeout. Qwen không thêm cơ chế chặn tìm kiếm code hay theo dõi kết quả provider riêng.
+Qwen Code dùng cùng `code-intelligence-primer` như các vendor khác. Giống Claude Code, nó đăng ký primer dùng chung trên `SessionStart` và `UserPromptSubmit`: hướng dẫn được inject một lần mỗi session và inject lại sau khi compaction. Primer theo provider đã cấu hình (`oma-code` hoặc Gortex), gồm hướng dẫn về deferred tool, và cho phép fallback sang native khi provider không khả dụng hoặc timeout. Qwen không thêm cơ chế chặn tìm kiếm code hay theo dõi kết quả provider riêng.
 
 Sau khi cập nhật CLI, chạy `oma link qwen` để tạo lại setting hook và wrapper, rồi bắt đầu một session Qwen mới. Qwen Code chỉ chạy project hook sau khi bạn phê duyệt đúng cấu hình đó (`~/.qwen/hookApprovals.json`); `oma link` ghi nhận phê duyệt cho các hook nó đã ghi, nên cả session interactive đầu tiên lẫn `qwen -p` đều không chặn các hook đó. Nó không bao giờ phê duyệt hook mà oma không ghi, và không bao giờ ghi đè rejection mà bạn đã thực hiện trong Qwen. Các test output của hook xác minh contract tích hợp; chúng không đảm bảo model sẽ chọn tool nào.
 
@@ -209,7 +208,7 @@ Command doctor kiểm tra, cùng một số mục khác:
 |:------|:----------------|
 | **Cài đặt CLI** | agy, claude, codex, qwen, version và khả dụng |
 | **Authentication** | API key hoặc OAuth status của từng CLI |
-| **Cấu hình MCP** | Setup Serena MCP server cho từng môi trường CLI |
+| **Cấu hình MCP** | Setup MCP server `oma-code` cho từng môi trường CLI |
 | **Trạng thái skill** | Skill nào đã cài và có còn current không |
 
 Command xác minh thủ công:
@@ -287,9 +286,6 @@ your-project/
     prompts/                        # generated *.prompt.md -> .agents/workflows/*
   .zcode/                           # ZCode — workflow commands only (optional)
     commands/                       # -> .agents/workflows/*
-  .serena/                          # Serena MCP storage (separate from OMA state)
-    memories/                       # Serena's own onboarding memories
-    metrics.json                    # Productivity metrics
 ```
 
 ### Vì sao dùng symlink?
@@ -308,12 +304,7 @@ Khi `oma update` refresh `.agents/`, mọi IDE trỏ tới đó đều nhận th
 ### Sau khi cài đặt
 
 1. **Review những gì đã thay đổi.** Chạy `git status` để kiểm tra SSOT, file tích hợp vendor và mọi document migration. Với runtime artifact bị ignore, cũng review migration summary.
-2. **Kiểm tra `.gitignore`.** Trong Git repo, install/update/link tự động append các runtime entry vào root `.gitignore` (`.antigravitycli/`, `.agents/results/`, `.agents/state/`, `.agents/backup/`, `docs/plans/`); hãy xác nhận chúng đã được thêm. Phần lớn team commit `.agents/` và `.claude/` để chia sẻ setup. Entry còn lại để bạn tự quyết là `.serena/`: Serena quản lý cache của chính nó qua `.serena/.gitignore` nội bộ, nên bạn có thể commit `.serena/project.yml` (cấu hình project dùng chung) hoặc ignore toàn bộ thư mục:
-
-```gitignore
-# optional — ignore Serena entirely (runtime memory)
-.serena/
-```
+2. **Kiểm tra `.gitignore`.** Trong Git repo, install/update/link tự động append các runtime entry vào root `.gitignore` (`.antigravitycli/`, `.agents/results/`, `.agents/state/`, `.agents/backup/`, `docs/plans/`); hãy xác nhận chúng đã được thêm. Phần lớn team commit `.agents/` và `.claude/` để chia sẻ setup.
 
 ### Rollback
 
@@ -333,16 +324,13 @@ rm -rf .agents/
 # Remove IDE symlinks
 rm -rf .claude/skills/ .claude/agents/
 rm -rf .github/skills/  # if created
-
-# Remove runtime files
-rm -rf .serena/
 ```
 
 Hoặc revert bằng Git:
 
 ```bash
 git checkout -- .agents/ .claude/
-git clean -fd .agents/ .claude/ .serena/
+git clean -fd .agents/ .claude/
 ```
 
 ---

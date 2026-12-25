@@ -229,7 +229,7 @@ test("tool denial stops dispatch and passes the public hook ABI and OMA tool ali
       hookSpecificOutput: {
         hookEventName: "PreToolUse",
         permissionDecision: "deny",
-        permissionDecisionReason: "Use Serena.",
+        permissionDecisionReason: "Use oma-code.",
       },
     },
   });
@@ -243,7 +243,7 @@ test("tool denial stops dispatch and passes the public hook ABI and OMA tool ali
       return { kind: "allow" };
     },
   );
-  assert.deepEqual(decision, { kind: "deny", reason: "Use Serena." });
+  assert.deepEqual(decision, { kind: "deny", reason: "Use oma-code." });
   assert.equal(actualExecutions, 0);
   const [{ argv, payload }] = await f.calls();
   assert.deepEqual(argv, [
@@ -331,7 +331,7 @@ test("external symlinks use physical hook cwd and still activate project guards"
     PreToolUse: {
       hookSpecificOutput: {
         permissionDecision: "deny",
-        permissionDecisionReason: "Use Serena.",
+        permissionDecisionReason: "Use oma-code.",
       },
     },
   });

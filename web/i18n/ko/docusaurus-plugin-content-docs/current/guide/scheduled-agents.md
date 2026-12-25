@@ -196,7 +196,7 @@ oma schedule list [--json]
 | `missing-in-os` | 매니페스트에는 있지만 OS 스케줄러에 없습니다. `schedule sync`로 복구하세요. |
 | `orphan-in-os` | 에이전트 일정(`dev.oma.sch_*`)이 OS 스케줄러에는 있지만 매니페스트에 없습니다. `schedule sync --prune`으로 제거하세요. |
 
-`dev.oma.agentmemory`, `dev.oma.serena-daemon-gc`, `dev.oma.serena-reaper` 같은 내부 서비스는 각자의 서비스 관리자가 있습니다. `schedule list`는 이들을 고아 감지에서 제외하고, `schedule sync --prune`도 이들을 보존합니다.
+`dev.oma.agentmemory` 같은 내부 서비스는 각자의 서비스 관리자가 있습니다. `schedule list`는 이들을 고아 감지에서 제외하고, `schedule sync --prune`도 이들을 보존합니다.
 
 **출력 (텍스트):**
 

@@ -19,7 +19,7 @@ Tiếp tục với task ở Bước 3. Thao tác CLI của skill, các skill kh�
 
 ### Cài runtime khi cần
 
-Bootstrap runtime có thể chuẩn bị `bun`, `uv`, Serena và lệnh `oma` global. Hãy chọn AI CLI hoặc IDE bạn đang dùng; các tích hợp provider và trình duyệt phụ thuộc vào những task bạn dự định chạy.
+Bootstrap runtime có thể chuẩn bị `bun`, `uv`, `oma-code` và lệnh `oma` global. Hãy chọn AI CLI hoặc IDE bạn đang dùng; các tích hợp provider và trình duyệt phụ thuộc vào những task bạn dự định chạy.
 
 Từ thư mục dự án, chạy bootstrap installer:
 
@@ -91,7 +91,7 @@ Với task đi qua ranh giới API và UI, hãy chọn rõ `/work`. Với một 
 
 Việc tải skill tạm thời không cấu hình các mặc định runtime này. Để dùng project hook, thiết lập provider hoặc workflow nhóm, hãy dùng hướng cài runtime trong [Chọn cách thiết lập](./choose-setup.md).
 
-OMA khởi động với `model_preset: auto`, Serena cho code intelligence, Agent Memory cho semantic memory, native web search và telemetry bị tắt. Serena dùng transport dùng chung `bridge` và tự động cập nhật nếu không được cấu hình khác. Browser DevTools MCP là tùy chọn bật; thiết lập tương tác mới sẽ đề xuất Aside trước. Xem [Các mặc định quan trọng](./important-defaults.md) để biết hệ quả và các khóa ghi đè.
+OMA khởi động với `model_preset: auto`, `oma-code` cho code intelligence, Agent Memory cho semantic memory, native web search và telemetry bị tắt. Browser DevTools MCP là tùy chọn bật; thiết lập tương tác mới sẽ đề xuất Aside trước. Xem [Các mặc định quan trọng](./important-defaults.md) để biết hệ quả và các khóa ghi đè.
 
 Nếu managed task bị dừng, bắt đầu bằng `oma agent status <session-id> [agent-id]`, sau đó kiểm tra receipt trong `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` và injected structured claim path. Các bản ghi đó cho biết run, task, workspace, exit code và trạng thái xác minh. File `result-*.md` và `progress-*.md` dễ đọc trong `.agents/state/memories/` bổ sung ngữ cảnh nếu có. Chỉ chạy lại command thất bại nhỏ nhất sau khi xác nhận run không còn hoạt động. [Workflow liên tục](./glossary.md#persistent-workflow) vẫn hoạt động cho đến khi hoàn tất hoặc bạn nói `workflow done`; xem [Các workflow](../core-concepts/workflows.md#persistent-mode-mechanics) để biết cách khôi phục state file.
 

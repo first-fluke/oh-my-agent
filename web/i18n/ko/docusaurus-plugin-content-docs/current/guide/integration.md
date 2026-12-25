@@ -95,21 +95,20 @@ git config --global init.defaultBranch main
 
 ### 8. MCP 설정
 
-별도의 MCP 프롬프트는 없습니다. Serena가 코드 인텔리전스 프로바이더일 때(기본값) install과 update는 선택한 벤더에 Serena MCP 항목을 기록합니다. 프로젝트 설치에서는 항목이 다음과 같습니다:
+별도의 MCP 프롬프트는 없습니다. `oma-code`가 코드 인텔리전스 프로바이더일 때(기본값) install과 update는 선택한 벤더에 `oma-code` MCP 항목을 기록합니다. 프로젝트 설치에서는 항목이 다음과 같습니다:
 
 ```json
 {
   "mcpServers": {
-    "serena": {
-      "command": "oma",
-      "args": ["bridge", "--context", "oma"],
-      "env": { "SERENA_LOG_LEVEL": "info" }
+    "oma-code": {
+      "command": "oma-code",
+      "args": ["mcp"]
     }
   }
 }
 ```
 
-`oma bridge`는 Serena 서버를 직접 시작하거나 재사용합니다. 전역 설치에서는 `args`에 `--oma-home <OMA_HOME>`이 추가됩니다. `npx -y oh-my-agent@latest bridge http://localhost:12341/mcp`를 실행하는 예전 스니펫은 복사하지 마세요. 그 포트는 이미 종료되었을 수 있는 데몬의 것이어서 클라이언트가 무기한 대기할 수 있습니다. 마이그레이션 027이 Antigravity Desktop 설정에 남아 있는 이 폐기된 항목을 다시 씁니다.
+`oma-code`는 `oh-my-agent` 패키지의 명령입니다. `oma install`이 이 버전에 맞게 내려받은 프로그램을 시작합니다. 프로그램이 없으면 서버가 내려받는 명령을 알려 줍니다.
 
 ### 9. 완료
 
@@ -164,7 +163,7 @@ oma link
 
 Qwen Code에서는 생성된 Markdown 정의가 `.qwen/agents/`에 있습니다. OMA 역할은 Agent 도구의 `subagent_type`으로 선택합니다(예: `backend-engineer`). 사용 가능한 정의는 Qwen Code의 `/agents manage`로 확인합니다. 네이티브 에이전트도 CLI 스폰과 같은 [결과 수명 주기](./agent-results-and-resume.md)를 따릅니다: `oma agent begin`, `oma agent verify`, `oma agent finish`. `model_preset: free`에서는 자식 프로세스가 게이트웨이 설정을 받도록 `oma agent spawn`을 사용하세요.
 
-Qwen Code는 다른 벤더와 같은 `code-intelligence-primer`를 사용합니다. Claude Code와 마찬가지로 공유 primer를 `SessionStart`와 `UserPromptSubmit`에 등록하며, 안내는 세션마다 한 번 주입되고 컨텍스트 압축 후에 다시 주입됩니다. primer는 설정된 프로바이더(Serena 또는 Gortex)를 따르고, 지연 로드 도구(deferred tool) 안내를 포함하며, 프로바이더를 사용할 수 없거나 시간 초과되면 네이티브 폴백을 허용합니다. Qwen은 별도의 코드 검색 차단이나 프로바이더 결과 추적을 추가하지 않습니다.
+Qwen Code는 다른 벤더와 같은 `code-intelligence-primer`를 사용합니다. Claude Code와 마찬가지로 공유 primer를 `SessionStart`와 `UserPromptSubmit`에 등록하며, 안내는 세션마다 한 번 주입되고 컨텍스트 압축 후에 다시 주입됩니다. primer는 설정된 프로바이더(`oma-code` 또는 Gortex)를 따르고, 지연 로드 도구(deferred tool) 안내를 포함하며, 프로바이더를 사용할 수 없거나 시간 초과되면 네이티브 폴백을 허용합니다. Qwen은 별도의 코드 검색 차단이나 프로바이더 결과 추적을 추가하지 않습니다.
 
 CLI를 업데이트한 뒤에는 `oma link qwen`을 실행해 훅 설정과 래퍼를 재생성하고, 새 Qwen 세션을 시작하세요. Qwen Code는 해당 정확한 설정(`~/.qwen/hookApprovals.json`)을 사용자가 승인한 뒤에만 프로젝트 훅을 실행합니다. `oma link`는 자신이 작성한 훅에 대한 승인을 기록하므로 첫 대화형 세션이나 `qwen -p` 모두 훅 실행을 보류하지 않습니다. 자신이 작성하지 않은 훅은 승인하지 않으며, Qwen에서 사용자가 내린 거부 결정도 덮어쓰지 않습니다. 훅 출력 테스트는 통합 계약을 검증할 뿐, 모델이 어떤 도구를 선택할지는 보장하지 않습니다.
 
@@ -208,7 +207,7 @@ doctor 명령이 확인하는 항목은 다음과 같습니다(일부):
 |:-----|:---------|
 | **CLI 설치** | agy, claude, codex, qwen의 버전 및 가용성 |
 | **인증** | 각 CLI의 API 키 또는 OAuth 상태 |
-| **MCP 설정** | 각 CLI 환경의 Serena MCP 서버 설정 |
+| **MCP 설정** | 각 CLI 환경의 `oma-code` MCP 서버 설정 |
 | **스킬 상태** | 어떤 스킬이 설치되어 있고 최신 상태인지 |
 
 수동 검증 명령:
@@ -286,9 +285,6 @@ your-project/
     prompts/                        # generated *.prompt.md -> .agents/workflows/*
   .zcode/                           # ZCode — workflow commands only (optional)
     commands/                       # -> .agents/workflows/*
-  .serena/                          # Serena MCP storage (separate from OMA state)
-    memories/                       # Serena's own onboarding memories
-    metrics.json                    # Productivity metrics
 ```
 
 ### 심볼릭 링크를 사용하는 이유
@@ -307,12 +303,7 @@ your-project/
 ### 설치 후
 
 1. **변경된 내용을 검토하세요.** `git status`를 실행해 SSOT, 벤더 통합 파일, 문서 마이그레이션 결과를 확인합니다. 무시되는 런타임 산출물의 경우 마이그레이션 요약도 함께 확인하세요.
-2. **`.gitignore`를 확인하세요.** Git 저장소에서 install/update/link는 런타임 항목(`.antigravitycli/`, `.agents/results/`, `.agents/state/`, `.agents/backup/`, `docs/plans/`)을 루트 `.gitignore`에 자동으로 추가합니다. 추가된 내용을 확인하세요. 대부분의 팀은 설정 공유를 위해 `.agents/`와 `.claude/`를 커밋합니다. 판단에 맡겨진 항목은 `.serena/` 하나입니다. Serena는 내부 `.serena/.gitignore`로 자체 캐시를 관리하므로 `.serena/project.yml`(공유 프로젝트 설정)만 커밋하거나 디렉토리 전체를 무시할 수 있습니다:
-
-```gitignore
-# optional — ignore Serena entirely (runtime memory)
-.serena/
-```
+2. **`.gitignore`를 확인하세요.** Git 저장소에서 install/update/link는 런타임 항목(`.antigravitycli/`, `.agents/results/`, `.agents/state/`, `.agents/backup/`, `docs/plans/`)을 루트 `.gitignore`에 자동으로 추가합니다. 추가된 내용을 확인하세요. 대부분의 팀은 설정 공유를 위해 `.agents/`와 `.claude/`를 커밋합니다.
 
 ### 롤백
 
@@ -332,16 +323,13 @@ rm -rf .agents/
 # Remove IDE symlinks
 rm -rf .claude/skills/ .claude/agents/
 rm -rf .github/skills/  # if created
-
-# Remove runtime files
-rm -rf .serena/
 ```
 
 또는 git으로 간단히 되돌리기:
 
 ```bash
 git checkout -- .agents/ .claude/
-git clean -fd .agents/ .claude/ .serena/
+git clean -fd .agents/ .claude/
 ```
 
 ---

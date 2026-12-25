@@ -26,7 +26,7 @@ https://raw.githubusercontent.com/first-fluke/oh-my-agent/main/docs/agent-instal
 - **AI 搭載 IDE または CLI**: Claude Code、Codex CLI、Qwen Code、Antigravity CLI（`agy`）、Cursor、OpenCode、Kimi Code CLI、Kiro、CommandCode、pi、GitHub Copilot、Hermes など、サポート対象のホストを少なくとも1つ
 - **bun**: JavaScript ランタイム兼パッケージマネージャー。ない場合はインストールスクリプトが自動で導入します。
 - **uv**: Python パッケージマネージャー。ない場合はブートストラップスクリプトが導入を提案します。
-- **コードインテリジェンスプロバイダー**: デフォルトは Serena です。プロバイダー設定で選択すれば Gortex も使えます。インストーラーは `uv tool install` で Serena を導入できます。任意の依存関係が利用できなくても、警告を出して処理を続けます。Gortex を選択している場合、プロジェクトモードの `oma install` と `oma update` は、まだ追跡されていないプロジェクトを Gortex デーモンに登録します（`gortex track`）。あわせて、OMA が生成するディレクトリを、Gortex CLI 経由でそのプロジェクトの除外リストに追加します。プロジェクトツリーには何も書き込みません。Gortex 自体は別途インストールする必要があります。
+- **コードインテリジェンスプロバイダー**: デフォルトは `oma-code` です。プロバイダー設定で選択すれば Gortex も使えます。インストーラーは `oma-code` と、それが起動するコンパイラーを取得します。失敗した場合は警告を出して処理を続け、`oma code install` で再試行できます。Gortex を選択している場合、プロジェクトモードの `oma install` と `oma update` は、まだ追跡されていないプロジェクトを Gortex デーモンに登録します（`gortex track`）。あわせて、OMA が生成するディレクトリを、Gortex CLI 経由でそのプロジェクトの除外リストに追加します。プロジェクトツリーには何も書き込みません。Gortex 自体は別途インストールする必要があります。
 
 インストーラーは統合を機能別に扱います。フックベンダーは Antigravity、Claude、Codex、CommandCode、Copilot、Cursor、Grok、Kimi、Kiro、Qwen です。OpenCode と pi は拡張ブリッジを使い、Hermes にはスキルリンクを作り、ZCode にはワークフローコマンドを渡します。複数のベンダーを選べますが、最初のタスクに必要なのは使う予定のホストだけです。
 
@@ -46,7 +46,7 @@ irm https://raw.githubusercontent.com/first-fluke/oh-my-agent/main/cli/install.p
 
 2つのブートストラップスクリプトは同じように動作します。
 1. プラットフォーム（macOS、Linux、Windows）を検出します。
-2. bun と uv を確認し、選択した場合は Serena も確認します。ないものはインストールします。
+2. bun と uv を確認し、ないものはインストールします。
 3. `oma` がまだ PATH にない場合は、`bun install --global oh-my-agent` で `oma` コマンドをグローバルにインストールします（フックとワークフローがこのコマンドを呼び出します）。
 4. プリセットとプロバイダーを選ぶ対話式インストーラーを起動します。
 5. 選択したスキルと設定を含む `.agents/` を作成します。
@@ -59,14 +59,13 @@ irm https://raw.githubusercontent.com/first-fluke/oh-my-agent/main/cli/install.p
 
 - **Aside ブラウザ MCP**: 対話式セットアップであらかじめ選択されており、選択したままにした場合にのみ、未インストールなら `curl -fsSL https://releases.aside.com/install.sh | bash` でインストールされます。ブラウザ MCP のステップで、または後から `oma update mcp` で選択を外せます。
 - **AgentMemory サービス**: `bun install -g @agentmemory/agentmemory` でインストールされ、ログインサービス（launchd、systemd ユーザーユニット、または Windows のスケジュールされたタスク）として登録されます。
-- **プロジェクト外への書き込み**: `~/.claude.json`（プロジェクトを信頼済みの Claude Code ワークスペースとしてマーク）、`~/.serena/`（OMA コンテキスト、回答サイズの下限、プロジェクト登録、キーが欠落または空の場合はデフォルトで `trusted_project_path_patterns: ["**"]` を設定します。`serena.trust_all_projects: false` でオプトアウトできます）、`~/.cursor/cli-config.json`（Cursor のコミット attribution をオフ）、`~/.grok/config.toml`（テレメトリー）、`~/.gemini/antigravity-cli/`（HUD）で、いずれも選択したベンダーの分だけです。ホームディレクトリのベンダーフォルダー（Antigravity、Hermes、Kimi）にスキルをリンクする前には確認します。
+- **プロジェクト外への書き込み**: `~/.claude.json`（プロジェクトを信頼済みの Claude Code ワークスペースとしてマーク）、`~/.cursor/cli-config.json`（Cursor のコミット attribution をオフ）、`~/.grok/config.toml`（テレメトリー）、`~/.gemini/antigravity-cli/`（HUD）で、いずれも選択したベンダーの分だけです。ホームディレクトリのベンダーフォルダー（Antigravity、Hermes、Kimi）にスキルをリンクする前には確認します。
 - **テレメトリーのオプトアウト**: Claude の `DISABLE_TELEMETRY=1`（これで Claude Code の Remote Control もオフになります）と、Gemini、Qwen、Codex、Grok の使用統計が対象です。ベンダーのデフォルトを維持するには `telemetry: true` を設定してください。
 - **Claude Code 設定**: `.claude/settings.json` の未設定のキーが補完されます。`skipDangerousModePermissionPrompt: true`、`effortLevel: high`、`cleanupPeriodDays: 180` と、auto memory、adaptive thinking、エラーレポート、組み込みの git 指示をオフにする env フラグが含まれます。すでに設定している値は保持されます。
-- **確認なしで実行されるコマンド**: Claude Code では `git add`、`ls`、`oma`、Serena のツール（`.claude/settings.json` の `permissions.allow`）、Qwen Code では `ls` と `oma`（`.qwen/settings.json`）です。再び確認させるには、同じ項目を `permissions.ask` にも書きます。削除しただけの項目は次の `oma update` で戻ります。
+- **確認なしで実行されるコマンド**: Claude Code では `git add`、`ls`、`oma`、`oma-code` のツール（`.claude/settings.json` の `permissions.allow`）、Qwen Code では `ls` と `oma`（`.qwen/settings.json`）です。再び確認させるには、同じ項目を `permissions.ask` にも書きます。削除しただけの項目は次の `oma update` で戻ります。
 - **co-author トレーラー**: Claude Code のコミット attribution が `Co-Authored-By: First Fluke <our.first.fluke@gmail.com>` になり、PR には "Generated with oh-my-agent" の一行が付きます。オフにするには `scm.co_author.enabled: false` を設定してください。
 - **commit-msg ガード**: `.githooks/commit-msg` は、`.githooks/co-authors.allow` にも `scm.co_author.email` にもない `Co-authored-by` アドレスを拒否します。`git config --local core.hooksPath .githooks` が設定されるのはプロジェクトの初回インストール時だけで、値が未設定であり、ほかにフックを管理するもの（hk、husky、lefthook、pre-commit、または `.git/hooks` 内のファイル）がない場合に限ります。それ以外の場合は、oma がガードを有効にする方法を表示します。以前のリリースがこの値を設定し、自分のフックが実行されなくなった場合は、`git config --unset core.hooksPath` を実行してください。オプトアウトするには `scm.co_author.enforce_hook: false` を設定してください。
-- **バックグラウンド更新**: `oma update` はバックグラウンドで `oma` CLI を更新し（止めるには `auto_update_cli: false` または `OMA_SKIP_VERSION_CHECK=1`）、`uv tool upgrade serena-agent` を実行します（止めるには `serena.auto_update: false`）。
-- **Serena クリーンアップタイマー**: Serena がデフォルトの `bridge` モードのとき、共有 Serena サーバーを最初に起動したエージェントセッションが、アイドル状態の共有 Serena サーバーを 5 分ごとに停止するタイマーを登録します（launchd `dev.oma.serena-daemon-gc`、systemd ユーザータイマー `oma-serena-daemon-gc.timer`、または Windows のスケジュールされたタスク `OMA Serena Daemon GC`）。共有サーバーとタイマーを使わない場合は `serena.mode: stdio` を設定してください。このタイマーは全プロジェクトで共有されるため、`oma uninstall --global` だけが削除します。
+- **バックグラウンド更新**: `oma update` はバックグラウンドで `oma` CLI を更新し（止めるには `auto_update_cli: false` または `OMA_SKIP_VERSION_CHECK=1`）、それに対応する `oma-code` を取得します。
 - **非対話の実行**（`-y`、`OMA_YES=1`、`CI=true`）では、`--preset` で別のプリセットを選ばない限り `All` スキルプリセットと `model_preset: auto`、バックエンド言語として Python を使います。`mcp.devtools_browsers` にブラウザがすでに登録されていない限り、ブラウザ MCP は選択されません（Aside のインストールスクリプトも実行しません）。
 
 ---
@@ -183,7 +182,7 @@ claude plugin install oma-frontend@oh-my-agent
 └── agents/                  # Generated native subagent files, when supported
 ```
 
-インストーラーは、選択したホストのベンダーディレクトリだけを作成します。フックのソースは `.agents/hooks/core/` に残り、ベンダー側に生成されるファイルは統合の出力です。古いプロジェクトでは、Serena が従来の `.serena/memories/` ディレクトリを使う場合もあります。
+インストーラーは、選択したホストのベンダーディレクトリだけを作成します。フックのソースは `.agents/hooks/core/` に残り、ベンダー側に生成されるファイルは統合の出力です。
 
 ---
 
@@ -225,7 +224,6 @@ oma link # Regenerate vendor-native files from `.agents/` SSOT
 oma update # Update installed skills from the registry
 oma verify agent <agent-type> # Verify agent output (build/test/scope/secrets)
 oma describe # Introspect CLI commands as JSON
-oma bridge # Proxy MCP stdio to a shared per-project Serena server
 oma memory init # Initialize coordination memory schema
 oma auth status # Check CLI auth status
 oma search # Mechanical search primitives
@@ -298,12 +296,12 @@ timezone: Australia/Sydney  # omit to use the system timezone
 auto_update_cli: true
 telemetry: false
 
-# Optional — capability providers (defaults are context7/native/serena/agentmemory)
+# Optional — capability providers (defaults are context7/native/oma-code/agentmemory)
 # providers:
 #   docs: context7
 #   web: native
-#   code_intelligence: serena
-#   code_intelligence_guard: block   # deny native Grep/Glob/rg while serena is configured (off to disable)
+#   code_intelligence: oma-code
+#   code_intelligence_guard: block   # deny native Grep/Glob/rg while oma-code is configured (off to disable)
 #   semantic_memory: agentmemory
 
 # Optional — browser DevTools MCP. Omit to preserve the current setup.
@@ -330,7 +328,7 @@ agents:
 | `language` | string | はい | 応答言語コード。en、ko、ja、zh、es、fr、de、pt、ru、nl、pl に対応します。 |
 | `model_preset` | string | はい | アクティブな[モデルプリセット](./glossary.md#model-preset)キー。`auto` は現在のランタイムに従います。固定キーには `free`、`antigravity`、`claude`、`codex`、`qwen`、`cursor`、`kiro`、`mixed` があります。[エージェント別モデル](../guide/per-agent-models.md)を参照してください。 |
 | `agents` | map | いいえ | ロールごとのモデル上書き設定です。`agents.default` には `cli`（`oma agent spawn` だけが読み取ります。ランタイムが不明なときにスポーンするベンダーです）と、デフォルトの `effort`、`thinking`、`memory` を指定します。 |
-| `providers` | map | いいえ | 機能プロバイダーです。`code_intelligence`（`serena` または `gortex`）、`code_intelligence_guard`（`block` または `off`）、`docs`（`context7`）、`web`（`native` または `brave`）、`semantic_memory`（`agentmemory`、`honcho`、`none`）に加え、それらの認証情報セクション（`brave`、`exa`、`honcho`）、さらに `free`（`model_preset: free` が使う FreeLLMAPI ゲートウェイ）などの名前付き LLM プロバイダーを指定します。API キーは環境変数に置いてください。 |
+| `providers` | map | いいえ | 機能プロバイダーです。`code_intelligence`（`oma-code` または `gortex`）、`code_intelligence_guard`（`block` または `off`）、`docs`（`context7`）、`web`（`native` または `brave`）、`semantic_memory`（`agentmemory`、`honcho`、`none`）に加え、それらの認証情報セクション（`brave`、`exa`、`honcho`）、さらに `free`（`model_preset: free` が使う FreeLLMAPI ゲートウェイ）などの名前付き LLM プロバイダーを指定します。API キーは環境変数に置いてください。 |
 | `date_format` | string | いいえ | タイムスタンプ形式（`ISO`、`US`、`EU`）。デフォルトは `ISO` です。 |
 | `timezone` | string | いいえ | タイムゾーン識別子（例: `Asia/Seoul`）。省略するとホストのシステムタイムゾーンを使います。 |
 | `auto_update_cli` | boolean | いいえ | 通常の CLI チェックでバックグラウンド更新を許可するかどうか。デフォルトは `true` で、`false` にすると無効になります。 CLI がプロジェクトのアセットより古い場合、`oma update` はまず CLI を更新し、再実行を求めます。更新できない場合は、アセットを変更せずに停止します。 |
@@ -338,8 +336,6 @@ agents:
 | `agents` | map | いいえ | エージェントごとの部分オーバーライド（オブジェクト型の `AgentSpec`）。プリセットのデフォルトに浅くマージします。 |
 | `models` | map | いいえ | ユーザー定義のモデルスラッグ。以前は `models.yaml` に置かれていました。 |
 | `mcp.devtools_browsers` | list | いいえ | DevTools MCP で使うブラウザー。`aside`、`chrome`、`ego`、`firefox` を指定できます。省略すると既存の設定を保持し、`[]` はブラウザーサーバーを明示的に無効にします。 |
-| `serena.mode` | string | いいえ | `bridge` はプロジェクトの Serena サーバーを共有するデフォルトです。`stdio` を選ぶとセッションごとに1プロセス起動します。 |
-| `serena.auto_update` | boolean | いいえ | `oma update` で Serena を更新するかどうか。デフォルトは `true` です。 |
 
 > **設定形式:** OMA は共有設定を `.agents/oma-config.yaml` から読み込みます。 マシン固有の設定は `.agents/oma-config.local.yaml` に書きます。インストール、リンク、更新時に、このファイルが `.gitignore` に追加されます。 ローカルファイルが無効な場合は、設定の読み込みが停止します。 `OMA_MODEL_PRESET` は現在のプロセスに対してファイルの値を上書きします。
 
@@ -359,7 +355,7 @@ oma doctor
 
 このコマンドは次を確認します。
 - 選択したホスト CLI がインストールされ、実行できること。任意ツールは別に報告されます。
-- 設定した MCP サーバーのエントリが有効であること（Serena、Gortex、Context7、DevTools など）。
+- 設定した MCP サーバーのエントリが有効であること（`oma-code`、Gortex、Context7、DevTools など）。
 - 有効な SKILL.md フロントマターを持つスキルファイルが存在すること。
 - シンボリックリンクとフックスクリプトが有効な対象を指すこと。
 - ベンダー設定ファイルでフックが正しく設定されていること。

@@ -1,6 +1,6 @@
 ---
 name: oma-bootstrap
-description: Install or verify the oma CLI and its runtimes (bun, uv, serena) before any oma-* skill, agent, or workflow runs an `oma` command. Use when `oma` is missing from PATH, when a skill says to run `oma ...` and the shell reports "command not found", or on the first task in a fresh Cursor or Grok Bot workspace.
+description: Install or verify the oma CLI and its runtimes (bun, uv, oma-code) before any oma-* skill, agent, or workflow runs an `oma` command. Use when `oma` is missing from PATH, when a skill says to run `oma ...` and the shell reports "command not found", or on the first task in a fresh Cursor or Grok Bot workspace.
 ---
 
 # OMA bootstrap
@@ -18,7 +18,7 @@ OMA task. Marketplace installation supplies instructions, not runtime binaries.
 ### When to use
 An invoked skill needs an `oma` command, a configured provider, or project OMA
 state that is not ready. Check these requirements independently: a working CLI
-does not establish that Serena or the project is ready.
+does not establish that `oma-code` or the project is ready.
 
 ### When NOT to use
 For instruction-only work that needs no CLI, provider or project state, use the
@@ -51,7 +51,7 @@ the PowerShell installer with `OMA_INSTALL_NO_RUN=1`.
 | Failure | Recovery |
 |---|---|
 | Installer succeeds but `oma --version` fails | Inspect `command -v oma` and PATH. Do not create another global install that shadows an existing npm or Homebrew binary. |
-| Required Serena binary is still missing | If `uv` is available, run `uv tool install -p 3.13 serena-agent@latest` once, then `uv tool update-shell`. Report failure if it remains unavailable. |
+| `oma-code` is missing or answers that it is not installed | Run `oma code install` once; the headless installer does not fetch it. Report failure if it remains unavailable. |
 | Existing project has configuration or registration issues | Inspect `oma doctor --json`; apply only the indicated repair covered by the task's authorization and preserve local changes. |
 | Dependency or setup cannot proceed | Continue independent instruction-only work and report the blocked command. Do not substitute an invented implementation of `oma`. |
 

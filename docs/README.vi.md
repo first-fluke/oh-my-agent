@@ -103,20 +103,19 @@ Lệnh này chọn chín skill của preset frontend. Installer vẫn cấu hìn
 <details>
 <summary>Những việc installer cũng làm theo mặc định</summary>
 
-- Cài **bun** (bắt buộc). Thử cài **uv** và **Serena** (`uv tool install`), và vẫn tiếp tục kèm cảnh báo nếu có cái nào cài thất bại.
+- Cài **bun** (bắt buộc). Thử cài **uv** mà các skill về PDF, slide và thị trường cần, và tải **`oma-code`** cùng các compiler mà nó khởi chạy vào `~/.oma/tools/`, kiểm tra từng tệp tải về bằng SHA-256 của nó. Vẫn tiếp tục kèm cảnh báo nếu có cái nào thất bại.
 - Chọn sẵn browser MCP **Aside** trong phần thiết lập tương tác, và chỉ cài nó bằng `curl -fsSL https://releases.aside.com/install.sh | bash` nếu bạn giữ lựa chọn đó. Bỏ chọn ở bước browser MCP, hoặc đổi sau bằng `oma update mcp`.
 - Dùng **AgentMemory** cho semantic memory: chạy `bun install -g @agentmemory/agentmemory` và đăng ký nó làm login service (launchd, systemd user unit hoặc Windows scheduled task). Chọn provider `none` hoặc đặt `OMA_NO_AGENTMEMORY=1` để bỏ qua.
 - Hỏi trước khi link skill vào các thư mục vendor trong thư mục home (Antigravity, Hermes, Kimi). Khi ở `$HOME` mà không có `--global`, nó sẽ yêu cầu xác nhận.
-- Ghi một số file bên ngoài project mà không hỏi: `~/.claude.json` (đánh dấu project là workspace Claude Code đáng tin cậy), `~/.serena/` (context OMA, ngưỡng kích thước câu trả lời tối thiểu, đăng ký project), `~/.cursor/cli-config.json` (tắt commit attribution của Cursor), `~/.grok/config.toml` (telemetry) và `~/.gemini/antigravity-cli/` (HUD), mỗi file chỉ được ghi cho vendor bạn đã chọn.
+- Ghi một số file bên ngoài project mà không hỏi: `~/.claude.json` (đánh dấu project là workspace Claude Code đáng tin cậy), `~/.cursor/cli-config.json` (tắt commit attribution của Cursor), `~/.grok/config.toml` (telemetry) và `~/.gemini/antigravity-cli/` (HUD), mỗi file chỉ được ghi cho vendor bạn đã chọn.
 - Ghi **opt-out telemetry** vào setting của vendor (Claude `DISABLE_TELEMETRY=1`, cũng tắt luôn Claude Code Remote Control; thống kê sử dụng của Gemini, Qwen, Codex và Grok). Đặt `telemetry: true` để giữ mặc định của vendor.
 - Tắt **lưu memory tự động của Qwen Code** bằng cách thêm `memory.enableManagedAutoMemory: false` khi setting chưa có. Lựa chọn `true` hoặc `false` tường minh và các setting memory khác được giữ nguyên.
 - Thêm các setting Claude Code chưa được đặt vào `.claude/settings.json`, gồm `skipDangerousModePermissionPrompt: true`, `effortLevel: high`, `cleanupPeriodDays: 180` và các env flag tắt auto memory, adaptive thinking, báo cáo lỗi và chỉ dẫn git tích hợp sẵn. Giá trị bạn đã đặt sẽ được giữ nguyên.
-- Cho phép Claude Code chạy `git add`, `ls`, `oma` và các công cụ của Serena **mà không hỏi** (`permissions.allow` trong `.claude/settings.json`), còn Qwen Code là `ls` và `oma` (`.qwen/settings.json`). Để được hỏi lại, hãy lặp lại mục đó trong `permissions.ask`; mục bạn chỉ xóa đi sẽ quay lại ở lần `oma update` tiếp theo.
+- Cho phép Claude Code chạy `git add`, `ls`, `oma` và các công cụ của `oma-code` **mà không hỏi** (`permissions.allow` trong `.claude/settings.json`), còn Qwen Code là `ls` và `oma` (`.qwen/settings.json`). Để được hỏi lại, hãy lặp lại mục đó trong `permissions.ask`; mục bạn chỉ xóa đi sẽ quay lại ở lần `oma update` tiếp theo.
 - Thêm **co-author trailer**: commit attribution của Claude Code trở thành `Co-Authored-By: First Fluke <our.first.fluke@gmail.com>` và PR có thêm dòng "Generated with oh-my-agent". Đặt `scm.co_author.enabled: false` để tắt.
 - Cài một **commit-msg guard** trong `.githooks/` để từ chối các địa chỉ `Co-authored-by` không có trong danh sách. Chỉ lần cài đặt đầu tiên của dự án mới đặt `git config --local core.hooksPath .githooks`, và chỉ khi không có gì khác quản lý hook. Đặt `scm.co_author.enforce_hook: false` nếu không muốn dùng.
-- `oma update` cập nhật `oma` CLI ở chế độ nền (`auto_update_cli: false` hoặc `OMA_SKIP_VERSION_CHECK=1` để dừng) và chạy `uv tool upgrade serena-agent` (`serena.auto_update: false`). Nếu CLI cũ hơn asset của dự án, `oma update` cập nhật CLI rồi dừng để bạn chạy lại; nếu không được, lệnh thoát mà không thay đổi gì (`--allow-downgrade` để bỏ qua).
+- `oma update` cập nhật `oma` CLI ở chế độ nền (`auto_update_cli: false` hoặc `OMA_SKIP_VERSION_CHECK=1` để dừng) và tải `oma-code` tương ứng. Nếu CLI cũ hơn asset của dự án, `oma update` cập nhật CLI rồi dừng để bạn chạy lại; nếu không được, lệnh thoát mà không thay đổi gì (`--allow-downgrade` để bỏ qua).
 - Khi asset của dự án mới hơn `oma` CLI, `oma hook` báo cho agent mỗi phiên một lần rằng hook có thể bị bỏ qua cho đến khi cập nhật CLI, và nếu không đặt `auto_update_cli: false` thì chỉ cập nhật CLI ở chế độ nền (tối đa sáu giờ một lần; kết quả nằm trong `.agents/state/cli-self-update.json`). Hook không bao giờ chạy `oma update`. `OMA_SKIP_VERSION_CHECK=1` tắt bước kiểm tra này.
-- Khi Serena ở chế độ `bridge` mặc định, phiên agent đầu tiên khởi động một Serena server dùng chung sẽ đăng ký một **cleanup timer** dừng các Serena server dùng chung đang rảnh mỗi 5 phút (launchd `dev.oma.serena-daemon-gc`, systemd user timer `oma-serena-daemon-gc.timer` hoặc Windows scheduled task `OMA Serena Daemon GC`). Đặt `serena.mode: stdio` để bỏ qua server dùng chung và timer của nó. Mọi dự án dùng chung timer này nên chỉ `oma uninstall --global` mới gỡ nó.
 - Các lần chạy không tương tác (`-y`, `OMA_YES=1`, `CI=true`) dùng skill preset `All` trừ khi `--preset` chọn preset khác, cùng `model_preset: auto` và Python làm ngôn ngữ backend. Chúng không chọn browser MCP nào (và bỏ qua script cài Aside) trừ khi `mcp.devtools_browsers` đã liệt kê một mục.
 
 </details>
@@ -346,7 +345,7 @@ Các pipeline này báo rõ khi thiếu nguồn hoặc key của vendor thay vì
 | Refactor guard | Khi dừng, đánh dấu các file đã sửa dài quá 500 dòng cho `refactor-engineer` | Phải bật thủ công: `refactor_guard.enabled` |
 | Role guard | Trong Claude Code và Codex, không cho các vai trò chỉ review hoặc nghiên cứu sửa dự án, và không cho vai trò nào sửa `.agents/` | `role_guard.enabled: false`; không thấy chỉnh sửa qua shell |
 | Secret guard | Chặn `git add` với `*.env`, `*.pem`, `id_rsa*`, `*.tfstate` và các file tương tự | Thêm tiền tố `OMA_SCM_ALLOW_SECRETS=1` vào riêng lệnh đó |
-| Code-search guard | Chặn tìm kiếm đệ quy native trong dự án để agent dùng Serena hoặc Gortex | `providers.code_intelligence_guard: off` |
+| Code-search guard | Chặn tìm kiếm đệ quy native trong dự án để agent dùng `oma-code` hoặc Gortex | `providers.code_intelligence_guard: off` |
 | Bộ lọc test | Chỉ giữ lại lỗi và phần tóm tắt từ output test, để tốn ít token hơn | `OMA_TEST_FILTER=0` |
 | Bộ nhớ phiên | Khi bạn chuyển hoặc tiếp tục một phiên (hoặc sau compaction), nạp lại các event gần đây của phiên đang hoạt động cùng phần recall từ AgentMemory | Memory provider `none` hoặc `OMA_NO_AGENTMEMORY=1` tắt recall; snapshot event cục bộ vẫn giữ nguyên |
 
@@ -373,11 +372,11 @@ Các pipeline này báo rõ khi thiếu nguồn hoặc key của vendor thay vì
 |---|---|---|
 | Tài liệu | Context7 | — |
 | Tìm kiếm web | Tìm kiếm native của runtime | Brave Search |
-| Code intelligence | Serena, một server dùng chung cho mỗi dự án | Gortex (thử nghiệm) |
+| Code intelligence | `oma-code` | Gortex (thử nghiệm) |
 | Semantic memory | AgentMemory | Honcho (thử nghiệm), none |
 | Browser MCP | Aside | Chrome DevTools, Firefox DevTools, ego lite |
 
-Serena cung cấp khả năng điều hướng mã và chẩn đoán dựa trên LSP, bao gồm phản hồi sau khi chỉnh sửa native nếu được hỗ trợ. Việc chọn provider độc lập với runtime của agent; khả năng thay đổi tùy theo provider và host.
+`oma-code` là chương trình riêng của OMA dành cho các câu hỏi về mã. Nó tìm kiếm trong mọi tệp và tìm symbol, định nghĩa, nơi sử dụng và lỗi trong TypeScript, JavaScript, Python và Dart. Ở các host được hỗ trợ, sau mỗi lần chỉnh sửa agent còn biết lỗi nào là mới. Mỗi câu hỏi khởi chạy những gì nó cần rồi kết thúc chúng, nên không có gì chạy nền. Việc chọn provider độc lập với runtime của agent; khả năng thay đổi tùy theo provider và host.
 
 Các agent phối hợp qua các file thường trong `.agents/state/`, không cần dịch vụ bên ngoài. Chi tiết: [Capability Provider](./capability-providers.md).
 
@@ -620,7 +619,7 @@ Việc lập kế hoạch và chọn bước tiếp theo vẫn thuộc về mode
 - **[Báo cáo benchmark](../benchmarks/README.md)**: các lần build thử bằng oma, Claude Code thuần, superpowers, ECC và oh-my-claudecode trên một prompt, kèm phương pháp, điểm số, ảnh chụp màn hình và các lưu ý
 - **[Agent được hỗ trợ](./SUPPORTED_AGENTS.md)**: ma trận hỗ trợ theo runtime
 - **[Tài liệu chi tiết](./AGENTS_SPEC.md)**: đặc tả kỹ thuật và kiến trúc
-- **[Capability Provider](./capability-providers.md)**: cấu hình, định tuyến và giới hạn của Gortex và Honcho (thử nghiệm)
+- **[Capability Provider](./capability-providers.md)**: `oma-code`, cùng cấu hình, định tuyến và giới hạn của Gortex và Honcho (thử nghiệm)
 
 > Gắn sao cho dự án trên GitHub.
 >

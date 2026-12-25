@@ -81,8 +81,6 @@ Voer `oma update` uit om een oudere CUE-configuratie te migreren. OMA maakt een 
 | Sleutel | Standaard | Wanneer toegepast |
 |-----|---------|--------------|
 | `auto_update_cli` | `true` | Beide bestanden ontbreken of de sleutel ontbreekt |
-| `serena.mode` | `bridge` | Beide bestanden ontbreken of de sleutel ontbreekt |
-| `serena.auto_update` | `true` | Beide bestanden ontbreken of de sleutel ontbreekt |
 | `telemetry` | `false` | Beide bestanden ontbreken of de sleutel ontbreekt |
 | `vendor_auto_update` | niet ingesteld | Beide bestanden ontbreken of de sleutel ontbreekt; de update-instellingen van de vendors blijven dan ongemoeid |
 | `language` | `en` | Beide bestanden ontbreken of de sleutel ontbreekt |
@@ -106,6 +104,6 @@ voor semantisch geheugen overschrijft de globale AgentMemory-selectie.
 - `diagram` is buiten gebruik gesteld en wordt genegeerd: `archify` en `stack-diagram` worden nu rechtstreeks als upstream agent-skills opgelost, zonder eigen CLI-commando en zonder configuratiesectie. Zie [Diagramengine](/docs/guide/diagram-engine).
 - `video.hyperframes.check_interval_min` beperkt hoe vaak de per-run HyperFrames-toolchain op de nieuwste versies wordt gecontroleerd (`oma video compose`, `oma update`); de heygen-com/hyperframes-skills zijn installs via de skills-CLI.
 - `market` (`path|python|save_dir`) configureert de geïnstalleerde `last30days`-engine achter `oma market`; `managed|channel|check_interval_min` zijn verouderd en worden genegeerd. Zie [Market Research](/docs/guide/market-research).
-- Het getypeerde runtime-schema dekt `providers`, `free`, `agents`, `models`, `vendors`, `session`, `docs` en de sparse skillsecties. Meegeleverde sjablonen bevatten ook blokken die door consumers worden beheerd, zoals `scm`, `memory`, `serena_reaper` en `mcp`; hun consumers beheren de geneste sleutels. Leid geen sleutel af uit deze lijst: gebruik de [configuratiereferentie](/docs/guide/configuration-reference) en de featuregids voor dat blok.
+- Het getypeerde runtime-schema dekt `providers`, `free`, `agents`, `models`, `vendors`, `session`, `docs` en de sparse skillsecties. Meegeleverde sjablonen bevatten ook blokken die door consumers worden beheerd, zoals `scm`, `memory` en `mcp`; hun consumers beheren de geneste sleutels. Leid geen sleutel af uit deze lijst: gebruik de [configuratiereferentie](/docs/guide/configuration-reference) en de featuregids voor dat blok.
 - `oma-config.yaml` rechtstreeks bewerken is veilig. `oma install` en `oma update` gebruiken veldvervanging op regexniveau en behouden door de gebruiker bewerkte sleutels die ze niet beheren, zoals aangepaste `agents:`-overrides en `session.quota_cap`.
 - `oma update` voegt bovendien top-level sleutels toe die het meegeleverde sjabloon definieert maar die in jouw bestand ontbreken, met de standaardwaarden uit het sjabloon, onder een marker `# Added by oma update`. Sleutels die al bestaan worden nooit aangepast: bestaande inhoud blijft byte-identiek. Sleutels die je bewust hebt verwijderd, verschijnen opnieuw met de standaardwaarde uit het sjabloon. Stel de waarde expliciet in in plaats van de sleutel te verwijderen als je daarvan wilt afwijken.

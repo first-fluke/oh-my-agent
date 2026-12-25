@@ -464,7 +464,7 @@ Las guías cubren cuatro capas (L3, L4, mesh, L7), cuatro fronteras (multi-tenan
 - Cada hallazgo de defecto debe ser reproducible; las hipótesis y las comprobaciones no disponibles se registran como brechas de verificación, y no se emite ningún PASS mientras queden comprobaciones obligatorias sin verificar
 - Los hallazgos de seguridad aquí son hallazgos de revisión de código; los candidatos de escáneres, la prueba de explotación y las disposiciones `confirmed` / `needs_validation` pertenecen a oma-security
 - Proporcionar código de remediación, no solo descripciones
-- Para pruebas de Vitest, pytest y Dart (`package:test`, `flutter_test`), ejecutar la auditoría de test smells (`resources/test-smell-audit.md`) mediante el REPL de Serena cuando esté disponible. Informa de general fixture, eager test, lazy test, dependent test, verbose test, overcommented test, complex snapshot con archivo, símbolo y evidencia, y en Dart también los test smells que ningún lint de Dart detecta (aserciones ausentes, condicionales y redundantes, manejo de excepciones con try/catch, esperas fijas, skips sin motivo, nombres duplicados, pruebas vacías, `debugPrint`); los hallazgos se corrigen en las pruebas, no se suprimen
+- Para pruebas de Vitest, pytest y Dart (`package:test`, `flutter_test`), ejecutar la auditoría de test smells (`resources/test-smell-audit.md`) cuando `oma-code` sea el proveedor de inteligencia de código. Informa de general fixture, eager test, lazy test, dependent test, verbose test, overcommented test, complex snapshot con archivo, símbolo y evidencia, y en Dart también los test smells que ningún lint de Dart detecta (aserciones ausentes, condicionales y redundantes, manejo de excepciones con try/catch, esperas fijas, skips sin motivo, nombres duplicados, pruebas vacías, `debugPrint`); los hallazgos se corrigen en las pruebas, no se suprimen
 
 ---
 
@@ -484,10 +484,10 @@ Las guías cubren cuatro capas (L3, L4, mesh, L7), cuatro fronteras (multi-tenan
 - Buscar patrones similares en otros lugares
 - Escribir un informe del bug en `.agents/results/bugs/` cuando lo pida el usuario o el flujo activo, o si el bug es CRITICAL/HIGH (plantilla: `resources/bug-report-template.md`)
 
-**Herramientas de inteligencia de código usadas (Gortex o Serena):**
-- `s.lsp.find_symbol` o navegación de símbolos de Gortex: localizar la función
-- `s.lsp.find_referencing_symbols` o análisis de impacto de Gortex: encontrar todos los usos
-- `s.fs.search_for_pattern` o búsqueda de Gortex: encontrar problemas similares
+**Herramientas de inteligencia de código usadas (`oma-code` o Gortex):**
+- `code_symbols` o navegación de símbolos de Gortex: localizar la función
+- `code_references` o análisis de impacto de Gortex: encontrar todos los usos
+- `code_search` o búsqueda de Gortex: encontrar problemas similares
 
 ---
 

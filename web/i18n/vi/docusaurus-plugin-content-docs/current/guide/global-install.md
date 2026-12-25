@@ -128,7 +128,7 @@ oma uninstall --global --dry-run
 oma uninstall --global
 ```
 
-Lệnh uninstall tách file do oma sở hữu khỏi file do user sở hữu. Nó chỉ xóa các skill được ghi là do OMA quản lý trong `managed-skills.json` dưới `.agents/state/`; marker `<!-- oma:generated -->` nhận diện các file prompt Copilot được tạo ra. Nội dung do user sở hữu (`oma-config.yaml`, `mcp.json` và các skill không được ghi là managed) không bao giờ bị xóa. Chạy `--dry-run` trước để xem danh sách chính xác.
+Lệnh uninstall tách file do oma sở hữu khỏi file do user sở hữu. Nó chỉ xóa các skill được ghi là do OMA quản lý trong `managed-skills.json` dưới `.agents/state/`; marker `<!-- oma:generated -->` nhận diện các file prompt Copilot được tạo ra. Nó cũng gỡ hook, agent được tạo ra và entry MCP của OMA khỏi mọi thư mục vendor, đồng thời xóa service AgentMemory, `oma-code` và các timer mà phiên bản cũ đã thiết lập cho Serena. Nội dung do user sở hữu (`oma-config.yaml`, `mcp.json` và các skill không được ghi là managed) không bao giờ bị xóa. Chạy `--dry-run` trước để xem danh sách chính xác.
 
 Để gỡ project install, bỏ `--global`:
 
@@ -157,7 +157,7 @@ Dữ liệu global mặc định nằm dưới `~/.oma`. Khi đặt `OMA_HOME`, 
 | Định nghĩa global, config, metadata cài đặt | `~/.oma/.agents/` |
 | Schedule manifest, environment đã capture, run log | `~/.oma/schedule/` |
 | Backup global | `~/.oma/backup/` |
-| Registry, lock, log của Serena | `~/.oma/state/serena/` |
+| `oma-code` cùng các compiler mà nó khởi chạy | `~/.oma/tools/oma-code/` |
 | Index tên key của Vault | `~/.oma/state/vault-index.json` |
 | Profile, L1 session, project runtime | `~/.oma/u/<profile>/` (`<OMA_STATE_HOME>/u/<profile>/` khi đặt `OMA_STATE_HOME`) |
 

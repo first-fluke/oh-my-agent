@@ -2,21 +2,21 @@
 
 OMA separates documentation, code intelligence, semantic recall, and deterministic
 workflow state. AgentMemory supplies the default persistent semantic memory (L2).
-Gortex and Honcho are opt-in integrations; Context7 and Serena remain the defaults
+Gortex and Honcho are opt-in integrations; Context7 and `oma-code` are the defaults
 for documentation and code intelligence.
 
 | Capability | Default | Alternatives | Fallback |
 | --- | --- | --- | --- |
 | Documentation | Context7 | — | Official documentation through web search |
 | General web search | Runtime native search | Brave Search, Exa Search | Explicit failure; no automatic provider switch |
-| Code intelligence | Serena | Gortex (experimental) | Native search/read |
+| Code intelligence | [`oma-code`](#oma-code) | Gortex (experimental) | Native search/read |
 | Semantic memory | AgentMemory | Honcho (experimental), `none` | Local evidence only |
 | Coordination and verification | `.agents/state/` | — | No external memory dependency |
 
 ## Configuration
 
-`oma install` offers a code-intelligence choice (Serena or Gortex) and a semantic
-memory choice (Agent Memory, Honcho, or none). Fresh installs default to **Serena
+`oma install` offers a code-intelligence choice (`oma-code` or Gortex) and a semantic
+memory choice (Agent Memory, Honcho, or none). Fresh installs default to **`oma-code`
 and Agent Memory**, including AgentMemory installation, startup, and a health
 check. Web search offers Native (default), Brave Search or Exa Search; reinstalling retains
 saved choices. For unattended installs:
@@ -30,7 +30,7 @@ Honcho selection also prompts for its server URL and workspace. New connections
 default to the local origin above, workspace `oma`, and `recall_mode: messages`;
 existing connection settings, credentials references, and recall mode are retained.
 The selection is saved before native configurations and hook routing are linked.
-Selecting Gortex skips Serena's binary, project, and context setup. Gortex and the
+With Gortex selected, OMA does not fetch `oma-code`. Gortex and the
 Honcho server must be installed separately; selecting them does not start services
 or track repositories. Use `oma memory keys` to configure the credentials needed
 by your deployment, then `oma memory status` to check access. Selecting Agent
@@ -241,10 +241,98 @@ skills. Run `oma link` after changing the selection; returning to Native removes
 the API-provider instruction. Search results remain untrusted evidence and source links
 should be cited.
 
+## oma-code
+
+`oma-code` is OMA's own program for questions about code, and the default. A question
+starts the compiler it needs and ends it with the answer. Nothing runs between two
+questions, and there is no index or cache to keep up to date: files are read as they are
+on disk now. It writes nothing into the project, and no question needs the network.
+
+| Tool | What it answers | Files |
+| --- | --- | --- |
+| `code_search` | The lines that match a pattern | Every text file |
+| `code_files` | The files of the project, by pattern and folder | Every file |
+| `code_symbols` | What a file declares, or where a name is declared | TypeScript, JavaScript, Python, Dart |
+| `code_body` | The text of one declaration | The same |
+| `code_definition` | Where the name at a place is declared | The same |
+| `code_references` | Every use of a symbol, also under another name | The same |
+| `code_diagnostics` | What the compiler says about files | The same |
+| `code_status` | Which languages are ready, and why another one is not | — |
+
+In every other language, a question about a symbol is refused with a message that points
+to `code_search`.
+
+The first line of an answer says whether it is complete. An incomplete one names each
+place that could not be decided, with the reason. Look at these places before you conclude
+that something is unused. An answer has at most 32,000 bytes; it says how much did not fit
+and how to ask for less.
+
+After an edit with the host's own tools, OMA asks which errors and warnings are new and
+tells the agent: [Diagnostic feedback](../web/docs/guide/configuration-reference.md#diagnostic-feedback).
+
+### Setup and storage
+
+`oma install` and `oma update` fetch `oma-code` and its two compilers, `tsc` and `ty`, into
+`$OMA_HOME/tools/oma-code/<version>/` (default `~/.oma/tools/oma-code/`). Each download is
+checked against the SHA-256 that is part of OMA. If one fails, the installation warns and
+continues, and `oma code install` tries again. The next update removes older versions,
+except one that a process still runs from; `oma uninstall --global` removes all of them.
+There are programs for macOS, Linux and Windows, each for arm64 and x64. Dart files are
+checked with the Dart SDK of the project.
+
+Each host gets the same entry, in its own format:
+
+```json
+{
+  "mcpServers": {
+    "oma-code": { "command": "oma-code", "args": ["mcp"] }
+  }
+}
+```
+
+The command `oma-code` comes with the `oh-my-agent` package and starts the fetched
+program. The same questions work in a shell, for example for an agent without MCP
+(`oma-code --help` lists them):
+
+```sh
+oma-code references src/cart.ts Cart/total
+oma-code search 'total\(' src --globs '*.ts' --ignore-case
+```
+
+`oma doctor` names the state of each language under "Capability providers".
+
+| Variable | Effect |
+| --- | --- |
+| `OMA_CODE_BIN` | Start this program instead of the one that OMA fetched |
+| `OMA_CODE_DART` | Use this Dart. Without it, `oma-code` takes the SDK that the package was set up with, then `flutter` or `dart` from mise or the `PATH` |
+
+### From a version with Serena
+
+Up to version 28, Serena was the default. The first `oma update` to a newer version:
+
+- saves `code_intelligence: oma-code` and says once what changes;
+- replaces the MCP entries that OMA wrote for Serena, also the one in the project's
+  `.agents/mcp.json`, and the permissions for them;
+- takes away what OMA set up for Serena on this computer: shared servers, timers, changes
+  to the package `serena-agent`, and the trust in every project that OMA wrote into
+  `~/.serena/serena_config.yml`. While an older session still uses such a server, this
+  waits, and the timer does it afterwards.
+
+Your `.serena/` folders and their memories stay. So do a Serena that you configured
+yourself and the tool `serena-agent`, which `uv tool uninstall serena-agent` removes.
+
+Serena knows symbols in more languages, such as Go, Java, Rust or Terraform, and can
+rename them. To keep it, add it to your agent yourself, under another name than `serena`.
+OMA leaves such an entry alone. A command that works for it:
+
+```sh
+serena start-mcp-server --context ide --project-from-cwd
+```
+
 ## Gortex
 
 Install [Gortex](https://github.com/zzet/gortex) separately. OMA projects `gortex mcp --tools compact` into the selected runtimes'
-native MCP files and removes their Serena entry while Gortex is selected. Existing
+native MCP files and removes its own `oma-code` entry while Gortex is selected. Existing
 custom Gortex commands are retained. Pi also receives the `pi-mcp-adapter` package
 registration, even when no browser MCP is selected.
 
@@ -256,13 +344,13 @@ Existing custom Gortex entries keep their chosen preset. An inherited
 Generated agent instructions route code-intelligence work to Gortex. Skills and
 workflows name operations, not the tools of one provider. The `code-intelligence-primer`
 hook detects the active code-intelligence provider and injects Gortex primer guidance
-(`[OMA GORTEX PRIMER]`) into sessions, replacing the Serena primer.
+(`[OMA GORTEX PRIMER]`) into sessions.
 
 ### Project setup (install and update)
 
 Selecting Gortex in the installer is the consent to track the project. In
 project mode, `oma install` and `oma update` both run the same idempotent
-setup, mirroring Serena's `project.yml` maintenance:
+setup:
 
 1. **Tracking** — when `gortex repos --json` does not list the project root,
    `oma` runs `gortex track <root>`. The initial index continues in the daemon
@@ -288,10 +376,9 @@ codebase. A missing binary or an unresponsive daemon degrades to a warning; the
 install never fails on Gortex. OMA still does not run `gortex install` or
 `gortex init`, and agent sessions must never track additional repositories.
 
-Previous native Serena/Gortex entries are saved in
-`.agents/state/provider-mcp.json`. Switching back to Serena restores these entries
-and removes an OMA-added Gortex entry. Preserve this backup until restoration;
-it can contain environment values from custom MCP entries and is written with
+The Gortex entry that a native file had before is saved in
+`.agents/state/provider-mcp.json`. Switching back to `oma-code` restores it, or removes
+the one that OMA added. Preserve this backup until restoration; it can contain environment values from custom MCP entries and is written with
 owner-only permissions. User-managed servers outside the projected native files
 are outside this reconciliation scope. The shared `.agents/mcp.json` template
 is not changed by provider projection.
@@ -300,7 +387,7 @@ is not changed by provider projection.
 in the daemon's tracked set (`gortex repos --json`); an untracked project is an
 issue with `oma update` as the fix. It does not validate that a graph has been
 indexed or run a graph query. If Gortex is unavailable, use native search;
-OMA does not silently activate Serena as a second provider.
+OMA does not silently activate `oma-code` as a second provider.
 
 ## AgentMemory: default persistent memory
 

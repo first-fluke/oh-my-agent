@@ -81,7 +81,7 @@ Die eingecheckten Definitionsdateien decken die Laufzeitrollen ab, eine Datei pr
 | Agent | Rolle | Kernfähigkeiten |
 |-------|------|-----------------|
 | **oma-qa** | Qualitätssicherung | Sicherheitsaudit (OWASP Top 10), Performance-Analyse, Barrierefreiheit (WCAG 2.2 AA) und Codequalitäts-Review. Schweregrade: CRITICAL/HIGH/MEDIUM/LOW mit Datei:Zeile und Behebungscode. Unterstützt ISO/IEC 25010 und die Testausrichtung nach ISO/IEC 29119. Scanner-gestützte Scans und Penetrationstests gehören zu `oma-security`. Ressourcen: `execution-protocol.md`, `iso-quality.md`, `checklist.md`, `error-playbook.md`. |
-| **oma-debug** | Fehlerdiagnose und -behebung | Reproduzieren-zuerst-Methodik, Grundursachenanalyse, minimale Korrekturen, obligatorische Regressionstests und Suche nach ähnlichen Mustern. Verwendet Code-Intelligence-MCP-Tools (Gortex oder Serena) zur Symbolverfolgung. Ressourcen: `execution-protocol.md`, `bug-report-template.md`, `error-playbook.md`. |
+| **oma-debug** | Fehlerdiagnose und -behebung | Reproduzieren-zuerst-Methodik, Grundursachenanalyse, minimale Korrekturen, obligatorische Regressionstests und Suche nach ähnlichen Mustern. Verwendet Code-Intelligence-MCP-Tools (`oma-code` oder Gortex) zur Symbolverfolgung. Ressourcen: `execution-protocol.md`, `bug-report-template.md`, `error-playbook.md`. |
 | **oma-refactor** | Verhaltenserhaltendes Refactoring | Sichere schrittweise Umstrukturierung mit Charakterisierungstests als Schutz. Hotspot-Auswahl (Komplexität × Änderungsrate), Code-Smell-/SATD-Auswahl, Rückkehr nach der Mikado-Methode bei Fehlschlag, Expand-Contract für zustandsbehaftete Änderungen und kleine reine Refactoring-Schritte ohne Verhaltensänderung. Engine-first-Transformationen (IDE-Umbenennung, jscodeshift/ast-grep), Metriken über ein installiertes `lizard` / `radon`. Lesbarkeit ist das Ziel; Metriken sind nur Näherungen. |
 
 ### Lokalisierung, Koordination und Git
@@ -192,7 +192,7 @@ oh-my-agent funktioniert mit den ausgewählten KI-gestützten IDEs und CLIs übe
 | **Codex CLI** | Skills automatisch geladen | Modellvermittelte parallele Anfragen |
 | **Cursor** | Skills über `.cursor/`-Integration | `Task` (`/agent-name`) + `oma agent spawn` |
 | **OpenCode** | Skills + In-Process-Plugin-Bridge + erzeugte Subagenten (`.opencode/agents/`) | `oma agent spawn --vendor opencode` |
-| **Kimi Code CLI** | Hooks + Skills in `~/.kimi-code/` (zustimmungsgebundener HOME-Schreibzugriff; liest auch SSOT `.agents/skills/` nativ); projektbezogenes Serena-MCP | `oma agent spawn --vendor kimi` |
+| **Kimi Code CLI** | Hooks + Skills in `~/.kimi-code/` (zustimmungsgebundener HOME-Schreibzugriff; liest auch SSOT `.agents/skills/` nativ); projektbezogenes `oma-code`-MCP | `oma agent spawn --vendor kimi` |
 
 Das Starten von Agenten passt sich über Vendor-Erkennung und die aktive Konfiguration an jeden ausgewählten Vendor an. Laufzeiten desselben Vendors können native Subagenten verwenden; domänenübergreifende Arbeit fällt auf `oma agent spawn` zurück. Die Dispatch-Regeln stehen unter [Parallele Ausführung](../core-concepts/parallel-execution.md).
 

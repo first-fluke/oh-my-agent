@@ -156,7 +156,7 @@ Upstream 참고 자료: [클라이언트 설정](https://github.com/tashfeenahme
 ```yaml
 # .agents/oma-config.yaml
 providers:
-  code_intelligence: serena          # capability selectors stay strings
+  code_intelligence: oma-code        # capability selectors stay strings
   exaone:                            # an object = an LLM provider
     base_url: https://api.exaone.ai/v1
     api_key_env: EXAONE_API_KEY      # the variable name, never the key

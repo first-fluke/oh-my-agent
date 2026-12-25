@@ -92,7 +92,7 @@ L1 là [event log](#event-log): trạng thái workflow cục bộ, chỉ nối t
 
 ### Capability provider {#capability-provider}
 
-Capability provider là công cụ hoặc dịch vụ bên ngoài mà OMA dùng cho một capability, được chọn dưới `providers` trong `.agents/oma-config.yaml`. Các capability gồm tài liệu (`docs`, mặc định `context7`), tìm kiếm web (`web`, mặc định `native`), code intelligence (`code_intelligence`, mặc định `serena`) và semantic memory (`semantic_memory`, mặc định `agentmemory`). Chạy `oma link` sau khi đổi provider. Xem [Các key cấp cao nhất](../guide/configuration-reference.md#top-level-keys) và [Các mặc định quan trọng](./important-defaults.md).
+Capability provider là công cụ hoặc dịch vụ bên ngoài mà OMA dùng cho một capability, được chọn dưới `providers` trong `.agents/oma-config.yaml`. Các capability gồm tài liệu (`docs`, mặc định `context7`), tìm kiếm web (`web`, mặc định `native`), code intelligence (`code_intelligence`, mặc định `oma-code`) và semantic memory (`semantic_memory`, mặc định `agentmemory`). Chạy `oma link` sau khi đổi provider. Xem [Các key cấp cao nhất](../guide/configuration-reference.md#top-level-keys) và [Các mặc định quan trọng](./important-defaults.md).
 
 ## Plan và file nguồn
 

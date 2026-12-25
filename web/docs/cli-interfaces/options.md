@@ -51,7 +51,7 @@ Command paths use spaces, not colons, and several commands and options were rena
 - The bare group names `state` and `stats` now print the group's help instead of running.
 - An old option fails with `Removed option <old>. Use <new>.`; the removed `state` and `stats` action flags fail with `Removed option <old>. Use an explicit action; see oma --help.`
 
-Only `schedule:run` and `serena daemon:gc` still resolve, so OS scheduler entries written by older versions keep working.
+What older versions wrote into schedulers, MCP files and Git hooks keeps working: `schedule:run`, `bridge`, `serena check`, `serena reap` and `serena daemon:gc` still resolve.
 
 | Old command | Use now |
 |:------------|:--------|
@@ -174,8 +174,8 @@ a role bundle (`all`, `engineer`, `researcher`, or `marketing`) or a legacy
 skill-only name (`fullstack`, `frontend`, `research`, `content`, and the other
 named skill presets). It overrides the interactive preset prompt and the
 unattended `all` default. A role bundle seeds the skill list, the DevTools
-browser MCP selection, and the code-intelligence provider (Serena for every
-role bundle); each seeded value can be changed at its own prompt or with its
+browser MCP selection, and the code-intelligence provider (`oma-code` for
+every role bundle); each seeded value can be changed at its own prompt or with its
 provider flag, and a role bundle is saved as top-level `preset:` in
 `.agents/oma-config.yaml` for `oma update` to re-apply. A legacy skill-only
 name selects only the skill axis and is not saved as `preset:`. Unknown names,

@@ -47,17 +47,17 @@ oma doctor --profile
 | `vendor_auto_update` | boolean | unset | 统一控制所有所选供应商 CLI 的自动更新：`false` 写入各供应商的更新退出选项，`true` 删除 OMA 写入的退出选项，没有该键时不改动供应商的更新设置。各供应商的键见[说明](/docs/guide/oma-config-semantics#notes)。 |
 | `model_preset` | 非空字符串 | 新模板中为 `auto` | `auto`、内置模型预设或 `providers.<name>` 键。`OMA_MODEL_PRESET` 可为单个进程覆盖它。 |
 | `free` | `base_url`、`api_key_env`、`model` | unset | `providers.free` 的旧写法（其中 `model` 即 `default_model`）；仍会被读取，`oma update` 会把它移走。 |
-| `providers` | `docs`、`web`、`code_intelligence`、`code_intelligence_guard`、`semantic_memory`；`brave`、`exa`、`honcho` 凭据区块；其他任意 `<name>` → LLM 提供方对象 | `context7`、`native`、`serena`、`block`、`agentmemory`；无凭据或 LLM 提供方 | 选择文档、搜索、代码智能和语义内存提供方，保存它们的凭据引用，并声明智能体可以经其路由的 LLM 端点。请参阅[提供方](#providers)。 |
+| `providers` | `docs`、`web`、`code_intelligence`、`code_intelligence_guard`、`semantic_memory`；`brave`、`exa`、`honcho` 凭据区块；其他任意 `<name>` → LLM 提供方对象 | `context7`、`native`、`oma-code`、`block`、`agentmemory`；无凭据或 LLM 提供方 | 选择文档、搜索、代码智能和语义内存提供方，保存它们的凭据引用，并声明智能体可以经其路由的 LLM 端点。请参阅[提供方](#providers)。 |
 | `brave`、`exa`、`honcho` | 与 `providers` 下相同 | unset | `providers.brave`、`providers.exa` 和 `providers.honcho` 的旧顶层写法；仍会被读取，`oma update` 会把它们移走。 |
 | `agents` | 智能体 ID → `model`，可选的 `effort`、`thinking`、`memory`；`default` → `cli`、`effort`、`thinking`、`memory` | 预设解析；`default.cli` 回退为 `claude`（提供方路由时为 `codex`） | 在所选预设之上应用的每个智能体覆盖。`effort` 为 `none`、`low`、`medium`、`high` 或 `xhigh`；`memory` 为 `user`、`project` 或 `local`。`agents.default` 为每个未自行设置这些字段的角色填入它们，它的 `cli`（`claude`、`codex`、`cursor`、`antigravity`、`qwen`、`grok`、`kimi`、`kiro`、`opencode`、`pi` 之一）仅由 `oma agent spawn` 读取，是没有其他方式选定供应商时使用的供应商：`auto` 下未检测到运行时，或提供方路由在 `--vendor`、`OMA_RUNTIME_VENDOR` 和检测到的运行时之后。`<provider>/<model-id>` 形式的模型会把该角色路由到对应的 LLM 提供方。 |
 | `models` | 模型 slug → CLI 映射 | unset | 支持的供应商 CLI 的内联模型定义。`cli_model` 和 `supports.native_dispatch_from` 仅由 `oma agent spawn` 读取。 |
 | `custom_presets`, `agents.orchestrator` | 任意 | 忽略 | 已移除。两个键都不再读取；仍包含它们的文件照常解析，`oma doctor` 会指出该键。请使用 `auto` 或内置 `model_preset`，并把差异写在 `agents.<id>` 中。 |
+| `serena`, `serena_reaper` | 任意 | 忽略 | 已移除。两个键都不再读取；仍包含它们的文件照常解析，`oma doctor` 会指出该键。 |
 | `vendors` | 所选供应商 ID 的 `string[]` | 缺省时：`oma link` 使用所有可链接供应商，`oma update` 使用项目目录已存在的供应商 | 选择 `oma install` 和 `oma update` 投影哪些供应商集成。调度能力映射位于托管编排配置中，请参阅[供应商选择和调度元数据](#vendor-selection-and-dispatch-metadata)。 |
 | `default_cli` | 供应商 ID | unset | `agents.default.cli` 的旧写法；仍会被读取，`oma update` 会把它移走。 |
 | `session.quota_cap` | `tokens`、`spawn_count`、`per_vendor: map<string, integer>` | 每个省略的维度都不设上限 | 在下一次 `oma agent spawn` 前检查已记录的 token 用量和生成次数限制；原生子智能体和 Orca worker 不计入。请参阅[会话配额上限](#session-quota-caps)。 |
-| `diagnostic_feedback` | `enabled`、`host_diagnostics`、`timeout_ms` | 支持的终端宿主自动启用，`false`，`1400` | 比较原生文件编辑前后的 Serena 诊断；请参阅[诊断反馈](#diagnostic-feedback)。 |
+| `diagnostic_feedback` | `enabled`、`host_diagnostics`、`timeout_ms` | 支持的终端宿主自动启用，`false`，`1400` | 比较原生文件编辑前后的 `oma-code` 诊断；请参阅[诊断反馈](#diagnostic-feedback)。 |
 | `docs` | `auto_verify`、`check_urls`、`exclude`、`i18n` | `false`、`true`、`[]`、`web/` 下的 Docusaurus 文件夹 | `oma docs verify` 的行为和扫描排除项。`i18n` 告诉 `oma docs i18n` 和 `oma docs lint` 原文和译文在哪里，例如 `{ locales: [ko], paths: { docs/en: "docs/{lang}", README.md: "README.{lang}.md" } }`。 |
-| `serena` | `mode: bridge\|stdio`, `auto_update`, `language_server_idle_minutes`, `idle_minutes` | `bridge`, `true`, `5`, `15` | Serena MCP 传输和更新行为。两个时限用于停止闲置的语言服务器和共享 Serena；`0` 表示关闭该时限。 |
 | `mcp.devtools_browsers` | `aside`、`chrome`、`ego`、`firefox` 或 `[]` | unset = 保留现有设置 | 协调时选择浏览器 DevTools MCP。明确的空列表会移除所选浏览器条目。 |
 | `video` | 技能拥有的 sparse 映射 | 技能默认值；请参阅[视频生成](/docs/guide/video-generation) | 视频路由、供应商顺序、输出、成本、限制和 HyperFrames 刷新设置。 |
 | `image` | 技能拥有的 sparse 映射 | 技能默认值；请参阅[图像生成](/docs/guide/image-generation) | 图像供应商、尺寸、质量、输出、比较和成本设置。 |
@@ -72,13 +72,12 @@ oma doctor --profile
 
 | 区块 | 消费者读取的键 | 默认值 | 作用 |
 | --- | --- | --- | --- |
-| `memory.gc` | `keep_sessions`、`max_age_days` | 保留 100 个会话；清理早于 50 天的 Serena 产物；`0` 禁用按年龄清理 | `oma memory gc` 的默认值；命令标志会覆盖它们。 |
-| `serena_reaper` | `enabled`、`policy: lru\|idle`、`keep_warm`、`idle_minutes`、`grace_seconds` | `false`、`lru`、`2`、`10`、`90` | 控制定时 Serena LSP 清理路径。交互式 `oma serena reap` 仍需显式运行；计划的 quiet 运行需要选择启用。 |
+| `memory.gc` | `keep_sessions`、`max_age_days` | 保留 100 个会话；清理早于 50 天的运行产物；`0` 禁用按年龄清理 | `oma memory gc` 的默认值；命令标志会覆盖它们。 |
 | `refactor_guard` | `enabled`、`max_lines` | `false`、`500` | 选择启用停止钩子的行数预算，并设置每个文件的代码预算。 |
 | `role_guard` | `enabled` | `true` | 在 Claude Code 和 Codex 中，阻止只做审查或调研的角色（`qa-reviewer`、`design-reviewer`、`judge`、`research-explorer`）编辑项目，并阻止任何角色编辑 `.agents/`。如果由智能体开发 `.agents/` 中的内容，请将其关闭。 |
 | `scm` | `conventional_commits`、`branching_strategy`、`require_pr_for_default_branch`、`co_author.*`、`forbidden_patterns`、`allowed_exceptions` | 随附模板启用约定式提交和 PR 保护，并提供模板的共同作者及文件名列表 | 管理 SCM 技能、提交钩子和密钥模式保护。在启用共同作者尾注前，用你自己的值替换模板身份值。 |
 
-这些区块通过配置透传接受，并由相应功能或工作流解释。`serena_reaper` 解析器只读取上面所示的 snake_case 键，并忽略 camelCase。添加嵌套键前请阅读对应功能指南；此页不会凭空添加所列消费者之外的键。
+这些区块通过配置透传接受，并由相应功能或工作流解释。添加嵌套键前请阅读对应功能指南；此页不会凭空添加所列消费者之外的键。
 
 ## 精确的嵌套对象 {#exact-nested-objects}
 
@@ -90,7 +89,7 @@ oma doctor --profile
 | --- | --- | --- |
 | `docs` | `context7` | `context7` |
 | `web` | 搜索提供方 ID（小写字母、数字、`_`、`-`），例如 `native` 或 `brave` | `native` |
-| `code_intelligence` | `serena`、`gortex` | `serena` |
+| `code_intelligence` | `oma-code`、`gortex` | `oma-code` |
 | `code_intelligence_guard` | `block`、`off` | `block` |
 | `semantic_memory` | `agentmemory`、`honcho`、`none` | `agentmemory` |
 
@@ -107,7 +106,7 @@ oma doctor --profile
 
 ```yaml
 providers:
-  code_intelligence: serena
+  code_intelligence: oma-code
   exaone:
     base_url: https://api.exaone.ai/v1
     api_key_env: EXAONE_API_KEY
@@ -120,7 +119,7 @@ agents:
 
 `free` 是本地 FreeLLMAPI 网关的内置提供方：每个字段都有默认值，`FREELLM_BASE_URL` 和 `FREELLM_MODEL` 会覆盖文件中的值，旧的顶层 `free:` 块仍会被读取（其中的 `model` 在这里是 `default_model`）；见[自定义 LLM 提供方](/docs/guide/per-agent-models#custom-llm-providers)。
 
-`code_intelligence_guard` 控制 PreToolUse 搜索保护。限定在已确认的提供方排除项或项目之外路径的原生搜索，无需绕过即可放行。该保护将 git 忽略的路径以及 Serena `ignored_paths` 中不含通配符的条目视为排除项；它不会根据目录名推断依赖项。
+`code_intelligence_guard` 控制 PreToolUse 搜索保护。限定在已确认的提供方排除项或项目之外路径的原生搜索，无需绕过即可放行。该保护将 git 忽略的路径视为排除项；它不会根据目录名推断依赖项。
 
 ### Honcho 语义内存 {#honcho-semantic-memory}
 
@@ -194,7 +193,7 @@ session:
 
 ### 诊断反馈 {#diagnostic-feedback}
 
-在受支持的终端宿主上，OMA 比较原生文件编辑前后的错误和警告，并把新报告的诊断注入下一次工具反馈。当 Serena 是实际生效的代码智能提供方时（未指定提供方时的默认值），它使用已经在运行、且匹配当前项目的 Serena HTTP 守护进程。它从不启动守护进程，也不运行构建。Serena 自己的符号编辑不参与比较，因为它们已经提供诊断。
+在受支持的终端宿主上，OMA 会在原生文件编辑后询问 `oma-code` 哪些错误和警告是新增的，并把它们加入下一次工具反馈。当 `oma-code` 是实际生效的代码智能提供方时（未指定提供方时的默认值），这适用于 TypeScript、JavaScript、Python 和 Dart。OMA 从不为此运行构建。
 
 ```yaml
 diagnostic_feedback:
@@ -265,7 +264,7 @@ agents:
 
 ```yaml
 providers:
-  code_intelligence: serena
+  code_intelligence: oma-code
   code_intelligence_guard: block   # off → advisory primer only, no tool denial
   semantic_memory: none
 ```

@@ -51,7 +51,7 @@ Os caminhos de comando usam espaços, não dois-pontos, e vários comandos e op�
 - Os nomes de grupo isolados `state` e `stats` agora exibem a ajuda do grupo em vez de executar algo.
 - Uma opção antiga falha com `Removed option <old>. Use <new>.`; os indicadores de ação removidos de `state` e `stats` falham com `Removed option <old>. Use an explicit action; see oma --help.`
 
-Apenas `schedule:run` e `serena daemon:gc` ainda são resolvidos, para que as entradas do agendador do sistema escritas por versões anteriores continuem funcionando.
+O que versões anteriores escreveram em agendadores, arquivos MCP e hooks do Git continua funcionando: `schedule:run`, `bridge`, `serena check`, `serena reap` e `serena daemon:gc` ainda são resolvidos.
 
 | Comando antigo | Use agora |
 |:------------|:--------|
@@ -173,7 +173,7 @@ oma install [--preset <name>] [--web-search <provider>] [--code-intelligence <pr
 um pacote de função (`all`, `engineer`, `researcher`, `marketing`) ou um nome legado
 apenas de skills (`fullstack`, `frontend`, `research`, `content` etc.). Ele substitui o prompt
 interativo de presets e o padrão `all` sem supervisão. Os pacotes de função preenchem as skills, a
-seleção do navegador DevTools e o provider de inteligência de código (Serena) e são salvos como
+seleção do navegador DevTools e o provider de inteligência de código (`oma-code`) e são salvos como
 `preset:` para `oma update` reaplicar; os nomes legados selecionam apenas skills. Nomes
 desconhecidos, valores vazios e `custom` falham antes da instalação; a seleção individual
 usa o menu interativo Custom. Ambos preservam os arquivos compartilhados do runtime, as definições

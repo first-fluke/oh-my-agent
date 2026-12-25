@@ -232,7 +232,7 @@ flowchart TD
 
 **触发关键词：** 无。请用 `/architecture` 启动。关键词钩子不会从一句话打开此工作流。
 
-**步骤：** 界定决策（新架构 / 评审 / 权衡分析 / 投资优先级 / 撰写 ADR）-> 通过诊断路由选择方法论 -> 通过 Serena REPL（`s.lsp.get_symbols_overview`、`s.lsp.find_symbol`、`s.lsp.find_referencing_symbols`）分析当前架构 -> 综合利益相关者意见（仅当决策足够横切以证明成本合理时）-> 产出带有明确假设、权衡、风险、验证步骤的建议 -> 需要实现时交接给 `/plan`。
+**步骤：** 界定决策（新架构 / 评审 / 权衡分析 / 投资优先级 / 撰写 ADR）-> 通过诊断路由选择方法论 -> 通过 `oma-code`（`code_symbols`、`code_definition`、`code_references`）分析当前架构 -> 综合利益相关者意见（仅当决策足够横切以证明成本合理时）-> 产出带有明确假设、权衡、风险、验证步骤的建议 -> 需要实现时交接给 `/plan`。
 
 **规则：** 不要在此工作流中编写实现代码或任务计划。架构决策后交接给 `/plan`。始终使用 MCP 工具；不要用原始文件读取或 grep 代替。
 
@@ -309,7 +309,7 @@ Cloudflare 的 `security-audit` 技能是可选引擎，只使用一个经过审
 
 **触发关键词：** 无。请用 `/debug` 启动。关键词钩子不会从一句话打开此工作流。
 
-**步骤：** 收集错误信息 -> 复现（Serena REPL `s.fs.search_for_pattern`、`s.lsp.find_symbol`）-> 诊断根因（Serena REPL `s.lsp.find_referencing_symbols` 追踪执行路径）-> 提出最小修复方案（仅在缺少决定时询问）-> 编写会失败的回归测试 + 应用修复 -> 扫描类似模式（范围超过 10 个文件时可能启动 debug-investigator 子智能体）-> 在 `.agents/results/bugs/` 中保存 bug 报告。
+**步骤：** 收集错误信息 -> 复现（`code_search`、`code_symbols`）-> 诊断根因（`code_references` 追踪执行路径）-> 提出最小修复方案（仅在缺少决定时询问）-> 编写会失败的回归测试 + 应用修复 -> 扫描类似模式（范围超过 10 个文件时可能启动 debug-investigator 子智能体）-> 在 `.agents/results/bugs/` 中保存 bug 报告。
 
 **子智能体启动条件：** 错误跨越多个领域、扫描范围超过 10 个文件、或需要深层依赖追踪。
 

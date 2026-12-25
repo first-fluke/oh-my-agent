@@ -118,14 +118,12 @@ There's a bug. Clicking the save button shows "Cannot read property 'map' of und
 
 **Ce qui se passe :**
 
-Avec Serena, appeler `initial_instructions` pour obtenir un identifiant de session, puis le passer à `serena_repl`.
-
 1. `oma-debug` s’active automatiquement (mots-clés : « bug », « error », « Cannot read property »).
 2. **Step 1, collecter :** le message d’erreur et le contexte sont capturés.
 <!-- oma-docs:ignore-start -->
-3. **Step 2, reproduire :** Dans Serena REPL, `s.fs.search_for_pattern` trouve l’appel `.map()` dans `src/features/tasks/components/task-list.tsx`.
+3. **Step 2, reproduire :** `code_search` trouve l’appel `.map()` dans `src/features/tasks/components/task-list.tsx`.
 <!-- oma-docs:ignore-end -->
-4. **Step 3, diagnostiquer :** `s.lsp.find_referencing_symbols` retrace le flux de données :
+4. **Step 3, diagnostiquer :** `code_references` retrace le flux de données :
    - le hook `useQuery` récupère les tâches depuis l’API ;
    - le composant se rend avant l’arrivée des données ;
    - `tasks` vaut `undefined` pendant le chargement ;
@@ -135,7 +133,7 @@ Avec Serena, appeler `initial_instructions` pour obtenir un identifiant de sessi
    - ajouter un loading skeleton pendant la récupération ;
    - ajouter le contrôle null : `tasks?.map()` ou un retour anticipé pendant le chargement ;
    - écrire un test de régression qui vérifie le rendu lorsque `tasks` vaut `undefined`.
-7. **Step 6, rechercher les motifs similaires :** `s.fs.search_for_pattern` cherche d’autres appels `.map()` sur des tableaux potentiellement indéfinis :
+7. **Step 6, rechercher les motifs similaires :** `code_search` cherche d’autres appels `.map()` sur des tableaux potentiellement indéfinis :
    - trouve 3 motifs similaires dans `user-list.tsx`, `comment-list.tsx`, `notification-list.tsx` ;
    - applique le même motif de correction de manière préventive.
 8. **Step 7, documenter :** le rapport de bug est écrit en mémoire avec la cause profonde, la correction et la prévention.
@@ -335,7 +333,7 @@ Les compétences se chargent en deux couches pour économiser des tokens. La cou
 ### Optimisation des tokens
 
 Au-delà de la divulgation progressive, oh-my-agent optimise les tokens avec :
-- Utiliser `s.lsp.find_symbol(..., include_body=True)` pour lire le code utile à la tâche.
+- Utiliser `code_body` pour lire le code utile à la tâche.
 - **chargement paresseux :** charger les guides d’erreurs uniquement en cas d’erreur et les checklists à la vérification ;
 - **suivi de progression :** les agents enregistrent les fichiers lus pour éviter de les relire.
 
@@ -404,7 +402,7 @@ Les problèmes courants sont listés ci-dessous. Pour les messages d’erreur, l
 | Un mode persistant démarre alors que vous avez seulement mentionné son nom | La phrase se lit comme un appel, par exemple parce qu’elle commence par `ultrawork` | Dire « stop » pour le libérer. Signaler les faux déclenchements pour améliorer le système. |
 | Le workflow persistant ne s’arrête pas | Le fichier d’état existe encore | Envoyer « stop » ou « workflow done » dans un message à part ou supprimer manuellement le fichier d’état dans `.agents/state/` |
 | Agent bloqué sur une clarification HIGH | Exigences trop ambiguës | Fournir les réponses demandées, puis relancer |
-| Outils MCP inopérants | Serena mal configuré ou arrêté | Exécuter `oma doctor` pour vérifier la configuration MCP |
+| Outils MCP inopérants | `oma-code` n’est pas installé, ou l’hôte n’a pas d’entrée pour lui | Exécuter `oma doctor`, puis `oma code install` ou `oma link` |
 | Agent dépasse son budget d’exécution | Tâche trop complexe pour un seul run | Décomposer la tâche, utiliser un workflow avec limites explicites ou réessayer avec un contrat d’acceptation plus étroit |
 | Mauvais CLI utilisé pour l’agent | `model_preset` non configuré ou surcharge absente | Exécuter `oma install` ou définir `model_preset` dans `oma-config.yaml`. Voir [Modèles par agent](./per-agent-models.md). |
 

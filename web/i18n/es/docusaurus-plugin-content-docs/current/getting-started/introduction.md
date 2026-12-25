@@ -83,7 +83,7 @@ Los archivos de definición versionados cubren los roles de runtime, un archivo 
 | Agente | Rol | Capacidades principales |
 |-------|------|-------------------------|
 | **oma-qa** | Aseguramiento de calidad | Auditoría de seguridad (OWASP Top 10), análisis de rendimiento, accesibilidad (WCAG 2.2 AA) y revisión de calidad de código. Severidad: CRITICAL/HIGH/MEDIUM/LOW con archivo:línea y código de remediación. Admite características de calidad ISO/IEC 25010 y alineación de pruebas ISO/IEC 29119. Los escaneos basados en escáneres y las pruebas de penetración corresponden a `oma-security`. Recursos: `execution-protocol.md`, `iso-quality.md`, `checklist.md`, `error-playbook.md`. |
-| **oma-debug** | Diagnóstico y corrección de bugs | Metodología reproduce-first. Análisis de causa raíz, correcciones mínimas, pruebas de regresión obligatorias y búsqueda de patrones similares. Usa herramientas MCP de inteligencia de código (Gortex o Serena) para rastrear símbolos. Recursos: `execution-protocol.md`, `bug-report-template.md`, `error-playbook.md`. |
+| **oma-debug** | Diagnóstico y corrección de bugs | Metodología reproduce-first. Análisis de causa raíz, correcciones mínimas, pruebas de regresión obligatorias y búsqueda de patrones similares. Usa herramientas MCP de inteligencia de código (`oma-code` o Gortex) para rastrear símbolos. Recursos: `execution-protocol.md`, `bug-report-template.md`, `error-playbook.md`. |
 | **oma-refactor** | Refactorización que conserva el comportamiento | Reestructuración incremental segura con redes de pruebas de caracterización. Selección de hotspots (complejidad × churn), selección de code smells/SATD, reversión con el método Mikado si falla, expand-contract para cambios con estado y pasos pequeños solo de refactorización (sin mezclar cambios de comportamiento). Transformaciones engine-first (renombrado del IDE, jscodeshift/ast-grep), métricas mediante `lizard` / `radon` ya instalados. La legibilidad es el criterio de éxito; las métricas son indicadores indirectos. |
 
 ### Localización, coordinación y git
@@ -194,7 +194,7 @@ oh-my-agent funciona con los IDEs y CLIs con IA seleccionados mediante la carga 
 | **Codex CLI** | Habilidades cargadas automáticamente | Peticiones paralelas mediadas por el modelo |
 | **Cursor** | Habilidades mediante integración `.cursor/` | `Task` (`/agent-name`) + `oma agent spawn` |
 | **OpenCode** | Habilidades + puente de plugin en proceso + subagentes generados (`.opencode/agents/`) | `oma agent spawn --vendor opencode` |
-| **Kimi Code CLI** | Hooks + habilidades en `~/.kimi-code/` (escritura en HOME con consentimiento; también lee `.agents/skills/` de la SSOT de forma nativa); MCP Serena acotado al proyecto | `oma agent spawn --vendor kimi` |
+| **Kimi Code CLI** | Hooks + habilidades en `~/.kimi-code/` (escritura en HOME con consentimiento; también lee `.agents/skills/` de la SSOT de forma nativa); MCP `oma-code` acotado al proyecto | `oma agent spawn --vendor kimi` |
 
 El spawn de agentes se adapta a cada proveedor seleccionado mediante detección de proveedor y la configuración activa. Los runtimes del mismo proveedor pueden usar subagentes nativos; el trabajo entre proveedores recurre a `oma agent spawn`. Consulta [Ejecución paralela](../core-concepts/parallel-execution.md) para las reglas de despacho.
 

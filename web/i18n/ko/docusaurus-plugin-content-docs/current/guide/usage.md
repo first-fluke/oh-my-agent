@@ -118,14 +118,12 @@ There's a bug. Clicking the save button shows "Cannot read property 'map' of und
 
 **진행 과정:**
 
-Serena를 쓸 때는 `initial_instructions`에서 세션 ID를 받아 `serena_repl`에 전달합니다.
-
 1. `oma-debug`가 자동 활성화 (키워드: "bug", "error", "Cannot read property")
 2. **Step 1, 수집:** 에러 메시지와 컨텍스트 캡처
 <!-- oma-docs:ignore-start -->
-3. **Step 2, 재현:** Serena REPL의 `s.fs.search_for_pattern`이 `src/features/tasks/components/task-list.tsx`에서 `.map()` 호출을 찾음
+3. **Step 2, 재현:** `code_search`가 `src/features/tasks/components/task-list.tsx`에서 `.map()` 호출을 찾음
 <!-- oma-docs:ignore-end -->
-4. **Step 3, 진단:** `s.lsp.find_referencing_symbols`로 데이터 흐름 추적:
+4. **Step 3, 진단:** `code_references`로 데이터 흐름 추적:
    - `useQuery` 훅이 API에서 태스크를 가져옴
    - 컴포넌트가 데이터 도착 전에 렌더링
    - 로딩 상태에서 `tasks`가 `undefined`
@@ -135,7 +133,7 @@ Serena를 쓸 때는 `initial_instructions`에서 세션 ID를 받아 `serena_re
    - 데이터 페칭 중 로딩 스켈레톤 추가
    - null 검사 추가: `tasks?.map()` 또는 로딩 상태에 대한 early return
    - `tasks`가 undefined일 때 컴포넌트가 올바르게 렌더링되는지 확인하는 회귀 테스트 작성
-7. **Step 6, 유사 패턴 스캔:** `s.fs.search_for_pattern`이 잠재적으로 undefined인 배열에 대한 다른 `.map()` 호출 검색
+7. **Step 6, 유사 패턴 스캔:** `code_search`가 잠재적으로 undefined인 배열에 대한 다른 `.map()` 호출 검색
    - `user-list.tsx`, `comment-list.tsx`, `notification-list.tsx`에서 유사한 3개 패턴 발견
    - 동일한 수정 패턴을 사전 적용
 8. **Step 7, 문서화:** 근본 원인, 수정, 예방 조치와 함께 버그 리포트를 `.agents/results/bugs/`에 기록합니다
@@ -335,7 +333,7 @@ oma stats get
 ### 토큰 최적화
 
 점진적 공개 외에도 oh-my-agent은 다음을 통해 토큰을 최적화합니다:
-- `s.lsp.find_symbol(..., include_body=True)`로 작업에 필요한 코드만 읽습니다.
+- `code_body`로 작업에 필요한 코드만 읽습니다.
 - **지연 리소스 로딩**: 에러 플레이북은 에러 시에만, 체크리스트는 검증 시에만 로딩
 - **진행 추적**: 에이전트가 읽은 파일을 기록하여 재읽기 방지
 
@@ -404,7 +402,7 @@ oma stats get
 | 이름만 언급했는데 지속 모드가 시작됨 | 문장이 호출처럼 읽힘(예: `ultrawork`로 시작함) | "그만"이라고 말해 해제. 개선을 위해 오탐 보고. |
 | 지속 워크플로우가 중단되지 않음 | 상태 파일이 여전히 존재 | 채팅에서 "그만"이나 "workflow done"만 적어 보내거나 `.agents/state/`에서 상태 파일 수동 삭제 |
 | 에이전트가 HIGH 명확화로 차단됨 | 요구사항이 너무 모호 | 에이전트가 요청한 구체적인 답변 제공 후 재실행 |
-| MCP 도구가 작동하지 않음 | Serena가 설정되지 않았거나 실행 중이지 않음 | `oma doctor`로 MCP 설정 확인 |
+| MCP 도구가 작동하지 않음 | `oma-code`가 설치되지 않았거나 호스트에 해당 항목이 없음 | `oma doctor`를 실행한 다음 `oma code install` 또는 `oma link` 실행 |
 | 에이전트가 실행 예산을 초과함 | 한 번의 실행으로 처리하기에는 태스크가 너무 복잡함 | 태스크를 분해하거나, 태스크 경계가 명확한 워크플로우를 사용하거나, 더 좁은 작업 완료 조건으로 다시 시도 |
 | 에이전트에 잘못된 CLI 사용 | `model_preset`이 설정되지 않았거나 에이전트 오버라이드 누락 | `oma install`로 설정하거나 `oma-config.yaml`에서 `model_preset` 설정. [에이전트별 모델](./per-agent-models.md) 참고. |
 

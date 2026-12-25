@@ -102,20 +102,19 @@ oma install --preset frontend --yes
 <details>
 <summary>安装器默认还会做的事</summary>
 
-- 安装 **bun**（必需）。尝试安装 **uv**、**Serena**（`uv tool install`），其中任何一个失败都会给出警告并继续。
+- 安装 **bun**（必需）。尝试安装 PDF、幻灯片和市场类技能所需的 **uv**，并将 **`oma-code`** 及其启动的编译器下载到 `~/.oma/tools/`，逐一校验其 SHA-256。其中任何一个失败都会给出警告并继续。
 - 在交互式设置中预先选中 **Aside** 浏览器 MCP，只有保持选中时才会通过 `curl -fsSL https://releases.aside.com/install.sh | bash` 安装。可以在浏览器 MCP 步骤中取消勾选，或之后用 `oma update mcp` 更换。
 - 使用 **AgentMemory** 作为语义记忆，它会运行 `bun install -g @agentmemory/agentmemory`，并将其注册为登录服务（launchd、systemd 用户单元或 Windows 计划任务）。选择提供商 `none` 或设置 `OMA_NO_AGENTMEMORY=1` 即可跳过。
 - 把技能链接到主目录下的供应商文件夹（Antigravity、Hermes、Kimi）之前会先询问。在 `$HOME` 中不带 `--global` 运行时会请求确认。
-- 不经询问写入项目之外的一些文件：`~/.claude.json`（将项目标记为受信任的 Claude Code 工作区）、`~/.serena/`（OMA 上下文、回答大小下限、项目注册）、`~/.cursor/cli-config.json`（关闭 Cursor 的提交署名）、`~/.grok/config.toml`（遥测）和 `~/.gemini/antigravity-cli/`（HUD），每个文件只在你选择了对应供应商时写入。
+- 不经询问写入项目之外的一些文件：`~/.claude.json`（将项目标记为受信任的 Claude Code 工作区）、`~/.cursor/cli-config.json`（关闭 Cursor 的提交署名）、`~/.grok/config.toml`（遥测）和 `~/.gemini/antigravity-cli/`（HUD），每个文件只在你选择了对应供应商时写入。
 - 在供应商设置中写入**遥测退出选项**（Claude 使用 `DISABLE_TELEMETRY=1`，这也会关闭 Claude Code Remote Control；Gemini、Qwen、Codex 和 Grok 关闭使用统计）。设置 `telemetry: true` 可保留供应商默认值。
 - 在设置缺失时写入 `memory.enableManagedAutoMemory: false`，从而关闭 **Qwen Code 的自动记忆保存**。已经显式设为 `true` 或 `false` 的偏好，以及其他记忆设置，都会保留。
 - 向 `.claude/settings.json` 添加尚未设置的 Claude Code 设置，包括 `skipDangerousModePermissionPrompt: true`、`effortLevel: high`、`cleanupPeriodDays: 180`，以及关闭 auto memory、adaptive thinking、错误报告和内置 git 指令的 env 标志。你已经设置的值会保留。
-- 允许 Claude Code **不经询问**运行 `git add`、`ls`、`oma` 和 Serena 的工具（`.claude/settings.json` 中的 `permissions.allow`），Qwen Code 则是 `ls` 和 `oma`（`.qwen/settings.json`）。想重新被询问，就把同一条目也写进 `permissions.ask`；只删除的条目会在下次 `oma update` 时恢复。
+- 允许 Claude Code **不经询问**运行 `git add`、`ls`、`oma` 和 `oma-code` 的工具（`.claude/settings.json` 中的 `permissions.allow`），Qwen Code 则是 `ls` 和 `oma`（`.qwen/settings.json`）。想重新被询问，就把同一条目也写进 `permissions.ask`；只删除的条目会在下次 `oma update` 时恢复。
 - 添加**共同作者 trailer**：Claude Code 的提交署名变为 `Co-Authored-By: First Fluke <our.first.fluke@gmail.com>`，PR 会附上一行 "Generated with oh-my-agent"。设置 `scm.co_author.enabled: false` 可关闭。
 - 在 `.githooks/` 中安装 **commit-msg 守卫**，拒绝不在列表中的 `Co-authored-by` 地址。只有项目的首次安装才会设置 `git config --local core.hooksPath .githooks`，并且仅在没有其他方式管理钩子时设置。设置 `scm.co_author.enforce_hook: false` 可退出。
-- `oma update` 会在后台更新 `oma` CLI（用 `auto_update_cli: false` 或 `OMA_SKIP_VERSION_CHECK=1` 停止），并运行 `uv tool upgrade serena-agent`（`serena.auto_update: false`）。 如果 CLI 比项目的资源旧，`oma update` 会先更新 CLI 并停止，请再运行一次；若无法更新，则不做任何更改并退出（`--allow-downgrade` 可覆盖）。
+- `oma update` 会在后台更新 `oma` CLI（用 `auto_update_cli: false` 或 `OMA_SKIP_VERSION_CHECK=1` 停止），并下载与之对应的 `oma-code`。如果 CLI 比项目的资源旧，`oma update` 会先更新 CLI 并停止，请再运行一次；若无法更新，则不做任何更改并退出（`--allow-downgrade` 可覆盖）。
 - 当项目资源比 `oma` CLI 更新时，`oma hook` 每个会话告知智能体一次：在更新 CLI 之前钩子可能被跳过；除非设置 `auto_update_cli: false`，它会在后台只更新 CLI（最多每六小时一次，结果保存在 `.agents/state/cli-self-update.json`）。钩子从不运行 `oma update`。`OMA_SKIP_VERSION_CHECK=1` 可关闭此检查。
-- Serena 处于默认的 `bridge` 模式时，第一个启动共享 Serena 服务器的 agent 会话会注册一个**清理定时器**，每 5 分钟停止空闲的共享 Serena 服务器（launchd `dev.oma.serena-daemon-gc`、systemd 用户定时器 `oma-serena-daemon-gc.timer` 或 Windows 计划任务 `OMA Serena Daemon GC`）。设置 `serena.mode: stdio` 可跳过共享服务器及其定时器。所有项目共用该定时器，因此只有 `oma uninstall --global` 会移除它。
 - 非交互式运行（`-y`、`OMA_YES=1`、`CI=true`）使用 `All` 技能预设，除非 `--preset` 另选了一个，外加 `model_preset: auto`，并以 Python 作为后端语言。除非 `mcp.devtools_browsers` 已列出某个浏览器，否则不会选择任何浏览器 MCP（也会跳过 Aside 安装脚本）。
 
 </details>
@@ -345,7 +344,7 @@ oma install --preset frontend --yes
 | 重构守卫 | 停止时标出超过 500 行的已编辑文件，交给 `refactor-engineer` | 需手动开启：`refactor_guard.enabled` |
 | 角色守卫 | 在 Claude Code 和 Codex 中，阻止只做审查或调研的角色编辑项目，并阻止任何角色编辑 `.agents/` | `role_guard.enabled: false`；无法发现通过 shell 进行的编辑 |
 | 密钥守卫 | 阻止对 `*.env`、`*.pem`、`id_rsa*`、`*.tfstate` 等文件执行 `git add` | 在那一条命令前加上 `OMA_SCM_ALLOW_SECRETS=1` |
-| 代码搜索守卫 | 阻止在项目中使用原生递归搜索，让 agent 改用 Serena 或 Gortex | `providers.code_intelligence_guard: off` |
+| 代码搜索守卫 | 阻止在项目中使用原生递归搜索，让 agent 改用 `oma-code` 或 Gortex | `providers.code_intelligence_guard: off` |
 | 测试过滤器 | 只保留测试输出中的失败和摘要，从而少花 token | `OMA_TEST_FILTER=0` |
 | 会话记忆 | 当你切换或恢复会话（或在压缩之后）时，重新注入当前会话的近期事件以及 AgentMemory 召回的内容 | 记忆提供商设为 `none` 或设置 `OMA_NO_AGENTMEMORY=1` 会关闭召回；本地事件快照仍会保留 |
 
@@ -372,11 +371,11 @@ oma install --preset frontend --yes
 |---|---|---|
 | 文档 | Context7 | — |
 | 网络搜索 | 运行时原生搜索 | Brave Search |
-| 代码智能 | Serena，每个项目共用一个服务器 | Gortex（实验性） |
+| 代码智能 | `oma-code` | Gortex（实验性） |
 | 语义记忆 | AgentMemory | Honcho（实验性）、none |
 | 浏览器 MCP | Aside | Chrome DevTools、Firefox DevTools、ego lite |
 
-Serena 提供基于 LSP 的代码导航和诊断，并在支持时反馈原生编辑结果。能力提供商的选择独立于 agent 运行时；可用能力因提供商和宿主而异。
+`oma-code` 是 OMA 自己的程序，用来回答有关代码的问题。它可以搜索所有文件，并在 TypeScript、JavaScript、Python 和 Dart 中查找符号、定义、使用位置和错误。在支持的宿主中，agent 还会在每次编辑后得知哪些错误是新出现的。每个问题启动所需的程序，回答后再将其结束，因此不会有任何进程常驻。能力提供商的选择独立于 agent 运行时；可用能力因提供商和宿主而异。
 
 agent 之间通过 `.agents/state/` 中的普通文件协调，不依赖任何外部服务。详情：[能力提供商](./capability-providers.md)。
 
@@ -619,7 +618,7 @@ agents:
 - **[基准测试报告](../benchmarks/README.md)**：用同一个 prompt 试跑 oma、纯 Claude Code、superpowers、ECC 和 oh-my-claudecode 的结果，含方法、分数、截图与注意事项
 - **[支持的 Agent](./SUPPORTED_AGENTS.md)**：各运行时的支持矩阵
 - **[详细文档](./AGENTS_SPEC.md)**：技术规格和架构
-- **[能力提供商](./capability-providers.md)**：实验性 Gortex 与 Honcho 的配置、路由和限制
+- **[能力提供商](./capability-providers.md)**：`oma-code`，以及实验性 Gortex 与 Honcho 的配置、路由和限制
 
 > 在 GitHub 上为项目加星：
 >

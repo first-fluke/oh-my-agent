@@ -52,17 +52,17 @@ oma doctor --profile
 | `vendor_auto_update` | boolean | не задано | Один переключатель самообновления всех выбранных CLI вендоров: `false` записывает отказ от обновлений каждого вендора, `true` убирает отказы, записанные OMA, а без этого ключа настройки обновления вендоров не меняются. Ключи для каждого вендора приведены в [примечаниях](/docs/guide/oma-config-semantics#notes). |
 | `model_preset` | непустой string | `auto` в новых шаблонах | `auto`, встроенный preset моделей или ключ `providers.<name>`. `OMA_MODEL_PRESET` переопределяет его для одного процесса. |
 | `free` | `base_url`, `api_key_env`, `model` | не задано | Устаревшее написание `providers.free` (там `model` — это `default_model`); всё ещё читается, и `oma update` переносит его. |
-| `providers` | `docs`, `web`, `code_intelligence`, `code_intelligence_guard`, `semantic_memory`; разделы учётных данных `brave`, `exa`, `honcho`; любой другой `<name>` → объект LLM-провайдера | `context7`, `native`, `serena`, `block`, `agentmemory`; без учётных данных и LLM-провайдеров | Выбор провайдеров документации, поиска, code intelligence и semantic memory, хранение ссылок на их учётные данные и объявление LLM endpoint, через которые можно направлять агентов. См. [Провайдеры](#providers). |
+| `providers` | `docs`, `web`, `code_intelligence`, `code_intelligence_guard`, `semantic_memory`; разделы учётных данных `brave`, `exa`, `honcho`; любой другой `<name>` → объект LLM-провайдера | `context7`, `native`, `oma-code`, `block`, `agentmemory`; без учётных данных и LLM-провайдеров | Выбор провайдеров документации, поиска, code intelligence и semantic memory, хранение ссылок на их учётные данные и объявление LLM endpoint, через которые можно направлять агентов. См. [Провайдеры](#providers). |
 | `brave`, `exa`, `honcho` | как в `providers` | не задано | Устаревшие написания верхнего уровня для `providers.brave`, `providers.exa` и `providers.honcho`; всё ещё читаются, и `oma update` переносит их. |
 | `agents` | ID агента → `model`, необязательные `effort`, `thinking`, `memory`; `default` → `cli`, `effort`, `thinking`, `memory` | разрешение preset; `default.cli` переходит к `claude` (`codex` для маршрута провайдера) | Переопределения по агентам поверх выбранного preset. effort — `none`, `low`, `medium`, `high` или `xhigh`; memory — `user`, `project` или `local`. `agents.default` заполняет эти поля для каждой роли, которая их не задаёт, а его `cli` (один из `claude`, `codex`, `cursor`, `antigravity`, `qwen`, `grok`, `kimi`, `kiro`, `opencode`, `pi`) читается только командой `oma agent spawn`; это vendor, используемый, когда ничто другое его не выбирает: необнаруженный runtime при `auto` или маршрут провайдера после `--vendor`, `OMA_RUNTIME_VENDOR` и обнаруженного runtime. Модель `<provider>/<model-id>` направляет роль через этого LLM-провайдера. |
 | `models` | slug модели → отображение CLI | не задано | Встроенные определения моделей для поддерживаемых CLI-вендоров. `cli_model` и `supports.native_dispatch_from` читает только `oma agent spawn`. |
 | `custom_presets`, `agents.orchestrator` | любое | игнорируется | Удалены. Ни один из ключей не читается; файл, в котором такой ключ остался, разбирается как раньше, а `oma doctor` его называет. Используйте `auto` или встроенный `model_preset`, а отличия задайте в `agents.<id>`. |
+| `serena`, `serena_reaper` | любое | игнорируется | Удалены. Ни один из ключей не читается; файл, в котором такой ключ остался, разбирается как раньше, а `oma doctor` его называет. |
 | `vendors` | `string[]` выбранных ID vendor | при отсутствии: `oma link` использует все vendor, доступные для link, `oma update` — vendor, у которых есть каталоги проекта | Выбор интеграций vendor, которые проектируют `oma install` и `oma update`. Карта capabilities dispatch находится в управляемой конфигурации orchestration; см. [выбор vendor и метаданные dispatch](#vendor-selection-and-dispatch-metadata). |
 | `default_cli` | ID vendor | не задано | Устаревшее написание `agents.default.cli`; всё ещё читается, и `oma update` переносит его. |
 | `session.quota_cap` | `tokens`, `spawn_count`, `per_vendor: map<string, integer>` | каждый пропущенный размер не ограничен | Записанное использование token и лимиты spawn, проверяемые перед следующим `oma agent spawn`; нативные субагенты и воркеры Orca не учитываются. См. [лимиты квоты сессии](#session-quota-caps). |
-| `diagnostic_feedback` | `enabled`, `host_diagnostics`, `timeout_ms` | автоматически для поддерживаемых терминальных host, `false`, `1400` | Сравнение диагностики Serena до и после нативных правок файлов; см. [диагностическую обратную связь](#diagnostic-feedback). |
+| `diagnostic_feedback` | `enabled`, `host_diagnostics`, `timeout_ms` | автоматически для поддерживаемых терминальных host, `false`, `1400` | Сравнение диагностики `oma-code` до и после нативных правок файлов; см. [диагностическую обратную связь](#diagnostic-feedback). |
 | `docs` | `auto_verify`, `check_urls`, `exclude`, `i18n` | `false`, `true`, `[]`, папки Docusaurus в `web/` | Поведение `oma docs verify` и исключения сканирования. `i18n` указывает командам `oma docs i18n` и `oma docs lint`, где лежат документы и их переводы, например `{ locales: [ko], paths: { docs/en: "docs/{lang}", README.md: "README.{lang}.md" } }`. |
-| `serena` | `mode: bridge\|stdio`, `auto_update`, `language_server_idle_minutes`, `idle_minutes` | `bridge`, `true`, `5`, `15` | Transport MCP Serena и поведение обновления. Два лимита останавливают неиспользуемые языковые серверы и неиспользуемый общий Serena; `0` отключает лимит. |
 | `mcp.devtools_browsers` | `aside`, `chrome`, `ego`, `firefox` или `[]` | не задано = оставить существующую настройку | Выбор Browser DevTools MCP при reconciliation. Явный пустой список удаляет выбранные записи browser. |
 | `video` | sparse-карта, принадлежащая skill | default skill; см. [Генерация видео](/docs/guide/video-generation) | Маршрутизация видео, порядок provider, output, стоимость, лимиты и настройки обновления HyperFrames. |
 | `image` | sparse-карта, принадлежащая skill | default skill; см. [Генерация изображений](/docs/guide/image-generation) | Vendor изображений, размер, качество, output, сравнение и настройки стоимости. |
@@ -77,13 +77,12 @@ oma doctor --profile
 
 | Блок | Ключи, читаемые consumer | По умолчанию | Эффект |
 | --- | --- | --- | --- |
-| `memory.gc` | `keep_sessions`, `max_age_days` | хранить 100 сессий; удалять артефакты Serena старше 50 дней; `0` отключает удаление по возрасту | Значения по умолчанию для `oma memory gc`; flags команды их переопределяют. |
-| `serena_reaper` | `enabled`, `policy: lru\|idle`, `keep_warm`, `idle_minutes`, `grace_seconds` | `false`, `lru`, `2`, `10`, `90` | Управляет плановым путём очистки LSP Serena. Интерактивная `oma serena reap` остаётся явной; тихие scheduled-запуски включаются отдельно. |
+| `memory.gc` | `keep_sessions`, `max_age_days` | хранить 100 сессий; удалять артефакты запусков старше 50 дней; `0` отключает удаление по возрасту | Значения по умолчанию для `oma memory gc`; flags команды их переопределяют. |
 | `refactor_guard` | `enabled`, `max_lines` | `false`, `500` | Включает stop-hook guard бюджета строк и задаёт бюджет кода для файла. |
 | `role_guard` | `enabled` | `true` | В Claude Code и Codex не даёт ролям, которые только проверяют или исследуют (`qa-reviewer`, `design-reviewer`, `judge`, `research-explorer`), менять проект, а всем ролям — менять `.agents/`. Отключите, если ваши агенты разрабатывают содержимое `.agents/`. |
 | `scm` | `conventional_commits`, `branching_strategy`, `require_pr_for_default_branch`, `co_author.*`, `forbidden_patterns`, `allowed_exceptions` | поставляемый шаблон включает conventional commits и защиту PR, используя заданные в шаблоне co-author и списки имён файлов | Управляет SCM skill, commit hook и guard паттернов секретов. Перед включением co-author trailers замените значения identity из шаблона своими. |
 
-Эти блоки принимаются через passthrough конфигурации и интерпретируются соответствующей функцией или workflow. Parser `serena_reaper` читает только показанные выше ключи snake_case и игнорирует camelCase. Перед добавлением вложенных ключей изучите руководство соответствующей функции; эта страница не добавляет ключи вне перечисленных consumer.
+Эти блоки принимаются через passthrough конфигурации и интерпретируются соответствующей функцией или workflow. Перед добавлением вложенных ключей изучите руководство соответствующей функции; эта страница не добавляет ключи вне перечисленных consumer.
 
 ## Точные вложенные объекты
 
@@ -95,7 +94,7 @@ oma doctor --profile
 | --- | --- | --- |
 | `docs` | `context7` | `context7` |
 | `web` | ID провайдера поиска (строчные буквы, цифры, `_`, `-`), например `native` или `brave` | `native` |
-| `code_intelligence` | `serena`, `gortex` | `serena` |
+| `code_intelligence` | `oma-code`, `gortex` | `oma-code` |
 | `code_intelligence_guard` | `block`, `off` | `block` |
 | `semantic_memory` | `agentmemory`, `honcho`, `none` | `agentmemory` |
 
@@ -112,7 +111,7 @@ oma doctor --profile
 
 ```yaml
 providers:
-  code_intelligence: serena
+  code_intelligence: oma-code
   exaone:
     base_url: https://api.exaone.ai/v1
     api_key_env: EXAONE_API_KEY
@@ -125,7 +124,7 @@ agents:
 
 `free` — встроенный провайдер для локального шлюза FreeLLMAPI: у каждого поля есть значение по умолчанию, `FREELLM_BASE_URL` и `FREELLM_MODEL` переопределяют файл, а устаревший блок верхнего уровня `free:` всё ещё читается (его `model` здесь — `default_model`); см. [Пользовательские LLM-провайдеры](/docs/guide/per-agent-models#custom-llm-providers).
 
-`code_intelligence_guard` управляет защитой поиска PreToolUse. Нативный поиск, ограниченный подтверждёнными исключениями провайдера или путями вне проекта, разрешён без обхода. Защита считает исключениями пути, которые игнорирует git, и записи без подстановочных знаков в `ignored_paths` Serena; она не определяет зависимости по именам каталогов.
+`code_intelligence_guard` управляет защитой поиска PreToolUse. Нативный поиск, ограниченный подтверждёнными исключениями провайдера или путями вне проекта, разрешён без обхода. Защита считает исключениями пути, которые игнорирует git; она не определяет зависимости по именам каталогов.
 
 ### Semantic memory Honcho {#honcho-semantic-memory}
 
@@ -199,7 +198,7 @@ session:
 
 ### Диагностическая обратная связь {#diagnostic-feedback}
 
-Для поддерживаемых терминальных host OMA сравнивает ошибки и предупреждения до и после нативных правок файлов и внедряет новые диагностики в следующую обратную связь инструмента. Она использует уже запущенный, совпадающий с проектом HTTP-демон Serena, когда Serena — действующий провайдер code intelligence (значение по умолчанию, если провайдер не задан). Она никогда не запускает демон и не выполняет сборку. Собственные символьные правки Serena исключены, потому что они уже дают диагностику.
+Для поддерживаемых терминальных host OMA после нативной правки файла спрашивает у `oma-code`, какие ошибки и предупреждения появились, и добавляет их в следующую обратную связь инструмента. Это работает для TypeScript, JavaScript, Python и Dart, пока `oma-code` — действующий провайдер code intelligence (значение по умолчанию, если провайдер не задан). Сборку OMA никогда не выполняет.
 
 ```yaml
 diagnostic_feedback:
@@ -270,7 +269,7 @@ agents:
 
 ```yaml
 providers:
-  code_intelligence: serena
+  code_intelligence: oma-code
   code_intelligence_guard: block   # off → advisory primer only, no tool denial
   semantic_memory: none
 ```

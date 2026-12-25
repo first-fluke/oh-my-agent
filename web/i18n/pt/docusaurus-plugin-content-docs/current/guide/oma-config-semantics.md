@@ -81,8 +81,6 @@ Execute `oma update` para migrar uma configuração CUE antiga. O OMA salva uma 
 | Chave | Padrão | Quando aplicado |
 |-----|---------|--------------|
 | `auto_update_cli` | `true` | Os dois arquivos estão ausentes ou a chave não existe |
-| `serena.mode` | `bridge` | Os dois arquivos estão ausentes ou a chave não existe |
-| `serena.auto_update` | `true` | Os dois arquivos estão ausentes ou a chave não existe |
 | `telemetry` | `false` | Os dois arquivos estão ausentes ou a chave não existe |
 | `vendor_auto_update` | não definido | Os dois arquivos estão ausentes ou a chave não existe; as configurações de atualização dos vendors ficam então como estão |
 | `language` | `en` | Os dois arquivos estão ausentes ou a chave não existe |
@@ -106,6 +104,6 @@ para memória semântica substitui a seleção global do AgentMemory.
 - `diagram` está aposentado e é ignorado: `archify` e `stack-diagram` agora são resolvidos diretamente como skills de agente upstream, sem comando CLI próprio e sem seção de configuração. Consulte [Motor de diagramas](/docs/guide/diagram-engine).
 - `video.hyperframes.check_interval_min` limita a frequência das verificações de versão mais recente da toolchain HyperFrames por execução (`oma video compose`, `oma update`); as skills heygen-com/hyperframes são instalações da CLI de skills.
 - `market` (`path|python|save_dir`) configura o engine `last30days` instalado por trás de `oma market`; `managed|channel|check_interval_min` estão obsoletos e são ignorados. Consulte o [Market Research](/docs/guide/market-research).
-- O schema de runtime tipado cobre `providers`, `free`, `agents`, `models`, `vendors`, `session`, `docs` e as seções esparsas de skills. Os templates distribuídos também contêm blocos pertencentes ao consumidor, como `scm`, `memory`, `serena_reaper` e `mcp`; os consumidores são responsáveis pelas chaves aninhadas. Não deduza uma chave a partir desta lista; use a [Referência de configuração](/docs/guide/configuration-reference) e o guia da feature desse bloco.
+- O schema de runtime tipado cobre `providers`, `free`, `agents`, `models`, `vendors`, `session`, `docs` e as seções esparsas de skills. Os templates distribuídos também contêm blocos pertencentes ao consumidor, como `scm`, `memory` e `mcp`; os consumidores são responsáveis pelas chaves aninhadas. Não deduza uma chave a partir desta lista; use a [Referência de configuração](/docs/guide/configuration-reference) e o guia da feature desse bloco.
 - Editar `oma-config.yaml` diretamente é seguro. `oma install` e `oma update` usam substituição de campos no nível de regex e preservam chaves editadas pelo usuário que não gerenciam (por exemplo, substituições personalizadas em `agents:` e `session.quota_cap`).
 - `oma update` também acrescenta chaves de nível superior que o template distribuído define, mas que faltam no seu arquivo (com os padrões do template), sob um marcador `# Added by oma update`. Chaves que você já tem nunca são modificadas: o conteúdo existente permanece byte a byte idêntico. Chaves que você apagou deliberadamente reaparecem com o padrão do template; defina o valor explicitamente em vez de apagar a chave para optar por não usá-la.

@@ -92,7 +92,7 @@ L1은 [이벤트 로그](#event-log)로, `oma state verify`와 경계 스냅샷�
 
 ### 기능 프로바이더 {#capability-provider}
 
-기능 프로바이더는 OMA가 한 가지 기능에 사용하는 외부 도구나 서비스로, `.agents/oma-config.yaml`의 `providers` 아래에서 선택합니다. 기능은 문서(`docs`, 기본값 `context7`), 웹 검색(`web`, 기본값 `native`), 코드 인텔리전스(`code_intelligence`, 기본값 `serena`), 시맨틱 메모리(`semantic_memory`, 기본값 `agentmemory`)입니다. 프로바이더를 바꾼 뒤에는 `oma link`를 실행하세요. [최상위 키](../guide/configuration-reference.md#top-level-keys)와 [중요한 기본값](./important-defaults.md)을 참고하세요.
+기능 프로바이더는 OMA가 한 가지 기능에 사용하는 외부 도구나 서비스로, `.agents/oma-config.yaml`의 `providers` 아래에서 선택합니다. 기능은 문서(`docs`, 기본값 `context7`), 웹 검색(`web`, 기본값 `native`), 코드 인텔리전스(`code_intelligence`, 기본값 `oma-code`), 시맨틱 메모리(`semantic_memory`, 기본값 `agentmemory`)입니다. 프로바이더를 바꾼 뒤에는 `oma link`를 실행하세요. [최상위 키](../guide/configuration-reference.md#top-level-keys)와 [중요한 기본값](./important-defaults.md)을 참고하세요.
 
 ## 계획과 소스 파일
 

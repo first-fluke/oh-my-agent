@@ -128,7 +128,7 @@ oma uninstall --global --dry-run
 oma uninstall --global
 ```
 
-The uninstall command separates oma-owned files from user-owned files. It removes only the skills recorded as OMA-managed in `managed-skills.json` under `.agents/state/`; the `<!-- oma:generated -->` marker identifies generated prompt files. It also takes OMA's hooks, generated agents, and MCP entries out of every vendor folder, and stops the AgentMemory service, the Serena cleanup timer, and the Serena reaper. User-owned content (`oma-config.yaml`, `mcp.json`, skills not recorded as managed, and your own agents, workflows, and rules) is never deleted. Run `--dry-run` first to see the exact list.
+The uninstall command separates oma-owned files from user-owned files. It removes only the skills recorded as OMA-managed in `managed-skills.json` under `.agents/state/`; the `<!-- oma:generated -->` marker identifies generated prompt files. It also takes OMA's hooks, generated agents, and MCP entries out of every vendor folder, and removes the AgentMemory service, `oma-code`, and the timers that older versions set up for Serena. User-owned content (`oma-config.yaml`, `mcp.json`, skills not recorded as managed, and your own agents, workflows, and rules) is never deleted. Run `--dry-run` first to see the exact list.
 
 To uninstall a project install, omit `--global`:
 
@@ -157,7 +157,7 @@ Global data lives under `~/.oma` by default. When `OMA_HOME` is set, replace `~/
 | Global definitions, config, install metadata | `~/.oma/.agents/` |
 | Schedule manifest, captured environment, run logs | `~/.oma/schedule/` |
 | Global backups | `~/.oma/backup/` |
-| Serena registry, locks, logs | `~/.oma/state/serena/` |
+| `oma-code` and the compilers it starts | `~/.oma/tools/oma-code/` |
 | Vault key-name index | `~/.oma/state/vault-index.json` |
 | Profiles, L1 sessions, project runtime | `~/.oma/u/<profile>/` (`<OMA_STATE_HOME>/u/<profile>/` when `OMA_STATE_HOME` is set) |
 

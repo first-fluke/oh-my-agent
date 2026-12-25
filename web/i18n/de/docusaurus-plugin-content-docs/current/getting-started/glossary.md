@@ -92,7 +92,7 @@ L1 ist das [Ereignisprotokoll](#event-log): lokaler, nur anhängbarer Workflow-Z
 
 ### Capability-Provider {#capability-provider}
 
-Ein Capability-Provider ist das externe Tool oder der externe Dienst, den OMA für eine Fähigkeit verwendet, ausgewählt unter `providers` in `.agents/oma-config.yaml`. Die Fähigkeiten sind Dokumentation (`docs`, Standard `context7`), Websuche (`web`, Standard `native`), Code-Intelligenz (`code_intelligence`, Standard `serena`) und semantisches Memory (`semantic_memory`, Standard `agentmemory`). Führen Sie nach dem Wechsel eines Providers `oma link` aus. Siehe [Schlüssel der obersten Ebene](../guide/configuration-reference.md#top-level-keys) und [Wichtige Standardwerte](./important-defaults.md).
+Ein Capability-Provider ist das externe Tool oder der externe Dienst, den OMA für eine Fähigkeit verwendet, ausgewählt unter `providers` in `.agents/oma-config.yaml`. Die Fähigkeiten sind Dokumentation (`docs`, Standard `context7`), Websuche (`web`, Standard `native`), Code-Intelligenz (`code_intelligence`, Standard `oma-code`) und semantisches Memory (`semantic_memory`, Standard `agentmemory`). Führen Sie nach dem Wechsel eines Providers `oma link` aus. Siehe [Schlüssel der obersten Ebene](../guide/configuration-reference.md#top-level-keys) und [Wichtige Standardwerte](./important-defaults.md).
 
 ## Pläne und Quelldateien
 

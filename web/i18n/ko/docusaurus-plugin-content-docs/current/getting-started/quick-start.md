@@ -19,7 +19,7 @@ bunx skills use first-fluke/oh-my-agent@oma-scm
 
 ### 필요할 때 런타임 설치
 
-런타임 부트스트랩은 `bun`, `uv`, Serena, 전역 `oma` 명령을 준비할 수 있습니다. 이미 사용하는 AI CLI 또는 IDE를 선택하세요. 프로바이더와 브라우저 통합은 실행하려는 태스크에 따라 달라집니다.
+런타임 부트스트랩은 `bun`, `uv`, `oma-code`, 전역 `oma` 명령을 준비할 수 있습니다. 이미 사용하는 AI CLI 또는 IDE를 선택하세요. 프로바이더와 브라우저 통합은 실행하려는 태스크에 따라 달라집니다.
 
 프로젝트 디렉토리에서 부트스트랩 설치 프로그램을 실행합니다.
 
@@ -91,7 +91,7 @@ API와 UI 경계를 넘는 태스크에는 `/work`를 명시적으로 선택합�
 
 스킬을 임시로 불러오는 것만으로는 이 런타임 기본값이 설정되지 않습니다. 프로젝트 훅, 프로바이더 설정, 팀 워크플로우가 필요하면 [설정 선택](./choose-setup.md)의 런타임 경로를 사용하세요.
 
-OMA는 `model_preset: auto`, 코드 인텔리전스의 Serena, 시맨틱 메모리의 Agent Memory, 네이티브 웹 검색, 비활성화된 텔레메트리로 시작합니다. Serena는 공유 `bridge` 전송을 사용하고 별도 설정이 없으면 자동으로 업데이트됩니다. 브라우저 DevTools MCP는 선택 사항이며, 새 대화형 설정에서는 먼저 Aside를 제안합니다. 동작과 오버라이드 키는 [중요한 기본값](./important-defaults.md)에서 확인하세요.
+OMA는 `model_preset: auto`, 코드 인텔리전스의 `oma-code`, 시맨틱 메모리의 Agent Memory, 네이티브 웹 검색, 비활성화된 텔레메트리로 시작합니다. 브라우저 DevTools MCP는 선택 사항이며, 새 대화형 설정에서는 먼저 Aside를 제안합니다. 동작과 오버라이드 키는 [중요한 기본값](./important-defaults.md)에서 확인하세요.
 
 관리되는 태스크가 멈추면 먼저 `oma agent status <session-id> [agent-id]`를 실행한 다음 `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/`의 실행 기록과 주입된 구조화 클레임 경로를 확인합니다. 이 기록에는 실행, 태스크, 워크스페이스, 종료 코드, 검증 상태가 표시됩니다. `.agents/state/memories/` 아래의 사람이 읽는 `result-*.md`와 `progress-*.md`가 있으면 추가 맥락을 제공합니다. 실행이 더 이상 활성 상태가 아님을 확인한 뒤 실패한 가장 작은 명령만 다시 실행하세요. [지속 워크플로우](./glossary.md#persistent-workflow)는 완료되거나 `workflow done`이라고 말할 때까지 활성 상태로 남습니다. 상태 파일 복구는 [워크플로우](../core-concepts/workflows.md#persistent-mode-mechanics)를 참고하세요.
 

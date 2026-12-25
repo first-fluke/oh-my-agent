@@ -81,8 +81,6 @@ To migrate an older CUE configuration, run `oma update`. OMA backs up the origin
 | Key | Default | When applied |
 |-----|---------|--------------|
 | `auto_update_cli` | `true` | Both files absent or key missing |
-| `serena.mode` | `bridge` | Both files absent or key missing |
-| `serena.auto_update` | `true` | Both files absent or key missing |
 | `telemetry` | `false` | Both files absent or key missing |
 | `vendor_auto_update` | unset | Both files absent or key missing; vendor update settings are then left alone |
 | `language` | `en` | Both files absent or key missing |
@@ -106,6 +104,6 @@ for semantic memory overrides global AgentMemory selection.
 - `diagram` is retired and ignored: both `archify` and `stack-diagram` now resolve directly as upstream agent skills without a CLI wrapper or config section. See [Diagram Engine](/docs/guide/diagram-engine).
 - `video.hyperframes.check_interval_min` throttles the latest-version checks for the per-run HyperFrames toolchain (`oma video compose`, `oma update`); the heygen-com/hyperframes skills are skills-CLI installs.
 - `market` (`path|python|save_dir`) configures the installed `last30days` engine behind `oma market`; `managed|channel|check_interval_min` are deprecated and ignored. See [Market Research](/docs/guide/market-research).
-- The typed runtime schema covers `providers`, `free`, `agents`, `models`, `vendors`, `session`, `docs`, and the sparse skill sections. Shipped templates also contain consumer-owned blocks such as `scm`, `memory`, `serena_reaper`, and `mcp`; their consumers own their nested keys. Do not infer a key from this list—use the [Configuration reference](/docs/guide/configuration-reference) and the feature guide for that block.
+- The typed runtime schema covers `providers`, `free`, `agents`, `models`, `vendors`, `session`, `docs`, and the sparse skill sections. Shipped templates also contain consumer-owned blocks such as `scm`, `memory`, and `mcp`; their consumers own their nested keys. Do not infer a key from this list—use the [Configuration reference](/docs/guide/configuration-reference) and the feature guide for that block.
 - Editing `oma-config.yaml` directly is safe. `oma install` and `oma update` use regex-level field replacement and preserve user-edited keys that they do not manage (e.g., custom `agents:` overrides, `session.quota_cap`).
 - `oma update` additionally appends top-level keys that the shipped template defines but your file lacks (with template defaults), under an `# Added by oma update` marker. Keys you already have are never modified — existing content stays byte-identical. Keys you deliberately deleted will reappear with the template default; set the value explicitly instead of deleting the key to opt out.

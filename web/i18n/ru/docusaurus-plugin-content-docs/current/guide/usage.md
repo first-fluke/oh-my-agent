@@ -118,14 +118,12 @@ There's a bug. Clicking the save button shows "Cannot read property 'map' of und
 
 **Что происходит:**
 
-В Serena вызовите `initial_instructions`, чтобы получить идентификатор сеанса, и передайте его в `serena_repl`.
-
 1. `oma-debug` активируется автоматически (keywords: "bug", "error", "Cannot read property")
 2. **Шаг 1, сбор:** сообщение об ошибке и контекст сохраняются
 <!-- oma-docs:ignore-start -->
-3. **Шаг 2, воспроизведение:** В Serena REPL `s.fs.search_for_pattern` находит вызов `.map()` в `src/features/tasks/components/task-list.tsx`
+3. **Шаг 2, воспроизведение:** `code_search` находит вызов `.map()` в `src/features/tasks/components/task-list.tsx`
 <!-- oma-docs:ignore-end -->
-4. **Шаг 3, диагностика:** `s.lsp.find_referencing_symbols` отслеживает поток данных:
+4. **Шаг 3, диагностика:** `code_references` отслеживает поток данных:
    - hook `useQuery` получает tasks из API
    - Component отображается до поступления данных
    - Во время loading state `tasks` имеет значение `undefined`
@@ -135,7 +133,7 @@ There's a bug. Clicking the save button shows "Cannot read property 'map' of und
    - добавить loading skeleton во время получения данных
    - добавить null check: `tasks?.map()` или ранний возврат в loading state
    - написать regression test, проверяющий корректный рендер component при `tasks === undefined`
-7. **Шаг 6, поиск похожих паттернов:** `s.fs.search_for_pattern` ищет другие вызовы `.map()` для потенциально undefined arrays
+7. **Шаг 6, поиск похожих паттернов:** `code_search` ищет другие вызовы `.map()` для потенциально undefined arrays
    - находит 3 похожих паттерна в `user-list.tsx`, `comment-list.tsx`, `notification-list.tsx`
    - применяет тот же fix pattern заранее
 8. **Шаг 7, документирование:** bug report записывается в память с root cause, fix и prevention
@@ -335,7 +333,7 @@ oma stats get
 ### Оптимизация токенов
 
 Помимо progressive disclosure, oh-my-agent оптимизирует токены через:
-- Читайте нужные для задачи фрагменты кода с помощью `s.lsp.find_symbol(..., include_body=True)`.
+- Читайте нужные для задачи фрагменты кода с помощью `code_body`.
 - **Lazy resource loading:** загружайте error playbooks только при ошибках, а checklists — только на проверке
 - **Progress tracking:** агенты записывают прочитанные файлы, чтобы не читать их снова
 
@@ -404,7 +402,7 @@ oma stats get
 | Постоянный режим запускается, когда вы лишь упомянули его имя | Фраза читается как вызов, например потому, что начинается с `ultrawork` | Скажите «stop», чтобы его выключить. Сообщите о false triggers для улучшения. |
 | Persistent workflow не останавливается | Файл state всё ещё существует | Отправьте в чате "stop" или "workflow done" отдельным сообщением или вручную удалите state file из `.agents/state/` |
 | Агент заблокирован на HIGH clarification | Требования слишком неоднозначны | Дайте конкретные ответы, которые запросил агент, и запустите снова |
-| MCP tools не работают | Serena не настроена или не запущена | Выполните `oma doctor` для проверки MCP config |
+| MCP tools не работают | `oma-code` не установлен, или у хоста нет записи для него | Выполните `oma doctor`, затем `oma code install` или `oma link` |
 | Агент превышает execution budget | Задача слишком сложна для одного запуска | Разбейте задачу, используйте workflow с явными границами или повторите с более узким acceptance contract |
 | Для агента выбран неправильный CLI | Не настроен `model_preset` или отсутствует agent override | Выполните `oma install` или задайте `model_preset` в `oma-config.yaml`. См. [Модели по агентам](./per-agent-models.md) |
 

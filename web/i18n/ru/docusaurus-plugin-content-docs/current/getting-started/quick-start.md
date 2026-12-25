@@ -19,7 +19,7 @@ bunx skills use first-fluke/oh-my-agent@oma-scm
 
 ### Установка runtime при необходимости
 
-Bootstrap runtime может подготовить `bun`, `uv`, Serena и глобальную команду `oma`. Выберите AI CLI или IDE, которым уже пользуетесь; интеграции провайдеров и браузера зависят от задач, которые вы планируете запускать.
+Bootstrap runtime может подготовить `bun`, `uv`, `oma-code` и глобальную команду `oma`. Выберите AI CLI или IDE, которым уже пользуетесь; интеграции провайдеров и браузера зависят от задач, которые вы планируете запускать.
 
 Из каталога проекта запустите bootstrap-установщик:
 
@@ -91,7 +91,7 @@ Use oma-scm to inspect this repository's current branch and working tree. Do not
 
 Временная загрузка навыка не настраивает эти значения runtime по умолчанию. Для проектных хуков, настройки провайдеров или командных рабочих процессов используйте путь runtime в разделе [Выбор настройки](./choose-setup.md).
 
-OMA запускается с `model_preset: auto`, Serena для code intelligence, Agent Memory для semantic memory, native web search и отключённой telemetry. Serena использует общий transport `bridge` и автоматически обновляется, если это не переопределено. Browser DevTools MCP включается явно; новая интерактивная установка сначала предлагает Aside. Последствия и ключи переопределения описаны в разделе [Важные значения по умолчанию](./important-defaults.md).
+OMA запускается с `model_preset: auto`, `oma-code` для code intelligence, Agent Memory для semantic memory, native web search и отключённой telemetry. Browser DevTools MCP включается явно; новая интерактивная установка сначала предлагает Aside. Последствия и ключи переопределения описаны в разделе [Важные значения по умолчанию](./important-defaults.md).
 
 Если управляемая задача остановилась, начните с `oma agent status <session-id> [agent-id]`, затем проверьте её квитанцию в `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` и внедрённый путь structured claim. Эти записи показывают run, task, workspace, exit code и статус проверки. Читаемые человеком файлы `result-*.md` и `progress-*.md` в `.agents/state/memories/` добавляют контекст, если они существуют. Повторяйте только наименьшую неудачную команду после того, как убедитесь, что run больше не активен. [Постоянный рабочий процесс](./glossary.md#persistent-workflow) остаётся активным до завершения или команды `workflow done`; восстановление по state-файлу описано в [рабочих процессах](../core-concepts/workflows.md#persistent-mode-mechanics).
 

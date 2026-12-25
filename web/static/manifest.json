@@ -2,7 +2,7 @@
   "id": "/oh-my-agent/",
   "name": "oh-my-agent",
   "short_name": "oh-my-agent",
-  "description": "Multi-agent orchestration with skill routing, parallel execution, and Serena memory-driven coordination.",
+  "description": "Multi-agent orchestration with skill routing, parallel execution, and coordination through files.",
   "start_url": "/oh-my-agent/",
   "scope": "/oh-my-agent/",
   "display": "standalone",

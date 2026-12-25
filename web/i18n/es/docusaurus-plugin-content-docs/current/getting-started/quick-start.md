@@ -19,7 +19,7 @@ Continúa con la tarea del paso 3. Las operaciones CLI de la habilidad, otras ha
 
 ### Instala el runtime cuando lo necesites
 
-El instalador de arranque puede preparar `bun`, `uv`, Serena y el comando global `oma`. Selecciona la CLI o IDE de IA que ya usas; las integraciones de proveedores y de navegador dependen de las tareas que planees ejecutar.
+El instalador de arranque puede preparar `bun`, `uv`, `oma-code` y el comando global `oma`. Selecciona la CLI o IDE de IA que ya usas; las integraciones de proveedores y de navegador dependen de las tareas que planees ejecutar.
 
 Desde el directorio del proyecto, ejecuta el instalador de arranque:
 
@@ -91,7 +91,7 @@ Para una tarea que cruce los límites de API y UI, selecciona `/work` explícita
 
 La carga temporal de una habilidad no configura estos valores predeterminados del runtime. Para hooks de proyecto, configuración de proveedores o flujos de trabajo en equipo, usa la ruta del runtime en [Elegir una configuración](./choose-setup.md).
 
-OMA empieza con `model_preset: auto`, Serena para la inteligencia de código, Agent Memory para la memoria semántica, búsqueda web nativa y la telemetría desactivada. Serena usa el transporte compartido `bridge` y se actualiza automáticamente, salvo que se configure de otro modo. El MCP de DevTools del navegador es opt-in; una configuración interactiva nueva ofrece Aside primero. Consulta [Valores predeterminados importantes](./important-defaults.md) para conocer las consecuencias y las claves de sobrescritura.
+OMA empieza con `model_preset: auto`, `oma-code` para la inteligencia de código, Agent Memory para la memoria semántica, búsqueda web nativa y la telemetría desactivada. El MCP de DevTools del navegador es opt-in; una configuración interactiva nueva ofrece Aside primero. Consulta [Valores predeterminados importantes](./important-defaults.md) para conocer las consecuencias y las claves de sobrescritura.
 
 Si una tarea gestionada se atasca, empieza con `oma agent status <session-id> [agent-id]` y después inspecciona su registro de verificación en `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` y la ruta de declaración de resultados estructurada inyectada. Esos registros muestran la ejecución, la tarea, el workspace, el código de salida y el estado de verificación. Los archivos legibles `result-*.md` y `progress-*.md` de `.agents/state/memories/` aportan contexto cuando existen. Vuelve a ejecutar solo el comando fallido más pequeño después de confirmar que la ejecución ya no está activa. Un [flujo de trabajo persistente](./glossary.md#persistent-workflow) sigue activo hasta completarse o hasta que digas `workflow done`; consulta [Flujos de trabajo](../core-concepts/workflows.md#persistent-mode-mechanics) para recuperar el archivo de estado.
 

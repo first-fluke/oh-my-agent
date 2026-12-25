@@ -52,17 +52,17 @@ Các khóa sau được runtime schema hiện tại hoặc consumer OMA được
 | `vendor_auto_update` | boolean | chưa đặt | Một công tắc cho trình tự cập nhật của mọi vendor CLI đã chọn: `false` ghi opt-out cập nhật của từng vendor, `true` gỡ các opt-out mà OMA đã ghi, còn khi không có key thì cài đặt cập nhật của vendor được giữ nguyên. Xem [ghi chú](/docs/guide/oma-config-semantics#notes) để biết key của từng vendor. |
 | `model_preset` | string không rỗng | `auto` trong template mới | `auto`, một model preset built-in hoặc một key `providers.<name>`. `OMA_MODEL_PRESET` ghi đè trong một process. |
 | `free` | `base_url`, `api_key_env`, `model` | chưa đặt | Cách viết cũ của `providers.free` (`model` ở đó là `default_model`); vẫn được đọc, và `oma update` chuyển nó. |
-| `providers` | `docs`, `web`, `code_intelligence`, `code_intelligence_guard`, `semantic_memory`; các section credential `brave`, `exa`, `honcho`; mọi `<name>` khác → object LLM provider | `context7`, `native`, `serena`, `block`, `agentmemory`; không có credential hay LLM provider | Chọn provider documentation, search, code-intelligence và semantic-memory, giữ tham chiếu credential của chúng, và khai báo endpoint LLM mà agent có thể được định tuyến qua. Xem [Providers](#providers). |
+| `providers` | `docs`, `web`, `code_intelligence`, `code_intelligence_guard`, `semantic_memory`; các section credential `brave`, `exa`, `honcho`; mọi `<name>` khác → object LLM provider | `context7`, `native`, `oma-code`, `block`, `agentmemory`; không có credential hay LLM provider | Chọn provider documentation, search, code-intelligence và semantic-memory, giữ tham chiếu credential của chúng, và khai báo endpoint LLM mà agent có thể được định tuyến qua. Xem [Providers](#providers). |
 | `brave`, `exa`, `honcho` | như dưới `providers` | chưa đặt | Cách viết cấp cao nhất cũ của `providers.brave`, `providers.exa` và `providers.honcho`; vẫn được đọc, và `oma update` chuyển chúng. |
 | `agents` | agent ID → `model`, tùy chọn `effort`, `thinking`, `memory`; `default` → `cli`, `effort`, `thinking`, `memory` | preset resolution; `default.cli` fallback về `claude` (`codex` cho route provider) | Override theo agent được áp dụng lên preset đã chọn. `effort` là `none`, `low`, `medium`, `high` hoặc `xhigh`; `memory` là `user`, `project` hoặc `local`. `agents.default` điền các field đó cho mọi role không tự đặt, và `cli` của nó (một trong `claude`, `codex`, `cursor`, `antigravity`, `qwen`, `grok`, `kimi`, `kiro`, `opencode`, `pi`) chỉ được `oma agent spawn` đọc và là vendor được dùng khi không có gì khác chọn: runtime không phát hiện được dưới `auto`, hoặc route provider sau `--vendor`, `OMA_RUNTIME_VENDOR` và runtime đã phát hiện. Model dạng `<provider>/<model-id>` định tuyến role qua LLM provider đó. |
 | `models` | model slug → CLI mapping | chưa đặt | Định nghĩa model inline cho vendor CLI được hỗ trợ. `cli_model` và `supports.native_dispatch_from` chỉ được `oma agent spawn` đọc. |
 | `custom_presets`, `agents.orchestrator` | bất kỳ | bị bỏ qua | Đã gỡ bỏ. Không key nào được đọc; file vẫn còn key vẫn parse như trước, và `oma doctor` nêu tên key đó. Dùng `auto` hoặc một `model_preset` built-in và đặt phần khác biệt vào `agents.<id>`. |
+| `serena`, `serena_reaper` | bất kỳ | bị bỏ qua | Đã gỡ bỏ. Không key nào được đọc; file vẫn còn key vẫn parse như trước, và `oma doctor` nêu tên key đó. |
 | `vendors` | `string[]` gồm vendor ID được chọn | khi thiếu: `oma link` dùng mọi vendor có thể link, `oma update` dùng các vendor đã có thư mục trong project | Chọn vendor integration mà `oma install` và `oma update` project. Capability map cho dispatch nằm trong managed orchestration config; xem [Vendor selection và dispatch metadata](#vendor-selection-and-dispatch-metadata). |
 | `default_cli` | vendor ID | chưa đặt | Cách viết cũ của `agents.default.cli`; vẫn được đọc, và `oma update` chuyển nó. |
 | `session.quota_cap` | `tokens`, `spawn_count`, `per_vendor: map<string, integer>` | mỗi dimension bị bỏ qua là không giới hạn | Token usage đã ghi và giới hạn spawn được kiểm tra trước `oma agent spawn` tiếp theo; native subagent và Orca worker không được tính. Xem [Session quota caps](#session-quota-caps). |
-| `diagnostic_feedback` | `enabled`, `host_diagnostics`, `timeout_ms` | tự động với terminal host được hỗ trợ, `false`, `1400` | So sánh diagnostic Serena trước và sau các lần sửa file native; xem [Diagnostic feedback](#diagnostic-feedback). |
+| `diagnostic_feedback` | `enabled`, `host_diagnostics`, `timeout_ms` | tự động với terminal host được hỗ trợ, `false`, `1400` | So sánh diagnostic của `oma-code` trước và sau các lần sửa file native; xem [Diagnostic feedback](#diagnostic-feedback). |
 | `docs` | `auto_verify`, `check_urls`, `exclude`, `i18n` | `false`, `true`, `[]`, các thư mục Docusaurus trong `web/` | Hành vi và phạm vi loại trừ khi scan của `oma docs verify`. `i18n` cho `oma docs i18n` và `oma docs lint` biết tài liệu và bản dịch nằm ở đâu, ví dụ `{ locales: [ko], paths: { docs/en: "docs/{lang}", README.md: "README.{lang}.md" } }`. |
-| `serena` | `mode: bridge\|stdio`, `auto_update`, `language_server_idle_minutes`, `idle_minutes` | `bridge`, `true`, `5`, `15` | Serena MCP transport và hành vi cập nhật. Hai giới hạn này dừng language server và Serena dùng chung khi không được dùng; `0` tắt giới hạn. |
 | `mcp.devtools_browsers` | `aside`, `chrome`, `ego`, `firefox` hoặc `[]` | chưa đặt = giữ nguyên setup hiện có | Chọn Browser DevTools MCP khi reconciliation. List rỗng rõ ràng sẽ xóa browser entry đã chọn. |
 | `video` | sparse map do skill sở hữu | skill default; xem [Tạo video](/docs/guide/video-generation) | Routing video, thứ tự provider, output, chi phí, limit và thiết lập refresh HyperFrames. |
 | `image` | sparse map do skill sở hữu | skill default; xem [Tạo hình ảnh](/docs/guide/image-generation) | Thiết lập vendor hình ảnh, kích thước, chất lượng, output, so sánh và chi phí. |
@@ -77,13 +77,12 @@ Template được phát hành cũng có các block do consumer sở hữu. Các 
 
 | Block | Các khóa consumer đọc | Mặc định | Tác dụng |
 |---|---|---|---|
-| `memory.gc` | `keep_sessions`, `max_age_days` | giữ 100 session; dọn Serena artifact cũ hơn 50 ngày; `0` tắt age pruning | Mặc định cho `oma memory gc`; command flag ghi đè. |
-| `serena_reaper` | `enabled`, `policy: lru\|idle`, `keep_warm`, `idle_minutes`, `grace_seconds` | `false`, `lru`, `2`, `10`, `90` | Điều khiển đường dọn Serena LSP theo lịch. `oma serena reap` tương tác vẫn phải gọi rõ; scheduled quiet run là opt-in. |
+| `memory.gc` | `keep_sessions`, `max_age_days` | giữ 100 session; dọn run artifact cũ hơn 50 ngày; `0` tắt age pruning | Mặc định cho `oma memory gc`; command flag ghi đè. |
 | `refactor_guard` | `enabled`, `max_lines` | `false`, `500` | Opt in stop-hook line-budget guard và đặt code budget theo file. |
 | `role_guard` | `enabled` | `true` | Trong Claude Code và Codex, không cho các role chỉ review hoặc nghiên cứu (`qa-reviewer`, `design-reviewer`, `judge`, `research-explorer`) sửa dự án, và không cho role nào sửa `.agents/`. Hãy tắt khi agent của bạn phát triển nội dung trong `.agents/`. |
 | `scm` | `conventional_commits`, `branching_strategy`, `require_pr_for_default_branch`, `co_author.*`, `forbidden_patterns`, `allowed_exceptions` | template được phát hành bật conventional commit và PR protection, cùng identity và filename list của template | Điều khiển SCM skill, commit hook và secret-pattern guard. Thay identity trong template bằng thông tin của bạn trước khi bật co-author trailer. |
 
-Các block này được chấp nhận qua configuration passthrough và được feature hoặc workflow tương ứng diễn giải. Parser `serena_reaper` chỉ đọc các snake_case key ở trên và bỏ qua camelCase.
+Các block này được chấp nhận qua configuration passthrough và được feature hoặc workflow tương ứng diễn giải.
 
 ## Các object lồng nhau chính xác {#exact-nested-objects}
 
@@ -95,7 +94,7 @@ Các block này được chấp nhận qua configuration passthrough và đượ
 | --- | --- | --- |
 | `docs` | `context7` | `context7` |
 | `web` | search provider ID (chữ thường, chữ số, `_`, `-`), chẳng hạn `native` hoặc `brave` | `native` |
-| `code_intelligence` | `serena`, `gortex` | `serena` |
+| `code_intelligence` | `oma-code`, `gortex` | `oma-code` |
 | `code_intelligence_guard` | `block`, `off` | `block` |
 | `semantic_memory` | `agentmemory`, `honcho`, `none` | `agentmemory` |
 
@@ -112,7 +111,7 @@ Mọi khóa khác dưới `providers` là một **LLM provider**: endpoint tươ
 
 ```yaml
 providers:
-  code_intelligence: serena
+  code_intelligence: oma-code
   exaone:
     base_url: https://api.exaone.ai/v1
     api_key_env: EXAONE_API_KEY
@@ -125,7 +124,7 @@ agents:
 
 `free` là provider built-in cho gateway FreeLLMAPI cục bộ: mọi field đều có mặc định, `FREELLM_BASE_URL` và `FREELLM_MODEL` ghi đè file, và khối `free:` cấp cao nhất cũ vẫn được đọc (`model` của nó là `default_model` ở đây); xem [LLM provider tùy chỉnh](/docs/guide/per-agent-models#custom-llm-providers).
 
-`code_intelligence_guard` điều khiển guard tìm kiếm PreToolUse. Các lệnh tìm kiếm native chỉ nằm trong mục loại trừ provider đã xác nhận hoặc ở path ngoài project được cho phép mà không cần bypass. Guard coi các path bị git ignore và các mục không có ký tự đại diện trong `ignored_paths` của Serena là mục loại trừ; nó không suy ra dependency từ tên thư mục.
+`code_intelligence_guard` điều khiển guard tìm kiếm PreToolUse. Các lệnh tìm kiếm native chỉ nằm trong mục loại trừ provider đã xác nhận hoặc ở path ngoài project được cho phép mà không cần bypass. Guard coi các path bị git ignore là mục loại trừ; nó không suy ra dependency từ tên thư mục.
 
 ### Semantic memory Honcho {#honcho-semantic-memory}
 
@@ -199,7 +198,7 @@ Khi hủy, OMA dừng nhận thêm và cố kết thúc có giới hạn phần 
 
 ### Diagnostic feedback {#diagnostic-feedback}
 
-Với terminal host được hỗ trợ, OMA so sánh error và warning trước và sau các lần sửa file native rồi đưa diagnostic mới được báo vào phản hồi tool tiếp theo. Nó dùng Serena HTTP daemon đang chạy, khớp project, khi Serena là code-intelligence provider hiệu lực (mặc định khi không chỉ định provider). Nó không bao giờ khởi động daemon hay chạy build. Các lần sửa symbolic của chính Serena bị loại vì chúng đã cung cấp diagnostic.
+Với terminal host được hỗ trợ, sau một lần sửa file native, OMA hỏi `oma-code` xem error và warning nào là mới rồi đưa chúng vào phản hồi tool tiếp theo. Việc này áp dụng cho TypeScript, JavaScript, Python và Dart khi `oma-code` là code-intelligence provider hiệu lực (mặc định khi không chỉ định provider). OMA không bao giờ chạy build.
 
 ```yaml
 diagnostic_feedback:
@@ -270,7 +269,7 @@ Chọn rõ code-intelligence và memory provider:
 
 ```yaml
 providers:
-  code_intelligence: serena
+  code_intelligence: oma-code
   code_intelligence_guard: block   # off → advisory primer only, no tool denial
   semantic_memory: none
 ```

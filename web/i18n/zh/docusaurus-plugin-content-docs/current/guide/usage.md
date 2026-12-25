@@ -118,14 +118,12 @@ There's a bug. Clicking the save button shows "Cannot read property 'map' of und
 
 **发生了什么：**
 
-使用 Serena 时，先调用 `initial_instructions` 获取会话 ID，再将该 ID 传给 `serena_repl`。
-
 1. `oma-debug` 自动激活（关键词：“bug”、“error”、“Cannot read property”）
 2. **步骤 1：收集** 捕获错误消息和上下文
 <!-- oma-docs:ignore-start -->
-3. **步骤 2：复现** 在 Serena REPL 中，`s.fs.search_for_pattern` 在 `src/features/tasks/components/task-list.tsx` 中找到 `.map()` 调用
+3. **步骤 2：复现** `code_search` 在 `src/features/tasks/components/task-list.tsx` 中找到 `.map()` 调用
 <!-- oma-docs:ignore-end -->
-4. **步骤 3：诊断** `s.lsp.find_referencing_symbols` 追踪数据流：
+4. **步骤 3：诊断** `code_references` 追踪数据流：
    - `useQuery` 钩子从 API 获取任务
    - 组件在数据到达前就渲染了
    - `tasks` 在加载状态时是 `undefined`
@@ -135,7 +133,7 @@ There's a bug. Clicking the save button shows "Cannot read property 'map' of und
    - 在数据获取时添加加载骨架屏
    - 添加空值检查：`tasks?.map()` 或为加载状态提前返回
    - 编写回归测试，验证组件在 `tasks` 为 undefined 时正确渲染
-7. **步骤 6：类似模式扫描** `s.fs.search_for_pattern` 搜索其他可能对 undefined 数组调用 `.map()` 的地方
+7. **步骤 6：类似模式扫描** `code_search` 搜索其他可能对 undefined 数组调用 `.map()` 的地方
    - 在 `user-list.tsx`、`comment-list.tsx`、`notification-list.tsx` 中找到 3 个类似模式
    - 主动应用相同的修复模式
 8. **步骤 7：记录** bug 报告写入 `.agents/results/bugs/`，包含根因、修复和预防措施
@@ -335,7 +333,7 @@ oma stats get
 ### 令牌优化 {#token-optimization}
 
 除渐进式披露外，oh-my-agent 还通过以下方式优化令牌：
-- 使用 `s.lsp.find_symbol(..., include_body=True)` 读取与任务相关的代码。
+- 使用 `code_body` 读取与任务相关的代码。
 - **延迟资源加载**：仅在发生错误时加载错误处理手册，仅在验证时加载检查清单
 - **进度追踪**：智能体记录已读文件，避免重复读取
 
@@ -404,7 +402,7 @@ oma stats get
 | 仅提及某个持久化模式的名称却启动了该模式 | 句子读起来像是调用，例如以 `ultrawork` 开头 | 输入“停止”以释放该模式。建议反馈误触发以便持续改进。 |
 | 持久化工作流无法停止 | 状态文件仍然存在 | 在聊天中单独发送“停止”或“workflow done”，或从 `.agents/state/` 手动删除状态文件 |
 | 智能体因 HIGH 澄清而阻塞 | 需求过于含糊 | 提供智能体要求的具体答案，然后重新运行 |
-| MCP 工具无法使用 | Serena 未配置或未运行 | 运行 `oma doctor` 检查 MCP 配置 |
+| MCP 工具无法使用 | `oma-code` 未安装，或主机中没有它的条目 | 运行 `oma doctor`，然后运行 `oma code install` 或 `oma link` |
 | 智能体超出执行预算 | 任务对单次运行来说过于复杂 | 拆分任务，使用带有明确任务边界的工作流，或使用更窄的验收契约重试 |
 | 智能体使用了错误的 CLI | 未配置 `model_preset` 或缺少智能体覆盖项 | 运行 `oma install` 进行配置，或在 `oma-config.yaml` 中设置 `model_preset`。参见[按智能体选择模型](./per-agent-models.md)。 |
 

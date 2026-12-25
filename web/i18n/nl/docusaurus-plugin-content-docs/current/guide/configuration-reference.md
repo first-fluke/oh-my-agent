@@ -52,17 +52,17 @@ De huidige runtimeschema’s of meegeleverde OMA-consumers lezen de volgende sle
 | `vendor_auto_update` | boolean | niet ingesteld | Eén schakelaar voor de zelfupdater van elke geselecteerde vendor-CLI: `false` schrijft de update-opt-out van elke vendor, `true` verwijdert de opt-outs die OMA heeft geschreven, en zonder de sleutel blijven de update-instellingen van de vendors ongemoeid. Zie [de opmerkingen](/docs/guide/oma-config-semantics#notes) voor de sleutels per vendor. |
 | `model_preset` | niet-lege string | `auto` in nieuwe templates | `auto`, een ingebouwde modelpreset of een `providers.<name>`-sleutel. `OMA_MODEL_PRESET` overschrijft deze voor één proces. |
 | `free` | `base_url`, `api_key_env`, `model` | niet ingesteld | Verouderde spelling van `providers.free` (`model` is daar `default_model`); wordt nog gelezen, en `oma update` verplaatst de sleutel. |
-| `providers` | `docs`, `web`, `code_intelligence`, `code_intelligence_guard`, `semantic_memory`; credentialsecties `brave`, `exa`, `honcho`; elke andere `<name>` → LLM-providerobject | `context7`, `native`, `serena`, `block`, `agentmemory`; geen credentials of LLM-providers | Selecteert providers voor documentatie, search, code-intelligence en semantisch geheugen, bewaart hun credentialverwijzingen en declareert LLM-endpoints waar agenten naartoe gerouteerd kunnen worden. Zie [Providers](#providers). |
+| `providers` | `docs`, `web`, `code_intelligence`, `code_intelligence_guard`, `semantic_memory`; credentialsecties `brave`, `exa`, `honcho`; elke andere `<name>` → LLM-providerobject | `context7`, `native`, `oma-code`, `block`, `agentmemory`; geen credentials of LLM-providers | Selecteert providers voor documentatie, search, code-intelligence en semantisch geheugen, bewaart hun credentialverwijzingen en declareert LLM-endpoints waar agenten naartoe gerouteerd kunnen worden. Zie [Providers](#providers). |
 | `brave`, `exa`, `honcho` | zoals onder `providers` | niet ingesteld | Verouderde top-level spellingen van `providers.brave`, `providers.exa` en `providers.honcho`; worden nog gelezen, en `oma update` verplaatst ze. |
 | `agents` | agent-ID → `model`, optioneel `effort`, `thinking`, `memory`; `default` → `cli`, `effort`, `thinking`, `memory` | resolutie van de preset; `default.cli` valt terug op `claude` (`codex` voor een providerroute) | Overrides per agent boven op de geselecteerde preset. Effort is `none`, `low`, `medium`, `high` of `xhigh`; memory is `user`, `project` of `local`. `agents.default` vult die velden voor elke rol die er zelf geen instelt, en de `cli` daarvan (een van `claude`, `codex`, `cursor`, `antigravity`, `qwen`, `grok`, `kimi`, `kiro`, `opencode`, `pi`) wordt alleen gelezen door `oma agent spawn` en is de vendor wanneer niets anders er een kiest: een niet-gedetecteerde runtime onder `auto`, of een providerroute na `--vendor`, `OMA_RUNTIME_VENDOR` en de gedetecteerde runtime. Een model in de vorm `<provider>/<model-id>` routeert de rol via die LLM-provider. |
 | `models` | modelslug → CLI-koppeling | niet ingesteld | Inline modeldefinities voor ondersteunde vendor-CLI’s. `cli_model` en `supports.native_dispatch_from` worden alleen gelezen door `oma agent spawn`. |
 | `custom_presets`, `agents.orchestrator` | willekeurig | genegeerd | Verwijderd. Geen van beide sleutels wordt gelezen; een bestand dat er nog een bevat wordt net als voorheen geparst, en `oma doctor` noemt de sleutel. Gebruik `auto` of een ingebouwde `model_preset` en zet de verschillen in `agents.<id>`. |
+| `serena`, `serena_reaper` | willekeurig | genegeerd | Verwijderd. Geen van beide sleutels wordt gelezen; een bestand dat er nog een bevat wordt net als voorheen geparst, en `oma doctor` noemt de sleutel. |
 | `vendors` | `string[]` met geselecteerde vendor-ID’s | afwezig: `oma link` gebruikt elke linkbare vendor, `oma update` gebruikt vendors waarvan de projectmappen bestaan | Selecteert welke vendorintegraties `oma install` en `oma update` projecteren. De capabilitymap voor dispatch staat in de beheerde orchestratieconfiguratie; zie [Vendorkeuze en dispatchmetadata](#vendor-selection-and-dispatch-metadata). |
 | `default_cli` | vendor-ID | niet ingesteld | Verouderde spelling van `agents.default.cli`; wordt nog gelezen, en `oma update` verplaatst de sleutel. |
 | `session.quota_cap` | `tokens`, `spawn_count`, `per_vendor: map<string, integer>` | elke ontbrekende dimensie heeft geen limiet | Geregistreerd tokengebruik en spawnlimieten die vóór de volgende `oma agent spawn` worden gecontroleerd; native subagents en Orca-workers worden niet meegeteld. Zie [Sessie-quota caps](#session-quota-caps). |
-| `diagnostic_feedback` | `enabled`, `host_diagnostics`, `timeout_ms` | automatisch voor ondersteunde terminalhosts, `false`, `1400` | Vergelijkt Serena-diagnostiek vóór en na native bestandsbewerkingen; zie [Diagnostische feedback](#diagnostic-feedback). |
+| `diagnostic_feedback` | `enabled`, `host_diagnostics`, `timeout_ms` | automatisch voor ondersteunde terminalhosts, `false`, `1400` | Vergelijkt de diagnostiek van `oma-code` vóór en na native bestandsbewerkingen; zie [Diagnostische feedback](#diagnostic-feedback). |
 | `docs` | `auto_verify`, `check_urls`, `exclude`, `i18n` | `false`, `true`, `[]`, Docusaurus-mappen onder `web/` | Gedrag en scanuitsluitingen van `oma docs verify`. `i18n` vertelt `oma docs i18n` en `oma docs lint` waar documenten en vertalingen staan, bijvoorbeeld `{ locales: [ko], paths: { docs/en: "docs/{lang}", README.md: "README.{lang}.md" } }`. |
-| `serena` | `mode: bridge\|stdio`, `auto_update`, `language_server_idle_minutes`, `idle_minutes` | `bridge`, `true`, `5`, `15` | Serena-MCP-transport en updategedrag. De twee limieten stoppen ongebruikte taalservers en een ongebruikte gedeelde Serena; `0` schakelt een limiet uit. |
 | `mcp.devtools_browsers` | `aside`, `chrome`, `ego`, `firefox` of `[]` | niet ingesteld = bestaande setup behouden | Selectie van Browser DevTools MCP tijdens reconciliatie. Een expliciete lege lijst verwijdert geselecteerde browservermeldingen. |
 | `video` | sparse skill-owned map | standaard van de skill; zie [Video Generation](/docs/guide/video-generation) | Videorouting, providervolgorde, uitvoer, kosten, limieten en HyperFrames-verversingsinstellingen. |
 | `image` | sparse skill-owned map | standaard van de skill; zie [Image Generation](/docs/guide/image-generation) | Instellingen voor imagevendor, formaat, kwaliteit, uitvoer, vergelijking en kosten. |
@@ -77,13 +77,12 @@ Het meegeleverde template bevat ook blokken waarvan de consumer eigenaar is. Hun
 
 | Blok | Door de consumer gelezen sleutels | Standaard | Effect |
 | --- | --- | --- | --- |
-| `memory.gc` | `keep_sessions`, `max_age_days` | 100 sessies bewaren; Serena-artefacten ouder dan 50 dagen opruimen; `0` schakelt opruimen op leeftijd uit | Standaardwaarden voor `oma memory gc`; commandovlaggen overschrijven ze. |
-| `serena_reaper` | `enabled`, `policy: lru\|idle`, `keep_warm`, `idle_minutes`, `grace_seconds` | `false`, `lru`, `2`, `10`, `90` | Regelt het geplande opruimpad voor Serena LSP. Interactief `oma serena reap` blijft expliciet; stille geplande runs zijn opt-in. |
+| `memory.gc` | `keep_sessions`, `max_age_days` | 100 sessies bewaren; run-artefacten ouder dan 50 dagen opruimen; `0` schakelt opruimen op leeftijd uit | Standaardwaarden voor `oma memory gc`; commandovlaggen overschrijven ze. |
 | `refactor_guard` | `enabled`, `max_lines` | `false`, `500` | Schakelt de stop-hook voor het regellimiet in en stelt het codebudget per bestand in. |
 | `role_guard` | `enabled` | `true` | Voorkomt in Claude Code en Codex dat rollen die alleen reviewen of onderzoek doen (`qa-reviewer`, `design-reviewer`, `judge`, `research-explorer`) het project bewerken, en dat welke rol dan ook `.agents/` bewerkt. Zet dit uit als je agents de inhoud van `.agents/` ontwikkelen. |
 | `scm` | `conventional_commits`, `branching_strategy`, `require_pr_for_default_branch`, `co_author.*`, `forbidden_patterns`, `allowed_exceptions` | het meegeleverde template schakelt conventional commits en PR-bescherming in, met de co-author- en bestandslijsten uit het template | Regelt de SCM-skill, commit-hook en guard voor geheime patronen. Vervang de identiteitswaarden uit het template door je eigen waarden voordat je co-author-trailers inschakelt. |
 
-Deze blokken worden via de configuratiepassthrough geaccepteerd en door hun feature of workflow geïnterpreteerd. De parser voor `serena_reaper` leest alleen de hierboven getoonde snake_case-sleutels en negeert camelCase. Lees de bijbehorende featuregids voordat je geneste sleutels toevoegt; deze pagina verzint geen sleutels buiten de hierboven vermelde consumers.
+Deze blokken worden via de configuratiepassthrough geaccepteerd en door hun feature of workflow geïnterpreteerd. Lees de bijbehorende featuregids voordat je geneste sleutels toevoegt; deze pagina verzint geen sleutels buiten de hierboven vermelde consumers.
 
 ## Exacte geneste objecten {#exact-nested-objects}
 
@@ -95,7 +94,7 @@ Deze blokken worden via de configuratiepassthrough geaccepteerd en door hun feat
 | --- | --- | --- |
 | `docs` | `context7` | `context7` |
 | `web` | ID van een searchprovider (kleine letters, cijfers, `_`, `-`), zoals `native` of `brave` | `native` |
-| `code_intelligence` | `serena`, `gortex` | `serena` |
+| `code_intelligence` | `oma-code`, `gortex` | `oma-code` |
 | `code_intelligence_guard` | `block`, `off` | `block` |
 | `semantic_memory` | `agentmemory`, `honcho`, `none` | `agentmemory` |
 
@@ -112,7 +111,7 @@ Elke andere sleutel onder `providers` is een **LLM-provider**: een OpenAI- of An
 
 ```yaml
 providers:
-  code_intelligence: serena
+  code_intelligence: oma-code
   exaone:
     base_url: https://api.exaone.ai/v1
     api_key_env: EXAONE_API_KEY
@@ -125,7 +124,7 @@ agents:
 
 `free` is de ingebouwde provider voor een lokale FreeLLMAPI-gateway: elk veld heeft een standaard, `FREELLM_BASE_URL` en `FREELLM_MODEL` overschrijven het bestand, en het verouderde top-level blok `free:` wordt nog gelezen (de `model` daarvan is hier `default_model`); zie [Aangepaste LLM-providers](/docs/guide/per-agent-models#custom-llm-providers).
 
-`code_intelligence_guard` bepaalt de PreToolUse-zoekguard. Native zoekopdrachten die beperkt blijven tot bevestigde uitsluitingen van de provider of paden buiten het project zijn zonder bypass toegestaan. De guard behandelt paden die git negeert en vermeldingen zonder jokertekens in `ignored_paths` van Serena als uitsluitingen; hij leidt geen dependencies af uit mapnamen.
+`code_intelligence_guard` bepaalt de PreToolUse-zoekguard. Native zoekopdrachten die beperkt blijven tot bevestigde uitsluitingen van de provider of paden buiten het project zijn zonder bypass toegestaan. De guard behandelt paden die git negeert als uitsluitingen; hij leidt geen dependencies af uit mapnamen.
 
 ### Honcho-semantisch geheugen {#honcho-semantic-memory}
 
@@ -199,7 +198,7 @@ Bij annulering stopt OMA de toelating en probeert het begrensd de eigen berekeni
 
 ### Diagnostische feedback {#diagnostic-feedback}
 
-Op ondersteunde terminalhosts vergelijkt OMA fouten en waarschuwingen vóór en na native bestandsbewerkingen en injecteert nieuw gemelde diagnostiek in de volgende toolfeedback. Het gebruikt een al draaiende, bij het project passende Serena-HTTP-daemon wanneer Serena de effectieve code-intelligenceprovider is (de standaard wanneer geen provider is opgegeven). Het start nooit een daemon en voert geen build uit. De eigen symbolische bewerkingen van Serena zijn uitgesloten, omdat die al diagnostiek leveren.
+Op ondersteunde terminalhosts vraagt OMA na een native bestandsbewerking aan `oma-code` welke fouten en waarschuwingen nieuw zijn, en voegt die toe aan de volgende toolfeedback. Dat gebeurt voor TypeScript, JavaScript, Python en Dart zolang `oma-code` de effectieve code-intelligenceprovider is (de standaard wanneer geen provider is opgegeven). OMA voert nooit een build uit.
 
 ```yaml
 diagnostic_feedback:
@@ -270,7 +269,7 @@ Selecteer de providers voor code-intelligence en geheugen expliciet:
 
 ```yaml
 providers:
-  code_intelligence: serena
+  code_intelligence: oma-code
   code_intelligence_guard: block   # off → advisory primer only, no tool denial
   semantic_memory: none
 ```
