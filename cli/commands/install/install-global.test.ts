@@ -491,24 +491,6 @@ describe("install --global: _install.json schema and meta", () => {
     ).toBeLessThan(skillsState.installShared.mock.invocationCallOrder[0] ?? 0);
   });
 
-  it("continues installation and reports active legacy Serena as pending", async () => {
-    const pending = "Legacy Serena daemon or bridge is active: /legacy/oma";
-    migrationState.migrateGlobalHome.mockResolvedValueOnce({
-      copied: [],
-      conflicts: [],
-      deferred: [pending],
-    });
-
-    await install({ yes: true });
-
-    expect(miscState.acquireLock).toHaveBeenCalled();
-    expect(skillsState.installShared).toHaveBeenCalled();
-    expect(link).toHaveBeenCalled();
-    expect(promptState.log.info).toHaveBeenCalledWith(
-      `Global home migration deferred: ${pending}`,
-    );
-  });
-
   it.each(["conflicts", "deferred"] as const)(
     "stops before locking when migration reports %s",
     async (field) => {

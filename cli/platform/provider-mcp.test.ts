@@ -19,7 +19,6 @@ import {
   nativeEntry,
 } from "../vendors/browser-mcp-targets.js";
 import { omaCodeMcpEntry } from "../vendors/oma-code.js";
-import { serenaMcpEntry } from "../vendors/serena.js";
 import { syncProviderMcp } from "./provider-mcp.js";
 import { mergeRulesIndexForVendor } from "./rules.js";
 
@@ -44,7 +43,11 @@ const VENDORS = [
 ];
 const GORTEX = { command: "gortex", args: ["mcp", "--tools", "compact"] };
 /** What an older release wrote, and what a user did. */
-const OMA_SERENA = serenaMcpEntry("ide");
+const OMA_SERENA = {
+  command: "oma",
+  args: ["bridge", "--context", "oma"],
+  env: { SERENA_LOG_LEVEL: "info" },
+};
 const MY_SERENA = { command: "my-serena", args: ["--port", "1"] };
 const OTHER = { command: "other" };
 
@@ -217,8 +220,12 @@ describe("what the user has set up", () => {
     });
     const mine = { mcpServers: { serena: MY_SERENA } };
     const kiro = write("home/.kiro/settings/mcp.json", mine);
+    // Only Antigravity Desktop reads this one.
+    const desktop = write("home/.gemini/antigravity/mcp_config.json", {
+      mcpServers: { serena: OMA_SERENA },
+    });
 
-    sync(["cursor", "kiro"]);
+    sync(["cursor", "kiro", "antigravity"]);
 
     expect(read(cursor)).toEqual({
       mcpServers: {
@@ -227,6 +234,9 @@ describe("what the user has set up", () => {
       },
     });
     expect(read(kiro)).toEqual(mine);
+    expect(read(desktop)).toEqual({
+      mcpServers: { "oma-code": omaCodeMcpEntry() },
+    });
   });
 
   it.each([

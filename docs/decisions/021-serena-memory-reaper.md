@@ -1,6 +1,6 @@
 # 021 — Serena Memory Reaper + Language Reconcile
 
-> Status: design approved (brainstorm). Next: `/plan` to decompose into tasks.
+> Status: superseded by [030](030-oma-code-replaces-serena.md). OMA no longer runs Serena.
 > Date: 2026-06-15
 
 ## Problem

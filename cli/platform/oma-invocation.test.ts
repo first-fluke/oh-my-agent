@@ -11,13 +11,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { writeLauncher } from "../test/launcher.js";
-import {
-  currentOmaInvocation,
-  pinnedServicePath,
-  startOmaDetached,
-  systemdExecStart,
-  windowsTaskExec,
-} from "./oma-invocation.js";
+import { currentOmaInvocation, startOmaDetached } from "./oma-invocation.js";
 
 describe("currentOmaInvocation", () => {
   it("pins the running runtime and an absolute entry script", () => {
@@ -43,9 +37,9 @@ describe("startOmaDetached", () => {
 
   it("starts the launcher that npm installs, on Windows a .cmd", async () => {
     const oma = writeLauncher(join(root, "oma"), "node", report);
-    const child = startOmaDetached(["serena", "handshake"], root, [oma]);
+    const child = startOmaDetached(["code", "install"], root, [oma]);
     expect(await once(child, "exit")).toEqual([0, null]);
-    expect(said()).toEqual([root, "serena", "handshake"]);
+    expect(said()).toEqual([root, "code", "install"]);
   });
 
   it("starts Node with the script of an oma without a launcher", async () => {
@@ -60,32 +54,7 @@ describe("startOmaDetached", () => {
   });
 });
 
-describe("storage root argument escaping", () => {
-  it("keeps systemd percent specifiers and variable-like path segments literal", () => {
-    expect(
-      systemdExecStart(["/bin/oma"], ["--oma-home", "/data/100%/$cache"]),
-    ).toBe('"/bin/oma" "--oma-home" "/data/100%%/$$cache"');
-  });
-  it("quotes Windows storage roots containing spaces without a shell", () => {
-    expect(
-      windowsTaskExec(["C:\\oma.exe"], ["--oma-home", "C:\\OMA Data\\"])
-        .arguments,
-    ).toBe(
-      "--headless &quot;C:\\oma.exe&quot; --oma-home &quot;C:\\OMA Data\\\\&quot;",
-    );
-  });
-});
-
-describe("pinnedServicePath", () => {
-  it("puts the pinned runtime's directory first", () => {
-    expect(pinnedServicePath(["/opt/node/bin/node", "/x"], "/usr/bin")).toBe(
-      "/opt/node/bin:/usr/bin",
-    );
-    expect(pinnedServicePath(["oma"], "/usr/bin")).toBe("/usr/bin");
-  });
-});
-
-describe("stable Node in service invocations", () => {
+describe("stable Node in invocations", () => {
   const root = mkdtempSync(join(tmpdir(), "oma-stable-node-"));
   afterAll(() => rmSync(root, { recursive: true, force: true }));
   const mise = join(root, "mise");
@@ -116,13 +85,5 @@ describe("stable Node in service invocations", () => {
     expect(currentOmaInvocation(versioned, entry)).toEqual([
       join(mise, "shims", "oma"),
     ]);
-  });
-
-  it("lists the stable dir, not the patch folder, in the service PATH", () => {
-    // Looked up by folder, where a Windows host expects node.exe.
-    writeFileSync(join(mise, "shims", "node.exe"), "");
-    const path = pinnedServicePath([versioned, "/x"], "/usr/bin");
-    expect(path).toBe(`${join(mise, "shims")}:/usr/bin`);
-    expect(path).not.toContain("26.13.0");
   });
 });

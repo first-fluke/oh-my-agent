@@ -8,7 +8,7 @@ import {
   setInstallContext,
 } from "../../platform/install-context.js";
 import { recordManagedSkills } from "../../platform/managed-skill-ownership.js";
-import { daemonGcServicePath } from "../../platform/serena-daemon-gc-service.js";
+import { serenaTimers } from "../../platform/serena-retirement.js";
 import { buildRemovalPlan, uninstall } from "./run.js";
 
 // buildRemovalPlan resolves home-consent vendor dirs (hermes, antigravity,
@@ -29,22 +29,11 @@ vi.mock("node:os", async (importOriginal) => {
 });
 
 // Never touch this machine's real launchd, systemd or Task Scheduler.
-const services = vi.hoisted(() => ({
-  uninstallAgentMemoryService: vi.fn(),
-  removeSerenaDaemonGcService: vi.fn(),
+const services = vi.hoisted(() => ({ uninstallAgentMemoryService: vi.fn() }));
+vi.mock("../../platform/agentmemory-service.js", () => services);
+vi.mock("../../platform/serena-retirement.js", () => ({
+  serenaTimers: vi.fn(() => []),
 }));
-vi.mock("../../platform/agentmemory-service.js", () => ({
-  uninstallAgentMemoryService: services.uninstallAgentMemoryService,
-}));
-vi.mock(
-  "../../platform/serena-daemon-gc-service.js",
-  async (importOriginal) => ({
-    ...(await importOriginal<
-      typeof import("../../platform/serena-daemon-gc-service.js")
-    >()),
-    removeSerenaDaemonGcService: services.removeSerenaDaemonGcService,
-  }),
-);
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -552,20 +541,18 @@ describe("uninstall extended — definitions, hooks and services", () => {
       mock.home = makeTmpDir();
       setInstallContext({ installRoot: root, mode });
       seedOmaLayout(root);
-      for (const file of [
-        agentMemoryServicePath(mock.home, process.platform),
-        daemonGcServicePath(mock.home, process.platform),
-      ]) {
-        if (!file) return;
-        fs.mkdirSync(path.dirname(file), { recursive: true });
-        fs.writeFileSync(file, "service");
-      }
+      const file = agentMemoryServicePath(mock.home, process.platform);
+      if (!file) return;
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(file, "service");
+      const timer = { path: path.join(mock.home, "timer"), remove: vi.fn() };
+      vi.mocked(serenaTimers).mockReturnValue([timer]);
 
       await uninstall({ yes: true });
 
       const calls = mode === "global" ? 1 : 0;
       expect(services.uninstallAgentMemoryService).toHaveBeenCalledTimes(calls);
-      expect(services.removeSerenaDaemonGcService).toHaveBeenCalledTimes(calls);
+      expect(timer.remove).toHaveBeenCalledTimes(calls);
     },
   );
 

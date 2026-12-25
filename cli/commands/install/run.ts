@@ -135,11 +135,8 @@ export async function install(options: InstallOptions = {}): Promise<void> {
   const installRoot = getInstallRoot();
   // Asked before anything is written.
   const firstInstall = !hasInstalledProject(installRoot);
-  const pendingMigration: string[] = [];
 
-  if (getInstallMode() === "global") {
-    pendingMigration.push(...(await migrateInstallHome(installRoot)));
-  }
+  if (getInstallMode() === "global") await migrateInstallHome(installRoot);
 
   const releaseLock = lockInstall(installRoot);
 
@@ -148,8 +145,6 @@ export async function install(options: InstallOptions = {}): Promise<void> {
       createGlobalSkillDiscoveryLinks(installRoot);
     console.clear();
     p.intro(pc.bgMagenta(pc.white(" 🛸 oh-my-agent ")));
-    for (const entry of pendingMigration)
-      p.log.info(`Global home migration deferred: ${entry}`);
 
     if (nonInteractive) {
       p.log.info(pc.dim("Non-interactive mode — using defaults."));

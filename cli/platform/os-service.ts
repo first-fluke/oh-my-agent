@@ -18,7 +18,7 @@ export interface OsService {
   title: string;
   /** launchd label. */
   label: string;
-  /** systemd unit to enable; a `.timer` has a companion `.service`. */
+  /** systemd unit to enable. */
   unit: string;
   /** Task Scheduler name. */
   task: string;
@@ -73,11 +73,8 @@ export function defaultServiceCommandRunner(
   };
 }
 
-const companionUnit = (path: string) => path.replace(/\.timer$/, ".service");
-const isTimer = (service: OsService) => service.unit.endsWith(".timer");
-
 /** The commands that activate or remove a service, by platform. */
-export function osServiceCommands(
+function osServiceCommands(
   service: OsService,
   action: MemoryServiceAction,
   platform: NodeJS.Platform,
@@ -95,8 +92,8 @@ export function osServiceCommands(
     return [
       bootout,
       command("launchctl", ["bootstrap", domain, path]),
-      // No `kickstart`: `RunAtLoad` or the timer starts the job, and a second
-      // start waits until `ThrottleInterval` is over.
+      // No `kickstart`: `RunAtLoad` starts the job, and a second start waits
+      // until `ThrottleInterval` is over.
       command("launchctl", ["enable", id]),
     ];
   }
@@ -106,21 +103,13 @@ export function osServiceCommands(
       command("systemctl", ["--user", ...args], optional);
     const reload = systemctl(["daemon-reload"]);
     if (install)
-      return isTimer(service)
-        ? [reload, systemctl(["enable", "--now", service.unit])]
-        : [
-            reload,
-            systemctl(["enable", service.unit]),
-            // A unit stays active after its command ended: `start` does nothing.
-            systemctl(["restart", service.unit]),
-          ];
-    return [
-      systemctl(["disable", "--now", service.unit], true),
-      ...(isTimer(service)
-        ? [systemctl(["stop", companionUnit(service.unit)], true)]
-        : []),
-      reload,
-    ];
+      return [
+        reload,
+        systemctl(["enable", service.unit]),
+        // A unit stays active after its command ended: `start` does nothing.
+        systemctl(["restart", service.unit]),
+      ];
+    return [systemctl(["disable", "--now", service.unit], true), reload];
   }
 
   if (platform === "win32") {
@@ -132,7 +121,7 @@ export function osServiceCommands(
       ];
     return [
       command("schtasks", ["/create", ...name, "/xml", path, "/f"]),
-      ...(isTimer(service) ? [] : [command("schtasks", ["/run", ...name])]),
+      command("schtasks", ["/run", ...name]),
     ];
   }
 
@@ -199,10 +188,10 @@ function prepare(
   };
 }
 
-/** Write the service files (a timer has two) and activate the service. */
+/** Write the service file and activate the service. */
 export function installOsService(
   service: OsService,
-  render: (homeDir: string, platform: NodeJS.Platform) => string[],
+  render: (homeDir: string, platform: NodeJS.Platform) => string,
   args: MemoryServiceOptions = {},
 ): MemoryServiceResult {
   const {
@@ -215,7 +204,7 @@ export function installOsService(
     runLegacy,
   } = prepare(service, "install", args);
   if (!servicePath) return result;
-  const [content = "", companion] = render(homeDir, platform);
+  const content = render(homeDir, platform);
   if (result.dryRun) {
     result.content = content;
     result.message = `${service.title} file would be written and activated`;
@@ -228,10 +217,8 @@ export function installOsService(
     return result;
   }
 
-  const options = { encoding: "utf-8", mode: 0o600 } as const;
   mkdirSync(dirname(servicePath), { recursive: true, mode: 0o700 });
-  writeFileSync(servicePath, content, options);
-  if (companion) writeFileSync(companionUnit(servicePath), companion, options);
+  writeFileSync(servicePath, content, { encoding: "utf-8", mode: 0o600 });
   result.wroteFile = true;
 
   run();
@@ -268,7 +255,6 @@ export function uninstallOsService(
   }
   result.removedFile = existsSync(servicePath);
   rmSync(servicePath, { force: true });
-  rmSync(companionUnit(servicePath), { force: true });
   result.message = foreignHome
     ? `${service.title} file removed, nothing disabled: ${foreignHome}`
     : result.commandError

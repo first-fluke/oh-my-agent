@@ -506,23 +506,6 @@ describe("update --global: _install.json lifecycle", () => {
     );
   });
 
-  it("continues updating and reports active legacy Serena as pending", async () => {
-    const pending = "Legacy Serena daemon or bridge is active: /legacy/oma";
-    migrationState.migrateGlobalHome.mockResolvedValueOnce({
-      copied: [],
-      conflicts: [],
-      deferred: [pending],
-    });
-    const log = vi.spyOn(console, "log").mockImplementation(() => {});
-
-    await update({ global: true, force: true, ci: true });
-
-    expect(lockState.acquireLock).toHaveBeenCalled();
-    expect(tarballState.downloadAndExtract).toHaveBeenCalled();
-    expect(linkState.link).toHaveBeenCalled();
-    expect(log).toHaveBeenCalledWith(pending);
-  });
-
   it.each(["conflicts", "deferred"] as const)(
     "stops before locking when migration reports %s",
     async (field) => {

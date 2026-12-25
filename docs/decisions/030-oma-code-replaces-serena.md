@@ -79,9 +79,10 @@ The test-smell audit is not lost: the same file runs inside Serena, and as a scr
 |---|---|
 | `oma bridge`, `cli/io/mcp-bridge.ts`, `cli/io/serena-daemon*`, `serena-lock.ts`, `serena-managed-runtime.ts`, `cli/platform/serena-handshake.ts` | Removed, except the name `oma bridge` (decision 5) |
 | Python patches in `cli/assets/serena/` | Removed |
-| Cleanup timer and reaper: `cli/platform/serena-daemon-gc-service.ts`, `cli/platform/serena-reaper*`, `cli/io/serena-reaper*`, `oma cleanup`, `oma serena reap`, `reaper` and `daemon gc` | Removed. The code that uninstalls both timers is kept, and `oma serena daemon gc` ends without doing anything, because a timer of an older version may still call it. |
-| `cli/io/global-home-migration.ts`, `global-home-service-migration.ts`, `cli/utils/oma-home.ts` | Kept |
-| Migrations 026, 027, 030 and 044 | Kept |
+| Cleanup timer and reaper: `cli/platform/serena-daemon-gc-service.ts`, `cli/platform/serena-reaper*`, `cli/io/serena-reaper*`, `oma cleanup`, `oma serena reap`, `reaper` and `daemon gc` | Removed. `cli/platform/serena-retirement.ts` takes away what they have left on a computer: servers, their records, OMA's changes to the package and both timers. The migration calls it, and so do `oma serena reap` and `oma serena daemon gc`, which the timers of older versions start. |
+| `cli/io/global-home-migration.ts`, `global-home-service-migration.ts`, `cli/utils/oma-home.ts` | Kept, except that the records of Serena's servers no longer move. The removal reads the old folder, too. |
+| Migrations 030 and 044 | Kept |
+| Migrations 026 and 027 | Removed. They repaired two forms of OMA's entry that `oma link` replaces now. |
 
 ### The Dart check before a commit
 
@@ -112,11 +113,11 @@ OMA's older versions kept their own records there: `.serena/memories/`, `.serena
 
 | What | At the update |
 |---|---|
-| OMA's own `serena` entries in the hosts' MCP files, and their permissions | Replaced, also in the user's files that serve every project. An entry with one argument of the user's own stays. In a file that OMA does not look after, such as the one of Antigravity's desktop app, the entry keeps its name and starts `oma-code` through `oma bridge`. |
+| OMA's own `serena` entries in the hosts' MCP files, and their permissions | Replaced, also in the user's files that serve every project and in the one of Antigravity's desktop app. An entry with one argument of the user's own stays. In a file that OMA does not know, the entry keeps its name and starts `oma-code` through `oma bridge`. |
 | Running servers, registry, locks, logs and stored handshakes in `$OMA_HOME/state/serena/` | Servers without a session ended, then removed |
 | `oma_*.py` and OMA's block in the package `serena-agent` | Removed |
 | Timers `dev.oma.serena-daemon-gc` and `dev.oma.serena-reaper`, with their systemd and Windows forms | Removed |
-| `~/.serena/contexts/oma.yml` and the four older `oma-*.yml` | The older ones are removed by every update already. `oma.yml` stays: a project with `serena.mode: stdio` that was not updated yet starts Serena with it, and OMA does not know these projects. |
+| `~/.serena/contexts/oma.yml` and the four older `oma-*.yml` | The older ones went with an earlier update. `oma.yml` stays: a project with `serena.mode: stdio` that was not updated yet starts Serena with it, and OMA does not know these projects. |
 | Trust and answer size in `~/.serena/serena_config.yml` | Decision 7 |
 | The uv tool `serena-agent` | Decision 6 |
 | `.serena/` in projects | Stays |

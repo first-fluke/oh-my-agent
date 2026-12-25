@@ -50,42 +50,15 @@ describe("global home migration status", () => {
       blocking: false,
     },
     {
-      name: "active legacy Serena only",
-      conflicts: [],
-      deferred: ["Legacy Serena daemon or bridge is active: /legacy/oma"],
-      blocking: false,
-    },
-    {
-      name: "conflict alongside active Serena",
+      name: "conflict",
       conflicts: ["Differing destination: /new/schedules.json"],
-      deferred: ["Legacy Serena daemon or bridge is active: /legacy/oma"],
+      deferred: [],
       blocking: true,
     },
     {
       name: "migration lock",
       conflicts: [],
       deferred: ["Another global home migration is running"],
-      blocking: true,
-    },
-    {
-      name: "other deferral alongside active Serena",
-      conflicts: [],
-      deferred: [
-        "Legacy Serena daemon or bridge is active: /legacy/oma",
-        "/legacy/.agents: legacy install lock exists; finish the old installer first",
-      ],
-      blocking: true,
-    },
-    {
-      name: "incomplete active Serena message",
-      conflicts: [],
-      deferred: ["Legacy Serena daemon or bridge is active: "],
-      blocking: true,
-    },
-    {
-      name: "Serena read error",
-      conflicts: [],
-      deferred: ["Cannot read legacy Serena registry: /legacy/oma"],
       blocking: true,
     },
   ])("classifies $name", ({ conflicts, deferred, blocking }) => {

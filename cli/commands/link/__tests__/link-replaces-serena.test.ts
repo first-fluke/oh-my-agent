@@ -25,7 +25,6 @@ import {
   type BrowserMcpTarget,
   browserMcpTargets,
 } from "../../../vendors/browser-mcp-targets.js";
-import { serenaStartMcpArgs } from "../../../vendors/serena.js";
 import { link } from "../run.js";
 
 // Some writers resolve HOME paths on import, so HOME is redirected before them.
@@ -115,6 +114,13 @@ const LAUNCHERS: Record<string, string[]> = {
     "--open-web-dashboard",
     "false",
   ],
+  "a bridge to a fixed server": [
+    "npx",
+    "-y",
+    "oh-my-agent@latest",
+    "bridge",
+    "http://localhost:12341/mcp",
+  ],
   "a bridge started by absolute path": [
     "/opt/node/bin/node",
     "/opt/oma/cli.js",
@@ -129,7 +135,19 @@ const LAUNCHERS: Record<string, string[]> = {
     "oma-codex",
   ],
   "the bridge": ["oma", "bridge", "--context", "oma"],
-  "the bridge's alternative": ["serena", ...serenaStartMcpArgs("ide")],
+  "the bridge's alternative": [
+    "serena",
+    "start-mcp-server",
+    "--context",
+    "oma",
+    "--project-from-cwd",
+    "--agent-interface",
+    "repl",
+    "--add-mode",
+    "no-memories",
+    "--open-web-dashboard",
+    "false",
+  ],
 };
 const VENDORS = [
   "antigravity",

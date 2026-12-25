@@ -326,11 +326,7 @@ export async function update(options: UpdateOptions = {}): Promise<void> {
     return;
   }
 
-  if (mode === "global") {
-    const deferred = await migrateInstallHome(installRoot);
-    if (deferred.length > 0)
-      ui.note(deferred.join("\n"), "Global home migration deferred");
-  }
+  if (mode === "global") await migrateInstallHome(installRoot);
 
   const releaseLock = lockInstall(installRoot);
 

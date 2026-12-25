@@ -17,13 +17,8 @@ import { startOmaDetached } from "./oma-invocation.js";
 
 /** Steps that `oma install` and `oma update` share. */
 
-/**
- * Move a global install to its current home, before the lock is taken there.
- * Returns what is left for later; throws when it needs the user first.
- */
-export async function migrateInstallHome(
-  installRoot: string,
-): Promise<string[]> {
+/** Move a global install to its current home, before the lock is taken there. */
+export async function migrateInstallHome(installRoot: string): Promise<void> {
   const migration = await migrateGlobalHome({
     env: { ...process.env, OMA_HOME: installRoot },
   });
@@ -34,7 +29,6 @@ export async function migrateInstallHome(
         ...migration.deferred,
       ].join("; ")}`,
     );
-  return migration.deferred;
 }
 
 /** Take the install lock, or say who holds it. Returns its release. */

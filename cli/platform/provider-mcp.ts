@@ -88,9 +88,19 @@ export function syncProviderMcp(
       );
   };
   const changes: { path: string; content: string }[] = [];
+  const home = options.home ?? homedir();
   const files = reconciliationMcpTargets(root, vendors, options);
   if (options.global)
     files.push(...filesInOtherFolders(root, vendors, options));
+  // A file of Antigravity Desktop alone. An older release put Serena into it.
+  const desktop = join(home, ".gemini", "antigravity", "mcp_config.json");
+  if (vendors.includes("antigravity") && existsSync(desktop))
+    files.push({
+      path: desktop,
+      keys: ["mcpServers"],
+      format: "json",
+      cleanupOnly: true,
+    });
   for (const target of files) {
     if (
       target.path === join(root, ".agents", "mcp.json") ||
@@ -151,7 +161,7 @@ export function syncProviderMcp(
   if (vendors.includes("pi")) {
     // Pi knows no MCP servers without this package.
     const path = options.global
-      ? hostPath(options.home ?? homedir(), ".pi/agent/settings.json", true)
+      ? hostPath(home, ".pi/agent/settings.json", true)
       : join(root, ".pi", "settings.json");
     try {
       const doc = browserMcpDocument({ path, keys: [], format: "json" });

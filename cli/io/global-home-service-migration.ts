@@ -1,13 +1,10 @@
 import { createHash, randomUUID } from "node:crypto";
 import {
   chmodSync,
-  closeSync,
   existsSync,
-  fstatSync,
   linkSync,
   lstatSync,
   mkdirSync,
-  openSync,
   readdirSync,
   readFileSync,
   realpathSync,
@@ -21,7 +18,6 @@ import { isDeepStrictEqual } from "node:util";
 import { acquireOwnedDirectoryLock } from "../utils/owned-directory-lock.js";
 import { isProcessAlive } from "../utils/process-alive.js";
 import { listProcesses } from "./process-list.js";
-import { isSerenaLockActive } from "./serena-lock.js";
 import { writeVaultIndex } from "./vault.js";
 
 export interface GlobalServiceMigrationResult {
@@ -30,22 +26,10 @@ export interface GlobalServiceMigrationResult {
   deferred: string[];
 }
 
-export type GlobalServiceMigrationArea =
-  "serena" | "vault" | "schedule" | "backup";
-
 export interface GlobalServiceMigrationOptions {
   homeDir: string;
   destinationHome: string;
   dryRun?: boolean;
-  /** Restrict the run to these areas; every area runs by default. */
-  areas?: readonly GlobalServiceMigrationArea[];
-  /**
-   * The caller already established, under the registry lock, that the legacy
-   * Serena registry has no live daemon and no live client. Skips the
-   * process-table scan, which otherwise defers forever for anyone who always
-   * has a bridge open. Registry liveness is still re-checked under the lock.
-   */
-  serenaRegistryVerifiedIdle?: boolean;
   /** Test seams: inspection never signals or mutates a running process. */
   isProcessAlive?: (pid: number) => boolean;
   listProcesses?: () => string;
@@ -86,9 +70,6 @@ export async function migrateGlobalServices(
   const backup = join(home, ".agents", "backup");
   const receipts = join(destination, "state", "migrations");
   const isAlive = options.isProcessAlive ?? isProcessAlive;
-  const areas = new Set<GlobalServiceMigrationArea>(
-    options.areas ?? ["serena", "vault", "schedule", "backup"],
-  );
   const sourceKey = createHash("sha256")
     .update(home)
     .digest("hex")
@@ -256,62 +237,6 @@ export async function migrateGlobalServices(
     }
   }
 
-  function acquireLegacySerenaLock(): (() => void) | undefined {
-    const path = join(config, "serena-daemons.lock");
-    for (let attempt = 0; attempt < 2; attempt++) {
-      try {
-        const fd = openSync(path, "wx", 0o600);
-        const identity = fstatSync(fd);
-        try {
-          writeFileSync(fd, String(process.pid));
-        } finally {
-          closeSync(fd);
-        }
-        return () => {
-          try {
-            const current = lstatSync(path);
-            if (
-              current.isFile() &&
-              current.dev === identity.dev &&
-              current.ino === identity.ino &&
-              readFileSync(path, "utf8") === String(process.pid)
-            )
-              unlinkSync(path);
-          } catch {}
-        };
-      } catch (error) {
-        if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
-        try {
-          const previous = lstatSync(path);
-          if (!previous.isFile())
-            throw new Error(`Unsafe legacy Serena startup lock: ${path}`);
-          const content = readFileSync(path, "utf8");
-          const pid = Number(content);
-          if (!Number.isSafeInteger(pid) || pid <= 0) {
-            if (content.trim() !== "")
-              throw new Error(`Invalid legacy Serena startup lock: ${path}`);
-            if (isSerenaLockActive(path)) return;
-            continue;
-          }
-          if (isAlive(pid)) return;
-          const current = lstatSync(path);
-          if (
-            !current.isFile() ||
-            current.dev !== previous.dev ||
-            current.ino !== previous.ino ||
-            readFileSync(path, "utf8") !== content ||
-            isAlive(pid)
-          )
-            return;
-          unlinkSync(path);
-        } catch (inspectionError) {
-          if ((inspectionError as NodeJS.ErrnoException).code !== "ENOENT")
-            throw inspectionError;
-        }
-      }
-    }
-  }
-
   function mergeScheduleManifest(sourceRoot: string, targetRoot: string): void {
     const source = join(sourceRoot, "schedules.json");
     const target = join(targetRoot, "schedules.json");
@@ -470,106 +395,8 @@ export async function migrateGlobalServices(
       release = lock.release;
     }
     const safeConfig = existsSync(config) && sourceSafe(config);
-    if (areas.has("serena") && safeConfig && !completed("serena")) {
-      const before = counts();
-      let releaseSerena: (() => void) | undefined;
-      try {
-        if (!options.dryRun) releaseSerena = acquireLegacySerenaLock();
-        if (!options.dryRun && !releaseSerena) {
-          result.deferred.push(
-            `Legacy Serena daemon or bridge is active: ${config}`,
-          );
-        } else {
-          let busy =
-            !!options.dryRun && lockActive(join(config, "serena-daemons.lock"));
-          if (!options.serenaRegistryVerifiedIdle) {
-            try {
-              // An old daemon may write its log before registering its PID.
-              // Ambiguous command-line matches defer while the startup lock is held.
-              busy ||= hasProcess(
-                /(?:serena\S*\s+start-mcp-server\b.*--transport(?:\s+|=)streamable-http\b|(?:oma|cli\.[cm]?[jt]s)\b.*\bbridge\b)/,
-              );
-            } catch (error) {
-              busy = true;
-              result.deferred.push(
-                `Cannot inspect legacy Serena processes: ${String(error)}`,
-              );
-            }
-          }
-          const registry = join(config, "serena-daemons.json");
-          if (existsSync(registry)) {
-            try {
-              const records = JSON.parse(readFileSync(registry, "utf8"));
-              if (
-                !records ||
-                typeof records !== "object" ||
-                Array.isArray(records)
-              )
-                throw new Error("Invalid registry");
-              busy ||= Object.values(records).some((record) => {
-                const owner = record as { pid?: number; clients?: number[] };
-                return (
-                  (typeof owner?.pid === "number" && isAlive(owner.pid)) ||
-                  (Array.isArray(owner?.clients) && owner.clients.some(isAlive))
-                );
-              });
-            } catch {
-              result.deferred.push(
-                `Unreadable legacy Serena registry: ${registry}`,
-              );
-              busy = true;
-            }
-          }
-          if (busy)
-            result.deferred.push(
-              `Legacy Serena daemon or bridge is active: ${config}`,
-            );
-          else {
-            const target = join(destination, "state", "serena");
-            const targetRegistry = join(target, "serena-daemons.json");
-            if (!destinationSafe(targetRegistry))
-              throw new Error(`Unsafe destination: ${targetRegistry}`);
-            if (
-              existsSync(targetRegistry) &&
-              !lstatSync(targetRegistry).isFile()
-            )
-              throw new Error(
-                `Invalid canonical Serena registry: ${targetRegistry}`,
-              );
-            const allowed = /^(serena-daemons\.json|serena-daemon-\d+\.log)$/;
-            for (const name of readdirSync(config)) {
-              // Runtime registrations belong to the canonical writer once present.
-              if (name === "serena-daemons.json" && existsSync(targetRegistry))
-                continue;
-              if (!allowed.test(name)) continue;
-              const targetFile = join(target, name);
-              // Ports can be reused; retain each existing canonical log and its legacy original.
-              if (
-                name !== "serena-daemons.json" &&
-                destinationSafe(targetFile) &&
-                existsSync(targetFile) &&
-                lstatSync(targetFile).isFile()
-              )
-                continue;
-              copyTree(join(config, name), targetFile, undefined, true);
-            }
-            finish("serena", before);
-          }
-        }
-      } catch (error) {
-        result.conflicts.push(`Legacy Serena migration: ${String(error)}`);
-      } finally {
-        releaseSerena?.();
-      }
-    }
-
     const vault = join(config, "vault-index.json");
-    if (
-      areas.has("vault") &&
-      safeConfig &&
-      existsSync(vault) &&
-      !completed("vault")
-    ) {
+    if (safeConfig && existsSync(vault) && !completed("vault")) {
       const before = counts();
       const target = join(destination, "state", "vault-index.json");
       let releaseVault: (() => void) | undefined;
@@ -642,7 +469,6 @@ export async function migrateGlobalServices(
     }
 
     if (
-      areas.has("schedule") &&
       existsSync(schedule) &&
       sourceSafe(schedule) &&
       !completed("schedule")
@@ -713,12 +539,7 @@ export async function migrateGlobalServices(
       }
     }
 
-    if (
-      areas.has("backup") &&
-      existsSync(backup) &&
-      sourceSafe(backup) &&
-      !completed("backup")
-    ) {
+    if (existsSync(backup) && sourceSafe(backup) && !completed("backup")) {
       const before = counts();
       copyTree(backup, join(destination, "backup"));
       finish("backup", before);

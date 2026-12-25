@@ -1,7 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { GC_ARGS } from "../platform/serena-daemon-gc-service.js";
 
 const CLI = resolve(import.meta.dirname, "..", "cli.ts");
 
@@ -11,19 +10,21 @@ const CLI = resolve(import.meta.dirname, "..", "cli.ts");
 // option proves the command resolved without executing its action.
 const PROBE = "--oma-route-probe";
 const internal: Array<[string, string[]]> = [
-  ["serena idle-daemon timer", GC_ARGS.filter((arg) => arg !== "--quiet")],
-  // Timers registered by 15.x before the canonical spelling.
-  ["legacy serena timer", ["serena", "daemon:gc"]],
+  // Files of older releases still run these (commands/code/older-names.ts).
+  ["cleanup timer of Serena", ["serena", "daemon", "gc"]],
+  // Before the canonical spelling, in 15.x.
+  ["cleanup timer of Serena, 15.x", ["serena", "daemon:gc"]],
+  ["reaper task of Serena", ["serena", "reap", "--quiet"]],
+  ["child of an older update", ["serena", "handshake"]],
+  ["Dart check in a Git hook", ["serena", "check"]],
+  ["MCP entry for Serena", ["bridge", "--context", "oma"]],
   // The detached child of the version gate.
   ["background CLI update", ["hook", "cli-update"]],
   // The wrapper every vendor hook event runs.
   ["installed hook wrapper", ["hook", "run"]],
   // The bridges of the extension hosts.
   ["standalone hook bridge", ["hook", "script"]],
-  ["serena handshake child", ["serena", "handshake"]],
-  ["serena reaper task", ["serena", "reap", "--quiet"]],
   ["oma-code install child", ["code", "install"]],
-  ["serena check launcher", ["serena", "check"]],
   ["scheduled job", ["schedule", "run", "probe"]],
   // Jobs registered before the canonical spelling.
   ["legacy scheduled job", ["schedule:run", "probe"]],

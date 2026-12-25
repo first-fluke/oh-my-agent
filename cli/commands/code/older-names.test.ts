@@ -2,8 +2,10 @@ import { Command } from "commander";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { runOmaCode } from "../../io/oma-code-command.js";
 import { installOmaCode } from "../../io/oma-code-install.js";
-import { runSerenaDaemonGcWatch } from "../../io/serena-daemon.js";
-import { retireSerena } from "../../platform/serena-retirement.js";
+import {
+  retireSerena,
+  untilSerenaIsUnused,
+} from "../../platform/serena-retirement.js";
 import { createCommandSurface } from "../../utils/command-surface.js";
 import { checkDart } from "./check.js";
 import { registerCodeCommands } from "./command.js";
@@ -11,11 +13,9 @@ import { registerOlderNames } from "./older-names.js";
 
 vi.mock("../../io/oma-code-command.js", () => ({ runOmaCode: vi.fn() }));
 vi.mock("../../io/oma-code-install.js", () => ({ installOmaCode: vi.fn() }));
-vi.mock("../../io/serena-daemon.js", () => ({
-  runSerenaDaemonGcWatch: vi.fn(),
-}));
 vi.mock("../../platform/serena-retirement.js", () => ({
   retireSerena: vi.fn(() => ["removed a timer"]),
+  untilSerenaIsUnused: vi.fn(),
 }));
 vi.mock("./check.js", () => ({ checkDart: vi.fn(async () => 1) }));
 
@@ -72,7 +72,7 @@ describe("names that files of older releases hold", () => {
     await oma("serena", ...name, "--quiet");
 
     expect(retireSerena).toHaveBeenCalledOnce();
-    expect(runSerenaDaemonGcWatch).not.toHaveBeenCalled();
+    expect(untilSerenaIsUnused).not.toHaveBeenCalled();
     expect(printed).not.toHaveBeenCalled();
 
     await oma("serena", ...name);
@@ -82,9 +82,7 @@ describe("names that files of older releases hold", () => {
   it("waits for the last server where no timer can", async () => {
     await oma("serena", "daemon", "gc", "--quiet", "--watch");
 
-    expect(retireSerena).toHaveBeenCalledAfter(
-      vi.mocked(runSerenaDaemonGcWatch),
-    );
+    expect(retireSerena).toHaveBeenCalledAfter(vi.mocked(untilSerenaIsUnused));
   });
 
   it("fetches oma-code for an OMA that has just updated itself", async () => {
