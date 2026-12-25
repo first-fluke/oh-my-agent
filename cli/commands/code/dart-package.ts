@@ -86,8 +86,8 @@ function readIndex(root: string, folder: string): string {
 
 /**
  * Analyze a Dart package with oma-code. Git hooks of projects read what this
- * prints and returns, so both are those of the check through Serena: 0 without
- * findings, 1 with some. No complete answer is an error.
+ * returns, so it is that of the check through Serena: 0 without findings, 1
+ * with some. No complete answer is an error.
  */
 export async function checkDartPackage({
   root,
@@ -136,7 +136,7 @@ export async function checkDartPackage({
   for (const { path, line, code = "diagnostic", message } of findings)
     console.log(`${path}:${line}: ${code}: ${message}`);
   console.log(
-    `Serena Dart: analysis complete, ${findings.length} issue(s); ${version}`,
+    `Dart: analysis complete, ${findings.length} issue(s); ${version}`,
   );
   return findings.length > 0 ? 1 : 0;
 }

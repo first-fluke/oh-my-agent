@@ -35,6 +35,14 @@ export const UNRESTRICTED_MIGRATION_CONTEXT: MigrationContext = {
   vendors: null,
 };
 
+/**
+ * True when no host's file may be written: nobody has selected a host yet, or
+ * somebody selected none.
+ */
+export function allowsNoVendor(ctx: MigrationContext | undefined): boolean {
+  return ctx?.vendors?.length === 0;
+}
+
 /** True when `vendor`'s files may be written during this migration run. */
 export function allowsVendor(
   ctx: MigrationContext | undefined,

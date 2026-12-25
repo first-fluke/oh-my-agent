@@ -388,7 +388,8 @@ export async function update(options: UpdateOptions = {}): Promise<void> {
 
     // Vendors this update is allowed to touch. Migrations share the set the
     // reconcile step below uses (`link` at the end of this function), so a
-    // vendor excluded from the update never has its config rewritten.
+    // vendor excluded from the update never has its config rewritten. Only
+    // OMA's own Serena makes room for oma-code there, too.
     const migrationVendors = resolveUpdateVendors(cwd, options);
 
     if (mode === "project") {

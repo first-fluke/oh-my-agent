@@ -5,7 +5,7 @@
  * The link step replaces OMA's entries in the hosts' MCP files. A Serena that
  * the user configured, all `.serena/` folders and the program itself stay.
  */
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { serenaPython } from "../../io/serena-adapter.js";
 import { safeGetInstallMode } from "../../platform/install-context.js";
@@ -15,12 +15,16 @@ import { editConfig, openConfig } from "../../utils/config-edit.js";
 import { tildePath } from "../../utils/display-path.js";
 import { claudeStateFile, hostFolder } from "../../utils/host-folder.js";
 import { mergeBase, readJsonForMerge } from "../../utils/merge-read.js";
-import { safeWriteJson } from "../../utils/safe-write.js";
+import { atomicWriteFileSync, safeWriteJson } from "../../utils/safe-write.js";
 import { isRecord } from "../../utils/type-guards.js";
 import { OMA_CODE_SERVER, omaCodeMcpEntry } from "../../vendors/oma-code.js";
 import { isOmaSerenaEntry } from "../../vendors/serena.js";
 import type { Migration } from "./index.js";
-import { allowsVendor, type MigrationContext } from "./vendor-scope.js";
+import {
+  allowsNoVendor,
+  allowsVendor,
+  type MigrationContext,
+} from "./vendor-scope.js";
 
 const PROVIDER = ["providers", "code_intelligence"];
 
@@ -56,11 +60,37 @@ function replaceInTemplate(cwd: string): string[] {
   return [".agents/mcp.json (oma-code in place of Serena)"];
 }
 
+/** A part of a page that OMA wrote once for the project's stack. */
+const SHORTCUTS = new RegExp(
+  [
+    "",
+    "## Serena MCP Shortcuts",
+    '- `find_symbol\\("create_todo"\\)`: Locate existing function',
+    '- `get_symbols_overview\\("app/api"\\)`: List all endpoints',
+    '- `find_referencing_symbols\\("User"\\)`: Find all usages of a model',
+    // Not where the user has added to it.
+    "(?=\r?\n|$)",
+  ].join("\r?\n"),
+);
+
+/** No update replaces the page, because projects change it. */
+function removeShortcuts(cwd: string): string[] {
+  const page = ".agents/skills/oma-backend/stack/tech-stack.md";
+  const path = join(cwd, page);
+  if (!existsSync(path)) return [];
+  const text = readFileSync(path, "utf8");
+  const others = text.replace(SHORTCUTS, "");
+  if (others === text) return [];
+  atomicWriteFileSync(path, others);
+  return [`${page} (removed the part about Serena's tools)`];
+}
+
 /**
- * OMA told Claude Code to run a server named `serena` without asking. Whoever
- * adds one from now on gets asked, unless the user has a Serena of their own.
+ * OMA let Claude Code use a server named `serena` without asking. That moves to
+ * oma-code. Whoever adds a `serena` from now on gets asked, unless the user has
+ * one of their own.
  */
-function withdrawPermissions(project: string): string[] {
+function movePermissions(project: string): string[] {
   const global = safeGetInstallMode() === "global";
   // Older releases knew only ~/.claude, whatever CLAUDE_CONFIG_DIR named.
   const folders = global
@@ -81,30 +111,33 @@ function withdrawPermissions(project: string): string[] {
     if (isRecord(entry) && !isOmaSerenaEntry(entry)) return [];
 
     const actions: string[] = [];
-    const withdraw = (
+    const move = (
       name: string,
-      value: string,
+      form: (server: string) => string,
       list: (settings: Record<string, unknown>) => unknown,
     ) => {
       const path = join(folder, name);
       const settings = read(path);
       const allowed = list(settings);
-      if (!Array.isArray(allowed) || !allowed.includes(value)) return;
-      allowed.splice(allowed.indexOf(value), 1);
+      if (!Array.isArray(allowed)) return;
+      const at = allowed.indexOf(form("serena"));
+      if (at < 0) return;
+      const next = form(OMA_CODE_SERVER);
+      allowed.splice(at, 1, ...(allowed.includes(next) ? [] : [next]));
       safeWriteJson(path, settings);
       const shown = global ? tildePath(path) : `.claude/${name}`;
-      actions.push(`${shown} (removed the permission for Serena)`);
+      actions.push(`${shown} (oma-code in place of Serena)`);
     };
-    withdraw(
+    move(
       "settings.json",
-      "mcp__serena__*",
+      (server) => `mcp__${server}__*`,
       ({ permissions }) => isRecord(permissions) && permissions.allow,
     );
     // Whether a server of `.mcp.json` may start at all.
     if (!global)
-      withdraw(
+      move(
         "settings.local.json",
-        "serena",
+        (server) => server,
         ({ enabledMcpjsonServers }) => enabledMcpjsonServers,
       );
     return actions;
@@ -114,12 +147,19 @@ function withdrawPermissions(project: string): string[] {
 export const migrateSerenaToOmaCode: Migration = {
   name: "046-oma-code-replaces-serena",
   up(cwd: string, ctx?: MigrationContext): string[] {
-    const removed = [
+    // A project that no longer selects Claude Code can still have OMA's hooks
+    // for it, and `.mcp.json` belongs to other hosts as well.
+    const changesClaude =
+      safeGetInstallMode() === "global"
+        ? allowsVendor(ctx, "claude")
+        : !allowsNoVendor(ctx);
+    const done = [
       ...replaceInTemplate(cwd),
-      ...(allowsVendor(ctx, "claude") ? withdrawPermissions(cwd) : []),
+      ...removeShortcuts(cwd),
+      ...(changesClaude ? movePermissions(cwd) : []),
       ...retireSerena(),
     ];
     // Last: a step that failed runs again, and what is said once is not lost.
-    return [...replaceChoice(cwd), ...removed];
+    return [...replaceChoice(cwd), ...done];
   },
 };

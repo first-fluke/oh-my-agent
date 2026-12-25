@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, join } from "node:path";
+import { ALL_CLI_VENDORS } from "../constants/vendors.js";
 import { hostPath } from "../utils/host-folder.js";
 import { warnUnmergeable } from "../utils/merge-read.js";
 import { loadProviders } from "../utils/providers.js";
@@ -53,6 +54,31 @@ const filesInOtherFolders = (
     .map((target) => ({ ...target, cleanupOnly: true }));
 
 /**
+ * The project's files of hosts that are not selected, and the one of Gemini
+ * CLI, which OMA no longer sets up. Hosts read each other's files, and people
+ * use more hosts than their project selects. So here, too, OMA's Serena makes
+ * room for oma-code. Everything else in these files is not OMA's to change.
+ */
+const filesOfOtherHosts = (
+  root: string,
+  vendors: readonly string[],
+  options: BrowserMcpOptions,
+): BrowserMcpTarget[] => {
+  const others = ALL_CLI_VENDORS.filter(
+    // Hermes has one file for all projects.
+    (vendor) => vendor !== "hermes" && !vendors.includes(vendor),
+  );
+  const gemini: BrowserMcpTarget = {
+    path: join(root, ".gemini", "settings.json"),
+    keys: ["mcpServers"],
+    format: "json",
+  };
+  return [...browserMcpTargets(root, others, options), gemini].map(
+    (target) => ({ ...target, cleanupOnly: true }),
+  );
+};
+
+/**
  * Register the selected code server with every host, and take out the other one
  * and the Serena of older releases. A server that the user configured stays.
  * Only native projections are changed: the shipped .agents/mcp.json is a
@@ -74,24 +100,37 @@ export function syncProviderMcp(
     throw new Error(`Invalid provider MCP state: ${statePath}`);
   /**
    * Gortex comes and goes in all files or in none. With oma-code, a broken file
-   * does not hold up the other hosts.
+   * does not hold up the other hosts, and one that gets no server never does.
    */
   const skip = (
     { path, cleanupOnly }: { path: string; cleanupOnly?: boolean },
     error: unknown,
   ): void => {
+    if (cleanupOnly) return;
     if (provider === "gortex") throw error;
-    if (!cleanupOnly)
-      warnUnmergeable(
-        path,
-        error instanceof Error ? error.message : String(error),
-      );
+    warnUnmergeable(
+      path,
+      error instanceof Error ? error.message : String(error),
+    );
   };
   const changes: { path: string; content: string }[] = [];
   const home = options.home ?? homedir();
   const files = reconciliationMcpTargets(root, vendors, options);
   if (options.global)
     files.push(...filesInOtherFolders(root, vendors, options));
+  // Without any selected host nothing is written.
+  else if (vendors.length > 0) {
+    const known = new Set([
+      ...files.map(({ path }) => path),
+      // They have Gortex from the time when their host was selected.
+      ...Object.keys(state),
+    ]);
+    files.push(
+      ...filesOfOtherHosts(root, vendors, options).filter(
+        ({ path }) => !known.has(path),
+      ),
+    );
+  }
   // A file of Antigravity Desktop alone. An older release put Serena into it.
   const desktop = join(home, ".gemini", "antigravity", "mcp_config.json");
   if (vendors.includes("antigravity") && existsSync(desktop))
@@ -144,8 +183,8 @@ export function syncProviderMcp(
       doc.set(gortexKey, gortex ?? entry);
       if (isRecord(code) && isOmaCodeEntry(code)) doc.set(codeKey, undefined);
     }
-    // A user-level file serves other projects too. It gets oma-code only where
-    // it had OMA's Serena.
+    // A user-level file serves other projects too, and a host that is not
+    // selected gets nothing new. Both get oma-code only for OMA's Serena.
     const getsOmaCode = target.cleanupOnly
       ? isReplaced
       : provider === "oma-code";
