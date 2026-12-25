@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import {
   existsSync,
   mkdirSync,
@@ -7,7 +8,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   buildMiniMaxHookGroups,
@@ -62,10 +63,10 @@ describe("buildMiniMaxHookGroups", () => {
     const handler = preTool?.hooks?.[0];
     expect(handler?.type).toBe("command");
     expect(handler?.name).toBe("oma-hook-PreToolUse");
-    expect(handler?.command).toContain("$MINIMAX_HOOKS_DIR/oma-hook.sh");
-    expect(handler?.command).toContain("--vendor 'minimax'");
-    expect(handler?.commandWindows).toContain(
-      "%MINIMAX_HOOKS_DIR%\\oma-hook.sh",
+    const args = "--vendor 'minimax' --event 'PreToolUse' --matcher 'bash'";
+    expect(handler?.command).toBe(`"$MINIMAX_HOOKS_DIR/oma-hook.sh" ${args}`);
+    expect(handler?.commandWindows).toBe(
+      `bash "%MINIMAX_HOOKS_DIR%\\oma-hook.sh" ${args}`,
     );
   });
 
@@ -234,6 +235,56 @@ describe("installMiniMaxHooks / removeMiniMaxHooks", () => {
     expect(existsSync(join(targetDir, ".minimax"))).toBe(false);
     expect(readHooks(targetDir, true).enabled).toBe(true);
   });
+
+  it("writes a command that starts the wrapper in a shell", {
+    skip: process.platform === "win32",
+  }, () => {
+    const { path } = installMiniMaxHooks(
+      REPO_ROOT,
+      join(targetDir, "my project"),
+    );
+    const wrapper = join(dirname(path), "oma-hook.sh");
+    // Written over, so the file keeps the mode that the installation gave it.
+    writeFileSync(wrapper, '#!/bin/sh\necho "$0" "$@"\n');
+    const { hooks } = JSON.parse(readFileSync(path, "utf-8"));
+
+    // As mcode does it: through the shell, with the folder in the variable.
+    const { stdout, stderr } = spawnSync(
+      hooks.PostToolUse[0].hooks[0].command,
+      {
+        shell: true,
+        encoding: "utf-8",
+        env: { ...process.env, MINIMAX_HOOKS_DIR: dirname(path) },
+      },
+    );
+
+    expect({ stdout, stderr }).toEqual({
+      stdout: `${wrapper} --vendor minimax --event PostToolUse --matcher read|bash\n`,
+      stderr: "",
+    });
+  });
+
+  // Every release from 27.3.0 to 28.7.2 wrote `$$`.
+  it.each([
+    ["project", false],
+    ["user", true],
+  ])(
+    "repairs the command of earlier releases in the %s file",
+    (_, userScope) => {
+      const install = () =>
+        installMiniMaxHooks(REPO_ROOT, targetDir, { userScope });
+      const { path } = install();
+      const right = readFileSync(path, "utf-8");
+      writeFileSync(
+        path,
+        right.replaceAll("$MINIMAX", () => "$$MINIMAX"),
+      );
+
+      expect(install().action).toBe("installed");
+
+      expect(readFileSync(path, "utf-8")).toBe(right);
+    },
+  );
 
   it("keeps a user handler across a re-install", () => {
     mkdirSync(join(targetDir, ".minimax"), { recursive: true });
