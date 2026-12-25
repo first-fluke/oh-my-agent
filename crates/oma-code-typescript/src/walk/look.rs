@@ -9,8 +9,8 @@ mod joined;
 mod picked;
 
 use calculated::is_calculated;
-pub use forms::called;
 use forms::returned;
+pub use forms::{called, parameters};
 use found::can_find;
 
 use std::collections::HashSet;
@@ -393,7 +393,9 @@ impl<'l> Look<'l, '_> {
         if !found.all(|one| *one == itself) {
             return Ok(());
         }
-        let fits = self.checker.fits(self.file, entry, expected, None)?;
+        let Some(fits) = self.checker.fits(self.file, entry, expected, None)? else {
+            return Ok(());
+        };
         for fit in &fits {
             self.declarations(&fit.property, false)?;
         }

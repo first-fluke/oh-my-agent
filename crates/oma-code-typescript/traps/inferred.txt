@@ -37,6 +37,9 @@ export declare function useState<S = undefined>(): [S | undefined, (next: S) => 
 export declare function both<T>(value: T, react: (value: T) => void): void;
 export declare function join<A, B>(one: A, two: B): A & B;
 export declare function count<T>(value: T): Cart;
+export declare function save<T>(value: T): void;
+export declare function save(value: Cart): void;
+export declare function under<A, B extends A>(one: A, two: B): void;
 === src/take.ts
 import type { Cart } from "./cart";
 import type { Job } from "./job";
@@ -57,6 +60,8 @@ export declare function maybe<C extends Cart | string>(cart: C): C;
 export declare function named<R extends Record<string, Cart>>(carts: R): R;
 export declare function wide<C extends Cart>(cart: C): C;
 export declare function wide(cart: object): void;
+export declare function steps<C extends Cart>(make: () => Generator<C>): void;
+export declare function third<A, B, C extends Cart>(one: A, two: B, three: C): void;
 export declare function exact<const C extends Cart>(cart: C): C;
 export declare function later<T>(): <C extends T>(cart: C) => C;
 export declare class Store<C extends Cart> { constructor(cart: C); }
@@ -66,7 +71,7 @@ import type { Named } from "./named";
 import type { Options } from "./options";
 import type { Shelf } from "./shelf";
 import type { Leaves, Tree } from "./trees";
-import { both, box, count, freeze, join, loose, same, useState } from "./hand";
+import { both, box, count, freeze, join, loose, same, save, under, useState } from "./hand";
 declare const cart: Cart;
 declare const leaves: Leaves;
 declare const isFull: boolean;
@@ -110,6 +115,11 @@ export const f7: Cart | object = same({ total: 0 }); // open:Cart/total
 export const g1: { value: Cart } = box({ total: 0 }); // open:Cart/total
 export const g2 = both({ total: 0 }, (one: Cart) => one); // open:Cart/total
 export const g3 = (one: number) => { switch (one) { case 1: return both({ total: 0 }, (one: Cart) => one); } }; // open:Cart/total
+export const g4 = async (one: number) => { switch (one) { case 1: same({ total: 0 }); await same({ total: 0 }); } }; // other:Cart/total
+export const g5 = (one: number) => { switch (one) { case 1: return under({ total: 0 }, cart); } }; // open:Cart/total open:Page/total
+export const g6 = (one: number) => { switch (one) { case 1: return same({ total: 0 }); } }; // open:Cart/total open:Page/total
+export const g7 = (one: number) => { switch (one) { case 1: save({ total: 0 }); } }; // open:Cart/total open:Page/total
+export const g8 = save({ total: 0 }); // other:Cart/total
 export const h1: Cart = same({ "total": 0 }); // more:Cart/total
 export const h2: Cart = same({ ["total"]: 0 }); // more:Cart/total
 export const h3: Cart & Options = join({ total: 0 }, { when: "" }); // more:Cart/total open:Options/when
@@ -132,9 +142,10 @@ export const j3: Cart = count({ total: 0 }); // other:Cart/total
 export const j4: number = same({ total: 0 }).total; // other:Cart/total
 === src/bounds.ts
 import type { Cart } from "./cart";
-import { createStore, deep, exact, field, later, lazy, list, many, maybe, named, pair, plan, put, Store, tuple, usual, wide } from "./take";
+import { createStore, deep, exact, field, later, lazy, list, many, maybe, named, pair, plan, put, steps, Store, third, tuple, usual, wide } from "./take";
 import { same } from "./hand";
 declare const cart: Cart;
+declare const two: [number, number];
 declare const isFull: boolean;
 const total = 1;
 const made = field({ when: "ready" }); // more:Options/when
@@ -164,6 +175,13 @@ export const c9 = new Store({ total: 0 }); // more:Cart/total
 export const d1 = exact({ total: 0 }); // more:Cart/total
 export const d2 = later<Cart>()({ total: 0 }); // more:Cart/total
 export const d3 = wide({ total: 0 }); // open:Cart/total
+export const d4 = third(...two, { total: 0 }); // open:Cart/total
+export const d5 = steps(function* () { yield { total: 0 }; }); // more:Cart/total
+export const d6 = steps(function* () { yield same({ total: 0 }); }); // more:Cart/total
+export const d7 = steps(function* () { yield* same([{ total: 0 }]); }); // more:Cart/total
+export const d8 = put({ total: 0 } satisfies unknown); // more:Cart/total
+export const d9 = put(same({ total: 0 }) satisfies object); // more:Cart/total
+export const e1 = (take?: typeof put) => take!({ total: 0 }); // more:Cart/total
 === src/tags.d.ts
 declare namespace JSX {
   interface Element { readonly element: true; }
