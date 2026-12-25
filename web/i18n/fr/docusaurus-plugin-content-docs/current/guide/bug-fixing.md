@@ -193,7 +193,7 @@ Méthodes de lancement selon le fournisseur :
 |:-------|:------------|
 | Claude Code | Outil Agent avec `.claude/agents/debug-investigator.md` |
 | Codex CLI | Demande de sous-agent médiée par le modèle, résultats en JSON |
-| Antigravity / Fallback | `oma agent spawn debug "scan prompt" {session_id} -w {workspace}` |
+| Antigravity / Fallback | `oma agent spawn debug "scan prompt" {sessionId} -w {workspace}` |
 
 Tous les emplacements vulnérables similaires sont signalés. Les occurrences confirmées sont corrigées pendant la même session.
 

@@ -30,7 +30,7 @@ export const memoriesBase = coordinationBase;
 
 // Session IDs are safe filename components. Reject anything that could
 // traverse out of MEMORIES_BASE or embed shell/path metacharacters. The
-// orchestrator generates IDs like "session-20260423-141500"; 64-char
+// orchestrator generates IDs like "20260423-141500"; 64-char
 // alphanumeric + `_-.` is more than enough. Reject everything else.
 export const SESSION_ID_PATTERN = /^[A-Za-z0-9._-]{1,64}$/;
 

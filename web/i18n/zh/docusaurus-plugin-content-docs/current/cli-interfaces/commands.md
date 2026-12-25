@@ -671,7 +671,7 @@ oma agent review [--vendor <vendor>] [-p <prompt>] [-w <path>] [--no-uncommitted
 | `--no-uncommitted` | 跳过未提交变更的审查。设置后只审查本会话中已提交的变更。 |
 
 **功能**：
-- 根据环境或最近的 Git 活动自动检测当前会话 ID。
+- 在新会话中运行；指定 `--session-id` 时，在该会话中运行。
 - 对于 `codex`：使用原生的 `codex review` 子命令。
 - 对于 `claude`、`qwen`：构造基于提示词的审查请求，并用审查提示词调用 CLI。
 - 默认审查工作目录中未提交的变更。
@@ -1366,7 +1366,7 @@ oma vault store openai --value sk-test-...
 
 # Use in a shell pipeline
 export ANTHROPIC_API_KEY=$(oma vault get anthropic)
-oma agent spawn backend "Refactor /api/auth" session-20260517-150000
+oma agent spawn backend "Refactor /api/auth" 20260517-150000
 
 # List entries (names only)
 oma vault list

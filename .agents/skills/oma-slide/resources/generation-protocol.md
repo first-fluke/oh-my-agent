@@ -34,7 +34,7 @@
 2. Resolve the output directory before any scaffold/import:
    - Default: `.agents/results/slides/<session-id>/`
    - Prefer the active OMA workflow/session id exposed by the runtime.
-   - If no runtime session id is available, create a timestamped id such as `session-YYYYMMDD-HHmmss`.
+   - If no runtime session id is available, create a timestamped id such as `YYYYMMDD-HHmmss`.
    - Store the deck title in `meta.json.title`; do not use the title as the directory name.
 
 3. For `import-pptx`: run `oma slide import pptx <file> --workspace <deck-dir>`, skip Phase 1, and continue at Phase 2

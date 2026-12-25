@@ -91,7 +91,7 @@ function readEvents(file: string): ExecutionEvent[] {
         typeof event.sessionId !== "string" ||
         typeof event.root !== "string" ||
         !path.isAbsolute(event.root) ||
-        executionStatePath(event.root, event.sessionId) !==
+        canonicalPath(executionStatePath(event.root, event.sessionId)) !==
           canonicalPath(file) ||
         !Number.isFinite(event.startedAt) ||
         (event.deadline !== undefined && !Number.isFinite(event.deadline)) ||

@@ -4,6 +4,7 @@ import fs from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import color from "picocolors";
+import { formatSessionId } from "../../io/memory.js";
 import {
   ownedProcessSpawnOptions,
   stopOwnedProcess,
@@ -36,7 +37,7 @@ import {
   resolveFreeProvider,
 } from "../../utils/free-provider.js";
 import { resolveProjectRoot } from "../../utils/fs-utils.js";
-import { beginSessionExecution, resolveSessionId } from "./common.js";
+import { beginSessionExecution } from "./common.js";
 
 const REVIEW_FALLBACK_VENDOR = "codex";
 const REVIEW_SUPPORTED_VENDORS = ["codex", "claude", "qwen", "grok"];
@@ -150,7 +151,7 @@ export async function reviewAgent(
     session?: string;
   },
 ) {
-  const sessionId = options.session ?? resolveSessionId();
+  const sessionId = options.session ?? formatSessionId(new Date());
   const root = resolveProjectRoot(process.cwd());
   const execution = beginSessionExecution(sessionId, root, options);
   let launchedChild: ReturnType<typeof spawnProcess> | undefined;

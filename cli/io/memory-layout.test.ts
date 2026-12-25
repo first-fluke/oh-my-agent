@@ -69,6 +69,17 @@ describe("canonical result reports", () => {
     expect(getCoordinationStoreDirs(root)).not.toContain(getResultsPath(root));
   });
 
+  it("gives a new session an id without a prefix and keeps an existing one", () => {
+    const { sessionId } = ensureMemorySchema(root);
+    expect(sessionId).toMatch(/^\d{8}-\d{6}$/);
+
+    for (const id of ["20260101-000000", "session-20260101-000000"]) {
+      write(".agents/state/memories/orchestrator-session.md", "");
+      write(".agents/state/memories/task-board.md", `## Session: ${id}\n`);
+      expect(ensureMemorySchema(root).sessionId).toBe(id);
+    }
+  });
+
   it("keeps initialization writes in state even when results contain lookalike notes", () => {
     const unrelated = write(".agents/results/task-board.md", "User artifact");
     const initialized = ensureMemorySchema(root);

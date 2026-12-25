@@ -4,7 +4,7 @@ Load when retaining, normalizing, deduplicating, or reporting scanner results. T
 
 ## L1 decisions
 
-In an active OMA L1 session, follow the shared event spec and emit actual decisions. They record existing authorization and evidence and ask for no new approval.
+In a run of `/security`, follow the shared event spec and emit the actual decisions. They record existing authorization and evidence and ask for no new approval.
 Before the first consequential paid or runtime action, or a change of engine, backend, scope, or budget, record the plan: target and run, engine and model, scope, permitted effects, numeric limits, estimated spend, and where the authorization came from. One record covers an unchanged plan; free scan work without such a choice needs none.
 
 ```bash

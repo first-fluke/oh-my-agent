@@ -20,7 +20,7 @@ Keep native engine outputs and exits distinct from normalized findings and CI ac
 
 ## L1 decision checkpoints
 
-For an active OMA L1 session, follow `.agents/skills/_shared/runtime/event-spec.md` and the decision section in `.agents/skills/oma-security/resources/findings-contract.md`.
+Follow `.agents/skills/_shared/runtime/event-spec.md` and the decision section in `.agents/skills/oma-security/resources/findings-contract.md`.
 Record execution-scope choices before consequential paid/runtime work and finding dispositions before filtering/export. Reuse a current decision for the same plan; these records do not create a new approval step.
 
 ## Step 3: Deliver and hand off

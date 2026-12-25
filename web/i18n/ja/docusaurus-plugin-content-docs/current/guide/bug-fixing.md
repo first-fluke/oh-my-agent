@@ -193,7 +193,7 @@ flowchart LR
 |:-------|:------------|
 | Claude Code | `.claude/agents/debug-investigator.md`を使うAgentツール |
 | Codex CLI | モデルが仲介するサブエージェントリクエスト、結果はJSON |
-| Antigravity / フォールバック | `oma agent spawn debug "scan prompt" {session_id} -w {workspace}` |
+| Antigravity / フォールバック | `oma agent spawn debug "scan prompt" {sessionId} -w {workspace}` |
 
 脆弱性のある場所をすべて報告します。確認済みの箇所は同じセッションで修正します。
 

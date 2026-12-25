@@ -699,7 +699,7 @@ oma agent review [--vendor <vendor>] [-p <prompt>] [-w <path>] [--no-uncommitted
 | `--no-uncommitted` | 未コミット変更のレビューを省略します。指定すると、セッション内でコミット済みの変更だけをレビューします。 |
 
 **動作:**
-- 環境または最近の Git アクティビティから現在のセッション ID を自動検出します。
+- 新しいセッションで実行します。`--session-id` を指定すると、そのセッションで実行します。
 - `codex` ではネイティブの `codex review` サブコマンドを使います。
 - `claude` と `qwen` ではプロンプトベースのレビュー要求を組み立て、レビュー用プロンプトを付けて CLI を呼び出します。
 - デフォルトでは、作業ディレクトリの未コミット変更をレビューします。
@@ -1402,7 +1402,7 @@ oma vault store openai --value sk-test-...
 
 # Use in a shell pipeline
 export ANTHROPIC_API_KEY=$(oma vault get anthropic)
-oma agent spawn backend "Refactor /api/auth" session-20260517-150000
+oma agent spawn backend "Refactor /api/auth" 20260517-150000
 
 # List entries (names only)
 oma vault list

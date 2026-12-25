@@ -8,14 +8,19 @@ import {
 import { dirname, join } from "node:path";
 import * as p from "@clack/prompts";
 import pc from "picocolors";
+import { ROUTING_CATEGORY } from "../../../.agents/hooks/core/skill-route.js";
 import { AGENTS_STATE_DIR, agentsPathFromRoot } from "../../constants/paths.js";
 import { getGitStats, getHeadCommit } from "../../io/git.js";
 import {
   getCompletedTasksCount,
   getCoordinationStoreDirs,
-  getSessionMeta,
 } from "../../io/memory.js";
 import { estimateUsd, listAllSessionUsage } from "../../io/session-cost.js";
+import {
+  eventPayloadText,
+  listSessionIds,
+  readEvents,
+} from "../../state/events.js";
 import type { Metrics } from "../../types/index.js";
 import { resolveProjectRoot } from "../../utils/fs-utils.js";
 
@@ -158,6 +163,37 @@ function detectSkillsFromMemories(cwd: string): Record<string, number> {
   return skillsUsed;
 }
 
+/** Adds the workflow sessions that ended after `since`, each of them once. */
+function addEndedSessions(cwd: string, metrics: Metrics, since: string): void {
+  const ended = listSessionIds(cwd)
+    .flatMap((sid) => {
+      const events = readEvents(cwd, sid);
+      const start = events.find((event) => event.kind === "session.created");
+      const end = events.findLast((event) => event.kind === "session.ended");
+      // The hooks open a session for skill hints, too. That is no workflow.
+      return start &&
+        end &&
+        end.ts > since &&
+        start.payload?.category !== ROUTING_CATEGORY
+        ? [{ sid, start, end }]
+        : [];
+    })
+    .sort((a, b) => a.end.ts.localeCompare(b.end.ts));
+
+  for (const { sid, start, end } of ended) {
+    const seconds = Math.max(
+      0,
+      Math.floor((Date.parse(end.ts) - Date.parse(start.ts)) / 1000),
+    );
+    metrics.sessions += 1;
+    metrics.totalSessionTime += seconds;
+    metrics.lastSessionId = sid;
+    metrics.lastSessionStatus = eventPayloadText(end, "status", "completed");
+    metrics.lastSessionStarted = start.ts;
+    metrics.lastSessionDuration = seconds;
+  }
+}
+
 export async function stats(
   jsonMode = false,
   resetMode = false,
@@ -181,21 +217,12 @@ export async function stats(
     return;
   }
 
+  const firstRun =
+    !existsSync(metricsPath) && !existsSync(getLegacyMetricsPath(cwd));
   const metrics = loadMetrics(cwd);
   const gitStats = getGitStats(cwd);
   const detectedSkills = detectSkillsFromMemories(cwd);
   const completedTasks = getCompletedTasksCount(cwd);
-  const sessionMeta = getSessionMeta(cwd);
-  const sessionStartedAt = sessionMeta.startedAt
-    ? new Date(sessionMeta.startedAt)
-    : null;
-  const sessionDurationSeconds =
-    sessionStartedAt && !Number.isNaN(sessionStartedAt.getTime())
-      ? Math.max(
-          0,
-          Math.floor((Date.now() - sessionStartedAt.getTime()) / 1000),
-        )
-      : 0;
 
   for (const [skill, count] of Object.entries(detectedSkills)) {
     metrics.skillsUsed[skill] = Math.max(metrics.skillsUsed[skill] || 0, count);
@@ -205,25 +232,7 @@ export async function stats(
     metrics.tasksCompleted = completedTasks;
   }
 
-  if (sessionMeta.id) {
-    if (metrics.lastSessionId !== sessionMeta.id) metrics.sessions += 1;
-    const isTerminalStatus = ["completed", "failed", "aborted"].includes(
-      sessionMeta.status || "",
-    );
-    const isNewTerminal =
-      isTerminalStatus &&
-      (metrics.lastSessionId !== sessionMeta.id ||
-        metrics.lastSessionStatus !== sessionMeta.status);
-
-    if (isNewTerminal && sessionDurationSeconds > 0) {
-      metrics.totalSessionTime += sessionDurationSeconds;
-    }
-
-    metrics.lastSessionId = sessionMeta.id;
-    metrics.lastSessionStatus = sessionMeta.status;
-    metrics.lastSessionStarted = sessionMeta.startedAt;
-    metrics.lastSessionDuration = sessionDurationSeconds;
-  }
+  addEndedSessions(cwd, metrics, firstRun ? "" : metrics.lastUpdated);
 
   // Metrics saved before lastCommit existed already hold the recent commits.
   if (metrics.lastCommit) {

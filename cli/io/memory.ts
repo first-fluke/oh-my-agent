@@ -8,12 +8,6 @@ import {
 import { join } from "node:path";
 import { AGENTS_RESULTS_DIR } from "../constants/paths.js";
 
-export interface SessionMeta {
-  id?: string;
-  status?: string;
-  startedAt?: string;
-}
-
 export interface MemoryInitResult {
   memoriesDir: string;
   sessionId: string;
@@ -86,7 +80,7 @@ function extractSessionId(content: string): string | undefined {
   return (
     (content.match(/##\s*ID:\s*(.+)/i) || [])[1] ||
     (content.match(/session-id:\s*(.+)/i) || [])[1] ||
-    content.match(/(session-\d{8}-\d{6})/)?.[1]
+    content.match(/(?:session-)?\d{8}-\d{6}/)?.[0]
   );
 }
 
@@ -103,7 +97,7 @@ export function formatSessionId(date: Date): string {
   const hh = pad(date.getHours());
   const mi = pad(date.getMinutes());
   const ss = pad(date.getSeconds());
-  return `session-${yyyy}${mm}${dd}-${hh}${mi}${ss}`;
+  return `${yyyy}${mm}${dd}-${hh}${mi}${ss}`;
 }
 
 function buildOrchestratorTemplate(
@@ -170,28 +164,6 @@ export function listMemoryFiles(cwd: string): string[] {
   return listMemoryFileEntries(cwd).map((entry) => entry.name);
 }
 
-export function getSessionMeta(cwd: string): SessionMeta {
-  const sessionFile = resolveCoordinationFile(cwd, "orchestrator-session.md");
-  if (!sessionFile) return {};
-
-  const content = readFileSafe(sessionFile);
-  if (!content) return {};
-
-  const id = extractSessionId(content)?.trim();
-  const status =
-    (content.match(/##\s*Status:\s*(.+)/i) || [])[1] ||
-    (content.match(/status:\s*(running|completed|failed|aborted)/i) || [])[1];
-  const startedAt =
-    (content.match(/##\s*Started:\s*(.+)/i) || [])[1] ||
-    (content.match(/started:\s*(.+)/i) || [])[1];
-
-  return {
-    id,
-    status: status?.trim().toLowerCase(),
-    startedAt: startedAt?.trim(),
-  };
-}
-
 export function getCompletedTasksCount(cwd: string): number {
   let completed = 0;
 
@@ -228,19 +200,6 @@ export function getCompletedTasksCount(cwd: string): number {
         return count;
       }, 0);
     completed = Math.max(completed, taskBoardCompleted);
-  }
-
-  const sessionFile = readFileSafe(
-    resolveCoordinationFile(cwd, "orchestrator-session.md") ?? "",
-  );
-  if (sessionFile) {
-    const summaryCompleted = sessionFile.match(/Completed:\s*(\d+)/i);
-    if (summaryCompleted?.[1]) {
-      const summaryCount = parseInt(summaryCompleted[1], 10);
-      if (!Number.isNaN(summaryCount)) {
-        completed = Math.max(completed, summaryCount);
-      }
-    }
   }
 
   return completed;

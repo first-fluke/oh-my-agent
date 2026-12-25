@@ -193,7 +193,7 @@ Métodos de generación específicos del proveedor:
 |:-------|:------------|
 | Claude Code | Herramienta Agent con `.claude/agents/debug-investigator.md` |
 | Codex CLI | Solicitud de subagente mediada por el modelo, con resultados en JSON |
-| Antigravity / Fallback | `oma agent spawn debug "scan prompt" {session_id} -w {workspace}` |
+| Antigravity / Fallback | `oma agent spawn debug "scan prompt" {sessionId} -w {workspace}` |
 
 Se informan todas las ubicaciones vulnerables similares. Las instancias confirmadas se corrigen dentro de la misma sesión.
 

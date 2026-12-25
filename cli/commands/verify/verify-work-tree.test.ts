@@ -13,7 +13,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { runAction } from "../../utils/cli-framework.js";
 import { parseAgent, VALID_AGENTS } from "./agent-types.js";
 import { checkHardcodedSecrets, checkTodoComments } from "./codebase-checks.js";
-import { checkScopeViolation, checkTddEvidence } from "./plan-checks.js";
+import {
+  checkScopeViolation,
+  checkTddEvidence,
+  taskChanges,
+} from "./plan-checks.js";
 import { checkQaReport } from "./role-checks.js";
 
 const SECRET = 'const password = "abcdef1234567890";\n';
@@ -107,6 +111,35 @@ describe("scope check in a shared work tree", () => {
     expect(checkScopeViolation(root, "backend", session)).toMatchObject({
       status: "pass",
       message: "All 1 files in scope",
+    });
+  });
+});
+
+describe("scope of a project below the repository root", () => {
+  it("starts at the project, although Git names files from the repository", () => {
+    const project = join(root, "apps/shop");
+    write(".agents/oma-config.yaml", "language: en\n", project);
+    write(
+      ".agents/results/plan-s1.json",
+      JSON.stringify({ tasks: SHARED_PLAN }),
+      project,
+    );
+    write("src/api/new.ts", "x\n", project);
+    write("src/web/new.ts", "x\n", project);
+
+    expect(checkScopeViolation(project, "backend", session)).toMatchObject({
+      status: "pass",
+      message: "All 2 files in scope",
+    });
+    expect(taskChanges(project, "backend", session)?.files).toEqual([
+      { path: "apps/shop/src/api/new.ts", status: "added" },
+    ]);
+
+    // The same folder at the root of the repository is not the project's.
+    write("src/api/add.ts", "changed\n");
+    expect(checkScopeViolation(project, "backend", session)).toMatchObject({
+      status: "fail",
+      message: "1 out-of-scope: src/api/add.ts",
     });
   });
 });

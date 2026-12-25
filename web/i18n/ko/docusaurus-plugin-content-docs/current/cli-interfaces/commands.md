@@ -671,7 +671,7 @@ oma agent review [--vendor <vendor>] [-p <prompt>] [-w <path>] [--no-uncommitted
 | `--no-uncommitted` | 커밋되지 않은 변경 사항 리뷰를 건너뜁니다. 설정 시 세션 내 커밋된 변경 사항만 리뷰합니다. |
 
 **수행 내용:**
-- 환경 또는 최근 git 활동에서 현재 세션 ID를 자동 감지합니다.
+- 새 세션에서 실행합니다. `--session-id`를 지정하면 그 세션에서 실행합니다.
 - `codex`의 경우: 네이티브 `codex review` 서브커맨드를 사용합니다.
 - `claude`, `qwen`의 경우: 프롬프트 기반 리뷰 요청을 구성하고 리뷰 프롬프트와 함께 CLI를 호출합니다.
 - 기본적으로 작업 디렉토리의 커밋되지 않은 변경 사항을 리뷰합니다.
@@ -1364,7 +1364,7 @@ oma vault store openai --value sk-test-...
 
 # Use in a shell pipeline
 export ANTHROPIC_API_KEY=$(oma vault get anthropic)
-oma agent spawn backend "Refactor /api/auth" session-20260517-150000
+oma agent spawn backend "Refactor /api/auth" 20260517-150000
 
 # List entries (names only)
 oma vault list

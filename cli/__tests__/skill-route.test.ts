@@ -10,7 +10,7 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { validateEventPayload } from "../../.agents/hooks/core/event-contract.ts";
 import {
   closeRoutingSession,
@@ -60,6 +60,7 @@ function event(kind: string, ts: string, vendorSid?: string): OmaEvent {
 }
 
 beforeEach(() => {
+  vi.stubEnv("OMA_EXECUTION_STATE", undefined);
   projectDir = mkdtempSync(join(tmpdir(), "oma-skill-route-"));
   for (const name of KNOWN) writeSkill(name);
   // `_shared` and directories without SKILL.md are not skills.
@@ -72,6 +73,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.unstubAllEnvs();
   rmSync(projectDir, { recursive: true, force: true });
 });
 
@@ -403,6 +405,19 @@ describe("isMainSessionForRouting", () => {
     expect(isMainSessionForRouting(events, "vendor-1", now)).toBe(true);
   });
 
+  it("leaves an active session to the vendor session that created it", () => {
+    const by = (owner?: string) => [
+      event("session.created", old, owner),
+      event("decision.made", fresh),
+    ];
+    expect(isMainSessionForRouting(by("vendor-1"), "vendor-2", now)).toBe(
+      false,
+    );
+    expect(isMainSessionForRouting(by("vendor-1"), undefined, now)).toBe(true);
+    expect(isMainSessionForRouting(by("unknown"), "vendor-2", now)).toBe(true);
+    expect(isMainSessionForRouting(by(), "vendor-2", now)).toBe(true);
+  });
+
   it("accepts recent non-boundary activity and rejects ended sessions", () => {
     expect(
       isMainSessionForRouting(
@@ -514,6 +529,31 @@ describe("recordSkillRoutes", () => {
     ]);
     expect(routedEvents(main)).toHaveLength(1);
     expect(readIndex(projectDir).active[ROUTING_CATEGORY]).toBeUndefined();
+  });
+
+  it("gives a second chat a session of its own, but not an agent of OMA", async () => {
+    const main = createSessionId();
+    await emitEvent(projectDir, main, {
+      kind: "session.created",
+      vendor: "claude",
+      vendorSid: "vendor-1",
+      payload: { workflow: "work", category: "main" },
+    });
+    setActiveSession(projectDir, "main", main);
+    const load = {
+      skill: "oma-design",
+      source: "model-description" as const,
+      stage: "loaded" as const,
+    };
+
+    await recordSkillRoutes({ ...ctx(), vendorSid: "vendor-2" }, [load]);
+    expect(routedEvents(main)).toEqual([]);
+    const own = readIndex(projectDir).active[ROUTING_CATEGORY];
+    expect(routedEvents(String(own))).toHaveLength(1);
+
+    vi.stubEnv("OMA_EXECUTION_STATE", "/project/ledger.jsonl");
+    await recordSkillRoutes({ ...ctx(), vendorSid: "vendor-3" }, [load]);
+    expect(routedEvents(main)).toHaveLength(1);
   });
 });
 

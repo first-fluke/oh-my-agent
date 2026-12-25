@@ -144,6 +144,24 @@ function newFiles(workspace: string, planPath: string | null): string[] {
   });
 }
 
+/**
+ * Tells whether a file is in the scope of one of these tasks. Git names files
+ * from the root of the repository, a plan from the project, which can be below.
+ */
+function scopeMatcher(
+  workspace: string,
+  selection: VerifySelection,
+): (tasks: PlanTask[], file: string) => boolean {
+  const project =
+    selection.artifactRoot ??
+    resolveArtifactRoot(workspace, selection.sessionId);
+  const prefix = tryGit(project, ["rev-parse", "--show-prefix"]) ?? "";
+  return (tasks, file) =>
+    tasks.some((task) =>
+      task.scope?.some((scope) => file.startsWith(prefix + scope)),
+    );
+}
+
 /** Changed and new files of the work tree, without the run's own reports. */
 function changedFiles(workspace: string, planPath: string): string[] {
   const tracked =
@@ -238,8 +256,7 @@ export function taskChanges(
       isTaskOf(task, agentType) &&
       (!selection.taskId || task.id === selection.taskId),
   );
-  const inScope = (of: PlanTask[], path: string) =>
-    of.some((task) => task.scope?.some((prefix) => path.startsWith(prefix)));
+  const inScope = scopeMatcher(workspace, selection);
   const others = tasks.filter((task) => !own.includes(task));
   return {
     root,
@@ -265,7 +282,7 @@ export function checkScopeViolation(
   if (!planPath)
     return createCheck("Scope Check", "skip", "No plan file found");
 
-  let plan: { tasks?: { id?: string; agent?: string; scope?: string[] }[] };
+  let plan: { tasks?: PlanTask[] };
   try {
     plan = JSON.parse(readFileSync(planPath, "utf-8"));
   } catch {
@@ -281,8 +298,7 @@ export function checkScopeViolation(
     return createCheck("Scope Check", "skip", "No tasks for this agent");
   }
 
-  const scopePatterns = tasks.flatMap((t) => t.scope ?? []);
-  if (scopePatterns.length === 0) {
+  if (!tasks.some((t) => t.scope?.length)) {
     return createCheck("Scope Check", "skip", "No scope defined in plan");
   }
 
@@ -291,15 +307,8 @@ export function checkScopeViolation(
     return createCheck("Scope Check", "pass", "No files changed");
 
   // Agents share the work tree: a file in another task's scope is that task's.
-  const otherScopes = (plan.tasks ?? [])
-    .filter((task) => !tasks.includes(task))
-    .flatMap((task) => task.scope ?? []);
-  const violations = changed.filter(
-    (file) =>
-      ![...scopePatterns, ...otherScopes].some((pattern) =>
-        file.startsWith(pattern),
-      ),
-  );
+  const inScope = scopeMatcher(workspace, selection);
+  const violations = changed.filter((file) => !inScope(plan.tasks ?? [], file));
 
   if (violations.length > 0) {
     return createCheck(

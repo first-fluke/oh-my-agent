@@ -114,6 +114,30 @@ describe("resolveCodexAutoApproveArgs", () => {
     );
   });
 
+  it("says that Codex cannot write a report below a linked .agents", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const project = join(base, "linked");
+    const shared = join(base, "shared");
+    mkdirSync(project);
+    mkdirSync(join(shared, "skills"), { recursive: true });
+    writeFileSync(join(shared, "oma-config.yaml"), "language: en\n");
+    symlinkSync(shared, join(project, ".agents"), "junction");
+    const start = (mode?: string) =>
+      resolveCodexAutoApproveArgs(undefined, {
+        workspace: project,
+        env: { OMA_CODEX_SANDBOX: mode },
+        home,
+      });
+
+    start("read-only");
+    start("danger-full-access");
+    expect(warn).not.toHaveBeenCalled();
+    start();
+    expect(warn).toHaveBeenCalledExactlyOnceWith(
+      expect.stringContaining(`${join(project, ".agents")} is a link`),
+    );
+  });
+
   it("grants existing writable roots with --add-dir", () => {
     mkdirSync(join(home, ".npm"));
     mkdirSync(join(home, ".bun", "install", "cache"), { recursive: true });

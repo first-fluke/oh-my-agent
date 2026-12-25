@@ -10,6 +10,15 @@ export function toPosixPath(p: string): string {
   return sep === "/" ? p : p.split(sep).join("/");
 }
 
+/** Whether the path itself is a link. False when it does not exist. */
+export function isLink(path: string): boolean {
+  try {
+    return fs.lstatSync(path).isSymbolicLink();
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Remove path if it exists as a symlink or file (not a real directory).
  * Handles re-installation where symlinks from a previous install

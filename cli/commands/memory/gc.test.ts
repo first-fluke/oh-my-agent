@@ -179,6 +179,28 @@ describe("garbageCollectLocalState — Serena", () => {
     ]);
   });
 
+  it("prunes the aged projection, lessons and experiments of a run", () => {
+    const sid = "2026-05-04_24b1HUqEpKUFGmA-";
+    mkSerena(`session-projected-${sid}.md`, 40);
+    mkSerena("lessons-20260504-101500.md", 40);
+    mkSerena("experiment-ledger-20260504-101500.md", 40);
+    mkSerena("lessons-20260608-101500.md", 5); // aged < 30d → keep
+    mkSerena("lessons-learned.md", 999); // no run id: written by a person
+
+    const r = garbageCollectLocalState({
+      baseDir: base,
+      scope: "serena",
+      maxAgeDays: 30,
+      nowMs: NOW,
+    });
+
+    expect(r.prunedSerena.map((p) => basename(p)).sort()).toEqual([
+      "experiment-ledger-20260504-101500.md",
+      "lessons-20260504-101500.md",
+      `session-projected-${sid}.md`,
+    ]);
+  });
+
   it("max-age-days 0 disables aged pruning but still sweeps session-cost", () => {
     mkSerena("session-cost-x.md", 0);
     mkSerena("progress-ancient.md", 999);

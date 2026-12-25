@@ -158,6 +158,19 @@ describe("persistent session execution budget", () => {
     expect(shorter.deadline).toBe(now + 5_000);
   });
 
+  it.each([".agents/state", ".agents"])(
+    "finds its ledger again when %s is a link",
+    (folder) => {
+      const link = path.join(root, folder);
+      const target = path.join(root, "elsewhere");
+      if (fs.existsSync(link)) fs.renameSync(link, target);
+      else fs.mkdirSync(target);
+      fs.symlinkSync(target, link, "junction");
+
+      const first = create({ timeoutSeconds: 20 });
+      expect(create().deadline).toBe(first.deadline);
+    },
+  );
   it("keeps the same inherited ledger through a workspace path alias", () => {
     const first = create({ timeoutSeconds: 30 });
     const alias = path.join(root, "workspace-alias");
