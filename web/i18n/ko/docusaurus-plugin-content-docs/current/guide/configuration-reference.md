@@ -61,7 +61,7 @@ oma doctor --profile
 | `vendors` | 선택한 벤더 ID의 `string[]` | 생략 시: `oma link`는 연동 가능한 모든 벤더, `oma update`는 프로젝트 디렉토리가 있는 벤더를 사용 | `oma install`과 `oma update`가 어떤 벤더의 연동 파일을 생성할지 선택합니다. 벤더별 실행 방식은 관리되는 오케스트레이션 설정에 있습니다. [벤더 선택 및 디스패치 메타데이터](#vendor-selection-and-dispatch-metadata)를 참고하세요. |
 | `default_cli` | 벤더 ID | 지정 없음 | `agents.default.cli`의 예전 표기입니다. 여전히 읽히며 `oma update`가 옮깁니다. |
 | `session.quota_cap` | `tokens`, `spawn_count`, `per_vendor: map<string, integer>` | 생략한 항목은 제한 없음 | 다음 `oma agent spawn` 전에 확인하는 기록된 토큰 사용량과 스폰 상한입니다. 네이티브 서브에이전트와 Orca 워커는 세지 않습니다. [세션 사용량 상한](#session-quota-caps)을 참고하세요. |
-| `diagnostic_feedback` | `enabled`, `host_diagnostics`, `timeout_ms` | 지원하는 터미널 호스트에서는 자동, `false`, `1400` | 네이티브 파일 편집 전후의 `oma-code` 진단을 비교합니다. [진단 피드백](#diagnostic-feedback)을 참고하세요. |
+| `diagnostic_feedback` | `enabled`, `host_diagnostics`, `timeout_ms` | 지원하는 터미널 호스트에서는 자동, `false`, `3000` | 네이티브 파일 편집 전후의 `oma-code` 진단을 비교합니다. [진단 피드백](#diagnostic-feedback)을 참고하세요. |
 | `docs` | `auto_verify`, `check_urls`, `exclude`, `i18n` | `false`, `true`, `[]`, `web/`의 Docusaurus 폴더 | `oma docs verify`의 동작과 검사 제외 항목입니다. `i18n`은 `oma docs i18n`과 `oma docs lint`가 읽을 원문과 번역의 위치를 정합니다. 예: `{ locales: [ko], paths: { docs/en: "docs/{lang}", README.md: "README.{lang}.md" } }`. |
 | `mcp.devtools_browsers` | `aside`, `chrome`, `ego`, `firefox` 또는 `[]` | 지정하지 않으면 기존 설정 유지 | 연동 설정을 갱신할 때 사용할 브라우저 DevTools MCP를 선택합니다. 명시적인 빈 목록은 선택된 브라우저 항목을 제거합니다. |
 | `video` | 필요한 값만 지정하는 스킬 설정 맵 | 스킬 기본값; [영상 생성](/docs/guide/video-generation) 참고 | 영상 생성 경로, 프로바이더 순서, 출력, 비용, 제한, HyperFrames 갱신 설정입니다. |
@@ -208,7 +208,7 @@ session:
 diagnostic_feedback:
   enabled: true
   host_diagnostics: false
-  timeout_ms: 1400
+  timeout_ms: 3000
 ```
 
 이 피드백을 끄려면 `enabled: false`로 설정합니다. 호스트가 이미 편집 진단을 제공하면 `host_diagnostics: true`로 설정합니다. Cursor와 Antigravity는 자동으로 건너뜁니다. 프로젝트 로컬 오버라이드는 일반적인 설정 계층을 따릅니다. 환경 변수 오버라이드는 `OMA_DIAGNOSTIC_FEEDBACK`, `OMA_HOST_DIAGNOSTICS`, `OMA_DIAGNOSTIC_FEEDBACK_TIMEOUT_MS`입니다.

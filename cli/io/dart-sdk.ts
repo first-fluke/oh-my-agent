@@ -17,7 +17,7 @@ function capture(command: string, args: string[], cwd: string): string {
  * Resolve the installed SDK without running Flutter or downloading tools.
  *
  * Flutter's own `bin/dart` is a script. Windows cannot start it, and the SDK
- * binary there is `dart.exe`. `mise_dart` in oma_dart.py must agree with this.
+ * binary there is `dart.exe`.
  */
 export function resolveDartExecutable(
   root: string,

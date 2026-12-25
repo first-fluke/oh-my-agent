@@ -2106,6 +2106,7 @@ Für Probleme mit Installation, Vendors, Hooks und Zeitplänen siehe den Leitfad
 | `recap --tool gemini`, `memory import --source gemini` | Kein Ersatz: Das Lesen der Gemini-CLI-Verläufe wurde entfernt; Antigravity hat ein eigenes (`--tool antigravity`) |
 | `bridge <url>`, `OMA_BRIDGE_URL` | Die URL direkt im MCP-Client eintragen |
 | `serena check`, `serena setup` | `code check`, `code install` |
+| `oma-dart-check` | `oma code check` |
 | `search api <url>`, `search api:search`, `search rss <url>`, `search rss:google` | `search api fetch <url>`, `search api search`, `search rss fetch <url>`, `search rss google` |
 | `slide new`, `slide viewer`, `image list-vendors`, `video list-providers` | `slide create`, `slide preview`, `image vendor list`, `video provider list` |
 | `-r`, `--root` | `--project-root` |

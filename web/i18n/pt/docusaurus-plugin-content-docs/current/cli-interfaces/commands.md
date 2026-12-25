@@ -2085,6 +2085,7 @@ As grafias antigas são rejeitadas com `Unknown command`, `Unexpected argument` 
 | `recap --tool gemini`, `memory import --source gemini` | Sem substituto: a leitura do histórico do Gemini CLI foi removida; o Antigravity tem a sua (`--tool antigravity`) |
 | `bridge <url>`, `OMA_BRIDGE_URL` | Informe a URL diretamente no cliente MCP |
 | `serena check`, `serena setup` | `code check`, `code install` |
+| `oma-dart-check` | `oma code check` |
 | `search api <url>`, `search api:search`, `search rss <url>`, `search rss:google` | `search api fetch <url>`, `search api search`, `search rss fetch <url>`, `search rss google` |
 | `slide new`, `slide viewer`, `image list-vendors`, `video list-providers` | `slide create`, `slide preview`, `image vendor list`, `video provider list` |
 | `-r`, `--root` | `--project-root` |

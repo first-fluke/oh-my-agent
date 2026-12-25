@@ -56,7 +56,7 @@ oma doctor --profile
 | `vendors` | 所选供应商 ID 的 `string[]` | 缺省时：`oma link` 使用所有可链接供应商，`oma update` 使用项目目录已存在的供应商 | 选择 `oma install` 和 `oma update` 投影哪些供应商集成。调度能力映射位于托管编排配置中，请参阅[供应商选择和调度元数据](#vendor-selection-and-dispatch-metadata)。 |
 | `default_cli` | 供应商 ID | unset | `agents.default.cli` 的旧写法；仍会被读取，`oma update` 会把它移走。 |
 | `session.quota_cap` | `tokens`、`spawn_count`、`per_vendor: map<string, integer>` | 每个省略的维度都不设上限 | 在下一次 `oma agent spawn` 前检查已记录的 token 用量和生成次数限制；原生子智能体和 Orca worker 不计入。请参阅[会话配额上限](#session-quota-caps)。 |
-| `diagnostic_feedback` | `enabled`、`host_diagnostics`、`timeout_ms` | 支持的终端宿主自动启用，`false`，`1400` | 比较原生文件编辑前后的 `oma-code` 诊断；请参阅[诊断反馈](#diagnostic-feedback)。 |
+| `diagnostic_feedback` | `enabled`、`host_diagnostics`、`timeout_ms` | 支持的终端宿主自动启用，`false`，`3000` | 比较原生文件编辑前后的 `oma-code` 诊断；请参阅[诊断反馈](#diagnostic-feedback)。 |
 | `docs` | `auto_verify`、`check_urls`、`exclude`、`i18n` | `false`、`true`、`[]`、`web/` 下的 Docusaurus 文件夹 | `oma docs verify` 的行为和扫描排除项。`i18n` 告诉 `oma docs i18n` 和 `oma docs lint` 原文和译文在哪里，例如 `{ locales: [ko], paths: { docs/en: "docs/{lang}", README.md: "README.{lang}.md" } }`。 |
 | `mcp.devtools_browsers` | `aside`、`chrome`、`ego`、`firefox` 或 `[]` | unset = 保留现有设置 | 协调时选择浏览器 DevTools MCP。明确的空列表会移除所选浏览器条目。 |
 | `video` | 技能拥有的 sparse 映射 | 技能默认值；请参阅[视频生成](/docs/guide/video-generation) | 视频路由、供应商顺序、输出、成本、限制和 HyperFrames 刷新设置。 |
@@ -199,7 +199,7 @@ session:
 diagnostic_feedback:
   enabled: true
   host_diagnostics: false
-  timeout_ms: 1400
+  timeout_ms: 3000
 ```
 
 设置 `enabled: false` 会关闭此反馈。宿主已经提供编辑诊断时，设置 `host_diagnostics: true`；Cursor 和 Antigravity 会自动跳过。项目本地覆盖遵循常规配置层。环境变量覆盖为 `OMA_DIAGNOSTIC_FEEDBACK`、`OMA_HOST_DIAGNOSTICS` 和 `OMA_DIAGNOSTIC_FEEDBACK_TIMEOUT_MS`。

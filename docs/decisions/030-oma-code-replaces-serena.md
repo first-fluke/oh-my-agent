@@ -15,7 +15,10 @@
 | Serena's rename, safe delete, symbol edits, file edits and shell | Agents use their host's tools. Of 2,670 counted calls, none renamed, deleted safely or searched for implementations; about 110 edited a file or ran a shell command. |
 | Python in the server, with results kept between calls | Agents that collect a long result and read it in parts. `oma-code` keeps nothing between questions, and an answer for an agent has at most 32,000 bytes. A longer list of uses gives the places without their lines, so it stays complete. Any other list says how much is missing and how to ask for less. |
 | `ignored_paths` in `.serena/project.yml` as exceptions of the search guard | Projects that listed tracked folders there to search them natively. |
-| `oma serena reap`, `reaper`, `daemon gc` and `setup`, `serena.mode: stdio`, the settings `serena:` and `serena_reaper:` | Nobody needs them once no server stays. |
+| In the Dart check: findings of analyzer plugins, and those for `AndroidManifest.xml` and `lib/fix_data*` | Projects that have such plugins or files. `dart analyze` still reports them, and `dart run custom_lint` those of `custom_lint`. |
+| Feedback after an edit of a file that uses Flutter, on a computer where Dart's analyzer has not read Flutter yet | The first answers take 10 to 25 s there, longer than the hook waits. It says nothing until the Dart check, which waits longer, has filled the analyzer's cache. On Windows that takes several runs. Serena's server stayed, so it could answer after a later edit. |
+| `oma serena setup`, which also wrote the command `oma-dart-check` | Projects whose Git hooks call `oma-dart-check`, on a computer that never had it. There the hook has to call `oma code check`. |
+| `oma serena reap`, `reaper` and `daemon gc`, `serena.mode: stdio`, the settings `serena:` and `serena_reaper:` | Nobody needs them once no server stays. |
 | The keys `serena`, `serenaDaemons`, `serenaDaemonCleanup`, `serenaAdapter` and `serenaReap` in `oma doctor --json` | Scripts that read them. |
 
 The test-smell audit is not lost: it is a script that asks `oma-code`.
@@ -61,7 +64,7 @@ The test-smell audit is not lost: it is a script that asks `oma-code`.
 | Place | Then |
 |---|---|
 | Search guard, primer and "unavailable" marker (`.agents/hooks/core/code-intelligence-*.ts`, 12 host variants), `settings-merge.ts` | Replaced: texts for `oma-code`. There is no server that can be down; the marker says that the program is not installed. |
-| Edit diagnostics (`cli/commands/hook/diagnostic-feedback.ts`, `cli/io/serena-diagnostics.ts`) | Replaced by one `diagnostics` question after the edit, with the old text as `baseline` |
+| Edit diagnostics (`cli/commands/hook/diagnostic-feedback.ts`, `cli/io/serena-diagnostics.ts`) | Replaced by one `diagnostics` question after the edit, with the old text as `baseline` (decision 12) |
 | Storing Serena's handshake after a CLI update (`cli/commands/hook/cli-version.ts`) | Removed |
 
 ### Install, update, uninstall and doctor
@@ -88,7 +91,7 @@ The test-smell audit is not lost: it is a script that asks `oma-code`.
 
 | Place | Then |
 |---|---|
-| `oma serena check`, `oma-dart-check`, `cli/assets/serena/dart_check.py` | Replaced by `files` for the Dart files of the package and `diagnostics` for these. Options, output and exit codes stay, because Git hooks of projects call both names. |
+| `oma serena check`, `oma-dart-check`, `cli/assets/serena/dart_check.py` | Replaced by `files` for the Dart files of the package and `diagnostics` for these. Options, output and exit codes stay, because Git hooks of projects call both names. Plugins of the analyzer are only a note (decision 11). |
 
 ### Skills, workflows and shared text
 
@@ -149,7 +152,9 @@ Decided on 2026-12-24.
 | 6 | Remove the uv tool `serena-agent`? Nothing records whether OMA or the user installed it. | It stays. The update takes OMA's patch out and prints the command that removes the tool. |
 | 7 | Take back what OMA wrote into Serena's own configuration? OMA made Serena trust every project, which also lets each of them run its `activation_command`. | The trust is taken back together with OMA's patch, where it is exactly what OMA writes (`["**"]`). The answer size stays. |
 | 8 | The Dart check in Git hooks | A new name, `oma code check`. `oma serena check` and `oma-dart-check` stay as names for the same thing, with the same exit codes and output. |
-| 9 | Where does the test-smell audit run? | As a plain `python3` script, like `oma-refactor/resources/hotspots.py`, with a small class that asks `oma-code` instead of Serena. It asks about all places in one question, because every question starts a compiler. Until the removal the same file also runs inside Serena, and its tests run with both. |
+| 9 | Where does the test-smell audit run? | As a plain `python3` script, like `oma-refactor/resources/hotspots.py`, with a small class that asks `oma-code` instead of Serena. It asks about all places in one question, because every question starts a compiler. Until the removal the same file also runs inside Serena, and its tests run with both. Compared with Serena on the 2,462 test files of seven repositories, with the stricter default limits that the audit had then, it reports 4,279 of Serena's 4,283 findings, and 12 more that Serena's servers missed. The other 4 are about tests with a call that nobody can place. Such tests are now under `unresolved` when the call matters, 99 in all. Serena passed over the other 95 without a word. The option `max_lsp_calls` (400) is now `max_questions` (5,000), because an audit of all tests of a large repository asks about 1,800 to 3,100 places. |
 | 10 | Does the search guard stay on for `oma-code`? 78 % of the calls it sends to the provider are plain text searches, which the host can do as well. | It stays on at the switch, so that only one thing changes. It is measured afterwards. |
+| 11 | Is the Dart check incomplete when a package names plugins of Dart's analyzer? `oma-code` runs none, because they come from the network, and calls its answer about such a package incomplete. | No. The check names the plugins once on stderr and returns 0 or 1 as always. With 2 it would stop every commit of such a project. |
+| 12 | How long does the hook wait for the feedback after an edit? The limit of 1.4 s is from the time of Serena's running server. | Up to 3 s, because every question starts a compiler. Once Dart's analyzer had filled its cache, 12 of 80 answers about one file of Dart took longer than 1.4 s, and the longest took 2.3 s. `diagnostic_feedback.timeout_ms` sets another limit. |
 
 Every language beyond TypeScript/JavaScript, Python and Dart has `search` and `files`. A question about a symbol in such a file is refused with a message that points to `search`, and the skills for Terraform, Rust, Kotlin and Swift do not name symbol questions as if they worked.

@@ -83,9 +83,9 @@ DEFAULT_OPTIONS = {
         r"(?:^|/)conftest\.py$",
         r"(?:^|/)test[-_]?(?:utils?|helpers?|support)(?:/|\.)",
     ],
-    # Language-server requests one audit may make. Candidates left over are listed
-    # under "unresolved", never dropped.
-    "max_lsp_calls": 400,
+    # Questions to `oma-code` one audit may ask. It gets through about 100 to 150 a second,
+    # its own work included. Candidates left over are listed under "unresolved", never dropped.
+    "max_questions": 5000,
 }
 
 JS_TEST_FILE = re.compile(r"(?:\.(?:test|spec)\.[cm]?[jt]sx?|(?:^|/)__tests__/[^/]+\.[cm]?[jt]sx?)$")
@@ -163,14 +163,14 @@ _CODE_KINDS = {"mixin": "Class", "extensionType": "Class", "type": "Class", "ext
 class OmaCode:
     """The code of a project through the program `oma-code`.
 
-    Every question starts the program and a compiler, so nothing is asked one by one. What is
+    Every request starts the program and a compiler, so nothing is asked one by one. What is
     not known yet counts as "no declaration" and is noted, `ask_missed` asks for all of it in
     one go, and the audit runs again. The last run misses nothing: its result is the same as if
     every answer had come at once.
     """
 
-    MOST_PLACES = 1000  # in one question
-    SECONDS = 300  # for one question
+    MOST_PLACES = 1000  # in one request
+    SECONDS = 300  # for one request
 
     def __init__(self, project, program):
         self.project = project
@@ -233,8 +233,8 @@ class OmaCode:
             return error
         if reply["status"] == "complete":
             return reply["result"], []
-        # Where no name stands nothing is declared, and that is an answer.
-        return reply["partial"], [_Open(place) for place in reply["open"] if place["why"] != "noName"]
+        # Where no name stands, or only one in a text or a comment, nothing is declared: an answer.
+        return reply["partial"], [_Open(place) for place in reply["open"] if place["why"] not in ("noName", "text")]
 
     def ask_missed(self):
         """Ask for everything the last run of the audit missed; False when it missed nothing."""
@@ -255,8 +255,12 @@ class OmaCode:
             return
         reasons = {left_open.place: left_open for left_open in answer[1]}
         for place, found in zip(places, answer[0]):
-            # Without a line the whole file is open.
-            self._places[place] = found or reasons.get(place) or reasons.get((place[0], None, None)) or []
+            reason = reasons.get(place) or reasons.get((place[0], None, None))  # without a line it is about the whole file
+            # What is not installed is declared nowhere; the answer has the line that imports it.
+            if reason and (not found or reason.why == "missing"):
+                self._places[place] = reason
+                continue
+            self._places[place] = found
             for path in sorted(set(item["path"] for item in found)):
                 if path not in self._outlines and not os.path.isabs(path) and not SKIPPED_DIR.search(path):
                     self._outlines[path] = self._ask_items({"operation": "symbols", "path": path})
@@ -284,15 +288,19 @@ class OmaCode:
         path, line, column = item["path"], item["line"], item["column"]
         outline, left_open = self._known(self._outlines.get(path, ([], [])))
         found = {"path": path, "line": line - 1, "column": column - 1}
-        for symbol in outline:
-            if (symbol["line"], symbol["column"]) == (line, column):
-                kind = symbol["kind"]
-                return dict(found, name_path=symbol["name"], kind=_CODE_KINDS.get(kind, kind[:1].upper() + kind[1:]))
+        here = next((symbol for symbol in outline if (symbol["line"], symbol["column"]) == (line, column)), None)
+        if (line, column) == (1, 1) and (here is None or here["name"] != name):
+            return dict(found, name_path=name, kind="Module")  # a module is declared where its file begins
+        if here is not None:
+            kind = here["kind"]
+            return dict(found, name_path=here["name"], kind=_CODE_KINDS.get(kind, kind[:1].upper() + kind[1:]))
         if left_open:
             raise left_open[0]
-        # What a function declares inside is in no outline.
+        # What stands inside of a function or an object is in no outline. Its name is the one that
+        # stands there: for a decorated function the answer also has what the decorator returns.
+        declared = re.match(r"#?[\w$]+", self._lines(path)[line - 1][column - 1 :])
         around = [symbol["name"] for symbol in outline if symbol["startLine"] <= line <= symbol["endLine"]]
-        return dict(found, name_path="/".join(around[-1:] + [name]), kind="Variable")
+        return dict(found, name_path="/".join(around[-1:] + [declared.group() if declared else name]), kind="Variable", inside=True)
 
     def declaration(self, path, line, col, name):
         found = self._declared(path, line, col, name) or []
@@ -348,7 +356,7 @@ class _Lsp:
     def _request(self, key, run):
         if key not in self._cache:
             if self.calls >= self.limit:
-                raise _Unresolved("language-server budget (max_lsp_calls=%d) is used up" % self.limit)
+                raise _Unresolved("budget of questions (max_questions=%d) is used up" % self.limit)
             self.calls += 1
             try:
                 self._cache[key] = run()
@@ -388,7 +396,7 @@ class _Context:
     def __init__(self, code, options):
         self.code = code
         self.options = options
-        self.lsp = _Lsp(code, options["max_lsp_calls"])
+        self.lsp = _Lsp(code, options["max_questions"])
         self.support = [re.compile(pattern) for pattern in options["test_support_patterns"]]
         self.findings = []
         self.unresolved = []
@@ -425,7 +433,9 @@ class _Context:
 
     def production(self, declaration):
         if declaration and self.role(declaration["path"]) == "production":
-            return "%s::%s" % (declaration["path"], declaration["name_path"])
+            # Two objects in one symbol can both have a member of this name: the place says which.
+            place = ":%d:%d" % (declaration["line"] + 1, declaration["column"] + 1) if declaration.get("inside") else ""
+            return "%s::%s%s" % (declaration["path"], declaration["name_path"], place)
         return None
 
     def add(self, smell, framework, path, test, message, evidence):
@@ -531,18 +541,72 @@ def _snapshot_check(ctx, framework, path, test, kind, lines, depth, extra):
     ctx.add("complex-snapshot", framework, path, test, "%s snapshot has %s" % (kind, " and ".join(over)), evidence)
 
 
-def _open_ones(callables):
-    return [name for name in callables if isinstance(name, _Open)]
+class _Unknown:
+    """A callable that `oma-code` leaves open: maybe production code, maybe not."""
+
+    def __init__(self, key, reason):
+        self.name = re.split(r"[.#]", key)[-1]
+        self.reason = str(reason)
+
+    def __str__(self):
+        return self.name
 
 
-def _without(resolve, left_open):
+def _unknown(callables):
+    return [one for one in callables if isinstance(one, _Unknown)]
+
+
+def _without(resolve, unknown):
     """The same answers, as if this callable were not production code."""
 
     def answer(*call):
         found = resolve(*call)
-        return None if found is left_open else found
+        return None if found is unknown else found
 
     return answer
+
+
+def _resolver(production):
+    """What each callable of a file is, asked at the first of its calls that is decided.
+
+    `production(*call)` is the production callable behind one call or None, or raises _Open.
+    """
+    known, unknown = {}, {}
+
+    def resolve(key, *call):
+        if key not in known:
+            try:
+                found = production(*call)
+            except _Open as error:
+                return unknown.setdefault(key, _Unknown(key, error))
+            if key in unknown and not found:
+                return None  # maybe not asked yet: so one run asks for all calls that are left
+            known[key] = found
+        return known[key]
+
+    return resolve
+
+
+def _numbers(facts_of, test, resolve, kind):
+    """The fewest and the most distinct production callables that the test can have.
+
+    An unknown callable is production code, or it is not and what stands behind it counts
+    instead. Every combination is tried, unless there are too many of them.
+    """
+    numbers, ways = [], [(resolve, ())]
+    while ways:
+        answers, taken = ways.pop()
+        counted = facts_of(test, answers)[kind]
+        unknown = _unknown(counted)
+        known = [name for name in counted if name not in unknown]
+        undecided = [one for one in unknown if one not in taken]
+        if undecided and len(ways) + len(numbers) < 32:
+            ways += [(answers, taken + (undecided[0],)), (_without(answers, undecided[0]), taken)]
+            continue
+        # Two of the same name may be the same one.
+        names = set(one.name for one in unknown if one in taken) - set(re.search(r"([^:/]*)(?::\d+)*$", name)[1] for name in known)
+        numbers += [len(known) + len(names), float("inf") if undecided else len(counted)]
+    return min(numbers), max(numbers)
 
 
 def _call_checks(ctx, framework, path, tests, resolve, facts_of):
@@ -550,25 +614,11 @@ def _call_checks(ctx, framework, path, tests, resolve, facts_of):
 
     `facts_of(test, resolve)` returns {"checked": {callable: [lines]}, "all": {...},
     "fingerprint": hashable, "scope": hashable} and may raise _Unresolved. A callable
-    that `oma-code` leaves open is there as its _Open.
+    that `oma-code` leaves open is there as an _Unknown.
     """
     options = ctx.options
     kind = "all" if options["eager_count_unasserted_calls"] else "checked"
     limit = options["eager_max_checked_calls"]
-
-    def may_be_eager(test):
-        """An open callable counts, or what stands behind it counts instead. Of several
-        nobody tries every combination."""
-        answers = resolve
-        while True:
-            counted = facts_of(test, answers)[kind]
-            left_open = _open_ones(counted)
-            if len(counted) > limit or len(left_open) > 1:
-                return True
-            if not left_open:
-                return False
-            answers = _without(answers, left_open[0])
-
     groups = {}
     for test in tests:
         try:
@@ -577,38 +627,43 @@ def _call_checks(ctx, framework, path, tests, resolve, facts_of):
             ctx.unresolve("eager-test", path, test["symbol"], str(error))
             ctx.unresolve("lazy-test", path, test["symbol"], str(error))
             continue
-        left_open = _open_ones(facts[kind])
-        counted = dict((name, lines) for name, lines in facts[kind].items() if name not in left_open)
-        if len(counted) > limit:
+        fewest, most = _numbers(facts_of, test, resolve, kind)
+        reasons = [one.reason for one in _unknown(facts[kind])]
+        if fewest > limit:
+            evidence = {
+                "callables": [{"callable": str(one), "lines": sorted(set(lines))} for one, lines in sorted(facts[kind].items(), key=lambda item: str(item[0]))],
+                "limit": limit,
+                "counted": "all production calls" if options["eager_count_unasserted_calls"] else "asserted production calls",
+            }
+            if reasons:
+                evidence["open"] = reasons
             ctx.add(
                 "eager-test",
                 framework,
                 path,
                 test,
-                "test %s %d distinct production callables (limit %d)"
+                "test %s %s%d distinct production callables (limit %d)"
                 % (
                     "calls" if options["eager_count_unasserted_calls"] else "checks",
-                    len(counted),
+                    "" if fewest == most else "at least ",
+                    fewest,
                     limit,
                 ),
-                {
-                    "callables": [{"callable": name, "lines": sorted(set(lines))} for name, lines in sorted(counted.items())],
-                    "limit": limit,
-                    "counted": "all production calls" if options["eager_count_unasserted_calls"] else "asserted production calls",
-                },
+                evidence,
             )
-        elif left_open and may_be_eager(test):
-            ctx.unresolve("eager-test", path, test["symbol"], str(left_open[0]))
+        elif most > limit:
+            ctx.unresolve("eager-test", path, test["symbol"], reasons[0])
         checked = tuple(facts["checked"])
-        if checked and len(checked) - len(_open_ones(checked)) <= 1:
+        fewest, most = _numbers(facts_of, test, resolve, "checked")
+        if fewest <= 1 <= most:
             groups.setdefault((facts["scope"], checked, facts["fingerprint"]), []).append(test)
     for (_scope, checked, _fingerprint), members in groups.items():
         if len(members) < options["lazy_min_tests"]:
             continue
-        left_open = _open_ones(checked)
-        if left_open:
+        unknown = _unknown(checked)
+        if unknown:
             for member in members:
-                ctx.unresolve("lazy-test", path, member["symbol"], str(left_open[0]))
+                ctx.unresolve("lazy-test", path, member["symbol"], unknown[0].reason)
             continue
         callable_name = checked[0]
         ctx.add(
@@ -1580,21 +1635,14 @@ class _Js(object):
 
 
 def _js_resolver(ctx, js):
-    cache, left_open = {}, {}
+    def production(site):
+        tok = js.toks[site["i"]]
+        declaration = ctx.lsp.declaration(js.path, tok.line, tok.col, tok.text)
+        if declaration and declaration["kind"] in js.NON_CALLABLE_KINDS:
+            return None
+        return ctx.production(declaration)
 
-    def resolve(key, site):
-        if key not in cache:
-            tok = js.toks[site["i"]]
-            try:
-                declaration = ctx.lsp.declaration(js.path, tok.line, tok.col, tok.text)
-            except _Open as error:
-                return left_open.setdefault(key, error)  # another call of it may be decided
-            if declaration and declaration["kind"] in js.NON_CALLABLE_KINDS:
-                declaration = None
-            cache[key] = ctx.production(declaration)
-        return cache[key]
-
-    return resolve
+    return _resolver(production)
 
 
 def _js_helper_refs(js, body):
@@ -1957,6 +2005,8 @@ _PY_MUTATORS = frozenset("append extend insert remove pop clear update add disca
 _PY_SETUP = frozenset(("setUp", "setup_method", "asyncSetUp", "setUpClass", "setup_class"))
 _PY_RESET = frozenset(("setUp", "setup_method", "asyncSetUp", "tearDown", "teardown_method", "asyncTearDown", "setup_function", "teardown_function"))
 _PY_ASSERT_NAME = re.compile(r"^_*(?:assert|expect|verify|check)")
+# What a mock of `unittest.mock` is asked for, like assert_called_once_with and assert_any_await.
+_PY_MOCK_ASSERT = re.compile(r"^assert_(?:(?:any|has|not)_)?(?:call|await)(?:s|ed(?:_once)?(?:_with)?)?$")
 _PY_RAISES = frozenset(("raises", "warns", "deprecated_call", "assertRaises", "assertRaisesRegex", "assertWarns", "assertWarnsRegex"))
 _PY_FUNCTIONS = (ast.FunctionDef, ast.AsyncFunctionDef)
 
@@ -2256,9 +2306,9 @@ def _py_position(call):
 
 
 def _py_resolver(ctx, py):
-    cache, left_open = {}, {}
-
     def production(call, fallback):
+        if isinstance(call.func, ast.Attribute) and _PY_MOCK_ASSERT.match(call.func.attr):
+            return None
         reason = None
         try:
             declaration = ctx.lsp.declaration(py.path, *_py_position(call))
@@ -2278,15 +2328,7 @@ def _py_resolver(ctx, py):
             raise reason
         return ctx.production(declaration)
 
-    def resolve(key, call, fallback):
-        if key not in cache:
-            try:
-                cache[key] = production(call, fallback)
-            except _Open as error:
-                return left_open.setdefault(key, error)  # another call of it may be decided
-        return cache[key]
-
-    return resolve
+    return _resolver(production)
 
 
 def _py_region_nodes(function):
@@ -4272,11 +4314,16 @@ there for its side effect with @pytest.mark.usefixtures.""",
         ("eager_max_checked_calls", "eager_count_unasserted_calls"),
         """One test checks more than `eager_max_checked_calls` distinct production callables with
 assertions. `eager_count_unasserted_calls` counts every production call, asserted or not.
-Evidence: the callables with declaration and lines.
+Evidence: the callables with declaration and lines. What stands inside of a function or an
+object also has the line and column of its declaration: `src/cart.ts::makeCart/total:7:12`.
+A callable that `oma-code` leaves open may be production code or not. The test is reported when
+it checks too many callables either way: the message can then say `at least`, and `open` says why
+the callable is not known. When only one of the two is too many, it is under `unresolved`.
 Counted: a call in an assertion (`expect(...)`, `assert`, a `pytest.raises` body, an
 `assert*`/`expect*` helper) or one that produces a variable an assertion reads; a call used
 only as another production call's argument or receiver is input. Helpers declared in the test
-file are followed.
+file are followed. The assertions of a `unittest.mock` mock, like `assert_called_once_with`, are
+never production code.
 Not seen: `foo<T>(x)` calls, calls in template-literal substitutions; pytest methods on a
 fixture value resolve only when the fixture is in the same file and returns a constructor call.
 Dart: a call needs parentheses, so getter and field reads, operators, calls in string
@@ -4416,20 +4463,22 @@ Evidence: each assertion with `kind`, `actual` and line.
 Fix: assert on a value that the code under test produced.""",
     ),
     "limits": (
-        ("test_support_patterns", "max_lsp_calls"),
+        ("test_support_patterns", "max_questions"),
         """What the audit does not read, and where it gets its answers.
 JS/TS and Dart are read with a lexer and bracket matching, not a full parser; a file it cannot
 balance is listed under `unchecked`, not guessed at. There are no Testing Library rules.
 "Production callable" means the code provider places the declaration in a file of the project
-that is neither a test file nor under `test_support_patterns`. Questions about symbols stop at
-`max_lsp_calls`; what is left goes to `unresolved`.
+that is neither a test file nor under `test_support_patterns`.
+`max_questions` is how many questions one audit asks `oma-code`. It gets through about 100 to 150
+a second, its own work included. What is left goes to `unresolved`, and so does what `oma-code`
+leaves open, like a call on a value without a type or into a package that is not installed.
 Dart: tests are calls of test and testWidgets, suites are group, hooks are setUp, setUpAll,
 tearDown and tearDownAll, also inside a loop or an if. Other declaring functions (blocTest,
 goldenTest, patrolTest, own wrappers) are not read: such a file is `checked` with nothing to
 find. A test or hook whose body is a function from another file is not read; a hook passed
 that way counts as a setup and a reset of everything in its scope. Imports name nothing, so a
 call whose root name the test file does not declare is sent to the provider when the file
-imports a library beyond the SDK and the test packages: about one request per distinct call.
+imports a library beyond the SDK and the test packages: about one question per distinct call.
 Dart smells that very_good_analysis 11.1.0 already reports are left to it: print (avoid_print),
 try { ...; fail(); } catch (use_test_throws_matchers, with the assertions in that catch), and
 a variable that is never read (unused_local_variable).""",

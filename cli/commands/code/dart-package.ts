@@ -2,7 +2,11 @@ import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { join, posix } from "node:path";
 import { dartVersion } from "../../io/dart-sdk.js";
-import { askOmaCode, type CodeReply } from "../../io/oma-code.js";
+import {
+  askOmaCode,
+  type CodeReply,
+  type OpenPlace,
+} from "../../io/oma-code.js";
 
 export interface DartPackage {
   /** The project. */
@@ -17,15 +21,43 @@ export interface DartPackage {
   staged?: boolean;
 }
 
-/** Only a complete answer can say that a package is clean. */
+/**
+ * Whether this is about plugins of Dart's analyzer. oma-code goes without them,
+ * because they come from the network, and names the line that asks for them.
+ */
+const isAboutPlugins = ({ path, line, why }: OpenPlace) =>
+  why === "undecided" &&
+  line !== undefined &&
+  path.endsWith("analysis_options.yaml");
+
+/** One place for each message. `pub get` is missing for all files of a package. */
+const once = (open: OpenPlace[]) =>
+  open.filter(
+    ({ message }, at) =>
+      open.findIndex((other) => other.message === message) === at,
+  );
+
+/**
+ * Only a complete answer can say that a package is clean. Plugins are the one
+ * exception: a package that has some would never pass, so they are a note.
+ */
 function complete<T>(reply: CodeReply<T>): T {
   if (reply.status === "complete") return reply.result;
   if (reply.status === "refused") throw new Error(reply.message);
-  throw new Error(
-    reply.open.some(({ why }) => why === "changed")
-      ? "Project changed during analysis; retry on a stable working tree"
-      : reply.open.map(({ message }) => message).join("; "),
-  );
+  const doubts = reply.open.filter((place) => !isAboutPlugins(place));
+  if (doubts.some(({ why }) => why === "changed"))
+    throw new Error(
+      "Project changed during analysis; retry on a stable working tree",
+    );
+  if (doubts.length > 0)
+    throw new Error(
+      once(doubts)
+        .map(({ path, message }) => `${path}: ${message}`)
+        .join("; "),
+    );
+  for (const { path, line, message } of once(reply.open))
+    console.error(`${path}:${line}: note: ${message}`);
+  return reply.partial;
 }
 
 /**

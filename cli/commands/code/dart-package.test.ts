@@ -50,6 +50,7 @@ describe.skipIf(process.platform === "win32")("checkDartPackage", () => {
     writeFileSync(dart, `#!/bin/sh\necho '${VERSION}'\n`, { mode: 0o755 });
     printed = [];
     vi.spyOn(console, "log").mockImplementation((line) => printed.push(line));
+    vi.spyOn(console, "error").mockImplementation(() => {});
   });
   afterEach(() => {
     vi.restoreAllMocks();
@@ -130,21 +131,73 @@ describe.skipIf(process.platform === "win32")("checkDartPackage", () => {
     ]);
   });
 
-  const incomplete = (why: string) => ({
+  const incomplete = (...open: object[]) => ({
     status: "incomplete",
     partial: [],
-    open: [{ why, message: `${why}: apps/mobile/lib/cart.dart` }],
+    open,
     omitted: 0,
   });
+  const options = "apps/mobile/analysis_options.yaml";
+  const plugins = {
+    path: options,
+    line: 3,
+    column: 3,
+    why: "undecided",
+    message: "this answer is without plugins: some_lints",
+  };
+
+  it("goes without the plugins that the options name, and says so", async () => {
+    const example = "apps/mobile/example/analysis_options.yaml";
+    answer(incomplete(plugins, { ...plugins, path: example }));
+
+    expect(await check()).toBe(0);
+    expect(printed).toEqual([
+      `Serena Dart: analysis complete, 0 issue(s); ${VERSION}`,
+    ]);
+    expect(console.error).toHaveBeenCalledExactlyOnceWith(
+      `${options}:3: note: this answer is without plugins: some_lints`,
+    );
+  });
+
+  const cart = "apps/mobile/lib/cart.dart";
   it.each([
-    [incomplete("unread"), "unread: apps/mobile/lib/cart.dart"],
-    [incomplete("changed"), "Project changed during analysis; retry"],
+    [
+      incomplete({ path: cart, why: "unread", message: "no permission" }),
+      `${cart}: no permission`,
+    ],
+    [
+      incomplete({ path: cart, why: "changed", message: "it changed" }),
+      "Project changed during analysis; retry",
+    ],
+    [
+      incomplete(plugins, {
+        path: options,
+        why: "undecided",
+        message: "the analyzer failed",
+      }),
+      `${options}: the analyzer failed`,
+    ],
     [{ status: "refused", message: "run pub get" }, "run pub get"],
   ])("never takes %j for a clean package", async (reply, message) => {
     answer(reply);
 
     await expect(check()).rejects.toThrow(message);
     expect(printed).toEqual([]);
+  });
+
+  it("says once what is missing for many files", async () => {
+    const missing = ["a", "b"].map((name) => ({
+      path: `apps/mobile/tool/${name}.dart`,
+      why: "missing",
+      message: "run `dart pub get` in apps/mobile/tool",
+    }));
+    answer(incomplete(...missing));
+
+    await expect(check()).rejects.toThrow(
+      new Error(
+        "apps/mobile/tool/a.dart: run `dart pub get` in apps/mobile/tool",
+      ),
+    );
   });
 
   it("needs a package with Dart files", async () => {

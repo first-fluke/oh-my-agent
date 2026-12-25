@@ -2071,6 +2071,7 @@ oma version
 | `recap --tool gemini`, `memory import --source gemini` | 대체 없음. Gemini CLI 기록 읽기는 제거되었습니다. Antigravity는 별도로 지원합니다(`--tool antigravity`) |
 | `bridge <url>`, `OMA_BRIDGE_URL` | MCP 클라이언트에 URL을 직접 지정하세요 |
 | `serena check`, `serena setup` | `code check`, `code install` |
+| `oma-dart-check` | `oma code check` |
 | `search api <url>`, `search api:search`, `search rss <url>`, `search rss:google` | `search api fetch <url>`, `search api search`, `search rss fetch <url>`, `search rss google` |
 | `slide new`, `slide viewer`, `image list-vendors`, `video list-providers` | `slide create`, `slide preview`, `image vendor list`, `video provider list` |
 | `-r`, `--root` | `--project-root` |

@@ -278,7 +278,8 @@ checked against the SHA-256 that is part of OMA. If one fails, the installation 
 continues, and `oma code install` tries again. The next update removes older versions,
 except one that a process still runs from; `oma uninstall --global` removes all of them.
 There are programs for macOS, Linux and Windows, each for arm64 and x64. Dart files are
-checked with the Dart SDK of the project.
+checked with the Dart SDK of the project, but without plugins of its analyzer. For their
+findings, run `dart analyze` or the plugin's own command.
 
 Each host gets the same entry, in its own format:
 

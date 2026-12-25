@@ -84,6 +84,8 @@ const TERMINAL_HOSTS = new Set([
 const MAX_FILES = 3;
 const MAX_MESSAGES = 8;
 const MAX_FILE_BYTES = 1024 * 1024;
+/** Each question starts a compiler. One about Flutter takes up to 2.3 s on Windows. */
+const DEFAULT_TIMEOUT_MS = 3_000;
 const COOLDOWN_MS = 60_000;
 const BASELINE_TTL_MS = 120_000;
 
@@ -121,7 +123,9 @@ export function diagnosticFeedbackOptions(
   const enabled = bool(env.OMA_DIAGNOSTIC_FEEDBACK) ?? bool(block.enabled);
   const native = bool(env.OMA_HOST_DIAGNOSTICS) ?? bool(block.host_diagnostics);
   const timeout = Number(
-    env.OMA_DIAGNOSTIC_FEEDBACK_TIMEOUT_MS ?? block.timeout_ms ?? 1400,
+    env.OMA_DIAGNOSTIC_FEEDBACK_TIMEOUT_MS ??
+      block.timeout_ms ??
+      DEFAULT_TIMEOUT_MS,
   );
   return {
     enabled:
@@ -131,7 +135,7 @@ export function diagnosticFeedbackOptions(
       (enabled === true || TERMINAL_HOSTS.has(ctx.vendor)),
     timeoutMs: Number.isFinite(timeout)
       ? Math.max(100, Math.min(10_000, timeout))
-      : 1400,
+      : DEFAULT_TIMEOUT_MS,
   };
 }
 

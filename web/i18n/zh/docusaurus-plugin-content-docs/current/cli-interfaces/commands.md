@@ -2073,6 +2073,7 @@ oma version
 | `recap --tool gemini`, `memory import --source gemini` | 无替代：Gemini CLI 历史读取已移除；Antigravity 有自己的读取器（`--tool antigravity`） |
 | `bridge <url>`, `OMA_BRIDGE_URL` | 直接在 MCP 客户端中填写该 URL |
 | `serena check`, `serena setup` | `code check`, `code install` |
+| `oma-dart-check` | `oma code check` |
 | `search api <url>`、`search api:search`、`search rss <url>`、`search rss:google` | `search api fetch <url>`、`search api search`、`search rss fetch <url>`、`search rss google` |
 | `slide new`、`slide viewer`、`image list-vendors`、`video list-providers` | `slide create`、`slide preview`、`image vendor list`、`video provider list` |
 | `-r`、`--root` | `--project-root` |

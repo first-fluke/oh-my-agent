@@ -41,7 +41,7 @@ class OmaCode(tsa["OmaCode"]):
         self.git = git
         self.broken = broken
         self.external = FIXTURE["external"] if external is None else external
-        self.left_open = left_open or {}  # name -> why nobody knows what it means
+        self.left_open = left_open or {}  # name, or "*" for the whole file -> why nobody knows what it means
         self.asked = []
         self.commands = []
         # The recorded paths do not have the folder in which one case puts the project.
@@ -68,6 +68,9 @@ class OmaCode(tsa["OmaCode"]):
             return {"status": "refused", "reason": "engineFailed", "message": "language server is not running"}
         elif question["operation"] == "symbols":
             found = self.outline(question["path"])
+        elif "*" in self.left_open:
+            found = [[] for _place in question["places"]]
+            left_open = [{"path": question["places"][0]["path"], "why": self.left_open["*"], "message": "nobody knows this"}]
         else:
             places = [(place, self.why(**place)) for place in question["places"]]
             found = [[] if why else self.definition(**place) for place, why in places]
@@ -81,6 +84,8 @@ class OmaCode(tsa["OmaCode"]):
         receivers = tuple(rule["receiver"] + "." for rule in FIXTURE["untyped"] if rule["path"] == path)
         if text[: column - 1].endswith(receivers):
             return "untyped"
+        if text[: column - 1].count('"') % 2:
+            return "text"
         return self.left_open.get(re.match(r"\w+", text[column - 1 :]).group())
 
     def place(self, path, line, name):
@@ -381,16 +386,16 @@ class TestSmellAudit(unittest.TestCase):
         result = audit(OmaCode(files=files), files=["tests/verbose.test.ts"])
         self.assertEqual(smells(result), ["verbose-test"])
 
-    def test_language_server_budget_is_reported_not_dropped(self):
+    def test_question_budget_is_reported_not_dropped(self):
         code = OmaCode()
-        result = audit(code, options={"max_lsp_calls": 0})
+        result = audit(code, options={"max_questions": 0})
         self.assertEqual(code.asked, ["files"])
         self.assertEqual(result["lsp"], {"calls": 0, "limit": 0, "failures": []})
         self.assertNotIn("eager-test", smells(result))
         self.assertNotIn("lazy-test", smells(result))
         unresolved = set(entry["smell"] for entry in result["unresolved"])
         self.assertEqual(unresolved, {"eager-test", "lazy-test", "dependent-test", "general-fixture", "missing-assertion"})
-        self.assertTrue(all("max_lsp_calls=0" in entry["reason"] for entry in result["unresolved"]))
+        self.assertTrue(all("max_questions=0" in entry["reason"] for entry in result["unresolved"]))
         self.assertIn("verbose-test", smells(result))
 
     def test_language_server_failure_is_unresolved_not_clean(self):
@@ -604,17 +609,39 @@ class TestSmellAudit(unittest.TestCase):
         )
 
     def test_oma_code_names_and_chooses_declarations(self):
-        # name -> places as path, line and column; and what src/cart.ts declares, with its last line.
+        source = [
+            "class Cart {",
+            "  constructor() {}",
+            "  @logged save() {}",
+            "}",
+            "",
+            "function makeCart() {",
+            "  return { total() {} };",
+            "}",
+            "function logged() {",
+            "  return function wrapper() {};",
+            "}",
+        ]
+        outline = [
+            ("Cart", "class", 1, 7, 4),
+            ("Cart/constructor", "constructor", 2, 3, 2),
+            ("Cart/save", "method", 3, 11, 3),
+            ("makeCart", "function", 6, 10, 8),
+            ("logged", "function", 9, 10, 11),
+        ]
+        # name -> places as path, line and column.
         declared = {
             "Cart": [("src/cart.ts", 2, 3), ("src/cart.ts", 1, 7)],
-            "total": [("src/cart.ts", 7, 5)],
+            "total": [("src/cart.ts", 7, 12)],
             "makeCart": [("node_modules/shop/index.d.ts", 1, 1), ("src/cart.ts", 6, 10)],
+            "save": [("src/cart.ts", 10, 19), ("src/cart.ts", 3, 11)],
+            "logger": [("src/cart.ts", 10, 19)],
+            "shop": [("src/cart.ts", 1, 1)],
             "expect": [("/usr/lib/vitest.d.ts", 1, 1)],
-            "missing": [],
+            "missing": [("a.test.ts", 1, 1)],
             "untyped": [],
             "noName": [],
         }
-        outline = [("Cart", "class", 1, 7, 4), ("Cart/constructor", "constructor", 2, 3, 2), ("makeCart", "function", 6, 10, 8)]
         unread = []
         asked = []
 
@@ -622,7 +649,7 @@ class TestSmellAudit(unittest.TestCase):
             MOST_PLACES = 3
 
             def read(self, path):
-                return " ".join(declared)
+                return "\n".join(source) if path == "src/cart.ts" else " ".join(declared)
 
             def _reply(self, question):
                 asked.append(question)
@@ -635,11 +662,12 @@ class TestSmellAudit(unittest.TestCase):
                 if question["places"][0]["path"].endswith(".py"):
                     return {"status": "refused", "reason": "notInstalled", "message": "ty is not installed"}
                 names = [re.compile(r"\w+").match(self.read(""), place["column"] - 1).group() for place in question["places"]]
+                # Three reasons have the name of what they are about.
+                reasons = [(place, name) for place, name in zip(question["places"], names) if name in ("missing", "untyped", "noName")]
                 return {
                     "status": "incomplete",
                     "partial": [[dict(zip(("path", "line", "column"), at)) for at in declared[name]] for name in names],
-                    # Three reasons have the name of what they are about.
-                    "open": [dict(place, why=name, message="nobody knows") for place, name in zip(question["places"], names) if not declared[name]],
+                    "open": [dict(place, why=name, message="nobody knows") for place, name in reasons],
                 }
 
         code = Program("/shop", "oma-code")
@@ -650,13 +678,13 @@ class TestSmellAudit(unittest.TestCase):
         def known(path):
             return [ask(code.declaration, path, name) for name in declared if name not in ("missing", "untyped")]
 
-        self.assertEqual(known("a.test.ts"), [None] * 5)
+        self.assertEqual(known("a.test.ts"), [None] * 8)
         self.assertEqual([ask(code.declaration, "a.test.ts", name) for name in ("missing", "untyped")], [None, None])
         with self.assertRaises(LookupError):
             code.declaration("a.test.ts", 0, 1, "Cart")
         ask(code.declaration, "test_a.py", "Cart")
         self.assertTrue(code.ask_missed())
-        self.assertEqual([len(question["places"]) for question in asked if question["operation"] == "definitions"], [3, 3, 1, 1])
+        self.assertEqual([len(question["places"]) for question in asked if question["operation"] == "definitions"], [3, 3, 3, 1, 1])
         self.assertEqual([question["path"] for question in asked if question["operation"] == "symbols"], ["src/cart.ts"])
         self.assertEqual(
             [found and (found["path"], found["name_path"], found["kind"], found["line"]) for found in known("a.test.ts")],
@@ -667,15 +695,26 @@ class TestSmellAudit(unittest.TestCase):
                 ("src/cart.ts", "makeCart/total", "Variable", 6),
                 # The source, not the package.
                 ("src/cart.ts", "makeCart", "Function", 5),
+                # The method, not what its decorator returns. That has the name which stands there.
+                ("src/cart.ts", "Cart/save", "Method", 2),
+                ("src/cart.ts", "logged/wrapper", "Variable", 9),
+                ("src/cart.ts", "shop", "Module", 0),
                 None,
                 None,
             ],
         )
+        # Two objects in one function can both have a member of this name.
+        production = tsa["_Context"](code, tsa["_options"]({})).production
+        self.assertEqual(
+            [production(ask(code.declaration, "a.test.ts", name)) for name in ("total", "makeCart")],
+            ["src/cart.ts::makeCart/total:7:12", "src/cart.ts::makeCart"],
+        )
         self.assertEqual([ask(code.resolves_imports, "a.test.ts", name) for name in ("expect", "missing")], [True, False])
         self.assertEqual([code.has_symbol(name, "src/cart.ts") for name in ("Cart/constructor", "Cart/total")], [True, False])
-        for question in (code.declaration, code.resolves_imports):
+        # For what is not installed the program names the line that imports it, which declares nothing.
+        for question, name in ((code.declaration, "untyped"), (code.declaration, "missing"), (code.resolves_imports, "untyped")):
             with self.assertRaisesRegex(tsa["_Open"], r"nobody knows \(a\.test\.ts:1\)"):
-                ask(question, "a.test.ts", "untyped")
+                ask(question, "a.test.ts", name)
         # A language without its compiler does not spoil the others.
         with self.assertRaisesRegex(RuntimeError, "ty is not installed"):
             ask(code.declaration, "test_a.py", "Cart")
@@ -710,7 +749,7 @@ class TestSmellAudit(unittest.TestCase):
         # call that the second test checks, it checks no more than one.
         self.assertEqual(told(eager, total="untyped"), (["eager-test"], []))
         self.assertEqual(
-            told(eager, total="untyped", count="untyped"),
+            told(eager, total="untyped", count="untyped", formatPrice="untyped"),
             ([], [("eager-test", "checks total, count and formatting at once", reason(eager, 8))]),
         )
         # The third test does something else, so nothing is lazy about it.
@@ -726,10 +765,60 @@ class TestSmellAudit(unittest.TestCase):
             told("tests/general-fixture.test.ts", backup="undecided"),
             (["general-fixture"], [("general-fixture", "beforeEach :: backup", reason("tests/general-fixture.test.ts", 9))]),
         )
+        # Nobody can read the whole file. The second test checks no more than one callable, whatever that is.
+        nowhere = "nobody knows this (%s)" % eager
+        self.assertEqual(told(eager, **{"*": "unread"}), ([], [("eager-test", "checks total, count and formatting at once", nowhere)]))
         # Without the package of the test runner nothing in a Dart file can be known.
         found, unresolved = told("test/eager_test.dart", test="missing")
         self.assertEqual((found, [entry[1] for entry in unresolved]), ([], ["(every test)"] * 3))
         self.assertEqual(told("test/eager_test.dart", test="undecided"), (["eager-test"], []))
+        # All calls of a name that nobody knows are asked for together, however many there are.
+        code = OmaCode(left_open={"formatPrice": "untyped"})
+        audit(code, files=[lazy])
+        self.assertEqual(code.asked.count("definitions"), 2)
+
+    def test_what_is_certain_although_a_callable_is_unknown(self):
+        def eager(path, *lines, **left_open):
+            indent = "  " if path.endswith(".ts") else "    "
+            head = {
+                "a.test.ts": 'import { expect, it } from "vitest";\nimport { buildReport, formatPrice } from "../src/cart";\nit("a", () => {',
+                "test_a.py": "from src.cartpy import Cart, format_price\n\ndef test_a():",
+            }[path]
+            text = "\n".join([head, *(indent + line for line in lines), *(["});"] if path.endswith(".ts") else [])]) + "\n"
+            code = OmaCode(files=dict(FIXTURE["files"], **{path: text}), left_open=left_open)
+            result = audit(code, files=[path], options={"eager_max_checked_calls": 1})
+            self.assertEqual(result["checked"], [path])
+            return [(item["message"], item["evidence"]) for item in result["findings"]], [entry["reason"] for entry in result["unresolved"]]
+
+        price, rows = "expect(formatPrice(2)).toBe('$2.00');", "expect(buildReport(2).rows()).toEqual([]);"
+        reason = "nobody knows this (a.test.ts:5)"
+        # Either rows is production code, or buildReport is what the test checks.
+        found, unresolved = eager("a.test.ts", price, rows, rows="untyped")
+        self.assertEqual(unresolved, [])
+        self.assertEqual(
+            found,
+            [
+                (
+                    "test checks 2 distinct production callables (limit 1)",
+                    {
+                        "callables": [{"callable": "rows", "lines": [5]}, {"callable": "src/cart.ts::formatPrice", "lines": [4]}],
+                        "limit": 1,
+                        "counted": "asserted production calls",
+                        "open": [reason],
+                    },
+                )
+            ],
+        )
+        self.assertEqual(eager("a.test.ts", rows, rows="untyped"), ([], []))
+        # Two are certain, and the third may be another one.
+        found, unresolved = eager("a.test.ts", price, rows, "expect(report.size()).toBe(1);", "expect(buildReport(1)).toEqual([]);", rows="untyped")
+        self.assertEqual([message for message, _evidence in found], ["test checks at least 2 distinct production callables (limit 1)"])
+        # Two unknown ones of the same name may be the same one.
+        both = ("expect(buildReport(1).rows()).toEqual([]);", "expect(formatPrice(2).rows()).toEqual([]);")
+        self.assertEqual(eager("a.test.ts", *both, rows="untyped"), ([], ["nobody knows this (a.test.ts:4)"]))
+        # What a mock is asked for is never production code.
+        mocked = ("assert Cart().total() == 2", "format_price.assert_called_once_with(2)")
+        self.assertEqual(eager("test_a.py", *mocked, assert_called_once_with="untyped"), ([], []))
 
     def test_explains_smells_without_asking_a_provider(self):
         environment = dict(os.environ, OMA_CODE_BIN="/nowhere/oma-code")
@@ -866,9 +955,9 @@ describe("oma-qa test-smell audit", {
     );
   });
 
-  it("lists candidates left over by the language-server budget as unresolved", () => {
+  it("lists candidates left over by the budget of questions as unresolved", () => {
     expect(
-      runRegression("test_language_server_budget_is_reported_not_dropped"),
+      runRegression("test_question_budget_is_reported_not_dropped"),
     ).toMatchObject(PASSED);
   });
 
@@ -917,6 +1006,12 @@ describe("oma-qa test-smell audit", {
   it("reports what oma-code leaves open as unresolved, where it can change the result", () => {
     expect(
       runRegression("test_what_oma_code_leaves_open_is_unresolved"),
+    ).toMatchObject(PASSED);
+  });
+
+  it("decides a test with an unknown callable where every case gives the same result", () => {
+    expect(
+      runRegression("test_what_is_certain_although_a_callable_is_unknown"),
     ).toMatchObject(PASSED);
   });
 

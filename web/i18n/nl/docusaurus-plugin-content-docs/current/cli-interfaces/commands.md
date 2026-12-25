@@ -2108,6 +2108,7 @@ Oudere schrijfwijzen worden geweigerd met `Unknown command`, `Unexpected argumen
 | `recap --tool gemini`, `memory import --source gemini` | Geen vervanging: het lezen van de Gemini CLI-geschiedenis is verwijderd; Antigravity heeft een eigen lezer (`--tool antigravity`) |
 | `bridge <url>`, `OMA_BRIDGE_URL` | Stel de URL rechtstreeks in de MCP-client in |
 | `serena check`, `serena setup` | `code check`, `code install` |
+| `oma-dart-check` | `oma code check` |
 | `search api <url>`, `search api:search`, `search rss <url>`, `search rss:google` | `search api fetch <url>`, `search api search`, `search rss fetch <url>`, `search rss google` |
 | `slide new`, `slide viewer`, `image list-vendors`, `video list-providers` | `slide create`, `slide preview`, `image vendor list`, `video provider list` |
 | `-r`, `--root` | `--project-root` |

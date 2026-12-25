@@ -61,7 +61,7 @@ Poniższe klucze są odczytywane przez bieżący schemat runtime’u albo przez 
 | `vendors` | `string[]` wybranych ID dostawców | brak: `oma link` używa każdego dostawcy możliwego do linkowania, `oma update` używa dostawców, których katalogi projektu istnieją | Wybór integracji dostawców, które `oma install` i `oma update` projektują. Mapa możliwości dispatchu znajduje się w zarządzanej konfiguracji orkiestracji; zobacz [metadane wyboru dostawcy i dispatchu](#vendor-selection-and-dispatch-metadata). |
 | `default_cli` | ID dostawcy | nieustawione | Starsza pisownia `agents.default.cli`; nadal jest odczytywana, a `oma update` ją przenosi. |
 | `session.quota_cap` | `tokens`, `spawn_count`, `per_vendor: map<string, integer>` | każdy pominięty wymiar nie ma limitu | Zapisane użycie tokenów i limity uruchomień sprawdzane przed następnym `oma agent spawn`; natywni subagenci i workery Orca nie są liczeni. Zobacz [limity kwot sesji](#session-quota-caps). |
-| `diagnostic_feedback` | `enabled`, `host_diagnostics`, `timeout_ms` | automatycznie dla obsługiwanych hostów terminalowych, `false`, `1400` | Porównuje diagnostykę `oma-code` przed i po natywnych edycjach plików; zobacz [Informacja zwrotna diagnostyki](#diagnostic-feedback). |
+| `diagnostic_feedback` | `enabled`, `host_diagnostics`, `timeout_ms` | automatycznie dla obsługiwanych hostów terminalowych, `false`, `3000` | Porównuje diagnostykę `oma-code` przed i po natywnych edycjach plików; zobacz [Informacja zwrotna diagnostyki](#diagnostic-feedback). |
 | `docs` | `auto_verify`, `check_urls`, `exclude`, `i18n` | `false`, `true`, `[]`, foldery Docusaurusa w `web/` | Zachowanie `oma docs verify` i wykluczenia skanowania. `i18n` wskazuje poleceniom `oma docs i18n` i `oma docs lint`, gdzie są dokumenty i ich tłumaczenia, na przykład `{ locales: [ko], paths: { docs/en: "docs/{lang}", README.md: "README.{lang}.md" } }`. |
 | `mcp.devtools_browsers` | `aside`, `chrome`, `ego`, `firefox` albo `[]` | nieustawione = pozostaw istniejącą konfigurację | Wybór Browser DevTools MCP podczas uzgadniania. Jawnie pusta lista usuwa wybrane wpisy przeglądarek. |
 | `video` | częściowa mapa należąca do umiejętności | domyślna umiejętności; zobacz [Generowanie wideo](/docs/guide/video-generation) | Routing wideo, kolejność dostawców, wynik, koszty, limity i ustawienia odświeżania HyperFrames. |
@@ -204,7 +204,7 @@ Dla obsługiwanych hostów terminalowych OMA po natywnej edycji pliku pyta `oma-
 diagnostic_feedback:
   enabled: true
   host_diagnostics: false
-  timeout_ms: 1400
+  timeout_ms: 3000
 ```
 
 Ustaw `enabled: false`, aby wyłączyć tę informację. Ustaw `host_diagnostics: true`, gdy host już dostarcza diagnostykę edycji; Cursor i Antigravity są pomijane automatycznie. Nadpisania lokalne dla projektu podążają za zwykłymi warstwami konfiguracji. Nadpisania środowiskowe to `OMA_DIAGNOSTIC_FEEDBACK`, `OMA_HOST_DIAGNOSTICS` i `OMA_DIAGNOSTIC_FEEDBACK_TIMEOUT_MS`.

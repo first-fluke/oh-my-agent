@@ -1,5 +1,4 @@
-import { execFile } from "node:child_process";
-import { promisify } from "node:util";
+import { spawn } from "node:child_process";
 import { findOmaCode } from "../../.agents/hooks/core/oma-code.js";
 
 /**
@@ -31,14 +30,22 @@ export interface CodeEngine {
   message?: string;
 }
 
+/** Something that could not be decided, and the reason. */
+export interface OpenPlace {
+  path: string;
+  /** Nothing: this is about the whole file. */
+  line?: number;
+  why: string;
+  message: string;
+}
+
 /** Only a complete reply has a `result`. */
 export type CodeReply<T> =
   | { status: "complete"; result: T }
   | {
       status: "incomplete";
       partial: T;
-      /** Files and places that could not be decided, each with its reason. */
-      open: { why: string; message: string }[];
+      open: OpenPlace[];
       /** How many were left out because of `limit`. */
       omitted: number;
     }
@@ -75,9 +82,6 @@ interface Results {
   status: { version: string; engines: CodeEngine[] };
 }
 
-/** More than any reply. Node would stop at 1 MB. */
-const LARGEST_REPLY = 256 * 1024 * 1024;
-
 interface Options {
   /** After this time the reply is a refusal. The program has its own default. */
   seconds?: number;
@@ -100,20 +104,40 @@ export async function askOmaCode<Q extends Question>(
   if (!program) throw new Error("oma-code is not installed");
   const args = ["ask", "--project", root];
   if (seconds) args.push("--timeout", String(seconds));
-  const running = promisify(execFile)(program, args, {
+  const child = spawn(program, args, {
     signal,
-    maxBuffer: LARGEST_REPLY,
     windowsHide: true,
+    // Windows would end it together with us.
+    detached: process.platform === "win32",
     env: dart ? { ...process.env, OMA_CODE_DART: dart } : process.env,
   });
-  const { stdin } = running.child;
-  // It can end before it has read everything. Its exit code tells, not the pipe.
-  stdin?.on("error", () => {});
-  stdin?.end(JSON.stringify(question));
-  try {
-    return JSON.parse((await running).stdout);
-  } catch (error) {
-    signal?.throwIfAborted(); // names the time limit, which `error` does not
-    throw error;
-  }
+  // It can end before it has read everything. What it says tells, not the pipe.
+  child.stdin.on("error", () => {});
+  child.stdin.end(JSON.stringify(question));
+  const reply = await new Promise<string>((resolve, reject) => {
+    const parts: Buffer[] = [];
+    let reason = "";
+    child.stdout.on("data", (part: Buffer) => {
+      parts.push(part);
+      // One line, and nothing in it is the end of a line.
+      if (part.at(-1) === 10) resolve(Buffer.concat(parts).toString());
+    });
+    child.stderr.on("data", (part) => {
+      reason += part;
+    });
+    // `signal` names the time limit, which `error` does not.
+    child.on("error", (error) =>
+      reject(signal?.aborted ? signal.reason : error),
+    );
+    child.on("close", (code, killed) =>
+      reject(
+        new Error(reason.trim() || `oma-code ended with ${code ?? killed}`),
+      ),
+    );
+  });
+  // After its reply it can go on by itself, until Dart's server has written its
+  // cache. Nobody has to wait for that.
+  child.unref();
+  for (const pipe of child.stdio) pipe?.destroy();
+  return JSON.parse(reply);
 }
