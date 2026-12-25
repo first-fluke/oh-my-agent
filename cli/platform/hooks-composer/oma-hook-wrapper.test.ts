@@ -13,6 +13,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readFileSync,
   rmSync,
   symlinkSync,
   writeFileSync,
@@ -22,8 +23,12 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { resolveGitBash } from "../../../.agents/hooks/core/merge-invariants.ts";
 import {
+  ensureGlobalHookWrapper,
   generateOmaHookWrapper,
+  globalHookWrapperPath,
+  isOmaWrapperScript,
   MISSING_OMA_MERGE_INVARIANT_REASON,
+  removeOldVendorWrapper,
 } from "./oma-hook-wrapper.js";
 
 const bash = process.platform === "win32" ? resolveGitBash().bash : "/bin/bash";
@@ -403,3 +408,91 @@ describe.skipIf(!bash || !existsSync(bash))(
     });
   },
 );
+
+describe("isOmaWrapperScript and removeOldVendorWrapper", () => {
+  let dir: string;
+
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), "oma-wrapper-verify-"));
+  });
+
+  afterEach(() => {
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it("recognizes unmodified current wrappers with or without OMA_HOME (including quotes and CRLF)", () => {
+    const projectWrapper = join(dir, "project.sh");
+    const globalWrapper = join(dir, "global.sh");
+    const crlfWrapper = join(dir, "crlf.sh");
+    writeFileSync(projectWrapper, generateOmaHookWrapper());
+    writeFileSync(
+      globalWrapper,
+      generateOmaHookWrapper("/Users/O'Brien $1/.oma"),
+    );
+    writeFileSync(
+      crlfWrapper,
+      generateOmaHookWrapper("C:\\Users\\Jane Doe\\.oma").replaceAll(
+        "\n",
+        "\r\n",
+      ),
+    );
+
+    expect(isOmaWrapperScript(projectWrapper)).toBe(true);
+    expect(isOmaWrapperScript(globalWrapper)).toBe(true);
+    expect(isOmaWrapperScript(crlfWrapper)).toBe(true);
+  });
+
+  it("rejects user-modified wrappers even when OMA markers remain", () => {
+    const modified = join(dir, "modified.sh");
+    writeFileSync(
+      modified,
+      `${generateOmaHookWrapper("/home/u/.oma")}# user custom line\n`,
+    );
+    expect(isOmaWrapperScript(modified)).toBe(false);
+  });
+
+  it("rejects symlinks pointing at an OMA wrapper", {
+    skip: process.platform === "win32",
+  }, () => {
+    const target = join(dir, "real.sh");
+    const link = join(dir, "link.sh");
+    writeFileSync(target, generateOmaHookWrapper());
+    symlinkSync(target, link);
+    expect(isOmaWrapperScript(link)).toBe(false);
+  });
+
+  it("removes unmodified vendor duplicates, prunes empty dirs, and preserves custom files", () => {
+    const omaHome = join(dir, "oma-home");
+    const shared = ensureGlobalHookWrapper(omaHome);
+    expect(shared).toBe(globalHookWrapperPath(omaHome));
+
+    const emptyVendorHooks = join(dir, "claude", "hooks");
+    mkdirSync(emptyVendorHooks, { recursive: true });
+    writeFileSync(
+      join(emptyVendorHooks, "oma-hook.sh"),
+      generateOmaHookWrapper(omaHome),
+    );
+    expect(removeOldVendorWrapper(emptyVendorHooks)).toBe(true);
+    expect(existsSync(emptyVendorHooks)).toBe(false);
+
+    const sharedVendorHooks = join(dir, "grok", "hooks");
+    mkdirSync(sharedVendorHooks, { recursive: true });
+    writeFileSync(
+      join(sharedVendorHooks, "oma-hook.sh"),
+      generateOmaHookWrapper(omaHome),
+    );
+    writeFileSync(join(sharedVendorHooks, "oma-hooks.json"), "{}");
+    expect(removeOldVendorWrapper(sharedVendorHooks)).toBe(true);
+    expect(existsSync(join(sharedVendorHooks, "oma-hook.sh"))).toBe(false);
+    expect(existsSync(join(sharedVendorHooks, "oma-hooks.json"))).toBe(true);
+
+    const modifiedVendorHooks = join(dir, "cursor", "hooks");
+    mkdirSync(modifiedVendorHooks, { recursive: true });
+    const modifiedText = `${generateOmaHookWrapper(omaHome)}echo custom\n`;
+    writeFileSync(join(modifiedVendorHooks, "oma-hook.sh"), modifiedText);
+    expect(removeOldVendorWrapper(modifiedVendorHooks)).toBe(false);
+    expect(
+      readFileSync(join(modifiedVendorHooks, "oma-hook.sh"), "utf-8"),
+    ).toBe(modifiedText);
+  });
+});

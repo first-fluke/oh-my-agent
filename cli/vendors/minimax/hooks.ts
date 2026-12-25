@@ -50,10 +50,13 @@ import {
   buildOmaHookArgs,
   mergeMatchers,
   OMA_HOOK_WRAPPER_FILENAME,
+  shellQuote,
 } from "../../platform/hooks-composer/hook-command.js";
 import {
+  ensureGlobalHookWrapper,
   generateOmaHookWrapper,
   isOmaWrapperScript,
+  removeOldVendorWrapper,
 } from "../../platform/hooks-composer/oma-hook-wrapper.js";
 import { removeHookCopies } from "../../platform/hooks-composer/script-copy.js";
 import type { HookVariant } from "../../platform/hooks-composer/variant-types.js";
@@ -148,11 +151,21 @@ export function isOmaManagedMiniMaxGroup(group: unknown): boolean {
 function wrapperCommands(
   eventName: string,
   matcher: string | undefined,
+  globalWrapperPath?: string,
 ): { command: string; commandWindows: string } {
   const args = buildOmaHookArgs("minimax", eventName, matcher);
+  if (globalWrapperPath) {
+    const winPath = globalWrapperPath
+      .replaceAll("\\", "/")
+      .replaceAll('"', '\\"');
+    return {
+      command: `${shellQuote(globalWrapperPath)} ${args}`,
+      commandWindows: `bash "${winPath}" ${args}`,
+    };
+  }
   return {
     // Config-file handlers run with MINIMAX_HOOKS_DIR set to the directory
-    // holding hooks.json, in both scopes — no machine-specific path is baked
+    // holding hooks.json in project scope — no machine-specific path is baked
     // in. mcode runs a MINIMAX-format command through the shell, so the env
     // var expands on POSIX. Only one `$`: `$$` is the number of the process.
     command: `"$${MINIMAX_HOOKS_DIR_ENV}/${OMA_HOOK_WRAPPER_FILENAME}" ${args}`,
@@ -163,7 +176,10 @@ function wrapperCommands(
 }
 
 /** The oma hook groups for one event chain, in mcode's nested-group shape. */
-export function buildMiniMaxHookGroups(variant: HookVariant = VARIANT): {
+export function buildMiniMaxHookGroups(
+  variant: HookVariant = VARIANT,
+  globalWrapperPath?: string,
+): {
   groups: Record<string, unknown[]>;
   clampedEvents: string[];
 } {
@@ -176,7 +192,11 @@ export function buildMiniMaxHookGroups(variant: HookVariant = VARIANT): {
     const matcher = MATCHERLESS_EVENTS.has(eventName) ? undefined : merged;
     const chain = chainTimeoutSeconds(configs);
     if (chain > MINIMAX_MAX_TIMEOUT_S) clampedEvents.push(eventName);
-    const { command, commandWindows } = wrapperCommands(eventName, matcher);
+    const { command, commandWindows } = wrapperCommands(
+      eventName,
+      matcher,
+      globalWrapperPath,
+    );
     groups[eventName] = [
       {
         ...(matcher ? { matcher } : {}),
@@ -371,22 +391,34 @@ export function installMiniMaxHooks(
   if (shapeError) return keptInvalid(hooksPath, shapeError);
 
   mkdirSync(configDir, { recursive: true });
-  // The wrapper sits next to hooks.json because that directory is what mcode
-  // exports as MINIMAX_HOOKS_DIR.
-  atomicWriteFileSync(
-    join(configDir, OMA_HOOK_WRAPPER_FILENAME),
-    generateOmaHookWrapper(
-      safeGetInstallMode() === "global" ? sourceDir : undefined,
-    ),
-    { mode: 0o755 },
-  );
+  const globalWrapperPath = userScope
+    ? ensureGlobalHookWrapper(sourceDir)
+    : undefined;
+  if (!userScope) {
+    // Project installs keep the wrapper next to hooks.json so the repository
+    // stays self-contained and machine-independent via MINIMAX_HOOKS_DIR.
+    atomicWriteFileSync(
+      join(configDir, OMA_HOOK_WRAPPER_FILENAME),
+      generateOmaHookWrapper(
+        safeGetInstallMode() === "global" ? sourceDir : undefined,
+      ),
+      { mode: 0o755 },
+    );
+  }
   removeHookCopies(scriptsDir(configDir, userScope));
 
-  const { groups, clampedEvents } = buildMiniMaxHookGroups();
+  const { groups, clampedEvents } = buildMiniMaxHookGroups(
+    VARIANT,
+    globalWrapperPath,
+  );
   const plan = planMiniMaxHookMerge(existing, groups, { userScope });
   const unchanged = JSON.stringify(existing) === JSON.stringify(plan.document);
   if (!unchanged) {
     writeHooksJson(hooksPath, plan.document, userScope ? 0o600 : 0o644);
+  }
+  if (userScope) {
+    // Clean up any old unmodified OMA wrapper copy left inside mcode's data dir.
+    removeOldVendorWrapper(configDir, { pruneEmptyDir: false });
   }
 
   return {
@@ -403,6 +435,21 @@ export function installMiniMaxHooks(
       : {}),
     clampedEvents,
   };
+}
+
+/** True when `targetDir` has OMA-managed hooks or wrapper in the given scope. */
+export function hasMiniMaxHooks(targetDir: string, userScope = false): boolean {
+  const configDir = miniMaxConfigDir(targetDir, userScope);
+  if (isOmaWrapperScript(join(configDir, OMA_HOOK_WRAPPER_FILENAME))) {
+    return true;
+  }
+  const read = readJsonForMerge(join(configDir, MINIMAX_HOOKS_FILE));
+  if (read.status !== "ok" || !isRecord(read.value.hooks)) return false;
+  return Object.values(read.value.hooks).some(
+    (groups) =>
+      Array.isArray(groups) &&
+      groups.some((group) => isOmaManagedMiniMaxGroup(group)),
+  );
 }
 
 /**

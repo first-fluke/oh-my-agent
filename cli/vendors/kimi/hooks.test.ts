@@ -11,6 +11,11 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parse as parseToml } from "smol-toml";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { generateOmaHookWrapper } from "../../platform/hooks-composer/oma-hook-wrapper.js";
+import {
+  _resetInstallContext,
+  setInstallContext,
+} from "../../platform/install-context.js";
 import { installKimiHooks } from "./hooks.js";
 
 // Repo root, resolved relative to this test file (cli/vendors/kimi/*.test.ts).
@@ -41,6 +46,7 @@ describe("installKimiHooks", () => {
   });
 
   afterEach(() => {
+    _resetInstallContext();
     vi.unstubAllEnvs();
     rmSync(kimiHomeDir, { recursive: true, force: true });
   });
@@ -118,5 +124,32 @@ describe("installKimiHooks", () => {
     const userHook = parsed.hooks?.find((h) => h.command === "echo custom");
     expect(userHook).toBeDefined();
     expect(userHook?.event).toBe("PostToolUse");
+  });
+
+  it("uses the single OMA_HOME wrapper in global mode and cleans up old vendor duplicates", () => {
+    const omaHome = mkdtempSync(join(tmpdir(), "oma-kimi-global-"));
+    try {
+      setInstallContext({ installRoot: omaHome, mode: "global" });
+      const oldHooksDir = join(kimiHomeDir, "hooks");
+      mkdirSync(oldHooksDir, { recursive: true });
+      writeFileSync(
+        join(oldHooksDir, "oma-hook.sh"),
+        generateOmaHookWrapper(omaHome),
+      );
+
+      const result = installKimiHooks(omaHome);
+      expect(result.installed).toBe(true);
+      expect(existsSync(join(omaHome, "hooks", "oma-hook.sh"))).toBe(true);
+      expect(existsSync(join(oldHooksDir, "oma-hook.sh"))).toBe(false);
+      expect(existsSync(oldHooksDir)).toBe(false);
+
+      const hooks = readHooks(configPath);
+      expect(hooks.length).toBeGreaterThan(0);
+      for (const hook of hooks) {
+        expect(hook.command).toContain(join(omaHome, "hooks", "oma-hook.sh"));
+      }
+    } finally {
+      rmSync(omaHome, { recursive: true, force: true });
+    }
   });
 });

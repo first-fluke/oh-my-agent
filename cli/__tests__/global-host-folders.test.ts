@@ -148,12 +148,15 @@ describe("a global installation when a host has two folders", () => {
     const [claude = [], codex] = standard.map(names);
     expect(other.map(names)).toEqual([[".claude.json", ...claude], codex]);
     expect(names(join(named, "claude"))).toEqual(
-      expect.arrayContaining([
-        "settings.json",
-        join("hooks", "oma-hook.sh"),
-        join("skills", "oma-fixture"),
-      ]),
+      expect.arrayContaining(["settings.json", join("skills", "oma-fixture")]),
     );
+    expect(existsSync(join(named, "claude", "hooks", "oma-hook.sh"))).toBe(
+      false,
+    );
+    expect(existsSync(join(root, "hooks", "oma-hook.sh"))).toBe(true);
+    expect(
+      readFileSync(join(named, "claude", "settings.json"), "utf8"),
+    ).toContain(`${join(root, "hooks")}/oma-hook.sh`);
   });
 
   it("remembers a named folder for a run without the variable", () => {

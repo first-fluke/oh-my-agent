@@ -202,4 +202,48 @@ describe("other installations", () => {
     write(join(minimax, "oma-hook.sh"), generateOmaHookWrapper(oma));
     expect(otherInstallations(oma)).toEqual([minimax]);
   });
+
+  it("are seen in MiniMax and Qoder folders via hook registrations without a local wrapper copy", () => {
+    vi.stubEnv("MINIMAX_DATA_DIR", join(root, "minimax"));
+    vi.stubEnv("QODER_CONFIG_DIR", join(root, "qoder"));
+    const minimax = join(fixture.home, ".minimax");
+    const qoder = join(fixture.home, ".qoder");
+    write(
+      join(minimax, "hooks.json"),
+      JSON.stringify({
+        enabled: true,
+        hooks: {
+          Stop: [
+            {
+              hooks: [
+                {
+                  name: "oma-hook-Stop",
+                  type: "command",
+                  command: `'${join(oma, "hooks", "oma-hook.sh")}' --vendor 'minimax' --event 'Stop'`,
+                },
+              ],
+            },
+          ],
+        },
+      }),
+    );
+    write(
+      join(qoder, "settings.json"),
+      JSON.stringify({
+        hooks: {
+          Stop: [
+            {
+              hooks: [
+                {
+                  type: "command",
+                  command: `'${join(oma, "hooks")}/oma-hook.sh' --vendor 'qoder' --event 'Stop'`,
+                },
+              ],
+            },
+          ],
+        },
+      }),
+    );
+    expect(otherInstallations(oma)).toEqual([minimax, qoder]);
+  });
 });

@@ -3,6 +3,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import pc from "picocolors";
 import { hookAndRoleHosts } from "../../../constants/vendors.js";
+import { globalHookWrapperPath } from "../../../platform/hooks-composer/oma-hook-wrapper.js";
 import { seedHostMcp } from "../../../platform/host-mcp.js";
 import { safeGetInstallMode } from "../../../platform/install-context.js";
 import { applyCursorRules } from "../../../platform/rules.js";
@@ -85,7 +86,11 @@ export function syncVendorSettings(
     const userDir = hostFolder("qoder").install;
     const dir = userScope ? userDir : join(ctx.nativeRoot, ".qoder");
     ctx.record(join(dir, "settings.json"), "write", "installQoderHooks");
-    ctx.record(join(dir, "hooks"), "write", "installQoderHooks");
+    ctx.record(
+      userScope ? globalHookWrapperPath(ctx.root) : join(dir, "hooks"),
+      "write",
+      "installQoderHooks",
+    );
     if (!userScope && existsSync(join(dir, "settings.local.json")))
       ctx.record(
         join(dir, "settings.local.json"),
@@ -186,7 +191,7 @@ export function syncVendorSettings(
       "applyKiroOmaHooksAgent",
     );
     if (!dryRun) {
-      applyKiroOmaHooksAgent(nativeRoot);
+      applyKiroOmaHooksAgent(nativeRoot, root);
     }
   }
 

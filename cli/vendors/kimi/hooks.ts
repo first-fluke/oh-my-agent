@@ -10,7 +10,11 @@ import {
   mergeMatchers,
   shellQuote,
 } from "../../platform/hooks-composer/hook-command.js";
-import { generateOmaHookWrapper } from "../../platform/hooks-composer/oma-hook-wrapper.js";
+import {
+  ensureGlobalHookWrapper,
+  generateOmaHookWrapper,
+  removeOldVendorWrapper,
+} from "../../platform/hooks-composer/oma-hook-wrapper.js";
 import { removeHookCopies } from "../../platform/hooks-composer/script-copy.js";
 import type { HookVariant } from "../../platform/hooks-composer/variant-types.js";
 import { chainTimeoutSeconds } from "../../platform/hooks-composer.js";
@@ -102,19 +106,19 @@ export function installKimiHooks(sourceDir: string): KimiHookInstallResult {
   }
 
   const hooksDir = join(base, "hooks");
-  mkdirSync(hooksDir, { recursive: true });
+  const global = safeGetInstallMode() === "global";
 
-  removeHookCopies(join(hooksDir, "oma"));
-
-  // 1. Write the oma-hook wrapper that resolves oma and execs `oma hook "$@"`.
-  const wrapperPath = join(hooksDir, OMA_HOOK_WRAPPER);
-  atomicWriteFileSync(
-    wrapperPath,
-    generateOmaHookWrapper(
-      safeGetInstallMode() === "global" ? sourceDir : undefined,
-    ),
-    { mode: 0o755 },
-  );
+  // 1. Write the oma-hook wrapper: global installs share the single wrapper in
+  //    OMA_HOME; project installs keep a self-contained copy in ~/.kimi-code/hooks.
+  const wrapperPath = global
+    ? ensureGlobalHookWrapper(sourceDir)
+    : join(hooksDir, OMA_HOOK_WRAPPER);
+  if (!global) {
+    mkdirSync(hooksDir, { recursive: true });
+    atomicWriteFileSync(wrapperPath, generateOmaHookWrapper(undefined), {
+      mode: 0o755,
+    });
+  }
 
   // 2. Merge our `[[hooks]]` entries into config.toml, preserving user config.
   //    A config that does not parse is left untouched: rewriting it from `{}`
@@ -137,6 +141,11 @@ export function installKimiHooks(sourceDir: string): KimiHookInstallResult {
   // User-owned config we merge into (not an oma-generated file), so it takes
   // the backup-keeping writer — same treatment as grok/kiro global settings.
   safeWriteFile(configPath, stringifyToml(parsed));
+
+  removeHookCopies(join(hooksDir, "oma"));
+  if (global) {
+    removeOldVendorWrapper(hooksDir);
+  }
 
   return { installed: true };
 }

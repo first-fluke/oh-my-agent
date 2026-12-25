@@ -1,4 +1,14 @@
-import { lstatSync, readFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import {
+  lstatSync,
+  readFileSync,
+  rmdirSync,
+  statSync,
+  unlinkSync,
+} from "node:fs";
+import { join } from "node:path";
+import { atomicWriteFileSync } from "../../utils/safe-write.js";
+import { OMA_HOOK_WRAPPER_FILENAME } from "./hook-command.js";
 
 /**
  * Well-known install locations, searched (in order) only when `oma` is not on
@@ -205,13 +215,125 @@ exit 0
 `;
 }
 
-/** True when `path` is a file `generateOmaHookWrapper` wrote, in any version. */
+/**
+ * Canonical SHA-256 digests of every unmodified `oma-hook.sh` wrapper body
+ * shipped by earlier releases (after normalizing CRLF to LF and stripping the
+ * optional `export OMA_HOME='...'` and `export OMA_HOOK_GLOBAL=1` lines).
+ *
+ * Used alongside the current `generateOmaHookWrapper()` digest so cleanup on
+ * `oma update`, `oma link`, and `oma uninstall` deletes ONLY unmodified
+ * OMA-generated copies and never removes user-modified scripts.
+ */
+const HISTORICAL_OMA_WRAPPER_HASHES: ReadonlySet<string> = new Set([
+  // 8c0596fde — Windows npm shim shortcut v1
+  "abd63a13e896d5bd2aa5f739fed707145dd53a3ffd0091361b67e8d92c2c5903",
+  // 6a98ca651 — OMA_HOOK_GLOBAL without Windows npm shim shortcut
+  "93e6164ba919d6bbc4d65c890be5960cf86c2937e1546569641e801c580616a5",
+  // 42d3d86f0 — fail-closed scm.merge_invariants
+  "df011c253dd70fa9b3da73dd76ccf43908eac8bcdff8792f4e76467b254fda9b",
+  // b3607ffbb / f0d5ed33b — OMA_HOOK_WRAPPER dedup
+  "4ab4fd72e42946b65dddc7e8e6d0ed0f63cfbcf7ccb8d7b299d7e20722f592cd",
+  // 23a2b1518 / 43b3fc71c — HOOK_DEDUP_PREAMBLE + hook run
+  "b91a77fbfcae010bd525f13c68e7de4587788793e7a6fd963f07146fc6688423",
+  // 23a2b1518 (qwen) — Qwen-specific dedup comment + hook run
+  "35f02fafca532437c3caa6f9f386cb31c236cc22e2b2dea828e70a3287d4bd7a",
+  // b2340eedd (qwen) — Qwen-specific dedup comment + hook run (earlier)
+  "d2609c30d65d4f8d6df65dd8c611142ec4adf7be8255f9328b6da12fff364f6a",
+  // 10754d483 — HOOK_DEDUP_PREAMBLE + legacy `oma hook "$@"`
+  "334aa5a971d320125536db817adb57fddc94b3aedfd3b04371a4d61c8764c09c",
+]);
+
+function normalizeWrapperBody(text: string): string {
+  const normalized = text.replace(/\r\n/g, "\n");
+  const shebang = "#!/usr/bin/env bash\n";
+  if (!normalized.startsWith(shebang)) return normalized;
+  let rest = normalized.slice(shebang.length);
+  rest = rest.replace(/^export OMA_HOME='(?:[^']|'"'"')*'\n/, "");
+  rest = rest.replace(/^export OMA_HOOK_GLOBAL=1\n/, "");
+  return `${shebang}${rest}`;
+}
+
+function wrapperBodyHash(text: string): string {
+  return createHash("sha256").update(normalizeWrapperBody(text)).digest("hex");
+}
+
+let currentWrapperHash: string | undefined;
+function knownOmaWrapperHashes(): ReadonlySet<string> {
+  if (!currentWrapperHash) {
+    currentWrapperHash = wrapperBodyHash(generateOmaHookWrapper());
+  }
+  return new Set([currentWrapperHash, ...HISTORICAL_OMA_WRAPPER_HASHES]);
+}
+
+/** True when `path` is an unmodified file `generateOmaHookWrapper` wrote, in any version. */
 export function isOmaWrapperScript(path: string): boolean {
   try {
     if (!lstatSync(path).isFile()) return false;
     const text = readFileSync(path, "utf-8");
-    return ["__oma_bin", "hook run"].every((marker) => text.includes(marker));
+    return knownOmaWrapperHashes().has(wrapperBodyHash(text));
   } catch {
     return false;
   }
+}
+
+/** Directory holding the single shared hook wrapper under `OMA_HOME`. */
+export function globalHookDir(omaHomeRoot: string): string {
+  return join(omaHomeRoot, "hooks");
+}
+
+/** Path of the single shared `oma-hook.sh` wrapper under `OMA_HOME`. */
+export function globalHookWrapperPath(omaHomeRoot: string): string {
+  return join(globalHookDir(omaHomeRoot), OMA_HOOK_WRAPPER_FILENAME);
+}
+
+function isUpToDateWrapper(path: string, expected: string): boolean {
+  try {
+    if (!lstatSync(path).isFile()) return false;
+    if (process.platform !== "win32" && (statSync(path).mode & 0o111) === 0)
+      return false;
+    return readFileSync(path, "utf8") === expected;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Write (or refresh when changed) the single global `oma-hook.sh` wrapper in
+ * `<omaHome>/hooks/oma-hook.sh`. Returns the wrapper path.
+ */
+export function ensureGlobalHookWrapper(omaHomeRoot: string): string {
+  const wrapperPath = globalHookWrapperPath(omaHomeRoot);
+  const wrapper = generateOmaHookWrapper(omaHomeRoot);
+  if (!isUpToDateWrapper(wrapperPath, wrapper)) {
+    atomicWriteFileSync(wrapperPath, wrapper, { mode: 0o755 });
+  }
+  return wrapperPath;
+}
+
+/**
+ * Remove an old duplicate OMA-managed `oma-hook.sh` inside a vendor folder.
+ *
+ * Verifies the script is an unmodified OMA wrapper (regular file + SHA-256
+ * match) before deleting so user-modified scripts and symlinks are never
+ * removed. Prunes `hooksDir` when empty unless `pruneEmptyDir` is false.
+ */
+export function removeOldVendorWrapper(
+  hooksDir: string,
+  options: { pruneEmptyDir?: boolean } = {},
+): boolean {
+  const wrapper = join(hooksDir, OMA_HOOK_WRAPPER_FILENAME);
+  if (!isOmaWrapperScript(wrapper)) return false;
+  try {
+    unlinkSync(wrapper);
+  } catch {
+    return false;
+  }
+  if (options.pruneEmptyDir !== false) {
+    try {
+      rmdirSync(hooksDir);
+    } catch {
+      // Directory still holds other files (e.g. oma.json, oma-hooks.json, or user scripts).
+    }
+  }
+  return true;
 }

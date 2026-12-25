@@ -5,7 +5,11 @@ import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { normalizedContentSha256 } from "../utils/hash.js";
 import { installVendorAgents } from "./agent-composer.js";
-import { type HookVariant, installHooksFromVariant } from "./hooks-composer.js";
+import {
+  generateOmaHookWrapper,
+  type HookVariant,
+  installHooksFromVariant,
+} from "./hooks-composer.js";
 import { findHostWiring } from "./host-wiring.js";
 import {
   installOpencodePlugin,
@@ -205,5 +209,29 @@ describe("findHostWiring", () => {
       "# Mine\n\n<!-- OMA:START -->\noma\n<!-- OMA:END -->\n\nUse tabs.\n",
     );
     expect(find("AGENTS.md")?.content).toBe("# Mine\n\nUse tabs.\n");
+  });
+
+  it("removes the shared OMA_HOME/hooks/oma-hook.sh on global uninstall and keeps a user-modified copy", () => {
+    const home = join(root, "home");
+    const omaHome = join(root, "oma-home");
+    fs.mkdirSync(home, { recursive: true });
+    const sharedWrapper = join(omaHome, "hooks", "oma-hook.sh");
+    fs.mkdirSync(dirname(sharedWrapper), { recursive: true });
+    fs.writeFileSync(sharedWrapper, generateOmaHookWrapper(omaHome));
+
+    const foundPaths = findHostWiring(omaHome, home, true).found.map(
+      (entry) => entry.path,
+    );
+    expect(foundPaths).toContain(sharedWrapper);
+    expect(foundPaths).toContain(join(omaHome, "hooks"));
+
+    // User-modified wrapper must NOT be scheduled for removal.
+    fs.writeFileSync(
+      sharedWrapper,
+      `${generateOmaHookWrapper(omaHome)}# user edit\n`,
+    );
+    expect(
+      findHostWiring(omaHome, home, true).found.map((entry) => entry.path),
+    ).not.toContain(sharedWrapper);
   });
 });

@@ -95,20 +95,24 @@ describe("Qoder hook contract", () => {
     expect(existsSync(join(root, ".qoder/hooks/oma"))).toBe(false);
   });
 
-  it("uses QODER_CONFIG_DIR for global wiring", () => {
+  it("uses QODER_CONFIG_DIR for global wiring and shares the OMA_HOME wrapper", () => {
+    const omaHome = join(root, "oma-home");
+    mkdirSync(omaHome, { recursive: true });
     _resetInstallContext();
-    setInstallContext({ installRoot: sourceDir, mode: "global" });
-    installQoderHooks(sourceDir, root, true);
+    setInstallContext({ installRoot: omaHome, mode: "global" });
+    installQoderHooks(omaHome, root, true);
     const settings = JSON.parse(
       readFileSync(join(root, "user/settings.json"), "utf8"),
     );
     expect(settings.hooks.Stop[0].hooks[0].command).toContain(
-      `${join(root, "user", "hooks")}/oma-hook.sh`,
+      `${join(omaHome, "hooks")}/oma-hook.sh`,
     );
     expect(settings.hooks.Stop[0].hooks[0].command).not.toContain(
       "$QODER_PROJECT_DIR",
     );
-    removeQoderHooks(sourceDir, true);
+    expect(existsSync(join(omaHome, "hooks/oma-hook.sh"))).toBe(true);
+    expect(existsSync(join(root, "user/hooks/oma-hook.sh"))).toBe(false);
+    removeQoderHooks(omaHome, true);
     expect(
       JSON.parse(readFileSync(join(root, "user/settings.json"), "utf8")),
     ).toEqual({});

@@ -1,4 +1,4 @@
-import { unlinkSync } from "node:fs";
+import { rmdirSync, unlinkSync } from "node:fs";
 import { join } from "node:path";
 import { isOmaWrapperScript } from "@cli/platform/hooks-composer/oma-hook-wrapper.js";
 import { removeHookCopies } from "@cli/platform/hooks-composer/script-copy.js";
@@ -53,4 +53,9 @@ export function removeQoderHooks(
   const wrapper = join(hooksDir, "oma-hook.sh");
   if (isOmaWrapperScript(wrapper)) unlinkSync(wrapper);
   removeHookCopies(join(hooksDir, "oma"));
+  try {
+    rmdirSync(hooksDir);
+  } catch {
+    // Other files remain or hooksDir is absent.
+  }
 }

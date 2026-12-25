@@ -13,6 +13,7 @@ describe("OMA global home", () => {
     expect(omaPaths({}, "/users/example")).toEqual({
       home,
       definitions: join(home, ".agents"),
+      hooks: join(home, "hooks"),
       state: join(home, "state"),
       serena: join(home, "state", "serena"),
       schedule: join(home, "schedule"),

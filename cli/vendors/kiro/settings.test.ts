@@ -1,7 +1,15 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { generateOmaHookWrapper } from "../../platform/hooks-composer/oma-hook-wrapper.js";
 import {
   _resetInstallContext,
   setInstallContext,
@@ -95,18 +103,49 @@ describe("kiro settings", () => {
     expect(readFileSync(path, "utf-8")).toBe(repairedText);
   });
 
-  it("uses the global wrapper path for the post-tool hook", () => {
+  it("uses the single OMA_HOME wrapper path for global installs and cleans up old vendor copies", () => {
     const root = tempRoot();
-    setInstallContext({ installRoot: root, mode: "global" });
+    const omaHome = join(root, "oma-home");
+    mkdirSync(omaHome, { recursive: true });
+    setInstallContext({ installRoot: omaHome, mode: "global" });
 
-    applyKiroOmaHooksAgent(root);
+    // Seed an old OMA-managed duplicate inside .kiro/hooks/
+    const oldHooksDir = join(root, ".kiro", "hooks");
+    mkdirSync(oldHooksDir, { recursive: true });
+    writeFileSync(
+      join(oldHooksDir, "oma-hook.sh"),
+      generateOmaHookWrapper(omaHome),
+    );
 
+    applyKiroOmaHooksAgent(root, omaHome);
+
+    const sharedWrapper = join(omaHome, "hooks", "oma-hook.sh");
     const agent = JSON.parse(
       readFileSync(join(root, KIRO_PROJECT_OMA_HOOKS_AGENT_PATH), "utf-8"),
     );
     expect(agent.hooks.postToolUse).toEqual(
-      kiroPostToolUse(`bash '${join(root, ".kiro", "hooks", "oma-hook.sh")}'`),
+      kiroPostToolUse(`bash '${sharedWrapper}'`),
     );
-    expect(needsKiroOmaHooksAgentUpdate(root)).toBe(false);
+    expect(existsSync(sharedWrapper)).toBe(true);
+    expect(existsSync(join(oldHooksDir, "oma-hook.sh"))).toBe(false);
+    expect(needsKiroOmaHooksAgentUpdate(root, omaHome)).toBe(false);
+  });
+
+  it("preserves a user-modified .kiro/hooks/oma-hook.sh during global cleanup", () => {
+    const root = tempRoot();
+    const omaHome = join(root, "oma-home");
+    mkdirSync(omaHome, { recursive: true });
+    setInstallContext({ installRoot: omaHome, mode: "global" });
+
+    const oldHooksDir = join(root, ".kiro", "hooks");
+    mkdirSync(oldHooksDir, { recursive: true });
+    const modified = `${generateOmaHookWrapper(omaHome)}# my custom tweak\n`;
+    writeFileSync(join(oldHooksDir, "oma-hook.sh"), modified);
+
+    applyKiroOmaHooksAgent(root, omaHome);
+
+    expect(readFileSync(join(oldHooksDir, "oma-hook.sh"), "utf-8")).toBe(
+      modified,
+    );
   });
 });

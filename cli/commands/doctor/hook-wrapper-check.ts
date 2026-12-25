@@ -20,31 +20,50 @@
  * exits 0 when oma is missing so the agent is never blocked.
  */
 
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { safeGetInstallMode } from "../../platform/install-context.js";
+import { globalHookWrapperPath } from "../../platform/hooks-composer/oma-hook-wrapper.js";
+import {
+  safeGetInstallMode,
+  safeGetInstallRoot,
+} from "../../platform/install-context.js";
 import { findExecutable } from "../../utils/find-executable.js";
 import { hostPath, readFolders } from "../../utils/host-folder.js";
 import { VARIANT_ROUTES } from "../hook/dispatch.js";
 
 // ---------------------------------------------------------------------------
-// Vendor → hookDir table — derived from the embedded variant route table so
-// doctor coverage can never drift from what `oma hook run` actually dispatches.
-// antigravity is excluded: its `.agents/hooks.json` calls
+// Vendor → hookDir/settingsFile table — derived from the embedded variant
+// route table so doctor coverage can never drift from what `oma hook run`
+// actually dispatches. antigravity is excluded: its `.agents/hooks.json` calls
 // `oma hook script` directly — no oma-hook.sh wrapper exists for it.
 // ---------------------------------------------------------------------------
 
-const PROJECT_HOOK_DIRS: Array<{ vendor: string; hookDir: string }> =
-  Object.values(VARIANT_ROUTES)
-    .filter((v) => v.vendor !== "antigravity")
-    .map(({ vendor, hookDir }) => ({ vendor, hookDir }));
+const PROJECT_HOOK_VENDORS: Array<{
+  vendor: string;
+  hookDir: string;
+  settingsFile: string;
+}> = Object.values(VARIANT_ROUTES)
+  .filter((v) => v.vendor !== "antigravity")
+  .map(({ vendor, hookDir, settingsFile }) => ({
+    vendor,
+    hookDir,
+    settingsFile,
+  }));
 
 /** The folder of a global install, for the hosts whose variant names another. */
 const USER_HOOK_DIRS: Record<string, string> = {
   copilot: ".copilot/hooks",
   kimi: ".kimi-code/hooks",
   minimax: ".minimax",
+};
+
+/** Global settings/registration file for hosts whose variant names another. */
+const USER_SETTINGS_FILES: Record<string, string> = {
+  copilot: ".copilot/hooks/oma.json",
+  kimi: ".kimi-code/config.toml",
+  kiro: ".kiro/agents/oma-hooks.json",
+  minimax: ".minimax/hooks.json",
 };
 
 /** Filename written by generateOmaHookWrapper / installHooksFromVariant. */
@@ -108,6 +127,8 @@ export interface HookWrapperCheck {
   vendor: string;
   wrapperPath: string;
   status: HookWrapperCheckStatus;
+  /** Short warning label when status === "warning". */
+  reason?: string;
   /** Human-readable remediation hint, present when status === "warning". */
   remediation?: string;
 }
@@ -134,9 +155,21 @@ function checkWrapper(
     vendor,
     wrapperPath,
     status: "warning",
+    reason: "oma binary not resolvable",
     remediation:
       "Hooks can't find oma — reinstall it, or set OMA_BIN to its path",
   };
+}
+
+function registersOmaWrapper(settingsPath: string): boolean {
+  if (!existsSync(settingsPath)) return false;
+  try {
+    return readFileSync(settingsPath, "utf-8").includes(
+      OMA_HOOK_WRAPPER_FILENAME,
+    );
+  } catch {
+    return false;
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -145,6 +178,11 @@ function checkWrapper(
 
 /**
  * Collect oma-hook.sh resolvability checks for all hook-model vendors.
+ *
+ * Project installs place a self-contained wrapper in each vendor's `hookDir`.
+ * Global installs share one wrapper in `<OMA_HOME>/hooks/oma-hook.sh` and
+ * register its path in each host's settings file (falling back to a legacy
+ * per-vendor wrapper when present so pre-consolidation installs still work).
  *
  * @param nativeRoot - The project root, or HOME for a global install.
  * @param env - Process environment; defaults to `process.env`.
@@ -156,12 +194,47 @@ export function collectHookWrapperChecks(
   platform: NodeJS.Platform = process.platform,
 ): HookWrapperCheck[] {
   const global = safeGetInstallMode() === "global";
-  return PROJECT_HOOK_DIRS.map(({ vendor, hookDir }) => {
+  const folders = global ? readFolders() : undefined;
+  const sharedWrapper = global
+    ? globalHookWrapperPath(safeGetInstallRoot())
+    : undefined;
+
+  return PROJECT_HOOK_VENDORS.map(({ vendor, hookDir, settingsFile }) => {
     const dir = (global ? USER_HOOK_DIRS[vendor] : undefined) ?? hookDir;
-    const wrapperPath = join(
-      hostPath(nativeRoot, dir, global, readFolders()),
+    const localWrapper = join(
+      hostPath(nativeRoot, dir, global, folders),
       OMA_HOOK_WRAPPER_FILENAME,
     );
-    return checkWrapper(vendor, wrapperPath, env, platform);
+    if (!global || !sharedWrapper) {
+      return checkWrapper(vendor, localWrapper, env, platform);
+    }
+
+    const userSettings = hostPath(
+      nativeRoot,
+      USER_SETTINGS_FILES[vendor] ?? settingsFile,
+      true,
+      folders,
+    );
+    if (registersOmaWrapper(userSettings)) {
+      if (existsSync(sharedWrapper)) {
+        return checkWrapper(vendor, sharedWrapper, env, platform);
+      }
+      if (existsSync(localWrapper)) {
+        return checkWrapper(vendor, localWrapper, env, platform);
+      }
+      return {
+        vendor,
+        wrapperPath: sharedWrapper,
+        status: "warning",
+        reason: "hook wrapper missing",
+        remediation:
+          "Hook wrapper is missing — run `oma link --global` to regenerate it",
+      };
+    }
+
+    if (existsSync(localWrapper)) {
+      return checkWrapper(vendor, localWrapper, env, platform);
+    }
+    return { vendor, wrapperPath: sharedWrapper, status: "skip" };
   });
 }

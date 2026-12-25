@@ -102,7 +102,7 @@ export function renderHookWrappers(report: DoctorReport): void {
       lines.push(`${pc.green("✅")} ${check.vendor}`);
     } else {
       lines.push(
-        `${pc.yellow("⚠️")} ${check.vendor}: oma binary not resolvable`,
+        `${pc.yellow("⚠️")} ${check.vendor}: ${check.reason ?? "oma binary not resolvable"}`,
       );
       if (check.remediation) {
         lines.push(pc.dim(`   → ${check.remediation}`));

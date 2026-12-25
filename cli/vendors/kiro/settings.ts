@@ -1,6 +1,14 @@
 import { existsSync, readFileSync } from "node:fs";
 import { shellQuote } from "../../platform/hooks-composer/hook-command.js";
-import { safeGetInstallMode } from "../../platform/install-context.js";
+import {
+  ensureGlobalHookWrapper,
+  globalHookWrapperPath,
+  removeOldVendorWrapper,
+} from "../../platform/hooks-composer/oma-hook-wrapper.js";
+import {
+  safeGetInstallMode,
+  safeGetInstallRoot,
+} from "../../platform/install-context.js";
 import { hostPath } from "../../utils/host-folder.js";
 import { readJsonMergeBaseOrWarn } from "../../utils/merge-read.js";
 import { safeWriteJson } from "../../utils/safe-write.js";
@@ -90,9 +98,12 @@ export function kiroPath(cwd: string, path: string): string {
   return hostPath(cwd, path, safeGetInstallMode() === "global");
 }
 
-function kiroOmaHooksAgent(cwd: string) {
+function kiroOmaHooksAgent(
+  _cwd: string,
+  sourceDir: string = safeGetInstallRoot(),
+) {
   if (safeGetInstallMode() !== "global") return OMA_KIRO_HOOKS_AGENT;
-  const wrapper = shellQuote(kiroPath(cwd, ".kiro/hooks/oma-hook.sh"));
+  const wrapper = shellQuote(globalHookWrapperPath(sourceDir));
   return {
     ...OMA_KIRO_HOOKS_AGENT,
     hooks: Object.fromEntries(
@@ -110,10 +121,14 @@ function kiroOmaHooksAgent(cwd: string) {
   };
 }
 
-export function needsKiroOmaHooksAgentUpdate(cwd: string): boolean {
+export function needsKiroOmaHooksAgentUpdate(
+  cwd: string,
+  sourceDir: string = safeGetInstallRoot(),
+): boolean {
   const agent = readJson(kiroPath(cwd, KIRO_PROJECT_OMA_HOOKS_AGENT_PATH));
   return (
-    JSON.stringify(agent.hooks) !== JSON.stringify(kiroOmaHooksAgent(cwd).hooks)
+    JSON.stringify(agent.hooks) !==
+    JSON.stringify(kiroOmaHooksAgent(cwd, sourceDir).hooks)
   );
 }
 
@@ -122,12 +137,22 @@ export function needsKiroOmaHooksAgentUpdate(cwd: string): boolean {
  * `.kiro/settings/cli.json`. Install a local default agent so ordinary
  * `kiro-cli chat` runs the OMA prompt/boundary/injection chain.
  */
-export function applyKiroOmaHooksAgent(cwd: string): void {
-  if (needsKiroOmaHooksAgentUpdate(cwd)) {
+export function applyKiroOmaHooksAgent(
+  cwd: string,
+  sourceDir: string = safeGetInstallRoot(),
+): void {
+  const global = safeGetInstallMode() === "global";
+  if (global) {
+    ensureGlobalHookWrapper(sourceDir);
+  }
+  if (needsKiroOmaHooksAgentUpdate(cwd, sourceDir)) {
     writeJson(
       kiroPath(cwd, KIRO_PROJECT_OMA_HOOKS_AGENT_PATH),
-      kiroOmaHooksAgent(cwd),
+      kiroOmaHooksAgent(cwd, sourceDir),
     );
+  }
+  if (global) {
+    removeOldVendorWrapper(kiroPath(cwd, ".kiro/hooks"));
   }
 
   const settingsPath = kiroPath(cwd, KIRO_PROJECT_SETTINGS_PATH);

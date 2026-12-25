@@ -15,8 +15,11 @@ import {
 } from "./hooks-composer/hook-command.js";
 import { withLifecycleHookEvents } from "./hooks-composer/lifecycle.js";
 import {
+  ensureGlobalHookWrapper,
   generateOmaHookWrapper,
+  globalHookDir,
   isOmaWrapperScript,
+  removeOldVendorWrapper,
 } from "./hooks-composer/oma-hook-wrapper.js";
 import { removeHookCopies } from "./hooks-composer/script-copy.js";
 import { mergeIntoSettings } from "./hooks-composer/settings-merge.js";
@@ -27,7 +30,13 @@ export {
   buildOmaHookCmd,
   mergeMatchers,
 } from "./hooks-composer/hook-command.js";
-export { generateOmaHookWrapper } from "./hooks-composer/oma-hook-wrapper.js";
+export {
+  ensureGlobalHookWrapper,
+  generateOmaHookWrapper,
+  globalHookDir,
+  globalHookWrapperPath,
+  removeOldVendorWrapper,
+} from "./hooks-composer/oma-hook-wrapper.js";
 export {
   isOmaManagedHookGroup,
   mergeHookGroups,
@@ -67,11 +76,14 @@ export function chainTimeoutSeconds(
  *   --event <e> [--matcher <m>]`.  oma runs the WHOLE handler chain in-process
  *   — no longer one entry per handler script.
  *
- * ### ONE wrapper per vendor
- * A single `oma-hook.sh` is written to `hookDir`. It resolves the oma binary
- * ($OMA_BIN → PATH → known install dirs → exit 0 fail-open) and `exec`s
- * `oma hook "$@"`. The script is identical on every machine — no install-time
- * path is baked in, so a committed hook dir carries nobody's home directory.
+ * ### Wrapper placement
+ * - **Project installs** stay self-contained inside the repository: one
+ *   machine-independent `oma-hook.sh` per vendor `hookDir` (no install-time
+ *   path baked in, safe to commit).
+ * - **Global installs** write ONE shared `oma-hook.sh` under `OMA_HOME`
+ *   (`<OMA_HOME>/hooks/oma-hook.sh`) with `OMA_HOME` and `OMA_HOOK_GLOBAL=1`
+ *   bound, register its path in every host's global config, and clean up old
+ *   unmodified OMA-managed duplicates in vendor folders once settings succeed.
  *
  * `targetDir` is the project, or HOME for a global installation, whose files go
  * into the user folder of the host (`hostPath`).
@@ -102,13 +114,13 @@ export function installHooksFromVariant(
   const hooksDest = hostPath(targetDir, variant.hookDir, global);
   const settingsFile = hostPath(targetDir, variant.settingsFile, global);
   const commandVariant = globalHome
-    ? { ...variant, projectDirEnv: null, hookDir: hooksDest }
+    ? { ...variant, projectDirEnv: null, hookDir: globalHookDir(globalHome) }
     : variant;
   const bindHome = (command: string) =>
     globalHome ? `OMA_HOME=${shellQuote(globalHome)} ${command}` : command;
   const wrapperPath = join(hooksDest, OMA_HOOK_WRAPPER_FILENAME);
-  const wrapper = generateOmaHookWrapper(globalHome);
   if (
+    !globalHome &&
     variant.vendor === "qoder" &&
     existsSync(wrapperPath) &&
     !isOmaWrapperScript(wrapperPath)
@@ -120,13 +132,19 @@ export function installHooksFromVariant(
   }
   removeHookCopies(join(hooksDest, "oma"));
 
-  // 1. Write the single oma-hook wrapper (one per vendor hookDir).
-  if (
-    variant.vendor !== "qoder" ||
-    !existsSync(wrapperPath) ||
-    readFileSync(wrapperPath, "utf8") !== wrapper
-  ) {
-    atomicWriteFileSync(wrapperPath, wrapper, { mode: 0o755 });
+  // 1. Write the oma-hook wrapper: one shared copy in OMA_HOME for global
+  //    installs, or one self-contained copy per vendor hookDir for projects.
+  if (globalHome) {
+    ensureGlobalHookWrapper(globalHome);
+  } else {
+    const wrapper = generateOmaHookWrapper();
+    if (
+      variant.vendor !== "qoder" ||
+      !existsSync(wrapperPath) ||
+      readFileSync(wrapperPath, "utf8") !== wrapper
+    ) {
+      atomicWriteFileSync(wrapperPath, wrapper, { mode: 0o755 });
+    }
   }
 
   // 2. Build hook entries from events.
@@ -213,8 +231,14 @@ export function installHooksFromVariant(
   if (variant.extra) Object.assign(extra, variant.extra);
 
   // 4. Merge into settings file (or write Grok-native hook file).
+  let settingsUpdated = false;
   if (variant.vendor === "qoder") {
-    mergeQoderSettings(settingsFile, hookEntries, extra, global);
+    settingsUpdated = mergeQoderSettings(
+      settingsFile,
+      hookEntries,
+      extra,
+      global,
+    );
   } else if (variant.style === "copilot") {
     // Copilot reads one flat JSON file per source. Its entries use `bash` and
     // `timeoutSec` and are not nested under `hooks[]`, unlike Claude settings.
@@ -231,7 +255,10 @@ export function installHooksFromVariant(
         })),
       );
     }
-    mergeIntoSettings(settingsFile, copilotEntries, { ...extra, version: 1 });
+    settingsUpdated = mergeIntoSettings(settingsFile, copilotEntries, {
+      ...extra,
+      version: 1,
+    });
   } else if (variant.vendor === "grok") {
     // Grok discovers hooks from .grok/hooks/*.json files (directory-based).
     // Write a single well-named file with the double-nested shape Grok expects.
@@ -241,21 +268,29 @@ export function installHooksFromVariant(
       settingsFile,
       `${JSON.stringify(grokPayload, null, 2)}\n`,
     );
+    settingsUpdated = true;
   } else if (variant.skipSettingsMerge) {
     // Kiro: the CLI reads hooks from .kiro/agents/oma-hooks.json (written by
     // applyKiroOmaHooksAgent), not from settingsFile — merging hookEntries into
     // .kiro/settings/cli.json would be dead config it never loads. The wrapper
-    // (step 1) still backs the agent JSON's commands. Only
+    // (step 1) still backs the agent JSON's commands, and applyKiroOmaHooksAgent
+    // cleans up any old vendor wrapper after rewriting the agent JSON. Only
     // `extra` (statusLine/permissions) is still merged, when the variant has any
     // (Kiro has none today).
     if (Object.keys(extra).length > 0) {
       mergeIntoSettings(settingsFile, {}, extra);
     }
   } else {
-    mergeIntoSettings(
+    settingsUpdated = mergeIntoSettings(
       settingsFile,
       hookEntries,
       Object.keys(extra).length > 0 ? extra : undefined,
     );
+  }
+
+  // 5. After global settings point at the single OMA_HOME wrapper, safely
+  //    remove any old unmodified OMA-managed duplicate in the vendor folder.
+  if (globalHome && settingsUpdated) {
+    removeOldVendorWrapper(hooksDest);
   }
 }

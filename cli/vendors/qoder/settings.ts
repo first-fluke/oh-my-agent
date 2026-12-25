@@ -27,7 +27,7 @@ function omaCommand(value: unknown): boolean {
   return (
     isRecord(value) &&
     typeof value.command === "string" &&
-    /^(?:'[^']*(?:'\\''[^']*)*[\\/]hooks\/oma-hook\.sh'|"\$QODER_PROJECT_DIR\/\.qoder\/hooks\/oma-hook\.sh") --vendor 'qoder' --event '[A-Za-z]+'(?: --matcher '[^']*(?:'\\''[^']*)*')?$/.test(
+    /^(?:'[^']*(?:'\\''[^']*)*[\\/]hooks[\\/]oma-hook\.sh'|"\$QODER_PROJECT_DIR\/\.qoder\/hooks\/oma-hook\.sh") --vendor 'qoder' --event '[A-Za-z]+'(?: --matcher '[^']*(?:'\\''[^']*)*')?$/.test(
       value.command,
     )
   );
@@ -77,15 +77,15 @@ export function mergeQoderSettings(
   entries: Record<string, unknown[]>,
   extra: Record<string, unknown>,
   userScope: boolean,
-): void {
+): boolean {
   const before = readSettings(path);
-  if (!before) return;
+  if (!before) return false;
   const user = userScope
     ? {}
     : readSettings(join(hostFolder("qoder").read, "settings.json"));
   const localPath = join(dirname(path), "settings.local.json");
   const local = userScope ? {} : readSettings(localPath);
-  if (!user || !local) return;
+  if (!user || !local) return false;
   const after = mergeHooks(before, entries);
   const statusLine = before.statusLine ?? user.statusLine;
   if (
@@ -114,6 +114,7 @@ export function mergeQoderSettings(
       };
     writeChanged(localPath, local, localAfter);
   }
+  return true;
 }
 
 export function applyQoderGlobalDefaults(): string[] {

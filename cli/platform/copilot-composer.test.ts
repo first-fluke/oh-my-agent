@@ -96,10 +96,12 @@ describe("Copilot native projection", () => {
       const result = JSON.parse(
         readFileSync(join(target, expectedFile), "utf-8"),
       );
-      expect(existsSync(join(target, expectedDir, "oma-hook.sh"))).toBe(true);
+      const sharedWrapper = join(source, "hooks", "oma-hook.sh");
+      expect(existsSync(sharedWrapper)).toBe(true);
+      expect(existsSync(join(target, expectedDir, "oma-hook.sh"))).toBe(false);
       expect(existsSync(join(target, ".github"))).toBe(false);
       expect(slash(result.hooks.PreToolUse[0].bash)).toContain(
-        slash(join(target, expectedDir, "oma-hook.sh")),
+        slash(sharedWrapper),
       );
       expect(result.hooks.PreToolUse[0].bash).not.toContain(".github/hooks");
       expect(variant.hookDir).toBe(hookDir);
