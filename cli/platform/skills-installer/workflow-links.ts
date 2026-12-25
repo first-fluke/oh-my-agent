@@ -100,8 +100,8 @@ function syncWorkflowLinks(
       stat && !stat.isSymbolicLink() && !stat.isDirectory()
         ? "unexpected entry"
         : links.place(fileOf(name), links.workflow(name), "file", whole);
-    if (reason) outcome.skipped.push(`${label}/${name} (${reason})`);
-    else outcome.created.push(`${label}/${name}`);
+    if (reason) outcome.skipped.push(`${join(label, name)} (${reason})`);
+    else outcome.created.push(join(label, name));
   }
   return outcome;
 }
@@ -150,7 +150,7 @@ export function createVendorWorkflowSymlinks(
         skipped.push(`${label} (transient source; global links preserved)`);
         continue;
       }
-      skipped.push(...unavailable.map((reason) => `${label}/${reason}`));
+      skipped.push(...unavailable.map((reason) => join(label, reason)));
       const outcome = syncWorkflowLinks(
         links,
         dir,
@@ -176,7 +176,7 @@ export function installZcodeWorkflowCommands(
   installRoot: string,
   targetRoot = installRoot,
 ): LinkOutcome {
-  const label = ".zcode/commands";
+  const label = join(".zcode", "commands");
   const dir = join(targetRoot, ".zcode", "commands");
   const links = new VendorLinks(installRoot);
   if (

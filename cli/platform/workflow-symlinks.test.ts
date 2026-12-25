@@ -15,6 +15,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { linkedFile } from "../test/link-assertions.js";
+import { toPosixPath } from "../utils/fs-utils.js";
 import {
   WORKFLOW_LINK_LEDGER_PATH,
   WorkflowLinkLedger,
@@ -72,7 +73,7 @@ describe("createVendorWorkflowSymlinks", () => {
 
   it("links <vendor>/skills/<wf>/SKILL.md directly at the workflow file", () => {
     const res = createVendorWorkflowSymlinks(root, ["claude"], [WF]);
-    expect(res.created).toContain(`.claude/skills/${WF}`);
+    expect(res.created.map(toPosixPath)).toContain(`.claude/skills/${WF}`);
 
     const file = skillFile("claude");
     // Symlink on POSIX; hardlink fallback on unprivileged Windows.
@@ -84,7 +85,9 @@ describe("createVendorWorkflowSymlinks", () => {
     createVendorWorkflowSymlinks(root, ["claude"], [WF]);
     const res = createVendorWorkflowSymlinks(root, ["claude"], [WF]);
     expect(res.created).toHaveLength(0);
-    expect(res.skipped).toContain(`.claude/skills/${WF} (already linked)`);
+    expect(res.skipped.map(toPosixPath)).toContain(
+      `.claude/skills/${WF} (already linked)`,
+    );
   });
 
   it("replaces a legacy directory-symlink pointing at .agents/skills/<wf>", () => {
@@ -98,7 +101,7 @@ describe("createVendorWorkflowSymlinks", () => {
     symlinkSync(resolve(wrapper), join(vendorSkills, WF), "junction");
 
     const res = createVendorWorkflowSymlinks(root, ["claude"], [WF]);
-    expect(res.created).toContain(`.claude/skills/${WF}`);
+    expect(res.created.map(toPosixPath)).toContain(`.claude/skills/${WF}`);
     expect(linkedFile(skillFile("claude"), workflowFile())).toBe(
       resolve(workflowFile()),
     );
@@ -115,7 +118,7 @@ describe("createVendorWorkflowSymlinks", () => {
     );
 
     const res = createVendorWorkflowSymlinks(root, ["claude"], [WF]);
-    expect(res.created).toContain(`.claude/skills/${WF}`);
+    expect(res.created.map(toPosixPath)).toContain(`.claude/skills/${WF}`);
     expect(linkedFile(skillFile("claude"), workflowFile())).toBe(
       resolve(workflowFile()),
     );
@@ -128,7 +131,9 @@ describe("createVendorWorkflowSymlinks", () => {
     writeFileSync(join(dir, "SKILL.md"), userBody);
 
     const res = createVendorWorkflowSymlinks(root, ["claude"], [WF]);
-    expect(res.skipped).toContain(`.claude/skills/${WF} (real file exists)`);
+    expect(res.skipped.map(toPosixPath)).toContain(
+      `.claude/skills/${WF} (real file exists)`,
+    );
     expect(lstatSync(skillFile("claude")).isSymbolicLink()).toBe(false);
     expect(readFileSync(skillFile("claude"), "utf-8")).toBe(userBody);
   });
@@ -136,15 +141,15 @@ describe("createVendorWorkflowSymlinks", () => {
   it("skips workflows whose file is missing", () => {
     const res = createVendorWorkflowSymlinks(root, ["claude"], ["nonexistent"]);
     expect(res.created).toHaveLength(0);
-    expect(res.skipped).toContain(
+    expect(res.skipped.map(toPosixPath)).toContain(
       ".claude/skills/nonexistent (workflow missing)",
     );
   });
 
   it("handles multiple vendors", () => {
     const res = createVendorWorkflowSymlinks(root, ["claude", "codex"], [WF]);
-    expect(res.created).toContain(`.claude/skills/${WF}`);
-    expect(res.created).toContain(`.codex/skills/${WF}`);
+    expect(res.created.map(toPosixPath)).toContain(`.claude/skills/${WF}`);
+    expect(res.created.map(toPosixPath)).toContain(`.codex/skills/${WF}`);
     expect(linkedFile(skillFile("codex"), workflowFile())).toBe(
       resolve(workflowFile()),
     );
@@ -166,7 +171,9 @@ describe("createVendorWorkflowSymlinks", () => {
       const res = createVendorWorkflowSymlinks(root, ["claude"], [WF]);
 
       expect(res.created).toHaveLength(0);
-      expect(res.skipped).toContain(`.claude/skills/${WF} (already linked)`);
+      expect(res.skipped.map(toPosixPath)).toContain(
+        `.claude/skills/${WF} (already linked)`,
+      );
       expect(new WorkflowLinkLedger(root).owns(skillFile("claude"))).toBe(true);
     });
 
@@ -181,7 +188,7 @@ describe("createVendorWorkflowSymlinks", () => {
 
       const res = createVendorWorkflowSymlinks(root, ["claude"], [WF]);
 
-      expect(res.created).toContain(`.claude/skills/${WF}`);
+      expect(res.created.map(toPosixPath)).toContain(`.claude/skills/${WF}`);
       expect(linkedFile(skillFile("claude"), workflowFile())).toBe(
         resolve(workflowFile()),
       );
@@ -221,7 +228,9 @@ describe("createVendorWorkflowSymlinks", () => {
 
       const res = createVendorWorkflowSymlinks(root, ["claude"], [WF]);
 
-      expect(res.skipped).toContain(`.claude/skills/${WF} (real file exists)`);
+      expect(res.skipped.map(toPosixPath)).toContain(
+        `.claude/skills/${WF} (real file exists)`,
+      );
       expect(existsSync(ledgerFile())).toBe(false);
     });
 

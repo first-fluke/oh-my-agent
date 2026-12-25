@@ -15,6 +15,7 @@ import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 import { PRESETS } from "../constants/index.js";
 import { canCreateFileSymlink } from "../test/link-assertions.js";
+import { toPosixPath } from "../utils/fs-utils.js";
 import {
   inspectWorkflowAvailability,
   WORKFLOW_DEPENDENCIES,
@@ -118,8 +119,11 @@ describe("workflow selective-install requirements", () => {
       { recursive: true },
     );
     expect(
-      createVendorWorkflowSymlinks(f.root, ["claude", "codex"], ["unslop"])
-        .created,
+      createVendorWorkflowSymlinks(
+        f.root,
+        ["claude", "codex"],
+        ["unslop"],
+      ).created.map(toPosixPath),
     ).toEqual([".claude/skills/unslop", ".codex/skills/unslop"]);
     for (const vendor of ["claude", "codex"]) {
       expect(
@@ -153,7 +157,9 @@ describe("workflow selective-install requirements", () => {
     f.skill("oma-docs");
     expect(inspectWorkflowAvailability(f.root, "docs").available).toBe(true);
     expect(
-      createVendorWorkflowSymlinks(f.root, ["claude"], ["docs"]).created,
+      createVendorWorkflowSymlinks(f.root, ["claude"], ["docs"]).created.map(
+        toPosixPath,
+      ),
     ).toEqual([".claude/skills/docs"]);
     expect(readdirSync(join(f.root, ".agents/skills"))).toHaveLength(
       selected.length + 1,
@@ -183,7 +189,9 @@ describe("workflow selective-install requirements", () => {
       missingConditional: ["oma-backend"],
     });
     expect(
-      createVendorWorkflowSymlinks(f.root, ["claude"], ["custom"]).created,
+      createVendorWorkflowSymlinks(f.root, ["claude"], ["custom"]).created.map(
+        toPosixPath,
+      ),
     ).toEqual([".claude/skills/custom"]);
     expect(existsSync(join(f.root, ".agents/skills/oma-backend"))).toBe(false);
   });

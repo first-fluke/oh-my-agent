@@ -12,6 +12,7 @@ import {
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { toPosixPath } from "../../utils/fs-utils.js";
 import {
   migrateRemoveSkillLab,
   removeEvolutionJobs,
@@ -79,9 +80,9 @@ describe("045 remove skill lab", () => {
   it("moves an overlaid link back to the installed skill and keeps the overlay", () => {
     const link = overlaidLink();
 
-    expect(migrateRemoveSkillLab.up(root, { vendors: ["cursor"] })).toEqual([
-      expect.stringContaining(".cursor/skills/oma-docs"),
-    ]);
+    expect(
+      migrateRemoveSkillLab.up(root, { vendors: ["cursor"] }).map(toPosixPath),
+    ).toEqual([expect.stringContaining(".cursor/skills/oma-docs")]);
     expect(resolve(link, "..", readlinkSync(link))).toBe(
       join(root, ".agents/skills/oma-docs"),
     );

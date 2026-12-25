@@ -13,6 +13,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { canCreateFileSymlink, linkedFile } from "../test/link-assertions.js";
+import { toPosixPath } from "../utils/fs-utils.js";
 import { WORKFLOW_DEPENDENCIES } from "./skills-installer/workflow-dependencies.js";
 import { installZcodeWorkflowCommands } from "./skills-installer.js";
 
@@ -69,8 +70,8 @@ describe("installZcodeWorkflowCommands", () => {
         linkedFile(commandPath(root, name), workflowPath(root, name)),
       ).toBe(resolve(workflowPath(root, name)));
     }
-    expect(created).toContain(".zcode/commands/ralph");
-    expect(created).toContain(".zcode/commands/debug");
+    expect(created.map(toPosixPath)).toContain(".zcode/commands/ralph");
+    expect(created.map(toPosixPath)).toContain(".zcode/commands/debug");
   });
 
   it("skips subdirectories under workflows/", () => {
@@ -116,9 +117,9 @@ describe("installZcodeWorkflowCommands", () => {
     mkdirSync(join(root, ".zcode", "commands"), { recursive: true });
     linkSync(workflowPath(root, "ralph"), commandPath(root, "ralph"));
     // The first run adopts the live hardlink.
-    expect(installZcodeWorkflowCommands(root).skipped).toContain(
-      ".zcode/commands/ralph (already linked)",
-    );
+    expect(
+      installZcodeWorkflowCommands(root).skipped.map(toPosixPath),
+    ).toContain(".zcode/commands/ralph (already linked)");
     rmSync(workflowPath(root, "ralph"));
 
     installZcodeWorkflowCommands(root);
@@ -157,7 +158,9 @@ describe("installZcodeWorkflowCommands", () => {
 
     expect(lstatSync(realDebug).isSymbolicLink()).toBe(false);
     expect(readFileSync(realDebug, "utf-8")).toBe("user override\n");
-    expect(skipped).toContain(".zcode/commands/debug (real file exists)");
+    expect(skipped.map(toPosixPath)).toContain(
+      ".zcode/commands/debug (real file exists)",
+    );
   });
 
   it("is idempotent on repeated calls", () => {
@@ -171,7 +174,9 @@ describe("installZcodeWorkflowCommands", () => {
       linkedFile(commandPath(root, "ralph"), workflowPath(root, "ralph")),
     ).toBe(resolve(workflowPath(root, "ralph")));
     expect(created).toHaveLength(0);
-    expect(skipped).toContain(".zcode/commands/ralph (already linked)");
+    expect(skipped.map(toPosixPath)).toContain(
+      ".zcode/commands/ralph (already linked)",
+    );
   });
 
   it("does nothing when the workflows source does not exist", () => {

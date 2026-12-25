@@ -437,7 +437,7 @@ describe("createVendorSymlinks", () => {
       join(mockTargetDir, ".claude/skills/oma-frontend"),
       "dir",
     );
-    expect(result.created).toContain(".claude/skills/oma-frontend");
+    expect(result.created.map(n)).toContain(".claude/skills/oma-frontend");
   });
 
   it("should skip when source skill directory is missing", () => {
@@ -456,7 +456,7 @@ describe("createVendorSymlinks", () => {
     );
 
     expect(fs.symlinkSync).not.toHaveBeenCalled();
-    expect(result.skipped).toContain(
+    expect(result.skipped.map(n)).toContain(
       ".claude/skills/oma-missing (source missing)",
     );
   });
@@ -487,7 +487,7 @@ describe("createVendorSymlinks", () => {
 
     expect(fs.symlinkSync).not.toHaveBeenCalled();
     expect(fs.unlinkSync).not.toHaveBeenCalled();
-    expect(result.skipped).toContain(
+    expect(result.skipped.map(n)).toContain(
       ".claude/skills/oma-frontend (already linked)",
     );
   });
@@ -513,7 +513,7 @@ describe("createVendorSymlinks", () => {
 
     expect(fs.unlinkSync).toHaveBeenCalledWith(linkPath);
     expect(fs.symlinkSync).toHaveBeenCalled();
-    expect(result.created).toContain(".claude/skills/oma-frontend");
+    expect(result.created.map(n)).toContain(".claude/skills/oma-frontend");
   });
 
   it("should skip when real directory exists (not a symlink)", () => {
@@ -532,7 +532,7 @@ describe("createVendorSymlinks", () => {
 
     expect(fs.symlinkSync).not.toHaveBeenCalled();
     expect(fs.unlinkSync).not.toHaveBeenCalled();
-    expect(result.skipped).toContain(
+    expect(result.skipped.map(n)).toContain(
       ".claude/skills/oma-frontend (real dir exists)",
     );
   });
@@ -549,8 +549,8 @@ describe("createVendorSymlinks", () => {
     );
 
     expect(fs.symlinkSync).toHaveBeenCalledTimes(2);
-    expect(result.created).toContain(".claude/skills/oma-frontend");
-    expect(result.created).toContain(".github/skills/oma-frontend");
+    expect(result.created.map(n)).toContain(".claude/skills/oma-frontend");
+    expect(result.created.map(n)).toContain(".github/skills/oma-frontend");
   });
 
   // --- Hermes (HOME-base) and path-traversal defense ---
@@ -596,7 +596,7 @@ describe("createVendorSymlinks", () => {
     );
 
     expect(fs.symlinkSync).not.toHaveBeenCalled();
-    expect(result.skipped).toContain(
+    expect(result.skipped.map(n)).toContain(
       ".claude/skills/oma-frontend (source escapes SSOT base)",
     );
   });
@@ -625,7 +625,7 @@ describe("createVendorSymlinks", () => {
       join("/fixture-home", ".hermes/skills/oma/oma-frontend"),
     );
 
-    expect(result.created).toContain(".claude/skills/oma-frontend");
+    expect(result.created.map(n)).toContain(".claude/skills/oma-frontend");
     expect(result.created.map(n)).toContain(
       "~/.hermes/skills/oma/oma-frontend",
     );
@@ -681,7 +681,7 @@ describe("createVendorSymlinks for a host with native discovery", () => {
 
     expect(fs.symlinkSync).not.toHaveBeenCalled();
     expect(result.created).toHaveLength(0);
-    expect(result.skipped).toContain(
+    expect(result.skipped.map(n)).toContain(
       ".qwen/skills/oma-test (native .agents/skills discovery)",
     );
   });
