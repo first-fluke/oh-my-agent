@@ -8,6 +8,9 @@ export interface RestrictionOptions {
   /** Approves file edits and nothing else. Requires a built-in edit-only mode
    * or an explicit edit_only_flag. */
   editOnly?: boolean;
+  /** A reviewer's own options (see reviewer-launch.ts); they stand for
+   * `readOnly` and are taken as they are. */
+  restricted?: string[];
 }
 
 /** Flags that approve every tool call; no restricted launch carries one. */
@@ -142,15 +145,15 @@ function flagValues(args: string[]): Array<[string, string | undefined]> {
 export function resolveRestrictionArgs(
   vendor: string,
   vendorConfig: VendorConfig,
-  { readOnly, editOnly }: RestrictionOptions,
+  { readOnly, editOnly, restricted }: RestrictionOptions,
 ): string[] | null {
   if (readOnly && editOnly) {
     throw new ConfigError(
       "read-only and edit-only are mutually exclusive; choose one restriction.",
     );
   }
-  if (!readOnly && !editOnly) return null;
-  const { name, option, builtIn, conflict } = readOnly ? READ_ONLY : EDIT_ONLY;
+  if (!readOnly && !editOnly && !restricted) return null;
+  const { name, option, builtIn, conflict } = editOnly ? EDIT_ONLY : READ_ONLY;
   const refuse = (reason: string): never => {
     throw new ConfigError(
       `${name} mode for vendor '${vendor}': ${reason}; refusing to launch.`,
@@ -159,16 +162,18 @@ export function resolveRestrictionArgs(
 
   const configured = vendorConfig[option];
   const args =
-    configured === undefined
+    restricted ??
+    (configured === undefined
       ? Object.hasOwn(builtIn, vendor) && builtIn[vendor]
-      : splitArgs(configured);
+      : splitArgs(configured));
   if (!args) {
     return refuse(`no built-in ${name} mode or ${option} is available`);
   }
   if (args.length === 0 || args.some((arg) => !arg.trim())) {
     refuse(`${option} must contain a non-empty restriction`);
   }
-  for (const source of [args, splitArgs(vendorConfig.isolation_flags ?? "")]) {
+  const isolation = splitArgs(vendorConfig.isolation_flags ?? "");
+  for (const source of restricted ? [isolation] : [args, isolation]) {
     for (const [flag, value] of flagValues(source)) {
       if (BLANKET_APPROVAL_FLAGS.has(flag)) {
         refuse("configured flags approve every tool call");

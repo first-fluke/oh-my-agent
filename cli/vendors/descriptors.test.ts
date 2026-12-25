@@ -1,5 +1,10 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { VENDOR_DESCRIPTORS, vendorDescriptor } from "./descriptors.js";
+import {
+  readingTools,
+  VENDOR_DESCRIPTORS,
+  vendorDescriptor,
+} from "./descriptors.js";
 
 describe("VENDOR_DESCRIPTORS", () => {
   it("has a built-in variant only for the hosts that need one", () => {
@@ -45,5 +50,25 @@ describe("VENDOR_DESCRIPTORS", () => {
       "antigravity",
       "minimax",
     ]);
+  });
+});
+
+describe("readingTools", () => {
+  it("has the tools that oma-code marks as reading only", () => {
+    const offers = readFileSync(
+      new URL("../../crates/oma-code/src/offers.rs", import.meta.url),
+      "utf8",
+    );
+    const operations = [...offers.matchAll(/operation: "(\w+)"/g)];
+    expect(readingTools("oma-code")).toEqual(
+      operations.map(([, name]) => `code_${name}`),
+    );
+    // One mark stands for all of them.
+    const marks = [...offers.matchAll(/"readOnlyHint": (\w+)/g)];
+    expect(new Set(marks.map(([, mark]) => mark))).toEqual(new Set(["true"]));
+  });
+
+  it.each(["serena", "gortex", "toString"])("has none of %s", (server) => {
+    expect(readingTools(server)).toEqual([]);
   });
 });

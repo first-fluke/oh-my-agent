@@ -120,8 +120,8 @@ export function planDispatch(
   env: NodeJS.ProcessEnv = process.env,
   options: PlanDispatchOptions = {},
 ): DispatchPlan {
-  const { readOnly = false, editOnly = false, workspace } = options;
-  const restrictions = { readOnly, editOnly, workspace };
+  const { readOnly = false, editOnly = false, restricted, workspace } = options;
+  const restrictions = { readOnly, editOnly, restricted, workspace };
   if (options.model !== undefined && !options.model.trim())
     throw new ConfigError("explicit model must not be empty.");
   // Before the config-fallback catch below and any vendor capability probe.

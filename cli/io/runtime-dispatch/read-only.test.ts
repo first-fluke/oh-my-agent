@@ -221,6 +221,21 @@ describe("required read-only dispatch", () => {
     expect(invocation.args).toEqual(["--read-only", prompt]);
   });
 
+  it("takes the options of a reviewer as they are, and none that undoes them", () => {
+    const start = (config: VendorConfig) =>
+      buildExternalInvocation("grok", config, "-p", prompt, undefined, {
+        restricted: ["--sandbox", "read-only"],
+      });
+
+    expect(start({ auto_approve_flag: "--yolo" }).args).toEqual([
+      "--sandbox",
+      "read-only",
+      "-p",
+      prompt,
+    ]);
+    expect(() => start({ isolation_flags: "--yolo" })).toThrow(/read-only/i);
+  });
+
   it("does not restrict a normal mutable dispatch", () => {
     const invocation = buildNativeInvocation("kiro", "reviewer", prompt, {});
     expect(invocation.args).toContain("--trust-all-tools");

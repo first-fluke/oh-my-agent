@@ -227,7 +227,7 @@ vendors:
 | `command` | 可执行字符串 | 要运行的二进制文件。 |
 | `subcommand` | 字符串 | 插入选项之前的子命令，例如 `codex exec`。 |
 | `prompt_flag` | 字符串，或使用 `none`/`null` 禁用 | 与提示配对的标志；禁用时使用位置提示。 |
-| `auto_approve_flag` | 字符串 | 可写运行的供应商权限绕过标志。只读模式下抑制。 |
+| `auto_approve_flag` | 字符串 | 可写运行的供应商权限绕过标志。只读模式下抑制，`oma agent review` 从不使用它。 |
 | `read_only_flag` | 字符串 | 供应商只读标志。缺少时，构建器使用供应商专属回退或发出警告。 |
 | `edit_only_flag` | 字符串 | 只批准文件编辑的供应商标志，供 `--edit-only` 使用。缺少时，构建器使用内置模式；没有内置模式的供应商会拒绝启动。批准所有工具的标志会被拒绝。 |
 | `output_format_flag` | 字符串 | 选择机器可读输出的标志。 |

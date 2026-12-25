@@ -708,9 +708,26 @@ oma agent review [--vendor <vendor>] [-p <prompt>] [-w <path>] [--no-uncommitted
 **Co robi:**
 - Działa w nowej sesji albo w tej wskazanej przez `--session-id`.
 - Dla `codex`: używa natywnego podpolecenia `codex review`.
-- Dla `claude`, `qwen`: buduje żądanie przeglądu na podstawie promptu i wywołuje CLI z promptem przeglądu.
-- Domyślnie przegląda niezacommitowane zmiany w katalogu roboczym.
+- Dla `claude`, `qwen` i `grok`: buduje żądanie przeglądu na podstawie promptu i wywołuje CLI z promptem przeglądu.
+- Domyślnie przegląda niezacommitowane zmiany w katalogu roboczym, także pliki, których Git jeszcze nie śledzi.
 - Z `--no-uncommitted` przegląda commity dodane od chwili, gdy gałąź odeszła od domyślnej gałęzi (`origin/HEAD`, a gdy jej nie ma, `main` lub `master`). Gdy takich commitów nie ma, na przykład na domyślnej gałęzi po pushu, przegląda ostatni commit. Niezacommitowane zmiany są pomijane.
+
+**Co może recenzent:**
+
+Przegląd nie zmienia żadnego pliku. Każde CLI działa w najwęższym trybie, w którym nadal czyta całe repozytorium i bez pytania uruchamia `git diff`, `git show`, `git log` i `git status`. Flaga `auto_approve_flag` dostawcy nigdy nie jest używana. Wersja starsza niż ta w tabeli jest odrzucana z błędem.
+
+| Dostawca | Od wersji | Co uniemożliwia zapis |
+|:-----|:-----|:-----------|
+| `codex` | 0.163.0 | Piaskownica tylko do odczytu, niezależnie od ustawień Codexa. Aplikacje i wtyczki są wyłączone. |
+| `claude` | 2.1.323 | Brak narzędzi do edycji. Polecenia działają w piaskownicy Claude Code, w której repozytorium jest tylko do odczytu, a sieć jest zablokowana. |
+| `qwen` | 0.21.5 | Tryb planowania bez narzędzi do edycji, w którym działają tylko polecenia odczytujące. |
+| `grok` | 1.0.114 | Piaskownica tylko do odczytu. Brak narzędzi do edycji. To wersja z npm, którą Grok z instalatora wypisuje jako `public`. |
+
+- Jedyne narzędzia MCP to te należące do dostawcy inteligencji kodu, które wyłącznie czytają. `serena` i `gortex` takich nie mają, więc recenzent szuka za pomocą `rg`, `grep` i `find`.
+- W systemie Linux piaskownica `claude` wymaga `bubblewrap` i `socat`, a piaskownica `grok` wymaga `bubblewrap`. Bez `bubblewrap` Grok się nie uruchamia. Claude Code informuje, że piaskownica jest wyłączona, i uruchamia wtedy tylko polecenia odczytujące oraz te, na które pozwalają ustawienia użytkownika.
+- W systemie Windows `claude` i `grok` nie mają takiej piaskownicy: polecenie, na które pozwalają ustawienia użytkownika, nadal może zmienić pliki. OMA informuje o tym na początku przeglądu.
+- Pozostają dwie luki. Claude Code uruchamia polecenie poza piaskownicą, gdy ustawienia użytkownika wymieniają je w `sandbox.excludedCommands`, a reguła na nie pozwala. W systemie Linux polecenie Groka nadal może zmienić uprawnienia pliku.
+- Grok kończy przegląd na pierwszym poleceniu, które wymaga pytania, na przykład takim, które zapisuje do pliku przez `>`. OMA informuje wtedy, że przegląd nie jest kompletny, i kończy działanie z kodem wyjścia 1.
 
 **Przykłady:**
 ```bash

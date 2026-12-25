@@ -708,9 +708,26 @@ oma agent review [--vendor <vendor>] [-p <prompt>] [-w <path>] [--no-uncommitted
 **Qué hace:**
 - Se ejecuta en una sesión nueva o en la que se indique con `--session-id`.
 - Para `codex`: usa el subcomando nativo `codex review`.
-- Para `claude`, `qwen`: construye una solicitud de revisión basada en un prompt e invoca el CLI con el prompt de revisión.
-- De forma predeterminada, revisa los cambios sin commit del directorio de trabajo.
+- Para `claude`, `qwen` y `grok`: construye una solicitud de revisión basada en un prompt e invoca el CLI con el prompt de revisión.
+- De forma predeterminada, revisa los cambios sin commit del directorio de trabajo, incluidos los archivos que Git aún no conoce.
 - Con `--no-uncommitted`, revisa los commits hechos desde que la rama se separó de la rama predeterminada (`origin/HEAD` o, en su defecto, `main` o `master`). Si no hay ninguno, por ejemplo en la rama predeterminada después de un push, revisa el último commit. Los cambios sin commit quedan fuera.
+
+**Qué puede hacer un revisor:**
+
+Una revisión no cambia ningún archivo. Cada CLI se inicia en el modo más restringido en el que todavía lee todo el repositorio y ejecuta `git diff`, `git show`, `git log` y `git status` sin preguntar. Nunca se usa el `auto_approve_flag` del proveedor. Una versión anterior a la de la tabla se rechaza con un error.
+
+| Proveedor | Desde la versión | Qué impide la escritura |
+|:-----|:-----|:-----------|
+| `codex` | 0.163.0 | El sandbox de solo lectura, sea cual sea la configuración de Codex. Las apps y los plugins están desactivados. |
+| `claude` | 2.1.323 | No hay herramientas de edición. Los comandos se ejecutan en el sandbox de Claude Code, donde el repositorio es de solo lectura y la red está cerrada. |
+| `qwen` | 0.21.5 | El modo plan sin herramientas de edición, en el que solo se ejecutan comandos de lectura. |
+| `grok` | 1.0.114 | El sandbox de solo lectura. No hay herramientas de edición. Es la versión de npm, que el Grok del instalador muestra como `public`. |
+
+- Las únicas herramientas MCP son las del proveedor de inteligencia de código que solo leen. `serena` y `gortex` no tienen ninguna, así que el revisor busca con `rg`, `grep` y `find`.
+- En Linux, el sandbox de `claude` necesita `bubblewrap` y `socat`, y el de `grok` necesita `bubblewrap`. Sin `bubblewrap`, Grok no se inicia. Claude Code avisa de que su sandbox está desactivado y entonces solo ejecuta comandos de lectura y los que permite la configuración del usuario.
+- En Windows, `claude` y `grok` no tienen ese sandbox: un comando que permite la configuración del usuario todavía puede cambiar archivos. OMA lo indica al iniciar la revisión.
+- Quedan dos huecos. Claude Code ejecuta un comando fuera de su sandbox cuando la configuración del usuario lo nombra en `sandbox.excludedCommands` y una regla lo permite. En Linux, un comando de Grok todavía puede cambiar los permisos de un archivo.
+- Grok termina una revisión en el primer comando que requiere una pregunta, por ejemplo uno que escribe en un archivo con `>`. OMA indica entonces que la revisión no está completa y termina con el código de salida 1.
 
 **Ejemplos:**
 ```bash

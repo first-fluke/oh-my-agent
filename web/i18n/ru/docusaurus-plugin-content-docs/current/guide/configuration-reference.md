@@ -232,7 +232,7 @@ vendors:
 | `command` | string executable | Запускаемый binary. |
 | `subcommand` | string | Подкоманда, вставляемая перед options, например `codex exec`. |
 | `prompt_flag` | string или `none`/`null` для отключения | Flag, связанный с prompt; при отключении используется positional prompt. |
-| `auto_approve_flag` | string | Flag vendor для обхода запроса разрешения в writable run. В read-only mode подавляется. |
+| `auto_approve_flag` | string | Flag vendor для обхода запроса разрешения в writable run. В read-only mode подавляется, а `oma agent review` никогда его не использует. |
 | `read_only_flag` | string | Flag vendor для read-only. Если отсутствует, builder использует vendor-specific fallback или выдаёт предупреждение. |
 | `edit_only_flag` | string | Flag vendor, который разрешает только правки файлов; его использует `--edit-only`. Если отсутствует, builder использует встроенный режим, а vendor без такого режима отказывается запускаться. Flag, разрешающий все инструменты, отклоняется. |
 | `output_format_flag` | string | Flag для выбора machine-readable output. |

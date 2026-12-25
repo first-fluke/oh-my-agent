@@ -43,11 +43,25 @@ When a long-lived Desktop MCP client is stuck, use the configured code-intellige
 
 \`oma doctor\` says what is wrong with the configured provider. Do not switch providers or initialize/index a repository as an implicit recovery step.`;
 
-/** Tools by server, for a host that knows no wildcard for all of them. */
-const SERVER_TOOLS: Record<string, readonly string[]> = {
-  serena: OMA_SERENA_TOOLS,
-  [OMA_CODE_SERVER]: OMA_CODE_TOOLS,
+/**
+ * The tools of each code-intelligence server: `all` for a host that knows no
+ * wildcard for them, and `reading` for a reviewer, who gets no other MCP tool.
+ */
+const SERVER_TOOLS: Record<
+  string,
+  Record<"all" | "reading", readonly string[]>
+> = {
+  // `serena_repl` runs any Python code. Serena's own `read_only: true` did not
+  // stop it from writing files (2.1.0), and the server marks it destructive.
+  serena: { all: OMA_SERENA_TOOLS, reading: [] },
+  // crates/oma-code/src/offers.rs marks every tool `readOnlyHint`.
+  [OMA_CODE_SERVER]: { all: OMA_CODE_TOOLS, reading: OMA_CODE_TOOLS },
 };
+
+/** The tools of a code-intelligence server that change nothing, if any. */
+export function readingTools(server: string): readonly string[] {
+  return SERVER_TOOLS[server]?.reading ?? [];
+}
 
 const OPENCODE_FRONTMATTER = [
   "name",
@@ -177,7 +191,7 @@ For \`kiro-cli chat --no-interactive\`, use the injected claim for writable runs
     },
     commandcode: {
       codeIntelligenceGrant: (server) => ({
-        tools: (SERVER_TOOLS[server] ?? []).map(
+        tools: (SERVER_TOOLS[server]?.all ?? []).map(
           (tool) => `mcp__${server}__${tool}`,
         ),
       }),
