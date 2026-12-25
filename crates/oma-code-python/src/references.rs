@@ -26,6 +26,7 @@ use crate::fixtures::{asking, is_given};
 use crate::influence::Doubts;
 use crate::mentions::{Asked, Look, Mention, Mentions, Scope};
 use crate::setup::{Setup, Step};
+use crate::submodules;
 use crate::tokens::Role;
 use crate::ty::{Said, Spot, Target, Ty, Type};
 use crate::walk::{About, Unsure};
@@ -388,7 +389,7 @@ impl Search<'_> {
     /// function, the name is theirs, and it stays when the function gets another one. So `ty` gets such a call once more in
     /// other brackets: then it says only what the name is.
     fn definitions(&self, ty: &mut Ty, spots: &[Spot]) -> Result<Vec<Said<Vec<Target>>>, Refusal> {
-        let mut all = ty.definitions(spots)?;
+        let mut all = submodules::definitions(ty, self.files, spots)?;
         let (mut held, mut calls) = (Vec::new(), BTreeMap::<_, Vec<_>>::new());
         for (number, (spot, led)) in spots.iter().zip(&all).enumerate() {
             let led = led.iter().flatten();
@@ -403,16 +404,20 @@ impl Search<'_> {
                 calls.entry(&spot.path).or_default().push(name);
             }
         }
-        for (path, names) in &calls {
-            let text = self.files.tokens(path)?.without_calls(names);
-            ty.write(path, Arc::new(SourceText::new(text)))?;
+        let mut before = Vec::new();
+        for (path, names) in calls {
+            let text = ty.text(path)?;
+            let other = self.files.tokens(path)?;
+            let other = other.without_calls(text.as_str(), &names);
+            ty.write(path, Arc::new(SourceText::new(other)))?;
+            before.push((path, text));
         }
         let spots: Vec<_> = held.iter().map(|number| spots[*number].clone()).collect();
         for (number, led) in held.into_iter().zip(ty.definitions(&spots)?) {
             all[number] = led;
         }
-        for path in calls.into_keys() {
-            ty.write(path, self.files.context.read(path)?)?;
+        for (path, text) in before {
+            ty.write(path, text)?;
         }
         Ok(all)
     }

@@ -19,6 +19,7 @@ use oma_code_core::{Language, ProjectPath, Why};
 
 use crate::environment::{End, Installed, layout};
 use crate::files::{Files, Module, PACKAGE, PROJECT, Where, inside, joined};
+use crate::influence::KEYWORDS;
 use crate::settings::Folders;
 use crate::setup::Step;
 use crate::tokens::{Import, Tokens};
@@ -51,8 +52,8 @@ pub struct Around<'f> {
     /// For plain folders in which somebody can start a program: see [`is_started`](Self::is_started).
     started: RefCell<HashMap<ProjectPath, Option<HashSet<String>>>>,
     places: RefCell<HashMap<ProjectPath, Rc<Surroundings>>>,
-    /// Where the imports of a file lead, by the offsets at which they begin.
-    leads: RefCell<HashMap<ProjectPath, BTreeMap<usize, Leads>>>,
+    /// Where the imports of a file lead.
+    leads: RefCell<HashMap<ProjectPath, LeadsByImport>>,
 }
 
 /// The folders from which the packages of the repository are imported, when these are not the folders of the packages.
@@ -100,6 +101,9 @@ enum Cause {
 
 /// Where an import leads. One that takes several modules from a plain folder leads to each of them.
 pub type Leads = Rc<Vec<Lead>>;
+
+/// By the offset at which an import begins, and whether `ty` got further modules with it.
+type LeadsByImport = BTreeMap<(usize, bool), Leads>;
 
 pub struct Lead {
     dots: usize,
@@ -229,11 +233,13 @@ pub fn is_standard(module: &[&str]) -> bool {
     })
 }
 
-fn is_name(name: &str) -> bool {
-    let mut name = name.chars();
-    let first = name.next();
+/// Can this file or folder have a part in the name of a module?
+pub fn is_name(name: &str) -> bool {
+    let mut letters = name.chars();
+    let first = letters.next();
     first.is_some_and(|first| first.is_alphabetic() || first == '_')
-        && name.all(|other| other.is_alphanumeric() || other == '_')
+        && letters.all(|other| other.is_alphanumeric() || other == '_')
+        && !KEYWORDS.contains(&name)
 }
 
 fn owned(names: &[&str]) -> Vec<String> {
@@ -294,15 +300,20 @@ impl<'f> Around<'f> {
         around.near.iter().position(|near| near.folder == *folder)
     }
 
-    /// Where an import of a file leads.
+    /// Where an import of a file leads, and the further modules that `ty` got with it.
     pub fn leads(&self, path: &ProjectPath, tokens: &Tokens, import: &Import) -> Leads {
         let begin = tokens.range(import.all.start).start;
+        let further = self.files.further.borrow();
+        let further = further.get(path).and_then(|all| all.get(&begin));
+        let begin = (begin, further.is_some());
         let known = self.leads.borrow();
         if let Some(known) = known.get(path).and_then(|known| known.get(&begin)) {
             return known.clone();
         }
         drop(known);
-        let modules = tokens.modules(import).into_iter();
+        let further = further.into_iter().flatten();
+        let further = further.map(|module| (module.iter().map(String::as_str).collect(), vec![]));
+        let modules = tokens.modules(import).into_iter().chain(further);
         let leads = modules.flat_map(|(module, names)| {
             self.follow(path, (import.dots, import.star), &module, &names)
         });
@@ -1855,9 +1866,15 @@ mod tests {
                     Some("tool-a"),
                 ),
                 (
-                    "tool-a/shop/in/three.py",
+                    "tool-a/shop/inner/three.py",
                     "from ..one import make\nfrom ....one import make\n",
                     Some("tool-a"),
+                ),
+                // A keyword is in the name of no module.
+                (
+                    "tool-a/shop/in/three.py",
+                    "from ..one import make\n",
+                    Some("`ty` does not find tool-a/shop/one.py for `..one` here"),
                 ),
                 (
                     "tool-a/four.py",

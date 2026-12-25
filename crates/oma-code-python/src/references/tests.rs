@@ -668,6 +668,160 @@ fn a_linked_package_with_a_plain_folder() {
     check_in(&project, &files);
 }
 
+/// Another import has loaded the module, and so the package has it.
+#[test]
+fn modules_by_their_whole_names() {
+    check(&[
+        ("src/shop/__init__.py", ""),
+        (
+            "src/shop/cart.py",
+            "class Cart:  # is:Cart\n    total = 1  # is:Cart/total\n",
+        ),
+        ("src/shop/order.py", "def size(): ...  # is:size\n"),
+        ("src/shop/deep/__init__.py", "from .near import close\n"),
+        ("src/shop/deep/near.py", "def close(): ...\n"),
+        ("src/shop/deep/far.py", "def close(): ...  # is:close\n"),
+        ("plain/near.py", ""),
+        ("plain/far.py", "def close(): ...  # is:close@plain\n"),
+        (
+            "main.py",
+            r"
+import plain.near
+import shop.order
+import shop.deep as other
+from shop import cart, deep as third
+from shop.order import size  # use:size
+
+shop.cart.Cart().total  # use:Cart use:Cart/total
+shop.deep.far.close()  # use:close
+other.far.close()  # use:close
+third.far.close()  # use:close
+plain.far.close()  # use:close@plain
+
+def check():
+    one = shop.cart.Cart()  # use:Cart
+    return one.total  # use:Cart/total
+
+class Held:
+    cart = shop.cart.Cart()  # use:Cart
+    Cart = shop.cart.Cart  # use:Cart
+    total = Cart.total  # use:Cart/total
+    size = size  # use:size
+    more = cart.size
+
+def given(shop):
+    shop.cart.Cart()  # open:Cart
+
+def local():
+    shop = load()
+    shop.cart.Cart()  # open:Cart
+",
+        ),
+    ]);
+}
+
+/// `ty` gets a file in other words where a module holds the function itself, and where the program never comes to a place. What
+/// it has got for the modules of the file stays there.
+#[test]
+fn modules_by_their_whole_names_in_other_words() {
+    check(&[
+        ("shop/__init__.py", ""),
+        ("shop/cart.py", "def total(): ...  # is:total\n"),
+        (
+            "shop/held.py",
+            "from shop.cart import total as own  # use:total\n\ntotal = own  # use:total\n",
+        ),
+        (
+            "main.py",
+            "import shop\n\nshop.held.total()\nshop.cart.total()  # use:total\n",
+        ),
+        (
+            "late.py",
+            "import shop\n\ndef check():\n    raise ValueError\n    shop.cart.total()  # use:total\n",
+        ),
+    ]);
+}
+
+/// Only `ty` knows from which folder the name of a package counts that an import names by dots. And the last line can go on
+/// where the file ends.
+#[test]
+fn modules_of_packages_behind_dots() {
+    for folder in ["", "src/", "libs/one/", "my-app/", "lambda/", "my-app/src/"] {
+        let path = |name: &str| format!("{folder}shop/{name}");
+        check(&[
+            (&path("__init__.py"), ""),
+            (&path("goods/__init__.py"), ""),
+            (&path("goods/apple.py"), "class Apple: ...  # is:Apple\n"),
+            (
+                &path("main.py"),
+                "from . import goods\nfrom .goods.apple import Apple as other  # use:Apple\n\n\
+                 goods.apple.Apple()  # use:Apple\nlast = 1 \\",
+            ),
+            (&path("deep/__init__.py"), ""),
+            (
+                &path("deep/main.py"),
+                "from .. import goods as other\n\nother.apple.Apple()  # use:Apple\n",
+            ),
+        ]);
+    }
+}
+
+/// Nobody knows which one of two services is meant, whoever imports the module.
+#[test]
+fn equal_modules_by_their_whole_names() {
+    for import in
+        ["near", "far"].map(|name| format!("import plain.{name}\n\nplain.far.close()  # "))
+    {
+        check(&[
+            ("a/pyproject.toml", "[project]\nname = 'a'\n"),
+            ("a/src/plain/near.py", ""),
+            ("a/src/plain/far.py", "def close(): ...  # is:close@a\n"),
+            ("b/pyproject.toml", "[project]\nname = 'b'\n"),
+            ("b/src/plain/far.py", "def close(): ...  # is:close@b\n"),
+            ("a/src/main.py", &format!("{import}use:close@a\n")),
+            ("b/src/main.py", &format!("{import}use:close@b\n")),
+            ("main.py", &format!("{import}open:close@a open:close@b\n")),
+        ]);
+    }
+}
+
+/// The package makes something else of the name, or can do so. In the last ones the name stays that of the module.
+#[test]
+fn a_module_whose_name_is_taken() {
+    for (package, mark) in [
+        ("cart = load()", "open"),
+        ("from .prices import cart", "open"),
+        ("from .prices import *", "open"),
+        ("from . import prices as cart", "open"),
+        ("import prices as cart", "open"),
+        ("import cart", "open"),
+        ("import cart.prices", "open"),
+        ("def __getattr__(name): return load(name)", "open"),
+        ("from .prices import __getattr__", "open"),
+        ("from . import cart", "use"),
+        ("from . import cart as cart", "use"),
+        ("from shop import cart", "use"),
+        ("import shop.cart as cart", "use"),
+        ("from .cart import size as other", "use"),
+        ("from .prices import cart as other", "use"),
+    ] {
+        let main = format!("import shop\n\nshop.cart.Cart()  # {mark}:Cart\n");
+        // This one takes from the package what that makes of the name.
+        let other = format!("from shop import cart\n\ncart.goods.Apple()  # {mark}:Apple\n");
+        check(&[
+            ("shop/__init__.py", package),
+            ("shop/prices.py", "cart = load()\n"),
+            (
+                "shop/cart/__init__.py",
+                "size = 1\nclass Cart: ...  # is:Cart\n",
+            ),
+            ("shop/cart/goods.py", "class Apple: ...  # is:Apple\n"),
+            ("main.py", &main),
+            ("other.py", &other),
+        ]);
+    }
+}
+
 /// The tests of a package have its name, and import it.
 #[test]
 fn tests_with_the_name_of_their_package() {

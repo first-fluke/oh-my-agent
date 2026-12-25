@@ -221,7 +221,7 @@ impl Search<'_> {
             let (before, behind) = asking(mention.look, class.map(|class| tokens.text(class)));
             names.push((&mention.spot, before, behind));
         }
-        let ends = write_behind(ty, self.files, names.into_iter())?;
+        let ends = write_behind(ty, names.into_iter())?;
         let led = ty.definitions(&ends)?;
         for ((mention, end), led) in others.into_iter().zip(ends).zip(led) {
             let led = led.unwrap_or_default();
@@ -366,7 +366,8 @@ impl Search<'_> {
     fn without_exits(&mut self, ty: &mut Ty, never: Vec<Left>) -> Result<Vec<Left>, Refusal> {
         let spots: Vec<_> = never.iter().map(|left| left.mention.spot.clone()).collect();
         for path in spots.iter().map(|spot| &spot.path).collect::<BTreeSet<_>>() {
-            let text = self.files.tokens(path)?.without_exits();
+            let text = ty.text(path)?;
+            let text = self.files.tokens(path)?.without_exits(text.as_str());
             ty.write(path, Arc::new(SourceText::new(text)))?;
         }
         let mut still = Vec::new();

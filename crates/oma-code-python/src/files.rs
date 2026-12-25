@@ -12,6 +12,7 @@ use oma_code_core::{Context, Found, Language, ProjectPath, Refusal, Unread};
 use oma_code_syntax::Outline;
 use toml::Table;
 
+use crate::submodules::Further;
 use crate::tokens::{Kind, Tokens, in_name};
 
 pub struct Files<'c> {
@@ -21,6 +22,8 @@ pub struct Files<'c> {
     tables: RefCell<HashMap<ProjectPath, Option<Rc<Table>>>>,
     tree: OnceCell<Tree>,
     own_names: OnceCell<HashSet<String>>,
+    /// Modules that `ty` got for a file, although the file does not import them itself.
+    pub further: RefCell<HashMap<ProjectPath, Further>>,
     pub folders: Rc<Folders<'c>>,
 }
 
@@ -133,6 +136,14 @@ impl Tree {
     fn has_end_of(&self, parts: &[&str]) -> bool {
         let ends = (1..parts.len()).map(|at| self.follow(String::new(), &parts[at..]));
         ends.max().flatten() > Some(Module::Folder)
+    }
+
+    /// The folders of a package `a.b` that have a module with this name, wherever they lie.
+    pub fn around(&self, package: &[&str], name: &str) -> impl Iterator<Item = &str> {
+        let package = package.join("/");
+        let folders = self.folders.get(name).into_iter().flatten();
+        let folders = folders.filter(move |folder| Path::new(folder).ends_with(&package));
+        folders.map(String::as_str)
     }
 
     /// Where the search for `a.b` in this folder ends: at the first file or package, also when there is no
@@ -462,6 +473,7 @@ impl<'c> Files<'c> {
             tables: RefCell::default(),
             tree: OnceCell::new(),
             own_names: OnceCell::new(),
+            further: RefCell::default(),
             folders: Rc::new(Folders::new(context)),
         }
     }

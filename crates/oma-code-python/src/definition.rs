@@ -13,6 +13,7 @@ use crate::environment::{Environments, ROUNDS, next_round};
 use crate::files::Files;
 use crate::influence::Doubts;
 use crate::setup::{Setup, Step};
+use crate::submodules;
 use crate::tokens::{Kind, Role, Tokens, in_name};
 use crate::ty::{Said, Spot, Target, Ty, is_stub};
 use crate::walk::About;
@@ -67,7 +68,7 @@ pub fn definition(context: &Context, places: &[Place]) -> Answer<Vec<Vec<Declara
                 None => Ty::start(context, setup.environment.as_deref())?,
             };
             ty.begin(&ProjectPath::root(), setup)?;
-            let mut answers = ty.definitions(&spots)?;
+            let mut answers = submodules::definitions(&mut ty, &files, &spots)?;
             of_modules(&mut ty, &files, &mut spots, &mut answers)?;
             ty.sources(&spots, &mut answers)?;
             let checked = environments.check(&group, ty.seen()?);
@@ -171,7 +172,7 @@ pub fn of_modules(
         }
     }
     let names = places.iter().map(|at| (&spots[*at], String::new(), "\n"));
-    let ends = write_behind(ty, files, names)?;
+    let ends = write_behind(ty, names)?;
     for ((at, end), led) in places.into_iter().zip(&ends).zip(ty.definitions(&ends)?) {
         if led.as_ref().is_ok_and(|led| !led.is_empty()) {
             (spots[at], answers[at]) = (end.clone(), led);
@@ -200,15 +201,15 @@ pub fn is_of_module(files: &Files, spot: &Spot, led: &[Target]) -> Result<bool, 
 /// stand there.
 pub fn write_behind<'s>(
     ty: &mut Ty,
-    files: &Files,
     names: impl Iterator<Item = (&'s Spot, String, &'static str)>,
 ) -> Result<Vec<Spot>, Refusal> {
     let mut texts = BTreeMap::new();
     let mut ends = Vec::new();
     for (Spot { path, offset }, before, behind) in names {
-        let tokens = files.tokens(path)?;
-        let source = tokens.source().as_str();
-        let text = texts.entry(path).or_insert_with(|| format!("{source}\n"));
+        // What `ty` has got there before stays, like the imports of modules.
+        let source = ty.text(path)?;
+        let source = source.as_str();
+        let text = texts.entry(path).or_insert_with(|| format!("{source}\n\n"));
         text.push_str(&before);
         ends.push(Spot::new(path, text.len()));
         let name = source[*offset..].split(|c| !in_name(c)).next();
@@ -405,6 +406,21 @@ mod tests {
         assert!(file.canonicalize().unwrap().starts_with(temporary));
     }
 
+    /// Another import has loaded the module, and so the package has it.
+    #[test]
+    fn a_module_by_its_whole_name() {
+        let project = Project::new(&[
+            ("shop/__init__.py", ""),
+            ("shop/cart.py", "class Cart: ...\n"),
+            (
+                "main.py",
+                "import shop\nfrom shop import cart\n\nshop.cart.Cart()\n",
+            ),
+        ]);
+        let found = all_known(&project, &[("main.py", "shop.cart.|Cart()")]);
+        assert_eq!(found, ["shop/cart.py:1:7"]);
+    }
+
     #[test]
     fn imports_on_the_way_are_followed() {
         let project = Project::new(&[
@@ -491,6 +507,31 @@ mod tests {
         let known = ["shop.py:1:5", "app.py:4:5", "app.py:4:5", "app.py:8:11"];
         assert_eq!(found[..4], known);
         assert!(found[4].starts_with("~builtins.pyi"), "{found:?}");
+    }
+
+    /// Both are asked about behind the text of the file: what a module has that another file imports, and what a class takes
+    /// from its module.
+    #[test]
+    fn a_class_that_holds_something_of_a_module() {
+        let text = "import shop\n\ndef total(): ...\n\nclass Held:\n    cart = shop.cart.Cart(total)\n    \
+                    load = shop.cart.loads\n    total = total\n";
+        let project = Project::new(&[
+            ("shop/__init__.py", ""),
+            (
+                "shop/cart.py",
+                "from json import loads\n\nclass Cart: ...\n",
+            ),
+            ("app.py", text),
+        ]);
+        let places = [
+            ("app.py", "cart.|Cart"),
+            ("app.py", "(|total)"),
+            ("app.py", "= |total"),
+            ("app.py", "cart.|loads"),
+        ];
+        let found = all_known(&project, &places);
+        assert_eq!(found[..3], ["shop/cart.py:3:7", "app.py:3:5", "app.py:3:5"]);
+        assert!(found[3].starts_with("~__init__.py"), "{found:?}");
     }
 
     #[test]
@@ -849,6 +890,12 @@ mod tests {
                 "start.py",
                 "from config import load\nimport os\nload, os.path\n",
             ),
+            // Its name is there as soon as somebody has imported it.
+            ("a/src/plain/near.py", ""),
+            ("a/src/plain/far.py", "def load(): ...\n"),
+            ("b/src/plain/far.py", "\ndef load(): ...\n"),
+            ("b/src/whole.py", "import plain.near\nplain.far.load\n"),
+            ("whole.py", "import plain.near\nplain.far.load\n"),
         ]);
         let main = ("b/src/main.py", "import |load");
         assert_eq!(all_known(&project, &[main]), ["b/src/config.py:2:5"]);
@@ -861,6 +908,11 @@ mod tests {
         let first = "a/src/config.py:1:5";
         assert_eq!(found[..2], [first, first]);
         assert_eq!(open, [(1, Why::Undecided), (3, Why::Undecided)]);
+        let whole = ("b/src/whole.py", "far.|load");
+        assert_eq!(all_known(&project, &[whole]), ["b/src/plain/far.py:2:5"]);
+        let (found, open) = declared(&project, &[("whole.py", "far.|load")]);
+        assert_eq!(found, ["a/src/plain/far.py:1:5"]);
+        assert_eq!(open, [(2, Why::Undecided)]);
     }
 
     /// Only `ty` knows through which modules it gets to a type. One of them imports what two services have.
