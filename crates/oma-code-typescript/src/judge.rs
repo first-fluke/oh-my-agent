@@ -623,19 +623,27 @@ impl<'q> Judge<'q> {
                 None => Verdict::Other,
             });
         };
-        if !symbol.flags.has(symbols::ALIAS) {
-            return Ok(Verdict::Other);
-        }
         // `look` has asked whether it leads somewhere.
+        let is_alias = symbol.flags.has(symbols::ALIAS);
+        let can_be_it =
+            is_alias && self.is_imported(symbol, |file, name| self.comes_from_here(file, name))?;
+        Ok(if can_be_it { open } else { Verdict::Other })
+    }
+
+    /// Can an import behind this name bring in what counts? `can` says it for one of them.
+    fn is_imported(
+        &self,
+        symbol: &Symbol,
+        can: impl Fn(&File, Node) -> Option<bool>,
+    ) -> Reply<bool> {
         for handle in &symbol.declarations {
             let file = self.checker.file_by(handle.file())?;
             // Without a path it is something like `import Cart = Shop.Cart`.
-            let comes = self.comes_from_here(&file, file.tree.node(handle.index()));
-            if comes.unwrap_or(true) {
-                return Ok(open);
+            if can(&file, file.tree.node(handle.index())).unwrap_or(true) {
+                return Ok(true);
             }
         }
-        Ok(Verdict::Other)
+        Ok(false)
     }
 
     /// Can the import path of the statement around this name lead to the symbol? Nothing when there is none.
@@ -651,6 +659,16 @@ impl<'q> Judge<'q> {
         // `declare module "*.svg"` says what something elsewhere is.
         let is_here = || !own.is_elsewhere(&path, file) || graph.is_described(&path, file, through);
         Some(graph.means(&path, file, through) && is_here())
+    }
+
+    /// Can what an import brings in have the symbol somewhere inside? Also a file that does not pass on a name can
+    /// have its module as a value: `import * as cart from "./cart"; export const shop = { cart }`. For a member the
+    /// walk goes through all files on the way.
+    fn can_hold_it(&self, file: &File, name: Node) -> Option<bool> {
+        let (graph, own) = self.imports?;
+        let (path, from) = (import_path(name)?, file.path.as_ref()?);
+        let is_here = || !own.is_elsewhere(&path, from) || graph.is_known(&path, from);
+        Some(self.comes_from_here(file, name)? || !self.subject.is_member && is_here())
     }
 
     /// Does `thing.a.b` come from a package, or from a global name that nobody here declares? Such a thing
@@ -670,14 +688,17 @@ impl<'q> Judge<'q> {
         let symbol = self.checker.symbol_at(file, first.end() - 1)?;
         let Some(symbol) = symbol.filter(|symbol| !symbol.is_made_up()) else {
             // `import("kit").Shop.Cart`
-            return Ok(self.comes_from_here(file, first) != Some(true));
+            return Ok(self.can_hold_it(file, first) != Some(true));
         };
         if !symbol.flags.has(symbols::ALIAS) {
             return Ok(false);
         }
         let target = self.checker.aliased(&symbol)?;
-        let is_there = target.is_some_and(|target| !target.declarations.is_empty());
-        Ok(!is_there && self.by_import(file, first, Some(&symbol))? == Verdict::Other)
+        if target.is_some_and(|target| !target.declarations.is_empty()) {
+            return Ok(false);
+        }
+        let can_hold_it = |file: &File, name: Node| self.can_hold_it(file, name);
+        Ok(self.imports.is_none() || !self.is_imported(&symbol, can_hold_it)?)
     }
 }
 

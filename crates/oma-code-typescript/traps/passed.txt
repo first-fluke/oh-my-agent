@@ -1,0 +1,119 @@
+=== package.json
+{ "name": "shop", "dependencies": { "kit": "1.0.0", "gone": "1.0.0" } }
+=== tsconfig.json
+{
+  "compilerOptions": {
+    "strict": true, "module": "esnext", "moduleResolution": "bundler", "target": "es2022", "types": [],
+    "allowJs": true, "checkJs": true, "jsx": "preserve", "noEmit": true, "paths": { "kit": ["./src/shelf.ts"] }
+  },
+  "include": ["src"]
+}
+=== src/cart.tsx
+export const total = 1; // is:total
+export interface Cart { sum: number; } // is:Cart
+export class Shop { static size = 1; } // is:Shop
+export enum Side { left, right } // is:Side/left
+export namespace Deep { export interface Part { sum: number; } } // is:Part
+export const Icon = () => null; // is:Icon
+=== src/shelf.ts
+import * as cart from "./cart";
+export const shelf = { cart };
+export class Shelf { static cart = cart; }
+export { cart };
+export * as basket from "./cart";
+=== src/further.ts
+export * from "./shelf";
+export * as all from "./shelf";
+=== src/only.ts
+import * as cart from "./cart";
+export const only = { cart };
+=== src/values.tsx
+import { Shelf, basket, cart, shelf } from "./shelf";
+import { all, basket as wagon } from "./further";
+import { shelf as given } from "kit";
+import { shelf as gone } from "gone";
+import { only } from "./only";
+import * as made from "./generated";
+import * as whole from "./shelf";
+export const a = shelf.cart.total; // use:total
+export const b = shelf.cart["total"]; // use:total
+export const c = (shelf!.cart).total; // use:total
+export const d = Shelf.cart.total; // use:total
+export const e = whole.shelf.cart.total; // use:total
+export const f = all.shelf.cart.total; // use:total
+export const g = given.cart.total; // use:total
+export const h = gone.cart.total; // other:total
+export const i = only.cart.total; // use:total
+export const j = made.shelf.cart.total; // open:total
+export const { cart: { total } } = shelf; // use:total
+export class Mine extends shelf.cart.Shop {} // use:Shop
+export const icons = <basket.Icon />; // use:Icon
+export const more = <wagon.Icon />; // use:Icon
+export const side = cart.Side.left; // use:Side/left
+=== src/types.ts
+import { basket, cart, shelf } from "./shelf";
+import { all, basket as wagon } from "./further";
+import * as made from "./generated";
+import * as whole from "./shelf";
+export type A = typeof shelf.cart.total; // use:total
+export type B = typeof import("./shelf").shelf.cart.total; // use:total
+export type C = cart.Cart; // use:Cart
+export type D = basket.Cart; // use:Cart
+export type E = wagon.Cart; // use:Cart
+export type F = all.cart.Cart; // use:Cart
+export type G = whole.cart.Cart; // use:Cart
+export type H = import("./shelf").cart.Cart; // use:Cart
+export type I = import("./further").all.basket.Cart; // use:Cart
+export type J = cart.Deep.Part; // use:Part
+export type K = cart.Side.left; // use:Side/left
+export type L = made.cart.Cart; // open:Cart
+export type M = import("./generated").cart.Cart; // open:Cart
+export interface Wide extends cart.Cart {} // use:Cart
+import Short = whole.cart.Cart; // use:Cart more:Cart
+=== src/plain.js
+import { shelf } from "./shelf";
+export const a = shelf.cart.total; // use:total
+/** @type {typeof shelf.cart.total} */ // use:total
+export const b = 1;
+/** @type {import("./shelf").cart.Cart | undefined} */ // use:Cart
+export const c = undefined;
+=== old/tsconfig.json
+{
+  "compilerOptions": {
+    "strict": true, "module": "node16", "target": "es2022", "types": [], "allowJs": true, "checkJs": true, "noEmit": true
+  }
+}
+=== old/cart.ts
+export const count = 1; // is:count
+export interface Old { sum: number; } // is:Old
+=== old/shop.ts
+import cart = require("./cart");
+export { cart };
+export import wagon = require("./cart");
+export const shelf = { cart };
+export namespace Names { export import inner = cart; }
+=== old/whole.ts
+import * as cart from "./cart";
+export = cart;
+=== old/object.ts
+import * as cart from "./cart";
+const shelf = { cart };
+export = shelf;
+=== old/users.ts
+import shop = require("./shop");
+import whole = require("./whole");
+import object = require("./object");
+import { Names, wagon } from "./shop";
+export let a: shop.cart.Old; // use:Old
+export let b: whole.Old; // use:Old
+export let c: Names.inner.Old; // use:Old
+export let d: wagon.Old; // use:Old
+export const e = shop.shelf.cart.count; // use:count
+export const f = object.cart.count; // use:count
+export const g = whole.count; // use:count
+=== old/plain.js
+const { shelf } = require("./shop");
+const object = require("./object");
+exports.a = shelf.cart.count; // use:count
+exports.b = object.cart.count; // use:count
+exports.c = require("./shop").shelf.cart.count; // use:count
