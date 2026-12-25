@@ -23,6 +23,7 @@ use crate::config::Configs;
 use crate::disk::{
     Disk, bare, folder, is_below, is_declaration, is_in_output, is_installed, join, name,
 };
+use crate::mixed::other_name;
 use crate::own::{Own, is_output, package, without_file_ending};
 use crate::parts;
 use crate::statements::{Reader, Token, in_name};
@@ -102,6 +103,7 @@ impl Written {
 
 /// Names that the scan looks for in each file.
 struct Sought<'n> {
+    called: Option<&'n str>,
     name: Option<Word<'n>>,
     /// The type of all elements that a tag can name.
     elements: Word<'n>,
@@ -111,9 +113,17 @@ impl<'n> Sought<'n> {
     fn new(name: Option<&'n str>) -> Self {
         let word = |name| Word::new(name, Language::TypeScript);
         Self {
+            called: name,
             name: name.map(word),
             elements: word("IntrinsicElements"),
         }
+    }
+
+    /// Has a file the name, in whatever way it writes it?
+    fn is_in(&self, path: &ProjectPath, text: &str) -> bool {
+        let other = self.called.and_then(|name| other_name(path, name));
+        self.name.as_ref().is_some_and(|word| word.is_in(text))
+            || other.is_some_and(|other| text.contains(&other))
     }
 }
 
@@ -158,7 +168,7 @@ impl Seen {
         Self {
             paths,
             describes,
-            named: sought.name.as_ref().is_some_and(|word| word.is_in(text)),
+            named: sought.is_in(path, text),
             elements: is_declared(&sought.elements, text),
             declares: match for_everyone && !is_script(path.as_str()) {
                 true => declared(text),

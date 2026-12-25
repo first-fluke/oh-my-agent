@@ -420,22 +420,21 @@ impl<'q> Search<'q> {
         let (mut places, mut open) = (Places::new(), Vec::new());
         for file in &names.files {
             let text = self.texts.text(file);
-            let code = is_mixed(file).then(|| mixed::code(file, text.as_str()));
+            if is_mixed(file) {
+                let message = "only the compiler of the framework understands this file";
+                for at in mixed::places(file, text.as_str(), &names.of(file)) {
+                    let at = text.position(at);
+                    open.push(Open::at(file.clone(), at, Why::Undecided, message));
+                }
+                continue;
+            }
             for name in names.of(file) {
                 let units = u32::try_from(name.encode_utf16().count()).unwrap_or(u32::MAX);
                 for at in Word::new(name, Language::TypeScript).places(text.as_str()) {
-                    if is_end_of_text(text.as_str(), at, name) {
-                        continue;
-                    }
+                    let (before, behind) = text.as_str().split_at(at);
                     let begin = text.to_utf16(at);
-                    if let Some(code) = &code {
-                        if code.iter().any(|part| part.contains(&at)) {
-                            let message =
-                                "only the compiler of the framework understands this file";
-                            let at = text.position(at);
-                            open.push(Open::at(file.clone(), at, Why::Undecided, message));
-                        }
-                    } else if *file != subject.file || begin != subject.begin {
+                    let is_own = *file == subject.file && begin == subject.begin;
+                    if !is_own && !is_end_of_text(before, &behind[name.len()..]) {
                         let places = places.entry(file.clone()).or_insert_with(Vec::new);
                         places.push(begin..begin + units);
                     }
@@ -695,12 +694,10 @@ fn places_of<'d>(doubts: impl Iterator<Item = &'d Doubt>) -> Places {
     places
 }
 
-/// `"the total"`: only the whole text can be a name.
-fn is_end_of_text(text: &str, at: usize, name: &str) -> bool {
-    let (before, behind) = (&text[..at], &text[at + name.len()..]);
-    ['"', '\'']
-        .iter()
-        .any(|mark| behind.starts_with(*mark) && !before.ends_with(*mark))
+/// Does a text end behind the name between these two, as in `"the total"`? Only the whole text can be a name.
+pub(crate) fn is_end_of_text(before: &str, behind: &str) -> bool {
+    let mut marks = ['"', '\''].iter();
+    marks.any(|mark| behind.starts_with(*mark) && !before.ends_with(*mark))
 }
 
 #[cfg(test)]

@@ -4,11 +4,99 @@
 //! as open. But much of such a file is text for people, and a word there is no name. Where a look at the text
 //! does not tell, it counts as code.
 
+use std::collections::BTreeSet;
 use std::ops::Range;
 
-use oma_code_core::ProjectPath;
+use oma_code_core::{Language, ProjectPath, Word};
 
+use crate::references::is_end_of_text;
 use crate::statements::{Reader, Token};
+
+/// Where one of these names stands in code.
+pub fn places(path: &ProjectPath, text: &str, names: &BTreeSet<&str>) -> BTreeSet<usize> {
+    let code = code(path, text);
+    let part = |at: usize| code.iter().find(|part| part.contains(&at));
+    let mut found = BTreeSet::new();
+    for name in names {
+        for at in Word::new(name, Language::TypeScript).places(text) {
+            let (before, behind) = (&text[..at], &text[at + name.len()..]);
+            let is_text = is_end_of_text(before, behind) && !is_end_of_code(before, behind);
+            if !is_text && part(at).is_some() {
+                found.insert(at);
+            }
+        }
+        let Some(other) = other_name(path, name) else {
+            continue;
+        };
+        for at in Word::new(&other, Language::TypeScript).places(text) {
+            let is_whole = !text[..at].ends_with('-') && !text[at + other.len()..].starts_with('-');
+            let is_used = |part: &Range<usize>| match other.contains('-') {
+                true => is_whole && is_attribute(&text[part.start..at]),
+                false => true,
+            };
+            if part(at).is_some_and(is_used) {
+                found.insert(at);
+            }
+        }
+    }
+    found
+}
+
+/// How such a file can write a name in another way. In Svelte `$cart` is what the store `cart` holds, and in a
+/// template of Vue `cart-total` is the attribute `cartTotal`.
+pub fn other_name(path: &ProjectPath, name: &str) -> Option<String> {
+    match path.extension()? {
+        "svelte" => Some(format!("${name}")),
+        "vue" => {
+            let mut other = String::new();
+            for sign in name.chars() {
+                if sign.is_uppercase() && !other.is_empty() {
+                    other.push('-');
+                }
+                other.extend(sign.to_lowercase());
+            }
+            other.contains('-').then_some(other)
+        }
+        _ => None,
+    }
+}
+
+/// Can what follows this beginning of a tag be its name or that of an attribute? `class="cart-total"` has nothing to do
+/// with a name.
+fn is_attribute(before: &str) -> bool {
+    let mut mark = None;
+    for sign in before.chars() {
+        match mark {
+            Some(open) if open == sign => mark = None,
+            None if matches!(sign, '"' | '\'') => mark = Some(sign),
+            _ => {}
+        }
+    }
+    let others = ["<script", "<style"];
+    let is_tag = before.starts_with('<') && !others.iter().any(|tag| before.starts_with(tag));
+    is_tag && mark.is_none()
+}
+
+/// Does the quotation mark between these two texts end code, although everywhere else it ends a text for people? In
+/// Vue it does so in `:title="cart.total"` and `v-if="cart.total"`, and in a style in `v-bind("cart.total")`.
+fn is_end_of_code(before: &str, behind: &str) -> bool {
+    let mark = behind.chars().next().unwrap_or_default();
+    let Some((front, _)) = before.rsplit_once(mark) else {
+        return false;
+    };
+    let front = front.trim_end();
+    let name = front.strip_suffix('=').map(|front| {
+        // `b(:title="cart.total")` is how it looks in Pug.
+        let is_apart = |sign: char| sign.is_whitespace() || matches!(sign, '(' | ',');
+        front.trim_end().rsplit(is_apart).next().unwrap_or_default()
+    });
+    // In `@click="mode='the total'"` the text for people stands inside of the code.
+    let is_bound = |name: &str| {
+        let is_bound = name.starts_with([':', '@', '#', '.']) || name.starts_with("v-");
+        is_bound && !name.contains(['"', '\''])
+    };
+    front.ends_with("v-bind(") || name.is_some_and(is_bound)
+}
 
 /// The parts that are code: scripts, tags with their attributes, and what stands in `{braces}`.
 pub fn code(path: &ProjectPath, text: &str) -> Vec<Range<usize>> {
@@ -66,9 +154,10 @@ fn piece(text: &str, at: usize, is_markdown: bool) -> (usize, bool) {
             } else if tag.starts_with("<script") {
                 (behind(inside, "</script"), true)
             } else if tag.starts_with("<style") {
-                // `color: v-bind(color)`
+                // `color: v-bind(color)`, and `<style define:vars={{ color }}>`
                 let close = behind(inside, "</style");
-                (close, text[at..close].contains("v-bind("))
+                let has_code = tag.contains('{') || text[at..close].contains("v-bind(");
+                (close, has_code)
             } else if tag.starts_with("<template") && tag.contains("lang=") {
                 // There are no tags inside, but another way to write them.
                 (behind(inside, "</template"), true)
@@ -156,6 +245,64 @@ mod tests {
         check(
             "cart.vue",
             "«<style>.a { color: v-bind(total) }</style»>«<template lang=\"pug\">\np= total\n</template»>",
+        );
+    }
+
+    /// Compares the places of a name with the marks `«` in front of them.
+    #[track_caller]
+    fn check_places(path: &str, name: &str, marked: &str) {
+        let text = marked.replace('«', "");
+        let mut found = text.clone();
+        let path = ProjectPath::new(path).unwrap();
+        for at in places(&path, &text, &BTreeSet::from([name])).iter().rev() {
+            found.insert(*at, '«');
+        }
+        assert_eq!(found, marked);
+    }
+
+    #[test]
+    fn names_in_quotation_marks() {
+        for text in [
+            "<b :title=\"cart.«total\" title=\"the total\">the total</b>",
+            "<b class=\"a\" v-if='«total' v-for=\"a in «total\" @click = \"«total\" />",
+            "<b :title=\"say('the total') + 'a' + «total\" #default=\"{ «total }\" />",
+            "<b @click=\"mode='the total'\" @input='mode=\"the total\"' v-if=\"mode=='the total'\" />",
+            "<style>a { width: v-bind(\"cart.«total\"); height: v-bind('«total'); }</style>",
+            "<template lang=\"pug\">\nb(title=\"the total\", :title=\"cart.«total\")\n</template>",
+            "<script>const a = 'the total', b = \"total\", c = «total;</script>",
+        ] {
+            // A text that is nothing but the name can be one: `cart["total"]`.
+            check_places(
+                "cart.vue",
+                "total",
+                &text.replace("\"total\"", "\"«total\""),
+            );
+        }
+    }
+
+    #[test]
+    fn names_that_are_written_in_another_way() {
+        check_places(
+            "cart.vue",
+            "cartTotal",
+            "<Row :«cart-total=\"1\" «cart-total v-model:«cart-total.trim=\"a\" class=\"a cart-total\"
+              :cart-total-sum=\"1\" :a=\"«cartTotal\" /> cart-total
+              <style>.cart-total { width: v-bind(«cartTotal); }</style>",
+        );
+        check_places(
+            "cart.vue",
+            "CartItem",
+            "<«cart-item></«cart-item> <my-cart-item />",
+        );
+        check_places(
+            "cart.astro",
+            "cartTotal",
+            "<Row cart-total=\"1\" «cartTotal=\"1\" />",
+        );
+        check_places(
+            "cart.svelte",
+            "cart",
+            "<script>const a = «$cart.total, b = «cart, $carts = 1;</script>{«$cart} $cart",
         );
     }
 
