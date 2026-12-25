@@ -344,7 +344,10 @@ setInterval(()=>{},1000);
     const executable = path.join(root, "review-worker.cjs");
     fs.writeFileSync(
       executable,
-      `#!/bin/sh\nexec '${bun.replaceAll("'", "'\\''")}' '${worker.replaceAll("'", "'\\''")}' "$@"\n`,
+      `#!/bin/sh
+[ "$1" = --version ] && echo 99.0.0 && exit
+exec '${bun.replaceAll("'", "'\\''")}' '${worker.replaceAll("'", "'\\''")}' "$@"
+`,
       { mode: 0o755 },
     );
     fs.writeFileSync(

@@ -84,21 +84,33 @@ export function nativeSessionId(
   return undefined;
 }
 
+/**
+ * The answer in JSON output, if there is one: Claude Code prints one object,
+ * Qwen Code a list that ends with it. A warning on stderr can stand around the
+ * line. A run that failed gave no answer.
+ */
+function jsonAnswer(stdout: string): string | undefined {
+  for (const text of [stdout, ...stdout.split(/\r?\n/).reverse()]) {
+    try {
+      const printed: unknown = JSON.parse(text);
+      const last = (Array.isArray(printed) ? printed.at(-1) : printed) as
+        | Record<string, unknown>
+        | undefined;
+      if (last?.type === "result" || typeof last?.is_error === "boolean")
+        return last.is_error !== true && typeof last.result === "string"
+          ? last.result
+          : undefined;
+    } catch {
+      /* Warnings, and plain output from older CLIs. */
+    }
+  }
+  return undefined;
+}
+
 /** Preserve the final answer when observation enables Codex JSONL output. */
 export function nativeResultOutput(vendor: string, stdout: string): string {
-  if (vendor === "claude") {
-    try {
-      const result = JSON.parse(stdout) as Record<string, unknown>;
-      if (
-        (result.type === "result" || typeof result.is_error === "boolean") &&
-        typeof result.result === "string"
-      )
-        return result.result;
-    } catch {
-      /* Plain output from older CLIs stays unchanged. */
-    }
-    return stdout;
-  }
+  if (vendor === "claude" || vendor === "qwen")
+    return jsonAnswer(stdout) ?? stdout;
   if (vendor !== "codex" || !nativeSessionId(vendor, stdout)) return stdout;
   const answers: string[] = [];
   for (const line of stdout.split(/\r?\n/)) {

@@ -183,7 +183,7 @@ El comando finish valida la declaración de resultados, el contrato actual, los 
 
 ## Comportamiento de ejecuciones nativas y con spawn
 
-`oma agent spawn` crea una ejecución, inyecta la identidad de ejecución y las instrucciones de resultados en el prompt hijo y permite que el padre capture el código de salida del hijo. El hijo debe escribir su declaración de resultados e informar de sus artefactos; el padre finaliza el registro de verificación gestionado. Un hijo de solo lectura devuelve una línea `OMA_RESULT_JSON: {...}`; el padre la persiste y la explicación de `verificationSkipped` sigue diferenciada de la verificación ejecutable.
+`oma agent spawn` crea una ejecución, inyecta la identidad de ejecución y las instrucciones de resultados en el prompt hijo y permite que el padre capture el código de salida del hijo. El hijo debe escribir su declaración de resultados e informar de sus artefactos; el padre finaliza el registro de verificación gestionado. Un hijo de solo lectura termina su último mensaje con una línea `OMA_RESULT_JSON: {...}`. El padre persiste esa línea y guarda el resto del mensaje como informe en `.agents/results/`. La explicación de `verificationSkipped` sigue diferenciada de la verificación ejecutable.
 
 Los archivos de resultados legibles por personas en `.agents/results/` y las notas de memoria en `.agents/state/memories/` ayudan a seguir el progreso. El registro de verificación (receipt) legible por máquinas en `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` es la evidencia que se usa para reutilizar y reanudar.
 

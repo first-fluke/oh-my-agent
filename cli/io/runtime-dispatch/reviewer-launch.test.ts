@@ -134,6 +134,22 @@ describe("reviewerLaunch", () => {
     );
   });
 
+  it("ends a CLI that does not answer, also when it ignores SIGTERM", () => {
+    launchArgs("codex");
+
+    const limit = { timeout: 30_000, killSignal: "SIGKILL" };
+    expect(execFileSync).toHaveBeenCalledWith(
+      "codex",
+      ["--version"],
+      expect.objectContaining(limit),
+    );
+    expect(execFileSync).toHaveBeenCalledWith(
+      "codex",
+      expect.arrayContaining(["mcp", "list"]),
+      expect.objectContaining(limit),
+    );
+  });
+
   it("opens the whole repository to a review of a subfolder", () => {
     const folder = join(project, "packages", "web");
     mkdirSync(folder, { recursive: true });

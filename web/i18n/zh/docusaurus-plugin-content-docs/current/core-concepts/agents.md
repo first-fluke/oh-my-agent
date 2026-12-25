@@ -945,7 +945,7 @@ oma agent spawn backend "Implement auth API" session-01 -w ./apps/api
 oma agent spawn frontend "Build login form" session-01 -w ./apps/web
 ```
 
-`-w` 是可选的；省略时会自动检测工作区。使用 `--task-id` 让每次运行与其计划任务对应，使用 `--isolation worktree` 为每次启动提供独立的 git worktree，使用 `--read-only` 将审查过程限制为非破坏性工具：
+`-w` 是可选的；省略时会自动检测工作区。使用 `--task-id` 让每次运行与其计划任务对应，使用 `--isolation worktree` 为每次启动提供独立的 git worktree，审查时使用 `--read-only`，使其不更改任何文件：
 
 ```bash
 oma agent spawn backend prompts/auth-api.md session-01 --task-id task-2 --isolation worktree

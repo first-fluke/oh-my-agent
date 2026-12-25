@@ -233,7 +233,7 @@ Die verwaltete Datei `.agents/skills/oma-orchestration/config/cli-config.yaml` e
 | `subcommand` | String | Vor Optionen eingefügtes Subkommando, etwa `codex exec`. |
 | `prompt_flag` | String oder `none`/`null` zum Deaktivieren | Mit dem Prompt gepaartes Flag; bei Deaktivierung wird ein positionsbasierter Prompt verwendet. |
 | `auto_approve_flag` | String | Vendor-Flag zum Umgehen von Berechtigungen für schreibbare Läufe. Im Read-only-Modus wird es unterdrückt, und `oma agent review` verwendet es nie. |
-| `read_only_flag` | String | Vendor-Flag für den Nur-Lese-Modus. Fehlt es, verwendet der Builder den vendorspezifischen Fallback oder warnt. |
+| `read_only_flag` | String | Vendor-Flag für den Nur-Lese-Modus; `oma agent spawn --read-only` verwendet es. Fehlt es, verwendet der Builder seine eingebauten Optionen für `claude`, `codex`, `grok`, `pi` und `qwen`; jeder andere Vendor verweigert den Start. |
 | `edit_only_flag` | String | Vendor-Flag, das nur Dateiänderungen und sonst nichts freigibt; `--edit-only` verwendet es. Fehlt es, verwendet der Builder seinen eingebauten Modus; ein Vendor ohne einen solchen verweigert den Start. Ein Flag, das jedes Tool freigibt, wird abgelehnt. |
 | `output_format_flag` | String | Flag zur Auswahl einer maschinenlesbaren Ausgabe. |
 | `output_format` | String | Mit `output_format_flag` gepaarter Wert. |

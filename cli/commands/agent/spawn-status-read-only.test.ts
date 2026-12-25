@@ -6,6 +6,7 @@
  * (b) --read-only for claude: appends `--permission-mode` + `plan`, omits auto-approve flag
  * (c) absent --read-only: args byte-for-byte unchanged (back-compat)
  * (d) unsupported vendor (gemini, no read_only_flag in config): rejects before spawn
+ * (e) --read-only without a read_only_flag: the options of a reviewer
  */
 import * as child_process from "node:child_process";
 import type * as fs from "node:fs";
@@ -43,6 +44,16 @@ vi.mock("../../state/agent-results.js", () => ({
   resultEvidenceValid: vi.fn(() => true),
 }));
 vi.mock("../../state/events.js", () => ({ emitEvent: vi.fn() }));
+// Its own tests say what each CLI gets.
+vi.mock("../../io/runtime-dispatch/reviewer-launch.js", async (original) => ({
+  ...(await original<
+    typeof import("../../io/runtime-dispatch/reviewer-launch.js")
+  >()),
+  reviewerLaunch: vi.fn(() => ({
+    args: ["--change-nothing"],
+    env: { REVIEWER: "1" },
+  })),
+}));
 
 vi.mock("../../platform/context-loader.js", async (original) => ({
   ...(await original<typeof import("../../platform/context-loader.js")>()),
@@ -335,9 +346,9 @@ describe("agent/spawn-status.ts — read-only flag", () => {
   });
 
   // ---------------------------------------------------------------------------
-  // (e) read-only fallback: codex with NO read_only_flag in config uses built-in default
+  // (e) codex with NO read_only_flag in config starts as a reviewer
   // ---------------------------------------------------------------------------
-  it("read-only for codex with no read_only_flag in config: falls back to built-in --sandbox read-only", async () => {
+  it("read-only for codex with no read_only_flag in config: takes the options of a reviewer", async () => {
     vi.stubEnv("OMA_RUNTIME_VENDOR", "codex");
 
     const OMA_CONFIG_YAML = ["language: en", "model_preset: codex"].join("\n");
@@ -348,7 +359,7 @@ describe("agent/spawn-status.ts — read-only flag", () => {
       "    subcommand: exec",
       "    prompt_flag: none",
       "    auto_approve_flag: --full-auto",
-      // intentionally no read_only_flag — tests built-in fallback in native.ts
+      // intentionally no read_only_flag
     ].join("\n");
 
     mockFsFunctions.existsSync.mockImplementation((pathArg: fs.PathLike) => {
@@ -382,14 +393,13 @@ describe("agent/spawn-status.ts — read-only flag", () => {
       true, // readOnly
     );
 
-    const spawnArgs = vi.mocked(child_process.spawn).mock.calls.at(-1)?.[1];
-    expect(spawnArgs).toBeDefined();
-
-    // built-in fallback flags present
-    expect(spawnArgs).toContain("--sandbox");
-    expect(spawnArgs).toContain("read-only");
+    const [, spawnArgs, options] =
+      vi.mocked(child_process.spawn).mock.calls.at(-1) ?? [];
+    expect(spawnArgs).toContain("--change-nothing");
+    expect(options).toMatchObject({ env: { REVIEWER: "1" } });
 
     // auto-approve suppressed
     expect(spawnArgs).not.toContain("--full-auto");
+    expect(spawnArgs).not.toContain("workspace-write");
   });
 });

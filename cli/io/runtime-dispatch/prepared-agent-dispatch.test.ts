@@ -10,10 +10,21 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { prepareAgentDispatch } from "./prepared-agent-dispatch.js";
+import { reviewerLaunch } from "./reviewer-launch.js";
 
-describe("prepareAgentDispatch — OpenCode primary wrapper (#583)", () => {
+// Its own tests say what each CLI gets.
+vi.mock("./reviewer-launch.js", async (original) => ({
+  ...(await original<typeof import("./reviewer-launch.js")>()),
+  reviewerLaunch: vi.fn(() => ({
+    args: ["--change-nothing"],
+    env: { REVIEWER: "1" },
+  })),
+}));
+
+describe("prepareAgentDispatch", () => {
   let workspace: string;
   beforeEach(() => {
+    vi.clearAllMocks();
     workspace = mkdtempSync(join(tmpdir(), "oma-opencode-wrapper-"));
     mkdirSync(join(workspace, ".agents"));
     writeFileSync(
@@ -29,7 +40,10 @@ describe("prepareAgentDispatch — OpenCode primary wrapper (#583)", () => {
     rmSync(workspace, { recursive: true, force: true });
   });
 
-  const prepare = (vendor: string, model?: string) =>
+  const prepare = (
+    vendor: string,
+    options: Partial<Parameters<typeof prepareAgentDispatch>[0]> = {},
+  ) =>
     prepareAgentDispatch({
       agentId: "qa-reviewer",
       vendor,
@@ -38,17 +52,16 @@ describe("prepareAgentDispatch — OpenCode primary wrapper (#583)", () => {
       promptContent: "review it",
       sessionId: "sess-1",
       workspace,
-      model,
+      ...options,
     });
 
   it.each([
     ["opencode", ".opencode"],
     ["kilo", ".kilo"],
   ])("runs %s through a primary agent that delegates", (vendor, dir) => {
-    const { dispatch, opencodeWrapper, cleanup } = prepare(
-      vendor,
-      "some/model",
-    );
+    const { dispatch, opencodeWrapper, cleanup } = prepare(vendor, {
+      model: "some/model",
+    });
     const file = join(
       workspace,
       dir,
@@ -76,5 +89,35 @@ describe("prepareAgentDispatch — OpenCode primary wrapper (#583)", () => {
 
   it("writes no wrapper for other CLIs", () => {
     expect(prepare("grok").opencodeWrapper).toBeUndefined();
+  });
+
+  it.each(["codex", "claude", "qwen", "grok"])(
+    "starts a read-only %s with the options of a reviewer",
+    (vendor) => {
+      const { invocation } = prepare(vendor, { readOnly: true }).dispatch;
+
+      expect(reviewerLaunch).toHaveBeenCalledWith(vendor, vendor, workspace);
+      expect(invocation.args).toContain("--change-nothing");
+      expect(invocation.env).toMatchObject({ REVIEWER: "1" });
+      expect(prepare(vendor).dispatch.invocation.args).not.toContain(
+        "--change-nothing",
+      );
+    },
+  );
+
+  it("takes the read_only_flag that the user has configured", () => {
+    const { invocation } = prepare("claude", {
+      readOnly: true,
+      vendorConfig: { read_only_flag: "--permission-mode plan" },
+    }).dispatch;
+
+    expect(invocation.args.join(" ")).toContain("--permission-mode plan");
+    expect(reviewerLaunch).not.toHaveBeenCalled();
+  });
+
+  it("refuses a CLI that has no read-only mode", () => {
+    expect(() => prepare("kilo", { readOnly: true })).toThrow(
+      "read-only mode for vendor 'kilo'",
+    );
   });
 });

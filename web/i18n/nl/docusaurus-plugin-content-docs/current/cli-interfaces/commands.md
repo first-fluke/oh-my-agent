@@ -586,7 +586,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [--vendor <vendor>] [-w <worksp
 | `--resumed-from <run-id>` | Koppelt een nieuwe poging aan de run-ID van de vorige run. |
 | `--task-id <id>` | Taak-ID uit het sessieplan. Standaard de agent-ID. |
 | `--isolation <mode>` | Isolatiemodus per spawn. Ondersteunt momenteel `worktree`: maakt een verse git-worktree aan op `${tmpdir}/oma-worktrees/{sessionId}/{agentId}` op branch `oma/{sessionId}/{agentId}` en voert de agent daar uit. De worktree blijft na afloop behouden, met de niet-gecommitte wijzigingen van de agent; de commando's om ze te bekijken, te committen, te mergen of weg te gooien worden afgedrukt (geen automatische merge). |
-| `--read-only` | Beperk de gespawnde agent tot niet-destructieve tools (onderdrukt auto-approve-vlaggen). Intern gebruikt door `oma skill eval --live`. |
+| `--read-only` | Voor een reviewer: de agent wijzigt geen bestand, en zijn laatste bericht wordt als rapport opgeslagen in `.agents/results/`. `claude`, `codex`, `grok` en `qwen` starten met de opties van [`agent review`](#agent-review); daar staat ook wat zo'n agent kan en welke versie nodig is. `pi` start zonder zijn bewerkings- en shelltools. Elke andere vendor heeft een `read_only_flag` in zijn configuratie nodig en wordt zonder die vlag geweigerd. |
 | `--fallback-vendors <vendors>` | Kies expliciet voor een geordende, kommagescheiden keten van maximaal drie geconfigureerde CLI-vendors. Doorgaan vereist een herkende quota-, rate-limit- of tijdelijke fout en een nieuw safe-handoff-checkpoint. |
 
 **Volgorde voor vendorresolutie:** vlag `--vendor` > `agents:`-overschrijving in `oma-config.yaml` > standaardwaarden van agenten in de actieve `model_preset`.

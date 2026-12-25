@@ -586,7 +586,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [--vendor <vendor>] [-w <worksp
 | `--resumed-from <run-id>` | Vincula un reintento con el ID de la ejecución anterior. |
 | `--task-id <id>` | ID de la tarea del plan de sesión. Por defecto, el ID del agente. |
 | `--isolation <mode>` | Modo de aislamiento por spawn. Actualmente admite `worktree`: crea un worktree git nuevo en `${tmpdir}/oma-worktrees/{sessionId}/{agentId}`, en la rama `oma/{sessionId}/{agentId}`, y ejecuta allí el agente. El worktree se conserva después de terminar, con los cambios del agente sin confirmar; se imprimen los comandos para revisarlos, confirmarlos, fusionarlos o descartarlos (sin merge automático). |
-| `--read-only` | Restringe el agente iniciado a herramientas no destructivas (suprime los flags de autoaprobación). `oma skill eval --live` lo usa internamente. |
+| `--read-only` | Para un revisor: el agente no cambia ningún archivo y su último mensaje se guarda como informe en `.agents/results/`. `claude`, `codex`, `grok` y `qwen` arrancan con las opciones de [`agent review`](#agent-review); esa sección indica qué puede hacer un agente así y qué versión necesita. `pi` arranca sin sus herramientas de edición y de shell. Cualquier otro proveedor necesita un `read_only_flag` en su configuración y se rechaza sin él. |
 | `--fallback-vendors <vendors>` | Activa una cadena ordenada y separada por comas de hasta tres proveedores CLI configurados. La continuación requiere un fallo reconocido de cuota, límite de tasa o carácter transitorio, y un checkpoint nuevo de transferencia segura. |
 
 **Orden de resolución del proveedor:** flag `--vendor` > sobrescritura `agents:` en `oma-config.yaml` > valores predeterminados de agentes del `model_preset` activo.

@@ -289,7 +289,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [options]
 | `--vendor` | — | CLI ベンダーの上書きです。`--help` には `antigravity`、`claude`、`codex`、`cursor`、`opencode`、`qwen`、`grok`、`pi` が表示されます。 | 設定から解決 |
 | `--workspace` | `-w` | エージェントの作業ディレクトリです。省略または `.` の場合は、`apps/web` など、その役割でよく使うフォルダのうち最初に見つかったものを使い、なければ現在のディレクトリを使います。 | 自動検出または `.` |
 | `--isolation` | — | 分離モードです。`worktree` は起動ごとに Git worktree を作成し、デフォルト値は `none` です。 | `none` |
-| `--read-only` | — | 起動したエージェントを非破壊ツールに制限し、自動承認フラグを抑止します。 | `false` |
+| `--read-only` | — | レビュアー用です。エージェントはファイルを変更せず、回答がレポートとして保存されます。[`agent spawn`](./commands.md#agent-spawn) を参照してください。 | `false` |
 
 **検証:**
 - `agent-id` と `session-id` に `..`、`?`、`#`、`%`、制御文字を含めることはできません。`agent spawn` にはエージェント ID の固定リストはありません。モデルとベンダーのルーティングは `architecture`、`design`、`qa`、`judge`、`pm`、`engineer`、`backend`、`frontend`、`mobile`、`db`、`debug`、`refactor`、`docs`、`tf-infra`、`explore` に加え、`backend-engineer`、`qa-reviewer`、`research-explorer` などのエイリアスを認識します。

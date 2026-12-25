@@ -86,7 +86,7 @@ oma agent spawn backend "Implement user auth API with JWT" 20260324-143000 -w ./
 | `-w, --workspace <path>` | 智能体的工作目录。省略或设为 `.` 时，使用该角色常用文件夹中第一个存在的，例如 `apps/web`；都不存在则使用当前目录。 |
 | `--task-id <id>` | 将启动绑定到会话计划中的任务；默认使用智能体 ID。 |
 | `--isolation worktree` | 为启动创建 Git worktree；默认不增加隔离。 |
-| `--read-only` | 将子智能体限制为检查工具，并抑制自动批准标志。 |
+| `--read-only` | 用于审查者：智能体不会更改任何文件，它的回答会保存为报告。 |
 | `--resumed-from <run-id>` | 将重试关联到其前一次运行。 |
 | `--fallback-vendors <vendors>` | 本次启动的回退供应商链，按顺序以逗号分隔。 |
 

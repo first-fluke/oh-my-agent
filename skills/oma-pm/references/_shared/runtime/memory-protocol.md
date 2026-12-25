@@ -9,7 +9,7 @@ Files through which the agents of one run tell each other what they do. Whoever 
 | `progress-{agentId}-{taskId}-{runId}-{sessionId}.md` | that agent | when something changed: a finished part, a blocker, another approach |
 | `lessons-{sessionId}.md` | coordinator | when a cause is worth knowing next time (`../conditional/experiments.md`) |
 | `experiment-ledger-{sessionId}.md` | coordinator, from the results of the agents | for an experiment (`../conditional/experiments.md`) |
-| `.agents/results/result-{agentId}-{taskId}-{runId}-{sessionId}.md` | that agent | once, at the end, also after a failure |
+| `.agents/results/result-{agentId}-{taskId}-{runId}-{sessionId}.md` | that agent; `oma agent spawn` for one with `--read-only` | once, at the end, also after a failure |
 
 Everyone may read a file, only its owner writes it. Inside Orca there is no task board and no progress file, because Orca keeps the state of the tasks.
 

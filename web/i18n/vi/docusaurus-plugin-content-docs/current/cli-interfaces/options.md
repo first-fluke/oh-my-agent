@@ -289,7 +289,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [options]
 | `--vendor` | — | Ghi đè vendor CLI. `--help` liệt kê `antigravity`, `claude`, `codex`, `cursor`, `opencode`, `qwen`, `grok` và `pi`. | Phân giải từ config |
 | `--workspace` | `-w` | Thư mục làm việc của agent. Nếu bỏ qua hoặc đặt là `.`, dùng thư mục thông dụng đầu tiên của vai trò có tồn tại, ví dụ `apps/web`; nếu không có thì dùng thư mục hiện tại. | Tự phát hiện hoặc `.` |
 | `--isolation` | — | Chế độ cô lập: `worktree` tạo một git worktree cho mỗi lần spawn; mặc định là `none`. | `none` |
-| `--read-only` | — | Giới hạn agent được spawn ở các tool không phá hủy và tắt các flag tự động duyệt. | `false` |
+| `--read-only` | — | Dành cho reviewer: agent không thay đổi file nào, và câu trả lời của nó được lưu thành báo cáo. Xem [`agent spawn`](./commands.md#agent-spawn). | `false` |
 
 **Kiểm tra hợp lệ:**
 - `agent-id` và `session-id` không được chứa `..`, `?`, `#`, `%` hoặc ký tự điều khiển. `agent spawn` không có danh sách agent ID cố định; việc định tuyến model và vendor nhận diện `architecture`, `design`, `qa`, `judge`, `pm`, `engineer`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra` và `explore`, cùng các bí danh như `backend-engineer`, `qa-reviewer` và `research-explorer`.

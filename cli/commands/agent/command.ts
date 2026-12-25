@@ -126,7 +126,7 @@ export function registerAgentCommands(program: Command): void {
     )
     .option(
       "--read-only",
-      "Restrict the spawned agent to non-destructive tools (suppresses auto-approve flags)",
+      "For a reviewer: it changes no file, and its answer is saved as its report (refuses a vendor without such a mode)",
     )
     .option(
       "--edit-only",
