@@ -8,6 +8,7 @@
 use std::iter::Peekable;
 use std::rc::Rc;
 use std::str::Chars;
+use std::sync::LazyLock;
 
 use oma_code_core::Position;
 use regex::Regex;
@@ -132,7 +133,10 @@ impl<'w, 'a> Settings<'w, 'a> {
             // A package without its packages has no entry in a configuration, and neither has one inside of it.
             let has_none = folder.is_bare.is_some() || folder.config != folder.installed;
             if let Some(says) = says.filter(|_| has_none) {
-                match self.make_config(says, path, folder.installed) {
+                // An uninstalled package must not inherit packages from an enclosing one: those may be other
+                // versions, or packages that this one does not depend on.
+                let installed = folder.installed.filter(|_| folder.is_bare.is_none());
+                match self.make_config(says, path, installed) {
                     Ok(file) => {
                         made = Some(file);
                         folder.config = made;
@@ -364,8 +368,9 @@ impl<'w, 'a> Settings<'w, 'a> {
 
 /// The first two numbers of the oldest version that a constraint like `^3.1.0` or `>=2.19.0 <4.0.0` allows.
 fn lowest(constraint: &str) -> Option<(u32, u32)> {
-    let bound = Regex::new(r"(?:^|\^|>=?)\s*(\d+)\.(\d+)\.\d+").ok()?;
-    let numbers = bound.captures(constraint.trim())?;
+    static BOUND: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(r"(?:^|\^|>=?)\s*(\d+)\.(\d+)\.\d+").expect("valid regex"));
+    let numbers = BOUND.captures(constraint.trim())?;
     Some((numbers[1].parse().ok()?, numbers[2].parse().ok()?))
 }
 

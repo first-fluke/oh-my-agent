@@ -401,3 +401,37 @@ fn packages_that_nobody_has_loaded() {
     assert_eq!(without("needs/lib").as_deref(), Some(message));
     assert_eq!(without("broken"), None);
 }
+
+/// An uninstalled nested package does not inherit packages from the enclosing package's configuration.
+#[test]
+fn bare_nested_package_does_not_inherit_parent_packages() {
+    let config = r#"{"packages": [
+        {"name": "app", "rootUri": "../", "packageUri": "lib/"},
+        {"name": "http", "rootUri": "../../http", "packageUri": "lib/"}
+    ]}"#;
+    let nested_pubspec = "\
+name: nested
+environment:
+  sdk: ^3.0.0
+dependencies:
+  http: ^2.0.0
+  gone: ^1.0.0
+";
+    let project = Project::new(&[
+        ("pubspec.yaml", "name: app\ndependencies:\n  http: ^1.0.0\n"),
+        (".dart_tool/package_config.json", config),
+        ("nested/pubspec.yaml", nested_pubspec),
+        ("nested/lib/a.dart", ""),
+    ]);
+    let context = project.context();
+    let arena = Arena::default();
+    let world = World::new(&arena, &context, None, None);
+    let mut settings = Settings::new(&world, (3, 14));
+    let folder = settings.folder(&paths::join(world.root(), "nested/lib"));
+    assert!(folder.is_bare.is_some());
+    assert_eq!(settings.made.len(), 1);
+    let packages = &settings.project(folder.config).packages;
+    assert!(packages.has("nested").is_some());
+    assert!(packages.has("http").is_none());
+    assert!(packages.has("app").is_none());
+}

@@ -39,6 +39,7 @@ pub fn diagnostics(context: &Context, texts: &[TextToCheck]) -> Answer<Vec<Check
     let mut started = None;
     let mut begun: Option<Setup> = None;
     let mut others = BTreeMap::new();
+    let mut overlaid: Vec<&str> = Vec::new();
     for round in TextToCheck::rounds(texts, (0..texts.len()).collect()) {
         let asked = round.iter().map(|&number| &texts[number]);
         others.extend(asked.filter_map(|asked| Some((&asked.path, asked.text.as_deref()?))));
@@ -57,17 +58,26 @@ pub fn diagnostics(context: &Context, texts: &[TextToCheck]) -> Answer<Vec<Check
             Some(analyzer) => analyzer,
             None => started.insert(Analyzer::start(context, &sdk, texts.len() >= MANY)?),
         };
+        let made = settings.made.iter();
+        let made: Vec<_> = made.map(|file| (file.path, world.text(file))).collect();
+        let removed: Vec<_> = overlaid
+            .iter()
+            .copied()
+            .filter(|path| !made.iter().any(|(now, _)| now == path))
+            .collect();
+        if !removed.is_empty() {
+            analyzer.remove_texts(&removed)?;
+        }
         if !changed.is_empty() {
             analyzer.set_texts(&changed)?;
         }
-        let made = settings.made.iter();
-        let made: Vec<_> = made.map(|file| (file.path, world.text(file))).collect();
         if !made.is_empty() {
             analyzer.set_texts(&made)?;
         }
+        overlaid = made.iter().map(|(path, _)| *path).collect();
         // The server reads settings only when it begins.
         let is_setup = |(path, _): &(&str, &str)| !path.ends_with(".dart");
-        if !yaml.is_empty() || changed.iter().chain(&made).any(is_setup) {
+        if !yaml.is_empty() || !removed.is_empty() || changed.iter().chain(&made).any(is_setup) {
             analyzer.set_roots(&[])?;
             begun = None;
         }

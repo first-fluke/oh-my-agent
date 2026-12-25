@@ -257,8 +257,7 @@ impl<'a> Packages<'a> {
     }
 }
 
-/// What `pub get` would write for a package in `folder`: the packages of the configuration that counts there now, and
-/// the package itself.
+/// What `pub get` would write for a package in `folder`: the package itself, behind the packages of `installed` if any.
 pub fn configuration<'a>(
     world: &World<'a>,
     installed: Option<F<'a>>,

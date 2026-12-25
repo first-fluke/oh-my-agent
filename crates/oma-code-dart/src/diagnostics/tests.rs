@@ -420,6 +420,14 @@ fn ways_to_a_missing_package() {
             "new/lib/doc_block.dart",
             "/**\n * @docImport \"package:gone/gone.dart\";\n */\nlibrary;\n",
         ),
+        (
+            "new/lib/doc_block_plain.dart",
+            "/**\n  @docImport 'package:gone/gone.dart';\n */\nlibrary;\n",
+        ),
+        (
+            "new/lib/doc_single.dart",
+            "/** @docImport 'package:gone/gone.dart'; */\nlibrary;\n",
+        ),
     ]);
     let files = [
         "new/lib/own.dart",
@@ -435,6 +443,8 @@ fn ways_to_a_missing_package() {
         "new/lib/own_way.dart",
         "new/lib/doc.dart",
         "new/lib/doc_block.dart",
+        "new/lib/doc_block_plain.dart",
+        "new/lib/doc_single.dart",
     ];
     let (said, open) = say(&project, &files);
     let mut expected = vec![String::new(); files.len()];
@@ -454,6 +464,8 @@ fn ways_to_a_missing_package() {
         format!("new/lib/own_way.dart Missing {GONE}"),
         format!("new/lib/doc.dart Missing {GONE}"),
         format!("new/lib/doc_block.dart Missing {GONE}"),
+        format!("new/lib/doc_block_plain.dart Missing {GONE}"),
+        format!("new/lib/doc_single.dart Missing {GONE}"),
     ];
     assert_eq!(open, expected);
 }
@@ -521,6 +533,98 @@ fn a_missing_package_that_nobody_uses() {
     let files = ["new/lib/a.dart", "new/lib/b.dart", "new/pubspec.yaml"];
     let said = say(&project, &files);
     assert_eq!(said, all(&["1:9-1:11 Error invalid_assignment", "", ""]));
+}
+
+/// An uninstalled nested package does not inherit installed packages from an enclosing package.
+#[test]
+fn a_nested_bare_package_is_isolated_from_parent_packages() {
+    let project = Project::new(&[
+        ("pubspec.yaml", "name: app\nenvironment:\n  sdk: ^3.0.0\n"),
+        ("lib/app.dart", "int appValue = 1;\n"),
+        ("vendor_http/lib/http.dart", "int httpVersion = 1;\n"),
+        (
+            "new/pubspec.yaml",
+            "name: new\nenvironment:\n  sdk: ^3.0.0\ndependencies:\n  http: ^2.0.0\n  gone: ^1.0.0\n",
+        ),
+        ("new/lib/clean.dart", "int a = '';\n"),
+        (
+            "new/lib/own.dart",
+            "import 'package:new/clean.dart';\nString s = a;\n",
+        ),
+        (
+            "new/lib/uses_http.dart",
+            "import 'package:http/http.dart';\nint x = httpVersion;\n",
+        ),
+        (
+            "new/lib/uses_app.dart",
+            "import 'package:app/app.dart';\nint y = appValue;\n",
+        ),
+    ]);
+    installed(&project, "", &[("app", "../"), ("http", "../vendor_http")]);
+    let files = [
+        "new/lib/clean.dart",
+        "new/lib/own.dart",
+        "new/lib/uses_http.dart",
+        "new/lib/uses_app.dart",
+    ];
+    let (said, open) = say(&project, &files);
+    assert_eq!(
+        said,
+        [
+            "1:9-1:11 Error invalid_assignment",
+            "2:12-2:13 Error invalid_assignment",
+            "",
+            "",
+        ]
+    );
+    let prefix = "the packages are not installed: run `dart pub get` in new";
+    assert_eq!(
+        open,
+        [
+            format!("new/lib/uses_http.dart Missing {prefix} (`http`)"),
+            format!("new/lib/uses_app.dart Missing {prefix} (`app`)"),
+        ]
+    );
+}
+
+/// A synthetic package configuration from an earlier round is removed once a later round no longer makes it, even across
+/// an intermediate round whose files were all closed and skipped.
+#[test]
+fn synthetic_config_overlay_is_removed_across_rounds() {
+    let pubspec =
+        "name: new\nenvironment:\n  sdk: \">=2.19.0 <4.0.0\"\ndependencies:\n  gone: ^1.0.0\n";
+    let code = "class Base {}\nclass A with Base {}\n";
+    let project = package(&[("new/pubspec.yaml", pubspec), ("new/lib/a.dart", code)]);
+    let texts = [
+        // Round 0: bare package at Dart 2.19 via synthetic overlay, where `class A with Base` is valid.
+        ("new/lib/a.dart", None),
+        // Round 1: edited to missing `sdk` (`is_closed`), so both files stay open and the round skips the server.
+        (
+            "new/pubspec.yaml",
+            Some("name: new\ndependencies:\n  gone: ^1.0.0\n"),
+        ),
+        ("new/lib/a.dart", Some(code)),
+        // Round 2: edited to `resolution: workspace` without missing deps, so no synthetic config is made.
+        // Removing the Round 0 overlay lets the analyzer fall back to root's Dart 3.0 config.
+        (
+            "new/pubspec.yaml",
+            Some("name: new\nenvironment:\n  sdk: ^3.0.0\nresolution: workspace\n"),
+        ),
+        ("new/lib/a.dart", Some(code)),
+    ];
+    let (said, open) = show(ask(&project.context(), &texts));
+    assert_eq!(
+        said,
+        ["", "", "", "", "2:14-2:18 Error class_used_as_mixin"]
+    );
+    let closed = "Missing the packages are not installed: run `dart pub get` in new; its pubspec.yaml does not say under `sdk` which language it is written in";
+    assert_eq!(
+        open,
+        [
+            format!("new/pubspec.yaml {closed}"),
+            format!("new/lib/a.dart {closed}"),
+        ]
+    );
 }
 
 /// Nobody has run `pub get` at all. The files that need nothing are answered, and every other file says what it

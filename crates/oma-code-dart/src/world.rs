@@ -22,6 +22,13 @@ use crate::syntax::token::is_name_part;
 pub type F<'a> = &'a File<'a>;
 pub type L<'a> = &'a Library<'a>;
 
+#[derive(Clone, Copy)]
+enum Loaded<'a> {
+    Unread,
+    Missing,
+    Text(&'a SourceText),
+}
+
 /// A file, or a place where one was looked for.
 pub struct File<'a> {
     pub id: u32,
@@ -31,7 +38,7 @@ pub struct File<'a> {
     pub own: Option<&'a str>,
     /// Where asked names stand in it. Nothing for a file in which nobody looks for them.
     asked: OnceCell<&'a [u32]>,
-    text: OnceCell<Option<&'a SourceText>>,
+    text: Cell<Loaded<'a>>,
     tree: OnceCell<&'a Parsed<'a>>,
     header: OnceCell<&'a Header<'a>>,
     top: OnceCell<&'a Top<'a>>,
@@ -175,18 +182,6 @@ impl<'a> World<'a> {
         if let Some(file) = self.by_path.borrow().get(path) {
             return file;
         }
-        self.new_file(path)
-    }
-
-    /// A file with this text that is not on the disk. From now on it is the one at its path.
-    pub fn make(&self, path: &str, text: &str) -> F<'a> {
-        let file = self.new_file(path);
-        let text = Arc::new(SourceText::new(text));
-        file.text.get_or_init(|| Some(self.arena.keep(text)));
-        file
-    }
-
-    fn new_file(&self, path: &str) -> F<'a> {
         let path = self.arena.text(path);
         let mut seen = self.seen.borrow_mut();
         let file = self.arena.alloc(File {
@@ -194,7 +189,7 @@ impl<'a> World<'a> {
             path,
             own: self.own(path),
             asked: OnceCell::new(),
-            text: OnceCell::new(),
+            text: Cell::new(Loaded::Unread),
             tree: OnceCell::new(),
             header: OnceCell::new(),
             top: OnceCell::new(),
@@ -207,11 +202,21 @@ impl<'a> World<'a> {
         file
     }
 
+    /// A file with this text that is not on the disk. From now on it is the one at its path.
+    pub fn make(&self, path: &str, text: &str) -> F<'a> {
+        let file = self.file(path);
+        let text = Arc::new(SourceText::new(text));
+        file.text.set(Loaded::Text(self.arena.keep(text)));
+        file
+    }
+
     /// This text counts in place of the one on the disk.
     pub fn put(&self, path: &ProjectPath, text: &str) {
-        let text = Arc::new(SourceText::new(text));
         let file = self.own_file(path);
-        file.text.get_or_init(|| Some(self.arena.keep(text)));
+        if matches!(file.text.get(), Loaded::Unread) {
+            let text = Arc::new(SourceText::new(text));
+            file.text.set(Loaded::Text(self.arena.keep(text)));
+        }
     }
 
     /// The folder of the project.
@@ -248,10 +253,16 @@ impl<'a> World<'a> {
 
     /// The text as it is on disk, if there is one.
     pub fn source(&self, file: F<'a>) -> Option<&'a SourceText> {
-        *file.text.get_or_init(|| {
-            let text = Lies::of(file).read(self.context)?;
-            Some(self.arena.keep(text))
-        })
+        match file.text.get() {
+            Loaded::Text(text) => Some(text),
+            Loaded::Missing => None,
+            Loaded::Unread => {
+                let text = Lies::of(file).read(self.context);
+                let text = text.map(|text| self.arena.keep(text));
+                file.text.set(text.map_or(Loaded::Missing, Loaded::Text));
+                text
+            }
+        }
     }
 
     pub fn text(&self, file: F<'a>) -> &'a str {
@@ -355,8 +366,11 @@ impl<'a> World<'a> {
         });
         for (file, found) in new.into_iter().zip(found) {
             let (text, facts) = found.unzip();
-            file.text
-                .get_or_init(|| text.map(|text| self.arena.keep(text)));
+            if matches!(file.text.get(), Loaded::Unread) {
+                let loaded =
+                    text.map_or(Loaded::Missing, |text| Loaded::Text(self.arena.keep(text)));
+                file.text.set(loaded);
+            }
             file.top
                 .get_or_init(|| self.top_of(file, facts.unwrap_or_default()));
         }
@@ -603,5 +617,28 @@ impl Lies {
             Lies::Inside(path) => context.read(path).ok(),
             Lies::Outside(path) => context.read_outside(path).ok(),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use oma_code_core::testing::Project;
+
+    use super::*;
+
+    #[test]
+    fn made_file_reuses_entry() {
+        let project = Project::new(&[("pubspec.yaml", "name: app\n")]);
+        let context = project.context();
+        let arena = Arena::default();
+        let world = World::new(&arena, &context, None, None);
+        let path = format!("{}/.dart_tool/package_config.json", world.root());
+        let missing = world.file(&path);
+        assert!(world.source(missing).is_none());
+        let made = world.make(&path, "{}");
+        assert_eq!(made.id, missing.id);
+        assert_eq!(world.seen.borrow().len(), 1);
+        assert_eq!(world.text(missing), "{}");
+        assert_eq!(world.text(world.file(&path)), "{}");
     }
 }

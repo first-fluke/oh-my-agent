@@ -765,15 +765,44 @@ impl<'w, 'a> Project<'w, 'a> {
     }
 }
 
-/// The addresses in lines like `/// @docImport 'a.dart';`. The analyzer says it when one leads nowhere.
+/// The addresses in doc comments like `/// @docImport 'a.dart';` or `/** @docImport 'a.dart'; */`. The analyzer says
+/// it when one leads nowhere. Dart 3.14 only acts on lines after `/**` in block doc comments, with or without a leading
+/// `*`; single-line `/** @docImport ... */` is also handled here so nothing is missed.
 fn doc_imports(text: &str) -> impl Iterator<Item = &str> {
-    text.lines().filter_map(|line| {
+    let mut in_block = false;
+    text.lines().filter_map(move |line| {
         let line = line.trim_start();
-        let comment = line
-            .strip_prefix("///")
-            .or_else(|| line.strip_prefix('*'))?;
-        let says = comment.trim_start().strip_prefix("@docImport")?;
-        says.split(['\'', '"']).nth(1)
+        let comment = if in_block {
+            let body = match line.split_once("*/") {
+                Some((before, _)) => {
+                    in_block = false;
+                    before
+                }
+                None => line,
+            };
+            body.strip_prefix('*').unwrap_or(body)
+        } else if let Some(rest) = line.strip_prefix("///") {
+            rest
+        } else {
+            let rest = line
+                .strip_prefix("/**")
+                .filter(|rest| !rest.starts_with('/'))?;
+            let body = match rest.split_once("*/") {
+                Some((before, _)) => before,
+                None => {
+                    in_block = true;
+                    rest
+                }
+            };
+            body.trim_start_matches('*')
+        };
+        let says = comment
+            .trim_start()
+            .strip_prefix("@docImport")?
+            .trim_start();
+        says.starts_with(['\'', '"'])
+            .then(|| says.split(['\'', '"']).nth(1))
+            .flatten()
     })
 }
 
@@ -861,4 +890,38 @@ fn names_it(node: N, name: &str) -> bool {
         Kind::Combinator { names, .. } => names.iter().any(|one| one.word() == name),
         _ => false,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn addresses_in_doc_comments() {
+        let text = "\
+/// @docImport 'package:a/a.dart';
+/** @docImport 'package:b/b.dart'; */
+/**
+ * @docImport \"package:c/c.dart\";
+   @docImport 'package:d/d.dart';
+ */
+/**/
+/***/
+/*
+ * @docImport 'package:not_doc/not_doc.dart';
+ */
+/** @docImport */ final x = 'not_a_uri';
+/// @docImport is like 'not_a_uri'
+";
+        let found: Vec<_> = doc_imports(text).collect();
+        assert_eq!(
+            found,
+            [
+                "package:a/a.dart",
+                "package:b/b.dart",
+                "package:c/c.dart",
+                "package:d/d.dart",
+            ]
+        );
+    }
 }
