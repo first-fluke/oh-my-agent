@@ -673,9 +673,26 @@ oma agent review [--vendor <vendor>] [-p <prompt>] [-w <path>] [--no-uncommitted
 **功能**：
 - 在新会话中运行；指定 `--session-id` 时，在该会话中运行。
 - 对于 `codex`：使用原生的 `codex review` 子命令。
-- 对于 `claude`、`qwen`：构造基于提示词的审查请求，并用审查提示词调用 CLI。
-- 默认审查工作目录中未提交的变更。
+- 对于 `claude`、`qwen` 和 `grok`：构造基于提示词的审查请求，并用审查提示词调用 CLI。
+- 默认审查工作目录中未提交的变更，包括 Git 尚未跟踪的文件。
 - 使用 `--no-uncommitted` 时，审查分支从默认分支（`origin/HEAD`，没有时为 `main` 或 `master`）分出之后的提交。如果没有这样的提交，例如推送后的默认分支，则审查最后一次提交。不包括未提交的变更。
+
+**审查者可以做什么**：
+
+审查不会更改任何文件。每个 CLI 都以限制最严的模式启动，在该模式下它仍能读取整个仓库，并且无需确认即可运行 `git diff`、`git show`、`git log` 和 `git status`。供应商的 `auto_approve_flag` 从不使用。比表中更旧的版本会被拒绝并报错。
+
+| 供应商 | 最低版本 | 如何防止写入 |
+|:-----|:-----|:-----------|
+| `codex` | 0.163.0 | 只读沙箱，不受 Codex 设置影响。应用和插件处于关闭状态。 |
+| `claude` | 2.1.323 | 没有编辑工具。命令在 Claude Code 的沙箱中运行，其中仓库为只读，网络被阻断。 |
+| `qwen` | 0.21.5 | 没有编辑工具的计划模式，其中只能运行读取类命令。 |
+| `grok` | 1.0.114 | 只读沙箱，且没有编辑工具。这是 npm 中的版本，安装程序提供的 Grok 将其显示为 `public`。 |
+
+- 可用的 MCP 工具只有代码智能提供方中仅执行读取的工具。`serena` 和 `gortex` 没有这类工具，因此审查者使用 `rg`、`grep` 和 `find` 搜索。
+- 在 Linux 上，`claude` 的沙箱需要 `bubblewrap` 和 `socat`，`grok` 的沙箱需要 `bubblewrap`。缺少 `bubblewrap` 时，Grok 不会启动；Claude Code 会提示沙箱已关闭，然后只运行读取类命令以及用户设置所允许的命令。
+- 在 Windows 上，`claude` 和 `grok` 没有这种沙箱：用户设置所允许的命令仍可更改文件。OMA 会在审查开始时提示这一点。
+- 仍有两处缺口。如果用户设置在 `sandbox.excludedCommands` 中列出某个命令，并且有规则允许它，Claude Code 就会在沙箱之外运行该命令。在 Linux 上，Grok 的命令仍可更改文件的权限。
+- Grok 会在第一个需要确认的命令处结束审查，例如用 `>` 写入文件的命令。此时 OMA 会提示审查未完成，并以退出码 1 退出。
 
 **示例**：
 ```bash

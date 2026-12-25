@@ -1,7 +1,8 @@
 import * as child_process from "node:child_process";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { committedChangesCommand } from "../../io/git.js";
+import { committedChangesCommand, getHeadCommit } from "../../io/git.js";
 import { loadUserConfig } from "../../io/runtime-dispatch/config-loader.js";
+import { reviewerLaunch } from "../../io/runtime-dispatch/reviewer-launch.js";
 import { probeFreeProvider } from "../../utils/free-provider.js";
 import { reviewAgent } from "./review.js";
 
@@ -40,10 +41,21 @@ vi.mock("node:child_process", () => ({
 vi.mock("../../io/git.js", async (original) => ({
   ...(await original<typeof import("../../io/git.js")>()),
   committedChangesCommand: vi.fn(),
+  getHeadCommit: vi.fn(),
 }));
 
 vi.mock("../../io/runtime-dispatch/config-loader.js", () => ({
   loadUserConfig: vi.fn(() => ({})),
+}));
+// Its own tests say what each CLI gets.
+vi.mock("../../io/runtime-dispatch/reviewer-launch.js", async (original) => ({
+  ...(await original<
+    typeof import("../../io/runtime-dispatch/reviewer-launch.js")
+  >()),
+  reviewerLaunch: vi.fn(() => ({
+    args: ["--change-nothing"],
+    env: { REVIEWER: "1" },
+  })),
 }));
 vi.mock("../../utils/free-provider.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../utils/free-provider.js")>()),
@@ -54,6 +66,7 @@ describe("agent/review.ts", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(loadUserConfig).mockReturnValue({});
+    vi.mocked(getHeadCommit).mockReturnValue("head");
   });
 
   afterEach(() => {
@@ -75,7 +88,7 @@ describe("agent/review.ts", () => {
 
     expect(child_process.spawn).toHaveBeenCalledWith(
       "codex",
-      ["review", "--uncommitted"],
+      ["review", "--uncommitted", "--change-nothing"],
       expect.objectContaining({
         cwd: expect.stringMatching(/[\\/]tmp(?:[\\/]|$)/),
       }),
@@ -130,12 +143,71 @@ describe("agent/review.ts", () => {
       [
         "review",
         "Review only the committed changes that `git diff base head` shows. Look at security.",
+        "--change-nothing",
       ],
       expect.objectContaining({
         cwd: expect.stringMatching(/[\\/]tmp(?:[\\/]|$)/),
       }),
     );
   });
+
+  it.each([
+    ["git diff HEAD", "head"],
+    // Nothing is committed yet, so there is no HEAD.
+    ["git diff --cached", null],
+  ])(
+    "tells codex to look at %s when it gets a prompt",
+    async (command, head) => {
+      mockFsFunctions.openSync.mockReturnValue(123);
+      vi.mocked(getHeadCommit).mockReturnValue(head);
+      vi.mocked(child_process.spawn).mockReturnValue({
+        pid: 44451,
+        on: vi.fn(),
+      } as unknown as child_process.ChildProcess);
+      vi.spyOn(console, "log").mockImplementation(() => {});
+
+      await reviewAgent({
+        model: "codex",
+        workspace: "/tmp",
+        prompt: "Look at security.",
+      });
+
+      // `codex review` takes no prompt beside `--uncommitted`.
+      const args = vi.mocked(child_process.spawn).mock.calls[0]?.[1];
+      expect(args?.[1]).toBe(
+        `Review only the uncommitted changes that \`${command}\` shows, and in full each file that \`git status --short --untracked-files=all\` marks with \`??\`. Look at security.`,
+      );
+    },
+  );
+
+  it.each(["claude", "qwen", "grok"])(
+    "starts a %s review that may change nothing, whatever is configured",
+    async (vendor) => {
+      mockFsFunctions.existsSync.mockImplementation((file: string) =>
+        String(file).endsWith("cli-config.yaml"),
+      );
+      mockFsFunctions.readFileSync.mockReturnValue(
+        `vendors:\n  ${vendor}:\n    command: my-${vendor}\n    auto_approve_flag: "--approve-all"\n`,
+      );
+      mockFsFunctions.openSync.mockReturnValue(123);
+      vi.mocked(child_process.spawn).mockReturnValue({
+        pid: 44453,
+        on: vi.fn(),
+      } as unknown as child_process.ChildProcess);
+      vi.spyOn(console, "log").mockImplementation(() => {});
+
+      await reviewAgent({ model: vendor, workspace: "/tmp" });
+
+      const cwd = expect.stringMatching(/[\\/]tmp$/);
+      expect(reviewerLaunch).toHaveBeenCalledWith(vendor, `my-${vendor}`, cwd);
+      const [command, args, options] =
+        vi.mocked(child_process.spawn).mock.calls[0] ?? [];
+      expect(command).toBe(`my-${vendor}`);
+      expect(args).toContain("--change-nothing");
+      expect(args).not.toContain("--approve-all");
+      expect(options).toMatchObject({ env: { REVIEWER: "1" } });
+    },
+  );
 
   it("spawns claude review with prompt flag and output format", async () => {
     mockFsFunctions.existsSync.mockReturnValue(false);
@@ -153,7 +225,7 @@ describe("agent/review.ts", () => {
       "claude",
       expect.arrayContaining([
         "-p",
-        expect.stringContaining("Review the uncommitted changes"),
+        expect.stringContaining("Review only the uncommitted changes"),
         "--output-format",
         "text",
       ]),
@@ -224,7 +296,7 @@ describe("agent/review.ts", () => {
       "qwen",
       expect.arrayContaining([
         "-p",
-        expect.stringContaining("Review the uncommitted changes"),
+        expect.stringContaining("Review only the uncommitted changes"),
       ]),
       expect.anything(),
     );
@@ -311,6 +383,56 @@ describe("agent/review.ts", () => {
       ),
     ).toBe(false);
   });
+
+  it("does not call a review complete that Grok ended early", async () => {
+    mockFsFunctions.existsSync.mockImplementation(
+      (file: string) => !String(file).includes("oma-config"),
+    );
+    mockFsFunctions.openSync.mockReturnValue(123);
+    mockFsFunctions.readFileSync.mockReturnValue(
+      "permission required: Execute `rm b.txt` was not run, as a headless run cannot ask for approval\n",
+    );
+    const on = vi.fn();
+    vi.mocked(child_process.spawn).mockReturnValue({
+      pid: 44454,
+      on,
+    } as unknown as child_process.ChildProcess);
+    const exit = vi
+      .spyOn(process, "exit")
+      .mockImplementation(() => undefined as never);
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+
+    await reviewAgent({ model: "grok", workspace: "/tmp" });
+    on.mock.calls.find(([event]) => event === "exit")?.[1](0);
+
+    await vi.waitFor(() => expect(exit).toHaveBeenCalledWith(1));
+    expect(log).toHaveBeenCalledWith(
+      expect.stringContaining("The review is not complete"),
+    );
+  });
+
+  it("starts a free qwen review, which may change nothing either", async () => {
+    mockFsFunctions.existsSync.mockReturnValue(false);
+    mockFsFunctions.openSync.mockReturnValue(123);
+    vi.mocked(loadUserConfig).mockReturnValue({ model_preset: "free" });
+    vi.stubEnv("FREELLM_API_KEY", "review-test-key");
+    vi.stubEnv("OMA_RUNTIME_VENDOR", "qwen");
+    vi.mocked(child_process.spawn).mockReturnValue({
+      pid: 44455,
+      on: vi.fn(),
+    } as unknown as child_process.ChildProcess);
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+
+    await reviewAgent({ model: "qwen", workspace: "/tmp" });
+
+    const [, args, options] =
+      vi.mocked(child_process.spawn).mock.calls[0] ?? [];
+    expect(args).toContain("--change-nothing");
+    expect(args).not.toContain("--yolo");
+    expect(options).toMatchObject({ env: { REVIEWER: "1" } });
+  });
+
   it("routes free reviews through the gateway with the free model", async () => {
     mockFsFunctions.existsSync.mockReturnValue(false);
     mockFsFunctions.openSync.mockReturnValue(123);

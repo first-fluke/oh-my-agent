@@ -708,9 +708,26 @@ oma agent review [--vendor <vendor>] [-p <prompt>] [-w <path>] [--no-uncommitted
 **Funktionsweise:**
 - Läuft in einer neuen Sitzung oder in der mit `--session-id` angegebenen.
 - Für `codex`: verwendet den nativen Unterbefehl `codex review`.
-- Für `claude`, `qwen`: erstellt eine promptbasierte Review-Anfrage und ruft die CLI mit dem Review-Prompt auf.
-- Standardmäßig werden nicht committete Änderungen im Arbeitsverzeichnis geprüft.
+- Für `claude`, `qwen` und `grok`: erstellt eine promptbasierte Review-Anfrage und ruft die CLI mit dem Review-Prompt auf.
+- Standardmäßig werden nicht committete Änderungen im Arbeitsverzeichnis geprüft, auch Dateien, die Git noch nicht kennt.
 - Mit `--no-uncommitted` werden die Commits geprüft, die seit dem Abzweigen vom Standardbranch (`origin/HEAD`, sonst `main` oder `master`) dazugekommen sind. Ohne solche Commits, etwa auf dem Standardbranch nach einem Push, wird der letzte Commit geprüft. Nicht committete Änderungen bleiben außen vor.
+
+**Was ein Reviewer darf:**
+
+Ein Review ändert keine Datei. Jede CLI startet im engsten Modus, in dem sie noch das ganze Repository liest und `git diff`, `git show`, `git log` und `git status` ohne Rückfrage ausführt. Das `auto_approve_flag` des Vendors wird nie verwendet. Eine ältere Version als die in der Tabelle wird mit einem Fehler abgelehnt.
+
+| Vendor | Ab Version | Was das Schreiben verhindert |
+|:-----|:-----|:-----------|
+| `codex` | 0.163.0 | Die Read-only-Sandbox, unabhängig von den Codex-Einstellungen. Apps und Plugins sind ausgeschaltet. |
+| `claude` | 2.1.323 | Es gibt keine Tools zum Bearbeiten. Befehle laufen in der Sandbox von Claude Code, in der das Repository schreibgeschützt und das Netzwerk gesperrt ist. |
+| `qwen` | 0.21.5 | Der Plan-Modus ohne Tools zum Bearbeiten, in dem nur lesende Befehle laufen. |
+| `grok` | 1.0.114 | Die Read-only-Sandbox. Es gibt keine Tools zum Bearbeiten. Gemeint ist die Version in npm, die das Grok des Installers als `public` ausgibt. |
+
+- Als MCP-Tools gibt es nur die des Code-Intelligence-Providers, die ausschließlich lesen. `serena` und `gortex` haben keine solchen, deshalb sucht der Reviewer mit `rg`, `grep` und `find`.
+- Unter Linux braucht die Sandbox von `claude` `bubblewrap` und `socat`, die von `grok` braucht `bubblewrap`. Ohne `bubblewrap` startet Grok nicht. Claude Code meldet, dass die Sandbox aus ist, und führt dann nur lesende Befehle aus und solche, die die eigenen Einstellungen des Nutzers erlauben.
+- Unter Windows haben `claude` und `grok` keine solche Sandbox: Ein Befehl, den die eigenen Einstellungen des Nutzers erlauben, kann weiterhin Dateien ändern. OMA weist beim Start des Reviews darauf hin.
+- Zwei Lücken bleiben. Claude Code führt einen Befehl außerhalb der Sandbox aus, wenn die Einstellungen des Nutzers ihn in `sandbox.excludedCommands` nennen und eine Regel ihn erlaubt. Unter Linux kann ein Befehl von Grok weiterhin die Zugriffsrechte einer Datei ändern.
+- Grok beendet ein Review beim ersten Befehl, der eine Rückfrage braucht, zum Beispiel bei einem, der mit `>` in eine Datei schreibt. OMA meldet dann, dass das Review nicht vollständig ist, und endet mit Exit-Code 1.
 
 **Beispiele:**
 ```bash

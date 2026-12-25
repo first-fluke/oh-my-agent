@@ -232,7 +232,7 @@ O arquivo gerenciado `.agents/skills/oma-orchestration/config/cli-config.yaml` c
 | `command` | string executável | Binário a executar. |
 | `subcommand` | string | Subcomando inserido antes das opções, como `codex exec`. |
 | `prompt_flag` | string, ou `none`/`null` para desabilitar | Flag pareada com o prompt; usa-se um prompt posicional quando desabilitada. |
-| `auto_approve_flag` | string | Flag do vendor que ignora permissões em execuções graváveis. Suprimida no modo somente leitura. |
+| `auto_approve_flag` | string | Flag do vendor que ignora permissões em execuções graváveis. Suprimida no modo somente leitura e nunca usada por `oma agent review`. |
 | `read_only_flag` | string | Flag de somente leitura do vendor. Se ausente, o builder usa o fallback específico do vendor ou avisa. |
 | `edit_only_flag` | string | Flag do vendor que aprova edições de arquivos e nada mais, usada por `--edit-only`. Se ausente, o builder usa o modo embutido; um vendor sem esse modo recusa a execução. Uma flag que aprova todas as ferramentas é rejeitada. |
 | `output_format_flag` | string | Flag que seleciona uma saída legível por máquina. |

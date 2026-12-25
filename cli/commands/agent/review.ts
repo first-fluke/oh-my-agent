@@ -4,7 +4,7 @@ import fs from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import color from "picocolors";
-import { committedChangesCommand } from "../../io/git.js";
+import { committedChangesCommand, getHeadCommit } from "../../io/git.js";
 import { formatSessionId } from "../../io/memory.js";
 import {
   ownedProcessSpawnOptions,
@@ -13,6 +13,12 @@ import {
 } from "../../io/owned-process.js";
 import { loadUserConfig } from "../../io/runtime-dispatch/config-loader.js";
 import { planThinkingArgs } from "../../io/runtime-dispatch/plan-args.js";
+import {
+  hasReviewMode,
+  type ReviewerLaunch,
+  reviewerGap,
+  reviewerLaunch,
+} from "../../io/runtime-dispatch/reviewer-launch.js";
 import type { AgentPlan } from "../../io/runtime-dispatch/types.js";
 import {
   ConfigError,
@@ -41,19 +47,43 @@ import { resolveProjectRoot } from "../../utils/fs-utils.js";
 import { beginSessionExecution } from "./common.js";
 
 const REVIEW_FALLBACK_VENDOR = "codex";
-const REVIEW_SUPPORTED_VENDORS = ["codex", "claude", "qwen", "grok"];
 
-function buildReviewPrompt(
-  prompt: string,
-  uncommitted: boolean,
-  cwd: string,
-): string {
+const DEFAULT_PROMPT =
+  "Review for bugs, security vulnerabilities, performance issues, and code quality. Report findings with severity levels.";
+/** Codex runs every command, inside its sandbox; the others refuse some. */
+const READ_ONLY_NOTE =
+  "You can read files and run commands that change nothing, such as `git diff`, `git show`, `git log` and `git status`. A command that writes a file, also with `>`, is refused and can end the review.";
+/** Grok ends a run at the first call that needs a question, and reports success. */
+const GROK_REFUSED = /was not run, as a headless run cannot ask for approval$/;
+
+interface ReviewRequest {
+  vendor: string;
+  prompt?: string;
+  uncommitted: boolean;
+  cwd: string;
+}
+
+/** Names the exact commands, so that a reviewer looks at neither more nor less. */
+function buildReviewPrompt({
+  vendor,
+  prompt = DEFAULT_PROMPT,
+  uncommitted,
+  cwd,
+}: ReviewRequest): string {
+  let changes: string;
   if (uncommitted) {
-    return `Review the uncommitted changes (git diff) in this repository. ${prompt}`;
+    const command = getHeadCommit(cwd) ? "git diff HEAD" : "git diff --cached";
+    changes = `the uncommitted changes that \`${command}\` shows, and in full each file that \`git status --short --untracked-files=all\` marks with \`??\``;
+  } else {
+    const command = committedChangesCommand(cwd);
+    if (!command) throw new Error(`There is no commit to review in ${cwd}`);
+    changes = `the committed changes that \`${command}\` shows`;
   }
-  const command = committedChangesCommand(cwd);
-  if (!command) throw new Error(`There is no commit to review in ${cwd}`);
-  return `Review only the committed changes that \`${command}\` shows. ${prompt}`;
+  return [
+    `Review only ${changes}.`,
+    ...(vendor === "codex" ? [] : [READ_ONLY_NOTE]),
+    prompt,
+  ].join(" ");
 }
 
 /** The model and effort a fixed preset or `agents.qa` give a Claude review, if any. */
@@ -68,32 +98,24 @@ function claudeReviewPlan(): AgentPlan | undefined {
   return undefined;
 }
 
-interface ReviewArgsRequest {
-  vendor: string;
-  vendorConfig: VendorConfig;
-  prompt: string;
-  uncommitted: boolean;
-  cwd: string;
-}
-
-function buildReviewArgs({
-  vendor,
-  vendorConfig,
-  prompt,
-  uncommitted,
-  cwd,
-}: ReviewArgsRequest): string[] {
-  const command = vendorConfig.command || vendor;
-  const reviewPrompt = buildReviewPrompt(prompt, uncommitted, cwd);
+function buildReviewArgs(
+  request: ReviewRequest,
+  vendorConfig: VendorConfig,
+  reviewer: ReviewerLaunch,
+): string[] {
+  const { vendor, prompt, uncommitted } = request;
 
   if (vendor === "codex") {
-    // `--base` makes Codex run `git diff <merge base>`, which also shows what is
-    // not committed. A prompt gets the same review and names the exact range.
-    return [command, "review", uncommitted ? "--uncommitted" : reviewPrompt];
+    // `--uncommitted` takes no prompt, and `--base` makes Codex run `git diff
+    // <merge base>`, which also shows what is not committed. A prompt gets the
+    // same review and names the exact commands.
+    const target =
+      uncommitted && !prompt ? "--uncommitted" : buildReviewPrompt(request);
+    return ["review", target, ...reviewer.args];
   }
 
   const promptFlag = vendorConfig.prompt_flag || "-p";
-  const args = [command, promptFlag, reviewPrompt];
+  const args = [promptFlag, buildReviewPrompt(request)];
 
   const plan = vendor === "claude" ? claudeReviewPlan() : undefined;
   const model = plan?.cliModel ?? vendorConfig.default_model;
@@ -104,15 +126,7 @@ function buildReviewArgs({
   }
   if (plan) args.push(...planThinkingArgs(plan));
 
-  if (vendorConfig.auto_approve_flag) {
-    args.push(vendorConfig.auto_approve_flag);
-  } else {
-    const defaultAutoApprove: Record<string, string> = {
-      qwen: "--yolo",
-    };
-    const fallback = defaultAutoApprove[vendor];
-    if (fallback) args.push(fallback);
-  }
+  args.push(...reviewer.args);
 
   if (vendor === "claude") {
     args.push("--output-format", "text");
@@ -138,9 +152,6 @@ export async function reviewAgent(
   let emergencyClose: (() => void) | undefined;
   try {
     execution.assertActive();
-    const prompt =
-      options.prompt ||
-      "Review for bugs, security vulnerabilities, performance issues, and code quality. Report findings with severity levels.";
     const agentId = "review";
     const workspace = options.workspace || ".";
     const resolvedWorkspace = path.resolve(workspace);
@@ -149,7 +160,7 @@ export async function reviewAgent(
       agentId,
       options.model,
     );
-    const vendor = REVIEW_SUPPORTED_VENDORS.includes(resolvedVendor)
+    const vendor = hasReviewMode(resolvedVendor)
       ? resolvedVendor
       : REVIEW_FALLBACK_VENDOR;
     if (vendor !== resolvedVendor) {
@@ -161,8 +172,15 @@ export async function reviewAgent(
     }
 
     const vendorConfig = config?.vendors?.[vendor] || {};
-    const uncommitted = options.uncommitted ?? true;
+    const request: ReviewRequest = {
+      vendor,
+      prompt: options.prompt || undefined,
+      uncommitted: options.uncommitted ?? true,
+      cwd: resolvedWorkspace,
+    };
     const effectiveConfig = loadUserConfig(process.cwd());
+    const program = vendorConfig.command || vendor;
+    const reviewer = reviewerLaunch(vendor, program, resolvedWorkspace);
     let invocation: Invocation;
     if (effectiveConfig.model_preset === "free") {
       await execution.wait(
@@ -177,25 +195,19 @@ export async function reviewAgent(
         vendor,
         vendorConfig,
         vendorConfig.prompt_flag ?? "-p",
-        buildReviewPrompt(prompt, uncommitted, resolvedWorkspace),
+        buildReviewPrompt(request),
         process.env,
-        { workspace: resolvedWorkspace, readOnly: true },
+        { workspace: resolvedWorkspace, restricted: reviewer.args },
       ).invocation;
     } else {
-      const reviewArgs = buildReviewArgs({
-        vendor,
-        vendorConfig,
-        prompt,
-        uncommitted,
-        cwd: resolvedWorkspace,
-      });
       invocation = {
-        command: reviewArgs[0] ?? vendor,
-        args: reviewArgs.slice(1),
+        command: program,
+        args: buildReviewArgs(request, vendorConfig, reviewer),
         env: process.env,
       };
     }
-    const { command, args, env } = invocation;
+    const { command, args } = invocation;
+    const env = { ...invocation.env, ...reviewer.env };
 
     const runId = `review-${sessionId}-${randomUUID()}`;
     const logFile = path.join(tmpdir(), `${runId}.log`);
@@ -207,6 +219,8 @@ export async function reviewAgent(
     console.log(
       color.dim(`  Command: ${command} ${args.slice(0, 2).join(" ")}...`),
     );
+    const gap = reviewerGap(vendor);
+    if (gap) console.log(color.yellow(`  ${gap}`));
 
     const logStream = fs.openSync(logFile, "w", 0o600);
     execution.assertActive();
@@ -297,18 +311,27 @@ export async function reviewAgent(
             `[review] Process tree cleanup unverified; retained ${pidFile}`,
           );
         unregisterStop();
-        if (fs.existsSync(logFile)) {
-          const log = fs.readFileSync(logFile, "utf-8").trim();
-          if (log) {
-            console.log("");
-            console.log(log);
-          }
+        const log = fs.existsSync(logFile)
+          ? fs.readFileSync(logFile, "utf-8").trim()
+          : "";
+        if (log) {
+          console.log("");
+          console.log(log);
         }
-        console.log(
-          code === 0
-            ? color.green(`[${agentId}] Done`)
-            : color.red(`[${agentId}] Exited with code ${code}`),
-        );
+        if (vendor === "grok" && GROK_REFUSED.test(log)) {
+          console.log(
+            color.red(
+              `[${agentId}] Grok stopped at a command that a reviewer may not run. The review is not complete.`,
+            ),
+          );
+          code = 1;
+        } else {
+          console.log(
+            code === 0
+              ? color.green(`[${agentId}] Done`)
+              : color.red(`[${agentId}] Exited with code ${code}`),
+          );
+        }
         cleanup(stopped?.stopped ?? false);
         process.exit(
           code ?? (signal === "SIGINT" ? 130 : signal === "SIGTERM" ? 143 : 1),

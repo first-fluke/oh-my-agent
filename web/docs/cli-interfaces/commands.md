@@ -729,9 +729,26 @@ oma agent review [--vendor <vendor>] [-p <prompt>] [-w <path>] [--no-uncommitted
 **What it does:**
 - Runs in a new session, or in the one that you name with `--session-id`.
 - For `codex`: uses the native `codex review` subcommand.
-- For `claude`, `qwen`: constructs a prompt-based review request and invokes the CLI with the review prompt.
-- By default, reviews uncommitted changes in the working directory.
+- For `claude`, `qwen`, and `grok`: constructs a prompt-based review request and invokes the CLI with the review prompt.
+- By default, reviews uncommitted changes in the working directory, with the files that Git does not track yet.
 - With `--no-uncommitted`, reviews the commits since the branch left the default branch (`origin/HEAD`, otherwise `main` or `master`). Without such commits, for example on the default branch after a push, reviews the last commit. Uncommitted changes are left out.
+
+**What a reviewer can do:**
+
+A review changes no file. Each CLI starts in the narrowest mode in which it still reads the whole repository and runs `git diff`, `git show`, `git log`, and `git status` without a question. The vendor's `auto_approve_flag` is never used. A version older than the one in the table is refused with an error.
+
+| Vendor | From version | What keeps it from writing |
+|:-----|:-----|:-----------|
+| `codex` | 0.163.0 | Its read-only sandbox, whatever the Codex settings say. Apps and plugins are off. |
+| `claude` | 2.1.323 | It has no editing tools. Its commands run in the sandbox of Claude Code, which keeps the repository read-only and closes the network. |
+| `qwen` | 0.21.5 | Plan mode without editing tools, in which only commands that read run. |
+| `grok` | 1.0.114 | Its read-only sandbox. It has no editing tools. This is the version in npm, which the Grok of the installer prints as `public`. |
+
+- The only MCP tools are those of the code-intelligence provider that do nothing but read. `serena` and `gortex` have none, so the reviewer searches with `rg`, `grep`, and `find`.
+- On Linux, the sandbox of `claude` needs `bubblewrap` and `socat`, and that of `grok` needs `bubblewrap`. Without `bubblewrap`, Grok does not start. Claude Code says that its sandbox is off, and then runs only commands that read and those that the user's own settings allow.
+- On Windows, `claude` and `grok` have no such sandbox: a command that the user's own settings allow can still change files. OMA says so when the review starts.
+- Two gaps remain. Claude Code runs a command outside its sandbox when the user's settings name it in `sandbox.excludedCommands` and a rule allows it. On Linux, a command of Grok can still change the permissions of a file.
+- Grok ends a review at the first command that needs a question, for example one that writes to a file with `>`. OMA then says that the review is not complete and exits with code 1.
 
 **Examples:**
 ```bash

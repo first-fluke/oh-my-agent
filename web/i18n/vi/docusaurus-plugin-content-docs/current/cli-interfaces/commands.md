@@ -708,9 +708,26 @@ oma agent review [--vendor <vendor>] [-p <prompt>] [-w <path>] [--no-uncommitted
 **Hoạt động:**
 - Chạy trong một session mới, hoặc trong session được chỉ định bằng `--session-id`.
 - Với `codex`: dùng lệnh con native `codex review`.
-- Với `claude`, `qwen`: tạo một yêu cầu review dựa trên prompt và gọi CLI với prompt review đó.
-- Theo mặc định, review các thay đổi chưa commit trong thư mục làm việc.
+- Với `claude`, `qwen` và `grok`: tạo một yêu cầu review dựa trên prompt và gọi CLI với prompt review đó.
+- Theo mặc định, review các thay đổi chưa commit trong thư mục làm việc, kể cả những file mà Git chưa theo dõi.
 - Với `--no-uncommitted`, review các commit được tạo từ khi branch tách khỏi branch mặc định (`origin/HEAD`, nếu không có thì `main` hoặc `master`). Khi không có commit nào như vậy, ví dụ trên branch mặc định sau khi push, review commit cuối cùng. Các thay đổi chưa commit được bỏ qua.
+
+**Reviewer được làm gì:**
+
+Một lần review không thay đổi file nào. Mỗi CLI chạy ở chế độ hẹp nhất mà vẫn đọc được toàn bộ repository và chạy `git diff`, `git show`, `git log`, `git status` mà không cần hỏi. `auto_approve_flag` của vendor không bao giờ được dùng. Phiên bản cũ hơn phiên bản trong bảng bị từ chối kèm thông báo lỗi.
+
+| Vendor | Từ phiên bản | Điều ngăn việc ghi |
+|:-----|:-----|:-----------|
+| `codex` | 0.163.0 | Sandbox chỉ đọc, bất kể cài đặt của Codex. App và plugin bị tắt. |
+| `claude` | 2.1.323 | Không có tool chỉnh sửa. Lệnh chạy trong sandbox của Claude Code, nơi repository chỉ đọc và mạng bị chặn. |
+| `qwen` | 0.21.5 | Chế độ plan không có tool chỉnh sửa, trong đó chỉ các lệnh đọc được chạy. |
+| `grok` | 1.0.114 | Sandbox chỉ đọc. Không có tool chỉnh sửa. Đây là phiên bản trên npm, được Grok từ trình cài đặt in ra là `public`. |
+
+- Các MCP tool duy nhất là những tool chỉ đọc của provider code-intelligence. `serena` và `gortex` không có tool nào như vậy, nên reviewer tìm kiếm bằng `rg`, `grep` và `find`.
+- Trên Linux, sandbox của `claude` cần `bubblewrap` và `socat`, còn sandbox của `grok` cần `bubblewrap`. Thiếu `bubblewrap`, Grok không khởi động. Claude Code báo rằng sandbox đang tắt, rồi chỉ chạy các lệnh đọc và những lệnh mà cài đặt của người dùng cho phép.
+- Trên Windows, `claude` và `grok` không có sandbox như vậy: lệnh mà cài đặt của người dùng cho phép vẫn có thể thay đổi file. OMA thông báo điều này khi bắt đầu review.
+- Còn hai lỗ hổng. Claude Code chạy một lệnh bên ngoài sandbox khi cài đặt của người dùng nêu lệnh đó trong `sandbox.excludedCommands` và một rule cho phép nó. Trên Linux, một lệnh của Grok vẫn có thể thay đổi quyền truy cập của file.
+- Grok kết thúc review ở lệnh đầu tiên cần hỏi, ví dụ lệnh ghi vào file bằng `>`. Khi đó OMA báo rằng review chưa hoàn tất và thoát với mã thoát 1.
 
 **Ví dụ:**
 ```bash
