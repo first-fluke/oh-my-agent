@@ -1,5 +1,12 @@
 # Changelog
 
+## [19.6.2](https://github.com/first-fluke/oh-my-agent/compare/web-v19.6.1...web-v19.6.2) (2026-12-25)
+
+
+### Bug Fixes
+
+* **hooks:** let the background CLI update run again ([df1084c](https://github.com/first-fluke/oh-my-agent/commit/df1084c7aa83e9c28a073791dfc6061c65057dd2))
+
 ## [19.6.1](https://github.com/first-fluke/oh-my-agent/compare/web-v19.6.0...web-v19.6.1) (2026-12-25)
 
 
