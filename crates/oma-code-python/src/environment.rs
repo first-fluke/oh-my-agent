@@ -4,7 +4,7 @@
 use std::borrow::Borrow;
 use std::cell::{OnceCell, RefCell};
 use std::collections::{BTreeSet, HashMap, HashSet};
-use std::ffi::OsString;
+use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::{env, fs, io};
@@ -14,7 +14,7 @@ use oma_code_core::{ProjectPath, Refusal, Root};
 use toml::Table;
 
 use crate::around::Around;
-use crate::files::{Files, Module, module_at};
+use crate::files::{Files, Module, module_at, tool};
 use crate::missing::Missing;
 use crate::settings;
 use crate::setup::Step;
@@ -42,6 +42,8 @@ pub struct Installed {
     pub hooked: Vec<PathBuf>,
     /// The first parts of the names of all files and folders among the packages.
     pub names: HashSet<String>,
+    /// Those that were copied here from the project.
+    pub copied: OnceCell<HashSet<String>>,
 }
 
 /// Where a search ends.
@@ -87,6 +89,7 @@ impl Installed {
             linked: links.linked,
             hooked: links.hooked,
             names: links.names,
+            copied: OnceCell::new(),
         })
     }
 
@@ -129,24 +132,44 @@ impl Installed {
         ends.max()
     }
 
+    /// Is this file a copy of one of the project?
+    pub fn has_copy(&self, file: &Path, root: &Root) -> bool {
+        let first = among_packages(file).and_then(|path| path.iter().next());
+        let name = first.and_then(OsStr::to_str).and_then(first_name);
+        name.is_some_and(|name| self.is_copied(name, root))
+    }
+
     /// Was the module with this name copied here from the project? Then nobody means another one than that of the
     /// project.
     pub fn is_copied(&self, name: &str, root: &Root) -> bool {
-        let is_package = |entry: &str| entry.ends_with(".dist-info").then_some(());
-        let mut packages = self.sites.iter().flat_map(|site| entries(site, is_package));
-        packages.any(|(folder, ())| {
-            let text = |file: &str| fs::read_to_string(folder.join(file)).unwrap_or_default();
-            let from: Option<serde_json::Value> =
-                serde_json::from_str(&text("direct_url.json")).ok();
-            let from = from.and_then(|from| to_path(from.get("url")?.as_str()?));
-            let is_ours = from.is_some_and(|from| root.relative(&from).is_some());
-            is_ours
-                && text("RECORD").lines().any(|line| {
-                    let first = line.split(['/', ',']).next().unwrap_or_default();
-                    first_name(first) == Some(name)
-                })
-        })
+        let find = || {
+            let is_package = |entry: &str| entry.ends_with(".dist-info").then_some(());
+            let packages = self.sites.iter().flat_map(|site| entries(site, is_package));
+            let ours = packages.filter_map(|(folder, ())| {
+                let text = |file: &str| fs::read_to_string(folder.join(file)).unwrap_or_default();
+                let from = serde_json::from_str::<serde_json::Value>(&text("direct_url.json"));
+                let from = to_path(from.ok()?.get("url")?.as_str()?)?;
+                root.relative(&from).map(|_| text("RECORD"))
+            });
+            let mut names = HashSet::new();
+            for record in ours {
+                let files = record
+                    .lines()
+                    .filter_map(|line| line.split(['/', ',']).next());
+                names.extend(files.filter_map(first_name).map(str::to_owned));
+            }
+            names
+        };
+        self.copied.get_or_init(find).contains(name)
     }
+}
+
+/// Does this path lie among the packages of an environment? Then this is where it begins there.
+pub fn among_packages(path: &Path) -> Option<&Path> {
+    let is_site = |name: &OsStr| name == "site-packages" || name == "dist-packages";
+    let mut above = path.ancestors();
+    let site = above.find(|folder| folder.file_name().is_some_and(is_site))?;
+    path.strip_prefix(site).ok()
 }
 
 /// The name by which a file or folder among the packages is imported. Nothing for what is no module: a link to the
@@ -206,10 +229,13 @@ enum Link {
 
 impl Link {
     fn by_name(name: &str) -> Option<Self> {
+        let is_hook = ["__editable__", "_editable_impl_"]
+            .iter()
+            .any(|start| name.starts_with(start) && name.ends_with(".py"));
         if name.ends_with(".pth") {
             Some(Self::Path)
         } else {
-            (name.starts_with("__editable__") && name.ends_with(".py")).then_some(Self::Hook)
+            is_hook.then_some(Self::Hook)
         }
     }
 }
@@ -231,6 +257,7 @@ impl Links {
                 // What lies in the environment came from elsewhere, also as a link.
                 if let Ok(folder) = real(&site.join(folder))
                     && folder.is_dir()
+                    && !is_among_links(&folder)
                     && !environment.is_some_and(|inside| folder.starts_with(inside))
                     && !known.contains(&folder)
                 {
@@ -252,29 +279,45 @@ fn linked(text: &str) -> Vec<PathBuf> {
 }
 
 /// The hook of setuptools has two tables: the folder of each package behind its name, and the same for each folder in
-/// them without an `__init__.py`. A module is searched from as many folders above as its name has parts. Where the folder is
-/// called otherwise, no search comes to it.
+/// them without an `__init__.py`. That of the package `editables` has the file of each package or module behind its name.
+/// A module is searched from as many folders above as its name has parts. Where the folder is called otherwise, no search
+/// comes to it.
 fn hooked(text: &str) -> Vec<PathBuf> {
     let tokens = Tokens::of(text);
     let texts = (0..tokens.len()).filter(|token| tokens.kind(*token) == Some(Kind::Text));
     let mut module = PathBuf::new();
     let folders = texts.filter_map(|token| {
-        let written = &text[tokens.content(token)];
-        if tokens.is(token + 1, ":") {
+        let written = text[tokens.content(token)].replace("\\\\", "\\");
+        let place = Path::new(&written);
+        if !place.is_absolute() {
             module = written.split('.').collect();
             return None;
         }
-        let written = written.replace("\\\\", "\\");
-        let package = Path::new(&written);
-        let is_found = package.is_absolute() && package.ends_with(&module);
-        let folder = is_found.then(|| package.ancestors().nth(module.iter().count()))??;
+        let file = written.strip_suffix(".py").map(Path::new);
+        let place = match file {
+            Some(file) if file.ends_with("__init__") => file.parent()?,
+            Some(file) => file,
+            None => place,
+        };
+        let is_found = place.ends_with(&module);
+        let folder = is_found.then(|| place.ancestors().nth(module.iter().count()))??;
         Some(folder.to_path_buf())
     });
     folders.collect()
 }
 
+/// Does this lie in the folder where setuptools makes a link to each file of a package? It does so in its strict mode.
+pub fn is_among_links(path: &Path) -> bool {
+    let mut parts = path.components();
+    parts.any(|part| {
+        part.as_os_str()
+            .to_string_lossy()
+            .starts_with("__editable__.")
+    })
+}
+
 /// The path without links, in the form in which programs on Windows understand it.
-fn real(path: &Path) -> io::Result<PathBuf> {
+pub fn real(path: &Path) -> io::Result<PathBuf> {
     let real = path.canonicalize()?;
     let plain = real.to_str().and_then(|text| text.strip_prefix(r"\\?\"));
     Ok(match plain {
@@ -677,8 +720,14 @@ pub fn layout(files: &Files, folder: &ProjectPath) -> Vec<ProjectPath> {
     let settings = files.table(&settings).unwrap_or_default();
     let root = files.context.root();
     let is_folder = |path: &ProjectPath| root.absolute(path).is_dir();
+    let mut named = named_sources(&settings);
+    for file in ["setup.cfg", "setup.py"] {
+        let file = folder.join(file).expect("a name is a path");
+        let of_all = |(name, folder): (String, String)| name.is_empty().then_some(folder);
+        named.extend(files.package_dirs(&file).into_iter().filter_map(of_all));
+    }
     let mut sources = Vec::new();
-    for named in named_sources(&settings) {
+    for named in named {
         if let Ok(source) = folder.join(&named)
             && is_folder(&source)
             && !sources.contains(&source)
@@ -703,20 +752,12 @@ pub fn layout(files: &Files, folder: &ProjectPath) -> Vec<ProjectPath> {
 
 /// The folders that the build settings of a package name as the place of its modules.
 fn named_sources(settings: &Table) -> Vec<String> {
-    let at = |keys: &[&str]| {
-        let (first, rest) = keys.split_first()?;
-        let mut value = settings.get("tool")?.get(first)?;
-        for key in rest {
-            value = value.get(key)?;
-        }
-        Some(value)
-    };
-    let one = |keys: &[&str]| at(keys).and_then(toml::Value::as_str).map(str::to_owned);
-    let many = |keys: &[&str]| {
-        let list = at(keys).and_then(toml::Value::as_array);
+    let text = |value: &toml::Value| value.as_str().map(str::to_owned);
+    let one = |at: &[&str]| tool(settings, at).and_then(text);
+    let many = |at: &[&str]| {
+        let list = tool(settings, at).and_then(toml::Value::as_array);
         list.map(Vec::as_slice).unwrap_or_default()
     };
-    let text = |value: &toml::Value| value.as_str().map(str::to_owned);
     let mut named = Vec::new();
     let found = many(&["setuptools", "packages", "find", "where"]);
     named.extend(found.iter().filter_map(text));
@@ -729,9 +770,10 @@ fn named_sources(settings: &Table) -> Vec<String> {
         let from = package.get("from").and_then(toml::Value::as_str);
         from.unwrap_or(".").to_owned()
     }));
-    let packages = many(&["hatch", "build", "targets", "wheel", "packages"]);
-    named.extend(packages.iter().filter_map(text).map(|package| {
-        // This one names the package itself.
+    let packages = many(&["hatch", "build", "targets", "wheel", "packages"]).iter();
+    let packages = packages.chain(many(&["scikit-build", "wheel", "packages"]));
+    named.extend(packages.filter_map(text).map(|package| {
+        // These name the package itself.
         let package = package.trim_end_matches('/');
         let folder = package.rsplit_once('/').map_or(".", |(folder, _)| folder);
         folder.to_owned()
@@ -869,6 +911,53 @@ mod tests {
         assert_eq!(shown(&project, &installed.linked), ["packages/a/src"]);
     }
 
+    /// hatchling and pdm-backend can use a hook of the package `editables`. It names the files.
+    #[test]
+    fn packages_that_editables_links() {
+        let project = Project::new(&[
+            ("packages/a/src/a/__init__.py", ""),
+            ("packages/b/b.py", ""),
+            ("packages/c/source/__init__.py", ""),
+            ("main.py", ""),
+        ]);
+        let place = |path: &str| project.root().path().join(path).display().to_string();
+        let hook = format!(
+            "from editables.redirector import RedirectingFinder as F\nF.install()\n\
+             F.map_module('a', {:?})\nF.map_module('b', {:?})\nF.map_module('c', {:?})",
+            place("packages/a/src/a/__init__.py"),
+            place("packages/b/b.py"),
+            place("packages/c/source/__init__.py"),
+        );
+        environment(&project, ".venv", "_editable_impl_a.py", &hook);
+        let context = project.context();
+        let files = Files::new(&context);
+        let environments = Environments::with(&files, nothing);
+        let modules = modules(&files, &environments, &["main.py"]);
+        assert_eq!(
+            shown(&project, &modules.own),
+            ["packages/a/src", "packages/b"]
+        );
+    }
+
+    /// In its strict mode setuptools makes a folder with links to all files of a package. That is no place of its own.
+    #[test]
+    fn packages_that_are_a_folder_of_links() {
+        let project = Project::new(&[
+            ("shop/pyproject.toml", "[project]\n"),
+            ("shop/src/shop/cart.py", ""),
+            ("shop/build/__editable__.shop-1.0/shop/cart.py", ""),
+            ("main.py", ""),
+        ]);
+        let tree = "shop/build/__editable__.shop-1.0";
+        let tree = project.root().path().join(tree).display().to_string();
+        environment(&project, ".venv", "__editable__.shop-1.0.pth", &tree);
+        let context = project.context();
+        let files = Files::new(&context);
+        let environments = Environments::with(&files, nothing);
+        let modules = modules(&files, &environments, &["main.py"]);
+        assert_eq!(shown(&project, &modules.own), ["shop/src"]);
+    }
+
     #[test]
     fn modules_that_are_installed() {
         let project = Project::new(&[]);
@@ -976,6 +1065,21 @@ mod tests {
             ),
             ("six/source/six/__init__.py", ""),
             ("seven/pyproject.toml", "[project\n"),
+            (
+                "eight/pyproject.toml",
+                "[project]\n[tool.scikit-build]\nwheel.packages = ['code/eight']\n",
+            ),
+            ("eight/code/eight/__init__.py", ""),
+            (
+                "nine/setup.cfg",
+                "[metadata]\n[options]\npackage_dir =\n    = lib\npackages = find:\n",
+            ),
+            ("nine/lib/nine.py", ""),
+            (
+                "ten/setup.py",
+                "from setuptools import setup\nsetup(package_dir={'': 'lib'}, name='ten')\n",
+            ),
+            ("ten/lib/ten.py", ""),
             ("apps/api/setup.py", "from setuptools import setup\n"),
             ("apps/api/server.py", ""),
             ("apps/api/tests/test_server.py", "import server\n"),
@@ -992,7 +1096,15 @@ mod tests {
             assert_eq!(modules.installed, None);
             shown(&project, &modules.own)
         };
-        let always = ["five/py", "one/src", "six/source", "two/lib"];
+        let always = [
+            "eight/code",
+            "five/py",
+            "nine/lib",
+            "one/src",
+            "six/source",
+            "ten/lib",
+            "two/lib",
+        ];
         // Both have `tests`, so nobody can say whose are meant.
         assert_eq!(own("use.py"), [&always[..], &["four", "three"]].concat());
         // In the root `four` is only the folder around the module.

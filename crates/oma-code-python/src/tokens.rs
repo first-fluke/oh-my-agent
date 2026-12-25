@@ -1,5 +1,6 @@
 //! A Python file as tokens. This is enough to say what a name does at a place; what it means is for `ty`.
 
+use std::iter;
 use std::ops::Range;
 use std::sync::Arc;
 
@@ -470,20 +471,95 @@ impl Tokens {
         &text[line(start)..next.map_or(text.len(), line)]
     }
 
-    /// The name of the class in whose methods a token stands. What is around a line starts further left than it.
-    pub fn class_around(&self, token: usize) -> Option<usize> {
+    /// The first tokens of the statements around that of a token, from the inside to the outside. What is around a
+    /// line starts further left than it.
+    fn above(&self, token: usize) -> impl Iterator<Item = usize> {
         let mut at = self.statement(token);
         let mut limit = self.column(at);
-        while let Some(end) = at.checked_sub(1) {
-            at = self.statement(end);
-            if self.column(at) < limit {
-                limit = self.column(at);
-                if self.is(at, "class") {
-                    return Some(at + 1);
+        iter::from_fn(move || {
+            while limit > 1
+                && let Some(end) = at.checked_sub(1)
+            {
+                at = self.statement(end);
+                if self.column(at) < limit {
+                    limit = self.column(at);
+                    return Some(at);
                 }
             }
+            None
+        })
+    }
+
+    /// The name of the class in whose methods a token stands.
+    pub fn class_around(&self, token: usize) -> Option<usize> {
+        let mut above = self.above(token);
+        let class = above.find(|at| self.is(*at, "class"))?;
+        Some(class + 1)
+    }
+
+    /// The class in whose body a token stands, and in none of its methods.
+    fn body(&self, token: usize) -> Option<usize> {
+        let own = self.statement(token);
+        // `class Held: total = 1`
+        let is_behind = (own..token).any(|at| self.is(at, ":") && self.bracket(at).is_none());
+        let own = is_behind.then_some(own);
+        let mut around = own.into_iter().chain(self.above(token));
+        let inner = around.find(|at| matches!(self.text(*at), "class" | "def" | "async"))?;
+        self.is(inner, "class").then_some(inner)
+    }
+
+    /// Does the body of a class take something by the name at this place, and neither make nor call it?
+    pub fn is_read_by_class(&self, offset: usize) -> bool {
+        let name = self.at(offset);
+        name.is_some_and(|name| {
+            self.role_of(name) == Role::Name
+                && !self.is(name + 1, "(")
+                && self.statement(name) != name
+                && self.body(name).is_some()
+        })
+    }
+
+    /// Does a name in the body of a class mean that of the module? It does until the class has made one of its
+    /// `own`: `total = total`.
+    pub fn is_of_module(&self, name: usize, own: &[usize]) -> bool {
+        // `total += 1` makes it from the other one.
+        let next = self.text(name + 1);
+        let is_only_made = own.contains(&name) && (next == "=" || !next.ends_with('='));
+        if own.is_empty() || is_only_made || self.role_of(name) != Role::Name {
+            return false;
         }
-        None
+        let Some(class) = self.body(name) else {
+            return false;
+        };
+        let here = self.statement(name);
+        let is_late = self.puts_types_off() && self.is_in_type(name);
+        let is_made = |own: &usize| {
+            let there = self.statement(*own);
+            let is_type = there == *own && self.is(own + 1, ":");
+            let has_value = !is_type || self.around(*own).any(|at| self.is(at, "="));
+            has_value && there != here && (there < here || is_late)
+        };
+        let mut own = own.iter().filter(|own| self.body(**own) == Some(class));
+        own.clone().next().is_some() && !own.any(is_made)
+    }
+
+    /// Does Python read the types in this file only when somebody asks for them? Then every class has all its names.
+    fn puts_types_off(&self) -> bool {
+        self.imports.iter().any(|import| {
+            let mut names = import.names.iter();
+            self.module(import) == "__future__"
+                && names.any(|(parts, _)| self.is(parts[0], "annotations"))
+        })
+    }
+
+    /// Does a name belong to the type of a variable, of a parameter or of a result?
+    fn is_in_type(&self, name: usize) -> bool {
+        let mut before = self.statement(name)..name;
+        let sign = before.rfind(|at| matches!(self.text(*at), "->" | ":" | "="));
+        sign.is_some_and(|sign| match self.bracket(sign) {
+            Some(bracket) => self.is(sign, ":") && self.function(bracket).is_some(),
+            None => !self.is(sign, "="),
+        })
     }
 
     /// What stands in the brackets behind a class, from its own name: `Base` of `class Cart(shop.Base[int], total=1)`.

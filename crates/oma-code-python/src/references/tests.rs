@@ -2,6 +2,7 @@
 //! use of it, and `# open:Cart/total` a place that nobody can decide. Every other line must neither be found nor
 //! named. Behind an `@` stands which one is meant when a name is declared several times.
 
+mod bodies;
 mod traps;
 
 use std::collections::BTreeSet;
