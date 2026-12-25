@@ -234,7 +234,7 @@ Les identifiants de session déterminent :
 
 ### À éviter
 
-1. **Ne pas laisser deux agents modifier les mêmes fichiers.** Ils écrasent le travail l’un de l’autre. Donnez à chaque agent ses propres fichiers, ou son propre worktree avec `--isolation worktree`.
+1. **Ne pas laisser deux agents modifier les mêmes fichiers.** Ils écrasent le travail l’un de l’autre. Donnez à chaque agent ses propres fichiers, ou son propre worktree : `--isolation worktree` pour un seul lancement, [`oma run worktrees` et `oma run merge`](../cli-interfaces/commands.md#run-worktrees) pour les tâches d’un plan.
 
 2. **Ne pas lancer plus de 3 agents en même temps.** Plus d’agents simultanés n’accélère pas toujours le résultat. Chaque agent consomme des ressources mémoire et CPU ; la valeur 3 convient à la plupart des systèmes.
 

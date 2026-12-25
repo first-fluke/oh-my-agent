@@ -1,4 +1,36 @@
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
+
+export interface GitResult {
+  ok: boolean;
+  stdout: string;
+  /** All that git and the repository's hooks said, for a person to read. */
+  message: string;
+}
+
+/** Run a git command that may fail for a reason the user has to know. */
+export function runGit(cwd: string, args: string[], input = ""): GitResult {
+  const { status, stdout, stderr, error } = spawnSync("git", args, {
+    cwd,
+    encoding: "utf-8",
+    input,
+    maxBuffer: 64 * 1024 * 1024,
+  });
+  return {
+    ok: status === 0,
+    stdout: stdout ?? "",
+    message: [stderr, stdout, error?.message]
+      .map((text) => text?.trim())
+      .filter(Boolean)
+      .join("\n"),
+  };
+}
+
+/** Output of a git command that has to work; what git says is the error. */
+export function git(cwd: string, args: string[], input?: string): string {
+  const { ok, stdout, message } = runGit(cwd, args, input);
+  if (!ok) throw new Error(message || `git ${args.join(" ")} failed`);
+  return stdout.trimEnd();
+}
 
 /**
  * Output of a git command, or null when it fails or git is missing. Arguments

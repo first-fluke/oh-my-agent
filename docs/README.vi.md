@@ -358,6 +358,7 @@ Các pipeline này báo rõ khi thiếu nguồn hoặc key của vendor thay vì
 <summary><strong>Agent song song và phiên</strong></summary>
 
 - `oma agent spawn <role> "<task>" <sid>` chạy một vai trò trên Antigravity, Claude Code, Codex, Cursor, Grok, Kimi Code, Kiro, OpenCode, pi hoặc Qwen Code, với `--isolation worktree` và `--fallback-vendors`. Các đích dispatch này là một phần trong các tích hợp của installer.
+- `oma run worktrees` cho mỗi task của một plan một thư mục riêng. `oma run merge` hỏi bạn, commit và merge các task đã xong, rồi chạy các kiểm tra của plan trên kết quả.
 - Thêm `--read-only` để yêu cầu một hạn chế của vendor trước khi khởi chạy. Codex dùng sandbox chỉ đọc, Claude dùng plan mode, và Pi loại `edit`, `write`, `bash` và `powershell`. Các CLI khác cần `read_only_flag` tường minh; flag thiếu, rỗng hoặc đã biết là xung đột sẽ chặn dispatch. Flag tùy chỉnh khai báo hỗ trợ trong CLI hoặc wrapper của bạn. Việc loại tool của Pi không hạn chế extension hay tool MCP tùy ý; OMA không thêm sandbox của hệ điều hành.
 - `oma state list --all-projects` và `oma state get <sid>`: các phiên và mọi event đã ghi.
 - `oma stats get` (chỉ số năng suất), `oma retro` (retrospective git), `oma recap --window 7d` (những gì bạn đã làm trên các công cụ AI).

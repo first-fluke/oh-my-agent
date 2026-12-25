@@ -234,7 +234,7 @@ Session ID quyết định:
 
 ### Không nên
 
-1. **Không để hai agent sửa cùng các file.** Chúng ghi đè công việc của nhau. Giao cho mỗi agent file riêng, hoặc worktree riêng bằng `--isolation worktree`.
+1. **Không để hai agent sửa cùng các file.** Chúng ghi đè công việc của nhau. Giao cho mỗi agent file riêng, hoặc worktree riêng: `--isolation worktree` cho một lần spawn, [`oma run worktrees` và `oma run merge`](../cli-interfaces/commands.md#run-worktrees) cho các task của một plan.
 
 2. **Không chạy quá 3 agent cùng lúc.** Nhiều agent đồng thời hơn không phải lúc nào cũng nhanh hơn. Mỗi agent cần tài nguyên bộ nhớ và CPU; mặc định 3 phù hợp với hầu hết hệ thống.
 

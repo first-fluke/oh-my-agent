@@ -234,7 +234,7 @@ Identyfikatory sesji określają:
 
 ### Nie rób {#do-not}
 
-1. **Nie pozwalaj dwóm agentom zmieniać tych samych plików.** Nadpisują sobie pracę. Daj każdemu agentowi własne pliki albo własny worktree przez `--isolation worktree`.
+1. **Nie pozwalaj dwóm agentom zmieniać tych samych plików.** Nadpisują sobie pracę. Daj każdemu agentowi własne pliki albo własny worktree: `--isolation worktree` dla pojedynczego uruchomienia, [`oma run worktrees` i `oma run merge`](../cli-interfaces/commands.md#run-worktrees) dla zadań planu.
 
 2. **Nie uruchamiaj więcej niż 3 agentów naraz.** Większa liczba równoległych agentów nie zawsze oznacza szybszą pracę. Każdy agent potrzebuje pamięci i CPU. Domyślna wartość 3 jest dostrojona do większości systemów.
 

@@ -89,7 +89,7 @@ function stringList(value: unknown): string[] | null {
 }
 
 /** `scm.forbidden_patterns` from the config `oma hook run` loaded. */
-function loadGuardConfig(config?: HookConfig): GuardConfig {
+export function loadGuardConfig(config?: HookConfig): GuardConfig {
   const scm = (config?.scm ?? {}) as Record<string, unknown>;
   return {
     forbidden: stringList(scm.forbidden_patterns) ?? DEFAULT_FORBIDDEN_PATTERNS,

@@ -293,7 +293,7 @@ Session IDs determine:
 
 ### Do not
 
-1. **Do not let two agents change the same files.** They overwrite each other's work. Give each agent its own files, or its own worktree with `--isolation worktree`.
+1. **Do not let two agents change the same files.** They overwrite each other's work. Give each agent its own files, or its own worktree: `--isolation worktree` for a single spawn, [`oma run worktrees` and `oma run merge`](../cli-interfaces/commands.md#run-worktrees) for the tasks of a plan.
 
 2. **Do not run more than 3 agents at the same time.** More concurrent agents does not always mean faster results. Each agent needs memory and CPU resources. The default of 3 is tuned for most systems.
 

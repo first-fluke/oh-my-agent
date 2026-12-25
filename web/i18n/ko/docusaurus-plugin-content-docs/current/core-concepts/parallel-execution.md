@@ -234,7 +234,7 @@ oma agent status <session-id> <agent-id>
 
 ### 하지 말아야 할 것
 
-1. **두 에이전트가 같은 파일을 고치게 하지 마세요.** 서로의 작업을 덮어씁니다. 에이전트마다 맡을 파일을 나누거나 `--isolation worktree`로 worktree를 따로 주세요.
+1. **두 에이전트가 같은 파일을 고치게 하지 마세요.** 서로의 작업을 덮어씁니다. 에이전트마다 맡을 파일을 나누거나 worktree를 따로 주세요. 한 번만 스폰할 때는 `--isolation worktree`, 계획의 태스크에는 [`oma run worktrees`와 `oma run merge`](../cli-interfaces/commands.md#run-worktrees)를 씁니다.
 
 2. **에이전트를 동시에 3개보다 많이 띄우지 마세요.** 동시 에이전트 수가 많다고 항상 더 빠른 결과를 얻는 것은 아닙니다. 각 에이전트는 메모리와 CPU 리소스가 필요합니다. 기본값 3은 대부분의 시스템에 맞게 조정되어 있습니다.
 

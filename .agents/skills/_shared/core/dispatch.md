@@ -75,7 +75,7 @@ It sees nothing of this conversation. Give it what `context-loading.md` lists un
 
 `oma agent spawn` begins and finishes the run. Every other agent does it itself, in the folder where it works:
 
-1. In a worktree only: `mkdir -p .agents/results && cp {project root}/.agents/results/plan-{sessionId}.json .agents/results/`. Git ignores the plan, and a run that begins without it knows no checks.
+1. In a worktree that `oma run worktrees` did not make: `mkdir -p .agents/results && cp {project root}/.agents/results/plan-{sessionId}.json .agents/results/`. Git ignores the plan, and a run that begins without it knows no checks.
 2. `oma agent begin {role} {task.id} {sessionId}`. It prints `runId` and `claimPath`; the claim lies outside the repository, so allow the agent to write it.
 3. The work, then `oma agent verify {runId} --required`. A review without checks gives its reason in `verificationSkipped`.
 4. The claim file, then `oma agent finish {runId} {claimPath}`.
@@ -102,25 +102,21 @@ A new session or task id does not start the count again. After a failed attempt 
 Start all tasks whose dependencies are done, the lowest priority tier first.
 
 - **One folder** when their `scope`s do not overlap. Each task then names its `inputs` in the plan, or the edits of the others make its evidence stale.
-- **A worktree for each** when scopes overlap, or when half-finished work of one breaks the checks of another. A worktree starts from a commit: when the work builds on changes that are not committed, use one folder or one agent.
+- **A worktree for each** when scopes overlap, or when half-finished work of one breaks the checks of another. Not for work that builds on changes without a commit. Worktrees end in commits on the user's branch: name it and ask, once per session, before the first one. Without a yes, run these tasks one after the other.
 
-| Way | A worktree of its own | It starts from |
-|---|---|---|
-| Orca | `--worktree new-child --name {name} --base-branch {commit}` | that commit |
-| Claude Code | `isolation="worktree"` in the call | the default branch of the remote; your `HEAD` when the setting `worktree.baseRef` is `head` |
-| `oma agent spawn` | `--isolation worktree` | your `HEAD`, on the branch `oma/{sessionId}/{role}` |
+| Way | A worktree for each task |
+|---|---|
+| `oma agent spawn` | `oma run worktrees --session-id {sessionId}` makes one for each task that can start now; pass it with `-w`. Installed packages and `.env` are not in it |
+| Orca | `--worktree new-child --name {name} --base-branch {commit}` |
+| Claude Code | `isolation="worktree"`: from the default branch of the remote, or from your `HEAD` when the setting `worktree.baseRef` is `head` |
 
-Do not commit while an agent edits the same folder.
+An agent whose worktree starts elsewhere runs `git merge --ff-only {commit}` first. Do not commit while an agent edits the same folder.
 
 ## Merging
 
-After each tier that worked in worktrees:
+After each tier that worked in worktrees, read the receipts, then run `oma run merge --session-id {sessionId} --yes` in the project folder. `--yes` says that the user agreed. It commits what is left under the title of the task, merges in the order of the dependencies, runs the checks of the plan on the result and removes the worktrees from `oma run worktrees`. Remove the others yourself.
 
-1. In each worktree: compare the diff with the `scope` of the task, then commit it.
-2. In the project folder: merge these branches one after the other, in the order of their dependencies. Resolve conflicts here, not in an agent.
-3. Run the checks of the plan once on the combined state. Have edits reviewed that the merge needed.
-4. Start the next tier from this commit. An agent whose worktree starts elsewhere runs `git merge --ff-only {commit}` first; a worktree that was made earlier does not have the commit.
-5. Remove a worktree and its branch when its receipt is read and its work is merged. Until then `oma agent spawn` cannot start the same role in this session again.
+On exit code 1, do what the output says and run it again: it goes on with the rest. Resolve a conflict in the project folder, not in an agent, and have these edits reviewed. To repair a merged task, `oma run worktrees --task-id {task.id}` makes its worktree again.
 
 ## Working together
 

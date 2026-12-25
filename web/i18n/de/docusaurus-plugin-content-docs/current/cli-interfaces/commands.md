@@ -73,6 +73,7 @@ Für die genaue Argumentgrammatik nutze das `--help` der jeweiligen Familie oder
 | `hook` | `hook`, `hook run`, `hook probe` |
 | `state` | `state`, `state emit`, `state migrate`, `state get`, `state list`, `state repair`, `state verify`, `state decisions`, `state decisions list`, `state inject-log`, `state inject-log list`, `state inject-log get`, `state summary`, `state trajectory`, `state activate`, `state archive`, `state purge` |
 | `goal` | `goal`, `goal set`, `goal status`, `goal cycle` |
+| `run` | `run`, `run worktrees`, `run merge` |
 | `stack` | `stack`, `stack detect` |
 | `stats` | `stats`, `stats get`, `stats reset` |
 | `agent` | `agent`, `agent context`, `agent resume`, `agent begin`, `agent verify`, `agent finish`, `agent spawn`, `agent status`, `agent review` |
@@ -797,6 +798,59 @@ oma goal cycle --session-id <id> --task-id <id> [--max <n>]
 ```bash
 oma goal cycle --session-id 20261225-101500-reviews --task-id verify
 # Review round 2/2 may start: 1 finished, 1 of 3 attempts used.
+```
+
+### run worktrees {#run-worktrees}
+
+Gibt jeder Aufgabe eines Plans einen eigenen Ordner und einen eigenen Branch, damit Agenten gleichzeitig arbeiten können, ohne die Dateien der anderen anzufassen. Einen Ordner bekommt jede Aufgabe, die jetzt beginnen kann. Führe den Befehl nach jedem `oma run merge` erneut aus.
+
+```text
+oma run worktrees --session-id <id> [--task-id <ids...>]
+```
+
+**Optionen:**
+
+| Flag | Beschreibung |
+|:-----|:-----------|
+| `--session-id <id>` | Sitzung des Plans `.agents/results/plan-{sessionId}.json`. Erforderlich. |
+| `--task-id <ids...>` | Nur diese Aufgaben, auch wenn ihre Arbeit schon zusammengeführt ist und eine Korrektur braucht. |
+
+**Hinweise zum Verhalten:**
+- Der Ordner liegt neben dem Repository, `{repository}-{sessionId}-{taskId}`, auf dem Branch `oma/{sessionId}/{taskId}`, und beginnt beim letzten Commit deines Branches. Nicht committete Änderungen fehlen darin; der Befehl nennt sie.
+- Er enthält den Plan und alles, was Git in `docs/plans/` und `.agents/results/api-contracts/` ignoriert, aber keine installierten Pakete und keine `.env`-Datei.
+- Die Rollen `qa`, `design`, `judge` und `explore` ändern keine Dateien und bekommen keinen Ordner. Eine fehlgeschlagene Aufgabe behält ihren Ordner für den nächsten Versuch.
+
+### run merge {#run-merge}
+
+Committet, was die fertigen Aufgaben in ihren Ordnern hinterlassen haben, führt sie in der Reihenfolge ihrer Abhängigkeiten in deinen aktuellen Branch zusammen und lässt die Prüfungen des Plans über das Ergebnis laufen.
+
+```text
+oma run merge --session-id <id> [--yes]
+```
+
+**Optionen:**
+
+| Flag | Beschreibung |
+|:-----|:-----------|
+| `--session-id <id>` | Sitzung des Plans. Erforderlich. |
+| `-y, --yes` | Schreibt die Commits ohne Rückfrage. Ein Agent darf die Option nur setzen, wenn du zugestimmt hast. Ohne sie zeigt der Befehl, was er tun würde, und fragt; ohne Terminal ändert er nichts und endet mit `1`. |
+
+**Hinweise zum Verhalten:**
+- Auch Worktrees, die `oma agent spawn --isolation worktree`, Claude Code oder Orca angelegt haben, werden zusammengeführt: Der Lauf einer Aufgabe sagt, wo sie gearbeitet hat.
+- Der Titel der Aufgabe wird zur Commit-Nachricht. Die Commits tragen deine Git-Identität, durchlaufen die Git-Hooks des Projekts und `scm.merge_invariants` und bekommen nur dann eine Co-Autor-Zeile, wenn `scm.co_author` sie verlangt. Gepusht wird nichts.
+- Der Befehl hält vor dem ersten Commit an und nennt die Dateien, wenn eigene Änderungen nicht committet sind, wenn eine neue Datei auf beiden Seiten existiert oder wenn eine Aufgabe ein mutmaßliches Geheimnis oder eine Datei außerhalb ihres `scope` hinterlassen hat.
+- Ein Konflikt bleibt in deinem Ordner offen. Löse und committe ihn und führe den Befehl erneut aus; er macht mit den übrigen Aufgaben weiter. Oder nimm den Merge mit `git merge --abort` zurück.
+- Berichte, Pläne und Verträge, die die Agenten geschrieben haben, werden ins Projekt kopiert. Ein Ordner von `oma run worktrees` wird nach dem Zusammenführen entfernt, außer wenn eine ignorierte Datei nur dort existiert.
+
+**Exit-Codes:** `0`, wenn alle fertige Arbeit zusammengeführt ist und jede Prüfung besteht; `1`, wenn etwas offen ist, zum Beispiel eine unfertige Aufgabe, ein Konflikt oder eine fehlgeschlagene Prüfung.
+
+**Beispiel:**
+```bash
+oma run worktrees --session-id 20261225-101500
+# task-1  backend   created  /projects/shop-20261225-101500-task-1  on oma/20261225-101500/task-1
+# task-2  frontend  waits for task-1
+oma agent spawn backend "Build the login API" 20261225-101500 --task-id task-1 -w ../shop-20261225-101500-task-1
+oma run merge --session-id 20261225-101500
 ```
 
 ---

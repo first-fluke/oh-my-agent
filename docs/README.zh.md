@@ -357,6 +357,7 @@ oma install --preset frontend --yes
 <summary><strong>并行 agent 与会话</strong></summary>
 
 - `oma agent spawn <role> "<task>" <sid>` 可在 Antigravity、Claude Code、Codex、Cursor、Grok、Kimi Code、Kiro、OpenCode、pi 或 Qwen Code 上运行角色，并支持 `--isolation worktree` 和 `--fallback-vendors`。这些调度目标属于安装器支持的集成。
+- `oma run worktrees` 为计划中的每个任务建立独立的文件夹。`oma run merge` 会先询问你，再提交并合并已完成的任务，并在合并结果上运行计划的检查。
 - 加上 `--read-only`，要求在启动前具备供应商限制。Codex 使用它的只读沙箱，Claude 使用 plan 模式，Pi 排除 `edit`、`write`、`bash` 和 `powershell`。其他 CLI 需要显式的 `read_only_flag`；缺失、为空或已知冲突的标志会阻止调度。自定义标志要在你的 CLI 或包装器中声明支持。Pi 的工具排除并不能限制任意扩展或 MCP 工具；OMA 不会额外加一层操作系统沙箱。
 - `oma state list --all-projects` 和 `oma state get <sid>`：会话以及记录下的每一条事件。
 - `oma stats get`（生产力指标）、`oma retro`（git 回顾）、`oma recap --window 7d`（你在各个 AI 工具中做了什么）。

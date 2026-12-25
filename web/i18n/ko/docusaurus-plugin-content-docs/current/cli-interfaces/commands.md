@@ -73,6 +73,7 @@ description: 모든 oh-my-agent CLI 명령어의 종합 레퍼런스입니다. �
 | `hook` | `hook`, `hook run`, `hook probe` |
 | `state` | `state`, `state emit`, `state migrate`, `state get`, `state list`, `state repair`, `state verify`, `state decisions`, `state decisions list`, `state inject-log`, `state inject-log list`, `state inject-log get`, `state summary`, `state trajectory`, `state activate`, `state archive`, `state purge` |
 | `goal` | `goal`, `goal set`, `goal status`, `goal cycle` |
+| `run` | `run`, `run worktrees`, `run merge` |
 | `stack` | `stack`, `stack detect` |
 | `stats` | `stats`, `stats get`, `stats reset` |
 | `agent` | `agent`, `agent context`, `agent resume`, `agent begin`, `agent verify`, `agent finish`, `agent spawn`, `agent status`, `agent review` |
@@ -762,6 +763,59 @@ oma goal cycle --session-id <id> --task-id <id> [--max <n>]
 ```bash
 oma goal cycle --session-id 20261225-101500-reviews --task-id verify
 # Review round 2/2 may start: 1 finished, 1 of 3 attempts used.
+```
+
+### run worktrees
+
+계획의 태스크마다 폴더와 브랜치를 따로 만들어, 에이전트들이 서로의 파일을 건드리지 않고 동시에 작업하게 합니다. 지금 시작할 수 있는 태스크가 모두 대상입니다. `oma run merge`를 할 때마다 다시 실행하세요.
+
+```text
+oma run worktrees --session-id <id> [--task-id <ids...>]
+```
+
+**옵션:**
+
+| 플래그 | 설명 |
+|:-----|:-----------|
+| `--session-id <id>` | 계획 `.agents/results/plan-{sessionId}.json`의 세션입니다. 필수입니다. |
+| `--task-id <ids...>` | 이 태스크만 대상으로 합니다. 이미 병합됐지만 수정이 필요한 태스크에도 씁니다. |
+
+**동작 참고:**
+- 폴더는 저장소 옆 `{repository}-{sessionId}-{taskId}`에 `oma/{sessionId}/{taskId}` 브랜치로 생기고, 현재 브랜치의 마지막 커밋에서 시작합니다. 커밋하지 않은 변경은 들어 있지 않으며, 명령이 그 파일 이름을 알려 줍니다.
+- 계획과, `docs/plans/`와 `.agents/results/api-contracts/`에서 Git이 무시하는 파일은 들어 있지만, 설치된 패키지와 `.env` 파일은 없습니다.
+- `qa`, `design`, `judge`, `explore` 역할은 파일을 고치지 않으므로 폴더를 만들지 않습니다. 실패한 태스크의 폴더는 다음 시도를 위해 남습니다.
+
+### run merge
+
+끝난 태스크가 폴더에 남긴 변경을 커밋하고, 의존성 순서대로 현재 브랜치에 병합한 뒤, 합친 결과에서 계획의 검사를 실행합니다.
+
+```text
+oma run merge --session-id <id> [--yes]
+```
+
+**옵션:**
+
+| 플래그 | 설명 |
+|:-----|:-----------|
+| `--session-id <id>` | 계획의 세션입니다. 필수입니다. |
+| `-y, --yes` | 묻지 않고 커밋을 씁니다. 에이전트는 사용자가 동의했을 때만 이 옵션을 쓸 수 있습니다. 이 옵션이 없으면 무엇을 할지 보여 주고 묻습니다. 터미널이 없으면 아무것도 바꾸지 않고 `1`로 끝납니다. |
+
+**동작 참고:**
+- `oma agent spawn --isolation worktree`, Claude Code, Orca가 만든 worktree도 병합합니다. 어디서 작업했는지는 태스크의 실행 기록에 나와 있습니다.
+- 태스크 제목이 커밋 메시지가 됩니다. 커밋은 사용자의 Git 이름과 이메일로 만들어지고, 프로젝트의 Git 훅과 `scm.merge_invariants`를 거칩니다. 공동 작성자 줄은 `scm.co_author`가 요구할 때만 붙습니다. push는 하지 않습니다.
+- 사용자의 변경이 커밋되지 않았거나, 새 파일이 양쪽에 모두 있거나, 태스크가 비밀 값으로 보이는 파일이나 `scope` 밖의 파일을 남겼으면 첫 커밋 전에 멈추고 그 파일을 알려 줍니다.
+- 충돌은 사용자의 폴더에 열린 채로 남습니다. 해결해서 커밋하고 명령을 다시 실행하면 남은 태스크부터 이어 갑니다. `git merge --abort`로 병합을 되돌릴 수도 있습니다.
+- 에이전트가 쓴 보고서, 계획, 계약은 프로젝트로 복사됩니다. `oma run worktrees`가 만든 폴더는 병합이 끝나면 삭제됩니다. Git이 무시하는 파일이 그 폴더에만 있으면 남겨 둡니다.
+
+**종료 코드:** 끝난 작업이 모두 병합되고 검사를 전부 통과하면 `0`, 끝나지 않은 태스크, 충돌, 실패한 검사처럼 남은 일이 있으면 `1`.
+
+**예시:**
+```bash
+oma run worktrees --session-id 20261225-101500
+# task-1  backend   created  /projects/shop-20261225-101500-task-1  on oma/20261225-101500/task-1
+# task-2  frontend  waits for task-1
+oma agent spawn backend "Build the login API" 20261225-101500 --task-id task-1 -w ../shop-20261225-101500-task-1
+oma run merge --session-id 20261225-101500
 ```
 
 ---

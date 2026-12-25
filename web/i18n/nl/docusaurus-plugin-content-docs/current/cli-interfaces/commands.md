@@ -73,6 +73,7 @@ Gebruik `--help` van een familie of `oma describe <path>` voor de exacte argumen
 | `hook` | `hook`, `hook run`, `hook probe` |
 | `state` | `state`, `state emit`, `state migrate`, `state get`, `state list`, `state repair`, `state verify`, `state decisions`, `state decisions list`, `state inject-log`, `state inject-log list`, `state inject-log get`, `state summary`, `state trajectory`, `state activate`, `state archive`, `state purge` |
 | `goal` | `goal`, `goal set`, `goal status`, `goal cycle` |
+| `run` | `run`, `run worktrees`, `run merge` |
 | `stack` | `stack`, `stack detect` |
 | `stats` | `stats`, `stats get`, `stats reset` |
 | `agent` | `agent`, `agent context`, `agent resume`, `agent begin`, `agent verify`, `agent finish`, `agent spawn`, `agent status`, `agent review` |
@@ -796,6 +797,59 @@ oma goal cycle --session-id <id> --task-id <id> [--max <n>]
 ```bash
 oma goal cycle --session-id 20261225-101500-reviews --task-id verify
 # Review round 2/2 may start: 1 finished, 1 of 3 attempts used.
+```
+
+### run worktrees
+
+Geeft elke taak van een plan een eigen map en een eigen branch, zodat agents tegelijk kunnen werken zonder elkaars bestanden aan te raken. Elke taak die nu kan beginnen, krijgt er een. Voer het commando opnieuw uit na elke `oma run merge`.
+
+```text
+oma run worktrees --session-id <id> [--task-id <ids...>]
+```
+
+**Opties:**
+
+| Vlag | Beschrijving |
+|:-----|:-----------|
+| `--session-id <id>` | Sessie van het plan `.agents/results/plan-{sessionId}.json`. Verplicht. |
+| `--task-id <ids...>` | Alleen deze taken, ook als hun werk al is samengevoegd en een reparatie nodig heeft. |
+
+**Gedragsnotities:**
+- De map staat naast de repository, `{repository}-{sessionId}-{taskId}`, op de branch `oma/{sessionId}/{taskId}`, en begint bij de laatste commit van je branch. Niet-gecommitte wijzigingen zitten er niet in; het commando noemt ze.
+- De map bevat het plan en wat Git negeert in `docs/plans/` en `.agents/results/api-contracts/`, maar geen geïnstalleerde pakketten en geen `.env`-bestand.
+- De rollen `qa`, `design`, `judge` en `explore` wijzigen geen bestanden en krijgen geen map. Een mislukte taak houdt haar map voor de volgende poging.
+
+### run merge
+
+Commit wat de voltooide taken in hun mappen hebben achtergelaten, voegt ze in de volgorde van hun afhankelijkheden samen in je huidige branch en voert de controles van het plan uit op het resultaat.
+
+```text
+oma run merge --session-id <id> [--yes]
+```
+
+**Opties:**
+
+| Vlag | Beschrijving |
+|:-----|:-----------|
+| `--session-id <id>` | Sessie van het plan. Verplicht. |
+| `-y, --yes` | Schrijft de commits zonder te vragen. Een agent mag deze optie alleen gebruiken als je akkoord bent gegaan. Zonder de optie toont het commando wat het zou doen en vraagt het om bevestiging; zonder terminal verandert het niets en eindigt het met `1`. |
+
+**Gedragsnotities:**
+- Ook worktrees die `oma agent spawn --isolation worktree`, Claude Code of Orca hebben gemaakt, worden samengevoegd: de run van een taak vertelt waar er is gewerkt.
+- De titel van de taak wordt het commitbericht. De commits hebben je Git-identiteit, gaan door de Git-hooks van het project en door `scm.merge_invariants`, en krijgen alleen een co-auteurregel als `scm.co_author` daarom vraagt. Er wordt niets gepusht.
+- Het commando stopt vóór de eerste commit en noemt de bestanden als je eigen wijzigingen niet gecommit zijn, als een nieuw bestand aan beide kanten bestaat, of als een taak een vermoedelijk geheim of een bestand buiten haar `scope` heeft achtergelaten.
+- Een conflict blijft open in je map. Los het op, commit het en voer het commando opnieuw uit: het gaat verder met de resterende taken. Of draai de merge terug met `git merge --abort`.
+- Rapporten, plannen en contracten die de agents hebben geschreven, worden naar het project gekopieerd. Een map van `oma run worktrees` wordt na het samenvoegen verwijderd, tenzij een genegeerd bestand alleen daar bestaat.
+
+**Exitcodes:** `0` al het voltooide werk is samengevoegd en elke controle slaagt; `1` er staat nog iets open, zoals een onvoltooide taak, een conflict of een mislukte controle.
+
+**Voorbeeld:**
+```bash
+oma run worktrees --session-id 20261225-101500
+# task-1  backend   created  /projects/shop-20261225-101500-task-1  on oma/20261225-101500/task-1
+# task-2  frontend  waits for task-1
+oma agent spawn backend "Build the login API" 20261225-101500 --task-id task-1 -w ../shop-20261225-101500-task-1
+oma run merge --session-id 20261225-101500
 ```
 
 ---

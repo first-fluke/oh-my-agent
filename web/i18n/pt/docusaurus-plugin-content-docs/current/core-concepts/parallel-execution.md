@@ -234,7 +234,7 @@ Os IDs de sessão determinam:
 
 ### Não faça
 
-1. **Não deixe dois agentes alterarem os mesmos arquivos.** Eles sobrescrevem o trabalho um do outro. Dê a cada agente seus próprios arquivos, ou sua própria worktree com `--isolation worktree`.
+1. **Não deixe dois agentes alterarem os mesmos arquivos.** Eles sobrescrevem o trabalho um do outro. Dê a cada agente seus próprios arquivos, ou sua própria worktree: `--isolation worktree` para um único spawn, [`oma run worktrees` e `oma run merge`](../cli-interfaces/commands.md#run-worktrees) para as tarefas de um plano.
 
 2. **Não execute mais de 3 agentes ao mesmo tempo.** Mais agentes concorrentes nem sempre são mais rápidos. Cada agente precisa de memória e CPU; o padrão 3 é ajustado para a maioria dos sistemas.
 

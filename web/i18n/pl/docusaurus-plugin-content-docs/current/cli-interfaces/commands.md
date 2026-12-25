@@ -73,6 +73,7 @@ Użyj `--help` danej rodziny albo `oma describe <path>`, aby poznać dokładną 
 | `hook` | `hook`, `hook run`, `hook probe` |
 | `state` | `state`, `state emit`, `state migrate`, `state get`, `state list`, `state repair`, `state verify`, `state decisions`, `state decisions list`, `state inject-log`, `state inject-log list`, `state inject-log get`, `state summary`, `state trajectory`, `state activate`, `state archive`, `state purge` |
 | `goal` | `goal`, `goal set`, `goal status`, `goal cycle` |
+| `run` | `run`, `run worktrees`, `run merge` |
 | `stack` | `stack`, `stack detect` |
 | `stats` | `stats`, `stats get`, `stats reset` |
 | `agent` | `agent`, `agent context`, `agent resume`, `agent begin`, `agent verify`, `agent finish`, `agent spawn`, `agent status`, `agent review` |
@@ -797,6 +798,59 @@ oma goal cycle --session-id <id> --task-id <id> [--max <n>]
 ```bash
 oma goal cycle --session-id 20261225-101500-reviews --task-id verify
 # Review round 2/2 may start: 1 finished, 1 of 3 attempts used.
+```
+
+### run worktrees {#run-worktrees}
+
+Daje każdemu zadaniu planu własny folder i własną gałąź, żeby agenci mogli pracować jednocześnie i nie ruszać sobie nawzajem plików. Dostaje je każde zadanie, które może teraz wystartować. Uruchamiaj to polecenie ponownie po każdym `oma run merge`.
+
+```text
+oma run worktrees --session-id <id> [--task-id <ids...>]
+```
+
+**Opcje:**
+
+| Flaga | Opis |
+|:-----|:-----------|
+| `--session-id <id>` | Sesja planu `.agents/results/plan-{sessionId}.json`. Wymagane. |
+| `--task-id <ids...>` | Tylko te zadania, także wtedy, gdy ich praca jest już scalona i wymaga poprawki. |
+
+**Uwagi dotyczące działania:**
+- Folder leży obok repozytorium, `{repository}-{sessionId}-{taskId}`, na gałęzi `oma/{sessionId}/{taskId}`, i startuje z ostatniego commita twojej gałęzi. Nie ma w nim niezatwierdzonych zmian; polecenie je wymienia.
+- Zawiera plan oraz to, co Git ignoruje w `docs/plans/` i `.agents/results/api-contracts/`, ale nie zawiera zainstalowanych pakietów ani pliku `.env`.
+- Role `qa`, `design`, `judge` i `explore` nie zmieniają plików i nie dostają folderu. Zadanie zakończone niepowodzeniem zachowuje folder na następną próbę.
+
+### run merge {#run-merge}
+
+Zatwierdza to, co ukończone zadania zostawiły w swoich folderach, scala je z twoją bieżącą gałęzią w kolejności zależności i uruchamia sprawdzenia planu na wyniku.
+
+```text
+oma run merge --session-id <id> [--yes]
+```
+
+**Opcje:**
+
+| Flaga | Opis |
+|:-----|:-----------|
+| `--session-id <id>` | Sesja planu. Wymagane. |
+| `-y, --yes` | Zapisuje commity bez pytania. Agent może użyć tej opcji tylko wtedy, gdy wyrazisz zgodę. Bez niej polecenie pokazuje, co by zrobiło, i pyta; bez terminala niczego nie zmienia i kończy się kodem `1`. |
+
+**Uwagi dotyczące działania:**
+- Scala także worktree utworzone przez `oma agent spawn --isolation worktree`, Claude Code lub Orca: uruchomienie zadania mówi, gdzie ono pracowało.
+- Tytuł zadania staje się komunikatem commita. Commity mają twoją tożsamość Git, przechodzą przez hooki Git projektu i `scm.merge_invariants`, a linię współautora dostają tylko wtedy, gdy wymaga jej `scm.co_author`. Nic nie jest wypychane.
+- Zatrzymuje się przed pierwszym commitem i wymienia pliki, gdy twoje własne zmiany nie są zatwierdzone, gdy nowy plik istnieje po obu stronach albo gdy zadanie zostawiło prawdopodobny sekret lub plik poza swoim `scope`.
+- Konflikt pozostaje otwarty w twoim folderze. Rozwiąż go, zatwierdź i uruchom polecenie ponownie: przejdzie do pozostałych zadań. Możesz też cofnąć scalanie przez `git merge --abort`.
+- Raporty, plany i kontrakty napisane przez agentów są kopiowane do projektu. Po scaleniu folder utworzony przez `oma run worktrees` jest usuwany, chyba że ignorowany plik istnieje tylko tam.
+
+**Kody wyjścia:** `0`, gdy cała ukończona praca jest scalona i wszystkie sprawdzenia przechodzą; `1`, gdy coś jest otwarte, na przykład nieukończone zadanie, konflikt lub nieudane sprawdzenie.
+
+**Przykład:**
+```bash
+oma run worktrees --session-id 20261225-101500
+# task-1  backend   created  /projects/shop-20261225-101500-task-1  on oma/20261225-101500/task-1
+# task-2  frontend  waits for task-1
+oma agent spawn backend "Build the login API" 20261225-101500 --task-id task-1 -w ../shop-20261225-101500-task-1
+oma run merge --session-id 20261225-101500
 ```
 
 ---

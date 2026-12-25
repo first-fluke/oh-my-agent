@@ -73,6 +73,7 @@ description: "Полный справочник всех команд CLI oh-my-
 | `hook` | `hook`, `hook run`, `hook probe` |
 | `state` | `state`, `state emit`, `state migrate`, `state get`, `state list`, `state repair`, `state verify`, `state decisions`, `state decisions list`, `state inject-log`, `state inject-log list`, `state inject-log get`, `state summary`, `state trajectory`, `state activate`, `state archive`, `state purge` |
 | `goal` | `goal`, `goal set`, `goal status`, `goal cycle` |
+| `run` | `run`, `run worktrees`, `run merge` |
 | `stack` | `stack`, `stack detect` |
 | `stats` | `stats`, `stats get`, `stats reset` |
 | `agent` | `agent`, `agent context`, `agent resume`, `agent begin`, `agent verify`, `agent finish`, `agent spawn`, `agent status`, `agent review` |
@@ -797,6 +798,59 @@ oma goal cycle --session-id <id> --task-id <id> [--max <n>]
 ```bash
 oma goal cycle --session-id 20261225-101500-reviews --task-id verify
 # Review round 2/2 may start: 1 finished, 1 of 3 attempts used.
+```
+
+### run worktrees
+
+Даёт каждой задаче плана свою папку и свою ветку, чтобы агенты могли работать одновременно и не трогать файлы друг друга. Папку получает каждая задача, которую можно начать сейчас. Запускайте команду снова после каждого `oma run merge`.
+
+```text
+oma run worktrees --session-id <id> [--task-id <ids...>]
+```
+
+**Параметры:**
+
+| Флаг | Описание |
+|:-----|:-----------|
+| `--session-id <id>` | Сессия плана `.agents/results/plan-{sessionId}.json`. Обязателен. |
+| `--task-id <ids...>` | Только эти задачи, в том числе если их работа уже слита и требует исправления. |
+
+**Примечания о поведении:**
+- Папка лежит рядом с репозиторием, `{repository}-{sessionId}-{taskId}`, на ветке `oma/{sessionId}/{taskId}`, и начинается с последнего коммита вашей ветки. Незакоммиченных изменений в ней нет; команда их перечисляет.
+- В ней есть план и всё, что Git игнорирует в `docs/plans/` и `.agents/results/api-contracts/`, но нет установленных пакетов и файла `.env`.
+- Роли `qa`, `design`, `judge` и `explore` не меняют файлы и папку не получают. Неудавшаяся задача сохраняет свою папку для следующей попытки.
+
+### run merge
+
+Коммитит то, что завершённые задачи оставили в своих папках, сливает их в вашу текущую ветку в порядке зависимостей и запускает проверки плана на результате.
+
+```text
+oma run merge --session-id <id> [--yes]
+```
+
+**Параметры:**
+
+| Флаг | Описание |
+|:-----|:-----------|
+| `--session-id <id>` | Сессия плана. Обязателен. |
+| `-y, --yes` | Создаёт коммиты без вопроса. Агент может передать этот параметр, только если вы согласились. Без него команда показывает, что она сделала бы, и спрашивает; без терминала она ничего не меняет и завершается с кодом `1`. |
+
+**Примечания о поведении:**
+- Worktree, созданные `oma agent spawn --isolation worktree`, Claude Code или Orca, тоже сливаются: запуск задачи показывает, где она работала.
+- Название задачи становится сообщением коммита. Коммиты создаются от вашего имени в Git, проходят через Git-хуки проекта и `scm.merge_invariants`, а строку соавтора получают, только если её требует `scm.co_author`. Push не выполняется.
+- Команда останавливается до первого коммита и называет файлы, если ваши собственные изменения не закоммичены, если новый файл есть с обеих сторон или если задача оставила вероятный секрет либо файл вне своего `scope`.
+- Конфликт остаётся открытым в вашей папке. Разрешите его, закоммитьте и запустите команду снова: она продолжит с оставшихся задач. Или отмените слияние через `git merge --abort`.
+- Отчёты, планы и контракты, написанные агентами, копируются в проект. После слияния папка, созданная `oma run worktrees`, удаляется, кроме случая, когда игнорируемый файл есть только в ней.
+
+**Коды выхода:** `0` — вся завершённая работа слита и все проверки проходят; `1` — что-то осталось открытым, например незавершённая задача, конфликт или неудавшаяся проверка.
+
+**Пример:**
+```bash
+oma run worktrees --session-id 20261225-101500
+# task-1  backend   created  /projects/shop-20261225-101500-task-1  on oma/20261225-101500/task-1
+# task-2  frontend  waits for task-1
+oma agent spawn backend "Build the login API" 20261225-101500 --task-id task-1 -w ../shop-20261225-101500-task-1
+oma run merge --session-id 20261225-101500
 ```
 
 ---

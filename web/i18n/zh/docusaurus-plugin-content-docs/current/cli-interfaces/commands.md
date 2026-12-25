@@ -74,6 +74,7 @@ sidebar_label: CLI 命令
 | `hook` | `hook`, `hook run`, `hook probe` |
 | `state` | `state`, `state emit`, `state migrate`, `state get`, `state list`, `state repair`, `state verify`, `state decisions`, `state decisions list`, `state inject-log`, `state inject-log list`, `state inject-log get`, `state summary`, `state trajectory`, `state activate`, `state archive`, `state purge` |
 | `goal` | `goal`, `goal set`, `goal status`, `goal cycle` |
+| `run` | `run`, `run worktrees`, `run merge` |
 | `stack` | `stack`, `stack detect` |
 | `stats` | `stats`, `stats get`, `stats reset` |
 | `agent` | `agent`, `agent context`, `agent resume`, `agent begin`, `agent verify`, `agent finish`, `agent spawn`, `agent status`, `agent review` |
@@ -762,6 +763,59 @@ oma goal cycle --session-id <id> --task-id <id> [--max <n>]
 ```bash
 oma goal cycle --session-id 20261225-101500-reviews --task-id verify
 # Review round 2/2 may start: 1 finished, 1 of 3 attempts used.
+```
+
+### run worktrees（任务文件夹） {#run-worktrees}
+
+为计划中的每个任务建立独立的文件夹和分支，让多个智能体可以同时工作，而不会改动彼此的文件。现在可以开始的任务都会得到一个文件夹。每次 `oma run merge` 之后再运行一次。
+
+```text
+oma run worktrees --session-id <id> [--task-id <ids...>]
+```
+
+**选项**：
+
+| 标志 | 说明 |
+|:-----|:-----------|
+| `--session-id <id>` | 计划 `.agents/results/plan-{sessionId}.json` 所属的会话。必填。 |
+| `--task-id <ids...>` | 只处理这些任务；已经合并但需要修复的任务也可以指定。 |
+
+**行为说明**：
+- 文件夹位于仓库旁边：`{repository}-{sessionId}-{taskId}`，分支为 `oma/{sessionId}/{taskId}`，从你当前分支的最新提交开始。其中不包含未提交的改动，命令会列出这些文件。
+- 文件夹中有计划，以及 `docs/plans/` 和 `.agents/results/api-contracts/` 中被 Git 忽略的文件，但没有已安装的软件包，也没有 `.env` 文件。
+- `qa`、`design`、`judge` 和 `explore` 角色不修改文件，因此没有文件夹。失败的任务会保留文件夹，供下一次尝试使用。
+
+### run merge（合并任务） {#run-merge}
+
+提交已完成任务留在各自文件夹中的改动，按依赖顺序合并到你当前的分支，然后在合并结果上运行计划的检查。
+
+```text
+oma run merge --session-id <id> [--yes]
+```
+
+**选项**：
+
+| 标志 | 说明 |
+|:-----|:-----------|
+| `--session-id <id>` | 计划所属的会话。必填。 |
+| `-y, --yes` | 不经询问直接写入提交。只有在你同意之后，智能体才能使用它。不加此选项时，命令会显示将要执行的操作并询问；没有终端时不做任何更改，并以 `1` 退出。 |
+
+**行为说明**：
+- 由 `oma agent spawn --isolation worktree`、Claude Code 或 Orca 创建的 worktree 也会合并：任务的运行记录说明了它在哪里工作。
+- 任务标题即提交信息。提交使用你的 Git 身份，会经过项目的 Git 钩子和 `scm.merge_invariants`，只有 `scm.co_author` 要求时才会添加共同作者行。不会执行推送。
+- 如果你自己的改动尚未提交、某个新文件在两边都存在，或者任务留下了疑似密钥的文件或 `scope` 之外的文件，命令会在第一次提交之前停止，并列出这些文件。
+- 冲突会保留在你的文件夹中。解决并提交后再次运行该命令，它会继续处理剩余任务；也可以用 `git merge --abort` 撤销合并。
+- 智能体写下的报告、计划和契约会复制到项目中。合并后，`oma run worktrees` 创建的文件夹会被删除，除非有被忽略的文件只存在于其中。
+
+**退出码**：`0` 表示所有已完成的工作都已合并且全部检查通过；`1` 表示还有未了结的事项，例如未完成的任务、冲突或失败的检查。
+
+**示例**：
+```bash
+oma run worktrees --session-id 20261225-101500
+# task-1  backend   created  /projects/shop-20261225-101500-task-1  on oma/20261225-101500/task-1
+# task-2  frontend  waits for task-1
+oma agent spawn backend "Build the login API" 20261225-101500 --task-id task-1 -w ../shop-20261225-101500-task-1
+oma run merge --session-id 20261225-101500
 ```
 
 ---

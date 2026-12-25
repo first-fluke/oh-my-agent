@@ -73,6 +73,7 @@ Utilisez `--help` de chaque famille ou `oma describe <path>` pour connaître la 
 | `hook` | `hook`, `hook run`, `hook probe` |
 | `state` | `state`, `state emit`, `state migrate`, `state get`, `state list`, `state repair`, `state verify`, `state decisions`, `state decisions list`, `state inject-log`, `state inject-log list`, `state inject-log get`, `state summary`, `state trajectory`, `state activate`, `state archive`, `state purge` |
 | `goal` | `goal`, `goal set`, `goal status`, `goal cycle` |
+| `run` | `run`, `run worktrees`, `run merge` |
 | `stack` | `stack`, `stack detect` |
 | `stats` | `stats`, `stats get`, `stats reset` |
 | `agent` | `agent`, `agent context`, `agent resume`, `agent begin`, `agent verify`, `agent finish`, `agent spawn`, `agent status`, `agent review` |
@@ -762,6 +763,59 @@ oma goal cycle --session-id <id> --task-id <id> [--max <n>]
 ```bash
 oma goal cycle --session-id 20261225-101500-reviews --task-id verify
 # Review round 2/2 may start: 1 finished, 1 of 3 attempts used.
+```
+
+### run worktrees {#run-worktrees}
+
+Donne à chaque tâche d’un plan son propre dossier et sa propre branche, afin que les agents puissent travailler en même temps sans toucher aux fichiers des autres. Chaque tâche qui peut commencer maintenant en reçoit un. Relancez la commande après chaque `oma run merge`.
+
+```text
+oma run worktrees --session-id <id> [--task-id <ids...>]
+```
+
+**Options :**
+
+| Option | Description |
+|:-----|:-----------|
+| `--session-id <id>` | Session du plan `.agents/results/plan-{sessionId}.json`. Obligatoire. |
+| `--task-id <ids...>` | Ces tâches uniquement, même si leur travail est déjà fusionné et demande une correction. |
+
+**Notes de comportement :**
+- Le dossier se trouve à côté du dépôt, `{repository}-{sessionId}-{taskId}`, sur la branche `oma/{sessionId}/{taskId}`, et part du dernier commit de votre branche. Il ne contient pas les changements non commités ; la commande les nomme.
+- Il contient le plan et ce que Git ignore dans `docs/plans/` et `.agents/results/api-contracts/`, mais ni paquets installés ni fichier `.env`.
+- Les rôles `qa`, `design`, `judge` et `explore` ne modifient aucun fichier et ne reçoivent pas de dossier. Une tâche en échec garde son dossier pour la tentative suivante.
+
+### run merge {#run-merge}
+
+Commite ce que les tâches terminées ont laissé dans leurs dossiers, les fusionne dans votre branche actuelle dans l’ordre de leurs dépendances et exécute les vérifications du plan sur le résultat.
+
+```text
+oma run merge --session-id <id> [--yes]
+```
+
+**Options :**
+
+| Option | Description |
+|:-----|:-----------|
+| `--session-id <id>` | Session du plan. Obligatoire. |
+| `-y, --yes` | Écrit les commits sans poser de question. Un agent ne peut utiliser cette option que si vous avez donné votre accord. Sans elle, la commande montre ce qu’elle ferait et vous interroge ; sans terminal, elle ne change rien et se termine avec `1`. |
+
+**Notes de comportement :**
+- Les worktrees créés par `oma agent spawn --isolation worktree`, Claude Code ou Orca sont fusionnés aussi : l’exécution d’une tâche indique où elle a travaillé.
+- Le titre de la tâche devient le message du commit. Les commits portent votre identité Git, passent par les hooks Git du projet et par `scm.merge_invariants`, et ne reçoivent une ligne de coauteur que si `scm.co_author` la demande. Aucun push n’est effectué.
+- La commande s’arrête avant le premier commit et nomme les fichiers lorsque vos propres changements ne sont pas commités, lorsqu’un nouveau fichier existe des deux côtés ou lorsqu’une tâche a laissé un secret probable ou un fichier hors de son `scope`.
+- Un conflit reste ouvert dans votre dossier. Résolvez-le, commitez-le, puis relancez la commande : elle continue avec les tâches restantes. Ou annulez la fusion avec `git merge --abort`.
+- Les rapports, plans et contrats écrits par les agents sont copiés dans le projet. Après la fusion, un dossier créé par `oma run worktrees` est supprimé, sauf si un fichier ignoré n’existe que là.
+
+**Codes de sortie :** `0` si tout le travail terminé est fusionné et que chaque vérification passe ; `1` s’il reste quelque chose d’ouvert, comme une tâche inachevée, un conflit ou une vérification en échec.
+
+**Exemple :**
+```bash
+oma run worktrees --session-id 20261225-101500
+# task-1  backend   created  /projects/shop-20261225-101500-task-1  on oma/20261225-101500/task-1
+# task-2  frontend  waits for task-1
+oma agent spawn backend "Build the login API" 20261225-101500 --task-id task-1 -w ../shop-20261225-101500-task-1
+oma run merge --session-id 20261225-101500
 ```
 
 ---

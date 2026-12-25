@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { getGitStats } from "./git.js";
+import { getGitStats, git as gitOutput, runGit } from "./git.js";
 
 let repo: string;
 let plainDir: string;
@@ -42,6 +42,27 @@ describe("git helpers on a real repo (Windows regression: no 2>/dev/null)", () =
     expect(stats.filesChanged).toBe(1);
     expect(stats.linesAdded).toBe(1);
     expect(stats.linesRemoved).toBe(0);
+  });
+});
+
+describe("git and runGit", () => {
+  it("give the output, with the spaces at its start", () => {
+    writeFileSync(join(repo, "a.txt"), "changed\n");
+    expect(gitOutput(repo, ["status", "--porcelain"])).toBe(" M a.txt");
+    expect(gitOutput(repo, ["stripspace"], "one  \n\n\ntwo\n")).toBe(
+      "one\n\ntwo",
+    );
+  });
+
+  it("tell what Git said when a command fails", () => {
+    expect(runGit(repo, ["no-such-command"])).toMatchObject({
+      ok: false,
+      stdout: "",
+      message: expect.stringContaining("no-such-command"),
+    });
+    expect(() => gitOutput(repo, ["no-such-command"])).toThrow(
+      /no-such-command/,
+    );
   });
 });
 

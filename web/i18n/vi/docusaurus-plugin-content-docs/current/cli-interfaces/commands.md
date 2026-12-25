@@ -73,6 +73,7 @@ Dùng `--help` của từng nhóm hoặc `oma describe <path>` để xem cú ph�
 | `hook` | `hook`, `hook run`, `hook probe` |
 | `state` | `state`, `state emit`, `state migrate`, `state get`, `state list`, `state repair`, `state verify`, `state decisions`, `state decisions list`, `state inject-log`, `state inject-log list`, `state inject-log get`, `state summary`, `state trajectory`, `state activate`, `state archive`, `state purge` |
 | `goal` | `goal`, `goal set`, `goal status`, `goal cycle` |
+| `run` | `run`, `run worktrees`, `run merge` |
 | `stack` | `stack`, `stack detect` |
 | `stats` | `stats`, `stats get`, `stats reset` |
 | `agent` | `agent`, `agent context`, `agent resume`, `agent begin`, `agent verify`, `agent finish`, `agent spawn`, `agent status`, `agent review` |
@@ -797,6 +798,59 @@ oma goal cycle --session-id <id> --task-id <id> [--max <n>]
 ```bash
 oma goal cycle --session-id 20261225-101500-reviews --task-id verify
 # Review round 2/2 may start: 1 finished, 1 of 3 attempts used.
+```
+
+### run worktrees
+
+Cho mỗi task của một plan một thư mục và một branch riêng, để các agent có thể làm việc cùng lúc mà không đụng vào file của nhau. Mọi task có thể bắt đầu ngay đều được một thư mục. Hãy chạy lại lệnh sau mỗi lần `oma run merge`.
+
+```text
+oma run worktrees --session-id <id> [--task-id <ids...>]
+```
+
+**Tùy chọn:**
+
+| Flag | Mô tả |
+|:-----|:-----------|
+| `--session-id <id>` | Session của plan `.agents/results/plan-{sessionId}.json`. Bắt buộc. |
+| `--task-id <ids...>` | Chỉ các task này, kể cả khi kết quả của chúng đã được merge và cần sửa. |
+
+**Ghi chú hành vi:**
+- Thư mục nằm cạnh repository, `{repository}-{sessionId}-{taskId}`, trên branch `oma/{sessionId}/{taskId}`, và bắt đầu từ commit cuối của branch bạn đang dùng. Thư mục không có các thay đổi chưa commit; lệnh sẽ nêu tên chúng.
+- Thư mục có plan và những gì Git bỏ qua trong `docs/plans/` và `.agents/results/api-contracts/`, nhưng không có package đã cài và không có file `.env`.
+- Các vai trò `qa`, `design`, `judge` và `explore` không sửa file nên không có thư mục. Task thất bại giữ lại thư mục cho lần thử tiếp theo.
+
+### run merge
+
+Commit những gì các task đã xong để lại trong thư mục của chúng, merge chúng vào branch hiện tại của bạn theo thứ tự phụ thuộc, rồi chạy các kiểm tra của plan trên kết quả.
+
+```text
+oma run merge --session-id <id> [--yes]
+```
+
+**Tùy chọn:**
+
+| Flag | Mô tả |
+|:-----|:-----------|
+| `--session-id <id>` | Session của plan. Bắt buộc. |
+| `-y, --yes` | Ghi các commit mà không hỏi. Agent chỉ được dùng tùy chọn này khi bạn đã đồng ý. Nếu không có nó, lệnh cho thấy sẽ làm gì rồi hỏi; khi không có terminal, lệnh không thay đổi gì và thoát với mã `1`. |
+
+**Ghi chú hành vi:**
+- Các worktree do `oma agent spawn --isolation worktree`, Claude Code hoặc Orca tạo cũng được merge: run của một task cho biết task đó đã làm việc ở đâu.
+- Tiêu đề của task trở thành commit message. Các commit mang danh tính Git của bạn, đi qua Git hook của dự án và `scm.merge_invariants`, và chỉ có dòng đồng tác giả khi `scm.co_author` yêu cầu. Không có gì được push.
+- Lệnh dừng trước commit đầu tiên và nêu tên file khi thay đổi của chính bạn chưa được commit, khi một file mới tồn tại ở cả hai phía, hoặc khi một task để lại thứ có vẻ là secret hay một file nằm ngoài `scope` của nó.
+- Conflict được để mở trong thư mục của bạn. Hãy giải quyết, commit, rồi chạy lại lệnh: lệnh tiếp tục với các task còn lại. Hoặc hủy merge bằng `git merge --abort`.
+- Báo cáo, plan và hợp đồng do agent viết được sao chép vào dự án. Sau khi merge, thư mục do `oma run worktrees` tạo sẽ bị xóa, trừ khi có file bị Git bỏ qua chỉ tồn tại ở đó.
+
+**Mã thoát:** `0` khi mọi công việc đã xong được merge và mọi kiểm tra đều đạt; `1` khi còn việc dang dở, ví dụ task chưa xong, conflict hoặc kiểm tra thất bại.
+
+**Ví dụ:**
+```bash
+oma run worktrees --session-id 20261225-101500
+# task-1  backend   created  /projects/shop-20261225-101500-task-1  on oma/20261225-101500/task-1
+# task-2  frontend  waits for task-1
+oma agent spawn backend "Build the login API" 20261225-101500 --task-id task-1 -w ../shop-20261225-101500-task-1
+oma run merge --session-id 20261225-101500
 ```
 
 ---
