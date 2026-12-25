@@ -53,14 +53,22 @@ export function countUrlRefs(index: DocRefsIndex): number {
 
 /**
  * Build lychee command-line args. Limits scope to the same path glob the
- * verify command was invoked with (or `**​/*.md` when no path was given).
+ * verify command was invoked with (or `**​/*.md`, and `**​/*.mdx` where the
+ * project has such pages, when no path was given).
  *
  * Output: lychee `--format json` writes a structured report we save under
  * docs/generated/url-drift.json. Users can also point a CI step at this
  * file to surface URL drift without re-running the check.
  */
-function lycheeArgs(pathArg: string | undefined, outPath: string): string[] {
-  const target = pathArg && pathArg.trim() !== "" ? pathArg : "**/*.md";
+function lycheeArgs(
+  pathArg: string | undefined,
+  outPath: string,
+  mdx = false,
+): string[] {
+  const targets =
+    pathArg && pathArg.trim() !== ""
+      ? [pathArg]
+      : ["**/*.md", ...(mdx ? ["**/*.mdx"] : [])];
   return [
     "--format",
     "json",
@@ -74,7 +82,7 @@ function lycheeArgs(pathArg: string | undefined, outPath: string): string[] {
     "dist",
     "--exclude-path",
     "coverage",
-    target,
+    ...targets,
   ];
 }
 
@@ -87,9 +95,10 @@ export function spawnLycheeBackground(
   repoRoot: string,
   pathArg: string | undefined,
   outPath: string,
+  mdx?: boolean,
 ): void {
   fs.mkdirSync(path.dirname(outPath), { recursive: true });
-  const child = spawn("lychee", lycheeArgs(pathArg, outPath), {
+  const child = spawn("lychee", lycheeArgs(pathArg, outPath, mdx), {
     cwd: repoRoot,
     detached: true,
     stdio: "ignore",
@@ -105,11 +114,12 @@ export function runLycheeSync(
   repoRoot: string,
   pathArg: string | undefined,
   outPath: string,
+  mdx?: boolean,
 ): void {
   fs.mkdirSync(path.dirname(outPath), { recursive: true });
   try {
     execSync(
-      `lychee ${lycheeArgs(pathArg, outPath)
+      `lychee ${lycheeArgs(pathArg, outPath, mdx)
         .map((a) => `"${a}"`)
         .join(" ")}`,
       {

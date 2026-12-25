@@ -436,6 +436,33 @@ describe("link kernel", () => {
     });
   });
 
+  describe("skipped skills", () => {
+    it("says one line for each reason, and nothing for harmless ones", () => {
+      vi.mocked(skills.createVendorSymlinks).mockReturnValueOnce({
+        created: [],
+        removed: [],
+        skipped: [
+          ".claude/skills/oma-backend (real dir exists)",
+          ".claude/skills/oma-db (already linked)",
+          ".codex/skills/oma-db (native .agents/skills discovery)",
+          ".claude/skills/oma-qa (real dir exists)",
+        ],
+      });
+      const projectDir = makeProject(["claude"]);
+      process.chdir(projectDir);
+      const consoleLog = vi.spyOn(console, "log").mockImplementation(() => {});
+
+      link();
+
+      const output = consoleLog.mock.calls.flat().join("\n");
+      expect(output).toContain(
+        "Skipped (real dir exists): .claude/skills/oma-backend, .claude/skills/oma-qa",
+      );
+      expect(output).not.toContain("oma-db");
+      consoleLog.mockRestore();
+    });
+  });
+
   describe("doc merging", () => {
     it("returns mergedDocs for vendors that merged successfully", () => {
       const projectDir = makeProject(["claude", "codex"]);

@@ -253,7 +253,7 @@ oma image edit banner.png "change 40% to 60%" --vendor antigravity
     └── manifest.json
 ```
 
-`manifest.json`은 벤더, 모델, 프롬프트(또는 그 SHA-256), 크기, 품질, 비용을 기록하므로 요청을 감사하고 반복할 수 있습니다. 라이브 프로바이더가 동일한 픽셀을 생성하도록 강제하지는 않습니다. 실행은 기존 파일을 바꾸지 않습니다. 웹 앱의 `public/`처럼 `manifest.json`이 이미 있는 폴더에는 `manifest-2.json`, `manifest-3.json` 순으로 쓰고 그 경로를 출력합니다.
+`manifest.json`은 벤더, 모델, 프롬프트(또는 그 SHA-256), 크기, 품질, 비용을 기록하므로 요청을 감사하고 반복할 수 있습니다. 라이브 프로바이더가 동일한 픽셀을 생성하도록 강제하지는 않습니다. Pollinations는 이미지마다의 seed도 기록합니다. 실행은 기존 파일을 바꾸지 않습니다. 웹 앱의 `public/`처럼 `manifest.json`이 이미 있는 폴더에는 `manifest-2.json`, `manifest-3.json` 순으로 쓰고 그 경로를 출력합니다.
 
 ---
 

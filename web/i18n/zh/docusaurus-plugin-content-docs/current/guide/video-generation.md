@@ -146,6 +146,7 @@ oma video provider list         # provider availability + key/fallback status
 | `--seed <n>` | 确定性种子。 |
 | `--dry-run` | 输出脚本、渲染规格和清单，跳过渲染。 |
 | `--script <path>` | 要注入的智能体编写 `script.json`（会覆盖骨架，并控制旁白、屏幕文字和每个场景的视觉提示）。 |
+| `--force` | 重新生成每张图片。不加此参数时，如果某张图片的提示词、尺寸、供应商和模型与同一输出目录中之前某次运行相同，则直接复制，不再重新生成。 |
 | `-y, --yes` | 允许预估达到 `--max-usd` 的供应商（等同于 `OMA_VIDEO_YES=1`）。 |
 | `--timeout <sec>` | 每次调用视觉或音乐供应商的时间上限，以整数秒计（默认 `600`）。不解析单位后缀：`2m` 表示 2 秒。 |
 | `--output <f>` | CLI 输出：`text`（默认）或 `json`。 |

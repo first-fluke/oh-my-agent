@@ -125,7 +125,7 @@
       "component": "action",
       "package-name": "oh-my-agent-action",
       "release-type": "node",
-      "changelog-path": "action/CHANGELOG.md",
+      "changelog-path": "CHANGELOG.md",
       "bump-minor-pre-major": true,
       "bump-patch-for-minor-pre-major": true,
       "include-paths": ["action"]
@@ -134,7 +134,7 @@
       "component": "web",
       "package-name": "oh-my-agent-web",
       "release-type": "node",
-      "changelog-path": "web/CHANGELOG.md",
+      "changelog-path": "CHANGELOG.md",
       "include-paths": ["web"]
     }
   },

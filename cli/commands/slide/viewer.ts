@@ -38,7 +38,12 @@ import {
   firstSlideId,
   scopeStyleBlocks,
 } from "./scope-css.js";
-import { InvalidInputError, resolveWorkspace } from "./workspace.js";
+import {
+  configuredLanguage,
+  declaredLanguage,
+  InvalidInputError,
+  resolveWorkspace,
+} from "./workspace.js";
 
 // ─── HTML extraction helpers ──────────────────────────────────────────────────
 
@@ -132,6 +137,8 @@ export function extractLinkStylesheets(html: string): string[] {
 export interface MergedDeck {
   dir: string;
   title: string;
+  /** Language of the first slide file that declares one. */
+  language: string;
   viewportCss: string;
   deckStageJs: string;
   slides: string[];
@@ -159,6 +166,7 @@ export function mergeDeck(workspaceDir: string): MergedDeck {
   const deck: MergedDeck = {
     dir,
     title: meta.title,
+    language: "",
     viewportCss: readStageAsset(dir, "viewport-base.css"),
     deckStageJs: readStageAsset(dir, "deck-stage.js"),
     slides: [],
@@ -196,6 +204,10 @@ export function mergeDeck(workspaceDir: string): MergedDeck {
     }
   }
 
+  deck.language =
+    deck.sources.map(({ html }) => declaredLanguage(html)).find(Boolean) ??
+    configuredLanguage();
+
   if (deck.slides.length === 0) {
     throw new Error(
       'No <section class="slide"> elements found in any slide file. Check that slides follow the canonical DOM contract.',
@@ -229,7 +241,7 @@ export async function runSlideViewer(opts: { dir: string }): Promise<number> {
 /** Render the merged deck as one HTML document. */
 export function buildDeckHtml(deck: MergedDeck): string {
   return `<!DOCTYPE html>
-<html lang="en">
+<html lang="${deck.language}">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />

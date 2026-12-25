@@ -253,7 +253,7 @@ Por padrão, cada execução grava em uma pasta com timestamp e sufixo de hash e
     └── manifest.json
 ```
 
-`manifest.json` registra o vendor, o modelo, o prompt (ou seu SHA-256), o tamanho, a qualidade e o custo, para que a solicitação possa ser auditada e repetida. Ele não força pixels idênticos de um provider ao vivo. Uma execução nunca substitui um: em uma pasta que já tem um `manifest.json`, como a `public/` de um app web, ela grava `manifest-2.json`, `manifest-3.json` e assim por diante, e mostra o caminho.
+`manifest.json` registra o vendor, o modelo, o prompt (ou seu SHA-256), o tamanho, a qualidade e o custo, para que a solicitação possa ser auditada e repetida. Ele não força pixels idênticos de um provider ao vivo. Para o Pollinations, registra também a seed de cada imagem. Uma execução nunca substitui um: em uma pasta que já tem um `manifest.json`, como a `public/` de um app web, ela grava `manifest-2.json`, `manifest-3.json` e assim por diante, e mostra o caminho.
 
 ---
 

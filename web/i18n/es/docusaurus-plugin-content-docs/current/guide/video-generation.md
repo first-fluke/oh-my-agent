@@ -146,6 +146,7 @@ oma video provider list         # provider availability + key/fallback status
 | `--seed <n>` | Semilla determinista. |
 | `--dry-run` | Emite el guion, la especificación de renderizado y el manifiesto, y omite el renderizado. |
 | `--script <path>` | `script.json` escrito por el agente para inyectar (sobrescribe el esqueleto; controla la narración, el texto en pantalla y los prompts visuales de cada escena). |
+| `--force` | Vuelve a generar todas las imágenes. Sin esta opción, una imagen con el mismo prompt, tamaño, vendor y modelo que en una ejecución anterior de la misma carpeta de salida se copia y no se genera de nuevo. |
 | `-y, --yes` | Permite proveedores cuya estimación alcanza `--max-usd` (igual que `OMA_VIDEO_YES=1`). |
 | `--timeout <sec>` | Límite de tiempo en segundos enteros para cada llamada a un proveedor visual o de música (`600` de forma predeterminada). No se interpretan sufijos de unidad: `2m` significa 2 segundos. |
 | `--output <f>` | Salida de la CLI: `text` (predeterminada) o `json`. |

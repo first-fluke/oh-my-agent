@@ -18,17 +18,18 @@
  *     network fetches) — not vulnerable to classic XXE.
  *   - Input path validated against traversal before use.
  *
- * Graceful degradation:
- *   - bunx/officeparser unavailable (offline, no runner) → clear hint + exit 0
- *     (graceful skip, not a hard fail).
+ * A file that cannot be read (no `bunx`, no network for the first download,
+ * not a real .pptx) or that holds no slide text ends the command with 1, so a
+ * script does not take a missing deck for a success.
  *
  * Output (best-effort / lossy — TEXT ONLY; layout, fonts, colors, images NOT preserved):
  *   - <dir>/slide-NN.html  (title → <h1>, lists → <ul>/<ol>, tables → <table>, other text → <p>)
  *   - <dir>/{viewport-base.css, deck-stage.js}  (copied from skill resources)
  *   - <dir>/meta.json  (order[] + per-slide speaker notes when present)
+ * A slide number the file marks as one is left out.
  * A directory that already holds a deck (meta.json) is refused, not overwritten.
  *
- * Exit codes: 0 ok (incl. graceful skip) · 1 error · 4 invalid-input
+ * Exit codes: 0 ok · 1 error · 4 invalid-input
  */
 
 import { spawn } from "node:child_process";
@@ -42,7 +43,7 @@ import {
 import { join, resolve } from "node:path";
 import color from "picocolors";
 import { EXTERNAL_PACKAGES } from "../../constants/external-sources.js";
-import { resolveAssetsSourceDir } from "./workspace.js";
+import { configuredLanguage, resolveAssetsSourceDir } from "./workspace.js";
 
 const MAX_PPTX_BYTES = 50 * 1024 * 1024; // 50 MB
 
@@ -63,6 +64,8 @@ export interface OfficeNode {
     slideNumber?: number;
     hidden?: boolean;
     listType?: string;
+    /** `page` on the run that prints the slide number. */
+    field?: string;
     indentation?: number;
     paragraphIndentation?: unknown;
     colSpan?: number;
@@ -78,6 +81,8 @@ interface ParseResult {
   ok: boolean;
   ast?: OfficeAst;
   error?: string;
+  /** `bunx` itself could not be started. */
+  noRunner?: boolean;
 }
 
 /**
@@ -98,7 +103,9 @@ function parsePptxViaCli(pptxPath: string): Promise<ParseResult> {
     child.stderr.setEncoding("utf8").on("data", (chunk: string) => {
       stderr += chunk;
     });
-    child.on("error", (err) => res({ ok: false, error: err.message }));
+    child.on("error", (err: NodeJS.ErrnoException) =>
+      res({ ok: false, error: err.message, noRunner: err.code === "ENOENT" }),
+    );
     child.on("close", (code) => {
       if (code !== 0) {
         res({ ok: false, error: stderr.trim() || `exit ${code}` });
@@ -208,6 +215,16 @@ function tableHtml(table: OfficeNode): string {
   return `<table>${rows.join("")}</table>`;
 }
 
+/**
+ * A slide number that the file marks as one, with no other text: it stands on
+ * every slide. officeparser does not say which placeholder a shape is, so
+ * footers and dates cannot be told from other text.
+ */
+function isSlideNumber(node: OfficeNode): boolean {
+  const runs = (node.children ?? []).filter((run) => run.text?.trim());
+  return runs.length > 0 && runs.every((run) => run.metadata?.field === "page");
+}
+
 /** Title, lists, tables and paragraphs of a slide, in document order. */
 function collectBlocks(slide: OfficeNode): string[] {
   const blocks: string[] = [];
@@ -217,6 +234,7 @@ function collectBlocks(slide: OfficeNode): string[] {
     items = [];
   };
   for (const node of slide.children ?? []) {
+    if (isSlideNumber(node)) continue;
     const html = node.type === "table" ? tableHtml(node) : toHtml([node]);
     if (!html) continue;
     const shape = JSON.stringify(node.bounds);
@@ -260,9 +278,13 @@ export function extractSlides(ast: OfficeAst): ExtractedSlide[] {
 
 // ─── HTML generation ────────────────────────────────────────────────────────
 
-function buildSlideHtml(id: string, blocks: string[]): string {
+function buildSlideHtml(
+  id: string,
+  blocks: string[],
+  language: string,
+): string {
   return `<!doctype html>
-<html lang="en">
+<html lang="${language}">
 <head>
   <meta charset="utf-8" />
   <link rel="stylesheet" href="./viewport-base.css" />
@@ -376,31 +398,30 @@ export async function runSlideImportPptx(
   // Parse via the officeparser CLI (bunx, on demand — not a declared dep)
   const parsed = await parsePptxViaCli(pptxPath);
   if (!parsed.ok || !parsed.ast) {
-    console.warn(
-      color.yellow(
+    console.error(
+      color.red(
         `\n  Could not read the .pptx via 'bunx ${OFFICEPARSER}': ${parsed.error ?? "unknown error"}`,
       ),
     );
-    console.warn(
+    console.error(
       color.dim(
-        "  import-pptx runs the officeparser CLI on demand (no install needed) —",
+        parsed.noRunner
+          ? "  Missing: `bunx`. Install Bun (https://bun.sh) and run the command again."
+          : "  Check that the file opens in PowerPoint. The first run also needs network access, because bunx downloads officeparser then.",
       ),
     );
-    console.warn(
-      color.dim("  ensure 'bunx' + npm network access are available."),
-    );
-    console.log(color.yellow("\n  Graceful skip — no slides were extracted."));
-    return 0;
+    console.error(color.red("  No slides were written."));
+    return 1;
   }
 
   const slides = extractSlides(parsed.ast);
   if (slides.every(({ blocks, notes }) => blocks.length === 0 && !notes)) {
-    console.warn(
-      color.yellow(
+    console.error(
+      color.red(
         "\n  No slide text extracted (deck may be image-only). Nothing written.",
       ),
     );
-    return 0;
+    return 1;
   }
 
   mkdirSync(outDir, { recursive: true });
@@ -412,12 +433,18 @@ export async function runSlideImportPptx(
     );
   }
 
+  // officeparser does not say which language a .pptx is written in.
+  const language = configuredLanguage();
   const order: string[] = [];
   const speakerNotes: Record<string, string> = {};
   slides.forEach(({ slideNumber, hidden, blocks, notes }, idx) => {
     const id = `slide-${String(idx + 1).padStart(2, "0")}`;
     const fileName = `${id}.html`;
-    writeFileSync(join(outDir, fileName), buildSlideHtml(id, blocks), "utf8");
+    writeFileSync(
+      join(outDir, fileName),
+      buildSlideHtml(id, blocks, language),
+      "utf8",
+    );
     order.push(fileName);
     // speakerNotes contract: keyed by 0-based slide index as a string
     // ("0", "1", …) — deck-stage.js looks notes up by index, not filename.

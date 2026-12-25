@@ -362,7 +362,7 @@ Cloudflares Skill `security-audit` ist eine Opt-in-Engine in genau einem geprüf
 
 ### /docs
 
-**Beschreibung:** Dokumentations-Drift mit `oma-docs` erkennen und synchronisieren. Der Verify-Modus findet defekte Referenzen in allen Markdown-Dateien des Repos (Standard-Glob `**/*.md`); der Sync-Modus schlägt pro Dokument Patches für Docs vor, die von einem Git-Diff betroffen sind. Der Workflow läuft inline (kein Subagenten-Spawning); alle Vendors rufen direkt `oma docs` auf.
+**Beschreibung:** Dokumentations-Drift mit `oma-docs` erkennen und synchronisieren. Der Verify-Modus findet defekte Referenzen in allen Markdown-Dateien des Repos (Standard-Glob `**/*.{md,mdx}`); der Sync-Modus schlägt pro Dokument Patches für Docs vor, die von einem Git-Diff betroffen sind. Der Workflow läuft inline (kein Subagenten-Spawning); alle Vendors rufen direkt `oma docs` auf.
 
 **Trigger-Keywords:** Keine. Starten Sie ihn mit `/docs`. Der Keyword-Hook öffnet diesen Workflow nicht aus einem Satz heraus.
 
@@ -370,7 +370,7 @@ Cloudflares Skill `security-audit` ist eine Opt-in-Engine in genau einem geprüf
 
 **Regeln:** Sync-Patches nie automatisch anwenden (pro Dokument ist `[y]` erforderlich). `.agents/` (SSOT) nie ändern. Fehlt `oma docs`, einen Installationshinweis ausgeben und beenden — nicht auf manuelle Greps ausweichen.
 
-**Gelesene Dateien:** Zieldokumentation (`**/*.md` oder angeforderter Glob), bei Sync `git diff` für `changedFiles`.
+**Gelesene Dateien:** Zieldokumentation (`**/*.{md,mdx}` oder angeforderter Glob), bei Sync `git diff` für `changedFiles`.
 **Geschriebene Dateien:** `docs/generated/doc-refs.json` (bei Verify immer neu erzeugt), `docs/generated/url-drift.json` (bei URL-Prüfung), freigegebene Dokument-Patches (bei Sync `[y]`).
 
 **Einsatzbereich:** Prüfen, ob die Dokumentation noch zur Codebasis passt (Dateipfade, CLI-Befehle, Konfigurationsschlüssel, Umgebungsvariablen), oder Patches nach Codeänderungen vorschlagen.

@@ -253,7 +253,7 @@ oma image edit banner.png "change 40% to 60%" --vendor antigravity
     └── manifest.json
 ```
 
-`manifest.json`にはベンダー、モデル、プロンプト（またはそのSHA-256）、サイズ、品質、コストが記録されるため、リクエストを監査して再実行できます。ライブプロバイダーが返すピクセルを同一にするものではありません。実行で置き換えることはありません。Web アプリの `public/` のように、すでに `manifest.json` があるフォルダーでは `manifest-2.json`、`manifest-3.json` のように書き出し、そのパスを表示します。
+`manifest.json`にはベンダー、モデル、プロンプト（またはそのSHA-256）、サイズ、品質、コストが記録されるため、リクエストを監査して再実行できます。ライブプロバイダーが返すピクセルを同一にするものではありません。Pollinations の場合は、各画像のシードも記録します。実行で置き換えることはありません。Web アプリの `public/` のように、すでに `manifest.json` があるフォルダーでは `manifest-2.json`、`manifest-3.json` のように書き出し、そのパスを表示します。
 
 ---
 

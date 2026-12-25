@@ -362,7 +362,7 @@ Cloudflare 的 `security-audit` 技能是可选引擎，只使用一个经过审
 
 ### /docs
 
-**说明**：通过 `oma-docs` 检测文档漂移并同步。验证模式会检查仓库中全部 Markdown（默认 glob 为 `**/*.md`）的损坏引用；同步模式会为受 Git diff 影响的文档提出逐文档补丁。内联执行（不启动子智能体）；所有供应商都直接调用 `oma docs`。
+**说明**：通过 `oma-docs` 检测文档漂移并同步。验证模式会检查仓库中全部 Markdown（默认 glob 为 `**/*.{md,mdx}`）的损坏引用；同步模式会为受 Git diff 影响的文档提出逐文档补丁。内联执行（不启动子智能体）；所有供应商都直接调用 `oma docs`。
 
 **触发关键词**：无。请用 `/docs` 启动。关键词钩子不会从一句话打开此工作流。
 
@@ -370,7 +370,7 @@ Cloudflare 的 `security-audit` 技能是可选引擎，只使用一个经过审
 
 **规则**：绝不自动应用同步补丁（每篇文档都需要 `[y]` 确认）。绝不修改 `.agents/`（SSOT）。如果缺少 `oma docs`，打印安装提示后退出，不回退到手工 grep。
 
-**读取文件**：目标 Markdown（`**/*.md` 或请求的 glob），以及同步模式中 `changedFiles` 对应的 `git diff`。
+**读取文件**：目标 Markdown（`**/*.{md,mdx}` 或请求的 glob），以及同步模式中 `changedFiles` 对应的 `git diff`。
 **写入文件：**`docs/generated/doc-refs.json`（验证时始终重新生成）、`docs/generated/url-drift.json`（运行 URL 检查时），以及获准的文档补丁（同步选择 `[y]` 时）。
 
 **何时使用**：检查文档是否仍与代码库一致（损坏的文件路径、CLI 命令、配置键、环境变量），或在代码变更后提出补丁。

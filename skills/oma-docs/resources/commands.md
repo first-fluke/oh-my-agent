@@ -3,7 +3,7 @@
 **verify mode** runs a drift check against the current codebase:
 
 ```bash
-# Default: scan all repo markdown (**/*.md, gitignored files excluded),
+# Default: scan all repo markdown (*.md and *.mdx, gitignored files excluded),
 # render markdown to stdout.
 # URL link checking is delegated to lychee in the background
 # (install: `brew install lychee`). Core check ~8s on a 1k-doc repo.

@@ -253,7 +253,7 @@ By default each run writes to a timestamped, hash-suffixed folder under `.agents
     └── manifest.json
 ```
 
-`manifest.json` records the vendor, model, prompt (or its SHA-256), size, quality, and cost, so the request can be audited and repeated. It does not force identical pixels from a live provider. A run never replaces one: in a folder that already has a `manifest.json`, such as the `public/` of a web app, it writes `manifest-2.json`, `manifest-3.json`, and so on, and prints the path.
+`manifest.json` records the vendor, model, prompt (or its SHA-256), size, quality, and cost, so the request can be audited and repeated. It does not force identical pixels from a live provider. For Pollinations it also records the seed of each image. A run never replaces one: in a folder that already has a `manifest.json`, such as the `public/` of a web app, it writes `manifest-2.json`, `manifest-3.json`, and so on, and prints the path.
 
 ---
 

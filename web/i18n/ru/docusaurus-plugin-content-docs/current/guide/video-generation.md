@@ -146,6 +146,7 @@ oma video provider list         # provider availability + key/fallback status
 | `--seed <n>` | Deterministic seed. |
 | `--dry-run` | Вывести script / render-spec / manifest и пропустить render. |
 | `--script <path>` | Созданный agent `script.json` для injection (заменяет skeleton; управляет narration, on-screen text и visual prompt каждой сцены). |
+| `--force` | Создать все изображения заново. Без этого флага изображение с теми же промптом, размером, вендором и моделью, что и в более раннем запуске в той же выходной папке, копируется, а не создаётся повторно. |
 | `-y, --yes` | Разрешить провайдеров, чья оценка достигает `--max-usd` (то же, что `OMA_VIDEO_YES=1`). |
 | `--timeout <sec>` | Лимит времени в целых секундах на каждый вызов провайдера визуала или музыки (default `600`). Суффиксы единиц не разбираются: `2m` означает 2 секунды. |
 | `--output <f>` | Output CLI: `text` (default) или `json`. |

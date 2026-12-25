@@ -165,6 +165,21 @@ describe("runSlideNew", () => {
     expect(printed.at(-1)).toContain("oma slide validate --workspace ");
   });
 
+  it("writes the starter slide in the language of oma-config", async () => {
+    const home = `${dir}-home`;
+    mkdirSync(join(home, ".agents"), { recursive: true });
+    writeFileSync(join(home, ".agents", "oma-config.yaml"), "language: ja\n");
+    vi.spyOn(process, "cwd").mockReturnValue(home);
+    try {
+      await runSlideNew({ dir });
+    } finally {
+      rmSync(home, { recursive: true, force: true });
+    }
+    expect(readFileSync(join(dir, "slide-01.html"), "utf8")).toContain(
+      '<html lang="ja">',
+    );
+  });
+
   it("--force renews the stage files and keeps slides, order and notes", async () => {
     await runSlideNew({ dir });
     const meta = JSON.stringify({

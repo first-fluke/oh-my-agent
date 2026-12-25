@@ -147,6 +147,7 @@ oma video provider list         # provider availability + key/fallback status
 | `--seed <n>` | Deterministic seed. |
 | `--dry-run` | Xuất script / render-spec / manifest, bỏ qua render. |
 | `--script <path>` | Agent-authored `script.json` để inject (ghi đè skeleton; điều khiển narration, on-screen text và visual prompt theo scene). |
+| `--force` | Tạo lại mọi ảnh. Khi không có cờ này, ảnh có cùng prompt, kích thước, vendor và model với một lần chạy trước trong cùng thư mục đầu ra sẽ được sao chép thay vì tạo lại. |
 | `-y, --yes` | Cho phép provider có chi phí ước tính chạm `--max-usd` (giống `OMA_VIDEO_YES=1`). |
 | `--timeout <sec>` | Giới hạn thời gian tính bằng số giây nguyên cho mỗi lần gọi provider hình ảnh và âm nhạc (mặc định `600`). Hậu tố đơn vị không được parse: `2m` nghĩa là 2 giây. |
 | `--output <f>` | CLI output: `text` (mặc định) hoặc `json`. |

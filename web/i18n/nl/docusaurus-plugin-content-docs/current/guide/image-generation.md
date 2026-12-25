@@ -253,7 +253,7 @@ Standaard schrijft elke run naar een map met timestamp en hash-suffix onder `.ag
     └── manifest.json
 ```
 
-`manifest.json` registreert vendor, model, prompt (of de SHA-256 ervan), formaat, kwaliteit en kosten, zodat het verzoek kan worden geaudit en herhaald. Het dwingt geen identieke pixels af bij een live provider. Een run vervangt er nooit een: in een map die al een `manifest.json` heeft, zoals de `public/` van een webapp, schrijft hij `manifest-2.json`, `manifest-3.json`, enzovoort, en toont hij het pad.
+`manifest.json` registreert vendor, model, prompt (of de SHA-256 ervan), formaat, kwaliteit en kosten, zodat het verzoek kan worden geaudit en herhaald. Het dwingt geen identieke pixels af bij een live provider. Voor Pollinations legt het ook de seed van elke afbeelding vast. Een run vervangt er nooit een: in een map die al een `manifest.json` heeft, zoals de `public/` van een webapp, schrijft hij `manifest-2.json`, `manifest-3.json`, enzovoort, en toont hij het pad.
 
 ---
 

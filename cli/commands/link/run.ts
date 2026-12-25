@@ -137,6 +137,25 @@ function refusal(root: string, explicitRoot: boolean): string | undefined {
   return undefined;
 }
 
+/** Skips that need no word: the vendor has the skill all the same. */
+const HARMLESS_SKIPS = new Set([
+  "already linked",
+  "native .agents/skills discovery",
+]);
+
+/** One line for each reason that `<where> (<reason>)` entries give. */
+function skipLines(skipped: readonly string[]): string[] {
+  const byReason = new Map<string, string[]>();
+  for (const entry of skipped) {
+    const [, where = "", reason = ""] = /^(.+?) \((.*)\)$/.exec(entry) ?? [];
+    if (!where || HARMLESS_SKIPS.has(reason)) continue;
+    byReason.set(reason, [...(byReason.get(reason) ?? []), where]);
+  }
+  return [...byReason].map(
+    ([reason, where]) => `Skipped (${reason}): ${where.join(", ")}`,
+  );
+}
+
 /**
  * Regenerate all vendor-specific files (.claude/, .cursor/, .codex/, etc.)
  * from the SSOT in .agents/ without a full install or update.
@@ -309,6 +328,7 @@ export function link(opts: LinkOptions = {}): LinkResult {
       () => installZcodeWorkflowCommands(root, nativeRoot),
     );
     if (linked?.created.length) done("zcode (.zcode/commands/)");
+    if (!quiet) skipLines(linked?.skipped ?? []).forEach(warn);
   }
 
   // 3. Agents, hooks and rules of the hook vendors. Each vendor's output dirs
@@ -413,9 +433,13 @@ export function link(opts: LinkOptions = {}): LinkResult {
         }, ${workflows.length} workflows`,
       );
     if (!dryRun && clis.length > 0) {
-      createVendorSymlinks(root, clis, skills);
-      if (workflows.length > 0)
-        createVendorWorkflowSymlinks(root, clis, workflows);
+      const skipped = [
+        ...(createVendorSymlinks(root, clis, skills)?.skipped ?? []),
+        ...(workflows.length > 0
+          ? (createVendorWorkflowSymlinks(root, clis, workflows)?.skipped ?? [])
+          : []),
+      ];
+      if (!quiet) skipLines(skipped).forEach(warn);
     }
   }
 

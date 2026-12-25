@@ -253,7 +253,7 @@ De forma predeterminada, cada ejecución escribe en `.agents/results/images/` de
     └── manifest.json
 ```
 
-`manifest.json` registra el proveedor, el modelo, el prompt (o su SHA-256), el tamaño, la calidad y el costo para que la solicitud pueda auditarse y repetirse. No obliga a que una salida de un proveedor activo tenga píxeles idénticos. Una ejecución nunca reemplaza uno: en una carpeta que ya tiene un `manifest.json`, como el `public/` de una aplicación web, escribe `manifest-2.json`, `manifest-3.json`, etc., y muestra la ruta.
+`manifest.json` registra el proveedor, el modelo, el prompt (o su SHA-256), el tamaño, la calidad y el costo para que la solicitud pueda auditarse y repetirse. No obliga a que una salida de un proveedor activo tenga píxeles idénticos. Con Pollinations, registra además la seed de cada imagen. Una ejecución nunca reemplaza uno: en una carpeta que ya tiene un `manifest.json`, como el `public/` de una aplicación web, escribe `manifest-2.json`, `manifest-3.json`, etc., y muestra la ruta.
 
 ---
 

@@ -19,6 +19,10 @@ import {
   runSlideImportPptx,
 } from "./import-pptx.js";
 
+vi.mock("../../utils/config.js", () => ({
+  loadOmaConfig: () => ({ language: "ko" }),
+}));
+
 vi.mock("node:child_process", async (importOriginal) => ({
   ...(await importOriginal<typeof import("node:child_process")>()),
   spawn: vi.fn(),
@@ -118,6 +122,26 @@ describe("extractSlides", () => {
     ]);
   });
 
+  it("leaves out what the file marks as the slide number, and nothing else", () => {
+    const run = (value: string, field?: string) => ({
+      type: "text",
+      text: value,
+      metadata: field ? { field } : {},
+    });
+    const [only] = extractSlides({
+      content: [
+        slide(1, [
+          text("paragraph", "7", { children: [run("7", "page")] }),
+          text("paragraph", "Page 7", {
+            children: [run("Page "), run("7", "page")],
+          }),
+          text("paragraph", "2026", { children: [run("2026")] }),
+        ]),
+      ],
+    });
+    expect(only?.blocks).toEqual(["<p>Page 7</p>", "<p>2026</p>"]);
+  });
+
   it("keeps a list item whole at a line break, and lists of two shapes apart", () => {
     const broken = {
       ...item("다음 줄", "ordered"),
@@ -200,6 +224,7 @@ describe("runSlideImportPptx", () => {
     expect(meta.speakerNotes).toEqual({ "0": "첫 메모\n둘째" });
     const first = readFileSync(join(dir, "deck", "slide-01.html"), "utf8");
     expect(first).toContain("<h1>분기 실적 &lt;요약&gt;</h1>");
+    expect(first).toContain('<html lang="ko">');
     // viewer and bundle scope the styles of a slide by this id.
     expect(first).toContain('<section class="slide" id="slide-01">');
 
@@ -210,9 +235,31 @@ describe("runSlideImportPptx", () => {
     expect(output).toContain("oma slide preview --workspace ");
   });
 
-  it("writes nothing when no slide holds text", async () => {
+  it.each([
+    ["bunx is missing", "ENOENT", "Missing: `bunx`"],
+    ["officeparser fails", undefined, "network access"],
+  ])("ends with 1 when %s", async (_, code, hint) => {
+    vi.mocked(spawn).mockImplementation((() => {
+      const child = Object.assign(new EventEmitter(), {
+        stdout: new PassThrough(),
+        stderr: new PassThrough(),
+      });
+      queueMicrotask(() =>
+        code
+          ? child.emit("error", Object.assign(new Error(code), { code }))
+          : child.emit("close", 1),
+      );
+      return child;
+    }) as unknown as typeof spawn);
+
+    expect(await run()).toBe(1);
+    expect(printed.join("\n")).toContain(hint);
+    expect(existsSync(join(dir, "deck"))).toBe(false);
+  });
+
+  it("fails and writes nothing when no slide holds text", async () => {
     answer({ content: [slide(1, [text("image", "")])] });
-    expect(await run()).toBe(0);
+    expect(await run()).toBe(1);
     expect(printed.join("\n")).toContain("Nothing written");
     expect(existsSync(join(dir, "deck"))).toBe(false);
   });

@@ -43,6 +43,21 @@ describe("lintI18nStyle - what it reads", () => {
     }
   });
 
+  it("reads .mdx pages, without their import lines and comments", () => {
+    const root = mkrepo();
+    try {
+      writeFile(
+        root,
+        "web/i18n/ko/docusaurus-plugin-content-docs/current/a.mdx",
+        "import X from './x — y';\n{/* note — here */}\n본문 — 설명\n",
+      );
+      const issues = lintI18nStyle({ repoRoot: root });
+      expect(issues.map(({ line }) => line)).toEqual([3]);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
   it("names a requested locale that has no translations", () => {
     const root = mkrepo();
     try {

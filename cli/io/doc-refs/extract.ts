@@ -23,6 +23,7 @@ import {
   extractFrontmatterSkip,
   parseIgnoreRanges,
 } from "./extract/ignore-ranges.js";
+import { isMdx, stripMdxSyntax } from "./extract/mdx.js";
 
 // ---------------------------------------------------------------------------
 // Constants
@@ -85,7 +86,9 @@ async function extractFromFile(
     const processor = unified()
       .use(remarkParse)
       .use(remarkFrontmatter, ["yaml", "toml"]);
-    tree = processor.parse(content) as Root;
+    tree = processor.parse(
+      isMdx(relPath) ? stripMdxSyntax(content) : content,
+    ) as Root;
   } catch {
     console.warn(`[oma-docs] Skipping ${relPath}: markdown parse error`);
     return { path: relPath, refs: [] };

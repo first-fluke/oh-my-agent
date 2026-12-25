@@ -362,7 +362,7 @@ La habilidad `security-audit` de Cloudflare es un motor opcional que se usa en u
 
 ### /docs
 
-**Descripción:** Detecta drift y sincroniza documentación mediante `oma-docs`. El modo verify encuentra referencias rotas en todo el Markdown del repositorio (glob predeterminado `**/*.md`); el modo sync propone parches por documento para la documentación afectada por un diff de Git. Se ejecuta inline (sin generar subagentes); todos los proveedores invocan directamente `oma docs`.
+**Descripción:** Detecta drift y sincroniza documentación mediante `oma-docs`. El modo verify encuentra referencias rotas en todo el Markdown del repositorio (glob predeterminado `**/*.{md,mdx}`); el modo sync propone parches por documento para la documentación afectada por un diff de Git. Se ejecuta inline (sin generar subagentes); todos los proveedores invocan directamente `oma docs`.
 
 **Palabras clave de activación:** Ninguna. Inícialo con `/docs`. El hook de palabras clave no abre este flujo desde una frase.
 
@@ -370,7 +370,7 @@ La habilidad `security-audit` de Cloudflare es un motor opcional que se usa en u
 
 **Reglas:** Nunca apliques automáticamente parches sync (se requiere confirmación `[y]` por documento). Nunca modifiques `.agents/` (protección SSOT). Si falta `oma docs`, muestra una indicación de instalación y termina; no recurras a grep manual.
 
-**Archivos leídos:** Markdown objetivo (`**/*.md` o el glob solicitado), `git diff` para los `changedFiles` de sync.
+**Archivos leídos:** Markdown objetivo (`**/*.{md,mdx}` o el glob solicitado), `git diff` para los `changedFiles` de sync.
 **Archivos escritos:** `docs/generated/doc-refs.json` (siempre lo regenera verify), `docs/generated/url-drift.json` (cuando se ejecuta la comprobación de URLs), parches de documentación aprobados (en sync `[y]`).
 
 **Cuándo usar:** Comprobar si la documentación sigue coincidiendo con el código actual (rutas de archivos, comandos CLI, claves de configuración, variables de entorno) o proponer parches después de un cambio de código.

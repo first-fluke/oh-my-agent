@@ -8,6 +8,8 @@
  */
 
 import assert from "node:assert/strict";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { extractDocRefs, GENERATOR } from "./extract.js";
@@ -373,5 +375,42 @@ describe("extractDocRefs - determinism", () => {
     const refs1 = run1.docs[0]?.refs ?? [];
     const refs2 = run2.docs[0]?.refs ?? [];
     expect(refs1).toEqual(refs2);
+  });
+});
+
+describe("extractDocRefs - .mdx pages", () => {
+  it("reads their links, not their imports, components or comments", async () => {
+    const root = mkdtempSync(path.join(tmpdir(), "oma-mdx-"));
+    try {
+      writeFileSync(
+        path.join(root, "page.mdx"),
+        [
+          "import Tabs from '@theme/Tabs';",
+          "export const latest = './not-a-link.md';",
+          "",
+          "<Tabs groupId='os'>",
+          "",
+          "See [the guide](./guide.md).",
+          "",
+          "</Tabs>",
+          "",
+          "{/* [an old link](./gone.md) */}",
+          "",
+          "{/* oma-docs:ignore-start */}",
+          "[ignored](./ignored.md)",
+          "{/* oma-docs:ignore-end */}",
+          "",
+        ].join("\n"),
+      );
+      const index = await extractDocRefs(root);
+      expect(index.docs).toEqual([
+        {
+          path: "page.mdx",
+          refs: [{ kind: "file", target: "./guide.md", line: 6 }],
+        },
+      ]);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 });

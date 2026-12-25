@@ -253,7 +253,7 @@ Domyślnie każde uruchomienie zapisuje wynik w `.agents/results/images/`, w kat
     └── manifest.json
 ```
 
-`manifest.json` rejestruje vendora, model, prompt (albo jego SHA-256), rozmiar, jakość i koszt, dzięki czemu żądanie można prześledzić i powtórzyć. Nie wymusza identycznych pikseli u dostawcy działającego na żywo. Uruchomienie nigdy go nie zastępuje: w folderze, który ma już `manifest.json`, na przykład w `public/` aplikacji webowej, zapisuje `manifest-2.json`, `manifest-3.json` i tak dalej oraz wypisuje ścieżkę.
+`manifest.json` rejestruje vendora, model, prompt (albo jego SHA-256), rozmiar, jakość i koszt, dzięki czemu żądanie można prześledzić i powtórzyć. Nie wymusza identycznych pikseli u dostawcy działającego na żywo. Dla Pollinations zapisuje też seed każdego obrazu. Uruchomienie nigdy go nie zastępuje: w folderze, który ma już `manifest.json`, na przykład w `public/` aplikacji webowej, zapisuje `manifest-2.json`, `manifest-3.json` i tak dalej oraz wypisuje ścieżkę.
 
 ---
 

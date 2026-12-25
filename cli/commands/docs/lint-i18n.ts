@@ -23,6 +23,7 @@
 import { readFileSync } from "node:fs";
 import { join, posix } from "node:path";
 import { eld } from "eld/medium";
+import { isMdx, stripMdxSyntax } from "../../io/doc-refs/extract/mdx.js";
 import { findTranslatedDocs, nothingFound } from "./i18n-files.js";
 
 export type I18nStyleRule = "cjk-em-dash" | "wrong-language";
@@ -257,9 +258,10 @@ export function lintI18nStyle(opts: {
   ) =>
     files
       .filter(({ lang }) => langs.includes(lang))
-      .flatMap(({ lang, file }) =>
-        check(file, lang, readFileSync(join(opts.repoRoot, file), "utf-8")),
-      );
+      .flatMap(({ lang, file }) => {
+        const text = readFileSync(join(opts.repoRoot, file), "utf-8");
+        return check(file, lang, isMdx(file) ? stripMdxSyntax(text) : text);
+      });
   return [
     ...scan(cjkLocales, checkCjkEmDash),
     ...scan(locales, checkWrongLanguage),

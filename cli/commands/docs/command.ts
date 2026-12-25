@@ -170,15 +170,16 @@ export function registerDocsCommands(program: Command): void {
             }
           } else {
             const out = urlReportPath(repoRoot);
+            const mdx = index.docs.some((doc) => doc.path.endsWith(".mdx"));
             if (urlsSync) {
-              runLycheeSync(repoRoot, pathArg, out);
+              runLycheeSync(repoRoot, pathArg, out, mdx);
               if (!opts.json) {
                 console.log(
                   `\nURL link check (lychee) complete; report at ${path.relative(repoRoot, out)}.`,
                 );
               }
             } else {
-              spawnLycheeBackground(repoRoot, pathArg, out);
+              spawnLycheeBackground(repoRoot, pathArg, out, mdx);
               if (!opts.json) {
                 console.log(
                   `\nURL link check (lychee) running in the background; report will be written to ${path.relative(repoRoot, out)}.`,

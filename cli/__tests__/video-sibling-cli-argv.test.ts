@@ -5,6 +5,7 @@ import { registerSlideCommand } from "../commands/slide/index.js";
 import {
   omaImageDoctorArgs,
   omaImageGenerateArgs,
+  omaImagePlanArgs,
   omaSlideExportPngArgs,
 } from "../commands/video/internal/sibling-cli.js";
 import { createCommandSurface } from "../utils/command-surface.js";
@@ -51,6 +52,11 @@ describe("oma video sibling CLI argv", () => {
       "--out",
       "/run/visuals",
     ]);
+    expect(
+      s.normalize(
+        omaImagePlanArgs("a prompt", { width: 1024, height: 576 }, "/run"),
+      ),
+    ).toContain("--dry-run");
     expect(
       s.normalize(omaSlideExportPngArgs("/deck", "/run/visuals/slides")),
     ).toEqual([

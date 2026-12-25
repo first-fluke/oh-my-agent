@@ -1,5 +1,5 @@
 /**
- * Markdown file discovery for oma-docs extract: recursive walker with
+ * Markdown (`.md`, `.mdx`) file discovery for oma-docs extract: recursive walker with
  * gitignore / symlink / docs/generated exclusion, plus glob resolution.
  *
  * Design: docs/plans/designs/008-oma-docs.md § Extractor
@@ -14,6 +14,9 @@ import { isInIgnoredSet } from "../../gitignore.js";
 // ---------------------------------------------------------------------------
 // Markdown file walker
 // ---------------------------------------------------------------------------
+
+const isMarkdownFile = (name: string): boolean =>
+  name.endsWith(".md") || name.endsWith(".mdx");
 
 /**
  * True when `relPath` (repo-root-relative, POSIX) matches any of the user
@@ -70,11 +73,14 @@ function walkMarkdownFiles(
         // Prune whole subtrees matched by `docs.exclude`. Probe with a
         // hypothetical child file so dir-style globs (`benchmarks/**`,
         // `**/i18n/**`) prune the directory without descending into it.
-        if (isExcluded(`${relDir}/__probe__.md`, excludeGlobs)) {
+        if (
+          isExcluded(`${relDir}/__probe__.md`, excludeGlobs) &&
+          isExcluded(`${relDir}/__probe__.mdx`, excludeGlobs)
+        ) {
           continue;
         }
         walk(absPath);
-      } else if (entry.isFile() && entry.name.endsWith(".md")) {
+      } else if (entry.isFile() && isMarkdownFile(entry.name)) {
         const relFile = toPosixPath(path.relative(repoRoot, absPath));
         if (isExcluded(relFile, excludeGlobs)) continue;
         results.push(absPath);
@@ -104,7 +110,7 @@ export function globToMdFiles(
 
   try {
     const stat = fs.statSync(absInput);
-    if (stat.isFile() && absInput.endsWith(".md")) {
+    if (stat.isFile() && isMarkdownFile(absInput)) {
       // An explicit single-file target bypasses `docs.exclude` — the user
       // asked for this exact file.
       return [absInput];
