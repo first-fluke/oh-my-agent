@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.2.7](https://github.com/first-fluke/oh-my-agent/compare/action-v1.2.6...action-v1.2.7) (2026-12-25)
+
+
+### Bug Fixes
+
+* **cli:** fix 24h review CLI, Windows shim, and release tag issues ([#1532](https://github.com/first-fluke/oh-my-agent/issues/1532)) ([47df82b](https://github.com/first-fluke/oh-my-agent/commit/47df82bf799ea20c0261e774225c792b6ebf6458))
+
 ## [1.2.6](https://github.com/first-fluke/oh-my-agent/compare/action-v1.2.5...action-v1.2.6) (2026-12-25)
 
 
