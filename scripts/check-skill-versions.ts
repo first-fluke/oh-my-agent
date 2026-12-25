@@ -5,11 +5,15 @@
  *
  * What counts is the highest version of a product that a skill names: "Next.js
  * 15 and older" beside Next.js 16 is no outdated text.
+ *
+ * It also lists a repository of cli/constants/external-sources.ts, whose skills
+ * OMA loads at one commit, when that is no longer its newest one.
  */
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
+import { EXTERNAL_SKILLS } from "../cli/constants/external-sources.js";
 
 /**
  * Products that the texts call by name, and where their releases are listed.
@@ -45,6 +49,7 @@ const PRODUCTS: Record<string, string> = {
   RN: "npm:react-native",
   RNTL: "npm:@testing-library/react-native",
   Room: "google:androidx.room3:room3-runtime",
+  "skills CLI": "npm:skills",
   SQLAlchemy: "pypi:sqlalchemy",
   SQLx: "crates:sqlx",
   Swift: "github:swiftlang/swift",
@@ -68,6 +73,8 @@ const PRODUCTS: Record<string, string> = {
 /**
  * Releases that somebody has looked at, while the texts of the skill stay as
  * they are. A place is listed again when a newer release than this comes out.
+ * A repository that keeps its pin is entered by its name, with the newest
+ * commit that was read.
  */
 const CHECKED: Record<string, string> = {
   // Expo SDK 58 comes with React Native 0.88 and TypeScript 6.
@@ -321,6 +328,30 @@ export async function newestVersions(
   return newest;
 }
 
+/**
+ * The pinned repositories whose default branch is at another commit than the
+ * pinned one, and than one that somebody has read.
+ */
+export async function findMoved(
+  pinned: Record<string, string> = EXTERNAL_SKILLS,
+  checked = CHECKED,
+): Promise<Outdated[]> {
+  const moved = await Promise.all(
+    Object.entries(pinned).map(async ([repository, commit]) => {
+      const sha = String((await github(`${repository}/commits/HEAD`)).sha);
+      if (sha === commit || sha === checked[repository]) return [];
+      return {
+        place: "cli/constants/external-sources.ts",
+        text: `${repository}@${commit}`,
+        version: commit,
+        source: `github:${repository}`,
+        newest: sha,
+      };
+    }),
+  );
+  return moved.flat();
+}
+
 function issueBody(outdated: Outdated[]): string {
   // Code spans, because "@nestjs/core" in plain text calls a team by its name.
   const rows = outdated.map(
@@ -328,13 +359,13 @@ function issueBody(outdated: Outdated[]): string {
       `| \`${place}\` | \`${text}\` | \`${newest}\` |`,
   );
   return `${ISSUE_MARK}
-These texts name a version that is behind the newest release by a major version, or by a minor version below 1.0.
+These texts name a version that is behind the newest release by a major version, or by a minor version below 1.0. A repository in \`cli/constants/external-sources.ts\` is listed when it has a newer commit than the pinned one.
 
 | Place | Names | Newest |
 | --- | --- | --- |
 ${rows.join("\n")}
 
-Try what the text says with the new version, then change the text. If it stays as it is, add the new version to \`CHECKED\` in \`scripts/check-skill-versions.ts\` and say why.
+Try what the text says with the new version, then change the text. Before a new commit is pinned, read what changed, as \`cli/constants/external-sources.ts\` says. If a text or a pin stays as it is, add the new version or commit to \`CHECKED\` in \`scripts/check-skill-versions.ts\` and say why.
 
 \`.github/workflows/skill-versions.yml\` compares every week. It updates this issue, and closes it when nothing is behind.
 `;
@@ -372,7 +403,7 @@ export async function updateIssue(
 if (import.meta.main) {
   const mentions = readMentions(fileURLToPath(new URL("..", import.meta.url)));
   const newest = await newestVersions(mentions.map(({ source }) => source));
-  const outdated = findOutdated(mentions, newest);
+  const outdated = [...findOutdated(mentions, newest), ...(await findMoved())];
   for (const { place, text, newest } of outdated)
     console.log(`${place.padEnd(76)} ${text.padEnd(40)} ${newest}`);
   if (outdated.length === 0) console.log("Nothing is behind.");

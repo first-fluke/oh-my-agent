@@ -2,7 +2,8 @@ name: Skill versions
 
 # The texts under .agents/ name versions of libraries, tools and actions. Every
 # week this compares them with the newest releases and keeps one open issue
-# about those that are behind.
+# about those that are behind. A skill repository that OMA loads at one commit
+# is listed there too, once it has a newer one.
 on:
   schedule:
     - cron: "17 3 * * 1"
