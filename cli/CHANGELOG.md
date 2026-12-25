@@ -1,5 +1,12 @@
 # Changelog
 
+## [28.7.2](https://github.com/first-fluke/oh-my-agent/compare/cli-v28.7.1...cli-v28.7.2) (2026-12-25)
+
+
+### Bug Fixes
+
+* **action:** make the release page where the action is published ([b992827](https://github.com/first-fluke/oh-my-agent/commit/b992827f3e21b7d77007f58db4b933465a6181f7))
+
 ## [28.7.1](https://github.com/first-fluke/oh-my-agent/compare/cli-v28.7.0...cli-v28.7.1) (2026-12-25)
 
 
