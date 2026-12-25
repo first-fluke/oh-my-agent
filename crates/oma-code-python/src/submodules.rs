@@ -85,7 +85,7 @@ fn has(files: &Files, package: &[&str], name: &str) -> Result<bool, Refusal> {
     let mut is_there = false;
     for folder in files.tree()?.around(package, name) {
         for file in files.folders.files_of(folder) {
-            if is_taken(&*files.tokens(&file)?, name) {
+            if is_taken(&*files.tokens(&file)?, package, name) {
                 return Ok(false);
             }
         }
@@ -95,21 +95,27 @@ fn has(files: &Files, package: &[&str], name: &str) -> Result<bool, Refusal> {
 }
 
 /// Can the `__init__.py` of a package make something else of this name than its module?
-fn is_taken(tokens: &Tokens, name: &str) -> bool {
-    let mut imports = tokens.imports().iter();
-    imports.any(|import| import.star)
+fn is_taken(tokens: &Tokens, package: &[&str], name: &str) -> bool {
+    let itself = [package, &[name]].concat();
+    let is_imported = tokens.imports().iter().any(|import| {
+        let around = if import.dots == 1 { package } else { &[] };
+        let mut names = import.names.iter();
+        // `from . import cart` gives the module itself, and `from . import prices as cart` does not.
+        let gives_other = |(parts, alias): &(Vec<usize>, Option<usize>)| {
+            let given = tokens.text(alias.unwrap_or(parts[0]));
+            let module = import
+                .module
+                .iter()
+                .chain(parts)
+                .map(|part| tokens.text(*part));
+            let module = around.iter().copied().chain(module);
+            given == "__getattr__" || given == name && !module.eq(itself.iter().copied())
+        };
+        import.star || names.any(gives_other)
+    });
+    is_imported
         || (0..tokens.len()).any(|token| {
-            let is_same = tokens.is(token, name);
-            match tokens.import_at(token) {
-                // `from .prices import cart`
-                Some(import) => {
-                    is_same && !import.module.is_empty() && !import.module.contains(&token)
-                }
-                None => {
-                    let role = tokens.role_of(token);
-                    (is_same || tokens.is(token, "__getattr__"))
-                        && matches!(role, Role::Name | Role::Declared)
-                }
-            }
+            let is_same = tokens.is(token, name) || tokens.is(token, "__getattr__");
+            is_same && matches!(tokens.role_of(token), Role::Name | Role::Declared)
         })
 }

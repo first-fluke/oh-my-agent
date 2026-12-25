@@ -712,20 +712,32 @@ def local():
     ]);
 }
 
-/// The package makes something else of the name, or can do so.
+/// The package makes something else of the name, or can do so. In the last ones the name stays that of the module.
 #[test]
 fn a_module_whose_name_is_taken() {
-    for package in [
-        "cart = load()",
-        "from .prices import cart",
-        "from .prices import *",
-        "def __getattr__(name): return load(name)",
+    for (package, mark) in [
+        ("cart = load()", "open"),
+        ("from .prices import cart", "open"),
+        ("from .prices import *", "open"),
+        ("from . import prices as cart", "open"),
+        ("import prices as cart", "open"),
+        ("import cart", "open"),
+        ("import cart.prices", "open"),
+        ("def __getattr__(name): return load(name)", "open"),
+        ("from .prices import __getattr__", "open"),
+        ("from . import cart", "use"),
+        ("from . import cart as cart", "use"),
+        ("from shop import cart", "use"),
+        ("import shop.cart as cart", "use"),
+        ("from .cart import size as other", "use"),
+        ("from .prices import cart as other", "use"),
     ] {
+        let main = format!("import shop\n\nshop.cart.Cart()  # {mark}:Cart\n");
         check(&[
             ("shop/__init__.py", package),
             ("shop/prices.py", "cart = load()\n"),
-            ("shop/cart.py", "class Cart: ...  # is:Cart\n"),
-            ("main.py", "import shop\n\nshop.cart.Cart()  # open:Cart\n"),
+            ("shop/cart.py", "size = 1\nclass Cart: ...  # is:Cart\n"),
+            ("main.py", &main),
         ]);
     }
 }
