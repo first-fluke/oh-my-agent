@@ -216,4 +216,9 @@ export interface DoctorReport {
    * Advisory only: not counted in `totalIssues`.
    */
   pluginDuplicates?: import("./plugin-duplicates.js").PluginDuplicate[];
+  /**
+   * Role files an older oma wrote for a host that `vendors` does not list, so
+   * no update touches them. Advisory only: not counted in `totalIssues`.
+   */
+  unlistedRoleFiles?: import("../../platform/unlisted-role-files.js").UnlistedRoleFiles[];
 }
