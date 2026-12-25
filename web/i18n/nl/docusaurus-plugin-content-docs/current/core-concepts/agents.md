@@ -464,7 +464,7 @@ De gidsen behandelen vier lagen (L3, L4, mesh, L7), vier grenzen (multi-tenant, 
 - Elke defectbevinding moet reproduceerbaar zijn; hypotheses en niet-beschikbare controles worden vastgelegd als verificatiegaten, en er wordt geen PASS afgegeven zolang vereiste controles ongeverifieerd zijn
 - Beveiligingsbevindingen zijn hier code-reviewbevindingen; scannerkandidaten, exploitbewijs en de disposities `confirmed` / `needs_validation` horen bij oma-security
 - Lever remediatiecode, niet alleen een beschrijving
-- Voer voor Vitest-, pytest- en Dart-tests (`package:test`, `flutter_test`) de test-smell-audit (`resources/test-smell-audit.md`) uit via de Serena-REPL wanneer die beschikbaar is. Die meldt general fixture, eager test, lazy test, dependent test, verbose test, overcommented test, complex snapshot met bestand, symbool en bewijs, en voor Dart ook de test smells die geen Dart-lint meldt (ontbrekende, voorwaardelijke en overbodige asserties, exception-afhandeling met try/catch, vaste wachttijden, skips zonder reden, dubbele namen, lege tests, `debugPrint`); bevindingen worden in de tests opgelost, niet onderdrukt
+- Voer voor Vitest-, pytest- en Dart-tests (`package:test`, `flutter_test`) de test-smell-audit (`resources/test-smell-audit.md`) uit wanneer `oma-code` de code-intelligenceprovider is. Die meldt general fixture, eager test, lazy test, dependent test, verbose test, overcommented test, complex snapshot met bestand, symbool en bewijs, en voor Dart ook de test smells die geen Dart-lint meldt (ontbrekende, voorwaardelijke en overbodige asserties, exception-afhandeling met try/catch, vaste wachttijden, skips zonder reden, dubbele namen, lege tests, `debugPrint`); bevindingen worden in de tests opgelost, niet onderdrukt
 
 ---
 
@@ -484,10 +484,10 @@ De gidsen behandelen vier lagen (L3, L4, mesh, L7), vier grenzen (multi-tenant, 
 - Zoek elders naar vergelijkbare patronen
 - Schrijf een bugrapport onder `.agents/results/bugs/` wanneer de gebruiker of de actieve workflow erom vraagt, of bij een CRITICAL/HIGH-bug (sjabloon: `resources/bug-report-template.md`)
 
-**Gebruikte code-intelligentietools (Gortex of Serena):**
-- `s.lsp.find_symbol` of symbolnavigatie in Gortex: lokaliseer de functie
-- `s.lsp.find_referencing_symbols` of impactanalyse in Gortex: vind alle gebruiken
-- `s.fs.search_for_pattern` of zoeken in Gortex: vind vergelijkbare problemen
+**Gebruikte code-intelligentietools (`oma-code` of Gortex):**
+- `code_symbols` of symbolnavigatie in Gortex: lokaliseer de functie
+- `code_references` of impactanalyse in Gortex: vind alle gebruiken
+- `code_search` of zoeken in Gortex: vind vergelijkbare problemen
 
 ---
 

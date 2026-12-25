@@ -81,8 +81,6 @@ Uruchom `oma update`, aby przenieść starszą konfigurację CUE. OMA tworzy kop
 | Klucz | Domyślna wartość | Kiedy stosowana |
 |-----|---------|--------------|
 | `auto_update_cli` | `true` | Oba pliki nie istnieją albo brakuje klucza |
-| `serena.mode` | `bridge` | Oba pliki nie istnieją albo brakuje klucza |
-| `serena.auto_update` | `true` | Oba pliki nie istnieją albo brakuje klucza |
 | `telemetry` | `false` | Oba pliki nie istnieją albo brakuje klucza |
 | `vendor_auto_update` | nieustawione | Oba pliki nie istnieją albo brakuje klucza; ustawienia aktualizacji dostawców pozostają wtedy bez zmian |
 | `language` | `en` | Oba pliki nie istnieją albo brakuje klucza |
@@ -106,6 +104,6 @@ dla pamięci semantycznej nadpisuje globalny wybór AgentMemory.
 - `diagram` jest wycofane i ignorowane: `archify` i `stack-diagram` są teraz rozstrzygane bezpośrednio jako nadrzędne umiejętności agenta, bez osobnego polecenia CLI i bez sekcji konfiguracji. Zobacz [Silnik diagramów](/docs/guide/diagram-engine).
 - `video.hyperframes.check_interval_min` ogranicza częstotliwość kontroli najnowszych wersji dla uruchamianego per run toolchainu HyperFrames (`oma video compose`, `oma update`); umiejętności heygen-com/hyperframes są instalowane przez CLI skills.
 - `market` (`path|python|save_dir`) konfiguruje zainstalowany silnik `last30days` za `oma market`; `managed|channel|check_interval_min` są przestarzałe i ignorowane. Zobacz [Badanie rynku](/docs/guide/market-research).
-- Typowany schemat runtime obejmuje `providers`, `free`, `agents`, `models`, `vendors`, `session`, `docs` oraz rzadkie sekcje umiejętności. Dostarczone szablony zawierają też bloki należące do konsumentów, takie jak `scm`, `memory`, `serena_reaper` i `mcp`; ich konsumenci są właścicielami zagnieżdżonych kluczy. Nie wnioskuj o kluczu na podstawie tej listy — użyj [konfiguracji referencyjnej](/docs/guide/configuration-reference) i przewodnika funkcji dla danego bloku.
+- Typowany schemat runtime obejmuje `providers`, `free`, `agents`, `models`, `vendors`, `session`, `docs` oraz rzadkie sekcje umiejętności. Dostarczone szablony zawierają też bloki należące do konsumentów, takie jak `scm`, `memory` i `mcp`; ich konsumenci są właścicielami zagnieżdżonych kluczy. Nie wnioskuj o kluczu na podstawie tej listy — użyj [konfiguracji referencyjnej](/docs/guide/configuration-reference) i przewodnika funkcji dla danego bloku.
 - Bezpośrednia edycja `oma-config.yaml` jest bezpieczna. `oma install` i `oma update` używają zamiany pól na poziomie wyrażeń regularnych i zachowują edytowane przez użytkownika klucze, którymi nie zarządzają (np. własne nadpisania `agents:` i `session.quota_cap`).
 - `oma update` dodatkowo dopisuje klucze najwyższego poziomu zdefiniowane w dostarczonym szablonie, których brakuje w pliku (z wartościami domyślnymi szablonu), pod znacznikiem `# Added by oma update`. Posiadane już klucze nigdy nie są modyfikowane — ich istniejąca zawartość pozostaje identyczna bajtowo. Klucze celowo usunięte pojawią się ponownie z wartością domyślną szablonu; aby zrezygnować, ustaw wartość jawnie zamiast usuwać klucz.

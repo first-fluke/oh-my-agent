@@ -52,17 +52,17 @@ oma doctor --profile
 | `vendor_auto_update` | boolean | 未設定 | 選択した全ベンダー CLI の自己更新をまとめて切り替えます。`false` は各ベンダーの更新オプトアウトを書き込み、`true` は OMA が書いたオプトアウトを取り除き、キーがなければベンダーの更新設定には触れません。ベンダーごとのキーは[注意点](/docs/guide/oma-config-semantics#notes)を参照してください。 |
 | `model_preset` | 空でない string | 新しいテンプレートでは `auto` | `auto`、組み込みのモデルプリセット、または `providers.<name>` キー。`OMA_MODEL_PRESET` は 1 プロセスだけ上書きします。 |
 | `free` | `base_url`、`api_key_env`、`model` | 未設定 | `providers.free` の古い書き方です（そこでの `model` は `default_model`）。引き続き読み込まれ、`oma update` が移動します。 |
-| `providers` | `docs`、`web`、`code_intelligence`、`code_intelligence_guard`、`semantic_memory`。`brave`、`exa`、`honcho` の認証情報セクション。それ以外の `<name>` は LLM プロバイダーオブジェクト | `context7`、`native`、`serena`、`block`、`agentmemory`。認証情報や LLM プロバイダーはなし | ドキュメント、検索、コードインテリジェンス、意味メモリのプロバイダーを選び、認証情報の参照を保持し、エージェントを通せる LLM エンドポイントを宣言します。[プロバイダー](#providers)を参照してください。 |
+| `providers` | `docs`、`web`、`code_intelligence`、`code_intelligence_guard`、`semantic_memory`。`brave`、`exa`、`honcho` の認証情報セクション。それ以外の `<name>` は LLM プロバイダーオブジェクト | `context7`、`native`、`oma-code`、`block`、`agentmemory`。認証情報や LLM プロバイダーはなし | ドキュメント、検索、コードインテリジェンス、意味メモリのプロバイダーを選び、認証情報の参照を保持し、エージェントを通せる LLM エンドポイントを宣言します。[プロバイダー](#providers)を参照してください。 |
 | `brave`、`exa`、`honcho` | `providers` の下と同じ | 未設定 | `providers.brave`、`providers.exa`、`providers.honcho` の古いトップレベル表記。引き続き読み込まれ、`oma update` が移動します。 |
 | `agents` | エージェント ID → `model`、任意の `effort`、`thinking`、`memory`。`default` → `cli`、`effort`、`thinking`、`memory` | プリセットの解決結果。`default.cli` は `claude` にフォールバック（プロバイダー経路では `codex`） | 選択したプリセットに適用するエージェントごとの上書き。effort は `none`、`low`、`medium`、`high`、`xhigh`、memory は `user`、`project`、`local` です。`agents.default` は、自分で何も設定していないすべてのロールにこれらのフィールドを埋めます。その `cli`（`claude`、`codex`、`cursor`、`antigravity`、`qwen`、`grok`、`kimi`、`kiro`、`opencode`、`pi` のいずれか）は `oma agent spawn` だけが読み取り、ほかに何も選ばないときに使うベンダーです。対象は、`auto` でランタイムを検出できない場合、またはプロバイダー経路で `--vendor`、`OMA_RUNTIME_VENDOR`、検出したランタイムの後です。`<provider>/<model-id>` 形式のモデルは、そのロールをその LLM プロバイダーへ通します。 |
 | `models` | モデルスラッグ → CLI マッピング | 未設定 | 対応するベンダー CLI 用のインラインモデル定義。`cli_model` と `supports.native_dispatch_from` を読み取るのは `oma agent spawn` だけです。 |
 | `custom_presets`, `agents.orchestrator` | 任意 | 無視 | 削除されました。どちらのキーも読み取られません。残っているファイルは従来どおりパースされ、`oma doctor` がそのキーを示します。`auto` か組み込みの `model_preset` を使い、差分は `agents.<id>` に書きます。 |
+| `serena`, `serena_reaper` | 任意 | 無視 | 削除されました。どちらのキーも読み取られません。残っているファイルは従来どおりパースされ、`oma doctor` がそのキーを示します。 |
 | `vendors` | 選択したベンダー ID の `string[]` | 省略時: `oma link` はリンク可能なすべてのベンダー、`oma update` はプロジェクトディレクトリが存在するベンダーを使う | `oma install` と `oma update` が投影するベンダー統合を選択します。ディスパッチの機能マップは管理対象のオーケストレーション設定にあります。[ベンダー選択とディスパッチメタデータ](#vendor-selection-and-dispatch-metadata)を参照してください。 |
 | `default_cli` | ベンダー ID | 未設定 | `agents.default.cli` の古い書き方です。引き続き読み込まれ、`oma update` が移動します。 |
 | `session.quota_cap` | `tokens`、`spawn_count`、`per_vendor: map<string, integer>` | 省略した各次元は上限なし | 次の `oma agent spawn` の前に確認する、記録されたトークン使用量と起動数の上限。ネイティブサブエージェントと Orca ワーカーは数えません。[セッションのクォータ上限](#session-quota-caps)を参照してください。 |
-| `diagnostic_feedback` | `enabled`、`host_diagnostics`、`timeout_ms` | 対応するターミナルホストでは自動、`false`、`1400` | ネイティブなファイル編集の前後で Serena の診断を比較します。[診断フィードバック](#diagnostic-feedback)を参照してください。 |
+| `diagnostic_feedback` | `enabled`、`host_diagnostics`、`timeout_ms` | 対応するターミナルホストでは自動、`false`、`1400` | ネイティブなファイル編集の前後で `oma-code` の診断を比較します。[診断フィードバック](#diagnostic-feedback)を参照してください。 |
 | `docs` | `auto_verify`、`check_urls`、`exclude`、`i18n` | `false`、`true`、`[]`、`web/` の Docusaurus フォルダー | `oma docs verify` の動作とスキャン除外。`i18n` は、`oma docs i18n` と `oma docs lint` が読む原文と翻訳の場所を指定します。例: `{ locales: [ko], paths: { docs/en: "docs/{lang}", README.md: "README.{lang}.md" } }`。 |
-| `serena` | `mode: bridge\|stdio`, `auto_update`, `language_server_idle_minutes`, `idle_minutes` | `bridge`, `true`, `5`, `15` | Serena MCP のトランスポートと更新動作。2 つの制限は、使われていない言語サーバーと共有 Serena を停止します。`0` で無効になります。 |
 | `mcp.devtools_browsers` | `aside`、`chrome`、`ego`、`firefox`、または `[]` | 未設定 = 既存の設定をそのままにする | 調整時に使うブラウザー DevTools MCP の選択。空のリストを明示すると、選択したブラウザーのエントリを削除します。 |
 | `video` | スキルが所有する部分的なマップ | スキルのデフォルト。[動画生成](/docs/guide/video-generation)を参照 | 動画のルーティング、プロバイダー順、出力、コスト、上限、HyperFrames の更新設定。 |
 | `image` | スキルが所有する部分的なマップ | スキルのデフォルト。[画像生成](/docs/guide/image-generation)を参照 | 画像ベンダー、サイズ、品質、出力、比較、コストの設定。 |
@@ -77,13 +77,12 @@ oma doctor --profile
 
 | ブロック | 利用側が読むキー | デフォルト | 効果 |
 | --- | --- | --- | --- |
-| `memory.gc` | `keep_sessions`、`max_age_days` | 100 セッションを保持。50 日より古い Serena 成果物を削除。`0` で経過時間による削除を無効化 | `oma memory gc` のデフォルト。コマンドのフラグが上書きします。 |
-| `serena_reaper` | `enabled`、`policy: lru\|idle`、`keep_warm`、`idle_minutes`、`grace_seconds` | `false`、`lru`、`2`、`10`、`90` | スケジュールされた Serena LSP クリーンアップ経路を制御します。対話式の `oma serena reap` は明示的なままです。スケジュールされた quiet 実行はオプトインです。 |
+| `memory.gc` | `keep_sessions`、`max_age_days` | 100 セッションを保持。50 日より古い実行成果物を削除。`0` で経過時間による削除を無効化 | `oma memory gc` のデフォルト。コマンドのフラグが上書きします。 |
 | `refactor_guard` | `enabled`、`max_lines` | `false`、`500` | stop-hook の行数ガードを選び、ファイルごとのコード予算を設定します。 |
 | `role_guard` | `enabled` | `true` | Claude Code と Codex で、レビューや調査だけを行うロール（`qa-reviewer`、`design-reviewer`、`judge`、`research-explorer`）によるプロジェクトの編集と、すべてのロールによる `.agents/` の編集を止めます。エージェントが `.agents/` の中身を開発するプロジェクトでは無効にします。 |
 | `scm` | `conventional_commits`、`branching_strategy`、`require_pr_for_default_branch`、`co_author.*`、`forbidden_patterns`、`allowed_exceptions` | 同梱テンプレートでは Conventional Commits と PR 保護を有効にし、テンプレートの co-author とファイル名リストを使う | SCM スキル、コミットフック、秘密パターンガードを制御します。有効にする前に、テンプレートの本人情報を自分のものへ置き換えてください。 |
 
-これらのブロックは設定の passthrough で受け付けられ、対応する機能またはワークフローが解釈します。`serena_reaper` パーサーは上記の snake_case キーだけを読み、camelCase は無視します。そのため、これらは `oma-config.yaml` またはローカルの YAML オーバーレイで設定してください。ネストしたキーを追加する前に対応する機能ガイドを読んでください。このページでは、列挙した利用側の外にキーを作りません。
+これらのブロックは設定の passthrough で受け付けられ、対応する機能またはワークフローが解釈します。ネストしたキーを追加する前に対応する機能ガイドを読んでください。このページでは、列挙した利用側の外にキーを作りません。
 
 ## 正確なネストオブジェクト
 
@@ -95,7 +94,7 @@ oma doctor --profile
 | --- | --- | --- |
 | `docs` | `context7` | `context7` |
 | `web` | 検索プロバイダー ID（英小文字、数字、`_`、`-`）。`native` や `brave` など | `native` |
-| `code_intelligence` | `serena`、`gortex` | `serena` |
+| `code_intelligence` | `oma-code`、`gortex` | `oma-code` |
 | `code_intelligence_guard` | `block`、`off` | `block` |
 | `semantic_memory` | `agentmemory`、`honcho`、`none` | `agentmemory` |
 
@@ -112,7 +111,7 @@ oma doctor --profile
 
 ```yaml
 providers:
-  code_intelligence: serena
+  code_intelligence: oma-code
   exaone:
     base_url: https://api.exaone.ai/v1
     api_key_env: EXAONE_API_KEY
@@ -125,7 +124,7 @@ agents:
 
 `free` はローカルの FreeLLMAPI ゲートウェイ向けの組み込みプロバイダーです。すべてのフィールドにデフォルトがあり、`FREELLM_BASE_URL` と `FREELLM_MODEL` がファイルを上書きします。レガシーなトップレベルの `free:` ブロックも引き続き読み込まれます（その `model` はここでの `default_model`）。[カスタム LLM プロバイダー](/docs/guide/per-agent-models#custom-llm-providers)を参照してください。
 
-`code_intelligence_guard` は PreToolUse の検索ガードを制御します。確認済みのプロバイダー除外対象、またはプロジェクト外のパスだけを対象にしたネイティブ検索は、迂回策を使わずに許可されます。ガードは、git が無視するパスと、Serena の `ignored_paths` にあるワイルドカードを含まないエントリを除外対象として扱います。ディレクトリ名から依存関係を推測することはありません。
+`code_intelligence_guard` は PreToolUse の検索ガードを制御します。確認済みのプロバイダー除外対象、またはプロジェクト外のパスだけを対象にしたネイティブ検索は、迂回策を使わずに許可されます。ガードは、git が無視するパスを除外対象として扱います。ディレクトリ名から依存関係を推測することはありません。
 
 ### Honcho の意味メモリ {#honcho-semantic-memory}
 
@@ -199,7 +198,7 @@ session:
 
 ### 診断フィードバック {#diagnostic-feedback}
 
-対応するターミナルホストでは、OMA はネイティブなファイル編集の前後でエラーと警告を比較し、新しく報告された診断を次のツールフィードバックへ注入します。Serena が有効なコードインテリジェンスプロバイダーであるとき（プロバイダー未指定時のデフォルト）、すでに動いていてプロジェクトが一致する Serena HTTP デーモンを使います。デーモンを起動したり、ビルドを実行したりはしません。Serena 自身のシンボリック編集は、すでに診断を返すため対象外です。
+対応するターミナルホストでは、OMA はネイティブなファイル編集のあとに、新しく生じたエラーと警告を `oma-code` に問い合わせ、次のツールフィードバックに追加します。`oma-code` が有効なコードインテリジェンスプロバイダーであるとき（プロバイダー未指定時のデフォルト）に、TypeScript、JavaScript、Python、Dart で動作します。ビルドを実行することはありません。
 
 ```yaml
 diagnostic_feedback:
@@ -270,7 +269,7 @@ agents:
 
 ```yaml
 providers:
-  code_intelligence: serena
+  code_intelligence: oma-code
   code_intelligence_guard: block   # off → advisory primer only, no tool denial
   semantic_memory: none
 ```

@@ -6,7 +6,7 @@ description: oh-my-agent のインストール結果を読むための案内で�
 
 # プロジェクト構造
 
-oh-my-agent をインストールすると、プロジェクトには2つの中心的なディレクトリツリーが追加されます。`.agents/` は単一の信頼できるソースで、`.agents/state/memories/` の調整用ストアも含みます。もう1つは `.claude/`、`.cursor/`、`.codex/` などのランタイム統合層です。コードインテリジェンスプロバイダーに Serena を選ぶと、Serena のオンボーディングメモリ用に任意の `.serena/` が存在する場合もあります。
+oh-my-agent をインストールすると、プロジェクトには2つの中心的なディレクトリツリーが追加されます。`.agents/` は単一の信頼できるソースで、`.agents/state/memories/` の調整用ストアも含みます。もう1つは `.claude/`、`.cursor/`、`.codex/` などのランタイム統合層です。
 
 ---
 
@@ -222,11 +222,7 @@ your-project/
 │       ├── frontend-engineer.md
 │       └── ...
 │
-└── .serena/                           ← Optional: Serena project configuration and cache
-    └── memories/                       ← Serena's own onboarding knowledge (code_style.md,
-        │                                 project_purpose.md, ...); legacy coordination
-        │                                 fallback for older projects
-        └── ...
+└── .serena/                           ← Older projects only: the former coordination store, still read
 ```
 
 ---
@@ -302,7 +298,7 @@ Agent tool（Claude Code）または CLI からサブエージェントをスポ
 ### mcp.json
 
 MCP サーバー設定です。次を含みます。
-- サーバー定義（Serena など）
+- サーバー定義（`oma-code` など）
 - メモリ設定：`memoryConfig.provider`、`memoryConfig.basePath`、`memoryConfig.tools`（読み取り／書き込み／編集のツール名）
 
 ---
@@ -359,7 +355,7 @@ Claude Code のフックと権限を登録します。各イベントフック�
 
 **`scm-guard.ts`** は Bash／シェルツールの `PreToolUse` で動く純粋なハンドラーです。秘密らしいファイルの `git add` を拒否します。`.agents/skills/oma-scm/config/commit-config.yaml` の `forbidden_patterns` から `allowed_exceptions` を除いた規則を適用し、設定がない場合は埋め込みのデフォルトを使います。claude、codex、cursor、grok、kimi、kiro、qwen のチェーンでは `test-filter` より前に動き、opencode ブリッジ（`tool.execute.before` から例外を投げてブロック）と pi ブリッジ（`tool_call` が `{ block: true, reason }` を返す）でも動きます。`OMA_SCM_ALLOW_SECRETS=1` を前置したコマンドは、ユーザーが明示的に承認した後にガードを迂回できます。広いステージング（`git add -A` / `git add .`）は、フックがユーザーの同意を観測できないため意図的にブロックしません。
 
-**`code-intelligence-guard.ts`** は `PreToolUse` で動く純粋なハンドラー（`run()`）で、「Code Search」ルールを機械的に強制します。`providers.code_intelligence` が `serena`（または `gortex`）に解決され、かつ `providers.code_intelligence_guard` が `off` でない間は、ネイティブの検索ツール（Claude Code では `Grep`、`Glob`）と、先頭のバイナリが再帰的なコード検索（`rg`、`ag`、`ack`、`fd`、`grep -r`、`find -name`/`-path`、`git grep`）であるシェルコマンドを拒否します。拒否の理由には、代わりに使うプロバイダーのツール（Serena の場合は `serena_repl`）が示されます。再帰的でない `grep`（パイプのフィルター、単一ファイル）、パイプを絞り込む `rg`、指定したファイルだけの検索、名前の条件がない `find`、読み取りには干渉しません。claude、codex、cursor、grok、kimi、kiro、qwen では `scm-guard` の直後に登録されます。インストーラーはチェーンのマッチャーの和集合を取るため、Claude の `PreToolUse` エントリは `Bash|Grep|Glob|Edit|Write|NotebookEdit|MultiEdit` になります。
+**`code-intelligence-guard.ts`** は `PreToolUse` で動く純粋なハンドラー（`run()`）で、「Code Search」ルールを機械的に強制します。`providers.code_intelligence` が `oma-code`（または `gortex`）に解決され、かつ `providers.code_intelligence_guard` が `off` でない間は、ネイティブの検索ツール（Claude Code では `Grep`、`Glob`）と、先頭のバイナリが再帰的なコード検索（`rg`、`ag`、`ack`、`fd`、`grep -r`、`find -name`/`-path`、`git grep`）であるシェルコマンドを拒否します。拒否の理由には、代わりに使うプロバイダーのツール（`oma-code` の場合は `code_search`、`code_files`、`code_symbols`）が示されます。再帰的でない `grep`（パイプのフィルター、単一ファイル）、パイプを絞り込む `rg`、指定したファイルだけの検索、名前の条件がない `find`、読み取りには干渉しません。claude、codex、cursor、grok、kimi、kiro、qwen では `scm-guard` の直後に登録されます。インストーラーはチェーンのマッチャーの和集合を取るため、Claude の `PreToolUse` エントリは `Bash|Grep|Glob|Edit|Write|NotebookEdit|MultiEdit` になります。
 
 **`role-guard.ts`** は `PreToolUse` で動く純粋なハンドラー（`run()`）で、イベントにロール名を含めるホスト（Claude Code と Codex）で、サブエージェントに自分のロールの範囲を守らせます。`qa-reviewer`、`design-reviewer`、`judge`、`research-explorer` によるプロジェクトの編集と、インストールが定義するロールによる `.agents/` の編集を拒否します。`.agents/results/`、`.agents/state/`、`.agents/mcp.json` が指定するメモのフォルダー、プロジェクト外のファイルには書き込めます。`.agents/` がインストールされたものではなくソースである場所（`_version.json` に `mode` がない）では、`.agents/` も編集できます。編集ツールと `apply_patch` のパスだけを読むため、シェルコマンドが書き込むファイルは検出できません。`role_guard.enabled: false` で無効になります。
 
@@ -428,8 +424,6 @@ Claude Code の Agent tool 用に整形されたサブエージェント定義�
 
 メモリファイルのパスとツール名は、`.agents/mcp.json` の `memoryConfig` で設定できます。
 
-Serena 自身のオンボーディングメモリ（`code_style.md`、`project_purpose.md` など）は `.serena/memories/` に残り、これらの調整用成果物とは別です。
-
 ---
 
 ## oh-my-agent ソースリポジトリの構造
@@ -453,7 +447,7 @@ oh-my-agent/
 │   └── i18n/             ← Translated documentation pages
 ├── action/               ← GitHub Action for automated skill updates
 ├── benchmarks/           ← Benchmark harness and results
-├── integrations/         ← dsh, orca, and serena integrations
+├── integrations/         ← dsh, grok-bot, and orca integrations
 ├── docs/                 ← Translated READMEs and specifications
 ├── plugin.json / skills/ / mcp.json / com.firstfluke.oma/
 │                         ← Agent Plugins package generated from .agents/ by `oma emit` (do not edit)

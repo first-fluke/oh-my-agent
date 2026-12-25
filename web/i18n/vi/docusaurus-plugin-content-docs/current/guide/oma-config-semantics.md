@@ -81,8 +81,6 @@ Chạy `oma update` để chuyển cấu hình CUE cũ. OMA sao lưu file gốc 
 | Key | Mặc định | Khi áp dụng |
 |-----|---------|--------------|
 | `auto_update_cli` | `true` | Cả hai file vắng hoặc thiếu key |
-| `serena.mode` | `bridge` | Cả hai file vắng hoặc thiếu key |
-| `serena.auto_update` | `true` | Cả hai file vắng hoặc thiếu key |
 | `telemetry` | `false` | Cả hai file vắng hoặc thiếu key |
 | `vendor_auto_update` | chưa đặt | Cả hai file vắng hoặc thiếu key; khi đó cài đặt cập nhật của vendor được giữ nguyên |
 | `language` | `en` | Cả hai file vắng hoặc thiếu key |
@@ -106,6 +104,6 @@ cho semantic memory override lựa chọn AgentMemory global.
 - `diagram` đã ngừng dùng và bị bỏ qua: `archify` và `stack-diagram` giờ được resolve trực tiếp như các upstream agent skill, không có lệnh CLI riêng và không có phần cấu hình. Xem [Diagram Engine](/docs/guide/diagram-engine).
 - `video.hyperframes.check_interval_min` giới hạn tần suất check latest-version cho HyperFrames toolchain và heygen-com/hyperframes theo từng run (`oma video compose`, `oma update`).
 - `market`, gồm `managed|channel|check_interval_min|path|python|save_dir`, cấu hình engine `last30days` luôn mới phía sau `oma market`; xem [Market Research](/docs/guide/market-research).
-- Typed runtime schema bao phủ `providers`, `free`, `agents`, `models`, `vendors`, `session`, `docs` và các sparse skill section. Template đã ship cũng có block thuộc consumer như `scm`, `memory`, `serena_reaper` và `mcp`; consumer của block đó sở hữu nested key. Không suy ra key chỉ từ danh sách này; dùng [Configuration reference](/docs/guide/configuration-reference) và feature guide tương ứng.
+- Typed runtime schema bao phủ `providers`, `free`, `agents`, `models`, `vendors`, `session`, `docs` và các sparse skill section. Template đã ship cũng có block thuộc consumer như `scm`, `memory` và `mcp`; consumer của block đó sở hữu nested key. Không suy ra key chỉ từ danh sách này; dùng [Configuration reference](/docs/guide/configuration-reference) và feature guide tương ứng.
 - Sửa trực tiếp `oma-config.yaml` là an toàn. `oma install` và `oma update` dùng thay thế field ở mức regex, giữ các key user đã sửa mà chúng không quản lý, như override `agents:` tùy biến và `session.quota_cap`.
 - `oma update` còn thêm top-level key mà template đã ship có nhưng file của bạn thiếu, dùng template default và marker `# Added by oma update`. Key đã có không bao giờ bị sửa, nội dung hiện tại vẫn byte-identical. Key bạn cố ý xóa sẽ xuất hiện lại với default; hãy đặt giá trị rõ ràng thay vì xóa để opt out.

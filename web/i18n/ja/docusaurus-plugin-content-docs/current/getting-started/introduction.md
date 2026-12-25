@@ -82,7 +82,7 @@ OMA はスキルにドメインを割り当て、タスクをエージェント�
 | エージェント | 役割 | 主な機能 |
 |-------|------|-----------------|
 | **oma-qa** | 品質保証 | OWASP Top 10 のセキュリティ監査、パフォーマンス分析、WCAG 2.2 AA のアクセシビリティ、コード品質レビューを行います。CRITICAL/HIGH/MEDIUM/LOW の重要度に `file:line` と修正コードを添付します。ISO/IEC 25010 の品質特性と ISO/IEC 29119 のテスト整合性に対応します。スキャナーによるスキャンやペネトレーションテストは `oma-security` が担当します。リソースは `execution-protocol.md`、`iso-quality.md`、`checklist.md`、`error-playbook.md` です。 |
-| **oma-debug** | バグの診断と修正 | 再現を先に行います。根本原因分析、最小限の修正、必須の回帰テスト、類似パターンの検索を含みます。シンボル追跡にはコードインテリジェンス MCP ツール（Gortex または Serena）を使います。リソースは `execution-protocol.md`、`bug-report-template.md`、`error-playbook.md` です。 |
+| **oma-debug** | バグの診断と修正 | 再現を先に行います。根本原因分析、最小限の修正、必須の回帰テスト、類似パターンの検索を含みます。シンボル追跡にはコードインテリジェンス MCP ツール（`oma-code` または Gortex）を使います。リソースは `execution-protocol.md`、`bug-report-template.md`、`error-playbook.md` です。 |
 | **oma-refactor** | 挙動を保ったリファクタリング | 特性テストの安全網で段階的な再構成を確認します。ホットスポット（複雑度 × 変更頻度）の特定、コードスメル/SATD の選択、失敗時の Mikado 法による復元、状態を持つ変更の expand-contract、挙動の変更を混ぜない小さなリファクタリングのステップを扱います。IDE のリネームや jscodeshift/ast-grep を使うエンジン優先の変換と、インストール済みの `lizard` / `radon` による指標を使います。成功基準は読みやすさであり、指標は代理値です。 |
 
 ### ローカライゼーション、調整、Git
@@ -193,7 +193,7 @@ oh-my-agent は、ネイティブのスキル／プロンプト読み込みま�
 | **Codex CLI** | スキルを自動読み込み | モデルを介した並列リクエスト |
 | **Cursor** | `.cursor/` 統合経由のスキル | `Task` (`/agent-name`) + `oma agent spawn` |
 | **OpenCode** | スキル + インプロセスプラグインブリッジ + 生成されたサブエージェント（`.opencode/agents/`） | `oma agent spawn --vendor opencode` |
-| **Kimi Code CLI** | `~/.kimi-code/` のフックとスキル（HOME への書き込みは同意が必要。SSOT の `.agents/skills/` もネイティブに読む）とプロジェクト単位の Serena MCP | `oma agent spawn --vendor kimi` |
+| **Kimi Code CLI** | `~/.kimi-code/` のフックとスキル（HOME への書き込みは同意が必要。SSOT の `.agents/skills/` もネイティブに読む）とプロジェクト単位の `oma-code` MCP | `oma agent spawn --vendor kimi` |
 
 エージェントのスポーン方法は、ベンダー検出と有効な設定に応じて変わります。同じベンダーのランタイムではネイティブサブエージェントを使うことがあり、異なるベンダーでは `oma agent spawn` にフォールバックします。ディスパッチ規則は[並列実行](../core-concepts/parallel-execution.md)を参照してください。
 

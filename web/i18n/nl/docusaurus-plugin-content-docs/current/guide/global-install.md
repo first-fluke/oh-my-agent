@@ -128,7 +128,7 @@ oma uninstall --global --dry-run
 oma uninstall --global
 ```
 
-De deïnstallatieopdracht scheidt bestanden die door oma worden beheerd van bestanden die van de gebruiker zijn. Ze verwijdert alleen de skills die in `managed-skills.json` onder `.agents/state/` als door OMA beheerd zijn geregistreerd; de marker `<!-- oma:generated -->` herkent gegenereerde Copilot-promptbestanden. Gebruikersinhoud (`oma-config.yaml`, `mcp.json` en skills die niet als beheerd zijn geregistreerd) wordt nooit verwijderd. Voer eerst `--dry-run` uit om de exacte lijst te zien.
+De deïnstallatieopdracht scheidt bestanden die door oma worden beheerd van bestanden die van de gebruiker zijn. Ze verwijdert alleen de skills die in `managed-skills.json` onder `.agents/state/` als door OMA beheerd zijn geregistreerd; de marker `<!-- oma:generated -->` herkent gegenereerde Copilot-promptbestanden. Ook haalt ze de hooks, gegenereerde agents en MCP-vermeldingen van OMA uit alle vendormappen en verwijdert ze de AgentMemory-service, `oma-code` en de timers die oudere versies voor Serena hebben ingesteld. Gebruikersinhoud (`oma-config.yaml`, `mcp.json` en skills die niet als beheerd zijn geregistreerd) wordt nooit verwijderd. Voer eerst `--dry-run` uit om de exacte lijst te zien.
 
 Om een projectinstallatie te verwijderen, laat je `--global` weg:
 
@@ -157,7 +157,7 @@ Globale gegevens staan standaard onder `~/.oma`. Wanneer `OMA_HOME` is ingesteld
 | Globale definities, configuratie, installatiemetadata | `~/.oma/.agents/` |
 | Schedulemanifest, vastgelegde omgeving, runlogs | `~/.oma/schedule/` |
 | Globale back-ups | `~/.oma/backup/` |
-| Serena-register, locks, logs | `~/.oma/state/serena/` |
+| `oma-code` en de compilers die het start | `~/.oma/tools/oma-code/` |
 | Index van vault-sleutelnamen | `~/.oma/state/vault-index.json` |
 | Profielen, L1-sessies, projectruntime | `~/.oma/u/<profile>/` (`<OMA_STATE_HOME>/u/<profile>/` wanneer `OMA_STATE_HOME` is ingesteld) |
 

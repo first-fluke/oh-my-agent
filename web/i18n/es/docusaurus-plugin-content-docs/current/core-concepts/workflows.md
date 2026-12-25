@@ -232,7 +232,7 @@ flowchart TD
 
 **Palabras clave de activación:** Ninguna. Inícialo con `/architecture`. El hook de palabras clave no abre este flujo desde una frase.
 
-**Pasos:** Enmarcar la decisión (arquitectura nueva / revisión / análisis de compromisos / priorización de inversiones / redacción de ADR) -> Seleccionar metodología mediante enrutamiento diagnóstico -> Analizar la arquitectura actual con Serena REPL (`s.lsp.get_symbols_overview`, `s.lsp.find_symbol`, `s.lsp.find_referencing_symbols`) -> Sintetizar los aportes de las partes interesadas (solo cuando el alcance transversal lo justifique) -> Producir la recomendación con suposiciones, compromisos, riesgos y pasos de validación explícitos -> Pasar a `/plan` cuando se requiera implementación.
+**Pasos:** Enmarcar la decisión (arquitectura nueva / revisión / análisis de compromisos / priorización de inversiones / redacción de ADR) -> Seleccionar metodología mediante enrutamiento diagnóstico -> Analizar la arquitectura actual con `oma-code` (`code_symbols`, `code_definition`, `code_references`) -> Sintetizar los aportes de las partes interesadas (solo cuando el alcance transversal lo justifique) -> Producir la recomendación con suposiciones, compromisos, riesgos y pasos de validación explícitos -> Pasar a `/plan` cuando se requiera implementación.
 
 **Reglas:** No escribas código de implementación ni planes de tareas en este flujo. Pasa a `/plan` después de decidir la arquitectura. Usa herramientas MCP durante todo el flujo; no las sustituyas por lecturas de archivos sin procesar o grep.
 
@@ -309,7 +309,7 @@ La habilidad `security-audit` de Cloudflare es un motor opcional que se usa en u
 
 **Palabras clave de activación:** Ninguna. Inícialo con `/debug`. El hook de palabras clave no abre este flujo desde una frase.
 
-**Pasos:** Recopilar información del error -> Reproducir (Serena REPL `s.fs.search_for_pattern`, `s.lsp.find_symbol`) -> Diagnosticar la causa raíz (Serena REPL `s.lsp.find_referencing_symbols` para seguir el camino de ejecución) -> Proponer una corrección mínima (pregunta solo cuando falta una decisión) -> Escribir una prueba de regresión que falle y aplicar la corrección -> Buscar patrones similares (puede generar un subagente debug-investigator si el alcance supera 10 archivos) -> Guardar el reporte del bug en `.agents/results/bugs/`.
+**Pasos:** Recopilar información del error -> Reproducir (`code_search`, `code_symbols`) -> Diagnosticar la causa raíz (`code_references` para seguir el camino de ejecución) -> Proponer una corrección mínima (pregunta solo cuando falta una decisión) -> Escribir una prueba de regresión que falle y aplicar la corrección -> Buscar patrones similares (puede generar un subagente debug-investigator si el alcance supera 10 archivos) -> Guardar el reporte del bug en `.agents/results/bugs/`.
 
 **Criterios para generar un subagente:** El error cruza varios dominios, el alcance supera 10 archivos o se necesita seguir dependencias profundas.
 

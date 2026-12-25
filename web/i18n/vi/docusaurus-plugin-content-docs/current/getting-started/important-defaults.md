@@ -1,6 +1,6 @@
 ---
 title: Các mặc định quan trọng
-description: Các mặc định của oh-my-agent ảnh hưởng đến routing, chọn model, provider, cập nhật, telemetry, browser MCP, Serena transport và khôi phục workflow.
+description: Các mặc định của oh-my-agent ảnh hưởng đến routing, chọn model, provider, cập nhật, telemetry, browser MCP, code intelligence và khôi phục workflow.
 ---
 
 # Các mặc định quan trọng
@@ -16,7 +16,7 @@ Các mặc định được chọn để dự án đầu tiên có thể sử d�
 | Ngôn ngữ phản hồi | Ngôn ngữ đã lưu, nếu không thì ngôn ngữ hệ thống; fallback `en` | Install phát hiện ngôn ngữ mà không hỏi. Locale vùng ánh xạ sang ngôn ngữ cơ sở được hỗ trợ, chẳng hạn `ko_KR.UTF-8` → `ko`; locale không được hỗ trợ dùng `en`. Ngôn ngữ trong prompt của người dùng được ưu tiên hơn thiết lập này. | `language` trong `.agents/oma-config.yaml` |
 | Model routing ([model preset](./glossary.md#model-preset)) | `auto` | Dùng cấu hình agent native của runtime hiện tại. Runtime không xác định fallback sang `agents.default.cli` khi key đó đã được đặt. | `model_preset`, `agents.default.cli` hoặc `agents.<id>` |
 | Nội dung skill ([skill preset](./glossary.md#skill-preset)) | Chọn tương tác; `all` cho thiết lập không giám sát trừ khi có `--preset` | Một preset chọn skill. File dùng chung, mọi định nghĩa workflow và agent, hook và thiết lập provider vẫn thuộc bản cài runtime; các skill hiện có khác được giữ lại. | `oma install --preset <name>`; xem [giới hạn preset](./installation.md#presets) |
-| Code intelligence ([capability provider](./glossary.md#capability-provider)) | `serena` | Cài đặt mới cố gắng cài Serena và kết nối cấu hình MCP của nó. | `providers.code_intelligence: gortex` hoặc `serena` |
+| Code intelligence ([capability provider](./glossary.md#capability-provider)) | `oma-code` | Cài đặt và cập nhật tải `oma-code` cùng các compiler mà nó khởi chạy, rồi thêm nó vào cấu hình MCP của từng host. Symbol, nơi sử dụng và lỗi hỗ trợ TypeScript, JavaScript, Python và Dart; các ngôn ngữ khác có tìm kiếm văn bản và danh sách tệp. | `providers.code_intelligence: gortex` |
 | Code-search guard | `block` | Khi đã cấu hình provider code intelligence, hook PreToolUse từ chối `Grep`/`Glob` native và việc tìm kiếm shell đệ quy (`rg`, `grep -r`, `find -name`), đồng thời hướng agent sang các tool của provider. Các lệnh tìm kiếm chỉ nằm trong mục loại trừ đã được xác nhận hoặc ở path ngoài project thì được cho phép. Hook không quảng bá cách bypass đối với source của project. | `providers.code_intelligence_guard: off` |
 | Role guard | bật | Trong Claude Code và Codex, hook PreToolUse từ chối việc các role chỉ review hoặc nghiên cứu sửa dự án, và việc bất kỳ role nào sửa `.agents/`. Các file kết quả của chúng được phép. Chỉnh sửa qua lệnh shell không bị phát hiện. | `role_guard.enabled: false` |
 | Semantic memory | `agentmemory` | Install và update tái sử dụng endpoint AgentMemory đang hoạt động tốt, hoặc cài đặt và khởi động service local được quản lý. Nếu cài đặt, khởi động hoặc health check của AgentMemory thất bại, `oma install` và `oma update` sẽ cảnh báo và vẫn hoàn tất; hãy chạy `oma memory status` và `oma memory setup --start` để sửa. Endpoint tùy chỉnh được chỉ định rõ sẽ được kiểm tra mà không bị thay thế. | `providers.semantic_memory: honcho` hoặc `none`; `OMA_NO_AGENTMEMORY=1` bỏ qua thiết lập AgentMemory. |
@@ -26,11 +26,7 @@ Các mặc định được chọn để dự án đầu tiên có thể sử d�
 | CLI auto-update | bật | CLI kiểm tra cập nhật trừ khi tắt. Khi asset của dự án mới hơn CLI, hook báo cho agent và chỉ cập nhật CLI ở chế độ nền. | `auto_update_cli: false` |
 | Định dạng ngày | `ISO` | Ngày dùng định dạng kiểu ISO khi project không đặt format. | `date_format: US` hoặc `EU` |
 | Múi giờ | múi giờ hệ thống | Thời gian lập lịch và báo cáo theo host khi bỏ qua `timezone`. | `timezone: Australia/Sydney` (hoặc tên IANA khác) |
-| Serena transport | `bridge` | Các session dùng chung một Serena server theo project. Bridge là đường đi duy nhất: nó tự khởi động lại daemon chết giữa session, và không có fallback tự động sang stdio. | `serena.mode: stdio` |
-| Serena auto-update | bật | `oma update` nâng cấp Serena cục bộ khi có thể. | `serena.auto_update: false` |
-| Tin cậy project Serena | tin cậy mọi project | Trên cấu hình Serena 2.x mới, nơi `trusted_project_path_patterns` bị thiếu hoặc rỗng, OMA đặt `["**"]` để `ls_specific_settings` của project được áp dụng. Tin cậy một project cũng cho phép `activation_command` của nó; các pattern do người dùng định nghĩa không bao giờ bị ghi đè. | `serena.trust_all_projects: false` |
 | Browser DevTools MCP | chưa đặt | Giữ các browser entry hiện có; thiết lập tương tác mới đề xuất `aside`. | `mcp.devtools_browsers: [aside]`, `[chrome]`, `[firefox]`, `[ego]` hoặc `[]` |
-| Serena Reaper | scheduled path tắt | `serena_reaper.enabled: false` giữ việc reap định kỳ không hoạt động. `oma serena reap` tương tác vẫn chạy. | `serena_reaper.enabled: true` cùng `oma serena reaper enable` |
 
 Tên và mặc định của provider đến từ runtime loader và installer prompt. File config do installer tạo có comment cho các section khả dụng; dùng các comment đó làm hướng dẫn schema theo phiên bản.
 
@@ -56,13 +52,9 @@ Preset `free` cung cấp mặc định cho cả ba thiết lập provider: `base
 
 Khóa `mcp.devtools_browsers` bị bỏ qua có nghĩa là “giữ nguyên browser entry hiện tại”. List rỗng ghi rõ sẽ xóa browser entry khi reconciliation. Browser MCP process chạy theo từng agent session, vì vậy chỉ bật khi task điều khiển trình duyệt.
 
-Chế độ Serena `bridge` mặc định giảm các language-server process trùng lặp khi nhiều agent làm việc trong một project. Không có fallback tự động sang stdio: bridge là đường đi duy nhất và tự phục hồi — khi daemon dùng chung chết giữa session, bridge khởi động daemon thay thế và khởi tạo lại session, và khi Serena không khả dụng thì guard tìm kiếm mã nguồn không còn chặn tìm kiếm native. `stdio` vẫn là lựa chọn tường minh khi cần process isolation nghiêm ngặt. Serena tự sửa các language-server child ở tool call tiếp theo; memory reaper là thành phần riêng và không cần bật cho việc dùng bình thường.
-
-Serena 2.x để `trusted_project_path_patterns` rỗng trong cấu hình mới, nghĩa là `ls_specific_settings` ở cấp project (bao gồm các thiết lập Dart SDK và lazy analysis của OMA) bị bỏ qua. OMA mặc định tin cậy mọi project bằng cách chỉ ghi `trusted_project_path_patterns: ["**"]` khi khóa bị thiếu hoặc rỗng; các pattern hiện có của người dùng được giữ nguyên. Vì project được tin cậy cũng có thể chạy `activation_command`, hãy đặt `serena.trust_all_projects: false` trong `oma-config.yaml` nếu bạn không muốn OMA quản lý việc tin cậy.
+`oma-code` không để lại gì chạy nền: mỗi câu hỏi khởi chạy compiler cần thiết và kết thúc nó cùng câu trả lời. Nó thay thế Serena. Lần `oma update` đầu tiên từ một phiên bản có Serena sẽ thay các mục MCP do OMA ghi, kết thúc các Serena server dùng chung của OMA khi không còn session nào dùng chúng, và gỡ các timer của chúng. Các thư mục `.serena/`, công cụ `serena-agent` và Serena do bạn tự cấu hình vẫn được giữ nguyên. Để tiếp tục dùng Serena, hãy thêm nó vào agent của bạn dưới một tên khác `serena`.
 
 Thiết lập telemetry mặc định là opt-out. Đặt `telemetry: true` sẽ xóa các vendor opt-out entry của OMA ở lần link/update tiếp theo, có thể bật lại các vendor feature phụ thuộc telemetry. Thiết lập này điều khiển thay đổi tích hợp vendor; nó không thay đổi các session-cost file OMA ghi cho việc hạch toán riêng.
-
-Báo cáo sử dụng của Serena là thiết lập riêng và mặc định tắt: OMA đặt `SERENA_USAGE_REPORTING=false` cho Serena mà nó khởi động và trong các mục MCP `stdio` mà nó ghi. Để giữ báo cáo, hãy đặt biến này thành `true` trong môi trường của bạn, hoặc trong khối `env` của mục MCP Serena, khối này được ưu tiên tại đó.
 
 ## Đường dẫn khôi phục
 
@@ -70,9 +62,8 @@ Báo cáo sử dụng của Serena là thiết lập riêng và mặc định t�
 |---|---|---|
 | Vendor file đã cũ | `oma doctor` và `oma link --dry-run` | Chạy `oma link <vendor>` sau khi sửa `.agents/`; giữ SSOT làm nguồn. |
 | Model không được chấp nhận | `oma doctor --profile` | Chuyển sang `auto`, dùng built-in preset hoặc định nghĩa model slug dưới `models:`. |
-| Serena tool timeout | `oma doctor` và provider section | Thử `serena.mode: stdio`; nếu vấn đề là memory pressure, xem trước bằng `oma serena reap --dry-run`. |
+| Thiếu các tool của `oma-code` hoặc chúng không phản hồi | `oma doctor`, phần Capability providers | Chạy `oma code install`, rồi bắt đầu một session mới. |
 | [Workflow liên tục](./glossary.md#persistent-workflow) không dừng | `.agents/state/*-state.json` | Nói `workflow done`; chỉ kiểm tra state file khi workflow không tự dọn dẹp. |
-| Scheduled reaper không làm gì | Phần Serena Reaper của `oma doctor` | Đặt `serena_reaper.enabled: true`, rồi chạy `oma serena reaper enable`. |
 | Local config làm startup lỗi | Đường dẫn lỗi của `oma doctor` | Sửa hoặc xóa local overlay. |
 
 Tiếp tục với [Cài đặt](./installation.md), [Model theo agent](../guide/per-agent-models.md) hoặc [Ngữ nghĩa oma-config](../guide/oma-config-semantics.md). Với các vấn đề không có ở đây, xem [Troubleshooting](../guide/troubleshooting.md).

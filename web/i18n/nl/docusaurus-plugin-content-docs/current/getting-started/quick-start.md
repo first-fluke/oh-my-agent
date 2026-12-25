@@ -19,7 +19,7 @@ Ga verder met de taak in Stap 3. De CLI-bewerkingen van de skill, andere skills,
 
 ### Installeer de runtime wanneer nodig
 
-De runtime-bootstrap kan `bun`, `uv`, Serena en het globale `oma`-commando voorbereiden. Selecteer de AI-CLI of IDE die je al gebruikt; provider- en browserintegraties hangen af van de taken die je wilt uitvoeren.
+De runtime-bootstrap kan `bun`, `uv`, `oma-code` en het globale `oma`-commando voorbereiden. Selecteer de AI-CLI of IDE die je al gebruikt; provider- en browserintegraties hangen af van de taken die je wilt uitvoeren.
 
 Voer vanuit de projectmap de bootstrap-installer uit:
 
@@ -91,7 +91,7 @@ Kies voor een taak die API- en UI-grenzen overschrijdt expliciet `/work`. Ga voo
 
 Tijdelijk laden van een skill configureert deze runtimestandaarden niet. Gebruik voor projecthooks, providerconfiguratie of teamworkflows het runtimepad in [Een setup kiezen](./choose-setup.md).
 
-OMA start met `model_preset: auto`, Serena voor code-intelligence, Agent Memory voor semantisch geheugen, native web search en uitgeschakelde telemetrie. Serena gebruikt de gedeelde `bridge`-transportlaag en wordt automatisch bijgewerkt tenzij je dat anders configureert. Browser DevTools MCP is opt-in; een nieuwe interactieve setup biedt eerst Aside aan. Zie [Belangrijke standaardinstellingen](./important-defaults.md) voor de gevolgen en de sleutels waarmee je dit overschrijft.
+OMA start met `model_preset: auto`, `oma-code` voor code-intelligence, Agent Memory voor semantisch geheugen, native web search en uitgeschakelde telemetrie. Browser DevTools MCP is opt-in; een nieuwe interactieve setup biedt eerst Aside aan. Zie [Belangrijke standaardinstellingen](./important-defaults.md) voor de gevolgen en de sleutels waarmee je dit overschrijft.
 
 Als een beheerde taak vastloopt, begin je met `oma agent status <session-id> [agent-id]`. Bekijk daarna de receipt onder `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` en het geïnjecteerde gestructureerde claimpad. Deze records tonen de run, taak, workspace, exitcode en verificatiestatus. Mensleesbare `result-*.md`- en `progress-*.md`-bestanden onder `.agents/state/memories/` geven extra context als ze aanwezig zijn. Voer alleen het kleinste mislukte commando opnieuw uit nadat je hebt gecontroleerd dat de run niet meer actief is. Een [persistente workflow](./glossary.md#persistent-workflow) blijft actief tot die klaar is of je `workflow done` zegt; zie [Workflows](../core-concepts/workflows.md#persistent-mode-mechanics) voor herstel van het statusbestand.
 

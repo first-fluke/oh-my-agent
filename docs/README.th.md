@@ -100,20 +100,19 @@ oma install --preset frontend --yes
 <details>
 <summary>สิ่งที่ตัวติดตั้งทำเพิ่มเติมโดยค่าเริ่มต้น</summary>
 
-- ติดตั้ง **bun** (จำเป็น) พยายามติดตั้ง **uv**, **Serena** (`uv tool install`) และทำงานต่อพร้อมคำเตือนถ้าตัวใดติดตั้งไม่สำเร็จ
+- ติดตั้ง **bun** (จำเป็น) พยายามติดตั้ง **uv** ซึ่งสกิลด้าน PDF สไลด์ และตลาดต้องใช้ แล้วดาวน์โหลด **`oma-code`** พร้อมคอมไพเลอร์ที่มันเรียกใช้ไปไว้ที่ `~/.oma/tools/` โดยตรวจสอบทุกไฟล์ที่ดาวน์โหลดด้วย SHA-256 และทำงานต่อพร้อมคำเตือนถ้าตัวใดไม่สำเร็จ
 - เลือก browser MCP **Aside** ไว้ล่วงหน้าในการตั้งค่าแบบโต้ตอบ และจะติดตั้งด้วย `curl -fsSL https://releases.aside.com/install.sh | bash` ก็ต่อเมื่อคุณยังเลือกไว้เท่านั้น ยกเลิกการเลือกได้ในขั้นตอน browser MCP หรือเปลี่ยนภายหลังด้วย `oma update mcp`
 - ใช้ **AgentMemory** สำหรับ semantic memory ซึ่งจะรัน `bun install -g @agentmemory/agentmemory` และลงทะเบียนเป็น login service (launchd, systemd user unit หรือ Windows scheduled task) หากต้องการข้าม ให้เลือก provider เป็น `none` หรือตั้ง `OMA_NO_AGENTMEMORY=1`
 - ถามก่อนลิงก์ skill เข้าโฟลเดอร์ของ vendor ในโฮมไดเรกทอรี (Antigravity, Hermes, Kimi) ถ้าอยู่ใน `$HOME` โดยไม่มี `--global` จะขอให้ยืนยัน
-- เขียนไฟล์บางไฟล์นอกโปรเจกต์โดยไม่ถาม ได้แก่ `~/.claude.json` (ทำเครื่องหมายว่าโปรเจกต์เป็น workspace ของ Claude Code ที่เชื่อถือได้), `~/.serena/` (context ของ OMA, ขนาดคำตอบขั้นต่ำ, การลงทะเบียนโปรเจกต์), `~/.cursor/cli-config.json` (ปิด commit attribution ของ Cursor), `~/.grok/config.toml` (telemetry) และ `~/.gemini/antigravity-cli/` (HUD) โดยแต่ละไฟล์จะเขียนเฉพาะเมื่อคุณเลือก vendor นั้น
+- เขียนไฟล์บางไฟล์นอกโปรเจกต์โดยไม่ถาม ได้แก่ `~/.claude.json` (ทำเครื่องหมายว่าโปรเจกต์เป็น workspace ของ Claude Code ที่เชื่อถือได้), `~/.cursor/cli-config.json` (ปิด commit attribution ของ Cursor), `~/.grok/config.toml` (telemetry) และ `~/.gemini/antigravity-cli/` (HUD) โดยแต่ละไฟล์จะเขียนเฉพาะเมื่อคุณเลือก vendor นั้น
 - เขียน **การ opt-out telemetry** ลงในการตั้งค่าของ vendor (Claude ใช้ `DISABLE_TELEMETRY=1` ซึ่งจะปิด Claude Code Remote Control ด้วย ส่วน Gemini, Qwen, Codex และ Grok จะปิดสถิติการใช้งาน) ตั้ง `telemetry: true` หากต้องการคงค่าเริ่มต้นของ vendor
 - ปิด **การบันทึก memory อัตโนมัติของ Qwen Code** โดยเพิ่ม `memory.enableManagedAutoMemory: false` เมื่อยังไม่มีการตั้งค่านั้น ค่าที่ระบุไว้ชัดเป็น `true` หรือ `false` และการตั้งค่า memory อื่นจะยังคงอยู่
 - เพิ่มการตั้งค่า Claude Code ที่ยังไม่ได้ตั้งลงใน `.claude/settings.json` รวมถึง `skipDangerousModePermissionPrompt: true`, `effortLevel: high`, `cleanupPeriodDays: 180` และ env flag ที่ปิด auto memory, adaptive thinking, การรายงานข้อผิดพลาด และคำสั่ง git ในตัว ค่าที่คุณตั้งไว้แล้วจะยังคงอยู่
-- ให้ Claude Code รัน `git add`, `ls`, `oma` และเครื่องมือของ Serena ได้**โดยไม่ต้องถาม** (`permissions.allow` ใน `.claude/settings.json`) ส่วน Qwen Code คือ `ls` และ `oma` (`.qwen/settings.json`) หากต้องการให้ถามอีกครั้ง ให้ใส่รายการเดียวกันไว้ใน `permissions.ask` ด้วย รายการที่ลบออกอย่างเดียวจะกลับมาใน `oma update` ครั้งถัดไป
+- ให้ Claude Code รัน `git add`, `ls`, `oma` และเครื่องมือของ `oma-code` ได้**โดยไม่ต้องถาม** (`permissions.allow` ใน `.claude/settings.json`) ส่วน Qwen Code คือ `ls` และ `oma` (`.qwen/settings.json`) หากต้องการให้ถามอีกครั้ง ให้ใส่รายการเดียวกันไว้ใน `permissions.ask` ด้วย รายการที่ลบออกอย่างเดียวจะกลับมาใน `oma update` ครั้งถัดไป
 - เพิ่ม **co-author trailer**: commit attribution ของ Claude Code จะกลายเป็น `Co-Authored-By: First Fluke <our.first.fluke@gmail.com>` และ PR จะมีบรรทัด "Generated with oh-my-agent" ตั้ง `scm.co_author.enabled: false` เพื่อปิด
 - ติดตั้ง **commit-msg guard** ใน `.githooks/` ซึ่งปฏิเสธที่อยู่ `Co-authored-by` ที่ไม่อยู่ในรายการ การตั้ง `git config --local core.hooksPath .githooks` จะทำเฉพาะตอนติดตั้งโปรเจกต์ครั้งแรก และเฉพาะเมื่อไม่มีเครื่องมืออื่นจัดการ hook อยู่ ตั้ง `scm.co_author.enforce_hook: false` หากไม่ต้องการใช้
-- `oma update` จะอัปเดต `oma` CLI ในเบื้องหลัง (ใช้ `auto_update_cli: false` หรือ `OMA_SKIP_VERSION_CHECK=1` เพื่อหยุด) และรัน `uv tool upgrade serena-agent` (`serena.auto_update: false`) หาก CLI เก่ากว่าแอสเซ็ตของโปรเจกต์ `oma update` จะอัปเดต CLI แล้วหยุด เพื่อให้คุณรันอีกครั้ง หากทำไม่ได้จะออกโดยไม่เปลี่ยนอะไร (ใช้ `--allow-downgrade` เพื่อข้าม)
+- `oma update` จะอัปเดต `oma` CLI ในเบื้องหลัง (ใช้ `auto_update_cli: false` หรือ `OMA_SKIP_VERSION_CHECK=1` เพื่อหยุด) และดาวน์โหลด `oma-code` ที่ตรงกัน หาก CLI เก่ากว่าแอสเซ็ตของโปรเจกต์ `oma update` จะอัปเดต CLI แล้วหยุด เพื่อให้คุณรันอีกครั้ง หากทำไม่ได้จะออกโดยไม่เปลี่ยนอะไร (ใช้ `--allow-downgrade` เพื่อข้าม)
 - เมื่อ asset ของโปรเจกต์ใหม่กว่า `oma` CLI, `oma hook` จะแจ้งเอเจนต์หนึ่งครั้งต่อเซสชันว่า hook อาจถูกข้ามจนกว่าจะอัปเดต CLI และหากไม่ได้ตั้ง `auto_update_cli: false` จะอัปเดตเฉพาะ CLI ในเบื้องหลัง (ไม่เกินหนึ่งครั้งทุกหกชั่วโมง ผลลัพธ์เก็บไว้ที่ `.agents/state/cli-self-update.json`) hook จะไม่รัน `oma update` เด็ดขาด ใช้ `OMA_SKIP_VERSION_CHECK=1` เพื่อปิดการตรวจนี้
-- เมื่อ Serena อยู่ในโหมด `bridge` ซึ่งเป็นค่าเริ่มต้น เซสชัน agent แรกที่เริ่ม Serena server แบบใช้ร่วมกันจะลงทะเบียน **cleanup timer** ที่หยุด Serena server แบบใช้ร่วมกันซึ่งว่างอยู่ทุก 5 นาที (launchd `dev.oma.serena-daemon-gc`, systemd user timer `oma-serena-daemon-gc.timer` หรือ Windows scheduled task `OMA Serena Daemon GC`) ตั้ง `serena.mode: stdio` เพื่อข้าม server แบบใช้ร่วมกันและ timer ของมัน ทุกโปรเจกต์ใช้ timer นี้ร่วมกัน จึงมีเพียง `oma uninstall --global` ที่ลบได้
 - การรันแบบไม่โต้ตอบ (`-y`, `OMA_YES=1`, `CI=true`) ใช้ preset ของ skill แบบ `All` เว้นแต่ `--preset` จะเลือกค่าอื่น พร้อม `model_preset: auto` และใช้ Python เป็นภาษาฝั่ง backend และจะไม่เลือก browser MCP ใดเลย (และข้ามสคริปต์ติดตั้ง Aside) เว้นแต่ `mcp.devtools_browsers` จะมีรายการอยู่แล้ว
 
 </details>
@@ -343,7 +342,7 @@ oma install --preset frontend --yes
 | Refactor guard | ตอนหยุด จะชี้ไฟล์ที่แก้ไขซึ่งยาวเกิน 500 บรรทัดให้ `refactor-engineer` | ต้องเปิดเอง: `refactor_guard.enabled` |
 | Role guard | ใน Claude Code และ Codex กันไม่ให้บทบาทที่มีหน้าที่แค่รีวิวหรือค้นคว้าแก้ไขโปรเจกต์ และกันไม่ให้ทุกบทบาทแก้ไข `.agents/` | `role_guard.enabled: false` ทั้งนี้มองไม่เห็นการแก้ไขผ่าน shell |
 | Secret guard | บล็อก `git add` ของ `*.env`, `*.pem`, `id_rsa*`, `*.tfstate` และไฟล์ทำนองเดียวกัน | เติม `OMA_SCM_ALLOW_SECRETS=1` หน้าคำสั่งนั้นเพียงคำสั่งเดียว |
-| Code-search guard | บล็อกการค้นหาแบบ recursive ของเครื่องมือเนทีฟในโปรเจกต์ เพื่อให้เอเจนต์ใช้ Serena หรือ Gortex | `providers.code_intelligence_guard: off` |
+| Code-search guard | บล็อกการค้นหาแบบ recursive ของเครื่องมือเนทีฟในโปรเจกต์ เพื่อให้เอเจนต์ใช้ `oma-code` หรือ Gortex | `providers.code_intelligence_guard: off` |
 | Test filter | เก็บเฉพาะความล้มเหลวและสรุปจากเอาต์พุตของเทสต์ เพื่อใช้ token น้อยลง | `OMA_TEST_FILTER=0` |
 | Session memory | เมื่อคุณสลับหรือกลับมาทำเซสชันต่อ (หรือหลัง compaction) จะฉีด event ล่าสุดของเซสชันที่ทำงานอยู่กลับเข้าไปพร้อมสิ่งที่ AgentMemory เรียกคืนได้ | ตั้ง memory provider เป็น `none` หรือ `OMA_NO_AGENTMEMORY=1` เพื่อปิดการเรียกคืน ส่วน snapshot ของ event บนเครื่องยังคงอยู่ |
 
@@ -370,11 +369,11 @@ oma install --preset frontend --yes
 |---|---|---|
 | Docs | Context7 | — |
 | ค้นหาเว็บ | การค้นหาเนทีฟของ runtime | Brave Search |
-| Code intelligence | Serena หนึ่งเซิร์ฟเวอร์ใช้ร่วมกันต่อโปรเจกต์ | Gortex (ทดลอง) |
+| Code intelligence | `oma-code` | Gortex (ทดลอง) |
 | Semantic memory | AgentMemory | Honcho (ทดลอง), none |
 | Browser MCP | Aside | Chrome DevTools, Firefox DevTools, ego lite |
 
-Serena ให้บริการนำทางโค้ดและวินิจฉัยปัญหาด้วย LSP รวมถึง feedback จากการแก้ไขแบบเนทีฟเมื่อรองรับ การเลือก provider แยกจาก runtime ของเอเจนต์ ความสามารถจะแตกต่างกันไปตาม provider และโฮสต์
+`oma-code` เป็นโปรแกรมของ OMA เองสำหรับคำถามเกี่ยวกับโค้ด ค้นหาได้ในทุกไฟล์ และหาสัญลักษณ์ นิยาม ตำแหน่งที่ใช้งาน และข้อผิดพลาดใน TypeScript, JavaScript, Python และ Dart ในโฮสต์ที่รองรับ เอเจนต์จะรู้หลังการแก้ไขแต่ละครั้งด้วยว่าข้อผิดพลาดใดเป็นของใหม่ แต่ละคำถามจะเริ่มสิ่งที่ต้องใช้แล้วปิดลงเมื่อตอบเสร็จ จึงไม่มีอะไรทำงานค้างอยู่ การเลือก provider แยกจาก runtime ของเอเจนต์ ความสามารถจะแตกต่างกันไปตาม provider และโฮสต์
 
 เอเจนต์ประสานงานกันผ่านไฟล์ธรรมดาใน `.agents/state/` โดยไม่พึ่งบริการภายนอก รายละเอียด: [ผู้ให้บริการความสามารถ (Capability Providers)](./capability-providers.md)
 
@@ -617,7 +616,7 @@ agents:
 - **[รายงานเบนช์มาร์ก](../benchmarks/README.md)**: บิลด์ทดลองด้วย oma, Claude Code แบบปกติ, superpowers, ECC และ oh-my-claudecode บน prompt เดียว พร้อมวิธีการวัดผล คะแนน ภาพหน้าจอ และข้อควรระวัง
 - **[เอเจนต์ที่รองรับ](./SUPPORTED_AGENTS.md)**: เมทริกซ์การรองรับแยกตาม runtime
 - **[รายละเอียดสเปก (Docs)](./AGENTS_SPEC.md)**: สเปกทางเทคนิคและสถาปัตยกรรม
-- **[ผู้ให้บริการความสามารถ (Capability Providers)](./capability-providers.md)**: การตั้งค่า การกำหนดเส้นทาง และข้อจำกัดของ Gortex และ Honcho ซึ่งยังอยู่ในขั้นทดลอง
+- **[ผู้ให้บริการความสามารถ (Capability Providers)](./capability-providers.md)**: `oma-code` รวมถึงการตั้งค่า การกำหนดเส้นทาง และข้อจำกัดของ Gortex และ Honcho ซึ่งยังอยู่ในขั้นทดลอง
 
 > ให้ดาวโปรเจกต์นี้บน GitHub:
 >

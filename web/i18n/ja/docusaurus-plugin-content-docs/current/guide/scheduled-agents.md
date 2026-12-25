@@ -196,7 +196,7 @@ oma schedule list [--json]
 | `missing-in-os` | マニフェストにはあるが OS スケジューラーにない。`schedule sync` で修復 |
 | `orphan-in-os` | エージェントのスケジュール（`dev.oma.sch_*`）が OS スケジューラーにあるがマニフェストにない。`schedule sync --prune` で削除 |
 
-`dev.oma.agentmemory`、`dev.oma.serena-daemon-gc`、`dev.oma.serena-reaper` などの内部サービスには、それぞれ専用のサービスマネージャーがあります。`schedule list` はこれらを孤立ジョブの検出対象から除外し、`schedule sync --prune` もこれらを残します。
+`dev.oma.agentmemory` などの内部サービスには、それぞれ専用のサービスマネージャーがあります。`schedule list` はこれらを孤立ジョブの検出対象から除外し、`schedule sync --prune` もこれらを残します。
 
 **出力（テキスト）:**
 

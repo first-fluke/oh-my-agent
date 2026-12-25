@@ -19,7 +19,7 @@ Continue with the task in Step 3. The skill's CLI operations, other skills, proj
 
 ### Install the runtime when needed
 
-The runtime bootstrap can prepare `bun`, `uv`, Serena and the global `oma` command. Select the AI CLI or IDE you already use; provider and browser integrations depend on the tasks you plan to run.
+The runtime bootstrap can prepare `bun`, `uv`, `oma-code` and the global `oma` command. Select the AI CLI or IDE you already use; provider and browser integrations depend on the tasks you plan to run.
 
 From the project directory, run the bootstrap installer:
 
@@ -99,7 +99,7 @@ Temporary skill loading does not configure these runtime defaults. For project
 hooks, provider setup, or team workflows, use the runtime path in
 [Choose a setup](./choose-setup.md).
 
-OMA starts with `model_preset: auto`, Serena for code intelligence, Agent Memory for semantic memory, native web search, and telemetry disabled. Serena uses the shared `bridge` transport and automatically updates unless configured otherwise. Browser DevTools MCP is opt-in; a fresh interactive setup offers Aside first. See [Important Defaults](./important-defaults.md) for the consequences and the override keys.
+OMA starts with `model_preset: auto`, `oma-code` for code intelligence, Agent Memory for semantic memory, native web search, and telemetry disabled. Browser DevTools MCP is opt-in; a fresh interactive setup offers Aside first. See [Important Defaults](./important-defaults.md) for the consequences and the override keys.
 
 If a managed task stalls, start with `oma agent status <session-id> [agent-id]`, then inspect its receipt under `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` and the injected structured claim path. Those records show the run, task, workspace, exit code, and verification status. Human-readable `result-*.md` and `progress-*.md` files under `.agents/state/memories/` add context when present. Rerun only the smallest failed command after confirming the run is no longer active. A [persistent workflow](./glossary.md#persistent-workflow) remains active until it completes or you say `workflow done`; see [Workflows](../core-concepts/workflows.md#persistent-mode-mechanics) for state-file recovery.
 

@@ -19,7 +19,7 @@ Continue com a tarefa na Etapa 3. As operações de CLI da skill, outras skills,
 
 ### Instale o runtime quando necessário
 
-O bootstrap do runtime pode preparar `bun`, `uv`, Serena e o comando global `oma`. Selecione a CLI ou IDE com IA que você já usa; as integrações de providers e de navegador dependem das tarefas que você pretende executar.
+O bootstrap do runtime pode preparar `bun`, `uv`, `oma-code` e o comando global `oma`. Selecione a CLI ou IDE com IA que você já usa; as integrações de providers e de navegador dependem das tarefas que você pretende executar.
 
 No diretório do projeto, execute o instalador de bootstrap:
 
@@ -91,7 +91,7 @@ Para uma tarefa que atravesse limites de API e UI, selecione `/work` explicitame
 
 O carregamento temporário de skills não configura esses padrões do runtime. Para hooks de projeto, configuração de providers ou workflows em equipe, use o caminho de runtime em [Escolha uma configuração](./choose-setup.md).
 
-O OMA começa com `model_preset: auto`, Serena para inteligência de código, Agent Memory para memória semântica, busca web nativa e telemetria desabilitada. Serena usa o transporte compartilhado `bridge` e se atualiza automaticamente, salvo configuração diferente. O MCP do Browser DevTools é opt-in; uma configuração interativa nova oferece Aside primeiro. Consulte [Padrões importantes](./important-defaults.md) para as consequências e as chaves de substituição.
+O OMA começa com `model_preset: auto`, `oma-code` para inteligência de código, Agent Memory para memória semântica, busca web nativa e telemetria desabilitada. O MCP do Browser DevTools é opt-in; uma configuração interativa nova oferece Aside primeiro. Consulte [Padrões importantes](./important-defaults.md) para as consequências e as chaves de substituição.
 
 Se uma tarefa gerenciada parar, comece com `oma agent status <session-id> [agent-id]`, depois inspecione o recibo em `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` e o caminho do claim estruturado injetado. Esses registros mostram a execução, a tarefa, o workspace, o código de saída e o status da verificação. Arquivos legíveis `result-*.md` e `progress-*.md` em `.agents/state/memories/` acrescentam contexto quando presentes. Execute novamente somente o menor comando que falhou depois de confirmar que a execução não está mais ativa. Um [workflow persistente](./glossary.md#persistent-workflow) continua ativo até concluir ou você dizer `workflow done`; consulte [Workflows](../core-concepts/workflows.md#persistent-mode-mechanics) para a recuperação do arquivo de estado.
 

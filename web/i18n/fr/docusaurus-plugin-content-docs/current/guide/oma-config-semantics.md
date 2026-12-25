@@ -81,8 +81,6 @@ Exécutez `oma update` pour migrer une ancienne configuration CUE. OMA sauvegard
 | Clé | Valeur par défaut | Quand elle s'applique |
 |-----|-------------------|-----------------------|
 | `auto_update_cli` | `true` | Les deux fichiers sont absents ou la clé manque |
-| `serena.mode` | `bridge` | Les deux fichiers sont absents ou la clé manque |
-| `serena.auto_update` | `true` | Les deux fichiers sont absents ou la clé manque |
 | `telemetry` | `false` | Les deux fichiers sont absents ou la clé manque |
 | `vendor_auto_update` | non défini | Les deux fichiers sont absents ou la clé manque ; les réglages de mise à jour des fournisseurs restent alors intacts |
 | `language` | `en` | Les deux fichiers sont absents ou la clé manque |
@@ -106,6 +104,6 @@ pour la mémoire sémantique remplace la sélection globale d'AgentMemory.
 - `diagram` est retirée et ignorée : `archify` et `stack-diagram` sont désormais résolus directement comme compétences d’agent amont, sans commande CLI dédiée ni section de configuration. Consultez [Moteur de diagrammes](/docs/guide/diagram-engine).
 - `video.hyperframes.check_interval_min` limite la fréquence des contrôles de dernière version pour la toolchain HyperFrames de chaque exécution (`oma video compose`, `oma update`) ; les compétences heygen-com/hyperframes sont des installations de la CLI skills.
 - `market` (`path|python|save_dir`) configure le moteur `last30days` installé derrière `oma market` ; `managed|channel|check_interval_min` sont obsolètes et ignorés. Consultez [Étude de marché](/docs/guide/market-research).
-- Le schéma de runtime typé couvre `providers`, `free`, `agents`, `models`, `vendors`, `session`, `docs` et les sections sparse de compétences. Les modèles fournis contiennent aussi des blocs appartenant à leurs consommateurs, comme `scm`, `memory`, `serena_reaper` et `mcp` ; leurs consommateurs sont propriétaires de leurs clés imbriquées. Ne déduisez pas une clé à partir de cette liste : utilisez la [référence de configuration](/docs/guide/configuration-reference) et le guide de la fonctionnalité pour ce bloc.
+- Le schéma de runtime typé couvre `providers`, `free`, `agents`, `models`, `vendors`, `session`, `docs` et les sections sparse de compétences. Les modèles fournis contiennent aussi des blocs appartenant à leurs consommateurs, comme `scm`, `memory` et `mcp` ; leurs consommateurs sont propriétaires de leurs clés imbriquées. Ne déduisez pas une clé à partir de cette liste : utilisez la [référence de configuration](/docs/guide/configuration-reference) et le guide de la fonctionnalité pour ce bloc.
 - Modifier directement `oma-config.yaml` est sûr. `oma install` et `oma update` remplacent les champs au niveau des expressions régulières et préservent les clés modifiées par l'utilisateur qu'ils ne gèrent pas (par exemple les surcharges `agents:` personnalisées et `session.quota_cap`).
 - `oma update` ajoute en plus les clés de premier niveau définies par le modèle fourni mais absentes de votre fichier (avec les valeurs par défaut du modèle), sous un marqueur `# Added by oma update`. Les clés déjà présentes ne sont jamais modifiées : le contenu existant reste identique octet par octet. Les clés supprimées volontairement réapparaîtront avec la valeur par défaut du modèle ; définissez explicitement la valeur au lieu de supprimer la clé pour refuser cette réapparition.

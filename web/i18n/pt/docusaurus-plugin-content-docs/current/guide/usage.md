@@ -118,14 +118,12 @@ There's a bug. Clicking the save button shows "Cannot read property 'map' of und
 
 **O que acontece:**
 
-No Serena, chame `initial_instructions` para obter o ID da sessão e passe esse ID para `serena_repl`.
-
 1. `oma-debug` é ativada automaticamente (palavras-chave: "bug", "error", "Cannot read property")
 2. **Etapa 1, coletar:** A mensagem de erro e o contexto são capturados
 <!-- oma-docs:ignore-start -->
-3. **Etapa 2, reproduzir:** No Serena REPL, `s.fs.search_for_pattern` encontra a chamada `.map()` em `src/features/tasks/components/task-list.tsx`
+3. **Etapa 2, reproduzir:** `code_search` encontra a chamada `.map()` em `src/features/tasks/components/task-list.tsx`
 <!-- oma-docs:ignore-end -->
-4. **Etapa 3, diagnosticar:** `s.lsp.find_referencing_symbols` rastreia o fluxo de dados:
+4. **Etapa 3, diagnosticar:** `code_references` rastreia o fluxo de dados:
    - O hook `useQuery` busca tarefas da API
    - O componente renderiza antes de os dados chegarem
    - `tasks` é `undefined` durante o estado de carregamento
@@ -135,7 +133,7 @@ No Serena, chame `initial_instructions` para obter o ID da sessão e passe esse 
    - Adicionar um skeleton de carregamento enquanto os dados são buscados
    - Adicionar a verificação de nulo: `tasks?.map()` ou retorno antecipado para o estado de carregamento
    - Escrever um teste de regressão que confirme que o componente renderiza corretamente quando `tasks` é undefined
-7. **Etapa 6, procurar padrões semelhantes:** `s.fs.search_for_pattern` procura outras chamadas `.map()` em arrays potencialmente indefinidos
+7. **Etapa 6, procurar padrões semelhantes:** `code_search` procura outras chamadas `.map()` em arrays potencialmente indefinidos
    - Encontra 3 padrões semelhantes em `user-list.tsx`, `comment-list.tsx`, `notification-list.tsx`
    - Aplica proativamente o mesmo padrão de correção
 8. **Etapa 7, documentar:** O relatório do bug é escrito em `.agents/results/bugs/` com causa raiz, correção e prevenção
@@ -335,7 +333,7 @@ As skills são carregadas em duas camadas para economizar tokens. A camada 1 (`S
 ### Otimização de tokens
 
 Além da divulgação progressiva, o oh-my-agent otimiza tokens por meio de:
-- Use `s.lsp.find_symbol(..., include_body=True)` para ler o código relevante para a tarefa.
+- Use `code_body` para ler o código relevante para a tarefa.
 - **Carregamento preguiçoso de recursos:** carregue playbooks de erro somente em erros e checklists somente durante a verificação
 - **Acompanhamento de progresso:** agentes registram arquivos lidos para evitar releituras
 
@@ -404,7 +402,7 @@ Os problemas comuns estão abaixo. Para mensagens de erro, falhas no resultado d
 | Um modo persistente inicia quando você só mencionou o nome dele | A frase parece uma chamada, por exemplo porque começa com `ultrawork` | Diga "stop" para liberá-lo. Relate falsos acionamentos para melhoria. |
 | Workflow persistente não para | O arquivo de estado ainda existe | Envie "stop" ou "workflow done" em uma mensagem própria ou exclua manualmente o arquivo de estado de `.agents/state/` |
 | Agente bloqueado em esclarecimento HIGH | Requisitos muito ambíguos | Forneça as respostas específicas solicitadas pelo agente e execute novamente |
-| Ferramentas MCP não funcionam | Serena não configurado ou não executando | Execute `oma doctor` para verificar a configuração MCP |
+| Ferramentas MCP não funcionam | O `oma-code` não está instalado, ou o host não tem uma entrada para ele | Execute `oma doctor` e depois `oma code install` ou `oma link` |
 | Agente excede seu orçamento de execução | Tarefa complexa demais para uma execução | Decomponha a tarefa, use um workflow com limites de tarefa explícitos ou tente novamente com um contrato de aceitação mais estreito |
 | CLI errada usada para o agente | `model_preset` não configurado ou substituição do agente ausente | Execute `oma install` para configurar ou defina `model_preset` em `oma-config.yaml`. Consulte [Modelos por agente](./per-agent-models.md). |
 

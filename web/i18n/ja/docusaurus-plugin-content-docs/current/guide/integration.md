@@ -95,21 +95,20 @@ git config --global init.defaultBranch main
 
 ### 8. MCP を設定する
 
-MCP 用の個別のプロンプトはありません。Serena がコードインテリジェンスのプロバイダー（デフォルト）の場合、install と update は選択したベンダー向けに Serena の MCP エントリを書き込みます。プロジェクトインストールでは、エントリは次のようになります。
+MCP 用の個別のプロンプトはありません。`oma-code` がコードインテリジェンスのプロバイダー（デフォルト）の場合、install と update は選択したベンダー向けに `oma-code` の MCP エントリを書き込みます。プロジェクトインストールでは、エントリは次のようになります。
 
 ```json
 {
   "mcpServers": {
-    "serena": {
-      "command": "oma",
-      "args": ["bridge", "--context", "oma"],
-      "env": { "SERENA_LOG_LEVEL": "info" }
+    "oma-code": {
+      "command": "oma-code",
+      "args": ["mcp"]
     }
   }
 }
 ```
 
-`oma bridge` は Serena サーバーを自分で起動するか、既存のものを再利用します。グローバルインストールでは `args` に `--oma-home <OMA_HOME>` が追加されます。`npx -y oh-my-agent@latest bridge http://localhost:12341/mcp` を実行する古いスニペットはコピーしないでください。そのポートは終了している可能性のあるデーモンのもので、クライアントが無期限に待ち続けるおそれがあります。マイグレーション 027 は、Antigravity Desktop の設定にあるこの廃止済みエントリを書き換えます。
+`oma-code` は `oh-my-agent` パッケージのコマンドです。このバージョン用に `oma install` が取得したプログラムを起動します。プログラムがない場合は、取得するためのコマンドをサーバーが示します。
 
 ### 9. 完了
 
@@ -165,7 +164,7 @@ oma link
 
 Qwen Code では、生成された Markdown 定義が `.qwen/agents/` に置かれます。OMA のロールは Agent ツールの `subagent_type` で選びます（例: `backend-engineer`）。利用できる定義は、Qwen Code の `/agents manage` で確認できます。ネイティブエージェントは、CLI スポーンと同じ[結果ライフサイクル](./agent-results-and-resume.md)（`oma agent begin`、`oma agent verify`、`oma agent finish`）を使います。`model_preset: free` の場合は、子エージェントがゲートウェイ設定を受け取れるよう `oma agent spawn` を使ってください。
 
-Qwen Code は、ほかのベンダーと同じ `code-intelligence-primer` を使います。Claude Code と同様に、共有プライマーを `SessionStart` と `UserPromptSubmit` に登録します。ガイダンスはセッションごとに 1 回、コンパクション後にもう一度注入されます。プライマーは設定されたプロバイダー（Serena または Gortex）に従い、遅延ツール（deferred tool）のガイダンスを含みます。プロバイダーが利用できない場合やタイムアウトした場合は、ネイティブ検索へのフォールバックを許可します。Qwen は、コード検索のブロックやプロバイダー結果の追跡を別途追加しません。
+Qwen Code は、ほかのベンダーと同じ `code-intelligence-primer` を使います。Claude Code と同様に、共有プライマーを `SessionStart` と `UserPromptSubmit` に登録します。ガイダンスはセッションごとに 1 回、コンパクション後にもう一度注入されます。プライマーは設定されたプロバイダー（`oma-code` または Gortex）に従い、遅延ツール（deferred tool）のガイダンスを含みます。プロバイダーが利用できない場合やタイムアウトした場合は、ネイティブ検索へのフォールバックを許可します。Qwen は、コード検索のブロックやプロバイダー結果の追跡を別途追加しません。
 
 CLI を更新したら、`oma link qwen` を実行してフック設定とラッパーを再生成し、新しい Qwen セッションを開始してください。フック出力のテストが検証するのは統合の契約であり、モデルがどのツールを選ぶかまでは保証しません。
 
@@ -209,7 +208,7 @@ doctor コマンドは、主に次を確認します。
 |:------|:----------------|
 | **CLI installations** | agy、claude、codex、qwen のバージョンと利用可能性 |
 | **Authentication** | 各 CLI の API キーまたは OAuth の状態 |
-| **MCP configuration** | 各 CLI 環境の Serena MCP サーバー設定 |
+| **MCP configuration** | 各 CLI 環境の `oma-code` MCP サーバー設定 |
 | **Skill status** | インストール済みスキルと最新状態 |
 
 手動で確認するコマンドは次のとおりです。
@@ -287,9 +286,6 @@ your-project/
     prompts/                        # generated *.prompt.md -> .agents/workflows/*
   .zcode/                           # ZCode — workflow commands only (optional)
     commands/                       # -> .agents/workflows/*
-  .serena/                          # Serena MCP storage (separate from OMA state)
-    memories/                       # Serena's own onboarding memories
-    metrics.json                    # Productivity metrics
 ```
 
 ### シンボリックリンクを使う理由
@@ -308,12 +304,7 @@ your-project/
 ### インストール後
 
 1. **作成されたものを確認する。** `git status` で新しいファイルを確認します。インストーラーが作成するのは `.agents/`、`.claude/`、必要に応じて `.github/` 内のファイルだけです。
-2. **`.gitignore` を確認する。** Git リポジトリでは、install、update、link がルートの `.gitignore` にランタイム用のエントリ（`.antigravitycli/`、`.agents/results/`、`.agents/state/`、`.agents/backup/`、`docs/plans/`）を自動で追加します。追加されたことを確認してください。多くのチームではセットアップを共有するために `.agents/` と `.claude/` をコミットします。判断が必要なエントリは `.serena/` です。Serena は内部の `.serena/.gitignore` でキャッシュを管理するため、`.serena/project.yml`（共有プロジェクト設定）だけをコミットするか、ディレクトリ全体を無視できます。
-
-```gitignore
-# optional — ignore Serena entirely (runtime memory)
-.serena/
-```
+2. **`.gitignore` を確認する。** Git リポジトリでは、install、update、link がルートの `.gitignore` にランタイム用のエントリ（`.antigravitycli/`、`.agents/results/`、`.agents/state/`、`.agents/backup/`、`docs/plans/`）を自動で追加します。追加されたことを確認してください。多くのチームではセットアップを共有するために `.agents/` と `.claude/` をコミットします。
 
 ### ロールバック
 
@@ -333,16 +324,13 @@ rm -rf .agents/
 # Remove IDE symlinks
 rm -rf .claude/skills/ .claude/agents/
 rm -rf .github/skills/  # if created
-
-# Remove runtime files
-rm -rf .serena/
 ```
 
 または、Git で単に元へ戻します。
 
 ```bash
 git checkout -- .agents/ .claude/
-git clean -fd .agents/ .claude/ .serena/
+git clean -fd .agents/ .claude/
 ```
 
 ---

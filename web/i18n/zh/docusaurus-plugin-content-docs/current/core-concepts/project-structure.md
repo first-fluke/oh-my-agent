@@ -5,7 +5,7 @@ description: 面向读者介绍 oh-my-agent 的安装目录，涵盖 `.agents/` 
 
 # 项目结构
 
-安装 oh-my-agent 后，项目会获得两棵核心目录树：`.agents/`（唯一事实来源，其中包括 `.agents/state/memories/` 协调存储）和运行时集成层（例如 `.claude/`、`.cursor/`、`.codex/`）。如果选择 Serena 作为代码智能提供商，还可能出现可选的 `.serena/` 目录，用于保存 Serena 的引导记忆。
+安装 oh-my-agent 后，项目会获得两棵核心目录树：`.agents/`（唯一事实来源，其中包括 `.agents/state/memories/` 协调存储）和运行时集成层（例如 `.claude/`、`.cursor/`、`.codex/`）。
 
 ---
 
@@ -221,11 +221,7 @@ your-project/
 │       ├── frontend-engineer.md
 │       └── ...
 │
-└── .serena/                           ← Optional: Serena project configuration and cache
-    └── memories/                       ← Serena's own onboarding knowledge (code_style.md,
-        │                                 project_purpose.md, ...); legacy coordination
-        │                                 fallback for older projects
-        └── ...
+└── .serena/                           ← Older projects only: the former coordination store, still read
 ```
 
 ---
@@ -302,7 +298,7 @@ your-project/
 ### mcp.json
 
 MCP 服务器配置，包括：
-- 服务器定义（Serena 等）
+- 服务器定义（`oma-code` 等）
 - 记忆配置：`memoryConfig.provider`、`memoryConfig.basePath`、`memoryConfig.tools`（读、写、编辑工具名称）
 
 ---
@@ -359,7 +355,7 @@ MCP 服务器配置，包括：
 
 **`scm-guard.ts`**：在 `PreToolUse`（Bash/Shell 工具）上运行的纯处理器（`run()`），拒绝对可能含密钥文件执行 `git add`。它使用 `.agents/skills/oma-scm/config/commit-config.yaml` 中的 `forbidden_patterns` 减去 `allowed_exceptions` 强制执行规则（配置缺失时使用内置默认值）。在 claude、codex、cursor、grok、kimi、kiro 和 qwen 的链中先于 `test-filter` 运行；在 opencode 桥接中会通过 `tool.execute.before` 抛出异常来阻止，在 pi 桥接中会返回 `tool_call` 的 `{ block: true, reason }`；命令以 `OMA_SCM_ALLOW_SECRETS=1` 为前缀时，在用户明确批准后可以绕过保护。广泛暂存（`git add -A` / `git add .`）有意不拦截，因为该规则依赖钩子无法观察的用户同意。
 
-**`code-intelligence-guard.ts`**：在 `PreToolUse` 上运行的纯处理器（`run()`），以程序化方式强制执行“Code Search”规则。当 `providers.code_intelligence` 解析为 `serena`（或 `gortex`），且 `providers.code_intelligence_guard` 不是 `off` 时，它会拒绝原生搜索工具（Claude Code 上的 `Grep`、`Glob`），以及起始可执行文件是递归代码搜索工具的 shell 命令（`rg`、`ag`、`ack`、`fd`、`grep -r`、`find -name`/`-path`、`git grep`），拒绝原因会指明应改用的提供方工具（使用 Serena 时为 `serena_repl`）。非递归的 `grep`（管道过滤、单个文件）、过滤管道的 `rg`、仅搜索指定文件的检索、不带名称谓词的 `find` 以及读取操作从不受影响。它在 claude、codex、cursor、grok、kimi、kiro 和 qwen 的链中紧接 `scm-guard` 之后注册；安装器会合并链中的匹配器，因此 Claude 的 `PreToolUse` 条目变为 `Bash|Grep|Glob|Edit|Write|NotebookEdit|MultiEdit`。
+**`code-intelligence-guard.ts`**：在 `PreToolUse` 上运行的纯处理器（`run()`），以程序化方式强制执行“Code Search”规则。当 `providers.code_intelligence` 解析为 `oma-code`（或 `gortex`），且 `providers.code_intelligence_guard` 不是 `off` 时，它会拒绝原生搜索工具（Claude Code 上的 `Grep`、`Glob`），以及起始可执行文件是递归代码搜索工具的 shell 命令（`rg`、`ag`、`ack`、`fd`、`grep -r`、`find -name`/`-path`、`git grep`），拒绝原因会指明应改用的提供方工具（使用 `oma-code` 时为 `code_search`、`code_files` 或 `code_symbols`）。非递归的 `grep`（管道过滤、单个文件）、过滤管道的 `rg`、仅搜索指定文件的检索、不带名称谓词的 `find` 以及读取操作从不受影响。它在 claude、codex、cursor、grok、kimi、kiro 和 qwen 的链中紧接 `scm-guard` 之后注册；安装器会合并链中的匹配器，因此 Claude 的 `PreToolUse` 条目变为 `Bash|Grep|Glob|Edit|Write|NotebookEdit|MultiEdit`。
 
 **`role-guard.ts`**：在 `PreToolUse` 上运行的纯处理器（`run()`），在事件中附带角色名称的宿主（Claude Code 和 Codex）上，让子智能体遵守自己角色的限制。它会拒绝 `qa-reviewer`、`design-reviewer`、`judge` 和 `research-explorer` 编辑项目，也会拒绝安装所定义的任何角色编辑 `.agents/`。`.agents/results/`、`.agents/state/`、`.agents/mcp.json` 设定的笔记文件夹以及项目之外的文件仍可写入。如果 `.agents/` 是源代码而不是安装产物（`_version.json` 中没有 `mode`），则可以编辑 `.agents/`。它只读取编辑工具和 `apply_patch` 的路径，因此无法发现由 shell 命令写入的文件。`role_guard.enabled: false` 可将其关闭。
 
@@ -428,8 +424,6 @@ echo '{"cwd":"/path/to/project"}' \
 
 记忆文件路径和工具名称可以通过 `.agents/mcp.json` 中的 `memoryConfig` 配置。
 
-Serena 自己的引导记忆（`code_style.md`、`project_purpose.md` 及类似知识文件）仍位于 `.serena/memories/`，与这些协调产物分开。
-
 ---
 
 ## oh-my-agent 源码仓库结构 {#oh-my-agent-source-repository-structure}
@@ -453,7 +447,7 @@ oh-my-agent/
 │   └── i18n/             ← Translated documentation pages
 ├── action/               ← GitHub Action for automated skill updates
 ├── benchmarks/           ← Benchmark harness and results
-├── integrations/         ← dsh, orca, and serena integrations
+├── integrations/         ← dsh, grok-bot, and orca integrations
 ├── docs/                 ← Translated READMEs and specifications
 ├── plugin.json / skills/ / mcp.json / com.firstfluke.oma/
 │                         ← Agent Plugins package generated from .agents/ by `oma emit` (do not edit)

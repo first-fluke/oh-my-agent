@@ -464,7 +464,7 @@ flowchart TD
 - 每个缺陷发现都必须可复现；假设和无法执行的检查记录为验证缺口，必需检查尚未验证时不给出 PASS
 - 这里的安全发现属于代码审查发现；扫描器候选结果、漏洞利用证明以及 `confirmed` / `needs_validation` 判定归 oma-security 负责
 - 提供修复代码，而非仅描述
-- 对 Vitest、pytest 和 Dart（`package:test`、`flutter_test`）测试，在 Serena REPL 可用时运行测试异味审计（`resources/test-smell-audit.md`）。它会报告 general fixture, eager test, lazy test, dependent test, verbose test, overcommented test, complex snapshot，并附文件、符号和证据；对 Dart 还会报告没有任何 Dart lint 覆盖的测试异味（缺少断言、条件断言、冗余断言、用 try/catch 处理异常、固定时长等待、没有理由的 skip、重复的名称、空测试、`debugPrint`）；发现的问题应在测试代码中修复，而不是屏蔽
+- 对 Vitest、pytest 和 Dart（`package:test`、`flutter_test`）测试，在 `oma-code` 为代码智能提供商时运行测试异味审计（`resources/test-smell-audit.md`）。它会报告 general fixture, eager test, lazy test, dependent test, verbose test, overcommented test, complex snapshot，并附文件、符号和证据；对 Dart 还会报告没有任何 Dart lint 覆盖的测试异味（缺少断言、条件断言、冗余断言、用 try/catch 处理异常、固定时长等待、没有理由的 skip、重复的名称、空测试、`debugPrint`）；发现的问题应在测试代码中修复，而不是屏蔽
 
 ---
 
@@ -484,10 +484,10 @@ flowchart TD
 - 在其他地方搜索相似模式
 - 用户或当前工作流要求时，或 Bug 为 CRITICAL/HIGH 级别时，在 `.agents/results/bugs/` 下编写 Bug 报告（模板：`resources/bug-report-template.md`）
 
-**使用的代码智能工具（Gortex 或 Serena）：**
-- `s.lsp.find_symbol` 或 Gortex 符号导航：定位函数
-- `s.lsp.find_referencing_symbols` 或 Gortex 影响分析：查找所有用法
-- `s.fs.search_for_pattern` 或 Gortex 搜索：查找相似问题
+**使用的代码智能工具（`oma-code` 或 Gortex）：**
+- `code_symbols` 或 Gortex 符号导航：定位函数
+- `code_references` 或 Gortex 影响分析：查找所有用法
+- `code_search` 或 Gortex 搜索：查找相似问题
 
 ---
 

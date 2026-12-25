@@ -81,8 +81,6 @@ Ejecuta `oma update` para migrar una configuración CUE antigua. OMA guarda una 
 | Clave | Valor predeterminado | Cuándo se aplica |
 |-----|---------|--------------|
 | `auto_update_cli` | `true` | Faltan ambos archivos o falta la clave |
-| `serena.mode` | `bridge` | Faltan ambos archivos o falta la clave |
-| `serena.auto_update` | `true` | Faltan ambos archivos o falta la clave |
 | `telemetry` | `false` | Faltan ambos archivos o falta la clave |
 | `vendor_auto_update` | sin definir | Faltan ambos archivos o falta la clave; en ese caso no se tocan los ajustes de actualización de los proveedores |
 | `language` | `en` | Faltan ambos archivos o falta la clave |
@@ -106,6 +104,6 @@ para la memoria semántica, esa elección sobrescribe la selección global de Ag
 - `diagram` está retirada y se ignora: `archify` y `stack-diagram` se resuelven ahora directamente como habilidades de agente upstream, sin comando propio en la CLI ni sección de configuración. Consulta [Motor de diagramas](/docs/guide/diagram-engine).
 - `video.hyperframes.check_interval_min` limita las comprobaciones de la última versión de la toolchain de HyperFrames por ejecución (`oma video compose`, `oma update`); las skills heygen-com/hyperframes son instalaciones de la CLI de skills.
 - `market` (`path|python|save_dir`) configura el motor `last30days` instalado que hay detrás de `oma market`; `managed|channel|check_interval_min` están obsoletos y se ignoran. Consulta [Investigación de mercado](/docs/guide/market-research).
-- El esquema tipado del runtime cubre `providers`, `free`, `agents`, `models`, `vendors`, `session`, `docs` y las secciones dispersas de skills. Las plantillas distribuidas también contienen bloques propiedad de los consumidores, como `scm`, `memory`, `serena_reaper` y `mcp`; cada consumidor es responsable de sus claves anidadas. No deduzcas una clave a partir de esta lista: usa la [referencia de configuración](/docs/guide/configuration-reference) y la guía de la funcionalidad para ese bloque.
+- El esquema tipado del runtime cubre `providers`, `free`, `agents`, `models`, `vendors`, `session`, `docs` y las secciones dispersas de skills. Las plantillas distribuidas también contienen bloques propiedad de los consumidores, como `scm`, `memory` y `mcp`; cada consumidor es responsable de sus claves anidadas. No deduzcas una clave a partir de esta lista: usa la [referencia de configuración](/docs/guide/configuration-reference) y la guía de la funcionalidad para ese bloque.
 - Editar `oma-config.yaml` directamente es seguro. `oma install` y `oma update` usan reemplazos de campos a nivel de regex y conservan las claves editadas por el usuario que no gestionan (por ejemplo, las sobrescrituras personalizadas de `agents:` y `session.quota_cap`).
 - `oma update` también añade las claves de nivel superior que define la plantilla distribuida pero que faltan en tu archivo (con los valores predeterminados de la plantilla), bajo un marcador `# Added by oma update`. Las claves que ya tienes nunca se modifican: el contenido existente permanece idéntico byte por byte. Las claves que hayas eliminado de forma deliberada volverán a aparecer con el valor predeterminado de la plantilla; establece el valor explícitamente en lugar de eliminar la clave si quieres excluirla.

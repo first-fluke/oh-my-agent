@@ -95,21 +95,20 @@ git config --global init.defaultBranch main
 
 ### 8. MCP configuration
 
-There is no separate MCP prompt. When Serena is the code-intelligence provider (the default), install and update write the Serena MCP entry for the selected vendors. In a project install the entry looks like this:
+There is no separate MCP prompt. When `oma-code` is the code-intelligence provider (the default), install and update write its MCP entry for the selected vendors. In a project install the entry looks like this:
 
 ```json
 {
   "mcpServers": {
-    "serena": {
-      "command": "oma",
-      "args": ["bridge", "--context", "oma"],
-      "env": { "SERENA_LOG_LEVEL": "info" }
+    "oma-code": {
+      "command": "oma-code",
+      "args": ["mcp"]
     }
   }
 }
 ```
 
-`oma bridge` starts or reuses the Serena server itself. A global install adds `--oma-home <OMA_HOME>` to `args`. Do not copy older snippets that run `npx -y oh-my-agent@latest bridge http://localhost:12341/mcp`: that port belonged to a daemon that may have exited, so clients could wait on it indefinitely. Migration 027 rewrites that retired entry in Antigravity Desktop's config.
+`oma-code` is a command of the `oh-my-agent` package. It starts the program that `oma install` has fetched for this version. If the program is missing, the server says which command fetches it.
 
 ### 9. Completion
 
@@ -164,7 +163,7 @@ oma link
 
 For Qwen Code, generated Markdown definitions live in `.qwen/agents/`. Select an OMA role through the Agent tool's `subagent_type`, for example `backend-engineer`. Check the available definitions with `/agents manage` in Qwen Code. Native agents use the same [result lifecycle](./agent-results-and-resume.md) as CLI spawns: `oma agent begin`, `oma agent verify`, and `oma agent finish`. With `model_preset: free`, use `oma agent spawn` so the child receives the gateway configuration.
 
-Qwen Code uses the same `code-intelligence-primer` as the other vendors. Like Claude Code, it registers the shared primer on `SessionStart` and `UserPromptSubmit`: guidance is injected once per session and again after compaction. The primer follows the configured provider (Serena or Gortex), includes deferred-tool guidance, and allows native fallback when the provider is unavailable or times out. Qwen does not add separate code-search blocking or provider-result tracking.
+Qwen Code uses the same `code-intelligence-primer` as the other vendors. Like Claude Code, it registers the shared primer on `SessionStart` and `UserPromptSubmit`: guidance is injected once per session and again after compaction. The primer follows the configured provider (`oma-code` or Gortex), includes deferred-tool guidance, and allows native fallback when the provider is unavailable or times out. Qwen does not add separate code-search blocking or provider-result tracking.
 
 After updating the CLI, run `oma link qwen` to regenerate the hook settings and wrapper, then start a new Qwen session. Qwen Code only runs project hooks after you approve that exact configuration (`~/.qwen/hookApprovals.json`); `oma link` records that approval for the hooks it wrote, so neither the first interactive session nor `qwen -p` withholds them. It never approves hooks oma did not write and never overrides a rejection you made in Qwen. Hook output tests verify the integration contract; they do not guarantee which tool a model will choose.
 
@@ -208,7 +207,7 @@ The doctor command checks, among other things:
 |:------|:----------------|
 | **CLI installations** | agy, claude, codex, qwen (version and availability) |
 | **Authentication** | API key or OAuth status for each CLI |
-| **MCP configuration** | Serena MCP server setup for each CLI environment |
+| **MCP configuration** | `oma-code` MCP server setup for each CLI environment |
 | **Skill status** | Which skills are installed and whether they are current |
 
 Manual verification commands:
@@ -286,9 +285,6 @@ your-project/
     prompts/                        # generated *.prompt.md -> .agents/workflows/*
   .zcode/                           # ZCode — workflow commands only (optional)
     commands/                       # -> .agents/workflows/*
-  .serena/                          # Serena MCP storage (separate from OMA state)
-    memories/                       # Serena's own onboarding memories
-    metrics.json                    # Productivity metrics
 ```
 
 ### Why symlinks?
@@ -307,12 +303,7 @@ When `oma update` refreshes `.agents/`, every IDE that points at it picks up the
 ### After installation
 
 1. **Review what changed.** Run `git status` to inspect the SSOT, vendor integration files, and any document migration. For ignored runtime artifacts, also review the migration summary.
-2. **Check `.gitignore`.** In a git repo, install/update/link automatically appends the runtime entries to your root `.gitignore` (`.antigravitycli/`, `.agents/results/`, `.agents/state/`, `.agents/backup/`, `docs/plans/`) — verify they landed. Most teams commit `.agents/` and `.claude/` to share the setup. The one entry left to your judgment is `.serena/`: Serena manages its own cache via an internal `.serena/.gitignore`, so you can either commit `.serena/project.yml` (shared project config) or ignore the directory entirely:
-
-```gitignore
-# optional — ignore Serena entirely (runtime memory)
-.serena/
-```
+2. **Check `.gitignore`.** In a git repo, install/update/link automatically appends the runtime entries to your root `.gitignore` (`.antigravitycli/`, `.agents/results/`, `.agents/state/`, `.agents/backup/`, `docs/plans/`) — verify they landed. Most teams commit `.agents/` and `.claude/` to share the setup.
 
 ### Rollback
 
@@ -332,16 +323,13 @@ rm -rf .agents/
 # Remove IDE symlinks
 rm -rf .claude/skills/ .claude/agents/
 rm -rf .github/skills/  # if created
-
-# Remove runtime files
-rm -rf .serena/
 ```
 
 Or simply revert with git:
 
 ```bash
 git checkout -- .agents/ .claude/
-git clean -fd .agents/ .claude/ .serena/
+git clean -fd .agents/ .claude/
 ```
 
 ---

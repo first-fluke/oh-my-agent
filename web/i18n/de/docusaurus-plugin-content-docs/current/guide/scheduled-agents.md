@@ -196,7 +196,7 @@ oma schedule list [--json]
 | `missing-in-os` | Job ist im Manifest, fehlt aber im OS-Scheduler. `schedule sync` zur Reparatur ausführen. |
 | `orphan-in-os` | Ein Agenten-Schedule (`dev.oma.sch_*`) existiert im OS-Scheduler, aber nicht im Manifest. Mit `schedule sync --prune` entfernen. |
 
-Interne Dienste wie `dev.oma.agentmemory`, `dev.oma.serena-daemon-gc` und `dev.oma.serena-reaper` haben eigene Service-Manager. `schedule list` schließt sie von der Erkennung verwaister Jobs aus, und `schedule sync --prune` lässt sie bestehen.
+Interne Dienste wie `dev.oma.agentmemory` haben eigene Service-Manager. `schedule list` schließt sie von der Erkennung verwaister Jobs aus, und `schedule sync --prune` lässt sie bestehen.
 
 **Ausgabe (Text):**
 

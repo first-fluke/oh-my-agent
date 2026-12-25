@@ -83,7 +83,7 @@ Os arquivos de definição versionados cobrem os papéis de tempo de execução,
 | Agente | Função | Principais capacidades |
 |-------|------|------------------------|
 | **oma-qa** | Garantia de qualidade | Auditoria de segurança (OWASP Top 10), análise de desempenho, acessibilidade (WCAG 2.2 AA) e revisão de qualidade de código. Severidade: CRITICAL/HIGH/MEDIUM/LOW com arquivo:linha e código de correção. Dá suporte às características de qualidade da ISO/IEC 25010 e ao alinhamento de testes da ISO/IEC 29119. Varreduras conduzidas por scanners e testes de penetração pertencem ao `oma-security`. Recursos: `execution-protocol.md`, `iso-quality.md`, `checklist.md` e `error-playbook.md`. |
-| **oma-debug** | Diagnóstico e correção de bugs | Metodologia primeiro-reproduza. Análise da causa raiz, correções mínimas, testes de regressão obrigatórios e busca de padrões semelhantes. Usa ferramentas MCP de inteligência de código (Gortex ou Serena) para rastrear símbolos. Recursos: `execution-protocol.md`, `bug-report-template.md` e `error-playbook.md`. |
+| **oma-debug** | Diagnóstico e correção de bugs | Metodologia primeiro-reproduza. Análise da causa raiz, correções mínimas, testes de regressão obrigatórios e busca de padrões semelhantes. Usa ferramentas MCP de inteligência de código (`oma-code` ou Gortex) para rastrear símbolos. Recursos: `execution-protocol.md`, `bug-report-template.md` e `error-playbook.md`. |
 | **oma-refactor** | Refatoração que preserva o comportamento | Reestruturação incremental segura com redes de segurança de testes de caracterização. Seleção de hotspots (complexidade × churn), escolha de code smells/SATD, reversão pelo método Mikado quando há falha, expand-contract para alterações stateful e passos pequenos apenas de refatoração. Transformações primeiro pelo engine (renomeação da IDE, jscodeshift/ast-grep), métricas via `lizard` / `radon` já instalados. Legibilidade é o critério de sucesso; métricas são proxies. |
 
 ### Localização, coordenação e git
@@ -194,7 +194,7 @@ O oh-my-agent funciona com as IDEs e CLIs com IA selecionadas por meio do carreg
 | **Codex CLI** | Skills carregadas automaticamente | Solicitações paralelas mediadas pelo modelo |
 | **Cursor** | Skills pela integração `.cursor/` | `Task` (`/agent-name`) + `oma agent spawn` |
 | **OpenCode** | Skills + bridge de plugin em processo + subagentes gerados (`.opencode/agents/`) | `oma agent spawn --vendor opencode` |
-| **Kimi Code CLI** | Hooks + skills em `~/.kimi-code/` (escrita no HOME condicionada a consentimento; também lê `.agents/skills/` nativamente); Serena com escopo de projeto via MCP | `oma agent spawn --vendor kimi` |
+| **Kimi Code CLI** | Hooks + skills em `~/.kimi-code/` (escrita no HOME condicionada a consentimento; também lê `.agents/skills/` nativamente); `oma-code` com escopo de projeto via MCP | `oma agent spawn --vendor kimi` |
 
 A criação de agentes se adapta a cada vendor selecionado por meio da detecção de vendor e da configuração ativa. Runtimes do mesmo vendor podem usar subagentes nativos; agentes de outros vendors iniciados pela CLI recorrem a `oma agent spawn`. Veja [Execução paralela](../core-concepts/parallel-execution.md) para as regras de despacho.
 

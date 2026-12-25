@@ -20,7 +20,7 @@ bunx skills use first-fluke/oh-my-agent@oma-scm
 
 ### 需要时安装运行时 {#install-the-runtime-when-needed}
 
-运行时引导程序可以准备 `bun`、`uv`、Serena 和全局 `oma` 命令。选择你已经在用的 AI CLI 或 IDE；提供方和浏览器集成取决于你打算运行的任务。
+运行时引导程序可以准备 `bun`、`uv`、`oma-code` 和全局 `oma` 命令。选择你已经在用的 AI CLI 或 IDE；提供方和浏览器集成取决于你打算运行的任务。
 
 在项目目录中运行引导安装器：
 
@@ -92,7 +92,7 @@ Use oma-scm to inspect this repository's current branch and working tree. Do not
 
 临时加载技能不会配置这些运行时默认值。需要项目钩子、提供方设置或团队工作流时，请使用[选择设置](./choose-setup.md)中的运行时路径。
 
-OMA 默认使用 `model_preset: auto`、用于代码智能的 Serena、用于语义内存的 Agent Memory、原生网页搜索，并禁用遥测。Serena 使用共享的 `bridge` 传输，并会自动更新，除非另行配置。浏览器 DevTools MCP 需要选择启用；新的交互式设置会先提供 Aside。有关影响和覆盖键，请参阅[重要默认值](./important-defaults.md)。
+OMA 默认使用 `model_preset: auto`、用于代码智能的 `oma-code`、用于语义内存的 Agent Memory、原生网页搜索，并禁用遥测。浏览器 DevTools MCP 需要选择启用；新的交互式设置会先提供 Aside。有关影响和覆盖键，请参阅[重要默认值](./important-defaults.md)。
 
 如果托管任务停滞，先运行 `oma agent status <session-id> [agent-id]`，然后检查 `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` 下的回执和注入的结构化声明路径。这些记录会显示运行、任务、工作区、退出码和验证状态。如果存在，`.agents/state/memories/` 下的可读 `result-*.md` 和 `progress-*.md` 文件会补充上下文。确认运行不再处于活动状态后，只重新运行最小的失败命令。[持久化工作流](./glossary.md#persistent-workflow)会一直保持活动状态，直到完成或你说出 `workflow done`；有关状态文件恢复，请参阅[工作流](../core-concepts/workflows.md#persistent-mode-mechanics)。
 

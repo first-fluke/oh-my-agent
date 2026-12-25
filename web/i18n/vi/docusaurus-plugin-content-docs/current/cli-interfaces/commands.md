@@ -104,7 +104,7 @@ oma install --web-search native --code-intelligence gortex --semantic-memory age
 |:-------|:----------------|
 | `--preset <name>` | Một trong mười [skill preset có tên](../getting-started/installation.md#presets), chẳng hạn `frontend`, `research` hoặc `all`. Chọn Custom từng skill dùng menu tương tác. |
 | `--web-search <provider>` | `native`, `brave` |
-| `--code-intelligence <provider>` | `serena`, `gortex` |
+| `--code-intelligence <provider>` | `oma-code`, `gortex` |
 | `--semantic-memory <provider>` | `agentmemory`, `honcho`, `none` |
 | `--honcho-url <url>` | Origin của Honcho API (mặc định cho kết nối mới: `http://127.0.0.1:8000`) |
 | `--honcho-workspace <id>` | ID workspace Honcho (mặc định cho kết nối mới: `oma`) |
@@ -167,7 +167,7 @@ oma doctor [--json] [--output <format>] [--profile]
   - `init.defaultBranch=main`
   - Mỗi chỗ không khớp được tính vào tổng số issue (`issues` trong JSON)
 - Tệp ngữ cảnh vendor của project (block OMA trong `AGENTS.md` khi đã cài Codex, Qwen hoặc Claude Code ≥ 2.1.277).
-- AgentMemory, tình trạng state/hooks, chẩn đoán Serena reaper và các bộ đếm issue liên quan.
+- AgentMemory, tình trạng state/hooks, các ngôn ngữ mà `oma-code` trả lời được và các bộ đếm issue liên quan.
 - Wrapper vendor mất đích (`danglingWrappers` trong JSON): các liên kết và file wrapper được tạo mà oma đã ghi vào thư mục vendor, dù vendor đó có được chọn hay không, nhưng workflow hoặc skill tương ứng không còn tồn tại trong `.agents/`. Host hiển thị mỗi mục như một lệnh đọc một file không tồn tại. Mỗi mục được tính vào tổng số issue, và báo cáo nêu lệnh để xóa chúng (`oma link`).
 - Skill đã ngừng phát hành (`retiredSkills` trong JSON): các skill oma đã cài mà bản phát hành này không còn cung cấp. Chúng được giữ lại vì không có gì trên đĩa cho biết bạn đã sửa chúng hay chưa, và báo cáo in lệnh để xóa từng skill. Đây là thông báo, không được tính là issue.
 - Skill bị liệt kê hai lần (`pluginDuplicates` trong JSON): plugin oh-my-agent của Claude Code hoặc Codex đang bật trong khi `oma install` cũng cài các skill đó cho dự án hoặc cho bạn. Báo cáo nêu tên các skill và cách tắt plugin cho dự án này. Không có gì bị tắt, và điều này không tính là vấn đề.
@@ -448,45 +448,6 @@ oma retro 7d --compare
 oma retro 7d --json
 ```
 
-### code hotspots
-
-Xếp hạng các file mã nguồn thay đổi thường xuyên và phức tạp: những ứng viên đầu tiên để refactor.
-
-```text
-oma code hotspots [path] [--limit <n>] [--json] [--output <format>]
-```
-
-**Đối số:**
-
-| Đối số | Mô tả | Mặc định |
-|:---------|:-----------|:--------|
-| `path` | Thư mục có các file được xếp hạng | Thư mục hiện tại |
-
-**Tùy chọn:**
-
-| Flag | Mô tả |
-|:-----|:-----------|
-| `--limit <n>` | Số file được in ra (mặc định: `30`) |
-| `--json` | Xuất dạng JSON |
-| `--output <format>` | Định dạng đầu ra (`text` hoặc `json`) |
-
-**Hiển thị:** với mỗi file là `changes` (số commit trong một năm qua), `complexity` (tổng độ phức tạp cyclomatic của mọi hàm) và `score` (tích của hai giá trị), từ điểm cao nhất xuống. Lệnh đo 300 file mã nguồn thay đổi nhiều nhất.
-
-Cần có [lizard](https://github.com/terryyin/lizard): `uv tool install lizard` hoặc `pip install lizard`.
-
-**Ví dụ:**
-```bash
-oma code hotspots --limit 4
-```
-
-```text
-score  changes  complexity  file
-12328       67         184  cli/commands/update/run.ts
-11250       45         250  cli/__tests__/hooks-keyword-detector.test.ts
-10192       49         208  cli/commands/update/update-global.test.ts
-10040       20         502  cli/commands/skills/eval.test.ts
-```
-
 ---
 
 ## Global home, session và local profile {#global-home-sessions-and-local-profiles}
@@ -502,7 +463,7 @@ oma schedule sync
 ```
 
 `OMA_HOME` chọn storage root toàn cục, mặc định là `~/.oma`. Các định nghĩa
-dùng `.agents/` của nó; schedule dùng `schedule/`; Serena và chỉ mục tên key của vault
+dùng `.agents/` của nó; schedule dùng `schedule/`; chỉ mục tên key của vault
 dùng `state/`. Profile storage dùng `u/` trừ khi `OMA_STATE_HOME` chọn tường minh
 một profile root khác.
 
@@ -722,7 +683,7 @@ Một lần review không thay đổi file nào. Mỗi CLI chạy ở chế đ�
 | `qwen` | 0.21.5 | Chế độ plan không có tool chỉnh sửa, trong đó chỉ các lệnh đọc được chạy. |
 | `grok` | 1.0.114 | Sandbox chỉ đọc. Không có tool chỉnh sửa. Đây là phiên bản trên npm, được Grok từ trình cài đặt in ra là `public`. |
 
-- Các MCP tool duy nhất là những tool chỉ đọc của provider code-intelligence. `serena` và `gortex` không có tool nào như vậy, nên reviewer tìm kiếm bằng `rg`, `grep` và `find`.
+- Các MCP tool duy nhất là những tool chỉ đọc của provider code-intelligence. Với `gortex` thì không có tool nào như vậy, nên reviewer tìm kiếm bằng `rg`, `grep` và `find`.
 - Trên Linux, sandbox của `claude` cần `bubblewrap` và `socat`, còn sandbox của `grok` cần `bubblewrap`. Thiếu `bubblewrap`, Grok không khởi động. Claude Code báo rằng sandbox đang tắt, rồi chỉ chạy các lệnh đọc và những lệnh mà cài đặt của người dùng cho phép.
 - Trên Windows, `claude` và `grok` không có sandbox như vậy: lệnh mà cài đặt của người dùng cho phép vẫn có thể thay đổi file. OMA thông báo điều này khi bắt đầu review.
 - Còn hai lỗ hổng. Claude Code chạy một lệnh bên ngoài sandbox khi cài đặt của người dùng nêu lệnh đó trong `sandbox.excludedCommands` và một rule cho phép nó. Trên Linux, một lệnh của Grok vẫn có thể thay đổi quyền truy cập của file.
@@ -1129,52 +1090,6 @@ oma auth status
 oma auth status --json
 ```
 
-### bridge
-
-Proxy MCP stdio tới một Serena server dùng chung theo từng project.
-
-```text
-oma bridge [--context <name>]
-```
-
-**Tùy chọn:**
-
-| Flag | Mô tả |
-|:-----|:-----------|
-| `--context <name>` | Serena context cho daemon (mặc định `ide`); daemon được phân biệt theo context này |
-
-**Hoạt động:** Đây là lệnh mà MCP entry serena của mọi vendor chạy theo mặc định —
-bạn không gọi nó thủ công. Stdio transport của Serena cấp cho mỗi agent session
-một tiến trình Python riêng cùng toàn bộ stack language server, nên chi phí tăng
-theo số session đang mở. Bridge gom tất cả lại thành một server cho mỗi
-project: nó resolve project root từ thư mục làm việc, khởi động một
-Serena HTTP server được ghim bằng `--project` nếu chưa có server nào chạy, rồi proxy
-session sang server đó.
-
-Việc ghim `--project` rất quan trọng — một server khởi động mà không có nó sẽ để lộ
-tool `activate_project`, cho phép bất kỳ session nào tráo đổi project ngay dưới chân
-mọi session khác.
-
-**Kiến trúc:**
-
-```mermaid
-flowchart LR
-  sessionA["Agent session A"] -->|stdio| bridgeA["oma bridge"]
-  sessionB["Agent session B"] -->|stdio| bridgeB["oma bridge"]
-  bridgeA -->|HTTP| server["One Serena server per project, with its language servers"]
-  bridgeB -->|HTTP| server
-```
-
-**Vòng đời:** bộ nhớ phụ thuộc vào mức sử dụng, không phụ thuộc vào số phiên đang mở. Proxy hoàn tất kết nối MCP bằng các phản hồi đã lưu và khởi động server ở lần gọi công cụ đầu tiên; chỉ phiên đầu tiên sau khi nâng cấp Serena hoặc OMA mới khởi động server ngay. Language server khởi động khi có yêu cầu đầu tiên với tệp thuộc ngôn ngữ của nó và dừng sau `serena.language_server_idle_minutes` (5) không được dùng. Server dừng sau `serena.idle_minutes` (15) không có lần gọi công cụ nào, kể cả khi phiên còn mở, và lần gọi tiếp theo sẽ khởi động lại. Khi phiên cuối cùng kết thúc hoặc bị buộc dừng, server và các language server của nó kết thúc trong khoảng 30 giây. Mỗi server chỉ phục vụ một thư mục, nên kết quả và chỉnh sửa không bao giờ lẫn giữa các Git worktree. Không có cơ chế tự động chuyển sang stdio: nếu server dùng chung không thể khởi động, kết nối MCP hoặc lần gọi công cụ sẽ thất bại. Hãy chạy `oma doctor` rồi thử lại.
-
-Để không dùng cơ chế này (opt out), đặt `serena.mode: stdio` trong `.agents/oma-config.yaml`.
-
-**Ví dụ:**
-```bash
-# Connect to a server you manage yourself
-oma bridge http://localhost:12341/mcp
-```
-
 ### stack detect
 
 Liệt kê các phần backend, frontend và mobile của dự án dựa trên manifest. Lệnh chỉ đọc: các tệp mà Git theo dõi hoặc không bỏ qua, không gồm thư mục phụ thuộc và thư mục build. `/stack-set` bắt đầu bằng lệnh này.
@@ -1454,7 +1369,6 @@ oma cleanup [--dry-run] [--json] [--output <format>]
 **Dọn dẹp:**
 - Các file `subagent-*.pid` mồ côi trong thư mục tạm của OS (`os.tmpdir()`: thường là `/tmp` trên Linux, `$TMPDIR` trên macOS, `%TEMP%` trên Windows).
 - Các file `subagent-*.log` mồ côi trong cùng thư mục đó.
-- **Serena language server mồ côi** — khi một MCP client (ví dụ Claude) thoát, `serena start-mcp-server` của nó được gán lại cho init và các LSP con (`tsserver`, `pyright`, …, hàng trăm MB) tiếp tục chạy mà không có client. Lệnh này thu hồi chúng. Trường hợp *rảnh nhưng vẫn còn gắn kết* được xử lý riêng bởi [`serena reap`](#serena).
 
 **Ví dụ:**
 ```bash
@@ -1468,68 +1382,61 @@ oma cleanup
 oma cleanup --json
 ```
 
-### serena
+### code
 
-Thu hồi bộ nhớ từ các language server theo project của Serena. Serena spawn một
-stack LSP (`tsserver`, `pyright`, …, ~300 MB) cho mỗi project đang mở và giữ ấm nó trong
-suốt session — khi mở nhiều project, mức dùng này cộng dồn lại. Reaper kill
-các LSP con đang rảnh; Serena tự phục hồi và spawn lại chúng ở tool call tiếp theo (không
-cần khởi động lại).
+Thiết lập `oma-code`, chương trình trả lời các câu hỏi của agent về code, và dùng nó để kiểm tra một Dart package.
 
 ```text
-oma serena reap [--dry-run] [--quiet]
-oma serena reaper enable [--dry-run]
-oma serena reaper disable [--dry-run]
-oma serena daemon gc [--quiet]
-oma serena check [--project <path>] [--dart-sdk <path>] [--timeout <duration>] [--staged]
-oma serena setup
+oma code install
+oma code check [--project <path>] [--dart-sdk <path>] [--timeout <duration>] [--staged]
 ```
 
 **Lệnh con:**
 
 | Lệnh | Mô tả |
 |:--------|:-----------|
-| `serena reap` | Thu hồi các LSP đang rảnh một lần ngay bây giờ. Lần chạy tương tác luôn thực thi; `--quiet` (đường chạy theo lịch) tuân theo opt-in `enabled`. |
-| `serena reap --dry-run` | Xem trước các mục tiêu sẽ bị thu hồi và lượng bộ nhớ dự kiến được giải phóng — không bao giờ kill. |
-| `serena reaper enable` | Cài một background task chạy `serena reap --quiet` mỗi 5 phút (launchd / systemd timer / Windows Task Scheduler). |
-| `serena reaper disable` | Gỡ background task đó. |
-| `serena daemon gc` | Dừng các Serena daemon dùng chung không có client nào trong suốt khoảng grace period rảnh. `--quiet` ẩn đầu ra cho task dọn dẹp định kỳ. |
-| `serena check` | Phân tích một Dart package qua Serena LSP dùng chung được quản lý. `--project` mặc định là `apps/mobile`; `--timeout` (mặc định `60s`) áp dụng cho cả khởi động lẫn phân tích; `--staged` từ chối các input khác với Git index. |
-| `serena setup` | Sửa adapter được quản lý và cài launcher tương thích `oma-dart-check`. |
+| `code install` | Tải `oma-code` của phiên bản OMA này cùng các compiler mà nó khởi chạy vào `$OMA_HOME/tools/oma-code/` (mặc định `~/.oma/tools/oma-code/`) và kiểm tra từng tệp tải về bằng SHA-256 của nó. `oma install` và `oma update` cũng làm như vậy. |
+| `code check` | Phân tích một Dart package bằng Dart SDK của project, ví dụ trong một Git hook. `--project` mặc định là `apps/mobile`; `--timeout` (mặc định `60s`) áp dụng cho từng câu hỏi; `--staged` từ chối các input khác với Git index. |
 
-**Chính sách:** `lru` (mặc định) giữ ấm `keep_warm` project hoạt động gần đây nhất
-và thu hồi phần còn lại; `idle` thu hồi mọi project rảnh quá `idle_minutes`. Một
-khoảng `grace_seconds` bảo vệ các tool call đang thực hiện.
+`oma-code` trả lời được những gì và cho ngôn ngữ nào: [Capability Providers](https://github.com/first-fluke/oh-my-agent/blob/main/docs/capability-providers.md#oma-code).
 
-**Cấu hình** (`.agents/oma-config.yaml`, opt-in — tắt theo mặc định):
+### code hotspots
 
-```yaml
-serena_reaper:
-  enabled: false     # gates the scheduled (--quiet) path; interactive reap always runs
-  policy: lru        # lru | idle
-  keep_warm: 2       # LRU: keep this many most-recently-active projects warm
-  idle_minutes: 10   # idle threshold / LRU secondary floor
-  grace_seconds: 90  # in-flight protection; SIGTERM→SIGKILL window
+Xếp hạng các file mã nguồn thay đổi thường xuyên và phức tạp: những ứng viên đầu tiên để refactor.
+
+```text
+oma code hotspots [path] [--limit <n>] [--json] [--output <format>]
 ```
 
-Thông tin chẩn đoán (trạng thái KEEP/REAP theo project và nguồn tín hiệu hoạt động) được
-hiển thị bởi [`oma doctor`](#doctor). Các Serena LSP mồ côi (client đã chết) được thu hồi
-bởi [`oma cleanup`](#cleanup) bất kể setting này.
+**Đối số:**
+
+| Đối số | Mô tả | Mặc định |
+|:---------|:-----------|:--------|
+| `path` | Thư mục có các file được xếp hạng | Thư mục hiện tại |
+
+**Tùy chọn:**
+
+| Flag | Mô tả |
+|:-----|:-----------|
+| `--limit <n>` | Số file được in ra (mặc định: `30`) |
+| `--json` | Xuất dạng JSON |
+| `--output <format>` | Định dạng đầu ra (`text` hoặc `json`) |
+
+**Hiển thị:** với mỗi file là `changes` (số commit trong một năm qua), `complexity` (tổng độ phức tạp cyclomatic của mọi hàm) và `score` (tích của hai giá trị), từ điểm cao nhất xuống. Lệnh đo 300 file mã nguồn thay đổi nhiều nhất.
+
+Cần có [lizard](https://github.com/terryyin/lizard): `uv tool install lizard` hoặc `pip install lizard`.
 
 **Ví dụ:**
 ```bash
-# See what would be reclaimed across all open projects
-oma serena reap --dry-run
+oma code hotspots --limit 4
+```
 
-# Reap idle LSPs once, right now
-oma serena reap
-
-# Turn on automatic 5-minute background reaping
-#   (set serena_reaper.enabled: true in oma-config.yaml first)
-oma serena reaper enable
-
-# Turn it back off
-oma serena reaper disable
+```text
+score  changes  complexity  file
+12328       67         184  cli/commands/update/run.ts
+11250       45         250  cli/__tests__/hooks-keyword-detector.test.ts
+10192       49         208  cli/commands/update/update-global.test.ts
+10040       20         502  cli/commands/skills/eval.test.ts
 ```
 
 ### visualize
@@ -2200,7 +2107,8 @@ Các cách viết cũ bị từ chối với `Unknown command`, `Unexpected argu
 | `verify <agent-type>` | `verify agent <agent-type>` |
 | `vault rm` | `vault delete` |
 | `recap --tool gemini`, `memory import --source gemini` | Không có thay thế: đã bỏ phần đọc lịch sử Gemini CLI; Antigravity có phần đọc riêng (`--tool antigravity`) |
-| `bridge <url>`, `OMA_BRIDGE_URL` | Trỏ thẳng MCP client tới URL; `oma bridge` luôn dùng server chung của dự án |
+| `bridge <url>`, `OMA_BRIDGE_URL` | Trỏ thẳng MCP client tới URL |
+| `serena check`, `serena setup` | `code check`, `code install` |
 | `search api <url>`, `search api:search`, `search rss <url>`, `search rss:google` | `search api fetch <url>`, `search api search`, `search rss fetch <url>`, `search rss google` |
 | `slide new`, `slide viewer`, `image list-vendors`, `video list-providers` | `slide create`, `slide preview`, `image vendor list`, `video provider list` |
 | `-r`, `--root` | `--project-root` |
@@ -2208,4 +2116,4 @@ Các cách viết cũ bị từ chối với `Unknown command`, `Unexpected argu
 | `--timeout-minutes <n>` | `--timeout <duration>` |
 | `--max-age-days <n>` | `--expires-after <duration>` (`schedule create`) hoặc `--max-age <duration>` (`memory gc`) |
 
-Chỉ `schedule:run` và `serena daemon:gc` vẫn được resolve, để các entry OS scheduler do các phiên bản cũ đăng ký tiếp tục hoạt động.
+Những gì các phiên bản cũ đã ghi vào scheduler, tệp MCP và Git hook vẫn hoạt động: `schedule:run`, `bridge`, `serena check`, `serena reap` và `serena daemon:gc` vẫn được phân giải.

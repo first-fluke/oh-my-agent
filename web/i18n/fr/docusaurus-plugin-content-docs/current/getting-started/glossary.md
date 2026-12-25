@@ -92,7 +92,7 @@ L1 est le [journal d’événements](#event-log) : l’état local des workflows
 
 ### Fournisseur de capacité {#capability-provider}
 
-Un fournisseur de capacité est l’outil ou le service externe qu’OMA utilise pour une capacité donnée, sélectionné sous `providers` dans `.agents/oma-config.yaml`. Les capacités sont la documentation (`docs`, par défaut `context7`), la recherche web (`web`, par défaut `native`), l’intelligence du code (`code_intelligence`, par défaut `serena`) et la mémoire sémantique (`semantic_memory`, par défaut `agentmemory`). Exécutez `oma link` après avoir changé de fournisseur. Voir [Clés de premier niveau](../guide/configuration-reference.md#top-level-keys) et [Valeurs par défaut importantes](./important-defaults.md).
+Un fournisseur de capacité est l’outil ou le service externe qu’OMA utilise pour une capacité donnée, sélectionné sous `providers` dans `.agents/oma-config.yaml`. Les capacités sont la documentation (`docs`, par défaut `context7`), la recherche web (`web`, par défaut `native`), l’intelligence du code (`code_intelligence`, par défaut `oma-code`) et la mémoire sémantique (`semantic_memory`, par défaut `agentmemory`). Exécutez `oma link` après avoir changé de fournisseur. Voir [Clés de premier niveau](../guide/configuration-reference.md#top-level-keys) et [Valeurs par défaut importantes](./important-defaults.md).
 
 ## Plans et fichiers source {#plans-and-source-files}
 

@@ -1,6 +1,6 @@
 ---
 title: Belangrijke standaardinstellingen
-description: De standaardinstellingen van oh-my-agent die routing, modelselectie, providers, updates, telemetrie, browser-MCP, Serena-transport en workflowherstel beïnvloeden.
+description: De standaardinstellingen van oh-my-agent die routing, modelselectie, providers, updates, telemetrie, browser-MCP, code-intelligence en workflowherstel beïnvloeden.
 ---
 
 # Belangrijke standaardinstellingen
@@ -18,7 +18,7 @@ De standaardinstellingen maken een eerste project bruikbaar en houden configurat
 | Antwoordtaal | Opgeslagen taal, anders de systeemtaal; fallback `en` | De installatie detecteert de taal zonder te vragen. Regionale locales worden gekoppeld aan een ondersteunde basistaal, zoals `ko_KR.UTF-8` → `ko`; niet-ondersteunde locales gebruiken `en`. De taal van de prompt van de gebruiker heeft voorrang op deze instelling. | `language` in `.agents/oma-config.yaml` |
 | Modelrouting ([modelpreset](./glossary.md#model-preset)) | `auto` | De native agentconfiguratie van de huidige runtime wordt gebruikt. Onbekende runtimes vallen terug op `agents.default.cli` wanneer die is ingesteld. | `model_preset`, `agents.default.cli` of `agents.<id>` |
 | Skillinhoud ([skillpreset](./glossary.md#skill-preset)) | Interactieve selectie; `all` bij een onbeheerde setup, tenzij `--preset` is opgegeven | Een preset selecteert skills. Gedeelde bestanden, alle workflow- en agentdefinities, hooks en de providerconfiguratie blijven onderdeel van de runtime-installatie; andere bestaande skills blijven behouden. | `oma install --preset <name>`; zie [presetgrenzen](./installation.md#presets) |
-| Code-intelligence ([capability-provider](./glossary.md#capability-provider)) | `serena` | Een nieuwe installatie probeert Serena te installeren en de MCP-configuratie ervan te koppelen. | `providers.code_intelligence: gortex` of `serena` |
+| Code-intelligence ([capability-provider](./glossary.md#capability-provider)) | `oma-code` | Installatie en update halen `oma-code` op met de compilers die het start en voegen het toe aan de MCP-configuratie van elke host. Symbolen, gebruik en fouten werken voor TypeScript, JavaScript, Python en Dart; voor andere talen zijn er tekstzoeken en bestandslijsten. | `providers.code_intelligence: gortex` |
 | Code-search guard | `block` | Zolang een code-intelligenceprovider is geconfigureerd, weigert een PreToolUse-hook de native `Grep`/`Glob` en recursief zoeken via de shell (`rg`, `grep -r`, `find -name`) en verwijst die de agent naar de tools van de provider. Zoekopdrachten die beperkt blijven tot bevestigde uitsluitingen of paden buiten het project zijn toegestaan. De hook vermeldt geen bypass voor de broncode van het project. | `providers.code_intelligence_guard: off` |
 | Rol-guard | aan | In Claude Code en Codex weigert een PreToolUse-hook wijzigingen aan het project door rollen die alleen reviewen of onderzoek doen, en wijzigingen aan `.agents/` door elke rol. Hun resultaatbestanden zijn toegestaan. Een wijziging via een shellcommando wordt niet gezien. | `role_guard.enabled: false` |
 | Semantisch geheugen | `agentmemory` | Installatie en update hergebruiken een gezond AgentMemory-endpoint of installeren en starten de beheerde lokale service. Als de installatie, het opstarten of de health check van AgentMemory mislukt, geven `oma install` en `oma update` een waarschuwing en worden ze toch voltooid; voer `oma memory status` en `oma memory setup --start` uit om dit te herstellen. Expliciete aangepaste endpoints worden gecontroleerd zonder ze te vervangen. | `providers.semantic_memory: honcho` of `none`; `OMA_NO_AGENTMEMORY=1` slaat de AgentMemory-setup over. |
@@ -28,11 +28,7 @@ De standaardinstellingen maken een eerste project bruikbaar en houden configurat
 | Automatische CLI-update | ingeschakeld | De CLI controleert op updates tenzij je dit uitschakelt. Zijn de projectassets nieuwer dan de CLI, dan melden hooks dat aan de agent en werken ze alleen de CLI op de achtergrond bij. | `auto_update_cli: false` |
 | Datumnotatie | `ISO` | Datums gebruiken ISO-notatie als het project geen formaat instelt. | `date_format: US` of `EU` |
 | Tijdzone | systeemtijdzone | Geplande en gerapporteerde tijden volgen de host wanneer `timezone` ontbreekt. | `timezone: Australia/Sydney` (of een andere IANA-naam) |
-| Serena-transport | `bridge` | Sessies delen één Serena-server per project. De bridge is het enige pad: hij start een daemon die midden in een sessie sterft zelf opnieuw op, en er is geen automatische stdio-fallback. | `serena.mode: stdio` |
-| Automatische Serena-update | ingeschakeld | `oma update` werkt de lokale Serena-tool indien mogelijk bij. | `serena.auto_update: false` |
-| Serena-projectvertrouwen | alle projecten vertrouwen | In verse Serena 2.x-configuraties waar `trusted_project_path_patterns` ontbreekt of leeg is, zet OMA `["**"]` zodat de `ls_specific_settings` van het project gelden. Een project vertrouwen staat ook zijn `activation_command` toe; door de gebruiker gedefinieerde patronen worden nooit overschreven. | `serena.trust_all_projects: false` |
 | Browser DevTools MCP | niet ingesteld | Bestaande browservermeldingen blijven behouden; een nieuwe interactieve installatie biedt `aside` aan. | `mcp.devtools_browsers: [aside]`, `[chrome]`, `[firefox]`, `[ego]` of `[]` |
-| Serena Reaper | gepland pad uitgeschakeld | `serena_reaper.enabled: false` houdt periodiek opruimen uitgeschakeld. Interactief uitvoeren met `oma serena reap` blijft mogelijk. | `serena_reaper.enabled: true` plus `oma serena reaper enable` |
 
 De providernamen en standaardwaarden komen uit de runtime-loaders en installerprompts. Het configuratiebestand dat de installer maakt, bevat opmerkingen over de beschikbare secties; gebruik die opmerkingen als schema voor de betreffende versie.
 
@@ -58,13 +54,9 @@ De `free`-preset levert standaardwaarden voor alle drie de providerinstellingen:
 
 Als `mcp.devtools_browsers` ontbreekt, betekent dat: “huidige browservermeldingen ongemoeid laten”. Een expliciete lege lijst verwijdert browservermeldingen tijdens de reconciliatie. Browser-MCP-processen draaien per agentsessie; schakel ze dus alleen in wanneer een taak een browser bestuurt.
 
-De standaardmodus `bridge` van Serena beperkt het aantal dubbele language-serverprocessen wanneer meerdere agenten in één project werken. Er is geen automatische stdio-fallback: de bridge is het enige pad en herstelt zichzelf — sterft de gedeelde daemon midden in een sessie, dan start de bridge een vervanger en initialiseert hij de sessie opnieuw, en zolang Serena niet beschikbaar is blokkeert de codezoek-guard native zoeken niet meer. `stdio` blijft een expliciete keuze voor strikte procesisolatie. Serena herstelt zijn language-server-kindprocessen bij de volgende toolaanroep vanzelf; de memory-reaper staat daar los van en hoeft voor normaal gebruik niet te worden ingeschakeld.
-
-Serena 2.x laat `trusted_project_path_patterns` leeg in verse configuraties, waardoor `ls_specific_settings` op projectniveau (inclusief de Dart SDK- en lazy-analysis-instellingen van OMA) worden genegeerd. OMA vertrouwt standaard alle projecten door `trusted_project_path_patterns: ["**"]` alleen te schrijven wanneer de sleutel ontbreekt of leeg is; bestaande gebruikerspatronen blijven behouden. Omdat vertrouwde projecten ook een `activation_command` kunnen uitvoeren, stel je `serena.trust_all_projects: false` in `oma-config.yaml` in als je wilt dat OMA het vertrouwen niet beheert.
+`oma-code` laat niets draaien: een vraag start de compiler die ze nodig heeft en beëindigt die met het antwoord. Het vervangt Serena. De eerste `oma update` vanaf een versie met Serena vervangt de MCP-vermeldingen die OMA heeft geschreven, beëindigt de gedeelde Serena-servers van OMA zodra geen sessie ze meer gebruikt, en verwijdert hun timers. Je `.serena/`-mappen, de tool `serena-agent` en een Serena die je zelf hebt ingesteld, blijven staan. Wil je Serena blijven gebruiken, voeg het dan onder een andere naam dan `serena` toe aan je agent.
 
 Telemetrie staat standaard op opt-out. Met `telemetry: true` verwijdert OMA bij de volgende link of update de opt-outvermeldingen van vendors. Daardoor kunnen vendorfeatures die telemetrie nodig hebben opnieuw worden ingeschakeld. Deze instelling regelt wijzigingen in vendorintegraties; ze verandert niet de sessiekostenbestanden die OMA voor zijn eigen administratie schrijft.
-
-De gebruiksrapportage van Serena staat hier los van en is standaard uit: OMA zet `SERENA_USAGE_REPORTING=false` voor de Serena die het start en in de `stdio`-MCP-vermeldingen die het schrijft. Wil je de rapportage behouden, zet de variabele dan op `true` in je omgeving of in het `env`-blok van de Serena-MCP-vermelding, dat daar voorrang heeft.
 
 ## Herstelpaden
 
@@ -72,9 +64,8 @@ De gebruiksrapportage van Serena staat hier los van en is standaard uit: OMA zet
 |---|---|---|
 | Vendorbestanden zijn verouderd | `oma doctor` en `oma link --dry-run` | Voer na het bewerken van `.agents/` `oma link <vendor>` uit; behoud de SSOT als bron. |
 | Een model wordt niet geaccepteerd | `oma doctor --profile` | Schakel over naar `auto`, gebruik een ingebouwde preset of definieer een modelslug onder `models:`. |
-| Serena-tools lopen een time-out | `oma doctor` en de providersectie | Probeer `serena.mode: stdio`; als geheugendruk het probleem is, bekijk je eerst `oma serena reap --dry-run`. |
+| De tools van `oma-code` ontbreken of antwoorden niet | `oma doctor`, sectie Capability providers | Voer `oma code install` uit en start daarna een nieuwe sessie. |
 | Een [persistente workflow](./glossary.md#persistent-workflow) stopt niet | `.agents/state/*-state.json` | Zeg `workflow done`; inspecteer het statusbestand alleen als de workflow niet heeft opgeruimd. |
-| Een geplande reaper doet niets | `oma doctor`-sectie Serena Reaper | Stel `serena_reaper.enabled: true` in en voer daarna `oma serena reaper enable` uit. |
 | Lokale configuratie verhindert het opstarten | foutpad van `oma doctor` | Herstel of verwijder de lokale overlay. |
 
 Ga verder met [Installatie](./installation.md), [Modellen per agent](../guide/per-agent-models.md) of [Semantiek van oma-config](../guide/oma-config-semantics.md). Zie [Probleemoplossing](../guide/troubleshooting.md) voor problemen die hier niet staan.

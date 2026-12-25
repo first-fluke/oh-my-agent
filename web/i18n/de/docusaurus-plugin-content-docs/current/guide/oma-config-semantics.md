@@ -81,8 +81,6 @@ Führe `oma update` aus, um eine ältere CUE-Konfiguration zu migrieren. OMA sic
 | Schlüssel | Standardwert | Wann angewendet |
 |-----|---------|--------------|
 | `auto_update_cli` | `true` | Beide Dateien fehlen oder der Schlüssel fehlt |
-| `serena.mode` | `bridge` | Beide Dateien fehlen oder der Schlüssel fehlt |
-| `serena.auto_update` | `true` | Beide Dateien fehlen oder der Schlüssel fehlt |
 | `telemetry` | `false` | Beide Dateien fehlen oder der Schlüssel fehlt |
 | `vendor_auto_update` | nicht gesetzt | Beide Dateien fehlen oder der Schlüssel fehlt; die Update-Einstellungen der Vendors bleiben dann unverändert |
 | `language` | `en` | Beide Dateien fehlen oder der Schlüssel fehlt |
@@ -106,6 +104,6 @@ für das semantische Gedächtnis überschreibt eine globale AgentMemory-Auswahl.
 - `diagram` ist ausgemustert und wird ignoriert: `archify` und `stack-diagram` werden jetzt direkt als Upstream-Agenten-Skills aufgelöst, ohne eigenen CLI-Befehl und ohne Konfigurationsabschnitt. Siehe [Diagramm-Engine](/docs/guide/diagram-engine).
 - `video.hyperframes.check_interval_min` drosselt die Prüfungen auf die neueste Version der HyperFrames-Toolchain pro Lauf (`oma video compose`, `oma update`); die Skills heygen-com/hyperframes werden über die skills-CLI installiert.
 - `market` (`path|python|save_dir`) konfiguriert die installierte `last30days`-Engine hinter `oma market`; `managed|channel|check_interval_min` sind veraltet und werden ignoriert. Siehe [Marktforschung](/docs/guide/market-research).
-- Das typisierte Laufzeitschema umfasst `providers`, `free`, `agents`, `models`, `vendors`, `session`, `docs` und die sparsamen Skill-Abschnitte. Ausgelieferte Vorlagen enthalten außerdem verbrauchereigene Blöcke wie `scm`, `memory`, `serena_reaper` und `mcp`; deren Verbraucher besitzen die jeweiligen Unterschlüssel. Leiten Sie aus dieser Liste keinen Schlüssel ab, sondern verwenden Sie die [Konfigurationsreferenz](/docs/guide/configuration-reference) und den Leitfaden des jeweiligen Features.
+- Das typisierte Laufzeitschema umfasst `providers`, `free`, `agents`, `models`, `vendors`, `session`, `docs` und die sparsamen Skill-Abschnitte. Ausgelieferte Vorlagen enthalten außerdem verbrauchereigene Blöcke wie `scm`, `memory` und `mcp`; deren Verbraucher besitzen die jeweiligen Unterschlüssel. Leiten Sie aus dieser Liste keinen Schlüssel ab, sondern verwenden Sie die [Konfigurationsreferenz](/docs/guide/configuration-reference) und den Leitfaden des jeweiligen Features.
 - Das direkte Bearbeiten von `oma-config.yaml` ist sicher. `oma install` und `oma update` ersetzen Felder auf Regex-Ebene und bewahren benutzerseitig bearbeitete Schlüssel, die sie nicht verwalten (z. B. eigene `agents:`-Überschreibungen oder `session.quota_cap`).
 - `oma update` hängt zusätzlich Top-Level-Schlüssel an, die die ausgelieferte Vorlage definiert, die Ihre Datei aber nicht enthält (mit Vorlagenstandards unter einem Marker `# Added by oma update`). Bereits vorhandene Schlüssel werden nie geändert; ihr Inhalt bleibt byte-identisch. Absichtlich gelöschte Schlüssel erscheinen mit dem Vorlagenstandard erneut. Setzen Sie den Wert ausdrücklich, statt den Schlüssel zu löschen, wenn Sie ihn deaktivieren möchten.

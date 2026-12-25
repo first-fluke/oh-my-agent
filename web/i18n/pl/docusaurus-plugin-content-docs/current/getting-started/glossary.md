@@ -92,7 +92,7 @@ L1 to [dziennik zdarzeń](#event-log): lokalny stan workflowu, do którego możn
 
 ### Dostawca możliwości {#capability-provider}
 
-Dostawca możliwości to zewnętrzne narzędzie lub usługa, z której OMA korzysta dla jednej możliwości, wybierane w sekcji `providers` w `.agents/oma-config.yaml`. Możliwości to dokumentacja (`docs`, domyślnie `context7`), wyszukiwanie w sieci (`web`, domyślnie `native`), inteligencja kodu (`code_intelligence`, domyślnie `serena`) oraz pamięć semantyczna (`semantic_memory`, domyślnie `agentmemory`). Po zmianie dostawcy uruchom `oma link`. Zobacz [Klucze najwyższego poziomu](../guide/configuration-reference.md#top-level-keys) oraz [Ważne wartości domyślne](./important-defaults.md).
+Dostawca możliwości to zewnętrzne narzędzie lub usługa, z której OMA korzysta dla jednej możliwości, wybierane w sekcji `providers` w `.agents/oma-config.yaml`. Możliwości to dokumentacja (`docs`, domyślnie `context7`), wyszukiwanie w sieci (`web`, domyślnie `native`), inteligencja kodu (`code_intelligence`, domyślnie `oma-code`) oraz pamięć semantyczna (`semantic_memory`, domyślnie `agentmemory`). Po zmianie dostawcy uruchom `oma link`. Zobacz [Klucze najwyższego poziomu](../guide/configuration-reference.md#top-level-keys) oraz [Ważne wartości domyślne](./important-defaults.md).
 
 ## Plany i pliki źródłowe {#plans-and-source-files}
 

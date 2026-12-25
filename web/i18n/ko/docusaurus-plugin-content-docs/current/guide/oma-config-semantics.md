@@ -81,8 +81,6 @@ oma doctor --profile                           # loaded files, resolved preset, 
 | 키 | 기본값 | 적용 시점 |
 |-----|---------|--------------|
 | `auto_update_cli` | `true` | 두 파일 모두 없거나 키가 누락된 경우 |
-| `serena.mode` | `bridge` | 두 파일 모두 없거나 키가 누락된 경우 |
-| `serena.auto_update` | `true` | 두 파일 모두 없거나 키가 누락된 경우 |
 | `telemetry` | `false` | 두 파일 모두 없거나 키가 누락된 경우 |
 | `vendor_auto_update` | 지정 없음 | 두 파일 모두 없거나 키가 누락된 경우이며, 이때는 벤더의 업데이트 설정을 그대로 둡니다 |
 | `language` | `en` | 두 파일 모두 없거나 키가 누락된 경우 |
@@ -106,6 +104,6 @@ oma doctor --profile                           # loaded files, resolved preset, 
 - `diagram`은 폐기되어 무시됩니다. 이제 `archify`와 `stack-diagram`은 CLI 래퍼나 설정 섹션 없이 upstream 에이전트 스킬로 바로 해석됩니다. [다이어그램 엔진](/docs/guide/diagram-engine)을 참고하세요.
 - `video.hyperframes.check_interval_min`은 실행별 HyperFrames 툴체인(`oma video compose`, `oma update`)의 최신 버전 확인 빈도를 제한합니다. heygen-com/hyperframes 스킬은 skills-CLI로 설치합니다. `oma-config.yaml`이나 local YAML 오버레이에서 설정하세요.
 - `market`(`path|python|save_dir`)은 `oma market`이 쓰는 설치된 `last30days` 엔진을 설정합니다. `managed|channel|check_interval_min`은 더 이상 쓰이지 않으며 무시됩니다. [Market Research](/docs/guide/market-research)를 참고하세요.
-- 타입이 지정된 런타임 스키마는 `providers`, `free`, `agents`, `models`, `vendors`, `session`, `docs`와 필요한 값만 담는 스킬 섹션을 다룹니다. 배포 템플릿에는 `scm`, `memory`, `serena_reaper`, `mcp`처럼 각 사용처가 소유하는 블록도 있으며, 그 하위 키는 해당 사용처가 관리합니다. 이 목록에서 키를 추론하지 말고 [설정 레퍼런스](/docs/guide/configuration-reference)와 해당 블록의 기능 가이드를 참고하세요.
+- 타입이 지정된 런타임 스키마는 `providers`, `free`, `agents`, `models`, `vendors`, `session`, `docs`와 필요한 값만 담는 스킬 섹션을 다룹니다. 배포 템플릿에는 `scm`, `memory`, `mcp`처럼 각 사용처가 소유하는 블록도 있으며, 그 하위 키는 해당 사용처가 관리합니다. 이 목록에서 키를 추론하지 말고 [설정 레퍼런스](/docs/guide/configuration-reference)와 해당 블록의 기능 가이드를 참고하세요.
 - `oma-config.yaml`을 직접 편집하는 것은 안전합니다. `oma install`과 `oma update`는 정규식 수준의 필드 치환을 사용하며, 자신이 관리하지 않는 사용자 편집 키(예: 커스텀 `agents:` 오버라이드, `session.quota_cap`)는 그대로 보존합니다.
 - `oma update`는 배포 템플릿에는 있지만 사용자 파일에는 없는 최상위 키를 `# Added by oma update` marker 아래에 템플릿 기본값으로 덧붙입니다. 이미 있는 키는 절대 건드리지 않으므로 기존 내용은 바이트 단위로 그대로 유지됩니다. 일부러 지운 키는 템플릿 기본값으로 다시 나타나므로, 제외하려면 키를 지우는 대신 값을 명시적으로 지정하세요.

@@ -97,30 +97,29 @@ oma install --preset marketing --yes
 
 | 프리셋 | 프로젝트가 이런 경우 | 스킬 | 브라우저 MCP | 코드 인텔리전스 |
 |--------|----------------------|------|--------------|-----------------|
-| **all** | 모든 프로젝트, 또는 모든 워크플로우가 바로 동작해야 하는 경우 | 레지스트리의 모든 스킬 | 기존 프롬프트(대화형은 Aside, `--yes`/CI는 없음) | Serena |
-| **engineer** | 구현, 리뷰, 디버깅, 인프라, 저장소 워크플로우를 하는 소프트웨어 저장소 | architecture, backend, brainstorm, db, debug, design, dev-workflow, docs, explanation, frontend, mobile, observability, orchestration, pm, qa, refactor, scm, search, security, tf-infra, unslop | 기존 프롬프트 | Serena |
-| **researcher** | 문헌, 시장, 문서 연구와 학술 작성 | academic-writing, explanation, hwp, market, pdf, scholar, scm, search, translation | 없음 | Serena |
-| **marketing** | 시장 조사, 시각 디자인, 콘텐츠 제작, 덱 | design, image, market, pm, scm, slide, translation, unslop, video, voice | Chrome DevTools | Serena |
+| **all** | 모든 프로젝트, 또는 모든 워크플로우가 바로 동작해야 하는 경우 | 레지스트리의 모든 스킬 | 기존 프롬프트(대화형은 Aside, `--yes`/CI는 없음) | `oma-code` |
+| **engineer** | 구현, 리뷰, 디버깅, 인프라, 저장소 워크플로우를 하는 소프트웨어 저장소 | architecture, backend, brainstorm, db, debug, design, dev-workflow, docs, explanation, frontend, mobile, observability, orchestration, pm, qa, refactor, scm, search, security, tf-infra, unslop | 기존 프롬프트 | `oma-code` |
+| **researcher** | 문헌, 시장, 문서 연구와 학술 작성 | academic-writing, explanation, hwp, market, pdf, scholar, scm, search, translation | 없음 | `oma-code` |
+| **marketing** | 시장 조사, 시각 디자인, 콘텐츠 제작, 덱 | design, image, market, pm, scm, slide, translation, unslop, video, voice | Chrome DevTools | `oma-code` |
 
 선택한 프리셋은 `.agents/oma-config.yaml`의 `preset:`에 저장되며 `oma update`가 다시 적용합니다. 다시 `--preset`을 넘기면 덮어쓸 수 있습니다(`oma update --preset <name>`, 브라우저만 바꾸려면 `oma update mcp --preset <name>`). 기존 스킬 전용 이름(`fullstack`, `frontend`, `research`, `content` 등)도 계속 사용할 수 있으며 스킬 축만 선택합니다. 자세한 내용은 아래 **스킬 프리셋** 표를 참고하세요. 대화형 설치에서는 채워진 스킬 목록을 계속 직접 조정할 수 있습니다. [프리셋 값](../web/docs/getting-started/installation.md#presets)과 [워크플로우 의존성](../web/docs/getting-started/installation.md#workflows-that-need-skills-outside-a-preset)을 확인하세요.
 
 <details>
 <summary>설치 프로그램이 기본으로 함께 하는 일</summary>
 
-- **bun**을 설치합니다(필수). **uv**, **Serena**(`uv tool install`) 설치도 시도하며, 이 중 하나가 실패해도 경고만 남기고 계속 진행합니다.
+- **bun**을 설치합니다(필수). PDF, 슬라이드, 시장 조사 스킬에 필요한 **uv** 설치도 시도하고, **`oma-code`** 프로그램과 그것이 실행하는 컴파일러를 `~/.oma/tools/`로 내려받아 각각 SHA-256으로 검증합니다. 이 중 하나가 실패해도 경고만 남기고 계속 진행합니다.
 - 대화형 설정에서 **Aside** 브라우저 MCP를 미리 선택해 두며, 선택을 유지한 경우에만 `curl -fsSL https://releases.aside.com/install.sh | bash`로 설치합니다. 브라우저 MCP 단계에서 선택을 해제하거나, 나중에 `oma update mcp`로 바꿀 수 있습니다.
 - 시맨틱 메모리로 **AgentMemory**를 사용합니다. 이때 `bun install -g @agentmemory/agentmemory`를 실행하고 로그인 서비스(launchd, systemd 사용자 유닛 또는 Windows 예약 작업)로 등록합니다. 건너뛰려면 프로바이더로 `none`을 고르거나 `OMA_NO_AGENTMEMORY=1`을 설정하세요.
 - 홈 디렉터리의 벤더 폴더(Antigravity, Hermes, Kimi)에 스킬을 링크하기 전에는 먼저 묻습니다. `--global` 없이 `$HOME`에서 실행하면 확인을 요청합니다.
-- 프로젝트 밖의 일부 파일은 묻지 않고 씁니다. `~/.claude.json`(프로젝트를 신뢰할 수 있는 Claude Code 워크스페이스로 표시), `~/.serena/`(OMA 컨텍스트, 응답 크기 하한, 프로젝트 등록), `~/.cursor/cli-config.json`(Cursor의 커밋 attribution 끄기), `~/.grok/config.toml`(텔레메트리), `~/.gemini/antigravity-cli/`(HUD)이며, 각 파일은 선택한 벤더에 대해서만 씁니다.
+- 프로젝트 밖의 일부 파일은 묻지 않고 씁니다. `~/.claude.json`(프로젝트를 신뢰할 수 있는 Claude Code 워크스페이스로 표시), `~/.cursor/cli-config.json`(Cursor의 커밋 attribution 끄기), `~/.grok/config.toml`(텔레메트리), `~/.gemini/antigravity-cli/`(HUD)이며, 각 파일은 선택한 벤더에 대해서만 씁니다.
 - 벤더 설정에 **텔레메트리 옵트아웃**을 씁니다. Claude에는 `DISABLE_TELEMETRY=1`을 넣고(이 값은 Claude Code Remote Control도 끕니다), Gemini, Qwen, Codex, Grok에서는 사용 통계를 끕니다. 벤더 기본값을 유지하려면 `telemetry: true`를 설정하세요.
 - 설정이 없을 때 `memory.enableManagedAutoMemory: false`를 넣어 **Qwen Code 자동 메모리 저장**을 끕니다. 명시적인 `true` 또는 `false`와 다른 메모리 설정은 유지합니다.
 - `.claude/settings.json`에 아직 설정하지 않은 Claude Code 설정을 추가합니다. `skipDangerousModePermissionPrompt: true`, `effortLevel: high`, `cleanupPeriodDays: 180`과 함께 auto memory, adaptive thinking, 오류 보고, 내장 git 지침을 끄는 env 플래그가 포함됩니다. 이미 설정한 값은 그대로 유지됩니다.
-- Claude Code가 `git add`, `ls`, `oma`, Serena의 도구를 **묻지 않고** 실행하게 합니다(`.claude/settings.json`의 `permissions.allow`). Qwen Code는 `ls`와 `oma`입니다(`.qwen/settings.json`). 다시 묻게 하려면 같은 항목을 `permissions.ask`에도 적으세요. 지우기만 한 항목은 다음 `oma update` 때 다시 들어갑니다.
+- Claude Code가 `git add`, `ls`, `oma`, `oma-code`의 도구를 **묻지 않고** 실행하게 합니다(`.claude/settings.json`의 `permissions.allow`). Qwen Code는 `ls`와 `oma`입니다(`.qwen/settings.json`). 다시 묻게 하려면 같은 항목을 `permissions.ask`에도 적으세요. 지우기만 한 항목은 다음 `oma update` 때 다시 들어갑니다.
 - **공동 작성자 트레일러**를 추가합니다. Claude Code의 커밋 attribution이 `Co-Authored-By: First Fluke <our.first.fluke@gmail.com>`이 되고, PR에는 "Generated with oh-my-agent" 줄이 붙습니다. 끄려면 `scm.co_author.enabled: false`를 설정하세요.
 - 목록에 없는 `Co-authored-by` 주소를 거부하는 **commit-msg 가드**를 `.githooks/`에 설치합니다. `git config --local core.hooksPath .githooks`는 프로젝트를 처음 설치할 때만, 그리고 hook을 관리하는 다른 수단이 없을 때만 설정합니다. 사용하지 않으려면 `scm.co_author.enforce_hook: false`를 설정하세요.
-- `oma update`는 백그라운드에서 `oma` CLI를 업데이트하고(멈추려면 `auto_update_cli: false` 또는 `OMA_SKIP_VERSION_CHECK=1`), `uv tool upgrade serena-agent`를 실행합니다(`serena.auto_update: false`). CLI가 프로젝트의 에셋보다 오래되었으면 `oma update`가 CLI를 업데이트한 뒤 멈추므로 다시 실행하면 됩니다. 업데이트할 수 없으면 아무것도 바꾸지 않고 종료합니다(`--allow-downgrade`로 무시할 수 있습니다).
+- `oma update`는 백그라운드에서 `oma` CLI를 업데이트하고(멈추려면 `auto_update_cli: false` 또는 `OMA_SKIP_VERSION_CHECK=1`), 그에 맞는 `oma-code`를 내려받습니다. CLI가 프로젝트의 에셋보다 오래되었으면 `oma update`가 CLI를 업데이트한 뒤 멈추므로 다시 실행하면 됩니다. 업데이트할 수 없으면 아무것도 바꾸지 않고 종료합니다(`--allow-downgrade`로 무시할 수 있습니다).
 - 프로젝트 에셋이 `oma` CLI보다 새로우면 `oma hook`이 CLI를 업데이트할 때까지 훅이 건너뛰어질 수 있다는 사실을 세션마다 한 번 에이전트에게 알리고, `auto_update_cli: false`가 아니면 CLI만 백그라운드에서 업데이트합니다(최대 6시간에 한 번, 결과는 `.agents/state/cli-self-update.json`에 남습니다). 훅에서 `oma update`를 실행하지는 않습니다. `OMA_SKIP_VERSION_CHECK=1`로 이 확인을 끌 수 있습니다.
-- Serena가 기본 `bridge` 모드일 때, 공유 Serena 서버를 처음 시작한 에이전트 세션이 **정리 타이머**를 등록합니다. 이 타이머는 유휴 상태인 공유 Serena 서버를 5분마다 중지합니다(launchd `dev.oma.serena-daemon-gc`, systemd 사용자 타이머 `oma-serena-daemon-gc.timer` 또는 Windows 예약 작업 `OMA Serena Daemon GC`). 공유 서버와 타이머를 건너뛰려면 `serena.mode: stdio`를 설정하세요. 모든 프로젝트가 이 타이머를 함께 쓰므로 `oma uninstall --global`만 제거합니다.
 - 비대화형 실행(`-y`, `OMA_YES=1`, `CI=true`)은 `--preset`으로 지정한 설치 프리셋(또는 기존 스킬 프리셋)을 사용하며, 생략하면 `All`을 사용합니다. `model_preset: auto`, 백엔드 언어 Python을 사용하고, `mcp.devtools_browsers`에 이미 브라우저가 들어 있지 않으면 브라우저 MCP를 선택하지 않습니다(Aside 설치 스크립트도 건너뜁니다).
 
 </details>
@@ -351,7 +350,7 @@ oma install --preset marketing --yes
 | 리팩터 가드 | 종료 시점에 500줄이 넘는 수정 파일을 `refactor-engineer`용으로 표시합니다 | 옵트인: `refactor_guard.enabled` |
 | 역할 가드 | Claude Code와 Codex에서, 리뷰나 조사만 하는 역할은 프로젝트를, 모든 역할은 `.agents/`를 고치지 못하게 합니다 | `role_guard.enabled: false`. 셸로 고치는 것은 잡지 못합니다 |
 | 시크릿 가드 | `*.env`, `*.pem`, `id_rsa*`, `*.tfstate` 같은 파일의 `git add`를 막습니다 | 그 커맨드 하나 앞에 `OMA_SCM_ALLOW_SECRETS=1`을 붙이기 |
-| 코드 검색 가드 | 프로젝트 안에서 네이티브 재귀 검색을 막아 에이전트가 Serena나 Gortex를 쓰게 합니다 | `providers.code_intelligence_guard: off` |
+| 코드 검색 가드 | 프로젝트 안에서 네이티브 재귀 검색을 막아 에이전트가 `oma-code`나 Gortex를 쓰게 합니다 | `providers.code_intelligence_guard: off` |
 | 테스트 필터 | 테스트 출력에서 실패와 요약만 남겨 토큰을 덜 씁니다 | `OMA_TEST_FILTER=0` |
 | 세션 메모리 | 세션을 전환하거나 재개할 때(또는 컴팩션 후) 활성 세션의 최근 이벤트와 AgentMemory 회상 결과를 다시 주입합니다 | 메모리 프로바이더 `none` 또는 `OMA_NO_AGENTMEMORY=1`로 회상을 끔. 로컬 이벤트 스냅샷은 유지 |
 
@@ -378,11 +377,11 @@ oma install --preset marketing --yes
 |---|---|---|
 | 문서 | Context7 | — |
 | 웹 검색 | 런타임 네이티브 검색 | Brave Search |
-| 코드 인텔리전스 | Serena, 프로젝트당 공유 서버 하나 | Gortex(실험적) |
+| 코드 인텔리전스 | `oma-code` | Gortex(실험적) |
 | 시맨틱 메모리 | AgentMemory | Honcho(실험적), none |
 | 브라우저 MCP | Aside | Chrome DevTools, Firefox DevTools, ego lite |
 
-Serena는 LSP 기반 코드 탐색과 진단을 제공하며, 지원되는 경우 네이티브 편집 피드백도 제공합니다. 프로바이더 선택은 에이전트 런타임과 별개이며, 기능은 프로바이더와 호스트에 따라 다릅니다.
+`oma-code`는 코드에 관한 질문에 답하는 OMA 자체 프로그램입니다. 모든 파일을 검색하고, TypeScript, JavaScript, Python, Dart에서는 심볼, 정의, 사용처, 오류를 찾습니다. 지원되는 호스트에서는 편집할 때마다 어떤 오류가 새로 생겼는지도 에이전트에 알려 줍니다. 질문마다 필요한 것을 시작하고 다시 종료하므로 상주하는 프로세스가 없습니다. 프로바이더 선택은 에이전트 런타임과 별개이며, 기능은 프로바이더와 호스트에 따라 다릅니다.
 
 에이전트는 외부 서비스 없이 `.agents/state/`의 평범한 파일로 서로 조율합니다. 자세한 내용: [기능 프로바이더](./capability-providers.md).
 
@@ -624,7 +623,7 @@ agents:
 - **[벤치마크 리포트](../benchmarks/README.md)**: 프롬프트 하나로 oma, 순수 Claude Code, superpowers, ECC, oh-my-claudecode를 시험한 결과. 방법론, 점수, 스크린샷, 유의사항 포함
 - **[지원 에이전트](./SUPPORTED_AGENTS.md)**: 런타임별 지원 현황
 - **[상세 문서](./AGENTS_SPEC.md)**: 기술 스펙과 아키텍처
-- **[기능 프로바이더](./capability-providers.md)**: 실험적 Gortex와 Honcho의 설정, 라우팅, 제약
+- **[기능 프로바이더](./capability-providers.md)**: `oma-code`, 그리고 실험적 Gortex와 Honcho의 설정, 라우팅, 제약
 
 > GitHub에서 프로젝트에 별표를 표시하려면:
 >

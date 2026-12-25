@@ -128,7 +128,7 @@ oma uninstall --global --dry-run
 oma uninstall --global
 ```
 
-O comando de desinstalação separa arquivos pertencentes ao oma de arquivos pertencentes ao usuário. Ele remove apenas as skills registradas como gerenciadas pelo OMA em `managed-skills.json`, em `.agents/state/`; o marcador `<!-- oma:generated -->` identifica os arquivos de prompt do Copilot gerados. Conteúdo do usuário (`oma-config.yaml`, `mcp.json` e skills não registradas como gerenciadas) nunca é apagado. Execute `--dry-run` primeiro para ver a lista exata.
+O comando de desinstalação separa arquivos pertencentes ao oma de arquivos pertencentes ao usuário. Ele remove apenas as skills registradas como gerenciadas pelo OMA em `managed-skills.json`, em `.agents/state/`; o marcador `<!-- oma:generated -->` identifica os arquivos de prompt do Copilot gerados. Ele também retira de todas as pastas dos fornecedores os hooks, os agentes gerados e as entradas MCP do OMA, e remove o serviço AgentMemory, o `oma-code` e os timers que versões antigas configuraram para o Serena. Conteúdo do usuário (`oma-config.yaml`, `mcp.json` e skills não registradas como gerenciadas) nunca é apagado. Execute `--dry-run` primeiro para ver a lista exata.
 
 Para desinstalar uma instalação de projeto, omita `--global`:
 
@@ -157,7 +157,7 @@ Os dados globais ficam em `~/.oma` por padrão. Quando `OMA_HOME` está definido
 | Definições globais, configuração, metadados de instalação | `~/.oma/.agents/` |
 | Manifesto de agendamentos, ambiente capturado, logs de execução | `~/.oma/schedule/` |
 | Backups globais | `~/.oma/backup/` |
-| Registro, locks e logs do Serena | `~/.oma/state/serena/` |
+| `oma-code` e os compiladores que ele inicia | `~/.oma/tools/oma-code/` |
 | Índice de nomes de chaves do vault | `~/.oma/state/vault-index.json` |
 | Perfis, sessões L1, runtime de projeto | `~/.oma/u/<profile>/` (`<OMA_STATE_HOME>/u/<profile>/` quando `OMA_STATE_HOME` está definido) |
 

@@ -118,14 +118,12 @@ There's a bug. Clicking the save button shows "Cannot read property 'map' of und
 
 **実行されること：**
 
-Serena では、`initial_instructions` でセッション ID を取得し、その ID を `serena_repl` に渡します。
-
 1. 「bug」「error」「Cannot read property」などのキーワードで `oma-debug` が自動的に起動します。
 2. **Step 1、収集：** エラーメッセージとコンテキストを取り込みます。
 <!-- oma-docs:ignore-start -->
-3. **Step 2、再現：** Serena REPL の `s.fs.search_for_pattern` が `src/features/tasks/components/task-list.tsx` の `.map()` 呼び出しを見つけます。
+3. **Step 2、再現：** `code_search` が `src/features/tasks/components/task-list.tsx` の `.map()` 呼び出しを見つけます。
 <!-- oma-docs:ignore-end -->
-4. **Step 3、診断：** `s.lsp.find_referencing_symbols` でデータの流れを追跡します。
+4. **Step 3、診断：** `code_references` でデータの流れを追跡します。
    - `useQuery` フックが API からタスクを取得する
    - データの到着前にコンポーネントが描画される
    - ローディング中は `tasks` が `undefined` になる
@@ -135,7 +133,7 @@ Serena では、`initial_instructions` でセッション ID を取得し、そ�
    - データ取得中にローディングスケルトンを表示
    - null チェックを追加：`tasks?.map()` またはローディング中の早期 return
    - `tasks` が `undefined` のときも正しく描画できることを確認する回帰テストを作成
-7. **Step 6、類似パターンのスキャン：** `s.fs.search_for_pattern` で、`undefined` の可能性がある配列に対する他の `.map()` 呼び出しを検索します。
+7. **Step 6、類似パターンのスキャン：** `code_search` で、`undefined` の可能性がある配列に対する他の `.map()` 呼び出しを検索します。
    - `user-list.tsx`、`comment-list.tsx`、`notification-list.tsx` に似たパターンを 3 件見つける
    - 同じ修正パターンを先回りして適用する
 8. **Step 7、記録：** 根本原因、修正、予防策を含むバグレポートを `.agents/results/bugs/` に書き込みます。
@@ -335,7 +333,7 @@ oma stats get
 ### トークン最適化
 
 段階的開示に加えて、oh-my-agent は次の方法でトークンを最適化します。
-- `s.lsp.find_symbol(..., include_body=True)` で作業に必要なコードを読みます。
+- `code_body` で作業に必要なコードを読みます。
 - **遅延リソースロード：** エラープレイブックはエラー時だけ、チェックリストは検証時だけ読む
 - **進捗追跡：** エージェントが読んだファイルを記録し、再読を防ぐ
 
@@ -404,7 +402,7 @@ oma stats get
 | 名前を挙げただけで永続モードが開始される | 文が呼び出しのように読める（たとえば `ultrawork` で始まっている） | 「stop」と言って解除します。誤トリガーは改善のために報告してください |
 | 永続ワークフローを停止できない | 状態ファイルが残っている | 「stop」または「workflow done」とだけ書いたメッセージを送るか、`.agents/state/` から状態ファイルを手動で削除 |
 | エージェントが HIGH の明確化で停止する | 要件が曖昧すぎる | エージェントが求めた具体的な回答を示し、再実行 |
-| MCP ツールが動かない | Serena が設定されていない、または起動していない | `oma doctor` を実行して MCP 設定を確認 |
+| MCP ツールが動かない | `oma-code` がインストールされていない、またはホストにそのエントリがない | `oma doctor` を実行し、続いて `oma code install` または `oma link` を実行 |
 | エージェントが実行予算を超える | 1 回の実行にはタスクが複雑すぎる | タスクを分解し、明確な境界を持つワークフローを使うか、より狭い受入契約で再試行 |
 | エージェントに誤った CLI が使われる | `model_preset` が未設定、またはエージェントのオーバーライドがない | `oma install` を実行して設定するか、`oma-config.yaml` で `model_preset` を設定。詳しくは[エージェント別モデル](./per-agent-models.md)を参照 |
 

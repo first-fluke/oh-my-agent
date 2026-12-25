@@ -92,7 +92,7 @@ L1 is the [event log](#event-log): local, append-only workflow state that `oma s
 
 ### Capability provider
 
-A capability provider is the external tool or service OMA uses for one capability, selected under `providers` in `.agents/oma-config.yaml`. The capabilities are documentation (`docs`, default `context7`), web search (`web`, default `native`), code intelligence (`code_intelligence`, default `serena`), and semantic memory (`semantic_memory`, default `agentmemory`). Run `oma link` after changing a provider. See [Top-level keys](../guide/configuration-reference.md#top-level-keys) and [Important Defaults](./important-defaults.md).
+A capability provider is the external tool or service OMA uses for one capability, selected under `providers` in `.agents/oma-config.yaml`. The capabilities are documentation (`docs`, default `context7`), web search (`web`, default `native`), code intelligence (`code_intelligence`, default `oma-code`), and semantic memory (`semantic_memory`, default `agentmemory`). Run `oma link` after changing a provider. See [Top-level keys](../guide/configuration-reference.md#top-level-keys) and [Important Defaults](./important-defaults.md).
 
 ## Plans and source files
 

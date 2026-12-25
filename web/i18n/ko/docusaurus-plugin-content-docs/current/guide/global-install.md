@@ -128,7 +128,7 @@ oma uninstall --global --dry-run
 oma uninstall --global
 ```
 
-uninstall 명령은 oma가 소유한 파일과 사용자가 소유한 파일을 구분합니다. `.agents/state/` 아래의 `managed-skills.json`에 OMA 관리 대상으로 기록된 스킬만 제거하며, 생성된 Copilot 프롬프트 파일은 `<!-- oma:generated -->` 마커로 식별합니다. 사용자 소유 콘텐츠(`oma-config.yaml`, `mcp.json`, 관리 대상으로 기록되지 않은 skill)는 절대 삭제되지 않습니다. 정확한 목록을 보려면 먼저 `--dry-run`을 실행하세요.
+uninstall 명령은 oma가 소유한 파일과 사용자가 소유한 파일을 구분합니다. `.agents/state/` 아래의 `managed-skills.json`에 OMA 관리 대상으로 기록된 스킬만 제거하며, 생성된 Copilot 프롬프트 파일은 `<!-- oma:generated -->` 마커로 식별합니다. 또한 모든 벤더 폴더에서 OMA의 훅, 생성된 에이전트, MCP 항목을 빼고, AgentMemory 서비스와 `oma-code`, 그리고 이전 버전이 Serena용으로 설정한 타이머를 제거합니다. 사용자 소유 콘텐츠(`oma-config.yaml`, `mcp.json`, 관리 대상으로 기록되지 않은 skill)는 절대 삭제되지 않습니다. 정확한 목록을 보려면 먼저 `--dry-run`을 실행하세요.
 
 프로젝트 설치를 제거하려면 `--global`을 생략합니다.
 
@@ -157,7 +157,7 @@ OMA_HOME=/tmp/oma-test oma install --global
 | 글로벌 정의, 설정, 설치 메타데이터 | `~/.oma/.agents/` |
 | 스케줄 매니페스트, 캡처된 환경, 실행 로그 | `~/.oma/schedule/` |
 | 글로벌 백업 | `~/.oma/backup/` |
-| Serena 레지스트리, 잠금, 로그 | `~/.oma/state/serena/` |
+| `oma-code`와 그것이 실행하는 컴파일러 | `~/.oma/tools/oma-code/` |
 | Vault 키 이름 인덱스 | `~/.oma/state/vault-index.json` |
 | 프로필, L1 세션, 프로젝트 런타임 | `~/.oma/u/<profile>/` (`OMA_STATE_HOME`이 설정되면 `<OMA_STATE_HOME>/u/<profile>/`) |
 

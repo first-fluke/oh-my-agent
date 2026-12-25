@@ -465,7 +465,7 @@ The guides cover four layers (L3, L4, mesh, L7), four boundaries (multi-tenant, 
 - Every defect finding must be reproducible; hypotheses and unavailable checks are recorded as verification gaps, and no PASS is issued while required checks remain unverified
 - Security findings here are code-review findings; scanner candidates, exploit proof, and `confirmed` / `needs_validation` dispositions belong to oma-security
 - Provide remediation code, not just descriptions
-- For Vitest, pytest, and Dart (`package:test`, `flutter_test`) tests, run the test-smell audit (`resources/test-smell-audit.md`) through the Serena REPL when it is available. It reports general fixture, eager test, lazy test, dependent test, verbose test, overcommented test, and complex snapshot findings with file, symbol, and evidence, and for Dart also the test smells no Dart lint reports (missing, conditional, and redundant assertions, try/catch exception handling, fixed waits, skips without a reason, duplicate names, empty tests, `debugPrint`); fix them in the tests instead of suppressing them
+- For Vitest, pytest, and Dart (`package:test`, `flutter_test`) tests, run the test-smell audit (`resources/test-smell-audit.md`) when `oma-code` is the code-intelligence provider. It reports general fixture, eager test, lazy test, dependent test, verbose test, overcommented test, and complex snapshot findings with file, symbol, and evidence, and for Dart also the test smells no Dart lint reports (missing, conditional, and redundant assertions, try/catch exception handling, fixed waits, skips without a reason, duplicate names, empty tests, `debugPrint`); fix them in the tests instead of suppressing them
 
 ---
 
@@ -485,10 +485,10 @@ The guides cover four layers (L3, L4, mesh, L7), four boundaries (multi-tenant, 
 - Search for similar patterns elsewhere
 - Write a bug report under `.agents/results/bugs/` when the user or the active workflow asks for one, or for a CRITICAL/HIGH bug (form: `resources/bug-report-template.md`)
 
-**Code intelligence tools used (Gortex or Serena):**
-- `s.lsp.find_symbol` or Gortex symbol navigation: locate the function
-- `s.lsp.find_referencing_symbols` or Gortex impact analysis: find all usages
-- `s.fs.search_for_pattern` or Gortex search: find similar issues
+**Code intelligence tools used (`oma-code` or Gortex):**
+- `code_symbols` or Gortex symbol navigation: locate the function
+- `code_references` or Gortex impact analysis: find all usages
+- `code_search` or Gortex search: find similar issues
 
 ---
 

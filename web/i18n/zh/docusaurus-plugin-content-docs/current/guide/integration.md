@@ -95,21 +95,20 @@ git config --global init.defaultBranch main
 
 ### 8. MCP 配置 {#8-mcp-configuration}
 
-没有单独的 MCP 提示。当 Serena 是代码智能提供商（默认）时，安装和更新会为选中的供应商写入 Serena MCP 条目。项目安装中的条目如下：
+没有单独的 MCP 提示。当 `oma-code` 是代码智能提供商（默认）时，安装和更新会为选中的供应商写入 `oma-code` 的 MCP 条目。项目安装中的条目如下：
 
 ```json
 {
   "mcpServers": {
-    "serena": {
-      "command": "oma",
-      "args": ["bridge", "--context", "oma"],
-      "env": { "SERENA_LOG_LEVEL": "info" }
+    "oma-code": {
+      "command": "oma-code",
+      "args": ["mcp"]
     }
   }
 }
 ```
 
-`oma bridge` 会自行启动或复用 Serena 服务器。全局安装会在 `args` 中加入 `--oma-home <OMA_HOME>`。不要复制运行 `npx -y oh-my-agent@latest bridge http://localhost:12341/mcp` 的旧片段：该端口属于一个可能已经退出的守护进程，客户端可能会无限期等待。迁移 027 会重写 Antigravity Desktop 配置中这个已废弃的条目。
+`oma-code` 是 `oh-my-agent` 包提供的命令。它会启动 `oma install` 为此版本下载的程序。如果缺少该程序，服务器会提示用哪个命令下载。
 
 ### 9. 完成 {#9-completion}
 
@@ -164,7 +163,7 @@ oma link
 
 在 Qwen Code 中，生成的 Markdown 定义位于 `.qwen/agents/`。通过 Agent 工具的 `subagent_type` 选择 OMA 角色，例如 `backend-engineer`。在 Qwen Code 中使用 `/agents manage` 查看可用的定义。原生智能体与 CLI 启动使用相同的[结果生命周期](./agent-results-and-resume.md)：`oma agent begin`、`oma agent verify` 和 `oma agent finish`。使用 `model_preset: free` 时，请使用 `oma agent spawn`，这样子进程才能获得网关配置。
 
-Qwen Code 与其他供应商使用相同的 `code-intelligence-primer`。与 Claude Code 一样，它在 `SessionStart` 和 `UserPromptSubmit` 上注册共享的 primer：指引每个会话注入一次，并在上下文压缩后再次注入。primer 遵循已配置的提供商（Serena 或 Gortex），包含延迟加载工具的指引，并在提供商不可用或超时时允许回退到原生搜索。Qwen 不会另外添加代码搜索拦截或提供商结果跟踪。
+Qwen Code 与其他供应商使用相同的 `code-intelligence-primer`。与 Claude Code 一样，它在 `SessionStart` 和 `UserPromptSubmit` 上注册共享的 primer：指引每个会话注入一次，并在上下文压缩后再次注入。primer 遵循已配置的提供商（`oma-code` 或 Gortex），包含延迟加载工具的指引，并在提供商不可用或超时时允许回退到原生搜索。Qwen 不会另外添加代码搜索拦截或提供商结果跟踪。
 
 更新 CLI 后，运行 `oma link qwen` 重新生成钩子设置和包装脚本，然后启动新的 Qwen 会话。Qwen Code 只有在你批准那份确切配置（`~/.qwen/hookApprovals.json`）之后才会运行项目钩子；`oma link` 会为它写入的钩子记录这份批准，因此首次交互会话和 `qwen -p` 都会运行这些钩子。它从不批准 oma 没有写入的钩子，也从不覆盖你在 Qwen 里做出的拒绝。钩子输出测试验证的是集成契约，并不保证模型会选择哪个工具。
 
@@ -208,7 +207,7 @@ doctor 命令的检查项包括：
 |:-------|:---------|
 | **CLI 安装** | agy、claude、codex、qwen（版本和可用性） |
 | **认证** | 每个 CLI 的 API 密钥或 OAuth 状态 |
-| **MCP 配置** | 每个 CLI 环境的 Serena MCP 服务器设置 |
+| **MCP 配置** | 每个 CLI 环境的 `oma-code` MCP 服务器设置 |
 | **技能状态** | 已安装哪些技能以及是否为最新版本 |
 
 手动验证命令：
@@ -286,9 +285,6 @@ your-project/
     prompts/                        # generated *.prompt.md -> .agents/workflows/*
   .zcode/                           # ZCode — workflow commands only (optional)
     commands/                       # -> .agents/workflows/*
-  .serena/                          # Serena MCP storage (separate from OMA state)
-    memories/                       # Serena's own onboarding memories
-    metrics.json                    # Productivity metrics
 ```
 
 ### 为什么使用符号链接？ {#why-symlinks}
@@ -307,12 +303,7 @@ your-project/
 ### 安装后 {#after-installation}
 
 1. **审查变更。** 运行 `git status`，检查 SSOT、供应商集成文件，以及任何文档迁移。被忽略的运行时产物还要看迁移摘要。
-2. **检查 `.gitignore`。** 在 git 仓库中，install/update/link 会自动把运行时条目追加到根目录 `.gitignore`（`.antigravitycli/`、`.agents/results/`、`.agents/state/`、`.agents/backup/`、`docs/plans/`），请确认这些条目已写入。多数团队会提交 `.agents/` 和 `.claude/` 来共享设置。唯一需要你自行判断的是 `.serena/`：Serena 通过内部 `.serena/.gitignore` 管理自己的缓存，你可以提交共享项目配置 `.serena/project.yml`，也可以完全忽略该目录：
-
-```gitignore
-# optional — ignore Serena entirely (runtime memory)
-.serena/
-```
+2. **检查 `.gitignore`。** 在 git 仓库中，install/update/link 会自动把运行时条目追加到根目录 `.gitignore`（`.antigravitycli/`、`.agents/results/`、`.agents/state/`、`.agents/backup/`、`docs/plans/`），请确认这些条目已写入。多数团队会提交 `.agents/` 和 `.claude/` 来共享设置。
 
 ### 回滚 {#rollback}
 
@@ -332,16 +323,13 @@ rm -rf .agents/
 # Remove IDE symlinks
 rm -rf .claude/skills/ .claude/agents/
 rm -rf .github/skills/  # if created
-
-# Remove runtime files
-rm -rf .serena/
 ```
 
 或简单地用 git 还原：
 
 ```bash
 git checkout -- .agents/ .claude/
-git clean -fd .agents/ .claude/ .serena/
+git clean -fd .agents/ .claude/
 ```
 
 ---

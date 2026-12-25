@@ -19,7 +19,7 @@ Poursuivez avec la tâche à l’étape 3. Les opérations CLI de la compétence
 
 ### Installer le runtime lorsque nécessaire
 
-L’amorçage du runtime peut préparer `bun`, `uv`, Serena et la commande globale `oma`. Sélectionnez l’IDE ou le CLI d’IA que vous utilisez déjà ; les intégrations de fournisseurs et de navigateur dépendent des tâches que vous prévoyez d’exécuter.
+L’amorçage du runtime peut préparer `bun`, `uv`, `oma-code` et la commande globale `oma`. Sélectionnez l’IDE ou le CLI d’IA que vous utilisez déjà ; les intégrations de fournisseurs et de navigateur dépendent des tâches que vous prévoyez d’exécuter.
 
 Depuis le répertoire du projet, lancez l’installateur d’amorçage :
 
@@ -91,7 +91,7 @@ Pour une tâche qui traverse les frontières API et interface utilisateur, séle
 
 Le chargement temporaire d’une compétence ne configure pas ces valeurs par défaut du runtime. Pour les hooks de projet, la configuration des fournisseurs ou les workflows d’équipe, utilisez le parcours runtime dans [Choisir une configuration](./choose-setup.md).
 
-OMA démarre avec `model_preset: auto`, Serena pour l’intelligence du code, Agent Memory pour la mémoire sémantique, la recherche web native et la télémétrie désactivée. Serena utilise le transport partagé `bridge` et se met à jour automatiquement sauf configuration contraire. Le MCP DevTools du navigateur est facultatif ; une installation interactive neuve propose d’abord Aside. Consultez [Valeurs par défaut importantes](./important-defaults.md) pour les conséquences et les clés de remplacement.
+OMA démarre avec `model_preset: auto`, `oma-code` pour l’intelligence du code, Agent Memory pour la mémoire sémantique, la recherche web native et la télémétrie désactivée. Le MCP DevTools du navigateur est facultatif ; une installation interactive neuve propose d’abord Aside. Consultez [Valeurs par défaut importantes](./important-defaults.md) pour les conséquences et les clés de remplacement.
 
 Si une tâche gérée se bloque, commencez par `oma agent status <session-id> [agent-id]`, puis examinez son reçu dans `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` et le chemin de claim structuré injecté. Ces enregistrements indiquent l’exécution, la tâche, l’espace de travail, le code de sortie et l’état de vérification. Les fichiers lisibles `result-*.md` et `progress-*.md` dans `.agents/state/memories/` ajoutent du contexte lorsqu’ils existent. Ne relancez que la plus petite commande en échec après avoir confirmé que l’exécution n’est plus active. Un [workflow persistant](./glossary.md#persistent-workflow) reste actif jusqu’à sa fin ou jusqu’à ce que vous disiez `workflow done` ; consultez [Workflows](../core-concepts/workflows.md#persistent-mode-mechanics) pour récupérer un fichier d’état.
 

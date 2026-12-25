@@ -92,7 +92,7 @@ L1 — это [журнал событий](#event-log): локальное appe
 
 ### Провайдер возможности {#capability-provider}
 
-Провайдер возможности — это внешний инструмент или сервис, который OMA использует для одной возможности; он выбирается в разделе `providers` файла `.agents/oma-config.yaml`. Возможности: документация (`docs`, по умолчанию `context7`), веб-поиск (`web`, по умолчанию `native`), code intelligence (`code_intelligence`, по умолчанию `serena`) и семантическая память (`semantic_memory`, по умолчанию `agentmemory`). После смены провайдера выполните `oma link`. См. [Ключи верхнего уровня](../guide/configuration-reference.md#top-level-keys) и [Важные значения по умолчанию](./important-defaults.md).
+Провайдер возможности — это внешний инструмент или сервис, который OMA использует для одной возможности; он выбирается в разделе `providers` файла `.agents/oma-config.yaml`. Возможности: документация (`docs`, по умолчанию `context7`), веб-поиск (`web`, по умолчанию `native`), code intelligence (`code_intelligence`, по умолчанию `oma-code`) и семантическая память (`semantic_memory`, по умолчанию `agentmemory`). После смены провайдера выполните `oma link`. См. [Ключи верхнего уровня](../guide/configuration-reference.md#top-level-keys) и [Важные значения по умолчанию](./important-defaults.md).
 
 ## Планы и исходные файлы {#plans-and-source-files}
 

@@ -7,7 +7,8 @@ daemon, no index, no cache on disk and no file watcher. Only the analysis server
 its own in `~/.dartServer`, as it does for every editor, and the files with the types of Python that an answer names
 stay in the temporary folder.
 
-It is being built and nothing in OMA uses it yet.
+OMA fetches it at install and update, and coding agents ask it over MCP: see
+[Capability providers](../docs/capability-providers.md#oma-code).
 
 | Crate | Content |
 |---|---|

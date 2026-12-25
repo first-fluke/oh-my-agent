@@ -92,7 +92,7 @@ L1 is het [eventlog](#event-log): lokale, append-only workflowstatus die `oma st
 
 ### Capability-provider {#capability-provider}
 
-Een capability-provider is de externe tool of dienst die OMA voor één capability gebruikt, gekozen onder `providers` in `.agents/oma-config.yaml`. De capabilities zijn documentatie (`docs`, standaard `context7`), webzoeken (`web`, standaard `native`), code-intelligence (`code_intelligence`, standaard `serena`) en semantisch geheugen (`semantic_memory`, standaard `agentmemory`). Voer `oma link` uit nadat je een provider hebt gewijzigd. Zie [Sleutels op het hoogste niveau](../guide/configuration-reference.md#top-level-keys) en [Belangrijke standaardinstellingen](./important-defaults.md).
+Een capability-provider is de externe tool of dienst die OMA voor één capability gebruikt, gekozen onder `providers` in `.agents/oma-config.yaml`. De capabilities zijn documentatie (`docs`, standaard `context7`), webzoeken (`web`, standaard `native`), code-intelligence (`code_intelligence`, standaard `oma-code`) en semantisch geheugen (`semantic_memory`, standaard `agentmemory`). Voer `oma link` uit nadat je een provider hebt gewijzigd. Zie [Sleutels op het hoogste niveau](../guide/configuration-reference.md#top-level-keys) en [Belangrijke standaardinstellingen](./important-defaults.md).
 
 ## Plannen en bronbestanden
 

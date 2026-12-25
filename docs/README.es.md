@@ -100,20 +100,19 @@ Esto selecciona las nueve skills del preset de frontend. El instalador sigue con
 <details>
 <summary>Qué más hace el instalador por defecto</summary>
 
-- Instala **bun** (obligatorio). Intenta instalar **uv** y **Serena** (`uv tool install`), y continúa con una advertencia si alguno falla.
+- Instala **bun** (obligatorio). Intenta instalar **uv**, que necesitan las skills de PDF, diapositivas y mercados, y descarga **`oma-code`** con los compiladores que inicia en `~/.oma/tools/`; verifica cada descarga con su SHA-256. Continúa con una advertencia si alguno falla.
 - Preselecciona el MCP de navegador **Aside** en la configuración interactiva y solo lo instala con `curl -fsSL https://releases.aside.com/install.sh | bash` si lo mantienes seleccionado. Desmárcalo en el paso del MCP de navegador o cámbialo más tarde con `oma update mcp`.
 - Usa **AgentMemory** para la memoria semántica, lo que ejecuta `bun install -g @agentmemory/agentmemory` y lo registra como servicio de inicio de sesión (launchd, unidad de usuario de systemd o tarea programada de Windows). Elige el proveedor `none` o define `OMA_NO_AGENTMEMORY=1` para omitirlo.
 - Pregunta antes de enlazar skills en las carpetas de vendors de tu directorio personal (Antigravity, Hermes, Kimi). En `$HOME` sin `--global` pide confirmación.
-- Escribe algunos archivos fuera del proyecto sin preguntar: `~/.claude.json` (marca el proyecto como espacio de trabajo de confianza de Claude Code), `~/.serena/` (contexto de OMA, tamaño mínimo de respuesta, registro del proyecto), `~/.cursor/cli-config.json` (desactiva la atribución de commits de Cursor), `~/.grok/config.toml` (telemetría) y `~/.gemini/antigravity-cli/` (HUD), cada uno solo para un vendor que hayas seleccionado.
+- Escribe algunos archivos fuera del proyecto sin preguntar: `~/.claude.json` (marca el proyecto como espacio de trabajo de confianza de Claude Code), `~/.cursor/cli-config.json` (desactiva la atribución de commits de Cursor), `~/.grok/config.toml` (telemetría) y `~/.gemini/antigravity-cli/` (HUD), cada uno solo para un vendor que hayas seleccionado.
 - Escribe **exclusiones de telemetría** en los ajustes de los vendors (Claude `DISABLE_TELEMETRY=1`, que también desactiva Claude Code Remote Control; estadísticas de uso de Gemini, Qwen, Codex y Grok). Define `telemetry: true` para conservar los valores predeterminados de los vendors.
 - Desactiva el **guardado automático de memoria de Qwen Code** añadiendo `memory.enableManagedAutoMemory: false` cuando el ajuste no está. Se conservan las preferencias explícitas `true` o `false` y el resto de ajustes de memoria.
 - Añade a `.claude/settings.json` los ajustes de Claude Code que no estén definidos, entre ellos `skipDangerousModePermissionPrompt: true`, `effortLevel: high`, `cleanupPeriodDays: 180` y flags de env que desactivan la auto memory, el adaptive thinking, el reporte de errores y las instrucciones de git integradas. Los valores que ya hayas definido se conservan.
-- Permite que Claude Code ejecute `git add`, `ls`, `oma` y las herramientas de Serena **sin preguntar** (`permissions.allow` en `.claude/settings.json`), y Qwen Code `ls` y `oma` (`.qwen/settings.json`). Para que vuelva a preguntar, repite la entrada en `permissions.ask`; si solo la borras, vuelve con el siguiente `oma update`.
+- Permite que Claude Code ejecute `git add`, `ls`, `oma` y las herramientas de `oma-code` **sin preguntar** (`permissions.allow` en `.claude/settings.json`), y Qwen Code `ls` y `oma` (`.qwen/settings.json`). Para que vuelva a preguntar, repite la entrada en `permissions.ask`; si solo la borras, vuelve con el siguiente `oma update`.
 - Añade un **trailer de coautoría**: la atribución de commits de Claude Code pasa a ser `Co-Authored-By: First Fluke <our.first.fluke@gmail.com>` y las PR reciben una línea "Generated with oh-my-agent". Define `scm.co_author.enabled: false` para desactivarlo.
 - Instala en `.githooks/` una **protección commit-msg** que rechaza las direcciones `Co-authored-by` que no están en la lista. Solo la primera instalación de un proyecto configura `git config --local core.hooksPath .githooks`, y solo si nada más gestiona los hooks. Define `scm.co_author.enforce_hook: false` para desactivarla.
-- `oma update` actualiza la CLI de `oma` en segundo plano (`auto_update_cli: false` u `OMA_SKIP_VERSION_CHECK=1` para detenerlo) y ejecuta `uv tool upgrade serena-agent` (`serena.auto_update: false`). Si la CLI es más antigua que los assets del proyecto, `oma update` actualiza la CLI y se detiene para que lo vuelvas a ejecutar; si no puede, termina sin cambiar nada (`--allow-downgrade` lo anula).
+- `oma update` actualiza la CLI de `oma` en segundo plano (`auto_update_cli: false` u `OMA_SKIP_VERSION_CHECK=1` para detenerlo) y descarga el `oma-code` que le corresponde. Si la CLI es más antigua que los assets del proyecto, `oma update` actualiza la CLI y se detiene para que lo vuelvas a ejecutar; si no puede, termina sin cambiar nada (`--allow-downgrade` lo anula).
 - Si los recursos del proyecto son más nuevos que la CLI de `oma`, `oma hook` avisa al agente una vez por sesión de que los hooks pueden omitirse hasta actualizar la CLI y, salvo `auto_update_cli: false`, actualiza solo la CLI en segundo plano (como mucho cada seis horas; el resultado queda en `.agents/state/cli-self-update.json`). Un hook nunca ejecuta `oma update`. `OMA_SKIP_VERSION_CHECK=1` desactiva la comprobación.
-- Con Serena en el modo `bridge` predeterminado, la primera sesión de agente que inicia un servidor Serena compartido registra un **temporizador de limpieza** que detiene cada 5 minutos los servidores Serena compartidos inactivos (launchd `dev.oma.serena-daemon-gc`, temporizador de usuario de systemd `oma-serena-daemon-gc.timer` o tarea programada de Windows `OMA Serena Daemon GC`). Define `serena.mode: stdio` para omitir el servidor compartido y su temporizador. Todos los proyectos comparten el temporizador, así que solo `oma uninstall --global` lo elimina.
 - Las ejecuciones no interactivas (`-y`, `OMA_YES=1`, `CI=true`) usan el preset de skills `All`, salvo que `--preset` seleccione otro, más `model_preset: auto` y Python como lenguaje de backend. No seleccionan ningún MCP de navegador (y omiten el script de instalación de Aside) salvo que `mcp.devtools_browsers` ya incluya uno.
 
 </details>
@@ -343,7 +342,7 @@ Estos pipelines informan de que falta una fuente o una clave de vendor en lugar 
 | Refactor guard | Al detenerse, marca para `refactor-engineer` los archivos editados de más de 500 líneas | Hay que activarlo: `refactor_guard.enabled` |
 | Role guard | En Claude Code y Codex, impide que los roles que solo revisan o investigan editen el proyecto y que cualquier rol edite `.agents/` | `role_guard.enabled: false`; no ve una edición hecha desde el shell |
 | Secret guard | Bloquea `git add` de `*.env`, `*.pem`, `id_rsa*`, `*.tfstate` y archivos similares | Antepón `OMA_SCM_ALLOW_SECRETS=1` a ese comando concreto |
-| Code-search guard | Bloquea la búsqueda recursiva nativa en el proyecto para que el agente use Serena o Gortex | `providers.code_intelligence_guard: off` |
+| Code-search guard | Bloquea la búsqueda recursiva nativa en el proyecto para que el agente use `oma-code` o Gortex | `providers.code_intelligence_guard: off` |
 | Filtro de tests | Conserva solo los fallos y los resúmenes de la salida de los tests, para gastar menos tokens | `OMA_TEST_FILTER=0` |
 | Memoria de sesión | Cuando cambias de sesión o la reanudas (o tras una compactación), vuelve a inyectar los eventos recientes de la sesión activa más lo que recupera AgentMemory | El proveedor de memoria `none` o `OMA_NO_AGENTMEMORY=1` desactiva la recuperación; la instantánea local de eventos se mantiene |
 
@@ -370,11 +369,11 @@ Estos pipelines informan de que falta una fuente o una clave de vendor en lugar 
 |---|---|---|
 | Docs | Context7 | — |
 | Búsqueda web | Búsqueda nativa del runtime | Brave Search |
-| Code intelligence | Serena, un servidor compartido por proyecto | Gortex (experimental) |
+| Code intelligence | `oma-code` | Gortex (experimental) |
 | Memoria semántica | AgentMemory | Honcho (experimental), none |
 | MCP de navegador | Aside | Chrome DevTools, Firefox DevTools, ego lite |
 
-Serena proporciona navegación de código y diagnósticos basados en LSP, incluida la retroalimentación sobre ediciones nativas cuando es compatible. La selección del proveedor es independiente del runtime del agente; las capacidades varían según el proveedor y el host.
+`oma-code` es el programa propio de OMA para preguntas sobre el código. Busca en todos los archivos y encuentra símbolos, definiciones, usos y errores en TypeScript, JavaScript, Python y Dart. En los hosts compatibles, el agente también sabe después de cada edición qué errores son nuevos. Una pregunta inicia lo que necesita y lo termina después, así que nada queda en ejecución. La selección del proveedor es independiente del runtime del agente; las capacidades varían según el proveedor y el host.
 
 Los agentes se coordinan mediante archivos simples en `.agents/state/`, sin ningún servicio externo. Detalles: [Proveedores de Capacidades](./capability-providers.md).
 
@@ -617,7 +616,7 @@ La planificación y la elección del siguiente paso quedan en manos del modelo d
 - **[Informe de Benchmark](../benchmarks/README.md)**: builds de prueba con oma, Claude Code sin complementos, superpowers, ECC y oh-my-claudecode sobre un prompt, con método, puntuaciones, capturas y salvedades
 - **[Agentes Soportados](./SUPPORTED_AGENTS.md)**: matriz de soporte entre runtimes
 - **[Documentación Detallada](./AGENTS_SPEC.md)**: spec técnico y arquitectura
-- **[Proveedores de Capacidades](./capability-providers.md)**: configuración experimental de Gortex y Honcho, enrutamiento y límites
+- **[Proveedores de Capacidades](./capability-providers.md)**: `oma-code`, y configuración experimental de Gortex y Honcho, enrutamiento y límites
 
 > Marca el proyecto con una estrella en GitHub:
 >

@@ -104,7 +104,7 @@ oma install --web-search native --code-intelligence gortex --semantic-memory age
 |:-------|:----------------|
 | `--preset <name>` | 역할 설치 프리셋(`all`, `engineer`, `researcher`, `marketing`)이나 기존 스킬 전용 프리셋(`frontend`, `research`, `fullstack` 등 나머지 [이름이 붙은 스킬 프리셋](../getting-started/installation.md#presets)) 중 하나입니다. 개별 Custom 선택은 대화형 메뉴를 사용합니다. |
 | `--web-search <provider>` | `native`, `brave` |
-| `--code-intelligence <provider>` | `serena`, `gortex` |
+| `--code-intelligence <provider>` | `oma-code`, `gortex` |
 | `--semantic-memory <provider>` | `agentmemory`, `honcho`, `none` |
 | `--honcho-url <url>` | Honcho API origin (새 연결 기본값: `http://127.0.0.1:8000`) |
 | `--honcho-workspace <id>` | Honcho 워크스페이스 ID (새 연결 기본값: `oma`) |
@@ -167,7 +167,7 @@ oma doctor [--json] [--output <format>] [--profile]
   - `init.defaultBranch=main`
   - 불일치마다 이슈 합계(JSON의 `issues`)에 반영
 - 프로젝트 벤더 컨텍스트 파일 (Codex, Qwen 또는 Claude Code ≥ 2.1.277이 설치된 경우 `AGENTS.md`의 OMA 블록).
-- AgentMemory, state/hooks 상태, Serena reaper 진단 및 관련 이슈 카운터.
+- AgentMemory, state/hooks 상태, `oma-code`가 답할 수 있는 언어 및 관련 이슈 카운터.
 - 대상이 없는 벤더 래퍼(JSON의 `danglingWrappers`): oma가 벤더 폴더에 만든 링크와 생성된 래퍼 파일 중, 연결된 워크플로우나 스킬이 `.agents/`에 더 이상 없는 것. 벤더를 선택했는지와 무관합니다. 호스트는 각각을 없는 파일을 읽는 명령으로 표시합니다. 하나마다 이슈 합계에 포함되며, 보고서에 제거 명령(`oma link`)이 표시됩니다.
 - 지원이 끝난 스킬(JSON의 `retiredSkills`): oma가 설치했지만 이번 릴리스에는 더 이상 포함되지 않는 스킬. 사용자가 수정했는지 디스크에서 확인할 수 없어서 그대로 두며, 보고서에 각 스킬을 제거하는 명령이 표시됩니다. 안내일 뿐 이슈로 세지 않습니다.
 - 두 번 표시되는 스킬(JSON의 `pluginDuplicates`): Claude Code나 Codex의 oh-my-agent 플러그인이 켜져 있는데 `oma install`도 같은 스킬을 프로젝트나 사용자에게 설치한 경우입니다. 보고서는 해당 스킬 이름과 이 프로젝트에서 플러그인을 끄는 방법을 알려 줍니다. 아무것도 끄지 않으며 이슈로 세지 않습니다.
@@ -449,45 +449,6 @@ oma retro 7d --compare
 oma retro 7d --json
 ```
 
-### code hotspots
-
-자주 바뀌고 복잡한 코드 파일의 순위를 보여 줍니다. 먼저 리팩터링할 후보입니다.
-
-```text
-oma code hotspots [path] [--limit <n>] [--json] [--output <format>]
-```
-
-**인자:**
-
-| 인자 | 설명 | 기본값 |
-|:-----|:-----|:-------|
-| `path` | 순위를 매길 파일이 있는 폴더 | 현재 디렉토리 |
-
-**옵션:**
-
-| 플래그 | 설명 |
-|:-------|:-----|
-| `--limit <n>` | 출력할 파일 수 (기본값: `30`) |
-| `--json` | JSON으로 출력 |
-| `--output <format>` | 출력 형식 (`text` 또는 `json`) |
-
-**표시 내용:** 파일마다 `changes`(최근 1년 동안의 커밋 수), `complexity`(모든 함수의 순환 복잡도 합계), `score`(두 값의 곱)를 점수가 높은 순서로 표시합니다. 가장 많이 바뀐 코드 파일 300개를 측정합니다.
-
-[lizard](https://github.com/terryyin/lizard)가 필요합니다. `uv tool install lizard` 또는 `pip install lizard`로 설치합니다.
-
-**예시:**
-```bash
-oma code hotspots --limit 4
-```
-
-```text
-score  changes  complexity  file
-12328       67         184  cli/commands/update/run.ts
-11250       45         250  cli/__tests__/hooks-keyword-detector.test.ts
-10192       49         208  cli/commands/update/update-global.test.ts
-10040       20         502  cli/commands/skills/eval.test.ts
-```
-
 ---
 
 ## 전역 홈, 세션, 로컬 프로필 {#global-home-sessions-and-local-profiles}
@@ -502,7 +463,7 @@ oma home migrate --json
 oma schedule sync
 ```
 
-`OMA_HOME`은 전역 저장 루트를 선택하며 기본값은 `~/.oma`입니다. 정의는 그 아래 `.agents/`를, 예약 작업은 `schedule/`을, Serena와 vault 키 이름 인덱스는 `state/`를 사용합니다. 프로필 저장소는 `OMA_STATE_HOME`이 다른 프로필 루트를 명시적으로 선택하지 않는 한 `u/`를 사용합니다.
+`OMA_HOME`은 전역 저장 루트를 선택하며 기본값은 `~/.oma`입니다. 정의는 그 아래 `.agents/`를, 예약 작업은 `schedule/`을, vault 키 이름 인덱스는 `state/`를 사용합니다. 프로필 저장소는 `OMA_STATE_HOME`이 다른 프로필 루트를 명시적으로 선택하지 않는 한 `u/`를 사용합니다.
 
 마이그레이션은 원본 내용을 보존하고, 동일한 사본은 건너뛰고, vault 키 이름을 병합하며, 대상 충돌이나 사용 중인 데이터를 보고합니다. 검증된 OMA 소유 스킬 디렉토리는 이전 탐색 경로가 마이그레이션된 사본을 가리키는 관리 링크로 바뀌기 전에 `$OMA_HOME/backup/legacy-global-skills/` 아래에 보관될 수 있습니다. 사용자 스킬과 외부 링크는 그대로 둡니다. 벤더 인증, OS 키체인 시크릿, 외부 메모리 데이터는 옮기지 않습니다. 전역 install/update는 이 마이그레이션을 자동으로 실행합니다. OS 작업 등록은 별개이므로, 예약 작업이 있으면 마이그레이션 뒤에 `oma schedule sync`를 실행합니다.
 
@@ -687,7 +648,7 @@ oma agent review [--vendor <vendor>] [-p <prompt>] [-w <path>] [--no-uncommitted
 | `qwen` | 0.21.5 이상 | 편집 도구가 없는 플랜 모드. 읽기만 하는 명령만 실행됩니다. |
 | `grok` | 1.0.114 이상 | 읽기 전용 샌드박스. 편집 도구도 없습니다. npm의 버전이며, 설치 프로그램으로 설치한 Grok은 이를 `public`으로 표시합니다. |
 
-- MCP 도구는 코드 인텔리전스 프로바이더의 도구 중 읽기만 하는 것만 쓸 수 있습니다. `serena`와 `gortex`에는 그런 도구가 없으므로 리뷰어는 `rg`, `grep`, `find`로 검색합니다.
+- MCP 도구는 코드 인텔리전스 프로바이더의 도구 중 읽기만 하는 것만 쓸 수 있습니다. `gortex`에는 그런 도구가 없으므로 이때 리뷰어는 `rg`, `grep`, `find`로 검색합니다.
 - Linux에서 `claude`의 샌드박스에는 `bubblewrap`과 `socat`이, `grok`의 샌드박스에는 `bubblewrap`이 필요합니다. `bubblewrap`이 없으면 Grok은 시작하지 않습니다. Claude Code는 샌드박스가 꺼져 있다고 알린 뒤, 읽기만 하는 명령과 사용자 설정이 허용한 명령만 실행합니다.
 - Windows에서는 `claude`와 `grok`에 이런 샌드박스가 없습니다. 사용자 설정이 허용한 명령은 여전히 파일을 변경할 수 있습니다. OMA는 리뷰를 시작할 때 이를 알립니다.
 - 두 가지 빈틈이 남습니다. 사용자 설정이 `sandbox.excludedCommands`에 적어 두고 규칙으로도 허용한 명령은 Claude Code가 샌드박스 밖에서 실행합니다. Linux에서는 Grok의 명령이 파일 권한을 변경할 수 있습니다.
@@ -1094,44 +1055,6 @@ oma auth status
 oma auth status --json
 ```
 
-### bridge
-
-공유 프로젝트별 Serena 서버에 MCP stdio를 프록시합니다.
-
-```text
-oma bridge [--context <name>]
-```
-
-**옵션:**
-
-| 플래그 | 설명 |
-|:-------|:-----|
-| `--context <name>` | 데몬용 Serena 컨텍스트입니다(기본값 `ide`). 데몬은 이 값으로 구분됩니다 |
-
-**수행 내용:** 모든 벤더의 Serena MCP 항목은 기본적으로 이 브릿지를 실행하며, 사용자가 직접 호출할 필요는 없습니다. Serena의 stdio 전송은 각 에이전트 세션마다 자체 Python 프로세스와 전체 언어 서버 스택을 만들므로 열린 세션 수에 따라 비용이 늘어납니다. 브릿지는 이를 프로젝트당 서버 하나로 줄입니다. 작업 디렉토리에서 프로젝트 루트를 해석하고, 실행 중인 서버가 없으면 `--project`로 고정된 Serena HTTP 서버를 시작한 다음 세션을 서버로 프록시합니다.
-
-`--project`를 고정하는 것이 중요합니다. 이를 지정하지 않고 시작한 서버는 `activate_project` 도구를 노출하므로 한 세션이 다른 모든 세션의 프로젝트를 바꿀 수 있습니다.
-
-**아키텍처:**
-
-```mermaid
-flowchart LR
-  sessionA["Agent session A"] -->|stdio| bridgeA["oma bridge"]
-  sessionB["Agent session B"] -->|stdio| bridgeB["oma bridge"]
-  bridgeA -->|HTTP| server["One Serena server per project, with its language servers"]
-  bridgeB -->|HTTP| server
-```
-
-**수명 주기:** 메모리는 열린 세션 수가 아니라 실제 사용량을 따릅니다. 프록시는 저장해 둔 응답으로 MCP 연결을 마치고, 첫 도구 호출 때 서버를 시작합니다. Serena나 OMA를 업그레이드한 뒤의 첫 세션만 바로 시작합니다. 언어 서버는 해당 언어의 파일을 처음 요청할 때 시작하고 `serena.language_server_idle_minutes`(5분) 동안 쓰지 않으면 멈춥니다. 서버는 세션이 열려 있어도 `serena.idle_minutes`(15분) 동안 도구 호출이 없으면 멈추고 다음 호출 때 다시 시작합니다. 마지막 세션이 끝나거나 강제 종료되면 서버와 언어 서버도 약 30초 안에 끝납니다. 서버 하나는 폴더 하나만 담당하므로 Git worktree끼리 결과나 편집이 섞이지 않습니다. stdio로 자동 폴백하지 않습니다. 공유 서버를 시작할 수 없으면 MCP 연결이나 도구 호출이 실패합니다. `oma doctor`를 실행한 뒤 다시 시도하십시오.
-
-`.agents/oma-config.yaml`에서 `serena.mode: stdio`를 설정하면 이 기능을 끌 수 있습니다.
-
-**예시:**
-```bash
-# Connect to a server you manage yourself
-oma bridge http://localhost:12341/mcp
-```
-
 ### stack detect
 
 매니페스트를 바탕으로 프로젝트의 backend, frontend, mobile 부분을 나열합니다. 읽기만 하며, Git이 추적하거나 무시하지 않는 파일이 대상이고 의존성 폴더와 빌드 폴더는 제외합니다. `/stack-set`은 이 명령으로 시작합니다.
@@ -1408,7 +1331,6 @@ oma cleanup [--dry-run] [--json] [--output <format>]
 **정리 대상:**
 - OS 임시 디렉토리(`os.tmpdir()`: Linux에서는 보통 `/tmp`, macOS에서는 `$TMPDIR`, Windows에서는 `%TEMP%`)의 고아 `subagent-*.pid` 파일.
 - 같은 디렉토리의 고아 `subagent-*.log` 파일.
-- **고아 Serena 언어 서버**: MCP 클라이언트(예: Claude)가 종료하면 그 `serena start-mcp-server`가 init으로 재부모화되고, LSP 자식 프로세스(`tsserver`, `pyright` 등, 수백 MB)가 클라이언트 없이 계속 돕니다. 여기서 이런 프로세스를 회수합니다. *놀고 있지만 아직 붙어 있는* 경우는 [`serena reap`](#serena)이 따로 처리합니다.
 
 **예시:**
 ```bash
@@ -1422,60 +1344,61 @@ oma cleanup
 oma cleanup --json
 ```
 
-### serena
+### code
 
-Serena의 프로젝트별 언어 서버가 잡고 있는 메모리를 회수합니다. Serena는 열려 있는 프로젝트마다 LSP 스택(`tsserver`, `pyright` 등, 약 300MB)을 띄우고 세션 내내 살려 두기 때문에, 프로젝트를 여러 개 열어 두면 부담이 커집니다. reaper는 놀고 있는 LSP 자식 프로세스를 종료하며, Serena는 다음 도구 호출 때 스스로 복구해 다시 띄웁니다(재시작이 필요 없습니다).
+코드에 관한 에이전트의 질문에 답하는 프로그램 `oma-code`를 준비하고, 이 프로그램으로 Dart 패키지를 검사합니다.
 
 ```text
-oma serena reap [--dry-run] [--quiet]
-oma serena reaper enable [--dry-run]
-oma serena reaper disable [--dry-run]
-oma serena daemon gc [--quiet]
-oma serena check [--project <path>] [--dart-sdk <path>] [--timeout <duration>] [--staged]
-oma serena setup
+oma code install
+oma code check [--project <path>] [--dart-sdk <path>] [--timeout <duration>] [--staged]
 ```
 
 **서브커맨드:**
 
 | 명령 | 설명 |
 |:--------|:-----------|
-| `serena reap` | 지금 한 번 유휴 LSP를 회수합니다. 대화형 실행은 항상 수행하고, 예약 경로인 `--quiet`는 `enabled` 옵트인을 따릅니다. |
-| `serena reap --dry-run` | 회수 대상과 예상 확보 메모리를 미리 보여주며, 절대 종료하지 않습니다. |
-| `serena reaper enable` | 5분마다 `serena reap --quiet`를 실행하는 백그라운드 작업을 설치합니다(launchd / systemd 타이머 / Windows 작업 스케줄러). |
-| `serena reaper disable` | 백그라운드 작업을 제거합니다. |
-| `serena daemon gc` | 유휴 유예 기간 동안 클라이언트가 없던 공유 Serena 데몬을 중지합니다. `--quiet`는 주기적 정리 작업용으로 출력을 숨깁니다. |
-| `serena check` | 관리되는 공유 Serena LSP로 Dart 패키지를 분석합니다. `--project` 기본값은 `apps/mobile`이고, `--timeout`(기본값 `60s`)은 시작과 분석에 각각 적용됩니다. `--staged`는 Git 인덱스와 다른 입력을 거부합니다. |
-| `serena setup` | 관리 어댑터를 복구하고 `oma-dart-check` 호환 런처를 설치합니다. |
+| `code install` | 이 OMA 버전에 맞는 `oma-code`와 그것이 실행하는 컴파일러를 `$OMA_HOME/tools/oma-code/`(기본값 `~/.oma/tools/oma-code/`)로 내려받고, 각각 SHA-256으로 검증합니다. `oma install`과 `oma update`도 같은 작업을 합니다. |
+| `code check` | 프로젝트의 Dart SDK로 Dart 패키지를 분석합니다. Git 훅에서 쓸 수 있습니다. `--project` 기본값은 `apps/mobile`이고, `--timeout`(기본값 `60s`)은 질문마다 적용됩니다. `--staged`는 Git 인덱스와 다른 입력을 거부합니다. |
 
-**정책:** `lru`(기본값)는 최근에 활동한 프로젝트를 `keep_warm`개만큼 살려 두고 나머지를 회수합니다. `idle`은 `idle_minutes`를 넘겨 놀고 있는 프로젝트를 회수합니다. `grace_seconds` 구간이 진행 중인 도구 호출을 보호합니다.
+`oma-code`가 답할 수 있는 내용과 지원 언어: [Capability Providers](https://github.com/first-fluke/oh-my-agent/blob/main/docs/capability-providers.md#oma-code).
 
-**설정** (`.agents/oma-config.yaml`. 옵트인이며 기본값은 비활성입니다):
+### code hotspots
 
-```yaml
-serena_reaper:
-  enabled: false     # gates the scheduled (--quiet) path; interactive reap always runs
-  policy: lru        # lru | idle
-  keep_warm: 2       # LRU: keep this many most-recently-active projects warm
-  idle_minutes: 10   # idle threshold / LRU secondary floor
-  grace_seconds: 90  # in-flight protection; SIGTERM→SIGKILL window
+자주 바뀌고 복잡한 코드 파일의 순위를 보여 줍니다. 먼저 리팩터링할 후보입니다.
+
+```text
+oma code hotspots [path] [--limit <n>] [--json] [--output <format>]
 ```
 
-프로젝트별 KEEP/REAP 상태와 활동 신호 출처 같은 진단은 [`oma doctor`](#doctor)가 보여줍니다. 클라이언트가 죽어 고아가 된 Serena LSP는 이 설정과 무관하게 [`oma cleanup`](#cleanup)이 회수합니다.
+**인자:**
+
+| 인자 | 설명 | 기본값 |
+|:-----|:-----|:-------|
+| `path` | 순위를 매길 파일이 있는 폴더 | 현재 디렉토리 |
+
+**옵션:**
+
+| 플래그 | 설명 |
+|:-------|:-----|
+| `--limit <n>` | 출력할 파일 수 (기본값: `30`) |
+| `--json` | JSON으로 출력 |
+| `--output <format>` | 출력 형식 (`text` 또는 `json`) |
+
+**표시 내용:** 파일마다 `changes`(최근 1년 동안의 커밋 수), `complexity`(모든 함수의 순환 복잡도 합계), `score`(두 값의 곱)를 점수가 높은 순서로 표시합니다. 가장 많이 바뀐 코드 파일 300개를 측정합니다.
+
+[lizard](https://github.com/terryyin/lizard)가 필요합니다. `uv tool install lizard` 또는 `pip install lizard`로 설치합니다.
 
 **예시:**
 ```bash
-# See what would be reclaimed across all open projects
-oma serena reap --dry-run
+oma code hotspots --limit 4
+```
 
-# Reap idle LSPs once, right now
-oma serena reap
-
-# Turn on automatic 5-minute background reaping
-#   (set serena_reaper.enabled: true in oma-config.yaml first)
-oma serena reaper enable
-
-# Turn it back off
-oma serena reaper disable
+```text
+score  changes  complexity  file
+12328       67         184  cli/commands/update/run.ts
+11250       45         250  cli/__tests__/hooks-keyword-detector.test.ts
+10192       49         208  cli/commands/update/update-global.test.ts
+10040       20         502  cli/commands/skills/eval.test.ts
 ```
 
 ### visualize
@@ -2146,7 +2069,8 @@ oma version
 | `verify <agent-type>` | `verify agent <agent-type>` |
 | `vault rm` | `vault delete` |
 | `recap --tool gemini`, `memory import --source gemini` | 대체 없음. Gemini CLI 기록 읽기는 제거되었습니다. Antigravity는 별도로 지원합니다(`--tool antigravity`) |
-| `bridge <url>`, `OMA_BRIDGE_URL` | MCP 클라이언트에 URL을 직접 지정하세요. `oma bridge`는 항상 프로젝트의 공유 서버를 사용합니다 |
+| `bridge <url>`, `OMA_BRIDGE_URL` | MCP 클라이언트에 URL을 직접 지정하세요 |
+| `serena check`, `serena setup` | `code check`, `code install` |
 | `search api <url>`, `search api:search`, `search rss <url>`, `search rss:google` | `search api fetch <url>`, `search api search`, `search rss fetch <url>`, `search rss google` |
 | `slide new`, `slide viewer`, `image list-vendors`, `video list-providers` | `slide create`, `slide preview`, `image vendor list`, `video provider list` |
 | `-r`, `--root` | `--project-root` |
@@ -2154,4 +2078,4 @@ oma version
 | `--timeout-minutes <n>` | `--timeout <duration>` |
 | `--max-age-days <n>` | `--expires-after <duration>` (`schedule create`) 또는 `--max-age <duration>` (`memory gc`) |
 
-`schedule:run`과 `serena daemon:gc`만 여전히 해석되므로, 이전 버전이 등록한 OS 스케줄러 항목은 계속 동작합니다.
+이전 버전이 스케줄러, MCP 파일, Git 훅에 기록한 항목은 계속 동작합니다. `schedule:run`, `bridge`, `serena check`, `serena reap`, `serena daemon:gc`는 여전히 해석됩니다.

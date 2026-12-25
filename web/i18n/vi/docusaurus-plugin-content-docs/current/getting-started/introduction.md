@@ -83,7 +83,7 @@ Các tệp định nghĩa được kiểm soát bao phủ các vai trò runtime,
 | Agent | Vai trò | Khả năng chính |
 |-------|------|-----------------|
 | **oma-qa** | Đảm bảo chất lượng | Audit bảo mật (OWASP Top 10), phân tích hiệu suất, accessibility (WCAG 2.2 AA), review chất lượng mã. Mức độ: CRITICAL/HIGH/MEDIUM/LOW kèm file:line và mã khắc phục. Hỗ trợ đặc tính chất lượng ISO/IEC 25010 và tương thích kiểm thử ISO/IEC 29119. Việc quét dựa trên scanner và penetration test thuộc về `oma-security`. Tài nguyên: `execution-protocol.md`, `iso-quality.md`, `checklist.md`, `error-playbook.md`. |
-| **oma-debug** | Chẩn đoán và sửa lỗi | Phương pháp tái hiện trước. Phân tích nguyên nhân gốc, sửa tối thiểu, bắt buộc kiểm thử hồi quy, quét mẫu tương tự. Dùng công cụ MCP code-intelligence (Gortex hoặc Serena) để truy vết symbol. Tài nguyên: `execution-protocol.md`, `bug-report-template.md`, `error-playbook.md`. |
+| **oma-debug** | Chẩn đoán và sửa lỗi | Phương pháp tái hiện trước. Phân tích nguyên nhân gốc, sửa tối thiểu, bắt buộc kiểm thử hồi quy, quét mẫu tương tự. Dùng công cụ MCP code-intelligence (`oma-code` hoặc Gortex) để truy vết symbol. Tài nguyên: `execution-protocol.md`, `bug-report-template.md`, `error-playbook.md`. |
 | **oma-refactor** | Tái cấu trúc bảo toàn hành vi | Tái cấu trúc tăng dần an toàn, có safety net từ characterization test. Nhắm hotspot (complexity × churn), chọn code smell/SATD, hoàn nguyên theo phương pháp Mikado khi thất bại, dùng expand-contract cho thay đổi có state, các bước nhỏ chỉ refactor (không trộn thay đổi hành vi). Biến đổi ưu tiên engine (IDE rename, jscodeshift/ast-grep), đo bằng `lizard` / `radon` đã cài sẵn. Khả năng đọc là tiêu chí thành công; metric chỉ là đại diện. |
 
 ### Bản địa hóa, điều phối và git
@@ -195,7 +195,7 @@ oh-my-agent hoạt động với các IDE và CLI có AI đã chọn thông qua 
 | **Codex CLI** | Skill tự tải | Yêu cầu song song do model điều phối |
 | **Cursor** | Skill qua tích hợp `.cursor/` | `Task` (`/agent-name`) + `oma agent spawn` |
 | **OpenCode** | Skill + cầu nối plugin trong process + subagent được tạo (`.opencode/agents/`) | `oma agent spawn --vendor opencode` |
-| **Kimi Code CLI** | Hook + skill trong `~/.kimi-code/` (ghi HOME cần consent; cũng đọc SSOT `.agents/skills/` native); Serena MCP theo project | `oma agent spawn --vendor kimi` |
+| **Kimi Code CLI** | Hook + skill trong `~/.kimi-code/` (ghi HOME cần consent; cũng đọc SSOT `.agents/skills/` native); `oma-code` MCP theo project | `oma agent spawn --vendor kimi` |
 
 Cách spawn agent thích ứng với từng vendor được chọn thông qua phát hiện vendor và cấu hình đang hoạt động. Runtime cùng vendor có thể dùng subagent native; công việc cross-vendor fallback về `oma agent spawn`. Xem [Parallel Execution](../core-concepts/parallel-execution.md) để biết quy tắc dispatch.
 

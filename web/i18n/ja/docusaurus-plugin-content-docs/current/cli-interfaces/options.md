@@ -51,7 +51,7 @@ description: oma CLI オプションのリファレンスです。グローバ�
 - グループ名だけの `state`、`stats` は、実行されずにそのグループのヘルプを表示するようになりました。
 - 旧オプションは `Removed option <old>. Use <new>.` で失敗します。削除された `state` と `stats` のアクションフラグは `Removed option <old>. Use an explicit action; see oma --help.` で失敗します。
 
-旧バージョンが書き込んだ OS スケジューラーのエントリーが動き続けるよう、`schedule:run` と `serena daemon:gc` だけは引き続き解決されます。
+古いバージョンがスケジューラー、MCP ファイル、Git フックに書き込んだものは動き続けます。`schedule:run`、`bridge`、`serena check`、`serena reap`、`serena daemon:gc` は引き続き解決されます。
 
 | 旧コマンド | 現在の表記 |
 |:------------|:--------|
@@ -169,7 +169,7 @@ oma describe | jq -r '.. | objects | select(.supportsJsonOutput? == true) | .pat
 oma install [--preset <name>] [--web-search <provider>] [--code-intelligence <provider>] [--semantic-memory <provider>] [--honcho-url <url>] [--honcho-workspace <id>]
 ```
 
-`--preset` は[プリセット](../getting-started/installation.md#presets)からインストールプリセットを選びます。役割バンドル（`all`、`engineer`、`researcher`、`marketing`）か、従来のスキル専用名（`fullstack`、`frontend`、`research`、`content` など）のいずれかです。対話式のプリセットプロンプトと、無人実行時のデフォルトである `all` を上書きします。役割バンドルはスキル、DevTools ブラウザーの選択、コードインテリジェンスプロバイダー（Serena）を初期化し、`preset:` として保存されて `oma update` が再適用します。従来名はスキルだけを選びます。未知の名前、空の値、`custom` はインストール前に失敗し、個別に選ぶ場合は対話式の Custom メニューを使います。ランタイムの共有ファイル、ワークフローとエージェント定義、フック、保持されているスキルはそのまま残ります。一時的に 1 つのスキルの指示だけをロードする方法は、[セットアップを選ぶ](../getting-started/choose-setup.md) を参照してください。
+`--preset` は[プリセット](../getting-started/installation.md#presets)からインストールプリセットを選びます。役割バンドル（`all`、`engineer`、`researcher`、`marketing`）か、従来のスキル専用名（`fullstack`、`frontend`、`research`、`content` など）のいずれかです。対話式のプリセットプロンプトと、無人実行時のデフォルトである `all` を上書きします。役割バンドルはスキル、DevTools ブラウザーの選択、コードインテリジェンスプロバイダー（`oma-code`）を初期化し、`preset:` として保存されて `oma update` が再適用します。従来名はスキルだけを選びます。未知の名前、空の値、`custom` はインストール前に失敗し、個別に選ぶ場合は対話式の Custom メニューを使います。ランタイムの共有ファイル、ワークフローとエージェント定義、フック、保持されているスキルはそのまま残ります。一時的に 1 つのスキルの指示だけをロードする方法は、[セットアップを選ぶ](../getting-started/choose-setup.md) を参照してください。
 
 対話式インストーラーは選択したプロバイダー設定を `.agents/oma-config.yaml` に書き込みます。ブラウザー DevTools の選択と `oma memory keys` の vault 参照も同じ規則に従い、CLI ベンダーの選択と `oma model propose --write` は `oma-config.yaml` がない場合に同じ規則に従います。プロバイダーフラグで web-search、code-intelligence、semantic-memory の連携先を選び、そのプロバイダーを選択した場合は `--honcho-url` と `--honcho-workspace` で Honcho メモリサービスを設定します。インストール中に確認を求められた場合はルートの `-y, --yes` フラグが適用されます。
 

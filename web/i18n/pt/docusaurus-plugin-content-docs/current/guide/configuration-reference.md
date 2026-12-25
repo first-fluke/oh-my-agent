@@ -52,17 +52,17 @@ As chaves a seguir são lidas pelo schema atual do runtime ou por consumidores d
 | `vendor_auto_update` | boolean | não definido | Uma só chave para a atualização automática de todas as CLIs de vendors selecionadas: `false` grava o opt-out de cada vendor, `true` remove os opt-outs que o OMA gravou e, sem a chave, as configurações de atualização dos vendors não são alteradas. Veja em [observações](/docs/guide/oma-config-semantics#notes) as chaves de cada vendor. |
 | `model_preset` | string não vazia | `auto` nos novos templates | `auto`, um preset de modelo integrado ou uma chave `providers.<name>`. `OMA_MODEL_PRESET` o substitui em um processo. |
 | `free` | `base_url`, `api_key_env`, `model` | não definido | Grafia legada de `providers.free` (ali, `model` é `default_model`); ainda é lida, e `oma update` a move. |
-| `providers` | `docs`, `web`, `code_intelligence`, `code_intelligence_guard`, `semantic_memory`; seções de credenciais `brave`, `exa`, `honcho`; qualquer outro `<name>` → objeto de provider de LLM | `context7`, `native`, `serena`, `block`, `agentmemory`; sem credenciais nem providers de LLM | Seleciona os providers de documentação, busca, inteligência de código e memória semântica, guarda as referências de credenciais e declara endpoints de LLM pelos quais os agentes podem ser encaminhados. Consulte [Providers](#providers). |
+| `providers` | `docs`, `web`, `code_intelligence`, `code_intelligence_guard`, `semantic_memory`; seções de credenciais `brave`, `exa`, `honcho`; qualquer outro `<name>` → objeto de provider de LLM | `context7`, `native`, `oma-code`, `block`, `agentmemory`; sem credenciais nem providers de LLM | Seleciona os providers de documentação, busca, inteligência de código e memória semântica, guarda as referências de credenciais e declara endpoints de LLM pelos quais os agentes podem ser encaminhados. Consulte [Providers](#providers). |
 | `brave`, `exa`, `honcho` | como em `providers` | não definido | Grafias legadas de nível superior de `providers.brave`, `providers.exa` e `providers.honcho`; ainda são lidas, e `oma update` as move. |
 | `agents` | ID do agente → `model`, `effort`, `thinking`, `memory` opcionais; `default` → `cli`, `effort`, `thinking`, `memory` | resolução do preset; `default.cli` recorre a `claude` (`codex` para uma rota de provider) | Substituições por agente aplicadas sobre o preset selecionado. `effort` é `none`, `low`, `medium`, `high` ou `xhigh`; `memory` é `user`, `project` ou `local`. `agents.default` preenche esses campos para todo papel que não os define, e o `cli` dele (um de `claude`, `codex`, `cursor`, `antigravity`, `qwen`, `grok`, `kimi`, `kiro`, `opencode`, `pi`) é lido apenas por `oma agent spawn` e é o vendor usado quando nada mais seleciona um: um runtime não detectado em `auto`, ou uma rota de provider depois de `--vendor`, `OMA_RUNTIME_VENDOR` e do runtime detectado. Um modelo `<provider>/<model-id>` encaminha o papel por esse provider de LLM. |
 | `models` | slug de modelo → mapeamento de CLI | não definido | Definições inline de modelos para CLIs de vendors compatíveis. `cli_model` e `supports.native_dispatch_from` são lidos apenas por `oma agent spawn`. |
 | `custom_presets`, `agents.orchestrator` | qualquer | ignorado | Removidas. Nenhuma das chaves é lida; um arquivo que ainda tenha uma é analisado como antes, e `oma doctor` a aponta. Use `auto` ou um `model_preset` integrado e coloque as diferenças em `agents.<id>`. |
+| `serena`, `serena_reaper` | qualquer | ignorado | Removidas. Nenhuma das chaves é lida; um arquivo que ainda tenha uma é analisado como antes, e `oma doctor` a aponta. |
 | `vendors` | `string[]` de IDs de vendors selecionados | ausente: `oma link` usa todos os vendors vinculáveis, `oma update` usa os vendors cujos diretórios de projeto existem | Seleciona quais integrações de vendors `oma install` e `oma update` projetam. O mapa de capacidades de dispatch fica na configuração de orquestração gerenciada; consulte [Seleção de vendor e metadados de dispatch](#vendor-selection-and-dispatch-metadata). |
 | `default_cli` | ID de vendor | não definido | Grafia legada de `agents.default.cli`; ainda é lida, e `oma update` a move. |
 | `session.quota_cap` | `tokens`, `spawn_count`, `per_vendor: map<string, integer>` | cada dimensão omitida fica sem limite | Uso de tokens registrado e limites de spawn verificados antes do próximo `oma agent spawn`; subagentes nativos e workers do Orca não são contados. Consulte [Limites de cota da sessão](#session-quota-caps). |
-| `diagnostic_feedback` | `enabled`, `host_diagnostics`, `timeout_ms` | automático para hosts de terminal compatíveis, `false`, `1400` | Compara os diagnósticos do Serena antes e depois de edições nativas de arquivo; consulte [Feedback de diagnóstico](#diagnostic-feedback). |
+| `diagnostic_feedback` | `enabled`, `host_diagnostics`, `timeout_ms` | automático para hosts de terminal compatíveis, `false`, `1400` | Compara os diagnósticos do `oma-code` antes e depois de edições nativas de arquivo; consulte [Feedback de diagnóstico](#diagnostic-feedback). |
 | `docs` | `auto_verify`, `check_urls`, `exclude`, `i18n` | `false`, `true`, `[]`, pastas do Docusaurus em `web/` | Comportamento e exclusões de varredura de `oma docs verify`. `i18n` informa a `oma docs i18n` e `oma docs lint` onde estão os documentos e as traduções, por exemplo `{ locales: [ko], paths: { docs/en: "docs/{lang}", README.md: "README.{lang}.md" } }`. |
-| `serena` | `mode: bridge\|stdio`, `auto_update`, `language_server_idle_minutes`, `idle_minutes` | `bridge`, `true`, `5`, `15` | Transporte MCP e comportamento de atualização do Serena. Os dois limites param servidores de linguagem sem uso e um Serena compartilhado sem uso; `0` desativa um limite. |
 | `mcp.devtools_browsers` | `aside`, `chrome`, `ego`, `firefox` ou `[]` | não definido = manter a configuração existente | Seleção do MCP Browser DevTools durante a reconciliação. Uma lista vazia explícita remove as entradas de navegador selecionadas. |
 | `video` | mapa esparso pertencente à skill | padrão da skill; consulte [Geração de vídeo](/docs/guide/video-generation) | Roteamento de vídeo, ordem dos providers, saída, custo, limites e configurações de atualização do HyperFrames. |
 | `image` | mapa esparso pertencente à skill | padrão da skill; consulte [Geração de imagem](/docs/guide/image-generation) | Configurações de vendor, tamanho, qualidade, saída, comparação e custo de imagens. |
@@ -77,13 +77,12 @@ O template distribuído também contém blocos pertencentes aos consumidores. Su
 
 | Bloco | Chaves lidas pelo consumidor | Padrão | Efeito |
 | --- | --- | --- | --- |
-| `memory.gc` | `keep_sessions`, `max_age_days` | mantém 100 sessões; remove artefatos Serena com mais de 50 dias; `0` desabilita a remoção por idade | Padrões de `oma memory gc`; as flags do comando os substituem. |
-| `serena_reaper` | `enabled`, `policy: lru\|idle`, `keep_warm`, `idle_minutes`, `grace_seconds` | `false`, `lru`, `2`, `10`, `90` | Controla o caminho agendado de limpeza do LSP Serena. A execução interativa de `oma serena reap` continua explícita; execuções silenciosas agendadas exigem opt-in. |
+| `memory.gc` | `keep_sessions`, `max_age_days` | mantém 100 sessões; remove artefatos de execução com mais de 50 dias; `0` desabilita a remoção por idade | Padrões de `oma memory gc`; as flags do comando os substituem. |
 | `refactor_guard` | `enabled`, `max_lines` | `false`, `500` | Ativa o guard de orçamento de linhas do stop-hook e define o orçamento de código por arquivo. |
 | `role_guard` | `enabled` | `true` | No Claude Code e no Codex, impede que os papéis que só revisam ou pesquisam (`qa-reviewer`, `design-reviewer`, `judge`, `research-explorer`) editem o projeto e que qualquer papel edite `.agents/`. Desative-o se seus agentes desenvolvem o conteúdo de `.agents/`. |
 | `scm` | `conventional_commits`, `branching_strategy`, `require_pr_for_default_branch`, `co_author.*`, `forbidden_patterns`, `allowed_exceptions` | o template distribuído habilita conventional commits e proteção de PR, com as listas de coautor e nomes de arquivo do template | Controla a skill SCM, o commit hook e o guard de padrões secretos. Substitua os valores de identidade do template pelos seus antes de habilitar trailers de coautor. |
 
-Esses blocos são aceitos pelo passthrough de configuração e interpretados pelo recurso ou workflow correspondente. O parser de `serena_reaper` lê apenas as chaves snake_case mostradas acima e ignora camelCase. Leia o guia do recurso correspondente antes de adicionar chaves aninhadas; esta página não inventa chaves fora dos consumidores listados aqui.
+Esses blocos são aceitos pelo passthrough de configuração e interpretados pelo recurso ou workflow correspondente. Leia o guia do recurso correspondente antes de adicionar chaves aninhadas; esta página não inventa chaves fora dos consumidores listados aqui.
 
 ## Objetos aninhados exatos {#exact-nested-objects}
 
@@ -95,7 +94,7 @@ Esses blocos são aceitos pelo passthrough de configuração e interpretados pel
 | --- | --- | --- |
 | `docs` | `context7` | `context7` |
 | `web` | ID do provider de busca (letras minúsculas, dígitos, `_`, `-`), como `native` ou `brave` | `native` |
-| `code_intelligence` | `serena`, `gortex` | `serena` |
+| `code_intelligence` | `oma-code`, `gortex` | `oma-code` |
 | `code_intelligence_guard` | `block`, `off` | `block` |
 | `semantic_memory` | `agentmemory`, `honcho`, `none` | `agentmemory` |
 
@@ -112,7 +111,7 @@ Qualquer outra chave em `providers` é um **provider de LLM**: um endpoint compa
 
 ```yaml
 providers:
-  code_intelligence: serena
+  code_intelligence: oma-code
   exaone:
     base_url: https://api.exaone.ai/v1
     api_key_env: EXAONE_API_KEY
@@ -125,7 +124,7 @@ agents:
 
 `free` é o provider integrado de um gateway FreeLLMAPI local: todos os campos têm padrão, `FREELLM_BASE_URL` e `FREELLM_MODEL` substituem o arquivo, e o bloco legado de nível superior `free:` ainda é lido (o `model` dele é `default_model` aqui); consulte [Providers de LLM personalizados](/docs/guide/per-agent-models#custom-llm-providers).
 
-`code_intelligence_guard` controla o guard de busca do PreToolUse. Buscas nativas restritas a exclusões confirmadas do provider ou a caminhos fora do projeto são permitidas sem precisar contornar o guard. O guard trata como exclusões os caminhos que o git ignora e as entradas sem curinga em `ignored_paths` do Serena; ele não infere dependências a partir de nomes de diretórios.
+`code_intelligence_guard` controla o guard de busca do PreToolUse. Buscas nativas restritas a exclusões confirmadas do provider ou a caminhos fora do projeto são permitidas sem precisar contornar o guard. O guard trata como exclusões os caminhos que o git ignora; ele não infere dependências a partir de nomes de diretórios.
 
 ### Memória semântica Honcho {#honcho-semantic-memory}
 
@@ -199,7 +198,7 @@ No cancelamento, o OMA interrompe a admissão e tenta o encerramento delimitado 
 
 ### Feedback de diagnóstico {#diagnostic-feedback}
 
-Em hosts de terminal compatíveis, o OMA compara erros e avisos antes e depois de edições nativas de arquivo e injeta os diagnósticos recém-reportados no feedback seguinte da ferramenta. Ele usa um daemon HTTP do Serena já em execução e correspondente ao projeto quando Serena é o provider efetivo de inteligência de código (o padrão quando nenhum provider é especificado). Ele nunca inicia um daemon nem executa um build. As edições simbólicas do próprio Serena ficam de fora, porque já fornecem diagnósticos.
+Em hosts de terminal compatíveis, o OMA pergunta ao `oma-code`, depois de uma edição nativa de arquivo, quais erros e avisos são novos e os adiciona ao feedback seguinte da ferramenta. Isso vale para TypeScript, JavaScript, Python e Dart enquanto o `oma-code` for o provider efetivo de inteligência de código (o padrão quando nenhum provider é especificado). O OMA nunca executa um build.
 
 ```yaml
 diagnostic_feedback:
@@ -270,7 +269,7 @@ Selecione explicitamente os providers de inteligência de código e de memória:
 
 ```yaml
 providers:
-  code_intelligence: serena
+  code_intelligence: oma-code
   code_intelligence_guard: block   # off → advisory primer only, no tool denial
   semantic_memory: none
 ```

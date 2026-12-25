@@ -118,14 +118,12 @@ There's a bug. Clicking the save button shows "Cannot read property 'map' of und
 
 **What happens:**
 
-For Serena, call `initial_instructions` to get a session ID and pass it to `serena_repl`.
-
 1. `oma-debug` activates automatically (keywords: "bug", "error", "Cannot read property")
 2. **Step 1, Collect:** The error message and context are captured
 <!-- oma-docs:ignore-start -->
-3. **Step 2, Reproduce:** In Serena REPL, `s.fs.search_for_pattern` finds the `.map()` call in `src/features/tasks/components/task-list.tsx`
+3. **Step 2, Reproduce:** `code_search` finds the `.map()` call in `src/features/tasks/components/task-list.tsx`
 <!-- oma-docs:ignore-end -->
-4. **Step 3, Diagnose:** `s.lsp.find_referencing_symbols` traces the data flow:
+4. **Step 3, Diagnose:** `code_references` traces the data flow:
    - `useQuery` hook fetches tasks from API
    - Component renders before data arrives
    - `tasks` is `undefined` during loading state
@@ -135,7 +133,7 @@ For Serena, call `initial_instructions` to get a session ID and pass it to `sere
    - Add loading skeleton while data fetches
    - Add null check: `tasks?.map()` or early return for loading state
    - Write regression test that verifies component renders correctly when `tasks` is undefined
-7. **Step 6, Similar pattern scan:** `s.fs.search_for_pattern` searches for other `.map()` calls on potentially undefined arrays
+7. **Step 6, Similar pattern scan:** `code_search` searches for other `.map()` calls on potentially undefined arrays
    - Finds 3 similar patterns in `user-list.tsx`, `comment-list.tsx`, `notification-list.tsx`
    - Proactively applies the same fix pattern
 8. **Step 7, Document:** Bug report written to `.agents/results/bugs/` with root cause, fix, and prevention
@@ -336,7 +334,7 @@ Skills load in two layers to save tokens. Layer 1 (`SKILL.md`) enters context wh
 ### Token optimization
 
 Beyond progressive disclosure, oh-my-agent optimizes tokens through:
-- Use `s.lsp.find_symbol(..., include_body=True)` to keep code reads scoped to the task.
+- Use `code_body` to keep code reads scoped to the task.
 - **Lazy resource loading**: load error playbooks only on errors, checklists only at verification
 - **Progress tracking**: agents record read files to prevent re-reads
 
@@ -405,7 +403,7 @@ Common problems are below. For error messages, run-result failures, schedules, a
 | A persistent mode starts when you only mentioned its name | The sentence reads like a call, for example because it begins with `ultrawork` | Say "stop" to release it. Report false triggers for improvement. |
 | Persistent workflow will not stop | State file still exists | Send "stop" or "workflow done" as a message of its own, or manually delete the state file from `.agents/state/` |
 | Agent blocked on HIGH clarification | Requirements too ambiguous | Provide the specific answers the agent requested, then re-run |
-| MCP tools not working | Serena not configured or not running | Run `oma doctor` to verify MCP config |
+| MCP tools not working | `oma-code` is not installed, or the host has no entry for it | Run `oma doctor`, then `oma code install` or `oma link` |
 | Agent exceeds its execution budget | Task too complex for one run | Decompose the task, use a workflow with explicit task boundaries, or retry with a narrower acceptance contract |
 | Wrong CLI used for agent | `model_preset` not configured or agent override missing | Run `oma install` to configure, or set `model_preset` in `oma-config.yaml`. See [Per-Agent Models](./per-agent-models.md). |
 

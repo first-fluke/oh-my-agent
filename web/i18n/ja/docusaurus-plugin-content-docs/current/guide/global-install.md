@@ -128,7 +128,7 @@ oma uninstall --global --dry-run
 oma uninstall --global
 ```
 
-アンインストールコマンドは、oma が所有するファイルとユーザーが所有するファイルを分けて扱います。削除するのは、`.agents/state/` 配下の `managed-skills.json` に OMA 管理として記録されたスキルだけです。`<!-- oma:generated -->` マーカーは、生成された Copilot のプロンプトファイルを識別します。ユーザー所有のコンテンツ（`oma-config.yaml`、`mcp.json`、管理対象として記録されていないスキル）は決して削除しません。正確な一覧を確認するには、先に `--dry-run` を実行してください。
+アンインストールコマンドは、oma が所有するファイルとユーザーが所有するファイルを分けて扱います。削除するのは、`.agents/state/` 配下の `managed-skills.json` に OMA 管理として記録されたスキルだけです。`<!-- oma:generated -->` マーカーは、生成された Copilot のプロンプトファイルを識別します。また、すべてのベンダーフォルダーから OMA のフック、生成されたエージェント、MCP エントリを取り除き、AgentMemory サービス、`oma-code`、以前のバージョンが Serena 用に設定したタイマーも削除します。ユーザー所有のコンテンツ（`oma-config.yaml`、`mcp.json`、管理対象として記録されていないスキル）は決して削除しません。正確な一覧を確認するには、先に `--dry-run` を実行してください。
 
 プロジェクトインストールをアンインストールするには、`--global` を省略します。
 
@@ -157,7 +157,7 @@ OMA_HOME=/tmp/oma-test oma install --global
 | グローバル定義、設定、インストールメタデータ | `~/.oma/.agents/` |
 | スケジュールのマニフェスト、取得した環境、実行ログ | `~/.oma/schedule/` |
 | グローバルのバックアップ | `~/.oma/backup/` |
-| Serena のレジストリ、ロック、ログ | `~/.oma/state/serena/` |
+| `oma-code` と、それが起動するコンパイラー | `~/.oma/tools/oma-code/` |
 | vault のキー名インデックス | `~/.oma/state/vault-index.json` |
 | プロファイル、L1 セッション、プロジェクトのランタイム | `~/.oma/u/<profile>/`（`OMA_STATE_HOME` を設定した場合は `<OMA_STATE_HOME>/u/<profile>/`） |
 

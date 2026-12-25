@@ -25,7 +25,7 @@ https://raw.githubusercontent.com/first-fluke/oh-my-agent/main/docs/agent-instal
 - **AI 기반 IDE 또는 CLI**: Claude Code, Codex CLI, Qwen Code, Antigravity CLI (`agy`), Cursor, OpenCode, Kimi Code CLI, Kiro, CommandCode, pi, GitHub Copilot, Hermes 등 지원되는 호스트 하나 이상
 - **bun**: JavaScript 런타임 및 패키지 매니저 (설치 스크립트에서 없으면 자동 설치)
 - **uv**: Python 패키지 매니저 (없으면 부트스트랩 스크립트가 설치를 제안)
-- **코드 인텔리전스 프로바이더**: Serena가 기본 프로바이더입니다. 프로바이더 설정에서 선택하면 Gortex도 지원합니다. 설치 프로그램은 `uv tool install`로 Serena를 부트스트랩할 수 있으며 선택적 의존성을 사용할 수 없을 때 경고 후 계속합니다. Gortex를 선택하면 프로젝트 모드의 `oma install`과 `oma update`가 아직 추적되지 않은 프로젝트를 Gortex 데몬에 등록하고(`gortex track`), OMA가 생성한 디렉토리를 Gortex CLI로 해당 프로젝트의 제외 목록에 추가합니다. 프로젝트 트리에는 아무것도 쓰지 않습니다. Gortex 자체는 별도로 설치해야 합니다.
+- **코드 인텔리전스 프로바이더**: `oma-code`가 기본 프로바이더입니다. 프로바이더 설정에서 선택하면 Gortex도 지원합니다. 설치 프로그램은 `oma-code`와 그것이 실행하는 컴파일러를 내려받습니다. 실패하면 경고 후 계속하며, `oma code install`로 다시 시도할 수 있습니다. Gortex를 선택하면 프로젝트 모드의 `oma install`과 `oma update`가 아직 추적되지 않은 프로젝트를 Gortex 데몬에 등록하고(`gortex track`), OMA가 생성한 디렉토리를 Gortex CLI로 해당 프로젝트의 제외 목록에 추가합니다. 프로젝트 트리에는 아무것도 쓰지 않습니다. Gortex 자체는 별도로 설치해야 합니다.
 
 설치 프로그램은 기능별로 통합을 분류합니다. 훅 벤더는 Antigravity, Claude, Codex, CommandCode, Copilot, Cursor, Grok, Kimi, Kiro, Qwen입니다. OpenCode와 pi는 확장 브리지를 사용하고, Hermes는 스킬 링크를 받으며, ZCode는 워크플로우 명령을 받습니다. 여러 벤더를 선택할 수 있지만 첫 태스크에는 사용할 호스트만 있으면 됩니다.
 
@@ -45,7 +45,7 @@ irm https://raw.githubusercontent.com/first-fluke/oh-my-agent/main/cli/install.p
 
 두 부트스트랩 스크립트는 동일하게 동작합니다:
 1. 플랫폼을 감지합니다 (macOS, Linux, 또는 Windows)
-2. bun과 uv(선택한 경우 serena도)를 확인하고, 없으면 설치합니다
+2. bun과 uv를 확인하고, 없으면 설치합니다
 3. PATH에 `oma`가 아직 없으면 `bun install --global oh-my-agent`로 `oma` 명령을 전역 설치합니다 (훅과 워크플로우가 이 명령을 호출합니다)
 4. 프리셋과 프로바이더 선택이 포함된 대화형 설치 프로그램을 실행합니다
 5. 선택한 스킬과 설정으로 `.agents/`를 생성합니다
@@ -58,14 +58,13 @@ irm https://raw.githubusercontent.com/first-fluke/oh-my-agent/main/cli/install.p
 
 - **Aside 브라우저 MCP**: 대화형 설정에서 미리 선택되며, 선택을 유지한 경우에 한해 설치되어 있지 않으면 `curl -fsSL https://releases.aside.com/install.sh | bash`로 설치됩니다. 브라우저 MCP 단계에서, 또는 나중에 `oma update mcp`로 선택을 해제할 수 있습니다.
 - **AgentMemory 서비스**: `bun install -g @agentmemory/agentmemory`로 설치되고 로그인 서비스(launchd, systemd 사용자 유닛 또는 Windows 예약 작업)로 등록됩니다.
-- **프로젝트 밖에 쓰는 파일**: `~/.claude.json`(프로젝트를 신뢰할 수 있는 Claude Code 워크스페이스로 표시), `~/.serena/`(OMA 컨텍스트, 응답 크기 하한, 프로젝트 등록, 그리고 키가 없거나 비어 있으면 기본값으로 `trusted_project_path_patterns: ["**"]`를 설정하며, `serena.trust_all_projects: false`로 끌 수 있습니다), `~/.cursor/cli-config.json`(Cursor의 커밋 attribution 끄기), `~/.grok/config.toml`(텔레메트리), `~/.gemini/antigravity-cli/`(HUD)이며, 각각 선택한 벤더에 대해서만 씁니다. 홈 디렉터리의 벤더 폴더(Antigravity, Hermes, Kimi)에 스킬을 링크할 때는 먼저 묻습니다.
+- **프로젝트 밖에 쓰는 파일**: `~/.claude.json`(프로젝트를 신뢰할 수 있는 Claude Code 워크스페이스로 표시), `~/.cursor/cli-config.json`(Cursor의 커밋 attribution 끄기), `~/.grok/config.toml`(텔레메트리), `~/.gemini/antigravity-cli/`(HUD)이며, 각각 선택한 벤더에 대해서만 씁니다. 홈 디렉터리의 벤더 폴더(Antigravity, Hermes, Kimi)에 스킬을 링크할 때는 먼저 묻습니다.
 - **텔레메트리 옵트아웃**: Claude `DISABLE_TELEMETRY=1`(이 값은 Claude Code Remote Control도 끕니다)과 Gemini, Qwen, Codex, Grok의 사용 통계를 끕니다. 벤더 기본값을 유지하려면 `telemetry: true`를 설정하세요.
 - **Claude Code 설정**: `.claude/settings.json`에서 설정되지 않은 키를 채웁니다. `skipDangerousModePermissionPrompt: true`, `effortLevel: high`, `cleanupPeriodDays: 180`과 auto memory, adaptive thinking, 오류 보고, 내장 git 지침을 끄는 env 플래그가 포함됩니다. 이미 설정한 값은 유지됩니다.
-- **묻지 않고 실행하는 명령**: Claude Code에서는 `git add`, `ls`, `oma`, Serena의 도구(`.claude/settings.json`의 `permissions.allow`), Qwen Code에서는 `ls`와 `oma`(`.qwen/settings.json`)입니다. 다시 묻게 하려면 같은 항목을 `permissions.ask`에도 적으세요. 지우기만 한 항목은 다음 `oma update` 때 다시 들어갑니다.
+- **묻지 않고 실행하는 명령**: Claude Code에서는 `git add`, `ls`, `oma`, `oma-code`의 도구(`.claude/settings.json`의 `permissions.allow`), Qwen Code에서는 `ls`와 `oma`(`.qwen/settings.json`)입니다. 다시 묻게 하려면 같은 항목을 `permissions.ask`에도 적으세요. 지우기만 한 항목은 다음 `oma update` 때 다시 들어갑니다.
 - **공동 작성자 트레일러**: Claude Code의 커밋 attribution이 `Co-Authored-By: First Fluke <our.first.fluke@gmail.com>`이 되고, PR에는 "Generated with oh-my-agent" 줄이 붙습니다. 끄려면 `scm.co_author.enabled: false`를 설정하세요.
 - **commit-msg 가드**: `.githooks/commit-msg`는 `.githooks/co-authors.allow`나 `scm.co_author.email`에 없는 `Co-authored-by` 주소를 거부합니다. `git config --local core.hooksPath .githooks`는 프로젝트를 처음 설치할 때만, 그리고 값이 설정되어 있지 않고 훅을 관리하는 다른 수단(hk, husky, lefthook, pre-commit 또는 `.git/hooks`의 파일)이 없을 때만 설정됩니다. 그렇지 않으면 oma가 가드를 활성화하는 방법을 출력합니다. 이전 릴리스가 이 값을 설정해서 기존 훅이 실행되지 않는다면 `git config --unset core.hooksPath`를 실행하세요. 사용하지 않으려면 `scm.co_author.enforce_hook: false`를 설정하세요.
-- **백그라운드 업데이트**: `oma update`는 백그라운드에서 `oma` CLI를 업데이트하고(멈추려면 `auto_update_cli: false` 또는 `OMA_SKIP_VERSION_CHECK=1`), `uv tool upgrade serena-agent`를 실행합니다(멈추려면 `serena.auto_update: false`).
-- **Serena 정리 타이머**: Serena가 기본 `bridge` 모드일 때, 공유 Serena 서버를 처음 시작한 에이전트 세션이 유휴 상태인 공유 Serena 서버를 5분마다 중지하는 타이머를 등록합니다(launchd `dev.oma.serena-daemon-gc`, systemd 사용자 타이머 `oma-serena-daemon-gc.timer` 또는 Windows 예약 작업 `OMA Serena Daemon GC`). 공유 서버와 타이머를 건너뛰려면 `serena.mode: stdio`를 설정하세요. 모든 프로젝트가 이 타이머를 함께 쓰므로 `oma uninstall --global`만 제거합니다.
+- **백그라운드 업데이트**: `oma update`는 백그라운드에서 `oma` CLI를 업데이트하고(멈추려면 `auto_update_cli: false` 또는 `OMA_SKIP_VERSION_CHECK=1`), 그에 맞는 `oma-code`를 내려받습니다.
 - **비대화형 실행**(`-y`, `OMA_YES=1`, `CI=true`)은 재설치 시 저장된 설치 프리셋을, 그 외에는 모든 스킬을 사용하며, `--preset`으로 다른 프리셋(역할 번들 또는 기존 스킬 프리셋)을 선택할 수 있습니다. `model_preset: auto`와 백엔드 언어 Python을 사용합니다. 저장된 `mcp.devtools_browsers` 항목이나 `marketing` 같은 역할 번들이 이미 브라우저를 고른 경우를 제외하면 브라우저 MCP를 선택하지 않습니다(Aside 설치 스크립트도 건너뜁니다). `--preset` 없이 처음 실행하는 비대화형 설치는 모든 스킬을 설치하지만 저장된 `preset:`은 쓰지 않으므로, 저장하려면 `--preset all`을 넘기세요.
 
 ---
@@ -88,10 +87,10 @@ bunx oh-my-agent@latest
 
 | 프리셋 | 이런 프로젝트일 때 선택 | 포함 스킬 | 브라우저 MCP 초기값 | 코드 인텔리전스 | 업데이트 시 새 스킬 |
 |--------|-------------------------------|-----------------|------------------|-------------------|----------------------|
-| **all** | 어떤 프로젝트든, 또는 모든 워크플로우가 바로 동작하길 원할 때 | 레지스트리의 모든 스킬 (33) | 기본 프롬프트(대화형은 Aside 미리 선택, 비대화형은 저장된 선택이 없으면 없음) | Serena | 유지(`--with-new-skills` 동작) |
-| **engineer** | 구현, 리뷰, 디버깅, 인프라, 저장소 워크플로우를 하는 소프트웨어 저장소 | architecture, backend, brainstorm, db, debug, design, dev-workflow, docs, explanation, frontend, mobile, observability, orchestration, pm, qa, refactor, scm, search, security, tf-infra, unslop (21) | 기본 프롬프트 | Serena | 자동 설치하지 않음. 추가하려면 `--with-new-skills`를 넘기세요 |
-| **researcher** | 문헌, 시장, 문서 연구와 학술 작성 | academic-writing, explanation, hwp, market, pdf, scholar, scm, search, translation (9) | 없음으로 채움(저장된 선택이 있으면 그쪽이 우선) | Serena | 자동 설치하지 않음. 추가하려면 `--with-new-skills`를 넘기세요 |
-| **marketing** | 시장 조사, 시각 디자인, 콘텐츠 제작, 덱 | design, image, market, pm, scm, slide, translation, unslop, video, voice (10) | Chrome DevTools로 채움(저장된 선택이 있으면 그쪽이 우선) | Serena | 자동 설치하지 않음. 추가하려면 `--with-new-skills`를 넘기세요 |
+| **all** | 어떤 프로젝트든, 또는 모든 워크플로우가 바로 동작하길 원할 때 | 레지스트리의 모든 스킬 (33) | 기본 프롬프트(대화형은 Aside 미리 선택, 비대화형은 저장된 선택이 없으면 없음) | `oma-code` | 유지(`--with-new-skills` 동작) |
+| **engineer** | 구현, 리뷰, 디버깅, 인프라, 저장소 워크플로우를 하는 소프트웨어 저장소 | architecture, backend, brainstorm, db, debug, design, dev-workflow, docs, explanation, frontend, mobile, observability, orchestration, pm, qa, refactor, scm, search, security, tf-infra, unslop (21) | 기본 프롬프트 | `oma-code` | 자동 설치하지 않음. 추가하려면 `--with-new-skills`를 넘기세요 |
+| **researcher** | 문헌, 시장, 문서 연구와 학술 작성 | academic-writing, explanation, hwp, market, pdf, scholar, scm, search, translation (9) | 없음으로 채움(저장된 선택이 있으면 그쪽이 우선) | `oma-code` | 자동 설치하지 않음. 추가하려면 `--with-new-skills`를 넘기세요 |
+| **marketing** | 시장 조사, 시각 디자인, 콘텐츠 제작, 덱 | design, image, market, pm, scm, slide, translation, unslop, video, voice (10) | Chrome DevTools로 채움(저장된 선택이 있으면 그쪽이 우선) | `oma-code` | 자동 설치하지 않음. 추가하려면 `--with-new-skills`를 넘기세요 |
 
 대화형 프롬프트나 `--preset all|engineer|researcher|marketing`으로 고른 역할 번들은 `.agents/oma-config.yaml`의 최상위 `preset:`에 저장됩니다. `oma update`는 이 값을 다시 읽어 새 스킬 정책을 적용하고, `oma update mcp`는 저장된 브라우저 선택이 없을 때 번들의 브라우저 초기값을 다시 적용합니다. 다른 번들로 바꾸려면 `oma update`나 `oma update mcp`에 `--preset <이름>`을 다시 넘기세요. 비대화형 재설치에서는 저장된 번들이 그대로 재사용됩니다. 저장된 번들이 없는 첫 비대화형 실행은 모든 스킬을 설치하지만 `preset:`은 쓰지 않으므로, 저장하려면 `--preset all`을 넘기세요.
 
@@ -197,7 +196,7 @@ claude plugin install oma-frontend@oh-my-agent
 └── agents/                  # Generated native subagent files, when supported
 ```
 
-설치 프로그램은 선택한 호스트에 필요한 벤더 디렉토리만 만듭니다. 훅 원본은 `.agents/hooks/core/`에 남고 생성된 벤더 파일은 통합 출력입니다. 오래된 프로젝트에서는 Serena가 레거시 `.serena/memories/` 디렉토리를 사용할 수도 있습니다.
+설치 프로그램은 선택한 호스트에 필요한 벤더 디렉토리만 만듭니다. 훅 원본은 `.agents/hooks/core/`에 남고 생성된 벤더 파일은 통합 출력입니다.
 
 ---
 
@@ -239,7 +238,6 @@ oma link # Regenerate vendor-native files from `.agents/` SSOT
 oma update # Update installed skills from the registry
 oma verify agent <agent-type> # Verify agent output (build/test/scope/secrets)
 oma describe # Introspect CLI commands as JSON
-oma bridge # Proxy MCP stdio to a shared per-project Serena server
 oma memory init # Initialize coordination memory schema
 oma auth status # Check CLI auth status
 oma search # Mechanical search primitives
@@ -312,12 +310,12 @@ timezone: Australia/Sydney  # omit to use the system timezone
 auto_update_cli: true
 telemetry: false
 
-# Optional — capability providers (defaults are context7/native/serena/agentmemory)
+# Optional — capability providers (defaults are context7/native/oma-code/agentmemory)
 # providers:
 #   docs: context7
 #   web: native
-#   code_intelligence: serena
-#   code_intelligence_guard: block   # deny native Grep/Glob/rg while serena is configured (off to disable)
+#   code_intelligence: oma-code
+#   code_intelligence_guard: block   # deny native Grep/Glob/rg while oma-code is configured (off to disable)
 #   semantic_memory: agentmemory
 
 # Optional — browser DevTools MCP. Omit to preserve the current setup.
@@ -345,7 +343,7 @@ agents:
 | `model_preset` | string | 필수 | 활성 [모델 프리셋](./glossary.md#model-preset) 키. `auto`는 현재 런타임을 따르며, 고정 키로 `free`, `antigravity`, `claude`, `codex`, `qwen`, `cursor`, `kiro`, `mixed`를 사용할 수 있습니다. 자세한 내용은 [에이전트별 모델 설정](../guide/per-agent-models.md)을 참조하세요. |
 | `preset` | string | 선택 | 설치 시 선택한 역할 설치 프리셋(`all`, `engineer`, `researcher`, `marketing`)입니다. `oma update`는 새 스킬 정책을, `oma update mcp`는 브라우저 초기값을 다시 적용합니다. 바꾸려면 두 명령 중 하나에 `--preset`을 넘겨 새 번들을 저장하세요. 자세한 내용은 [프리셋](#presets)을 참조하세요. `model_preset`과는 별개입니다. |
 | `agents` | map | 선택 | 역할별 모델 오버라이드입니다. `agents.default`에는 `cli`(`oma agent spawn`만 읽으며, 런타임을 알 수 없을 때 스폰할 벤더)와 기본 `effort`, `thinking`, `memory`가 들어 있습니다. |
-| `providers` | map | 선택 | 기능 프로바이더(`code_intelligence`의 `serena` 또는 `gortex`, `code_intelligence_guard`의 `block` 또는 `off`, `docs`의 `context7`, `web`의 `native` 또는 `brave`, `semantic_memory`의 `agentmemory`, `honcho`, 또는 `none`), 자격 증명 섹션(`brave`, `exa`, `honcho`), `free`(`model_preset: free`가 사용하는 FreeLLMAPI 게이트웨이) 같은 이름 있는 LLM 프로바이더입니다. API 키는 환경 변수에 보관하세요. |
+| `providers` | map | 선택 | 기능 프로바이더(`code_intelligence`의 `oma-code` 또는 `gortex`, `code_intelligence_guard`의 `block` 또는 `off`, `docs`의 `context7`, `web`의 `native` 또는 `brave`, `semantic_memory`의 `agentmemory`, `honcho`, 또는 `none`), 자격 증명 섹션(`brave`, `exa`, `honcho`), `free`(`model_preset: free`가 사용하는 FreeLLMAPI 게이트웨이) 같은 이름 있는 LLM 프로바이더입니다. API 키는 환경 변수에 보관하세요. |
 | `date_format` | string | 선택 | 타임스탬프 형식 (`ISO`, `US`, `EU`). 기본값: `ISO`. |
 | `timezone` | string | 선택 | 시간대 식별자(예: `Asia/Seoul`). 생략하면 호스트 시스템 시간대를 사용합니다. |
 | `auto_update_cli` | boolean | 선택 | 정기 CLI 확인이 백그라운드에서 업데이트할 수 있는지 결정합니다. 기본값 `true`이며 `false`로 옵트아웃합니다. CLI가 프로젝트의 에셋보다 오래되었으면 `oma update`가 먼저 CLI를 업데이트하고 다시 실행하라고 안내합니다. 업데이트할 수 없으면 에셋을 바꾸지 않고 멈춥니다. |
@@ -353,8 +351,6 @@ agents:
 | `agents` | map | 선택 | 에이전트별 부분 오버라이드 (object 전용 `AgentSpec`). 프리셋 기본값 위에 얕게 병합됩니다. |
 | `models` | map | 선택 | 사용자 정의 모델 슬러그 (이전의 `models.yaml`에서 이동). |
 | `mcp.devtools_browsers` | list | 선택 | DevTools MCP용 브라우저: `aside`, `chrome`, `ego`, `firefox`. 생략하면 기존 설정을 유지하고 `[]`는 브라우저 서버를 명시적으로 비활성화합니다. |
-| `serena.mode` | string | 선택 | `bridge`는 프로젝트 Serena 서버를 공유하는 기본값이며 `stdio`는 세션마다 하나의 프로세스를 사용합니다. |
-| `serena.auto_update` | boolean | 선택 | `oma update`가 Serena를 업그레이드할지 결정합니다. 기본값 `true`입니다. |
 
 > **설정 형식:** OMA는 공유 설정을 `.agents/oma-config.yaml`에서 읽습니다. 컴퓨터별 설정은 `.agents/oma-config.local.yaml`에 둡니다. 설치, 연결, 업데이트 시 이 파일이 `.gitignore`에 추가됩니다. 로컬 파일이 잘못되면 설정 로딩이 중단됩니다. `OMA_MODEL_PRESET`은 현재 프로세스의 파일 값을 덮어씁니다.
 
@@ -374,7 +370,7 @@ oma doctor
 
 이 명령은 다음을 확인합니다:
 - 선택한 호스트 CLI가 설치되어 있고 접근 가능한지. 선택 사항인 도구는 별도로 보고합니다.
-- 설정된 MCP 서버 항목이 유효한지 (예: Serena, Gortex, Context7, DevTools)
+- 설정된 MCP 서버 항목이 유효한지 (예: `oma-code`, Gortex, Context7, DevTools)
 - SKILL.md 프론트매터가 유효한 스킬 파일이 있는지
 - 심볼릭 링크와 훅 스크립트가 유효한 대상을 가리키는지
 - 벤더 설정 파일에 훅이 올바르게 설정되어 있는지

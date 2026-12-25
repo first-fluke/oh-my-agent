@@ -51,7 +51,7 @@ Wszystkie podpolecenia obsługują również `-h, --help`, aby wyświetlić wła
 - Same nazwy grup `state` i `stats` wyświetlają teraz pomoc grupy zamiast uruchamiać polecenie.
 - Stara opcja kończy się błędem `Removed option <old>. Use <new>.`; usunięte flagi akcji `state` i `stats` kończą się błędem `Removed option <old>. Use an explicit action; see oma --help.`
 
-Rozpoznawane są nadal tylko `schedule:run` i `serena daemon:gc`, dzięki czemu wpisy systemowego harmonogramu utworzone przez starsze wersje nadal działają.
+To, co starsze wersje zapisały w harmonogramach, plikach MCP i hookach Git, nadal działa: `schedule:run`, `bridge`, `serena check`, `serena reap` i `serena daemon:gc` są wciąż rozpoznawane.
 
 | Stare polecenie | Użyj teraz |
 |:------------|:--------|
@@ -169,7 +169,7 @@ W ten sam sposób użyj `select(.supportsDryRun? == true)`, aby znaleźć polece
 oma install [--preset <name>] [--web-search <provider>] [--code-intelligence <provider>] [--semantic-memory <provider>] [--honcho-url <url>] [--honcho-workspace <id>]
 ```
 
-`--preset` wybiera preset instalacyjny z [Presety](../getting-started/installation.md#presets): pakiet rolowy (`all`, `engineer`, `researcher`, `marketing`) albo starszą nazwę dotyczącą tylko umiejętności (`fullstack`, `frontend`, `research`, `content` itd.). Zastępuje interaktywne pytanie o preset oraz nieinteraktywne domyślne `all`. Pakiety rolowe wstępnie wypełniają umiejętności, wybór przeglądarki DevTools i dostawcę code intelligence (Serena) oraz są zapisywane jako `preset:`, aby `oma update` mógł je ponownie zastosować; starsze nazwy wybierają tylko umiejętności. Nieznane nazwy, puste wartości i `custom` kończą się błędem przed instalacją; indywidualny wybór korzysta z interaktywnego menu Custom. Obie warstwy zachowują pliki współdzielone runtime'u, definicje workflowów i agentów, hooki oraz zachowane umiejętności. Tymczasowe ładowanie instrukcji jednej umiejętności opisuje [Wybierz konfigurację](../getting-started/choose-setup.md).
+`--preset` wybiera preset instalacyjny z [Presety](../getting-started/installation.md#presets): pakiet rolowy (`all`, `engineer`, `researcher`, `marketing`) albo starszą nazwę dotyczącą tylko umiejętności (`fullstack`, `frontend`, `research`, `content` itd.). Zastępuje interaktywne pytanie o preset oraz nieinteraktywne domyślne `all`. Pakiety rolowe wstępnie wypełniają umiejętności, wybór przeglądarki DevTools i dostawcę code intelligence (`oma-code`) oraz są zapisywane jako `preset:`, aby `oma update` mógł je ponownie zastosować; starsze nazwy wybierają tylko umiejętności. Nieznane nazwy, puste wartości i `custom` kończą się błędem przed instalacją; indywidualny wybór korzysta z interaktywnego menu Custom. Obie warstwy zachowują pliki współdzielone runtime'u, definicje workflowów i agentów, hooki oraz zachowane umiejętności. Tymczasowe ładowanie instrukcji jednej umiejętności opisuje [Wybierz konfigurację](../getting-started/choose-setup.md).
 
 Instalator interaktywny zapisuje ustawienia wybranego dostawcy w `.agents/oma-config.yaml`. Wybór DevTools przeglądarki i odwołanie do sejfu z `oma memory keys` podlegają tej samej zasadzie, a wybór vendorów CLI i `oma model propose --write` – gdy nie ma `oma-config.yaml`. Flagi dostawców wybierają integracje wyszukiwania w sieci, inteligencji kodu i pamięci semantycznej; `--honcho-url` i `--honcho-workspace` konfigurują usługę pamięci Honcho po wybraniu tego dostawcy. Główna flaga `-y, --yes` działa, gdy przebieg instalacji prosi o potwierdzenie.
 

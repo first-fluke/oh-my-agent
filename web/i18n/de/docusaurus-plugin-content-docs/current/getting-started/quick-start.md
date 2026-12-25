@@ -19,7 +19,7 @@ Fahren Sie mit der Aufgabe in Schritt 3 fort. Die CLI-Operationen des Skills, an
 
 ### Laufzeit bei Bedarf installieren
 
-Der Laufzeit-Bootstrap kann `bun`, `uv`, Serena und den globalen Befehl `oma` einrichten. Wählen Sie die KI-CLI oder IDE, die Sie bereits nutzen; Provider- und Browser-Integrationen hängen von den Aufgaben ab, die Sie ausführen möchten.
+Der Laufzeit-Bootstrap kann `bun`, `uv`, `oma-code` und den globalen Befehl `oma` einrichten. Wählen Sie die KI-CLI oder IDE, die Sie bereits nutzen; Provider- und Browser-Integrationen hängen von den Aufgaben ab, die Sie ausführen möchten.
 
 Führen Sie aus dem Projektverzeichnis den Bootstrap-Installer aus:
 
@@ -91,7 +91,7 @@ Für eine Aufgabe, die API- und UI-Grenzen überschreitet, wählen Sie ausdrück
 
 Temporäres Laden eines Skills konfiguriert diese Laufzeit-Standardwerte nicht. Für Projekt-Hooks, Provider-Einrichtung oder Team-Workflows verwenden Sie den Laufzeitweg unter [Setup wählen](./choose-setup.md).
 
-OMA startet mit `model_preset: auto`, Serena für Code-Intelligence, Agent Memory für semantischen Speicher, nativer Websuche und deaktivierter Telemetrie. Serena verwendet den gemeinsamen `bridge`-Transport und aktualisiert sich automatisch, sofern dies nicht anders konfiguriert ist. Browser-DevTools-MCP ist Opt-in; eine neue interaktive Einrichtung bietet zuerst Aside an. Unter [Wichtige Standardwerte](./important-defaults.md) finden Sie die Auswirkungen und Schlüssel zum Überschreiben.
+OMA startet mit `model_preset: auto`, `oma-code` für Code-Intelligence, Agent Memory für semantischen Speicher, nativer Websuche und deaktivierter Telemetrie. Browser-DevTools-MCP ist Opt-in; eine neue interaktive Einrichtung bietet zuerst Aside an. Unter [Wichtige Standardwerte](./important-defaults.md) finden Sie die Auswirkungen und Schlüssel zum Überschreiben.
 
 Wenn eine verwaltete Aufgabe hängen bleibt, beginnen Sie mit `oma agent status <session-id> [agent-id]`. Prüfen Sie dann den Ausführungsbeleg (Receipt) unter `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` und den Pfad der injizierten strukturierten Ergebnisdeklaration (Claim). Diese Aufzeichnungen enthalten Lauf, Aufgabe, Workspace, Exit-Code und Verifizierungsstatus. Menschenlesbare `result-*.md`- und `progress-*.md`-Dateien unter `.agents/state/memories/` liefern zusätzliche Informationen, sofern vorhanden. Führen Sie nur den kleinsten fehlgeschlagenen Befehl erneut aus, nachdem Sie bestätigt haben, dass der Lauf nicht mehr aktiv ist. Ein [persistenter Workflow](./glossary.md#persistent-workflow) bleibt aktiv, bis er abgeschlossen ist oder Sie `workflow done` sagen; zur Wiederherstellung der Zustandsdatei siehe [Workflows](../core-concepts/workflows.md#persistent-mode-mechanics).
 

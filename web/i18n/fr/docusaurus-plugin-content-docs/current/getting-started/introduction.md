@@ -82,7 +82,7 @@ Les fichiers de définition versionnés couvrent les rôles du runtime, un fichi
 | Agent | Rôle | Capacités clés |
 |-------|------|-----------------|
 | **oma-qa** | Assurance qualité | Audit de sécurité (OWASP Top 10), analyse de performance, accessibilité (WCAG 2.2 AA) et revue de qualité du code. Sévérités : CRITICAL/HIGH/MEDIUM/LOW avec fichier:ligne et code de remédiation. Prend en charge les caractéristiques de qualité ISO/IEC 25010 et l'alignement des tests ISO/IEC 29119. Les analyses par scanner et les tests d'intrusion relèvent d'`oma-security`. Ressources : `execution-protocol.md`, `iso-quality.md`, `checklist.md`, `error-playbook.md`. |
-| **oma-debug** | Diagnostic et correction des bugs | Méthodologie « reproduire d'abord ». Analyse de la cause profonde, corrections minimales, tests de régression obligatoires et recherche de motifs similaires. Utilise les outils d'intelligence du code (Gortex ou Serena) pour suivre les symboles. Ressources : `execution-protocol.md`, `bug-report-template.md`, `error-playbook.md`. |
+| **oma-debug** | Diagnostic et correction des bugs | Méthodologie « reproduire d'abord ». Analyse de la cause profonde, corrections minimales, tests de régression obligatoires et recherche de motifs similaires. Utilise les outils d'intelligence du code (`oma-code` ou Gortex) pour suivre les symboles. Ressources : `execution-protocol.md`, `bug-report-template.md`, `error-playbook.md`. |
 | **oma-refactor** | Refactoring qui préserve le comportement | Restructuration incrémentale sûre, protégée par des tests de caractérisation. Ciblage des points chauds (complexité × fréquence de modification), sélection des code smells et SATD, retour selon la méthode Mikado en cas d'échec, expand-contract pour les changements avec état, petites étapes limitées au refactoring (aucun changement de comportement mélangé). Transformations d'abord pilotées par le moteur (renommage IDE, jscodeshift/ast-grep), métriques avec `lizard` / `radon` déjà installés. Le critère de réussite est la lisibilité ; les métriques restent des indicateurs indirects. |
 
 ### Localisation, coordination et Git {#localization-coordination-and-git}
@@ -193,7 +193,7 @@ oh-my-agent fonctionne avec les IDE et CLI sélectionnés grâce à leur chargem
 | **Codex CLI** | Chargement automatique des compétences | Requêtes parallèles arbitrées par le modèle |
 | **Cursor** | Compétences via l'intégration `.cursor/` | `Task` (`/agent-name`) + `oma agent spawn` |
 | **OpenCode** | Compétences + pont de plugin in-process + sous-agents générés (`.opencode/agents/`) | `oma agent spawn --vendor opencode` |
-| **Kimi Code CLI** | Hooks + compétences dans `~/.kimi-code/` (écriture dans HOME soumise au consentement ; lit aussi nativement les compétences SSOT `.agents/skills/`) ; serveur MCP Serena limité au projet | `oma agent spawn --vendor kimi` |
+| **Kimi Code CLI** | Hooks + compétences dans `~/.kimi-code/` (écriture dans HOME soumise au consentement ; lit aussi nativement les compétences SSOT `.agents/skills/`) ; serveur MCP `oma-code` limité au projet | `oma agent spawn --vendor kimi` |
 
 Le lancement des agents s'adapte au fournisseur sélectionné grâce à la détection du fournisseur et à la configuration active. Les runtimes d'un même fournisseur peuvent utiliser des sous-agents natifs ; le travail inter-fournisseurs se rabat sur `oma agent spawn`. Voir [Exécution parallèle](../core-concepts/parallel-execution.md) pour les règles de dispatch.
 

@@ -51,7 +51,7 @@ Mọi lệnh con cũng hỗ trợ `-h, --help` để hiển thị nội dung tr�
 - Các tên nhóm đứng riêng `state` và `stats` giờ in trợ giúp của nhóm thay vì chạy.
 - Một tùy chọn cũ thất bại với `Removed option <old>. Use <new>.`; các flag hành động đã bị xóa của `state` và `stats` thất bại với `Removed option <old>. Use an explicit action; see oma --help.`
 
-Chỉ `schedule:run` và `serena daemon:gc` vẫn còn được phân giải, để các mục OS scheduler do phiên bản cũ ghi vẫn tiếp tục hoạt động.
+Những gì các phiên bản cũ đã ghi vào scheduler, tệp MCP và Git hook vẫn hoạt động: `schedule:run`, `bridge`, `serena check`, `serena reap` và `serena daemon:gc` vẫn được phân giải.
 
 | Lệnh cũ | Dùng bây giờ |
 |:------------|:--------|
@@ -169,7 +169,7 @@ Dùng `select(.supportsDryRun? == true)` theo cách tương tự để tìm các
 oma install [--preset <name>] [--web-search <provider>] [--code-intelligence <provider>] [--semantic-memory <provider>] [--honcho-url <url>] [--honcho-workspace <id>]
 ```
 
-`--preset` chọn một preset cài đặt từ [Presets](../getting-started/installation.md#presets): một gói theo vai trò (`all`, `engineer`, `researcher`, `marketing`) hoặc tên cũ chỉ dành cho skill (`fullstack`, `frontend`, `research`, `content`, v.v.). Nó ghi đè prompt preset tương tác cùng mặc định `all` khi không giám sát. Các gói theo vai trò điền trước skill, lựa chọn trình duyệt DevTools và provider code intelligence (Serena), đồng thời được lưu thành `preset:` để `oma update` áp dụng lại; tên cũ chỉ chọn skill. Tên không xác định, giá trị rỗng và `custom` thất bại trước khi cài đặt; chọn từng skill dùng menu Custom tương tác. Cả hai lớp đều giữ file dùng chung của runtime, định nghĩa workflow/agent, hook và skill đã giữ lại. Xem [Chọn cách thiết lập](../getting-started/choose-setup.md) để tải instruction của một skill tạm thời.
+`--preset` chọn một preset cài đặt từ [Presets](../getting-started/installation.md#presets): một gói theo vai trò (`all`, `engineer`, `researcher`, `marketing`) hoặc tên cũ chỉ dành cho skill (`fullstack`, `frontend`, `research`, `content`, v.v.). Nó ghi đè prompt preset tương tác cùng mặc định `all` khi không giám sát. Các gói theo vai trò điền trước skill, lựa chọn trình duyệt DevTools và provider code intelligence (`oma-code`), đồng thời được lưu thành `preset:` để `oma update` áp dụng lại; tên cũ chỉ chọn skill. Tên không xác định, giá trị rỗng và `custom` thất bại trước khi cài đặt; chọn từng skill dùng menu Custom tương tác. Cả hai lớp đều giữ file dùng chung của runtime, định nghĩa workflow/agent, hook và skill đã giữ lại. Xem [Chọn cách thiết lập](../getting-started/choose-setup.md) để tải instruction của một skill tạm thời.
 
 Trình cài đặt tương tác ghi các thiết lập provider đã chọn vào `.agents/oma-config.yaml`. Các flag provider chọn integration cho web-search, code-intelligence và semantic-memory; `--honcho-url` và `--honcho-workspace` cấu hình dịch vụ memory Honcho khi provider đó được chọn. Flag gốc `-y, --yes` được áp dụng khi luồng cài đặt yêu cầu xác nhận.
 

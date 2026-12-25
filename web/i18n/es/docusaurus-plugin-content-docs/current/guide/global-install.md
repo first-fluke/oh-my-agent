@@ -128,7 +128,7 @@ oma uninstall --global --dry-run
 oma uninstall --global
 ```
 
-El comando de desinstalación separa los archivos propiedad de oma de los archivos del usuario. Solo elimina las habilidades registradas como gestionadas por OMA en `managed-skills.json`, dentro de `.agents/state/`; el marcador `<!-- oma:generated -->` identifica los archivos de prompts de Copilot generados. El contenido del usuario (`oma-config.yaml`, `mcp.json` y las habilidades no registradas como gestionadas) nunca se elimina. Ejecuta primero `--dry-run` para ver la lista exacta.
+El comando de desinstalación separa los archivos propiedad de oma de los archivos del usuario. Solo elimina las habilidades registradas como gestionadas por OMA en `managed-skills.json`, dentro de `.agents/state/`; el marcador `<!-- oma:generated -->` identifica los archivos de prompts de Copilot generados. También retira de todas las carpetas de los proveedores los hooks, los agentes generados y las entradas MCP de OMA, y elimina el servicio AgentMemory, `oma-code` y los temporizadores que versiones anteriores configuraron para Serena. El contenido del usuario (`oma-config.yaml`, `mcp.json` y las habilidades no registradas como gestionadas) nunca se elimina. Ejecuta primero `--dry-run` para ver la lista exacta.
 
 Para desinstalar una instalación de proyecto, omite `--global`:
 
@@ -157,7 +157,7 @@ Los datos globales viven bajo `~/.oma` de forma predeterminada. Cuando `OMA_HOME
 | Definiciones globales, configuración, metadatos de instalación | `~/.oma/.agents/` |
 | Manifiesto de programación, entorno capturado, registros de ejecución | `~/.oma/schedule/` |
 | Copias de seguridad globales | `~/.oma/backup/` |
-| Registro, bloqueos y registros de Serena | `~/.oma/state/serena/` |
+| `oma-code` y los compiladores que inicia | `~/.oma/tools/oma-code/` |
 | Índice de nombres de claves del vault | `~/.oma/state/vault-index.json` |
 | Perfiles, sesiones L1, runtime de proyectos | `~/.oma/u/<profile>/` (`<OMA_STATE_HOME>/u/<profile>/` cuando `OMA_STATE_HOME` está definida) |
 

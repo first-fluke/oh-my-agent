@@ -92,7 +92,7 @@ L1 es el [registro de eventos](#event-log): estado local de los flujos, de solo 
 
 ### Proveedor de capacidades {#capability-provider}
 
-Un proveedor de capacidades es la herramienta o el servicio externo que OMA usa para una capacidad, seleccionado en `providers` dentro de `.agents/oma-config.yaml`. Las capacidades son documentación (`docs`, predeterminado `context7`), búsqueda web (`web`, predeterminado `native`), inteligencia de código (`code_intelligence`, predeterminado `serena`) y memoria semántica (`semantic_memory`, predeterminado `agentmemory`). Ejecuta `oma link` después de cambiar un proveedor. Consulta [Claves de nivel superior](../guide/configuration-reference.md#top-level-keys) y [Valores predeterminados importantes](./important-defaults.md).
+Un proveedor de capacidades es la herramienta o el servicio externo que OMA usa para una capacidad, seleccionado en `providers` dentro de `.agents/oma-config.yaml`. Las capacidades son documentación (`docs`, predeterminado `context7`), búsqueda web (`web`, predeterminado `native`), inteligencia de código (`code_intelligence`, predeterminado `oma-code`) y memoria semántica (`semantic_memory`, predeterminado `agentmemory`). Ejecuta `oma link` después de cambiar un proveedor. Consulta [Claves de nivel superior](../guide/configuration-reference.md#top-level-keys) y [Valores predeterminados importantes](./important-defaults.md).
 
 ## Planes y archivos fuente
 

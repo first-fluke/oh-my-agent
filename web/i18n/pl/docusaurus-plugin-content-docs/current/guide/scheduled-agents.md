@@ -196,7 +196,7 @@ oma schedule list [--json]
 | `missing-in-os` | Zadanie jest w manifeście, ale brakuje go w harmonogramie systemu. Uruchom `schedule sync`, aby naprawić. |
 | `orphan-in-os` | Harmonogram agenta (`dev.oma.sch_*`) istnieje w harmonogramie systemu, ale nie w manifeście. Uruchom `schedule sync --prune`, aby je usunąć. |
 
-Usługi wewnętrzne, takie jak `dev.oma.agentmemory`, `dev.oma.serena-daemon-gc` i `dev.oma.serena-reaper`, mają własne menedżery usług. `schedule list` wyklucza je z wykrywania osieroconych zadań, a `schedule sync --prune` je zachowuje.
+Usługi wewnętrzne, takie jak `dev.oma.agentmemory`, mają własne menedżery usług. `schedule list` wyklucza je z wykrywania osieroconych zadań, a `schedule sync --prune` je zachowuje.
 
 **Wynik (tekst):**
 

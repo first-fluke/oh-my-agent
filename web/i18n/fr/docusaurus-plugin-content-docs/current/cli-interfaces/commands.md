@@ -104,7 +104,7 @@ oma install --web-search native --code-intelligence gortex --semantic-memory age
 |:-------|:----------------|
 | `--preset <name>` | L’un des dix [presets de compétences nommés](../getting-started/installation.md#presets), tels que `frontend`, `research` ou `all`. La sélection individuelle Custom passe par le menu interactif. |
 | `--web-search <provider>` | `native`, `brave` |
-| `--code-intelligence <provider>` | `serena`, `gortex` |
+| `--code-intelligence <provider>` | `oma-code`, `gortex` |
 | `--semantic-memory <provider>` | `agentmemory`, `honcho`, `none` |
 | `--honcho-url <url>` | Origine de l’API Honcho (valeur par défaut pour une nouvelle connexion : `http://127.0.0.1:8000`) |
 | `--honcho-workspace <id>` | ID de workspace Honcho (valeur par défaut pour une nouvelle connexion : `oma`) |
@@ -167,7 +167,7 @@ oma doctor [--json] [--output <format>] [--profile]
   - `init.defaultBranch=main`
   - Chaque divergence est comptée dans le total des problèmes (`issues` dans le JSON)
 - Fichier de contexte des fournisseurs du projet (bloc OMA de `AGENTS.md` lorsque Codex, Qwen ou Claude Code ≥ 2.1.277 est installé).
-- AgentMemory, état/santé des hooks, diagnostics du reaper Serena et compteurs d’incidents associés.
+- AgentMemory, état/santé des hooks, langages pour lesquels `oma-code` répond et compteurs d’incidents associés.
 - Wrappers de fournisseur orphelins (`danglingWrappers` en JSON) : liens et fichiers wrapper générés qu’oma a écrits dans un dossier de fournisseur, sélectionné ou non, dont le workflow ou la compétence n’existe plus dans `.agents/`. L’hôte affiche chacun comme une commande qui lit un fichier manquant. Chacun compte dans le total des incidents, et le rapport indique la commande qui les supprime (`oma link`).
 - Compétences retirées (`retiredSkills` en JSON) : compétences installées par oma que cette version ne distribue plus. Elles sont conservées, car rien sur le disque n’indique si vous les avez modifiées, et le rapport affiche la commande qui supprime chacune. C’est un avis, non compté comme incident.
 - Skills listés deux fois (`pluginDuplicates` en JSON) : le plugin oh-my-agent de Claude Code ou de Codex est actif alors que `oma install` a donné les mêmes skills au projet ou à vous. Le rapport nomme les skills et indique comment désactiver le plugin pour ce projet. Rien n’est désactivé, et cela ne compte pas comme un problème.
@@ -448,45 +448,6 @@ oma retro 7d --compare
 oma retro 7d --json
 ```
 
-### code hotspots
-
-Classe les fichiers de code qui changent souvent et sont complexes : les premiers candidats à un refactoring.
-
-```text
-oma code hotspots [path] [--limit <n>] [--json] [--output <format>]
-```
-
-**Arguments :**
-
-| Argument | Description | Valeur par défaut |
-|:---------|:-----------|:--------|
-| `path` | Dossier dont les fichiers sont classés | Répertoire courant |
-
-**Options :**
-
-| Option | Description |
-|:-----|:-----------|
-| `--limit <n>` | Nombre de fichiers affichés (par défaut : `30`) |
-| `--json` | Affiche au format JSON |
-| `--output <format>` | Format de sortie (`text` ou `json`) |
-
-**Contenu affiché :** pour chaque fichier, `changes` (commits de l’année écoulée), `complexity` (la complexité cyclomatique de toutes ses fonctions réunies) et `score` (le produit des deux), du plus élevé au plus bas. La mesure porte sur les 300 fichiers de code les plus modifiés.
-
-Nécessite [lizard](https://github.com/terryyin/lizard) : `uv tool install lizard` ou `pip install lizard`.
-
-**Exemple :**
-```bash
-oma code hotspots --limit 4
-```
-
-```text
-score  changes  complexity  file
-12328       67         184  cli/commands/update/run.ts
-11250       45         250  cli/__tests__/hooks-keyword-detector.test.ts
-10192       49         208  cli/commands/update/update-global.test.ts
-10040       20         502  cli/commands/skills/eval.test.ts
-```
-
 ---
 
 ## Home global, sessions et profils locaux {#global-home-sessions-and-local-profiles}
@@ -501,7 +462,7 @@ oma home migrate --json
 oma schedule sync
 ```
 
-`OMA_HOME` sélectionne la racine de stockage globale, par défaut `~/.oma`. Les définitions utilisent son `.agents/` ; les planifications utilisent `schedule/` ; Serena et l’index des noms de clés du vault utilisent `state/`. Le stockage des profils utilise `u/`, sauf si `OMA_STATE_HOME` sélectionne explicitement une autre racine de profils.
+`OMA_HOME` sélectionne la racine de stockage globale, par défaut `~/.oma`. Les définitions utilisent son `.agents/` ; les planifications utilisent `schedule/` ; l’index des noms de clés du vault utilise `state/`. Le stockage des profils utilise `u/`, sauf si `OMA_STATE_HOME` sélectionne explicitement une autre racine de profils.
 
 La migration préserve le contenu d’origine, ignore les copies identiques, fusionne les noms de clés du vault et signale les conflits de destination ou les données en cours d’utilisation. Les répertoires de compétences vérifiés comme appartenant à OMA peuvent être archivés sous `$OMA_HOME/backup/legacy-global-skills/` avant que leurs anciens chemins de découverte ne deviennent des liens gérés vers les copies migrées. Les compétences de l’utilisateur et les liens étrangers restent en place. La migration ne déplace ni l’authentification des fournisseurs, ni les secrets du Trousseau du système, ni les données de mémoire externes. L’installation et la mise à jour globales exécutent automatiquement cette migration. L’enregistrement des tâches système est distinct : lancez `oma schedule sync` après la migration lorsque des planifications existent.
 
@@ -687,7 +648,7 @@ Une revue ne modifie aucun fichier. Chaque CLI démarre dans le mode le plus res
 | `qwen` | 0.21.5 | Le mode plan sans outils d’édition, où seules les commandes de lecture s’exécutent. |
 | `grok` | 1.0.114 | Le sandbox en lecture seule. Il n’y a pas d’outils d’édition. C’est la version de npm, que le Grok de l’installateur affiche comme `public`. |
 
-- Les seuls outils MCP sont ceux du fournisseur d’intelligence du code qui ne font que lire. `serena` et `gortex` n’en ont pas ; le relecteur cherche donc avec `rg`, `grep` et `find`.
+- Les seuls outils MCP sont ceux du fournisseur d’intelligence du code qui ne font que lire. Avec `gortex`, il n’y en a pas ; le relecteur cherche donc avec `rg`, `grep` et `find`.
 - Sous Linux, le sandbox de `claude` a besoin de `bubblewrap` et de `socat`, celui de `grok` de `bubblewrap`. Sans `bubblewrap`, Grok ne démarre pas. Claude Code signale que son sandbox est désactivé, puis n’exécute que les commandes de lecture et celles que les réglages de l’utilisateur autorisent.
 - Sous Windows, `claude` et `grok` n’ont pas de tel sandbox : une commande que les réglages de l’utilisateur autorisent peut encore modifier des fichiers. OMA le signale au démarrage de la revue.
 - Il reste deux lacunes. Claude Code exécute une commande hors de son sandbox lorsque les réglages de l’utilisateur la nomment dans `sandbox.excludedCommands` et qu’une règle l’autorise. Sous Linux, une commande de Grok peut encore changer les droits d’accès d’un fichier.
@@ -1094,44 +1055,6 @@ oma auth status
 oma auth status --json
 ```
 
-### bridge
-
-Fait transiter le protocole MCP stdio vers un serveur Serena partagé par projet.
-
-```text
-oma bridge [--context <name>]
-```
-
-**Options :**
-
-| Option | Description |
-|:-----|:-----------|
-| `--context <name>` | Contexte Serena du daemon (par défaut `ide`) ; les daemons sont indexés par ce contexte |
-
-**Ce que fait la commande :** c’est ce qu’exécute par défaut l’entrée MCP Serena de chaque fournisseur — vous ne la lancez pas manuellement. Le transport stdio de Serena donne à chaque session d’agent son propre processus Python et une pile complète de serveur de langage, si bien que le coût augmente avec le nombre de sessions ouvertes. Le bridge ramène ce coût à un serveur par projet : il résout la racine du projet depuis le répertoire de travail, démarre un serveur HTTP Serena épinglé par `--project` lorsqu’aucun serveur ne tourne, puis relaie la session vers celui-ci.
-
-L’épinglage de `--project` est important : un serveur démarré sans cette option expose l’outil `activate_project`, qui permet à n’importe quelle session de changer le projet sous-jacent de toutes les autres.
-
-**Architecture :**
-
-```mermaid
-flowchart LR
-  sessionA["Agent session A"] -->|stdio| bridgeA["oma bridge"]
-  sessionB["Agent session B"] -->|stdio| bridgeB["oma bridge"]
-  bridgeA -->|HTTP| server["One Serena server per project, with its language servers"]
-  bridgeB -->|HTTP| server
-```
-
-**Cycle de vie :** la mémoire dépend de l’utilisation, pas du nombre de sessions ouvertes. Le proxy établit la connexion MCP avec des réponses enregistrées et démarre le serveur au premier appel d’outil ; seule la première session après une mise à niveau de Serena ou d’OMA le démarre immédiatement. Un serveur de langage démarre à la première requête portant sur un fichier de son langage et s’arrête après `serena.language_server_idle_minutes` (5) sans utilisation. Le serveur s’arrête après `serena.idle_minutes` (15) sans appel d’outil, même si des sessions sont ouvertes, et l’appel suivant le redémarre. Lorsque la dernière session se termine ou est tuée, le serveur et ses serveurs de langage se terminent en 30 secondes environ. Un serveur ne sert qu’un seul dossier : les résultats et les modifications ne se mélangent donc jamais entre worktrees Git. Il n’y a pas de repli automatique vers stdio : si le serveur partagé ne peut pas démarrer, la connexion MCP ou l’appel d’outil échoue. Exécutez `oma doctor`, puis réessayez.
-
-Désactivez ce comportement avec `serena.mode: stdio` dans `.agents/oma-config.yaml`.
-
-**Exemple :**
-```bash
-# Connect to a server you manage yourself
-oma bridge http://localhost:12341/mcp
-```
-
 ### stack detect
 
 Liste, à partir des manifestes, les parties backend, frontend et mobile d’un projet. La commande ne fait que lire : les fichiers que Git suit ou n’ignore pas, sans les dossiers de dépendances et de build. `/stack-set` commence par elle.
@@ -1411,7 +1334,6 @@ oma cleanup [--dry-run] [--json] [--output <format>]
 **Ce que la commande nettoie :**
 - Fichiers `subagent-*.pid` orphelins dans le répertoire temporaire du système (`os.tmpdir()` : généralement `/tmp` sur Linux, `$TMPDIR` sur macOS, `%TEMP%` sur Windows).
 - Fichiers `subagent-*.log` orphelins dans le même répertoire.
-- **Serveurs de langage Serena orphelins** — lorsqu’un client MCP (par exemple Claude) se termine, son `serena start-mcp-server` est réadopté par init et ses enfants LSP (`tsserver`, `pyright`, …, des centaines de Mo) continuent de tourner sans client. Ils sont récupérés ici. Le cas *inactif mais encore attaché* est traité séparément par [`serena reap`](#serena).
 
 **Exemples :**
 ```bash
@@ -1425,60 +1347,61 @@ oma cleanup
 oma cleanup --json
 ```
 
-### serena
+### code
 
-Récupère la mémoire des serveurs de langage Serena propres à chaque projet. Serena lance une pile LSP (`tsserver`, `pyright`, …, environ 300 Mo) pour chaque projet ouvert et la conserve active pendant toute la session ; plusieurs projets ouverts font rapidement monter cette consommation. Le reaper arrête les enfants LSP inactifs ; Serena se répare et les relance au prochain appel d’outil, sans redémarrage.
+Installe `oma-code`, le programme qui répond aux questions de vos agents sur le code, et l’utilise pour vérifier un package Dart.
 
 ```text
-oma serena reap [--dry-run] [--quiet]
-oma serena reaper enable [--dry-run]
-oma serena reaper disable [--dry-run]
-oma serena daemon gc [--quiet]
-oma serena check [--project <path>] [--dart-sdk <path>] [--timeout <duration>] [--staged]
-oma serena setup
+oma code install
+oma code check [--project <path>] [--dart-sdk <path>] [--timeout <duration>] [--staged]
 ```
 
 **Sous-commandes :**
 
 | Commande | Description |
 |:--------|:-----------|
-| `serena reap` | Récupère maintenant les LSP inactifs. Une exécution interactive agit toujours ; `--quiet` (chemin planifié) respecte l’activation facultative `enabled`. |
-| `serena reap --dry-run` | Prévisualise les cibles et la mémoire qui serait libérée — aucun processus n’est arrêté. |
-| `serena reaper enable` | Installe une tâche en arrière-plan qui exécute `serena reap --quiet` toutes les 5 minutes (launchd / minuteur systemd / Planificateur de tâches Windows). |
-| `serena reaper disable` | Supprime la tâche en arrière-plan. |
-| `serena daemon gc` | Arrête les daemons Serena partagés restés sans client pendant la période de grâce d’inactivité. `--quiet` supprime la sortie pour la tâche de nettoyage périodique. |
-| `serena check` | Analyse un package Dart via le LSP Serena partagé et géré. `--project` vaut par défaut `apps/mobile` ; `--timeout` (par défaut `60s`) s’applique au démarrage et à l’analyse ; `--staged` refuse les entrées qui diffèrent de l’index Git. |
-| `serena setup` | Répare l’adaptateur géré et installe le lanceur de compatibilité `oma-dart-check`. |
+| `code install` | Télécharge le `oma-code` de cette version d’OMA et les compilateurs qu’il démarre dans `$OMA_HOME/tools/oma-code/` (par défaut `~/.oma/tools/oma-code/`), et vérifie chaque téléchargement avec son SHA-256. `oma install` et `oma update` font de même. |
+| `code check` | Analyse un package Dart avec le SDK Dart du projet, par exemple dans un hook Git. `--project` vaut par défaut `apps/mobile` ; `--timeout` (par défaut `60s`) s’applique à chaque question ; `--staged` refuse les entrées qui diffèrent de l’index Git. |
 
-**Politique :** `lru` (par défaut) conserve actifs les projets les plus récemment utilisés, au nombre de `keep_warm`, et récupère les autres ; `idle` récupère tout projet inactif depuis plus de `idle_minutes`. Une fenêtre `grace_seconds` protège les appels d’outils en cours.
+Ce à quoi `oma-code` peut répondre, et pour quels langages : [Capability Providers](https://github.com/first-fluke/oh-my-agent/blob/main/docs/capability-providers.md#oma-code).
 
-**Configuration** (`.agents/oma-config.yaml`, activation facultative — désactivée par défaut) :
+### code hotspots
 
-```yaml
-serena_reaper:
-  enabled: false     # gates the scheduled (--quiet) path; interactive reap always runs
-  policy: lru        # lru | idle
-  keep_warm: 2       # LRU: keep this many most-recently-active projects warm
-  idle_minutes: 10   # idle threshold / LRU secondary floor
-  grace_seconds: 90  # in-flight protection; SIGTERM→SIGKILL window
+Classe les fichiers de code qui changent souvent et sont complexes : les premiers candidats à un refactoring.
+
+```text
+oma code hotspots [path] [--limit <n>] [--json] [--output <format>]
 ```
 
-Les diagnostics (état KEEP/REAP par projet et source du signal d’activité) sont affichés par [`oma doctor`](#doctor). Les LSP Serena orphelins (client mort) sont récupérés par [`oma cleanup`](#cleanup) quel que soit ce paramètre.
+**Arguments :**
 
-**Exemples :**
+| Argument | Description | Valeur par défaut |
+|:---------|:-----------|:--------|
+| `path` | Dossier dont les fichiers sont classés | Répertoire courant |
+
+**Options :**
+
+| Option | Description |
+|:-----|:-----------|
+| `--limit <n>` | Nombre de fichiers affichés (par défaut : `30`) |
+| `--json` | Affiche au format JSON |
+| `--output <format>` | Format de sortie (`text` ou `json`) |
+
+**Contenu affiché :** pour chaque fichier, `changes` (commits de l’année écoulée), `complexity` (la complexité cyclomatique de toutes ses fonctions réunies) et `score` (le produit des deux), du plus élevé au plus bas. La mesure porte sur les 300 fichiers de code les plus modifiés.
+
+Nécessite [lizard](https://github.com/terryyin/lizard) : `uv tool install lizard` ou `pip install lizard`.
+
+**Exemple :**
 ```bash
-# See what would be reclaimed across all open projects
-oma serena reap --dry-run
+oma code hotspots --limit 4
+```
 
-# Reap idle LSPs once, right now
-oma serena reap
-
-# Turn on automatic 5-minute background reaping
-#   (set serena_reaper.enabled: true in oma-config.yaml first)
-oma serena reaper enable
-
-# Turn it back off
-oma serena reaper disable
+```text
+score  changes  complexity  file
+12328       67         184  cli/commands/update/run.ts
+11250       45         250  cli/__tests__/hooks-keyword-detector.test.ts
+10192       49         208  cli/commands/update/update-global.test.ts
+10040       20         502  cli/commands/skills/eval.test.ts
 ```
 
 ### visualize
@@ -2149,7 +2072,8 @@ Les anciennes formes sont refusées avec `Unknown command`, `Unexpected argument
 | `verify <agent-type>` | `verify agent <agent-type>` |
 | `vault rm` | `vault delete` |
 | `recap --tool gemini`, `memory import --source gemini` | Aucun remplacement : la lecture de l'historique de Gemini CLI a été supprimée ; Antigravity a la sienne (`--tool antigravity`) |
-| `bridge <url>`, `OMA_BRIDGE_URL` | Indiquez l'URL directement dans le client MCP ; `oma bridge` utilise toujours le serveur partagé du projet |
+| `bridge <url>`, `OMA_BRIDGE_URL` | Indiquez l'URL directement dans le client MCP |
+| `serena check`, `serena setup` | `code check`, `code install` |
 | `search api <url>`, `search api:search`, `search rss <url>`, `search rss:google` | `search api fetch <url>`, `search api search`, `search rss fetch <url>`, `search rss google` |
 | `slide new`, `slide viewer`, `image list-vendors`, `video list-providers` | `slide create`, `slide preview`, `image vendor list`, `video provider list` |
 | `-r`, `--root` | `--project-root` |
@@ -2157,4 +2081,4 @@ Les anciennes formes sont refusées avec `Unknown command`, `Unexpected argument
 | `--timeout-minutes <n>` | `--timeout <duration>` |
 | `--max-age-days <n>` | `--expires-after <duration>` (`schedule create`) ou `--max-age <duration>` (`memory gc`) |
 
-Seuls `schedule:run` et `serena daemon:gc` sont encore résolus, afin que les entrées du planificateur du système enregistrées par d’anciennes versions continuent de fonctionner.
+Ce que des versions antérieures ont écrit dans les planificateurs, les fichiers MCP et les hooks Git continue de fonctionner : `schedule:run`, `bridge`, `serena check`, `serena reap` et `serena daemon:gc` sont toujours résolus.

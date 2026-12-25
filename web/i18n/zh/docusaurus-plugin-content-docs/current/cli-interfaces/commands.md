@@ -105,7 +105,7 @@ oma install --web-search native --code-intelligence gortex --semantic-memory age
 |:-------|:----------------|
 | `--preset <name>` | 十种[具名技能预设](../getting-started/installation.md#presets)之一，例如 `frontend`、`research` 或 `all`。逐项 Custom 选择需使用交互式菜单。 |
 | `--web-search <provider>` | `native`、`brave` |
-| `--code-intelligence <provider>` | `serena`、`gortex` |
+| `--code-intelligence <provider>` | `oma-code`、`gortex` |
 | `--semantic-memory <provider>` | `agentmemory`、`honcho`、`none` |
 | `--honcho-url <url>` | Honcho API 源地址（新连接的默认值：`http://127.0.0.1:8000`） |
 | `--honcho-workspace <id>` | Honcho 工作区 ID（新连接的默认值：`oma`） |
@@ -168,7 +168,7 @@ oma doctor [--json] [--output <format>] [--profile]
   - `init.defaultBranch=main`
   - 每处不一致都会计入问题总数（JSON 中的 `issues`）
 - 项目供应商上下文文件（已安装 Codex、Qwen 或 Claude Code ≥ 2.1.277 时，检查 `AGENTS.md` 中的 OMA 区块）。
-- AgentMemory、状态与钩子的健康情况、Serena 回收器诊断，以及相关的问题计数。
+- AgentMemory、状态与钩子的健康情况、`oma-code` 能回答的语言，以及相关的问题计数。
 - 悬空的供应商包装器（JSON 中的 `danglingWrappers`）：oma 写入供应商目录的链接和生成的包装文件，其对应的工作流或技能已不在 `.agents/` 中，无论该供应商是否被选中。宿主会把每一个显示为读取缺失文件的命令。每一个都计入问题总数，报告会给出移除它们的命令（`oma link`）。
 - 已停止提供的技能（JSON 中的 `retiredSkills`）：oma 安装过、但本次发布不再提供的技能。由于磁盘上无法判断你是否修改过它们，这些技能会被保留，报告会给出移除每个技能的命令。这只是提示，不计入问题数。
 - 重复列出的技能（JSON 中的 `pluginDuplicates`）：Claude Code 或 Codex 的 oh-my-agent 插件处于启用状态，而 `oma install` 又把相同的技能装给了项目或用户。报告会列出这些技能，并说明如何为当前项目关闭插件。不会关闭任何东西，也不计入问题数。
@@ -449,45 +449,6 @@ oma retro 7d --compare
 oma retro 7d --json
 ```
 
-### code hotspots
-
-对经常变更且复杂的代码文件排序，它们是最先值得重构的候选。
-
-```text
-oma code hotspots [path] [--limit <n>] [--json] [--output <format>]
-```
-
-**参数**：
-
-| 参数 | 说明 | 默认 |
-|:---------|:-----------|:--------|
-| `path` | 要排序的文件所在的文件夹 | 当前目录 |
-
-**选项**：
-
-| 标志 | 说明 |
-|:-----|:-----------|
-| `--limit <n>` | 输出的文件数量（默认：`30`） |
-| `--json` | 以 JSON 格式输出 |
-| `--output <format>` | 输出格式（`text` 或 `json`） |
-
-**显示内容**：每个文件的 `changes`（最近一年的提交数）、`complexity`（所有函数的圈复杂度之和）和 `score`（两者的乘积），按得分从高到低排列。只测量变更最频繁的 300 个代码文件。
-
-需要 [lizard](https://github.com/terryyin/lizard)：`uv tool install lizard` 或 `pip install lizard`。
-
-**示例**：
-```bash
-oma code hotspots --limit 4
-```
-
-```text
-score  changes  complexity  file
-12328       67         184  cli/commands/update/run.ts
-11250       45         250  cli/__tests__/hooks-keyword-detector.test.ts
-10192       49         208  cli/commands/update/update-global.test.ts
-10040       20         502  cli/commands/skills/eval.test.ts
-```
-
 ---
 
 ## 全局主目录、会话与本地配置档 {#global-home-sessions-and-local-profiles}
@@ -502,7 +463,7 @@ oma home migrate --json
 oma schedule sync
 ```
 
-`OMA_HOME` 用于选择全局存储根目录，默认为 `~/.oma`。定义使用其下的 `.agents/`；计划任务使用 `schedule/`；Serena 和 vault 键名索引使用 `state/`。配置档存储使用 `u/`，除非 `OMA_STATE_HOME` 显式指定了其他配置档根目录。
+`OMA_HOME` 用于选择全局存储根目录，默认为 `~/.oma`。定义使用其下的 `.agents/`；计划任务使用 `schedule/`；vault 键名索引使用 `state/`。配置档存储使用 `u/`，除非 `OMA_STATE_HOME` 显式指定了其他配置档根目录。
 
 迁移会保留原始内容，跳过完全相同的副本，合并 vault 键名，并报告目标位置冲突或正在使用中的数据。经过验证、由 OMA 拥有的技能目录可以先归档到 `$OMA_HOME/backup/legacy-global-skills/`，然后它们原来的发现路径会变为指向迁移后副本的受管链接。用户技能和外部链接保持不变。迁移不会移动供应商身份验证信息、操作系统钥匙串中的密钥或外部记忆数据。全局 install/update 会自动执行此迁移。操作系统任务注册是独立的：如果存在计划任务，请在迁移后运行 `oma schedule sync`。
 
@@ -687,7 +648,7 @@ oma agent review [--vendor <vendor>] [-p <prompt>] [-w <path>] [--no-uncommitted
 | `qwen` | 0.21.5 | 没有编辑工具的计划模式，其中只能运行读取类命令。 |
 | `grok` | 1.0.114 | 只读沙箱，且没有编辑工具。这是 npm 中的版本，安装程序提供的 Grok 将其显示为 `public`。 |
 
-- 可用的 MCP 工具只有代码智能提供方中仅执行读取的工具。`serena` 和 `gortex` 没有这类工具，因此审查者使用 `rg`、`grep` 和 `find` 搜索。
+- 可用的 MCP 工具只有代码智能提供方中仅执行读取的工具。使用 `gortex` 时没有这类工具，因此审查者使用 `rg`、`grep` 和 `find` 搜索。
 - 在 Linux 上，`claude` 的沙箱需要 `bubblewrap` 和 `socat`，`grok` 的沙箱需要 `bubblewrap`。缺少 `bubblewrap` 时，Grok 不会启动；Claude Code 会提示沙箱已关闭，然后只运行读取类命令以及用户设置所允许的命令。
 - 在 Windows 上，`claude` 和 `grok` 没有这种沙箱：用户设置所允许的命令仍可更改文件。OMA 会在审查开始时提示这一点。
 - 仍有两处缺口。如果用户设置在 `sandbox.excludedCommands` 中列出某个命令，并且有规则允许它，Claude Code 就会在沙箱之外运行该命令。在 Linux 上，Grok 的命令仍可更改文件的权限。
@@ -1094,44 +1055,6 @@ oma auth status
 oma auth status --json
 ```
 
-### bridge（桥接） {#bridge}
-
-将 MCP stdio 代理到按项目共享的 Serena 服务器。
-
-```text
-oma bridge [--context <name>]
-```
-
-**选项**：
-
-| 标志 | 说明 |
-|:-----|:-----------|
-| `--context <name>` | 守护进程使用的 Serena 上下文（默认 `ide`）；守护进程按此值区分 |
-
-**功能**：每个供应商的 serena MCP 条目默认都运行此命令，你不需要手动调用。Serena 的 stdio 传输会为每个智能体会话分配独立的 Python 进程和一整套语言服务器栈，因此开销随打开的会话数增长。bridge 把它收敛为每个项目一个服务器：根据工作目录解析项目根目录；如果没有正在运行的服务器，就启动一个用 `--project` 固定项目的 Serena HTTP 服务器，然后把会话代理到这个服务器上。
-
-固定 `--project` 很重要：不带此参数启动的服务器会公开 `activate_project` 工具，任何会话都能借此切换项目，影响其他所有会话。
-
-**架构**：
-
-```mermaid
-flowchart LR
-  sessionA["Agent session A"] -->|stdio| bridgeA["oma bridge"]
-  sessionB["Agent session B"] -->|stdio| bridgeB["oma bridge"]
-  bridgeA -->|HTTP| server["One Serena server per project, with its language servers"]
-  bridgeB -->|HTTP| server
-```
-
-**生命周期**：内存取决于实际使用，而不是打开的会话数量。代理用之前保存的应答完成 MCP 连接，并在第一次工具调用时启动服务器；只有升级 Serena 或 OMA 后的第一个会话会立即启动它。语言服务器在首次请求该语言的文件时启动，闲置 `serena.language_server_idle_minutes`（5 分钟）后停止。即使会话仍然打开，服务器在 `serena.idle_minutes`（15 分钟）内没有工具调用也会停止，并在下一次调用时重新启动。最后一个会话结束或被强制终止后，服务器及其语言服务器会在约 30 秒内结束。一个服务器只服务一个文件夹，因此 Git worktree 之间的结果和编辑不会混在一起。不会自动回退到 stdio：如果共享服务器无法启动，MCP 连接或工具调用会失败。请运行 `oma doctor`，然后重试。
-
-在 `.agents/oma-config.yaml` 中设置 `serena.mode: stdio` 可停用此功能。
-
-**示例**：
-```bash
-# Connect to a server you manage yourself
-oma bridge http://localhost:12341/mcp
-```
-
 ### stack detect
 
 根据清单列出项目的 backend、frontend 和 mobile 部分。该命令只读取：Git 跟踪或未忽略的文件，不包括依赖目录和构建目录。`/stack-set` 从它开始。
@@ -1410,7 +1333,6 @@ oma cleanup [--dry-run] [--json] [--output <format>]
 **清理内容**：
 - 系统临时目录（`os.tmpdir()`：Linux 上通常为 `/tmp`，macOS 上为 `$TMPDIR`，Windows 上为 `%TEMP%`）中孤立的 `subagent-*.pid` 文件。
 - 同一目录中孤立的 `subagent-*.log` 文件。
-- **孤立的 Serena 语言服务器**：MCP 客户端（例如 Claude）退出后，它的 `serena start-mcp-server` 进程会被重新挂到 init 下，其 LSP 子进程（`tsserver`、`pyright` 等，占用数百 MB）在没有客户端的情况下继续运行。这些进程由此命令回收。*空闲但仍处于连接状态*的情况由 [`serena reap`](#serena) 单独处理。
 
 **示例**：
 ```bash
@@ -1424,60 +1346,61 @@ oma cleanup
 oma cleanup --json
 ```
 
-### serena（Serena） {#serena}
+### code（代码） {#code}
 
-回收 Serena 按项目启动的语言服务器所占用的记忆。Serena 会为每个打开的项目启动一套 LSP 栈（`tsserver`、`pyright` 等，约 300 MB），并在整个会话期间保持预热；同时打开多个项目时，占用会不断累积。回收器会终止空闲的 LSP 子进程；Serena 会自我修复，在下一次工具调用时重新启动它们（无需重启）。
+安装 `oma-code`（回答智能体代码问题的程序），并用它检查 Dart 包。
 
 ```text
-oma serena reap [--dry-run] [--quiet]
-oma serena reaper enable [--dry-run]
-oma serena reaper disable [--dry-run]
-oma serena daemon gc [--quiet]
-oma serena check [--project <path>] [--dart-sdk <path>] [--timeout <duration>] [--staged]
-oma serena setup
+oma code install
+oma code check [--project <path>] [--dart-sdk <path>] [--timeout <duration>] [--staged]
 ```
 
 **子命令**：
 
 | 命令 | 说明 |
 |:--------|:-----------|
-| `serena reap` | 立即回收一次空闲的 LSP。交互式运行总会执行；`--quiet`（计划任务使用的路径）则遵循 `enabled` 选择启用设置。 |
-| `serena reap --dry-run` | 预览回收目标和预计释放的记忆，不会终止任何进程。 |
-| `serena reaper enable` | 安装每 5 分钟运行一次 `serena reap --quiet` 的后台任务（launchd / systemd timer / Windows 任务计划程序）。 |
-| `serena reaper disable` | 移除后台任务。 |
-| `serena daemon gc` | 停止在空闲宽限期内一直没有客户端的共享 Serena 守护进程。`--quiet` 会为周期性清理任务抑制输出。 |
-| `serena check` | 通过受管的共享 Serena LSP 分析 Dart 包。`--project` 默认为 `apps/mobile`；`--timeout`（默认 `60s`）同时适用于启动和分析；`--staged` 会拒绝与 Git 索引不一致的输入。 |
-| `serena setup` | 修复受管适配器，并安装 `oma-dart-check` 兼容启动器。 |
+| `code install` | 将此 OMA 版本对应的 `oma-code` 及其启动的编译器下载到 `$OMA_HOME/tools/oma-code/`（默认为 `~/.oma/tools/oma-code/`），并逐一校验其 SHA-256。`oma install` 和 `oma update` 也会执行相同操作。 |
+| `code check` | 使用项目的 Dart SDK 分析 Dart 包，例如在 Git 钩子中使用。`--project` 默认为 `apps/mobile`；`--timeout`（默认 `60s`）适用于每个问题；`--staged` 会拒绝与 Git 索引不一致的输入。 |
 
-**策略**：`lru`（默认）让最近最活跃的 `keep_warm` 个项目保持预热，回收其余项目；`idle` 回收空闲时间超过 `idle_minutes` 的所有项目。`grace_seconds` 时间窗口用于保护正在进行的工具调用。
+`oma-code` 能回答哪些问题、支持哪些语言：[Capability Providers](https://github.com/first-fluke/oh-my-agent/blob/main/docs/capability-providers.md#oma-code)。
 
-**配置**（`.agents/oma-config.yaml`，需选择启用，默认禁用）：
+### code hotspots
 
-```yaml
-serena_reaper:
-  enabled: false     # gates the scheduled (--quiet) path; interactive reap always runs
-  policy: lru        # lru | idle
-  keep_warm: 2       # LRU: keep this many most-recently-active projects warm
-  idle_minutes: 10   # idle threshold / LRU secondary floor
-  grace_seconds: 90  # in-flight protection; SIGTERM→SIGKILL window
+对经常变更且复杂的代码文件排序，它们是最先值得重构的候选。
+
+```text
+oma code hotspots [path] [--limit <n>] [--json] [--output <format>]
 ```
 
-诊断信息（每个项目的 KEEP/REAP 状态和活动信号来源）由 [`oma doctor`](#doctor) 显示。孤立的（客户端已退出的）Serena LSP 由 [`oma cleanup`](#cleanup) 回收，不受此设置影响。
+**参数**：
+
+| 参数 | 说明 | 默认 |
+|:---------|:-----------|:--------|
+| `path` | 要排序的文件所在的文件夹 | 当前目录 |
+
+**选项**：
+
+| 标志 | 说明 |
+|:-----|:-----------|
+| `--limit <n>` | 输出的文件数量（默认：`30`） |
+| `--json` | 以 JSON 格式输出 |
+| `--output <format>` | 输出格式（`text` 或 `json`） |
+
+**显示内容**：每个文件的 `changes`（最近一年的提交数）、`complexity`（所有函数的圈复杂度之和）和 `score`（两者的乘积），按得分从高到低排列。只测量变更最频繁的 300 个代码文件。
+
+需要 [lizard](https://github.com/terryyin/lizard)：`uv tool install lizard` 或 `pip install lizard`。
 
 **示例**：
 ```bash
-# See what would be reclaimed across all open projects
-oma serena reap --dry-run
+oma code hotspots --limit 4
+```
 
-# Reap idle LSPs once, right now
-oma serena reap
-
-# Turn on automatic 5-minute background reaping
-#   (set serena_reaper.enabled: true in oma-config.yaml first)
-oma serena reaper enable
-
-# Turn it back off
-oma serena reaper disable
+```text
+score  changes  complexity  file
+12328       67         184  cli/commands/update/run.ts
+11250       45         250  cli/__tests__/hooks-keyword-detector.test.ts
+10192       49         208  cli/commands/update/update-global.test.ts
+10040       20         502  cli/commands/skills/eval.test.ts
 ```
 
 ### visualize（可视化） {#visualize}
@@ -2148,7 +2071,8 @@ oma version
 | `verify <agent-type>` | `verify agent <agent-type>` |
 | `vault rm` | `vault delete` |
 | `recap --tool gemini`, `memory import --source gemini` | 无替代：Gemini CLI 历史读取已移除；Antigravity 有自己的读取器（`--tool antigravity`） |
-| `bridge <url>`, `OMA_BRIDGE_URL` | 直接在 MCP 客户端中填写该 URL；`oma bridge` 始终使用项目的共享服务器 |
+| `bridge <url>`, `OMA_BRIDGE_URL` | 直接在 MCP 客户端中填写该 URL |
+| `serena check`, `serena setup` | `code check`, `code install` |
 | `search api <url>`、`search api:search`、`search rss <url>`、`search rss:google` | `search api fetch <url>`、`search api search`、`search rss fetch <url>`、`search rss google` |
 | `slide new`、`slide viewer`、`image list-vendors`、`video list-providers` | `slide create`、`slide preview`、`image vendor list`、`video provider list` |
 | `-r`、`--root` | `--project-root` |
@@ -2156,4 +2080,4 @@ oma version
 | `--timeout-minutes <n>` | `--timeout <duration>` |
 | `--max-age-days <n>` | `--expires-after <duration>`（`schedule create`）或 `--max-age <duration>`（`memory gc`） |
 
-只有 `schedule:run` 和 `serena daemon:gc` 仍可解析，这样旧版本注册的操作系统调度器条目可以继续工作。
+旧版本写入调度器、MCP 文件和 Git 钩子的内容仍可正常工作：`schedule:run`、`bridge`、`serena check`、`serena reap` 和 `serena daemon:gc` 仍能解析。

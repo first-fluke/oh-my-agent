@@ -81,8 +81,6 @@ oma doctor --profile                           # loaded files, resolved preset, 
 | キー | デフォルト | 適用条件 |
 |-----|---------|--------------|
 | `auto_update_cli` | `true` | 両方のファイルがないか、キーがない場合 |
-| `serena.mode` | `bridge` | 両方のファイルがないか、キーがない場合 |
-| `serena.auto_update` | `true` | 両方のファイルがないか、キーがない場合 |
 | `telemetry` | `false` | 両方のファイルがないか、キーがない場合 |
 | `vendor_auto_update` | 未設定 | 両方のファイルがないか、キーがない場合。ベンダーの更新設定はそのままにします |
 | `language` | `en` | 両方のファイルがないか、キーがない場合 |
@@ -106,6 +104,6 @@ oma doctor --profile                           # loaded files, resolved preset, 
 - `diagram` は廃止され、無視されます。`archify` と `stack-diagram` は、専用の CLI コマンドも設定セクションもなく、上流のエージェントスキルとして直接解決されるようになりました。[ダイアグラムエンジン](/docs/guide/diagram-engine)を参照してください。
 - `video.hyperframes.check_interval_min` は、1 回の実行で使う HyperFrames ツールチェーンの最新バージョン確認を間引きます（`oma video compose`、`oma update`）。heygen-com/hyperframes のスキルは skills-CLI でインストールします。`oma-config.yaml` またはローカルの YAML オーバーレイで設定してください。
 - `market`（`path|python|save_dir`）は、`oma market` が使うインストール済みの `last30days` エンジンを設定します。`managed|channel|check_interval_min` は非推奨で、無視されます。[市場調査](/docs/guide/market-research)を参照してください。
-- 型付きランタイムスキーマは `providers`、`free`、`agents`、`models`、`vendors`、`session`、`docs` とスパースなスキルセクションを対象とします。配布テンプレートには `scm`、`memory`、`serena_reaper`、`mcp` など、利用側が所有するブロックも含まれます。これらのネストしたキーは各利用側が管理します。この一覧からキーの存在を推測せず、[設定リファレンス](/docs/guide/configuration-reference)と該当機能のガイドを参照してください。
+- 型付きランタイムスキーマは `providers`、`free`、`agents`、`models`、`vendors`、`session`、`docs` とスパースなスキルセクションを対象とします。配布テンプレートには `scm`、`memory`、`mcp` など、利用側が所有するブロックも含まれます。これらのネストしたキーは各利用側が管理します。この一覧からキーの存在を推測せず、[設定リファレンス](/docs/guide/configuration-reference)と該当機能のガイドを参照してください。
 - `oma-config.yaml` を直接編集しても問題ありません。`oma install` と `oma update` は正規表現レベルでフィールドを置き換え、管理対象でないユーザー編集済みのキー（カスタムの `agents:` オーバーライドや `session.quota_cap` など）を保持します。
 - `oma update` は、配布テンプレートに定義されていて手元のファイルにないトップレベルキーを、テンプレートのデフォルト値とともに `# Added by oma update` マーカーの下へ追加します。すでに存在するキーは変更せず、既存の内容をバイト単位で保持します。意図的に削除したキーはテンプレートのデフォルト値で再び現れるため、オプトアウトする場合はキーを削除せず値を明示してください。

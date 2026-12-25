@@ -5,7 +5,7 @@ description: "Ориентированная на читателя карта у
 
 # Структура проекта
 
-После установки oh-my-agent проект получает два основных дерева каталогов: `.agents/` (единый источник истины, включая хранилище координации `.agents/state/memories/`) и слои интеграции runtime (например, `.claude/`, `.cursor/`, `.codex/`). Если в качестве провайдера code intelligence выбрана Serena, дополнительно может появиться необязательный каталог `.serena/` с onboarding-памятью Serena.
+После установки oh-my-agent проект получает два основных дерева каталогов: `.agents/` (единый источник истины, включая хранилище координации `.agents/state/memories/`) и слои интеграции runtime (например, `.claude/`, `.cursor/`, `.codex/`).
 
 ---
 
@@ -221,11 +221,7 @@ your-project/
 │       ├── frontend-engineer.md
 │       └── ...
 │
-└── .serena/                           ← Optional: Serena project configuration and cache
-    └── memories/                       ← Serena's own onboarding knowledge (code_style.md,
-        │                                 project_purpose.md, ...); legacy coordination
-        │                                 fallback for older projects
-        └── ...
+└── .serena/                           ← Older projects only: the former coordination store, still read
 ```
 
 ---
@@ -302,7 +298,7 @@ Markdown-файлы, определяющие поведение slash-кома�
 ### mcp.json
 
 Конфигурация MCP-серверов, включающая:
-- определения серверов (Serena и другие)
+- определения серверов (`oma-code` и другие)
 - настройки памяти: `memoryConfig.provider`, `memoryConfig.basePath`, `memoryConfig.tools` (имена инструментов read/write/edit)
 
 ---
@@ -359,7 +355,7 @@ Markdown-файлы, определяющие поведение slash-кома�
 
 **`scm-guard.ts`**: чистый обработчик (`run()`) события `PreToolUse` (инструменты Bash/shell), который запрещает `git add` для файлов, похожих на содержащие секреты. Применяет `forbidden_patterns` за вычетом `allowed_exceptions` из `.agents/skills/oma-scm/config/commit-config.yaml` (при отсутствии конфигурации используются встроенные значения по умолчанию). В цепочке для claude, codex, cursor, grok, kimi, kiro и qwen запускается перед `test-filter`, а в bridge opencode (`tool.execute.before` выбрасывает исключение для блокировки) и bridge pi (`tool_call` возвращает `{ block: true, reason }`); команда с префиксом `OMA_SCM_ALLOW_SECRETS=1` обходит защиту после явного одобрения пользователя. Широкая индексация (`git add -A` / `git add .`) намеренно не блокируется: это правило зависит от согласия пользователя, которое хук не может наблюдать.
 
-**`code-intelligence-guard.ts`**: чистый обработчик (`run()`) события `PreToolUse`, механически обеспечивающий правило «Code Search». Пока `providers.code_intelligence` разрешается в `serena` (или `gortex`), а `providers.code_intelligence_guard` не равен `off`, он запрещает нативные инструменты поиска (`Grep`, `Glob` в Claude Code) и shell-команды, начинающиеся с утилиты рекурсивного поиска по коду (`rg`, `ag`, `ack`, `fd`, `grep -r`, `find -name`/`-path`, `git grep`); причина отказа называет инструмент провайдера, который следует использовать вместо них (для Serena это `serena_repl`). Нерекурсивный `grep` (фильтры в конвейерах, отдельные файлы), `rg` в роли фильтра конвейера, поиск только в названных файлах, `find` без предиката по имени и операции чтения никогда не затрагиваются. Регистрируется сразу после `scm-guard` для claude, codex, cursor, grok, kimi, kiro и qwen; установщик объединяет matchers цепочки, поэтому запись `PreToolUse` для Claude становится `Bash|Grep|Glob|Edit|Write|NotebookEdit|MultiEdit`.
+**`code-intelligence-guard.ts`**: чистый обработчик (`run()`) события `PreToolUse`, механически обеспечивающий правило «Code Search». Пока `providers.code_intelligence` разрешается в `oma-code` (или `gortex`), а `providers.code_intelligence_guard` не равен `off`, он запрещает нативные инструменты поиска (`Grep`, `Glob` в Claude Code) и shell-команды, начинающиеся с утилиты рекурсивного поиска по коду (`rg`, `ag`, `ack`, `fd`, `grep -r`, `find -name`/`-path`, `git grep`); причина отказа называет инструмент провайдера, который следует использовать вместо них (для `oma-code` это `code_search`, `code_files` или `code_symbols`). Нерекурсивный `grep` (фильтры в конвейерах, отдельные файлы), `rg` в роли фильтра конвейера, поиск только в названных файлах, `find` без предиката по имени и операции чтения никогда не затрагиваются. Регистрируется сразу после `scm-guard` для claude, codex, cursor, grok, kimi, kiro и qwen; установщик объединяет matchers цепочки, поэтому запись `PreToolUse` для Claude становится `Bash|Grep|Glob|Edit|Write|NotebookEdit|MultiEdit`.
 
 **`role-guard.ts`**: чистый обработчик (`run()`) события `PreToolUse`, который удерживает субагента в пределах его роли на хостах, называющих роль в событии (Claude Code и Codex). Он запрещает `qa-reviewer`, `design-reviewer`, `judge` и `research-explorer` менять проект, а любой роли, которую определяет установка, — менять `.agents/`. `.agents/results/`, `.agents/state/`, папка заметок из `.agents/mcp.json` и файлы вне проекта остаются доступными. Там, где `.agents/` — исходный код, а не результат установки (в `_version.json` нет `mode`), его можно менять. Обработчик читает пути инструментов правки и `apply_patch`; файл, который пишет shell-команда, он не видит. `role_guard.enabled: false` отключает его.
 
@@ -428,8 +424,6 @@ echo '{"cwd":"/path/to/project"}' \
 
 Пути файлов памяти и имена инструментов настраиваются в `.agents/mcp.json` через `memoryConfig`.
 
-Собственные onboarding-памяти Serena (`code_style.md`, `project_purpose.md` и похожие файлы знаний) остаются в `.serena/memories/` и отделены от этих артефактов координации.
-
 ---
 
 ## Структура исходного репозитория oh-my-agent {#oh-my-agent-source-repository-structure}
@@ -453,7 +447,7 @@ oh-my-agent/
 │   └── i18n/             ← Translated documentation pages
 ├── action/               ← GitHub Action for automated skill updates
 ├── benchmarks/           ← Benchmark harness and results
-├── integrations/         ← dsh, orca, and serena integrations
+├── integrations/         ← dsh, grok-bot, and orca integrations
 ├── docs/                 ← Translated READMEs and specifications
 ├── plugin.json / skills/ / mcp.json / com.firstfluke.oma/
 │                         ← Agent Plugins package generated from .agents/ by `oma emit` (do not edit)

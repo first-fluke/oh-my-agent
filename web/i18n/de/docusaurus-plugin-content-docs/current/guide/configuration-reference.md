@@ -52,17 +52,17 @@ Die folgenden Schlüssel werden vom aktuellen Laufzeitschema oder von ausgeliefe
 | `vendor_auto_update` | boolean | nicht gesetzt | Ein Schalter für die Selbstaktualisierung aller ausgewählten Vendor-CLIs: `false` schreibt die Deaktivierung jedes Vendors, `true` entfernt die Deaktivierungen, die OMA geschrieben hat, und ohne den Schlüssel bleiben die Update-Einstellungen der Vendors unverändert. Die Schlüssel je Vendor stehen in den [Hinweisen](/docs/guide/oma-config-semantics#notes). |
 | `model_preset` | nichtleerer String | `auto` in neuen Templates | `auto`, ein integriertes Modell-Preset oder ein `providers.<name>`-Schlüssel. `OMA_MODEL_PRESET` überschreibt es für einen Prozess. |
 | `free` | `base_url`, `api_key_env`, `model` | nicht gesetzt | Veraltete Schreibweise von `providers.free` (`model` heißt dort `default_model`); wird weiterhin gelesen, und `oma update` verschiebt sie. |
-| `providers` | `docs`, `web`, `code_intelligence`, `code_intelligence_guard`, `semantic_memory`; Credential-Abschnitte `brave`, `exa`, `honcho`; jeder andere `<name>` → LLM-Provider-Objekt | `context7`, `native`, `serena`, `block`, `agentmemory`; keine Credentials oder LLM-Provider | Dokumentations-, Such-, Code-Intelligence- und semantische Speicher-Provider auswählen, deren Credential-Referenzen halten und LLM-Endpunkte deklarieren, über die Agenten geroutet werden können. Siehe [Provider](#providers). |
+| `providers` | `docs`, `web`, `code_intelligence`, `code_intelligence_guard`, `semantic_memory`; Credential-Abschnitte `brave`, `exa`, `honcho`; jeder andere `<name>` → LLM-Provider-Objekt | `context7`, `native`, `oma-code`, `block`, `agentmemory`; keine Credentials oder LLM-Provider | Dokumentations-, Such-, Code-Intelligence- und semantische Speicher-Provider auswählen, deren Credential-Referenzen halten und LLM-Endpunkte deklarieren, über die Agenten geroutet werden können. Siehe [Provider](#providers). |
 | `brave`, `exa`, `honcho` | wie unter `providers` | nicht gesetzt | Veraltete Top-Level-Schreibweisen von `providers.brave`, `providers.exa` und `providers.honcho`; werden weiterhin gelesen, und `oma update` verschiebt sie. |
 | `agents` | Agenten-ID → `model`, optional `effort`, `thinking`, `memory`; `default` → `cli`, `effort`, `thinking`, `memory` | Preset-Auflösung; `default.cli` fällt auf `claude` zurück (`codex` für eine Provider-Route) | Pro-Agent-Überschreibungen über dem ausgewählten Preset. Effort ist `none`, `low`, `medium`, `high` oder `xhigh`; Memory ist `user`, `project` oder `local`. `agents.default` füllt diese Felder für jede Rolle, die keines festlegt, und sein `cli` (einer der Werte `claude`, `codex`, `cursor`, `antigravity`, `qwen`, `grok`, `kimi`, `kiro`, `opencode`, `pi`) wird nur von `oma agent spawn` gelesen und ist der Vendor, der verwendet wird, wenn nichts anderes einen auswählt: eine nicht erkannte Laufzeit unter `auto` oder eine Provider-Route nach `--vendor`, `OMA_RUNTIME_VENDOR` und der erkannten Laufzeit. Ein Modell der Form `<provider>/<model-id>` routet die Rolle über diesen LLM-Provider. |
 | `models` | Modell-Slug → CLI-Zuordnung | nicht gesetzt | Inline-Modelldefinitionen für unterstützte Vendor-CLIs. `cli_model` und `supports.native_dispatch_from` werden nur von `oma agent spawn` gelesen. |
 | `custom_presets`, `agents.orchestrator` | beliebig | ignoriert | Entfernt. Keiner der Schlüssel wird gelesen; eine Datei, die noch einen enthält, wird wie bisher geparst, und `oma doctor` nennt ihn. Verwenden Sie `auto` oder ein integriertes `model_preset` und tragen Sie die Abweichungen unter `agents.<id>` ein. |
+| `serena`, `serena_reaper` | beliebig | ignoriert | Entfernt. Keiner der Schlüssel wird gelesen; eine Datei, die noch einen enthält, wird wie bisher geparst, und `oma doctor` nennt ihn. |
 | `vendors` | `string[]` ausgewählter Vendor-IDs | fehlt: `oma link` verwendet jeden verknüpfbaren Vendor, `oma update` verwendet Vendors, deren Projektverzeichnisse existieren | Wählt, welche Vendor-Integrationen `oma install` und `oma update` projizieren. Die Dispatch-Fähigkeitsmap liegt in der verwalteten Orchestrierungskonfiguration; siehe [Vendor-Auswahl und Dispatch-Metadaten](#vendor-selection-and-dispatch-metadata). |
 | `default_cli` | Vendor-ID | nicht gesetzt | Veraltete Schreibweise von `agents.default.cli`; wird weiterhin gelesen, und `oma update` verschiebt sie. |
 | `session.quota_cap` | `tokens`, `spawn_count`, `per_vendor: map<string, integer>` | Jede ausgelassene Dimension ist unbegrenzt | Erfasste Token-Nutzung und Spawn-Limits, die vor dem nächsten `oma agent spawn` geprüft werden; native Subagenten und Orca-Worker werden nicht gezählt. Siehe [Sitzungs-Quota-Limits](#session-quota-caps). |
-| `diagnostic_feedback` | `enabled`, `host_diagnostics`, `timeout_ms` | automatisch für unterstützte Terminal-Hosts, `false`, `1400` | Serena-Diagnosen vor und nach nativen Dateibearbeitungen vergleichen; siehe [Diagnose-Feedback](#diagnostic-feedback). |
+| `diagnostic_feedback` | `enabled`, `host_diagnostics`, `timeout_ms` | automatisch für unterstützte Terminal-Hosts, `false`, `1400` | Diagnosen von `oma-code` vor und nach nativen Dateibearbeitungen vergleichen; siehe [Diagnose-Feedback](#diagnostic-feedback). |
 | `docs` | `auto_verify`, `check_urls`, `exclude`, `i18n` | `false`, `true`, `[]`, Docusaurus-Ordner unter `web/` | Verhalten und Scan-Ausschlüsse von `oma docs verify`. `i18n` sagt `oma docs i18n` und `oma docs lint`, wo Dokumente und Übersetzungen liegen, zum Beispiel `{ locales: [ko], paths: { docs/en: "docs/{lang}", README.md: "README.{lang}.md" } }`. |
-| `serena` | `mode: bridge\|stdio`, `auto_update`, `language_server_idle_minutes`, `idle_minutes` | `bridge`, `true`, `5`, `15` | Serena-MCP-Transport und Update-Verhalten. Die beiden Grenzen stoppen ungenutzte Sprachserver und einen ungenutzten gemeinsamen Serena-Server; `0` schaltet eine Grenze ab. |
 | `mcp.devtools_browsers` | `aside`, `chrome`, `ego`, `firefox` oder `[]` | nicht gesetzt = bestehende Einrichtung unverändert lassen | Auswahl des Browser-DevTools-MCP beim Abgleich. Eine ausdrücklich leere Liste entfernt ausgewählte Browser-Einträge. |
 | `video` | sparsame, vom Skill verwaltete Map | Skill-Standard; siehe [Videoerzeugung](/docs/guide/video-generation) | Video-Routing, Provider-Reihenfolge, Ausgabe, Kosten, Limits und HyperFrames-Aktualisierung. |
 | `image` | sparsame, vom Skill verwaltete Map | Skill-Standard; siehe [Bilderzeugung](/docs/guide/image-generation) | Einstellungen für Bild-Vendor, Größe, Qualität, Ausgabe, Vergleich und Kosten. |
@@ -77,13 +77,12 @@ Das ausgelieferte Template enthält außerdem Blöcke im Besitz einzelner Konsum
 
 | Block | Vom Konsumenten gelesene Schlüssel | Standardwert | Wirkung |
 | --- | --- | --- | --- |
-| `memory.gc` | `keep_sessions`, `max_age_days` | 100 Sitzungen behalten; Serena-Artefakte älter als 50 Tage bereinigen; `0` deaktiviert die Altersbereinigung | Standardwerte für `oma memory gc`; Befehlsflags überschreiben sie. |
-| `serena_reaper` | `enabled`, `policy: lru\|idle`, `keep_warm`, `idle_minutes`, `grace_seconds` | `false`, `lru`, `2`, `10`, `90` | Steuert den geplanten Serena-LSP-Bereinigungspfad. Interaktives `oma serena reap` bleibt ein expliziter Aufruf; geplante stille Läufe sind Opt-in. |
+| `memory.gc` | `keep_sessions`, `max_age_days` | 100 Sitzungen behalten; Laufartefakte älter als 50 Tage bereinigen; `0` deaktiviert die Altersbereinigung | Standardwerte für `oma memory gc`; Befehlsflags überschreiben sie. |
 | `refactor_guard` | `enabled`, `max_lines` | `false`, `500` | Aktiviert optional den Zeilenbudget-Guard des Stop-Hooks und setzt das Codebudget pro Datei. |
 | `role_guard` | `enabled` | `true` | Hindert in Claude Code und Codex die Rollen, die nur prüfen oder recherchieren (`qa-reviewer`, `design-reviewer`, `judge`, `research-explorer`), am Bearbeiten des Projekts und jede Rolle am Bearbeiten von `.agents/`. Schalten Sie ihn aus, wenn Ihre Agenten den Inhalt von `.agents/` entwickeln. |
 | `scm` | `conventional_commits`, `branching_strategy`, `require_pr_for_default_branch`, `co_author.*`, `forbidden_patterns`, `allowed_exceptions` | Das ausgelieferte Template aktiviert Conventional Commits und PR-Schutz sowie seine Co-Author- und Dateinamenlisten | Steuert SCM-Skill, Commit-Hook und Secret-Pattern-Guard. Ersetzen Sie die Identitätswerte des Templates durch Ihre eigenen, bevor Sie Co-Author-Trailer aktivieren. |
 
-Diese Blöcke werden über den Konfigurations-Passthrough akzeptiert und von ihrem Feature oder Workflow interpretiert. Der Parser von `serena_reaper` liest nur die oben gezeigten snake_case-Schlüssel und ignoriert camelCase. Setzen Sie sie daher in `oma-config.yaml` oder einem lokalen YAML-Overlay. Lesen Sie vor dem Hinzufügen verschachtelter Schlüssel den entsprechenden Feature-Leitfaden; diese Seite erfindet keine Schlüssel außerhalb der hier aufgeführten Konsumenten.
+Diese Blöcke werden über den Konfigurations-Passthrough akzeptiert und von ihrem Feature oder Workflow interpretiert. Lesen Sie vor dem Hinzufügen verschachtelter Schlüssel den entsprechenden Feature-Leitfaden; diese Seite erfindet keine Schlüssel außerhalb der hier aufgeführten Konsumenten.
 
 ## Genaue verschachtelte Objekte
 
@@ -95,7 +94,7 @@ Diese Blöcke werden über den Konfigurations-Passthrough akzeptiert und von ihr
 | --- | --- | --- |
 | `docs` | `context7` | `context7` |
 | `web` | ID eines Such-Providers (Kleinbuchstaben, Ziffern, `_`, `-`), etwa `native` oder `brave` | `native` |
-| `code_intelligence` | `serena`, `gortex` | `serena` |
+| `code_intelligence` | `oma-code`, `gortex` | `oma-code` |
 | `code_intelligence_guard` | `block`, `off` | `block` |
 | `semantic_memory` | `agentmemory`, `honcho`, `none` | `agentmemory` |
 
@@ -112,7 +111,7 @@ Jeder andere Schlüssel unter `providers` ist ein **LLM-Provider**: ein OpenAI- 
 
 ```yaml
 providers:
-  code_intelligence: serena
+  code_intelligence: oma-code
   exaone:
     base_url: https://api.exaone.ai/v1
     api_key_env: EXAONE_API_KEY
@@ -125,7 +124,7 @@ agents:
 
 `free` ist der integrierte Provider für ein lokales FreeLLMAPI-Gateway: Jedes Feld hat einen Standardwert, `FREELLM_BASE_URL` und `FREELLM_MODEL` überschreiben die Datei, und der veraltete Top-Level-Block `free:` wird weiterhin gelesen (sein `model` heißt hier `default_model`); siehe [Benutzerdefinierte LLM-Provider](/docs/guide/per-agent-models#custom-llm-providers).
 
-`code_intelligence_guard` steuert den PreToolUse-Such-Guard. Native Suchen, die auf bestätigte Provider-Ausschlüsse oder Pfade außerhalb des Projekts beschränkt sind, sind ohne Bypass erlaubt. Als Ausschlüsse gelten für den Guard Pfade, die git ignoriert, und Einträge ohne Platzhalter in Serenas `ignored_paths`; er leitet Abhängigkeiten nicht aus Verzeichnisnamen ab.
+`code_intelligence_guard` steuert den PreToolUse-Such-Guard. Native Suchen, die auf bestätigte Provider-Ausschlüsse oder Pfade außerhalb des Projekts beschränkt sind, sind ohne Bypass erlaubt. Als Ausschlüsse gelten für den Guard Pfade, die git ignoriert; er leitet Abhängigkeiten nicht aus Verzeichnisnamen ab.
 
 ### Semantischer Honcho-Speicher {#honcho-semantic-memory}
 
@@ -199,7 +198,7 @@ Bei einem Abbruch stoppt OMA die Annahme weiterer Aufgaben und versucht eine beg
 
 ### Diagnose-Feedback {#diagnostic-feedback}
 
-Bei unterstützten Terminal-Hosts vergleicht OMA Fehler und Warnungen vor und nach nativen Dateibearbeitungen und fügt neu gemeldete Diagnosen in das nächste Tool-Feedback ein. Es verwendet einen bereits laufenden, zum Projekt passenden Serena-HTTP-Daemon, wenn Serena der effektive Code-Intelligence-Provider ist (der Standard, wenn kein Provider angegeben ist). Es startet niemals einen Daemon und führt keinen Build aus. Serenas eigene symbolische Bearbeitungen sind ausgeschlossen, da sie bereits Diagnosen liefern.
+Bei unterstützten Terminal-Hosts fragt OMA nach einer nativen Dateibearbeitung `oma-code`, welche Fehler und Warnungen neu sind, und fügt sie in das nächste Tool-Feedback ein. Das gilt für TypeScript, JavaScript, Python und Dart, solange `oma-code` der effektive Code-Intelligence-Provider ist (der Standard, wenn kein Provider angegeben ist). Einen Build führt OMA dabei nie aus.
 
 ```yaml
 diagnostic_feedback:
@@ -270,7 +269,7 @@ Wählen Sie Code-Intelligence- und Speicher-Provider ausdrücklich:
 
 ```yaml
 providers:
-  code_intelligence: serena
+  code_intelligence: oma-code
   code_intelligence_guard: block   # off → advisory primer only, no tool denial
   semantic_memory: none
 ```

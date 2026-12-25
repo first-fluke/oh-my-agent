@@ -26,7 +26,7 @@ Le [guide d'installation par agent](https://github.com/first-fluke/oh-my-agent/b
 - **Un IDE ou une CLI propulsé par l'IA** : au moins un hôte pris en charge, par exemple Claude Code, Codex CLI, Qwen Code, Antigravity CLI (`agy`), Cursor, OpenCode, Kimi Code CLI, Kiro, CommandCode, pi, GitHub Copilot ou Hermes
 - **bun** : runtime JavaScript et gestionnaire de paquets (installé automatiquement par le script d'installation s'il est absent)
 - **uv** : gestionnaire de paquets Python (le script d'amorçage propose de l'installer s'il est absent)
-- **Fournisseur d'intelligence du code** : Serena est le fournisseur par défaut. Gortex est également pris en charge lorsqu'il est sélectionné dans la configuration des fournisseurs. L'installateur peut amorcer Serena avec `uv tool install` ; il continue avec un avertissement lorsqu'une dépendance facultative est indisponible. Lorsque Gortex est sélectionné, `oma install` et `oma update` en mode projet enregistrent le projet auprès du daemon Gortex (`gortex track`) s'il n'est pas encore suivi, et ajoutent les répertoires générés par OMA à la liste d'exclusion de ce projet via la CLI Gortex ; rien n'est écrit dans l'arborescence du projet. Gortex lui-même doit être installé séparément.
+- **Fournisseur d'intelligence du code** : `oma-code` est le fournisseur par défaut. Gortex est également pris en charge lorsqu'il est sélectionné dans la configuration des fournisseurs. L'installateur télécharge `oma-code` et les compilateurs que celui-ci démarre ; en cas d'échec, il continue avec un avertissement, et `oma code install` réessaie. Lorsque Gortex est sélectionné, `oma install` et `oma update` en mode projet enregistrent le projet auprès du daemon Gortex (`gortex track`) s'il n'est pas encore suivi, et ajoutent les répertoires générés par OMA à la liste d'exclusion de ce projet via la CLI Gortex ; rien n'est écrit dans l'arborescence du projet. Gortex lui-même doit être installé séparément.
 
 L'installateur regroupe les intégrations par capacité. Les fournisseurs de hooks incluent Antigravity, Claude, Codex, CommandCode, Copilot, Cursor, Grok, Kimi, Kiro et Qwen ; OpenCode et pi utilisent des ponts d'extension ; Hermes reçoit des liens vers les compétences ; ZCode reçoit les commandes de workflow. Vous pouvez sélectionner plusieurs fournisseurs, mais la première tâche n'a besoin que de l'hôte que vous prévoyez d'utiliser.
 
@@ -46,7 +46,7 @@ irm https://raw.githubusercontent.com/first-fluke/oh-my-agent/main/cli/install.p
 
 Les deux scripts d'amorçage fonctionnent de la même manière :
 1. Ils détectent votre plateforme (macOS, Linux ou Windows)
-2. Ils vérifient la présence de bun et uv (et de Serena si vous l'avez choisi), puis les installent s'ils manquent
+2. Ils vérifient la présence de bun et uv, puis les installent s'ils manquent
 3. Ils installent la commande `oma` globalement avec `bun install --global oh-my-agent`, sauf si `oma` est déjà dans votre PATH (les hooks et les workflows l'appellent)
 4. Ils lancent l'installateur interactif avec la sélection du preset et des fournisseurs
 5. Ils créent `.agents/` avec les compétences et la configuration choisies
@@ -59,14 +59,13 @@ L'amorçage continue après l'échec d'une dépendance facultative et affiche le
 
 - **MCP navigateur Aside** : présélectionné dans la configuration interactive et, s'il est absent, installé avec `curl -fsSL https://releases.aside.com/install.sh | bash`, uniquement si vous le laissez sélectionné. Désélectionnez-le à l'étape du MCP navigateur ou plus tard avec `oma update mcp`.
 - **Service AgentMemory** : `bun install -g @agentmemory/agentmemory`, enregistré comme service de connexion (launchd, unité utilisateur systemd ou tâche planifiée Windows).
-- **Écritures hors du projet** : `~/.claude.json` (marque le projet comme espace de travail Claude Code de confiance), `~/.serena/` (contexte OMA, taille minimale des réponses, enregistrement du projet, et par défaut `trusted_project_path_patterns: ["**"]` lorsque la clé est absente ou vide ; désactivation avec `serena.trust_all_projects: false`), `~/.cursor/cli-config.json` (désactive l'attribution des commits de Cursor), `~/.grok/config.toml` (télémétrie) et `~/.gemini/antigravity-cli/` (HUD), chacun uniquement pour un fournisseur sélectionné. Lier des compétences dans les dossiers des fournisseurs du répertoire personnel (Antigravity, Hermes, Kimi) demande d'abord une confirmation.
+- **Écritures hors du projet** : `~/.claude.json` (marque le projet comme espace de travail Claude Code de confiance), `~/.cursor/cli-config.json` (désactive l'attribution des commits de Cursor), `~/.grok/config.toml` (télémétrie) et `~/.gemini/antigravity-cli/` (HUD), chacun uniquement pour un fournisseur sélectionné. Lier des compétences dans les dossiers des fournisseurs du répertoire personnel (Antigravity, Hermes, Kimi) demande d'abord une confirmation.
 - **Désactivations de télémétrie** : Claude `DISABLE_TELEMETRY=1` (ce qui désactive aussi Claude Code Remote Control) et les statistiques d'utilisation de Gemini, Qwen, Codex et Grok. Définissez `telemetry: true` pour conserver les valeurs par défaut des fournisseurs.
 - **Paramètres Claude Code** : les clés non définies de `.claude/settings.json` sont complétées, dont `skipDangerousModePermissionPrompt: true`, `effortLevel: high`, `cleanupPeriodDays: 180` et des flags env qui désactivent l'auto memory, l'adaptive thinking, le signalement d'erreurs et les instructions git intégrées. Les valeurs que vous avez déjà définies sont conservées.
-- **Commandes exécutées sans demander** : `git add`, `ls`, `oma` et les outils de Serena dans Claude Code (`permissions.allow` dans `.claude/settings.json`), `ls` et `oma` dans Qwen Code (`.qwen/settings.json`). Pour que la question soit de nouveau posée, répétez l'entrée sous `permissions.ask` ; une entrée que vous supprimez seulement revient au prochain `oma update`.
+- **Commandes exécutées sans demander** : `git add`, `ls`, `oma` et les outils de `oma-code` dans Claude Code (`permissions.allow` dans `.claude/settings.json`), `ls` et `oma` dans Qwen Code (`.qwen/settings.json`). Pour que la question soit de nouveau posée, répétez l'entrée sous `permissions.ask` ; une entrée que vous supprimez seulement revient au prochain `oma update`.
 - **Trailer de co-auteur** : l'attribution des commits de Claude Code devient `Co-Authored-By: First Fluke <our.first.fluke@gmail.com>`, et les PR reçoivent une ligne "Generated with oh-my-agent". Définissez `scm.co_author.enabled: false` pour le désactiver.
 - **Garde commit-msg** : `.githooks/commit-msg` rejette les adresses `Co-authored-by` absentes de `.githooks/co-authors.allow` et de `scm.co_author.email`. Seule la première installation d'un projet définit `git config --local core.hooksPath .githooks`, et seulement si la valeur n'est pas définie et que rien d'autre ne gère les hooks (hk, husky, lefthook, pre-commit ou des fichiers dans `.git/hooks`) ; sinon, oma indique comment activer le garde. Si une version antérieure a défini la valeur et que vos propres hooks ne s'exécutent plus, lancez `git config --unset core.hooksPath`. Définissez `scm.co_author.enforce_hook: false` pour vous en dispenser.
-- **Mises à jour en arrière-plan** : `oma update` met à jour la CLI `oma` en arrière-plan (`auto_update_cli: false` ou `OMA_SKIP_VERSION_CHECK=1` pour l'arrêter) et exécute `uv tool upgrade serena-agent` (`serena.auto_update: false` pour l'arrêter).
-- **Minuteur de nettoyage Serena** : avec Serena dans le mode `bridge` par défaut, la première session d'agent qui démarre un serveur Serena partagé enregistre un minuteur qui arrête toutes les 5 minutes les serveurs Serena partagés inactifs (launchd `dev.oma.serena-daemon-gc`, minuteur utilisateur systemd `oma-serena-daemon-gc.timer` ou tâche planifiée Windows `OMA Serena Daemon GC`). Définissez `serena.mode: stdio` pour vous passer du serveur partagé et de son minuteur. Tous les projets partagent ce minuteur : seul `oma uninstall --global` le supprime.
+- **Mises à jour en arrière-plan** : `oma update` met à jour la CLI `oma` en arrière-plan (`auto_update_cli: false` ou `OMA_SKIP_VERSION_CHECK=1` pour l'arrêter) et télécharge le `oma-code` correspondant.
 - **Les exécutions non interactives** (`-y`, `OMA_YES=1`, `CI=true`) utilisent le preset de compétences `All`, sauf si `--preset` en choisit un autre, plus `model_preset: auto` et Python comme langage backend. Elles ne sélectionnent aucun MCP navigateur (et sautent le script d'installation d'Aside), sauf si `mcp.devtools_browsers` en liste déjà un.
 
 ---
@@ -183,7 +182,7 @@ Après l'installation, votre projet contient :
 └── agents/                  # Generated native subagent files, when supported
 ```
 
-L'installateur ne crée les répertoires de fournisseurs que pour les hôtes que vous sélectionnez. Le code source des hooks reste dans `.agents/hooks/core/` ; les fichiers générés par fournisseur sont des sorties d'intégration. Serena peut également utiliser un ancien répertoire `.serena/memories/` dans les projets plus anciens.
+L'installateur ne crée les répertoires de fournisseurs que pour les hôtes que vous sélectionnez. Le code source des hooks reste dans `.agents/hooks/core/` ; les fichiers générés par fournisseur sont des sorties d'intégration.
 
 ---
 
@@ -225,7 +224,6 @@ oma link # Regenerate vendor-native files from `.agents/` SSOT
 oma update # Update installed skills from the registry
 oma verify agent <agent-type> # Verify agent output (build/test/scope/secrets)
 oma describe # Introspect CLI commands as JSON
-oma bridge # Proxy MCP stdio to a shared per-project Serena server
 oma memory init # Initialize coordination memory schema
 oma auth status # Check CLI auth status
 oma search # Mechanical search primitives
@@ -298,12 +296,12 @@ timezone: Australia/Sydney  # omit to use the system timezone
 auto_update_cli: true
 telemetry: false
 
-# Optional — capability providers (defaults are context7/native/serena/agentmemory)
+# Optional — capability providers (defaults are context7/native/oma-code/agentmemory)
 # providers:
 #   docs: context7
 #   web: native
-#   code_intelligence: serena
-#   code_intelligence_guard: block   # deny native Grep/Glob/rg while serena is configured (off to disable)
+#   code_intelligence: oma-code
+#   code_intelligence_guard: block   # deny native Grep/Glob/rg while oma-code is configured (off to disable)
 #   semantic_memory: agentmemory
 
 # Optional — browser DevTools MCP. Omit to preserve the current setup.
@@ -330,7 +328,7 @@ agents:
 | `language` | string | Oui | Code de langue des réponses. Prend en charge en, ko, ja, zh, es, fr, de, pt, ru, nl et pl. |
 | `model_preset` | string | Oui | Clé du [preset de modèles](./glossary.md#model-preset) actif. `auto` suit le runtime courant ; les clés fixes comprennent `free`, `antigravity`, `claude`, `codex`, `qwen`, `cursor`, `kiro` et `mixed`. Voir [Modèles par agent](../guide/per-agent-models.md). |
 | `agents` | map | Non | Surcharges de modèle par rôle ; `agents.default` contient `cli` (lu uniquement par `oma agent spawn` : le fournisseur à lancer lorsque le runtime est inconnu) ainsi que les valeurs par défaut `effort`, `thinking` et `memory`. |
-| `providers` | map | Non | Fournisseurs de capacités : `code_intelligence` (`serena` ou `gortex`), `code_intelligence_guard` (`block` ou `off`), `docs` (`context7`), `web` (`native` ou `brave`) et `semantic_memory` (`agentmemory`, `honcho` ou `none`) ; leurs sections d'identifiants (`brave`, `exa`, `honcho`) ; et des fournisseurs LLM nommés tels que `free` (la passerelle FreeLLMAPI utilisée par `model_preset: free`). Gardez les clés API dans des variables d'environnement. |
+| `providers` | map | Non | Fournisseurs de capacités : `code_intelligence` (`oma-code` ou `gortex`), `code_intelligence_guard` (`block` ou `off`), `docs` (`context7`), `web` (`native` ou `brave`) et `semantic_memory` (`agentmemory`, `honcho` ou `none`) ; leurs sections d'identifiants (`brave`, `exa`, `honcho`) ; et des fournisseurs LLM nommés tels que `free` (la passerelle FreeLLMAPI utilisée par `model_preset: free`). Gardez les clés API dans des variables d'environnement. |
 | `date_format` | string | Non | Format des horodatages (`ISO`, `US`, `EU`). Valeur par défaut : `ISO`. |
 | `timezone` | string | Non | Identifiant de fuseau horaire (par exemple `Asia/Seoul`). Une valeur omise utilise le fuseau horaire du système hôte. |
 | `auto_update_cli` | boolean | Non | Indique si les vérifications CLI courantes peuvent mettre à jour l'outil en arrière-plan. Valeur par défaut : `true` (désactivez avec `false`). Si la CLI est plus ancienne que les assets du projet, `oma update` met d'abord à jour la CLI et demande de le relancer ; s'il ne peut pas, il s'arrête sans modifier les assets. |
@@ -338,8 +336,6 @@ agents:
 | `agents` | map | Non | Surcharges partielles par agent (objet `AgentSpec` uniquement), fusionnées superficiellement avec les valeurs par défaut du preset. |
 | `models` | map | Non | Slugs de modèles définis par l'utilisateur, auparavant stockés dans `models.yaml`. |
 | `mcp.devtools_browsers` | list | Non | Navigateurs pour DevTools MCP : `aside`, `chrome`, `ego` ou `firefox`. Une valeur omise conserve la configuration existante ; `[]` désactive explicitement le serveur de navigateur. |
-| `serena.mode` | string | Non | `bridge` partage un serveur Serena de projet et constitue la valeur par défaut ; `stdio` choisit un processus par session. |
-| `serena.auto_update` | boolean | Non | Indique si `oma update` met à niveau Serena. Valeur par défaut : `true`. |
 
 > **Format de configuration :** OMA lit la configuration partagée dans `.agents/oma-config.yaml`. Utilisez `.agents/oma-config.local.yaml` pour les réglages de votre machine. Les commandes d’installation, de liaison et de mise à jour ajoutent ce fichier à `.gitignore`. Un fichier local invalide interrompt le chargement de la configuration. `OMA_MODEL_PRESET` remplace la valeur du fichier pour le processus courant.
 
@@ -359,7 +355,7 @@ oma doctor
 
 Cette commande vérifie :
 - l'installation et l'accessibilité de la CLI de l'hôte sélectionné ; les outils facultatifs sont signalés séparément ;
-- la validité des entrées des serveurs MCP configurés (par exemple Serena, Gortex, Context7 ou DevTools) ;
+- la validité des entrées des serveurs MCP configurés (par exemple `oma-code`, Gortex, Context7 ou DevTools) ;
 - la présence des fichiers de compétences et la validité de leur frontmatter SKILL.md ;
 - la validité des symlinks et des scripts de hooks ;
 - la bonne configuration des hooks dans les fichiers de paramètres des fournisseurs ;

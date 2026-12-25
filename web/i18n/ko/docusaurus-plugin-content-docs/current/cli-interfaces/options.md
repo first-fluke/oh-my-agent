@@ -51,7 +51,7 @@ description: oma CLI 옵션 레퍼런스입니다. 전역 플래그, 출력 제�
 - 그룹 이름만 쓴 `state`, `stats`는 이제 실행되지 않고 해당 그룹의 도움말을 출력합니다.
 - 예전 옵션은 `Removed option <old>. Use <new>.`로 실패합니다. 제거된 `state`와 `stats`의 동작 플래그는 `Removed option <old>. Use an explicit action; see oma --help.`로 실패합니다.
 
-`schedule:run`과 `serena daemon:gc`만 계속 해석되므로, 이전 버전이 작성한 OS 스케줄러 항목은 그대로 동작합니다.
+이전 버전이 스케줄러, MCP 파일, Git 훅에 기록한 항목은 계속 동작합니다. `schedule:run`, `bridge`, `serena check`, `serena reap`, `serena daemon:gc`는 여전히 해석됩니다.
 
 | 예전 명령 | 현재 사용할 것 |
 |:------------|:--------|
@@ -169,7 +169,7 @@ oma describe | jq -r '.. | objects | select(.supportsJsonOutput? == true) | .pat
 oma install [--preset <name>] [--web-search <provider>] [--code-intelligence <provider>] [--semantic-memory <provider>] [--honcho-url <url>] [--honcho-workspace <id>]
 ```
 
-`--preset`은 [프리셋](../getting-started/installation.md#presets)에서 설치 프리셋을 선택합니다. 역할 번들(`all`, `engineer`, `researcher`, `marketing`)이나 기존 스킬 전용 이름(`fullstack`, `frontend`, `research`, `content` 등 나머지 이름 지정 스킬 프리셋) 중 하나입니다. 대화형 프리셋 프롬프트와 비대화형 `all` 기본값을 덮어씁니다. 역할 번들은 스킬 목록, DevTools 브라우저 MCP 선택, 코드 인텔리전스 프로바이더(모든 역할 번들에서 Serena)를 채우며, 채워진 각 값은 자기 프롬프트나 프로바이더 플래그로 바꿀 수 있습니다. 역할 번들은 `.agents/oma-config.yaml`의 최상위 `preset:`에 저장되어 `oma update`가 다시 적용합니다. 기존 스킬 전용 이름은 스킬 축만 선택하며 `preset:`으로 저장되지 않습니다. 알 수 없는 이름, 빈 값, `custom`은 설치 전에 실패하며 개별 선택은 대화형 Custom 메뉴를 사용합니다. 두 층 모두 런타임의 공유 파일, 워크플로우/에이전트 정의, 훅, 유지된 스킬을 보존합니다. 단일 스킬 지침을 일시적으로 로드하는 방법은 [설정 방식 선택](../getting-started/choose-setup.md)을 참조하세요.
+`--preset`은 [프리셋](../getting-started/installation.md#presets)에서 설치 프리셋을 선택합니다. 역할 번들(`all`, `engineer`, `researcher`, `marketing`)이나 기존 스킬 전용 이름(`fullstack`, `frontend`, `research`, `content` 등 나머지 이름 지정 스킬 프리셋) 중 하나입니다. 대화형 프리셋 프롬프트와 비대화형 `all` 기본값을 덮어씁니다. 역할 번들은 스킬 목록, DevTools 브라우저 MCP 선택, 코드 인텔리전스 프로바이더(모든 역할 번들에서 `oma-code`)를 채우며, 채워진 각 값은 자기 프롬프트나 프로바이더 플래그로 바꿀 수 있습니다. 역할 번들은 `.agents/oma-config.yaml`의 최상위 `preset:`에 저장되어 `oma update`가 다시 적용합니다. 기존 스킬 전용 이름은 스킬 축만 선택하며 `preset:`으로 저장되지 않습니다. 알 수 없는 이름, 빈 값, `custom`은 설치 전에 실패하며 개별 선택은 대화형 Custom 메뉴를 사용합니다. 두 층 모두 런타임의 공유 파일, 워크플로우/에이전트 정의, 훅, 유지된 스킬을 보존합니다. 단일 스킬 지침을 일시적으로 로드하는 방법은 [설정 방식 선택](../getting-started/choose-setup.md)을 참조하세요.
 
 대화형 설치기는 선택한 프로바이더 설정을 `.agents/oma-config.yaml`에 기록합니다. 브라우저 DevTools 선택과 `oma memory keys`의 vault 참조도 같은 규칙을 따르며, CLI 벤더 선택과 `oma model propose --write`는 `oma-config.yaml`이 없을 때 같은 규칙을 따릅니다. 프로바이더 플래그는 web-search, code-intelligence, semantic-memory 통합을 선택하며 `--honcho-url`과 `--honcho-workspace`는 해당 프로바이더를 선택했을 때 Honcho 메모리 서비스를 설정합니다. 설치 과정에서 확인을 요청하면 루트 `-y, --yes` 플래그가 적용됩니다.
 

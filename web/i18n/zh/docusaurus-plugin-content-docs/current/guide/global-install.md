@@ -128,7 +128,7 @@ oma uninstall --global --dry-run
 oma uninstall --global
 ```
 
-卸载命令会区分 oma 所有的文件和用户所有的文件。它只移除 `.agents/state/` 下 `managed-skills.json` 中记录为 OMA 托管的技能；`<!-- oma:generated -->` 标记用于识别生成的 Copilot 提示文件。用户所有的内容（`oma-config.yaml`、`mcp.json`，以及未记录为托管的技能）永远不会被删除。请先运行 `--dry-run` 查看确切列表。
+卸载命令会区分 oma 所有的文件和用户所有的文件。它只移除 `.agents/state/` 下 `managed-skills.json` 中记录为 OMA 托管的技能；`<!-- oma:generated -->` 标记用于识别生成的 Copilot 提示文件。它还会从所有供应商文件夹里移除 OMA 的钩子、生成的智能体和 MCP 条目，并移除 AgentMemory 服务、`oma-code`，以及旧版本为 Serena 设置的定时器。用户所有的内容（`oma-config.yaml`、`mcp.json`，以及未记录为托管的技能）永远不会被删除。请先运行 `--dry-run` 查看确切列表。
 
 要卸载项目安装，省略 `--global`：
 
@@ -157,7 +157,7 @@ OMA_HOME=/tmp/oma-test oma install --global
 | 全局定义、配置、安装元数据 | `~/.oma/.agents/` |
 | 计划清单、捕获的环境、运行日志 | `~/.oma/schedule/` |
 | 全局备份 | `~/.oma/backup/` |
-| Serena 注册表、锁、日志 | `~/.oma/state/serena/` |
+| `oma-code` 及其启动的编译器 | `~/.oma/tools/oma-code/` |
 | 保管库键名索引 | `~/.oma/state/vault-index.json` |
 | 配置档、L1 会话、项目运行时 | `~/.oma/u/<profile>/`（设置了 `OMA_STATE_HOME` 时为 `<OMA_STATE_HOME>/u/<profile>/`） |
 

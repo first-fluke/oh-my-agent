@@ -52,7 +52,7 @@ sidebar_label: CLI 选项
 - 单独输入命令组名 `state` 和 `stats` 时，现在会打印该组的帮助，而不是直接运行。
 - 旧选项会失败并报错 `Removed option <old>. Use <new>.`；已移除的 `state` 和 `stats` 操作标志会报错 `Removed option <old>. Use an explicit action; see oma --help.`
 
-只有 `schedule:run` 和 `serena daemon:gc` 仍能解析，因此旧版本写入的操作系统调度条目可以继续工作。
+旧版本写入调度器、MCP 文件和 Git 钩子的内容仍可正常工作：`schedule:run`、`bridge`、`serena check`、`serena reap` 和 `serena daemon:gc` 仍能解析。
 
 | 旧命令 | 现在使用 |
 |:------------|:--------|
@@ -170,7 +170,7 @@ oma describe | jq -r '.. | objects | select(.supportsJsonOutput? == true) | .pat
 oma install [--preset <name>] [--web-search <provider>] [--code-intelligence <provider>] [--semantic-memory <provider>] [--honcho-url <url>] [--honcho-workspace <id>]
 ```
 
-`--preset` 从[预设](../getting-started/installation.md#presets)中选择一种安装预设：角色包（`all`、`engineer`、`researcher`、`marketing`）或旧的纯技能名称（`fullstack`、`frontend`、`research`、`content` 等）。它会覆盖交互式预设提示和无人值守时的 `all` 默认值。角色包会预填技能、DevTools 浏览器选择和代码智能提供商（Serena），并保存为 `preset:` 供 `oma update` 重新应用；旧名称仅选择技能。未知名称、空值和 `custom` 会在安装前失败；逐项选择使用交互式 Custom 菜单。预设会保留运行时的共享文件、工作流和智能体定义、钩子以及已保留的技能。单个技能的临时指令加载见[选择设置](../getting-started/choose-setup.md)。
+`--preset` 从[预设](../getting-started/installation.md#presets)中选择一种安装预设：角色包（`all`、`engineer`、`researcher`、`marketing`）或旧的纯技能名称（`fullstack`、`frontend`、`research`、`content` 等）。它会覆盖交互式预设提示和无人值守时的 `all` 默认值。角色包会预填技能、DevTools 浏览器选择和代码智能提供商（`oma-code`），并保存为 `preset:` 供 `oma update` 重新应用；旧名称仅选择技能。未知名称、空值和 `custom` 会在安装前失败；逐项选择使用交互式 Custom 菜单。预设会保留运行时的共享文件、工作流和智能体定义、钩子以及已保留的技能。单个技能的临时指令加载见[选择设置](../getting-started/choose-setup.md)。
 
 交互式安装器会将所选的提供商设置写入 `.agents/oma-config.yaml`。提供商标志用于选择网页搜索、代码智能和语义记忆集成；选中 Honcho 提供商时，`--honcho-url` 和 `--honcho-workspace` 用于配置 Honcho 记忆服务。安装流程请求确认时，根级 `-y, --yes` 标志生效。
 

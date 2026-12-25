@@ -118,14 +118,12 @@ There's a bug. Clicking the save button shows "Cannot read property 'map' of und
 
 **Điều xảy ra:**
 
-Với Serena, gọi `initial_instructions` để lấy ID phiên rồi truyền ID đó vào `serena_repl`.
-
 1. `oma-debug` tự động kích hoạt (từ khóa: “bug”, “error”, “Cannot read property”)
 2. **Bước 1, Thu thập:** Ghi nhận thông báo lỗi và ngữ cảnh
 <!-- oma-docs:ignore-start -->
-3. **Bước 2, Tái hiện:** Trong Serena REPL, `s.fs.search_for_pattern` tìm lời gọi `.map()` trong `src/features/tasks/components/task-list.tsx`
+3. **Bước 2, Tái hiện:** `code_search` tìm lời gọi `.map()` trong `src/features/tasks/components/task-list.tsx`
 <!-- oma-docs:ignore-end -->
-4. **Bước 3, Chẩn đoán:** `s.lsp.find_referencing_symbols` lần theo luồng dữ liệu:
+4. **Bước 3, Chẩn đoán:** `code_references` lần theo luồng dữ liệu:
    - Hook `useQuery` lấy task từ API
    - Component render trước khi dữ liệu đến
    - `tasks` là `undefined` trong trạng thái loading
@@ -135,7 +133,7 @@ Với Serena, gọi `initial_instructions` để lấy ID phiên rồi truyền 
    - Thêm loading skeleton trong khi fetch dữ liệu
    - Thêm null check: `tasks?.map()` hoặc return sớm khi loading
    - Viết regression test xác minh component render đúng khi `tasks` là undefined
-7. **Bước 6, Quét mẫu tương tự:** `s.fs.search_for_pattern` tìm các lời gọi `.map()` khác trên mảng có thể là undefined
+7. **Bước 6, Quét mẫu tương tự:** `code_search` tìm các lời gọi `.map()` khác trên mảng có thể là undefined
    - Tìm thấy 3 pattern tương tự trong `user-list.tsx`, `comment-list.tsx`, `notification-list.tsx`
    - Chủ động áp dụng cùng mẫu sửa
 8. **Bước 7, Ghi tài liệu:** Ghi bug report vào `.agents/results/bugs/` với nguyên nhân gốc, bản sửa và cách phòng ngừa
@@ -335,7 +333,7 @@ Skill tải theo hai tầng để tiết kiệm token. Tầng 1 (`SKILL.md`) đi
 ### Tối ưu token
 
 Ngoài progressive disclosure, oh-my-agent tối ưu token bằng:
-- Dùng `s.lsp.find_symbol(..., include_body=True)` để đọc phần mã liên quan đến tác vụ.
+- Dùng `code_body` để đọc phần mã liên quan đến tác vụ.
 - **Tải resource lazy:** chỉ tải playbook lỗi khi có lỗi, checklist khi xác minh
 - **Theo dõi tiến độ:** agent ghi file đã đọc để tránh đọc lại
 
@@ -404,7 +402,7 @@ Các vấn đề thường gặp được liệt kê bên dưới. Với thông 
 | Một chế độ liên tục khởi động khi bạn chỉ nhắc đến tên của nó | Câu đọc như một lời gọi, ví dụ vì nó bắt đầu bằng `ultrawork` | Nói "stop" để tắt nó. Ghi nhận false trigger để cải thiện. |
 | Workflow liên tục không dừng | File trạng thái vẫn tồn tại | Gửi "stop" hoặc "workflow done" thành một tin nhắn riêng hoặc xóa thủ công file trạng thái từ `.agents/state/` |
 | Agent bị chặn ở clarification HIGH | Yêu cầu quá mơ hồ | Cung cấp câu trả lời cụ thể agent yêu cầu, rồi chạy lại |
-| Tool MCP không hoạt động | Serena chưa cấu hình hoặc chưa chạy | Chạy `oma doctor` để xác minh cấu hình MCP |
+| Tool MCP không hoạt động | `oma-code` chưa được cài, hoặc host không có entry cho nó | Chạy `oma doctor`, rồi `oma code install` hoặc `oma link` |
 | Agent vượt ngân sách thực thi | Task quá phức tạp cho một run | Phân tách task, dùng workflow có ranh giới rõ hoặc retry với acceptance contract hẹp hơn |
 | Agent dùng sai CLI | Chưa cấu hình `model_preset` hoặc thiếu override agent | Chạy `oma install` để cấu hình hoặc đặt `model_preset` trong `oma-config.yaml`. Xem [Cấu hình model theo từng agent](./per-agent-models.md). |
 
