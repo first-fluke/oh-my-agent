@@ -403,14 +403,44 @@ pub fn dead_conditions(
     files: &Files,
     paths: &[ProjectPath],
 ) -> Result<BTreeMap<ProjectPath, Vec<Range<usize>>>, Refusal> {
+    let mut probes = Vec::new();
+    for path in paths {
+        let tokens = files.tokens(path)?;
+        probes.push((path.clone(), tokens.branch_probes()));
+    }
+    eval_dead_probes(ty, files, probes)
+}
+
+/// Like [`dead_conditions`], but only probes branches that can affect the `(scope, name)` targets in each file.
+pub fn relevant_dead_conditions(
+    ty: &mut Ty,
+    files: &Files,
+    targets: &BTreeMap<ProjectPath, Vec<(Option<usize>, String)>>,
+) -> Result<BTreeMap<ProjectPath, Vec<Range<usize>>>, Refusal> {
+    let mut probes = Vec::new();
+    for (path, file_targets) in targets {
+        let tokens = files.tokens(path)?;
+        let list = tokens.relevant_branch_probes(file_targets);
+        if !list.is_empty() {
+            probes.push((path.clone(), list));
+        }
+    }
+    eval_dead_probes(ty, files, probes)
+}
+
+fn eval_dead_probes(
+    ty: &mut Ty,
+    files: &Files,
+    probes: Vec<(ProjectPath, Vec<crate::tokens::BranchProbe>)>,
+) -> Result<BTreeMap<ProjectPath, Vec<Range<usize>>>, Refusal> {
     let mut probe_spots = Vec::new();
     let mut probe_meta: Vec<(ProjectPath, Vec<Range<usize>>)> = Vec::new();
     let mut dead: BTreeMap<ProjectPath, Vec<Range<usize>>> = BTreeMap::new();
-    for path in paths {
-        let tokens = files.tokens(path)?;
-        for probe in tokens.branch_probes() {
+    for (path, list) in probes {
+        let tokens = files.tokens(&path)?;
+        for probe in list {
             if let Some(tok) = probe.token {
-                probe_spots.push(Spot::new(path, tokens.range(tok).start));
+                probe_spots.push(Spot::new(&path, tokens.range(tok).start));
                 probe_meta.push((path.clone(), probe.conditions));
             } else if probe.has_import {
                 dead.entry(path.clone())

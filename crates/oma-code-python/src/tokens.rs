@@ -1,6 +1,6 @@
 //! A Python file as tokens. This is enough to say what a name does at a place; what it means is for `ty`.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::iter;
 use std::ops::Range;
 use std::sync::Arc;
@@ -1006,11 +1006,13 @@ impl Tokens {
                     && let Some(body) = self.branch_body(at, colon)
                 {
                     let (token, has_import) = self.probe_in_body(body);
-                    if token.is_some() || has_import {
+                    let import_only =
+                        token.is_none() && has_import && !self.is_live_type_checking(at, colon);
+                    if token.is_some() || import_only {
                         probes.push(BranchProbe {
                             conditions,
                             token,
-                            has_import,
+                            has_import: import_only,
                         });
                     }
                 }
@@ -1047,6 +1049,325 @@ impl Tokens {
             }
         }
         probes
+    }
+
+    /// Expands `(scope, name)` targets in this file by up to 2 hops over in-scope simple assignments (`x = y`,
+    /// `x = f(...)`). When `include_annotations` is true, also includes parameter type annotations (`def f(x: T)`).
+    pub fn expand_targets(
+        &self,
+        initial: &[(Option<usize>, String)],
+        include_annotations: bool,
+    ) -> Vec<(Option<usize>, String)> {
+        let mut wanted: HashMap<Option<usize>, HashSet<String>> = HashMap::new();
+        for (scope, name) in initial {
+            wanted.entry(*scope).or_default().insert(name.clone());
+            wanted.entry(None).or_default().insert(name.clone());
+        }
+        // Include type-annotation names of parameters in `wanted` (e.g. `def f(x: T): x.close()`).
+        if include_annotations {
+            let defs: Vec<usize> = wanted.keys().flatten().copied().collect();
+            for def in defs {
+                let Some(colon) = self.top_colon(def) else {
+                    continue;
+                };
+                let Some(open) = (def..colon).find(|at| self.is(*at, "(")) else {
+                    continue;
+                };
+                let scope_names = wanted.get(&Some(def)).cloned().unwrap_or_default();
+                for at in open + 1..colon {
+                    if self.role_of(at) == Role::Parameter
+                        && scope_names.contains(self.text(at))
+                        && self.is(at + 1, ":")
+                    {
+                        let mut cur = at + 2;
+                        while cur < colon {
+                            if self.bracket(cur) == Some(open)
+                                && matches!(self.text(cur), "," | "=" | ")")
+                            {
+                                break;
+                            }
+                            if self.is_probe_name(cur) {
+                                let ann = self.text(cur).to_owned();
+                                wanted.entry(None).or_default().insert(ann.clone());
+                                wanted.entry(Some(def)).or_default().insert(ann);
+                            }
+                            cur += 1;
+                        }
+                    }
+                }
+            }
+        }
+        // Up to 2 hops over in-scope assignments `target = other` / `target = fn(...)` / `self.target = ...`.
+        for _ in 0..2 {
+            let mut added: Vec<(Option<usize>, String)> = Vec::new();
+            let mut def_stack: Vec<(u32, usize)> = Vec::new();
+            let mut at = 0;
+            while at < self.len() {
+                if self.kind(at) == Some(Kind::End) {
+                    at += 1;
+                    continue;
+                }
+                let stmt_end = self.around(at).end;
+                let col = self.column(at);
+                while def_stack.last().is_some_and(|&(dcol, _)| col <= dcol) {
+                    def_stack.pop();
+                }
+                let scope = def_stack.last().map(|&(_, def)| def);
+                if self.is(at, "def") || (self.is(at, "async") && self.is(at + 1, "def")) {
+                    def_stack.push((col, at));
+                    at = stmt_end + 1;
+                    continue;
+                }
+                if let Some(names) = wanted.get(&scope)
+                    && let Some((lhs, rhs_start)) = self.assigned_target(at, stmt_end)
+                    && names.contains(lhs)
+                    && let Some(rhs_name) = self.rhs_origin_name(rhs_start, stmt_end)
+                    && !names.contains(rhs_name)
+                {
+                    added.push((scope, rhs_name.to_owned()));
+                }
+                at = stmt_end + 1;
+            }
+            if added.is_empty() {
+                break;
+            }
+            for (scope, name) in added {
+                wanted.entry(scope).or_default().insert(name.clone());
+                wanted.entry(None).or_default().insert(name);
+            }
+        }
+        let mut out = Vec::new();
+        for (scope, names) in wanted {
+            for name in names {
+                out.push((scope, name));
+            }
+        }
+        out
+    }
+
+    /// Branches in this file that could supply a value, return, or import for one of `targets` (already expanded via
+    /// [`expand_targets`](Self::expand_targets)). Ordinary `if` statements and live `if TYPE_CHECKING:` blocks are
+    /// skipped completely without probing `ty`.
+    pub fn relevant_branch_probes(&self, targets: &[(Option<usize>, String)]) -> Vec<BranchProbe> {
+        if targets.is_empty() {
+            return Vec::new();
+        }
+        let mut wanted: HashMap<Option<usize>, HashSet<&str>> = HashMap::new();
+        for (scope, name) in targets {
+            wanted.entry(*scope).or_default().insert(name.as_str());
+            wanted.entry(None).or_default().insert(name.as_str());
+        }
+        let mut probes = Vec::new();
+        let mut def_stack: Vec<(u32, usize, bool)> = Vec::new();
+        let mut at = 0;
+        while at < self.len() {
+            if self.kind(at) == Some(Kind::End) {
+                at += 1;
+                continue;
+            }
+            let stmt_end = self.around(at).end;
+            let col = self.column(at);
+            while def_stack.last().is_some_and(|&(dcol, _, _)| col <= dcol) {
+                def_stack.pop();
+            }
+            let scope = def_stack.last().map(|&(_, def, _)| def);
+            let in_wanted_def = def_stack.last().is_some_and(|&(_, _, is_wanted)| is_wanted);
+            if self.is(at, "def") || (self.is(at, "async") && self.is(at + 1, "def")) {
+                let name_tok = if self.is(at, "async") { at + 2 } else { at + 1 };
+                let fn_name = self.text(name_tok);
+                let is_wanted = wanted
+                    .get(&scope)
+                    .is_some_and(|names| names.contains(fn_name))
+                    || wanted
+                        .get(&None)
+                        .is_some_and(|names| names.contains(fn_name));
+                def_stack.push((col, at, is_wanted));
+                at = stmt_end + 1;
+                continue;
+            }
+            let names = wanted.get(&scope);
+            if names.is_none() && !in_wanted_def {
+                at = stmt_end + 1;
+                continue;
+            }
+            let word = self.text(at);
+            if matches!(word, "if" | "elif" | "else" | "while")
+                && let Some(colon) = self.top_colon(at)
+            {
+                let conditions = self.immediate_conditions(at);
+                if !conditions.is_empty()
+                    && let Some(body) = self.branch_body(at, colon)
+                    && self.body_affects(body.clone(), names, in_wanted_def)
+                {
+                    let (token, has_import) = self.probe_in_body(body);
+                    let import_only =
+                        token.is_none() && has_import && !self.is_live_type_checking(at, colon);
+                    if token.is_some() || import_only {
+                        probes.push(BranchProbe {
+                            conditions,
+                            token,
+                            has_import: import_only,
+                        });
+                    }
+                }
+            }
+            // Check ternary expressions on statements that assign to a wanted name or return from a wanted def.
+            let affects_stmt = (in_wanted_def && (at..stmt_end).any(|t| self.is(t, "return")))
+                || names.is_some_and(|names| {
+                    self.assigned_target(at, stmt_end)
+                        .is_some_and(|(lhs, _)| names.contains(lhs))
+                });
+            if affects_stmt {
+                for tok in at + 1..stmt_end {
+                    if !self.is(tok, "if") {
+                        continue;
+                    }
+                    let bracket = self.bracket(tok);
+                    let Some(else_tok) = (tok + 1..stmt_end)
+                        .find(|other| self.is(*other, "else") && self.bracket(*other) == bracket)
+                    else {
+                        continue;
+                    };
+                    let cond = tok + 1..else_tok;
+                    if cond.is_empty() {
+                        continue;
+                    }
+                    if let Some(left) = self.probe_ternary_left(at, tok, bracket) {
+                        probes.push(BranchProbe {
+                            conditions: vec![cond.clone()],
+                            token: Some(left),
+                            has_import: false,
+                        });
+                    }
+                    if let Some(right) = self.probe_ternary_right(else_tok + 1, stmt_end, bracket) {
+                        probes.push(BranchProbe {
+                            conditions: vec![cond],
+                            token: Some(right),
+                            has_import: false,
+                        });
+                    }
+                }
+            }
+            at = stmt_end + 1;
+        }
+        probes
+    }
+
+    fn is_live_type_checking(&self, header: usize, colon: usize) -> bool {
+        if !self.is(header, "if") || colon <= header + 1 {
+            return false;
+        }
+        let (key, negated) = self.condition_key(header + 1..colon);
+        !negated && key == ["TYPE_CHECKING"]
+    }
+
+    /// Is `token` directly inside a live `if TYPE_CHECKING:` block (which `ty` always evaluates as true)?
+    pub fn in_live_type_checking(&self, token: usize) -> bool {
+        self.above(token).any(|header| {
+            self.top_colon(header)
+                .is_some_and(|colon| self.is_live_type_checking(header, colon))
+        })
+    }
+
+    /// If `stmt_start..stmt_end` is an assignment to `name` or `self.name`, returns `(name, rhs_start)`.
+    fn assigned_target(&self, stmt_start: usize, stmt_end: usize) -> Option<(&str, usize)> {
+        let sign = (stmt_start..stmt_end).find(|at| {
+            self.bracket(*at).is_none()
+                && self.kind(*at) == Some(Kind::Sign)
+                && self.text(*at).ends_with('=')
+                && !matches!(self.text(*at), "==" | "!=" | "<=" | ">=" | ":=" | "->")
+        })?;
+        if sign <= stmt_start || sign + 1 >= stmt_end {
+            return None;
+        }
+        // `name = ...` or `name: T = ...`
+        if self.is_name(stmt_start) && (stmt_start + 1 == sign || self.is(stmt_start + 1, ":")) {
+            return Some((self.text(stmt_start), sign + 1));
+        }
+        // `self.name = ...` or `self.name: T = ...`
+        if self.is(stmt_start, "self")
+            && self.is(stmt_start + 1, ".")
+            && self.is_name(stmt_start + 2)
+            && (stmt_start + 3 == sign || self.is(stmt_start + 3, ":"))
+        {
+            return Some((self.text(stmt_start + 2), sign + 1));
+        }
+        None
+    }
+
+    /// For a simple RHS like `other` or `make(...)` or `await make(...)`, returns the leading name.
+    fn rhs_origin_name(&self, rhs_start: usize, stmt_end: usize) -> Option<&str> {
+        let start = if self.is(rhs_start, "await") {
+            rhs_start + 1
+        } else {
+            rhs_start
+        };
+        if start >= stmt_end || !self.is_probe_name(start) {
+            return None;
+        }
+        let next = start + 1;
+        if next == stmt_end || self.is(next, "(") {
+            Some(self.text(start))
+        } else {
+            None
+        }
+    }
+
+    /// Does `body` assign to or import a name in `names`, or contain a `return` when `in_wanted_def`?
+    /// Skips nested `def`/`class` bodies.
+    fn body_affects(
+        &self,
+        body: Range<usize>,
+        names: Option<&HashSet<&str>>,
+        in_wanted_def: bool,
+    ) -> bool {
+        let Some(first) = (body.clone()).find(|at| self.kind(*at) != Some(Kind::End)) else {
+            return false;
+        };
+        let mut skip_col: Option<u32> = None;
+        let mut at = first;
+        while at < body.end {
+            if self.kind(at) == Some(Kind::End) {
+                at += 1;
+                continue;
+            }
+            let stmt_end = self.around(at).end.min(body.end);
+            let col = self.column(at);
+            if let Some(limit) = skip_col {
+                if col > limit {
+                    at = stmt_end + 1;
+                    continue;
+                }
+                skip_col = None;
+            }
+            let word = self.text(at);
+            if matches!(word, "def" | "class" | "async") {
+                skip_col = Some(col);
+                at = stmt_end + 1;
+                continue;
+            }
+            if in_wanted_def && (at..stmt_end).any(|t| self.is(t, "return")) {
+                return true;
+            }
+            if let Some(names) = names {
+                if let Some(import) = self.import_at(at) {
+                    if import.star
+                        || import.names.iter().any(|(parts, alias)| {
+                            names.contains(self.text(alias.unwrap_or(parts[0])))
+                        })
+                    {
+                        return true;
+                    }
+                } else if self
+                    .assigned_target(at, stmt_end)
+                    .is_some_and(|(lhs, _)| names.contains(lhs))
+                {
+                    return true;
+                }
+            }
+            at = stmt_end + 1;
+        }
+        false
     }
 
     fn top_colon(&self, header: usize) -> Option<usize> {
@@ -2475,6 +2796,34 @@ mod tests {
                 }
             }
         }
+    }
+
+    /// Ordinary `if` statements and live `if TYPE_CHECKING:` blocks produce no relevant probes for unrelated receivers.
+    #[test]
+    fn relevant_probes_skip_ordinary_code_and_live_type_checking() {
+        let text = "\
+from typing import TYPE_CHECKING
+if TYPE_CHECKING:
+    from shop import Cart
+
+def unrelated(flag):
+    if flag:
+        x = 1
+    else:
+        x = 2
+    return x
+
+def handler(data, flag):
+    if flag:
+        y = 1
+    return data.get('k')
+";
+        let tokens = Tokens::of(text);
+        let data = first(&tokens, "data");
+        let scope = tokens.enclosing_def(data);
+        let expanded = tokens.expand_targets(&[(scope, "data".to_owned())], true);
+        assert!(tokens.relevant_branch_probes(&expanded).is_empty());
+        assert!(tokens.branch_probes().iter().all(|p| !p.has_import));
     }
 
     /// Whatever a file holds, reading it comes to an end and every token lies in the text.
