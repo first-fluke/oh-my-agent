@@ -71,7 +71,7 @@ Für die genaue Argumentgrammatik nutze das `--help` der jeweiligen Familie oder
 | `help` | `help` |
 | `version` | `version` |
 | `auth` | `auth`, `auth status` |
-| `hook` | `hook`, `hook run`, `hook cli-update`, `hook probe` |
+| `hook` | `hook`, `hook run`, `hook probe` |
 | `state` | `state`, `state emit`, `state migrate`, `state get`, `state list`, `state repair`, `state verify`, `state decisions`, `state decisions list`, `state inject-log`, `state inject-log list`, `state inject-log get`, `state summary`, `state sync-views`, `state trajectory`, `state activate`, `state archive`, `state purge` |
 | `goal` | `goal`, `goal set`, `goal status`, `goal cycle` |
 | `run` | `run`, `run worktrees`, `run merge` |
@@ -83,7 +83,7 @@ Für die genaue Argumentgrammatik nutze das `--help` der jeweiligen Familie oder
 | `skill` | `skill`, `skill audit`, `skill lint`, `skill eval` |
 | `schedule` | `schedule`, `schedule create`, `schedule list`, `schedule delete`, `schedule run`, `schedule sync` |
 
-Andere OMA-Prozesse rufen einige interne Einstiegspunkte auf (`hook script`, `schedule inspect`). Sie funktionieren weiterhin, werden aber in der Hilfe und in `oma describe` ausgeblendet; du brauchst sie nicht von Hand auszuführen.
+Andere OMA-Prozesse rufen einige interne Einstiegspunkte auf (`hook script`, `hook cli-update`, `schedule inspect`). Sie funktionieren weiterhin, werden aber in der Hilfe und in `oma describe` ausgeblendet; du brauchst sie nicht von Hand auszuführen.
 
 Wenn ein Befehl seine übrigen Argumente an ein anderes Tool delegiert, lässt die Registry seine Optionen absichtlich offen. Das gilt für `market run` und `profile run`; lies die aufgelöste Upstream-Hilfe, bevor du eine ändernde oder netzwerkgebundene Operation ausführst.
 

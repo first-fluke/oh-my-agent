@@ -70,7 +70,7 @@ describe("write-bin-entry", () => {
     [["hook"], "hook"],
     [["hook", "probe"], "main"],
     [["hook:probe"], "main"],
-    [["hook:cli-update"], "main"],
+    [["hook", "cli-update"], "hook"],
     [["-g", "hook", "run"], "main"],
     [["update"], "main"],
     [[], "main"],

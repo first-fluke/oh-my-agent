@@ -227,7 +227,9 @@ export function registerHook(program: Command): void {
   // Internal: the detached child `oma hook` starts when the CLI is older than
   // the project. Runs only the CLI self-update, never the asset update.
   program
-    .command(BACKGROUND_UPDATE_COMMAND, { hidden: true })
+    // The parser still knows one colon name; the command surface answers to
+    // `hook cli-update`, the words the child runs.
+    .command(BACKGROUND_UPDATE_COMMAND.join(":"), { hidden: true })
     .description("Internal: background CLI self-update started by oma hook")
     .requiredOption("--project <dir>", "Project root that requested it")
     .action(

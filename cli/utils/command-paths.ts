@@ -157,6 +157,7 @@ export const EXPANDED_COMMANDS = [
 export const INTERNAL_COMMAND_PATHS: ReadonlySet<string> = new Set([
   "code install", // until oma-code is the default provider
   "hook script",
+  "hook cli-update", // the background CLI self-update child
   "schedule inspect",
 ]);
 
