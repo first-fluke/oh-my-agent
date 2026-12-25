@@ -7,8 +7,11 @@
  * the copy of that file. The copy ends at the next such line, or with the code
  * block or the text.
  *
+ * An agent reads all texts of a project, so a file stands in one of them only.
+ * Another one can name it: the same comment, in backticks outside of code.
+ *
  *   bun scripts/cut-snippets.ts           write the copies
- *   bun scripts/cut-snippets.ts --check   only name those that are old
+ *   bun scripts/cut-snippets.ts --check   only name what is old or misplaced
  */
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -35,6 +38,7 @@ const TEXTS: Record<string, string[]> = {
 const PATH_LINE = /^(?:\/\/|#|--) ([\w@./-]+\.\w+)\n/;
 const NEXT_COPY = /^(?=(?:\/\/|#|--) [\w@./-]+\.\w+$)/m;
 const CODE_BLOCK = /^```(\w*)\n(.*?)^```$/gms;
+const NAMED_FILE = /`(?:\/\/|#|--) ([\w@./-]+\.\w+)`/g;
 
 export interface Cut {
   text: string;
@@ -81,27 +85,51 @@ export function cutIntoMarkdown(markdown: string, project: string): Cut {
   return { text, files, old };
 }
 
+/** Finds files that two texts of a project show, or that one names and none shows. */
+export function findMisplaced(
+  texts: ({ path: string } & Pick<Cut, "text" | "files">)[],
+): string[] {
+  const problems: string[] = [];
+  const shownIn = new Map<string, string>();
+  for (const { path, files } of texts) {
+    for (const file of files) {
+      const other = shownIn.get(file);
+      if (other) problems.push(`${other} and ${path} both show ${file}.`);
+      else shownIn.set(file, path);
+    }
+  }
+  for (const { path, text } of texts) {
+    for (const [, file = ""] of text.matchAll(NAMED_FILE)) {
+      if (!shownIn.has(file))
+        problems.push(`${path} names ${file}, which no text shows.`);
+    }
+  }
+  return problems;
+}
+
 if (import.meta.main) {
   const root = fileURLToPath(new URL("..", import.meta.url));
   const check = process.argv.includes("--check");
-  for (const [project, texts] of Object.entries(TEXTS)) {
-    for (const path of texts) {
+  for (const [project, paths] of Object.entries(TEXTS)) {
+    const texts = paths.map((path) => {
       const cutInto = path.endsWith(".md") ? cutIntoMarkdown : cutIntoCode;
-      const { text, files, old } = cutInto(
-        readFileSync(join(root, path), "utf8"),
-        join(root, project),
-      );
+      const text = readFileSync(join(root, path), "utf8");
+      return { path, ...cutInto(text, join(root, project)) };
+    });
+    const problems = findMisplaced(texts);
+    for (const { path, text, files, old } of texts) {
       if (!check) {
         writeFileSync(join(root, path), text);
         console.log(`${path}   ${files.length} files from ${project}`);
       } else if (old.length > 0) {
-        console.error(`${path} differs from ${project}: ${old.join(", ")}`);
-        process.exitCode = 1;
+        problems.push(
+          `${path} differs from ${project}: ${old.join(", ")}. Change the files there, then run \`bun scripts/cut-snippets.ts\`.`,
+        );
       }
     }
+    if (problems.length > 0) {
+      console.error(problems.join("\n"));
+      process.exitCode = 1;
+    }
   }
-  if (process.exitCode)
-    console.error(
-      "Change the files there, then run `bun scripts/cut-snippets.ts`.",
-    );
 }

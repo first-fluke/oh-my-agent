@@ -18,7 +18,7 @@ so what an agent copies from a skill works. They are not part of the npm package
    `oma update` replaces only copies that it finds there.
 
 To show one more file, write its path as a comment into a code block of the text (`// src/main.ts`) and run
-the script.
+the script. Each file stands in one text only; another text can name it with the same comment in backticks.
 
 ## Run a project
 

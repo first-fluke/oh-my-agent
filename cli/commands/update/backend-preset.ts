@@ -22,6 +22,7 @@ export const SHIPPED_PRESET_FILES: Readonly<
       "e96a61b869072ed8139fde9ce3eabea30c546c2d73dcc23268707f2e125179f0",
       "db667c926361318d111ddc32d8313d4c0d4023a0f479d3f456ecfb9dd879f0be",
       "5cb7eed3a53f759cea17a663a90e1bb1ebd16689c0dab0d2b2bdbe8171f805bb",
+      "55a8895ef4b85c1ffacbdaea8740d3d0064a523e61bbeb0d0f20d5491a68974c",
     ],
     "tech-stack.md": [
       "3f6a85bb22e46f732e581e32e083ed8d6f6dc2942d74987984b689d226f59288",
@@ -39,6 +40,7 @@ export const SHIPPED_PRESET_FILES: Readonly<
       "da89a5de0c393e471de6c532cee65ba08fe6c92300d5e5fc114746b89a1ade45",
       "74606a52570be7797d930cfc8adaff5cddbcd169cec84fd877c3da897f5a79de",
       "ede246af6ee93836406122603139fe9cdb041a262c10dae650b733ffd0c6e50a",
+      "062d06a02eb50c669c500137f3f74e3df8c10adbb2cf1180bcd0a39c3849a935",
     ],
     "tech-stack.md": [
       "dc86fd1a870f7065933e796848ed6ebb7111aa0f65aefe79429220817eea491c",
@@ -59,6 +61,7 @@ export const SHIPPED_PRESET_FILES: Readonly<
       "3dc460a8b1556ee194be5d274ab4f2484d9d71e81b1b8801277053d222cc24b9",
       "ffe936bf9a21114a932283a72215adbc56c563ecebe95f6e7800443a0dc01f7b",
       "26280969614bac39789d754896c81efad7b1929bf0c61fffb10abbfec0ceef6c",
+      "63fcc0daa804e98b3ecd0d870fc454326d88a3c76a28047a0c9f9cd35741d01a",
     ],
     "tech-stack.md": [
       "b8acf3fc59bb0aa4016bf0f7da87fb1c9c5b4f9a7ea50d252c023c72b248fac3",

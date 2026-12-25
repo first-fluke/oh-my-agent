@@ -57,6 +57,8 @@ Generate copy-paste code patterns. MANDATORY patterns (all 8 required):
 - [ ] Migration example
 - [ ] Test example
 
+A pattern whose code is in `api-template.*` gets its heading and the name of the file there, not a second copy.
+
 ### api-template.*
 Generate CRUD endpoint boilerplate in the detected language.
 
