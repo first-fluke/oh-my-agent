@@ -1,23 +1,24 @@
 ---
 title: "가이드: 코드 설명서"
 sidebar_label: 코드 설명서
-description: oh-my-agent의 /explain 워크플로우와 oma-explanation 스킬을 다루는 완전 가이드입니다. diff, PR, 브랜치, 커밋 범위, 또는 주제를 자체 완결형 인터랙티브 HTML 문서로 바꾸며, 두 가지 모드, ref 해석, 독자 수준, 초안에서 렌더링까지의 파이프라인, 시크릿 게이트, 검증 체크리스트, 엣지 케이스를 설명합니다.
+description: "oh-my-agent의 /explain 워크플로우와 oma-explanation 스킬을 다루는 완전 가이드입니다. diff, PR, 브랜치, 커밋 범위, 또는 주제를 자체 완결형 인터랙티브 HTML 문서로 바꾸고, 코드베이스 지식 그래프, 대시보드, 온보딩, 도메인 흐름, 위키 그래프 요청은 upstream Understand-Anything으로 보냅니다."
 ---
 
 # 코드 설명서
 
-`/explain`은 코드 변경을 자체 완결형 HTML 문서로 바꿔 무엇이 바뀌었고 그 이유가 무엇인지 설명합니다. 문서에는 처음 보는 사람을 위한 생략 가능한 배경, 장난감 데이터로 설명하는 핵심 직관 절, 이해하기 쉬운 순서의 코드 워크스루, 기본 5문항의 접근성 있는 퀴즈가 들어갑니다. 오프라인에서 열 수 있는 `.html` 파일 하나에 다이어그램과 콜아웃을 담아 `.agents/results/explain/` 아래에 저장하고, 전달 전에 결정론적 체크리스트로 검증합니다.
+`/explain`은 코드 변경을 자체 완결형 HTML 문서로 바꿔 무엇이 바뀌었고 그 이유가 무엇인지 설명합니다. 문서에는 처음 보는 사람을 위한 생략 가능한 배경, 장난감 데이터로 설명하는 핵심 직관 절, 이해하기 쉬운 순서의 코드 워크스루, 기본 5문항의 접근성 있는 퀴즈가 들어갑니다. 오프라인에서 열 수 있는 `.html` 파일 하나에 다이어그램과 콜아웃을 담아 `.agents/results/explain/` 아래에 저장하고, 전달 전에 결정론적 체크리스트로 검증합니다. 코드베이스 전체 탐색, 대화형 지식 그래프 대시보드, 안내형 온보딩 투어, 비즈니스 도메인 흐름, Karpathy 방식의 LLM 위키가 필요하면 `/explain`은 조건에 따라 upstream [Understand-Anything](https://github.com/KnowifyLab/Understand-Anything)으로 보냅니다.
 
-`/explain` 워크플로우는 자연어만으로 자동 활성화되지 않습니다. "explain"은 일상적인 단어라 `/convert`와 마찬가지로 키워드 감지에서 제외됩니다. `/explain`을 명시하거나, 다른 스킬에 위임 산출물로 "explainer document"를 만들어 달라고 하세요.
+`/explain` 워크플로우는 자연어만으로 자동 활성화되지 않습니다. "explain"이 일상적인 단어이기 때문입니다. 키워드 감지는 `/convert`와 마찬가지로 이 단어를 제외합니다. `/explain`을 명시하거나, 다른 스킬에 위임 산출물로 "explainer document"를 만들어 달라고 하세요. 설명서를 직접 가리키는 프롬프트("html explainer", "walkthrough document", "understand-anything", "codebase knowledge graph")에는 참고용 `oma-explanation` 스킬 힌트가 나오지만, 이 힌트가 워크플로우를 시작하지는 않습니다.
 
-## 두 가지 모드
+## 두 가지 route(와 HTML 모드) {#two-routes-and-html-modes}
 
-| 모드 | 입력 | git 필요 여부 | 페이지가 설명하는 것 |
+| route / 모드 | 입력 | git 필요 여부 | 만들어지는 것 |
 |---|---|---|---|
-| Change | `/explain`, `/explain #640`, `/explain a..b`, `/explain <branch>` | 필요(PR ref에는 `gh`도 필요) | 코드 변경: Background, Intuition, Code, Quiz |
-| Topic | `/explain how does session windowing work`(PR, 브랜치, SHA 범위 중 어느 것으로도 해석되지 않는 텍스트) | 불필요 | 개념, 시스템, 또는 질문에 대한 답을 한 장짜리 시각 자료로 설명합니다. 먼저 핵심 답을 제시하고, 이어서 다이어그램, 표, 짧은 산문으로 된 패널을 배치합니다 |
+| HTML: 변경(기본값) | `/explain`, `/explain #640`, `/explain a..b`, `/explain <branch>` | 필요(PR ref에는 `gh`도 필요) | 코드 변경을 설명하는 오프라인 HTML 페이지 하나: Background, Intuition, Code, Quiz |
+| HTML: 주제 | `/explain how does session windowing work`(PR, 브랜치, SHA 범위 중 어느 것으로도 해석되지 않는 텍스트) | 불필요 | 개념, 시스템, 또는 질문을 설명하는 오프라인 시각 HTML 자료 한 장 |
+| 지식 그래프(`understand-anything`) | `/explain codebase knowledge graph`, `/explain dashboard`, `/explain onboard`, `/explain domain flows`, `/explain wiki ~/notes` | 선택(최신 여부 확인과 diff 오버레이용) | upstream `Understand-Anything`이 만드는 `.ua/` 아래 지식 그래프, 온보딩 가이드(`docs/UA_ONBOARDING.md`), diff 오버레이, 또는 루프백 대시보드(`127.0.0.1`) |
 
-텍스트가 브랜치 이름일 수도 있고 주제일 수도 있다면, 워크플로우는 먼저 git ref로 확인합니다. ref로 해석되면 ref가 우선합니다.
+HTML route에서 텍스트가 브랜치 이름일 수도 있고 주제일 수도 있다면, 워크플로우는 먼저 git ref로 확인합니다. ref로 해석되면 ref가 우선합니다.
 
 ---
 
@@ -114,7 +115,7 @@ Change 모드의 설명서는 탭이나 여러 페이지 내비게이션 없이 
 
 | 명령 | 용도 |
 |---|---|
-| `oma explain render draft.md` | 초안(파일 또는 stdin)을 `.agents/results/explain/{YYYY-MM-DD}-{slug}.html`로 렌더링합니다. 옵션으로 `--template sheet\|doc`, `--theme`, `--mode`, `--archify`, `--open`이 있습니다. |
+| `oma explain render draft.md` | 초안(파일 또는 stdin)을 `.agents/results/explain/{YYYY-MM-DD}-{slug}.html`로 렌더링합니다. 옵션으로 `--template sheet\|doc`, `--theme`, `--mode`, `--open`이 있습니다. |
 | `oma explain lint draft.md` | 렌더링하지 않고 산문만 검사합니다(`--style strict`는 경고가 있으면 1로 종료합니다). |
 | `oma explain components [name]` | 초안에서 쓸 수 있는 컴포넌트(`flow`, `sequence`, `tree`, `timeline`, `limits`, `annot`, `kv`, `callout`, `quiz`)를 나열하거나, 컴포넌트 하나의 문법을 출력합니다. |
 | `oma explain patch <page.html> --panel <id>` | 렌더링된 페이지에서 패널 하나(문자나 제목으로 지정)만 교체하고 나머지는 유지합니다. |
@@ -191,7 +192,21 @@ File: .agents/results/explain/payment refactor.html
 
 ## 선택적 archify 사이드카
 
-`oma-config.yaml`에서 `diagram.explain_sidecar: true`를 설정하거나 직접 요청하면(`/explain 640 with archify`), `/explain`은 `--archify`로 렌더링합니다. 초안의 `flow` 또는 `sequence` 블록에서 대화형 `{date}-{slug}.archify.html`을 만들고 일반 앵커로 연결합니다. 사이드카는 절대 삽입하지 않으므로 설명서는 자체 완결형 파일 하나로 유지되며, 사이드카가 실패해도 전달을 막지 않습니다. [다이어그램 엔진](./diagram-engine.md#explain)을 참고하세요.
+프롬프트에서 요청하면(`/explain 640 with archify`), `/explain`은 [다이어그램 엔진](./diagram-engine.md)에서 설명하는 대로 upstream [archify](https://github.com/tt-a1i/archify) 스킬을 불러와 설명서 옆에 `{date}-{slug}.archify.html`(과 `.archify.json`)을 쓰고 일반 상대 앵커로 연결합니다. 사이드카는 절대 삽입하지 않으므로 설명서는 자체 완결형 파일 하나로 유지되며, 사이드카가 실패해도 전달을 막지 않습니다. [다이어그램 엔진](./diagram-engine.md#explain)을 참고하세요.
+
+---
+
+## 대화형 지식 그래프(Understand-Anything route) {#interactive-knowledge-graphs-understand-anything-route}
+
+코드베이스 전체의 대화형 지식 그래프, 시각적 그래프 대시보드, 코드베이스 온보딩 가이드나 투어, 비즈니스 도메인 흐름 추출, Karpathy 방식의 LLM 위키 그래프, 그래프 기반 Q&A, 파일 심층 분석, 영향 범위를 보여 주는 diff 오버레이를 요청하면(`.ua/knowledge-graph.json`이나 이전 형식의 `.understand-anything/knowledge-graph.json`이 이미 있을 때도 포함) `oma-explanation`은 upstream [KnowifyLab/Understand-Anything](https://github.com/KnowifyLab/Understand-Anything)(MIT)으로 보냅니다. 파일 하나로 된 오프라인 HTML 워크스루와 퀴즈는 위의 기본 HTML route에 그대로 남으며, `oma explain`에 추가된 하위 명령이나 설정 키는 없습니다.
+
+- **작업 매핑:** 해당하는 upstream 스킬(`understand`, `understand-dashboard`, `understand-chat`, `understand-explain`, `understand-diff`, `understand-onboard`, `understand-domain`, `understand-knowledge`, 또는 명시적으로 요청할 때만 쓰는 `understand-figma`)로 보내고 `explain.route-selection`을 기록합니다.
+- **해석:** 이미 연결된 `@understand-anything/mcp` 서버(기존 그래프에 대한 읽기 전용)를 먼저 확인하고, 다음으로 설치된 플러그인을 확인합니다. 둘 다 없으면 에이전트가 [OMA가 검토한 버전](../core-concepts/skills.md#skills-from-other-repositories)을 체크아웃하고 빌드해도 되는지 묻습니다.
+- **동의와 런타임 제한:** MCP 서버를 쓰는 경우를 빼면 모든 작업에 전체 플러그인이 필요합니다. `chat`, `explain`, `diff`, `onboard`에는 기존 `$UA_DIR/knowledge-graph.json`도 필요합니다. OMA는 `pnpm` / `npx` 대신 `bun` / `bunx`를 쓰며, upstream 보조 스크립트에는 Node.js ≥ 22가 필요합니다. OMA는 동의 없이 저장소를 클론하거나 빌드하거나 릴리스의 뷰어 tarball을 내려받지 않으며, 토큰을 많이 쓰는 저장소 전체 스캔 전에는 경고합니다.
+- **대시보드 안전:** 대시보드는 `127.0.0.1`에만 바인딩되고, 일회용 `?token=` 쿼리 파라미터(전달 보고서에 항상 포함)를 요구하며, 더 필요하지 않으면 깨끗하게 종료됩니다.
+- **폴백:** 플러그인이나 전제 조건을 쓸 수 없거나 설치를 거절하면, `/explain`은 범위를 좁힌 diff나 주제에 대해 내장 오프라인 HTML route(`oma explain render`)를 제안합니다.
+
+라우팅과 동의에 관한 전체 계약: `.agents/skills/oma-explanation/resources/understand-anything.md`.
 
 ## 엣지 케이스
 

@@ -1,23 +1,24 @@
 ---
 title: "指南：代码讲解器"
 sidebar_label: 代码讲解
-description: oh-my-agent /explain 工作流和 oma-explanation 技能完整指南，可将 diff、PR、分支、提交范围或某个主题转换成自包含的交互式 HTML 文档，介绍两种模式、引用解析、读者级别、从草稿到渲染的管线、机密关卡、验证清单和边界情况。
+description: "oh-my-agent /explain 工作流和 oma-explanation 技能完整指南：把 diff、PR、分支、提交范围或某个主题转换成自包含的交互式 HTML 文档，并把知识图谱、仪表盘、入门引导、领域流程和 wiki 图谱请求交给上游 Understand-Anything。"
 ---
 
 # 代码讲解器
 
-`/explain` 会把代码改动转换成自包含的 HTML 文档，解释改动内容及原因。文档为新手提供可跳过的深入背景，包含使用玩具数据的核心直觉部分，按理解顺序组织代码讲解，并附带五道题的测验。输出是单个可离线使用的 `.html` 文件，包含图表、提示框和无障碍测验，保存在 `.agents/results/explain/` 下，交付前会根据确定性清单验证。
+`/explain` 会把代码改动转换成自包含的 HTML 文档，解释改动内容及原因。文档为新手提供可跳过的深入背景，包含使用玩具数据的核心直觉部分，按理解顺序组织代码讲解，并附带五道题的测验。输出是单个可离线使用的 `.html` 文件，包含图表、提示框和无障碍测验，保存在 `.agents/results/explain/` 下，交付前会根据确定性清单验证。如果要探索整个代码库，或者需要交互式知识图谱仪表盘、入门导览、业务领域流程，以及按 Karpathy 模式组织的 LLM wiki，`/explain` 会按条件转到上游项目 [Understand-Anything](https://github.com/KnowifyLab/Understand-Anything)。
 
-`/explain` 只能通过斜杠命令调用，不会由自然语言自动激活。“explain”属于日常词汇，因此有意排除在关键词检测之外（与 `/convert` 的先例相同）。请明确输入 `/explain`，或请求其他技能将“explainer document”作为委派产物生成。
+`/explain` 工作流不会由自然语言自动激活。“explain”属于日常词汇，因此有意排除在关键词检测之外（与 `/convert` 的先例相同）。请明确输入 `/explain`，或请求其他技能将“explainer document”作为委派产物生成。如果提示直接点明讲解文档（“html explainer”、“walkthrough document”、“understand-anything”、“codebase knowledge graph”），会得到一条指向 `oma-explanation` 的建议性技能提示；它不会启动工作流。
 
-## 两种模式 {#two-modes}
+## 两条路线（以及 HTML 模式） {#two-routes-and-html-modes}
 
-| 模式 | 输入 | 需要 git | 页面讲解的内容 |
+| 路线 / 模式 | 输入 | 需要 git | 产出 |
 |---|---|---|---|
-| 改动（Change） | `/explain`、`/explain #640`、`/explain a..b`、`/explain <branch>` | 是（PR 引用需要 `gh`） | 代码改动：Background、Intuition、Code、Quiz |
-| 主题（Topic） | `/explain how does session windowing work`（无法解析为 PR、分支或 SHA 范围的文本） | 否 | 概念、系统或某个问题的答案，以单页可视化形式呈现：先给出核心答案，再用图表、表格和简短正文组成的面板展开 |
+| HTML：改动（Change，默认） | `/explain`、`/explain #640`、`/explain a..b`、`/explain <branch>` | 是（PR 引用需要 `gh`） | 一个可离线使用的 HTML 页面，讲解代码改动：Background、Intuition、Code、Quiz |
+| HTML：主题（Topic） | `/explain how does session windowing work`（无法解析为 PR、分支或 SHA 范围的文本） | 否 | 一页可离线使用的可视化 HTML，讲解概念、系统或某个问题 |
+| 知识图谱（`understand-anything`） | `/explain codebase knowledge graph`、`/explain dashboard`、`/explain onboard`、`/explain domain flows`、`/explain wiki ~/notes` | 可选（用于新旧程度检查和 diff 叠加层） | 上游 `Understand-Anything` 在 `.ua/` 中生成的知识图谱、入门指南（`docs/UA_ONBOARDING.md`）、diff 叠加层，或本机回环地址（`127.0.0.1`）上的仪表盘 |
 
-如果文本既可能是分支名也可能是主题，工作流会先把它当作 git 引用检查；引用优先。
+在 HTML 路线上，如果文本既可能是分支名也可能是主题，工作流会先把它当作 git 引用检查；引用优先。
 
 ---
 
@@ -114,7 +115,7 @@ flowchart TD
 
 | 命令 | 用途 |
 |---|---|
-| `oma explain render draft.md` | 将草稿（文件或 stdin）渲染到 `.agents/results/explain/{YYYY-MM-DD}-{slug}.html`。选项包括 `--template sheet\|doc`、`--theme`、`--mode`、`--archify` 和 `--open`。 |
+| `oma explain render draft.md` | 将草稿（文件或 stdin）渲染到 `.agents/results/explain/{YYYY-MM-DD}-{slug}.html`。选项包括 `--template sheet\|doc`、`--theme`、`--mode` 和 `--open`。 |
 | `oma explain lint draft.md` | 不渲染，只检查正文（`--style strict` 遇到警告时以 1 退出）。 |
 | `oma explain components [name]` | 列出草稿可用的组件（`flow`、`sequence`、`tree`、`timeline`、`limits`、`annot`、`kv`、`callout`、`quiz`），或打印某个组件的语法。 |
 | `oma explain patch <page.html> --panel <id>` | 替换已渲染页面中的某个面板（按字母或标题指定），保留其余部分。 |
@@ -191,7 +192,21 @@ File: .agents/results/explain/payment refactor.html
 
 ## 可选的 archify sidecar {#optional-archify-sidecar}
 
-当 `oma-config.yaml` 中设置 `diagram.explain_sidecar: true`，或你请求它（`/explain 640 with archify`）时，`/explain` 会使用 `--archify` 渲染：根据草稿中的 `flow` 或 `sequence` 块生成交互式 `{date}-{slug}.archify.html`，并用普通锚点链接。它不会嵌入文档，讲解文档仍是单个自包含文件；sidecar 失败不会阻止交付。请参阅[图表引擎](./diagram-engine.md#explain)。
+当你在提示中请求它（`/explain 640 with archify`）时，`/explain` 会按照[图表引擎](./diagram-engine.md)的说明加载上游 [archify](https://github.com/tt-a1i/archify) 技能，把 `{date}-{slug}.archify.html`（以及 `.archify.json`）保存在讲解文档旁边，并用普通的相对锚点链接。它不会嵌入文档，讲解文档仍是单个自包含文件；sidecar 失败不会阻止交付。请参阅[图表引擎](./diagram-engine.md#explain)。
+
+---
+
+## 交互式知识图谱（Understand-Anything 路线） {#interactive-knowledge-graphs-understand-anything-route}
+
+当你请求整个代码库的交互式知识图谱、可视化图谱仪表盘、入门指南或导览、业务领域流程提取、按 Karpathy 模式组织的 LLM wiki 图谱，或者基于图谱的问答、文件深入分析、带影响范围的 diff 叠加层时（包括已存在 `.ua/knowledge-graph.json` 或旧版 `.understand-anything/knowledge-graph.json` 的情况），`oma-explanation` 会转到上游项目 [KnowifyLab/Understand-Anything](https://github.com/KnowifyLab/Understand-Anything)（MIT）。可离线使用的单文件 HTML 讲解和测验仍走上文的默认 HTML 路线；没有额外的 `oma explain` 子命令，也没有配置键。
+
+- **操作映射**：转到匹配的上游技能（`understand`、`understand-dashboard`、`understand-chat`、`understand-explain`、`understand-diff`、`understand-onboard`、`understand-domain`、`understand-knowledge`，以及仅在明确要求时使用的 `understand-figma`），并记录 `explain.route-selection`。
+- **解析**：先检查已连接的 `@understand-anything/mcp` MCP 服务器（只读，针对现有图谱），再检查已安装的插件。两者都没有时，智能体会询问是否可以下载仓库并构建 [OMA 审阅过的版本](../core-concepts/skills.md#skills-from-other-repositories)。
+- **同意与运行时边界**：除 MCP 服务器外，每项操作都需要完整插件；`chat`、`explain`、`diff` 和 `onboard` 还需要已有的 `$UA_DIR/knowledge-graph.json`。OMA 用 `bun` / `bunx` 代替 `pnpm` / `npx`；上游辅助脚本需要 Node.js ≥ 22。未经你同意，OMA 绝不会克隆仓库、构建它或下载查看器的发布包；在进行消耗大量 token 的全仓库扫描之前，它会显示警告。
+- **仪表盘安全**：仪表盘只监听 `127.0.0.1`，要求一次性的 `?token=` 查询参数（最终报告中始终会给出），使用结束后会干净地停止。
+- **后备方案**：如果插件或其前提条件不可用，或者你拒绝安装，`/explain` 会针对范围有限的 diff 或主题提供内置的离线 HTML 路线（`oma explain render`）。
+
+完整的路由与同意契约：`.agents/skills/oma-explanation/resources/understand-anything.md`。
 
 ## 边界情况 {#edge-cases}
 

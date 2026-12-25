@@ -709,11 +709,11 @@ flowchart TD
 
 ### oma-explanation
 
-**ドメイン：** 2 つのモードによる、オフラインで自己完結した HTML 解説：変更モード（差分、PR、ブランチ、コミット範囲について、背景、直感、コードの読み解き、5 問のクイズを含む）とトピックモード（概念、システム、質問を 1 ページのビジュアルシートにまとめる）。
+**ドメイン：** 2 つのモードによる、オフラインで自己完結した HTML 解説：変更モード（差分、PR、ブランチ、コミット範囲について、背景、直感、コードの読み解き、5 問のクイズを含む）とトピックモード（概念、システム、質問を 1 ページのビジュアルシートにまとめる）。加えて、コードベース全体のナレッジグラフ、インタラクティブなダッシュボード、オンボーディングガイド、ドメインフロー、LLM Wiki グラフ向けに、上流の [KnowifyLab/Understand-Anything](https://github.com/KnowifyLab/Understand-Anything) を使う条件付きの `understand-anything` 経路。
 
-**使用すべき場合：** 差分、プルリクエスト、ブランチ、コミット範囲、またはトピック、システム、質問を、オフライン対応の 1 つの HTML ページで説明する場合。
+**使用すべき場合：** 差分、プルリクエスト、ブランチ、コミット範囲、またはトピック、システム、質問を、オフライン対応の 1 つの HTML ページで説明する場合。または、コードベース、業務ドメイン、LLM Wiki を、インタラクティブなナレッジグラフとダッシュボードで探索する場合。
 
-**ワークフロー：** モデルが Markdown の下書きを書き、`oma explain render` がそれを `.agents/results/explain/{YYYY-MM-DD}-{slug}.html` の 1 つの HTML ファイルに変換し、`oma explain validate` が検査します（修正と再検証は最大 3 回）。ページは `oma explain render --open` で開きます。開くのに失敗しても、失敗とはみなしません。有効になるのは `/explain`、スキル名の指定、委任の場合だけで、このスキルはキーワードヒントの対象外です。
+**ワークフロー：** デフォルトの HTML 経路と、条件付きの `understand-anything` 経路のどちらかを選びます（`explain.route-selection` として記録）。HTML 経路では、モデルが Markdown の下書きを書き、`oma explain render` が `.agents/results/explain/{YYYY-MM-DD}-{slug}.html` を書き出し、`oma explain validate` が検査し（修正ループは最大 3 回）、`oma explain render --open` で開きます。`understand-anything` 経路では、`resources/understand-anything.md` に従い、接続済みの MCP サーバー、インストール済みのプラグイン、または確認済みバージョンのチェックアウトを使います。クローン、ビルド、ビューアーのダウンロードの前には同意を求め、対応する上流の `understand*` スキルを実行します。有効になるのは `/explain`、スキル名の指定、委任の場合です。参考用のスキルヒントは、解説文書に特有の表現にだけ反応します。
 
 **使用すべきでない場合：** 通常のドキュメントページ、実機能の実装、スライドデッキ（プレゼンテーションには `oma-slide`）。
 

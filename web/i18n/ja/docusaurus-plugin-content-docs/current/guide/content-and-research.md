@@ -19,7 +19,8 @@ description: PDF、HWP、Office の抽出、音声、学術リサーチと Web �
 | 画像を生成する | `oma-image` スキル、`oma image generate` | `POLLINATIONS_API_KEY`、`codex login`、サインイン済みの `agy` のいずれか | `.agents/results/images/` 配下の画像と `manifest.json` | [画像生成](./image-generation.md) |
 | ショート、解説、デモの動画を作る | `/video`、`oma video` | Node.js 22 以降、FFmpeg、その後 `oma video doctor --install` | `.agents/results/videos/` 配下の実行ディレクトリ。`oma video render` の後は MP4 | [動画生成](./video-generation.md) |
 | 変更やトピックを 1 ページで解説する | `/explain`、`oma explain` | 変更モードには git、PR 参照には `gh` | `.agents/results/explain/` 配下の自己完結型 HTML | [コード解説](./code-explainer.md) |
-| インタラクティブなアーキテクチャ図 | `/architecture`、`oma diagram` | なし。archify は初回使用時に取得 | Mermaid ブロック。archify を解決できた場合は `.archify.html` も | [ダイアグラムエンジン](./diagram-engine.md) |
+| コードベースや Wiki のインタラクティブなナレッジグラフ | `/explain`（`understand-anything` 経路） | 質問には既存の `.ua/knowledge-graph.json`、プラグインのビルドには Bun（と Node.js 22 以降） | `.ua/` 配下のナレッジグラフ、オンボーディングガイド、diff オーバーレイ、または `127.0.0.1` のダッシュボード | [コード解説](./code-explainer.md#interactive-knowledge-graphs-understand-anything-route) |
+| インタラクティブなアーキテクチャ図 | `/architecture`（構造図の経路） | Node.js 18 以降 | Mermaid ブロック。上流の `archify` スキルによる `.archify.html` も | [ダイアグラムエンジン](./diagram-engine.md) |
 | ベンダーロゴ付きの技術スタックポスター | `/architecture`（スタック経路） | Python 3.9 以降、ロゴ取得のためのネットワーク | Mermaid ブロック。上流の stack-diagram スキルによる `.stack.html` も | [ダイアグラムエンジン](./diagram-engine.md#stack-posters-stack-diagram) |
 | コミュニティの市場調査 | `oma-market` スキル、`oma market` | Python 3.12 以降 | `.agents/results/market/` 配下のブリーフ | [市場調査](./market-research.md) |
 | エージェントの会話を要約する | `/recap`、`oma recap` | なし | CLI からは回顧の JSON、`/recap` からは日付付き Markdown 回顧 | [下記](#recap-agent-conversations) |

@@ -69,7 +69,7 @@ oma doctor --profile
 | `hwp` | `format`、`version.*`、`output.*` | スキルのデフォルト。[コンテンツとリサーチのワークフロー](/docs/guide/content-and-research#extract-hwp-family-documents)を参照 | Kordoc の形式、バージョンチャンネル、出力先。 |
 | `pdf` | `format`、`image_output`、`image_format`、`use_struct_tree`、`ocr.*`、`output.*` | スキルのデフォルト。[コンテンツとリサーチのワークフロー](/docs/guide/content-and-research#extract-pdf-content)を参照 | PDF 抽出、OCR、画像、上書きの設定。 |
 | `scholar` | `base_url` | スキルのデフォルト。[コンテンツとリサーチのワークフロー](/docs/guide/content-and-research#search-and-validate-scholarly-material)を参照 | Knows エンドポイントのホスト。プロトコルの形はスキルが所有します。 |
-| `diagram` | `engine`、`explain_sidecar`、`archify.path`、`archify.quality`、`archify.open` | スキルのデフォルト。[ダイアグラムエンジン](/docs/guide/diagram-engine)を参照 | Mermaid／archify の選択と、archify の固定および品質の設定。廃止された `archify.managed`、`archify.channel`、`archify.check_interval_min` は通知付きで無視され、`oma update` が削除します。 |
+| `diagram` | *（廃止）* | — | 廃止されました。エージェントが `archify` を上流スキルとして自分で読み込みます（[ダイアグラムエンジン](/docs/guide/diagram-engine)を参照）。既存のキーは無視されます。 |
 | `market` | `path`、`python`、`save_dir` | スキルのデフォルト。[市場調査](/docs/guide/market-research)を参照 | last30days エンジンの固定、インタープリター、結果の保存先。廃止された `managed`、`channel`、`check_interval_min` は通知付きで無視され、`oma update` が削除します。 |
 
 同梱テンプレートには、利用側が所有するブロックも含まれます。現在読み込まれるキーとデフォルトは次のとおりです。

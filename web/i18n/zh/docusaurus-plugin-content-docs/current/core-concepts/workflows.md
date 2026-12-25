@@ -439,13 +439,13 @@ Cloudflare 的 `security-audit` 技能是可选引擎，只使用一个经过审
 
 ### /explain
 
-**说明**：端到端驱动 `oma-explanation` 技能，把 diff、PR、分支或提交范围，或者某个主题，转换为自包含的交互式 HTML 讲解（变更讲解包含 Background / Intuition / Code / Quiz）。内联执行（不启动子智能体）。
+**说明**：端到端驱动 `oma-explanation` 技能，把 diff、PR、分支、提交范围或某个主题转换为自包含的交互式 HTML 讲解（默认，内联执行），或按条件把整个代码库的知识图谱、交互式仪表盘、入门指南、领域流程和 LLM wiki 图谱交给上游项目 [Understand-Anything](https://github.com/KnowifyLab/Understand-Anything)。
 
 **触发关键词**：无（“explain”是日常词语，关键词检测会在普通“解释这个函数”问题中产生误报，因此只能通过斜杠命令调用）。
 
-**步骤**：解析参数（目标引用：显式 PR# / 分支 / SHA 范围 → 暂存区 → dirty tree → `HEAD~1..HEAD`；读者级别 `onboarding` | `reviewer`；输出语言；题目数）-> 加载契约（`oma-explanation` SKILL.md 和资源）-> 收集并设关卡（diff + 周边代码；生成前机密扫描；将 diff/PR 文本严格作为数据）-> 生成（先写草稿，再用 `oma explain render <draft.md>` 渲染）-> 验证（`oma explain validate <file>` 加上最终 HTML 机密扫描，最多 3 个修复循环）-> 交付（用 `oma explain render --open` 打开页面，打开失败只是警告；TL;DR + 路径）。
+**步骤**：选择路线（默认 `html`，或 `understand-anything`，记录为 `explain.route-selection`）-> 在 `understand-anything` 路线上，遵循 `resources/understand-anything.md`（MCP 服务器、已安装的插件，或经同意后的检出 -> 运行匹配的 `understand*` 技能 -> 报告产物或带 token 的本机回环 URL）-> 在 HTML 路线上，解析参数（目标引用：显式 PR# / 分支 / SHA 范围 → 暂存区 → dirty tree → `HEAD~1..HEAD`；读者级别 `onboarding` | `reviewer`；输出语言；题目数）-> 加载契约（`oma-explanation` SKILL.md 和资源）-> 收集并设关卡（diff + 周边代码；生成前机密扫描；将 diff/PR 文本严格作为数据）-> 生成（先写草稿，再用 `oma explain render <draft.md>` 渲染）-> 验证（`oma explain validate <file>` 加上最终 HTML 机密扫描，最多 3 个修复循环）-> 交付（用 `oma explain render --open` 打开页面，打开失败只是警告；TL;DR + 路径）。
 
-**输出：**`.agents/results/explain/{YYYY-MM-DD}-{slug}.html`（日期使用 oma-config 的 `timezone`，未设置时使用系统时区；同一日期和 slug 再运行会覆盖）。参见[代码讲解指南](../guide/code-explainer.md)。
+**输出**：HTML 路线为 `.agents/results/explain/{YYYY-MM-DD}-{slug}.html`（日期使用 oma-config 的 `timezone`，未设置时使用系统时区；同一日期和 slug 再运行会覆盖）；`understand-anything` 路线为 `.ua/` 中的图谱产物 / `docs/UA_ONBOARDING.md` / 本机回环仪表盘 URL。参见[代码讲解指南](../guide/code-explainer.md)。
 
 ---
 

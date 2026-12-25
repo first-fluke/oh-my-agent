@@ -69,7 +69,7 @@ oma doctor --profile
 | `hwp` | `format`, `version.*`, `output.*` | 스킬 기본값; [콘텐츠 및 리서치 워크플로우](/docs/guide/content-and-research#extract-hwp-family-documents) 참고 | Kordoc 형식, 버전 채널, 출력 위치입니다. |
 | `pdf` | `format`, `image_output`, `image_format`, `use_struct_tree`, `ocr.*`, `output.*` | 스킬 기본값; [콘텐츠 및 리서치 워크플로우](/docs/guide/content-and-research#extract-pdf-content) 참고 | PDF 추출, OCR, 이미지, 덮어쓰기 설정입니다. |
 | `scholar` | `base_url` | 스킬 기본값; [콘텐츠 및 리서치 워크플로우](/docs/guide/content-and-research#search-and-validate-scholarly-material) 참고 | Knows 연결 주소의 호스트입니다. 프로토콜 구조는 스킬에서 정합니다. |
-| `diagram` | `engine`, `explain_sidecar`, `archify.path`, `archify.quality`, `archify.open` | 스킬 기본값; [다이어그램 엔진](/docs/guide/diagram-engine) 참고 | Mermaid/archify 선택과 archify 고정·품질 설정입니다. 폐기된 `archify.managed`, `archify.channel`, `archify.check_interval_min`은 안내와 함께 무시되며 `oma update`가 제거합니다. |
+| `diagram` | *(폐기됨)* | — | 폐기되었습니다. 에이전트가 `archify`를 upstream 스킬로 직접 불러옵니다([다이어그램 엔진](/docs/guide/diagram-engine) 참고). 기존 키는 무시됩니다. |
 | `market` | `path`, `python`, `save_dir` | 스킬 기본값; [시장 조사](/docs/guide/market-research) 참고 | last30days 엔진 고정, 인터프리터, 결과 위치입니다. 폐기된 `managed`, `channel`, `check_interval_min`은 안내와 함께 무시되며 `oma update`가 제거합니다. |
 
 배포 템플릿에는 개별 기능이 해석하는 설정 블록도 있습니다. 현재 키와 기본값은 다음과 같습니다.

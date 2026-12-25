@@ -1,23 +1,24 @@
 ---
 title: "Hướng dẫn: Code Explainer"
 sidebar_label: Code Explainers
-description: Hướng dẫn đầy đủ về workflow /explain và skill oma-explanation — biến diff, PR, branch, commit range hoặc một chủ đề thành tài liệu HTML tương tác, tự chứa, bao gồm hai mode, ref resolution, reader level, pipeline từ draft đến render, secret gate, validation checklist và edge case.
+description: "Hướng dẫn đầy đủ về workflow /explain và skill oma-explanation — biến diff, PR, branch, commit range hoặc một chủ đề thành tài liệu HTML tương tác, tự chứa, và chuyển các yêu cầu về đồ thị tri thức, dashboard, onboarding, domain flow và wiki graph sang upstream Understand-Anything."
 ---
 
 # Code Explainer {#code-explainer}
 
-`/explain` biến một code change thành HTML document tự chứa, giải thích điều gì đã đổi và vì sao. Tài liệu gồm phần background có thể bỏ qua cho người mới, core intuition với toy data, code walkthrough theo thứ tự dễ hiểu và quiz năm câu. Output là một file `.html` duy nhất có thể chạy offline, với diagram, callout và quiz accessible, được lưu dưới `.agents/results/explain/` và validate bằng deterministic checklist trước khi giao.
+`/explain` biến một code change thành HTML document tự chứa, giải thích điều gì đã đổi và vì sao. Tài liệu gồm phần background có thể bỏ qua cho người mới, core intuition với toy data, code walkthrough theo thứ tự dễ hiểu và quiz năm câu. Output là một file `.html` duy nhất có thể chạy offline, với diagram, callout và quiz accessible, được lưu dưới `.agents/results/explain/` và validate bằng deterministic checklist trước khi giao. Để khám phá cả codebase, xem dashboard đồ thị tri thức tương tác, tour onboarding có hướng dẫn, luồng nghiệp vụ hoặc wiki cho LLM theo mẫu của Karpathy, `/explain` chuyển có điều kiện sang dự án upstream [Understand-Anything](https://github.com/KnowifyLab/Understand-Anything).
 
-`/explain` chỉ là slash command — không tự kích hoạt từ natural language. “explain” là từ thông dụng nên cố ý bị loại khỏi keyword detection (cùng precedent với `/convert`). Hãy nói rõ `/explain`, hoặc yêu cầu skill khác tạo “explainer document” như delegated output.
+Workflow `/explain` không tự kích hoạt từ natural language. “explain” là từ thông dụng nên cố ý bị loại khỏi keyword detection (cùng precedent với `/convert`). Hãy nói rõ `/explain`, hoặc yêu cầu skill khác tạo “explainer document” như delegated output. Một prompt nêu đích danh explainer (“html explainer”, “walkthrough document”, “understand-anything”, “codebase knowledge graph”) sẽ nhận một gợi ý skill mang tính tham khảo cho `oma-explanation`; gợi ý này không khởi động workflow.
 
-## Hai mode {#two-modes}
+## Hai route (và các mode HTML) {#two-routes-and-html-modes}
 
-| Mode | Bạn nhập | Cần git | Trang giải thích điều gì |
+| Route / Mode | Bạn nhập | Cần git | Kết quả tạo ra |
 |---|---|---|---|
-| Change | `/explain`, `/explain #640`, `/explain a..b`, `/explain <branch>` | có (`gh` cho PR ref) | Một code change: Background, Intuition, Code, Quiz |
-| Topic | `/explain how does session windowing work` (text không resolve thành PR, branch hay SHA range nào) | không | Một khái niệm, một hệ thống, hoặc câu trả lời cho một câu hỏi, dưới dạng visual sheet một trang: câu trả lời dẫn đầu, sau đó là các panel gồm diagram, bảng và đoạn prose ngắn |
+| HTML — Change (mặc định) | `/explain`, `/explain #640`, `/explain a..b`, `/explain <branch>` | có (`gh` cho PR ref) | Một trang HTML duy nhất chạy offline, giải thích một code change: Background, Intuition, Code, Quiz |
+| HTML — Topic | `/explain how does session windowing work` (text không resolve thành PR, branch hay SHA range nào) | không | Một visual sheet HTML một trang chạy offline, giải thích một khái niệm, hệ thống hoặc câu hỏi |
+| Đồ thị tri thức (`understand-anything`) | `/explain codebase knowledge graph`, `/explain dashboard`, `/explain onboard`, `/explain domain flows`, `/explain wiki ~/notes` | tùy chọn (để kiểm tra độ mới và diff overlay) | Đồ thị tri thức của upstream `Understand-Anything` trong `.ua/`, hướng dẫn onboarding (`docs/UA_ONBOARDING.md`), diff overlay hoặc dashboard trên loopback (`127.0.0.1`) |
 
-Nếu text có thể vừa là tên branch vừa là chủ đề, workflow kiểm tra nó như git ref trước; ref được ưu tiên.
+Trên HTML route, nếu text có thể vừa là tên branch vừa là chủ đề, workflow kiểm tra nó như git ref trước; ref được ưu tiên.
 
 ---
 
@@ -114,7 +115,7 @@ Agent viết một Markdown draft, và `oma explain render` biến nó thành tr
 
 | Lệnh | Công dụng |
 |---|---|
-| `oma explain render draft.md` | Render một draft (file hoặc stdin) thành `.agents/results/explain/{YYYY-MM-DD}-{slug}.html`. Option gồm `--template sheet\|doc`, `--theme`, `--mode`, `--archify` và `--open`. |
+| `oma explain render draft.md` | Render một draft (file hoặc stdin) thành `.agents/results/explain/{YYYY-MM-DD}-{slug}.html`. Option gồm `--template sheet\|doc`, `--theme`, `--mode` và `--open`. |
 | `oma explain lint draft.md` | Kiểm tra prose mà không render (`--style strict` thoát với mã 1 khi có warning). |
 | `oma explain components [name]` | Liệt kê các component mà draft có thể dùng (`flow`, `sequence`, `tree`, `timeline`, `limits`, `annot`, `kv`, `callout`, `quiz`), hoặc in cú pháp của một component. |
 | `oma explain patch <page.html> --panel <id>` | Thay một panel của trang đã render (theo chữ cái hoặc tiêu đề) và giữ nguyên phần còn lại. |
@@ -191,7 +192,21 @@ Date theo `timezone` trong oma-config; nếu không đặt thì dùng timezone c
 
 ## Archify sidecar tùy chọn {#optional-archify-sidecar}
 
-Khi `diagram.explain_sidecar: true` được đặt trong `oma-config.yaml` hoặc bạn yêu cầu (`/explain 640 with archify`), `/explain` render với `--archify`: nó dựng interactive `{date}-{slug}.archify.html` từ một block `flow` hoặc `sequence` của draft và liên kết bằng anchor thường. Nó không bao giờ được embed — explainer vẫn là file tự chứa duy nhất — và sidecar failure không bao giờ chặn delivery. Xem [Diagram Engine](./diagram-engine.md#explain).
+Khi bạn yêu cầu trong prompt (`/explain 640 with archify`), `/explain` tải upstream skill [archify](https://github.com/tt-a1i/archify) như mô tả trong [Diagram Engine](./diagram-engine.md), lưu `{date}-{slug}.archify.html` (+ `.archify.json`) cạnh explainer và link nó bằng một relative anchor thường. Nó không bao giờ được embed — explainer vẫn là một file tự chứa duy nhất — và sidecar thất bại không bao giờ chặn delivery. Xem [Diagram Engine](./diagram-engine.md#explain).
+
+---
+
+## Đồ thị tri thức tương tác (route Understand-Anything) {#interactive-knowledge-graphs-understand-anything-route}
+
+Khi bạn yêu cầu đồ thị tri thức tương tác của cả codebase, dashboard trực quan của đồ thị, hướng dẫn hoặc tour onboarding, trích xuất luồng nghiệp vụ, wiki graph cho LLM theo mẫu của Karpathy, hoặc hỏi đáp dựa trên đồ thị, phân tích sâu một file hay diff overlay kèm phạm vi ảnh hưởng (kể cả khi đã có `.ua/knowledge-graph.json` hoặc bản cũ `.understand-anything/knowledge-graph.json`), `oma-explanation` chuyển sang dự án upstream [KnowifyLab/Understand-Anything](https://github.com/KnowifyLab/Understand-Anything) (MIT). Các HTML walkthrough một file chạy offline và quiz vẫn ở HTML route mặc định phía trên; không có subcommand `oma explain` bổ sung hay config key nào.
+
+- **Ánh xạ thao tác:** chuyển đến upstream skill tương ứng (`understand`, `understand-dashboard`, `understand-chat`, `understand-explain`, `understand-diff`, `understand-onboard`, `understand-domain`, `understand-knowledge` hoặc, chỉ khi được yêu cầu rõ ràng, `understand-figma`) và ghi lại `explain.route-selection`.
+- **Resolve:** kiểm tra trước một MCP server `@understand-anything/mcp` đã kết nối (chỉ đọc, trên các đồ thị có sẵn), sau đó là plugin đã cài. Nếu không có cả hai, agent hỏi xem có được tải repository về và build [phiên bản mà OMA đã xem xét](../core-concepts/skills.md#skills-from-other-repositories) hay không.
+- **Sự đồng ý và giới hạn runtime:** trừ MCP server, mọi thao tác đều cần plugin đầy đủ; `chat`, `explain`, `diff` và `onboard` còn cần một `$UA_DIR/knowledge-graph.json` có sẵn. OMA dùng `bun` / `bunx` thay cho `pnpm` / `npx`; các helper script của upstream cần Node.js ≥ 22. OMA không bao giờ clone, build hoặc tải gói release của viewer nếu bạn chưa đồng ý, và hiển thị cảnh báo trước khi quét toàn bộ repository, việc này tốn nhiều token.
+- **An toàn của dashboard:** dashboard chỉ lắng nghe trên `127.0.0.1`, yêu cầu query parameter `?token=` dùng một lần (luôn có trong báo cáo cuối) và dừng gọn gàng khi bạn dùng xong.
+- **Phương án dự phòng:** nếu plugin hoặc các điều kiện của nó không có sẵn, hoặc bạn từ chối cài đặt, `/explain` đề xuất HTML route tích hợp sẵn chạy offline (`oma explain render`) cho một diff hoặc chủ đề có phạm vi giới hạn.
+
+Contract đầy đủ về routing và sự đồng ý: `.agents/skills/oma-explanation/resources/understand-anything.md`.
 
 ## Edge case {#edge-cases}
 

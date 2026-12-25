@@ -69,7 +69,7 @@ oma doctor --profile
 | `hwp` | `format`, `version.*`, `output.*` | default skill; см. [workflow контента и исследований](/docs/guide/content-and-research#extract-hwp-family-documents) | Формат Kordoc, канал версии и расположение output. |
 | `pdf` | `format`, `image_output`, `image_format`, `use_struct_tree`, `ocr.*`, `output.*` | default skill; см. [workflow контента и исследований](/docs/guide/content-and-research#extract-pdf-content) | Извлечение PDF, OCR, изображения и параметры перезаписи. |
 | `scholar` | `base_url` | default skill; см. [workflow контента и исследований](/docs/guide/content-and-research#search-and-validate-scholarly-material) | Host endpoint Knows; форма протокола принадлежит skill. |
-| `diagram` | `engine`, `explain_sidecar`, `archify.path`, `archify.quality`, `archify.open` | default skill; см. [Diagram Engine](/docs/guide/diagram-engine) | Выбор Mermaid/archify и настройки pin и качества archify. Устаревшие `archify.managed`, `archify.channel` и `archify.check_interval_min` игнорируются с уведомлением, и `oma update` удаляет их. |
+| `diagram` | *(выведено)* | — | Выведено из использования: агент сам загружает `archify` как upstream skill (см. [Diagram Engine](/docs/guide/diagram-engine)). Существующие ключи игнорируются. |
 | `market` | `path`, `python`, `save_dir` | default skill; см. [Исследование рынка](/docs/guide/market-research) | Pin engine last30days, интерпретатор и расположение результатов. Устаревшие `managed`, `channel` и `check_interval_min` игнорируются с уведомлением, и `oma update` удаляет их. |
 
 Поставляемый шаблон также содержит блоки, принадлежащие consumer. Их текущие ключи и значения по умолчанию:

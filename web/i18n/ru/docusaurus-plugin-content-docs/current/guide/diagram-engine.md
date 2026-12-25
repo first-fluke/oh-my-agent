@@ -1,134 +1,78 @@
 ---
-title: "Руководство: Diagram Engine (archify)"
+title: "Руководство: Diagram Engine (archify и stack-diagram)"
 sidebar_label: Диаграммы
-description: Как oh-my-agent выбирает между Mermaid и необязательным agent skill tt-a1i/archify для архитектурных, sequence и data-flow diagram — раздел diagram config, oma diagram resolve / oma diagram archify, использование в /architecture и /explain, ограниченный цикл validate-repair-deliver и stack route через upstream skill Caru-ini/stack-diagram для постеров tech-stack с логотипами вендоров.
+description: "Как oh-my-agent направляет структурные диаграммы в upstream skill tt-a1i/archify (Mermaid служит текстовым SSOT и запасным вариантом), а постеры tech-stack — в Caru-ini/stack-diagram. В обоих случаях работает только skill routing, без отдельной команды oma и без config key."
 ---
 
 # Diagram Engine
 
-`/architecture` (ADR, рекомендации, review) и `/explain` (explainers изменений кода) создают структурные диаграммы. Для `/architecture` это всегда **Mermaid** blocks внутри Markdown-артефакта (`/explain` рисует собственные inline SVG diagram) и — когда можно разрешить [archify](https://github.com/tt-a1i/archify) — дополнительно **interactive validated HTML diagram** рядом с артефактом: dark/light theme, pan-zoom, search, tracing отношений, PNG/SVG/WebM export, render из typed JSON spec.
+`/architecture` (ADR, рекомендации, review) и `/explain` (необязательный sidecar archify) могут создавать интерактивные диаграммы. Артефакт `/architecture` всегда содержит блок **Mermaid** в Markdown: это долговечный текстовый SSOT, который можно сравнивать в Git. `/explain` по умолчанию рисует inline SVG diagram.
 
-Mermaid остаётся текстовым SSOT в Markdown и Git diff; archify — производный артефакт.
+Когда нужна интерактивная HTML-диаграмма, oh-my-agent использует два upstream agent skill по тому же шаблону, что `oma-slide` (`ppt-master`) и `oma-explanation` (`Understand-Anything`), — **без CLI `oma diagram` и без config key `diagram:`**:
+
+- **Структурный route — [archify](https://github.com/tt-a1i/archify)** (Apache-2.0, Node ≥ 18, без runtime-зависимостей): превращает typed JSON IR в интерактивную проверенную HTML-диаграмму (dark/light theme, pan-zoom, search, tracing отношений, PNG/SVG/WebM export).
+- **Stack route — [stack-diagram](https://github.com/Caru-ini/stack-diagram)** (MIT, Python 3.9+, доступ к сети для логотипов): превращает стек продуктов вендоров или топологию инфраструктуры в HTML-постер с официальными логотипами вендоров.
+
+Mermaid никогда не удаляется: он остаётся текстовым SSOT в Markdown-артефактах. HTML-файлы обоих upstream skill — производные файлы рядом с артефактом: на них ставится ссылка, они никогда не встраиваются.
 
 ---
 
 <a id="always-the-latest-archify--nothing-to-install"></a>
-## Установка archify {#install-archify}
+## Загрузка upstream skill {#load-the-upstream-skills}
 
-archify — agent skill под лицензией MIT (Node ≥ 18, без runtime dependencies). oh-my-agent использует копию, установленную через [skills CLI](https://github.com/vercel-labs/skills), и не хранит собственной копии:
+Устанавливать ничего не нужно. Агент использует копию, установленную для вашего runtime, а для `archify` также папку, указанную в `ARCHIFY_HOME`. В остальных случаях он загружает для задачи [версию, проверенную OMA](../core-concepts/skills.md#skills-from-other-repositories). Он читает `SKILL.md` в этой папке (`$SKILL_DIR`) и запускает оттуда upstream-скрипты.
 
-- `oma diagram update` устанавливает archify, если он отсутствует (`bunx skills add tt-a1i/archify --skill archify -g -y`), иначе обновляет его (`bunx skills update archify -g -y`).
-- `oma diagram resolve` только читает установленные каталоги skill и никогда не обращается к сети. Без установки `auto` откатывается к Mermaid и называет команду установки.
-- `oma update` не устанавливает archify.
-
-```bash
-# Illustrative output; the version, install path, and quality can vary.
-oma diagram update
-oma diagram resolve
-# engine:   archify  (requested: auto)
-# reason:   archify 2.15.0 via home:~/.agents/skills
-# root:     /Users/you/.agents/skills/archify
-# bin:      /Users/you/.agents/skills/archify/bin/archify.mjs
-# version:  2.15.0
-# quality:  showcase
-# sidecar:  off (explain)
-```
-
-Порядок разрешения (побеждает первое совпадение, одинаков во всех runtime вендоров):
-
-1. `diagram.archify.path` в `oma-config.yaml` — явная pin.
-2. Переменная окружения `ARCHIFY_HOME` — явная pin.
-3. Установленные каталоги skill: `.agents` / `.claude` / `.codex` / `.cursor` / `.qwen` / `.kiro` / `.gemini` / `.copilot` `/skills/archify` в проекте, затем те же пути под `~`, затем `~/.config/agents/skills/archify` и `~/.raven/workspace/skills/archify`.
-
-<!-- oma-docs:ignore-start -->
-Установка считается найденной, только если установленный или закреплённый каталог archify содержит `bin/archify.mjs`.
-<!-- oma-docs:ignore-end -->
-
-Предыдущие релизы хранили собственную копию в `~/.cache/oma-diagram/`. Она больше не читается; её можно удалить.
+Если skills CLI отклоняет `archify` из-за своего аудита безопасности, агент спрашивает вас только тогда, когда вы сами назвали `archify`. В остальных случаях вы получаете диаграмму Mermaid.
 
 ---
 
-## Конфигурация {#configuration}
+## Выбор route {#route-selection}
 
-Неполный раздел в `.agents/oma-config.yaml` (отсутствующие keys используют показанные defaults):
+Общий protocol находится в `.agents/skills/_shared/conditional/diagram-engine.md`:
 
-```yaml
-diagram:
-  engine: auto                # auto | archify | mermaid
-  explain_sidecar: false      # /explain also writes an archify sidecar
-  archify:
-    path: null                # explicit install dir (pin)
-    quality: showcase         # showcase | standard  → --quality
-    open: false               # pass --open to deliver
-```
-
-`archify.managed`, `archify.channel` и `archify.check_interval_min` устарели: они по-прежнему проходят валидацию, но игнорируются, а `resolve` выводит предупреждение, пока они заданы.
-
-### Какой engine запускается {#which-engine-runs}
-
-Одно решение охватывает значение config, разрешается ли archify и что выдаёт workflow. «Разрешается» означает, что любой шаг [порядка разрешения](#always-the-latest-archify--nothing-to-install) находит установку: pin или установленный каталог skill.
-
-| `diagram.engine` | archify разрешается? | `oma diagram resolve --json` | Результат `/architecture` |
-|---|---|---|---|
-| `auto` (default) | да | `engine: archify`, `ok: true` | Mermaid block + связанный `.archify.html` |
-| `auto` | нет (archify не установлен) | `engine: mermaid`, `ok: true` | Только Mermaid; report называет `oma diagram update` |
-| `archify` | да | `engine: archify`, `ok: true` | Mermaid block + связанный `.archify.html` |
-| `archify` | нет | `engine: mermaid`, `ok: false`, exit 1 | Workflow останавливается с подсказкой `oma diagram update` вместо тихого downgrade |
-| `mermaid` | не проверяется | `engine: mermaid`, `ok: true` | Только Mermaid; archify никогда не вызывается |
-
-`oma diagram resolve --engine <auto|archify|mermaid>` переопределяет config для одного вызова, а prompt может сделать то же для одного запуска (`/explain 640 with archify`).
+| Признак (побеждает первое совпадение) | Route |
+|---|---|
+| В prompt назван `archify` | структурный (`archify`) |
+| В prompt просят только Mermaid | структурный (только Mermaid) |
+| В prompt назван `stack-diagram` или просят логотипы вендоров | stack |
+| Большинство узлов — продукты или сервисы вендоров (AWS, Vercel, Postgres, Hono, …), и вам нужна топология стека, инфраструктуры или развёртывания | stack |
+| Границы, порядок вызовов, поток данных, жизненный цикл или любая структура ADR | структурный (`archify`, если его можно разрешить, иначе Mermaid) |
 
 ---
 
-## CLI {#cli}
+## Структурный route (`archify` ↔ Mermaid) {#structural-route-archify--mermaid}
+
+`/architecture` выполняет такую последовательность, когда решение меняет структуру:
+
+1. Сначала всегда напишите Mermaid block.
+2. Загрузите `archify`, как описано выше. Если он недоступен или нет Node.js ≥ 18, выдайте только Mermaid и назовите причину.
+3. Прочитайте `$SKILL_DIR/SKILL.md`, соответствующую schema и один example, затем напишите `<artifact-stem>.archify.json` по смыслу топологии Mermaid.
+4. Выполните `validate` → repair → `deliver` напрямую через `$SKILL_DIR/bin/archify.mjs` с `ARCHIFY_UPDATE_CHECK_DISABLED=1` (skill не ищет обновления в сети):
 
 ```bash
-oma diagram resolve [--engine auto|archify|mermaid] [--json]
-oma diagram update  [--json]
-oma diagram archify <archify args…>
+ARCHIFY_UPDATE_CHECK_DISABLED=1 node "$SKILL_DIR/bin/archify.mjs" validate architecture adr-auth.archify.json --quality showcase --json
+ARCHIFY_UPDATE_CHECK_DISABLED=1 node "$SKILL_DIR/bin/archify.mjs" deliver  architecture adr-auth.archify.json adr-auth.archify.html --quality showcase --json
+ARCHIFY_UPDATE_CHECK_DISABLED=1 node "$SKILL_DIR/bin/archify.mjs" visual-check adr-auth.archify.html --json   # optional; exit 2 = no Chrome
 ```
 
-`oma diagram update` принудительно обновляет копию и завершается с code 1, если не удаётся разрешить ни одну установку archify.
-
-`oma diagram archify` запускает разрешённый исполняемый файл archify с `ARCHIFY_UPDATE_CHECK_DISABLED=1` (без сети) и передаёт exit code, поэтому `validate` / `deliver` / `visual-check` ведут себя ровно так, как описывает archify:
-
-```bash
-oma diagram archify guide "show the auth request lifecycle" --json
-oma diagram archify validate architecture adr-auth.archify.json --quality showcase --json
-oma diagram archify deliver  architecture adr-auth.archify.json adr-auth.archify.html --quality showcase --json
-oma diagram archify visual-check adr-auth.archify.html --json   # exit 2 = no Chrome (skipped), or archify itself could not be resolved
-```
-
-`--json` у `resolve` возвращает `{ ok, requested, engine, quality, open, explainSidecar, archify?: { root, bin, version, source }, reason, probed, warnings }` — `source` равен `config:…`, `env:…` или label skill-dir, например `home:~/.agents/skills`; `warnings` перечисляет игнорируемые устаревшие keys. `--refresh` и `--offline` принимаются как устаревшие no-op.
-
----
-
-## Использование в workflow {#how-the-workflows-use-it}
-
-Общий protocol находится в `.agents/skills/_shared/conditional/diagram-engine.md`. `/architecture` выполняет такую последовательность:
-
-1. `oma diagram resolve --json`.
-2. Сначала всегда напишите Mermaid block.
-3. При `engine: archify`: переведите Mermaid topology в archify JSON IR (`architecture` / `sequence` / `dataflow` / `lifecycle` / `workflow`), читая из installation только соответствующую schema и один example.
-4. `validate` → repair → `deliver` с ограничениями: остановка, когда spec проходит проверку, когда срабатывает convergence rule archify, после 3 попыток repair, после 10 минут в сумме или когда повторяется тот же diagnostic. Semantic labels никогда не удаляются только ради прохождения.
-5. Свяжите HTML — никогда не встраивайте его.
+5. Ограниченный repair: остановитесь, когда spec проходит проверку, когда срабатывает convergence rule archify, после 3 попыток repair / 10 минут (`/architecture`) или 2 попыток / 5 минут (`/explain`) либо когда повторяется тот же diagnostic. Semantic labels никогда не удаляются только ради прохождения.
+6. Поставьте ссылку на HTML рядом с Markdown-артефактом — никогда не встраивайте его.
 
 ```mermaid
 flowchart TD
-  resolve["oma diagram resolve --json"] -->|"ok: false"| stop["Stop: run oma diagram update once online"]
-  resolve -->|"ok: true"| author["Author the Mermaid block"]
-  author --> engine{"engine?"}
-  engine -->|mermaid| mermaidOnly["Deliver the Mermaid block"]
-  engine -->|archify| spec["Translate the topology into .archify.json"]
+  pick["Pick route in diagram-engine.md"] --> author["Author the Mermaid block"]
+  author --> resolve{"archify skill resolves?"}
+  resolve -->|no| mermaidOnly["Deliver Mermaid and report skip reason"]
+  resolve -->|yes| spec["Author .archify.json from Mermaid using SKILL.md + schemas"]
   spec --> loop["validate and repair (bounded)"]
   loop -->|passes| deliver["deliver .archify.html"]
   loop -->|"bound or convergence reached"| keep["Keep Mermaid, leave .archify.json, report diagnostics"]
-  deliver --> link["Link the HTML from the Markdown"]
+  deliver --> link["Link .archify.html from Markdown"]
 ```
 
 ### `/architecture` {#architecture}
 
-Только для structural decisions (boundaries, dependencies, data flow). Output рядом с Markdown artifact в `.agents/results/architecture/`:
+Только для структурных решений (границы, зависимости, поток данных). Output рядом с Markdown-артефактом в `docs/decisions/` или `.agents/results/architecture/`:
 
 ```text
 adr-notification-service.md            # Mermaid block + "Interactive:" link
@@ -138,20 +82,19 @@ adr-notification-service.archify.html  # delivered viewer
 
 ### `/explain` {#explain}
 
-Opt-in, поскольку собственный contract explainer (один self-contained file, theming через CSS variables) не позволяет встроить второй полный HTML document. Включите через `diagram.explain_sidecar: true`, передайте `oma explain render --archify` или попросите в prompt («with archify»). Здесь нет ни Mermaid block, ни написанного вручную JSON: renderer выводит spec archify из блока `flow` или `sequence` черновика (панели с пометкой `{archify}`), выполняет `deliver` (один раз откатываясь с качества `showcase` на `standard`) и подключает `{date}-{slug}.archify.html` обычным `<a href>`. Команда сообщает `linked`, `skipped` (с причиной) или `failed` (первый diagnostic). Workflow не зацикливается на неудачном sidecar, и ошибка sidecar никогда не блокирует explainer.
+Необязательно: попросите об этом в prompt (`/explain 640 with archify`). Собственный contract explainer (один self-contained file, темы на CSS variables) не позволяет встроить второй полный HTML-документ. Поэтому агент разрешает upstream skill `archify` по `diagram-engine.md`, создаёт `{date}-{slug}.archify.html` (+ `.archify.json`) из главной диаграммы `flow` или `sequence` этого explainer (не более 2 попыток / 5 минут) и ставит на него обычную относительную ссылку. Отсутствующий skill или неудачный sidecar никогда не блокирует explainer.
 
 ---
 
-## Stack-постеры (stack-diagram) {#stack-posters-stack-diagram}
+## Stack-постеры (`stack-diagram`) {#stack-posters-stack-diagram}
 
-Когда диаграмма — это tech-stack или топология инфраструктуры, узлы которой являются продуктами вендоров (AWS, Vercel, Postgres, …), и вы просите логотипы, `/architecture` выбирает **stack route** вместо archify. Он запускает upstream agent skill [Caru-ini/stack-diagram](https://github.com/Caru-ini/stack-diagram) (MIT; Python 3.9+, доступ к сети для логотипов) так же, как `oma-slide` запускает ppt-master: нет ни команды oma, ни config key. Таблица route находится в `.agents/skills/_shared/conditional/diagram-engine.md`.
+Когда диаграмма — это tech-stack или топология инфраструктуры, узлы которой являются продуктами вендоров (AWS, Vercel, Postgres, …), и вы просите логотипы, `/architecture` выбирает **stack route**.
 
-- Разрешение: сначала runtime skill catalog, иначе `bunx skills use caru-ini/stack-diagram@stack-diagram`. Если разрешить не удаётся, workflow откатывается к описанному выше решению archify ↔ Mermaid и сообщает об этом.
+- Загрузка: как описано выше. Если загрузить skill не удаётся, workflow откатывается к структурному route и сообщает об этом.
 - Output: `<artifact-stem>.stack.html` рядом с Markdown-артефактом, связанный в разделе Diagram как `Stack: …`. Mermaid block остаётся SSOT.
-- Только HTML. PNG export и screenshot check из upstream требуют Playwright + Chromium; oma никогда их не устанавливает и не запускает.
+- Только HTML. Файлы PNG и draw.io из upstream и его screenshot check требуют Playwright + Chromium; oma никогда их не устанавливает и не запускает.
 - Загрузка в upstream gallery (`share.py`) пропускается, если вы явно не попросите опубликовать.
 - Ограничения: 2 попытки build, 5 минут в сумме; критерий приёмки — чистый запуск `build.py`.
-- `/explain` никогда не использует этот route; его sidecar выводится в коде из черновика.
 
 Напишите «archify» в prompt, чтобы принудительно выбрать структурный route, или «stack-diagram» / «with logos», чтобы принудительно выбрать stack route.
 
@@ -159,23 +102,18 @@ Opt-in, поскольку собственный contract explainer (один s
 
 ## Режимы ошибок {#failure-modes}
 
-Неразрешимый archify описан в [таблице выбора engine](#which-engine-runs). Остальные случаи:
-
 | Ситуация | Результат |
 |---|---|
-| `oma diagram update` завершается ошибкой (offline, нет `bunx`) | Показывается ошибка skills CLI; существующая установка продолжает работать |
-| `validate` никогда не достигает convergence | Mermaid остаётся доставленной diagram; последний `.archify.json` оставляется человеку, diagnostics сообщаются verbatim |
+| Upstream skill не удаётся разрешить (offline, нет `bunx`, нет Node/Python) | Выдаётся Mermaid (или основной HTML `/explain`), а причина пропуска или ошибки сообщается |
+| `validate` в `archify` никогда не достигает convergence | Mermaid остаётся выданной диаграммой; последний `.archify.json` оставляется человеку; diagnostics сообщаются дословно |
 | Нет Chrome для `visual-check` | Сообщается как `skipped`, никогда как pass |
-| `oma diagram archify …` завершается с exit 2 | Либо отсутствует Chrome (`visual-check`), либо archify не удалось разрешить; сначала проверьте `oma diagram resolve --json` |
+| `build.py` в `stack-diagram` завершается ошибкой после 2 попыток или 5 минут | Mermaid остаётся выданной диаграммой; исходный HTML остаётся рядом; сообщается последняя ошибка |
 
 ---
 
 ## Дальнейшие шаги {#next-steps}
 
-- [Объяснение кода](./code-explainer.md) — workflow `/explain` и его необязательный sidecar archify
+- [Объяснение кода](./code-explainer.md) — `/explain`, его необязательный sidecar archify и route `Understand-Anything`
 - [`/architecture` workflow](../core-concepts/workflows.md#architecture) — ADR и review, содержащие Mermaid block
-- [Семантика oma-config.yaml](./oma-config-semantics.md) — как объединяется раздел `diagram:`
-- [CLI-команды: diagram](../cli-interfaces/commands.md#diagram) — полный список опций
-- [Исследование рынка](./market-research.md) — тот же шаблон установки через skills CLI для engine last30days
 - archify upstream: [tt-a1i/archify](https://github.com/tt-a1i/archify)
 - stack-diagram upstream: [Caru-ini/stack-diagram](https://github.com/Caru-ini/stack-diagram)

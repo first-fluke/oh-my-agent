@@ -55,7 +55,7 @@ oma market resolve
 ```
 
 - `resolve` 只读取已安装的技能目录，不会访问网络。未安装时返回不正常结果并给出 `oma market update`。
-- 引擎是其他作者的程序，因此 `oma market update` 会在安装前询问。由代理运行或带有 `--json` 时没有人能回答：命令不会安装任何内容，并会说明这一点。这时代理会询问你，再运行 `oma market update --yes`。
+- 引擎是其他作者的程序，因此 `oma market update` 会在安装前询问。由智能体运行或带有 `--json` 时没有人能回答：命令不会安装任何内容，并会说明这一点。这时智能体会询问你，再运行 `oma market update --yes`。
 - `oma update` 不会改动该引擎。请在它之后运行 `oma market update`：新的 OMA 版本可能带来[更新的审阅版本](../core-concepts/skills.md#skills-from-other-repositories)。
 - Python：`LAST30DAYS_PYTHON` → `market.python` → PATH 中的 `python3.14`、`python3.13`、`python3.12`、`python3`、`python`（必须 ≥ 3.12）→ `uv python find '>=3.12'`。找不到时，`resolve` 返回不正常并打印安装提示；技能停止，不会退回到仅 Web 搜索的研究。
 - 引擎配置和 API key 位于 `~/.config/last30days/`（由上游设置向导在征得你同意后写入），因此引擎更新后仍会保留。
@@ -118,7 +118,7 @@ flowchart TD
 | 情况 | 结果 |
 |---|---|
 | 主题被 detect-trap 拒绝 | 显示重新表述建议，不运行引擎。只有明确重新确认后才能使用 `--force` |
-| 引擎未安装 | `ok: false`；代理会先询问你，再运行 `oma market update --yes`（通过 skills CLI 安装） |
+| 引擎未安装 | `ok: false`；智能体会先询问你，再运行 `oma market update --yes`（通过 skills CLI 安装） |
 | 没有 Python 3.12+ | `ok: false` 并显示安装提示（brew / apt / `uv python install 3.12`），或设置 `LAST30DAYS_PYTHON` / `market.python`；不提供仅 Web 搜索的替代方案 |
 | `oma market update` 失败 | 显示 skills CLI 错误；现有安装仍可继续使用 |
 | 来源没有 key | 引擎内部跳过这些来源，并在页脚列出；通过上游设置向导启用 |

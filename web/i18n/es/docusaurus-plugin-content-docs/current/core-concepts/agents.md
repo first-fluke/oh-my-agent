@@ -709,11 +709,11 @@ Las guías cubren cuatro capas (L3, L4, mesh, L7), cuatro fronteras (multi-tenan
 
 ### oma-explanation
 
-**Dominio:** Explicaciones HTML offline y autocontenidas en dos modos: modo cambio (un diff, PR, branch o rango de commits, con contexto, intuición, un recorrido por el código y un cuestionario de cinco preguntas) y modo tema (un concepto, sistema o pregunta como hoja visual de una sola página).
+**Dominio:** Explicaciones HTML offline y autocontenidas en dos modos: modo cambio (un diff, PR, branch o rango de commits, con contexto, intuición, un recorrido por el código y un cuestionario de cinco preguntas) y modo tema (un concepto, sistema o pregunta como hoja visual de una sola página), además de una ruta condicional `understand-anything` al proyecto upstream [KnowifyLab/Understand-Anything](https://github.com/KnowifyLab/Understand-Anything) para grafos de conocimiento de bases de código completas, paneles interactivos, guías de onboarding, flujos de dominio y grafos de wikis para LLM.
 
-**Cuándo usar:** Explicar un diff, pull request, branch o rango de commits, o un tema, sistema o pregunta, como una única página HTML utilizable offline.
+**Cuándo usar:** Explicar un diff, pull request, branch o rango de commits, o un tema, sistema o pregunta, como una única página HTML utilizable offline; o explorar una base de código, un dominio de negocio o una wiki para LLM como grafo de conocimiento interactivo con panel.
 
-**Flujo:** El modelo escribe un borrador en Markdown; `oma explain render` lo convierte en un único archivo HTML en `.agents/results/explain/{YYYY-MM-DD}-{slug}.html`, y `oma explain validate` lo comprueba (corregir y volver a validar como máximo 3 veces). La página se abre con `oma explain render --open`; que la apertura falle no es un fallo. La activación solo ocurre mediante `/explain`, nombrando la habilidad o por delegación; la habilidad queda excluida de las sugerencias por palabras clave.
+**Flujo:** Elegir entre la ruta HTML predeterminada y la ruta condicional `understand-anything` (se registra como `explain.route-selection`). En la ruta HTML, el modelo escribe un borrador en Markdown, `oma explain render` escribe `.agents/results/explain/{YYYY-MM-DD}-{slug}.html`, `oma explain validate` lo comprueba (como máximo 3 bucles de corrección) y `oma explain render --open` lo abre. En la ruta `understand-anything`, `resources/understand-anything.md` toma un servidor MCP ya conectado, un plugin instalado o un checkout de la versión revisada, pide consentimiento antes de clonar, compilar o descargar el visor, y ejecuta la habilidad upstream `understand*` correspondiente. La activación ocurre mediante `/explain`, nombrando la habilidad o por delegación; las sugerencias orientativas de habilidades solo responden a expresiones propias de un explicador.
 
 **Cuándo NO usar:** Una página documental normal, la implementación de una funcionalidad en vivo o una presentación (usar `oma-slide` para presentaciones).
 

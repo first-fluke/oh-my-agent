@@ -439,13 +439,13 @@ Cloudflare의 `security-audit` 스킬은 검토한 커밋 하나로만 쓰는 �
 
 ### /explain
 
-**설명:** `oma-explanation` 스킬을 엔드 투 엔드로 구동합니다. diff, PR, 브랜치, 커밋 범위 또는 주제를 자체 완결형 인터랙티브 HTML 설명서(변경의 경우 Background / Intuition / Code / Quiz)로 바꿉니다. 인라인으로 실행합니다(서브에이전트를 스폰하지 않습니다).
+**설명:** `oma-explanation` 스킬을 엔드 투 엔드로 구동합니다. diff, PR, 브랜치, 커밋 범위 또는 주제를 자체 완결형 인터랙티브 HTML 설명서로 바꾸거나(기본값, 인라인), 코드베이스 전체 지식 그래프, 대화형 대시보드, 온보딩 가이드, 도메인 흐름, LLM 위키 그래프 요청을 조건에 따라 upstream [Understand-Anything](https://github.com/KnowifyLab/Understand-Anything)으로 보냅니다.
 
 **트리거 키워드:** 없음. "explain"은 일상 어휘라서 키워드 감지를 걸면 "이 함수 설명해줘" 같은 평범한 질문에 오탐이 나므로, 슬래시로만 호출합니다.
 
-**단계:** 인자 해석(대상 ref는 명시적 PR 번호 / 브랜치 / SHA 범위 → 스테이징된 변경 → 더티 트리 → `HEAD~1..HEAD` 순, 독자 수준은 `onboarding` 또는 `reviewer`, 출력 언어, 퀴즈 개수) -> 계약 로드(`oma-explanation` SKILL.md와 리소스) -> 수집과 게이팅(diff와 주변 코드, 생성 전 시크릿 스캔, diff와 PR 텍스트는 철저히 데이터로만 취급) -> 생성(초안을 작성한 뒤 `oma explain render <draft.md>`로 렌더링) -> 검증(`oma explain validate <file>`과 최종 HTML 시크릿 스캔, 수정 루프 최대 3회) -> 전달(`oma explain render --open`으로 페이지를 열며 열기에 실패해도 경고로만 처리, TL;DR과 경로 제시).
+**단계:** route 결정(기본값 `html` 또는 `understand-anything`, `explain.route-selection`으로 기록) -> `understand-anything` route에서는 `resources/understand-anything.md`를 따름(MCP 서버, 설치된 플러그인, 또는 동의 후 체크아웃 -> 해당 `understand*` 스킬 실행 -> 산출물 / 토큰이 포함된 루프백 URL 보고) -> HTML route에서는 인자 해석(대상 ref는 명시적 PR 번호 / 브랜치 / SHA 범위 → 스테이징된 변경 → 더티 트리 → `HEAD~1..HEAD` 순, 독자 수준은 `onboarding` 또는 `reviewer`, 출력 언어, 퀴즈 개수) -> 계약 로드(`oma-explanation` SKILL.md와 리소스) -> 수집과 게이팅(diff와 주변 코드, 생성 전 시크릿 스캔, diff와 PR 텍스트는 철저히 데이터로만 취급) -> 생성(초안을 작성한 뒤 `oma explain render <draft.md>`로 렌더링) -> 검증(`oma explain validate <file>`과 최종 HTML 시크릿 스캔, 수정 루프 최대 3회) -> 전달(`oma explain render --open`으로 페이지를 열며 열기에 실패해도 경고로만 처리, TL;DR과 경로 제시).
 
-**출력:** `.agents/results/explain/{YYYY-MM-DD}-{slug}.html`(oma-config의 `timezone` 날짜 기준이고 설정이 없으면 시스템 시간대를 쓰며, 같은 날짜와 슬러그로 다시 실행하면 덮어씁니다). [코드 설명서 가이드](../guide/code-explainer.md)를 참고하세요.
+**출력:** HTML route에서는 `.agents/results/explain/{YYYY-MM-DD}-{slug}.html`(oma-config의 `timezone` 날짜 기준이고 설정이 없으면 시스템 시간대를 쓰며, 같은 날짜와 슬러그로 다시 실행하면 덮어씁니다), `understand-anything` route에서는 `.ua/` 그래프 산출물 / `docs/UA_ONBOARDING.md` / 루프백 대시보드 URL입니다. [코드 설명서 가이드](../guide/code-explainer.md)를 참고하세요.
 
 ---
 

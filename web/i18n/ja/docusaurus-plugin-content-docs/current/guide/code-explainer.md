@@ -1,23 +1,24 @@
 ---
 title: "ガイド：コード解説"
 sidebar_label: コード解説
-description: oh-my-agent の /explain ワークフローと oma-explanation スキルの完全ガイドです。diff、PR、ブランチ、コミット範囲、またはトピックを自己完結型のインタラクティブ HTML 文書に変換します。2 つのモード、参照解決、読者レベル、ドラフトからレンダリングまでのパイプライン、秘密情報ゲート、検証チェックリスト、エッジケースを扱います。
+description: "oh-my-agent の /explain ワークフローと oma-explanation スキルの完全ガイドです。diff、PR、ブランチ、コミット範囲、またはトピックを自己完結型のインタラクティブ HTML 文書に変換します。コードベースのナレッジグラフ、ダッシュボード、オンボーディング、ドメインフロー、Wiki グラフの依頼は、上流の Understand-Anything に振り分けます。"
 ---
 
 # コード解説
 
-`/explain` はコード変更を自己完結型の HTML 文書にまとめ、変更内容と理由を説明します。文書には、初めての読者向けの読み飛ばせる背景、おもちゃのデータを使った核心の直感セクション、理解しやすい順序のコードウォークスルー、デフォルトで5問のアクセシブルなクイズが含まれます。オフラインで開ける1つの `.html` ファイルに図とコールアウトを含め、`.agents/results/explain/` に保存します。配布前に決定的なチェックリストで検証します。
+`/explain` はコード変更を自己完結型の HTML 文書にまとめ、変更内容と理由を説明します。文書には、初めての読者向けの読み飛ばせる背景、おもちゃのデータを使った核心の直感セクション、理解しやすい順序のコードウォークスルー、デフォルトで5問のアクセシブルなクイズが含まれます。オフラインで開ける1つの `.html` ファイルに図とコールアウトを含め、`.agents/results/explain/` に保存します。配布前に決定的なチェックリストで検証します。コードベース全体の探索、インタラクティブなナレッジグラフのダッシュボード、ガイド付きのオンボーディングツアー、業務ドメインのフロー、Karpathy 方式の LLM Wiki が必要な場合、`/explain` は条件に応じて上流の [Understand-Anything](https://github.com/KnowifyLab/Understand-Anything) に振り分けます。
 
-`/explain` ワークフローは自然言語から自動起動しません。「explain」は日常語なので、`/convert` と同様にキーワード検出の対象外です。`/explain` を明示するか、別のスキルに「解説文書」を委任成果物として作らせます。
+`/explain` ワークフローは自然言語から自動起動しません。「explain」は日常語だからです。キーワード検出は `/convert` と同様にこの語を対象外にしています。`/explain` を明示するか、別のスキルに「解説文書」を委任成果物として作らせます。解説文書を名指しするプロンプト（「html explainer」「walkthrough document」「understand-anything」「codebase knowledge graph」）には、参考として `oma-explanation` スキルのヒントが出ますが、ワークフローは開始されません。
 
-## 2 つのモード
+## 2 つの経路（と HTML のモード） {#two-routes-and-html-modes}
 
-| モード | 入力 | git の要否 | ページが説明する内容 |
+| 経路／モード | 入力 | git の要否 | 作成されるもの |
 |---|---|---|---|
-| Change | `/explain`、`/explain #640`、`/explain a..b`、`/explain <branch>` | 必要（PR 参照には `gh`） | コード変更：Background、Intuition、Code、Quiz |
-| Topic | `/explain how does session windowing work`（PR、ブランチ、SHA 範囲のいずれにも解決されないテキスト） | 不要 | 概念、システム、または質問への答えを 1 ページのビジュアルシートにまとめます。最初に答えを示し、続いて図、表、短い文章のパネルを並べます |
+| HTML：変更（デフォルト） | `/explain`、`/explain #640`、`/explain a..b`、`/explain <branch>` | 必要（PR 参照には `gh`） | コード変更を説明するオフライン HTML ページ 1 つ：Background、Intuition、Code、Quiz |
+| HTML：トピック | `/explain how does session windowing work`（PR、ブランチ、SHA 範囲のいずれにも解決されないテキスト） | 不要 | 概念、システム、質問を説明するオフラインのビジュアル HTML シート 1 枚 |
+| ナレッジグラフ（`understand-anything`） | `/explain codebase knowledge graph`、`/explain dashboard`、`/explain onboard`、`/explain domain flows`、`/explain wiki ~/notes` | 任意（鮮度の確認と diff オーバーレイ用） | 上流の `Understand-Anything` による `.ua/` 配下のナレッジグラフ、オンボーディングガイド（`docs/UA_ONBOARDING.md`）、diff オーバーレイ、またはループバックのダッシュボード（`127.0.0.1`） |
 
-テキストがブランチ名とも主題とも取れる場合、ワークフローはまず git の参照として確認します。参照が優先されます。
+HTML 経路で、テキストがブランチ名とも主題とも取れる場合、ワークフローはまず git の参照として確認します。参照が優先されます。
 
 ---
 
@@ -114,7 +115,7 @@ Change モードの解説は、タブや複数ページのナビゲーション�
 
 | コマンド | 用途 |
 |---|---|
-| `oma explain render draft.md` | ドラフト（ファイルまたは stdin）を `.agents/results/explain/{YYYY-MM-DD}-{slug}.html` にレンダリングします。オプションには `--template sheet\|doc`、`--theme`、`--mode`、`--archify`、`--open` があります。 |
+| `oma explain render draft.md` | ドラフト（ファイルまたは stdin）を `.agents/results/explain/{YYYY-MM-DD}-{slug}.html` にレンダリングします。オプションには `--template sheet\|doc`、`--theme`、`--mode`、`--open` があります。 |
 | `oma explain lint draft.md` | レンダリングせずに文章を確認します（`--style strict` では警告があると 1 で終了します）。 |
 | `oma explain components [name]` | ドラフトで使えるコンポーネント（`flow`、`sequence`、`tree`、`timeline`、`limits`、`annot`、`kv`、`callout`、`quiz`）を一覧表示するか、1 つのコンポーネントの構文を表示します。 |
 | `oma explain patch <page.html> --panel <id>` | レンダリング済みページのパネルを 1 つ（文字またはタイトルで指定）置き換え、残りはそのまま保ちます。 |
@@ -191,7 +192,21 @@ File: .agents/results/explain/payment refactor.html
 
 ## 任意の archify サイドカー
 
-`oma-config.yaml` で `diagram.explain_sidecar: true` を設定するか、`/explain 640 with archify` のように依頼すると、`/explain` は `--archify` 付きでレンダリングします。ドラフトの `flow` または `sequence` ブロックからインタラクティブな `{date}-{slug}.archify.html` を派生させ、通常のアンカーでリンクします。埋め込むことはありません。解説ページは単一の自己完結ファイルのままで、サイドカーの失敗が配布を止めることもありません。[ダイアグラムエンジン](./diagram-engine.md#explain)を参照してください。
+プロンプトで依頼すると（`/explain 640 with archify`）、`/explain` は[ダイアグラムエンジン](./diagram-engine.md)の説明どおりに上流の [archify](https://github.com/tt-a1i/archify) スキルを読み込み、`{date}-{slug}.archify.html`（と `.archify.json`）を解説ページの隣に書き出して、通常の相対アンカーでリンクします。埋め込むことはありません。解説ページは単一の自己完結ファイルのままで、サイドカーの失敗が配布を止めることもありません。[ダイアグラムエンジン](./diagram-engine.md#explain)を参照してください。
+
+---
+
+## インタラクティブなナレッジグラフ（Understand-Anything 経路） {#interactive-knowledge-graphs-understand-anything-route}
+
+コードベース全体のインタラクティブなナレッジグラフ、グラフを可視化するダッシュボード、コードベースのオンボーディングガイドやツアー、業務ドメインフローの抽出、Karpathy 方式の LLM Wiki グラフ、グラフに基づく Q&A、ファイルの詳しい分析、影響範囲を示す diff オーバーレイを依頼すると（`.ua/knowledge-graph.json` または旧形式の `.understand-anything/knowledge-graph.json` がすでにある場合も含みます）、`oma-explanation` は上流の [KnowifyLab/Understand-Anything](https://github.com/KnowifyLab/Understand-Anything)（MIT）に振り分けます。1 ファイルのオフライン HTML ウォークスルーとクイズは、上記のデフォルトの HTML 経路のままです。`oma explain` に追加のサブコマンドはなく、設定キーもありません。
+
+- **操作の対応付け：** 対応する上流スキル（`understand`、`understand-dashboard`、`understand-chat`、`understand-explain`、`understand-diff`、`understand-onboard`、`understand-domain`、`understand-knowledge`、明示的な依頼時だけの `understand-figma`）に振り分け、`explain.route-selection` を記録します。
+- **解決：** まず接続済みの `@understand-anything/mcp` サーバー（既存のグラフに対する読み取り専用）を、次にインストール済みのプラグインを確認します。どちらもない場合、エージェントは [OMA が確認したバージョン](../core-concepts/skills.md#skills-from-other-repositories)をチェックアウトしてビルドしてよいかを尋ねます。
+- **同意と実行時の制限：** MCP サーバーを使う場合を除き、どの操作にもプラグイン一式が必要です。`chat`、`explain`、`diff`、`onboard` には、既存の `$UA_DIR/knowledge-graph.json` も必要です。OMA は `pnpm` / `npx` の代わりに `bun` / `bunx` を使います。上流の補助スクリプトには Node.js ≥ 22 が必要です。OMA が同意なしにリポジトリをクローンしたり、ビルドしたり、リリースのビューアー用 tarball をダウンロードしたりすることはありません。トークンを大量に使うリポジトリ全体のスキャンの前には警告します。
+- **ダッシュボードの安全性：** ダッシュボードは `127.0.0.1` だけにバインドし、1 回限りの `?token=` クエリパラメーター（配布レポートに必ず含まれます）を要求し、不要になれば正常に停止します。
+- **フォールバック：** プラグインや前提条件が利用できない場合、またはインストールを断った場合、`/explain` は範囲を絞った diff やトピック向けに、組み込みのオフライン HTML 経路（`oma explain render`）を提案します。
+
+ルーティングと同意に関するコントラクトの全文：`.agents/skills/oma-explanation/resources/understand-anything.md`。
 
 ## エッジケース
 

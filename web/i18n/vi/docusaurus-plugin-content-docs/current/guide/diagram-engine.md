@@ -1,134 +1,78 @@
 ---
-title: "Hướng dẫn: Diagram Engine (archify)"
+title: "Hướng dẫn: Diagram Engine (archify và stack-diagram)"
 sidebar_label: Diagrams
-description: Cách oh-my-agent chọn giữa Mermaid và agent skill tt-a1i/archify tùy chọn cho diagram architecture, sequence và data-flow — phần diagram config, oma diagram resolve / oma diagram archify, cách /architecture và /explain dùng nó, loop validate-repair-deliver có giới hạn, và stack route qua upstream skill Caru-ini/stack-diagram cho poster tech-stack kèm logo vendor.
+description: "Cách oh-my-agent chuyển diagram cấu trúc sang upstream skill tt-a1i/archify (với Mermaid là SSOT dạng văn bản và phương án dự phòng) và poster tech-stack sang Caru-ini/stack-diagram — cả hai chỉ qua skill routing, không có command oma riêng và không có config key."
 ---
 
 # Diagram Engine {#diagram-engine}
 
-`/architecture` (ADR, recommendation, review) và `/explain` (code-change explainer) đều tạo diagram cấu trúc. Output của `/architecture` luôn có block **Mermaid** trong Markdown artifact. `/explain` tự vẽ diagram inline SVG. Khi [archify](https://github.com/tt-a1i/archify) resolve được, OMA cũng tạo **interactive, validated HTML diagram** cạnh artifact. Diagram này hỗ trợ theme sáng/tối, pan-zoom, search, relationship tracing và export PNG/SVG/WebM từ typed JSON spec.
+`/architecture` (ADR, recommendation, review) và `/explain` (archify sidecar tùy chọn) có thể tạo diagram tương tác. Artifact của `/architecture` luôn có block **Mermaid** trong Markdown: đó là SSOT dạng văn bản, bền lâu và so sánh được trong Git. Theo mặc định, `/explain` vẽ diagram inline SVG.
 
-Mermaid là SSOT dạng văn bản trong Markdown và git diff. archify tạo artifact dẫn xuất.
+Khi cần một diagram HTML tương tác, oh-my-agent dùng hai upstream agent skill theo cùng pattern với `oma-slide` (`ppt-master`) và `oma-explanation` (`Understand-Anything`) — **không có CLI `oma diagram` và không có config key `diagram:`**:
+
+- **Route cấu trúc — [archify](https://github.com/tt-a1i/archify)** (Apache-2.0, Node ≥ 18, không có runtime dependency): biến typed JSON IR thành diagram HTML tương tác đã được validate (theme sáng/tối, pan-zoom, search, relationship tracing, export PNG/SVG/WebM).
+- **Stack route — [stack-diagram](https://github.com/Caru-ini/stack-diagram)** (MIT, Python 3.9+, cần network để lấy logo): biến stack sản phẩm của vendor hoặc topology hạ tầng thành poster HTML với logo chính thức của vendor.
+
+Mermaid không bao giờ bị bỏ: nó vẫn là SSOT dạng văn bản trong các Markdown artifact. File HTML từ cả hai upstream skill là file dẫn xuất nằm cạnh artifact — được link, không bao giờ embed.
 
 ---
 
 <a id="always-the-latest-archify--nothing-to-install"></a>
-## Cài đặt archify {#install-archify}
+## Tải upstream skill {#load-the-upstream-skills}
 
-archify là agent skill MIT-licensed (Node ≥ 18, không có runtime dependency). oh-my-agent dùng bản được cài qua [skills CLI](https://github.com/vercel-labs/skills) và không giữ bản riêng nào:
+Bạn không phải cài gì. Agent dùng bản đã cài cho runtime của bạn và, với `archify`, cả thư mục mà `ARCHIFY_HOME` trỏ tới. Nếu không có, agent tải cho tác vụ đó [phiên bản mà OMA đã xem xét](../core-concepts/skills.md#skills-from-other-repositories). Agent đọc `SKILL.md` trong thư mục đó (`$SKILL_DIR`) và chạy các script upstream từ đó.
 
-- `oma diagram update` cài archify khi chưa có (`bunx skills add tt-a1i/archify --skill archify -g -y`), còn nếu đã có thì cập nhật nó (`bunx skills update archify -g -y`).
-- `oma diagram resolve` chỉ đọc các skill directory đã cài và không bao giờ chạm vào network. Khi chưa cài, `auto` fallback sang Mermaid và nêu tên lệnh cài.
-- `oma update` không cài archify.
-
-```bash
-# Illustrative output; the version, install path, and quality can vary.
-oma diagram update
-oma diagram resolve
-# engine:   archify  (requested: auto)
-# reason:   archify 2.15.0 via home:~/.agents/skills
-# root:     /Users/you/.agents/skills/archify
-# bin:      /Users/you/.agents/skills/archify/bin/archify.mjs
-# version:  2.15.0
-# quality:  showcase
-# sidecar:  off (explain)
-```
-
-Thứ tự resolve (hit đầu tiên thắng, giống nhau ở mọi vendor runtime):
-
-1. `diagram.archify.path` trong `oma-config.yaml` — pin rõ ràng
-2. Biến môi trường `ARCHIFY_HOME` — pin rõ ràng
-3. Skill dir đã cài: project `.agents` / `.claude` / `.codex` / `.cursor` / `.qwen` / `.kiro` / `.gemini` / `.copilot` `/skills/archify`, sau đó cùng vị trí dưới `~`, rồi `~/.config/agents/skills/archify` và `~/.raven/workspace/skills/archify`
-
-<!-- oma-docs:ignore-start -->
-Một hit yêu cầu archify directory đã cài hoặc được pin chứa `bin/archify.mjs`.
-<!-- oma-docs:ignore-end -->
-
-Các release trước giữ bản riêng dưới `~/.cache/oma-diagram/`. Bản này không còn được đọc nữa; bạn có thể xóa nó.
+Khi skills CLI từ chối `archify` vì security audit của nó, agent chỉ hỏi bạn nếu chính bạn đã nêu tên `archify`. Trong các trường hợp khác, bạn nhận được diagram Mermaid.
 
 ---
 
-## Cấu hình {#configuration}
+## Chọn route {#route-selection}
 
-Sparse section trong `.agents/oma-config.yaml` (key bị bỏ qua dùng default bên dưới):
+Protocol dùng chung nằm trong `.agents/skills/_shared/conditional/diagram-engine.md`:
 
-```yaml
-diagram:
-  engine: auto                # auto | archify | mermaid
-  explain_sidecar: false      # /explain also writes an archify sidecar
-  archify:
-    path: null                # explicit install dir (pin)
-    quality: showcase         # showcase | standard  → --quality
-    open: false               # pass --open to deliver
-```
-
-`archify.managed`, `archify.channel` và `archify.check_interval_min` đã deprecated: chúng vẫn qua validate nhưng bị bỏ qua, và `resolve` in cảnh báo chừng nào chúng còn được đặt.
-
-### Engine nào chạy {#which-engine-runs}
-
-Một quyết định duy nhất bao quát giá trị config, việc archify có resolve được hay không, và workflow giao ra gì. "Resolve được" nghĩa là một bước bất kỳ trong [thứ tự resolve](#always-the-latest-archify--nothing-to-install) tìm thấy installation: một pin hoặc một skill dir đã cài.
-
-| `diagram.engine` | archify resolve được? | `oma diagram resolve --json` | Kết quả `/architecture` |
-|---|---|---|---|
-| `auto` (mặc định) | có | `engine: archify`, `ok: true` | Mermaid block + `.archify.html` được link |
-| `auto` | không (archify chưa được cài) | `engine: mermaid`, `ok: true` | Chỉ Mermaid; report nêu tên `oma diagram update` |
-| `archify` | có | `engine: archify`, `ok: true` | Mermaid block + `.archify.html` được link |
-| `archify` | không | `engine: mermaid`, `ok: false`, exit 1 | Workflow dừng với hint `oma diagram update` thay vì âm thầm downgrade |
-| `mermaid` | không kiểm tra | `engine: mermaid`, `ok: true` | Chỉ Mermaid; archify không bao giờ được gọi |
-
-`oma diagram resolve --engine <auto|archify|mermaid>` ghi đè config cho một lần gọi, và prompt có thể làm điều tương tự cho một run (`/explain 640 with archify`).
+| Tín hiệu (khớp đầu tiên được chọn) | Route |
+|---|---|
+| Prompt nêu tên `archify` | cấu trúc (`archify`) |
+| Prompt chỉ yêu cầu Mermaid | cấu trúc (chỉ Mermaid) |
+| Prompt nêu tên `stack-diagram` hoặc yêu cầu logo vendor | stack |
+| Phần lớn node là sản phẩm hoặc dịch vụ của vendor (AWS, Vercel, Postgres, Hono, …) và bạn muốn topology stack, hạ tầng hoặc triển khai | stack |
+| Boundary, thứ tự gọi, data flow, vòng đời hoặc bất kỳ cấu trúc ADR nào | cấu trúc (`archify` khi resolve được, nếu không thì Mermaid) |
 
 ---
 
-## CLI {#cli}
+## Route cấu trúc (`archify` ↔ Mermaid) {#structural-route-archify--mermaid}
+
+`/architecture` theo sequence sau khi một quyết định làm thay đổi cấu trúc:
+
+1. Luôn viết block Mermaid trước.
+2. Tải `archify` như mô tả ở trên. Nếu không có `archify` hoặc thiếu Node.js ≥ 18, chỉ giao Mermaid và nêu lý do.
+3. Đọc `$SKILL_DIR/SKILL.md`, schema tương ứng và một example, rồi viết `<artifact-stem>.archify.json` theo ý nghĩa của topology Mermaid.
+4. Chạy `validate` → repair → `deliver` trực tiếp qua `$SKILL_DIR/bin/archify.mjs` với `ARCHIFY_UPDATE_CHECK_DISABLED=1` (skill không tìm bản cập nhật trên mạng):
 
 ```bash
-oma diagram resolve [--engine auto|archify|mermaid] [--json]
-oma diagram update  [--json]
-oma diagram archify <archify args…>
+ARCHIFY_UPDATE_CHECK_DISABLED=1 node "$SKILL_DIR/bin/archify.mjs" validate architecture adr-auth.archify.json --quality showcase --json
+ARCHIFY_UPDATE_CHECK_DISABLED=1 node "$SKILL_DIR/bin/archify.mjs" deliver  architecture adr-auth.archify.json adr-auth.archify.html --quality showcase --json
+ARCHIFY_UPDATE_CHECK_DISABLED=1 node "$SKILL_DIR/bin/archify.mjs" visual-check adr-auth.archify.html --json   # optional; exit 2 = no Chrome
 ```
 
-`oma diagram update` buộc refresh và thoát với mã 1 khi không resolve được archify installation nào.
-
-`oma diagram archify` chạy resolved archify executable với `ARCHIFY_UPDATE_CHECK_DISABLED=1` (không network) và truyền exit code, nên `validate` / `deliver` / `visual-check` hoạt động đúng như archify documentation:
-
-```bash
-oma diagram archify guide "show the auth request lifecycle" --json
-oma diagram archify validate architecture adr-auth.archify.json --quality showcase --json
-oma diagram archify deliver  architecture adr-auth.archify.json adr-auth.archify.html --quality showcase --json
-oma diagram archify visual-check adr-auth.archify.html --json   # exit 2 = no Chrome (skipped), or archify itself could not be resolved
-```
-
-`--json` trên `resolve` trả `{ ok, requested, engine, quality, open, explainSidecar, archify?: { root, bin, version, source }, reason, probed, warnings }` — `source` là `config:…`, `env:…` hoặc skill-dir label như `home:~/.agents/skills`; `warnings` liệt kê các key deprecated bị bỏ qua. `--refresh` và `--offline` được chấp nhận như no-op deprecated.
-
----
-
-## Workflow dùng nó thế nào {#how-the-workflows-use-it}
-
-Protocol dùng chung nằm trong `.agents/skills/_shared/conditional/diagram-engine.md`. `/architecture` theo sequence sau:
-
-1. `oma diagram resolve --json`
-2. Author Mermaid block trước (luôn luôn).
-3. Nếu `engine: archify`: dịch topology Mermaid sang archify JSON IR (`architecture` / `sequence` / `dataflow` / `lifecycle` / `workflow`), chỉ đọc schema tương ứng và một example từ installation.
-4. `validate` → repair → `deliver`, có giới hạn: dừng khi spec pass, khi convergence rule của archify kích hoạt, sau 3 lần repair, sau tổng cộng 10 phút, hoặc khi cùng một diagnostic lặp lại. Không xóa semantic label chỉ để pass.
-5. Link HTML — không embed.
+5. Repair có giới hạn: dừng khi spec pass, khi convergence rule của archify kích hoạt, sau 3 lần repair / 10 phút (`/architecture`) hoặc 2 lần / 5 phút (`/explain`), hoặc khi cùng một diagnostic lặp lại. Không bao giờ xóa semantic label chỉ để pass.
+6. Link HTML cạnh Markdown artifact — không bao giờ embed.
 
 ```mermaid
 flowchart TD
-  resolve["oma diagram resolve --json"] -->|"ok: false"| stop["Stop: run oma diagram update once online"]
-  resolve -->|"ok: true"| author["Author the Mermaid block"]
-  author --> engine{"engine?"}
-  engine -->|mermaid| mermaidOnly["Deliver the Mermaid block"]
-  engine -->|archify| spec["Translate the topology into .archify.json"]
+  pick["Pick route in diagram-engine.md"] --> author["Author the Mermaid block"]
+  author --> resolve{"archify skill resolves?"}
+  resolve -->|no| mermaidOnly["Deliver Mermaid and report skip reason"]
+  resolve -->|yes| spec["Author .archify.json from Mermaid using SKILL.md + schemas"]
   spec --> loop["validate and repair (bounded)"]
   loop -->|passes| deliver["deliver .archify.html"]
   loop -->|"bound or convergence reached"| keep["Keep Mermaid, leave .archify.json, report diagnostics"]
-  deliver --> link["Link the HTML from the Markdown"]
+  deliver --> link["Link .archify.html from Markdown"]
 ```
 
 ### `/architecture` {#architecture}
 
-Chỉ dùng cho structural decision (boundary, dependency, data flow). Output cạnh Markdown artifact dưới `.agents/results/architecture/`:
+Chỉ dùng cho quyết định về cấu trúc (boundary, dependency, data flow). Output cạnh Markdown artifact dưới `docs/decisions/` hoặc `.agents/results/architecture/`:
 
 ```text
 adr-notification-service.md            # Mermaid block + "Interactive:" link
@@ -138,44 +82,38 @@ adr-notification-service.archify.html  # delivered viewer
 
 ### `/explain` {#explain}
 
-Opt-in vì contract riêng của explainer (single self-contained file, CSS-variable theming) không cho embed HTML document đầy đủ thứ hai. Bật bằng `diagram.explain_sidecar: true`, truyền `oma explain render --archify`, hoặc hỏi trong prompt ("with archify"). Không có Mermaid block và không có JSON viết tay: renderer derive archify spec từ một block `flow` hoặc `sequence` của draft (panel được đánh dấu `{archify}`), chạy `deliver` (fallback một lần từ quality `showcase` sang `standard`), và link `{date}-{slug}.archify.html` bằng plain `<a href>`. Lệnh báo `linked`, `skipped` (kèm lý do), hoặc `failed` (diagnostic đầu tiên). Workflow không lặp lại với sidecar thất bại, và sidecar failure không bao giờ chặn explainer.
+Tùy chọn: hãy yêu cầu trong prompt (`/explain 640 with archify`). Contract riêng của explainer (single self-contained file, CSS-variable theming) không cho embed một HTML document đầy đủ thứ hai. Vì vậy agent resolve upstream skill `archify` theo `diagram-engine.md`, tạo `{date}-{slug}.archify.html` (+ `.archify.json`) từ diagram `flow` hoặc `sequence` chính của explainer (tối đa 2 lần / 5 phút) và link nó bằng một relative anchor thường. Thiếu skill hoặc sidecar thất bại không bao giờ chặn explainer.
 
 ---
 
-## Stack poster (stack-diagram) {#stack-posters-stack-diagram}
+## Stack poster (`stack-diagram`) {#stack-posters-stack-diagram}
 
-Khi diagram là tech-stack hoặc topology hạ tầng mà các node là sản phẩm của vendor (AWS, Vercel, Postgres, …) và bạn yêu cầu logo, `/architecture` đi theo **stack route** thay vì archify. Nó chạy upstream agent skill [Caru-ini/stack-diagram](https://github.com/Caru-ini/stack-diagram) (MIT; Python 3.9+, cần network để lấy logo) theo cùng cách `oma-slide` chạy ppt-master: không có command oma và không có config key. Bảng route nằm trong `.agents/skills/_shared/conditional/diagram-engine.md`.
+Khi diagram là tech-stack hoặc topology hạ tầng mà các node là sản phẩm của vendor (AWS, Vercel, Postgres, …) và bạn yêu cầu logo, `/architecture` đi theo **stack route**.
 
-- Resolve: runtime skill catalog trước, nếu không thì `bunx skills use caru-ini/stack-diagram@stack-diagram`. Nếu không resolve được, workflow fallback về quyết định archify ↔ Mermaid ở trên và nói rõ điều đó.
-- Output: `<artifact-stem>.stack.html` cạnh Markdown artifact, được link dưới section Diagram dưới dạng `Stack: …`. Mermaid block vẫn là SSOT.
-- Chỉ HTML. PNG export và screenshot check của upstream cần Playwright + Chromium; oma không bao giờ cài hoặc chạy chúng.
+- Tải: như mô tả ở trên. Nếu không tải được skill, workflow fallback về route cấu trúc và nói rõ điều đó.
+- Output: `<artifact-stem>.stack.html` cạnh Markdown artifact, được link dưới section Diagram dưới dạng `Stack: …`. Block Mermaid vẫn là SSOT.
+- Chỉ HTML. File PNG và draw.io của upstream cùng screenshot check của nó cần Playwright + Chromium; oma không bao giờ cài hoặc chạy chúng.
 - Gallery upload của upstream (`share.py`) bị bỏ qua trừ khi bạn yêu cầu publish một cách rõ ràng.
 - Giới hạn: 2 lần build, tổng cộng 5 phút; một lần chạy `build.py` sạch là tiêu chí chấp nhận.
-- `/explain` không bao giờ đi theo route này; sidecar của nó được derive trong code từ draft.
 
-Viết "archify" trong prompt để buộc dùng structural route, hoặc "stack-diagram" / "with logos" để buộc dùng stack route.
+Viết "archify" trong prompt để buộc dùng route cấu trúc, hoặc "stack-diagram" / "with logos" để buộc dùng stack route.
 
 ---
 
 ## Failure mode {#failure-modes}
 
-Trường hợp archify không resolve được đã được bao quát trong [bảng quyết định engine](#which-engine-runs). Các trường hợp còn lại:
-
 | Tình huống | Kết quả |
 |---|---|
-| `oma diagram update` thất bại (offline, thiếu `bunx`) | Hiển thị lỗi của skills CLI; installation hiện có vẫn tiếp tục hoạt động |
-| `validate` không hội tụ | Mermaid vẫn là diagram được giao; `.archify.json` cuối để lại cho người; diagnostics được báo nguyên văn |
+| Không resolve được upstream skill (offline, thiếu `bunx`, thiếu Node/Python) | Mermaid (hoặc HTML chính của `/explain`) được giao, và lý do bỏ qua hoặc thất bại được báo |
+| `validate` của `archify` không hội tụ | Mermaid vẫn là diagram được giao; `.archify.json` cuối để lại cho người; diagnostics được báo nguyên văn |
 | Thiếu Chrome cho `visual-check` | Báo `skipped`, không bao giờ coi là pass |
-| `oma diagram archify …` thoát với mã 2 | Hoặc thiếu Chrome (`visual-check`), hoặc không resolve được archify; hãy kiểm tra `oma diagram resolve --json` trước |
+| `build.py` của `stack-diagram` thất bại sau 2 lần hoặc 5 phút | Mermaid vẫn là diagram được giao; file HTML nguồn được để lại bên cạnh; lỗi cuối cùng được báo |
 
 ---
 
 ## Bước tiếp theo {#next-steps}
 
-- [Code Explainer](./code-explainer.md) — workflow `/explain` và archify sidecar tùy chọn của nó
-- [`/architecture` workflow](../core-concepts/workflows.md#architecture) — ADR và review chứa Mermaid block
-- [Ngữ nghĩa oma-config.yaml](./oma-config-semantics.md) — cách section `diagram:` được merge
-- [CLI Commands: diagram](../cli-interfaces/commands.md#diagram) — danh sách option đầy đủ
-- [Market Research](./market-research.md) — cùng pattern cài qua skills CLI cho engine last30days
+- [Code Explainer](./code-explainer.md) — `/explain`, archify sidecar tùy chọn của nó và route `Understand-Anything`
+- [`/architecture` workflow](../core-concepts/workflows.md#architecture) — ADR và review chứa block Mermaid
 - archify upstream: [tt-a1i/archify](https://github.com/tt-a1i/archify)
 - stack-diagram upstream: [Caru-ini/stack-diagram](https://github.com/Caru-ini/stack-diagram)

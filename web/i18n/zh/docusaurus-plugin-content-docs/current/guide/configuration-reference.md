@@ -64,7 +64,7 @@ oma doctor --profile
 | `hwp` | `format`、`version.*`、`output.*` | 技能默认值；请参阅[内容和研究工作流](/docs/guide/content-and-research#extract-hwp-family-documents) | Kordoc 格式、版本通道和输出位置。 |
 | `pdf` | `format`、`image_output`、`image_format`、`use_struct_tree`、`ocr.*`、`output.*` | 技能默认值；请参阅[内容和研究工作流](/docs/guide/content-and-research#extract-pdf-content) | PDF 提取、OCR、图像和覆盖设置。 |
 | `scholar` | `base_url` | 技能默认值；请参阅[内容和研究工作流](/docs/guide/content-and-research#search-and-validate-scholarly-material) | Knows 端点主机；协议形状仍由技能拥有。 |
-| `diagram` | `engine`、`explain_sidecar`、`archify.path`、`archify.quality`、`archify.open` | 技能默认值；请参阅[图表引擎](/docs/guide/diagram-engine) | Mermaid/archify 选择，以及 archify 的固定路径和质量设置。已退役的 `archify.managed`、`archify.channel` 和 `archify.check_interval_min` 会被忽略并给出提示，`oma update` 会移除它们。 |
+| `diagram` | *（已停用）* | — | 已停用：智能体会自行把 `archify` 作为上游技能加载（参见[图表引擎](/docs/guide/diagram-engine)）。现有的键会被忽略。 |
 | `market` | `path`、`python`、`save_dir` | 技能默认值；请参阅[市场研究](/docs/guide/market-research) | last30days 引擎的固定路径、解释器和结果位置。已退役的 `managed`、`channel` 和 `check_interval_min` 会被忽略并给出提示，`oma update` 会移除它们。 |
 
 随附模板还包含由消费者拥有的区块。它们当前读取的键和默认值如下：

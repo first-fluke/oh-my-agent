@@ -23,7 +23,7 @@ description: "Полный справочник всех команд CLI oh-my-
 | Спланировать или отрендерить видео | `oma video generate "<brief>" --dry-run` | Каталог запуска с артефактами планирования; запускайте compose и render только после того, как composition написана. |
 | Озвучить текст или расшифровать аудио | `oma voice say "<text>" --profile <name>` или `oma voice transcribe <file>` | WAV-файл или транскрипт в Markdown, каждый с manifest, в `.agents/results/voice/`. |
 | Создать интерактивное объяснение кода | `/explain` | Проверенный автономный HTML-артефакт в `.agents/results/explain/`. |
-| Определить движок диаграмм | `oma diagram resolve --output json` | Выбранный движок Mermaid или archify и причина выбора. |
+| Проверить HTML-объяснение | `oma explain validate <file>` | Детерминированная проверка автономного HTML-файла. |
 | Исследовать сигналы сообщества | `oma market detect-trap "<topic>"` | Результат предварительной проверки; переходите к `oma market resolve --output json` и запуску upstream, только если проверка пройдена. |
 | Преобразовать или изучить статью | `oma scholar search "<query>"` | Результаты поиска из Knows, OpenAlex или Semantic Scholar; sidecar можно получить через `oma scholar get`. |
 | Собрать презентацию | `oma slide create --output-dir <dir>` | Рабочий каталог, который можно наполнять, проверять, собирать в bundle и экспортировать. |
@@ -67,7 +67,6 @@ description: "Полный справочник всех команд CLI oh-my-
 | `video` | `video`, `video generate`, `video doctor`, `video compose`, `video render`, `video provider`, `video provider list` |
 | `serena` | `serena`, `serena check`, `serena setup`, `serena reap`, `serena daemon`, `serena daemon gc`, `serena reaper`, `serena reaper enable`, `serena reaper disable` |
 | `explain` | `explain`, `explain render`, `explain lint`, `explain patch`, `explain components`, `explain validate` |
-| `diagram` | `diagram`, `diagram resolve`, `diagram update`, `diagram archify` |
 | `help` | `help` |
 | `version` | `version` |
 | `auth` | `auth`, `auth status` |
@@ -84,7 +83,7 @@ description: "Полный справочник всех команд CLI oh-my-
 
 Другие процессы OMA вызывают несколько внутренних точек входа (`hook script`, `schedule inspect`). Они по-прежнему работают, но скрыты из справки и `oma describe`; вручную они вам не понадобятся.
 
-Когда команда передаёт оставшиеся аргументы другому инструменту, реестр намеренно оставляет её параметры открытыми. Это относится к `market run` и `diagram archify`; перед изменяющей или сетевой операцией прочитайте справку разрешённого upstream-инструмента.
+Когда команда передаёт оставшиеся аргументы другому инструменту, реестр намеренно оставляет её параметры открытыми. Это относится к `market run` и `profile run`; перед изменяющей или сетевой операцией прочитайте справку разрешённого upstream-инструмента.
 
 ---
 
@@ -1821,7 +1820,7 @@ oma scholar lint paper.knows.yaml
 `/explain` — это рабочий процесс подготовки материала. CLI рендерит черновик, который пишет этот процесс, и проверяет результат:
 
 ```bash
-oma explain render draft.md --archify
+oma explain render draft.md
 oma explain render draft.md --template doc --theme card
 oma explain lint draft.md
 oma explain components flow
@@ -1830,23 +1829,9 @@ oma explain validate .agents/results/explain/2026-09-09-change.html
 oma explain validate --input-dir .agents/results/explain --output json --report-file .agents/results/explain/report.json
 ```
 
-`render` превращает черновик Markdown (файл или stdin через `-`) в одну самодостаточную HTML-страницу и сохраняет её в `.agents/results/explain/{YYYY-MM-DD}-{slug}.html`; другой путь задаёт `--output-file`. В черновике только содержание: одна панель на каждый заголовок `## `, а внутри — блоки компонентов (`flow`, `sequence`, `tree`, `timeline`, `limits`, `annot`, `kv`, `callout`, `quiz`). Рендерер сам рассчитывает раскладку диаграмм, распределяет панели по строкам и применяет тему (`--theme blueprint|card`, `--mode auto|light|dark`). `--style off|warn|strict` задаёт строгость проверки текста; в режиме `strict` рендер завершается ошибкой при любом предупреждении. `--archify` строит интерактивную диаграмму archify из блока `flow` или `sequence` и добавляет ссылку на неё; если этот шаг не удался, страница всё равно записывается. `components [name]` выводит синтаксис компонента. `patch` заменяет одну панель, используя черновик, встроенный в страницу. `render --template sheet|doc` выбирает между сеткой панелей и одной колонкой с оглавлением. `lint` проверяет только текст черновика, не выполняя рендер.
+`render` превращает черновик Markdown (файл или stdin через `-`) в одну самодостаточную HTML-страницу и сохраняет её в `.agents/results/explain/{YYYY-MM-DD}-{slug}.html`; другой путь задаёт `--output-file`. В черновике только содержание: одна панель на каждый заголовок `## `, а внутри — блоки компонентов (`flow`, `sequence`, `tree`, `timeline`, `limits`, `annot`, `kv`, `callout`, `quiz`). Рендерер сам рассчитывает раскладку диаграмм, распределяет панели по строкам и применяет тему (`--theme blueprint|card`, `--mode auto|light|dark`). `--style off|warn|strict` задаёт строгость проверки текста; в режиме `strict` рендер завершается ошибкой при любом предупреждении. `components [name]` выводит синтаксис компонента. `patch` заменяет одну панель, используя черновик, встроенный в страницу. `render --template sheet|doc` выбирает между сеткой панелей и одной колонкой с оглавлением. `lint` проверяет только текст черновика, не выполняя рендер.
 
 Передайте файл или `--input-dir`, но не то и другое одновременно. Проверка охватывает контракт автономного HTML и сообщает об ошибках в машиночитаемом виде; точность самого объяснения она не оценивает. См. [Объяснение кода](../guide/code-explainer.md).
-
-### diagram
-
-Определите движок, прежде чем рабочий процесс сгенерирует структурную диаграмму:
-
-```text
-oma diagram resolve --output json
-oma diagram resolve --engine mermaid --offline
-oma diagram update
-oma diagram archify validate architecture <stem>.archify.json --quality showcase --json
-oma diagram archify deliver architecture <stem>.archify.json <stem>.archify.html --quality showcase --json
-```
-
-`diagram resolve` принимает `--engine auto|archify|mermaid`, `--refresh` и `--offline`. `diagram update` обновляет управляемую копию archify. `diagram archify` передаёт оставшиеся аргументы разрешённому исполняемому файлу upstream и возвращает его код выхода. Mermaid остаётся источником истины в Markdown; HTML — производный артефакт. См. [Diagram Engine](../guide/diagram-engine.md).
 
 ## Просмотр состояния, моделей и памяти
 

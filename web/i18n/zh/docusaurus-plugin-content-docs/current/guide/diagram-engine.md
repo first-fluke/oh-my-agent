@@ -1,134 +1,78 @@
 ---
-title: "指南：图表引擎（archify）"
+title: "指南：图表引擎（archify 和 stack-diagram）"
 sidebar_label: 图表
-description: oh-my-agent 如何在 Mermaid 与可选的 tt-a1i/archify 智能体技能之间选择，用于架构图、时序图和数据流图；包括 diagram 配置区段、oma diagram resolve / oma diagram archify、/architecture 和 /explain 的使用方式，以及有界的验证、修复、交付循环。此外还介绍技术栈路线：通过上游 Caru-ini/stack-diagram 技能生成带供应商 logo 的技术栈海报。
+description: "oh-my-agent 如何把结构图交给上游 tt-a1i/archify 技能（Mermaid 是文本 SSOT，也是后备方案），把技术栈海报交给 Caru-ini/stack-diagram。两者都只通过技能路由完成，没有专门的 oma 命令，也没有配置键。"
 ---
 
 # 图表引擎
 
-`/architecture`（ADR、建议、审阅）和 `/explain`（代码改动讲解）都会生成结构图。对 `/architecture` 来说，这些图始终以 **Mermaid** 块形式存在于 Markdown 产物中（`/explain` 自行绘制内联 SVG 图表）；只要能解析 [archify](https://github.com/tt-a1i/archify)，产物旁还会有**交互式、经过验证的 HTML 图表**，支持深色和浅色主题、平移缩放、搜索、关系追踪、PNG/SVG/WebM 导出，并从类型化 JSON 规格渲染。
+`/architecture`（ADR、建议、审阅）和 `/explain`（可选的 archify sidecar）都可以生成交互式图表。`/architecture` 的 Markdown 产物始终包含 **Mermaid** 块：它是持久的文本 SSOT，可以在 Git 中比较差异。`/explain` 默认绘制内联 SVG 图表。
 
-Mermaid 始终保留：它是存放在 Markdown 和 git diff 中的文本 SSOT。archify 是派生产物。
+需要交互式 HTML 图表时，oh-my-agent 使用两个上游智能体技能，方式与 `oma-slide`（`ppt-master`）和 `oma-explanation`（`Understand-Anything`）相同，**没有 `oma diagram` CLI，也没有 `diagram:` 配置键**：
+
+- **结构图路线：[archify](https://github.com/tt-a1i/archify)**（Apache-2.0，Node ≥ 18，没有运行时依赖）：把类型化 JSON IR 转换成经过验证的交互式 HTML 图表（深色和浅色主题、平移缩放、搜索、关系追踪、PNG/SVG/WebM 导出）。
+- **技术栈路线：[stack-diagram](https://github.com/Caru-ini/stack-diagram)**（MIT，Python 3.9+，获取 logo 需要网络访问）：把供应商产品组成的技术栈或基础设施拓扑转换成带官方供应商 logo 的 HTML 海报。
+
+Mermaid 不会被移除：它始终是 Markdown 产物中的文本 SSOT。两个上游技能生成的 HTML 文件是放在产物旁边的派生文件，只链接，绝不嵌入。
 
 ---
 
 <a id="always-the-latest-archify--nothing-to-install"></a>
-## 安装 archify {#install-archify}
+## 加载上游技能 {#load-the-upstream-skills}
 
-archify 是采用 MIT 许可证的智能体技能（Node ≥ 18，运行时零依赖）。oh-my-agent 使用通过 [skills CLI](https://github.com/vercel-labs/skills) 安装的副本，自身不保留任何副本：
+你不需要安装任何东西。智能体使用已为你的运行时安装的副本；对于 `archify`，还会使用 `ARCHIFY_HOME` 指定的文件夹。都没有时，它会为当前任务加载 [OMA 审阅过的版本](../core-concepts/skills.md#skills-from-other-repositories)。它读取该文件夹（`$SKILL_DIR`）中的 `SKILL.md`，并从那里运行上游脚本。
 
-- `oma diagram update` 在 archify 缺失时安装它（`bunx skills add tt-a1i/archify --skill archify -g -y`），否则更新它（`bunx skills update archify -g -y`）。
-- `oma diagram resolve` 只读取已安装的技能目录，绝不访问网络。没有安装时，`auto` 回退到 Mermaid，并给出安装命令。
-- `oma update` 不会安装 archify。
-
-```bash
-# Illustrative output; the version, install path, and quality can vary.
-oma diagram update
-oma diagram resolve
-# engine:   archify  (requested: auto)
-# reason:   archify 2.15.0 via home:~/.agents/skills
-# root:     /Users/you/.agents/skills/archify
-# bin:      /Users/you/.agents/skills/archify/bin/archify.mjs
-# version:  2.15.0
-# quality:  showcase
-# sidecar:  off (explain)
-```
-
-解析顺序如下，命中第一项即停止。在每个供应商运行时都相同：
-
-1. `oma-config.yaml` 中的 `diagram.archify.path`，显式固定路径
-2. `ARCHIFY_HOME` 环境变量，显式固定路径
-3. 已安装的技能目录：项目内 `.agents` / `.claude` / `.codex` / `.cursor` / `.qwen` / `.kiro` / `.gemini` / `.copilot` `/skills/archify`，然后是 `~` 下同样的目录，再然后是 `~/.config/agents/skills/archify` 和 `~/.raven/workspace/skills/archify`
-
-<!-- oma-docs:ignore-start -->
-已安装或固定的 archify 目录必须包含 `bin/archify.mjs` 才算命中。
-<!-- oma-docs:ignore-end -->
-
-早期版本在 `~/.cache/oma-diagram/` 下保留了自己的副本。它已不再被读取，你可以删除它。
+如果 skills CLI 因自身的安全审计而拒绝 `archify`，只有在你点名要求 `archify` 时，智能体才会询问你。其他情况下，你会得到 Mermaid 图表。
 
 ---
 
-## 配置 {#configuration}
+## 选择路线 {#route-selection}
 
-`.agents/oma-config.yaml` 中的精简配置区段（缺失的键使用以下默认值）：
+共享协议位于 `.agents/skills/_shared/conditional/diagram-engine.md`：
 
-```yaml
-diagram:
-  engine: auto                # auto | archify | mermaid
-  explain_sidecar: false      # /explain also writes an archify sidecar
-  archify:
-    path: null                # explicit install dir (pin)
-    quality: showcase         # showcase | standard  → --quality
-    open: false               # pass --open to deliver
-```
-
-`archify.managed`、`archify.channel` 和 `archify.check_interval_min` 已弃用：它们仍能通过验证但会被忽略，并且只要设置了这些键，`resolve` 就会打印警告。
-
-### 运行哪个引擎 {#which-engine-runs}
-
-一张决策表涵盖了配置值、archify 能否解析，以及工作流交付的内容。“能解析”是指[解析顺序](#always-the-latest-archify--nothing-to-install)中的任一步找到了安装：固定路径或已安装的技能目录。
-
-| `diagram.engine` | archify 能解析？ | `oma diagram resolve --json` | `/architecture` 结果 |
-|---|---|---|---|
-| `auto`（默认） | 是 | `engine: archify`、`ok: true` | Mermaid 块 + 链接的 `.archify.html` |
-| `auto` | 否（未安装 archify） | `engine: mermaid`、`ok: true` | 仅 Mermaid；报告给出 `oma diagram update` |
-| `archify` | 是 | `engine: archify`、`ok: true` | Mermaid 块 + 链接的 `.archify.html` |
-| `archify` | 否 | `engine: mermaid`、`ok: false`，以 1 退出 | 工作流停止并给出 `oma diagram update` 提示，不会静默降级 |
-| `mermaid` | 不检查 | `engine: mermaid`、`ok: true` | 仅 Mermaid；从不调用 archify |
-
-`oma diagram resolve --engine <auto|archify|mermaid>` 可在单次调用中覆盖配置，提示也可以在单次运行中做到同样的事（`/explain 640 with archify`）。
+| 信号（以最先匹配的为准） | 路线 |
+|---|---|
+| 提示中点名 `archify` | 结构图（`archify`） |
+| 提示中只要求 Mermaid | 结构图（仅 Mermaid） |
+| 提示中点名 `stack-diagram`，或要求供应商 logo | 技术栈 |
+| 大多数节点是供应商的产品或服务（AWS、Vercel、Postgres、Hono 等），并且你需要技术栈、基础设施或部署拓扑 | 技术栈 |
+| 边界、调用顺序、数据流、生命周期或任何 ADR 结构 | 结构图（能解析 `archify` 时用它，否则用 Mermaid） |
 
 ---
 
-## CLI {#cli}
+## 结构图路线（`archify` ↔ Mermaid） {#structural-route-archify--mermaid}
+
+当某项决策改变结构时，`/architecture` 遵循以下顺序：
+
+1. 始终先编写 Mermaid 块。
+2. 按上文所述加载 `archify`。如果它不可用，或缺少 Node.js ≥ 18，则只交付 Mermaid 并说明原因。
+3. 阅读 `$SKILL_DIR/SKILL.md`、匹配的 schema 和一个示例，然后按照 Mermaid 拓扑的含义编写 `<artifact-stem>.archify.json`。
+4. 直接通过 `$SKILL_DIR/bin/archify.mjs` 运行 `validate` → 修复 → `deliver`，并设置 `ARCHIFY_UPDATE_CHECK_DISABLED=1`（技能不会联网查找更新）：
 
 ```bash
-oma diagram resolve [--engine auto|archify|mermaid] [--json]
-oma diagram update  [--json]
-oma diagram archify <archify args…>
+ARCHIFY_UPDATE_CHECK_DISABLED=1 node "$SKILL_DIR/bin/archify.mjs" validate architecture adr-auth.archify.json --quality showcase --json
+ARCHIFY_UPDATE_CHECK_DISABLED=1 node "$SKILL_DIR/bin/archify.mjs" deliver  architecture adr-auth.archify.json adr-auth.archify.html --quality showcase --json
+ARCHIFY_UPDATE_CHECK_DISABLED=1 node "$SKILL_DIR/bin/archify.mjs" visual-check adr-auth.archify.html --json   # optional; exit 2 = no Chrome
 ```
 
-`oma diagram update` 会强制刷新；无法解析任何 archify 安装时以 1 退出。
-
-`oma diagram archify` 会在 `ARCHIFY_UPDATE_CHECK_DISABLED=1` 环境变量下运行已解析的 archify 可执行文件（不访问网络），并传递退出代码，因此 `validate` / `deliver` / `visual-check` 的行为与 archify 文档完全一致：
-
-```bash
-oma diagram archify guide "show the auth request lifecycle" --json
-oma diagram archify validate architecture adr-auth.archify.json --quality showcase --json
-oma diagram archify deliver  architecture adr-auth.archify.json adr-auth.archify.html --quality showcase --json
-oma diagram archify visual-check adr-auth.archify.html --json   # exit 2 = no Chrome (skipped), or archify itself could not be resolved
-```
-
-`resolve` 上的 `--json` 返回 `{ ok, requested, engine, quality, open, explainSidecar, archify?: { root, bin, version, source }, reason, probed, warnings }`。其中 `source` 是 `config:…`、`env:…` 或技能目录标签（如 `home:~/.agents/skills`）；`warnings` 列出被忽略的已弃用键。`--refresh` 和 `--offline` 仍被接受，但作为已弃用的空操作。
-
----
-
-## 工作流如何使用 {#how-the-workflows-use-it}
-
-共享协议位于 `.agents/skills/_shared/conditional/diagram-engine.md`。`/architecture` 遵循以下顺序：
-
-1. `oma diagram resolve --json`
-2. 先编写 Mermaid 块（始终如此）。
-3. 如果 `engine: archify`，将 Mermaid 拓扑转换成 archify JSON IR（`architecture` / `sequence` / `dataflow` / `lifecycle` / `workflow`），只阅读安装目录中匹配的 schema 和一个示例。
-4. `validate` → 修复 → `deliver`，有明确上限：规格通过、触发 archify 的收敛规则、修复尝试达到 3 次、总耗时达到 10 分钟，或同一诊断重复出现时停止。不得为了通过检查而删除语义标签。
-5. 链接到 HTML，绝不嵌入。
+5. 修复有明确上限：规格通过、触发 archify 的收敛规则、修复尝试达到 3 次 / 10 分钟（`/architecture`）或 2 次 / 5 分钟（`/explain`），或同一诊断重复出现时停止。不得为了通过检查而删除语义标签。
+6. 在 Markdown 产物旁链接 HTML，绝不嵌入。
 
 ```mermaid
 flowchart TD
-  resolve["oma diagram resolve --json"] -->|"ok: false"| stop["Stop: run oma diagram update once online"]
-  resolve -->|"ok: true"| author["Author the Mermaid block"]
-  author --> engine{"engine?"}
-  engine -->|mermaid| mermaidOnly["Deliver the Mermaid block"]
-  engine -->|archify| spec["Translate the topology into .archify.json"]
+  pick["Pick route in diagram-engine.md"] --> author["Author the Mermaid block"]
+  author --> resolve{"archify skill resolves?"}
+  resolve -->|no| mermaidOnly["Deliver Mermaid and report skip reason"]
+  resolve -->|yes| spec["Author .archify.json from Mermaid using SKILL.md + schemas"]
   spec --> loop["validate and repair (bounded)"]
   loop -->|passes| deliver["deliver .archify.html"]
   loop -->|"bound or convergence reached"| keep["Keep Mermaid, leave .archify.json, report diagnostics"]
-  deliver --> link["Link the HTML from the Markdown"]
+  deliver --> link["Link .archify.html from Markdown"]
 ```
 
 ### `/architecture` {#architecture}
 
-只用于结构性决策（边界、依赖、数据流）。输出与 Markdown 产物放在 `.agents/results/architecture/` 下：
+只用于结构性决策（边界、依赖、数据流）。输出与 Markdown 产物一起放在 `docs/decisions/` 或 `.agents/results/architecture/` 下：
 
 ```text
 adr-notification-service.md            # Mermaid block + "Interactive:" link
@@ -138,20 +82,19 @@ adr-notification-service.archify.html  # delivered viewer
 
 ### `/explain` {#explain}
 
-这是可选功能，因为讲解器自身的契约（单个自包含文件、CSS 变量主题）不允许嵌入另一个完整 HTML 文档。设置 `diagram.explain_sidecar: true`、传入 `oma explain render --archify`，或在提示中请求（“with archify”）即可启用。这里没有 Mermaid 块，也不需要手写 JSON：渲染器会根据草稿中的 `flow` 或 `sequence` 块（标记为 `{archify}` 的面板）生成 archify 规格，运行 `deliver`（从 `showcase` 质量回退一次到 `standard`），并通过普通 `<a href>` 链接 `{date}-{slug}.archify.html`。命令会报告 `linked`、`skipped`（附原因）或 `failed`（附第一条诊断）。工作流不会针对失败的 sidecar 循环重试，sidecar 失败也不会阻止讲解器交付。
+这是可选功能：在提示中请求即可（`/explain 640 with archify`）。讲解器自身的契约（单个自包含文件、CSS 变量主题）不允许嵌入另一个完整 HTML 文档。因此，智能体会按照 `diagram-engine.md` 解析上游 `archify` 技能，根据讲解文档中主要的 `flow` 或 `sequence` 图表生成 `{date}-{slug}.archify.html`（以及 `.archify.json`，最多 2 次尝试 / 5 分钟），并用普通的相对锚点链接它。缺少该技能或 sidecar 失败都不会阻止讲解文档交付。
 
 ---
 
-## 技术栈海报（stack-diagram） {#stack-posters-stack-diagram}
+## 技术栈海报（`stack-diagram`） {#stack-posters-stack-diagram}
 
-当图表是技术栈或基础设施拓扑、节点是供应商产品（AWS、Vercel、Postgres 等），并且你要求带 logo 时，`/architecture` 会走**技术栈路线**而不是 archify。它以 `oma-slide` 运行 ppt-master 的同样方式运行上游 [Caru-ini/stack-diagram](https://github.com/Caru-ini/stack-diagram) 智能体技能（MIT 许可证；Python 3.9+，获取 logo 需要网络访问）：没有 oma 命令，也没有配置键。路线表位于 `.agents/skills/_shared/conditional/diagram-engine.md`。
+当图表是技术栈或基础设施拓扑、节点是供应商产品（AWS、Vercel、Postgres 等），并且你要求带 logo 时，`/architecture` 会走**技术栈路线**。
 
-- 解析：先查运行时技能清单，否则使用 `bunx skills use caru-ini/stack-diagram@stack-diagram`。无法解析时，工作流回退到上文的 archify ↔ Mermaid 决策，并明确说明。
+- 加载：如上文所述。无法加载该技能时，工作流回退到结构图路线，并明确说明。
 - 输出：Markdown 产物旁的 `<artifact-stem>.stack.html`，在 Diagram 区段下以 `Stack: …` 链接。Mermaid 块仍是 SSOT。
-- 仅生成 HTML。上游的 PNG 导出和截图检查需要 Playwright + Chromium；oma 绝不会安装或运行它们。
+- 仅生成 HTML。上游的 PNG 和 draw.io 文件及其截图检查需要 Playwright + Chromium；oma 绝不会安装或运行它们。
 - 除非你明确要求发布，否则跳过上游的图库上传（`share.py`）。
 - 上限：2 次构建尝试，总计 5 分钟；`build.py` 干净运行通过即为验收标准。
-- `/explain` 从不走这条路线；它的 sidecar 由代码从草稿派生。
 
 在提示中说“archify”可强制走结构图路线，说“stack-diagram”或“with logos”可强制走技术栈路线。
 
@@ -159,23 +102,18 @@ adr-notification-service.archify.html  # delivered viewer
 
 ## 失败模式 {#failure-modes}
 
-无法解析 archify 的情况已在[引擎决策表](#which-engine-runs)中说明。其余情况如下：
-
 | 情况 | 结果 |
 |---|---|
-| `oma diagram update` 失败（离线、缺少 `bunx`） | 显示 skills CLI 的错误；已有的安装继续可用 |
-| `validate` 始终无法收敛 | Mermaid 仍是交付图表；为人工检查保留最后的 `.archify.json`，并逐字报告诊断信息 |
+| 无法解析上游技能（离线、缺少 `bunx`、缺少 Node/Python） | 交付 Mermaid（或 `/explain` 的主 HTML），并报告跳过或失败的原因 |
+| `archify` 的 `validate` 始终无法收敛 | Mermaid 仍是交付图表；为人工检查保留最后的 `.archify.json`，并逐字报告诊断信息 |
 | `visual-check` 缺少 Chrome | 报告为 `skipped`，绝不报告为通过 |
-| `oma diagram archify …` 以 2 退出 | 要么缺少 Chrome（`visual-check`），要么无法解析 archify；请先检查 `oma diagram resolve --json` |
+| `stack-diagram` 的 `build.py` 在 2 次尝试或 5 分钟后仍失败 | Mermaid 仍是交付图表；源 HTML 保留在旁边，并报告最后一个错误 |
 
 ---
 
 ## 后续步骤 {#next-steps}
 
-- [代码讲解器](./code-explainer.md)：`/explain` 工作流及其可选的 archify sidecar
+- [代码讲解器](./code-explainer.md)：`/explain`、它可选的 archify sidecar 以及 `Understand-Anything` 路线
 - [`/architecture` 工作流](../core-concepts/workflows.md#architecture)：携带 Mermaid 块的 ADR 和审阅
-- [oma-config.yaml 语义](./oma-config-semantics.md)：`diagram:` 区段如何合并
-- [CLI 命令：diagram](../cli-interfaces/commands.md#diagram)：完整选项列表
-- [市场研究](./market-research.md)：last30days 引擎采用的同一 skills CLI 安装模式
 - archify 上游：[tt-a1i/archify](https://github.com/tt-a1i/archify)
 - stack-diagram 上游：[Caru-ini/stack-diagram](https://github.com/Caru-ini/stack-diagram)
