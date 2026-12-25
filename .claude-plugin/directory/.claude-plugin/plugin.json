@@ -1,7 +1,7 @@
 {
   "name": "oh-my-agent",
-  "version": "28.4.0",
-  "description": "33 skills and 15 specialist agents that plan, build in parallel, review, and debug.",
+  "version": "28.5.0",
+  "description": "33 skills and 14 specialist agents that plan, build in parallel, review, and debug.",
   "author": {
     "name": "First Fluke"
   },
@@ -52,7 +52,6 @@
     "./agents/debug-investigator.md",
     "./agents/design-reviewer.md",
     "./agents/docs-curator.md",
-    "./agents/engineer.md",
     "./agents/frontend-engineer.md",
     "./agents/judge.md",
     "./agents/mobile-engineer.md",

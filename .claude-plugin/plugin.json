@@ -1,6 +1,6 @@
 {
   "name": "oma",
-  "version": "28.4.0",
+  "version": "28.5.0",
   "description": "All OMA skills and specialist teams",
   "author": {
     "name": "First Fluke"
@@ -50,7 +50,6 @@
     "./.agents/agents/debug-investigator.md",
     "./.agents/agents/design-reviewer.md",
     "./.agents/agents/docs-curator.md",
-    "./.agents/agents/engineer.md",
     "./.agents/agents/frontend-engineer.md",
     "./.agents/agents/judge.md",
     "./.agents/agents/mobile-engineer.md",
@@ -59,28 +58,6 @@
     "./.agents/agents/refactor-engineer.md",
     "./.agents/agents/research-explorer.md",
     "./.agents/agents/tf-infra-engineer.md"
-  ],
-  "commands": [
-    "./.claude-plugin/commands/architecture.md",
-    "./.claude-plugin/commands/brainstorm.md",
-    "./.claude-plugin/commands/convert.md",
-    "./.claude-plugin/commands/debug.md",
-    "./.claude-plugin/commands/deepinit.md",
-    "./.claude-plugin/commands/design.md",
-    "./.claude-plugin/commands/docs.md",
-    "./.claude-plugin/commands/explain.md",
-    "./.claude-plugin/commands/oma-mode.md",
-    "./.claude-plugin/commands/plan.md",
-    "./.claude-plugin/commands/recap.md",
-    "./.claude-plugin/commands/review.md",
-    "./.claude-plugin/commands/schedule.md",
-    "./.claude-plugin/commands/scm.md",
-    "./.claude-plugin/commands/security.md",
-    "./.claude-plugin/commands/stack-set.md",
-    "./.claude-plugin/commands/ultrawork.md",
-    "./.claude-plugin/commands/unslop.md",
-    "./.claude-plugin/commands/video.md",
-    "./.claude-plugin/commands/work.md"
   ],
   "hooks": "./hooks/hooks.json"
 }

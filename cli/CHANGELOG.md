@@ -1,5 +1,34 @@
 # Changelog
 
+## [28.5.0](https://github.com/first-fluke/oh-my-agent/compare/cli-v28.4.0...cli-v28.5.0) (2026-12-25)
+
+
+### Features
+
+* **codex:** let Codex list skills with their descriptions again ([f510db1](https://github.com/first-fluke/oh-my-agent/commit/f510db12f827f97c7d742589a2d2e368dfbadaf3))
+* **mcp:** write a server with an address for every host in its form ([5b1d125](https://github.com/first-fluke/oh-my-agent/commit/5b1d125673fd5cacbf0a0e5192be91742d4c65a2))
+* **oma-mode:** an engineer role takes a change that needs several skills ([a43994d](https://github.com/first-fluke/oh-my-agent/commit/a43994d45e777bd0ec0249dcf78e6395e11aa359))
+* **plugin:** offer the workflow commands from the first session ([29c577e](https://github.com/first-fluke/oh-my-agent/commit/29c577e1249560258fb06b5ebc5ad75615f4a183))
+* **stack:** find a project's languages and frameworks with oma stack detect ([d059462](https://github.com/first-fluke/oh-my-agent/commit/d05946276d7a93d604e12d70ed5fee536f2c36f8))
+* **ultrawork:** a check shows that each due review ran on its own ([60dae74](https://github.com/first-fluke/oh-my-agent/commit/60dae740b18dc252c7cac544f922215302e32314))
+* **voice:** oma voice say and transcribe make files over Voicebox or VoiceStudio ([69b5828](https://github.com/first-fluke/oh-my-agent/commit/69b58283db4d12bde53c895880da42ae1df6d04d))
+
+
+### Bug Fixes
+
+* **cli:** name --session-id where messages asked for a removed option ([44d3e3b](https://github.com/first-fluke/oh-my-agent/commit/44d3e3b4641d29045a7c568f2f9504443395b8eb))
+* **cursor:** hooks and roles also run in its new terminal program ([70976b2](https://github.com/first-fluke/oh-my-agent/commit/70976b29dbb7cd842121f5d24b56832aec2f319d))
+* **oma-mobile:** the Flutter examples work with go_router 18 ([4656d40](https://github.com/first-fluke/oh-my-agent/commit/4656d402c5a12a14b16f83af14c7cbe0c2bd80c8))
+* **skills:** scroll videos and GSAP use the skill version that was read ([c464d00](https://github.com/first-fluke/oh-my-agent/commit/c464d00bc6f9bf1c3a476f6b921818f29c996392))
+* **ultrawork:** the size and the kind of a change decide which of the ten reviews run ([456e93d](https://github.com/first-fluke/oh-my-agent/commit/456e93de9d890e95e1f032ef5b94420ff343ae6d))
+
+
+### Refactoring
+
+* **oma-frontend:** a visual effect reads only the guide it needs ([0ca1267](https://github.com/first-fluke/oh-my-agent/commit/0ca1267735720f4bea5c3839f619c150bfdc8fe9))
+* **oma-mode:** one table picks the route, and every round runs every check ([d0fdcba](https://github.com/first-fluke/oh-my-agent/commit/d0fdcbadfb8ada1405b72e1ce7ee9cf722dbe6f4))
+* **review:** /review uses the checklist of oma-qa and says where its report is ([68d21ca](https://github.com/first-fluke/oh-my-agent/commit/68d21ca7233cc2f2a669e7214fed78d17514fe5c))
+
 ## [28.4.0](https://github.com/first-fluke/oh-my-agent/compare/cli-v28.3.0...cli-v28.4.0) (2026-12-24)
 
 

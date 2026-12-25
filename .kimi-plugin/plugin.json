@@ -1,6 +1,6 @@
 {
   "name": "oma",
-  "version": "28.4.0",
+  "version": "28.5.0",
   "description": "Portable, vendor-agnostic agent harness for project-specific skills, workflows, and agent teams aligned with your codebase, conventions, and engineering standards.",
   "keywords": [
     "multi-agent",
@@ -30,7 +30,6 @@
     "./.agents/agents/debug-investigator.md",
     "./.agents/agents/design-reviewer.md",
     "./.agents/agents/docs-curator.md",
-    "./.agents/agents/engineer.md",
     "./.agents/agents/frontend-engineer.md",
     "./.agents/agents/judge.md",
     "./.agents/agents/mobile-engineer.md",

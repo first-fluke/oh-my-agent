@@ -1,6 +1,6 @@
 {
   "name": "oma-research",
-  "version": "28.4.0",
+  "version": "28.5.0",
   "description": "Literature search, market research, document extraction, and academic writing",
   "author": {
     "name": "First Fluke"
@@ -17,16 +17,6 @@
   ],
   "agents": [
     "./agents/research-explorer.md"
-  ],
-  "commands": [
-    "./commands/brainstorm.md",
-    "./commands/convert.md",
-    "./commands/debug.md",
-    "./commands/deepinit.md",
-    "./commands/oma-mode.md",
-    "./commands/schedule.md",
-    "./commands/scm.md",
-    "./commands/stack-set.md"
   ],
   "hooks": {
     "SessionStart": [
