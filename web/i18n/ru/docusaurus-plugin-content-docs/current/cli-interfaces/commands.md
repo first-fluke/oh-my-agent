@@ -737,10 +737,10 @@ oma agent review --vendor qwen -w ./apps/web --no-uncommitted
 Прикрепляет контракт цели к активному постоянному рабочему процессу (oma-mode, ultrawork, work). Контракт механически обеспечивается хуком Stop режима persistent-mode — завершение перестаёт зависеть от суждения модели.
 
 ```text
-oma goal set [--workflow <name>] [--session-id <id>] [--gate <keyword>] [--budget-minutes <n>] [--description <text>]
+oma goal set [--workflow <name>] [--session-id <id>] [--gate <keyword>] [--budget-minutes <n>] [--end <status> --reason <text>] [--description <text>]
 ```
 
-Передайте хотя бы один из параметров `--gate`, `--budget-minutes` или `--description`; иначе команда завершится ошибкой `Nothing to set`. См. [Постоянный рабочий процесс](../getting-started/glossary.md#persistent-workflow) и [Stop gate](../getting-started/glossary.md#stop-gate) в глоссарии.
+Передайте хотя бы один из параметров `--gate`, `--budget-minutes`, `--end` или `--description`; иначе команда завершится ошибкой `Nothing to set`. См. [Постоянный рабочий процесс](../getting-started/glossary.md#persistent-workflow) и [Stop gate](../getting-started/glossary.md#stop-gate) в глоссарии.
 
 **Параметры:**
 
@@ -748,14 +748,16 @@ oma goal set [--workflow <name>] [--session-id <id>] [--gate <keyword>] [--budge
 |:-----|:-----------|
 | `--gate <keyword>` | Детерминированный stop gate: `typecheck`, `test` или `lint`. Соответствует одноимённому скрипту package.json, который запускается как массив argv без shell. Пока gate задан, хук Stop позволяет завершить рабочий процесс **только после успешного выполнения этого скрипта**; при неудаче он блокирует остановку и показывает конец вывода, чтобы агент знал, что исправить. Произвольные команды отклоняются: значение gate хранится в файле состояния, доступном агенту для записи, поэтому выполнение произвольных строк из него обходило бы уровень разрешений. |
 | `--budget-minutes <n>` | Бюджет реального времени, отсчитываемый от активации рабочего процесса. При превышении хук Stop деактивирует рабочий процесс и разрешает честную частичную остановку (машинный вердикт, записывается как `gate.failed` с `gate: "budget"` в журнал событий сессии). |
+| `--end <status>`, `--reason <text>` | Завершает незаконченный запуск как `partial` или `failed` и указывает, что его прервало. Следующая остановка завершает рабочий процесс без запуска gate, в том числе внутри Orca, и записывает его как неудачный с этой причиной. Законченный запуск подтверждается через `--gate`. |
 | `--description <text>` | Описание цели для человека. Только для информации. |
 | `--workflow <name>` | Целевой рабочий процесс, если активно несколько постоянных рабочих процессов. |
-| `--session-id <id>` | Суффикс ID сессии вендора в имени файла состояния; нужен, только если активно несколько постоянных рабочих процессов. |
+| `--session-id <id>` | Запуск, к которому это относится: ID его сессии или суффикс ID сессии вендора в имени файла состояния. Нужен с `--end` и если активно несколько постоянных рабочих процессов. |
 
 **Примечания о поведении:**
 - Gate пройден → рабочий процесс деактивируется, генерируется `gate.passed`, остановка разрешается.
 - На каждый запуск gate отводится 25 секунд (`OMA_GATE_TIMEOUT_MS` может только уменьшить это значение). Провал gate и таймаут учитываются в лимите повторных напоминаний (5), поэтому постоянно красный gate не может блокировать остановку бесконечно. Выбирайте `--gate test`, только если скрипт `test` гарантированно укладывается в этот бюджет.
 - Пока сессия ждёт своих субагентов или фоновые команды, а [внутри Orca](../core-concepts/parallel-execution.md#inside-orca) — всегда, остановка разрешена и gate не запускается. `--budget-minutes` продолжает действовать.
+- Прежде чем пройденный gate или `--end` завершит рабочий процесс, хук Stop один раз спрашивает об обязательных решениях, которые запуск не записал. Тот же список показывает [`state verify`](#state).
 - Без контракта цели постоянный режим работает как прежде (только напоминающие промпты) — контракт полностью опционален.
 
 **Примеры:**
@@ -765,6 +767,9 @@ oma goal set --gate typecheck
 
 # Bound an autonomous run: stop honestly after 2 hours even if incomplete
 oma goal set --workflow ultrawork --budget-minutes 120
+
+# A limit ended the run before it was complete
+oma goal set --session-id 20261225-101500 --end partial --reason "no review round is left"
 ```
 
 ### goal cycle
@@ -1856,14 +1861,15 @@ oma state get <session-id> --json
 oma state trajectory <session-id>
 oma state trajectory <session-id> --open
 oma state decisions list work --json
+oma state verify --workflow work --session-id <session-id> --json
 oma state verify --workflow work --checkpoint remediation-choice --instance <review-round> --session-id <session-id> --json
 oma state archive --older-than 90d --dry-run --json
 oma state purge --older-than 90d --dry-run --json
 ```
 
-`state verify` требует `--workflow`, `--checkpoint` и `--instance`; контрольные точки рабочего процесса перечисляет `state decisions list <workflow>`. `state summary [session-id]` экспортирует сводку сессии в хранилище координации.
+`state verify --workflow <name>` перечисляет решения, которые запуск `work`, `ultrawork` или `oma-mode` должен был записать и не записал; какие были нужны, видно по его квитанциям. С `--checkpoint` и `--instance` команда проверяет одно решение любого рабочего процесса; контрольные точки рабочего процесса перечисляет `state decisions list <workflow>`. `state summary [session-id]` экспортирует сводку сессии в хранилище координации.
 
-`state emit` записывает одно событие [L1](../getting-started/glossary.md#l1-and-l2-memory) с явной категорией и метаданными сессии. `state migrate` переносит устаревшие сессии в выбранный профиль. `state repair` исправляет повреждённые файлы состояния. `state decisions list` и `state inject-log list|get` показывают обязательные решения и записи аудита инъекций. `state trajectory` объединяет события L1 сессии с транскриптами сессий вендоров, в которых она выполнялась. Получается единый журнал по ходам: промпты, ответы модели, вызовы инструментов, длительность и расход токенов; `--open` открывает его в веб-дашборде по адресу `/trajectory`. Транскрипты читаются из хранилища сессий каждого вендора: Claude Code, Codex, Antigravity, Grok, Qwen Code, Kiro, pi, Command Code, Kimi, DeepSeek Harness и Cursor. Учитываются `CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `KIMI_SHARE_DIR` и `DSH_HOME`. Kiro записывает время только для промптов, а Cursor не записывает ни время, ни результаты инструментов, поэтому транскрипт Cursor показывается целиком, без обрезки по сессии. Для вендора без читаемого транскрипта отображаются только события L1. `state activate`, `state archive` и `state purge` — явные действия; старые булевы флаги действий отклоняются. Архивируйте или удаляйте данные только после просмотра результата dry-run, потому что эти команды изменяют локальное состояние.
+`state emit` записывает одно событие [L1](../getting-started/glossary.md#l1-and-l2-memory) с явной категорией и метаданными сессии. Решение, которого требует рабочий процесс, команда отклоняет без `instanceId`: это поле говорит, чего оно касается. `state migrate` переносит устаревшие сессии в выбранный профиль. `state repair` исправляет повреждённые файлы состояния. `state decisions list` и `state inject-log list|get` показывают обязательные решения и записи аудита инъекций. `state trajectory` объединяет события L1 сессии с транскриптами сессий вендоров, в которых она выполнялась. Получается единый журнал по ходам: промпты, ответы модели, вызовы инструментов, длительность и расход токенов; `--open` открывает его в веб-дашборде по адресу `/trajectory`. Транскрипты читаются из хранилища сессий каждого вендора: Claude Code, Codex, Antigravity, Grok, Qwen Code, Kiro, pi, Command Code, Kimi, DeepSeek Harness и Cursor. Учитываются `CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `KIMI_SHARE_DIR` и `DSH_HOME`. Kiro записывает время только для промптов, а Cursor не записывает ни время, ни результаты инструментов, поэтому транскрипт Cursor показывается целиком, без обрезки по сессии. Для вендора без читаемого транскрипта отображаются только события L1. `state activate`, `state archive` и `state purge` — явные действия; старые булевы флаги действий отклоняются. Архивируйте или удаляйте данные только после просмотра результата dry-run, потому что эти команды изменяют локальное состояние.
 
 ### model
 
@@ -2106,7 +2112,7 @@ oma version
 | `Removed option -r. Use --project-root.` (а также `--root`, `--session`, `--timeout-minutes`, `--max-age-days`) | Параметр был переименован | Используйте написание, которое выводит сообщение: `--project-root`, `--session-id`, `--timeout`, `--expires-after` или `--max-age` |
 | `Invalid duration: 30. Include a unit, e.g. 30s or 2m.` | Параметр длительности, например `--expires-after` или `--max-age`, получил число без единицы измерения | Добавьте единицу, например `30d` |
 | `Interval was rounded. Review with --dry-run, then re-run with --accept-rounded to register it.` | Значение `--every` не является ровным шагом cron | Проверьте предпросмотр с `--dry-run`, затем добавьте `--accept-rounded` или используйте `--cron` |
-| `Nothing to set: pass at least one of --gate, --budget-minutes, --description` | `oma goal set` запущен без контракта | Добавьте `--gate`, `--budget-minutes` или `--description` |
+| `Nothing to set: pass at least one of --gate, --budget-minutes, --end, --description` | `oma goal set` запущен без контракта | Добавьте `--gate`, `--budget-minutes`, `--end` или `--description` |
 
 О проблемах установки, вендоров, хуков и расписаний см. руководство [Устранение неполадок](../guide/troubleshooting.md).
 

@@ -64,7 +64,7 @@ flowchart LR
 
 ### 이벤트 로그 {#event-log}
 
-이벤트 로그는 OMA 세션의 추가 전용(append-only) 기록으로, `${OMA_STATE_HOME:-~/.oma}/u/<profile>/sessions/<sid>/` 아래에 `events.jsonl`로 저장됩니다. 각 줄은 `session.created`, `workflow.phase`, `gate.passed`, `decision.made`, `session.ended` 같은 이벤트 하나입니다. 워크플로우는 필수 결정을 `oma state emit`으로 추가하고 `oma state verify`로 확인합니다. 로그는 파일을 직접 열지 말고 `oma state get`이나 `oma state trajectory`로 읽으세요. [`state`](../cli-interfaces/commands.md#state)를 참고하세요.
+이벤트 로그는 OMA 세션의 추가 전용(append-only) 기록으로, `${OMA_STATE_HOME:-~/.oma}/u/<profile>/sessions/<sid>/` 아래에 `events.jsonl`로 저장됩니다. 각 줄은 `session.created`, `workflow.phase`, `gate.passed`, `decision.made`, `session.ended` 같은 이벤트 하나입니다. 워크플로우는 필수 결정을 `oma state emit`으로 추가하고, 지속 워크플로우가 끝날 때 Stop 훅이 빠진 결정을 묻습니다. 로그는 파일을 직접 열지 말고 `oma state get`이나 `oma state trajectory`로 읽으세요. [`state`](../cli-interfaces/commands.md#state)를 참고하세요.
 
 ## 리뷰와 증거
 

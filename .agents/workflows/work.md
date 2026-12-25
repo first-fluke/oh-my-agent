@@ -27,7 +27,7 @@ When one agent can finish the change and the user did not ask for a team, use th
 
 ## 1. Plan
 
-1. **Session**: one `{sessionId}` names all of this run. `.agents/skills/_shared/runtime/memory-protocol.md`, "The id of a run", says which: that of a caller such as `/oma-mode`, that of the run you go on with, the `sid` of the hook, or a new one. A second goal never takes the id of an earlier one. Write the id, the start time, the commit (`git rev-parse HEAD`) and the request into `session-work-{sessionId}.md`, and the hook's `sid` when the id is another. When the user names a time limit, also run `oma goal set --budget-minutes {n}`: the Stop hook then lets the session end at that time.
+1. **Session**: one `{sessionId}` names all of this run. `.agents/skills/_shared/runtime/memory-protocol.md`, "The id of a run", says which: that of a caller such as `/oma-mode`, that of the run you go on with, the `sid` of the hook, or a new one. A second goal never takes the id of an earlier one. Write the id, the start time, the commit (`git rev-parse HEAD`) and the request into `session-work-{sessionId}.md`, and the hook's `sid` when the id is another. When the user names a time limit, also run `oma goal set --session-id {sessionId} --budget-minutes {n}`: the Stop hook then lets the session end at that time.
 2. **Plan**: take `.agents/results/plan-{sessionId}.json`. Without it, read the `description` of the plans in `.agents/results/`. Take one only when the user named it or its goal is the goal of this request, and say in one line which plan you load. Its `session_id` is then the `{sessionId}` of this run, unless a caller gave you one, and the notes move to it. Otherwise follow `.agents/workflows/plan.md` with this `{sessionId}`.
 3. A plan is **usable** when every task has an agent, a priority tier, its dependencies and acceptance criteria, when the dependencies have no cycle, and when no task plans or reviews the plan itself. The review of step 6 is a task of the plan as well, for `qa`; add it when it is missing. Start nobody without a usable plan.
 4. Show the tasks, their agents and the order, then go on. Ask only for a decision that is missing or for rights that the request does not give. Stop when the user does not want a plan or the request is too vague to divide.
@@ -71,11 +71,10 @@ When the project has a `docs/CODE-REVIEW.md`, that is its checklist.
 - `FAIL` (a CRITICAL or HIGH finding): step 7, when another round of the review is left. `oma goal cycle --session-id {sessionId} --task-id {task.id}`, with the task of the review, ends with exit code 3 when none is: then stop, as the end of step 7 says.
 - `NOT_ASSESSED`: get the evidence that it names and ask for the verdict again. It never counts as passed.
 
-Record the verdict of each round. Without `--session-id`, the decision can land in the session of another chat. Call the commands directly, not through a shell helper.
+Record the verdict of each round. Without `--session-id`, the decision can land in the session of another chat. Call the command directly, not through a shell helper.
 
 ```bash
 oma state emit "decision.made" '{"subject":"work.qa-verdict","instanceId":"<plan revision and review round>","decision":"<accepted task/run IDs; change requests; remaining findings>","rationale":"<why the cited checks support each acceptance or requested change>","evidence":["<review/result artifact paths>"]}' --session-id {sessionId}
-oma state verify --workflow work --checkpoint qa-verdict --instance "<plan revision and review round>" --session-id {sessionId}
 ```
 
 ## 7. Repair
@@ -84,7 +83,6 @@ oma state verify --workflow work --checkpoint qa-verdict --instance "<plan revis
 
    ```bash
    oma state emit "decision.made" '{"subject":"work.remediation-choice","instanceId":"<plan revision and review round>","decision":"<fix F1 and F2 (backend), F3 (frontend); defer F4>","rationale":"<causes, and for each deferred or ignored finding the authorization and the accepted risk>","evidence":["<review report path>"]}' --session-id {sessionId}
-   oma state verify --workflow work --checkpoint remediation-choice --instance "<plan revision and review round>" --session-id {sessionId}
    ```
 
 2. Give each fix to the owner of the code as the next attempt of its task: the findings with `file:line`, what to change, and a reference that was missing before. Ask for the cause to be repaired, not the symptom: no swallowed error, skipped validation, fixed value, flag over the bug or silenced test. An agent that cannot reach the cause (a bug in a library, a path that goes away, a hotfix) says why.
@@ -97,5 +95,8 @@ At a limit, keep the results, the failed checks and the open findings, and repor
 
 1. **Tracker**: when `docs/plans/work/{NNN}-{name}.md` belongs to this plan, set each task to `DONE` or `BLOCKED` from its result, add one dated line to **Progress Notes** (what was done, what is open), and set **Status** to `Completed` when every "Done When" criterion is met. Shortcuts that the work took go into `docs/plans/work/tech-debt-tracker.md` (form: `.agents/skills/oma-pm/resources/tracker-template.md`).
 2. **Docs**, only with `docs.auto_verify: true` in `.agents/oma-config.yaml`: run `oma docs verify --json` at the root of the repository. Report the broken documents in one to three lines with the hint `/oma-docs verify`, or `docs verified clean (N docs)`. This never blocks; without the command skip it.
-3. **Stop gate**, unless `/oma-mode` called you: when `package.json` has a script `typecheck`, or else `lint`, and it passes now, run `oma goal set --gate typecheck` (or `lint`). The session then ends only while that script passes. Set the gate here and not earlier, because a gate that passes ends the workflow wherever it stands. Never take `test`.
-4. Tell the user what is done and which checks prove it, what is not done and why, the MEDIUM findings, and the next step: a fix by hand, a new run of one task, or `/review`. Write the same into `session-work-{sessionId}.md`. A cause that is worth knowing next time goes into `lessons-{sessionId}.md`, never into an installed skill.
+3. **Decisions**: the Stop hook asks once for those that are missing. Inside Orca, and when no `[OMA STATE SNAPSHOT]` named this run, it does not. There run `oma state verify --workflow work --session-id {sessionId}` (for `/ultrawork`: `--workflow ultrawork`) and record what it names.
+4. **End of the workflow**, unless `/oma-mode` called you. Set it here and not earlier, because it ends the workflow wherever it stands. `--session-id` takes the hook's `sid` when the run has another id. Without it, the command can reach the workflow of another chat.
+   - Completed: when `package.json` has a script `typecheck`, or else `lint`, and it passes now, run `oma goal set --session-id {sessionId} --gate typecheck` (or `lint`). The session then ends only while that script passes. Never take `test`.
+   - `partial` or `failed`: run `oma goal set --session-id {sessionId} --end partial --reason "<what ended it>"` (or `--end failed`). Without it the Stop hook sends you back to work.
+5. Tell the user what is done and which checks prove it, what is not done and why, the MEDIUM findings, and the next step: a fix by hand, a new run of one task, or `/review`. Write the same into `session-work-{sessionId}.md`. A cause that is worth knowing next time goes into `lessons-{sessionId}.md`, never into an installed skill.

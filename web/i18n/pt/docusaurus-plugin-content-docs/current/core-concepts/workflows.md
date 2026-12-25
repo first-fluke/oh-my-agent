@@ -545,6 +545,9 @@ Ele não bloqueia nem conta enquanto a sessão espera: seus subagentes ou comand
 
 - `--gate typecheck|test|lint`: o hook Stop permite que a sessão termine **somente quando o script correspondente de package.json passar** (executado como um array de argv, sem shell; comandos livres são rejeitados por design). Em caso de falha, bloqueia com o final da saída; falhas e timeouts contam para o limite de reforço, para que um portão vermelho não bloqueie indefinidamente. Um portão que passa encerra o workflow onde quer que ele esteja, então defina-o perto do fim. `/work` e `/ultrawork` fazem isso na última etapa, com `typecheck` ou `lint`, quando o projeto tem esse script e ele passa.
 - `--budget-minutes <n>`: orçamento de tempo de parede contado a partir da ativação. Ao excedê-lo, o workflow é desativado e permite uma parada parcial honesta, registrada na trilha de eventos da sessão.
+- `--end partial|failed --reason <text>`: encerra uma execução que um limite ou a falta de uma permissão interrompeu antes da conclusão. A próxima parada encerra o workflow sem executar o portão e o registra como falho, com o motivo. `/work` e `/ultrawork` fazem isso na última etapa.
+
+Antes que um portão aprovado ou `--end` encerre o workflow, o hook pergunta uma vez pelas decisões que a execução não registrou, como o veredito de uma rodada de revisão. Os recibos de execução mostram quais eram necessárias. O que ainda faltar na próxima parada fica no log de eventos da sessão como `decision.missing`.
 
 Sem um contrato, o modo persistente se comporta como descrito acima; o contrato é opcional. Consulte `goal set` na [referência de comandos da CLI](../cli-interfaces/commands.md#goal-set).
 

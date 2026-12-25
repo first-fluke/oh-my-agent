@@ -34,8 +34,10 @@ import type {
   HandlerCtx,
   HandlerResult,
   HookInput,
+  ModeGoal,
   ModeState,
 } from "./types.ts";
+import type { MissingDecision } from "./workflow-decisions.ts";
 import { DEACTIVATION_PHRASES } from "./workflow-stop.ts";
 
 const MAX_REINFORCEMENTS = 5;
@@ -337,10 +339,97 @@ async function emitGateEvent(
   }
 }
 
+/** The end that the agent declared with `oma goal set --end`, or null. */
+function declaredEnd(state: ModeState): NonNullable<ModeGoal["end"]> | null {
+  const end = state.goal?.end;
+  return (end?.status === "partial" || end?.status === "failed") &&
+    typeof end.reason === "string"
+    ? end
+    : null;
+}
+
+/** The decisions that the run has not recorded; none when that is unreadable. */
+async function unrecordedDecisions(
+  projectDir: string,
+  workflow: string,
+  sid: string | undefined,
+  completed: boolean,
+): Promise<MissingDecision[]> {
+  if (!sid) return [];
+  try {
+    const { missingDecisions } = await import("./workflow-decisions.ts");
+    return missingDecisions({ projectDir, sid, workflow, completed });
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * The block that asks for the decisions that the run has not recorded, or null.
+ * It comes once: a step that did not take place has none. What is missing at the
+ * next stop as well goes into the session record.
+ */
+async function askForDecisions(
+  projectDir: string,
+  sessionId: string,
+  workflow: string,
+  state: ModeState,
+  completed: boolean,
+): Promise<HandlerResult | null> {
+  const { omaSid: sid } = state;
+  const missing = await unrecordedDecisions(
+    projectDir,
+    workflow,
+    sid,
+    completed,
+  );
+  const [first] = missing;
+  if (!sid || !first) return null;
+
+  if (!state.decisionsAsked) {
+    state.decisionsAsked = true;
+    saveModeState(projectDir, workflow, sessionId, state);
+    return {
+      type: "block",
+      reason: [
+        `[OMA PERSISTENT MODE: ${workflow.toUpperCase()}]`,
+        `Not recorded before the end of /${workflow}:`,
+        ...missing.map(
+          ({ subject, instanceId }) => `  ${subject}: ${instanceId}`,
+        ),
+        `Record each with \`oma state emit\`, as .agents/workflows/${first.subject.split(".")[0]}.md shows, and stop again.`,
+        "Leave out a decision that was never made. This question comes once.",
+      ].join("\n"),
+    };
+  }
+
+  try {
+    const { emitEvent } = await import("./state-emit.ts");
+    for (const { subject, instanceId } of missing) {
+      const [owner, checkpoint] = subject.split(".");
+      await emitEvent(projectDir, sid, {
+        kind: "decision.missing",
+        payload: {
+          workflow: owner,
+          checkpoint,
+          instanceId,
+          missing: [{ subject }],
+          remediation: "Record it with `oma state emit`.",
+        },
+      });
+    }
+  } catch {
+    // best-effort, as with the gate events
+  }
+  return null;
+}
+
 interface SessionEnding {
   state: ModeState;
   status: "completed" | "failed";
   reason: string;
+  /** In words, when the reason is one of several. */
+  summary?: string;
 }
 
 async function finishPersistentSessions(
@@ -386,6 +475,7 @@ async function finishPersistentSessions(
           reason: previousStopFailure
             ? String(previousStopFailure.payload?.reason)
             : ending.reason,
+          ...(ending.summary ? { summary: ending.summary } : {}),
         },
       });
     } catch (error) {
@@ -674,6 +764,31 @@ export async function run(
       continue;
     }
 
+    // The agent ends the run without completing it. It says so, so it does not
+    // wait for anyone.
+    const end = declaredEnd(state);
+    if (end) {
+      const question = await askForDecisions(
+        projectDir,
+        sessionId,
+        workflow,
+        state,
+        false,
+      );
+      if (question) {
+        await finishPersistentSessions(projectDir, sessionId, endings);
+        return question;
+      }
+      deactivate(projectDir, workflow, sessionId);
+      endings.push({
+        state,
+        status: "failed",
+        reason: `ended_${end.status}`,
+        summary: end.reason,
+      });
+      continue;
+    }
+
     if (waiting || state.paused) {
       saveModeState(projectDir, workflow, sessionId, state);
       continue;
@@ -694,6 +809,9 @@ export async function run(
       });
       continue;
     }
+
+    const goalSet = `oma goal set --workflow ${workflow} --session-id ${sessionId}`;
+    const partialHint = `If a limit of the workflow or a missing permission ended it: report it as partial, run \`${goalSet} --end partial --reason "<what ended it>"\` and stop again.`;
 
     // (2) Deterministic completion gate. Only allowlisted keywords resolve to
     // a runnable argv; anything else (including free-form shell strings an
@@ -729,6 +847,17 @@ export async function run(
           await captureCodeFingerprint(projectDir),
         );
         if (gate.passed && !codeChanged) {
+          const question = await askForDecisions(
+            projectDir,
+            sessionId,
+            workflow,
+            state,
+            true,
+          );
+          if (question) {
+            await finishPersistentSessions(projectDir, sessionId, endings);
+            return question;
+          }
           // The gate is the mechanical proof of completion: allow the stop.
           deactivate(projectDir, workflow, sessionId);
           await emitGateEvent(projectDir, state, "gate.passed", {
@@ -767,7 +896,7 @@ export async function run(
         });
         const quicker = ["lint", "typecheck"]
           .filter((keyword) => keyword !== gateKeyword)
-          .map((keyword) => `\`oma goal set --gate ${keyword}\``)
+          .map((keyword) => `\`${goalSet} --gate ${keyword}\``)
           .join(" or ");
         const reason = [
           `[OMA PERSISTENT MODE: ${workflow.toUpperCase()}]`,
@@ -784,6 +913,7 @@ export async function run(
           gate.outputTail
             ? `--- gate output (tail) ---\n${gate.outputTail}`
             : "",
+          partialHint,
           ABANDON_HINT,
         ]
           .filter(Boolean)
@@ -797,6 +927,11 @@ export async function run(
     incrementReinforcement(projectDir, workflow, sessionId, state);
 
     const proof = PROOF_GATES.find((gate) => resolveGateArgv(gate, projectDir));
+    const stateFile = `.agents/state/${workflow}-state-${sessionId}.json`;
+    // Nothing asks for them once the agent has deleted the state file.
+    const missing = proof
+      ? []
+      : await unrecordedDecisions(projectDir, workflow, state.omaSid, true);
     const reason = [
       `[OMA PERSISTENT MODE: ${workflow.toUpperCase()}]`,
       `The /${workflow} workflow is still active (reinforcement ${state.reinforcementCount}/${MAX_REINFORCEMENTS}).`,
@@ -804,9 +939,12 @@ export async function run(
       `Continue at the first step that has no result, and name that step before you go on.`,
       `If all tasks are genuinely complete:`,
       proof
-        ? `  1. Prove it: run \`oma goal set --workflow ${workflow} --session-id ${sessionId} --gate ${proof}\` and stop again. The stop is allowed when the check passes.`
-        : `  1. Delete the state file: .agents/state/${workflow}-state-${sessionId}.json`,
+        ? `  1. Prove it: run \`${goalSet} --gate ${proof}\` and stop again. The stop is allowed when the check passes.`
+        : missing.length > 0
+          ? `  1. Record with \`oma state emit\` what is missing: ${missing.map(({ subject, instanceId }) => `${subject} (${instanceId})`).join(", ")}. Then delete the state file: ${stateFile}`
+          : `  1. Delete the state file: ${stateFile}`,
       `  2. Or ask the user to say "워크플로우 완료" / "workflow done"`,
+      partialHint,
       ignoredGateNote,
     ]
       .filter(Boolean)

@@ -64,7 +64,7 @@ flowchart LR
 
 ### Журнал событий {#event-log}
 
-Журнал событий — это append-only запись сессии OMA, которая хранится как `events.jsonl` в `${OMA_STATE_HOME:-~/.oma}/u/<profile>/sessions/<sid>/`. Каждая строка — одно событие, например `session.created`, `workflow.phase`, `gate.passed`, `decision.made` или `session.ended`. Рабочие процессы добавляют обязательные решения через `oma state emit` и проверяют их через `oma state verify`; читайте журнал через `oma state get` или `oma state trajectory`, а не открывая файл напрямую. См. [`state`](../cli-interfaces/commands.md#state).
+Журнал событий — это append-only запись сессии OMA, которая хранится как `events.jsonl` в `${OMA_STATE_HOME:-~/.oma}/u/<profile>/sessions/<sid>/`. Каждая строка — одно событие, например `session.created`, `workflow.phase`, `gate.passed`, `decision.made` или `session.ended`. Рабочие процессы добавляют обязательные решения через `oma state emit`, а в конце постоянного рабочего процесса хук Stop спрашивает о недостающих; читайте журнал через `oma state get` или `oma state trajectory`, а не открывая файл напрямую. См. [`state`](../cli-interfaces/commands.md#state).
 
 ## Ревью и доказательства {#review-and-evidence}
 

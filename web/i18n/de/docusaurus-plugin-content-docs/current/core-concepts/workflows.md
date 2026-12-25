@@ -545,6 +545,9 @@ Er blockiert und zählt nicht, solange die Sitzung wartet: weil noch Subagenten 
 
 - `--gate typecheck|test|lint`: Der Stop-Hook lässt die Sitzung **nur dann** enden, wenn das entsprechende `package.json`-Skript besteht (als Argv-Array und ohne Shell; freie Befehle werden absichtlich abgelehnt). Bei einem Fehlschlag wird sie mit dem Ende der Ausgabe blockiert; Fehlschläge und Timeouts zählen zum Verstärkungslimit, damit ein rotes Gate nicht unbegrenzt blockieren kann. Ein bestandenes Gate beendet den Workflow, egal wo er gerade steht; setze es daher erst gegen Ende. `/work` und `/ultrawork` tun das in ihrem letzten Schritt mit `typecheck` oder `lint`, wenn das Projekt ein solches Skript hat und es besteht.
 - `--budget-minutes <n>`: Zeitbudget ab Aktivierung. Nach Ablauf wird der Workflow deaktiviert und ein ehrlicher partieller Stopp zugelassen, der in der Ereignisspur der Sitzung vermerkt wird.
+- `--end partial|failed --reason <text>`: Beendet einen Lauf, den ein Limit oder eine fehlende Berechtigung vor dem Abschluss gestoppt hat. Der nächste Stopp beendet den Workflow ohne Gate-Lauf und vermerkt ihn mit dem Grund als fehlgeschlagen. `/work` und `/ultrawork` tun das in ihrem letzten Schritt.
+
+Bevor ein bestandenes Gate oder `--end` den Workflow beendet, fragt der Hook einmal nach den Entscheidungen, die der Lauf nicht aufgezeichnet hat, etwa nach dem Urteil einer Review-Runde. Welche fällig waren, zeigen die Run-Belege. Was beim nächsten Stopp noch fehlt, steht als `decision.missing` im Ereignisprotokoll der Sitzung.
 
 Ohne Vertrag verhält sich der persistente Modus wie oben beschrieben; der Vertrag ist optional. Siehe `goal set` in der [CLI-Befehlsreferenz](../cli-interfaces/commands.md#goal-set).
 

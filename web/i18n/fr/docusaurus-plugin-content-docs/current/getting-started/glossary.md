@@ -64,7 +64,7 @@ Si la mémoire sémantique n’est pas disponible, l’instantané n’utilise q
 
 ### Journal d’événements {#event-log}
 
-Le journal d’événements est l’enregistrement en ajout seul d’une session OMA, stocké sous forme de `events.jsonl` dans `${OMA_STATE_HOME:-~/.oma}/u/<profile>/sessions/<sid>/`. Chaque ligne est un événement, par exemple `session.created`, `workflow.phase`, `gate.passed`, `decision.made` ou `session.ended`. Les workflows ajoutent les décisions requises avec `oma state emit` et les vérifient avec `oma state verify` ; lisez le journal avec `oma state get` ou `oma state trajectory` plutôt qu’en ouvrant le fichier. Voir [`state`](../cli-interfaces/commands.md#state).
+Le journal d’événements est l’enregistrement en ajout seul d’une session OMA, stocké sous forme de `events.jsonl` dans `${OMA_STATE_HOME:-~/.oma}/u/<profile>/sessions/<sid>/`. Chaque ligne est un événement, par exemple `session.created`, `workflow.phase`, `gate.passed`, `decision.made` ou `session.ended`. Les workflows ajoutent les décisions requises avec `oma state emit`, et à la fin d’un workflow persistant le hook Stop demande celles qui manquent ; lisez le journal avec `oma state get` ou `oma state trajectory` plutôt qu’en ouvrant le fichier. Voir [`state`](../cli-interfaces/commands.md#state).
 
 ## Revue et preuves {#review-and-evidence}
 

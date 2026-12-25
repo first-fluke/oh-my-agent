@@ -63,11 +63,10 @@ Decide `plan` when the plan stands, and the others after IMPL, from the diff. Be
 
 Make the plan as step 1 of `/work` says; PLAN_GATE says what it has to hold. A review is no task of it; take such a task out. Besides the work it has one `refactor` task for the cleanup of REFINE, which depends on all the others; add it when it is missing. The cleanup must not change what the code does, so its `required_checks` are the project's tests, type check and lint.
 
-The `plan` review comes before the first task starts. When PLAN_GATE is met, record the plan. More about these commands: `.agents/skills/_shared/runtime/event-spec.md`.
+The `plan` review comes before the first task starts. When PLAN_GATE is met, record the plan. More about this command: `.agents/skills/_shared/runtime/event-spec.md`.
 
 ```bash
 oma state emit "decision.made" '{"subject":"ultrawork.plan-approved","instanceId":"<iteration and plan revision>","decision":"Implement <chosen plan option and scoped task IDs>.","rationale":"<existing scope authorization and why PLAN_GATE evidence supports this option>","evidence":["<plan artifact path>","<gate/review evidence paths>"]}' --session-id {sessionId}
-oma state verify --workflow ultrawork --checkpoint plan-approved --instance "<iteration and plan revision>" --session-id {sessionId}
 ```
 
 ## IMPL
@@ -91,7 +90,6 @@ Record the outcome, also when the phase does not take place:
 
 ```bash
 oma state emit "decision.made" '{"subject":"ultrawork.refine-outcome","instanceId":"<iteration and plan revision>","decision":"<keep identified refinement changes|skip refinement for the identified scope>","rationale":"<gate evidence, or why the refine review is not due>","evidence":["<report of the cleanup, or the path of reviews-{sessionId}.json>"]}' --session-id {sessionId}
-oma state verify --workflow ultrawork --checkpoint refine-outcome --instance "<iteration and plan revision>" --session-id {sessionId}
 ```
 
 ## SHIP
@@ -108,7 +106,7 @@ The `flow` and the `release` review, then step 8 of `/work`. The report also nam
 | REFINE | the cleanup again, with what is still wrong |
 | SHIP | back to the phase where the fault belongs, then the reviews that the repair touches |
 
-Repair as step 7 of `/work` says. Before you repair what a review found, ask `oma goal cycle --session-id {sessionId}-reviews --task-id {id}` whether it can take place once more (Limits in `dispatch.md`); a repeated review gets a new reviewer. When no round (exit code 3) or no attempt is left, stop, in whatever phase you are, keep the results and report `partial` with the checks that still fail.
+Repair as step 7 of `/work` says. Before you repair what a review found, ask `oma goal cycle --session-id {sessionId}-reviews --task-id {id}` whether it can take place once more (Limits in `dispatch.md`); a repeated review gets a new reviewer. When no round (exit code 3) or no attempt is left, stop, in whatever phase you are, keep the results and report `partial`, as step 8 of `/work` says, with the checks that still fail.
 
 ## When the request names a measurement
 

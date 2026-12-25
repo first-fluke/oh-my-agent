@@ -64,7 +64,7 @@ Als semantisch geheugen niet beschikbaar is, gebruikt de snapshot alleen de loka
 
 ### Eventlog {#event-log}
 
-Het eventlog is het append-only verslag van een OMA-sessie, opgeslagen als `events.jsonl` onder `${OMA_STATE_HOME:-~/.oma}/u/<profile>/sessions/<sid>/`. Elke regel is één event, zoals `session.created`, `workflow.phase`, `gate.passed`, `decision.made` of `session.ended`. Workflows voegen vereiste beslissingen toe met `oma state emit` en controleren ze met `oma state verify`; lees het log met `oma state get` of `oma state trajectory` in plaats van het bestand te openen. Zie [`state`](../cli-interfaces/commands.md#state).
+Het eventlog is het append-only verslag van een OMA-sessie, opgeslagen als `events.jsonl` onder `${OMA_STATE_HOME:-~/.oma}/u/<profile>/sessions/<sid>/`. Elke regel is één event, zoals `session.created`, `workflow.phase`, `gate.passed`, `decision.made` of `session.ended`. Workflows voegen vereiste beslissingen toe met `oma state emit`, en aan het einde van een persistente workflow vraagt de Stop-hook naar de ontbrekende; lees het log met `oma state get` of `oma state trajectory` in plaats van het bestand te openen. Zie [`state`](../cli-interfaces/commands.md#state).
 
 ## Review en evidence
 

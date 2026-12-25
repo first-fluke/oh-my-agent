@@ -9,17 +9,15 @@ Before the first consequential paid or runtime action, or a change of engine, ba
 
 ```bash
 oma state emit "decision.made" '{"subject":"security.execution-scope","instanceId":"<run ID>:<plan revision>","decision":"<approved|limited|declined>: <engine/model, scope, effects, limits and estimate>","rationale":"<existing authorization source or actual limitation>","evidence":["<scope/calibration artifact>"]}' --session-id {sessionId}
-oma state verify --workflow security --checkpoint execution-scope --instance "<run ID>:<plan revision>" --session-id {sessionId}
 ```
 
 Record every reviewed finding before you filter or export, rejected claims and open leads included. A changed target or verdict is a new instance, so an earlier proof never covers it.
 
 ```bash
 oma state emit "decision.made" '{"subject":"security.triage-outcome","instanceId":"<run ID>:<finding ID>@<target/verdict revision>:<review attempt>","findingId":"<finding ID>","decision":"<confirmed|needs_validation|rejected>: <actual claim and disposition>","rationale":"<independent evidence, counterevidence or exact missing fact>","evidence":["<current finding/evidence artifact>"]}' --session-id {sessionId}
-oma state verify --workflow security --checkpoint triage-outcome --instance "<run ID>:<finding ID>@<target/verdict revision>:<review attempt>" --session-id {sessionId}
 ```
 
-Emit no placeholders, no decision for a pass without candidates, and no invented checkpoint. The verifier sees only subject, instance, and non-empty text; checking the rest is yours.
+Emit no placeholders, no decision for a pass without candidates, and no invented checkpoint. `oma state emit` checks only subject, instance, and non-empty text; checking the rest is yours.
 
 ## Files
 

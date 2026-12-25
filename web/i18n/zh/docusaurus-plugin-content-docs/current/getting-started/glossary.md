@@ -64,7 +64,7 @@ flowchart LR
 
 ### 事件日志 {#event-log}
 
-事件日志是 OMA 会话的只追加记录，以 `events.jsonl` 形式保存在 `${OMA_STATE_HOME:-~/.oma}/u/<profile>/sessions/<sid>/` 下。每行是一个事件，例如 `session.created`、`workflow.phase`、`gate.passed`、`decision.made` 或 `session.ended`。工作流用 `oma state emit` 追加必需的决策，并用 `oma state verify` 检查它们；请用 `oma state get` 或 `oma state trajectory` 读取日志，而不是直接打开文件。参见 [`state`](../cli-interfaces/commands.md#state)。
+事件日志是 OMA 会话的只追加记录，以 `events.jsonl` 形式保存在 `${OMA_STATE_HOME:-~/.oma}/u/<profile>/sessions/<sid>/` 下。每行是一个事件，例如 `session.created`、`workflow.phase`、`gate.passed`、`decision.made` 或 `session.ended`。工作流用 `oma state emit` 追加必需的决策，持久化工作流结束时，Stop 钩子会询问缺少的决策；请用 `oma state get` 或 `oma state trajectory` 读取日志，而不是直接打开文件。参见 [`state`](../cli-interfaces/commands.md#state)。
 
 ## 审查与证据 {#review-and-evidence}
 

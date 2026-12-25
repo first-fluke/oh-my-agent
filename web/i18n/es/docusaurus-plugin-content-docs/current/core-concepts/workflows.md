@@ -545,6 +545,9 @@ No bloquea ni cuenta mientras la sesión espera: sus subagentes o comandos en se
 
 - `--gate typecheck|test|lint`: el hook Stop solo permite terminar la sesión cuando pasa el script de `package.json` indicado (se ejecuta como un array de argumentos, sin shell; los comandos libres se rechazan por diseño). Si falla, bloquea con la cola de salida; los fallos y los timeouts cuentan para el límite de refuerzo, de modo que una puerta roja no puede bloquear para siempre. Una puerta que pasa termina el flujo esté donde esté, así que fíjala cerca del final. `/work` y `/ultrawork` lo hacen en su último paso, con `typecheck` o `lint`, si el proyecto tiene ese script y pasa.
 - `--budget-minutes <n>`: presupuesto de tiempo de pared desde la activación. Al superarlo, se desactiva el flujo y permite una parada parcial honesta, registrada en el historial de eventos de la sesión.
+- `--end partial|failed --reason <text>`: termina una ejecución que un límite o la falta de un permiso detuvo antes de completarse. La siguiente parada termina el flujo sin ejecutar ninguna puerta y lo registra como fallido, con el motivo. `/work` y `/ultrawork` lo hacen en su último paso.
+
+Antes de que una puerta superada o `--end` termine el flujo, el hook pregunta una vez por las decisiones que la ejecución no ha registrado, como el veredicto de una ronda de revisión. Los recibos de ejecución indican cuáles hacían falta. Lo que siga faltando en la siguiente parada queda en el registro de eventos de la sesión como `decision.missing`.
 
 Sin contrato, el modo persistente se comporta como se describió arriba: el contrato es opcional. Consulta `goal set` en la [referencia de comandos CLI](../cli-interfaces/commands.md#goal-set).
 

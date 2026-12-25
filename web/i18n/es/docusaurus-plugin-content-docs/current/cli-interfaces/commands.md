@@ -737,10 +737,10 @@ oma agent review --vendor qwen -w ./apps/web --no-uncommitted
 Asocia un contrato de objetivo a un flujo de trabajo persistente activo (oma-mode, ultrawork, work). El hook Stop del modo persistente aplica el contrato de forma mecánica: la finalización deja de depender del criterio del modelo.
 
 ```text
-oma goal set [--workflow <name>] [--session-id <id>] [--gate <keyword>] [--budget-minutes <n>] [--description <text>]
+oma goal set [--workflow <name>] [--session-id <id>] [--gate <keyword>] [--budget-minutes <n>] [--end <status> --reason <text>] [--description <text>]
 ```
 
-Pasa al menos uno de `--gate`, `--budget-minutes` o `--description`; de lo contrario, el comando falla con `Nothing to set`. Consulta [Flujo de trabajo persistente](../getting-started/glossary.md#persistent-workflow) y [Puerta de parada](../getting-started/glossary.md#stop-gate) en el glosario.
+Pasa al menos uno de `--gate`, `--budget-minutes`, `--end` o `--description`; de lo contrario, el comando falla con `Nothing to set`. Consulta [Flujo de trabajo persistente](../getting-started/glossary.md#persistent-workflow) y [Puerta de parada](../getting-started/glossary.md#stop-gate) en el glosario.
 
 **Opciones:**
 
@@ -748,14 +748,16 @@ Pasa al menos uno de `--gate`, `--budget-minutes` o `--description`; de lo contr
 |:-----|:-----------|
 | `--gate <keyword>` | Puerta de parada determinista: `typecheck`, `test` o `lint`. Se asigna al script de package.json con el mismo nombre y se ejecuta como un array argv sin shell. Mientras esté definida, el hook Stop solo permite terminar el flujo de trabajo **cuando el script pasa**; si falla, bloquea la salida con el final del resultado para que el agente sepa qué corregir. Se rechazan los comandos libres: el valor de la puerta vive en un archivo de estado escribible por el agente, por lo que ejecutar cadenas arbitrarias desde él eludiría la capa de permisos. |
 | `--budget-minutes <n>` | Presupuesto de tiempo de reloj medido desde la activación del flujo de trabajo. Al superarlo, el hook Stop desactiva el flujo de trabajo y permite una parada parcial honesta (veredicto de la máquina, registrado como `gate.failed` con `gate: "budget"` en el historial de eventos de sesión). |
+| `--end <status>`, `--reason <text>` | Termina una ejecución incompleta como `partial` o `failed` e indica qué la terminó. La siguiente parada termina el flujo de trabajo sin ejecutar ninguna puerta, también dentro de Orca, y lo registra como fallido con el motivo. Una ejecución completa se demuestra con `--gate`. |
 | `--description <text>` | Descripción humana del objetivo. Solo informativa. |
 | `--workflow <name>` | Flujo de trabajo de destino cuando hay varios flujos de trabajo persistentes activos. |
-| `--session-id <id>` | Sufijo del ID de sesión del proveedor en el archivo de estado; solo es necesario cuando hay varios flujos de trabajo persistentes activos. |
+| `--session-id <id>` | La ejecución a la que se aplica: su ID de sesión o el sufijo del ID de sesión del proveedor en el archivo de estado. Es necesario con `--end` y cuando hay varios flujos de trabajo persistentes activos. |
 
 **Notas de comportamiento:**
 - Si la puerta pasa, el flujo de trabajo se desactiva, se emite `gate.passed` y se permite la parada.
 - Cada ejecución de la puerta tiene un presupuesto de 25 segundos (`OMA_GATE_TIMEOUT_MS` solo puede reducirlo). El fallo de la puerta y el timeout cuentan para el límite de refuerzo (5), de modo que una puerta permanentemente roja no puede bloquear las paradas para siempre. Usa `--gate test` solo cuando el script `test` termine holgadamente dentro de ese presupuesto.
 - Mientras la sesión espera a sus subagentes o comandos en segundo plano, y siempre [dentro de Orca](../core-concepts/parallel-execution.md#inside-orca), la parada se permite y la puerta no se ejecuta. `--budget-minutes` sigue contando.
+- Antes de que una puerta superada o `--end` termine el flujo de trabajo, el hook Stop pregunta una vez por las decisiones obligatorias que la ejecución no ha registrado. [`state verify`](#state) muestra la misma lista.
 - Sin un contrato de objetivo, el modo persistente se comporta exactamente igual que antes (solo prompts de refuerzo): el contrato es completamente opt-in.
 
 **Ejemplos:**
@@ -765,6 +767,9 @@ oma goal set --gate typecheck
 
 # Bound an autonomous run: stop honestly after 2 hours even if incomplete
 oma goal set --workflow ultrawork --budget-minutes 120
+
+# A limit ended the run before it was complete
+oma goal set --session-id 20261225-101500 --end partial --reason "no review round is left"
 ```
 
 ### goal cycle {#goal-cycle}
@@ -1856,14 +1861,15 @@ oma state get <session-id> --json
 oma state trajectory <session-id>
 oma state trajectory <session-id> --open
 oma state decisions list work --json
+oma state verify --workflow work --session-id <session-id> --json
 oma state verify --workflow work --checkpoint remediation-choice --instance <review-round> --session-id <session-id> --json
 oma state archive --older-than 90d --dry-run --json
 oma state purge --older-than 90d --dry-run --json
 ```
 
-`state verify` requiere `--workflow`, `--checkpoint` e `--instance`; enumera los checkpoints de un flujo de trabajo con `state decisions list <workflow>`. `state summary [session-id]` exporta un resumen de la sesión al almacén de coordinación.
+`state verify --workflow <name>` muestra las decisiones que una ejecución de `work`, `ultrawork` u `oma-mode` debería haber registrado y no registró; sus recibos de ejecución indican cuáles hacían falta. Con `--checkpoint` e `--instance` comprueba una sola decisión de cualquier flujo de trabajo; enumera los checkpoints de un flujo de trabajo con `state decisions list <workflow>`. `state summary [session-id]` exporta un resumen de la sesión al almacén de coordinación.
 
-`state emit` registra un evento [L1](../getting-started/glossary.md#l1-and-l2-memory) con categoría y metadatos de sesión explícitos. `state migrate` mueve las sesiones legacy al perfil seleccionado. `state repair` repara los archivos de estado malformados. `state decisions list` y `state inject-log list|get` inspeccionan las decisiones requeridas y las entradas de auditoría de inyección. `state trajectory` combina los eventos L1 de una sesión con las transcripciones de las sesiones de proveedor en las que se ejecutó. El resultado es un único registro, turno a turno, de prompts, respuestas del modelo, llamadas a herramientas, duraciones y uso de tokens; `--open` lo muestra en el dashboard web, en `/trajectory`. Las transcripciones se leen del almacén de sesiones de cada proveedor: Claude Code, Codex, Antigravity, Grok, Qwen Code, Kiro, pi, Command Code, Kimi, DeepSeek Harness y Cursor. Se respetan `CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `KIMI_SHARE_DIR` y `DSH_HOME`. Kiro solo registra la hora de los prompts, y Cursor no registra ni horas ni resultados de herramientas, por lo que una transcripción de Cursor se muestra completa en lugar de recortarse a la sesión. Un proveedor sin transcripción legible aparece solo con sus eventos L1. `state activate`, `state archive` y `state purge` son acciones explícitas; los antiguos flags booleanos de acción se rechazan. Archiva o purga solo después de revisar un dry-run, porque estos comandos cambian el estado local.
+`state emit` registra un evento [L1](../getting-started/glossary.md#l1-and-l2-memory) con categoría y metadatos de sesión explícitos. Rechaza una decisión que un flujo de trabajo exige si no lleva `instanceId`, que indica sobre qué se decide. `state migrate` mueve las sesiones legacy al perfil seleccionado. `state repair` repara los archivos de estado malformados. `state decisions list` y `state inject-log list|get` inspeccionan las decisiones requeridas y las entradas de auditoría de inyección. `state trajectory` combina los eventos L1 de una sesión con las transcripciones de las sesiones de proveedor en las que se ejecutó. El resultado es un único registro, turno a turno, de prompts, respuestas del modelo, llamadas a herramientas, duraciones y uso de tokens; `--open` lo muestra en el dashboard web, en `/trajectory`. Las transcripciones se leen del almacén de sesiones de cada proveedor: Claude Code, Codex, Antigravity, Grok, Qwen Code, Kiro, pi, Command Code, Kimi, DeepSeek Harness y Cursor. Se respetan `CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `KIMI_SHARE_DIR` y `DSH_HOME`. Kiro solo registra la hora de los prompts, y Cursor no registra ni horas ni resultados de herramientas, por lo que una transcripción de Cursor se muestra completa en lugar de recortarse a la sesión. Un proveedor sin transcripción legible aparece solo con sus eventos L1. `state activate`, `state archive` y `state purge` son acciones explícitas; los antiguos flags booleanos de acción se rechazan. Archiva o purga solo después de revisar un dry-run, porque estos comandos cambian el estado local.
 
 ### model {#model}
 
@@ -2106,7 +2112,7 @@ Imprime la versión actual del CLI y termina.
 | `Removed option -r. Use --project-root.` (también `--root`, `--session`, `--timeout-minutes`, `--max-age-days`) | La opción se renombró | Usa la forma que imprime el mensaje: `--project-root`, `--session-id`, `--timeout`, `--expires-after` o `--max-age` |
 | `Invalid duration: 30. Include a unit, e.g. 30s or 2m.` | Una opción de duración como `--expires-after` o `--max-age` recibió un número sin unidad | Añade una unidad, por ejemplo `30d` |
 | `Interval was rounded. Review with --dry-run, then re-run with --accept-rounded to register it.` | El valor de `--every` no es un paso cron exacto | Previsualiza con `--dry-run` y después añade `--accept-rounded` o usa `--cron` |
-| `Nothing to set: pass at least one of --gate, --budget-minutes, --description` | `oma goal set` se ejecutó sin contrato | Añade `--gate`, `--budget-minutes` o `--description` |
+| `Nothing to set: pass at least one of --gate, --budget-minutes, --end, --description` | `oma goal set` se ejecutó sin contrato | Añade `--gate`, `--budget-minutes`, `--end` o `--description` |
 
 Para problemas de instalación, proveedores, hooks y programaciones, consulta la [guía de solución de problemas](../guide/troubleshooting.md).
 

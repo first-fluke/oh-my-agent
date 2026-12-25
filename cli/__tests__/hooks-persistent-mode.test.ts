@@ -227,8 +227,9 @@ describe("persistent-mode", () => {
         const reason = (result as { reason: string }).reason;
         expect(reason).toContain("timed out after 0.3s");
         expect(reason).toContain("Stop-hook gate budget");
-        expect(reason).toContain("`oma goal set --gate lint`");
-        expect(reason).toContain("`oma goal set --gate typecheck`");
+        const set = `oma goal set --workflow ultrawork --session-id ${sid}`;
+        expect(reason).toContain(`\`${set} --gate lint\``);
+        expect(reason).toContain(`\`${set} --gate typecheck\``);
         expect(fs.writeFileSync).toHaveBeenCalledWith(
           statePath,
           expect.stringContaining('"reinforcementCount": 1'),

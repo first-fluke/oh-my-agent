@@ -64,7 +64,7 @@ Si la memoria semántica no está disponible, la instantánea usa solo los event
 
 ### Registro de eventos {#event-log}
 
-El registro de eventos es el historial de solo anexado de una sesión de OMA, guardado como `events.jsonl` en `${OMA_STATE_HOME:-~/.oma}/u/<profile>/sessions/<sid>/`. Cada línea es un evento, como `session.created`, `workflow.phase`, `gate.passed`, `decision.made` o `session.ended`. Los flujos anexan las decisiones obligatorias con `oma state emit` y las comprueban con `oma state verify`; lee el registro con `oma state get` u `oma state trajectory` en lugar de abrir el archivo. Consulta [`state`](../cli-interfaces/commands.md#state).
+El registro de eventos es el historial de solo anexado de una sesión de OMA, guardado como `events.jsonl` en `${OMA_STATE_HOME:-~/.oma}/u/<profile>/sessions/<sid>/`. Cada línea es un evento, como `session.created`, `workflow.phase`, `gate.passed`, `decision.made` o `session.ended`. Los flujos anexan las decisiones obligatorias con `oma state emit`, y al final de un flujo persistente el hook Stop pregunta por las que faltan; lee el registro con `oma state get` u `oma state trajectory` en lugar de abrir el archivo. Consulta [`state`](../cli-interfaces/commands.md#state).
 
 ## Revisión y evidencia
 

@@ -39,10 +39,9 @@ Record what was chosen. The authorization for the work covers it, but do not cal
 
 ```bash
 oma state emit "decision.made" '{"subject":"plan.api-contract","instanceId":"<plan and contract revision>","decision":"<chosen endpoint/schema/auth/error behavior and contract path>","rationale":"<caller requirements, tradeoffs, and actual decision authority>","evidence":["<contract and requirement artifact paths>"]}' --session-id {sessionId}
-oma state verify --workflow plan --checkpoint api-contract --instance "<plan and contract revision>" --session-id {sessionId}
 ```
 
-More about these commands: `.agents/skills/_shared/runtime/event-spec.md`.
+More about this command: `.agents/skills/_shared/runtime/event-spec.md`.
 
 ## 5. Tasks
 

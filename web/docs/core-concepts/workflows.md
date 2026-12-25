@@ -558,6 +558,9 @@ It neither blocks nor counts while the session waits: its subagents or backgroun
 
 - `--gate typecheck|test|lint`: the Stop hook allows the session to end **only when that package.json script passes** (run as an argv array, no shell; free-form commands are rejected by design). On failure it blocks with the output tail; failures and timeouts count toward the reinforcement limit so a red gate cannot block forever. A gate that passes ends the workflow wherever it stands, so set it near the end. `/work` and `/ultrawork` do that in their last step, with `typecheck` or `lint`, when the project has such a script and it passes.
 - `--budget-minutes <n>`: wall-clock budget from activation. Exceeding it deactivates the workflow and allows an honest partial stop, recorded on the session event trail.
+- `--end partial|failed --reason <text>`: ends a run that a limit or a missing permission stopped before it was complete. The next stop ends the workflow without running a gate and records it as failed, with the reason. `/work` and `/ultrawork` do that in their last step.
+
+Before a passing gate or `--end` ends the workflow, the hook asks once for the decisions that the run has not recorded, such as the verdict of a review round. The run receipts show which ones were due. What is still missing at the next stop goes into the session's event log as `decision.missing`.
 
 Without a contract, persistent mode behaves as described above — the contract is opt-in. See `goal set` in the [CLI commands reference](../cli-interfaces/commands.md#goal-set).
 

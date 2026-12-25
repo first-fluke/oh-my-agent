@@ -730,10 +730,10 @@ oma agent review --vendor qwen -w ./apps/web --no-uncommitted
 アクティブな永続ワークフロー（oma-mode、ultrawork、work）にゴール契約を付加します。契約は persistent-mode の Stop フックが機械的に適用するため、完了判定をモデルの判断に委ねません。
 
 ```text
-oma goal set [--workflow <name>] [--session-id <id>] [--gate <keyword>] [--budget-minutes <n>] [--description <text>]
+oma goal set [--workflow <name>] [--session-id <id>] [--gate <keyword>] [--budget-minutes <n>] [--end <status> --reason <text>] [--description <text>]
 ```
 
-`--gate`、`--budget-minutes`、`--description` の少なくとも 1 つを指定してください。指定しない場合、コマンドは `Nothing to set` で失敗します。用語集の [永続ワークフロー](../getting-started/glossary.md#persistent-workflow) と [停止ゲート](../getting-started/glossary.md#stop-gate) を参照してください。
+`--gate`、`--budget-minutes`、`--end`、`--description` の少なくとも 1 つを指定してください。指定しない場合、コマンドは `Nothing to set` で失敗します。用語集の [永続ワークフロー](../getting-started/glossary.md#persistent-workflow) と [停止ゲート](../getting-started/glossary.md#stop-gate) を参照してください。
 
 **オプション:**
 
@@ -741,14 +741,16 @@ oma goal set [--workflow <name>] [--session-id <id>] [--gate <keyword>] [--budge
 |:-----|:-----------|
 | `--gate <keyword>` | 決定的な停止ゲート: `typecheck`、`test`、`lint` のいずれかです。同名の package.json スクリプトに対応し、シェルを使わず argv 配列で実行します。設定中は、このスクリプトが **成功した場合だけ** Stop フックがワークフロー終了を許可します。失敗時は出力末尾を示して修正点を伝えます。自由形式のコマンドは拒否します。ゲート値はエージェントが書き込める状態ファイルに保存されるため、任意文字列の実行による権限回避を防ぎます。 |
 | `--budget-minutes <n>` | ワークフロー有効化からの実時間予算です。超過すると Stop フックがワークフローを無効化し、未完了でも停止を許可します（セッションイベント履歴には `gate.failed` と `gate: "budget"` を記録します）。 |
+| `--end <status>`, `--reason <text>` | 完了していない実行を `partial` または `failed` として終了し、終了の原因を記録します。次の停止時に、Orca の中でもゲートを実行せずにワークフローを終了し、理由とともに失敗として記録します。完了した実行は `--gate` で証明します。 |
 | `--description <text>` | 目的の人間向け説明。情報表示のみです。 |
 | `--workflow <name>` | 複数の永続ワークフローがある場合の対象ワークフロー。 |
-| `--session-id <id>` | 状態ファイルのベンダーセッション ID サフィックス。複数の永続ワークフローがアクティブな場合にだけ必要です。 |
+| `--session-id <id>` | 対象の実行。その実行のセッション ID、または状態ファイルのベンダーセッション ID サフィックスを指定します。`--end` を使う場合と、複数の永続ワークフローがアクティブな場合に必要です。 |
 
 **動作メモ:**
 - ゲート通過 → ワークフローを無効化し、`gate.passed` を発行して停止を許可します。
 - 各ゲート実行の予算は 25 秒です（`OMA_GATE_TIMEOUT_MS` で短くすることだけができます）。ゲート失敗とタイムアウトはどちらも再強化上限（5）に数えます。そのため、失敗し続けるゲートが停止を永遠に妨げることはありません。`--gate test` は、`test` スクリプトがこの予算内に余裕を持って終わる場合にだけ使ってください。
 - セッションがサブエージェントやバックグラウンドコマンドを待っている間と、[Orca の中](../core-concepts/parallel-execution.md#inside-orca)では、停止が許可され、ゲートは実行されません。`--budget-minutes` はその間も有効です。
+- ゲートの通過または `--end` でワークフローが終了する前に、Stop フックは、その実行がまだ記録していない必須の決定を 1 回だけ尋ねます。同じ一覧は [`state verify`](#state) で確認できます。
 - 目標契約がなければ、永続モードは従来どおり動作します（再強化プロンプトだけです）。契約は完全なオプトインです。
 
 **例:**
@@ -758,6 +760,9 @@ oma goal set --gate typecheck
 
 # Bound an autonomous run: stop honestly after 2 hours even if incomplete
 oma goal set --workflow ultrawork --budget-minutes 120
+
+# A limit ended the run before it was complete
+oma goal set --session-id 20261225-101500 --end partial --reason "no review round is left"
 ```
 
 ### goal cycle {#goal-cycle}
@@ -1846,14 +1851,15 @@ oma state get <session-id> --json
 oma state trajectory <session-id>
 oma state trajectory <session-id> --open
 oma state decisions list work --json
+oma state verify --workflow work --session-id <session-id> --json
 oma state verify --workflow work --checkpoint remediation-choice --instance <review-round> --session-id <session-id> --json
 oma state archive --older-than 90d --dry-run --json
 oma state purge --older-than 90d --dry-run --json
 ```
 
-`state verify` には `--workflow`、`--checkpoint`、`--instance` が必要です。ワークフローのチェックポイントは `state decisions list <workflow>` で一覧表示します。`state summary [session-id]` はセッション要約を連携ストアへエクスポートします。
+`state verify --workflow <name>` は、`work`、`ultrawork`、`oma-mode` の実行が記録すべきだったのに記録していない決定を一覧にします。どの決定が必要だったかは実行レシートからわかります。`--checkpoint` と `--instance` を付けると、任意のワークフローの決定を 1 つだけ確認します。ワークフローのチェックポイントは `state decisions list <workflow>` で一覧表示します。`state summary [session-id]` はセッション要約を連携ストアへエクスポートします。
 
-`state emit` はカテゴリとセッションメタデータを明示した [L1](../getting-started/glossary.md#l1-and-l2-memory) イベントを記録します。`state migrate` は従来セッションを選択プロファイルへ移します。`state repair` は壊れた状態ファイルを修復します。`state decisions list` と `state inject-log list|get` は必須判断と注入監査エントリを確認します。`state trajectory` は、セッションの L1 イベントと、そのセッションが実行されたベンダーセッションのトランスクリプトを結合し、ターンごとの記録として表示します。記録にはプロンプト、モデル応答、ツール呼び出し、所要時間、トークン使用量が含まれます。`--open` を付けると Web ダッシュボードの `/trajectory` で開きます。トランスクリプトは各ベンダーのセッションストアから読み込み、Claude Code、Codex、Antigravity、Grok、Qwen Code、Kiro、pi、Command Code、Kimi、DeepSeek Harness、Cursor に対応しています。`CLAUDE_CONFIG_DIR`、`CODEX_HOME`、`KIMI_SHARE_DIR`、`DSH_HOME` の設定に従います。Kiro はプロンプトにしか時刻を記録せず、Cursor は時刻もツールの結果も記録しません。そのため Cursor のトランスクリプトはセッションの範囲で切り出さず、全体を表示します。トランスクリプトを読み込めないベンダーは L1 イベントのみを表示します。`state activate`、`state archive`、`state purge` は明示的な操作で、古い真偽値フラグは拒否されます。状態を変更するため、dry-run を確認してから archive または purge を実行します。
+`state emit` はカテゴリとセッションメタデータを明示した [L1](../getting-started/glossary.md#l1-and-l2-memory) イベントを記録します。ワークフローが求める決定に、何についての決定かを示す `instanceId` がない場合は拒否します。`state migrate` は従来セッションを選択プロファイルへ移します。`state repair` は壊れた状態ファイルを修復します。`state decisions list` と `state inject-log list|get` は必須判断と注入監査エントリを確認します。`state trajectory` は、セッションの L1 イベントと、そのセッションが実行されたベンダーセッションのトランスクリプトを結合し、ターンごとの記録として表示します。記録にはプロンプト、モデル応答、ツール呼び出し、所要時間、トークン使用量が含まれます。`--open` を付けると Web ダッシュボードの `/trajectory` で開きます。トランスクリプトは各ベンダーのセッションストアから読み込み、Claude Code、Codex、Antigravity、Grok、Qwen Code、Kiro、pi、Command Code、Kimi、DeepSeek Harness、Cursor に対応しています。`CLAUDE_CONFIG_DIR`、`CODEX_HOME`、`KIMI_SHARE_DIR`、`DSH_HOME` の設定に従います。Kiro はプロンプトにしか時刻を記録せず、Cursor は時刻もツールの結果も記録しません。そのため Cursor のトランスクリプトはセッションの範囲で切り出さず、全体を表示します。トランスクリプトを読み込めないベンダーは L1 イベントのみを表示します。`state activate`、`state archive`、`state purge` は明示的な操作で、古い真偽値フラグは拒否されます。状態を変更するため、dry-run を確認してから archive または purge を実行します。
 
 ### model {#model}
 
@@ -2096,7 +2102,7 @@ oma version
 | `Removed option -r. Use --project-root.`（`--root`、`--session`、`--timeout-minutes`、`--max-age-days` も同様） | オプション名が変更されました | メッセージが示す表記を使います: `--project-root`、`--session-id`、`--timeout`、`--expires-after` または `--max-age` |
 | `Invalid duration: 30. Include a unit, e.g. 30s or 2m.` | `--expires-after` や `--max-age` などの期間オプションに単位なしの数値が渡されました | `30d` のように単位を付けます |
 | `Interval was rounded. Review with --dry-run, then re-run with --accept-rounded to register it.` | `--every` の値が cron のきれいな間隔になりません | `--dry-run` でプレビューしてから `--accept-rounded` を付けるか、`--cron` を使います |
-| `Nothing to set: pass at least one of --gate, --budget-minutes, --description` | 契約を指定せずに `oma goal set` を実行しました | `--gate`、`--budget-minutes`、`--description` のいずれかを付けます |
+| `Nothing to set: pass at least one of --gate, --budget-minutes, --end, --description` | 契約を指定せずに `oma goal set` を実行しました | `--gate`、`--budget-minutes`、`--end`、`--description` のいずれかを付けます |
 
 インストール、ベンダー、フック、スケジュールの問題については [トラブルシューティングガイド](../guide/troubleshooting.md) を参照してください。
 

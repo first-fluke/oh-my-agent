@@ -543,6 +543,9 @@ Nie blokuje ani nie liczy, dopóki sesja czeka: jej subagenci lub polecenia w tl
 
 - `--gate typecheck|test|lint`: hook Stop pozwala zakończyć sesję **wyłącznie wtedy, gdy przejdzie skrypt tego pakietu w package.json** (uruchamiany jako tablica argv, bez powłoki; polecenia dowolnego formatu są celowo odrzucane). Po błędzie blokuje z końcówką wyjścia; błędy i timeouty liczą się do limitu wzmocnienia, więc czerwona bramka nie może blokować wiecznie. Bramka, która przechodzi, kończy workflow bez względu na to, w którym jest miejscu, więc ustaw ją dopiero pod koniec. `/work` i `/ultrawork` robią to w ostatnim kroku, używając `typecheck` lub `lint`, jeśli projekt ma taki skrypt i on przechodzi.
 - `--budget-minutes <n>`: budżet czasu zegarowego od aktywacji. Po przekroczeniu dezaktywuje workflow i pozwala na uczciwe częściowe zatrzymanie, zapisane w śladzie zdarzeń sesji.
+- `--end partial|failed --reason <text>`: kończy przebieg, który limit albo brak uprawnienia zatrzymał przed ukończeniem. Następne zatrzymanie kończy workflow bez uruchamiania bramki i zapisuje go jako nieudany, wraz z powodem. `/work` i `/ultrawork` robią to w ostatnim kroku.
+
+Zanim bramka, która przeszła, albo `--end` zakończy workflow, hook raz pyta o decyzje, których przebieg nie zapisał, na przykład o werdykt rundy przeglądu. Które były wymagane, pokazują potwierdzenia uruchomień. To, czego brakuje jeszcze przy następnym zatrzymaniu, trafia do dziennika zdarzeń sesji jako `decision.missing`.
 
 Bez kontraktu tryb trwały zachowuje się jak opisano wyżej — kontrakt jest opcjonalny. Zobacz `goal set` w [referencji poleceń CLI](../cli-interfaces/commands.md#goal-set).
 

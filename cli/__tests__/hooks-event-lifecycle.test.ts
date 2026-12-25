@@ -22,6 +22,7 @@ import {
   deriveMeta,
   emitEvent,
   metaPath,
+  projectStateDir,
   readEvents,
   readIndex,
   setActiveSession,
@@ -104,7 +105,7 @@ describe("persistent stop event lifecycle", () => {
   });
 
   it("ends a successful gate stop and clears only this session's active pointers", async () => {
-    mode();
+    mode({ decisionsAsked: true });
     expect(await run({ kind: "stop", cwd: projectDir }, context())).toBeNull();
     expect(readEvents(projectDir, omaSid)).toEqual(
       expect.arrayContaining([
@@ -231,7 +232,7 @@ describe("persistent stop event lifecycle", () => {
   });
 
   it("keeps terminal persistence intact when optional summary export fails", async () => {
-    mode();
+    mode({ decisionsAsked: true });
     writeFileSync(
       join(projectDir, ".agents", "state", "memories"),
       "blocked summary directory",
@@ -442,8 +443,152 @@ describe("persistent stop event lifecycle", () => {
     });
   });
 
+  describe("when the run has not recorded its decisions", () => {
+    const stop = () => run({ kind: "stop", cwd: projectDir }, context());
+    const recorded = (kind: string) =>
+      readEvents(projectDir, omaSid)
+        .filter((event) => event.kind === kind)
+        .map((event) => event.payload);
+    const decide = (subject: string) =>
+      emitEvent(projectDir, omaSid, {
+        kind: "decision.made",
+        payload: { subject, instanceId: "1", decision: "a", rationale: "b" },
+      });
+
+    it("asks once when the gate has passed, then records what stays missing", async () => {
+      const stateFile = mode();
+      const question = await stop();
+      expect(question?.type).toBe("block");
+      const { reason } = question as { reason: string };
+      expect(reason).toContain("ultrawork.plan-approved: the approved plan");
+      expect(reason).toContain("ultrawork.refine-outcome: the REFINE phase");
+      expect(reason).toContain(".agents/workflows/ultrawork.md");
+      expect(readMode(stateFile).reinforcementCount).toBe(0);
+      expect(recorded("session.ended")).toEqual([]);
+
+      decide("ultrawork.plan-approved");
+      expect(await stop()).toBeNull();
+      expect(existsSync(stateFile)).toBe(false);
+      expect(recorded("decision.missing")).toEqual([
+        expect.objectContaining({
+          workflow: "ultrawork",
+          checkpoint: "refine-outcome",
+          instanceId: "the REFINE phase",
+        }),
+      ]);
+      expect(recorded("session.ended")).toEqual([
+        expect.objectContaining({ status: "completed" }),
+      ]);
+    });
+
+    it("asks nothing when they are all there", async () => {
+      mode();
+      decide("ultrawork.plan-approved");
+      decide("ultrawork.refine-outcome");
+      expect(await stop()).toBeNull();
+      expect(recorded("decision.missing")).toEqual([]);
+    });
+
+    it("does not ask while the gate fails", async () => {
+      vi.mocked(spawn).mockImplementation(() => gateChild(1));
+      mode();
+      const reason = ((await stop()) as { reason: string }).reason;
+      expect(reason).toContain("FAILED");
+      expect(reason).not.toContain("ultrawork.plan-approved");
+    });
+
+    it("names them where no check of the project proves the end", async () => {
+      mode({ goal: undefined });
+      const reason = ((await stop()) as { reason: string }).reason;
+      expect(reason).toContain(
+        "ultrawork.plan-approved (the approved plan), ultrawork.refine-outcome (the REFINE phase). Then delete the state file",
+      );
+    });
+  });
+
+  describe("when the agent ends the run before it is complete", () => {
+    const stop = () => run({ kind: "stop", cwd: projectDir }, context());
+    const ended = () =>
+      readEvents(projectDir, omaSid).find(
+        (event) => event.kind === "session.ended",
+      )?.payload;
+    const end = (status: "partial" | "failed") => ({
+      completion: { gate: "test" },
+      end: { status, reason: "no review round is left" },
+    });
+
+    it.each(["partial", "failed"] as const)(
+      "ends the workflow at the next stop: %s",
+      async (status) => {
+        const stateFile = mode({ goal: end(status) });
+        expect(await stop()).toBeNull();
+        expect(existsSync(stateFile)).toBe(false);
+        expect(ended()).toMatchObject({
+          status: "failed",
+          reason: `ended_${status}`,
+          summary: "no review round is left",
+        });
+        // A run that is not complete has nothing to prove.
+        expect(spawn).not.toHaveBeenCalled();
+      },
+    );
+
+    it("does so inside Orca too, and with open subagents", async () => {
+      vi.stubEnv("ORCA_TERMINAL_HANDLE", "orca");
+      const stateFile = mode({ goal: end("partial") });
+      expect(
+        await run(
+          { kind: "stop", cwd: projectDir, backgroundWork: true },
+          context(),
+        ),
+      ).toBeNull();
+      expect(existsSync(stateFile)).toBe(false);
+    });
+
+    it("asks once for the decisions made until then", async () => {
+      const at = (seconds: number) =>
+        new Date(Date.now() + seconds * 1_000).toISOString();
+      const runs = join(projectStateDir(projectDir), "agent-runs");
+      mkdirSync(runs, { recursive: true });
+      writeFileSync(
+        join(runs, "review-1.json"),
+        JSON.stringify({
+          sessionId: omaSid,
+          taskId: "review",
+          agentId: "qa-reviewer",
+          status: "completed",
+          startedAt: at(1),
+          finishedAt: at(2),
+        }),
+      );
+      const results = join(projectDir, ".agents", "results");
+      mkdirSync(results, { recursive: true });
+      writeFileSync(
+        join(results, `plan-${omaSid}.json`),
+        JSON.stringify({ tasks: [{ id: "review" }] }),
+      );
+
+      const stateFile = mode({ workflow: "work", goal: end("partial") });
+      const reason = ((await stop()) as { reason: string }).reason;
+      expect(reason).toContain("work.qa-verdict: review round 1");
+      expect(existsSync(stateFile)).toBe(true);
+      expect(await stop()).toBeNull();
+      expect(ended()).toMatchObject({ reason: "ended_partial" });
+    });
+
+    it("tells a stopped agent of this way", async () => {
+      const way = `oma goal set --workflow ultrawork --session-id ${vendorSid} --end partial --reason`;
+      mode({ goal: undefined });
+      expect(((await stop()) as { reason: string }).reason).toContain(way);
+
+      vi.mocked(spawn).mockImplementation(() => gateChild(1));
+      mode();
+      expect(((await stop()) as { reason: string }).reason).toContain(way);
+    });
+  });
+
   it("does not end a shared session while another workflow still needs a retry", async () => {
-    mode();
+    mode({ decisionsAsked: true });
     mode({ workflow: "work", goal: undefined });
     expect(
       (await run({ kind: "stop", cwd: projectDir }, context()))?.type,

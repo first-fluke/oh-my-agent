@@ -5,6 +5,7 @@ import {
   listRequiredDecisionCheckpoints,
   resolveDecisionVerifierSid,
   verifyRequiredDecisions,
+  verifyRunDecisions,
 } from "../../state/decision-verifier.js";
 import { setActiveSession } from "../../state/events.js";
 import {
@@ -188,15 +189,17 @@ export function registerState(program: Command): void {
   addOutputOptions(
     program
       .command("state:verify")
-      .description("Verify required L1 events for a workflow checkpoint")
-      .requiredOption("--workflow <workflow>", "Workflow name")
-      .requiredOption(
-        "--checkpoint <checkpoint>",
-        "Required decision checkpoint",
+      .description(
+        "Verify that a workflow checkpoint, or a whole run, has its decisions",
       )
-      .requiredOption(
+      .requiredOption("--workflow <workflow>", "Workflow name")
+      .option(
+        "--checkpoint <checkpoint>",
+        "Required decision checkpoint (without it: every decision that a run of work, ultrawork or oma-mode needs)",
+      )
+      .option(
         "--instance <id>",
-        "Current finding, revision, or attempt identifier",
+        "Current finding, revision, or attempt identifier (with --checkpoint)",
       )
       .option("--sid <sid>", "Target session id")
       .option("--category <category>", "Active category lookup", "main")
@@ -208,19 +211,44 @@ export function registerState(program: Command): void {
     runAction(
       async (options) => {
         const { workflow, checkpoint } = options;
+        if (options.instance && !checkpoint)
+          throw new Error("--instance belongs to a --checkpoint");
         const projectDir = resolveProjectRoot();
         const sid = resolveDecisionVerifierSid({
           projectDir,
           sid: options.sid,
           category: options.category,
         });
+        const emitMissing = options.emitMissing !== false;
+        if (!checkpoint) {
+          const run = await verifyRunDecisions({
+            projectDir,
+            sid,
+            workflow,
+            emitMissing,
+          });
+          printResult(options, run, ({ ok, missing }) =>
+            ok
+              ? `Every decision of this /${workflow} run is recorded -> ${sid}`
+              : [
+                  `Not recorded in this /${workflow} run -> ${sid}:`,
+                  ...missing.map(
+                    ({ subject, instanceId }) =>
+                      `  - ${subject}: ${instanceId}`,
+                  ),
+                  "Leave out a decision that was never made.",
+                ].join("\n"),
+          );
+          if (!run.ok) process.exitCode = 1;
+          return;
+        }
         const result = await verifyRequiredDecisions({
           projectDir,
           sid,
           workflow,
           checkpoint,
           instanceId: options.instance,
-          emitMissing: options.emitMissing !== false,
+          emitMissing,
         });
         printResult(options, result, ({ ok, instanceId, missing }) =>
           [

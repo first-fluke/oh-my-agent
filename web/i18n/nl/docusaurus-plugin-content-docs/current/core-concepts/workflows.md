@@ -543,6 +543,9 @@ Hij blokkeert en telt niet zolang de sessie wacht: haar subagenten of achtergron
 
 - `--gate typecheck|test|lint`: de Stop-hook laat de sessie **alleen eindigen wanneer dat `package.json`-script slaagt** (als argv-array uitgevoerd, zonder shell; vrije commando's worden bewust geweigerd). Bij falen blokkeert de hook met de staart van de output; fouten en time-outs tellen mee voor de reinforcementlimiet zodat een rode gate niet eeuwig blokkeert. Een gate die slaagt beëindigt de workflow, waar die ook staat; stel hem dus pas tegen het einde in. `/work` en `/ultrawork` doen dat in hun laatste stap, met `typecheck` of `lint`, als het project zo'n script heeft en het slaagt.
 - `--budget-minutes <n>`: wall-clockbudget vanaf activatie. Bij overschrijding wordt de workflow gedeactiveerd en kan een eerlijke gedeeltelijke stop worden gemaakt, vastgelegd in het eventlog van de sessie.
+- `--end partial|failed --reason <text>`: beëindigt een run die door een limiet of een ontbrekende toestemming is gestopt voordat hij klaar was. De volgende stop beëindigt de workflow zonder gaterun en legt hem met de reden vast als mislukt. `/work` en `/ultrawork` doen dat in hun laatste stap.
+
+Voordat een geslaagde gate of `--end` de workflow beëindigt, vraagt de hook één keer naar de beslissingen die de run niet heeft vastgelegd, zoals het oordeel van een reviewronde. De run-receipts laten zien welke nodig waren. Wat bij de volgende stop nog ontbreekt, komt als `decision.missing` in het eventlog van de sessie.
 
 Zonder contract werkt de persistente modus zoals hierboven beschreven — het contract is opt-in. Zie `goal set` in de [CLI-commandoreferentie](../cli-interfaces/commands.md#goal-set).
 

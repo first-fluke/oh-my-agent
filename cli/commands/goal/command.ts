@@ -27,6 +27,9 @@ import { registerGoalCycle } from "./cycle.js";
  */
 const GATE_KEYWORDS = new Set(["typecheck", "test", "lint"]);
 
+/** The ends that need no gate. A completed run proves itself with one. */
+const OPEN_ENDS = new Set(["partial", "failed"]);
+
 interface PersistentModeState {
   workflow: string;
   sessionId: string;
@@ -37,6 +40,7 @@ interface PersistentModeState {
     description?: string;
     budget?: { wallClockMinutes?: number };
     completion?: { gate?: string };
+    end?: { status: string; reason: string };
   };
 }
 
@@ -56,6 +60,10 @@ function findStateFiles(
         (!session || f.endsWith(`-state-${session}.json`)),
     )
     .map((f) => path.join(stateDir, f));
+}
+
+function readState(file: string): PersistentModeState {
+  return JSON.parse(fs.readFileSync(file, "utf-8"));
 }
 
 interface GoalStatusOptions {
@@ -103,9 +111,7 @@ function resolveStatusSid(
         : "unverified (no session found; select an OMA session with --session-id)",
     );
   }
-  const state = JSON.parse(
-    fs.readFileSync(candidates[0] as string, "utf-8"),
-  ) as PersistentModeState;
+  const state = readState(candidates[0] as string);
   if (!state.omaSid) {
     throw new Error("unverified (selected workflow has no OMA session id)");
   }
@@ -217,7 +223,10 @@ export function registerGoal(program: Command): void {
         "--workflow <name>",
         "Persistent workflow to target (required when several are active)",
       )
-      .option("--session <id>", "Vendor session id suffix of the state file")
+      .option(
+        "--session <id>",
+        "Session of the run, or the vendor session id suffix of its state file",
+      )
       .option(
         "--gate <keyword>",
         "Stop gate keyword: typecheck | test | lint (maps to the package.json script of that name; free-form commands are rejected)",
@@ -226,11 +235,17 @@ export function registerGoal(program: Command): void {
         "--budget-minutes <n>",
         "Wall-clock budget in minutes from activation; exceeding it allows an honest partial stop",
       )
+      .option(
+        "--end <status>",
+        "End a run that is not complete: partial | failed (with --session-id and --reason). The next stop ends the workflow",
+      )
+      .option("--reason <text>", "What ended the run (with --end)")
       .option("--description <text>", "Human description of the objective"),
   ).action(
     runAction(
       (options) => {
-        const { gate, description, workflow, session } = options;
+        const { gate, description, workflow, session, end } = options;
+        const reason = options.reason?.trim();
         if (gate && !GATE_KEYWORDS.has(gate))
           throw new Error(
             `--gate must be one of: ${[...GATE_KEYWORDS].join(", ")} (got ${JSON.stringify(gate)}). ` +
@@ -239,15 +254,28 @@ export function registerGoal(program: Command): void {
         const minutes = options.budgetMinutes && Number(options.budgetMinutes);
         if (minutes !== undefined && !(minutes > 0 && Number.isFinite(minutes)))
           throw new Error("--budget-minutes must be a positive number");
-        if (!gate && !minutes && !description)
+        if (end && !OPEN_ENDS.has(end))
           throw new Error(
-            "Nothing to set: pass at least one of --gate, --budget-minutes, --description",
+            `--end must be one of: ${[...OPEN_ENDS].join(", ")} (got ${JSON.stringify(end)}). A completed run is proved with --gate.`,
           );
-        const [file, ...others] = findStateFiles(
-          resolveProjectRoot(),
-          workflow,
-          session,
-        );
+        if (Boolean(end) !== Boolean(reason))
+          throw new Error("--end and --reason belong together");
+        if (end && !session)
+          throw new Error(
+            "--end needs --session-id, so that it cannot end the run of another chat",
+          );
+        if (!gate && !minutes && !description && !end)
+          throw new Error(
+            "Nothing to set: pass at least one of --gate, --budget-minutes, --end, --description",
+          );
+        const root = resolveProjectRoot();
+        const named = findStateFiles(root, workflow, session);
+        const [file, ...others] =
+          session && named.length === 0
+            ? findStateFiles(root, workflow).filter(
+                (candidate) => readState(candidate).omaSid === session,
+              )
+            : named;
         if (!file)
           throw new Error(
             "No active persistent-workflow state file found. Start a persistent workflow (ultrawork/work/oma-mode) first, or check --workflow/--session-id.",
@@ -256,14 +284,13 @@ export function registerGoal(program: Command): void {
           throw new Error(
             `Multiple active state files match — disambiguate with --workflow/--session-id:\n${[file, ...others].map((f) => `  ${path.basename(f)}`).join("\n")}`,
           );
-        const state: PersistentModeState = JSON.parse(
-          fs.readFileSync(file, "utf-8"),
-        );
+        const state = readState(file);
         const goal = { ...state.goal };
         if (description) goal.description = description;
         if (minutes)
           goal.budget = { ...goal.budget, wallClockMinutes: minutes };
         if (gate) goal.completion = { ...goal.completion, gate };
+        if (end && reason) goal.end = { status: end, reason };
         fs.writeFileSync(file, JSON.stringify({ ...state, goal }, null, 2));
         printResult(options, { file: path.basename(file), goal }, () =>
           [
@@ -273,6 +300,8 @@ export function registerGoal(program: Command): void {
               `  stop gate: ${goal.completion.gate} (stop is allowed only when this package script passes)`,
             goal.budget?.wallClockMinutes &&
               `  budget: ${goal.budget.wallClockMinutes} minutes wall-clock (exceeding it allows an honest partial stop)`,
+            goal.end &&
+              `  end: ${goal.end.status} (${goal.end.reason}); the next stop ends the workflow`,
           ]
             .filter(Boolean)
             .join("\n"),

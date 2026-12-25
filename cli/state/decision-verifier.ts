@@ -3,6 +3,11 @@ import {
   validateEventEnvelope,
 } from "../../.agents/hooks/core/event-contract.ts";
 import {
+  type MissingDecision,
+  missingDecisions,
+} from "../../.agents/hooks/core/workflow-decisions.ts";
+import { AGENT_DECISIONS } from "./agent-decision-catalog.js";
+import {
   emitEventWithMemory,
   getActiveSid,
   readEvents,
@@ -162,6 +167,91 @@ export function listRequiredDecisionCheckpoints(
 ): RequiredDecisionTable {
   if (!workflow) return REQUIRED_DECISIONS;
   return { [workflow]: REQUIRED_DECISIONS[workflow] ?? {} };
+}
+
+/**
+ * Checks a decision before it is written, so that no second command has to. One
+ * of a workflow checkpoint is refused when it does not say what it is about: no
+ * check could tell it from an older one. Returns a note when the subject names a
+ * workflow but none of its checkpoints, as a misspelled one does.
+ */
+export function checkDecision(
+  payload: Record<string, unknown> | undefined,
+): string | undefined {
+  const subject = String(payload?.subject ?? "");
+  const [workflow = "", checkpoint = ""] = subject.split(/\.(.*)/s);
+  const checkpoints = REQUIRED_DECISIONS[workflow];
+  if (!checkpoints) return undefined;
+  if (checkpoints[checkpoint]) {
+    if (isNonblankEventText(payload?.instanceId)) return undefined;
+    throw new Error(
+      `${subject} needs an "instanceId": what the decision is about, such as the plan revision and the review round.`,
+    );
+  }
+  const known =
+    checkpoint === "route-selection" ||
+    Object.values(AGENT_DECISIONS)
+      .flat()
+      .some((decision) => decision.subject === subject);
+  return known
+    ? undefined
+    : `Note: ${subject} is none of the decisions that /${workflow} asks for (${Object.keys(
+        checkpoints,
+      )
+        .map((name) => `${workflow}.${name}`)
+        .join(", ")}).`;
+}
+
+export interface RunDecisions {
+  sid: string;
+  workflow: string;
+  ok: boolean;
+  missing: MissingDecision[];
+}
+
+/** The workflows whose receipts tell which decisions a whole run needs. */
+const RUN_WORKFLOWS = ["work", "ultrawork", "oma-mode"];
+
+/** What the Stop hook asks when a run ends, for hosts where no such hook runs. */
+export async function verifyRunDecisions(args: {
+  projectDir: string;
+  sid: string;
+  workflow: string;
+  emitMissing?: boolean;
+}): Promise<RunDecisions> {
+  const { projectDir, sid, workflow } = args;
+  if (!RUN_WORKFLOWS.includes(workflow)) {
+    throw new Error(
+      `Pass --checkpoint and --instance. Only a run of ${RUN_WORKFLOWS.join(", ")} can be checked without them.`,
+    );
+  }
+  const missing = missingDecisions({
+    projectDir,
+    sid,
+    workflow,
+    completed: true,
+  });
+  if (missing.length === 0 && readEvents(projectDir, sid).length === 0) {
+    throw new Error(
+      `Session ${sid} has no records. Pass the --session-id that the decisions were recorded under.`,
+    );
+  }
+  if (args.emitMissing !== false) {
+    for (const { subject, instanceId } of missing) {
+      const [owner, checkpoint] = subject.split(".");
+      await emitEventWithMemory(projectDir, sid, {
+        kind: "decision.missing",
+        payload: {
+          workflow: owner,
+          checkpoint,
+          instanceId,
+          missing: [{ subject }],
+          remediation: "Record it with `oma state emit`.",
+        },
+      });
+    }
+  }
+  return { sid, workflow, ok: missing.length === 0, missing };
 }
 
 export function resolveDecisionVerifierSid(args: {

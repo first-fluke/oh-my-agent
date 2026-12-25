@@ -178,7 +178,7 @@ describe("shared execution policy", () => {
     expect(work).toContain("report `partial` or `failed`, never `completed`");
     // A gate that passes ends the workflow wherever it stands, so only the last
     // step may set one.
-    expect(work.indexOf("`oma goal set --gate typecheck`")).toBeGreaterThan(
+    expect(work.indexOf("--gate typecheck`")).toBeGreaterThan(
       work.indexOf("## 8. Report"),
     );
     expect(ultrawork).not.toContain("oma goal set");

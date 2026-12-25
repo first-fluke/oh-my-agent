@@ -64,7 +64,7 @@ Jeśli pamięć semantyczna jest niedostępna, migawka korzysta wyłącznie z lo
 
 ### Dziennik zdarzeń {#event-log}
 
-Dziennik zdarzeń to zapis sesji OMA, do którego można tylko dopisywać, przechowywany jako `events.jsonl` w `${OMA_STATE_HOME:-~/.oma}/u/<profile>/sessions/<sid>/`. Każda linia to jedno zdarzenie, np. `session.created`, `workflow.phase`, `gate.passed`, `decision.made` albo `session.ended`. Workflowy dopisują wymagane decyzje przez `oma state emit` i sprawdzają je przez `oma state verify`; odczytuj dziennik poleceniem `oma state get` albo `oma state trajectory`, zamiast otwierać plik. Zobacz [`state`](../cli-interfaces/commands.md#state).
+Dziennik zdarzeń to zapis sesji OMA, do którego można tylko dopisywać, przechowywany jako `events.jsonl` w `${OMA_STATE_HOME:-~/.oma}/u/<profile>/sessions/<sid>/`. Każda linia to jedno zdarzenie, np. `session.created`, `workflow.phase`, `gate.passed`, `decision.made` albo `session.ended`. Workflowy dopisują wymagane decyzje przez `oma state emit`, a na końcu trwałego workflowu hook Stop pyta o brakujące; odczytuj dziennik poleceniem `oma state get` albo `oma state trajectory`, zamiast otwierać plik. Zobacz [`state`](../cli-interfaces/commands.md#state).
 
 ## Przegląd i dowody {#review-and-evidence}
 

@@ -545,6 +545,9 @@ Nó không chặn và không đếm trong khi session đang chờ: subagent ho�
 
 - `--gate typecheck|test|lint`: Stop hook cho phép session kết thúc **chỉ khi script package.json đó pass** (chạy dưới dạng mảng argv, không qua shell; lệnh tự do bị từ chối theo thiết kế). Khi thất bại, hook chặn và hiển thị phần cuối của output; các lần thất bại và timeout được tính vào giới hạn tăng cường nên gate đỏ không thể chặn mãi mãi. Gate pass sẽ kết thúc workflow dù đang ở bước nào, vì vậy hãy đặt gate gần cuối. `/work` và `/ultrawork` làm việc đó ở bước cuối với `typecheck` hoặc `lint`, khi project có script đó và script pass.
 - `--budget-minutes <n>`: ngân sách thời gian thực tính từ lúc kích hoạt. Vượt ngân sách sẽ vô hiệu hóa workflow và cho phép dừng một phần một cách trung thực, được ghi vào chuỗi event của session.
+- `--end partial|failed --reason <text>`: kết thúc một lần chạy bị dừng trước khi hoàn thành vì chạm giới hạn hoặc thiếu quyền. Lần dừng tiếp theo kết thúc workflow mà không chạy gate và ghi nhận là thất bại kèm lý do. `/work` và `/ultrawork` làm việc đó ở bước cuối.
+
+Trước khi một gate đã pass hoặc `--end` kết thúc workflow, hook hỏi một lần về các quyết định mà lần chạy chưa ghi, chẳng hạn verdict của một vòng review. Biên nhận run cho biết những quyết định nào là cần thiết. Những gì vẫn còn thiếu ở lần dừng tiếp theo được ghi vào event log của session dưới dạng `decision.missing`.
 
 Không có contract, chế độ liên tục hoạt động như mô tả ở trên — contract là tùy chọn bật thêm. Xem `goal set` trong [tham chiếu lệnh CLI](../cli-interfaces/commands.md#goal-set).
 
