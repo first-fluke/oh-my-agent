@@ -19,6 +19,7 @@ import {
 import { run } from "../../.agents/hooks/core/persistent-mode.ts";
 import {
   activateWorkflowSession,
+  createEventId,
   deriveMeta,
   emitEvent,
   metaPath,
@@ -748,6 +749,20 @@ describe("event projection lifecycle", () => {
       payload: { status: "completed", reason: "workflow_done" },
     });
     expect(readIndex(projectDir).active).toEqual({ sibling: "oma-sibling" });
+  });
+
+  it("makes ids that only grow within one process", () => {
+    const ids = Array.from({ length: 5000 }, () => createEventId());
+
+    expect(ids.every((id) => /^[0-9a-z]{18}$/.test(id))).toBe(true);
+    expect(
+      ids.every((id, index) => {
+        const before = ids[index - 1];
+        return before === undefined || before.localeCompare(id) < 0;
+      }),
+    ).toBe(true);
+    // A caller that brings its own time gets that time.
+    expect(createEventId(0).startsWith("0".repeat(10))).toBe(true);
   });
 
   it("rejects malformed terminal payloads before appending or clearing active markers", () => {
