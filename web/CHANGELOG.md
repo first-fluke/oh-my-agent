@@ -1,5 +1,12 @@
 # Changelog
 
+## [20.7.0](https://github.com/first-fluke/oh-my-agent/compare/web-v20.6.0...web-v20.7.0) (2026-12-26)
+
+
+### Features
+
+* **cli:** bring back a delivered file as it was claimed ([#1690](https://github.com/first-fluke/oh-my-agent/issues/1690)) ([f4be1ec](https://github.com/first-fluke/oh-my-agent/commit/f4be1ec9021c5b37ddbe28d6b993d5ea3b1ffaca))
+
 ## [20.6.0](https://github.com/first-fluke/oh-my-agent/compare/web-v20.5.2...web-v20.6.0) (2026-12-26)
 
 
