@@ -400,6 +400,24 @@ describe("session recovery", () => {
       );
       expect(reason()).not.toContain("oma agent restore");
     });
+    it("says so when a run elsewhere has claimed what is there now", () => {
+      writeFileSync(
+        join(root, ".agents/results/plan-s2.json"),
+        JSON.stringify({ tasks: [testTask("B", { inputs: ["b.txt"] })] }),
+      );
+      const { runId } = beginAgentRun({
+        root,
+        workspace: root,
+        agentId: "qa-reviewer",
+        sessionId: "s2",
+        taskId: "B",
+        vendor: "test",
+      });
+      finishAgentRun(root, runId, 0, claim);
+      expect(reason()).toContain(
+        `But run ${runId} of task B in session s2 has claimed the content of ${name} that is there now. Bringing the old one back would break that claim, so oma agent restore ${first} leaves this file as it is: take the second way for it.`,
+      );
+    });
     it("holds again with the claimed content", () => {
       writeFileSync(join(root, name), "both hunks");
       expect(planSessionResume(root, "s1").tasks[0]?.status).toBe("reused");

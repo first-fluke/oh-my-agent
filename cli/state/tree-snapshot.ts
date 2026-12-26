@@ -317,8 +317,11 @@ export function changedFiles(
 
 const nameOf = (snapshot: TreeSnapshot) => sha256Hex(JSON.stringify(snapshot));
 
+/** The folder of the snapshots, beside the records of the runs. */
+export const SNAPSHOTS = "snapshots";
+
 const snapshotPath = (project: string, name: string) =>
-  join(runtimeStateDir(project, "agent-runs"), "snapshots", `${name}.json`);
+  join(runtimeStateDir(project, "agent-runs"), SNAPSHOTS, `${name}.json`);
 
 /** Keep a snapshot beside the receipts, equal ones once. Returns its name. */
 export function saveSnapshot(project: string, snapshot: TreeSnapshot): string {

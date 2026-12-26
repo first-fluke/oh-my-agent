@@ -9,8 +9,23 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { useGitProject } from "./__fixtures__/git-project.js";
+import {
+  type AgentRun,
+  beginAgentRun,
+  finishAgentRun,
+  listAgentRuns,
+  verifyAgentRun,
+} from "./agent-results.js";
+import { readCopy, restoreDelivered } from "./delivered-files.js";
 import { profileDir, sessionsDir } from "./events.js";
-import { gcOrphanSessions, ORPHAN_SESSION_MIN_AGE_MS } from "./session-gc.js";
+import { runtimeStateDir } from "./project-runtime.js";
+import {
+  gcOrphanSessions,
+  gcProjectSessions,
+  ORPHAN_SESSION_MIN_AGE_MS,
+} from "./session-gc.js";
+import { loadSnapshot } from "./tree-snapshot.js";
 
 const NOW = Date.now();
 
@@ -89,5 +104,102 @@ describe("gcOrphanSessions", () => {
 
     expect(gcOrphanSessions({ nowMs: NOW }).pruned).toEqual([]);
     expect(existsSync(dir)).toBe(true);
+  });
+});
+
+describe("what the runs of removed sessions left beside their records", () => {
+  const app = useGitProject({ "README.md": "# Fixture\n" });
+  const report = "report.md";
+  /** A run that delivers this text, after one check. Native: no session folder. */
+  const deliver = (sessionId: string, text: string): AgentRun => {
+    app.write(report, text);
+    const { runId } = beginAgentRun({
+      root: app.dir,
+      workspace: app.dir,
+      agentId: "qa-reviewer",
+      taskId: "t",
+      sessionId,
+      vendor: "native",
+    });
+    verifyAgentRun(app.dir, runId, [process.execPath, "-e", ""]);
+    return finishAgentRun(app.dir, runId, 0, {
+      status: "completed",
+      changedFiles: [],
+      unresolved: [],
+      artifacts: [report],
+    });
+  };
+  /** Whether a run still has the copy of its report, and its snapshot. */
+  const has = ({ artifacts, checks }: AgentRun) => [
+    readCopy(app.dir, artifacts[report] ?? "") !== null,
+    loadSnapshot(app.dir, checks[0]?.tree?.after) !== null,
+  ];
+  const folder = (sessionId: string, daysOld: number) => {
+    const dir = join(app.dir, ".agents/state/sessions", sessionId);
+    mkdirSync(dir, { recursive: true });
+    const time = (NOW - daysOld * 86_400_000) / 1000;
+    utimesSync(dir, time, time);
+  };
+
+  it("goes with the session, unless a run of another one names it too", () => {
+    const only = deliver("old", "one");
+    const both = deliver("old", "two");
+    const kept = deliver("new", "two");
+    folder("old", 3);
+    folder("new", 1);
+    const plan = gcProjectSessions(app.dir, 1, true);
+    expect(plan.pruned).toHaveLength(1);
+    // The copy and the snapshot of the first run.
+    expect(plan.prunedRunFiles).toHaveLength(2);
+    expect(has(only)).toEqual([true, true]);
+
+    expect(gcProjectSessions(app.dir, 1, false)).toEqual(plan);
+    expect([only, both, kept].map(has)).toEqual([
+      [false, false],
+      [true, true],
+      [true, true],
+    ]);
+    expect(listAgentRuns(app.dir)).toHaveLength(3);
+  });
+
+  it("stays for the most recent sessions that have no folder", () => {
+    const runs = ["a", "b", "c"].map((id) => deliver(id, `report of ${id}`));
+    expect(gcProjectSessions(app.dir, 3, false).prunedRunFiles).toEqual([]);
+    gcProjectSessions(app.dir, 2, false);
+    expect(runs.map(has)).toEqual([
+      [false, false],
+      [true, true],
+      [true, true],
+    ]);
+  });
+
+  it("keeps what no record names, and everything when a record is broken", () => {
+    const run = deliver("a", "one");
+    app.write(report, "written by a person");
+    const [restored] = restoreDelivered(run);
+    const records = runtimeStateDir(app.dir, "agent-runs");
+    const broken = join(records, "broken.json");
+    writeFileSync(broken, "{");
+    expect(gcProjectSessions(app.dir, 0, false).prunedRunFiles).toEqual([]);
+    rmSync(broken);
+    gcProjectSessions(app.dir, 0, false);
+    expect(has(run)).toEqual([false, false]);
+    expect(existsSync(restored?.replaced ?? "")).toBe(true);
+  });
+
+  it("goes when the project was removed and nobody uses it", () => {
+    const run = deliver("a", "one");
+    const records = runtimeStateDir(app.dir, "agent-runs");
+    const idle = (NOW - ORPHAN_SESSION_MIN_AGE_MS - 60_000) / 1000;
+    const gc = () => gcOrphanSessions({ nowMs: NOW }).prunedRunFiles;
+    utimesSync(records, idle, idle);
+    expect(gc()).toEqual([]);
+    rmSync(app.dir, { recursive: true, force: true, maxRetries: 5 });
+    utimesSync(records, NOW / 1000, NOW / 1000);
+    expect(gc()).toEqual([]);
+    utimesSync(records, idle, idle);
+    expect(gc()).toHaveLength(2);
+    expect(has(run)).toEqual([false, false]);
+    expect(gc()).toEqual([]);
   });
 });

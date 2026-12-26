@@ -185,7 +185,7 @@ export function registerMemory(program: Command): void {
     program
       .command("memory:gc")
       .description(
-        "Garbage-collect project-local memory: prune old L1 sessions and ephemeral Serena files",
+        "Garbage-collect project-local memory: prune old L1 sessions, the file copies and snapshots of their agent runs, and ephemeral Serena files",
       )
       .option(
         "--scope <scope>",

@@ -242,6 +242,11 @@ export interface MemoryGcResult {
    * (idle past the orphan age, never an active pointer). Profile-wide.
    */
   prunedOrphanSessions: string[];
+  /**
+   * Copies of delivered files and snapshots of the working tree that only agent
+   * runs of removed sessions named. The records of the runs stay.
+   */
+  prunedRunFiles: string[];
   /** Absolute paths of pruned Serena ephemeral memory files. */
   prunedSerena: string[];
   /** Serena ephemeral files retained (matched a prunable pattern but kept). */
