@@ -21,8 +21,9 @@ use memchr::{memchr2, memchr2_iter, memchr3, memmem};
 /// More fields in each other are unusual.
 const NESTED: usize = 20;
 
-/// The same text without the bodies that nobody else can see. Nothing when there are none, or when it is not certain.
-pub fn brief(text: &str) -> Option<String> {
+/// The same text without the bodies that nobody else can see, and where these are. Nothing when there are none, or when
+/// it is not certain.
+pub fn brief(text: &str) -> Option<(String, Vec<Range<usize>>)> {
     // Its own settings can say that a function returns what its body does.
     if memmem::find(text.as_bytes(), b"# /// script").is_some() {
         return None;
@@ -34,7 +35,7 @@ pub fn brief(text: &str) -> Option<String> {
     }
     let mut brief = String::with_capacity(text.len() - left_out / 2);
     let mut at = 0;
-    for body in bodies {
+    for body in &bodies {
         brief.push_str(&text[at..body.start]);
         // It is no empty function, and nobody goes on behind it.
         brief.push_str("raise");
@@ -43,7 +44,7 @@ pub fn brief(text: &str) -> Option<String> {
         at = body.end;
     }
     brief.push_str(&text[at..]);
-    Some(brief)
+    Some((brief, bodies))
 }
 
 /// The bodies that can be left out, from the first statement to the last one. Nothing is said about a text with
@@ -704,7 +705,11 @@ if Cart:
 ";
         for end in ["\n", "\r\n", "\r"] {
             let [before, after] = [before, after].map(|text| text.replace('\n', end));
-            assert_eq!(brief(&before), Some(after), "{end:?}");
+            let (brief, bodies) = brief(&before).unwrap();
+            assert_eq!(brief, after, "{end:?}");
+            let bodies = Vec::from_iter(bodies.into_iter().map(|body| &before[body]));
+            assert!(bodies[0].starts_with("def sum()") && bodies[0].ends_with("sum()"));
+            assert_eq!(bodies[1..], ["cart = Cart(); return cart;"]);
         }
     }
 

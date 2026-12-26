@@ -212,7 +212,7 @@ fn without_packages(modules: &Modules) -> Result<Temporary, Refusal> {
 
 #[cfg(test)]
 mod tests {
-    use std::cell::OnceCell;
+    use std::cell::{OnceCell, RefCell};
     use std::collections::HashSet;
 
     use super::*;
@@ -236,6 +236,7 @@ mod tests {
             hooked: vec![],
             names: HashSet::new(),
             copied: OnceCell::new(),
+            listed: RefCell::default(),
         }
     }
 

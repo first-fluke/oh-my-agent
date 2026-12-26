@@ -1,9 +1,10 @@
 //! A project as `ty` has it in memory, and its threads.
 
+use std::ops::Range;
 use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering, fence};
 use std::sync::mpsc::{self, RecvTimeoutError};
-use std::sync::{Mutex, PoisonError};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::thread::{self, Builder, ScopedJoinHandle, available_parallelism};
 use std::time::{Duration, Instant};
 
@@ -24,7 +25,7 @@ use crate::findings;
 use crate::followed;
 use crate::places::{self, safely};
 use crate::said::{About, Finding, Looked, Said};
-use crate::system::Files;
+use crate::system::{Files, Known};
 
 /// As many threads as the server of `ty` has at most.
 const THREADS: usize = 4;
@@ -39,6 +40,8 @@ pub struct Settings {
     pub folder: String,
     /// The virtual environment, when it is not the usual one of the project.
     pub environment: Option<String>,
+    /// It takes the texts from here first, and only then from the disk.
+    pub known: Known,
     /// They look like those in `ty.toml`, and count more than the project's own.
     pub own: Value,
     /// Does one thing after the other. Otherwise, where types need each other in a circle, it depends on the fastest
@@ -46,7 +49,7 @@ pub struct Settings {
     pub is_steady: bool,
     /// Of the files that nobody has [written](Project::write) it reads only what others see of them, see
     /// [`brief`](crate::brief). Every line stays where it is, but an offset can be another one. So this is for what is
-    /// wrong in the written ones, and for no place in others.
+    /// wrong in the written ones, and for no place in others. It also notes what it has [read](Project::read).
     pub is_brief: bool,
     /// With more memory than this, in MB, the question ends.
     pub limit_mb: u32,
@@ -72,7 +75,9 @@ impl Project {
     /// Reads the settings. Files are read when somebody asks about them.
     pub fn begin(settings: Settings) -> Said<Self> {
         let folder = SystemPath::new(&settings.folder);
-        let files = Files::new(folder, settings.environment.clone());
+        let (environment, known) = (settings.environment.clone(), settings.known.clone());
+        let mut files = Files::new(folder, environment, known);
+        files.read = settings.is_brief.then(Arc::default);
         let db = safely(|| open(&settings, files))??;
         let (most, end) = bounds(&settings);
         Ok(Self {
@@ -86,8 +91,7 @@ impl Project {
 
     /// Forgets everything but the texts that somebody has written.
     fn renew(&mut self) -> Said<()> {
-        let files = self.db.system().as_any().downcast_ref::<Files>();
-        let files = files.expect("the files that it began with").clone();
+        let files = self.files().clone();
         self.db = safely(|| open(&self.settings, files))??;
         (self.most, self.end) = bounds(&self.settings);
         Ok(())
@@ -108,6 +112,21 @@ impl Project {
     /// somebody looks at in the same time.
     pub fn followed(&self) -> Vec<String> {
         followed::files(self.lines)
+    }
+
+    /// The files that it has read since it began, each with the parts that it did not look at. Nothing when it does not
+    /// [note](Settings::is_brief) them.
+    pub fn read(&self) -> Option<Vec<(String, Vec<Range<usize>>)>> {
+        let read = self.files().read.as_ref()?;
+        let read = read.lock().unwrap_or_else(PoisonError::into_inner);
+        let read = read.iter();
+        let read = read.map(|(file, left_out)| (file.to_string(), left_out.clone()));
+        Some(read.collect())
+    }
+
+    fn files(&self) -> &Files {
+        let files = self.db.system().as_any().downcast_ref();
+        files.expect("the files that it began with")
     }
 
     /// Another text for a file than the one on the disk.
@@ -354,6 +373,7 @@ mod tests {
         let begun = Project::begin(Settings {
             folder: absolute(project, ""),
             environment: None,
+            known: Known::default(),
             own,
             is_steady: false,
             is_brief,
@@ -458,6 +478,7 @@ mod tests {
         let begun = Project::begin(Settings {
             folder: std::env::temp_dir().to_str().unwrap().to_owned(),
             environment: None,
+            known: Known::default(),
             own: json!({ "colour": 1 }),
             is_steady: false,
             is_brief: false,

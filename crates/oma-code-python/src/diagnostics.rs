@@ -385,6 +385,30 @@ class Groups:
         assert_eq!(places.collect::<Vec<_>>(), [6]);
     }
 
+    /// Nobody can tell which module is meant there. That counts only when a setting says that a function returns what its
+    /// body does, because `ty` does not look at it otherwise.
+    #[test]
+    fn an_import_in_a_function_of_another_file() {
+        let cart = "def total():\n    from config import size\n    return size\n";
+        let project = Project::new(&[
+            ("a/pyproject.toml", "[project]\nname = 'a'\n"),
+            ("a/src/config.py", "size: int = 1\n"),
+            ("b/pyproject.toml", "[project]\nname = 'b'\n"),
+            ("b/src/config.py", "size: int = 2\n"),
+            ("cart.py", cart),
+            ("main.py", "from cart import total\ntotal().lost\n"),
+        ]);
+        let always = "[analysis]\nreturn-type-inference = 'always'\n";
+        for (settings, said, open) in [
+            ("", "", &[][..]),
+            (always, "2 missing-attribute", &[Why::Undecided]),
+        ] {
+            project.write("ty.toml", settings);
+            let found = say(&project, &[("main.py", None)]);
+            assert_eq!(found, (vec![said.to_owned()], open.to_vec()), "{settings}");
+        }
+    }
+
     /// Two packages have tests with a module of the same name, and the text that somebody has changed is one of them.
     #[test]
     fn texts_that_see_different_modules() {

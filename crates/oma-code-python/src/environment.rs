@@ -44,6 +44,8 @@ pub struct Installed {
     pub names: HashSet<String>,
     /// Those that were copied here from the project.
     pub copied: OnceCell<HashSet<String>>,
+    /// The same as `names` for each folder in which somebody has looked for a module.
+    pub listed: RefCell<HashMap<PathBuf, HashSet<String>>>,
 }
 
 /// Where a search ends.
@@ -90,6 +92,7 @@ impl Installed {
             hooked: links.hooked,
             names: links.names,
             copied: OnceCell::new(),
+            listed: RefCell::default(),
         })
     }
 
@@ -104,20 +107,23 @@ impl Installed {
         if !self.has(module.first()?) {
             return None;
         }
-        // One that is compiled has another ending, and stubs can lie in `a-stubs`.
-        let is_there = |folder: &Path, name: &str| {
-            let is_so = |entry: &str| (first_name(entry) == Some(name)).then_some(());
-            !entries(folder, is_so).is_empty()
+        let module_in = |folder: &Path, name: &str| {
+            let list = || {
+                let names = entries(folder, |entry| first_name(entry).map(str::to_owned));
+                names.into_iter().map(|(_, name)| name).collect()
+            };
+            let mut listed = self.listed.borrow_mut();
+            let names: &HashSet<_> = listed.entry(folder.to_owned()).or_insert_with(list);
+            // One that is compiled has another ending, and stubs can lie in `a-stubs`.
+            let find = || module_at(&folder.join(name)).unwrap_or(Module::File);
+            names.contains(name).then(find)
         };
         let ends = self.sites.iter().filter_map(|site| {
             let mut folder = site.clone();
             let mut end = None;
             for (number, name) in module.iter().enumerate() {
-                let path = folder.join(name);
-                let found = module_at(&path);
-                let found = found.or_else(|| is_there(&folder, name).then_some(Module::File));
                 let is_last = number + 1 == module.len();
-                match found {
+                match module_in(&folder, name) {
                     None => return end,
                     Some(Module::Folder) if is_last => return end,
                     Some(_) if is_last => return Some(End::There),
@@ -125,7 +131,7 @@ impl Installed {
                     Some(Module::Package) => end = Some(End::Before),
                     Some(Module::Folder) => {}
                 }
-                folder = path;
+                folder.push(name);
             }
             None
         });
@@ -593,7 +599,7 @@ impl<'f> Environments<'f> {
             let used = self.used.borrow();
             // One order for all goes by their own imports. Whether it is right shows afterwards.
             let used = (order == Order::Own).then_some(&*used);
-            let walk = Walk::new(&around, self.starts(&paths), &self.about, used);
+            let walk = Walk::new(&around, self.starts(&paths), &self.about, used, None);
             let mut firsts = walk.first();
             let shared = (order == Order::Shared).then(|| walk.shared(&firsts));
             let mut here = Vec::<Group>::new();
@@ -640,7 +646,8 @@ impl<'f> Environments<'f> {
     /// What can lead elsewhere in the files of a group, as far as their own imports tell it before `ty` is asked.
     pub fn unsure(&self, group: &Group) -> HashMap<ProjectPath, Unsure> {
         let starts = self.starts(&group.files);
-        let walk = Walk::new(&group.around, starts, &self.about, Some(&HashSet::new()));
+        let used = Some(&HashSet::new());
+        let walk = Walk::new(&group.around, starts, &self.about, used, None);
         walk.unsure(&group.first)
     }
 
@@ -652,7 +659,8 @@ impl<'f> Environments<'f> {
         };
         let files = (&group.files | &seen.asked).into_iter();
         let starts = files.map(|path| (path, false));
-        let walk = Walk::new(&group.around, starts, &about, Some(&seen.used));
+        let read = seen.read.as_ref();
+        let walk = Walk::new(&group.around, starts, &about, Some(&seen.used), read);
         let unsure = walk.unsure(&group.first);
         let mut used = self.used.borrow_mut();
         used.extend(seen.used);
@@ -663,6 +671,8 @@ impl<'f> Environments<'f> {
                 self.starts(unsure.keys()),
                 &about,
                 Some(&used),
+                // In another order `ty` reads other files.
+                None,
             );
             again = walk.changed(&group.first);
         }

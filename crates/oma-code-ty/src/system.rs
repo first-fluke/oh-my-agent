@@ -5,8 +5,12 @@
 use std::any::Any;
 use std::collections::HashMap;
 use std::env::VarError;
+use std::fmt;
 use std::fs;
-use std::sync::Arc;
+use std::ops::Range;
+use std::panic::RefUnwindSafe;
+use std::path::Path;
+use std::sync::{Arc, Mutex, PoisonError};
 
 use oma_code_core::SourceText;
 use ruff_db::file_revision::FileRevision;
@@ -20,24 +24,59 @@ use ruff_notebook::{Notebook, NotebookError};
 
 use crate::brief::brief;
 
+/// The texts that somebody else in the question has or needs as well, so that nobody reads them twice.
+#[derive(Clone)]
+pub struct Known(Arc<Find>);
+
+type Find = dyn Fn(&Path) -> Option<Arc<SourceText>> + RefUnwindSafe + Send + Sync;
+
+impl Known {
+    /// Finds nothing for a file that nobody else needs, and for one that cannot be read.
+    pub fn new(
+        find: impl Fn(&Path) -> Option<Arc<SourceText>> + RefUnwindSafe + Send + Sync + 'static,
+    ) -> Self {
+        Self(Arc::new(find))
+    }
+}
+
+impl Default for Known {
+    fn default() -> Self {
+        Self::new(|_| None)
+    }
+}
+
+impl fmt::Debug for Known {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Known").finish_non_exhaustive()
+    }
+}
+
+/// Files that were read, each with the parts of its text that `ty` did not get.
+pub type Read = HashMap<SystemPathBuf, Vec<Range<usize>>>;
+
 #[derive(Debug, Clone)]
 pub struct Files {
     /// The other texts, and how many there were of each file. With another number it is another file for `ty`.
     texts: Arc<HashMap<SystemPathBuf, (Arc<str>, u32)>>,
     /// The virtual environment. The question knows which one it is, and not what it was started with.
     environment: Option<String>,
+    known: Known,
     disk: OsSystem,
     /// Does `ty` get the files on the disk without what nobody else sees of them?
     pub is_brief: bool,
+    /// What it has read so far, for all copies of this together. Nothing when nobody wants to know.
+    pub read: Option<Arc<Mutex<Read>>>,
 }
 
 impl Files {
-    pub fn new(folder: &SystemPath, environment: Option<String>) -> Self {
+    pub fn new(folder: &SystemPath, environment: Option<String>, known: Known) -> Self {
         Self {
             texts: Arc::default(),
             environment,
+            known,
             disk: OsSystem::new(folder),
             is_brief: false,
+            read: None,
         }
     }
 
@@ -64,17 +103,25 @@ impl System for Files {
     }
 
     fn read_to_string(&self, path: &SystemPath) -> Result<String> {
-        match self.texts.get(path) {
-            Some((text, _)) => Ok(text.to_string()),
+        let (text, left_out) = match self.texts.get(path) {
+            Some((text, _)) => (text.to_string(), vec![]),
             None => {
                 // In the same way as everybody in `oma-code`, so that an offset means the same place. `ty` itself would
                 // not read a text in UTF-16, and count a byte order mark.
-                let text = SourceText::from_bytes(fs::read(path)?);
+                let text = match (self.known.0)(path.as_std_path()) {
+                    Some(text) => text,
+                    None => Arc::new(SourceText::from_bytes(fs::read(path)?)),
+                };
                 let is_brief = self.is_brief && path.extension() == Some("py");
                 let brief = is_brief.then(|| brief(text.as_str())).flatten();
-                Ok(brief.unwrap_or_else(|| text.as_str().to_owned()))
+                brief.unwrap_or_else(|| (text.as_str().to_owned(), vec![]))
             }
+        };
+        if let Some(read) = &self.read {
+            let mut read = read.lock().unwrap_or_else(PoisonError::into_inner);
+            read.insert(path.to_path_buf(), left_out);
         }
+        Ok(text)
     }
 
     fn is_file_open(&self, path: &FilePath) -> bool {
@@ -165,19 +212,43 @@ mod tests {
 
     use super::*;
 
+    /// The disk has what nobody else in the question knows.
+    #[test]
+    fn who_has_a_text() {
+        let project = Project::new(&[("a.py", "one"), ("b.py", "two")]);
+        let folder = SystemPathBuf::from_path_buf(project.root().path().to_owned()).unwrap();
+        let other = Arc::new(SourceText::new("other"));
+        let known = Known::new(move |file| file.ends_with("a.py").then(|| other.clone()));
+        let mut files = Files::new(&folder, None, known);
+        let texts = |files: &Files| {
+            ["a.py", "b.py"].map(|file| files.read_to_string(&folder.join(file)).unwrap())
+        };
+        assert_eq!(texts(&files), ["other", "two"]);
+        files.write(&folder.join("a.py"), "new");
+        assert_eq!(texts(&files), ["new", "two"]);
+    }
+
     /// A stub has no bodies, and a text that somebody has written is one that somebody asks about.
     #[test]
     fn whose_bodies_are_left_out() {
         let text = "def total():\n    return 1\n";
         let project = Project::new(&[("a.py", text), ("b.py", text), ("c.pyi", text)]);
         let folder = SystemPathBuf::from_path_buf(project.root().path().to_owned()).unwrap();
-        let mut files = Files::new(&folder, None);
+        let mut files = Files::new(&folder, None, Known::default());
+        files.read = Some(Arc::default());
         for is_brief in [false, true] {
             files.is_brief = is_brief;
             files.write(&folder.join("b.py"), text);
-            let is_whole = ["a.py", "b.py", "c.pyi"]
-                .map(|file| files.read_to_string(&folder.join(file)).unwrap() == text);
+            let copy = files.clone();
+            let names = ["a.py", "b.py", "c.pyi"];
+            let is_whole = names.map(|file| {
+                let file = folder.join(file);
+                copy.read_to_string(&file).unwrap() == text
+            });
             assert_eq!(is_whole, [!is_brief, true, true]);
+            let read = files.read.as_ref().unwrap().lock().unwrap();
+            let left_out = names.map(|file| read[&folder.join(file)].is_empty());
+            assert_eq!(left_out, is_whole);
         }
     }
 }

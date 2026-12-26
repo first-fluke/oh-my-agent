@@ -1587,8 +1587,6 @@ impl<'f> Around<'f> {
 
 #[cfg(test)]
 mod tests {
-    use std::collections::BTreeSet;
-
     use oma_code_core::testing::Project;
 
     use super::*;
@@ -1622,8 +1620,8 @@ mod tests {
             let asked = group.numbers.iter().map(|number| paths[*number].clone());
             let seen = Seen {
                 asked: asked.collect(),
-                names: BTreeSet::new(),
                 used: used.clone(),
+                ..Seen::default()
             };
             environments.check(group, seen).unsure
         };
