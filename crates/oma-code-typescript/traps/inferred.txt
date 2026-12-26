@@ -73,6 +73,7 @@ import type { Shelf } from "./shelf";
 import type { Leaves, Tree } from "./trees";
 import { both, box, count, freeze, join, loose, same, save, under, useState } from "./hand";
 declare const cart: Cart;
+declare const soon: Promise<Cart>;
 declare const leaves: Leaves;
 declare const isFull: boolean;
 const total = 1;
@@ -101,6 +102,9 @@ export async function d3(): Promise<Cart> { return Promise.resolve({ total: 0 })
 export async function d4(): Promise<Cart> { return same({ total: 0 }); } // more:Cart/total
 export async function d5(): Promise<Cart> { return { total: 0 }; } // use:Cart/total
 export const d6: Promise<Cart> = Promise.resolve().then(() => ({ total: 0 })); // more:Cart/total
+export const d7: Promise<Cart> = soon.then(() => ({ total: 0 })); // more:Cart/total
+export const d8 = soon.then(() => ({ total: 0 })); // other:Cart/total
+export const d9 = soon.then(() => { return { total: 0 }; }, () => ({ total: 1 })); // other:Cart/total
 export const e1: [Cart, (next: Cart) => void] = useState({ total: 0 }); // more:Cart/total
 export const e2 = useState<Cart>({ total: 0 }); // use:Cart/total
 export const e3 = (one: Cart = freeze({ total: 0 })) => one; // more:Cart/total

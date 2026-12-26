@@ -91,6 +91,8 @@ impl Kind {
     pub const PARENTHESIZED_EXPRESSION: Kind = Kind(218);
     pub const FUNCTION_EXPRESSION: Kind = Kind(219);
     pub const ARROW_FUNCTION: Kind = Kind(220);
+    pub const TYPE_OF_EXPRESSION: Kind = Kind(222);
+    pub const VOID_EXPRESSION: Kind = Kind(223);
     pub const AWAIT_EXPRESSION: Kind = Kind(224);
     pub const PREFIX_UNARY_EXPRESSION: Kind = Kind(225);
     pub const BINARY_EXPRESSION: Kind = Kind(227);

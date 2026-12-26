@@ -30,6 +30,7 @@ use crate::judge::{Judge, Places, UNSEEN, Verdict};
 use crate::names::{Finder, Names, Reach, Texts};
 use crate::own::Own;
 use crate::program::{Checker, Compiler, File, Level, Project};
+use crate::statements::DEFAULT;
 use crate::subject::{Source, Subject};
 use crate::tree::Node;
 use crate::ways::{Followed, Ways};
@@ -437,31 +438,45 @@ impl<'q> Search<'q> {
         Ok(known)
     }
 
-    /// All places with one of the names, except for the declaration itself. Those in files of frameworks are
-    /// open.
+    /// All places with one of the names, except for the declaration itself, and those that load its module. Those in
+    /// files of frameworks are open.
     fn places(&self, subject: &Subject, names: &Names) -> (Places, Vec<Open>) {
         let (mut places, mut open) = (Places::new(), Vec::new());
         for file in names.files.difference(&names.unimported) {
             let text = self.texts.text(file);
+            let loads = names.loads.get(file).into_iter().flatten();
             if is_mixed(file) {
                 let message = "only the compiler of the framework understands this file";
-                for at in mixed::places(file, text.as_str(), &names.of(file)).into_keys() {
+                let mut found = mixed::places(file, text.as_str(), &names.of(file));
+                let defaults = names.defaults(file, text.as_str());
+                found.retain(|at, name| *name != DEFAULT || defaults.contains(at));
+                let loads = loads.map(|load| text.from_utf16(load.path.start));
+                let all: BTreeSet<_> = found.into_keys().chain(loads).collect();
+                for at in all {
                     let at = text.position(at);
                     open.push(Open::at(file.clone(), at, Why::Undecided, message));
                 }
                 continue;
             }
+            let mut found: Vec<_> = loads.map(|load| load.path.clone()).collect();
             for name in names.of(file) {
                 let units = u32::try_from(name.encode_utf16().count()).unwrap_or(u32::MAX);
-                for at in Word::new(name, Language::TypeScript).places(text.as_str()) {
+                let word = Word::new(name, Language::TypeScript);
+                let all = match name {
+                    DEFAULT => names.defaults(file, text.as_str()),
+                    _ => word.places(text.as_str()).collect(),
+                };
+                for at in all {
                     let (before, behind) = text.as_str().split_at(at);
                     let begin = text.to_utf16(at);
                     let is_own = *file == subject.file && begin == subject.begin;
                     if !is_own && !is_end_of_text(before, &behind[name.len()..]) {
-                        let places = places.entry(file.clone()).or_insert_with(Vec::new);
-                        places.push(begin..begin + units);
+                        found.push(begin..begin + units);
                     }
                 }
+            }
+            if !found.is_empty() {
+                places.insert(file.clone(), found);
             }
         }
         (places, open)

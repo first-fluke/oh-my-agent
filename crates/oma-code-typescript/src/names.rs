@@ -8,15 +8,16 @@
 
 use std::cell::{OnceCell, RefCell};
 use std::collections::{BTreeSet, HashMap};
+use std::ops::Range;
 use std::rc::Rc;
 use std::sync::Arc;
 
 use oma_code_core::{Context, Language, Open, ProjectPath, Refusal, SourceText, Word};
 
 use crate::config::Configs;
-use crate::graph::{Graph, Modules, is_mixed};
+use crate::graph::{Graph, Modules, given_in, is_mixed};
 use crate::mixed::other_name;
-use crate::statements::{ALL, DEFAULT, Passed, Statements};
+use crate::statements::{ALL, DEFAULT, Loaded, Passed, Statements, defaults_in, goes_on};
 
 mod supplied;
 
@@ -66,8 +67,23 @@ impl<'q> Texts<'q> {
     }
 }
 
+/// `import("./cart")`, `require("./cart")` or `import * as cart from "./cart"` of a module that has the symbol as its
+/// default export.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Load {
+    /// Where the path stands, in UTF-16 units and without quotes.
+    pub path: Range<u32>,
+    /// With `module.exports = Cart` it is the symbol itself that `require` gives.
+    pub is_itself: bool,
+    /// The path leads to a file that is there. Without one it only can mean this module.
+    pub is_known: bool,
+    /// It is one of many that a bundler loads there: `import.meta.glob("./pages/*.ts")`.
+    pub is_one_of_many: bool,
+}
+
 pub struct Names {
-    /// What it is called by the modules that pass it on.
+    /// What it is called by the modules that pass it on. `default` is one of these names: whoever has the module as an
+    /// object takes its default export by it.
     public: BTreeSet<String>,
     /// What else it is called inside of single files.
     local: HashMap<ProjectPath, BTreeSet<String>>,
@@ -81,9 +97,16 @@ pub struct Names {
     pub unimported: BTreeSet<ProjectPath>,
     /// A property can be this symbol: it is a member, or somebody uses its module as an object.
     pub as_property: bool,
+    /// The files that use its module as an object, and all that have one of them somewhere in their chain of imports.
+    holders: BTreeSet<ProjectPath>,
     /// The same only in these files. They see something from a file that is not there, and that can use the module
     /// as an object.
     pub behind_lost: BTreeSet<ProjectPath>,
+    /// Where files load a module that has it as its default export. Who gets that as a whole needs no name for it.
+    pub loads: HashMap<ProjectPath, Vec<Load>>,
+    /// Where `default` is what another module exports. The path next to it says so: a module has nothing but what it
+    /// exports, and none of those with the symbol can be meant.
+    foreign: HashMap<ProjectPath, BTreeSet<usize>>,
     /// A declaration that holds without an import has to do with it. So it can come in by way of a package
     /// or a global name, and it matters which project a file belongs to.
     pub for_everyone: bool,
@@ -109,7 +132,10 @@ impl Names {
             supplied: BTreeSet::new(),
             unimported: BTreeSet::new(),
             as_property: false,
+            holders: BTreeSet::new(),
             behind_lost: BTreeSet::new(),
+            loads: HashMap::new(),
+            foreign: HashMap::new(),
             for_everyone: false,
             speaking: BTreeSet::new(),
             apart: HashMap::new(),
@@ -122,6 +148,36 @@ impl Names {
         let local = self.local.get(file).into_iter().flatten();
         let all = self.public.iter().chain(local);
         all.map(String::as_str).collect()
+    }
+
+    /// Do modules pass it on by this name? By another one it is no property of a module.
+    pub fn is_public(&self, name: &str) -> bool {
+        self.public.contains(name)
+    }
+
+    /// Can a property with this name be it in this file, when it is no member? A value that is one of its modules comes from
+    /// a file that uses the module as an object. So nobody has such a value without that file in the chain of imports,
+    /// unless a declaration or a tool brings it in for everyone.
+    pub fn is_property(&self, name: &str, file: Option<&ProjectPath>) -> bool {
+        let is_near = |file: &ProjectPath| {
+            self.for_everyone || self.holders.contains(file) || self.supplied.contains(file)
+        };
+        self.as_property && self.is_public(name) && file.is_none_or(is_near)
+    }
+
+    /// Where `default` can be it in the text of this file.
+    pub fn defaults(&self, file: &ProjectPath, text: &str) -> Vec<usize> {
+        let mut places = defaults_in(text, is_mixed(file));
+        if let Some(foreign) = self.foreign.get(file) {
+            places.retain(|at| !foreign.contains(at));
+        }
+        places
+    }
+
+    /// The names by which modules pass it on, without `default`. That word stands in most files for something else.
+    fn words(&self) -> impl Iterator<Item = &str> + Clone {
+        let public = self.public.iter().map(String::as_str);
+        public.filter(|name| *name != DEFAULT)
     }
 
     /// Does no project have this file together with the module, although that holds for everyone?
@@ -245,8 +301,9 @@ impl Finder<'_> {
         names.for_everyone = sight.is_wide();
         let speaks = |file: &&ProjectPath| self.graph.speaks_for_everyone(file);
         names.speaking = sight.reach.iter().filter(speaks).cloned().collect();
-        names.files.extend(sight.with_name(names)?);
+        names.files.extend(sight.with_name(names, None)?);
         self.supply_values(names, &sight.reach);
+        names.holders = sight.reach;
         Ok(())
     }
 
@@ -273,7 +330,7 @@ impl Finder<'_> {
                     }
                 }
             }
-            everyone = Sight::new(self, speaking.clone())?.with_name(names)?;
+            everyone = Sight::new(self, speaking.clone())?.with_name(names, Some(&defaults))?;
             let users = speaking.iter().flat_map(|file| self.graph.users(file));
             importers.extend(users.cloned());
             let mut files: BTreeSet<_> = importers.union(&everyone).cloned().collect();
@@ -301,7 +358,9 @@ impl Finder<'_> {
         }
         let lost = importers.iter().filter(|file| self.sees_lost(file));
         let behind_lost = Sight::new(self, lost.cloned().collect())?;
-        names.files.extend(behind_lost.with_name(names)?);
+        names
+            .files
+            .extend(behind_lost.with_name(names, Some(&defaults))?);
         if !names.public.contains(own) {
             // A file that is not there could have given it back its own name.
             for file in behind_lost.with_words(std::iter::once(own))? {
@@ -314,43 +373,49 @@ impl Finder<'_> {
             }
         }
         names.behind_lost = behind_lost.reach;
-        // An object that has it as `default` has no property with its name.
-        let is_named = !names.public.is_empty();
-        let objects = match is_named {
-            true => self.objects(names, &importers),
-            false => BTreeSet::new(),
-        };
-        let holds = !objects.is_empty();
-        let sight = Sight::new(self, objects)?;
-        names.as_property = is_named && (holds || !speaking.is_empty());
-        // A collection of modules exposes the default export under the key `default`,
-        // even when the declaration itself has another name.
-        let loaders = defaults
-            .files()
-            .iter()
-            .flat_map(|file| self.graph.loaded_by(file));
-        for file in self.graph.reach(loaders.cloned())? {
-            if self.texts.text(&file).as_str().contains(DEFAULT) {
-                names
-                    .local
-                    .entry(file)
-                    .or_default()
-                    .insert(DEFAULT.to_owned());
-                names.as_property = true;
-            }
+        let (mut objects, mut takers) = (BTreeSet::new(), BTreeSet::new());
+        if names.words().next().is_some() {
+            (objects, takers) = self.objects(&names.through, &importers);
         }
+        let has_names = !objects.is_empty();
+        if names.is_public(DEFAULT) {
+            // `export * from "./cart"` does not pass on the default export, so these can be fewer.
+            let found = self.objects(&defaults, &importers);
+            objects.extend(found.0);
+            takers.extend(found.1);
+        }
+        let holds = !objects.is_empty() || !takers.is_empty();
+        let sight = Sight::new(self, objects)?;
+        names.as_property = !names.public.is_empty() && (holds || !speaking.is_empty());
         names.for_everyone = sight.is_wide() || !speaking.is_empty();
-        let named = self.with_name(names);
+        let named = self.with_words(names.words());
         let named = named.into_iter().filter(|file| importers.contains(file));
         names.files.extend(named);
-        names.files.extend(sight.with_name(names)?);
+        if names.is_public(DEFAULT) {
+            let named = importers.iter();
+            let named = named.filter(|file| self.has_default(file, Some(&defaults)));
+            names.files.extend(named.cloned());
+            names.loads = self.loads(names, &defaults, &importers, (origin, own));
+            names.files.extend(names.loads.keys().cloned());
+        }
+        names.files.extend(sight.with_name(names, Some(&defaults))?);
         names.files.extend(everyone);
         names.files.extend(names.local.keys().cloned());
         names.files.extend(names.through.files().iter().cloned());
         self.supply(names, &defaults);
-        if holds {
+        if has_names {
             // `cart.total` can be it, too, when a tool brings the whole module in as `cart`.
             names.unimported.clear();
+        }
+        names.holders = sight.reach;
+        names.holders.extend(takers);
+        if names.is_public(DEFAULT) {
+            for file in &names.files {
+                let foreign = self.foreign(file, &defaults);
+                if !foreign.is_empty() {
+                    names.foreign.insert(file.clone(), foreign);
+                }
+            }
         }
         Ok(())
     }
@@ -393,9 +458,8 @@ impl Finder<'_> {
                 self.graph.add(file, &mut names.through);
                 if passed.here == DEFAULT {
                     self.graph.add(file, defaults);
-                } else {
-                    names.public.insert(passed.here.clone());
                 }
+                names.public.insert(passed.here.clone());
             }
         }
         let mut stars = statements.stars.iter();
@@ -411,45 +475,156 @@ impl Finder<'_> {
         paths.any(|path| self.graph.is_lost(path, file))
     }
 
-    /// The files that use one of the modules as an object. It can go from there to everyone.
-    fn objects(&self, names: &Names, importers: &BTreeSet<ProjectPath>) -> BTreeSet<ProjectPath> {
+    /// Where these files load one of the modules that have it as their default export. `declared`: the file with the
+    /// symbol, and how that calls it.
+    fn loads(
+        &self,
+        names: &Names,
+        defaults: &Modules,
+        importers: &BTreeSet<ProjectPath>,
+        declared: (&ProjectPath, &str),
+    ) -> HashMap<ProjectPath, Vec<Load>> {
+        let itself = self.itself(names, defaults, declared);
+        let mut found = HashMap::new();
+        for file in importers {
+            let statements = self.texts.statements(file);
+            let loads = statements.loads.iter();
+            let leads = |load: &&Loaded| match load.is_pattern {
+                true => self.graph.collects(&load.path, file, defaults),
+                false => self.graph.means(&load.path, file, defaults),
+            };
+            let mut loads = loads.filter(leads).peekable();
+            if loads.peek().is_none() {
+                continue;
+            }
+            let text = self.texts.text(file);
+            let loads = loads.map(|load| Load {
+                path: text.to_utf16(load.at)..text.to_utf16(load.at + load.path.len()),
+                is_itself: self.graph.means(&load.path, file, &itself),
+                is_known: self.graph.is_known(&load.path, file),
+                is_one_of_many: load.is_pattern,
+            });
+            found.insert(file.clone(), loads.collect());
+        }
+        found
+    }
+
+    /// Those of the modules that are the symbol itself: `module.exports = Cart`, and
+    /// `module.exports = require("./cart")` of such a one.
+    fn itself(
+        &self,
+        names: &Names,
+        defaults: &Modules,
+        (origin, own): (&ProjectPath, &str),
+    ) -> Modules {
+        let mut itself = Modules::default();
+        let mut size = usize::MAX;
+        while itself.files().len() != size {
+            size = itself.files().len();
+            for file in defaults.files() {
+                let statements = self.texts.statements(file);
+                let comes = |passed: &Passed| match &passed.from {
+                    Some(path) if passed.there == DEFAULT => self.graph.means(path, file, &itself),
+                    Some(path) => {
+                        names.is_public(&passed.there)
+                            && self.graph.means(path, file, &names.through)
+                    }
+                    None => false,
+                };
+                let is_it = match &statements.value {
+                    Some(value) if file == origin => value == own,
+                    Some(value) => {
+                        let mut imports = statements.imports.iter();
+                        imports.any(|passed| passed.here == *value && comes(passed))
+                    }
+                    None => {
+                        let mut exports = statements.exports.iter();
+                        exports.any(|passed| {
+                            passed.here == DEFAULT && passed.there == DEFAULT && comes(passed)
+                        })
+                    }
+                };
+                if is_it {
+                    self.graph.add(file, &mut itself);
+                }
+            }
+        }
+        itself
+    }
+
+    /// Can somebody take a default export from an object in this file? `defaults`: the modules that have it, when they
+    /// are known.
+    fn has_default(&self, file: &ProjectPath, defaults: Option<&Modules>) -> bool {
+        let text = self.texts.text(file);
+        let places = defaults_in(text.as_str(), is_mixed(file));
+        if places.is_empty() {
+            return false;
+        }
+        let foreign = defaults.map(|defaults| self.foreign(file, defaults));
+        let foreign = foreign.unwrap_or_default();
+        places.iter().any(|at| !foreign.contains(at))
+    }
+
+    /// See [`Names::foreign`].
+    fn foreign(&self, file: &ProjectPath, defaults: &Modules) -> BTreeSet<usize> {
+        let statements = self.texts.statements(file);
+        let is_other = |path: &Option<String>| match path {
+            // What a tool like Nuxt brings in, or what somebody adds to a package, can be behind these.
+            Some(path) if path.starts_with('#') || self.graph.adds_elsewhere(defaults) => false,
+            Some(path) => !self.graph.means(path, file, defaults),
+            None => !defaults.files().contains(file),
+        };
+        let taken = statements.defaults.iter();
+        let taken = taken.filter(|(_, path)| is_other(path));
+        taken.map(|(at, _)| *at).collect()
+    }
+
+    /// The files that use one of the modules as an object: those from which it can go to everyone, and those that only
+    /// take single names from it, as in `(await import("./cart")).total`.
+    fn objects(
+        &self,
+        modules: &Modules,
+        importers: &BTreeSet<ProjectPath>,
+    ) -> (BTreeSet<ProjectPath>, BTreeSet<ProjectPath>) {
         // The default import of a CommonJS module is the object with all its exports.
         let mut common = Modules::default();
-        for file in names.through.files() {
+        for file in modules.files() {
             if self.texts.statements(file).is_common {
                 self.graph.add(file, &mut common);
             }
         }
-        let takes = |file: &&ProjectPath| {
-            let statements = self.texts.statements(file);
-            let object = |path: &String| self.graph.means(path, file, &names.through);
-            let whole = |passed: &Passed| {
+        let loaded = modules.files().iter();
+        let loaded = loaded.flat_map(|file| self.graph.loaded_by(file));
+        let mut goes: BTreeSet<_> = loaded.cloned().collect();
+        let mut stays = BTreeSet::new();
+        for file in importers {
+            let (statements, text) = (self.texts.statements(file), self.texts.text(file));
+            let object = |path: &String| self.graph.means(path, file, modules);
+            let is_whole = |passed: &&Passed| {
                 let from = passed.from.as_ref();
                 passed.there == DEFAULT
                     && from.is_some_and(|path| self.graph.means(path, file, &common))
             };
+            let wholes: Vec<_> = statements.imports.iter().filter(is_whole).collect();
             // `export * as cart from "./cart"`
             let named = |passed: &Passed| passed.there == ALL && passed.from.iter().any(object);
-            statements.objects.iter().any(object)
-                || statements.imports.iter().any(whole)
+            // `jest.requireActual("./cart")`: nobody says what a function gives for a path.
+            let told = |path: &str| {
+                self.graph.is_known(path, file) && self.graph.means(path, file, modules)
+            };
+            if statements.objects.iter().any(object)
+                || wholes
+                    .iter()
+                    .any(|passed| goes_on(text.as_str(), &passed.here))
                 || statements.exports.iter().any(named)
-        };
-        let loaded = names
-            .through
-            .files()
-            .iter()
-            .flat_map(|file| self.graph.loaded_by(file));
-        importers
-            .iter()
-            .filter(takes)
-            .chain(loaded)
-            .cloned()
-            .collect()
-    }
-
-    /// The files that have one of the public names.
-    fn with_name(&self, names: &Names) -> Vec<ProjectPath> {
-        self.with_words(names.public.iter().map(String::as_str))
+                || given_in(text.as_str()).any(told)
+            {
+                goes.insert(file.clone());
+            } else if !wholes.is_empty() || statements.parts.iter().any(object) {
+                stays.insert(file.clone());
+            }
+        }
+        (goes, stays)
     }
 
     /// The files that have one of these names.
@@ -508,9 +683,23 @@ impl<'f> Sight<'f> {
         !self.speaking.is_empty()
     }
 
-    /// The files with one of the public names that see it.
-    fn with_name(&self, names: &Names) -> Result<BTreeSet<ProjectPath>, Refusal> {
-        self.with_words(names.public.iter().map(String::as_str))
+    /// The files with one of the public names that see it. `defaults`: see [`Finder::has_default`].
+    fn with_name(
+        &self,
+        names: &Names,
+        defaults: Option<&Modules>,
+    ) -> Result<BTreeSet<ProjectPath>, Refusal> {
+        let mut found = self.with_words(names.words())?;
+        if names.is_public(DEFAULT) && !self.reach.is_empty() {
+            let all = self.is_wide().then(|| self.finder.graph.files().iter());
+            let near = all.is_none().then_some(&self.reach);
+            for file in all.into_iter().flatten().chain(near.into_iter().flatten()) {
+                if self.finder.has_default(file, defaults) && self.has_in_view(file)? {
+                    found.insert(file.clone());
+                }
+            }
+        }
+        Ok(found)
     }
 
     fn with_words<'a>(
@@ -634,6 +823,8 @@ impl<'f> Told<'f> {
 
 #[cfg(test)]
 mod tests {
+    use std::collections::BTreeMap;
+
     use oma_code_core::testing::Project;
 
     use super::*;
@@ -691,12 +882,12 @@ mod tests {
         assert_eq!(
             files,
             [
-                "a.ts: open shut",
-                "b.ts: open shut",
-                "c.ts: mine open shut",
-                "d.ts: any open shut",
-                "e.ts: open shut",
-                "f.ts: open shut",
+                "a.ts: default open shut",
+                "b.ts: default open shut",
+                "c.ts: default mine open shut",
+                "d.ts: any default open shut",
+                "e.ts: default open shut",
+                "f.ts: default open shut",
             ]
         );
         assert!(!names.as_property);
@@ -710,15 +901,20 @@ mod tests {
                 ("b.ts", "import * as door from './a'; export { door };"),
                 ("c.ts", "import { door } from './b'; door.open();"),
                 ("d.ts", "import { door } from './b'; door.shut();"),
+                ("e.ts", "import { open } from './a'; open(gate.open);"),
             ],
             "open",
             Reach::Importers,
         );
-        assert_eq!(files, ["a.ts: open", "c.ts: open"]);
-        assert!(names.as_property);
+        assert_eq!(files, ["a.ts: open", "c.ts: open", "e.ts: open"]);
+        // The gate cannot be the module.
+        let is_property = |file| names.is_property("open", Some(&ProjectPath::new(file).unwrap()));
+        let found = ["a.ts", "b.ts", "c.ts", "e.ts"].map(is_property);
+        assert_eq!(found, [false, true, true, false]);
     }
 
-    /// Then nothing outside of its file has this name because of it: `door.open` is something else, and so is a key.
+    /// Then nothing outside of its file has this name because of it: `door.open` is something else, and so is a key. But
+    /// `door.default` is it.
     #[test]
     fn a_name_that_only_its_own_file_knows() {
         let mut files = [
@@ -736,16 +932,20 @@ mod tests {
             ("tsconfig.json", "{}"),
         ];
         let (found, names) = follow(&files, "open", Reach::Renamed);
-        assert_eq!(found, ["a.ts: open", "d.ts: any"]);
-        assert!(!names.as_property);
+        let expected = [
+            "a.ts: default open",
+            "b.ts: default",
+            "c.ts: default",
+            "d.ts: any default",
+        ];
+        assert_eq!(found, expected);
+        assert!(names.as_property && names.is_public(DEFAULT) && !names.is_public("open"));
         // Another module gives it back its name.
         files[3].1 = "export { default as open } from './a';";
         let (found, names) = follow(&files, "open", Reach::Renamed);
-        assert_eq!(
-            found,
-            ["a.ts: open", "c.ts: open", "d.ts: open", "e.ts: open"]
-        );
-        assert!(names.as_property);
+        let expected = ["a.ts", "b.ts", "c.ts", "d.ts", "e.ts"];
+        assert_eq!(found, expected.map(|file| format!("{file}: default open")));
+        assert!(names.is_public("open"));
         // Exported only by another name: properties with its own name stay out until a module gives it back.
         let mut renamed = [
             ("a.ts", "const theme = 1; export { theme as dark };"),
@@ -786,9 +986,63 @@ mod tests {
             ("b.ts", "import any from './a'; any;"),
             ("tsconfig.json", "{}"),
         ];
-        let (found, names) = follow(&global, "open", Reach::Renamed);
-        assert_eq!(found, ["a.ts: open", "b.ts: any"]);
-        assert!(!names.as_property);
+        let (found, _) = follow(&global, "open", Reach::Renamed);
+        assert_eq!(found, ["a.ts: default open", "b.ts: any default"]);
+    }
+
+    /// `import("./a")` with what gets the default export of a module, by the places of the paths.
+    #[test]
+    fn modules_that_are_loaded_as_a_whole() {
+        let (files, names) = follow(
+            &[
+                ("a.js", "class Door {}\nmodule.exports = Door;"),
+                ("b.js", "module.exports = require('./a');"),
+                (
+                    "c.js",
+                    "/* ü */ load(require('./b')); load(require('./d'));",
+                ),
+                ("d.js", "module.exports = { door: require('./a').Door };"),
+                (
+                    "e.ts",
+                    "load(import(`./${name}`)); import * as all from './a';",
+                ),
+                ("f.ts", "import * as all from './a'; load(all);"),
+                ("g.ts", "import door from './b'; load(door);"),
+            ],
+            "Door",
+            Reach::Importers,
+        );
+        let expected = [
+            "a.js: Door default",
+            "b.js: Door default",
+            "c.js: Door default",
+            "d.js: Door default",
+            "e.ts: Door default",
+            "f.ts: Door default",
+            "g.ts: Door default door",
+        ];
+        assert_eq!(files, expected);
+        let shown = |(file, loads): (&ProjectPath, &Vec<Load>)| {
+            let show = |load: &Load| (load.path.start, load.is_itself, load.is_known);
+            (
+                file.as_str().to_owned(),
+                loads.iter().map(show).collect::<Vec<_>>(),
+            )
+        };
+        let loads: BTreeMap<_, _> = names.loads.iter().map(shown).collect();
+        let expected = [
+            ("b.js", vec![(26, true, true)]),
+            ("c.js", vec![(22, true, true)]),
+            ("d.js", vec![(34, true, true)]),
+            ("e.ts", vec![(13, true, false)]),
+            ("f.ts", vec![(22, true, true)]),
+        ];
+        assert_eq!(
+            loads,
+            expected
+                .map(|(file, loads)| (file.to_owned(), loads))
+                .into()
+        );
     }
 
     #[test]
@@ -822,16 +1076,22 @@ mod tests {
             ("d.ts", "import any from '~door'; any()"),
         ];
         let (found, names) = follow(&files, "open", Reach::Importers);
-        assert_eq!(found, ["a.ts: open", "web/b.ts: any open"]);
+        assert_eq!(found, ["a.ts: default open", "web/b.ts: any default open"]);
         let open = names.open.iter().map(|open| open.path.as_str());
         assert_eq!(open.collect::<Vec<_>>(), ["web/tsconfig.json"]);
         // A package that is missing knows only the project itself.
         files[1].1 = r#"{"extends": "strictest"}"#;
         let (found, names) = follow(&files, "open", Reach::Importers);
-        assert_eq!((found, names.open), (vec!["a.ts: open".to_owned()], vec![]));
+        assert_eq!(
+            (found, names.open),
+            (vec!["a.ts: default open".to_owned()], vec![])
+        );
         let inside = [&[("web/a.ts", files[0].1)], &files[1..]].concat();
         let (found, _) = follow(&inside, "open", Reach::Importers);
-        assert_eq!(found, ["web/a.ts: open", "web/b.ts: any open"]);
+        assert_eq!(
+            found,
+            ["web/a.ts: default open", "web/b.ts: any default open"]
+        );
         // It does not matter for a name that nobody writes there.
         files[0].1 = "export interface Cart { total: 1 }";
         let (found, names) = follow(&files, "total", Reach::Holders);
@@ -1001,7 +1261,14 @@ mod tests {
             "open",
             Reach::Importers,
         );
-        assert_eq!(files, ["a.d.ts: open", "b.ts: open", "c.ts: any open"]);
+        assert_eq!(
+            files,
+            [
+                "a.d.ts: default open",
+                "b.ts: default open",
+                "c.ts: any default open"
+            ]
+        );
     }
 
     #[test]
@@ -1032,7 +1299,7 @@ mod tests {
             "open",
             Reach::Importers,
         );
-        assert_eq!(files, ["c.d.ts: open", "d.ts: any open"]);
+        assert_eq!(files, ["c.d.ts: default open", "d.ts: any default open"]);
     }
 
     #[test]

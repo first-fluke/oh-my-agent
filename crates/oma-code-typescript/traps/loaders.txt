@@ -7,29 +7,29 @@ export default function CartPage() {} // is:CartPage
 export const unused = 0; // is:unused
 export class Cart { price = 1; } // is:Cart/price
 === src/one.ts
-const pages = import.meta.glob("./pages/*.ts");
+const pages = import.meta.glob("./pages/*.ts"); // open:CartPage
 export const sum = (await pages[key]() as any).total; // open:total
 export const page = (await pages[key]() as any).default; // open:CartPage
 === src/two.ts
-const pages = import.meta.glob("./pages/*.ts", { eager: true });
+const pages = import.meta.glob("./pages/*.ts", { eager: true }); // open:CartPage
 export const read = (pages[key] as any).loader; // open:loader
 === src/nested.ts
-const pages = import.meta.glob("./pages/**/*.{ts,tsx}");
+const pages = import.meta.glob("./pages/**/*.{ts,tsx}"); // open:CartPage
 export const sum = (pages[key] as any).total; // open:total
 === src/root.ts
-const pages = import.meta.glob("/src/pages/*.ts");
+const pages = import.meta.glob("/src/pages/*.ts"); // open:CartPage
 export const sum = (pages[key] as any).total; // open:total
 === src/alias.ts
-const pages = import.meta.glob("@/pages/*.ts");
+const pages = import.meta.glob("@/pages/*.ts"); // open:CartPage
 export const sum = (pages[key] as any).total; // open:total
 === src/list.ts
-const pages = import.meta.glob(["./other/*.ts", "./pages/*.ts", "!./pages/off.ts"]);
+const pages = import.meta.glob(["./other/*.ts", "./pages/*.ts", "!./pages/off.ts"]); // open:CartPage
 export const sum = (pages[key] as any).total; // open:total
 === src/exclusion.ts
 const pages = import.meta.glob(["./other/*.ts", "!./pages/cart.ts"]);
 export const sum = pages[key].total;
 === src/context.ts
-const pages = require.context("./pages", true, /\.ts$/);
+const pages = require.context("./pages", true, /\.ts$/); // open:CartPage
 export const sum = pages(key).total; // open:total
 === src/folder.ts
 const pages = load("./pages");
@@ -38,10 +38,10 @@ export const sum = pages[key].total; // open:total
 const pages = import.meta.glob("./pages/*.js");
 export const sum = pages[key].total;
 === src/group.ts
-const pages = import.meta.glob("./*/cart.ts");
+const pages = import.meta.glob("./*/cart.ts"); // open:CartPage
 export const price = pages[key].price; // open:Cart/price
 === src/deep.ts
-const pages = import.meta.glob("./**/cart.ts");
+const pages = import.meta.glob("./**/cart.ts"); // open:CartPage
 export const price = pages[key].price; // open:Cart/price
 === src/other.ts
 const pages = import.meta.glob("./other/*.ts");
@@ -58,15 +58,29 @@ export const config = { entry: ["lib/*.{ts,tsx}", "src/cli/*.ts"] };
 export const run = (config as any).start; // open:start
 === src/dynamic.ts
 const page = import(`./pages/${name}.ts`);
-export const price = (page as any).price;
+export const price = (page as any).price; // open:Cart/price
+export const sum = async () => (await page).total; // open:total
+export const shown = async () => (await page).default; // open:CartPage
+=== src/dynamic-page.ts
+export const page = (name: string) => import(`./pages/${name}.js`); // open:CartPage
+=== src/dynamic-text.ts
+const text = await import(`./pages/${name}.json`);
+export const price = (text as any).price;
+=== src/generated.ts
+export const code = `const page = import("./pages/${name}.ts"); page.price; page.total;`;
+export const price = (code as any).price;
 === src/mock.ts
 vi.mock("./pages/cart");
 export const price = (mock as any).price; // open:Cart/price
+export const sum = (mock as any).total; // open:total
+=== src/actual.ts
+const { total } = jest.requireActual("./pages/cart"); // open:total
+export const page = (await vi.importActual("./pages/cart") as any).default; // open:CartPage
 === src/url.ts
 const worker = new URL("./pages/cart.ts", import.meta.url);
 export const price = (worker as any).price; // open:Cart/price
 === src/relative.ts
-const pages = require.context(".", true, /cart/);
+const pages = require.context(".", true, /cart/); // open:CartPage
 export const picked = pages(key).loader; // open:loader
 === src/separators.ts
 const parts = path.split(".");

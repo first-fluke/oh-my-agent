@@ -302,7 +302,7 @@ Where Python can take one module or another, every place that depends on it is n
 
 ## What an answer does not promise
 
-An answer names nearly everything that it does not know. Six things it leaves out without a word. To look for most
+An answer names nearly everything that it does not know. Seven things it leaves out without a word. To look for most
 of them would cost more than the rest of the answer:
 
 - `definition` in TypeScript: what other files add to a type with `declare module "./cart" { interface Cart { … } }`,
@@ -316,6 +316,11 @@ of them would cost more than the rest of the answer:
   whose config is nearest to it says what the names in it mean. Others are asked only about members, and only when few
   files show that another file adds to a type on the way, and that this one belongs to some of these projects and not to
   all. What files add to a type of the standard library, like `Window`, does not count for that.
+- `references` in TypeScript: a name that stands in a text. Neither `pick(cart, "total")`, `"total" in cart`,
+  `Pick<Cart, "total">` and `const key: keyof Cart = "total"` count, nor `cart[key]` with such a key, nor the keys of
+  `Record<keyof Cart, string>` and of a mock like `vi.mock("./cart", () => ({ total: … }))`. The language server leaves
+  them out, too. `cart["total"]` and `Cart["total"]` do count. The same goes for whoever gets a whole module and takes a
+  named export out of it, like a router with `lazy: () => import("./cart")`. Only a default export is named there.
 - `diagnostics` in TypeScript: packages that change a type for the whole project, when only other packages import
   them. `@types/node` does that with `setTimeout`. What the files of the project import themselves is loaded, and the
   packages behind it are searched only when a name is missing.
@@ -361,7 +366,7 @@ The 4 other answers were:
 
 Naming all 6 missing places in `open` does not mean every `open` entry is a real gap: **125 of the 657**
 right answers also name places in `open` when nothing is missing (**76 of 227** in TypeScript,
-**23 of 223** in Python, **26 of 207** in Dart). On the other side, five cases are still left out without
+**23 of 223** in Python, **26 of 207** in Dart). On the other side, seven cases are still left out without
 being named in `open`; see [What an answer does not promise](#what-an-answer-does-not-promise).
 
 ### Speed and memory

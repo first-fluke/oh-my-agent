@@ -1,0 +1,204 @@
+=== tsconfig.json
+{
+  "compilerOptions": {
+    "strict": true, "module": "esnext", "moduleResolution": "bundler", "target": "es2022", "types": [],
+    "allowJs": true, "jsx": "preserve", "noEmit": true
+  },
+  "include": ["src"]
+}
+=== node_modules/kit/package.json
+{ "name": "kit", "types": "index.d.ts" }
+=== node_modules/kit/index.d.ts
+export type Shown = () => unknown;
+export interface Page { default: Shown; }
+export interface Route { path: string; page?: () => Promise<Page>; show?: () => Promise<Shown>; children?: Route[]; }
+export declare function lazy<T extends Shown>(load: () => Promise<{ default: T }>): T;
+export declare function dynamic(load: (() => Promise<Shown | Page>) | Promise<Shown | Page>): Shown;
+export declare function router(routes: Route[]): void;
+export declare function register(module: Page): void;
+export declare function stories<M extends { default: object }>(module: M): M;
+export declare function lazily<M extends { default: object }>(load: () => Promise<M>): M;
+export declare function names<M extends Record<string, unknown>>(module: M): (keyof M)[];
+export declare function keep<T>(one: T): T;
+export declare const anything: any;
+=== src/cart.tsx
+export default function CartPage() { return null; } // is:CartPage
+export const total = () => 1; // is:total
+=== src/shop.ts
+const Shop = () => 1; // is:Shop
+export default Shop; // use:Shop for:others
+=== src/plain.ts
+const Plain = () => 1; // is:Plain
+export { Plain as default }; // use:Plain for:others
+=== src/wrapped.ts
+import { keep } from "kit";
+const Wrapped = () => 1; // is:Wrapped
+export default keep(() => Wrapped); // use:Wrapped for:others
+=== src/other.ts
+export default () => 2;
+=== src/passed.ts
+export {default} from "./cart"; // more:CartPage for:others
+=== src/again.ts
+export { default as Page } from "./passed"; // use:CartPage for:others
+=== src/mine.ts
+import Mine from "./cart"; // use:CartPage for:others
+export default Mine; // use:CartPage for:others
+=== src/names.tsx
+import * as cart from "./cart";
+export const a = cart.default(); // use:CartPage
+export const b = cart["default"]; // use:CartPage
+export const c = <cart.default/>; // use:CartPage
+export const d = (cart as any)["default"]; // open:CartPage
+export type E = ReturnType<typeof import("./cart").default>; // use:CartPage for:others
+export type F = ReturnType<typeof import("./cart")["default"]>; // use:CartPage
+export type G = ReturnType<typeof cart.default>; // use:CartPage
+export const { default: H } = cart; // use:CartPage
+export const i = cart.total(); // use:total for:others
+=== src/equals.ts
+import cart = require("./cart");
+export const a = cart.default(); // use:CartPage
+=== src/awaited.ts
+export const a = async () => (await import("./cart")).default(); // use:CartPage
+export const b = () => import("./cart").then((m) => m.default); // use:CartPage
+export const c = () => import("./cart").then(({ default: Page }) => Page()); // use:CartPage
+export const d = async () => { const { default: Page } = await import("./cart"); return Page; }; // use:CartPage
+export const e = async () => { const cart = await import("./cart"); return cart.default; }; // use:CartPage
+export const f = async () => { const { total, ...rest } = await import("./cart"); return rest.default; }; // use:CartPage use:total
+export const g = async () => { const [{ default: P }] = await Promise.all([import("./cart")]); return P; }; // use:CartPage
+export const h = () => import("./cart").catch(() => null).then((m) => m?.default); // use:CartPage
+export const i = async () => { let cart; cart = await import("./cart"); return cart.default; }; // use:CartPage
+export const j = async () => (await import("./shop")).default; // more:Shop
+export const k = async () => (await import("./plain")).default; // use:Plain
+export const l = async () => (await import("./wrapped")).default;
+export const m = async () => (await import("./passed")).default; // use:CartPage
+export const n = async () => (await import("./again")).Page; // use:CartPage
+export const o = async () => (await import("./mine")).default; // more:CartPage
+export const p = async () => (await import("./cart")).total; // use:total
+export const q = async () => (await import("./other")).default;
+=== src/nobody.ts
+import("./cart");
+void import("./cart");
+export const a = async () => { await import("./cart"); };
+export const b = async () => { const { total } = await import("./cart"); return total; }; // use:total
+export const c = async () => typeof (await import("./cart"));
+=== src/whole.ts
+import { dynamic, keep, lazily, lazy, names, register, router, stories } from "kit";
+import type { Page } from "kit";
+export const a = lazy(() => import("./cart")); // more:CartPage
+export const b = lazy(async () => await import("./cart")); // more:CartPage
+export const c = lazy(() => { return import("./cart"); }); // more:CartPage
+export const d = lazy(async () => { const cart = await import("./cart"); return cart; }); // more:CartPage
+export const e = dynamic(() => import("./cart")); // more:CartPage
+export const f = dynamic(import("./cart")); // more:CartPage
+router([{ path: "/a", page: () => import("./cart") }]); // more:CartPage
+router([{ path: "/b", children: [{ path: "/c", page: () => import("./cart") }] }]); // more:CartPage
+import("./cart").then(register); // more:CartPage
+register(await import("./cart")); // more:CartPage
+stories(await import("./cart")); // more:CartPage
+lazily(() => import("./cart")); // more:CartPage
+export const g: () => Promise<Page> = () => import("./cart"); // more:CartPage
+export const h = lazy(() => (Math.random() > 1 ? import("./cart") : import("./other"))); // more:CartPage
+export const i = async () => { const page: Page = await import("./cart"); return page; }; // more:CartPage
+export const j = lazy(() => import("./shop")); // more:Shop
+export const k = lazy(() => import("./plain")); // more:Plain
+export const l = lazy(() => import("./wrapped"));
+export const m = lazy(() => import("./other"));
+export const n = lazy(() => import("./passed")); // more:CartPage
+export const o = lazy(() => import("./cart").then((m) => ({ default: m.total }))); // use:total
+export const p = lazy(() => import("./cart").then((m) => ({ default: m.default}))); // use:CartPage
+export const q = lazy(async () => { const m = await import("./cart"); return { default: m.total }; }); // use:total
+// Here nobody says what is taken.
+router([{ path: "/d", show: () => import("./cart") as never }]); // open:CartPage
+import("./cart").then(keep); // open:CartPage
+keep(await import("./cart")); // open:CartPage
+names(await import("./cart")); // open:CartPage
+export const r = () => import("./cart"); // open:CartPage
+export const s = { cart: () => import("./cart") }; // open:CartPage
+export const t = async (name: "total") => (await import("./cart"))[name]; // open:CartPage
+=== src/next.ts
+type Cart = typeof import("./cart");
+declare const soon: Promise<Cart>;
+export const a: Promise<Cart> = soon.then((m) => ({
+  default: m.default, // more:CartPage
+  total: () => 2, // more:total
+}));
+export const b = soon.then((m) => ({
+  default: () => 1, // other:CartPage
+  total: m.total, // more:total
+}));
+=== src/space.ts
+import * as cart from "./cart"; // more:CartPage
+import { register } from "kit";
+register(cart);
+=== src/spaces.ts
+import * as cart from "./cart"; // more:CartPage
+import { stories } from "kit";
+stories(cart);
+=== src/passes.ts
+import * as cart from "./cart"; // open:CartPage for:others
+export const pages = { cart };
+export { cart as page };
+=== src/passes-all.ts
+export * as cart from "./cart"; // open:CartPage for:others
+=== src/behind.ts
+import { page, pages } from "./passes";
+import { cart } from "./passes-all";
+export const a = page.default; // use:CartPage
+export const b = pages.cart.default; // use:CartPage
+export const c = cart.default; // use:CartPage
+export const d = async () => (await import("./passes")).pages.cart.default; // use:CartPage
+=== src/computed.ts
+import { lazy } from "kit";
+export const a = async (name: string) => (await import(`./${name}`)).default; // open:CartPage open:Shop open:Plain
+export const b = async (name: string) => (await import("./" + name)).default; // open:CartPage open:Shop open:Plain
+export const c = (name: string) => lazy(() => import(`./${name}.js`)); // open:CartPage open:Shop open:Plain
+export const d = (name: string) => lazy(() => import("./" + name)); // open:CartPage open:Shop open:Plain
+export const e = async (name: string) => (await import(`./${name}`)).total; // open:total
+// These paths cannot lead to any of them.
+export const f = async (name: string) => (await import(`./${name}.json`)).default;
+export const g = async (name: string) => { const { default: one } = await import(`./${name}.json`); return one; };
+export const h = async () => (await import("gone")).default;
+// But this one can: somebody can have given it another name.
+export const i = async () => (await import("./gone")).default; // open:CartPage open:Shop open:Plain
+export const j = async () => { const { default: one } = await import("./gone"); return one; }; // open:CartPage open:Shop open:Plain
+=== src/words.ts
+import CartPage from "./cart"; // use:CartPage for:others
+import { anything } from "kit";
+// the default page is not the cart
+export const a = (name: string) => {
+  switch (name) {
+    case "default": return CartPage; // use:CartPage
+    default: return null;
+  }
+};
+export const b = { variant: "default", default: 1 };
+export const c = ["default", "other"];
+export interface Shown { default: number }
+export const d = (shown: Shown) => shown.default;
+export const e = (props: { size: "small" | "default" }) => props.size;
+export const f = anything.CartPage;
+export default b;
+=== src/apart.ts
+import CartPage, { total } from "./cart"; // use:CartPage use:total for:others
+export const a = [CartPage, total]; // use:CartPage use:total
+// No file that this one imports has the whole module, so it cannot get one.
+export const b = (one: any) => ({ default: one.total, total: one.default });
+=== src/near.ts
+import { pages } from "./passes";
+export const a = (one: any) => [pages, one.default, one.total]; // open:CartPage open:total
+=== src/parts.ts
+// Only what the module exports leaves this file, so nobody behind it has the module.
+import * as cart from "./cart";
+export const a = cart.total(); // use:total
+export const b = import("./cart").then((m) => m.total); // use:total
+export const c: any = (await import("./cart")).total; // use:total
+=== src/behind-parts.ts
+import { c } from "./parts";
+export const a = [c.default, c.total];
+=== src/page.vue
+<script lang="ts">
+import { lazy } from "kit";
+export const page = lazy(() => import("./cart")); // open:CartPage
+export const other = async () => (await import("./cart")).default; // open:CartPage
+export default { props: { size: { type: String, default: "" } } };
+</script>

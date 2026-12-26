@@ -111,6 +111,14 @@ impl Written {
             false => Self::Other(spec.trim_end_matches('/').to_owned()),
         }
     }
+
+    /// A glob names files by their full names, including the extension.
+    fn pattern(spec: &str, file: &ProjectPath) -> Self {
+        match spec.starts_with('.') {
+            true => Self::Relative(join(folder(file.as_str()).unwrap_or_default(), spec)),
+            false => Self::new(spec, file),
+        }
+    }
 }
 
 /// Names that the scan looks for in each file.
@@ -213,13 +221,17 @@ impl Seen {
                     } else {
                         sort
                     };
-                    // A glob names files by their full names, including the extension.
-                    let written = if sort == Sort::Quoted && spec.starts_with('.') {
-                        Written::Relative(join(folder(path.as_str()).unwrap_or_default(), spec))
-                    } else {
-                        Written::new(spec, path)
+                    let written = match sort {
+                        Sort::Quoted => Written::pattern(spec, path),
+                        _ => Written::new(spec, path),
                     };
                     paths.push((written, sort, has_names));
+                    // In other marks `import("./${name}")` is a part of a text that has code in it.
+                    let before = &text[..spec.as_ptr().addr() - text.as_ptr().addr()];
+                    let is_computed = front.is_import() && before.ends_with('`');
+                    if let Some(spec) = loaders::computed(spec).filter(|_| is_computed) {
+                        paths.push((Written::pattern(&spec, path), Sort::Quoted, false));
+                    }
                 }
             }
         }
@@ -1002,6 +1014,14 @@ impl<'q> Graph<'q> {
             keys.extend(blind.iter().cloned());
         }
         keys.iter().any(|key| modules.keys.contains(key))
+            || loaders::computed(spec).is_some_and(|spec| self.collects(&spec, importer, modules))
+    }
+
+    /// Does a pattern like `./pages/*.ts`, or a folder, have one of these modules in it?
+    pub fn collects(&self, spec: &str, importer: &ProjectPath, modules: &Modules) -> bool {
+        let mut one = loaders::Loaders::default();
+        one.add(self, &Written::pattern(spec, importer), 0);
+        modules.files.iter().any(|file| !one.of(file).is_empty())
     }
 
     /// Does this import path lead to a file of the repository? A config can say so for the name of an installed
@@ -1650,6 +1670,13 @@ pub fn modules_in(text: &str) -> impl Iterator<Item = &str> {
 pub fn paths_in(text: &str) -> impl Iterator<Item = &str> {
     let paths = quoted(text).filter(|(_, front)| *front != Front::Other);
     paths.map(|(path, _)| path)
+}
+
+/// All others that a function gets, as in `load("./cart")`.
+pub fn given_in(text: &str) -> impl Iterator<Item = &str> {
+    let paths = quoted(text).filter(|(_, front)| *front == Front::Other);
+    let paths = paths.map(|(path, _)| path);
+    paths.filter(|path| loaders::is_given(text, path))
 }
 
 /// A file that speaks for everyone, and the names of what it declares, see [`Graph::adding_to`].

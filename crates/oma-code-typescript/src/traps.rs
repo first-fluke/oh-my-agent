@@ -6,7 +6,8 @@
 //! engine finds: it knows the source of a package that is not built, follows the `exports` of old modules like
 //! an `export`, knows that `cart["total"]` gets at a private member from everywhere, and looks into files that
 //! no project has, like tests. `open:Cart/total` stands behind a line that nobody can decide: an answer has to
-//! name it. `refused:*.svg` is a declaration that nobody can ask for.
+//! name it. `refused:*.svg` is a declaration that nobody can ask for. A line with `for:others` hands on what others use,
+//! so it is there also when they are asked alone.
 //!
 //! The judge is the complete compiler, see [`Complete`]. It must agree with the marks, and the engine must
 //! agree with it: nothing else, and nothing less without saying so.
@@ -265,9 +266,9 @@ fn each_alone(text: &str) {
         let words = line.split_whitespace();
         let marks = words.filter_map(|word| word.split_once(':'));
         let marks: Vec<_> = marks.map(|(mark, _)| mark).collect();
-        // The others need what is declared.
-        let mut wanted = ["use", "other", "open", "more"].iter();
-        !marks.contains(&"is") && wanted.any(|mark| marks.contains(mark))
+        // The others need what is declared, and what hands it on.
+        let has = |words: &[&str]| words.iter().any(|word| marks.contains(word));
+        has(&["use", "other", "open", "more"]) && !has(&["is", "for"])
     };
     let lines = files.iter().flatten();
     let marked: Vec<&&str> = lines.filter(|line| is_marked(line)).collect();
@@ -286,7 +287,9 @@ fn each_alone(text: &str) {
             }
         }
         let (project, mut marks) = write(&alone);
-        marks.retain(|_, marks| !marks.lines.is_empty());
+        let words = wanted.split_whitespace();
+        let names: Vec<_> = words.filter_map(|word| word.split_once(':')).collect();
+        marks.retain(|key, _| names.iter().any(|(_, name)| name == key));
         out += &wrong(&project, &marks, &all_marked(&marks));
     }
     assert!(out.is_empty(), "{out}");
@@ -351,6 +354,24 @@ fn references_behind_a_module_in_an_object() {
         check(text, false);
         each_alone(text);
     }
+}
+
+/// Others take a default export by the word `default`, or with the whole module, and then nothing at all names it.
+#[test]
+fn references_to_a_default_export() {
+    check(include_str!("../traps/defaults.txt"), false);
+}
+
+#[test]
+fn each_reference_to_a_default_export() {
+    each_alone(include_str!("../traps/defaults.txt"));
+}
+
+/// With `module.exports = Cart` the module is the symbol itself.
+#[test]
+fn references_to_what_a_module_is() {
+    check(include_str!("../traps/itself.txt"), false);
+    each_alone(include_str!("../traps/itself.txt"));
 }
 
 /// `Pick<Cart & ButtonProps, "total">`: what `Pick` takes from a type is declared nowhere as long as that is not known.
@@ -691,7 +712,9 @@ fn references_to_merged_and_renamed() {
     let context = project.context();
     for (key, needle) in [("theme", "themeMod.theme"), ("light", "lightMod.light")] {
         let (uses, open) = ask(&context, &marked(key, &marks[key])).unwrap();
-        assert!(open.is_empty(), "{key}: {open:?}");
+        // There the whole module goes on, and with it the default export.
+        let is_whole = |open: &Open| open.path.as_str() == "src/shelf.ts";
+        assert!(open.iter().all(is_whole), "{key}: {open:?}");
         let found = uses.iter().any(|place| {
             let line = context.read(&place.path).unwrap();
             line.as_str()
