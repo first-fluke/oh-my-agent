@@ -1,28 +1,50 @@
 ---
 title: "Anleitung: Agentenergebnisse und Fortsetzen"
 sidebar_label: Ergebnisse und Fortsetzen
-description: Agentenarbeit mit überprüfbaren Ergebnisdeklarationen protokollieren, nativen Kontext prüfen und unvollständige Sitzungen wiederherstellen, ohne veraltete Belege erneut zu verwenden.
+description: Agentenarbeit mit überprüfbaren Claims protokollieren, automatische Rechecks verstehen, geänderte gelieferte Dateien wiederherstellen und unvollständige Sitzungen fortsetzen.
 ---
 
 # Agentenergebnisse und Fortsetzen
 
-OMA behandelt ein Agentenergebnis als kleinen Evidenzdatensatz und nicht nur als Exit-Code des Prozesses. Ein Lauf zeichnet Task- und Sitzungs-IDs, den Workspace-Fingerprint, Verifizierungs-Ausführungsbelege (Receipts), geänderte Dateien, offene Arbeit und Artefakt-Hashes auf. Dadurch kann ein Koordinator eine erledigte Aufgabe nur so lange wiederverwenden, wie ihr Abnahmevertrag und ihre Eingaben noch übereinstimmen.
+OMA behandelt ein Agentenergebnis als Belegdatensatz, nicht nur als Prozess-Exit-Code. Ein Laufdatensatz speichert Aufgaben- und Sitzungs-IDs, Arbeitsbaum-Hashes, Prüfbelege, geänderte Dateien, offene Punkte (`unresolved`), Hinweise (`notes`) und Hashes der gelieferten Dateien.
 
-Verwenden Sie diesen Lebenszyklus direkt, wenn Sie einen nativen Agenten ausführen. Workflows und `oma agent spawn` erzeugen dieselben Datensätze für Sie und überlassen die abschließende Verarbeitung des verwalteten Laufs dem übergeordneten Koordinator. Die hier verwendeten Begriffe finden Sie im Glossar unter [Laufdatensatz und Ergebnisdeklaration](../getting-started/glossary.md#run-record-and-claim) und [Plan](../getting-started/glossary.md#plan).
+Verwenden Sie diesen Lebenszyklus direkt für native Agenten. Workflows und `oma agent spawn` legen dieselben Datensätze an und überlassen den Abschluss dem übergeordneten Prozess. Definitionen finden Sie im Glossar unter [Laufdatensatz und Ergebnisdeklaration](../getting-started/glossary.md#run-record-and-claim), [Recheck](../getting-started/glossary.md#recheck) und [Plan](../getting-started/glossary.md#plan).
+
+## Wenn eine Aufgabe nicht angenommen wird {#when-a-task-is-not-accepted}
+
+Führen Sie zuerst `oma agent resume SESSION_ID --dry-run` aus. Der Befehl startet nichts, ändert nichts und gibt für jede Aufgabe der Sitzung einen Status und einen Grund aus. Daran erkennen Sie den nächsten Schritt:
+
+| Status und Grund | Bedeutung | Nächster Schritt |
+| --- | --- | --- |
+| `ready`, `due: "recheck"` | Eine Prüfung lief noch nicht, oder eine Datei oder Abhängigkeit hat sich danach geändert | `oma agent resume SESSION_ID --no-agents` ausführen. OMA führt die Prüfungen aus; bestehen sie, gilt der Claim |
+| `ready`, `due: "agent"` | Die Arbeit ist nicht fertig: eine Prüfung schlägt fehl, `unresolved` nennt einen offenen Punkt, oder der Agent endete mit einem Fehler | Selbst beheben oder `oma agent resume SESSION_ID` ausführen, um einen Agenten zu starten |
+| `blocked`, `A current contract with retry_policy=safe is required ...` | Die Arbeit ist nicht fertig, und OMA darf keinen Agenten starten, weil die Richtlinie `manual` (Standard) ist. Der Rest des Grundes nennt die Ursache | Selbst beheben oder einen neuen Lauf beginnen |
+| `blocked`, `WORKFLOW_EVIDENCE_FAILURE: ... a delivered file is not what was claimed` | Die Prüfungen bestehen, aber eine gelieferte Datei hat sich geändert, und kein späterer Claim nennt sie in diesem Zustand | [Datei wiederherstellen oder neuen Inhalt deklarieren](#restore-a-changed-delivered-file) |
+| `blocked`, `WORKFLOW_EVIDENCE_FAILURE: ... its claim does not hold` | Die Prüfungen bestehen, aber dem Claim fehlt eine erforderliche Entscheidung, ein Feld oder eine gelieferte Datei | Einen neuen Lauf mit korrigiertem Claim beginnen |
+| `blocked`, `A dependency is blocked, failed or still running` | Diese Aufgabe wartet auf eine andere | Zuerst jene Aufgabe abschließen |
+| `blocked`, `TASK has to be settled first, because ...` | Jene Aufgabe hat eine Datei geändert, die diese Aufgabe geliefert hat. Sie ist nicht fertig, und OMA darf dafür keinen Agenten starten | [Jene Aufgabe zuerst abschließen](#files-that-several-tasks-write). Datei nur wiederherstellen, wenn niemand daran weiterarbeitet |
+| `blocked`, `Attempt limit reached` | Die Versuche des Plans sind aufgebraucht; ein neuer Lauf ist nicht möglich | Selbst beheben |
+| `running`, aber niemand arbeitet daran | Ein nativer Lauf wurde nicht beendet | Mit einem Claim beenden, der `partial` oder `failed` angibt |
+
+**Um das Problem selbst zu beheben**, ändern Sie die Dateien und führen `oma agent resume SESSION_ID --no-agents` aus. OMA führt die Prüfung erneut aus, weil sich eine Datei geändert hat; besteht sie, gilt der alte Claim weiter. Dafür sind weder ein neuer Claim noch ein neuer Lauf oder ein weiterer Versuch nötig, und es funktioniert auch bei `retry_policy: "manual"`.
+
+**Beginnen Sie einen neuen Lauf**, wenn keine Dateiänderung helfen kann. Ein beendeter Lauf behält seinen Claim. Ein neuer Lauf ist daher nötig, wenn ein offener Punkt geklärt ist oder nur ein Hinweis war (schreiben Sie ihn diesmal in `notes`), wenn eine erforderliche Entscheidung fehlt oder wenn eine Prüfung wegen etwas außerhalb des Projekts scheiterte, etwa einer fehlenden Netzwerkverbindung.
+
+Nur eine Sitzung mit Plan kann fortgesetzt werden. Ohne Plan steht der Grund unter `unresolved` in der Ausgabe von `finish`.
 
 ## Lebenszyklus im Überblick
 
-| Schritt | Befehl | Zeichnet auf | Behalten |
+| Schritt | Befehl | Speichert | Behalten |
 | --- | --- | --- | --- |
-| 1. Vertrag | `.agents/results/plan-SESSION_ID.json` bearbeiten | `acceptance_criteria` und `required_checks` der Aufgabe | Sitzungs-ID, Task-ID |
-| 2. Start | `oma agent begin AGENT TASK SESSION_ID --workspace .` | Laufdatensatz mit Status `running` | `runId`, `claimPath` |
+| 1. Vertrag | `.agents/results/plan-SESSION_ID.json` bearbeiten | `acceptance_criteria` und `required_checks` der Aufgabe | Sitzungs-ID, Aufgaben-ID |
+| 2. Starten | `oma agent begin AGENT TASK SESSION_ID --workspace .` | Laufdatensatz mit Status `running` | `runId`, `claimPath` |
 | 3. Kontext (optional) | `oma agent context AGENT --difficulty Medium` | Nichts | Prompt-Kontext |
-| 4. Verifizieren | `oma agent verify RUN_ID --required` | Ein Ausführungsbeleg pro Prüfung | Exit-Code |
-| 5. Ergebnisdeklaration | JSON unter `claimPath` schreiben | Ergebnisdeklarationsdatei | Nichts |
-| 6. Abschließen | `oma agent finish RUN_ID CLAIM_PATH` | Endstatus | `status` |
-| 7. Wiederherstellen | `oma agent resume SESSION_ID --dry-run`, danach ohne `--dry-run` | Wiederherstellungs-Checkpoint und Sitzungs-Lease | Status pro Aufgabe |
+| 4. Prüfen | `oma agent verify RUN_ID --required` | Einen Beleg pro Prüfung (JSON auf stdout, Prüfausgabe auf stderr) | Exit-Code |
+| 5. Claim | JSON unter `claimPath` schreiben | Claim-Datei | Nichts |
+| 6. Beenden | `oma agent finish RUN_ID CLAIM_PATH` | Den Claim, dann die fehlenden oder veralteten Prüfungen von OMA, dann den Endstatus | `status` |
+| 7. Fortsetzen | `oma agent resume SESSION_ID --dry-run`, `--no-agents` oder ohne beides | Nichts bei `--dry-run`; sonst einen Fortschrittsbericht und die Entscheidungen | Status pro Aufgabe |
 
-`oma agent spawn` führt die Schritte 2 und 6 für Sie aus: Der übergeordnete Prozess startet den Lauf und finalisiert ihn, wenn das Kind endet.
+`oma agent spawn` übernimmt die Schritte 2 und 6: Der übergeordnete Prozess startet den Lauf und schließt ihn nach Ende des Kindprozesses einschließlich eines eventuellen Rechecks ab.
 
 ```mermaid
 flowchart TD
@@ -31,17 +53,20 @@ flowchart TD
   running -->|"oma agent verify"| running
   running --> claim["Claim written at claimPath"]
   claim --> finish["oma agent finish, or the spawning parent"]
-  finish -->|"claim completed, current receipts, nothing unresolved"| completed(["completed"])
-  finish -->|"unresolved items, missing checks or decisions, invalid claim"| partial(["partial"])
-  finish -->|"claim reports blocked"| blocked(["blocked"])
-  finish -->|"non-zero exit, failed or stale receipt, changed contract"| failed(["failed"])
+  finish -->|"claim says partial, open points, missing decisions, invalid claim"| partial(["partial"])
+  finish -->|"claim says blocked"| blocked(["blocked"])
+  finish -->|"claim says failed, non-zero exit, failed check on current files, changed contract"| failed(["failed"])
+  finish -->|"claim completed, all checks passed and nothing changed"| completed(["completed"])
+  finish -->|"claim completed, check missing or files changed"| recheck["OMA runs missing or outdated checks"]
+  recheck -->|"all pass"| completed
+  recheck -->|"a check fails"| failed
 ```
 
-Eine Ergebnisdeklaration kann auch direkt `partial` oder `failed` melden. Finish stuft eine Ergebnisdeklaration nie herauf: Es stuft eine `completed`-Ergebnisdeklaration herab, deren Belege nicht standhalten, und ein Exit-Code ungleich null macht jeden Lauf zu `failed`.
+Ein Claim kann auch direkt `partial`, `blocked` oder `failed` melden. `finish` stuft einen Claim niemals hoch, und ein Exit-Code ungleich 0 macht jeden Lauf zu `failed`. Mit `--no-recheck` endet ein Lauf ohne jeden Beleg als `partial`. Ein Lauf mit Belegen endet als `failed`, wenn eine festgelegte Prüfung fehlt, fehlgeschlagen ist oder älter als eine Änderung der Eingaben ist. Eine Änderung außerhalb der deklarierten `inputs` belässt ihn bei `completed` mit der Meldung `Nobody has checked this`.
 
 ## Nativen Lauf starten {#start-a-native-run}
 
-Definieren Sie Aufgabe, `acceptance_criteria` und `required_checks` zuerst in einem Plan unter `.agents/results/plan-SESSION_ID.json`. Für eine kleine allgemeine Projektprüfung kann der Plan eine einzelne Aufgabe wie diese enthalten:
+Definieren Sie zuerst die Aufgabe sowie `acceptance_criteria` und `required_checks` in `.agents/results/plan-SESSION_ID.json`:
 
 ```json
 {
@@ -49,13 +74,14 @@ Definieren Sie Aufgabe, `acceptance_criteria` und `required_checks` zuerst in ei
     {
       "id": "docs",
       "agent": "docs",
-      "task": "Review README.md and report any documentation issues",
+      "task": "Review README.md and write a short report",
       "workspace": ".",
+      "inputs": ["README.md"],
       "acceptance_criteria": [
-        { "id": "diff-clean", "description": "The current Git diff has no whitespace errors" }
+        { "id": "diff-clean", "description": "README.md has no whitespace errors" }
       ],
       "required_checks": [
-        { "id": "whitespace", "criteria": ["diff-clean"], "command": ["git", "diff", "--check"], "cwd": "." }
+        { "id": "whitespace", "criteria": ["diff-clean"], "command": ["git", "diff", "--check", "--", "README.md"], "cwd": "." }
       ],
       "retry_policy": "manual"
     }
@@ -63,59 +89,86 @@ Definieren Sie Aufgabe, `acceptance_criteria` und `required_checks` zuerst in ei
 }
 ```
 
-Diese Prüfung belegt nur, dass der Git-Diff keine Whitespace-Fehler enthält. Ersetzen Sie Aufgabe, Kriterium und Prüfung durch den echten Abnahmevertrag des Projekts. Starten Sie den Lauf aus dem Projekt-Root:
+Ersetzen Sie Aufgabe, Kriterium und Prüfung durch den tatsächlichen Abnahmevertrag des Projekts. Das optionale Feld `inputs` begrenzt das Hashing auf deklarierte projektrelative Dateien oder Ordner. Führen Sie alles auf, was die Prüfungen lesen, einschließlich Tests, Konfiguration und Abhängigkeitsdateien. Wenn Sie unsicher sind, lassen Sie `inputs` weg; dann zählt der gesamte Arbeitsbaum. Was Git in einem deklarierten Ordner ignoriert (etwa `__pycache__`), zählt nicht mit, es sei denn, Git ignoriert alles in diesem Ordner. Deklarieren Sie eine ignorierte Datei oder einen ignorierten Ordner ausdrücklich, wenn eine Prüfung davon abhängt.
+
+Starten Sie den Lauf vom Projektstamm aus:
 
 ```bash
-oma agent begin docs docs SESSION_ID --workspace .
+oma agent begin docs docs demo-1 --workspace .
 ```
 
-Ersetzen Sie `SESSION_ID` durch die im Plan verwendete Sitzungs-ID. Der Befehl gibt JSON mit der erzeugten UUID `runId` und einem `claimPath` aus, zum Beispiel:
+Der Befehl gibt JSON mit einer erzeugten UUID `runId` und `claimPath` aus:
 
 ```json
 {
-  "runId": "<generated-run-id>",
+  "schemaVersion": 1,
+  "runId": "492b44a0-e5db-47e9-b9b3-47f673a333d0",
+  "sequence": 1,
   "taskId": "docs",
-  "sessionId": "<your-session-id>",
+  "sessionId": "demo-1",
   "status": "running",
-  "claimPath": "~/.oma/u/<profile>/projects/<project-hash>/agent-runs/<generated-run-id>.claim.json"
+  "claimPath": "…/agent-runs/492b44a0-e5db-47e9-b9b3-47f673a333d0.claim.json",
+  …
 }
 ```
 
-Die Werte in spitzen Klammern sind Platzhalter; verwenden Sie die tatsächlichen Werte aus Ihrem Lauf. Ein erfolgreicher Start legt den Laufdatensatz unter `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` an und speichert den Aufgabenvertrag als Snapshot. Der Pfad der Ergebnisdeklaration (Claim) ist immer der Laufdatensatz-Pfad mit `.claim.json` anstelle von `.json`.
+`begin` legt den Laufdatensatz unter `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` an und hält den Aufgabenvertrag fest. Wenn ein früherer Lauf bereits an derselben Aufgabe gearbeitet hat, gibt `begin` auf stderr aus, was jener Lauf offen gelassen hat.
 
 ## Kontext laden und Aufgabe ausführen
 
-Laden Sie vor dem Bearbeiten die vom Graphen ausgewählten Referenzen:
+Laden Sie vor dem Bearbeiten vom Graphen ausgewählte Referenzen:
 
 ```bash
 oma agent context docs --difficulty Medium
 ```
 
-Die Schwierigkeit muss `Simple`, `Medium` oder `Complex` sein. Der Befehl gibt den für den ausgewählten Agenten zusammengestellten Kontext aus. Wenn kein graphgestützter Kontext vorhanden ist, korrigieren Sie die Aufgabendefinition oder verwenden Sie weiterhin den dokumentierten nativen Suchpfad des Projekts. Erfinden Sie keinen Kontextbeleg.
+Die Schwierigkeit muss `Simple`, `Medium` oder `Complex` sein. Existiert kein graphbasierter Kontext, korrigieren Sie die Aufgabendefinition oder nutzen Sie den dokumentierten nativen Suchpfad des Projekts; erzeugen Sie keinen künstlichen Beleg.
 
-Führen Sie die Aufgabe in dem von `begin` aufgezeichneten Workspace aus. Halten Sie den Sitzungsplan fest, solange der Lauf aktiv ist. Wenn die Aufgabe ihre Abnahmekriterien oder erforderlichen Prüfungen ändert, aktualisieren Sie den Plan und starten Sie danach einen neuen Lauf.
+Führen Sie die Aufgabe im von `begin` aufgezeichneten Arbeitsverzeichnis aus. Ändern Sie den Sitzungsplan während eines laufenden Durchlaufs nicht. Ändern sich Abnahmekriterien oder Pflichtprüfungen, aktualisieren Sie den Plan unter einer neuen Sitzungs-ID und starten Sie einen neuen Lauf.
 
-## Verifizierung aufzeichnen
+## Verifikation aufzeichnen
 
-Führen Sie jede Prüfung aus, die im Abnahmevertrag festgeschrieben ist:
-
-```bash
-oma agent verify RUN_ID --required
-```
-
-Ersetzen Sie `RUN_ID` durch die von `begin` zurückgegebene UUID. Der Befehl führt die deklarierte argv aus und zeichnet den echten Exit-Code sowie die Workspace-Fingerprints vor und nach der Prüfung auf. Wenn der Aufgabenvertrag diese Prüfung enthält, kann auch ein einzelner exakter Befehl aufgezeichnet werden:
+Führen Sie alle im Abnahmevertrag festgelegten Prüfungen aus:
 
 ```bash
-oma agent verify RUN_ID -- git diff --check
+oma agent verify 492b44a0-e5db-47e9-b9b3-47f673a333d0 --required
 ```
 
-Verwenden Sie die Form mit dem exakten Befehl nur für eine Prüfung, die zum Vertrag der Aufgabe gehört. Andernfalls behalten Sie die `required_checks` des Plans bei und verwenden `--required`, damit der Ausführungsbeleg die deklarierten Abnahmekriterien belegt.
+`verify` gibt auf stdout nur JSON aus: ein Array von Belegen bei `--required` und `--affected`, einen einzelnen Beleg bei `-- <command>`. Die Ausgabe der Prüfungen geht auf stderr, sodass `oma agent verify RUN_ID --required | jq` funktioniert.
 
-Verwenden Sie `--affected PATH...` nur, wenn der Graph eine vollständige Testauswahl für diese Pfade besitzt. Prüfungen laufen pro Lauf seriell. Ein Exit-Code ungleich null oder eine Änderung des Workspace während einer Prüfung macht diesen Ausführungsbeleg ungültig.
+```json
+[
+  {
+    "command": ["git", "diff", "--check", "--", "README.md"],
+    "cwd": "…/proj",
+    "checkId": "whitespace",
+    "startedAt": "2026-12-26T18:38:39.054Z",
+    "finishedAt": "2026-12-26T18:38:39.500Z",
+    "exitCode": 0,
+    "before": "ce140e65…",
+    "after": "ce140e65…",
+    "tree": {
+      "before": "3a3f0841…",
+      "after": "3a3f0841…"
+    },
+    "alone": true
+  }
+]
+```
 
-## Ergebnisdeklaration (Claim) schreiben und Lauf beenden
+Sie können auch jeden einzelnen Befehl aufzeichnen:
 
-Für Aufgaben, die einen API-Vertrag, eine Authentifizierungsrichtlinie, ein Datenmodell, eine Migrationsstrategie, einen Zustandseigentümer, einen Zugriffsbereich für Infrastruktur oder eine andere Entscheidung festlegen, auf die spätere Arbeit aufbaut, deklarieren Sie vor dem Dispatch `required_decisions` in der Aufgabe:
+```bash
+oma agent verify 492b44a0-e5db-47e9-b9b3-47f673a333d0 -- git diff --check -- README.md
+```
+
+Er zählt nur dann für ein Kriterium, wenn Befehl und Ordner einer festgelegten Prüfung entsprechen. Ein anderer Befehl, der auf den aktuellen Dateien fehlschlägt, führt dazu, dass OMA den Claim ablehnt, selbst wenn alle festgelegten Prüfungen bestanden haben.
+
+Verwenden Sie `--affected PATH...` nur, wenn der Graph für diese Pfade eine vollständige Testauswahl enthält. Prüfungen laufen pro Lauf nacheinander. Ein Exit-Code ungleich 0 gilt als fehlgeschlagene Prüfung. Ändert sich während oder nach einer Prüfung eine Datei, führt OMA die Prüfung erneut aus, bevor es den Claim annimmt.
+
+## Claim schreiben und Lauf beenden
+
+Für Aufgaben, die eine Architektur-, API- oder Migrationsentscheidung treffen, auf der spätere Arbeit aufbaut, deklarieren Sie vor dem Start `required_decisions` in der Aufgabe:
 
 ```json
 "required_decisions": [
@@ -126,22 +179,29 @@ Für Aufgaben, die einen API-Vertrag, eine Authentifizierungsrichtlinie, ein Dat
 ]
 ```
 
-Lassen Sie dieses Feld bei Aufgaben weg, die einer bereits bestehenden Entscheidung folgen. Anforderungen werden mit dem Aufgabenvertrag festgeschrieben und können nach dem Dispatch weder entfernt noch geändert werden. Vorgeschlagene Themen für einen Agenten listen Sie mit `oma state decisions list --agent db-engineer --json` auf. Diese Themen sind Auswahlmöglichkeiten für den Bedarfsfall; der Katalog macht nicht jede Entscheidung verpflichtend.
+Lassen Sie dieses Feld weg, wenn eine Aufgabe einer bestehenden Entscheidung folgt. Vorgeschlagene Themen listet `oma state decisions list --agent db-engineer --json` auf.
 
-Schreiben Sie die Datei der Ergebnisdeklaration an den exakten, von `begin` ausgegebenen Pfad:
+Schreiben Sie die Claim-Datei:
 
 ```json
 {
   "status": "completed",
-  "changedFiles": [],
+  "changedFiles": ["README.md"],
   "unresolved": [],
-  "artifacts": []
+  "notes": ["src/app.js had an unrelated warning on main"],
+  "artifacts": [".agents/results/report.md"]
 }
 ```
 
-`status` ist einer von `completed`, `partial`, `blocked` oder `failed`. Pfade sind relativ zum Projekt-Root, und jedes Artefakt muss eine reguläre Datei innerhalb des Workspace sein. Verwenden Sie `verificationSkipped` nur für eine bestimmte Prüfung ohne ausführbaren Check; damit wird eine fehlgeschlagene Prüfung nicht erfolgreich.
+- `status` ist `completed`, `partial`, `blocked` oder `failed`.
+- `changedFiles` nennt jede Datei, die Sie geändert, verschoben oder entfernt haben. OMA merkt sich ihre Hashes, um später zu erkennen, welcher Lauf für [eine Datei steht, die mehrere Aufgaben schreiben](#files-that-several-tasks-write).
+- `unresolved` nennt, was der Aufgabe noch fehlt, etwa ein nicht erfülltes Kriterium oder ein Zweifel an der eigenen Arbeit. Jeder Eintrag in `unresolved` blockiert den Claim; melden Sie dann `partial`.
+- `notes` nennt, was eine Person sonst wissen sollte, etwa einen unabhängigen Fehler auf `main` oder eine fremde Änderung. Hinweise blockieren nichts; `finish`, `resume` und `spawn` geben sie aus.
+- Wenn Sie eine Pflichtprüfung nicht ausführen konnten, etwa ohne Netzwerk, melden Sie `completed`, vermerken dies in `notes` und lassen `finish` die Prüfung ausführen. Würde `finish` in derselben eingeschränkten Sandbox laufen, ergänzen Sie `--no-recheck`; `oma agent resume SESSION_ID --no-agents`, außerhalb dieser Sandbox aufgerufen, führt die Prüfung dann aus.
+- `artifacts` listet reguläre Dateien mit ihrem Pfad ab dem Projektstamm. `finish` bewahrt eine Kopie jeder gelieferten Datei bis 10 MB neben den Laufdatensätzen auf.
+- Verwenden Sie `verificationSkipped` nur für eine nicht ausführbare Prüfung; es überschreibt niemals eine fehlgeschlagene Prüfung.
 
-Nehmen Sie wesentliche Entscheidungen in das optionale Array `decisions` der Ergebnisdeklaration auf:
+Nehmen Sie wesentliche Entscheidungen in das optionale Array `decisions` auf:
 
 ```json
 "decisions": [
@@ -155,75 +215,282 @@ Nehmen Sie wesentliche Entscheidungen in das optionale Array `decisions` der Erg
 ]
 ```
 
-Der übergeordnete Prozess speichert jede Entscheidung als Ereignis `decision.made` in der Sitzung des Laufs und hängt die tatsächlichen Agenten-, Task- und Lauf-IDs an. Fehlt eine erforderliche Entscheidung, bleibt das Ergebnis partial, auch wenn die ausführbaren Prüfungen bestehen. Entscheidungen aus einer anderen Aufgabe oder einem anderen Versuch können die Anforderung nicht erfüllen. Der Ausführungsbeleg schreibt die IDs und Inhalts-Hashes der Entscheidungsereignisse fest; bei der Wiederverwendung wird geprüft, ob diese Ereignisse noch existieren, gültig sind und unveränderte Inhalte haben. Optionale Entscheidungen werden ebenfalls aufgezeichnet. Schreibgeschützte Agenten geben dasselbe Array in ihrer `OMA_RESULT_JSON`-Ergebnisdeklaration zurück, damit der übergeordnete Prozess es speichern kann.
+Eine fehlende Pflichtentscheidung hält das Ergebnis bei `partial`, auch wenn alle Prüfungen bestehen. Entscheidungen einer anderen Aufgabe oder eines anderen Versuchs zählen nicht.
 
-Finalisieren Sie einen nativen Lauf nach dem Schreiben der Ergebnisdeklaration:
-
-```bash
-oma agent finish RUN_ID CLAIM_PATH
-```
-
-Setzen Sie beide Werte aus der JSON-Ausgabe von `begin` ein. `CLAIM_PATH` ist der erzeugte `.claim.json`-Pfad; erfinden Sie keinen neuen Dateinamen.
-
-Der Finish-Befehl prüft die Ergebnisdeklaration, den aktuellen Vertrag, die aktuellen Ausführungsbelege und die Artefakt-Hashes. Eine abgeschlossene Ergebnisdeklaration mit veralteten Belegen erhält den Status failed oder partial. Der Befehl verweigert die Finalisierung eines verwalteten Laufs, dessen Lebenszyklus der übergeordnete Prozess besitzt.
-
-## Verhalten bei Spawns und nativen Läufen
-
-`oma agent spawn` erzeugt einen Lauf, injiziert Laufidentität und Ergebnisanweisungen in den Kinder-Prompt und lässt den übergeordneten Prozess den Exit-Code des Kindes erfassen. Ein Kind schreibt seine Ergebnisdeklaration und meldet seine Artefakte; der übergeordnete Prozess finalisiert den verwalteten Ausführungsbeleg. Ein schreibgeschütztes Kind beendet seine letzte Nachricht mit einer Zeile `OMA_RESULT_JSON: {...}`. Der übergeordnete Prozess speichert diese Zeile und legt den Rest der Nachricht als Bericht in `.agents/results/` ab. Die Erklärung zu `verificationSkipped` bleibt von der ausführbaren Prüfung getrennt.
-
-Die menschenlesbaren Ergebnisdateien unter `.agents/results/` und Speichernotizen unter `.agents/state/memories/` helfen Menschen, den Fortschritt nachzuverfolgen. Der maschinenlesbare Ausführungsbeleg unter `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` ist der für Wiederverwendung und Fortsetzen verwendete Beleg. In einer Codex-Sitzung, die Sie selbst starten, können Agenten die Dateien in `.agents/` nur speichern, wenn Sie das einstellen; siehe [Codex-Berechtigungen](./codex-permissions.md).
-
-## Wiederherstellung vor dem erneuten Versuch prüfen
-
-Fragen Sie zuerst ab, was OMA tun würde:
+Beenden Sie einen nativen Lauf nach dem Schreiben des Claims:
 
 ```bash
-oma agent resume SESSION_ID --dry-run
+oma agent finish 492b44a0-e5db-47e9-b9b3-47f673a333d0 …/agent-runs/492b44a0-e5db-47e9-b9b3-47f673a333d0.claim.json
 ```
 
-Der Bericht ordnet jede Aufgabe als `reused`, `ready`, `running` oder `blocked` ein und nennt den Grund:
+Sie können `claimPath` aus `begin` oder einen anderen während des Laufs geschriebenen Dateinamen verwenden. `finish` lehnt zwei Arten von Dateien ab und lässt den Lauf offen:
+
+- eine Datei, die vor Beginn des Laufs geschrieben wurde, und
+- den `claimPath` eines anderen Laufs.
+
+`finish` speichert zuerst den Claim und führt dann fehlende oder veraltete festgelegte Prüfungen aus. Unterbricht ein Zeitlimit `finish`, bleibt der Claim gespeichert und das nächste `oma agent resume` macht dort weiter. Während OMA diese Prüfungen ausführt, meldet `oma agent status` den Status `running`. Arbeitet gleichzeitig ein anderer Lauf im selben Ordner, überlässt `finish` Änderungen außerhalb der `inputs` dem nächsten `resume`. Dann kann ein Lauf `completed` enden und `resume` dennoch `ready` melden.
+
+`finish` gibt den Laufdatensatz mit `checksRun` (Anzahl der von OMA selbst ausgeführten Prüfungen) und `changed` (Dateien, die sich seit den Prüfungen des Claims geändert haben) aus. Der Beleg einer solchen Prüfung trägt `"recheck": true`. `recheck` im Datensatz nennt, wann OMA den Claim angenommen hat, was offen war und welche Dateien sich geändert hatten:
+
+```json
+{
+  "runId": "42b5fa40-9d97-42f7-b63a-545de559b407",
+  "status": "completed",
+  "checks": [
+    {
+      "checkId": "whitespace",
+      "exitCode": 0,
+      "recheck": true,
+      …
+    }
+  ],
+  "notes": ["Could not run git diff in this sandbox"],
+  "recheck": {
+    "at": "2026-12-26T18:09:59.900Z",
+    "because": "whitespace has not run",
+    "changed": [],
+    "after": "ce140e65…"
+  },
+  "checksRun": 1,
+  "changed": []
+}
+```
+
+`finish` endet nur dann mit Exit-Code `0`, wenn der Lauf `completed` abschließt.
+
+`finish` verweigert den Abschluss eines von `oma agent spawn` gestarteten verwalteten Laufs; dieser gehört dem übergeordneten Prozess.
+
+## Verhalten bei Spawn und nativen Läufen
+
+`oma agent spawn` legt einen Lauf an, fügt die Laufkennung und Claim-Anweisungen in den Kind-Prompt ein, erfasst den Exit-Code des Kindes und führt nach dessen Ende fehlende oder veraltete festgelegte Prüfungen aus. Ein schreibgeschütztes Kind beendet seine letzte Nachricht mit einer Zeile `OMA_RESULT_JSON: {...}`; der übergeordnete Prozess speichert sie und legt den Rest als Bericht in `.agents/results/` ab. Schlägt ein gestarteter Agent fehl, steht das Ende seiner Ausgabe in `RUN_ID.output.txt` neben dem Laufdatensatz.
+
+Menschenlesbare Berichte in `.agents/results/` und Notizen in `.agents/state/memories/` helfen bei der Nachverfolgung. Der Laufdatensatz in `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` ist der maßgebliche Beleg für Wiederverwendung und Fortsetzen. In einer selbst gestarteten Codex-Sitzung finden Sie unter [Codex-Berechtigungen](./codex-permissions.md) die Einstellung, damit Agenten unter `.agents/` schreiben dürfen.
+
+## Sitzung prüfen und fortsetzen
+
+Prüfen Sie zuerst ohne Ausführung, was OMA tun würde:
+
+```bash
+oma agent resume demo-1 --dry-run
+```
+
+Jede Aufgabe wird als `reused`, `ready`, `running` oder `blocked` eingestuft. Nachdem `resume` etwas ausgeführt hat, meldet es außerdem `completed` (gerade angenommen) und `failed` (auch der neue Agent lieferte keinen gültigen Beleg). Bei einer `ready`-Aufgabe zeigt `due`, ob sie auf `recheck` oder `agent` wartet:
+
+```json
+{
+  "sessionId": "demo-1",
+  "tasks": [
+    {
+      "taskId": "docs",
+      "status": "ready",
+      "checksRun": 0,
+      "changed": ["src/app.js"],
+      "notes": ["src/app.js had an unrelated warning on main"],
+      "reason": "A recheck is due, because src/app.js changed after whitespace ran",
+      "due": "recheck",
+      …
+    }
+  ],
+  "checksRun": 0,
+  "ok": false
+}
+```
 
 ```mermaid
 flowchart TD
   task["Plan task and its latest run"] --> live{"Latest run still running, with a live or unknown process?"}
   live -->|yes| running(["running"])
-  live -->|no| valid{"Completed evidence still current?"}
-  valid -->|yes| reused(["reused"])
-  valid -->|no| safe{"retry_policy safe, replayable prompt and agent, attempts left?"}
-  safe -->|yes| ready(["ready"])
-  safe -->|no| blocked(["blocked"])
+  live -->|no| parent{"A dependency blocked, failed or running?"}
+  parent -->|yes| blocked(["blocked"])
+  parent -->|no| work{"Agent has run, ended without an error and left no open point, contract unchanged?"}
+  work -->|no| safe{"retry_policy safe, replayable prompt and agent, attempts left?"}
+  work -->|yes| claim{"Claim valid, says completed, and has the required decisions?"}
+  claim -->|no| covered{"Every check passed, and nothing changed that they cover?"}
+  covered -->|"yes: WORKFLOW_EVIDENCE_FAILURE"| blocked
+  covered -->|no| safe
+  claim -->|yes| stale{"Pinned check missing, or a file or a dependency changed since it ran?"}
+  stale -->|yes| recheck["ready (due: recheck)"]
+  recheck -->|"resume runs checks: one fails"| safe
+  recheck -->|"resume runs checks: all pass"| files{"Every delivered file as claimed, or named as it is now by a later accepted claim?"}
+  stale -->|no| passed{"Did every check pass?"}
+  passed -->|no| safe
+  passed -->|yes| files
+  files -->|no| unfinished{"Left like that by the last run of an unfinished task?"}
+  unfinished -->|"no: WORKFLOW_EVIDENCE_FAILURE"| blocked
+  unfinished -->|"yes, but a person has to settle that task"| blocked
+  unfinished -->|"yes, and that task can go on"| waits(["ready (due: recheck): that task goes first"])
+  files -->|yes| accepted(["completed after a recheck, otherwise reused"])
+  safe -->|yes| ready(["ready (due: agent)"])
+  safe -->|no| blocked
 ```
 
-Eine Abhängigkeit, die nicht `reused` ist, setzt eine abhängige `reused`-Aufgabe zurück auf `ready` (oder auf `blocked`, wenn sie nicht wiederholt werden kann), und eine `ready`-Aufgabe, deren Abhängigkeit `blocked` oder `running` ist, wird zu `blocked`. Ein gültiger abgeschlossener Ausführungsbeleg wird nur wiederverwendet, wenn Vertrag, Eingaben, Artefakt-Hashes und Abhängigkeitsbelege weiterhin aktuell sind. Ein laufender verwalteter Prozess oder ein nativer Lauf ohne Nachweis, dass der Prozess noch aktiv ist, wird nicht dupliziert.
+Wichtige Regeln für `resume`:
 
-Wenn der Bericht die Ausführung zulässt, setzen Sie bereite Aufgaben in Abhängigkeitsreihenfolge fort:
+- **Rechecks benötigen kein `retry_policy: "safe"` und verbrauchen keinen Versuch.** Eine Prüfung, die mehrere Aufgaben teilen, läuft pro Dateizustand nur einmal.
+- **Auslöser eines Rechecks:** Eine festgelegte Prüfung lief noch nicht, eine deklarierte Eingabe hat sich geändert, eine andere Datei im Arbeitsbaum hat sich geändert, oder eine übergeordnete Aufgabe hat ein neues Agentenergebnis. Eine übergeordnete Aufgabe, die ihren eigenen Recheck bestanden hat, gilt als aktuell. Dateien, die OMA selbst schreibt, zählen nicht mit, ebenso wenig Dateien, die Prüfungen bei jedem Lauf neu schreiben (etwa ein Bericht).
+- **Abschließende Prüfungsrunde:** Nach dem letzten Agenten führt OMA eine weitere Recheck-Runde für Aufgaben mit geänderten Dateien aus und prüft danach noch einmal ohne Ausführung. Nur eine Aufgabe, die weiterhin fehlschlägt, deren Dateien sich weiter ändern oder deren gelieferte Datei ohne späteren Claim geändert wurde, wird `blocked`.
+- **Dateien, die mehrere Aufgaben schreiben:** Eine gelieferte Datei, etwa ein Changelog, gilt nicht als geändert, wenn ein späterer angenommener Claim sie in diesem Zustand nennt. Hat eine unfertige Aufgabe sie geändert zurückgelassen, kommt jene Aufgabe zuerst dran. Siehe [unten](#files-that-several-tasks-write).
+- **Automatischer Agenten-Neustart** erfordert `retry_policy: "safe"`, einen wiederholbaren Prompt samt Agenten sowie verbleibende Versuche. Standard ist `manual`. `max_attempts` im Plan beträgt standardmäßig `3` einschließlich des ersten Versuchs; `--max-attempts` kann diesen Wert nur senken, nicht erhöhen.
+- **Exit-Code:** `resume` endet nur dann mit `0`, wenn jede Aufgabe angenommen wurde. `--dry-run` endet immer mit `0`.
+
+### Recheck ohne Agentenstart (`--no-agents`)
+
+Um am Morgen zu prüfen, ob die Arbeit der Nacht noch trägt, führen Sie aus:
 
 ```bash
-oma agent resume SESSION_ID
+oma agent resume demo-1 --no-agents
 ```
 
-Automatisches Wiederholen erfordert `retry_policy: "safe"` sowie einen wiederholbaren Prompt und Agenten im Plan oder gespeicherten Dispatch. Der Standardwert ist `manual`. `--max-attempts` ist standardmäßig `3`, einschließlich des ursprünglichen Versuchs:
+`--no-agents` führt alle fälligen Rechecks aus und entscheidet über jede Aufgabe, auch nach Ablauf des Sitzungszeitlimits, ohne einen Agenten zu starten:
+
+```json
+{
+  "sessionId": "demo-1",
+  "tasks": [
+    {
+      "taskId": "docs",
+      "status": "completed",
+      "checksRun": 1,
+      "changed": ["src/app.js"],
+      "notes": ["src/app.js had an unrelated warning on main"],
+      "reason": "Accepted after a recheck, because src/app.js changed after whitespace ran",
+      …
+    }
+  ],
+  "checksRun": 1,
+  "ok": true
+}
+```
+
+Um auch `ready`-Aufgaben (`due: "agent"`) in Abhängigkeitsreihenfolge auszuführen:
 
 ```bash
-oma agent resume SESSION_ID --max-attempts 2
+oma agent resume demo-1
+oma agent resume demo-1 --max-attempts 2
 ```
 
-OMA schreibt den Wiederherstellungs-Checkpoint unter `.agents/state/agent-resume/` und verwendet ein Sitzungs-Lease, damit zwei Koordinatoren dieselbe Sitzung nicht gleichzeitig erneut versuchen. Während der Wiederherstellung bleibt der Plan festgeschrieben. Wenn sich Plan oder Abhängigkeit ändern oder ein späterer Versuch eine frühere Eingabe ändert, werden die betroffenen Aufgaben blockiert und benötigen einen neuen Verifizierungslauf.
+OMA schreibt einen Fortschrittsbericht nach `~/.oma/u/<profile>/projects/<project-hash>/agent-resume/` und hält ein Sitzungs-Lease, damit nicht zwei Koordinatoren gleichzeitig dieselbe Sitzung fortsetzen. `resume` startet einen neuen Versuch und stellt keine unterbrochene Modellkonversation wieder her. Beenden Sie einen unterbrochenen nativen Lauf vor dem Fortsetzen mit einem Claim, der `partial` oder `failed` angibt.
 
-Das Fortsetzen startet einen neuen Versuch; die unterbrochene Modellunterhaltung wird nicht wiederhergestellt. Markieren Sie vor dem Fortsetzen eines unterbrochenen nativen Laufs den alten Lauf mit seinem tatsächlichen Ergebnis und offenen Arbeiten als `partial` oder `failed`. Prüfen Sie anschließend den Dry-Run-Bericht und versuchen Sie nur Aufgaben mit einem sicheren Wiederholungsweg erneut.
+### Automatische Rechecks überspringen (`--no-recheck`)
 
-## Beispiele für die Wiederherstellung
+Rechecks laufen mit den Rechten der Person oder des Prozesses, der `finish`, `resume` oder `spawn` ausführt, auf Code, den ein Agent geschrieben hat. Der übergeordnete Prozess von `oma agent spawn` führt sie außerhalb der Sandbox des Agenten aus; ruft ein nativer Agent `finish` selbst auf, laufen sie in seiner Sandbox. Legen Sie nur Prüfungen fest, die gefahrlos wiederholbar sind.
 
-| Situation | Aktion | Erwartetes Ergebnis |
+Übergeben Sie `--no-recheck` an `finish`, `resume` oder `spawn`, wenn OMA keine Prüfungen automatisch ausführen soll:
+
+```bash
+oma agent resume demo-1 --no-agents --no-recheck
+```
+
+Mit `--no-recheck` entscheiden allein die deklarierten `inputs` über die Gültigkeit, und der Grund nennt alle geänderten Dateien außerhalb von `inputs`, die niemand geprüft hat:
+
+```json
+{
+  "sessionId": "demo-1",
+  "tasks": [
+    {
+      "taskId": "docs",
+      "status": "reused",
+      "checksRun": 0,
+      "changed": ["src/app.js"],
+      "reason": "Acceptance evidence and declared inputs remain current. Nobody has checked this: src/app.js changed after whitespace ran",
+      …
+    }
+  ],
+  "checksRun": 0,
+  "ok": true
+}
+```
+
+## Geänderte gelieferte Datei wiederherstellen {#restore-a-changed-delivered-file}
+
+Weicht eine gelieferte Datei (`artifacts`) vom Claim ab, führt OMA zuerst fehlende oder nach einer Änderung veraltete Prüfungen aus. Schlägt eine fehl, ist die Arbeit nicht fertig, und ein Agent oder eine Person muss erneut arbeiten. Bestehen alle, markiert `resume` die Aufgabe als `blocked` mit `WORKFLOW_EVIDENCE_FAILURE` und nennt die Datei samt beider SHA-256-Hashes. Für eine solche Aufgabe startet OMA keinen Agenten, auch nicht bei `retry_policy: "safe"`, damit niemand eine manuelle Änderung überschreibt. Solange noch eine Prüfung fällig ist, meldet `--dry-run` `ready` (`due: "recheck"`) und nennt die Datei ebenfalls im Grund.
+
+```json
+{
+  "sessionId": "demo-1",
+  "tasks": [
+    {
+      "taskId": "docs",
+      "status": "blocked",
+      "reason": "WORKFLOW_EVIDENCE_FAILURE: the checks of run 492b44a0-… pass on the files as they are, but a delivered file is not what was claimed: .agents/results/report.md (SHA-256 at the claim 8bab9808…, now 25b8cd14…). …",
+      …
+    }
+  ],
+  "checksRun": 0,
+  "ok": false
+}
+```
+
+Prüfen Sie zuerst ohne Schreibzugriff, was sich geändert hat. Der Grund nennt den Befehl:
+
+```bash
+oma agent restore 492b44a0-e5db-47e9-b9b3-47f673a333d0 --dry-run
+```
+
+`restore --dry-run` gibt JSON auf stdout und ein Diff im Git-Format auf stderr aus:
+
+```json
+{
+  "runId": "492b44a0-e5db-47e9-b9b3-47f673a333d0",
+  "files": [
+    {
+      "name": ".agents/results/report.md",
+      "claimed": "8bab9808…",
+      "found": "25b8cd14…",
+      "asClaimed": false
+    }
+  ]
+}
+```
+
+Danach haben Sie zwei Wege:
+
+1. **Der deklarierte Inhalt war richtig:** Stellen Sie die Datei Byte für Byte aus der bei `finish` gespeicherten Kopie wieder her:
+   ```bash
+   oma agent restore 492b44a0-e5db-47e9-b9b3-47f673a333d0
+   # Oder nur bestimmte Dateien wiederherstellen:
+   oma agent restore 492b44a0-e5db-47e9-b9b3-47f673a333d0 .agents/results/report.md
+   ```
+   OMA sichert eine Kopie des ersetzten Inhalts und nennt ihren Pfad unter `replaced`. Nach der Wiederherstellung gilt der Claim wieder (`reused`). Benötigt ein anderer angenommener Claim den aktuellen Inhalt, lässt `restore` die Datei unverändert und endet mit `1`, sofern Sie sie nicht ausdrücklich nennen. Für Dateien über 10 MB, Claims älterer Releases oder nach Bereinigung durch `oma memory gc` besitzt OMA keine Kopie; `restore` meldet dies und endet mit `1`.
+2. **Der neue Inhalt ist richtig:** Lassen Sie Produktcode und Plan unverändert und deklarieren Sie die neue Datei in einem neuen Lauf (`begin` / `spawn` mit `verify --required`, und die Datei in `artifacts` oder bei Löschung in `changedFiles`). Dieser Lauf darf die Datei erneut schreiben. Er endet `failed`, wenn er etwas anderes ändert, das die Prüfungen abdecken, und `partial`, wenn sein Claim die Datei auslässt. Er zählt als Versuch, und OMA verweigert einen weiteren solchen Lauf, bis wieder ein Claim der Aufgabe angenommen wurde.
+
+### Dateien, die mehrere Aufgaben schreiben {#files-that-several-tasks-write}
+
+Oft stammt die Änderung von einer späteren Aufgabe, etwa wenn drei Aufgaben nacheinander eine Zeile an `CHANGELOG.md` anhängen. Eine gelieferte Datei gilt nicht als geändert, wenn OMA einen späteren Claim angenommen hat, der sie in ihrem aktuellen Zustand in `artifacts` oder `changedFiles` nennt. Dasselbe gilt, wenn jene Aufgabe die Datei verschoben oder entfernt hat. Die frühere Aufgabe bleibt angenommen, und der Grund nennt den Lauf, der für die Datei steht:
+
+```json
+{
+  "taskId": "api",
+  "status": "reused",
+  "reason": "Acceptance evidence and declared inputs remain current. CHANGELOG.md has changed since this claim, and run 7d1f0c9e-… of task docs has claimed it as it is now. 1 line of the claimed version is not there any more: oma agent restore 492b44a0-… --dry-run shows it",
+  …
+}
+```
+
+Verschwundene Zeilen entscheiden nichts. Prüfen Sie sie dennoch, wenn der Grund welche nennt: Die spätere Aufgabe hat womöglich Arbeit der früheren überschrieben, und nicht jede Prüfung bemerkt das.
+
+Ändert jemand die Datei nach dem letzten dieser Claims, werden alle beteiligten Aufgaben `blocked`, und eine einzige Entscheidung klärt alle. Jeder Grund nennt den Lauf mit der letzten angenommenen Fassung. Stellen Sie diese Fassung wieder her, oder deklarieren Sie die neue in einem neuen Lauf einer dieser Aufgaben.
+
+Die letzte dieser Aufgaben kann auch unfertig sein: Ihr Agent hat eine Zeile zu `CHANGELOG.md` hinzugefügt, danach endete der Lauf `partial` oder der Rechner ging aus. Niemand steht für die Datei in diesem Zustand, und erst der nächste Claim jener Aufgabe kann es. Daher lässt `resume` sie zuerst laufen, noch vor den Aufgaben, auf denen sie aufbaut, solange deren Prüfungen bestehen. Diese warten als `ready` (`due: "recheck"`), und ihr Grund nennt die Aufgabe, die vorgeht.
+
+Der Prompt des neuen Agenten nennt die Dateien, die der letzte Lauf geändert zurückgelassen hat, und `oma agent begin` gibt dasselbe auf stderr aus. Der neue Claim muss diese Dateien nennen, sofern der Agent nicht den zuvor deklarierten Inhalt wiederherstellt. Tut er keines von beidem, enden die früheren Aufgaben als `blocked`. Sie werden auch `blocked`, wenn OMA für die unfertige Aufgabe keinen Agenten starten darf, etwa bei `manual`. Schließen Sie dann jene Aufgabe ab, und sie gelten wieder.
+
+Ein Bericht in `.agents/results/` gehört allein zu seinem Lauf; eine Änderung dort verlangt daher immer eine Entscheidung.
+
+## Wiederherstellungsbeispiele
+
+| Situation | Maßnahme | Erwartetes Ergebnis |
 | --- | --- | --- |
-| Eine erforderliche Prüfung ist fehlgeschlagen | Aufgabe korrigieren, erneut `oma agent verify RUN_ID --required` ausführen und danach mit einer neuen Ergebnisdeklaration abschließen. | Der neueste Ausführungsbeleg ersetzt das fehlgeschlagene Ergebnis, wenn der Workspace-Fingerprint aktuell ist. |
-| Der Prozess endet vor einer Ergebnisdeklaration | Lauf als partial oder failed markieren und danach `oma agent resume SESSION_ID --dry-run` ausführen. | Der alte Versuch bleibt erhalten; eine sichere Aufgabe ist `ready`, eine manuelle Aufgabe `blocked`. |
-| Eine Abhängigkeit hat sich geändert | Abhängigkeit erneut ausführen und den Bericht wieder prüfen. | Die Wiederverwendung abhängiger Aufgaben wird ungültig, auch wenn ihre eigenen Dateien unverändert sind. |
-| Plan oder Eingaben haben sich geändert | Nach Stabilisierung des Plans einen neuen Lauf starten. | Der neue Lauf speichert den neuen Vertrag; alte Belege werden nicht wiederverwendet. |
-| Eine Aufgabe benötigt eine Entscheidung | Mit Erklärung als `blocked` aufzeichnen. | Das Fortsetzen lässt sie blockiert, bis Entscheidung und Prompt verfügbar sind. |
+| Eine Pflichtprüfung lief nicht oder Eingaben haben sich geändert | `oma agent finish` oder `oma agent resume SESSION_ID --no-agents` ausführen. | OMA führt die fehlenden oder veralteten Prüfungen aus. Bestehen sie, gilt der Claim ohne Agentenstart. |
+| Eine Pflichtprüfung ist fehlgeschlagen | Vor `finish`: Dateien korrigieren und `oma agent verify RUN_ID --required` erneut ausführen. Nach `finish`: Dateien korrigieren und `oma agent resume SESSION_ID --no-agents` ausführen. | OMA führt die Prüfung erneut aus, weil sich eine Datei geändert hat. Besteht sie, gilt der Claim ohne neuen Claim und ohne neuen Lauf. |
+| Eine gelieferte Datei hat sich nach dem Claim geändert | Den `oma agent restore`-Befehl aus dem Grund zuerst mit `--dry-run` ausführen, dann ohne `--dry-run`, oder den neuen Inhalt in einem neuen Lauf deklarieren. | Wiederherstellen macht den Claim wieder zu `reused`; ein neuer Lauf deklariert den neuen Inhalt. |
+| Der Prozess endete vor dem Schreiben eines Claims | Nativer Lauf: mit einem Claim beenden, der `partial` oder `failed` angibt. Gestarteter Lauf: nichts zu tun, `resume` erkennt das Ende des Prozesses. Dann `oma agent resume SESSION_ID --dry-run` ausführen. | Eine `safe`-Aufgabe ist `ready` (`due: "agent"`); eine `manual`-Aufgabe ist `blocked`. |
+| Eine Abhängigkeit hat ein neues Agentenergebnis | `oma agent resume SESSION_ID --no-agents` (oder ohne `--no-agents`) ausführen. | Abhängige Aufgaben werden zuerst neu geprüft; ein Agent startet nur bei fehlgeschlagener Prüfung. |
+| Der Planvertrag hat sich geändert | Nach Stabilisierung des Plans eine neue Sitzung und einen neuen Lauf starten. | Der neue Lauf hält den neuen Vertrag fest; alte Belege werden nicht wiederverwendet. |
+| Eine Aufgabe braucht eine Entscheidung | Als `blocked` vermerken oder den offenen Punkt in `unresolved` nennen. | Eine `manual`-Aufgabe bleibt `blocked`. Bei einer `safe`-Aufgabe startet `oma agent resume` einen Agenten; entscheiden Sie daher zuerst oder verwenden Sie `--no-agents`. |
 
 ## Nächste Schritte
 
-- Fehlermeldungen von `begin`, `verify`, `finish` und `resume`: [Fehlerbehebung](./troubleshooting.md#find-your-error)
-- Parse-Fehler, fehlende Vendor-Tools, Zeitpläne und veraltete Evaluierungsdaten: [Fehlerbehebung](./troubleshooting.md)
-- Pläne mit Aufgabenverträgen definieren: [Multi-Agenten-Projekte](./multi-agent-project.md)
+- Fehlermeldungen von `begin`, `verify`, `finish`, `restore` und `resume`: [Fehlerbehebung](./troubleshooting.md#find-your-error)
+- Parse-Fehler, fehlende Vendor-Tools, Zeitpläne und veraltete Auswertungsdaten: [Fehlerbehebung](./troubleshooting.md)
+- Pläne mit Aufgabenverträgen definieren: [Multi-Agent-Projekte](./multi-agent-project.md)

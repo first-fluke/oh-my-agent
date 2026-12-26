@@ -545,6 +545,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [--vendor <vendor>] [-w <worksp
 | `--isolation <mode>` | 起動ごとの分離モード。現在は `worktree` に対応し、`${tmpdir}/oma-worktrees/{sessionId}/{agentId}` に `oma/{sessionId}/{agentId}` ブランチの新しい Git worktree を作ってそこでエージェントを実行します。終了後も worktree は保持され、エージェントの変更は未コミットのまま残ります。確認、コミット、マージ、破棄のコマンドを表示します（自動マージはしません）。 |
 | `--read-only` | レビュアー用です。エージェントはファイルを変更せず、最後のメッセージが `.agents/results/` にレポートとして保存されます。`claude`、`codex`、`grok`、`qwen` は [`agent review`](#agent-review) のオプションで起動します。このようなエージェントにできることと必要なバージョンも、そのセクションにあります。`pi` は編集ツールとシェルツールなしで起動します。ほかのベンダーは設定に `read_only_flag` が必要で、なければ拒否されます。 |
 | `--fallback-vendors <vendors>` | 最大 3 つの設定済み CLI ベンダーを順序付きカンマ区切りで指定するフォールバックチェーンを有効にします。継続には、認識済みのクォータ・レート制限・一時的障害と、新しい安全な引き継ぎチェックポイントが必要です。 |
+| `--no-recheck` | 実行の終了時に未実行・古いチェックの自動実行をスキップします。省略すると、親プロセスがエージェントのサンドボックス外であなたの権限を使って実行します。 |
 
 **ベンダー解決順序:** `--vendor` フラグ > `oma-config.yaml` の `agents:` 上書き > 有効な `model_preset` のエージェントデフォルト値。
 
@@ -622,7 +623,7 @@ oma agent status <session-id> [agent-ids...] [--project-root <path>]
 | `--project-root <path>` | 実行記録、メモリ、PID ファイルを確認するプロジェクト | カレントディレクトリ |
 
 **ステータス値:**
-- `running`、`completed`、`partial`、`blocked`、`failed`: セッション内でそのエージェントの最新の実行記録の状態です。runner プロセスが終了している `running` 記録は `failed` として報告されます。ロールの短い名前と長い名前（`backend`、`backend-engineer`）は同じ実行を見つけます。
+- `running`、`completed`、`partial`、`blocked`、`failed`: セッション内でそのエージェントの最新の実行記録の状態です。`finish` と `spawn` の最後で OMA がクレームの未実行または古いチェックを実行している間も `running` になります。runner プロセスが終了している `running` 記録は `failed` として報告されます。ロールの短い名前と長い名前（`backend`、`backend-engineer`）は同じ実行を見つけます。
 - `stale`: 実行は `completed` として記録されていますが、その証拠がもう検証を通りません。
 - `legacy-<status>`、`unverified`、`legacy-completed`: 実行記録がない場合に、古い `result-<agent>.md` ファイルまたは一時ステータスファイルから読み取った状態です。
 - PID ファイルからの `running` / `crashed`: プロセスが稼働中か、終了しているかを示します。
@@ -1853,11 +1854,24 @@ oma agent verify "<run-id>" --required
 # Or record one check and its real exit code
 oma agent verify "<run-id>" -- bun run test
 oma agent finish "<run-id>" "<claim-path>"
-# Inspect, then resume a session
+# Inspect, recheck without agents, or resume a session
 oma agent resume "$SESSION_ID" --dry-run
+oma agent resume "$SESSION_ID" --no-agents
+# Preview or restore delivered files that changed after a claim
+oma agent restore "<run-id>" --dry-run
+oma agent restore "<run-id>"
 ```
 
-`agent context` はグラフで選択したコンテキストを読み込み、`begin` は実行 ID と申告パスを出力して開始し、このチェックアウトにセッションのプランがなければ警告します。`verify` はその実行 ID を受け取り、固定チェック（`--required`）を実行するか、`--affected` で絞るか、`--` の後のコマンドを実行してその終了コードを記録します。`finish` は実行 ID と申告ファイルのパスを受け取ります。`agent resume <session-id> --dry-run` は準備済みで再利用可能なタスクを報告し、`agent resume <session-id> --max-attempts <n>`（デフォルト `3`）はプランが許可するタスクだけを再試行します。`agent verify` と `agent resume` は、別のプロジェクトを対象にする `--project-root <path>` を受け付けます。プランと申告形式は [エージェントの結果と再開](../guide/agent-results-and-resume.md) を参照してください。これらは OMA 実行契約用で、通常の作業には `agent spawn` や `agent review` を使えます。
+- `agent context`: ロール向けにグラフで選択したコンテキストを読み込みます。
+- `agent begin`: 実行を開始し、生成した実行 ID と `claimPath` を出力します。このチェックアウトにセッションのプランがない場合は警告します。
+- `agent verify`: 固定チェック（`--required`）を実行するか、`--affected` で対象を絞るか、`--` の後のコマンドを実行します。stdout には JSON のレシートのみを出力し、チェックの出力は stderr に送ります。
+- `agent finish`: クレームを記録し、判定前に未実行または古いチェックを実行します。`begin` より前に書かれたファイルや別の実行の `claimPath` は拒否し、実行を開いたまま残します。
+- `agent resume`: `--dry-run` では各タスクを `reused`、`ready`（`due`: `recheck` または `agent`）、`running`、`blocked` に分類します。`--no-agents` ではエージェントを起動せずに必要な再チェックを実行して判定します。`--max-attempts <n>`（デフォルト `3`）はプランが許可するエージェント再試行の上限を設定します。
+- `agent restore <run-id> [files...]`: `finish` 時に保存したコピーから納品ファイルをバイト単位で復元し、置き換えた内容のコピーも残します。`--dry-run` は何も書き込まず stdout に JSON、stderr に diff を出力します。現在の内容が別の承認済みクレームに必要なファイルは、明示的に名前を指定しない限り変更されません。
+
+自動チェックをスキップするには、`agent finish`、`agent resume`、`agent spawn` に `--no-recheck` を渡します。省略すると呼び出し元の権限で実行されます（`spawn` はエージェントのサンドボックス外、ネイティブエージェントが自分で `finish` を呼ぶ場合はそのサンドボックス内）。`agent verify`、`agent finish`、`agent restore`、`agent resume` は別のプロジェクトを対象にする `--project-root <path>` を受け付けます。
+
+プランとクレーム形式は [エージェント結果と再開](../guide/agent-results-and-resume.md) を参照してください。これらは OMA 実行契約用で、通常の作業には `agent spawn` や `agent review` を使えます。
 
 ### memory {#memory}
 
@@ -1870,7 +1884,7 @@ oma memory import --source claude --since 7d --dry-run --json
 oma memory gc --scope sessions --keep 20 --dry-run --json
 ```
 
-`memory gc --scope` は `all`（デフォルト）、`sessions`、`serena` を受け付けます。`--max-age <duration>` には `50d` のような単位が必要で、`0` は期間による削除を無効にします。
+`memory gc --scope` は `all`（デフォルト）、`sessions`、`serena` を受け付けます。`--max-age <duration>` には `50d` のような単位が必要で、`0` は期間による削除を無効にします。セッションを削除する際、`memory gc` は削除対象セッションの実行だけが参照する納品ファイルのコピーと作業ツリースナップショットも削除します（JSON の `prunedRunFiles`）。実行レコード自体は残ります。
 
 `memory keys` は Honcho 接続または埋め込み認証情報を設定し、`--dry-run` はキーを読み書きせず宛先を表示します。`memory setup` は AgentMemory エンドポイントを準備し、`--install` または `--start` を任意で指定できます。`memory daemon` と `memory service` はローカルプロセスまたは OS サービス連携を管理します。`memory maintain backup|prune|vacuum`、`memory retry drain`、`memory upgrade`、`memory gc` は保守操作です。適用前に JSON または dry-run の出力を確認してください。バックアップは `~/.agentmemory` をコピーし、AgentMemory が別のフォルダーにストアを置いている場合は、そのフォルダーも `data-dir/` としてコピーします。
 

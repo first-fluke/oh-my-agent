@@ -1,28 +1,50 @@
 ---
 title: "ガイド: エージェント結果と再開"
 sidebar_label: 結果と再開
-description: 検証可能な申告（claim）でエージェントの作業を記録し、ネイティブコンテキストを確認し、古い証拠を再利用せずに未完了のセッションを復旧します。
+description: 検証可能なクレームでエージェントの作業を記録し、自動再チェック、変更された成果物ファイルの復元、未完了セッションの再開方法を解説します。
 ---
 
 # エージェント結果と再開
 
-OMA はエージェントの結果を、プロセスの終了コードだけでなく、小さな証拠記録として扱います。実行記録にはタスク ID とセッション ID、ワークスペースのフィンガープリント、検証の受領記録、変更ファイル、未解決の作業、成果物のハッシュが含まれます。これにより、受け入れコントラクトと入力が一致している間だけ、コーディネーターは完了したタスクを再利用できます。
+OMA はエージェントの結果を単なるプロセスの終了コードではなく、証跡レコードとして扱います。実行レコードにはタスク ID、セッション ID、作業ツリーのハッシュ、チェックのレシート、変更ファイル、未解決項目（`unresolved`）、メモ（`notes`）、納品ファイルのハッシュが記録されます。
 
-ネイティブエージェントを実行する場合は、このライフサイクルを直接使います。ワークフローと `oma agent spawn` は同じ記録を作成し、管理対象の実行の確定は親コーディネーターに任せます。ここで使う用語については、用語集の [実行記録と申告](../getting-started/glossary.md#run-record-and-claim) と [プラン](../getting-started/glossary.md#plan) を参照してください。
+ネイティブエージェントを直接実行する場合はこのライフサイクルを使ってください。ワークフローと `oma agent spawn` は同じレコードを作成し、最後の確定処理を親プロセスに任せます。用語の定義は用語集の [実行レコードとクレーム](../getting-started/glossary.md#run-record-and-claim)、[再チェック](../getting-started/glossary.md#recheck)、[計画](../getting-started/glossary.md#plan) を参照してください。
+
+## タスクが受け入れられないとき {#when-a-task-is-not-accepted}
+
+まず `oma agent resume SESSION_ID --dry-run` を実行してください。何も実行せず、何も変更せず、セッション内の各タスクのステータスと理由を表示します。その内容に応じて次の手順を選びます。
+
+| ステータスと理由 | 意味 | 次の手順 |
+| --- | --- | --- |
+| `ready`, `due: "recheck"` | チェックが未実行、または実行後にファイルか依存先が変更された | `oma agent resume SESSION_ID --no-agents` を実行します。OMA がチェックを実行し、通ればクレームが有効になります |
+| `ready`, `due: "agent"` | 作業が完了していない（チェック失敗、`unresolved` に未解決項目がある、またはエージェントがエラー終了した） | 自分で修正するか、`oma agent resume SESSION_ID` でエージェントを起動します |
+| `blocked`, `A current contract with retry_policy=safe is required ...` | 作業が完了していないが、ポリシーが `manual`（既定）のため OMA はエージェントを起動できない。理由の続きに原因が示される | 自分で修正するか、新しい実行を開始します |
+| `blocked`, `WORKFLOW_EVIDENCE_FAILURE: ... a delivered file is not what was claimed` | チェックは通るが納品ファイルが変更されており、現在の内容を名指しする後続のクレームがない | [ファイルを復元するか、新しい内容をクレームする](#restore-a-changed-delivered-file) |
+| `blocked`, `WORKFLOW_EVIDENCE_FAILURE: ... its claim does not hold` | チェックは通るが、クレームに必須の決定、フィールド、または納品ファイルが欠けている | 修正したクレームで新しい実行を 1 回開始します |
+| `blocked`, `A dependency is blocked, failed or still running` | このタスクは別のタスクを待っている | 先にそのタスクを解決します |
+| `blocked`, `TASK has to be settled first, because ...` | そのタスクがこのタスクの納品ファイルを変更した。未完了であり、OMA はエージェントを起動できない | [先にそのタスクを解決します](#files-that-several-tasks-write)。誰も続行しない場合のみファイルを復元してください |
+| `blocked`, `Attempt limit reached` | 計画の試行上限を使い切ったため、新しい実行はできない | 自分で修正します |
+| `running` だが誰も作業していない | ネイティブ実行が終了されていない | `partial` または `failed` のクレームで終了します |
+
+**自分で修正する場合**は、ファイルを直してから `oma agent resume SESSION_ID --no-agents` を実行してください。ファイルが変わったため OMA がチェックを再実行し、通れば元のクレームがそのまま有効になります。新しいクレーム、新しい実行、試行回数の消費はいずれも不要で、`retry_policy: "manual"` でも使えます。
+
+**新しい実行を開始する**のは、ファイル修正だけでは解決できない場合です。終了済みの実行はクレームを保持します。したがって、未解決項目が解消したか単なる備考だった場合（今度は `notes` に入れてください）、必須の決定が欠けている場合、またはネットワーク断などプロジェクト外の要因でチェックが失敗した場合は、新しい実行が必要です。
+
+再開できるのは計画を持つセッションだけです。計画がない場合、理由は `finish` 出力の `unresolved` に示されます。
 
 ## ライフサイクルの概要
 
-| ステップ | コマンド | 記録されるもの | 控えておくもの |
+| ステップ | コマンド | 記録される内容 | 控えておくもの |
 | --- | --- | --- | --- |
-| 1. コントラクト | `.agents/results/plan-SESSION_ID.json` を編集する | タスクの `acceptance_criteria` と `required_checks` | セッション ID、タスク ID |
-| 2. 開始 | `oma agent begin AGENT TASK SESSION_ID --workspace .` | ステータスが `running` の実行記録 | `runId`、`claimPath` |
-| 3. コンテキスト（任意） | `oma agent context AGENT --difficulty Medium` | なし | プロンプトのコンテキスト |
-| 4. 検証 | `oma agent verify RUN_ID --required` | チェックごとに 1 つの受領記録 | 終了コード |
-| 5. 申告 | `claimPath` に JSON を書き込む | 申告ファイル | なし |
-| 6. 完了 | `oma agent finish RUN_ID CLAIM_PATH` | 最終ステータス | `status` |
-| 7. 復旧 | `oma agent resume SESSION_ID --dry-run`、次に `--dry-run` なしで実行 | 復旧チェックポイントとセッションリース | タスクごとのステータス |
+| 1. 契約 | `.agents/results/plan-SESSION_ID.json` を編集 | タスクの `acceptance_criteria` と `required_checks` | セッション ID、タスク ID |
+| 2. 開始 | `oma agent begin AGENT TASK SESSION_ID --workspace .` | ステータス `running` の実行レコード | `runId`, `claimPath` |
+| 3. コンテキスト（任意） | `oma agent context AGENT --difficulty Medium` | なし | プロンプト用コンテキスト |
+| 4. 検証 | `oma agent verify RUN_ID --required` | チェックごとにレシート 1 件（stdout は JSON のみ、チェック出力は stderr） | 終了コード |
+| 5. クレーム | `claimPath` に JSON を書き込む | クレームファイル | なし |
+| 6. 終了 | `oma agent finish RUN_ID CLAIM_PATH` | クレーム、OMA が実行する未実行・古いチェック、最終ステータス | `status` |
+| 7. 復旧 | `oma agent resume SESSION_ID --dry-run`、`--no-agents`、またはオプションなし | `--dry-run` ではなし。それ以外は進捗レポートと判定結果 | タスクごとのステータス |
 
-`oma agent spawn` はステップ 2 と 6 を代わりに行います。親プロセスが実行を開始し、子プロセスの終了時に確定します。
+`oma agent spawn` はステップ 2 と 6 を代行します。親プロセスが実行を開始し、子プロセスの終了時に再チェックを含めて確定します。
 
 ```mermaid
 flowchart TD
@@ -31,17 +53,20 @@ flowchart TD
   running -->|"oma agent verify"| running
   running --> claim["Claim written at claimPath"]
   claim --> finish["oma agent finish, or the spawning parent"]
-  finish -->|"claim completed, current receipts, nothing unresolved"| completed(["completed"])
-  finish -->|"unresolved items, missing checks or decisions, invalid claim"| partial(["partial"])
-  finish -->|"claim reports blocked"| blocked(["blocked"])
-  finish -->|"non-zero exit, failed or stale receipt, changed contract"| failed(["failed"])
+  finish -->|"claim says partial, open points, missing decisions, invalid claim"| partial(["partial"])
+  finish -->|"claim says blocked"| blocked(["blocked"])
+  finish -->|"claim says failed, non-zero exit, failed check on current files, changed contract"| failed(["failed"])
+  finish -->|"claim completed, all checks passed and nothing changed"| completed(["completed"])
+  finish -->|"claim completed, check missing or files changed"| recheck["OMA runs missing or outdated checks"]
+  recheck -->|"all pass"| completed
+  recheck -->|"a check fails"| failed
 ```
 
-申告が `partial` や `failed` を直接報告することもできます。finish が申告を格上げすることはありません。証拠が成り立たない `completed` の申告は格下げされ、終了コードが 0 以外ならどの実行も `failed` になります。
+クレームが直接 `partial`、`blocked`、`failed` を報告することもできます。`finish` はクレームのステータスを格上げせず、終了コードが 0 以外ならどの実行も `failed` になります。`--no-recheck` を付けると、レシートが 1 件もない実行は `partial` で終わります。レシートがある実行は、固定チェックが欠けているか失敗したか入力変更より古い場合に `failed` で終わります。宣言した `inputs` の外での変更は、`Nobody has checked this` というメッセージ付きで `completed` のまま残ります。
 
 ## ネイティブ実行を開始する {#start-a-native-run}
 
-まず、`.agents/results/plan-SESSION_ID.json` のプランにタスクと、その `acceptance_criteria` と `required_checks` を定義します。小さな一般的プロジェクトチェックなら、次のように 1 つのタスクを含められます。
+まず `.agents/results/plan-SESSION_ID.json` にタスク、`acceptance_criteria`、`required_checks` を定義します。
 
 ```json
 {
@@ -49,13 +74,14 @@ flowchart TD
     {
       "id": "docs",
       "agent": "docs",
-      "task": "Review README.md and report any documentation issues",
+      "task": "Review README.md and write a short report",
       "workspace": ".",
+      "inputs": ["README.md"],
       "acceptance_criteria": [
-        { "id": "diff-clean", "description": "The current Git diff has no whitespace errors" }
+        { "id": "diff-clean", "description": "README.md has no whitespace errors" }
       ],
       "required_checks": [
-        { "id": "whitespace", "criteria": ["diff-clean"], "command": ["git", "diff", "--check"], "cwd": "." }
+        { "id": "whitespace", "criteria": ["diff-clean"], "command": ["git", "diff", "--check", "--", "README.md"], "cwd": "." }
       ],
       "retry_policy": "manual"
     }
@@ -63,59 +89,86 @@ flowchart TD
 }
 ```
 
-このチェックが証明するのは Git diff に空白エラーがないことだけです。タスク、基準、チェックをプロジェクトの実際の受け入れコントラクトに置き換えてください。プロジェクトルートから実行を開始します。
+タスク、基準、チェックはプロジェクトの実際の受け入れ契約に置き換えてください。任意の `inputs` はハッシュ対象をプロジェクト相対のファイルやフォルダーに絞ります。テスト、設定、依存関係ファイルを含め、チェックが読むものをすべて列挙してください。迷う場合は `inputs` を省略すればツリー全体が対象になります。宣言したフォルダー内で Git が無視するファイル（`__pycache__` など）は対象外ですが、フォルダー内のすべてが Git に無視される場合は例外です。無視対象のファイルやフォルダーにチェックが依存する場合は明示的に宣言してください。
+
+プロジェクトルートから実行を開始します。
 
 ```bash
-oma agent begin docs docs SESSION_ID --workspace .
+oma agent begin docs docs demo-1 --workspace .
 ```
 
-`SESSION_ID` はプランで使ったセッション ID に置き換えます。コマンドは生成された UUID の `runId` と `claimPath` を含む JSON を、たとえば次のように表示します。
+生成された UUID の `runId` と `claimPath` を含む JSON が出力されます。
 
 ```json
 {
-  "runId": "<generated-run-id>",
+  "schemaVersion": 1,
+  "runId": "492b44a0-e5db-47e9-b9b3-47f673a333d0",
+  "sequence": 1,
   "taskId": "docs",
-  "sessionId": "<your-session-id>",
+  "sessionId": "demo-1",
   "status": "running",
-  "claimPath": "~/.oma/u/<profile>/projects/<project-hash>/agent-runs/<generated-run-id>.claim.json"
+  "claimPath": "…/agent-runs/492b44a0-e5db-47e9-b9b3-47f673a333d0.claim.json",
+  …
 }
 ```
 
-山括弧の値はプレースホルダーです。実行時に表示された実際の値を使ってください。begin が成功すると、`~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` に実行記録が作成され、タスクコントラクトのスナップショットが保存されます。申告パスは常に実行記録のパスで、`.json` を `.claim.json` に置き換えたものです。
+`begin` は `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` 配下に実行レコードを作成し、タスク契約のスナップショットを保存します。以前の実行が同じタスクで作業していた場合、`begin` は残っている作業内容を stderr に出力します。
 
-## コンテキストを読み込み、タスクを実行する
+## コンテキストを読み込んでタスクを実行する
 
-編集前にグラフが選んだ参照を読み込みます。
+編集前にグラフで選択された参照を読み込みます。
 
 ```bash
 oma agent context docs --difficulty Medium
 ```
 
-難易度は `Simple`、`Medium`、`Complex` のいずれかでなければなりません。コマンドは選択したエージェント用に組み立てたコンテキストを表示します。グラフに基づくコンテキストがない場合はタスク定義を修正するか、プロジェクトに記載されたネイティブ検索パスを使います。コンテキストの受領記録を捏造しないでください。
+難易度は `Simple`、`Medium`、`Complex` のいずれかです。グラフベースのコンテキストがない場合は、タスク定義を修正するかプロジェクトで定められたネイティブ検索手順を使ってください。レシートを捏造してはいけません。
 
-`begin` に記録されたワークスペースでタスクを実行します。実行中はセッションプランを固定してください。受入基準や必要なチェックを変更する場合は、プランを更新してから新しい実行を開始します。
+`begin` で記録されたワークスペースでタスクを実行します。実行中はセッション計画を変更しないでください。受け入れ基準や必須チェックが変わる場合は、新しいセッション ID で計画を更新してから新しい実行を開始します。
 
 ## 検証を記録する
 
-受け入れコントラクトに固定されたすべてのチェックを実行します。
+受け入れ契約に固定されたすべてのチェックを実行します。
 
 ```bash
-oma agent verify RUN_ID --required
+oma agent verify 492b44a0-e5db-47e9-b9b3-47f673a333d0 --required
 ```
 
-`RUN_ID` は `begin` が返した UUID に置き換えます。コマンドは宣言された argv を実行し、実際の終了コードと検証前後のワークスペースフィンガープリントを記録します。タスクコントラクトに含まれているチェックなら、正確なコマンドを 1 つだけ記録できます。
+`verify` は stdout に JSON のみを出力します（`--required` と `--affected` ではレシートの配列、`-- <command>` では単一のレシート）。チェック自体の出力は stderr に送られるため、`oma agent verify RUN_ID --required | jq` がそのまま使えます。
+
+```json
+[
+  {
+    "command": ["git", "diff", "--check", "--", "README.md"],
+    "cwd": "…/proj",
+    "checkId": "whitespace",
+    "startedAt": "2026-12-26T18:38:39.054Z",
+    "finishedAt": "2026-12-26T18:38:39.500Z",
+    "exitCode": 0,
+    "before": "ce140e65…",
+    "after": "ce140e65…",
+    "tree": {
+      "before": "3a3f0841…",
+      "after": "3a3f0841…"
+    },
+    "alone": true
+  }
+]
+```
+
+任意の単一コマンドを記録することもできます。
 
 ```bash
-oma agent verify RUN_ID -- git diff --check
+oma agent verify 492b44a0-e5db-47e9-b9b3-47f673a333d0 -- git diff --check -- README.md
 ```
 
-正確なコマンド形式は、タスクのコントラクトに属するチェックだけに使います。それ以外ではプランの `required_checks` を使い、`--required` で受領記録が宣言された受入基準を証明するようにしてください。
+コマンドとフォルダーが固定チェックと一致する場合にのみ、受け入れ基準の証跡として扱われます。別のコマンドであっても現在のファイルで失敗すると、すべての固定チェックが通っていても OMA はクレームを拒否します。
 
-`--affected PATH...` は、グラフにそのパスの完全なテスト選択がある場合だけ使います。チェックは実行ごとに直列で行われます。終了コードが 0 以外の場合やチェック中にワークスペースが変わった場合、その受領記録は無効です。
+`--affected PATH...` は、グラフがそれらのパスに対する完全なテスト選択を持つ場合にのみ使ってください。チェックは実行ごとに直列で動作します。終了コードが 0 以外なら失敗です。チェック中またはチェック後にファイルが変更された場合、OMA はクレームを受け入れる前にチェックを再実行します。
 
-## 申告を書き込み、実行を完了する
+## クレームを書いて終了する
 
-API コントラクト、認証ポリシー、データモデル、マイグレーション戦略、状態の所有者、インフラのアクセス範囲など、後続の作業が依存する判断を選ぶタスクでは、ディスパッチ前にタスクへ `required_decisions` を宣言します。
+後続作業が依存するアーキテクチャ、API、マイグレーションなどの決定を行うタスクでは、ディスパッチ前にタスクへ `required_decisions` を宣言します。
 
 ```json
 "required_decisions": [
@@ -126,23 +179,29 @@ API コントラクト、認証ポリシー、データモデル、マイグレ�
 ]
 ```
 
-既存の判断に従うタスクでは、このフィールドを省略します。要件はタスクコントラクトとともに固定され、ディスパッチ後に削除や変更はできません。
-エージェントに推奨される subject は `oma state decisions list --agent db-engineer --json` で一覧表示できます。これらの subject は関係する場合に使う選択肢であり、カタログがすべての選択を必須にするわけではありません。
+既存の決定に従うタスクではこのフィールドを省略します。推奨テーマ一覧は `oma state decisions list --agent db-engineer --json` で確認できます。
 
-`begin` が表示した正確なパスに申告ファイルを書き込みます。
+クレームファイルを作成します。
 
 ```json
 {
   "status": "completed",
-  "changedFiles": [],
+  "changedFiles": ["README.md"],
   "unresolved": [],
-  "artifacts": []
+  "notes": ["src/app.js had an unrelated warning on main"],
+  "artifacts": [".agents/results/report.md"]
 }
 ```
 
-`status` は `completed`、`partial`、`blocked`、`failed` のいずれかです。パスはプロジェクトルートからの相対パスで、すべての成果物はワークスペース内の通常ファイルでなければなりません。`verificationSkipped` は、実行可能なチェックがない特定のレビューだけに使います。失敗したチェックを成功に変えるものではありません。
+- `status` は `completed`、`partial`、`blocked`、`failed` のいずれかです。
+- `changedFiles` には変更、移動、削除したすべてのファイルを列挙します。OMA がハッシュを記録し、後から[複数タスクが書き込むファイル](#files-that-several-tasks-write)の担当実行を判定できるようにします。
+- `unresolved` には未達の基準や自身の作業への懸念など、タスクにまだ不足している点を記載します。1 件でも入っているとクレームがブロックされるため、未解決があるときは `partial` を宣言してください。
+- `notes` には `main` 上の既存の失敗や自分の変更ではない箇所など、人が知っておくべき補足を記載します。メモはブロック要因にならず、`finish`、`resume`、`spawn` で表示されます。
+- ネットワークがないなど必須チェックを実行できなかった場合は、`completed` を宣言して理由を `notes` に書き、`finish` にチェックを実行させてください。`finish` も同じ制限付きサンドボックス内で動く場合は `--no-recheck` を付け、サンドボックスの外から `oma agent resume SESSION_ID --no-agents` を呼んでチェックを実行します。
+- `artifacts` にはプロジェクトルートからの相対パスで通常ファイルを列挙します。`finish` は 10 MB 以下の各納品ファイルのコピーを実行レコードの横に保存します。
+- `verificationSkipped` は実行可能なチェックがないレビューにのみ使ってください。失敗したチェックを上書きすることはできません。
 
-実質的な判断は、申告の任意の `decisions` 配列に含めます。
+重要な決定は任意の `decisions` 配列に含めます。
 
 ```json
 "decisions": [
@@ -156,76 +215,282 @@ API コントラクト、認証ポリシー、データモデル、マイグレ�
 ]
 ```
 
-親は各判断を、実行のセッションに `decision.made` イベントとして保存し、実際のエージェント ID、タスク ID、実行 ID を付けます。必須の判断が欠けていると、実行可能なチェックが通っていても結果は partial のままです。別のタスクや別の試行の判断では要件を満たせません。受領記録は判断イベントの ID とコンテンツハッシュを固定し、再利用時にはそれらのイベントがまだ存在し、有効で、内容が変わっていないことを確認します。
-任意の判断も記録されます。読み取り専用のエージェントは、親が保存できるように、同じ配列を `OMA_RESULT_JSON` の申告で返します。
+必須の決定が欠けていると、チェックが通っても結果は `partial` のままです。別のタスクや別の試行の決定はカウントされません。
 
-申告を書いたら、ネイティブ実行を確定します。
-
-```bash
-oma agent finish RUN_ID CLAIM_PATH
-```
-
-両方の値を `begin` の JSON から置き換えます。`CLAIM_PATH` は生成された `.claim.json` パスです。新しいファイル名を作らないでください。
-
-finish コマンドは申告、現在のコントラクト、現在の受領記録、成果物のハッシュを確認します。古い証拠を含む完了申告は failed または partial になります。親プロセスがライフサイクルを管理している実行は確定できません。
-
-## 起動された実行とネイティブ実行
-
-`oma agent spawn` は実行を作成し、実行 ID と結果の指示を子プロセスへ注入し、子プロセスの終了コードを親が取得できるようにします。子は申告を書き、成果物を報告します。親は管理対象の受領記録を確定します。読み取り専用の子は、最後のメッセージを `OMA_RESULT_JSON: {...}` の 1 行で終えます。親はこの行を保存し、メッセージの残りをレポートとして `.agents/results/` に保存します。`verificationSkipped` の説明は実行可能な検証とは別に扱います。
-
-`.agents/results/` の人間向け結果ファイルと `.agents/state/memories/` のメモは、作業を追うために役立ちます。再利用と再開の根拠になるのは、`~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` の機械可読な受領記録です。自分で開始した Codex セッションでは、エージェントが `.agents/` のファイルを保存するには設定が必要です。[Codex の権限](./codex-permissions.md)を参照してください。
-
-## 再試行前に復旧状態を確認する
-
-まず、OMA が何をするかを確認します。
+クレームを書いたらネイティブ実行を終了します。
 
 ```bash
-oma agent resume SESSION_ID --dry-run
+oma agent finish 492b44a0-e5db-47e9-b9b3-47f673a333d0 …/agent-runs/492b44a0-e5db-47e9-b9b3-47f673a333d0.claim.json
 ```
 
-レポートは各タスクを `reused`、`ready`、`running`、`blocked` に分類し、理由を含めます。
+`begin` が返した `claimPath` でも、実行中に書き込んだ別のファイル名でも使えます。`finish` は次の 2 種類のファイルを拒否し、実行を開いたままにします。
+
+- 実行開始前に書き込まれたファイル
+- 別の実行の `claimPath`
+
+`finish` はまずクレームを記録し、続いて未実行または古い固定チェックを実行します。時間制限で `finish` が中断されてもクレームは記録に残り、次の `oma agent resume` がそこから続けます。OMA がチェックを実行している間、`oma agent status` は `running` を返します。同じフォルダーで別の実行が動作中の場合、`finish` は `inputs` 外の変更を次の `resume` に委ねます。そのため実行が `completed` で終わっても、`resume` が `ready` を返すことがあります。
+
+`finish` は、OMA 自身が実行したチェック数 `checksRun` と、クレームのチェック以降に変更されたファイル一覧 `changed` を含む実行レコードを出力します。そのチェックのレシートには `"recheck": true` が付き、レコード内の `recheck` に承認時刻、未解決だった理由、変更ファイルが記録されます。
+
+```json
+{
+  "runId": "42b5fa40-9d97-42f7-b63a-545de559b407",
+  "status": "completed",
+  "checks": [
+    {
+      "checkId": "whitespace",
+      "exitCode": 0,
+      "recheck": true,
+      …
+    }
+  ],
+  "notes": ["Could not run git diff in this sandbox"],
+  "recheck": {
+    "at": "2026-12-26T18:09:59.900Z",
+    "because": "whitespace has not run",
+    "changed": [],
+    "after": "ce140e65…"
+  },
+  "checksRun": 1,
+  "changed": []
+}
+```
+
+`finish` は実行が `completed` で終わった場合にのみ終了コード `0` で終了します。
+
+`oma agent spawn` で開始された管理実行は親プロセスが所有するため、`finish` では終了できません。
+
+## spawn とネイティブ実行の挙動
+
+`oma agent spawn` は実行を作成し、実行 ID とクレーム手順を子プロンプトに注入して、子プロセスの終了コードを回収したうえで未実行または古い固定チェックを実行します。読み取り専用の子プロセスは最後のメッセージ末尾に `OMA_RESULT_JSON: {...}` を 1 行出力し、親がそれを保存して残りを `.agents/results/` のレポートとして保存します。spawn されたエージェントが失敗した場合、出力末尾は実行レコード横の `RUN_ID.output.txt` に残ります。
+
+`.agents/results/` のレポートや `.agents/state/memories/` のメモは人が進捗を追うためのものです。再利用や再開の判断根拠は `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` の実行レコードです。自分で起動した Codex セッションで `.agents/` へ書き込めるようにするには、[Codex の権限](./codex-permissions.md) を参照してください。
+
+## セッションの確認と再開
+
+まず何も実行せずに OMA の判断を確認します。
+
+```bash
+oma agent resume demo-1 --dry-run
+```
+
+各タスクは `reused`、`ready`、`running`、`blocked` のいずれかに分類されます。実際に何かを実行した後は、`completed`（今承認された）や `failed`（新しいエージェントも有効な証跡を出せなかった）も返します。`ready` タスクでは `due` が `recheck` 待ちか `agent` 待ちかを示します。
+
+```json
+{
+  "sessionId": "demo-1",
+  "tasks": [
+    {
+      "taskId": "docs",
+      "status": "ready",
+      "checksRun": 0,
+      "changed": ["src/app.js"],
+      "notes": ["src/app.js had an unrelated warning on main"],
+      "reason": "A recheck is due, because src/app.js changed after whitespace ran",
+      "due": "recheck",
+      …
+    }
+  ],
+  "checksRun": 0,
+  "ok": false
+}
+```
 
 ```mermaid
 flowchart TD
   task["Plan task and its latest run"] --> live{"Latest run still running, with a live or unknown process?"}
   live -->|yes| running(["running"])
-  live -->|no| valid{"Completed evidence still current?"}
-  valid -->|yes| reused(["reused"])
-  valid -->|no| safe{"retry_policy safe, replayable prompt and agent, attempts left?"}
-  safe -->|yes| ready(["ready"])
-  safe -->|no| blocked(["blocked"])
+  live -->|no| parent{"A dependency blocked, failed or running?"}
+  parent -->|yes| blocked(["blocked"])
+  parent -->|no| work{"Agent has run, ended without an error and left no open point, contract unchanged?"}
+  work -->|no| safe{"retry_policy safe, replayable prompt and agent, attempts left?"}
+  work -->|yes| claim{"Claim valid, says completed, and has the required decisions?"}
+  claim -->|no| covered{"Every check passed, and nothing changed that they cover?"}
+  covered -->|"yes: WORKFLOW_EVIDENCE_FAILURE"| blocked
+  covered -->|no| safe
+  claim -->|yes| stale{"Pinned check missing, or a file or a dependency changed since it ran?"}
+  stale -->|yes| recheck["ready (due: recheck)"]
+  recheck -->|"resume runs checks: one fails"| safe
+  recheck -->|"resume runs checks: all pass"| files{"Every delivered file as claimed, or named as it is now by a later accepted claim?"}
+  stale -->|no| passed{"Did every check pass?"}
+  passed -->|no| safe
+  passed -->|yes| files
+  files -->|no| unfinished{"Left like that by the last run of an unfinished task?"}
+  unfinished -->|"no: WORKFLOW_EVIDENCE_FAILURE"| blocked
+  unfinished -->|"yes, but a person has to settle that task"| blocked
+  unfinished -->|"yes, and that task can go on"| waits(["ready (due: recheck): that task goes first"])
+  files -->|yes| accepted(["completed after a recheck, otherwise reused"])
+  safe -->|yes| ready(["ready (due: agent)"])
+  safe -->|no| blocked
 ```
 
-依存先が `reused` でない場合、それに依存する `reused` のタスクは `ready`（再生できない場合は `blocked`）に戻ります。また、依存先が `blocked` または `running` の `ready` タスクは `blocked` になります。有効な完了受領記録を再利用できるのは、コントラクト、入力、成果物のハッシュ、依存関係の証拠が現在も有効な場合だけです。管理対象のプロセスが実行中の場合や、ネイティブ実行に生存確認の証拠がない場合は、二重実行しません。
+`resume` の主なルールは次のとおりです。
 
-安全に実行できることを確認したら、依存関係の順序で準備済みのタスクを再開します。
+- **再チェックには `retry_policy: "safe"` が不要で、試行回数も消費しません。** 複数タスクで共有するチェックは同じファイル状態につき 1 回だけ実行されます。
+- **再チェックが起きる条件:** 固定チェックが未実行、宣言した入力が変更された、作業ツリーの別ファイルが変更された、または親タスクに新しいエージェント結果がある。自身の再チェックを通った親タスクは最新とみなされます。OMA 自身が書くファイルや、レポートのようにチェックのたびに書き直されるファイルは変更に数えません。
+- **最終チェックラウンド:** 最後のエージェント終了後、ファイルが変わったタスクに対してもう 1 回再チェックを行い、その後にチェックを実行せず再度確認します。それでも失敗するタスク、ファイルが変わり続けるタスク、後続クレームなしに納品ファイルが変更されたタスクだけが `blocked` になります。
+- **複数タスクが書き込むファイル:** チェンジログのような納品ファイルは、現在の内容を名指しする後続の承認済みクレームがあれば変更とみなされません。未完了タスクが変更したまま残している場合はそのタスクが先になります。[後述](#files-that-several-tasks-write)を参照してください。
+- **自動エージェント再実行**には `retry_policy: "safe"`、再実行可能なプロンプトとエージェント、残りの試行回数が必要です。既定ポリシーは `manual` です。計画の `max_attempts` の既定値は初回を含め `3` で、`--max-attempts` で減らすことはできますが増やすことはできません。
+- **終了コード:** `resume` はすべてのタスクが受け入れられた場合にのみ `0` で終了します。`--dry-run` は常に `0` で終了します。
+
+### エージェントを起動せず再チェックだけ行う（`--no-agents`）
+
+夜間の作業が朝もそのまま通用するか確認するには次を実行します。
 
 ```bash
-oma agent resume SESSION_ID
+oma agent resume demo-1 --no-agents
 ```
 
-自動再生には、`retry_policy: "safe"` に加えて、プランまたは保存済みディスパッチに再生可能なプロンプトとエージェントが必要です。デフォルトは `manual` です。元の試行を含む `--max-attempts` のデフォルトは `3` です。
+`--no-agents` はセッションの制限時間を過ぎた後でも、エージェントを起動せずに必要な再チェックをすべて実行して各タスクを判定します。
+
+```json
+{
+  "sessionId": "demo-1",
+  "tasks": [
+    {
+      "taskId": "docs",
+      "status": "completed",
+      "checksRun": 1,
+      "changed": ["src/app.js"],
+      "notes": ["src/app.js had an unrelated warning on main"],
+      "reason": "Accepted after a recheck, because src/app.js changed after whitespace ran",
+      …
+    }
+  ],
+  "checksRun": 1,
+  "ok": true
+}
+```
+
+`ready`（`due: "agent"`）タスクも依存順に実行するにはオプションなしで実行します。
 
 ```bash
-oma agent resume SESSION_ID --max-attempts 2
+oma agent resume demo-1
+oma agent resume demo-1 --max-attempts 2
 ```
 
-OMA は復旧チェックポイントを `.agents/state/agent-resume/` に書き込み、セッションリースを使って 2 つのコーディネーターが同じセッションを再試行できないようにします。復旧中はプランを固定します。プランや依存関係が変わった場合、または後の再試行が以前の入力を変えた場合、影響を受けるタスクは blocked になり、新しい検証実行が必要です。
+OMA は `~/.oma/u/<profile>/projects/<project-hash>/agent-resume/` に進捗レポートを書き、セッションリースを保持して 2 つのコーディネーターが同じセッションを同時に再開しないようにします。`resume` は新しい試行を開始するものであり、中断したモデル会話を復元するものではありません。中断したネイティブ実行は再開前に `partial` または `failed` のクレームで終了してください。
 
-再開は新しい試行を開始します。中断されたモデルの会話を復元するものではありません。中断されたネイティブ実行を再開する前に、実際の結果と未解決の作業を記録して、古い実行を `partial` または `failed` にします。その後、dry-run レポートを確認し、安全に再試行できる経路があるタスクだけを再試行します。
+### 自動再チェックをスキップする（`--no-recheck`）
 
-## 復旧例
+再チェックは、エージェントが書いたコード上で `finish`、`resume`、`spawn` を実行する主体の権限で動作します。`oma agent spawn` の親はエージェントのサンドボックス外で実行し、ネイティブエージェントが自分で `finish` を呼ぶ場合はそのサンドボックス内で実行します。繰り返し実行しても安全なチェックだけを固定してください。
 
-| 状況 | 操作 | 期待される結果 |
+OMA に自動チェックを実行させたくない場合は、`finish`、`resume`、`spawn` に `--no-recheck` を渡します。
+
+```bash
+oma agent resume demo-1 --no-agents --no-recheck
+```
+
+`--no-recheck` では宣言した `inputs` のみで証跡の有効性を判断し、`inputs` 外で変更されて誰も確認していないファイルが理由に列挙されます。
+
+```json
+{
+  "sessionId": "demo-1",
+  "tasks": [
+    {
+      "taskId": "docs",
+      "status": "reused",
+      "checksRun": 0,
+      "changed": ["src/app.js"],
+      "reason": "Acceptance evidence and declared inputs remain current. Nobody has checked this: src/app.js changed after whitespace ran",
+      …
+    }
+  ],
+  "checksRun": 0,
+  "ok": true
+}
+```
+
+## 変更された納品ファイルを復元する {#restore-a-changed-delivered-file}
+
+納品ファイル（`artifacts`）がクレーム時と異なる場合、OMA はまず未実行または変更より古いチェックを実行します。失敗すれば作業は未完了であり、エージェントか人がやり直す必要があります。すべて通ると、`resume` はタスクを `WORKFLOW_EVIDENCE_FAILURE` の `blocked` にし、ファイル名と両方の SHA-256 ハッシュを表示します。人が直したばかりのファイルを上書きしないよう、`retry_policy: "safe"` でもエージェントは起動しません。チェックが未実施の間は `--dry-run` が `ready`（`due: "recheck"`）を返し、理由にファイル名も含まれます。
+
+```json
+{
+  "sessionId": "demo-1",
+  "tasks": [
+    {
+      "taskId": "docs",
+      "status": "blocked",
+      "reason": "WORKFLOW_EVIDENCE_FAILURE: the checks of run 492b44a0-… pass on the files as they are, but a delivered file is not what was claimed: .agents/results/report.md (SHA-256 at the claim 8bab9808…, now 25b8cd14…). …",
+      …
+    }
+  ],
+  "checksRun": 0,
+  "ok": false
+}
+```
+
+まず何も書き込まずに変更点を確認します。コマンドは理由の中に記載されています。
+
+```bash
+oma agent restore 492b44a0-e5db-47e9-b9b3-47f673a333d0 --dry-run
+```
+
+`restore --dry-run` は stdout に JSON、stderr に Git 形式の diff を出力します。
+
+```json
+{
+  "runId": "492b44a0-e5db-47e9-b9b3-47f673a333d0",
+  "files": [
+    {
+      "name": ".agents/results/report.md",
+      "claimed": "8bab9808…",
+      "found": "25b8cd14…",
+      "asClaimed": false
+    }
+  ]
+}
+```
+
+次に 2 つの選択肢から選びます。
+
+1. **クレーム時の内容が正しい場合:** `finish` 時に保存されたコピーからファイルをバイト単位で復元します。
+   ```bash
+   oma agent restore 492b44a0-e5db-47e9-b9b3-47f673a333d0
+   # 特定のファイルだけを復元する場合:
+   oma agent restore 492b44a0-e5db-47e9-b9b3-47f673a333d0 .agents/results/report.md
+   ```
+   OMA は置き換える前のコピーを保存し、そのパスを `replaced` に出力します。復元するとクレームは再び有効（`reused`）になります。別の承認済みクレームが現在の内容を必要としている場合、明示的にファイル名を指定しない限り `restore` はそのファイルを変更せず終了コード `1` で終了します。10 MB を超えるファイル、古いリリースで記録されたクレーム、または `oma memory gc` で削除済みのコピーは存在しないため、`restore` はその旨を伝えて終了コード `1` で終了します。
+2. **新しい内容が正しい場合:** プロダクトコードと計画はそのままにし、新しい実行（`begin` / `spawn` と `verify --required`、およびファイルを `artifacts` に記載、削除済みなら `changedFiles` に記載）で新しいファイルをクレームします。この実行はファイルを書き直すことができます。チェック対象の他のファイルを変更すると `failed`、クレームからそのファイルを漏らすと `partial` になります。試行 1 回として数えられ、そのタスクのクレームが再び受け入れられるまで同種の実行は拒否されます。
+
+### 複数タスクが書き込むファイル {#files-that-several-tasks-write}
+
+3 つのタスクが順に `CHANGELOG.md` へ 1 行ずつ追記する場合のように、後続タスクが変更の原因であることはよくあります。OMA が現在の内容を `artifacts` または `changedFiles` で名指しする後続のクレームを受け入れていれば、納品ファイルは変更とみなされません。そのタスクがファイルを移動または削除した場合も同じです。前のタスクは承認されたまま残り、理由にそのファイルを担当する実行が示されます。
+
+```json
+{
+  "taskId": "api",
+  "status": "reused",
+  "reason": "Acceptance evidence and declared inputs remain current. CHANGELOG.md has changed since this claim, and run 7d1f0c9e-… of task docs has claimed it as it is now. 1 line of the claimed version is not there any more: oma agent restore 492b44a0-… --dry-run shows it",
+  …
+}
+```
+
+消えた行があっても判定自体は変わりません。ただし理由に書かれていたら確認してください。後続タスクが前のタスクの作業を上書きしている可能性があり、チェックだけでは気づけないことがあります。
+
+最後のクレームの後に誰かがそのファイルを変更すると、関係するタスクはすべて `blocked` になり、1 回の判断でまとめて解決できます。各理由には最後に承認された版を持つ実行が示されます。その版を復元するか、いずれかのタスクの新しい実行で新しい版をクレームしてください。
+
+最後のタスクが未完了の場合もあります。エージェントが `CHANGELOG.md` に 1 行足した後、`partial` で終わったりマシンが落ちたりした場合です。現在のファイルを保証する実行がまだなく、そのタスクの次のクレームだけが保証できます。そのため `resume` は依存先タスクのチェックが通る限り、その未完了タスクを先に実行します。前のタスクは `ready`（`due: "recheck"`）で待機し、理由に先に行うタスクが示されます。
+
+新しいエージェントのプロンプトには直前の実行が変更したまま残したファイルが列挙され、`oma agent begin` も同じ内容を stderr に出力します。新しいクレームでは、クレーム時の内容へ戻さない限りそれらのファイルを列挙する必要があります。どちらもしないと前のタスクは `blocked` で終わります。未完了タスクが `manual` などで OMA がエージェントを起動できない場合も `blocked` になります。そのタスクを完了させれば再び有効になります。
+
+`.agents/results/` 内のレポートはその実行固有のものであるため、変更があれば常に判断が必要です。
+
+## 復旧の例
+
+| 状況 | 対応 | 期待される結果 |
 | --- | --- | --- |
-| 必須チェックが失敗した | タスクを修正し、もう一度 `oma agent verify RUN_ID --required` を実行して、新しい申告で完了する | ワークスペースのフィンガープリントが現在のものであれば、最新の受領記録が失敗した結果を置き換える |
-| 申告の前にプロセスが終了した | 実行を partial または failed にしてから、`oma agent resume SESSION_ID --dry-run` を実行する | 古い試行は保持され、安全なタスクは `ready`、手動タスクは `blocked` になる |
-| 依存関係が変わった | 依存タスクを再実行して、レポートをもう一度確認する | 自分のファイルが変わっていなくても、依存タスクの再利用は無効になる |
-| プランまたは入力が変わった | プランを安定させてから新しい実行を開始する | 新しい実行は新しいコントラクトを記録し、古い証拠は再利用されない |
-| タスクに判断が必要 | 説明を付けて `blocked` として記録する | 判断とプロンプトが用意されるまで、再開しても blocked のままになる |
+| 必須チェックが未実行、または入力が変更された | `oma agent finish` または `oma agent resume SESSION_ID --no-agents` を実行します。 | OMA が未実行または古いチェックを実行します。通ればエージェントを起動せずにクレームが維持されます。 |
+| 必須チェックが失敗した | `finish` 前：ファイルを直して `oma agent verify RUN_ID --required` を再実行します。`finish` 後：ファイルを直して `oma agent resume SESSION_ID --no-agents` を実行します。 | ファイルが変わったため OMA がチェックを再実行します。通れば新しいクレームも新しい実行も不要でクレームが維持されます。 |
+| クレーム後に納品ファイルが変更された | 理由にある `oma agent restore` コマンドをまず `--dry-run` 付きで実行するか、新しい実行で新しい内容をクレームします。 | 復元するとクレームは再び `reused` になり、新しい実行は新しい内容をクレームします。 |
+| クレームを書く前にプロセスが終了した | ネイティブ実行：`partial` または `failed` のクレームで終了します。spawn 実行：操作は不要で、`resume` がプロセス終了を検知します。その後 `oma agent resume SESSION_ID --dry-run` を実行します。 | `safe` タスクは `ready`（`due: "agent"`）、`manual` タスクは `blocked` になります。 |
+| 依存先に新しいエージェント結果がある | `oma agent resume SESSION_ID --no-agents`（またはオプションなし）を実行します。 | 依存元タスクはまず再チェックされ、チェックが失敗したときだけエージェントが起動します。 |
+| 計画の契約が変更された | 計画が確定した後、新しいセッションと新しい実行を開始します。 | 新しい実行が新しい契約をスナップショットし、古い証跡は再利用されません。 |
+| タスクに判断が必要 | `blocked` として記録するか、未解決項目を `unresolved` に記載します。 | `manual` タスクは `blocked` のまま残ります。`safe` タスクでは `oma agent resume` がエージェントを起動するため、先に判断するか `--no-agents` を使ってください。 |
 
 ## 次のステップ
 
-- `begin`、`verify`、`finish`、`resume` のエラーメッセージ：[トラブルシューティング](./troubleshooting.md#find-your-error)
-- パースエラー、ベンダーツールの不足、スケジュール、古い評価データ：[トラブルシューティング](./troubleshooting.md)
-- タスクコントラクトを持つプランを定義する：[マルチエージェントプロジェクト](./multi-agent-project.md)
+- `begin`、`verify`、`finish`、`restore`、`resume` のエラーメッセージ：[トラブルシューティング](./troubleshooting.md#find-your-error)
+- パースエラー、ベンダーツール不足、スケジュール、古い評価データ：[トラブルシューティング](./troubleshooting.md)
+- タスク契約を含む計画の定義：[マルチエージェントプロジェクト](./multi-agent-project.md)

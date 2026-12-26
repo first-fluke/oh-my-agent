@@ -37,10 +37,15 @@ oma doctor --json
 | `Plan is immutable after dispatch; ...` | 会话计划在首次分派后被修改 | 恢复原计划，或以新的会话 ID 保存修改后的计划（如果设置过 `lineage_id`，也使用新的 `lineage_id`） |
 | `Task acceptance contract changed before dispatch` 或 `Plan changed before dispatch` | 运行启动期间计划被编辑 | 等计划稳定后重试 |
 | `Attempt limit reached for workflow lineage and logical goal` | 计划的 `max_attempts`（默认 3，包含首次尝试）已用完 | 先检查失败的尝试，再规划新的尝试 |
-| `Cannot verify a finished run; start a new run` | `oma agent verify` 在运行结束后才执行 | 使用 `oma agent begin` 开始新的运行 |
+| `Cannot verify a finished run; start a new run` | `oma agent verify` 在运行结束后才执行 | 如果只是修复了失败的检查，运行 `oma agent resume SESSION_ID --no-agents`。否则使用 `oma agent begin` 开始新的运行 |
 | `Choose a command, --required, or --affected` | `oma agent verify` 没有收到验证模式，或收到了多个 | 只使用 `--required`、`--affected PATH...` 或 `-- <argv>` 之一 |
 | `No complete test selection for affected paths: ...` | 图中没有针对这些路径的完整测试选择 | 使用 `--required` |
 | `The spawning parent finalizes managed runs; write the claim file instead` | 对由 `oma agent spawn` 启动的运行调用了 `oma agent finish` | 在注入的路径写入声明；由父级完成运行 |
+| `<file> is not the claim of run <id> ...` | 声明文件在运行开始前写入，或是另一次运行的 `claimPath`；本次运行保持打开状态 | 将声明写入本次运行的 `claimPath`，再重新运行 `oma agent finish` |
+| `A recheck is due, because ...` | 固定检查尚未运行、运行后文件发生变化，或所依赖的任务产生了新结果 | 运行 `oma agent resume SESSION_ID --no-agents` 仅运行检查而不启动 agent，或运行 `oma agent resume SESSION_ID` |
+| `WORKFLOW_EVIDENCE_FAILURE: ... a delivered file is not what was claimed ...` | 检查通过，但某个交付文件（`artifacts`）在声明后被修改，且后续没有任何声明以当前内容列出它 | 先带 `--dry-run` 运行原因中的 `oma agent restore` 命令查看差异，再不带 `--dry-run` 恢复声明的文件，或在新运行中声明新内容 |
+| `WORKFLOW_EVIDENCE_FAILURE: ... its claim does not hold ...` | 检查通过，但声明缺少必需的决策、字段或交付文件 | 用修正后的声明开始一次新的运行 |
+| `Nobody has checked this: ...` | 原本需要检查但 OMA 没有运行：因传入 `--no-recheck`、同一目录有另一运行在工作，或复检被中止 | 当该目录没有其他运行在工作时，运行 `oma agent resume SESSION_ID --no-agents` |
 | `Resume requires a session plan with task contracts` | 会话没有计划文件 | 恢复只适用于基于计划的会话；请改为重新生成该任务 |
 | `A resume coordinator already owns this session` | 该会话的另一个 `oma agent resume` 正在运行，或其租约来自另一台主机 | 等待另一个恢复完成；同一主机上已死进程留下的租约会被自动回收 |
 | `No graph-backed context found for <agent>` | 该智能体没有图上下文 | 修正任务定义，或沿用项目文档中说明的原生搜索路径 |
@@ -169,8 +174,8 @@ oma agent resume SESSION_ID --dry-run
 
 | 症状 | 原因 | 修复 |
 |---------|-------|-----|
-| 完成的声明被拒绝或降级 | 失败的回执、输入已改变、产物缺失、未解决项，或任务契约已改变 | 完成前运行 `oma agent verify RUN_ID --required`，并修复回执报告的问题 |
-| 恢复后任务仍为 `blocked` | 自动恢复需要 `retry_policy: "safe"`、可重放的提示和剩余尝试次数 | 阅读 dry-run 报告中的原因。计划在首次分派后即被冻结，因此请在新会话的计划中设置 `retry_policy`，或手动重新运行该任务 |
+| 完成的声明被拒绝或降级 | 当前文件上有检查失败、`unresolved` 非空、缺少必需决策、产物缺失，或任务契约已改变 | 检查失败后修复文件并运行 `oma agent resume SESSION_ID --no-agents`。已结束的运行保留其声明：对于已解决的未决项、缺少的决策或缺失的产物，请用修正后的声明开始一次新的运行。不阻塞完成的备注应写入 `notes` 而非 `unresolved` |
+| 恢复后任务仍为 `blocked` | 无法自动重跑（需要 `retry_policy: "safe"`、可重放的提示和剩余尝试次数）、依赖项处于阻塞/失败/运行中、未完成任务修改了本任务交付的文件，或检查通过但交付文件或声明无效（`WORKFLOW_EVIDENCE_FAILURE`） | 阅读 dry-run 报告中的原因，并在[任务未被接受时](./agent-results-and-resume.md#when-a-task-is-not-accepted)查找对应条目。对于不含 `retry_policy: "safe"` 的冻结计划，请手动重跑该任务或启动新会话 |
 | 恢复没有重试某个任务 | 为避免重复执行，活动进程或没有明确 partial/failed 结果的中断原生尝试会保持不变 | 等待活动进程结束，或先完成该原生尝试 |
 
 完整生命周期请参阅[智能体结果与恢复](./agent-results-and-resume.md)。

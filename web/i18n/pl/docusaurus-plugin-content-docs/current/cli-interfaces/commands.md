@@ -550,6 +550,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [--vendor <vendor>] [-w <worksp
 | `--isolation <mode>` | Izolacja pojedynczego uruchomienia. Obecnie obsługuje `worktree`: tworzy świeży git worktree w `${tmpdir}/oma-worktrees/{sessionId}/{agentId}` na gałęzi `oma/{sessionId}/{agentId}` i uruchamia tam agenta. Worktree pozostaje po zakończeniu, z niezatwierdzonymi zmianami agenta; wypisywane są polecenia do ich przejrzenia, zatwierdzenia, scalenia lub odrzucenia (bez auto-merge). |
 | `--read-only` | Dla recenzenta: agent nie zmienia żadnego pliku, a jego ostatnia wiadomość jest zapisywana jako raport w `.agents/results/`. `claude`, `codex`, `grok` i `qwen` startują z opcjami [`agent review`](#agent-review); ta sekcja podaje też, co taki agent może robić i jakiej wersji potrzebuje. `pi` startuje bez narzędzi do edycji i powłoki. Każdy inny dostawca potrzebuje `read_only_flag` w swojej konfiguracji i bez niej jest odrzucany. |
 | `--fallback-vendors <vendors>` | Włącza uporządkowany, rozdzielany przecinkami łańcuch maksymalnie trzech skonfigurowanych dostawców CLI. Kontynuacja wymaga rozpoznanego wyczerpania limitu, limitu szybkości lub błędu przejściowego oraz nowego bezpiecznego punktu przekazania. |
+| `--no-recheck` | Pomija uruchamianie brakujących lub nieaktualnych sprawdzeń przy kończeniu uruchomienia. Bez tej opcji rodzic uruchamia je z Twoimi uprawnieniami poza piaskownicą agenta. |
 
 **Kolejność wyboru dostawcy:** flaga `--vendor` > nadpisanie `agents:` w `oma-config.yaml` > domyślne wartości agenta z aktywnego `model_preset`.
 
@@ -629,7 +630,7 @@ oma agent status <session-id> [agent-ids...] [--project-root <path>]
 | `--project-root <path>` | Projekt, którego rekordy uruchomień, pamięci i pliki PID są sprawdzane | Bieżący katalog |
 
 **Wartości statusu:**
-- `running`, `completed`, `partial`, `blocked`, `failed`: status najnowszego rekordu uruchomienia tego agenta w sesji. Rekord `running`, którego proces wykonawczy już nie istnieje, jest zgłaszany jako `failed`. Krótka i długa nazwa roli (`backend`, `backend-engineer`) znajdują te same uruchomienia.
+- `running`, `completed`, `partial`, `blocked`, `failed`: status najnowszego rekordu uruchomienia tego agenta w sesji. `running` pojawia się także wtedy, gdy OMA na końcu `finish` i `spawn` uruchamia brakujące lub nieaktualne sprawdzenia zgłoszenia. Rekord `running`, którego proces wykonawczy już nie istnieje, jest zgłaszany jako `failed`. Krótka i długa nazwa roli (`backend`, `backend-engineer`) znajdują te same uruchomienia.
 - `stale`: uruchomienie jest zapisane jako `completed`, ale jego dowody przestały przechodzić walidację.
 - `legacy-<status>`, `unverified`, `legacy-completed`: odczytane ze starszego pliku `result-<agent>.md` lub tymczasowego pliku statusu, gdy nie istnieje rekord uruchomienia.
 - `running` / `crashed` z pliku PID: proces działa albo już nie istnieje.
@@ -1860,11 +1861,24 @@ oma agent verify "<run-id>" --required
 # Or record one check and its real exit code
 oma agent verify "<run-id>" -- bun run test
 oma agent finish "<run-id>" "<claim-path>"
-# Inspect, then resume a session
+# Inspect, recheck without agents, or resume a session
 oma agent resume "$SESSION_ID" --dry-run
+oma agent resume "$SESSION_ID" --no-agents
+# Preview or restore delivered files that changed after a claim
+oma agent restore "<run-id>" --dry-run
+oma agent restore "<run-id>"
 ```
 
-`agent context` ładuje kontekst wybrany przez graf; `begin` rozpoczyna uruchomienie, wypisuje wygenerowany identyfikator uruchomienia oraz ścieżkę zgłoszenia i ostrzega, gdy w tym checkoucie nie ma planu sesji; `verify` otrzymuje ten identyfikator i wykonuje przypięte kontrole (`--required`), zawęża je przez `--affected` albo uruchamia polecenie podane po `--` i zapisuje jego kod wyjścia; `finish` otrzymuje identyfikator uruchomienia i ścieżkę pliku zgłoszenia. `agent resume <session-id> --dry-run` raportuje gotowe i możliwe do ponownego użycia zadania, a `agent resume <session-id> --max-attempts <n>` (domyślnie `3`) ponawia tylko zadania dozwolone przez plan. `agent verify` i `agent resume` przyjmują `--project-root <path>`, aby wskazać inny projekt. Kształt planu i zgłoszenia opisuje [Wyniki agentów i wznawianie](../guide/agent-results-and-resume.md). Te polecenia służą kontraktowi wykonania OMA; zwykła praca może korzystać z `agent spawn` lub `agent review`.
+- `agent context`: ładuje kontekst wybrany przez graf dla roli.
+- `agent begin`: rozpoczyna uruchomienie, wypisuje wygenerowany identyfikator uruchomienia i `claimPath` oraz ostrzega, gdy w tym checkoucie nie ma planu sesji.
+- `agent verify`: wykonuje przypięte sprawdzenia (`--required`), zawęża je przez `--affected` albo uruchamia polecenie po `--`. Stdout wypisuje wyłącznie pokwitowania JSON; wyjście sprawdzeń trafia na stderr.
+- `agent finish`: zapisuje zgłoszenie i przed podjęciem decyzji uruchamia brakujące lub nieaktualne sprawdzenia. Odrzuca plik zapisany przed `begin` lub `claimPath` innego uruchomienia, pozostawiając uruchomienie otwarte.
+- `agent resume`: z `--dry-run` klasyfikuje każde zadanie jako `reused`, `ready` (z `due`: `recheck` lub `agent`), `running` lub `blocked`. Z `--no-agents` wykonuje należne ponowne sprawdzenia i rozstrzyga bez uruchamiania agentów. `--max-attempts <n>` (domyślnie `3`) ogranicza liczbę ponowień agenta dozwolonych przez plan.
+- `agent restore <run-id> [files...]`: przywraca dostarczone pliki bajt po bajcie z kopii zapisanej podczas `finish`, zachowując kopię zastąpionej zawartości. `--dry-run` wypisuje JSON na stdout i diff na stderr bez zapisywania. Plik, którego obecnej zawartości wymaga inne zaakceptowane zgłoszenie, pozostaje bez zmian, chyba że wskażesz go jawnie.
+
+Przekaż `--no-recheck` do `agent finish`, `agent resume` lub `agent spawn`, aby pominąć automatyczne sprawdzenia. W przeciwnym razie działają one z uprawnieniami wywołującego: poza piaskownicą agenta dla `spawn` i wewnątrz niej, gdy natywny agent sam wywołuje `finish`. `agent verify`, `agent finish`, `agent restore` i `agent resume` przyjmują `--project-root <path>`, aby wskazać inny projekt.
+
+Kształt planu i zgłoszenia opisuje [Wyniki agenta i wznawianie](../guide/agent-results-and-resume.md). Te polecenia służą kontraktowi wykonania OMA; zwykła praca może korzystać z `agent spawn` lub `agent review`.
 
 ### memory
 
@@ -1877,7 +1891,7 @@ oma memory import --source claude --since 7d --dry-run --json
 oma memory gc --scope sessions --keep 20 --dry-run --json
 ```
 
-`memory gc --scope` przyjmuje `all` (domyślnie), `sessions` lub `serena`. `--max-age <duration>` wymaga jednostki, na przykład `50d`; `0` wyłącza przycinanie według wieku.
+`memory gc --scope` przyjmuje `all` (domyślnie), `sessions` lub `serena`. `--max-age <duration>` wymaga jednostki, na przykład `50d`; `0` wyłącza przycinanie według wieku. Podczas przycinania sesji `memory gc` usuwa również kopie dostarczonych plików i migawki drzewa roboczego wymieniane wyłącznie przez uruchomienia usuniętych sesji (`prunedRunFiles` w JSON); same rekordy uruchomień pozostają.
 
 `memory keys` konfiguruje połączenie Honcho lub dane uwierzytelniające embeddingów; `--dry-run` pokazuje miejsca docelowe bez odczytu ani zapisu kluczy. `memory setup` przygotowuje punkt końcowy AgentMemory i może opcjonalnie wykonać `--install` lub `--start`. `memory daemon` i `memory service` zarządzają lokalnym procesem lub integracją usługi systemowej. `memory maintain backup|prune|vacuum`, `memory retry drain`, `memory upgrade` i `memory gc` są działaniami konserwacyjnymi; przed ich zastosowaniem sprawdź ich JSON lub wynik dry-run. Kopia zapasowa obejmuje `~/.agentmemory`, a jeśli AgentMemory trzyma swój magazyn w innym folderze, także ten folder jako `data-dir/`.
 

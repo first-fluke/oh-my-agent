@@ -37,10 +37,15 @@ oma doctor --json
 | `Plan is immutable after dispatch; ...` | セッションのプランが最初のディスパッチ後に変更された | プランを元に戻すか、変更したプランを新しいセッション ID（`lineage_id` を設定している場合は新しい `lineage_id` も）で保存する |
 | `Task acceptance contract changed before dispatch` または `Plan changed before dispatch` | 実行の開始中にプランが編集された | プランが安定してから再試行する |
 | `Attempt limit reached for workflow lineage and logical goal` | プランの `max_attempts`（デフォルト 3、最初の試行を含む）を使い切った | 次の試行を計画する前に、失敗した試行を確認する |
-| `Cannot verify a finished run; start a new run` | 実行の完了後に `oma agent verify` を実行した | `oma agent begin` で新しい実行を開始する |
+| `Cannot verify a finished run; start a new run` | 実行の完了後に `oma agent verify` を実行した | 失敗したチェックを直しただけなら `oma agent resume SESSION_ID --no-agents` を実行する。それ以外は `oma agent begin` で新しい実行を開始する |
 | `Choose a command, --required, or --affected` | `oma agent verify` に検証モードが指定されていない、または複数指定された | `--required`、`--affected PATH...`、`-- <argv>` のいずれか 1 つだけを使う |
 | `No complete test selection for affected paths: ...` | グラフにそのパスに対する完全なテスト選択がない | `--required` を使う |
-| `The spawning parent finalizes managed runs; write the claim file instead` | `oma agent spawn` で開始した実行に対して `oma agent finish` を呼び出した | 注入されたパスに申告を書く。実行は親が確定する |
+| `The spawning parent finalizes managed runs; write the claim file instead` | `oma agent spawn` で開始した実行に対して `oma agent finish` を呼び出した | 注入されたパスにクレームを書く。実行は親が確定する |
+| `<file> is not the claim of run <id> ...` | クレームファイルが実行開始前に書かれたか、別の実行の `claimPath` である。実行は開いたまま残る | この実行の `claimPath` にクレームを書き、`oma agent finish` を再実行する |
+| `A recheck is due, because ...` | 固定チェックが未実行、実行後にファイルが変更された、または依存先のタスクに新しい結果がある | エージェントを起動せずチェックだけ実行するなら `oma agent resume SESSION_ID --no-agents`、再開するなら `oma agent resume SESSION_ID` を実行する |
+| `WORKFLOW_EVIDENCE_FAILURE: ... a delivered file is not what was claimed ...` | チェックは通るが、納品ファイル（`artifacts`）がクレーム後に変更され、現在の内容を名指しする後続のクレームがない | 理由にある `oma agent restore` コマンドを `--dry-run` 付きで実行して差分を確認し、`--dry-run` なしで元のファイルを復元するか、新しい実行で新しい内容をクレームする |
+| `WORKFLOW_EVIDENCE_FAILURE: ... its claim does not hold ...` | チェックは通るが、クレームに必須の決定、フィールド、または納品ファイルが欠けている | 修正したクレームで新しい実行を 1 回開始する |
+| `Nobody has checked this: ...` | チェックが必要だったが、`--no-recheck` の指定、同じフォルダーでの別実行の動作、または再チェックの中断により OMA が実行しなかった | 同じフォルダーで別の実行が動いていないときに `oma agent resume SESSION_ID --no-agents` を実行する |
 | `Resume requires a session plan with task contracts` | セッションにプランファイルがない | 再開はプランベースのセッションでのみ動作する。代わりにタスクを再度起動する |
 | `A resume coordinator already owns this session` | そのセッションに対する別の `oma agent resume` が実行中、またはそのリースが別のホストのもの | もう一方の再開が終わるのを待つ。同じホスト上で終了したプロセスが残したリースは自動で回収される |
 | `No graph-backed context found for <agent>` | そのエージェントのグラフコンテキストが存在しない | タスク定義を修正するか、プロジェクトに記載されたネイティブ検索の方法で続行する |
@@ -169,8 +174,8 @@ oma agent resume SESSION_ID --dry-run
 
 | 症状 | 原因 | 対処法 |
 |---------|-------|-----|
-| 完了した申告が拒否される、または格下げされる | 受領記録の失敗、入力の変更、成果物の欠落、未解決項目、タスク契約の変更 | 完了前に `oma agent verify RUN_ID --required` を実行し、受領記録が報告した問題を修正する |
-| 再開してもタスクが `blocked` のまま | 自動再開には `retry_policy: "safe"`、再生可能なプロンプト、残りの試行回数が必要 | dry-run レポートで理由を確認する。プランは最初のディスパッチ後に固定されるため、新しいセッションのプランで `retry_policy` を設定するか、タスクを手動で再実行する |
+| 完了した申告が拒否される、または格下げされる | 現在のファイルで失敗するチェック、`unresolved` の項目、必須の決定の欠落、成果物の欠落、タスク契約の変更 | チェック失敗後はファイルを修正して `oma agent resume SESSION_ID --no-agents` を実行する。終了済みの実行はクレームを保持するため、解消した未解決項目、決定の欠落、成果物の欠落については修正したクレームで新しい実行を開始する。完了を妨げない備考は `unresolved` ではなく `notes` に書く |
+| 再開してもタスクが `blocked` のまま | 自動再実行を開始できない（`retry_policy: "safe"`、再生可能なプロンプト、残りの試行回数が必要）、依存先がブロック・失敗・実行中、未完了タスクがこのタスクの納品ファイルを変更した、またはチェックは通るが納品ファイルやクレームが通らない（`WORKFLOW_EVIDENCE_FAILURE`） | dry-run レポートの理由を読み、[タスクが受け入れられないとき](./agent-results-and-resume.md#when-a-task-is-not-accepted)で確認する。`retry_policy: "safe"` のない凍結プランでは、手動で再実行するか新しいセッションを開始する |
 | 再開してもタスクが再試行されない | 重複作業を防ぐため、実行中のプロセスや、明確な partial／failed 結果のない中断されたネイティブ実行はそのまま残される | 実行中のプロセスを待つか、先にネイティブ実行を確定する |
 
 ライフサイクル全体は[エージェントの結果と再開](./agent-results-and-resume.md)を参照してください。

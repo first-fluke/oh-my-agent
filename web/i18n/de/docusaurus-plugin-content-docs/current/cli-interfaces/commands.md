@@ -550,6 +550,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [--vendor <vendor>] [-w <worksp
 | `--isolation <mode>` | Isolationsmodus pro Start. Derzeit wird `worktree` unterstützt: Erstellt ein neues Git-Worktree unter `${tmpdir}/oma-worktrees/{sessionId}/{agentId}` auf dem Branch `oma/{sessionId}/{agentId}` und führt den Agenten dort aus. Das Worktree bleibt nach dem Beenden erhalten, mit den nicht committeten Änderungen des Agenten; die Befehle zum Prüfen, Committen, Zusammenführen oder Verwerfen werden ausgegeben (kein automatisches Zusammenführen). |
 | `--read-only` | Für Reviewer: Der Agent ändert keine Datei, und seine letzte Nachricht wird als Bericht in `.agents/results/` gespeichert. `claude`, `codex`, `grok` und `qwen` starten mit den Optionen von [`agent review`](#agent-review); dort steht auch, was ein solcher Agent darf und welche Version er braucht. `pi` startet ohne seine Bearbeitungs- und Shell-Tools. Jeder andere Vendor braucht ein `read_only_flag` in seiner Konfiguration und wird ohne dieses Flag abgelehnt. |
 | `--fallback-vendors <vendors>` | Aktiviert eine geordnete, durch Kommas getrennte Kette von bis zu drei konfigurierten CLI-Vendors. Die Fortsetzung erfordert einen erkannten Quoten-/Rate-Limit-/vorübergehenden Fehler und einen neuen sicheren Handoff-Checkpoint. |
+| `--no-recheck` | Überspringt das Ausführen fehlender oder veralteter Prüfungen beim Abschluss des Laufs. Ohne diese Option führt der übergeordnete Prozess sie mit Ihren Rechten außerhalb der Agenten-Sandbox aus. |
 
 **Reihenfolge der Vendor-Auflösung:** `--vendor`-Flag > `agents:`-Überschreibung in `oma-config.yaml` > Agentenstandards des aktiven `model_preset`.
 
@@ -629,7 +630,7 @@ oma agent status <session-id> [agent-ids...] [--project-root <path>]
 | `--project-root <path>` | Projekt, dessen Laufdatensätze, Memories und PID-Dateien geprüft werden | Aktuelles Verzeichnis |
 
 **Statuswerte:**
-- `running`, `completed`, `partial`, `blocked`, `failed`: der Status des neuesten Laufdatensatzes dieses Agenten in der Sitzung. Ein `running`-Laufdatensatz, dessen Runner-Prozess nicht mehr existiert, wird als `failed` gemeldet. Der kurze und der lange Name einer Rolle (`backend`, `backend-engineer`) finden dieselben Läufe.
+- `running`, `completed`, `partial`, `blocked`, `failed`: der Status des neuesten Laufdatensatzes dieses Agenten in der Sitzung. `running` erscheint auch, während OMA am Ende von `finish` und `spawn` fehlende oder veraltete Prüfungen eines Claims ausführt. Ein `running`-Laufdatensatz, dessen Runner-Prozess nicht mehr existiert, wird als `failed` gemeldet. Der kurze und der lange Name einer Rolle (`backend`, `backend-engineer`) finden dieselben Läufe.
 - `stale`: Der Lauf ist als `completed` aufgezeichnet, aber seine Evidenz lässt sich nicht mehr validieren.
 - `legacy-<status>`, `unverified`, `legacy-completed`: aus einer älteren `result-<agent>.md`-Datei oder einer temporären Statusdatei gelesen, wenn kein Laufdatensatz existiert.
 - `running` / `crashed` aus einer PID-Datei: Der Prozess läuft noch bzw. existiert nicht mehr.
@@ -1857,11 +1858,24 @@ oma agent verify "<run-id>" --required
 # Or record one check and its real exit code
 oma agent verify "<run-id>" -- bun run test
 oma agent finish "<run-id>" "<claim-path>"
-# Inspect, then resume a session
+# Inspect, recheck without agents, or resume a session
 oma agent resume "$SESSION_ID" --dry-run
+oma agent resume "$SESSION_ID" --no-agents
+# Preview or restore delivered files that changed after a claim
+oma agent restore "<run-id>" --dry-run
+oma agent restore "<run-id>"
 ```
 
-`agent context` lädt graphausgewählten Kontext; `begin` startet einen Lauf, gibt eine generierte Lauf-ID sowie einen Pfad zur Ergebnisdeklaration aus und warnt, wenn es in diesem Checkout keinen Plan für die Sitzung findet; `verify` erhält diese Lauf-ID und führt die festgelegten Prüfungen aus (`--required`), grenzt sie mit `--affected` ein oder führt den Befehl nach `--` aus und zeichnet dessen Exit-Code auf; `finish` erhält Lauf-ID und Pfad zur Ergebnisdeklarationsdatei. `agent resume <session-id> --dry-run` meldet bereite und wiederverwendbare Aufgaben, und `agent resume <session-id> --max-attempts <n>` (Standard `3`) wiederholt nur Aufgaben, die der Plan zulässt. `agent verify` und `agent resume` akzeptieren `--project-root <path>`, um ein anderes Projekt anzusprechen. Siehe [Agentenergebnisse und Fortsetzen](../guide/agent-results-and-resume.md) für Plan- und Ergebnisdeklarationsform. Diese Befehle gehören zum OMA-Ausführungsvertrag; für gewöhnliche Nutzerarbeit können stattdessen `agent spawn` oder `agent review` verwendet werden.
+- `agent context`: lädt graphausgewählten Kontext für die Rolle.
+- `agent begin`: startet einen Lauf, gibt eine erzeugte Lauf-ID sowie `claimPath` aus und warnt, wenn es in diesem Checkout keinen Plan für die Sitzung findet.
+- `agent verify`: führt die festgelegten Prüfungen aus (`--required`), grenzt sie mit `--affected` ein oder führt den Befehl nach `--` aus. Auf stdout stehen nur die JSON-Belege; die Ausgabe der Prüfungen geht auf stderr.
+- `agent finish`: speichert den Claim und führt vor der Entscheidung fehlende oder veraltete Prüfungen aus. Eine vor `begin` geschriebene Datei oder den `claimPath` eines anderen Laufs lehnt es ab und lässt den Lauf offen.
+- `agent resume`: stuft mit `--dry-run` jede Aufgabe als `reused`, `ready` (mit `due`: `recheck` oder `agent`), `running` oder `blocked` ein. Mit `--no-agents` führt es fällige Rechecks aus und entscheidet ohne Agentenstart. `--max-attempts <n>` (Standard `3`) begrenzt die vom Plan erlaubten Agenten-Wiederholungen.
+- `agent restore <run-id> [files...]`: stellt gelieferte Dateien Byte für Byte aus der bei `finish` gespeicherten Kopie wieder her und behält eine Kopie des ersetzten Inhalts. `--dry-run` gibt ohne zu schreiben JSON auf stdout und das Diff auf stderr aus. Eine Datei, deren aktuellen Inhalt ein anderer angenommener Claim benötigt, bleibt unangetastet, sofern Sie sie nicht ausdrücklich nennen.
+
+Übergeben Sie `--no-recheck` an `agent finish`, `agent resume` oder `agent spawn`, um automatische Prüfungen zu überspringen. Andernfalls laufen sie mit den Rechten des Aufrufers: bei `spawn` außerhalb der Agenten-Sandbox, wenn ein nativer Agent `finish` selbst aufruft darin. `agent verify`, `agent finish`, `agent restore` und `agent resume` akzeptieren `--project-root <path>`, um ein anderes Projekt anzusprechen.
+
+Siehe [Agentenergebnisse und Fortsetzen](../guide/agent-results-and-resume.md) für Plan- und Claim-Struktur. Diese Befehle gehören zum OMA-Ausführungsvertrag; für gewöhnliche Nutzerarbeit können stattdessen `agent spawn` oder `agent review` verwendet werden.
 
 ### memory
 
@@ -1874,7 +1888,7 @@ oma memory import --source claude --since 7d --dry-run --json
 oma memory gc --scope sessions --keep 20 --dry-run --json
 ```
 
-`memory gc --scope` akzeptiert `all` (Standard), `sessions` oder `serena`. `--max-age <duration>` braucht eine Einheit, zum Beispiel `50d`; `0` deaktiviert das altersbasierte Bereinigen.
+`memory gc --scope` akzeptiert `all` (Standard), `sessions` oder `serena`. `--max-age <duration>` braucht eine Einheit, zum Beispiel `50d`; `0` deaktiviert das altersbasierte Bereinigen. Beim Bereinigen von Sitzungen entfernt `memory gc` auch Kopien gelieferter Dateien und Arbeitsbaum-Snapshots, die nur von Läufen entfernter Sitzungen referenziert werden (`prunedRunFiles` im JSON); die Laufdatensätze selbst bleiben erhalten.
 
 `memory keys` konfiguriert Honcho-Verbindung oder Embedding-Anmeldedaten; `--dry-run` zeigt Ziele an, ohne Schlüssel zu lesen oder zu schreiben. `memory setup` bereitet einen AgentMemory-Endpunkt vor und kann ihn optional mit `--install` installieren oder mit `--start` starten. `memory daemon` und `memory service` verwalten lokale Prozesse oder die Integration als OS-Dienst. `memory maintain backup|prune|vacuum`, `memory retry drain`, `memory upgrade` und `memory gc` sind Wartungsaktionen; prüfe deren JSON- oder Dry-Run-Ausgabe, bevor du sie anwendest. Ein Backup kopiert `~/.agentmemory` und, falls AgentMemory seinen Speicher in einem anderen Ordner ablegt, auch diesen Ordner als `data-dir/`.
 

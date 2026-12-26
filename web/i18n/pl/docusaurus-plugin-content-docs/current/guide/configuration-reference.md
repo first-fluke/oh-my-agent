@@ -77,7 +77,7 @@ Dostarczony szablon zawiera też bloki należące do konsumentów. Ich bieżące
 
 | Blok | Klucze odczytywane przez konsumenta | Wartość domyślna | Skutek |
 | --- | --- | --- | --- |
-| `memory.gc` | `keep_sessions`, `max_age_days` | zachowaj 100 sesji; usuń artefakty uruchomień starsze niż 50 dni; `0` wyłącza usuwanie według wieku | Wartości domyślne `oma memory gc`; flagi polecenia je nadpisują. |
+| `memory.gc` | `keep_sessions`, `max_age_days` | zachowaj 100 sesji; usuń artefakty uruchomień starsze niż 50 dni; `0` wyłącza usuwanie według wieku | Wartości domyślne `oma memory gc`; flagi polecenia je nadpisują. `keep_sessions` decyduje także o tym, które kopie dostarczonych plików i migawki drzewa roboczego zostają zachowane; uruchomienia natywne nie mają katalogu sesji, więc liczą się najnowsze z tych sesji. |
 | `refactor_guard` | `enabled`, `max_lines` | `false`, `500` | Włącza guard hooka stop i ustawia budżet kodu na plik. |
 | `role_guard` | `enabled` | `true` | W Claude Code i Codex nie pozwala rolom, które tylko recenzują lub badają (`qa-reviewer`, `design-reviewer`, `judge`, `research-explorer`), edytować projektu, a żadnej roli edytować `.agents/`. Wyłącz go, jeśli agenci rozwijają zawartość `.agents/`. |
 | `scm` | `conventional_commits`, `branching_strategy`, `require_pr_for_default_branch`, `co_author.*`, `forbidden_patterns`, `allowed_exceptions` | dostarczony szablon włącza conventional commits i ochronę PR, z tożsamością współautora oraz listami nazw plików z szablonu | Steruje umiejętnością SCM, hookiem commita i guardem wzorców sekretów. Przed włączeniem trailerów współautora zastąp wartości tożsamości z szablonu własnymi. |

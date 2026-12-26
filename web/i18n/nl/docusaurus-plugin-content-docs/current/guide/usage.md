@@ -345,7 +345,7 @@ Wanneer je `oma agent spawn` draait, doet de CLI het volgende:
 3. De agentprompt samenstellen met de kernregels van SKILL.md, het uitvoeringsprotocol en taakrelevante resources
 4. De agent als onafhankelijk CLI-proces spawnen
 5. Een gestructureerde receipt onder `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` schrijven en een claimpad injecteren
-6. De agent een gestructureerde claim laten schrijven; mensleesbare voortgangs- en resultaat-Markdown is aanvullend
+6. De agent een gestructureerde claim laten schrijven; aan het eind voert het bovenliggende proces vastgezette controles uit die de agent heeft weggelaten of die verouderd zijn voordat de run wordt afgerond. Mensleesbare voortgangs- en resultaat-Markdown is aanvullend
 
 ### Projectgeheugenopslag
 

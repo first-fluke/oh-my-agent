@@ -528,6 +528,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [--vendor <vendor>] [-w <worksp
 | `--isolation <mode>` | Mode d’isolation par lancement. Prend actuellement en charge `worktree` : crée un worktree git à `${tmpdir}/oma-worktrees/{sessionId}/{agentId}` sur la branche `oma/{sessionId}/{agentId}` et y exécute l’agent. Le worktree est conservé après la fin, avec les changements non commités de l’agent ; les commandes pour les relire, les commiter, les fusionner ou les supprimer sont affichées (aucune fusion automatique). |
 | `--read-only` | Pour un relecteur : l’agent ne modifie aucun fichier, et son dernier message est enregistré comme rapport dans `.agents/results/`. `claude`, `codex`, `grok` et `qwen` démarrent avec les options de [`agent review`](#agent-review) ; cette section indique ce qu’un tel agent peut faire et la version qu’il lui faut. `pi` démarre sans ses outils d’édition et de shell. Tout autre fournisseur a besoin d’un `read_only_flag` dans sa configuration, sans quoi il est refusé. |
 | `--fallback-vendors <vendors>` | Active une chaîne ordonnée, séparée par des virgules, d’au plus trois fournisseurs CLI configurés. La continuation exige un échec reconnu lié au quota, à la limitation de débit ou à une panne transitoire, ainsi qu’un nouveau point de contrôle de transmission sûre. |
+| `--no-recheck` | Ignore l’exécution des vérifications manquantes ou obsolètes à la fin de l’exécution. Sans cette option, le parent les exécute avec vos permissions hors du bac à sable de l’agent. |
 
 **Ordre de résolution du fournisseur :** option `--vendor` > surcharge `agents:` dans `oma-config.yaml` > valeurs par défaut des agents du `model_preset` actif.
 
@@ -594,7 +595,7 @@ oma agent status <session-id> [agent-ids...] [--project-root <path>]
 | `--project-root <path>` | Projet dont les enregistrements d’exécution, mémoires et fichiers PID sont vérifiés | Répertoire courant |
 
 **Valeurs d’état :**
-- `running`, `completed`, `partial`, `blocked`, `failed` : état du dernier enregistrement d’exécution de cet agent dans la session. Un enregistrement `running` dont le processus d’exécution a disparu est signalé comme `failed`. Le nom court et le nom long d’un rôle (`backend`, `backend-engineer`) trouvent les mêmes exécutions.
+- `running`, `completed`, `partial`, `blocked`, `failed` : état du dernier enregistrement d’exécution de cet agent dans la session. `running` apparaît aussi pendant qu’OMA exécute les vérifications manquantes ou obsolètes d’une claim à la fin de `finish` et de `spawn`. Un enregistrement `running` dont le processus d’exécution a disparu est signalé comme `failed`. Le nom court et le nom long d’un rôle (`backend`, `backend-engineer`) trouvent les mêmes exécutions.
 - `stale` : l’exécution est enregistrée comme `completed`, mais ses éléments de preuve ne sont plus valides.
 - `legacy-<status>`, `unverified`, `legacy-completed` : lus depuis un ancien fichier `result-<agent>.md` ou un fichier d’état temporaire lorsqu’aucun enregistrement d’exécution n’existe.
 - `running` / `crashed` depuis un fichier PID : le processus est actif, ou il a disparu.
@@ -1825,11 +1826,24 @@ oma agent verify "<run-id>" --required
 # Or record one check and its real exit code
 oma agent verify "<run-id>" -- bun run test
 oma agent finish "<run-id>" "<claim-path>"
-# Inspect, then resume a session
+# Inspect, recheck without agents, or resume a session
 oma agent resume "$SESSION_ID" --dry-run
+oma agent resume "$SESSION_ID" --no-agents
+# Preview or restore delivered files that changed after a claim
+oma agent restore "<run-id>" --dry-run
+oma agent restore "<run-id>"
 ```
 
-`agent context` charge le contexte sélectionné par graphe ; `begin` démarre une exécution, affiche un ID d’exécution généré ainsi qu’un chemin de claim, et avertit s’il ne trouve aucun plan pour la session dans ce checkout ; `verify` reçoit cet ID et lance les contrôles épinglés (`--required`), les restreint avec `--affected`, ou exécute la commande placée après `--` et enregistre son code de sortie ; `finish` reçoit l’ID d’exécution et le chemin du fichier de claim. `agent resume <session-id> --dry-run` signale les tâches prêtes et réutilisables, tandis que `agent resume <session-id> --max-attempts <n>` (par défaut `3`) ne réessaie que les tâches autorisées par le plan. `agent verify` et `agent resume` acceptent `--project-root <path>` pour cibler un autre projet. Voir [Résultats et reprise des agents](../guide/agent-results-and-resume.md) pour la forme du plan et de la claim. Ces commandes appartiennent au contrat d’exécution OMA ; le travail utilisateur ordinaire peut utiliser `agent spawn` ou `agent review`.
+- `agent context` : charge le contexte sélectionné par le graphe pour le rôle.
+- `agent begin` : démarre une exécution, affiche un ID d’exécution généré ainsi que `claimPath`, et avertit s’il ne trouve aucun plan pour la session dans ce checkout.
+- `agent verify` : exécute les vérifications épinglées (`--required`), les restreint avec `--affected` ou exécute la commande placée après `--`. Stdout n’imprime que les reçus en JSON ; la sortie des vérifications va sur stderr.
+- `agent finish` : enregistre la claim et exécute les vérifications manquantes ou obsolètes avant de trancher. Il refuse un fichier écrit avant `begin` ou le `claimPath` d’une autre exécution, en laissant l’exécution ouverte.
+- `agent resume` : avec `--dry-run`, classe chaque tâche en `reused`, `ready` (avec `due` : `recheck` ou `agent`), `running` ou `blocked`. Avec `--no-agents`, exécute les revérifications dues et tranche sans démarrer d’agents. `--max-attempts <n>` (par défaut `3`) plafonne les relances d’agent autorisées par le plan.
+- `agent restore <run-id> [files...]` : rétablit les fichiers livrés octet par octet depuis la copie sauvegardée lors de `finish`, tout en conservant une copie de ce qu’il remplace. `--dry-run` imprime du JSON sur stdout et le diff sur stderr sans rien écrire. Un fichier dont le contenu actuel est requis par une autre claim acceptée est laissé intact sauf si vous le nommez explicitement.
+
+Passez `--no-recheck` à `agent finish`, `agent resume` ou `agent spawn` pour ignorer les vérifications automatiques. Sinon elles s’exécutent avec les permissions de l’appelant : hors du bac à sable de l’agent pour `spawn`, et à l’intérieur lorsqu’un agent natif appelle `finish` lui-même. `agent verify`, `agent finish`, `agent restore` et `agent resume` acceptent `--project-root <path>` pour cibler un autre projet.
+
+Voir [Résultats d'agent et reprise](../guide/agent-results-and-resume.md) pour la forme du plan et de la claim. Ces commandes appartiennent au contrat d’exécution OMA ; le travail utilisateur ordinaire peut utiliser `agent spawn` ou `agent review`.
 
 ### memory
 
@@ -1842,7 +1856,7 @@ oma memory import --source claude --since 7d --dry-run --json
 oma memory gc --scope sessions --keep 20 --dry-run --json
 ```
 
-`memory gc --scope` accepte `all` (par défaut), `sessions` ou `serena`. `--max-age <duration>` nécessite une unité, par exemple `50d` ; `0` désactive l’élagage fondé sur l’âge.
+`memory gc --scope` accepte `all` (par défaut), `sessions` ou `serena`. `--max-age <duration>` nécessite une unité, par exemple `50d` ; `0` désactive l’élagage fondé sur l’âge. Lors de l’élagage des sessions, `memory gc` supprime aussi les copies de fichiers livrés et les instantanés de l’arbre de travail nommés uniquement par les exécutions de sessions supprimées (`prunedRunFiles` dans le JSON) ; les enregistrements d’exécution restent intacts.
 
 `memory keys` configure les identifiants de connexion Honcho ou d’embedding ; `--dry-run` prévisualise les destinations sans lire ni écrire de clés. `memory setup` prépare un endpoint AgentMemory et peut éventuellement l’installer ou le démarrer avec `--install` ou `--start`. `memory daemon` et `memory service` gèrent l’intégration avec un processus local ou un service système. `memory maintain backup|prune|vacuum`, `memory retry drain`, `memory upgrade` et `memory gc` sont des actions de maintenance ; inspectez leur sortie JSON ou dry-run avant de les appliquer. Une sauvegarde copie `~/.agentmemory` et, si AgentMemory conserve ses données dans un autre dossier, ce dossier sous `data-dir/`.
 

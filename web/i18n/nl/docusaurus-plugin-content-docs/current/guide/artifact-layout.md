@@ -37,7 +37,7 @@ Gebruik een documentindex van het project, zoals `docs/README.md`, om naar de on
 | `.agents/results/plan-{sessionId}.json` | Huidig taakplan |
 | `.agents/results/reviews-{sessionId}.json` | Welke reviews van `/ultrawork` nodig zijn, en waarom |
 | `.agents/state/memories/` | Sessiesamenvattingen, taakborden, voortgang, lessen en experimentrecords |
-| Runtime `agent-runs/` | Gestructureerde receipts, claims en verificatie-evidence |
+| Runtime `agent-runs/` | Gestructureerde receipts, claims, verificatie-evidence, kopieën van geleverde bestanden tot 10 MB en werkboom-snapshots |
 | Runtime `agent-plans/` | Bevroren uitvoeringsplannen |
 
 Submappen voor rapporten blijven per domein gescheiden. Mensleesbare rapporten vullen het gestructureerde bewijs aan; ze stellen op zichzelf geen geverifieerde voltooiing vast. Zie [Agentresultaten en hervatten](../agent-results-and-resume/).

@@ -77,7 +77,7 @@ oma doctor --profile
 
 | ブロック | 利用側が読むキー | デフォルト | 効果 |
 | --- | --- | --- | --- |
-| `memory.gc` | `keep_sessions`、`max_age_days` | 100 セッションを保持。50 日より古い実行成果物を削除。`0` で経過時間による削除を無効化 | `oma memory gc` のデフォルト。コマンドのフラグが上書きします。 |
+| `memory.gc` | `keep_sessions`、`max_age_days` | 100 セッションを保持。50 日より古い実行成果物を削除。`0` で経過時間による削除を無効化 | `oma memory gc` のデフォルト。コマンドのフラグが上書きします。`keep_sessions` は納品ファイルのコピーと作業ツリースナップショットの保持数も決めます。ネイティブ実行にはセッションフォルダーがないため、直近のセッションが対象になります。 |
 | `refactor_guard` | `enabled`、`max_lines` | `false`、`500` | stop-hook の行数ガードを選び、ファイルごとのコード予算を設定します。 |
 | `role_guard` | `enabled` | `true` | Claude Code と Codex で、レビューや調査だけを行うロール（`qa-reviewer`、`design-reviewer`、`judge`、`research-explorer`）によるプロジェクトの編集と、すべてのロールによる `.agents/` の編集を止めます。エージェントが `.agents/` の中身を開発するプロジェクトでは無効にします。 |
 | `scm` | `conventional_commits`、`branching_strategy`、`require_pr_for_default_branch`、`co_author.*`、`forbidden_patterns`、`allowed_exceptions` | 同梱テンプレートでは Conventional Commits と PR 保護を有効にし、テンプレートの co-author とファイル名リストを使う | SCM スキル、コミットフック、秘密パターンガードを制御します。有効にする前に、テンプレートの本人情報を自分のものへ置き換えてください。 |

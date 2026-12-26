@@ -345,7 +345,7 @@ Khi chạy `oma agent spawn`, CLI:
 3. Soạn prompt agent bằng quy tắc cốt lõi SKILL.md, execution protocol và resource liên quan task
 4. Spawn agent như process CLI độc lập
 5. Run ghi receipt có cấu trúc tại `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` và inject đường dẫn claim
-6. Agent ghi structured claim; Markdown progress/result dễ đọc chỉ là bổ sung
+6. Agent ghi structured claim; ở bước cuối, tiến trình cha chạy các kiểm tra cố định mà agent bỏ sót hoặc đã cũ trước khi hoàn tất lượt chạy. Markdown progress/result dễ đọc chỉ là bổ sung
 
 ### Project memory store
 

@@ -77,7 +77,7 @@ Template được phát hành cũng có các block do consumer sở hữu. Các 
 
 | Block | Các khóa consumer đọc | Mặc định | Tác dụng |
 |---|---|---|---|
-| `memory.gc` | `keep_sessions`, `max_age_days` | giữ 100 session; dọn run artifact cũ hơn 50 ngày; `0` tắt age pruning | Mặc định cho `oma memory gc`; command flag ghi đè. |
+| `memory.gc` | `keep_sessions`, `max_age_days` | giữ 100 session; dọn run artifact cũ hơn 50 ngày; `0` tắt age pruning | Mặc định cho `oma memory gc`; command flag ghi đè. `keep_sessions` cũng quyết định những bản sao tệp bàn giao và ảnh chụp cây làm việc nào được giữ lại; lượt chạy gốc không có thư mục session nên tính theo các session gần nhất. |
 | `refactor_guard` | `enabled`, `max_lines` | `false`, `500` | Opt in stop-hook line-budget guard và đặt code budget theo file. |
 | `role_guard` | `enabled` | `true` | Trong Claude Code và Codex, không cho các role chỉ review hoặc nghiên cứu (`qa-reviewer`, `design-reviewer`, `judge`, `research-explorer`) sửa dự án, và không cho role nào sửa `.agents/`. Hãy tắt khi agent của bạn phát triển nội dung trong `.agents/`. |
 | `scm` | `conventional_commits`, `branching_strategy`, `require_pr_for_default_branch`, `co_author.*`, `forbidden_patterns`, `allowed_exceptions` | template được phát hành bật conventional commit và PR protection, cùng identity và filename list của template | Điều khiển SCM skill, commit hook và secret-pattern guard. Thay identity trong template bằng thông tin của bạn trước khi bật co-author trailer. |

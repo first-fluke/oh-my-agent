@@ -72,7 +72,7 @@ oma doctor --profile
 
 | 区块 | 消费者读取的键 | 默认值 | 作用 |
 | --- | --- | --- | --- |
-| `memory.gc` | `keep_sessions`、`max_age_days` | 保留 100 个会话；清理早于 50 天的运行产物；`0` 禁用按年龄清理 | `oma memory gc` 的默认值；命令标志会覆盖它们。 |
+| `memory.gc` | `keep_sessions`、`max_age_days` | 保留 100 个会话；清理早于 50 天的运行产物；`0` 禁用按年龄清理 | `oma memory gc` 的默认值；命令标志会覆盖它们。`keep_sessions` 也决定保留哪些交付文件副本和工作树快照；原生运行没有会话文件夹，因此按最近的这些会话计算。 |
 | `refactor_guard` | `enabled`、`max_lines` | `false`、`500` | 选择启用停止钩子的行数预算，并设置每个文件的代码预算。 |
 | `role_guard` | `enabled` | `true` | 在 Claude Code 和 Codex 中，阻止只做审查或调研的角色（`qa-reviewer`、`design-reviewer`、`judge`、`research-explorer`）编辑项目，并阻止任何角色编辑 `.agents/`。如果由智能体开发 `.agents/` 中的内容，请将其关闭。 |
 | `scm` | `conventional_commits`、`branching_strategy`、`require_pr_for_default_branch`、`co_author.*`、`forbidden_patterns`、`allowed_exceptions` | 随附模板启用约定式提交和 PR 保护，并提供模板的共同作者及文件名列表 | 管理 SCM 技能、提交钩子和密钥模式保护。在启用共同作者尾注前，用你自己的值替换模板身份值。 |

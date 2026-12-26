@@ -345,7 +345,7 @@ Cuando ejecutas `oma agent spawn`, la CLI:
 3. Compone el prompt del agente con las reglas principales de SKILL.md, el protocolo de ejecución y los recursos relevantes para la tarea.
 4. Genera el agente como un proceso CLI independiente.
 5. La ejecución registra un registro de verificación estructurado en `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` e inyecta una ruta de declaración de resultados.
-6. El agente escribe una declaración de resultados estructurada; los archivos Markdown legibles de progreso y resultados son complementarios.
+6. El agente escribe una declaración de resultados estructurada; al final, el proceso padre ejecuta las comprobaciones fijadas que el agente omitió o que están desactualizadas antes de finalizar la ejecución. Los archivos Markdown legibles de progreso y resultados son complementarios.
 
 ### Almacén de memoria del proyecto
 

@@ -1,28 +1,50 @@
 ---
 title: "Gids: Agentresultaten en hervatten"
 sidebar_label: Resultaten en hervatten
-description: Leg agentwerk vast met verifieerbare claims, inspecteer native context en herstel onvolledige sessies zonder verouderd bewijs opnieuw te gebruiken.
+description: Leg agentwerk vast met verifieerbare claims, begrijp automatische hercontroles, herstel gewijzigde geleverde bestanden en hervat onvolledige sessies.
 ---
 
-# Agentresultaten en hervatten {#agent-results-and-resume}
+# Agentresultaten en hervatten
 
-OMA behandelt een agentresultaat als een klein bewijsrecord, niet alleen als de exitcode van het proces. Een run legt de taak- en sessie-ID’s, de workspacefingerprint, verificatiereceipts, gewijzigde bestanden, onopgelost werk en artefacthashes vast. Zo kan een coördinator een voltooide taak alleen opnieuw gebruiken zolang het acceptatiecontract en de inputs nog overeenkomen.
+OMA behandelt een agentresultaat als een bewijsrecord, niet alleen als een exitcode van een proces. Een run-record bewaart de taak- en sessie-ID's, werkboom-hashes, controlebewijzen, gewijzigde bestanden, open punten (`unresolved`), notities (`notes`) en hashes van geleverde bestanden.
 
-Gebruik de lifecycle rechtstreeks wanneer je een native agent uitvoert. Workflows en `oma agent spawn` maken dezelfde records voor je aan en laten de finalisering van de beheerde run over aan de parent-coördinator. Zie voor de hier gebruikte termen [Runrecord en claim](../getting-started/glossary.md#run-record-and-claim) en [Plan](../getting-started/glossary.md#plan) in de woordenlijst.
+Gebruik deze levenscyclus rechtstreeks voor native agents. Workflows en `oma agent spawn` maken dezelfde records aan en laten de afronding over aan het bovenliggende proces. Zie voor definities [Run-record en claim](../getting-started/glossary.md#run-record-and-claim), [Hercontrole](../getting-started/glossary.md#recheck) en [Plan](../getting-started/glossary.md#plan) in de woordenlijst.
 
-## Lifecycle in één oogopslag {#lifecycle-at-a-glance}
+## Wanneer een taak niet wordt geaccepteerd {#when-a-task-is-not-accepted}
 
-| Stap | Commando | Legt vast | Bewaar |
+Voer eerst `oma agent resume SESSION_ID --dry-run` uit. Dit voert niets uit, wijzigt niets en geeft een status en reden voor elke taak van de sessie. Daaraan ziet u wat u hierna moet doen:
+
+| Status en reden | Betekenis | Volgende stap |
+| --- | --- | --- |
+| `ready`, `due: "recheck"` | Een controle is niet uitgevoerd, of een bestand of afhankelijkheid is daarna gewijzigd | Voer `oma agent resume SESSION_ID --no-agents` uit. OMA voert de controles uit en de claim blijft geldig als ze slagen |
+| `ready`, `due: "agent"` | Het werk is niet af: een controle faalt, `unresolved` noemt een open punt of de agent eindigde met een fout | Los het zelf op of voer `oma agent resume SESSION_ID` uit om een agent te starten |
+| `blocked`, `A current contract with retry_policy=safe is required ...` | Het werk is niet af en OMA mag geen agent starten omdat het beleid `manual` (standaard) is. De rest van de reden noemt de oorzaak | Los het zelf op of begin een nieuwe run |
+| `blocked`, `WORKFLOW_EVIDENCE_FAILURE: ... a delivered file is not what was claimed` | De controles slagen, maar een geleverd bestand is gewijzigd en geen latere claim noemt het in deze staat | [Herstel het bestand of claim de nieuwe inhoud](#restore-a-changed-delivered-file) |
+| `blocked`, `WORKFLOW_EVIDENCE_FAILURE: ... its claim does not hold` | De controles slagen, maar de claim mist een vereiste beslissing, een veld of een geleverd bestand | Begin één nieuwe run met een gecorrigeerde claim |
+| `blocked`, `A dependency is blocked, failed or still running` | Deze taak wacht op een andere taak | Rond eerst die taak af |
+| `blocked`, `TASK has to be settled first, because ...` | Die taak heeft een bestand gewijzigd dat deze taak leverde. Die taak is niet af en OMA mag er geen agent voor starten | [Rond eerst die taak af](#files-that-several-tasks-write). Herstel het bestand alleen als niemand ermee verdergaat |
+| `blocked`, `Attempt limit reached` | De pogingen van het plan zijn op, dus een nieuwe run is niet mogelijk | Los het zelf op |
+| `running`, maar niemand werkt eraan | Niemand heeft een native run afgerond | Rond die af met een claim met `partial` of `failed` |
+
+**Om het zelf op te lossen**, wijzigt u de bestanden en voert u `oma agent resume SESSION_ID --no-agents` uit. OMA voert de controle opnieuw uit omdat een bestand is gewijzigd, en de oude claim blijft geldig als die slaagt. Dit vergt geen nieuwe claim, geen nieuwe run en geen poging, en werkt ook met `retry_policy: "manual"`.
+
+**Begin een nieuwe run** wanneer geen bestandswijziging helpt. Een afgeronde run behoudt zijn claim. U hebt dus een nieuwe run nodig wanneer een open punt is opgelost of slechts een opmerking was (zet die dit keer in `notes`), wanneer een vereiste beslissing ontbreekt, of wanneer een controle faalde door iets buiten het project, zoals een ontbrekende netwerkverbinding.
+
+Alleen een sessie met een plan kan worden hervat. Zonder plan staat de reden onder `unresolved` in de uitvoer van `finish`.
+
+## Levenscyclus in één oogopslag
+
+| Stap | Commando | Legt vast | Bewaren |
 | --- | --- | --- | --- |
 | 1. Contract | Bewerk `.agents/results/plan-SESSION_ID.json` | `acceptance_criteria` en `required_checks` van de taak | Sessie-ID, taak-ID |
-| 2. Begin | `oma agent begin AGENT TASK SESSION_ID --workspace .` | Runrecord met status `running` | `runId`, `claimPath` |
+| 2. Starten | `oma agent begin AGENT TASK SESSION_ID --workspace .` | Run-record met status `running` | `runId`, `claimPath` |
 | 3. Context (optioneel) | `oma agent context AGENT --difficulty Medium` | Niets | Promptcontext |
-| 4. Verifiëren | `oma agent verify RUN_ID --required` | Eén receipt per controle | Exitcode |
+| 4. Verifiëren | `oma agent verify RUN_ID --required` | Eén bewijs per controle (JSON op stdout, controle-uitvoer op stderr) | Exitcode |
 | 5. Claim | Schrijf JSON op `claimPath` | Claimbestand | Niets |
-| 6. Afronden | `oma agent finish RUN_ID CLAIM_PATH` | Eindstatus | `status` |
-| 7. Herstellen | `oma agent resume SESSION_ID --dry-run`, daarna zonder `--dry-run` | Herstelcheckpoint en sessielease | Status per taak |
+| 6. Afronden | `oma agent finish RUN_ID CLAIM_PATH` | De claim, daarna de ontbrekende of verouderde controles die OMA uitvoert, en daarna de eindstatus | `status` |
+| 7. Herstellen | `oma agent resume SESSION_ID --dry-run`, `--no-agents` of zonder beide | Niets bij `--dry-run`; anders een voortgangsrapport en de beslissingen | Status per taak |
 
-`oma agent spawn` voert stap 2 en 6 voor je uit: het parentproces begint de run en finaliseert die wanneer de child eindigt.
+`oma agent spawn` voert stap 2 en 6 voor u uit: het bovenliggende proces start de run en rondt die af zodra het kindproces eindigt, inclusief eventuele hercontrole.
 
 ```mermaid
 flowchart TD
@@ -31,17 +53,20 @@ flowchart TD
   running -->|"oma agent verify"| running
   running --> claim["Claim written at claimPath"]
   claim --> finish["oma agent finish, or the spawning parent"]
-  finish -->|"claim completed, current receipts, nothing unresolved"| completed(["completed"])
-  finish -->|"unresolved items, missing checks or decisions, invalid claim"| partial(["partial"])
-  finish -->|"claim reports blocked"| blocked(["blocked"])
-  finish -->|"non-zero exit, failed or stale receipt, changed contract"| failed(["failed"])
+  finish -->|"claim says partial, open points, missing decisions, invalid claim"| partial(["partial"])
+  finish -->|"claim says blocked"| blocked(["blocked"])
+  finish -->|"claim says failed, non-zero exit, failed check on current files, changed contract"| failed(["failed"])
+  finish -->|"claim completed, all checks passed and nothing changed"| completed(["completed"])
+  finish -->|"claim completed, check missing or files changed"| recheck["OMA runs missing or outdated checks"]
+  recheck -->|"all pass"| completed
+  recheck -->|"a check fails"| failed
 ```
 
-Een claim kan ook rechtstreeks `partial` of `failed` melden. Finish waardeert een claim nooit op: het waardeert een `completed`-claim af waarvan het bewijs niet standhoudt, en een exitcode die niet nul is, maakt elke run `failed`.
+Een claim kan ook rechtstreeks `partial`, `blocked` of `failed` melden. `finish` waardeert een claim nooit op, en een exitcode ongelijk aan 0 maakt elke run `failed`. Met `--no-recheck` eindigt een run zonder enig bewijs als `partial`. Een run met bewijzen eindigt als `failed` wanneer een vastgezette controle ontbreekt, is mislukt of ouder is dan een wijziging van de invoer. Een wijziging buiten de gedeclareerde `inputs` laat de run op `completed` met de melding `Nobody has checked this`.
 
-## Start een native run {#start-a-native-run}
+## Een native run starten {#start-a-native-run}
 
-Definieer eerst de `acceptance_criteria` en `required_checks` van de taak in een plan op `.agents/results/plan-SESSION_ID.json`. Voor een kleine algemene projectcontrole kan het plan één taak bevatten:
+Definieer eerst de taak, `acceptance_criteria` en `required_checks` in `.agents/results/plan-SESSION_ID.json`:
 
 ```json
 {
@@ -49,13 +74,14 @@ Definieer eerst de `acceptance_criteria` en `required_checks` van de taak in een
     {
       "id": "docs",
       "agent": "docs",
-      "task": "Review README.md and report any documentation issues",
+      "task": "Review README.md and write a short report",
       "workspace": ".",
+      "inputs": ["README.md"],
       "acceptance_criteria": [
-        { "id": "diff-clean", "description": "The current Git diff has no whitespace errors" }
+        { "id": "diff-clean", "description": "README.md has no whitespace errors" }
       ],
       "required_checks": [
-        { "id": "whitespace", "criteria": ["diff-clean"], "command": ["git", "diff", "--check"], "cwd": "." }
+        { "id": "whitespace", "criteria": ["diff-clean"], "command": ["git", "diff", "--check", "--", "README.md"], "cwd": "." }
       ],
       "retry_policy": "manual"
     }
@@ -63,61 +89,86 @@ Definieer eerst de `acceptance_criteria` en `required_checks` van de taak in een
 }
 ```
 
-Deze controle bewijst alleen dat de Git-diff geen witruimtefouten bevat; vervang de taak, het criterium en de controle door het echte acceptatiecontract van het project. Start de run vanuit de projectroot:
+Vervang taak, criterium en controle door het echte acceptatiecontract van het project. Het optionele veld `inputs` beperkt hashing tot gedeclareerde project-relatieve bestanden of mappen. Vermeld alles wat de controles lezen, ook tests, configuratie en afhankelijkheidsbestanden. Laat `inputs` bij twijfel weg; dan telt de hele werkboom mee. Wat Git negeert binnen een gedeclareerde map telt niet mee (zoals `__pycache__`), tenzij Git alles in die map negeert. Declareer een genegeerd bestand of een genegeerde map expliciet wanneer een controle ervan afhangt.
+
+Start de run vanuit de projectroot:
 
 ```bash
-oma agent begin docs docs SESSION_ID --workspace .
+oma agent begin docs docs demo-1 --workspace .
 ```
 
-Vervang `SESSION_ID` door de sessie-ID uit het plan. Het commando print JSON met een gegenereerde UUID `runId` en een `claimPath`, bijvoorbeeld:
+Het commando drukt JSON af met een gegenereerde UUID `runId` en `claimPath`:
 
 ```json
 {
-  "runId": "<generated-run-id>",
+  "schemaVersion": 1,
+  "runId": "492b44a0-e5db-47e9-b9b3-47f673a333d0",
+  "sequence": 1,
   "taskId": "docs",
-  "sessionId": "<your-session-id>",
+  "sessionId": "demo-1",
   "status": "running",
-  "claimPath": "~/.oma/u/<profile>/projects/<project-hash>/agent-runs/<generated-run-id>.claim.json"
+  "claimPath": "…/agent-runs/492b44a0-e5db-47e9-b9b3-47f673a333d0.claim.json",
+  …
 }
 ```
 
-De waarden tussen punthaken zijn placeholders; gebruik de echte waarden die je run print. Een geslaagde begin maakt het runrecord aan onder `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` en legt het taakcontract vast. Het claimpad is altijd het pad van het runrecord, met `.claim.json` in plaats van `.json`.
+`begin` maakt het run-record aan onder `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` en legt een momentopname van het taakcontract vast. Als een eerdere run al aan dezelfde taak heeft gewerkt, meldt `begin` op stderr wat die run nog open liet.
 
-## Laad context en voer de taak uit {#load-context-and-run-the-task}
+## Context laden en taak uitvoeren
 
-Laad de door de graaf geselecteerde referenties voordat je bewerkt:
+Laad door de graaf geselecteerde referenties voordat u bewerkt:
 
 ```bash
 oma agent context docs --difficulty Medium
 ```
 
-De moeilijkheid moet `Simple`, `Medium` of `Complex` zijn. Het commando print de context die voor de geselecteerde agent is samengesteld. Als er geen graafgestuurde context bestaat, herstel je de taakdefinitie of volg je het gedocumenteerde native zoekpad; verzin geen contextreceipt.
+De moeilijkheidsgraad moet `Simple`, `Medium` of `Complex` zijn. Als er geen graafcontext bestaat, herstel dan de taakdefinitie of ga verder via het gedocumenteerde native zoekpad van het project; verzin geen bewijs.
 
-Voer de taak uit in de workspace die met `begin` is vastgelegd. Houd het sessieplan vast zolang de run actief is. Als de taak het acceptatiecontract of de vereiste controles moet wijzigen, begin je een nieuwe run nadat je het plan hebt bijgewerkt.
+Voer de taak uit in de werkruimte die door `begin` is vastgelegd. Houd het sessieplan ongewijzigd terwijl de run actief is. Als de acceptatiecriteria of verplichte controles veranderen, werk dan het plan bij onder een nieuwe sessie-ID en start een nieuwe run.
 
-## Leg verificatie vast {#record-verification}
+## Verificatie vastleggen
 
-Voer elke controle uit die in het acceptatiecontract is vastgelegd:
-
-```bash
-oma agent verify RUN_ID --required
-```
-
-Vervang `RUN_ID` door de UUID die `begin` heeft teruggegeven. Het commando voert de gedeclareerde argv uit en registreert de echte exitcode en de workspacefingerprints voor en na de controle. Met de exacte-commandovorm kun je één controle vastleggen als die in het taakcontract staat:
+Voer elke controle uit die aan het acceptatiecontract is vastgezet:
 
 ```bash
-oma agent verify RUN_ID -- git diff --check
+oma agent verify 492b44a0-e5db-47e9-b9b3-47f673a333d0 --required
 ```
 
-Gebruik de exacte-commandovorm alleen voor een controle die bij het taakcontract hoort; houd anders `required_checks` uit het plan aan en gebruik `--required` zodat de receipt de gedeclareerde acceptatiecontrole bewijst.
+`verify` drukt alleen JSON af op stdout: een array van bewijzen voor `--required` en `--affected`, en één enkel bewijs voor `-- <command>`. Wat de controles afdrukken gaat naar stderr, zodat `oma agent verify RUN_ID --required | jq` werkt.
 
-Gebruik `--affected PATH...` alleen wanneer de graaf een volledige testselectie voor die paden heeft. Controles worden per run serieel uitgevoerd. Een exitcode die niet nul is, of een workspacewijziging tijdens een controle, maakt die receipt ongeldig.
+```json
+[
+  {
+    "command": ["git", "diff", "--check", "--", "README.md"],
+    "cwd": "…/proj",
+    "checkId": "whitespace",
+    "startedAt": "2026-12-26T18:38:39.054Z",
+    "finishedAt": "2026-12-26T18:38:39.500Z",
+    "exitCode": 0,
+    "before": "ce140e65…",
+    "after": "ce140e65…",
+    "tree": {
+      "before": "3a3f0841…",
+      "after": "3a3f0841…"
+    },
+    "alone": true
+  }
+]
+```
 
-## Schrijf de claim en rond de run af {#write-and-finish-the-claim}
+U kunt ook elk afzonderlijk commando vastleggen:
 
-Declareer voor taken die een API-contract, authenticatiebeleid, datamodel,
-migratiestrategie, state-eigenaar, toegangsscope voor infrastructuur of een andere
-beslissing kiezen waarvan later werk afhangt, vóór de dispatch `required_decisions` in de taak:
+```bash
+oma agent verify 492b44a0-e5db-47e9-b9b3-47f673a333d0 -- git diff --check -- README.md
+```
+
+Het telt alleen mee voor een criterium als het commando en de map overeenkomen met een vastgezette controle. Een ander commando dat op de huidige bestanden faalt, laat OMA de claim weigeren, zelfs als elke vastgezette controle is geslaagd.
+
+Gebruik `--affected PATH...` alleen wanneer de graaf een volledige testselectie voor die paden heeft. Controles draaien serieel per run. Een exitcode ongelijk aan 0 is een mislukte controle. Wanneer een bestand tijdens of na een controle verandert, voert OMA de controle opnieuw uit voordat het de claim accepteert.
+
+## De claim schrijven en afronden
+
+Declareer voor taken die een architectuur-, API- of migratiebeslissing nemen waarvan later werk afhangt vóór verzending `required_decisions` in de taak:
 
 ```json
 "required_decisions": [
@@ -128,26 +179,29 @@ beslissing kiezen waarvan later werk afhangt, vóór de dispatch `required_decis
 ]
 ```
 
-Laat dit veld weg bij taken die een bestaande beslissing volgen. Vereisten worden
-met het taakcontract vastgezet en kunnen na de dispatch niet worden verwijderd of gewijzigd.
-Toon voorgestelde onderwerpen voor een agent met
-`oma state decisions list --agent db-engineer --json`. Deze onderwerpen zijn
-keuzes om te gebruiken wanneer ze relevant zijn; de catalogus maakt niet elke keuze verplicht.
+Laat dit veld weg wanneer een taak een bestaande beslissing volgt. Bekijk voorgestelde onderwerpen met `oma state decisions list --agent db-engineer --json`.
 
-Schrijf het claimbestand op exact het pad dat `begin` heeft geprint:
+Schrijf het claimbestand:
 
 ```json
 {
   "status": "completed",
-  "changedFiles": [],
+  "changedFiles": ["README.md"],
   "unresolved": [],
-  "artifacts": []
+  "notes": ["src/app.js had an unrelated warning on main"],
+  "artifacts": [".agents/results/report.md"]
 }
 ```
 
-`status` is een van `completed`, `partial`, `blocked` of `failed`. Paden zijn relatief aan de projectroot en elk artefact moet een gewoon bestand binnen de workspace zijn. Gebruik `verificationSkipped` alleen voor een specifieke review waarvoor geen uitvoerbare controle bestaat; daarmee wordt een mislukte controle niet alsnog geslaagd.
+- `status` is `completed`, `partial`, `blocked` of `failed`.
+- `changedFiles` noemt elk bestand dat u hebt gewijzigd, verplaatst of verwijderd. OMA noteert de hashes, zodat het later weet welke run instaat voor [een bestand dat meerdere taken schrijven](#files-that-several-tasks-write).
+- `unresolved` noemt wat de taak nog mist, zoals een niet-vervuld criterium of twijfel over uw eigen werk. Elke vermelding in `unresolved` blokkeert de claim; meld dan `partial`.
+- `notes` noemt wat iemand verder moet weten, zoals een niet-gerelateerde fout op `main` of een wijziging die u niet hebt gemaakt. Notities blokkeren niets; `finish`, `resume` en `spawn` tonen ze.
+- Als u een verplichte controle niet kon uitvoeren, bijvoorbeeld zonder netwerk, meld dan `completed`, zet dit in `notes` en laat `finish` de controle uitvoeren. Zou `finish` in dezelfde beperkte sandbox draaien, voeg dan `--no-recheck` toe; `oma agent resume SESSION_ID --no-agents`, buiten die sandbox aangeroepen, voert de controle dan uit.
+- `artifacts` noemt reguliere bestanden met hun pad vanaf de projectroot. `finish` bewaart een kopie van elk geleverd bestand tot 10 MB naast de run-records.
+- Gebruik `verificationSkipped` alleen voor een niet-uitvoerbare review; het overschrijft nooit een mislukte controle.
 
-Neem inhoudelijke beslissingen op in de optionele array `decisions` van de claim:
+Neem inhoudelijke beslissingen op in de optionele array `decisions`:
 
 ```json
 "decisions": [
@@ -161,82 +215,282 @@ Neem inhoudelijke beslissingen op in de optionele array `decisions` van de claim
 ]
 ```
 
-De parent slaat elke beslissing op als een `decision.made`-event in de sessie van de run
-en koppelt daaraan de werkelijke agent-, taak- en run-ID's. Een ontbrekende vereiste beslissing
-houdt het resultaat partial, ook wanneer uitvoerbare controles slagen. Beslissingen uit
-een andere taak of poging kunnen niet aan de vereiste voldoen. De receipt zet de
-event-ID's en inhoudshashes van de beslissingen vast; hergebruik controleert of die events nog
-bestaan, geldig zijn en een ongewijzigde inhoud hebben.
-Optionele beslissingen worden ook vastgelegd. Read-only agenten retourneren dezelfde array in
-hun `OMA_RESULT_JSON`-claim, zodat de parent die kan bewaren.
+Een ontbrekende vereiste beslissing houdt het resultaat op `partial`, zelfs wanneer controles slagen. Beslissingen uit een andere taak of poging tellen niet mee.
 
-Finaliseer daarna een native run nadat je de claim hebt geschreven:
+Rond een native run af na het schrijven van de claim:
 
 ```bash
-oma agent finish RUN_ID CLAIM_PATH
+oma agent finish 492b44a0-e5db-47e9-b9b3-47f673a333d0 …/agent-runs/492b44a0-e5db-47e9-b9b3-47f673a333d0.claim.json
 ```
 
-Vervang beide waarden door de UUID en het claimpad die `begin` heeft teruggegeven. `CLAIM_PATH` is het gegenereerde `.claim.json`-pad; verzin geen nieuwe bestandsnaam.
+U kunt `claimPath` van `begin` gebruiken of een andere bestandsnaam die tijdens de run is geschreven. `finish` weigert twee soorten bestanden en laat de run open:
 
-Het finishcommando valideert de claim, het huidige contract, de huidige receipts en de artefacthashes. Een voltooide claim met verouderd bewijs wordt failed of partial. Het commando weigert een beheerde run af te ronden wanneer het parentproces eigenaar is van de lifecycle.
+- een bestand dat vóór het begin van de run is geschreven, en
+- het `claimPath` van een andere run.
 
-## Gedrag van gespawnde en native runs {#spawned-and-native-behavior}
+`finish` legt eerst de claim vast en voert daarna ontbrekende of verouderde vastgezette controles uit. Als een tijdslimiet `finish` onderbreekt, blijft de claim vastgelegd en gaat het volgende `oma agent resume` daar verder. Terwijl OMA deze controles uitvoert, meldt `oma agent status` `running`. Wanneer een andere run in dezelfde map aan het werk is, laat `finish` wijzigingen buiten `inputs` over aan het volgende `resume`. Een run kan dan als `completed` eindigen terwijl `resume` toch `ready` meldt.
 
-`oma agent spawn` maakt een run aan, voegt de runidentiteit en resultinstructies toe aan de childprompt en laat de parent de exitcode van de child vastleggen. Een child hoort zijn claim te schrijven en zijn artefacten te melden; de parent finaliseert de beheerde receipt. Een read-only child sluit zijn laatste bericht af met één regel in de vorm `OMA_RESULT_JSON: {...}`. De parent bewaart die regel als inspectie en slaat de rest van het bericht als rapport op in `.agents/results/`. De status `verificationSkipped` blijft onderscheiden van uitvoerbare verificatie.
+`finish` drukt het run-record af met `checksRun`, het aantal controles dat OMA zelf heeft uitgevoerd, en `changed`, de bestanden die zijn gewijzigd sinds de controles van de claim. Het bewijs van zo'n controle bevat `"recheck": true`. `recheck` in het record vermeldt wanneer OMA de claim accepteerde, wat openstond en welke bestanden waren gewijzigd:
 
-De mensleesbare resultbestanden in `.agents/results/` en memorynotities in `.agents/state/memories/` helpen mensen het verloop te volgen. De machineleesbare receipt in `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` is het bewijs dat voor hergebruik en hervatten wordt gebruikt. In een Codex-sessie die je zelf start, kunnen agents de bestanden in `.agents/` alleen opslaan met een instelling van jou; zie [Codex-rechten](./codex-permissions.md).
+```json
+{
+  "runId": "42b5fa40-9d97-42f7-b63a-545de559b407",
+  "status": "completed",
+  "checks": [
+    {
+      "checkId": "whitespace",
+      "exitCode": 0,
+      "recheck": true,
+      …
+    }
+  ],
+  "notes": ["Could not run git diff in this sandbox"],
+  "recheck": {
+    "at": "2026-12-26T18:09:59.900Z",
+    "because": "whitespace has not run",
+    "changed": [],
+    "after": "ce140e65…"
+  },
+  "checksRun": 1,
+  "changed": []
+}
+```
 
-## Inspecteer herstel voordat je opnieuw probeert {#inspect-recovery-before-retrying}
+`finish` eindigt alleen met `0` wanneer de run eindigt op `completed`.
 
-Vraag eerst wat OMA zou doen:
+`finish` weigert een beheerde run af te ronden die door `oma agent spawn` is gestart; het bovenliggende proces is daar eigenaar van.
+
+## Gedrag bij spawn en native runs
+
+`oma agent spawn` maakt een run aan, injecteert de run-identiteit en claiminstructies in de kindprompt, vangt de exitcode van het kind op en voert bij afloop ontbrekende of verouderde vastgezette controles uit. Een alleen-lezen kind eindigt zijn laatste bericht met één regel `OMA_RESULT_JSON: {...}`; het bovenliggende proces slaat die op en bewaart de rest als rapport in `.agents/results/`. Wanneer een gespawnde agent faalt, staat het einde van zijn uitvoer in `RUN_ID.output.txt` naast het run-record.
+
+Leesbare rapporten in `.agents/results/` en notities in `.agents/state/memories/` helpen mensen de voortgang te volgen. Het run-record in `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` is het bewijs dat wordt gebruikt voor hergebruik en hervatten. Zie voor een zelf gestarte Codex-sessie [Codex-rechten](./codex-permissions.md) zodat agents onder `.agents/` kunnen schrijven.
+
+## Een sessie inspecteren en hervatten
+
+Inspecteer eerst wat OMA zou doen zonder iets uit te voeren:
 
 ```bash
-oma agent resume SESSION_ID --dry-run
+oma agent resume demo-1 --dry-run
 ```
 
-Het rapport deelt elke taak in als `reused`, `ready`, `running` of `blocked` en vermeldt de reden:
+Elke taak wordt ingedeeld als `reused`, `ready`, `running` of `blocked`. Nadat er iets is uitgevoerd, antwoordt `resume` ook `completed` (zojuist geaccepteerd) en `failed` (ook de nieuwe agent bracht geen geldig bewijs). Voor een `ready`-taak geeft `due` aan of deze wacht op `recheck` of `agent`:
+
+```json
+{
+  "sessionId": "demo-1",
+  "tasks": [
+    {
+      "taskId": "docs",
+      "status": "ready",
+      "checksRun": 0,
+      "changed": ["src/app.js"],
+      "notes": ["src/app.js had an unrelated warning on main"],
+      "reason": "A recheck is due, because src/app.js changed after whitespace ran",
+      "due": "recheck",
+      …
+    }
+  ],
+  "checksRun": 0,
+  "ok": false
+}
+```
 
 ```mermaid
 flowchart TD
   task["Plan task and its latest run"] --> live{"Latest run still running, with a live or unknown process?"}
   live -->|yes| running(["running"])
-  live -->|no| valid{"Completed evidence still current?"}
-  valid -->|yes| reused(["reused"])
-  valid -->|no| safe{"retry_policy safe, replayable prompt and agent, attempts left?"}
-  safe -->|yes| ready(["ready"])
-  safe -->|no| blocked(["blocked"])
+  live -->|no| parent{"A dependency blocked, failed or running?"}
+  parent -->|yes| blocked(["blocked"])
+  parent -->|no| work{"Agent has run, ended without an error and left no open point, contract unchanged?"}
+  work -->|no| safe{"retry_policy safe, replayable prompt and agent, attempts left?"}
+  work -->|yes| claim{"Claim valid, says completed, and has the required decisions?"}
+  claim -->|no| covered{"Every check passed, and nothing changed that they cover?"}
+  covered -->|"yes: WORKFLOW_EVIDENCE_FAILURE"| blocked
+  covered -->|no| safe
+  claim -->|yes| stale{"Pinned check missing, or a file or a dependency changed since it ran?"}
+  stale -->|yes| recheck["ready (due: recheck)"]
+  recheck -->|"resume runs checks: one fails"| safe
+  recheck -->|"resume runs checks: all pass"| files{"Every delivered file as claimed, or named as it is now by a later accepted claim?"}
+  stale -->|no| passed{"Did every check pass?"}
+  passed -->|no| safe
+  passed -->|yes| files
+  files -->|no| unfinished{"Left like that by the last run of an unfinished task?"}
+  unfinished -->|"no: WORKFLOW_EVIDENCE_FAILURE"| blocked
+  unfinished -->|"yes, but a person has to settle that task"| blocked
+  unfinished -->|"yes, and that task can go on"| waits(["ready (due: recheck): that task goes first"])
+  files -->|yes| accepted(["completed after a recheck, otherwise reused"])
+  safe -->|yes| ready(["ready (due: agent)"])
+  safe -->|no| blocked
 ```
 
-Een afhankelijkheid die niet `reused` is, zet een afhankelijke `reused`-taak terug naar `ready` (of `blocked` wanneer die niet opnieuw kan worden afgespeeld), en een `ready`-taak waarvan de afhankelijkheid `blocked` of `running` is, wordt `blocked`. Een geldige voltooide receipt wordt alleen hergebruikt als het contract, de inputs, de artefacthashes en het bewijs van afhankelijkheden nog actueel zijn. Een live beheerd proces of een native run zonder bewijs dat die nog leeft, wordt niet gedupliceerd.
+Belangrijke regels tijdens `resume`:
 
-Wanneer het rapport veilig uitvoeren aangeeft, hervat je de ready-taken in volgorde van afhankelijkheid:
+- **Hercontroles vereisen geen `retry_policy: "safe"` en verbruiken geen poging.** Een controle die door meerdere taken wordt gedeeld, draait eenmaal per bestandsstatus.
+- **Wat een hercontrole triggert:** een vastgezette controle is nog niet uitgevoerd, een gedeclareerde invoer is gewijzigd, een ander bestand in de werkboom is gewijzigd, of een bovenliggende taak heeft een nieuw agentresultaat. Een bovenliggende taak die haar eigen hercontrole heeft doorstaan, telt als actueel. Bestanden die OMA zelf schrijft tellen niet mee, evenmin als bestanden die controles bij elke run opnieuw schrijven, zoals een rapport.
+- **Laatste controleronde:** nadat de laatste agent klaar is, voert OMA nog één hercontroleronde uit voor taken waarvan bestanden zijn gewijzigd en inspecteert daarna nog eenmaal zonder controles uit te voeren. Alleen een taak die nog steeds faalt, waarvan bestanden blijven veranderen of waarvan een geleverd bestand is gewijzigd zonder latere claim die het noemt, wordt `blocked`.
+- **Bestanden die meerdere taken schrijven:** een geleverd bestand, zoals een changelog, telt niet als gewijzigd wanneer een latere geaccepteerde claim het in de huidige staat noemt. Als een onafgemaakte taak het gewijzigd heeft achtergelaten, gaat die taak eerst. Zie [hieronder](#files-that-several-tasks-write).
+- **Automatische herhaling door een agent** vereist `retry_policy: "safe"`, een herhaalbare prompt en agent en resterende pogingen. Het standaardbeleid is `manual`. `max_attempts` van het plan is standaard `3`, inclusief de oorspronkelijke poging; `--max-attempts` kan dit verlagen, niet verhogen.
+- **Exitcode:** `resume` eindigt alleen met `0` wanneer elke taak is geaccepteerd. `--dry-run` eindigt altijd met `0`.
+
+### Hercontroleren zonder agents te starten (`--no-agents`)
+
+Om 's ochtends te controleren of het werk van de nacht nog geldig is, voert u uit:
 
 ```bash
-oma agent resume SESSION_ID
+oma agent resume demo-1 --no-agents
 ```
 
-Automatisch opnieuw afspelen vereist `retry_policy: "safe"` plus een opnieuw uitvoerbare prompt en agent in het plan of de opgeslagen dispatch. De standaard is `manual`. `--max-attempts` is standaard `3`, inclusief de oorspronkelijke poging:
+`--no-agents` voert elke verschuldigde hercontrole uit en beslist over elke taak, ook als de tijdslimiet van de sessie is verstreken, zonder een agent te starten:
+
+```json
+{
+  "sessionId": "demo-1",
+  "tasks": [
+    {
+      "taskId": "docs",
+      "status": "completed",
+      "checksRun": 1,
+      "changed": ["src/app.js"],
+      "notes": ["src/app.js had an unrelated warning on main"],
+      "reason": "Accepted after a recheck, because src/app.js changed after whitespace ran",
+      …
+    }
+  ],
+  "checksRun": 1,
+  "ok": true
+}
+```
+
+Om ook `ready`-taken (`due: "agent"`) in volgorde van afhankelijkheden uit te voeren:
 
 ```bash
-oma agent resume SESSION_ID --max-attempts 2
+oma agent resume demo-1
+oma agent resume demo-1 --max-attempts 2
 ```
 
-OMA schrijft het herstelcheckpoint onder `.agents/state/agent-resume/` en gebruikt een sessielease zodat twee coördinatoren niet dezelfde sessie opnieuw proberen. Het plan blijft vastgezet tijdens herstel. Als het plan of een afhankelijkheid verandert, of een latere poging een eerdere input wijzigt, worden de betrokken taken geblokkeerd en is een nieuwe verificatierun nodig.
+OMA schrijft een voortgangsrapport naar `~/.oma/u/<profile>/projects/<project-hash>/agent-resume/` en houdt een sessie-lease vast zodat twee coördinatoren niet tegelijk dezelfde sessie kunnen hervatten. `resume` start een nieuwe poging; het herstelt geen onderbroken modelgesprek. Rond een onderbroken native run vóór het hervatten af met een claim die `partial` of `failed` meldt.
 
-Hervatten start een nieuwe poging; het herstelt de onderbroken modelconversatie niet. Markeer voordat je een onderbroken native run hervat de oude run met het werkelijke resultaat als `partial` of `failed`, inclusief het onopgeloste werk. Bekijk daarna het dry-runrapport en probeer alleen taken met een veilig replaypad opnieuw.
+### Automatische hercontroles overslaan (`--no-recheck`)
 
-## Herstelvoorbeelden {#recovery-examples}
+Hercontroles draaien met de rechten van wie `finish`, `resume` of `spawn` uitvoert, op code die een agent heeft geschreven. Het bovenliggende proces van `oma agent spawn` voert ze uit buiten de sandbox van de agent; wanneer een native agent zelf `finish` aanroept, draaien ze in zijn sandbox. Zet alleen controles vast die veilig herhaalbaar zijn.
+
+Geef `--no-recheck` mee aan `finish`, `resume` of `spawn` wanneer u niet wilt dat OMA controles automatisch uitvoert:
+
+```bash
+oma agent resume demo-1 --no-agents --no-recheck
+```
+
+Met `--no-recheck` bepalen alleen de gedeclareerde `inputs` of het bewijs geldt, en de reden noemt eventuele bestanden buiten `inputs` die niemand heeft gecontroleerd:
+
+```json
+{
+  "sessionId": "demo-1",
+  "tasks": [
+    {
+      "taskId": "docs",
+      "status": "reused",
+      "checksRun": 0,
+      "changed": ["src/app.js"],
+      "reason": "Acceptance evidence and declared inputs remain current. Nobody has checked this: src/app.js changed after whitespace ran",
+      …
+    }
+  ],
+  "checksRun": 0,
+  "ok": true
+}
+```
+
+## Een gewijzigd geleverd bestand herstellen {#restore-a-changed-delivered-file}
+
+Wanneer een geleverd bestand (`artifacts`) afwijkt van wat was geclaimd, voert OMA eerst de controles uit die ontbreken of ouder zijn dan een wijziging. Als er één faalt, is het werk niet af en moet een agent of een persoon opnieuw aan de slag. Als ze allemaal slagen, markeert `resume` de taak als `blocked` met `WORKFLOW_EVIDENCE_FAILURE` en noemt het bestand en beide SHA-256-hashes. Er wordt geen agent gestart voor zo'n taak, zelfs niet met `retry_policy: "safe"`, zodat niemand overschrijft wat een persoon net heeft gewijzigd. Zolang er nog een controle openstaat, meldt `--dry-run` `ready` (`due: "recheck"`) en noemt de reden het bestand ook.
+
+```json
+{
+  "sessionId": "demo-1",
+  "tasks": [
+    {
+      "taskId": "docs",
+      "status": "blocked",
+      "reason": "WORKFLOW_EVIDENCE_FAILURE: the checks of run 492b44a0-… pass on the files as they are, but a delivered file is not what was claimed: .agents/results/report.md (SHA-256 at the claim 8bab9808…, now 25b8cd14…). …",
+      …
+    }
+  ],
+  "checksRun": 0,
+  "ok": false
+}
+```
+
+Inspecteer eerst wat er is gewijzigd zonder iets te schrijven. De reden bevat het commando:
+
+```bash
+oma agent restore 492b44a0-e5db-47e9-b9b3-47f673a333d0 --dry-run
+```
+
+`restore --dry-run` drukt JSON af op stdout en een Git-diff op stderr:
+
+```json
+{
+  "runId": "492b44a0-e5db-47e9-b9b3-47f673a333d0",
+  "files": [
+    {
+      "name": ".agents/results/report.md",
+      "claimed": "8bab9808…",
+      "found": "25b8cd14…",
+      "asClaimed": false
+    }
+  ]
+}
+```
+
+Daarna hebt u twee uitwegen:
+
+1. **De geclaimde inhoud was juist:** herstel het bestand byte voor byte vanuit de bij `finish` bewaarde kopie:
+   ```bash
+   oma agent restore 492b44a0-e5db-47e9-b9b3-47f673a333d0
+   # Of herstel alleen specifieke bestanden:
+   oma agent restore 492b44a0-e5db-47e9-b9b3-47f673a333d0 .agents/results/report.md
+   ```
+   OMA bewaart een kopie van wat het heeft vervangen en drukt het pad af in `replaced`. Na herstel geldt de claim weer (`reused`). Als een andere geaccepteerde claim de huidige inhoud nodig heeft, laat `restore` het bestand met rust en eindigt met `1` tenzij u het expliciet noemt. OMA heeft geen kopie van bestanden boven 10 MB, van claims uit een oudere release of nadat `oma memory gc` ze heeft verwijderd; `restore` meldt dat en eindigt met `1`.
+2. **De nieuwe inhoud is juist:** laat product en plan zoals ze zijn en claim het nieuwe bestand in een nieuwe run (`begin` / `spawn` met `verify --required`, en het bestand in `artifacts`, of in `changedFiles` wanneer het weg is). Deze run mag het bestand opnieuw schrijven. Hij eindigt als `failed` als hij iets anders wijzigt dat de controles dekken, en als `partial` als de claim het bestand weglaat. Hij telt als poging en OMA weigert een volgende run van dit type totdat opnieuw een claim van de taak is geaccepteerd.
+
+### Bestanden die meerdere taken schrijven {#files-that-several-tasks-write}
+
+Vaak is een latere taak de oorzaak van de wijziging, bijvoorbeeld wanneer drie taken achter elkaar elk een regel toevoegen aan `CHANGELOG.md`. Een geleverd bestand telt niet als gewijzigd wanneer OMA een latere claim heeft geaccepteerd die het in zijn huidige staat noemt, in `artifacts` of in `changedFiles`. Hetzelfde geldt wanneer die taak het bestand heeft verplaatst of verwijderd. De eerdere taak blijft geaccepteerd en de reden noemt de run die voor het bestand instaat:
+
+```json
+{
+  "taskId": "api",
+  "status": "reused",
+  "reason": "Acceptance evidence and declared inputs remain current. CHANGELOG.md has changed since this claim, and run 7d1f0c9e-… of task docs has claimed it as it is now. 1 line of the claimed version is not there any more: oma agent restore 492b44a0-… --dry-run shows it",
+  …
+}
+```
+
+Verdwenen regels beslissen niets. Bekijk ze echter wel wanneer de reden er noemt: de latere taak heeft mogelijk werk van de eerdere overschreven, en een controle merkt dat niet altijd op.
+
+Als iemand het bestand wijzigt na de laatste van deze claims, worden al deze taken `blocked` en één beslissing lost ze allemaal op. Elke reden noemt de run met de laatste geaccepteerde versie. Herstel die versie of claim de nieuwe in een nieuwe run van een van deze taken.
+
+De laatste van deze taken kan ook onafgemaakt zijn: de agent heeft een regel aan `CHANGELOG.md` toegevoegd en daarna eindigde de run als `partial` of viel de computer uit. Niemand staat in voor het bestand zoals het nu is, en alleen de volgende claim van die taak kan dat. Daarom laat `resume` die taak eerst gaan, zelfs vóór de taken waarop ze voortbouwt, zolang hun controles slagen. Die wachten als `ready` (`due: "recheck"`) en hun reden noemt de taak die eerst gaat.
+
+De prompt van de nieuwe agent noemt de bestanden die de laatste run gewijzigd heeft achtergelaten, en `oma agent begin` drukt hetzelfde af op stderr. De nieuwe claim moet deze bestanden noemen, tenzij de agent de geclaimde inhoud terugbrengt. Doet hij geen van beide, dan eindigen de eerdere taken als `blocked`. Ze worden ook `blocked` wanneer OMA geen agent mag starten voor de onafgemaakte taak, bijvoorbeeld omdat die `manual` is. Rond die taak dan af en ze gelden weer.
+
+Een rapport in `.agents/results/` hoort alleen bij zijn eigen run, dus een wijziging daar vereist altijd een beslissing.
+
+## Herstelvoorbeelden
 
 | Situatie | Actie | Verwacht resultaat |
-|---|---|---|
-| Een vereiste controle is mislukt | Herstel de taak, voer opnieuw `oma agent verify RUN_ID --required` uit en rond daarna af met een nieuwe claim. | De nieuwste receipt vervangt het mislukte resultaat wanneer de workspacefingerprint actueel is. |
-| Het proces stopte vóór er een claim was | Markeer de run als partial of failed en voer daarna `oma agent resume SESSION_ID --dry-run` uit. | De oude poging blijft behouden; een veilige taak is `ready`, terwijl een handmatige taak `blocked` is. |
-| Een afhankelijkheid is gewijzigd | Voer de afhankelijkheid opnieuw uit en bekijk het rapport opnieuw. | Hergebruik van afhankelijke taken wordt ongeldig, ook wanneer hun eigen bestanden ongewijzigd zijn. |
-| Het plan of de inputs zijn gewijzigd | Begin een nieuwe run nadat het plan stabiel is. | De nieuwe run legt het nieuwe contract vast; oud bewijs wordt niet hergebruikt. |
-| Een taak heeft een beslissing nodig | Registreer de taak als `blocked` met uitleg. | Hervatten laat de taak geblokkeerd tot de beslissing en prompt beschikbaar zijn. |
+| --- | --- | --- |
+| Een verplichte controle is niet uitgevoerd of invoer is gewijzigd | Voer `oma agent finish` of `oma agent resume SESSION_ID --no-agents` uit. | OMA voert de ontbrekende of verouderde controles uit. Als ze slagen, blijft de claim geldig zonder een agent te starten. |
+| Een verplichte controle is mislukt | Vóór `finish`: herstel de bestanden en voer `oma agent verify RUN_ID --required` opnieuw uit. Na `finish`: herstel de bestanden en voer `oma agent resume SESSION_ID --no-agents` uit. | OMA voert de controle opnieuw uit omdat een bestand is gewijzigd. De claim blijft geldig als die slaagt, zonder nieuwe claim of nieuwe run. |
+| Een geleverd bestand is na de claim gewijzigd | Voer het `oma agent restore`-commando uit de reden eerst met `--dry-run` uit, of claim de nieuwe inhoud in een nieuwe run. | Herstellen maakt de claim weer `reused`; een nieuwe run claimt de nieuwe inhoud. |
+| Het proces stopte voordat een claim werd geschreven | Native run: rond af met een claim met `partial` of `failed`. Gespawnde run: niets te doen, `resume` ziet dat het proces weg is. Voer daarna `oma agent resume SESSION_ID --dry-run` uit. | Een `safe`-taak is `ready` (`due: "agent"`); een `manual`-taak is `blocked`. |
+| Een afhankelijkheid heeft een nieuw agentresultaat | Voer `oma agent resume SESSION_ID --no-agents` (of zonder `--no-agents`) uit. | Afhankelijke taken worden eerst opnieuw gecontroleerd; een agent start alleen als een controle faalt. |
+| Het plancontract is gewijzigd | Start een nieuwe sessie en run zodra het plan stabiel is. | De nieuwe run legt het nieuwe contract vast; oud bewijs wordt niet hergebruikt. |
+| Een taak vereist een beslissing | Leg die vast als `blocked` of vermeld het open punt in `unresolved`. | Een `manual`-taak blijft `blocked`. Voor een `safe`-taak start `oma agent resume` een agent, dus beslis eerst of gebruik `--no-agents`. |
 
-## Volgende stappen {#next-steps}
+## Volgende stappen
 
-- Foutmeldingen van `begin`, `verify`, `finish` en `resume`: [Probleemoplossing](./troubleshooting.md#find-your-error)
-- Parsefouten, ontbrekende vendortools, planningen en verouderde evaluatiegegevens: [Probleemoplossing](./troubleshooting.md)
+- Foutmeldingen van `begin`, `verify`, `finish`, `restore` en `resume`: [Probleemoplossing](./troubleshooting.md#find-your-error)
+- Parsefouten, ontbrekende vendor-tools, schema's en verouderde evaluatiegegevens: [Probleemoplossing](./troubleshooting.md)
 - Plannen met taakcontracten definiëren: [Multi-agentprojecten](./multi-agent-project.md)

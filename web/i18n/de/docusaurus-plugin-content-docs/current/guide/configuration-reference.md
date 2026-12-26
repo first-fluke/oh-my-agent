@@ -77,7 +77,7 @@ Das ausgelieferte Template enthält außerdem Blöcke im Besitz einzelner Konsum
 
 | Block | Vom Konsumenten gelesene Schlüssel | Standardwert | Wirkung |
 | --- | --- | --- | --- |
-| `memory.gc` | `keep_sessions`, `max_age_days` | 100 Sitzungen behalten; Laufartefakte älter als 50 Tage bereinigen; `0` deaktiviert die Altersbereinigung | Standardwerte für `oma memory gc`; Befehlsflags überschreiben sie. |
+| `memory.gc` | `keep_sessions`, `max_age_days` | 100 Sitzungen behalten; Laufartefakte älter als 50 Tage bereinigen; `0` deaktiviert die Altersbereinigung | Standardwerte für `oma memory gc`; Befehlsflags überschreiben sie. `keep_sessions` bestimmt auch, welche Kopien gelieferter Dateien und Arbeitsbaum-Snapshots erhalten bleiben; native Läufe haben keinen Sitzungsordner, daher zählen die jüngsten dieser Sitzungen. |
 | `refactor_guard` | `enabled`, `max_lines` | `false`, `500` | Aktiviert optional den Zeilenbudget-Guard des Stop-Hooks und setzt das Codebudget pro Datei. |
 | `role_guard` | `enabled` | `true` | Hindert in Claude Code und Codex die Rollen, die nur prüfen oder recherchieren (`qa-reviewer`, `design-reviewer`, `judge`, `research-explorer`), am Bearbeiten des Projekts und jede Rolle am Bearbeiten von `.agents/`. Schalten Sie ihn aus, wenn Ihre Agenten den Inhalt von `.agents/` entwickeln. |
 | `scm` | `conventional_commits`, `branching_strategy`, `require_pr_for_default_branch`, `co_author.*`, `forbidden_patterns`, `allowed_exceptions` | Das ausgelieferte Template aktiviert Conventional Commits und PR-Schutz sowie seine Co-Author- und Dateinamenlisten | Steuert SCM-Skill, Commit-Hook und Secret-Pattern-Guard. Ersetzen Sie die Identitätswerte des Templates durch Ihre eigenen, bevor Sie Co-Author-Trailer aktivieren. |
