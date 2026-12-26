@@ -336,8 +336,14 @@ fn the_language_of_a_package_without_its_packages() {
         ("new/lib/a.dart", "class Base {}\nclass A with Base {}\n"),
         ("new/lib/b.dart", "enum Color { red }\nColor c = .red;\n"),
     ]);
-    let said = say(&project, &["new/lib/a.dart", "new/lib/b.dart"]);
-    assert_eq!(said, all(&["", "2:11-2:12 Error experiment_not_enabled"]));
+    let (said, open) = say(&project, &["new/lib/a.dart", "new/lib/b.dart"]);
+    assert_eq!((said[0].as_str(), open), ("", Vec::new()));
+    if dart(&project) >= (3, 9) {
+        assert_eq!(said[1], "2:11-2:12 Error experiment_not_enabled");
+    } else {
+        // This parser does not know the form in any language, and says so in other words.
+        assert!(said[1].starts_with("2:11-2:12 Error "), "{}", said[1]);
+    }
 }
 
 /// Where nobody can tell what `pub get` would write, every file of the package stays open.
@@ -618,13 +624,16 @@ fn synthetic_config_overlay_is_removed_across_rounds() {
         ["", "", "", "", "2:14-2:18 Error class_used_as_mixin"]
     );
     let closed = "Missing the packages are not installed: run `dart pub get` in new; its pubspec.yaml does not say under `sdk` which language it is written in";
-    assert_eq!(
-        open,
-        [
-            format!("new/pubspec.yaml {closed}"),
-            format!("new/lib/a.dart {closed}"),
-        ]
-    );
+    let mut expected = vec![
+        format!("new/pubspec.yaml {closed}"),
+        format!("new/lib/a.dart {closed}"),
+    ];
+    if dart(&project) == (3, 4) {
+        // This server looks only at the pubspec beside the packages, so at that of the whole project in the last round.
+        let nothing = "new/pubspec.yaml Undecided the analyzer has said nothing about it";
+        expected.insert(0, nothing.to_owned());
+    }
+    assert_eq!(open, expected);
 }
 
 /// Nobody has run `pub get` at all. The files that need nothing are answered, and every other file says what it
@@ -976,7 +985,10 @@ fn a_comment_that_imports() {
     let project = package(&[("analysis_options.yaml", options), ("lib/a.dart", text)]);
     let texts = ["class B {}\n", "class C {}\n", "class B {}\n"];
     let said = say_after(&project, "lib/a.dart", "lib/b.dart", &texts);
-    assert_eq!(said, ["", "4:10-4:11 Info comment_references", ""]);
+    let unknown = "4:10-4:11 Info comment_references";
+    // Before Dart 3.5 a comment imports nothing.
+    let known = if dart(&project) < (3, 5) { unknown } else { "" };
+    assert_eq!(said, [known, unknown, known]);
 }
 
 /// Usually the server notes for each file what it has used of others. It does not note these things.
