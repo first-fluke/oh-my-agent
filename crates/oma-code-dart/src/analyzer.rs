@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 use std::{fs, thread};
 
-use oma_code_core::{Context, Notice, Protocol, Reason, Refusal, Server, Severity};
+use oma_code_core::{Asked, Context, Notice, Protocol, Reason, Refusal, Server, Severity};
 use rustc_hash::FxHashMap;
 use serde::de::{Deserialize, Deserializer, IgnoredAny};
 use serde_json::{Map, Value, json};
@@ -160,17 +160,33 @@ impl Analyzer {
         })
     }
 
-    /// What is wrong in files in Dart. They need not be roots: for others the settings of a root count, so there should
-    /// be only one.
+    /// Asks what is wrong in files in Dart. They need not be roots: for others the settings of a root count, so there
+    /// should be only one.
     ///
     /// # Errors
     /// The server is gone.
-    pub fn check(&mut self, paths: &[&str]) -> Result<Vec<Said>, Refusal> {
+    pub fn ask(&mut self, paths: &[&str]) -> Result<Vec<Asked>, Refusal> {
         let asked = paths.iter().map(|path| {
             let file = json!({ "file": paths::to_system(path) });
             self.server.ask("analysis.getErrors", file)
         });
-        let asked: Vec<_> = asked.collect::<Result<_, _>>()?;
+        asked.collect()
+    }
+
+    /// The same, and waits for the answers.
+    ///
+    /// # Errors
+    /// The server is gone.
+    pub fn check(&mut self, paths: &[&str]) -> Result<Vec<Said>, Refusal> {
+        let asked = self.ask(paths)?;
+        self.answers(asked)
+    }
+
+    /// Waits for the answers.
+    ///
+    /// # Errors
+    /// The server is gone.
+    pub fn answers(&mut self, asked: Vec<Asked>) -> Result<Vec<Said>, Refusal> {
         let said = asked.into_iter().map(|asked| {
             let answer = self.server.answer::<Checked>(asked)?;
             Ok(answer.map(|answer| answer.errors))

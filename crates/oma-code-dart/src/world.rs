@@ -27,6 +27,8 @@ enum Loaded<'a> {
     Unread,
     Missing,
     Text(&'a SourceText),
+    /// It counts in place of the one on the disk, if there is one.
+    Given(&'a SourceText),
 }
 
 /// A file, or a place where one was looked for.
@@ -206,7 +208,7 @@ impl<'a> World<'a> {
     pub fn make(&self, path: &str, text: &str) -> F<'a> {
         let file = self.file(path);
         let text = Arc::new(SourceText::new(text));
-        file.text.set(Loaded::Text(self.arena.keep(text)));
+        file.text.set(Loaded::Given(self.arena.keep(text)));
         file
     }
 
@@ -215,7 +217,7 @@ impl<'a> World<'a> {
         let file = self.own_file(path);
         if matches!(file.text.get(), Loaded::Unread) {
             let text = Arc::new(SourceText::new(text));
-            file.text.set(Loaded::Text(self.arena.keep(text)));
+            file.text.set(Loaded::Given(self.arena.keep(text)));
         }
     }
 
@@ -241,6 +243,28 @@ impl<'a> World<'a> {
         self.file(&format!("{}/{}", self.root, path.as_str()))
     }
 
+    /// The path from the root, for a file in the folder of the project, whoever it belongs to.
+    pub fn inside(&self, file: F) -> Option<ProjectPath> {
+        let inside = file.path.strip_prefix(self.root.as_str())?;
+        ProjectPath::new(inside.strip_prefix('/')?).ok()
+    }
+
+    /// Does anybody know its text already, or that it is not there?
+    pub fn is_loaded(&self, file: F<'a>) -> bool {
+        !matches!(file.text.get(), Loaded::Unread)
+    }
+
+    /// The files in the folder of the project at which somebody has looked here. For each: was it on the disk?
+    pub fn looked_at(&self) -> Vec<(ProjectPath, bool)> {
+        let seen = self.seen.borrow();
+        let those = seen.iter().filter(|file| self.is_loaded(file));
+        let those = those.filter_map(|file| {
+            let was_there = matches!(file.text.get(), Loaded::Text(_));
+            Some((self.inside(file)?, was_there))
+        });
+        those.collect()
+    }
+
     /// The file that a node stands in.
     pub fn file_of(&self, node: &Node) -> F<'a> {
         self.seen.borrow()[node.file as usize]
@@ -254,7 +278,7 @@ impl<'a> World<'a> {
     /// The text as it is on disk, if there is one.
     pub fn source(&self, file: F<'a>) -> Option<&'a SourceText> {
         match file.text.get() {
-            Loaded::Text(text) => Some(text),
+            Loaded::Text(text) | Loaded::Given(text) => Some(text),
             Loaded::Missing => None,
             Loaded::Unread => {
                 let text = Lies::of(file).read(self.context);

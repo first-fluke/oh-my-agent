@@ -1,6 +1,6 @@
 //! What is wrong in some files, by the analyzer of the SDK that the project runs with.
 
-use std::collections::{BTreeMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 use oma_code_core::{
@@ -11,12 +11,13 @@ use rustc_hash::FxHashMap;
 
 use crate::analyzer::{Analyzer, Finding, Said};
 use crate::paths;
+use crate::reads::Reads;
 use crate::sdk::Sdk;
 use crate::settings::Settings;
 use crate::state::State;
 use crate::syntax::arena::Arena;
 use crate::syntax::ast::DirectiveKind;
-use crate::world::{F, World, found};
+use crate::world::{F, World};
 
 /// The packages and the options that count for a file. The server can work with one of each at a time.
 type Setup<'a> = [Option<&'a str>; 2];
@@ -38,8 +39,8 @@ pub fn diagnostics(context: &Context, texts: &[TextToCheck]) -> Answer<Vec<Check
         all: texts.iter().map(|_| Checked::Excluded).collect(),
         open: Vec::new(),
         bare: Vec::new(),
-        read: HashSet::new(),
-        folders: HashSet::new(),
+        read: BTreeSet::new(),
+        absent: BTreeSet::new(),
     };
     let mut started = None;
     let mut begun: Option<Setup> = None;
@@ -55,8 +56,10 @@ pub fn diagnostics(context: &Context, texts: &[TextToCheck]) -> Answer<Vec<Check
         });
         let changed: Vec<_> = changed.collect();
         let mut settings = Settings::new(&world, sdk.number());
+        let mut reads = Reads::new(&world);
         let (yaml, dart) = check.sort(&world, &mut settings, round);
         if yaml.is_empty() && dart.is_empty() {
+            check.saw(world.looked_at());
             continue;
         }
         let analyzer = match &mut started {
@@ -102,6 +105,7 @@ pub fn diagnostics(context: &Context, texts: &[TextToCheck]) -> Answer<Vec<Check
         for (setup, files) in dart {
             let folder = settings.folder(paths::folder(files[0].1.path));
             let project = settings.project(folder.config);
+            let mut all: Vec<F> = files.iter().map(|&(_, file)| file).collect();
             let (known, files): (Files, Files) = files
                 .into_iter()
                 .partition(|&(_, file)| is_alone(&world, file) && said.contains_key(file.path));
@@ -110,6 +114,7 @@ pub fn diagnostics(context: &Context, texts: &[TextToCheck]) -> Answer<Vec<Check
             let found = found.collect();
             check.judge(&world, known, found);
             if files.is_empty() {
+                check.saw(reads.of(project, &all)?);
                 continue;
             }
             if begun != Some(setup) {
@@ -128,13 +133,19 @@ pub fn diagnostics(context: &Context, texts: &[TextToCheck]) -> Answer<Vec<Check
             let libraries = files
                 .iter()
                 .filter_map(|(_, file)| project.library_by_name(file));
-            let libraries: Vec<_> = libraries.map(|library| library.path).collect();
-            analyzer.check(&libraries)?;
+            let libraries: Vec<F> = libraries.collect();
+            let paths: Vec<_> = libraries.iter().map(|library| library.path).collect();
+            analyzer.check(&paths)?;
 
             let paths: Vec<_> = files.iter().map(|(_, file)| file.path).collect();
-            let said = analyzer.check(&paths)?;
+            let asked = analyzer.ask(&paths)?;
+            // It works on them meanwhile.
+            all.extend(libraries);
+            check.saw(reads.of(project, &all)?);
+            let said = analyzer.answers(asked)?;
             check.judge(&world, files, said);
         }
+        check.saw(world.looked_at());
         check.failed(&analyzer.failures());
     }
     if let Some(analyzer) = started {
@@ -200,9 +211,9 @@ struct Check<'c> {
     open: Vec<Open>,
     /// About the texts whose packages are not installed. Nobody can say anything about these.
     bare: Vec<Open>,
-    /// Asked files as they are on the disk, and the folders of the project from which the analyzer reads others.
-    read: HashSet<ProjectPath>,
-    folders: HashSet<ProjectPath>,
+    /// The files of the project from which the answer comes, and those that were not there when they were looked for.
+    read: BTreeSet<ProjectPath>,
+    absent: BTreeSet<ProjectPath>,
 }
 
 type Files<'a> = Vec<(usize, F<'a>)>;
@@ -217,7 +228,6 @@ impl Check<'_> {
     ) -> (Files<'a>, BTreeMap<Setup<'a>, Files<'a>>) {
         let mut yaml = Vec::new();
         let mut dart = BTreeMap::<_, Vec<_>>::new();
-        let mut packages = HashSet::new();
         for number in round {
             let TextToCheck { path, text: other } = &self.texts[number];
             let file = world.own_file(path);
@@ -225,12 +235,11 @@ impl Check<'_> {
                 continue;
             }
             self.all[number] = Checked::Analysed(Vec::new());
-            if other.is_none() {
-                if let Err(unread) = self.context.read(path) {
-                    self.open.push(unread.into());
-                    continue;
-                }
-                self.read.insert(path.clone());
+            if other.is_none()
+                && let Err(unread) = self.context.read(path)
+            {
+                self.open.push(unread.into());
+                continue;
             }
             let folder = settings.folder(paths::folder(file.path));
             let mut lacking = folder.is_closed.as_deref().map(str::to_owned);
@@ -253,10 +262,6 @@ impl Check<'_> {
                 let open = Open::file(path.clone(), Why::Missing, message);
                 self.bare.push(open);
                 continue;
-            }
-            if packages.insert([folder.config, folder.pubspec].map(|file| Some(file?.path))) {
-                let project = settings.project(folder.config);
-                self.uses(world, folder.pubspec, project.packages.folders());
             }
             if let Some((options, at, names)) = settings.plugins(&folder) {
                 let message = format!(
@@ -282,19 +287,16 @@ impl Check<'_> {
         (yaml, dart)
     }
 
-    /// The analyzer reads from the package of an asked file, and from all that it can import.
-    fn uses<'a>(
-        &mut self,
-        world: &World<'a>,
-        pubspec: Option<F<'a>>,
-        packages: impl Iterator<Item = &'a str>,
-    ) {
-        let own = pubspec.and_then(|pubspec| world.own(paths::folder(pubspec.path)));
-        let others = packages.filter_map(|folder| world.own(folder));
-        // Without a package below the root, it is the whole project.
-        let folders = others.chain([own.unwrap_or_default()]);
-        let folders = folders.filter_map(|folder| ProjectPath::new(folder).ok());
-        self.folders.extend(folders);
+    /// These files matter for the answer. For each: was it there?
+    fn saw(&mut self, files: Vec<(ProjectPath, bool)>) {
+        for (path, was_there) in files {
+            let known = if was_there {
+                &mut self.read
+            } else {
+                &mut self.absent
+            };
+            known.insert(path);
+        }
     }
 
     fn judge<'a>(&mut self, world: &World<'a>, files: Files<'a>, said: Vec<Said>) {
@@ -352,15 +354,10 @@ impl Check<'_> {
             return Err(Refusal::new(Reason::NotInstalled, first.message.clone()));
         }
         self.open.append(&mut self.bare);
-        let is_read = |path: &ProjectPath| {
-            let above = |folder: &ProjectPath| (!folder.is_root()).then(|| folder.folder());
-            let mut folders = std::iter::successors(Some(path.folder()), above);
-            let matters = matches!(path.extension(), Some("dart" | "yaml" | "lock" | "json"));
-            matters && folders.any(|folder| self.folders.contains(&folder))
-        };
-        let files = found(self.context.files());
-        self.read.extend(files.into_iter().filter(is_read));
-        let read = Vec::from_iter(self.read);
+        let root = self.context.root();
+        let mut read = Vec::from_iter(self.read);
+        let absent = self.absent.into_iter();
+        read.extend(absent.filter(|path| root.absolute(path).is_file()));
         self.open.extend(self.context.changed(&read));
         Ok(Found::new(self.all, self.open))
     }

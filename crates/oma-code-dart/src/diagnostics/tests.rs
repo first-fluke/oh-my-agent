@@ -750,23 +750,24 @@ fn plugins() {
 #[test]
 fn a_file_that_changes_meanwhile() {
     let project = package(&[
-        ("lib/a.dart", "int a = '';\n"),
-        ("lib/b.dart", "int b = 1;\n"),
+        ("lib/a.dart", "import 'b.dart';\nint a = '', c = b;\n"),
+        ("lib/b.dart", "export 'c.dart';\nint b = 1;\n"),
+        ("lib/c.dart", ""),
+        // The answer does not come from these.
+        ("lib/d.dart", "import 'a.dart';\n"),
         ("README.md", ""),
     ]);
     let context = project.context();
-    for path in ["lib/b.dart", "README.md"] {
+    for path in ["lib/c.dart", "lib/d.dart", "pubspec.yaml", "README.md"] {
         let file = std::fs::File::options()
             .write(true)
             .open(project.root().path().join(path));
         file.unwrap().set_modified(SystemTime::now()).unwrap();
     }
     let (said, open) = show(ask(&context, &[("lib/a.dart", None)]));
-    assert_eq!(said, ["1:9-1:11 Error invalid_assignment"]);
-    assert_eq!(
-        open,
-        ["lib/b.dart Changed lib/b.dart changed while the question was answered"]
-    );
+    assert_eq!(said, ["2:9-2:11 Error invalid_assignment"]);
+    let changed = |path| format!("{path} Changed {path} changed while the question was answered");
+    assert_eq!(open, ["lib/c.dart", "pubspec.yaml"].map(changed));
 }
 
 /// The text of a file in which nothing is wrong.
