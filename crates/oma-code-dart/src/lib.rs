@@ -84,6 +84,11 @@ impl Engine for Dart {
         deep(|| definition::definition(context, places, sdk.as_deref()))
     }
 
+    fn meanings(&self, context: &Context, places: &[Place]) -> Answer<Vec<Vec<Declaration>>> {
+        let sdk = sdk::named()?;
+        deep(|| definition::meanings(context, places, sdk.as_deref()))
+    }
+
     fn diagnostics(&self, context: &Context, texts: &[TextToCheck]) -> Answer<Vec<Checked>> {
         deep(|| diagnostics::diagnostics(context, texts))
     }

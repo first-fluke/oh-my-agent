@@ -326,6 +326,61 @@ void f(Base base, One one, Far far, Two two, Other other) {
     ]);
 }
 
+/// A name in a pattern can take a member and declare or set a variable. Both have it among their uses.
+#[test]
+fn names_that_take_a_member_for_a_variable() {
+    check_file(
+        r"
+class Cart { int /*total*/total = 1; int get /*count*/count => 1; Cart? /*next*/next; }
+class Order { int /*other*/total = 2; }
+int declared(Cart cart, Object any, List<Cart> all) {
+  final Cart(:/*a*//*=total*/total, /*=count*/count: /*b*/size) = cart;
+  /*=a*/total + /*=b*/size;
+  if (any case Cart(:final /*c*//*=total*/total) when /*=c*/total > 0) return /*=c*/total;
+  if (any case Cart(:var /*d*//*=next*/next?)) /*=d*/next = Cart();
+  if (any case Cart(/*=next*/next: Cart(:final /*e*//*=total*/total)?)) return /*=e*/total;
+  for (final Cart(:/*g*//*=total*/total) in all) print(/*=g*/total);
+  for (final (/*i*/i, Cart(:/*h*//*=count*/count)) in [(1, cart)]) print(/*=i*/i + /*=h*/count);
+  switch (any) {
+    case Cart(:final /*k*//*=total*/total) || Order(:final /*l*//*=other*/total) when /*=k,l*/total > 0:
+      return /*=k,l*/total;
+  }
+  return switch (any) {
+    Cart(:final /*n*//*=total*/total, /*=next*/next: Cart(:var /*o*//*=count*/count)!) => /*=n*/total + /*=o*/count,
+    Order(:int /*p*//*=other*/total) => /*=p*/total,
+    (:int /*q*/total, count: int _) => /*=q*/total,
+    _ => /*=a*/total,
+  };
+}
+int set(Cart cart, List<Cart> all, {int? /*given*/count}) {
+  int /*m*/total;
+  Cart(:/*=total,m*/total, :/*=count,given*/count) = cart;
+  [Cart(:/*=total,m*/total, /*=next*/next: Cart(:/*=count,given*/count)!)] = all;
+  (:/*=m*/total, count: /*=given*/count) = (total: 1, count: 2);
+  return /*=m*/total + /*=given*/count;
+}
+",
+    );
+}
+
+/// Without the type nobody knows whose getter it is. The variable is known all the same, and a record has no getters.
+#[test]
+fn names_that_take_something_unknown() {
+    check_file(
+        r"
+class Cart { int /*total*/total = 1; static int /*made*/made = 1; }
+int f(Object any, {int? /*given*/total}) {
+  if (any case Gone(:final /*a*//*?total*/total, :final /*b*/made)) return /*=a*/total + /*=b*/made;
+  if (any case Gone(/*?total*/total: 1, made: 2)) return 1;
+  Gone(:/*?total*//*=given*/total) = any;
+  if (gone() case (:final /*c*/total, made: 1)) return /*=c*/total;
+  (:/*=given*/total) = gone();
+  return /*=given*/total;
+}
+",
+    );
+}
+
 #[test]
 fn halves_of_a_property() {
     check_file(

@@ -1,10 +1,21 @@
-use oma_code_core::{Location, Place, ProjectPath, Reason, Why};
+use oma_code_core::{Answer, Context, Declaration, Location, Place, ProjectPath, Reason, Why};
 
-use super::definition;
+use super::{definition, meanings};
 use crate::testing::{Sources, parts};
 
+type Said = (Vec<Vec<String>>, Vec<(Why, String)>);
+type Declared = Answer<Vec<Vec<Declaration>>>;
+
 /// Asks about several places at once. `|` stands in front of the place in the text around it.
-fn ask(sources: &Sources, places: &[(&str, &str)]) -> (Vec<Vec<String>>, Vec<(Why, String)>) {
+fn ask(sources: &Sources, places: &[(&str, &str)]) -> Said {
+    ask_for(definition, sources, places)
+}
+
+fn ask_for(
+    what: fn(&Context, &[Place], Option<&str>) -> Declared,
+    sources: &Sources,
+    places: &[(&str, &str)],
+) -> Said {
     let place = |(path, around): &(&str, &str)| {
         let (before, behind) = around.split_once('|').expect("a mark");
         let start = sources.text(path).find(&format!("{before}{behind}"));
@@ -12,7 +23,7 @@ fn ask(sources: &Sources, places: &[(&str, &str)]) -> (Vec<Vec<String>>, Vec<(Wh
     };
     let places: Vec<Place> = places.iter().map(place).collect();
     let sdk = sources.absolute("sdk");
-    let (found, open) = parts(definition(&sources.context(), &places, Some(&sdk)));
+    let (found, open) = parts(what(&sources.context(), &places, Some(&sdk)));
     let top = sources.absolute("");
     let found = found.iter().map(|all| {
         let all = all.iter().map(|one| match &one.path {
@@ -183,6 +194,106 @@ void f(A a) { a.x++; a.x = 1; B(y: 1); }";
     ];
     assert_eq!(found, expected);
     assert_eq!(open, []);
+}
+
+/// Who asks where a name is declared stands at the variable already. Who asks for its uses means the variable, too.
+#[test]
+fn names_that_stand_for_two_things() {
+    let config = r#"{"packages": [{"name": "far", "rootUri": "../../far"}]}"#;
+    let text = "import 'package:far/far.dart';
+class Cart { int? total; Cart({this.total}); }
+class Order extends Cart { Order({super.total}); }
+class Near extends Far { Near(super.size, {super.gone}); }
+void f(Cart cart, Object any) {
+  final Cart(:total) = cart;
+  if (any case Cart(:final total?)) {}
+  if (any case Far(:var size)) {}
+  if (any case Cart(:final none)) {}
+  if (any case Gone(:final some)) {}
+  if (any case (:final count, _)) {}
+  int here, there;
+  Cart(total: here) = cart;
+}
+void g(Cart cart, int total) {
+  Cart(:total) = cart;
+  Gone(:total) = cart;
+}";
+    let sources = [
+        (".dart_tool/package_config.json", config),
+        (
+            "../far/lib/far.dart",
+            "class Far {\n  int size = 1;\n  Far(this.size);\n}",
+        ),
+        ("lib/a.dart", text),
+    ];
+    let at = |around| ("lib/a.dart", around);
+    let places = [
+        at("final Cart(:|total)"),
+        at("Cart(:final |total?)"),
+        at("Far(:var |size)"),
+        at("Cart(:final |none)"),
+        at("Gone(:final |some)"),
+        at("(:final |count, _)"),
+        at("(total: |here)"),
+        at("{\n  Cart(:|total)"),
+        at("Gone(:|total)"),
+        at("super.|total"),
+        at("super.|size"),
+        at("super.|gone"),
+    ];
+    let sources = Sources::new(&sources);
+    let (field, far, given) = (
+        "lib/a.dart:2:19",
+        "…/far/lib/far.dart:2:7",
+        "lib/a.dart:15:23",
+    );
+    let (above, far_above) = ("lib/a.dart:2:37", "…/far/lib/far.dart:3:12");
+    let open = [
+        (Why::Missing, "the field none is not found".to_owned()),
+        (Why::Missing, "the type Gone is not found".to_owned()),
+        (Why::Missing, "the type Gone is not found".to_owned()),
+        (
+            Why::Missing,
+            "no parameter for super.gone is found".to_owned(),
+        ),
+    ];
+
+    let (found, doubts) = ask(&sources, &places);
+    let expected: [&[&str]; 12] = [
+        &[field],
+        &[field],
+        &[far],
+        &[],
+        &[],
+        &["lib/a.dart:11:24"],
+        &["lib/a.dart:12:7"],
+        &[field, given],
+        &[given],
+        &[above],
+        &[far_above],
+        &[],
+    ];
+    assert_eq!(found, expected);
+    assert_eq!(doubts, open);
+
+    let (found, doubts) = ask_for(meanings, &sources, &places);
+    let expected: [&[&str]; 12] = [
+        &[field, "lib/a.dart:6:15"],
+        &[field, "lib/a.dart:7:28"],
+        &[far, "lib/a.dart:8:25"],
+        &["lib/a.dart:9:28"],
+        &["lib/a.dart:10:28"],
+        &["lib/a.dart:11:24"],
+        &["lib/a.dart:12:7"],
+        &[field, given],
+        &[given],
+        // Its uses are also uses of the one above, unless that is not in the project.
+        &[above],
+        &[far_above, "lib/a.dart:4:37"],
+        &["lib/a.dart:4:50"],
+    ];
+    assert_eq!(found, expected);
+    assert_eq!(doubts, open);
 }
 
 #[test]

@@ -420,30 +420,16 @@ impl<'w, 'a> Search<'w, 'a> {
             Aim::TopLevel(_) | Aim::Local => self.by_scope(number, hit, has_copy),
             _ => self.by_type(number, hit, has_copy),
         };
-        let one;
-        let all = match meaning {
+        let both;
+        let (all, unknown) = match meaning {
             Meaning::Nothing => return Ok(false),
-            Meaning::Untyped => {
-                // Everything that a value itself has can be meant.
-                if let Aim::OfValues { by_type: true } = self.aim {
-                    return Ok(false);
-                }
-                let text = "{} stands on a value of type dynamic";
-                return Err(Doubt::new(Why::Untyped, text, hit.word()));
-            }
-            Meaning::Unknown(doubt) => {
-                let by_type = matches!(self.aim, Aim::OfValues { by_type: true });
-                let can_be = if doubt.is_of_a_type() {
-                    self.can_matter(self.world.file_of(hit), true)
-                } else {
-                    !(by_type && doubt.comes_from_nothing(self.name))
-                };
-                return if can_be { Err(doubt) } else { Ok(false) };
-            }
-            Meaning::Found(all) => all,
-            Meaning::Own(node, others) => {
-                one = [&[node][..], others].concat();
-                &one
+            Meaning::Untyped => (&[][..], Some(Doubt::untyped(hit.word()))),
+            Meaning::Unknown(doubt) => (&[][..], Some(doubt)),
+            Meaning::Found(all) => (all, None),
+            Meaning::Own(ref node) => (std::slice::from_ref(node), None),
+            Meaning::Both(own, others) => {
+                both = [own, others.unwrap_or_default()].concat();
+                (&both[..], others.err())
             }
         };
         let types = &mut self.projects[number];
@@ -457,7 +443,20 @@ impl<'w, 'a> Search<'w, 'a> {
                 Belongs::Unsure(doubt) => answer = Err(doubt),
             }
         }
-        answer
+        match unknown {
+            Some(doubt) if self.can_be_meant(hit, doubt) => Err(doubt),
+            _ => answer,
+        }
+    }
+
+    /// Nobody knows what this name means. Can it be the target all the same?
+    fn can_be_meant(&self, hit: N<'a>, doubt: Doubt<'a>) -> bool {
+        let by_type = matches!(self.aim, Aim::OfValues { by_type: true });
+        if doubt.is_of_a_type() {
+            return self.can_matter(self.world.file_of(hit), true);
+        }
+        // Everything that a value itself has can be meant when the value has no type.
+        !(by_type && (doubt.why == Why::Untyped || doubt.comes_from_nothing(self.name)))
     }
 
     // ---- what a name means, as far as it can mean the target
@@ -651,7 +650,9 @@ fn can_stand<'a>(
             names_class(types, target, whose)
         }
         (Aim::OfClass, Kind::NamedType { name, prefix, .. }) if name == hit => prefix.is_some(),
-        (Aim::OfClass, Kind::FieldPattern { .. }) => false,
+        // A pattern reads what values have, and declares variables.
+        (Aim::OfClass | Aim::Parameter, Kind::FieldPattern { .. }) => false,
+        (Aim::OfClass | Aim::Parameter, Kind::VariablePattern { assigns: false, .. }) => false,
         (Aim::OfClass, _) => !is_label && !matches!(parent.kind, Kind::Combinator { .. }),
         (Aim::Parameter, Kind::Member { name, .. }) => name != hit,
         (_, Kind::NamedType { .. } | Kind::Combinator { .. } | Kind::Shorthand { .. }) => false,

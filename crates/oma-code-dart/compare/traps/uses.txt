@@ -39,9 +39,12 @@ lib/app.dart:77:7 Wide: lib/app.dart 78:3
 lib/app.dart:78:14 side:
 lib/app.dart:78:35 extra: lib/app.dart 78:35 81:35
 lib/app.dart:79:13 extra: lib/app.dart 78:35 81:35
-lib/app.dart:81:14 side: lib/app.dart 25:60 29:9 30:9 32:12 33:23 38:23 39:24 lib/src/shapes.dart 29:14 30:7 35:45 35:58 39:23 54:14 55:21
-lib/app.dart:83:7 side: lib/app.dart 25:60 29:9 30:9 32:12 33:23 38:23 39:24 lib/src/shapes.dart 29:14 30:7 35:45 35:58 39:23 54:14 55:21
+lib/app.dart:81:14 side: lib/app.dart 25:60 29:9 30:9 32:12 33:23 38:23 39:24 87:11 lib/src/shapes.dart 29:14 30:7 35:45 35:58 39:23 54:14 55:21
+lib/app.dart:83:7 side: lib/app.dart 25:60 29:9 30:9 32:12 33:23 38:23 39:24 87:11 lib/src/shapes.dart 29:14 30:7 35:45 35:58 39:23 54:14 55:21
 lib/app.dart:83:19 value: lib/app.dart 83:42
+lib/app.dart:86:8 sideOf:
+lib/app.dart:86:22 square: lib/app.dart 87:19
+lib/app.dart:86:39 side: lib/app.dart 87:11 88:5 88:26 89:10
 lib/src/shapes.dart:1:24 tools: lib/src/shapes.dart 54:31
 lib/src/shapes.dart:6:14 Shape: lib/app.dart 11:9 24:11 24:25 49:16 lib/src/shapes.dart 7:9 8:9 9:11 16:22 24:22 43:17 51:13 lib/src/shapes_part.dart 9:35 lib/traps.dart 1:31
 lib/src/shapes.dart:7:20 name: lib/app.dart 25:27 lib/src/shapes.dart 7:20 13:32
@@ -60,11 +63,11 @@ lib/src/shapes.dart:18:16 radius: lib/app.dart 25:43 25:84 26:34 26:58 27:32 46:
 lib/src/shapes.dart:20:14 size: lib/src/shapes.dart 12:14 13:39
 lib/src/shapes.dart:21:10 copyWith: lib/app.dart 23:64
 lib/src/shapes.dart:21:28 radius: lib/app.dart 25:73 lib/src/shapes.dart 21:47 open lib/app.dart 66:6
-lib/src/shapes.dart:24:7 Square: lib/app.dart 23:37 28:11 28:27 37:19 39:16 61:5 77:20 lib/src/shapes.dart 24:62 25:3 34:17 35:3 35:21 35:38 37:10 39:12 54:7 55:7 lib/traps.dart 1:46
+lib/src/shapes.dart:24:7 Square: lib/app.dart 23:37 28:11 28:27 37:19 39:16 61:5 77:20 86:15 87:3 lib/src/shapes.dart 24:62 25:3 34:17 35:3 35:21 35:38 37:10 39:12 54:7 55:7 lib/traps.dart 1:46
 lib/src/shapes.dart:25:17 side: lib/app.dart 78:14 lib/src/shapes.dart 26:17
 lib/src/shapes.dart:28:10 _side: lib/src/shapes.dart 26:9 29:22 30:29 32:22 32:30
-lib/src/shapes.dart:29:14 side: lib/app.dart 25:60 29:9 30:9 32:12 33:23 38:23 39:24 81:14 81:28 83:7 83:35 lib/src/shapes.dart 35:45 35:58 39:23 54:14 55:21
-lib/src/shapes.dart:30:7 side: lib/app.dart 25:60 29:9 30:9 32:12 33:23 38:23 39:24 81:14 81:28 83:7 83:35 lib/src/shapes.dart 35:45 35:58 39:23 54:14 55:21
+lib/src/shapes.dart:29:14 side: lib/app.dart 25:60 29:9 30:9 32:12 33:23 38:23 39:24 81:14 81:28 83:7 83:35 87:11 lib/src/shapes.dart 35:45 35:58 39:23 54:14 55:21
+lib/src/shapes.dart:30:7 side: lib/app.dart 25:60 29:9 30:9 32:12 33:23 38:23 39:24 81:14 81:28 83:7 83:35 87:11 lib/src/shapes.dart 35:45 35:58 39:23 54:14 55:21
 lib/src/shapes.dart:30:19 value: lib/src/shapes.dart 30:37
 lib/src/shapes.dart:32:14 size: lib/src/shapes.dart 12:14 13:39 34:34 34:55
 lib/src/shapes.dart:34:7 compareTo: lib/app.dart 37:56

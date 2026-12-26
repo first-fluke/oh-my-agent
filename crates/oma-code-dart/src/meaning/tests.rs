@@ -1,12 +1,15 @@
 use super::{Meaning, meaning};
 use crate::testing::Sources;
 
-/// Every marked name, with the types around it.
+/// Every marked name, with the types around it. What it declares itself counts only when it stands for nothing else.
 fn check(files: &[(&str, &str)]) {
     Sources::new(files).check(|types, name| match meaning(types, name) {
         Meaning::Found(all) => Some(all.to_vec()),
-        Meaning::Own(node, []) => Some(vec![node]),
-        Meaning::Own(_, others) => Some(others.to_vec()),
+        Meaning::Own(node) => Some(vec![node]),
+        Meaning::Both(own, others) => others.ok().map(|others| {
+            let set = own.iter().filter(|node| Some(**node) != name.parent());
+            set.chain(others).copied().collect()
+        }),
         Meaning::Nothing => Some(Vec::new()),
         Meaning::Untyped | Meaning::Unknown(_) => None,
     });
@@ -521,6 +524,50 @@ void f(A a, Result<B> r, (A, {B b}) pair, List<B> all, Map<String, B> map, Objec
   if (any case final B b || final B b) {}
   if ((1, any) case (_, B(:final /*=y*/y) || B(:final /*=y*/y))) {}
   if (any case final A a when a./*=x*/x > 1) {}
+}
+",
+    );
+}
+
+#[test]
+fn patterns_that_set_variables() {
+    check_file(
+        r"
+class A { int /*x*/x = 1; B? /*b*/b; }
+class B extends A { int /*y*/y = 1; }
+void f(A a, List<A> all, {int? /*z*/x}) {
+  int /*n*/y;
+  B? /*m*/b;
+  A(:/*=x,z*/x, :/*=b,m*/b) = a;
+  A(b: B(:/*=y,n*/y)?) = a;
+  A(b: /*=m*/b) = a;
+  (:/*=n*/y, x: /*=z*/x) = (y: 1, x: 2);
+  [A(:/*=x,z*/x), ...] = all;
+  {
+    int /*inner*/x;
+    (A(:/*=x,inner*/x), /*=n*/y) = (a, 1);
+  }
+  A(:/*?*/gone) = a;
+  A(gone: /*=n*/y) = a;
+}
+",
+    );
+}
+
+/// Whatever the type of a record is, nobody declares its fields.
+#[test]
+fn fields_of_records_in_patterns() {
+    check_file(
+        r"
+class A { int /*x*/x = 1; }
+typedef Pair = ({int x, A a});
+void f(Pair pair, dynamic any, List<({int x})> all) {
+  final (:/*own*//*=own*/x, a: A(x: /*other*/other)) = pair;
+  final (/*=*/x: one, a: A(/*=x*/x: two)) = gone();
+  final (:/*far*//*=far*/y) = gone();
+  if (any case (:final /*late*//*=late*/z)) { /*=late*/z; }
+  for (final (:/*each*//*=each*/x) in all) { /*=each*/x; }
+  if (any case Pair(:final /*named*//*=named*/x)) { /*=named*/x; }
 }
 ",
     );
