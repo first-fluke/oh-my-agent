@@ -51,8 +51,8 @@ fn targets(
     let tokens = &read.tokens;
     let token = tokens.at(offset)?;
     if tokens.role_of(token) == Role::Argument && !tokens.in_pattern(token) {
-        let field = values.constructor_field(read, token)?;
-        return (!is_stub(&field.path)).then(|| vec![Target::Inside(field)]);
+        let taken = values.keyword(read, token)?;
+        return (!is_stub(&taken.path)).then(|| vec![Target::Inside(taken)]);
     }
     let origin = match tokens.kind(token)? {
         Kind::Name => origins.at(read, token),
@@ -445,6 +445,98 @@ C().|size";
     }
 
     #[test]
+    fn a_keyword_leads_to_the_parameter_that_gets_it() {
+        for (text, expected) in [
+            ("def f(a): ...\nf(|a=1)", "main.py:1:7"),
+            ("def f(a): ...\nassert is_far(f)\nf(|a=1)", "main.py:1:7"),
+            ("async def f(*, a=1, **b): ...\nf(|a=1)", "main.py:1:16"),
+            ("def f(b=1/2, /, a=1): ...\nf(|a=1)", "main.py:1:17"),
+            (
+                "from functools import lru_cache as keep\n@keep\ndef f(a): ...\nf(|a=1)",
+                "main.py:3:7",
+            ),
+            (
+                "from contextlib import contextmanager\n@contextmanager\ndef f(a): ...\nwith f(|a=1): ...",
+                "main.py:3:7",
+            ),
+            (
+                "class A:\n  def f(self, a): ...\nclass B(A): ...\nB().f(|a=1)",
+                "main.py:2:15",
+            ),
+            (
+                "class A:\n  @classmethod\n  def f(cls, a): cls.f(|a=1)",
+                "main.py:3:14",
+            ),
+            (
+                "class A:\n  def __init__(self, a): ...\nA(|a=1)",
+                "main.py:2:22",
+            ),
+            (
+                "class A:\n  a: int\n  def __init__(self, a): ...\nclass B(A): ...\nB(|a=1)",
+                "main.py:3:22",
+            ),
+            (
+                "class A:\n  def __init__(self, a): ...\nclass B(A, far.C):\n  def __init__(self): super().__init__(|a=1)",
+                "main.py:2:22",
+            ),
+            (
+                "class A:\n  def __init__(self, a): ...\nclass B(A):\n  def __init__(self): A.__init__(self, |a=1)",
+                "main.py:2:22",
+            ),
+            (
+                "from dataclasses import dataclass\n@dataclass\nclass A:\n  a: int\n  def __init__(self, a): ...\nA(|a=1)",
+                "main.py:5:22",
+            ),
+            (
+                "from dataclasses import dataclass\n@dataclass\nclass A:\n  a: int\nclass B(A):\n  def __init__(self): super().__init__(|a=1)",
+                "main.py:4:3",
+            ),
+            (
+                "from pydantic import BaseModel\nclass A(BaseModel):\n  a: int\n  def __init__(self, a): ...\nA(|a=1)",
+                "main.py:4:22",
+            ),
+        ] {
+            assert_eq!(led(text).as_deref(), Some(expected), "{text}");
+        }
+    }
+
+    #[test]
+    fn a_keyword_can_belong_to_something_else() {
+        for text in [
+            "def f(a, /, **b): ...\nf(1, |a=1)",
+            "def f(**a): ...\nf(|a=1)",
+            "def f(b): ...\nf(|a=1)",
+            "@far\ndef f(a): ...\nf(|a=1)",
+            "if b:\n  def f(a): ...\nelse:\n  def f(a): ...\nf(|a=1)",
+            "f = lambda a: a\nf(|a=1)",
+            "class A:\n  def __call__(self, a): ...\nA()(|a=1)",
+            // `__init_subclass__` gets it.
+            "class A:\n  def __init__(self, a): ...\nclass B(A, |a=1): ...",
+            // The constructor of a package or a metaclass can come first.
+            "class A:\n  def __init__(self, a): ...\nclass B(far.C, A): ...\nB(|a=1)",
+            "class A(far.B):\n  def __init__(self, a): ...\nA(|a=1)",
+            "class A(metaclass=far.B):\n  def __init__(self, a): ...\nA(|a=1)",
+            "class A:\n  def __new__(cls, *b): ...\n  def __init__(self, a): ...\nA(|a=1)",
+        ] {
+            assert_eq!(led(text), None, "{text}");
+        }
+        // The constructor that is generated for `Cart` does not give it to the one above.
+        for call in [
+            "Cart(|total=1)",
+            "Big().__init__(|total=1)",
+            "Big(|total=1)",
+        ] {
+            let text = format!(
+                "from dataclasses import dataclass\n\
+                 class Item:\n    def __init__(self, total): ...\n\
+                 @dataclass\nclass Cart(Item):\n    size: int\n\
+                 class Big(Cart): ...\n{call}"
+            );
+            assert_eq!(led(&text), None, "{call}");
+        }
+    }
+
+    #[test]
     fn a_generated_constructor_takes_the_names_of_its_fields() {
         for text in [
             "import dataclasses as d\n@d.dataclass(frozen=True, kw_only=True)\nclass Cart:\n    total: int\nCart(|total=1)",
@@ -457,6 +549,60 @@ C().|size";
     }
 
     #[test]
+    fn a_generated_constructor_takes_the_fields_of_the_classes_above() {
+        let head = "\
+from dataclasses import dataclass, field
+from typing import Annotated, Any, Generic, Literal, TypeVar
+from msgspec import Struct
+from pydantic import BaseModel, Field
+from pydantic_settings import BaseSettings
+T = TypeVar('T')
+Json = Any
+Extra = dict[str, Json]
+";
+        for (line, body) in [
+            (
+                11,
+                "@dataclass\nclass Cart(Generic[T]):\n    total: type[T] | T | None = field(default=None)",
+            ),
+            (
+                11,
+                "@dataclass\nclass Item:\n    total: int = 0\nclass Cart(Item): ...",
+            ),
+            (
+                11,
+                "@dataclass\nclass Item:\n    total: int = 0\n@dataclass\nclass Cart(Item):\n    size: int = 1",
+            ),
+            (10, "class Cart(BaseModel):\n    total: Extra | None = None"),
+            // The default belongs to another field.
+            (
+                12,
+                "class Item: ...\n@dataclass\nclass Cart:\n    total: Item\n    all: list[Item] = field(default_factory=list)",
+            ),
+            (
+                11,
+                "class Item(BaseModel): ...\nclass Cart(Item, frozen=True):\n    total: Literal['a', 'b'] = 'a'",
+            ),
+            (
+                10,
+                "class Item(BaseModel):\n    total: list[str] = []\nclass Cart(Item):\n    size: int = 1",
+            ),
+            (
+                10,
+                "class Cart(BaseModel):\n    total: int = Field(default=1, ge=0)",
+            ),
+            (10, "class Cart(BaseSettings):\n    total: bool = False"),
+            (
+                10,
+                "class Cart(Struct, kw_only=True):\n    total: Annotated[int, 'text'] = -1",
+            ),
+        ] {
+            let text = format!("{head}{body}\nCart(|total=1)");
+            assert_eq!(led(&text), Some(format!("main.py:{line}:5")), "{body}");
+        }
+    }
+
+    #[test]
     fn a_keyword_can_belong_to_a_different_constructor() {
         for body in [
             "class Cart:\n    total: int",
@@ -465,16 +611,33 @@ C().|size";
             "@dataclass\nclass Cart:\n    total: int = field(init=False)",
             "@dataclass\nclass Cart:\n    total: int = field(**options)",
             "@dataclass\nclass Cart:\n    total: int = custom_field()",
-            "@dataclass\nclass Cart:\n    total: int\n    def __init__(self, total): ...",
             "@dataclass\nclass Cart:\n    total: int\n    def __new__(cls, total): ...",
             "@dataclass\nclass Cart(Base):\n    total: int",
             "@dataclass\nclass Cart:\n    total: Shared[int]",
             "@dataclass\nclass Cart:\n    total: KW_ONLY",
             "@dataclass\nclass Cart:\n    if flag:\n        total: int",
             "def dataclass(cls): ...\n@dataclass\nclass Cart:\n    total: int",
+            "class Item:\n    total: int\n@dataclass\nclass Cart(Item):\n    size: int",
+            "@dataclass\nclass Item:\n    total: int\nclass Cart(Item):\n    total = 2",
+            "class Cart(BaseModel):\n    total = 1",
+            "class Cart(BaseModel):\n    total: Final[int] = 1",
+            "class Cart(BaseModel):\n    total: 'Shared[int]'",
+            "Size = Shared[int]\nclass Cart(BaseModel):\n    total: Size",
+            "class Cart(BaseModel):\n    total: int = given()",
+            "class Cart(BaseModel):\n    total: int = Field(alias='sum')",
+            "class Cart(BaseModel):\n    total: Annotated[int, Field(alias='sum')]",
+            "class Item(BaseModel):\n    def __init__(self, total): ...\nclass Cart(Item):\n    size: int",
+            "class Cart(BaseModel, metaclass=Meta):\n    total: int",
+            "class Cart(BaseModel, Other):\n    total: int",
+            "class Item:\n    total: int\nclass Cart(Item, BaseModel): ...",
+            "@change\nclass Cart(BaseModel):\n    total: int",
         ] {
             let text = format!(
-                "from dataclasses import dataclass, field, KW_ONLY\nfrom typing import ClassVar as Shared\n{body}\nCart(|total=1)"
+                "from dataclasses import dataclass, field, KW_ONLY\n\
+                 from typing import Annotated, ClassVar as Shared, Final\n\
+                 from pydantic import BaseModel, Field\n\
+                 from somewhere import Meta, Other, change, given\n\
+                 {body}\nCart(|total=1)"
             );
             assert_eq!(led(&text), None, "{body}");
         }
@@ -486,6 +649,7 @@ C().|size";
         let mut unknown = Vec::new();
         for text in [
             "Cart.|size",
+            "if is_big(Cart): Cart.|size",
             "Cart().|size",
             "make().|size",
             "a = Cart()\na.|size",
@@ -621,7 +785,6 @@ C().|size";
             "from shop.|gone import total",
             "import |json",
             "|print()",
-            "def f(a): ...\nf(|a=1)",
             "a = 1\na = 2\n|a",
             "'|total'",
         ] {
