@@ -306,37 +306,50 @@ of them would cost more than the rest of the answer:
 
 ## Benchmark (`oma-code 0.2.3`)
 
-Evaluated once on a sealed multi-repository set of **661** questions covering TypeScript (229), Python (224)
-and Dart (208) across seven categories: `references` (331), `references (no use)` (68), `definition` (49),
-`definition (many)` (all 49 asked together), `outline` (57), `diagnostics` (69) and `live` edits (87).
+The benchmark has **661** questions across multiple repositories in TypeScript (229), Python (224) and Dart
+(208), split into seven categories: `references` (331), `references (no use)` (68), `definition` (49),
+`definition (many)` (all 49 asked together), `outline` (57), `diagnostics` (69) and `live` edits (87). The
+prototype is an unreleased trial version of `oma-code` itself, written in Python with small C++ and
+JavaScript helpers to test the design before `oma-code` was written in Rust; nobody can install it, and it
+is not another product. Comparisons with it show how `oma-code` changed and say nothing about other tools,
+as no other tool has answered these 661 questions. On 25 December 2026, `oma-code 0.2.2` and the prototype
+ran on them blind: `0.2.2` got 636 right (96.2%) and the prototype got 640 (2 wrong and 15 silent).
+Afterwards the causes of what `0.2.2` missed were inspected and repaired in `0.2.3`, and on 26 December
+`0.2.3` answered the same 661 questions, getting 657 right (99.4%). The 657 result shows that those repairs
+work on known questions and is not a blind comparison against the prototype's 640.
 
 ### Accuracy
 
-`oma-code 0.2.3` answered **657 of 661 (99.4%)** right with **0 False Complete** (no wrong or silently
-incomplete answer claiming to be complete), and **49 of 49** batched `definition (many)` questions right.
-That is **+17 right** over the prototype (640/661, 17 False Complete: 2 wrong + 15 silent) and **+21 right**
-over `0.2.2` (636/661) with zero regressions.
+`oma-code 0.2.3` answered **657 of 661 (99.4%)** right (up from 636/661 in `0.2.2` with no regressions),
+called no wrong or silently incomplete answer complete, and got **49 of 49** batched `definition (many)`
+questions right.
 
-| Language | Asked | Right | Wrong | Silent | Open | Refused | False Complete |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| TypeScript | 229 | 227 (99.1%) | 0 | 0 | 2 | 0 | 0 |
-| Python | 224 | 223 (99.6%) | 0 | 0 | 0 | 1 | 0 |
-| Dart | 208 | 207 (99.5%) | 0 | 0 | 0 | 1 | 0 |
-| **Total** | **661** | **657 (99.4%)** | **0** | **0** | **2** | **2** | **0** |
+| Language | Asked | Right | Wrong | Silent | Open | Refused |
+|---|---:|---:|---:|---:|---:|---:|
+| TypeScript | 229 | 227 (99.1%) | 0 | 0 | 2 | 0 |
+| Python | 224 | 223 (99.6%) | 0 | 0 | 0 | 1 |
+| Dart | 208 | 207 (99.5%) | 0 | 0 | 0 | 1 |
+| **Total** | **661** | **657 (99.4%)** | **0** | **0** | **2** | **2** |
 
-The 4 non-right answers never misled the caller:
+The 4 other answers were:
 
-- **2 `open`** (TypeScript `references`): every missing site (6 of 6) was explicitly named in `open` with
-  `why: "undecided"` (100% uncertainty precision).
+- **2 `open`** (TypeScript `references`): all 6 missing places were named in `open` with `why: "undecided"`.
 - **2 `refused`**: 1 Python `references` question exceeding the 1,000 MB per-query memory ceiling (also
   refused by the prototype) and 1 Dart `diagnostics` question in a package with an uninstalled dependency
   (`notInstalled`).
+
+Naming all 6 missing places in `open` does not mean every `open` entry is a real gap: **125 of the 657**
+right answers also name places in `open` when nothing is missing (**76 of 227** in TypeScript,
+**23 of 223** in Python, **26 of 207** in Dart). On the other side, five cases are still left out without
+being named in `open`; see [What an answer does not promise](#what-an-answer-does-not-promise).
 
 ### Speed and memory
 
 Measured in 3 interleaved rounds against the prototype (one question at a time, alternating start order).
 Ratios are per-question medians (`oma-code 0.2.3 / prototype`; lower is better). Resident memory between
-questions is **0 MB** because no daemon stays running.
+questions is **0 MB** because no daemon stays running. The gain in time comes from Dart (0.56x); in
+TypeScript `0.2.3` needs more than the prototype (1.08x time, 1.34x memory), and in Python about the same
+(1.04x time, 1.09x memory).
 
 | Language | Questions | Wall time p50 (p95) | Time ratio | Peak RSS p50 (p95) | Memory ratio | Instructions ratio (with client) |
 |---|---:|---:|---:|---:|---:|---:|
@@ -359,7 +372,7 @@ questions is **0 MB** because no daemon stays running.
 
 - **Hardware and OS**: Apple M5 Pro, 24 GB RAM, macOS (`arm64`).
 - **Program and compilers**: `oma-code 0.2.3` with bundled `tsc 7.0.2` and `ty 1.5.0`, plus Dart SDK `3.14.3`.
-- **Caches and aggregation**: final grading ran once (`JOBS=3`, 3m 30s) with a fresh empty Dart cache;
+- **Caches and aggregation**: the `0.2.3` grading run (`JOBS=3`, 3m 30s) started with an empty Dart cache;
   interleaved timing ran with warm Dart caches on both sides, taking the fastest wall time and median peak
   RSS / instructions across 3 rounds.
 

@@ -383,7 +383,7 @@ These pipelines report a missing source or vendor key instead of silently return
 
 `oma-code` is OMA's own program for questions about code. It searches every file, and finds symbols, definitions, uses and errors in TypeScript, JavaScript, Python and Dart. In supported hosts the agent also learns after each edit which errors are new. A question starts what it needs and ends it again, so nothing keeps running. Provider selection is independent of the agent runtime; capabilities vary by provider and host.
 
-On a sealed 661-question benchmark across TypeScript, Python and Dart, `oma-code 0.2.3` answered **657/661 (99.4%)** right with **0 False Complete** (0 wrong, 0 silent; 2 explicitly `open`, 2 `refused`; 49/49 batched definitions) at **89 ms** median wall time, **35 MB** median peak RSS, and **0 MB** resident between questions (0.94x wall time and 0.91x instructions vs prototype on Apple M5 Pro). Full numbers: [`crates/README.md`](./crates/README.md#benchmark-oma-code-023) · [Capability Providers](./docs/capability-providers.md#oma-code).
+On 661 questions about TypeScript, Python and Dart code, `oma-code 0.2.3` answers 657 right and calls no wrong or incomplete answer complete, at a median of 89 ms and 35 MB with nothing left running in between. This is a second run on the same questions after fixes, not a blind test. The first, blind run with `0.2.2` got 636 right. Full numbers: [`crates/README.md`](./crates/README.md#benchmark-oma-code-023) · [Capability Providers](./docs/capability-providers.md#oma-code).
 
 Agents coordinate through plain files in `.agents/state/`, with no outside service. Details: [Capability Providers](./docs/capability-providers.md).
 

@@ -272,30 +272,38 @@ tells the agent: [Diagnostic feedback](../web/docs/guide/configuration-reference
 
 ### Benchmark (`oma-code 0.2.3`)
 
-On a sealed multi-repository evaluation set of **661** questions (`references`,
-`references (no use)`, `definition`, `definition (many)`, `outline`, `diagnostics`,
-`live`), `oma-code 0.2.3` answered **657/661 (99.4%)** right with **0 False Complete**
-(0 wrong, 0 silent) and **49/49** batched definitions right (+17 right over the prototype's
-640/661 with 17 False Complete; +21 over `0.2.2` with zero regressions):
+On **661** questions across multiple repositories (`references`, `references (no use)`,
+`definition`, `definition (many)`, `outline`, `diagnostics`, `live`), `oma-code 0.2.3`
+answered **657/661 (99.4%)** right (0 wrong, 0 silently incomplete; **49/49** batched
+definitions right). This was a second run on 26 December 2026 after fixing what `0.2.2`
+missed in the first, blind run on 25 December (`0.2.2` got 636/661, 96.2%). The prototype
+is an unreleased trial version of `oma-code` itself, written in Python with small C++ and
+JavaScript helpers to test the design before `oma-code` was written in Rust; nobody can
+install it, and it is not another product. Comparisons with it show how `oma-code` changed
+and say nothing about other tools, as no other tool has answered these 661 questions. The
+prototype got 640/661 (2 wrong and 15 silent) in that blind run, so 657 is not a blind
+comparison against it:
 
-| Language | Asked | Right | Open | Refused | False Complete | Wall time p50 | Peak RSS p50 |
+| Language | Asked | Right | Open | Refused | Wrong or silent | Wall time p50 | Peak RSS p50 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | TypeScript | 229 | 227 (99.1%) | 2 | 0 | 0 | 52 ms | 78 MB |
 | Python | 224 | 223 (99.6%) | 0 | 1 | 0 | 101 ms | 35 MB |
 | Dart | 208 | 207 (99.5%) | 0 | 1 | 0 | 93 ms | 26 MB |
 | **Total** | **661** | **657 (99.4%)** | **2** | **2** | **0** | **89 ms** | **35 MB** |
 
-- **Explicit uncertainty**: both `open` answers (TypeScript `references`) named all 6 of 6
-  missing sites explicitly (`why: "undecided"`). The 2 refusals are 1 Python query exceeding
-  the 1,000 MB per-query memory ceiling and 1 Dart file in a package with an uninstalled
-  dependency (`notInstalled`).
+- **Open and refused answers**: both `open` answers (TypeScript `references`) named all 6
+  missing places (`why: "undecided"`), while 125 of the 657 right answers also named places
+  in `open` when nothing was missing (76 of 227 TypeScript, 23 of 223 Python, 26 of 207
+  Dart). The 2 refusals are 1 Python query exceeding the 1,000 MB per-query memory ceiling
+  and 1 Dart file in a package with an uninstalled dependency (`notInstalled`).
 - **Speed and memory** (3-round interleaved comparison vs prototype, 659 questions): **0.94x**
   wall time (p50 89 ms vs 116 ms), **1.05x** peak RSS (p50 35 MB vs 42 MB), **0.91x**
-  instructions (including the prototype's Python client), and **0 MB** resident between
-  questions.
+  instructions including the prototype's Python client (**1.10x** without it), and **0 MB**
+  resident between questions. The time gain comes from Dart (0.56x); TypeScript takes more
+  than the prototype (1.08x time, 1.34x memory) and Python about the same (1.04x, 1.09x).
 - **Conditions**: Apple M5 Pro (24 GB, macOS `arm64`), `oma-code 0.2.3` with `tsc 7.0.2`,
-  `ty 1.5.0`, and Dart SDK `3.14.3`; single final grading run with an empty Dart cache,
-  interleaved timing with warm Dart caches on both sides. See
+  `ty 1.5.0`, and Dart SDK `3.14.3`; the `0.2.3` grading run started with an empty Dart
+  cache, and interleaved timing used warm Dart caches on both sides. See
   [`crates/README.md`](../crates/README.md#benchmark-oma-code-023) for full p95 and
   per-language ratio tables.
 
