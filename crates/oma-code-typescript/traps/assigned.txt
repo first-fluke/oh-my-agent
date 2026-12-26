@@ -1,0 +1,36 @@
+=== tsconfig.json
+{
+  "compilerOptions": {
+    "strict": true, "module": "esnext", "moduleResolution": "bundler", "target": "es2022", "types": [], "allowJs": true,
+    "noEmit": true, "jsx": "preserve"
+  },
+  "include": ["src"]
+}
+=== src/page.ts
+export function Page() { return 1; }
+Page.layout = (inner: number) => inner; // is:Page.layout/layout
+export const Shop = () => 1;
+Shop.title = "shop"; // is:Shop.title/title
+export const other = { layout: 1, title: 2 };
+=== src/cart.js
+export class Cart {
+  constructor() {
+    this.total = 1; // is:Cart.total/total
+  }
+  sum() { return this.total; } // use:Cart.total/total
+}
+export class Order {
+  constructor() { this.total = 2; } // other:Cart.total/total for:others
+}
+export function Old() { return 1; }
+Old.make = function () { return new Cart(); }; // is:Old.make/make
+=== src/uses.ts
+import { Page, Shop, other } from "./page";
+export const a = Page.layout(1); // use:Page.layout/layout
+export const { title } = Shop; // use:Shop.title/title
+export const b = [other.layout, other.title]; // other:Page.layout/layout other:Shop.title/title
+=== src/script.js
+import { Cart, Old, Order } from "./cart";
+export const a = new Cart().total; // use:Cart.total/total
+export const b = Old.make().total; // use:Old.make/make use:Cart.total/total
+export const c = new Order().total; // other:Cart.total/total

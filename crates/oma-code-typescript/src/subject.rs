@@ -5,6 +5,7 @@ use oma_code_core::{Position, ProjectPath, Reason, Refusal, SourceText};
 use crate::graph::is_script;
 use crate::names::Reach;
 use crate::pinned::{Kind, Part};
+use crate::role::loaded_path;
 use crate::statements::{DEFAULT, Reader, Statements};
 use crate::tree::{Node, Tree};
 
@@ -132,10 +133,13 @@ impl<'s> Source<'s> {
             _ => self.named(name),
         };
         match subject {
-            Some(subject) => Ok(Asked {
-                subjects: vec![subject],
-                is_constructor,
-            }),
+            Some(subject) => {
+                let others = self.others(name, &subject);
+                Ok(Asked {
+                    subjects: std::iter::once(subject).chain(others).collect(),
+                    is_constructor,
+                })
+            }
             None if computed => {
                 let message = "the name is computed, so its uses cannot be found by it";
                 Err(refuse(Reason::Unsupported, message))
@@ -160,6 +164,8 @@ impl<'s> Source<'s> {
         let variable = holds.then(|| self.named(holder.child(Part::Name)));
         let mut names: Vec<_> = self.named(class.child(Part::Name)).into_iter().collect();
         names.extend(variable.flatten());
+        let (given, variable) = self.given(class);
+        names.extend(given.into_iter().chain(variable));
         let modifiers = class.child(Part::Modifiers);
         let mut modifiers = modifiers.children();
         if names.is_empty()
@@ -168,6 +174,94 @@ impl<'s> Source<'s> {
             names.push(self.default(class, self.begin(word)));
         }
         names
+    }
+
+    /// The other names of what goes by this one. A file can give a value to others right where it makes it:
+    /// `const sum = module.exports = function total() {}`, `module.exports = { sum: function total() {} }`,
+    /// `export = class Total {}`. The name in there is only for the function or class itself, and the variable for this file,
+    /// so who asks by one of these two means all of them. Who asks by a name for others means no other one of these.
+    fn others(&self, name: Node<'s>, asked: &Subject) -> Vec<Subject> {
+        let mut declared = match name.kind() {
+            Kind::EXPORT_ASSIGNMENT => name,
+            _ => name.parent(),
+        };
+        let is_own = is_nested(declared);
+        let is_for_all = is_own || declared.kind() == Kind::VARIABLE_DECLARATION;
+        if declared.parent().child(Part::Left) == declared {
+            declared = declared.parent();
+        }
+        let value = match is_own {
+            true => declared,
+            false => value_in(declared),
+        };
+        let (mut given, variable) = match value.is_missing() {
+            true => (self.exported(declared), None),
+            false => self.given(value),
+        };
+        given.retain(|one| is_for_all || one.begin == asked.begin);
+        if given.is_empty() {
+            return given;
+        }
+        let own = is_nested(value).then(|| self.named(value.child(Part::Name)));
+        given.extend(variable.into_iter().chain(own.flatten()));
+        given.retain(|one| one != asked);
+        given
+    }
+
+    /// What others get to a value by when it is given to them right there, and the variable that keeps it, too.
+    fn given(&self, value: Node<'s>) -> (Vec<Subject>, Option<Subject>) {
+        let mut given = Vec::new();
+        for outer in value.above() {
+            match outer.kind() {
+                Kind::PARENTHESIZED_EXPRESSION => {}
+                Kind::EXPORT_ASSIGNMENT => {
+                    given.push(self.default(outer, self.word(outer)));
+                    break;
+                }
+                Kind::PROPERTY_ASSIGNMENT => {
+                    given.extend(self.exported(outer));
+                    break;
+                }
+                Kind::VARIABLE_DECLARATION if !given.is_empty() => {
+                    return (given, self.named(outer.child(Part::Name)));
+                }
+                _ if !assigns(outer) => break,
+                _ if is_of_module(outer) => {
+                    given.extend(self.named(outer.child(Part::Left).child(Part::Name)));
+                }
+                _ => {}
+            }
+        }
+        (given, None)
+    }
+
+    /// A key in `module.exports = { total: () => 1 }` is a name of the module, and a property of what this is as an object.
+    fn exported(&self, entry: Node<'s>) -> Vec<Subject> {
+        let Some(key) = self.named(entry.child(Part::Name)) else {
+            return Vec::new();
+        };
+        if !is_all(entry.parent()) {
+            return Vec::new();
+        }
+        let name = Subject {
+            reach: Reach::Importers,
+            is_member: false,
+            ..key.clone()
+        };
+        vec![key, name]
+    }
+
+    /// The word at which the compiler knows what is exported: `default`, and `export` in `export = cart`.
+    fn word(&self, export: Node) -> u32 {
+        let begin = self.begin(export);
+        let (text, at) = (self.text.as_str(), self.text.from_utf16(begin));
+        let mut reader = Reader { text, at };
+        reader.token();
+        reader.skip();
+        match text[reader.at..].starts_with(DEFAULT) {
+            true => self.text.to_utf16(reader.at),
+            false => begin,
+        }
     }
 
     /// What is exported without a name is called by the word that says so.
@@ -187,7 +281,12 @@ impl<'s> Source<'s> {
             (declared, own) = (declared.parent(), declared);
         }
         let place = self.begin(name) + quoted..name.end() - quoted;
-        (declared.child(Part::Name) == own).then(|| self.subject(declared, &name.text(), place))
+        // `module.exports = () => 1` says the same as `export default () => 1`.
+        let text = match is_whole(declared) {
+            true => DEFAULT.into(),
+            false => name.text(),
+        };
+        (declared.child(Part::Name) == own).then(|| self.subject(declared, &text, place))
     }
 
     /// Where the text of a node begins, behind the space and the comments in front of it.
@@ -230,6 +329,10 @@ impl<'s> Source<'s> {
                 _ if has_modifier(declared, Kind::PRIVATE_KEYWORD) => Reach::Private,
                 _ => Reach::Holders,
             };
+        }
+        if declared.kind() == Kind::PROPERTY_ACCESS_EXPRESSION {
+            // `exports.total = 1`, wherever it stands
+            return Reach::Importers;
         }
         if INNER.contains(&declared.kind()) {
             return Reach::File;
@@ -322,22 +425,21 @@ fn binds_name(pattern: Node, name: &str) -> bool {
     }
 }
 
-/// Is it something that others get to by a value of a type?
+/// Is it something that others get to by a value of a type? `this.total = 1` and `Page.layout = wide` declare such a
+/// thing as well, and `exports.total = 1` a name of the module.
 pub fn is_member(declared: Node) -> bool {
+    let is_assigned = declared.kind() == Kind::PROPERTY_ACCESS_EXPRESSION;
     // `constructor(private total: number)`
     let is_property = declared.kind() == Kind::PARAMETER
         && declared.parent().kind() == Kind::CONSTRUCTOR
         && !declared.child(Part::Modifiers).is_missing();
-    is_property || MEMBERS.contains(&declared.kind())
+    is_property
+        || is_assigned && !is_of_module(declared.parent())
+        || MEMBERS.contains(&declared.kind())
 }
 
 /// `require("x")`, `exports.a = 1` or `module.exports = 1`: these make a module of a JavaScript file.
 fn is_of_module(node: Node) -> bool {
-    let is_name = |node: Node, name| node.kind() == Kind::IDENTIFIER && node.text() == name;
-    let is_whole = |node: Node| {
-        let (of, name) = (node.child(Part::Expression), node.child(Part::Name));
-        is_name(of, "module") && is_name(name, "exports")
-    };
     match node.kind() {
         Kind::CALL_EXPRESSION => {
             let arguments = node.child(Part::Arguments).children();
@@ -346,11 +448,77 @@ fn is_of_module(node: Node) -> bool {
         Kind::BINARY_EXPRESSION => {
             let left = node.child(Part::Left);
             let of = left.child(Part::Expression);
-            let assigns = node.child(Part::OperatorToken).kind() == Kind::EQUALS_TOKEN;
-            assigns && (is_whole(left) || is_whole(of) || is_name(of, "exports"))
+            assigns(node) && (is_whole(left) || is_whole(of) || is_name(of, "exports"))
         }
         _ => false,
     }
+}
+
+fn is_name(node: Node, name: &str) -> bool {
+    node.kind() == Kind::IDENTIFIER && node.text() == name
+}
+
+/// `module.exports`
+fn is_whole(node: Node) -> bool {
+    let (of, name) = (node.child(Part::Expression), node.child(Part::Name));
+    is_name(of, "module") && is_name(name, "exports")
+}
+
+fn assigns(node: Node) -> bool {
+    let sign = node.child(Part::OperatorToken);
+    node.kind() == Kind::BINARY_EXPRESSION && sign.kind() == Kind::EQUALS_TOKEN
+}
+
+/// Is it a function or class whose name is only for itself?
+fn is_nested(value: Node) -> bool {
+    [Kind::FUNCTION_EXPRESSION, Kind::CLASS_EXPRESSION].contains(&value.kind())
+}
+
+/// Is this object all that a module gives to others, as in `module.exports = exports = { total }` and `export = { total }`?
+fn is_all(object: Node) -> bool {
+    if object.kind() != Kind::OBJECT_LITERAL_EXPRESSION {
+        return false;
+    }
+    let is_inner = |outer: &Node| {
+        outer.kind() == Kind::PARENTHESIZED_EXPRESSION
+            || assigns(*outer) && !is_whole(outer.child(Part::Left))
+    };
+    let outer = object.above().find(|outer| !is_inner(outer));
+    outer.is_some_and(|outer| assigns(outer) || outer.is_export_equals())
+}
+
+/// What a declaration has as its value: the class in `module.exports = exports = (class Cart {})`.
+fn value_in(declared: Node) -> Node {
+    let mut value = match declared.kind() {
+        Kind::EXPORT_ASSIGNMENT => declared.child(Part::Expression),
+        Kind::BINARY_EXPRESSION => declared.child(Part::Right),
+        _ => declared.child(Part::Initializer),
+    };
+    loop {
+        value = match value.kind() {
+            Kind::PARENTHESIZED_EXPRESSION => value.child(Part::Expression),
+            _ if assigns(value) => value.child(Part::Right),
+            _ => return value,
+        }
+    }
+}
+
+/// The path of the module that this one is the same as, in `module.exports = require("./cart")`.
+pub fn passed_module(assignment: Node) -> Option<Node> {
+    let is_it = is_whole(assignment.child(Part::Left));
+    is_it.then(|| loaded_path(value_in(assignment))).flatten()
+}
+
+/// What else the compiler can have as the declaration for others: the assignment in `exports.total = 1`, and the class in
+/// `module.exports = class Cart {}` and `export = class Cart {}`.
+pub fn given_by<'t>(tree: &'t Tree, subject: &Subject) -> Vec<Node<'t>> {
+    let assignment = tree.name_at(subject.end).parent().parent();
+    if is_of_module(assignment) {
+        return vec![assignment, value_in(assignment)];
+    }
+    let export = (subject.name == DEFAULT).then(|| tree.around(subject.begin));
+    let export = export.filter(|export| export.kind() == Kind::EXPORT_ASSIGNMENT);
+    export.map_or(Vec::new(), |export| vec![value_in(export)])
 }
 
 fn has_modifier(declared: Node, kind: Kind) -> bool {
@@ -383,7 +551,8 @@ mod tests {
         for subject in &asked.subjects {
             let from = text.from_utf16(subject.begin);
             let written = &text.as_str()[from..text.from_utf16(subject.end)];
-            assert_eq!(written, subject.name, "{marked}");
+            let is_whole = written.starts_with("export") && subject.name == DEFAULT;
+            assert!(is_whole || written == subject.name, "{marked}");
         }
         Ok(asked)
     }
@@ -462,6 +631,13 @@ mod tests {
         ] {
             let common = format!("function |close() {{}} {text}");
             assert_eq!(reach("a.js", &common), wanted, "{text}");
+        }
+        for marked in [
+            "exports.|total = 1;",
+            "module.exports.|total = () => 1;",
+            "function f() { exports.|total = 1; }",
+        ] {
+            assert_eq!(reach("a.js", marked), Reach::Importers, "{marked}");
         }
         for (text, wanted) in [
             ("exports.open = 1;", Reach::File),
@@ -566,6 +742,8 @@ mod tests {
             ("interface Cart { |total(): 1 }", Reach::Holders),
             ("const cart = { |total: 1 };", Reach::Holders),
             ("const cart = { |1: 1 };", Reach::Holders),
+            ("function Cart() { this.|total = 1; }", Reach::Holders),
+            ("export function Cart() {} Cart.|total = 1;", Reach::Holders),
         ] {
             let asked = asked("a.ts", marked).unwrap();
             assert_eq!(asked.subjects[0].reach, wanted, "{marked}");
@@ -589,6 +767,96 @@ mod tests {
             let names: Vec<_> = asked.subjects.iter().map(|one| &one.name).collect();
             assert_eq!(names, wanted, "{marked}");
             assert!(asked.is_constructor, "{marked}");
+        }
+    }
+
+    /// The name of such a function or class is only for itself. Others know it by what it is assigned to.
+    #[test]
+    fn what_a_javascript_file_gives_to_others() {
+        for (marked, wanted) in [
+            ("module.exports = class |Cart {}", &["Cart", "default"][..]),
+            ("module.exports = class { |constructor() {} }", &["default"]),
+            ("module.|exports = () => 1", &["default"]),
+            (
+                "module.|exports = function total() {}",
+                &["default", "total"],
+            ),
+            ("exports.|sum = function total() {}", &["sum", "total"]),
+            (
+                "exports = module.exports = function |total() {}",
+                &["total", "default"],
+            ),
+            (
+                "module.exports = exports = (function |total() {})",
+                &["total", "default"],
+            ),
+            (
+                "exports.sum = exports.total = function |total() {}",
+                &["total", "total", "sum"],
+            ),
+            (
+                "function f() { exports.cart = class |Cart {} }",
+                &["Cart", "cart"],
+            ),
+            ("exports.total = wrap(function |total() {})", &["total"]),
+            ("exports.cart = { total: function |total() {} }", &["total"]),
+            (
+                "module.exports = { sum: function |total() {} }",
+                &["total", "sum", "sum"],
+            ),
+            (
+                "module.exports = { |sum: function total() {} }",
+                &["sum", "sum", "total"],
+            ),
+            (
+                "exports = module.exports = ({ |sum() {} })",
+                &["sum", "sum"],
+            ),
+            ("export = { |sum }", &["sum", "sum"]),
+            ("export default { |sum }", &["sum"]),
+            ("exports = { |sum: 1 }", &["sum"]),
+            (
+                "const |cart = module.exports = class Cart {}",
+                &["cart", "default", "Cart"],
+            ),
+            (
+                "const cart = module.exports = class |Cart {}",
+                &["Cart", "default", "cart"],
+            ),
+            (
+                "const cart = exports.shop = module.|exports = {}",
+                &["default", "cart"],
+            ),
+            ("const |cart = function total() {}", &["cart"]),
+            ("exports.total = function sum(|total) {}", &["total"]),
+            ("export = class |Cart {}", &["Cart", "default"]),
+            ("export = (class { |constructor() {} })", &["default"]),
+            (
+                "/** The cart. */ export default (function |total() {})",
+                &["total", "default"],
+            ),
+            ("export default wrap(class |Cart {})", &["Cart"]),
+            ("|export = class Cart {}", &["default", "Cart"]),
+            (
+                "export |default (function total() {})",
+                &["default", "total"],
+            ),
+            (
+                "const cart = function |total() {}; exports.cart = cart",
+                &["total"],
+            ),
+        ] {
+            let asked = asked("a.js", marked);
+            let subjects = asked.unwrap().subjects;
+            let names: Vec<_> = subjects.iter().map(|one| &one.name).collect();
+            assert_eq!(names, wanted, "{marked}");
+            for one in subjects {
+                let is_own =
+                    ["Cart", "cart", "total"].contains(&&*one.name) && one.reach == Reach::File;
+                let is_for_others = one.reach == Reach::Importers && !one.is_member
+                    || one.reach == Reach::Holders && one.is_member;
+                assert!(is_own || is_for_others, "{marked}");
+            }
         }
     }
 

@@ -339,15 +339,17 @@ impl Checker<'_> {
         self.symbol_at(file, name.end() - 1)
     }
 
-    /// What a key of `module.exports = { close, shut: close }` stands for.
+    /// What a key of `module.exports = { close, shut: close }` stands for, and one of `export = { close }`.
     pub fn exported_by(&self, file: &File, entry: Node) -> Reply<Option<Symbol>> {
         let object = entry.parent();
         let holder = object.parent();
         let is_object = object.kind() == Kind::OBJECT_LITERAL_EXPRESSION;
-        if !is_object
-            || holder.kind() != Kind::BINARY_EXPRESSION
-            || !is_exports(holder.child(Part::Left))
-        {
+        let is_exported = match holder.kind() {
+            Kind::BINARY_EXPRESSION => is_exports(holder.child(Part::Left)),
+            // With `export default { close }` it is no name of the module.
+            _ => holder.is_export_equals(),
+        };
+        if !is_object || !is_exported {
             return Ok(None);
         }
         let value = entry.child(Part::Initializer);

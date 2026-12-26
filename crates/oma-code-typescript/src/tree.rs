@@ -39,9 +39,10 @@ const CHILDREN: u32 = 0xFF;
 const INDEX: u32 = 0xFF_FFFF;
 
 /// In the data of the part of a class that names others: it says `implements`, not `extends`. In that of the type
-/// `import("./cart").total`: it has `typeof` in front.
+/// `import("./cart").total`: it has `typeof` in front. In that of an export: it is `export = cart`.
 const IMPLEMENTS: u32 = 1 << 24;
 const TYPEOF: u32 = 1 << 24;
+const EQUALS: u32 = 1 << 24;
 
 /// Where the data of a file says by which node it is a module.
 const MODULE: usize = 44;
@@ -262,6 +263,11 @@ impl<'t> Node<'t> {
         self.kind() == Kind::IMPORT_TYPE && self.number(DATA) & TYPEOF != 0
     }
 
+    /// Is it `export = cart`, and not `export default cart`?
+    pub fn is_export_equals(self) -> bool {
+        self.kind() == Kind::EXPORT_ASSIGNMENT && self.number(DATA) & EQUALS != 0
+    }
+
     /// Could the compiler not read a part of this node?
     pub fn has_mistake(self) -> bool {
         Flags(self.number(FLAGS)).has(nodes::THIS_NODE_OR_ANY_SUB_NODES_HAS_ERROR)
@@ -431,6 +437,20 @@ mod tests {
             ("a.js", "exports.a = 1;", false),
         ] {
             assert_eq!(tree(name, text).is_module(), module, "{text}");
+        }
+    }
+
+    #[test]
+    fn two_ways_to_export_a_value() {
+        for (text, is_equal) in [
+            ("export = cart;", true),
+            ("export default cart;", false),
+            ("export default (class {});", false),
+            ("export { cart };", false),
+        ] {
+            let tree = tree("a.ts", text);
+            let export = tree.root().children().next().unwrap();
+            assert_eq!(export.is_export_equals(), is_equal, "{text}");
         }
     }
 

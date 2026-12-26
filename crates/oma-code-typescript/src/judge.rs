@@ -29,7 +29,7 @@ use crate::role::{
     taken_by,
 };
 use crate::statements::ALL;
-use crate::subject::Subject;
+use crate::subject::{Subject, given_by, passed_module};
 use crate::tree::Node;
 use crate::ways::Import;
 
@@ -178,9 +178,13 @@ impl<'q> Judge<'q> {
             }
             let file = checker.file(&subject.file)?;
             let is_lost = subject.adds && is_lost(checker, &file, subject.begin)?;
-            let symbol = checker.symbol_at(&file, subject.begin)?;
-            let declarations = symbol.map(|symbol| symbol.declarations.into_iter().collect());
-            Ok(declarations.map(|declarations| (declarations, is_lost)))
+            let Some(symbol) = checker.symbol_at(&file, subject.begin)? else {
+                return Ok(None);
+            };
+            let given = given_by(&file.tree, subject).into_iter();
+            let given = given.map(|one| Handle::new(&file, one));
+            let declarations = symbol.declarations.into_iter().chain(given).collect();
+            Ok(Some((declarations, is_lost)))
         };
         let known = checker.decide(&[subject], look)?.pop();
         let Some(Ok(Some((declarations, is_lost)))) = known else {
@@ -408,11 +412,31 @@ impl<'q> Judge<'q> {
                 return Ok(Verdict::Use);
             }
         }
+        for one in &target.declarations {
+            if self.is_passed_on(one)? {
+                return Ok(Verdict::Use);
+            }
+        }
         Ok(if self.is_built(target) {
             BUILT
         } else {
             Verdict::Other
         })
+    }
+
+    /// `module.exports = require("./cart")`, where that is the symbol itself. This module is the same as the other one, but
+    /// the compiler sees a new value in it.
+    fn is_passed_on(&self, declaration: &Handle) -> Reply<bool> {
+        let path = self.checker.path(declaration.file());
+        let Some(loads) = path.and_then(|path| self.names.loads.get(path)) else {
+            return Ok(false);
+        };
+        let file = self.checker.file_by(declaration.file())?;
+        let Some(path) = passed_module(file.tree.node(declaration.index())) else {
+            return Ok(false);
+        };
+        let mut loads = loads.iter().filter(|load| load.is_itself);
+        Ok(loads.any(|load| load.path.start == path.word().start))
     }
 
     /// Does a key of `module.exports = { close, shut: close }` stand for the symbol?
@@ -1060,6 +1084,10 @@ impl<'q> Judge<'q> {
                 None => Verdict::Other,
             });
         };
+        if import_type(name).is_some() && symbol.declarations.iter().any(is_key) {
+            // `typeof import("./cart").total` leads right to the key.
+            return self.imported(symbol);
+        }
         Ok(self.unresolved(symbol)?.unwrap_or(Verdict::Other))
     }
 
