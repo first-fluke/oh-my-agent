@@ -8,6 +8,7 @@ import { verifyAgentDecisions } from "./agent-decisions.js";
 import {
   type AgentRun,
   hasCurrentDecisionRequirements,
+  isAtWork,
   lastRuns,
   listAgentRuns,
   MISSING_CHECKS,
@@ -332,6 +333,27 @@ export function filesInQuestion(
   return now.deliveries(run).filter(({ claimedBy }) => !claimedBy);
 }
 
+/**
+ * The same for the other tasks in the session of a run. It can have changed such
+ * a file, and then its next claim has to name it, because nobody else does.
+ */
+export function othersInQuestion(
+  run: AgentRun,
+  now: FilesNow,
+): (ChangedDelivery & { owner: AgentRun })[] {
+  return lastRuns(now.runs(run.artifactRoot))
+    .filter(
+      ({ sessionId, taskId }) =>
+        sessionId === run.sessionId && taskId !== run.taskId,
+    )
+    .filter(
+      (other) => changedDeliveries(other).length > 0 && claimStands(other),
+    )
+    .flatMap((owner) =>
+      filesInQuestion(owner, now).map((file) => ({ ...file, owner })),
+    );
+}
+
 /** What a finished run proves on the files as they are now. */
 export type Evidence =
   /** Its claim holds. */
@@ -562,7 +584,10 @@ export function runProblem(
   parents: AgentRun[] = [],
 ): string {
   const { artifactRoot, sessionId, taskId, status, exitCode } = run;
-  if (status === "running") return "The last run stopped without a claim";
+  if (status === "running")
+    return isAtWork(run)
+      ? "The last run has no claim on record"
+      : "The last run stopped without a claim";
   if (!contractStillCurrent(artifactRoot, sessionId, taskId, run.contract))
     return "The contract of the task has changed since the last run began";
   if (!hasCurrentDecisionRequirements(run))

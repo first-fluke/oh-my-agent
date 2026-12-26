@@ -63,10 +63,13 @@ import type { RequiredDecision } from "./decision-verifier.js";
 import { keepDelivered, readCopy } from "./delivered-files.js";
 import { atomicWriteJson, emitEvent } from "./events.js";
 import {
+  type ChangedDelivery,
   changedDeliveries,
   claimAgainst,
   claimedAs,
   deliveredAs,
+  foundAs,
+  hasLeft,
   lastClaim,
   noteChanged,
 } from "./file-claims.js";
@@ -83,6 +86,7 @@ import {
   inBrackets,
   lastReceipts,
   listed,
+  othersInQuestion,
   runProblem,
 } from "./run-evidence.js";
 import {
@@ -172,6 +176,17 @@ export interface AgentRun {
    * its `artifacts` alone.
    */
   changedHashes?: Record<string, string | null>;
+  /**
+   * What delivered files of other tasks were like when this run began, if they
+   * were not as claimed, and no earlier run of its own task has left them so.
+   */
+  foundChanged?: Record<string, string | null>;
+  /**
+   * The same for its end, without the files that it found so, and without those
+   * that it has named. Whoever goes on with its work has to claim these files,
+   * or to bring them back.
+   */
+  leftChanged?: Record<string, string | null>;
   unresolved: string[];
   /** What the agent wants a person to know. No decision depends on it. */
   notes?: string[];
@@ -268,6 +283,8 @@ export const RunSchema = z.object({
   ),
   changedFiles: z.array(z.string()),
   changedHashes: z.record(z.string(), hashSchema.nullable()).optional(),
+  foundChanged: z.record(z.string(), hashSchema.nullable()).optional(),
+  leftChanged: z.record(z.string(), hashSchema.nullable()).optional(),
   unresolved: z.array(z.string()),
   notes: z.array(z.string()).optional(),
   artifacts: z.record(z.string(), hashSchema),
@@ -608,6 +625,11 @@ export function beginAgentRun(args: {
           );
         run.tree = { before: noteTree(run) };
       }
+      run.foundChanged = othersChanged(
+        run,
+        now,
+        ({ owner, ...file }) => !previous || !hasLeft(previous, owner, file),
+      );
       pinSessionPlan(args.root, args.sessionId);
     }
     const directory = runtimeStateDir(args.root, "agent-runs");
@@ -639,7 +661,7 @@ export function beginAgentRun(args: {
   }
   return started;
 }
-/** Why the last run of a planned task was not enough. Nothing for a first one. */
+/** What the last run of a planned task has left to do. Nothing for a first one. */
 export function handover(root: string, run: AgentRun): string {
   if (!run.contract) return "";
   const last = goalRuns(
@@ -649,13 +671,37 @@ export function handover(root: string, run: AgentRun): string {
   )
     .filter((earlier) => earlier.sequence < run.sequence)
     .at(-1);
-  if (!last) return "";
-  if (run.evidenceRepair)
-    return `This run repairs the evidence of an earlier one, in one attempt. Do not spawn planning or review tasks. ${evidenceFailureHandoff(last)}`;
+  // One that is still at work has not left anything yet.
+  if (!last || (last.runnerPid && isAtWork(last))) return "";
   const now = new FilesNow();
-  return classifyRunFailure(last, now) === "PRODUCT_FAILURE"
-    ? `An earlier run has worked on this task. ${runProblem(last, now)}.`
-    : "";
+  const problem = run.evidenceRepair
+    ? `This run repairs the evidence of an earlier one, in one attempt. Do not spawn planning or review tasks. ${evidenceFailureHandoff(last, true, now)}`
+    : last.status === "running" ||
+        classifyRunFailure(last, now) === "PRODUCT_FAILURE"
+      ? `An earlier run has worked on this task. ${runProblem(last, now)}.`
+      : "";
+  const left = othersInQuestion(run, now).filter(({ owner, ...file }) =>
+    hasLeft(last, owner, file),
+  );
+  if (left.length === 0) return problem;
+  const names = [...new Set(left.map(({ name }) => name))];
+  const tasks = [...new Set(left.map(({ owner }) => owner.taskId))];
+  const restore = restoreCommands(left, now.runs(root));
+  const one = names.length === 1;
+  return [
+    ...(problem ? [problem] : []),
+    `It has ${last.finishedAt ? "" : "perhaps "}left ${one ? "a delivered file" : "delivered files"} of ${listed(tasks)} changed: ${listed(names)}.`,
+    `Your claim has to name ${one ? "it" : "each of them"} as it is then, in artifacts or in changedFiles, because nobody else stands for ${one ? "it" : "them"}.`,
+    // A repair of the evidence changes no other file.
+    ...(run.evidenceRepair || restore.length === 0
+      ? []
+      : [`Or bring the claimed content back: ${joinNames(restore)}.`]),
+  ].join(" ");
+}
+
+/** Whether a run is not finished and can still be, for all that anybody knows. */
+export function isAtWork({ status, runnerPid }: AgentRun): boolean {
+  return status === "running" && (!runnerPid || isProcessAlive(runnerPid));
 }
 /**
  * Which list of a claim a sentence belongs in. An agent has to get this right at
@@ -1117,6 +1163,12 @@ export function finishAgentRun(
         `Missing or invalid decision evidence: ${(error as Error).message}`,
       );
     }
+    run.leftChanged = othersChanged(
+      run,
+      now,
+      ({ name, current }) =>
+        claimedAs(run, name) !== current && foundAs(run, name) !== current,
+    );
     if (exitCode !== 0) run.status = "failed";
     if (options.stopReason) {
       run.status = "failed";
@@ -1406,6 +1458,58 @@ export function canRepairEvidence(
   );
 }
 
+/** Whether `restore` can bring back what a run has claimed. */
+function hasCopy({ run, content }: ReturnType<typeof lastClaim>, name: string) {
+  return deliveredAs(run, name) && readCopy(run.artifactRoot, content);
+}
+
+/** A changed delivered file, and the run that has delivered it. */
+type FileInQuestion = ChangedDelivery & { owner: AgentRun };
+
+/** What some of the delivered files of other tasks are like, if not as claimed. */
+function othersChanged(
+  run: AgentRun,
+  now: FilesNow,
+  fits: (file: FileInQuestion) => boolean,
+): Record<string, string | null> | undefined {
+  try {
+    const files = othersInQuestion(run, now).filter(fits);
+    if (files.length === 0) return undefined;
+    return Object.fromEntries(files.map((file) => [file.name, file.current]));
+  } catch {
+    // A broken record of another run says nothing about this one.
+    return undefined;
+  }
+}
+
+/**
+ * The commands that bring changed files back as somebody has claimed them last.
+ * Several tasks can write one file, and then the last accepted content is the
+ * one to go back to, because the earlier claims hold with it too.
+ */
+export function restoreCommands(
+  files: FileInQuestion[],
+  runs: AgentRun[],
+): string[] {
+  const claims = files.flatMap(({ name, owner }) => {
+    const claim = lastClaim(owner, name, runs);
+    return hasCopy(claim, name) ? [{ name, owner, last: claim.run }] : [];
+  });
+  const groups = Map.groupBy(claims, ({ last }) => last.runId);
+  return [...groups.values()].flatMap((group) => {
+    const { last } = group[0] ?? {};
+    if (!last) return [];
+    const names = [...new Set(group.map(({ name }) => name))];
+    const all =
+      group.every(({ owner }) => owner.runId === last.runId) &&
+      names.length === changedDeliveries(last).length;
+    const files = names.map((name) =>
+      /[^\w./@+-]/.test(name) ? JSON.stringify(name) : name,
+    );
+    return ["oma agent restore", last.runId, ...(all ? [] : files)].join(" ");
+  });
+}
+
 /**
  * What is wrong with a claim whose checks hold, and what leads out of it. A
  * person reads this in the report of `resume`, and an agent gets it as its task.
@@ -1434,31 +1538,17 @@ export function evidenceFailureHandoff(
       newRun("corrects this"),
     ].join(" ");
 
-  // Several tasks can write one file. Then the content to go back to is that of
-  // the last accepted claim, because the earlier ones hold with it too.
   const runs = now.runs(run.artifactRoot);
   const states = files.map((file) => {
     const last = lastClaim(run, file.name, runs);
-    const copy =
-      deliveredAs(last.run, file.name) &&
-      readCopy(run.artifactRoot, last.content);
     const other = claimAgainst(last.run, file.name, runs);
-    return { ...file, last, copy, other };
+    return { ...file, last, other };
   });
-  const lost = states.filter(({ copy }) => !copy);
-  const restore = [
-    ...Map.groupBy(
-      states.filter(({ copy }) => copy),
-      ({ last }) => last.run.runId,
-    ),
-  ].map(([runId, group]) => {
-    const names = group.map(({ name }) =>
-      /[^\w./@+-]/.test(name) ? JSON.stringify(name) : name,
-    );
-    const all =
-      runId === run.runId && names.length === changedDeliveries(run).length;
-    return ["oma agent restore", runId, ...(all ? [] : names)].join(" ");
-  });
+  const lost = states.filter(({ last, name }) => !hasCopy(last, name));
+  const restore = restoreCommands(
+    files.map((file) => ({ ...file, owner: run })),
+    runs,
+  );
   const one = files.length === 1;
   const it = one ? "it" : "them";
   const bring =

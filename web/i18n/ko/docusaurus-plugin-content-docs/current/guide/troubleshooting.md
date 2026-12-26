@@ -175,7 +175,7 @@ oma agent resume SESSION_ID --dry-run
 | 증상 | 원인 | 해결 |
 |---------|-------|-----|
 | 완료 상태의 클레임이 거부되거나 격하됨 | 현재 파일에서 실패한 검사, `unresolved` 항목, 필수 결정 누락, 누락된 산출물, 또는 변경된 작업 계약 | 검사가 실패했다면 파일을 고친 뒤 `oma agent resume SESSION_ID --no-agents`를 실행하세요. 끝난 실행의 클레임은 바뀌지 않으므로, 미해결 항목이 해결되었거나 결정·산출물이 빠졌을 때는 수정한 클레임으로 새 실행을 시작하세요. 완료를 막지 않는 참고 사항은 `unresolved`가 아니라 `notes`에 적으세요 |
-| 재개 후에도 작업이 `blocked`로 남음 | 자동 재실행 조건(`retry_policy: "safe"`, 재실행 가능한 프롬프트, 남은 시도 횟수)이 부족하거나, 의존 작업이 `blocked`·`failed`·`running` 상태이거나, 검사는 통과했지만 전달 파일이나 클레임이 유효하지 않음(`WORKFLOW_EVIDENCE_FAILURE`) | dry-run 보고서의 이유를 읽고 [작업이 수락되지 않았을 때](./agent-results-and-resume.md#when-a-task-is-not-accepted)에서 해당 항목을 찾으세요. `retry_policy: "safe"`가 없는 고정 계획이라면 작업을 수동으로 다시 실행하거나 새 세션을 시작하세요 |
+| 재개 후에도 작업이 `blocked`로 남음 | 자동 재실행 조건(`retry_policy: "safe"`, 재실행 가능한 프롬프트, 남은 시도 횟수)이 부족하거나, 의존 작업이 `blocked`·`failed`·`running` 상태이거나, 끝나지 않은 작업이 이 작업의 전달 파일을 바꿔 놓았거나, 검사는 통과했지만 전달 파일이나 클레임이 유효하지 않음(`WORKFLOW_EVIDENCE_FAILURE`) | dry-run 보고서의 이유를 읽고 [작업이 수락되지 않았을 때](./agent-results-and-resume.md#when-a-task-is-not-accepted)에서 해당 항목을 찾으세요. `retry_policy: "safe"`가 없는 고정 계획이라면 작업을 수동으로 다시 실행하거나 새 세션을 시작하세요 |
 | 재개가 작업을 재시도하지 않음 | 실행 중인 프로세스, 또는 명확한 `partial`/`failed` 결과가 없는 중단된 네이티브 시도는 중복 작업을 막기 위해 그대로 둠 | 실행 중인 프로세스를 기다리거나, 네이티브 시도를 먼저 마무리하세요 |
 
 전체 수명 주기는 [에이전트 결과 및 재개](./agent-results-and-resume.md)를 참고하세요.

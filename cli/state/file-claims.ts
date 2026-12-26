@@ -101,16 +101,39 @@ function isAccepted(run: AgentRun, name: string, runs: AgentRun[]): boolean {
 }
 
 /**
- * The accepted claims for a file that came after the one of `run`, in their
- * order. A report belongs to its run alone: a reviewer stands for the findings,
- * and nobody who changes them later does.
+ * Whether a delivered file is a report or a record. It belongs to its run alone:
+ * a reviewer stands for the findings, and nobody who changes them later does.
  */
+function isReport({ artifactRoot }: AgentRun, name: string): boolean {
+  return isGeneratedEvidencePath(
+    relative(artifactRoot, resolve(artifactRoot, name)),
+  );
+}
+
+/** What a changed file of another task was like when a run began. */
+export const foundAs = (run: AgentRun, name: string): Content | undefined =>
+  contentIn(run, name, run.foundChanged);
+
+/**
+ * Whether a run of another task has left a changed file of `owner` as it is now,
+ * so that a later run of that task can claim it. One without an end has left no
+ * word about its files. It can have changed any that it has not found so.
+ */
+export function hasLeft(
+  run: AgentRun,
+  owner: AgentRun,
+  { name, current }: ChangedDelivery,
+): boolean {
+  if (isReport(owner, name)) return false;
+  if (claimedAs(run, name) === current) return true;
+  return run.finishedAt === undefined
+    ? foundAs(run, name) !== current
+    : contentIn(run, name, run.leftChanged) === current;
+}
+
+/** The accepted claims for a file that came after that of `run`, in their order. */
 function laterClaims(run: AgentRun, name: string, runs: AgentRun[]) {
-  const { artifactRoot } = run;
-  if (
-    isGeneratedEvidencePath(relative(artifactRoot, resolve(artifactRoot, name)))
-  )
-    return [];
+  if (isReport(run, name)) return [];
   return runs
     .filter((one) => byTime(one, run) > 0)
     .sort(byTime)

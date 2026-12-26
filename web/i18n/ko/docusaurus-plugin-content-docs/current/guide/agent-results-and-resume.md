@@ -17,11 +17,13 @@ OMA는 에이전트 결과를 단순한 프로세스 종료 코드가 아니라 
 | 상태와 이유 | 의미 | 다음 단계 |
 | --- | --- | --- |
 | `ready`, `due: "recheck"` | 검사가 실행되지 않았거나, 검사 뒤 파일이나 의존 작업이 바뀜 | `oma agent resume SESSION_ID --no-agents`를 실행하세요. OMA가 검사를 실행하며 모두 통과하면 클레임이 유지됩니다 |
+| `ready`, `TASK goes first, because its last run has left FILE changed` | 아직 끝나지 않은 다른 작업이 이 작업의 전달 파일을 바꿔 놓음 | `oma agent resume SESSION_ID`를 실행하세요. 그 작업의 에이전트를 먼저 시작합니다. 새 클레임이 그 파일을 담으면 이 작업도 다시 유효해집니다 |
 | `ready`, `due: "agent"` | 작업이 끝나지 않음: 검사 실패, `unresolved` 항목, 또는 에이전트 오류 종료 | 직접 고치거나 `oma agent resume SESSION_ID`로 에이전트를 시작하세요 |
 | `blocked`, `A current contract with retry_policy=safe is required ...` | 작업이 끝나지 않았지만 정책이 `manual`(기본값)이라 OMA가 에이전트를 시작할 수 없음. 이유의 나머지 부분이 원인을 알려 줌 | 직접 고치거나 새 실행을 시작하세요 |
 | `blocked`, `WORKFLOW_EVIDENCE_FAILURE: ... a delivered file is not what was claimed` | 검사는 통과했지만 전달 파일이 바뀌었고, 지금 내용을 담은 나중 클레임도 없음 | [파일 복원 또는 새 내용 클레임](#restore-a-changed-delivered-file) |
 | `blocked`, `WORKFLOW_EVIDENCE_FAILURE: ... its claim does not hold` | 검사는 통과했지만 클레임에 필수 결정, 필드, 또는 전달 파일이 빠짐 | 수정한 클레임으로 새 실행을 한 번 시작하세요 |
 | `blocked`, `A dependency is blocked, failed or still running` | 다른 작업이 끝나기를 기다리는 상태 | 그 작업부터 해결하세요 |
+| `blocked`, `TASK has to be settled first, because ...` | 그 작업이 이 작업의 전달 파일을 바꿔 놓은 채 끝나지 않았고, OMA가 그 작업의 에이전트를 시작할 수 없음 | [그 작업부터 해결하세요](#files-that-several-tasks-write). 그 작업을 이어서 할 사람이 없을 때만 파일을 복원하세요 |
 | `blocked`, `Attempt limit reached` | 계획의 시도 횟수를 모두 써서 새 실행을 시작할 수 없음 | 직접 고치세요 |
 | `running`, 하지만 작업 중인 주체가 없음 | 네이티브 실행이 끝나지 않은 상태 | `partial` 또는 `failed` 클레임으로 실행을 마무리하세요 |
 
@@ -111,7 +113,7 @@ oma agent begin docs docs demo-1 --workspace .
 }
 ```
 
-`begin`은 `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` 아래에 실행 기록을 만들고 작업 계약의 스냅샷을 저장합니다.
+`begin`은 `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` 아래에 실행 기록을 만들고 작업 계약의 스냅샷을 저장합니다. 같은 작업에 앞선 실행이 있었다면, 그 실행이 남긴 할 일을 표준 오류로 알려 줍니다.
 
 ## 컨텍스트 불러오기 및 작업 실행
 
@@ -314,7 +316,10 @@ flowchart TD
   stale -->|no| passed{"Did every check pass?"}
   passed -->|no| safe
   passed -->|yes| files
-  files -->|"no: WORKFLOW_EVIDENCE_FAILURE"| blocked
+  files -->|no| unfinished{"Left like that by the last run of an unfinished task?"}
+  unfinished -->|"no: WORKFLOW_EVIDENCE_FAILURE"| blocked
+  unfinished -->|"yes, but a person has to settle that task"| blocked
+  unfinished -->|"yes, and that task can go on"| waits(["ready (due: recheck): that task goes first"])
   files -->|yes| accepted(["completed after a recheck, otherwise reused"])
   safe -->|yes| ready(["ready (due: agent)"])
   safe -->|no| blocked
@@ -325,7 +330,7 @@ flowchart TD
 - **재검사에는 `retry_policy: "safe"`가 필요 없으며 시도 횟수도 쓰지 않습니다.** 여러 작업이 공유하는 검사는 같은 파일 상태에서 한 번만 실행됩니다.
 - **재검사가 실행되는 조건:** 고정 검사가 아직 실행되지 않았거나, 선언한 입력이 바뀌었거나, 작업 트리의 다른 파일이 바뀌었거나, 상위 작업에 새 에이전트 결과가 생겼을 때입니다. 자체 재검사를 통과한 상위 작업은 최신 상태로 인정됩니다. OMA가 직접 쓰는 파일이나 검사가 실행할 때마다 새로 쓰는 보고서 같은 파일은 변경으로 세지 않습니다.
 - **마지막 재검사 단계:** 마지막 에이전트가 끝난 뒤 파일이 바뀐 작업에 대해 재검사를 한 번 더 실행하고, 검사를 실행하지 않은 채 파일 상태를 다시 확인합니다. 그때도 실패하거나, 파일이 계속 바뀌거나, 전달 파일이 바뀌었는데 이를 담은 나중 클레임이 없는 작업만 `blocked`가 됩니다.
-- **여러 작업이 함께 쓰는 파일:** 체인지로그 같은 전달 파일은 나중에 수락된 클레임이 지금 내용 그대로 담고 있으면 바뀐 것으로 세지 않습니다. [아래 설명](#files-that-several-tasks-write)을 참고하세요.
+- **여러 작업이 함께 쓰는 파일:** 체인지로그 같은 전달 파일은 나중에 수락된 클레임이 지금 내용 그대로 담고 있으면 바뀐 것으로 세지 않습니다. 끝나지 않은 작업이 그 파일을 바꿔 놓았다면 그 작업이 먼저 진행됩니다. [아래 설명](#files-that-several-tasks-write)을 참고하세요.
 - **자동 에이전트 재실행**에는 `retry_policy: "safe"`, 재실행 가능한 프롬프트와 에이전트, 남은 시도 횟수가 필요합니다. 기본 정책은 `manual`입니다. 계획의 `max_attempts` 기본값은 첫 시도를 포함해 `3`이며, `--max-attempts`는 이를 낮출 수만 있고 높일 수는 없습니다.
 - **종료 코드:** `resume`은 모든 작업이 수락될 때만 종료 코드 `0`으로 종료합니다. `--dry-run`은 항상 `0`으로 종료합니다.
 
@@ -466,6 +471,10 @@ oma agent restore 492b44a0-e5db-47e9-b9b3-47f673a333d0 --dry-run
 사라진 줄은 판단에 영향을 주지 않습니다. 하지만 이유에 사라진 줄이 나오면 확인해 보세요. 나중 작업이 앞선 작업의 내용을 덮어썼을 수 있고, 검사가 이를 항상 알아채지는 못합니다.
 
 이 클레임들이 모두 끝난 뒤 누군가 파일을 바꾸면 관련 작업이 모두 `blocked`가 되지만, 결정은 한 번이면 됩니다. 각 이유는 마지막으로 수락된 버전의 실행을 알려 줍니다. 그 버전을 복원하거나, 이 작업들 중 하나의 새 실행에서 새 내용을 클레임하세요.
+
+마지막 작업이 끝나지 않은 경우도 있습니다. 에이전트가 `CHANGELOG.md`에 한 줄을 추가한 뒤 실행이 `partial`로 끝났거나 컴퓨터가 꺼진 경우입니다. 이때는 지금 내용을 맡은 클레임이 없고, 그 작업의 다음 클레임만 이를 맡을 수 있습니다. 그래서 `resume`은 앞선 작업들의 검사가 통과하는 한, 그 작업을 자신이 의존하는 작업보다도 먼저 진행합니다. 앞선 작업들은 `ready`(`due: "recheck"`) 상태로 기다리며, 이유에 먼저 진행할 작업이 나옵니다.
+
+새 에이전트의 프롬프트에는 지난 실행이 바꿔 놓은 파일이 나오고, `oma agent begin`도 같은 내용을 표준 오류에 출력합니다. 에이전트가 클레임 당시 내용으로 되돌리지 않는다면 새 클레임에 그 파일을 담아야 합니다. 둘 다 하지 않으면 앞선 작업들은 `blocked`로 끝납니다. 끝나지 않은 작업이 `manual`인 경우처럼 OMA가 그 작업의 에이전트를 시작할 수 없을 때도 앞선 작업들은 `blocked`가 됩니다. 그 작업을 해결하면 다시 유효해집니다.
 
 `.agents/results/`의 보고서는 그 실행에만 속하므로, 바뀌면 언제나 결정이 필요합니다.
 
