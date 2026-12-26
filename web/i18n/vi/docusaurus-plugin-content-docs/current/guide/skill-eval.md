@@ -29,6 +29,8 @@ utilityLift = weighted_mean(treatment scores) − weighted_mean(baseline scores)
 
 Skill pass khi `utilityLift ≥ 5%`, mỗi arm đã chạy ít nhất hai lần (`--trials`) và khoảng 95% của lift nằm trên 0. Thiếu một trong các điều kiện này thì cảnh báo; không có lift thì fail. Cần ít nhất 5 task có thể chấm để đưa ra verdict.
 
+---
+
 ## Bắt đầu nhanh {#a-minimal-working-fixture-set}
 
 Cần năm fixture để có verdict (`MIN_TASKS = 5`). Đây là bộ tối thiểu cho skill `oma-scholar` giả định. Bốn fixture dùng judge mặc định; `structured-output` dùng checker `assert` deterministic.
@@ -365,7 +367,7 @@ Mỗi entry có provenance để replay sau này biết nó còn áp dụng khô
 | `taskHash` | cả hai arm | toàn bộ task, checker hiệu lực/default judge rubric, và `SKILL_EVAL_PROTOCOL_REVISION` |
 | `runner` | cả hai arm | CLI và model của role `eval`; nếu khác thì có thông báo, nhưng entry vẫn hợp lệ |
 | `trial` | cả hai arm (`--trials` > 1) | ghép baseline và treatment của một lần lặp; không có khi chỉ một trial |
-| `judgeResponse` | judge task | văn bản verdict đã unwrap của judge (có giới hạn), được giữ để score đã lưu có thể được audit |
+| `judgeResponse` | judge task | văn bản verdict đã unwrap của judge (có giới hạn), được giữ để `score` đã lưu có thể được audit |
 
 Arm output được ghi dưới dạng văn bản câu trả lời. Khi một vendor CLI trả về JSON result envelope, field `result` được lưu và chấm; phần envelope bookkeeping không bao giờ bị checker `assert`/`regex` khớp hay bị judge parser đọc.
 

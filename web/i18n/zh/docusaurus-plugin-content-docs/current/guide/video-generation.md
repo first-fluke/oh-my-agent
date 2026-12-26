@@ -88,7 +88,8 @@ oma video generate "product walkthrough" --mode demo --polish --capture ./captur
 
 ---
 
-## 受管的 HyperFrames 工具链与组合编写 {#always-latest-hyperframes--you-author-the-composition}
+<a id=\"always-latest-hyperframes--you-author-the-composition\"></a>
+## 受管的 HyperFrames 工具链与组合编写 {#managed-hyperframes-toolchain-and-composition-authoring}
 
 oh-my-agent **不随附 HyperFrames 组合代码**。每次运行都会在 `<runDir>/hyperframes/` 创建独立项目，由 `oma video compose` 基于最新 npm HyperFrames 搭建骨架（工具链缓存位于 `~/.cache/oma-video/hyperframes/<version>/`，通过 `node_modules` 符号链接共享），并通过 [skills CLI](https://github.com/vercel-labs/skills) 安装来自 [heygen-com/hyperframes](https://github.com/heygen-com/hyperframes) 的 `hyperframes` 与 `hyperframes-cli` 技能。智能体遵循骨架中的 `AUTHORING.md`、这些技能以及 `.agents/skills/oma-video/resources/hyperframes-authoring/` 中的模式规范，编写生成的组合源代码。
 
@@ -248,7 +249,7 @@ oma video doctor --install-strudel     # Strudel music renderer for --music (ins
 | 症状 | 原因或修复 |
 |---------|-------------|
 | 没有生成 MP4 | 合成器、组合或工具链检查失败。运行 `oma video doctor`，然后运行 `oma video compose <runDir>`，修复报告的组合问题，再重新运行 `oma video render <runDir>`。 |
-| 旁白无声（`source: estimated`） | `--voice` 默认为 `none`、无法连接任何语音后端，或后端无法朗读文本；原因记录在 `manifest.json` 的 `warnings` 中。传入所选后端的配置档 `--voice <profile>`（Voicebox 应用中的配置档，或 `voice.backend` 为 `voicestudio` 或 `auto` 时的 VoiceStudio 配置档 ID）并启动该应用，或接受估算时间。 |
+| 旁白无声（`source: estimated`） | `--voice` 默认为 `none`、无法连接任何语音后端，或后端无法朗读文本；原因记录在 `manifest.json` 的 `warnings` 中。传入所选后端的配置档 `--voice <profile>`（Voicebox 应用中的配置档，或 配合 `voice.backend: voicestudio` 或 `auto` 使用的 VoiceStudio 配置档 ID）并启动该应用，或接受估算时间。 |
 | demo 运行以退出码 3 退出并打印录制说明 | 没有提供 `--capture` 文件（使用 `--source web` 时也是如此）；oma 不录制屏幕。用 Cap、QuickTime 或 OBS 录制流程，保存到项目内，然后使用 `--capture ./walkthrough.mp4` 重新运行。 |
 | `--capture` 被拒绝（退出码 4） | 文件不存在、位于项目目录之外，或不是 `.mp4` / `.mov` / `.webm` / `.mkv`。将录制文件复制到项目内，例如 `./captures/demo.mp4`。 |
 | 运行在成本上限处停止（退出码 1） | 累计预估达到了 `--max-usd`。使用 `-y` 或更高的 `--max-usd` 重新运行。 |

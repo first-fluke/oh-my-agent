@@ -88,7 +88,8 @@ Otras herramientas que ejecutan `oma video generate --output json` interpretan u
 
 ---
 
-## Toolchain gestionado de HyperFrames y autoría de composiciones {#always-latest-hyperframes--you-author-the-composition}
+<a id=\"always-latest-hyperframes--you-author-the-composition\"></a>
+## Toolchain gestionado de HyperFrames y autoría de composiciones {#managed-hyperframes-toolchain-and-composition-authoring}
 
 oh-my-agent **no incluye código de composición de HyperFrames**. Cada ejecución obtiene su propio proyecto en `<runDir>/hyperframes/`, preparado por `oma video compose` con la versión más reciente de HyperFrames en npm (caché del toolchain `~/.cache/oma-video/hyperframes/<version>/`, compartida mediante un enlace simbólico a `node_modules`) y con las habilidades `hyperframes` y `hyperframes-cli` de [heygen-com/hyperframes](https://github.com/heygen-com/hyperframes) instaladas mediante la [skills CLI](https://github.com/vercel-labs/skills). El agente escribe el código fuente de la composición generada siguiendo el `AUTHORING.md` del scaffold, las habilidades y la especificación del modo en `.agents/skills/oma-video/resources/hyperframes-authoring/`.
 

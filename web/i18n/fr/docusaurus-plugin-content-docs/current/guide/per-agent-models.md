@@ -14,6 +14,8 @@ OMA lit la configuration partagée dans `.agents/oma-config.yaml`.
 
 Pour connaître toutes les clés de premier niveau et la précédence, consultez la [référence de configuration](/docs/guide/configuration-reference).
 
+Sujets de configuration :
+
 1. Les presets intégrés et les modèles attribués à chaque rôle
 2. La manière dont OMA résout le modèle et la CLI d'un agent
 3. La configuration locale et le preset FreeLLMAPI (`free`)

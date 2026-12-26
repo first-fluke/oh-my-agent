@@ -133,6 +133,8 @@ Plaats taakfixtures onder `.agents/eval/<skill>/`. Dit pad staat binnen `.agents
 
 Bestanden die met `_` beginnen worden bij het laden van taakfixtures overgeslagen. De submap `_rollouts/` bevat vastgelegde outputs van eerdere runs met `--live --record`.
 
+---
+
 ## Schema van een taakfixture {#task-fixture-schema}
 
 Elke fixture is een YAML-bestand met de volgende velden:
