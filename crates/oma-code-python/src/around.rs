@@ -1235,6 +1235,21 @@ impl<'f> Around<'f> {
             .is_some_and(|module| self.everywhere(&module).len() > 1)
     }
 
+    /// The destination of an absolute import that has a single meaning.
+    pub fn unique_module(&self, path: &ProjectPath, module: &[&str]) -> Option<String> {
+        if module.is_empty() {
+            return None;
+        }
+        let leads = self.follow(path, (0, false), module, &[]);
+        let [lead] = leads.as_slice() else {
+            return None;
+        };
+        if self.depends_on_order(lead) {
+            return None;
+        }
+        Some(lead.end().ok()??.to_owned())
+    }
+
     /// Can this file import a file or a package with this name from the project? A plain folder can also have the name of
     /// something that is not there.
     pub fn has_module(&self, path: &ProjectPath, name: &str) -> bool {

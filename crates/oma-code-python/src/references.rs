@@ -396,6 +396,7 @@ impl Search<'_> {
                 rest.put(next_round(round, needs_order, true), [left]);
             }
         }
+        alone::resolve_texts(self.files, self.asked, group, &mut texts, &mut self.uses);
         rest.open.extend(texts);
         if is_last {
             let missing = group.missing();

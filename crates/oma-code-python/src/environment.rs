@@ -407,7 +407,7 @@ pub struct Group<'f> {
     /// The numbers of the files, each as often as somebody asks about it, and the files themselves.
     pub numbers: Vec<usize>,
     files: BTreeSet<ProjectPath>,
-    around: Rc<Around<'f>>,
+    pub around: Rc<Around<'f>>,
     /// The folders that come before all others.
     first: Vec<ProjectPath>,
 }
