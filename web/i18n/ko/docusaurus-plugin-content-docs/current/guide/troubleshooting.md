@@ -42,7 +42,8 @@ oma doctor --json
 | `No complete test selection for affected paths: ...` | 그래프에 해당 경로에 대한 완전한 테스트 선택이 없음 | `--required`를 사용하세요 |
 | `The spawning parent finalizes managed runs; write the claim file instead` | `oma agent spawn`으로 시작된 실행에서 `oma agent finish`를 호출함 | 주입된 경로에 클레임(claim)을 쓰세요. 실행은 상위 프로세스가 마무리합니다 |
 | `<file> is not the claim of run <id> ...` | 클레임 파일이 실행 시작 전에 작성되었거나 다른 실행의 `claimPath`임. 실행은 열린 상태로 남음 | 이 실행의 `claimPath`에 클레임을 쓰고 `oma agent finish`를 다시 실행하세요 |
-| `A recheck is due, because ...` | 고정 검사가 아직 실행되지 않았거나, 검사 이후 파일이 바뀌었거나, 이 작업이 의존하는 작업에 새 결과가 생김 | 에이전트 없이 검사만 실행하려면 `oma agent resume SESSION_ID --no-agents`를, 전체 재개는 `oma agent resume SESSION_ID`를 실행하세요 |
+| `A recheck is due, because ...` | 고정 검사가 아직 실행되지 않았거나, 에이전트 세션에서만 실패했거나, 검사 이후 파일이 바뀌었거나, 이 작업이 의존하는 작업에 새 결과가 생김 | 에이전트 없이 검사만 실행하려면 `oma agent resume SESSION_ID --no-agents`를, 전체 재개는 `oma agent resume SESSION_ID`를 실행하세요 |
+| `The last run is failed: <check> failed with exit code <n> ...` | 고정 검사가 실패한 뒤 바뀐 것이 없음 | 파일을 고친 뒤 `oma agent resume SESSION_ID --no-agents`를 실행하세요. 샌드박스, 만료된 로그인, 꺼져 있던 서비스가 원인이었다면 이를 해결하고 같은 명령에 `--rerun-failed`를 붙여 실행하세요 |
 | `WORKFLOW_EVIDENCE_FAILURE: ... a delivered file is not what was claimed ...` | 검사는 통과했지만 클레임 이후 전달 파일(`artifacts`)이 바뀌었고, 지금 내용을 담은 나중 클레임도 없음 | 이유에 나온 `oma agent restore` 명령을 `--dry-run`으로 실행해 차이를 확인한 뒤, 옵션 없이 실행해 클레임 당시 파일을 되돌리거나 새 실행으로 새 내용을 클레임하세요 |
 | `WORKFLOW_EVIDENCE_FAILURE: ... its claim does not hold ...` | 검사는 통과했지만 클레임에 필수 결정, 필드, 또는 전달 파일이 빠짐 | 수정한 클레임으로 새 실행을 한 번 시작하세요 |
 | `Nobody has checked this: ...` | 검사가 필요했지만 `--no-recheck` 옵션, 같은 폴더에서 진행 중인 다른 실행, 또는 재검사 중단 때문에 OMA가 실행하지 않음 | 같은 폴더에서 다른 실행이 끝나면 `oma agent resume SESSION_ID --no-agents`를 실행하세요 |

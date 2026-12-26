@@ -55,6 +55,10 @@ export function registerAgentCommands(program: Command): void {
     )
     .option(...NO_RECHECK)
     .option(
+      "--rerun-failed",
+      "Run failed checks again although no file has changed: a sandbox, an old login or a service that was down can have been the reason",
+    )
+    .option(
       "--max-attempts <count>",
       "Maximum attempts per task including the original",
       "3",

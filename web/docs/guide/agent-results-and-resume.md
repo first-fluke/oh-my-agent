@@ -16,9 +16,10 @@ Run `oma agent resume SESSION_ID --dry-run` first. It runs nothing, changes noth
 
 | Status and reason | What it means | Next step |
 | --- | --- | --- |
-| `ready`, `due: "recheck"` | A check has not run, or a file or a dependency changed after it ran | Run `oma agent resume SESSION_ID --no-agents`. OMA runs the checks, and the claim holds if they pass |
+| `ready`, `due: "recheck"` | A check has not run, a file or a dependency changed after it ran, or it failed only in the session of an agent | Run `oma agent resume SESSION_ID --no-agents`. OMA runs the checks, and the claim holds if they pass |
 | `ready`, `TASK goes first, because its last run has left FILE changed` | Another task is not done, and it has changed a file that this one delivered | Run `oma agent resume SESSION_ID`. It starts an agent for that task first. This one holds again once the new claim names the file |
 | `ready`, `due: "agent"` | The work is not done: a check fails, `unresolved` names an open point, or the agent ended with an error | Fix it yourself, or run `oma agent resume SESSION_ID` to start an agent |
+| `ready` or `blocked`, `... If something else than the files is the reason, ...` | A check failed, and nothing has changed since. The work can be wrong, but the reason can also be a sandbox, an old login, or a service that was down | If it is not the work, settle the reason and [run the check again](#run-a-failed-check-again---rerun-failed): `oma agent resume SESSION_ID --no-agents --rerun-failed` |
 | `blocked`, `A current contract with retry_policy=safe is required ...` | The work is not done, and OMA may not start an agent, because the policy is `manual` (the default). The rest of the reason names the cause | Fix it yourself, or begin a new run |
 | `blocked`, `WORKFLOW_EVIDENCE_FAILURE: ... a delivered file is not what was claimed` | The checks hold, but a delivered file has changed, and no later claim names it as it is now | [Restore the file or claim its new content](#restore-a-changed-delivered-file) |
 | `blocked`, `WORKFLOW_EVIDENCE_FAILURE: ... its claim does not hold` | The checks hold, but the claim lacks a required decision, a field, or a delivered file | Begin one new run with a corrected claim |
@@ -29,7 +30,9 @@ Run `oma agent resume SESSION_ID --dry-run` first. It runs nothing, changes noth
 
 **To fix it yourself**, change the files and run `oma agent resume SESSION_ID --no-agents`. OMA runs the check again because a file has changed, and the old claim holds if it passes. This needs no new claim, no new run, and no attempt, and it also works with `retry_policy: "manual"`.
 
-**Begin a new run** when no change of a file can help. A finished run keeps its claim. So you need a new run when an open point is settled or was only a remark (put it in `notes` this time), when a required decision is missing, or when a check failed because of something outside the project, such as a missing network connection.
+**Run a failed check again** when the files are right and something else was the reason, such as a sandbox without a network or a service that was down. Settle that, then run `oma agent resume SESSION_ID --no-agents --rerun-failed`. This needs no new claim, no new run, and no attempt either.
+
+**Begin a new run** when neither of these can help. A finished run keeps its claim. So you need a new run when an open point is settled or was only a remark (put it in `notes` this time), or when a required decision is missing.
 
 Only a session with a plan can be resumed. Without a plan, the reason stands in `unresolved` in the output of `finish`.
 
@@ -152,10 +155,13 @@ oma agent verify 492b44a0-e5db-47e9-b9b3-47f673a333d0 --required
       "before": "3a3f0841…",
       "after": "3a3f0841…"
     },
-    "alone": true
+    "alone": true,
+    "place": "claude"
   }
 ]
 ```
+
+`place` names the agent in whose session the check ran, with the signs of its sandbox, for example `codex (CODEX_SANDBOX_NETWORK_DISABLED)`. The receipt of a check that you run in your own terminal has no `place`.
 
 You can also record any single command:
 
@@ -198,7 +204,7 @@ Write the claim file:
 - `changedFiles` lists every file that you changed, moved, or removed. OMA notes their hashes, so it knows later which run stands for [a file that several tasks write](#files-that-several-tasks-write).
 - `unresolved` lists what the task still lacks, such as an unmet criterion or a doubt about your own work. Any entry in `unresolved` blocks the claim, so claim `partial` when something is open.
 - `notes` lists what else a person should know, such as an unrelated failure on `main` or a change you did not make. Notes block nothing; `finish`, `resume`, and `spawn` print them.
-- If you could not run a required check, for example without a network, claim `completed`, say so in `notes`, and let `finish` run the check. If `finish` would run in the same restricted sandbox, add `--no-recheck`; `oma agent resume SESSION_ID --no-agents`, called outside that sandbox, then runs the check.
+- If a required check could not run, or failed only because of the place where you work (no network, a missing tool, no login), claim `completed` and say so in `notes`. OMA runs the check itself. If `finish` runs in the same sandbox, the check fails there too, and the run ends `failed` for now. The next decision [at another place](#run-a-failed-check-again---rerun-failed) runs it once more. A check that fails because of the work is no such case.
 - `artifacts` lists regular files by their path from the project root. `finish` keeps a copy of each delivered file up to 10 MB beside the run records.
 - Use `verificationSkipped` only for a non-executable review; it never overrides a failed check.
 
@@ -309,7 +315,7 @@ flowchart TD
   claim -->|no| covered{"Every check passed, and nothing changed that they cover?"}
   covered -->|"yes: WORKFLOW_EVIDENCE_FAILURE"| blocked
   covered -->|no| safe
-  claim -->|yes| stale{"Pinned check missing, or a file or a dependency changed since it ran?"}
+  claim -->|yes| stale{"Pinned check missing, failed only at another place, or a file or a dependency changed since it ran?"}
   stale -->|yes| recheck["ready (due: recheck)"]
   recheck -->|"resume runs checks: one fails"| safe
   recheck -->|"resume runs checks: all pass"| files{"Every delivered file as claimed, or named as it is now by a later accepted claim?"}
@@ -328,7 +334,7 @@ flowchart TD
 Key rules during `resume`:
 
 - **Rechecks need no `retry_policy: "safe"` and use no attempt.** A check shared by several tasks runs once per file state.
-- **What triggers a recheck:** a pinned check has not run, a declared input changed, another file in the working tree changed, or a parent task has a new agent result. A parent that passed its own recheck counts as current. Files that OMA writes itself do not count, nor does what the checks write anew in every run, such as a report.
+- **What triggers a recheck:** a pinned check has not run, it failed only at another place, a declared input changed, another file in the working tree changed, or a parent task has a new agent result. A parent that passed its own recheck counts as current. Files that OMA writes itself do not count, nor does what the checks write anew in every run, such as a report.
 - **Final check round:** after the last agent finishes, OMA runs one more round of rechecks for tasks whose files changed, then inspects once more without running checks. Only a task that still fails, whose files keep changing, or whose delivered file has changed without a later claim that names it becomes `blocked`.
 - **Files that several tasks write:** a delivered file, such as a changelog, does not count as changed when a later accepted claim names it as it is now. If an unfinished task has left it changed, that task goes first. See [below](#files-that-several-tasks-write).
 - **Automatic agent replay** requires `retry_policy: "safe"`, a replayable prompt and agent, and remaining attempts. The default policy is `manual`. The plan's `max_attempts` defaults to `3`, including the original attempt; `--max-attempts` can lower it, not raise it.
@@ -371,6 +377,43 @@ oma agent resume demo-1 --max-attempts 2
 ```
 
 OMA writes a progress report to `~/.oma/u/<profile>/projects/<project-hash>/agent-resume/` and holds a session lease so two coordinators cannot resume the same session at once. Resume starts a new attempt; it does not restore an interrupted model conversation. Finish an interrupted native run with a claim that says `partial` or `failed` before resuming.
+
+### Run a failed check again (`--rerun-failed`)
+
+A check can fail although the files are right: the sandbox of an agent has no network, a tool is missing, a login is too old, or a service was down. Then no change of a file helps.
+
+OMA settles the most common case itself. A check that failed in the session of an agent runs once more when somebody decides at another place: when you run `resume` in your terminal, for example, or when the parent of a spawned agent finalizes the run.
+
+```json
+{
+  "taskId": "docs",
+  "status": "ready",
+  "reason": "A recheck is due, because net failed with exit code 1 in the session of codex (CODEX_SANDBOX_NETWORK_DISABLED). OMA runs net once more here",
+  "due": "recheck",
+  …
+}
+```
+
+At the same place the check does not run again. A failure outside of every agent is the last word everywhere, and so is one that an older release has recorded. So a check that is really wrong fails at most once at each place, and a check that passed counts everywhere.
+
+In all other cases, settle the reason and ask for the check again:
+
+```bash
+oma agent resume demo-1 --no-agents --rerun-failed
+```
+
+OMA then runs the failed checks of every claim again, wherever they failed. The claim holds if they pass, and the record says that somebody has asked for it. Add `--dry-run` to see first which checks these are. The option does not go together with `--no-recheck`.
+
+The name of the place comes from the environment of the command. These variables show a sandbox:
+
+| Agent | Variables |
+| --- | --- |
+| Codex | `CODEX_SANDBOX` (only on macOS), `CODEX_SANDBOX_NETWORK_DISABLED` |
+| Claude Code | `SANDBOX_RUNTIME` |
+| Cursor | `CURSOR_SANDBOX` |
+| Qwen Code | `SANDBOX` |
+
+Without such a variable, the inside and the outside of a sandbox are one place for OMA. Use `--rerun-failed` there. OMA never accepts a claim because of its place.
 
 ### Skip automatic rechecks (`--no-recheck`)
 
@@ -484,6 +527,7 @@ A report in `.agents/results/` belongs to its run alone, so a change there alway
 | --- | --- | --- |
 | A required check was not run or inputs changed | Run `oma agent finish` or `oma agent resume SESSION_ID --no-agents`. | OMA runs the missing or outdated checks. If they pass, the claim holds without starting an agent. |
 | A required check failed | Before `finish`: fix the files and run `oma agent verify RUN_ID --required` again. After `finish`: fix the files and run `oma agent resume SESSION_ID --no-agents`. | OMA runs the check again because a file has changed. The claim holds if it passes, without a new claim or a new run. |
+| A check failed because of a sandbox, an old login, or a service that was down | Settle that, then run `oma agent resume SESSION_ID --no-agents --rerun-failed`. | OMA runs the failed checks again on the same files. The claim holds if they pass, without a new claim or a new run. |
 | A delivered file changed after the claim | Run the `oma agent restore` command from the reason, first with `--dry-run`, or claim the new content in a new run. | Restoring makes the claim `reused` again; a new run binds the new content. |
 | The process died before writing a claim | Native run: finish it with a claim that says `partial` or `failed`. Spawned run: nothing to do, `resume` sees that the process is gone. Then run `oma agent resume SESSION_ID --dry-run`. | A `safe` task is `ready` (`due: "agent"`); a `manual` task is `blocked`. |
 | A dependency has a new agent result | Run `oma agent resume SESSION_ID --no-agents` (or without `--no-agents`). | Dependent tasks are rechecked first; an agent starts only if a check fails. |

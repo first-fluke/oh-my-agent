@@ -131,13 +131,20 @@ export async function resumeAgents(
     dryRun?: boolean;
     maxAttempts?: string;
     recheck?: boolean;
+    rerunFailed?: boolean;
     agents?: boolean;
   },
 ): Promise<void> {
   const root = options.root ?? resolveProjectRoot(process.cwd());
+  const { recheck, rerunFailed } = options;
+  if (recheck === false && rerunFailed)
+    throw new Error(
+      "--no-recheck runs no checks, and --rerun-failed runs the failed ones again: choose one of them",
+    );
   const rules = {
     maxAttempts: Number(options.maxAttempts ?? 3),
-    recheck: options.recheck,
+    recheck,
+    rerunFailed,
   };
   if (options.dryRun) {
     const report = planSessionResume(root, sessionId, rules);

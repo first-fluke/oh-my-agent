@@ -27,6 +27,7 @@ import {
   evidenceRoot,
   FilesNow,
   listed,
+  rerunHint,
   runProblem,
   weigh,
 } from "./run-evidence.js";
@@ -74,6 +75,8 @@ export interface ResumeRules {
   maxAttempts?: number;
   /** False: decide by the inputs alone, and name what nobody has checked. */
   recheck?: boolean;
+  /** Run failed checks again, wherever they failed, although no file changed. */
+  rerunFailed?: boolean;
 }
 
 const accepted = ({ status }: Pick<ResumeTask, "status">) =>
@@ -98,7 +101,7 @@ class Schedule {
   private readonly lineageId: string;
   private readonly maxAttempts: number;
   private runs: AgentRun[] = [];
-  now = new FilesNow(() => this.runs);
+  now: FilesNow;
   private readonly known = new Map<ResumeTask, Evidence>();
   /** Tasks for which this command can do no more, whatever others do. */
   readonly over = new Set<ResumeTask>();
@@ -108,7 +111,7 @@ class Schedule {
   constructor(
     private readonly root: string,
     private readonly sessionId: string,
-    { maxAttempts = 3, recheck = true }: ResumeRules,
+    { maxAttempts = 3, recheck = true, rerunFailed = false }: ResumeRules,
   ) {
     const snapshot = loadSessionPlanSnapshot(root, sessionId);
     if (!snapshot)
@@ -122,7 +125,11 @@ class Schedule {
     this.recheck = recheck;
     this.lineageId = plan.lineage_id ?? sessionId;
     this.maxAttempts = Math.min(maxAttempts, plan.max_attempts);
-    this.look();
+    this.now = new FilesNow(
+      () => this.runs,
+      rerunFailed ? new Date().toISOString() : undefined,
+    );
+    this.look(this.now);
 
     const ordered = new Map<string, ResumeTask>();
     // The plan has no cycles, and no dependency on a task that it does not have.
@@ -304,6 +311,19 @@ class Schedule {
     return goalRuns(this.runs, this.lineageId, goalId ?? taskId);
   }
 
+  /** What is wrong with the last run of a task, and what a person can try. */
+  problem(task: ResumeTask): string {
+    const run = this.latest(task.taskId);
+    if (!run) return "Task has not run";
+    const evidence = this.evidence(task);
+    return [
+      runProblem(run, this.now, this.parentRuns(task)),
+      ...(evidence.state === "refused" && evidence.failed
+        ? [rerunHint(run, evidence.failed)]
+        : []),
+    ].join(". ");
+  }
+
   /** What is wrong with the claim or the files of a task whose checks hold. */
   private evidenceFailure(task: ResumeTask): string | undefined {
     const history = this.history(task);
@@ -433,7 +453,6 @@ class Schedule {
         reason:
           "An attempt is still active or has no process liveness evidence",
       };
-    const parents = this.parentRuns(task);
     const names = (tasks: ResumeTask[]) =>
       listed(tasks.map(({ taskId }) => taskId));
     const waiting = this.hindrances(task);
@@ -458,7 +477,6 @@ class Schedule {
           }
         : undefined;
 
-    let problem = "Task has not run";
     if (this.recheck && (evidence.state === "current" || due === "recheck")) {
       if (blocked) return blocked;
       if (waiting.length > 0)
@@ -485,12 +503,16 @@ class Schedule {
           changed,
           reason: [
             `A recheck is due, because ${evidence.because}`,
+            ...(evidence.elsewhere.length > 0
+              ? [`OMA runs ${listed(evidence.elsewhere)} once more here`]
+              : []),
             ...(files.length > 0 ? [`After that, ${next}`] : []),
           ].join(". "),
         };
       }
       return this.reused(run);
     }
+    let problem: string | undefined;
     if (
       !this.recheck &&
       run?.status === "completed" &&
@@ -507,11 +529,12 @@ class Schedule {
       if (renewed.length === 0)
         return { ...this.reused(run, evidence), changed };
       problem = `Dependency evidence changed (${names(renewed)}); dependent work must be verified again`;
-    } else if (run) problem = runProblem(run, this.now, parents);
+    }
 
     if (left && !due) return blocked ?? { ...left, changed };
     const failure = this.evidenceFailure(task);
     if (failure) return { status: "blocked", reason: failure };
+    problem ??= this.problem(task);
     const obstacle = this.obstacle(task);
     if (obstacle)
       return { status: "blocked", changed, reason: `${obstacle}. ${problem}` };
@@ -709,7 +732,7 @@ export async function resumeSession(
       schedule.over.add(task);
       set(task, {
         status: "failed",
-        reason: `Retry did not produce new valid acceptance evidence${renewed ? `. ${runProblem(latest, schedule.now)}` : ""}`,
+        reason: `Retry did not produce new valid acceptance evidence${renewed ? `. ${schedule.problem(task)}` : ""}`,
       });
     };
 

@@ -48,7 +48,8 @@ describe("the reason why a claim does not hold", () => {
     expect(app.resume()).toMatchObject({
       status: "ready",
       due: "agent",
-      reason: "The last run is failed: repro failed with exit code 1",
+      reason:
+        "The last run is failed: repro failed with exit code 1. If something else than the files is the reason, such as a sandbox, an old login or a service that was down, settle that and run repro again: oma agent resume s1 --no-agents --rerun-failed",
     });
   });
 

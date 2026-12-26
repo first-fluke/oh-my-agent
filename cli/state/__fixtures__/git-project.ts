@@ -24,6 +24,10 @@ export interface GitProject {
   commit(message?: string): void;
 }
 
+/** What tells OMA that a command runs in the session of an agent. */
+const AGENT_SIGNS =
+  /^(ANTIGRAVITY_|CLAUDE_?CODE|CODEX_(CI|SANDBOX|THREAD_ID)|CURSOR_|GROK_|KILO|KIRO_|OMA_RUNTIME_VENDOR|PI_CODING_AGENT|QODER_|QWEN_CODE|SANDBOX)/;
+
 /** `inner` is the way from the root of the repository to the project. */
 export function useGitProject(
   files: Record<string, string>,
@@ -54,6 +58,9 @@ export function useGitProject(
     // A Git hook that runs these tests has them set for the repository of oma.
     for (const name of ["DIR", "COMMON_DIR", "WORK_TREE", "INDEX_FILE"])
       vi.stubEnv(`GIT_${name}`, undefined);
+    // An agent can run these tests, but the decisions in them are nobody's.
+    for (const name of Object.keys(process.env))
+      if (AGENT_SIGNS.test(name)) vi.stubEnv(name, undefined);
     base = realpathSync.native(mkdtempSync(join(tmpdir(), "oma project ")));
     project.dir = join(base, inner);
     mkdirSync(project.dir, { recursive: true });

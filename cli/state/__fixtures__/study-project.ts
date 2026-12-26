@@ -170,7 +170,8 @@ export function useStudyProject(inner = ""): StudyProject {
       atomicWriteJson(file, {
         ...record,
         checks: checks.map(
-          ({ tree: _, recheck: __, alone: ___, ...receipt }) => receipt,
+          ({ tree: _, recheck: __, alone: ___, place: ____, ...receipt }) =>
+            receipt,
         ),
         ...change,
       });

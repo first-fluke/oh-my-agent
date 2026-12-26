@@ -84,7 +84,8 @@ describe("agent execution evidence", () => {
       '"unresolved":[],"notes":[]',
       '"unresolved" lists what the task still lacks',
       '"notes" lists what else a person should know',
-      "A required check that you could not run is the one exception",
+      "The one exception is a required check that could not run, or that failed only because of the place where you work",
+      "A check that fails because of the work is no such case",
     ];
     expect(
       forms.map((text) => lists.filter((words) => !text.includes(words))),

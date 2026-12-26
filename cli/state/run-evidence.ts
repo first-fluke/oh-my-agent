@@ -16,6 +16,7 @@ import {
   type VerificationReceipt,
   workspaceFingerprint,
 } from "./agent-results.js";
+import { inSessionOf, placeHere } from "./check-place.js";
 import { claimedLater } from "./delivered-files.js";
 import {
   type ChangedDelivery,
@@ -42,12 +43,19 @@ export class FilesNow {
   private readonly changes = new Map<string, string[] | null>();
   private readonly outputs = new Map<string, string[]>();
 
-  /** `known`: all runs, from a caller that has their records at hand. */
-  constructor(private readonly known?: () => AgentRun[]) {}
+  /**
+   * `known`: all runs, from a caller that has their records at hand.
+   * `askedAt`: when somebody asked to run failed checks again. What had failed
+   * before is not the last word then.
+   */
+  constructor(
+    private readonly known?: () => AgentRun[],
+    readonly askedAt?: string,
+  ) {}
 
   /** Another look at the files. */
   again(): FilesNow {
-    return new FilesNow(this.known);
+    return new FilesNow(this.known, this.askedAt);
   }
 
   /** The runs on record, whose claims tell who stands for a file. */
@@ -181,6 +189,13 @@ export function checkKey(
   return receiptKey(command, resolve(artifactRoot, cwd));
 }
 
+/** The receipts of one command in one folder, the last one at the end. */
+function receiptsOf(run: AgentRun, key: string): VerificationReceipt[] {
+  return run.checks.filter(
+    ({ command, cwd }) => receiptKey(command, cwd ?? run.workspace) === key,
+  );
+}
+
 export function lastReceipts(run: AgentRun): Map<string, VerificationReceipt> {
   return new Map(
     run.checks.map((receipt) => [
@@ -209,7 +224,13 @@ export interface CheckEvidence {
   around: string[] | null;
   /** Tasks that this one builds on, with a result newer than the receipt. */
   newer: string[];
-  /** It failed, and nothing has changed since: it would fail again. */
+  /** Its failures on the files as they are, since it passed on them last. */
+  failures: VerificationReceipt[];
+  /**
+   * It would fail again: nothing has changed since a failure in this place, or
+   * outside of every agent. A failure in another place says less, because a
+   * sandbox there can be the reason.
+   */
   failed: boolean;
   /** It has to run before anybody can decide about the claim. */
   open: boolean;
@@ -222,23 +243,11 @@ export function checkEvidence(
   parents: AgentRun[] = [],
 ): CheckEvidence[] {
   const last = lastReceipts(run);
+  const here = placeHere();
   const unlike = changedDeliveries(run).map(({ name }) => name);
   const asClaimed = (file: string) =>
     file in run.artifacts && !unlike.includes(file);
-  const evidence = (key: string, check?: RequiredCheck): CheckEvidence => {
-    const receipt = last.get(key);
-    const name = check?.id ?? receipt?.command.join(" ") ?? key;
-    if (!receipt)
-      return {
-        name,
-        check,
-        current: false,
-        inputs: [],
-        around: [],
-        newer: [],
-        failed: false,
-        open: true,
-      };
+  const changesSince = (receipt: VerificationReceipt) => {
     const hash = now.inputs(run);
     const current = receipt.before === hash && receipt.after === hash;
     const begin = now.changedSince(run, receipt.tree?.before);
@@ -259,19 +268,60 @@ export function checkEvidence(
           finishedAt && Date.parse(finishedAt) > Date.parse(receipt.startedAt),
       )
       .map(({ taskId }) => taskId);
-    const same = current && around?.length === 0 && newer.length === 0;
     return {
-      name,
-      check,
-      receipt,
       current,
       inputs: current ? [] : changedInputs(run, changed),
       around,
       newer,
-      failed: check
-        ? same && receipt.exitCode !== null && receipt.exitCode !== 0
-        : receipt.exitCode !== 0 && receipt.after === hash,
-      open: check !== undefined && (!same || receipt.exitCode === null),
+    };
+  };
+  const isUnchanged = ({
+    current,
+    around,
+    newer,
+  }: ReturnType<typeof changesSince>) =>
+    current && around?.length === 0 && newer.length === 0;
+  const failuresOf = (key: string) => {
+    const receipts = receiptsOf(run, key).filter(
+      (receipt) =>
+        receipt.exitCode !== null && isUnchanged(changesSince(receipt)),
+    );
+    const passed = receipts.findLastIndex(({ exitCode }) => exitCode === 0);
+    return receipts.slice(passed + 1);
+  };
+  const isLastWord = ({ place, startedAt }: VerificationReceipt) =>
+    (place === undefined || place === here) && startedAt >= (now.askedAt ?? "");
+  const evidence = (key: string, check?: RequiredCheck): CheckEvidence => {
+    const receipt = last.get(key);
+    const name = check?.id ?? receipt?.command.join(" ") ?? key;
+    if (!receipt)
+      return {
+        name,
+        check,
+        current: false,
+        inputs: [],
+        around: [],
+        newer: [],
+        failures: [],
+        failed: false,
+        open: true,
+      };
+    const changes = changesSince(receipt);
+    const unchanged = isUnchanged(changes);
+    const passed = unchanged && receipt.exitCode === 0;
+    const failures =
+      check && unchanged && receipt.exitCode ? failuresOf(key) : [];
+    const failed = check
+      ? failures.some(isLastWord)
+      : receipt.exitCode !== 0 && receipt.after === now.inputs(run);
+    return {
+      name,
+      check,
+      receipt,
+      ...changes,
+      failures,
+      failed,
+      open: check !== undefined && !passed && !failed,
     };
   };
   const checks = (run.contract?.required_checks ?? []).map((check) => {
@@ -293,11 +343,7 @@ function writtenByChecks(run: AgentRun, now: FilesNow): string[] {
   const checks = run.contract?.required_checks ?? [];
   return checks.flatMap((check) => {
     const key = checkKey(run, check);
-    const [previous, last] = run.checks
-      .filter(
-        ({ command, cwd }) => receiptKey(command, cwd ?? run.workspace) === key,
-      )
-      .slice(-2);
+    const [previous, last] = receiptsOf(run, key).slice(-2);
     if (!previous?.alone || !last?.alone) return [];
     const first = new Set(changedDuring(run, previous));
     const between = changedBetween(
@@ -368,12 +414,17 @@ export type Evidence =
       files: ChangedDelivery[];
       /** The files that changed, as far as Git can name them. */
       changed: string[];
+      /** Those that failed on these very files, but only in another place. */
+      elsewhere: string[];
       because: string;
     }
   /** Its checks hold, but nobody stands for these delivered files. */
   | { state: "changed"; files: ChangedDelivery[] }
-  /** It needs an agent or a person. */
-  | { state: "refused" };
+  /**
+   * It needs an agent or a person. When failed checks are the reason, and OMA
+   * can run all of them again, `failed` names them.
+   */
+  | { state: "refused"; failed?: string[] };
 
 /**
  * Decide about a finished run without running anything. `parents` are the
@@ -387,7 +438,14 @@ export function weigh(
   try {
     if (!claimStands(run)) return { state: "refused" };
     const checks = checkEvidence(run, now, parents);
-    if (checks.some(({ failed }) => failed)) return { state: "refused" };
+    const failed = checks.filter((check) => check.failed);
+    if (failed.length > 0)
+      return {
+        state: "refused",
+        ...(failed.every(({ check }) => check)
+          ? { failed: failed.map(({ name }) => name) }
+          : {}),
+      };
     // The checks come first: a file is worth a decision only when they pass.
     const files = filesInQuestion(run, now);
     const open = checks.filter((check) => check.open);
@@ -407,6 +465,11 @@ export function weigh(
           open.flatMap(({ inputs, around }) => [...inputs, ...(around ?? [])]),
         ),
       ].sort(),
+      elsewhere: now.askedAt
+        ? []
+        : open.flatMap(({ name, failures }) =>
+            failures.length > 0 ? [name] : [],
+          ),
       because: sentences(run, now, open).join("; "),
     };
   } catch {
@@ -528,27 +591,48 @@ function sentences(
   ];
 }
 
-/** That a command failed, and what had changed since it passed last. */
+/** That a command failed, in which places, and what had changed before that. */
 function failure(
   run: AgentRun,
   now: FilesNow,
-  { name, receipt }: CheckEvidence,
+  { name, receipt, failures, open }: CheckEvidence,
 ): string {
+  const place = inSessionOf(receipt?.place);
   if (!receipt || receipt.exitCode === null)
-    return `${name} could not run to its end`;
-  const words = `${name} failed with exit code ${receipt.exitCode}`;
-  if (!receipt.recheck) return words;
-  const key = receiptKey(receipt.command, receipt.cwd ?? run.workspace);
-  const passed = run.checks.findLast(
-    ({ command, cwd, exitCode }) =>
-      exitCode === 0 && receiptKey(command, cwd ?? run.workspace) === key,
+    return `${name} could not run to its end${place}`;
+  const elsewhere = inSessionOf(
+    ...failures.map((one) => one.place).filter((one) => one !== receipt.place),
   );
-  const files = withoutOutput(
+  const asked = now.askedAt && open && failures.length > 0;
+  const files = changedSincePass(run, now, receipt);
+  return [
+    `${name} failed with exit code ${receipt.exitCode}${receipt.recheck ? " in a recheck" : ""}${place}`,
+    ...(elsewhere ? [`before that${elsewhere}`] : []),
+    ...(files.length > 0
+      ? [`${listed(files)} had changed since it passed`]
+      : []),
+    ...(asked ? ["somebody has asked to run it again"] : []),
+  ].join(", and ");
+}
+
+/** The files that had changed since a check passed last, when OMA ran it again. */
+function changedSincePass(
+  run: AgentRun,
+  now: FilesNow,
+  { command, cwd, recheck, tree }: VerificationReceipt,
+): string[] {
+  if (!recheck) return [];
+  const passed = receiptsOf(
     run,
-    now,
-    changedBetween(run, passed?.tree?.after, receipt.tree?.before) ?? [],
-  );
-  return `${words} in a recheck${files.length > 0 ? `, and ${listed(files)} had changed since it passed` : ""}`;
+    receiptKey(command, cwd ?? run.workspace),
+  ).findLast(({ exitCode }) => exitCode === 0);
+  const files = changedBetween(run, passed?.tree?.after, tree?.before);
+  return withoutOutput(run, now, files ?? []);
+}
+
+/** What a person can do when failed checks say nothing about the files. */
+export function rerunHint({ sessionId }: AgentRun, checks: string[]): string {
+  return `If something else than the files is the reason, such as a sandbox, an old login or a service that was down, settle that and run ${listed(checks)} again: oma agent resume ${sessionId} --no-agents --rerun-failed`;
 }
 
 function whichInputs(run: AgentRun, files: string[]): string {
