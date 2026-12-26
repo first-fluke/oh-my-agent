@@ -12,11 +12,11 @@ Use this lifecycle directly for native agents. Workflows and `oma agent spawn` c
 
 ## When a task is not accepted
 
-Start by checking why the claim did not hold. Each cause has a different owner:
+Run `oma agent resume SESSION_ID --dry-run` first. It runs nothing, changes nothing, and gives the reason for every task of the session. What you do next depends on that reason:
 
-1. **Missing or outdated checks** — OMA handles this itself. When a check has not run, a file changed after it ran, or a dependency has a new result, `finish`, `spawn`, and `resume` run the pinned checks first. If they pass, the claim holds and no agent starts.
-2. **A failing check, an open point in `unresolved`, a missing required decision, a non-zero exit, or a changed contract** — an agent has to work again. No check runs before that.
-3. **A delivered file changed after the claim (`blocked`)** — a person decides. Restore the claimed file with `oma agent restore`, or claim the new content in a new run.
+1. **Missing or outdated checks** — OMA settles this itself. When a check has not run, a file changed after it ran, or a dependency has a new result, `finish`, `spawn`, and `resume` run the pinned checks first. If they pass, the claim holds and no agent starts. Run `oma agent resume SESSION_ID --no-agents` to settle this afterwards without starting agents.
+2. **The work is not done** — a check fails on the files as they are, `unresolved` names an open point, a required decision is missing, or the agent ended with an error. No check runs before that. An agent has to work again, or a person decides about the open point. `oma agent resume SESSION_ID` starts the agent when the plan says `retry_policy: "safe"`; otherwise begin a new run yourself. A changed plan needs a new session.
+3. **A delivered file is not what was claimed (`blocked`)** — a person decides. Restore the claimed file with `oma agent restore`, or claim the new content in a new run.
 
 ## Lifecycle at a glance
 
@@ -278,15 +278,17 @@ Each task is classified as `reused`, `ready`, `running`, or `blocked`. For a `re
 flowchart TD
   task["Plan task and its latest run"] --> live{"Latest run still running, with a live or unknown process?"}
   live -->|yes| running(["running"])
-  live -->|no| delivered{"Delivered file changed since the claim?"}
-  delivered -->|yes| blocked(["blocked"])
-  delivered -->|no| current{"Completed claim, current contract, nothing unresolved?"}
-  current -->|yes| fresh{"All pinned checks passed and nothing changed?"}
-  fresh -->|yes| reused(["reused"])
-  fresh -->|no| recheck["ready (due: recheck)"]
-  recheck -->|"resume runs checks: all pass"| reused
-  recheck -->|"resume runs checks: one fails"| safe
+  live -->|no| current{"Completed claim, current contract, nothing unresolved?"}
   current -->|no| safe{"retry_policy safe, replayable prompt and agent, attempts left?"}
+  current -->|yes| delivered{"Delivered file changed since the claim?"}
+  delivered -->|yes| blocked(["blocked"])
+  delivered -->|no| stale{"Pinned check missing, or something changed since it ran?"}
+  stale -->|yes| recheck["ready (due: recheck)"]
+  recheck -->|"resume runs checks: all pass"| reused(["reused"])
+  recheck -->|"resume runs checks: one fails"| safe
+  stale -->|no| passed{"Did every pinned check pass?"}
+  passed -->|yes| reused
+  passed -->|no| safe
   safe -->|yes| ready(["ready (due: agent)"])
   safe -->|no| blocked
 ```
@@ -294,7 +296,7 @@ flowchart TD
 Key rules during `resume`:
 
 - **Rechecks need no `retry_policy: "safe"` and use no attempt.** A check shared by several tasks runs once per file state.
-- **What triggers a recheck:** a declared input changed, another file in the working tree changed, or a parent task has a new agent result. A parent that passed its own recheck counts as current.
+- **What triggers a recheck:** a pinned check has not run, a declared input changed, another file in the working tree changed, or a parent task has a new agent result. A parent that passed its own recheck counts as current.
 - **Final check round:** after the last agent finishes, OMA runs one more round of rechecks for tasks whose files changed, then inspects once more without running checks. Only a task that still fails or whose files keep changing becomes `blocked`.
 - **Automatic agent replay** requires `retry_policy: "safe"`, a replayable prompt and agent, and remaining attempts (`--max-attempts` defaults to `3`, including the original attempt). The default policy is `manual`.
 
@@ -417,7 +419,7 @@ You then have two ways out:
    oma agent restore 492b44a0-e5db-47e9-b9b3-47f673a333d0 .agents/results/report.md
    ```
    OMA saves a copy of what it replaced and prints its path in `replaced`. After restore, the claim holds again (`reused`). If another run has claimed that file since (such as a shared changelog), `restore` leaves it alone and exits `1` unless you name the file explicitly.
-2. **The new content is right:** leave the product and plan as they are, and claim the new file in a new run (`begin` / `spawn` with `verify --required` and the file listed in `artifacts`).
+2. **The new content is right:** leave the product and plan as they are, and claim the new file in a new run (`begin` / `spawn` with `verify --required` and the file listed in `artifacts`). This works once for a task; OMA refuses a second run that only repairs the evidence.
 
 ## Recovery examples
 

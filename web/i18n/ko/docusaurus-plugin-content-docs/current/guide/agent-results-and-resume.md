@@ -12,10 +12,10 @@ OMA는 에이전트 결과를 단순한 프로세스 종료 코드가 아니라 
 
 ## 작업이 수락되지 않았을 때
 
-먼저 클레임이 왜 성립하지 않았는지 확인하세요. 원인에 따라 다음 행동이 달라집니다.
+먼저 `oma agent resume SESSION_ID --dry-run`을 실행하세요. 아무것도 실행하거나 바꾸지 않고 세션의 모든 작업에 대한 이유를 보여 줍니다. 그 이유에 따라 다음 행동이 달라집니다.
 
-1. **누락되거나 오래된 검사**: OMA가 직접 처리합니다. 검사가 실행되지 않았거나, 검사 뒤 파일이 바뀌었거나, 의존 작업에 새 결과가 있으면 `finish`, `spawn`, `resume`이 고정된 검사를 먼저 실행합니다. 모두 통과하면 에이전트를 다시 시작하지 않고 클레임이 유지됩니다.
-2. **검사 실패, `unresolved` 항목, 필수 결정 누락, 0이 아닌 종료 코드, 계약 변경**: 에이전트가 다시 작업해야 합니다. 그전에는 검사를 다시 실행하지 않습니다.
+1. **누락되거나 오래된 검사**: OMA가 직접 처리합니다. 검사가 실행되지 않았거나, 검사 뒤 파일이 바뀌었거나, 의존 작업에 새 결과가 있으면 `finish`, `spawn`, `resume`이 고정된 검사를 먼저 실행합니다. 모두 통과하면 에이전트를 다시 시작하지 않고 클레임이 유지됩니다. 나중에 에이전트 없이 이 검사만 실행하려면 `oma agent resume SESSION_ID --no-agents`를 실행하세요.
+2. **작업이 아직 끝나지 않음**: 현재 파일에서 검사가 실패했거나, `unresolved`에 미해결 항목이 있거나, 필수 결정이 빠졌거나, 에이전트가 오류로 끝난 경우입니다. 그전에는 검사를 다시 실행하지 않습니다. 에이전트가 다시 작업하거나, 미해결 항목에 대해 사람이 결정해야 합니다. 계획에 `retry_policy: "safe"`가 있으면 `oma agent resume SESSION_ID`가 에이전트를 다시 시작하고, 그렇지 않으면 새 실행을 직접 시작하세요. 계획이 바뀌었다면 새 세션이 필요합니다.
 3. **클레임 이후 전달 파일이 바뀐 경우(`blocked`)**: 사람이 결정합니다. `oma agent restore`로 클레임 당시 파일을 되돌리거나, 새 실행으로 새 내용을 다시 클레임하세요.
 
 ## 생명주기 한눈에 보기
@@ -278,15 +278,17 @@ oma agent resume demo-1 --dry-run
 flowchart TD
   task["Plan task and its latest run"] --> live{"Latest run still running, with a live or unknown process?"}
   live -->|yes| running(["running"])
-  live -->|no| delivered{"Delivered file changed since the claim?"}
-  delivered -->|yes| blocked(["blocked"])
-  delivered -->|no| current{"Completed claim, current contract, nothing unresolved?"}
-  current -->|yes| fresh{"All pinned checks passed and nothing changed?"}
-  fresh -->|yes| reused(["reused"])
-  fresh -->|no| recheck["ready (due: recheck)"]
-  recheck -->|"resume runs checks: all pass"| reused
-  recheck -->|"resume runs checks: one fails"| safe
+  live -->|no| current{"Completed claim, current contract, nothing unresolved?"}
   current -->|no| safe{"retry_policy safe, replayable prompt and agent, attempts left?"}
+  current -->|yes| delivered{"Delivered file changed since the claim?"}
+  delivered -->|yes| blocked(["blocked"])
+  delivered -->|no| stale{"Pinned check missing, or something changed since it ran?"}
+  stale -->|yes| recheck["ready (due: recheck)"]
+  recheck -->|"resume runs checks: all pass"| reused(["reused"])
+  recheck -->|"resume runs checks: one fails"| safe
+  stale -->|no| passed{"Did every pinned check pass?"}
+  passed -->|yes| reused
+  passed -->|no| safe
   safe -->|yes| ready(["ready (due: agent)"])
   safe -->|no| blocked
 ```
@@ -294,7 +296,7 @@ flowchart TD
 `resume`의 핵심 규칙은 다음과 같습니다.
 
 - **재검사에는 `retry_policy: "safe"`가 필요 없으며 시도 횟수도 쓰지 않습니다.** 여러 작업이 공유하는 검사는 같은 파일 상태에서 한 번만 실행됩니다.
-- **재검사가 실행되는 조건:** 선언한 입력이 바뀌었거나, 작업 트리의 다른 파일이 바뀌었거나, 상위 작업에 새 에이전트 결과가 생겼을 때입니다. 자체 재검사를 통과한 상위 작업은 최신 상태로 인정됩니다.
+- **재검사가 실행되는 조건:** 고정 검사가 아직 실행되지 않았거나, 선언한 입력이 바뀌었거나, 작업 트리의 다른 파일이 바뀌었거나, 상위 작업에 새 에이전트 결과가 생겼을 때입니다. 자체 재검사를 통과한 상위 작업은 최신 상태로 인정됩니다.
 - **마지막 재검사 단계:** 마지막 에이전트가 끝난 뒤 파일이 바뀐 작업에 대해 재검사를 한 번 더 실행하고, 검사를 실행하지 않은 채 파일 상태를 다시 확인합니다. 그때도 실패하거나 파일이 계속 바뀌는 작업만 `blocked`가 됩니다.
 - **자동 에이전트 재실행**에는 `retry_policy: "safe"`, 재실행 가능한 프롬프트와 에이전트, 남은 시도 횟수(`--max-attempts` 기본값은 첫 시도를 포함해 `3`)가 필요합니다. 기본 정책은 `manual`입니다.
 
@@ -417,7 +419,7 @@ oma agent restore 492b44a0-e5db-47e9-b9b3-47f673a333d0 --dry-run
    oma agent restore 492b44a0-e5db-47e9-b9b3-47f673a333d0 .agents/results/report.md
    ```
    OMA는 덮어쓰기 전 파일 사본을 보관하고 그 경로를 `replaced`에 출력합니다. 복원 뒤에는 클레임이 다시 유효해집니다(`reused`). 공유 체인지로그처럼 다른 실행이 그 뒤에 같은 파일을 클레임했다면, 파일 이름을 직접 지정하지 않는 한 `restore`는 그 파일을 건드리지 않고 종료 코드 `1`로 끝납니다.
-2. **새 내용이 맞다면:** 제품 코드와 계획은 그대로 두고, 새 실행(`begin` 또는 `spawn` 후 `verify --required`)에서 그 파일을 `artifacts`에 담아 다시 클레임하세요.
+2. **새 내용이 맞다면:** 제품 코드와 계획은 그대로 두고, 새 실행(`begin` 또는 `spawn` 후 `verify --required`)에서 그 파일을 `artifacts`에 담아 다시 클레임하세요. 이 방법은 작업당 한 번만 쓸 수 있으며, 증거만 보수하는 두 번째 실행은 OMA가 거부합니다.
 
 ## 복구 예시
 
@@ -425,7 +427,7 @@ oma agent restore 492b44a0-e5db-47e9-b9b3-47f673a333d0 --dry-run
 | --- | --- | --- |
 | 필수 검사가 실행되지 않았거나 입력이 바뀜 | `oma agent finish` 또는 `oma agent resume SESSION_ID --no-agents`를 실행합니다. | OMA가 누락되거나 오래된 검사를 실행합니다. 통과하면 에이전트를 시작하지 않고 클레임이 유지됩니다. |
 | 필수 검사가 실패함 | 작업을 고치고 `oma agent verify RUN_ID --required`를 다시 실행한 뒤 새 클레임으로 `finish`합니다. | 작업 트리가 일치하면 새 검증 기록이 실패 결과를 대체합니다. |
-| 클레임 뒤 전달 파일이 바뀜 | `oma agent restore RUN_ID --dry-run`으로 확인한 뒤 `oma agent restore RUN_ID`로 되돌리거나 새 실행으로 새 내용을 클레임합니다. | 복원하면 클레임이 다시 `reused`가 되고, 새 실행은 새 내용을 묶습니다. |
+| 클레임 뒤 전달 파일이 바뀜 | `oma agent restore RUN_ID --dry-run`으로 확인한 뒤 `oma agent restore RUN_ID`로 되돌리거나 새 실행으로 새 내용을 클레임합니다. | 복원하면 클레임이 다시 `reused`가 되고, 새 실행이 새 내용을 클레임합니다. |
 | 클레임을 쓰기 전에 프로세스가 종료됨 | 실행을 `partial` 또는 `failed`로 표시한 뒤 `oma agent resume SESSION_ID --dry-run`을 실행합니다. | `safe` 작업은 `ready`(`due: "agent"`), `manual` 작업은 `blocked`가 됩니다. |
 | 의존 작업에 새 에이전트 결과가 생김 | `oma agent resume SESSION_ID --no-agents`(또는 옵션 없이)를 실행합니다. | 의존하는 작업을 먼저 재검사하고, 검사가 실패할 때만 에이전트를 시작합니다. |
 | 계획의 계약이 바뀜 | 계획이 안정된 뒤 새 세션과 새 실행을 시작합니다. | 새 실행이 새 계약 스냅샷을 남기며 이전 증거는 재사용하지 않습니다. |

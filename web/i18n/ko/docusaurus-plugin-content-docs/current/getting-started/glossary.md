@@ -82,7 +82,7 @@ flowchart LR
 
 ### 실행 기록과 클레임 {#run-record-and-claim}
 
-실행 기록은 에이전트 시도 한 번에 대한 기계 판독용 기록으로, 프로필의 프로젝트별 상태 디렉토리인 `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/`에 저장됩니다(이전 버전은 `.agents/state/agent-runs/`를 사용했습니다). `oma agent begin`이 실행 기록을 만들고 태스크 계약의 스냅샷을 남깁니다. 클레임은 대응하는 `.claim.json` 경로(또는 `begin` 이후 새로 작성한 파일)에 에이전트가 작성하는 보고서로, `completed`, `partial`, `blocked`, `failed` 중 하나의 상태와 변경된 파일, 미해결 항목(`unresolved`), 메모(`notes`), 전달 산출물(`artifacts`)을 담습니다. `unresolved`에 항목이 하나라도 있으면 클레임이 막히지만, `notes`는 사람이 참고할 추가 설명을 담으며 클레임을 막지 않습니다. `oma agent finish`는 클레임을 현재 계약, 검증 기록, 산출물 해시와 대조하며, `--no-recheck`를 주지 않으면 누락되거나 오래된 검사를 먼저 실행한 뒤 결과를 확정합니다. [에이전트 결과 및 재개](../guide/agent-results-and-resume.md)를 참고하세요.
+실행 기록은 에이전트 시도 한 번에 대한 기계 판독용 기록으로, 프로필의 프로젝트별 상태 디렉토리인 `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/`에 저장됩니다(이전 버전은 `.agents/state/agent-runs/`를 사용했습니다). `oma agent begin`이 실행 기록을 만들고 태스크 계약의 스냅샷을 남깁니다. 클레임은 대응하는 `.claim.json` 경로(또는 `begin` 이후 새로 작성한 파일)에 에이전트가 작성하는 보고서로, `completed`, `partial`, `blocked`, `failed` 중 하나의 상태와 변경된 파일, 미해결 항목(`unresolved`), 메모(`notes`), 전달 파일(`artifacts`)을 담습니다. `unresolved`에 항목이 하나라도 있으면 클레임이 막히지만, `notes`는 사람이 참고할 추가 설명을 담으며 클레임을 막지 않습니다. `oma agent finish`는 클레임을 현재 계약, 검증 기록, 산출물 해시와 대조하며, `--no-recheck`를 주지 않으면 누락되거나 오래된 검사를 먼저 실행한 뒤 결과를 확정합니다. [에이전트 결과 및 재개](../guide/agent-results-and-resume.md)를 참고하세요.
 
 ### 재검사 {#recheck}
 

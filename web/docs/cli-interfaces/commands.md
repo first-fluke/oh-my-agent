@@ -1896,7 +1896,16 @@ oma agent restore "<run-id>" --dry-run
 oma agent restore "<run-id>" [files...]
 ```
 
-`agent context` loads graph-selected context; `begin` starts a run, prints a generated run ID plus claim path, and warns when it finds no plan for the session in this checkout; `verify` executes the pinned checks (`--required`), narrows them with `--affected`, or runs the command after `--`, printing only the JSON receipts on stdout while sending check output to stderr; `finish` records the claim and runs any missing or outdated checks before deciding (refusing files written before `begin` or at another run's claim path). `agent resume <session-id> --dry-run` reports `reused`, `ready` (with `due`: `recheck` or `agent`), `running`, and `blocked` tasks; `--no-agents` runs due rechecks and decides without starting agents; `--max-attempts <n>` (default `3`) caps agent retries allowed by the plan. Pass `--no-recheck` to `agent finish`, `agent resume`, or `agent spawn` to skip automatic checks (which otherwise run with the caller's permissions outside the agent sandbox). `agent restore <run-id> [files...]` brings delivered files back byte for byte from the copy saved at `finish`, keeping a copy of what it replaces; `--dry-run` prints JSON on stdout and the diff on stderr without writing, and files claimed by a later run are left alone unless named explicitly. `agent verify`, `agent finish`, `agent restore`, and `agent resume` accept `--project-root <path>` to target another project. See [Agent results and resume](../guide/agent-results-and-resume.md) for the plan and claim shape. These commands are for the OMA execution contract; ordinary user work can use `agent spawn` or `agent review` instead.
+- `agent context`: loads graph-selected context for the role.
+- `agent begin`: starts a run, prints a generated run ID and `claimPath`, and warns when it finds no plan for the session in this checkout.
+- `agent verify`: executes the pinned checks (`--required`), narrows them with `--affected`, or runs the command after `--`. Stdout prints only the JSON receipts; check output goes to stderr.
+- `agent finish`: records the claim and runs any missing or outdated checks before deciding. It refuses a file written before `begin` or the `claimPath` of another run, leaving the run open.
+- `agent resume`: with `--dry-run`, classifies each task as `reused`, `ready` (with `due`: `recheck` or `agent`), `running`, or `blocked`. With `--no-agents`, it runs due rechecks and decides without starting agents. `--max-attempts <n>` (default `3`) caps agent retries allowed by the plan.
+- `agent restore <run-id> [files...]`: brings delivered files back byte for byte from the copy saved at `finish`, keeping a copy of what it replaces. `--dry-run` prints JSON on stdout and the diff on stderr without writing. Files claimed by a later run are left alone unless named explicitly.
+
+Pass `--no-recheck` to `agent finish`, `agent resume`, or `agent spawn` to skip automatic checks (which otherwise run with the caller's permissions outside the agent sandbox). `agent verify`, `agent finish`, `agent restore`, and `agent resume` accept `--project-root <path>` to target another project.
+
+See [Agent results and resume](../guide/agent-results-and-resume.md) for the plan and claim shape. These commands are for the OMA execution contract; ordinary user work can use `agent spawn` or `agent review` instead.
 
 ### memory
 
