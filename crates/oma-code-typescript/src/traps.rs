@@ -563,6 +563,14 @@ fn references_behind_an_expected_type() {
     check(include_str!("../traps/expected.txt"), false);
 }
 
+/// A module can be an object, too: `default` and `total` in `mock("./cart", () => ({ default: load, total: 1 }))` mean what
+/// it exports, or something else. Only a package or a file without these names says it.
+#[test]
+fn references_with_a_key_that_can_be_a_name_of_a_module() {
+    check(include_str!("../traps/keys.txt"), false);
+    each_alone(include_str!("../traps/keys.txt"));
+}
+
 /// The compiler makes a type from an object, and then the key there is the only declaration of its property. Only what is
 /// expected of the type says which one it should be.
 #[test]

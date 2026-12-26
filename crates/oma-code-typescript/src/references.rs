@@ -2,8 +2,8 @@
 //!
 //! The texts say where a name of it stands, and the compiler says what the name means there. What stays in its
 //! file is answered from that file, see `alone.rs`. For all else the compiler gets at first only the files
-//! with a name. What is open then it is asked again with everything that these files import, and at last
-//! with everything.
+//! with a name. What depends on types it is asked again with few others, see `narrow.rs`. For what is open then it
+//! gets everything that these files import, and at last everything.
 
 use std::borrow::Cow;
 use std::cell::{Cell, OnceCell};
@@ -25,8 +25,9 @@ use crate::disk::Disk;
 use crate::doubt::MOVED;
 use crate::engine::Failure;
 use crate::graph::{self, Graph, Rivals, Scanned, is_mixed};
-use crate::judge::{Judge, Places, UNSEEN, Verdict};
+use crate::judge::{Judge, Places, UNSEEN, Verdict, member};
 use crate::names::{Finder, Names, Reach, Texts};
+use crate::narrow::Narrowed;
 use crate::own::Own;
 use crate::program::{Checker, Compiler, File, Level, Project};
 use crate::statements::DEFAULT;
@@ -40,13 +41,16 @@ mod unimported;
 /// What is loaded, one step after the other.
 const STEPS: [Level; 3] = [Level::Files, Level::Imports, Level::Everything];
 
+/// When more files than these have a place that is open, one of them needs the next step in any case.
+const MOST_OPEN: usize = 10;
+
 const SAME: &str = "the module behind this path is the same as this one, and it can have more uses";
 
 const TAKEN: &str =
     "another file says what this import means, too, and here the compiler takes what that says";
 
 /// Places to look at in each project, by its config. The nearest projects of the files have none here.
-type Asked = BTreeMap<Option<Rc<str>>, Places>;
+pub(crate) type Asked = BTreeMap<Option<Rc<str>>, Places>;
 
 /// Every place that means one of these symbols. A name can stand for several at once.
 ///
@@ -484,12 +488,9 @@ impl<'q> Search<'q> {
         } else {
             let mut asked = Asked::new();
             if subject.is_member && !subject.adds {
-                let found = self.narrowly(compiler, around, subject, &names, &wanted)?;
                 known.doubts.clear();
-                known.join(found.known);
-                let elsewhere = found.elsewhere.into_iter();
-                asked.extend(elsewhere.map(|(config, places)| (Some(config), places)));
-                asked.insert(None, found.open);
+                let narrowed = self.narrowly(compiler, around, subject, &names, &wanted)?;
+                asked = narrowed.settle(&mut known);
                 first = Level::Everything;
             } else {
                 asked.insert(None, wanted);
@@ -680,7 +681,12 @@ impl<'q> Search<'q> {
                 );
             }
             if level == Level::Files && !found.doubts.is_empty() {
-                // Then what the files import is needed, and all places are looked at again with it.
+                if let Some(narrowed) = self.by_types(compiler, question, &found)? {
+                    found.doubts.retain(|doubt| doubt.is_final);
+                    known.join(found);
+                    asked = narrowed.settle(known);
+                }
+                // Otherwise all places are looked at again with what the files import.
                 continue;
             }
             asked = left;
@@ -688,6 +694,35 @@ impl<'q> Search<'q> {
             known.join(found);
         }
         Ok(())
+    }
+
+    /// Looks with few files at what only types leave open, like the key in `mock("kit", () => ({ default: load }))`. Mostly
+    /// a package says what is expected there, and then nothing that the files import would help. Nothing when a place is
+    /// open for another reason, or when so many files have one that these do not get by without the next step.
+    fn by_types(
+        &self,
+        compiler: &mut Compiler,
+        question: Question<'_, 'q>,
+        found: &Known,
+    ) -> Result<Option<Narrowed>, Failure> {
+        let Question {
+            around,
+            subject,
+            names,
+            turn,
+        } = question;
+        let open = places_of(found.doubts.iter().filter(|doubt| !doubt.is_final));
+        if turn.is_some() || subject.adds || open.len() > MOST_OPEN {
+            return Ok(None);
+        }
+        for (path, places) in &open {
+            let file = compiler.tree_of(path)?;
+            if places.iter().any(|place| member(&file, place).is_none()) {
+                return Ok(None);
+            }
+        }
+        let narrowed = self.narrowly(compiler, around, subject, names, &open)?;
+        Ok(Some(narrowed))
     }
 
     /// All places with one of the names, except for the declaration itself, and those that load its module. Those in
@@ -1275,44 +1310,83 @@ mod tests {
         }
     }
 
-    /// Each link hides the type in one more file. Changing from a partial project to a whole one
-    /// must keep the use and leave out the unrelated property of the same name.
+    /// Each link hides the type in one more file, and each alias behind one more name. Both make the way longer, and
+    /// behind a long one the whole project is asked. That must keep the use and leave out the unrelated property of the
+    /// same name.
     #[test]
-    fn a_member_behind_a_chain_of_imports() {
-        for (count, level) in [(3, Level::Files), (12, Level::Everything)] {
+    fn a_member_behind_a_long_way() {
+        for (links, aliases, level) in [
+            (3, 1, Level::Files),
+            (40, 1, Level::Files),
+            (80, 1, Level::Everything),
+            (3, 200, Level::Files),
+            (40, 200, Level::Everything),
+            (3, 400, Level::Everything),
+        ] {
+            let link = |number| match number > links {
+                true => "cart".to_owned(),
+                false => format!("link{number}"),
+            };
+            let passes = |number| {
+                let text = format!("export type {{ Cart }} from './{}';", link(number + 1));
+                (format!("{}.ts", link(number)), text)
+            };
+            let links: Vec<_> = (1..=links).map(passes).collect();
+            let alias = |number| format!("type A{number} = A{};\n", number + 1);
+            let shop = format!(
+                "import type {{ Cart }} from './link1';
+                {}type A{aliases} = Cart;
+                export const price = (cart: A1) => cart.total;
+                const other = {{ total: 0 }}; other.total;",
+                (1..aliases).map(alias).collect::<String>()
+            );
             let mut files = vec![
                 ("cart.ts", "export interface Cart { total: number }"),
                 ("tsconfig.json", "{}"),
-                (
-                    "shop.ts",
-                    "import type { Cart } from './link1';
-                    export const price = (cart: Cart) => cart.total;
-                    const other = { total: 0 }; other.total;",
-                ),
+                ("shop.ts", &shop),
             ];
-            let links: Vec<_> = (1..=count)
-                .map(|i| {
-                    let next = if i == count {
-                        "cart".to_owned()
-                    } else {
-                        format!("link{}", i + 1)
-                    };
-                    (
-                        format!("link{i}.ts"),
-                        format!("export type {{ Cart }} from './{next}';"),
-                    )
-                })
-                .collect();
-            files.extend(
-                links
-                    .iter()
-                    .map(|(path, text)| (path.as_str(), text.as_str())),
-            );
+            let links = links.iter();
+            files.extend(links.map(|(path, text)| (path.as_str(), text.as_str())));
+            let found = follow(&files, &["total"]);
             assert_eq!(
-                follow(&files, &["total"]),
+                found,
                 [(1, true, level)],
-                "{count} links"
+                "{} files, {aliases} aliases",
+                files.len()
             );
+        }
+    }
+
+    /// A module can be an object, too, and then its names are keys and properties. For a few of these it is enough to know
+    /// the types there, also when a file hands the module to everyone. When many files have one, everything that these
+    /// import is asked next, and packages come last.
+    #[test]
+    fn as_little_as_a_name_of_a_module_needs() {
+        let option = "export declare function option(all: { [name: string]: unknown }): void;";
+        for (path, count, level) in [
+            ("./option", MOST_OPEN, Level::Files),
+            ("./option", MOST_OPEN + 1, Level::Everything),
+            ("kit", MOST_OPEN, Level::Library),
+            ("kit", MOST_OPEN + 1, Level::Everything),
+        ] {
+            let text = format!(
+                "import {{ option }} from \"{path}\";
+                option({{ cart: opened.cart() }});"
+            );
+            let uses: Vec<_> = (0..count).map(|one| format!("uses{one}.ts")).collect();
+            let mut files = vec![
+                ("cart.ts", "export const cart = () => 1;"),
+                ("tsconfig.json", "{}"),
+                (
+                    "opened.ts",
+                    "import * as all from \"./cart\"; declare global { var opened: typeof all }",
+                ),
+                ("option.ts", option),
+                ("node_modules/kit/index.d.ts", option),
+            ];
+            files.extend(uses.iter().map(|path| (path.as_str(), text.as_str())));
+            let found = follow(&files, &["cart"]);
+            assert_eq!(found, [(count, true, level)], "{path} in {count} files");
         }
     }
 

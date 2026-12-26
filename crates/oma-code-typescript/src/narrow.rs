@@ -1,4 +1,4 @@
-//! Decides what a member's name means with few files.
+//! Decides with few files what a name means that depends on types, like that of a member.
 //!
 //! Most of a project has nothing to do with a question. So the compiler gets only the files with the name at
 //! first, and [`Walk`] says which others the types there go through. With those it is asked again, then with
@@ -17,21 +17,21 @@ use crate::engine::Failure;
 use crate::judge::{Judge, Places, Verdict, members};
 use crate::names::Names;
 use crate::program::{Checker, Compiler, Handle, Level, Project};
-use crate::references::{Around, Known, Search};
+use crate::references::{Around, Asked, Known, Search};
 use crate::subject::Subject;
 use crate::walk::{Behind, Lack, Walk};
 use crate::ways::Followed;
 use crate::{packages, pinned};
 
-/// When more files than these have the name, or more others are on the way, or the way is longer, the whole
-/// project costs less.
+/// When more files than these have the name, or the way is longer, the whole project costs less.
 const MOST_FILES: usize = 200;
-const MOST_ADDED: usize = 10;
-const MOST_STEPS: usize = 1600;
+const MOST_STEPS: usize = 700;
 /// The same for steps inside of packages.
 const MOST_OUTSIDE: usize = 350;
+/// Another file on the way costs as much as so many steps.
+const STEPS_OF_FILE: usize = 10;
 
-/// A question about a member.
+/// A question about such names.
 struct Narrow<'n, 'q> {
     search: &'n Search<'q>,
     around: Around<'q>,
@@ -85,7 +85,7 @@ enum Next {
     Judge,
 }
 
-/// What few files say about a member.
+/// What few files say about them.
 #[derive(Default)]
 pub(crate) struct Narrowed {
     pub known: Known,
@@ -107,10 +107,21 @@ impl Narrowed {
             open.entry(file).or_default().extend(places);
         }
     }
+
+    /// Adds what is certain to what is known, and gives back what is left to the whole projects.
+    pub fn settle(self, known: &mut Known) -> Asked {
+        known.join(self.known);
+        let elsewhere = self.elsewhere.into_iter();
+        let mut left: Asked = elsewhere
+            .map(|(config, places)| (Some(config), places))
+            .collect();
+        left.insert(None, self.open);
+        left
+    }
 }
 
 impl<'q> Search<'q> {
-    /// Decides the places of a member as far as few files are enough.
+    /// Decides these places as far as few files are enough.
     pub(crate) fn narrowly(
         &self,
         compiler: &mut Compiler,
@@ -240,8 +251,8 @@ impl<'q> Narrow<'_, 'q> {
         }
         let project = &part.project;
         let added = project.others.len() + project.outside.len();
-        let is_large = !walk.is_whole() || added > MOST_ADDED + part.around.len();
-        Ok(match (is_large, has_more) {
+        let added = added.saturating_sub(part.around.len());
+        Ok(match (is_long(walk, added), has_more) {
             (true, _) => Next::Leave,
             (false, true) => Next::More,
             (false, false) => Next::Judge,
@@ -298,7 +309,7 @@ impl<'q> Narrow<'_, 'q> {
         let mut parts = Vec::new();
         for (own, places) in groups {
             let new: Vec<_> = own.iter().filter(is_new).collect();
-            if new.len() > MOST_ADDED {
+            if is_long(walk, new.len()) {
                 all.leave(&part.project, places);
                 continue;
             }
@@ -568,6 +579,11 @@ impl<'q> Narrow<'_, 'q> {
         parts.iter_mut().for_each(Part::surround);
         Ok(parts)
     }
+}
+
+/// Does the whole project cost less than this walk with so many other files?
+fn is_long(walk: &Walk, added: usize) -> bool {
+    !walk.is_whole() || walk.length() + added * STEPS_OF_FILE > MOST_STEPS
 }
 
 /// Leaves a verdict only when nothing is missing that can change it.

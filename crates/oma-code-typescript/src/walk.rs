@@ -403,7 +403,7 @@ impl<'q> Walk<'q> {
     /// Looks at these steps, and at what they lead to.
     fn follow(&mut self, checker: Checker, steps: Vec<usize>) -> Result<(), Refusal> {
         let mut layer = self.unseen(steps);
-        while !layer.is_empty() && self.kept.iter().flatten().count() < self.most {
+        while !layer.is_empty() && self.length() < self.most {
             let steps = self.steps.all();
             let found = checker.decide(&layer, |step| look::look(self, checker, &steps[*step]))?;
             let found = found.into_iter().map(|found| {
@@ -458,6 +458,11 @@ impl<'q> Walk<'q> {
             }
         }
         layer
+    }
+
+    /// So many steps it has gone.
+    pub fn length(&self) -> usize {
+        self.looked().count()
     }
 
     /// Has it come to its end? Otherwise so much decides that only the whole project can help.

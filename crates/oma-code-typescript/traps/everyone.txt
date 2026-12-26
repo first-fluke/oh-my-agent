@@ -55,6 +55,20 @@ export { shut } from "./door";
 export as namespace Door;
 === web/src/hall.ts
 const hall = Door.shut; // use:shut
+=== web/src/lamp.ts
+const lamp = () => 1; // is:lamp
+export default lamp; // use:lamp for:others
+=== web/src/lamps.ts
+import * as all from "./lamp";
+declare global { var lamps: typeof all; }
+=== web/src/light.ts
+export const first = lamps.default(); // more:lamp
+export const second = { ...lamps }.default; // more:lamp
+=== app/src/lamps.ts
+export {};
+declare global { var lamps: { default: () => number }; }
+=== app/src/light.ts
+export const first = lamps.default(); // other:lamp
 === app/tsconfig.json
 { "extends": "../base.json", "include": ["src"], "compilerOptions": { "paths": { "@/*": ["./src/*"] } } }
 === app/src/shop.ts
