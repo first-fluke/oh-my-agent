@@ -165,7 +165,7 @@ impl<'l> Look<'l, '_> {
             return Ok(Callable::No);
         }
         let file = self.checker.file_by(declared.file())?;
-        let mut node = file.tree.node(declared.index());
+        let mut node = file.node(declared);
         if VALUES.contains(&node.kind()) {
             let type_ = node.child(Part::Type);
             node = match type_.is_missing() {
@@ -308,7 +308,7 @@ impl<'l> Look<'l, '_> {
                     continue;
                 }
                 let file = self.checker.file_by(one.file())?;
-                let value = file.tree.node(one.index());
+                let value = file.node(one);
                 let type_ = value.child(Part::Type);
                 // `for (const check of checks)`
                 let is_told = value.parent().parent().kind() == Kind::FOR_OF_STATEMENT;
@@ -369,7 +369,7 @@ impl<'l> Look<'l, '_> {
         };
         for one in &symbol.declarations {
             let file = self.checker.file_by(one.file())?;
-            let type_ = file.tree.node(one.index()).child(Part::Type);
+            let type_ = file.node(one).child(Part::Type);
             let words = std::iter::once(type_).chain(type_.below());
             let mut words = words.filter(|word| word.is_word()).peekable();
             if words.peek().is_none() {
@@ -574,7 +574,7 @@ impl<'l> Look<'l, '_> {
         let types: Vec<_> = types.collect();
         let takes = parameters.iter().zip(types).map(|(one, type_)| {
             let has_rest = match one.declarations.first() {
-                Some(at) => has_rest(self.checker.file_by(at.file())?.tree.node(at.index())),
+                Some(at) => has_rest(self.checker.file_by(at.file())?.node(at)),
                 None => false,
             };
             self.taken(type_?, has_rest)
@@ -586,7 +586,7 @@ impl<'l> Look<'l, '_> {
     /// What a function takes, as somebody has written it.
     fn written(&self, function: &Handle) -> Reply<Vec<Takes>> {
         let file = self.checker.file_by(function.file())?;
-        let takes = parameters(file.tree.node(function.index())).map(|one| {
+        let takes = parameters(file.node(function)).map(|one| {
             let type_ = self.checker.type_at(&file, one)?;
             self.taken(type_, has_rest(one))
         });

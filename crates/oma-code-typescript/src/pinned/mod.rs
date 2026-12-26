@@ -6,18 +6,52 @@ mod kinds;
 use std::collections::HashMap;
 use std::sync::LazyLock;
 
-use serde::Deserialize;
-
 pub use kinds::VERSION;
-pub use kinds::{ENCODING, Part, checks, nodes, objects, place, symbols, types};
+pub use kinds::{checks, symbols, types};
 
 /// The kind of a node in a syntax tree.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Kind(pub u32);
 
-/// Flags of a node, a type or a symbol.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Deserialize)]
-#[serde(transparent)]
+/// What a child is to its node. `tree.rs` says where the compiler keeps it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Part {
+    Name,
+    Type,
+    Initializer,
+    Body,
+    Modifiers,
+    Expression,
+    Arguments,
+    Left,
+    OperatorToken,
+    Right,
+    ArgumentExpression,
+    ObjectType,
+    IndexType,
+    PropertyName,
+    ParameterName,
+    ModuleSpecifier,
+    ModuleReference,
+    Attributes,
+    OpeningElement,
+    TagName,
+    Tag,
+    TypeArguments,
+    Condition,
+    DotDotDotToken,
+    QuestionDotToken,
+    Label,
+    AsteriskToken,
+    Constraint,
+    DefaultType,
+    NameType,
+    TrueType,
+    FalseType,
+}
+
+/// Flags of a type or a symbol.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
 pub struct Flags(pub u32);
 
 impl Flags {

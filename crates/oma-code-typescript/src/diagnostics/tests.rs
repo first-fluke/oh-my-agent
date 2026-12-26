@@ -62,14 +62,7 @@ fn is_listed_handles_apostrophes_in_paths() {
             "File '{file}' is not listed within the file list of project '{config}'. \
              Projects must list all files or use an 'include' pattern."
         );
-        serde_json::from_value(json!({
-            "pos": 0,
-            "end": 1,
-            "code": NOT_LISTED,
-            "category": 1,
-            "text": text,
-        }))
-        .unwrap()
+        Finding::of(NOT_LISTED, text)
     };
     assert_eq!(
         unlisted_file(&finding(&listed).message.text),

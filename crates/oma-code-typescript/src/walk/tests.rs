@@ -38,7 +38,7 @@ struct Meaning {
 
 fn meaning(checker: Checker, name: &Handle) -> Reply<Meaning> {
     let file = checker.file_by(name.file())?;
-    let node = file.tree.node(name.index());
+    let node = file.node(name);
     let role = Role::of(node);
     let of = match role {
         Role::Key(object) if !is_pattern(object) => checker.expected_at(&file, object)?,
@@ -67,8 +67,7 @@ fn meaning(checker: Checker, name: &Handle) -> Reply<Meaning> {
     };
     let mut declarations: BTreeSet<_> = ways.into_iter().flatten().collect();
     let is_key = matches!(role, Role::Key(_) | Role::Attribute(_) | Role::Taken(_));
-    let is_own =
-        |one: &Handle| one.file() == file.key && file.tree.node(one.index()) == node.parent();
+    let is_own = |one: &Handle| one.file() == file.key && file.node(one) == node.parent();
     out.is_itself = is_key && declarations.iter().all(is_own);
     if declarations.is_empty() {
         let symbol = checker.symbol_at(&file, node.end() - 1)?;
@@ -90,8 +89,7 @@ fn meaning(checker: Checker, name: &Handle) -> Reply<Meaning> {
 }
 
 fn short(one: &Handle) -> String {
-    let file = one.file().rsplit('/').next().unwrap();
-    format!("{file}:{}", one.index())
+    format!("{one:?}")
 }
 
 /// The compiler with only a part of a repository.
@@ -211,7 +209,7 @@ fn truth(
         }
         let source = context.read(path).unwrap();
         for (name, truth) in names.into_iter().zip(truth) {
-            let node = file.tree.node(name.index());
+            let node = file.node(&name);
             let at = source.position(source.from_utf16(node.end() - 1));
             let line = context.line(path, at).unwrap();
             asked.push(Asked {
@@ -398,7 +396,7 @@ fn behind_a_place() {
         let file = checker.decide(&[()], |()| checker.file(&path)).unwrap();
         let file = file.into_iter().next().unwrap().unwrap();
         let names = names(&file).into_iter();
-        let names = names.filter(|name| file.tree.node(name.index()).text() == "total");
+        let names = names.filter(|name| file.node(name).text() == "total");
         let said = names.map(|name| {
             let (_, walk) = partial.ask(&path, &name);
             let behind = walk.behind(&name);
@@ -530,7 +528,7 @@ fn calls_that_stand_alone() {
         for (path, file) in paths.iter().zip(files).take(2) {
             let file = file.unwrap();
             let names = names(&file).into_iter();
-            let names = names.filter(|name| file.tree.node(name.index()).text() == "total");
+            let names = names.filter(|name| file.node(name).text() == "total");
             said.extend(names.map(|name| {
                 let (_, walk) = partial.ask(path, &name);
                 let behind = walk.behind(&name);

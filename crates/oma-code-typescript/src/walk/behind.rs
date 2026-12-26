@@ -393,14 +393,16 @@ impl<'w> Behind<'w> {
 
 #[cfg(test)]
 mod tests {
-    use serde_json::json;
-
     use super::*;
     use crate::program::Handle;
+    use crate::testing;
     use crate::walk::Seen;
 
+    /// The name with this number in a file with many.
     fn handle(number: usize, file: &str) -> Handle {
-        serde_json::from_value(json!(format!("{number}.80.{file}"))).unwrap()
+        let file = testing::file(file, &"a;".repeat(number + 1));
+        let end = u32::try_from(2 * number + 1).unwrap();
+        Handle::new(&file, file.tree.name_at(end))
     }
 
     /// Adds up what stands behind some steps, and says it for each of them. Of each step it is given what was seen

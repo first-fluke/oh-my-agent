@@ -240,11 +240,11 @@ impl<'q> Complete<'q> {
         let own = declarations(own);
         let is_taken = is_taken(&own);
         let mut found = Uses::default();
-        for node in checker.references(&file, name, begin)? {
-            let Some((place, file, node)) = self.place(checker, &node)? else {
+        for one in checker.references(&file, name, begin)? {
+            let Some((place, file)) = self.place(checker, &one)? else {
                 continue;
             };
-            let node = file.tree.node(node);
+            let node = file.node(&one);
             let symbol = checker.symbol_at(&file, node.end() - 1)?;
             // In `export default memo(Board, same)` it takes `same` for the name of what is exported.
             if let Some(symbol) = symbol.as_ref()
@@ -279,7 +279,7 @@ impl<'q> Complete<'q> {
         }
         for other in &own {
             let file = checker.file_by(other.file())?;
-            let other = file.tree.node(other.index()).child(Part::Name);
+            let other = file.node(other).child(Part::Name);
             if file.path.is_none() || !other.is_word() {
                 continue;
             }
@@ -297,10 +297,10 @@ impl<'q> Complete<'q> {
     }
 
     /// Where a node of the search stands. Nothing for a file that no answer has.
-    fn place(&self, checker: Checker, node: &Handle) -> Reply<Option<(Place, Rc<File>, u32)>> {
+    fn place(&self, checker: Checker, node: &Handle) -> Reply<Option<(Place, Rc<File>)>> {
         let file = checker.file_by(node.file())?;
-        let place = self.word(&file, file.tree.node(node.index()));
-        Ok(place.map(|place| (place, file, node.index())))
+        let place = self.word(&file, file.node(node));
+        Ok(place.map(|place| (place, file)))
     }
 
     /// Where the word of a node begins. Nothing for a whole declaration, and for `{ default as total }`, where
@@ -375,7 +375,7 @@ fn is_related(checker: Checker, own: &[Handle], there: &[Handle]) -> Reply<bool>
     let is_taken = is_taken(own);
     for other in there {
         let file = checker.file_by(other.file())?;
-        let node = file.tree.node(other.index());
+        let node = file.node(other);
         let is_key = OBJECTS.contains(&node.parent().kind());
         let is_member = is_member(node) && !is_key;
         if own.contains(other) || !is_member && !is_taken {

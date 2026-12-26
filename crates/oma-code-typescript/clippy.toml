@@ -1,0 +1,6 @@
+# Whoever has a node or a type of the compiler holds the memory in which it lies as well. That is never a part of what
+# makes two of them equal.
+ignore-interior-mutability = [
+    "oma_code_typescript::engine::Loaded",
+    "oma_code_typescript::engine::Parsed",
+]

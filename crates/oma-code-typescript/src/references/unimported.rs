@@ -9,8 +9,8 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 use oma_code_core::{Open, ProjectPath, Refusal, Why};
 
 use super::Search;
-use crate::api::Failure;
 use crate::doubt::is_element;
+use crate::engine::Failure;
 use crate::judge::{Places, SUPPLIED, is_label};
 use crate::mixed;
 use crate::names::Names;
@@ -18,7 +18,7 @@ use crate::pinned::{Kind, Part, symbols};
 use crate::program::{Checker, Compiler, File, Reply, Symbol};
 use crate::role::{Role, import_path, is_component};
 use crate::statements::{DEFAULT, in_name};
-use crate::tree::Node;
+use crate::tree::{At, Node};
 
 impl Search<'_> {
     /// Each place of the symbol's names in such files, unless the file itself says what stands there.
@@ -126,7 +126,7 @@ fn is_unsaid(checker: Checker, own: &str, symbol: Option<&Symbol>) -> Reply<bool
             continue;
         }
         let file = checker.file_by(one.file())?;
-        let path = import_path(file.tree.node(one.index()));
+        let path = import_path(file.node(one));
         let is_supplied = path.is_some_and(|path| path.starts_with('#'));
         if !is_supplied || !symbol.flags.has(symbols::ALIAS) {
             return Ok(false);
@@ -142,7 +142,7 @@ fn is_supplied_module(
     checker: Checker,
     file: &File,
     mut node: Node,
-    seen: &mut Vec<u32>,
+    seen: &mut Vec<At>,
 ) -> Reply<bool> {
     loop {
         node = match node.kind() {
@@ -184,11 +184,11 @@ fn is_supplied_module(
                 if checker.is_built_in(one.file()) || one.file() != file.key {
                     continue;
                 }
-                if seen.contains(&one.index()) {
+                let declared = file.node(one);
+                if seen.contains(&declared.at()) {
                     continue;
                 }
-                seen.push(one.index());
-                let declared = file.tree.node(one.index());
+                seen.push(declared.at());
                 match declared.kind() {
                     Kind::NAMESPACE_IMPORT | Kind::IMPORT_EQUALS_DECLARATION => {
                         if import_path(declared).is_some_and(|path| path.starts_with('#')) {

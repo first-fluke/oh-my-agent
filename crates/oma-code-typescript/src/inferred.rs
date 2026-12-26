@@ -200,7 +200,7 @@ impl Checker<'_> {
         let is_counted = before.all(|one| one.kind() != Kind::SPREAD_ELEMENT);
         if let Some(declared) = called.declaration.as_ref().filter(|_| is_counted) {
             let file = self.file_by(declared.file())?;
-            let function = file.tree.node(declared.index());
+            let function = file.node(declared);
             if takes_everything(function, position) && self.forms(way.file, call)? == 1 {
                 return Ok(None);
             }
@@ -502,7 +502,7 @@ pub fn is_beside(file: &File, entry: Node, declared: &Handle) -> bool {
     if *declared == Handle::new(file, entry) {
         return true;
     }
-    let key = file.tree.node(declared.index());
+    let key = file.node(declared);
     if key.parent().kind() != Kind::OBJECT_LITERAL_EXPRESSION {
         return false;
     }
@@ -513,62 +513,26 @@ pub fn is_beside(file: &File, entry: Node, declared: &Handle) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use serde_json::json;
+    use std::rc::Rc;
 
     use super::*;
-    use crate::pinned::ENCODING;
-    use crate::tree::Tree;
-
-    fn synthetic_tree(nodes: &[(Kind, u32, u32)]) -> Tree {
-        let mut bytes = vec![0u8; 44];
-        bytes[3] = ENCODING;
-        bytes[40..44].copy_from_slice(&44u32.to_le_bytes());
-        // Node 0 is the missing sentinel.
-        bytes.extend_from_slice(&[0u8; 28]);
-        for &(kind, next, parent) in nodes {
-            for word in [kind.0, 0, 0, next, parent, 0, 0] {
-                bytes.extend_from_slice(&word.to_le_bytes());
-            }
-        }
-        Tree::read(bytes).unwrap()
-    }
+    use crate::testing::file;
 
     #[test]
     fn is_beside_rejects_handles_from_other_files() {
-        // 1: SOURCE_FILE, 2: OBJECT_LITERAL_EXPRESSION, 3: entry, 4: sibling entry
-        let tree = synthetic_tree(&[
-            (Kind::SOURCE_FILE, 0, 0),
-            (Kind::OBJECT_LITERAL_EXPRESSION, 0, 1),
-            (Kind::PROPERTY_ASSIGNMENT, 4, 2),
-            (Kind::PROPERTY_ASSIGNMENT, 0, 2),
-        ]);
-        let file = File::of("/shop/a.ts", tree);
-        let entry = file.tree.node(3);
-        let sibling = Handle::new(&file, file.tree.node(4));
-        let same = Handle::new(&file, entry);
-        let other_same_index: Handle = serde_json::from_value(json!(format!(
-            "3.{}.{}",
-            Kind::PROPERTY_ASSIGNMENT.0,
-            "/shop/b.ts"
-        )))
-        .unwrap();
-        let other_sibling_index: Handle = serde_json::from_value(json!(format!(
-            "4.{}.{}",
-            Kind::PROPERTY_ASSIGNMENT.0,
-            "/shop/b.ts"
-        )))
-        .unwrap();
-        let other_oob_index: Handle = serde_json::from_value(json!(format!(
-            "{}.{}.{}",
-            u32::MAX,
-            Kind::PROPERTY_ASSIGNMENT.0,
-            "/shop/b.ts"
-        )))
-        .unwrap();
-        assert!(is_beside(&file, entry, &same));
-        assert!(is_beside(&file, entry, &sibling));
-        assert!(!is_beside(&file, entry, &other_same_index));
-        assert!(!is_beside(&file, entry, &other_sibling_index));
-        assert!(!is_beside(&file, entry, &other_oob_index));
+        let text = "({ one: 1, two: 2 });";
+        let (own, other) = (file("/shop/a.ts", text), file("/shop/b.ts", text));
+        let entry = |file: &Rc<File>, number| {
+            let all = file.tree.root().below();
+            let mut all = all.filter(|node| node.kind() == Kind::PROPERTY_ASSIGNMENT);
+            Handle::new(file, all.nth(number).unwrap_or(file.tree.node(None)))
+        };
+        let same = entry(&own, 0);
+        let node = own.node(&same);
+        assert!(is_beside(&own, node, &same));
+        assert!(is_beside(&own, node, &entry(&own, 1)));
+        for number in 0..3 {
+            assert!(!is_beside(&own, node, &entry(&other, number)), "{number}");
+        }
     }
 }

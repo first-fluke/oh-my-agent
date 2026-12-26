@@ -12,8 +12,8 @@ use std::rc::Rc;
 
 use oma_code_core::{Language, ProjectPath, Refusal, Why, Word};
 
-use crate::api::Failure;
 use crate::doubt::MOVED;
+use crate::engine::Failure;
 use crate::judge::{Judge, Places, Verdict, members};
 use crate::names::Names;
 use crate::program::{Checker, Compiler, Handle, Level, Project};

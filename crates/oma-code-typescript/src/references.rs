@@ -20,11 +20,11 @@ use oma_code_core::{
 use serde_json::{Map, Value};
 
 use crate::alone::{MISTAKE, Past};
-use crate::api::Failure;
 use crate::class::{heir, is_class, is_made, makes_itself, selves, supers};
 use crate::config::{Configs, Paths};
 use crate::disk::Disk;
 use crate::doubt::MOVED;
+use crate::engine::Failure;
 use crate::graph::{self, Graph, Scanned, is_mixed};
 use crate::judge::{Judge, Places, UNSEEN, Verdict};
 use crate::names::{Finder, Names, Reach, Texts};
@@ -70,7 +70,7 @@ pub fn references(context: &Context, symbols: &[Symbol]) -> Answer<Vec<Use>> {
             (None, Some(name)) => Others::past(context, name),
             (None, None) => Ok(Others::default()),
         });
-        let begun = Compiler::start(context, &disk).and_then(|mut compiler| {
+        let begun = Compiler::start(context, &disk).and_then(|compiler| {
             let files = symbols.iter().map(|symbol| &symbol.place.path);
             let files = files.map(|path| compiler.tree_of(path));
             let files = files.collect::<Result<Vec<_>, _>>()?;
@@ -706,14 +706,11 @@ impl<'q> Search<'q> {
             }
             let found = self.follow(compiler, &class)?;
             known.open.extend(found.open);
-            let files = found.uses.keys();
-            let files = files.chain(found.doubts.iter().map(|doubt| &doubt.file));
-            let files: BTreeSet<_> = files.chain([&class.file]).cloned().collect();
-            let own = compiler.tree_among(&files, &class.file)?;
+            let own = compiler.tree_of(&class.file)?;
             let own = own.tree.around(class.begin).parent();
             known.add(&class.file, &makes_itself(own));
             for (file, places) in found.uses {
-                let loaded = compiler.tree_among(&files, &file)?;
+                let loaded = compiler.tree_of(&file)?;
                 let tree = &loaded.tree;
                 for place in places {
                     let name = tree.name_at(place.end);
@@ -746,7 +743,7 @@ impl<'q> Search<'q> {
                 }
             }
             for doubt in found.doubts {
-                let file = compiler.tree_among(&files, &doubt.file)?;
+                let file = compiler.tree_of(&doubt.file)?;
                 let name = file.tree.name_at(doubt.place.end);
                 if is_made(name) || !heir(name).is_missing() {
                     known.doubts.push(doubt);

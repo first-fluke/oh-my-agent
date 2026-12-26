@@ -200,7 +200,7 @@ impl<'l> Lead<'l> {
         while meaning.declared.is_empty()
             && let Some(one) = beside.iter().find(|one| !seen.contains(one))
         {
-            let entry = self.file.tree.node(one.index());
+            let entry = self.file.node(one);
             seen.push(one.clone());
             let name = key(entry);
             (meaning, beside) = Self { name, ..self }.expected_in(entry.parent())?;
@@ -396,7 +396,7 @@ impl<'l> Lead<'l> {
             }
             if keys.contains(&one.kind()) {
                 let file = self.checker.file_by(one.file())?;
-                let entry = file.tree.node(one.index());
+                let entry = file.node(&one);
                 let value = match self.checker.exported_by(&file, entry)? {
                     Some(value) if value.flags.has(symbols::ALIAS) => {
                         self.checker.aliased(&value)?
@@ -491,7 +491,7 @@ impl<'l> Lead<'l> {
                 Some(None) => true,
                 Some(Some(declared)) => {
                     let file = self.checker.file_by(declared.file())?;
-                    let holder = file.tree.node(declared.index()).parent();
+                    let holder = file.node(&declared).parent();
                     holder.kind() == Kind::TYPE_LITERAL
                 }
             };
@@ -546,7 +546,7 @@ impl<'l> Lead<'l> {
         let path = match instead {
             Instead::Import(lines) => lines.iter().find_map(|line| {
                 let is_here = line.file() == self.file.key;
-                is_here.then(|| import_path(self.file.tree.node(line.index())))?
+                is_here.then(|| import_path(self.file.node(line)))?
             }),
             Instead::Itself => import_path(self.name),
             Instead::Nothing | Instead::Variable => None,

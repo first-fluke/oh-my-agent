@@ -354,7 +354,7 @@ impl<'q> Judge<'q> {
         let declarations = symbol.map_or(&[][..], |symbol| &symbol.declarations);
         for one in declarations {
             let file = self.checker.file_by(one.file())?;
-            if added_to(&file, file.tree.node(one.index())).is_none() {
+            if added_to(&file, file.node(one)).is_none() {
                 return Ok(false);
             }
         }
@@ -435,7 +435,7 @@ impl<'q> Judge<'q> {
             if is_key(one) && !way.contains(one) {
                 way.push(one.clone());
                 let file = self.checker.file_by(one.file())?;
-                let verdict = self.value_of(&file, file.tree.node(one.index()), way)?;
+                let verdict = self.value_of(&file, file.node(one), way)?;
                 if verdict != Verdict::Other {
                     return Ok(verdict);
                 }
@@ -471,7 +471,7 @@ impl<'q> Judge<'q> {
             return Ok(false);
         };
         let file = self.checker.file_by(declaration.file())?;
-        let Some(path) = passed_module(file.tree.node(declaration.index())) else {
+        let Some(path) = passed_module(file.node(declaration)) else {
             return Ok(false);
         };
         let mut loads = loads.iter().filter(|load| load.is_itself);
@@ -499,7 +499,7 @@ impl<'q> Judge<'q> {
                 continue;
             }
             let home = self.checker.file_by(one.file())?;
-            let declared = home.tree.node(one.index());
+            let declared = home.node(one);
             let Some(name) = stands_for(declared, is_declaration(one.file())) else {
                 continue;
             };
@@ -1073,7 +1073,7 @@ impl<'q> Judge<'q> {
             }
             way.push(handle.clone());
             let file = self.checker.file_by(handle.file())?;
-            let entry = file.tree.node(handle.index());
+            let entry = file.node(handle);
             let value = self.value_of(&file, entry, &mut vec![handle.clone()])?;
             if value == Verdict::Use {
                 return Ok(value);
@@ -1193,7 +1193,7 @@ impl<'q> Judge<'q> {
         for handle in &symbol.declarations {
             let file = self.checker.file_by(handle.file())?;
             // Without a path it is something like `import Cart = Shop.Cart`.
-            if can(&file, file.tree.node(handle.index())).unwrap_or(true) {
+            if can(&file, file.node(handle)).unwrap_or(true) {
                 return Ok(true);
             }
         }

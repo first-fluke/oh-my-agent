@@ -197,42 +197,6 @@ const KINDS = [
   "JSDocParameterTag",
   "JSDocPropertyTag",
 ];
-/** Children that it asks for by what they are to their node. */
-const PARTS = [
-  "name",
-  "type",
-  "initializer",
-  "body",
-  "modifiers",
-  "expression",
-  "arguments",
-  "left",
-  "operatorToken",
-  "right",
-  "argumentExpression",
-  "objectType",
-  "indexType",
-  "propertyName",
-  "parameterName",
-  "moduleSpecifier",
-  "moduleReference",
-  "attributes",
-  "openingElement",
-  "tagName",
-  "tag",
-  "typeArguments",
-  "condition",
-  "dotDotDotToken",
-  "questionDotToken",
-  "label",
-  "asteriskToken",
-  "constraint",
-  "defaultType",
-  "nameType",
-  "trueType",
-  "falseType",
-];
-const NODE_FLAGS = ["ThisNodeOrAnySubNodesHasError"];
 const TYPE_FLAGS = [
   "Any",
   "Unknown",
@@ -249,7 +213,6 @@ const TYPE_FLAGS = [
   "Union",
   "Intersection",
 ];
-const OBJECT_FLAGS = ["Class", "Interface", "Reference"];
 const SYMBOL_FLAGS = ["TypeAlias", "Alias", "Optional", "Transient"];
 const CHECK_FLAGS = ["Instantiated"];
 
@@ -329,17 +292,7 @@ function constants(
   });
 }
 
-/** `propertyName` as `PropertyName`. */
-function variant(name: string): string {
-  return name.charAt(0).toUpperCase() + name.slice(1);
-}
-
 function kinds(files: Files): string {
-  const encoding = read(files, "dist/api/node/protocol.js").match(
-    /PROTOCOL_VERSION = (\d+)/,
-  )?.[1];
-  if (!encoding)
-    throw new Error("the version of the encoded tree is not where it was");
   const bits = (n: number) => `Flags(1 << ${Math.log2(n)})`;
   return [
     HEADER,
@@ -347,9 +300,6 @@ function kinds(files: Files): string {
     "",
     "/// The version that everything in this folder was read from.",
     `pub const VERSION: &str = "${VERSION}";`,
-    "",
-    "/// The version of the encoding in which the compiler hands out a syntax tree.",
-    `pub const ENCODING: u8 = ${encoding};`,
     "",
     "impl Kind {",
     ...constants(
@@ -360,25 +310,11 @@ function kinds(files: Files): string {
     ),
     "}",
     "",
-    "/// `NodeFlags` of the compiler.",
-    "pub mod nodes {",
-    "    use super::Flags;",
-    "",
-    ...constants(members(files, "nodeFlags"), NODE_FLAGS, "Flags", bits),
-    "}",
-    "",
     "/// `TypeFlags` of the compiler.",
     "pub mod types {",
     "    use super::Flags;",
     "",
     ...constants(members(files, "typeFlags"), TYPE_FLAGS, "Flags", bits),
-    "}",
-    "",
-    "/// `ObjectFlags` of the compiler.",
-    "pub mod objects {",
-    "    use super::Flags;",
-    "",
-    ...constants(members(files, "objectFlags"), OBJECT_FLAGS, "Flags", bits),
     "}",
     "",
     "/// `SymbolFlags` of the compiler.",
@@ -395,54 +331,7 @@ function kinds(files: Files): string {
     ...constants(members(files, "checkFlags"), CHECK_FLAGS, "Flags", bits),
     "}",
     "",
-    "/// What a child is to its node.",
-    "#[derive(Debug, Clone, Copy, PartialEq, Eq)]",
-    "pub enum Part {",
-    ...PARTS.map((part) => `    ${variant(part)},`),
-    "}",
-    "",
-    "/// Which of the children that a node of this kind can have is this one? They stand in the tree in this",
-    "/// order, and a bit for each says whether the node has it.",
-    "pub fn place(kind: Kind, part: Part) -> Option<u32> {",
-    "    Some(match (part, kind.0) {",
-    ...places(files),
-    "        _ => return None,",
-    "    })",
-    "}",
-    "",
   ].join("\n");
-}
-
-/** Where each of PARTS stands among the children of a node, by the kind of the node. */
-function places(files: Files): string[] {
-  const all = members(files, "syntaxKind");
-  const text = read(files, "dist/api/node/protocol.generated.js");
-  const table = text.slice(
-    text.indexOf("childProperties = {"),
-    text.indexOf("};"),
-  );
-  const rows = [...table.matchAll(/\[SyntaxKind\.(\w+)\]: \[([^\]]*)\]/g)].map(
-    ([, kind = "", names = ""]) => ({
-      kind: all.get(kind),
-      names: [...names.matchAll(/"(\w+)"/g)].map(([, name]) => name),
-    }),
-  );
-  if (rows.length < 100)
-    throw new Error("the table of the child properties is not where it was");
-  return PARTS.flatMap((part) => {
-    const kinds = Map.groupBy(
-      rows.filter((row) => row.names.includes(part)),
-      (row) => row.names.indexOf(part),
-    );
-    if (kinds.size === 0)
-      throw new Error(`tsrs ${VERSION} has no child ${part}`);
-    return [...kinds]
-      .sort(([a], [b]) => a - b)
-      .map(
-        ([place, rows]) =>
-          `(Part::${variant(part)}, ${rows.map((row) => row.kind).join(" | ")}) => ${place},`,
-      );
-  });
 }
 
 /** The same text as `cargo fmt` leaves it. */

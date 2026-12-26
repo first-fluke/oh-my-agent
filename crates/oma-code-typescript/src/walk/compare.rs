@@ -110,7 +110,7 @@ impl Member {
     fn is_written(&self, checker: Checker) -> Reply<bool> {
         for one in &self.declared {
             let file = checker.file_by(one.file())?;
-            if file.tree.node(one.index()).child(Part::Type).is_missing() {
+            if file.node(one).child(Part::Type).is_missing() {
                 return Ok(false);
             }
         }
