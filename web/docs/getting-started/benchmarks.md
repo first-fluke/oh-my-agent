@@ -107,21 +107,21 @@ The full per-harness narrative, raw scores, and screenshots are maintained at [`
 
 ## Code intelligence (`oma-code`)
 
-This is a separate test. On 27 December 2026 three tools answered the same 883 questions about nine public repositories in TypeScript or JavaScript, Python and Dart: `oma-code 0.3.1`, Serena 2.1.0 and Gortex 0.64.14. No tool had been asked one of them before. Each was asked once, and its first answer counts.
+This is a separate test. On 27 December 2026 three tools answered the same 883 questions about nine public repositories in TypeScript or JavaScript, Python and Dart: `oma-code 0.3.1`, Serena 2.1.0 and Gortex 0.64.14. No tool had been asked one of them before. Each was asked once, and its first answer counts. Serena was asked the Python questions in two set-ups, once each, and the better one counts.
 
 ### Right answers
 
 | | Asked | `oma-code 0.3.1` | Serena 2.1.0 | Gortex 0.64.14 |
 |---|---:|---:|---:|---:|
 | TypeScript, JavaScript | 291 | 288 | 277 | 214 |
-| Python | 297 | 296 | 287 | 240 |
+| Python | 297 | 296 | 297 | 240 |
 | Dart | 295 | 290 | 295 | 223 of 265 |
-| **All** | **883** | **874** | **859** | **677 of 853** |
-| Right, without the 30 questions that Gortex does not offer | | 98.9% | 97.2% | 79.4% |
-| Right, when each kind counts as often as agents ask it | | 99.2% | **99.9%** | 91.6% |
-| Wrong, or incomplete without saying so | | 9 | 11 | 98 |
+| **All** | **883** | **874** | **869** | **677 of 853** |
+| Right, without the 30 questions that Gortex does not offer | | 98.9% | 98.4% | 79.4% |
+| Right, when each kind counts as often as agents ask it | | 99.2% | **99.97%** | 91.6% |
+| Wrong, or incomplete without saying so | | 9 | **7** | 98 |
 
-`oma-code` is ahead in uses and definitions, where it has everything right. Serena is ahead in Dart, and when each kind counts as often as agents ask it. Of 100 of their calls 89 search for text, and there both have everything right. 4 ask for files by name and 4 for errors, and there only Serena has everything right. The nine wrong answers of `oma-code` are eight lists of files with some files too many, and one error that the compiler of the project does not report.
+`oma-code` is ahead in TypeScript and JavaScript, in uses and definitions, where it has everything right. Serena has everything right in Python and in Dart, and it is ahead when each kind counts as often as agents ask it. Over all kinds the two are so close that the difference can be chance. Of 100 of their calls 89 search for text, and there both have everything right. 4 ask for files by name and 4 for errors, and there only Serena has everything right. The nine wrong answers of `oma-code` are eight lists of files with some files too many, and one error that the compiler of the project does not report. `0.3.2` repairs the lists.
 
 ### Time and memory
 
@@ -129,18 +129,19 @@ The median for one question when everything is warm, and in brackets what 95 of 
 
 | | `oma-code 0.3.1` | Serena 2.1.0 | Gortex 0.64.14 |
 |---|---:|---:|---:|
-| Text search | 15 ms (60 ms) | 152 ms (433 ms) | 23 ms (287 ms) |
-| Files by name | 13 ms (27 ms) | 119 ms (202 ms) | 4 ms (12 ms) |
-| Uses of a symbol | 38 ms (406 ms) | 232 ms (2.1 s) | 6 ms (320 ms) |
-| Definition | 21 ms (297 ms) | 196 ms (913 ms) | 16 ms (123 ms) |
-| Errors of a file | 178 ms (2.2 s) | 1.4 s (5.1 s) | 377 ms (15 s) |
+| Text search | 15 ms (60 ms) | 144 ms (394 ms) | 23 ms (287 ms) |
+| Files by name | 13 ms (27 ms) | 115 ms (202 ms) | 4 ms (12 ms) |
+| Uses of a symbol | 38 ms (406 ms) | 234 ms (1.6 s) | 6 ms (320 ms) |
+| Definition | 21 ms (297 ms) | 140 ms (274 ms) | 16 ms (123 ms) |
+| Errors of a file | 178 ms (2.2 s) | 1.7 s (5.1 s) | 377 ms (15 s) |
 
-`oma-code` starts a new process for every question, has no index, and keeps no memory in between. The other two are servers with an index. On three other repositories Serena gave its first answer after 5 to 22 s and Gortex after 16 to 51 s when nothing was prepared, `oma-code 0.3.0` after 0.1 s. In the end the servers held 0.2 to 2.8 GB of memory.
+`oma-code` starts a new process for every question, has no index, and keeps no memory in between. The other two are servers with an index. On three other repositories Serena gave its first answer after 5 to 22 s and Gortex after 16 to 47 s when nothing was prepared, `oma-code 0.3.0` after 0.1 s. In the end the servers held 0.2 to 2.8 GB of memory.
 
 ### What is not fair or not certain
 
 - We wrote the questions and graded the answers ourselves. The questions are not published, because later versions will be asked them again, so nobody else can repeat this test yet.
-- Serena and Gortex ran in the best of several documented set-ups, with their index ready and with longer time limits than a user has. The kinds of questions come from agents that had Serena as their tool.
+- Serena and Gortex ran in the best of several documented set-ups, with their index ready and with longer time limits than a user has. For Python, Serena was asked in two: with Pyright it had 297 right, with `ty` 287. The kinds of questions come from agents that had Serena as their tool.
+- The right answers for uses, definitions and errors come from the same engines that the tools use. Pyright, `tsserver` and the analysis server of Dart, which Serena runs, gave the first list. TypeScript 7 and `ty`, which `oma-code` has inside, checked it for TypeScript and Python. Where they differed, we read the code.
 - `oma-code` had been repaired after an earlier test of the same kind. Only the three languages that it knows were asked. The other two know many more, and they also edit, rename and trace calls.
 - The three were not asked in turns, and the computer was busy with other work. Small differences in time mean nothing.
 
