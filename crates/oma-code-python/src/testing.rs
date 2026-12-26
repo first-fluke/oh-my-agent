@@ -1,7 +1,9 @@
 //! What several tests of this crate need.
 
 use oma_code_core::testing::Project;
-use oma_code_core::{Context, Found, Limits, Open, Place, ProjectPath, Tools};
+use oma_code_core::{
+    Context, Declaration, Found, Limits, Location, Open, Place, ProjectPath, Tools,
+};
 
 pub fn path(text: &str) -> ProjectPath {
     ProjectPath::new(text).unwrap()
@@ -43,6 +45,20 @@ pub fn at(project: &Project, file: &str, line: &str) -> Place {
         path: path(file),
         at: text.position(offset),
     }
+}
+
+/// Where a name is declared, as `path:line:column`.
+pub fn shown(declared: &[Declaration]) -> String {
+    let show = |declaration: &Declaration| {
+        let at = declaration.at;
+        let path = match &declaration.path {
+            Location::Project(path) => path.to_string(),
+            Location::Outside(path) => format!("~{}", path.file_name().unwrap().display()),
+        };
+        format!("{path}:{}:{}", at.line(), at.column())
+    };
+    let shown: Vec<_> = declared.iter().map(show).collect();
+    shown.join(" ")
 }
 
 /// The items and what is open.
