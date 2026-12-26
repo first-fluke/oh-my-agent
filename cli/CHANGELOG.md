@@ -1,5 +1,12 @@
 # Changelog
 
+## [29.14.0](https://github.com/first-fluke/oh-my-agent/compare/cli-v29.13.1...cli-v29.14.0) (2026-12-26)
+
+
+### Features
+
+* **cli:** run a check that failed in a sandbox once more outside of it ([#1735](https://github.com/first-fluke/oh-my-agent/issues/1735)) ([e5e3426](https://github.com/first-fluke/oh-my-agent/commit/e5e3426b059f15aecb94ae9567c9acaeebaba87b))
+
 ## [29.13.1](https://github.com/first-fluke/oh-my-agent/compare/cli-v29.13.0...cli-v29.13.1) (2026-12-26)
 
 
