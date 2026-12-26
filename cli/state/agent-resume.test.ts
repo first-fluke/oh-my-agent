@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import {
   existsSync,
   mkdirSync,
@@ -11,6 +12,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { testTask } from "./__fixtures__/task-contract.js";
 import {
+  agentResultInstructions,
   beginAgentRun,
   finishAgentRun,
   verifyRequiredChecks,
@@ -315,22 +317,66 @@ describe("session recovery", () => {
     expect(calls).toEqual([]);
     expect(report.tasks[0]).toMatchObject({ status: "blocked" });
     expect(report.tasks[0]?.reason).toContain("WORKFLOW_EVIDENCE_FAILURE");
+    expect(report.tasks[0]?.reason).toContain(
+      "its claim does not hold: Missing or invalid structured result:",
+    );
+    expect(report.tasks[0]?.reason).toContain("a claim that corrects this");
   });
-  it("blocks product replay when only a bound artifact changed", () => {
-    const report = join(root, ".agents/results/report.md");
-    writeFileSync(report, "review");
-    const run = start("A");
-    verifyRequiredChecks(root, run.runId);
-    finishAgentRun(root, run.runId, 0, {
+  describe("a delivered file that changed after the claim", () => {
+    const name = ".agents/results/a.patch";
+    const hash = (text: string) =>
+      createHash("sha256").update(text).digest("hex");
+    const reason = () => planSessionResume(root, "s1").tasks[0]?.reason;
+    const claim = {
       status: "completed",
       changedFiles: [],
       unresolved: [],
-      artifacts: [".agents/results/report.md"],
+      artifacts: [name],
+    };
+    beforeEach(() => {
+      writeFileSync(join(root, name), "both hunks");
+      const run = start("A");
+      verifyRequiredChecks(root, run.runId);
+      finishAgentRun(root, run.runId, 0, claim);
+      writeFileSync(join(root, name), "one hunk");
     });
-    writeFileSync(report, "updated metadata");
-    expect(planSessionResume(root, "s1").tasks[0]?.reason).toContain(
-      "WORKFLOW_EVIDENCE_FAILURE",
-    );
+
+    it("blocks and names the file, both hashes and both ways out", () => {
+      expect(planSessionResume(root, "s1").tasks[0]?.status).toBe("blocked");
+      expect(reason()).toContain("WORKFLOW_EVIDENCE_FAILURE");
+      expect(reason()).toContain(
+        `${name} (SHA-256 at the claim ${hash("both hunks")}, now ${hash("one hunk")})`,
+      );
+      expect(reason()).toContain("bring it back byte for byte");
+      expect(reason()).toContain("A new run of task A");
+      expect(reason()).not.toContain("report partial");
+    });
+    it("says so when the file is gone", () => {
+      rmSync(join(root, name));
+      expect(reason()).toContain("now there is no such file");
+    });
+    it("holds again with the claimed content", () => {
+      writeFileSync(join(root, name), "both hunks");
+      expect(planSessionResume(root, "s1").tasks[0]?.status).toBe("reused");
+    });
+    it("holds after a new run claims the new content", () => {
+      const repair = start("A");
+      expect(repair.evidenceRepair).toBe(true);
+      expect(agentResultInstructions(root, repair)).toContain(hash("one hunk"));
+      verifyRequiredChecks(root, repair.runId);
+      finishAgentRun(root, repair.runId, 0, claim);
+      expect(planSessionResume(root, "s1").tasks[0]?.status).toBe("reused");
+    });
+    it("offers no new run once the repair run is used up", () => {
+      const repair = start("A");
+      verifyRequiredChecks(root, repair.runId);
+      finishAgentRun(root, repair.runId, 0, claim);
+      writeFileSync(join(root, name), "no hunk");
+      expect(reason()).toContain("bring it back byte for byte");
+      expect(reason()).not.toContain("claim it in a new run");
+      expect(reason()).toContain("Task A cannot get a new run");
+      expect(() => start("A")).toThrow("Task A cannot get a new run");
+    });
   });
   it("holds one coordinator lease and releases it after completion", async () => {
     let unblock: () => void = () => {};

@@ -16,11 +16,13 @@ import {
   writeTestPlan,
 } from "../../state/__fixtures__/task-contract.js";
 import {
+  beginAgentRun,
   claimPath,
   readAgentRun,
   resultEvidenceValid,
 } from "../../state/agent-results.js";
 import { runtimeStateDir } from "../../state/project-runtime.js";
+import { writeLauncher } from "../../test/launcher.js";
 
 // Upper bounds only: a busy machine may need many seconds to start the CLI.
 const START_TIMEOUT = 90_000;
@@ -219,6 +221,58 @@ fs.writeFileSync(path.join(dir,run.runId+".claim.json"),JSON.stringify({status:"
       vendor: "native",
       runtimeVendor: "codex",
     });
+  }, 300_000);
+
+  it("prints only the receipts on stdout, and what the checks print on stderr", () => {
+    const root = mkdtempSync(join(tmpdir(), "oma-result-cli-"));
+    roots.push(root);
+    // A launcher is a .cmd file on Windows, like npm.
+    const command = [
+      writeLauncher(
+        join(root, "check tool"),
+        "node",
+        "console.log('one test passed'); console.error(process.argv[2]);\n",
+      ),
+      "one warning",
+    ];
+    mkdirSync(join(root, ".agents/results"), { recursive: true });
+    writeFileSync(
+      join(root, ".agents/results/plan-s1.json"),
+      JSON.stringify({
+        tasks: [
+          testTask("T1", {
+            required_checks: [
+              { id: "noisy", criteria: ["AC1"], command, cwd: "." },
+            ],
+          }),
+        ],
+      }),
+    );
+    const { runId } = beginAgentRun({
+      root,
+      workspace: root,
+      agentId: "qa-reviewer",
+      taskId: "T1",
+      sessionId: "s1",
+      vendor: "native",
+    });
+    const verify = (...args: string[]) =>
+      spawnSync(
+        "bun",
+        [cli, "agent", "verify", runId, "--project-root", root, ...args],
+        { cwd: root, encoding: "utf8", timeout: START_TIMEOUT },
+      );
+    const required = verify("--required");
+    expect(required.status, required.stderr).toBe(0);
+    expect(JSON.parse(required.stdout)).toMatchObject([
+      { checkId: "noisy", exitCode: 0 },
+    ]);
+    expect(required.stderr).toContain("one test passed");
+    expect(required.stderr).toContain("one warning");
+
+    const single = verify("--", ...command);
+    expect(JSON.parse(single.stdout)).toMatchObject({ exitCode: 0 });
+    expect(single.stderr).toContain("one test passed");
   }, 300_000);
 
   it("records real checks through Commander and invalidates completion after source edits", () => {

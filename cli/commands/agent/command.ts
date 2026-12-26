@@ -73,7 +73,7 @@ export function registerAgentCommands(program: Command): void {
       "Absolute session deadline (ISO timestamp with timezone)",
     )
     .description(
-      "Execute verification argv after -- and record its real exit code",
+      "Execute verification argv after -- and record its real exit code (receipts as JSON on stdout, output of the checks on stderr)",
     )
     .option("--root <path>", "Project storing the run")
     .option(

@@ -1,4 +1,9 @@
-import { execFileSync, spawn, spawnSync } from "node:child_process";
+import {
+  execFileSync,
+  type StdioOptions,
+  spawn,
+  spawnSync,
+} from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
 import {
   existsSync,
@@ -29,6 +34,7 @@ import {
   recordSubagentProcess,
   type SubagentProcessRecord,
 } from "../io/subagent-process.js";
+import { prepareCommand } from "../utils/windows-cmd.js";
 import { listAgentDecisionSubjects } from "./agent-decision-catalog.js";
 import {
   AgentDecisionSchema,
@@ -411,8 +417,8 @@ export function beginAgentRun(args: {
         previous &&
         classifyRunFailure(previous) === "WORKFLOW_EVIDENCE_FAILURE"
       ) {
-        if (history.some((attempt) => attempt.evidenceRepair))
-          throw new Error(evidenceFailureHandoff(previous));
+        if (!canRepairEvidence(history, plan.max_attempts))
+          throw new Error(evidenceFailureHandoff(previous, false));
         run.evidenceRepair = true;
       }
       pinSessionPlan(args.root, args.sessionId);
@@ -446,6 +452,17 @@ export function beginAgentRun(args: {
   }
   return started;
 }
+/** What the run that repairs evidence has to repair. */
+export function repairAssignment(root: string, run: AgentRun): string {
+  const repaired = goalRuns(
+    listAgentRuns(root),
+    run.lineageId ?? run.sessionId,
+    run.goalId ?? run.taskId,
+  )
+    .filter((earlier) => earlier.sequence < run.sequence)
+    .at(-1);
+  return repaired ? evidenceFailureHandoff(repaired) : "";
+}
 export function agentResultInstructions(
   root: string,
   run: AgentRun,
@@ -467,7 +484,7 @@ export function agentResultInstructions(
   return (
     `## Execution result contract\nRun: ${run.runId}\nTask: ${run.taskId}\nSession: ${run.sessionId}\n` +
     (run.evidenceRepair
-      ? "WORKFLOW_EVIDENCE_FAILURE repair (one attempt): correct only claim/report/artifact metadata and reverify the existing checks. Preserve product inputs, task IDs, and the frozen plan. Do not spawn planning or review tasks. On failure, stop with a partial handoff.\n"
+      ? `This run repairs the evidence of an earlier one, in one attempt. Do not spawn planning or review tasks. ${repairAssignment(root, run)}\n`
       : "") +
     `Execute the pinned required checks with: oma agent verify ${run.runId} --required (from ${JSON.stringify(root)}).\nRequired checks: ${JSON.stringify(run.contract?.required_checks ?? [])}. A missing contract cannot prove acceptance criteria; define it in the session plan before starting a new run.\n` +
     decisions +
@@ -477,6 +494,12 @@ Paths are relative to ${run.artifactRoot}. Include the report and relevant plan/
   );
 }
 
+/**
+ * What a check prints goes to stderr as it comes: stdout belongs to the JSON of
+ * the command that runs it, so its caller can read it without a filter.
+ */
+const CHECK_STDIO: StdioOptions = ["inherit", 2, "inherit"];
+
 export function verifyAgentRun(
   root: string,
   runId: string,
@@ -484,10 +507,11 @@ export function verifyAgentRun(
   cwd?: string,
 ): VerificationReceipt {
   const context = prepareVerification(root, runId, command, cwd);
-  const result = spawnSync(context.executable, command.slice(1), {
+  const result = spawnSync(context.prepared.command, context.prepared.args, {
     cwd: context.directory,
-    stdio: "inherit",
+    stdio: CHECK_STDIO,
     shell: false,
+    windowsVerbatimArguments: context.prepared.windowsVerbatimArguments,
   });
   return recordVerification(root, runId, command, context, result.status);
 }
@@ -510,6 +534,10 @@ function prepareVerification(
       JSON.stringify(check.command) === JSON.stringify(command) &&
       resolve(run.artifactRoot, check.cwd) === directory,
   );
+  // On Windows, npm and other launchers are .cmd files, which need cmd.exe.
+  const prepared = prepareCommand(command[0], command.slice(1), {
+    cwd: directory,
+  });
   const startedAt = new Date().toISOString();
   const before = runFingerprint(run);
   return {
@@ -518,7 +546,7 @@ function prepareVerification(
     declared,
     startedAt,
     before,
-    executable: command[0],
+    prepared,
   };
 }
 
@@ -562,10 +590,11 @@ export async function verifyAgentRunAsync(
   execution.assertActive();
   const context = prepareVerification(root, runId, command, cwd);
   execution.assertActive();
-  const child = spawn(context.executable, command.slice(1), {
+  const child = spawn(context.prepared.command, context.prepared.args, {
     cwd: context.directory,
-    stdio: "inherit",
+    stdio: CHECK_STDIO,
     shell: false,
+    windowsVerbatimArguments: context.prepared.windowsVerbatimArguments,
     ...ownedProcessSpawnOptions(),
     env: execution.childEnv(),
   });
@@ -978,10 +1007,7 @@ export function resultEvidenceValid(
         run.decisionEventIds ?? [],
         run.decisionEventHashes ?? {},
       ).ok &&
-      Object.entries(run.artifacts).every(
-        ([name, hash]) =>
-          digest(readFileSync(artifactPath(run.artifactRoot, name))) === hash,
-      )
+      changedDeliveries(run).length === 0
     );
   } catch {
     return false;
@@ -1025,8 +1051,69 @@ export function classifyRunFailure(
   return "PRODUCT_FAILURE";
 }
 
-export function evidenceFailureHandoff(run: AgentRun): string {
-  return `WORKFLOW_EVIDENCE_FAILURE: product checks passed for run ${run.runId}; stop product replay and recursive planning. Inspect ${claimPath(run.artifactRoot, run.runId)} and its receipt/artifact bindings; preserve the plan and report partial with the failing evidence.`;
+/** Delivered files that are not, byte for byte, what the claim named. */
+function changedDeliveries(
+  run: AgentRun,
+): { name: string; claimed: string; current: string | null }[] {
+  return Object.entries(run.artifacts).flatMap(([name, claimed]) => {
+    let current: string | null = null;
+    try {
+      current = digest(readFileSync(artifactPath(run.artifactRoot, name)));
+    } catch {
+      // It is gone, or no longer a regular file.
+    }
+    return current === claimed ? [] : [{ name, claimed, current }];
+  });
+}
+
+/** A goal gets one run that repairs its evidence, within its attempts. */
+export function canRepairEvidence(
+  history: AgentRun[],
+  maxAttempts: number,
+): boolean {
+  return (
+    history.length < maxAttempts &&
+    !history.some((attempt) => attempt.evidenceRepair)
+  );
+}
+
+/**
+ * What is wrong with a claim whose checks hold, and what leads out of it. A
+ * person reads this in the report of `resume`, and an agent gets it as its task.
+ */
+export function evidenceFailureHandoff(
+  run: AgentRun,
+  repairLeft = true,
+): string {
+  const files = changedDeliveries(run);
+  const fileChanged = run.status === "completed" && files.length > 0;
+  const problem = fileChanged
+    ? `${files.length === 1 ? "a delivered file is" : "delivered files are"} not what was claimed: ${files
+        .map(
+          ({ name, claimed, current }) =>
+            `${name} (SHA-256 at the claim ${claimed}, now ${current ?? "there is no such file"})`,
+        )
+        .join("; ")}`
+    : `its claim does not hold: ${
+        run.unresolved.join("; ") ||
+        (run.status === "completed"
+          ? "the decisions that it reported are not on record as they were"
+          : `it says ${run.status} and names no open point`)
+      }`;
+  const newRun = repairLeft
+    ? `A new run of task ${run.taskId} (yours, if you were given one for this) needs its checks, oma agent verify RUN --required, and a claim that ${fileChanged ? "names the file in artifacts" : "corrects this"}.`
+    : `Task ${run.taskId} cannot get a new run: its repair run or its attempts are used up.`;
+  const ways = repairLeft
+    ? "Compare the file with the work that it belongs to, then take one of two ways. 1. The claimed content was right: bring it back byte for byte, and the claim holds again. 2. The new content is right, or you make the file again: claim it in a new run."
+    : "Compare the file with the work that it belongs to. If the claimed content was right, bring it back byte for byte, and the claim holds again.";
+  return [
+    `WORKFLOW_EVIDENCE_FAILURE: the checks of run ${run.runId} passed and nothing that they cover has changed, but ${problem}.`,
+    "Leave the product and the plan as they are.",
+    fileChanged
+      ? ways
+      : `The record of the run is ${runPath(run.artifactRoot, run.runId)}.`,
+    newRun,
+  ].join(" ");
 }
 
 export function runFingerprint(run: AgentRun): string {
