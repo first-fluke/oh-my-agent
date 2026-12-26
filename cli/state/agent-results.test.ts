@@ -12,6 +12,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { withStateIndexLock } from "../../.agents/hooks/core/state-index-lock.ts";
+import { useGitProject } from "./__fixtures__/git-project.js";
 import { PASS_COMMAND, writeTestPlan } from "./__fixtures__/task-contract.js";
 import {
   agentResultInstructions,
@@ -347,5 +348,59 @@ describe("agent execution evidence", () => {
     expect(readFileSync(join(legacy, `${run.runId}.json`), "utf8")).toBe(
       "invalid old record",
     );
+  });
+});
+
+describe("the hash of declared inputs", () => {
+  const app = useGitProject({
+    ".gitignore": `__pycache__/
+*.log
+/dist/
+data/*
+!data/.gitkeep
+`,
+    "data/.gitkeep": "",
+    "src/calc.py": "limit = 3\n",
+  });
+  const hash = (...inputs: string[]) => workspaceFingerprint(app.dir, inputs);
+
+  it("leaves out what Git ignores in a folder, such as what a test run writes", () => {
+    const before = [hash("src"), hash(".")];
+    app.write("src/__pycache__/calc.pyc", "compiled");
+    app.write("src/run/debug.log", "a folder that has nothing else");
+    expect([hash("src"), hash(".")]).toEqual(before);
+    app.write("src/run/calc.py", "");
+    expect(hash("src")).not.toBe(before[0]);
+  });
+
+  it("counts an ignored file that is in a commit", () => {
+    app.write("src/kept.log", "1");
+    app.git("add", "--force", "src/kept.log");
+    app.commit();
+    const before = hash("src");
+    app.write("src/kept.log", "2");
+    expect(hash("src")).not.toBe(before);
+  });
+
+  it.each([
+    ["dist", "dist/app.js"],
+    ["dist/app.js", "dist/app.js"],
+    ["data", "data/limits.csv"],
+    ["logs", "logs/app.log"],
+  ])("counts what Git ignores when somebody declares it: %s", (input, file) => {
+    app.write(file, "1");
+    const before = hash("src", input);
+    app.write(file, "2");
+    expect(hash("src", input)).not.toBe(before);
+    app.write(file, "1");
+    app.write("src/__pycache__/calc.pyc", "compiled");
+    expect(hash("src", input)).toBe(before);
+  });
+
+  it("counts everything when there is no Git to ask", () => {
+    rmSync(join(app.dir, ".git"), { recursive: true, force: true });
+    const before = hash("src");
+    app.write("src/debug.log", "1");
+    expect(hash("src")).not.toBe(before);
   });
 });

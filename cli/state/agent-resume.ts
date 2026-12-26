@@ -19,6 +19,7 @@ import { runtimeStateDir } from "./project-runtime.js";
 import { Recheck } from "./recheck.js";
 import {
   type Evidence,
+  evidenceRoot,
   FilesNow,
   listed,
   runProblem,
@@ -29,6 +30,7 @@ import {
   type SessionPlanSnapshot,
   sessionPlanPath,
 } from "./task-contract.js";
+import { trackedFiles } from "./tree-snapshot.js";
 
 export interface ResumeTask {
   taskId: string;
@@ -67,7 +69,7 @@ export interface ResumeRules {
   recheck?: boolean;
 }
 
-const accepted = ({ status }: ResumeTask) =>
+const accepted = ({ status }: Pick<ResumeTask, "status">) =>
   ["reused", "completed"].includes(status);
 
 /** Pure scheduling decision: no subprocesses, record writes, or hidden retries. */
@@ -89,7 +91,7 @@ class Schedule {
   private readonly lineageId: string;
   private readonly maxAttempts: number;
   private runs: AgentRun[] = [];
-  now = new FilesNow();
+  now = new FilesNow(() => this.lastRuns());
 
   constructor(
     private readonly root: string,
@@ -153,7 +155,7 @@ class Schedule {
   }
 
   /** Read the runs again, and the files if nobody has done that. */
-  look(now = new FilesNow()): void {
+  look(now = this.now.again()): void {
     this.runs = listAgentRuns(this.root);
     this.now = now;
   }
@@ -178,11 +180,9 @@ class Schedule {
     );
   }
 
-  /** Other runs that a check of this task may serve as well. */
-  peers(task: ResumeTask): AgentRun[] {
-    return this.tasks
-      .filter((peer) => peer !== task)
-      .flatMap(({ taskId }) => this.latest(taskId) ?? []);
+  /** The last run of each task. A check can serve several of them. */
+  lastRuns(): AgentRun[] {
+    return this.tasks.flatMap(({ taskId }) => this.latest(taskId) ?? []);
   }
 
   set(task: ResumeTask, verdict: Verdict): void {
@@ -192,10 +192,12 @@ class Schedule {
   }
 
   /**
-   * Decide about a task on the runs and files as they are. After a recheck, it
-   * cannot help any more that a check is open.
+   * Decide about a task on the runs and files as they are. After its recheck,
+   * it cannot help any more that a check is open. In the last look, only files
+   * that Git has count around the inputs: the checks of two tasks can write the
+   * same report, each in its own way.
    */
-  judge(task: ResumeTask, afterRecheck = false): Verdict {
+  judge(task: ResumeTask, when?: "after recheck" | "last look"): Verdict {
     const run = this.latest(task.taskId);
     if (
       run?.status === "running" &&
@@ -224,7 +226,11 @@ class Schedule {
       : ({ state: "refused" } as const);
     const changed = evidence.state === "open" ? evidence.changed : [];
     let problem = "Task has not run";
-    if (this.recheck && evidence.state !== "refused" && !afterRecheck) {
+    if (
+      this.recheck &&
+      evidence.state !== "refused" &&
+      when !== "after recheck"
+    ) {
       if (blocked) return blocked;
       if (waiting.length > 0)
         return {
@@ -233,7 +239,13 @@ class Schedule {
           changed,
           reason: `Dependency evidence changed (${names(waiting)}); dependent work must be verified again`,
         };
-      if (evidence.state === "open")
+      const settled =
+        when === "last look" &&
+        run &&
+        evidence.state === "open" &&
+        evidence.inputsCurrent &&
+        trackedFiles(evidenceRoot(run), changed).length === 0;
+      if (evidence.state === "open" && !settled)
         return {
           status: "ready",
           due: "recheck",
@@ -382,7 +394,7 @@ export async function resumeSession(
         run,
         schedule.now,
         schedule.parentRuns(task),
-        schedule.peers(task),
+        schedule.lastRuns(),
       );
       schedule.look(decision.now);
       task.checksRun += decision.checksRun;
@@ -407,7 +419,7 @@ export async function resumeSession(
           reason: `The checks passed, but something goes on changing: ${evidence.because}. Resume again when nobody works in this folder`,
         });
         return false;
-      } else set(task, { ...schedule.judge(task, true), changed });
+      } else set(task, { ...schedule.judge(task, "after recheck"), changed });
       return true;
     };
 
@@ -451,10 +463,17 @@ export async function resumeSession(
         });
     }
 
+    const block = (task: ResumeTask, { changed = [], reason }: Verdict) =>
+      set(task, {
+        status: "blocked",
+        changed,
+        reason: `Evidence or dependencies changed during resume; new verification is required. ${reason}`,
+      });
     // A later task can change the files around an earlier one, or its inputs.
     // So there is one more round of rechecks, parents first. What fails in it
     // is blocked.
     if (acted) schedule.look();
+    const ran = checks.checksRun;
     for (const task of tasks.filter(accepted)) {
       const { status, reason } = task;
       const verdict = schedule.snapshot.isCurrent()
@@ -472,13 +491,16 @@ export async function resumeSession(
             reason: `${reason}. Nobody has checked what changed after that: ${listed(changed)}`,
           });
       }
-      if (!accepted(task))
-        set(task, {
-          status: "blocked",
-          changed: task.changed,
-          reason: `Evidence or dependencies changed during resume; new verification is required. ${task.reason}`,
-        });
+      if (!accepted(task)) block(task, task);
     }
+    // The checks of that round can have changed files too, such as those of two
+    // formatters that do not agree. More rounds would never settle that, so
+    // this only looks.
+    if (checks.checksRun > ran)
+      for (const task of tasks.filter(accepted)) {
+        const verdict = schedule.judge(task, "last look");
+        if (!accepted(verdict)) block(task, verdict);
+      }
     atomicWriteJson(progressReportPath, report);
     return report;
   } finally {
