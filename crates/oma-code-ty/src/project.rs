@@ -1,9 +1,10 @@
 //! A project as `ty` has it in memory, and its threads.
 
-use std::panic::resume_unwind;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering, fence};
+use std::sync::mpsc::{self, RecvTimeoutError};
 use std::sync::{Mutex, PoisonError};
-use std::thread::{self, Builder, available_parallelism};
+use std::thread::{self, Builder, ScopedJoinHandle, available_parallelism};
 use std::time::{Duration, Instant};
 
 use rayon::ThreadPoolBuilder;
@@ -28,7 +29,7 @@ use crate::system::Files;
 /// As many threads as the server of `ty` has at most.
 const THREADS: usize = 4;
 
-/// So long a thread works before it looks again how much memory there is.
+/// So much time is between two looks at the memory.
 const LOOK: Duration = Duration::from_millis(5);
 
 /// How to look at a project.
@@ -54,6 +55,8 @@ pub struct Project {
     settings: Settings,
     /// With more memory than this, in MB, it is time for an empty one, see [`all`](Self::all).
     most: u32,
+    /// With more than this the threads do not even end what they are at.
+    end: u32,
     /// So many lines were in the log when it began.
     lines: usize,
 }
@@ -67,9 +70,11 @@ impl Project {
         let folder = SystemPath::new(&settings.folder);
         let files = Files::new(folder, settings.environment.clone());
         let db = safely(|| open(&settings, files))??;
+        let (most, end) = bounds(&settings);
         Ok(Self {
             db,
-            most: most(&settings),
+            most,
+            end,
             settings,
             lines: followed::listen(),
         })
@@ -80,7 +85,7 @@ impl Project {
         let files = self.db.system().as_any().downcast_ref::<Files>();
         let files = files.expect("the files that it began with").clone();
         self.db = safely(|| open(&self.settings, files))??;
-        self.most = most(&self.settings);
+        (self.most, self.end) = bounds(&self.settings);
         Ok(())
     }
 
@@ -129,15 +134,13 @@ impl Project {
         // With more threads `ty` does parts of a file at the same time. That takes more memory and hardly less time.
         start_threads(1);
         // Only an opened file is checked.
-        let open = |db: &mut ProjectDatabase, files: &[String]| {
-            for file in files {
-                let path = SystemPath::new(file);
-                let project = db.project();
-                if let Ok(file) = system_path_to_file(db, path)
-                    && project.is_file_included(db, path).is_included()
-                {
-                    project.open_file(db, file);
-                }
+        let open = |db: &mut ProjectDatabase, file: &String| {
+            let path = SystemPath::new(file);
+            let project = db.project();
+            if let Ok(file) = system_path_to_file(db, path)
+                && project.is_file_included(db, path).is_included()
+            {
+                project.open_file(db, file);
             }
         };
         self.all(files, open, |db, file| findings::of(db, file))
@@ -150,29 +153,48 @@ impl Project {
     fn all<P: Sync, T: Send>(
         &mut self,
         all: &[P],
-        prepare: impl Fn(&mut ProjectDatabase, &[P]),
+        prepare: impl Fn(&mut ProjectDatabase, &P),
         work: impl Fn(&ProjectDatabase, &P) -> T + Sync,
     ) -> Said<Vec<T>> {
-        let mut done = Vec::with_capacity(all.len());
-        while done.len() < all.len() {
-            if !done.is_empty() || (self.settings.used_mb)() > self.most {
+        let mut known = Vec::from_iter(all.iter().map(|_| None));
+        let mut left = Vec::from_iter(all.iter().enumerate());
+        let mut is_full = (self.settings.used_mb)() > self.most;
+        // Without others this thread does the work itself.
+        let is_one = self.settings.is_steady || all.len() == 1;
+        let mut others = if is_one { 0 } else { threads() };
+        while !left.is_empty() {
+            if is_full {
                 self.renew()?;
             }
-            let left = &all[done.len()..];
-            prepare(&mut self.db, left);
-            done.extend(self.some(left, &work));
+            is_full = true;
+            for (_, one) in &left {
+                prepare(&mut self.db, one);
+            }
+            let done = self.some(&left, others, &work);
+            if done.is_empty() {
+                // Together they are too much, so from here on it is one after the other.
+                others = 1;
+            }
+            for (number, result) in done {
+                known[number] = Some(result);
+            }
+            left.retain(|(number, _)| known[*number].is_none());
         }
-        Ok(done)
+        Ok(known.into_iter().flatten().collect())
     }
 
-    /// The same for as many of them as there is memory for, and at least one.
+    /// The same for as many of them as there is memory for.
+    ///
+    /// Nothing new begins when there is little left. One of them can take a lot by itself, too: when it gets really
+    /// short, threads that work side by side give up what they are at. A single one always does at least one of them.
     fn some<P: Sync, T: Send>(
-        &self,
-        all: &[P],
+        &mut self,
+        left: &[(usize, &P)],
+        others: usize,
         work: impl Fn(&ProjectDatabase, &P) -> T + Sync,
-    ) -> Vec<T> {
+    ) -> Vec<(usize, T)> {
         let (used_mb, most) = (self.settings.used_mb, self.most);
-        let next = AtomicUsize::new(0);
+        let (next, is_over) = (AtomicUsize::new(0), AtomicBool::new(false));
         let run = |db: ProjectDatabase| {
             let mut done = Vec::new();
             let mut looked = None::<Instant>;
@@ -184,50 +206,78 @@ impl Project {
                     }
                     looked = Some(Instant::now());
                 }
-                let number = next.fetch_add(1, Ordering::Relaxed);
-                let Some(one) = all.get(number) else {
+                let Some((number, one)) = left.get(next.fetch_add(1, Ordering::Relaxed)) else {
                     break;
                 };
-                done.push((number, work(&db, one)));
+                let result = catch_unwind(AssertUnwindSafe(|| work(&db, one)));
+                // Then this can be the end of the step, or of one that it waited for, and no result.
+                fence(Ordering::Acquire);
+                if is_over.load(Ordering::Relaxed) {
+                    break;
+                }
+                let result = result.unwrap_or_else(|panic| resume_unwind(panic));
+                done.push((*number, result));
             }
             done
         };
-        let most = available_parallelism().map_or(1, usize::from).min(THREADS);
-        let others = if self.settings.is_steady {
-            1
-        } else {
-            most.min(all.len())
-        };
-        let mut done = thread::scope(|scope| {
+        thread::scope(|scope| {
+            // Nobody sends anything here. It is closed when the last thread ends.
+            let (works, working) = mpsc::channel::<()>();
             let start = |_| {
-                let db = self.db.clone();
-                Builder::new()
-                    .stack_size(STACK_SIZE)
-                    .spawn_scoped(scope, || run(db))
+                let (db, works, run) = (self.db.clone(), works.clone(), &run);
+                let work = move || {
+                    let _works = works;
+                    run(db)
+                };
+                let thread = Builder::new().stack_size(STACK_SIZE);
+                thread.spawn_scoped(scope, work).ok()
             };
             // With fewer threads it only takes longer.
-            let others: Vec<_> = (1..others).filter_map(|one| start(one).ok()).collect();
-            let mut done = run(self.db.clone());
-            for other in others {
-                done.extend(other.join().unwrap_or_else(|panic| resume_unwind(panic)));
+            let others = Vec::from_iter((0..others.min(left.len())).filter_map(start));
+            if others.is_empty() {
+                return run(self.db.clone());
             }
-            done
-        });
-        done.sort_unstable_by_key(|(number, _)| *number);
-        done.into_iter().map(|(_, result)| result).collect()
+            drop(works);
+            while working.recv_timeout(LOOK) == Err(RecvTimeoutError::Timeout) {
+                if others.len() > 1 && used_mb() > self.end {
+                    is_over.store(true, Ordering::Relaxed);
+                    fence(Ordering::Release);
+                    end_all(&mut self.db);
+                }
+            }
+            let done = others.into_iter().map(ScopedJoinHandle::join);
+            done.flat_map(|done| done.unwrap_or_else(|panic| resume_unwind(panic)))
+                .collect()
+        })
     }
 }
 
-/// It leaves room for what the threads are at when they see it, and for what others need.
+/// Everybody who works with a copy of this one gives up the next time that something is looked up. It waits until they
+/// have let go of their copies.
+///
+/// `ty` ends its threads in the same way. A token for each of them would not do: nobody hears it in a place where there
+/// could be a circle, and so not while types are inferred.
+fn end_all(db: &mut impl ruff_db::Db) {
+    db.trigger_cancellation();
+}
+
+/// So many work at the same time.
+fn threads() -> usize {
+    available_parallelism().map_or(1, usize::from).min(THREADS)
+}
+
+/// [`most`](Project::most) and [`end`](Project::end).
 ///
 /// Not every system takes back all that the last one had. The next one works in that, and may take a quarter of what is
-/// left on top of it. However many there are, together they never come to the limit.
-fn most(settings: &Settings) -> u32 {
+/// left on top of it. With what they are at the threads may go on in half of the rest, and the other half is for what
+/// they take between two looks at the memory. So only a step that is too large by itself comes to the limit.
+fn bounds(settings: &Settings) -> (u32, u32) {
     if settings.is_steady {
-        return u32::MAX;
+        return (u32::MAX, u32::MAX);
     }
     let (limit, used) = (settings.limit_mb, (settings.used_mb)());
-    (limit / 5 * 3).max(used + limit.saturating_sub(used) / 4)
+    let most = (limit / 5 * 3).max(used + limit.saturating_sub(used) / 4);
+    (most, most + limit.saturating_sub(most) / 2)
 }
 
 /// `ty` with nothing in memory yet but the settings.
@@ -462,7 +512,36 @@ mod tests {
         for (is_steady, count) in [(false, 1000), (true, 1000), (false, 0)] {
             ty.settings.is_steady = is_steady;
             let numbers = Vec::from_iter(0..count);
-            assert_eq!(ty.some(&numbers, |_, number| *number), numbers);
+            let same = ty.all(&numbers, |_, _| {}, |_, number| *number);
+            assert_eq!(same.unwrap(), numbers);
+        }
+    }
+
+    /// Here `ty` sees that it has to end.
+    fn look_up(db: &impl ruff_db::Db) {
+        db.unwind_if_revision_cancelled();
+    }
+
+    /// The first step of each thread never ends by itself. They all give up, and then it is one after the other.
+    #[test]
+    fn steps_that_are_too_large_together() {
+        static STEPS: AtomicU32 = AtomicU32::new(0);
+        let (_project, mut ty) = begun(&[]);
+        ty.settings.used_mb = || match STEPS.load(Ordering::Relaxed) as usize {
+            begun if begun < threads() => 0,
+            _ => 950,
+        };
+        let work = |db: &ProjectDatabase, number: &u32| {
+            let step = STEPS.fetch_add(1, Ordering::Relaxed);
+            while (step as usize) < threads() && threads() > 1 {
+                look_up(db);
+            }
+            *number
+        };
+        let numbers = Vec::from_iter(0..20);
+        assert_eq!(ty.all(&numbers, |_, _| {}, work).unwrap(), numbers);
+        if threads() > 1 {
+            assert_eq!(STEPS.load(Ordering::Relaxed) as usize, threads() + 20);
         }
     }
 

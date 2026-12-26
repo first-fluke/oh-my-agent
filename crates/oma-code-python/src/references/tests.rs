@@ -7,6 +7,7 @@ mod bodies;
 mod traps;
 mod unreachable;
 
+use std::array;
 use std::collections::BTreeSet;
 use std::fmt::Write;
 use std::process::{Stdio, exit};
@@ -2480,29 +2481,34 @@ fn a_text_with_many_uses() {
     }
 }
 
-/// The process of a question about 240 files. In each, one place has a type that `ty` alone knows, and before it stand
-/// 250 sums. Every sum has a type of its own, with a long text in it: 240 MB for all of them.
+/// The process of a question about many files. In each, one place has a type that `ty` alone knows, and before it stand
+/// other lines, for which it needs memory.
 #[test]
 fn a_question_about_long_types() {
-    let Some(limit) = work() else {
+    let Some(work) = work() else {
         return;
     };
-    let sums = String::from_iter((0..250).map(|n| format!("    long + '{n}'\n")));
+    // The limit in MB, how many files there are, how many lines in each, and what stands in these.
+    let mut words = work.splitn(4, ' ');
+    let [limit, files, lines] = array::from_fn(|_| words.next().unwrap().parse::<u32>().unwrap());
+    let line = words.next().unwrap();
+    let lines = (0..lines).map(|n| format!("    {}\n", line.replace('N', &n.to_string())));
+    let lines = String::from_iter(lines);
     let text = |n| {
         let long = format!("from shop import make\ndef pay():\n    long = '{n:04}' * 1000\n");
         (
             format!("a{n}.py"),
-            long + &sums + "    [make()][0].total()\n",
+            long + &lines + "    [make()][0].total()\n",
         )
     };
-    let texts = Vec::from_iter((0..240).map(text));
+    let texts = Vec::from_iter((0..files).map(text));
     let shop = "class Cart:\n    def total(self): ...\ndef make():\n    return Cart()\n";
     let files = texts
         .iter()
         .map(|(path, text)| (path.as_str(), text.as_str()));
     let project = Project::new(&Vec::from_iter(files.chain([("shop.py", shop)])));
     let context = project.context_with(Limits {
-        memory_mb: limit.parse().unwrap(),
+        memory_mb: limit,
         ..Limits::default()
     });
     context.guard(|refusal| {
@@ -2521,12 +2527,19 @@ fn a_question_about_long_types() {
 /// Where a question has less room than all of its places need together, the answer is the same.
 #[test]
 fn a_question_with_too_little_room() {
-    for (limit, needs) in [("1000", "more than 200 MB: true"), ("200", "")] {
-        let mut question = helper("references::tests::a_question_about_long_types", limit);
+    let (many, few) = ("\n240 uses and 0 open\n", "\n4 uses and 0 open\n");
+    for (work, answer, needs) in [
+        // Every sum has a type with a text of 4 KB in it: 240 MB for all of them.
+        ("1000 240 250 long + 'N'", many, "more than 200 MB: true"),
+        ("200 240 250 long + 'N'", many, ""),
+        // One of these files needs 170 MB, and all of them at the same time more than 500 MB.
+        ("400 4 45000 len('N')", few, ""),
+    ] {
+        let mut question = helper("references::tests::a_question_about_long_types", work);
         let output = question.stderr(Stdio::null()).output().unwrap();
         let all = String::from_utf8(output.stdout).unwrap();
-        for said in ["\n240 uses and 0 open\n", needs] {
-            assert!(all.contains(said), "{limit} MB: {all}");
+        for said in [answer, needs] {
+            assert!(all.contains(said), "{work}: {all}");
         }
     }
 }
