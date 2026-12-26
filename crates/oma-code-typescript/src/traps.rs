@@ -452,6 +452,13 @@ fn references_behind_a_file_that_is_not_there() {
     check(include_str!("../traps/nowhere.txt"), false);
 }
 
+/// A link in a comment leads to what has the name in that file, also when it holds for everyone.
+#[test]
+fn references_in_the_links_of_comments() {
+    check(include_str!("../traps/links.txt"), false);
+    each_alone(include_str!("../traps/links.txt"));
+}
+
 /// In every app `@/cart` means another file. That one of them has it says nothing about the imports of the others, so
 /// the answers are the same without that app.
 #[test]

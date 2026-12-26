@@ -194,8 +194,12 @@ const KINDS = [
   "SpreadAssignment",
   "EnumMember",
   "JSDoc",
+  "JSDocLink",
+  "JSDocLinkCode",
+  "JSDocLinkPlain",
   "JSDocParameterTag",
   "JSDocPropertyTag",
+  "JSDocSeeTag",
 ];
 const TYPE_FLAGS = [
   "Any",

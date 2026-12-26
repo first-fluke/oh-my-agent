@@ -1482,7 +1482,11 @@ impl<'q> Judge<'q> {
     /// `(await import("./other")).total` the `name` is one that the module exports: this one has nothing of the symbol, and
     /// it cannot get it while the program runs.
     fn is_foreign(&self, file: &File, thing: Node, name: &str) -> Reply<bool> {
-        if self.for_everyone() {
+        // A link in a comment leads to what has the name in its file. Nobody checks that, so a name that is not known
+        // there is no sign that something is missing. With everything loaded, it is no name that holds for everyone,
+        // either.
+        let is_link = || self.is_complete && thing.above().any(|at| LINKS.contains(&at.kind()));
+        if self.for_everyone() && !is_link() {
             return Ok(false);
         }
         let mut first = thing;
@@ -1531,6 +1535,14 @@ impl<'q> Judge<'q> {
         Ok(self.around.is_none() || !self.is_imported(&symbol, can_hold_it)?)
     }
 }
+
+/// What links to a name in a comment. A type in a comment is another thing: in JavaScript the compiler checks it.
+const LINKS: [Kind; 4] = [
+    Kind::JS_DOC_LINK,
+    Kind::JS_DOC_LINK_CODE,
+    Kind::JS_DOC_LINK_PLAIN,
+    Kind::JS_DOC_SEE_TAG,
+];
 
 const SHARED: Verdict = Verdict::Open(Why::Undecided, "only one of several possible types has it");
 

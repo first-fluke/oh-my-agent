@@ -1,0 +1,42 @@
+=== package.json
+{ "name": "links", "private": true, "type": "module" }
+=== tsconfig.json
+{
+  "compilerOptions": {
+    "strict": true, "module": "esnext", "moduleResolution": "bundler", "target": "es2022",
+    "types": [], "noEmit": true, "allowJs": true
+  },
+  "include": ["src"]
+}
+=== src/cart.ts
+export class Cart { total = 1; } // is:Cart is:Cart/total
+/** See {@link Cart.total} or {@link Cart#total}. */ // use:Cart use:Cart/total
+export const sum = (cart: Cart) => cart.total; // use:Cart use:Cart/total
+=== src/shop.ts
+import type { Cart } from "./cart"; // use:Cart for:others
+declare global { var cart: Cart; } // use:Cart for:others
+/** It has a {@link Cart.total | sum}. */ // use:Cart use:Cart/total
+export const first = cart.total; // use:Cart/total
+=== src/bare.ts
+// Nothing here is called `Cart`, so the link leads nowhere.
+/** It has a {@link Cart.total}, or {@link Shop.Cart.total}. */ // other:Cart other:Cart/total
+export const second = cart.total; // use:Cart/total
+/** @see {@link Cart#total} */ // other:Cart other:Cart/total
+export const third = 3;
+/** {@linkcode Cart.total} and {@linkplain Cart.total}. */ // other:Cart other:Cart/total
+export const fourth = 4;
+/** What {@link cart.total} says. */ // use:Cart/total
+export const fifth = 5;
+=== src/gone.ts
+// This file has the name, but the import leads nowhere.
+import type { Cart } from "./old/cart"; // open:Cart for:others
+/** It has a {@link Cart.total}. */ // open:Cart open:Cart/total
+export const sixth = (one: Cart) => one; // open:Cart
+=== src/script.js
+/** @type {import("./cart").Cart} and {@link Cart.total} */ // use:Cart
+export const seventh = cart; 
+// A type in a comment is code in JavaScript, so there a name that is not known says that something can be missing.
+/** @type {Cart.total} */ // other:Cart open:Cart/total
+export const eighth = 8;
+/** @see Cart.total */ // other:Cart other:Cart/total
+export const ninth = 9;
