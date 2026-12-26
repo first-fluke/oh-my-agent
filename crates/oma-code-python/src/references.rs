@@ -399,6 +399,7 @@ impl Search<'_> {
         alone::resolve_texts(self.files, self.asked, group, &mut texts, &mut self.uses);
         rest.open.extend(texts);
         if is_last {
+            alone::resolve_texts(self.files, self.asked, group, &mut left, &mut self.uses);
             let missing = group.missing();
             for left in &mut left {
                 if left.why == Why::Untyped

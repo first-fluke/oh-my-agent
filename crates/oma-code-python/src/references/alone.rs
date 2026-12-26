@@ -133,7 +133,7 @@ pub fn told<'f>(
 }
 
 /// An unrelated import or quoted type can require a full search. The server
-/// can still leave a qualified name open in a file whose imports are clear.
+/// can still leave a qualified name or a lookup on a known module open.
 pub fn resolve_texts<'f>(
     files: &'f Files<'f>,
     asked: &Asked,
@@ -141,7 +141,11 @@ pub fn resolve_texts<'f>(
     texts: &mut Vec<Left>,
     uses: &mut BTreeSet<Spot>,
 ) {
-    let candidate = |left: &Left| left.why == super::Why::Text && left.mention.look == Look::Text;
+    let candidate = |left: &Left| {
+        left.why == super::Why::Text
+            && (left.mention.look == Look::Text
+                || left.mention.look == Look::Member && !asked.is_member())
+    };
     if !texts.iter().any(candidate) || !can_be_told(files, asked) {
         return;
     }
@@ -155,7 +159,10 @@ pub fn resolve_texts<'f>(
         let one = &left.mention;
         if candidate(left)
             && let Some(read) = origins.read(&one.spot.path)
-            && judge.qualified(&read, one) == Some(true)
+            && match one.look {
+                Look::Member => matches!(judge.verdict(&read, one), Verdict::Use),
+                _ => judge.qualified(&read, one) == Some(true),
+            }
         {
             uses.insert(one.spot.clone());
             return false;

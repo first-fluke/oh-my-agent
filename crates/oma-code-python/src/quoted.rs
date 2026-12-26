@@ -39,20 +39,25 @@ impl Origins<'_> {
     /// Is this text a type? Nothing when that depends on more than the text.
     pub fn is_type(&self, read: &Read, token: usize) -> Option<bool> {
         let tokens = &read.tokens;
-        let is_there = tokens.is_in_type(token) || self.is_alias(read, token);
+        let is_there = tokens.is_in_type(token) || self.is_alias(read, token)?;
         let mut at = token;
         while let Some(open) = tokens.bracket(at) {
             if tokens.function(open).is_some() {
                 break;
             }
-            if tokens.is(open, "{") {
-                return (!is_there).then_some(false);
+            // In TypedDict("Data", {"item": "Cart"}) the call decides
+            // whether a dictionary value is a type.
+            if tokens.is(open, "{") && is_there {
+                return None;
             }
             if tokens.is_behind_value(open) {
                 let of = self.at(read, open - 1);
                 let argument = argument(tokens, open, at);
                 if tokens.is(open, "(") {
-                    return is_argument_type(tokens.before(open), &of, argument, at == token);
+                    if self.plain_callable(&of) {
+                        return Some(false);
+                    }
+                    return is_argument_type(&of, argument, at == token);
                 }
                 match typing(&of) {
                     Some("Literal") => return Some(false),
@@ -70,20 +75,47 @@ impl Origins<'_> {
         Some(is_there)
     }
 
+    /// A project function or class can take ordinary strings. A decorator
+    /// can replace it, and an assignment can give a typing function its name.
+    fn plain_callable(&self, origin: &Origin) -> bool {
+        let Origin::Made(path, name) = origin else {
+            return false;
+        };
+        let Some(read) = self.read(path) else {
+            return false;
+        };
+        let [at] = read.made(name)[..] else {
+            return false;
+        };
+        matches!(read.tokens.before(at), "def" | "class") && read.tokens.decorators(at).is_empty()
+    }
+
     /// Does this get a name as a type: `Alias: TypeAlias = "Cart"`, `type Alias = "Cart"`?
-    fn is_alias(&self, read: &Read, token: usize) -> bool {
+    fn is_alias(&self, read: &Read, token: usize) -> Option<bool> {
         let tokens = &read.tokens;
         let start = tokens.statement(token);
         if tokens.is(start, "type") && tokens.kind(start + 1) == Some(Kind::Name) {
-            return true;
+            return Some(true);
         }
         let mut signs = (start..token).filter(|at| tokens.is(*at, "="));
-        let sign = signs.find(|at| tokens.bracket(*at).is_none());
-        tokens.is(start + 1, ":")
-            && sign.is_some_and(|sign| {
-                tokens.is(sign - 1, "TypeAlias")
-                    && typing(&self.at(read, sign - 1)) == Some("TypeAlias")
-            })
+        let Some(sign) = signs.find(|at| tokens.bracket(*at).is_none()) else {
+            return Some(false);
+        };
+        // The assignment can follow a header on the same line.
+        if !tokens.is_in_type(sign) {
+            return Some(false);
+        }
+        // Follow a renamed import. A computed annotation or an assignment
+        // such as Marker = TypeAlias needs a type to settle it.
+        let chain = tokens.chain(sign);
+        if tokens.before(*chain.last()?) != ":" {
+            return None;
+        }
+        let of = self.at(read, sign - 1);
+        match typing(&of) {
+            Some(name) => Some(name == "TypeAlias"),
+            None => is_builtin(&of).then_some(false),
+        }
     }
 
     /// Is it a type that others can stand behind in square brackets? A class can also have keys there.
@@ -138,16 +170,25 @@ fn argument(tokens: &Tokens, open: usize, at: usize) -> Argument<'_> {
     }
 }
 
+fn is_builtin(origin: &Origin) -> bool {
+    matches!(origin, Origin::Foreign(name) if name.starts_with("builtins."))
+}
+
 /// Does a function take this argument as a type? Nothing when that depends on more. A text in a list or in another
 /// bracket is not the argument itself.
-fn is_argument_type(
-    called: &str,
-    of: &Origin,
-    argument: Argument,
-    is_itself: bool,
-) -> Option<bool> {
-    let known = typing(of);
-    let is_type = match (known.unwrap_or(called), argument) {
+fn is_argument_type(of: &Origin, argument: Argument, is_itself: bool) -> Option<bool> {
+    // The spelling of the callee cannot rule out a typing function.
+    // A call through an alias or a subscript can still be a cast.
+    let Some(known) = typing(of) else {
+        // These APIs take names as text. Check the import, since another
+        // object can have a callable with the same name.
+        if matches!(of, Origin::Foreign(name) if matches!(name.as_str(), "pytest.mark.parametrize" | "unittest.mock.patch"))
+        {
+            return Some(false);
+        }
+        return is_builtin(of).then_some(false);
+    };
+    let is_type = match (known, argument) {
         ("cast", Argument::Number(0) | Argument::Name("typ"))
         | ("assert_type" | "NewType" | "TypeAliasType", Argument::Number(1)) => true,
         // Here it is the name that the type gets.
@@ -164,9 +205,7 @@ fn is_argument_type(
         ) => return None,
         _ => false,
     };
-    // Another function can have the same name.
-    let is_sure = is_itself && known.is_some();
-    (is_sure || !is_type).then_some(is_type)
+    (is_itself || !is_type).then_some(is_type)
 }
 
 #[cfg(test)]
@@ -244,6 +283,8 @@ carts = {}
             "def one():\n    cart: 'Cart' = make()",
             "One: TypeAlias = 'Cart'",
             "One: t.TypeAlias = ('Cart')",
+            "if True: One: TypeAlias = 'Cart'",
+            "from typing import TypeAlias as Marker\nOne: Marker = 'Cart'",
             "type One = 'Cart'",
             "type One[Item] = 'dict[Item, Cart]'",
             "One = Optional['Cart']",
@@ -286,8 +327,11 @@ carts = {}
             "Cart = t.NewType('Cart', int)",
             "Cart = t.NamedTuple('Cart', [])",
             "cast(int, 'Cart')",
-            "other('Cart', one)",
-            "make[int]('Cart')",
+            "print({'one': 'Cart'})",
+            "import pytest as p\np.mark.parametrize('Cart', [])",
+            "from unittest.mock import patch as replace\nreplace('shop.Cart')",
+            "def show(value): ...\nshow('Cart')",
+            "Box('Cart')",
         ] {
             assert_eq!(told(line).0, Some(false), "{line}");
         }
@@ -305,10 +349,20 @@ carts = {}
             "one: far.Literal['Cart']",
             "one: {'Cart': 1}",
             "One: far.TypeAlias = Mapped['Cart']",
+            "One: (TypeAlias) = 'Cart'",
+            "Marker = TypeAlias\nOne: Marker = 'Cart'",
             "t.ForwardRef('Cart')",
             "t.NamedTuple('One', [('cart', 'Cart')])",
             "t.TypedDict('One', {'cart': Mapped['Cart']})",
             "def one(cast): cast('Cart', 1)",
+            "other('Cart', one)",
+            "make[int]('Cart')",
+            "t.TypedDict('One', {'cart': 'Cart'})",
+            "convert = cast\nconvert('Cart', one)",
+            "def one(f): f('Cart', 1)",
+            "tools = (cast,)\ntools[0]('Cart', one)",
+            "def one(pytest): pytest.mark.parametrize('Cart', [])",
+            "@wrap\ndef show(value): ...\nshow('Cart')",
         ] {
             assert_eq!(told(line).0, None, "{line}");
         }

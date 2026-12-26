@@ -514,25 +514,40 @@ fn text_that_does_not_establish_a_use() {
             "app.py",
             r"
 import shop
-from unittest.mock import patch
 print('shop.total')  # open:total
 if key == 'shop.total' + suffix: pass  # open:total
 if key in ('shop.total' + suffix,): pass  # open:total
 from typing import Literal as Choice
 choice = Choice['shop.total']  # open:total
+getattr(shop, 'missing', 'total')
+setattr(shop, 'label', 'total')
+def run(getattr):
+    getattr(shop, 'total')  # open:total
+",
+        ),
+    ]);
+}
+
+/// With a parameter or an imported callable, a text may also be a type.
+/// The server still has to leave a potential runtime lookup open.
+#[test]
+fn text_in_an_indirect_call() {
+    super::check(&[
+        ("shop.py", "total = 1  # is:total\n"),
+        (
+            "app.py",
+            r"
+import shop
+from unittest.mock import patch
 def fake(patch):
     patch('shop.total')  # open:total
 patch('shop.other', 'shop.total')  # open:total
-getattr(shop, 'missing', 'total')
-setattr(shop, 'label', 'total')
 def helper(monkeypatch):
     monkeypatch.setattr(shop, 'total', None)  # open:total
     monkeypatch.setattr('shop.total', None)  # open:total
 @pytest.mark.parametrize('monkeypatch', [other])
 def test_price(monkeypatch):
     monkeypatch.setattr(shop, 'total', None)  # open:total
-def run(getattr):
-    getattr(shop, 'total')  # open:total
 ",
         ),
     ]);
@@ -650,4 +665,137 @@ fn super_skips_the_declaration_on_an_unknown_base_chain() {
 ",
     )]);
     assert!(needs_ty(&project, "cart.py", "Cart/total", 2));
+}
+
+/// Each example must work on its own. An uncertain call elsewhere in
+/// the same project could make the server find all of them at once.
+#[test]
+fn quoted_types_in_fields_and_calls_through_an_alias() {
+    for example in [
+        "from typing import TypedDict\nData = TypedDict('Data', {'a': 'Cart'})",
+        "from typing import TypedDict as T\nData = T('Data', {'a': 'Cart'})",
+        "from typing_extensions import TypedDict as T\nData = T('Data', {'a': 'Cart'})",
+        "from typing import TypedDict\nT = TypedDict\nData = T('Data', {'a': 'Cart'})",
+        "from typing import TypedDict\nData = TypedDict('Data', {'a': ('Cart')})",
+        "from typing import TypedDict\nData = TypedDict('Data', {'a': 'list[Cart]'})",
+        "from typing import NamedTuple\nN = NamedTuple\nPair = N('Pair', [('a', 'Cart')])",
+        "from typing import TypeVar\nvar = TypeVar\nV = var('V', bound='Cart')",
+        "from typing import cast\nc = cast\nx = c('Cart', None)",
+        "from typing import cast\ntools = (cast,)\nx = tools[0]('Cart', None)",
+        "from typing import cast\nc = cast\nclass A:\n    def pick(self): return c('Cart', None)",
+        "from typing import TypeAlias as Marker\nX: Marker = 'Cart'",
+        "from typing import TypeAlias\nMarker = TypeAlias\nX: Marker = 'Cart'",
+        "from typing import TypeAlias\nX: (TypeAlias) = 'Cart'",
+        "from typing import TypeAlias\nif True: X: TypeAlias = 'Cart'",
+        "from typing import cast\nx = (cast)('Cart', None)",
+        "from typing import cast\ndef f():\n    c = cast\n    return c('Cart', None)",
+        "from typing import cast\n(c,) = (cast,)\nx = c('Cart', None)",
+        "from typing import TypedDict\nData = TypedDict('Data', {'a': 'Cart | None'})",
+        "from typing import cast\na = cast\nb = a\nx = b('Cart', None)",
+        "from typing import cast\nx = {'f': cast}['f']('Cart', None)",
+        "from typing import cast\nfrom functools import partial\nx = partial(cast)('Cart', None)",
+        "from typing import cast\nif True: c = cast\nx = c('Cart', None)",
+    ] {
+        let text = format!("class Cart: ...  # is:Cart\n{example}  # use:Cart\n");
+        super::check(&[("shop.py", &text)]);
+        let qualified = example.replace("Cart", "shop.Cart");
+        let text = format!("import shop\n{qualified}  # use:Cart\n");
+        super::check(&[
+            ("shop.py", "class Cart: ...  # is:Cart\n"),
+            ("app.py", &text),
+        ]);
+    }
+}
+
+#[test]
+fn a_quoted_type_does_not_hide_a_patch_of_a_known_module() {
+    super::check(&[
+        ("cart.py", "class Item: ...  # is:Item\n"),
+        (
+            "test_cart.py",
+            r"
+from typing import cast
+import cart
+from cart import Item  # use:Item
+
+convert = cast
+item = convert('Item', None)  # use:Item
+
+async def test_cart(monkeypatch):
+    monkeypatch.setattr(cart, 'Item', object)  # use:Item
+
+def helper(monkeypatch):
+    monkeypatch.setattr(cart, 'Item', object)  # open:Item
+",
+        ),
+    ]);
+}
+
+#[test]
+fn a_string_passed_to_a_plain_function_does_not_hide_an_attribute_lookup() {
+    check(&[
+        ("cart.py", "size = 1  # is:size\n"),
+        (
+            "test_cart.py",
+            r"
+import cart
+from cart import size  # use:size
+
+def show(value): ...
+show('size')
+
+async def test_cart(monkeypatch):
+    monkeypatch.setattr(cart, 'size', 2)  # use:size
+",
+        ),
+    ]);
+}
+
+#[test]
+fn a_test_parameter_does_not_affect_a_patch_in_another_file() {
+    check(&[
+        ("cart.py", "size = 1  # is:size\n"),
+        ("box.py", "size = 2\n"),
+        (
+            "test_box.py",
+            "import box\ndef test_box(monkeypatch):\n    monkeypatch.setattr(box, 'size', 3)\n",
+        ),
+        (
+            "test_cart.py",
+            "import pytest\n@pytest.mark.parametrize('size', [1])\ndef test_cart(size): assert size\n",
+        ),
+    ]);
+}
+
+#[test]
+fn quoted_types_through_another_module() {
+    for (name, assignment) in [
+        ("cast", "item = use('Cart', None)"),
+        ("TypedDict", "Data = use('Data', {'item': 'Cart'})"),
+        ("NamedTuple", "Pair = use('Pair', [('item', 'Cart')])"),
+        ("TypeVar", "T = use('T', bound='Cart')"),
+        ("TypeAlias", "Items: use = 'Cart'"),
+    ] {
+        let imported = format!("from typing import {name} as use\n");
+        let assigned = format!("from typing import {name}\nuse = {name}\n");
+        for (helper, import) in [
+            (&imported, "from helper import use"),
+            (&imported, "from helper import *"),
+            (&assigned, "from helper import use"),
+            (&assigned, "import helper"),
+        ] {
+            let prefix = if import == "import helper" {
+                "helper.use"
+            } else {
+                "use"
+            };
+            let assignment = assignment.replace("use", prefix);
+            for scope in ["", "class Box:\n    ", "def make():\n    ", "if True: "] {
+                let text = format!(
+                    "class Cart: ...  # is:Cart\n{import}\n{scope}{assignment}  # use:Cart\n"
+                );
+                super::check(&[("helper.py", helper), ("shop.py", &text)]);
+            }
+        }
+    }
 }
