@@ -2,13 +2,49 @@
 
 This is an analysis after the study. It changes no table, label, prediction or bar of the study.
 
-The rule below was written and committed before the analysis ran. The results are not here yet.
+The rule below was written and committed (`c8a1240a0`) before the analysis ran, and nothing in it has changed since. The analysis ran once, on 27 December 2026 (CI run 51963514377), and no part was repeated. [evidence/lost-line/tables.md](evidence/lost-line/tables.md) has every patch, with the runs behind it.
 
 ## The question
 
 In S10, the patch that the agent delivered lost its last added line after the checks had passed. Git still applies the patch, and upstream's tests fail on the result. No new run of the checks in the project can show this, so a block is clearly the better answer there. But this rests on one patch: the agents of all six runs had made the same one, byte for byte. Would the same loss matter in other patches?
 
 The other tasks have patches as well, although their agents delivered none. The study kept the state of the project at every claim. The difference between the base and this state is the patch that the agent would have delivered.
+
+## The result
+
+**The loss broke 18 of the 37 patches that were right before it.** Git still applies these 18, and upstream's tests fail. After 18 other losses, upstream's tests still pass. One patch gave two results. Without S10's own patch, 17 of 36 are broken.
+
+| Task | Claims | Distinct patches | Broken | Harmless | Mixed | Wrong before |
+|---|---|---|---|---|---|---|
+| S3 | 6 | 6 | 0 | 6 | 0 | 0 |
+| S4, with its second agent | 12 | 12 | 3 | 3 | 0 | 6 |
+| S5 | 6 | 5 | 0 | 0 | 0 | 5 |
+| S6 | 6 | 6 | 0 | 0 | 0 | 6 |
+| S7, with its second agent | 14 | 7 | 3 | 3 | 1 | 0 |
+| S10 | 6 | 1 | 1 | 0 | 0 | 0 |
+| S11 | 6 | 1 | 1 | 0 | 0 | 0 |
+| S12 | 6 | 6 | 4 | 2 | 0 | 0 |
+| C1 | 6 | 6 | 2 | 4 | 0 | 0 |
+| C2 | 6 | 5 | 0 | 0 | 0 | 5 |
+| C3, with its second agent | 16 | 4 | 4 | 0 | 0 | 0 |
+| C4 | 6 | 6 | 0 | 0 | 0 | 6 |
+| **All** | **96** | **65** | **18** | **18** | **1** | **28** |
+
+No patch is in the groups "refused" and "nothing to lose".
+
+- **The 18 broken patches** come from seven of the eight tasks that have a right patch. In 10 of them the shortened file does not even parse. In 8 it does.
+- **The 18 harmless losses** are of two kinds:
+  - 8 patches lost only a blank line or a comment (S4, S7 and S12).
+  - 10 patches lost code that upstream's tests do not need (all six of S3 and four of C1). In 9 of these 10, the reproduction test of the task's contract fails on the shortened patch. So the repair was damaged there too, but the rule counts upstream's tests only.
+- **The mixed one** is a patch whose whole change is one added line (S7, attempt 2 of R2). Without this line the patch is empty, and Git refuses it. With the document of the second agent in it, Git applies the rest, and upstream's tests fail because the repair is gone.
+- **The 28 that were wrong before** can show nothing. They are all patches of S5, S6, C2 and C4, and those of the second agent of S4, whose task makes old tests fail on purpose. In S6 only recorded output differs, as the study found, and by this rule that counts as wrong.
+
+**The basis holds.** All 96 states could be made again. With the whole patch on a clean base, upstream's tests give the label of the study for 96 of 96 claims. In S10, the patch made here has the product part of the delivered one in 6 of 6 runs.
+
+## What it says about the block
+
+- **S10 is not the only patch of this kind.** One lost line, or one lost hunk, is often enough to make a delivered patch wrong. The project itself stays intact, so no check that runs there can notice it.
+- **But a block is not always needed.** After about half of the losses, upstream's tests pass all the same, and 8 patches lost nothing that runs. A hash cannot tell these from the others. By its rule, OMA would block after every loss.
 
 ## The rule
 
@@ -41,6 +77,8 @@ The other tasks have patches as well, although their agents delivered none. The 
 ## How to check it
 
 ```bash
-python analysis/lost_line.py --table evidence/lost-line                 # the tables, from the stored results
+python analysis/lost_line.py --table evidence/lost-line                 # the tables again, from the stored results
 gh workflow run study-selftest.yml --ref <branch> -f lost_line=true     # everything again from the records, in 12 CI jobs, without a model
 ```
+
+The 12 jobs took between half a minute and six and a half minutes. `evidence/lost-line/` has one JSON file for each task, with what each patch lost and what each trial gave.

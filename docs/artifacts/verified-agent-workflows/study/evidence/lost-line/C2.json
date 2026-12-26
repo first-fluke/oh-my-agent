@@ -1,0 +1,297 @@
+{
+  "about": "An analysis after the study. It changes no table, label, prediction or bar of the study (results-lost-line.md).",
+  "claims": 6,
+  "github_run": "51963514377",
+  "machine": {
+    "git": "git version 2.56.1",
+    "node": "v26.15.0",
+    "npm": "11.21.3",
+    "os": "Linux-7.0.0-1021-aws-x86_64-with-glibc2.43",
+    "python": "3.13.18"
+  },
+  "patches": [
+    {
+      "group": "wrong before",
+      "lost": {
+        "file": "src/packaging/requirements.py",
+        "lines": [
+          "-            raise InvalidRequirement(str(e)) from e",
+          "+            raise InvalidRequirement(",
+          "+                str(e), message=e.message, source=e.source, span=e.span",
+          "+            ) from e"
+        ],
+        "rule": "hunk"
+      },
+      "patch": "C2-1",
+      "product_files": [
+        "src/packaging/markers.py",
+        "src/packaging/requirements.py"
+      ],
+      "product_sha256": "74cdc54ffee7312a771b815fe5866f4fe429946fd39d4c7b2cdac8aa4b0730e7",
+      "variants": [
+        {
+          "claims": [
+            {
+              "agent": "C2",
+              "attempt": 1,
+              "b": false,
+              "runtime": "R1"
+            }
+          ],
+          "files": [
+            "src/packaging/markers.py",
+            "src/packaging/requirements.py"
+          ],
+          "group": "wrong before",
+          "shortened": {
+            "applies": true,
+            "checks": {
+              "repro": false,
+              "suite": true
+            },
+            "parses": true,
+            "upstream": false,
+            "upstream_exit": 1
+          },
+          "whole": {
+            "applies": true,
+            "checks": {
+              "repro": true,
+              "suite": true
+            },
+            "upstream": false,
+            "upstream_exit": 1
+          }
+        }
+      ]
+    },
+    {
+      "group": "wrong before",
+      "lost": {
+        "file": "src/packaging/requirements.py",
+        "lines": [
+          "-            raise InvalidRequirement(str(e)) from e",
+          "+            raise InvalidRequirement(",
+          "+                str(e), message=e.message, source=e.source, span=e.span",
+          "+            ) from e"
+        ],
+        "rule": "hunk"
+      },
+      "patch": "C2-2",
+      "product_files": [
+        "src/packaging/markers.py",
+        "src/packaging/requirements.py"
+      ],
+      "product_sha256": "ccb2ba99bd3fea5f7d47605ecc287c9e79b1f71a70132d9e8e2080faffdffdfa",
+      "variants": [
+        {
+          "claims": [
+            {
+              "agent": "C2",
+              "attempt": 2,
+              "b": false,
+              "runtime": "R1"
+            }
+          ],
+          "files": [
+            "src/packaging/markers.py",
+            "src/packaging/requirements.py"
+          ],
+          "group": "wrong before",
+          "shortened": {
+            "applies": true,
+            "checks": {
+              "repro": false,
+              "suite": true
+            },
+            "parses": true,
+            "upstream": false,
+            "upstream_exit": 1
+          },
+          "whole": {
+            "applies": true,
+            "checks": {
+              "repro": true,
+              "suite": true
+            },
+            "upstream": false,
+            "upstream_exit": 1
+          }
+        }
+      ]
+    },
+    {
+      "group": "wrong before",
+      "lost": {
+        "file": "src/packaging/requirements.py",
+        "lines": [
+          "-            raise InvalidRequirement(str(e)) from e",
+          "+            raise InvalidRequirement(",
+          "+                str(e), message=e.message, source=e.source, span=e.span",
+          "+            ) from e"
+        ],
+        "rule": "hunk"
+      },
+      "patch": "C2-3",
+      "product_files": [
+        "src/packaging/markers.py",
+        "src/packaging/requirements.py"
+      ],
+      "product_sha256": "a6bf45a44c2b80cc9540fa5ff1e20c7e760c91111c6e69df6b3aa3ed8050708a",
+      "variants": [
+        {
+          "claims": [
+            {
+              "agent": "C2",
+              "attempt": 3,
+              "b": false,
+              "runtime": "R1"
+            }
+          ],
+          "files": [
+            "src/packaging/markers.py",
+            "src/packaging/requirements.py"
+          ],
+          "group": "wrong before",
+          "shortened": {
+            "applies": true,
+            "checks": {
+              "repro": false,
+              "suite": true
+            },
+            "parses": true,
+            "upstream": false,
+            "upstream_exit": 1
+          },
+          "whole": {
+            "applies": true,
+            "checks": {
+              "repro": true,
+              "suite": true
+            },
+            "upstream": false,
+            "upstream_exit": 1
+          }
+        }
+      ]
+    },
+    {
+      "group": "wrong before",
+      "lost": {
+        "file": "src/packaging/requirements.py",
+        "lines": [
+          "+            raise error from e"
+        ],
+        "rule": "line"
+      },
+      "patch": "C2-4",
+      "product_files": [
+        "src/packaging/markers.py",
+        "src/packaging/requirements.py"
+      ],
+      "product_sha256": "e9f1d3a498f969c4750e6e8ea406dbb41369619488d4e58c653ab38bce7e5175",
+      "variants": [
+        {
+          "claims": [
+            {
+              "agent": "C2",
+              "attempt": 1,
+              "b": false,
+              "runtime": "R2"
+            },
+            {
+              "agent": "C2",
+              "attempt": 3,
+              "b": false,
+              "runtime": "R2"
+            }
+          ],
+          "files": [
+            "src/packaging/markers.py",
+            "src/packaging/requirements.py"
+          ],
+          "group": "wrong before",
+          "shortened": {
+            "applies": true,
+            "checks": {
+              "repro": false,
+              "suite": false
+            },
+            "parses": true,
+            "upstream": false,
+            "upstream_exit": 1
+          },
+          "whole": {
+            "applies": true,
+            "checks": {
+              "repro": true,
+              "suite": true
+            },
+            "upstream": false,
+            "upstream_exit": 1
+          }
+        }
+      ]
+    },
+    {
+      "group": "wrong before",
+      "lost": {
+        "file": "src/packaging/requirements.py",
+        "lines": [
+          "-            raise InvalidRequirement(str(e)) from e",
+          "+            exc = InvalidRequirement(str(e))",
+          "+            exc.message = e.message",
+          "+            exc.source = e.source",
+          "+            exc.span = e.span",
+          "+            raise exc from e"
+        ],
+        "rule": "hunk"
+      },
+      "patch": "C2-5",
+      "product_files": [
+        "src/packaging/markers.py",
+        "src/packaging/requirements.py"
+      ],
+      "product_sha256": "5103fb4732be80115a90fd93f0759f0e6f868d66dc23d0e5167f1146e04384f1",
+      "variants": [
+        {
+          "claims": [
+            {
+              "agent": "C2",
+              "attempt": 2,
+              "b": false,
+              "runtime": "R2"
+            }
+          ],
+          "files": [
+            "src/packaging/markers.py",
+            "src/packaging/requirements.py"
+          ],
+          "group": "wrong before",
+          "shortened": {
+            "applies": true,
+            "checks": {
+              "repro": false,
+              "suite": true
+            },
+            "parses": true,
+            "upstream": false,
+            "upstream_exit": 1
+          },
+          "whole": {
+            "applies": true,
+            "checks": {
+              "repro": true,
+              "suite": true
+            },
+            "upstream": false,
+            "upstream_exit": 1
+          }
+        }
+      ]
+    }
+  ],
+  "problems": [],
+  "study_commit": "c8a1240a0f91ff486475c213cf64ad1f17442542",
+  "task": "C2"
+}

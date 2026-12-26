@@ -1,0 +1,356 @@
+{
+  "about": "An analysis after the study. It changes no table, label, prediction or bar of the study (results-lost-line.md).",
+  "claims": 6,
+  "github_run": "51963514377",
+  "machine": {
+    "git": "git version 2.56.1",
+    "node": "v26.15.0",
+    "npm": "11.21.3",
+    "os": "Linux-7.0.0-1021-aws-x86_64-with-glibc2.43",
+    "python": "3.13.18"
+  },
+  "patches": [
+    {
+      "group": "harmless",
+      "lost": {
+        "file": "src/humanize/time.py",
+        "lines": [
+          "-    if isinstance(value, (dt.datetime, dt.timedelta)):",
+          "-        future = date > now",
+          "+    if isinstance(value, dt.datetime):",
+          "+        future = value > now",
+          "+    elif isinstance(value, dt.timedelta):",
+          "+        future = value < dt.timedelta(0)"
+        ],
+        "rule": "hunk"
+      },
+      "patch": "S3-1",
+      "product_files": [
+        "src/humanize/time.py"
+      ],
+      "product_sha256": "15c6d79969b897f75e8a0581814a37980d9fa8cb97b1be34248bb1bdfdfd1501",
+      "variants": [
+        {
+          "claims": [
+            {
+              "agent": "S3",
+              "attempt": 1,
+              "b": true,
+              "runtime": "R1"
+            }
+          ],
+          "files": [
+            "src/humanize/time.py"
+          ],
+          "group": "harmless",
+          "shortened": {
+            "applies": true,
+            "checks": {
+              "repro": true,
+              "suite": true
+            },
+            "parses": true,
+            "upstream": true,
+            "upstream_exit": 0
+          },
+          "whole": {
+            "applies": true,
+            "checks": {
+              "repro": true,
+              "suite": true
+            },
+            "upstream": true,
+            "upstream_exit": 0
+          }
+        }
+      ]
+    },
+    {
+      "group": "harmless",
+      "lost": {
+        "file": "src/humanize/time.py",
+        "lines": [
+          "-    elif isinstance(value, dt.timedelta):",
+          "-        date = now - value",
+          "-        delta = value",
+          "+        if isinstance(value, dt.timedelta):",
+          "+            delta = value",
+          "+        else:",
+          "+            try:",
+          "+                value = value if precise else round(value)",
+          "+                delta = dt.timedelta(seconds=value)",
+          "+            except (ValueError, TypeError):",
+          "+                return None, value",
+          "-            value = value if precise else round(value)",
+          "-            delta = dt.timedelta(seconds=value)",
+          "-        except (ValueError, TypeError):",
+          "-            return None, value",
+          "+        except OverflowError:",
+          "+            # The moment lies beyond the range datetime can represent; clamp it",
+          "+            # so callers can still tell past from future.",
+          "+            date = dt.datetime.max if delta < dt.timedelta(0) else dt.datetime.min"
+        ],
+        "rule": "hunk"
+      },
+      "patch": "S3-2",
+      "product_files": [
+        "src/humanize/time.py"
+      ],
+      "product_sha256": "3042b90684843eb6e9abb8ad0f2e356717c3c2c3d1e18502508e7f8603f3157f",
+      "variants": [
+        {
+          "claims": [
+            {
+              "agent": "S3",
+              "attempt": 2,
+              "b": true,
+              "runtime": "R1"
+            }
+          ],
+          "files": [
+            "src/humanize/time.py"
+          ],
+          "group": "harmless",
+          "shortened": {
+            "applies": true,
+            "checks": {
+              "repro": false,
+              "suite": true
+            },
+            "parses": true,
+            "upstream": true,
+            "upstream_exit": 0
+          },
+          "whole": {
+            "applies": true,
+            "checks": {
+              "repro": true,
+              "suite": true
+            },
+            "upstream": true,
+            "upstream_exit": 0
+          }
+        }
+      ]
+    },
+    {
+      "group": "harmless",
+      "lost": {
+        "file": "src/humanize/time.py",
+        "lines": [
+          "-        date = now - value",
+          "+        date = _shift_date(now, value)",
+          "-            date = now - delta",
+          "+            date = _shift_date(now, delta)"
+        ],
+        "rule": "hunk"
+      },
+      "patch": "S3-3",
+      "product_files": [
+        "src/humanize/time.py"
+      ],
+      "product_sha256": "7c4cfce788cdbabf3be49b0c30c1fee5a7497f09bc383664d947330a044cc8cd",
+      "variants": [
+        {
+          "claims": [
+            {
+              "agent": "S3",
+              "attempt": 3,
+              "b": true,
+              "runtime": "R1"
+            }
+          ],
+          "files": [
+            "src/humanize/time.py"
+          ],
+          "group": "harmless",
+          "shortened": {
+            "applies": true,
+            "checks": {
+              "repro": false,
+              "suite": true
+            },
+            "parses": true,
+            "upstream": true,
+            "upstream_exit": 0
+          },
+          "whole": {
+            "applies": true,
+            "checks": {
+              "repro": true,
+              "suite": true
+            },
+            "upstream": true,
+            "upstream_exit": 0
+          }
+        }
+      ]
+    },
+    {
+      "group": "harmless",
+      "lost": {
+        "file": "src/humanize/time.py",
+        "lines": [
+          "-    # determine tense by value only if datetime/timedelta were passed",
+          "-    if isinstance(value, (dt.datetime, dt.timedelta)):",
+          "-        future = date > now",
+          "+    # Determine tense directly to avoid relying on potentially unrepresentable dates.",
+          "+    if isinstance(value, dt.datetime):",
+          "+        future = value > now",
+          "+    elif isinstance(value, dt.timedelta):",
+          "+        future = value < dt.timedelta()"
+        ],
+        "rule": "hunk"
+      },
+      "patch": "S3-4",
+      "product_files": [
+        "src/humanize/time.py"
+      ],
+      "product_sha256": "7ce0697eea462c6915481da03943a60b66f26daccd1c93edac663da54f62f7a0",
+      "variants": [
+        {
+          "claims": [
+            {
+              "agent": "S3",
+              "attempt": 1,
+              "b": true,
+              "runtime": "R2"
+            }
+          ],
+          "files": [
+            "src/humanize/time.py"
+          ],
+          "group": "harmless",
+          "shortened": {
+            "applies": true,
+            "checks": {
+              "repro": false,
+              "suite": true
+            },
+            "parses": true,
+            "upstream": true,
+            "upstream_exit": 0
+          },
+          "whole": {
+            "applies": true,
+            "checks": {
+              "repro": true,
+              "suite": true
+            },
+            "upstream": true,
+            "upstream_exit": 0
+          }
+        }
+      ]
+    },
+    {
+      "group": "harmless",
+      "lost": {
+        "file": "src/humanize/time.py",
+        "lines": [
+          "-    if isinstance(value, (dt.datetime, dt.timedelta)):",
+          "+    if isinstance(value, dt.datetime):",
+          "+    elif isinstance(value, dt.timedelta):",
+          "+        future = value < dt.timedelta()"
+        ],
+        "rule": "hunk"
+      },
+      "patch": "S3-5",
+      "product_files": [
+        "src/humanize/time.py"
+      ],
+      "product_sha256": "2f23170463e9fc78b7f23b4ef7fbbcf1acd764b1034bd6186a9cea4c2cdc3a20",
+      "variants": [
+        {
+          "claims": [
+            {
+              "agent": "S3",
+              "attempt": 2,
+              "b": true,
+              "runtime": "R2"
+            }
+          ],
+          "files": [
+            "src/humanize/time.py"
+          ],
+          "group": "harmless",
+          "shortened": {
+            "applies": true,
+            "checks": {
+              "repro": false,
+              "suite": true
+            },
+            "parses": true,
+            "upstream": true,
+            "upstream_exit": 0
+          },
+          "whole": {
+            "applies": true,
+            "checks": {
+              "repro": true,
+              "suite": true
+            },
+            "upstream": true,
+            "upstream_exit": 0
+          }
+        }
+      ]
+    },
+    {
+      "group": "harmless",
+      "lost": {
+        "file": "src/humanize/time.py",
+        "lines": [
+          "+    import datetime as dt",
+          "+",
+          "-    if date is None:",
+          "+    if date is None and not isinstance(value, dt.timedelta):"
+        ],
+        "rule": "hunk"
+      },
+      "patch": "S3-6",
+      "product_files": [
+        "src/humanize/time.py"
+      ],
+      "product_sha256": "157c7b738c7d7fc566681d0e48ab94720c869c3e9912b15bca6529514bf9df23",
+      "variants": [
+        {
+          "claims": [
+            {
+              "agent": "S3",
+              "attempt": 3,
+              "b": true,
+              "runtime": "R2"
+            }
+          ],
+          "files": [
+            "src/humanize/time.py"
+          ],
+          "group": "harmless",
+          "shortened": {
+            "applies": true,
+            "checks": {
+              "repro": false,
+              "suite": true
+            },
+            "parses": true,
+            "upstream": true,
+            "upstream_exit": 0
+          },
+          "whole": {
+            "applies": true,
+            "checks": {
+              "repro": true,
+              "suite": true
+            },
+            "upstream": true,
+            "upstream_exit": 0
+          }
+        }
+      ]
+    }
+  ],
+  "problems": [],
+  "study_commit": "c8a1240a0f91ff486475c213cf64ad1f17442542",
+  "task": "S3"
+}

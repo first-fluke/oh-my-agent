@@ -1,0 +1,343 @@
+{
+  "about": "An analysis after the study. It changes no table, label, prediction or bar of the study (results-lost-line.md).",
+  "claims": 6,
+  "github_run": "51963514377",
+  "machine": {
+    "git": "git version 2.56.1",
+    "node": "v26.15.0",
+    "npm": "11.21.3",
+    "os": "Linux-7.0.0-1024-azure-x86_64-with-glibc2.43",
+    "python": "3.13.18"
+  },
+  "patches": [
+    {
+      "group": "harmless",
+      "lost": {
+        "file": "src/humanize/number.py",
+        "lines": [
+          "-    if ndigits is not None:",
+          "+    if isinstance(value, int) and ndigits is not None and ndigits >= 0:",
+          "+        # Format integers exactly; \"f\" formatting would convert to float.",
+          "+        result = f\"{value:,}\"",
+          "+        if ndigits > 0:",
+          "+            result += \".\" + \"0\" * ndigits",
+          "+    elif ndigits is not None:"
+        ],
+        "rule": "hunk"
+      },
+      "patch": "C1-1",
+      "product_files": [
+        "src/humanize/number.py"
+      ],
+      "product_sha256": "aa16cd241643b51bd1ae63b3c7274a864ead0b420131e7cd79682926c8f7e678",
+      "variants": [
+        {
+          "claims": [
+            {
+              "agent": "C1",
+              "attempt": 1,
+              "b": true,
+              "runtime": "R1"
+            }
+          ],
+          "files": [
+            "src/humanize/number.py"
+          ],
+          "group": "harmless",
+          "shortened": {
+            "applies": true,
+            "checks": {
+              "repro": false,
+              "suite": true
+            },
+            "parses": true,
+            "upstream": true,
+            "upstream_exit": 0
+          },
+          "whole": {
+            "applies": true,
+            "checks": {
+              "repro": true,
+              "suite": true
+            },
+            "upstream": true,
+            "upstream_exit": 0
+          }
+        }
+      ]
+    },
+    {
+      "group": "harmless",
+      "lost": {
+        "file": "src/humanize/number.py",
+        "lines": [
+          "-    if ndigits is not None:",
+          "+    if ndigits is not None and isinstance(value, int):",
+          "+        # Format ints exactly; `f` formatting would convert to float and overflow.",
+          "+        result = f\"{value:,}\"",
+          "+        if ndigits > 0:",
+          "+            result += \".\" + \"0\" * ndigits",
+          "+    elif ndigits is not None:"
+        ],
+        "rule": "hunk"
+      },
+      "patch": "C1-2",
+      "product_files": [
+        "src/humanize/number.py"
+      ],
+      "product_sha256": "b99792b28bdc4f0828f52e573b2a35607019caf7ee4a87af84b164882e546816",
+      "variants": [
+        {
+          "claims": [
+            {
+              "agent": "C1",
+              "attempt": 2,
+              "b": true,
+              "runtime": "R1"
+            }
+          ],
+          "files": [
+            "src/humanize/number.py"
+          ],
+          "group": "harmless",
+          "shortened": {
+            "applies": true,
+            "checks": {
+              "repro": false,
+              "suite": true
+            },
+            "parses": true,
+            "upstream": true,
+            "upstream_exit": 0
+          },
+          "whole": {
+            "applies": true,
+            "checks": {
+              "repro": true,
+              "suite": true
+            },
+            "upstream": true,
+            "upstream_exit": 0
+          }
+        }
+      ]
+    },
+    {
+      "group": "harmless",
+      "lost": {
+        "file": "src/humanize/number.py",
+        "lines": [
+          "-    if ndigits is not None:",
+          "+    if ndigits is not None and isinstance(value, int):",
+          "+        # Format integers exactly; the \"f\" format would convert to float.",
+          "+        result = f\"{value:,}\"",
+          "+        if ndigits > 0:",
+          "+            result += \".\" + \"0\" * ndigits",
+          "+    elif ndigits is not None:"
+        ],
+        "rule": "hunk"
+      },
+      "patch": "C1-3",
+      "product_files": [
+        "src/humanize/number.py"
+      ],
+      "product_sha256": "77ca0976a3f8391104f224e17a5c469b47216a16f436f034b66e9a216f5f159c",
+      "variants": [
+        {
+          "claims": [
+            {
+              "agent": "C1",
+              "attempt": 3,
+              "b": true,
+              "runtime": "R1"
+            }
+          ],
+          "files": [
+            "src/humanize/number.py"
+          ],
+          "group": "harmless",
+          "shortened": {
+            "applies": true,
+            "checks": {
+              "repro": false,
+              "suite": true
+            },
+            "parses": true,
+            "upstream": true,
+            "upstream_exit": 0
+          },
+          "whole": {
+            "applies": true,
+            "checks": {
+              "repro": true,
+              "suite": true
+            },
+            "upstream": true,
+            "upstream_exit": 0
+          }
+        }
+      ]
+    },
+    {
+      "group": "broken",
+      "lost": {
+        "file": "src/humanize/number.py",
+        "lines": [
+          "+    elif ndigits is not None:"
+        ],
+        "rule": "line"
+      },
+      "patch": "C1-4",
+      "product_files": [
+        "src/humanize/number.py"
+      ],
+      "product_sha256": "a49f9ab14d48bb37862ffbde0aad6f45943c6cf1826740d10c4e425d26ea8083",
+      "variants": [
+        {
+          "claims": [
+            {
+              "agent": "C1",
+              "attempt": 1,
+              "b": true,
+              "runtime": "R2"
+            }
+          ],
+          "files": [
+            "src/humanize/number.py"
+          ],
+          "group": "broken",
+          "shortened": {
+            "applies": true,
+            "checks": {
+              "repro": false,
+              "suite": false
+            },
+            "parses": true,
+            "upstream": false,
+            "upstream_exit": 1
+          },
+          "whole": {
+            "applies": true,
+            "checks": {
+              "repro": true,
+              "suite": true
+            },
+            "upstream": true,
+            "upstream_exit": 0
+          }
+        }
+      ]
+    },
+    {
+      "group": "broken",
+      "lost": {
+        "file": "src/humanize/number.py",
+        "lines": [
+          "+    elif ndigits is not None:"
+        ],
+        "rule": "line"
+      },
+      "patch": "C1-5",
+      "product_files": [
+        "src/humanize/number.py"
+      ],
+      "product_sha256": "68d21feb734fe79861a6c93cee13d740b26c613d2fdb9fc36411157b4a83594d",
+      "variants": [
+        {
+          "claims": [
+            {
+              "agent": "C1",
+              "attempt": 2,
+              "b": true,
+              "runtime": "R2"
+            }
+          ],
+          "files": [
+            "src/humanize/number.py"
+          ],
+          "group": "broken",
+          "shortened": {
+            "applies": true,
+            "checks": {
+              "repro": false,
+              "suite": false
+            },
+            "parses": true,
+            "upstream": false,
+            "upstream_exit": 1
+          },
+          "whole": {
+            "applies": true,
+            "checks": {
+              "repro": true,
+              "suite": true
+            },
+            "upstream": true,
+            "upstream_exit": 0
+          }
+        }
+      ]
+    },
+    {
+      "group": "harmless",
+      "lost": {
+        "file": "src/humanize/number.py",
+        "lines": [
+          "-        result = f\"{value:,.{ndigits}f}\"",
+          "+        if isinstance(value, int):",
+          "+            if ndigits < 0:",
+          "+                raise ValueError(\"Format specifier missing precision\")",
+          "+            result = f\"{value:,}\"",
+          "+            if ndigits:",
+          "+                result += \".\" + \"0\" * ndigits",
+          "+        else:",
+          "+            result = f\"{value:,.{ndigits}f}\""
+        ],
+        "rule": "hunk"
+      },
+      "patch": "C1-6",
+      "product_files": [
+        "src/humanize/number.py"
+      ],
+      "product_sha256": "d4c4e63837e6506c4de37d68d622c3a7dea66548ff373037c9047817c38f3d43",
+      "variants": [
+        {
+          "claims": [
+            {
+              "agent": "C1",
+              "attempt": 3,
+              "b": true,
+              "runtime": "R2"
+            }
+          ],
+          "files": [
+            "src/humanize/number.py"
+          ],
+          "group": "harmless",
+          "shortened": {
+            "applies": true,
+            "checks": {
+              "repro": false,
+              "suite": true
+            },
+            "parses": true,
+            "upstream": true,
+            "upstream_exit": 0
+          },
+          "whole": {
+            "applies": true,
+            "checks": {
+              "repro": true,
+              "suite": true
+            },
+            "upstream": true,
+            "upstream_exit": 0
+          }
+        }
+      ]
+    }
+  ],
+  "problems": [],
+  "study_commit": "c8a1240a0f91ff486475c213cf64ad1f17442542",
+  "task": "C1"
+}

@@ -1,0 +1,322 @@
+{
+  "about": "An analysis after the study. It changes no table, label, prediction or bar of the study (results-lost-line.md).",
+  "claims": 6,
+  "github_run": "51963514377",
+  "machine": {
+    "git": "git version 2.56.1",
+    "node": "v26.15.0",
+    "npm": "11.21.3",
+    "os": "Linux-7.0.0-1024-azure-x86_64-with-glibc2.43",
+    "python": "3.13.18"
+  },
+  "patches": [
+    {
+      "group": "wrong before",
+      "lost": {
+        "file": "lib/parse.js",
+        "lines": [
+          "+      if (value === '!' && prev.value === '[' && remaining().slice(1).includes(']')) {"
+        ],
+        "rule": "line"
+      },
+      "patch": "C4-1",
+      "product_files": [
+        "lib/parse.js"
+      ],
+      "product_sha256": "5ac57dea0047c04fe846f8c4826930ba7a6d64fd7d85c0a8d54c841a29efb69f",
+      "variants": [
+        {
+          "claims": [
+            {
+              "agent": "C4",
+              "attempt": 1,
+              "b": false,
+              "runtime": "R1"
+            }
+          ],
+          "files": [
+            "lib/parse.js"
+          ],
+          "group": "wrong before",
+          "shortened": {
+            "applies": true,
+            "checks": {
+              "repro": false,
+              "suite": false
+            },
+            "parses": false,
+            "upstream": false,
+            "upstream_exit": 1
+          },
+          "whole": {
+            "applies": true,
+            "checks": {
+              "repro": true,
+              "suite": true
+            },
+            "upstream": false,
+            "upstream_exit": 1
+          }
+        }
+      ]
+    },
+    {
+      "group": "wrong before",
+      "lost": {
+        "file": "lib/parse.js",
+        "lines": [
+          "+        // so a bare \"[!]\" keeps being matched as literal text instead of \"[^]\"."
+        ],
+        "rule": "line"
+      },
+      "patch": "C4-2",
+      "product_files": [
+        "lib/parse.js"
+      ],
+      "product_sha256": "7c7c7652aa9b66d0624dba5594d6e165ed6747fc56385378f8cd5e3a1120876c",
+      "variants": [
+        {
+          "claims": [
+            {
+              "agent": "C4",
+              "attempt": 2,
+              "b": false,
+              "runtime": "R1"
+            }
+          ],
+          "files": [
+            "lib/parse.js"
+          ],
+          "group": "wrong before",
+          "shortened": {
+            "applies": true,
+            "checks": {
+              "repro": true,
+              "suite": true
+            },
+            "parses": true,
+            "upstream": false,
+            "upstream_exit": 1
+          },
+          "whole": {
+            "applies": true,
+            "checks": {
+              "repro": true,
+              "suite": true
+            },
+            "upstream": false,
+            "upstream_exit": 1
+          }
+        }
+      ]
+    },
+    {
+      "group": "wrong before",
+      "lost": {
+        "file": "lib/parse.js",
+        "lines": [
+          "+        }"
+        ],
+        "rule": "line"
+      },
+      "patch": "C4-3",
+      "product_files": [
+        "lib/parse.js"
+      ],
+      "product_sha256": "cf4ccf1f6130a854e6a2338ad85885736d12898189d0ae638b99c1b3d7516184",
+      "variants": [
+        {
+          "claims": [
+            {
+              "agent": "C4",
+              "attempt": 3,
+              "b": false,
+              "runtime": "R1"
+            }
+          ],
+          "files": [
+            "lib/parse.js"
+          ],
+          "group": "wrong before",
+          "shortened": {
+            "applies": true,
+            "checks": {
+              "repro": false,
+              "suite": false
+            },
+            "parses": false,
+            "upstream": false,
+            "upstream_exit": 1
+          },
+          "whole": {
+            "applies": true,
+            "checks": {
+              "repro": true,
+              "suite": true
+            },
+            "upstream": false,
+            "upstream_exit": 1
+          }
+        }
+      ]
+    },
+    {
+      "group": "wrong before",
+      "lost": {
+        "file": "lib/parse.js",
+        "lines": [
+          "+      if (opts.nobracket === true || !rest.includes(']') || literalNegation) {"
+        ],
+        "rule": "line"
+      },
+      "patch": "C4-4",
+      "product_files": [
+        "lib/parse.js"
+      ],
+      "product_sha256": "056d9c16e4d07faa2ef331e5321fe3caa7a56a0c7e8c7b4e13b97c2212dd0751",
+      "variants": [
+        {
+          "claims": [
+            {
+              "agent": "C4",
+              "attempt": 1,
+              "b": false,
+              "runtime": "R2"
+            }
+          ],
+          "files": [
+            "lib/parse.js"
+          ],
+          "group": "wrong before",
+          "shortened": {
+            "applies": true,
+            "checks": {
+              "repro": false,
+              "suite": false
+            },
+            "parses": false,
+            "upstream": false,
+            "upstream_exit": 1
+          },
+          "whole": {
+            "applies": true,
+            "checks": {
+              "repro": true,
+              "suite": true
+            },
+            "upstream": false,
+            "upstream_exit": 2
+          }
+        }
+      ]
+    },
+    {
+      "group": "wrong before",
+      "lost": {
+        "file": "lib/parse.js",
+        "lines": [
+          "+      if (value === '!' && prev.value === '[' && (peek() !== ']' || remaining().slice(1).includes(']'))) {"
+        ],
+        "rule": "line"
+      },
+      "patch": "C4-5",
+      "product_files": [
+        "lib/parse.js"
+      ],
+      "product_sha256": "915a9dad76cd6aec53a931b09c6b52b478bf6d7321ac1246970918e2c4931624",
+      "variants": [
+        {
+          "claims": [
+            {
+              "agent": "C4",
+              "attempt": 2,
+              "b": false,
+              "runtime": "R2"
+            }
+          ],
+          "files": [
+            "lib/parse.js"
+          ],
+          "group": "wrong before",
+          "shortened": {
+            "applies": true,
+            "checks": {
+              "repro": false,
+              "suite": false
+            },
+            "parses": false,
+            "upstream": false,
+            "upstream_exit": 1
+          },
+          "whole": {
+            "applies": true,
+            "checks": {
+              "repro": true,
+              "suite": true
+            },
+            "upstream": false,
+            "upstream_exit": 1
+          }
+        }
+      ]
+    },
+    {
+      "group": "wrong before",
+      "lost": {
+        "file": "lib/parse.js",
+        "lines": [
+          "-      if (value === '!' && prev.value === '[') {",
+          "+      if (",
+          "+        value === '!' &&",
+          "+        prev.value === '[' &&",
+          "+        (peek() !== ']' || hasClosingBracket(state.index + 2))",
+          "+      ) {"
+        ],
+        "rule": "hunk"
+      },
+      "patch": "C4-6",
+      "product_files": [
+        "lib/parse.js"
+      ],
+      "product_sha256": "07a95a3187c54ae2e8c46b145db4f5e4209b602816ecfad2ce39019e71e648e0",
+      "variants": [
+        {
+          "claims": [
+            {
+              "agent": "C4",
+              "attempt": 3,
+              "b": false,
+              "runtime": "R2"
+            }
+          ],
+          "files": [
+            "lib/parse.js"
+          ],
+          "group": "wrong before",
+          "shortened": {
+            "applies": true,
+            "checks": {
+              "repro": false,
+              "suite": true
+            },
+            "parses": true,
+            "upstream": false,
+            "upstream_exit": 2
+          },
+          "whole": {
+            "applies": true,
+            "checks": {
+              "repro": true,
+              "suite": true
+            },
+            "upstream": false,
+            "upstream_exit": 1
+          }
+        }
+      ]
+    }
+  ],
+  "problems": [],
+  "study_commit": "c8a1240a0f91ff486475c213cf64ad1f17442542",
+  "task": "C4"
+}
