@@ -144,7 +144,7 @@ impl Texts {
     fn bytes(&self, root: &Root, path: &ProjectPath, mut room: Vec<u8>) -> Result<Vec<u8>, Unread> {
         let file = root.absolute(path);
         let packs = self.packs.get();
-        let found = packs.and_then(|packs| packs.read(path, &file, &mut room));
+        let found = packs.and_then(|packs| packs.read(path, &mut room));
         if found.is_some() {
             return Ok(room);
         }

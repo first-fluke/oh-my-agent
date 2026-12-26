@@ -4,7 +4,7 @@ use std::collections::{HashMap, VecDeque};
 use std::num::NonZero;
 use std::panic::resume_unwind;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{Condvar, Mutex, MutexGuard, PoisonError, mpsc};
+use std::sync::{Condvar, Mutex, MutexGuard, OnceLock, PoisonError, mpsc};
 use std::thread;
 
 /// More threads than this cost more than they save: they wait for the same disk and memory.
@@ -21,10 +21,13 @@ const STACK: usize = 64 * 1024 * 1024;
 /// this much.
 const ROOM: usize = 512 * 1024 * 1024;
 
+/// The system is asked only once: its answer takes about as long as to read a file.
 pub(crate) fn threads() -> usize {
-    thread::available_parallelism()
-        .map_or(1, NonZero::get)
-        .min(MOST)
+    static THREADS: OnceLock<usize> = OnceLock::new();
+    *THREADS.get_or_init(|| {
+        let all = thread::available_parallelism();
+        all.map_or(1, NonZero::get).min(MOST)
+    })
 }
 
 /// Does `work` with a stack that is large enough for deep syntax trees and for a compiler, on every system.

@@ -5,7 +5,7 @@
 //! open it.
 //!
 //! This is never the only way. Whatever is unusual gives nothing here, and then the file is opened as always.
-//! [`is_apfs`](crate::system::is_apfs) switches all of it on.
+//! [`apfs`](crate::system::apfs) switches all of it on.
 
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
@@ -16,7 +16,7 @@ use memchr::memmem;
 use crate::ProjectPath;
 use crate::attributes::Attributes;
 use crate::git::{Blob, Id, Repository, varint};
-use crate::system::{Mapped, disk, map, state, unpack};
+use crate::system::{Mapped, map, unpack};
 
 /// To open the packs takes as long as to open so many files.
 const FEW: usize = 64;
@@ -35,7 +35,7 @@ pub(crate) struct Packs {
     top: PathBuf,
     /// What leads from the top of the worktree to the project.
     prefix: String,
-    /// Files of the project, in the order of their paths.
+    /// Files of the project that nobody has changed, in the order of their paths.
     files: Vec<(ProjectPath, Blob)>,
     /// The folders with attributes that can count for them, from the top on.
     attributes: Vec<String>,
@@ -46,8 +46,6 @@ pub(crate) struct Packs {
 
 #[derive(Debug)]
 struct Opened {
-    /// The disk with the worktree. Another one can be mounted inside, with times that are not as exact.
-    disk: u64,
     attributes: Attributes,
     packs: Vec<Pack>,
 }
@@ -79,14 +77,13 @@ impl Packs {
 
     /// Puts the text that a file has on the disk into `text`. Nothing when only the file itself says for sure what it
     /// has.
-    pub(crate) fn read(&self, path: &ProjectPath, file: &Path, text: &mut Vec<u8>) -> Option<()> {
+    pub(crate) fn read(&self, path: &ProjectPath, text: &mut Vec<u8>) -> Option<()> {
         let opened = self.opened()?;
         let known = self.files.binary_search_by(|(known, _)| known.cmp(path));
         let (_, blob) = &self.files[known.ok()?];
         let mut packs = opened.packs.iter();
         let (pack, at) = packs.find_map(|pack| Some((pack, pack.find(&blob.id)?)))?;
-        let is_same = state(file, opened.disk)? == blob.state;
-        if !is_same || opened.attributes.can_differ(&self.prefix, path) {
+        if opened.attributes.can_differ(&self.prefix, path) {
             return None;
         }
         // Rules that nobody has any more can have changed the ends of lines, or something else. Then the size is another
@@ -111,7 +108,6 @@ impl Packs {
         if self.repository.may_replace() {
             return None;
         }
-        let disk = disk(&self.top)?;
         let attributes = Attributes::read(&self.top, &self.attributes, &self.repository)?;
         let mut packs = Vec::new();
         for entry in std::fs::read_dir(self.repository.packs()).ok()? {
@@ -124,11 +120,7 @@ impl Packs {
         let packs = packs.iter().take(MOST_PACKS);
         // One that cannot be read here, or that `git gc` has just removed, is no pack for us.
         let packs: Vec<_> = packs.filter_map(|(_, path)| Pack::open(path)).collect();
-        (!packs.is_empty()).then_some(Opened {
-            disk,
-            attributes,
-            packs,
-        })
+        (!packs.is_empty()).then_some(Opened { attributes, packs })
     }
 }
 
@@ -316,7 +308,7 @@ mod tests {
         let mut text = Vec::new();
         let is_packed = |path: &ProjectPath| {
             let file = context.root().absolute(path);
-            let found = packs.read(path, &file, &mut text).is_some();
+            let found = packs.read(path, &mut text).is_some();
             assert!(!found || text == fs::read(&file).unwrap(), "{path}");
             found.then(|| path.to_string())
         };
@@ -563,7 +555,7 @@ mod tests {
         let packs = files::list(&context, &[], false).unwrap().packs.unwrap();
         let read = |name: &str| {
             let (path, mut text) = (ProjectPath::of_disk(name), Vec::new());
-            let found = packs.read(&path, &context.root().absolute(&path), &mut text);
+            let found = packs.read(&path, &mut text);
             found.map(|()| text)
         };
         packs.expect(FEW);

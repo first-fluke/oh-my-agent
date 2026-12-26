@@ -1,7 +1,7 @@
 //! How far a question may go.
 
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex, OnceLock, PoisonError};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
+use std::sync::{Arc, OnceLock};
 use std::time::{Duration, Instant};
 
 use crate::{Reason, Refusal};
@@ -28,10 +28,15 @@ impl Default for Limits {
 #[derive(Debug, Clone)]
 pub(crate) struct Bounds(Arc<Shared>);
 
+/// All threads ask for each file whether the question may go on. So nobody waits for a lock here.
 #[derive(Debug)]
 struct Shared {
-    limits: Mutex<Limits>,
-    begin: Mutex<Instant>,
+    memory_mb: AtomicU32,
+    /// In nanoseconds, like `before`.
+    time: AtomicU64,
+    since: Instant,
+    /// So much earlier the question began.
+    before: AtomicU64,
     over: OnceLock<Refusal>,
     answered: AtomicBool,
     /// See [`Context::set_lasting`](crate::Context::set_lasting).
@@ -41,8 +46,10 @@ struct Shared {
 impl Bounds {
     pub fn new(limits: Limits) -> Self {
         Self(Arc::new(Shared {
-            limits: Mutex::new(limits),
-            begin: Mutex::new(Instant::now()),
+            memory_mb: AtomicU32::new(limits.memory_mb),
+            time: AtomicU64::new(nanos(limits.time)),
+            since: Instant::now(),
+            before: AtomicU64::new(0),
             over: OnceLock::new(),
             answered: AtomicBool::new(false),
             lasting: OnceLock::new(),
@@ -50,23 +57,26 @@ impl Bounds {
     }
 
     pub fn limits(&self) -> Limits {
-        *self.0.limits.lock().unwrap_or_else(PoisonError::into_inner)
+        Limits {
+            memory_mb: self.0.memory_mb.load(Ordering::Relaxed),
+            time: Duration::from_nanos(self.0.time.load(Ordering::Relaxed)),
+        }
     }
 
     pub fn set_limits(&self, limits: Limits) {
-        *self.0.limits.lock().unwrap_or_else(PoisonError::into_inner) = limits;
+        self.0.memory_mb.store(limits.memory_mb, Ordering::Relaxed);
+        self.0.time.store(nanos(limits.time), Ordering::Relaxed);
     }
 
     /// The question began earlier by so much.
     pub fn add_time(&self, before: Duration) {
-        let mut begin = self.0.begin.lock().unwrap_or_else(PoisonError::into_inner);
-        *begin = begin.checked_sub(before).unwrap_or(*begin);
+        self.0.before.fetch_add(nanos(before), Ordering::Relaxed);
     }
 
     /// How long ago the question began.
     pub fn elapsed(&self) -> Duration {
-        let begin = self.0.begin.lock().unwrap_or_else(PoisonError::into_inner);
-        begin.elapsed()
+        let before = Duration::from_nanos(self.0.before.load(Ordering::Relaxed));
+        self.0.since.elapsed() + before
     }
 
     pub fn check(&self) -> Result<(), Refusal> {
@@ -110,6 +120,11 @@ impl Bounds {
     pub fn over(&self) -> Option<Refusal> {
         self.0.over.get().cloned()
     }
+}
+
+/// They are enough for some hundred years.
+fn nanos(time: Duration) -> u64 {
+    u64::try_from(time.as_nanos()).unwrap_or(u64::MAX)
 }
 
 #[cfg(test)]
