@@ -232,6 +232,20 @@ fn a_second_program_does_not_wait() {
 }
 
 #[test]
+fn a_program_that_grows_out_of_its_share() {
+    let project = Project::new(&[]);
+    for (total_mb, stays) in [(100, false), (1000, true)] {
+        let programs = Programs::of(Budget::new(project.root().path().to_path_buf(), total_mb));
+        let started = programs.start(helper("eat 150"), 60, &Bounds::new(Limits::default()));
+        let started = started.unwrap();
+        let uses = || started.process.memory.uses.load(Ordering::Relaxed);
+        wait_until("it has eaten", || uses() >= 150);
+        assert_eq!(started.process.fits(), stays, "{total_mb}");
+        assert!(programs.memory().used_mb <= total_mb);
+    }
+}
+
+#[test]
 fn a_program_goes_on_after_the_answer() {
     let project = Project::new(&[]);
     let programs = Programs::of(Budget::new(project.root().path().to_path_buf(), 100));
