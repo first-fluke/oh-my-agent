@@ -1,5 +1,12 @@
 # Changelog
 
+## [29.15.2](https://github.com/first-fluke/oh-my-agent/compare/cli-v29.15.1...cli-v29.15.2) (2026-12-26)
+
+
+### Documentation
+
+* **code:** say what a small trial with an agent showed ([#1773](https://github.com/first-fluke/oh-my-agent/issues/1773)) ([0e94f82](https://github.com/first-fluke/oh-my-agent/commit/0e94f823d19838177fc695cf1e5ccd66624f5014))
+
 ## [29.15.1](https://github.com/first-fluke/oh-my-agent/compare/cli-v29.15.0...cli-v29.15.1) (2026-12-26)
 
 
