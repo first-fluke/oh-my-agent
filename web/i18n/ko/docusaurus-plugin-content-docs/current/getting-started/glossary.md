@@ -86,7 +86,7 @@ flowchart LR
 
 ### 재검사 {#recheck}
 
-재검사는 끝난 작업을 에이전트에게 바로 돌려보내지 않고 OMA가 현재 파일에서 누락되거나 오래된 고정 검사를 직접 실행하는 단계입니다. `oma agent finish`, `oma agent spawn`의 상위 프로세스, `oma agent resume`이 모두 판단 전에 재검사를 수행합니다. 검사가 통과하면 클레임이 유지되고 새 검증 기록에 `"recheck": true`가 남습니다. 재검사는 에이전트 샌드박스 밖에서 호출자 권한으로 실행되며, `--no-recheck`를 주면 건너뜁니다. [에이전트 결과 및 재개](../guide/agent-results-and-resume.md)를 참고하세요.
+재검사는 끝난 작업을 에이전트에게 바로 돌려보내지 않고 OMA가 현재 파일에서 누락되거나 오래된 고정 검사를 직접 실행하는 단계입니다. `oma agent finish`, `oma agent spawn`의 상위 프로세스, `oma agent resume`이 모두 판단 전에 재검사를 수행합니다. 검사가 통과하면 클레임이 유지되고 새 검증 기록에 `"recheck": true`가 남습니다. 재검사는 호출자 권한으로 실행됩니다. `spawn`의 상위 프로세스는 에이전트 샌드박스 밖에서 실행하고, 네이티브 에이전트가 `finish`를 직접 호출할 때는 그 샌드박스 안에서 실행합니다. `--no-recheck`를 주면 건너뜁니다. [에이전트 결과 및 재개](../guide/agent-results-and-resume.md)를 참고하세요.
 
 ## 메모리와 프로바이더
 

@@ -12,11 +12,24 @@ Use this lifecycle directly for native agents. Workflows and `oma agent spawn` c
 
 ## When a task is not accepted
 
-Run `oma agent resume SESSION_ID --dry-run` first. It runs nothing, changes nothing, and gives the reason for every task of the session. What you do next depends on that reason:
+Run `oma agent resume SESSION_ID --dry-run` first. It runs nothing, changes nothing, and gives a status and a reason for every task of the session. They tell you what to do next:
 
-1. **Missing or outdated checks** — OMA settles this itself. When a check has not run, a file changed after it ran, or a dependency has a new result, `finish`, `spawn`, and `resume` run the pinned checks first. If they pass, the claim holds and no agent starts. Run `oma agent resume SESSION_ID --no-agents` to settle this afterwards without starting agents.
-2. **The work is not done** — a check fails on the files as they are, `unresolved` names an open point, a required decision is missing, or the agent ended with an error. No check runs before that. An agent has to work again, or a person decides about the open point. `oma agent resume SESSION_ID` starts the agent when the plan says `retry_policy: "safe"`; otherwise begin a new run yourself. A changed plan needs a new session.
-3. **A delivered file is not what was claimed (`blocked`)** — a person decides. Restore the claimed file with `oma agent restore`, or claim the new content in a new run.
+| Status and reason | What it means | Next step |
+| --- | --- | --- |
+| `ready`, `due: "recheck"` | A check has not run, or a file or a dependency changed after it ran | Run `oma agent resume SESSION_ID --no-agents`. OMA runs the checks, and the claim holds if they pass |
+| `ready`, `due: "agent"` | The work is not done: a check fails, `unresolved` names an open point, or the agent ended with an error | Fix it yourself, or run `oma agent resume SESSION_ID` to start an agent |
+| `blocked`, `A current contract with retry_policy=safe is required ...` | The work is not done, and OMA may not start an agent, because the policy is `manual` (the default). The rest of the reason names the cause | Fix it yourself, or begin a new run |
+| `blocked`, `WORKFLOW_EVIDENCE_FAILURE: ... a delivered file is not what was claimed` | The checks hold, but a delivered file has changed | [Restore the file or claim its new content](#restore-a-changed-delivered-file) |
+| `blocked`, `WORKFLOW_EVIDENCE_FAILURE: ... its claim does not hold` | The checks hold, but the claim lacks a required decision, a field, or a delivered file | Begin one new run with a corrected claim |
+| `blocked`, `A dependency is blocked, failed or still running` | This task waits for another one | Settle that task first |
+| `blocked`, `Attempt limit reached` | The attempts of the plan are used up, so no new run is possible | Fix it yourself |
+| `running`, but nobody works on it | Nobody has finished a native run | Finish it with a claim that says `partial` or `failed` |
+
+**To fix it yourself**, change the files and run `oma agent resume SESSION_ID --no-agents`. OMA runs the check again because a file has changed, and the old claim holds if it passes. This needs no new claim, no new run, and no attempt, and it also works with `retry_policy: "manual"`.
+
+**Begin a new run** when no change of a file can help. A finished run keeps its claim. So you need a new run when an open point is settled or was only a remark (put it in `notes` this time), when a required decision is missing, or when a check failed because of something outside the project, such as a missing network connection.
+
+Only a session with a plan can be resumed. Without a plan, the reason stands in `unresolved` in the output of `finish`.
 
 ## Lifecycle at a glance
 
@@ -27,8 +40,8 @@ Run `oma agent resume SESSION_ID --dry-run` first. It runs nothing, changes noth
 | 3. Context (optional) | `oma agent context AGENT --difficulty Medium` | Nothing | Prompt context |
 | 4. Verify | `oma agent verify RUN_ID --required` | One receipt per check (JSON on stdout, check output on stderr) | Exit code |
 | 5. Claim | Write JSON at `claimPath` | Claim file | Nothing |
-| 6. Finish | `oma agent finish RUN_ID CLAIM_PATH` | Runs missing or outdated checks, then records final status | `status` |
-| 7. Recover | `oma agent resume SESSION_ID --dry-run`, `--no-agents`, or without either | Recovery checkpoint and session lease | Per-task status |
+| 6. Finish | `oma agent finish RUN_ID CLAIM_PATH` | The claim, then the missing or outdated checks that OMA runs, then the final status | `status` |
+| 7. Recover | `oma agent resume SESSION_ID --dry-run`, `--no-agents`, or without either | Nothing with `--dry-run`; otherwise a progress report and what was decided | Per-task status |
 
 `oma agent spawn` performs steps 2 and 6 for you: the parent begins the run and finalizes it when the child exits, including any recheck.
 
@@ -39,16 +52,16 @@ flowchart TD
   running -->|"oma agent verify"| running
   running --> claim["Claim written at claimPath"]
   claim --> finish["oma agent finish, or the spawning parent"]
-  finish -->|"unresolved items, missing decisions, invalid claim"| partial(["partial"])
-  finish -->|"claim reports blocked"| blocked(["blocked"])
-  finish -->|"non-zero exit, failed check on current files, changed contract"| failed(["failed"])
+  finish -->|"claim says partial, open points, missing decisions, invalid claim"| partial(["partial"])
+  finish -->|"claim says blocked"| blocked(["blocked"])
+  finish -->|"claim says failed, non-zero exit, failed check on current files, changed contract"| failed(["failed"])
   finish -->|"claim completed, all checks passed and nothing changed"| completed(["completed"])
   finish -->|"claim completed, check missing or files changed"| recheck["OMA runs missing or outdated checks"]
   recheck -->|"all pass"| completed
   recheck -->|"a check fails"| failed
 ```
 
-A claim can report `partial`, `blocked`, or `failed` directly. `finish` never upgrades a claim, and a non-zero exit code makes any run `failed`. With `--no-recheck`, OMA skips the recheck step: missing checks leave the run `partial` and stale receipts make it `failed`.
+A claim can report `partial`, `blocked`, or `failed` directly. `finish` never upgrades a claim, and a non-zero exit code makes any run `failed`. With `--no-recheck`, a run without any receipt ends `partial`. A run with receipts ends `failed` when a pinned check is missing, failed, or older than a change of the inputs. A change outside the declared `inputs` leaves it `completed`, with the message `Nobody has checked this`.
 
 ## Start a native run
 
@@ -64,10 +77,10 @@ Define the task, its `acceptance_criteria`, and its `required_checks` in `.agent
       "workspace": ".",
       "inputs": ["README.md"],
       "acceptance_criteria": [
-        { "id": "diff-clean", "description": "The current Git diff has no whitespace errors" }
+        { "id": "diff-clean", "description": "README.md has no whitespace errors" }
       ],
       "required_checks": [
-        { "id": "whitespace", "criteria": ["diff-clean"], "command": ["git", "diff", "--check"], "cwd": "." }
+        { "id": "whitespace", "criteria": ["diff-clean"], "command": ["git", "diff", "--check", "--", "README.md"], "cwd": "." }
       ],
       "retry_policy": "manual"
     }
@@ -75,7 +88,7 @@ Define the task, its `acceptance_criteria`, and its `required_checks` in `.agent
 }
 ```
 
-Replace the task, criterion, and check with the project's real acceptance contract. Optional `inputs` narrows hashing to declared project-relative files or folders. What Git ignores inside a declared folder does not count (such as `__pycache__`), unless Git ignores everything in that folder. Declare an ignored file or folder explicitly when a check depends on it.
+Replace the task, criterion, and check with the project's real acceptance contract. Optional `inputs` narrows hashing to declared project-relative files or folders. List everything that the checks read, also tests, configuration, and dependency files. If you are not sure, leave `inputs` out; then the whole tree counts. What Git ignores inside a declared folder does not count (such as `__pycache__`), unless Git ignores everything in that folder. Declare an ignored file or folder explicitly when a check depends on it.
 
 From the project root, begin the run:
 
@@ -120,14 +133,16 @@ Run every check pinned to the acceptance contract:
 oma agent verify 492b44a0-e5db-47e9-b9b3-47f673a333d0 --required
 ```
 
-`verify` prints only the receipt array as JSON on stdout; what the checks print goes to stderr, so `oma agent verify RUN_ID --required | jq` works.
+`verify` prints only JSON on stdout: an array of receipts for `--required` and `--affected`, a single receipt for `-- <command>`. What the checks print goes to stderr, so `oma agent verify RUN_ID --required | jq` works.
 
 ```json
 [
   {
-    "command": ["git", "diff", "--check"],
+    "command": ["git", "diff", "--check", "--", "README.md"],
     "cwd": "…/proj",
     "checkId": "whitespace",
+    "startedAt": "2026-12-26T18:38:39.054Z",
+    "finishedAt": "2026-12-26T18:38:39.500Z",
     "exitCode": 0,
     "before": "ce140e65…",
     "after": "ce140e65…",
@@ -140,13 +155,15 @@ oma agent verify 492b44a0-e5db-47e9-b9b3-47f673a333d0 --required
 ]
 ```
 
-A single exact command can be recorded when the task contract includes it:
+You can also record any single command:
 
 ```bash
-oma agent verify 492b44a0-e5db-47e9-b9b3-47f673a333d0 -- git diff --check
+oma agent verify 492b44a0-e5db-47e9-b9b3-47f673a333d0 -- git diff --check -- README.md
 ```
 
-Use `--affected PATH...` only when the graph has a complete test selection for those paths. Checks run serially per run. A non-zero exit code or a workspace change during a check invalidates that receipt.
+It counts for a criterion only if its command and folder are those of a pinned check. Another command that fails on the files as they are makes OMA refuse the claim, even if every pinned check passed.
+
+Use `--affected PATH...` only when the graph has a complete test selection for those paths. Checks run serially per run. A non-zero exit code is a failed check. When a file changes during a check or after it, OMA runs the check again before it accepts the claim.
 
 ## Write and finish the claim
 
@@ -178,8 +195,8 @@ Write the claim file:
 - `status` is `completed`, `partial`, `blocked`, or `failed`.
 - `unresolved` lists what the task still lacks, such as an unmet criterion or a doubt about your own work. Any entry in `unresolved` blocks the claim, so claim `partial` when something is open.
 - `notes` lists what else a person should know, such as an unrelated failure on `main` or a change you did not make. Notes block nothing; `finish`, `resume`, and `spawn` print them.
-- If you could not run a required check (for example, in a restricted sandbox), claim `completed`, say so in `notes`, and let `finish` run the check.
-- `artifacts` lists project-relative regular files inside the workspace. `finish` keeps a copy of each delivered file up to 10 MB beside the run records.
+- If you could not run a required check, for example without a network, claim `completed`, say so in `notes`, and let `finish` run the check. If `finish` would run in the same restricted sandbox, add `--no-recheck`; `oma agent resume SESSION_ID --no-agents`, called outside that sandbox, then runs the check.
+- `artifacts` lists regular files by their path from the project root. `finish` keeps a copy of each delivered file up to 10 MB beside the run records.
 - Use `verificationSkipped` only for a non-executable review; it never overrides a failed check.
 
 Include substantive decisions in the optional `decisions` array:
@@ -209,9 +226,9 @@ You can use `claimPath` from `begin` or another filename written during the run.
 - a file written before the run began, and
 - the `claimPath` of another run.
 
-`finish` records the claim first, then runs any pinned checks that are missing or out of date. If a time limit interrupts `finish`, the claim stays on record and the next `oma agent resume` continues from there. While OMA runs those checks, `oma agent status` reports `running`.
+`finish` records the claim first, then runs any pinned checks that are missing or out of date. If a time limit interrupts `finish`, the claim stays on record and the next `oma agent resume` continues from there. While OMA runs those checks, `oma agent status` reports `running`. When another run is at work in the same folder, `finish` leaves changes outside the `inputs` to the next `resume`. Then a run can end `completed`, and `resume` still answers `ready`.
 
-When `finish` runs a missing check itself, stdout prints the updated run record with `checksRun`, `changed`, `notes`, and a `recheck` receipt marked `"recheck": true`:
+`finish` prints the run record with `checksRun`, the number of checks that OMA ran itself, and `changed`, the files that had changed since the checks of the claim. The receipt of such a check says `"recheck": true`. `recheck` in the record says when OMA accepted the claim, what had been open, and which files had changed:
 
 ```json
 {
@@ -229,18 +246,21 @@ When `finish` runs a missing check itself, stdout prints the updated run record 
   "recheck": {
     "at": "2026-12-26T18:09:59.900Z",
     "because": "whitespace has not run",
-    "changed": []
+    "changed": [],
+    "after": "ce140e65…"
   },
   "checksRun": 1,
   "changed": []
 }
 ```
 
+`finish` exits with `0` only when the run ends `completed`.
+
 `finish` refuses to finalize a managed run started by `oma agent spawn`; the parent process owns it.
 
 ## Spawned and native behavior
 
-`oma agent spawn` creates a run, injects the run identity and claim instructions into the child prompt, captures the child exit code, and runs any missing or outdated pinned checks when the child exits. A read-only child ends its last message with one `OMA_RESULT_JSON: {...}` line; the parent persists it and saves the rest as a report in `.agents/results/`.
+`oma agent spawn` creates a run, injects the run identity and claim instructions into the child prompt, captures the child exit code, and runs any missing or outdated pinned checks when the child exits. A read-only child ends its last message with one `OMA_RESULT_JSON: {...}` line; the parent persists it and saves the rest as a report in `.agents/results/`. When a spawned agent fails, the end of its output is in `RUN_ID.output.txt` beside the run record.
 
 Human-readable reports in `.agents/results/` and notes in `.agents/state/memories/` help people follow progress. The run record in `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` is the evidence used for reuse and resume. In a Codex session you start yourself, see [Codex Permissions](./codex-permissions.md) so agents can write under `.agents/`.
 
@@ -252,7 +272,7 @@ First inspect what OMA would do without running anything:
 oma agent resume demo-1 --dry-run
 ```
 
-Each task is classified as `reused`, `ready`, `running`, or `blocked`. For a `ready` task, `due` tells you whether it waits for a `recheck` or an `agent`:
+Each task is classified as `reused`, `ready`, `running`, or `blocked`. After it has run something, `resume` also answers `completed` (accepted just now) and `failed` (the new agent brought no valid evidence either). For a `ready` task, `due` tells you whether it waits for a `recheck` or an `agent`:
 
 ```json
 {
@@ -278,16 +298,20 @@ Each task is classified as `reused`, `ready`, `running`, or `blocked`. For a `re
 flowchart TD
   task["Plan task and its latest run"] --> live{"Latest run still running, with a live or unknown process?"}
   live -->|yes| running(["running"])
-  live -->|no| current{"Completed claim, current contract, nothing unresolved?"}
-  current -->|no| safe{"retry_policy safe, replayable prompt and agent, attempts left?"}
-  current -->|yes| delivered{"Delivered file changed since the claim?"}
-  delivered -->|yes| blocked(["blocked"])
-  delivered -->|no| stale{"Pinned check missing, or something changed since it ran?"}
+  live -->|no| parent{"A dependency blocked, failed or running?"}
+  parent -->|yes| blocked(["blocked"])
+  parent -->|no| work{"Agent has run, ended without an error and left no open point, contract unchanged?"}
+  work -->|no| safe{"retry_policy safe, replayable prompt and agent, attempts left?"}
+  work -->|yes| claim{"Claim valid, says completed, has the required decisions, and every delivered file is as claimed?"}
+  claim -->|no| covered{"Every check passed, and nothing changed that they cover?"}
+  covered -->|"yes: WORKFLOW_EVIDENCE_FAILURE"| blocked
+  covered -->|no| safe
+  claim -->|yes| stale{"Pinned check missing, or a file or a dependency changed since it ran?"}
   stale -->|yes| recheck["ready (due: recheck)"]
-  recheck -->|"resume runs checks: all pass"| reused(["reused"])
+  recheck -->|"resume runs checks: all pass"| completed(["completed, reused from the next call on"])
   recheck -->|"resume runs checks: one fails"| safe
-  stale -->|no| passed{"Did every pinned check pass?"}
-  passed -->|yes| reused
+  stale -->|no| passed{"Did every check pass?"}
+  passed -->|yes| reused(["reused"])
   passed -->|no| safe
   safe -->|yes| ready(["ready (due: agent)"])
   safe -->|no| blocked
@@ -296,9 +320,10 @@ flowchart TD
 Key rules during `resume`:
 
 - **Rechecks need no `retry_policy: "safe"` and use no attempt.** A check shared by several tasks runs once per file state.
-- **What triggers a recheck:** a pinned check has not run, a declared input changed, another file in the working tree changed, or a parent task has a new agent result. A parent that passed its own recheck counts as current.
-- **Final check round:** after the last agent finishes, OMA runs one more round of rechecks for tasks whose files changed, then inspects once more without running checks. Only a task that still fails or whose files keep changing becomes `blocked`.
-- **Automatic agent replay** requires `retry_policy: "safe"`, a replayable prompt and agent, and remaining attempts (`--max-attempts` defaults to `3`, including the original attempt). The default policy is `manual`.
+- **What triggers a recheck:** a pinned check has not run, a declared input changed, another file in the working tree changed, or a parent task has a new agent result. A parent that passed its own recheck counts as current. Files that OMA writes itself do not count, nor does what the checks write anew in every run, such as a report.
+- **Final check round:** after the last agent finishes, OMA runs one more round of rechecks for tasks whose files changed, then inspects once more without running checks. Only a task that still fails, whose files keep changing, or whose delivered file a later agent has changed becomes `blocked`.
+- **Automatic agent replay** requires `retry_policy: "safe"`, a replayable prompt and agent, and remaining attempts. The default policy is `manual`. The plan's `max_attempts` defaults to `3`, including the original attempt; `--max-attempts` can lower it, not raise it.
+- **Exit code:** `resume` exits with `0` only when every task is accepted. `--dry-run` always exits with `0`.
 
 ### Recheck without starting agents (`--no-agents`)
 
@@ -336,16 +361,16 @@ oma agent resume demo-1
 oma agent resume demo-1 --max-attempts 2
 ```
 
-OMA writes a checkpoint under `.agents/state/agent-resume/` and holds a session lease so two coordinators cannot resume the same session at once. Resume starts a new attempt; it does not restore an interrupted model conversation. Mark an interrupted native run `partial` or `failed` before resuming.
+OMA writes a progress report to `~/.oma/u/<profile>/projects/<project-hash>/agent-resume/` and holds a session lease so two coordinators cannot resume the same session at once. Resume starts a new attempt; it does not restore an interrupted model conversation. Finish an interrupted native run with a claim that says `partial` or `failed` before resuming.
 
 ### Skip automatic rechecks (`--no-recheck`)
 
-Rechecks run with the permissions of whoever runs `finish`, `resume`, or `spawn`—not inside an agent's sandbox—on code that an agent wrote. Pin only checks that are safe to repeat.
+Rechecks run with the permissions of whoever runs `finish`, `resume`, or `spawn`, on code that an agent wrote. The parent of `oma agent spawn` runs them outside the agent's sandbox; when a native agent calls `finish` itself, they run inside its sandbox. Pin only checks that are safe to repeat.
 
 Pass `--no-recheck` to `finish`, `resume`, or `spawn` when you do not want OMA to execute checks automatically:
 
 ```bash
-oma agent resume demo-1 --dry-run --no-recheck
+oma agent resume demo-1 --no-agents --no-recheck
 ```
 
 With `--no-recheck`, declared `inputs` alone decide whether evidence holds, and the reason names any files outside `inputs` that nobody checked:
@@ -370,7 +395,7 @@ With `--no-recheck`, declared `inputs` alone decide whether evidence holds, and 
 
 ## Restore a changed delivered file
 
-When checks pass and nothing they cover has changed, but a delivered file (`artifacts`) differs from what was claimed, `resume` marks the task `blocked` with `WORKFLOW_EVIDENCE_FAILURE` and names the file and both SHA-256 hashes:
+When checks pass and nothing they cover has changed, but a delivered file (`artifacts`) differs from what was claimed, `resume` marks the task `blocked` with `WORKFLOW_EVIDENCE_FAILURE` and names the file and both SHA-256 hashes. If an input has changed as well, OMA takes the task for unfinished work, and `oma agent resume` starts an agent for a `safe` task, which can write over the file. In that case restore the file first, then run `oma agent resume SESSION_ID --no-agents`.
 
 ```json
 {
@@ -418,20 +443,20 @@ You then have two ways out:
    # Or restore specific files only:
    oma agent restore 492b44a0-e5db-47e9-b9b3-47f673a333d0 .agents/results/report.md
    ```
-   OMA saves a copy of what it replaced and prints its path in `replaced`. After restore, the claim holds again (`reused`). If another run has claimed that file since (such as a shared changelog), `restore` leaves it alone and exits `1` unless you name the file explicitly.
-2. **The new content is right:** leave the product and plan as they are, and claim the new file in a new run (`begin` / `spawn` with `verify --required` and the file listed in `artifacts`). This works once for a task; OMA refuses a second run that only repairs the evidence.
+   OMA saves a copy of what it replaced and prints its path in `replaced`. After restore, the claim holds again (`reused`). If another run has claimed the content that is there now, as with a shared changelog, `restore` leaves the file alone and exits with `1` unless you name it. OMA has no copy of a file over 10 MB, of a claim that an older release recorded, or after `oma memory gc` has removed it; `restore` says so and exits with `1`.
+2. **The new content is right:** leave the product and plan as they are, and claim the new file in a new run (`begin` / `spawn` with `verify --required` and the file listed in `artifacts`). This works once for a task and counts as an attempt. The run ends `failed` if it changes an input, and OMA refuses a second run that only repairs the evidence.
 
 ## Recovery examples
 
 | Situation | Action | Expected result |
 | --- | --- | --- |
 | A required check was not run or inputs changed | Run `oma agent finish` or `oma agent resume SESSION_ID --no-agents`. | OMA runs the missing or outdated checks. If they pass, the claim holds without starting an agent. |
-| A required check failed | Fix the task, run `oma agent verify RUN_ID --required`, then finish with a new claim. | The new receipt replaces the failed outcome when the working tree matches. |
+| A required check failed | Before `finish`: fix the files and run `oma agent verify RUN_ID --required` again. After `finish`: fix the files and run `oma agent resume SESSION_ID --no-agents`. | OMA runs the check again because a file has changed. The claim holds if it passes, without a new claim or a new run. |
 | A delivered file changed after the claim | Run `oma agent restore RUN_ID --dry-run`, then `oma agent restore RUN_ID` or claim the new content in a new run. | Restoring makes the claim `reused` again; a new run binds the new content. |
-| The process died before writing a claim | Mark the run `partial` or `failed`, then run `oma agent resume SESSION_ID --dry-run`. | A `safe` task is `ready` (`due: "agent"`); a `manual` task is `blocked`. |
+| The process died before writing a claim | Native run: finish it with a claim that says `partial` or `failed`. Spawned run: nothing to do, `resume` sees that the process is gone. Then run `oma agent resume SESSION_ID --dry-run`. | A `safe` task is `ready` (`due: "agent"`); a `manual` task is `blocked`. |
 | A dependency has a new agent result | Run `oma agent resume SESSION_ID --no-agents` (or without `--no-agents`). | Dependent tasks are rechecked first; an agent starts only if a check fails. |
 | The plan contract changed | Start a new session and run after the plan is stable. | The new run snapshots the new contract; old evidence is not reused. |
-| A task needs a decision | Record it as `blocked` or list the open point in `unresolved`. | `resume` leaves it blocked until a person decides or an agent resolves it. |
+| A task needs a decision | Record it as `blocked` or list the open point in `unresolved`. | A `manual` task stays `blocked`. For a `safe` task `oma agent resume` starts an agent, so decide first, or use `--no-agents`. |
 
 ## Next steps
 

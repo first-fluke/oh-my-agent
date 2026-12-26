@@ -595,7 +595,7 @@ oma agent status <session-id> [agent-ids...] [--project-root <path>]
 | `--project-root <path>` | 실행 기록, 메모리, PID 파일을 확인할 프로젝트 | 현재 디렉토리 |
 
 **상태 값:**
-- `running`, `completed`, `partial`, `blocked`, `failed`: 세션에서 해당 에이전트의 최신 실행 기록 상태입니다. `finish` 도중 OMA가 클레임의 누락되거나 오래된 검사를 실행하는 동안에도 `running`이 표시됩니다. 실행 프로세스가 사라진 `running` 기록은 `failed`로 보고합니다. 역할의 짧은 이름과 긴 이름(`backend`, `backend-engineer`)은 같은 실행을 찾습니다.
+- `running`, `completed`, `partial`, `blocked`, `failed`: 세션에서 해당 에이전트의 최신 실행 기록 상태입니다. `finish`와 `spawn`의 마지막에 OMA가 클레임의 누락되거나 오래된 검사를 실행하는 동안에도 `running`이 표시됩니다. 실행 프로세스가 사라진 `running` 기록은 `failed`로 보고합니다. 역할의 짧은 이름과 긴 이름(`backend`, `backend-engineer`)은 같은 실행을 찾습니다.
 - `stale`: 실행은 `completed`로 기록되었지만 그 증거가 더 이상 검증되지 않습니다.
 - `legacy-<status>`, `unverified`, `legacy-completed`: 실행 기록이 없을 때 예전 `result-<agent>.md` 파일이나 임시 상태 파일에서 읽은 값입니다.
 - PID 파일 기반 `running` / `crashed`: 프로세스가 살아 있거나 사라졌습니다.
@@ -1828,7 +1828,7 @@ oma agent resume "$SESSION_ID" --dry-run
 oma agent resume "$SESSION_ID" --no-agents
 # Preview or restore delivered files that changed after a claim
 oma agent restore "<run-id>" --dry-run
-oma agent restore "<run-id>" [files...]
+oma agent restore "<run-id>"
 ```
 
 - `agent context`: 역할에 맞는 그래프 선택 컨텍스트를 읽습니다.
@@ -1836,9 +1836,9 @@ oma agent restore "<run-id>" [files...]
 - `agent verify`: 고정된 검사(`--required`)를 실행하거나 `--affected`로 범위를 줄이거나 `--` 뒤의 명령을 실행합니다. 표준 출력에는 JSON 검증 기록만 출력하고, 검사 출력은 표준 오류로 보냅니다.
 - `agent finish`: 클레임을 기록하고 누락되었거나 오래된 검사를 실행한 뒤 결과를 결정합니다. `begin` 전에 작성된 파일이나 다른 실행의 `claimPath`는 거부하며 실행을 열린 상태로 둡니다.
 - `agent resume`: `--dry-run`은 각 작업을 `reused`, `ready`(`due`: `recheck` 또는 `agent`), `running`, `blocked`로 분류합니다. `--no-agents`는 에이전트를 시작하지 않고 필요한 재검사만 실행해 결정합니다. `--max-attempts <n>`(기본값 `3`)은 계획이 허용하는 에이전트 재시도 횟수를 제한합니다.
-- `agent restore <run-id> [files...]`: `finish` 때 보관한 사본에서 전달 파일을 바이트 단위로 되돌리고 덮어쓴 내용의 사본을 남깁니다. `--dry-run`은 쓰지 않고 표준 출력에 JSON, 표준 오류에 diff를 출력합니다. 이후 다른 실행이 클레임한 파일은 이름을 직접 지정하지 않는 한 그대로 둡니다.
+- `agent restore <run-id> [files...]`: `finish` 때 보관한 사본에서 전달 파일을 바이트 단위로 되돌리고 덮어쓴 내용의 사본을 남깁니다. `--dry-run`은 쓰지 않고 표준 출력에 JSON, 표준 오류에 diff를 출력합니다. 현재 내용을 다른 실행이 클레임한 파일은 이름을 직접 지정하지 않는 한 그대로 둡니다.
 
-자동 검사를 건너뛰려면 `agent finish`, `agent resume`, `agent spawn`에 `--no-recheck`를 전달하세요(기본적으로는 에이전트 샌드박스 밖에서 호출자 권한으로 실행됩니다). `agent verify`, `agent finish`, `agent restore`, `agent resume`은 다른 프로젝트를 대상으로 하는 `--project-root <path>`를 받습니다.
+자동 검사를 건너뛰려면 `agent finish`, `agent resume`, `agent spawn`에 `--no-recheck`를 전달하세요. 이 옵션이 없으면 호출자 권한으로 실행되며, `spawn`에서는 에이전트 샌드박스 밖에서, 네이티브 에이전트가 `finish`를 직접 호출할 때는 그 샌드박스 안에서 실행됩니다. `agent verify`, `agent finish`, `agent restore`, `agent resume`은 다른 프로젝트를 대상으로 하는 `--project-root <path>`를 받습니다.
 
 계획과 클레임 형태는 [에이전트 결과 및 재개](../guide/agent-results-and-resume.md)를 참고하세요. 이 명령은 OMA 실행 계약용이며, 일반 사용자 작업은 `agent spawn`이나 `agent review`를 사용하면 됩니다.
 
