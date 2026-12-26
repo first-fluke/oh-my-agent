@@ -182,6 +182,89 @@ impl Values<'_, '_> {
         None
     }
 
+    /// A keyword of a generated dataclass constructor leads to the field itself.
+    pub fn constructor_field(&self, read: &Read, argument: usize) -> Option<Spot> {
+        let name = read.tokens.text(argument);
+        let called = read.tokens.called(argument)?;
+        if !read.tokens.is(called + 1, "(") {
+            return None;
+        }
+        let Origin::Made(path, class) = self.origins.at(read, called) else {
+            return None;
+        };
+        let there = self.origins.read(&path)?;
+        let tokens = &there.tokens;
+        let [class] = there.made(&class)[..] else {
+            return None;
+        };
+        // No bases, metaclass or custom constructor.
+        if tokens.before(class) != "class" || !tokens.is(class + 1, ":") {
+            return None;
+        }
+        let decorators = self.decorators(&there, class)?;
+        let [one] = &decorators[..] else { return None };
+        let is_dataclass = matches!(
+            one.as_str(),
+            "dataclasses.dataclass" | "dataclasses.dataclass()"
+        );
+        if !is_dataclass
+            || tokens
+                .decorators(class)
+                .any(|at| matches!(tokens.text(at), "init" | "**"))
+        {
+            return None;
+        }
+        let scope = Scope::Class(tokens.statement(class));
+        for special in ["__init__", "__new__"] {
+            if there.owners(special)?.made_by(scope).next().is_some() {
+                return None;
+            }
+        }
+        let owners = there.owners(name)?;
+        let mut fields = owners.made_by(scope);
+        let field = fields.next()?;
+        if fields.next().is_some()
+            || tokens.above(field).next() != Some(tokens.statement(class))
+            || !tokens.is(field + 1, ":")
+        {
+            return None;
+        }
+        self.plain_field(&there, field)
+    }
+
+    /// Direct types and unions of them exclude ClassVar and KW_ONLY, even under aliases.
+    fn plain_field(&self, read: &Read, field: usize) -> Option<Spot> {
+        let tokens = &read.tokens;
+        let end = tokens.around(field).end;
+        let mut ty = field + 2;
+        let after = loop {
+            if !tokens.is(ty, "None") {
+                match self.named(read, ty)? {
+                    Value::Class(_) => {}
+                    Value::Foreign(name) if name.starts_with("builtins.") => {}
+                    _ => return None,
+                }
+            }
+            if !tokens.is(ty + 1, "|") {
+                break ty + 1;
+            }
+            ty += 2;
+        };
+        // A default may be a call of field(init=False).
+        if after != end
+            && (!tokens.is(after, "=")
+                || !tokens.is(after + 2, "(")
+                || self.origins.at(read, after + 1)
+                    != Origin::Foreign("dataclasses.field".to_owned())
+                || !tokens.is(end - 1, ")")
+                || tokens.bracket(end - 1) != Some(after + 2)
+                || (after..end).any(|at| matches!(tokens.text(at), "init" | "**")))
+        {
+            return None;
+        }
+        Some(self.spot(read, field))
+    }
+
     /// The place that declares this member, when there is only one. What the body of a class makes counts more than what its
     /// methods set, and of these the first one counts.
     pub fn declaration(&self, value: &Value, name: &str) -> Option<Spot> {
