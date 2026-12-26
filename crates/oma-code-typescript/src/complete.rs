@@ -14,6 +14,7 @@ use crate::graph::{Graph, is_mixed};
 use crate::own::Own;
 use crate::pinned::{Kind, Part, symbols, types};
 use crate::program::{Checker, Compiler, File, Guests, Handle, Project, Reply, Symbol};
+use crate::property::Proposed;
 use crate::role::{Role, is_pattern};
 use crate::subject::is_member;
 use crate::tree::Node;
@@ -342,6 +343,14 @@ fn expected(checker: Checker, file: &File, name: Node) -> Reply<Option<Vec<Handl
             None => {}
         }
     }
+    // In `rows.map(x => ({ sequence: 1 }))` the compiler can infer the type from the object
+    // itself. Its completion for that key also knows the property of the expected row.
+    if matches!(Role::of(name), Role::Key(_))
+        && found.as_slice() == [Handle::new(file, name.parent())]
+        && let Proposed::By(property) = checker.proposed(file, name)?
+    {
+        found.extend(property.declarations);
+    }
     Ok((!found.is_empty()).then_some(found))
 }
 
@@ -381,4 +390,40 @@ fn begin_of_word(node: Node, text: &SourceText) -> Option<usize> {
         Kind::CONSTRUCTOR => Some(from + text.as_str()[from..].find("constructor")?),
         _ => None,
     }
+}
+
+#[test]
+fn key_returned_by_a_mapped_callback() {
+    use oma_code_core::Position;
+    use oma_code_core::testing::Project;
+
+    let project = Project::new(&[
+        (
+            "tsconfig.json",
+            r#"{"compilerOptions":{"strict":true,"target":"ES2022"}}"#,
+        ),
+        (
+            "a.ts",
+            "type Row = { sequence: number };
+type Result = { results: Row[] };
+export async function run(xs: number[]): Promise<Result> {
+  return { results: xs.map(x => ({ sequence: 1 })) };
+}
+type Log = { sequence: number };
+",
+        ),
+    ]);
+    let context = project.context();
+    let disk = Disk::new(&context);
+    let complete = Complete::load(&context, &disk);
+    let at = |line, column| Place {
+        path: ProjectPath::new("a.ts").unwrap(),
+        at: Position::new(line, column).unwrap(),
+    };
+    let row = at(1, 14);
+    let key = at(4, 36);
+    let log = at(6, 14);
+    let truth = complete.uses(&[&row, &log]);
+    assert!(truth[0].uses.contains(&key) || complete.leads(&key, &row));
+    assert!(!truth[1].uses.contains(&key) && !complete.leads(&key, &log));
 }
