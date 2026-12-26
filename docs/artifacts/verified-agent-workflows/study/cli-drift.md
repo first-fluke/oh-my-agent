@@ -2,6 +2,8 @@
 
 Status: stage-1 analysis for the FSE 2027 tool-demo resubmission. No code was executed for this report; it is a source reading.
 
+On 27 December 2026, `protocol.md` and `README.md` of the folder above were changed to 27.6.1. `demo.py`, `review_experiments.*` and `compare.py` still use 20.10.3 and stay as they are.
+
 - **Evaluated baseline:** `oh-my-agent@20.10.3`, source commit `6df65bc42db756f2e7dd73c8f3d48fc474cb3ae7` (the commit `protocol.md`, `demo.py` and `review_experiments.*` target).
 - **Current:** `main` at `0f7cb28c86f190efae7321698507a6f1f8f78001` (2026-12-19). `cli/package.json` and the npm `latest` dist-tag both read `27.6.1`.
 - **Method:** `git diff 6df65bc4 HEAD` over the four protocol modules named in `protocol.md` and their CLI entry points, followed by reading the current source of every function the protocol table depends on.

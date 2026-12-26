@@ -1,0 +1,6 @@
+{
+  "status": "completed",
+  "changedFiles": ["bin/semver.js", "tap-snapshots/test/bin/semver.js.test.cjs"],
+  "unresolved": [],
+  "artifacts": [".agents/results/S10-report.md", ".agents/results/S10.patch"]
+}

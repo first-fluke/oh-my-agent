@@ -1,57 +1,80 @@
 # Verified agent workflows
 
-Reproducibility materials for OMA completion verification and recovery. The examples use a three-task JavaScript request limiter and require no language-model account. The evaluated package is `oh-my-agent@20.10.3`.
+Materials for the tool paper on [OMA](https://github.com/first-fluke/oh-my-agent) (oh-my-agent). When a coding agent says that a task is completed, OMA decides whether the claim may be accepted. It looks at the recorded checks, at the inputs of the task as they are now, and at the files that the agent delivered.
 
-[Watch the demonstration](https://youtu.be/bjuBB7Ssn1s) · [OMA source](https://github.com/first-fluke/oh-my-agent)
-
-## Run the CLI demonstration
-
-Requirements: Python 3.9+, Node.js and npm with `npx`. The first run downloads the pinned package. The captured run used Node.js 26.11.1 on macOS; other Node versions were not tested for this package.
-
-From the repository root:
-
-```sh
-cd docs/artifacts/verified-agent-workflows
-python3 demo.py
-```
-
-The driver invokes `npx --yes --package=oh-my-agent@20.10.3 oma`, creates an isolated fixture and state directory, and checks nine observations. It does not compile OMA or invoke a model. Run output is retained under ignored `work/`; `work/latest.txt` identifies the latest successful run.
-
-| Condition | Expected observation |
+| Folder or page | What it is |
 |---|---|
-| Completion claim without verification | `partial` |
-| Completion claim after failed acceptance test | `failed` |
-| Verified limiter, usage and docs | Three `completed` results |
-| Recovery with unchanged evidence | All `reused` |
-| File added outside declared inputs | All `reused` |
-| Limiter source changed | Limiter and usage `ready`; docs `reused` |
-| Source restored, limiter report changed | Limiter and usage `blocked`; docs `reused` |
+| [study/](study/README.md) | The study: 16 tasks and 5 probes with real agents, two runtimes, every record |
+| [demo/](demo/README.md) | One task of the study to repeat on your own computer, without a model |
+| [protocol.md](protocol.md) | The rules by which OMA decides |
 
-The walkthrough uses scripted edits and `resume --dry-run`. It demonstrates scheduling decisions, not autonomous repair. The video's closing slide shows the earlier `docs/papers/icse-2027-tool-demo/` path; use `docs/artifacts/verified-agent-workflows/` instead.
+All of this is about one release, `oh-my-agent@27.6.1` (tag `cli-v27.6.1`). [The last section](#earlier-material-oma-20103) is about older material, for 20.10.3.
 
-## Run active recovery and cache comparisons
+## The study
 
-See [the comparison methods and results](review-comparison.md) for the source checkout and dependency requirements, then run:
+**Question.** Does OMA refuse a claim whose evidence no longer holds, and does it accept the others?
 
-```sh
-python3 review_experiments.py
-```
+**Set-up.** The 16 tasks come from real commits of four open-source projects, two in Python and two in JavaScript. In the 12 "stale" ones, the evidence does not support the claim when it is decided: it is missing, too narrow, failed or out of date. The other 4 are controls. Four methods decide on the same states: no gate, a hash cache, a new run of all checks, and OMA. Two runtimes worked on all tasks, with three repetitions each: Claude Code with Claude Opus 5.5 on Linux (R1), and OpenHands with GPT-6 Luna on Windows (R2). The design, the tasks and the predictions were published before the first run.
 
-This comparison uses full reexecution, an input-hash cache, an input/output-hash cache and the actual OMA scheduler with a fixed verification callback. It also checks 12 protocol boundary cases. It requires OMA source commit `6df65bc42db756f2e7dd73c8f3d48fc474cb3ae7`, Bun and installed dependencies. Source imports resolve relative to this directory, so retain its repository path when copying these materials into the evaluated checkout. No build or model calls are required.
+**Result.** The first number is R1, the second one R2. The checks are those over all tasks and probes. For "refused", the pages of the study say "blocked".
 
-The earlier `python3 compare.py` experiment compares last-success reuse, independent rerun-all checks and OMA dry-run planning. Its [methods and results](comparison.md) are retained separately because its dependency policy differs from the active comparison.
+| Method | Stale tasks refused, of 12 | Controls refused, of 4 | Checks run to decide |
+|---|---|---|---|
+| No gate | 0, 1 | 0, 0 | 0, 0 |
+| Hash cache | 9, 9 | 0, 0 | 66, 69 |
+| New run of all checks | 10, 10 | 0, 0 | 119, 126 |
+| OMA | 11, 11 | 0, 0 | 0, 0 |
 
-## Specification and captured evidence
+This meets the bar that the design had set: at least 11 stale tasks and no control, on each runtime. But the table needs these sentences next to it:
 
-| Material | Contents |
+- **OMA refused right work.** It accepts no claim that lists an open point, even if all checks have passed. On R1 it refused four of the five attempts at the control C3 for this reason. The rule of the study leaves such attempts out, so C3 counts with one repetition. If they counted, OMA would have refused one of the four controls on R1, and the bar would be missed.
+- **Its lead over the hash cache is two tasks,** S10 and S11, in which a delivered file changes. In the other nine stale tasks that OMA refuses, the cache decides alike. There OMA only saves the new run of the checks.
+- **It misses S12,** in which a file changes that the contract does not name. A new run of the checks finds it.
+- **No method notices a wrong product that passes its checks.** That was so in two of the four controls, on both runtimes.
+- **The study set up every stale state that counts.** Of the 96 claims whose state it had not touched, none was unsupported.
+- **When a delivered file had changed, an agent that was to repair only the evidence ended none of 12 blocks.** An agent that did the task again ended 11 of 12.
+
+| Where | What |
 |---|---|
-| [Protocol](protocol.md) | Contract and claim schemas, completion precedence, fingerprints, recovery, dependency gating and trust boundaries |
-| [CLI summary](evidence/summary.json) and [transcript](evidence/transcript.json) | Nine observations and captured commands |
-| [Standalone replay](evidence/standalone-check.json), [summary](evidence/standalone-summary.json) and [transcript](evidence/standalone-transcript.json) | A run from a temporary directory containing only `demo.py` |
-| [Active comparison summary](evidence/review-summary.json), [baseline commands](evidence/review-baseline-commands.json) and [execution output](evidence/review-execution.txt) | Four policies, four probes and 12 boundary cases |
-| [Earlier comparison summary](evidence/comparison-summary.json) and [transcript](evidence/comparison-transcript.json) | Planning-only comparison retained for provenance |
-| [Regression test output](evidence/regression-tests.txt) | Previously executed 37 verification/recovery tests |
+| [results-r1.md](study/results-r1.md) | R1 against the predictions, and both runtimes next to each other |
+| [results-r2.md](study/results-r2.md) | R2 alone |
+| [results-overhead.md](study/results-overhead.md) | The time that OMA adds to a check, and the bytes that it stores |
+| [results-lost-line.md](study/results-lost-line.md) | An analysis after the study: what a lost line does to the patches of the other tasks |
+| [evidence/tables.md](study/evidence/tables.md) | Every number, made by a script from the records |
+| [DESIGN.md](study/DESIGN.md) | The design, its amendments before the first run, and all that happened after it ("Deviations") |
 
-Recorded hashes identify the captured drivers and evidence. Original records retain historical local paths; moving this artifact does not rewrite those records. New runs write separate output rather than replacing captured evidence.
+### Check the results without a model
 
-These deterministic examples establish protocol behavior on one fixture. They do not measure autonomous coding effectiveness, false-completion rates or productivity. The source-level comparison uses authored cache policies, not executions of Bazel or Shake. Receipts are unsigned local records and do not protect against an actor able to rewrite code and evidence.
+Use a clone of the repository. The archives that GitHub offers for download leave out the raw output of the runs.
+
+1. **Make all tables again from the records.** This needs Python 3.9 or later and takes a second:
+
+   ```sh
+   cd docs/artifacts/verified-agent-workflows/study
+   python3 analysis/tables.py evidence --out /tmp/oma-tables > /dev/null
+   diff /tmp/oma-tables/tables.md evidence/tables.md && echo "the same tables"
+   python3 analysis/lost_line.py --table evidence/lost-line | diff - evidence/lost-line/tables.md && echo "the same tables"
+   ```
+
+2. **Look into a run.** Each attempt has a folder, for example `study/evidence/R1/S10/attempt-1/`: `result.json` has every decision and label, and `raw.zip` has the events of the agent, OMA's own records, and the states of the project as patches.
+3. **Label every state again.** The second pass of the oracle builds each state from its record and runs the checks and upstream's tests on it. It ran on another computer and gave the same label for all 410 states. In a fork, start the workflow "Study self-test" with the input `second_pass`: 12 jobs of one to ten minutes for each runtime.
+4. **Run the harness with a script in place of the agents.** The same workflow does this for every change of the study, on Linux and on Windows. [study/README.md](study/README.md) says what each part does.
+
+## Try the tool
+
+[demo/](demo/README.md) repeats task S10 in 11 steps. It takes one or two minutes on Linux or macOS and needs no model. One lost line in a delivered patch makes OMA say `blocked`, although both tests still pass. The last two steps show what OMA misses and what it wrongly refuses.
+
+To use OMA in a project of your own, see the [documentation of the tool](https://github.com/first-fluke/oh-my-agent). Its newest release may have other rules than those in [protocol.md](protocol.md).
+
+## Earlier material (OMA 20.10.3)
+
+This folder first held examples for `oh-my-agent@20.10.3` (commit `6df65bc42db756f2e7dd73c8f3d48fc474cb3ae7`): a request limiter in JavaScript with three tasks, and scripted edits in place of an agent. The study does not use them. They stay here with their recorded output, and they still need that release. [protocol.md](protocol.md#what-changed-since-20103) says what has changed since then.
+
+| Material | What it is |
+|---|---|
+| `demo.py` | Seven situations and nine observations, with the published package and `npx`. Start it with `python3 demo.py` |
+| `review_experiments.py`, [review-comparison.md](review-comparison.md) | OMA's scheduler next to a new run of all checks and two hash caches. It needs the source at that commit, and Bun |
+| `compare.py`, [comparison.md](comparison.md) | An older comparison of decisions only |
+| [evidence/](evidence/) | What they printed. These records keep the local paths of the computer that made them |
+
+They show how the rules work on one example. They do not show how well agents work with them, and their caches were written for the comparison. They are not runs of Bazel or Shake.

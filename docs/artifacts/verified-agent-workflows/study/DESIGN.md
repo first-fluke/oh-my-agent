@@ -1744,7 +1744,7 @@ During the whole time, four to six other agent sessions worked on the Mac. They 
 |---|---|---|---|
 | the agents | 1,499 | 1,668 | 1,278 |
 | the harness's own steps | 3,009 | 2,553 | 2,610 |
-| the decisions of the hash cache | 408 | 397 | 314 |
+| the decisions of the hash cache | 407 | 397 | 314 |
 | the decisions of full re-execution | 342 | 320 | 324 |
 | the decisions of OMA | 38 | 30 | 30 |
 
@@ -1757,4 +1757,5 @@ The first two rows are sums over the 19 tasks and probes with three repetitions 
 
 - **The results tables have more lines (26 December).** `analysis/tables.py` now also compares the decisions with the predictions, lists the attempts that do not count, and counts the supported claims that a method refuses at D1 and the claims with an open point. It has more sums of times and usage, and the medians of the resolution runs. This is for both runtimes. No number that the tables had before has changed, and no record, label or rule. **Affected runs: none.**
 - **The second pass of the oracle over R1** ran on 26 December (CI run 51942484179), and no part was repeated. All labels are the same, in 215 of 215 states. results-r1.md has the details.
+- **One number above is corrected (27 December).** In the table under "Other work on the computer", the decisions of the hash cache in repetition 1 took 407 seconds, not 408. The sum is 407.455 seconds. It had been rounded twice, first to 407.5. **Affected runs: none.**
 - **What is left.** Nothing that the study needs. The overhead probe on Windows had run before R1 (above). R3, the optional runtime (section 2.2), has not run.

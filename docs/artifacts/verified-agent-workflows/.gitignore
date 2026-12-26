@@ -27,3 +27,11 @@ evidence/*
 !study/**
 study/**/__pycache__/
 study/evidence/
+!demo/
+!demo/**
+demo/clean/
+demo/node-semver/
+demo/state/
+demo/tool/
+demo/keep.js
+demo/verify.txt
