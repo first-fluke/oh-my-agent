@@ -149,6 +149,24 @@ impl Asked {
     pub fn is_member(&self) -> bool {
         matches!(self.scope, Scope::Member(_))
     }
+
+    /// Could a standard module hide the file that declares the requested name?
+    pub fn hidden_by(&self, module: &str) -> bool {
+        if self.scope != Scope::Module
+            || !crate::around::can_hide_standard(module.split('.').next().unwrap_or_default())
+        {
+            return false;
+        }
+        let module = module.replace('.', "/");
+        self.declared
+            .iter()
+            .any(|spot| std::path::Path::new(module_path(&spot.path)).ends_with(&module))
+    }
+}
+
+fn module_path(path: &ProjectPath) -> &str {
+    let (stem, _) = path.as_str().rsplit_once('.').unwrap_or_default();
+    stem.strip_suffix("/__init__").unwrap_or(stem)
 }
 
 /// The files that can be the other half of a module: `cart.pyi` of `cart.py`. The stubs of `shop` can lie beside it in
@@ -431,11 +449,7 @@ impl Search<'_> {
         };
         let seen = self.seen.iter();
         let paths = seen.filter(|(path, tokens)| has_name(path, tokens));
-        let parts = paths.map(|(path, _)| {
-            let (stem, _) = path.as_str().rsplit_once('.').unwrap_or_default();
-            let module = stem.strip_suffix("/__init__").unwrap_or(stem);
-            module.split('/').collect()
-        });
+        let parts = paths.map(|(path, _)| module_path(path).split('/').collect());
         parts.collect()
     }
 

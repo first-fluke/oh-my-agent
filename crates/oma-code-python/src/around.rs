@@ -263,9 +263,12 @@ static STANDARD: LazyLock<HashSet<&str>> = LazyLock::new(|| {
 /// Has it the name of a module of Python?
 pub fn is_standard(module: &[&str]) -> bool {
     let first = module.first();
-    first.is_some_and(|name| {
-        STANDARD.contains(name) || UNSEARCHED.contains(name) || BUILT_IN.contains(name)
-    })
+    first.is_some_and(|name| can_hide_standard(name) || BUILT_IN.contains(name))
+}
+
+/// A project can supply a module of this name before Python's own, unlike a built-in module.
+pub fn can_hide_standard(name: &str) -> bool {
+    STANDARD.contains(name) || UNSEARCHED.contains(&name)
 }
 
 /// Can this file or folder have a part in the name of a module?

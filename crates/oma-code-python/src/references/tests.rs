@@ -713,6 +713,47 @@ def make() -> "Cart": ...  # open:Cart
     ]);
 }
 
+#[test]
+fn attributes_of_a_standard_module_that_hides_a_project_file() {
+    check(&[
+        ("app/pyproject.toml", "[project]\n"),
+        (
+            "app/src/json.py",
+            "class Cart: ...  # is:Cart\ndef make(): ...  # is:make\ndef loads(): ...  # is:loads\n",
+        ),
+        ("tool/pyproject.toml", "[project]\n"),
+        (
+            "tool/whole.py",
+            "import json\njson.Cart().total  # open:Cart\njson.make()  # open:make\njson.loads('0')\n",
+        ),
+        (
+            "tool/alias.py",
+            "import json as j\nj.Cart  # open:Cart\nj.make()  # open:make\nj.loads('0')\n",
+        ),
+        (
+            "tool/local.py",
+            "def f():\n    import json\n    return json.Cart()  # open:Cart\n",
+        ),
+        (
+            "tool/dynamic.py",
+            "import importlib\nj = importlib.import_module('json')\nj.make()  # use:make\nj.loads('0')\n",
+        ),
+        ("tool/pkg/__init__.py", "import json\n"),
+        (
+            "tool/package.py",
+            "from pkg import json\njson.Cart()  # open:Cart\n",
+        ),
+        ("app/src/sys.py", "def run(): ...  # is:run\n"),
+        ("tool/builtin.py", "import sys\nsys.run()\n"),
+    ]);
+    check(&[
+        ("app/pyproject.toml", "[project]\n"),
+        ("app/src/json/__init__.py", "class Cart: ...  # is:Cart\n"),
+        ("tool/pyproject.toml", "[project]\n"),
+        ("tool/client.py", "import json\njson.Cart()  # open:Cart\n"),
+    ]);
+}
+
 /// `ty` lists the types between quotes only for the module that it takes itself. Another text is none.
 #[test]
 fn types_between_quotes() {

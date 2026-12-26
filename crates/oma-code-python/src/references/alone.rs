@@ -244,6 +244,14 @@ impl Judge<'_, '_, '_> {
         let mut declared = self.asked.declared.iter();
         match origin {
             Origin::Unclear => Verdict::Unclear,
+            // Only ty can tell whether the standard module exports the name.
+            Origin::Foreign(whole)
+                if whole.rsplit_once('.').is_some_and(|(module, name)| {
+                    name == self.asked.name && self.asked.hidden_by(module)
+                }) =>
+            {
+                Verdict::Unclear
+            }
             Origin::Made(path, name)
                 if *name == self.asked.name && declared.any(|spot| spot.path == *path) =>
             {
