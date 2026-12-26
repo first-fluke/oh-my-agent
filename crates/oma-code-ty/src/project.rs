@@ -2,8 +2,7 @@
 
 use std::panic::resume_unwind;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::thread::{self, Builder, available_parallelism, park_timeout};
-use std::time::Duration;
+use std::thread::{self, Builder, available_parallelism};
 
 use rayon::ThreadPoolBuilder;
 use ruff_db::STACK_SIZE;
@@ -25,9 +24,6 @@ use crate::{findings, places};
 
 /// As many threads as the server of `ty` has at most.
 const THREADS: usize = 4;
-
-/// So long one thread works alone. Most questions are done by then, and every further thread takes memory for itself.
-const ALONE: Duration = Duration::from_millis(100);
 
 pub struct Project {
     db: ProjectDatabase,
@@ -118,19 +114,14 @@ impl Project {
         let mut done = thread::scope(|scope| {
             let start = |_| {
                 let db = self.db.clone();
-                let help = || {
-                    park_timeout(ALONE);
-                    run(db)
-                };
                 Builder::new()
                     .stack_size(STACK_SIZE)
-                    .spawn_scoped(scope, help)
+                    .spawn_scoped(scope, || run(db))
             };
             // With fewer threads it only takes longer.
             let others: Vec<_> = (1..others).filter_map(|one| start(one).ok()).collect();
             let mut done = run(self.db.clone());
             for other in others {
-                other.thread().unpark();
                 done.extend(other.join().unwrap_or_else(|panic| resume_unwind(panic)));
             }
             done
