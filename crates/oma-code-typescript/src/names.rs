@@ -157,7 +157,7 @@ pub struct Names {
     /// A declaration that holds without an import has to do with it. So it can come in by way of a package
     /// or a global name, and it matters which project a file belongs to.
     pub for_everyone: bool,
-    /// The files that see the symbol of a member and declare something for everyone.
+    /// The files that see the symbol, or can have a value of its type or its module, and declare something for everyone.
     pub speaking: BTreeSet<ProjectPath>,
     /// For some of the files: modules from which it can be had and that declare something for everyone, while it is
     /// certain of no project that it has both. When they are loaded together, the file sees what it does not see in
@@ -372,8 +372,7 @@ impl Finder<'_> {
     fn hold(&self, names: &mut Names) -> Result<(), Refusal> {
         let sight = Sight::new(self, names.files.clone())?;
         names.for_everyone = sight.is_wide();
-        let speaks = |file: &&ProjectPath| self.graph.speaks_for_everyone(file);
-        names.speaking = sight.reach.iter().filter(speaks).cloned().collect();
+        names.speaking.extend(sight.speaking.iter().cloned());
         names.files.extend(sight.with_name(names, None)?);
         self.supply_values(names, &sight.reach);
         names.holders = sight.reach;
@@ -463,7 +462,9 @@ impl Finder<'_> {
         let holds = !objects.is_empty() || !takers.is_empty();
         let sight = Sight::new(self, objects)?;
         names.as_property = !names.public.is_empty() && (holds || !speaking.is_empty());
-        names.for_everyone = sight.is_wide() || !speaking.is_empty();
+        names.speaking = speaking;
+        names.speaking.extend(sight.speaking.iter().cloned());
+        names.for_everyone = !names.speaking.is_empty();
         let named = self.with_words(names.words());
         let named = named.into_iter().filter(|file| importers.contains(file));
         names.files.extend(named);
@@ -1221,6 +1222,10 @@ mod tests {
         assert_eq!(files, ["b.ts: open", "ui/src/a.ts: open"]);
     }
 
+    fn speaking(names: &Names) -> Vec<&str> {
+        names.speaking.iter().map(ProjectPath::as_str).collect()
+    }
+
     const EVERYONE: [(&str, &str); 7] = [
         ("app/globals.d.ts", "declare var total: number;"),
         ("app/tsconfig.json", "{}"),
@@ -1242,6 +1247,7 @@ mod tests {
         ];
         assert_eq!(files, expected);
         assert!(names.for_everyone);
+        assert_eq!(speaking(&names), ["app/globals.d.ts"]);
     }
 
     /// What is found out about one file holds for those behind it, too.
@@ -1433,6 +1439,7 @@ mod tests {
         );
         assert_eq!(files, ["a.ts: open", "c.ts: open"]);
         assert!(names.as_property && names.for_everyone);
+        assert_eq!(speaking(&names), ["b.d.ts"]);
     }
 
     #[test]
@@ -1474,6 +1481,7 @@ mod tests {
         let (files, names) = member(("e.d.ts", "interface Window { cart: import('./a').Cart }"));
         assert_eq!(files, ["a.ts: total", "c.ts: total", "d.ts: total"]);
         assert!(names.for_everyone);
+        assert_eq!(speaking(&names), ["e.d.ts"]);
     }
 
     #[test]

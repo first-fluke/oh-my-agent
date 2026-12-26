@@ -1,0 +1,54 @@
+=== tsconfig.json
+{
+  "compilerOptions": {
+    "strict": true, "module": "esnext", "moduleResolution": "bundler", "target": "es2022", "types": [],
+    "noEmit": true
+  },
+  "include": ["src"]
+}
+=== node_modules/kit/package.json
+{ "name": "kit", "types": "index.d.ts" }
+=== node_modules/kit/index.d.ts
+export interface Options { default?: string; total?: number; }
+export declare function option(name: string, options: Options): void;
+export declare function mock(path: string, make: () => unknown): void;
+export declare function mocked<M>(path: string, make: () => M): void;
+export declare function load<M>(make: () => Promise<M>): { get(): M };
+=== src/cart.ts
+const cart = () => 1; // is:cart
+export default cart; // use:cart for:others
+export const total = () => 2; // is:total
+=== src/types.ts
+import type { Options } from "kit";
+export type Cart = typeof import("./cart");
+export interface Shop { cart: Cart; options: Options; }
+=== src/shop.ts
+import type { Shop } from "./types";
+export declare const shop: Shop;
+=== src/keys.ts
+import { mock, mocked, option } from "kit";
+option("cart", { default: "1" }); // other:cart
+option("cart", { total: 1 }); // other:total
+mock("./cart", () => ({ default: () => 3 })); // other:cart
+mock("./cart", () => ({ total: () => 3 })); // other:total
+mocked<typeof import("./cart")>("./cart", () => ({
+  default: () => 3, // more:cart
+  total: () => 4, // more:total
+}));
+=== src/far.ts
+import { shop } from "./shop";
+export const first = shop.cart.default(); // more:cart
+export const second = shop.cart.total(); // use:total
+export const third = shop.options.default; // other:cart
+export const fourth = shop.options.total; // other:total
+export const { default: fifth } = shop.cart; // more:cart
+export const { default: sixth } = shop.options; // other:cart
+=== src/loads.ts
+import { load } from "kit";
+const loaded = load(() => import("./cart")); // open:cart for:others
+export const first = loaded.get().default(); // more:cart
+export const second = loaded.get().total(); // use:total
+=== src/gone.ts
+import { gone } from "nowhere";
+gone("./cart", () => ({ default: () => 3 })); // open:cart
+gone("./cart", () => ({ total: () => 3 })); // open:total
