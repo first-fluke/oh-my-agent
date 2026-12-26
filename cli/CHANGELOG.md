@@ -1,5 +1,13 @@
 # Changelog
 
+## [29.10.0](https://github.com/first-fluke/oh-my-agent/compare/cli-v29.9.0...cli-v29.10.0) (2026-12-26)
+
+
+### Features
+
+* **cli:** do not count ignored files and reports of other checks as changes ([#1687](https://github.com/first-fluke/oh-my-agent/issues/1687)) ([a6bf429](https://github.com/first-fluke/oh-my-agent/commit/a6bf429f2854189a6cf50a8ee4c0a8ba1cabc1b7))
+* **cli:** run missing and outdated checks before an agent has to work again ([#1683](https://github.com/first-fluke/oh-my-agent/issues/1683)) ([74249e3](https://github.com/first-fluke/oh-my-agent/commit/74249e3d1734462db3ee0b92874931381d362a73))
+
 ## [29.9.0](https://github.com/first-fluke/oh-my-agent/compare/cli-v29.8.0...cli-v29.9.0) (2026-12-26)
 
 
