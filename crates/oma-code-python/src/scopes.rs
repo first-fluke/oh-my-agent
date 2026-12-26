@@ -20,7 +20,7 @@ pub enum Scope {
     /// Nobody in the file: Python itself has the name, or a star import gives it.
     Nobody,
     /// A class that perhaps does not have its own yet. Then it is that of the module, as in `total = total`.
-    Either,
+    Either(usize),
 }
 
 /// A name that stands for itself, and not behind a dot.
@@ -63,7 +63,7 @@ const HEADS: [&str; 15] = [
     "match", "try", "while", "with",
 ];
 /// Words that are names in most places, and part of the language in some.
-const SOFT: [&str; 5] = ["_", "case", "lazy", "match", "type"];
+const SOFT: [&str; 4] = ["_", "case", "lazy", "match"];
 
 impl Blocks {
     pub fn new(tokens: &Tokens) -> Self {
@@ -132,6 +132,11 @@ impl Blocks {
         }
     }
 
+    /// Who can know a name at a token, from the inside to the outside. The bracket of a loop and a `lambda` are left out.
+    pub fn around(&self, token: usize) -> Vec<Scope> {
+        self.above(self.at(token).1)
+    }
+
     /// Who can know a name in a block, from the inside to the outside.
     fn above(&self, mut block: Option<usize>) -> Vec<Scope> {
         let mut scopes = Vec::new();
@@ -142,6 +147,15 @@ impl Blocks {
         scopes.push(Scope::Module);
         scopes
     }
+}
+
+/// Where the simple statement begins that a token belongs to: behind the head in `if a: total = 1`.
+pub fn simple(tokens: &Tokens, statement: &Range<usize>, token: usize) -> usize {
+    let begin = statement.start;
+    let is_head = HEADS.contains(&tokens.text(begin));
+    let colon = is_head.then(|| head(tokens, statement.clone()));
+    let colon = colon.flatten().filter(|colon| *colon < token);
+    colon.map_or(begin, |colon| colon + 1)
 }
 
 /// The colon at the end of the head of a statement, as in `if a: b`.
@@ -189,6 +203,11 @@ impl Owners {
             if !tokens.is(token, name) || tokens.kind(token) != Some(Kind::Name) {
                 continue;
             }
+            // In `type Alias = ...` the first word is a keyword. In `type[Cart]` it is a name,
+            // which may also be shadowed by an ordinary binding.
+            if name == "type" && tokens.kind(token + 1) == Some(Kind::Name) {
+                return None;
+            }
             let (statement, block) = blocks.at(token);
             let outer = |is_made| Place {
                 token,
@@ -206,7 +225,7 @@ impl Owners {
                     scopes: vec![Scope::Function(statement.start)],
                 },
                 _ => {
-                    let word = tokens.text(reader.simple(&statement, token));
+                    let word = tokens.text(simple(tokens, &statement, token));
                     if matches!(word, "global" | "nonlocal") {
                         let scope = block.map_or(Scope::Module, |block| blocks.scope(block));
                         if matches!(scope, Scope::Class(_)) {
@@ -265,8 +284,12 @@ impl Owners {
                 Some(false) => {}
                 // The functions of a class do not see what it knows.
                 None if !self.all.contains(scope) || is_class && at > 0 => {}
-                None if is_class && !place.is_made => return Scope::Either,
-                None => return *scope,
+                None => {
+                    return match *scope {
+                        Scope::Class(class) if !place.is_made => Scope::Either(class),
+                        scope => scope,
+                    };
+                }
             }
         }
         Scope::Nobody
@@ -314,15 +337,6 @@ impl<'t> Reader<'t> {
             blocks,
             levels: RefCell::default(),
         }
-    }
-
-    /// Where the simple statement begins that a token belongs to: behind the head in `if a: total = 1`.
-    fn simple(&self, statement: &Range<usize>, token: usize) -> usize {
-        let begin = statement.start;
-        let is_head = HEADS.contains(&self.tokens.text(begin));
-        let colon = is_head.then(|| head(self.tokens, statement.clone()));
-        let colon = colon.flatten().filter(|colon| *colon < token);
-        colon.map_or(begin, |colon| colon + 1)
     }
 
     /// A name that is neither declared nor imported here, or a text with one.
@@ -472,7 +486,8 @@ impl<'t> Reader<'t> {
     fn is_display(&self, open: usize, statement: &Range<usize>) -> bool {
         let before = ["(", "[", ",", "=", "*", "for", "as", "del"];
         matches!(self.tokens.text(open), "(" | "[")
-            && (open == self.simple(statement, open) || before.contains(&self.tokens.before(open)))
+            && (open == simple(self.tokens, statement, open)
+                || before.contains(&self.tokens.before(open)))
     }
 
     /// Does the name in `token` get a value, when it or a bracket around it stands at `at`?
@@ -493,7 +508,7 @@ impl<'t> Reader<'t> {
         // What can stand beside it in `a, *b, c.d[0] = e`.
         let is_part =
             |at: &usize| is_name(*at) || matches!(tokens.text(*at), "," | "*" | "." | "(" | "[");
-        let first = bracket.map_or_else(|| self.simple(statement, at), |open| open + 1);
+        let first = bracket.map_or_else(|| simple(self.tokens, statement, at), |open| open + 1);
         let mut before = (first..at)
             .rev()
             .filter(|before| tokens.bracket(*before) == bracket);
@@ -566,7 +581,7 @@ mod tests {
                     tokens.text(name).to_owned()
                 }
                 Scope::Nobody => "nobody".to_owned(),
-                Scope::Either => "either".to_owned(),
+                Scope::Either(_) => "either".to_owned(),
             };
             let sign = if known.is_made { "+" } else { "" };
             format!("{}{sign} {by}", line(known.token))

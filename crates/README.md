@@ -115,6 +115,11 @@ nothing to look at, and reads and writes in its cache as before. The links stay 
 folder. One server in 32 gets the cache itself and tidies it up. So does every server on Windows, for root, of another
 Dart than 3.14, and when a file cannot be moved from the temporary folder into the cache, because it is on another disk.
 
+Since Dart 3.12 the server also notes in its cache what each library has used of others, so that less is out of date after
+a change. To read these notes and to compare them costs nearly every question more than they save, so `oma-code` starts it
+without them. What an IDE leaves in the cache has the notes, and is of little use here: the first question about a project
+links its packages once more.
+
 ## Ask it
 
 ```sh
@@ -406,8 +411,8 @@ A commit that changes Rust files formats and lints them when cargo is installed.
 `code-tool.yml` checks all of it on Linux, macOS and Windows.
 
 The checks build the program with `cargo build` like this one, and not as it is released: `cargo build --release` optimises
-all crates together, and that takes ten minutes and more. The crates of others are always optimised, because the tests ask
-`ty` hundreds of times.
+all crates together, and that takes much longer. The crates of others are always optimised, because the tests ask `ty`
+hundreds of times.
 
 Tests of TypeScript need its compiler, and find it in the folder that `OMA_CODE_TOOLS` names. This fetches it in the
 version that belongs to the program:
@@ -422,7 +427,8 @@ Those of `oma-code-dart` need a Dart SDK, because a project is asked about with 
 
 [`check`](check/README.md) has 1,885 answers that are known, about six public repositories, and a script
 that asks the program for them. The workflow `code-tool-known.yml` runs it on Linux and Windows, and
-`check/expected.json` says what is not right yet. The program as it is released is asked before a release.
+`check/expected.json` says what is not right yet. For a change of only one language's crate it leaves the others out,
+and the name of its last job says which. The program as it is released is asked before a release.
 
 The workflow `code-tool-compare.yml` asks who uses random declarations in TypeScript, and compares each answer
 with the complete compiler. It also asks where random names are declared and what is wrong in random files, and

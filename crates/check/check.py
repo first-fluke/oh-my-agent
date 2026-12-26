@@ -14,6 +14,7 @@
         --out FILE           every answer as a line of JSON (default: results/<repositories>.jsonl)
     python check.py judge RESULTS ... [--write]                       the results of all parts together against expected.json; --write brings that file up to date
     python check.py shrink FOLDER                                     FOLDER holds expected.json and questions.json.gz as they were: did the first one only shrink?
+    python check.py changed                                           reads the names of changed files, one in a line, and says for the workflow what to ask
     --set DIR                other questions: a folder with questions.json.gz, repositories.json and patches/ (default: this one)
 
 A question with a change on disk is asked right after the change. Everything is put back at the end of a question, and what a killed run left behind is undone by
@@ -30,16 +31,17 @@ import sys
 import threading
 import time
 
+import changed
 import expected
 import grade
 import tools
 import trees
 import wire
+from changed import LANGUAGES
 from selftest import selftest
 
 HERE = pathlib.Path(__file__).resolve().parent
 KINDS = ("references", "definition", "definition, many at once", "outline", "diagnostics", "live")
-LANGUAGES = {"ts": "TypeScript", "py": "Python", "dart": "Dart"}
 MANY = 100  # places in one question
 
 
@@ -212,7 +214,7 @@ def main():
         stream.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     commands = parser.add_subparsers(dest="command", required=True)
-    command = {name: commands.add_parser(name) for name in ("prepare", "tools", "selftest", "run", "judge", "shrink")}
+    command = {name: commands.add_parser(name) for name in ("prepare", "tools", "selftest", "run", "judge", "shrink", "changed")}
     for one in command.values():
         one.add_argument("--set", default=str(HERE))
     command["prepare"].add_argument("repositories", nargs="*")
@@ -237,6 +239,8 @@ def main():
         tools.fetch(options.folder)
     elif options.command == "selftest":
         return selftest(chosen(options), pathlib.Path(options.trees), options.set)
+    elif options.command == "changed":
+        print(changed.outputs(sys.stdin.read().splitlines(), load(options.set)))
     else:
         return {"run": run, "judge": judge, "shrink": shrink}[options.command](options)
     return 0

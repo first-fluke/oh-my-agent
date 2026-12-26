@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 use std::{fs, thread};
 
-use oma_code_core::{Context, Notice, Protocol, Reason, Refusal, Server, Severity};
+use oma_code_core::{Asked, Context, Notice, Protocol, Reason, Refusal, Server, Severity};
 use rustc_hash::FxHashMap;
 use serde::de::{Deserialize, Deserializer, IgnoredAny};
 use serde_json::{Map, Value, json};
@@ -78,28 +78,20 @@ pub struct Analyzer {
 }
 
 impl Analyzer {
-    /// Only one that is `for_folders` can [`Self::check_folder`].
-    ///
     /// # Errors
     /// The SDK has no server, or it does not start.
-    pub fn start(
-        context: &Context,
-        sdk: &Sdk,
-        state: Option<State>,
-        for_folders: bool,
-    ) -> Result<Self, Refusal> {
+    pub fn start(context: &Context, sdk: &Sdk, state: Option<State>) -> Result<Self, Refusal> {
         let mut command = sdk.analysis_server()?;
         command.args(["--protocol=analyzer", "--client-id=oma-code"]);
         command.arg("--suppress-analytics");
         // Plugins load packages from the network first. An older server does not know the option.
         if sdk.number() >= (3, 12) {
             command.arg("--no-plugins");
-            // For each file the server notes what it has used of others, and leaves something out: it does not see that
-            // a class has become a part of a circle, or that a parameter has another name. Without these notes it looks
-            // at a file again after every change in what the file can import.
-            if for_folders {
-                command.arg("--no-with-fine-dependencies");
-            }
+            // For each library the server notes what it has used of others. To read these notes and to compare them
+            // costs nearly every question more than they save. They also leave something out: when a folder is looked
+            // at, the server does not see that a class has become a part of a circle, or that a parameter has another
+            // name. Without the notes it looks at a file again after every change in what the file can import.
+            command.arg("--no-with-fine-dependencies");
         }
         if let Some(view) = state.as_ref().filter(|state| state.is_view()) {
             command.env(state::NAMED, view.folder());
@@ -160,17 +152,33 @@ impl Analyzer {
         })
     }
 
-    /// What is wrong in files in Dart. They need not be roots: for others the settings of a root count, so there should
-    /// be only one.
+    /// Asks what is wrong in files in Dart. They need not be roots: for others the settings of a root count, so there
+    /// should be only one.
     ///
     /// # Errors
     /// The server is gone.
-    pub fn check(&mut self, paths: &[&str]) -> Result<Vec<Said>, Refusal> {
+    pub fn ask(&mut self, paths: &[&str]) -> Result<Vec<Asked>, Refusal> {
         let asked = paths.iter().map(|path| {
             let file = json!({ "file": paths::to_system(path) });
             self.server.ask("analysis.getErrors", file)
         });
-        let asked: Vec<_> = asked.collect::<Result<_, _>>()?;
+        asked.collect()
+    }
+
+    /// The same, and waits for the answers.
+    ///
+    /// # Errors
+    /// The server is gone.
+    pub fn check(&mut self, paths: &[&str]) -> Result<Vec<Said>, Refusal> {
+        let asked = self.ask(paths)?;
+        self.answers(asked)
+    }
+
+    /// Waits for the answers.
+    ///
+    /// # Errors
+    /// The server is gone.
+    pub fn answers(&mut self, asked: Vec<Asked>) -> Result<Vec<Said>, Refusal> {
         let said = asked.into_iter().map(|asked| {
             let answer = self.server.answer::<Checked>(asked)?;
             Ok(answer.map(|answer| answer.errors))

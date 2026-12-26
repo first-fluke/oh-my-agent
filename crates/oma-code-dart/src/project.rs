@@ -765,6 +765,22 @@ impl<'w, 'a> Project<'w, 'a> {
     }
 }
 
+/// The addresses in a text that lead to other files, whatever condition they stand under. None of the SDK.
+pub fn addresses(text: &str) -> Vec<String> {
+    let arena = Arena::default();
+    let header = parser::header(&arena, 0, text);
+    let mut all = Vec::new();
+    for one in header.directives.iter().filter_map(|node| directive(node)) {
+        all.push(one.uri);
+        all.extend(one.others.iter().map(|&(_, uri)| uri));
+    }
+    if memmem::find(text.as_bytes(), b"@docImport").is_some() {
+        all.extend(doc_imports(text));
+    }
+    all.retain(|uri| !uri.is_empty() && !uri.starts_with("dart:"));
+    all.into_iter().map(str::to_owned).collect()
+}
+
 /// The addresses in doc comments like `/// @docImport 'a.dart';` or `/** @docImport 'a.dart'; */`. The analyzer says
 /// it when one leads nowhere. Dart 3.14 only acts on lines after `/**` in block doc comments, with or without a leading
 /// `*`; single-line `/** @docImport ... */` is also handled here so nothing is missed.

@@ -3,7 +3,7 @@
 Every question gets answers in the form of `oma-code` whose grade is known: the truth, the truth with everything neutral, one line too few with and without a
 word about it, one line too many. The changes on disk are done as in a real run, so this also shows that the repositories are the ones the questions were
 written for: every line and column is looked up in the text. A small program stands in for the binary, links are mended as after a cache, the examples of
-oma-code-core are read, and the rules of expected.json are tried.
+oma-code-core are read, and the rules of expected.json and of what a change needs are tried.
 """
 import collections
 import json
@@ -12,6 +12,7 @@ import pathlib
 import sys
 import tempfile
 
+import changed
 import expected
 import grade
 import trees
@@ -193,8 +194,24 @@ def rules():
     return [f"expected.json, {name}: {found} instead of {wanted}" for name, (found, wanted) in tests.items() if found != wanted]
 
 
+def needs():
+    """What a change needs: one language, or all"""
+    python, dart = "crates/oma-code-python/src/ty.rs", "crates/oma-code-dart/Cargo.toml"
+    tests = {
+        "one crate": ([python, "crates/oma-code-python/src/ty/tests.rs"], ["py"]),
+        "both crates of one language": ([python, "crates/oma-code-ty/Cargo.toml"], ["py"]),
+        "two crates": ([dart, python], ["py", "dart"]),
+        "a text for people, and something outside": ([python, "crates/README.md", "cli/cli.ts"], ["py"]),
+        "what all of them share": ([python, "crates/Cargo.lock"], ["ts", "py", "dart"]),
+        "the questions": (["crates/check/expected.json"], ["ts", "py", "dart"]),
+        "the workflow": ([dart, changed.WORKFLOW], ["ts", "py", "dart"]),
+        "nobody knows": ([], ["ts", "py", "dart"]),
+    }
+    return [f"what a change needs, {name}: {changed.languages(files)} instead of {wanted}" for name, (files, wanted) in tests.items() if changed.languages(files) != wanted]
+
+
 def selftest(by, base, folder):
-    count, bad = collections.Counter(), program(pathlib.Path(folder)) + links() + examples() + rules()
+    count, bad = collections.Counter(), program(pathlib.Path(folder)) + links() + examples() + rules() + needs()
 
     def look(question, tree, name):
         wire.form(question, tree)  # finds the column of a definition question

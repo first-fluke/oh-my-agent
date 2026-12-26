@@ -36,7 +36,7 @@ use crate::walk::{About, Unsure};
 pub fn references(context: &Context, symbol: &Symbol) -> Answer<Vec<Use>> {
     let files = Files::new(context);
     let asked = Asked::new(&files, symbol)?;
-    let can_be_told = alone::is_made_by_module(&files, &asked);
+    let can_be_told = alone::can_be_told(&files, &asked);
     let start = || Ty::start(context, None);
     // It gets up while the files are searched.
     let mut ready = (!can_be_told).then(start).transpose()?;

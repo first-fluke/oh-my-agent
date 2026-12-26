@@ -304,7 +304,7 @@ mod view {
                 return;
             };
             let view = state.cache();
-            let mut analyzer = Analyzer::start(&context, &sdk, Some(state), false).unwrap();
+            let mut analyzer = Analyzer::start(&context, &sdk, Some(state)).unwrap();
             let folder = paths::from_system(project.root().path());
             analyzer.set_roots(&[&folder]).unwrap();
             let said = analyzer.check(&[&paths::join(&folder, "a.dart")]).unwrap();

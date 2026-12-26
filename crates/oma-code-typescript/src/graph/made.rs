@@ -9,7 +9,7 @@ use std::rc::Rc;
 
 use oma_code_core::{Language, ProjectPath, parallel};
 
-use super::{Graph, Seen, Sort, Sought, Written, key, quoted, target};
+use super::{Graph, Seen, Sort, Sought, Written, key, quoted};
 use crate::config::Built;
 use crate::disk::{is_installed, join};
 use crate::own::without_file_ending;
@@ -111,8 +111,10 @@ impl Graph<'_> {
                 Written::Relative(path) => has_missing |= !self.is_there(path),
                 Written::Other(spec) if asked.insert(without_file_ending(spec).to_owned()) => {
                     let spec = without_file_ending(spec);
-                    let by_config = self.aliases.iter().filter_map(|alias| target(alias, spec));
-                    let by_config = by_config.map(|path| join(self.disk.root(), &path));
+                    let by_config = self.aliases.targets(spec);
+                    let by_config = by_config
+                        .iter()
+                        .map(|(_, path)| join(self.disk.root(), path));
                     let leads = by_config.chain(self.own.leads(spec));
                     out.extend(leads.filter(leads_nowhere));
                 }

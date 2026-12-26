@@ -1,35 +1,22 @@
 //! Names that lead somewhere without `ty`, because the text alone tells it.
 
-use std::rc::Rc;
-
 use oma_code_core::{ProjectPath, Refusal};
 
 use crate::environment::{Environments, ROUNDS};
 use crate::files::Files;
 use crate::origins::{Origin, Origins, Read};
 use crate::scopes::Scope;
-use crate::tokens::{Kind, Role, Tokens, in_name};
+use crate::tokens::{Kind, Role, in_name};
 use crate::ty::{Spot, Target};
+use crate::values::Values;
 
-/// Can the text tell where this name leads? What is taken from a value needs a type, except when an import gives the value,
-/// because then it can be a module.
+/// Can the text tell where this name leads?
 pub fn can_be_told(files: &Files, spot: &Spot) -> bool {
-    let is_imported = |tokens: Rc<Tokens>, token: usize| {
-        let first = tokens.chain(token - 1).pop()?;
-        let name = tokens.text(first).to_owned();
-        let read = Read::new(&spot.path, tokens);
-        let owners = read.owners(&name)?;
-        let mut made = owners.made_by(owners.at(first)?.by);
-        Some(made.any(|made| read.tokens.import_at(made).is_some()))
-    };
-    let is_told = files.tokens(&spot.path).ok().and_then(|tokens| {
+    let role = files.tokens(&spot.path).ok().and_then(|tokens| {
         let token = tokens.at(spot.offset)?;
-        match tokens.role_of(token) {
-            Role::Attribute => is_imported(tokens, token),
-            role => Some(!matches!(role, Role::Argument | Role::Comment)),
-        }
+        Some(tokens.role_of(token))
     });
-    is_told == Some(true)
+    role.is_some_and(|role| !matches!(role, Role::Argument | Role::Comment))
 }
 
 /// Where the names at these places lead, as far as the text alone tells it.
@@ -43,6 +30,7 @@ pub fn told(
     let (step, _) = ROUNDS[0];
     for alike in environments.alike(files, &paths, &ProjectPath::root(), step)? {
         let origins = Origins::new(files, alike.around);
+        let values = Values::new(&origins);
         let mut numbers = alike.numbers;
         numbers.sort_by_key(|at| &paths[*at]);
         for here in numbers.chunk_by(|one, other| paths[*one] == paths[*other]) {
@@ -50,14 +38,20 @@ pub fn told(
                 continue;
             };
             for at in here {
-                told[*at] = target(files, &origins, &read, spots[*at].offset);
+                told[*at] = target(files, &origins, &values, &read, spots[*at].offset);
             }
         }
     }
     Ok(told)
 }
 
-fn target(files: &Files, origins: &Origins, read: &Read, offset: usize) -> Option<Target> {
+fn target(
+    files: &Files,
+    origins: &Origins,
+    values: &Values,
+    read: &Read,
+    offset: usize,
+) -> Option<Target> {
     let tokens = &read.tokens;
     let token = tokens.at(offset)?;
     let origin = match tokens.kind(token)? {
@@ -71,12 +65,19 @@ fn target(files: &Files, origins: &Origins, read: &Read, offset: usize) -> Optio
     };
     match origin {
         Origin::Made(path, name) if !is_stub(&path) => {
-            only(&origins.read(&path)?, &name, Scope::Module)
+            only(&*origins.read(&path)?, &name, Scope::Module)
         }
         Origin::Module(there) => match &files.folders.files_of(&there)[..] {
             [file] if !is_stub(file) => Some(Target::Module(file.clone())),
             _ => None,
         },
+        Origin::Inner | Origin::Value | Origin::Unclear
+            if tokens.role_of(token) == Role::Attribute =>
+        {
+            let value = values.before(read, token - 1)?;
+            let spot = values.declaration(&value, tokens.text(token))?;
+            (!is_stub(&spot.path)).then_some(Target::Inside(spot))
+        }
         Origin::Inner | Origin::Value => {
             let name = tokens.text(token);
             only(read, name, read.owners(name)?.at(token)?.by)
@@ -105,10 +106,10 @@ mod tests {
     use oma_code_core::testing::Project;
 
     use super::super::definition;
-    use crate::testing::{at, parts, shown, without_ty};
+    use crate::testing::{parts, path, shown, without_ty};
 
     const CART: &str = "\
-from typing import overload
+from contextlib import contextmanager; from typing import Iterator, overload
 class Cart:
     size = 1
 def total(): ...
@@ -117,12 +118,18 @@ else: weight = 2
 @overload
 def price(one: int): ...
 def price(one): ...
+def make() -> Cart: ...
+class Big(Cart, Exception):
+    def __enter__(self): return self
+    @contextmanager
+    def open(self) -> Iterator[Cart]: ...
 ";
 
     /// Where the marked name in a file leads that knows `shop/cart.py`. Nothing when only `ty` can tell it.
     fn led(text: &str) -> Option<String> {
-        let (line, mut plain) = (text.lines().find(|line| line.contains('|')), String::new());
-        plain.push_str(&text.replace('|', ""));
+        let mut plain = text.to_owned();
+        let mark = plain.rfind('|').expect("a mark");
+        plain.remove(mark);
         let project = Project::new(&[
             ("shop/__init__.py", "from .cart import total as sum\n"),
             ("shop/cart.py", CART),
@@ -130,7 +137,9 @@ def price(one): ...
             ("shop/far.pyi", "total: int\n"),
             ("main.py", &plain),
         ]);
-        let place = at(&project, "main.py", line.expect("a mark"));
+        let path = path("main.py");
+        let at = project.context().read(&path).unwrap().position(mark);
+        let place = oma_code_core::Place { path, at };
         match definition(&without_ty(&project), &[place]) {
             Ok(found) => {
                 let (found, open) = parts(found);
@@ -203,13 +212,134 @@ def price(one): ...
         }
     }
 
-    /// A value stands in front of the name, it is not in the project, or it has several places.
+    /// A value stands in front of the name, and the text says what it is.
+    #[test]
+    fn inherited_members_follow_the_order_of_every_parent() {
+        let set =
+            "from shop.cart import Cart\nclass A(Cart):\n  def f(self): self.size = 1\nA().|size";
+        assert_eq!(led(set).as_deref(), Some("main.py:3:21"));
+        let text = "class First: pass
+class Last: size = 1
+class Left(First, Last): pass
+class Right(First): size = 2
+class Both(Left, Right): pass
+Both().|size";
+        assert_eq!(led(text).as_deref(), Some("main.py:4:21"));
+        let conflict = "class A: size = 1
+class B(A): pass
+class C(A, B): pass
+C().|size";
+        assert_eq!(led(conflict), None);
+    }
+
+    #[test]
+    fn members_that_the_text_explains() {
+        let head = "from shop.cart import Big, Cart, make\n";
+        let mut unknown = Vec::new();
+        for text in [
+            "Cart.|size",
+            "Cart().|size",
+            "make().|size",
+            "a = Cart()\na.|size",
+            "a = None\nif b: a = Cart()\na.|size",
+            "a = None\nif b:\n  a = Cart()\na.|size",
+            "a = b = Cart()\ndef f(b: Cart): b.|size",
+            "a: Cart = far()\ndef f(): a.|size",
+            "def f(a: Cart): a.|size",
+            "def f(a: 'Cart | None' = None): a.|size",
+            "def f(a: Cart | None): (a or Cart()).|size",
+            "def f(a: Cart | None):\n  a = a or Cart()\n  a.|size",
+            "def f(a: Cart): (Cart() if b else a).|size",
+            "import typing as t\ndef f(a: t.Optional[Cart]): a.|size",
+            "from typing import Annotated\ndef f(a: Annotated[Cart, 1]): a.|size",
+            "def f(a: type[Cart]): a.|size, a",
+            "def f(a: type[Cart]): a().|size",
+            "def f(a: list[Cart]):\n  for b in a: b.|size",
+            "def f(a: list[Cart]):\n  for b, c in enumerate(a): c.|size",
+            "def f(a: list[Cart]): [b.|size for b in sorted(a) if b]",
+            "def f(a: list[Cart]): next(iter(a)).|size, a[0]",
+            "def f(a: list[Cart]): a[1:][0].|size",
+            "def f(a: tuple[Cart, ...]): a[0].|size",
+            "def f(a: dict[str, Cart]):\n  for b, c in a.items(): c.|size",
+            "def f(a: dict[str, Cart]): a['b'].|size, a.get('b')",
+            "def f(a: dict[str, Cart]): a.get('b').|size",
+            "a = [Cart(), Cart()]\nfor b in a: b.|size",
+            "from typing import cast\ncast('Cart', far()).|size",
+            "from copy import copy\ncopy(Cart()).|size",
+            "async def f() -> Cart: ...\nasync def g(): (await f()).|size",
+            "with Big() as a: a.|size",
+            "with Big().open() as a: a.|size",
+            "class A(Cart):\n  def f(self): self.|size",
+            "class A(Cart):\n  def f(self): super().|size",
+            "class A(Cart):\n  @classmethod\n  def f(cls): cls.|size",
+            "class A:\n  def __init__(self): self.b = Cart()\n  def f(self): self.b.|size",
+            "class A:\n  b: Cart\n  def __init__(self): self.b = far()\n  def f(self): self.b.|size",
+            "class A:\n  def __init__(self, a: Cart): self.b = a\nA(1).b.|size",
+            "class A:\n  @property\n  def b(self) -> Cart: ...\nA().b.|size",
+            "from typing import Self\nclass A(Cart):\n  def b(self) -> Self: ...\nA().b().|size",
+            "from enum import Enum\nclass A(Cart, Enum):\n  B = 1\nA.B.|size",
+            "try: ...\nexcept Big as a: a.|size",
+        ] {
+            if led(&format!("{head}{text}")).as_deref() != Some("shop/cart.py:3:5") {
+                unknown.push(text);
+            }
+        }
+        assert!(unknown.is_empty(), "{unknown:#?}");
+    }
+
+    /// More than the text decides what stands in front of the name.
+    #[test]
+    fn members_that_need_ty() {
+        let head = "from shop.cart import Big, Cart, make\n";
+        for text in [
+            "far().|size",
+            "class A:\n  def f(self):\n    self.size = 2\n    self.size //= 2\n    return self.|size",
+            "class A(Cart):\n  def f(self):\n    super = Big\n    return super().|size",
+            "class A(Cart):\n  def __init__(me): me.size = 3\nA().|size",
+            "class D:\n  size = 1\n  def __get__(self, obj, owner) -> Cart: ...\nclass A: x = D()\nA().x.|size",
+            "class A:\n  @property\n  def x(self) -> Cart: ...\nA.x.|size",
+            "def f(x: Cart):\n  if Big is type(x): return x.|size",
+            "def f(x: Cart):\n  if x.__class__ is Big: return x.|size",
+            "def f(x: Cart):\n  if Big is x.__class__: return x.|size",
+            "def f(a: list[Cart]):\n  a[0] = Big()\n  return a[0].|size",
+            "def f(a: list[Cart]):\n  if isinstance(a[0], Big): return a[0].|size",
+            "def f(a: dict[str, Cart]):\n  if isinstance(a['a'], Big): return a['a'].|size",
+            "def replace(c: type) -> type[Cart]: return Cart\n@replace\nclass A: size = 2\nA().|size",
+            "def f(a: dict[str, Cart]):\n  get = a.get\n  get('x', Big()).|size",
+            "def f(a: dict[str, Cart]): a.get('x', Big()).|size",
+            "def f(a: dict[str, Cart]): a.pop('x', Big()).|size",
+            "def f(a: list[Cart]): next(iter(a), None or Big()).|size",
+            "type = far()\ndef f(a: type[Cart]): a.|size",
+            "a = Cart()\nif b: a = Big()\na.|size",
+            "a = b\nb = a\nb.|size",
+            "a, b = Cart(), Big()\na.|size",
+            "def f(a: Cart | Big): a.|size",
+            "def f(*a: Cart): a.|size",
+            "def f(a: Cart):\n  if isinstance(a, Big): a.|size",
+            "def f(a: Cart):\n  if is_big(a): a.|size",
+            "def f(a: Cart):\n  match a:\n    case Big(): a.|size",
+            "def f(a: far.Cart): a.|size",
+            "class A:\n  b: Cart\ndef f(a: A):\n  a.b = Big()\n  a.b.|size",
+            "class A:\n  def f(self): self.b, self.c = Cart(), 1\n  def g(self): self.b.|size",
+            "@far\ndef f() -> Cart: ...\nf().|size",
+            "async def f() -> Cart: ...\nf().|size",
+            "def f():\n  return Cart()\nf().|size",
+            "class A(Cart, far.B): ...\nclass C(A):\n  size = 1\nclass D(far.C, Cart): ...\nD().|size",
+            "class A(Cart):\n  def __new__(cls): ...\nA().|size",
+            "class A(Cart, metaclass=far.B): ...\nA().|size",
+            "Cart().|far",
+            "def f(a: list[Cart]): a.|size",
+            "next(iter([Cart()]), Big()).|size",
+        ] {
+            let text = format!("{head}{text}");
+            assert_eq!(led(&text), None, "{text}");
+        }
+    }
+
+    /// It is not in the project, it has several places, or only somebody who calls the function knows it.
     #[test]
     fn names_that_need_ty() {
         for text in [
-            "from shop.cart import Cart\nCart().|size",
-            "from shop.cart import Cart\nCart.|size",
-            "class A:\n  b = 1\n  def c(self): self.|b",
             "def f(a): a.|b",
             "from shop.cart import |weight",
             "from shop.cart import |price",

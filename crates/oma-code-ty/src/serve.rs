@@ -167,10 +167,11 @@ mod tests {
 
     #[test]
     fn settings_that_ty_does_not_know() {
+        let folder = std::env::temp_dir();
         let begin = json!({
             "id": 1,
             "method": "begin",
-            "params": { "folder": "/", "settings": { "colour": 1 }, "is_steady": false },
+            "params": { "folder": folder, "settings": { "colour": 1 }, "is_steady": false },
         });
         let said = said(&framed(&begin)).unwrap();
         let why = said[0]["result"]["Err"].as_str().unwrap();
