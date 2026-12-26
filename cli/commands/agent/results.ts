@@ -1,4 +1,3 @@
-import { readFileSync } from "node:fs";
 import { CommandExecution } from "../../io/command-execution.js";
 import { detectRuntimeVendor } from "../../io/runtime-dispatch/detect.js";
 import {
@@ -14,6 +13,7 @@ import {
   verifyAgentRunAsync,
   verifyRequiredChecksAsync,
 } from "../../state/agent-results.js";
+import { readClaimFile } from "../../state/claim-file.js";
 import { finishAndDecide } from "../../state/recheck.js";
 import {
   changedDuring,
@@ -164,7 +164,7 @@ export async function finishResult(
       throw new Error(
         "The spawning parent finalizes managed runs; write the claim file instead",
       );
-    claim = JSON.parse(readFileSync(resultFile, "utf8"));
+    claim = readClaimFile(root, runId, resultFile);
   } finally {
     session.dispose();
   }

@@ -393,13 +393,14 @@ fs.writeFileSync("log.txt", "formatted");`;
       unresolved: [],
       artifacts: [],
     };
-    /** A native run with its claim written, and the CLI to decide about it. */
+    /** A project whose native runs begin with a claim, and the CLI for them. */
     const begun = () => {
       const root = mkdtempSync(join(tmpdir(), "oma-result-cli-"));
       roots.push(root);
       writeTestPlan(root);
-      const begin = () =>
-        beginAgentRun({
+      const claim = join(root, ".agents/results/claim.json");
+      const begin = () => {
+        const run = beginAgentRun({
           root,
           workspace: root,
           agentId: "qa-reviewer",
@@ -407,14 +408,15 @@ fs.writeFileSync("log.txt", "formatted");`;
           sessionId: "s1",
           vendor: "native",
         });
+        writeFileSync(claim, JSON.stringify(claimed));
+        return run;
+      };
       const call = (...args: string[]) =>
         spawnSync("bun", [cli, "agent", ...args, "--project-root", root], {
           cwd: root,
           encoding: "utf8",
           timeout: START_TIMEOUT,
         });
-      const claim = join(root, ".agents/results/claim.json");
-      writeFileSync(claim, JSON.stringify(claimed));
       return { root, begin, call, claim };
     };
 
@@ -456,8 +458,8 @@ fs.writeFileSync("log.txt", "formatted");`;
       const name = ".agents/results/t.patch";
       const patch = join(root, name);
       writeFileSync(patch, "both hunks\n");
-      writeFileSync(claim, JSON.stringify({ ...claimed, artifacts: [name] }));
       const { runId } = begin();
+      writeFileSync(claim, JSON.stringify({ ...claimed, artifacts: [name] }));
       expect(call("finish", runId, claim).status).toBe(0);
       writeFileSync(patch, "one hunk\n");
 
