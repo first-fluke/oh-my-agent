@@ -56,9 +56,9 @@ pub fn definition(context: &Context, places: &[Place]) -> Answer<Vec<Vec<Declara
     let mut left = Vec::new();
     let spots: Vec<_> = asked.iter().map(|(_, spot)| spot).collect();
     let told = alone::told(&files, &environments, &spots)?;
-    for ((number, spot), target) in asked.into_iter().zip(told) {
-        if let Some(target) = target {
-            states[number].targets.push(target);
+    for ((number, spot), targets) in asked.into_iter().zip(told) {
+        if !targets.is_empty() {
+            states[number].targets = targets;
             continue;
         }
         let tokens = files.tokens(&spot.path)?;

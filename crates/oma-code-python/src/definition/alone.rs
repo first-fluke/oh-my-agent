@@ -10,18 +10,18 @@ use crate::tokens::{Kind, Role, in_name};
 use crate::ty::{Spot, Target};
 use crate::values::Values;
 
-/// Where the names at these places lead, as far as the text alone tells it.
+/// Where the names at these places lead. An empty list asks `ty` to decide.
 pub fn told(
     files: &Files,
     environments: &Environments,
     spots: &[&Spot],
-) -> Result<Vec<Option<Target>>, Refusal> {
+) -> Result<Vec<Vec<Target>>, Refusal> {
+    let mut told = vec![vec![]; spots.len()];
     #[cfg(test)]
     if crate::random::full_search() {
-        return Ok(vec![None; spots.len()]);
+        return Ok(told);
     }
     let paths: Vec<_> = spots.iter().map(|spot| spot.path.clone()).collect();
-    let mut told = vec![None; spots.len()];
     let (step, _) = ROUNDS[0];
     for alike in environments.alike(files, &paths, &ProjectPath::root(), step)? {
         let origins = Origins::new(files, alike.around);
@@ -33,20 +33,21 @@ pub fn told(
                 continue;
             };
             for at in here {
-                told[*at] = target(files, &origins, &values, &read, spots[*at].offset);
+                told[*at] =
+                    targets(files, &origins, &values, &read, spots[*at].offset).unwrap_or_default();
             }
         }
     }
     Ok(told)
 }
 
-fn target(
+fn targets(
     files: &Files,
     origins: &Origins,
     values: &Values,
     read: &Read,
     offset: usize,
-) -> Option<Target> {
+) -> Option<Vec<Target>> {
     let tokens = &read.tokens;
     let token = tokens.at(offset)?;
     let origin = match tokens.kind(token)? {
@@ -58,9 +59,22 @@ fn target(
         }
         _ => return None,
     };
-    match origin {
+    let target = match origin {
         Origin::Made(path, name) if !is_stub(&path) => {
-            only(&*origins.read(&path)?, &name, Scope::Module)
+            let there = origins.read(&path)?;
+            if let Some(place) = only(&there, &name, Scope::Module) {
+                Some(place)
+            } else if matches!(tokens.role_of(token), Role::Name | Role::Attribute)
+                && tokens.is(token + 1, "(")
+            {
+                let places = there.made(&name);
+                if read.path == path && token <= *places.last()? {
+                    return None;
+                }
+                return overloads(values, &there, &places);
+            } else {
+                None
+            }
         }
         Origin::Module(there) => match &files.folders.files_of(&there)[..] {
             [file] if !is_stub(file) => Some(Target::Module(file.clone())),
@@ -78,7 +92,35 @@ fn target(
             only(read, name, read.owners(name)?.at(token)?.by)
         }
         _ => None,
+    }?;
+    Some(vec![target])
+}
+
+/// A call leads to all overloads as well as the implementation. A conditional
+/// definition, another binding or a different decorator needs the type engine.
+fn overloads(values: &Values, read: &Read, places: &[usize]) -> Option<Vec<Target>> {
+    let tokens = &read.tokens;
+    let (&last, variants) = places.split_last()?;
+    if variants.len() < 2 || tokens.before(last) != "def" || !tokens.decorators(last).is_empty() {
+        return None;
     }
+    for (&place, &next) in variants.iter().zip(&places[1..]) {
+        let decorators = values.decorators(read, place)?;
+        let [one] = &decorators[..] else { return None };
+        let overload = matches!(
+            one.as_str(),
+            "typing.overload" | "typing_extensions.overload"
+        );
+        if !overload
+            || tokens.before(place) != "def"
+            || tokens.column(tokens.statement(place)) != 1
+            || tokens.inside(place).end != tokens.decorators(next).start
+        {
+            return None;
+        }
+    }
+    let target = |&place| Target::Inside(Spot::new(&read.path, tokens.range(place).start));
+    Some(places.iter().map(target).collect())
 }
 
 /// `ty` looks for the source of a stub.
@@ -112,6 +154,8 @@ if total: weight = 1
 else: weight = 2
 @overload
 def price(one: int): ...
+@overload
+def price(one: str): ...
 def price(one): ...
 def make() -> Cart: ...
 class Big(Cart, Exception):
@@ -145,6 +189,61 @@ class Big(Cart, Exception):
                 assert_eq!(refusal.reason, Reason::NotInstalled, "{text}");
                 None
             }
+        }
+    }
+
+    #[test]
+    fn calls_lead_to_every_overload_and_the_implementation() {
+        for text in [
+            "from shop.cart import price as cost\n|cost(1)",
+            "import shop.cart\nshop.cart.|price(1)",
+        ] {
+            assert_eq!(
+                led(text).as_deref(),
+                Some("shop/cart.py:8:5 shop/cart.py:10:5 shop/cart.py:11:5")
+            );
+        }
+        let text = "\
+import typing as t
+@t.overload
+def size(x: int) -> int: ...
+@t.overload
+def size(x: str) -> str: ...
+def size(x): return x
+|size(1)";
+        assert_eq!(
+            led(text).as_deref(),
+            Some("main.py:3:5 main.py:5:5 main.py:6:5")
+        );
+
+        let text = "\
+from typing import overload as variant
+@variant
+async def size(x: int) -> int: ...
+@variant
+async def size(x: str) -> str: ...
+async def size(x): return x
+async def run(): return await |size('a')";
+        assert_eq!(
+            led(text).as_deref(),
+            Some("main.py:3:11 main.py:5:11 main.py:6:11")
+        );
+    }
+
+    #[test]
+    fn other_bindings_are_not_overloads() {
+        let variants = "@overload\ndef f(x): ...\n@overload\ndef f(x): ...";
+        let start = format!("from typing import overload\n{variants}\n");
+        for text in [
+            format!("def overload(f): return f\n{variants}\ndef f(x): ...\n|f(1)"),
+            format!("{start}|f(1)"),
+            format!("{start}if flag:\n    def f(x): ...\n|f(1)"),
+            format!("{start}def f(x): ...\nf = another\n|f(1)"),
+            format!("{start}f = another\ndef f(x): ...\n|f(1)"),
+            format!("|f(1)\n{start}def f(x): ..."),
+            "def f(x): ...\ndef f(x): ...\ndef f(x): ...\n|f(1)".to_owned(),
+        ] {
+            assert_eq!(led(&text), None, "{text}");
         }
     }
 

@@ -546,7 +546,7 @@ impl<'o, 'f> Values<'o, 'f> {
 
     /// The whole names of the decorators of a function or a method, with `()` behind those that are called. Nothing when
     /// nobody can tell them.
-    fn decorators(&self, read: &Read, name: usize) -> Option<Vec<String>> {
+    pub fn decorators(&self, read: &Read, name: usize) -> Option<Vec<String>> {
         let tokens = &read.tokens;
         let all = tokens.decorators(name);
         let mut names = Vec::new();
