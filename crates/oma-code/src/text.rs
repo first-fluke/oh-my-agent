@@ -1,5 +1,6 @@
 //! A reply as a language model reads it. The first line says whether it is complete and how much there is,
-//! because hosts cut off the end of a long text.
+//! because hosts cut off the end of a long text. What is certain comes next, and at the end what nobody could decide:
+//! whoever reads that first takes all of it for a guess and searches again.
 
 use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
@@ -18,8 +19,11 @@ use crate::answer::Results;
 /// A reply has at most so many bytes. Hosts cut off more than about this, and do not say what is missing.
 const MOST: usize = 32_000;
 
-/// Places that could not be decided come first, and get so much of it.
+/// So much of it is kept for places that could not be decided.
 const MOST_OPEN: usize = 12_000;
+
+/// So many of these come with their line, which often is enough to decide them. Of more there is one line for each file.
+const FEW_OPEN: usize = 20;
 
 /// So many characters of a line are shown. Some generated files have everything in one.
 const LINE: usize = 300;
@@ -43,6 +47,8 @@ const FLAGS: [Flag; 6] = [
 /// Something that a text shows or leaves out as a whole.
 #[derive(Debug, Default)]
 struct Item<'a> {
+    /// Stands above all files that have it.
+    title: String,
     /// Stands above everything that is in it.
     file: Cow<'a, str>,
     text: String,
@@ -89,28 +95,32 @@ fn show(
     excluded: &[ProjectPath],
 ) -> String {
     let (noun, items) = items(question, results);
+    let limit = question.and_then(limit).unwrap_or(usize::MAX);
+    let (open_items, sizes) = open_places(&open[..open.len().min(limit)]);
+    let mut kept = String::new();
+    fill(&mut kept, &open_items, MOST_OPEN);
+    let room = MOST - kept.len();
     let mut page = String::new();
-    if !open.is_empty() {
-        let files = open.chunk_by(|one, next| one.item.path == next.item.path);
-        let places: Vec<_> = files.flat_map(open_places).collect();
-        let shown = fill(&mut page, &places, MOST_OPEN);
-        if shown < open.len() {
-            page.push_str(&format!("\n… and {} more\n", open.len() - shown));
-        }
-        if !items.is_empty() {
-            page.push_str("\nFound:\n");
-        }
-    }
-    let begin = page.len();
-    let mut shown = fill(&mut page, &items, MOST);
+    let mut shown = fill(&mut page, &items, room);
     let mut without_lines = false;
     if shown < items.len()
         && let Results::Uses(uses) = results
     {
         // To change something everywhere the places are enough.
-        page.truncate(begin);
+        page.clear();
         without_lines = true;
-        shown = fill_places(&mut page, uses, MOST);
+        shown = fill_places(&mut page, uses, room);
+    }
+    let fitting = fill(&mut page, &open_items, MOST);
+    let shown_open: usize = sizes[..fitting].iter().sum();
+    if shown_open < open.len() {
+        let more = open.len() - shown_open;
+        let how = if fitting < open_items.len() {
+            format!(", and that is too much text.{}", less(results))
+        } else {
+            " that a larger `limit` shows".to_owned()
+        };
+        page.push_str(&format!("\n… and {more} more{how}\n"));
     }
 
     let files: BTreeSet<_> = items.iter().map(|item| &item.file).collect();
@@ -125,7 +135,7 @@ fn show(
         first.push_str(&in_other_ways(uses));
     }
     if omitted > 0 {
-        first.push_str(&format!(", and {omitted} more that `limit` left out"));
+        first.push_str(&format!(", and {omitted} more that a larger `limit` shows"));
     }
     first.push('.');
     if items.is_empty() {
@@ -147,17 +157,28 @@ fn show(
     if let Some(note) = note {
         first.push_str(&format!(" {note}."));
     }
-    if !open.is_empty() {
-        let (places, these) = match open.len() {
-            1 => ("1 place", "it"),
-            _ => (&*format!("{} places", open.len()), "them"),
-        };
-        first.push_str(&format!(
-            " {places} could not be decided and can belong to the answer. Look at {these}:"
-        ));
-    }
-    let complete = open.is_empty() && omitted == 0 && shown == items.len() && !cut;
-    let how = if complete { "Complete" } else { "INCOMPLETE" };
+    let is_all = omitted == 0 && shown == items.len() && shown_open == open.len() && !cut;
+    let places = count(open.len(), ("place", "places"));
+    let undecided = "could not be decided and can belong to the answer";
+    let how = match (open.len(), items.is_empty()) {
+        (0, _) if is_all => "Complete".to_owned(),
+        (0, _) => "INCOMPLETE".to_owned(),
+        (number, true) => {
+            let them = if number == 1 { "it" } else { "them" };
+            first.push_str(&format!(" {places} {undecided}. Look at {them}:"));
+            "INCOMPLETE".to_owned()
+        }
+        _ if is_all => {
+            first.push_str(
+                " What could not be decided is at the end and can belong to the answer, too. Nothing else is missing.",
+            );
+            format!("Complete except for {places}")
+        }
+        _ => {
+            first.push_str(&format!(" {places} {undecided}, too: see the end."));
+            "INCOMPLETE".to_owned()
+        }
+    };
     let excluded = if excluded.is_empty() {
         String::new()
     } else {
@@ -192,13 +213,29 @@ fn beyond(question: &Question) -> &'static str {
     }
 }
 
-/// What to ask for when all is too much.
+/// What to do when all is too much.
 fn less(results: &Results) -> &'static str {
     match results {
         Results::Matches(_) | Results::Files(_) => " Ask for less with `paths` or `globs`.",
         Results::Diagnostics(_) => " Ask for less with `paths`.",
         Results::Symbols(_) => " Ask for less with `path`.",
+        Results::Uses(_) => " In a shell `oma-code references` with `--json` has all.",
         _ => "",
+    }
+}
+
+/// So many results the question wants at most.
+fn limit(question: &Question) -> Option<usize> {
+    match question {
+        Question::Search(asked) => asked.limit,
+        Question::Files(asked) => asked.limit,
+        Question::Symbols(asked) => asked.limit,
+        Question::References(asked) => asked.limit,
+        Question::Diagnostics(asked) => asked.limit,
+        Question::Body(_)
+        | Question::Definition(_)
+        | Question::Definitions(_)
+        | Question::Status(_) => None,
     }
 }
 
@@ -215,14 +252,19 @@ fn left_out(excluded: &[ProjectPath]) -> String {
 
 /// Adds items as long as the page has at most so many bytes, and says how many these are.
 fn fill(page: &mut String, items: &[Item<'_>], most: usize) -> usize {
-    let mut file = None;
+    let mut above = None;
     for (number, item) in items.iter().enumerate() {
         let end = page.len();
-        if file.replace(&item.file) != Some(&item.file) {
+        let Item { title, file, .. } = item;
+        let last = above.replace((title, file));
+        if last != Some((title, file)) {
             page.push('\n');
-            if !item.file.is_empty() {
-                page.push_str(&item.file);
-                page.push('\n');
+            let is_known = last.is_some_and(|(last, _)| last == title);
+            for line in [if is_known { "" } else { title }, file] {
+                if !line.is_empty() {
+                    page.push_str(line);
+                    page.push('\n');
+                }
             }
         }
         page.push_str(&item.text);
@@ -351,6 +393,7 @@ fn matches(found: &[Match]) -> Vec<Item<'_>> {
         items.push(Item {
             file: path.as_str().into(),
             text: lines.join("\n"),
+            ..Item::default()
         });
     }
     items
@@ -360,6 +403,7 @@ fn use_of(found: &Shown<Use>) -> Item<'_> {
     Item {
         file: found.item.place.path.as_str().into(),
         text: shown(found.item.place.at, found.text.as_deref()),
+        ..Item::default()
     }
 }
 
@@ -371,34 +415,63 @@ fn declaration(found: &Shown<Declaration>) -> Item<'_> {
     Item {
         file,
         text: shown(found.item.at, found.text.as_deref()),
+        ..Item::default()
     }
 }
 
-/// What is open in one file. The reason often says where to look, and stands once above all places that have it.
-fn open_places(open: &[Shown<Open>]) -> Vec<Item<'_>> {
-    let mut first = BTreeMap::new();
-    for (number, open) in open.iter().enumerate() {
-        first.entry(&open.item.message).or_insert(number);
+/// What could not be decided, and how many places there are in each item. The reason is often the same for many files, so it
+/// stands once above all of them. Few places come with their line, like uses, and of more there is one line for each file.
+fn open_places(open: &[Shown<Open>]) -> (Vec<Item<'_>>, Vec<usize>) {
+    // In the order in which the reasons come.
+    let mut reasons = BTreeMap::<_, (usize, Vec<_>)>::new();
+    for (number, one) in open.iter().enumerate() {
+        let Open {
+            path, at, message, ..
+        } = &one.item;
+        // One about a whole file often names it, and says all.
+        let names_file = at.is_none() && message.contains(path.as_str());
+        let reason = if names_file { "" } else { message };
+        let (_, places) = reasons.entry(reason).or_insert((number, Vec::new()));
+        places.push(one);
     }
-    let mut open: Vec<_> = open.iter().enumerate().collect();
-    open.sort_by_key(|(_, open)| first[&open.item.message]);
-    let items = open.into_iter().map(|(number, open)| {
-        let Open { path, message, .. } = &open.item;
-        let mut item = Item {
-            file: path.as_str().into(),
-            text: message.clone(),
+    let mut reasons: Vec<_> = reasons.into_iter().collect();
+    reasons.sort_by_key(|(_, (first, _))| *first);
+    let is_few = open.len() <= FEW_OPEN;
+    let mut items = Vec::new();
+    for (reason, (_, places)) in &mut reasons {
+        let title = match *reason {
+            "" => "Open:".to_owned(),
+            _ => format!("Open, {reason}:"),
         };
-        if let Some(at) = open.item.at {
-            item.text = shown(at, open.text.as_deref());
-            if first.len() == 1 {
-                item.file = format!("{path}, {message}:").into();
-            } else if first[message] == number {
-                item.text.insert_str(0, &format!("{message}:\n"));
-            }
+        // Those about whole files come first, because a file with its places has a heading of its own.
+        places.sort_by_key(|one| (one.item.at.is_some(), &one.item.path, one.item.at));
+        let together = |one: &&Shown<Open>, next: &&Shown<Open>| {
+            !is_few && one.item.at.is_some() && one.item.path == next.item.path
+        };
+        for places in places.chunk_by(together) {
+            let Open {
+                path, at, message, ..
+            } = &places[0].item;
+            let (file, text) = match at {
+                None if reason.is_empty() => ("", message.clone()),
+                None => ("", path.to_string()),
+                Some(at) if is_few => (path.as_str(), shown(*at, places[0].text.as_deref())),
+                Some(_) => {
+                    let lines = places.iter().filter_map(|one| one.item.at);
+                    let lines: BTreeSet<_> = lines.map(Position::line).collect();
+                    let lines: Vec<_> = lines.iter().map(u32::to_string).collect();
+                    ("", format!("{path}: {}", lines.join(", ")))
+                }
+            };
+            let item = Item {
+                title: title.clone(),
+                file: file.into(),
+                text,
+            };
+            items.push((item, places.len()));
         }
-        item
-    });
-    items.collect()
+    }
+    items.into_iter().unzip()
 }
 
 fn symbol(symbol: &Symbol) -> Item<'_> {
@@ -412,6 +485,7 @@ fn symbol(symbol: &Symbol) -> Item<'_> {
     Item {
         file: symbol.place.path.as_str().into(),
         text: format!("{lines}: {words}{} {}", word(&symbol.kind), symbol.name),
+        ..Item::default()
     }
 }
 
@@ -441,6 +515,7 @@ fn diagnostic(found: &Diagnostic) -> Item<'_> {
             word(&found.severity),
             code.unwrap_or_default()
         ),
+        ..Item::default()
     }
 }
 

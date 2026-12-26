@@ -123,12 +123,13 @@ fn names_in_texts_are_counted_apart() {
     }
 }
 
+fn open(item: Open, text: &str) -> Shown<Open> {
+    let text = item.at.map(|_| text.to_owned());
+    Shown { item, text }
+}
+
 #[test]
-fn what_is_open_comes_first() {
-    let open = |item: Open, text: Option<&str>| Shown {
-        item,
-        text: text.map(str::to_owned),
-    };
+fn what_is_open_comes_last() {
     let untyped = Open::at(
         path("b.py"),
         at(9, 18),
@@ -140,34 +141,39 @@ fn what_is_open_comes_first() {
         Why::Unread,
         "cannot read c.py: Permission denied",
     );
-    let both = vec![
-        open(untyped, Some("    return x.total()")),
-        open(unread, None),
-    ];
-    let some = Results::Uses(vec![used("b.py", 5, 18, "    return order.total()")]);
-    let expected =
-        "INCOMPLETE: 1 use in 1 file. 2 places could not be decided and can belong to the answer. \
-        Look at them:
-
-b.py, the type of `x` is not known:
-9:18:     return x.total()
-
-c.py
-cannot read c.py: Permission denied
-
-Found:
+    let both = vec![open(untyped, "    return x.total()"), open(unread, "")];
+    let some = || Results::Uses(vec![used("b.py", 5, 18, "    return order.total()")]);
+    let expected = "Complete except for 2 places: 1 use in 1 file. What could not be decided is at the end and can \
+        belong to the answer, too. Nothing else is missing.
 
 b.py
 5:18:     return order.total()
+
+Open, the type of `x` is not known:
+b.py
+9:18:     return x.total()
+
+Open:
+cannot read c.py: Permission denied
 ";
-    assert_eq!(incomplete(some, both.clone(), 0), expected);
+    assert_eq!(incomplete(some(), both.clone(), 0), expected);
+    // Then more is missing, and nobody may take it for complete.
+    let cut = incomplete(some(), both.clone(), 7);
+    let first = "INCOMPLETE: 1 use in 1 file, and 7 more that a larger `limit` shows. 2 places could not be decided \
+        and can belong to the answer, too: see the end.";
+    assert_eq!(cut.lines().next(), Some(first));
+
+    // With nothing else to say, these places are all there is to look at.
     let none = incomplete(Results::Uses(vec![]), both[1..].to_vec(), 0);
-    let first = "INCOMPLETE: no uses. 1 place could not be decided and can belong to the answer. Look at it:";
-    assert_eq!(none.lines().next(), Some(first));
-    assert!(!none.contains("Found:"));
+    let expected = "INCOMPLETE: no uses. 1 place could not be decided and can belong to the answer. Look at it:
+
+Open:
+cannot read c.py: Permission denied
+";
+    assert_eq!(none, expected);
 
     let cut = Results::Files(vec![path("a.ts"), path("b.ts")]);
-    let expected = "INCOMPLETE: 2 files, and 40 more that `limit` left out.\n\na.ts\nb.ts\n";
+    let expected = "INCOMPLETE: 2 files, and 40 more that a larger `limit` shows.\n\na.ts\nb.ts\n";
     assert_eq!(incomplete(cut, vec![], 40), expected);
 }
 
@@ -186,60 +192,139 @@ fn what_an_answer_is_about() {
     assert_eq!(text(None, &complete), format!("{first}{places}"));
 
     let unread = Open::file(path("b.ts"), Why::Unread, "cannot read b.ts");
-    let open = vec![Shown {
-        item: unread,
-        text: None,
-    }];
     let incomplete = Reply::Incomplete {
         partial: uses(),
-        open,
+        open: vec![open(unread, "")],
         omitted: 0,
         note,
         excluded: vec![],
     };
-    let first = "INCOMPLETE: 1 use in 1 file. These are the uses of both. 1 place could not be decided and can \
-                 belong to the answer. Look at it:";
+    let first = "Complete except for 1 place: 1 use in 1 file. These are the uses of both. What could not be decided \
+        is at the end and can belong to the answer, too. Nothing else is missing.";
     assert_eq!(text(None, &incomplete).lines().next(), Some(first));
 }
 
+/// Of many places there is one line for each file. A few come with their line of code.
 #[test]
-fn a_reason_stands_once_in_a_file() {
-    let open = |file: &str, line: u32, message: &str| Shown {
-        item: Open::at(path(file), at(line, 7), Why::Untyped, message),
-        text: Some(format!("line {line}")),
+fn a_reason_stands_once() {
+    let here = |file: &str, line: u32, message: &str| {
+        let item = Open::at(path(file), at(line, 7), Why::Untyped, message);
+        open(item, &format!("line {line}"))
     };
-    let whole = Shown {
-        item: Open::file(path("b.ts"), Why::Unread, "nobody can read it"),
-        text: None,
-    };
-    let open = vec![
-        open("a.ts", 1, "no type"),
-        open("a.ts", 2, "no type"),
-        whole,
-        open("b.ts", 1, "no type"),
-        open("b.ts", 2, "no module"),
-        open("b.ts", 3, "no type"),
-        open("c.ts", 4, "no type"),
+    let whole = Open::file(path("b.ts"), Why::Missing, "no packages");
+    let mut some = vec![
+        here("a.ts", 1, "no type"),
+        here("a.ts", 2, "no type"),
+        open(whole, ""),
+        here("b.ts", 1, "no type"),
+        here("b.ts", 2, "no module"),
+        here("b.ts", 3, "no type"),
+        here("a.ts", 9, "no packages"),
+        here("c.ts", 4, "no type"),
     ];
+    let ask = |open: &[Shown<Open>]| incomplete(Results::Uses(vec![]), open.to_vec(), 0);
     let expected =
-        "INCOMPLETE: no uses. 7 places could not be decided and can belong to the answer. Look at them:
+        "INCOMPLETE: no uses. 8 places could not be decided and can belong to the answer. Look at them:
 
-a.ts, no type:
+Open, no type:
+a.ts
 1:7: line 1
 2:7: line 2
 
 b.ts
-nobody can read it
-no type:
 1:7: line 1
 3:7: line 3
-no module:
-2:7: line 2
 
-c.ts, no type:
+c.ts
 4:7: line 4
+
+Open, no packages:
+b.ts
+
+a.ts
+9:7: line 9
+
+Open, no module:
+b.ts
+2:7: line 2
 ";
-    assert_eq!(incomplete(Results::Uses(vec![]), open, 0), expected);
+    assert_eq!(ask(&some), expected);
+
+    // The second name in a line says nothing new.
+    let more = (5..=FEW_OPEN as u32).flat_map(|line| vec![here("c.ts", line, "no type"); 2]);
+    some.extend(more);
+    let lines: String = (5..=FEW_OPEN).map(|line| format!(", {line}")).collect();
+    let expected = format!(
+        "INCOMPLETE: no uses. {} places could not be decided and can belong to the answer. Look at them:
+
+Open, no type:
+a.ts: 1, 2
+b.ts: 1, 3
+c.ts: 4{lines}
+
+Open, no packages:
+b.ts
+a.ts: 9
+
+Open, no module:
+b.ts: 2
+",
+        some.len()
+    );
+    assert_eq!(ask(&some), expected);
+}
+
+/// It is one number for the uses and for the places that can be some.
+#[test]
+fn a_limit_holds_for_both_parts() {
+    let ask = |limit: Option<usize>, uses: u32, omitted: usize| {
+        let question =
+            json!({ "operation": "references", "path": "a.ts", "name": "x", "limit": limit });
+        let one = |line| {
+            let item = Open::at(path("b.ts"), at(line, 7), Why::Untyped, "no type");
+            open(item, "maybe")
+        };
+        let reply = Reply::Incomplete {
+            partial: Results::Uses(
+                (1..=uses)
+                    .map(|line| used("a.ts", line, 1, "here"))
+                    .collect(),
+            ),
+            open: (1..=50).map(one).collect(),
+            omitted,
+            note: None,
+            excluded: vec![],
+        };
+        text(Some(&serde_json::from_value(question).unwrap()), &reply)
+    };
+    let some = ask(Some(2), 2, 5);
+    let expected = "INCOMPLETE: 2 uses in 1 file, and 5 more that a larger `limit` shows. 50 places could not be \
+        decided and can belong to the answer, too: see the end.
+
+a.ts
+1:1: here
+2:1: here
+
+Open, no type:
+b.ts
+1:7: maybe
+2:7: maybe
+
+… and 48 more that a larger `limit` shows
+";
+    assert_eq!(some, expected);
+    // All uses are here. What is missing are open places.
+    assert!(ask(Some(7), 7, 0).starts_with("INCOMPLETE: 7 uses in 1 file. 50 places could"));
+    for limit in [None, Some(50), Some(500)] {
+        let all = ask(limit, 7, 0);
+        assert!(
+            all.starts_with("Complete except for 50 places: 7 uses in 1 file."),
+            "{all}"
+        );
+        let lines: Vec<_> = (1..=50).map(|line: u32| line.to_string()).collect();
+        let open = format!("\n\nOpen, no type:\nb.ts: {}\n", lines.join(", "));
+        assert!(all.ends_with(&open), "{all}");
+    }
 }
 
 #[test]
@@ -489,18 +574,33 @@ fn more_than_fits() {
         "{text}"
     );
 
-    // What could not be decided leaves room for what was found.
-    let open = |number| Shown {
-        item: Open::at(path("b.ts"), at(number, 1), Why::Untyped, "nobody knows"),
-        text: Some(line.clone()),
+    // What was found leaves room for what could not be decided.
+    let maybe = |number| {
+        let file = path(&format!("{number}/{line}.ts"));
+        open(Open::at(file, at(7, 1), Why::Untyped, "no type"), "")
     };
-    let open: Vec<_> = (1..=1000).map(open).collect();
-    let text = incomplete(Results::Uses(vec![used("a.ts", 1, 1, "here")]), open, 0);
-    assert!(text.contains(" 1000 places could not be decided"), "{text}");
-    assert!(
-        text.contains(" more\n\nFound:\n\na.ts\n1:1: here\n"),
-        "{text}"
-    );
+    let maybe: Vec<_> = (1..=1000).map(maybe).collect();
+    for count in [1, 200, 2000] {
+        let text = incomplete(Results::Uses(uses(count)), maybe.clone(), 0);
+        let first = format!(
+            "INCOMPLETE: {} in 1 file.",
+            super::count(count as usize, ("use", "uses"))
+        );
+        assert!(text.starts_with(&first), "{text}");
+        assert!(text.contains(" 1000 places could not be decided"), "{text}");
+        assert_eq!(
+            text.contains("the places without their lines"),
+            count == 2000,
+            "{text}"
+        );
+        let shown = text.lines().filter(|line| line.ends_with(".ts: 7")).count();
+        let more = format!(
+            "… and {} more, and that is too much text. In a shell `oma-code ref",
+            1000 - shown
+        );
+        assert!(shown > 150 && text.contains(&more), "{text}");
+        assert!(text.len() < MOST + 700, "{}", text.len());
+    }
 }
 
 #[test]

@@ -216,23 +216,27 @@ first answer about errors in Dart can take longer on a slow computer, because th
 the packages once. It goes on with that after the refusal, and the next question finds what it has learned.
 With `--timeout` the host has another limit.
 
-A reply is text. Its first line says whether it is complete, and what could not be decided comes before the
-rest. The reason stands once in a file, above the places that have it:
+A reply is text. Its first line says whether it is complete. What is certain comes next, and at the end what
+could not be decided, because a model that reads that first searches for everything again. Each reason stands
+once, above the places that have it:
 
 ```
-INCOMPLETE: 1 use in 1 file. 1 place could not be decided and can belong to the answer. Look at it:
-
-shop/report.py, the type of `order` is not known:
-9:18:     return order.total()
-
-Found:
+Complete except for 1 place: 1 use in 1 file. What could not be decided is at the end and can belong to the answer, too. Nothing else is missing.
 
 shop/report.py
 5:18:     return order.total()
+
+Open, the type of `order` is not known:
+shop/report.py
+9:18:     return order.total()
 ```
 
+Up to 20 such places come with their line. Of more there is one line for each file: `shop/report.py: 9, 14, 30`.
+A `limit` holds for what was found and also for these places. Without anything that is certain the reply is
+called incomplete.
+
 It has at most 32,000 bytes, because hosts cut off what is longer and do not say so. What does not fit is
-counted, and the reply is called incomplete.
+counted, the reply is called incomplete, and it says how to see the rest.
 
 ## Questions and answers in JSON
 

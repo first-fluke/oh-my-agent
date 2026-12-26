@@ -193,7 +193,7 @@ fn a_question_in_the_arguments() {
     assert_eq!(run("src", &["search", "größe", "."]), (0, here.to_owned()));
 
     let (code, text) = run(".", &["files", "--limit", "1"]);
-    assert!(text.starts_with("INCOMPLETE: 1 file, and 1 more that `limit` left out."));
+    assert!(text.starts_with("INCOMPLETE: 1 file, and 1 more that a larger `limit` shows."));
     assert_eq!(code, 0);
     let (code, text) = run(".", &["files", "--limit", "1", "--json"]);
     let reply: Value = serde_json::from_str(&text).unwrap();
