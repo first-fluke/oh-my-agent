@@ -92,13 +92,16 @@ fn gaps(grammar: Grammar, tree: &Tree) -> Vec<Range<usize>> {
     gaps
 }
 
-/// What stands in the place of a form that the grammar does not know: its first byte, and all others.
-type Instead = (u8, u8);
-const NOTHING: Instead = (b' ', b' ');
+/// What stands in the place of a form that the grammar does not know: this text, and its last sign as often as it takes to
+/// make it as long as the form.
+type Instead = &'static str;
+const NOTHING: Instead = " ";
 /// A name of the same length. The text of the file still says what it is called.
-const NAME: Instead = (b'x', b'_');
-const SHORT_NAME: Instead = (b'x', b' ');
-const END: Instead = (b';', b' ');
+const NAME: Instead = "x_";
+const SHORT_NAME: Instead = "x ";
+const END: Instead = "; ";
+/// It declares a constant, too, and is as long.
+const USING: Instead = "const";
 
 /// Valid forms that a grammar does not know. The first group of each pattern is replaced. None of these
 /// groups holds a declaration, and each has as many opening as closing brackets and quotes.
@@ -121,12 +124,60 @@ static TYPESCRIPT: LazyLock<Forms> = LazyLock::new(|| {
         (r"\bexport\s+(type)\s*\*", NOTHING),
         // import defer * as x from "./x"
         (r"\bimport\s+(defer)\s+\*", NOTHING),
-        // interface Box<in out T>
-        (r"[<,]\s*(in\s+out|in|out)\s+[A-Za-z_$]", NOTHING),
+        // interface Box<in out T>, also with a comment in front of it
+        (
+            r"[<,](?:\s|//[^\n]*\n|/\*[^*]*\*+(?:[^/*][^*]*\*+)*/)*(in\s+out|in|out)\s+[A-Za-z_$]",
+            NOTHING,
+        ),
         // static accessor size = 1
         (r#"\b(accessor)\s+[A-Za-z_$#\["']"#, NOTHING),
-        // { abstract: boolean }
-        (r"\b(abstract|accessor)\s*\??\s*[:(]", NAME),
+        // { abstract: boolean }, and class Box { abstract = false }
+        (r"\b(abstract|accessor)\s*\??\s*[:(=;]", NAME),
+        // sql<{ total?: number }[]>`select total`. Nothing here ends a statement or calls something, so what stands between
+        // the brackets is a type.
+        (
+            r"(?x) [\w$)\]] (< \s*
+                (?: [\w\x20\t$.\[\]-] | \s* [,|&] \s* | '[^'\n]*' | \x22[^\x22\n]*\x22
+                  | \{ (?: [^{}`=] | => | \{ (?: [^{}`=] | => | \{ (?: [^{}`=] | => )* \} )* \} )* \}
+                  | \( [\w\s$.,|&'\x22\[\]-]* \) \[
+                  | < (?: [\w\s$.,|&'\x22\[\]-] | < [\w\s$.,|&'\x22\[\]-]* >
+                        | \{ (?: [^{}`=] | => | \{ (?: [^{}`=] | => )* \} )* \} )* >
+                )* \s* >) \s* `",
+            NOTHING,
+        ),
+        // `no \`${Name}\`` as a type
+        (r"(\\[`\\${}nt])", NOTHING),
+        // Where the line before has no semicolon, a form of a function with type parameters, and a property with this name:
+        // interface Load { (): Cart
+        //   <T>(key: T): Cart
+        //   in: string }
+        (
+            r"(?x) (?: [\w$)\]}'\x22`] | [^=]> ) (?: \s | //[^\n]*\n | /\*[^*]*\*+(?:[^/*][^*]*\*+)*/ )* \n
+                [\x20\t]* ([\x20\t]) < \s* (?: const \s+ )? [A-Za-z_$][\w$]* \s* (?: [,=] | > \s* \( | extends \s )",
+            END,
+        ),
+        (
+            r"(?x) (?: [\w$)\]}'\x22`] | [^=]> ) (?: \s | //[^\n]*\n | /\*[^*]*\*+(?:[^/*][^*]*\*+)*/ )* \n
+                [\x20\t]* (in) \s* \?? :",
+            NAME,
+        ),
+        // [symbol: string, type?: Cart]
+        (
+            r"\[[\s.]*(any|boolean|never|number|object|string|symbol|type|unknown)\s*\??\s*:",
+            NAME,
+        ),
+        (
+            r"\[[^\[\]{}()]*,[\s.]*(any|boolean|never|number|object|string|symbol|type|unknown)\s*\??\s*:",
+            NAME,
+        ),
+        // load<[Cart?]>(cart)
+        (r"(\?)\s*[\],]", NOTHING),
+        // (typeof undefined | string)[]
+        (r"\btypeof\s+(undefined)\b", NAME),
+        // using cart: Cart = open(), and a parameter with this name
+        (r"\b(await)[ \t]+using[ \t]+[A-Za-z_$]", NOTHING),
+        (r"\b(using)[ \t]+[A-Za-z_$][\w$]*\s*[:=]", USING),
+        (r"\b(using)\s*[^\w$\s]", NAME),
     ])
 });
 
@@ -150,13 +201,15 @@ fn neutral(grammar: Grammar, text: &[u8]) -> Option<Vec<u8>> {
         Grammar::Dart => return None,
     };
     let mut changed: Option<Vec<u8>> = None;
-    for (pattern, (first, rest)) in forms {
+    for (pattern, instead) in forms {
         for found in pattern.captures_iter(text) {
             let group = found.get(1).expect("every pattern has one group");
             let bytes = &mut changed.get_or_insert_with(|| text.to_vec())[group.range()];
-            for (at, byte) in bytes.iter_mut().enumerate() {
+            let last = instead.bytes().last().expect("none of them is empty");
+            let instead = instead.bytes().chain(std::iter::repeat(last));
+            for (byte, other) in bytes.iter_mut().zip(instead) {
                 if !matches!(byte, b'\n' | b'\r') {
-                    *byte = if at == 0 { *first } else { *rest };
+                    *byte = other;
                 }
             }
         }
@@ -252,8 +305,29 @@ mod tests {
             "interface A { abstract: boolean; b(): void }",
             "class A { abstract: boolean; accessor?: string }",
             "interface A { abstract(): void }",
+            "type A<\n  /** @ts-ignore: * and **\n   */\n  out T,\n  // and in\n  in U = T,\n> = T;",
+            "const a = b<{ c?: string; d: E }>`x`;",
+            "const a = await b.c<{ d: string }[]>`x`.e(1);",
+            "const a = b<string[]>`x` + c<'d'[] | undefined[]>`x` + (b)<(string | null)[]>`x`;",
+            "const a = b<C<{ d: (e: string) => { f?: G<H> } }>[]>`x`;",
+            "const a = b<\n  | C[]\n  | { d: { e: { f: 1 } } }\n>`x`;",
+            "type A<B extends string> = `\\`${B}\\` is \\\\ or \\n`;",
+            "interface A {\n  (): B\n  <C>(c: C): B\n  // d\n  /** e */\n  <\n    const C extends B,\n  >(c: C): D[]\n}",
+            "const a = <B>(b: B) =>\n  <C>(c: C): D<C> => c; type E<in F> = F;",
+            "type A = [symbol: string, ...type: C[]]; type D = [b: Map<E, F>, any?: G];",
+            "interface A {\n  b: string\n  // d\n  in?: 'c'\n}",
+            "class A { abstract = false; accessor; }",
+            "const a = b<[C?]>(d), e = b<[C?, D?]>(d);",
+            "function a(...b: (typeof undefined | string)[]) {}",
+            "function a() { using b: C = d(); }",
+            "async function a() { await using b: C = d(); }",
+            "type A = { b(using: C): D; e(f: G, using?: C): void }",
+            "const a = { b(c, using) { return [...using, using.d, { using }]; } };",
         ] {
-            assert!(!read(Grammar::TypeScript, text.as_bytes()).gaps.is_empty());
+            assert!(
+                !read(Grammar::TypeScript, text.as_bytes()).gaps.is_empty(),
+                "{text}"
+            );
             assert_eq!(unread(Grammar::TypeScript, text), [""; 0], "{text}");
         }
         for text in [
@@ -285,6 +359,28 @@ mod tests {
             (Grammar::Dart, "void main() { var = 1; }"),
         ] {
             assert_ne!(unread(grammar, text), [""; 0], "{text}");
+        }
+    }
+
+    /// What stands between `<` and `>` is not always a type, and what is neutral is lost.
+    #[test]
+    fn no_declaration_becomes_neutral() {
+        for text in [
+            "a<b; function total() {} c>`x`;",
+            "a<b\nfunction total() {}\nc>`x`;",
+            "if (a<b) { let total; } c>`x`;",
+            "for (let a = 0; a<b; a++) { class total {} } c>`x`;",
+            "a<b, total = c>`x`;",
+            "a<b(() => { let total; }) && c>`x`;",
+            "a < b\nlet total\nc > `x`;",
+            "a<b\nlet total\nc>`x`;",
+            "a<b\n{ let total }\nc>`x`;",
+            "interface A { b: B\n  <total>(c: C): D }",
+        ] {
+            let changed = neutral(Grammar::TypeScript, text.as_bytes());
+            let changed = changed.unwrap_or_else(|| text.as_bytes().to_vec());
+            let changed = String::from_utf8(changed).unwrap();
+            assert!(changed.contains("total"), "{changed}");
         }
     }
 
