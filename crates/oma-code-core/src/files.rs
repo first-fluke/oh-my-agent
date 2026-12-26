@@ -5,10 +5,8 @@ use std::io::ErrorKind;
 use std::path::Path;
 use std::sync::Arc;
 
-use ignore::Match;
-use ignore::gitignore::{Gitignore, GitignoreBuilder};
-
 use crate::git::Repository;
+use crate::gitignore::Gitignore;
 use crate::{Context, Open, ProjectPath, Refusal, Why, parallel};
 
 /// Where version control keeps its own data: no files of the project.
@@ -110,38 +108,30 @@ struct Rules {
 impl Rules {
     /// Those that a user has for all repositories.
     fn of_user(at: usize) -> Arc<Self> {
-        let (list, _) = GitignoreBuilder::new("").build_global();
         Arc::new(Self {
-            list,
+            list: Gitignore::of_user(),
             at,
             above: None,
         })
     }
 
-    /// Adds the rules in a file, if there are any. A line that is no rule is passed over, as in Git.
+    /// Adds the rules in a file, if there are any.
     fn read(self: Arc<Self>, file: &Path, at: usize) -> Arc<Self> {
-        let mut list = GitignoreBuilder::new("");
-        let _ = list.add(file);
-        match list.build() {
-            Ok(list) if !list.is_empty() => Arc::new(Self {
-                list,
-                at,
-                above: Some(self),
-            }),
-            _ => self,
+        let list = Gitignore::read(file);
+        if list.is_empty() {
+            return self;
         }
+        Arc::new(Self {
+            list,
+            at,
+            above: Some(self),
+        })
     }
 
     fn ignore(&self, path: &str, is_folder: bool) -> bool {
-        let mut rules = Some(self);
-        while let Some(here) = rules {
-            match here.list.matched(&path[here.at..], is_folder) {
-                Match::Ignore(_) => return true,
-                Match::Whitelist(_) => return false,
-                Match::None => rules = here.above.as_deref(),
-            }
-        }
-        false
+        let mut all = std::iter::successors(Some(self), |rules| rules.above.as_deref());
+        all.find_map(|here| here.list.ignore(&path[here.at..], is_folder))
+            .unwrap_or(false)
     }
 }
 
@@ -483,6 +473,53 @@ mod tests {
             expected.retain(|file| file != "gen/deleted.ts");
             assert_eq!(list_in(&project.context()), expected, "{form}");
         }
+    }
+
+    /// Lines that nobody would write, in a hundred folders, and what Git makes of them.
+    #[test]
+    fn rules_mean_what_git_says() {
+        const PIECES: &str =
+            r"a|b|a|b|.|-|*|*|**|**/|/**|?|/|/|[a-b]|[!a]|[]a]|\|[[:alpha:]-]|{a,b}| ";
+        let pieces: Vec<_> = PIECES.split('|').collect();
+        let mut state = 1_u32;
+        let mut pick = |most: usize| {
+            state = state.wrapping_mul(1_103_515_245).wrapping_add(12_345);
+            (state >> 16) as usize % most
+        };
+        let project = Project::new(&[]);
+        for number in 0..100 {
+            let mut line = || {
+                let not = if pick(4) == 0 { "!" } else { "" };
+                let line: String = (0..=pick(5)).map(|_| pieces[pick(pieces.len())]).collect();
+                // Before 2.52 Git says that `a**/b` fits `ab`.
+                let plain = line.split(['*', '?', '[', '\\']).next().unwrap_or_default();
+                let is_clear = plain.is_empty() || plain.ends_with('/');
+                let is_clear = is_clear || !line[plain.len()..].starts_with("**");
+                is_clear.then(|| format!("{not}{line}\n"))
+            };
+            let lines: String = std::iter::repeat_with(&mut line)
+                .flatten()
+                .take(4)
+                .collect();
+            project.write(&format!("{number}/.gitignore"), &lines);
+            for folder in ["", "a/", "b/", "a.b/", "a/a/", "a/b/", "b/a/b/"] {
+                for name in ["ab", "a-", "-b", ".a", "ba.b"] {
+                    project.write(&format!("{number}/{folder}{name}"), "");
+                }
+            }
+        }
+        git(&project, "", "init -q");
+        let (ours, theirs) = (list_in(&project.context()), known_to_git(&project, ""));
+        let differs = |path: &&String| !(ours.contains(path) && theirs.contains(path));
+        let first = ours.iter().chain(&theirs).find(differs);
+        let rules = first.map(|path| {
+            let folder = path.split('/').next().unwrap_or_default();
+            let file = project.root().path().join(folder).join(".gitignore");
+            (path, std::fs::read_to_string(file).unwrap())
+        });
+        assert_eq!(rules, None);
+        // Neither all nor nothing.
+        assert!((1000..3000).contains(&ours.len()), "{}", ours.len());
     }
 
     #[test]

@@ -10,6 +10,7 @@ mod context;
 mod engine;
 mod files;
 mod git;
+mod gitignore;
 mod guard;
 mod item;
 mod limits;
