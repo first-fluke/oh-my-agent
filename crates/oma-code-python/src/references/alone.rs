@@ -8,7 +8,7 @@ use std::collections::BTreeSet;
 use std::rc::Rc;
 
 use super::Left;
-use crate::environment::Alike;
+use crate::environment::{Alike, Group};
 use crate::files::Files;
 use crate::mentions::{Asked, Look, Mention, Mentions, Owner, Scope as Reach};
 use crate::origins::{Origin, Origins, Read};
@@ -132,6 +132,38 @@ pub fn told<'f>(
     Some(told)
 }
 
+/// An unrelated import or quoted type can require a full search. The server
+/// can still leave a qualified name open in a file whose imports are clear.
+pub fn resolve_texts<'f>(
+    files: &'f Files<'f>,
+    asked: &Asked,
+    group: &Group<'f>,
+    texts: &mut Vec<Left>,
+    uses: &mut BTreeSet<Spot>,
+) {
+    let candidate = |left: &Left| left.why == super::Why::Text && left.mention.look == Look::Text;
+    if !texts.iter().any(candidate) || !can_be_told(files, asked) {
+        return;
+    }
+    let origins = Origins::new(files, Rc::clone(&group.around));
+    let judge = Judge {
+        asked,
+        origins: &origins,
+        values: Values::new(&origins),
+    };
+    texts.retain(|left| {
+        let one = &left.mention;
+        if candidate(left)
+            && let Some(read) = origins.read(&one.spot.path)
+            && judge.qualified(&read, one) == Some(true)
+        {
+            uses.insert(one.spot.clone());
+            return false;
+        }
+        true
+    });
+}
+
 /// Where the body of a class takes its own member by the bare name, as in `@total.setter`.
 fn in_class(read: &Read, name: &str, owner: &Owner) -> Option<Vec<Spot>> {
     let tokens = &read.tokens;
@@ -216,7 +248,165 @@ impl Judge<'_, '_, '_> {
         }
     }
 
+    /// A pytest test or fixture can ask for the monkeypatch fixture. A
+    /// parameter supplied by parametrize can be a different object.
+    fn patches(read: &Read, called: usize) -> Option<bool> {
+        let tokens = &read.tokens;
+        let object = called.checked_sub(2)?;
+        if !matches!(tokens.text(called), "setattr" | "delattr")
+            || tokens.before(called) != "."
+            || !tokens.is(object, "monkeypatch")
+            || tokens.before(object) == "."
+        {
+            return None;
+        }
+        let owners = read.owners("monkeypatch")?;
+        let mut made = owners.made_by(owners.at(object)?.by);
+        let at = made.next()?;
+        let test = crate::fixtures::asking(tokens, at)?;
+        Some(
+            made.next().is_none()
+                && tokens.role_of(at) == Role::Parameter
+                && !crate::fixtures::is_given(tokens, test, "monkeypatch"),
+        )
+    }
+
+    /// Which argument actually names the attribute? A later string can be
+    /// the default value. A function shadowing a builtin has its own rules.
+    fn attribute_argument(&self, read: &Read, token: usize) -> Option<bool> {
+        let tokens = &read.tokens;
+        let open = tokens.bracket(token)?;
+        let called = open.checked_sub(1)?;
+        let name = tokens.text(called);
+        if !matches!(name, "getattr" | "setattr" | "hasattr" | "delattr") {
+            return None;
+        }
+        let builtin = self.origins.at(read, called) == Origin::Foreign(format!("builtins.{name}"));
+        if !builtin && Self::patches(read, called) != Some(true) {
+            return None;
+        }
+        // A starred argument can supply both the object and its name.
+        // Only exclude a default after two ordinary arguments.
+        if tokens.is(open + 1, "*") {
+            return None;
+        }
+        let comma = tokens.end_of_part(open + 1, &[",", ")"])?;
+        if token == comma + 1 && matches!(tokens.text(token + 1), "," | ")") {
+            return Some(true);
+        }
+        let next = tokens.end_of_part(comma + 1, &[",", ")"])?;
+        (builtin && !tokens.is(comma + 1, "*") && next < token).then_some(false)
+    }
+
+    /// A key or comparison can identify an object by its qualified name.
+    /// A call needs a known API and the correct argument position.
+    fn uses_path(&self, read: &Read, token: usize) -> bool {
+        let tokens = &read.tokens;
+        if !tokens.text(token).starts_with(['\'', '"'])
+            || tokens.is_in_type(token)
+            || self.origins.is_type(read, token) == Some(true)
+        {
+            return false;
+        }
+        let compared = |at| matches!(tokens.before(at), "==" | "!=" | "in");
+        let end = matches!(
+            tokens.kind(token + 1),
+            None | Some(crate::tokens::Kind::End)
+        ) || matches!(
+            tokens.text(token + 1),
+            "," | ")" | "]" | "}" | ":" | "and" | "or"
+        );
+        if compared(token) && end
+            || matches!(tokens.text(token + 1), "==" | "!=")
+                && (tokens.statement(token) == token
+                    || matches!(
+                        tokens.before(token),
+                        "if" | "elif" | "while" | "and" | "or" | "("
+                    ))
+        {
+            return true;
+        }
+        let Some(open) = tokens.bracket(token) else {
+            return false;
+        };
+        if tokens.is(open, "[") && tokens.is_behind_value(open) {
+            let base = self.origins.at(read, open - 1);
+            return token == open + 1
+                && tokens.is(token + 1, "]")
+                && crate::quoted::typing(&base) != Some("Literal");
+        }
+        if matches!(tokens.text(open), "(" | "[" | "{")
+            && compared(open)
+            && matches!(tokens.before(token), "(" | "[" | "{" | ",")
+            && end
+        {
+            return true;
+        }
+        tokens.is(open, "(")
+            && open > 0
+            && token == open + 1
+            && matches!(tokens.text(token + 1), ")" | ",")
+            && (self.origins.at(read, open - 1)
+                == Origin::Foreign("unittest.mock.patch".to_owned())
+                || Self::patches(read, open - 1) == Some(true))
+    }
+
+    /// A whole name between quotes, down to the final component. The same
+    /// words in a sentence or in a longer dotted path are insufficient.
+    fn qualified(&self, read: &Read, mention: &Mention) -> Option<bool> {
+        let tokens = &read.tokens;
+        if !self.uses_path(read, mention.token) {
+            return None;
+        }
+        let content = tokens.content(mention.token);
+        let text = &tokens.source().as_str()[content.clone()];
+        let parts: Vec<_> = text.split('.').collect();
+        let (last, before) = parts.split_last()?;
+        if before.is_empty()
+            || content.end != mention.spot.offset + last.len()
+            || parts
+                .iter()
+                .any(|part| part.is_empty() || !part.chars().all(crate::tokens::in_name))
+        {
+            return None;
+        }
+        let ours = match &self.asked.scope {
+            Reach::Module => matches!(
+                self.of(&self.origins.qualified(read, &parts)?),
+                Verdict::Use
+            ),
+            Reach::Member(owner) => {
+                let Origin::Made(path, name) = self.origins.qualified(read, before)? else {
+                    return None;
+                };
+                let class = self.origins.read(&path)?;
+                let [at] = class.made(&name)[..] else {
+                    return None;
+                };
+                let value = self.values.named(&class, at)?;
+                if !matches!(value, Value::Class(_)) {
+                    return None;
+                }
+                self.values
+                    .is_of(&value, last, |spot| owner.is(&Target::Inside(spot.clone())))?
+            }
+            _ => return None,
+        };
+        Some(ours)
+    }
+
     fn verdict(&self, read: &Read, mention: &Mention) -> Verdict {
+        if mention.look == Look::Text && self.qualified(read, mention) == Some(true) {
+            return Verdict::Use;
+        }
+        let argument = if mention.look == Look::Member {
+            self.attribute_argument(read, mention.token)
+        } else {
+            None
+        };
+        if argument == Some(false) {
+            return Verdict::Other;
+        }
         if let Reach::Member(owner) = &self.asked.scope {
             return self.member(read, mention, owner);
         }
@@ -250,7 +440,7 @@ impl Judge<'_, '_, '_> {
                 let taken = tokens.subject(token);
                 let taken = taken.map(|value| self.origins.taken(read, value, content));
                 match taken.map_or(Verdict::Unclear, |taken| self.of(&taken)) {
-                    Verdict::Use => Verdict::Text,
+                    Verdict::Use if argument.is_none() => Verdict::Text,
                     other => other,
                 }
             }

@@ -68,8 +68,8 @@ shop.late, late  # use:late
 def test(monkeypatch):
     from shop import cart as other
     other.total  # use:total
-    monkeypatch.setattr(other, 'total', None)  # open:total
-    monkeypatch.setattr('shop.cart.total', None)  # open:total
+    monkeypatch.setattr(other, 'total', None)  # use:total
+    monkeypatch.setattr('shop.cart.total', None)  # use:total
     del other.total  # use:total
 ",
         ),
@@ -478,4 +478,113 @@ Box.make(size=1)
         place.offset,
         "from shop import Cart\ndef show(other): return Cart().size, other.".len()
     );
+}
+
+#[test]
+fn whole_names_and_attributes_in_texts() {
+    check(&[
+        ("shop/__init__.py", "from .cart import total  # use:total\n"),
+        (
+            "shop/cart.py",
+            "def total(): ...  # is:total\nclass Cart:  # is:Cart\n    size = 1  # is:Cart/size\n",
+        ),
+        (
+            "app.py",
+            r"
+from shop import cart
+from unittest.mock import patch
+patch('shop.cart.total')  # use:total
+patch('shop.total')  # use:total
+patch('shop.cart.Cart')  # use:Cart
+registry['shop.cart.total']  # use:total
+if key == 'shop.cart.total': pass  # use:total
+if key in ('shop.cart.total', 'other'): pass  # use:total
+getattr(cart, 'total')  # use:total
+setattr(cart, 'total', None)  # use:total
+",
+        ),
+    ]);
+}
+
+#[test]
+fn text_that_does_not_establish_a_use() {
+    check(&[
+        ("shop.py", "total = 1  # is:total\n"),
+        (
+            "app.py",
+            r"
+import shop
+from unittest.mock import patch
+print('shop.total')  # open:total
+if key == 'shop.total' + suffix: pass  # open:total
+if key in ('shop.total' + suffix,): pass  # open:total
+from typing import Literal as Choice
+choice = Choice['shop.total']  # open:total
+def fake(patch):
+    patch('shop.total')  # open:total
+patch('shop.other', 'shop.total')  # open:total
+getattr(shop, 'missing', 'total')
+setattr(shop, 'label', 'total')
+def helper(monkeypatch):
+    monkeypatch.setattr(shop, 'total', None)  # open:total
+    monkeypatch.setattr('shop.total', None)  # open:total
+@pytest.mark.parametrize('monkeypatch', [other])
+def test_price(monkeypatch):
+    monkeypatch.setattr(shop, 'total', None)  # open:total
+def run(getattr):
+    getattr(shop, 'total')  # open:total
+",
+        ),
+    ]);
+}
+
+#[test]
+fn a_string_after_the_attribute_name_is_a_value() {
+    check(&[(
+        "shop.py",
+        r"
+class Cart:
+    size = 1  # is:Cart/size
+cart = Cart()
+getattr(cart, 'size', 0)  # use:Cart/size
+getattr(cart, 'label', 'size')
+setattr(cart, 'label', 'size')
+",
+    )]);
+}
+
+#[test]
+fn a_method_decorator_can_look_up_the_method_later() {
+    super::check(&[(
+        "app.py",
+        r"
+registry = []
+def expose(name):
+    def keep(f):
+        registry.append(lambda obj: getattr(obj, name))
+        return f
+    return keep
+class Shop:
+    @expose('price')  # open:Shop/price
+    def price(self): ...  # is:Shop/price
+",
+    )]);
+}
+
+#[test]
+fn a_qualified_member_with_an_imported_alias_for_patch() {
+    check(&[
+        (
+            "shop.py",
+            "class Cart:\n    size = 1  # is:Cart/size\nclass Basket(Cart): size = 2\n",
+        ),
+        (
+            "app.py",
+            r"
+from unittest.mock import patch as replace
+replace('shop.Cart.size')  # use:Cart/size
+replace('shop.Basket.size')
+",
+        ),
+    ]);
 }

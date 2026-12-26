@@ -1554,7 +1554,7 @@ def f(cart: Cart, big: Big, own: Own, far: Far, row: Row, loose):
     attrgetter('total')  # open:Cart/total
     attrgetter('cart.total')  # open:Cart/total
     patch.object(cart, 'total')  # use:Cart/total
-    patch('shop.Cart.total')  # open:Cart/total
+    patch('shop.Cart.total')  # use:Cart/total
     patch('shop.Far.total')
     row['total']  # use:Row/total
     row.get('total')  # use:Row/total
@@ -1762,10 +1762,10 @@ fn modules_in_texts() {
 from shop import engine
 
 def test(monkeypatch, motor: engine.Motor):
-    monkeypatch.setattr('shop.engine.ignite', None)  # open:ignite
-    monkeypatch.setattr('shop.ignite', None)  # open:ignite
+    monkeypatch.setattr('shop.engine.ignite', None)  # use:ignite
+    monkeypatch.setattr('shop.ignite', None)  # use:ignite
     monkeypatch.setattr('other.ignite', None)
-    monkeypatch.setattr(engine, 'ignite', None)  # open:ignite
+    monkeypatch.setattr(engine, 'ignite', None)  # use:ignite
     monkeypatch.setattr(motor, 'ignite', None)
     'ignite'
 ",
@@ -1852,10 +1852,10 @@ two: Mapped['list[o.Order.Status]']  # open:Order open:Order/Status
             r"
 from unittest.mock import patch
 
-@patch('shop.order.Order')  # open:Order
+@patch('shop.order.Order')  # use:Order
 def test_a(): ...
 
-@patch('shop.order.Order.close')  # open:Order open:Order/close
+@patch('shop.order.Order.close')  # open:Order use:Order/close
 def test_b(): ...
 ",
         ),

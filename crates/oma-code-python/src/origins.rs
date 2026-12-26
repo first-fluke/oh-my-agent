@@ -420,6 +420,14 @@ impl<'f> Origins<'f> {
         origin
     }
 
+    /// A fully qualified name used as text. The prefix is an absolute import,
+    /// independent of the local bindings that a type annotation would see.
+    pub fn qualified(&self, read: &Read, parts: &[&str]) -> Option<Origin> {
+        let (name, module) = parts.split_last()?;
+        let there = self.around.unique_module(&read.path, module)?;
+        self.member(&Origin::Module(there), name)
+    }
+
     /// What a name behind a dot stands for: `total` in `shop.cart.total`.
     fn attribute(&self, read: &Read, token: usize) -> Origin {
         let tokens = &read.tokens;
