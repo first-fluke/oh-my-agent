@@ -593,10 +593,11 @@ These questions show whether an answer is right, not whether an agent works bett
 2026 looked at that. Claude Code 2.1.358 with Sonnet 5.6 did three tasks in three public projects, one for each
 language: give a field another name everywhere, repair a fault, and list the lines that a change breaks. It did each
 task twice with text search alone, with `oma-code 0.3.1`, with Serena 2.1.0 and with Gortex 0.64.14. All 24 runs solved
-their task, so the trial says nothing about which tool helps to solve more. No tool made the work cheaper. Beside text
-search alone, `oma-code` cost 1.12 times as much (chance leaves 0.97 to 1.28 open), Serena 1.10 times (0.96 to 1.25),
-and Gortex 1.63 times (1.42 to 1.87). Gortex hardly ever reported an error after a change on the Windows computer of the
-trial, so its number can differ elsewhere.
+their task, so the trial says nothing about which tool helps to solve more. No tool lowered the price of the model
+either. This price comes from how much text the model reads and writes during a task, not from how fast a tool answers.
+Beside text search alone it was 1.12 times as high with `oma-code` (chance leaves 0.97 to 1.28 open), 1.10 times with
+Serena (0.96 to 1.25), and 1.63 times with Gortex (1.42 to 1.87). Gortex hardly ever reported an error after a change on
+the Windows computer of the trial, so its number can differ elsewhere.
 
 ### What is not fair or not certain
 
