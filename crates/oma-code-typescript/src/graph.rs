@@ -32,11 +32,13 @@ mod inside;
 mod loaders;
 mod made;
 mod page;
+mod routes;
 
 pub use inside::{Ambient, Foreign, Rivals, can_count};
 use inside::{Order, Projects};
 use made::Sources;
 use page::Page;
+use routes::Routes;
 
 /// No import path is longer.
 const LONGEST: usize = 300;
@@ -74,6 +76,8 @@ struct Seen {
     has_template: bool,
     /// It declares a component or a directive.
     is_component: bool,
+    /// See [`routes::takes`].
+    takes_data: bool,
 }
 
 /// What can a text be that looks like an import path?
@@ -273,6 +277,7 @@ impl Seen {
                 && (sought.template.find(text.as_bytes()).is_some()
                     || (said.is_angular && text.contains("host"))),
             is_component,
+            takes_data: routes::takes(path, text),
         }
     }
 }
@@ -457,6 +462,8 @@ pub struct Graph<'q> {
     /// Pages like `cart.mdx` through which no type gets.
     closed: HashSet<ProjectPath>,
     loaders: loaders::Loaders,
+    /// Who gets something by the name of the file.
+    routes: Routes,
     open: Vec<Open>,
 }
 
@@ -518,6 +525,7 @@ impl<'q> Graph<'q> {
             ambient: BTreeSet::new(),
             closed: HashSet::new(),
             loaders: loaders::Loaders::default(),
+            routes: Routes::default(),
             open,
         };
         graph.know(&files);
@@ -558,6 +566,9 @@ impl<'q> Graph<'q> {
         // Many files import the same, and what a relative path stands for is the same for all of them.
         let mut relative: HashMap<String, Relative> = HashMap::with_capacity(files.len());
         for (number, (path, mut seen)) in files.into_iter().enumerate() {
+            if seen.takes_data {
+                graph.routes.add(number, path.folder().as_str());
+            }
             if !seen.describes.is_empty() {
                 let keys = seen.describes.iter().flat_map(|name| graph.keys(name));
                 graph.described.insert(path.clone(), keys.collect());
@@ -613,6 +624,9 @@ impl<'q> Graph<'q> {
                     continue;
                 }
                 if let Written::Relative(to) = &written {
+                    if let Some(route) = graph.route_at(to) {
+                        graph.routes.add(number, route);
+                    }
                     let known = match relative.get_mut(to) {
                         Some(known) => known,
                         None => {
@@ -775,10 +789,16 @@ impl<'q> Graph<'q> {
             let lead = self.disk.inside(lead);
             lead.is_some_and(|lead| self.is_there(&key(lead.as_str())))
         };
+        let is_unknown =
+            |config: &&Rc<Config>| config.blind().is_some() || config.begins_anywhere();
         let is_usual = |spec: &str| {
-            let mut usual = gaps.iter().filter(|config| config.has_usual_paths());
             let spec = without_file_ending(spec);
-            usual.any(|config| config.leads(spec).iter().any(is_there))
+            // Each of them can be the one that counts for this file.
+            let mut unknown = gaps.iter().filter(is_unknown);
+            let explains = |config: &Rc<Config>| {
+                config.has_usual_paths() && config.leads(spec).iter().any(is_there)
+            };
+            unknown.all(explains)
         };
         let free = free.filter(|spec| is_free(self.own, spec, path) && !is_usual(spec));
         let free: Vec<_> = free.collect();
@@ -901,6 +921,10 @@ impl<'q> Graph<'q> {
     /// there; none for all others. The file was moved or renamed, or a build makes it. So it can have everything in it
     /// that the package around it has, whatever that is called.
     fn lost(&self, written: &Written, importer: &ProjectPath) -> Vec<String> {
+        // The routes know what is in there.
+        if matches!(written, Written::Relative(path) if self.route_at(path).is_some()) {
+            return Vec::new();
+        }
         // What a build makes can have more in it than the source.
         let is_more =
             matches!(written, Written::Relative(path) if self.built.is_more(importer, path));
@@ -953,6 +977,14 @@ impl<'q> Graph<'q> {
             [all_of(self.home(path)), within(beside.unwrap_or(""))]
         });
         keys.collect()
+    }
+
+    /// The folder of the route of which SvelteKit writes the types to this path, see `routes.rs`.
+    fn route_at<'p>(&self, path: &'p str) -> Option<&'p str> {
+        let route = routes::types_of(path)?;
+        let mut parts = routes::PARTS.iter();
+        let is_route = parts.any(|part| self.known.contains_key(&format!("{route}/{part}")));
+        is_route.then_some(route)
     }
 
     /// The keys that an import path has in this file beside those that it has in every one: what [`lost`](Self::lost)
@@ -1460,8 +1492,10 @@ impl<'q> Graph<'q> {
             if !really && self.closed.contains(file) {
                 continue;
             }
-            let new = self.near(file, really).filter(|file| seen.insert(*file));
-            queue.extend(new);
+            let by_name = self.routes.of(file).filter(|_| !really);
+            let by_name = by_name.map(|number| &self.files[number]);
+            let near = self.near(file, really).chain(by_name);
+            queue.extend(near.filter(|file| seen.insert(*file)));
         }
         Ok(seen.into_iter().chain(&files).cloned().collect())
     }

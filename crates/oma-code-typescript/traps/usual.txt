@@ -124,3 +124,18 @@ export const fact = 4; // is:fact
 === apps/docs/src/pages/index.ts
 // By its config the package means its own folder, but the bundler goes to that of the site.
 import { fact } from "@site/src/facts"; export default fact; // more:fact
+=== apps/both/package.json
+{ "name": "both", "private": true, "devDependencies": { "@sveltejs/kit": "2" } }
+=== apps/both/tsconfig.json
+{ "files": [], "references": [{ "path": "./tsconfig.tools.json" }, { "path": "./tsconfig.app.json" }] }
+=== apps/both/tsconfig.app.json
+{ "extends": "./.svelte-kit/tsconfig.json" } // open:stamp
+=== apps/both/tsconfig.tools.json
+{ "extends": "./gone.json" } // open:stamp
+=== apps/both/src/lib/stamp.ts
+export const stamp = 1;
+=== apps/both/src/tools/stamp.ts
+export const stamp = 2; // is:stamp
+=== apps/both/src/routes/page.js
+// Whether the tools read JavaScript stands in the config that is not there. So this file can be one of theirs.
+import { stamp } from "$lib/stamp"; export const first = stamp; // open:stamp

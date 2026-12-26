@@ -1,0 +1,74 @@
+=== package.json
+{ "name": "acme", "private": true, "workspaces": ["apps/*"] }
+=== apps/shop/package.json
+{ "name": "shop", "private": true, "devDependencies": { "@sveltejs/kit": "^2.0.0", "svelte": "^5.0.0" } }
+=== apps/shop/tsconfig.json
+{ "extends": "./.svelte-kit/tsconfig.json", "compilerOptions": { "strict": true } }
+=== apps/shop/src/lib/cart.ts
+export interface Cart { total: number; } // is:Cart/total
+export const cart = (): Cart => ({ total: 1 }); // use:Cart/total
+=== apps/shop/src/lib/order.ts
+export interface Order { rows: number; } // is:Order/rows
+export const order = (): Order => ({ rows: 1 }); // use:Order/rows
+=== apps/shop/src/routes/+layout.server.ts
+import { cart } from "$lib/cart";
+export const load = () => ({ cart: cart() });
+=== apps/shop/src/routes/+layout.svelte
+<script lang="ts">
+  let { data, children } = $props();
+</script>
+<p>{data.cart.total}</p> <!-- open:Cart/total -->
+{@render children()}
+=== apps/shop/src/routes/orders/+page.server.ts
+import { order } from "$lib/order";
+export const load = async ({ parent }) => {
+  const { cart } = await parent();
+  return { order: order(), sum: cart.total }; // open:Cart/total
+};
+export const actions = { send: () => ({ sent: order() }) };
+=== apps/shop/src/routes/orders/+page.ts
+export const load = ({ data }) => ({ ...data, rows: data.order.rows }); // open:Order/rows
+=== apps/shop/src/routes/orders/+page.svelte
+<script lang="ts">
+  let { data, form } = $props();
+</script>
+<p>{data.order.rows}</p> <!-- open:Order/rows -->
+<p>{form?.sent.rows}</p> <!-- open:Order/rows -->
+<p>{data.cart.total}</p> <!-- open:Cart/total -->
+=== apps/shop/src/routes/orders/Row.svelte
+<script lang="ts">
+  import type { PageData } from "./$types";
+  let { order }: { order: PageData["order"] } = $props();
+</script>
+<p>{order.rows}</p> <!-- open:Order/rows -->
+=== apps/shop/src/routes/orders/Note.svelte
+<script lang="ts">
+  import type { Note } from "./gone";
+  let { note }: { note: Note } = $props();
+</script>
+<p>{note.rows} {note.total}</p> <!-- open:Order/rows open:Cart/total -->
+=== apps/shop/src/routes/about/+page.svelte
+<script lang="ts">
+  import type { PageProps } from "./$types";
+  let { data }: PageProps = $props();
+</script>
+<p>{data.table.rows}</p>
+<p>{data.cart.total}</p> <!-- open:Cart/total -->
+=== apps/shop/src/routes/about/+page.js
+/** @type {import("./$types").PageLoad} */
+export const load = () => ({ table: { rows: 2 } }); // other:Order/rows
+=== apps/shop/src/routes/help/+page.svelte
+<script lang="ts">
+  const rows = 1, total = 2;
+</script>
+<p>{rows} {total}</p>
+=== apps/plain/package.json
+{ "name": "plain", "private": true }
+=== apps/plain/tsconfig.json
+{ "compilerOptions": { "strict": true, "module": "esnext", "moduleResolution": "bundler", "target": "es2022", "types": [] } }
+=== apps/plain/src/cart.ts
+export interface Basket { size: number; } // is:Basket/size
+export const basket = (): Basket => ({ size: 1 }); // use:Basket/size
+=== apps/plain/src/list.ts
+import type { Listed } from "./$types";
+export const first = (one: Listed) => one.size; // open:Basket/size
