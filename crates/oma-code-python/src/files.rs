@@ -177,6 +177,10 @@ impl Tree {
 pub struct Folders<'c> {
     context: &'c Context,
     known: RefCell<HashMap<String, Rc<Folder>>>,
+    /// What lies outside of the project at a path without an ending.
+    installed: RefCell<HashMap<PathBuf, Option<Module>>>,
+    /// Which packages say that others with their name belong to them.
+    shared: RefCell<HashMap<Where, bool>>,
 }
 
 /// What an import can find in one of them.
@@ -184,7 +188,8 @@ pub struct Folders<'c> {
 pub struct Folder {
     /// The names of the files with code, and which of the [`ENDINGS`] each has.
     files: HashMap<String, [bool; 2]>,
-    folders: HashSet<String>,
+    /// The names of the folders, and whether each is a package as soon as somebody has asked for that.
+    folders: HashMap<String, OnceCell<bool>>,
     /// Which files it has of [`PACKAGE`] and [`PROJECT`].
     settings: Vec<&'static str>,
 }
@@ -192,12 +197,12 @@ pub struct Folder {
 impl Folder {
     /// The names of everything in it. One that a file and a folder have comes twice.
     pub fn names(&self) -> impl Iterator<Item = &str> {
-        let names = self.files.keys().chain(&self.folders);
+        let names = self.files.keys().chain(self.folders.keys());
         names.map(String::as_str)
     }
 
     pub fn has(&self, name: &str) -> bool {
-        self.files.contains_key(name) || self.folders.contains(name)
+        self.files.contains_key(name) || self.folders.contains_key(name)
     }
 
     fn is_package(&self) -> bool {
@@ -206,7 +211,7 @@ impl Folder {
 }
 
 /// A folder in which a module is searched, or the path of one that is found there, without an ending.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum Where {
     Project(String),
     Installed(PathBuf),
@@ -223,6 +228,8 @@ impl<'c> Folders<'c> {
         Self {
             context,
             known: RefCell::default(),
+            installed: RefCell::default(),
+            shared: RefCell::default(),
         }
     }
 
@@ -371,14 +378,35 @@ impl<'c> Folders<'c> {
             }
             Where::Installed(mut path) => {
                 path.push(name);
-                (module_at(&path)?, Where::Installed(path))
+                (self.installed(&path)?, Where::Installed(path))
             }
         })
+    }
+
+    /// Many files import the same package, and each asks the disk several times.
+    fn installed(&self, path: &Path) -> Option<Module> {
+        if let Some(known) = self.installed.borrow().get(path) {
+            return *known;
+        }
+        let module = module_at(path);
+        let mut known = self.installed.borrow_mut();
+        known.insert(path.to_owned(), module);
+        module
     }
 
     /// Does a package say that others with its name belong to it? This was necessary as long as a folder without an
     /// `__init__.py` could be none.
     pub fn is_shared(&self, package: &Where) -> bool {
+        if let Some(known) = self.shared.borrow().get(package) {
+            return *known;
+        }
+        let is_shared = self.says_shared(package);
+        let mut known = self.shared.borrow_mut();
+        known.insert(package.clone(), is_shared);
+        is_shared
+    }
+
+    fn says_shared(&self, package: &Where) -> bool {
         let folder = match package {
             Where::Project(path) => match ProjectPath::new(path) {
                 Ok(path) => self.context.root().absolute(&path),
@@ -400,13 +428,16 @@ impl<'c> Folders<'c> {
     /// What has this name in a folder of the project.
     pub fn at(&self, folder: &str, name: &str) -> Option<Module> {
         let around = self.listed(folder);
-        let is_folder = around.folders.contains(name);
-        if is_folder && self.listed(&inside(folder, name)).is_package() {
+        let inner = around.folders.get(name);
+        let is_package = |known: &OnceCell<bool>| {
+            *known.get_or_init(|| self.listed(&inside(folder, name)).is_package())
+        };
+        if inner.is_some_and(is_package) {
             Some(Module::Package)
         } else if around.files.contains_key(name) {
             Some(Module::File)
         } else {
-            is_folder.then_some(Module::Folder)
+            inner.map(|_| Module::Folder)
         }
     }
 
@@ -417,7 +448,7 @@ impl<'c> Folders<'c> {
         }
         let (around, name) = path.rsplit_once('/').unwrap_or(("", path));
         let known = self.known.borrow().get(around).cloned();
-        if known.is_some_and(|around| !name.contains('.') && !around.folders.contains(name)) {
+        if known.is_some_and(|around| !name.contains('.') && !around.folders.contains_key(name)) {
             // Often it is a module, and somebody wants to know whether it is a package.
             return Rc::default();
         }
@@ -439,7 +470,7 @@ impl<'c> Folders<'c> {
             } else if let Ok(kind) = entry.file_type()
                 && (kind.is_dir() || kind.is_symlink() && entry.path().is_dir())
             {
-                folder.folders.insert(name.to_owned());
+                folder.folders.insert(name.to_owned(), OnceCell::new());
             }
         }
         let folder = Rc::new(folder);
