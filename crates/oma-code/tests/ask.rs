@@ -120,3 +120,10 @@ fn its_version_and_its_help() {
             .starts_with(b"oma-code: `rename` is no command")
     );
 }
+
+#[test]
+fn the_licences_of_its_libraries() {
+    let licences = run(&["licenses"], b"");
+    let expected = include_str!("../third-party-licenses.txt");
+    assert_eq!(String::from_utf8(licences.stdout).unwrap(), expected);
+}

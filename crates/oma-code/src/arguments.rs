@@ -41,6 +41,7 @@ pub enum Command {
     Call(String, Options),
     Help(String),
     Version,
+    Licenses,
 }
 
 /// Reads the command line. A path is relative to the folder `here`, as everywhere in a shell, or to the
@@ -64,6 +65,7 @@ pub fn command(
             options(arguments).map(|options| Command::Call(server, options))
         }
         Some("--version" | "-V") => Ok(Command::Version),
+        Some("licenses") => Ok(Command::Licenses),
         Some("--help" | "-h" | "help") => Ok(Command::Help(help())),
         Some("") => Err("say what to do".to_owned()),
         _ => match offer {
@@ -254,6 +256,8 @@ pub fn help() -> String {
       {{"operation": "references", "path": "src/cart.ts", "name": "Cart/total"}}
   oma-code mcp
       Answers a coding agent over the Model Context Protocol, on standard input and output.
+  oma-code licenses
+      Prints the licences of the libraries that are part of this program.
   oma-code --version
 
 {options}"#
@@ -318,6 +322,7 @@ mod tests {
         };
         assert_eq!(read(&call), Ok(Command::Call("1.2.3".to_owned(), options)));
         assert_eq!(read(&["--version"]), Ok(Command::Version));
+        assert_eq!(read(&["licenses"]), Ok(Command::Licenses));
         assert_eq!(read(&["-h"]), Ok(Command::Help(help())));
         for wrong in [
             &[][..],

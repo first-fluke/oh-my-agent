@@ -418,6 +418,17 @@ The workflow `code-tool-clients.yml` lets the newest official client libraries f
 and Rust, talk to `oma-code mcp`. It is started by hand: after a change to the server, or when a library has a
 new version.
 
+`oma-code licenses` prints `oma-code/third-party-licenses.txt`: the licences of everything from others that is in
+the program. `cargo-about` makes this file from `Cargo.lock`, `about.toml` says which licences are allowed, and
+`code-tool.yml` fails when the file does not fit any more. This makes it again. When it says `Partial not found`
+and the name of a crate, `about.toml` has to say where the text of that crate is.
+
+```sh
+cargo install --locked --version 0.9.3 --features cli --root target/tools cargo-about
+cd oma-code
+../target/tools/bin/cargo-about generate --locked --fail --output-file third-party-licenses.txt ../about.hbs
+```
+
 ## Release
 
 `oma-code` has a version of its own and releases of its own, like `oma-code-v0.1.0`, because the CLI is

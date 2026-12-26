@@ -32,6 +32,9 @@ static ALLOCATOR: mimalloc::MiMalloc = mimalloc::MiMalloc;
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 
+/// Those of the libraries in this program. `crates/README.md` says how the file is made.
+const LICENSES: &str = include_str!("../third-party-licenses.txt");
+
 /// More is no question. The longest part of one is the earlier text of a file.
 const LARGEST_QUESTION: u64 = 16 * 1024 * 1024;
 
@@ -102,6 +105,7 @@ fn main() -> ExitCode {
         Ok(Command::Call(server, options)) => with_room(|| mcp::call(&server, &options, &Crates)),
         Ok(Command::Help(help)) => print(help.trim_end()).map(|()| 0),
         Ok(Command::Version) => print(&format!("oma-code {VERSION}")).map(|()| 0),
+        Ok(Command::Licenses) => print(LICENSES.trim_end()).map(|()| 0),
         Err(message) => Err(message),
     };
     ExitCode::from(done.unwrap_or_else(|message| {
