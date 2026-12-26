@@ -251,6 +251,35 @@ print('total', 'Item')
     ]);
 }
 
+/// A `lambda` in the head of a function has parameters of its own.
+#[test]
+fn a_lambda_in_the_head_of_a_function() {
+    check(&[(
+        "cart.py",
+        r"
+total = 1  # is:total
+def price(one=lambda a, total: total, two=lambda a, **total: total):
+    return total  # use:total
+",
+    )]);
+}
+
+#[test]
+fn a_keyword_does_not_get_into_a_lambda() {
+    super::check(&[(
+        "cart.py",
+        r"
+class Cart:
+    def __init__(self, one=lambda a, total: a, **more):
+        self.total = 1  # is:Cart/total
+Cart(total=1)  # open:Cart/total
+
+def add(size, one=lambda a, /: a): ...  # is:size
+add(size=1)  # use:size
+",
+    )]);
+}
+
 /// What a class makes, behind values whose class the text says.
 #[test]
 fn members_of_plain_values() {

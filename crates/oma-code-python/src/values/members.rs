@@ -367,9 +367,17 @@ impl Values<'_, '_> {
         })
     }
 
-    /// The place that declares this member, when there is only one. What the body of a class makes counts more than what its
-    /// methods set, and of these the first one counts.
+    /// The place that declares this member, when there is only one.
     pub fn declaration(&self, value: &Value, name: &str) -> Option<Spot> {
+        let (read, places) = self.declarations(value, name)?;
+        let [place] = places[..] else { return None };
+        // An import binds a member but its definition is in another module.
+        (read.tokens.role_of(place) != Role::Import).then(|| self.spot(&read, place))
+    }
+
+    /// The places where the first class that has this member declares it, and the file with them. What the body of a class
+    /// makes counts more than what its methods set, and of these the first one counts.
+    pub fn declarations(&self, value: &Value, name: &str) -> Option<(Rc<Read>, Vec<usize>)> {
         let (class, first) = match value {
             Value::Object(class) | Value::Class(class) => (class, 0),
             Value::Super(class) => (class, 1),
@@ -408,19 +416,15 @@ impl Values<'_, '_> {
                         && tokens.decorators(first + 1).is_empty()
                         && owners.made_by(Scope::Function(first)).eq([first + 3])
                         && !is_changed(tokens, tokens.at(class.offset)?, name);
-                    return plain.then(|| self.spot(&read, own.set[0]));
+                    return plain.then(|| (Rc::clone(&read), own.set.clone()));
                 }
                 if is_changed(&read.tokens, first, name) {
                     return None;
                 }
                 places.extend(own.set.iter().filter(|at| method(at) == Some(first)));
             }
-            match places[..] {
-                [] => {}
-                // An import binds a member but its definition is in another module.
-                [place] if read.tokens.role_of(place) == Role::Import => return None,
-                [place] => return Some(self.spot(&read, place)),
-                _ => return None,
+            if !places.is_empty() {
+                return Some((read, places));
             }
         }
         None
