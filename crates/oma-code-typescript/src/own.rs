@@ -82,6 +82,8 @@ pub struct Own<'d> {
     abouts: RefCell<HashMap<String, Rc<About>>>,
     /// Does any `package.json` ask for a tool that brings names in?
     has_suppliers: OnceCell<bool>,
+    /// By import path, see [`leads`](Self::leads).
+    leads: RefCell<HashMap<String, Rc<[String]>>>,
     sources: RefCell<HashMap<String, Option<Source>>>,
     /// The same with packages that have no source.
     files: RefCell<HashMap<String, Option<Source>>>,
@@ -167,6 +169,7 @@ impl<'d> Own<'d> {
             modules: RefCell::default(),
             abouts: RefCell::default(),
             has_suppliers: OnceCell::new(),
+            leads: RefCell::default(),
             sources: RefCell::default(),
             files: RefCell::default(),
         }
@@ -445,8 +448,17 @@ impl<'d> Own<'d> {
         modules
     }
 
+    /// Is there a folder in which something can lie at this path? Most of the paths that are tried here lead into one
+    /// that nobody has made.
+    fn is_possible(&self, path: &str) -> bool {
+        folder(path).is_some_and(|at| self.disk.is_folder(at))
+    }
+
     /// The file with source that a path stands for, whatever its ending is, or a folder.
     fn source_at(&self, path: &str) -> Option<String> {
+        if !self.is_possible(path) {
+            return None;
+        }
         // Perhaps all files are listed already.
         let files = self.disk.listing(self.disk.root());
         without_ending(&self.disk.inside(path)?).find_map(|name| {
@@ -458,6 +470,9 @@ impl<'d> Own<'d> {
 
     /// The same for a file with one of these endings, but not for one that a build has made.
     fn written_at(&self, path: &str, endings: &[&'static str]) -> Option<String> {
+        if !self.is_possible(path) {
+            return None;
+        }
         without_ending(&self.disk.inside(path)?).find_map(|name| {
             let ending = listed_ending(self.disk.files(), &name, endings)?;
             let file = ProjectPath::new(&(name + ending)).ok()?;
@@ -554,8 +569,31 @@ impl<'d> Own<'d> {
             return Some(source);
         }
         let mut ways = ways.iter();
-        let file = ways.find_map(|way| made_from(home, way, |path| self.source_at(path)))?;
+        let file = ways.find_map(|way| self.made_from(home, way, |path| self.source_at(path)))?;
         Some(Source { file, plain: false })
+    }
+
+    /// The file that this one was made from: `dist/types/a.d.ts` from `src/a.ts`.
+    fn made_from(
+        &self,
+        home: &str,
+        way: &Target,
+        at: impl Fn(&str) -> Option<String>,
+    ) -> Option<String> {
+        // Most packages have only one of them. A path that leads out again does not need it.
+        let leads_out = way.path.contains("..");
+        let folders = ["src", "source", "lib"].map(|name| join(home, name));
+        let folders = folders.iter();
+        let folders = folders.filter(|folder| leads_out || self.disk.is_folder(folder));
+        let folders: Vec<_> = folders.collect();
+        let ends = std::iter::successors(Some(way.path.as_str()), |way| {
+            way.split_once('/').map(|(_, rest)| rest)
+        });
+        let mut ends = ends.skip(usize::from(way.is_named));
+        ends.find_map(|end| {
+            let mut tries = folders.iter().map(|folder| join(folder, end));
+            tries.find_map(|path| at(&path))
+        })
     }
 
     /// The import paths that `"imports": {"#ui": "@acme/ui"}` stands for, in any package.
@@ -579,16 +617,20 @@ impl<'d> Own<'d> {
     /// Every path that an import path can lead to in the repository, without its ending: each one that a
     /// `package.json` names for it, built or not, and the source behind them. For a path like `#inner`
     /// those of all packages, because only the compiler knows whose it is.
-    pub fn leads(&self, spec: &str) -> Vec<String> {
+    pub fn leads(&self, spec: &str) -> Rc<[String]> {
+        if let Some(known) = self.leads.borrow().get(spec) {
+            return known.clone();
+        }
         let is_inner = spec.starts_with('#');
         let homes = match is_inner {
             true => self.importing().to_vec(),
             false => Vec::from_iter(self.folder(package(spec))),
         };
-        homes
-            .iter()
-            .flat_map(|home| self.leads_in(home, spec))
-            .collect()
+        let leads = homes.iter().flat_map(|home| self.leads_in(home, spec));
+        let leads: Rc<[_]> = leads.collect();
+        let mut all = self.leads.borrow_mut();
+        all.insert(spec.to_owned(), leads.clone());
+        leads
     }
 
     fn leads_in(&self, home: &str, spec: &str) -> Vec<String> {
@@ -615,7 +657,8 @@ impl<'d> Own<'d> {
             let script = || self.written_at(path, &SCRIPTS);
             self.source_at(path).or_else(script)
         };
-        named.filter_map(|way| made_from(&home, way, at)).collect()
+        let files = named.filter_map(|way| self.made_from(&home, way, at));
+        files.collect()
     }
 
     /// The same for a path like `#inner` in this file. The next `package.json` above it says what that means.
@@ -626,8 +669,9 @@ impl<'d> Own<'d> {
         home.map_or(Vec::new(), |home| {
             let mut leads = self.leads_in(home, spec);
             // `"#ui": "@acme/ui"`
-            let renamed = self.renamed_in(home, spec).into_iter();
-            leads.extend(renamed.flat_map(|target| self.leads(&target)));
+            for target in self.renamed_in(home, spec) {
+                leads.extend(self.leads(&target).iter().cloned());
+            }
             leads
         })
     }
@@ -686,19 +730,6 @@ fn listed_ending(
     let near = near.map_while(|file| file.as_str().strip_prefix(name));
     let is_there = |ending: &&&str| near.clone().any(|other| other == **ending);
     endings.iter().find(is_there).copied()
-}
-
-/// The file that this one was made from: `dist/types/a.d.ts` from `src/a.ts`, or from `a.ts`.
-fn made_from(home: &str, way: &Target, at: impl Fn(&str) -> Option<String>) -> Option<String> {
-    let ends = std::iter::successors(Some(way.path.as_str()), |way| {
-        way.split_once('/').map(|(_, rest)| rest)
-    });
-    let mut ends = ends.skip(usize::from(way.is_named));
-    ends.find_map(|end| {
-        let folders = ["src", "source", "lib", ""];
-        let mut tries = folders.iter().map(|at| format!("{at}/{end}"));
-        tries.find_map(|path| at(&join(home, &path)))
-    })
 }
 
 /// The first file that is found on one of these ways, and whether the compiler finds the same one by itself.

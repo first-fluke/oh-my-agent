@@ -161,6 +161,7 @@ impl Graph<'_> {
         self.around.take();
         self.near.take();
         self.leads.take();
+        self.meant.take();
         self.read.take();
     }
 
