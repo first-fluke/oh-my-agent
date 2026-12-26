@@ -1,0 +1,82 @@
+name: Measure ty inside against main
+
+on:
+  push:
+    branches: [gracefullight/tmp-ty-threads]
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  measure:
+    name: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-26.04-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    env:
+      CARGO_INCREMENTAL: "0"
+      TREES: ${{ github.workspace }}/.known/trees
+      PUB_CACHE: ${{ github.workspace }}/.known/pub
+      TOOLS: ${{ github.workspace }}/.known/tools
+      # The commit before `ty` came inside, and main now.
+      BEFORE: "5db99155d4bc7ed3dbaeb975a8e8c8947f96b636"
+      MAIN: "ceddc09174d9a1673f7bba0585f6a843cc9ea224"
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+
+      - name: Install the toolchain and a C compiler for musl
+        working-directory: crates
+        run: |
+          rustup toolchain install
+          rustup target add "$(uname -m)-unknown-linux-musl"
+          sudo apt-get update --quiet
+          sudo apt-get install --yes --quiet musl-tools
+          echo "CC_$(uname -m)_unknown_linux_musl=musl-gcc" >> "$GITHUB_ENV"
+
+      - name: The programs
+        run: |
+          mkdir -p programs
+          target="$(uname -m)-unknown-linux-musl"
+          export CARGO_TARGET_DIR=$PWD/target
+          git fetch --quiet --depth 1 origin "$BEFORE" && git worktree add --quiet --detach ../before "$BEFORE"
+          git fetch --quiet --depth 1 origin "$MAIN" && git worktree add --quiet --detach ../main "$MAIN"
+          for one in before main new; do
+            folder=../$one
+            [ "$one" = new ] && folder=.
+            (cd "$folder/crates" && time cargo build --quiet --release --locked --package oma-code --target "$target")
+            cp "target/$target/release/oma-code" "programs/$one"
+          done
+          ls -l programs
+
+      - name: Install bun and uv
+        run: |
+          npm install --global bun@1.5.0
+          python -m pip install --disable-pip-version-check uv==0.14.0
+
+      - name: Ask
+        run: |
+          python crates/check/check.py tools "$TOOLS"
+          for repo in litestar opentelemetry-python; do
+            python crates/check/check.py prepare "$repo" --trees "$TREES"
+            python measure/turns.py --trees "$TREES" --repo "$repo" --n 60 --rounds 3 --out "turns-$repo.jsonl" \
+              "before=$PWD/programs/before=$TOOLS" "main=$PWD/programs/main=$TOOLS" "new=$PWD/programs/new=$TOOLS" \
+              | tee -a "$GITHUB_STEP_SUMMARY"
+          done
+
+      - uses: actions/upload-artifact@v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: turns-${{ matrix.os }}
+          path: turns-*.jsonl
+          retention-days: 7
