@@ -448,6 +448,16 @@ import { total } from "../a/subject";
         let mut compiler = Compiler::start(graph.context, disk).unwrap();
         let config: Rc<str> = disk.full(&path("tsconfig.json")).into();
         let all = graph.read_by(Some(&config)).unwrap();
+        let importers = || graph.near(&middle, true).cloned().collect::<Vec<_>>();
+        let ambient = graph.around(&other).unwrap();
+        let before = importers();
+        assert!(before.contains(&last));
+        graph.release_traversals();
+        assert!(graph.orders.borrow().is_empty());
+        assert!(graph.near.borrow().is_empty());
+        assert_eq!(graph.read_by(Some(&config)).unwrap(), all);
+        assert_eq!(graph.around(&other).unwrap(), ambient);
+        assert_eq!(importers(), before);
         assert_eq!(groups.len(), 3);
         for group in groups {
             let needs_kit = !group.files.contains(&other);
