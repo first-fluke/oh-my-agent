@@ -11,7 +11,7 @@ summaries to spot which persona is churning.
 <!-- unstars-end -->
 
 <!-- current-start -->
-## Current (1545)
+## Current (1549)
 
 - @05hhh35 — 2026-03-07
 - @0617Allience — 2026-05-23
@@ -141,6 +141,7 @@ summaries to spot which persona is churning.
 - @AXE-V — 2026-08-13
 - @Axelvrdn — 2026-05-20
 - @ayoinc — 2026-09-11
+- @azad25 — 2026-12-25
 - @azestkingscrown — 2026-11-12
 - @azizsayadi1155 — 2026-05-10
 - @azla-leomin9 — 2026-05-21
@@ -889,6 +890,7 @@ summaries to spot which persona is churning.
 - @losscutime-bit — 2026-03-07
 - @loveholi3 — 2026-11-06
 - @lowtidebuild — 2026-05-18
+- @LQY-BBQ — 2026-12-25
 - @LsMin124 — 2026-04-24
 - @lsy041015 — 2026-11-06
 - @ltyfyahmdrwml-star — 2026-02-04
@@ -933,6 +935,7 @@ summaries to spot which persona is churning.
 - @masakioui — 2026-03-19
 - @massinlaaouaj — 2026-03-29
 - @Masterofowls — 2026-06-17
+- @mathurshubham95 — 2026-12-25
 - @MatiasCollan — 2026-02-13
 - @mattloker — 2026-02-04
 - @maxmaximov — 2026-03-29
@@ -1311,6 +1314,7 @@ summaries to spot which persona is churning.
 - @stomx — 2026-03-26
 - @StormiFrog — 2026-12-22
 - @strauss-vasconcelos — 2026-03-22
+- @streber42 — 2026-12-25
 - @stribus — 2026-02-12
 - @styayur — 2026-12-21
 - @suetin — 2026-05-24
