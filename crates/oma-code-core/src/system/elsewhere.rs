@@ -2,22 +2,18 @@
 
 use std::path::Path;
 
-use super::{Kind, State};
+use super::There;
 
 /// Nothing here is asked for on another disk.
-pub(crate) fn is_apfs(_: &Path) -> bool {
-    false
-}
-
-pub(crate) fn there(_: &Path) -> Option<(Kind, u32)> {
+pub(crate) fn apfs(_: &Path) -> Option<u32> {
     None
 }
 
-pub(crate) fn disk(_: &Path) -> Option<u64> {
+pub(crate) fn there(_: &Path) -> Option<There> {
     None
 }
 
-pub(crate) fn state(_: &Path, _: u64) -> Option<State> {
+pub(crate) fn inside(_: &Path) -> Option<Vec<(String, There)>> {
     None
 }
 

@@ -11,9 +11,9 @@ mod unix;
 mod windows;
 
 #[cfg(not(target_os = "macos"))]
-pub(crate) use elsewhere::{Mapped, disk, is_apfs, map, state, there, unpack};
+pub(crate) use elsewhere::{Mapped, apfs, inside, map, there, unpack};
 #[cfg(target_os = "macos")]
-pub(crate) use macos::{Mapped, disk, is_apfs, map, state, there, unpack};
+pub(crate) use macos::{Mapped, apfs, inside, map, there, unpack};
 #[cfg(unix)]
 pub use unix::own_folder;
 #[cfg(unix)]
@@ -43,6 +43,17 @@ pub(crate) struct State {
     /// The number that it has on the disk.
     pub(crate) number: u32,
     pub(crate) size: u32,
+}
+
+/// What the system says about something without opening it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct There {
+    pub(crate) kind: Kind,
+    /// How many entries a folder has.
+    pub(crate) entries: u32,
+    /// The number of the disk on which it lies, see [`apfs`].
+    pub(crate) disk: u32,
+    pub(crate) state: State,
 }
 
 /// How much memory this process uses, in MB. Above its limit [`guard`](crate::Context::guard) ends the question, and
