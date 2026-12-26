@@ -82,3 +82,9 @@ class Wide extends Square {
   @override
   set side(double value) => super.side = value;
 }
+
+double sideOf(Square square, {double? side}) {
+  Square(:side) = square;
+  (:side, y: _) = (side: side + 1, y: 2);
+  return side;
+}

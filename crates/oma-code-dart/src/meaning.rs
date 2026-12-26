@@ -5,15 +5,17 @@ use crate::names;
 use crate::project::Whose;
 use crate::scope::class_around;
 use crate::syntax::ast::{Flags, Kind, N, Ns};
-use crate::types::{Look, Types};
+use crate::types::{Look, Ty, Types};
 
 #[derive(Clone, Copy)]
 pub enum Meaning<'a> {
     /// These declarations: one, both halves of a property, or the same variable in several cases.
     Found(Ns<'a>),
-    /// It is the own name of this declaration, and may stand for others besides: `:final x` reads a getter, and `super.x`
-    /// hands a value on to a parameter of the constructor above.
-    Own(N<'a>, Ns<'a>),
+    /// It is the own name of this declaration.
+    Own(N<'a>),
+    /// Two things at once. The first is what it declares itself, or a variable that it sets. The second is what it
+    /// takes or hands on: `:final x` reads a getter, and `super.x` gives a value to a parameter above.
+    Both(Ns<'a>, Result<Ns<'a>, Doubt<'a>>),
     /// Something that no declaration has, like a label of a loop or a field of a record.
     Nothing,
     /// A member of a value whose type is `dynamic`.
@@ -45,16 +47,16 @@ pub fn by_place<'a>(types: &mut Types<'_, 'a>, name: N<'a>) -> Option<Meaning<'a
     let look = match parent.kind {
         // own names
         Kind::Parameter(param) if name.is(param.name) => return Some(parameter(types, parent)),
-        Kind::VariablePattern { assigns: false, .. } => return Some(variable(types, parent)),
+        Kind::VariablePattern { .. } => return variable(types, parent),
         Kind::Constructor(one) | Kind::Primary(one) if name.is(one.name) => {
-            return Some(Meaning::Own(parent, &[]));
+            return Some(Meaning::Own(parent));
         }
         Kind::Constructor(one) if name.is(one.head) => {
             // `new() { … }` has no other name.
             let class = class_around(parent).filter(|class| class.name() == name.word());
             return Some(match class {
                 Some(class) => Meaning::Found(types.project.world.arena.list(&[class])),
-                None => Meaning::Own(parent, &[]),
+                None => Meaning::Own(parent),
             });
         }
         Kind::Class(_)
@@ -66,7 +68,7 @@ pub fn by_place<'a>(types: &mut Types<'_, 'a>, name: N<'a>) -> Option<Meaning<'a
         | Kind::Directive(_)
             if name.is(parent.name_node()) =>
         {
-            return Some(Meaning::Own(parent, &[]));
+            return Some(Meaning::Own(parent));
         }
 
         // names that stand for nothing that is declared
@@ -83,7 +85,7 @@ pub fn by_place<'a>(types: &mut Types<'_, 'a>, name: N<'a>) -> Option<Meaning<'a
             Some(call) if !matches!(call.kind, Kind::Record(_)) => types.labelled(call, parent),
             _ => return Some(Meaning::Nothing),
         },
-        Kind::FieldPattern { name: own, .. } if name.is(own) => types.pattern_field(parent),
+        Kind::FieldPattern { name: own, .. } if name.is(own) => read_by(types, parent),
         Kind::FieldInitializer { name: own, .. } if own == name => types.field(parent, name),
         Kind::ConstructorCall { name: own, .. } if name.is(own) => types.constructor_in(parent),
         Kind::EnumConstant(constant) if name.is(constant.constructor) => {
@@ -116,19 +118,22 @@ fn parameter<'a>(types: &mut Types<'_, 'a>, param: N<'a>) -> Meaning<'a> {
         return Meaning::of(types.field(param, name), name);
     }
     if !param.has(Flags::SUPER) {
-        return Meaning::Own(param, &[]);
+        return Meaning::Own(param);
     }
-    match types.super_parameter(param) {
-        Ok(above) => {
-            let above: Vec<N> = above.declaration.into_iter().collect();
-            Meaning::Own(param, types.project.world.arena.list(&above))
-        }
-        Err(doubt) => Meaning::Unknown(doubt),
+    let above = types.super_parameter(param).map(|above| above.declaration);
+    let arena = types.project.world.arena;
+    match above.transpose() {
+        None => Meaning::Own(param),
+        Some(above) => Meaning::Both(arena.list(&[param]), above.map(|one| arena.list(&[one]))),
     }
 }
 
-/// `Circle(:final radius)` reads the getter `radius` and declares a variable with the same name.
-fn variable<'a>(types: &mut Types<'_, 'a>, pattern: N<'a>) -> Meaning<'a> {
+/// `Circle(:final radius)` reads the getter `radius` and declares a variable with the same name, and
+/// `Circle(:radius) = circle` sets one that is there. Nothing: it only sets a variable.
+fn variable<'a>(types: &mut Types<'_, 'a>, pattern: N<'a>) -> Option<Meaning<'a>> {
+    let Kind::VariablePattern { name, assigns, .. } = pattern.kind else {
+        return None;
+    };
     let field = pattern
         .ancestors()
         .find(|node| !matches!(node.kind, Kind::CastPattern { .. } | Kind::NullPattern(_)));
@@ -141,13 +146,33 @@ fn variable<'a>(types: &mut Types<'_, 'a>, pattern: N<'a>) -> Meaning<'a> {
             }
         )
     });
-    match field.map(|field| types.pattern_field(field)) {
-        Some(Look::Found(member)) => Meaning::Own(pattern, member.found),
-        Some(Look::Unknown(doubt)) => Meaning::Unknown(doubt),
-        Some(Look::Nobody) => {
-            Meaning::Unknown(Doubt::missing("the field {} is not found", pattern.name()))
-        }
-        _ => Meaning::Own(pattern, &[]),
+    let read = match field.map(|field| read_by(types, field)) {
+        Some(Look::Found(member)) => Some(Ok(member.found)),
+        Some(Look::Unknown(doubt)) => Some(Err(doubt)),
+        Some(Look::Nobody) => Some(Err(Doubt::missing(
+            "the field {} is not found",
+            name.word(),
+        ))),
+        Some(Look::Dynamic) => Some(Err(Doubt::untyped(name.word()))),
+        _ => None,
+    };
+    if !assigns {
+        let own = types.project.world.arena.list(&[pattern]);
+        return Some(read.map_or(Meaning::Own(pattern), |read| Meaning::Both(own, read)));
+    }
+    let read = read?;
+    let set = Meaning::of(types.name(name), name);
+    Some(match set {
+        Meaning::Found(set) => Meaning::Both(set, read),
+        _ => read.map_or_else(Meaning::Unknown, Meaning::Found),
+    })
+}
+
+/// What a field of a pattern reads. Those of a record are declared nowhere, whatever its type is.
+fn read_by<'a>(types: &mut Types<'_, 'a>, field: N<'a>) -> Look<'a> {
+    match field.parent().map(|whole| whole.kind) {
+        Some(Kind::RecordPattern(_)) => Look::Implied(Ty::Dynamic),
+        _ => types.pattern_field(field),
     }
 }
 

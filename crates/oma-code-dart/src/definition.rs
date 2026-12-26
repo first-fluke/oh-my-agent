@@ -15,7 +15,7 @@ use crate::packages::Choices;
 use crate::project::Project;
 use crate::scope::class_around;
 use crate::syntax::arena::Arena;
-use crate::syntax::ast::{Kind, N};
+use crate::syntax::ast::{Flags, Kind, N, Ns};
 use crate::types::Types;
 use crate::world::{F, World};
 
@@ -25,6 +25,28 @@ pub fn definition(
     context: &Context,
     places: &[Place],
     named_sdk: Option<&str>,
+) -> Answer<Vec<Vec<Declaration>>> {
+    declared(context, places, named_sdk, false)
+}
+
+/// The same for a question about uses. There a name also means the variable that it declares itself, as in
+/// `case Cart(:final total)`.
+///
+/// # Errors
+/// The question is over, or a file with one of the places cannot be read.
+pub fn meanings(
+    context: &Context,
+    places: &[Place],
+    named_sdk: Option<&str>,
+) -> Answer<Vec<Vec<Declaration>>> {
+    declared(context, places, named_sdk, true)
+}
+
+fn declared(
+    context: &Context,
+    places: &[Place],
+    named_sdk: Option<&str>,
+    for_uses: bool,
 ) -> Answer<Vec<Vec<Declaration>>> {
     let arena = Arena::default();
     let mut names = Vec::new();
@@ -62,7 +84,7 @@ pub fn definition(
             match name(&world, file, place.at) {
                 Ok(name) => {
                     let types = &mut projects[choices.of(&world, file).unwrap_or_default()];
-                    leads_to.add(name.word(), declarations(types, name));
+                    leads_to.add(&world, name, meaning(types, name), for_uses);
                 }
                 Err(doubt) => leads_to.doubt = Some(doubt),
             }
@@ -83,8 +105,10 @@ pub fn definition(
             let (path, message) = (place.path.clone(), doubt.to_string());
             open.push(Open::at(path, place.at, doubt.why, message));
         }
-        let declared = leads_to.nodes.iter().map(|node| declared_at(&world, node));
-        declared.collect()
+        let besides = leads_to.besides.iter();
+        let besides = besides.filter(|node| !leads_to.nodes.contains(node));
+        let nodes = leads_to.nodes.iter().chain(besides);
+        nodes.map(|node| declared_at(&world, node)).collect()
     });
     let all = all.collect();
     Ok(Found::new(all, open))
@@ -94,6 +118,8 @@ pub fn definition(
 #[derive(Default)]
 struct LeadsTo<'a> {
     nodes: Vec<N<'a>>,
+    /// A variable or a parameter that the name also stands for. That is the same in every case.
+    besides: Ns<'a>,
     doubt: Option<Doubt<'a>>,
     /// In one of the cases nobody has the name. A file for one condition need not have what another one has, so that
     /// counts only when nothing is found at all.
@@ -101,16 +127,37 @@ struct LeadsTo<'a> {
 }
 
 impl<'a> LeadsTo<'a> {
-    fn add(&mut self, name: &str, found: Result<Vec<N<'a>>, Doubt<'a>>) {
+    fn add(&mut self, world: &World<'a>, name: N<'a>, meaning: Meaning<'a>, for_uses: bool) {
+        let word = name.word();
+        let found = match meaning {
+            Meaning::Found(all) => Ok(all),
+            Meaning::Own(node) => Ok(world.arena.list(&[node])),
+            Meaning::Both(own, others) => {
+                let is_own = own.iter().any(|node| Some(*node) == name.parent());
+                let is_named = if for_uses {
+                    !is_covered(world, own, others)
+                } else {
+                    // Who asks where something is declared stands there already.
+                    !is_own
+                };
+                if is_named {
+                    self.besides = own;
+                }
+                others
+            }
+            Meaning::Nothing => Err(Doubt::undecided("nothing declares {}", word)),
+            Meaning::Untyped => Err(Doubt::untyped(word)),
+            Meaning::Unknown(doubt) => Err(doubt),
+        };
         match found {
             Ok(nodes) => {
                 for node in nodes {
-                    if !self.nodes.contains(&node) {
+                    if !self.nodes.contains(node) {
                         self.nodes.push(node);
                     }
                 }
             }
-            Err(doubt) if doubt.says_nobody(name) => {
+            Err(doubt) if doubt.says_nobody(word) => {
                 self.nobody.get_or_insert(doubt);
             }
             Err(doubt) => {
@@ -118,6 +165,14 @@ impl<'a> LeadsTo<'a> {
             }
         }
     }
+}
+
+/// Are the uses of this parameter also uses of what it stands for? That is so for `super.x`. But when the constructor
+/// above is not in the project, nobody lists them.
+fn is_covered<'a>(world: &World<'a>, own: Ns<'a>, others: Result<Ns<'a>, Doubt<'a>>) -> bool {
+    let is_parameter = |node: &N| matches!(node.kind, Kind::Parameter(_)) && node.has(Flags::SUPER);
+    let is_ours = |node: &N<'a>| world.file_of(node).own.is_some();
+    own.iter().all(is_parameter) && others.is_ok_and(|others| others.iter().all(is_ours))
 }
 
 /// The names that can stand at a place, as offsets: in `'$a$b'` there are two, and outside of a text `a$b` is one.
@@ -165,21 +220,6 @@ fn name<'a>(world: &World<'a>, file: F<'a>, at: Position) -> Result<N<'a>, Doubt
         .first()
         .map(|name| world.arena.text(&world.text(file)[name.clone()]));
     Err(name.map_or(none, |name| Doubt::new(Why::Text, text, name)))
-}
-
-/// What a name leads to.
-fn declarations<'a>(types: &mut Types<'_, 'a>, name: N<'a>) -> Result<Vec<N<'a>>, Doubt<'a>> {
-    match meaning(types, name) {
-        Meaning::Found(all) => Ok(all.to_vec()),
-        Meaning::Own(node, []) => Ok(vec![node]),
-        Meaning::Own(_, others) => Ok(others.to_vec()),
-        Meaning::Nothing => Err(Doubt::undecided("nothing declares {}", name.word())),
-        Meaning::Untyped => {
-            let text = "{} stands on a value of type dynamic";
-            Err(Doubt::new(Why::Untyped, text, name.word()))
-        }
-        Meaning::Unknown(doubt) => Err(doubt),
-    }
 }
 
 /// The place of the name of a declaration.

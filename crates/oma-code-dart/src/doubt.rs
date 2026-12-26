@@ -32,6 +32,11 @@ impl<'a> Doubt<'a> {
         Doubt::new(Why::Missing, text, name)
     }
 
+    /// A member of a value that can be anything.
+    pub fn untyped(name: &'a str) -> Self {
+        Doubt::new(Why::Untyped, "{} stands on a value of type dynamic", name)
+    }
+
     /// Everything is known where this name could be declared, and it is not.
     pub fn nobody(name: &'a str) -> Self {
         Doubt::missing(NOBODY, name)
