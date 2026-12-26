@@ -269,6 +269,11 @@ impl<'l> Look<'l, '_> {
                 self.names(type_);
                 self.typed(self.checker.type_at(self.file, type_)?.as_ref())?;
             }
+            Role::Told(of) => {
+                self.names(of);
+                self.typed(self.checker.type_at(self.file, of)?.as_ref())?;
+                self.narrowed(of, None)?;
+            }
             Role::Attribute(attributes) => {
                 self.tag(attributes.parent())?;
                 let found = self.keyed(attributes, &name.text())?;

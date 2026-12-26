@@ -70,7 +70,7 @@ fn unsaid(checker: Checker, places: &Places) -> Result<Vec<(ProjectPath, u32)>, 
                 }
                 Role::Name if is_element(name) || is_label(name) => Ok(false),
                 Role::Name => is_unsaid(checker, &file.key, symbol.as_ref()),
-                Role::Value => Ok(is_component(name)),
+                Role::Value | Role::Told(_) => Ok(is_component(name)),
                 // `const { total } = await import("#imports")` or `const { total } = all`
                 Role::Taken(pattern) => {
                     if import_path(name).is_some_and(|path| path.starts_with('#')) {

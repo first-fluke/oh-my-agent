@@ -341,7 +341,7 @@ impl<'q> Search<'q> {
             unseens: &Unseens::default(),
         };
         // For a name that is imported it does not matter which types there are.
-        let is_plain = matches!(Role::of(name), Role::Name | Role::Value);
+        let is_plain = matches!(Role::of(name), Role::Name | Role::Value | Role::Told(_));
         let found = checker.find(|| self.say(lead, &behind, false))?;
         if let Ok(Some(said)) = found {
             // Nobody expects this key of an object, or knows the type of what stands in front of the name.

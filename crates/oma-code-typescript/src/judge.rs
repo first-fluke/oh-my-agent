@@ -10,7 +10,7 @@ use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::mem;
 use std::ops::Range;
 
-use oma_code_core::{ProjectPath, Refusal, Why};
+use oma_code_core::{ProjectPath, Refusal, UseKind, Why};
 
 use crate::definition::made::{Unseen, Unseens};
 use crate::disk::is_declaration;
@@ -35,6 +35,7 @@ use crate::walk::Walk;
 use crate::ways::Import;
 
 mod loaded;
+mod quoted;
 
 /// Declarations that get their meaning from outside: keys of objects and patterns, and attributes.
 const KEYS: [Kind; 7] = [
@@ -55,6 +56,8 @@ pub type Places = BTreeMap<ProjectPath, Vec<Range<u32>>>;
 pub enum Verdict {
     /// It means the symbol.
     Use,
+    /// It names the symbol although nobody gets it there, see `judge/quoted.rs`.
+    Named(UseKind),
     /// It certainly does not.
     Other,
     /// Nobody declares it: the compiler expects nothing of the objects with these keys, or a type takes every
@@ -429,11 +432,15 @@ impl<'q> Judge<'q> {
                     }
                     false
                 }
-                Role::Taken(pattern) => {
-                    let of = self.checker.type_at(&file, pattern)?;
-                    let property = of.map(|of| self.checker.property(&of, &text));
+                Role::Taken(of) | Role::Told(of) => {
+                    let type_ = self.checker.type_at(&file, of)?;
+                    let property = type_.map(|type_| self.checker.property(&type_, &text));
+                    let value = match role {
+                        Role::Taken(pattern) => taken_apart(pattern),
+                        _ => of,
+                    };
                     !self.is_declared(property.transpose()?.flatten())?
-                        && !self.is_foreign(&file, taken_apart(pattern), &text)?
+                        && !self.is_foreign(&file, value, &text)?
                 }
                 Role::Property(of) | Role::Indexed(of) => {
                     let property = self.checker.symbol_at(&file, end - 1)?;
@@ -574,7 +581,13 @@ impl<'q> Judge<'q> {
             // A comment, a text, or a word of the language.
             return Ok(Verdict::Other);
         }
-        self.follow(&file, name, symbol)
+        let verdict = self.follow(&file, name, symbol)?;
+        Ok(
+            match verdict != Verdict::Use && self.is_mocked(&file, name) {
+                true => Verdict::Named(UseKind::Mock),
+                false => verdict,
+            },
+        )
     }
 
     /// `<shop-card />` is a member of `JSX.IntrinsicElements`. What that has only the whole project says: one file can
@@ -829,6 +842,7 @@ impl<'q> Judge<'q> {
                 Ok(BROUGHT)
             }
             Role::Value => Ok(Verdict::Other),
+            Role::Told(of) if can_be_property => self.by_text(file, name, of),
             Role::Name if self.subject.is_member => Ok(Verdict::Other),
             Role::Name => self.by_import(file, name, symbol),
             _ if !can_be_property => Ok(Verdict::Other),

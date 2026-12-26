@@ -13,7 +13,7 @@ use crate::disk::Disk;
 use crate::graph::{Graph, scan};
 use crate::own::Own;
 use crate::parts;
-use crate::traps::{ask, is_named};
+use crate::traps::{Said, ask, is_named};
 
 /// Random numbers, the same ones each time. It begins with any number.
 pub struct Random(pub u64);
@@ -99,7 +99,7 @@ fn references_to_random_declarations() {
     for ((symbol, answer), truth) in asked.iter().zip(truth) {
         let name = format!("{} at {}", symbol.name, symbol.place);
         let (have, open) = match answer {
-            Ok(answer) => answer,
+            Ok(Said { uses, open, .. }) => (uses, open),
             // Nobody can ask for `[names.total]` or `declare module "*.svg"`.
             Err(refusal) if refusal.reason == Reason::Unsupported => continue,
             Err(refusal) => {

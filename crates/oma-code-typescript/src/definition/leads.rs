@@ -112,7 +112,7 @@ impl<'l> Lead<'l> {
                 }]
             }
             Role::Property(left) | Role::Indexed(left) => vec![self.property(left)?],
-            Role::Name | Role::Value => vec![self.named()?],
+            Role::Name | Role::Value | Role::Told(_) => vec![self.named()?],
         })
     }
 
@@ -425,7 +425,7 @@ impl<'l> Lead<'l> {
             Role::Key(_) if matches!(instead, Instead::Nothing) => return Ok(self.lost(instead)),
             // `data-total` needs no declaration.
             Role::Attribute(_) if name.contains('-') => return Ok(None),
-            Role::Name | Role::Value => return Ok(self.lost(instead)),
+            Role::Name | Role::Value | Role::Told(_) => return Ok(self.lost(instead)),
             Role::Property(left) | Role::Indexed(left) => {
                 return self.unknown(left).map(Some);
             }
@@ -474,7 +474,7 @@ impl<'l> Lead<'l> {
             Role::Property(of) | Role::Indexed(of) | Role::Key(of) | Role::Taken(of) => {
                 self.checker.type_at(self.file, of)?
             }
-            Role::Name | Role::Value => return Ok(false),
+            Role::Name | Role::Value | Role::Told(_) => return Ok(false),
         };
         let name = self.name.text();
         let mut parts = Vec::from_iter(of);
@@ -562,7 +562,7 @@ impl<'l> Lead<'l> {
                 (Why::Missing, message)
             }
             None if is_word => (Why::NoName, NO_NAME.to_owned()),
-            None if Role::of(self.name) == Role::Value => match self.name.is_quoted() {
+            None if Role::of(self.name).is_text() => match self.name.is_quoted() {
                 true => (Why::Text, NO_NAME.to_owned()),
                 false => (Why::NoName, NO_NAME.to_owned()),
             },

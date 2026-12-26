@@ -17,6 +17,9 @@ pub enum Role<'t> {
     Attribute(Node<'t>),
     /// This pattern takes it out of something: `const { total } = cart`, `({ total: sum }) => sum`.
     Taken(Node<'t>),
+    /// A text that names a property of this, although nobody gets the property there: `"total" in cart`,
+    /// `spyOn(cart, "total")`, `Pick<Cart, "total">`.
+    Told(Node<'t>),
     /// It is found by its name alone, like a variable, or it is the name of a declaration.
     Name,
     /// It is no name, but a text or a number.
@@ -53,7 +56,17 @@ impl<'t> Role<'t> {
             Kind::ELEMENT_ACCESS_EXPRESSION if is_value && is(Part::ArgumentExpression) => {
                 Self::Property(entry.child(Part::Expression))
             }
-            Kind::LITERAL_TYPE => indexed(entry).map_or(Self::Value, Self::Indexed),
+            Kind::LITERAL_TYPE => match (indexed(entry), picked(entry)) {
+                (Some(of), _) => Self::Indexed(of),
+                (None, Some(of)) => Self::Told(of),
+                (None, None) => Self::Value,
+            },
+            Kind::BINARY_EXPRESSION if name.is_quoted() && is(Part::Left) && looks_for(entry) => {
+                Self::Told(entry.child(Part::Right))
+            }
+            Kind::CALL_EXPRESSION if name.is_quoted() => {
+                spied(entry, name).map_or(Self::Value, Self::Told)
+            }
             Kind::JSX_ATTRIBUTE if is(Part::Name) => Self::Attribute(entry.parent()),
             // `{ ...rest }` is no property of the object.
             Kind::BINDING_ELEMENT if !entry.child(Part::DotDotDotToken).is_missing() => Self::Name,
@@ -65,6 +78,11 @@ impl<'t> Role<'t> {
             _ if is_value && !is(Part::Name) => Self::Value,
             _ => Self::Name,
         }
+    }
+
+    /// Is it a text or a number for the compiler, whatever it names?
+    pub fn is_text(self) -> bool {
+        matches!(self, Self::Value | Self::Told(_))
     }
 }
 
@@ -104,14 +122,61 @@ pub fn bare_key(entry: Node) -> Node {
 
 /// The type `Cart` when this is the text in `Cart["total"]`, or one of those in `Cart["total" | "price"]`.
 fn indexed(literal: Node) -> Option<Node> {
+    let part = whole_union(literal);
+    let access = part.parent();
+    (access.child(Part::IndexType) == part && !part.is_missing())
+        .then(|| access.child(Part::ObjectType))
+}
+
+/// All of `"total" | "price"` around one of these texts.
+fn whole_union(literal: Node) -> Node {
     let inside = [Kind::UNION_TYPE, Kind::PARENTHESIZED_TYPE];
     let mut part = literal;
     while inside.contains(&part.parent().kind()) {
         part = part.parent();
     }
-    let access = part.parent();
-    (access.child(Part::IndexType) == part && !part.is_missing())
-        .then(|| access.child(Part::ObjectType))
+    part
+}
+
+/// The type `Cart` when this is the text in `Pick<Cart, "total">`, `Omit<Cart, "total">` or
+/// `Exclude<keyof Cart, "total">`, or one of several there.
+fn picked(literal: Node) -> Option<Node> {
+    let names = whole_union(literal);
+    let of = names.parent();
+    let called = match of.kind() {
+        Kind::TYPE_REFERENCE => of.children().next()?,
+        // `interface Order extends Omit<Cart, "total"> {}`
+        Kind::EXPRESSION_WITH_TYPE_ARGUMENTS => of.child(Part::Expression),
+        _ => return None,
+    };
+    let called = called.text();
+    let mut given = of.child(Part::TypeArguments).children();
+    let first = given.next().filter(|_| given.next() == Some(names))?;
+    match &*called {
+        "Pick" | "Omit" => Some(first),
+        "Exclude" | "Extract" if first.kind() == Kind::TYPE_OPERATOR => {
+            // `readonly` and `unique` stand only in front of other types.
+            first.children().next()
+        }
+        _ => None,
+    }
+}
+
+/// `"total" in cart`
+fn looks_for(test: Node) -> bool {
+    test.child(Part::OperatorToken).kind() == Kind::IN_KEYWORD
+}
+
+/// `cart` in `vi.spyOn(cart, "total")`, for this text. The tools for tests call it all the same.
+fn spied<'t>(call: Node<'t>, text: Node<'t>) -> Option<Node<'t>> {
+    let called = call.child(Part::Expression);
+    let name = match called.kind() {
+        Kind::PROPERTY_ACCESS_EXPRESSION => called.child(Part::Name),
+        _ => called,
+    };
+    let mut given = call.child(Part::Arguments).children();
+    let first = given.next().filter(|_| given.next() == Some(text))?;
+    (name.text() == "spyOn").then_some(first)
 }
 
 /// Is this object a pattern without a declaration: `({ total } = cart)`, `for ({ total } of carts)`, also
@@ -343,6 +408,7 @@ mod tests {
             Role::Key(node) => format!("key {}", of(node)),
             Role::Attribute(node) => format!("attribute {}", of(node)),
             Role::Taken(node) => format!("taken {}", of(node)),
+            Role::Told(node) => format!("told {}", of(node)),
             Role::Name => "name".to_owned(),
             Role::Value => "value".to_owned(),
         }
@@ -403,6 +469,34 @@ mod tests {
             ("import { \"a b|\" as c } from \"./d\";", "name"),
             ("run(\"total|\");", "value"),
             ("run(total|);", "name"),
+        ] {
+            assert_eq!(role(text), wanted, "{text}");
+        }
+    }
+
+    /// Nobody gets the property by such a text.
+    #[test]
+    fn what_a_text_names() {
+        for (text, wanted) in [
+            ("let a: Pick<Cart, \"total|\">;", "told Cart"),
+            ("let a: Omit<Cart, \"total|\" | \"price\">;", "told Cart"),
+            ("let a: Pick<Cart, (\"total|\")>;", "told Cart"),
+            ("interface A extends Omit<Cart, \"total|\"> {}", "told Cart"),
+            ("let a: Exclude<keyof Cart, \"total|\">;", "told Cart"),
+            ("let a: Extract<keyof Cart, \"total|\">;", "told Cart"),
+            (
+                "let a: Exclude<\"total|\" | \"price\", \"price\">;",
+                "value",
+            ),
+            ("let a: Exclude<Names, \"total|\">;", "value"),
+            ("let a: Record<\"total|\", Cart>;", "value"),
+            ("let a: Other<Cart, \"total|\">;", "value"),
+            ("\"total|\" in cart;", "told cart"),
+            ("\"total|\" === cart;", "value"),
+            ("vi.spyOn(cart, \"total|\");", "told cart"),
+            ("spyOn(cart, \"total|\", \"get\");", "told cart"),
+            ("spyOn(cart, \"price\", \"total|\");", "value"),
+            ("vi.fn(cart, \"total|\");", "value"),
         ] {
             assert_eq!(role(text), wanted, "{text}");
         }

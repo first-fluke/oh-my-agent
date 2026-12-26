@@ -45,7 +45,7 @@ export class Vault {
   protected seal(): void {}
 }
 export function openVault(): Vault { return new Vault(); }
-export type Tokens = Pick<Session, "token">;
+export type Tokens = Pick<Session, "token">; // quoted:Session/token for:others
 === packages/core/src/parts/engine-room.ts
 export default function ignite(power: number): number { return power; } // is:ignite
 === packages/core/src/parts/door.ts
@@ -267,7 +267,7 @@ declare const cart: Cart;
 export const s = cart["total"]; // use:Cart/total
 export const text = "total"; // other:Cart/total
 type T = Cart["total"]; // use:Cart/total
-export const p = (c: Pick<Cart, "total">) => c.total; // use:Cart/total
+export const p = (c: Pick<Cart, "total">) => c.total; // use:Cart/total quoted:Cart/total
 declare function pluck<T, K extends keyof T>(of: T, key: K): T[K];
 pluck(cart, "total"); // other:Cart/total
 const names: (keyof Cart)[] = ["total"]; // other:Cart/total

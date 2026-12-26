@@ -14,7 +14,7 @@ use crate::names::Reach;
 use crate::pinned::{Kind, Part};
 use crate::program::{self, File, Handle, Reply};
 use crate::role::{Role, is_pattern};
-use crate::statements::Statements;
+use crate::statements::{Statements, in_name};
 use crate::tree::Node;
 
 /// Who can use a declaration, as far as its outline and the text say it? This decides what is read while the
@@ -78,14 +78,14 @@ pub fn past(context: &Context, name: &str) -> Answer<Vec<(ProjectPath, Past)>> {
     )
 }
 
-/// Is a private member used here in a way that the language allows to everyone, `cart["total"]` and the type
-/// `Cart["total"]`, in one that no compiler sees, `(cart as any).total`, or where nobody checks it?
+/// Is a private member used here in a way that the language allows to everyone, `cart["total"]`, `"total" in cart` and
+/// the type `Cart["total"]`, in one that no compiler sees, `(cart as any).total`, or where nobody checks it?
 fn gets_past(path: &ProjectPath, text: &str, name: &str) -> Option<Past> {
     let word = Word::new(name, Language::TypeScript);
     let mut uses = Vec::new();
     for at in word.places(text) {
         let (before, behind) = (&text[..at], &text[at + name.len()..]);
-        if is_past(before) {
+        if is_past(before) || is_looked_for(before, behind) {
             return Some(Past::Quiet);
         }
         if can_be_member(before, behind) {
@@ -130,6 +130,16 @@ fn can_be_member(before: &str, behind: &str) -> bool {
         object.ends_with(['{', ',']) && behind.starts_with([',', '}', ':', '=', '/', '(', '<']);
     let is_property = rest.ends_with('.') && !rest.ends_with("..");
     is_attribute || is_behind_comment || is_key || is_property
+}
+
+/// Is a name between these two texts looked for with `"total" in cart`?
+fn is_looked_for(before: &str, behind: &str) -> bool {
+    let behind = match before.chars().next_back() {
+        Some(mark @ ('"' | '\'' | '`')) => behind.strip_prefix(mark).map(str::trim_start),
+        _ => None,
+    };
+    let behind = behind.and_then(|behind| behind.strip_prefix("in"));
+    behind.is_some_and(|behind| !behind.starts_with(in_name))
 }
 
 /// Is a name behind this text one that gets past `private`?
@@ -222,7 +232,7 @@ impl Judge<'_> {
             }
         };
         let of = match Role::of(name) {
-            Role::Name | Role::Value => return look(),
+            Role::Name | Role::Value | Role::Told(_) => return look(),
             // Nobody but the class makes something with this member, so no object that is written out has it.
             // But `{ total }` can be the parameter that is a member, too.
             Role::Key(object) if !is_pattern(object) => {
@@ -440,6 +450,8 @@ mod tests {
             "(cart as any)?.total",
             "(cart as any)!.total",
             "cart.total; cart[\"total\"]",
+            "\"total\" in cart",
+            "if ('total'\n  in cart) {}",
         ];
         let loud = [
             "cart.total",
@@ -484,6 +496,9 @@ mod tests {
             "a ? [\"total\"] : b",
             "() => [\"total\"]",
             "Pick<Cart, \"total\">",
+            "total in cart",
+            "f([\"total\", inner])",
+            "\"total\" instanceof Cart",
         ];
         let path = ProjectPath::new("a.ts").unwrap();
         for (texts, wanted) in [

@@ -209,6 +209,17 @@ fn uses_of_a_symbol() {
         ]),
     );
 
+    // These name the symbol although nobody gets it there.
+    let text = found("src/checkout.ts", 6, 25, UseKind::Text);
+    let mock = found("src/checkout.test.ts", 2, 35, UseKind::Mock);
+    check(
+        "references-texts",
+        &complete(vec![
+            shown(text, "type Sum = Pick<Cart, \"total\">;"),
+            shown(mock, "vi.mock(\"./checkout\", () => ({ pay: () => 1 }));"),
+        ]),
+    );
+
     // `{ total }` takes the property and makes a variable, so the answer has the uses of both.
     let taken = found("src/checkout.ts", 4, 11, UseKind::Use);
     let paid = found("src/checkout.ts", 5, 10, UseKind::Use);

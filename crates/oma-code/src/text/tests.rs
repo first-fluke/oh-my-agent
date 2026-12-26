@@ -94,6 +94,35 @@ src/b.ts
     assert_eq!(complete(Results::Uses(vec![])), "Complete: no uses.\n");
 }
 
+/// Whoever compares two answers wants to know how many of the places are uses for a compiler.
+#[test]
+fn names_in_texts_are_counted_apart() {
+    let first = |kinds: &[UseKind]| {
+        let uses = (1..).zip(kinds).map(|(line, kind)| {
+            let mut found = used("a.ts", line, 1, "here");
+            found.item.kind = *kind;
+            found
+        });
+        let text = complete(Results::Uses(uses.collect()));
+        text.lines().next().unwrap().to_owned()
+    };
+    let (text, mock) = (UseKind::Text, UseKind::Mock);
+    for (kinds, expected) in [
+        (&[UseKind::Use, UseKind::Import][..], "2 uses in 1 file."),
+        (
+            &[UseKind::Use, text, text],
+            "3 uses in 1 file, 2 of them in texts.",
+        ),
+        (&[mock], "1 use in 1 file, 1 of them in mocks."),
+        (
+            &[UseKind::Use, text, mock],
+            "3 uses in 1 file, 1 of them in texts and 1 in mocks.",
+        ),
+    ] {
+        assert_eq!(first(kinds), format!("Complete: {expected}"));
+    }
+}
+
 #[test]
 fn what_is_open_comes_first() {
     let open = |item: Open, text: Option<&str>| Shown {

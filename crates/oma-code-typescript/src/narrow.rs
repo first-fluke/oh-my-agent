@@ -589,7 +589,7 @@ fn is_long(walk: &Walk, added: usize) -> bool {
 /// Leaves a verdict only when nothing is missing that can change it.
 fn settle(verdict: &mut Verdict, behind: &Behind, walk: &Walk) {
     let is_certain = match verdict {
-        Verdict::Use | Verdict::Undecided(_) => behind.is_certain(),
+        Verdict::Use | Verdict::Named(_) | Verdict::Undecided(_) => behind.is_certain(),
         Verdict::Other | Verdict::Undeclared(_) => {
             let mut keys = verdict.keys().iter();
             behind.is_certain() && keys.all(|key| walk.behind(key).is_undeclared())

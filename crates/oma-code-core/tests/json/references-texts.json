@@ -1,0 +1,26 @@
+{
+  "question": {
+    "operation": "references",
+    "path": "src/cart.ts",
+    "name": "Cart/total"
+  },
+  "reply": {
+    "status": "complete",
+    "result": [
+      {
+        "path": "src/checkout.ts",
+        "line": 6,
+        "column": 25,
+        "kind": "text",
+        "text": "type Sum = Pick<Cart, \"total\">;"
+      },
+      {
+        "path": "src/checkout.test.ts",
+        "line": 2,
+        "column": 35,
+        "kind": "mock",
+        "text": "vi.mock(\"./checkout\", () => ({ pay: () => 1 }));"
+      }
+    ]
+  }
+}
