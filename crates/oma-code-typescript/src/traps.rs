@@ -452,6 +452,17 @@ fn references_behind_a_file_that_is_not_there() {
     check(include_str!("../traps/nowhere.txt"), false);
 }
 
+/// In every app `@/cart` means another file. That one of them has it says nothing about the imports of the others, so
+/// the answers are the same without that app.
+#[test]
+fn references_beside_an_app_with_the_same_short_paths() {
+    let text = include_str!("../traps/apps.txt");
+    check(text, false);
+    let parts = text.split_inclusive("\n=== ");
+    let others = parts.filter(|part| !part.starts_with("apps/shop/"));
+    check(&others.collect::<String>(), false);
+}
+
 /// Not every path that leads nowhere is a gap: the templates of an agent are waiting to be copied, and a package from
 /// elsewhere can have the scope of those in the repository.
 #[test]

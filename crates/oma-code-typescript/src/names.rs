@@ -528,10 +528,13 @@ impl Finder<'_> {
                 continue;
             }
             let text = self.texts.text(file);
+            // In the project of this file it can lead nowhere all the same, see `Graph::is_lost`.
+            let is_there =
+                |path: &str| self.graph.is_known(path, file) && !self.graph.is_lost(path, file);
             let loads = loads.map(|load| Load {
                 path: text.to_utf16(load.at)..text.to_utf16(load.at + load.path.len()),
                 is_itself: self.graph.means(&load.path, file, &itself),
-                is_known: self.graph.is_known(&load.path, file),
+                is_known: is_there(&load.path),
                 is_one_of_many: load.is_pattern,
             });
             found.insert(file.clone(), loads.collect());

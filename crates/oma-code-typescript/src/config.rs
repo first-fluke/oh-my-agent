@@ -6,7 +6,7 @@
 
 use std::cell::{OnceCell, RefCell};
 use std::cmp::{Ordering, Reverse};
-use std::collections::{BTreeMap, BTreeSet, HashMap, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
 use std::rc::Rc;
 use std::str::Chars;
 
@@ -106,6 +106,8 @@ pub struct Config {
     /// Why nobody knows everything that it says: it cannot be read, or one that it extends.
     open: Vec<Open>,
     blind: Option<String>,
+    /// The folder at which `paths` begin.
+    begin: String,
     begins_anywhere: bool,
     is_vague: bool,
     is_pieced: bool,
@@ -175,6 +177,18 @@ impl Config {
     /// else is open: somebody wrote the `paths` for the files of this project.
     pub fn begins_anywhere(&self) -> bool {
         self.begins_anywhere
+    }
+
+    /// The ends of what an import path stands for, which hold wherever `paths` begin: `src/cart` for `@/cart` by
+    /// `"@/*": ["./src/*"]`.
+    pub fn ends(&self, path: &str) -> Vec<String> {
+        let leads = self.leads(path).into_iter();
+        let end = |lead: String| {
+            let mut above = upward(&self.begin);
+            let folder = above.find(|folder| disk::is_below(&lead, folder))?;
+            Some(lead[folder.len()..].trim_start_matches('/').to_owned())
+        };
+        leads.filter_map(end).collect()
     }
 
     /// Does nobody know which files belong to it?
@@ -296,6 +310,8 @@ pub struct Configs<'d> {
     written: RefCell<HashMap<String, Written>>,
     configs: RefCell<HashMap<String, Rc<Config>>>,
     owners: RefCell<HashMap<ProjectPath, Option<Rc<str>>>>,
+    /// Those of these files that no project has.
+    strays: RefCell<HashSet<ProjectPath>>,
     /// By a config, all to which it refers, also by way of others.
     referred: RefCell<HashMap<String, Rc<BTreeSet<String>>>>,
     /// By a config and the folder of a package, whether the project has the source of that.
@@ -318,6 +334,7 @@ impl<'d> Configs<'d> {
             written: RefCell::default(),
             configs: RefCell::default(),
             owners: RefCell::default(),
+            strays: RefCell::default(),
             referred: RefCell::default(),
             sources: RefCell::default(),
             near_gaps: RefCell::default(),
@@ -326,8 +343,14 @@ impl<'d> Configs<'d> {
         }
     }
 
-    /// Every config of the repository, whether a file belongs to it or not, and those above it.
+    /// Every config of the repository, whether a file belongs to it or not, those above it, and those that they refer
+    /// to, which can have any name.
     pub fn all(&self) -> impl Iterator<Item = String> {
+        self.with_referred(self.usual().collect()).into_iter()
+    }
+
+    /// The same without those that only another one names.
+    fn usual(&self) -> impl Iterator<Item = String> {
         let is_config = |path: &&ProjectPath| {
             let name = path.name();
             let begins = name.starts_with("tsconfig") || name.starts_with("jsconfig");
@@ -348,14 +371,17 @@ impl<'d> Configs<'d> {
             let opened = folder(path).and_then(|folder| self.config_in(folder));
             opened.as_ref() == Some(path)
         };
-        let mut queue: Vec<_> = self.all().filter(is_opened).collect();
-        let mut projects = BTreeSet::new();
+        self.with_referred(self.usual().filter(is_opened).collect())
+    }
+
+    fn with_referred(&self, mut queue: Vec<String>) -> BTreeSet<String> {
+        let mut all = BTreeSet::new();
         while let Some(path) = queue.pop() {
-            if self.disk.is_file(&path) && projects.insert(path.clone()) {
+            if self.disk.is_file(&path) && all.insert(path.clone()) {
                 queue.extend(self.read(&path).references.iter().cloned());
             }
         }
-        projects
+        all
     }
 
     /// The config that an editor opens for the files in a folder, when it lies there.
@@ -388,9 +414,25 @@ impl<'d> Configs<'d> {
         if let Some(known) = self.owners.borrow().get(file) {
             return known.clone();
         }
-        let owner = self.look(file, &mut Vec::new()).map(Rc::from);
+        let mut owner = self.look(file, &mut Vec::new());
+        if owner.is_none() {
+            self.strays.borrow_mut().insert(file.clone());
+            owner = self.nearest(file);
+        }
         let mut owners = self.owners.borrow_mut();
+        let owner = owner.map(Rc::from);
         owners.entry(file.clone()).or_insert(owner).clone()
+    }
+
+    /// The configs that say what the imports of a file mean, always in the same order: that of its project. Nobody
+    /// lists `cart.vue`, so a file that no project has can be part of each one to which the nearest config refers.
+    pub fn projects_of(&self, file: &ProjectPath) -> Rc<[Rc<str>]> {
+        let own = self.of(file);
+        let is_stray = self.strays.borrow().contains(file);
+        let referred = own.as_ref().filter(|_| is_stray);
+        let referred = referred.map(|own| self.referred(own)).unwrap_or_default();
+        let referred = referred.iter().map(|config| Rc::from(config.as_str()));
+        own.into_iter().chain(referred).collect()
     }
 
     /// The config by which the compiler has to follow the imports of a file, when that is not the one of the project
@@ -519,21 +561,28 @@ impl<'d> Configs<'d> {
         is_near
     }
 
-    /// Finds the config of a file. `asked` gets every config that had a say in it.
+    /// Finds the config of the project that has a file. `asked` gets every config that had a say in it.
     fn look(&self, file: &ProjectPath, asked: &mut Vec<String>) -> Option<String> {
         let full = self.disk.full(file);
-        let above = || {
-            let folders = upward(&full).skip(1);
-            folders.filter_map(|folder| self.config_in(folder))
-        };
-        let found = above().find_map(|config| self.holder(config, &full, asked));
-        found
-            .or_else(|| {
-                // `cart.tsx` beside `cart.ts` is in no project, but it was written for the one of that.
-                let other = self.disk.inside(&self.better(&full).next()?)?;
-                self.of(&other).map(|config| config.to_string())
-            })
-            .or_else(|| above().next())
+        let mut above = self.above(&full);
+        above.find_map(|config| self.holder(config, &full, asked))
+    }
+
+    /// The config that comes closest to a file which no project has.
+    fn nearest(&self, file: &ProjectPath) -> Option<String> {
+        let full = self.disk.full(file);
+        // `cart.tsx` beside `cart.ts` is in no project, but it was written for the one of that.
+        let other = self.better(&full).next();
+        let other = other.and_then(|other| self.of(&self.disk.inside(&other)?));
+        let other = other.map(|config| config.to_string());
+        other.or_else(|| self.above(&full).next())
+    }
+
+    /// The configs in the folders above a file, the nearest first.
+    fn above(&self, full: &str) -> impl Iterator<Item = String> {
+        upward(full)
+            .skip(1)
+            .filter_map(|folder| self.config_in(folder))
     }
 
     /// The config that contains a file: this one, or one that it refers to.
@@ -683,6 +732,8 @@ impl<'d> Configs<'d> {
         let written = self.written(path, &mut Vec::new());
         let home = folder(path).unwrap_or_default();
         let options = finish_options(written.options, home, &written.paths_in);
+        let begin = options.get("baseUrl").and_then(Value::as_str);
+        let begin = begin.unwrap_or(&written.paths_in).to_owned();
         let folder_of = |name| options.get(name)?.as_str().map(str::to_owned);
         let switch = |name| options.get(name).and_then(Value::as_bool);
 
@@ -724,6 +775,7 @@ impl<'d> Configs<'d> {
             paths: paths(&options),
             options,
             blind: written.hidden.contains("paths").then_some(blind),
+            begin,
             begins_anywhere: !written.hidden.contains("paths") && !written.hidden.is_empty(),
             open: written.open,
             is_vague: written.is_vague,

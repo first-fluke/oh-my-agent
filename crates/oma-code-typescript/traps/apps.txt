@@ -1,0 +1,72 @@
+=== package.json
+{ "name": "shops", "private": true }
+=== base.json
+{ "compilerOptions": { "strict": true, "module": "esnext", "moduleResolution": "bundler", "target": "es2022", "lib": ["es2022"], "types": [], "allowJs": true, "noEmit": true } }
+=== libs/cart/src/cart.ts
+export const price = 1; // is:price
+=== apps/shop/tsconfig.json
+{ "extends": "../../base.json", "compilerOptions": { "paths": { "@/*": ["./src/*"] } } }
+=== apps/shop/package.json
+{ "name": "shop", "private": true, "imports": { "#lib/*": "./src/lib/*.ts" } }
+=== apps/shop/src/cart.ts
+export const total = 1, sum = 2;
+=== apps/shop/src/again.ts
+export const price = 3;
+=== apps/shop/src/lib/cart.ts
+export const rate = 4;
+=== apps/shop/src/page.ts
+// Here every path leads to a file, and none of them is one of those below.
+import { total, sum } from "@/cart"; import { price } from "@/again"; import { rate } from "#lib/cart"; // other:total other:sum other:price other:rate
+export const all = [total, sum, price, rate]; // other:total other:sum other:price other:rate
+=== apps/shop/src/item.js
+class Item {} // other:Item
+module.exports = Item; // other:Item
+=== apps/shop/src/load.js
+const { use } = require("kit"); use(require("@/item")); // other:Item
+=== apps/web/tsconfig.json
+{ "extends": "../../base.json", "compilerOptions": { "paths": { "@/*": ["./src/*"] } } }
+=== apps/web/package.json
+{ "name": "web", "private": true, "imports": { "#lib/*": "./src/lib/*.ts" } }
+=== apps/web/src/shop/cart.ts
+export const total = 1; // is:total
+export const size = 5; // is:size
+=== apps/web/src/lib/shop/cart.ts
+export const rate = 1; // is:rate
+=== apps/web/src/shop/item.js
+class Item {} // is:Item
+module.exports = Item; // use:Item
+=== apps/web/src/load.js
+// Whoever gets a whole module has no name for what is in it, so the path is the place.
+const { use } = require("kit"); use(require("@/shop/item")); // more:Item
+use(require("@/item")); // open:Item
+=== apps/web/src/list.ts
+import { total } from "@/shop/cart"; export const list = [total]; // use:total
+import { rate } from "#lib/shop/cart"; export const rates = [rate]; // use:rate
+=== apps/web/src/page.ts
+// Somebody has moved the two files and forgot this one. That another app has files with the old names says nothing here.
+import { total } from "@/cart"; export const page = total; // open:total
+import { rate } from "#lib/cart"; export const taxed = rate; // open:rate
+import { size } from "@/list"; export const none = size; // other:size
+=== apps/made/tsconfig.json
+{ "extends": "./.made/tsconfig.json", "compilerOptions": { "paths": { "@/*": ["./*"] } } } // open:price
+=== apps/made/src/again.ts
+export { price } from "../../../libs/cart/src/cart"; // use:price
+=== apps/made/src/page.ts
+// The config that is not there can say that the paths begin in `src`. As it is, this one leads to nothing.
+import { price } from "@/again"; export const c = price; // open:price
+=== apps/plain/tsconfig.json
+{ "extends": "../../base.json" }
+=== apps/plain/src/shop/cart.ts
+export const sum = 1; // is:sum
+=== apps/plain/src/page.ts
+// Only the settings of a bundler say what this one means.
+import { sum } from "@/cart"; export const plain = sum; // open:sum
+=== apps/parts/tsconfig.json
+{ "files": [], "references": [{ "path": "./build.json" }] }
+=== apps/parts/build.json
+{ "extends": "../../base.json", "compilerOptions": { "paths": { "@ui": ["./ui/index.ts"] } }, "include": ["."] }
+=== apps/parts/ui/index.ts
+export const box = 1; // is:box
+=== apps/parts/page.ts
+// The config that says where this path leads has no usual name, but the one beside it refers to it.
+import { box } from "@ui"; export const parts = box; // more:box
