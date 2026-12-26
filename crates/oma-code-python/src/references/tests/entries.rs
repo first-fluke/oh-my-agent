@@ -56,6 +56,36 @@ total = "shop.other:total"
     ]);
 }
 
+#[test]
+fn entry_points_with_poetry() {
+    check(&[
+        (
+            "pyproject.toml",
+            r#"
+[tool.poetry]
+name = "shop"
+
+[tool.poetry.scripts]
+shop = "shop.cart:total"  # use:total
+cart = { reference = "shop.cart:Cart.run", type = "console" }  # use:Cart use:Cart/run
+old = { callable = "shop.cart:total", extras = ["shop.cart.Cart"] }  # use:total open:Cart
+file = { reference = "shop.cart.total", type = "file" }
+other = "shop.other:total"
+
+[tool.poetry.plugins."shop.plugins"]
+cart = "shop.cart:Cart"  # use:Cart
+total = "shop.other:total"
+
+[tool.poetry.plugins.shop.plugins]
+total = "shop.cart: total"  # use:total
+"#,
+        ),
+        ("shop/__init__.py", ""),
+        ("shop/cart.py", CART),
+        ("shop/other.py", OTHER),
+    ]);
+}
+
 /// Each tool reads its own table. Nobody knows what it does with a path.
 #[test]
 fn other_texts_in_the_settings_of_a_project() {
@@ -63,9 +93,9 @@ fn other_texts_in_the_settings_of_a_project() {
         (
             "pyproject.toml",
             r#"
-[tool.poetry.scripts]
-shop = "shop.cart:total"  # open:total
-other = "shop.other:total"
+[tool.pdm.scripts]
+shop = { call = "shop.cart:total" }  # open:total
+other = { call = "shop.other:total" }
 
 [tool.setuptools.dynamic]
 version = { attr = "shop.cart.version" }  # open:version
@@ -101,6 +131,8 @@ version = attr: shop.cart.version  # open:version
 console_scripts =
     shop = shop.cart:total  # use:total
     cart=shop.cart:Cart.run [extra]  # use:Cart use:Cart/run
+    space = shop.cart: total  # use:total
+    spaces = shop.cart : Cart.run  # use:Cart use:Cart/run
     other = shop.other:total
 gui_scripts = shop = shop.cart:total  # use:total
 
