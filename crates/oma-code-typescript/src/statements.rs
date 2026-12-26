@@ -1,8 +1,10 @@
 //! What a file imports and exports, read from its text without a parser.
 //!
-//! This decides which files are loaded, never what a name means. A statement in a comment counts, too: too
-//! much costs time, too little would cost places.
+//! This decides which files are loaded, and which can have the symbol, never what a name means. A statement in a
+//! comment or in a text can count, too, where only a parser sees that it is one: too much costs time, too little would
+//! cost places.
 
+use std::cell::{Cell, OnceCell};
 use std::collections::BTreeSet;
 use std::ops::Range;
 
@@ -74,14 +76,15 @@ pub struct Statements {
 
 impl Statements {
     pub fn read(text: &str) -> Self {
-        let mut out = Self::default();
+        let (mut out, comments) = (Self::default(), Comments::new(text));
         for (word, read) in [
             ("import", Self::import as fn(&mut Self, &str, usize)),
             ("export", Self::export),
             ("require", Self::require),
             ("exports", Self::common),
         ] {
-            for at in Word::new(word, Language::TypeScript).places(text) {
+            let word = Word::new(word, Language::TypeScript);
+            for at in word.places(text).filter(|at| !is_only_text(&comments, *at)) {
                 read(&mut out, text, at);
             }
         }
@@ -597,23 +600,7 @@ fn names_default(text: &str, at: usize) -> bool {
     };
     // A text has no such property: `find(".default")`.
     let is_text = before.ends_with('.') && before[..at - 1].ends_with(['"', '\'']);
-    !is_text && stands_behind(before, fronts) && !is_in_comment(before)
-}
-
-/// Is what follows this text a part of a comment that has whole lines for itself? Such a line can also lie in a text with
-/// `${cart.total}` in it, or between tags, and there code stands in braces.
-fn is_in_comment(before: &str) -> bool {
-    let mut lines = before.rsplit('\n').map(str::trim_start);
-    let is_plain = |line: &&str| !line.contains('{') && !line.contains("*/");
-    let Some(own) = lines.next().filter(is_plain) else {
-        return false;
-    };
-    if !own.starts_with('*') {
-        return own.starts_with("//") || own.starts_with("/*");
-    }
-    // ` * cart.total`: the lines in front of it begin like that, too, up to the one with `/*`.
-    let first = lines.find(|line| !line.starts_with('*') || line.contains("*/"));
-    first.is_some_and(|line| line.starts_with("/*") && !line.contains("*/"))
+    !is_text && stands_behind(before, fronts) && Comments::new(text).before(at).is_none()
 }
 
 /// Does a text end with one of these, but for blanks and comments? Whether `//` begins a comment or stands in a text
@@ -714,7 +701,7 @@ pub fn goes_on(text: &str, name: &str) -> bool {
             Token::Sign('?') => read.peek() == Token::Sign('?'),
             token => !matches!(token, Token::Sign('.' | '(' | '/' | '-')),
         };
-        is_whole && !is_text && !declares && !is_in_comment(&text[..at])
+        is_whole && !is_text && !declares && Comments::new(text).before(at).is_none()
     })
 }
 
@@ -725,6 +712,168 @@ enum Target<'t> {
     Pattern(&'t str),
     /// `module.exports`
     Exports,
+}
+
+/// How far a line is read back. A line that is longer was not written by hand.
+const LINE: usize = 400;
+
+/// Says what can only be a comment in a text. Whoever goes through a text asks for many places in the same comment.
+pub struct Comments<'t> {
+    text: &'t str,
+    /// It can be a page of a framework. There `{total}` is code without an element around it.
+    can_be_page: bool,
+    /// Where a line begins that somebody has asked about, and where the first line of its comment does.
+    known: Cell<Option<(usize, usize)>>,
+    /// Where the first template begins.
+    template: OnceCell<Option<usize>>,
+    /// Where the last closing tag stands, like `</p>`.
+    tag: OnceCell<Option<usize>>,
+}
+
+impl<'t> Comments<'t> {
+    pub fn new(text: &'t str) -> Self {
+        Self {
+            text,
+            can_be_page: true,
+            known: Cell::default(),
+            template: OnceCell::new(),
+            tag: OnceCell::new(),
+        }
+    }
+
+    /// For a file that is no page of a framework.
+    pub fn in_module(text: &'t str) -> Self {
+        Self {
+            can_be_page: false,
+            ..Self::new(text)
+        }
+    }
+
+    /// The comment that a place lies in, from its beginning up to the place. Nothing when the place can be code.
+    ///
+    /// A line that begins with `//` or `/*` is a comment. So is one that begins with `*`, when the lines in front of it
+    /// begin like that, too, up to the one with `/*`. But such a line can also lie in something that began before it: in
+    /// a longer comment, a text, a template, or an element. Code comes only behind a sign that ends or interrupts that.
+    /// When such a sign stands in front of the place, nobody knows here, and the place counts.
+    pub fn before(&self, at: usize) -> Option<&'t str> {
+        let text = self.text;
+        let near = &text.as_bytes()[at.saturating_sub(LINE)..at];
+        let line = match memchr::memrchr(b'\n', near) {
+            Some(end) => at - near.len() + end + 1,
+            None if at <= LINE => 0,
+            None => return None,
+        };
+        let own = text[line..at].trim_start();
+        let first = match own.starts_with('*') {
+            true => text[self.first_line(line..at)?..at].trim_start(),
+            false => own,
+        };
+        if !own.starts_with("//") && !first.starts_with("/*") {
+            return None;
+        }
+        let (before, comment) = text[..at].split_at(place(text, first));
+        let template = *self.template.get_or_init(|| text.find('`'));
+        let tag = *self.tag.get_or_init(|| pairs(text, *b"</").next_back());
+        // Every element that has something in it ends with such a tag.
+        let can_be_in_element = tag > Some(before.len());
+        // `title="one` goes on in the next line when it is an attribute.
+        let is_attribute = |mark: char| {
+            let value = before.rfind(mark).map(|at| before[..at].trim_end());
+            value.is_some_and(|before| before.ends_with('=')) && comment.contains(mark)
+        };
+        let is_unsure = pairs(comment, *b"*/").next().is_some()
+            // For the compiler a line ends behind these, too.
+            || rare_line_end(comment).is_some()
+            // `'one \` goes on in the next line.
+            || before.trim_end().ends_with('\\')
+            // `// {total}`
+            || (can_be_in_element || self.can_be_page) && open_braces(comment).next().is_some()
+            // `// ${total}`, and `` // ` + total ``
+            || template.is_some_and(|at| at < before.len())
+                && (pairs(comment, *b"${").next().is_some()
+                    || ends_template(text, before.len()..at))
+            // `// </p>`
+            || can_be_in_element && (comment.contains('<') || has_text_in_braces(comment))
+            || ['"', '\''].into_iter().any(is_attribute);
+        (!is_unsure).then_some(comment)
+    }
+
+    /// Where the first line of a comment begins, when all lines behind it up to this one begin with `*`.
+    fn first_line(&self, line: Range<usize>) -> Option<usize> {
+        let known = self.known.get();
+        let first = self.text[..line.end].lines().rev().find_map(|one| {
+            let at = place(self.text, one);
+            let known = known.filter(|(line, _)| *line == at);
+            let first = known.map(|(_, first)| first);
+            first.or_else(|| (!one.trim_start().starts_with('*')).then_some(at))
+        })?;
+        self.known.set(Some((line.start, first)));
+        Some(first)
+    }
+}
+
+/// Where these two signs stand one behind the other. A comment can be long, and [`str::find`] looks at each sign of it.
+fn pairs(text: &str, pair: [u8; 2]) -> impl DoubleEndedIterator<Item = usize> {
+    let bytes = text.as_bytes();
+    let firsts = memchr::memchr_iter(pair[0], bytes);
+    firsts.filter(move |at| bytes.get(at + 1) == Some(&pair[1]))
+}
+
+/// Is there a mark in this comment that can be the end of a template from before, as in `` // ` + total ``? Behind such an
+/// end no name can follow at once, so `` // see `total` `` has none.
+fn ends_template(text: &str, comment: Range<usize>) -> bool {
+    let marks = text[comment.clone()].match_indices('`');
+    let marks = marks.map(|(at, _)| comment.start + at);
+    let marks: Vec<_> = marks.filter(|at| !text[..*at].ends_with('\\')).collect();
+    let is_end = |at: &usize| {
+        let behind = &text[at + 1..];
+        let word = behind
+            .split(|sign| !in_name(sign))
+            .next()
+            .unwrap_or_default();
+        // `` `total`as const ``
+        word.is_empty() || ["as", "in", "instanceof", "of", "satisfies"].contains(&word)
+    };
+    marks.len() % 2 == 1 && marks.iter().step_by(2).all(is_end)
+}
+
+/// A brace in a text closes nothing: `{"}" + total}`.
+fn has_text_in_braces(text: &str) -> bool {
+    let inside = text.split('{').skip(1);
+    let mut inside = inside.filter_map(|text| text.split('}').next());
+    inside.any(|text| text.contains(['"', '\'', '`']))
+}
+
+/// The braces in this text that nothing closes, from the last one on.
+fn open_braces(text: &str) -> impl Iterator<Item = usize> {
+    let mut closed = 0_usize;
+    let braces = memchr::memrchr2_iter(b'{', b'}', text.as_bytes());
+    braces.filter(move |at| {
+        let opens = text.as_bytes()[*at] == b'{';
+        let is_open = opens && closed == 0;
+        closed = if opens {
+            closed.saturating_sub(1)
+        } else {
+            closed + 1
+        };
+        is_open
+    })
+}
+
+/// Can nothing be code that begins with this word? In a comment only types can: `{import("./cart").Cart}`, and
+/// `@import { Cart } from "./cart"`. And directly behind a quotation mark, as in `code: "export * from './cart'"`, no
+/// statement begins, but `import("./cart")` can: in `:is="import('./cart')"` of Vue.
+fn is_only_text(comments: &Comments, at: usize) -> bool {
+    let (before, word) = comments.text.split_at(at);
+    let is_statement = match word.strip_prefix("import").map(str::trim_start) {
+        Some(behind) => !behind.starts_with(['(', '.']) && !before.ends_with('@'),
+        None => word.starts_with("export") && !word.starts_with("exports"),
+    };
+    let last = before.trim_end_matches([' ', '\t']);
+    match comments.before(at) {
+        Some(comment) => is_statement || comment.starts_with("//"),
+        None => is_statement && last.ends_with(['"', '\'', '`']),
+    }
 }
 
 /// The variable, or the `exports`, at the end of a text, and where it begins.
@@ -854,15 +1003,14 @@ impl<'t> Reader<'t> {
                 // A byte order mark can stand in the middle, where files were put together.
                 sign.is_whitespace() || sign == '\u{feff}'
             });
-            let (end, length) = match rest.as_bytes() {
-                [b'/', b'/', ..] => ("\n", 1),
-                [b'/', b'*', ..] => ("*/", 2),
+            let behind = match rest.as_bytes() {
+                [b'/', b'/', ..] => line_end(rest),
+                [b'/', b'*', ..] => rest.find("*/").map_or(rest.len(), |at| at + 2),
                 _ => {
                     self.at = self.text.len() - rest.len();
                     return;
                 }
             };
-            let behind = rest.find(end).map_or(rest.len(), |at| at + length);
             self.at = self.text.len() - rest.len() + behind;
         }
     }
@@ -998,6 +1146,22 @@ impl<'t> Reader<'t> {
     }
 }
 
+/// Two signs that end a line for the compiler, too. Hardly any file has them.
+const LINE_ENDS: [char; 2] = ['\u{2028}', '\u{2029}'];
+
+/// Where the first line of a text ends.
+pub fn line_end(text: &str) -> usize {
+    let end = memchr::memchr(b'\n', text.as_bytes()).unwrap_or(text.len());
+    rare_line_end(&text[..end]).unwrap_or(end)
+}
+
+/// The first of [`LINE_ENDS`] in a text.
+fn rare_line_end(text: &str) -> Option<usize> {
+    // Both of them begin with this byte, and so do the dashes in many a comment.
+    let mut rare = memchr::memchr_iter(0xE2, text.as_bytes());
+    rare.find(|at| text[*at..].starts_with(LINE_ENDS))
+}
+
 /// Where a text in quotation marks ends. Nothing when it does not end in its line.
 fn closing(rest: &str, mark: char) -> Option<usize> {
     if mark != '`' {
@@ -1104,6 +1268,64 @@ mod tests {
         ] {
             assert_eq!(imports(text), names, "{text}");
         }
+    }
+
+    #[test]
+    fn code_that_is_only_text() {
+        for text in [
+            "const a = 'export * from \"x\"'",
+            "a(\"import b from 'x'\")",
+            "a(` export { b } from 'x'`)",
+            "// export * from 'x'",
+            "a();\n  // const { b } = require('x')",
+            "/* export * from 'x' */",
+            "/**\n * export * from 'x'\n * import a from 'x'\n */",
+            "const a = 'b';\n// don't export * from 'x'",
+            "// say `import a from 'x'`, or { a } export * from 'x'",
+            "a = `b`;\n// say `require('x')`",
+            "a = `b`;\n// `a` is `require('x')`, too",
+        ] {
+            let read = Statements::read(text);
+            assert_eq!(read.paths().next(), None, "{text}");
+            assert_eq!(read.exports, [], "{text}");
+        }
+        for text in [
+            "'use strict'; export * from 'x'",
+            "a = 'b'\nexport * from 'x'",
+            "/* a */ export * from 'x'",
+            "/*\n* a */ export * from 'x'",
+            "/** @type {import('x').A} */",
+            "/**\n * @type {import('x').A}\n */",
+            "<b :is=\"import('x')\" />",
+            "<img :src=\"require('x')\" />",
+            "a = `\n// ${require('x').b}`",
+            "a = `\n// ` + require('x').b",
+            "<p>\n  // <script>import a from 'x'</script>\n</p>",
+            "<p>\n  // {require('x').b}\n</p>",
+            "a = `\n// } ${require('x').b}`",
+            "a = `\n// \\` ` + require('x').b",
+            "a = `\n// `as b, require('x').c",
+            "a = `\n// ${`b`} ` + require('x').c",
+            "a = `\n// ${'}' + require('x').b}`",
+            "<p>\n  // {'}' + require('x').b}\n</p>",
+            "a = `\n/* ${b}\n * ` + c\n* require('x').b",
+            "a = 'b \\\n// ' + require('x').c",
+            "a\n*2;export * from 'x'",
+            "a\n* 2; export * from 'x'",
+            "class A {\n* b() {} } export * from 'x'",
+            "/*\n// a */ export * from 'x'",
+            "// a\u{2028}export * from 'x'",
+            "// a\u{2029}// b\nexport * from 'x'",
+            "<a b='\n// ' />; export * from 'x'",
+            "/** @import { a } from 'x' */",
+            "/**\n * @import {\n *   a,\n * } from 'x'\n */",
+        ] {
+            let read = Statements::read(text);
+            assert_eq!(read.paths().next().unwrap(), "x", "{text}");
+        }
+        // Nobody writes such a line, so nobody looks where it begins.
+        let long = format!("{}export * from 'x'", "a();".repeat(LINE));
+        assert_eq!(Statements::read(&long).stars, ["x"]);
     }
 
     #[test]

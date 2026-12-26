@@ -21,10 +21,12 @@ use crate::config::{Built, Config, Configs};
 use crate::disk::{
     Disk, bare, folder, is_below, is_declaration, is_in_output, is_installed, join, name,
 };
+use crate::engine::{Parsed, tried};
 use crate::mixed::other_name;
 use crate::own::{Own, is_output, package, without_file_ending};
 use crate::parts;
-use crate::statements::{Reader, Token, in_name};
+use crate::statements::{Comments, Reader, Token, in_name, line_end};
+use crate::tree::Tree;
 
 mod inside;
 mod loaders;
@@ -83,6 +85,9 @@ enum Sort {
     Quoted,
     /// Some tool can take it for one, but not the compiler.
     Text,
+    /// It stands where an import has it, in a line that begins like a comment. But something in front of it can have
+    /// ended that, see [`Comments::before`].
+    Noted,
     /// It stands where an import has it. But all of that can be part of a longer text or of a comment.
     Likely,
     Import,
@@ -419,6 +424,8 @@ pub struct Graph<'q> {
     importers: HashMap<String, Importers>,
     /// The same for a file, once somebody has asked for it.
     near: RefCell<HashMap<ProjectPath, Near>>,
+    /// The files that somebody has asked about, see [`has_noted`](Self::has_noted).
+    noted: RefCell<HashMap<usize, bool>>,
     /// Import paths without a dot in front, without their endings, and the files with them.
     others: BTreeMap<String, Importers>,
     /// Files that import a package with many declaration files behind its entry.
@@ -493,6 +500,7 @@ impl<'q> Graph<'q> {
             declared: HashMap::new(),
             importers: HashMap::new(),
             near: RefCell::default(),
+            noted: RefCell::default(),
             others: BTreeMap::new(),
             large: OnceCell::new(),
             leads: RefCell::default(),
@@ -1217,12 +1225,41 @@ impl<'q> Graph<'q> {
         let mut found = BTreeMap::new();
         for (key, is_exact) in keys {
             for (file, sort) in self.importers.get(key).into_iter().flatten() {
-                if self.files[*file] != *own {
+                if self.files[*file] != *own && (*sort != Sort::Noted || self.has_noted(*file)) {
                     *found.entry(*file).or_default() |= is_exact && *sort > Sort::Text;
                 }
             }
         }
         found
+    }
+
+    /// Is one of the imports of the sort [`Noted`](Sort::Noted) in the code of this file? The parser of the compiler says
+    /// so. That takes longer than to read the text, so nobody asks before the file counts because of such an import.
+    fn has_noted(&self, number: usize) -> bool {
+        if let Some(known) = self.noted.borrow().get(&number) {
+            return *known;
+        }
+        let file = &self.files[number];
+        let has_one = || {
+            let text = self.context.read(file).ok()?;
+            let parsed = tried("parse", || Parsed::of(file.as_str(), text.as_str())).ok()?;
+            let tree = Tree::new(parsed);
+            let mut before = Before::new(file.as_str(), text.as_str());
+            let is_noted =
+                |(path, front): &(&str, Front)| before.sort(path, *front) == Some(Sort::Noted);
+            let mut paths = quoted(text.as_str()).filter(is_noted);
+            Some(paths.any(|(path, _)| {
+                let at = path.as_ptr().addr() - text.as_str().as_ptr().addr();
+                let at = text.to_utf16(at);
+                let found = tree.text_at(at);
+                // In a longer text the path is only a part.
+                found.is_quoted() && found.word().start == at
+            }))
+        };
+        // What nobody can parse counts.
+        let has_one = has_one().unwrap_or(true);
+        self.noted.borrow_mut().insert(number, has_one);
+        has_one
     }
 
     /// The importers of a file. `really`: only those that the compiler can take for one, by any config. Many
@@ -1820,6 +1857,13 @@ fn is_given_a_name(before: &str) -> bool {
     })
 }
 
+/// Is this the beginning of `@import { Cart } from "./cart"`, up to the path? It can have several lines.
+fn is_tag(before: &str) -> bool {
+    let tag = before.rsplit_once('@').map(|(_, tag)| tag);
+    let told = tag.and_then(|tag| tag.strip_prefix("import"));
+    told.is_some_and(|told| !told.starts_with(in_name) && !told.contains(['\'', '"']))
+}
+
 /// Is what follows a word of its own, and not a part of a longer one or the beginning of a text?
 fn ends_with_no_name(before: &str) -> bool {
     !before.ends_with(|sign| in_name(sign) || matches!(sign, '\'' | '"' | '`'))
@@ -1834,6 +1878,7 @@ struct Before<'t> {
     has_long_text: bool,
     /// It ends in a comment of several lines, or in something that looks like one, as `"src/*"` does.
     is_comment: bool,
+    comments: Comments<'t>,
 }
 
 impl<'t> Before<'t> {
@@ -1844,6 +1889,7 @@ impl<'t> Before<'t> {
             at: 0,
             has_long_text: false,
             is_comment: false,
+            comments: Comments::in_module(text),
         }
     }
 
@@ -1852,16 +1898,17 @@ impl<'t> Before<'t> {
     fn sort(&mut self, spec: &str, front: Front) -> Option<Sort> {
         let at = spec.as_ptr().addr() - self.text.as_ptr().addr();
         self.go(at);
-        let begin = self.text[..at].rfind('\n').map_or(0, |end| end + 1);
-        let line = self.text[begin..at].trim_start();
-        if line.starts_with("//") {
-            return None;
+        // Without the quotation mark.
+        let before = &self.text[..at - 1];
+        let begin = before.rfind('\n').map_or(0, |end| end + 1);
+        let line = before[begin..].trim_start();
+        // In a file of JavaScript the compiler reads types in comments.
+        let can_be_type = self.is_script && self.is_comment && line.starts_with(['*', '/']);
+        if can_be_type && (before.ends_with("import(") || is_tag(before)) {
+            return Some(Sort::Import);
         }
-        if self.is_comment && line.starts_with(['*', '/']) {
-            // `/** @type {import("./cart").Cart} */`, and `@import { Cart } from "./cart"`
-            let is_called = line[..line.len() - 1].ends_with("import(");
-            let is_type = self.is_script && (is_called || line.contains("@import "));
-            return is_type.then_some(Sort::Import);
+        if self.comments.before(at - 1).is_some() {
+            return None;
         }
         // `/* one */ "accent-color"?: string`
         let is_key = self.text[at + spec.len() + 1..].starts_with([':', '?']);
@@ -1871,9 +1918,12 @@ impl<'t> Before<'t> {
         if !front.is_import() || front == Front::Require && !self.is_script {
             return Some(Sort::Text);
         }
+        if line.starts_with('*') || line.starts_with("//") || line.starts_with("/*") {
+            return Some(Sort::Noted);
+        }
         let begins = ["import", "export", "}"].iter();
-        let is_statement = begins.clone().any(|word| line.starts_with(word))
-            && !line[..line.len() - 1].contains(['\'', '"', '`']);
+        let is_statement =
+            begins.clone().any(|word| line.starts_with(word)) && !line.contains(['\'', '"', '`']);
         let is_alone = !self.has_long_text && !self.is_comment;
         Some(match is_statement && is_alone {
             true => Sort::Import,
@@ -2149,7 +2199,7 @@ fn first_comments(text: &str) -> impl Iterator<Item = Comment<'_>> {
             (Comment::Block(comment), behind)
         } else {
             let comment = rest.strip_prefix("//")?;
-            let (comment, behind) = comment.split_once('\n').unwrap_or((comment, ""));
+            let (comment, behind) = comment.split_at(line_end(comment));
             (Comment::Line(comment), behind)
         };
         rest = behind;
@@ -2394,6 +2444,7 @@ mod tests {
     fn what_a_path_can_be() {
         const IMPORT: Option<Sort> = Some(Sort::Import);
         const LIKELY: Option<Sort> = Some(Sort::Likely);
+        const NOTED: Option<Sort> = Some(Sort::Noted);
         const TEXT: Option<Sort> = Some(Sort::Text);
         const QUOTED: Option<Sort> = Some(Sort::Quoted);
         for (file, text, expected) in [
@@ -2402,7 +2453,7 @@ mod tests {
             ("a.ts", "import a = require('./b')", IMPORT),
             ("a.ts", "import type a =\n  require('./b')", LIKELY),
             ("a.ts", "const a = import('./b')", LIKELY),
-            ("a.ts", "/* a */ import './b'", LIKELY),
+            ("a.ts", "/* a */ import './b'", NOTED),
             // Any of these can stand in a longer text, or in a comment.
             ("a.ts", "f('*/*')\nimport './b'", LIKELY),
             ("a.ts", "`\nimport './b'\n`", LIKELY),
@@ -2426,10 +2477,34 @@ mod tests {
             ("a.ts", "// import './b'", None),
             ("a.ts", "/* import './b' */", None),
             ("a.ts", "/*\n * import './b'\n */", None),
+            ("a.ts", "/*\n * see './b'\n */", None),
+            ("a.ts", "a = `b`;\n// `a` is `import('./b')`, too", None),
             ("a.ts", "/** @type {import('./b').B} */", None),
+            ("a.ts", "/**\n * @type {A<import('./b').B>}\n */", None),
+            // Without an element a brace in a comment is only a brace.
+            ("a.ts", "/**\n * a({ b: () => import('./b') })\n */", None),
+            (
+                "a.tsx",
+                "/**\n * a({ b: () => import('./b') })\n */\n<b></b>",
+                NOTED,
+            ),
             ("a.js", "/** @type {import('./b').B} */", IMPORT),
             ("a.js", "/**\n * @import { B } from './b'\n */", IMPORT),
+            (
+                "a.js",
+                "/**\n * @import {\n *   B\n * } from './b'\n */",
+                IMPORT,
+            ),
             ("a.js", "/** import './b' */", None),
+            // Something in front of the path can have ended the comment, or what looks like one.
+            ("a.ts", "/*\n// a */ import './b'", NOTED),
+            ("a.ts", "// a\u{2028}import './b'", NOTED),
+            ("a.ts", "class A {\n* b() {} } import './b'", NOTED),
+            ("a.js", "`\n// ${require('./b')}`", NOTED),
+            ("a.js", "`\n// ` + require('./b')", NOTED),
+            ("a.js", "'a \\\n// ' + require('./b')", NOTED),
+            ("a.tsx", "<a>\n  // {import('./b')}\n</a>", NOTED),
+            ("a.ts", "`\n/* @a ${import('./b')} */`", NOTED),
         ] {
             let seen = Seen::new(&path(file), text, &Sought::new(None));
             let is_wanted = |(written, ..): &&(Written, Sort, bool)| match written {
@@ -2963,6 +3038,45 @@ mod tests {
         let others: Vec<_> = others.copied().collect();
         assert_eq!(importers(&others, "web/basket.ts"), lost);
         assert_eq!(importers(&others, "plain/deep/cart.ts"), named);
+    }
+
+    /// Most of these paths lead nowhere, so whoever has one in its code can have everything from there.
+    #[test]
+    fn a_path_in_a_line_that_begins_like_a_comment() {
+        let files = [
+            (
+                "tsconfig.json",
+                r#"{ "compilerOptions": { "paths": { "@/*": ["./src/*"] } } }"#,
+            ),
+            ("src/cart.ts", "export const total = 1;"),
+            (
+                "src/example.tsx",
+                "/**\n * load({ total: () => import('./gone') })\n */\nexport const a = <b></b>;",
+            ),
+            (
+                "src/alias.tsx",
+                "/**\n * load({ total: () => import('@/gone') })\n */\nexport const a = <b></b>;",
+            ),
+            (
+                "src/shown.tsx",
+                "/**\n * load({ total: () => import('./cart') })\n */\nexport const a = <b></b>;",
+            ),
+            (
+                "src/element.tsx",
+                "export const a = <b>\n  // {import('./gone')}\n</b>;",
+            ),
+            ("src/end.ts", "/*\n// a */ export { a } from './gone';"),
+            (
+                "src/long.ts",
+                "export const a = `\n// ${import('@/gone')}`;",
+            ),
+            (
+                "src/said.ts",
+                "export const a = `\n// ${\"import('./gone')\"}`;",
+            ),
+        ];
+        let real = ["src/element.tsx", "src/end.ts", "src/long.ts"];
+        assert_eq!(importers(&files, "src/cart.ts"), real);
     }
 
     /// The config that an editor opens refers to two others, and of each one a part is not there.

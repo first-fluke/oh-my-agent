@@ -433,7 +433,7 @@ impl Graph<'_> {
                         file,
                         path,
                         is_types: false,
-                        is_unsure: sort == Sort::Likely && !is_added,
+                        is_unsure: sort < Sort::Import && !is_added,
                     };
                     found.push((order.stops[number].met, foreign));
                 }
@@ -900,7 +900,7 @@ impl<'f, 'q> Follower<'f, 'q> {
             imports.extend(found.map(|to| Import {
                 to,
                 is_loaded,
-                unsure: (*sort == Sort::Likely).then_some(written),
+                unsure: (*sort < Sort::Import).then_some(written),
             }));
         }
         imports

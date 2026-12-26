@@ -1,0 +1,27 @@
+=== package.json
+{ "name": "strings", "private": true, "workspaces": ["packages/*"] }
+=== tsconfig.json
+{ "compilerOptions": { "strict": true, "module": "esnext", "moduleResolution": "bundler", "target": "es2022", "types": [], "noEmit": true } }
+=== packages/cart/package.json
+{ "name": "@shop/cart", "version": "1.0.0", "exports": { ".": "./src/total.ts" } }
+=== packages/cart/src/total.ts
+export const total = 1; // is:total
+=== packages/rules/package.json
+{ "name": "@shop/rules", "version": "1.0.0" }
+=== packages/rules/test/rule.ts
+// Nothing here hands anything on: it is only text, or a comment.
+export const valid = ['export * from "@shop/cart"', "export { total } from '@shop/cart'"]; // other:total
+// export * from "@shop/cart";
+/*
+ * export * from "@shop/cart";
+ */
+=== packages/rules/test/cases/page.ts
+// This file was never there, and nothing in this package has the total of the cart.
+import { total } from "./shop/total"; export const page = total; // other:total
+=== packages/pages/package.json
+{ "name": "@shop/pages", "version": "1.0.0" }
+=== packages/pages/src/all.ts
+// This package does hand it on, so a file that somebody has moved in here can have it.
+export * from "@shop/cart";
+=== packages/pages/src/page.ts
+import { total } from "./shop/total"; export const page = total; // open:total
