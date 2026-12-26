@@ -1,5 +1,12 @@
 # Changelog
 
+## [29.14.1](https://github.com/first-fluke/oh-my-agent/compare/cli-v29.14.0...cli-v29.14.1) (2026-12-26)
+
+
+### Bug Fixes
+
+* **hooks:** refuse only a command that does nothing but search ([#1743](https://github.com/first-fluke/oh-my-agent/issues/1743)) ([56ccc32](https://github.com/first-fluke/oh-my-agent/commit/56ccc328ed9749740937a13374b1cdb5e3068e7b))
+
 ## [29.14.0](https://github.com/first-fluke/oh-my-agent/compare/cli-v29.13.1...cli-v29.14.0) (2026-12-26)
 
 
