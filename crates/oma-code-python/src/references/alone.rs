@@ -245,6 +245,14 @@ impl Judge<'_, '_, '_> {
         };
         let is_ours = match (mention.look, tokens.role_of(token)) {
             (Look::Listed, _) => Some(true),
+            // Attribute lookups and paths through the owner have their own
+            // mentions. A remaining string may still be a quoted type.
+            (Look::Quoted, _)
+                if self.origins.is_type(read, token) == Some(false)
+                    && !self.uses_path(read, token) =>
+            {
+                Some(false)
+            }
             (Look::Name, Role::Attribute) => is_of(self.values.before(read, token - 1)),
             (Look::Name, Role::Argument) if !tokens.in_pattern(token) => {
                 let called = tokens.called(token);

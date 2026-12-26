@@ -665,6 +665,37 @@ fn super_skips_the_declaration_on_an_unknown_base_chain() {
     assert!(needs_ty(&project, "cart.py", "Cart/total", 2));
 }
 
+#[test]
+fn plain_text_beside_a_member_reference() {
+    check(&[(
+        "app.py",
+        r#"class Cart:
+    class Item: ...  # is:Cart/Item
+
+Alias = Cart
+message = "Alias.Item"
+print("Alias.Item")
+cart = Cart.Item()  # use:Cart/Item
+"#,
+    )]);
+}
+
+#[test]
+fn a_quoted_member_in_a_type_still_needs_ty() {
+    for example in [
+        "def make() -> 'Alias.Item': ...",
+        "from typing import TypeAlias\nEntry: TypeAlias = 'Alias.Item'",
+        "from typing import cast as check\nx = check('Alias.Item', value)",
+        "from typing import TypedDict as T\nData = T('Data', {'x': 'Alias.Item'})",
+        "from unittest.mock import patch\npatch('Alias.Item')",
+        "registry['Alias.Item']",
+    ] {
+        let text = format!("class Cart:\n    class Item: ...\nAlias = Cart\n{example}\n");
+        let project = Project::new(&[("app.py", &text)]);
+        assert!(needs_ty(&project, "app.py", "Cart/Item", 2), "{example}");
+    }
+}
+
 /// Each example must work on its own. An uncertain call elsewhere in
 /// the same project could make the server find all of them at once.
 #[test]
