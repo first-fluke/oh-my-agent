@@ -1,7 +1,7 @@
 """Ask `oma-code` the known questions. Python 3.9 or newer, nothing else is needed for this script. Linux, macOS and Windows.
 
     python check.py prepare [--trees DIR] [repository ...]            fetch the repositories at their commits and install what they need
-    python check.py tools DIR                                         fetch the pinned tsc and ty; then set OMA_CODE_TOOLS to DIR
+    python check.py tools DIR                                         fetch the pinned tsrs and ty; then set OMA_CODE_TOOLS to DIR
     python check.py selftest [--trees DIR] [--repo a,b]               no binary: give the grader true and false answers, do every change on disk
     python check.py run --binary PATH [options]                       ask, grade, print a table; exit 1 when it is not what expected.json says
         --trees DIR          where the repositories lie (default: trees/ beside this file)

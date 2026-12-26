@@ -22,7 +22,7 @@ export interface CodeDiagnostic {
 /** What answers the questions that need types in one language. */
 export interface CodeEngine {
   language: string;
-  /** Its program, such as `tsc`. */
+  /** Its program, such as `tsrs`. */
   engine: string;
   version?: string;
   ready: boolean;

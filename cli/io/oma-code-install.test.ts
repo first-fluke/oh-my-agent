@@ -30,7 +30,7 @@ import {
   OMA_CODE_PROGRAM,
   omaCodeVersions,
 } from "../../.agents/hooks/core/oma-code.js";
-import { TSC_PACKAGE, TY_WHEEL } from "../__tests__/oma-code-packages.js";
+import { NPM_PACKAGE, TY_WHEEL } from "../__tests__/oma-code-packages.js";
 import { sha256Hex } from "../utils/hash.js";
 import { installOmaCode, type OmaCodeRelease } from "./oma-code-install.js";
 
@@ -38,7 +38,8 @@ const isWindows = process.platform === "win32";
 const EXE = isWindows ? ".exe" : "";
 const DOWNLOADS = {
   "oma-code": Buffer.from("the program"),
-  tsc: TSC_PACKAGE,
+  tsrs: NPM_PACKAGE,
+  tsc: NPM_PACKAGE,
   ty: TY_WHEEL,
 };
 
@@ -51,7 +52,7 @@ describe("installOmaCode", () => {
   let home: string;
   let versions: string;
   let release: OmaCodeRelease;
-  let pins: NonNullable<OmaCodeRelease["platforms"][string]>;
+  let pins: Record<"oma-code" | "tsrs" | "ty", { url: string; sha256: string }>;
 
   beforeAll(async () => {
     server.listen(0, "127.0.0.1");
@@ -61,14 +62,9 @@ describe("installOmaCode", () => {
     home = mkdtempSync(join(tmpdir(), "oma-code-"));
     vi.stubEnv("OMA_HOME", home);
     versions = omaCodeVersions();
-    const { port } = server.address() as AddressInfo;
-    const pin = (name: keyof typeof DOWNLOADS) => ({
-      url: `http://127.0.0.1:${port}/${name}`,
-      sha256: sha256Hex(DOWNLOADS[name]),
-    });
-    pins = { "oma-code": pin("oma-code"), tsc: pin("tsc"), ty: pin("ty") };
+    pins = { "oma-code": pin("oma-code"), tsrs: pin("tsrs"), ty: pin("ty") };
     release = {
-      versions: { "oma-code": "0.2.0" },
+      versions: { "oma-code": "0.2.0", tsrs: "7.1.0", ty: "1.5.0" },
       platforms: { [`${process.platform}-${process.arch}`]: pins },
     };
   });
@@ -81,6 +77,10 @@ describe("installOmaCode", () => {
     server.close();
   });
 
+  const pin = (name: keyof typeof DOWNLOADS) => ({
+    url: `http://127.0.0.1:${(server.address() as AddressInfo).port}/${name}`,
+    sha256: sha256Hex(DOWNLOADS[name]),
+  });
   const install = (onProgress?: (message: string) => void) =>
     installOmaCode(onProgress, release);
 
@@ -91,13 +91,32 @@ describe("installOmaCode", () => {
     const text = (path: string) =>
       readFileSync(join(versions, "0.2.0", path), "utf8");
     expect(text(OMA_CODE_PROGRAM)).toBe("the program");
-    expect(text(`tsc/lib/tsc${EXE}`)).toBe("tsc");
-    expect(text("tsc/package.json")).toBe("{}");
+    expect(text(`tsrs/tsrs${EXE}`)).toBe("tsrs");
+    expect(text("tsrs/package.json")).toBe("{}");
     expect(text(`ty/ty${EXE}`)).toBe("ty ".repeat(30));
+    // The same program once more.
+    expect(existsSync(join(versions, "0.2.0", "tsrs", "tsgo.exe"))).toBe(false);
     expect(onProgress).toHaveBeenCalledOnce();
 
     await install(onProgress);
     expect(onProgress).toHaveBeenCalledOnce();
+  });
+
+  it("installs a release with the compiler before that one", async () => {
+    const { tsrs: _, ...others } = pins;
+    release.versions = { "oma-code": "0.1.0", tsc: "7.0.2", ty: "1.5.0" };
+    release.platforms = {
+      [`${process.platform}-${process.arch}`]: { ...others, tsc: pin("tsc") },
+    };
+    await install();
+    expect(readdirSync(join(versions, "0.1.0")).sort()).toEqual([
+      OMA_CODE_PROGRAM,
+      "tsc",
+      "ty",
+    ]);
+    expect(existsSync(join(versions, "0.1.0", "tsc", "lib", `tsc${EXE}`))).toBe(
+      true,
+    );
   });
 
   it("leaves one complete version when two run at the same time", async () => {
@@ -122,9 +141,9 @@ describe("installOmaCode", () => {
   });
 
   it("says what could not be fetched and what to do", async () => {
-    pins.tsc.url += "-gone";
+    pins.tsrs.url += "-gone";
     await expect(install()).rejects.toThrow(
-      /^Could not fetch tsc from [\d.:]+ \(HTTP 503\)\. Run `oma code install`/,
+      /^Could not fetch tsrs from [\d.:]+ \(HTTP 503\)\. Run `oma code install`/,
     );
   });
 
@@ -136,15 +155,20 @@ describe("installOmaCode", () => {
   });
 
   it.each([
-    ["Debian on x64", "/lib64/ld-linux-x86-64.so.2", ""],
-    ["Debian on arm64", "/lib/ld-linux-aarch64.so.1", ""],
-    ["Alpine", "/lib/ld-musl-x86_64.so.1", "-musl"],
-    ["NixOS", "/nix/store/1-glibc/lib/ld-linux-aarch64.so.1", "-musl"],
-  ])("knows %s by the loader of Node", async (_, loader, suffix) => {
+    ["Debian 13 on x64", "/lib64/ld-linux-x86-64.so.2", "2.41", ""],
+    ["Debian 12 on arm64", "/lib/ld-linux-aarch64.so.1", "2.36", ""],
+    ["Debian 11 on x64", "/lib64/ld-linux-x86-64.so.2", "2.31", "-musl"],
+    ["Alpine", "/lib/ld-musl-x86_64.so.1", undefined, "-musl"],
+    ["NixOS", "/nix/store/1-glibc/lib/ld-linux-aarch64.so.1", "2.42", "-musl"],
+  ])("knows %s by what runs OMA", async (_, loader, glibc, suffix) => {
     const node = join(home, "node");
     writeFileSync(node, `ELF\0${loader}\0and the rest`);
     vi.spyOn(process, "platform", "get").mockReturnValue("linux");
     vi.spyOn(process, "execPath", "get").mockReturnValue(node);
+    vi.spyOn(process.report, "getReport").mockImplementation(() => {
+      expect(process.report).toHaveProperty("excludeNetwork", true);
+      return { header: { glibcVersionRuntime: glibc } };
+    });
     release.platforms = {};
     await expect(install()).rejects.toThrow(
       `There is no oma-code for linux-${process.arch}${suffix} yet.`,

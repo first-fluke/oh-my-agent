@@ -4,7 +4,7 @@
 //! and lists the files that matter. When these do not answer the question, more is loaded. The compiler
 //! stays the same and parses no text twice.
 
-use std::cell::{OnceCell, RefCell};
+use std::cell::{Cell, OnceCell, RefCell};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::hash::{Hash, Hasher};
 use std::ops::Range;
@@ -45,11 +45,11 @@ impl Level {
     /// The memory that the compiler needs as a rule, in MB.
     fn usual_mb(self) -> u32 {
         match self {
-            Self::Files => 25,
-            Self::Library => 60,
-            Self::Browser => 80,
-            Self::Imports => 100,
-            Self::Everything | Self::Errors => 400,
+            Self::Files => 15,
+            Self::Library => 30,
+            Self::Browser | Self::Imports => 60,
+            Self::Everything => 120,
+            Self::Errors => 200,
         }
     }
 
@@ -125,7 +125,7 @@ impl Project {
 
 /// A project that is loaded.
 pub struct Program {
-    id: String,
+    id: u64,
     /// The path of the config that was written for it.
     path: String,
     pub level: Level,
@@ -168,9 +168,23 @@ pub type Reply<T> = Result<T, NoAnswer>;
 /// An answer as it came.
 type Raw = Result<Vec<u8>, String>;
 
-/// A node as the compiler writes it: its number in the tree, its kind, and the path of the file.
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Deserialize)]
+/// A node by its number in the tree, its kind, and the path of the file. The compiler also names the tree, as in
+/// `12.79.#5./shop/cart.ts`. Another project can have another tree of the same text, so we leave that out here, and a
+/// question gets it from [`Checker::location`].
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Handle(String);
+
+impl<'de> Deserialize<'de> for Handle {
+    fn deserialize<D: Deserializer<'de>>(from: D) -> Result<Self, D::Error> {
+        let mut text = String::deserialize(from)?;
+        if let Some(begin) = text.find(".#")
+            && let Some(length) = text[begin + 1..].find('.')
+        {
+            text.replace_range(begin..=begin + length, "");
+        }
+        Ok(Self(text))
+    }
+}
 
 impl Handle {
     pub fn new(file: &File, node: Node) -> Self {
@@ -196,10 +210,30 @@ impl Handle {
     }
 }
 
+/// How a question names a symbol. One that a file declares belongs to this file, and all others to what is loaded.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+struct Reference {
+    kind: u8,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    file: Option<Value>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    snapshot: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    project: Option<u64>,
+    /// No other symbol has it, whatever it belongs to.
+    id: u64,
+}
+
+/// The same where nobody asks about it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Deserialize)]
+struct Named {
+    id: u64,
+}
+
 /// What the compiler knows about a name.
 #[derive(Debug, Clone, Deserialize)]
 pub struct Symbol {
-    id: u64,
+    reference: Reference,
     pub name: String,
     pub flags: Flags,
     #[serde(rename = "checkFlags", default)]
@@ -211,7 +245,7 @@ pub struct Symbol {
 impl Symbol {
     /// Is it the same one? Then its type is the same, too.
     pub fn is(&self, other: &Self) -> bool {
-        self.id == other.id
+        self.reference.id == other.reference.id
     }
 
     /// Does it only stand for a type that the compiler does not find? That is how it answers at `Cart` in
@@ -240,11 +274,11 @@ pub struct Type {
     /// The number of `Promise<T>`, for `Promise<Cart>`.
     #[serde(default)]
     target: Option<u32>,
-    /// The number of `Cart`, for `type Cart = { total: number }`.
+    /// `Cart`, for `type Cart = { total: number }`.
     #[serde(default)]
-    alias_symbol: Option<u64>,
+    alias_symbol: Option<Named>,
     #[serde(default)]
-    symbol: Option<u64>,
+    symbol: Option<Named>,
     /// Is it a class, an interface, or one of these with types put in, like `Array<Cart>`?
     #[serde(default, rename = "objectFlags", deserialize_with = "has_name")]
     is_named: bool,
@@ -419,6 +453,9 @@ pub struct File {
     /// Nothing for a file that lies elsewhere.
     pub path: Option<ProjectPath>,
     pub tree: Tree,
+    /// The number that a compiler has given to its tree, and the [`Compiler::process`] of that one. It gives another
+    /// number when it parses the file again.
+    id: Cell<(usize, u64)>,
     guards: OnceCell<Guards>,
 }
 
@@ -428,6 +465,7 @@ impl File {
         Rc::new(Self {
             key: key.to_owned(),
             path: None,
+            id: Cell::new((0, tree.id())),
             tree,
             guards: OnceCell::new(),
         })
@@ -444,6 +482,8 @@ pub struct Compiler<'q> {
     disk: &'q Disk<'q>,
     talk: Talk,
     api: RefCell<Api>,
+    /// So many compilers came before the one that runs now. Each has numbers of its own for everything.
+    process: usize,
     /// Does the disk tell `A.ts` from `a.ts`?
     exact: bool,
     /// The folder with the library of the language, which is that of the compiler.
@@ -453,6 +493,8 @@ pub struct Compiler<'q> {
     /// The same for the files of packages that were loaded by their paths.
     outside: HashMap<String, String>,
     snapshot: Option<u64>,
+    /// Does it have files that are not on the disk?
+    has_layer: bool,
     programs: Vec<Program>,
     /// So many projects were loaded. Each has a config with a name of its own.
     count: usize,
@@ -460,6 +502,8 @@ pub struct Compiler<'q> {
     hidden: Vec<String>,
     /// The texts that count in place of those on disk, by the keys of their files.
     texts: HashMap<String, String>,
+    /// The texts of files that are not on the disk, by their paths.
+    made: HashMap<String, String>,
     files: RefCell<HashMap<String, Rc<File>>>,
     /// What it said about the projects that are loaded now, by the bytes of the question.
     known: RefCell<HashMap<Vec<u8>, Raw>>,
@@ -475,29 +519,33 @@ impl<'q> Compiler<'q> {
         #[derive(Deserialize)]
         #[serde(rename_all = "camelCase")]
         struct Host {
-            use_case_sensitive_file_names: bool,
+            /// One when it does.
+            case_sensitivity: u8,
         }
-        let library = context.tool(Tool::Tsc)?;
+        let library = context.tool(Tool::Tsrs)?;
         let library = library.parent().map(Path::to_string_lossy);
         let mut api = Api::start(context, talk, Level::Files.usual_mb())?;
         let host = Request::<Host>::new("initialize", &json!({}));
         let host = api.ask(&host, |_| None::<&str>)?;
-        let exact = host.use_case_sensitive_file_names;
+        let exact = host.case_sensitivity == 1;
         let library = library.unwrap_or_default().replace('\\', "/");
         Ok(Self {
             context,
             disk,
             talk,
             api: RefCell::new(api),
+            process: 0,
             exact,
             library: key_of(&library, exact),
             paths: HashMap::new(),
             outside: HashMap::new(),
             snapshot: None,
+            has_layer: false,
             programs: Vec::new(),
             count: 0,
             hidden: Vec::new(),
             texts: HashMap::new(),
+            made: HashMap::new(),
             files: RefCell::default(),
             known: RefCell::default(),
             wanted: RefCell::default(),
@@ -526,8 +574,12 @@ impl<'q> Compiler<'q> {
 
     /// From the next project on, this file has another text than on the disk.
     pub fn write(&mut self, path: &ProjectPath, text: &str) {
-        self.hidden.push(self.disk.full(path));
-        self.texts.insert(self.key(path), text.to_owned());
+        let (path, text) = (self.disk.full(path), text.to_owned());
+        match Path::new(&path).is_file() {
+            true => self.texts.insert(self.key_of(&path), text),
+            false => self.made.insert(path.clone(), text),
+        };
+        self.hidden.push(path);
     }
 
     /// Loads these projects in place of those that were loaded before.
@@ -557,14 +609,22 @@ impl<'q> Compiler<'q> {
             written.insert(path.clone(), text);
             configs.push(path);
         }
-        let mut asked = json!({ "openProjects": configs });
-        if !gone.is_empty() {
-            asked["closeProjects"] = json!(gone);
-        }
+        // The compiler asks us for the text of a config. Any other file it looks for on the disk first, and there it does
+        // not find these. They stay in all states that follow, and there each look for a file costs more. So the first one
+        // that needs none of them begins anew. No file that both have is parsed again.
+        let beside = written.iter().filter(|(path, _)| !path.ends_with(".json"));
+        let beside: HashMap<_, _> = beside.chain(&self.made).collect();
+        let had_layer = std::mem::replace(&mut self.has_layer, !beside.is_empty());
+        let last = self.snapshot.filter(|_| self.has_layer || !had_layer);
         let mut hidden = std::mem::take(&mut self.hidden);
         let first = hidden.len();
-        if !hidden.is_empty() {
-            asked["fileChanges"] = json!({ "changed": hidden });
+        let mut changes = json!({ "openProjects": configs });
+        if self.has_layer {
+            changes["fileSystem"] = json!({ "kind": "layer", "files": beside });
+        }
+        if last.is_some() {
+            changes["closeProjects"] = json!(gone);
+            changes["fileNotifications"] = json!({ "changed": hidden });
         }
 
         let (exact, library, texts) = (self.exact, &self.library, &self.texts);
@@ -588,13 +648,21 @@ impl<'q> Compiler<'q> {
             let text = self.context.read(&self.disk.inside(path)?);
             text.ok().map(|text| text.as_str().to_owned())
         };
-        let answer = Request::<Snapshot>::new("updateSnapshot", &asked);
+        let answer = match last {
+            Some(last) => {
+                let asked = json!({ "snapshot": last, "changes": changes });
+                Request::<Snapshot>::new("updateSnapshot", &asked)
+            }
+            None => Request::new("createSnapshot", &changes),
+        };
         let answer = self.api.get_mut().ask(&answer, text)?;
         let opened = answer.projects.into_iter();
-        let mut ids: HashMap<_, _> = opened.map(|one| (one.config_file_name, one.id)).collect();
+        let mut ids: HashMap<_, _> = opened
+            .map(|one| (one.config_file_name, one.handle))
+            .collect();
         for (path, project) in configs.into_iter().zip(projects) {
             let id = ids.remove(&path);
-            let id = id.ok_or_else(|| Failure::Unexpected(format!("tsc has no {path}")))?;
+            let id = id.ok_or_else(|| Failure::Unexpected(format!("tsrs has no {path}")))?;
             self.programs.push(Program {
                 id,
                 path,
@@ -627,9 +695,10 @@ impl<'q> Compiler<'q> {
         let api = self.api.get_mut();
         api.end();
         *api = Api::start(self.context, self.talk, level.usual_mb())?;
+        self.process += 1;
         self.programs.clear();
-        self.hidden.clear();
         self.snapshot = None;
+        self.has_layer = false;
         Ok(())
     }
 
@@ -659,12 +728,14 @@ impl<'q> Compiler<'q> {
         });
         let paths: Vec<_> = paths.collect();
         let request = json!({ "openProjects": paths });
-        let request = Request::<Snapshot>::new("updateSnapshot", &request);
+        let request = Request::<Snapshot>::new("createSnapshot", &request);
         let ask = |path: &str| written.get(path).cloned();
         let answer = self.api.get_mut().ask(&request, ask)?;
         self.snapshot = Some(answer.snapshot);
         let opened = answer.projects.into_iter();
-        let mut ids: HashMap<_, _> = opened.map(|one| (one.config_file_name, one.id)).collect();
+        let mut ids: HashMap<_, _> = opened
+            .map(|one| (one.config_file_name, one.handle))
+            .collect();
         let programs = paths
             .into_iter()
             .zip(projects)
@@ -879,9 +950,9 @@ pub struct Checker<'c> {
 
 /// A question about a project, with what every one says.
 #[derive(Serialize)]
-struct Asked<'a> {
+struct Asked {
     snapshot: u64,
-    project: &'a str,
+    project: u64,
     #[serde(flatten)]
     more: Value,
 }
@@ -905,10 +976,10 @@ impl<'c> Checker<'c> {
         self.program.level != Level::Files
     }
 
-    fn asked(&self, more: Value) -> Asked<'c> {
+    fn asked(&self, more: Value) -> Asked {
         Asked {
             snapshot: self.compiler.snapshot.unwrap_or_default(),
-            project: &self.program.id,
+            project: self.program.id,
             more,
         }
     }
@@ -968,7 +1039,7 @@ impl<'c> Checker<'c> {
 
     /// What an import leads to.
     pub fn aliased(&self, symbol: &Symbol) -> Reply<Option<Symbol>> {
-        self.ask("getAliasedSymbol", json!({ "symbol": symbol.id }))
+        self.ask("getAliasedSymbol", json!({ "symbol": symbol.reference }))
     }
 
     /// The variable that `{ total }` puts into an object.
@@ -1018,7 +1089,7 @@ impl<'c> Checker<'c> {
             "getDeclarationDiagnostics",
         ];
         let methods = methods.iter().take(if is_declared { 4 } else { 3 });
-        let asked = methods.map(|method| self.ask(method, json!({ "file": file })));
+        let asked = methods.map(|method| self.ask(method, json!({ "files": [file] })));
         // All of them are noted before the first one stops this.
         let answers: Vec<Reply<Option<Vec<Finding>>>> = asked.collect();
         let mut found = Vec::new();
@@ -1059,11 +1130,41 @@ impl<'c> Checker<'c> {
 
     /// The type that a class or another type declares.
     pub fn declared(&self, by: &Symbol) -> Reply<Option<Type>> {
-        self.ask("getDeclaredTypeOfSymbol", json!({ "symbol": by.id }))
+        self.ask("getDeclaredTypeOfSymbol", json!({ "symbol": by.reference }))
     }
 
     fn at<T: DeserializeOwned>(&self, method: &str, file: &File, node: Node) -> Reply<T> {
-        self.ask(method, json!({ "location": Handle::new(file, node).0 }))
+        self.about(file, node, |location| {
+            self.ask(method, json!({ "location": location }))
+        })
+    }
+
+    /// Asks something about a node of this file.
+    fn about<T>(&self, file: &File, node: Node, ask: impl Fn(String) -> Reply<T>) -> Reply<T> {
+        let ask = |id| ask(format!("{}.#{id}", node.index()));
+        let (process, id) = file.id.get();
+        if process != self.compiler.process {
+            return ask(self.number(file)?);
+        }
+        match ask(id) {
+            // It has parsed the file again, for a project with other options.
+            Err(NoAnswer::Failed(why)) if why.contains("handle may be stale") => {
+                match self.number(file)? {
+                    new if new == id => Err(NoAnswer::Failed(why)),
+                    new => ask(new),
+                }
+            }
+            answer => answer,
+        }
+    }
+
+    /// The number that this compiler gives to the tree of a file in this project.
+    fn number(&self, file: &File) -> Reply<u64> {
+        let asked = self.asked(json!({ "file": file.key }));
+        let id = Request::with("getSourceFile", &asked, |bytes| Ok(tree(bytes)?.id()));
+        let id = self.compiler.get(id)?;
+        file.id.set((self.compiler.process, id));
+        Ok(id)
     }
 
     /// The property with this name. A module can only hand it on, with `export { total } from "./cart"`. Then this
@@ -1132,7 +1233,7 @@ impl<'c> Checker<'c> {
 
     /// What comes back from a function.
     pub fn result(&self, of: &Signature) -> Reply<Option<Type>> {
-        self.ask("getReturnTypeOfSignature", json!({ "signature": of.id }))
+        self.ask("getReturnTypeOfSignature", json!({ "objectId": of.id }))
     }
 
     /// Does the first type go with the other one?
@@ -1142,7 +1243,7 @@ impl<'c> Checker<'c> {
     }
 
     pub fn type_of(&self, symbol: &Symbol) -> Reply<Option<Type>> {
-        self.ask("getTypeOfSymbol", json!({ "symbol": symbol.id }))
+        self.ask("getTypeOfSymbol", json!({ "symbol": symbol.reference }))
     }
 
     /// The class, the interface or the object that a type comes from.
@@ -1188,7 +1289,7 @@ impl<'c> Checker<'c> {
 
     /// What `T extends Action` says about `T`.
     pub fn constraint(&self, of: &Type) -> Reply<Option<Type>> {
-        self.ask("getConstraintOfTypeParameter", json!({ "type": of.id }))
+        self.ask("getConstraintOfTypeParameter", json!({ "objectId": of.id }))
     }
 
     /// What a function takes.
@@ -1225,8 +1326,10 @@ impl<'c> Checker<'c> {
     }
 
     fn searched(&self, file: &File, node: Node, position: u32) -> Reply<Vec<Referenced>> {
-        let more = json!({ "node": Handle::new(file, node).0, "position": position });
-        let found = self.ask::<Option<_>>("getReferencedSymbolsForNode", more)?;
+        let found: Option<_> = self.about(file, node, |node| {
+            let more = json!({ "node": node, "position": position });
+            self.ask("getReferencedSymbolsForNode", more)
+        })?;
         Ok(found.unwrap_or_default())
     }
 
@@ -1347,11 +1450,10 @@ impl<'c> Checker<'c> {
             return Ok(known.clone());
         }
         let asked = self.asked(json!({ "file": key }));
-        let tree = Request::with("getSourceFile", &asked, |bytes| {
-            Tree::read(bytes).ok_or("this file is not in the project".to_owned())
-        });
+        let tree = compiler.get(Request::with("getSourceFile", &asked, tree))?;
         let file = Rc::new(File {
-            tree: compiler.get(tree)?,
+            id: Cell::new((compiler.process, tree.id())),
+            tree,
             key: key.to_owned(),
             path: compiler.paths.get(key).cloned(),
             guards: OnceCell::new(),
@@ -1360,6 +1462,10 @@ impl<'c> Checker<'c> {
         files.insert(key.to_owned(), file.clone());
         Ok(file)
     }
+}
+
+fn tree(bytes: Vec<u8>) -> Result<Tree, String> {
+    Tree::read(bytes).ok_or("this file is not in the project".to_owned())
 }
 
 /// How the compiler writes the path of a file. When the disk does not care about upper and lower case it is in
@@ -1391,7 +1497,8 @@ struct Snapshot {
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct Opened {
-    id: String,
+    /// Its number, as long as it is open.
+    handle: u64,
     config_file_name: String,
 }
 
@@ -1556,5 +1663,49 @@ mod tests {
             (Level::Everything, true),
         ];
         assert_eq!(steps.map(&mut total), [false, true, false, false, true]);
+    }
+
+    /// A compiler that takes over has other numbers for the same files.
+    #[test]
+    fn trees_from_compiler_to_compiler() {
+        let folder = Folder::new(&[
+            ("a.ts", "export const total: number = 1;"),
+            ("b.ts", "export const total: string = '';"),
+        ]);
+        let context = folder.context();
+        let disk = Disk::new(&context);
+        let mut compiler = Compiler::start(&context, &disk, Talk::InTurn).unwrap();
+        // They are counted in the order in which they are read.
+        let mut trees = ["a.ts", "b.ts"].map(|file| {
+            let file = BTreeSet::from([path(file)]);
+            compiler.trees(file).unwrap().remove(0)
+        });
+        let known = |compiler: &Compiler| {
+            let checker = Checker::new(compiler, &compiler.programs()[0]);
+            let kind = |file: &Rc<File>| {
+                let found = checker.type_at(file, file.tree.name_at(18))?;
+                Ok(found.map(|one| one.flags.has(types::STRING)))
+            };
+            let found = compiler.decide(&trees, kind).unwrap();
+            found.into_iter().map(Result::unwrap).collect::<Vec<_>>()
+        };
+        let both = BTreeSet::from(["a.ts", "b.ts"].map(path));
+        compiler.load_alone(both.clone()).unwrap();
+        assert_eq!(known(&compiler), [Some(false), Some(true)]);
+        compiler.restart(Level::Files).unwrap();
+        compiler.load_alone(BTreeSet::from([path("b.ts")])).unwrap();
+        compiler.load_alone(both).unwrap();
+        assert_eq!(known(&compiler), [Some(false), Some(true)]);
+
+        // And a text that was written before it came is there.
+        compiler.write(&path("a.ts"), "export const other = 1;");
+        compiler.restart(Level::Files).unwrap();
+        trees[0] = compiler
+            .trees(BTreeSet::from([path("b.ts")]))
+            .unwrap()
+            .remove(0);
+        compiler.load_only(&path("a.ts")).unwrap();
+        let written = compiler.trees(BTreeSet::from([path("a.ts")])).unwrap();
+        assert_eq!(written[0].tree.root().text(), "export const other = 1;");
     }
 }

@@ -1,12 +1,12 @@
-// Written by scripts/typescript.ts from typescript 7.0.2. Do not edit.
+// Written by scripts/typescript.ts from tsrs 7.1.0. Do not edit.
 
 use super::{Flags, Kind};
 
 /// The version that everything in this folder was read from.
-pub const VERSION: &str = "7.0.2";
+pub const VERSION: &str = "7.1.0";
 
 /// The version of the encoding in which the compiler hands out a syntax tree.
-pub const ENCODING: u8 = 5;
+pub const ENCODING: u8 = 10;
 
 impl Kind {
     pub const UNKNOWN: Kind = Kind(0);
@@ -40,8 +40,8 @@ impl Kind {
     pub const NULL_KEYWORD: Kind = Kind(105);
     pub const THIS_KEYWORD: Kind = Kind(109);
     pub const ANY_KEYWORD: Kind = Kind(132);
-    pub const NEVER_KEYWORD: Kind = Kind(146);
-    pub const STRING_KEYWORD: Kind = Kind(154);
+    pub const NEVER_KEYWORD: Kind = Kind(145);
+    pub const STRING_KEYWORD: Kind = Kind(153);
     pub const QUALIFIED_NAME: Kind = Kind(167);
     pub const COMPUTED_PROPERTY_NAME: Kind = Kind(168);
     pub const TYPE_PARAMETER: Kind = Kind(169);
@@ -275,7 +275,7 @@ pub fn place(kind: Kind, part: Part) -> Option<u32> {
         (Part::Initializer, 172 | 173 | 303) => 4,
         (Part::Initializer, 170) => 5,
         (Part::Body, 176) => 1,
-        (Part::Body, 268) => 2,
+        (Part::Body, 268) => 3,
         (Part::Body, 177) => 4,
         (Part::Body, 178 | 179 | 220) => 5,
         (Part::Body, 263 | 219) => 6,
@@ -288,9 +288,9 @@ pub fn place(kind: Kind, part: Part) -> Option<u32> {
         ) => 0,
         (
             Part::Expression,
-            168 | 171 | 246 | 248 | 254 | 255 | 256 | 297 | 298 | 258 | 245 | 284 | 235 | 239 | 212
-            | 213 | 214 | 215 | 236 | 231 | 240 | 218 | 305 | 221 | 222 | 223 | 224 | 234 | 348
-            | 294 | 349,
+            168 | 171 | 246 | 248 | 254 | 255 | 256 | 297 | 258 | 245 | 284 | 235 | 239 | 212 | 213
+            | 214 | 215 | 236 | 231 | 240 | 218 | 305 | 221 | 222 | 223 | 224 | 234 | 348 | 294
+            | 349,
         ) => 0,
         (Part::Expression, 247 | 230 | 217 | 295) => 1,
         (Part::Expression, 250 | 251 | 278) => 2,
@@ -312,7 +312,7 @@ pub fn place(kind: Kind, part: Part) -> Option<u32> {
         (Part::ModuleReference, 272) => 2,
         (Part::Attributes, 301) => 0,
         (Part::Attributes, 206) => 1,
-        (Part::Attributes, 287 | 286) => 2,
+        (Part::Attributes, 287 | 286 | 268) => 2,
         (Part::Attributes, 273 | 346 | 343 | 279) => 3,
         (Part::OpeningElement, 285) => 0,
         (

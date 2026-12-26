@@ -30,6 +30,8 @@ const EXE = process.platform === "win32" ? ".exe" : "";
 /** Each program, and where oma-code looks for it: beside itself. */
 const PROGRAMS = {
   "oma-code": OMA_CODE_PROGRAM,
+  tsrs: `tsrs/tsrs${EXE}`,
+  // The compiler of oma-code 0.2, as long as oma-code.json names that.
   tsc: `tsc/lib/tsc${EXE}`,
   ty: `ty/ty${EXE}`,
 };
@@ -43,7 +45,7 @@ const NAMES = Object.keys(PROGRAMS) as Program[];
 export interface OmaCodeRelease {
   versions: { "oma-code": string } & Partial<Record<Program, string>>;
   platforms: Partial<
-    Record<string, Record<Program, { url: string; sha256: string }>>
+    Record<string, Partial<Record<Program, { url: string; sha256: string }>>>
   >;
 }
 
@@ -53,23 +55,38 @@ const GLIBC_LOADERS = [
   "\0/lib/ld-linux-aarch64.so.1\0",
 ];
 
-/**
- * Like `darwin-arm64`. `linux-x64-musl` is a Linux without glibc at its usual
- * place, like Alpine and NixOS. The program that runs this shows which one it
- * is: the beginning of its file names the loader that has started it.
- */
-function platformName(): string {
-  const name = `${process.platform}-${process.arch}`;
-  if (process.platform !== "linux") return name;
+/** `tsrs` starts with glibc 2.34 and newer: Debian 12, Ubuntu 22.04, RHEL 9. */
+const GLIBC_MINOR = 34;
+
+/** Does this Linux have that glibc at its usual place? */
+function hasGlibc(): boolean {
+  // The program that runs this shows whether there is one: the beginning of its
+  // file names the loader that has started it.
+  const start = Buffer.alloc(4096);
   const file = openSync(process.execPath, "r");
   try {
-    const start = Buffer.alloc(4096);
     readSync(file, start);
-    const hasGlibc = GLIBC_LOADERS.some((loader) => start.includes(loader));
-    return hasGlibc ? name : `${name}-musl`;
   } finally {
     closeSync(file);
   }
+  if (!GLIBC_LOADERS.some((loader) => start.includes(loader))) return false;
+  // Otherwise Node asks for the names of all open connections, and that can
+  // take seconds. The types do not know this property yet.
+  Object.assign(process.report, { excludeNetwork: true });
+  const report = process.report.getReport() as {
+    header?: { glibcVersionRuntime?: string };
+  };
+  const version = report.header?.glibcVersionRuntime;
+  return !version || Number(version.split(".")[1]) >= GLIBC_MINOR;
+}
+
+/**
+ * Like `darwin-arm64`. `linux-x64-musl` is a Linux without glibc, like Alpine
+ * and NixOS, or with an old one, like Debian 11. The programs for it need none.
+ */
+function platformName(): string {
+  const name = `${process.platform}-${process.arch}`;
+  return process.platform !== "linux" || hasGlibc() ? name : `${name}-musl`;
 }
 
 async function download(
@@ -95,12 +112,13 @@ function unpack(name: Program, bytes: Buffer): PackedFile[] {
   switch (name) {
     case "oma-code":
       return [[PROGRAMS[name], bytes]];
-    // An npm package: the compiler and the library of types that it reads.
+    // An npm package: the compiler and the library of types that it reads. For
+    // Windows it also has a copy of the compiler with another name.
+    case "tsrs":
     case "tsc":
-      return readTarGz(bytes).map(([path, data]) => [
-        path.replace(/^package\//, "tsc/"),
-        data,
-      ]);
+      return readTarGz(bytes)
+        .filter(([path]) => path !== "package/tsgo.exe")
+        .map(([path, data]) => [path.replace(/^package\//, `${name}/`), data]);
     // A Python wheel.
     case "ty":
       return readZip(bytes)
@@ -109,13 +127,17 @@ function unpack(name: Program, bytes: Buffer): PackedFile[] {
   }
 }
 
-const isComplete = (folder: string) =>
-  NAMES.every((name) => existsSync(join(folder, PROGRAMS[name])));
+const isComplete = (folder: string, names: Program[]) =>
+  names.every((name) => existsSync(join(folder, PROGRAMS[name])));
 
 /** Give a complete folder its name. Another process can be first with its own. */
-async function publish(made: string, folder: string): Promise<void> {
+async function publish(
+  made: string,
+  folder: string,
+  names: Program[],
+): Promise<void> {
   // Windows refuses it as long as a virus scanner reads one of the new files.
-  for (let triesLeft = 50; !isComplete(folder); triesLeft--) {
+  for (let triesLeft = 50; !isComplete(folder, names); triesLeft--) {
     try {
       // A version that lost one of its programs.
       rmSync(folder, { recursive: true, force: true });
@@ -168,7 +190,8 @@ export async function installOmaCode(
   const version = release.versions["oma-code"];
   const versions = omaCodeVersions();
   const folder = join(versions, version);
-  if (!isComplete(folder)) {
+  const names = NAMES.filter((name) => release.versions[name]);
+  if (!isComplete(folder, names)) {
     const platform = platformName();
     const downloads = release.platforms[platform];
     if (!downloads)
@@ -177,9 +200,11 @@ export async function installOmaCode(
       );
     onProgress(`Fetching oma-code ${version} and the compilers it starts.`);
     const files = await Promise.all(
-      NAMES.map(async (name) =>
-        unpack(name, await download(name, downloads[name])),
-      ),
+      names.map(async (name) => {
+        const pin = downloads[name];
+        if (!pin) throw new Error(`This OMA has no ${name} for ${platform}.`);
+        return unpack(name, await download(name, pin));
+      }),
     );
     const made = join(versions, `.${randomUUID()}`);
     try {
@@ -187,8 +212,8 @@ export async function installOmaCode(
         mkdirSync(dirname(join(made, path)), { recursive: true });
         writeFileSync(join(made, path), data);
       }
-      for (const name of NAMES) chmodSync(join(made, PROGRAMS[name]), 0o755);
-      await publish(made, folder);
+      for (const name of names) chmodSync(join(made, PROGRAMS[name]), 0o755);
+      await publish(made, folder, names);
     } finally {
       rmSync(made, { recursive: true, force: true, maxRetries: 10 });
     }

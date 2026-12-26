@@ -34,14 +34,14 @@ describe("describeRelease", () => {
     for (const file of ["oma-code-win32-x64.exe", "oma-code-linux-x64"])
       writeFileSync(join(programs, file), `/v0.1.0/${file}`);
     const pins = {
-      tsc: {
-        url: `${address}/tsc.tgz`,
-        sha512: createHash("sha512").update("/tsc.tgz").digest("base64"),
+      tsrs: {
+        url: `${address}/tsrs.tgz`,
+        sha512: createHash("sha512").update("/tsrs.tgz").digest("base64"),
       },
       ty: { url: `${address}/ty.whl`, sha256: sha256Hex("/ty.whl") },
     };
     compilers = {
-      versions: { tsc: "7.0.2", ty: "1.5.0" },
+      versions: { tsrs: "7.1.0", ty: "1.5.0" },
       platforms: {
         "linux-x64": pins,
         "linux-x64-musl": {
@@ -71,9 +71,9 @@ describe("describeRelease", () => {
       url: address + path,
       sha256: sha256Hex(path),
     });
-    const compiled = { tsc: file("/tsc.tgz"), ty: file("/ty.whl") };
+    const compiled = { tsrs: file("/tsrs.tgz"), ty: file("/ty.whl") };
     await expect(describeIt()).resolves.toEqual({
-      versions: { "oma-code": "0.1.0", tsc: "7.0.2", ty: "1.5.0" },
+      versions: { "oma-code": "0.1.0", tsrs: "7.1.0", ty: "1.5.0" },
       platforms: {
         "linux-x64": {
           "oma-code": file("/v0.1.0/oma-code-linux-x64"),
@@ -81,7 +81,7 @@ describe("describeRelease", () => {
         },
         "linux-x64-musl": {
           "oma-code": file("/v0.1.0/oma-code-linux-x64"),
-          tsc: compiled.tsc,
+          tsrs: compiled.tsrs,
           ty: file("/ty-musl.whl"),
         },
         "win32-x64": {
@@ -99,7 +99,7 @@ describe("describeRelease", () => {
     );
   });
 
-  it.each(["tsc", "ty"] as const)("refuses another %s", async (name) => {
+  it.each(["tsrs", "ty"] as const)("refuses another %s", async (name) => {
     const pins = compilers.platforms["linux-x64"];
     if (pins) pins[name].url += "?other";
     await expect(describeIt()).rejects.toThrow(

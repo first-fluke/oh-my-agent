@@ -78,7 +78,7 @@ const FIELD: u32 = 5;
 
 impl<'c> Editor<'c> {
     pub fn start(context: &'c Context) -> Self {
-        let mut command = Command::new(context.tool(Tool::Tsc).unwrap());
+        let mut command = Command::new(context.tool(Tool::Tsrs).unwrap());
         let root = context.root().path();
         command.args(["--lsp", "--stdio"]).current_dir(root);
         let mut server = Server::start(context, command, 300, Protocol::LanguageServer).unwrap();

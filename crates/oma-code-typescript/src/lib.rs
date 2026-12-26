@@ -1,5 +1,5 @@
-//! References, definitions and diagnostics for TypeScript and JavaScript, with the compiler of TypeScript 7
-//! started for one question.
+//! References, definitions and diagnostics for TypeScript and JavaScript, with `tsrs`, the compiler of
+//! TypeScript 7 in Rust, started for one question.
 
 mod alone;
 mod api;
@@ -58,10 +58,10 @@ impl Engine for TypeScript {
     }
 
     fn status(&self, context: &Context) -> EngineStatus {
-        let missing = context.tool(Tool::Tsc).err();
+        let missing = context.tool(Tool::Tsrs).err();
         EngineStatus {
             language: Language::TypeScript,
-            engine: "tsc".to_owned(),
+            engine: "tsrs".to_owned(),
             version: Some(pinned::VERSION.to_owned()),
             ready: missing.is_none(),
             message: missing.map(|refusal| refusal.message),

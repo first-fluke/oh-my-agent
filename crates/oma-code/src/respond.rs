@@ -82,7 +82,7 @@ impl<F: Fn(&Reply<Results>) -> (String, u8)> First<F> {
     }
 }
 
-/// Where `tsc` and `ty` lie: in the folder that `OMA_CODE_TOOLS` names, or beside this program.
+/// Where `tsrs` and `ty` lie: in the folder that `OMA_CODE_TOOLS` names, or beside this program.
 fn tools() -> Tools {
     let named = std::env::var_os("OMA_CODE_TOOLS").map(PathBuf::from);
     Tools::in_folder(named.unwrap_or_else(|| {

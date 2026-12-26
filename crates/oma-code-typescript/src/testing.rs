@@ -26,11 +26,11 @@ pub fn tree(name: &str, text: &str) -> Tree {
         |path: &str| format!("{}/{path}", context.root().path().display()).replace('\\', "/");
     let open = json!({ "openProjects": [full("tsconfig.json")] });
     let on_disk = |_: &str| None::<&str>;
-    let opened = Request::<Value>::new("updateSnapshot", &open);
+    let opened = Request::<Value>::new("createSnapshot", &open);
     let opened = api.ask(&opened, on_disk).unwrap();
     let asked = json!({
         "snapshot": opened["snapshot"],
-        "project": opened["projects"][0]["id"],
+        "project": opened["projects"][0]["handle"],
         "file": full(name),
     });
     let request = Request::with("getSourceFile", &asked, |bytes| {

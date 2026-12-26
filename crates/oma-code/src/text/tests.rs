@@ -308,7 +308,7 @@ fn the_state() {
         version: "1.2.3".to_owned(),
         project: PathBuf::from("/work/shop"),
         engines: vec![
-            engine(Language::TypeScript, Some("7.0.2"), None),
+            engine(Language::TypeScript, Some("7.1.0"), None),
             engine(
                 Language::Python,
                 None,
@@ -324,7 +324,7 @@ fn the_state() {
 
 oma-code 1.2.3
 project: /work/shop
-TypeScript: tool 7.0.2 is ready
+TypeScript: tool 7.1.0 is ready
 Python: tool is not ready: `tool` is not installed at /opt
 memory: all questions together use 300 of 1500 MB
 ";
