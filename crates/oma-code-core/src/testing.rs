@@ -109,6 +109,39 @@ pub fn wait_until(what: &str, mut done: impl FnMut() -> bool) {
     }
 }
 
+/// Runs Git in a folder of the project, without the settings of whoever runs the tests.
+///
+/// # Panics
+/// There is no Git, or it refuses.
+pub fn git(project: &Project, folder: &str, arguments: &str) -> String {
+    let mut git = Command::new("git");
+    for name in ["GIT_DIR", "GIT_INDEX_FILE", "GIT_WORK_TREE"] {
+        git.env_remove(name);
+    }
+    let settings = [
+        "user.name=t",
+        "user.email=t@t",
+        "init.defaultBranch=main",
+        // Else it may pack its objects anew behind our back.
+        "maintenance.auto=false",
+    ];
+    git.args(settings.iter().flat_map(|setting| ["-c", setting]))
+        .args(arguments.split(' '))
+        .current_dir(project.root().path().join(folder));
+    let output = git.output().unwrap();
+    let complaint = String::from_utf8_lossy(&output.stderr);
+    assert!(output.status.success(), "git {arguments}: {complaint}");
+    String::from_utf8(output.stdout).unwrap()
+}
+
+/// Gives a number below the one that it gets, always the same ones in the same order.
+pub fn dice(mut state: u32) -> impl FnMut(usize) -> usize {
+    move |most| {
+        state = state.wrapping_mul(1_103_515_245).wrapping_add(12_345);
+        (state >> 16) as usize % most
+    }
+}
+
 impl Drop for Project {
     fn drop(&mut self) {
         // What stays behind lies in the temporary folder of the system.

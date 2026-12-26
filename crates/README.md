@@ -27,8 +27,9 @@ brought, and `oma code check` asks it what is wrong in a Dart package: see
    the same proof. Nothing is left out in silence.
 2. Every started program ends with its question, also when the caller is killed. Memory and time are
    limited; reaching a limit is a refusal with that reason.
-3. Files are read as they are on disk now. Lines and columns count from 1, a column is one character.
-   Paths are relative to the root of the project, with `/` on every system.
+3. Files are read as they are on disk now. On a Mac the text of a small file that nobody has changed since Git looked
+   at it comes out of Git's packs: it is the same, and to open the file would take longer. Lines and columns count from
+   1, a column is one character. Paths are relative to the root of the project, with `/` on every system.
 4. Nothing is written into the project, and no question needs the network.
 
 ## Which files count
@@ -302,7 +303,7 @@ Where Python can take one module or another, every place that depends on it is n
 
 ## What an answer does not promise
 
-An answer names nearly everything that it does not know. Seven things it leaves out without a word. To look for most
+An answer names nearly everything that it does not know. Eight things it leaves out without a word. To look for most
 of them would cost more than the rest of the answer:
 
 - `definition` in TypeScript: what other files add to a type with `declare module "./cart" { interface Cart { … } }`,
@@ -329,6 +330,9 @@ of them would cost more than the rest of the answer:
 - `references` in Dart: a use on a value of type `dynamic`, when only a program of somebody else can have both files.
   What the programs of the project can have is said by its `pubspec.yaml` files and its imports. Those of others count
   when both packages can be published, and not when one of them says `publish_to: none` or has no version.
+- Everything on a Mac: that a program has changed a text at the checkout (`filter` in `.gitattributes`), when it kept the
+  size of the text, and nobody has checked the file out again since the rule for it is gone. As long as the rule is there,
+  such a file is opened.
 
 ## Benchmark (`oma-code 0.2.3`)
 

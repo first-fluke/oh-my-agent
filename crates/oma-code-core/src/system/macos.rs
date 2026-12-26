@@ -1,15 +1,20 @@
-//! What only macOS says in one step: how many entries a folder has.
+//! Files on macOS, where nothing costs as much as to open one: what can be known without that.
 
-use std::ffi::{CStr, CString};
+use std::ffi::{CStr, CString, c_int, c_ulong};
+use std::fs::File;
 use std::mem;
+use std::ops::Deref;
+use std::os::fd::AsRawFd;
 use std::os::unix::ffi::OsStrExt;
+use std::os::unix::fs::MetadataExt;
 use std::path::Path;
+use std::ptr::{NonNull, null_mut};
 
-use super::Kind;
+use super::{Kind, State};
 
-/// Does the disk under this folder know how many entries a folder has? Another one can lie at the end of a network, where
-/// every question takes its time.
-pub(crate) fn counts_entries(folder: &Path) -> bool {
+/// Is this the disk of a Mac? It knows how many entries a folder has, and its times are exact. Another one can lie at the
+/// end of a network, where every question takes its time.
+pub(crate) fn is_apfs(folder: &Path) -> bool {
     let Ok(folder) = CString::new(folder.as_os_str().as_bytes()) else {
         return false;
     };
@@ -71,6 +76,99 @@ pub(crate) fn there(path: &Path) -> Option<(Kind, u32)> {
     }
 }
 
+/// The number of the disk on which something lies. After a restart it can be another one.
+pub(crate) fn disk(path: &Path) -> Option<u64> {
+    path.metadata().ok().map(|now| now.dev())
+}
+
+/// The state of a file on this disk, or nothing when something else lies there.
+pub(crate) fn state(file: &Path, disk: u64) -> Option<State> {
+    let now = file.symlink_metadata().ok()?;
+    if !now.is_file() || now.dev() != disk {
+        return None;
+    }
+    let times = [now.ctime(), now.ctime_nsec(), now.mtime(), now.mtime_nsec()];
+    let [changed, changed_nanos, written, written_nanos] = times.map(|time| time as u32);
+    Some(State {
+        changed: [changed, changed_nanos],
+        written: [written, written_nanos],
+        number: now.ino() as u32,
+        size: now.size() as u32,
+    })
+}
+
+/// A file that is read here and there. The system brings in what somebody looks at.
+#[derive(Debug)]
+pub(crate) struct Mapped {
+    begin: NonNull<u8>,
+    size: usize,
+}
+
+/// Only for a file that nobody writes to any more, like a pack of Git: that gets its name when it is complete, and
+/// then it is only removed. Even so it stays here as long as this value.
+pub(crate) fn map(file: &Path) -> Option<Mapped> {
+    let file = File::open(file).ok()?;
+    let size = usize::try_from(file.metadata().ok()?.len()).ok()?;
+    // SAFETY: the system looks for a place that is free, and says when there is none.
+    let begin = unsafe {
+        libc::mmap(
+            null_mut(),
+            size,
+            libc::PROT_READ,
+            libc::MAP_PRIVATE,
+            file.as_raw_fd(),
+            0,
+        )
+    };
+    let begin = NonNull::new(begin.cast()).filter(|_| begin != libc::MAP_FAILED)?;
+    Some(Mapped { begin, size })
+}
+
+// SAFETY: it is memory that everybody only reads.
+unsafe impl Send for Mapped {}
+// SAFETY: as above.
+unsafe impl Sync for Mapped {}
+
+impl Deref for Mapped {
+    type Target = [u8];
+
+    fn deref(&self) -> &[u8] {
+        // SAFETY: so many bytes lie there until this value is dropped, and nobody writes to them.
+        unsafe { std::slice::from_raw_parts(self.begin.as_ptr(), self.size) }
+    }
+}
+
+impl Drop for Mapped {
+    fn drop(&mut self) {
+        // SAFETY: the place came from the system with this size, and nobody can have a part of it any more.
+        unsafe { libc::munmap(self.begin.as_ptr().cast(), self.size) };
+    }
+}
+
+/// Unpacks a text with zlib, which is a part of the system. This fails when the text has another size than its place.
+pub(crate) fn unpack(packed: &[u8], text: &mut [u8]) -> bool {
+    #[link(name = "z")]
+    unsafe extern "C" {
+        fn uncompress2(
+            text: *mut u8,
+            size: *mut c_ulong,
+            packed: *const u8,
+            packed_size: *mut c_ulong,
+        ) -> c_int;
+    }
+    let (mut size, mut packed_size) = (text.len() as c_ulong, packed.len() as c_ulong);
+    // SAFETY: both places have the size that we say, and zlib stays inside of them whatever is packed there.
+    let failed = unsafe {
+        uncompress2(
+            text.as_mut_ptr(),
+            &raw mut size,
+            packed.as_ptr(),
+            &raw mut packed_size,
+        )
+    };
+    failed == 0 && size == text.len() as c_ulong
+}
+
 #[cfg(test)]
 mod tests {
     use std::os::unix::fs::symlink;
@@ -83,8 +181,8 @@ mod tests {
         let project = Project::new(&[("a/b.ts", ""), ("a/c/d.ts", ""), ("a/.e", "")]);
         let root = project.root().path();
         symlink(root.join("a/b.ts"), root.join("link")).unwrap();
-        assert!(counts_entries(root));
-        assert!(!counts_entries(Path::new("/dev")));
+        assert!(is_apfs(root));
+        assert!(!is_apfs(Path::new("/dev")));
         for (path, expected) in [
             ("a", Some((Kind::Folder, 3))),
             ("a/c", Some((Kind::Folder, 1))),
@@ -100,5 +198,54 @@ mod tests {
         let long = "ä".repeat(127) + "a";
         std::fs::write(root.join(&long), "").unwrap();
         assert_eq!(there(&root.join(&long)), Some((Kind::File, 0)));
+    }
+
+    #[test]
+    fn the_state_of_a_file() {
+        let project = Project::new(&[("a", "one"), ("b", "one")]);
+        let path = |name: &str| project.root().path().join(name);
+        let disk = disk(project.root().path()).unwrap();
+        let state = |name: &str| state(&path(name), disk);
+        symlink("a", path("link")).unwrap();
+        for nothing in ["", "c", "link"] {
+            assert_eq!(state(nothing), None, "{nothing}");
+        }
+        assert_eq!(super::state(&path("a"), disk + 1), None);
+        let before = state("a").unwrap();
+        assert_eq!(state("a"), Some(before));
+        assert_eq!(before.size, 3);
+        // Who puts the time back is seen by the other one.
+        let time = path("a").metadata().unwrap().modified().unwrap();
+        project.write("a", "two");
+        let file = File::options().write(true).open(path("a")).unwrap();
+        file.set_modified(time).unwrap();
+        let after = state("a").unwrap();
+        assert_eq!(
+            (after.written, after.number),
+            (before.written, before.number)
+        );
+        assert!(after.changed > before.changed);
+        // Another file is another one, whatever its times say.
+        std::fs::rename(path("b"), path("a")).unwrap();
+        assert_ne!(state("a").unwrap().number, before.number);
+    }
+
+    #[test]
+    fn a_text_in_its_pack() {
+        // `print(zlib.compress(b"aaaaaaaa"))` in Python.
+        let packed = b"x\x9cKL\x84\x00\x00\r\xac\x03\t";
+        let mut text = [0; 8];
+        assert!(unpack(packed, &mut text));
+        assert_eq!(&text, b"aaaaaaaa");
+        assert!(!unpack(packed, &mut [0; 7]));
+        assert!(!unpack(packed, &mut [0; 9]));
+        assert!(!unpack(&packed[..5], &mut text));
+        assert!(!unpack(b"", &mut text));
+        let project = Project::new(&[("empty", ""), ("a", "text")]);
+        let map = |name: &str| map(&project.root().path().join(name));
+        assert!(map("empty").is_none() && map("nothing").is_none());
+        let text = map("a").unwrap();
+        std::fs::remove_file(project.root().path().join("a")).unwrap();
+        assert_eq!(&*text, b"text");
     }
 }

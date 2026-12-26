@@ -6,6 +6,7 @@
 //! [`Reply`] is its JSON form.
 
 mod answer;
+mod attributes;
 mod context;
 mod engine;
 mod files;
@@ -15,6 +16,7 @@ mod guard;
 mod item;
 mod limits;
 mod memory;
+mod packs;
 mod place;
 mod process;
 pub mod question;
@@ -22,6 +24,7 @@ mod reply;
 mod root;
 pub mod search;
 mod server;
+mod settings;
 mod system;
 #[cfg(any(test, feature = "testing"))]
 pub mod testing;

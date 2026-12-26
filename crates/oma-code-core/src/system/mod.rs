@@ -1,6 +1,8 @@
-//! What each system does in its own way: programs that end with us, how much memory they use, and a folder
-//! for one user.
+//! What each system does in its own way: programs that end with us, how much memory they use, a folder for one
+//! user, and files that need not be opened.
 
+#[cfg(not(target_os = "macos"))]
+mod elsewhere;
 #[cfg(target_os = "macos")]
 mod macos;
 #[cfg(unix)]
@@ -8,8 +10,10 @@ mod unix;
 #[cfg(windows)]
 mod windows;
 
+#[cfg(not(target_os = "macos"))]
+pub(crate) use elsewhere::{Mapped, disk, is_apfs, map, state, there, unpack};
 #[cfg(target_os = "macos")]
-pub(crate) use macos::{counts_entries, there};
+pub(crate) use macos::{Mapped, disk, is_apfs, map, state, there, unpack};
 #[cfg(unix)]
 pub use unix::own_folder;
 #[cfg(unix)]
@@ -28,15 +32,17 @@ pub(crate) enum Kind {
     Other,
 }
 
-/// Elsewhere nobody knows how many entries a folder has without reading all of them.
-#[cfg(not(target_os = "macos"))]
-pub(crate) fn counts_entries(_: &std::path::Path) -> bool {
-    false
-}
-
-#[cfg(not(target_os = "macos"))]
-pub(crate) fn there(_: &std::path::Path) -> Option<(Kind, u32)> {
-    None
+/// What is not the same any more when somebody has written to a file or has put another one in its place. Git's index has
+/// all of this too, with 32 bits for each number.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct State {
+    /// When somebody has done anything with it, in seconds and nanoseconds. Nobody can set this back.
+    pub(crate) changed: [u32; 2],
+    /// When somebody has written to it.
+    pub(crate) written: [u32; 2],
+    /// The number that it has on the disk.
+    pub(crate) number: u32,
+    pub(crate) size: u32,
 }
 
 /// How much memory this process uses, in MB. Above its limit [`guard`](crate::Context::guard) ends the question, and
