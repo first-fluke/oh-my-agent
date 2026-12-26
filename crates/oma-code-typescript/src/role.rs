@@ -251,7 +251,7 @@ pub fn import_path(name: Node) -> Option<String> {
             // `require("./cart").Cart`, too.
             let value = statement.child(Part::Initializer);
             let mut inside = std::iter::once(value).chain(value.below());
-            inside.find_map(loaded)?
+            inside.find_map(loaded_path)?
         }
         _ => statement.child(Part::ModuleSpecifier),
     };
@@ -281,7 +281,7 @@ pub fn taken_by(name: Node) -> Option<String> {
 }
 
 /// The path in `import("./cart")` and in `require("./cart")`.
-fn loaded(call: Node) -> Option<Node> {
+pub fn loaded_path(call: Node) -> Option<Node> {
     let called = call.child(Part::Expression);
     let loads = called.kind() == Kind::IMPORT_KEYWORD || called.text() == "require";
     let path = call.child(Part::Arguments).children().next();
@@ -291,7 +291,7 @@ fn loaded(call: Node) -> Option<Node> {
 /// The path of the module that a call loads. A part that is made while the program runs is a `${}` in it. Nothing when
 /// nobody can say in which folder the path begins.
 pub fn module_path(call: Node) -> Option<String> {
-    let path = loaded(call)?;
+    let path = loaded_path(call)?;
     if path.is_quoted() {
         return Some(path.text().into_owned());
     }

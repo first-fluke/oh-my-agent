@@ -546,12 +546,13 @@ impl Finder<'_> {
                     None => false,
                 };
                 let is_it = match &statements.value {
-                    Some(value) if file == origin => value == own,
-                    Some(value) => {
+                    // `module.exports = class Cart {}` is `default` for others.
+                    Some(value) if file == origin => value == own || own == DEFAULT,
+                    Some(value) if value != DEFAULT => {
                         let mut imports = statements.imports.iter();
                         imports.any(|passed| passed.here == *value && comes(passed))
                     }
-                    None => {
+                    _ => {
                         let mut exports = statements.exports.iter();
                         exports.any(|passed| {
                             passed.here == DEFAULT && passed.there == DEFAULT && comes(passed)

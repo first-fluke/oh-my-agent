@@ -52,13 +52,14 @@ pub struct Statements {
     pub objects: Vec<String>,
     /// Paths of modules of which only single names go on, as in `(await import("./cart")).total`.
     pub parts: Vec<String>,
-    /// It hands something on with `exports`, so all of that is one object, too.
+    /// It hands something on with `exports` or `export =`, so all of that is one object, too.
     pub is_common: bool,
     /// It exports something without a name.
     pub has_default: bool,
     /// With `export = cart` the properties of `cart` are names of the module.
     pub is_object: bool,
-    /// The name of what the module is as a whole: `export = cart` and `module.exports = cart`.
+    /// The name of what the module is as a whole: `export = cart` and `module.exports = cart`. Without a name it is
+    /// `default`, as others would call it.
     pub value: Option<String>,
     /// The paths in `import("./cart")` and `require("./cart")`. Who gets such a module as a whole takes from it what they
     /// like. So does who gets it from `export * as cart from "./cart"`, or from `import * as cart from "./cart"` when it
@@ -338,13 +339,19 @@ impl Statements {
             }
             Token::Sign('=') | Token::Word(DEFAULT) => {
                 self.has_default = true;
-                self.is_object |= token == Token::Sign('=');
-                let value = read.value();
-                if token == Token::Sign('=') {
-                    self.value = named(value);
+                let is_whole = token == Token::Sign('=');
+                self.is_object |= is_whole;
+                self.is_common |= is_whole;
+                if is_whole {
+                    self.value = Some(named(read.clone().value()));
                 }
-                let name = value.map(|(name, _)| passed(name, DEFAULT, None));
-                self.exports.extend(name);
+                if is_whole && read.peek() == Token::Sign('{') {
+                    self.give_object(&mut read);
+                } else {
+                    let name = read.value();
+                    let name = name.map(|(there, _)| passed(there, DEFAULT, None));
+                    self.exports.extend(name);
+                }
             }
             _ => return,
         }
@@ -369,23 +376,32 @@ impl Statements {
             self.has_default = true;
             self.is_object = true;
         }
+        if is_whole {
+            self.value = Some(named(read.clone().value()));
+        }
         if here == DEFAULT && read.peek() == Token::Sign('{') {
-            read.token();
-            let names = read.list();
-            let names = names.iter().map(|(here, there)| passed(there, here, None));
-            self.exports.extend(names);
+            self.give_object(&mut read);
         } else if let Token::Word(_) = read.peek() {
-            let value = read.value();
-            if is_whole {
-                self.value = named(value);
-            }
-            let name = value.map(|(there, _)| passed(there, here, None));
+            let name = read.value();
+            let name = name.map(|(there, _)| passed(there, here, None));
             self.exports.extend(name);
         } else {
             return;
         }
         self.is_common = true;
         self.ranges.push(at..read.at);
+    }
+
+    /// `{ here: there }` as all that the module is.
+    fn give_object(&mut self, read: &mut Reader) {
+        read.token();
+        let names = read.list();
+        if names.iter().any(|(here, _)| *here == DEFAULT) {
+            // Then `default` is this key, and not the whole object.
+            self.value = None;
+        }
+        let names = names.iter().map(|(here, there)| passed(there, here, None));
+        self.exports.extend(names);
     }
 }
 
@@ -657,9 +673,9 @@ fn gives_default(text: &str, at: usize) -> bool {
 }
 
 /// The name of a value, when that is all of it.
-fn named(value: Option<(&str, bool)>) -> Option<String> {
+fn named(value: Option<(&str, bool)>) -> String {
     let name = value.filter(|(_, is_all)| *is_all);
-    name.map(|(name, _)| name.to_owned())
+    name.map_or(DEFAULT, |(name, _)| name).to_owned()
 }
 
 /// A path in this text by which somebody loads a module.
@@ -1144,14 +1160,17 @@ mod tests {
             ("module.exports = a", Some("a")),
             ("exports = module.exports = a\nb()", Some("a")),
             ("module.exports = a.b;", Some("b")),
-            ("module.exports = a(b)", None),
-            ("module.exports = { a }", None),
+            ("module.exports = a(b)", Some("default")),
+            ("module.exports = { a }", Some("default")),
             ("module.exports.a = b", None),
             ("module.exports = function a() {}", Some("a")),
             ("module.exports = async function* a() {}", Some("a")),
             ("module.exports = class a extends b {}", Some("a")),
-            ("module.exports = class {}", None),
-            ("module.exports = async (a) => b", None),
+            ("module.exports = class {}", Some("default")),
+            ("module.exports = async (a) => b", Some("default")),
+            ("export = () => a;", Some("default")),
+            ("export = { a };", Some("default")),
+            ("module.exports = { default: a }", None),
             ("exports.default = a", None),
             ("export default a", None),
         ] {

@@ -1,0 +1,81 @@
+=== tsconfig.json
+{
+  "compilerOptions": {
+    "strict": true, "module": "esnext", "moduleResolution": "bundler", "target": "es2022", "types": [], "allowJs": true,
+    "noEmit": true, "esModuleInterop": true
+  },
+  "include": ["src"]
+}
+=== src/cart.js
+module.exports = class Cart { copy() { return new Cart(); } }; // is:Cart use:Cart
+=== src/shop.js
+exports = module.exports = function shop(n) { return n && shop(n - 1); }; // is:shop use:shop
+=== src/nameless.js
+module.exports = () => 1; // is:exports
+=== src/both.js
+exports.__esModule = true;
+exports.default = function both() { return 1; }; // is:both
+exports.sum = exports.total = function add() { return 1; }; // is:add
+exports.part = class Part {}; // is:Part
+exports.twin = function twin(n) { return n && twin(n - 1); }; // is:twin more:twin
+exports.kept = wrap(function held() { return 1; }); // is:held
+=== src/page.ts
+export = class Page { copy() { return new Page(); } }; // is:Page use:Page
+=== src/show.ts
+export default (function show(n: number): number { return n && show(n - 1); }); // is:show use:show
+=== src/uses.js
+const { use } = require("kit");
+const Cart = require("./cart"); // use:Cart for:others
+const shop = require("./shop"); // use:shop for:others
+const nameless = require("./nameless"); // use:exports for:others
+const { sum, total, part, kept } = require("./both"); // more:add more:Part other:held for:others
+use(new Cart()); // use:Cart
+use(shop(1)); // use:shop
+use(nameless()); // use:exports
+use([sum(), total()]); // more:add
+use(new part()); // more:Part
+use(kept()); // other:held
+use(require("./both").twin(1)); // more:twin
+use(require("./cart")); // more:Cart
+use(require("./shop")); // more:shop
+use(require("./nameless")); // more:exports
+use(require("./both")); // open:both
+use(require("./both").default()); // more:both
+use(require("./both").sum()); // more:add
+=== src/types.ts
+import Cart from "./cart"; // use:Cart for:others
+import both, { part as Section } from "./both"; // more:both use:Part for:others
+import Page = require("./page"); // use:Page for:others
+import show from "./show"; // more:show for:others
+export const a = [new Cart(), both(), new Section()]; // use:Cart more:both use:Part
+export const b = [new Page(), show(1)]; // use:Page more:show
+=== src/held.js
+const basket = module.exports = function filled(n) { return n && filled(n - 1); }; // is:basket more:basket
+basket.limit = 1; // use:basket
+=== src/keys.js
+module.exports = {
+  begin: function begun(n) { return n && begun(n - 1); }, // is:begin more:begin
+  finish() { return this.begin(1); }, // is:finish use:begin
+  Lazy: class Slow { copy() { return new Slow(); } }, // is:Slow use:Slow
+};
+=== src/same.js
+exports = module.exports = require("./cart"); // more:Cart for:others
+=== src/again.js
+module.exports = require("./same"); // more:Cart for:others
+=== src/equal.ts
+function price() { return 1; } // is:price
+export = { price }; // use:price for:others
+=== src/hands.ts
+export { begin as start, finish, Lazy as Later } from "./keys"; // more:begin more:finish more:Slow for:others
+=== src/takes.ts
+import { start, finish as stop, Later } from "./hands"; // more:begin more:finish more:Slow for:others
+import Same from "./same"; // more:Cart for:others
+import Again = require("./again"); // more:Cart for:others
+import equal, { price as cost } from "./equal"; // more:price for:others
+import basket from "./held"; // more:basket for:others
+export const a = [start(1), stop()]; // more:begin more:finish
+export const b = [new Later(), new Same()]; // more:Slow more:Cart
+export const c = [new Again(), basket(1)]; // more:Cart more:basket
+export const d = [cost(), equal.price()]; // more:price
+export type Begin = typeof import("./keys").begin; // use:begin
+export type Price = typeof import("./equal").price; // more:price

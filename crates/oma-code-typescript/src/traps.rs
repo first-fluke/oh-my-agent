@@ -129,10 +129,13 @@ fn declared(context: &Context) -> Vec<Symbol> {
 /// The places of an answer, and what is open.
 pub fn ask(context: &Context, symbol: &Symbol) -> Result<(BTreeSet<Place>, Vec<Open>), Refusal> {
     let (uses, open) = parts(TypeScript.references(context, symbol)?);
-    // The judge has no `default` as in `{ default as total }`.
+    // The judge has no `default` as in `{ default as total }` and `{ total as default }`, but that in `cart.default`.
     let is_name = |place: &Place| {
         let text = context.read(&place.path).unwrap();
-        !text.as_str()[text.offset(place.at).unwrap()..].starts_with("default ")
+        let (before, behind) = text.as_str().split_at(text.offset(place.at).unwrap());
+        let before = before.trim_end();
+        let is_first = behind.starts_with("default as ") && !before.ends_with('.');
+        !is_first && !(behind.starts_with("default") && before.ends_with(" as"))
     };
     let uses = uses.into_iter().map(|one| one.place).filter(is_name);
     Ok((uses.collect(), open))
@@ -372,6 +375,21 @@ fn each_reference_to_a_default_export() {
 fn references_to_what_a_module_is() {
     check(include_str!("../traps/itself.txt"), false);
     each_alone(include_str!("../traps/itself.txt"));
+}
+
+/// `module.exports = class Cart {}`: the name in there is only for the class itself, and others get to it by what it is
+/// assigned to.
+#[test]
+fn references_to_what_a_javascript_file_gives_to_others() {
+    check(include_str!("../traps/given.txt"), false);
+    each_alone(include_str!("../traps/given.txt"));
+}
+
+/// `this.total = 1` and `Page.layout = wide` declare a property, and whoever has the value uses it.
+#[test]
+fn references_to_what_an_assignment_declares() {
+    check(include_str!("../traps/assigned.txt"), false);
+    each_alone(include_str!("../traps/assigned.txt"));
 }
 
 /// `"main": "../../shared/cart.ts"`: a package can have its source in another folder.

@@ -31,7 +31,7 @@ use crate::names::{Finder, Names, Reach, Texts};
 use crate::own::Own;
 use crate::program::{Checker, Compiler, Level, Project};
 use crate::statements::DEFAULT;
-use crate::subject::{Source, Subject};
+use crate::subject::{Source, Subject, passed_module};
 use crate::tree::Node;
 use crate::ways::{Followed, Ways};
 use crate::{alone, mixed, packages, parts, templates};
@@ -40,6 +40,8 @@ mod unimported;
 
 /// What is loaded, one step after the other.
 const STEPS: [Level; 3] = [Level::Files, Level::Imports, Level::Everything];
+
+const SAME: &str = "the module behind this path is the same as this one, and it can have more uses";
 
 /// # Errors
 /// There is no answer at all.
@@ -92,6 +94,26 @@ pub fn references(context: &Context, symbol: &Symbol) -> Answer<Vec<Use>> {
             if is_class(class) {
                 known.add(path, &selves(class));
             }
+        }
+        // `module.exports = require("./cart")`: who asks for this module gets no uses of the other one.
+        let assignments = asked.subjects.iter();
+        let assignments = assignments.map(|one| source.tree.name_at(one.end).parent().parent());
+        if let Some(same) = assignments.filter_map(passed_module).next() {
+            let graph = search.around(&mut compiler)?.graph;
+            if !graph.targets(&same.text(), path).is_empty() {
+                known.doubts.push(Doubt {
+                    file: path.clone(),
+                    place: same.word(),
+                    why: Why::Undecided,
+                    message: SAME.into(),
+                    is_final: true,
+                });
+            }
+        }
+        if let Some(uses) = known.uses.get_mut(path) {
+            // In `exports.total = function total() {}` both names are the declaration.
+            let is_own = |begin| asked.subjects.iter().any(|one| one.begin == begin);
+            uses.retain(|place| !is_own(place.start));
         }
         known
     };
