@@ -3,7 +3,7 @@
 use std::collections::BTreeSet;
 use std::time::SystemTime;
 
-use oma_code_core::testing::Project;
+use oma_code_core::testing::{Project, looks};
 use serde_json::json;
 
 use super::*;
@@ -32,11 +32,7 @@ fn installed(project: &Project, folder: &str, packages: &[(&str, &str)]) {
 }
 
 fn ask(context: &Context, texts: &[(&str, Option<&str>)]) -> Answer<Vec<Checked>> {
-    let texts = texts.iter().map(|(path, text)| TextToCheck {
-        path: ProjectPath::new(path).unwrap(),
-        text: text.map(str::to_owned),
-    });
-    diagnostics(context, &texts.collect::<Vec<_>>())
+    looks(texts, |first, next| diagnostics(context, first, next))
 }
 
 /// What is said about each text, and what is open.
@@ -631,7 +627,7 @@ fn synthetic_config_overlay_is_removed_across_rounds() {
     if dart(&project) == (3, 4) {
         // This server looks only at the pubspec beside the packages, so at that of the whole project in the last round.
         let nothing = "new/pubspec.yaml Undecided the analyzer has said nothing about it";
-        expected.insert(0, nothing.to_owned());
+        expected.push(nothing.to_owned());
     }
     assert_eq!(open, expected);
 }

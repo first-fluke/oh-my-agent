@@ -10,7 +10,7 @@ use std::path::PathBuf;
 use std::time::Duration;
 
 use oma_code_core::testing::Project;
-use oma_code_core::{EngineStatus, UseKind};
+use oma_code_core::{EngineStatus, Next, UseKind};
 use serde_json::{Value, json};
 
 use super::*;
@@ -27,6 +27,8 @@ const ENGINES: [Engines; 3] = [
 thread_local! {
     /// Which engines were asked, and whether they could leave their memory to the end of the process.
     static ASKED: RefCell<Vec<(Language, bool)>> = const { RefCell::new(Vec::new()) };
+    /// At which files the compilers looked, and the files with another text than on the disk.
+    static LOOKS: RefCell<Vec<[String; 2]>> = const { RefCell::new(Vec::new()) };
 }
 
 impl Engines {
@@ -272,17 +274,18 @@ impl Engine for Engines {
         Ok(Found::new(lists, open))
     }
 
-    fn diagnostics(&self, context: &Context, texts: &[TextToCheck]) -> Answer<Vec<Checked>> {
+    fn diagnostics(&self, context: &Context, first: Look, next: &mut Next) -> Answer<()> {
         self.is_asked(context);
         // A file called `slow.dart` gets less time than usual.
-        let slow = texts.iter().any(|text| text.path.as_str() == "slow.dart");
+        let slow = first.files.iter().any(|path| path.as_str() == "slow.dart");
         let usual = self.limits(Operation::Diagnostics);
         assert_eq!(context.limits().time < usual.time, slow);
         context.check()?;
-        let check = |asked: &TextToCheck| {
-            let text = match &asked.text {
-                Some(text) => SourceText::new(text.clone()),
-                None => SourceText::new(context.read(&asked.path)?.as_str()),
+        let mut texts = BTreeMap::new();
+        let check = |path: &ProjectPath, text: Option<&Arc<SourceText>>| {
+            let text = match text {
+                Some(text) => text.clone(),
+                None => context.read(path)?,
             };
             if text.as_str().starts_with("# nobody") {
                 return Err(Refusal::new(Reason::NotInstalled, "it is not here"));
@@ -298,7 +301,7 @@ impl Engine for Engines {
                 };
                 let at = Position::new(number, 1)?;
                 Some(Diagnostic {
-                    path: asked.path.clone(),
+                    path: path.clone(),
                     span: oma_code_core::Span { from: at, to: at },
                     severity,
                     code: Some("7".to_owned()),
@@ -310,8 +313,21 @@ impl Engine for Engines {
             });
             Ok(Checked::Analysed(found.collect()))
         };
-        let checked = texts.iter().map(check).collect::<Result<_, Refusal>>()?;
-        Ok(Found::new(checked, vec![]))
+        let mut look = Some(first);
+        while let Some(now) = look {
+            let names = |paths: Vec<&ProjectPath>| {
+                let names: Vec<_> = paths.iter().map(|path| path.as_str()).collect();
+                names.join(" ")
+            };
+            let named = [now.files.iter().collect(), now.texts.keys().collect()].map(names);
+            LOOKS.with_borrow_mut(|looks| looks.push(named));
+            texts.extend(now.texts);
+            let files = now.files.iter();
+            let checked = files.map(|path| check(path, texts.get(path)));
+            let checked = checked.collect::<Result<_, Refusal>>()?;
+            look = next(Found::new(checked, vec![]))?;
+        }
+        Ok(Found::new((), vec![]))
     }
 }
 
@@ -952,6 +968,38 @@ fn only_what_is_new() {
     let both = json!({"operation": "diagnostics", "paths": ["a.py", "b.py"], "baseline": baseline});
     assert_eq!(places(&ask(&project, both)), ["b.py:1:1"]);
     assert_eq!(new("# excluded").len(), 4);
+}
+
+/// The compiler looks at an earlier text only where it finds something in that of today, and then beside all other
+/// earlier texts.
+#[test]
+fn what_is_worth_a_second_look() {
+    let project = Project::new(&[
+        ("a.py", "wrong"),
+        ("b.py", "fine"),
+        ("c.py", "careful"),
+        ("d.py", "wrong"),
+    ]);
+    let looks = |paths: &[&str], severity: &str| {
+        let earlier = ["a.py", "b.py", "c.py"].iter();
+        let earlier = earlier.filter(|path| paths.contains(path));
+        let baseline = earlier.map(|path| json!({"path": path, "text": "fine"}));
+        let baseline: Vec<_> = baseline.collect();
+        LOOKS.take();
+        ask(
+            &project,
+            json!({"operation": "diagnostics", "paths": paths, "baseline": baseline, "severity": severity}),
+        );
+        LOOKS.take()
+    };
+    let all = ["a.py", "b.py", "c.py", "d.py"];
+    let first = ["a.py b.py c.py d.py", ""];
+    assert_eq!(looks(&all, "error"), [first, ["a.py", "a.py b.py c.py"]]);
+    let both = ["a.py c.py", "a.py b.py c.py"];
+    assert_eq!(looks(&all, "warning"), [first, both]);
+    assert_eq!(looks(&["b.py"], "warning"), [["b.py", ""]]);
+    // This one has no earlier text.
+    assert_eq!(looks(&["d.py"], "error"), [["d.py", ""]]);
 }
 
 /// When nobody knows whether the settings count, the place is open.

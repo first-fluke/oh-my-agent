@@ -1,13 +1,18 @@
 //! A small project on the disk, for tests of all crates (feature `testing`).
 
+use std::collections::{HashSet, VecDeque};
 use std::fs::File;
+use std::mem;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use crate::{Context, Limits, ProjectPath, Root, Tools};
+use crate::{
+    Answer, Checked, Context, Found, Limits, Look, Next, ProjectPath, Root, SourceText, Tools,
+};
 
 /// A project in a folder of its own, which is removed with this value.
 #[derive(Debug)]
@@ -65,6 +70,61 @@ impl Project {
     pub fn context_in(&self, root: Root) -> Context {
         Context::new(root, tools(), Limits::default())
     }
+}
+
+/// Asks a compiler about files, each with its path and perhaps another text than the one on the disk. First come those
+/// without one, then all others together. One more text for the same file has to wait for the next look. The answer has
+/// what is said about each, in the order of `texts`.
+///
+/// # Errors
+/// There is no answer.
+///
+/// # Panics
+/// The compiler says something about more files than those of a look, or about fewer.
+pub fn looks(
+    texts: &[(&str, Option<&str>)],
+    ask: impl FnOnce(Look, &mut Next<'_>) -> Answer<()>,
+) -> Answer<Vec<Checked>> {
+    let numbers = 0..texts.len();
+    let (first, mut others): (Vec<_>, Vec<_>) =
+        numbers.partition(|number| texts[*number].1.is_none());
+    let mut rounds = VecDeque::from([first]);
+    while !others.is_empty() {
+        let mut seen = HashSet::new();
+        let (round, later) = others
+            .into_iter()
+            .partition(|number| seen.insert(texts[*number].0));
+        rounds.push_back(round);
+        others = later;
+    }
+    let is_compared = rounds.len() > 1;
+    rounds.retain(|round| !round.is_empty());
+    let look = |round: &[usize]| {
+        let path =
+            |number: &usize| ProjectPath::new(texts[*number].0).expect("a path inside the project");
+        let text = |number| Some((path(number), Arc::new(SourceText::new(texts[*number].1?))));
+        Look {
+            files: round.iter().map(path).collect(),
+            texts: round.iter().filter_map(text).collect(),
+            is_compared,
+        }
+    };
+    let mut asked = rounds.pop_front().unwrap_or_default();
+    let mut all = Found::new(Vec::new(), Vec::new());
+    let end = ask(look(&asked), &mut |found| {
+        let round = mem::replace(&mut asked, rounds.pop_front().unwrap_or_default());
+        let found = found.map(|found| {
+            assert_eq!(found.len(), round.len(), "one for each file");
+            round.into_iter().zip(found).collect()
+        });
+        let known = mem::replace(&mut all, Found::new(Vec::new(), Vec::new()));
+        all = known.join(found);
+        Ok((!asked.is_empty()).then(|| look(&asked)))
+    })?;
+    all.and_then(|mut all: Vec<(usize, Checked)>| {
+        all.sort_by_key(|(number, _)| *number);
+        Ok(end.map(|()| all.into_iter().map(|(_, checked)| checked).collect()))
+    })
 }
 
 /// The pinned programs, for tests that need them: `OMA_CODE_TOOLS` names their folder.

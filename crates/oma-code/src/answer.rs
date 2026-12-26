@@ -4,13 +4,14 @@ use std::collections::BTreeMap;
 use std::mem;
 use std::panic::{self, AssertUnwindSafe};
 use std::path::PathBuf;
+use std::sync::Arc;
 use std::time::Duration;
 
 use oma_code_core::question::{self, Target};
 use oma_code_core::{
     Answer, Body, Checked, Context, Declaration, Diagnostic, Engine, Flag, Found, Language, Limits,
-    Location, Match, Open, Operation, Place, Position, ProjectPath, Question, Reason, Refusal,
-    Reply, Severity, Shown, SourceText, Status, Symbol, SymbolKind, TextToCheck, Use, Why, Word,
+    Location, Look, Match, Open, Operation, Place, Position, ProjectPath, Question, Reason,
+    Refusal, Reply, Severity, Shown, SourceText, Status, Symbol, SymbolKind, Use, Why, Word,
     name_at, search,
 };
 use serde::Serialize;
@@ -690,7 +691,7 @@ impl<'a> Desk<'a> {
         for old in &asked.baseline {
             match self.context.root().locate(&old.path) {
                 Ok(path) => {
-                    earlier.insert(path, old.text.as_str());
+                    earlier.insert(path, Arc::new(SourceText::new(&*old.text)));
                 }
                 // It is gone, and the answer says so because of `paths`.
                 Err(refusal)
@@ -729,51 +730,77 @@ impl<'a> Desk<'a> {
         &mut self,
         language: Language,
         files: &[ProjectPath],
-        earlier: &BTreeMap<ProjectPath, &str>,
+        earlier: &BTreeMap<ProjectPath, Arc<SourceText>>,
         severity: Severity,
     ) -> Answer<Vec<Diagnostic>> {
-        // All texts in one go: those of today first, the earlier ones behind them.
-        let old = files
-            .iter()
-            .filter_map(|path| Some((path, *earlier.get(path)?)));
-        let old: Vec<_> = old.collect();
-        let now = files.iter().map(|path| (path, None));
-        let texts = now.chain(old.iter().map(|(path, text)| (*path, Some(*text))));
-        let texts = texts.map(|(path, text)| TextToCheck {
-            path: path.clone(),
-            text: text.map(str::to_owned),
-        });
-        let texts: Vec<_> = texts.collect();
-        let checked = self.engine(language).diagnostics(self.context, &texts)?;
-        let checked = one_each(checked, texts.len())?;
-        checked.and_then(|mut now| {
-            let before = now.split_off(files.len());
-            let before = old.into_iter().zip(before);
-            let mut before: BTreeMap<_, _> = before
-                .map(|((path, text), checked)| (path, (text, checked)))
-                .collect();
-            let (mut all, mut open) = (Vec::new(), Vec::new());
-            for (path, now) in files.iter().zip(now) {
-                let Checked::Analysed(mut now) = now else {
-                    self.excluded.push(path.clone());
-                    continue;
-                };
-                now.retain(|found| found.severity <= severity);
-                let now = match before.remove(path) {
-                    Some((text, Checked::Analysed(before))) => {
-                        self.new_since(path, now, text, &before)
+        let earlier = earlier.iter().filter(|(path, _)| files.contains(path));
+        let earlier: BTreeMap<_, _> = earlier
+            .map(|(path, text)| (path.clone(), text.clone()))
+            .collect();
+        let first = Look {
+            files: files.to_vec(),
+            texts: BTreeMap::new(),
+            is_compared: !earlier.is_empty(),
+        };
+        let (mut now, mut before) = (Vec::new(), BTreeMap::new());
+        let mut open = Vec::new();
+        let mut asked = first.files.clone();
+        let mut is_first = true;
+        let mut next = |found| {
+            let (checked, gaps) = parts(one_each(found, asked.len())?);
+            if !mem::take(&mut is_first) {
+                before.extend(asked.drain(..).zip(checked));
+                // Most of it is true for both texts. A place in the earlier one is none in that of today.
+                for mut gap in gaps {
+                    let what = |one: &Open| (one.path.clone(), one.why, one.message.clone());
+                    if !open.iter().any(|known| what(known) == what(&gap)) {
+                        gap.at = gap.at.filter(|_| !earlier.contains_key(&gap.path));
+                        open.push(gap);
                     }
-                    Some((_, Checked::Excluded)) | None => now,
-                };
-                for found in now {
-                    match in_doubt(&found) {
-                        Some(doubt) => open.push(doubt),
-                        None => all.push(found),
+                }
+                return Ok(None);
+            }
+            open = gaps;
+            now = checked;
+            // Where nothing is wrong now, nothing is new.
+            let mut worth = Vec::new();
+            for (path, checked) in asked.drain(..).zip(&mut now) {
+                if let Checked::Analysed(found) = checked {
+                    found.retain(|one| one.severity <= severity);
+                    if !found.is_empty() && earlier.contains_key(&path) {
+                        worth.push(path);
                     }
                 }
             }
-            Ok(Found::new(all, open))
-        })
+            asked = worth;
+            Ok((!asked.is_empty()).then(|| Look {
+                files: asked.clone(),
+                texts: earlier.clone(),
+                is_compared: true,
+            }))
+        };
+        let engine = self.engine(language);
+        let end = engine.diagnostics(self.context, first, &mut next)?;
+        let mut all = Vec::new();
+        for (path, now) in files.iter().zip(now) {
+            let Checked::Analysed(now) = now else {
+                self.excluded.push(path.clone());
+                continue;
+            };
+            let now = match before.remove(path) {
+                Some(Checked::Analysed(before)) => {
+                    self.new_since(path, now, &earlier[path], &before)
+                }
+                Some(Checked::Excluded) | None => now,
+            };
+            for found in now {
+                match in_doubt(&found) {
+                    Some(doubt) => open.push(doubt),
+                    None => all.push(found),
+                }
+            }
+        }
+        Found::new(all, open).and_then(|all| Ok(end.map(|()| all)))
     }
 
     /// The files of the question that a compiler looks at, by language.
@@ -817,14 +844,13 @@ impl<'a> Desk<'a> {
         &self,
         path: &ProjectPath,
         now: Vec<Diagnostic>,
-        old_text: &str,
+        old_text: &SourceText,
         old: &[Diagnostic],
     ) -> Vec<Diagnostic> {
         type Kind<'a> = (Severity, Option<&'a str>, &'a str);
         fn kind(found: &Diagnostic) -> Kind<'_> {
             (found.severity, found.code.as_deref(), &found.message)
         }
-        let old_text = SourceText::new(old_text);
         let mut known = BTreeMap::<Kind<'_>, Vec<&str>>::new();
         for found in old {
             let line = old_text.line(found.span.from.line()).unwrap_or_default();
@@ -872,6 +898,17 @@ fn items<T>(found: &Found<T>) -> &T {
     match found {
         Found::Complete(all) => all.items(),
         Found::Incomplete(some) => some.items(),
+    }
+}
+
+/// The same with what is open, for an answer that is put together from several.
+fn parts<T>(found: Found<T>) -> (T, Vec<Open>) {
+    match found {
+        Found::Complete(all) => (all.into_items(), Vec::new()),
+        Found::Incomplete(some) => {
+            let open = some.open().to_vec();
+            (some.into_items(), open)
+        }
     }
 }
 

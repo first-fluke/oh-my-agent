@@ -3,7 +3,7 @@ use std::ops::Range;
 use std::time::Duration;
 
 use oma_code_core::Limits;
-use oma_code_core::testing::Project as Folder;
+use oma_code_core::testing::{Project as Folder, looks};
 use serde_json::json;
 
 use super::*;
@@ -13,19 +13,19 @@ use crate::parts;
 use crate::random::Sample;
 use crate::testing::sources;
 
+fn answer(context: &Context, texts: &[(&str, Option<&str>)]) -> (Vec<Checked>, Vec<Open>) {
+    let found = looks(texts, |first, next| diagnostics(context, first, next));
+    parts(found.unwrap())
+}
+
 /// The errors in these texts, as `line code`, with a `?` behind those in doubt; and the files that are open.
 fn say(project: &Folder, texts: &[(&str, Option<&str>)]) -> (Vec<String>, Vec<String>) {
-    let texts = texts.iter().map(|(file, text)| TextToCheck {
-        path: ProjectPath::new(file).unwrap(),
-        text: text.map(str::to_owned),
-    });
-    let texts: Vec<_> = texts.collect();
-    let (checked, open) = parts(diagnostics(&project.context(), &texts).unwrap());
-    let shown = texts.iter().zip(checked).map(|(asked, checked)| {
+    let (checked, open) = answer(&project.context(), texts);
+    let shown = texts.iter().zip(checked).map(|((path, _), checked)| {
         let Checked::Analysed(found) = checked else {
             return "excluded".to_owned();
         };
-        assert!(found.iter().all(|found| found.path == asked.path));
+        assert!(found.iter().all(|found| found.path.as_str() == *path));
         let found = found
             .iter()
             .filter(|found| found.severity == Severity::Error);
@@ -658,12 +658,9 @@ fn check(case: &str) -> String {
     let mut questions = vec![files.clone()];
     questions.extend(files.iter().map(|file| vec![file.clone()]));
     for asked in questions {
-        let texts = asked.iter().map(|path| TextToCheck {
-            path: path.clone(),
-            text: None,
-        });
+        let texts: Vec<_> = asked.iter().map(|path| (path.as_str(), None)).collect();
         let context = project.context();
-        let (checked, open) = parts(diagnostics(&context, &texts.collect::<Vec<_>>()).unwrap());
+        let (checked, open) = answer(&context, &texts);
         for (file, checked) in asked.iter().zip(checked) {
             let mut mine = match checked {
                 Checked::Analysed(found) => found,
@@ -752,16 +749,16 @@ fn random_errors() {
         let path = files[sample.below(files.len())].clone();
         let is_edited = number % 2 == 1;
         let text = is_edited.then(|| edited(&mut sample, context.read(&path).unwrap().as_str()));
-        TextToCheck { path, text }
+        (path, text)
     });
     let texts: Vec<_> = texts.collect();
     let answers: Vec<_> = std::thread::scope(|scope| {
         let parts = texts.chunks(count.div_ceil(4)).map(|texts| {
-            let ask = |text| {
+            let ask = |(path, text): &(ProjectPath, Option<String>)| {
                 let context = folder.context_in(root.clone());
-                let answer = parts(diagnostics(&context, std::slice::from_ref(text)).unwrap());
+                let said = answer(&context, &[(path.as_str(), text.as_deref())]);
                 context.finish();
-                answer
+                said
             };
             scope.spawn(move || texts.iter().map(ask).collect::<Vec<_>>())
         });
@@ -783,7 +780,7 @@ fn random_errors() {
         editor.show(config, text);
     }
     let (mut all, mut open, mut wrong) = (0, String::new(), String::new());
-    for (TextToCheck { path, text }, (checked, gaps)) in texts.iter().zip(answers) {
+    for ((path, text), (checked, gaps)) in texts.iter().zip(answers) {
         let source = match text {
             Some(text) => Arc::new(SourceText::new(text.as_str())),
             None => context.read(path).unwrap(),

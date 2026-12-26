@@ -1,138 +1,207 @@
 //! What is wrong in some files.
 
-use std::collections::{BTreeMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::mem;
 use std::sync::Arc;
 
 use oma_code_core::{
-    Answer, Checked, Context, Diagnostic, Found, Open, ProjectPath, Refusal, SourceText,
-    TextToCheck, Unread, Why,
+    Answer, Checked, Context, Diagnostic, Found, Look, Next, Open, ProjectPath, Refusal,
+    SourceText, Unread, Why, own_memory_mb,
 };
+use oma_code_memory::free_mb;
 
-use crate::environment::{Environments, Group, Modules, Order};
+use crate::environment::{Environments, Modules, Order};
 use crate::files::Files;
 use crate::settings::Settings;
 use crate::setup::{Setup, Step};
 use crate::ty::{Finding, Said, Ty};
 use crate::walk::Unsure;
 
-pub fn diagnostics(context: &Context, texts: &[TextToCheck]) -> Answer<Vec<Checked>> {
-    let (found, is_guess) = look(context, texts, true)?;
-    if !is_guess {
-        return Ok(found);
+pub fn diagnostics(context: &Context, first: Look, next: &mut Next) -> Answer<()> {
+    let files = Files::new(context);
+    let mut check = Check {
+        files: &files,
+        environments: Environments::new(&files),
+        texts: BTreeMap::new(),
+        is_steady: first.is_compared,
+        may_guess: true,
+        checkers: Vec::new(),
+        read: HashSet::new(),
+    };
+    let mut look = Some(first);
+    while let Some(now) = look {
+        look = next(check.check(now)?)?;
     }
-    Ok(look(context, texts, false)?.0)
+    let open = context.changed(&Vec::from_iter(check.read));
+    Ok(Found::new((), open))
 }
 
-/// The answer, and whether [a guess](Setup::may_guess) has a say in it.
-fn look(
-    context: &Context,
-    texts: &[TextToCheck],
+/// What lasts from one look to the next.
+struct Check<'q> {
+    files: &'q Files<'q>,
+    environments: Environments<'q>,
+    /// These count in place of the texts on the disk.
+    texts: BTreeMap<ProjectPath, Arc<SourceText>>,
+    /// Whoever compares two looks must not find a difference that only comes from the threads of `ty`.
+    is_steady: bool,
+    /// See [`Setup::may_guess`].
     may_guess: bool,
-) -> Result<(Found<Vec<Checked>>, bool), Refusal> {
-    let mut is_guess = false;
-    let files = Files::new(context);
-    let environments = Environments::new(&files);
-    let mut all: Vec<_> = texts.iter().map(|_| Checked::Excluded).collect();
-    let mut open = Vec::new();
-    // Whoever asks about an earlier text as well compares the two, and must not find a difference that
-    // only comes from the threads of `ty`.
-    let begin = if texts.iter().any(|asked| asked.text.is_some()) {
-        Ty::begin_steady
-    } else {
-        Ty::begin
-    };
+    checkers: Vec<Checker<'q>>,
+    /// The files that somebody has asked about.
+    read: HashSet<ProjectPath>,
+}
 
-    // `ty` works with the settings of one folder.
-    let mut of_folder = BTreeMap::<_, Vec<usize>>::new();
-    for (number, asked) in texts.iter().enumerate() {
-        let settings = Settings::of(&files, &asked.path);
-        if settings.leaves_out(&asked.path) {
-            continue;
+/// `ty` with the settings of one folder, for files that see the same modules.
+struct Checker<'q> {
+    folder: ProjectPath,
+    modules: Modules,
+    ty: Ty<'q>,
+    /// The texts that it has got.
+    written: HashMap<ProjectPath, Arc<SourceText>>,
+}
+
+impl Checker<'_> {
+    fn write(&mut self, path: &ProjectPath, text: Arc<SourceText>) -> Result<(), Refusal> {
+        let known = self.written.insert(path.clone(), text.clone());
+        if known.is_some_and(|known| Arc::ptr_eq(&known, &text)) {
+            return Ok(());
         }
-        all[number] = Checked::Analysed(vec![]);
-        match context.read(&asked.path) {
-            Err(unread) if asked.text.is_none() => open.push(unread.into()),
-            _ => of_folder.entry(settings.folder).or_default().push(number),
-        }
+        self.ty.write(path, text)
     }
-    let mut read = HashSet::new();
-    for (folder, numbers) in of_folder {
-        let rounds = TextToCheck::rounds(texts, numbers);
-        let views = rounds.iter().map(|round| {
-            let texts = round.iter().map(|number| &texts[*number]);
-            files.with(texts.filter_map(|asked| Some((&asked.path, asked.text.as_deref()?))))
-        });
-        let views: Vec<_> = views.collect();
-        let mut left = rounds.clone();
-        // Then once more what turned out to need another order of the folders, and at last what only then did.
-        let orders = [Order::Shared, Order::Own, Order::Own];
-        for (pass, order) in orders.into_iter().enumerate() {
-            let is_last = pass + 1 == orders.len();
-            // What sees the same modules is checked by one `ty`, also when it is of another round.
-            let mut runs = Vec::<(Modules, Vec<(usize, Vec<usize>, Group)>)>::new();
-            for (round, numbers) in left.iter_mut().enumerate() {
-                let numbers = mem::take(numbers);
-                let paths = numbers.iter().map(|number| texts[*number].path.clone());
+}
+
+impl<'q> Check<'q> {
+    fn check(&mut self, look: Look) -> Answer<Vec<Checked>> {
+        for checker in &mut self.checkers {
+            for (path, text) in &look.texts {
+                checker.write(path, text.clone())?;
+            }
+        }
+        self.texts.extend(look.texts);
+        let texts = self.texts.iter();
+        let view = self
+            .files
+            .with(texts.map(|(path, text)| (path, text.as_str())));
+        let (found, is_guess) = self.look(&look.files, &view)?;
+        if !is_guess {
+            return Ok(found);
+        }
+        self.may_guess = false;
+        self.checkers.clear();
+        Ok(self.look(&look.files, &view)?.0)
+    }
+
+    /// The answer, and whether [a guess](Setup::may_guess) has a say in it.
+    fn look(
+        &mut self,
+        files: &[ProjectPath],
+        view: &Files,
+    ) -> Result<(Found<Vec<Checked>>, bool), Refusal> {
+        let mut is_guess = false;
+        let mut all: Vec<_> = files.iter().map(|_| Checked::Excluded).collect();
+        let mut open = Vec::new();
+        // `ty` works with the settings of one folder.
+        let mut of_folder = BTreeMap::<_, Vec<usize>>::new();
+        for (number, path) in files.iter().enumerate() {
+            let settings = Settings::of(self.files, path);
+            if settings.leaves_out(path) {
+                continue;
+            }
+            all[number] = Checked::Analysed(vec![]);
+            match self.text(path) {
+                Err(unread) => open.push(unread.into()),
+                Ok(_) => of_folder.entry(settings.folder).or_default().push(number),
+            }
+        }
+        for (folder, mut left) in of_folder {
+            // Then once more what turned out to need another order of the folders, and at last what only then did.
+            let orders = [Order::Shared, Order::Own, Order::Own];
+            for (pass, order) in orders.into_iter().enumerate() {
+                let is_last = pass + 1 == orders.len();
+                let numbers = mem::take(&mut left);
+                let paths = numbers.iter().map(|number| files[*number].clone());
                 let paths: Vec<_> = paths.collect();
                 let way = (Step::Real, order);
-                for group in environments.groups(&views[round], &paths, &folder, way)? {
-                    let numbers = group.numbers.iter().map(|at| numbers[*at]).collect();
-                    let known = runs.iter();
-                    let mut known = known.map(|(modules, _)| *modules == group.modules);
-                    let run = known.position(|is_same| is_same).unwrap_or_else(|| {
-                        runs.push((group.modules.clone(), vec![]));
-                        runs.len() - 1
-                    });
-                    runs[run].1.push((round, numbers, group));
-                }
-            }
-            for (modules, parts) in runs {
-                let mut setup = Setup::for_checks(&modules)?;
-                setup.may_guess = may_guess;
-                let mut ty = begin(context, &folder, setup)?;
-                for (round, numbers, group) in parts {
-                    for number in &rounds[round] {
-                        let TextToCheck { path, text } = &texts[*number];
-                        let text = match text {
-                            Some(text) => Arc::new(SourceText::new(text.as_str())),
-                            None if numbers.contains(number) => context.read(path)?,
-                            // `ty` reads it from the disk.
-                            None => continue,
-                        };
-                        ty.write(path, text)?;
-                    }
-                    let paths = numbers.iter().map(|number| texts[*number].path.clone());
+                for group in self.environments.groups(view, &paths, &folder, way)? {
+                    let numbers = group.numbers.iter().map(|at| numbers[*at]);
+                    let numbers: Vec<_> = numbers.collect();
+                    let paths = numbers.iter().map(|number| files[*number].clone());
                     let paths: Vec<_> = paths.collect();
-                    let said = ty.diagnostics(&paths)?;
-                    let checked = environments.check(&group, ty.seen()?);
+                    let texts = paths.iter().map(|path| self.text(path));
+                    let texts = texts.collect::<Result<Vec<_>, _>>()?;
+                    let checker = self.checker(&folder, &group.modules)?;
+                    for (path, text) in paths.iter().zip(texts) {
+                        checker.write(path, text)?;
+                    }
+                    let said = checker.ty.diagnostics(&paths)?;
+                    let seen = checker.ty.seen()?;
+                    let checked = self.environments.check(&group, seen);
                     is_guess |= checked.is_guess;
                     for ((number, path), said) in numbers.into_iter().zip(&paths).zip(said) {
                         if !is_last && checked.again.contains(path) {
-                            left[round].push(number);
+                            left.push(number);
                             continue;
                         }
                         let (found, why) = judge(path, said);
                         all[number] = Checked::Analysed(found);
-                        let unsure = checked.unsure.get(path);
-                        let unsure = unsure.map(|unsure| doubts(&views[round], path, unsure));
-                        for why in why
-                            .into_iter()
-                            .chain(unsure.transpose()?.unwrap_or_default())
-                        {
-                            // The same import can stand in several texts of a file.
-                            if !open.contains(&why) {
-                                open.push(why);
-                            }
+                        open.extend(why);
+                        if let Some(unsure) = checked.unsure.get(path) {
+                            open.extend(doubts(view, path, unsure)?);
                         }
                     }
-                    read.extend(paths);
+                    self.read.extend(paths);
                 }
             }
         }
+        Ok((Found::new(all, open), is_guess))
     }
-    open.extend(context.changed(&Vec::from_iter(read)));
-    Ok((Found::new(all, open), is_guess))
+
+    /// The text of a file that counts now.
+    fn text(&self, path: &ProjectPath) -> Result<Arc<SourceText>, Unread> {
+        match self.texts.get(path) {
+            Some(text) => Ok(text.clone()),
+            None => self.files.context.read(path),
+        }
+    }
+
+    /// The `ty` for files that see these modules. It stays for the next look, unless there is little memory left for
+    /// another one.
+    fn checker(
+        &mut self,
+        folder: &ProjectPath,
+        modules: &Modules,
+    ) -> Result<&mut Checker<'q>, Refusal> {
+        let is_it = |one: &Checker| one.folder == *folder && one.modules == *modules;
+        let known = self.checkers.iter().position(is_it);
+        let number = match known {
+            Some(number) => number,
+            None => {
+                let context = self.files.context;
+                let used = own_memory_mb().saturating_sub(free_mb());
+                if used > context.limits().memory_mb / 4 {
+                    self.checkers.clear();
+                }
+                let mut setup = Setup::for_checks(modules)?;
+                setup.may_guess = self.may_guess;
+                let begin = match self.is_steady {
+                    true => Ty::begin_steady,
+                    false => Ty::begin,
+                };
+                let mut checker = Checker {
+                    folder: folder.clone(),
+                    modules: modules.clone(),
+                    ty: begin(context, folder, setup)?,
+                    written: HashMap::new(),
+                };
+                for (path, text) in &self.texts {
+                    checker.write(path, text.clone())?;
+                }
+                self.checkers.push(checker);
+                self.checkers.len() - 1
+            }
+        };
+        Ok(&mut self.checkers[number])
+    }
 }
 
 /// The imports of a file that can lead elsewhere than `ty` says. Everything that comes from them is unsure.
@@ -187,24 +256,24 @@ fn judge(path: &ProjectPath, said: Said<Vec<Finding>>) -> (Vec<Diagnostic>, Opti
 
 #[cfg(test)]
 mod tests {
-    use oma_code_core::testing::Project;
+    use oma_code_core::testing::{Project, looks};
 
     use super::*;
-    use crate::testing::{environment, parts, path};
+    use crate::testing::{environment, parts};
+
+    fn ask(context: &Context, texts: &[(&str, Option<&str>)]) -> (Vec<Checked>, Vec<Open>) {
+        let found = looks(texts, |first, next| diagnostics(context, first, next));
+        parts(found.unwrap())
+    }
 
     /// What is said about these texts, as `line code`; and the files that are open.
     fn say(project: &Project, texts: &[(&str, Option<&str>)]) -> (Vec<String>, Vec<Why>) {
-        let texts = texts.iter().map(|(file, text)| TextToCheck {
-            path: path(file),
-            text: text.map(str::to_owned),
-        });
-        let texts: Vec<_> = texts.collect();
-        let (checked, open) = parts(diagnostics(&project.context(), &texts).unwrap());
-        let shown = texts.iter().zip(checked).map(|(asked, checked)| {
+        let (checked, open) = ask(&project.context(), texts);
+        let shown = texts.iter().zip(checked).map(|((path, _), checked)| {
             let Checked::Analysed(found) = checked else {
                 return "excluded".to_owned();
             };
-            assert!(found.iter().all(|found| found.path == asked.path));
+            assert!(found.iter().all(|found| found.path.as_str() == *path));
             let found = found.iter().map(|found| {
                 let code = found.code.as_deref().unwrap_or_default();
                 format!("{} {code}", found.span.from.line())
@@ -247,11 +316,7 @@ mod tests {
     fn a_package_that_is_missing_and_one_that_is_there() {
         let project = Project::new(&[("a.py", "import metrics\nimport gone\nmetrics.gauge.x\n")]);
         environment(&project, ".venv", "metrics.py", "gauge = 1\n");
-        let asked = TextToCheck {
-            path: path("a.py"),
-            text: None,
-        };
-        let (checked, open) = parts(diagnostics(&project.context(), &[asked]).unwrap());
+        let (checked, open) = ask(&project.context(), &[("a.py", None)]);
         assert_eq!(open, []);
         let Checked::Analysed(found) = &checked[0] else {
             panic!("nothing leaves it out");
@@ -319,12 +384,8 @@ class Groups:
         let methods = text.match_indices("\n    def ").map(|(at, _)| at);
         for end in methods.skip(1).cycle().take(15) {
             let (head, tail) = text.split_at(end);
-            let texts = [None, Some(format!("{head}\n        pass{tail}"))];
-            let texts = texts.map(|text| TextToCheck {
-                path: path("a.py"),
-                text,
-            });
-            let (checked, open) = parts(diagnostics(&context, &texts).unwrap());
+            let other = format!("{head}\n        pass{tail}");
+            let (checked, open) = ask(&context, &[("a.py", None), ("a.py", Some(&other))]);
             assert_eq!(open, []);
             let said = checked.into_iter().map(|checked| {
                 let Checked::Analysed(found) = checked else {
@@ -423,11 +484,7 @@ class Groups:
         assert_eq!(said, ["2 too-many-positional-arguments"]);
         assert_eq!(open, [Why::Undecided]);
         // It has the function from there, and only the second of its imports is one.
-        let later = TextToCheck {
-            path: path("later.py"),
-            text: None,
-        };
-        let (_, open) = parts(diagnostics(&project.context(), &[later]).unwrap());
+        let (_, open) = ask(&project.context(), &[("later.py", None)]);
         let places = open.iter().map(|open| open.at.unwrap().line());
         assert_eq!(places.collect::<Vec<_>>(), [6]);
     }

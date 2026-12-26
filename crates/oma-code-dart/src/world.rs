@@ -216,10 +216,9 @@ impl<'a> World<'a> {
     }
 
     /// This text counts in place of the one on the disk.
-    pub fn put(&self, path: &ProjectPath, text: &str) {
+    pub fn put(&self, path: &ProjectPath, text: Arc<SourceText>) {
         let file = self.own_file(path);
         if matches!(file.text.get(), Loaded::Unread) {
-            let text = Arc::new(SourceText::new(text));
             file.text.set(Loaded::Given(self.arena.keep(text)));
         }
     }

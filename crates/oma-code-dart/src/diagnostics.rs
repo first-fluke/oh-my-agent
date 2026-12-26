@@ -1,12 +1,14 @@
 //! What is wrong in some files, by the analyzer of the SDK that the project runs with.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::mem;
 use std::path::Path;
+use std::sync::Arc;
 use std::time::Instant;
 
 use oma_code_core::{
-    Answer, Checked, Context, Diagnostic, Found, Open, Process, ProjectPath, Reason, Refusal,
-    Severity, TextToCheck, Why,
+    Answer, Checked, Context, Diagnostic, Found, Look, Next, Open, Process, ProjectPath, Reason,
+    Refusal, Severity, SourceText, Why,
 };
 use rustc_hash::FxHashMap;
 
@@ -34,46 +36,77 @@ const PORTIONS: usize = 4;
 /// asked one would be worked on because it is a root, and once more because we ask about it.
 const NOTHING: &str = "oma-code-is-asking";
 
-pub fn diagnostics(context: &Context, texts: &[TextToCheck]) -> Answer<Vec<Checked>> {
+pub fn diagnostics(context: &Context, first: Look, next: &mut Next) -> Answer<()> {
     context.set_lasting("the analyzer still reads the SDK and the packages of this project");
     let sdk = Sdk::of(context)?;
     let arena = Arena::default();
     let mut check = Check {
         context,
-        texts,
-        all: texts.iter().map(|_| Checked::Excluded).collect(),
+        texts: BTreeMap::new(),
+        files: Vec::new(),
+        all: Vec::new(),
         open: Vec::new(),
         bare: Vec::new(),
+        has_said: false,
         read: BTreeSet::new(),
         absent: BTreeSet::new(),
     };
-    let mut started = None;
-    let mut begun: Option<Setup> = None;
-    let mut others = BTreeMap::new();
-    let mut overlaid: Vec<&str> = Vec::new();
-    for round in TextToCheck::rounds(texts, (0..texts.len()).collect()) {
-        let asked = round.iter().map(|&number| &texts[number]);
-        others.extend(asked.filter_map(|asked| Some((&asked.path, asked.text.as_deref()?))));
-        let world = World::new(&arena, context, None, Some(sdk.folder()));
+    let mut server = Server {
+        sdk: &sdk,
+        arena: &arena,
+        started: None,
+        begun: None,
+        overlaid: Vec::new(),
+    };
+    let mut look = Some(first);
+    while let Some(now) = look {
+        check.texts.extend(now.texts);
+        check.all = now.files.iter().map(|_| Checked::Excluded).collect();
+        check.files = now.files;
+        server.look(&mut check)?;
+        look = next(check.said()?)?;
+    }
+    if let Some(analyzer) = server.started {
+        analyzer.finish(context);
+    }
+    Ok(Found::new((), check.changed()))
+}
+
+/// The server, and what it knows of the project from one look to the next.
+struct Server<'a> {
+    sdk: &'a Sdk,
+    arena: &'a Arena,
+    started: Option<Analyzer>,
+    begun: Option<Setup<'a>>,
+    /// The files that it has only from us because nobody has installed the packages.
+    overlaid: Vec<&'a str>,
+}
+
+impl<'a> Server<'a> {
+    fn look(&mut self, check: &mut Check<'a>) -> Result<(), Refusal> {
+        let (context, sdk) = (check.context, self.sdk);
+        let others = check.texts.clone();
+        let world = World::new(self.arena, context, None, Some(sdk.folder()));
         let changed = others.iter().map(|(path, text)| {
-            world.put(path, text);
-            (world.own_file(path).path, *text)
+            world.put(path, text.clone());
+            (world.own_file(path).path, text.as_str())
         });
         let changed: Vec<_> = changed.collect();
         let mut settings = Settings::new(&world, sdk.number());
         let mut reads = Reads::new(&world);
-        let (yaml, dart) = check.sort(&world, &mut settings, round);
+        let (yaml, dart) = check.sort(&world, &mut settings);
         if yaml.is_empty() && dart.is_empty() {
             check.saw(world.looked_at());
-            continue;
+            return Ok(());
         }
-        let mut analyzer = match started.take() {
+        let mut analyzer = match self.started.take() {
             Some(analyzer) => analyzer,
-            None => Analyzer::start(context, &sdk, State::of(sdk.number()))?,
+            None => Analyzer::start(context, sdk, State::of(sdk.number()))?,
         };
         let made = settings.made.iter();
         let made: Vec<_> = made.map(|file| (file.path, world.text(file))).collect();
-        let removed: Vec<_> = overlaid
+        let removed: Vec<_> = self
+            .overlaid
             .iter()
             .copied()
             .filter(|path| !made.iter().any(|(now, _)| now == path))
@@ -87,12 +120,12 @@ pub fn diagnostics(context: &Context, texts: &[TextToCheck]) -> Answer<Vec<Check
         if !made.is_empty() {
             analyzer.set_texts(&made)?;
         }
-        overlaid = made.iter().map(|(path, _)| *path).collect();
+        self.overlaid = made.iter().map(|(path, _)| *path).collect();
         // The server reads settings only when it begins.
         let is_setup = |(path, _): &(&str, &str)| !path.ends_with(".dart");
         if !yaml.is_empty() || !removed.is_empty() || changed.iter().chain(&made).any(is_setup) {
             analyzer.set_roots(&[])?;
-            begun = None;
+            self.begun = None;
         }
         if !yaml.is_empty() {
             let files = yaml.iter().map(|(_, file)| (file.path, world.text(file)));
@@ -101,7 +134,7 @@ pub fn diagnostics(context: &Context, texts: &[TextToCheck]) -> Answer<Vec<Check
         }
         let mut said = FxHashMap::default();
         for (folder, files) in wholes(&world, &mut settings, &dart) {
-            begun = None;
+            self.begun = None;
             // So many has one server to do before the next one starts, and so many have to be left for it.
             let least = files.div_ceil(PORTIONS);
             let all = said.len() + files;
@@ -116,7 +149,7 @@ pub fn diagnostics(context: &Context, texts: &[TextToCheck]) -> Answer<Vec<Check
                 if analyzer.check_folder(folder, &mut said, is_enough)? {
                     break;
                 }
-                analyzer = analyzer.renewed(context, &sdk)?;
+                analyzer = analyzer.renewed(context, sdk)?;
             }
         }
         for (setup, files) in dart {
@@ -134,7 +167,7 @@ pub fn diagnostics(context: &Context, texts: &[TextToCheck]) -> Answer<Vec<Check
                 check.saw(reads.of(project, &all)?);
                 continue;
             }
-            if begun != Some(setup) {
+            if self.begun != Some(setup) {
                 let mut roots = files.iter().map(|(_, file)| file.path);
                 let on_disk = roots.clone().find(|path| Path::new(path).is_file());
                 let mut root = on_disk.or(roots.next()).unwrap_or_default();
@@ -144,7 +177,7 @@ pub fn diagnostics(context: &Context, texts: &[TextToCheck]) -> Answer<Vec<Check
                     root = &nothing;
                 }
                 analyzer.set_roots(&[root])?;
-                begun = Some(setup);
+                self.begun = Some(setup);
             }
             // The server has to know the library of a part that says only its name.
             let libraries = files
@@ -164,12 +197,9 @@ pub fn diagnostics(context: &Context, texts: &[TextToCheck]) -> Answer<Vec<Check
         }
         check.saw(world.looked_at());
         check.failed(&analyzer.failures());
-        started = Some(analyzer);
+        self.started = Some(analyzer);
+        Ok(())
     }
-    if let Some(analyzer) = started {
-        analyzer.finish(context);
-    }
-    check.answer()
 }
 
 /// The folders at which the server looks as a whole: for each package configuration the one that holds its asked files,
@@ -226,12 +256,17 @@ fn is_alone<'a>(world: &World<'a>, file: F<'a>) -> bool {
 /// What is known so far.
 struct Check<'c> {
     context: &'c Context,
-    texts: &'c [TextToCheck],
-    /// For each text.
+    /// These count in place of the texts on the disk.
+    texts: BTreeMap<ProjectPath, Arc<SourceText>>,
+    /// The files of this look.
+    files: Vec<ProjectPath>,
+    /// For each of them.
     all: Vec<Checked>,
     open: Vec<Open>,
-    /// About the texts whose packages are not installed. Nobody can say anything about these.
+    /// About those whose packages are not installed. Nobody can say anything about these.
     bare: Vec<Open>,
+    /// Did the server say something about any file so far?
+    has_said: bool,
     /// The files of the project from which the answer comes, and those that were not there when they were looked for.
     read: BTreeSet<ProjectPath>,
     absent: BTreeSet<ProjectPath>,
@@ -240,23 +275,21 @@ struct Check<'c> {
 type Files<'a> = Vec<(usize, F<'a>)>;
 
 impl Check<'_> {
-    /// Which of these texts the server is asked about: first files in YAML, then those in Dart.
+    /// Which of the files the server is asked about: first those in YAML, then those in Dart.
     fn sort<'a>(
         &mut self,
         world: &World<'a>,
         settings: &mut Settings<'_, 'a>,
-        round: Vec<usize>,
     ) -> (Files<'a>, BTreeMap<Setup<'a>, Files<'a>>) {
         let mut yaml = Vec::new();
         let mut dart = BTreeMap::<_, Vec<_>>::new();
-        for number in round {
-            let TextToCheck { path, text: other } = &self.texts[number];
+        for (number, path) in self.files.iter().enumerate() {
             let file = world.own_file(path);
             if settings.leaves_out(file) {
                 continue;
             }
             self.all[number] = Checked::Analysed(Vec::new());
-            if other.is_none()
+            if !self.texts.contains_key(path)
                 && let Err(unread) = self.context.read(path)
             {
                 self.open.push(unread.into());
@@ -322,7 +355,7 @@ impl Check<'_> {
 
     fn judge<'a>(&mut self, world: &World<'a>, files: Files<'a>, said: Vec<Said>) {
         for ((number, file), said) in files.into_iter().zip(said) {
-            let path = &self.texts[number].path;
+            let path = &self.files[number];
             let (said, text) = match (said, world.source(file)) {
                 (Ok(said), Some(text)) => (said, text),
                 (said, _) => {
@@ -354,7 +387,7 @@ impl Check<'_> {
     /// Something in the server failed. It goes on, and what it says can lack something.
     fn failed(&mut self, failures: &[String]) {
         for failure in failures {
-            let mut paths = self.texts.iter().map(|asked| &asked.path);
+            let mut paths = self.files.iter();
             let about = paths.clone().find(|path| failure.contains(path.as_str()));
             let Some(path) = about.or(paths.next()) else {
                 return;
@@ -368,20 +401,28 @@ impl Check<'_> {
         }
     }
 
-    fn answer(mut self) -> Answer<Vec<Checked>> {
+    /// What the server has said about the files of this look.
+    fn said(&mut self) -> Answer<Vec<Checked>> {
         let analysed = |checked: &&Checked| matches!(checked, Checked::Analysed(_));
+        let analysed = self.all.iter().filter(analysed).count();
+        self.has_said |= analysed > self.bare.len();
         if let Some(first) = self.bare.first()
-            && self.all.iter().filter(analysed).count() == self.bare.len()
+            && !self.has_said
         {
             return Err(Refusal::new(Reason::NotInstalled, first.message.clone()));
         }
         self.open.append(&mut self.bare);
+        let (all, open) = (mem::take(&mut self.all), mem::take(&mut self.open));
+        Ok(Found::new(all, open))
+    }
+
+    /// The files that somebody has written while the server worked.
+    fn changed(self) -> Vec<Open> {
         let root = self.context.root();
         let mut read = Vec::from_iter(self.read);
         let absent = self.absent.into_iter();
         read.extend(absent.filter(|path| root.absolute(path).is_file()));
-        self.open.extend(self.context.changed(&read));
-        Ok(Found::new(self.all, self.open))
+        self.context.changed(&read)
     }
 }
 

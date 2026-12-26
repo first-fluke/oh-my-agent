@@ -17,10 +17,10 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write;
 use std::path::Path;
 
-use oma_code_core::testing::Project;
+use oma_code_core::testing::{Project, looks};
 use oma_code_core::{
     Checked, Context, Engine, Flag, Language, Open, Place, Position, ProjectPath, Reason, Refusal,
-    Severity, Symbol, SymbolKind, TextToCheck, UseKind, Word,
+    Severity, Symbol, SymbolKind, UseKind, Word,
 };
 use oma_code_syntax::Outline;
 
@@ -366,9 +366,12 @@ fn renamed(text: &str) {
         let line = text.lines().find(|line| line.contains(&mark)).expect(&key);
         let (project, _) = write(&text.replace(line, &line.replacen(name, "renamed", 1)));
         let context = project.context();
-        let files = sources(&context).into_iter();
-        let files: Vec<_> = files.map(|path| TextToCheck { path, text: None }).collect();
-        let (checked, _) = parts(TypeScript.diagnostics(&context, &files).unwrap());
+        let files = sources(&context);
+        let files: Vec<_> = files.iter().map(|path| (path.as_str(), None)).collect();
+        let found = looks(&files, |first, next| {
+            TypeScript.diagnostics(&context, first, next)
+        });
+        let (checked, _) = parts(found.unwrap());
         context.finish();
         let found = checked.into_iter().flat_map(|checked| match checked {
             Checked::Analysed(found) => found,
