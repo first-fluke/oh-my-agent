@@ -326,10 +326,19 @@ impl Tokens {
         }
         match self.bracket(token) {
             Some(bracket) if self.is(bracket, "(") => {
-                let first = matches!(self.before(token), "(" | "," | "*" | "**");
+                // `*Items` in `*items: *Items` is a type.
+                let first = match self.before(token) {
+                    "(" | "," => true,
+                    "*" | "**" => matches!(self.before(token - 1), "(" | ","),
+                    _ => false,
+                };
                 if self.function(bracket).is_some() {
                     if first { Role::Parameter } else { Role::Name }
-                } else if first && self.is(token + 1, "=") && self.is_call(bracket) {
+                } else if first
+                    && self.is(token + 1, "=")
+                    && self.is_call(bracket)
+                    && !self.is_of_lambda(token, bracket)
+                {
                     Role::Argument
                 } else {
                     Role::Name
@@ -337,6 +346,15 @@ impl Tokens {
             }
             _ => Role::Name,
         }
+    }
+
+    /// Is this a parameter in `call(lambda item, total=1: item)`?
+    fn is_of_lambda(&self, name: usize, bracket: usize) -> bool {
+        let mut before = (bracket + 1..name).rev();
+        let sign = before.find(|at| {
+            matches!(self.text(*at), "lambda" | ":") && self.bracket(*at) == Some(bracket)
+        });
+        sign.is_some_and(|sign| self.is(sign, "lambda"))
     }
 
     /// The name behind `def` whose parameters stand in this bracket.
@@ -687,7 +705,7 @@ impl Tokens {
     }
 
     /// Does a name belong to the type of a variable, of a parameter or of a result?
-    fn is_in_type(&self, name: usize) -> bool {
+    pub fn is_in_type(&self, name: usize) -> bool {
         let start = self.statement(name);
         let mut before = start..name;
         let sign = before.rfind(|at| matches!(self.text(*at), "->" | ":" | "="));
@@ -2386,6 +2404,14 @@ mod tests {
             [Declared, Parameter, Parameter, Name, Name, Parameter]
         );
         assert_eq!(roles("def f[T](a, total=1): ..."), [Parameter]);
+        assert_eq!(
+            roles("def total(*total: *total, **a: total): ..."),
+            [Declared, Parameter, Name, Name]
+        );
+        assert_eq!(
+            roles("f(lambda a, total=1, *b: total, total=2)"),
+            [Name, Name, Argument]
+        );
         assert_eq!(
             roles("f(total=1, x=total, y=(total)); a[0](total = 2); f(total == 1)"),
             [Argument, Name, Name, Argument, Name]

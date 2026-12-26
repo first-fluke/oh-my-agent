@@ -132,6 +132,25 @@ pub struct Lead {
 }
 
 impl Lead {
+    /// Does it lead to this module, as the import names it?
+    pub fn is(&self, module: &[&str]) -> bool {
+        self.module == module
+    }
+
+    /// The file or package that is meant, or nothing when it is not in the project. An error when nobody can tell.
+    pub fn end(&self) -> Result<Option<&str>, Unknown> {
+        match self.way {
+            Way::Unsure(_) => Err(Unknown),
+            Way::Open | Way::Behind(_) => Ok(self.meant.as_deref()),
+        }
+    }
+
+    /// The module as the import names it. Nothing when it does so from its own package, with dots.
+    pub fn name(&self) -> Option<Vec<&str>> {
+        let parts = self.module.iter().map(String::as_str);
+        (self.dots == 0).then(|| parts.collect())
+    }
+
     /// The folder that has to come first, so that `ty` finds what is meant.
     pub fn behind(&self) -> Option<&ProjectPath> {
         match &self.way {
@@ -140,6 +159,10 @@ impl Lead {
         }
     }
 }
+
+/// Nobody can tell which module an import means.
+#[derive(Debug)]
+pub struct Unknown;
 
 /// How `ty` gets to what an import means.
 enum Way {
@@ -1204,6 +1227,17 @@ impl<'f> Around<'f> {
 
     fn has_name(&self, folder: &ProjectPath, name: &str) -> bool {
         self.files.folders.listed(folder.as_str()).has(name)
+    }
+
+    /// Can this file import a file or a package with this name from the project? A plain folder can also have the name of
+    /// something that is not there.
+    pub fn has_module(&self, path: &ProjectPath, name: &str) -> bool {
+        let around = self.surroundings(path);
+        let near = around.near.iter().map(|near| &near.folder);
+        let seen = self.named(name).iter().map(|place| &self.seen.0[*place]);
+        let folders = &self.files.folders;
+        near.chain(seen)
+            .any(|folder| folders.at(folder.as_str(), name) > Some(Module::Folder))
     }
 
     /// Can this file import something with this name from the project?

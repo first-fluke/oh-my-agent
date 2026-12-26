@@ -1,10 +1,16 @@
 //! What several tests of this crate need.
 
 use oma_code_core::testing::Project;
-use oma_code_core::{Found, Open, Place, ProjectPath};
+use oma_code_core::{Context, Found, Limits, Open, Place, ProjectPath, Tools};
 
 pub fn path(text: &str) -> ProjectPath {
     ProjectPath::new(text).unwrap()
+}
+
+/// A question that finds no `ty`, for what the text alone has to tell.
+pub fn without_ty(project: &Project) -> Context {
+    let nowhere = Tools::in_folder("nowhere");
+    Context::new(project.root().clone(), nowhere, Limits::default())
 }
 
 /// Where packages lie in an environment of this system.

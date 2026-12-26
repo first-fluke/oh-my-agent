@@ -390,6 +390,17 @@ pub fn next_round(round: usize, needs_order: bool, is_open: bool) -> Option<usiz
     (next < ROUNDS.len()).then_some(next)
 }
 
+/// Files that have the same environment.
+pub struct Alike<'f> {
+    installed: Option<Rc<Installed>>,
+    /// Folders from which packages of the repository are imported.
+    own: Vec<PathBuf>,
+    /// Where their imports lead.
+    pub around: Rc<Around<'f>>,
+    /// The numbers of the files.
+    pub numbers: Vec<usize>,
+}
+
 /// Files that can share a `ty`.
 pub struct Group<'f> {
     pub modules: Modules,
@@ -483,15 +494,15 @@ impl<'f> Environments<'f> {
         self.active.get_or_init(find).clone()
     }
 
-    /// Puts files together that see the same modules when `ty` begins in this folder. Each group needs one of its own.
-    /// What they import is read from the texts in `view`.
-    pub fn groups<'v>(
+    /// Puts files together that have the same environment, for a `ty` that begins in this folder. What they import is read
+    /// from the texts in `view`.
+    pub fn alike<'v>(
         &self,
         view: &'v Files<'v>,
         files: &[ProjectPath],
         folder: &ProjectPath,
-        (step, order): (Step, Order),
-    ) -> Result<Vec<Group<'v>>, Refusal> {
+        step: Step,
+    ) -> Result<Vec<Alike<'v>>, Refusal> {
         if files.is_empty() {
             return Ok(vec![]);
         }
@@ -509,7 +520,7 @@ impl<'f> Environments<'f> {
         let root = self.files.context.root();
         let search = settings::folders(self.files, folder);
         let named = [&search.further[..], &search.roots].concat();
-        let mut groups = Vec::new();
+        let mut all = Vec::new();
         for (installed, numbers) in environments {
             let mut own = match installed.as_deref() {
                 Some(installed) if self.has_own(installed) => {
@@ -539,7 +550,45 @@ impl<'f> Environments<'f> {
             };
             let seen = [inside(before), inside(behind)];
             let around = Around::new(view, folder.clone(), &search, seen, installed.clone(), step);
-            let around = Rc::new(around);
+            all.push(Alike {
+                installed,
+                own,
+                around: Rc::new(around),
+                numbers,
+            });
+        }
+        Ok(all)
+    }
+
+    /// Puts files together that see the same modules when `ty` begins in this folder. Each group needs one of its own.
+    /// What they import is read from the texts in `view`.
+    pub fn groups<'v>(
+        &self,
+        view: &'v Files<'v>,
+        files: &[ProjectPath],
+        folder: &ProjectPath,
+        (step, order): (Step, Order),
+    ) -> Result<Vec<Group<'v>>, Refusal> {
+        let alike = self.alike(view, files, folder, step)?;
+        Ok(self.groups_of(alike, files, order))
+    }
+
+    /// The same for files that are already put together by their environments.
+    pub fn groups_of<'v>(
+        &self,
+        alike: Vec<Alike<'v>>,
+        files: &[ProjectPath],
+        order: Order,
+    ) -> Vec<Group<'v>> {
+        let root = self.files.context.root();
+        let mut groups = Vec::new();
+        for alike in alike {
+            let Alike {
+                installed,
+                own,
+                around,
+                numbers,
+            } = alike;
             let paths: BTreeSet<_> = numbers.iter().map(|number| &files[*number]).collect();
             let used = self.used.borrow();
             // One order for all goes by their own imports. Whether it is right shows afterwards.
@@ -576,7 +625,7 @@ impl<'f> Environments<'f> {
             }
             groups.extend(here);
         }
-        Ok(groups)
+        groups
     }
 
     /// Before `ty` has said which imports it follows all of them count, except in the plain files.

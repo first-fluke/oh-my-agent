@@ -1,0 +1,750 @@
+//! What a name stands for, as far as the text alone tells it: what some module makes, a module itself, or something that is
+//! not in the project.
+//!
+//! Before Python runs a program it is settled who knows a name, and an import says from which module it comes. So nobody
+//! needs a type to follow the names of modules. Where a value decides, or what the program has done before, it stays
+//! unclear.
+
+use std::cell::RefCell;
+use std::collections::HashMap;
+use std::rc::Rc;
+
+use oma_code_core::ProjectPath;
+
+use crate::around::{Around, Lead, is_standard};
+use crate::files::{Files, inside};
+use crate::scopes::{Blocks, Owners, Scope};
+use crate::tokens::{Import, Kind, Role, Tokens};
+
+/// What a name stands for.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Origin {
+    /// What this file makes under this name.
+    Made(ProjectPath, String),
+    /// A module or package of the project, by its path without an ending.
+    Module(String),
+    /// Something that is not in the project, by its whole name: `typing.cast`, or `builtins.list`.
+    Foreign(String),
+    /// What a function or a class makes with `def` or `class`. No module has it.
+    Inner,
+    /// Another value of a function or a class, like a parameter. No module has it either, but it can be one.
+    Value,
+    /// Only a type tells it, or what the program has done before.
+    Unclear,
+}
+
+/// A file, and who knows the names in it.
+pub struct Read {
+    pub path: ProjectPath,
+    pub tokens: Rc<Tokens>,
+    blocks: Blocks,
+    owners: RefCell<HashMap<String, Option<Rc<Owners>>>>,
+}
+
+impl Read {
+    pub fn new(path: &ProjectPath, tokens: Rc<Tokens>) -> Self {
+        Self {
+            path: path.clone(),
+            blocks: Blocks::new(&tokens),
+            tokens,
+            owners: RefCell::default(),
+        }
+    }
+
+    /// Who knows this name. Nothing when the text does not tell it.
+    pub fn owners(&self, name: &str) -> Option<Rc<Owners>> {
+        if let Some(known) = self.owners.borrow().get(name) {
+            return known.clone();
+        }
+        let owners = Owners::new(&self.tokens, &self.blocks, name).map(Rc::new);
+        let mut known = self.owners.borrow_mut();
+        known.insert(name.to_owned(), owners.clone());
+        owners
+    }
+
+    /// The places where the module gives a name its value.
+    pub fn made(&self, name: &str) -> Vec<usize> {
+        let owners = self.owners(name);
+        let made = owners
+            .iter()
+            .flat_map(|owners| owners.made_by(Scope::Module));
+        made.collect()
+    }
+}
+
+pub struct Origins<'f> {
+    files: &'f Files<'f>,
+    /// Where the imports lead.
+    around: Rc<Around<'f>>,
+    /// What the files have under these names. Nothing when they do not have them.
+    known: RefCell<HashMap<(ProjectPath, String), Option<Origin>>>,
+}
+
+impl<'f> Origins<'f> {
+    pub fn new(files: &'f Files<'f>, around: Rc<Around<'f>>) -> Self {
+        Self {
+            files,
+            around,
+            known: RefCell::default(),
+        }
+    }
+
+    pub fn read(&self, path: &ProjectPath) -> Option<Read> {
+        let tokens = self.files.tokens(path).ok()?;
+        Some(Read::new(path, tokens))
+    }
+
+    /// What the name at this place stands for.
+    pub fn at(&self, read: &Read, token: usize) -> Origin {
+        match read.tokens.role_of(token) {
+            Role::Import => match read.tokens.import_at(token) {
+                Some(import) => self.imported(read, import, token),
+                None => Origin::Unclear,
+            },
+            Role::Attribute => self.attribute(read, token),
+            Role::Name | Role::Declared | Role::Parameter => self.name(read, token),
+            Role::Argument | Role::Text | Role::Comment => Origin::Unclear,
+        }
+    }
+
+    /// The same for a name that stands for itself.
+    fn name(&self, read: &Read, token: usize) -> Origin {
+        let name = read.tokens.text(token);
+        let by = read
+            .owners(name)
+            .and_then(|owners| Some(owners.at(token)?.by));
+        by.map_or(Origin::Unclear, |by| self.of(read, name, by))
+    }
+
+    /// The same for one in a text with a type, like `Cart` in `def make() -> "shop.Cart"`, with those in front of it. The
+    /// token is that of the text.
+    pub fn in_text(&self, read: &Read, token: usize, names: &[&str]) -> Origin {
+        let owners = read.owners(names[0]);
+        let by = owners.and_then(|owners| owners.in_text(&read.tokens, &read.blocks, token));
+        let Some(by) = by else {
+            return Origin::Unclear;
+        };
+        self.chain(read, names[0], by, &names[1..])
+    }
+
+    /// What `getattr(shop.cart, "total")` takes. The token is that of `cart`.
+    pub fn taken(&self, read: &Read, token: usize, name: &str) -> Origin {
+        self.behind(self.at(read, token), &[name])
+    }
+
+    /// What this one means with a name in a file.
+    fn of(&self, read: &Read, name: &str, by: Scope) -> Origin {
+        match by {
+            Scope::Module | Scope::Nobody => {
+                let own = self.own(&read.path, name);
+                own.unwrap_or_else(|| Origin::Foreign(format!("builtins.{name}")))
+            }
+            Scope::Class(_) | Scope::Function(_) => {
+                same(self.made(read, name, by)).unwrap_or(Origin::Unclear)
+            }
+            Scope::Either => Origin::Unclear,
+        }
+    }
+
+    /// What a name stands for at the places where it gets a value.
+    fn made(&self, read: &Read, name: &str, by: Scope) -> Vec<Origin> {
+        let Some(owners) = read.owners(name) else {
+            return vec![Origin::Unclear];
+        };
+        let made = owners.made_by(by);
+        let made = made.map(|token| match read.tokens.import_at(token) {
+            Some(import) => self.imported(read, import, token),
+            None if by == Scope::Module => Origin::Made(read.path.clone(), name.to_owned()),
+            None if read.tokens.role_of(token) == Role::Declared => Origin::Inner,
+            None => Origin::Value,
+        });
+        made.collect()
+    }
+
+    /// What a file has under a name, as others see it. Nothing when it does not have it.
+    pub fn own(&self, path: &ProjectPath, name: &str) -> Option<Origin> {
+        let key = (path.clone(), name.to_owned());
+        if let Some(known) = self.known.borrow().get(&key) {
+            return known.clone();
+        }
+        // Two modules can take it from each other.
+        let mut known = self.known.borrow_mut();
+        known.insert(key.clone(), Some(Origin::Unclear));
+        drop(known);
+        let own = self.find(path, name);
+        self.known.borrow_mut().insert(key, own.clone());
+        own
+    }
+
+    fn find(&self, path: &ProjectPath, name: &str) -> Option<Origin> {
+        let Some(read) = self.read(path) else {
+            return Some(Origin::Unclear);
+        };
+        let mut origins = self.made(&read, name, Scope::Module);
+        let stars = read.tokens.imports().iter().filter(|import| import.star);
+        origins.extend(stars.filter_map(|star| self.given(&read, star, name)));
+        if origins.is_empty() && !read.made("__getattr__").is_empty() {
+            return Some(Origin::Unclear);
+        }
+        same(origins)
+    }
+
+    /// What `from shop import *` gives to a name. Nothing when it does not give it.
+    fn given(&self, read: &Read, star: &Import, name: &str) -> Option<Origin> {
+        let leads = self.around.leads(&read.path, &read.tokens, star);
+        // Nobody knows which names something foreign gives.
+        let [Ok(Some(there))] = leads.iter().map(Lead::end).collect::<Vec<_>>()[..] else {
+            return Some(Origin::Unclear);
+        };
+        let files = self.files.folders.files_of(there);
+        let [file] = &files[..] else {
+            return Some(Origin::Unclear);
+        };
+        let is_listed = listed(&self.read(file)?, name);
+        let own = self.own(file, name);
+        match is_listed {
+            Some(false) => None,
+            None if own.is_some() => Some(Origin::Unclear),
+            // The module of a package can be meant.
+            _ if own.is_none() && self.part(there, name).is_some() => Some(Origin::Unclear),
+            _ => own,
+        }
+    }
+
+    /// What an import takes from a module, or gives to a name of its own.
+    fn imported(&self, read: &Read, import: &Import, token: usize) -> Origin {
+        let tokens = &read.tokens;
+        let mut names = import.names.iter();
+        let is_one = |(parts, alias): &&(Vec<usize>, Option<usize>)| {
+            parts[0] == token || *alias == Some(token)
+        };
+        let Some((parts, alias)) = names.find(is_one) else {
+            return Origin::Unclear;
+        };
+        let texts = |parts: &[usize]| Vec::from_iter(parts.iter().map(|part| tokens.text(*part)));
+        let (module, name) = (texts(&import.module), tokens.text(parts[0]));
+        let whole = [&module[..], &texts(parts)].concat();
+        let leads = self.around.leads(&read.path, tokens, import);
+        let mut modules = leads.iter().filter(|lead| lead.names.is_empty());
+        let part = modules.find(|lead| lead.is(&whole));
+        let part = part.map(|lead| self.led(read, token, lead));
+        if !import.is_from() {
+            return match part {
+                // `import shop.cart` gives the name `shop`.
+                Some(Origin::Module(there)) if alias.is_none() => {
+                    let above = there.rsplitn(whole.len(), '/').last();
+                    Origin::Module(above.unwrap_or(&there).to_owned())
+                }
+                Some(Origin::Foreign(_)) if alias.is_none() => Origin::Foreign(name.to_owned()),
+                part => part.unwrap_or(Origin::Unclear),
+            };
+        }
+        let mut taking = leads.iter().filter(|lead| lead.is(&module));
+        let taken = taking.find(|lead| lead.names.iter().any(|one| one == name));
+        let taken = taken.and_then(|lead| match self.led(read, token, lead) {
+            // `from . import cart` in a package takes its module, because nothing else has given it the name yet.
+            Origin::Module(there)
+                if self.files.folders.files_of(&there).contains(&read.path)
+                    && alias.is_none_or(|alias| tokens.is(alias, name)) =>
+            {
+                self.part(&there, name)
+            }
+            origin => self.member(&origin, name),
+        });
+        match (taken, part) {
+            (Some(origin), None) | (None, Some(origin)) => origin,
+            (Some(one), Some(other)) if one == other => one,
+            _ => Origin::Unclear,
+        }
+    }
+
+    /// The module that is meant by an import.
+    fn led(&self, read: &Read, token: usize, lead: &Lead) -> Origin {
+        let Ok(end) = lead.end() else {
+            return Origin::Unclear;
+        };
+        if let Some(there) = end {
+            return Origin::Module(there.to_owned());
+        }
+        // A part of the project can be missing, or lie where nobody looks for it.
+        let foreign = lead.name().filter(|module| {
+            is_standard(module)
+                || self.files.is_foreign(&read.tokens, token) == Ok(true)
+                || !self.around.has_module(&read.path, module[0])
+                    && self.files.can_have(module) == Ok(false)
+        });
+        foreign.map_or(Origin::Unclear, |module| Origin::Foreign(module.join(".")))
+    }
+
+    /// The module with this name that lies in a package.
+    fn part(&self, there: &str, name: &str) -> Option<Origin> {
+        let folders = &self.files.folders;
+        let is_package = |file: &ProjectPath| file.name().starts_with("__init__.");
+        let is_there =
+            folders.files_of(there).iter().all(is_package) && folders.at(there, name).is_some();
+        is_there.then(|| Origin::Module(inside(there, name)))
+    }
+
+    /// What is taken from something by a name. Nothing when it certainly does not have it.
+    fn member(&self, origin: &Origin, name: &str) -> Option<Origin> {
+        let there = match origin {
+            Origin::Module(there) => there,
+            Origin::Foreign(from) => return Some(Origin::Foreign(format!("{from}.{name}"))),
+            // What a function or a class has is in no module.
+            Origin::Inner => return Some(Origin::Inner),
+            Origin::Made(path, own) if self.is_declared(path, own) => return Some(Origin::Inner),
+            Origin::Made(..) | Origin::Value | Origin::Unclear => return Some(Origin::Unclear),
+        };
+        let files = self.files.folders.files_of(there);
+        let own: Vec<_> = files.iter().map(|file| self.own(file, name)).collect();
+        match (&own[..], self.part(there, name)) {
+            // Another part of a plain folder can lie elsewhere.
+            ([], _) => Some(Origin::Unclear),
+            ([None], part) => part,
+            ([own], None) => own.clone(),
+            ([Some(own)], Some(part)) if *own == part => Some(part),
+            // Others see a module as its stub tells it.
+            ([_, Some(stub)], None) => Some(stub.clone()),
+            _ => Some(Origin::Unclear),
+        }
+    }
+
+    /// What names stand for that are taken one from the other. The first of them is one that the file knows.
+    fn chain(&self, read: &Read, first: &str, by: Scope, names: &[&str]) -> Origin {
+        let (origin, count) = self
+            .whole(read, first, by, names)
+            .unwrap_or_else(|| (self.of(read, first, by), 0));
+        self.behind(origin, &names[count..])
+    }
+
+    /// The module that an import names with all of its names, and how many of these stand behind the first one: `import
+    /// shop.cart` says itself what `shop.cart` is.
+    fn whole(
+        &self,
+        read: &Read,
+        first: &str,
+        by: Scope,
+        names: &[&str],
+    ) -> Option<(Origin, usize)> {
+        let tokens = &read.tokens;
+        let mut longest = None;
+        for token in read.owners(first)?.made_by(by) {
+            let import = tokens.import_at(token).filter(|import| !import.is_from())?;
+            let mut all = import.names.iter();
+            let (parts, _) = all.find(|(parts, alias)| parts[0] == token && alias.is_none())?;
+            let parts: Vec<_> = parts.iter().map(|part| tokens.text(*part)).collect();
+            let is_longer = longest
+                .as_ref()
+                .is_none_or(|(_, _, known): &(_, _, Vec<&str>)| known.len() < parts.len());
+            if is_longer && names.starts_with(&parts[1..]) {
+                longest = Some((import, token, parts));
+            }
+        }
+        let (import, token, parts) = longest?;
+        let leads = self.around.leads(&read.path, tokens, import);
+        let lead = leads.iter().find(|lead| lead.is(&parts))?;
+        let origin = self.led(read, token, lead);
+        // A package can give the name to something else.
+        if let Origin::Module(there) = &origin {
+            let mut there = there.as_str();
+            for name in parts[1..].iter().rev() {
+                let module = Origin::Module(there.to_owned());
+                there = there.rsplit_once('/')?.0;
+                let mut own = self
+                    .files
+                    .folders
+                    .files_of(there)
+                    .into_iter()
+                    .filter_map(|file| self.own(&file, name));
+                if !own.all(|own| own == module) {
+                    return Some((Origin::Unclear, parts.len() - 1));
+                }
+            }
+        }
+        Some((origin, parts.len() - 1))
+    }
+
+    /// What is taken by several names, one from the other.
+    fn behind(&self, mut origin: Origin, names: &[&str]) -> Origin {
+        for name in names {
+            origin = self.member(&origin, name).unwrap_or(Origin::Unclear);
+        }
+        origin
+    }
+
+    /// What a name behind a dot stands for: `total` in `shop.cart.total`.
+    fn attribute(&self, read: &Read, token: usize) -> Origin {
+        let tokens = &read.tokens;
+        let mut chain = tokens.chain(token - 1);
+        let Some(root) = chain.pop() else {
+            let is_module = !is_no_module(tokens, token - 1);
+            return if is_module {
+                Origin::Unclear
+            } else {
+                Origin::Inner
+            };
+        };
+        // `self` is no module, but what it holds can be one.
+        let is_self = matches!(tokens.text(root), "self" | "cls");
+        if is_self && chain.is_empty() && tokens.method_around(root).is_some() {
+            return Origin::Inner;
+        }
+        let first = tokens.text(root);
+        let by = read
+            .owners(first)
+            .and_then(|owners| Some(owners.at(root)?.by));
+        let Some(by) = by else {
+            return Origin::Unclear;
+        };
+        let names = chain.iter().rev().chain([&token]);
+        let names: Vec<_> = names.map(|name| tokens.text(*name)).collect();
+        self.chain(read, first, by, &names)
+    }
+
+    /// Does a file make this name with nothing but `def` and `class`?
+    fn is_declared(&self, path: &ProjectPath, name: &str) -> bool {
+        self.read(path).is_some_and(|read| {
+            let made = read.made(name);
+            let is_declared = |token: &usize| read.tokens.role_of(*token) == Role::Declared;
+            !made.is_empty() && made.iter().all(is_declared)
+        })
+    }
+}
+
+/// The one thing that all of these are. Nothing when there is none.
+fn same(origins: Vec<Origin>) -> Option<Origin> {
+    use Origin::{Inner, Unclear, Value};
+    origins.into_iter().reduce(|one, other| match (one, other) {
+        (one, other) if one == other => one,
+        // No module has it in any case.
+        (Inner | Value, Inner | Value) => Value,
+        _ => Unclear,
+    })
+}
+
+/// Is the value in front of this dot something else than a module, whatever it is: `"".join`, `[].append`, `super().total`?
+fn is_no_module(tokens: &Tokens, dot: usize) -> bool {
+    let Some(last) = dot.checked_sub(1) else {
+        return false;
+    };
+    let is_open = |is: &dyn Fn(usize) -> bool| tokens.bracket(last).is_some_and(is);
+    match tokens.text(last) {
+        ")" => is_open(&|open| tokens.before(open) == "super"),
+        "]" | "}" => is_open(&|open| !tokens.is_behind_value(open)),
+        _ => tokens.kind(last) == Some(Kind::Text),
+    }
+}
+
+/// Does `from shop import *` give this name, as far as the module lists them itself? Nothing when nobody can tell.
+fn listed(read: &Read, name: &str) -> Option<bool> {
+    let tokens = &read.tokens;
+    let owners = read.owners("__all__")?;
+    let list = match owners.places[..] {
+        [] => return Some(!name.starts_with('_')),
+        [list] if list.by == Scope::Module => list.token,
+        _ => return None,
+    };
+    // `__all__ = ["total", "Cart"]`
+    let end = tokens.around(list).end;
+    let is_list = tokens.is(list + 1, "=") && matches!(tokens.text(list + 2), "[" | "(");
+    let is_text = |at: &usize| tokens.kind(*at) == Some(Kind::Text);
+    let is_plain = |at: usize| {
+        let is_first = matches!(tokens.before(at), "[" | "(" | ",");
+        tokens.is(at, ",") || is_text(&at) && is_first
+    };
+    if !is_list || !(list + 3..end - 1).all(is_plain) {
+        return None;
+    }
+    let mut texts = (list + 3..end).filter(is_text);
+    Some(texts.any(|text| tokens.source().as_str()[tokens.content(text)] == *name))
+}
+
+#[cfg(test)]
+mod tests {
+    use std::fmt::Write;
+
+    use oma_code_core::testing::Project;
+
+    use super::*;
+    use crate::environment::Environments;
+    use crate::setup::Step;
+    use crate::testing::path;
+
+    fn shown(origin: Origin) -> String {
+        match origin {
+            Origin::Made(path, name) => format!("{path}:{name}"),
+            Origin::Module(path) => format!("{path}/"),
+            Origin::Foreign(name) => name,
+            Origin::Inner => "inner".to_owned(),
+            Origin::Value => "value".to_owned(),
+            Origin::Unclear => "?".to_owned(),
+        }
+    }
+
+    /// What `  # = ` says about a line has to be what its last name stands for.
+    fn check(files: &[(&str, &str)]) {
+        let project = Project::new(files);
+        let context = project.context();
+        let read = Files::new(&context);
+        let environments = Environments::with(&read, |_| None);
+        let code = files.iter().filter(|(file, _)| file.contains(".py"));
+        let paths: Vec<_> = code.map(|(file, _)| path(file)).collect();
+        let alike = environments.alike(&read, &paths, &ProjectPath::root(), Step::Hidden);
+        let origins = Origins::new(&read, Rc::clone(&alike.unwrap()[0].around));
+        let mut wrong = String::new();
+        for path in &paths {
+            let read = origins.read(path).unwrap();
+            let source = read.tokens.source().as_str();
+            for (at, _) in source.match_indices("  # = ") {
+                let expected = source[at + 6..].lines().next().unwrap();
+                let is_before = |token: &usize| {
+                    read.tokens.kind(*token) == Some(Kind::Name)
+                        && read.tokens.range(*token).end <= at
+                };
+                let last = (0..read.tokens.len()).rfind(is_before);
+                let found = shown(origins.at(&read, last.unwrap()));
+                if found != expected {
+                    let line = source[..at].lines().last().unwrap();
+                    writeln!(wrong, "{path} {line}: {found}, not {expected}").unwrap();
+                }
+            }
+        }
+        assert!(wrong.is_empty(), "\n{wrong}");
+    }
+
+    #[test]
+    fn names_of_modules() {
+        check(&[
+            (
+                "shop/__init__.py",
+                "from .cart import total as sum\nfrom . import order  # = shop/order/\nlevel = 1\n",
+            ),
+            (
+                "shop/cart.py",
+                r"
+import shop.order as order
+def total(): return total  # = shop/cart.py:total
+class Cart:
+    level = total  # = shop/cart.py:total
+    def price(self, total):
+        total  # = value
+        self.total  # = inner
+        self.cart.total  # = ?
+        def level(): ...
+        level  # = inner
+        level.total  # = inner
+",
+            ),
+            (
+                "shop/order.py",
+                "from shop import cart\nfrom .cart import *\n",
+            ),
+            (
+                "main.py",
+                r"
+import json, numpy as np, shop, shop.cart as c, xml.dom
+from shop import sum, order as other
+from numpy import linalg as solver
+from shop.order import cart
+sum  # = shop/cart.py:total
+shop.sum  # = shop/cart.py:total
+shop.cart.total  # = shop/cart.py:total
+shop.order.total  # = shop/cart.py:total
+shop.order.cart.order  # = shop/order/
+c  # = shop/cart/
+c.Cart.total  # = inner
+c.total.total  # = inner
+cart.total  # = shop/cart.py:total
+other.total  # = shop/cart.py:total
+shop.level  # = shop/__init__.py:level
+shop.level.total  # = ?
+shop.gone  # = ?
+np.total  # = numpy.total
+solver.total  # = numpy.linalg.total
+xml.dom.total  # = xml.dom.total
+json.loads  # = json.loads
+print  # = builtins.print
+''.join  # = inner
+[].join  # = inner
+{}.join  # = inner
+super().total  # = inner
+make().total  # = ?
+shop[0].total  # = ?
+(shop).total  # = ?
+",
+            ),
+        ]);
+    }
+
+    /// Each place has to give the same thing. Otherwise the way of the program decides.
+    #[test]
+    fn names_with_several_values() {
+        check(&[
+            ("fast.py", "def total(): ...\n"),
+            ("slow.py", "from fast import total\n"),
+            (
+                "main.py",
+                r"
+try:
+    from fast import total as same
+except ImportError:
+    from slow import total as same
+same  # = fast.py:total
+try:
+    from fast import total
+except ImportError:
+    total = None
+total  # = ?
+try:
+    import far
+except ImportError:
+    far = None
+far.total  # = ?
+if same:
+    one = 1
+else:
+    one = 2
+one  # = main.py:one
+class Cart:
+    one = one  # = ?
+def given():
+    if same: from fast import total as own
+    else: from far import total as own
+    own  # = ?
+def changed():
+    global fast
+    import fast
+fast.total  # = fast.py:total
+",
+            ),
+        ]);
+    }
+
+    /// A star import gives what the other module lists, and without a list what does not begin with a line.
+    #[test]
+    fn names_from_star_imports() {
+        check(&[
+            (
+                "shop/__init__.py",
+                "from .cart import *\nfrom .order import *\n",
+            ),
+            (
+                "shop/cart.py",
+                "def total(): ...\ndef _own(): ...\ndef shut(): ...\n",
+            ),
+            (
+                "shop/order.py",
+                "from .deep import *\n__all__ = ['close', '_far']\ndef shut(): ...\n",
+            ),
+            (
+                "shop/deep.py",
+                "def close(): ...\ndef _far(): ...\ndef open(): ...\n__all__ = ('close', '_far')",
+            ),
+            (
+                "shop/late.py",
+                "__all__ = ['total']\n__all__ += names()\ndef total(): ...\n",
+            ),
+            (
+                "one.py",
+                "from shop.late import *\ntotal  # = ?\nother  # = builtins.other\n",
+            ),
+            (
+                "two.py",
+                "from far import *\ntotal  # = ?\nfrom shop.cart import total\ntotal  # = ?\n",
+            ),
+            ("circle.py", "from circle import *\ntotal  # = ?\n"),
+            (
+                "main.py",
+                "from shop import *\nimport shop\n\
+                 total  # = shop/cart.py:total\nclose  # = shop/deep.py:close\nshop._far  # = shop/deep.py:_far\n\
+                 _own  # = builtins._own\nshut  # = shop/cart.py:shut\nopen  # = builtins.open\nshop.open  # = ?\n",
+            ),
+        ]);
+    }
+
+    /// `from . import cart` in a package takes the module, and `cart` can be something else for others.
+    #[test]
+    fn a_module_with_the_name_of_something_else() {
+        for (package, cart) in [
+            ("from . import cart", "shop/cart.py:total"),
+            ("from .order import other", "shop/cart.py:total"),
+            ("from .cart import cart", "?"),
+            ("cart = load()", "?"),
+            ("from .order import *", "?"),
+            ("def __getattr__(name): ...", "?"),
+        ] {
+            check(&[
+                ("shop/__init__.py", package),
+                ("shop/cart.py", "def cart(): ...\ndef total(): ...\n"),
+                ("shop/order.py", "cart = other = 1\n"),
+                (
+                    "main.py",
+                    &format!(
+                        "import shop\nshop.cart.total  # = {cart}\nfrom shop import cart\ncart.total  # = {cart}\n\
+                         def late():\n    import shop.cart\n    shop.cart.total  # = {cart}\n"
+                    ),
+                ),
+            ]);
+        }
+    }
+
+    /// Parts of a plain folder can lie in several places. An import says which one it means.
+    #[test]
+    fn plain_folders() {
+        check(&[
+            ("a/pyproject.toml", "[project]\nname = 'a'\n"),
+            ("a/src/plain/near.py", "def total(): ...\n"),
+            ("b/pyproject.toml", "[project]\nname = 'b'\n"),
+            ("b/src/plain/far.py", "def total(): ...\n"),
+            (
+                "main.py",
+                "import plain.near, plain.far\nplain.near.total  # = a/src/plain/near.py:total\n\
+                 plain.far.total  # = b/src/plain/far.py:total\nplain.other.total  # = ?\n",
+            ),
+            (
+                "one.py",
+                "import plain.near\nplain.far.total  # = ?\nfrom plain import far\nfar.total  # = b/src/plain/far.py:total\n",
+            ),
+        ]);
+    }
+
+    /// The project does not have everything that has the name of one of its packages. But a part of a package can be missing.
+    #[test]
+    fn modules_that_are_not_there() {
+        check(&[
+            ("src/shop/__init__.py", ""),
+            ("src/shop/plugins/far/__init__.py", ""),
+            ("src/shop/plugins/other/deep/cart.py", ""),
+            (
+                "src/shop/main.py",
+                r"
+from far.cart import total  # = far.cart.total
+from gone import total  # = gone.total
+from shop.gone import total  # = ?
+from .gone import total  # = ?
+from . import gone  # = ?
+from other.deep.cart import total  # = ?
+from json import total  # = json.total
+",
+            ),
+        ]);
+    }
+
+    /// Others see a module as its stub tells it.
+    #[test]
+    fn stubs() {
+        check(&[
+            ("cart.py", "def total(): ...\ndef hidden(): ...\nmade = 1\n"),
+            (
+                "cart.pyi",
+                "from order import made as made\ndef total(): ...\ndef late(): ...\n",
+            ),
+            ("order.py", "made = 1\n"),
+            (
+                "main.py",
+                "import cart\ncart.total  # = cart.pyi:total\ncart.late  # = cart.pyi:late\ncart.made  # = order.py:made\n\
+                 cart.hidden  # = ?\n",
+            ),
+        ]);
+    }
+}
