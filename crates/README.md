@@ -18,6 +18,7 @@ brought, and `oma code check` asks it what is wrong in a Dart package: see
 | `oma-code-syntax` | Outline, find and body of declarations, from a parser |
 | `oma-code-typescript` | References, definitions and diagnostics with `tsrs`, the compiler of TypeScript 7 in Rust |
 | `oma-code-python` | The same with `ty` |
+| `oma-code-ty` | The parts of `ty` that it asks, in a process of their own |
 | `oma-code-dart` | The same with a resolver of our own, and diagnostics with the project's SDK |
 
 ## Rules
@@ -101,10 +102,10 @@ program has a locked file in the temporary folder, and the system opens the lock
 When the answer is out, its programs give their share back, because others wait for an answer. Only one process
 at a time goes on after that, for work that lasts or that was left for `afterwards`.
 
-`ty` brings the types of Python along, and writes the file of a module into its cache when it names a place there for
-the first time. Without that it leaves the place out and says nothing. So each `ty` gets an empty cache in the temporary
-folder, which goes away with it. A file that an answer names has to stay: it is copied to
-`oma-code-<user>/types/<version>` there, and has the same path in every answer.
+`ty` is a part of `oma-code`. A question starts the program once more for it, with an argument that nobody else uses, so
+that a limit or a crash ends that process and is a refusal here. It reads the files by itself and never writes. The types of
+Python that it brings along are in the program, and a file of them that an answer names has to be on the disk: it is
+written to `oma-code-<user>/types/<version>` in the temporary folder, and has the same path in every answer.
 
 When the analysis server of Dart starts, it looks at every file of its cache to remove the oldest of them. With a few apps
 these are 20,000 files. So it gets a folder with links to the folders of its cache, which nobody can list: it finds
@@ -134,8 +135,7 @@ questions. When the caller is killed, nobody reads the output any more; the prog
 about a second later. An output that goes into a file always has a reader, so then the program goes on until it
 has the answer, at most as long as its time allows.
 
-`oma-code --version` starts nothing. `tsrs` and `ty` lie in the folder that `OMA_CODE_TOOLS` names, else beside
-the program.
+`oma-code --version` starts nothing. `tsrs` lies in the folder that `OMA_CODE_TOOLS` names, else beside the program.
 
 ## For coding agents
 
@@ -395,8 +395,8 @@ cargo test --workspace
 A commit that changes Rust files formats and lints them when cargo is installed. The workflow
 `code-tool.yml` checks all of it on Linux, macOS and Windows.
 
-Tests of a language that need its compiler find it in the folder that `OMA_CODE_TOOLS` names. This fetches
-`tsrs` and `ty` in the versions that belong to the program:
+Tests of TypeScript need its compiler, and find it in the folder that `OMA_CODE_TOOLS` names. This fetches it in the
+version that belongs to the program:
 
 ```sh
 python3 check/check.py tools target/tools
@@ -466,8 +466,15 @@ uv run --with 'mcp<2' oma-code/scripts/mcp-client.py "$program" .
 `codesign` has to say `Signature=adhoc`, because a Mac with arm64 ends a program without a signature, and
 `otool` may only name libraries in `/usr/lib`. The last command asks over MCP and ends with `fine`.
 
-For another version of `tsrs` or `ty`, change `check/tools.json`. It reaches users with the next release of
-`oma-code` and never alone, because a program is only tried with the compilers in that list. `linux-x64-musl` and
-`linux-arm64-musl` are Linux without glibc, such as Alpine, or with one before 2.34, such as Debian 11. They get the
-same `oma-code`, and a `tsrs` and a `ty` that need no glibc. Nobody else gets these, because that `ty` is 14 % slower
-on arm64 and 37 to 39 % on x64.
+For another version of `tsrs`, change `check/tools.json`. It reaches users with the next release of `oma-code` and
+never alone, because a program is only tried with the compilers in that list. `linux-x64-musl` and `linux-arm64-musl`
+are Linux without glibc, such as Alpine, or with one before 2.34, such as Debian 11. They get the same `oma-code`, and a
+`tsrs` that needs no glibc.
+
+`ty` is a part of the program. For another version of it, take the commit of [Ruff](https://github.com/astral-sh/ruff) to
+which the folder `ruff` of [`ty`](https://github.com/astral-sh/ty) leads at the tag of that version, and write it into
+`oma-code-ty/Cargo.toml` in place of the old one. The version belongs into `VERSION` in `oma-code-ty/src/lib.rs`. The
+crates are made for Ruff alone and can change with every version, and only this crate names them. The known questions show
+whether the answers are the same.
+
+The list still has the separate `ty` of the same version, and OMA fetches it, but nobody asks it any more.

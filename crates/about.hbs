@@ -1,6 +1,17 @@
 These are the licences of libraries of others that are part of the program oma-code.
 The source of each library is at the address next to its name.
+`ty_ide` and `ty_project` are only at https://github.com/astral-sh/ruff, and have the licence of `ty_vendored`.
 oh-my-agent itself is under MITNC-1.0: https://github.com/first-fluke/oh-my-agent/blob/main/LICENSE
+{{!-- Nobody has written a text for these, neither in the package nor in the repository at that commit. --}}
+{{#*inline "seahash"}}
+    It has no text of its own. This is the usual one.
+{{/inline}}
+{{#*inline "objc2-core-foundation"}}
+{{> seahash}}
+{{/inline}}
+{{#*inline "objc2-core-services"}}
+{{> seahash}}
+{{/inline}}
 {{#each licenses}}
 
 ================================================================================
@@ -9,8 +20,12 @@ oh-my-agent itself is under MITNC-1.0: https://github.com/first-fluke/oh-my-agen
 {{#each used_by}}
 {{crate.name}} {{crate.version}}: https://crates.io/crates/{{crate.name}}/{{crate.version}}
 {{#unless ../source_path}}
+{{#if (eq crate.repository "https://github.com/astral-sh/ruff")}}
+    Its text is the one of `ty_vendored`.
+{{else}}
 {{!-- The package has no text that was found. This fails and names it: about.toml has to say where the text is. --}}
 {{> (lookup crate "name")}}
+{{/if}}
 {{/unless}}
 {{/each}}
 

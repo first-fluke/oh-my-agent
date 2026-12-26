@@ -30,7 +30,7 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
+    timeout-minutes: 60
     env:
       SCRIPTS: ${{ github.workspace }}/crates/oma-code/scripts
       PROGRAM: ${{ github.workspace }}/crates/target/debug/oma-code
