@@ -63,7 +63,9 @@ pub struct Node<'t> {
 
 impl Tree {
     /// Nothing when this is not a tree in the encoding of the pinned version.
-    pub fn read(bytes: Vec<u8>) -> Option<Self> {
+    pub fn read(mut bytes: Vec<u8>) -> Option<Self> {
+        // The compiler has written it with room for twice as much.
+        bytes.shrink_to_fit();
         let nodes = number(&bytes, NODES)? as usize;
         let length = bytes.len().checked_sub(nodes)?;
         let whole = bytes[3] == ENCODING && length % (4 * NUMBERS) == 0;
@@ -74,6 +76,11 @@ impl Tree {
             count,
             names: OnceCell::new(),
         })
+    }
+
+    /// So many bytes it takes.
+    pub fn size(&self) -> usize {
+        self.bytes.len()
     }
 
     /// The number of this tree in questions.

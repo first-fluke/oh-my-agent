@@ -324,8 +324,6 @@ pub const MISTAKE: &str = "only by mistake this can be the private member";
 
 #[cfg(test)]
 mod tests {
-    use std::collections::BTreeSet;
-
     use oma_code_core::testing::Project;
 
     use super::*;
@@ -382,11 +380,11 @@ mod tests {
             let path = ProjectPath::new(path).unwrap();
             let text = context.read(&path).unwrap();
             let statements = Statements::read(text.as_str());
-            let trees = compiler.trees(BTreeSet::from([path.clone()])).unwrap();
+            let file = compiler.tree_of(&path).unwrap();
             let source = Source {
                 path: &path,
                 text: &text,
-                tree: &trees[0].tree,
+                tree: &file.tree,
                 statements: &statements,
             };
             let (symbols, _) = parts(oma_code_syntax::outline(&context, &path).unwrap());

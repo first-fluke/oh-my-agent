@@ -11,7 +11,7 @@ use std::ops::Range;
 use std::rc::Rc;
 use std::sync::Arc;
 
-use oma_code_core::{Context, ProjectPath, Refusal, Severity, SourceText};
+use oma_code_core::{Context, ProjectPath, Refusal, Severity, SourceText, own_memory_mb};
 use serde::de::{DeserializeOwned, IgnoredAny};
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::{Map, Value, json};
@@ -81,6 +81,36 @@ const LIBRARY: [(&str, &str); 3] = [
 /// This part of the small library declares names that the real one has with more members.
 const STAND_INS: &str = "oma-names.d.ts";
 
+/// So many bytes of trees are kept for those who ask for them again, and as many of answers. In a large project all of
+/// them together would take more than the project itself. Tests have less, so that something goes in them, too.
+const KEPT: usize = if cfg!(test) { 64 << 10 } else { 32 << 20 };
+
+/// What the compiler has said. When it becomes too much all of it goes, and comes again when somebody asks for it.
+struct Kept<K, T> {
+    all: HashMap<K, T>,
+    bytes: usize,
+}
+
+impl<K, T> Default for Kept<K, T> {
+    fn default() -> Self {
+        Self {
+            all: HashMap::new(),
+            bytes: 0,
+        }
+    }
+}
+
+impl<K: Eq + Hash, T> Kept<K, T> {
+    fn keep(&mut self, key: K, one: T, bytes: usize) {
+        let bytes = bytes + size_of::<(K, T)>();
+        if self.bytes + bytes > KEPT {
+            *self = Self::default();
+        }
+        self.bytes += bytes;
+        self.all.insert(key, one);
+    }
+}
+
 /// A project as a question needs it.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Project {
@@ -140,8 +170,8 @@ impl Program {
         &self.project
     }
 
-    /// Does it have only this file, with nothing that it imports and no config?
-    fn is_only(&self, file: &ProjectPath) -> bool {
+    /// Does it have only these files, with nothing that they import and no config?
+    fn is_only(&self, wanted: &BTreeSet<ProjectPath>) -> bool {
         let Project {
             config,
             files,
@@ -150,8 +180,7 @@ impl Program {
             ..
         } = &self.project;
         let is_small = self.level == Level::Files && config.is_none();
-        let is_alone = files.len() == 1 && others.is_empty() && outside.is_empty();
-        is_small && is_alone && files.contains(file)
+        is_small && others.is_empty() && outside.is_empty() && files == wanted
     }
 }
 
@@ -496,9 +525,9 @@ pub struct Compiler<'q> {
     count: usize,
     /// The files of which the compiler has another text than the one that it gets next.
     hidden: Vec<String>,
-    files: RefCell<HashMap<String, Rc<File>>>,
+    files: RefCell<Kept<String, Rc<File>>>,
     /// What it said about the projects that are loaded now, by the bytes of the question.
-    known: RefCell<HashMap<Vec<u8>, Raw>>,
+    known: RefCell<Kept<Vec<u8>, Raw>>,
 }
 
 impl<'q> Compiler<'q> {
@@ -557,7 +586,7 @@ impl<'q> Compiler<'q> {
     /// # Errors
     /// The question is over, or the compiler fails.
     pub fn load(&mut self, level: Level, projects: Vec<Project>) -> Result<(), Failure> {
-        if !self.api.reserve(level.usual_mb()) {
+        if self.is_too_much(level) || !self.api.reserve(level.usual_mb()) {
             self.restart(level)?;
         }
         let gone: Vec<_> = self.programs.drain(..).map(|gone| gone.path).collect();
@@ -616,12 +645,20 @@ impl<'q> Compiler<'q> {
             let release = Request::<IgnoredAny>::new("release", &json!({ "snapshot": snapshot }));
             self.api.need(&release)?;
         }
-        self.known.get_mut().clear();
+        *self.known.get_mut() = Kept::default();
         // The trees of these files are of another text.
         for path in hidden.iter().chain(&self.hidden) {
-            self.files.get_mut().remove(&key_of(path, self.exact));
+            self.files.get_mut().all.remove(&key_of(path, self.exact));
         }
         Ok(())
+    }
+
+    /// Two whole projects at a time can be too much, and nobody asks about the first one any more. It goes before the next
+    /// one comes, when this process already has a quarter of what the question may use.
+    fn is_too_much(&self, next: Level) -> bool {
+        let is_whole = |level: Level| level >= Level::Everything;
+        let has_whole = self.programs.iter().any(|one| is_whole(one.level));
+        is_whole(next) && has_whole && own_memory_mb() > self.context.limits().memory_mb / 4
     }
 
     /// Ends the compiler and waits for memory for another one. Whoever holds some while waiting for more
@@ -782,12 +819,14 @@ impl<'q> Compiler<'q> {
     /// # Errors
     /// The question is over, or the compiler fails.
     pub fn load_only(&mut self, file: &ProjectPath) -> Result<(), Failure> {
-        if let [program] = self.programs.as_slice()
-            && program.is_only(file)
-        {
-            return Ok(());
+        self.load_just(&BTreeSet::from([file.clone()]))
+    }
+
+    fn load_just(&mut self, files: &BTreeSet<ProjectPath>) -> Result<(), Failure> {
+        match self.programs.as_slice() {
+            [program] if program.is_only(files) && self.hidden.is_empty() => Ok(()),
+            _ => self.load_alone(files.clone()),
         }
-        self.load_alone(BTreeSet::from([file.clone()]))
     }
 
     /// Loads some files, and nothing that says what their imports mean.
@@ -802,22 +841,31 @@ impl<'q> Compiler<'q> {
         self.load(Level::Files, vec![project])
     }
 
-    /// The syntax trees of some files, which need not have to do with each other. When all of them are known
-    /// already, the projects that are loaded stay.
+    /// The syntax tree of a file.
     ///
     /// # Errors
     /// The question is over, or the compiler fails.
-    pub fn trees(&mut self, files: BTreeSet<ProjectPath>) -> Result<Vec<Rc<File>>, Failure> {
-        let paths: Vec<_> = files.iter().cloned().collect();
-        let known = |path| self.files.borrow().get(&self.key(path)).cloned();
-        if let Some(known) = paths.iter().map(known).collect() {
-            return Ok(known);
+    pub fn tree_of(&mut self, path: &ProjectPath) -> Result<Rc<File>, Failure> {
+        self.tree_among(&BTreeSet::from([path.clone()]), path)
+    }
+
+    /// The same for somebody who asks for one of these files after the other. They need not have to do with each other.
+    /// All are loaded together, and the projects that are loaded stay as long as the trees are known already.
+    ///
+    /// # Errors
+    /// The question is over, or the compiler fails.
+    pub fn tree_among(
+        &mut self,
+        files: &BTreeSet<ProjectPath>,
+        path: &ProjectPath,
+    ) -> Result<Rc<File>, Failure> {
+        if let Some(known) = self.files.borrow().all.get(&self.key(path)) {
+            return Ok(known.clone());
         }
-        self.load_alone(files)?;
+        self.load_just(files)?;
         let checker = Checker::new(self, &self.programs[0]);
-        let trees = self.decide(&paths, |path| checker.file(path))?;
-        let trees: Result<_, _> = trees.into_iter().collect();
-        trees.map_err(Failure::Unexpected)
+        let file = checker.find(|| checker.file(path))?;
+        file.map_err(Failure::Unexpected)
     }
 
     /// Looks at many places, one after the other. `look` asks the compiler what it needs to know about one of them,
@@ -847,13 +895,14 @@ impl<'q> Compiler<'q> {
     }
 
     fn get<T: DeserializeOwned>(&self, request: &Request<T>) -> Reply<T> {
-        if let Some(answer) = self.known.borrow().get(request.bytes()) {
+        if let Some(answer) = self.known.borrow().all.get(request.bytes()) {
             return request.read(answer).map_err(NoAnswer::Failed);
         }
         let answer = self.ask(request)?;
         let read = request.read(&answer).map_err(NoAnswer::Failed);
-        let mut known = self.known.borrow_mut();
-        known.insert(request.bytes().to_vec(), answer);
+        let question = request.bytes().to_vec();
+        let size = question.len() + answer.as_ref().map_or_else(String::capacity, Vec::capacity);
+        self.known.borrow_mut().keep(question, answer, size);
         read
     }
 
@@ -917,11 +966,6 @@ impl<'c> Checker<'c> {
     fn ask<T: DeserializeOwned>(&self, method: &'static str, more: Value) -> Reply<T> {
         let request = Request::new(method, &self.asked(more));
         self.compiler.get(&request)
-    }
-
-    /// So many questions have an answer. Whoever got [`NoAnswer::Yet`] gets it again as long as there are no more.
-    pub fn count_answers(&self) -> usize {
-        self.compiler.known.borrow().len()
     }
 
     /// See [`Compiler::decide`].
@@ -1373,7 +1417,7 @@ impl<'c> Checker<'c> {
     /// The tree of the file with this key.
     pub fn file_by(&self, key: &str) -> Reply<Rc<File>> {
         let compiler = self.compiler;
-        if let Some(known) = compiler.files.borrow().get(key) {
+        if let Some(known) = compiler.files.borrow().all.get(key) {
             return Ok(known.clone());
         }
         let tree = compiler.tree(self.program, key)?;
@@ -1385,7 +1429,7 @@ impl<'c> Checker<'c> {
             guards: OnceCell::new(),
         });
         let mut files = compiler.files.borrow_mut();
-        files.insert(key.to_owned(), file.clone());
+        files.keep(key.to_owned(), file.clone(), file.tree.size());
         Ok(file)
     }
 }
@@ -1426,6 +1470,7 @@ struct Opened {
 
 #[cfg(test)]
 mod tests {
+    use oma_code_core::Limits;
     use oma_code_core::testing::Project as Folder;
 
     use super::*;
@@ -1526,15 +1571,14 @@ mod tests {
         context.read(&path("a.ts")).unwrap();
         folder.write("a.ts", &format!("\n\n{text}"));
         let disk = Disk::new(&context);
-        let files = BTreeSet::from([path("a.ts")]);
         let mut compiler = Compiler::start(&context, &disk).unwrap();
-        let trees = compiler.trees(files.clone()).unwrap();
-        assert_eq!(trees[0].tree.root().text(), text);
+        let file = compiler.tree_of(&path("a.ts")).unwrap();
+        assert_eq!(file.tree.root().text(), text);
         drop(compiler);
 
         let mut compiler = Compiler::start(&context, &disk).unwrap();
         let project = Project {
-            files,
+            files: BTreeSet::from([path("a.ts")]),
             ..Project::default()
         };
         compiler.load(Level::Errors, vec![project]).unwrap();
@@ -1587,6 +1631,88 @@ mod tests {
         assert_eq!(steps.map(&mut total), [false, true, false, false, true]);
     }
 
+    /// The names in these files have the type that the name of the file says.
+    fn typed_files(count: usize) -> Vec<(String, String)> {
+        let files = (0..count).map(|number| {
+            let type_ = ["string", "number"][number % 2];
+            let rows = (0..100).map(|row| format!("export declare let name{row}: {type_};\n"));
+            (format!("{type_}{number}.ts"), rows.collect())
+        });
+        files.collect()
+    }
+
+    /// Which of these files has strings, by one of its names?
+    fn has_strings(compiler: &Compiler, files: &[ProjectPath], row: usize) -> Vec<bool> {
+        let checker = Checker::new(compiler, &compiler.programs()[0]);
+        let is_string = |path: &ProjectPath| {
+            let file = checker.file(path)?;
+            let names = file.tree.root().below();
+            let mut names = names.filter(|node| node.kind() == Kind::IDENTIFIER);
+            let type_ = checker.type_at(&file, names.nth(row).expect("it has so many"))?;
+            Ok(type_.is_some_and(|type_| type_.flags.has(types::STRING)))
+        };
+        let found = compiler.decide(files, is_string).unwrap();
+        found.into_iter().map(Result::unwrap).collect()
+    }
+
+    /// Nobody can keep all trees and answers of a large project.
+    #[test]
+    fn what_went_comes_again() {
+        let files = typed_files(12);
+        let texts: Vec<_> = files
+            .iter()
+            .map(|(name, text)| (&**name, &**text))
+            .collect();
+        let folder = Folder::new(&texts);
+        let context = folder.context();
+        let disk = Disk::new(&context);
+        let mut compiler = Compiler::start(&context, &disk).unwrap();
+        let files: Vec<_> = texts.iter().map(|(name, _)| path(name)).collect();
+        compiler
+            .load_alone(files.iter().cloned().collect())
+            .unwrap();
+        let expected: Vec<_> = (0..files.len()).map(|number| number % 2 == 0).collect();
+        for row in [0, 1, 0, 99] {
+            assert_eq!(has_strings(&compiler, &files, row), expected);
+            let trees = compiler.files.borrow();
+            assert!(trees.bytes <= KEPT && trees.all.len() < files.len());
+        }
+    }
+
+    /// Two whole projects do not stay beside each other when one of them already takes much.
+    #[test]
+    fn one_whole_project_after_the_other() {
+        let files = typed_files(2);
+        let texts: Vec<_> = files
+            .iter()
+            .map(|(name, text)| (&**name, &**text))
+            .collect();
+        let folder = Folder::new(&texts);
+        for (memory_mb, is_full) in [(0, true), (u32::MAX, false)] {
+            let context = folder.context_with(Limits {
+                memory_mb,
+                ..Limits::default()
+            });
+            let disk = Disk::new(&context);
+            let mut compiler = Compiler::start(&context, &disk).unwrap();
+            for (step, number) in [0, 1, 0].into_iter().enumerate() {
+                assert!(!compiler.is_too_much(Level::Library));
+                let goes = compiler.is_too_much(Level::Everything);
+                assert_eq!(goes, is_full && step > 0);
+                let turn = compiler.turn;
+                let files = [path(texts[number].0)];
+                let project = Project {
+                    files: BTreeSet::from(files.clone()),
+                    ..Project::default()
+                };
+                compiler.load(Level::Everything, vec![project]).unwrap();
+                // Without it one can go as well, when others wait for memory.
+                assert!(!goes || compiler.turn > turn);
+                assert_eq!(has_strings(&compiler, &files, 7), [number == 0]);
+            }
+        }
+    }
+
     /// A compiler that takes over has other numbers for the same files.
     #[test]
     fn trees_from_compiler_to_compiler() {
@@ -1598,10 +1724,7 @@ mod tests {
         let disk = Disk::new(&context);
         let mut compiler = Compiler::start(&context, &disk).unwrap();
         // They are counted in the order in which they are read.
-        let mut trees = ["a.ts", "b.ts"].map(|file| {
-            let file = BTreeSet::from([path(file)]);
-            compiler.trees(file).unwrap().remove(0)
-        });
+        let mut trees = ["a.ts", "b.ts"].map(|file| compiler.tree_of(&path(file)).unwrap());
         let known = |compiler: &Compiler| {
             let checker = Checker::new(compiler, &compiler.programs()[0]);
             let kind = |file: &Rc<File>| {
@@ -1622,12 +1745,9 @@ mod tests {
         // And a text that was written before it came is there.
         compiler.write(&path("a.ts"), "export const other = 1;");
         compiler.restart(Level::Files).unwrap();
-        trees[0] = compiler
-            .trees(BTreeSet::from([path("b.ts")]))
-            .unwrap()
-            .remove(0);
+        trees[0] = compiler.tree_of(&path("b.ts")).unwrap();
         compiler.load_only(&path("a.ts")).unwrap();
-        let written = compiler.trees(BTreeSet::from([path("a.ts")])).unwrap();
-        assert_eq!(written[0].tree.root().text(), "export const other = 1;");
+        let written = compiler.tree_of(&path("a.ts")).unwrap();
+        assert_eq!(written.tree.root().text(), "export const other = 1;");
     }
 }

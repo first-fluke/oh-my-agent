@@ -9,10 +9,10 @@ use std::collections::BTreeSet;
 use oma_code_core::{Refusal, Why};
 
 use crate::graph::Graph;
-use crate::judge::{Judge, Places, Verdict};
+use crate::judge::{Judge, Places, Verdict, member};
 use crate::pinned::{Kind, Part, types};
 use crate::program::{Checker, File, Handle, Reply, Type};
-use crate::role::{Role, key};
+use crate::role::key;
 use crate::tree::Node;
 use crate::walk::{Behind, Lack, Walk};
 use crate::ways::Ways;
@@ -183,35 +183,36 @@ impl Judge<'_> {
         if is_known || !self.subject.is_member && !self.names.as_property {
             return Ok(());
         }
-        let files: Vec<_> = places.keys().collect();
-        let files = self
-            .checker
-            .decide(&files, |file| self.checker.file(file))?;
-        let places = places.iter().zip(&files);
-        let places = places.flat_map(|((path, places), file)| {
-            let moved = moved.get(path);
-            places.iter().map(move |at| (file, at, moved))
-        });
+        let mut left = verdicts;
         let (mut asked, mut handles) = (Vec::new(), Vec::new());
-        for ((file, place, moved), verdict) in places.zip(verdicts) {
-            let Ok(file) = file else { continue };
-            let is_moved = moved.is_some_and(|moved| moved.contains(place));
-            if self.is_complete && !is_moved && !is_unsaid(verdict) {
+        for (path, places) in places {
+            let (own, others) = left.split_at_mut(places.len());
+            left = others;
+            let moved = moved.get(path);
+            let places = places.iter().zip(own).filter_map(|(at, verdict)| {
+                let is_moved = moved.is_some_and(|moved| moved.contains(at));
+                let is_known = self.is_complete && !is_moved && !is_unsaid(verdict);
+                let is_open = matches!(verdict, Verdict::Open(..) | Verdict::Failed(_));
+                (!is_known && !is_open).then_some((at, is_moved, verdict))
+            });
+            let mut places = places.peekable();
+            if places.peek().is_none() {
                 continue;
             }
-            match &*verdict {
-                Verdict::Use | Verdict::Other | Verdict::Undecided(_) => {}
-                Verdict::Undeclared(names) | Verdict::Unsaid(names) => {
+            let Ok(file) = self.checker.find(|| self.checker.file(path))? else {
+                continue;
+            };
+            for (at, is_moved, verdict) in places {
+                if let Verdict::Undeclared(names) | Verdict::Unsaid(names) = &*verdict {
                     handles.extend(names.iter().cloned());
                 }
-                Verdict::Open(..) | Verdict::Failed(_) => continue,
-            }
-            let name = file.tree.name_at(place.end);
-            // What no module passes on by this name is no property of one, whatever its type is.
-            let can_be = self.subject.is_member || self.names.is_public(&name.text());
-            let is_name = matches!(Role::of(name), Role::Name | Role::Value);
-            if !name.is_missing() && !is_name && can_be {
-                asked.push((Handle::new(file, name), is_moved, verdict));
+                let Some(name) = member(&file, at) else {
+                    continue;
+                };
+                // What no module passes on by this name is no property of one, whatever its type is.
+                if self.subject.is_member || self.names.is_public(&name.text()) {
+                    asked.push((Handle::new(&file, name), is_moved, verdict));
+                }
             }
         }
         handles.extend(asked.iter().map(|(handle, ..)| handle.clone()));

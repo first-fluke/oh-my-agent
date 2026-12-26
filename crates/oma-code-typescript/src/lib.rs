@@ -48,8 +48,8 @@ pub mod walk;
 mod ways;
 
 use oma_code_core::{
-    Answer, Checked, Context, Declaration, Engine, EngineStatus, Found, Language, Open, Place,
-    Symbol, TextToCheck, Use,
+    Answer, Checked, Context, Declaration, Engine, EngineStatus, Found, Language, Limits, Open,
+    Operation, Place, Symbol, TextToCheck, Use,
 };
 
 /// The engine for TypeScript and JavaScript.
@@ -68,6 +68,15 @@ impl Engine for TypeScript {
             version: Some(pinned::VERSION.to_owned()),
             ready: true,
             message: None,
+        }
+    }
+
+    fn limits(&self, _: Operation) -> Limits {
+        // The compiler is a part of this process. As a program of its own it had as much as this process beside it, so
+        // 1,000 MB for both would refuse questions about large projects that had an answer before.
+        Limits {
+            memory_mb: 1250,
+            ..Limits::default()
         }
     }
 

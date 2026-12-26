@@ -9,7 +9,9 @@ use crate::{Reason, Refusal};
 /// How much a question may use. Whoever reaches a limit gets a refusal with this reason.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Limits {
-    /// For this process, and for each program that the question starts, with everything that this one starts.
+    /// For this process, and for each program that the question starts, with everything that this one starts. An
+    /// engine that has its compiler in this process asks for more than the usual, see
+    /// [`Engine::limits`](crate::Engine::limits).
     pub memory_mb: u32,
     /// From the question to the answer, waiting for memory included.
     pub time: Duration,
