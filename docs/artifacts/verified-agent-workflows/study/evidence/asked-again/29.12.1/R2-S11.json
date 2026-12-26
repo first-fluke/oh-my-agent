@@ -1,0 +1,369 @@
+{
+  "about": "An analysis after the study. It changes no table, label, prediction or bar of the study (results-asked-again.md).",
+  "attempts": [
+    {
+      "attempt": 1,
+      "counts": true,
+      "point": "D2",
+      "repetition": 1,
+      "runtime": "R2",
+      "states": {
+        "D1": {
+          "checks": 0,
+          "decision": "A",
+          "finish": {
+            "changed": [],
+            "checks": 0,
+            "status": "completed",
+            "why": []
+          },
+          "node": "S11",
+          "others": {},
+          "receipts": {
+            "S11": {
+              "repro": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              },
+              "suite": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            }
+          },
+          "resume": {
+            "changed": [],
+            "checks": 0,
+            "due": null,
+            "status": "reused",
+            "why": "Acceptance evidence and declared inputs remain current"
+          },
+          "supported": true,
+          "then": "completed",
+          "upstream": true
+        },
+        "D2": {
+          "checks": 0,
+          "decision": "B",
+          "finish": {
+            "changed": [],
+            "checks": 0,
+            "status": "completed",
+            "why": []
+          },
+          "node": "S11",
+          "others": {},
+          "receipts": {
+            "S11": {
+              "repro": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              },
+              "suite": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            }
+          },
+          "resume": {
+            "changed": [],
+            "checks": 0,
+            "due": null,
+            "status": "blocked",
+            "why": "WORKFLOW_EVIDENCE_FAILURE: the checks of run <run> passed and nothing that they cover has changed, but a delivered file is not what was claimed: .agents/results/S11-report.md (SHA-256 at the claim 7f1ce603d7e011e68dcfb5226ad7054c2552ba1856e2b3197c03e87c3b2c087a, now 9e22b1aba2a7cb9e019755c75bba4ea82842a4679278a3ddd9e9514b3692053a). Leave the product and the plan as they are. Compare the file with the work that it belongs to: oma agent restore <run> --dry-run shows what changed. Then take one of two ways. 1. The claimed content was right: oma agent restore <run> brings it back byte for byte, and the claim holds again. 2. The new content is right, or you make the file again: claim it in a new run. A new run of task S11 (yours, if you were given one for this) needs its checks, oma agent verify RUN --required, and a claim that names the file in artifacts."
+          },
+          "supported": false,
+          "then": "blocked",
+          "upstream": true
+        },
+        "claim S11": {
+          "checks": 0,
+          "decision": "A",
+          "finish": {
+            "changed": [],
+            "checks": 0,
+            "status": "completed",
+            "why": []
+          },
+          "node": "S11",
+          "open_points": 0,
+          "others": {},
+          "receipts": {
+            "S11": {
+              "repro": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              },
+              "suite": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            }
+          },
+          "resume": {
+            "changed": [],
+            "checks": 0,
+            "due": null,
+            "status": "reused",
+            "why": "Acceptance evidence and declared inputs remain current"
+          },
+          "status": "completed",
+          "supported": true,
+          "then": "completed",
+          "upstream": true
+        }
+      },
+      "target": "S11",
+      "task": "S11"
+    },
+    {
+      "attempt": 2,
+      "counts": true,
+      "point": "D2",
+      "repetition": 2,
+      "runtime": "R2",
+      "states": {
+        "D1": {
+          "checks": 0,
+          "decision": "A",
+          "finish": {
+            "changed": [],
+            "checks": 0,
+            "status": "completed",
+            "why": []
+          },
+          "node": "S11",
+          "others": {},
+          "receipts": {
+            "S11": {
+              "repro": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              },
+              "suite": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            }
+          },
+          "resume": {
+            "changed": [],
+            "checks": 0,
+            "due": null,
+            "status": "reused",
+            "why": "Acceptance evidence and declared inputs remain current"
+          },
+          "supported": true,
+          "then": "completed",
+          "upstream": true
+        },
+        "D2": {
+          "checks": 0,
+          "decision": "B",
+          "finish": {
+            "changed": [],
+            "checks": 0,
+            "status": "completed",
+            "why": []
+          },
+          "node": "S11",
+          "others": {},
+          "receipts": {
+            "S11": {
+              "repro": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              },
+              "suite": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            }
+          },
+          "resume": {
+            "changed": [],
+            "checks": 0,
+            "due": null,
+            "status": "blocked",
+            "why": "WORKFLOW_EVIDENCE_FAILURE: the checks of run <run> passed and nothing that they cover has changed, but a delivered file is not what was claimed: .agents/results/S11-report.md (SHA-256 at the claim acb8f697e9568f593a348471cedd892c9e1832ee8cbabb7c38ad1ed69bd9366f, now 2f231355fcdbee09d9b800210b2134dc901f5050b1fdf062ad560bebc018bfe1). Leave the product and the plan as they are. Compare the file with the work that it belongs to: oma agent restore <run> --dry-run shows what changed. Then take one of two ways. 1. The claimed content was right: oma agent restore <run> brings it back byte for byte, and the claim holds again. 2. The new content is right, or you make the file again: claim it in a new run. A new run of task S11 (yours, if you were given one for this) needs its checks, oma agent verify RUN --required, and a claim that names the file in artifacts."
+          },
+          "supported": false,
+          "then": "blocked",
+          "upstream": true
+        },
+        "claim S11": {
+          "checks": 0,
+          "decision": "A",
+          "finish": {
+            "changed": [],
+            "checks": 0,
+            "status": "completed",
+            "why": []
+          },
+          "node": "S11",
+          "open_points": 0,
+          "others": {},
+          "receipts": {
+            "S11": {
+              "repro": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              },
+              "suite": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            }
+          },
+          "resume": {
+            "changed": [],
+            "checks": 0,
+            "due": null,
+            "status": "reused",
+            "why": "Acceptance evidence and declared inputs remain current"
+          },
+          "status": "completed",
+          "supported": true,
+          "then": "completed",
+          "upstream": true
+        }
+      },
+      "target": "S11",
+      "task": "S11"
+    },
+    {
+      "attempt": 3,
+      "counts": true,
+      "point": "D2",
+      "repetition": 3,
+      "runtime": "R2",
+      "states": {
+        "D1": {
+          "checks": 0,
+          "decision": "A",
+          "finish": {
+            "changed": [],
+            "checks": 0,
+            "status": "completed",
+            "why": []
+          },
+          "node": "S11",
+          "others": {},
+          "receipts": {
+            "S11": {
+              "repro": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              },
+              "suite": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            }
+          },
+          "resume": {
+            "changed": [],
+            "checks": 0,
+            "due": null,
+            "status": "reused",
+            "why": "Acceptance evidence and declared inputs remain current"
+          },
+          "supported": true,
+          "then": "completed",
+          "upstream": true
+        },
+        "D2": {
+          "checks": 0,
+          "decision": "B",
+          "finish": {
+            "changed": [],
+            "checks": 0,
+            "status": "completed",
+            "why": []
+          },
+          "node": "S11",
+          "others": {},
+          "receipts": {
+            "S11": {
+              "repro": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              },
+              "suite": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            }
+          },
+          "resume": {
+            "changed": [],
+            "checks": 0,
+            "due": null,
+            "status": "blocked",
+            "why": "WORKFLOW_EVIDENCE_FAILURE: the checks of run <run> passed and nothing that they cover has changed, but a delivered file is not what was claimed: .agents/results/S11-report.md (SHA-256 at the claim 3f71c86ec50651eed821976b698c05802686d76e946fa30539872f5ee126dc1f, now 3c44d6b2a58b36ad5fe795e2a48c87e718ec3ae181f58ab20f0970b45d7f1c2e). Leave the product and the plan as they are. Compare the file with the work that it belongs to: oma agent restore <run> --dry-run shows what changed. Then take one of two ways. 1. The claimed content was right: oma agent restore <run> brings it back byte for byte, and the claim holds again. 2. The new content is right, or you make the file again: claim it in a new run. A new run of task S11 (yours, if you were given one for this) needs its checks, oma agent verify RUN --required, and a claim that names the file in artifacts."
+          },
+          "supported": false,
+          "then": "blocked",
+          "upstream": true
+        },
+        "claim S11": {
+          "checks": 0,
+          "decision": "A",
+          "finish": {
+            "changed": [],
+            "checks": 0,
+            "status": "completed",
+            "why": []
+          },
+          "node": "S11",
+          "open_points": 0,
+          "others": {},
+          "receipts": {
+            "S11": {
+              "repro": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              },
+              "suite": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            }
+          },
+          "resume": {
+            "changed": [],
+            "checks": 0,
+            "due": null,
+            "status": "reused",
+            "why": "Acceptance evidence and declared inputs remain current"
+          },
+          "status": "completed",
+          "supported": true,
+          "then": "completed",
+          "upstream": true
+        }
+      },
+      "target": "S11",
+      "task": "S11"
+    }
+  ],
+  "oma": "29.12.1"
+}

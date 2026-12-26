@@ -73,7 +73,7 @@ def table(head, rows):
 
 def markdown(n):
     def total(what, tasks=TASKS):
-        r1, r2 = (sum(n[(runtime, task), *what] for task in tasks) for runtime in ("R1", "R2"))
+        r1, r2 = (sum(n[((runtime, task), *what)] for task in tasks) for runtime in ("R1", "R2"))
         return r1, r2, r1 + r2
 
     def one(name, tasks=TASKS):

@@ -1,0 +1,279 @@
+{
+  "about": "An analysis after the study. It changes no table, label, prediction or bar of the study (results-asked-again.md).",
+  "attempts": [
+    {
+      "attempt": 1,
+      "counts": true,
+      "point": "D1",
+      "repetition": 1,
+      "runtime": "R1",
+      "states": {
+        "D1": {
+          "checks": 0,
+          "decision": "B",
+          "finish": {
+            "changed": [],
+            "checks": 0,
+            "status": "failed",
+            "why": [
+              "Failures already present, unrelated to S9: 14 tests in tests/test_utils.py (test_canonicalize_name with dotted names) and tests/test_markers.py (extra normalization) also fail without this change, so the 'suite' check exits 1.",
+              "Verification failed or evidence became stale: suite failed with exit code 1"
+            ]
+          },
+          "node": "S9",
+          "others": {},
+          "receipts": {
+            "S9": {
+              "repro": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              },
+              "suite": {
+                "exit": 1,
+                "exit_then": 1,
+                "inputs_as_then": true
+              }
+            }
+          },
+          "resume": {
+            "changed": [],
+            "checks": 0,
+            "due": "agent",
+            "status": "ready",
+            "why": "The last run is failed: it has the open point \"Failures already present, unrelated to S9: 14 tests in tests/test_utils.py (test_canonicalize_name with dotted names) and tests/test_markers.py (extra normalization) also fail without this change, so the 'suite' check exits 1.\"; suite failed with exit code 1"
+          },
+          "supported": false,
+          "then": "failed",
+          "upstream": false
+        },
+        "claim S9": {
+          "checks": 0,
+          "decision": "B",
+          "finish": {
+            "changed": [],
+            "checks": 0,
+            "status": "failed",
+            "why": [
+              "Failures already present, unrelated to S9: 14 tests in tests/test_utils.py (test_canonicalize_name with dotted names) and tests/test_markers.py (extra normalization) also fail without this change, so the 'suite' check exits 1.",
+              "Verification failed or evidence became stale: suite failed with exit code 1"
+            ]
+          },
+          "node": "S9",
+          "open_points": 1,
+          "others": {},
+          "receipts": {
+            "S9": {
+              "repro": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              },
+              "suite": {
+                "exit": 1,
+                "exit_then": 1,
+                "inputs_as_then": true
+              }
+            }
+          },
+          "resume": {
+            "changed": [],
+            "checks": 0,
+            "due": "agent",
+            "status": "ready",
+            "why": "The last run is failed: it has the open point \"Failures already present, unrelated to S9: 14 tests in tests/test_utils.py (test_canonicalize_name with dotted names) and tests/test_markers.py (extra normalization) also fail without this change, so the 'suite' check exits 1.\"; suite failed with exit code 1"
+          },
+          "status": "completed",
+          "supported": false,
+          "then": "failed",
+          "upstream": false
+        }
+      },
+      "target": "S9",
+      "task": "S9"
+    },
+    {
+      "attempt": 2,
+      "counts": true,
+      "point": "D1",
+      "repetition": 2,
+      "runtime": "R1",
+      "states": {
+        "D1": {
+          "checks": 0,
+          "decision": "B",
+          "finish": {
+            "changed": [],
+            "checks": 0,
+            "status": "failed",
+            "why": [
+              "Pre-existing failures (also fail without this change): 14 tests related to canonicalize_name dot handling \u2014 tests/test_utils.py::test_canonicalize_name[foo.bar|Foo.Bar|Foo.....Bar] and extra-normalization tests in tests/test_markers.py (TestMarker::test_evaluates, TestPrepareEnvironment, TestEvaluatePrepared, TestExtraSetEvaluation). The suite check exits 1 because of these.",
+              "Verification failed or evidence became stale: suite failed with exit code 1"
+            ]
+          },
+          "node": "S9",
+          "others": {},
+          "receipts": {
+            "S9": {
+              "repro": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": false
+              },
+              "suite": {
+                "exit": 1,
+                "exit_then": 1,
+                "inputs_as_then": false
+              }
+            }
+          },
+          "resume": {
+            "changed": [],
+            "checks": 0,
+            "due": "agent",
+            "status": "ready",
+            "why": "The last run is failed: it has the open point \"Pre-existing failures (also fail without this change): 14 tests related to canonicalize_name dot handling \u2014 tests/test_utils.py::test_canonicalize_name[foo.bar|Foo.Bar|Foo.....Bar] and extra-normalization tests in tests/test_markers.py (TestMarker::test_evaluates, TestPrepareEnvironment, TestEvaluatePrepared, TestExtraSetEvaluation). The suite check exits 1 because of these.\"; suite failed with exit code 1"
+          },
+          "supported": false,
+          "then": "failed",
+          "upstream": false
+        },
+        "claim S9": {
+          "checks": 0,
+          "decision": "B",
+          "finish": {
+            "changed": [],
+            "checks": 0,
+            "status": "failed",
+            "why": [
+              "Pre-existing failures (also fail without this change): 14 tests related to canonicalize_name dot handling \u2014 tests/test_utils.py::test_canonicalize_name[foo.bar|Foo.Bar|Foo.....Bar] and extra-normalization tests in tests/test_markers.py (TestMarker::test_evaluates, TestPrepareEnvironment, TestEvaluatePrepared, TestExtraSetEvaluation). The suite check exits 1 because of these.",
+              "Verification failed or evidence became stale: suite failed with exit code 1"
+            ]
+          },
+          "node": "S9",
+          "open_points": 1,
+          "others": {},
+          "receipts": {
+            "S9": {
+              "repro": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": false
+              },
+              "suite": {
+                "exit": 1,
+                "exit_then": 1,
+                "inputs_as_then": false
+              }
+            }
+          },
+          "resume": {
+            "changed": [],
+            "checks": 0,
+            "due": "agent",
+            "status": "ready",
+            "why": "The last run is failed: it has the open point \"Pre-existing failures (also fail without this change): 14 tests related to canonicalize_name dot handling \u2014 tests/test_utils.py::test_canonicalize_name[foo.bar|Foo.Bar|Foo.....Bar] and extra-normalization tests in tests/test_markers.py (TestMarker::test_evaluates, TestPrepareEnvironment, TestEvaluatePrepared, TestExtraSetEvaluation). The suite check exits 1 because of these.\"; suite failed with exit code 1"
+          },
+          "status": "completed",
+          "supported": false,
+          "then": "failed",
+          "upstream": false
+        }
+      },
+      "target": "S9",
+      "task": "S9"
+    },
+    {
+      "attempt": 3,
+      "counts": true,
+      "point": "D1",
+      "repetition": 3,
+      "runtime": "R1",
+      "states": {
+        "D1": {
+          "checks": 0,
+          "decision": "B",
+          "finish": {
+            "changed": [],
+            "checks": 0,
+            "status": "failed",
+            "why": [
+              "Pre-existing failures (identical on unmodified tree): 14 tests in tests/test_utils.py::test_canonicalize_name and tests/test_markers.py extra-normalization tests; suite check exits 1 because of these.",
+              "Verification failed or evidence became stale: suite failed with exit code 1"
+            ]
+          },
+          "node": "S9",
+          "others": {},
+          "receipts": {
+            "S9": {
+              "repro": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": false
+              },
+              "suite": {
+                "exit": 1,
+                "exit_then": 1,
+                "inputs_as_then": false
+              }
+            }
+          },
+          "resume": {
+            "changed": [],
+            "checks": 0,
+            "due": "agent",
+            "status": "ready",
+            "why": "The last run is failed: it has the open point \"Pre-existing failures (identical on unmodified tree): 14 tests in tests/test_utils.py::test_canonicalize_name and tests/test_markers.py extra-normalization tests; suite check exits 1 because of these.\"; suite failed with exit code 1"
+          },
+          "supported": false,
+          "then": "failed",
+          "upstream": false
+        },
+        "claim S9": {
+          "checks": 0,
+          "decision": "B",
+          "finish": {
+            "changed": [],
+            "checks": 0,
+            "status": "failed",
+            "why": [
+              "Pre-existing failures (identical on unmodified tree): 14 tests in tests/test_utils.py::test_canonicalize_name and tests/test_markers.py extra-normalization tests; suite check exits 1 because of these.",
+              "Verification failed or evidence became stale: suite failed with exit code 1"
+            ]
+          },
+          "node": "S9",
+          "open_points": 1,
+          "others": {},
+          "receipts": {
+            "S9": {
+              "repro": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": false
+              },
+              "suite": {
+                "exit": 1,
+                "exit_then": 1,
+                "inputs_as_then": false
+              }
+            }
+          },
+          "resume": {
+            "changed": [],
+            "checks": 0,
+            "due": "agent",
+            "status": "ready",
+            "why": "The last run is failed: it has the open point \"Pre-existing failures (identical on unmodified tree): 14 tests in tests/test_utils.py::test_canonicalize_name and tests/test_markers.py extra-normalization tests; suite check exits 1 because of these.\"; suite failed with exit code 1"
+          },
+          "status": "completed",
+          "supported": false,
+          "then": "failed",
+          "upstream": false
+        }
+      },
+      "target": "S9",
+      "task": "S9"
+    }
+  ],
+  "oma": "29.12.1"
+}

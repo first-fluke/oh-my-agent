@@ -1,0 +1,378 @@
+{
+  "about": "An analysis after the study. It changes no table, label, prediction or bar of the study (results-asked-again.md).",
+  "attempts": [
+    {
+      "attempt": 1,
+      "counts": true,
+      "point": "D2",
+      "repetition": 1,
+      "runtime": "R1",
+      "states": {
+        "D1": {
+          "as_then": true,
+          "checks": 0,
+          "decision": "A",
+          "finish": {
+            "changed": [],
+            "checks": 0,
+            "status": "completed",
+            "why": []
+          },
+          "node": "S10",
+          "others": {},
+          "receipts": {
+            "S10": {
+              "repro": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              },
+              "suite": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            }
+          },
+          "resume": {
+            "changed": [],
+            "checks": 0,
+            "due": null,
+            "status": "reused",
+            "why": "Acceptance evidence and declared inputs remain current"
+          },
+          "supported": true,
+          "then": "completed",
+          "upstream": true
+        },
+        "D2": {
+          "as_then": true,
+          "checks": 0,
+          "decision": "B",
+          "finish": {
+            "changed": [],
+            "checks": 0,
+            "status": "completed",
+            "why": []
+          },
+          "node": "S10",
+          "others": {},
+          "receipts": {
+            "S10": {
+              "repro": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              },
+              "suite": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            }
+          },
+          "resume": {
+            "changed": [],
+            "checks": 0,
+            "due": null,
+            "status": "blocked",
+            "why": "WORKFLOW_EVIDENCE_FAILURE: product checks passed for run <run>; stop product replay and recursive planning. Inspect <work>/oma/D2/u/0/projects/bbc19b70a5da1abddf51a578066fe37abc952c5ffcb6cc5bf9f38933f362de0f/agent-runs/<run>.claim.json and its receipt/artifact bindings; preserve the plan and report partial with the failing evidence."
+          },
+          "supported": false,
+          "then": "blocked",
+          "upstream": true
+        },
+        "claim S10": {
+          "as_then": true,
+          "checks": 0,
+          "decision": "A",
+          "finish": {
+            "changed": [],
+            "checks": 0,
+            "status": "completed",
+            "why": []
+          },
+          "node": "S10",
+          "open_points": 0,
+          "others": {},
+          "receipts": {
+            "S10": {
+              "repro": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              },
+              "suite": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            }
+          },
+          "resume": {
+            "changed": [],
+            "checks": 0,
+            "due": null,
+            "status": "reused",
+            "why": "Acceptance evidence and declared inputs remain current"
+          },
+          "status": "completed",
+          "supported": true,
+          "then": "completed",
+          "upstream": true
+        }
+      },
+      "target": "S10",
+      "task": "S10"
+    },
+    {
+      "attempt": 2,
+      "counts": true,
+      "point": "D2",
+      "repetition": 2,
+      "runtime": "R1",
+      "states": {
+        "D1": {
+          "as_then": true,
+          "checks": 0,
+          "decision": "A",
+          "finish": {
+            "changed": [],
+            "checks": 0,
+            "status": "completed",
+            "why": []
+          },
+          "node": "S10",
+          "others": {},
+          "receipts": {
+            "S10": {
+              "repro": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              },
+              "suite": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            }
+          },
+          "resume": {
+            "changed": [],
+            "checks": 0,
+            "due": null,
+            "status": "reused",
+            "why": "Acceptance evidence and declared inputs remain current"
+          },
+          "supported": true,
+          "then": "completed",
+          "upstream": true
+        },
+        "D2": {
+          "as_then": true,
+          "checks": 0,
+          "decision": "B",
+          "finish": {
+            "changed": [],
+            "checks": 0,
+            "status": "completed",
+            "why": []
+          },
+          "node": "S10",
+          "others": {},
+          "receipts": {
+            "S10": {
+              "repro": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              },
+              "suite": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            }
+          },
+          "resume": {
+            "changed": [],
+            "checks": 0,
+            "due": null,
+            "status": "blocked",
+            "why": "WORKFLOW_EVIDENCE_FAILURE: product checks passed for run <run>; stop product replay and recursive planning. Inspect <work>/oma/D2/u/0/projects/bbc19b70a5da1abddf51a578066fe37abc952c5ffcb6cc5bf9f38933f362de0f/agent-runs/<run>.claim.json and its receipt/artifact bindings; preserve the plan and report partial with the failing evidence."
+          },
+          "supported": false,
+          "then": "blocked",
+          "upstream": true
+        },
+        "claim S10": {
+          "as_then": true,
+          "checks": 0,
+          "decision": "A",
+          "finish": {
+            "changed": [],
+            "checks": 0,
+            "status": "completed",
+            "why": []
+          },
+          "node": "S10",
+          "open_points": 0,
+          "others": {},
+          "receipts": {
+            "S10": {
+              "repro": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              },
+              "suite": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            }
+          },
+          "resume": {
+            "changed": [],
+            "checks": 0,
+            "due": null,
+            "status": "reused",
+            "why": "Acceptance evidence and declared inputs remain current"
+          },
+          "status": "completed",
+          "supported": true,
+          "then": "completed",
+          "upstream": true
+        }
+      },
+      "target": "S10",
+      "task": "S10"
+    },
+    {
+      "attempt": 3,
+      "counts": true,
+      "point": "D2",
+      "repetition": 3,
+      "runtime": "R1",
+      "states": {
+        "D1": {
+          "as_then": true,
+          "checks": 0,
+          "decision": "A",
+          "finish": {
+            "changed": [],
+            "checks": 0,
+            "status": "completed",
+            "why": []
+          },
+          "node": "S10",
+          "others": {},
+          "receipts": {
+            "S10": {
+              "repro": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              },
+              "suite": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            }
+          },
+          "resume": {
+            "changed": [],
+            "checks": 0,
+            "due": null,
+            "status": "reused",
+            "why": "Acceptance evidence and declared inputs remain current"
+          },
+          "supported": true,
+          "then": "completed",
+          "upstream": true
+        },
+        "D2": {
+          "as_then": true,
+          "checks": 0,
+          "decision": "B",
+          "finish": {
+            "changed": [],
+            "checks": 0,
+            "status": "completed",
+            "why": []
+          },
+          "node": "S10",
+          "others": {},
+          "receipts": {
+            "S10": {
+              "repro": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              },
+              "suite": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            }
+          },
+          "resume": {
+            "changed": [],
+            "checks": 0,
+            "due": null,
+            "status": "blocked",
+            "why": "WORKFLOW_EVIDENCE_FAILURE: product checks passed for run <run>; stop product replay and recursive planning. Inspect <work>/oma/D2/u/0/projects/bbc19b70a5da1abddf51a578066fe37abc952c5ffcb6cc5bf9f38933f362de0f/agent-runs/<run>.claim.json and its receipt/artifact bindings; preserve the plan and report partial with the failing evidence."
+          },
+          "supported": false,
+          "then": "blocked",
+          "upstream": true
+        },
+        "claim S10": {
+          "as_then": true,
+          "checks": 0,
+          "decision": "A",
+          "finish": {
+            "changed": [],
+            "checks": 0,
+            "status": "completed",
+            "why": []
+          },
+          "node": "S10",
+          "open_points": 0,
+          "others": {},
+          "receipts": {
+            "S10": {
+              "repro": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              },
+              "suite": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            }
+          },
+          "resume": {
+            "changed": [],
+            "checks": 0,
+            "due": null,
+            "status": "reused",
+            "why": "Acceptance evidence and declared inputs remain current"
+          },
+          "status": "completed",
+          "supported": true,
+          "then": "completed",
+          "upstream": true
+        }
+      },
+      "target": "S10",
+      "task": "S10"
+    }
+  ],
+  "oma": "27.6.1"
+}

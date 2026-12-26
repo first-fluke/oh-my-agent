@@ -45,3 +45,43 @@ Written before the first question to a newer release, for any release from 29.10
 | The 160 claims, asked at once | 113 accepted, all of them supported. 29 supported ones refused: 23 list an open point, 6 lack a decision. All 18 unsupported ones refused | the same, without a new check for the 113 |
 
 So the newer release should refuse all 12 stale tasks instead of 11, accept harmless changes of a parent task, and still refuse every recorded claim with an open point.
+
+## The result
+
+**Every prediction holds, in every attempt.**
+
+| By the majority of the attempts that count, R1 / R2 | 27.6.1 | 29.12.1 |
+|---|---|---|
+| Stale tasks refused, of 12 | 11 / 11 | 12 / 12 |
+| Controls refused, of 4 | 0 / 0 | 0 / 0 |
+| Controls refused if the lost repetitions of C3 count | 1 / 0 | 1 / 0 |
+| Checks that OMA ran itself to decide | 0 / 0 | 45 / 43 |
+
+[evidence/asked-again/tables.md](evidence/asked-again/tables.md) has every task and the counts over all 160 claims. The JSON files next to it have every answer with its reason.
+
+- **27.6.1 repeats the study.** It gives its old answer at all 184 states at which the study asked it, and at the 130 claims that nothing had touched before the question.
+- **Nine of the 344 answers differ,** the six at S12 and the three at P2 on R2. The label of the study says that 27.6.1 was wrong there. No answer changed the other way.
+- **S12 is refused now.** An undeclared file has changed, so 29.12.1 runs the checks again, and one fails.
+- **The price is a new check after a harmless change.** In C1 and C3 another file has changed as well. The checks pass again, and the claim is accepted. In all 16 tasks, OMA ran 45 and 43 checks to decide. The hash cache had run 60 for each runtime, and the full re-execution 92 and 96.
+- **P2 is accepted on R2.** A parent task has changed without harm. The checks of both tasks run once more and pass. 27.6.1 asked for a new run of the agent.
+- **The open points stay.** At the claim, 29.12.1 refuses the same 29 supported claims as 27.6.1: 23 list an open point, and 6 lack a decision that the contract asks for (P4). So on R1 it refuses C3 in four of five attempts, too. If the lost repetitions count, it misses the bar of the study as 27.6.1 does.
+- **The 18 unsupported claims are refused, and all 113 accepted ones are supported,** with both releases.
+- **It names the changed file** where a change is the reason (S3 to S7, S10 to S12). 27.6.1 does not. One answer names it only in the field `changed`: in an attempt of R2 at S3, the claim delivers this file itself.
+
+**Rule 2 did not hold for S9.** In 10 of the 270 checks of the agents, the inputs have another hash than in the record, all of them in S9. This is the only Python task that declares the folder of a package. In R1's attempts 2 and 3, the agent had started Python itself before its checks. On R2, OpenHands is a Python program and loaded the project's own `packaging` when it started, because the harness sets `PYTHONPATH=src`. Both left a folder `__pycache__` there. Git ignores it, so no record has it. It was there before the first check and did not change afterwards, so no decision of the study rests on it. All 270 checks end with the status of the record.
+
+## What it means
+
+The repairs do on the recorded files what they are for, and no answer that was right before is wrong now. That is all that this shows, because the repairs were made with these cases in view. What 27.6.1 refused for an open point stays refused: the newer release has a list for notes that block nothing, but these agents did not know it. Whether agents use it as meant needs new runs.
+
+## How it ran
+
+On 27 December 2026 in CI (run 51990995148), in 20 jobs on Ubuntu 26.04 with Node.js 26. No newer release had been asked about a recorded state before commit ca86907d4, which has the rule and the predictions above. A trial with 29.10.0 on the same day gave the same decisions. That release has neither the list for notes nor the rule that a claim file must not be older than its run. The numbers here are those of 29.12.1.
+
+```bash
+npm install --ignore-scripts --prefix old oh-my-agent@27.6.1
+npm install --ignore-scripts --prefix new oh-my-agent@29.12.1
+python analysis/asked_again.py --cli old/node_modules/oh-my-agent/bin/cli.js --cli new/node_modules/oh-my-agent/bin/cli.js \
+  --work <a new folder outside of any Git checkout> --out <directory>
+python analysis/asked_again.py --table evidence/asked-again          # the tables of the stored answers
+```
