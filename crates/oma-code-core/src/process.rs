@@ -129,21 +129,58 @@ struct Memory {
 
 impl Memory {
     fn share(&self) -> MutexGuard<'_, Share> {
-        self.share.lock().unwrap_or_else(PoisonError::into_inner)
+        lock(&self.share)
     }
 
     fn enlarge(&self, mb: u32) -> bool {
         let budget = self.budget.as_ref();
         budget.is_none_or(|budget| budget.enlarge(&mut self.share(), mb))
     }
+
+    /// Whoever has this share uses so much now.
+    fn keep_up(&self, mb: u32) {
+        if mb > self.share().mb() {
+            // With some room, because every step costs an open file.
+            self.enlarge(mb + mb / 4 + 25);
+        }
+    }
+}
+
+/// What this process does itself for a question, with its part of the memory. Dropping it gives that back.
+#[derive(Debug)]
+pub struct OwnWork {
+    own: Arc<Mutex<Option<Memory>>>,
+    memory: Memory,
+    /// See [`Programs::running`].
+    _running: Arc<()>,
+}
+
+impl OwnWork {
+    /// Memory for a step that needs more than the work was begun for, see [`Process::reserve`].
+    pub fn reserve(&self, usual_mb: u32) -> bool {
+        self.memory.enlarge(usual_mb)
+    }
+}
+
+impl Drop for OwnWork {
+    fn drop(&mut self) {
+        *lock(&self.own) = None;
+        *self.memory.share() = Share::default();
+    }
+}
+
+fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 /// All programs of one question.
 #[derive(Debug, Default)]
 pub(crate) struct Programs {
     budget: OnceLock<Option<Arc<Budget>>>,
-    /// Each program that runs has a copy.
+    /// Each program that runs has a copy, and so has our own work.
     running: Arc<()>,
+    /// What this process has of the memory while it works itself.
+    own: Arc<Mutex<Option<Memory>>>,
     watches: Mutex<Vec<JoinHandle<()>>>,
 }
 
@@ -171,12 +208,8 @@ impl Programs {
         self.budget().map_or(nothing, |budget| budget.status())
     }
 
-    pub fn start(
-        &self,
-        mut command: Command,
-        usual_mb: u32,
-        bounds: &Bounds,
-    ) -> Result<Started, Refusal> {
+    /// Memory for something with this `usual_mb`, and the mark that it is there.
+    fn share(&self, usual_mb: u32, bounds: &Bounds) -> Result<(Memory, Arc<()>), Refusal> {
         bounds.check()?;
         let budget = self.budget();
         let running = self.running.clone();
@@ -193,6 +226,34 @@ impl Programs {
             share: Arc::new(Mutex::new(share)),
         };
         memory.enlarge(usual_mb);
+        Ok((memory, running))
+    }
+
+    /// See [`Context::work`](crate::Context::work).
+    pub fn work(&self, usual_mb: u32, bounds: &Bounds) -> Result<OwnWork, Refusal> {
+        let (memory, running) = self.share(usual_mb, bounds)?;
+        *lock(&self.own) = Some(memory.clone());
+        Ok(OwnWork {
+            own: self.own.clone(),
+            memory,
+            _running: running,
+        })
+    }
+
+    /// This process uses so much now. That counts as soon as it works itself.
+    pub fn weigh(&self, mb: u32) {
+        if let Some(memory) = &*lock(&self.own) {
+            memory.keep_up(mb);
+        }
+    }
+
+    pub fn start(
+        &self,
+        mut command: Command,
+        usual_mb: u32,
+        bounds: &Bounds,
+    ) -> Result<Started, Refusal> {
+        let (memory, running) = self.share(usual_mb, bounds)?;
 
         let name = Path::new(command.get_program()).file_stem();
         let name = name.unwrap_or_default().to_string_lossy().into_owned();
@@ -236,7 +297,7 @@ impl Programs {
             owner: watched,
         };
         let watch = thread::spawn(move || watch.run());
-        let mut watches = self.watches.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut watches = lock(&self.watches);
         watches.push(watch);
         Ok(Started {
             process,
@@ -252,7 +313,7 @@ impl Programs {
 
     /// Waits until the system has cleared away every program that was dropped.
     pub fn wait(&self) {
-        let mut watches = self.watches.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut watches = lock(&self.watches);
         for watch in watches.drain(..) {
             // One that panicked is over as well.
             let _ = watch.join();
@@ -305,9 +366,8 @@ impl Watch {
         if self.bounds.is_answered() {
             // Others wait for an answer, and nobody waits for this program any more.
             *self.memory.share() = Share::default();
-        } else if mb > self.memory.share().mb() {
-            // With some room, because every step costs an open file.
-            self.memory.enlarge(mb + mb / 4 + 25);
+        } else {
+            self.memory.keep_up(mb);
         }
         Ok(())
     }

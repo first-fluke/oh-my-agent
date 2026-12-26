@@ -7,13 +7,14 @@ use std::hash::Hash;
 use std::io::{ErrorKind, Read};
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 use std::time::{Duration, SystemTime};
 
 use crate::files::{self, Listed};
 use crate::guard;
 use crate::limits::Bounds;
-use crate::process::Programs;
+use crate::process::{OwnWork, Programs};
 use crate::{
     Answer, Found, Language, Limits, MemoryStatus, Open, Position, ProjectPath, Reason, Refusal,
     Root, SourceText, Started, Why, Word, parallel,
@@ -43,6 +44,11 @@ impl Tools {
         Self {
             folder: folder.into(),
         }
+    }
+
+    /// Everything lies here that OMA brings along beside `oma-code`.
+    pub fn folder(&self) -> &Path {
+        &self.folder
     }
 
     /// # Errors
@@ -77,10 +83,11 @@ pub struct Context {
     bounds: Bounds,
     /// When the question began, as the disk writes it down.
     began: SystemTime,
+    ends_with_question: AtomicBool,
     programs: Arc<Programs>,
     later: Later,
     listed: OnceLock<Result<Listed, Refusal>>,
-    texts: Store<ProjectPath, Result<Arc<SourceText>, Unread>>,
+    texts: Arc<Texts>,
     outside: Store<PathBuf, Result<Arc<SourceText>, Refusal>>,
 }
 
@@ -108,6 +115,35 @@ impl<K: Clone + Eq + Hash, V: Clone> Store<K, V> {
         // Not under the lock, so that threads can read at the same time. The first one counts.
         let value = make();
         self.lock().entry(key.clone()).or_insert(value).clone()
+    }
+}
+
+type Texts = Store<ProjectPath, Result<Arc<SourceText>, Unread>>;
+
+impl Texts {
+    fn read(&self, root: &Root, path: &ProjectPath) -> Result<Arc<SourceText>, Unread> {
+        self.get(path, || {
+            let bytes = bytes(root, path, Vec::new())?;
+            Ok(Arc::new(SourceText::from_bytes(bytes)))
+        })
+    }
+}
+
+/// Reads the files of a project without its [`Context`], for a compiler with threads of its own. Everybody gets the
+/// same texts.
+#[derive(Debug, Clone)]
+pub struct Reader {
+    root: Root,
+    texts: Arc<Texts>,
+}
+
+impl Reader {
+    /// See [`Context::read`].
+    ///
+    /// # Errors
+    /// The file does not exist or cannot be read.
+    pub fn read(&self, path: &ProjectPath) -> Result<Arc<SourceText>, Unread> {
+        self.texts.read(&self.root, path)
     }
 }
 
@@ -140,10 +176,11 @@ impl Context {
             tools,
             bounds: Bounds::new(limits),
             began: SystemTime::now(),
+            ends_with_question: AtomicBool::new(false),
             programs: Arc::default(),
             later: Later::default(),
             listed: OnceLock::new(),
-            texts: Store::new(),
+            texts: Arc::new(Store::new()),
             outside: Store::new(),
         }
     }
@@ -171,9 +208,16 @@ impl Context {
     /// killed, the question is over. This counts until [`set_answered`](Self::set_answered).
     ///
     /// `stop` gets the reason when the process goes on for a second after its end, because some work in it
-    /// never asks [`check`](Self::check), and has to end it.
+    /// never asks [`check`](Self::check), and has to end it. When it takes too much memory, `stop` is called at once.
     pub fn guard(&self, stop: impl FnOnce(Refusal) + Send + 'static) {
-        guard::guard(self.bounds.clone(), stop);
+        self.ends_with_question.store(true, Ordering::Relaxed);
+        guard::guard(self.bounds.clone(), self.programs.clone(), stop);
+    }
+
+    /// Does this process answer only this question? Then the system takes back its memory at once, and nobody has to
+    /// take apart what lies in it.
+    pub fn ends_with_question(&self) -> bool {
+        self.ends_with_question.load(Ordering::Relaxed)
     }
 
     /// There is an answer, and it is written now. From here on the caller can go: writing fails when nobody
@@ -194,6 +238,10 @@ impl Context {
     /// what that is, for a caller who cannot wait for it.
     pub fn set_lasting(&self, what: &'static str) {
         self.bounds.set_lasting(what);
+    }
+
+    pub fn tools(&self) -> &Tools {
+        &self.tools
     }
 
     /// Where a program lies that OMA brings along.
@@ -223,25 +271,20 @@ impl Context {
     /// # Errors
     /// The file does not exist or cannot be read. This, too, stays as it was found first.
     pub fn read(&self, path: &ProjectPath) -> Result<Arc<SourceText>, Unread> {
-        self.texts.get(path, || {
-            let bytes = self.bytes(path)?;
-            Ok(Arc::new(SourceText::from_bytes(bytes)))
-        })
+        self.texts.read(&self.root, path)
+    }
+
+    /// Reads files for somebody who goes on without this.
+    pub fn reader(&self) -> Reader {
+        Reader {
+            root: self.root.clone(),
+            texts: self.texts.clone(),
+        }
     }
 
     /// Reads a file and does not keep it.
     pub(crate) fn bytes(&self, path: &ProjectPath) -> Result<Vec<u8>, Unread> {
-        self.bytes_in(path, Vec::new())
-    }
-
-    /// The same in memory that is there already.
-    fn bytes_in(&self, path: &ProjectPath, room: Vec<u8>) -> Result<Vec<u8>, Unread> {
-        let bytes = from_disk(&self.root.absolute(path), path.as_str(), room);
-        bytes.map_err(|refusal| Unread {
-            path: path.clone(),
-            reason: refusal.reason,
-            message: refusal.message,
-        })
+        bytes(&self.root, path, Vec::new())
     }
 
     /// The text of a file outside of the project, like one of a package or an SDK, given by its absolute
@@ -250,13 +293,25 @@ impl Context {
     /// # Errors
     /// The file does not exist or cannot be read.
     pub fn read_outside(&self, path: &Path) -> Result<Arc<SourceText>, Refusal> {
+        let key = path.to_path_buf();
+        if let Some(known) = self.outside.known(&key) {
+            return known;
+        }
         if let Some(inside) = self.root.relative(path) {
             return self.read(&inside).map_err(Refusal::from);
         }
-        self.outside.get(&path.to_path_buf(), || {
+        self.outside.get(&key, || {
             let bytes = from_disk(path, &path.to_string_lossy(), Vec::new())?;
             Ok(Arc::new(SourceText::from_bytes(bytes)))
         })
+    }
+
+    /// From now on this is the text of a file outside of the project, unless somebody has read it before. For a
+    /// compiler that has the library of its language in it: what an answer shows of that is what the compiler has read.
+    pub fn set_outside(&self, path: &Path, text: &str) {
+        let text = || Ok(Arc::new(SourceText::new(text)));
+        // Whoever asks for the file gets it, or why there is none.
+        let _ = self.outside.get(&path.to_path_buf(), text);
     }
 
     /// Which of these files were written or removed since the question began. This is for programs that read
@@ -391,7 +446,8 @@ impl Context {
         if let Some(text) = self.texts.known(path) {
             return text.map(|text| look(path, &text));
         }
-        let mut text = SourceText::from_bytes(self.bytes_in(path, std::mem::take(room))?);
+        let bytes = bytes(&self.root, path, std::mem::take(room))?;
+        let mut text = SourceText::from_bytes(bytes);
         let found = look(path, &text);
         if !found.as_ref().is_some_and(keeps) {
             // Do not hold on to an unusually large file for the rest of the pass.
@@ -469,6 +525,15 @@ impl Context {
         self.programs.start(command, usual_mb, &self.bounds)
     }
 
+    /// Memory for something large that this process does itself, as [`start`](Self::start) takes it for a program. It
+    /// counts for others until it is dropped, and grows with what the whole process uses, see [`guard`](Self::guard).
+    ///
+    /// # Errors
+    /// The question is over.
+    pub fn work(&self, usual_mb: u32) -> Result<OwnWork, Refusal> {
+        self.programs.work(usual_mb, &self.bounds)
+    }
+
     /// The memory that all questions on this computer share.
     pub fn memory(&self) -> MemoryStatus {
         self.programs.memory()
@@ -510,6 +575,16 @@ impl fmt::Debug for Later {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "{} pieces of work", self.lock().len())
     }
+}
+
+/// The bytes of a file of the project, in memory that can be there already.
+fn bytes(root: &Root, path: &ProjectPath, room: Vec<u8>) -> Result<Vec<u8>, Unread> {
+    let bytes = from_disk(&root.absolute(path), path.as_str(), room);
+    bytes.map_err(|refusal| Unread {
+        path: path.clone(),
+        reason: refusal.reason,
+        message: refusal.message,
+    })
 }
 
 fn from_disk(file: &Path, name: &str, room: Vec<u8>) -> Result<Vec<u8>, Refusal> {
@@ -775,6 +850,46 @@ mod tests {
             // What was found and what is read later belong together.
             assert_eq!(looked.items(), &[(path("a.ts"), "new".to_owned())]);
         }
+    }
+
+    #[test]
+    fn only_a_guarded_process_ends_with_its_question() {
+        let project = Project::new(&[]);
+        let context = project.context();
+        assert!(!context.ends_with_question());
+        context.guard(drop);
+        assert!(context.ends_with_question());
+    }
+
+    #[test]
+    fn a_text_from_outside_that_is_known_already() {
+        let project = Project::new(&[("lib/a.d.ts", "on the disk")]);
+        let context = project.context();
+        // It counts more than the disk, also when the folder lies in the project.
+        for file in ["lib/a.d.ts", "gone/a.d.ts"] {
+            let file = project.root().path().join(file);
+            context.set_outside(&file, "built in");
+            assert_eq!(context.read_outside(&file).unwrap().as_str(), "built in");
+        }
+    }
+
+    #[test]
+    fn who_reads_without_the_context_gets_the_same_texts() {
+        let project = Project::new(&[("a.ts", "old"), ("b.ts", "old")]);
+        let context = project.context();
+        let first = context.read(&path("a.ts")).unwrap();
+        project.write("a.ts", "new");
+        let reader = context.reader();
+        let reads = std::thread::spawn(move || {
+            ["a.ts", "b.ts", "c.ts"].map(|name| reader.read(&path(name)))
+        });
+        let [a, b, c] = reads.join().unwrap();
+        assert!(Arc::ptr_eq(&a.unwrap(), &first));
+        assert!(Arc::ptr_eq(
+            &b.unwrap(),
+            &context.read(&path("b.ts")).unwrap()
+        ));
+        assert_eq!(c.unwrap_err().reason, Reason::NoSuchFile);
     }
 
     #[test]
