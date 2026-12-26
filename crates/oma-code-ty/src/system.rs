@@ -3,6 +3,7 @@
 //! It never writes, and starts no program.
 
 use std::any::Any;
+use std::cell::Cell;
 use std::collections::HashMap;
 use std::env::VarError;
 use std::fmt;
@@ -51,8 +52,23 @@ impl fmt::Debug for Known {
     }
 }
 
-/// Files that were read, each with the parts of its text that `ty` did not get.
-pub type Read = HashMap<SystemPathBuf, Vec<Range<usize>>>;
+/// A file that was read.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Read {
+    /// The parts of its text that `ty` did not get.
+    pub left_out: Vec<Range<usize>>,
+    /// Whoever was the first to read it did so on a [guess](guessing). Perhaps nobody needs it.
+    pub is_guess: bool,
+}
+
+thread_local! {
+    static IS_GUESSING: Cell<bool> = const { Cell::new(false) };
+}
+
+/// Does this thread read what somebody needs for certain, or on a guess? It is so until it says something else.
+pub fn guessing(is_so: bool) {
+    IS_GUESSING.set(is_so);
+}
 
 #[derive(Debug, Clone)]
 pub struct Files {
@@ -65,7 +81,7 @@ pub struct Files {
     /// Does `ty` get the files on the disk without what nobody else sees of them?
     pub is_brief: bool,
     /// What it has read so far, for all copies of this together. Nothing when nobody wants to know.
-    pub read: Option<Arc<Mutex<Read>>>,
+    pub read: Option<Arc<Mutex<HashMap<SystemPathBuf, Read>>>>,
 }
 
 impl Files {
@@ -119,7 +135,8 @@ impl System for Files {
         };
         if let Some(read) = &self.read {
             let mut read = read.lock().unwrap_or_else(PoisonError::into_inner);
-            read.insert(path.to_path_buf(), left_out);
+            let is_guess = IS_GUESSING.get();
+            read.insert(path.to_path_buf(), Read { left_out, is_guess });
         }
         Ok(text)
     }
@@ -247,7 +264,7 @@ mod tests {
             });
             assert_eq!(is_whole, [!is_brief, true, true]);
             let read = files.read.as_ref().unwrap().lock().unwrap();
-            let left_out = names.map(|file| read[&folder.join(file)].is_empty());
+            let left_out = names.map(|file| read[&folder.join(file)].left_out.is_empty());
             assert_eq!(left_out, is_whole);
         }
     }

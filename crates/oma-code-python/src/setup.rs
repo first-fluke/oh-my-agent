@@ -40,6 +40,8 @@ pub struct Setup {
     pub installed: Option<Rc<Installed>>,
     /// `ty` gets only what others see of the files that nobody asks about.
     pub is_brief: bool,
+    /// Other threads may read ahead what `ty` needs only probably.
+    pub may_guess: bool,
     /// `ty` reads in them until it ends.
     pub temporary: Vec<Temporary>,
 }
@@ -61,6 +63,7 @@ impl Setup {
                     environment: None,
                     installed: None,
                     is_brief: false,
+                    may_guess: false,
                     temporary: vec![empty],
                 }
             }
@@ -132,6 +135,7 @@ impl Setup {
             environment,
             installed: modules.installed.clone(),
             is_brief: true,
+            may_guess: true,
             temporary,
         })
     }

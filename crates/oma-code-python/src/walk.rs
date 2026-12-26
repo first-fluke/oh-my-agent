@@ -553,6 +553,41 @@ mod tests {
         }
     }
 
+    /// Such a file counts when the same is unsure without it. Otherwise somebody has to find out whether `ty` needs it.
+    #[test]
+    fn what_was_read_on_a_guess() {
+        let import = "from config import make\n";
+        let project = services(&[
+            ("one.py", "from config import *\n"),
+            ("two.py", import),
+            ("main.py", "from one import Cart\nimport two\n"),
+            ("other.py", &format!("{import}import two\n")),
+        ]);
+        let context = project.context();
+        let files = Files::new(&context);
+        let environments = Environments::with(&files, |_| None);
+        for (file, guessed, is_guess) in [
+            ("main.py", &[][..], false),
+            ("main.py", &["one.py"], true),
+            ("main.py", &["two.py"], false),
+            // Its own import is unsure as well.
+            ("other.py", &["two.py"], false),
+        ] {
+            let way = (Step::Hidden, Order::Own);
+            let groups = environments.groups(&files, &[path(file)], &ProjectPath::root(), way);
+            let read = [file, "one.py", "two.py"].map(|file| (path(file), vec![]));
+            let seen = Seen {
+                used: [path(file)].into(),
+                read: Some(read.into()),
+                guessed: guessed.iter().map(|file| path(file)).collect(),
+                ..Seen::default()
+            };
+            let checked = environments.check(&groups.unwrap()[0], seen);
+            assert_eq!(checked.unsure.len(), 1, "{file}");
+            assert_eq!(checked.is_guess, is_guess, "{file} {guessed:?}");
+        }
+    }
+
     #[test]
     fn one_order_for_all_files() {
         let import = "from config import make\n";

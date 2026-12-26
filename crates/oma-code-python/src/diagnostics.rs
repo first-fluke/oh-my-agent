@@ -5,8 +5,8 @@ use std::mem;
 use std::sync::Arc;
 
 use oma_code_core::{
-    Answer, Checked, Context, Diagnostic, Found, Open, ProjectPath, SourceText, TextToCheck,
-    Unread, Why,
+    Answer, Checked, Context, Diagnostic, Found, Open, ProjectPath, Refusal, SourceText,
+    TextToCheck, Unread, Why,
 };
 
 use crate::environment::{Environments, Group, Modules, Order};
@@ -17,6 +17,20 @@ use crate::ty::{Finding, Said, Ty};
 use crate::walk::Unsure;
 
 pub fn diagnostics(context: &Context, texts: &[TextToCheck]) -> Answer<Vec<Checked>> {
+    let (found, is_guess) = look(context, texts, true)?;
+    if !is_guess {
+        return Ok(found);
+    }
+    Ok(look(context, texts, false)?.0)
+}
+
+/// The answer, and whether [a guess](Setup::may_guess) has a say in it.
+fn look(
+    context: &Context,
+    texts: &[TextToCheck],
+    may_guess: bool,
+) -> Result<(Found<Vec<Checked>>, bool), Refusal> {
+    let mut is_guess = false;
     let files = Files::new(context);
     let environments = Environments::new(&files);
     let mut all: Vec<_> = texts.iter().map(|_| Checked::Excluded).collect();
@@ -74,7 +88,9 @@ pub fn diagnostics(context: &Context, texts: &[TextToCheck]) -> Answer<Vec<Check
                 }
             }
             for (modules, parts) in runs {
-                let mut ty = begin(context, &folder, Setup::for_checks(&modules)?)?;
+                let mut setup = Setup::for_checks(&modules)?;
+                setup.may_guess = may_guess;
+                let mut ty = begin(context, &folder, setup)?;
                 for (round, numbers, group) in parts {
                     for number in &rounds[round] {
                         let TextToCheck { path, text } = &texts[*number];
@@ -90,6 +106,7 @@ pub fn diagnostics(context: &Context, texts: &[TextToCheck]) -> Answer<Vec<Check
                     let paths: Vec<_> = paths.collect();
                     let said = ty.diagnostics(&paths)?;
                     let checked = environments.check(&group, ty.seen()?);
+                    is_guess |= checked.is_guess;
                     for ((number, path), said) in numbers.into_iter().zip(&paths).zip(said) {
                         if !is_last && checked.again.contains(path) {
                             left[round].push(number);
@@ -115,7 +132,7 @@ pub fn diagnostics(context: &Context, texts: &[TextToCheck]) -> Answer<Vec<Check
         }
     }
     open.extend(context.changed(&Vec::from_iter(read)));
-    Ok(Found::new(all, open))
+    Ok((Found::new(all, open), is_guess))
 }
 
 /// The imports of a file that can lead elsewhere than `ty` says. Everything that comes from them is unsure.
@@ -320,6 +337,35 @@ class Groups:
             assert!(said[0][0].contains("`default_factory`"), "{said:?}");
             assert_eq!(said[0], said[1]);
         }
+    }
+
+    /// Another object is asked for `total`, and so another thread reads `rare.py`. Nobody can tell which `config` is meant
+    /// there, but nobody needs it either.
+    #[test]
+    fn what_was_read_for_nothing() {
+        let main = "from cart import Cart\nCart().size\ndef show(it):\n    return it.total\n";
+        let cart = "from rare import Rare\nfrom sizes import Size\n\
+                    class Cart:\n    size: Size\n    total: Rare\n";
+        let project = Project::new(&[
+            ("main.py", main),
+            ("cart.py", cart),
+            ("sizes.py", "class Size: ...\n"),
+            ("rare.py", "from config import *\nclass Rare: ...\n"),
+            ("services/a/pyproject.toml", "[project]\n"),
+            ("services/a/src/config.py", ""),
+            ("services/b/pyproject.toml", "[project]\n"),
+            ("services/b/src/config.py", ""),
+        ]);
+        for _ in 0..10 {
+            assert_eq!(
+                say(&project, &[("main.py", None)]),
+                (vec![String::new()], vec![])
+            );
+        }
+        // Here somebody does.
+        project.write("main.py", &format!("{main}Cart().total\n"));
+        let (said, open) = say(&project, &[("main.py", None)]);
+        assert_eq!((said, open.len()), (vec![String::new()], 1));
     }
 
     /// The module near the file is meant, as it is when the tests run. `ty` takes the one at the root.

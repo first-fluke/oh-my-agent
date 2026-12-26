@@ -1,6 +1,5 @@
 //! A project as `ty` has it in memory, and its threads.
 
-use std::ops::Range;
 use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering, fence};
 use std::sync::mpsc::{self, RecvTimeoutError};
@@ -21,18 +20,18 @@ use ty_project::watch::ChangeEvent;
 use ty_project::{CheckMode, Db as _, ProjectDatabase, ProjectMetadata, UseUv};
 use ty_python_semantic::default_lint_registry;
 
-use crate::ahead;
+use crate::ahead::Ahead;
 use crate::findings;
 use crate::followed;
 use crate::places::{self, safely};
 use crate::said::{About, Finding, Looked, Said};
-use crate::system::{Files, Known};
+use crate::system::{Files, Known, Read};
 
 /// As many threads as the server of `ty` has at most.
 const THREADS: usize = 4;
 
-/// So many read what a check needs, when it does one file after the other. A third one saves 3 % more of the time, but
-/// takes 3 % more memory.
+/// So many are at work when a check does one file after the other: itself, and those that read [ahead](Ahead) for it. With
+/// one more it takes 8 % less time and 5 % more memory.
 const READERS: usize = 2;
 
 /// The stack of each thread that works with `ty`, in bytes. The thread that answers a question has as much: `ty` goes some
@@ -61,6 +60,9 @@ pub struct Settings {
     /// [`brief`](crate::brief). Every line stays where it is, but an offset can be another one. So this is for what is
     /// wrong in the written ones, and for no place in others. It also notes what it has [read](Project::read).
     pub is_brief: bool,
+    /// May other threads read ahead what a check needs probably, and not only what it needs for certain? The answer is
+    /// the same, but not [what was read](Project::read).
+    pub may_guess: bool,
     /// With more memory than this, in MB, the question ends.
     pub limit_mb: u32,
     /// How much this process has now.
@@ -130,13 +132,12 @@ impl Project {
         followed::files(self.lines)
     }
 
-    /// The files that it has read since it began, each with the parts that it did not look at. Nothing when it does not
-    /// [note](Settings::is_brief) them.
-    pub fn read(&self) -> Option<Vec<(String, Vec<Range<usize>>)>> {
+    /// The files that it has read since it began. Nothing when it does not [note](Settings::is_brief) them.
+    pub fn read(&self) -> Option<Vec<(String, Read)>> {
         let read = self.files().read.as_ref()?;
         let read = read.lock().unwrap_or_else(PoisonError::into_inner);
         let read = read.iter();
-        let read = read.map(|(file, left_out)| (file.to_string(), left_out.clone()));
+        let read = read.map(|(file, read)| (file.to_string(), read.clone()));
         Some(read.collect())
     }
 
@@ -177,11 +178,15 @@ impl Project {
     pub fn check(&mut self, files: &[String]) -> Said<Vec<Said<Vec<Finding>>>> {
         // With more threads `ty` does parts of a file at the same time. That takes more memory and hardly less time.
         start_threads(1);
+        let (has_mb, half) = (self.settings.has_mb, self.settings.limit_mb / 2);
+        let may_guess = self.settings.may_guess;
         let prepare = |db: &mut ProjectDatabase, files: &[(usize, &String)], together: usize| {
             let files = files.iter().filter_map(|(_, file)| show(db, file));
-            let mut files = Vec::from_iter(files);
-            files.truncate(together);
-            ahead::read(db, &files, together.max(READERS).min(threads()));
+            let files = Vec::from_iter(files);
+            // Several files have a thread each, and are helped only before they begin.
+            let readers = if together == 1 { READERS } else { together };
+            let has_room = move || may_guess && has_mb() < half;
+            Ahead::begin(db, &files, together, readers.min(threads()), has_room)
         };
         self.all(files, prepare, |db, file| findings::of(db, file))
     }
@@ -190,11 +195,11 @@ impl Project {
     ///
     /// `ty` keeps whatever it works out. When that has become too much, an empty one goes on with those that are left.
     /// It works out some things once more, but the question has an answer. Each one is prepared for those that are left,
-    /// and hears how many of them it does at the same time.
-    fn all<P: Sync, T: Send>(
+    /// and hears how many of them it does at the same time. What this gives lasts until the work ends.
+    fn all<P: Sync, T: Send, A>(
         &mut self,
         all: &[P],
-        prepare: impl Fn(&mut ProjectDatabase, &[(usize, &P)], usize),
+        prepare: impl Fn(&mut ProjectDatabase, &[(usize, &P)], usize) -> A,
         work: impl Fn(&ProjectDatabase, &P) -> T + Sync,
     ) -> Said<Vec<T>> {
         let mut known = Vec::from_iter(all.iter().map(|_| None));
@@ -208,8 +213,9 @@ impl Project {
                 self.renew()?;
             }
             is_full = true;
-            prepare(&mut self.db, &left, others.max(1));
+            let prepared = prepare(&mut self.db, &left, others.max(1));
             let done = self.some(&left, others, &work);
+            drop(prepared);
             if done.is_empty() {
                 // Together they are too much, so from here on it is one after the other.
                 others = 1;
@@ -397,7 +403,7 @@ fn own_settings(settings: &Value) -> Said<Options> {
 mod tests {
     use std::sync::atomic::AtomicU32;
 
-    use oma_code_core::{testing, with_room};
+    use oma_code_core::{SourceText, testing, with_room};
     use serde_json::json;
 
     use super::*;
@@ -414,10 +420,15 @@ mod tests {
         let begun = Project::begin(Settings {
             folder: absolute(project, ""),
             environment: None,
-            known: Known::default(),
+            // As a question has the texts of its project.
+            known: Known::new(|file| {
+                let bytes = std::fs::read(file).ok()?;
+                Some(Arc::new(SourceText::from_bytes(bytes)))
+            }),
             own,
             is_steady: false,
             is_brief,
+            may_guess: true,
             limit_mb: 1000,
             has_mb: || 0,
             free_mb: || 0,
@@ -521,6 +532,7 @@ mod tests {
             own: json!({ "colour": 1 }),
             is_steady: false,
             is_brief: false,
+            may_guess: false,
             limit_mb: 1000,
             has_mb: || 0,
             free_mb: || 0,
@@ -584,7 +596,33 @@ mod tests {
         );
     }
 
-    /// What a question says depends on which files `ty` has read. So none is read ahead that a check would not read.
+    /// The files that this work reads when these have other texts than those on the disk, and whether that was a guess. It
+    /// gets them in this order.
+    fn read_by(
+        project: &testing::Project,
+        own: &Value,
+        asked: &[(&str, &str)],
+        work: impl FnOnce(&ProjectDatabase, &[ruff_db::files::File]),
+    ) -> Vec<(String, bool)> {
+        let mut ty = begun_with(project, own.clone(), true);
+        let asked = asked.iter().map(|(file, text)| {
+            let file = absolute(project, file);
+            ty.write(&file, text).unwrap();
+            file
+        });
+        let asked = Vec::from_iter(asked);
+        let asked = asked.iter().map(|file| show(&mut ty.db, file).unwrap());
+        let asked = Vec::from_iter(asked);
+        work(&ty.db, &asked);
+        // Also the settings of the environment.
+        let read = ty.read().unwrap().into_iter();
+        let read = read.filter(|(file, _)| file.ends_with(".py"));
+        let mut read = Vec::from_iter(read.map(|(file, read)| (file, read.is_guess)));
+        read.sort();
+        read
+    }
+
+    /// What a check reads for certain.
     #[test]
     fn what_is_read_ahead() {
         let text = "\
@@ -619,26 +657,148 @@ class Shop:
         let files = Vec::from_iter(files.map(|file| (format!("{file}.py"), "total = size = 1\n")));
         let files = Vec::from_iter(files.iter().map(|(file, text)| (file.as_str(), *text)));
         let project = testing::Project::new(&files);
-        let main = absolute(&project, "shop/main.py");
         let own = json!({ "analysis": { "replace-imports-with-any": ["ignored"] } });
-        let read_by = |work: &dyn Fn(&ProjectDatabase, ruff_db::files::File)| {
-            let mut ty = begun_with(&project, own.clone(), true);
-            ty.write(&main, text).unwrap();
-            let file = show(&mut ty.db, &main).unwrap();
-            work(&ty.db, file);
-            // Also the settings of the environment.
-            let read = ty.read().unwrap().into_iter().map(|(file, _)| file);
-            let mut read = Vec::from_iter(read.filter(|file| file.ends_with(".py")));
-            read.sort();
-            read
-        };
-        let needed = needed.map(|file| absolute(&project, &format!("{file}.py")));
+        let asked = [("shop/main.py", text)];
+        let needed = needed.map(|file| (absolute(&project, &format!("{file}.py")), false));
         for threads in [1, 3] {
-            let ahead = read_by(&|db, file| ahead::read(db, &[file], threads));
+            let ahead = read_by(&project, &own, &asked, |db, asked| {
+                // There is no room for a guess.
+                Ahead::begin(db, asked, 1, threads, || false).wait();
+            });
             assert_eq!(ahead, needed, "{threads}");
         }
-        let check = read_by(&|db, _| drop(findings::of(db, &main).unwrap()));
-        assert_eq!(check, needed);
+        let main = absolute(&project, "shop/main.py");
+        let check = |db: &ProjectDatabase, _: &[_]| drop(findings::of(db, &main).unwrap());
+        assert_eq!(read_by(&project, &own, &asked, check), needed);
+    }
+
+    /// Behind the imports the helpers go by names. They say so, because the check perhaps does not need these files.
+    #[test]
+    fn where_names_lead() {
+        const MAIN: &str = "\
+import shop.prices
+import shop.taxes as taxes
+from cart import Cart, pay, rate
+from names import far, least, one, own
+from package import part
+shop.prices.low, taxes.high, part.count
+Cart().total, Cart().count, pay(1).paid, rate.name
+def show(it):
+    it.other
+";
+        const CART: &str = "\
+from amounts import Amount
+from base import Item
+from rare import Rare
+from rates import Rate
+from results import Result
+from seldom import Seldom
+class Cart(Item):
+    total: Amount
+    other: Rare
+    size: Seldom
+def pay(amount) -> Result: ...
+def unused() -> Seldom: ...
+rate: Rate = Rate()
+";
+        // Another `total` is meant than the one of `Cart`.
+        const AMOUNTS: &str = "\
+from seldom import Seldom
+class Amount:
+    total: Seldom
+";
+        // Somebody asks a class below for this.
+        const BASE: &str = "\
+from counts import Count
+class Item:
+    count: Count
+";
+        const NAMES: &str = "\
+from circle import one
+from outside import far
+from stars import least
+from tool import own
+";
+        let files = [
+            ("for certain", "main.py", ""),
+            ("for certain", "second.py", ""),
+            ("for certain", "cart.py", CART),
+            ("for certain", "later.py", "x = 1\n"),
+            ("for certain", "names.py", NAMES),
+            ("for certain", "package/__init__.py", ""),
+            ("probably", "amounts.py", AMOUNTS),
+            ("probably", "base.py", BASE),
+            ("probably", "circle.py", "from names import one\n"),
+            ("probably", "counts.py", "class Count: ...\n"),
+            ("probably", "digits.py", "least = 1\n"),
+            ("probably", "package/part.py", "count = 1\n"),
+            ("probably", "rates.py", "class Rate:\n    name = 1\n"),
+            ("probably", "results.py", "class Result:\n    paid = 1\n"),
+            ("probably", "shop/__init__.py", ""),
+            ("probably", "shop/prices.py", "low = 1\n"),
+            ("probably", "shop/taxes.py", "high = 1\n"),
+            ("probably", "site-packages/parts.py", "own = 1\n"),
+            ("probably", "site-packages/tool.py", "from parts import *\n"),
+            ("probably", "stars.py", "from digits import *\n"),
+            // Only another object is asked for this.
+            ("needlessly", "rare.py", "class Rare: ...\n"),
+            ("nobody", "seldom.py", "class Seldom: ...\n"),
+        ];
+        let project = testing::Project::new(&files.map(|(_, file, text)| (file, text)));
+        let outside = testing::Project::new(&[("outside.py", "far = 1\n")]);
+        let paths = [absolute(&outside, ""), absolute(&project, "site-packages")];
+        let own = json!({ "environment": { "extra-paths": paths } });
+        let asked = [("main.py", MAIN), ("second.py", "from later import x\n")];
+        let those = |read: &[(&str, bool)]| {
+            let of = |(kind, is_guess): &(&str, bool)| {
+                let files = files.iter().filter(|(who, ..)| who == kind);
+                let files = files.map(|(_, file, _)| (absolute(&project, file), *is_guess));
+                let outside = (*kind == "probably").then(|| absolute(&outside, "outside.py"));
+                Vec::from_iter(files.chain(outside.map(|file| (file, *is_guess))))
+            };
+            let mut files = Vec::from_iter(read.iter().flat_map(of));
+            files.sort();
+            files
+        };
+        let help = |together| {
+            read_by(&project, &own, &asked, |db, asked| {
+                Ahead::begin(db, asked, together, 3, || true).wait();
+            })
+        };
+        assert_eq!(help(2), those(&[("for certain", false)]));
+        let all = [
+            ("for certain", false),
+            ("probably", true),
+            ("needlessly", true),
+        ];
+        assert_eq!(help(1), those(&all));
+        let check = read_by(&project, &own, &asked, |db, _| {
+            for (file, _) in asked {
+                let findings = findings::of(db, &absolute(&project, file)).unwrap();
+                assert_eq!(findings.len(), 0, "{findings:?}");
+            }
+        });
+        assert_eq!(check, those(&[("for certain", false), ("probably", false)]));
+    }
+
+    /// Whoever ends all threads waits until they have let go of their copies of `ty`.
+    #[test]
+    fn helpers_that_have_to_end() {
+        let files = Vec::from_iter((0..200).map(|number| {
+            let next = number + 1;
+            (
+                format!("a{number}.py"),
+                format!("from a{next} import size\n"),
+            )
+        }));
+        let files = Vec::from_iter(files.iter().map(|(file, text)| (&**file, &**text)));
+        let (project, mut ty) = begun(&files);
+        let file = show(&mut ty.db, &absolute(&project, "a0.py")).unwrap();
+        for _ in 0..20 {
+            let ahead = Ahead::begin(&ty.db, &[file], 1, 4, || true);
+            end_all(&mut ty.db);
+            drop(ahead);
+        }
     }
 
     /// What `ty` says about each of these lines, which are a file beside the others. First when it gets the others as

@@ -1195,6 +1195,7 @@ mod tests {
             environment: None,
             installed: None,
             is_brief: false,
+            may_guess: false,
             temporary: vec![],
         };
         let mut ty = Ty::begin(&context, &ProjectPath::root(), setup).unwrap();
