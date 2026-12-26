@@ -11,14 +11,12 @@ publish.workspace = true
 [dependencies]
 oma-code-core.workspace = true
 oma-code-dart.workspace = true
+oma-code-memory.workspace = true
 oma-code-python.workspace = true
 oma-code-syntax.workspace = true
 oma-code-typescript.workspace = true
 serde.workspace = true
 serde_json.workspace = true
-
-[target.'cfg(target_env = "musl")'.dependencies]
-mimalloc.workspace = true
 
 [dev-dependencies]
 oma-code-core = { workspace = true, features = ["testing"] }

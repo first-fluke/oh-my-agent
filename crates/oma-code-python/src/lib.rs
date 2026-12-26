@@ -48,6 +48,11 @@ use oma_code_core::{
     Refusal, Symbol, TextToCheck, Use,
 };
 
+/// As in the program, because it counts how much memory lies free.
+#[cfg(test)]
+#[global_allocator]
+static ALLOCATOR: oma_code_memory::Allocator = oma_code_memory::Allocator;
+
 /// The engine for Python.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct Python;

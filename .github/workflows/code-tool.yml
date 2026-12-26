@@ -119,6 +119,26 @@ jobs:
       - name: Lint
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
 
+      # The allocator is written with raw pointers. Miri runs its tests and sees
+      # every access that Rust does not allow, also one that does no harm on this
+      # computer. It needs a nightly toolchain, and nothing else here does.
+      - name: Test the allocator with Miri
+        if: matrix.os == 'ubuntu-latest'
+        env:
+          RUSTUP_TOOLCHAIN: nightly-2026-12-20
+          # One place takes a pointer from an address, and the memory for small
+          # blocks never goes back.
+          MIRIFLAGS: -Zmiri-permissive-provenance -Zmiri-ignore-leaks
+        run: |
+          if [ "$GITHUB_EVENT_NAME" != workflow_dispatch ] && git diff --quiet HEAD^1 HEAD -- \
+            oma-code-memory ../.github/workflows/code-tool.yml
+          then
+            echo "Nothing has changed that these tests depend on."
+            exit
+          fi
+          rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --component miri,rust-src
+          cargo miri test --locked --package oma-code-memory
+
       # Some tests of TypeScript compare with its language server, in the version
       # that is built in.
       - uses: actions/setup-python@v7

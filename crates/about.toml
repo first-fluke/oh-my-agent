@@ -40,10 +40,7 @@ dragonbox_ecma.clarify = { license = "Apache-2.0 WITH LLVM-exception", files = [
     { path = "LICENSE-Apache2-LLVM", checksum = "624d724f544656ff2f965b3b41e3050133fa042d80292a05330c786a12808cb9" },
 ] }
 
-# The text is not in the package, only in the repository. The first does not name its commit: this one is v3.7.3.
-mimalloc.clarify = { license = "MIT", override-git-commit = "b6d7aea7fb5715860553ed358d8beccab6de7902", git = [
-    { path = "LICENSE", checksum = "82ade5d7d9b029044b5fbbc326207fc47c2d44ee4dd71e8a559c36d728217de9" },
-] }
+# The text is not in the package, only in the repository.
 tree-sitter-typescript.clarify = { license = "MIT", git = [
     { path = "LICENSE", checksum = "49bf33cf78ef5897e4e161ce1517df7de1ae5042a65b6bcfd44401e0fc606559" },
 ] }

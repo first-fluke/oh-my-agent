@@ -25,12 +25,8 @@ use crate::arguments::{Command, command, help};
 use crate::respond::{Options, print, respond};
 use crate::text::text;
 
-/// The allocator of musl serves one thread at a time, and a question about symbols takes two to six times as
-/// long with it. This one takes its place, also for the C code of the parsers. It would ask Linux for pages of 2 MB, and
-/// then a question needs twice the memory for a few percent of its time: `no_thp` in `Cargo.toml` leaves that out.
-#[cfg(target_env = "musl")]
 #[global_allocator]
-static ALLOCATOR: mimalloc::MiMalloc = mimalloc::MiMalloc;
+static ALLOCATOR: oma_code_memory::Allocator = oma_code_memory::Allocator;
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 
