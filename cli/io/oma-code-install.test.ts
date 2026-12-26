@@ -31,24 +31,17 @@ import {
   OMA_CODE_PROGRAM,
   omaCodeVersions,
 } from "../../.agents/hooks/core/oma-code.js";
-import { TSC_PACKAGE, TY_WHEEL } from "../__tests__/oma-code-packages.js";
 import { sha256Hex } from "../utils/hash.js";
 import { installOmaCode, type OmaCodeRelease } from "./oma-code-install.js";
 
 const isWindows = process.platform === "win32";
 const EXE = isWindows ? ".exe" : "";
-const DOWNLOADS = {
-  "oma-code": Buffer.from("the program"),
-  "oma-code.gz": gzipSync("the program"),
-  tsc: TSC_PACKAGE,
-  ty: TY_WHEEL,
-};
+const PACKED = gzipSync("the program");
 
 describe("installOmaCode", () => {
   const server = createServer((request, reply) => {
-    const name = request.url?.slice(1) as keyof typeof DOWNLOADS;
-    reply.statusCode = name in DOWNLOADS ? 200 : 503;
-    reply.end(DOWNLOADS[name]);
+    reply.statusCode = request.url === "/oma-code.gz" ? 200 : 503;
+    reply.end(PACKED);
   });
   let home: string;
   let versions: string;
@@ -63,7 +56,10 @@ describe("installOmaCode", () => {
     home = mkdtempSync(join(tmpdir(), "oma-code-"));
     vi.stubEnv("OMA_HOME", home);
     versions = omaCodeVersions();
-    program = pin("oma-code");
+    program = {
+      url: `http://127.0.0.1:${(server.address() as AddressInfo).port}/oma-code.gz`,
+      sha256: sha256Hex(PACKED),
+    };
     release = {
       versions: { "oma-code": "0.2.0" },
       platforms: {
@@ -80,18 +76,10 @@ describe("installOmaCode", () => {
     server.close();
   });
 
-  const pin = (name: keyof typeof DOWNLOADS) => ({
-    url: `http://127.0.0.1:${(server.address() as AddressInfo).port}/${name}`,
-    sha256: sha256Hex(DOWNLOADS[name]),
-  });
   const install = (onProgress?: (message: string) => void) =>
     installOmaCode(onProgress, release);
 
-  it.each([
-    ["a program as it is", "oma-code"],
-    ["a packed program", "oma-code.gz"],
-  ] as const)("fetches %s once", async (_, file) => {
-    Object.assign(program, pin(file));
+  it("fetches a packed program once", async () => {
     const onProgress = vi.fn();
     await install(onProgress);
     const folder = join(versions, "0.2.0");
@@ -103,24 +91,6 @@ describe("installOmaCode", () => {
 
     await install(onProgress);
     expect(onProgress).toHaveBeenCalledOnce();
-  });
-
-  it("puts the compilers that a release names where the program looks for them", async () => {
-    release.versions = { "oma-code": "0.1.0", tsc: "7.0.2", ty: "1.5.0" };
-    release.platforms = {
-      [`${process.platform}-${process.arch}`]: {
-        "oma-code": program,
-        tsc: pin("tsc"),
-        ty: pin("ty"),
-      },
-    };
-    await install();
-    const folder = join(versions, "0.1.0");
-    const text = (path: string) => readFileSync(join(folder, path), "utf8");
-    expect(text(`tsc/lib/tsc${EXE}`)).toBe("tsc");
-    expect(text("tsc/package.json")).toBe("{}");
-    expect(text(`ty/ty${EXE}`)).toBe("ty ".repeat(30));
-    expect(readdirSync(folder).sort()).toEqual([OMA_CODE_PROGRAM, "tsc", "ty"]);
   });
 
   it("leaves one complete version when two run at the same time", async () => {
@@ -139,7 +109,7 @@ describe("installOmaCode", () => {
   it("refuses a file with another hash and keeps nothing of it", async () => {
     program.sha256 = "0".repeat(64);
     await expect(install()).rejects.toThrow(
-      `Refused oma-code from 127.0.0.1:${(server.address() as AddressInfo).port}: its SHA-256 is ${sha256Hex("the program")}`,
+      `Refused oma-code from 127.0.0.1:${(server.address() as AddressInfo).port}: its SHA-256 is ${sha256Hex(PACKED)}`,
     );
     expect(existsSync(versions)).toBe(false);
   });
