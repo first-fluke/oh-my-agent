@@ -2,6 +2,7 @@
 //! them are this test program, started again.
 
 use std::fs::File;
+use std::hint::black_box;
 use std::path::PathBuf;
 use std::process::Child;
 use std::sync::mpsc::{self, Receiver};
@@ -90,6 +91,9 @@ impl Experts for Toy {
                 });
             }
             "crash" => process::exit(5),
+            "fall" => {
+                deeper(0);
+            }
             _ => {}
         }
         Ok(Found::new(vec![], vec![]))
@@ -106,6 +110,15 @@ impl Experts for Toy {
     fn body(&self, _: &Context, _: &ProjectPath, _: &str, _: Option<u32>) -> Answer<Vec<Body>> {
         unreachable!("nobody asks for a text")
     }
+}
+
+/// Calls itself until the stack is full. No program can go on after that.
+fn deeper(depth: u64) -> u64 {
+    let here = black_box([depth; 64]);
+    if here[0] == u64::MAX {
+        return depth;
+    }
+    deeper(depth + 1) + here[1]
 }
 
 /// Talks to a server like a coding agent.
@@ -302,20 +315,21 @@ fn a_question_does_not_wait_for_ever() {
 #[test]
 fn a_process_without_an_answer() {
     let mut host = Host::new(2, 60_000);
-    host.ask(1, "crash now");
-    let (_, crashed, refused) = host.answer();
-    assert!(
-        refused && crashed.contains("ended without an answer"),
-        "{crashed}"
-    );
+    let refusal = |host: &mut Host, work: &str, why: &str| {
+        host.ask(1, work);
+        let (_, text, refused) = host.answer();
+        assert!(refused && text.contains(why), "{text}");
+        assert!(text.ends_with("restart the session.\n"), "{text}");
+    };
+    for work in ["crash now", "fall down"] {
+        refusal(&mut host, work, "ended without an answer, ");
+    }
+    // The next question has a process of its own.
+    host.ask(2, "find it");
+    assert!(host.answer().1.starts_with(FOUND_NOTHING));
     // An update has taken the program away.
     host.project.write("updated", "");
-    host.ask(2, "find it");
-    let (_, updated, refused) = host.answer();
-    assert!(refused && updated.contains("does not start"), "{updated}");
-    for text in [crashed, updated] {
-        assert!(text.ends_with("restart the session.\n"), "{text}");
-    }
+    refusal(&mut host, "find it", "does not start");
 }
 
 /// What the server says to these lines, without any process.

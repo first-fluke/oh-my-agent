@@ -1135,11 +1135,14 @@ fn plain(text: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+    use std::sync::Arc;
+
     use oma_code_core::testing::Project;
     use serde_json::json;
 
     use super::*;
-    use crate::api::{Api, Request, Talk};
+    use crate::api::{Api, Request};
+    use crate::given::Files;
 
     /// Files with every ending, in every place that patterns treat in a special way.
     const FILES: [&str; 29] = [
@@ -1338,17 +1341,14 @@ mod tests {
         let project = Project::new(&files);
         let context = project.context();
         let disk = Disk::new(&context);
-        let mut api = Api::start(&context, Talk::InTurn, 25).unwrap();
-        let on_disk = |_: &str| None::<&str>;
-        let about = Request::<Value>::new("initialize", &Value::Null);
-        let about = api.ask(&about, on_disk).unwrap();
-        let exact = about["caseSensitivity"] == 1;
+        let files = Arc::new(Files::new(&context, disk.folders()));
+        let api = Api::start(&context, &files, 25).unwrap();
         let own = Own::new(&disk);
-        let read = Configs::new(&disk, &own, exact);
+        let read = Configs::new(&disk, &own, files.is_exact());
         for (config, text) in configs {
             let config = join(disk.root(), config);
             let request = Request::<Value>::new("parseConfigFile", &json!({ "file": config }));
-            let expected = api.ask(&request, on_disk).unwrap();
+            let expected = api.need(&request).unwrap();
             let expected = expected["fileNames"].as_array().unwrap().iter();
             let expected = expected.map(|file| disk.inside(file.as_str().unwrap()).unwrap());
             let mut expected: Vec<_> = expected.map(|path| path.to_string()).collect();

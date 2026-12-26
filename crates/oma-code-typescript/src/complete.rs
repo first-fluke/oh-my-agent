@@ -6,7 +6,6 @@ use std::time::Duration;
 
 use oma_code_core::{Context, Limits, Place, ProjectPath, SourceText};
 
-use crate::api::Talk;
 use crate::class::is_made;
 use crate::config::Configs;
 use crate::disk::Disk;
@@ -94,7 +93,7 @@ impl<'q> Complete<'q> {
             memory_mb: 8000,
             time: Duration::from_secs(3600),
         });
-        let mut compiler = Compiler::start(context, disk, Talk::OneByOne).unwrap();
+        let mut compiler = Compiler::start(context, disk).unwrap();
         compiler.know(disk.files());
         compiler.open(projects).unwrap();
         let orders = compiler.programs().iter().map(|program| {

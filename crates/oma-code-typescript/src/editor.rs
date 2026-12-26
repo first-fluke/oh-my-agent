@@ -10,7 +10,9 @@ use oma_code_core::{
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
+use tsrs_vfs::bundled;
 
+use crate::built_in;
 use crate::disk::with_slashes;
 
 pub struct Editor<'c> {
@@ -206,7 +208,14 @@ fn place(context: &Context, found: There) -> Option<Declaration> {
             let inside = inside.to_string_lossy().replace('\\', "/");
             Location::Project(ProjectPath::new(&inside).unwrap())
         }
+        // This compiler has the files of the library beside it, and ours has them in it.
+        _ if full.parent().is_some_and(|home| home.ends_with("tsrs")) => {
+            let name = full.file_name().unwrap_or_default().to_string_lossy();
+            Location::Outside(format!("{}/{name}", bundled::lib_path()).into())
+        }
         _ => Location::Outside(full),
     };
-    Some(Declaration { path, at })
+    let mut found = Declaration { path, at };
+    built_in::show(context, &mut found).unwrap();
+    Some(found)
 }

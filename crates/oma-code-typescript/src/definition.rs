@@ -30,7 +30,8 @@ use oma_code_core::{
     Refusal, Why, Word, name_at,
 };
 
-use crate::api::{Failure, Talk, patiently};
+use crate::api::Failure;
+use crate::built_in;
 use crate::config::Configs;
 use crate::disk::{Disk, folder, join};
 use crate::doubt::{MOVED, can_change_places};
@@ -61,12 +62,8 @@ const MOST_FILES: usize = 60;
 /// # Errors
 /// The question is over.
 pub fn definition(context: &Context, places: &[Place]) -> Answer<Vec<Vec<Declaration>>> {
-    patiently(|talk| find(context, places, talk))
-}
-
-fn find(context: &Context, places: &[Place], talk: Talk) -> Answer<Vec<Vec<Declaration>>> {
     let (disk, texts) = (Disk::new(context), Texts::new(context));
-    let mut compiler = Compiler::start(context, &disk, talk)?;
+    let mut compiler = Compiler::start(context, &disk)?;
     let own = Own::new(&disk);
     let configs = Configs::new(&disk, &own, compiler.is_exact());
     let ways = Ways::new(&disk, &own, &configs, &texts);
@@ -84,7 +81,13 @@ fn find(context: &Context, places: &[Place], talk: Talk) -> Answer<Vec<Vec<Decla
                 doubt.message,
             ));
         }
-        all.push(said.declared);
+        let mut declared = said.declared;
+        let shown = declared.iter_mut().map(|one| built_in::show(context, one));
+        // One place can have several declarations in the library, and the reason is the same for all of them.
+        if let Some(why) = shown.filter_map(Result::err).last() {
+            open.push(Open::at(place.path.clone(), place.at, Why::Unread, why));
+        }
+        all.push(declared);
     }
     Ok(Found::new(all, open))
 }
@@ -200,7 +203,7 @@ impl<'q> Search<'q> {
         Ok(self.graph.get_or_init(new))
     }
 
-    fn all(&self, compiler: &mut Compiler<'q>, places: &[Place]) -> Result<Vec<Said>, Failure> {
+    fn all(&self, compiler: &mut Compiler<'_>, places: &[Place]) -> Result<Vec<Said>, Failure> {
         let mut said: Vec<_> = places.iter().map(|_| Said::default()).collect();
         let mut left = Vec::new();
         for (number, place) in places.iter().enumerate() {
@@ -254,7 +257,7 @@ impl<'q> Search<'q> {
     /// for which only everything helps go to `whole`.
     fn narrowly(
         &self,
-        compiler: &mut Compiler<'q>,
+        compiler: &mut Compiler<'_>,
         level: Level,
         mut open: Vec<Asked<'q>>,
         said: &mut [Said],
@@ -678,7 +681,7 @@ impl<'q> Search<'q> {
     /// Answers places with everything that their project has, and what holds for everyone there.
     fn wholly(
         &self,
-        compiler: &mut Compiler<'q>,
+        compiler: &mut Compiler<'_>,
         left: Vec<Asked<'q>>,
         said: &mut [Said],
     ) -> Result<(), Failure> {

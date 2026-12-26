@@ -273,25 +273,23 @@ jobs:
           bun install --frozen-lockfile
           OMA_HOME="$PWD/home" bun cli/cli.ts code install
 
-      # The three programs say their versions themselves. `tsrs` first names the
-      # version of TypeScript that it follows.
+      # Both programs say their versions themselves.
       - name: Are these the versions that were tried?
         run: |
           here=$(echo home/tools/oma-code/*)
           says() {
-            "$here/$1" --version | grep -oE '[0-9]+\.[0-9]+\.[0-9]+[0-9A-Za-z.-]*' | tail -n 1
+            "$here/$1" --version | grep -m1 -oE '[0-9]+\.[0-9]+\.[0-9]+[0-9A-Za-z.-]*'
           }
-          tried=$(jq -cS --arg version "$VERSION" '.versions + {"oma-code": $version}' crates/check/tools.json)
+          tried=$(jq -cS --arg version "$VERSION" '{"oma-code": $version, ty: .versions.ty}' crates/check/tools.json)
           written=$(jq -cS .versions .agents/hooks/core/oma-code.json)
-          installed=$(jq -ncS --arg code "$(says oma-code)" --arg tsrs "$(says tsrs/tsrs)" --arg ty "$(says ty/ty)" \
-            '{"oma-code": $code, $tsrs, $ty}')
+          installed=$(jq -ncS --arg code "$(says oma-code)" --arg ty "$(says ty/ty)" '{"oma-code": $code, $ty}')
           printf 'tried     %s\nwritten   %s\ninstalled %s\n' "$tried" "$written" "$installed"
           if [ "$written" != "$tried" ] || [ "$installed" != "$tried" ]; then
             echo "::error::These have to be the same."
             exit 1
           fi
 
-      # It has to find the compilers beside itself.
+      # It has the compiler of TypeScript in it, and has to find `ty` beside itself.
       - name: Ask the installed program
         run: |
           here=$(echo home/tools/oma-code/*)
@@ -302,24 +300,18 @@ jobs:
           grep --quiet invalid-assignment answer.txt
           grep --quiet 2322 answer.txt
 
-      # Linux without glibc, or with an old one, gets other compilers.
-      - name: Install and ask it on Alpine and on Debian 11
+      # Linux without glibc gets another `ty`.
+      - name: Install and ask it on Alpine
         if: runner.os == 'Linux'
         run: |
-          for image in "oven/bun:$(bun --version)-alpine" debian:11; do
-            echo "$image"
-            home=home-${image%%[:/]*}
-            # Debian has no Bun of its own.
-            bun=$([ "$image" != debian:11 ] || echo "--volume=$(readlink -f "$(mise which bun)"):/usr/local/bin/bun:ro")
-            docker run --rm --volume "$PWD:/oma" $bun --workdir /oma --env "OMA_HOME=/oma/$home" "$image" sh -ec '
+          docker run --rm --volume "$PWD:/oma" --workdir /oma --env OMA_HOME=/oma/alpine \
+            "oven/bun:$(bun --version)-alpine" sh -ec '
               bun cli/cli.ts code install
-              here=$(echo "$OMA_HOME"/tools/oma-code/*)
-              "$here/tsrs/tsrs" --version
+              here=$(echo alpine/tools/oma-code/*)
               "$here/oma-code" diagnostics cart.py cart.ts --project shop
             ' | tee answer.txt
-            grep --quiet invalid-assignment answer.txt
-            grep --quiet 2322 answer.txt
-          done
+          grep --quiet invalid-assignment answer.txt
+          grep --quiet 2322 answer.txt
 
   # No other job waits for this one, because GitHub can give up looking for a
   # Mac with arm64. Then crates/README.md says how to try the program by hand.

@@ -329,7 +329,6 @@ mod tests {
     use oma_code_core::testing::Project;
 
     use super::*;
-    use crate::api::Talk;
     use crate::disk::Disk;
     use crate::parts;
     use crate::program::Compiler;
@@ -377,7 +376,7 @@ mod tests {
         let project = Project::new(&files);
         let context = project.context();
         let disk = Disk::new(&context);
-        let mut compiler = Compiler::start(&context, &disk, Talk::InTurn).unwrap();
+        let mut compiler = Compiler::start(&context, &disk).unwrap();
         let (mut seen, mut refused) = (Vec::new(), Vec::new());
         for (path, _) in files {
             let path = ProjectPath::new(path).unwrap();

@@ -16,7 +16,6 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::Path;
 use std::rc::Rc;
 use std::sync::Arc;
-use std::thread;
 
 use oma_code_core::{
     Answer, Checked, Context, Diagnostic, Found, Language, Open, ProjectPath, Refusal, SourceText,
@@ -24,7 +23,7 @@ use oma_code_core::{
 };
 use serde_json::{Map, Value, json};
 
-use crate::api::{Each, Failure, Talk};
+use crate::api::{Each, Failure};
 use crate::config::{Config, Configs, Paths};
 use crate::defaults;
 use crate::disk::{Disk, is_below, join, upward};
@@ -53,11 +52,7 @@ const EXPLAINED: [u32; 4] = [1149, 1261, NOT_UNDER_ROOT, NOT_LISTED];
 /// The question is over.
 pub fn diagnostics(context: &Context, texts: &[TextToCheck]) -> Answer<Vec<Checked>> {
     let disk = Disk::new(context);
-    // Every question needs the list of all files. It is made while the compiler starts.
-    let mut compiler = thread::scope(|scope| {
-        scope.spawn(|| context.files());
-        Compiler::start(context, &disk, Talk::Overlapping)
-    })?;
+    let mut compiler = Compiler::start(context, &disk)?;
     let own = Own::new(&disk);
     let configs = Configs::new(&disk, &own, compiler.is_exact());
     let statements = Texts::new(context);
