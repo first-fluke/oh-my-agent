@@ -41,6 +41,8 @@ oma doctor --profile
 
 次のキーは、現在のランタイムスキーマまたは OMA に同梱された利用側で読み込まれます。「部分的」と示したキーは、意図的に一部だけを指定します。ネストした値を省略するとコードのデフォルトが使われます。
 
+`oma update` と `oma doctor` は、未知のキーや型の異なる値を、その行を含むファイル名とともに報告します。OMA は該当行を無視するため、誤字があってもほかの影響はありません。
+
 | キー | 型または受け付ける値 | 省略時のデフォルト | 用途 |
 | --- | --- | --- | --- |
 | `language` | string | `en` | ワークフローとスキルが使う応答言語。インストールは既存の値を残すか、確認なしでシステム言語から初期化します。 |
@@ -77,7 +79,7 @@ oma doctor --profile
 
 | ブロック | 利用側が読むキー | デフォルト | 効果 |
 | --- | --- | --- | --- |
-| `memory.gc` | `keep_sessions`、`max_age_days` | 100 セッションを保持。50 日より古い実行成果物を削除。`0` で経過時間による削除を無効化 | `oma memory gc` のデフォルト。コマンドのフラグが上書きします。 |
+| `memory.gc` | `keep_sessions`、`max_age_days` | 100 セッションを保持。50 日より古い実行成果物を削除。`0` で経過時間による削除を無効化 | `oma memory gc` のデフォルト。コマンドのフラグが上書きします。`keep_sessions` は納品ファイルのコピーと作業ツリースナップショットの保持数も決めます。ネイティブ実行にはセッションフォルダーがないため、直近のセッションが対象になります。 |
 | `refactor_guard` | `enabled`、`max_lines` | `false`、`500` | stop-hook の行数ガードを選び、ファイルごとのコード予算を設定します。 |
 | `role_guard` | `enabled` | `true` | Claude Code と Codex で、レビューや調査だけを行うロール（`qa-reviewer`、`design-reviewer`、`judge`、`research-explorer`）によるプロジェクトの編集と、すべてのロールによる `.agents/` の編集を止めます。エージェントが `.agents/` の中身を開発するプロジェクトでは無効にします。 |
 | `scm` | `conventional_commits`、`branching_strategy`、`require_pr_for_default_branch`、`co_author.*`、`forbidden_patterns`、`allowed_exceptions` | 同梱テンプレートでは Conventional Commits と PR 保護を有効にし、テンプレートの co-author とファイル名リストを使う | SCM スキル、コミットフック、秘密パターンガードを制御します。有効にする前に、テンプレートの本人情報を自分のものへ置き換えてください。 |

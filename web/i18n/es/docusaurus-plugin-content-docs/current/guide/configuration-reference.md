@@ -41,6 +41,8 @@ cambian la identidad ni el ámbito de memoria del proyecto actual.
 
 Las siguientes claves las lee el esquema del runtime actual o los consumidores incluidos con OMA. Una clave marcada como sparse es intencionadamente parcial: omite un valor anidado para conservar el valor predeterminado del código.
 
+`oma update` y `oma doctor` señalan cada clave que desconocen y cada valor del tipo incorrecto, junto con el archivo que lo contiene. OMA ignora esa línea, así que un error tipográfico no tiene ningún otro efecto.
+
 | Clave | Tipo o valores aceptados | Valor predeterminado si falta | Finalidad |
 | --- | --- | --- | --- |
 | `language` | string | `en` | Idioma de respuesta usado por los flujos de trabajo y las habilidades. La instalación conserva un valor existente o lo inicializa a partir del idioma del sistema sin preguntar. |
@@ -77,7 +79,7 @@ La plantilla incluida también contiene bloques gestionados por los consumidores
 
 | Bloque | Claves que lee el consumidor | Valor predeterminado | Efecto |
 | --- | --- | --- | --- |
-| `memory.gc` | `keep_sessions`, `max_age_days` | conserva 100 sesiones; elimina artefactos de ejecución con más de 50 días; `0` desactiva la limpieza por antigüedad | Valores predeterminados de `oma memory gc`; los flags del comando los sobrescriben. |
+| `memory.gc` | `keep_sessions`, `max_age_days` | conserva 100 sesiones; elimina artefactos de ejecución con más de 50 días; `0` desactiva la limpieza por antigüedad | Valores predeterminados de `oma memory gc`; los flags del comando los sobrescriben. `keep_sessions` también decide qué copias de archivos entregados e instantáneas del árbol de trabajo se conservan; las ejecuciones nativas no tienen carpeta de sesión, así que cuentan las sesiones más recientes. |
 | `refactor_guard` | `enabled`, `max_lines` | `false`, `500` | Activa el guard de presupuesto de líneas del stop-hook y define el presupuesto de código por archivo. |
 | `role_guard` | `enabled` | `true` | En Claude Code y Codex, impide que los roles que solo revisan o investigan (`qa-reviewer`, `design-reviewer`, `judge`, `research-explorer`) editen el proyecto y que cualquier rol edite `.agents/`. Desactívalo si tus agentes desarrollan el contenido de `.agents/`. |
 | `scm` | `conventional_commits`, `branching_strategy`, `require_pr_for_default_branch`, `co_author.*`, `forbidden_patterns`, `allowed_exceptions` | la plantilla activa commits convencionales y protección del PR, e incluye sus listas de coautoría y nombres de archivo | Gobierna la habilidad SCM, el hook de commits y el guard de patrones secretos. Sustituye los valores de identidad de la plantilla por los tuyos antes de activar los trailers de coautor. |

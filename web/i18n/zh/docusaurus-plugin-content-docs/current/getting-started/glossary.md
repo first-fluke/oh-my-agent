@@ -13,7 +13,7 @@ description: oh-my-agent 术语的简短定义，涵盖技能、工作流、预�
 
 ### 工作流 {#workflow}
 
-工作流是定义在 `.agents/workflows/<name>.md` 中的多步骤流程。你可以用对应的斜杠命令启动工作流，例如 `/plan` 或 `/work`；启用关键词检测钩子时，匹配的触发短语也可以注入工作流。工作流负责协调一个或多个技能和智能体。参见[工作流](../core-concepts/workflows.md)和[选择技能或工作流](../core-concepts/workflows.md#choosing-a-skill-or-workflow)。
+工作流是定义在 `.agents/skills/<name>/SKILL.md`（带有 `metadata.oma-kind: workflow`，或自定义 `.agents/workflows/<name>.md` 文件）中的多步骤流程。你可以用对应的斜杠命令启动工作流，例如 `/plan` 或 `/work`；启用关键词检测钩子时，匹配的触发短语也可以注入工作流。工作流负责协调一个或多个技能和智能体。参见[工作流](../core-concepts/workflows.md)和[选择技能或工作流](../core-concepts/workflows.md#choosing-a-skill-or-workflow)。
 
 ### 智能体定义 {#agent-definition}
 
@@ -82,7 +82,11 @@ flowchart LR
 
 ### 运行记录与声明 {#run-record-and-claim}
 
-运行记录是单次智能体尝试的机器可读回执，保存在该配置档的按项目状态目录 `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` 中（旧版本使用 `.agents/state/agent-runs/`）；`oma agent begin` 会创建它，并为任务契约保存快照。声明是智能体自己的报告，位于对应的 `.claim.json` 路径，状态为 `completed`、`partial`、`blocked` 或 `failed`，并附有变更文件、未解决的工作和产物。`oma agent finish` 会对照当前契约、验证回执和产物哈希检查声明，因此证据过时的声明不会保持 completed 状态。参见[智能体结果与恢复](../guide/agent-results-and-resume.md)。
+运行记录是单次智能体尝试的机器可读回执，保存在该配置档的按项目状态目录 `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` 中（旧版本使用 `.agents/state/agent-runs/`）；`oma agent begin` 会创建它，并为任务契约保存快照。声明是智能体自己的报告，位于对应的 `.claim.json` 路径（或在 `begin` 后写入的其他文件），状态为 `completed`、`partial`、`blocked` 或 `failed`，并附有变更文件、未决项（`unresolved`）、备注（`notes`）和交付文件（`artifacts`）。`unresolved` 中只要有一项就会阻塞声明，而 `notes` 用于向人提供额外说明且不会阻塞任何内容。`oma agent finish` 会对照当前契约、回执和产物哈希检查声明，并在降级 `completed` 声明前先运行缺失或过期的检查（除非传入 `--no-recheck`）。参见[Agent 结果与恢复](../guide/agent-results-and-resume.md)。
+
+### 复检 {#recheck}
+
+复检指 OMA 自行在当前文件上运行缺失或过期的固定检查，而不是直接将已完成的任务退回给智能体。`oma agent finish`、`oma agent spawn` 的父进程以及 `oma agent resume` 在判定前都会先复检；若检查全部通过，声明继续有效，新回执会记录 `"recheck": true`。复检以调用方权限运行：`spawn` 的父进程在智能体沙箱外执行，而原生智能体自行调用 `finish` 时则在沙箱内执行。因此，在智能体会话中失败的检查会在有人于另一处做出判定时再运行一次。`oma agent resume --rerun-failed` 会重新运行所有失败的检查，`--no-recheck` 则跳过所有复检。参见[Agent 结果与恢复](../guide/agent-results-and-resume.md)。
 
 ## 记忆与提供商 {#memory-and-providers}
 

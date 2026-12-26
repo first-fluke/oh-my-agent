@@ -37,7 +37,7 @@ Utilisez un index de documents du projet, tel que `docs/README.md`, pour lier le
 | `.agents/results/plan-{sessionId}.json` | Plan de tâches courant |
 | `.agents/results/reviews-{sessionId}.json` | Quelles revues de `/ultrawork` sont prévues, et pourquoi |
 | `.agents/state/memories/` | Résumés de session, tableaux de tâches, avancement, leçons et enregistrements d’expériences |
-| `agent-runs/` du runtime | Reçus structurés, claims et preuves de vérification |
+| `agent-runs/` du runtime | Reçus structurés, claims, preuves de vérification, copies des fichiers livrés jusqu’à 10 Mo et instantanés de l’arbre de travail |
 | `agent-plans/` du runtime | Plans d’exécution figés |
 
 Les sous-répertoires de rapports restent séparés par domaine. Les rapports lisibles complètent les preuves structurées ; ils n’établissent pas à eux seuls un achèvement vérifié. Voir [Résultats et reprise](../agent-results-and-resume/).

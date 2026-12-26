@@ -37,7 +37,7 @@ Użyj indeksu dokumentów projektu, na przykład `docs/README.md`, aby linkować
 | `.agents/results/plan-{sessionId}.json` | Bieżący plan zadań |
 | `.agents/results/reviews-{sessionId}.json` | Które przeglądy `/ultrawork` są potrzebne i dlaczego |
 | `.agents/state/memories/` | Podsumowania sesji, tablice zadań, postęp, lekcje i rekordy eksperymentów |
-| Runtime `agent-runs/` | Ustrukturyzowane pokwitowania, zgłoszenia i dowody weryfikacji |
+| Runtime `agent-runs/` | Ustrukturyzowane pokwitowania, zgłoszenia, dowody weryfikacji, kopie dostarczonych plików do 10 MB oraz migawki drzewa roboczego |
 | Runtime `agent-plans/` | Zamrożone plany wykonania |
 
 Podkatalogi raportów pozostają rozdzielone według domeny. Czytelne dla człowieka raporty uzupełniają ustrukturyzowane dowody; same nie ustanawiają zweryfikowanego ukończenia. Zobacz [Wyniki i wznawianie](../agent-results-and-resume/).

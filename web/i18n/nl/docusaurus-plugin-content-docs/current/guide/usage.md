@@ -251,6 +251,7 @@ Cross-vendor taken en `model_preset: free` gebruiken `oma agent spawn`. Native d
 | `/architecture` | Niet-persistent | Architectuur diagnosticeren, vergelijken en beslisrecords maken | Grenzen reviewen of architectuur kiezen |
 | `/convert` | Niet-persistent | Documentconversie naar de passende skill routeren | PDF-, HWP/HWPX- of Office-bronbestanden converteren |
 | `/docs` | Niet-persistent | Documentatie verifiëren en diffgerichte syncvoorstellen maken | Docs tegen de huidige codebase controleren |
+| [`/unslop`](../core-concepts/workflows.md#unslop) | Niet-persistent | De hele pagina bekijken en daarna de tekst aanscherpen | Product-UI, landingspagina’s en concepten |
 | `/explain` | Niet-persistent | Offline HTML-uitleg genereren voor een codewijziging of een onderwerp, valideren met `oma explain validate` en openen met `oma explain render --open` | Een diff, PR, branch of commitreeks onderwijzend uitleggen, of een onderwerp verklaren |
 | `/recap` | Niet-persistent | Werk samenvatten uit ondersteunde AI-toolgeschiedenissen | Dagelijkse of periodieke retrospective |
 | `/schedule` | Niet-persistent | Terugkerende agentjobs registreren | Nachtelijke recaps, scans of housekeeping |
@@ -345,7 +346,7 @@ Wanneer je `oma agent spawn` draait, doet de CLI het volgende:
 3. De agentprompt samenstellen met de kernregels van SKILL.md, het uitvoeringsprotocol en taakrelevante resources
 4. De agent als onafhankelijk CLI-proces spawnen
 5. Een gestructureerde receipt onder `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` schrijven en een claimpad injecteren
-6. De agent een gestructureerde claim laten schrijven; mensleesbare voortgangs- en resultaat-Markdown is aanvullend
+6. De agent een gestructureerde claim laten schrijven; aan het eind voert het bovenliggende proces vastgezette controles uit die de agent heeft weggelaten of die verouderd zijn voordat de run wordt afgerond. Mensleesbare voortgangs- en resultaat-Markdown is aanvullend
 
 ### Projectgeheugenopslag
 

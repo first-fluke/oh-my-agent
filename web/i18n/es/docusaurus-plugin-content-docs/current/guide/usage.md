@@ -251,6 +251,7 @@ Las tareas entre proveedores y `model_preset: free` usan `oma agent spawn`. El d
 | `/architecture` | No persistente | Diagnóstico, comparación y registros de decisiones de arquitectura | Revisar límites o elegir una arquitectura |
 | `/convert` | No persistente | Enrutar la conversión de documentos a la habilidad adecuada | Convertir fuentes PDF, HWP/HWPX u Office |
 | `/docs` | No persistente | Verificación documental y propuestas de sincronización dirigidas por diff | Comprobar docs contra el código actual |
+| [`/unslop`](../core-concepts/workflows.md#unslop) | No persistente | Revisar toda la página y luego ajustar el texto | Interfaces de producto, páginas de destino y borradores |
 | `/explain` | No persistente | Generar un explainer HTML offline de un cambio de código o de un tema, validarlo con `oma explain validate` y abrirlo con `oma explain render --open` | Enseñar un diff, PR, branch o rango de commits, o explicar un tema |
 | `/recap` | No persistente | Resumir trabajo de historiales de herramientas de IA compatibles | Recaps diarios o de períodos |
 | `/schedule` | No persistente | Registrar trabajos recurrentes de agentes | Recaps nocturnos, escaneos o mantenimiento |
@@ -345,7 +346,7 @@ Cuando ejecutas `oma agent spawn`, la CLI:
 3. Compone el prompt del agente con las reglas principales de SKILL.md, el protocolo de ejecución y los recursos relevantes para la tarea.
 4. Genera el agente como un proceso CLI independiente.
 5. La ejecución registra un registro de verificación estructurado en `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` e inyecta una ruta de declaración de resultados.
-6. El agente escribe una declaración de resultados estructurada; los archivos Markdown legibles de progreso y resultados son complementarios.
+6. El agente escribe una declaración de resultados estructurada; al final, el proceso padre ejecuta las comprobaciones fijadas que el agente omitió o que están desactualizadas antes de finalizar la ejecución. Los archivos Markdown legibles de progreso y resultados son complementarios.
 
 ### Almacén de memoria del proyecto
 

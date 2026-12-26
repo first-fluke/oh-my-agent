@@ -103,7 +103,7 @@ oma install --web-search native --code-intelligence gortex --semantic-memory age
 
 | Tùy chọn | Giá trị chấp nhận |
 |:-------|:----------------|
-| `--preset <name>` | Một trong mười [skill preset có tên](../getting-started/installation.md#presets), chẳng hạn `frontend`, `research` hoặc `all`. Chọn Custom từng skill dùng menu tương tác. |
+| `--preset <name>` | Preset cài đặt theo vai trò (`all`, `engineer`, `researcher` hoặc `marketing`) hoặc preset cũ chỉ gồm skill (`frontend`, `research`, `fullstack` và các [skill preset có tên](../getting-started/installation.md#presets) khác). Chọn Custom từng skill dùng menu tương tác. |
 | `--web-search <provider>` | `native`, `brave` |
 | `--code-intelligence <provider>` | `oma-code`, `gortex` |
 | `--semantic-memory <provider>` | `agentmemory`, `honcho`, `none` |
@@ -112,12 +112,12 @@ oma install --web-search native --code-intelligence gortex --semantic-memory age
 
 Khi bị bỏ qua, `--web-search`, `--code-intelligence` và `--semantic-memory` giữ nguyên lựa chọn provider đã lưu. `--honcho-url` và `--honcho-workspace` cấu hình một kết nối Honcho mới khi provider đó được chọn. Flag gốc `-y, --yes` bỏ qua các prompt và dùng giá trị mặc định; `--global` nhắm tới `$OMA_HOME/.agents/` (mặc định `~/.oma/.agents/`). Bản cài đặt project vẫn ở `<cwd>/.agents/` ngay cả khi đã đặt `OMA_HOME`.
 
-`--preset` được ưu tiên hơn prompt skill tương tác và mặc định `all` khi không giám sát. Tên không xác định, giá trị rỗng và `custom` bị từ chối trước khi cài đặt. Nó chọn nội dung skill; nó không lọc file dùng chung, định nghĩa workflow/agent, hook hay thiết lập provider, và giữ các skill đã cài khác. [Phụ thuộc workflow](../getting-started/installation.md#workflows-that-need-skills-outside-a-preset) vì vậy có thể khác bundle đã chọn.
+`--preset` được ưu tiên hơn prompt chọn preset tương tác và mặc định `all` khi không giám sát. Tên không xác định, giá trị rỗng và `custom` bị từ chối trước khi cài đặt. Một gói vai trò điền sẵn danh sách skill, lựa chọn MCP trình duyệt DevTools và provider code-intelligence, đồng thời được lưu ở cấp cao nhất dưới khóa `preset:` trong `.agents/oma-config.yaml`; mỗi giá trị điền sẵn vẫn có thể thay đổi ở prompt riêng của nó. Tên cũ chỉ gồm skill chỉ chọn nội dung skill. Không lớp nào lọc file dùng chung, định nghĩa workflow/agent hay hook, và cả hai đều giữ các skill đã cài khác. [Phụ thuộc workflow](../getting-started/installation.md#workflows-that-need-skills-outside-a-preset) vì vậy có thể khác bundle đã chọn.
 
 **Hoạt động:**
 1. Kiểm tra thư mục legacy `.agent/` và di chuyển sang `.agents/` nếu tìm thấy.
 2. Ở chế độ tương tác, phát hiện các công cụ agent khác và hỏi có gỡ chúng không (mặc định: giữ). `--yes`, `OMA_YES` và cài đặt CI giữ chúng; `oma update` không đề nghị gỡ.
-3. Dùng `--preset` khi được cung cấp; nếu không, hỏi skill preset hoặc chọn Custom từng skill ở chế độ tương tác. Thiết lập không giám sát mặc định là `all`.
+3. Dùng `--preset` khi được cung cấp; nếu không, hỏi preset cài đặt trước ở chế độ tương tác (các skill điền sẵn có thể tinh chỉnh hoặc thay thế qua chọn Custom) và dùng lại `preset:` đã lưu khi cài đặt lại không giám sát. Lần thiết lập mới không giám sát mà không có `--preset` sẽ cài mọi skill.
 4. Nếu chọn backend, hỏi biến thể ngôn ngữ (Python, Node.js, Rust, Other).
 5. Hỏi cần cấu hình những CLI tool nào.
 6. Tải tarball mới nhất từ registry.
@@ -197,7 +197,7 @@ oma doctor --profile
 Cập nhật skill lên phiên bản mới nhất từ registry.
 
 ```text
-oma update [-f, --force] [--with-new-skills] [--ci] [-y, --yes] [--all] [--vendor <vendors>]
+oma update [-f, --force] [--with-new-skills] [--ci] [-y, --yes] [--all] [--vendor <vendors>] [--preset <name>]
 ```
 
 **Tùy chọn:**
@@ -205,12 +205,13 @@ oma update [-f, --force] [--with-new-skills] [--ci] [-y, --yes] [--all] [--vendo
 | Flag | Mô tả |
 |:-----|:-----------|
 | `-f, --force` | Ghi đè các file config do người dùng tùy chỉnh (`oma-config.yaml`, `mcp.json`) |
-| `--with-new-skills` | Cài đặt các skill mới có trong bản phát hành này; nếu không có flag này, chỉ làm mới các skill đã cài. |
+| `--with-new-skills` | Cài đặt các skill mới có trong bản phát hành này; nếu không có flag này, preset cài đặt đã lưu sẽ quyết định (`all` giữ các skill mới, các gói vai trò tuyển chọn thì không), còn lại chỉ làm mới các skill đã cài. |
 | `--ci` | Chạy ở chế độ CI không tương tác (bỏ qua prompt, đầu ra văn bản thuần) |
 | `-y, --yes` | Bỏ qua prompt. Phạm vi vendor không đổi: chỉ các thư mục vendor đã tồn tại được cập nhật, trừ khi truyền `--all` hoặc `--vendor`. |
 | `--allow-downgrade` | Thay các asset đã cài mới hơn bằng bản phát hành của CLI cũ này. Nếu không có cờ này, `oma update` trước tiên cập nhật CLI rồi dừng, hoặc thoát với lỗi và lệnh cần chạy mà không ghi asset (chế độ tương tác có thể hỏi xác nhận thay vào đó). |
 | `--all` | Tạo/cập nhật mọi vendor được hỗ trợ ở phạm vi project. |
 | `--vendor <vendors>` | Tạo/cập nhật các vendor cụ thể. Nhận danh sách phân tách bằng dấu phẩy, chẳng hạn `claude,qwen`. |
+| `--preset <name>` | Preset cài đặt để áp dụng lại và lưu (`all`, `engineer`, `researcher` hoặc `marketing`). Nếu không có, `preset:` đã lưu quyết định chính sách skill mới. Cũng được chấp nhận dưới dạng `oma update mcp --preset <name>`, áp dụng lại lựa chọn trình duyệt mặc định của gói. |
 
 **Hoạt động:**
 1. Lấy phiên bản của CLI đang chạy làm release cần cài (`bunx oh-my-agent@25.9.0 update` cài 25.9.0).
@@ -250,7 +251,7 @@ oma update --vendor claude,qwen
 oma update mcp --ci
 ```
 
-`oma update mcp` có các tùy chọn `--yes`, `--ci`, `--all` và `--vendor <vendors>` riêng. Lệnh này chọn các browser MCP server được hỗ trợ (Aside, Chrome DevTools hoặc Firefox DevTools; ego lite CLI) cho các vendor phạm vi project đã chọn.
+`oma update mcp` có các tùy chọn `--yes`, `--ci`, `--all`, `--vendor <vendors>` và `--preset <name>` riêng. Lệnh này chọn các browser MCP server được hỗ trợ (Aside, Chrome DevTools hoặc Firefox DevTools), hoặc ego lite CLI, cho các vendor phạm vi project đã chọn.
 
 ### uninstall
 
@@ -261,7 +262,13 @@ oma uninstall --dry-run
 oma uninstall --yes
 ```
 
-`--dry-run` liệt kê những gì sẽ bị gỡ mà không thay đổi file. `--yes` bỏ qua prompt xác nhận. Theo mô tả lệnh đã đăng ký, lệnh giữ lại `oma-config.yaml`, `mcp.json` và các skill do người dùng viết. Nếu bản xem trước có một file bạn vẫn cần, hãy dừng lại và giữ đầu ra dry-run để rà soát.
+`--dry-run` liệt kê những gì sẽ bị gỡ mà không thay đổi file. `--yes` bỏ qua prompt xác nhận. Lệnh giữ lại `oma-config.yaml`, `mcp.json` cùng các skill, agent, workflow và rule do bạn viết.
+
+Trong các thư mục host, lệnh gỡ các hook, plugin, agent và rule do OMA tạo ra, các mục MCP khởi chạy `oma`, và khối OMA trong `AGENTS.md`. Các mục của riêng bạn trong cùng các file đó được giữ nguyên; bản xem trước đánh dấu những file như vậy bằng `~`. Các thiết lập khác mà OMA đã thêm như quyền, `env`, browser MCP server, các dòng `.gitignore` và `.githooks/` cũng được giữ nguyên.
+
+Dịch vụ AgentMemory, `oma-code` và các timer mà các phiên bản cũ hơn thiết lập cho Serena phục vụ mọi dự án trên máy, nên chỉ `oma uninstall --global` mới gỡ chúng.
+
+Nếu bản xem trước có một file bạn vẫn cần, hãy dừng lại và giữ đầu ra dry-run để rà soát.
 
 ### link
 
@@ -299,7 +306,7 @@ Không có `--global`, link nhắm tới `<cwd>/.agents/`; khi có, link nhắm 
 5. Xóa các mục cũ của oma khỏi mọi thư mục vendor, không chỉ những vendor đang được link: link và file được tạo mà workflow hoặc skill không còn tồn tại, và tất cả các mục nếu vendor tự đọc `.agents/skills`. File do bạn viết hoặc đã sửa được giữ nguyên. `--dry-run` liệt kê những gì sẽ bị xóa
 6. Ghi mỗi server có địa chỉ (`url`) trong `.agents/mcp.json` vào file MCP của từng vendor, theo dạng mà vendor đó yêu cầu, và cho biết nơi đăng nhập. Vendor giữ nguyên server đã có cùng tên; Cursor và Antigravity theo file dùng chung. Server mà OMA đã sao chép sang Claude Code, Cursor hoặc Antigravity sẽ bị gỡ khi rời khỏi file dùng chung, trừ khi bạn đã sửa mục của nó. Server có header hoặc địa chỉ chứa khóa hoặc tham chiếu sẽ không được ghi sang vendor nào khác; link nêu tên các vendor chưa có server đó
 
-Dùng lệnh này sau khi sửa `.agents/agents/`, `.agents/workflows/`, `.agents/rules/`, `.agents/mcp.json` hoặc định nghĩa hook.
+Dùng lệnh này sau khi sửa `.agents/agents/`, `.agents/skills/`, `.agents/rules/`, `.agents/mcp.json` hoặc định nghĩa hook.
 
 **Hành vi model:**
 - Native dispatch cùng vendor dùng model được định nghĩa trong file agent vendor đã tạo.
@@ -550,6 +557,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [--vendor <vendor>] [-w <worksp
 | `--isolation <mode>` | Chế độ cô lập cho từng lần spawn. Hiện hỗ trợ `worktree`: tạo một git worktree mới tại `${tmpdir}/oma-worktrees/{sessionId}/{agentId}` trên branch `oma/{sessionId}/{agentId}` và chạy agent ở đó. Worktree được giữ lại sau khi thoát, với các thay đổi chưa commit của agent; các lệnh để review, commit, merge hoặc discard được in ra (không tự động merge). |
 | `--read-only` | Dành cho reviewer: agent không thay đổi file nào, và tin nhắn cuối cùng của nó được lưu thành báo cáo trong `.agents/results/`. `claude`, `codex`, `grok` và `qwen` khởi chạy với các tùy chọn của [`agent review`](#agent-review); phần đó cũng cho biết agent như vậy làm được gì và cần phiên bản nào. `pi` khởi chạy không có các tool chỉnh sửa và shell. Mọi vendor khác cần `read_only_flag` trong cấu hình và bị từ chối nếu không có. |
 | `--fallback-vendors <vendors>` | Opt-in một chuỗi có thứ tự, phân tách bằng dấu phẩy, gồm tối đa ba CLI vendor đã cấu hình. Việc tiếp tục yêu cầu một lỗi quota/rate-limit/tạm thời được nhận diện và một checkpoint safe-handoff mới. |
+| `--no-recheck` | Bỏ qua việc chạy các kiểm tra còn thiếu hoặc đã cũ khi hoàn tất lượt chạy. Nếu không có tùy chọn này, tiến trình cha sẽ chạy chúng bằng quyền của bạn bên ngoài sandbox của agent. |
 
 **Thứ tự phân giải vendor:** flag `--vendor` > override `agents:` trong `oma-config.yaml` > mặc định agent của `model_preset` đang hoạt động.
 
@@ -629,7 +637,7 @@ oma agent status <session-id> [agent-ids...] [--project-root <path>]
 | `--project-root <path>` | Project có run record, memory và file PID được kiểm tra | Thư mục hiện tại |
 
 **Giá trị trạng thái:**
-- `running`, `completed`, `partial`, `blocked`, `failed`: trạng thái của run record mới nhất cho agent đó trong session. Một record `running` mà tiến trình runner đã biến mất được báo là `failed`. Tên ngắn và tên dài của một role (`backend`, `backend-engineer`) tìm thấy cùng các run.
+- `running`, `completed`, `partial`, `blocked`, `failed`: trạng thái của run record mới nhất cho agent đó trong session. `running` cũng xuất hiện trong lúc OMA chạy các kiểm tra còn thiếu hoặc đã cũ của một claim ở cuối `finish` và `spawn`. Một record `running` mà tiến trình runner đã biến mất được báo là `failed`. Tên ngắn và tên dài của một role (`backend`, `backend-engineer`) tìm thấy cùng các run.
 - `stale`: run được ghi là `completed`, nhưng evidence của nó không còn hợp lệ.
 - `legacy-<status>`, `unverified`, `legacy-completed`: đọc từ một file `result-<agent>.md` cũ hơn hoặc một file trạng thái tạm thời khi không có run record.
 - `running` / `crashed` từ một file PID: tiến trình còn sống, hoặc đã biến mất.
@@ -1138,7 +1146,7 @@ oma verify reviews --session-id <id> [--no-emit] [--json] [--output <format>]
 
 Khi có nhiều session plan hoặc run receipt khớp, việc xác minh thất bại và yêu cầu một định danh tường minh thay vì chọn file theo tên. Một run mới chưa có báo cáo không thể dùng lại báo cáo của run trước đó. `--run-id` kiểm tra agent và workspace của receipt trước khi dùng session/task của nó. Không có receipt cục bộ, hãy cung cấp cả ba ID. Báo cáo TDD legacy không có phạm vi chỉ được chấp nhận với plan legacy `.agents/plan.json`.
 
-`verify judge` là cổng judge của `/oma-mode`. Lệnh chỉ đọc artifact và thoát với `0` khi báo cáo của judge được gắn với một biên nhận run `judge` (hoặc `qa-reviewer`) đã hoàn tất trong session `{sessionId}-judge` có fingerprint workspace vẫn khớp, hoặc khi file session ghi `judge-inline-fallback at iteration {N}`; ngược lại lệnh thoát với `1` kèm lý do. Các dòng Mọi vòng sau vòng thứ năm, giới hạn của `/oma-mode`, cũng thoát với `1`. `warning:` không chặn: một dòng báo judge dùng chung vendor và model với bên triển khai.
+`verify judge` là cổng judge của `/oma-mode`. Lệnh chỉ đọc artifact và thoát với `0` khi `.agents/results/result-judge-{sessionId}-iter{N}.md` được gắn, bằng hash nội dung, với một biên nhận run `judge` (hoặc `qa-reviewer`) đã hoàn tất trong session `{sessionId}-judge` có fingerprint workspace vẫn khớp, hoặc khi file session ghi `judge-inline-fallback at iteration {N}`. Lệnh kiểm tra vòng lặp mới nhất trừ khi `--iteration` chỉ rõ một vòng, và thoát với `1` kèm lý do và cách khắc phục trong trường hợp ngược lại — kể cả với mọi vòng sau vòng thứ năm, giới hạn của `/oma-mode` — đồng thời thêm một sự kiện `gate.failed` vào session đang hoạt động trừ khi đặt `--no-emit`. Mỗi dòng `warning:` đều không chặn: một dòng báo judge nội tuyến, dòng khác báo judge dùng chung vendor và model với bên triển khai.
 
 `verify reviews` là cổng kiểm tra review của `/ultrawork`. Lệnh đọc `.agents/results/reviews-{sessionId}.json`, bản ghi các review cần làm, và biên nhận các lượt chạy. Lệnh chỉ thoát với `0` khi mỗi review cần làm (`plan`, `verify`, `refine`, `flow`, `release`) có một lượt chạy `qa-reviewer` đã xong với task id đó trong phiên `{sessionId}-reviews`. `verify` luôn phải làm, review nào cũng cần mục ghi kèm lý do, và lượt chạy mới nhất của một review được tính. Biên nhận không ghi agent, nên không phát hiện được một agent tự bắt đầu và kết thúc nhiều lượt chạy. Khi thất bại, một sự kiện `gate.failed` được thêm vào phiên đang hoạt động, trừ khi dùng `--no-emit`.
 
@@ -1148,7 +1156,7 @@ Khi có nhiều session plan hoặc run receipt khớp, việc xác minh thất 
 - **Kiểm tra phạm vi**: Đọc phạm vi task trong `.agents/results/plan-{sessionId}.json` ở thư mục gốc dự án, kể cả khi `--workspace` là thư mục con hoặc một worktree riêng. Thất bại khi có file trong `git diff`, hoặc file mới chưa được theo dõi, nằm ngoài phạm vi của agent. Không tính file của task khác trong cùng kế hoạch, file mới có từ trước kế hoạch và file của chính OMA.
 - **Bằng chứng TDD**: Yêu cầu báo cáo đã chọn của mỗi task áp dụng phải chứa chính xác task ID của nó và các mục `red:` và `green:` riêng, không rỗng. Báo cáo từ session khác hoặc lần retry khác không thể thay thế báo cáo đã chọn.
 - **Secret hardcode**: Quét các file `.py`, `.ts`, `.tsx`, `.js`, `.dart` để tìm các mẫu như `password = "..."`, `api_key = "..."` (loại trừ file test/ví dụ). Chỉ đọc các file mà Git theo dõi hoặc không bỏ qua.
-- **Test Smells**: Phân tích cú pháp các file test mà working tree thay đổi so với `HEAD` (cùng các file chưa được theo dõi) mà không chạy gì, và thất bại với những test luôn pass bất kể code làm gì. JS/TS dùng `oxc-parser` (`JS001`–`JS007`), Python dùng `ast` của thư viện chuẩn (`TS001`–`TS005`). Trường hợp cố ý được đánh dấu bằng comment `test-smell: ignore[CODE] <lý do>`.
+- **Test Smells**: Phân tích cú pháp các file test mà working tree thay đổi so với `HEAD` (cùng các file chưa được theo dõi) và thất bại với những test luôn pass bất kể code làm gì. Không có gì được thực thi. JS/TS (`*.test.*`, `*.spec.*`, `__tests__/`) được phân tích bằng `oxc-parser`: không có assertion (`JS001`), test bị focus (`JS002`), test bị bỏ qua (`JS003`), trùng tiêu đề (`JS004`), trùng hook (`JS005`), promise trôi nổi (`JS006`), assertion hiển nhiên đúng (`JS007`). Python (`test_*.py`, `*_test.py`) được phân tích bằng `ast` của thư viện chuẩn qua `uv run --no-project python`, dự phòng bằng `python3`: không có assertion (`TS001`), assertion chỉ nằm trong `if`/`for`/`while`/`except` (`TS002`), nuốt ngoại lệ (`TS003`), bỏ qua vô điều kiện hoặc `xfail` không chặt (`TS004`), mệnh đề hiển nhiên đúng (`TS005`). Một test chỉ kiểm tra không bị crash sẽ nêu rõ điều đó trong tiêu đề hoặc comment (`smoke`, `does not throw`); mọi trường hợp cố ý khác dùng `test-smell: ignore[CODE] <reason>` trong comment ở dòng được báo cáo hoặc dòng ngay trên. Bị bỏ qua khi không có file test nào thay đổi; cảnh báo khi không thể phân tích một file test đã thay đổi. `--json` liệt kê mọi phát hiện trong `details`.
 - **Comment TODO/FIXME**: Đếm các comment `TODO`, `FIXME`, `HACK`, `XXX` (cảnh báo nếu tìm thấy).
 
 **Kiểm tra riêng theo agent:**
@@ -1192,6 +1200,12 @@ oma verify agent backend --json
 
 # Verify one run's scope and evidence
 oma verify agent backend --run-id run-123 --json
+
+# Check that the /oma-mode judge ran as an independent run
+oma verify judge --session-id 20260101-120000
+
+# Check that each due /ultrawork review ran as a run of its own
+oma verify reviews --session-id 20260101-120000
 ```
 
 ### hook run {#hook}
@@ -1700,7 +1714,7 @@ oma describe [command-path]
 |:---------|:---------|:-----------|
 | `command-path` | Không | Lệnh cần mô tả. Nếu bỏ qua, mô tả chương trình gốc. |
 
-**Hoạt động:** Xuất một JSON object gồm tên, mô tả, đối số, tùy chọn và lệnh con của lệnh. Được AI agent dùng để hiểu các khả năng hiện có của CLI. Đường dẫn dùng dấu cách, ví dụ `skill eval`; dạng dấu hai chấm và các cách viết đã bị loại bỏ khác trả về `Unknown command`.
+**Hoạt động:** Xuất một JSON object gồm tên, mô tả, đối số, tùy chọn và lệnh con của lệnh. Được AI agent dùng để hiểu các khả năng hiện có của CLI. Đường dẫn dùng dấu cách, ví dụ `skill eval`; dạng dấu hai chấm và các cách viết đã bị loại bỏ khác trả về `Unknown command`. `--json` được chấp nhận và không thay đổi gì, vì kết quả luôn là JSON.
 
 **Ví dụ:**
 ```bash
@@ -1756,7 +1770,7 @@ oma docs i18n --json --min-severity HIGH
 oma docs lint --json --locales ko,ja
 ```
 
-`verify` kiểm tra các tham chiếu cục bộ và tạo lại `docs/generated/doc-refs.json`; `--urls-sync` chờ lượt kiểm tra URL tùy chọn bằng `lychee`. `sync` mặc định dùng các thay đổi đã stage, sau đó là `HEAD~1..HEAD`, và phát ra các candidate `{doc, changedFiles, matchedRefs}`. `i18n` báo cáo drift về cấu trúc giữa tài liệu gốc và bản dịch, còn `lint` báo cáo các vấn đề văn phong của tài liệu đã dịch. Cả hai đọc `web/docs` và các thư mục Docusaurus trong `web/i18n`; vị trí khác được khai báo bằng [`docs.i18n` trong `oma-config.yaml`](../guide/configuration-reference.md). Lượt kiểm tra không tìm thấy tài liệu nào sẽ kết thúc với lỗi. Không lệnh con nào trong số này tự động sửa tài liệu.
+`verify` kiểm tra các tham chiếu cục bộ và tạo lại `docs/generated/doc-refs.json`; `--urls-sync` chờ lượt kiểm tra URL tùy chọn bằng `lychee`. `sync` mặc định dùng các thay đổi đã stage, sau đó là `HEAD~1..HEAD`, và phát ra các candidate `{doc, changedFiles, matchedRefs}`. `i18n` báo cáo drift về cấu trúc giữa tài liệu gốc và bản dịch, còn `lint` báo cáo các vấn đề văn phong của tài liệu đã dịch (`cjk-em-dash`, `wrong-language`, `broken-bold`). Cả hai đọc `web/docs` và các thư mục Docusaurus trong `web/i18n`; vị trí khác được khai báo bằng [`docs.i18n` trong `oma-config.yaml`](../guide/configuration-reference.md). Lượt kiểm tra không tìm thấy tài liệu nào sẽ kết thúc với lỗi. Không lệnh con nào trong số này tự động sửa tài liệu.
 
 ### slide
 
@@ -1860,11 +1874,26 @@ oma agent verify "<run-id>" --required
 # Or record one check and its real exit code
 oma agent verify "<run-id>" -- bun run test
 oma agent finish "<run-id>" "<claim-path>"
-# Inspect, then resume a session
+# Inspect, recheck without agents, or resume a session
 oma agent resume "$SESSION_ID" --dry-run
+oma agent resume "$SESSION_ID" --no-agents
+# Run failed checks again, for example after a service was down
+oma agent resume "$SESSION_ID" --no-agents --rerun-failed
+# Preview or restore delivered files that changed after a claim
+oma agent restore "<run-id>" --dry-run
+oma agent restore "<run-id>"
 ```
 
-`agent context` nạp context do graph chọn; `begin` bắt đầu một run, in ra run ID được tạo cùng claim path và cảnh báo khi checkout này không có plan của session; `verify` nhận run ID đó và thực thi các check đã ghim (`--required`), thu hẹp chúng bằng `--affected`, hoặc chạy lệnh đứng sau `--` và ghi lại exit code của lệnh đó; `finish` nhận run ID và đường dẫn claim file. `agent resume <session-id> --dry-run` báo cáo các task ready và có thể reuse, còn `agent resume <session-id> --max-attempts <n>` (mặc định `3`) chỉ retry các task mà plan cho phép. `agent verify` và `agent resume` nhận `--project-root <path>` để nhắm tới một project khác. Xem [Kết quả agent và resume](../guide/agent-results-and-resume.md) để biết cấu trúc của plan và claim. Các lệnh này dành cho execution contract của OMA; công việc thông thường của người dùng có thể dùng `agent spawn` hoặc `agent review` thay thế.
+- `agent context`: nạp ngữ cảnh do đồ thị chọn cho vai trò.
+- `agent begin`: bắt đầu một lượt chạy, in ra run ID được tạo cùng `claimPath`, và cảnh báo khi checkout này không có plan của session.
+- `agent verify`: thực thi các kiểm tra cố định (`--required`), thu hẹp chúng bằng `--affected`, hoặc chạy lệnh sau `--`. Stdout chỉ in các biên nhận JSON; đầu ra của kiểm tra đi ra stderr.
+- `agent finish`: ghi nhận claim và chạy các kiểm tra còn thiếu hoặc đã cũ trước khi quyết định. Lệnh từ chối tệp được ghi trước `begin` hoặc `claimPath` của lượt chạy khác và giữ lượt chạy ở trạng thái mở.
+- `agent resume`: với `--dry-run`, phân loại từng tác vụ là `reused`, `ready` (với `due`: `recheck` hoặc `agent`), `running` hoặc `blocked`. Với `--no-agents`, chạy các kiểm tra lại cần thiết và quyết định mà không khởi chạy agent. `--rerun-failed` cũng chạy lại các kiểm tra đã thất bại dù không có file nào thay đổi. `--max-attempts <n>` (mặc định `3`) giới hạn số lần thử lại agent mà plan cho phép.
+- `agent restore <run-id> [files...]`: đưa các tệp bàn giao về đúng từng byte từ bản sao đã lưu ở `finish`, đồng thời giữ bản sao của nội dung bị thay thế. `--dry-run` in JSON ra stdout và diff ra stderr mà không ghi tệp. Tệp có nội dung hiện tại đang được một claim đã chấp nhận khác yêu cầu sẽ được giữ nguyên trừ khi bạn nêu tên tường minh.
+
+Truyền `--no-recheck` cho `agent finish`, `agent resume` hoặc `agent spawn` để bỏ qua các kiểm tra tự động. Ngược lại, chúng chạy bằng quyền của người gọi: bên ngoài sandbox của agent đối với `spawn`, và bên trong sandbox khi agent gốc tự gọi `finish`. `agent verify`, `agent finish`, `agent restore` và `agent resume` nhận `--project-root <path>` để nhắm tới dự án khác.
+
+Xem [Kết quả agent và tiếp tục phiên](../guide/agent-results-and-resume.md) để biết cấu trúc của plan và claim. Các lệnh này dành cho execution contract của OMA; công việc thông thường của người dùng có thể dùng `agent spawn` hoặc `agent review` thay thế.
 
 ### memory
 
@@ -1877,7 +1906,7 @@ oma memory import --source claude --since 7d --dry-run --json
 oma memory gc --scope sessions --keep 20 --dry-run --json
 ```
 
-`memory gc --scope` nhận `all` (mặc định), `sessions` hoặc `serena`. `--max-age <duration>` cần có đơn vị, ví dụ `50d`; `0` tắt việc dọn dẹp theo tuổi.
+`memory gc --scope` nhận `all` (mặc định), `sessions` hoặc `serena`. `--max-age <duration>` cần có đơn vị, ví dụ `50d`; `0` tắt việc dọn dẹp theo tuổi. Khi dọn session, `memory gc` cũng xóa các bản sao tệp bàn giao và ảnh chụp cây làm việc chỉ được tham chiếu bởi các lượt chạy thuộc session đã xóa (`prunedRunFiles` trong JSON); bản thân các run record vẫn được giữ lại.
 
 `memory keys` cấu hình kết nối Honcho hoặc credential cho embedding; `--dry-run` xem trước các đích đến mà không đọc hay ghi key. `memory setup` chuẩn bị một AgentMemory endpoint và có thể tùy chọn `--install` hoặc `--start` nó. `memory daemon` và `memory service` quản lý tiến trình cục bộ hoặc việc tích hợp OS service. `memory maintain backup|prune|vacuum`, `memory retry drain`, `memory upgrade` và `memory gc` là các thao tác bảo trì; hãy kiểm tra đầu ra JSON hoặc dry-run của chúng trước khi áp dụng. Bản sao lưu chép `~/.agentmemory` và, nếu AgentMemory giữ kho dữ liệu ở thư mục khác, cả thư mục đó dưới tên `data-dir/`.
 

@@ -13,7 +13,7 @@ Uma skill é um pacote de conhecimento de domínio em `.agents/skills/oma-<name>
 
 ### Workflow {#workflow}
 
-Um workflow é um processo de várias etapas definido em `.agents/workflows/<name>.md`. Você inicia um com o comando slash correspondente, como `/plan` ou `/work`; quando o hook de detecção de palavras-chave está habilitado, uma frase gatilho correspondente também pode injetá-lo. Workflows coordenam uma ou mais skills e agentes. Consulte [Workflows](../core-concepts/workflows.md) e [Escolher uma skill ou um workflow](../core-concepts/workflows.md#choosing-a-skill-or-workflow).
+Um workflow é um processo de várias etapas definido em `.agents/skills/<name>/SKILL.md` (com `metadata.oma-kind: workflow`, ou um arquivo personalizado `.agents/workflows/<name>.md`). Você inicia um com o comando slash correspondente, como `/plan` ou `/work`; quando o hook de detecção de palavras-chave está habilitado, uma frase gatilho correspondente também pode injetá-lo. Workflows coordenam uma ou mais skills e agentes. Consulte [Workflows](../core-concepts/workflows.md) e [Escolher uma skill ou um workflow](../core-concepts/workflows.md#choosing-a-skill-or-workflow).
 
 ### Definição de agente {#agent-definition}
 
@@ -82,7 +82,11 @@ Um charter é um bloco de preflight fixo (`CHARTER_CHECK`) escrito antes de qual
 
 ### Registro de execução e claim {#run-record-and-claim}
 
-Um registro de execução é o recibo legível por máquina de uma tentativa de agente, armazenado no diretório de estado por projeto do perfil, `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` (versões antigas usavam `.agents/state/agent-runs/`); `oma agent begin` o cria e tira um snapshot do contrato da tarefa. O claim é o relatório do próprio agente no caminho `.claim.json` correspondente, com status `completed`, `partial`, `blocked` ou `failed`, além dos arquivos alterados, do trabalho não resolvido e dos artefatos. `oma agent finish` confere o claim com o contrato atual, os recibos de verificação e os hashes dos artefatos, de modo que um claim com evidências desatualizadas não continue como concluído. Consulte [Resultados de agentes e retomada](../guide/agent-results-and-resume.md).
+Um registro de execução é o recibo legível por máquina de uma tentativa de agente, armazenado no diretório de estado por projeto do perfil, `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` (versões antigas usavam `.agents/state/agent-runs/`); `oma agent begin` o cria e tira um snapshot do contrato da tarefa. O claim é o relatório do próprio agente no caminho `.claim.json` correspondente (ou outro arquivo gravado após `begin`), com status `completed`, `partial`, `blocked` ou `failed`, além dos arquivos alterados, pontos em aberto (`unresolved`), notas (`notes`) e arquivos entregues (`artifacts`). Qualquer entrada em `unresolved` bloqueia o claim, enquanto `notes` levam contexto extra para uma pessoa e não bloqueiam nada. `oma agent finish` confere o claim com o contrato atual, os recibos e os hashes dos artefatos, e executa primeiro as verificações faltantes ou desatualizadas (a menos que `--no-recheck` seja passado) antes de rebaixar um claim `completed`. Consulte [Resultados de agentes e retomada](../guide/agent-results-and-resume.md).
+
+### Reverificação {#recheck}
+
+Uma reverificação ocorre quando o próprio OMA executa as verificações fixadas faltantes ou desatualizadas nos arquivos atuais em vez de devolver uma tarefa concluída a um agente. `oma agent finish`, o pai de `oma agent spawn` e `oma agent resume` fazem reverificação antes de decidir; se as verificações passarem, o claim permanece válido e o novo recibo registra `"recheck": true`. As reverificações rodam com as permissões de quem chama: o pai de `spawn` as executa fora do sandbox do agente, e um agente nativo que chama `finish` por conta própria as executa dentro dele. Assim, uma verificação que falhou na sessão de um agente roda mais uma vez quando alguém decide em outro lugar. `oma agent resume --rerun-failed` executa novamente todas as verificações com falha, e `--no-recheck` pula todas elas. Consulte [Resultados de agentes e retomada](../guide/agent-results-and-resume.md).
 
 ## Memória e providers
 

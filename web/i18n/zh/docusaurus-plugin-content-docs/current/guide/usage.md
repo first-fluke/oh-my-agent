@@ -251,6 +251,7 @@ oma stats get
 | `/architecture` | 非持久化 | 架构诊断、方案比较和决策记录 | 审查边界或选择架构 |
 | `/convert` | 非持久化 | 将文档转换路由到适当技能 | 转换 PDF、HWP/HWPX 或 Office 源文件 |
 | `/docs` | 非持久化 | 文档验证和面向 diff 的同步提案 | 检查文档是否与当前代码库一致 |
+| [`/unslop`](../core-concepts/workflows.md#unslop) | 非持久化 | 通览整页内容，再精简润色文案 | 产品界面、落地页和草稿 |
 | `/explain` | 非持久化 | 为代码变更或主题生成离线 HTML 讲解，使用 `oma explain validate` 验证，并用 `oma explain render --open` 打开 | 讲解 diff、PR、分支、提交范围或某个主题 |
 | `/recap` | 非持久化 | 汇总受支持的 AI 工具历史中的工作 | 每日或周期回顾 |
 | `/schedule` | 非持久化 | 注册重复性智能体作业 | 夜间回顾、扫描或维护 |
@@ -345,7 +346,7 @@ oma stats get
 3. 使用 SKILL.md 核心规则、执行协议和任务相关资源组合智能体提示
 4. 将智能体作为独立 CLI 进程启动
 5. 在 `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` 下记录结构化回执，并注入声明路径
-6. 智能体写入结构化声明，人类可读的进度和结果 Markdown 文件作为补充
+6. 智能体写入结构化声明；最后父进程会在结束运行前运行智能体遗漏或已过期的固定检查。人类可读的进度和结果 Markdown 文件作为补充
 
 ### 项目记忆存储 {#project-memory-store}
 

@@ -37,7 +37,7 @@ OMA 使用三个位置：`docs/` 放维护中的项目文档，`.agents/results/
 | `.agents/results/plan-{sessionId}.json` | 当前任务计划 |
 | `.agents/results/reviews-{sessionId}.json` | `/ultrawork` 需要哪些审查，以及原因 |
 | `.agents/state/memories/` | 会话摘要、任务板、进度、经验教训和实验记录 |
-| 运行时 `agent-runs/` | 结构化回执、声明和验证证据 |
+| 运行时 `agent-runs/` | 结构化回执、声明、验证证据、每个不超过 10 MB 的交付文件副本以及工作树快照 |
 | 运行时 `agent-plans/` | 冻结的执行计划 |
 
 报告子目录按领域分开。可读报告是结构化证据的补充；它们本身不能证明已验证完成。参见[结果与恢复](../agent-results-and-resume/)。

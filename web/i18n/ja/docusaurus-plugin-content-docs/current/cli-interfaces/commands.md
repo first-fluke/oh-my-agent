@@ -103,7 +103,7 @@ oma install --web-search native --code-intelligence gortex --semantic-memory age
 
 | オプション | 指定できる値 |
 |:-------|:----------------|
-| `--preset <name>` | 10 個の[名前付きスキルプリセット](../getting-started/installation.md#presets)のいずれか（`frontend`、`research`、`all` など）。Custom で個別に選ぶ場合はインタラクティブメニューを使います。 |
+| `--preset <name>` | ロールインストールプリセット（`all`、`engineer`、`researcher`、`marketing`）または従来のスキル専用プリセット（`frontend`、`research`、`fullstack`、その他の[名前付きスキルプリセット](../getting-started/installation.md#presets)）。Custom で個別に選ぶ場合はインタラクティブメニューを使います。 |
 | `--web-search <provider>` | `native`, `brave` |
 | `--code-intelligence <provider>` | `oma-code`, `gortex` |
 | `--semantic-memory <provider>` | `agentmemory`, `honcho`, `none` |
@@ -112,12 +112,12 @@ oma install --web-search native --code-intelligence gortex --semantic-memory age
 
 `--web-search`、`--code-intelligence`、`--semantic-memory` を省略すると保存済みのプロバイダー選択を使います。そのプロバイダーを選んだ場合、`--honcho-url` と `--honcho-workspace` で新しい Honcho 接続を設定します。ルートの `-y, --yes` はプロンプトを省略してデフォルトを使い、`--global` は `$OMA_HOME/.agents/`（デフォルトは `~/.oma/.agents/`）を対象にします。`OMA_HOME` を設定していても、プロジェクトへのインストール先は `<cwd>/.agents/` のままです。
 
-`--preset` は、インタラクティブなスキルプロンプトと、無人実行時のデフォルトである `all` より優先されます。未知の名前、空の値、`custom` はインストール前に拒否されます。このオプションはスキルの内容を選ぶもので、共有ファイル、ワークフローとエージェント定義、フック、プロバイダーのセットアップは絞り込まず、インストール済みの他のスキルも残します。そのため、[ワークフローの依存関係](../getting-started/installation.md#workflows-that-need-skills-outside-a-preset)は、選択したバンドルと異なる場合があります。
+`--preset` は、インタラクティブなプリセットプロンプトと、無人実行時のデフォルトである `all` より優先されます。未知の名前、空の値、`custom` はインストール前に拒否されます。ロールバンドルは、スキル一覧、DevTools ブラウザー MCP の選択、コードインテリジェンスプロバイダーの初期値を設定し、`.agents/oma-config.yaml` のトップレベル `preset:` として保存します。初期設定された各値は、それぞれのプロンプトで引き続き変更できます。従来のスキル専用名はスキル内容だけを選びます。どちらの層も、共有ファイル、ワークフローとエージェント定義、フックを絞り込まず、インストール済みの他のスキルも残します。そのため、[ワークフローの依存関係](../getting-started/installation.md#workflows-that-need-skills-outside-a-preset)は、選択したバンドルと異なる場合があります。
 
 **動作:**
 1. 古い `.agent/` ディレクトリを確認し、見つかった場合は `.agents/` へ移行します。
 2. インタラクティブモードでは、他のエージェントツールを検出し、アンインストールするかどうかを尋ねます（デフォルト: 維持）。`--yes`、`OMA_YES`、CI でのインストールでは維持します。`oma update` は削除を提案しません。
-3. `--preset` が指定されていればそれを使います。指定がない場合、インタラクティブモードではスキルプリセットまたは Custom での個別選択を尋ねます。無人セットアップのデフォルトは `all` です。
+3. `--preset` が指定されていればそれを使います。指定がない場合、インタラクティブモードでは最初にインストールプリセットを尋ね（初期設定されたスキルは微調整したり、Custom 選択で置き換えたりできます）、無人再インストールでは保存済みの `preset:` を再利用します。`--preset` なしの初回無人セットアップではすべてのスキルをインストールします。
 4. Backend を選ぶと、言語のバリアント（Python、Node.js、Rust、その他）を尋ねます。
 5. 設定する CLI ツールを確認します。
 6. レジストリから最新の tarball をダウンロードします。
@@ -197,7 +197,7 @@ oma doctor --profile
 レジストリからスキルを最新バージョンへ更新します。
 
 ```text
-oma update [-f, --force] [--with-new-skills] [--ci] [-y, --yes] [--all] [--vendor <vendors>]
+oma update [-f, --force] [--with-new-skills] [--ci] [-y, --yes] [--all] [--vendor <vendors>] [--preset <name>]
 ```
 
 **オプション:**
@@ -205,12 +205,13 @@ oma update [-f, --force] [--with-new-skills] [--ci] [-y, --yes] [--all] [--vendo
 | フラグ | 説明 |
 |:-----|:-----------|
 | `-f, --force` | ユーザーが変更した設定ファイルを上書きします（`oma-config.yaml`、`mcp.json`）。 |
-| `--with-new-skills` | このリリースで追加されたスキルをインストールします。指定しない場合は、既にインストール済みのスキルだけを更新します。 |
+| `--with-new-skills` | このリリースで追加されたスキルをインストールします。指定しない場合は、保存済みのインストールプリセットで決まります（`all` は新しいスキルを取り込み、厳選されたロールバンドルは取り込みません）。それ以外は既にインストール済みのスキルだけを更新します。 |
 | `--ci` | 非対話式 CI モードで実行します（プロンプトを省略し、通常のテキストを出力）。 |
 | `-y, --yes` | プロンプトを省略します。ベンダーの範囲は変わらず、`--all` または `--vendor` を指定しない限り、既存のベンダーディレクトリだけを更新します。 |
 | `--allow-downgrade` | インストール済みのより新しいアセットを、この古い CLI のリリースで置き換えます。指定しない場合、`oma update` はまず CLI を更新して停止するか、アセットを書き込まずに、実行すべきコマンドを示してエラー終了します（対話実行では確認することもあります）。 |
 | `--all` | 対応するプロジェクト対象ベンダーをすべて作成または更新します。 |
 | `--vendor <vendors>` | 指定したベンダーを作成または更新します。`claude,qwen` のようなカンマ区切りの一覧を受け付けます。 |
+| `--preset <name>` | 再適用して保存するインストールプリセット（`all`、`engineer`、`researcher`、`marketing`）。指定しない場合は、保存済みの `preset:` が新スキルの方針を決めます。`oma update mcp --preset <name>` でも指定でき、バンドルのブラウザー初期選択を再適用します。 |
 
 **動作:**
 1. 実行中の CLI のバージョンをインストールするリリースとして使います（`bunx oh-my-agent@25.9.0 update` は 25.9.0 をインストールします）。
@@ -250,7 +251,7 @@ oma update --vendor claude,qwen
 oma update mcp --ci
 ```
 
-`oma update mcp` には独自の `--yes`、`--ci`、`--all`、`--vendor <vendors>` オプションがあります。選択したプロジェクト対象ベンダー向けに、対応ブラウザー MCP サーバー（Aside、Chrome DevTools、Firefox DevTools、ego lite CLI）を選択します。
+`oma update mcp` には独自の `--yes`、`--ci`、`--all`、`--vendor <vendors>`、`--preset <name>` オプションがあります。選択したプロジェクト対象ベンダー向けに、対応ブラウザー MCP サーバー（Aside、Chrome DevTools、Firefox DevTools）または ego lite CLI を選択します。
 
 ### uninstall {#uninstall}
 
@@ -261,7 +262,13 @@ oma uninstall --dry-run
 oma uninstall --yes
 ```
 
-`--dry-run` はファイルを変更せず削除対象を一覧表示します。`--yes` は確認プロンプトを省略します。登録されたコマンド説明に従い、`oma-config.yaml`、`mcp.json`、ユーザー作成スキルは保持されます。プレビューに必要なファイルが含まれていたら、実行を止めて dry-run の出力を確認してください。
+`--dry-run` はファイルを変更せず削除対象を一覧表示します。`--yes` は確認プロンプトを省略します。このコマンドは `oma-config.yaml`、`mcp.json`、および自分で書いたスキル、エージェント、ワークフロー、ルールを保持します。
+
+ホストフォルダー内では、OMA のフック、プラグイン、生成されたエージェントとルール、`oma` を起動する MCP エントリー、および `AGENTS.md` 内の OMA ブロックを削除します。同じファイル内にある自分のエントリーはそのまま残り、プレビューではそのようなファイルに `~` が付きます。権限、`env`、ブラウザー MCP サーバー、`.gitignore` の行、`.githooks/` など、OMA が追加した他の設定も残ります。
+
+AgentMemory サービス、`oma-code`、および旧バージョンが Serena 用に設定したタイマーはマシン上のすべてのプロジェクトで共有されるため、`oma uninstall --global` でのみ削除されます。
+
+プレビューに必要なファイルが含まれていたら、実行を止めて dry-run の出力を確認してください。
 
 ### link {#link}
 
@@ -299,7 +306,7 @@ oma link opencode --global
 5. リンク対象のベンダーに限らず、すべてのベンダーフォルダーから oma の古いエントリーを削除します。対象は、ワークフローまたはスキルが存在しなくなったリンクと生成ファイルです。ベンダーが `.agents/skills` を直接読む場合は、すべてのエントリーが対象です。自分で作成または変更したファイルは残ります。`--dry-run` は削除されるものを一覧表示します。
 6. `.agents/mcp.json` にあるアドレス（`url`）付きのサーバーを、各ベンダーが求める形式でそれぞれの MCP ファイルに書き込み、どこでサインインするかを表示します。同じ名前のサーバーがすでにあるベンダーではそれを残します。Cursor と Antigravity は共有ファイルに従います。OMA が Claude Code、Cursor、Antigravity にコピーしたサーバーは、共有ファイルから消えると取り除かれます。ただし、そのエントリを変更した場合は残ります。ヘッダーまたはアドレスにキーや参照を含むサーバーは、ほかのベンダーには書き込まず、link がそのサーバーのないベンダーを表示します。
 
-`.agents/agents/`、`.agents/workflows/`、`.agents/rules/`、`.agents/mcp.json`、フック定義を編集した後に使います。
+`.agents/agents/`、`.agents/skills/`、`.agents/rules/`、`.agents/mcp.json`、フック定義を編集した後に使います。
 
 **モデルの動作:**
 - 同じベンダーへのネイティブディスパッチでは、生成されたベンダーエージェントファイルに定義されたモデルを使います。
@@ -545,6 +552,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [--vendor <vendor>] [-w <worksp
 | `--isolation <mode>` | 起動ごとの分離モード。現在は `worktree` に対応し、`${tmpdir}/oma-worktrees/{sessionId}/{agentId}` に `oma/{sessionId}/{agentId}` ブランチの新しい Git worktree を作ってそこでエージェントを実行します。終了後も worktree は保持され、エージェントの変更は未コミットのまま残ります。確認、コミット、マージ、破棄のコマンドを表示します（自動マージはしません）。 |
 | `--read-only` | レビュアー用です。エージェントはファイルを変更せず、最後のメッセージが `.agents/results/` にレポートとして保存されます。`claude`、`codex`、`grok`、`qwen` は [`agent review`](#agent-review) のオプションで起動します。このようなエージェントにできることと必要なバージョンも、そのセクションにあります。`pi` は編集ツールとシェルツールなしで起動します。ほかのベンダーは設定に `read_only_flag` が必要で、なければ拒否されます。 |
 | `--fallback-vendors <vendors>` | 最大 3 つの設定済み CLI ベンダーを順序付きカンマ区切りで指定するフォールバックチェーンを有効にします。継続には、認識済みのクォータ・レート制限・一時的障害と、新しい安全な引き継ぎチェックポイントが必要です。 |
+| `--no-recheck` | 実行の終了時に未実行・古いチェックの自動実行をスキップします。省略すると、親プロセスがエージェントのサンドボックス外であなたの権限を使って実行します。 |
 
 **ベンダー解決順序:** `--vendor` フラグ > `oma-config.yaml` の `agents:` 上書き > 有効な `model_preset` のエージェントデフォルト値。
 
@@ -622,7 +630,7 @@ oma agent status <session-id> [agent-ids...] [--project-root <path>]
 | `--project-root <path>` | 実行記録、メモリ、PID ファイルを確認するプロジェクト | カレントディレクトリ |
 
 **ステータス値:**
-- `running`、`completed`、`partial`、`blocked`、`failed`: セッション内でそのエージェントの最新の実行記録の状態です。runner プロセスが終了している `running` 記録は `failed` として報告されます。ロールの短い名前と長い名前（`backend`、`backend-engineer`）は同じ実行を見つけます。
+- `running`、`completed`、`partial`、`blocked`、`failed`: セッション内でそのエージェントの最新の実行記録の状態です。`finish` と `spawn` の最後で OMA がクレームの未実行または古いチェックを実行している間も `running` になります。runner プロセスが終了している `running` 記録は `failed` として報告されます。ロールの短い名前と長い名前（`backend`、`backend-engineer`）は同じ実行を見つけます。
 - `stale`: 実行は `completed` として記録されていますが、その証拠がもう検証を通りません。
 - `legacy-<status>`、`unverified`、`legacy-completed`: 実行記録がない場合に、古い `result-<agent>.md` ファイルまたは一時ステータスファイルから読み取った状態です。
 - PID ファイルからの `running` / `crashed`: プロセスが稼働中か、終了しているかを示します。
@@ -1131,7 +1139,7 @@ oma verify reviews --session-id <id> [--no-emit] [--json] [--output <format>]
 
 複数のセッションプランまたは実行の受領記録が一致した場合、ファイル名で選ばずに検証を失敗させ、明示的な識別子を求めます。レポートのない新しい実行は、以前の実行のレポートを再利用できません。`--run-id` は、受領記録のセッション/タスクを使う前に、そのエージェントと workspace を確認します。ローカルの受領記録がない場合は、3 つの ID をすべて指定してください。範囲指定のない従来の TDD レポートは、従来の `.agents/plan.json` プランでのみ受け付けます。
 
-`verify judge` は `/oma-mode` の judge ゲートです。アーティファクトだけを読み取り、judge レポートがセッション `{sessionId}-judge` の完了済み `judge`（または `qa-reviewer`）実行レシートに紐づいていて、そのワークスペースのフィンガープリントが現在も一致する場合、またはセッションファイルに `judge-inline-fallback at iteration {N}` が記録されている場合に `0` で終了します。それ以外は理由を示して `1` で終了します。`/oma-mode` の上限である 5 回を超えるイテレーションも `1` で終了します。`warning:` 行は実行を止めません。judge が実装者と同じベンダー・モデルで動いた場合もこの行で知らせます。
+`verify judge` は `/oma-mode` の judge ゲートです。アーティファクトだけを読み取り、`.agents/results/result-judge-{sessionId}-iter{N}.md` が内容ハッシュによってセッション `{sessionId}-judge` の完了済み `judge`（または `qa-reviewer`）実行レシートに紐づいていて、そのワークスペースのフィンガープリントが現在も一致する場合、またはセッションファイルに `judge-inline-fallback at iteration {N}` が記録されている場合に `0` で終了します。`--iteration` で指定しない限り最新のイテレーションを検査し、満たさない場合や `/oma-mode` の上限である 5 回を超えるイテレーションでは、理由と対処方法を示して `1` で終了し、`--no-emit` が指定されていなければアクティブセッションに `gate.failed` イベントを追記します。各 `warning:` 行はブロックしません。1 つはインライン judge を、もう 1 つは実装者と同じベンダー・モデルを使う judge を報告します。
 
 `verify reviews` は `/ultrawork` のレビューゲートです。実施すべきレビューの記録 `.agents/results/reviews-{sessionId}.json` と実行レシートを読みます。実施すべきレビュー（`plan`、`verify`、`refine`、`flow`、`release`）のそれぞれに、セッション `{sessionId}-reviews` でそのタスク ID を持つ完了済みの `qa-reviewer` 実行がある場合にだけ `0` で終了します。`verify` は常に対象で、どのレビューにも理由つきの項目が必要です。同じレビューは最新の実行で判定します。レシートはエージェントを記録しないため、1 つのエージェントが自分で複数の実行を開始して完了させても検出できません。失敗すると、`--no-emit` を指定しない限り、アクティブなセッションに `gate.failed` イベントを追加します。
 
@@ -1141,7 +1149,7 @@ oma verify reviews --session-id <id> [--no-emit] [--json] [--output <format>]
 - **Scope Check:** プロジェクトルートの `.agents/results/plan-{sessionId}.json` からタスク範囲を読みます。`--workspace` がサブフォルダーや別の worktree でも同じです。`git diff` に出るファイル、または未追跡の新しいファイルが担当範囲外にあると失敗します。同じ計画の別タスクのファイル、計画より前からある新規ファイル、OMA 自身のファイルは数えません。
 - **TDD Evidence:** 該当する各タスクの選択レポートに、そのタスクの正確なタスク ID と、空でない独自の `red:` と `green:` のエントリがあることを求めます。別のセッションや再試行のレポートで、選択したレポートを置き換えることはできません。
 - **Hardcoded Secrets:** `.py`、`.ts`、`.tsx`、`.js`、`.dart` ファイルを調べ、`password = "..."` や `api_key = "..."` のようなパターンを検出します（テスト/例ファイルは除外）。Git が追跡しているファイルと無視していないファイルだけを読みます。
-- **Test Smells:** 作業ツリーが `HEAD` から変更したテストファイル（未追跡ファイルを含む）を、何も実行せずに解析し、コードの内容にかかわらず通ってしまうテストがあれば失敗します。JS/TS は `oxc-parser`（`JS001`〜`JS007`）、Python は標準ライブラリの `ast`（`TS001`〜`TS005`）で解析します。意図的な例外には `test-smell: ignore[CODE] <理由>` コメントを付けます。
+- **Test Smells:** 作業ツリーが `HEAD` から変更したテストファイル（未追跡ファイルを含む）を解析し、コードの内容にかかわらず通ってしまうテストがあれば失敗します。コードは一切実行しません。JS/TS（`*.test.*`、`*.spec.*`、`__tests__/`）は `oxc-parser` で解析します。対象はアサーションなし（`JS001`）、フォーカスされたテスト（`JS002`）、スキップされたテスト（`JS003`）、重複タイトル（`JS004`）、重複フック（`JS005`）、未待機の Promise（`JS006`）、トートロジーアサーション（`JS007`）です。Python（`test_*.py`、`*_test.py`）は `uv run --no-project python`（フォールバックは `python3`）経由で標準ライブラリの `ast` を使って解析します。対象はアサーションなし（`TS001`）、`if`/`for`/`while`/`except` の中にしかアサーションがない（`TS002`）、握りつぶされた例外（`TS003`）、無条件スキップまたは非厳格 `xfail`（`TS004`）、トートロジー（`TS005`）です。クラッシュしないことだけを確かめるテストはその旨をタイトルかコメントに明記します（`smoke`、`does not throw`）。その他の意図的な例外には、報告行またはその 1 行上のコメントに `test-smell: ignore[CODE] <reason>` を付けます。テストファイルに変更がなければスキップされ、変更されたテストファイルを解析できない場合は警告します。`--json` はすべての検出結果を `details` に一覧表示します。
 - **TODO/FIXME コメント:** `TODO`、`FIXME`、`HACK`、`XXX` コメントを数え、見つかった場合は警告します。
 
 **エージェント種別ごとの追加チェック:**
@@ -1185,6 +1193,12 @@ oma verify agent backend --json
 
 # Verify one run's scope and evidence
 oma verify agent backend --run-id run-123 --json
+
+# Check that the /oma-mode judge ran as an independent run
+oma verify judge --session-id 20260101-120000
+
+# Check that each due /ultrawork review ran as a run of its own
+oma verify reviews --session-id 20260101-120000
 ```
 
 ### hook run {#hook}
@@ -1693,7 +1707,7 @@ oma describe [command-path]
 |:-----|:-----|:-----------|
 | `command-path` | 任意 | 説明するコマンド。省略時はルートプログラムを説明します。 |
 
-**動作:** コマンド名、説明、引数、オプション、サブコマンドを含む JSON オブジェクトを出力します。AI エージェントが利用可能な CLI 機能を理解するために使います。パスは `skill eval` のように空白で区切ります。コロン形式やその他の削除された表記は `Unknown command` を返します。
+**動作:** コマンド名、説明、引数、オプション、サブコマンドを含む JSON オブジェクトを出力します。AI エージェントが利用可能な CLI 機能を理解するために使います。パスは `skill eval` のように空白で区切ります。コロン形式やその他の削除された表記は `Unknown command` を返します。応答は常に JSON であるため、`--json` は受け付けられますが何も変わりません。
 
 **例:**
 ```bash
@@ -1749,7 +1763,7 @@ oma docs i18n --json --min-severity HIGH
 oma docs lint --json --locales ko,ja
 ```
 
-`verify` はローカル参照を確認し `docs/generated/doc-refs.json` を再生成します。`--urls-sync` は任意の `lychee` URL パスを待ちます。`sync` のデフォルトはステージ済み変更、次に `HEAD~1..HEAD` で、`{doc, changedFiles, matchedRefs}` 候補を出力します。`i18n` は原文と翻訳の構造的なずれ、`lint` は翻訳文書のスタイル問題を報告します。どちらも `web/docs` と `web/i18n` の Docusaurus フォルダーを読みます。別の場所は [`oma-config.yaml` の `docs.i18n`](../guide/configuration-reference.md) で指定します。読む文書が見つからない検査はエラーで終了します。これらのサブコマンドは docs を自動編集しません。
+`verify` はローカル参照を確認し `docs/generated/doc-refs.json` を再生成します。`--urls-sync` は任意の `lychee` URL パスを待ちます。`sync` のデフォルトはステージ済み変更、次に `HEAD~1..HEAD` で、`{doc, changedFiles, matchedRefs}` 候補を出力します。`i18n` は原文と翻訳の構造的なずれ、`lint` は翻訳文書のスタイル問題（`cjk-em-dash`、`wrong-language`、`broken-bold`）を報告します。どちらも `web/docs` と `web/i18n` の Docusaurus フォルダーを読みます。別の場所は [`oma-config.yaml` の `docs.i18n`](../guide/configuration-reference.md) で指定します。読む文書が見つからない検査はエラーで終了します。これらのサブコマンドは docs を自動編集しません。
 
 ### slide {#slide}
 
@@ -1853,11 +1867,26 @@ oma agent verify "<run-id>" --required
 # Or record one check and its real exit code
 oma agent verify "<run-id>" -- bun run test
 oma agent finish "<run-id>" "<claim-path>"
-# Inspect, then resume a session
+# Inspect, recheck without agents, or resume a session
 oma agent resume "$SESSION_ID" --dry-run
+oma agent resume "$SESSION_ID" --no-agents
+# Run failed checks again, for example after a service was down
+oma agent resume "$SESSION_ID" --no-agents --rerun-failed
+# Preview or restore delivered files that changed after a claim
+oma agent restore "<run-id>" --dry-run
+oma agent restore "<run-id>"
 ```
 
-`agent context` はグラフで選択したコンテキストを読み込み、`begin` は実行 ID と申告パスを出力して開始し、このチェックアウトにセッションのプランがなければ警告します。`verify` はその実行 ID を受け取り、固定チェック（`--required`）を実行するか、`--affected` で絞るか、`--` の後のコマンドを実行してその終了コードを記録します。`finish` は実行 ID と申告ファイルのパスを受け取ります。`agent resume <session-id> --dry-run` は準備済みで再利用可能なタスクを報告し、`agent resume <session-id> --max-attempts <n>`（デフォルト `3`）はプランが許可するタスクだけを再試行します。`agent verify` と `agent resume` は、別のプロジェクトを対象にする `--project-root <path>` を受け付けます。プランと申告形式は [エージェントの結果と再開](../guide/agent-results-and-resume.md) を参照してください。これらは OMA 実行契約用で、通常の作業には `agent spawn` や `agent review` を使えます。
+- `agent context`: ロール向けにグラフで選択したコンテキストを読み込みます。
+- `agent begin`: 実行を開始し、生成した実行 ID と `claimPath` を出力します。このチェックアウトにセッションのプランがない場合は警告します。
+- `agent verify`: 固定チェック（`--required`）を実行するか、`--affected` で対象を絞るか、`--` の後のコマンドを実行します。stdout には JSON のレシートのみを出力し、チェックの出力は stderr に送ります。
+- `agent finish`: クレームを記録し、判定前に未実行または古いチェックを実行します。`begin` より前に書かれたファイルや別の実行の `claimPath` は拒否し、実行を開いたまま残します。
+- `agent resume`: `--dry-run` では各タスクを `reused`、`ready`（`due`: `recheck` または `agent`）、`running`、`blocked` に分類します。`--no-agents` ではエージェントを起動せずに必要な再チェックを実行して判定します。`--rerun-failed` はファイルが変更されていなくても失敗したチェックを再実行します。`--max-attempts <n>`（デフォルト `3`）はプランが許可するエージェント再試行の上限を設定します。
+- `agent restore <run-id> [files...]`: `finish` 時に保存したコピーから納品ファイルをバイト単位で復元し、置き換えた内容のコピーも残します。`--dry-run` は何も書き込まず stdout に JSON、stderr に diff を出力します。現在の内容が別の承認済みクレームに必要なファイルは、明示的に名前を指定しない限り変更されません。
+
+自動チェックをスキップするには、`agent finish`、`agent resume`、`agent spawn` に `--no-recheck` を渡します。省略すると呼び出し元の権限で実行されます（`spawn` はエージェントのサンドボックス外、ネイティブエージェントが自分で `finish` を呼ぶ場合はそのサンドボックス内）。`agent verify`、`agent finish`、`agent restore`、`agent resume` は別のプロジェクトを対象にする `--project-root <path>` を受け付けます。
+
+プランとクレーム形式は [エージェント結果と再開](../guide/agent-results-and-resume.md) を参照してください。これらは OMA 実行契約用で、通常の作業には `agent spawn` や `agent review` を使えます。
 
 ### memory {#memory}
 
@@ -1870,7 +1899,7 @@ oma memory import --source claude --since 7d --dry-run --json
 oma memory gc --scope sessions --keep 20 --dry-run --json
 ```
 
-`memory gc --scope` は `all`（デフォルト）、`sessions`、`serena` を受け付けます。`--max-age <duration>` には `50d` のような単位が必要で、`0` は期間による削除を無効にします。
+`memory gc --scope` は `all`（デフォルト）、`sessions`、`serena` を受け付けます。`--max-age <duration>` には `50d` のような単位が必要で、`0` は期間による削除を無効にします。セッションを削除する際、`memory gc` は削除対象セッションの実行だけが参照する納品ファイルのコピーと作業ツリースナップショットも削除します（JSON の `prunedRunFiles`）。実行レコード自体は残ります。
 
 `memory keys` は Honcho 接続または埋め込み認証情報を設定し、`--dry-run` はキーを読み書きせず宛先を表示します。`memory setup` は AgentMemory エンドポイントを準備し、`--install` または `--start` を任意で指定できます。`memory daemon` と `memory service` はローカルプロセスまたは OS サービス連携を管理します。`memory maintain backup|prune|vacuum`、`memory retry drain`、`memory upgrade`、`memory gc` は保守操作です。適用前に JSON または dry-run の出力を確認してください。バックアップは `~/.agentmemory` をコピーし、AgentMemory が別のフォルダーにストアを置いている場合は、そのフォルダーも `data-dir/` としてコピーします。
 

@@ -251,6 +251,7 @@ Zadania między dostawcami oraz `model_preset: free` używają `oma agent spawn`
 | `/architecture` | Nietrwały | Diagnoza architektury, porównanie i zapisy decyzji | Przegląd granic albo wybór architektury |
 | `/convert` | Nietrwały | Kierowanie konwersji dokumentów do właściwej umiejętności | Konwersja plików źródłowych PDF, HWP/HWPX albo Office |
 | `/docs` | Nietrwały | Weryfikacja dokumentacji i propozycje synchronizacji celowane diffem | Sprawdzanie dokumentacji względem bieżącej bazy kodu |
+| [`/unslop`](../core-concepts/workflows.md#unslop) | Nietrwały | Przejrzenie całej strony, a potem skrócenie i wyostrzenie tekstu | Interfejs produktu, strony docelowe i szkice |
 | `/explain` | Nietrwały | Generowanie offline'owego objaśnienia HTML dla zmiany kodu lub tematu, walidacja przez `oma explain validate` i otwarcie przez `oma explain render --open` | Nauczanie na podstawie diffu, PR-a, brancha albo zakresu commitów lub objaśnianie tematu |
 | `/recap` | Nietrwały | Podsumowanie pracy z historii obsługiwanych narzędzi AI | Retrospektywa dnia lub okresu |
 | `/schedule` | Nietrwały | Rejestrowanie cyklicznych zadań agentów | Nocne podsumowania, skany albo porządki |
@@ -345,7 +346,7 @@ Gdy uruchamiasz `oma agent spawn`, CLI:
 3. Składa prompt agenta z podstawowych reguł SKILL.md, protokołu wykonania i zasobów właściwych dla zadania
 4. Uruchamia agenta jako niezależny proces CLI
 5. Zapisuje ustrukturyzowane potwierdzenie uruchomienia w `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` i wstrzykuje ścieżkę twierdzenia
-6. Agent zapisuje twierdzenie strukturalne; czytelne dla człowieka pliki Markdown postępu i wyniku są dodatkiem
+6. Agent zapisuje twierdzenie strukturalne; na końcu proces nadrzędny uruchamia przypięte sprawdzenia pominięte przez agenta lub nieaktualne przed sfinalizowaniem uruchomienia. Czytelne dla człowieka pliki Markdown postępu i wyniku są dodatkiem
 
 ### Magazyn pamięci projektu
 

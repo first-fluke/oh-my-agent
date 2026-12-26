@@ -251,6 +251,7 @@ oma stats get
 | `/architecture` | 비지속 | 아키텍처 진단, 비교, 결정 기록을 수행합니다 | 경계를 검토하거나 아키텍처를 선택할 때 |
 | `/convert` | 비지속 | 문서 변환을 알맞은 스킬로 전달합니다 | PDF, HWP/HWPX, Office 원본 파일을 변환할 때 |
 | `/docs` | 비지속 | 문서 검증과 diff 대상 동기화 제안을 수행합니다 | 문서를 현재 코드베이스와 대조할 때 |
+| [`/unslop`](../core-concepts/workflows.md#unslop) | 비지속 | 페이지 전체를 검토한 뒤 문구를 다듬습니다 | 제품 UI, 랜딩 페이지, 초안 |
 | `/explain` | 비지속 | 코드 변경이나 주제를 다루는 오프라인 HTML 설명서를 만들고, `oma explain validate`로 검증한 뒤 `oma explain render --open`으로 엽니다 | diff, PR, 브랜치 또는 커밋 범위를 설명하거나 주제를 설명할 때 |
 | `/recap` | 비지속 | 지원되는 AI 도구 이력에서 작업을 요약합니다 | 일일 또는 기간별 회고 |
 | `/schedule` | 비지속 | 반복 에이전트 작업을 등록합니다 | 야간 회고, 스캔 또는 정기 관리 작업 |

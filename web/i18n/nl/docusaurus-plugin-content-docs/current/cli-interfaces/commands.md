@@ -103,7 +103,7 @@ oma install --web-search native --code-intelligence gortex --semantic-memory age
 
 | Optie | Toegestane waarden |
 |:-------|:----------------|
-| `--preset <name>` | Een van de tien [benoemde skillpresets](../getting-started/installation.md#presets), zoals `frontend`, `research` of `all`. Een individuele Custom-selectie maak je in het interactieve menu. |
+| `--preset <name>` | Een rol-installatiepreset (`all`, `engineer`, `researcher` of `marketing`) of een oudere preset met alleen skills (`frontend`, `research`, `fullstack` en de andere [benoemde skillpresets](../getting-started/installation.md#presets)). Een individuele Custom-selectie maak je in het interactieve menu. |
 | `--web-search <provider>` | `native`, `brave` |
 | `--code-intelligence <provider>` | `oma-code`, `gortex` |
 | `--semantic-memory <provider>` | `agentmemory`, `honcho`, `none` |
@@ -112,12 +112,12 @@ oma install --web-search native --code-intelligence gortex --semantic-memory age
 
 `--web-search`, `--code-intelligence` en `--semantic-memory` behouden de opgeslagen providerkeuze wanneer je ze weglaat. `--honcho-url` en `--honcho-workspace` configureren een nieuwe Honcho-verbinding wanneer die provider is geselecteerd. De rootvlag `-y, --yes` slaat vragen over en gebruikt standaardwaarden; `--global` richt zich op `$OMA_HOME/.agents/` (standaard `~/.oma/.agents/`). Een projectinstallatie blijft in `<cwd>/.agents/`, ook wanneer `OMA_HOME` is ingesteld.
 
-`--preset` heeft voorrang op de interactieve skillvraag en op de standaard `all` bij onbeheerde installatie. Onbekende namen, lege waarden en `custom` worden vóór de installatie geweigerd. De optie selecteert skillinhoud; ze filtert geen gedeelde bestanden, workflow- of agentdefinities, hooks of providerconfiguratie, en behoudt andere geïnstalleerde skills. [Workflowafhankelijkheden](../getting-started/installation.md#workflows-that-need-skills-outside-a-preset) kunnen daardoor afwijken van de geselecteerde bundel.
+`--preset` heeft voorrang op de interactieve presetvraag en op de standaard `all` bij onbeheerde installatie. Onbekende namen, lege waarden en `custom` worden vóór de installatie geweigerd. Een rolbundel vult de skilllijst, de selectie voor de DevTools-browser-MCP en de code-intelligence-provider vooraf in en wordt op het hoogste niveau opgeslagen als `preset:` in `.agents/oma-config.yaml`; elke vooraf ingevulde waarde kan nog steeds bij de eigen prompt worden gewijzigd. Een oudere naam met alleen skills selecteert alleen skillinhoud. Geen van beide lagen filtert gedeelde bestanden, workflow- of agentdefinities of hooks, en beide behouden andere geïnstalleerde skills. [Workflowafhankelijkheden](../getting-started/installation.md#workflows-that-need-skills-outside-a-preset) kunnen daardoor afwijken van de geselecteerde bundel.
 
 **Wat het doet:**
 1. Controleert op de legacy-map `.agent/` en migreert die naar `.agents/` als die bestaat.
 2. Detecteert in de interactieve modus andere agenttools en vraagt of die moeten worden verwijderd (standaard: behouden). Installaties met `--yes`, `OMA_YES` en in CI behouden ze; `oma update` biedt geen verwijdering aan.
-3. Gebruikt `--preset` als die is opgegeven; vraagt anders in de interactieve modus om een skillpreset of een individuele Custom-selectie. Een onbeheerde setup gebruikt standaard `all`.
+3. Gebruikt `--preset` als die is opgegeven; vraagt anders in de interactieve modus eerst om een installatiepreset (de vooraf ingevulde skills kunnen worden bijgesteld of via Custom-selectie worden vervangen) en hergebruikt de opgeslagen `preset:` bij een onbeheerde herinstallatie. Een nieuwe onbeheerde setup zonder `--preset` installeert elke skill.
 4. Als Backend is geselecteerd, vraagt het om de taalvariant (Python, Node.js, Rust, Other).
 5. Vraagt welke CLI-tools moeten worden geconfigureerd.
 6. Downloadt de nieuwste tarball uit het register.
@@ -197,7 +197,7 @@ oma doctor --profile
 Werk skills bij naar de nieuwste versie uit het register.
 
 ```text
-oma update [-f, --force] [--with-new-skills] [--ci] [-y, --yes] [--all] [--vendor <vendors>]
+oma update [-f, --force] [--with-new-skills] [--ci] [-y, --yes] [--all] [--vendor <vendors>] [--preset <name>]
 ```
 
 **Opties:**
@@ -205,12 +205,13 @@ oma update [-f, --force] [--with-new-skills] [--ci] [-y, --yes] [--all] [--vendo
 | Vlag | Beschrijving |
 |:-----|:-----------|
 | `-f, --force` | Overschrijf door de gebruiker aangepaste configuratiebestanden (`oma-config.yaml`, `mcp.json`) |
-| `--with-new-skills` | Installeer skills die nieuw zijn in deze release; zonder deze vlag worden alleen al geïnstalleerde skills vernieuwd. |
+| `--with-new-skills` | Installeer skills die nieuw zijn in deze release; zonder deze vlag beslist de opgeslagen installatiepreset (`all` neemt nieuwe skills mee, de gecureerde rolbundels niet), anders worden alleen al geïnstalleerde skills vernieuwd. |
 | `--ci` | Voer uit in niet-interactieve CI-modus (vragen overslaan, gewone tekstuitvoer) |
 | `-y, --yes` | Sla vragen over. Het vendorbereik blijft gelijk: alleen bestaande vendormappen worden bijgewerkt, tenzij `--all` of `--vendor` is opgegeven. |
 | `--allow-downgrade` | Vervangt nieuwere geïnstalleerde assets door de release van deze oudere CLI. Zonder de vlag werkt `oma update` eerst de CLI bij en stopt, of eindigt met een fout en het uit te voeren commando, zonder assets te schrijven (interactief kan het in plaats daarvan om bevestiging vragen). |
 | `--all` | Maak alle ondersteunde projectgebonden vendors aan of werk ze bij. |
 | `--vendor <vendors>` | Maak specifieke vendors aan of werk ze bij. Accepteert een kommagescheiden lijst, zoals `claude,qwen`. |
+| `--preset <name>` | Installatiepreset om opnieuw toe te passen en op te slaan (`all`, `engineer`, `researcher` of `marketing`). Zonder deze optie bepaalt de opgeslagen `preset:` het beleid voor nieuwe skills. Ook geaccepteerd als `oma update mcp --preset <name>`, waarmee de vooraf gekozen browser van de bundel opnieuw wordt toegepast. |
 
 **Wat het doet:**
 1. Neemt de versie van de draaiende CLI als de te installeren release (`bunx oh-my-agent@25.9.0 update` installeert 25.9.0).
@@ -250,7 +251,7 @@ oma update --vendor claude,qwen
 oma update mcp --ci
 ```
 
-`oma update mcp` heeft eigen opties `--yes`, `--ci`, `--all` en `--vendor <vendors>`. Het kiest ondersteunde browser-MCP-servers (Aside, Chrome DevTools of Firefox DevTools; ego lite CLI) voor de geselecteerde projectgebonden vendors.
+`oma update mcp` heeft eigen opties `--yes`, `--ci`, `--all`, `--vendor <vendors>` en `--preset <name>`. Het kiest ondersteunde browser-MCP-servers (Aside, Chrome DevTools of Firefox DevTools), of de ego lite CLI, voor de geselecteerde projectgebonden vendors.
 
 ### uninstall
 
@@ -261,7 +262,13 @@ oma uninstall --dry-run
 oma uninstall --yes
 ```
 
-`--dry-run` somt verwijderingen op zonder bestanden te wijzigen. `--yes` slaat de bevestigingsvraag over. Het commando behoudt `oma-config.yaml`, `mcp.json` en door de gebruiker geschreven skills volgens de geregistreerde commandoomschrijving. Als de preview een bestand bevat dat je nog nodig hebt, stop dan en bewaar de dry-run-uitvoer voor beoordeling.
+`--dry-run` somt verwijderingen op zonder bestanden te wijzigen. `--yes` slaat de bevestigingsvraag over. Het commando behoudt `oma-config.yaml`, `mcp.json` en de skills, agents, workflows en regels die je zelf hebt geschreven.
+
+In de hostmappen verwijdert het OMA's hooks, plug-ins, gegenereerde agents en regels, MCP-items die `oma` starten, en het OMA-blok in `AGENTS.md`. Je eigen items in dezelfde bestanden blijven staan; de preview markeert zulke bestanden met `~`. Andere instellingen die OMA heeft toegevoegd, zoals machtigingen, `env`, browser-MCP-servers, `.gitignore`-regels en `.githooks/`, blijven ook staan.
+
+De AgentMemory-service, `oma-code` en de timers die oudere versies voor Serena hebben ingesteld dienen elk project op de machine, dus alleen `oma uninstall --global` verwijdert ze.
+
+Als de preview een bestand bevat dat je nog nodig hebt, stop dan en bewaar de dry-run-uitvoer voor beoordeling.
 
 ### link
 
@@ -299,7 +306,7 @@ Zonder `--global` richt link zich op `<cwd>/.agents/`; met deze vlag op `~/.oma/
 5. Verwijdert oma's oude items uit elke vendormap, niet alleen van de vendors die worden gelinkt: links en gegenereerde bestanden waarvan de workflow of skill niet meer bestaat, en alle items als de vendor `.agents/skills` zelf leest. Een bestand dat je zelf hebt geschreven of gewijzigd blijft staan. `--dry-run` toont wat verwijderd zou worden
 6. Schrijft elke server met een adres (`url`) uit `.agents/mcp.json` naar het MCP-bestand van elke vendor, in de vorm die deze vendor verwacht, en toont waar je je ervoor aanmeldt. Een vendor behoudt een server die hij al onder die naam heeft; Cursor en Antigravity volgen het gedeelde bestand. Een server die OMA naar Claude Code, Cursor of Antigravity kopieerde, wordt verwijderd zodra hij uit het gedeelde bestand verdwijnt, tenzij je de vermelding hebt gewijzigd. Een server waarvan de headers of het adres een sleutel of een verwijzing bevatten, gaat naar geen andere vendor; link noemt de vendors die hem missen
 
-Gebruik dit na het bewerken van `.agents/agents/`, `.agents/workflows/`, `.agents/rules/`, `.agents/mcp.json` of hookdefinities.
+Gebruik dit na het bewerken van `.agents/agents/`, `.agents/skills/`, `.agents/rules/`, `.agents/mcp.json` of hookdefinities.
 
 **Modelgedrag:**
 - Native dispatch naar dezelfde vendor gebruikt het model uit het gegenereerde vendor-agentbestand.
@@ -550,6 +557,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [--vendor <vendor>] [-w <worksp
 | `--isolation <mode>` | Isolatiemodus per spawn. Ondersteunt momenteel `worktree`: maakt een verse git-worktree aan op `${tmpdir}/oma-worktrees/{sessionId}/{agentId}` op branch `oma/{sessionId}/{agentId}` en voert de agent daar uit. De worktree blijft na afloop behouden, met de niet-gecommitte wijzigingen van de agent; de commando's om ze te bekijken, te committen, te mergen of weg te gooien worden afgedrukt (geen automatische merge). |
 | `--read-only` | Voor een reviewer: de agent wijzigt geen bestand, en zijn laatste bericht wordt als rapport opgeslagen in `.agents/results/`. `claude`, `codex`, `grok` en `qwen` starten met de opties van [`agent review`](#agent-review); daar staat ook wat zo'n agent kan en welke versie nodig is. `pi` start zonder zijn bewerkings- en shelltools. Elke andere vendor heeft een `read_only_flag` in zijn configuratie nodig en wordt zonder die vlag geweigerd. |
 | `--fallback-vendors <vendors>` | Kies expliciet voor een geordende, kommagescheiden keten van maximaal drie geconfigureerde CLI-vendors. Doorgaan vereist een herkende quota-, rate-limit- of tijdelijke fout en een nieuw safe-handoff-checkpoint. |
+| `--no-recheck` | Sla het uitvoeren van ontbrekende of verouderde controles bij het afronden van de run over. Zonder deze optie voert het bovenliggende proces ze uit met jouw rechten buiten de sandbox van de agent. |
 
 **Volgorde voor vendorresolutie:** vlag `--vendor` > `agents:`-overschrijving in `oma-config.yaml` > standaardwaarden van agenten in de actieve `model_preset`.
 
@@ -628,7 +636,7 @@ oma agent status <session-id> [agent-ids...] [--project-root <path>]
 | `--project-root <path>` | Project waarvan runrecords, memories en PID-bestanden worden gecontroleerd | Huidige map |
 
 **Statuswaarden:**
-- `running`, `completed`, `partial`, `blocked`, `failed`: de status van het nieuwste runrecord voor die agent in de sessie. Een `running`-record waarvan het runnerproces is verdwenen, wordt gemeld als `failed`. De korte en de lange naam van een rol (`backend`, `backend-engineer`) vinden dezelfde runs.
+- `running`, `completed`, `partial`, `blocked`, `failed`: de status van het nieuwste runrecord voor die agent in de sessie. `running` verschijnt ook terwijl OMA aan het eind van `finish` en `spawn` ontbrekende of verouderde controles van een claim uitvoert. Een `running`-record waarvan het runnerproces is verdwenen, wordt gemeld als `failed`. De korte en de lange naam van een rol (`backend`, `backend-engineer`) vinden dezelfde runs.
 - `stale`: de run is vastgelegd als `completed`, maar het bewijs ervan valideert niet meer.
 - `legacy-<status>`, `unverified`, `legacy-completed`: gelezen uit een ouder `result-<agent>.md`-bestand of een tijdelijk statusbestand wanneer er geen runrecord bestaat.
 - `running` / `crashed` uit een PID-bestand: het proces leeft, of het is verdwenen.
@@ -1137,7 +1145,7 @@ oma verify reviews --session-id <id> [--no-emit] [--json] [--output <format>]
 
 Wanneer meerdere sessieplannen of runreceipts overeenkomen, faalt de verificatie en vraagt die om een expliciete identiteit, in plaats van een bestand op naam te kiezen. Een nieuwe run zonder rapport kan het rapport van een eerdere run niet hergebruiken. `--run-id` controleert de agent en workspace van de receipt voordat de sessie/taak ervan wordt gebruikt. Geef zonder lokale receipt alle drie de ID's op. Legacy TDD-rapporten zonder scope worden alleen geaccepteerd met het legacy-plan `.agents/plan.json`.
 
-`verify judge` is de judge-gate van `/oma-mode`. Het leest alleen artefacten en eindigt met `0` wanneer het judge-rapport is gebonden aan een afgeronde `judge`- (of `qa-reviewer`-)run-receipt in de sessie `{sessionId}-judge` waarvan de workspace-fingerprint nog overeenkomt, of wanneer het sessiebestand `judge-inline-fallback at iteration {N}` vermeldt; anders eindigt het met `1` en noemt het de reden. Ook elke iteratie na de vijfde, de limiet van `/oma-mode`, eindigt met `1`. `warning:`-regels blokkeren niet: één meldt een judge die leverancier en model deelt met de implementeerder.
+`verify judge` is de judge-gate van `/oma-mode`. Het leest alleen artefacten en eindigt met `0` wanneer `.agents/results/result-judge-{sessionId}-iter{N}.md` via inhoudshash is gebonden aan een afgeronde `judge`- (of `qa-reviewer`-)run-receipt in de sessie `{sessionId}-judge` waarvan de workspace-fingerprint nog overeenkomt, of wanneer het sessiebestand `judge-inline-fallback at iteration {N}` vermeldt. Het controleert de laatste iteratie tenzij `--iteration` er een aanwijst, en eindigt anders met `1` met de reden en een herstelactie — ook voor elke iteratie na de vijfde, de limiet van `/oma-mode` — waarbij een `gate.failed`-gebeurtenis aan de actieve sessie wordt toegevoegd tenzij `--no-emit` is opgegeven. Elke `warning:`-regel blokkeert niet: één meldt een inline judge, een andere een judge die leverancier en model deelt met de implementeerder.
 
 `verify reviews` is de reviewcontrole van `/ultrawork`. Het leest `.agents/results/reviews-{sessionId}.json`, de vastlegging van de benodigde reviews, en de uitvoeringsbewijzen. Het eindigt alleen met `0` wanneer elke benodigde review (`plan`, `verify`, `refine`, `flow`, `release`) een voltooide `qa-reviewer`-run met die taak-id heeft in de sessie `{sessionId}-reviews`. `verify` is altijd nodig, elke review heeft een vermelding met reden nodig en de nieuwste run van een review telt. Een bewijs noemt geen agent, dus een agent die zelf meerdere runs begint en afrondt, wordt niet opgemerkt. Bij een mislukking wordt een `gate.failed`-gebeurtenis aan de actieve sessie toegevoegd, tenzij `--no-emit` is opgegeven.
 
@@ -1147,7 +1155,7 @@ Het geregistreerde pad is `verify agent`; de oude spelling op hoofdniveau `oma v
 - **Scopecontrole**: leest de taakscopes uit `.agents/results/plan-{sessionId}.json` in de projectroot, ook als `--workspace` een submap of een eigen worktree is. Faalt op een bestand uit `git diff`, of een nieuw niet-gevolgd bestand, buiten de scope van de agent. Bestanden van een andere taak uit het plan, nieuwe bestanden van vóór het plan en OMA's eigen bestanden tellen niet mee.
 - **TDD-bewijs**: vereist dat het geselecteerde rapport van elke toepasselijke taak de exacte taak-ID en eigen, niet-lege `red:`- en `green:`-items bevat. Rapporten uit een andere sessie of nieuwe poging kunnen het geselecteerde rapport niet vervangen.
 - **Hardcoded secrets**: scant `.py`-, `.ts`-, `.tsx`-, `.js`- en `.dart`-bestanden op patronen zoals `password = "..."` en `api_key = "..."` (test- en voorbeeldbestanden uitgesloten). Alleen bestanden die Git volgt of niet negeert worden gelezen.
-- **Test Smells**: parset de testbestanden die de working tree ten opzichte van `HEAD` wijzigt (plus untracked bestanden) zonder iets uit te voeren, en faalt bij tests die slagen wat de code ook doet. JS/TS via `oxc-parser` (`JS001`–`JS007`), Python via de `ast` uit de standaardbibliotheek (`TS001`–`TS005`). Een bewuste uitzondering krijgt het commentaar `test-smell: ignore[CODE] <reden>`.
+- **Test Smells**: parset de testbestanden die de working tree ten opzichte van `HEAD` wijzigt (plus untracked bestanden) en faalt bij tests die slagen wat de code ook doet. Er wordt niets uitgevoerd. JS/TS (`*.test.*`, `*.spec.*`, `__tests__/`) wordt geparset met `oxc-parser`: geen assertion (`JS001`), gefocuste test (`JS002`), overgeslagen test (`JS003`), dubbele titel (`JS004`), dubbele hook (`JS005`), zwevende promise (`JS006`), tautologische assertion (`JS007`). Python (`test_*.py`, `*_test.py`) wordt geparset met de `ast` uit de standaardbibliotheek via `uv run --no-project python`, met terugval op `python3`: geen assertion (`TS001`), assertions alleen onder `if`/`for`/`while`/`except` (`TS002`), ingeslikte uitzondering (`TS003`), onvoorwaardelijke skip of niet-strikte `xfail` (`TS004`), tautologie (`TS005`). Een test die alleen op een crash controleert, vermeldt dat in de titel of een commentaar (`smoke`, `does not throw`); elk ander bewust geval krijgt `test-smell: ignore[CODE] <reason>` in een commentaar op de gemelde regel of de regel erboven. Overgeslagen wanneer geen testbestand is gewijzigd; waarschuwt wanneer een gewijzigd testbestand niet kon worden geparset. `--json` vermeldt elke bevinding in `details`.
 - **TODO/FIXME-commentaar**: telt commentaren met `TODO`, `FIXME`, `HACK` en `XXX` (waarschuwt als er een wordt gevonden).
 
 **Agentspecifieke controles:**
@@ -1191,6 +1199,12 @@ oma verify agent backend --json
 
 # Verify one run's scope and evidence
 oma verify agent backend --run-id run-123 --json
+
+# Check that the /oma-mode judge ran as an independent run
+oma verify judge --session-id 20260101-120000
+
+# Check that each due /ultrawork review ran as a run of its own
+oma verify reviews --session-id 20260101-120000
 ```
 
 ### hook run {#hook}
@@ -1699,7 +1713,7 @@ oma describe [command-path]
 |:---------|:---------|:-----------|
 | `command-path` | Nee | Het te beschrijven commando. Zonder waarde wordt het hoofdprogramma beschreven. |
 
-**Wat het doet:** geeft een JSON-object met de naam, beschrijving, argumenten, opties en subcommando's van het commando. AI-agents gebruiken dit om de beschikbare CLI-mogelijkheden te begrijpen. Paden gebruiken spaties, bijvoorbeeld `skill eval`; vormen met een dubbele punt en andere verwijderde schrijfwijzen geven `Unknown command` terug.
+**Wat het doet:** geeft een JSON-object met de naam, beschrijving, argumenten, opties en subcommando's van het commando. AI-agents gebruiken dit om de beschikbare CLI-mogelijkheden te begrijpen. Paden gebruiken spaties, bijvoorbeeld `skill eval`; vormen met een dubbele punt en andere verwijderde schrijfwijzen geven `Unknown command` terug. `--json` wordt geaccepteerd en verandert niets, omdat het antwoord altijd JSON is.
 
 **Voorbeelden:**
 ```bash
@@ -1755,7 +1769,7 @@ oma docs i18n --json --min-severity HIGH
 oma docs lint --json --locales ko,ja
 ```
 
-`verify` controleert lokale verwijzingen en genereert `docs/generated/doc-refs.json` opnieuw; `--urls-sync` wacht op de optionele `lychee`-URL-pass. `sync` gebruikt standaard eerst gestagede wijzigingen en daarna `HEAD~1..HEAD`, en geeft kandidaten `{doc, changedFiles, matchedRefs}` uit. `i18n` rapporteert structurele drift tussen brondocumenten en vertalingen, terwijl `lint` stijlproblemen in vertaalde documenten meldt. Beide lezen `web/docs` en de Docusaurus-mappen in `web/i18n`; andere plaatsen geef je op met [`docs.i18n` in `oma-config.yaml`](../guide/configuration-reference.md). Een controle die geen document vindt, eindigt met een fout. Geen van deze subcommando's bewerkt docs automatisch.
+`verify` controleert lokale verwijzingen en genereert `docs/generated/doc-refs.json` opnieuw; `--urls-sync` wacht op de optionele `lychee`-URL-pass. `sync` gebruikt standaard eerst gestagede wijzigingen en daarna `HEAD~1..HEAD`, en geeft kandidaten `{doc, changedFiles, matchedRefs}` uit. `i18n` rapporteert structurele drift tussen brondocumenten en vertalingen, terwijl `lint` stijlproblemen in vertaalde documenten meldt (`cjk-em-dash`, `wrong-language`, `broken-bold`). Beide lezen `web/docs` en de Docusaurus-mappen in `web/i18n`; andere plaatsen geef je op met [`docs.i18n` in `oma-config.yaml`](../guide/configuration-reference.md). Een controle die geen document vindt, eindigt met een fout. Geen van deze subcommando's bewerkt docs automatisch.
 
 ### slide
 
@@ -1859,11 +1873,26 @@ oma agent verify "<run-id>" --required
 # Or record one check and its real exit code
 oma agent verify "<run-id>" -- bun run test
 oma agent finish "<run-id>" "<claim-path>"
-# Inspect, then resume a session
+# Inspect, recheck without agents, or resume a session
 oma agent resume "$SESSION_ID" --dry-run
+oma agent resume "$SESSION_ID" --no-agents
+# Run failed checks again, for example after a service was down
+oma agent resume "$SESSION_ID" --no-agents --rerun-failed
+# Preview or restore delivered files that changed after a claim
+oma agent restore "<run-id>" --dry-run
+oma agent restore "<run-id>"
 ```
 
-`agent context` laadt grafiekgeselecteerde context; `begin` start een run, print een gegenereerd run-ID plus claimpad en waarschuwt als er in deze checkout geen plan voor de sessie is; `verify` ontvangt dat run-ID en voert de vastgelegde controles uit (`--required`), beperkt ze met `--affected`, of voert het commando na `--` uit en legt de exitcode ervan vast; `finish` ontvangt het run-ID en het pad naar het claimbestand. `agent resume <session-id> --dry-run` meldt welke taken klaar en herbruikbaar zijn, en `agent resume <session-id> --max-attempts <n>` (standaard `3`) probeert alleen taken opnieuw die volgens het plan zijn toegestaan. `agent verify` en `agent resume` accepteren `--project-root <path>` om een ander project te targeten. Zie [Agentresultaten en hervatten](../guide/agent-results-and-resume.md) voor plan en claimvorm. Deze commando's zijn voor het OMA-uitvoeringscontract; voor gewoon gebruikerswerk kun je `agent spawn` of `agent review` gebruiken.
+- `agent context`: laadt door de graaf geselecteerde context voor de rol.
+- `agent begin`: start een run, print een gegenereerd run-ID en `claimPath` en waarschuwt wanneer er in deze checkout geen plan voor de sessie is.
+- `agent verify`: voert de vastgezette controles uit (`--required`), beperkt ze met `--affected` of voert het commando na `--` uit. Stdout print alleen de JSON-receipts; controle-uitvoer gaat naar stderr.
+- `agent finish`: legt de claim vast en voert vóór de beslissing ontbrekende of verouderde controles uit. Een bestand dat vóór `begin` is geschreven of het `claimPath` van een andere run wordt geweigerd, waarbij de run open blijft.
+- `agent resume`: classificeert met `--dry-run` elke taak als `reused`, `ready` (met `due`: `recheck` of `agent`), `running` of `blocked`. Met `--no-agents` voert het verschuldigde hercontroles uit en beslist zonder agents te starten. `--rerun-failed` voert ook mislukte controles opnieuw uit, ook al is er geen bestand gewijzigd. `--max-attempts <n>` (standaard `3`) begrenst de door het plan toegestane herpogingen door agents.
+- `agent restore <run-id> [files...]`: zet geleverde bestanden byte voor byte terug vanuit de bij `finish` bewaarde kopie, en bewaart een kopie van wat wordt vervangen. `--dry-run` print JSON op stdout en het diff op stderr zonder te schrijven. Een bestand waarvan de huidige inhoud door een andere geaccepteerde claim wordt vereist, blijft ongemoeid tenzij je het expliciet noemt.
+
+Geef `--no-recheck` mee aan `agent finish`, `agent resume` of `agent spawn` om automatische controles over te slaan. Anders draaien ze met de rechten van de aanroeper: buiten de sandbox van de agent voor `spawn`, en erbinnen wanneer een native agent zelf `finish` aanroept. `agent verify`, `agent finish`, `agent restore` en `agent resume` accepteren `--project-root <path>` om een ander project aan te spreken.
+
+Zie [Agentresultaten en hervatten](../guide/agent-results-and-resume.md) voor de vorm van plan en claim. Deze commando's zijn voor het OMA-uitvoeringscontract; voor gewoon gebruikerswerk kun je `agent spawn` of `agent review` gebruiken.
 
 ### memory
 
@@ -1876,7 +1905,7 @@ oma memory import --source claude --since 7d --dry-run --json
 oma memory gc --scope sessions --keep 20 --dry-run --json
 ```
 
-`memory gc --scope` accepteert `all` (standaard), `sessions` of `serena`. `--max-age <duration>` heeft een eenheid nodig, bijvoorbeeld `50d`; `0` schakelt opschonen op basis van leeftijd uit.
+`memory gc --scope` accepteert `all` (standaard), `sessions` of `serena`. `--max-age <duration>` heeft een eenheid nodig, bijvoorbeeld `50d`; `0` schakelt opschonen op basis van leeftijd uit. Bij het opschonen van sessies verwijdert `memory gc` ook kopieën van geleverde bestanden en werkboom-snapshots die alleen door runs van verwijderde sessies worden genoemd (`prunedRunFiles` in de JSON); de runrecords zelf blijven behouden.
 
 `memory keys` configureert Honcho-verbinding of embeddingcredentials; `--dry-run` toont bestemmingen zonder sleutels te lezen of schrijven. `memory setup` bereidt een AgentMemory-endpoint voor en kan dit optioneel `--install`eren of `--start`en. `memory daemon` en `memory service` beheren lokale processen of OS-service-integratie. `memory maintain backup|prune|vacuum`, `memory retry drain`, `memory upgrade` en `memory gc` zijn onderhoudsacties; inspecteer hun JSON- of dry-run-uitvoer voordat je ze toepast. Een back-up kopieert `~/.agentmemory` en, als AgentMemory zijn opslag in een andere map bewaart, ook die map als `data-dir/`.
 
@@ -1893,7 +1922,7 @@ Begin met de offline commando's. Commando's die als **live** zijn gemarkeerd, ro
 | Vastgelegde utilityverdicten opnieuw afspelen | `oma skill eval --skill <id>` (mock, de standaard) | Geen | Niets | Taakfixtures in `.agents/eval/<id>/` met vastgelegde `_rollouts/`; minstens 5 scorebare taken voor een beslissing |
 | Skillutility meten | `oma skill eval --skill <id> --live [--record]` | **Live**: een baseline- en een treatment-arm per taak (herhaald met `--trials`), plus judge-aanroepen | `_rollouts/` alleen met `--record` | Taakfixtures |
 
-md) voor resultaten als "no coverage" of "insufficient".
+Zie [Probleemoplossing](../guide/troubleshooting.md) voor resultaten als "no coverage" of "insufficient".
 
 ### skill audit {#skills-audit}
 

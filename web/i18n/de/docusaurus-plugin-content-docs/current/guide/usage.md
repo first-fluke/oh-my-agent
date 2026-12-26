@@ -251,6 +251,7 @@ Cross-Vendor-Aufgaben und `model_preset: free` verwenden `oma agent spawn`. Der 
 | `/architecture` | Nicht-persistent | Architektur diagnostizieren, Optionen vergleichen und Entscheidungsprotokolle erstellen | Grenzen prüfen oder Architektur wählen |
 | `/convert` | Nicht-persistent | Dokumentkonvertierung an den passenden Skill routen | PDF-, HWP/HWPX- oder Office-Quelldateien konvertieren |
 | `/docs` | Nicht-persistent | Dokumentation verifizieren und diffbezogene Sync-Vorschläge erstellen | Docs gegen die aktuelle Codebasis prüfen |
+| [`/unslop`](../core-concepts/workflows.md#unslop) | Nicht-persistent | Die gesamte Seite prüfen, dann Texte straffen | Produkt-UI, Landingpages und Entwürfe |
 | `/explain` | Nicht-persistent | Offline-HTML-Erklärer für eine Codeänderung oder ein Thema erzeugen, mit `oma explain validate` validieren und mit `oma explain render --open` öffnen | Diff, PR, Branch oder Commit-Bereich erklären oder ein Thema erläutern |
 | `/recap` | Nicht-persistent | Arbeit über unterstützte KI-Tool-Historien zusammenfassen | Tages- oder Zeitraum-Retrospektiven |
 | `/schedule` | Nicht-persistent | Wiederkehrende Agentenjobs registrieren | Nächtliche Recaps, Scans oder Wartung |
@@ -345,7 +346,7 @@ Bei `oma agent spawn` führt die CLI aus:
 3. Agenten-Prompt aus SKILL.md-Kernregeln, Ausführungsprotokoll und aufgabenrelevanten Ressourcen zusammensetzen
 4. Agenten als unabhängigen CLI-Prozess starten
 5. Einen strukturierten Ausführungsbeleg (Receipt) unter `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` aufzeichnen und einen Pfad zur Ergebnisdeklaration (Claim) injizieren
-6. Der Agent schreibt eine strukturierte Ergebnisdeklaration (Claim); lesbare Fortschritts- und Ergebnis-Markdown-Dateien sind ergänzend
+6. Der Agent schreibt eine strukturierte Ergebnisdeklaration (Claim); am Ende führt der übergeordnete Prozess fehlende oder veraltete festgelegte Prüfungen aus, bevor er den Lauf abschließt. Lesbare Fortschritts- und Ergebnis-Markdown-Dateien sind ergänzend
 
 ### Projekt-Memory-Speicher
 

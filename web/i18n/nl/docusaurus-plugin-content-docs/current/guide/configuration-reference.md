@@ -41,6 +41,8 @@ wijzigen de identiteit of geheugenscope van het huidige project niet.
 
 De huidige runtimeschema’s of meegeleverde OMA-consumers lezen de volgende sleutels. Een sleutel met de aanduiding sparse is bewust gedeeltelijk: laat een geneste waarde weg om de standaardwaarde van de code te behouden.
 
+`oma update` en `oma doctor` noemen elke sleutel die ze niet kennen en elke waarde van het verkeerde type, met het bestand waarin die staat. OMA negeert zo’n regel, zodat een typefout geen ander effect heeft.
+
 | Sleutel | Type of geaccepteerde waarden | Standaard bij afwezigheid | Doel |
 | --- | --- | --- | --- |
 | `language` | string | `en` | Antwoordtaal voor workflows en skills. De installatie behoudt een bestaande waarde of initialiseert die vanuit de systeemtaal zonder te vragen. |
@@ -77,7 +79,7 @@ Het meegeleverde template bevat ook blokken waarvan de consumer eigenaar is. Hun
 
 | Blok | Door de consumer gelezen sleutels | Standaard | Effect |
 | --- | --- | --- | --- |
-| `memory.gc` | `keep_sessions`, `max_age_days` | 100 sessies bewaren; run-artefacten ouder dan 50 dagen opruimen; `0` schakelt opruimen op leeftijd uit | Standaardwaarden voor `oma memory gc`; commandovlaggen overschrijven ze. |
+| `memory.gc` | `keep_sessions`, `max_age_days` | 100 sessies bewaren; run-artefacten ouder dan 50 dagen opruimen; `0` schakelt opruimen op leeftijd uit | Standaardwaarden voor `oma memory gc`; commandovlaggen overschrijven ze. `keep_sessions` bepaalt ook welke kopieën van geleverde bestanden en werkboom-snapshots behouden blijven; native runs hebben geen sessiemap, dus tellen de meest recente van die sessies. |
 | `refactor_guard` | `enabled`, `max_lines` | `false`, `500` | Schakelt de stop-hook voor het regellimiet in en stelt het codebudget per bestand in. |
 | `role_guard` | `enabled` | `true` | Voorkomt in Claude Code en Codex dat rollen die alleen reviewen of onderzoek doen (`qa-reviewer`, `design-reviewer`, `judge`, `research-explorer`) het project bewerken, en dat welke rol dan ook `.agents/` bewerkt. Zet dit uit als je agents de inhoud van `.agents/` ontwikkelen. |
 | `scm` | `conventional_commits`, `branching_strategy`, `require_pr_for_default_branch`, `co_author.*`, `forbidden_patterns`, `allowed_exceptions` | het meegeleverde template schakelt conventional commits en PR-bescherming in, met de co-author- en bestandslijsten uit het template | Regelt de SCM-skill, commit-hook en guard voor geheime patronen. Vervang de identiteitswaarden uit het template door je eigen waarden voordat je co-author-trailers inschakelt. |
@@ -289,7 +291,3 @@ mcp:
 Zet geen API-sleutels in dit bestand. Gebruik de velden `api_key_env` of `api_key_vault` en bewaar de eigenlijke credential in de genoemde geheime opslag of in de omgeving.
 
 Zie voor de details van modelresolutie [Modelconfiguratie per agent](/docs/guide/per-agent-models). Zie voor de semantiek van de lagen en het gedrag bij fouten [Semantiek van oma-config](/docs/guide/oma-config-semantics).
-
-Zet geen API-sleutels in dit bestand. Gebruik velden `api_key_env` of `api_key_vault` en bewaar de echte credential in de verwezen secretstore of omgeving.
-
-Zie [Modelresolutie per agent](/docs/guide/per-agent-models) voor details over modelresolutie. Zie [Semantiek van oma-config](/docs/guide/oma-config-semantics) voor laagsemantiek en foutgedrag.

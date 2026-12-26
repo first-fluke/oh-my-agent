@@ -251,6 +251,7 @@ Tarefas entre vendors e `model_preset: free` usam `oma agent spawn`. O dispatch 
 | `/architecture` | Não persistente | Diagnóstico de arquitetura, comparação e registros de decisão | Revisar fronteiras ou escolher uma arquitetura |
 | `/convert` | Não persistente | Encaminha a conversão de documentos para a skill apropriada | Converter fontes PDF, HWP/HWPX ou Office |
 | `/docs` | Não persistente | Verificação da documentação e propostas de sincronização direcionadas ao diff | Conferir a documentação contra o codebase atual |
+| [`/unslop`](../core-concepts/workflows.md#unslop) | Não persistente | Revisar a página inteira e depois enxugar o texto | Interfaces de produto, páginas de destino e rascunhos |
 | `/explain` | Não persistente | Gera um explainer HTML offline para uma mudança de código ou um tópico, valida-o com `oma explain validate` e o abre com `oma explain render --open` | Ensinar um diff, PR, branch ou intervalo de commits, ou explicar um tópico |
 | `/recap` | Não persistente | Resume o trabalho nos históricos das ferramentas de IA compatíveis | Retrospectivas diárias ou por período |
 | `/schedule` | Não persistente | Registra jobs recorrentes de agentes | Recaps noturnos, scans ou manutenção |
@@ -345,7 +346,7 @@ Quando você executa `oma agent spawn`, a CLI:
 3. Compõe o prompt do agente usando as regras centrais do SKILL.md, o protocolo de execução e os recursos relevantes à tarefa
 4. Inicia o agente como um processo CLI independente
 5. A execução registra um recibo estruturado em `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` e injeta um caminho de claim
-6. O agente escreve um claim estruturado; arquivos Markdown de progresso e resultado legíveis por humanos são complementares
+6. O agente escreve um claim estruturado; ao final, o processo pai executa quaisquer verificações fixadas que o agente omitiu ou que estejam desatualizadas antes de finalizar a execução. Arquivos Markdown de progresso e resultado legíveis por humanos são complementares
 
 ### Armazenamento de memória do projeto
 

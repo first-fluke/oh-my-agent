@@ -41,6 +41,8 @@ thay đổi danh tính hay phạm vi memory của project hiện tại.
 
 Các khóa sau được runtime schema hiện tại hoặc consumer OMA được phát hành đọc. Khóa được đánh dấu sparse là một phần có chủ ý: bỏ qua giá trị lồng nhau để giữ code default.
 
+`oma update` và `oma doctor` liệt kê mọi khóa không nhận diện được và mọi giá trị sai kiểu cùng tệp chứa nó. OMA bỏ qua dòng đó nên lỗi chính tả không gây tác động nào khác.
+
 | Khóa | Kiểu hoặc giá trị được chấp nhận | Mặc định khi thiếu | Mục đích |
 | --- | --- | --- | --- |
 | `language` | string | `en` | Ngôn ngữ phản hồi được workflow và skill dùng. Install giữ giá trị hiện có hoặc khởi tạo từ ngôn ngữ hệ thống mà không hỏi. |
@@ -77,7 +79,7 @@ Template được phát hành cũng có các block do consumer sở hữu. Các 
 
 | Block | Các khóa consumer đọc | Mặc định | Tác dụng |
 |---|---|---|---|
-| `memory.gc` | `keep_sessions`, `max_age_days` | giữ 100 session; dọn run artifact cũ hơn 50 ngày; `0` tắt age pruning | Mặc định cho `oma memory gc`; command flag ghi đè. |
+| `memory.gc` | `keep_sessions`, `max_age_days` | giữ 100 session; dọn run artifact cũ hơn 50 ngày; `0` tắt age pruning | Mặc định cho `oma memory gc`; command flag ghi đè. `keep_sessions` cũng quyết định những bản sao tệp bàn giao và ảnh chụp cây làm việc nào được giữ lại; lượt chạy gốc không có thư mục session nên tính theo các session gần nhất. |
 | `refactor_guard` | `enabled`, `max_lines` | `false`, `500` | Opt in stop-hook line-budget guard và đặt code budget theo file. |
 | `role_guard` | `enabled` | `true` | Trong Claude Code và Codex, không cho các role chỉ review hoặc nghiên cứu (`qa-reviewer`, `design-reviewer`, `judge`, `research-explorer`) sửa dự án, và không cho role nào sửa `.agents/`. Hãy tắt khi agent của bạn phát triển nội dung trong `.agents/`. |
 | `scm` | `conventional_commits`, `branching_strategy`, `require_pr_for_default_branch`, `co_author.*`, `forbidden_patterns`, `allowed_exceptions` | template được phát hành bật conventional commit và PR protection, cùng identity và filename list của template | Điều khiển SCM skill, commit hook và secret-pattern guard. Thay identity trong template bằng thông tin của bạn trước khi bật co-author trailer. |

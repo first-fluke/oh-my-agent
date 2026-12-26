@@ -251,6 +251,7 @@ oma stats get
 | `/architecture` | Non-persistent | Диагностика архитектуры, сравнение вариантов и decision records | Ревью границ или выбор архитектуры |
 | `/convert` | Non-persistent | Направляет conversion документа в нужный skill | Конвертация PDF, HWP/HWPX или Office |
 | `/docs` | Non-persistent | Проверка документации и diff-targeted sync proposals | Сверка docs с текущей кодовой базой |
+| [`/unslop`](../core-concepts/workflows.md#unslop) | Non-persistent | Проверить всю страницу целиком, затем сделать текст лаконичнее | Интерфейс продукта, лендинги и черновики |
 | `/explain` | Non-persistent | Генерирует автономный HTML-объяснитель для изменения кода или темы, проверяет его через `oma explain validate` и открывает через `oma explain render --open` | Объяснение diff, PR, ветки, диапазона коммитов или темы |
 | `/recap` | Non-persistent | Суммирует работу по истории поддерживаемых AI tools | Daily или period retrospectives |
 | `/schedule` | Non-persistent | Регистрирует recurring agent jobs | Nightly recap, scans или housekeeping |
@@ -345,7 +346,7 @@ oma stats get
 3. Собирает prompt агента из core rules SKILL.md, execution protocol и task-relevant resources
 4. Запускает агента как независимый CLI process
 5. Запуск записывает structured receipt в `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` и внедряет claim path
-6. Агент пишет structured claim; человекочитаемые progress и result Markdown-файлы являются дополнительными
+6. Агент пишет structured claim; в конце родительский процесс запускает закреплённые проверки, которые агент пропустил или которые устарели, перед завершением запуска. Человекочитаемые progress и result Markdown-файлы являются дополнительными
 
 ### Хранилище памяти проекта
 

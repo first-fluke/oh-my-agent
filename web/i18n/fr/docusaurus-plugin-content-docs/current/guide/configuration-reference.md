@@ -41,6 +41,8 @@ modifient ni l’identité du projet courant ni sa portée mémoire.
 
 Les clés suivantes sont lues par le schéma d’exécution actuel ou par les consommateurs OMA fournis. Une clé marquée sparse est volontairement partielle : omettez une valeur imbriquée pour conserver la valeur par défaut du code.
 
+`oma update` et `oma doctor` signalent chaque clé inconnue et chaque valeur de mauvais type, avec le fichier qui la contient. OMA ignore une telle ligne, de sorte qu’une faute de frappe n’a aucun autre effet.
+
 | Clé | Type ou valeurs acceptées | Valeur par défaut en l’absence de clé | Rôle |
 | --- | --- | --- | --- |
 | `language` | chaîne | `en` | Langue des réponses utilisée par les workflows et les compétences. L’installation conserve une valeur existante ou l’initialise à partir de la langue du système, sans invite. |
@@ -77,7 +79,7 @@ Le modèle fourni contient également des blocs détenus par les consommateurs. 
 
 | Bloc | Clés lues par le consommateur | Valeur par défaut | Effet |
 | --- | --- | --- | --- |
-| `memory.gc` | `keep_sessions`, `max_age_days` | conserver 100 sessions ; supprimer les artefacts d’exécution de plus de 50 jours ; `0` désactive la suppression par âge | Valeurs par défaut pour `oma memory gc` ; les options de commande les remplacent. |
+| `memory.gc` | `keep_sessions`, `max_age_days` | conserver 100 sessions ; supprimer les artefacts d’exécution de plus de 50 jours ; `0` désactive la suppression par âge | Valeurs par défaut pour `oma memory gc` ; les options de commande les remplacent. `keep_sessions` décide aussi des copies de fichiers livrés et des instantanés d’arbre de travail conservés ; les exécutions natives n’ont pas de dossier de session, ce sont donc les sessions les plus récentes qui comptent. |
 | `refactor_guard` | `enabled`, `max_lines` | `false`, `500` | Active le guard de budget de lignes du hook d’arrêt et définit le budget de code par fichier. |
 | `role_guard` | `enabled` | `true` | Dans Claude Code et Codex, empêche les rôles qui ne font que relire ou rechercher (`qa-reviewer`, `design-reviewer`, `judge`, `research-explorer`) de modifier le projet, et tous les rôles de modifier `.agents/`. Désactivez-le si vos agents développent le contenu de `.agents/`. |
 | `scm` | `conventional_commits`, `branching_strategy`, `require_pr_for_default_branch`, `co_author.*`, `forbidden_patterns`, `allowed_exceptions` | le modèle fourni active les commits conventionnels et la protection des PR, avec ses listes d’auteur et de noms de fichier | Gouverne la compétence SCM, le hook de commit et la protection contre les motifs secrets. Remplacez les valeurs d’identité du modèle par les vôtres avant d’activer les trailers de co-auteur. |

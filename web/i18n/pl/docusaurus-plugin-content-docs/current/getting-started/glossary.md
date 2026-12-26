@@ -13,7 +13,7 @@ Umiejętność to pakiet wiedzy domenowej w `.agents/skills/oma-<name>/`. Jej `S
 
 ### Workflow {#workflow}
 
-Workflow to wielokrokowy proces zdefiniowany w `.agents/workflows/<name>.md`. Uruchamiasz go jego komendą slash, np. `/plan` albo `/work`; gdy hook wykrywania słów kluczowych jest włączony, może go też wstrzyknąć pasująca fraza wyzwalająca. Workflowy koordynują jedną lub więcej umiejętności i agentów. Zobacz [Workflowy](../core-concepts/workflows.md) oraz [Wybór umiejętności lub workflowu](../core-concepts/workflows.md#choosing-a-skill-or-workflow).
+Workflow to wielokrokowy proces zdefiniowany w `.agents/skills/<name>/SKILL.md` (z `metadata.oma-kind: workflow`, albo jako własny plik `.agents/workflows/<name>.md`). Uruchamiasz go jego komendą slash, np. `/plan` albo `/work`; gdy hook wykrywania słów kluczowych jest włączony, może go też wstrzyknąć pasująca fraza wyzwalająca. Workflowy koordynują jedną lub więcej umiejętności i agentów. Zobacz [Workflowy](../core-concepts/workflows.md) oraz [Wybór umiejętności lub workflowu](../core-concepts/workflows.md#choosing-a-skill-or-workflow).
 
 ### Definicja agenta {#agent-definition}
 
@@ -82,7 +82,11 @@ Charter to stały blok preflight (`CHARTER_CHECK`) zapisywany przed jakimkolwiek
 
 ### Rekord uruchomienia i zgłoszenie {#run-record-and-claim}
 
-Rekord uruchomienia to maszynowo czytelne potwierdzenie jednej próby agenta, przechowywane w katalogu stanu danego projektu w profilu, `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` (starsze wersje używały `.agents/state/agent-runs/`); tworzy go `oma agent begin`, który zapisuje też migawkę kontraktu zadania. Zgłoszenie (claim) to własny raport agenta w odpowiadającej ścieżce `.claim.json`, ze statusem `completed`, `partial`, `blocked` lub `failed`, a także zmienionymi plikami, nierozwiązaną pracą i artefaktami. `oma agent finish` sprawdza zgłoszenie wobec bieżącego kontraktu, potwierdzeń weryfikacji i hashy artefaktów, więc zgłoszenie z nieaktualnymi dowodami nie pozostaje ukończone. Zobacz [Wyniki agentów i wznawianie](../guide/agent-results-and-resume.md).
+Rekord uruchomienia to maszynowo czytelne potwierdzenie jednej próby agenta, przechowywane w katalogu stanu danego projektu w profilu, `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` (starsze wersje używały `.agents/state/agent-runs/`); tworzy go `oma agent begin`, który zapisuje też migawkę kontraktu zadania. Zgłoszenie (claim) to własny raport agenta w odpowiadającej ścieżce `.claim.json` (lub w innym pliku zapisanym po `begin`), ze statusem `completed`, `partial`, `blocked` lub `failed`, a także zmienionymi plikami, otwartymi punktami (`unresolved`), notatkami (`notes`) i dostarczonymi plikami (`artifacts`). Każdy wpis w `unresolved` blokuje zgłoszenie, natomiast `notes` przekazują człowiekowi dodatkowy kontekst i niczego nie blokują. `oma agent finish` sprawdza zgłoszenie wobec bieżącego kontraktu, pokwitowań i hashy artefaktów oraz uruchamia najpierw brakujące lub nieaktualne sprawdzenia (chyba że podano `--no-recheck`), zanim obniży status zgłoszenia `completed`. Zobacz [Wyniki agenta i wznawianie](../guide/agent-results-and-resume.md).
+
+### Ponowne sprawdzenie {#recheck}
+
+Ponowne sprawdzenie polega na tym, że OMA samo uruchamia brakujące lub nieaktualne przypięte sprawdzenia na obecnych plikach, zamiast odsyłać zakończone zadanie do agenta. `oma agent finish`, rodzic `oma agent spawn` oraz `oma agent resume` wykonują ponowne sprawdzenie przed podjęciem decyzji; jeśli sprawdzenia przejdą, zgłoszenie pozostaje ważne, a nowe pokwitowanie zawiera `"recheck": true`. Ponowne sprawdzenia działają z uprawnieniami wywołującego: rodzic `spawn` uruchamia je poza piaskownicą agenta, a natywny agent wywołujący `finish` samodzielnie uruchamia je wewnątrz niej. Dlatego sprawdzenie, które nie powiodło się w sesji agenta, uruchamia się jeszcze raz, gdy ktoś rozstrzyga je w innym miejscu. `oma agent resume --rerun-failed` ponownie uruchamia każde nieudane sprawdzenie, a `--no-recheck` pomija je wszystkie. Zobacz [Wyniki agenta i wznawianie](../guide/agent-results-and-resume.md).
 
 ## Pamięć i dostawcy {#memory-and-providers}
 
