@@ -374,6 +374,32 @@ if (text !== old) fs.writeFileSync("lib/other.mjs", text);`,
     });
   });
 
+  it("names an open point as the reason, and does not decide about it", async () => {
+    app.edit("lib/limit.mjs", BUGGY, FIXED);
+    const claim = (...unresolved: string[]) => {
+      const run = app.begin();
+      verifyRequiredChecks(app.dir, run.runId);
+      app.finish(run, { unresolved });
+      return app.resume();
+    };
+    const due = { status: "ready", due: "agent", notes: [] };
+    expect(claim("Not tested on Windows")).toMatchObject({
+      ...due,
+      reason:
+        'The last run is partial: it has the open point "Not tested on Windows"',
+    });
+    expect(claim("Not tested on Windows", "No migration")).toMatchObject({
+      ...due,
+      reason:
+        'The last run is partial: it has the open points "Not tested on Windows" and "No migration"',
+    });
+    expect(await app.decide()).toMatchObject({
+      ok: false,
+      checksRun: 0,
+      tasks: [due],
+    });
+  });
+
   it("runs nothing for a delivered file that changed (S10, S11)", async () => {
     const patch = ".agents/results/t.patch";
     app.write(patch, "both hunks\n");

@@ -110,9 +110,9 @@ Follow \`.agents/skills/_shared/core/clarification-protocol.md\`. Use an availab
 
 You can write no file and change no state here. Write no report file and no claim, and do not run \`oma agent begin\` or \`oma agent finish\`. Answer with the report, and end with one line:
 
-OMA_RESULT_JSON: {"status":"completed|partial|blocked|failed","changedFiles":[],"unresolved":[],"artifacts":[],"verificationSkipped":"specific explanation of the read-only inspection performed"}
+OMA_RESULT_JSON: {"status":"completed|partial|blocked|failed","changedFiles":[],"unresolved":[],"notes":[],"artifacts":[],"verificationSkipped":"specific explanation of the read-only inspection performed"}
 
-The session that started you saves both and finishes the run.`,
+\`unresolved\` lists what your work still lacks, and one entry there blocks the result. \`notes\` lists what else a person should know. The session that started you saves both and finishes the run.`,
     },
     qoder: {
       subagents:

@@ -71,6 +71,39 @@ describe("agent execution evidence", () => {
     expect(inspection).not.toContain("Write the human-readable report");
   });
 
+  // An agent has one try. A remark among the open points refuses right work.
+  it("tells every agent which list of its claim a sentence belongs in", () => {
+    const run = start(false);
+    const forms = [
+      agentResultInstructions(root, run),
+      agentResultInstructions(root, run, true),
+      agentResultInstructions(root, run, false, true),
+    ];
+    const lists = [
+      '"unresolved":[],"notes":[]',
+      '"unresolved" lists what the task still lacks',
+      '"notes" lists what else a person should know',
+      "A required check that you could not run is the one exception",
+    ];
+    expect(
+      forms.map((text) => lists.filter((words) => !text.includes(words))),
+    ).toEqual([[], [], []]);
+  });
+
+  it.each([
+    ["a list", ["one", "two"], ["one", "two"]],
+    ["one text", "one", ["one"]],
+    ["an object in a list", [{ text: "one" }], ['{"text":"one"}']],
+    ["empty", [], undefined],
+    ["null", null, undefined],
+  ])("accepts a claim whose notes are %s", (_, notes, kept) => {
+    const run = start();
+    verifyAgentRun(root, run.runId, pass);
+    const result = finishAgentRun(root, run.runId, 0, { ...claim, notes });
+    expect(result.status).toBe("completed");
+    expect(readAgentRun(root, run.runId).notes).toEqual(kept);
+  });
+
   it("distinguishes exit zero without a result from completion", () => {
     const run = start();
     const result = finishAgentRun(root, run.runId, 0);

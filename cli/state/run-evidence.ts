@@ -377,6 +377,16 @@ function isAboutChecks(point: string): boolean {
   return point.startsWith(STALE_EVIDENCE) || point.startsWith(MISSING_CHECKS);
 }
 
+/** The open points of a claim, in one part of a sentence. */
+function openPoints(run: AgentRun): string[] {
+  // What `finish` said about the checks can be out of date itself.
+  const points = run.unresolved.filter((point) => !isAboutChecks(point));
+  const quoted = joinNames(points.map((point) => `"${point}"`));
+  return points.length > 0
+    ? [`it has the open point${points.length > 1 ? "s" : ""} ${quoted}`]
+    : [];
+}
+
 /** Names for a sentence that stays readable when there are many. */
 export function listed(names: string[]): string {
   return names.length > 10
@@ -516,8 +526,7 @@ export function runProblem(
     ...(exitCode === 0
       ? []
       : [`its agent ended with exit code ${exitCode ?? "unknown"}`]),
-    // What `finish` said about the checks can be out of date itself.
-    ...run.unresolved.filter((point) => !isAboutChecks(point)),
+    ...openPoints(run),
     ...changedDeliveries(run).map(
       ({ name }) => `the delivered file ${name} is not what was claimed`,
     ),

@@ -800,6 +800,8 @@ export async function spawnAgent(
           );
         }
         fs.writeFileSync(statusFile, `${result.status}\n`);
+        for (const note of result.notes ?? [])
+          console.log(`[${agentId}] Note: ${note}`);
         // The vendor's own error is in the log, which follows for another code.
         if (code === 0 && result.status !== "completed") {
           const reason =

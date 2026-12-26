@@ -105,6 +105,56 @@ describe("finish", () => {
     expect(app.resume()).toMatchObject({ status: "ready", due: "agent" });
   });
 
+  // What the agents of the study wrote about right work, as an open point.
+  const remark =
+    "test/map.js fails in full suite; it also fails on the base commit and isn't related to this change";
+  const noShell =
+    "Required checks (repro, suite) were not executed: no shell was available in this run.";
+
+  it("accepts right work with a note, and keeps the note (C3)", async () => {
+    const { run, checksRun } = await app.settle(verified(), {
+      notes: [remark],
+    });
+    expect({ run, checksRun }).toMatchObject({
+      checksRun: 0,
+      run: { status: "completed", unresolved: [], notes: [remark] },
+    });
+    expect(app.resume()).toMatchObject({ status: "reused", notes: [remark] });
+  });
+
+  it("runs a check that the agent could not run, as its note says (P1)", async () => {
+    fix();
+    const claim = { notes: [noShell] };
+    const open = await app.settle(app.begin(), claim, { recheck: false });
+    expect(open).toMatchObject({
+      checksRun: 0,
+      run: {
+        status: "partial",
+        unresolved: ["Missing declared checks: repro and suite have not run"],
+        notes: [noShell],
+      },
+    });
+    expect(await app.settle(app.begin(), claim)).toMatchObject({
+      checksRun: 2,
+      run: { status: "completed", unresolved: [], notes: [noShell] },
+    });
+  });
+
+  it("refuses work whose check fails, whatever its notes say (S9)", async () => {
+    const run = app.begin();
+    verifyRequiredChecks(app.dir, run.runId);
+    const claim = { notes: ["The failure of repro is an old one"] };
+    expect((await app.settle(run, claim)).run).toMatchObject({
+      status: "failed",
+      ...claim,
+    });
+    expect(app.resume()).toMatchObject({
+      status: "ready",
+      due: "agent",
+      ...claim,
+    });
+  });
+
   it("checks an input again that changed after its check (S3)", async () => {
     const run = verified();
     app.edit("lib/limit.mjs", FIXED, BUGGY);

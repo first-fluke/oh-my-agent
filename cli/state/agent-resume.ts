@@ -50,6 +50,8 @@ export interface ResumeTask {
   checksRun: number;
   /** The files that changed since the checks of the claim ran. */
   changed: string[];
+  /** What the agent of the last run wants a person to know. */
+  notes: string[];
   reason: string;
 }
 /** Derived from plans and run evidence; persisted reports are never recovery input. */
@@ -138,6 +140,7 @@ class Schedule {
         status: "ready",
         checksRun: 0,
         changed: [],
+        notes: [],
         reason: "Task has not run",
       });
     };
@@ -188,6 +191,7 @@ class Schedule {
   set(task: ResumeTask, verdict: Verdict): void {
     delete task.due;
     Object.assign(task, verdict);
+    task.notes = this.latest(task.taskId)?.notes ?? [];
     this.report.ok = this.tasks.every(accepted);
   }
 

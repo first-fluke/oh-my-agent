@@ -84,10 +84,23 @@ import {
 } from "./task-contract.js";
 import { isGeneratedEvidencePath, saveSnapshot } from "./tree-snapshot.js";
 
+/**
+ * Notes decide nothing, so their form does not either: a single text or an
+ * object is kept as it is, and does not make the claim invalid.
+ */
+function readNotes(notes: unknown): string[] {
+  return [notes ?? []]
+    .flat()
+    .map((note) => (typeof note === "string" ? note : JSON.stringify(note)));
+}
+
 export const AgentClaimSchema = z.object({
   status: z.enum(["completed", "partial", "blocked", "failed"]),
   changedFiles: z.array(z.string()),
+  /** The open points: what the task still lacks. */
   unresolved: z.array(z.string()),
+  /** What else a person should know. */
+  notes: z.unknown().transform(readNotes).optional(),
   artifacts: z.array(z.string()),
   decisions: z.array(AgentDecisionSchema).optional(),
   verificationSkipped: z.string().trim().min(10).optional(),
@@ -140,6 +153,8 @@ export interface AgentRun {
   checks: VerificationReceipt[];
   changedFiles: string[];
   unresolved: string[];
+  /** What the agent wants a person to know. No decision depends on it. */
+  notes?: string[];
   artifacts: Record<string, string>;
   verificationSkipped?: string;
   /**
@@ -220,6 +235,7 @@ export const RunSchema = z.object({
   ),
   changedFiles: z.array(z.string()),
   unresolved: z.array(z.string()),
+  notes: z.array(z.string()).optional(),
   artifacts: z.record(z.string(), hashSchema),
   verificationSkipped: z.string().optional(),
   onlyChecksOpen: z.boolean().optional(),
@@ -594,6 +610,13 @@ export function repairAssignment(root: string, run: AgentRun): string {
     .at(-1);
   return repaired ? evidenceFailureHandoff(repaired) : "";
 }
+/**
+ * Which list of a claim a sentence belongs in. An agent has to get this right at
+ * the first try: right work with a mere remark among its open points is refused.
+ */
+const CLAIM_LISTS =
+  'Claim "completed" only when all of the work is done and its required checks pass. A required check that you could not run is the one exception: say so in "notes", and OMA runs it itself. "unresolved" lists what the task still lacks, such as an acceptance criterion that is not met or a doubt about your own work. One entry there blocks the claim, so claim "partial" then. "notes" lists what else a person should know, such as an old failure somewhere else or a change that is not yours.';
+
 export function agentResultInstructions(
   root: string,
   run: AgentRun,
@@ -606,12 +629,12 @@ export function agentResultInstructions(
       ? 'When authoring a plan, declare task.required_decisions as [{"subject":"relevant subject","description":"choice the task must resolve"}] before dispatch for substantive choices downstream agents must make; omit this field for routine execution. Use oma state required-decisions --agent <agent-id> --json to find suggested subjects.\n'
       : "");
   if (readOnly)
-    return `## Read-only result contract\nRun ${run.runId}, task ${run.taskId}, session ${run.sessionId}. Do not write coordination or result files. Return one final line: OMA_RESULT_JSON: {"status":"completed|partial|blocked|failed","changedFiles":[],"unresolved":[],"artifacts":[],"decisions":[],"verificationSkipped":"specific explanation of the read-only inspection performed"}. The parent records this inspection; it does not count as executable verification.\n${decisions}`;
+    return `## Read-only result contract\nRun ${run.runId}, task ${run.taskId}, session ${run.sessionId}. Do not write coordination or result files. Return one final line: OMA_RESULT_JSON: {"status":"completed|partial|blocked|failed","changedFiles":[],"unresolved":[],"notes":[],"artifacts":[],"decisions":[],"verificationSkipped":"specific explanation of the read-only inspection performed"}. ${CLAIM_LISTS} The parent records this inspection; it does not count as executable verification.\n${decisions}`;
   // An edit-only run has no approved shell, so it can neither execute checks
   // nor reliably write outside its workspace: it reports through its output,
   // and the parent verifies.
   if (editOnly)
-    return `## Edit-only result contract\nRun ${run.runId}, task ${run.taskId}, session ${run.sessionId}. This run approves file edits and nothing else: edit files under ${JSON.stringify(run.workspace)}, do not attempt shell commands, and do not write coordination or result files. Return one final line: OMA_RESULT_JSON: {"status":"completed|partial|blocked|failed","changedFiles":[],"unresolved":[],"artifacts":[],"decisions":[],"verificationSkipped":"edit-only run without shell access; the parent verifies the change"}. List every file you changed in changedFiles, relative to ${JSON.stringify(run.artifactRoot)}. The parent records this result; it does not count as executable verification.\n${decisions}`;
+    return `## Edit-only result contract\nRun ${run.runId}, task ${run.taskId}, session ${run.sessionId}. This run approves file edits and nothing else: edit files under ${JSON.stringify(run.workspace)}, do not attempt shell commands, and do not write coordination or result files. Return one final line: OMA_RESULT_JSON: {"status":"completed|partial|blocked|failed","changedFiles":[],"unresolved":[],"notes":[],"artifacts":[],"decisions":[],"verificationSkipped":"edit-only run without shell access; the parent verifies the change"}. ${CLAIM_LISTS} List every file you changed in changedFiles, relative to ${JSON.stringify(run.artifactRoot)}. The parent records this result; it does not count as executable verification.\n${decisions}`;
   return (
     `## Execution result contract\nRun: ${run.runId}\nTask: ${run.taskId}\nSession: ${run.sessionId}\n` +
     (run.evidenceRepair
@@ -620,8 +643,9 @@ export function agentResultInstructions(
     `Execute the pinned required checks with: oma agent verify ${run.runId} --required (from ${JSON.stringify(root)}).\nRequired checks: ${JSON.stringify(run.contract?.required_checks ?? [])}. A missing contract cannot prove acceptance criteria; define it in the session plan before starting a new run.\n` +
     decisions +
     `Write the human-readable report to ${AGENTS_RESULTS_DIR}/result-${run.agentId}-${run.taskId}-${run.runId}-${run.sessionId}.md under ${JSON.stringify(run.artifactRoot)}. Keep progress and coordination notes in .agents/state/memories/. Include this report path in artifacts; preserve the injected claim path below.\n` +
-    `Write ${claimPath(root, run.runId)} as JSON: {"status":"completed|partial|blocked|failed","changedFiles":[],"unresolved":[],"artifacts":[],"decisions":[]}.
-Paths are relative to ${run.artifactRoot}. Include the report and relevant plan/phase artifacts. A completed result requires no unresolved items and successful current verification receipts, or an explicit verificationSkipped reason for work that needs no executable check. Do not invent checks. Never run a build unless the user explicitly requested it.\n`
+    `Write ${claimPath(root, run.runId)} as JSON: {"status":"completed|partial|blocked|failed","changedFiles":[],"unresolved":[],"notes":[],"artifacts":[],"decisions":[]}.
+${CLAIM_LISTS}
+Paths are relative to ${run.artifactRoot}. Include the report and relevant plan/phase artifacts. Work that needs no executable check gives the reason in verificationSkipped. Do not invent checks. Never run a build unless the user explicitly requested it.\n`
   );
 }
 
@@ -964,6 +988,7 @@ export function finishAgentRun(
       run.status = parsed.status;
       run.changedFiles = parsed.changedFiles;
       run.unresolved = parsed.unresolved;
+      if (parsed.notes?.length) run.notes = parsed.notes;
       run.verificationSkipped = parsed.verificationSkipped;
       recordAgentDecisions(run, parsed.decisions ?? []);
       for (const name of parsed.artifacts) deliver(run, name);
