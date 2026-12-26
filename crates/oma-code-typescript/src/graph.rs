@@ -13,11 +13,9 @@ use std::cell::{OnceCell, RefCell};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::rc::Rc;
 
-use memchr::{memchr2_iter, memchr3_iter};
-use oma_code_core::{
-    Answer, Context, Found, Language, Open, ProjectPath, Reason, Refusal, SourceText, Word,
-    parallel,
-};
+use memchr::memmem::Finder;
+use memchr::{memchr_iter, memchr2_iter, memchr3_iter};
+use oma_code_core::{Answer, Context, Language, Open, ProjectPath, Refusal, SourceText, Word};
 
 use crate::config::{Built, Configs};
 use crate::disk::{
@@ -121,6 +119,31 @@ struct Sought<'n> {
     name: Option<Word<'n>>,
     /// The type of all elements that a tag can name.
     elements: Word<'n>,
+    template: Finder<'static>,
+}
+
+/// What the words of Angular say about a file.
+#[derive(Default)]
+struct Said {
+    /// It declares a component or a directive in the usual way.
+    is_angular: bool,
+    has_inputs: bool,
+    imports_angular: bool,
+}
+
+impl Said {
+    fn new(text: &str) -> Self {
+        let mut said = Self::default();
+        // One pass for all of them. Every file is read, and hardly one has any of them.
+        for at in memchr_iter(b'@', text.as_bytes()) {
+            let rest = &text.as_bytes()[at + 1..];
+            let is = |word: &[u8]| rest.starts_with(word);
+            said.is_angular |= is(b"Component(") || is(b"Directive(");
+            said.has_inputs |= is(b"Input(") || is(b"Output(");
+            said.imports_angular |= is(b"angular/core");
+        }
+        said
+    }
 }
 
 impl<'n> Sought<'n> {
@@ -130,6 +153,7 @@ impl<'n> Sought<'n> {
             called: name,
             name: name.map(word),
             elements: word("IntrinsicElements"),
+            template: Finder::new("template"),
         }
     }
 
@@ -203,16 +227,17 @@ impl Seen {
         let for_everyone =
             !is_mixed(path) && (!describes.is_empty() || is_for_everyone(path.as_str(), text));
         let is_own = !is_mixed(path) && !is_declaration(path.as_str());
-        let is_angular = is_own && (text.contains("@Component(") || text.contains("@Directive("));
-        let is_component = is_angular
-            || (is_own
-                && (text.contains("@Input(")
-                    || text.contains("@Output(")
-                    || (text.contains("@angular/core")
-                        && (text.contains("input(")
-                            || text.contains("input.required(")
-                            || text.contains("output(")
-                            || text.contains("model(")))));
+        let said = match is_own {
+            true => Said::new(text),
+            false => Said::default(),
+        };
+        let is_component = said.is_angular
+            || said.has_inputs
+            || (said.imports_angular
+                && (text.contains("input(")
+                    || text.contains("input.required(")
+                    || text.contains("output(")
+                    || text.contains("model(")));
         Self {
             paths,
             describes,
@@ -227,7 +252,8 @@ impl Seen {
             ambient: for_everyone || has_only_declarations(path.as_str()) || !tags.is_empty(),
             is_closed: page.is_some_and(|page| !page.is_open()),
             has_template: is_own
-                && (text.contains("template") || (is_angular && text.contains("host"))),
+                && (sought.template.find(text.as_bytes()).is_some()
+                    || (said.is_angular && text.contains("host"))),
             is_component,
         }
     }
@@ -240,11 +266,12 @@ impl Seen {
 /// The question is over.
 pub fn scan(context: &Context, name: Option<&str>) -> Result<Scanned, Refusal> {
     let sought = Sought::new(name);
-    let found = each(context, |path, text| {
-        Some(Seen::new(path, text.as_str(), &sought))
-    })?;
-    let (mut files, open) = parts(found);
-    files.sort_unstable_by(|(one, _), (other, _)| one.cmp(other));
+    let look =
+        |path: &ProjectPath, text: &SourceText| Some(Seen::new(path, text.as_str(), &sought));
+    // Whoever follows the symbol reads the files that have its name, and hardly any others.
+    let found = each(context, look, |seen: &Seen| seen.named)?;
+    // Mixed files now take part in the same ordered pass.
+    let (files, open) = parts(found);
     Ok(Scanned {
         name: name.map(str::to_owned),
         files,
@@ -252,29 +279,20 @@ pub fn scan(context: &Context, name: Option<&str>) -> Result<Scanned, Refusal> {
     })
 }
 
-/// What `look` finds in the files of the language, and in those that mix it with something else.
+/// What `look` finds in source files and in files of frameworks. `keeps` selects the texts to save
+/// for later reads, independently of which findings are returned.
 ///
 /// # Errors
 /// The question is over.
 pub fn each<T: Send>(
     context: &Context,
     look: impl Fn(&ProjectPath, &SourceText) -> Option<T> + Sync,
+    keeps: impl Fn(&T) -> bool + Sync,
 ) -> Answer<Vec<(ProjectPath, T)>> {
-    let (mut files, mut open) = parts(context.scan(Language::TypeScript, &look)?);
-    let (mut mixed, _) = parts(context.files()?);
-    mixed.retain(is_mixed);
-    let seen: Vec<Result<_, Refusal>> = parallel(&mixed, |_, path| {
-        context.check()?;
-        Ok(context.read(path).map(|text| look(path, &text)))
-    });
-    for (path, seen) in mixed.into_iter().zip(seen) {
-        match seen? {
-            Ok(seen) => files.extend(seen.map(|seen| (path, seen))),
-            Err(unread) if unread.reason == Reason::NoSuchFile => {}
-            Err(unread) => open.push(unread.into()),
-        }
-    }
-    Ok(Found::new(files, open))
+    context.files()?.and_then(|mut files| {
+        files.retain(|path| Language::of(path) == Some(Language::TypeScript) || is_mixed(path));
+        context.scan_files(files, look, keeps)
+    })
 }
 
 /// Is this a file of a framework, with code in it that only the compiler of the framework understands?
@@ -327,7 +345,7 @@ pub struct Graph<'q> {
     configs: &'q Configs<'q>,
     /// What an import path without a dot in front can mean, by `paths` or `typeRoots` of any config:
     /// patterns, and the paths from the root that they stand for.
-    aliases: BTreeSet<(String, String)>,
+    aliases: Aliases,
     /// Has a config `moduleSuffixes`?
     has_suffixes: bool,
     /// All files, in the order of their paths. The number of a file is its place here.
@@ -423,7 +441,7 @@ impl<'q> Graph<'q> {
             disk,
             own,
             configs,
-            aliases: aliases(disk, configs),
+            aliases: Aliases::new(aliases(disk, configs)),
             has_suffixes: configs.all().any(has_suffixes),
             unsure: BTreeMap::new(),
             files: Vec::new(),
@@ -683,10 +701,9 @@ impl<'q> Graph<'q> {
             }
             Written::Other(spec) => {
                 // `*` stands for every package, too.
-                let aliases = self.aliases.iter();
-                let aliases = aliases.filter(|(pattern, _)| !pattern.starts_with('*'));
-                let without_ending = without_file_ending(spec);
-                let targets = aliases.filter_map(|alias| target(alias, without_ending));
+                let targets = self.aliases.targets(without_file_ending(spec));
+                let targets = targets.iter().filter(|(is_free, _)| !is_free);
+                let targets = targets.map(|(_, target)| target.clone());
                 let inner = spec.starts_with('#');
                 let inner = inner.then(|| self.own.inner(spec, importer));
                 let inner = inner.into_iter().flatten();
@@ -835,7 +852,8 @@ impl<'q> Graph<'q> {
         if let Some(known) = self.leads.borrow().get(spec) {
             return known.clone();
         }
-        let by_config = self.aliases.iter().filter_map(|alias| target(alias, spec));
+        let by_config = self.aliases.targets(spec);
+        let by_config = by_config.iter().map(|(_, target)| target.clone());
         let own = self.own.leads(spec);
         let own = own.iter().filter_map(|path| self.disk.inside(path));
         let all = by_config.chain(own.map(|path| path.as_str().to_owned()));
@@ -1220,6 +1238,68 @@ fn aliases(disk: &Disk, configs: &Configs) -> BTreeSet<(String, String)> {
         out.extend(roots.map(|root| ("*".to_owned(), root.as_str().to_owned())));
     }
     out
+}
+
+/// What import paths without a dot in front can mean by the configs. The same few hundred patterns are asked about each
+/// path that stands anywhere, so they are found by how they begin.
+#[derive(Default)]
+struct Aliases {
+    /// All of them in their order: patterns, and the paths from the root that they stand for.
+    all: Vec<(String, String)>,
+    /// Those without a star, without their endings, by their places in the list.
+    whole: HashMap<String, Vec<usize>>,
+    /// The others by the text in front of the star.
+    begun: HashMap<String, Vec<usize>>,
+    /// How long these texts are.
+    lengths: BTreeSet<usize>,
+    known: RefCell<HashMap<String, Targets>>,
+}
+
+/// What a path stands for, and whether the pattern begins with its star. Such a one fits every package, too.
+type Targets = Rc<[(bool, String)]>;
+
+impl Aliases {
+    fn new(all: BTreeSet<(String, String)>) -> Self {
+        let mut out = Self {
+            all: all.into_iter().collect(),
+            ..Self::default()
+        };
+        for (place, (pattern, _)) in out.all.iter().enumerate() {
+            match pattern.split_once('*') {
+                None => out
+                    .whole
+                    .entry(without_file_ending(pattern).to_owned())
+                    .or_default()
+                    .push(place),
+                Some((begin, _)) => {
+                    out.lengths.insert(begin.len());
+                    out.begun.entry(begin.to_owned()).or_default().push(place);
+                }
+            }
+        }
+        out
+    }
+
+    fn targets(&self, spec: &str) -> Targets {
+        if let Some(known) = self.known.borrow().get(spec) {
+            return known.clone();
+        }
+        let begun = self
+            .lengths
+            .iter()
+            .filter_map(|length| self.begun.get(spec.get(..*length)?));
+        let places = begun.chain(self.whole.get(spec)).flatten();
+        let places: BTreeSet<_> = places.copied().collect();
+        let targets = places.into_iter().filter_map(|place| {
+            let alias = &self.all[place];
+            Some((alias.0.starts_with('*'), target(alias, spec)?))
+        });
+        let targets: Targets = targets.collect();
+        self.known
+            .borrow_mut()
+            .insert(spec.to_owned(), targets.clone());
+        targets
+    }
 }
 
 /// Paths are compared without endings and without regard to upper and lower case, because some disks do not
@@ -2423,6 +2503,64 @@ mod tests {
         assert_eq!(loading(&files), "button.ios.ts");
         files[2].1 = r#"{"compilerOptions": {"moduleSuffixes": [".ios", ""]}}"#;
         assert_eq!(loading(&files), "a.ts button.ios.ts");
+    }
+
+    #[test]
+    fn mixed_and_plain_files_share_an_ordered_pass() {
+        let project = Project::new(&[
+            ("c.ts", "export const cart = 1"),
+            ("b.vue", "<script>import { cart } from './c'</script>"),
+            ("a.js", "import './c'"),
+            ("d.md", "cart"),
+        ]);
+        let context = project.context();
+        let scanned = scan(&context, Some("cart")).unwrap();
+        let files: Vec<_> = scanned
+            .files
+            .iter()
+            .map(|(file, _)| file.as_str())
+            .collect();
+        assert_eq!(files, ["a.js", "b.vue", "c.ts"]);
+        assert!(!scanned.files[0].1.paths.is_empty());
+        for file in files {
+            project.write(file, "changed");
+            let text = context.read(&path(file)).unwrap();
+            assert_eq!(text.as_str() == "changed", file == "a.js", "{file}");
+        }
+    }
+
+    #[test]
+    fn indexed_aliases_match_in_config_order() {
+        let patterns = [
+            ("*", "root/*"),
+            ("@ui/*", "packages/*"),
+            ("@ui/*.css", "styles/*"),
+            ("@ui/cart.css", "cart"),
+            ("@ui/cart.js", "other"),
+            ("@ui/cart", "one"),
+            ("@ui/cart", "two"),
+            ("é/*", "other/*"),
+        ];
+        let all = patterns.map(|(from, to)| (from.to_owned(), to.to_owned()));
+        let aliases = Aliases::new(all.into_iter().collect());
+        for spec in ["@ui/cart", "@ui/cart.css", "é/cart", "éé", "", "cart"] {
+            let expected: Vec<_> = aliases
+                .all
+                .iter()
+                .filter_map(|alias| Some((alias.0.starts_with('*'), target(alias, spec)?)))
+                .collect();
+            assert_eq!(&*aliases.targets(spec), &expected, "{spec}");
+        }
+    }
+
+    #[test]
+    fn angular_words_can_be_far_apart() {
+        let said = Said::new(
+            "import { Input } from '@angular/core'; @Directive({}) class Cart { @Input() total = 1 }",
+        );
+        assert!(said.imports_angular && said.is_angular && said.has_inputs);
+        let said = Said::new("mail@example.org @ComponentName @InputType @");
+        assert!(!said.imports_angular && !said.is_angular && !said.has_inputs);
     }
 
     #[test]

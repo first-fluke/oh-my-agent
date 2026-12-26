@@ -6,7 +6,7 @@ use std::collections::HashMap;
 
 use oma_code_core::ProjectPath;
 
-use super::{Graph, Written, target};
+use super::{Graph, Written};
 use crate::config::fits_name;
 
 /// A relative or rooted path can name a directory on its own. Bare paths are also common in
@@ -82,8 +82,8 @@ impl Loaders {
             Written::Other(spec) => {
                 add(spec);
                 if spec.contains(['*', '?', '{']) || spec.starts_with(['@', '#', '~']) {
-                    for path in graph.aliases.iter().filter_map(|alias| target(alias, spec)) {
-                        add(&path);
+                    for (_, path) in graph.aliases.targets(spec).iter() {
+                        add(path);
                     }
                 }
             }
