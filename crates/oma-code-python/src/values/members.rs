@@ -86,7 +86,13 @@ impl Values<'_, '_> {
             Value::Class(class) => (class, true),
             Value::Object(class) | Value::Super(class) => (class, false),
         };
-        let line = self.line(class)?;
+        let Some(line) = self.line(class) else {
+            // A declaration here wins before any of the bases, even when
+            // one of them is made by a function. Only super skips it.
+            let here =
+                !matches!(value, Value::Super(_)) && !self.own(class, name)?.declared.is_empty();
+            return here.then(|| is_owner(class));
+        };
         let first = usize::from(matches!(value, Value::Super(_)));
         let (mut is_set, mut can_be_foreign) = (false, false);
         for class in line.iter().skip(first) {

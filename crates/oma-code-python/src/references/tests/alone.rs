@@ -588,3 +588,66 @@ replace('shop.Basket.size')
         ),
     ]);
 }
+
+#[test]
+fn checks_on_another_local_name_leave_the_receiver_alone() {
+    check(&[(
+        "cart.py",
+        r"
+class Cart:
+    size = 1  # is:Cart/size
+    def show(self):
+        return self.size  # use:Cart/size
+
+class Other:
+    def show(self):
+        return isinstance(self, Other)
+
+def choose(cart):
+    match cart:
+        case Cart(): return True
+
+def size_of(cart: Cart):
+    return cart.size  # use:Cart/size
+",
+    )]);
+}
+
+#[test]
+fn narrowing_in_a_closure_still_applies_to_the_outer_parameter() {
+    let project = Project::new(&[(
+        "cart.py",
+        "class Cart:\n    size = 1\nclass Big(Cart):\n    size = 2\ndef show(cart: Cart):\n    def inner():\n        if isinstance(cart, Big): return cart.size\n    return inner()\n",
+    )]);
+    assert!(needs_ty(&project, "cart.py", "Big/size", 4));
+}
+
+#[test]
+fn a_class_has_its_own_member_even_with_an_unknown_base() {
+    check(&[(
+        "cart.py",
+        r"
+class Cart(base()):
+    def total(self): ...  # is:Cart/total
+    def show(self):
+        return self.total()  # use:Cart/total
+
+class Order(base()):
+    def total(self): ...
+    def show(self):
+        return self.total()
+",
+    )]);
+}
+
+#[test]
+fn super_skips_the_declaration_on_an_unknown_base_chain() {
+    let project = Project::new(&[(
+        "cart.py",
+        r"class Cart(base()):
+    def total(self):
+        return super().total()
+",
+    )]);
+    assert!(needs_ty(&project, "cart.py", "Cart/total", 2));
+}
