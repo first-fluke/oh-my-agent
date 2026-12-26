@@ -632,6 +632,12 @@ fn references_to_what_holds_for_nobody() {
     check(include_str!("../traps/generated.txt"), false);
 }
 
+/// A config that is not there matters only for a name of which nothing else says what it is.
+#[test]
+fn references_beside_a_config_that_is_not_there() {
+    check(include_str!("../traps/hidden.txt"), false);
+}
+
 /// What a file and a package both declare for everyone is one thing, also where a file only adds a type.
 #[test]
 fn references_to_what_a_package_declares_too() {

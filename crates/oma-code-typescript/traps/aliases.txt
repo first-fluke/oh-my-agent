@@ -39,13 +39,16 @@ export class Shelf { // is:plain/Shelf
 === packages/near/package.json
 {"name": "@acme/near", "main": "./dist/index.js"}
 === packages/near/tsconfig.json
-{"compilerOptions": {"module": "esnext", "moduleResolution": "bundler", "strict": true, "types": [], "paths": {"@/*": ["./src/*"]}}, "include": ["src"]}
+{"compilerOptions": {"module": "esnext", "moduleResolution": "bundler", "strict": true, "types": [], "paths": {"@/*": ["./src/*"], "$near/*": ["./src/*"]}}, "include": ["src"]}
 === packages/near/src/index.ts
 export * from "@/shelf";
 === packages/near/src/shelf.ts
 export class Shelf { // is:near/Shelf
   first() { return { total: 1 }; }
 }
+=== packages/near/src/more.ts
+// Nothing in this file imports the module to which it adds.
+export {}; declare module "$near/shelf" { interface Shelf { width: number } } // use:near/Shelf
 === node_modules/@acme/ui -> ../../packages/ui
 === node_modules/@acme/plain -> ../../packages/plain
 === apps/web/package.json

@@ -202,8 +202,9 @@ impl Seen {
             if front == Front::Module {
                 describes.push(Written::new(spec, path));
             }
-            // `declare module "./cart"` does not import it, but it is about this file.
-            if front != Front::Module || looks_like_path(spec) {
+            // `declare module "./cart"` does not import it, but it is about this file. The config can give it any name.
+            // A name with a `*` is about no file: `declare module "*.svg"`.
+            if front != Front::Module || looks_like_path(spec) || !spec.contains('*') {
                 let sort = match is_mixed(path) {
                     true if front.is_import() => Some(Sort::Import),
                     true if front == Front::Module => Some(Sort::Text),
@@ -410,6 +411,8 @@ pub struct Graph<'q> {
     described: HashMap<ProjectPath, Vec<String>>,
     /// The files that say something about a package which is no part of the repository.
     adding: BTreeSet<ProjectPath>,
+    /// See [`adds_blindly`](Self::adds_blindly).
+    adding_blindly: BTreeSet<ProjectPath>,
     /// The files that speak for everyone, by the names of what they declare.
     declared: HashMap<String, Vec<ProjectPath>>,
     /// Which files import what a key stands for, see [`keys_of`].
@@ -486,6 +489,7 @@ impl<'q> Graph<'q> {
             patterns: BTreeSet::new(),
             described: HashMap::new(),
             adding: BTreeSet::new(),
+            adding_blindly: BTreeSet::new(),
             declared: HashMap::new(),
             importers: HashMap::new(),
             near: RefCell::default(),
@@ -555,6 +559,13 @@ impl<'q> Graph<'q> {
                 };
                 if seen.describes.iter().any(is_package) {
                     graph.adding.insert(path.clone());
+                }
+                let is_blind = |module: &Written| match module {
+                    Written::Other(name) => !name.contains('*') && graph.is_hidden(name, &path),
+                    _ => false,
+                };
+                if seen.describes.iter().any(is_blind) {
+                    graph.adding_blindly.insert(path.clone());
                 }
             }
             let mut imports = Vec::new();
@@ -743,11 +754,12 @@ impl<'q> Graph<'q> {
             return None;
         }
         // To see which imports are free costs more, and most projects have no gaps.
-        let free = seen
-            .paths
-            .iter()
-            .filter_map(|(written, sort, _)| match written {
-                Written::Other(spec) if *sort > Sort::Text => Some(spec),
+        let imports = seen.paths.iter().filter(|(_, sort, _)| *sort > Sort::Text);
+        let imports = imports.map(|(written, ..)| written);
+        let free = imports
+            .chain(&seen.describes)
+            .filter_map(|written| match written {
+                Written::Other(spec) if !spec.contains('*') => Some(spec),
                 _ => None,
             });
         let free = free.filter(|spec| is_free(self.own, spec, path));
@@ -1318,6 +1330,37 @@ impl<'q> Graph<'q> {
         meant.keys.iter().any(|key| self.known.contains_key(key))
     }
 
+    /// Does nothing but a config that nobody can read say where this import path leads?
+    pub fn is_hidden(&self, spec: &str, importer: &ProjectPath) -> bool {
+        self.unsure.contains_key(importer) && is_free(self.own, spec, importer)
+    }
+
+    /// The files with such an import.
+    pub fn hiding(&self) -> impl Iterator<Item = &ProjectPath> {
+        self.unsure.keys()
+    }
+
+    /// Those with one for which `declare module "$kit/*"` stands in as long as nobody finds a file for it. The compiler
+    /// loads none for `declare module "*.svg"`.
+    pub fn stood_in(&self) -> BTreeSet<&ProjectPath> {
+        let is_open = |(_, end): &&(String, String)| end.is_empty() || end.contains('/');
+        let patterns: Vec<_> = self.patterns.iter().filter(is_open).collect();
+        let fits = |spec: &str| {
+            let mut patterns = patterns.iter();
+            patterns.any(|(begin, end)| {
+                let rest = spec.strip_prefix(begin.as_str());
+                rest.is_some_and(|rest| rest.to_lowercase().ends_with(end.as_str()))
+            })
+        };
+        let imports = self.others.iter().filter(|(spec, _)| fits(spec));
+        let imports = imports.flat_map(|(spec, files)| {
+            let files = files.iter().map(|(file, _)| &self.files[*file]);
+            files.map(move |file| (spec, file))
+        });
+        let hidden = imports.filter(|(spec, file)| self.is_hidden(spec, file));
+        hidden.map(|(_, file)| file).collect()
+    }
+
     /// Does one of these modules say with `declare module` what this import path means, or add to it?
     pub fn is_described(&self, spec: &str, importer: &ProjectPath, modules: &Modules) -> bool {
         let meant = self.meant(spec, importer);
@@ -1329,6 +1372,12 @@ impl<'q> Graph<'q> {
     /// Does one of these modules add something to a package that is no part of the repository?
     pub fn adds_elsewhere(&self, modules: &Modules) -> bool {
         !modules.files.is_disjoint(&self.adding)
+    }
+
+    /// Does this file add something to a module of which only a config says which one it is, see
+    /// [`is_hidden`](Self::is_hidden)?
+    pub fn adds_blindly(&self, file: &ProjectPath) -> bool {
+        self.adding_blindly.contains(file)
     }
 
     /// These files, and all that can have one of them somewhere in their chain of imports.

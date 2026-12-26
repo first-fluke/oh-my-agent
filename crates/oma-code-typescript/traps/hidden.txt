@@ -1,0 +1,72 @@
+=== package.json
+{ "name": "shop", "private": true }
+=== tsconfig.json
+{
+  // A tool makes it. Until then nobody knows where `$lib/shelf` leads, and which files the project has.
+  "extends": "./.made/tsconfig.json", // open:Cart/sum open:Cart/depth open:Cart/name open:Cart/size open:Cart open:limit open:most open:box/weight open:Cart/count open:Cart/price open:Cart/tax
+  "compilerOptions": { "strict": true, "module": "esnext", "moduleResolution": "bundler", "target": "es2022" }
+}
+=== src/lib/cart.ts
+export interface Cart { // is:Cart
+  total: number; // is:Cart/total
+  sum: number; // is:Cart/sum
+  depth: number; // is:Cart/depth
+  name: string; // is:Cart/name
+  size: number; // is:Cart/size
+  count: number; // is:Cart/count
+  price: number; // is:Cart/price
+  tax: number; // is:Cart/tax
+}
+export const make = () => ({}) as Cart; // use:Cart
+export const limit = 1; // is:limit
+export const least = 0; // is:least
+export const most = 9; // is:most
+=== src/lib/box.ts
+const box = { weight: 1 }; // is:box/weight
+export = box;
+=== src/lib/shelf.ts
+import { make } from "./cart"; export const shelf = { cart: make() };
+=== src/lib/bill.ts
+export interface Bill { total: number } // other:Cart/total
+export interface Note { price: number } // other:Cart/price
+export const least = 2; // other:least
+=== src/settled.ts
+// Each of these has a declaration. So it does not matter for them where the first import leads: total, least.
+import { browser } from "$app/environment"; import { least, type Bill } from "./lib/bill"; // other:least
+export const read = (bill: Bill) => (browser ? bill.total : least); // other:Cart/total other:least
+export const { total } = { total: 1 } as Bill; // other:Cart/total
+export const made = { total, least }; // other:Cart/total other:least
+=== src/value.ts
+import { shelf } from "$lib/shelf"; export const sum = shelf.cart.sum; // open:Cart/sum
+=== src/named.ts
+import type { Cart } from "$lib/cart"; import { limit } from "$lib/cart"; // open:Cart open:limit
+export const all = { limit }; export type All = Cart; // open:Cart open:limit
+=== src/more.ts
+// Another file can say more about the bill.
+import type { Bill } from "./lib/bill"; import "$lib/more"; export const more = (bill: Bill) => bill.depth; // open:Cart/depth
+=== src/elsewhere.ts
+import { page } from "$app/state"; export const called = page.name; export const { size } = page; // open:Cart/name open:Cart/size
+=== src/taken.ts
+// A module with `export = box` has the keys of the box as names.
+import { weight } from "$lib/box"; export const heavy = weight > 1;
+=== src/passed.ts
+export * from "$lib/cart";
+=== src/behind.ts
+import { limit } from "./passed"; export const behind = limit; // open:limit
+=== src/pattern.d.ts
+declare module "$kit/*" { export const most: number; } // other:most
+=== src/most.ts
+// The pattern counts only as long as no file is found for the path.
+import { most } from "$kit/cart"; export const two = most * 2; // other:most
+=== src/added.ts
+// Whatever module this is, all that stands in there belongs to it.
+import "$lib/cart"; declare module "$lib/cart" { interface Cart { count: number } } // other:Cart other:Cart/count
+=== src/wide.ts
+// What comes from the config hides what stands beside it: a name for everything, or the next type.
+import type { Cart } from "$lib/cart"; import type { Note } from "./lib/bill"; // open:Cart
+export interface Wide extends Cart { [key: string]: unknown } // open:Cart
+export interface Both extends Cart, Note {} // open:Cart
+=== src/hidden.ts
+// This file has no such import itself.
+import type { Both, Wide } from "./wide";
+export const tax = (wide: Wide) => wide.tax; export const price = (both: Both) => both.price; // other:Cart/tax other:Cart/price
