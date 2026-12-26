@@ -18,6 +18,7 @@ import {
   updateAgentRun,
   verifyRequiredChecks,
 } from "./agent-results.js";
+import { restoreDelivered } from "./delivered-files.js";
 import { runtimeStateDir } from "./project-runtime.js";
 
 // These cases are about decisions. How a check runs in a process group of its
@@ -376,7 +377,7 @@ if (text !== old) fs.writeFileSync("lib/other.mjs", text);`,
   it("runs nothing for a delivered file that changed (S10, S11)", async () => {
     const patch = ".agents/results/t.patch";
     app.write(patch, "both hunks\n");
-    accepted("t", [patch]);
+    const run = accepted("t", [patch]);
     app.write(patch, "one hunk\n");
     app.write("README.md", "# Edited after the claim\n");
     expect(await app.decide()).toMatchObject({
@@ -384,6 +385,13 @@ if (text !== old) fs.writeFileSync("lib/other.mjs", text);`,
       checksRun: 0,
       tasks: [{ status: "blocked", reason: expect.stringContaining(patch) }],
     });
+    // With the claimed content, only the other file is left to look at.
+    restoreDelivered(run);
+    expect(app.resume()).toMatchObject({
+      due: "recheck",
+      changed: ["README.md"],
+    });
+    expect(await app.decide()).toMatchObject({ ok: true, checksRun: 2 });
   });
 
   describe("with records of older releases", () => {

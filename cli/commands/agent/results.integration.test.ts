@@ -448,6 +448,37 @@ fs.writeFileSync("log.txt", "formatted");`;
       );
     }, 300_000);
 
+    it("brings a delivered file back, so that the claim holds again", () => {
+      const { root, begin, call, claim } = begun();
+      const name = ".agents/results/t.patch";
+      const patch = join(root, name);
+      writeFileSync(patch, "both hunks\n");
+      writeFileSync(claim, JSON.stringify({ ...claimed, artifacts: [name] }));
+      const { runId } = begin();
+      expect(call("finish", runId, claim).status).toBe(0);
+      writeFileSync(patch, "one hunk\n");
+
+      const shown = call("restore", runId, "--dry-run");
+      expect(shown.status, shown.stderr).toBe(0);
+      expect(JSON.parse(shown.stdout)).toMatchObject({
+        runId,
+        files: [{ name, asClaimed: false }],
+      });
+      expect(shown.stderr).toContain("-both hunks\n+one hunk\n");
+      expect(readFileSync(patch, "utf8")).toBe("one hunk\n");
+
+      const restored = call("restore", runId, name);
+      expect(restored.status, restored.stderr).toBe(0);
+      expect(JSON.parse(restored.stdout)).toMatchObject({
+        files: [{ name, asClaimed: true, replaced: expect.any(String) }],
+      });
+      expect(readFileSync(patch, "utf8")).toBe("both hunks\n");
+      expect(
+        JSON.parse(call("resume", "s1", "--dry-run").stdout),
+      ).toMatchObject({ ok: true, tasks: [{ status: "reused" }] });
+      expect(call("restore", runId, "README.md").status).toBe(1);
+    }, 300_000);
+
     it("keeps the claim when somebody kills finish while a check runs", async () => {
       const { root, begin, call, claim } = begun();
       const pidFile = join(root, ".agents/state/check.pid");

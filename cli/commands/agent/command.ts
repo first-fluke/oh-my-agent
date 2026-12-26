@@ -3,6 +3,7 @@ import { runAction } from "../../utils/cli-framework.js";
 import { batchRun } from "./batch.js";
 import { runQwenBoard } from "./board.js";
 import { showAgentContext } from "./context.js";
+import { restoreFiles } from "./restore.js";
 import { beginResult, finishResult, verifyResult } from "./results.js";
 import { resumeAgents } from "./resume.js";
 import { reviewAgent } from "./review.js";
@@ -104,6 +105,17 @@ export function registerAgentCommands(program: Command): void {
     .option("--root <path>", "Project storing the run")
     .option(...NO_RECHECK)
     .action(runAction(finishResult));
+  program
+    .command("agent:restore <run-id> [files...]")
+    .description(
+      "Bring delivered files back as the run claimed them, byte for byte: these files, or all of the run (JSON on stdout)",
+    )
+    .option("--root <path>", "Project storing the run")
+    .option(
+      "--dry-run",
+      "Write nothing: show on stderr what changed since the claim",
+    )
+    .action(runAction(restoreFiles));
   program
     .command("agent:spawn <agent-id> <prompt> <session-id>")
     .description("Spawn a subagent (prompt can be inline text or a file path)")

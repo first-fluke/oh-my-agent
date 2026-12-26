@@ -59,6 +59,7 @@ import {
   syncCoordinationViews,
 } from "./coordination-projection.js";
 import type { RequiredDecision } from "./decision-verifier.js";
+import { keepDelivered, readCopy } from "./delivered-files.js";
 import { atomicWriteJson, emitEvent } from "./events.js";
 import { recordHarnessEvolutionEvidence } from "./harness-evolution.js";
 import { runtimeStateDir } from "./project-runtime.js";
@@ -70,6 +71,7 @@ import {
   FilesNow,
   inBrackets,
   lastReceipts,
+  listed,
 } from "./run-evidence.js";
 import {
   contractStillCurrent,
@@ -860,6 +862,13 @@ function artifactPath(workspace: string, name: string): string {
   return target;
 }
 
+/** Bind a run to the content that a delivered file has now, and keep a copy. */
+export function deliver(run: AgentRun, name: string): void {
+  const content = readFileSync(artifactPath(run.artifactRoot, name));
+  run.artifacts[name.replaceAll("\\", "/")] = digest(content);
+  keepDelivered(run.artifactRoot, content);
+}
+
 export function readOnlyClaim(log: string): unknown {
   const vendor = nativeSessionId("codex", log) ? "codex" : "claude";
   if (vendor === "claude") {
@@ -957,10 +966,7 @@ export function finishAgentRun(
       run.unresolved = parsed.unresolved;
       run.verificationSkipped = parsed.verificationSkipped;
       recordAgentDecisions(run, parsed.decisions ?? []);
-      for (const name of parsed.artifacts)
-        run.artifacts[name.replaceAll("\\", "/")] = digest(
-          readFileSync(artifactPath(run.artifactRoot, name)),
-        );
+      for (const name of parsed.artifacts) deliver(run, name);
       if (run.status === "completed") {
         if (
           !contractStillCurrent(root, run.sessionId, run.taskId, run.contract)
@@ -1340,9 +1346,22 @@ export function evidenceFailureHandoff(
   const newRun = repairLeft
     ? `A new run of task ${run.taskId} (yours, if you were given one for this) needs its checks, oma agent verify RUN --required, and a claim that ${fileChanged ? "names the file in artifacts" : "corrects this"}.`
     : `Task ${run.taskId} cannot get a new run: its repair run or its attempts are used up.`;
+  const lost = files.filter(
+    ({ claimed }) => !readCopy(run.artifactRoot, claimed),
+  );
+  const restore = `oma agent restore ${run.runId}`;
+  const compare = `Compare the file with the work that it belongs to${lost.length < files.length ? `: ${restore} --dry-run shows what changed` : ""}.`;
+  const back = [
+    `${lost.length < files.length ? `${restore} brings it` : "bring it"} back byte for byte, and the claim holds again.`,
+    ...(lost.length > 0
+      ? [
+          `OMA has no copy of ${listed(lost.map(({ name }) => name))}, so that one is up to you.`,
+        ]
+      : []),
+  ].join(" ");
   const ways = repairLeft
-    ? "Compare the file with the work that it belongs to, then take one of two ways. 1. The claimed content was right: bring it back byte for byte, and the claim holds again. 2. The new content is right, or you make the file again: claim it in a new run."
-    : "Compare the file with the work that it belongs to. If the claimed content was right, bring it back byte for byte, and the claim holds again.";
+    ? `${compare} Then take one of two ways. 1. The claimed content was right: ${back} 2. The new content is right, or you make the file again: claim it in a new run.`
+    : `${compare} If the claimed content was right, ${back}`;
   return [
     `WORKFLOW_EVIDENCE_FAILURE: the checks of run ${run.runId} passed and nothing that they cover has changed, but ${problem}.`,
     "Leave the product and the plan as they are.",

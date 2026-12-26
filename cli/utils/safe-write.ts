@@ -39,13 +39,13 @@ function resolveWriteTarget(targetPath: string): string {
 }
 
 /**
- * Atomically write text through a sibling temp file and a rename, without a
+ * Atomically write a file through a sibling temp file and a rename, without a
  * backup. For files oma can regenerate; use `safeWriteFile` for config that a
  * user or vendor owns.
  */
 export function atomicWriteFileSync(
   targetPath: string,
-  content: string,
+  content: string | Buffer,
   options: AtomicWriteOptions = {},
 ): void {
   const finalPath = resolveWriteTarget(targetPath);

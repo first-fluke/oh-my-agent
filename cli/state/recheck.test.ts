@@ -27,6 +27,7 @@ import {
   verifyAgentRun,
   verifyRequiredChecks,
 } from "./agent-results.js";
+import { readCopy } from "./delivered-files.js";
 
 // These cases are about decisions. How a check runs in a process group of its
 // own, and how that ends, is in execution-lifecycle.integration.test.ts.
@@ -230,13 +231,17 @@ if (text !== old) fs.writeFileSync("lib/limit.mjs", text);`;
     it("runs all of them twice when that happens in the recheck", async () => {
       app.plan(formatted);
       app.edit("lib/limit.mjs", `${BUGGY};`, `${FIXED};  `);
-      const claim = { artifacts: ["lib/limit.mjs"] };
-      expect(await app.settle(app.begin(), claim)).toMatchObject({
-        checksRun: 6,
-        run: { status: "completed" },
+      const { run, checksRun } = await app.settle(app.begin(), {
+        artifacts: ["lib/limit.mjs"],
       });
-      // The formatted file is the delivered one.
+      expect(checksRun).toBe(6);
+      expect(run.status).toBe("completed");
+      // The formatted file is the delivered one, and OMA has a copy of it.
       expect(app.resume().status).toBe("reused");
+      const { "lib/limit.mjs": delivered = "" } = run.artifacts;
+      expect(readCopy(app.dir, delivered)?.toString()).toBe(
+        app.read("lib/limit.mjs"),
+      );
       app.edit("lib/limit.mjs", FIXED, `${FIXED} `);
       expect(app.resume()).toMatchObject({ status: "ready", due: "agent" });
     });

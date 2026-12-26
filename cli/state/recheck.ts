@@ -9,6 +9,7 @@ import { type PreparedCommand, prepareCommand } from "../utils/windows-cmd.js";
 import {
   type AgentRun,
   changedDeliveries,
+  deliver,
   finishAgentRun,
   lastRuns,
   noteTree,
@@ -235,7 +236,7 @@ function deliverFormatted(run: AgentRun, receipt: VerificationReceipt): void {
   if (run.status === "completed" || !receipt.alone) return;
   const written = changedDuring(run, receipt) ?? [];
   for (const { name, current } of changedDeliveries(run))
-    if (current && written.includes(name)) run.artifacts[name] = current;
+    if (current && written.includes(name)) deliver(run, name);
 }
 
 /**

@@ -364,11 +364,12 @@ describe("session recovery", () => {
       unresolved: [],
       artifacts: [name],
     };
+    let first: string;
     beforeEach(() => {
       writeFileSync(join(root, name), "both hunks");
-      const run = start("A");
-      verifyRequiredChecks(root, run.runId);
-      finishAgentRun(root, run.runId, 0, claim);
+      first = start("A").runId;
+      verifyRequiredChecks(root, first);
+      finishAgentRun(root, first, 0, claim);
       writeFileSync(join(root, name), "one hunk");
     });
 
@@ -378,13 +379,26 @@ describe("session recovery", () => {
       expect(reason()).toContain(
         `${name} (SHA-256 at the claim ${hash("both hunks")}, now ${hash("one hunk")})`,
       );
-      expect(reason()).toContain("bring it back byte for byte");
+      expect(reason()).toContain(
+        `oma agent restore ${first} --dry-run shows what changed`,
+      );
+      expect(reason()).toContain(
+        `oma agent restore ${first} brings it back byte for byte`,
+      );
       expect(reason()).toContain("A new run of task A");
       expect(reason()).not.toContain("report partial");
     });
     it("says so when the file is gone", () => {
       rmSync(join(root, name));
       expect(reason()).toContain("now there is no such file");
+    });
+    it("says so when there is no copy of the claimed content", () => {
+      const copies = join(runtimeStateDir(root, "agent-runs"), "files");
+      rmSync(copies, { recursive: true });
+      expect(reason()).toContain(
+        `The claimed content was right: bring it back byte for byte, and the claim holds again. OMA has no copy of ${name}, so that one is up to you.`,
+      );
+      expect(reason()).not.toContain("oma agent restore");
     });
     it("holds again with the claimed content", () => {
       writeFileSync(join(root, name), "both hunks");
@@ -403,7 +417,9 @@ describe("session recovery", () => {
       verifyRequiredChecks(root, repair.runId);
       finishAgentRun(root, repair.runId, 0, claim);
       writeFileSync(join(root, name), "no hunk");
-      expect(reason()).toContain("bring it back byte for byte");
+      expect(reason()).toContain(
+        `oma agent restore ${repair.runId} brings it back byte for byte`,
+      );
       expect(reason()).not.toContain("claim it in a new run");
       expect(reason()).toContain("Task A cannot get a new run");
       expect(() => start("A")).toThrow("Task A cannot get a new run");
