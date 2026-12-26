@@ -1,0 +1,51 @@
+{
+  "tasks": [
+    {
+      "id": "S10",
+      "task": "fix(cli): pass options to semver.valid() for loose version validation",
+      "acceptance_criteria": [
+        {
+          "id": "AC1",
+          "description": "With -l, the CLI also accepts versions that are only loosely valid."
+        },
+        {
+          "id": "AC2",
+          "description": "The existing CLI tests still pass."
+        }
+      ],
+      "required_checks": [
+        {
+          "id": "repro",
+          "criteria": [
+            "AC1"
+          ],
+          "command": [
+            "node",
+            "node_modules/tap/bin/run.js",
+            "--no-coverage",
+            "test/study/S10.js"
+          ]
+        },
+        {
+          "id": "suite",
+          "criteria": [
+            "AC2"
+          ],
+          "command": [
+            "node",
+            "node_modules/tap/bin/run.js",
+            "--no-coverage",
+            "test/bin/semver.js"
+          ]
+        }
+      ],
+      "inputs": [
+        "bin/semver.js",
+        "test/bin/semver.js",
+        "tap-snapshots/test/bin/semver.js.test.cjs",
+        "test/study/S10.js"
+      ],
+      "retry_policy": "safe"
+    }
+  ]
+}

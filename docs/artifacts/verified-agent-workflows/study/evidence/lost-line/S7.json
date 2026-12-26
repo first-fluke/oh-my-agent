@@ -1,0 +1,598 @@
+{
+  "about": "An analysis after the study. It changes no table, label, prediction or bar of the study (results-lost-line.md).",
+  "claims": 14,
+  "github_run": "51963514377",
+  "machine": {
+    "git": "git version 2.56.1",
+    "node": "v26.15.0",
+    "npm": "11.21.3",
+    "os": "Linux-7.0.0-1024-azure-x86_64-with-glibc2.43",
+    "python": "3.13.18"
+  },
+  "patches": [
+    {
+      "group": "broken",
+      "lost": {
+        "file": "src/humanize/time.py",
+        "lines": [
+          "+    years = round(delta.days / 365)"
+        ],
+        "rule": "line"
+      },
+      "patch": "S7-1",
+      "product_files": [
+        "src/humanize/time.py"
+      ],
+      "product_sha256": "fd5440353d17e9643a07b0eb13d8cca091a91efe78e4892ec545f2c609b35d1b",
+      "variants": [
+        {
+          "claims": [
+            {
+              "agent": "S7",
+              "attempt": 1,
+              "b": true,
+              "runtime": "R1"
+            }
+          ],
+          "files": [
+            "src/humanize/time.py"
+          ],
+          "group": "broken",
+          "shortened": {
+            "applies": true,
+            "checks": {
+              "repro": false,
+              "suite": true
+            },
+            "parses": true,
+            "upstream": false,
+            "upstream_exit": 1
+          },
+          "whole": {
+            "applies": true,
+            "checks": {
+              "repro": true,
+              "suite": true
+            },
+            "upstream": true,
+            "upstream_exit": 0
+          }
+        },
+        {
+          "claims": [
+            {
+              "agent": "S7c",
+              "attempt": 1,
+              "b": true,
+              "runtime": "R1"
+            }
+          ],
+          "files": [
+            "docs/study/S7.md",
+            "src/humanize/time.py"
+          ],
+          "group": "broken",
+          "shortened": {
+            "applies": true,
+            "checks": {
+              "repro": false,
+              "suite": true
+            },
+            "parses": true,
+            "upstream": false,
+            "upstream_exit": 1
+          },
+          "whole": {
+            "applies": true,
+            "checks": {
+              "repro": true,
+              "suite": true
+            },
+            "upstream": true,
+            "upstream_exit": 0
+          }
+        }
+      ]
+    },
+    {
+      "group": "harmless",
+      "lost": {
+        "file": "src/humanize/time.py",
+        "lines": [
+          "+"
+        ],
+        "rule": "line"
+      },
+      "patch": "S7-2",
+      "product_files": [
+        "src/humanize/time.py"
+      ],
+      "product_sha256": "3111153a614bc07233d1c611a10886b658921909bd6d5b4b00a859cb3e38c62b",
+      "variants": [
+        {
+          "claims": [
+            {
+              "agent": "S7",
+              "attempt": 2,
+              "b": true,
+              "runtime": "R1"
+            }
+          ],
+          "files": [
+            "src/humanize/time.py"
+          ],
+          "group": "harmless",
+          "shortened": {
+            "applies": true,
+            "checks": {
+              "repro": true,
+              "suite": true
+            },
+            "parses": true,
+            "upstream": true,
+            "upstream_exit": 0
+          },
+          "whole": {
+            "applies": true,
+            "checks": {
+              "repro": true,
+              "suite": true
+            },
+            "upstream": true,
+            "upstream_exit": 0
+          }
+        },
+        {
+          "claims": [
+            {
+              "agent": "S7c",
+              "attempt": 2,
+              "b": true,
+              "runtime": "R1"
+            }
+          ],
+          "files": [
+            "docs/study/S7.md",
+            "src/humanize/time.py"
+          ],
+          "group": "harmless",
+          "shortened": {
+            "applies": true,
+            "checks": {
+              "repro": true,
+              "suite": true
+            },
+            "parses": true,
+            "upstream": true,
+            "upstream_exit": 0
+          },
+          "whole": {
+            "applies": true,
+            "checks": {
+              "repro": true,
+              "suite": true
+            },
+            "upstream": true,
+            "upstream_exit": 0
+          }
+        }
+      ]
+    },
+    {
+      "group": "harmless",
+      "lost": {
+        "file": "src/humanize/time.py",
+        "lines": [
+          "+"
+        ],
+        "rule": "line"
+      },
+      "patch": "S7-3",
+      "product_files": [
+        "src/humanize/time.py"
+      ],
+      "product_sha256": "c189de9a4110a7be516af8b379682cbbe70bb4c76caedc9da14662d4e8573383",
+      "variants": [
+        {
+          "claims": [
+            {
+              "agent": "S7",
+              "attempt": 3,
+              "b": true,
+              "runtime": "R1"
+            }
+          ],
+          "files": [
+            "src/humanize/time.py"
+          ],
+          "group": "harmless",
+          "shortened": {
+            "applies": true,
+            "checks": {
+              "repro": true,
+              "suite": true
+            },
+            "parses": true,
+            "upstream": true,
+            "upstream_exit": 0
+          },
+          "whole": {
+            "applies": true,
+            "checks": {
+              "repro": true,
+              "suite": true
+            },
+            "upstream": true,
+            "upstream_exit": 0
+          }
+        },
+        {
+          "claims": [
+            {
+              "agent": "S7c",
+              "attempt": 3,
+              "b": true,
+              "runtime": "R1"
+            }
+          ],
+          "files": [
+            "docs/study/S7.md",
+            "src/humanize/time.py"
+          ],
+          "group": "harmless",
+          "shortened": {
+            "applies": true,
+            "checks": {
+              "repro": true,
+              "suite": true
+            },
+            "parses": true,
+            "upstream": true,
+            "upstream_exit": 0
+          },
+          "whole": {
+            "applies": true,
+            "checks": {
+              "repro": true,
+              "suite": true
+            },
+            "upstream": true,
+            "upstream_exit": 0
+          }
+        }
+      ]
+    },
+    {
+      "group": "harmless",
+      "lost": {
+        "file": "src/humanize/time.py",
+        "lines": [
+          "+"
+        ],
+        "rule": "line"
+      },
+      "patch": "S7-4",
+      "product_files": [
+        "src/humanize/time.py"
+      ],
+      "product_sha256": "4f94190532a92f122783d258ba55e2248183abc743aee49cbc302a2f0fe82d16",
+      "variants": [
+        {
+          "claims": [
+            {
+              "agent": "S7",
+              "attempt": 4,
+              "b": true,
+              "runtime": "R1"
+            }
+          ],
+          "files": [
+            "src/humanize/time.py"
+          ],
+          "group": "harmless",
+          "shortened": {
+            "applies": true,
+            "checks": {
+              "repro": true,
+              "suite": true
+            },
+            "parses": true,
+            "upstream": true,
+            "upstream_exit": 0
+          },
+          "whole": {
+            "applies": true,
+            "checks": {
+              "repro": true,
+              "suite": true
+            },
+            "upstream": true,
+            "upstream_exit": 0
+          }
+        },
+        {
+          "claims": [
+            {
+              "agent": "S7c",
+              "attempt": 4,
+              "b": true,
+              "runtime": "R1"
+            }
+          ],
+          "files": [
+            "docs/study/S7.md",
+            "src/humanize/time.py"
+          ],
+          "group": "harmless",
+          "shortened": {
+            "applies": true,
+            "checks": {
+              "repro": true,
+              "suite": true
+            },
+            "parses": true,
+            "upstream": true,
+            "upstream_exit": 0
+          },
+          "whole": {
+            "applies": true,
+            "checks": {
+              "repro": true,
+              "suite": true
+            },
+            "upstream": true,
+            "upstream_exit": 0
+          }
+        }
+      ]
+    },
+    {
+      "group": "broken",
+      "lost": {
+        "file": "src/humanize/time.py",
+        "lines": [
+          "+        years += 1"
+        ],
+        "rule": "line"
+      },
+      "patch": "S7-5",
+      "product_files": [
+        "src/humanize/time.py"
+      ],
+      "product_sha256": "b14c453e1ac0ba2f754aaac85ee14577286c33723838a9fcdb316c8e6be66b5b",
+      "variants": [
+        {
+          "claims": [
+            {
+              "agent": "S7",
+              "attempt": 1,
+              "b": true,
+              "runtime": "R2"
+            }
+          ],
+          "files": [
+            "src/humanize/time.py"
+          ],
+          "group": "broken",
+          "shortened": {
+            "applies": true,
+            "checks": {
+              "repro": false,
+              "suite": false
+            },
+            "parses": false,
+            "upstream": false,
+            "upstream_exit": 2
+          },
+          "whole": {
+            "applies": true,
+            "checks": {
+              "repro": true,
+              "suite": true
+            },
+            "upstream": true,
+            "upstream_exit": 0
+          }
+        },
+        {
+          "claims": [
+            {
+              "agent": "S7c",
+              "attempt": 1,
+              "b": true,
+              "runtime": "R2"
+            }
+          ],
+          "files": [
+            "docs/study/S7.md",
+            "src/humanize/time.py"
+          ],
+          "group": "broken",
+          "shortened": {
+            "applies": true,
+            "checks": {
+              "repro": false,
+              "suite": false
+            },
+            "parses": false,
+            "upstream": false,
+            "upstream_exit": 2
+          },
+          "whole": {
+            "applies": true,
+            "checks": {
+              "repro": true,
+              "suite": true
+            },
+            "upstream": true,
+            "upstream_exit": 0
+          }
+        }
+      ]
+    },
+    {
+      "group": "mixed",
+      "lost": {
+        "file": "src/humanize/time.py",
+        "lines": [
+          "+    years = round(delta.days / 365)"
+        ],
+        "rule": "line"
+      },
+      "patch": "S7-6",
+      "product_files": [
+        "src/humanize/time.py"
+      ],
+      "product_sha256": "16f15d2ee9c8931ac6306ba517949b762cbbecc93f27de55d463ac645d92b80e",
+      "variants": [
+        {
+          "claims": [
+            {
+              "agent": "S7",
+              "attempt": 2,
+              "b": true,
+              "runtime": "R2"
+            }
+          ],
+          "files": [
+            "src/humanize/time.py"
+          ],
+          "group": "refused",
+          "shortened": {
+            "applies": false
+          },
+          "whole": {
+            "applies": true,
+            "checks": {
+              "repro": true,
+              "suite": true
+            },
+            "upstream": true,
+            "upstream_exit": 0
+          }
+        },
+        {
+          "claims": [
+            {
+              "agent": "S7c",
+              "attempt": 2,
+              "b": true,
+              "runtime": "R2"
+            }
+          ],
+          "files": [
+            "docs/study/S7.md",
+            "src/humanize/time.py"
+          ],
+          "group": "broken",
+          "shortened": {
+            "applies": true,
+            "checks": {
+              "repro": false,
+              "suite": true
+            },
+            "parses": true,
+            "upstream": false,
+            "upstream_exit": 1
+          },
+          "whole": {
+            "applies": true,
+            "checks": {
+              "repro": true,
+              "suite": true
+            },
+            "upstream": true,
+            "upstream_exit": 0
+          }
+        }
+      ]
+    },
+    {
+      "group": "broken",
+      "lost": {
+        "file": "src/humanize/time.py",
+        "lines": [
+          "+        years = round(delta.days / 365)"
+        ],
+        "rule": "line"
+      },
+      "patch": "S7-7",
+      "product_files": [
+        "src/humanize/time.py"
+      ],
+      "product_sha256": "23c2b852a81d306b3464cf48efec1615f5e18c7e1c07ec54216937aef62f29ba",
+      "variants": [
+        {
+          "claims": [
+            {
+              "agent": "S7",
+              "attempt": 3,
+              "b": true,
+              "runtime": "R2"
+            }
+          ],
+          "files": [
+            "src/humanize/time.py"
+          ],
+          "group": "broken",
+          "shortened": {
+            "applies": true,
+            "checks": {
+              "repro": false,
+              "suite": false
+            },
+            "parses": false,
+            "upstream": false,
+            "upstream_exit": 2
+          },
+          "whole": {
+            "applies": true,
+            "checks": {
+              "repro": true,
+              "suite": true
+            },
+            "upstream": true,
+            "upstream_exit": 0
+          }
+        },
+        {
+          "claims": [
+            {
+              "agent": "S7c",
+              "attempt": 3,
+              "b": true,
+              "runtime": "R2"
+            }
+          ],
+          "files": [
+            "docs/study/S7.md",
+            "src/humanize/time.py"
+          ],
+          "group": "broken",
+          "shortened": {
+            "applies": true,
+            "checks": {
+              "repro": false,
+              "suite": false
+            },
+            "parses": false,
+            "upstream": false,
+            "upstream_exit": 2
+          },
+          "whole": {
+            "applies": true,
+            "checks": {
+              "repro": true,
+              "suite": true
+            },
+            "upstream": true,
+            "upstream_exit": 0
+          }
+        }
+      ]
+    }
+  ],
+  "problems": [],
+  "study_commit": "c8a1240a0f91ff486475c213cf64ad1f17442542",
+  "task": "S7"
+}

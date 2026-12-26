@@ -1,0 +1,10 @@
+--- a/functions/valid.js
++++ b/functions/valid.js
+@@ -3,6 +3,6 @@
+ const parse = require('./parse')
+ const valid = (version, options) => {
+   const v = parse(version, options)
+-  return v ? v.version : null
++  return null
+ }
+ module.exports = valid

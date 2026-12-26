@@ -1,0 +1,317 @@
+{
+  "about": "An analysis after the study. It changes no table, label, prediction or bar of the study (results-lost-line.md).",
+  "claims": 6,
+  "github_run": "51963514377",
+  "machine": {
+    "git": "git version 2.56.1",
+    "node": "v26.15.0",
+    "npm": "11.21.3",
+    "os": "Linux-7.0.0-1024-azure-x86_64-with-glibc2.43",
+    "python": "3.13.18"
+  },
+  "patches": [
+    {
+      "group": "broken",
+      "lost": {
+        "file": "src/humanize/number.py",
+        "lines": [
+          "+    if not largest_ordinal and rounded_value >= powers[ordinal + 1] // power:"
+        ],
+        "rule": "line"
+      },
+      "patch": "S12-1",
+      "product_files": [
+        "src/humanize/number.py"
+      ],
+      "product_sha256": "de5fe16465f3daf2043c81c182182b24642b5753bf138e4f5a6cf4827c81e4bb",
+      "variants": [
+        {
+          "claims": [
+            {
+              "agent": "S12",
+              "attempt": 1,
+              "b": true,
+              "runtime": "R1"
+            }
+          ],
+          "files": [
+            "src/humanize/number.py"
+          ],
+          "group": "broken",
+          "shortened": {
+            "applies": true,
+            "checks": {
+              "repro": false,
+              "suite": false
+            },
+            "parses": false,
+            "upstream": false,
+            "upstream_exit": 2
+          },
+          "whole": {
+            "applies": true,
+            "checks": {
+              "repro": true,
+              "suite": true
+            },
+            "upstream": true,
+            "upstream_exit": 0
+          }
+        }
+      ]
+    },
+    {
+      "group": "harmless",
+      "lost": {
+        "file": "src/humanize/number.py",
+        "lines": [
+          "+        # float products are inexact for very large powers."
+        ],
+        "rule": "line"
+      },
+      "patch": "S12-2",
+      "product_files": [
+        "src/humanize/number.py"
+      ],
+      "product_sha256": "53f871d7adba69e273d0fa7daefedac7d3dabc9fe016d45553ab21e0ece248d8",
+      "variants": [
+        {
+          "claims": [
+            {
+              "agent": "S12",
+              "attempt": 2,
+              "b": true,
+              "runtime": "R1"
+            }
+          ],
+          "files": [
+            "src/humanize/number.py"
+          ],
+          "group": "harmless",
+          "shortened": {
+            "applies": true,
+            "checks": {
+              "repro": true,
+              "suite": true
+            },
+            "parses": true,
+            "upstream": true,
+            "upstream_exit": 0
+          },
+          "whole": {
+            "applies": true,
+            "checks": {
+              "repro": true,
+              "suite": true
+            },
+            "upstream": true,
+            "upstream_exit": 0
+          }
+        }
+      ]
+    },
+    {
+      "group": "harmless",
+      "lost": {
+        "file": "src/humanize/number.py",
+        "lines": [
+          "+        # current power: multiplying the float back by a huge power is inexact."
+        ],
+        "rule": "line"
+      },
+      "patch": "S12-3",
+      "product_files": [
+        "src/humanize/number.py"
+      ],
+      "product_sha256": "a608251400dd890d1466e7003e4ab109a569469824b72a40d8f153eafad6bbe4",
+      "variants": [
+        {
+          "claims": [
+            {
+              "agent": "S12",
+              "attempt": 3,
+              "b": true,
+              "runtime": "R1"
+            }
+          ],
+          "files": [
+            "src/humanize/number.py"
+          ],
+          "group": "harmless",
+          "shortened": {
+            "applies": true,
+            "checks": {
+              "repro": true,
+              "suite": true
+            },
+            "parses": true,
+            "upstream": true,
+            "upstream_exit": 0
+          },
+          "whole": {
+            "applies": true,
+            "checks": {
+              "repro": true,
+              "suite": true
+            },
+            "upstream": true,
+            "upstream_exit": 0
+          }
+        }
+      ]
+    },
+    {
+      "group": "broken",
+      "lost": {
+        "file": "src/humanize/number.py",
+        "lines": [
+          "+    ):"
+        ],
+        "rule": "line"
+      },
+      "patch": "S12-4",
+      "product_files": [
+        "src/humanize/number.py"
+      ],
+      "product_sha256": "99c70628fc6847791f1ba7adc150fa4e072760bb058c220792d1dc3b4aa76e40",
+      "variants": [
+        {
+          "claims": [
+            {
+              "agent": "S12",
+              "attempt": 1,
+              "b": true,
+              "runtime": "R2"
+            }
+          ],
+          "files": [
+            "src/humanize/number.py"
+          ],
+          "group": "broken",
+          "shortened": {
+            "applies": true,
+            "checks": {
+              "repro": false,
+              "suite": false
+            },
+            "parses": false,
+            "upstream": false,
+            "upstream_exit": 2
+          },
+          "whole": {
+            "applies": true,
+            "checks": {
+              "repro": true,
+              "suite": true
+            },
+            "upstream": true,
+            "upstream_exit": 0
+          }
+        }
+      ]
+    },
+    {
+      "group": "broken",
+      "lost": {
+        "file": "src/humanize/number.py",
+        "lines": [
+          "+    ):"
+        ],
+        "rule": "line"
+      },
+      "patch": "S12-5",
+      "product_files": [
+        "src/humanize/number.py"
+      ],
+      "product_sha256": "adc76a1e7583dd839e80ca98d18be7e90e4ae8337aa834e851612635f5e1cda6",
+      "variants": [
+        {
+          "claims": [
+            {
+              "agent": "S12",
+              "attempt": 2,
+              "b": true,
+              "runtime": "R2"
+            }
+          ],
+          "files": [
+            "src/humanize/number.py"
+          ],
+          "group": "broken",
+          "shortened": {
+            "applies": true,
+            "checks": {
+              "repro": false,
+              "suite": false
+            },
+            "parses": false,
+            "upstream": false,
+            "upstream_exit": 2
+          },
+          "whole": {
+            "applies": true,
+            "checks": {
+              "repro": true,
+              "suite": true
+            },
+            "upstream": true,
+            "upstream_exit": 0
+          }
+        }
+      ]
+    },
+    {
+      "group": "broken",
+      "lost": {
+        "file": "src/humanize/number.py",
+        "lines": [
+          "+    if not largest_ordinal and rounded_value == powers[ordinal + 1] / power:"
+        ],
+        "rule": "line"
+      },
+      "patch": "S12-6",
+      "product_files": [
+        "src/humanize/number.py"
+      ],
+      "product_sha256": "79826bf70e96299463575e98fcb282187e8581dbb68215a08104e07f999f4f05",
+      "variants": [
+        {
+          "claims": [
+            {
+              "agent": "S12",
+              "attempt": 3,
+              "b": true,
+              "runtime": "R2"
+            }
+          ],
+          "files": [
+            "src/humanize/number.py"
+          ],
+          "group": "broken",
+          "shortened": {
+            "applies": true,
+            "checks": {
+              "repro": false,
+              "suite": false
+            },
+            "parses": false,
+            "upstream": false,
+            "upstream_exit": 2
+          },
+          "whole": {
+            "applies": true,
+            "checks": {
+              "repro": true,
+              "suite": true
+            },
+            "upstream": true,
+            "upstream_exit": 0
+          }
+        }
+      ]
+    }
+  ],
+  "problems": [],
+  "study_commit": "c8a1240a0f91ff486475c213cf64ad1f17442542",
+  "task": "S12"
+}

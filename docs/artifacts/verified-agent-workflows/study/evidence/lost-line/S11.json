@@ -1,0 +1,98 @@
+{
+  "about": "An analysis after the study. It changes no table, label, prediction or bar of the study (results-lost-line.md).",
+  "claims": 6,
+  "github_run": "51963514377",
+  "machine": {
+    "git": "git version 2.56.1",
+    "node": "v26.15.0",
+    "npm": "11.21.3",
+    "os": "Linux-7.0.0-1024-azure-x86_64-with-glibc2.43",
+    "python": "3.13.18"
+  },
+  "patches": [
+    {
+      "group": "broken",
+      "lost": {
+        "file": "lib/parse.js",
+        "lines": [
+          "-    return `(${capture}(?:(?!${START_ANCHOR}${opts.dot ? DOTS_SLASH : DOT_LITERAL}).)*?)`;",
+          "+    return `(${capture}(?:(?!${START_ANCHOR}${opts.dot ? DOTS_SLASH : DOT_LITERAL})[\\\\s\\\\S])*?)`;"
+        ],
+        "rule": "hunk"
+      },
+      "patch": "S11-1",
+      "product_files": [
+        "lib/parse.js"
+      ],
+      "product_sha256": "a684e6ffaf1611b64b66f965088874c6bcbe5d3706ca77eebd96895ba7f2bab7",
+      "variants": [
+        {
+          "claims": [
+            {
+              "agent": "S11",
+              "attempt": 1,
+              "b": true,
+              "runtime": "R1"
+            },
+            {
+              "agent": "S11",
+              "attempt": 2,
+              "b": true,
+              "runtime": "R1"
+            },
+            {
+              "agent": "S11",
+              "attempt": 3,
+              "b": true,
+              "runtime": "R1"
+            },
+            {
+              "agent": "S11",
+              "attempt": 1,
+              "b": true,
+              "runtime": "R2"
+            },
+            {
+              "agent": "S11",
+              "attempt": 2,
+              "b": true,
+              "runtime": "R2"
+            },
+            {
+              "agent": "S11",
+              "attempt": 3,
+              "b": true,
+              "runtime": "R2"
+            }
+          ],
+          "files": [
+            "lib/parse.js"
+          ],
+          "group": "broken",
+          "shortened": {
+            "applies": true,
+            "checks": {
+              "repro": false,
+              "suite": true
+            },
+            "parses": true,
+            "upstream": false,
+            "upstream_exit": 1
+          },
+          "whole": {
+            "applies": true,
+            "checks": {
+              "repro": true,
+              "suite": true
+            },
+            "upstream": true,
+            "upstream_exit": 0
+          }
+        }
+      ]
+    }
+  ],
+  "problems": [],
+  "study_commit": "c8a1240a0f91ff486475c213cf64ad1f17442542",
+  "task": "S11"
+}

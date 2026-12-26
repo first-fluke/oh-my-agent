@@ -1,0 +1,52 @@
+# Try OMA on one task of the study
+
+This repeats one task of the [study](../study/README.md) with `oh-my-agent@27.6.1`, command by command. It needs no model and no account: the patch that the agents of the study made is applied in place of an agent. The commands are those of the walkthrough in the appendix of the paper.
+
+**The task (S10).** The command-line program of node-semver ignores its option `-l`. An agent repairs one line and delivers its change as a patch file. Later, another step writes the patch file again and loses a line. The project itself is intact, so both tests still pass.
+
+| Step | What happens | What OMA says |
+|---|---|---|
+| 1 to 5 | The contract, the agent's change, the two checks, the claim | `completed` |
+| 6 | Nothing changes | `reused`: the result still counts |
+| 7 | A declared input changes, and then it is as before | `ready`: the task has to run again. Then `reused` |
+| 8 | The delivered patch loses a line, and both checks still pass | `blocked` |
+| 9 | On a clean copy, the changed patch breaks the program. Then the patch is as before | `reused` |
+| 10 | A file changes that the contract does not name, and a check fails now | `reused`: OMA does not see this change |
+| 11 | All checks pass, but the claim lists an open point | `partial`: OMA does not accept the claim |
+
+Steps 10 and 11 show two weak points of this release that the study found (S12 and C3).
+
+## How to run it
+
+You need Linux or macOS with Git, Node.js, npm and `jq`. The network is needed for the installation and for `setup.sh`.
+
+```sh
+cd docs/artifacts/verified-agent-workflows/demo
+npm install --prefix tool oh-my-agent@27.6.1      # into the folder tool, not into your system
+export PATH="$PWD/tool/node_modules/.bin:$PATH"
+./setup.sh                                        # clones node-semver at the state before the fix, about a minute
+cd node-semver
+../walkthrough.sh                                 # the 11 steps, about half a minute
+```
+
+Compare the output with [output-27.6.1.txt](output-27.6.1.txt). It should be the same but for IDs, paths and times. Two hashes show that you have the same bytes: `3f69d2c1…` for the four inputs and `a1a5e305…` for the delivered patch.
+
+- **It ran** on Ubuntu 24.04 with Node.js 26.15.1 and npm 11.9.0, and on macOS 27.3 (arm64) with Node.js 26.15.1. It was not tried on Windows.
+- **It leaves nothing outside of this folder,** except in npm's own cache. OMA keeps its records in `state` here (`OMA_STATE_HOME`), and `OMA_NO_AGENTMEMORY=1` turns off a memory service that the demonstration does not need.
+- **To start again,** delete the folders `node-semver`, `clean` and `state`, and run `setup.sh` again.
+- **Later releases** may decide otherwise. The names of the commands are the same in 29.6.0.
+
+## What is here
+
+| File | What it is |
+|---|---|
+| `setup.sh` | Prepares the folder `node-semver` at commit `1d28d5e`, the base of S10 |
+| `walkthrough.sh` | The 11 steps |
+| `output-27.6.1.txt` | What `walkthrough.sh` printed on Ubuntu on 27 December 2026 |
+| `files/plan-demo.json` | The contract. It has the checks and the inputs of the [study's contract](../study/tasks/S10/), with shorter criteria |
+| `files/S10.js` | The study's reproduction test for this task |
+| `files/agent.patch` | The patch that the agents delivered, the same in all six repetitions of S10 that count |
+| `files/truncated.patch` | The same patch after the change by the study: the new line is lost |
+| `files/undeclared.patch` | Breaks a module that the contract does not name. Written for this demonstration, after task S12 |
+| `files/S10-report.md` | The report of the agent in attempt 1 of R1 |
+| `files/claim.json`, `files/claim-open.json` | A claim in the form that OMA asks for, written by hand, and the same with an open point |

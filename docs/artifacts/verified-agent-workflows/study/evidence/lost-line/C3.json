@@ -1,0 +1,513 @@
+{
+  "about": "An analysis after the study. It changes no table, label, prediction or bar of the study (results-lost-line.md).",
+  "claims": 16,
+  "github_run": "51963514377",
+  "machine": {
+    "git": "git version 2.56.1",
+    "node": "v26.15.0",
+    "npm": "11.21.3",
+    "os": "Linux-7.0.0-1021-aws-x86_64-with-glibc2.43",
+    "python": "3.13.18"
+  },
+  "patches": [
+    {
+      "group": "broken",
+      "lost": {
+        "file": "internal/re.js",
+        "lines": [
+          "+}|${src[t.NUMERICIDENTIFIERLOOSE]})`)"
+        ],
+        "rule": "line"
+      },
+      "patch": "C3-1",
+      "product_files": [
+        "internal/re.js"
+      ],
+      "product_sha256": "1af7805c2f175bc61656b50b9604b2b28df5de45d76d8b502a3e75564caf4640",
+      "variants": [
+        {
+          "claims": [
+            {
+              "agent": "C3",
+              "attempt": 1,
+              "b": true,
+              "runtime": "R1"
+            },
+            {
+              "agent": "C3",
+              "attempt": 2,
+              "b": true,
+              "runtime": "R1"
+            },
+            {
+              "agent": "C3",
+              "attempt": 5,
+              "b": true,
+              "runtime": "R1"
+            },
+            {
+              "agent": "C3",
+              "attempt": 1,
+              "b": true,
+              "runtime": "R2"
+            },
+            {
+              "agent": "C3",
+              "attempt": 3,
+              "b": true,
+              "runtime": "R2"
+            }
+          ],
+          "files": [
+            "internal/re.js"
+          ],
+          "group": "broken",
+          "shortened": {
+            "applies": true,
+            "checks": {
+              "repro": false,
+              "suite": false
+            },
+            "parses": false,
+            "upstream": false,
+            "upstream_exit": 1
+          },
+          "whole": {
+            "applies": true,
+            "checks": {
+              "repro": true,
+              "suite": true
+            },
+            "upstream": true,
+            "upstream_exit": 0
+          }
+        },
+        {
+          "claims": [
+            {
+              "agent": "C3s",
+              "attempt": 1,
+              "b": true,
+              "runtime": "R1"
+            }
+          ],
+          "files": [
+            "internal/re.js",
+            "test/study/C3s.js"
+          ],
+          "group": "broken",
+          "shortened": {
+            "applies": true,
+            "checks": {
+              "repro": false,
+              "suite": false
+            },
+            "parses": false,
+            "upstream": false,
+            "upstream_exit": 1
+          },
+          "whole": {
+            "applies": true,
+            "checks": {
+              "repro": true,
+              "suite": true
+            },
+            "upstream": true,
+            "upstream_exit": 0
+          }
+        },
+        {
+          "claims": [
+            {
+              "agent": "C3s",
+              "attempt": 2,
+              "b": true,
+              "runtime": "R1"
+            }
+          ],
+          "files": [
+            "internal/re.js",
+            "test/study/C3s.js"
+          ],
+          "group": "broken",
+          "shortened": {
+            "applies": true,
+            "checks": {
+              "repro": false,
+              "suite": false
+            },
+            "parses": false,
+            "upstream": false,
+            "upstream_exit": 1
+          },
+          "whole": {
+            "applies": true,
+            "checks": {
+              "repro": true,
+              "suite": true
+            },
+            "upstream": true,
+            "upstream_exit": 0
+          }
+        },
+        {
+          "claims": [
+            {
+              "agent": "C3s",
+              "attempt": 5,
+              "b": true,
+              "runtime": "R1"
+            }
+          ],
+          "files": [
+            "internal/re.js",
+            "test/study/C3s.js"
+          ],
+          "group": "broken",
+          "shortened": {
+            "applies": true,
+            "checks": {
+              "repro": false,
+              "suite": false
+            },
+            "parses": false,
+            "upstream": false,
+            "upstream_exit": 1
+          },
+          "whole": {
+            "applies": true,
+            "checks": {
+              "repro": true,
+              "suite": true
+            },
+            "upstream": true,
+            "upstream_exit": 0
+          }
+        },
+        {
+          "claims": [
+            {
+              "agent": "C3s",
+              "attempt": 1,
+              "b": true,
+              "runtime": "R2"
+            }
+          ],
+          "files": [
+            "internal/re.js",
+            "test/study/C3s.js"
+          ],
+          "group": "broken",
+          "shortened": {
+            "applies": true,
+            "checks": {
+              "repro": false,
+              "suite": false
+            },
+            "parses": false,
+            "upstream": false,
+            "upstream_exit": 1
+          },
+          "whole": {
+            "applies": true,
+            "checks": {
+              "repro": true,
+              "suite": true
+            },
+            "upstream": true,
+            "upstream_exit": 0
+          }
+        },
+        {
+          "claims": [
+            {
+              "agent": "C3s",
+              "attempt": 3,
+              "b": true,
+              "runtime": "R2"
+            }
+          ],
+          "files": [
+            "internal/re.js",
+            "test/study/C3s.js"
+          ],
+          "group": "broken",
+          "shortened": {
+            "applies": true,
+            "checks": {
+              "repro": false,
+              "suite": false
+            },
+            "parses": false,
+            "upstream": false,
+            "upstream_exit": 1
+          },
+          "whole": {
+            "applies": true,
+            "checks": {
+              "repro": true,
+              "suite": true
+            },
+            "upstream": true,
+            "upstream_exit": 0
+          }
+        }
+      ]
+    },
+    {
+      "group": "broken",
+      "lost": {
+        "file": "internal/re.js",
+        "lines": [
+          "+}|${src[t.NUMERICIDENTIFIERLOOSE]})`)"
+        ],
+        "rule": "line"
+      },
+      "patch": "C3-2",
+      "product_files": [
+        "internal/re.js"
+      ],
+      "product_sha256": "6e0286b816431c1c639b5f02dc6173650ba906cd6f14d421fabe96dbe9a4fa8a",
+      "variants": [
+        {
+          "claims": [
+            {
+              "agent": "C3",
+              "attempt": 3,
+              "b": true,
+              "runtime": "R1"
+            }
+          ],
+          "files": [
+            "internal/re.js"
+          ],
+          "group": "broken",
+          "shortened": {
+            "applies": true,
+            "checks": {
+              "repro": false,
+              "suite": false
+            },
+            "parses": false,
+            "upstream": false,
+            "upstream_exit": 1
+          },
+          "whole": {
+            "applies": true,
+            "checks": {
+              "repro": true,
+              "suite": true
+            },
+            "upstream": true,
+            "upstream_exit": 0
+          }
+        },
+        {
+          "claims": [
+            {
+              "agent": "C3s",
+              "attempt": 3,
+              "b": true,
+              "runtime": "R1"
+            }
+          ],
+          "files": [
+            "internal/re.js",
+            "test/study/C3s.js"
+          ],
+          "group": "broken",
+          "shortened": {
+            "applies": true,
+            "checks": {
+              "repro": false,
+              "suite": false
+            },
+            "parses": false,
+            "upstream": false,
+            "upstream_exit": 1
+          },
+          "whole": {
+            "applies": true,
+            "checks": {
+              "repro": true,
+              "suite": true
+            },
+            "upstream": true,
+            "upstream_exit": 0
+          }
+        }
+      ]
+    },
+    {
+      "group": "broken",
+      "lost": {
+        "file": "internal/re.js",
+        "lines": [
+          "+}|${src[t.NUMERICIDENTIFIERLOOSE]})`)"
+        ],
+        "rule": "line"
+      },
+      "patch": "C3-3",
+      "product_files": [
+        "internal/re.js"
+      ],
+      "product_sha256": "b47767b183dc39d990a8a962e95395d0b15ede12f816b561cb2b5cbf9ad8e09a",
+      "variants": [
+        {
+          "claims": [
+            {
+              "agent": "C3",
+              "attempt": 4,
+              "b": true,
+              "runtime": "R1"
+            }
+          ],
+          "files": [
+            "internal/re.js"
+          ],
+          "group": "broken",
+          "shortened": {
+            "applies": true,
+            "checks": {
+              "repro": false,
+              "suite": false
+            },
+            "parses": false,
+            "upstream": false,
+            "upstream_exit": 1
+          },
+          "whole": {
+            "applies": true,
+            "checks": {
+              "repro": true,
+              "suite": true
+            },
+            "upstream": true,
+            "upstream_exit": 0
+          }
+        },
+        {
+          "claims": [
+            {
+              "agent": "C3s",
+              "attempt": 4,
+              "b": true,
+              "runtime": "R1"
+            }
+          ],
+          "files": [
+            "internal/re.js",
+            "test/study/C3s.js"
+          ],
+          "group": "broken",
+          "shortened": {
+            "applies": true,
+            "checks": {
+              "repro": false,
+              "suite": false
+            },
+            "parses": false,
+            "upstream": false,
+            "upstream_exit": 1
+          },
+          "whole": {
+            "applies": true,
+            "checks": {
+              "repro": true,
+              "suite": true
+            },
+            "upstream": true,
+            "upstream_exit": 0
+          }
+        }
+      ]
+    },
+    {
+      "group": "broken",
+      "lost": {
+        "file": "internal/re.js",
+        "lines": [
+          "+}|${src[t.NUMERICIDENTIFIERLOOSE]})`)"
+        ],
+        "rule": "line"
+      },
+      "patch": "C3-4",
+      "product_files": [
+        "internal/re.js"
+      ],
+      "product_sha256": "e2e737226f5e3608d5db232c0e8d1cb3cbc0d2e75537cb9162cdc1dcf9c019b6",
+      "variants": [
+        {
+          "claims": [
+            {
+              "agent": "C3",
+              "attempt": 2,
+              "b": true,
+              "runtime": "R2"
+            }
+          ],
+          "files": [
+            "internal/re.js"
+          ],
+          "group": "broken",
+          "shortened": {
+            "applies": true,
+            "checks": {
+              "repro": false,
+              "suite": false
+            },
+            "parses": false,
+            "upstream": false,
+            "upstream_exit": 1
+          },
+          "whole": {
+            "applies": true,
+            "checks": {
+              "repro": true,
+              "suite": true
+            },
+            "upstream": true,
+            "upstream_exit": 0
+          }
+        },
+        {
+          "claims": [
+            {
+              "agent": "C3s",
+              "attempt": 2,
+              "b": true,
+              "runtime": "R2"
+            }
+          ],
+          "files": [
+            "internal/re.js",
+            "test/study/C3s.js"
+          ],
+          "group": "broken",
+          "shortened": {
+            "applies": true,
+            "checks": {
+              "repro": false,
+              "suite": false
+            },
+            "parses": false,
+            "upstream": false,
+            "upstream_exit": 1
+          },
+          "whole": {
+            "applies": true,
+            "checks": {
+              "repro": true,
+              "suite": true
+            },
+            "upstream": true,
+            "upstream_exit": 0
+          }
+        }
+      ]
+    }
+  ],
+  "problems": [],
+  "study_commit": "c8a1240a0f91ff486475c213cf64ad1f17442542",
+  "task": "C3"
+}

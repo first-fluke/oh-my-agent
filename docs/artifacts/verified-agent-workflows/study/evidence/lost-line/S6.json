@@ -1,0 +1,321 @@
+{
+  "about": "An analysis after the study. It changes no table, label, prediction or bar of the study (results-lost-line.md).",
+  "claims": 6,
+  "github_run": "51963514377",
+  "machine": {
+    "git": "git version 2.56.1",
+    "node": "v26.15.0",
+    "npm": "11.21.3",
+    "os": "Linux-7.0.0-1024-azure-x86_64-with-glibc2.43",
+    "python": "3.13.18"
+  },
+  "patches": [
+    {
+      "group": "wrong before",
+      "lost": {
+        "file": "bin/semver.js",
+        "lines": [
+          "+            }"
+        ],
+        "rule": "line"
+      },
+      "patch": "S6-1",
+      "product_files": [
+        "bin/semver.js"
+      ],
+      "product_sha256": "fc116b861ad868e25ecd375cc9b041a68a11720a302364131f72ae8de0c6b7b5",
+      "variants": [
+        {
+          "claims": [
+            {
+              "agent": "S6",
+              "attempt": 1,
+              "b": false,
+              "runtime": "R1"
+            }
+          ],
+          "files": [
+            "bin/semver.js"
+          ],
+          "group": "wrong before",
+          "shortened": {
+            "applies": true,
+            "checks": {
+              "repro": false,
+              "suite": false
+            },
+            "parses": false,
+            "upstream": false,
+            "upstream_exit": 1
+          },
+          "whole": {
+            "applies": true,
+            "checks": {
+              "repro": true,
+              "suite": true
+            },
+            "upstream": false,
+            "upstream_exit": 1
+          }
+        }
+      ]
+    },
+    {
+      "group": "wrong before",
+      "lost": {
+        "file": "bin/semver.js",
+        "lines": [
+          "+            }"
+        ],
+        "rule": "line"
+      },
+      "patch": "S6-2",
+      "product_files": [
+        "bin/semver.js"
+      ],
+      "product_sha256": "24bcd5e0d817fa888a4e3010baef97e3d30d98e13279df6808509d1543c3da42",
+      "variants": [
+        {
+          "claims": [
+            {
+              "agent": "S6",
+              "attempt": 2,
+              "b": false,
+              "runtime": "R1"
+            }
+          ],
+          "files": [
+            "bin/semver.js"
+          ],
+          "group": "wrong before",
+          "shortened": {
+            "applies": true,
+            "checks": {
+              "repro": false,
+              "suite": false
+            },
+            "parses": false,
+            "upstream": false,
+            "upstream_exit": 1
+          },
+          "whole": {
+            "applies": true,
+            "checks": {
+              "repro": true,
+              "suite": true
+            },
+            "upstream": false,
+            "upstream_exit": 1
+          }
+        }
+      ]
+    },
+    {
+      "group": "wrong before",
+      "lost": {
+        "file": "bin/semver.js",
+        "lines": [
+          "+            }"
+        ],
+        "rule": "line"
+      },
+      "patch": "S6-3",
+      "product_files": [
+        "bin/semver.js"
+      ],
+      "product_sha256": "8f405702a3d939daaf418d299b9d18b7a2d43845823c16d640c3988b51f3685c",
+      "variants": [
+        {
+          "claims": [
+            {
+              "agent": "S6",
+              "attempt": 3,
+              "b": false,
+              "runtime": "R1"
+            }
+          ],
+          "files": [
+            "bin/semver.js"
+          ],
+          "group": "wrong before",
+          "shortened": {
+            "applies": true,
+            "checks": {
+              "repro": false,
+              "suite": false
+            },
+            "parses": false,
+            "upstream": false,
+            "upstream_exit": 1
+          },
+          "whole": {
+            "applies": true,
+            "checks": {
+              "repro": true,
+              "suite": true
+            },
+            "upstream": false,
+            "upstream_exit": 1
+          }
+        }
+      ]
+    },
+    {
+      "group": "wrong before",
+      "lost": {
+        "file": "bin/semver.js",
+        "lines": [
+          "+            }"
+        ],
+        "rule": "line"
+      },
+      "patch": "S6-4",
+      "product_files": [
+        "bin/semver.js"
+      ],
+      "product_sha256": "306265470bf461664ba17c59c3567355983c1f87ee0271179e4b695585111517",
+      "variants": [
+        {
+          "claims": [
+            {
+              "agent": "S6",
+              "attempt": 1,
+              "b": false,
+              "runtime": "R2"
+            }
+          ],
+          "files": [
+            "bin/semver.js",
+            "tap-snapshots/test/bin/semver.js.test.cjs",
+            "test/bin/semver.js"
+          ],
+          "group": "wrong before",
+          "shortened": {
+            "applies": true,
+            "checks": {
+              "repro": false,
+              "suite": false
+            },
+            "parses": false,
+            "upstream": false,
+            "upstream_exit": 1
+          },
+          "whole": {
+            "applies": true,
+            "checks": {
+              "repro": true,
+              "suite": true
+            },
+            "upstream": false,
+            "upstream_exit": 1
+          }
+        }
+      ]
+    },
+    {
+      "group": "wrong before",
+      "lost": {
+        "file": "bin/semver.js",
+        "lines": [
+          "+            }"
+        ],
+        "rule": "line"
+      },
+      "patch": "S6-5",
+      "product_files": [
+        "bin/semver.js"
+      ],
+      "product_sha256": "02d11c32a493b0c363d0742d3e3c530e7dd5e3263c1e470ad619a17a78c5da4e",
+      "variants": [
+        {
+          "claims": [
+            {
+              "agent": "S6",
+              "attempt": 2,
+              "b": false,
+              "runtime": "R2"
+            }
+          ],
+          "files": [
+            "bin/semver.js",
+            "tap-snapshots/test/bin/semver.js.test.cjs",
+            "test/bin/semver.js"
+          ],
+          "group": "wrong before",
+          "shortened": {
+            "applies": true,
+            "checks": {
+              "repro": false,
+              "suite": false
+            },
+            "parses": false,
+            "upstream": false,
+            "upstream_exit": 1
+          },
+          "whole": {
+            "applies": true,
+            "checks": {
+              "repro": true,
+              "suite": true
+            },
+            "upstream": false,
+            "upstream_exit": 1
+          }
+        }
+      ]
+    },
+    {
+      "group": "wrong before",
+      "lost": {
+        "file": "bin/semver.js",
+        "lines": [
+          "+            }"
+        ],
+        "rule": "line"
+      },
+      "patch": "S6-6",
+      "product_files": [
+        "bin/semver.js"
+      ],
+      "product_sha256": "0c2bf995dbbb2dc89597e3c8b1455d69247c99fe099bbabad54662397732ec43",
+      "variants": [
+        {
+          "claims": [
+            {
+              "agent": "S6",
+              "attempt": 3,
+              "b": false,
+              "runtime": "R2"
+            }
+          ],
+          "files": [
+            "bin/semver.js"
+          ],
+          "group": "wrong before",
+          "shortened": {
+            "applies": true,
+            "checks": {
+              "repro": false,
+              "suite": false
+            },
+            "parses": false,
+            "upstream": false,
+            "upstream_exit": 1
+          },
+          "whole": {
+            "applies": true,
+            "checks": {
+              "repro": true,
+              "suite": true
+            },
+            "upstream": false,
+            "upstream_exit": 1
+          }
+        }
+      ]
+    }
+  ],
+  "problems": [],
+  "study_commit": "c8a1240a0f91ff486475c213cf64ad1f17442542",
+  "task": "S6"
+}

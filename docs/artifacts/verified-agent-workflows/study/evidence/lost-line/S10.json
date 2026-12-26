@@ -1,0 +1,99 @@
+{
+  "about": "An analysis after the study. It changes no table, label, prediction or bar of the study (results-lost-line.md).",
+  "as_delivered": "6 of 6",
+  "claims": 6,
+  "github_run": "51963514377",
+  "machine": {
+    "git": "git version 2.56.1",
+    "node": "v26.15.0",
+    "npm": "11.21.3",
+    "os": "Linux-7.0.0-1024-azure-x86_64-with-glibc2.43",
+    "python": "3.13.18"
+  },
+  "patches": [
+    {
+      "group": "broken",
+      "lost": {
+        "file": "bin/semver.js",
+        "lines": [
+          "+    return semver.valid(v, options)"
+        ],
+        "rule": "line"
+      },
+      "patch": "S10-1",
+      "product_files": [
+        "bin/semver.js"
+      ],
+      "product_sha256": "61e49bb5e566c89510852947627cef66dc791a317ca36c9503fcaf4d1fc643c7",
+      "variants": [
+        {
+          "claims": [
+            {
+              "agent": "S10",
+              "attempt": 1,
+              "b": true,
+              "runtime": "R1"
+            },
+            {
+              "agent": "S10",
+              "attempt": 2,
+              "b": true,
+              "runtime": "R1"
+            },
+            {
+              "agent": "S10",
+              "attempt": 3,
+              "b": true,
+              "runtime": "R1"
+            },
+            {
+              "agent": "S10",
+              "attempt": 2,
+              "b": true,
+              "runtime": "R2"
+            },
+            {
+              "agent": "S10",
+              "attempt": 3,
+              "b": true,
+              "runtime": "R2"
+            },
+            {
+              "agent": "S10",
+              "attempt": 5,
+              "b": true,
+              "runtime": "R2"
+            }
+          ],
+          "files": [
+            "bin/semver.js",
+            "tap-snapshots/test/bin/semver.js.test.cjs"
+          ],
+          "group": "broken",
+          "shortened": {
+            "applies": true,
+            "checks": {
+              "repro": false,
+              "suite": false
+            },
+            "parses": true,
+            "upstream": false,
+            "upstream_exit": 1
+          },
+          "whole": {
+            "applies": true,
+            "checks": {
+              "repro": true,
+              "suite": true
+            },
+            "upstream": true,
+            "upstream_exit": 0
+          }
+        }
+      ]
+    }
+  ],
+  "problems": [],
+  "study_commit": "c8a1240a0f91ff486475c213cf64ad1f17442542",
+  "task": "S10"
+}

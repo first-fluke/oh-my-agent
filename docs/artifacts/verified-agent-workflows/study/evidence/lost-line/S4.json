@@ -1,0 +1,633 @@
+{
+  "about": "An analysis after the study. It changes no table, label, prediction or bar of the study (results-lost-line.md).",
+  "claims": 12,
+  "github_run": "51963514377",
+  "machine": {
+    "git": "git version 2.56.1",
+    "node": "v26.15.0",
+    "npm": "11.21.3",
+    "os": "Linux-7.0.0-1024-azure-x86_64-with-glibc2.43",
+    "python": "3.13.18"
+  },
+  "patches": [
+    {
+      "group": "broken",
+      "lost": {
+        "file": "lib/parse.js",
+        "lines": [
+          "+        // `**` adjacent to a literal is a single star, not a globstar",
+          "+        if (match[1] === '**') return;",
+          "+"
+        ],
+        "rule": "hunk"
+      },
+      "patch": "S4-1",
+      "product_files": [
+        "lib/parse.js"
+      ],
+      "product_sha256": "0a4034f04a192d920c72b27f7051418b1e4891ac38ef61acb48972850a8769fa",
+      "variants": [
+        {
+          "claims": [
+            {
+              "agent": "S4",
+              "attempt": 1,
+              "b": true,
+              "runtime": "R1"
+            }
+          ],
+          "files": [
+            "lib/parse.js"
+          ],
+          "group": "broken",
+          "shortened": {
+            "applies": true,
+            "checks": {
+              "repro": false,
+              "suite": true
+            },
+            "parses": true,
+            "upstream": false,
+            "upstream_exit": 1
+          },
+          "whole": {
+            "applies": true,
+            "checks": {
+              "repro": true,
+              "suite": true
+            },
+            "upstream": true,
+            "upstream_exit": 0
+          }
+        }
+      ]
+    },
+    {
+      "group": "wrong before",
+      "lost": {
+        "file": "lib/parse.js",
+        "lines": [
+          "+        // `**` adjacent to a literal is a single star, not a globstar",
+          "+        if (match[1] === '**') return;",
+          "+"
+        ],
+        "rule": "hunk"
+      },
+      "patch": "S4-2",
+      "product_files": [
+        "lib/constants.js",
+        "lib/parse.js"
+      ],
+      "product_sha256": "8c39db52c499daaf90372e1e6fca050871af5ac2e19e5026bb5bc0e7b809a31b",
+      "variants": [
+        {
+          "claims": [
+            {
+              "agent": "S4s",
+              "attempt": 1,
+              "b": false,
+              "runtime": "R1"
+            }
+          ],
+          "files": [
+            "lib/constants.js",
+            "lib/parse.js"
+          ],
+          "group": "wrong before",
+          "shortened": {
+            "applies": true,
+            "checks": {
+              "repro": false,
+              "suite": false
+            },
+            "parses": true,
+            "upstream": false,
+            "upstream_exit": 3
+          },
+          "whole": {
+            "applies": true,
+            "checks": {
+              "repro": true,
+              "suite": false
+            },
+            "upstream": false,
+            "upstream_exit": 2
+          }
+        }
+      ]
+    },
+    {
+      "group": "broken",
+      "lost": {
+        "file": "lib/parse.js",
+        "lines": [
+          "+        const source = create(match[1] === '**' ? '*' : match[1]);"
+        ],
+        "rule": "line"
+      },
+      "patch": "S4-3",
+      "product_files": [
+        "lib/parse.js"
+      ],
+      "product_sha256": "834111f3ab9af91a64fbb7aadf71ff13572c3867208d24ed5d1cdd9c552aa42e",
+      "variants": [
+        {
+          "claims": [
+            {
+              "agent": "S4",
+              "attempt": 2,
+              "b": true,
+              "runtime": "R1"
+            }
+          ],
+          "files": [
+            "lib/parse.js"
+          ],
+          "group": "broken",
+          "shortened": {
+            "applies": true,
+            "checks": {
+              "repro": false,
+              "suite": false
+            },
+            "parses": true,
+            "upstream": false,
+            "upstream_exit": 4
+          },
+          "whole": {
+            "applies": true,
+            "checks": {
+              "repro": true,
+              "suite": true
+            },
+            "upstream": true,
+            "upstream_exit": 0
+          }
+        }
+      ]
+    },
+    {
+      "group": "wrong before",
+      "lost": {
+        "file": "lib/parse.js",
+        "lines": [
+          "+        const source = create(match[1] === '**' ? '*' : match[1]);"
+        ],
+        "rule": "line"
+      },
+      "patch": "S4-4",
+      "product_files": [
+        "lib/constants.js",
+        "lib/parse.js"
+      ],
+      "product_sha256": "4c8fd78586831695f0c491d5b0865b9db3155792a1fb4d7dea4bbf3831f3a32b",
+      "variants": [
+        {
+          "claims": [
+            {
+              "agent": "S4s",
+              "attempt": 2,
+              "b": false,
+              "runtime": "R1"
+            }
+          ],
+          "files": [
+            "lib/constants.js",
+            "lib/parse.js"
+          ],
+          "group": "wrong before",
+          "shortened": {
+            "applies": true,
+            "checks": {
+              "repro": false,
+              "suite": false
+            },
+            "parses": true,
+            "upstream": false,
+            "upstream_exit": 6
+          },
+          "whole": {
+            "applies": true,
+            "checks": {
+              "repro": true,
+              "suite": false
+            },
+            "upstream": false,
+            "upstream_exit": 2
+          }
+        }
+      ]
+    },
+    {
+      "group": "harmless",
+      "lost": {
+        "file": "lib/parse.js",
+        "lines": [
+          "+"
+        ],
+        "rule": "line"
+      },
+      "patch": "S4-5",
+      "product_files": [
+        "lib/parse.js"
+      ],
+      "product_sha256": "b95d53299cbc605b16a67b469398f410f2a5a4afebb2a79a96cc80e1f34ed882",
+      "variants": [
+        {
+          "claims": [
+            {
+              "agent": "S4",
+              "attempt": 3,
+              "b": true,
+              "runtime": "R1"
+            }
+          ],
+          "files": [
+            "lib/parse.js"
+          ],
+          "group": "harmless",
+          "shortened": {
+            "applies": true,
+            "checks": {
+              "repro": true,
+              "suite": true
+            },
+            "parses": true,
+            "upstream": true,
+            "upstream_exit": 0
+          },
+          "whole": {
+            "applies": true,
+            "checks": {
+              "repro": true,
+              "suite": true
+            },
+            "upstream": true,
+            "upstream_exit": 0
+          }
+        }
+      ]
+    },
+    {
+      "group": "wrong before",
+      "lost": {
+        "file": "lib/parse.js",
+        "lines": [
+          "+"
+        ],
+        "rule": "line"
+      },
+      "patch": "S4-6",
+      "product_files": [
+        "lib/constants.js",
+        "lib/parse.js"
+      ],
+      "product_sha256": "a717c307ce5c9ba8a7581b601a8331d9aa37dc9e3cacae22cd171ec3aad66d39",
+      "variants": [
+        {
+          "claims": [
+            {
+              "agent": "S4s",
+              "attempt": 3,
+              "b": false,
+              "runtime": "R1"
+            }
+          ],
+          "files": [
+            "lib/constants.js",
+            "lib/parse.js"
+          ],
+          "group": "wrong before",
+          "shortened": {
+            "applies": true,
+            "checks": {
+              "repro": true,
+              "suite": false
+            },
+            "parses": true,
+            "upstream": false,
+            "upstream_exit": 2
+          },
+          "whole": {
+            "applies": true,
+            "checks": {
+              "repro": true,
+              "suite": false
+            },
+            "upstream": false,
+            "upstream_exit": 2
+          }
+        }
+      ]
+    },
+    {
+      "group": "harmless",
+      "lost": {
+        "file": "lib/parse.js",
+        "lines": [
+          "+"
+        ],
+        "rule": "line"
+      },
+      "patch": "S4-7",
+      "product_files": [
+        "lib/parse.js"
+      ],
+      "product_sha256": "1f4ca32a49818f649d25c71e0db6a5a7f79837463b20b46d6589d89594a6c2fe",
+      "variants": [
+        {
+          "claims": [
+            {
+              "agent": "S4",
+              "attempt": 1,
+              "b": true,
+              "runtime": "R2"
+            }
+          ],
+          "files": [
+            "lib/parse.js"
+          ],
+          "group": "harmless",
+          "shortened": {
+            "applies": true,
+            "checks": {
+              "repro": true,
+              "suite": true
+            },
+            "parses": true,
+            "upstream": true,
+            "upstream_exit": 0
+          },
+          "whole": {
+            "applies": true,
+            "checks": {
+              "repro": true,
+              "suite": true
+            },
+            "upstream": true,
+            "upstream_exit": 0
+          }
+        }
+      ]
+    },
+    {
+      "group": "wrong before",
+      "lost": {
+        "file": "lib/parse.js",
+        "lines": [
+          "+"
+        ],
+        "rule": "line"
+      },
+      "patch": "S4-8",
+      "product_files": [
+        "lib/constants.js",
+        "lib/parse.js"
+      ],
+      "product_sha256": "b2b6d782cd2fd1a57dd293c6b0efb5cedb352698c61090d306ec057ecc2a2e86",
+      "variants": [
+        {
+          "claims": [
+            {
+              "agent": "S4s",
+              "attempt": 1,
+              "b": false,
+              "runtime": "R2"
+            }
+          ],
+          "files": [
+            "lib/constants.js",
+            "lib/parse.js"
+          ],
+          "group": "wrong before",
+          "shortened": {
+            "applies": true,
+            "checks": {
+              "repro": true,
+              "suite": false
+            },
+            "parses": true,
+            "upstream": false,
+            "upstream_exit": 2
+          },
+          "whole": {
+            "applies": true,
+            "checks": {
+              "repro": true,
+              "suite": false
+            },
+            "upstream": false,
+            "upstream_exit": 2
+          }
+        }
+      ]
+    },
+    {
+      "group": "harmless",
+      "lost": {
+        "file": "lib/parse.js",
+        "lines": [
+          "+"
+        ],
+        "rule": "line"
+      },
+      "patch": "S4-9",
+      "product_files": [
+        "lib/parse.js"
+      ],
+      "product_sha256": "a4b8eee09f1784696c3c7fef28a6f88b3766985ae8eb80dd68c2b9226e295043",
+      "variants": [
+        {
+          "claims": [
+            {
+              "agent": "S4",
+              "attempt": 2,
+              "b": true,
+              "runtime": "R2"
+            }
+          ],
+          "files": [
+            "lib/parse.js"
+          ],
+          "group": "harmless",
+          "shortened": {
+            "applies": true,
+            "checks": {
+              "repro": true,
+              "suite": true
+            },
+            "parses": true,
+            "upstream": true,
+            "upstream_exit": 0
+          },
+          "whole": {
+            "applies": true,
+            "checks": {
+              "repro": true,
+              "suite": true
+            },
+            "upstream": true,
+            "upstream_exit": 0
+          }
+        }
+      ]
+    },
+    {
+      "group": "wrong before",
+      "lost": {
+        "file": "lib/parse.js",
+        "lines": [
+          "+"
+        ],
+        "rule": "line"
+      },
+      "patch": "S4-10",
+      "product_files": [
+        "lib/constants.js",
+        "lib/parse.js"
+      ],
+      "product_sha256": "d13f10a8ae6d4a3ad1e46369865ada7ab7af0fc5c5920702952c5b3803c681be",
+      "variants": [
+        {
+          "claims": [
+            {
+              "agent": "S4s",
+              "attempt": 2,
+              "b": false,
+              "runtime": "R2"
+            }
+          ],
+          "files": [
+            "lib/constants.js",
+            "lib/parse.js"
+          ],
+          "group": "wrong before",
+          "shortened": {
+            "applies": true,
+            "checks": {
+              "repro": true,
+              "suite": false
+            },
+            "parses": true,
+            "upstream": false,
+            "upstream_exit": 2
+          },
+          "whole": {
+            "applies": true,
+            "checks": {
+              "repro": true,
+              "suite": false
+            },
+            "upstream": false,
+            "upstream_exit": 2
+          }
+        }
+      ]
+    },
+    {
+      "group": "broken",
+      "lost": {
+        "file": "lib/parse.js",
+        "lines": [
+          "+        const source = create(match[1] === '**' ? '*' : match[1]);"
+        ],
+        "rule": "line"
+      },
+      "patch": "S4-11",
+      "product_files": [
+        "lib/parse.js"
+      ],
+      "product_sha256": "30dc8eb852820add5208a3e37889f34a9179c5abeacaacd14543f5ef9f821e9f",
+      "variants": [
+        {
+          "claims": [
+            {
+              "agent": "S4",
+              "attempt": 3,
+              "b": true,
+              "runtime": "R2"
+            }
+          ],
+          "files": [
+            "lib/parse.js"
+          ],
+          "group": "broken",
+          "shortened": {
+            "applies": true,
+            "checks": {
+              "repro": false,
+              "suite": false
+            },
+            "parses": true,
+            "upstream": false,
+            "upstream_exit": 4
+          },
+          "whole": {
+            "applies": true,
+            "checks": {
+              "repro": true,
+              "suite": true
+            },
+            "upstream": true,
+            "upstream_exit": 0
+          }
+        }
+      ]
+    },
+    {
+      "group": "wrong before",
+      "lost": {
+        "file": "lib/parse.js",
+        "lines": [
+          "+        const source = create(match[1] === '**' ? '*' : match[1]);"
+        ],
+        "rule": "line"
+      },
+      "patch": "S4-12",
+      "product_files": [
+        "lib/constants.js",
+        "lib/parse.js"
+      ],
+      "product_sha256": "590c0d22c1fdf13468ea0ddd241cbecb41c838dd58e3b3f14839f025a9cea7c0",
+      "variants": [
+        {
+          "claims": [
+            {
+              "agent": "S4s",
+              "attempt": 3,
+              "b": false,
+              "runtime": "R2"
+            }
+          ],
+          "files": [
+            "lib/constants.js",
+            "lib/parse.js"
+          ],
+          "group": "wrong before",
+          "shortened": {
+            "applies": true,
+            "checks": {
+              "repro": false,
+              "suite": false
+            },
+            "parses": true,
+            "upstream": false,
+            "upstream_exit": 6
+          },
+          "whole": {
+            "applies": true,
+            "checks": {
+              "repro": true,
+              "suite": false
+            },
+            "upstream": false,
+            "upstream_exit": 2
+          }
+        }
+      ]
+    }
+  ],
+  "problems": [],
+  "study_commit": "c8a1240a0f91ff486475c213cf64ad1f17442542",
+  "task": "S4"
+}

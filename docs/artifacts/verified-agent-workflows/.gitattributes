@@ -3,6 +3,9 @@ evidence/*.json -text
 evidence/*.txt -text
 # The raw terminal transcript contains two intentional blank lines with spaces.
 evidence/review-execution.txt whitespace=-blank-at-eol
+# The demonstration checks the hashes of these files, and a patch has lines that end with a space.
+demo/files/* -text
+demo/files/*.patch whitespace=-blank-at-eol
 # The raw output of the study's runs is in Git, but not in an archive of the repository. CI limits the
 # size of such an archive (cli/scripts/check-repo-archive.mjs), and one runtime alone would pass the limit.
 study/evidence/**/raw.zip export-ignore

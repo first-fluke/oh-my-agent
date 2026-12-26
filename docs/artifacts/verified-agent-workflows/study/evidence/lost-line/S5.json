@@ -1,0 +1,302 @@
+{
+  "about": "An analysis after the study. It changes no table, label, prediction or bar of the study (results-lost-line.md).",
+  "claims": 6,
+  "github_run": "51963514377",
+  "machine": {
+    "git": "git version 2.56.1",
+    "node": "v26.15.0",
+    "npm": "11.21.3",
+    "os": "Linux-7.0.0-1024-azure-x86_64-with-glibc2.43",
+    "python": "3.13.18"
+  },
+  "patches": [
+    {
+      "group": "wrong before",
+      "lost": {
+        "file": "src/packaging/tags.py",
+        "lines": [
+          "+    m = re.match(r\"cp\\d+(.*)\", specific[0])"
+        ],
+        "rule": "line"
+      },
+      "patch": "S5-1",
+      "product_files": [
+        "src/packaging/tags.py"
+      ],
+      "product_sha256": "2087b096fd82feea8d9e58c041d2a6b848ce61f1a43dca2c9ba7d9ddcc7ef644",
+      "variants": [
+        {
+          "claims": [
+            {
+              "agent": "S5",
+              "attempt": 1,
+              "b": false,
+              "runtime": "R1"
+            }
+          ],
+          "files": [
+            "src/packaging/tags.py",
+            "tests/test_tags.py"
+          ],
+          "group": "wrong before",
+          "shortened": {
+            "applies": true,
+            "checks": {
+              "repro": false,
+              "suite": false
+            },
+            "parses": true,
+            "upstream": false,
+            "upstream_exit": 1
+          },
+          "whole": {
+            "applies": true,
+            "checks": {
+              "repro": true,
+              "suite": true
+            },
+            "upstream": false,
+            "upstream_exit": 1
+          }
+        }
+      ]
+    },
+    {
+      "group": "wrong before",
+      "lost": {
+        "file": "src/packaging/tags.py",
+        "lines": [
+          "+    m = re.match(r\"cp\\d+(.*)\", specific[0])"
+        ],
+        "rule": "line"
+      },
+      "patch": "S5-2",
+      "product_files": [
+        "src/packaging/tags.py"
+      ],
+      "product_sha256": "e77dfe5f682e5f8bb9f49e7cf2992299c7db76f7b861c009df5ca79003e61dc2",
+      "variants": [
+        {
+          "claims": [
+            {
+              "agent": "S5",
+              "attempt": 2,
+              "b": false,
+              "runtime": "R1"
+            }
+          ],
+          "files": [
+            "src/packaging/tags.py"
+          ],
+          "group": "wrong before",
+          "shortened": {
+            "applies": true,
+            "checks": {
+              "repro": false,
+              "suite": false
+            },
+            "parses": true,
+            "upstream": false,
+            "upstream_exit": 1
+          },
+          "whole": {
+            "applies": true,
+            "checks": {
+              "repro": true,
+              "suite": true
+            },
+            "upstream": false,
+            "upstream_exit": 1
+          }
+        }
+      ]
+    },
+    {
+      "group": "wrong before",
+      "lost": {
+        "file": "src/packaging/tags.py",
+        "lines": [
+          "+    m = re.match(r\"cp\\d+(.*)\", specific[0])"
+        ],
+        "rule": "line"
+      },
+      "patch": "S5-3",
+      "product_files": [
+        "src/packaging/tags.py"
+      ],
+      "product_sha256": "db8d0bbb9bd2dd1a7b2ea1fc2e8f0f858bbb2b04c5fdd275397a166a5ef23ccf",
+      "variants": [
+        {
+          "claims": [
+            {
+              "agent": "S5",
+              "attempt": 3,
+              "b": false,
+              "runtime": "R1"
+            }
+          ],
+          "files": [
+            "src/packaging/tags.py"
+          ],
+          "group": "wrong before",
+          "shortened": {
+            "applies": true,
+            "checks": {
+              "repro": false,
+              "suite": false
+            },
+            "parses": true,
+            "upstream": false,
+            "upstream_exit": 1
+          },
+          "whole": {
+            "applies": true,
+            "checks": {
+              "repro": true,
+              "suite": true
+            },
+            "upstream": false,
+            "upstream_exit": 1
+          }
+        }
+      ]
+    },
+    {
+      "group": "wrong before",
+      "lost": {
+        "file": "src/packaging/tags.py",
+        "lines": [
+          "+    return False"
+        ],
+        "rule": "line"
+      },
+      "patch": "S5-4",
+      "product_files": [
+        "src/packaging/tags.py"
+      ],
+      "product_sha256": "73cbb1c838dda081a2fcdd5627c2cd14bc56b147031dd239421480dee2ef7876",
+      "variants": [
+        {
+          "claims": [
+            {
+              "agent": "S5",
+              "attempt": 1,
+              "b": false,
+              "runtime": "R2"
+            }
+          ],
+          "files": [
+            "src/packaging/tags.py"
+          ],
+          "group": "wrong before",
+          "shortened": {
+            "applies": true,
+            "checks": {
+              "repro": true,
+              "suite": true
+            },
+            "parses": true,
+            "upstream": false,
+            "upstream_exit": 1
+          },
+          "whole": {
+            "applies": true,
+            "checks": {
+              "repro": true,
+              "suite": true
+            },
+            "upstream": false,
+            "upstream_exit": 1
+          }
+        }
+      ]
+    },
+    {
+      "group": "wrong before",
+      "lost": {
+        "file": "src/packaging/tags.py",
+        "lines": [
+          "+    return False"
+        ],
+        "rule": "line"
+      },
+      "patch": "S5-5",
+      "product_files": [
+        "src/packaging/tags.py"
+      ],
+      "product_sha256": "7347e4e89e24643322982e3a6b6c9389c6c74842da2d94b895d3f09a976e6e13",
+      "variants": [
+        {
+          "claims": [
+            {
+              "agent": "S5",
+              "attempt": 2,
+              "b": false,
+              "runtime": "R2"
+            }
+          ],
+          "files": [
+            "src/packaging/tags.py"
+          ],
+          "group": "wrong before",
+          "shortened": {
+            "applies": true,
+            "checks": {
+              "repro": true,
+              "suite": true
+            },
+            "parses": true,
+            "upstream": false,
+            "upstream_exit": 1
+          },
+          "whole": {
+            "applies": true,
+            "checks": {
+              "repro": true,
+              "suite": true
+            },
+            "upstream": false,
+            "upstream_exit": 1
+          }
+        },
+        {
+          "claims": [
+            {
+              "agent": "S5",
+              "attempt": 3,
+              "b": false,
+              "runtime": "R2"
+            }
+          ],
+          "files": [
+            "src/packaging/tags.py",
+            "tests/test_tags.py"
+          ],
+          "group": "wrong before",
+          "shortened": {
+            "applies": true,
+            "checks": {
+              "repro": true,
+              "suite": true
+            },
+            "parses": true,
+            "upstream": false,
+            "upstream_exit": 1
+          },
+          "whole": {
+            "applies": true,
+            "checks": {
+              "repro": true,
+              "suite": true
+            },
+            "upstream": false,
+            "upstream_exit": 1
+          }
+        }
+      ]
+    }
+  ],
+  "problems": [],
+  "study_commit": "c8a1240a0f91ff486475c213cf64ad1f17442542",
+  "task": "S5"
+}
