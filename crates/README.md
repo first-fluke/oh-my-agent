@@ -114,6 +114,11 @@ nothing to look at, and reads and writes in its cache as before. The links stay 
 folder. One server in 32 gets the cache itself and tidies it up. So does every server on Windows, for root, of another
 Dart than 3.14, and when a file cannot be moved from the temporary folder into the cache, because it is on another disk.
 
+Since Dart 3.12 the server also notes in its cache what each library has used of others, so that less is out of date after
+a change. To read these notes and to compare them costs nearly every question more than they save, so `oma-code` starts it
+without them. What an IDE leaves in the cache has the notes, and is of little use here: the first question about a project
+links its packages once more.
+
 ## Ask it
 
 ```sh

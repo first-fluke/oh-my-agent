@@ -78,28 +78,20 @@ pub struct Analyzer {
 }
 
 impl Analyzer {
-    /// Only one that is `for_folders` can [`Self::check_folder`].
-    ///
     /// # Errors
     /// The SDK has no server, or it does not start.
-    pub fn start(
-        context: &Context,
-        sdk: &Sdk,
-        state: Option<State>,
-        for_folders: bool,
-    ) -> Result<Self, Refusal> {
+    pub fn start(context: &Context, sdk: &Sdk, state: Option<State>) -> Result<Self, Refusal> {
         let mut command = sdk.analysis_server()?;
         command.args(["--protocol=analyzer", "--client-id=oma-code"]);
         command.arg("--suppress-analytics");
         // Plugins load packages from the network first. An older server does not know the option.
         if sdk.number() >= (3, 12) {
             command.arg("--no-plugins");
-            // For each file the server notes what it has used of others, and leaves something out: it does not see that
-            // a class has become a part of a circle, or that a parameter has another name. Without these notes it looks
-            // at a file again after every change in what the file can import.
-            if for_folders {
-                command.arg("--no-with-fine-dependencies");
-            }
+            // For each library the server notes what it has used of others. To read these notes and to compare them
+            // costs nearly every question more than they save. They also leave something out: when a folder is looked
+            // at, the server does not see that a class has become a part of a circle, or that a parameter has another
+            // name. Without the notes it looks at a file again after every change in what the file can import.
+            command.arg("--no-with-fine-dependencies");
         }
         if let Some(view) = state.as_ref().filter(|state| state.is_view()) {
             command.env(state::NAMED, view.folder());
