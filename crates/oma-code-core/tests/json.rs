@@ -219,7 +219,7 @@ fn uses_of_a_symbol() {
         kind,
     };
     let import = found("src/checkout.ts", 1, 10, UseKind::Import);
-    let parameter = found("src/checkout.ts", 3, 27, UseKind::Use);
+    let parameter = found("src/checkout.ts", 3, 27, UseKind::Type);
     check(
         "references",
         &complete(vec![
@@ -228,7 +228,7 @@ fn uses_of_a_symbol() {
         ]),
     );
 
-    // These name the symbol although nobody gets it there.
+    // These only name the symbol.
     let text = found("src/checkout.ts", 6, 25, UseKind::Text);
     let mock = found("src/checkout.test.ts", 2, 35, UseKind::Mock);
     check(
@@ -240,8 +240,8 @@ fn uses_of_a_symbol() {
     );
 
     // `{ total }` takes the property and makes a variable, so the answer has the uses of both.
-    let taken = found("src/checkout.ts", 4, 11, UseKind::Use);
-    let paid = found("src/checkout.ts", 5, 10, UseKind::Use);
+    let taken = found("src/checkout.ts", 4, 11, UseKind::Read);
+    let paid = found("src/checkout.ts", 5, 10, UseKind::Call);
     let note = "`total` stands for several things at once, and these are the uses of all: \
                 total (src/checkout.ts:4:11), Cart/total (src/cart.ts:6:3)";
     let both = complete(vec![
@@ -251,7 +251,7 @@ fn uses_of_a_symbol() {
     check("references-several", &both.noting(Some(note.to_owned())));
 
     let line = "    return order.total()";
-    let sure = found("shop/report.py", 5, 18, UseKind::Use);
+    let sure = found("shop/report.py", 5, 18, UseKind::Call);
     let unread = Open::file(
         path("shop/broken.py"),
         Why::Unread,

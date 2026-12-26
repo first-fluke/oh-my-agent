@@ -139,7 +139,7 @@ pub fn uses(
                     match verdict {
                         Verdict::Use => uses.push(Use {
                             place: Place { path, at },
-                            kind: UseKind::Use,
+                            kind: UseKind::Text,
                         }),
                         Verdict::Other => {}
                         Verdict::Text | Verdict::Unclear => {

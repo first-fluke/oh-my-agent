@@ -1,6 +1,7 @@
 //! References: every place that has the name is a use, something else, or open.
 
 mod generated;
+mod kind;
 mod text;
 
 use std::collections::BTreeMap;
@@ -355,7 +356,7 @@ impl<'w, 'a> Search<'w, 'a> {
                 Some(Kind::Symbol(_)) => self.by_symbol(number, hit),
                 _ => self.is_use(number, hit, has_copy),
             };
-            self.note(here, hit.start, kind(hit), found);
+            self.note(here, hit.start, self.kind(hit), found);
         }
         let text = here.source.as_str();
         let is_name = |at: u32| text[at as usize..].starts_with(self.name);
@@ -374,7 +375,7 @@ impl<'w, 'a> Search<'w, 'a> {
             if !self.is_known(here, at) {
                 let written = &text[node.start as usize..node.end as usize];
                 let found = self.by_text(number, node, written);
-                self.note(here, at, UseKind::Use, found);
+                self.note(here, at, UseKind::Text, found);
             }
         }
     }
@@ -797,14 +798,6 @@ fn around<'a>(node: N<'a>) -> Option<N<'a>> {
 fn outermost<'a>(node: N<'a>) -> N<'a> {
     let all = std::iter::successors(Some(node), |node| around(node));
     all.last().unwrap_or(node)
-}
-
-fn kind(name: N) -> UseKind {
-    match name.parent().map(|parent| parent.kind) {
-        Some(Kind::Combinator { .. }) => UseKind::Import,
-        Some(Kind::Argument { name: label, .. }) if label == name => UseKind::Label,
-        _ => UseKind::Use,
-    }
 }
 
 #[cfg(test)]

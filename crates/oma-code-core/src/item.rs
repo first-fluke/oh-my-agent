@@ -136,18 +136,30 @@ pub struct Use {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub enum UseKind {
-    /// Everything that is none of the others, and what an engine cannot tell apart.
-    Use,
-    /// An import, or an export that passes the symbol on.
-    Import,
+    /// Its value is taken or handed on: `cart.total`, `sort(total)`, `const { total } = cart`.
+    Read,
+    /// It gets a value or loses it: `cart.total = 1`, `total += 1`, `{ total: 1 }`, `<Cart total={1} />`, `del cart.total`.
+    Write,
+    /// It is called, or something is made of it: `total()`, `new Cart()`, `@total`, `<Cart />`.
+    Call,
+    /// It says what something is: `let cart: Cart`, `class Order extends Cart`.
+    Type,
     /// The name of an argument that sets the symbol, like `y` in Dart's `Corner(1, y: 2)`.
     Label,
-    /// A text that names a member, although nobody gets the member there, like `"total"` in TypeScript's
-    /// `Pick<Cart, "total">`.
+    /// A parameter that gives the symbol its value, like `this.y` in Dart, or that asks for it, like the one with the name
+    /// of a fixture of pytest.
+    Parameter,
+    /// Another declaration of it, or one that overrides it.
+    Declaration,
+    /// An import, or an export that passes the symbol on.
+    Import,
+    /// A text that names it, like `"total"` in TypeScript's `Pick<Cart, "total">` and in Python's `getattr(cart, "total")`.
     Text,
     /// A key of what a test puts in the place of the module of the symbol, like `total` in
     /// `vi.mock("./cart", () => ({ total: 1 }))`.
     Mock,
+    /// None of the others, like the end of an element, `</Cart>`, or a name in a comment.
+    Use,
 }
 
 /// Where something is declared.

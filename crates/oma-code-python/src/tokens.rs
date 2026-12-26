@@ -583,6 +583,21 @@ impl Tokens {
         start..behind.first().map_or(self.len(), |end| *end as usize)
     }
 
+    /// The tokens in front of this one in the same bracket, the nearest first. Of the brackets between them only the opening
+    /// one is there.
+    pub fn beside(&self, token: usize) -> impl Iterator<Item = usize> {
+        let level = self.bracket(token);
+        let start = level.map_or_else(|| self.statement(token), |open| open + 1);
+        let before = move |at: &usize| {
+            let before = at.checked_sub(1).filter(|before| *before >= start)?;
+            match self.bracket(before) {
+                around if around == level => Some(before),
+                around => around,
+            }
+        };
+        iter::successors(before(&token), before)
+    }
+
     /// The first of these signs from a token on, in the same bracket and the same statement. The end of the bracket can be
     /// one of them.
     pub fn end_of_part(&self, token: usize, signs: &[&str]) -> Option<usize> {
@@ -772,6 +787,11 @@ impl Tokens {
         let mut around = own.into_iter().chain(self.above(token));
         let inner = around.find(|at| matches!(self.text(*at), "class" | "def" | "async"))?;
         self.is(inner, "class").then_some(inner)
+    }
+
+    /// Does it stand in the body of a class, and in none of its methods?
+    pub fn is_in_class(&self, token: usize) -> bool {
+        self.body(token).is_some()
     }
 
     /// Does the body of a class take something by the name at this place, and neither make nor call it?

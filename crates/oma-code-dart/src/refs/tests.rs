@@ -1078,7 +1078,7 @@ fn an_import_that_names_it() {
     ];
     let (uses, _) = Sources::new(&sources).references("lib/a.dart", 6);
     let kinds: Vec<UseKind> = uses.iter().map(|one| one.kind).collect();
-    assert_eq!(kinds, [UseKind::Import, UseKind::Import, UseKind::Use]);
+    assert_eq!(kinds, [UseKind::Import, UseKind::Import, UseKind::Type]);
 }
 
 #[test]

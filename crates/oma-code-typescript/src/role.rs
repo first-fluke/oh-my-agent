@@ -379,14 +379,11 @@ pub fn module_path(call: Node) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::tree;
+    use crate::testing::{self, tree};
     use crate::tree::Tree;
 
-    /// The name in front of the only `|` of a text.
     fn marked(text: &str) -> (Tree, u32) {
-        let (before, behind) = text.split_once('|').expect("a place is marked");
-        let end = u32::try_from(before.encode_utf16().count()).unwrap();
-        (tree("a.tsx", &format!("{before}{behind}")), end)
+        testing::marked("a.tsx", text)
     }
 
     /// What the name is, and the text of what it belongs to.

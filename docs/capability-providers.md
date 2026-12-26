@@ -255,7 +255,7 @@ on disk now. It writes nothing into the project, and no question needs the netwo
 | `code_symbols` | What a file declares, or where names are declared | TypeScript, JavaScript, Python, Dart |
 | `code_body` | The text of one or several declarations of a file | The same |
 | `code_definition` | Where the name at a place is declared | The same |
-| `code_references` | Every use of a symbol, also under another name | The same |
+| `code_references` | Every use of a symbol, also under another name, and what happens there: it is read, written, called, imported and so on | The same |
 | `code_diagnostics` | What the compiler says about files | The same |
 | `code_status` | Which languages are ready, and why another one is not | — |
 

@@ -224,19 +224,38 @@ could not be decided, because a model that reads that first searches for everyth
 once, above the places that have it:
 
 ```
-Complete except for 1 place: 1 use in 1 file. What could not be decided is at the end and can belong to the answer, too. Nothing else is missing.
+Complete except for 1 place: 1 use in 1 file (1 call). What could not be decided is at the end and can belong to the answer, too. Nothing else is missing.
 
 shop/report.py
-5:18:     return order.total()
+5:18 call:     return order.total()
 
 Open, the type of `order` is not known:
 shop/report.py
 9:18:     return order.total()
 ```
 
-Up to 20 such places come with their line. Of more there is one line for each file: `shop/report.py: 9, 14, 30`. A file
-with more than 100 of them has several, because what does not fit is left out line by line.
-A `limit` holds for what was found and also for these places. Without anything that is certain the reply is
+Each use says what happens to the symbol there, because that decides which places a change breaks. Nobody has to open the
+files for it. The syntax alone tells it, so it costs next to nothing:
+
+| Text | JSON | |
+|---|---|---|
+| `read` | `read` | Its value is taken or handed on: `cart.total`, `sort(total)`, `const { total } = cart` |
+| `write` | `write` | It gets a value or loses it: `cart.total = 1`, `{ total: 1 }`, `<Cart total={1} />`, `del cart.total` |
+| `call` | `call` | It is called, or something is made of it: `total()`, `new Cart()`, `@total`, `<Cart />` |
+| `type` | `type` | It says what something is: `let cart: Cart`, `class Order extends Cart`, `except Lost` |
+| `named argument` | `label` | The name of an argument that sets it: `Cart(total: 1)` in Dart, `Cart(total=1)` in Python |
+| `parameter` | `parameter` | It gives the symbol its value, like `this.total` in Dart, or asks for it by the name of a fixture of pytest |
+| `declaration` | `declaration` | Another declaration of it, or one that overrides it |
+| `import` | `import` | An import, or an export that passes it on |
+| `text` | `text` | A text that names it: `Pick<Cart, "total">`, `getattr(cart, "total")` |
+| `mock` | `mock` | A key of what a test puts in the place of its module |
+| `other` | `use` | None of these, like `</Cart>` or a name in a comment |
+
+When all uses with their lines are too much, their places stand alone: `src/a.ts: read 5:44, 8:31; import 1:10`.
+
+Up to 20 places that could not be decided come with their line. Of more there is one line for each file:
+`shop/report.py: 9, 14, 30`. A file with more than 100 of them has several, because what does not fit is left out line
+by line. A `limit` holds for what was found and also for these places. Without anything that is certain the reply is
 called incomplete.
 
 What is missing as a whole stands in the first line, up to 3 of it. One path that does not exist, or one name

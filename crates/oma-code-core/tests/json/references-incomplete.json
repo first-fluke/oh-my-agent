@@ -11,7 +11,7 @@
         "path": "shop/report.py",
         "line": 5,
         "column": 18,
-        "kind": "use",
+        "kind": "call",
         "text": "    return order.total()"
       }
     ],

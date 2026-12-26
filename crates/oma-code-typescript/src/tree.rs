@@ -350,6 +350,11 @@ impl<'t> Node<'t> {
         export.is_some_and(|at| at.as_export_assignment().is_export_equals)
     }
 
+    /// Does this value get another one: `total = 1`, `total++`, `[total] = list`, `for (cart.total of list) {}`?
+    pub fn is_assigned(self) -> bool {
+        self.at.is_some_and(tsrs_ast::is_assignment_target)
+    }
+
     /// Could the compiler not read a part of this node?
     pub fn has_mistake(self) -> bool {
         let sign = NodeFlags::ThisNodeOrAnySubNodesHasError;
