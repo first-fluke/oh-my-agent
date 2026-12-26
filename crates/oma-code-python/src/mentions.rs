@@ -164,9 +164,14 @@ impl Asked {
     }
 }
 
-fn module_path(path: &ProjectPath) -> &str {
+/// The path of a file without its ending, or that of the package.
+pub fn module_path(path: &ProjectPath) -> &str {
     let (stem, _) = path.as_str().rsplit_once('.').unwrap_or_default();
     stem.strip_suffix("/__init__").unwrap_or(stem)
+}
+
+fn parts_of(path: &ProjectPath) -> Vec<&str> {
+    module_path(path).split('/').collect()
 }
 
 /// The files that can be the other half of a module: `cart.pyi` of `cart.py`. The stubs of `shop` can lie beside it in
@@ -289,6 +294,8 @@ pub struct Mentions {
     pub renamed: Vec<Spot>,
     /// The name of the question, and all that imports give it.
     pub names: BTreeSet<String>,
+    /// The files that declare one of these names or import it.
+    pub modules: Vec<ProjectPath>,
     /// Files where one of these always stands for itself, and never behind a dot or in a text.
     pub plain: HashSet<ProjectPath>,
     pub open: Vec<Open>,
@@ -344,7 +351,9 @@ impl Mentions {
         };
         out.open = search.run()?;
         out.open.extend_from_slice(&asked.open);
-        let modules = search.modules();
+        out.modules = search.modules();
+        let modules = out.modules.iter().map(|path| parts_of(path));
+        let modules: Vec<_> = modules.collect();
         for (path, tokens) in &search.seen {
             let before = out.all.len();
             search.look(path, tokens, &modules, &mut out.all);
@@ -441,16 +450,15 @@ impl Search<'_> {
         Ok(fresh)
     }
 
-    /// The modules that have one of the names, each as the parts of its path.
-    fn modules(&self) -> Vec<Vec<&str>> {
+    /// The files that have one of the names.
+    fn modules(&self) -> Vec<ProjectPath> {
         let has_name = |path: &ProjectPath, tokens: &Tokens| {
             self.asked.declared.iter().any(|spot| spot.path == *path)
                 || self.names.iter().any(|name| imports(tokens, name))
         };
         let seen = self.seen.iter();
-        let paths = seen.filter(|(path, tokens)| has_name(path, tokens));
-        let parts = paths.map(|(path, _)| module_path(path).split('/').collect());
-        parts.collect()
+        let files = seen.filter(|(path, tokens)| has_name(path, tokens));
+        files.map(|(path, _)| path.clone()).collect()
     }
 
     /// Finds the places in one file.
@@ -633,16 +641,20 @@ impl Search<'_> {
         if self.asked.scope == Scope::Parameter {
             return None;
         }
+        // `attrgetter("cart.total")`
+        let can_be_part = !is_name && self.asked.is_member() && is_dotted(text);
         if !is_found_by_name {
+            // `patch("shop.cart.total")`, where `cart` is an object.
+            if can_be_part && bracket.is_some_and(|bracket| is_patched(tokens, bracket)) {
+                return Some(Look::Text);
+            }
             let is_decorator = tokens.is(tokens.statement(token), "@");
             let can_be_field = self.asked.is_member() && self.asked.fixture.is_none();
             return (is_name && is_decorator && can_be_field).then_some(Look::Decorator);
         }
-        // `attrgetter("cart.total")`
-        let is_last = self.asked.is_member() && is_dotted(text);
         is_name
             .then_some(Look::Member)
-            .or(is_last.then_some(Look::Text))
+            .or(can_be_part.then_some(Look::Text))
     }
 
     /// Does `shop.engine.ignite` lead to what was asked? A module that has it stands in front of the name, or its
@@ -724,6 +736,23 @@ fn key(tokens: &Tokens, token: usize, called: Option<&str>) -> Option<Look> {
     let is_literal = behind == ":" && bracket.is_some_and(|bracket| tokens.is(bracket, "{"));
     let is_searched = behind == "in" || behind == "not" && tokens.is(token + 2, "in");
     (is_literal || is_searched).then_some(Look::Text)
+}
+
+/// Can this be the bracket of the `patch` that replaces something for a test? A client has one as well, and it takes no
+/// such path.
+fn is_patched(tokens: &Tokens, bracket: usize) -> bool {
+    let name = |back: usize| bracket.checked_sub(back).map_or("", |at| tokens.text(at));
+    let is_patch = match name(1) {
+        "patch" => true,
+        "dict" | "multiple" => name(3) == "patch",
+        _ => false,
+    };
+    let is_mock = |name: &str| name.contains("mock");
+    let mut imports = tokens.imports().iter();
+    is_patch
+        && (is_mock(name(3))
+            || is_mock(name(5))
+            || imports.any(|import| import.all.clone().any(|at| is_mock(tokens.text(at)))))
 }
 
 /// What stands in front of the brackets of `carts["total"]`. Nothing for those of a list.
@@ -954,6 +983,9 @@ class Small(Cart):
     def f(self): ...
 patch('shop.Cart.total')  # |Text
 patch('shop.total')
+mocker.patch('shop.cart.total')  # |Text
+mocker.patch.dict('shop.cart.total')  # |Text
+client.patch('shop.cart.total')
 Cart['total']  # |Key
 carts['total']
 Mapped['total'], Mapped['list[total]']

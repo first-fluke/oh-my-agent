@@ -431,7 +431,7 @@ impl Values<'_, '_> {
     }
 
     /// The value of a member.
-    pub(super) fn member(&self, value: &Value, name: &str) -> Option<Value> {
+    pub fn member(&self, value: &Value, name: &str) -> Option<Value> {
         let class = match value {
             Value::Foreign(whole) => return Some(Value::Foreign(format!("{whole}.{name}"))),
             Value::Builtin(inside) => {

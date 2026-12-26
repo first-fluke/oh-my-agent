@@ -7,6 +7,15 @@ use oma_code_core::{Language, Word};
 use crate::origins::Read;
 use crate::tokens::{Kind, Role, Tokens};
 
+/// The fixtures of pytest-mock.
+const MOCKERS: [&str; 5] = [
+    "mocker",
+    "class_mocker",
+    "module_mocker",
+    "package_mocker",
+    "session_mocker",
+];
+
 /// Where the name of a fixture stands that this `def` declares: in the decorator, or it is that of the function.
 pub fn fixture_name(tokens: &Tokens, name: usize) -> Option<usize> {
     let mut all = tokens.decorators(name);
@@ -47,26 +56,32 @@ pub fn is_given(tokens: &Tokens, test: usize, name: &str) -> bool {
     })
 }
 
-/// A pytest test or fixture can ask for the monkeypatch fixture. A
+/// A pytest test or fixture can ask for the monkeypatch fixture, or for the one of pytest-mock. A
 /// parameter supplied by parametrize can be a different object.
 pub fn patches(read: &Read, called: usize) -> Option<bool> {
     let tokens = &read.tokens;
+    // `mocker.patch.dict` takes a path like `mocker.patch`.
+    let called = match tokens.text(called) {
+        "dict" | "multiple" if tokens.before(called) == "." => called.checked_sub(2)?,
+        _ => called,
+    };
     let object = called.checked_sub(2)?;
-    if !matches!(tokens.text(called), "setattr" | "delattr")
-        || tokens.before(called) != "."
-        || !tokens.is(object, "monkeypatch")
-        || tokens.before(object) == "."
-    {
+    let name = tokens.text(object);
+    let is_known = match name {
+        "monkeypatch" => matches!(tokens.text(called), "setattr" | "delattr"),
+        _ => MOCKERS.contains(&name) && tokens.is(called, "patch"),
+    };
+    if !is_known || tokens.before(called) != "." || tokens.before(object) == "." {
         return None;
     }
-    let owners = read.owners("monkeypatch")?;
+    let owners = read.owners(name)?;
     let mut made = owners.made_by(owners.at(object)?.by);
     let at = made.next()?;
     let test = asking(tokens, at)?;
     Some(
         made.next().is_none()
             && tokens.role_of(at) == Role::Parameter
-            && !is_given(tokens, test, "monkeypatch"),
+            && !is_given(tokens, test, name),
     )
 }
 

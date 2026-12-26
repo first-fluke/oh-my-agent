@@ -757,6 +757,281 @@ setattr(cart, 'total', None)  # use:total
     ]);
 }
 
+/// What a path goes through has to keep its name as well.
+#[test]
+fn a_path_through_a_class_and_an_object() {
+    check(&[
+        (
+            "shop/cart.py",
+            r"
+class Owner:
+    name = 'one'  # is:Owner/name
+class Cart:  # is:Cart
+    size = 1  # is:Cart/size
+    owner = Owner()  # is:Cart/owner
+    sizes = {}  # is:Cart/sizes
+    def add(self): ...
+cart = Cart()  # is:cart use:Cart
+prices = {}  # is:prices
+",
+        ),
+        (
+            "test_cart.py",
+            r"
+from unittest import mock
+from unittest.mock import patch
+
+@patch('shop.cart.Cart.add')  # use:Cart
+@patch('shop.cart.Cart.size', 2)  # use:Cart use:Cart/size
+@mock.patch('shop.cart.cart.size', 2)  # use:cart use:Cart/size
+@patch('shop.cart.cart.owner.name', '')  # use:cart use:Cart/owner use:Owner/name
+@patch.dict('shop.cart.prices', {})  # use:prices
+@patch.dict('shop.cart.cart.sizes', {})  # use:cart use:Cart/sizes
+@patch.multiple('shop.cart.cart.owner', other=1)  # use:cart use:Cart/owner
+def test_cart(add, monkeypatch, mocker):
+    monkeypatch.setattr('shop.cart.Cart.add', None)  # use:Cart
+    monkeypatch.setattr('shop.cart.cart.size', None)  # use:cart use:Cart/size
+    mocker.patch('shop.cart.cart.size', 3)  # use:cart use:Cart/size
+    mocker.patch.dict('shop.cart.cart.sizes', {})  # use:cart use:Cart/sizes
+
+@patch('shop.cart.size')
+@patch('shop.cart.owner', None)
+@patch('far.owner.size')
+@patch('size.owner.add')
+def test_others(): ...
+",
+        ),
+    ]);
+}
+
+/// The first names of a path are modules, and these are no members of anything.
+#[test]
+fn a_package_with_the_name_of_a_member() {
+    check(&[
+        (
+            "shop/cart.py",
+            "class Cart:\n    owner = 1  # is:Cart/owner\n    size = 1  # is:Cart/size\n",
+        ),
+        ("shop/owner/first.py", "total = 1\n"),
+        ("other/owner/second.py", "total = 1\n"),
+        ("tests/far/api.py", "total = 1\n"),
+        (
+            "test_cart.py",
+            r"
+from unittest.mock import patch
+
+@patch('owner.total')
+@patch('shop.owner.first.total')
+@patch('far.owner.total')
+def test_cart(): ...
+",
+        ),
+    ]);
+    check(&[
+        (
+            "shop/cart/__init__.py",
+            "class Cart:\n    size = 1  # is:Cart/size\n",
+        ),
+        ("shop/cart/size.py", "total = 1\n"),
+        (
+            "shop/near.py",
+            "from .cart import Cart\ncart = Cart()  # is:cart\n",
+        ),
+        ("shop/__init__.py", "from .near import cart  # use:cart\n"),
+        (
+            "test_cart.py",
+            r"
+from unittest.mock import patch
+
+@patch('shop.cart.size')  # open:cart open:Cart/size
+@patch('shop.cart.size.total')  # open:cart open:Cart/size
+def test_cart(): ...
+",
+        ),
+    ]);
+}
+
+/// Nobody knows what these get, and `ty` does not know it either.
+#[test]
+fn a_path_through_something_unknown() {
+    let shop = r"
+from far import make
+class Cart:
+    size = 1  # is:Cart/size
+cart = make()
+";
+    check(&[
+        ("shop/cart.py", shop),
+        (
+            "test_cart.py",
+            r"
+from operator import attrgetter
+from unittest.mock import patch
+
+@patch('shop.cart.cart.size')  # open:Cart/size
+def test_cart(orders, mocker):
+    mocker.patch('shop.cart.cart.size')  # open:Cart/size
+    sorted(orders, key=attrgetter('cart.size'))  # open:Cart/size
+",
+        ),
+    ]);
+}
+
+#[test]
+fn a_path_for_something_that_is_called_patch() {
+    super::check(&[
+        (
+            "shop/cart.py",
+            "class Cart:\n    size = 1  # is:Cart/size\ncart = Cart()\n",
+        ),
+        (
+            "helper.py",
+            "def change(mocks):\n    mocks.patch('shop.cart.cart.size')  # open:Cart/size\n",
+        ),
+        (
+            "test_cart.py",
+            "def test_cart(client):\n    client.patch('shop.cart.cart.size')\n",
+        ),
+    ]);
+}
+
+/// `patch` looks at what the package has under the name before it looks for the module.
+#[test]
+fn a_class_with_the_name_of_its_module() {
+    check(&[
+        (
+            "shop/Item.py",
+            "price = 1  # is:price\nclass Item:\n    price = 1  # is:Item/price\n",
+        ),
+        ("shop/__init__.py", "from .Item import Item\n"),
+        (
+            "test_item.py",
+            r"
+from unittest.mock import patch
+@patch('shop.Item.price')  # use:price open:Item/price
+@patch('shop.Item.Item.price')  # use:Item/price
+def test_item(): ...
+",
+        ),
+    ]);
+    check(&[
+        ("tools.py", "cart = 1  # is:cart\n"),
+        (
+            "shop/__init__.py",
+            "def __getattr__(name):\n    from tools import cart  # use:cart\n    return cart  # use:cart\n",
+        ),
+        ("shop/cart.py", "total = 1\n"),
+        (
+            "far/__init__.py",
+            "def show():\n    from tools import cart  # use:cart\n",
+        ),
+        ("far/cart.py", "total = 1\n"),
+        (
+            "test_cart.py",
+            r"
+from unittest.mock import patch
+@patch('shop.cart.total')  # open:cart
+@patch('far.cart.total')
+def test_cart(): ...
+",
+        ),
+    ]);
+}
+
+/// The import in the class makes `ty` look at every place. It says nothing about texts.
+#[test]
+fn a_text_that_names_something_of_a_module() {
+    super::check(&[
+        ("shop.py", "def size(): ...\n"),
+        (
+            "test_cart.py",
+            r"
+import shop
+class Cart:
+    size = 1  # is:Cart/size
+class Other:
+    from shop import size
+def test_cart(monkeypatch):
+    monkeypatch.setattr(shop, 'size', None)
+    monkeypatch.setattr('shop.size', None)
+    monkeypatch.setattr(Cart, 'size', None)  # use:Cart/size
+",
+        ),
+    ]);
+}
+
+#[test]
+fn a_path_to_something_else_is_no_use() {
+    check(&[
+        ("shop/cart.py", "class Item: ...  # is:Item\n"),
+        ("shop/far.py", "class Item: ...\n"),
+        ("shop/app/__init__.py", ""),
+        ("shop/app/Item.py", "price = 1\n"),
+        ("shop/other.py", "from .far import Item\n"),
+        ("shop/near.py", "from .cart import Item  # use:Item\n"),
+        ("shop/__init__.py", "from .app import Item\n"),
+        (
+            "app.py",
+            r"
+from unittest.mock import patch
+patch('shop.other.Item')
+patch('shop.near.Item')  # use:Item
+patch('shop.Item.price')
+if name == 'shop.other.Item': ...
+all = ['shop.other.Item', 'shop.other:Item', 'shop.app.Item.price']
+show('shop.near.Item')  # open:Item
+show('near.Item')  # open:Item
+",
+        ),
+    ]);
+}
+
+/// The path begins where nobody sees it, or Django puts the name of the package in front of it.
+#[test]
+fn a_path_that_can_be_read_in_two_ways() {
+    super::check(&[
+        ("cart.py", "size = 1\n"),
+        (
+            "shop.py",
+            r"
+from operator import attrgetter
+class Cart:
+    size = 1  # is:Cart/size
+class Order:
+    cart = Cart()
+sizes = map(attrgetter('cart.size'), orders)  # open:Cart/size
+",
+        ),
+    ]);
+    super::check(&[
+        ("shop/cart.py", "def total(): ...  # is:total\n"),
+        ("tools/far.py", "def total(): ...\n"),
+        ("tools/cart.py", "from far import total\n"),
+        (
+            "tools/run.py",
+            "show('cart.total')  # open:total\nshow('cart.other')\n",
+        ),
+    ]);
+    super::check(&[
+        ("shop/models.py", "class Order: ...  # is:Order\n"),
+        ("shop/far.py", "class Order: ...\n"),
+        ("shop/__init__.py", "from .far import Order\n"),
+        (
+            "app.py",
+            "ForeignKey('shop.Order')  # open:Order\nlabel == 'shop.Order'  # open:Order\n",
+        ),
+    ]);
+    super::check(&[
+        ("shop/typing.py", "class Extra: ...  # is:Extra\n"),
+        ("app.py", "show('typing.Extra')  # open:Extra\n"),
+    ]);
+    super::check(&[
+        ("test_typing.py", "class Extra: ...  # is:Extra\n"),
+        ("shop/typing.py", "from typing_extensions import Extra\n"),
+        ("app.py", "show('typing.Extra')\n"),
+    ]);
+}
+
 #[test]
 fn text_that_does_not_establish_a_use() {
     check(&[
@@ -957,7 +1232,6 @@ fn a_quoted_member_in_a_type_still_needs_ty() {
         "from typing import TypeAlias\nEntry: TypeAlias = 'Alias.Item'",
         "from typing import cast as check\nx = check('Alias.Item', value)",
         "from typing import TypedDict as T\nData = T('Data', {'x': 'Alias.Item'})",
-        "from unittest.mock import patch\npatch('Alias.Item')",
         "registry['Alias.Item']",
     ] {
         let text = format!("class Cart:\n    class Item: ...\nAlias = Cart\n{example}\n");

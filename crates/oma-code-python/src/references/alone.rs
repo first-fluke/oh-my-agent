@@ -7,17 +7,23 @@
 use std::collections::BTreeSet;
 use std::rc::Rc;
 
+use oma_code_core::ProjectPath;
+
 use super::Left;
 use crate::environment::{Alike, Group};
 use crate::files::Files;
-use crate::mentions::{Asked, Look, Mention, Mentions, Owner, Scope as Reach};
+use crate::mentions::{Asked, Look, Mention, Mentions, Owner, Scope as Reach, module_path};
 use crate::origins::{Origin, Origins, Read};
 use crate::scopes::Scope;
-use crate::tokens::Role;
+use crate::tokens::{Role, in_name};
 use crate::ty::{Spot, Target};
 use crate::values::{Value, Values};
 
+/// Functions of `unittest` and of the package `mock` that find what they replace by its path.
+const BY_PATH: [&str; 3] = ["mock.patch", "mock.patch.dict", "mock.patch.multiple"];
+
 /// What a place with the name is.
+#[derive(PartialEq)]
 enum Verdict {
     Use,
     /// The name is given as text, and something looks for it when the program runs.
@@ -73,6 +79,7 @@ pub fn told<'f>(
         let origins = Origins::new(files, Rc::clone(&alike.around));
         let judge = Judge {
             asked,
+            modules: &mentions.modules,
             values: Values::new(&origins),
             origins: &origins,
         };
@@ -169,15 +176,13 @@ pub fn told<'f>(
 /// still leave a qualified name or a lookup on a known module open.
 pub fn resolve_texts<'f>(
     files: &'f Files<'f>,
-    asked: &Asked,
+    (asked, modules): (&Asked, &[ProjectPath]),
     group: &Group<'f>,
     texts: &mut Vec<Left>,
     uses: &mut BTreeSet<Spot>,
 ) {
     let candidate = |left: &Left| {
-        left.why == super::Why::Text
-            && (left.mention.look == Look::Text
-                || left.mention.look == Look::Member && !asked.is_member())
+        left.why == super::Why::Text && matches!(left.mention.look, Look::Text | Look::Member)
     };
     if !texts.iter().any(candidate) || !can_be_told(files, asked) {
         return;
@@ -185,22 +190,25 @@ pub fn resolve_texts<'f>(
     let origins = Origins::new(files, Rc::clone(&group.around));
     let judge = Judge {
         asked,
+        modules,
         origins: &origins,
         values: Values::new(&origins),
     };
     texts.retain(|left| {
         let one = &left.mention;
-        if candidate(left)
-            && let Some(read) = origins.read(&one.spot.path)
-            && match one.look {
-                Look::Member => matches!(judge.verdict(&read, one), Verdict::Use),
-                _ => judge.qualified(&read, one) == Some(true),
+        let read = origins.read(&one.spot.path).filter(|_| candidate(left));
+        let known = read.and_then(|read| match one.look {
+            Look::Member => Some(judge.verdict(&read, one)),
+            _ => judge.in_path(&read, one),
+        });
+        match known {
+            Some(Verdict::Use) => {
+                uses.insert(one.spot.clone());
+                false
             }
-        {
-            uses.insert(one.spot.clone());
-            return false;
+            Some(Verdict::Other) => false,
+            _ => true,
         }
-        true
     });
 }
 
@@ -239,6 +247,8 @@ fn in_class(read: &Read, name: &str, owner: &Owner) -> Option<Vec<Spot>> {
 
 struct Judge<'q, 'o, 'f> {
     asked: &'q Asked,
+    /// The files that declare one of the names or import it.
+    modules: &'q [ProjectPath],
     origins: &'o Origins<'f>,
     values: Values<'o, 'f>,
 }
@@ -295,6 +305,13 @@ impl Judge<'_, '_, '_> {
                 let value = tokens.subject(token);
                 is_of(value.and_then(|value| self.values.named(read, value)))
             }
+            // `attrgetter("cart.total")`: no type leads there.
+            (Look::Text, _)
+                if self.is_followed(read, token)
+                    || self.origins.is_type(read, token) == Some(false) =>
+            {
+                return Verdict::Text;
+            }
             _ => None,
         };
         match is_ours {
@@ -329,6 +346,24 @@ impl Judge<'_, '_, '_> {
         }
         let next = tokens.end_of_part(comma + 1, &[",", ")"])?;
         (builtin && !tokens.is(comma + 1, "*") && next < token).then_some(false)
+    }
+
+    /// Does a known function look for what this text says, by its whole path?
+    fn is_followed(&self, read: &Read, token: usize) -> bool {
+        let tokens = &read.tokens;
+        let is_known = |called| match self.origins.at(read, called) {
+            Origin::Foreign(whole) => {
+                BY_PATH.contains(&whole.strip_prefix("unittest.").unwrap_or(&whole))
+            }
+            _ => crate::fixtures::patches(read, called) == Some(true),
+        };
+        let open = tokens.bracket(token);
+        open.is_some_and(|open| {
+            token == open + 1
+                && tokens.is(open, "(")
+                && matches!(tokens.text(token + 1), ")" | ",")
+                && open.checked_sub(1).is_some_and(is_known)
+        })
     }
 
     /// A key or comparison can identify an object by its qualified name.
@@ -375,62 +410,110 @@ impl Judge<'_, '_, '_> {
         {
             return true;
         }
-        tokens.is(open, "(")
-            && open > 0
-            && token == open + 1
-            && matches!(tokens.text(token + 1), ")" | ",")
-            && (self.origins.at(read, open - 1)
-                == Origin::Foreign("unittest.mock.patch".to_owned())
-                || crate::fixtures::patches(read, open - 1) == Some(true))
+        self.is_followed(read, token)
     }
 
-    /// A whole name between quotes, down to the final component. The same
-    /// words in a sentence or in a longer dotted path are insufficient.
-    fn qualified(&self, read: &Read, mention: &Mention) -> Option<bool> {
+    /// What a name means in a text that is a whole path: `Cart` in `"shop.cart.Cart.add"` and `"shop.cart:Cart"`. Nothing
+    /// for a text of another form, and when somebody can read it in another way.
+    fn in_path(&self, read: &Read, mention: &Mention) -> Option<Verdict> {
         let tokens = &read.tokens;
-        if !self.uses_path(read, mention.token) {
-            return None;
-        }
         let content = tokens.content(mention.token);
         let text = &tokens.source().as_str()[content.clone()];
-        let parts: Vec<_> = text.split('.').collect();
-        let (last, before) = parts.split_last()?;
-        if before.is_empty()
-            || content.end != mention.spot.offset + last.len()
-            || parts
-                .iter()
-                .any(|part| part.is_empty() || !part.chars().all(crate::tokens::in_name))
-        {
+        let before = text.get(..mention.spot.offset - content.start)?;
+        let count = before.matches(['.', ':']).count();
+        let parts: Vec<_> = text.split(['.', ':']).collect();
+        let is_name = |part: &&str| !part.is_empty() && part.chars().all(in_name);
+        if !parts.iter().all(is_name) {
             return None;
         }
-        let ours = match &self.asked.scope {
-            Reach::Module => matches!(
-                self.of(&self.origins.qualified(read, &parts)?),
-                Verdict::Use
-            ),
-            Reach::Member(owner) => {
-                let Origin::Made(path, name) = self.origins.qualified(read, before)? else {
-                    return None;
-                };
-                let class = self.origins.read(&path)?;
-                let [at] = class.made(&name)[..] else {
-                    return None;
-                };
-                let value = self.values.named(&class, at)?;
-                if !matches!(value, Value::Class(_)) {
-                    return None;
-                }
-                self.values
-                    .is_of(&value, last, |spot| owner.is(&Target::Inside(spot.clone())))?
-            }
-            _ => return None,
+        // `cart` in `shop.cart.total` is a module or stands in one, and is no member of anything.
+        let is_in_module = || {
+            let ways = self.origins.in_path(read, &parts);
+            ways.is_some_and(|ways| ways.iter().all(|(_, led)| count < *led))
         };
-        Some(ours)
+        if self.asked.is_member() && (count == 0 || is_in_module()) {
+            return self
+                .is_followed(read, mention.token)
+                .then_some(Verdict::Other);
+        }
+        let (above, name) = (&parts[..count], *parts.get(count)?);
+        if above.is_empty() {
+            return None;
+        }
+        let ways = match &self.asked.scope {
+            Reach::Module => self.origins.in_path(read, &parts[..=count])?,
+            _ => self.origins.in_path(read, above)?,
+        };
+        let mut known = ways
+            .into_iter()
+            .map(|(origin, led)| match &self.asked.scope {
+                Reach::Module => self.of(&self.origins.behind(origin, &parts[led..=count])),
+                Reach::Member(owner) => {
+                    match self.is_of_path(&origin, &above[led..], name, owner) {
+                        Some(true) => Verdict::Use,
+                        Some(false) => Verdict::Other,
+                        None => Verdict::Unclear,
+                    }
+                }
+                Reach::Parameter | Reach::Local => Verdict::Unclear,
+            });
+        match known.next()? {
+            Verdict::Use => self.uses_path(read, mention.token).then_some(Verdict::Use),
+            // Nobody knows who reads the other texts. But this one is the path of something else.
+            Verdict::Other if known.all(|other| other == Verdict::Other) => {
+                let is_known = self.is_followed(read, mention.token)
+                    || self.asked.scope == Reach::Module
+                        && self.origins.is_type(read, mention.token) == Some(false)
+                        && !self.can_be_end(above, name);
+                is_known.then_some(Verdict::Other)
+            }
+            _ => None,
+        }
+    }
+
+    /// Is this the asked member of what stands in front of it in a path? The `names` lead there from the origin.
+    fn is_of_path(
+        &self,
+        origin: &Origin,
+        names: &[&str],
+        name: &str,
+        owner: &Owner,
+    ) -> Option<bool> {
+        let (path, first) = match origin {
+            // Something of a module, or of a package.
+            Origin::Module(_) | Origin::Foreign(_) => return Some(false),
+            Origin::Made(path, first) => (path, first),
+            Origin::Inner | Origin::Value | Origin::Unclear => return None,
+        };
+        let there = self.origins.read(path)?;
+        let [at] = there.made(first)[..] else {
+            return None;
+        };
+        let mut value = self.values.named(&there, at)?;
+        for name in names {
+            value = self.values.member(&value, name)?;
+        }
+        let is_owner = |class: &Spot| owner.is(&Target::Inside(class.clone()));
+        self.values.is_of(&value, name, is_owner)
+    }
+
+    /// Can a longer path that ends like this lead to what was asked: `"cart.total"` to `total` in `shop/cart.py`? Django
+    /// knows `Order` in `shop/models.py` as `shop.Order`.
+    fn can_be_end(&self, above: &[&str], name: &str) -> bool {
+        self.modules.iter().any(|path| {
+            let parts: Vec<_> = module_path(path).split('/').collect();
+            let is_label = self.asked.is_class && above.len() == 1 && parts.contains(&above[0]);
+            let own = || self.origins.own(path, name);
+            (parts.ends_with(above) || is_label)
+                && own().is_some_and(|own| self.of(&own) != Verdict::Other)
+        })
     }
 
     fn verdict(&self, read: &Read, mention: &Mention) -> Verdict {
-        if mention.look == Look::Text && self.qualified(read, mention) == Some(true) {
-            return Verdict::Use;
+        if mention.look == Look::Text
+            && let Some(known) = self.in_path(read, mention)
+        {
+            return known;
         }
         let argument = if mention.look == Look::Member {
             self.attribute_argument(read, mention.token)

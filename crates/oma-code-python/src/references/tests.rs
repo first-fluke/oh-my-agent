@@ -2039,7 +2039,7 @@ from unittest.mock import patch
 @patch('shop.order.Order')  # use:Order
 def test_a(): ...
 
-@patch('shop.order.Order.close')  # open:Order use:Order/close
+@patch('shop.order.Order.close')  # use:Order use:Order/close
 def test_b(): ...
 ",
         ),

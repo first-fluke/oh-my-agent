@@ -12,6 +12,20 @@ enum Argument<'t> {
     Name(&'t str),
 }
 
+/// Functions that take a name or a path as text.
+const BY_TEXT: [&str; 10] = [
+    "mock.patch",
+    "mock.patch.dict",
+    "mock.patch.multiple",
+    "operator.attrgetter",
+    "operator.methodcaller",
+    "pytest.mark.parametrize",
+    "pytest.param",
+    "unittest.mock.patch",
+    "unittest.mock.patch.dict",
+    "unittest.mock.patch.multiple",
+];
+
 /// Types of Python that have others in square brackets.
 const GENERIC: [&str; 6] = ["dict", "frozenset", "list", "set", "tuple", "type"];
 
@@ -182,8 +196,7 @@ fn is_argument_type(of: &Origin, argument: Argument, is_itself: bool) -> Option<
     let Some(known) = typing(of) else {
         // These APIs take names as text. Check the import, since another
         // object can have a callable with the same name.
-        if matches!(of, Origin::Foreign(name) if matches!(name.as_str(), "pytest.mark.parametrize" | "unittest.mock.patch"))
-        {
+        if matches!(of, Origin::Foreign(name) if BY_TEXT.contains(&&**name)) {
             return Some(false);
         }
         return is_builtin(of).then_some(false);

@@ -413,19 +413,62 @@ impl<'f> Origins<'f> {
     }
 
     /// What is taken by several names, one from the other.
-    fn behind(&self, mut origin: Origin, names: &[&str]) -> Origin {
+    pub fn behind(&self, mut origin: Origin, names: &[&str]) -> Origin {
         for name in names {
             origin = self.member(&origin, name).unwrap_or(Origin::Unclear);
         }
         origin
     }
 
-    /// A fully qualified name used as text. The prefix is an absolute import,
-    /// independent of the local bindings that a type annotation would see.
-    pub fn qualified(&self, read: &Read, parts: &[&str]) -> Option<Origin> {
-        let (name, module) = parts.split_last()?;
-        let there = self.around.unique_module(&read.path, module)?;
-        self.member(&Origin::Module(there), name)
+    /// What a whole path between quotes leads to, such as `shop.cart.Cart`, and how many of its names lead there. Behind
+    /// these stand members of a value. It begins with a module, whatever the names of the file mean. A package can give the
+    /// name of its module to something else: then the first one is what the files say.
+    pub fn in_path(&self, read: &Read, parts: &[&str]) -> Option<Vec<(Origin, usize)>> {
+        let Some((there, count)) = self.module_in(read, parts)? else {
+            // As in an import, one more name can tell that it is none of ours.
+            let begin = &parts[..parts.len().min(2)];
+            let is_foreign = is_standard(begin)
+                || !self.around.has_module(&read.path, parts[0])
+                    && self.files.can_have(begin) == Ok(false);
+            return is_foreign.then(|| vec![(Origin::Foreign(parts.join(".")), parts.len())]);
+        };
+        let mut there = there.as_str();
+        let mut all = vec![self.further(Origin::Module(there.to_owned()), parts, count)];
+        for at in (1..count).rev() {
+            let module = Origin::Module(there.to_owned());
+            let Some((package, _)) = there.rsplit_once('/') else {
+                break;
+            };
+            let files = self.files.folders.files_of(package).into_iter();
+            let own = files.filter_map(|file| self.own(&file, parts[at]));
+            let others = own.filter(|own| *own != module);
+            all.extend(others.map(|own| self.further(own, parts, at + 1)));
+            there = package;
+        }
+        Some(all)
+    }
+
+    /// The module of the project at the begin of a path, the longest one, and how many names it has there.
+    fn module_in(&self, read: &Read, parts: &[&str]) -> Option<Option<(String, usize)>> {
+        for count in (1..=parts.len()).rev() {
+            let there = self.around.unique_module(&read.path, &parts[..count]);
+            // The last name can also be something in a module.
+            let is_whole = count == parts.len();
+            let there = if is_whole { there.flatten() } else { there? };
+            if let Some(there) = there {
+                return Some(Some((there, count)));
+            }
+        }
+        Some(None)
+    }
+
+    /// Goes on with the next names of a path as long as they stand in a module.
+    fn further(&self, mut origin: Origin, parts: &[&str], mut count: usize) -> (Origin, usize) {
+        while count < parts.len() && matches!(origin, Origin::Module(_) | Origin::Foreign(_)) {
+            origin = self.behind(origin, &parts[count..=count]);
+            count += 1;
+        }
+        (origin, count)
     }
 
     /// What a name behind a dot stands for: `total` in `shop.cart.total`.
