@@ -8,8 +8,12 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::paths;
+use crate::sdk::numbers;
 use crate::world::{F, World};
 use crate::yaml;
+
+/// Since this version of Dart a test can make the type of `this` narrower.
+const NARROWS_THIS: (u32, u32) = (3, 15);
 
 /// `.dart_tool/package_config.json`, which `pub get` writes.
 #[derive(Deserialize)]
@@ -25,6 +29,7 @@ struct Package {
     name: String,
     root_uri: String,
     package_uri: Option<String>,
+    language_version: Option<String>,
 }
 
 /// `.dart_tool/package_graph.json` beside it.
@@ -58,6 +63,8 @@ struct SdkLibrary {
 pub struct Packages<'a> {
     /// The `lib` folder of each package.
     folders: FxHashMap<&'a str, &'a str>,
+    /// The packages that are written for a Dart in which a test can make the type of `this` narrower.
+    narrow_this: FxHashSet<&'a str>,
     /// Folders whose place on the disk was looked up, because a link may lead elsewhere.
     looked_up: FxHashSet<&'a str>,
     /// The files this comes from.
@@ -87,10 +94,13 @@ impl<'a> Packages<'a> {
             let root = paths::from_uri(&package.root_uri)
                 .unwrap_or_else(|| paths::join(from, &paths::decoded(&package.root_uri)));
             let lib = package.package_uri.as_deref().unwrap_or("lib/");
-            packages.folders.insert(
-                world.arena.text(&package.name),
-                world.arena.text(&paths::join(&root, lib)),
-            );
+            let name = world.arena.text(&package.name);
+            let folder = world.arena.text(&paths::join(&root, lib));
+            packages.folders.insert(name, folder);
+            let version = package.language_version.as_deref();
+            if version.is_some_and(|version| numbers(version) >= NARROWS_THIS) {
+                packages.narrow_this.insert(name);
+            }
         }
         if let Some(flutter) = content.flutter_root.as_deref().and_then(paths::from_uri) {
             let folder = paths::join(&flutter, "bin/cache/dart-sdk/lib");
@@ -112,6 +122,7 @@ impl<'a> Packages<'a> {
         for (name, folder) in other.folders {
             self.folders.entry(name).or_insert(folder);
         }
+        self.narrow_this.extend(other.narrow_this);
         self.configs.extend(other.configs);
         self.flutter_sdk = self.flutter_sdk.or(other.flutter_sdk);
     }
@@ -144,6 +155,19 @@ impl<'a> Packages<'a> {
         let homes = self.folders.iter().filter(|(_, folder)| holds(folder));
         let nearest = homes.max_by_key(|(_, folder)| folder.len());
         nearest.map(|(&name, &folder)| (name, folder))
+    }
+
+    /// Can a test make the type of `this` narrower in this file? The Dart that its package is written for decides.
+    pub fn narrows_this(&self, file: F<'a>) -> bool {
+        if self.narrow_this.is_empty() {
+            return false;
+        }
+        // Also in the tests of a package, which do not lie in its `lib` folder.
+        let all = self.folders.iter();
+        let all = all.map(|(name, lib)| (name, paths::folder(lib)));
+        let around = all.filter(|(_, folder)| paths::is_within(file.path, folder));
+        let nearest = around.max_by_key(|(_, folder)| folder.len());
+        nearest.is_some_and(|(name, _)| self.narrow_this.contains(name))
     }
 
     /// The folder that this project has for a package, if it has one.

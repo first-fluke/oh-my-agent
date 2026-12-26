@@ -129,6 +129,53 @@ fn declarations_outside_of_the_project() {
 }
 
 #[test]
+fn names_behind_a_test_of_this() {
+    let text = "
+int top = 0;
+class Shape {
+  int get area => 0;
+  Shape get next => this;
+  void f() { if (this is Circle) [area, side, top, this.area, next.area]; }
+}
+class Circle extends Shape {
+  int get area => 1;
+  int side = 2, top = 3;
+}
+extension on Shape {
+  int get side => 4;
+  void g() { if (this is Circle) { side; this.side; } }
+}";
+    // Where each name leads, for a package that is written for Dart 3.14 and for one that is for 3.15.
+    let places = [
+        ("[|area", "4:11", "9:11"),
+        (", |side", "13:11", "10:7"),
+        ("this.|area", "4:11", "9:11"),
+        ("this.|side", "13:11", "10:7"),
+        ("next.|area", "4:11", "4:11"),
+        // A name at the top level goes first, and in an extension its own members do.
+        (", |top", "2:5", "2:5"),
+        ("{ |side", "13:11", "13:11"),
+    ];
+    for (version, is_newer) in [("3.14", false), ("3.15", true)] {
+        let package =
+            format!(r#"{{"name": "a", "rootUri": "../", "languageVersion": "{version}"}}"#);
+        let config = format!(r#"{{"packages": [{package}]}}"#);
+        let sources = [
+            (".dart_tool/package_config.json", config.as_str()),
+            ("lib/a.dart", text),
+        ];
+        let asked = places.map(|(around, ..)| ("lib/a.dart", around));
+        let (found, open) = ask(&Sources::new(&sources), &asked);
+        let expected = places.map(|(_, older, newer)| {
+            let at = if is_newer { newer } else { older };
+            vec![format!("lib/a.dart:{at}")]
+        });
+        assert_eq!(found, expected, "{version}");
+        assert_eq!(open, []);
+    }
+}
+
+#[test]
 fn files_that_conditions_choose() {
     let config = r#"{"packages": [{"name": "far", "rootUri": "../../far"}]}"#;
     let sources = [

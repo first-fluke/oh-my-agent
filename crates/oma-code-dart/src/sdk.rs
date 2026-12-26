@@ -40,9 +40,7 @@ impl Sdk {
 
     /// The first two numbers of the version. Without any it is an old one.
     pub fn number(&self) -> (u32, u32) {
-        let mut numbers = self.version.split('.').map(|part| part.parse().ok());
-        let mut next = || numbers.next().flatten().unwrap_or_default();
-        (next(), next())
+        numbers(&self.version)
     }
 
     /// The program that analyses, without its arguments: compiled for this computer, or for an older SDK as a snapshot
@@ -163,6 +161,13 @@ fn of_program(program: &Path) -> Option<String> {
     let folders = [paths::join(bin, "cache/dart-sdk"), paths::join(bin, "..")];
     let is_sdk = |folder: &String| Path::new(folder).join("lib/core/core.dart").is_file();
     folders.into_iter().find(is_sdk)
+}
+
+/// The first two numbers of a version, and zero for those that it does not have.
+pub fn numbers(version: &str) -> (u32, u32) {
+    let mut numbers = version.split('.').map(|part| part.parse().ok());
+    let mut next = || numbers.next().flatten().unwrap_or_default();
+    (next(), next())
 }
 
 #[cfg(test)]
