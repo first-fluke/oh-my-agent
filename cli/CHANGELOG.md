@@ -1,5 +1,12 @@
 # Changelog
 
+## [29.11.0](https://github.com/first-fluke/oh-my-agent/compare/cli-v29.10.0...cli-v29.11.0) (2026-12-26)
+
+
+### Features
+
+* **cli:** bring back a delivered file as it was claimed ([#1690](https://github.com/first-fluke/oh-my-agent/issues/1690)) ([f4be1ec](https://github.com/first-fluke/oh-my-agent/commit/f4be1ec9021c5b37ddbe28d6b993d5ea3b1ffaca))
+
 ## [29.10.0](https://github.com/first-fluke/oh-my-agent/compare/cli-v29.9.0...cli-v29.10.0) (2026-12-26)
 
 
