@@ -44,7 +44,11 @@ jobs:
       # Nothing here is compiled twice in one run.
       CARGO_INCREMENTAL: "0"
     steps:
+      # With the first parent: for a pull request this is the merge, and its first
+      # parent is the branch that it goes to.
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
 
       # test.yml does not start for a change of only crates/, but these files
       # count toward the archive of the whole repository.
@@ -68,23 +72,36 @@ jobs:
         if: matrix.os == 'ubuntu-latest'
         run: cargo fmt --all --check
 
-      # It must not even warn: then a text no longer is what crates/about.toml says,
-      # and the file has lost it.
+      # The file can only become wrong when something changes that is read here.
+      # cargo-about must not even warn: then a text no longer is what
+      # crates/about.toml says, and the file has lost it. It fetches some texts from
+      # GitHub, and when that gives no answer it gets three more tries.
       - name: Licences of the libraries
         if: matrix.os == 'ubuntu-latest'
         working-directory: crates/oma-code
         run: |
+          if [ "$GITHUB_EVENT_NAME" != workflow_dispatch ] && git diff --quiet HEAD^1 HEAD -- \
+            :/crates/Cargo.lock ':(top,glob)crates/**/Cargo.toml' :/crates/about.toml :/crates/about.hbs \
+            :/crates/oma-code/third-party-licenses.txt :/.github/workflows/code-tool.yml
+          then
+            echo "Nothing has changed that this file depends on."
+            exit
+          fi
           about=cargo-about-0.9.3-x86_64-unknown-linux-musl
           curl -fsSL --retry 3 --output "$RUNNER_TEMP/about.tar.gz" \
             "https://github.com/EmbarkStudios/cargo-about/releases/download/0.9.3/$about.tar.gz"
           echo "3ad1e94ea1e63d69d1961f4fb15ccbbe9575d906111f96d2cb4dce6df48f71b4  $RUNNER_TEMP/about.tar.gz" | sha256sum --check
           tar -xzf "$RUNNER_TEMP/about.tar.gz" -C "$RUNNER_TEMP"
           arguments="generate --locked --fail --output-file third-party-licenses.txt ../about.hbs"
-          "$RUNNER_TEMP/$about/cargo-about" $arguments 2>&1 | { ! grep .; } &&
-            git diff --exit-code third-party-licenses.txt || {
-              echo "::error::Make the file again, as in crates/README.md. In crates/oma-code: cargo-about $arguments"
-              exit 1
-            }
+          for try in 1 2 3 4; do
+            said=$("$RUNNER_TEMP/$about/cargo-about" $arguments 2>&1) && failed= || failed=yes
+            echo "$said"
+            [[ $said == *"failed to fetch contents of "* ]] || break
+          done
+          if [ "$failed$said" ] || ! git diff --exit-code third-party-licenses.txt; then
+            echo "::error::Make the file again, as in crates/README.md. In crates/oma-code: cargo-about $arguments"
+            exit 1
+          fi
 
       - name: Lint
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
