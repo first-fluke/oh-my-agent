@@ -82,8 +82,22 @@ pub fn told<'f>(
                 for (parts, alias) in &import.names {
                     let bound = alias.unwrap_or(parts[0]);
                     let name = read.tokens.text(bound);
-                    if mentions.names.contains(name)
-                        && matches!(read.owners(name)?.at(bound)?.by, Scope::Class(_))
+                    if !mentions.names.contains(name) {
+                        continue;
+                    }
+                    let owners = read.owners(name)?;
+                    let scope = owners.at(bound)?.by;
+                    if matches!(scope, Scope::Class(_)) {
+                        return None;
+                    }
+                    // An assignment can supply the same name at runtime as an
+                    // import under TYPE_CHECKING. Only a references request
+                    // finds that binding when its branch is unreachable.
+                    if !asked.is_member()
+                        && owners
+                            .made_by(scope)
+                            .any(|at| read.tokens.role_of(at) == Role::Name)
+                        && !matches!(judge.of(&origins.at(&read, bound)), Verdict::Other)
                     {
                         return None;
                     }

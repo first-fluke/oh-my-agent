@@ -533,6 +533,32 @@ def live_only():
     ]);
 }
 
+/// Renaming the import also changes its fallback. A definition request at
+/// the assignment alone sees only a branch that the type checker skips.
+#[test]
+fn a_runtime_fallback_for_a_type_checking_import() {
+    for assignment in [
+        "Cart = Any",
+        "Cart = Box = Any",
+        "Cart: type = Any",
+        "Cart, Box = Any, Any",
+    ] {
+        for (start, indent) in [("", ""), ("def run():\n", "    ")] {
+            let app = format!(
+                "from typing import TYPE_CHECKING, Any\n\
+                 {start}{indent}if TYPE_CHECKING:\n\
+                 {indent}    from shop import Cart  # use:Cart\n\
+                 {indent}else:\n\
+                 {indent}    {assignment}  # use:Cart\n"
+            );
+            check(&[
+                ("shop.py", "class Cart: ...  # is:Cart\n"),
+                ("app.py", &app),
+            ]);
+        }
+    }
+}
+
 /// A fallback variable assigned in `except ImportError:` alongside an import of a class or module under the same name
 /// (as in `try: from importlib.metadata import SelectableGroups as _SelectableGroups / except ImportError:
 /// _SelectableGroups = None`, or `try: import winreg / except ImportError: winreg = None`). Its `typeDefinition` is
