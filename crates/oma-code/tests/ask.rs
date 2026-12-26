@@ -74,6 +74,31 @@ fn a_question_about_python() {
     assert_eq!(codes, ["invalid-assignment"], "{found}");
 }
 
+/// `total` is declared at the same place as the module, and is something else.
+#[test]
+fn a_python_module_and_what_stands_first_in_it() {
+    let project = Project::new(&[
+        ("cart.py", "total = 1\n"),
+        ("main.py", "import cart\n\nprint(cart.total)\n"),
+    ]);
+    let module = ask(
+        &project,
+        br#"{"operation": "references", "path": "main.py", "line": 3, "column": 7}"#,
+    );
+    let message = "`cart` stands for the whole module cart.py, and nobody here lists the uses of one. \
+                   `search` finds its places in main.py";
+    assert_eq!(
+        (&module["reason"], &module["message"]),
+        (&json!("unsupported"), &json!(message))
+    );
+    let total = ask(
+        &project,
+        br#"{"operation": "references", "path": "main.py", "line": 3, "column": 12}"#,
+    );
+    assert_eq!(total["status"], "complete");
+    assert_eq!(total["result"].as_array().unwrap().len(), 1, "{total}");
+}
+
 #[test]
 fn a_question_in_the_arguments() {
     let files = [("src/a.ts", "const größe = 1;\n"), ("b.md", "größe\n")];
