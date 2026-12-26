@@ -1,4 +1,4 @@
-"""The compilers in the folder that OMA_CODE_TOOLS names, checked against pinned hashes: `ty/ty` from PyPI, which `oma-code` starts, and `tsrs/tsrs` from npm for its tests."""
+"""A program that only tests of `oma-code` need, in the folder that OMA_CODE_TOOLS names: `tsrs/tsrs` from npm, checked against a pinned hash."""
 import base64
 import hashlib
 import http.client
@@ -11,7 +11,6 @@ import sys
 import tarfile
 import time
 import urllib.request
-import zipfile
 
 HERE = pathlib.Path(__file__).resolve().parent
 
@@ -44,8 +43,8 @@ def read(url, tries=3, pause=5):
 
 def download(pin):
     data = read(pin["url"])
-    wanted = pin.get("sha256") or base64.b64decode(pin["sha512"]).hex()
-    found = hashlib.new("sha256" if "sha256" in pin else "sha512", data).hexdigest()
+    wanted = base64.b64decode(pin["sha512"]).hex()
+    found = hashlib.sha512(data).hexdigest()
     if found != wanted:
         raise SystemExit(f"{pin['url']} has the hash {found}, not {wanted}")
     return data
@@ -62,16 +61,12 @@ def fetch(folder):
         shutil.rmtree(home, ignore_errors=True)
         home.mkdir(parents=True)
         data = download(pin)
-        if tool == "tsrs":  # package/tsrs and the lib.*.d.ts beside it; for Windows also a copy of it with another name
-            with tarfile.open(fileobj=io.BytesIO(data)) as archive:
-                for member in archive.getmembers():
-                    path = pathlib.PurePosixPath(member.name)
-                    if member.isfile() and path.parts[0] == "package" and ".." not in path.parts and path.name != "tsgo.exe":
-                        write(home.joinpath(*path.parts[1:]), archive.extractfile(member).read(), member.mode & 0o111)
-        else:  # ty-1.5.0.data/scripts/ty
-            with zipfile.ZipFile(io.BytesIO(data)) as archive:
-                name = next(n for n in archive.namelist() if n.endswith(("/scripts/ty", "/scripts/ty.exe")))
-                write(home / name.rpartition("/")[2], archive.read(name), True)
+        # package/tsrs and the lib.*.d.ts beside it; for Windows also a copy of it with another name
+        with tarfile.open(fileobj=io.BytesIO(data)) as archive:
+            for member in archive.getmembers():
+                path = pathlib.PurePosixPath(member.name)
+                if member.isfile() and path.parts[0] == "package" and ".." not in path.parts and path.name != "tsgo.exe":
+                    write(home.joinpath(*path.parts[1:]), archive.extractfile(member).read(), member.mode & 0o111)
         stamp.write_text(version, encoding="utf-8")
         print(f"{tool} {version} in {home}")
 

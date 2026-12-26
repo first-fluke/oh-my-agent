@@ -1,7 +1,7 @@
 //! Answers the one question of this process.
 
 use std::io::{self, Write};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::process;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
@@ -42,7 +42,8 @@ pub fn respond(
         Ok(root) => root,
         Err(refusal) => return first.print(&refusal.into()),
     };
-    let mut context = Context::new(root, tools(), Limits::default());
+    // Only tests ask for a program that lies beside this one.
+    let mut context = Context::new(root, Tools::in_folder(""), Limits::default());
     context.has_waited(options.waited);
     let guard = first.clone();
     context.guard(move |refusal| {
@@ -80,15 +81,6 @@ impl<F: Fn(&Reply<Results>) -> (String, u8)> First<F> {
         *known = Some(code);
         print(&text).map(|()| code)
     }
-}
-
-/// Where `ty` lies: in the folder that `OMA_CODE_TOOLS` names, or beside this program.
-fn tools() -> Tools {
-    let named = std::env::var_os("OMA_CODE_TOOLS").map(PathBuf::from);
-    Tools::in_folder(named.unwrap_or_else(|| {
-        let program = std::env::current_exe().unwrap_or_default();
-        program.parent().map(Path::to_path_buf).unwrap_or_default()
-    }))
 }
 
 /// Writes a text, and ends its last line.

@@ -1,6 +1,6 @@
 /**
- * Small stand-ins for the two packages that the compilers of oma-code come in.
- * Other programs wrote them, so that they test more than our own idea of the
+ * Small stand-ins for the two packages that the compilers of oma-code 0.2 come
+ * in. Other programs wrote them, so that they test more than our own idea of the
  * formats.
  */
 

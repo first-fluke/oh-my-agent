@@ -15,10 +15,10 @@
           "ready": true
         },
         {
-          "language": "python",
-          "engine": "ty",
+          "language": "dart",
+          "engine": "dart",
           "ready": false,
-          "message": "`ty` is not installed at /opt/oma/ty/ty"
+          "message": "OMA_CODE_DART is /opt/dart, and that is no `dart` of a Dart SDK"
         }
       ],
       "memory": {

@@ -145,7 +145,6 @@ jobs:
     timeout-minutes: 30
     env:
       TREES: ${{ github.workspace }}/.known/trees
-      OMA_CODE_TOOLS: ${{ github.workspace }}/.known/tools
       # package_config.json holds the paths of the packages.
       PUB_CACHE: ${{ github.workspace }}/.known/pub
       FLUTTER: 3.50.3
@@ -217,7 +216,6 @@ jobs:
           LANGUAGES: ${{ needs.needed.outputs.languages }}
         run: |
           chmod +x .known/bin/oma-code* || true
-          python crates/check/check.py tools "$OMA_CODE_TOOLS"
           python crates/check/check.py run --many \
             --binary "$(ls .known/bin/oma-code*)" \
             --repo "${{ matrix.repo }}" --lang "$LANGUAGES" --trees "$TREES" \

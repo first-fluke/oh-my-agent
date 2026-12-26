@@ -30,8 +30,6 @@ const LARGEST_FILE: u64 = 512 * 1024 * 1024;
 pub enum Tool {
     /// The compiler of TypeScript 7 in Rust.
     Tsrs,
-    /// The type checker for Python.
-    Ty,
 }
 
 /// Where the programs lie that OMA brings along.
@@ -57,7 +55,6 @@ impl Tools {
     pub fn find(&self, tool: Tool) -> Result<PathBuf, Refusal> {
         let (name, file) = match tool {
             Tool::Tsrs => ("tsrs", "tsrs/tsrs"),
-            Tool::Ty => ("ty", "ty/ty"),
         };
         let path = self
             .folder
@@ -1007,12 +1004,12 @@ mod tests {
         // Not the folder of `OMA_CODE_TOOLS`: there it can be.
         let project = Project::new(&[]);
         let tools = Tools::in_folder(project.root().path().join("tools"));
-        let refusal = tools.find(Tool::Ty).unwrap_err();
+        let refusal = tools.find(Tool::Tsrs).unwrap_err();
         assert_eq!(refusal.reason, Reason::NotInstalled);
-        let file = format!("tools/ty/ty{}", std::env::consts::EXE_SUFFIX);
+        let file = format!("tools/tsrs/tsrs{}", std::env::consts::EXE_SUFFIX);
         project.write(&file, "");
         assert_eq!(
-            tools.find(Tool::Ty),
+            tools.find(Tool::Tsrs),
             Ok(project.root().absolute(&path(&file)))
         );
     }

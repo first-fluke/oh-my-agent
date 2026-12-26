@@ -489,15 +489,15 @@ cd oma-code
 ## Release
 
 `oma-code` has a version of its own and releases of its own, like `oma-code-v0.1.0`, because the CLI is
-released far more often. OMA fetches what `.agents/hooks/core/oma-code.json` names: this version and `ty`,
-each with its address and hash. Nobody edits that file.
+released far more often. OMA fetches what `.agents/hooks/core/oma-code.json` names: one program for each system,
+with its address and hash. Nobody edits that file.
 
 1. Raise `version` in `Cargo.toml`, run `cargo check` for `Cargo.lock`, and merge both.
 2. Start the workflow "Release oma-code" on main. It builds the program for macOS, Linux and Windows (arm64 and
    x64), asks them the known questions about one repository for each language, and publishes them. Then it
-   installs OMA's new file on each system and opens the pull request with that file. It stops when a version in
-   that file or in `check/tools.json` is not the one that the installed programs name.
-3. Compare the hashes and merge it. Users get both programs with the next release of the CLI.
+   installs OMA's new file on each system and opens the pull request with that file. It stops when the installed
+   program has another version, or cannot answer.
+3. Compare the hashes and merge it. Users get the program with the next release of the CLI.
 
 The program for macOS on arm64 is built on a Mac with Intel, because GitHub has few others, and is not asked.
 Only the job "Install on macos-latest" starts it, and nothing waits for that job. When GitHub had no machine
@@ -525,6 +525,5 @@ which the folder `ruff` of [`ty`](https://github.com/astral-sh/ty) leads at the 
 crates are made for Ruff alone and can change with every version, and only this crate names them. The known questions show
 whether the answers are the same.
 
-The list still has the separate `ty` of the same version, and OMA fetches it, but nobody asks it any more. In that list
-`linux-x64-musl` and `linux-arm64-musl` are Linux without glibc, such as Alpine, or with one before 2.34, such as Debian 11.
-They get the same `oma-code`.
+In `oma-code.json`, `linux-x64-musl` and `linux-arm64-musl` are Linux without glibc, such as Alpine. They get the same
+program as `linux-x64` and `linux-arm64`.

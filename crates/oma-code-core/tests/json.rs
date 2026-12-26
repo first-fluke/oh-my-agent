@@ -283,11 +283,14 @@ fn what_is_installed() {
                     message: None,
                 },
                 EngineStatus {
-                    language: Language::Python,
-                    engine: "ty".to_owned(),
+                    language: Language::Dart,
+                    engine: "dart".to_owned(),
                     version: None,
                     ready: false,
-                    message: Some("`ty` is not installed at /opt/oma/ty/ty".to_owned()),
+                    message: Some(
+                        "OMA_CODE_DART is /opt/dart, and that is no `dart` of a Dart SDK"
+                            .to_owned(),
+                    ),
                 },
             ],
             memory: MemoryStatus {

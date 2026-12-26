@@ -116,12 +116,13 @@ jobs:
       - name: Lint
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
 
-      # Tests of a language run with its compiler, in the version it is made for.
+      # Some tests of TypeScript compare with its language server, in the version
+      # that is built in.
       - uses: actions/setup-python@v7
         with:
           python-version: "3.14"
 
-      - name: Fetch the compilers of TypeScript and Python
+      - name: Fetch that server
         run: |
           python check/check.py tools "$RUNNER_TEMP/tools"
           echo "OMA_CODE_TOOLS=$RUNNER_TEMP/tools" >> "$GITHUB_ENV"
