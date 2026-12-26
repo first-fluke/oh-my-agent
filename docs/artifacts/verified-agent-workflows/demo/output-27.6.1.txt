@@ -12,7 +12,7 @@ $ jq -c '.tasks[0] | .acceptance_criteria[], .required_checks[], .inputs, .retry
 
 # 2 Start the run
 $ RUN=$(oma agent begin fixer S10 demo | jq -r .runId); echo $RUN
-f8642702-dcd9-4eb1-bd25-add9c1473547
+586691bc-22d2-4016-aa1e-8816247cd53e
 
 # 3 The agent works (its recorded patch)
 $ git apply --whitespace=nowarn ../files/agent.patch
@@ -26,8 +26,8 @@ $ git diff --stat
 $ oma agent verify $RUN --required > ../verify.txt; echo $?
 0
 $ grep -E '^(ok|not ok)' ../verify.txt
-ok 1 - test/study/S10.js # time=846.072ms
-ok 1 - test/bin/semver.js # time=1765.955ms
+ok 1 - test/study/S10.js # time=462.246ms
+ok 1 - test/bin/semver.js # time=632.126ms
 $ sed -n '/^\[/,$p' ../verify.txt | jq '.[] | {checkId, exitCode, before, after}'
 {
   "checkId": "repro",
@@ -103,7 +103,7 @@ $ oma agent resume demo --dry-run | jq '.tasks[] | {taskId, status, reason}'
 {
   "taskId": "S10",
   "status": "blocked",
-  "reason": "WORKFLOW_EVIDENCE_FAILURE: product checks passed for run f8642702-dcd9-4eb1-bd25-add9c1473547; stop product replay and recursive planning. Inspect /home/paper/rec-27/demo/state/u/0/projects/51dd3d65733e9fd25c0648b3ca4c410d80494bce8869a574ee3f44954ebf13ba/agent-runs/f8642702-dcd9-4eb1-bd25-add9c1473547.claim.json and its receipt/artifact bindings; preserve the plan and report partial with the failing evidence."
+  "reason": "WORKFLOW_EVIDENCE_FAILURE: product checks passed for run 586691bc-22d2-4016-aa1e-8816247cd53e; stop product replay and recursive planning. Inspect /home/paper/rec-27/demo/state/u/0/projects/51dd3d65733e9fd25c0648b3ca4c410d80494bce8869a574ee3f44954ebf13ba/agent-runs/586691bc-22d2-4016-aa1e-8816247cd53e.claim.json and its receipt/artifact bindings; preserve the plan and report partial with the failing evidence."
 }
 
 # 9 What the changed patch does
@@ -167,9 +167,9 @@ $ export PATH="$(cd ../files/stand-in && pwd):$PATH"
 $ oma agent resume team > ../resume.txt 2>&1; echo $?
 0
 $ grep -E 'Started|Exited' ../resume.txt
-[fixer] Started with PID 312277
+[fixer] Started with PID 322025
 [fixer] Exited with code 0
-[writer] Started with PID 313820
+[writer] Started with PID 322403
 [writer] Exited with code 0
 $ sed -n '/^{/,$p' ../resume.txt | jq -r '.tasks[] | [.taskId, .status, .reason] | join(": ")'
 S10: completed: New acceptance evidence recorded
@@ -178,10 +178,10 @@ $ head -7 ../prompt-S10.txt
 fix(cli): pass options to semver.valid() for loose version validation
 
 ## Execution result contract
-Run: 375fdd20-cced-46b7-8698-52388c20fc7e
+Run: 2bb380ba-3eba-4378-a479-2cc90b2422d0
 Task: S10
 Session: team
-Execute the pinned required checks with: oma agent verify 375fdd20-cced-46b7-8698-52388c20fc7e --required (from "/home/paper/rec-27/demo/node-semver").
+Execute the pinned required checks with: oma agent verify 2bb380ba-3eba-4378-a479-2cc90b2422d0 --required (from "/home/paper/rec-27/demo/node-semver").
 
 # 13 A change in the first task
 $ echo '// one more line' >> bin/semver.js
@@ -191,9 +191,9 @@ S10-doc: ready: Dependency evidence changed; dependent work must be verified aga
 $ oma agent resume team > ../resume.txt 2>&1; echo $?
 0
 $ grep -E 'Started|Exited' ../resume.txt
-[fixer] Started with PID 314397
+[fixer] Started with PID 322495
 [fixer] Exited with code 0
-[writer] Started with PID 315555
+[writer] Started with PID 322872
 [writer] Exited with code 0
 $ oma agent resume team --dry-run | jq -r '.tasks[] | [.taskId, .status] | join(": ")'
 S10: reused
