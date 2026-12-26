@@ -346,7 +346,7 @@ When you run `oma agent spawn`, the CLI:
 3. Composes the agent prompt using the SKILL.md core rules, execution protocol, and task-relevant resources
 4. Spawns the agent as an independent CLI process
 5. The run records a structured receipt under `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` and injects a claim path
-6. The agent writes a structured claim; human-readable progress and result Markdown files are supplemental
+6. The agent writes a structured claim; at the end, the parent runs any pinned checks that the agent left out or that are out of date before finalizing the run. Human-readable progress and result Markdown files are supplemental
 
 ### Project memory store
 

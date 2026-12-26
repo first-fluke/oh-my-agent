@@ -41,6 +41,10 @@ oma doctor --json
 | `Choose a command, --required, or --affected` | `oma agent verify`가 검증 모드를 받지 못했거나 둘 이상 받음 | `--required`, `--affected PATH...`, `-- <argv>` 중 정확히 하나를 사용하세요 |
 | `No complete test selection for affected paths: ...` | 그래프에 해당 경로에 대한 완전한 테스트 선택이 없음 | `--required`를 사용하세요 |
 | `The spawning parent finalizes managed runs; write the claim file instead` | `oma agent spawn`으로 시작된 실행에서 `oma agent finish`를 호출함 | 주입된 경로에 클레임(claim)을 쓰세요. 실행은 상위 프로세스가 마무리합니다 |
+| `<file> is not the claim of run <id> ...` | 클레임 파일이 실행 시작 전에 작성되었거나 다른 실행의 `claimPath`임. 실행은 열린 상태로 남음 | 이 실행의 `claimPath`에 클레임을 쓰고 `oma agent finish`를 다시 실행하세요 |
+| `A recheck is due, because ...` | 고정 검사가 아직 실행되지 않았거나 검사 이후 파일이 바뀜 | 에이전트 없이 검사만 실행하려면 `oma agent resume SESSION_ID --no-agents`를, 전체 재개는 `oma agent resume SESSION_ID`를 실행하세요 |
+| `WORKFLOW_EVIDENCE_FAILURE: ...` | 검사는 통과했지만 클레임 뒤 전달 파일(`artifacts`)이 바뀌었거나 클레임 자체가 유효하지 않음 | `oma agent restore RUN_ID --dry-run`으로 변경 내용을 확인한 뒤 `oma agent restore RUN_ID`로 되돌리거나 새 실행으로 새 내용을 클레임하세요 |
+| `Nobody has checked this: ...` | `--no-recheck` 때문에 선언한 `inputs` 밖의 변경 파일 검사를 건너뜀 | 현재 파일을 검증하려면 `--no-recheck` 없이 다시 실행하세요 |
 | `Resume requires a session plan with task contracts` | 세션에 계획 파일이 없음 | 재개는 계획 기반 세션에서만 동작합니다. 대신 작업을 다시 `spawn`하세요 |
 | `A resume coordinator already owns this session` | 같은 세션에 대해 다른 `oma agent resume`이 실행 중이거나, 그 lease가 다른 호스트에서 생성됨 | 다른 재개가 끝날 때까지 기다리세요. 같은 호스트에서 죽은 프로세스가 남긴 lease는 자동으로 회수됩니다 |
 | `No graph-backed context found for <agent>` | 해당 에이전트에 대한 그래프 컨텍스트가 없음 | 작업 정의를 수정하거나, 프로젝트에 문서화된 네이티브 검색 경로로 계속 진행하세요 |
@@ -169,8 +173,8 @@ oma agent resume SESSION_ID --dry-run
 
 | 증상 | 원인 | 해결 |
 |---------|-------|-----|
-| 완료 상태의 클레임이 거부되거나 격하됨 | 실패한 검증 기록(receipt), 변경된 입력, 누락 산출물, 미해결 항목 또는 변경된 작업 계약 | `finish` 전에 `oma agent verify RUN_ID --required`를 실행하고, 검증 기록이 보고한 문제를 해결하세요 |
-| 재개 후에도 작업이 `blocked`로 남음 | 자동 재개에는 `retry_policy: "safe"`, 재실행 가능한 프롬프트, 남은 시도가 필요함 | dry-run 보고서에서 이유를 확인하세요. 계획은 첫 디스패치 이후 고정되므로 새 세션의 계획에 `retry_policy`를 설정하거나 작업을 수동으로 다시 실행하세요 |
+| 완료 상태의 클레임이 거부되거나 격하됨 | 현재 파일에서 실패한 검사, `unresolved` 항목, 필수 결정 누락, 누락된 산출물, 또는 변경된 작업 계약 | 실패한 검사나 미해결 항목을 고친 뒤 `oma agent verify RUN_ID --required`를 실행하고 새 클레임으로 `finish`하세요. 완료를 막지 않는 참고 사항은 `unresolved`가 아니라 `notes`에 적으세요 |
+| 재개 후에도 작업이 `blocked`로 남음 | 자동 재실행 조건(`retry_policy: "safe"`, 재실행 가능한 프롬프트, 남은 시도 횟수)이 부족하거나, 클레임 뒤 전달 파일이 바뀜(`WORKFLOW_EVIDENCE_FAILURE`) | dry-run 보고서의 이유를 확인하세요. 전달 파일이 바뀌었다면 `oma agent restore RUN_ID --dry-run`으로 확인한 뒤 복원하거나 새 실행으로 새 내용을 클레임하세요. `retry_policy: "safe"`가 없는 고정 계획이라면 작업을 수동으로 다시 실행하거나 새 세션을 시작하세요 |
 | 재개가 작업을 재시도하지 않음 | 실행 중인 프로세스, 또는 명확한 `partial`/`failed` 결과가 없는 중단된 네이티브 시도는 중복 작업을 막기 위해 그대로 둠 | 실행 중인 프로세스를 기다리거나, 네이티브 시도를 먼저 마무리하세요 |
 
 전체 수명 주기는 [에이전트 결과 및 재개](./agent-results-and-resume.md)를 참고하세요.

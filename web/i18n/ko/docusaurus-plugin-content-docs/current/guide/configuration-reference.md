@@ -77,7 +77,7 @@ oma doctor --profile
 
 | 블록 | 담당 기능이 읽는 키 | 기본값 | 효과 |
 | --- | --- | --- | --- |
-| `memory.gc` | `keep_sessions`, `max_age_days` | 세션 100개 유지; 50일보다 오래된 실행 산출물 정리; `0`이면 경과 일수에 따른 정리 비활성화 | `oma memory gc`의 기본값입니다. 명령 옵션이 이 값보다 우선합니다. |
+| `memory.gc` | `keep_sessions`, `max_age_days` | 세션 100개 유지; 50일보다 오래된 실행 산출물 정리; `0`이면 경과 일수에 따른 정리 비활성화 | `oma memory gc`의 기본값입니다. 명령 옵션이 이 값보다 우선합니다. `keep_sessions`는 전달 파일 사본과 작업 트리 스냅샷의 보존 범위도 결정하며, 세션 폴더가 없는 네이티브 실행에서는 가장 최근 세션들이 기준이 됩니다. |
 | `refactor_guard` | `enabled`, `max_lines` | `false`, `500` | 종료 훅에서 코드 줄 수를 제한하는 검사를 켜고 파일별 상한을 설정합니다. |
 | `role_guard` | `enabled` | `true` | Claude Code와 Codex에서, 리뷰나 조사만 하는 역할(`qa-reviewer`, `design-reviewer`, `judge`, `research-explorer`)은 프로젝트를, 모든 역할은 `.agents/`를 고치지 못하게 합니다. 에이전트가 `.agents/` 안의 내용을 개발하는 프로젝트에서는 끕니다. |
 | `scm` | `conventional_commits`, `branching_strategy`, `require_pr_for_default_branch`, `co_author.*`, `forbidden_patterns`, `allowed_exceptions` | 배포 템플릿은 Conventional Commits와 PR 보호를 켜고 템플릿의 공동 작성자·파일명 목록을 사용 | SCM 스킬, 커밋 훅, 비밀정보 패턴 검사를 제어합니다. 공동 작성자 표시를 켜기 전에 템플릿의 신원 정보를 자신의 값으로 바꿉니다. |

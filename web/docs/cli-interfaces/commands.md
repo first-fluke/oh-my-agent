@@ -571,6 +571,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [--vendor <vendor>] [-w <worksp
 | `--isolation <mode>` | Per-spawn isolation mode. Currently supports `worktree`: creates a fresh git worktree at `${tmpdir}/oma-worktrees/{sessionId}/{agentId}` on branch `oma/{sessionId}/{agentId}` and runs the agent there. The worktree is retained after exit, with the agent's changes uncommitted; the commands to review, commit, merge, or discard them are printed (no auto-merge). |
 | `--read-only` | For a reviewer: the agent changes no file, and its last message is saved as its report in `.agents/results/`. `claude`, `codex`, `grok`, and `qwen` start with the options of [`agent review`](#agent-review); that section says what such an agent can do and which version it needs. `pi` starts without its edit and shell tools. Any other vendor needs a `read_only_flag` in its configuration and is refused without one. |
 | `--fallback-vendors <vendors>` | Opt in to an ordered, comma-separated chain of up to three configured CLI vendors. Continuation requires a recognized quota/rate-limit/transient failure and a fresh safe-handoff checkpoint. |
+| `--no-recheck` | Skip running missing or outdated checks when finalizing the run. Without this option, the parent runs them with your permissions outside the agent sandbox. |
 
 **Vendor resolution order:** `--vendor` flag > `agents:` override in `oma-config.yaml` > active `model_preset` agent defaults.
 
@@ -650,7 +651,7 @@ oma agent status <session-id> [agent-ids...] [--project-root <path>]
 | `--project-root <path>` | Project whose run records, memories, and PID files are checked | Current directory |
 
 **Status values:**
-- `running`, `completed`, `partial`, `blocked`, `failed`: the status of the latest run record for that agent in the session. A `running` record whose runner process is gone is reported as `failed`. The short and the long name of a role (`backend`, `backend-engineer`) find the same runs.
+- `running`, `completed`, `partial`, `blocked`, `failed`: the status of the latest run record for that agent in the session. `running` also appears while OMA runs the missing or outdated checks of a claim during `finish`. A `running` record whose runner process is gone is reported as `failed`. The short and the long name of a role (`backend`, `backend-engineer`) find the same runs.
 - `stale`: the run is recorded as `completed`, but its evidence no longer validates.
 - `legacy-<status>`, `unverified`, `legacy-completed`: read from an older `result-<agent>.md` file or a temporary status file when no run record exists.
 - `running` / `crashed` from a PID file: the process is alive, or it is gone.
@@ -1887,11 +1888,15 @@ oma agent verify "<run-id>" --required
 # Or record one check and its real exit code
 oma agent verify "<run-id>" -- bun run test
 oma agent finish "<run-id>" "<claim-path>"
-# Inspect, then resume a session
+# Inspect, recheck without agents, or resume a session
 oma agent resume "$SESSION_ID" --dry-run
+oma agent resume "$SESSION_ID" --no-agents
+# Preview or restore delivered files that changed after a claim
+oma agent restore "<run-id>" --dry-run
+oma agent restore "<run-id>" [files...]
 ```
 
-`agent context` loads graph-selected context; `begin` starts a run, prints a generated run ID plus claim path, and warns when it finds no plan for the session in this checkout; `verify` receives that run ID and executes the pinned checks (`--required`), narrows them with `--affected`, or runs the command after `--` and records its exit code; `finish` receives the run ID and the claim file path. `agent resume <session-id> --dry-run` reports ready and reusable tasks, and `agent resume <session-id> --max-attempts <n>` (default `3`) retries only tasks allowed by the plan. `agent verify` and `agent resume` accept `--project-root <path>` to target another project. See [Agent results and resume](../guide/agent-results-and-resume.md) for the plan and claim shape. These commands are for the OMA execution contract; ordinary user work can use `agent spawn` or `agent review` instead.
+`agent context` loads graph-selected context; `begin` starts a run, prints a generated run ID plus claim path, and warns when it finds no plan for the session in this checkout; `verify` executes the pinned checks (`--required`), narrows them with `--affected`, or runs the command after `--`, printing only the JSON receipts on stdout while sending check output to stderr; `finish` records the claim and runs any missing or outdated checks before deciding (refusing files written before `begin` or at another run's claim path). `agent resume <session-id> --dry-run` reports `reused`, `ready` (with `due`: `recheck` or `agent`), `running`, and `blocked` tasks; `--no-agents` runs due rechecks and decides without starting agents; `--max-attempts <n>` (default `3`) caps agent retries allowed by the plan. Pass `--no-recheck` to `agent finish`, `agent resume`, or `agent spawn` to skip automatic checks (which otherwise run with the caller's permissions outside the agent sandbox). `agent restore <run-id> [files...]` brings delivered files back byte for byte from the copy saved at `finish`, keeping a copy of what it replaces; `--dry-run` prints JSON on stdout and the diff on stderr without writing, and files claimed by a later run are left alone unless named explicitly. `agent verify`, `agent finish`, `agent restore`, and `agent resume` accept `--project-root <path>` to target another project. See [Agent results and resume](../guide/agent-results-and-resume.md) for the plan and claim shape. These commands are for the OMA execution contract; ordinary user work can use `agent spawn` or `agent review` instead.
 
 ### memory
 
@@ -1904,7 +1909,7 @@ oma memory import --source claude --since 7d --dry-run --json
 oma memory gc --scope sessions --keep 20 --dry-run --json
 ```
 
-`memory gc --scope` accepts `all` (default), `sessions`, or `serena`. `--max-age <duration>` needs a unit, for example `50d`; `0` disables age-based pruning.
+`memory gc --scope` accepts `all` (default), `sessions`, or `serena`. `--max-age <duration>` needs a unit, for example `50d`; `0` disables age-based pruning. When pruning sessions, `memory gc` also removes the copies of delivered files and working-tree snapshots that only runs of removed sessions name (`prunedRunFiles` in the JSON); the run records themselves stay.
 
 `memory keys` configures Honcho connection or embedding credentials; `--dry-run` previews destinations without reading or writing keys. `memory setup` prepares an AgentMemory endpoint and can optionally `--install` or `--start` it. `memory daemon` and `memory service` manage local process or OS-service integration. `memory maintain backup|prune|vacuum`, `memory retry drain`, `memory upgrade`, and `memory gc` are maintenance actions; inspect their JSON or dry-run output before applying them. A backup copies `~/.agentmemory` and, when AgentMemory keeps its store in another folder, that folder as `data-dir/`.
 

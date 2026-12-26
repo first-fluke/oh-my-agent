@@ -1,14 +1,22 @@
 ---
 title: "Guide: Agent Results and Resume"
 sidebar_label: Results and Resume
-description: Record agent work with verifiable claims, inspect native context, and recover incomplete sessions without reusing stale evidence.
+description: Record agent work with verifiable claims, understand automatic rechecks, restore changed deliverables, and resume incomplete sessions.
 ---
 
 # Agent results and resume
 
-OMA treats an agent result as a small evidence record, not just the process exit code. A run records the task and session IDs, the workspace fingerprint, verification receipts, changed files, unresolved work, and artifact hashes. This lets a coordinator reuse a completed task only while its acceptance contract and inputs still match.
+OMA treats an agent result as an evidence record, not just a process exit code. A run record stores the task and session IDs, working-tree hashes, check receipts, changed files, unresolved points, notes, and delivered-file hashes.
 
-Use the lifecycle directly when you are running a native agent. Workflows and `oma agent spawn` create the same records for you and leave the managed run’s finalization to the parent coordinator. For the terms used here, see [Run record and claim](../getting-started/glossary.md#run-record-and-claim) and [Plan](../getting-started/glossary.md#plan) in the glossary.
+Use this lifecycle directly for native agents. Workflows and `oma agent spawn` create the same records and let the spawning parent run the final step. For definitions, see [Run record and claim](../getting-started/glossary.md#run-record-and-claim), [Recheck](../getting-started/glossary.md#recheck), and [Plan](../getting-started/glossary.md#plan) in the glossary.
+
+## When a task is not accepted
+
+Start by checking why the claim did not hold. Each cause has a different owner:
+
+1. **Missing or outdated checks** — OMA handles this itself. When a check has not run, a file changed after it ran, or a dependency has a new result, `finish`, `spawn`, and `resume` run the pinned checks first. If they pass, the claim holds and no agent starts.
+2. **A failing check, an open point in `unresolved`, a missing required decision, a non-zero exit, or a changed contract** — an agent has to work again. No check runs before that.
+3. **A delivered file changed after the claim (`blocked`)** — a person decides. Restore the claimed file with `oma agent restore`, or claim the new content in a new run.
 
 ## Lifecycle at a glance
 
@@ -17,12 +25,12 @@ Use the lifecycle directly when you are running a native agent. Workflows and `o
 | 1. Contract | Edit `.agents/results/plan-SESSION_ID.json` | Task `acceptance_criteria` and `required_checks` | Session ID, task ID |
 | 2. Begin | `oma agent begin AGENT TASK SESSION_ID --workspace .` | Run record with status `running` | `runId`, `claimPath` |
 | 3. Context (optional) | `oma agent context AGENT --difficulty Medium` | Nothing | Prompt context |
-| 4. Verify | `oma agent verify RUN_ID --required` | One receipt per check | Exit code |
+| 4. Verify | `oma agent verify RUN_ID --required` | One receipt per check (JSON on stdout, check output on stderr) | Exit code |
 | 5. Claim | Write JSON at `claimPath` | Claim file | Nothing |
-| 6. Finish | `oma agent finish RUN_ID CLAIM_PATH` | Final status | `status` |
-| 7. Recover | `oma agent resume SESSION_ID --dry-run`, then without `--dry-run` | Recovery checkpoint and session lease | Per-task status |
+| 6. Finish | `oma agent finish RUN_ID CLAIM_PATH` | Runs missing or outdated checks, then records final status | `status` |
+| 7. Recover | `oma agent resume SESSION_ID --dry-run`, `--no-agents`, or without either | Recovery checkpoint and session lease | Per-task status |
 
-`oma agent spawn` performs steps 2 and 6 for you: the parent process begins the run and finalizes it when the child exits.
+`oma agent spawn` performs steps 2 and 6 for you: the parent begins the run and finalizes it when the child exits, including any recheck.
 
 ```mermaid
 flowchart TD
@@ -31,17 +39,20 @@ flowchart TD
   running -->|"oma agent verify"| running
   running --> claim["Claim written at claimPath"]
   claim --> finish["oma agent finish, or the spawning parent"]
-  finish -->|"claim completed, current receipts, nothing unresolved"| completed(["completed"])
-  finish -->|"unresolved items, missing checks or decisions, invalid claim"| partial(["partial"])
+  finish -->|"unresolved items, missing decisions, invalid claim"| partial(["partial"])
   finish -->|"claim reports blocked"| blocked(["blocked"])
-  finish -->|"non-zero exit, failed or stale receipt, changed contract"| failed(["failed"])
+  finish -->|"non-zero exit, failed check on current files, changed contract"| failed(["failed"])
+  finish -->|"claim completed, all checks passed and nothing changed"| completed(["completed"])
+  finish -->|"claim completed, check missing or files changed"| recheck["OMA runs missing or outdated checks"]
+  recheck -->|"all pass"| completed
+  recheck -->|"a check fails"| failed
 ```
 
-A claim can also report `partial` or `failed` directly. Finish never upgrades a claim: it downgrades a `completed` claim whose evidence does not hold, and a non-zero exit code makes any run `failed`.
+A claim can report `partial`, `blocked`, or `failed` directly. `finish` never upgrades a claim, and a non-zero exit code makes any run `failed`. With `--no-recheck`, OMA skips the recheck step: missing checks leave the run `partial` and stale receipts make it `failed`.
 
 ## Start a native run
 
-Define the task and its `acceptance_criteria` and `required_checks` in a plan at `.agents/results/plan-SESSION_ID.json` first. For a small generic project check, the plan can contain one task like this:
+Define the task, its `acceptance_criteria`, and its `required_checks` in `.agents/results/plan-SESSION_ID.json` first:
 
 ```json
 {
@@ -49,8 +60,9 @@ Define the task and its `acceptance_criteria` and `required_checks` in a plan at
     {
       "id": "docs",
       "agent": "docs",
-      "task": "Review README.md and report any documentation issues",
+      "task": "Review README.md and write a short report",
       "workspace": ".",
+      "inputs": ["README.md"],
       "acceptance_criteria": [
         { "id": "diff-clean", "description": "The current Git diff has no whitespace errors" }
       ],
@@ -63,25 +75,30 @@ Define the task and its `acceptance_criteria` and `required_checks` in a plan at
 }
 ```
 
-This check proves only Git diff whitespace cleanliness; replace the task, criterion, and check with the project’s real acceptance contract. From the project root, begin the run:
+Replace the task, criterion, and check with the project's real acceptance contract. Optional `inputs` narrows hashing to declared project-relative files or folders. What Git ignores inside a declared folder does not count (such as `__pycache__`), unless Git ignores everything in that folder. Declare an ignored file or folder explicitly when a check depends on it.
+
+From the project root, begin the run:
 
 ```bash
-oma agent begin docs docs SESSION_ID --workspace .
+oma agent begin docs docs demo-1 --workspace .
 ```
 
-Replace `SESSION_ID` with the session ID used in the plan. The command prints JSON containing a generated UUID `runId` and a `claimPath`, for example:
+The command prints JSON with a generated UUID `runId` and `claimPath`:
 
 ```json
 {
-  "runId": "<generated-run-id>",
+  "schemaVersion": 1,
+  "runId": "492b44a0-e5db-47e9-b9b3-47f673a333d0",
+  "sequence": 1,
   "taskId": "docs",
-  "sessionId": "<your-session-id>",
+  "sessionId": "demo-1",
   "status": "running",
-  "claimPath": "~/.oma/u/<profile>/projects/<project-hash>/agent-runs/<generated-run-id>.claim.json"
+  "claimPath": "…/agent-runs/492b44a0-e5db-47e9-b9b3-47f673a333d0.claim.json",
+  …
 }
 ```
 
-The angle-bracket values are placeholders; use the actual values printed by your run. A successful begin creates the run record under `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` and snapshots the task contract. The claim path is always the run record path with `.claim.json` in place of `.json`.
+`begin` creates the run record under `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` and snapshots the task contract.
 
 ## Load context and run the task
 
@@ -91,36 +108,49 @@ Load graph-selected references before editing:
 oma agent context docs --difficulty Medium
 ```
 
-The difficulty must be `Simple`, `Medium`, or `Complex`. The command prints the context assembled for the selected agent. If no graph-backed context exists, fix the task definition or continue with the project’s documented native search path; do not fabricate a context receipt.
+The difficulty must be `Simple`, `Medium`, or `Complex`. If no graph-backed context exists, fix the task definition or continue with the project's documented native search path; do not fabricate a receipt.
 
-Run the task in the workspace recorded by `begin`. Keep the session plan fixed while the run is active. If the task changes its acceptance criteria or required checks, start a new run after updating the plan.
+Run the task in the workspace recorded by `begin`. Keep the session plan fixed while the run is active. If the acceptance criteria or required checks change, update the plan under a new session ID and start a new run.
 
 ## Record verification
 
 Run every check pinned to the acceptance contract:
 
 ```bash
-oma agent verify RUN_ID --required
+oma agent verify 492b44a0-e5db-47e9-b9b3-47f673a333d0 --required
 ```
 
-Replace `RUN_ID` with the UUID returned by `begin`. The command executes the declared argv and records the real exit code and before/after workspace fingerprints. A single exact command can be recorded when the task contract includes that check:
+`verify` prints only the receipt array as JSON on stdout; what the checks print goes to stderr, so `oma agent verify RUN_ID --required | jq` works.
+
+```json
+[
+  {
+    "command": ["git", "diff", "--check"],
+    "cwd": "…/proj",
+    "checkId": "whitespace",
+    "exitCode": 0,
+    "before": "ce140e65…",
+    "after": "ce140e65…",
+    "tree": {
+      "before": "3a3f0841…",
+      "after": "3a3f0841…"
+    },
+    "alone": true
+  }
+]
+```
+
+A single exact command can be recorded when the task contract includes it:
 
 ```bash
-oma agent verify RUN_ID -- git diff --check
+oma agent verify 492b44a0-e5db-47e9-b9b3-47f673a333d0 -- git diff --check
 ```
-
-Use the exact-command form only for a check that belongs to the task's
-contract; otherwise keep the plan's `required_checks` and use `--required` so
-the receipt proves the declared acceptance criteria.
 
 Use `--affected PATH...` only when the graph has a complete test selection for those paths. Checks run serially per run. A non-zero exit code or a workspace change during a check invalidates that receipt.
 
 ## Write and finish the claim
 
-For tasks that choose an API contract, authentication policy, data model,
-migration strategy, state owner, infrastructure access scope, or another
-decision that later work depends on, declare `required_decisions` in the task
-before dispatch:
+For tasks that make an architectural, API, or migration decision that later work depends on, declare `required_decisions` in the task before dispatch:
 
 ```json
 "required_decisions": [
@@ -131,26 +161,28 @@ before dispatch:
 ]
 ```
 
-Omit this field for tasks that follow an existing decision. Requirements are
-pinned with the task contract and cannot be removed or changed after dispatch.
-List suggested subjects for an agent with
-`oma state decisions list --agent db-engineer --json`. These subjects are
-choices to use when relevant; the catalog does not make every choice mandatory.
+Omit this field when a task follows an existing decision. List suggested subjects with `oma state decisions list --agent db-engineer --json`.
 
-Write the claim file at the exact path printed by `begin`:
+Write the claim file:
 
 ```json
 {
   "status": "completed",
-  "changedFiles": [],
+  "changedFiles": ["README.md"],
   "unresolved": [],
-  "artifacts": []
+  "notes": ["src/app.js had an unrelated warning on main"],
+  "artifacts": [".agents/results/report.md"]
 }
 ```
 
-`status` is one of `completed`, `partial`, `blocked`, or `failed`. Paths are relative to the project root and every artifact must be a regular file inside the workspace. Use `verificationSkipped` only for a specific review that has no executable check; it does not turn a failed check into a pass.
+- `status` is `completed`, `partial`, `blocked`, or `failed`.
+- `unresolved` lists what the task still lacks, such as an unmet criterion or a doubt about your own work. Any entry in `unresolved` blocks the claim, so claim `partial` when something is open.
+- `notes` lists what else a person should know, such as an unrelated failure on `main` or a change you did not make. Notes block nothing; `finish`, `resume`, and `spawn` print them.
+- If you could not run a required check (for example, in a restricted sandbox), claim `completed`, say so in `notes`, and let `finish` run the check.
+- `artifacts` lists project-relative regular files inside the workspace. `finish` keeps a copy of each delivered file up to 10 MB beside the run records.
+- Use `verificationSkipped` only for a non-executable review; it never overrides a failed check.
 
-Include substantive decisions in the claim's optional `decisions` array:
+Include substantive decisions in the optional `decisions` array:
 
 ```json
 "decisions": [
@@ -164,82 +196,243 @@ Include substantive decisions in the claim's optional `decisions` array:
 ]
 ```
 
-The parent stores each decision as a `decision.made` event in the run's session
-and attaches its actual agent, task, and run IDs. A missing required decision
-keeps the result partial, including when executable checks pass. Decisions from
-another task or attempt cannot satisfy the requirement. The receipt pins the
-decision event IDs and content hashes; reuse checks that those events still
-exist, are valid, and have unchanged contents.
-Optional decisions are recorded too. Read-only agents return the same array in
-their `OMA_RESULT_JSON` claim so the parent can persist it.
+A missing required decision keeps the result `partial` even when checks pass. Decisions from another task or attempt do not count.
 
 Finalize a native run after writing the claim:
 
 ```bash
-oma agent finish RUN_ID CLAIM_PATH
+oma agent finish 492b44a0-e5db-47e9-b9b3-47f673a333d0 …/agent-runs/492b44a0-e5db-47e9-b9b3-47f673a333d0.claim.json
 ```
 
-Substitute both values from the `begin` JSON. `CLAIM_PATH` is the generated `.claim.json` path; do not invent a new filename.
+You can use `claimPath` from `begin` or another filename written during the run. `finish` refuses two kinds of files and leaves the run open:
 
-The finish command validates the claim, current contract, current receipts, and artifact hashes. A completed claim with stale evidence becomes failed or partial. The command refuses to finalize a managed run whose parent process owns the lifecycle.
+- a file written before the run began, and
+- the `claimPath` of another run.
+
+`finish` records the claim first, then runs any pinned checks that are missing or out of date. If a time limit interrupts `finish`, the claim stays on record and the next `oma agent resume` continues from there. While OMA runs those checks, `oma agent status` reports `running`.
+
+When `finish` runs a missing check itself, stdout prints the updated run record with `checksRun`, `changed`, `notes`, and a `recheck` receipt marked `"recheck": true`:
+
+```json
+{
+  "runId": "42b5fa40-9d97-42f7-b63a-545de559b407",
+  "status": "completed",
+  "checks": [
+    {
+      "checkId": "whitespace",
+      "exitCode": 0,
+      "recheck": true,
+      …
+    }
+  ],
+  "notes": ["Could not run git diff in this sandbox"],
+  "recheck": {
+    "at": "2026-12-26T18:09:59.900Z",
+    "because": "whitespace has not run",
+    "changed": []
+  },
+  "checksRun": 1,
+  "changed": []
+}
+```
+
+`finish` refuses to finalize a managed run started by `oma agent spawn`; the parent process owns it.
 
 ## Spawned and native behavior
 
-`oma agent spawn` creates a run, injects the run identity and result instructions into the child prompt, and lets the parent capture the child exit code. A child should write its claim and report its artifacts; the parent finalizes the managed receipt. A read-only child ends its last message with one `OMA_RESULT_JSON: {...}` line. The parent persists that line and saves the rest of the message as the report in `.agents/results/`. The `verificationSkipped` explanation remains distinct from executable verification.
+`oma agent spawn` creates a run, injects the run identity and claim instructions into the child prompt, captures the child exit code, and runs any missing or outdated pinned checks when the child exits. A read-only child ends its last message with one `OMA_RESULT_JSON: {...}` line; the parent persists it and saves the rest as a report in `.agents/results/`.
 
-The human-readable result files in `.agents/results/` and memory notes in `.agents/state/memories/` help people follow progress. The machine-readable receipt in `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` is the evidence used for reuse and resume. In a Codex session that you start yourself, agents can save the files in `.agents/` only with a setting of yours; see [Codex Permissions](./codex-permissions.md).
+Human-readable reports in `.agents/results/` and notes in `.agents/state/memories/` help people follow progress. The run record in `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` is the evidence used for reuse and resume. In a Codex session you start yourself, see [Codex Permissions](./codex-permissions.md) so agents can write under `.agents/`.
 
-## Inspect recovery before retrying
+## Inspect and resume a session
 
-First ask what OMA would do:
+First inspect what OMA would do without running anything:
 
 ```bash
-oma agent resume SESSION_ID --dry-run
+oma agent resume demo-1 --dry-run
 ```
 
-The report classifies each task as `reused`, `ready`, `running`, or `blocked`, and includes the reason:
+Each task is classified as `reused`, `ready`, `running`, or `blocked`. For a `ready` task, `due` tells you whether it waits for a `recheck` or an `agent`:
+
+```json
+{
+  "sessionId": "demo-1",
+  "tasks": [
+    {
+      "taskId": "docs",
+      "status": "ready",
+      "checksRun": 0,
+      "changed": ["src/app.js"],
+      "notes": ["src/app.js had an unrelated warning on main"],
+      "reason": "A recheck is due, because src/app.js changed after whitespace ran",
+      "due": "recheck",
+      …
+    }
+  ],
+  "checksRun": 0,
+  "ok": false
+}
+```
 
 ```mermaid
 flowchart TD
   task["Plan task and its latest run"] --> live{"Latest run still running, with a live or unknown process?"}
   live -->|yes| running(["running"])
-  live -->|no| valid{"Completed evidence still current?"}
-  valid -->|yes| reused(["reused"])
-  valid -->|no| safe{"retry_policy safe, replayable prompt and agent, attempts left?"}
-  safe -->|yes| ready(["ready"])
-  safe -->|no| blocked(["blocked"])
+  live -->|no| delivered{"Delivered file changed since the claim?"}
+  delivered -->|yes| blocked(["blocked"])
+  delivered -->|no| current{"Completed claim, current contract, nothing unresolved?"}
+  current -->|yes| fresh{"All pinned checks passed and nothing changed?"}
+  fresh -->|yes| reused(["reused"])
+  fresh -->|no| recheck["ready (due: recheck)"]
+  recheck -->|"resume runs checks: all pass"| reused
+  recheck -->|"resume runs checks: one fails"| safe
+  current -->|no| safe{"retry_policy safe, replayable prompt and agent, attempts left?"}
+  safe -->|yes| ready(["ready (due: agent)"])
+  safe -->|no| blocked
 ```
 
-A dependency that is not `reused` turns a dependent `reused` task back into `ready` (or `blocked` when it cannot be replayed), and a `ready` task whose dependency is `blocked` or `running` becomes `blocked`. A valid completed receipt is reused only when its contract, inputs, artifact hashes, and dependency evidence remain current. A live managed process, or a native run without liveness evidence, is not duplicated.
+Key rules during `resume`:
 
-When the report is safe to execute, resume ready tasks in dependency order:
+- **Rechecks need no `retry_policy: "safe"` and use no attempt.** A check shared by several tasks runs once per file state.
+- **What triggers a recheck:** a declared input changed, another file in the working tree changed, or a parent task has a new agent result. A parent that passed its own recheck counts as current.
+- **Final check round:** after the last agent finishes, OMA runs one more round of rechecks for tasks whose files changed, then inspects once more without running checks. Only a task that still fails or whose files keep changing becomes `blocked`.
+- **Automatic agent replay** requires `retry_policy: "safe"`, a replayable prompt and agent, and remaining attempts (`--max-attempts` defaults to `3`, including the original attempt). The default policy is `manual`.
+
+### Recheck without starting agents (`--no-agents`)
+
+To check in the morning whether overnight work still holds, run:
 
 ```bash
-oma agent resume SESSION_ID
+oma agent resume demo-1 --no-agents
 ```
 
-Automatic replay requires `retry_policy: "safe"` plus a replayable prompt and agent in the plan or saved dispatch. The default is `manual`. `--max-attempts` defaults to `3`, including the original attempt:
+`--no-agents` runs every due recheck and decides about each task, even if the session's time limit has passed, without starting any agent:
+
+```json
+{
+  "sessionId": "demo-1",
+  "tasks": [
+    {
+      "taskId": "docs",
+      "status": "completed",
+      "checksRun": 1,
+      "changed": ["src/app.js"],
+      "notes": ["src/app.js had an unrelated warning on main"],
+      "reason": "Accepted after a recheck, because src/app.js changed after whitespace ran",
+      …
+    }
+  ],
+  "checksRun": 1,
+  "ok": true
+}
+```
+
+To also run `ready` (`due: "agent"`) tasks in dependency order:
 
 ```bash
-oma agent resume SESSION_ID --max-attempts 2
+oma agent resume demo-1
+oma agent resume demo-1 --max-attempts 2
 ```
 
-OMA writes the recovery checkpoint under `.agents/state/agent-resume/` and uses a session lease so two coordinators cannot retry the same session. It pins the plan while recovery runs. If the plan changes, a dependency changes, or a later retry changes an earlier input, the affected tasks become blocked and need a fresh verification run.
+OMA writes a checkpoint under `.agents/state/agent-resume/` and holds a session lease so two coordinators cannot resume the same session at once. Resume starts a new attempt; it does not restore an interrupted model conversation. Mark an interrupted native run `partial` or `failed` before resuming.
 
-Resume starts a new attempt; it does not restore the interrupted model conversation. Before resuming an interrupted native run, mark the old run `partial` or `failed` with its actual result and unresolved work. Then inspect the dry-run report and retry only tasks that have a safe replay path.
+### Skip automatic rechecks (`--no-recheck`)
+
+Rechecks run with the permissions of whoever runs `finish`, `resume`, or `spawn`—not inside an agent's sandbox—on code that an agent wrote. Pin only checks that are safe to repeat.
+
+Pass `--no-recheck` to `finish`, `resume`, or `spawn` when you do not want OMA to execute checks automatically:
+
+```bash
+oma agent resume demo-1 --dry-run --no-recheck
+```
+
+With `--no-recheck`, declared `inputs` alone decide whether evidence holds, and the reason names any files outside `inputs` that nobody checked:
+
+```json
+{
+  "sessionId": "demo-1",
+  "tasks": [
+    {
+      "taskId": "docs",
+      "status": "reused",
+      "checksRun": 0,
+      "changed": ["src/app.js"],
+      "reason": "Acceptance evidence and declared inputs remain current. Nobody has checked this: src/app.js changed after whitespace ran",
+      …
+    }
+  ],
+  "checksRun": 0,
+  "ok": true
+}
+```
+
+## Restore a changed delivered file
+
+When checks pass and nothing they cover has changed, but a delivered file (`artifacts`) differs from what was claimed, `resume` marks the task `blocked` with `WORKFLOW_EVIDENCE_FAILURE` and names the file and both SHA-256 hashes:
+
+```json
+{
+  "sessionId": "demo-1",
+  "tasks": [
+    {
+      "taskId": "docs",
+      "status": "blocked",
+      "reason": "WORKFLOW_EVIDENCE_FAILURE: the checks of run 492b44a0-… passed and nothing that they cover has changed, but a delivered file is not what was claimed: .agents/results/report.md (SHA-256 at the claim 8bab9808…, now 25b8cd14…). …",
+      …
+    }
+  ],
+  "checksRun": 0,
+  "ok": false
+}
+```
+
+First inspect what changed without writing anything:
+
+```bash
+oma agent restore 492b44a0-e5db-47e9-b9b3-47f673a333d0 --dry-run
+```
+
+`restore --dry-run` prints JSON on stdout and a Git-style diff on stderr:
+
+```json
+{
+  "runId": "492b44a0-e5db-47e9-b9b3-47f673a333d0",
+  "files": [
+    {
+      "name": ".agents/results/report.md",
+      "claimed": "8bab9808…",
+      "found": "25b8cd14…",
+      "asClaimed": false
+    }
+  ]
+}
+```
+
+You then have two ways out:
+
+1. **The claimed content was right:** restore the file byte for byte from the copy saved at `finish`:
+   ```bash
+   oma agent restore 492b44a0-e5db-47e9-b9b3-47f673a333d0
+   # Or restore specific files only:
+   oma agent restore 492b44a0-e5db-47e9-b9b3-47f673a333d0 .agents/results/report.md
+   ```
+   OMA saves a copy of what it replaced and prints its path in `replaced`. After restore, the claim holds again (`reused`). If another run has claimed that file since (such as a shared changelog), `restore` leaves it alone and exits `1` unless you name the file explicitly.
+2. **The new content is right:** leave the product and plan as they are, and claim the new file in a new run (`begin` / `spawn` with `verify --required` and the file listed in `artifacts`).
 
 ## Recovery examples
 
 | Situation | Action | Expected result |
 | --- | --- | --- |
-| A required check failed | Fix the task, run `oma agent verify RUN_ID --required` again, then finish with a new claim. | The latest receipt replaces the failed outcome when the workspace fingerprint is current. |
-| The process died before a claim | Mark the run partial or failed, then run `oma agent resume SESSION_ID --dry-run`. | The old attempt is retained; a safe task is `ready`, while a manual task is `blocked`. |
-| A dependency changed | Re-run the dependency and inspect the report again. | Dependent reuse is invalidated even when its own files are unchanged. |
-| The plan or inputs changed | Start a new run after the plan is stable. | The new run snapshots the new contract; old evidence is not reused. |
-| A task needs a decision | Record it as `blocked` with an explanation. | Resume leaves it blocked until the decision and prompt are available. |
+| A required check was not run or inputs changed | Run `oma agent finish` or `oma agent resume SESSION_ID --no-agents`. | OMA runs the missing or outdated checks. If they pass, the claim holds without starting an agent. |
+| A required check failed | Fix the task, run `oma agent verify RUN_ID --required`, then finish with a new claim. | The new receipt replaces the failed outcome when the working tree matches. |
+| A delivered file changed after the claim | Run `oma agent restore RUN_ID --dry-run`, then `oma agent restore RUN_ID` or claim the new content in a new run. | Restoring makes the claim `reused` again; a new run binds the new content. |
+| The process died before writing a claim | Mark the run `partial` or `failed`, then run `oma agent resume SESSION_ID --dry-run`. | A `safe` task is `ready` (`due: "agent"`); a `manual` task is `blocked`. |
+| A dependency has a new agent result | Run `oma agent resume SESSION_ID --no-agents` (or without `--no-agents`). | Dependent tasks are rechecked first; an agent starts only if a check fails. |
+| The plan contract changed | Start a new session and run after the plan is stable. | The new run snapshots the new contract; old evidence is not reused. |
+| A task needs a decision | Record it as `blocked` or list the open point in `unresolved`. | `resume` leaves it blocked until a person decides or an agent resolves it. |
 
 ## Next steps
 
-- Error messages from `begin`, `verify`, `finish`, and `resume`: [Troubleshooting](./troubleshooting.md#find-your-error)
+- Error messages from `begin`, `verify`, `finish`, `restore`, and `resume`: [Troubleshooting](./troubleshooting.md#find-your-error)
 - Parse errors, missing vendor tools, schedules, and stale evaluation data: [Troubleshooting](./troubleshooting.md)
 - Define plans with task contracts: [Multi-Agent Projects](./multi-agent-project.md)

@@ -82,7 +82,11 @@ A charter is a fixed preflight block (`CHARTER_CHECK`) written before any code. 
 
 ### Run record and claim
 
-A run record is the machine-readable receipt for one agent attempt, stored in the profile's per-project state directory, `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` (older versions used `.agents/state/agent-runs/`); `oma agent begin` creates it and snapshots the task contract. The claim is the agent's own report at the matching `.claim.json` path, with a status of `completed`, `partial`, `blocked`, or `failed`, plus changed files, unresolved work, and artifacts. `oma agent finish` checks the claim against the current contract, verification receipts, and artifact hashes, so a claim with stale evidence does not stay completed. See [Agent results and resume](../guide/agent-results-and-resume.md).
+A run record is the machine-readable receipt for one agent attempt, stored in the profile's per-project state directory, `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` (older versions used `.agents/state/agent-runs/`); `oma agent begin` creates it and snapshots the task contract. The claim is the agent's own report at the matching `.claim.json` path (or another file written after `begin`), with a status of `completed`, `partial`, `blocked`, or `failed`, plus changed files, `unresolved` open points, `notes`, and delivered `artifacts`. One entry in `unresolved` blocks the claim, while `notes` carry extra context for a person and block nothing. `oma agent finish` checks the claim against the current contract, receipts, and artifact hashes, and runs missing or outdated checks first (unless `--no-recheck` is passed) before downgrading a `completed` claim. See [Agent results and resume](../guide/agent-results-and-resume.md).
+
+### Recheck
+
+A recheck is when OMA runs missing or outdated pinned checks itself on the current files instead of sending a finished task back to an agent. `oma agent finish`, the parent of `oma agent spawn`, and `oma agent resume` all recheck before deciding; if the checks pass, the claim holds and the new receipt records `"recheck": true`. Rechecks run with the caller's permissions outside the agent sandbox; pass `--no-recheck` to skip them. See [Agent results and resume](../guide/agent-results-and-resume.md).
 
 ## Memory and providers
 
