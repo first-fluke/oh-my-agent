@@ -502,14 +502,48 @@ print(keep(shop).Cart())  # use:Cart
     ]);
 }
 
-#[test]
-fn only_the_unknown_receiver_needs_a_type() {
+fn told(project: &Project, name: &str) -> crate::references::alone::Told {
     use crate::environment::{Environments, ROUNDS};
     use crate::files::Files;
     use crate::mentions::{Asked, Mentions};
     use crate::references::alone;
     use crate::testing::path;
     use oma_code_core::ProjectPath;
+
+    let context = without_ty(project);
+    let files = Files::new(&context);
+    let outline = super::Outline::of(&context, &path("shop.py")).unwrap();
+    let symbol = outline.one(name, None).unwrap();
+    let asked = Asked::new(&files, symbol).unwrap();
+    let mentions = Mentions::find(&files, &asked).unwrap();
+    let alike = Environments::new(&files)
+        .alike(&files, &mentions.files, &ProjectPath::root(), ROUNDS[0].0)
+        .unwrap();
+    alone::told(&files, &asked, &mentions, &alike).unwrap()
+}
+
+#[test]
+fn only_the_quoted_name_needs_a_type() {
+    use crate::mentions::Look;
+    use crate::testing::path;
+
+    let project = Project::new(&[
+        ("shop.py", "class Cart: ...\n"),
+        (
+            "app.py",
+            "from typing import cast\nfrom shop import Cart\nconvert = cast\nconvert('Cart', value)\nCart()\n",
+        ),
+    ]);
+    let known = told(&project, "Cart");
+    assert_eq!(known.unclear.len(), 1);
+    assert_eq!(known.unclear[0].look, Look::Quoted);
+    let app = path("app.py");
+    assert_eq!(known.uses.iter().filter(|spot| spot.path == app).count(), 2);
+}
+
+#[test]
+fn only_the_unknown_receiver_needs_a_type() {
+    use crate::testing::path;
 
     let project = Project::new(&[
         ("shop.py", "class Cart:\n    size = 1\n"),
@@ -530,16 +564,7 @@ Box.make(size=1)
             "from shop import Cart\ndef show(other): return Cart().size, other.size, other.size\n",
         ),
     ]);
-    let context = without_ty(&project);
-    let files = Files::new(&context);
-    let outline = super::Outline::of(&context, &path("shop.py")).unwrap();
-    let symbol = outline.one("Cart/size", None).unwrap();
-    let asked = Asked::new(&files, symbol).unwrap();
-    let mentions = Mentions::find(&files, &asked).unwrap();
-    let alike = Environments::new(&files)
-        .alike(&files, &mentions.files, &ProjectPath::root(), ROUNDS[0].0)
-        .unwrap();
-    let known = alone::told(&files, &asked, &mentions, &alike).unwrap();
+    let known = told(&project, "Cart/size");
     for file in ["plain.py", "mixed.py"] {
         assert_eq!(
             known

@@ -124,14 +124,22 @@ pub fn told<'f>(
                     }
                     Verdict::Text => told.texts.push(Left::text(mention.clone())),
                     Verdict::Other => {}
-                    // A references request can find names in quoted types
-                    // even when the definition at that position leads nowhere.
-                    Verdict::Unclear
-                        if matches!(mention.look, Look::Type | Look::Quoted | Look::Text) =>
-                    {
-                        return None;
+                    Verdict::Unclear => {
+                        // If only the role of a string is in doubt, ask ty about
+                        // that position. An uncertain binding still needs all names.
+                        match mention.look {
+                            Look::Text => return None,
+                            Look::Type | Look::Quoted => {
+                                let origin =
+                                    origins.in_type(&read, mention.token, mention.spot.offset);
+                                if asked.is_member() || !matches!(judge.of(&origin), Verdict::Use) {
+                                    return None;
+                                }
+                            }
+                            _ => {}
+                        }
+                        told.unclear.push(mention.clone());
                     }
-                    Verdict::Unclear => told.unclear.push(mention.clone()),
                 }
             }
             // `amount` in `from shop import total as amount` is a use as well.
