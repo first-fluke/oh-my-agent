@@ -61,6 +61,19 @@ pub fn told<'f>(
         let paths = alike.numbers.iter().map(|number| &mentions.files[*number]);
         for path in paths {
             let read = judge.origins.read(path)?;
+            // A class import binds an attribute, visible through instances and
+            // subclasses in other files as well. Check the bound name for aliases.
+            for import in read.tokens.imports() {
+                for (parts, alias) in &import.names {
+                    let bound = alias.unwrap_or(parts[0]);
+                    let name = read.tokens.text(bound);
+                    if mentions.names.contains(name)
+                        && matches!(read.owners(name)?.at(bound)?.by, Scope::Class(_))
+                    {
+                        return None;
+                    }
+                }
+            }
             let before = mentions.all.partition_point(|one| one.spot.path < *path);
             let here = mentions.all[before..].iter();
             for mention in here.take_while(|one| one.spot.path == *path) {

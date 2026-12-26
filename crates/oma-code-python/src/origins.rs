@@ -290,9 +290,10 @@ impl<'f> Origins<'f> {
         let there = match origin {
             Origin::Module(there) => there,
             Origin::Foreign(from) => return Some(Origin::Foreign(format!("{from}.{name}"))),
-            // What a function or a class has is in no module.
-            Origin::Inner => return Some(Origin::Inner),
-            Origin::Made(path, own) if self.is_declared(path, own) => return Some(Origin::Inner),
+            // A class or function can hold a module. In `Cart.backend.total`
+            // only the first dot is known to be a member lookup.
+            Origin::Inner => return Some(Origin::Value),
+            Origin::Made(path, own) if self.is_declared(path, own) => return Some(Origin::Value),
             Origin::Made(..) | Origin::Value | Origin::Unclear => return Some(Origin::Unclear),
         };
         let files = self.files.folders.files_of(there);
@@ -387,7 +388,7 @@ impl<'f> Origins<'f> {
         // `self` is no module, but what it holds can be one.
         let is_self = matches!(tokens.text(root), "self" | "cls");
         if is_self && chain.is_empty() && tokens.method_around(root).is_some() {
-            return Origin::Inner;
+            return Origin::Value;
         }
         let first = tokens.text(root);
         let by = read
@@ -528,11 +529,11 @@ class Cart:
     level = total  # = shop/cart.py:total
     def price(self, total):
         total  # = value
-        self.total  # = inner
+        self.total  # = value
         self.cart.total  # = ?
         def level(): ...
         level  # = inner
-        level.total  # = inner
+        level.total  # = value
 ",
             ),
             (
@@ -552,8 +553,8 @@ shop.cart.total  # = shop/cart.py:total
 shop.order.total  # = shop/cart.py:total
 shop.order.cart.order  # = shop/order/
 c  # = shop/cart/
-c.Cart.total  # = inner
-c.total.total  # = inner
+c.Cart.total  # = value
+c.total.total  # = value
 cart.total  # = shop/cart.py:total
 other.total  # = shop/cart.py:total
 shop.level  # = shop/__init__.py:level

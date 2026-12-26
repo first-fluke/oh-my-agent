@@ -146,6 +146,63 @@ fn places_that_need_more() {
     }
 }
 
+/// A name can become a class attribute. A module can also be stored on a
+/// class, a nested class, a function, or an enum member.
+#[test]
+fn imports_and_modules_held_by_classes() {
+    for text in [
+        "class Cart:\n    from shop.cart import Item\n    def price(self): return self.Item()",
+        "class Cart:\n    from shop.cart import Item\nCart.Item()",
+        "class Cart:\n    from shop.cart import Item\nclass Order(Cart):\n    def price(self): return super().Item()",
+        "class Cart:\n    from shop.cart import Item as Thing\n    def price(self): return self.Thing()",
+        "class Cart:\n    from shop.cart import Item as Thing\nCart.Thing()",
+        "class Settings:\n    backend = shop.cart\nSettings.backend.Item()",
+        "class Settings:\n    import shop.cart as backend\nSettings.backend.Item()",
+        "class Outer:\n    class Inner:\n        mod = cart\nOuter.Inner.mod.Item()",
+        "def run(): ...\nrun.mod = cart; run.mod.Item()",
+        "import enum\nclass Kind(enum.Enum): B = cart\nKind.B.value.Item()",
+        "class Cart:\n    backend = cart\n    def get(self): return getattr(self.backend, 'Item')",
+    ] {
+        let text = format!("import shop.cart\nfrom shop import cart\n{text}\n");
+        let project = Project::new(&[
+            ("shop/__init__.py", ""),
+            ("shop/cart.py", "class Item: ...\n"),
+            ("app.py", &text),
+        ]);
+        assert!(needs_ty(&project, "shop/cart.py", "Item", 1), "{text}");
+    }
+}
+
+#[test]
+fn an_imported_member_in_another_file() {
+    super::check(&[
+        ("shop.py", "class Item: ...  # is:Item\n"),
+        (
+            "cart.py",
+            "class Cart:\n    from shop import Item as Thing  # use:Item\n",
+        ),
+        (
+            "order.py",
+            "from cart import Cart\nclass Order(Cart):\n    def new(self): return self.Thing()  # use:Item\nCart.Thing()  # use:Item\n",
+        ),
+    ]);
+}
+
+#[test]
+fn an_import_inside_a_method_stays_local() {
+    check(&[
+        ("shop.py", "class Item: ...  # is:Item\n"),
+        (
+            "cart.py",
+            "class Cart:
+    def make(self):
+        from shop import Item as Thing  # use:Item
+        return Thing()  # use:Item
+",
+        ),
+    ]);
+}
+
 /// These are more than names of a module that makes them.
 #[test]
 fn other_questions() {
