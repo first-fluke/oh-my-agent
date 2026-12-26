@@ -1,6 +1,7 @@
 //! Answers the one question of this process.
 
-use std::io::{self, Write};
+use std::fmt::Display;
+use std::io::{self, BufWriter, Write};
 use std::path::PathBuf;
 use std::process;
 use std::sync::{Arc, Mutex, PoisonError};
@@ -10,6 +11,9 @@ use oma_code_core::{Context, Limits, Question, Reply, Tools};
 
 use crate::answer::{Experts, Results, answer};
 use crate::project;
+
+/// So many bytes are written at once. A pipe takes no more.
+const PART: usize = 1 << 16;
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Options {
@@ -28,11 +32,11 @@ pub struct Options {
 ///
 /// # Errors
 /// The reply cannot be written.
-pub fn respond(
+pub fn respond<T: Display>(
     question: &Question,
     options: &Options,
     experts: &dyn Experts,
-    form: impl Fn(&Reply<Results>) -> (String, u8) + Send + Sync + 'static,
+    form: impl Fn(&Reply<Results>) -> (T, u8) + Send + Sync + 'static,
 ) -> Result<u8, String> {
     let first = Arc::new(First {
         form,
@@ -70,7 +74,7 @@ struct First<F> {
     code: Mutex<Option<u8>>,
 }
 
-impl<F: Fn(&Reply<Results>) -> (String, u8)> First<F> {
+impl<T: Display, F: Fn(&Reply<Results>) -> (T, u8)> First<F> {
     fn print(&self, reply: &Reply<Results>) -> Result<u8, String> {
         // Whoever comes second waits here until the first reply is out.
         let mut known = self.code.lock().unwrap_or_else(PoisonError::into_inner);
@@ -79,17 +83,17 @@ impl<F: Fn(&Reply<Results>) -> (String, u8)> First<F> {
         }
         let (text, code) = (self.form)(reply);
         *known = Some(code);
-        print(&text).map(|()| code)
+        print(text).map(|()| code)
     }
 }
 
-/// Writes a text, and ends its last line.
+/// Writes a text, and ends its last line. JSON is only put together while it is written: a reply about a built file can
+/// have hundreds of megabytes.
 ///
 /// # Errors
 /// Nobody reads it.
-pub fn print(text: &str) -> Result<(), String> {
-    let mut output = io::stdout().lock();
-    let written = output.write_all(format!("{text}\n").as_bytes());
-    let written = written.and_then(|()| output.flush());
+pub fn print(text: impl Display) -> Result<(), String> {
+    let mut output = BufWriter::with_capacity(PART, io::stdout().lock());
+    let written = writeln!(output, "{text}").and_then(|()| output.flush());
     written.map_err(|error| format!("cannot write: {error}"))
 }
