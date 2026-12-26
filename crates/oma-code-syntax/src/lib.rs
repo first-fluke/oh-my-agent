@@ -6,8 +6,11 @@
 //!
 //! A parser that meets something it does not understand goes on behind it, and what it reads there can
 //! be wrong: a method may look like a call in the body of the method in front of it. So the answer about
-//! a file that was not understood completely is never complete. It names each such place.
+//! a file that was not understood completely is never complete. It names each such place. A question that needs only the
+//! places of a name gets those that can hide one.
 
+#[cfg(test)]
+mod broken;
 mod collect;
 mod dart;
 mod outline;
@@ -44,6 +47,16 @@ pub fn find(context: &Context, name: &str, within: Option<&ProjectPath>) -> Answ
         outline::prefer_others_to_locals(name, &mut symbols);
         symbols
     }))
+}
+
+/// The same in one file, for a question that needs only the places of the names. What was not understood in the file is open
+/// only when it can hide another declaration with this name.
+///
+/// # Errors
+/// The file cannot be read, or no parser is there for files of this kind.
+pub fn find_places(context: &Context, name: &str, path: &ProjectPath) -> Answer<Vec<Symbol>> {
+    let text = context.read(path)?;
+    Ok(Outline::of(context, path)?.placed(&text, name))
 }
 
 fn find_everywhere(context: &Context, name: &str) -> Answer<Vec<Symbol>> {
@@ -183,6 +196,104 @@ mod tests {
             .map(|it| (it.path.as_str(), it.why))
             .collect();
         assert_eq!(open, [("a.ts", Why::Syntax)]);
+    }
+
+    #[test]
+    fn what_hides_no_declaration_is_not_open() {
+        let lines = |lines: &[&str]| lines.join("\n");
+        let gap = "(1 + );";
+        let project = Project::new(&[
+            (
+                "a.ts",
+                &lines(&["pay();", "function pay() {}", gap, "function tax() {}"]),
+            ),
+            ("b.ts", &lines(&["function pay() {}", gap, "pay();"])),
+            (
+                "c.ts",
+                &lines(&[gap, "class Cart {", "  +a: number;", "  total() {}", "}"]),
+            ),
+            (
+                "d.ts",
+                &lines(&[
+                    "class Cart { total() {} }",
+                    gap,
+                    "class Shop { total() {} }",
+                ]),
+            ),
+            (
+                "e.ts",
+                &lines(&["function run() { const sum = 1; }", gap, "const sum = 2;"]),
+            ),
+            (
+                "f.ts",
+                &lines(&["class Cart { [ 'a-b' ]() {}; 'c-d'() {} }", gap]),
+            ),
+            (
+                "g.dart",
+                &lines(&[
+                    "class Cart { bool operator  ==(Object a) => true; }",
+                    "int = ;",
+                ]),
+            ),
+            (
+                "h.ts",
+                &lines(&[
+                    "class Shop { sum() {} }",
+                    "sum(",
+                    "  one: number,",
+                    "): void {}",
+                ]),
+            ),
+            (
+                "i.ts",
+                &lines(&[
+                    "class Shop { sum = 1 }",
+                    "class Cart {",
+                    "  run() { if (this) {}",
+                    "  sum = 1;",
+                    "  total() {}",
+                    "}",
+                ]),
+            ),
+        ]);
+        let context = project.context();
+        for (file, name, lines) in [
+            // It stands only in front of the line that nobody understands.
+            ("a.ts", "pay", &[][..]),
+            ("a.ts", "tax", &[]),
+            // Nobody knows what it is behind that line.
+            ("b.ts", "pay", &[2]),
+            // The sign in line 3 can hide the end of the class.
+            ("c.ts", "Cart/total", &[3]),
+            ("c.ts", "total", &[]),
+            ("c.ts", "Cart", &[]),
+            ("d.ts", "Cart/total", &[2]),
+            ("d.ts", "Shop/total", &[]),
+            ("e.ts", "sum", &[]),
+            ("e.ts", "run/sum", &[2]),
+            // These can be written in other ways.
+            ("f.ts", "c-d", &[2]),
+            ("g.dart", "operator ==", &[2]),
+            // This looks like a call up to the first type.
+            ("h.ts", "sum", &[2]),
+            ("h.ts", "Shop", &[]),
+            // Without the bracket that is missing in line 3 the member of `Cart` in line 4 is a statement.
+            ("i.ts", "sum", &[5]),
+            ("i.ts", "Shop", &[5]),
+            // Nobody has found it, so it can be anywhere.
+            ("a.ts", "gone", &[3]),
+        ] {
+            let found = find_places(&context, name, &path(file)).unwrap();
+            let open: Vec<_> = match &found {
+                Found::Complete(_) => Vec::new(),
+                Found::Incomplete(some) => some.open().iter().map(|one| one.at).collect(),
+            };
+            let open: Vec<_> = open.into_iter().map(|at| at.unwrap().line()).collect();
+            assert_eq!(open, lines, "{name} in {file}");
+        }
+        // Who wants to see the declaration itself has to know that its end can be wrong.
+        let whole = find(&context, "pay", Some(&path("a.ts"))).unwrap();
+        assert!(matches!(whole, Found::Incomplete(_)));
     }
 
     #[test]

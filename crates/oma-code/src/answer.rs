@@ -40,6 +40,9 @@ pub trait Experts {
         name: &str,
         within: Option<&ProjectPath>,
     ) -> Answer<Vec<Symbol>>;
+    /// The same in one file, for a question that needs only the places of the names.
+    fn find_places(&self, context: &Context, name: &str, path: &ProjectPath)
+    -> Answer<Vec<Symbol>>;
     fn body(
         &self,
         context: &Context,
@@ -287,7 +290,14 @@ impl<'a> Desk<'a> {
         name: &str,
         line: Option<u32>,
     ) -> Answer<Vec<Symbol>> {
-        let found = self.experts.find(self.context, name, Some(path))?;
+        let found = match language {
+            // Its engine takes from the parser also in what a name lies, and behind a mistake that can be wrong.
+            Language::Python => self.experts.find(self.context, name, Some(path)),
+            // Theirs read the file themselves.
+            Language::TypeScript | Language::Dart => {
+                self.experts.find_places(self.context, name, path)
+            }
+        }?;
         if let Some(line) = line
             && !items(&found)
                 .iter()
@@ -295,6 +305,15 @@ impl<'a> Desk<'a> {
             && let Ok(places) = self.in_line(path, language, name, line)
         {
             return self.meant_by(language, name, &places);
+        }
+        if let Found::Incomplete(some) = &found
+            && some.items().is_empty()
+            && let Some(gap) = some.open().first()
+        {
+            // It can stand there all the same.
+            let mut refusal = not_declared(path, name);
+            refusal.message += &format!(" ({})", gap.message);
+            return Err(refusal);
         }
         found.and_then(|found| {
             let symbol = choose(found, path, name, line)?;

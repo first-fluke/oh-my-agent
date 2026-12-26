@@ -1,0 +1,48 @@
+import 'load.dart';
+
+typedef Sum = int Function(int one, {int two});
+
+abstract class Cart {
+  int get total;
+  void add(int size);
+}
+
+/// Sells carts.
+class Shop<T extends Cart> extends Object with Sized {
+  static final first = Shop<Cart>('first');
+  final List<T> carts = [];
+  final String name;
+  int size = 1;
+
+  Shop(this.name, {this.size = 1});
+  Shop.empty() : name = '';
+
+  int get total => carts.fold(0, (sum, cart) => sum + cart.total);
+
+  void add(T cart) {
+    if (cart.total > 0) {
+      carts.add(cart);
+    }
+  }
+
+  Future<void> load(String path) async {
+    final found = await read('$name/${path}');
+    for (final cart in found) {
+      add(cart);
+    }
+  }
+}
+
+mixin Sized {
+  int size = 0;
+}
+
+enum Kind { small, large }
+
+int sum(int one, [int two = 0]) {
+  final total = one + two;
+  return switch (total) { 1 => 1, _ => {'total': total}['total'] };
+}
+
+const total = [1, 2];
+final add = (int size) => size;

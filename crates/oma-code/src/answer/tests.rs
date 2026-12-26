@@ -84,6 +84,20 @@ impl Experts for Toy {
         Ok(found)
     }
 
+    /// Here a broken line hides nothing about what is found.
+    fn find_places(
+        &self,
+        context: &Context,
+        name: &str,
+        path: &ProjectPath,
+    ) -> Answer<Vec<Symbol>> {
+        let found = self.find(context, name, Some(path))?;
+        Ok(match items(&found).as_slice() {
+            [] => found,
+            some => Found::new(some.to_vec(), vec![]),
+        })
+    }
+
     fn body(
         &self,
         context: &Context,
@@ -624,10 +638,20 @@ fn symbols_and_bodies() {
 /// What a file declares may stand in the part that nobody could read.
 #[test]
 fn a_broken_file_leaves_the_answer_open() {
-    let project = Project::new(&[("a.py", "def pay\n???\npay")]);
+    let text = "def pay\n???\npay";
+    let project = Project::new(&[("a.py", text), ("a.ts", text), ("a.dart", text)]);
     let known = references(&project, json!({"path": "a.py", "name": "pay"}));
     assert_eq!(known["status"], "incomplete");
     assert_eq!(known["partial"].as_array().unwrap().len(), 1);
+    // The engines of the others read the file themselves, and nothing here can be another `pay`.
+    for path in ["a.ts", "a.dart"] {
+        let known = references(&project, json!({"path": path, "name": "pay"}));
+        assert_eq!(places(&known), [format!("{path}:3:1")]);
+        // But what is not found can stand in the broken line.
+        let gone = references(&project, json!({"path": path, "name": "tax"}));
+        let message = format!("{path} does not declare `tax` (this is no code)");
+        assert_eq!(refused(&gone), ("noSymbol", &*message));
+    }
     let body = |name| {
         ask(
             &project,

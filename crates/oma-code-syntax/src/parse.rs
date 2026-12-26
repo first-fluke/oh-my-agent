@@ -41,7 +41,37 @@ impl Grammar {
 /// A tree, and the stretches of the text that it does not explain.
 pub(crate) struct Parsed {
     pub tree: Tree,
-    pub gaps: Vec<Range<usize>>,
+    pub gaps: Vec<Gap>,
+}
+
+/// A stretch of the text that a tree does not explain.
+#[derive(Debug, Clone)]
+pub(crate) struct Gap {
+    pub range: Range<usize>,
+    /// Where the statement or the member around it begins. What stands there in front of the gap can also be something else
+    /// than the tree says.
+    pub begin: usize,
+}
+
+impl Gap {
+    pub fn new(range: Range<usize>) -> Self {
+        let begin = range.start;
+        Self { range, begin }
+    }
+
+    fn of(node: Node) -> Self {
+        let is_part = |node: &Node| {
+            let above = node.parent().filter(|above| above.parent().is_some());
+            above.is_some_and(|above| !has(above, &["{"]))
+        };
+        let around =
+            std::iter::successors(Some(node), |node| node.parent().filter(|_| is_part(node)));
+        let around = around.last().unwrap_or(node);
+        Self {
+            range: node.byte_range(),
+            begin: around.start_byte(),
+        }
+    }
 }
 
 /// Reads a text. When something is not understood, forms that are valid and that the grammar does not know
@@ -74,22 +104,45 @@ fn read(grammar: Grammar, text: &[u8]) -> Parsed {
 ///
 /// An error inside of a function counts like any other: the parser may have taken the declarations behind
 /// it for a part of the body.
-fn gaps(grammar: Grammar, tree: &Tree) -> Vec<Range<usize>> {
+fn gaps(grammar: Grammar, tree: &Tree) -> Vec<Gap> {
     let root = tree.root_node();
     if root.is_error() {
-        return vec![root.byte_range()];
+        return vec![Gap::new(root.byte_range())];
     }
     let mut gaps = Vec::new();
     walk(root, |node| {
         // The grammar of Dart can make up a name without marking it: then the node is empty.
         let made_up = grammar == Grammar::Dart && node.is_named() && node.byte_range().is_empty();
         if node.is_error() || node.is_missing() || made_up {
-            gaps.push(node.byte_range());
+            gaps.push(Gap::of(node));
             return false;
         }
         node.has_error() || grammar == Grammar::Dart
     });
     gaps
+}
+
+/// Has every bracket its partner? A parser meets a missing one only somewhere behind it, and until there it understands
+/// everything, but not always as what it is: a member of a class as a statement in the method in front of it.
+pub(crate) fn is_balanced(tree: &Tree) -> bool {
+    let mut open = Vec::new();
+    let mut is_balanced = true;
+    walk(tree.root_node(), |node| {
+        let partner = match node.kind() {
+            _ if node.is_missing() => return true,
+            "(" => ")",
+            "[" => "]",
+            "{" | "${" => "}",
+            closing @ (")" | "]" | "}") => {
+                is_balanced &= open.pop() == Some(closing);
+                return true;
+            }
+            _ => return true,
+        };
+        open.push(partner);
+        true
+    });
+    is_balanced && open.is_empty()
 }
 
 /// What stands in the place of a form that the grammar does not know: this text, and its last sign as often as it takes to
@@ -265,7 +318,7 @@ mod tests {
 
     fn unread(grammar: Grammar, text: &str) -> Vec<&str> {
         let gaps = parse(grammar, text).gaps;
-        gaps.into_iter().map(|gap| &text[gap]).collect()
+        gaps.into_iter().map(|gap| &text[gap.range]).collect()
     }
 
     #[test]
