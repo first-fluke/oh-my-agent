@@ -1,6 +1,6 @@
 ---
 title: Benchmarks
-description: oma-code 0.2.3 benchmark results across 661 code-intelligence questions and the 5-harness Claude Code MVP build trial.
+description: Right answers, time and memory of oma-code, Serena and Gortex on 883 questions about code, and the 5-harness Claude Code MVP build trial.
 ---
 
 # Benchmarks
@@ -105,37 +105,43 @@ The full per-harness narrative, raw scores, and screenshots are maintained at [`
 
 ---
 
-## Code intelligence (`oma-code 0.2.3`)
+## Code intelligence (`oma-code`)
 
-Separate from the harness trial above, **661** code-intelligence questions across TypeScript (229), Python (224), and Dart (208) cover `references`, `references (no use)`, `definition`, `definition (many)`, `outline`, `diagnostics`, and `live` edits. The prototype is an unreleased trial version of `oma-code` itself, written in Python with small C++ and JavaScript helpers to test the design before `oma-code` was written in Rust; nobody can install it, and it is not another product. Comparisons with it show how `oma-code` changed and say nothing about other tools, as no other tool has answered these 661 questions. On 25 December 2026, `oma-code 0.2.2` and the prototype ran on them blind: `0.2.2` got 636 right (96.2%) and the prototype got 640 (2 wrong and 15 silent). After repairing what `0.2.2` missed, `oma-code 0.2.3` answered the same 661 questions on 26 December and got **657 right (99.4%)**, so 657 checks those fixes on known questions and is not a blind comparison against the prototype's 640.
+This is a separate test. On 27 December 2026 three tools answered the same 883 questions about nine public repositories in TypeScript or JavaScript, Python and Dart: `oma-code 0.3.1`, Serena 2.1.0 and Gortex 0.64.14. No tool had been asked one of them before. Each was asked once, and its first answer counts.
 
-### Accuracy
+### Right answers
 
-- **657 / 661 (99.4%) right** (up from 636/661 in `0.2.2` with no regressions), **0 wrong**, **0 silently incomplete**, and **49 / 49** batched `definition (many)` answers right.
-- Both `open` answers (TypeScript `references`) named all 6 missing places (`why: "undecided"`), while **125 of the 657** right answers also named places in `open` when nothing was missing (76 of 227 TypeScript, 23 of 223 Python, 26 of 207 Dart).
-- The 2 `refused` answers are 1 Python query exceeding the 1,000 MB memory ceiling (also refused by the prototype) and 1 Dart `diagnostics` query in a package with an uninstalled dependency (`notInstalled`).
+| | Asked | `oma-code 0.3.1` | Serena 2.1.0 | Gortex 0.64.14 |
+|---|---:|---:|---:|---:|
+| TypeScript, JavaScript | 291 | 288 | 277 | 214 |
+| Python | 297 | 296 | 287 | 240 |
+| Dart | 295 | 290 | 295 | 223 of 265 |
+| **All** | **883** | **874** | **859** | **677 of 853** |
+| Right, without the 30 questions that Gortex does not offer | | 98.9% | 97.2% | 79.4% |
+| Right, when each kind counts as often as agents ask it | | 99.2% | **99.9%** | 91.6% |
+| Wrong, or incomplete without saying so | | 9 | 11 | 98 |
 
-| Language | Asked | Right | Wrong | Silent | Open | Refused |
-|---|---:|---:|---:|---:|---:|---:|
-| TypeScript | 229 | 227 (99.1%) | 0 | 0 | 2 | 0 |
-| Python | 224 | 223 (99.6%) | 0 | 0 | 0 | 1 |
-| Dart | 208 | 207 (99.5%) | 0 | 0 | 0 | 1 |
-| **Total** | **661** | **657 (99.4%)** | **0** | **0** | **2** | **2** |
+`oma-code` is ahead in uses and definitions, where it has everything right. Serena is ahead in Dart, and when each kind counts as often as agents ask it. Of 100 of their calls 89 search for text, and there both have everything right. 4 ask for files by name and 4 for errors, and there only Serena has everything right. The nine wrong answers of `oma-code` are eight lists of files with some files too many, and one error that the compiler of the project does not report.
 
-### Speed and memory
+### Time and memory
 
-Measured in 3 interleaved rounds against the prototype (one question at a time, alternating start order). Ratios are per-question medians (`oma-code 0.2.3 / prototype`; lower is better). Because `oma-code` runs no daemon, resident memory between questions is **0 MB**. The time gain comes from Dart (0.56x); in TypeScript `0.2.3` needs more than the prototype (1.08x time, 1.34x memory), and in Python about the same (1.04x time, 1.09x memory).
+The median for one question when everything is warm, and in brackets what 95 of 100 stay below.
 
-| Language | Questions | Wall time p50 (p95) | Time ratio | Peak RSS p50 (p95) | Memory ratio | Instructions ratio (with client) |
-|---|---:|---:|---:|---:|---:|---:|
-| TypeScript | 229 | 52 ms (1,218 ms) | 1.08x | 78 MB (800 MB) | 1.34x | 1.04x |
-| Python | 223 | 101 ms (757 ms) | 1.04x | 35 MB (247 MB) | 1.09x | 1.00x |
-| Dart | 207 | 93 ms (3,741 ms) | 0.56x | 26 MB (329 MB) | 0.38x | 0.67x |
-| **All** | **659** | **89 ms (1,446 ms)** | **0.94x** | **35 MB (613 MB)** | **1.05x** | **0.91x** |
+| | `oma-code 0.3.1` | Serena 2.1.0 | Gortex 0.64.14 |
+|---|---:|---:|---:|
+| Text search | 15 ms (60 ms) | 152 ms (433 ms) | 23 ms (287 ms) |
+| Files by name | 13 ms (27 ms) | 119 ms (202 ms) | 4 ms (12 ms) |
+| Uses of a symbol | 38 ms (406 ms) | 232 ms (2.1 s) | 6 ms (320 ms) |
+| Definition | 21 ms (297 ms) | 196 ms (913 ms) | 16 ms (123 ms) |
+| Errors of a file | 178 ms (2.2 s) | 1.4 s (5.1 s) | 377 ms (15 s) |
 
-- Overall vs prototype: median wall time **89 ms** vs 116 ms (**0.94x**), median peak RSS **35 MB** vs 42 MB (**1.05x**), and **0.91x** instructions including the prototype's Python client (1.10x server-only). Excluding 6 Dart `diagnostics` questions refused by the frozen prototype (`653` strictly answered by both) gives the same ratios (`0.94x` time, `1.05x` memory, `0.91x` instructions).
-- Worst-case TypeScript latency fell from 13.7 s (`0.2.2`) to **2.52 s** (below the prototype's 5.07 s). `outline` queries take 10–12 ms vs 0–2 ms for the prototype due to per-call CLI process startup.
+`oma-code` starts a new process for every question, has no index, and keeps no memory in between. The other two are servers with an index. On three other repositories Serena gave its first answer after 5 to 22 s and Gortex after 16 to 51 s when nothing was prepared, `oma-code 0.3.0` after 0.1 s. In the end the servers held 0.2 to 2.8 GB of memory.
 
-> Conditions: Apple M5 Pro, 24 GB RAM, macOS (`arm64`); `oma-code 0.2.3` with bundled `tsc 7.0.2` and `ty 1.5.0`, plus Dart SDK `3.14.3`. The `0.2.3` grading run (`JOBS=3`, 3m 30s) started with an empty Dart cache; interleaved timing used warm Dart caches on both sides (fastest wall time and median RSS/instructions across 3 rounds).
+### What is not fair or not certain
 
-See [`crates/README.md`](https://github.com/first-fluke/oh-my-agent/blob/main/crates/README.md#benchmark-oma-code-023) and [Capability Providers](https://github.com/first-fluke/oh-my-agent/blob/main/docs/capability-providers.md#oma-code) for implementation and setup details.
+- We wrote the questions and graded the answers ourselves. The questions are not published, because later versions will be asked them again, so nobody else can repeat this test yet.
+- Serena and Gortex ran in the best of several documented set-ups, with their index ready and with longer time limits than a user has. The kinds of questions come from agents that had Serena as their tool.
+- `oma-code` had been repaired after an earlier test of the same kind. Only the three languages that it knows were asked. The other two know many more, and they also edit, rename and trace calls.
+- The three were not asked in turns, and the computer was busy with other work. Small differences in time mean nothing.
+
+All kinds of questions, the earlier test, and the conditions: [`crates/README.md`](https://github.com/first-fluke/oh-my-agent/blob/main/crates/README.md#benchmark). What `oma-code` answers and how to set it up: [Capability Providers](https://github.com/first-fluke/oh-my-agent/blob/main/docs/capability-providers.md#oma-code).
