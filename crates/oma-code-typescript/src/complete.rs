@@ -1,6 +1,7 @@
 //! The complete compiler as a judge for the tests: all projects of a repository are loaded as they are.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::iter;
 use std::rc::Rc;
 use std::time::Duration;
 
@@ -15,6 +16,7 @@ use crate::pinned::{Kind, Part, symbols, types};
 use crate::program::{Checker, Compiler, File, Guests, Handle, Project, Reply, Symbol};
 use crate::property::Proposed;
 use crate::role::{Role, is_pattern};
+use crate::statements::DEFAULT;
 use crate::subject::is_member;
 use crate::tree::Node;
 
@@ -202,31 +204,62 @@ impl<'q> Complete<'q> {
     /// Does the name at a place mean what is declared at the other one? The search does not follow a module
     /// that is passed on as an object, but the compiler knows what `<Menu.Items.Help />` is.
     pub fn leads(&self, place: &Place, declared: &Place) -> bool {
-        let meant = |checker: Checker, Place { path, at }: &Place| {
-            let text = self.context.read(path).unwrap();
-            let begin = text.to_utf16(text.offset(*at).unwrap());
-            let file = checker.file(path)?;
-            let symbol = match checker.symbol_at(&file, begin)? {
-                Some(symbol) if symbol.flags.has(symbols::ALIAS) => checker.aliased(&symbol)?,
-                symbol => symbol,
+        let mut projects = self.projects_with(place, declared);
+        projects.any(|(_, there, own)| there.iter().any(|one| own.contains(one)))
+    }
+
+    /// Does the name at a place mean the same as what is declared at the other one, but in another file with the same
+    /// `declare module "*.png"`? Which of the two the service of the compiler takes can depend on the file that somebody
+    /// has opened first.
+    pub fn leads_to_a_copy(&self, place: &Place, declared: &Place) -> bool {
+        let mut projects = self.projects_with(place, declared);
+        projects.any(|(checker, there, own)| {
+            let names = |all: &[Handle]| {
+                let names = all.iter().map(|one| names_in_pattern(checker, one));
+                names.collect::<Reply<Vec<_>>>()
             };
-            // `const { total } = cart` declares a variable and reads a property. The search leaves that out when the
-            // cart can be `null`.
-            let read = expected(checker, &file, file.tree.around(begin))?;
-            Ok([declarations(symbol), read.unwrap_or_default()].concat())
-        };
-        let mut projects = self.compiler.programs().iter().zip(&self.inside);
-        projects.any(|(program, files)| {
-            let checker = Checker::new(&self.compiler, program);
-            let both = [place, declared];
-            if !both.iter().all(|place| files.contains(&place.path)) {
-                return false;
-            }
-            let found = self.compiler.decide(&both, |place| meant(checker, place));
-            let found = found.unwrap().into_iter().map(Result::unwrap);
-            let found: Vec<_> = found.collect();
-            found[0].iter().any(|one| found[1].contains(one))
+            let both = checker.find(|| Ok([names(&there)?, names(&own)?]));
+            let [there, own] = both.unwrap().unwrap();
+            there
+                .iter()
+                .flatten()
+                .any(|one| own.contains(&Some(one.clone())))
         })
+    }
+
+    /// The projects that have both of these places, with what the names there mean in each.
+    fn projects_with<'c>(
+        &'c self,
+        place: &'c Place,
+        declared: &'c Place,
+    ) -> impl Iterator<Item = (Checker<'c>, Vec<Handle>, Vec<Handle>)> {
+        let both = [place, declared];
+        let projects = self.compiler.programs().iter().zip(&self.inside);
+        projects.filter_map(move |(program, files)| {
+            if !both.iter().all(|place| files.contains(&place.path)) {
+                return None;
+            }
+            let checker = Checker::new(&self.compiler, program);
+            let found = self
+                .compiler
+                .decide(&both, |place| self.meant(checker, place));
+            let mut found = found.unwrap().into_iter().map(Result::unwrap);
+            Some((checker, found.next()?, found.next()?))
+        })
+    }
+
+    fn meant(&self, checker: Checker, Place { path, at }: &Place) -> Reply<Vec<Handle>> {
+        let text = self.context.read(path).unwrap();
+        let begin = text.to_utf16(text.offset(*at).unwrap());
+        let file = checker.file(path)?;
+        let symbol = match checker.symbol_at(&file, begin)? {
+            Some(symbol) if symbol.flags.has(symbols::ALIAS) => checker.aliased(&symbol)?,
+            symbol => symbol,
+        };
+        // `const { total } = cart` declares a variable and reads a property. The search leaves that out when the
+        // cart can be `null`.
+        let read = expected(checker, &file, file.tree.around(begin))?;
+        Ok([declarations(symbol), read.unwrap_or_default()].concat())
     }
 
     fn search(&self, checker: Checker, path: &ProjectPath, begin: u32) -> Reply<Uses> {
@@ -317,6 +350,37 @@ impl<'q> Complete<'q> {
             at: text.position(begin),
         })
     }
+}
+
+/// The names on the way to a declaration in `declare module "*.png"`, from the inside to that of the module. Nothing for
+/// all other declarations.
+fn names_in_pattern(checker: Checker, at: &Handle) -> Reply<Option<Vec<String>>> {
+    let file = checker.file_by(at.file())?;
+    let declared = file.node(at);
+    let mut names: Vec<String> = Vec::new();
+    for node in iter::once(declared).chain(declared.above()) {
+        if node.kind() == Kind::MODULE_BLOCK
+            && let Some(last) = names.last_mut()
+        {
+            // With `export default src` others get `src` by this name.
+            let mut exports = node.children();
+            let is_default = exports.any(|export| {
+                export.kind() == Kind::EXPORT_ASSIGNMENT
+                    && export.child(Part::Expression).text() == last.as_str()
+            });
+            if is_default {
+                DEFAULT.clone_into(last);
+            }
+        }
+        let name = node.child(Part::Name);
+        if name.is_word() || name.is_quoted() {
+            names.push(name.text().into_owned());
+        }
+        if node.kind() == Kind::MODULE_DECLARATION && name.is_quoted() {
+            return Ok(name.text().contains('*').then_some(names));
+        }
+    }
+    Ok(None)
 }
 
 fn declarations(symbol: Option<Symbol>) -> Vec<Handle> {
@@ -436,4 +500,46 @@ type Log = { sequence: number };
     let truth = complete.uses(&[&row, &log]);
     assert!(truth[0].uses.contains(&key) || complete.leads(&key, &row));
     assert!(!truth[1].uses.contains(&key) && !complete.leads(&key, &log));
+}
+
+#[test]
+fn a_copy_is_the_same_name_in_the_same_pattern_of_the_same_project() {
+    use oma_code_core::Position;
+    use oma_code_core::testing::Project;
+
+    let icon = "declare module '*.ico' {\nconst url: string;\nexport default url;\nexport const size: number;\n}";
+    let folder = Project::new(&[
+        ("tsconfig.json", r#"{"include":["a","b","icons.ts"]}"#),
+        ("a/icon.d.ts", icon),
+        ("b/icon.d.ts", &icon.replace("url", "path")),
+        ("b/other.d.ts", &icon.replace("ico", "svg")),
+        ("c/tsconfig.json", "{}"),
+        ("c/icon.d.ts", icon),
+        (
+            "icons.ts",
+            "import icon from './home.ico';\nconsole.log(icon);",
+        ),
+    ]);
+    let context = folder.context();
+    let disk = Disk::new(&context);
+    let complete = Complete::load(&context, &disk);
+    let at = |file: &str, line, column| Place {
+        path: ProjectPath::new(file).unwrap(),
+        at: Position::new(line, column).unwrap(),
+    };
+    let icon = at("icons.ts", 2, 13);
+    for (file, is_it, is_copy) in [
+        ("a/icon.d.ts", true, true),
+        ("b/icon.d.ts", false, true),
+        ("b/other.d.ts", false, false),
+        ("c/icon.d.ts", false, false),
+    ] {
+        assert_eq!(complete.leads(&icon, &at(file, 2, 7)), is_it, "{file}");
+        assert_eq!(
+            complete.leads_to_a_copy(&icon, &at(file, 2, 7)),
+            is_copy,
+            "{file}"
+        );
+        assert!(!complete.leads_to_a_copy(&icon, &at(file, 4, 14)), "{file}");
+    }
 }

@@ -114,7 +114,10 @@ fn references_to_random_declarations() {
         named += open.len();
         let more = have.difference(&truth.uses);
         let more = more.filter(|place| {
-            let is_known = truth.related.contains(place) || complete.leads(place, &symbol.place);
+            let declared = &symbol.place;
+            let is_known = truth.related.contains(place)
+                || complete.leads(place, declared)
+                || complete.leads_to_a_copy(place, declared);
             !is_known && complete.has(&place.path)
         });
         let lost = lost.into_iter().map(|place| ("not a word about", place));

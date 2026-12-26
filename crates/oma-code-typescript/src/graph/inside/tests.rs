@@ -25,7 +25,7 @@ fn shared_imports_leave_room_for_other_roots_in_both_groups() {
 }
 
 /// Runs with the graph of a repository, which is written like those in `traps/`.
-fn with_graph(text: &str, check: impl FnOnce(&Disk, &Graph)) {
+pub fn with_graph(text: &str, check: impl FnOnce(&Disk, &Graph)) {
     let (project, _) = write(text);
     let context = project.context();
     let disk = Disk::new(&context);
