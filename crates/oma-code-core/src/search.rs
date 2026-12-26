@@ -5,10 +5,9 @@ use std::sync::{Mutex, PoisonError};
 use ignore::gitignore::{Gitignore, GitignoreBuilder};
 use regex::{Regex, RegexBuilder};
 
-use crate::files::list;
 use crate::{
-    Answer, Context, Found, Match, Open, Place, ProjectPath, Reason, Refusal, SourceText, Why,
-    parallel, question,
+    Answer, Context, Found, Match, Open, Place, ProjectPath, Reason, Refusal, SourceText, Unread,
+    Why, parallel, question,
 };
 
 /// The files that a question names: all of these files and folders, or the whole project when there are
@@ -30,7 +29,7 @@ pub fn select(
         let listed = context.listed()?;
         (listed.files.clone(), listed.open.clone())
     } else {
-        let listed = list(context, &within, ignored)?;
+        let listed = context.list(&within, ignored)?;
         (listed.files, listed.open)
     };
     files.retain(|file| globs.fit(file));
@@ -56,10 +55,11 @@ pub fn search(context: &Context, asked: &question::Search) -> Answer<Vec<Match>>
     select(context, &asked.paths, &asked.globs, asked.ignored)?.and_then(|files| {
         let ahead = Mutex::new(Ahead::new(files.len()));
         let ahead = || ahead.lock().unwrap_or_else(PoisonError::into_inner);
+        let bytes_of = context.bytes_of(&files);
         let looked = parallel(&files, |number, path| -> Result<Hits, Refusal> {
             context.check()?;
             let room = limit.saturating_sub(ahead().count);
-            let hits = pattern.look(context, path, room);
+            let hits = pattern.look(bytes_of(path), path, room);
             ahead().finish(number, hits.matches.len() + hits.omitted);
             Ok(hits)
         });
@@ -145,8 +145,8 @@ impl Pattern {
         })
     }
 
-    fn look(&self, context: &Context, path: &ProjectPath, room: usize) -> Hits {
-        let bytes = match context.bytes(path) {
+    fn look(&self, bytes: Result<Vec<u8>, Unread>, path: &ProjectPath, room: usize) -> Hits {
+        let bytes = match bytes {
             Ok(bytes) => bytes,
             // It was listed a moment ago and is gone now.
             Err(unread) if unread.reason == Reason::NoSuchFile => return Hits::default(),

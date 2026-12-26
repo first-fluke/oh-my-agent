@@ -14,6 +14,7 @@ use std::time::{Duration, SystemTime};
 use crate::files::{self, Listed};
 use crate::guard;
 use crate::limits::Bounds;
+use crate::packs::Packs;
 use crate::process::{OwnWork, Programs};
 use crate::{
     Answer, Found, Language, Limits, MemoryStatus, Open, Position, ProjectPath, Reason, Refusal,
@@ -118,14 +119,46 @@ impl<K: Clone + Eq + Hash, V: Clone> Store<K, V> {
     }
 }
 
-type Texts = Store<ProjectPath, Result<Arc<SourceText>, Unread>>;
+/// The texts of the project.
+#[derive(Debug)]
+struct Texts {
+    kept: Store<ProjectPath, Result<Arc<SourceText>, Unread>>,
+    /// Another way to them than to open the files, as soon as these are listed.
+    packs: OnceLock<Packs>,
+}
 
 impl Texts {
     fn read(&self, root: &Root, path: &ProjectPath) -> Result<Arc<SourceText>, Unread> {
-        self.get(path, || {
-            let bytes = bytes(root, path, Vec::new())?;
+        self.kept.get(path, || {
+            let bytes = self.bytes(root, path, Vec::new())?;
             Ok(Arc::new(SourceText::from_bytes(bytes)))
         })
+    }
+
+    fn known(&self, path: &ProjectPath) -> Option<Result<Arc<SourceText>, Unread>> {
+        self.kept.known(path)
+    }
+
+    /// The bytes of a file, in memory that can be there already.
+    fn bytes(&self, root: &Root, path: &ProjectPath, mut room: Vec<u8>) -> Result<Vec<u8>, Unread> {
+        let file = root.absolute(path);
+        let packs = self.packs.get();
+        let found = packs.and_then(|packs| packs.read(path, &file, &mut room));
+        if found.is_some() {
+            return Ok(room);
+        }
+        from_disk(&file, path.as_str(), room).map_err(|refusal| Unread {
+            path: path.clone(),
+            reason: refusal.reason,
+            message: refusal.message,
+        })
+    }
+
+    /// Somebody is going to read so many files.
+    fn expect(&self, files: usize) {
+        if let Some(packs) = self.packs.get() {
+            packs.expect(files);
+        }
     }
 }
 
@@ -180,7 +213,10 @@ impl Context {
             programs: Arc::default(),
             later: Later::default(),
             listed: OnceLock::new(),
-            texts: Arc::new(Store::new()),
+            texts: Arc::new(Texts {
+                kept: Store::new(),
+                packs: OnceLock::new(),
+            }),
             outside: Store::new(),
         }
     }
@@ -282,9 +318,13 @@ impl Context {
         }
     }
 
-    /// Reads a file and does not keep it.
-    pub(crate) fn bytes(&self, path: &ProjectPath) -> Result<Vec<u8>, Unread> {
-        bytes(&self.root, path, Vec::new())
+    /// Reads files one after the other, by several threads, and does not keep them.
+    pub(crate) fn bytes_of(
+        &self,
+        files: &[ProjectPath],
+    ) -> impl Fn(&ProjectPath) -> Result<Vec<u8>, Unread> {
+        self.texts.expect(files.len());
+        |path| self.texts.bytes(&self.root, path, Vec::new())
     }
 
     /// The text of a file outside of the project, like one of a package or an SDK, given by its absolute
@@ -359,8 +399,18 @@ impl Context {
     }
 
     pub(crate) fn listed(&self) -> Result<&Listed, Refusal> {
-        let listed = self.listed.get_or_init(|| files::list(self, &[], false));
+        let listed = self.listed.get_or_init(|| self.list(&[], false));
         listed.as_ref().map_err(Clone::clone)
+    }
+
+    /// See [`files::list`].
+    pub(crate) fn list(&self, within: &[ProjectPath], everything: bool) -> Result<Listed, Refusal> {
+        let mut listed = files::list(self, within, everything)?;
+        if let Some(packs) = listed.packs.take() {
+            // Hardly any question has two lists, and what the first one says stays right.
+            let _ = self.texts.packs.set(packs);
+        }
+        Ok(listed)
     }
 
     /// One pass over all files of a language. `look` gets each text and says what it found there, if
@@ -428,6 +478,7 @@ impl Context {
         look: impl Fn(&ProjectPath, &SourceText) -> Option<T> + Sync,
         keeps: impl Fn(&T) -> bool + Sync,
     ) -> Result<Vec<Result<Option<T>, Unread>>, Refusal> {
+        self.texts.expect(files.len());
         let seen = crate::threads::parallel_with(files, |room, _, path| {
             self.check()
                 .map(|()| self.look_at(path, &look, &keeps, room))
@@ -446,7 +497,7 @@ impl Context {
         if let Some(text) = self.texts.known(path) {
             return text.map(|text| look(path, &text));
         }
-        let bytes = bytes(&self.root, path, std::mem::take(room))?;
+        let bytes = self.texts.bytes(&self.root, path, std::mem::take(room))?;
         let mut text = SourceText::from_bytes(bytes);
         let found = look(path, &text);
         if !found.as_ref().is_some_and(keeps) {
@@ -465,7 +516,7 @@ impl Context {
         }
         text.shrink();
         let text = Arc::new(text);
-        match self.texts.get(path, || Ok(text.clone())) {
+        match self.texts.kept.get(path, || Ok(text.clone())) {
             Ok(first) if Arc::ptr_eq(&first, &text) => Ok(found),
             // Somebody else has read it in the meantime, and maybe another state of it.
             first => first.map(|first| look(path, &first)),
@@ -575,16 +626,6 @@ impl fmt::Debug for Later {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "{} pieces of work", self.lock().len())
     }
-}
-
-/// The bytes of a file of the project, in memory that can be there already.
-fn bytes(root: &Root, path: &ProjectPath, room: Vec<u8>) -> Result<Vec<u8>, Unread> {
-    let bytes = from_disk(&root.absolute(path), path.as_str(), room);
-    bytes.map_err(|refusal| Unread {
-        path: path.clone(),
-        reason: refusal.reason,
-        message: refusal.message,
-    })
 }
 
 fn from_disk(file: &Path, name: &str, room: Vec<u8>) -> Result<Vec<u8>, Refusal> {

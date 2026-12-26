@@ -4,10 +4,12 @@
 //! end of one, and a folder has a few dozen: to make regular expressions of them, for all folders of a project, takes
 //! more memory than the list of its files.
 
+use std::fs;
 use std::path::{Path, PathBuf};
-use std::{env, fs};
 
 use memchr::{memchr, memrchr};
+
+use crate::settings::{self, Setting};
 
 /// The rules of one file.
 #[derive(Debug, Default)]
@@ -47,20 +49,15 @@ impl Gitignore {
 
     /// Those that a user has for all repositories.
     pub(crate) fn of_user() -> Self {
-        let home = env::home_dir();
-        let config = env::var_os("XDG_CONFIG_HOME").filter(|folder| !folder.is_empty());
-        let config = config.map(PathBuf::from);
-        let config = config.or_else(|| Some(home.as_ref()?.join(".config")));
-        let in_home = home.as_ref().map(|home| home.join(".gitconfig"));
-        let others = config.as_ref().map(|config| config.join("git/config"));
-        let settings = in_home.into_iter().chain(others);
-        let named = |file: PathBuf| excludes_file(&fs::read(file).ok()?, home.as_deref());
-        let file = settings.filter_map(named).next();
-        let file = file.or_else(|| Some(config?.join("git/ignore")));
-        file.map_or_else(Self::default, |file| Self::read(&file))
+        let Some([home, own]) = settings::folders() else {
+            return Self::default();
+        };
+        let named = |file: PathBuf| excludes_file(&fs::read(file).ok()?, &home);
+        let mut files = [home.join(".gitconfig"), own.join("config")].into_iter();
+        Self::read(&files.find_map(named).unwrap_or_else(|| own.join("ignore")))
     }
 
-    fn new(text: Vec<u8>) -> Self {
+    pub(crate) fn new(text: Vec<u8>) -> Self {
         let mut lines = Vec::new();
         let mut from = if text.starts_with(b"\xEF\xBB\xBF") {
             3
@@ -165,22 +162,10 @@ fn without_spaces(line: &[u8]) -> usize {
 }
 
 /// The value of `core.excludesFile` in Git's settings.
-fn excludes_file(settings: &[u8], home: Option<&Path>) -> Option<PathBuf> {
-    let settings = String::from_utf8_lossy(settings);
-    let value = settings.lines().find_map(|line| {
-        let (name, value) = line.split_once('=')?;
-        let is_it = name.trim().eq_ignore_ascii_case("excludesfile");
-        is_it.then(|| value.trim().trim_matches('"').trim())
-    });
-    let value = value.filter(|value| !value.is_empty())?;
-    match (value.strip_prefix('~'), home) {
-        (Some(rest), Some(home))
-            if rest.is_empty() || rest.starts_with(std::path::is_separator) =>
-        {
-            Some(home.join(rest.trim_start_matches(std::path::is_separator)))
-        }
-        _ => Some(PathBuf::from(value)),
-    }
+fn excludes_file(text: &[u8], home: &Path) -> Option<PathBuf> {
+    let is_it = |setting: &Setting| setting.section == "core" && setting.name == "excludesfile";
+    let setting = settings::parse(text)?.into_iter().rfind(is_it)?;
+    settings::file(&setting.value, home).filter(|_| !setting.value.is_empty())
 }
 
 /// Does a pattern fit?
@@ -429,7 +414,7 @@ mod tests {
     #[test]
     fn the_file_that_a_user_has_for_all_repositories() {
         let home = Path::new("/home/me");
-        let file = |settings: &str| excludes_file(settings.as_bytes(), Some(home));
+        let file = |settings: &str| excludes_file(settings.as_bytes(), home);
         let is = |path: &str| Some(PathBuf::from(path));
         let settings = "[user]\n\tname = me\n[core]\n\texcludesFile = ~/my ignore\n";
         assert_eq!(file(settings), Some(home.join("my ignore")));
@@ -437,7 +422,7 @@ mod tests {
             file("[core]\nexcludesfile=\"/etc/ignore\""),
             is("/etc/ignore")
         );
-        assert_eq!(file("[core]\nexcludesfile = ~you/x"), is("~you/x"));
+        assert_eq!(file("[core]\nexcludesfile = ~you/x"), None);
         assert_eq!(file("[core]\n# excludesfile = /x\nexcludesfile ="), None);
     }
 }
