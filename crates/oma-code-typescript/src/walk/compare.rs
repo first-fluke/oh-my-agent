@@ -278,7 +278,8 @@ impl Walk<'_> {
         }
         let mut seen: Vec<_> = all.iter().map(|_| HashSet::new()).collect();
         let mut types: Vec<_> = all.iter().map(|_| HashSet::new()).collect();
-        let mut declared = HashSet::new();
+        // The same member comes in many pairs. No shape goes away meanwhile, so its address says which one it is.
+        let (mut met, mut declared) = (HashSet::<(usize, *const Member)>::new(), HashSet::new());
         let mut unsure = BTreeMap::new();
         while !layer.is_empty() {
             let new = layer.iter().flat_map(|(_, sides)| sides.iter().flatten());
@@ -312,6 +313,7 @@ impl Walk<'_> {
             // What decides the type of a member decides here, too. Also a type that is known can be a wrong one.
             for (step, sides) in &same {
                 let members = sides.iter().flatten().filter(|one| !one.is_built_in);
+                let members = members.filter(|one| met.insert((*step, ptr::from_ref(**one))));
                 let own = members.flat_map(|one| &one.declared);
                 let own = own.filter(|one| !checker.is_library(one.file()));
                 let new = own.filter(|one| declared.insert((*step, (*one).clone())));
@@ -368,27 +370,34 @@ impl Walk<'_> {
 
 /// The members of both sides that the compiler compares with each other. The second one is that which the first
 /// has to go with.
-fn same<'m>(sides: &[Vec<&'m Shape>; 2]) -> Vec<[Vec<&'m Member>; 2]> {
-    let [ones, others] = sides.each_ref().map(|side| {
-        let mut names: BTreeMap<&str, Vec<&Member>> = BTreeMap::new();
-        for (name, members) in side.iter().flat_map(|shape| &shape.members) {
-            names.entry(name).or_default().extend(members);
-        }
-        names
+fn same<'m>([ones, others]: &[Vec<&'m Shape>; 2]) -> Vec<[Vec<&'m Member>; 2]> {
+    // Many types are compared, and some have hundreds of members. So nobody makes a list of all.
+    let called = |side: &[&'m Shape], name: &str| -> Vec<&'m Member> {
+        let members = side.iter().filter_map(|shape| shape.members.get(name));
+        members.flatten().collect()
+    };
+    let names = ones.iter().flat_map(|shape| shape.members.keys());
+    let mut names: Vec<_> = names.map(String::as_str).collect();
+    if ones.len() > 1 {
+        names.sort_unstable();
+        names.dedup();
+    }
+    let same = names.iter().filter_map(|name| {
+        let others = called(others, name);
+        (!others.is_empty()).then(|| [called(ones, name), others])
     });
-    let same = ones.iter();
-    let same = same.filter_map(|(name, ones)| Some([ones.clone(), others.get(name)?.clone()]));
     let mut same: Vec<_> = same.collect();
-    if let Some(every) = others.get(EVERY_NAME) {
+    let every = called(others, EVERY_NAME);
+    if !every.is_empty() {
         // What stands for every name is compared with all names.
-        let named = ones.iter().flat_map(|(name, members)| {
-            let members = members.iter().copied();
+        let named = names.iter().flat_map(|name| {
+            let members = called(ones, name).into_iter();
             members.filter(move |one| match one.of {
                 Source::Property(_) => !one.is_built_in,
                 _ => *name == "[]",
             })
         });
-        same.push([named.collect(), every.clone()]);
+        same.push([named.collect(), every]);
     }
     same
 }
