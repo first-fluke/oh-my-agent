@@ -11,6 +11,11 @@ import {
   vi,
 } from "vitest";
 import { writeTestPlan } from "../../state/__fixtures__/task-contract.js";
+import {
+  beginAgentRun,
+  finishAgentRun,
+  verifyRequiredChecks,
+} from "../../state/agent-results.js";
 import { sessionPlanPath } from "../../state/task-contract.js";
 import { beginResult } from "./results.js";
 
@@ -40,6 +45,27 @@ describe("beginResult", () => {
     expect(JSON.parse(out.mock.calls[0]?.[0])).toMatchObject({
       agentId: "backend-engineer",
       status: "running",
+    });
+  });
+
+  it("says what a run that repairs evidence has to repair", () => {
+    writeTestPlan(root);
+    const first = beginAgentRun({
+      root,
+      workspace: root,
+      agentId: "backend-engineer",
+      taskId: "T1",
+      sessionId: "s1",
+      vendor: "native",
+    });
+    verifyRequiredChecks(root, first.runId);
+    finishAgentRun(root, first.runId, 0, { status: "completed" });
+    beginResult("backend-engineer", "T1", "s1", { root });
+    expect(err).toHaveBeenCalledExactlyOnceWith(
+      expect.stringContaining(`the checks of run ${first.runId} passed`),
+    );
+    expect(JSON.parse(out.mock.calls[0]?.[0])).toMatchObject({
+      evidenceRepair: true,
     });
   });
 

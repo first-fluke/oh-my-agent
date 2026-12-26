@@ -9,6 +9,7 @@ import {
   claimPath,
   finishAgentRun,
   readAgentRun,
+  repairAssignment,
   verifyAgentRunAsync,
   verifyRequiredChecksAsync,
 } from "../../state/agent-results.js";
@@ -44,6 +45,7 @@ export function beginResult(
       vendor: "native",
       runtimeVendor: runtime === "unknown" ? undefined : runtime,
     });
+    if (run.evidenceRepair) console.error(repairAssignment(root, run));
     console.log(
       JSON.stringify(
         { ...run, claimPath: claimPath(root, run.runId) },

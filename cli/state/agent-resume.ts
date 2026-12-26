@@ -4,6 +4,7 @@ import { hostname } from "node:os";
 import { join, resolve } from "node:path";
 import { withStateIndexLock } from "../../.agents/hooks/core/state-index-lock.ts";
 import {
+  canRepairEvidence,
   classifyRunFailure,
   evidenceFailureHandoff,
   goalRuns,
@@ -121,7 +122,10 @@ function scheduleSessionResume(
       classifyRunFailure(lastGoalRun) === "WORKFLOW_EVIDENCE_FAILURE"
     ) {
       task.status = "blocked";
-      task.reason = evidenceFailureHandoff(lastGoalRun);
+      task.reason = evidenceFailureHandoff(
+        lastGoalRun,
+        canRepairEvidence(history, plan.max_attempts),
+      );
     } else if (contract?.retry_policy !== "safe") {
       task.status = "blocked";
       task.reason =
@@ -286,7 +290,10 @@ export async function resumeSession(args: {
         ) {
           task.status = "blocked";
           task.reason = evidenceFailure
-            ? evidenceFailureHandoff(previous)
+            ? evidenceFailureHandoff(
+                previous,
+                canRepairEvidence(history, plan.max_attempts),
+              )
             : "Attempt limit reached";
           atomicWriteJson(progressReportPath, report);
           continue;
