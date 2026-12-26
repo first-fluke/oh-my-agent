@@ -12,7 +12,7 @@ use crate::definition::{
     UNREACHED, nowhere, relevant_dead_conditions, typed, unknown, unreached, unreached_types,
 };
 use crate::meaning::write_behind;
-use crate::mentions::{Look, Mention, Scope};
+use crate::mentions::{Asked, Look, Mention, Scope};
 use crate::tokens::{Kind, Role, Tokens, name_at};
 use crate::ty::{Spot, Target, Ty, Type};
 
@@ -90,6 +90,13 @@ impl Search<'_> {
                 // `Colour["RED"]`
                 Look::Key if self.is_owner(&end) => {
                     self.uses.insert(mention.spot);
+                }
+                // The standard module has no such attribute. Check the import
+                // order again before dismissing the project file of that name.
+                Look::Name if let Some(module) = hidden_module(self.asked, &end) => {
+                    let file = &self.asked.declared[0].path;
+                    let message = format!("`{module}` can be a module of Python or {file} here");
+                    doubts.push((Left::new(mention, Why::Undecided, message), None));
                 }
                 // No package knows a type of this project, as long as nothing is called on the way.
                 _ if self.is_outside(&begin)? => {}
@@ -891,6 +898,20 @@ impl Search<'_> {
         let token = tokens.at(spot.offset);
         token.map_or(Ok(false), |token| self.files.is_foreign(&tokens, token))
     }
+}
+
+/// A module target points to the start of its stub, a member to its own declaration.
+fn hidden_module(asked: &Asked, led: &[Target]) -> Option<String> {
+    let [Target::Outside(path, at)] = led else {
+        return None;
+    };
+    if (at.line(), at.column()) != (1, 1) {
+        return None;
+    }
+    let stem = path.strip_prefix("stdlib").ok()?.with_extension("");
+    let name = stem.to_str()?.replace(['/', '\\'], ".");
+    let module = name.strip_suffix(".__init__").unwrap_or(&name);
+    asked.hidden_by(module).then(|| module.to_owned())
 }
 
 fn class_around(tokens: &Tokens, path: &ProjectPath, token: usize) -> Option<Spot> {
