@@ -1,7 +1,8 @@
 //! What a file imports and exports, read from its text without a parser.
 //!
-//! This decides which files are loaded, never what a name means. A statement in a comment counts, too: too
-//! much costs time, too little would cost places.
+//! This decides which files are loaded, and which can have the symbol, never what a name means. A statement in a
+//! comment or in a text can count, too, where only a parser sees that it is one: too much costs time, too little would
+//! cost places.
 
 use std::collections::BTreeSet;
 use std::ops::Range;
@@ -81,7 +82,8 @@ impl Statements {
             ("require", Self::require),
             ("exports", Self::common),
         ] {
-            for at in Word::new(word, Language::TypeScript).places(text) {
+            let word = Word::new(word, Language::TypeScript);
+            for at in word.places(text).filter(|at| !is_only_text(text, *at)) {
                 read(&mut out, text, at);
             }
         }
@@ -727,6 +729,41 @@ enum Target<'t> {
     Exports,
 }
 
+/// How far a line is read back. A line that is longer was not written by hand.
+const LINE: usize = 400;
+
+/// Can nothing be code that begins with this word? A line with `//` at its beginning is a comment, unless it stands in
+/// a template or between tags, as in `// ${require("./cart").total}`: then something in front of the word opens the
+/// code. And in a line of a longer comment, or directly behind a quotation mark, as in
+/// `code: "export * from './cart'"`, no statement begins. An `import("./cart")` can: in `:is="import('./cart')"` of
+/// Vue, and as a type in a comment.
+fn is_only_text(text: &str, at: usize) -> bool {
+    let is_blank = |sign: &u8| sign.is_ascii_whitespace();
+    let before = &text.as_bytes()[at.saturating_sub(LINE)..at];
+    let line = memchr::memrchr(b'\n', before).map(|end| &before[end + 1..]);
+    let line = line.or((at <= LINE).then_some(before)).unwrap_or_default();
+    let begin = line.iter().position(|sign| !is_blank(sign));
+    let begin = &line[begin.unwrap_or(line.len())..];
+    let count = |sign| begin.iter().filter(|one| **one == sign).count();
+    if begin.starts_with(b"//") {
+        return count(b'{') <= count(b'}') && count(b'`') + count(b'<') == 0;
+    }
+    let word = &text[at..];
+    let behind = word.strip_prefix("import").map(str::trim_start);
+    let is_statement = match behind {
+        Some(behind) => !behind.starts_with(['(', '.']),
+        None => word.starts_with("export") && !word.starts_with("exports"),
+    };
+    let last = before.iter().rfind(|sign| !matches!(sign, b' ' | b'\t'));
+    let is_in_comment = [&b"* "[..], b"/*"]
+        .iter()
+        .any(|sign| begin.starts_with(sign))
+        // `* 2; export * from "./cart"` can go on with what the last line has begun.
+        && count(b';') == 0
+        && !begin.windows(2).any(|two| two == b"*/");
+    is_statement && (is_in_comment || last.is_some_and(|last| b"\"'`".contains(last)))
+}
+
 /// The variable, or the `exports`, at the end of a text, and where it begins.
 fn assigned(before: &str) -> Option<(usize, Target<'_>)> {
     let declares = |at: usize| {
@@ -1104,6 +1141,45 @@ mod tests {
         ] {
             assert_eq!(imports(text), names, "{text}");
         }
+    }
+
+    #[test]
+    fn code_that_is_only_text() {
+        for text in [
+            "const a = 'export * from \"x\"'",
+            "a(\"import b from 'x'\")",
+            "a(` export { b } from 'x'`)",
+            "// export * from 'x'",
+            "a();\n  // const { b } = require('x')",
+            "/* export * from 'x' */",
+            "/**\n * export * from 'x'\n * import a from 'x'\n */",
+        ] {
+            let read = Statements::read(text);
+            assert_eq!(read.paths().next(), None, "{text}");
+            assert_eq!(read.exports, [], "{text}");
+        }
+        for text in [
+            "'use strict'; export * from 'x'",
+            "a = 'b'\nexport * from 'x'",
+            "/* a */ export * from 'x'",
+            "/*\n* a */ export * from 'x'",
+            "/** @type {import('x').A} */",
+            "/**\n * @type {import('x').A}\n */",
+            "<b :is=\"import('x')\" />",
+            "<img :src=\"require('x')\" />",
+            "a = `\n// ${require('x').b}`",
+            "a = `\n// ` + require('x').b",
+            "<p>\n  // <script>import a from 'x'</script>\n</p>",
+            "<p>\n  // {require('x').b}\n</p>",
+            "a\n*2;export * from 'x'",
+            "a\n* 2; export * from 'x'",
+        ] {
+            let read = Statements::read(text);
+            assert_eq!(read.paths().next().unwrap(), "x", "{text}");
+        }
+        // Nobody writes such a line, so nobody looks where it begins.
+        let long = format!("{}export * from 'x'", "a();".repeat(LINE));
+        assert_eq!(Statements::read(&long).stars, ["x"]);
     }
 
     #[test]
