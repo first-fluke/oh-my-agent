@@ -8,7 +8,8 @@ pub type Said<T> = Result<T, String>;
 /// What is asked about a place.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum About {
-    /// Where the name is declared. Imports on the way are followed.
+    /// Where the name is declared. Imports on the way are followed. For a name that declares itself it is the
+    /// [`Definition`](Self::Definition): to ask for it later would cost much more than here.
     Declaration,
     /// The same, but the source in place of a stub, and the fixture in place of the parameter of a test.
     Definition,

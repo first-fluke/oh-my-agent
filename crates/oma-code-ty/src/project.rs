@@ -281,15 +281,20 @@ mod tests {
     /// A project with these files, and `ty` with it in memory.
     fn begun(files: &[(&str, &str)]) -> (testing::Project, Project) {
         let project = testing::Project::new(files);
+        let begun = begun_with(&project, json!({}));
+        (project, begun)
+    }
+
+    fn begun_with(project: &testing::Project, own: Value) -> Project {
         let begun = Project::begin(Settings {
-            folder: absolute(&project, ""),
+            folder: absolute(project, ""),
             environment: None,
-            own: json!({}),
+            own,
             is_steady: false,
             limit_mb: 1000,
             used_mb: || 0,
         });
-        (project, begun.unwrap())
+        begun.unwrap()
     }
 
     fn absolute(project: &testing::Project, file: &str) -> String {
@@ -323,6 +328,45 @@ mod tests {
             for number in 0..2 {
                 assert_eq!(found(&looked, number), [(&File::Disk(a.clone()), 5, 9)]);
             }
+        }
+    }
+
+    /// Whoever asks where a parameter is declared gets the fixture that it stands for, as with its definition.
+    #[test]
+    fn names_that_declare_themselves() {
+        let test = "def test_size(cart, size):\n    cart\n";
+        let project = testing::Project::new(&[
+            ("site/_pytest/__init__.pyi", ""),
+            (
+                "site/_pytest/fixtures.pyi",
+                "def fixture(function=...): ...\n",
+            ),
+            (
+                "site/pytest/__init__.pyi",
+                "from _pytest.fixtures import fixture as fixture\n",
+            ),
+            (
+                "conftest.py",
+                "import pytest\n@pytest.fixture\ndef cart(): ...\n",
+            ),
+            ("test_cart.py", test),
+            ("cart.pyi", "size: int\n"),
+        ]);
+        let site = absolute(&project, "site");
+        let mut ty = begun_with(
+            &project,
+            json!({ "environment": { "extra-paths": [site] } }),
+        );
+        let [conftest, tests, stub] =
+            ["conftest.py", "test_cart.py", "cart.pyi"].map(|file| absolute(&project, file));
+        let places = [(tests.clone(), vec![14, 20, 31]), (stub.clone(), vec![0])];
+        let looked = ty.look(About::Declaration, &places).unwrap();
+        for (number, (file, from)) in [(conftest, 34), (tests.clone(), 20), (tests, 14), (stub, 0)]
+            .into_iter()
+            .enumerate()
+        {
+            let file = File::Disk(file);
+            assert_eq!(found(&looked, number), [(&file, from, from + 4)]);
         }
     }
 

@@ -93,12 +93,24 @@ fn at(
 ) -> Vec<(File, TextRange)> {
     let targets = |found: Option<RangedValue<NavigationTargets>>| {
         let targets = found.into_iter().flatten();
-        targets
-            .map(|target| (target.file(), target.focus_range()))
-            .collect()
+        Vec::from_iter(targets.map(|target| (target.file(), target.focus_range())))
     };
     match about {
-        About::Declaration => targets(goto_declaration(db, file, place)),
+        About::Declaration => {
+            let declared = targets(goto_declaration(db, file, place));
+            let here = file.file(db);
+            let is_itself = declared
+                .iter()
+                .any(|(there, range)| *there == here && range.contains_inclusive(place));
+            // The source of a stub can be that of another module with the same name. Whoever asks looks at both.
+            if !is_itself || here.is_stub(db) || declared.iter().any(|(there, _)| *there != here) {
+                return declared;
+            }
+            match safely(|| targets(goto_definition(db, file, place))) {
+                Ok(defined) if !defined.is_empty() => defined,
+                _ => declared,
+            }
+        }
         About::Definition => targets(goto_definition(db, file, place)),
         About::Type => targets(goto_type_definition(db, file, place)),
         About::Bases => {

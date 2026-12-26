@@ -121,6 +121,8 @@ pub struct Ty<'c> {
     /// The files and names that it was asked about.
     asked: BTreeSet<ProjectPath>,
     names: BTreeSet<String>,
+    /// Where the names at these places are declared, as long as every file keeps its text.
+    declared: HashMap<Spot, Said<Vec<Target>>>,
     /// The packages that it sees.
     installed: Option<Rc<Installed>>,
     /// They go when `ty` is gone.
@@ -183,6 +185,7 @@ impl<'c> Ty<'c> {
             types: RefCell::default(),
             asked: BTreeSet::new(),
             names: BTreeSet::new(),
+            declared: HashMap::new(),
             installed: setup.installed,
             _temporary: setup.temporary,
         })
@@ -219,18 +222,39 @@ impl<'c> Ty<'c> {
         let file = self.absolute(path)?;
         let written = self.project().write(&file, text.as_str());
         written.map_err(failed)?;
+        self.declared.clear();
         self.opened.insert(path.clone(), text);
         Ok(())
     }
 
     /// Where the names at these places are declared. Imports on the way are followed, and the parameter of a test
-    /// leads to the fixture that it asks for.
+    /// leads to the fixture that it asks for. A search comes to most places more than once, but `ty` is asked once.
     pub fn definitions(&mut self, spots: &[Spot]) -> Result<Vec<Said<Vec<Target>>>, Refusal> {
+        let is_new = |spot: &&Spot| !self.declared.contains_key(spot);
+        let new: BTreeSet<_> = spots.iter().filter(is_new).cloned().collect();
+        if !new.is_empty() {
+            let new = Vec::from_iter(new);
+            let all = self.asked_definitions(&new)?;
+            self.declared.extend(new.into_iter().zip(all));
+        }
+        Ok(spots
+            .iter()
+            .map(|spot| self.declared[spot].clone())
+            .collect())
+    }
+
+    fn asked_definitions(&mut self, spots: &[Spot]) -> Result<Vec<Said<Vec<Target>>>, Refusal> {
         let mut all = self.about_places(About::Declaration, spots)?;
-        self.go_on(spots, &mut all, |spot, target| {
-            // Only the second question knows fixtures, and the source of a stub.
-            matches!(target, Target::Inside(there) if there == spot)
-                || target.path().is_some_and(is_stub)
+        self.go_on(spots, &mut all, |spot, declared| {
+            // Only the second question knows fixtures and the source of a stub. For a name that is declared in its
+            // own file alone, `ty` has asked itself.
+            let is_itself =
+                |target: &Target| matches!(target, Target::Inside(there) if there == spot);
+            let is_elsewhere = |target: &Target| target.path() != Some(&spot.path);
+            declared
+                .iter()
+                .any(|target| target.path().is_some_and(is_stub))
+                || declared.iter().any(is_itself) && declared.iter().any(is_elsewhere)
         })?;
         // Many places lead to the same declaration.
         let mut known = HashMap::new();
@@ -249,7 +273,9 @@ impl<'c> Ty<'c> {
         spots: &[Spot],
         all: &mut [Said<Vec<Target>>],
     ) -> Result<(), Refusal> {
-        self.go_on(spots, all, |_, target| target.path().is_none())
+        self.go_on(spots, all, |_, declared| {
+            declared.iter().any(|target| target.path().is_none())
+        })
     }
 
     /// Puts the files with the types of Python to where they stay, and leads there.
@@ -269,7 +295,7 @@ impl<'c> Ty<'c> {
         }
     }
 
-    /// Asks a second time where one of the declarations is like this.
+    /// Asks a second time where the declarations are like this.
     ///
     /// `ty` finds the source of a stub by the name of its module alone, and that can be another one with this name. So
     /// the source counts only when it belongs to the stub.
@@ -277,12 +303,13 @@ impl<'c> Ty<'c> {
         &mut self,
         spots: &[Spot],
         all: &mut [Said<Vec<Target>>],
-        has_more: impl Fn(&Spot, &Target) -> bool,
+        has_more: impl Fn(&Spot, &[Target]) -> bool,
     ) -> Result<(), Refusal> {
         let places = all.iter().zip(spots).enumerate();
         let places = places.filter(|(_, (declared, spot))| {
-            let mut declared = declared.iter().flatten();
-            declared.any(|target| has_more(spot, target))
+            declared
+                .as_ref()
+                .is_ok_and(|declared| has_more(spot, declared))
         });
         let (places, spots): (Vec<_>, Vec<_>) =
             places.map(|(at, (_, spot))| (at, spot.clone())).unzip();
@@ -773,6 +800,29 @@ mod tests {
         assert!(file.ends_with("builtins.pyi"), "{file:?}");
         assert_eq!(found[3], Ok(vec![]));
         assert_eq!(found[4], Ok(vec![Target::Module(path("model.py"))]));
+    }
+
+    /// `ty` is asked about each of them once, and again when a file has another text.
+    #[test]
+    fn places_that_come_again() {
+        let project = Project::new(&[
+            ("cart.py", "size = 1\n"),
+            ("shop.py", "from cart import size\nsize\n"),
+        ]);
+        let context = project.context();
+        let mut ty = begun(&context);
+        let [first, second] = [17, 22].map(|offset| Spot::new(&path("shop.py"), offset));
+        let found = ty
+            .definitions(&[second.clone(), first, second.clone()])
+            .unwrap();
+        for found in &found {
+            assert_eq!(inside(found), [("cart.py", 0)]);
+        }
+        assert_eq!((found.len(), ty.declared.len()), (3, 2));
+        let text = SourceText::new("\nsize = 1\n");
+        ty.write(&path("cart.py"), Arc::new(text)).unwrap();
+        let found = ty.definitions(&[second]).unwrap();
+        assert_eq!(inside(&found[0]), [("cart.py", 1)]);
     }
 
     /// They are on the disk as soon as an answer names them.
