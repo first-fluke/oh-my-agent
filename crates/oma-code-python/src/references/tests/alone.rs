@@ -502,7 +502,7 @@ print(keep(shop).Cart())  # use:Cart
     ]);
 }
 
-fn told(project: &Project, name: &str) -> crate::references::alone::Told {
+fn told(project: &Project, name: &str) -> Option<crate::references::alone::Told> {
     use crate::environment::{Environments, ROUNDS};
     use crate::files::Files;
     use crate::mentions::{Asked, Mentions};
@@ -519,7 +519,7 @@ fn told(project: &Project, name: &str) -> crate::references::alone::Told {
     let alike = Environments::new(&files)
         .alike(&files, &mentions.files, &ProjectPath::root(), ROUNDS[0].0)
         .unwrap();
-    alone::told(&files, &asked, &mentions, &alike).unwrap()
+    alone::told(&files, &asked, &mentions, &alike)
 }
 
 #[test]
@@ -534,11 +534,56 @@ fn only_the_quoted_name_needs_a_type() {
             "from typing import cast\nfrom shop import Cart\nconvert = cast\nconvert('Cart', value)\nCart()\n",
         ),
     ]);
-    let known = told(&project, "Cart");
+    let known = told(&project, "Cart").unwrap();
     assert_eq!(known.unclear.len(), 1);
     assert_eq!(known.unclear[0].look, Look::Quoted);
     let app = path("app.py");
     assert_eq!(known.uses.iter().filter(|spot| spot.path == app).count(), 2);
+}
+
+#[test]
+fn a_quoted_name_from_another_module_only_needs_one_check() {
+    use crate::mentions::Look;
+    use crate::testing::path;
+
+    let project = Project::new(&[
+        ("shop.py", "class Cart: ...\n"),
+        ("other.py", "class Cart: ...\n"),
+        ("app.py", "from shop import Cart\nCart()\n"),
+        (
+            "use.py",
+            "from other import Cart\nfrom typing import cast\nconvert = cast\nconvert('Cart', value)\n",
+        ),
+    ]);
+    let known = told(&project, "Cart").unwrap();
+    assert_eq!(known.unclear.len(), 1);
+    assert_eq!(known.unclear[0].look, Look::Quoted);
+    assert_eq!(known.unclear[0].spot.path, path("use.py"));
+    assert_eq!(
+        known
+            .uses
+            .iter()
+            .filter(|spot| spot.path == path("app.py"))
+            .count(),
+        2
+    );
+}
+
+#[test]
+fn a_quoted_name_with_competing_bindings_needs_every_place() {
+    for body in [
+        "from shop import Cart\nclass Cart: ...\ndef call(): return convert('Cart', value)",
+        "if flag:\n    from shop import Cart as A\nelse:\n    from other import Cart as A\nconvert('A', value)",
+        "if flag:\n    from shop import Cart as A\nelse:\n    from other import Cart as A\ndef call(A): return convert('A', value)",
+    ] {
+        let text = format!("from typing import cast\nconvert = cast\n{body}\n");
+        let project = Project::new(&[
+            ("shop.py", "class Cart: ...\n"),
+            ("other.py", "class Cart: ...\n"),
+            ("app.py", &text),
+        ]);
+        assert!(told(&project, "Cart").is_none(), "{body}");
+    }
 }
 
 #[test]
@@ -564,7 +609,7 @@ Box.make(size=1)
             "from shop import Cart\ndef show(other): return Cart().size, other.size, other.size\n",
         ),
     ]);
-    let known = told(&project, "Cart/size");
+    let known = told(&project, "Cart/size").unwrap();
     for file in ["plain.py", "mixed.py"] {
         assert_eq!(
             known
