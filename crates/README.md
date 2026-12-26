@@ -17,7 +17,7 @@ brought, and `oma code check` asks it what is wrong in a Dart package: see
 | `oma-code-core` | Questions and answers, files, text search, limits, started programs |
 | `oma-code-syntax` | Outline, find and body of declarations, from a parser |
 | `oma-code-typescript` | References, definitions and diagnostics with `tsrs`, the compiler of TypeScript 7 in Rust |
-| `oma-code-python` | The same with `ty` |
+| `oma-code-python` | The same with `ty`, and uses without it where no type decides |
 | `oma-code-dart` | The same with a resolver of our own, and diagnostics with the project's SDK |
 
 ## Rules

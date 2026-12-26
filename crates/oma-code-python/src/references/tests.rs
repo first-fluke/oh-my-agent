@@ -2,6 +2,7 @@
 //! use of it, and `# open:Cart/total` a place that nobody can decide. Every other line must neither be found nor
 //! named. Behind an `@` stands which one is meant when a name is declared several times.
 
+mod alone;
 mod bodies;
 mod traps;
 mod unreachable;
@@ -10,7 +11,9 @@ use std::collections::BTreeSet;
 use std::fmt::Write;
 
 use oma_code_core::testing::Project;
-use oma_code_core::{Flag, Language, Open, Place, Symbol, SymbolKind, Use, UseKind, Why, Word};
+use oma_code_core::{
+    Answer, Context, Flag, Language, Open, Place, Symbol, SymbolKind, Use, UseKind, Why, Word,
+};
 use oma_code_syntax::Outline;
 
 use super::references;
@@ -20,8 +23,12 @@ fn check(files: &[(&str, &str)]) {
     check_in(&Project::new(files), files);
 }
 
-/// Asks for everything that these files mark as declared.
 fn check_in(project: &Project, files: &[(&str, &str)]) {
+    check_by(|| project.context(), files);
+}
+
+/// Asks for everything that these files mark as declared.
+fn check_by(context: impl Fn() -> Context, files: &[(&str, &str)]) {
     let mut marks = BTreeSet::new();
     for (file, text) in files {
         for (line, number) in text.lines().zip(1..) {
@@ -32,7 +39,8 @@ fn check_in(project: &Project, files: &[(&str, &str)]) {
     }
     let mut wrong = String::new();
     for (name, _, file, line) in marks.iter().filter(|(_, kind, ..)| *kind == "is") {
-        let (uses, open) = ask(project, file, name.split('@').next().unwrap(), Some(*line));
+        let own = name.split('@').next().unwrap();
+        let (uses, open) = parts(answer(&context(), file, own, Some(*line)).unwrap());
         let uses = uses
             .iter()
             .map(|one| (&one.place.path, "use", one.place.at.line()));
@@ -61,12 +69,15 @@ fn check_in(project: &Project, files: &[(&str, &str)]) {
     assert!(wrong.is_empty(), "\n{wrong}");
 }
 
-/// The uses of a name that this file declares, and what is open. What stands in no outline, like a parameter, is
-/// asked by its place.
+/// The uses of a name that this file declares, and what is open.
 fn ask(project: &Project, file: &str, name: &str, line: Option<u32>) -> (Vec<Use>, Vec<Open>) {
-    let context = project.context();
+    parts(answer(&project.context(), file, name, line).unwrap())
+}
+
+/// What stands in no outline, like a parameter, is asked by its place.
+fn answer(context: &Context, file: &str, name: &str, line: Option<u32>) -> Answer<Vec<Use>> {
     let path = path(file);
-    let outline = Outline::of(&context, &path).unwrap();
+    let outline = Outline::of(context, &path).unwrap();
     let is_there = |symbol: &&Symbol| line.is_none_or(|line| symbol.place.at.line() == line);
     let symbol = outline.one(name, line).ok().filter(is_there).cloned();
     let symbol = symbol.unwrap_or_else(|| {
@@ -86,7 +97,7 @@ fn ask(project: &Project, file: &str, name: &str, line: Option<u32>) -> (Vec<Use
             flags: [Flag::Local].into(),
         }
     });
-    parts(references(&context, &symbol).unwrap())
+    references(context, &symbol)
 }
 
 /// What `ty` lists for a name does not hold the names that imports give it.

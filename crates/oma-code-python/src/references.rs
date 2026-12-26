@@ -4,6 +4,7 @@
 //! where does it lead? To the declaration after all, to something else, or nowhere. What leads nowhere is asked
 //! again with the installed packages, and named as open when these do not help.
 
+mod alone;
 mod classes;
 mod doubt;
 #[cfg(test)]
@@ -33,16 +34,19 @@ use crate::ty::{Spot, Target, Ty, Type};
 use crate::walk::{About, Unsure};
 
 pub fn references(context: &Context, symbol: &Symbol) -> Answer<Vec<Use>> {
-    // It gets up while the files are searched.
-    let mut ready = Some(Ty::start(context, None)?);
     let files = Files::new(context);
     let asked = Asked::new(&files, symbol)?;
+    let can_be_told = alone::is_made_by_module(&files, &asked);
+    let start = || Ty::start(context, None);
+    // It gets up while the files are searched.
+    let mut ready = (!can_be_told).then(start).transpose()?;
     let mentions = Mentions::find(&files, &asked)?;
-    let about = About {
-        names: mentions.names,
-        fixtures: asked.fixture.is_some(),
-    };
-    let environments = Environments::new(&files).about(about, mentions.plain);
+    let environments = Environments::new(&files);
+    let root = ProjectPath::root();
+    let (step, _) = ROUNDS[0];
+    let alike = environments.alike(&files, &mentions.files, &root, step)?;
+    let told = can_be_told.then(|| alone::told(&files, &asked, &mentions, &alike));
+    let told = told.flatten();
     let mut search = Search {
         files: &files,
         asked: &asked,
@@ -51,13 +55,31 @@ pub fn references(context: &Context, symbol: &Symbol) -> Answer<Vec<Use>> {
         classes: Classes::default(),
         unclear: BTreeMap::new(),
     };
-    let root = ProjectPath::root();
-    let mut first = Some((mentions.files.clone(), mentions.all));
+    if let Some(told) = told {
+        search.uses = told.uses;
+        // Nobody else has read the files, and maybe another state of them.
+        return search.finish(told.texts, &[]);
+    }
+    if ready.is_none() {
+        ready = Some(start()?);
+    }
+    let about = About {
+        names: mentions.names,
+        fixtures: asked.fixture.is_some(),
+    };
+    let environments = environments.about(about, mentions.plain);
+    let mut first = Some((mentions.files.clone(), mentions.all, alike));
     let mut rest = Rest::default();
-    for (round, way) in ROUNDS.into_iter().enumerate() {
-        let (step, order) = way;
-        let (paths, all) = first.take().unwrap_or_else(|| rest.again(round));
-        for group in environments.groups(&files, &paths, &root, way)? {
+    for (round, (step, order)) in ROUNDS.into_iter().enumerate() {
+        let (paths, all, alike) = match first.take() {
+            Some(first) => first,
+            None => {
+                let (paths, all) = rest.again(round);
+                let alike = environments.alike(&files, &paths, &root, step)?;
+                (paths, all, alike)
+            }
+        };
+        for group in environments.groups_of(alike, &paths, order) {
             let inside: BTreeSet<_> = group.numbers.iter().map(|at| &paths[*at]).collect();
             let here = all.iter();
             let here = here.filter(|mention| inside.contains(&mention.spot.path));

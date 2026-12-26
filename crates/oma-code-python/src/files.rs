@@ -131,6 +131,13 @@ impl Tree {
         folders.any(|folder| self.follow(folder.clone(), parts).is_some())
     }
 
+    /// Has the project something for the whole name `a.b`, wherever it lies?
+    fn has_whole(&self, parts: &[&str]) -> bool {
+        let folders = parts.first().and_then(|first| self.folders.get(*first));
+        let mut folders = folders.into_iter().flatten();
+        folders.any(|folder| self.modules.contains_key(&inside(folder, &parts.join("/"))))
+    }
+
     /// Can `a.b.c` mean the file `b.py` or `b/c.py` of the root, or something in it? Once a project is installed, its
     /// modules can have more in front: `ansible_collections.our.own.plugins.cart` is `plugins/cart.py`.
     fn has_end_of(&self, parts: &[&str]) -> bool {
@@ -560,9 +567,20 @@ impl<'c> Files<'c> {
         if parts.is_empty() || tree.has(&parts) || tree.has_end_of(&parts) {
             return Ok(false);
         }
+        Ok(!self.is_made_here(&parts)?)
+    }
+
+    /// Can the project have a module with this whole name? Where `a/b.py` is, it does not have `a.c`.
+    pub fn can_have(&self, module: &[&str]) -> Result<bool, Refusal> {
+        let tree = self.tree()?;
+        Ok(tree.has_whole(module) || tree.has_end_of(module) || self.is_made_here(module)?)
+    }
+
+    /// Does a module belong to a package that is made here, by its name? Its files can lie in a folder with another one.
+    fn is_made_here(&self, parts: &[&str]) -> Result<bool, Refusal> {
         let own = self.own_names()?;
         let mut packages = (1..=parts.len()).map(|end| parts[..end].join(".").to_lowercase());
-        Ok(!packages.any(|package| own.contains(&package)))
+        Ok(packages.any(|package| own.contains(&package)))
     }
 
     /// The names of the packages that are made here. Their folders can be called otherwise, as with
