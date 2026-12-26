@@ -125,14 +125,18 @@ pub fn told<'f>(
                     Verdict::Text => told.texts.push(Left::text(mention.clone())),
                     Verdict::Other => {}
                     Verdict::Unclear => {
-                        // If only the role of a string is in doubt, ask ty about
-                        // that position. An uncertain binding still needs all names.
+                        // A quoted name can lead to a different module too. Ask ty
+                        // about the string itself if we know the binding. A local
+                        // value or competing imports still need all the names.
                         match mention.look {
                             Look::Text => return None,
                             Look::Type | Look::Quoted => {
                                 let origin =
                                     origins.in_type(&read, mention.token, mention.spot.offset);
-                                if asked.is_member() || !matches!(judge.of(&origin), Verdict::Use) {
+                                if asked.is_member()
+                                    || !matches!(origin, Origin::Made(..) | Origin::Foreign(_))
+                                    || matches!(judge.of(&origin), Verdict::Unclear)
+                                {
                                     return None;
                                 }
                             }
