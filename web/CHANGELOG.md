@@ -1,5 +1,12 @@
 # Changelog
 
+## [20.8.2](https://github.com/first-fluke/oh-my-agent/compare/web-v20.8.1...web-v20.8.2) (2026-12-26)
+
+
+### Bug Fixes
+
+* **cli:** send planning agents to a command that exists ([#1712](https://github.com/first-fluke/oh-my-agent/issues/1712)) ([2b8e8d0](https://github.com/first-fluke/oh-my-agent/commit/2b8e8d0f76e89da3ed771596dafb5a6d6751f885))
+
 ## [20.8.1](https://github.com/first-fluke/oh-my-agent/compare/web-v20.8.0...web-v20.8.1) (2026-12-26)
 
 
