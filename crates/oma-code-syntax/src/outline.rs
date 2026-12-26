@@ -10,8 +10,8 @@ use oma_code_core::{
     SourceText, Span, Symbol, SymbolKind, Why, Word,
 };
 
-use crate::collect::Collector;
-use crate::parse::{Gap, Grammar, is_balanced, parse};
+use crate::collect::{Collected, Collector};
+use crate::parse::Grammar;
 use crate::{dart, python, typescript};
 
 /// What was read already, with the texts it was read from. Several steps of a question need the same outline, and
@@ -63,22 +63,21 @@ impl Outline {
     /// # Errors
     /// No parser is there for files of this kind.
     pub fn read(path: &ProjectPath, text: &SourceText) -> Result<Self, Refusal> {
-        let grammar = Grammar::of(path).ok_or_else(|| {
+        let language = Language::of(path).ok_or_else(|| {
             let message = format!("no parser here knows what {path} declares");
             Refusal::new(Reason::Unsupported, message)
         })?;
-        let parsed = parse(grammar, text.as_str());
-        let root = parsed.tree.root_node();
         let mut out = Collector::new(path, text);
-        match grammar {
-            Grammar::TypeScript | Grammar::Tsx => typescript::program(root, &mut out),
-            Grammar::Python => python::module(root, &mut out),
-            Grammar::Dart => dart::unit(root, &mut out),
+        match language {
+            Language::TypeScript => typescript::read(&mut out),
+            Language::Python => Grammar::Python.read(python::module, &mut out),
+            Language::Dart => Grammar::Dart.read(dart::unit, &mut out),
         }
-        let (symbols, skipped) = out.finish();
-        let mut gaps = parsed.gaps;
-        gaps.extend(skipped.into_iter().map(Gap::new));
-        gaps.sort_by_key(|gap| gap.range.start);
+        let Collected {
+            symbols,
+            gaps,
+            is_balanced,
+        } = out.finish();
         // One for each line is enough.
         let mut lines: Vec<Unread> = Vec::new();
         for gap in gaps {
@@ -95,7 +94,7 @@ impl Outline {
         Ok(Self {
             path: path.clone(),
             symbols,
-            is_balanced: lines.is_empty() || is_balanced(&parsed.tree),
+            is_balanced,
             gaps: lines,
         })
     }
@@ -215,13 +214,17 @@ impl Outline {
         line: Option<u32>,
     ) -> Answer<Vec<Body>> {
         let found = self.choose(name, line)?;
-        // The end of a declaration can be wrong when something in it was not understood. What stands
-        // elsewhere does not change it.
-        let gaps = self.gaps.iter().filter(|Unread { span, .. }| {
-            let overlaps = |symbol: &&Symbol| {
-                span.from.line() <= symbol.end_line && span.to.line() >= symbol.start_line
+        // The lines of a declaration can be wrong when something in it was not understood, or directly in front of it, where its
+        // decorators stand. What stands elsewhere does not change them, unless a bracket is missing: then the parser can notice
+        // that anywhere behind it.
+        let gaps = self.gaps.iter().filter(|gap| {
+            let (begin, last) = (gap.begin, gap.span.to.line());
+            let reaches = |symbol: &&Symbol| {
+                symbol.start_line <= last + 1 && (begin <= symbol.end_line || !self.is_balanced)
             };
-            found.iter().any(overlaps)
+            // Another declaration can stand where the question looks for it.
+            let is_asked = line.is_some_and(|line| (begin..=last).contains(&line));
+            is_asked || found.iter().any(reaches)
         });
         let open = gaps.map(|gap| self.unread(gap)).collect();
         let body = |symbol: &Symbol| {
@@ -252,9 +255,13 @@ impl Outline {
             "{} declares no `{name}`; parameters, imports and names of loops do not count",
             self.path
         );
-        if let Some(gap) = self.gaps.first() {
-            let line = gap.span.from.line();
-            message += &format!(". Line {line} was not understood, so it can be there or behind");
+        if let Some(Unread { span, begin }) = self.gaps.iter().min_by_key(|gap| gap.begin) {
+            let line = span.from.line();
+            let there = match *begin < line {
+                true => format!("in line {begin}"),
+                false => "there".to_owned(),
+            };
+            message += &format!(". Line {line} was not understood, so it can be {there} or behind");
         }
         Err(Refusal::new(Reason::NoSymbol, message))
     }
@@ -264,13 +271,17 @@ impl Outline {
         self.gaps.iter().map(|gap| self.unread(gap)).collect()
     }
 
-    fn unread(&self, Unread { span, .. }: &Unread) -> Open {
+    fn unread(&self, Unread { span, begin }: &Unread) -> Open {
         let lines = match (span.from.line(), span.to.line()) {
             (from, to) if from == to => format!("line {from}"),
             (from, to) => format!("lines {from} to {to}"),
         };
-        let message =
-            format!("not understood: {lines}. Declarations there and behind can be missing");
+        let there = match *begin < span.from.line() {
+            // A bracket without its partner is noticed at the end of the file.
+            true => format!("from line {begin} on"),
+            false => "there and behind".to_owned(),
+        };
+        let message = format!("not understood: {lines}. Declarations {there} can be missing");
         Open::at(self.path.clone(), span.from, Why::Syntax, message)
     }
 }
@@ -540,6 +551,70 @@ function checkout() {
             .bodies(&SourceText::new(CART), "nothing", None)
             .unwrap_err();
         assert_eq!(refusal.reason, Reason::NoSymbol);
+    }
+
+    #[test]
+    fn a_body_whose_lines_are_not_sure() {
+        for (text, name, line, is_open) in [
+            // It has no bracket at its beginning, and the parser notices that at its end.
+            ("function pay()\n  tax();\n}\n", "pay", None, true),
+            (
+                "class Cart {\n  pay() {\n  tax() {}\n}\n",
+                "pay",
+                None,
+                true,
+            ),
+            // A decorator belongs to it.
+            ("@Entity)\nclass Cart {}\n", "Cart", None, true),
+            ("let = ;\n\nclass Cart {}\n", "Cart", None, false),
+            ("class Cart {}\nlet = ;\n", "Cart", None, false),
+            // The one in the line that the question names can be hidden.
+            ("function pay() {}\nconst = pay;\n", "pay", Some(2), true),
+            ("function pay() {}\nconst = pay;\n", "pay", Some(1), false),
+        ] {
+            let found = outline("a.ts", text).bodies(&SourceText::new(text), name, line);
+            let found = matches!(found, Ok(Found::Incomplete(_)));
+            assert_eq!(found, is_open, "{name} in {text}");
+        }
+    }
+
+    /// The parser notices a bracket without its partner only at the end, and what it has read since then can be wrong.
+    #[test]
+    fn where_something_can_be_missing() {
+        for (path, text, expected, refusal) in [
+            (
+                "a.ts",
+                "pay();\nclass Cart {\n  pay() {}\n  total() {}\n",
+                "line 5. Declarations from line 2 on",
+                "Line 5 was not understood, so it can be in line 2 or behind",
+            ),
+            // As long as the method in front of it is open, `total() {}` is a mistake, too.
+            (
+                "a.ts",
+                "pay();\nclass Cart {\n  pay() {\n    tax();\n  total() {}\n}\n",
+                "lines 5 to 7. Declarations from line 2 on",
+                "Line 5 was not understood, so it can be in line 2 or behind",
+            ),
+            (
+                "a.ts",
+                "pay();\nclass Cart {}\nconst = 1;\n",
+                "line 3. Declarations there and behind",
+                "Line 3 was not understood, so it can be there or behind",
+            ),
+            (
+                "a.dart",
+                "void pay() {}\nint tax(\n  int one,\n  int = ) {}\n",
+                "line 4. Declarations from line 2 on",
+                "Line 4 was not understood, so it can be in line 2 or behind",
+            ),
+        ] {
+            let outline = outline(path, text);
+            let open = outline.open();
+            let expected = format!("not understood: {expected} can be missing");
+            assert_eq!((open.len(), &*open[0].message), (1, &*expected), "{text}");
+            let message = refused(outline.one("nothing", None)).1;
+            assert!(message.ends_with(refusal), "{message}");
+        }
     }
 
     /// An error can hide what stands behind it, so nothing about the file is complete. A declaration

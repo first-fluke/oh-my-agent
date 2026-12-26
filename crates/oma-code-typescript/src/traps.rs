@@ -19,9 +19,10 @@ use std::path::Path;
 
 use oma_code_core::testing::Project;
 use oma_code_core::{
-    Checked, Context, Engine, Language, Open, Place, Position, ProjectPath, Reason, Refusal,
+    Checked, Context, Engine, Flag, Language, Open, Place, Position, ProjectPath, Reason, Refusal,
     Severity, Symbol, SymbolKind, TextToCheck, UseKind, Word,
 };
+use oma_code_syntax::Outline;
 
 use crate::complete::{Complete, Uses};
 use crate::disk::Disk;
@@ -138,14 +139,27 @@ fn marked(key: &str, marks: &Marks) -> Symbol {
     }
 }
 
-/// Every declaration in the files of a repository. Nobody can ask for `[names.total]`.
-fn declared(context: &Context) -> Vec<Symbol> {
+/// Every declaration in the files of a repository; inside of functions only what has a mark. Nobody can ask for `[names.total]`.
+fn declared(context: &Context, marks: &BTreeMap<String, Marks>) -> Vec<Symbol> {
     let (files, _) = parts(context.files().unwrap());
     let files = files.iter().filter(|path| !context.is_ignored(path));
     let files = files.filter(|path| Language::of(path) == Some(Language::TypeScript));
-    let symbols = files.flat_map(|path| parts(oma_code_syntax::outline(context, path).unwrap()).0);
-    let symbols = symbols.filter(|symbol| !symbol.own_name.starts_with('['));
-    symbols.collect()
+    let symbols = files.flat_map(|path| Outline::of(context, path).unwrap().all().to_vec());
+    let is_marked = |symbol: &Symbol| {
+        let marks = marks.get(&symbol.name);
+        marks.is_some_and(|marks| marks.is.as_ref() == Some(&symbol.place))
+    };
+    let is_local = |symbol: &Symbol| symbol.flags.contains(&Flag::Local);
+    let symbols = symbols.filter(|symbol| !is_local(symbol) || is_marked(symbol));
+    let symbols: Vec<_> = symbols
+        .filter(|symbol| !symbol.own_name.starts_with('['))
+        .collect();
+    // Nobody would look at the other marks of a name that the outline does not have.
+    for (key, _) in marks.iter().filter(|(_, marks)| marks.is.is_some()) {
+        let is_it = |symbol: &Symbol| symbol.name == *key && is_marked(symbol);
+        assert!(symbols.iter().any(is_it), "nobody declares {key}");
+    }
+    symbols
 }
 
 /// # Errors
@@ -267,7 +281,7 @@ fn compare(project: &Project, symbol: &Symbol, marks: &Marks, truth: &Uses) -> S
 fn check(text: &str, every: bool) {
     let (project, marks) = write(text);
     let wanted = match every {
-        true => declared(&project.context()),
+        true => declared(&project.context(), &marks),
         false => all_marked(&marks),
     };
     let wrong = wrong(&project, &marks, &wanted);

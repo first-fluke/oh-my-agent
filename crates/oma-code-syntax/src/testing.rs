@@ -1,11 +1,13 @@
 //! Short ways to say in a test what a text declares.
 
-use oma_code_core::{ProjectPath, SourceText, Symbol};
+use oma_code_core::{ProjectPath, SourceText, Symbol, with_room};
 
 use crate::outline::Outline;
 
+/// On a thread with as much stack as those of a question.
 pub(crate) fn outline(path: &str, text: &str) -> Outline {
-    Outline::read(&ProjectPath::new(path).unwrap(), &SourceText::new(text)).unwrap()
+    let read = || Outline::read(&ProjectPath::new(path).unwrap(), &SourceText::new(text));
+    with_room(read).unwrap()
 }
 
 /// `Method Cart/total Static`: kind, name and flags.

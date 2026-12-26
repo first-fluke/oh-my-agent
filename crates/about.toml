@@ -40,11 +40,6 @@ dragonbox_ecma.clarify = { license = "Apache-2.0 WITH LLVM-exception", files = [
     { path = "LICENSE-Apache2-LLVM", checksum = "624d724f544656ff2f965b3b41e3050133fa042d80292a05330c786a12808cb9" },
 ] }
 
-# The text is not in the package, only in the repository.
-tree-sitter-typescript.clarify = { license = "MIT", git = [
-    { path = "LICENSE", checksum = "49bf33cf78ef5897e4e161ce1517df7de1ae5042a65b6bcfd44401e0fc606559" },
-] }
-
 # It asks for the notices of everybody who has worked on it.
 granit-parser.clarify = { license = "MIT", files = [
     { path = "LICENSE", checksum = "1af262e6647807eecaec988ecf2b783fb8fdbdecba396d582c1aab90615f6845" },

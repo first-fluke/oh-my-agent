@@ -1,65 +1,45 @@
-//! From a text to a tree, and the places that the parser did not understand.
+//! From a text to a tree of tree-sitter, and the places that the parser did not understand.
 
-use std::ops::Range;
 use std::sync::{LazyLock, Once};
 
-use oma_code_core::{Language, ProjectPath};
 use oma_code_memory::c;
-use regex::bytes::{Regex, RegexBuilder};
 use tree_sitter::{Allocator, Node, Parser, Tree, set_allocator};
 
-/// A grammar. JavaScript is read with that of TSX, which knows everything JavaScript has.
+use crate::collect::{Collector, Gap};
+use crate::neutral::Forms;
+
+/// The languages that are read with a grammar of tree-sitter.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Grammar {
-    TypeScript,
-    Tsx,
     Python,
     Dart,
 }
 
 impl Grammar {
-    /// The grammar for a file.
-    pub fn of(path: &ProjectPath) -> Option<Self> {
-        Some(match (Language::of(path)?, path.extension()) {
-            (Language::TypeScript, Some("ts" | "mts" | "cts")) => Self::TypeScript,
-            (Language::TypeScript, _) => Self::Tsx,
-            (Language::Python, _) => Self::Python,
-            (Language::Dart, _) => Self::Dart,
-        })
-    }
-
     fn language(self) -> tree_sitter::Language {
         match self {
-            Self::TypeScript => tree_sitter_typescript::LANGUAGE_TYPESCRIPT,
-            Self::Tsx => tree_sitter_typescript::LANGUAGE_TSX,
             Self::Python => tree_sitter_python::LANGUAGE,
             Self::Dart => tree_sitter_dart::LANGUAGE,
         }
         .into()
     }
+
+    /// Reads the text and hands in what was not understood. `rules` find the declarations in its tree.
+    pub fn read(self, rules: fn(Node, &mut Collector), out: &mut Collector) {
+        let Parsed { tree, gaps } = parse(self, out.whole_text());
+        rules(tree.root_node(), out);
+        let is_balanced = gaps.is_empty() || is_balanced(&tree);
+        out.miss(gaps, is_balanced);
+    }
 }
 
 /// A tree, and the stretches of the text that it does not explain.
-pub(crate) struct Parsed {
-    pub tree: Tree,
-    pub gaps: Vec<Gap>,
-}
-
-/// A stretch of the text that a tree does not explain.
-#[derive(Debug, Clone)]
-pub(crate) struct Gap {
-    pub range: Range<usize>,
-    /// Where the statement or the member around it begins. What stands there in front of the gap can also be something else
-    /// than the tree says.
-    pub begin: usize,
+struct Parsed {
+    tree: Tree,
+    gaps: Vec<Gap>,
 }
 
 impl Gap {
-    pub fn new(range: Range<usize>) -> Self {
-        let begin = range.start;
-        Self { range, begin }
-    }
-
     fn of(node: Node) -> Self {
         let is_part = |node: &Node| {
             let above = node.parent().filter(|above| above.parent().is_some());
@@ -77,15 +57,20 @@ impl Gap {
 
 /// Reads a text. When something is not understood, forms that are valid and that the grammar does not know
 /// are made neutral and the text is read once more. Every place in the tree is one of the original text.
-pub(crate) fn parse(grammar: Grammar, text: &str) -> Parsed {
-    let first = read(grammar, text.as_bytes());
-    if first.gaps.is_empty() {
+fn parse(grammar: Grammar, text: &str) -> Parsed {
+    let first = read(grammar, text);
+    if first.gaps.is_empty() || grammar == Grammar::Dart {
         return first;
     }
-    let second = neutral(grammar, text.as_bytes()).map(|text| read(grammar, &text));
-    match second {
-        Some(second) if second.gaps.len() < first.gaps.len() => second,
-        _ => first,
+    let other = PYTHON.neutral(text);
+    if other == text {
+        return first;
+    }
+    let second = read(grammar, &other);
+    if second.gaps.len() < first.gaps.len() {
+        second
+    } else {
+        first
     }
 }
 
@@ -106,7 +91,7 @@ fn parser() -> Parser {
     Parser::new()
 }
 
-fn read(grammar: Grammar, text: &[u8]) -> Parsed {
+fn read(grammar: Grammar, text: &str) -> Parsed {
     let mut parser = parser();
     parser
         .set_language(&grammar.language())
@@ -142,7 +127,7 @@ fn gaps(grammar: Grammar, tree: &Tree) -> Vec<Gap> {
 
 /// Has every bracket its partner? A parser meets a missing one only somewhere behind it, and until there it understands
 /// everything, but not always as what it is: a member of a class as a statement in the method in front of it.
-pub(crate) fn is_balanced(tree: &Tree) -> bool {
+fn is_balanced(tree: &Tree) -> bool {
     let mut open = Vec::new();
     let mut is_balanced = true;
     walk(tree.root_node(), |node| {
@@ -163,130 +148,18 @@ pub(crate) fn is_balanced(tree: &Tree) -> bool {
     is_balanced && open.is_empty()
 }
 
-/// What stands in the place of a form that the grammar does not know: this text, and its last sign as often as it takes to
-/// make it as long as the form.
-type Instead = &'static str;
-const NOTHING: Instead = " ";
-/// A name of the same length. The text of the file still says what it is called.
-const NAME: Instead = "x_";
-const SHORT_NAME: Instead = "x ";
-const END: Instead = "; ";
-/// It declares a constant, too, and is as long.
-const USING: Instead = "const";
-
-/// Valid forms that a grammar does not know. The first group of each pattern is replaced. None of these
-/// groups holds a declaration, and each has as many opening as closing brackets and quotes.
-type Forms = Vec<(Regex, Instead)>;
-
-fn forms(forms: &[(&str, Instead)]) -> Forms {
-    let compiled = |&(pattern, instead): &(&str, Instead)| {
-        // Blanks and the ends of words are those of ASCII, which needs no tables.
-        let pattern = RegexBuilder::new(pattern).unicode(false).build();
-        (pattern.expect("a test uses every pattern"), instead)
-    };
-    forms.iter().map(compiled).collect()
-}
-
-static TYPESCRIPT: LazyLock<Forms> = LazyLock::new(|| {
-    forms(&[
-        // load<typeof import("./x")>(), and import("./x").Name[] as a type
-        (r#"\b(import\s*\(\s*(?:"[^"\n]*"|'[^'\n]*')\s*\))"#, NAME),
-        // export type * from "./x"
-        (r"\bexport\s+(type)\s*\*", NOTHING),
-        // import defer * as x from "./x"
-        (r"\bimport\s+(defer)\s+\*", NOTHING),
-        // interface Box<in out T>, also with a comment in front of it
-        (
-            r"[<,](?:\s|//[^\n]*\n|/\*[^*]*\*+(?:[^/*][^*]*\*+)*/)*(in\s+out|in|out)\s+[A-Za-z_$]",
-            NOTHING,
-        ),
-        // static accessor size = 1
-        (r#"\b(accessor)\s+[A-Za-z_$#\["']"#, NOTHING),
-        // { abstract: boolean }, and class Box { abstract = false }
-        (r"\b(abstract|accessor)\s*\??\s*[:(=;]", NAME),
-        // sql<{ total?: number }[]>`select total`. Nothing here ends a statement or calls something, so what stands between
-        // the brackets is a type.
-        (
-            r"(?x) [\w$)\]] (< \s*
-                (?: [\w\x20\t$.\[\]-] | \s* [,|&] \s* | '[^'\n]*' | \x22[^\x22\n]*\x22
-                  | \{ (?: [^{}`=] | => | \{ (?: [^{}`=] | => | \{ (?: [^{}`=] | => )* \} )* \} )* \}
-                  | \( [\w\s$.,|&'\x22\[\]-]* \) \[
-                  | < (?: [\w\s$.,|&'\x22\[\]-] | < [\w\s$.,|&'\x22\[\]-]* >
-                        | \{ (?: [^{}`=] | => | \{ (?: [^{}`=] | => )* \} )* \} )* >
-                )* \s* >) \s* `",
-            NOTHING,
-        ),
-        // `no \`${Name}\`` as a type
-        (r"(\\[`\\${}nt])", NOTHING),
-        // Where the line before has no semicolon, a form of a function with type parameters, and a property with this name:
-        // interface Load { (): Cart
-        //   <T>(key: T): Cart
-        //   in: string }
-        (
-            r"(?x) (?: [\w$)\]}'\x22`] | [^=]> ) (?: \s | //[^\n]*\n | /\*[^*]*\*+(?:[^/*][^*]*\*+)*/ )* \n
-                [\x20\t]* ([\x20\t]) < \s* (?: const \s+ )? [A-Za-z_$][\w$]* \s* (?: [,=] | > \s* \( | extends \s )",
-            END,
-        ),
-        (
-            r"(?x) (?: [\w$)\]}'\x22`] | [^=]> ) (?: \s | //[^\n]*\n | /\*[^*]*\*+(?:[^/*][^*]*\*+)*/ )* \n
-                [\x20\t]* (in) \s* \?? :",
-            NAME,
-        ),
-        // [symbol: string, type?: Cart]
-        (
-            r"\[[\s.]*(any|boolean|never|number|object|string|symbol|type|unknown)\s*\??\s*:",
-            NAME,
-        ),
-        (
-            r"\[[^\[\]{}()]*,[\s.]*(any|boolean|never|number|object|string|symbol|type|unknown)\s*\??\s*:",
-            NAME,
-        ),
-        // load<[Cart?]>(cart)
-        (r"(\?)\s*[\],]", NOTHING),
-        // (typeof undefined | string)[]
-        (r"\btypeof\s+(undefined)\b", NAME),
-        // using cart: Cart = open(), and a parameter with this name
-        (r"\b(await)[ \t]+using[ \t]+[A-Za-z_$]", NOTHING),
-        (r"\b(using)[ \t]+[A-Za-z_$][\w$]*\s*[:=]", USING),
-        (r"\b(using)\s*[^\w$\s]", NAME),
-    ])
-});
-
+/// Forms that the grammar of Python does not know.
 static PYTHON: LazyLock<Forms> = LazyLock::new(|| {
-    forms(&[
+    Forms::new(&[
         // lazy import json, since Python 3.15
-        (r"(?m)^[ \t]*lazy([ \t])[ \t]*(?:import|from)\b", END),
+        (r"(?m)^[ \t]*lazy([ \t])[ \t]*(?:import|from)\b", "; "),
         // class Box[T: Shape = Square], since Python 3.13; up to two brackets lie inside of each other
         (
             r"\b(?:class|def|type)\s+\w+\s*\[\s*((?:[^\[\]]|\[(?:[^\[\]]|\[[^\[\]]*\])*\])+)\]",
-            SHORT_NAME,
+            "x ",
         ),
     ])
 });
-
-/// The text with every known form made neutral. Nothing when it has none.
-fn neutral(grammar: Grammar, text: &[u8]) -> Option<Vec<u8>> {
-    let forms = match grammar {
-        Grammar::TypeScript | Grammar::Tsx => &*TYPESCRIPT,
-        Grammar::Python => &*PYTHON,
-        Grammar::Dart => return None,
-    };
-    let mut changed: Option<Vec<u8>> = None;
-    for (pattern, instead) in forms {
-        for found in pattern.captures_iter(text) {
-            let group = found.get(1).expect("every pattern has one group");
-            let bytes = &mut changed.get_or_insert_with(|| text.to_vec())[group.range()];
-            let last = instead.bytes().last().expect("none of them is empty");
-            let instead = instead.bytes().chain(std::iter::repeat(last));
-            for (byte, other) in bytes.iter_mut().zip(instead) {
-                if !matches!(byte, b'\n' | b'\r') {
-                    *byte = other;
-                }
-            }
-        }
-    }
-    changed
-}
 
 /// Visits what lies inside of a node, in the order of the text. `visit` says whether the inside of a node
 /// is visited, too.
@@ -327,13 +200,6 @@ pub(crate) fn has(node: Node, kinds: &[&str]) -> bool {
 mod tests {
     use super::*;
 
-    const ALL: [Grammar; 4] = [
-        Grammar::TypeScript,
-        Grammar::Tsx,
-        Grammar::Python,
-        Grammar::Dart,
-    ];
-
     fn unread(grammar: Grammar, text: &str) -> Vec<&str> {
         let gaps = parse(grammar, text).gaps;
         gaps.into_iter().map(|gap| &text[gap.range]).collect()
@@ -341,24 +207,8 @@ mod tests {
 
     #[test]
     fn every_grammar_loads() {
-        for grammar in ALL {
-            assert!(read(grammar, b"").gaps.is_empty(), "{grammar:?}");
-        }
-    }
-
-    #[test]
-    fn the_ending_decides() {
-        for (path, grammar) in [
-            ("a.d.ts", Some(Grammar::TypeScript)),
-            ("src/b.mts", Some(Grammar::TypeScript)),
-            ("c.tsx", Some(Grammar::Tsx)),
-            ("d.cjs", Some(Grammar::Tsx)),
-            ("e.pyi", Some(Grammar::Python)),
-            ("f.dart", Some(Grammar::Dart)),
-            ("g.rs", None),
-            ("ts", None),
-        ] {
-            assert_eq!(Grammar::of(&ProjectPath::new(path).unwrap()), grammar);
+        for grammar in [Grammar::Python, Grammar::Dart] {
+            assert!(read(grammar, "").gaps.is_empty(), "{grammar:?}");
         }
     }
 
@@ -366,49 +216,13 @@ mod tests {
     #[test]
     fn known_forms_leave_no_gap() {
         for text in [
-            r#"const a = await load<typeof import("./x")>();"#,
-            r#"type A = { b?: import("./x").B["c"]; d: import('./y').D[] };"#,
-            r#"export type * from "./x";"#,
-            r#"export type * as x from "./x";"#,
-            r#"import defer * as x from "./x";"#,
-            "type A<in out T, in U, out V> = T;",
-            "class A { static accessor x = 1; private static accessor #y = 2; }",
-            "interface A { abstract: boolean; b(): void }",
-            "class A { abstract: boolean; accessor?: string }",
-            "interface A { abstract(): void }",
-            "type A<\n  /** @ts-ignore: * and **\n   */\n  out T,\n  // and in\n  in U = T,\n> = T;",
-            "const a = b<{ c?: string; d: E }>`x`;",
-            "const a = await b.c<{ d: string }[]>`x`.e(1);",
-            "const a = b<string[]>`x` + c<'d'[] | undefined[]>`x` + (b)<(string | null)[]>`x`;",
-            "const a = b<C<{ d: (e: string) => { f?: G<H> } }>[]>`x`;",
-            "const a = b<\n  | C[]\n  | { d: { e: { f: 1 } } }\n>`x`;",
-            "type A<B extends string> = `\\`${B}\\` is \\\\ or \\n`;",
-            "interface A {\n  (): B\n  <C>(c: C): B\n  // d\n  /** e */\n  <\n    const C extends B,\n  >(c: C): D[]\n}",
-            "const a = <B>(b: B) =>\n  <C>(c: C): D<C> => c; type E<in F> = F;",
-            "type A = [symbol: string, ...type: C[]]; type D = [b: Map<E, F>, any?: G];",
-            "interface A {\n  b: string\n  // d\n  in?: 'c'\n}",
-            "class A { abstract = false; accessor; }",
-            "const a = b<[C?]>(d), e = b<[C?, D?]>(d);",
-            "function a(...b: (typeof undefined | string)[]) {}",
-            "function a() { using b: C = d(); }",
-            "async function a() { await using b: C = d(); }",
-            "type A = { b(using: C): D; e(f: G, using?: C): void }",
-            "const a = { b(c, using) { return [...using, using.d, { using }]; } };",
-        ] {
-            assert!(
-                !read(Grammar::TypeScript, text.as_bytes()).gaps.is_empty(),
-                "{text}"
-            );
-            assert_eq!(unread(Grammar::TypeScript, text), [""; 0], "{text}");
-        }
-        for text in [
             "lazy import json\n",
             "if x:\n    lazy from . import (a,\n        b as c)\n",
             "class A[T: b.C = int, U: (int, str) = str, *Ts = *tuple[int, ...]]: ...\n",
             "def f[\n    T: list[dict[str, int]] = list[int],\n](a: T, b: int = 3) -> T: ...\n",
             "type A[T = int, **P = [int, str]] = Callable[P, T]\n",
         ] {
-            assert!(!read(Grammar::Python, text.as_bytes()).gaps.is_empty());
+            assert!(!read(Grammar::Python, text).gaps.is_empty());
             assert_eq!(unread(Grammar::Python, text), [""; 0], "{text}");
         }
     }
@@ -416,15 +230,6 @@ mod tests {
     #[test]
     fn what_is_broken_stays_a_gap() {
         for (grammar, text) in [
-            (
-                Grammar::TypeScript,
-                "class A { one() { if (x { } two() {} }",
-            ),
-            (
-                Grammar::TypeScript,
-                "export type * from \"./x\"; const = 1;",
-            ),
-            (Grammar::Tsx, "const a = <div>;"),
             (Grammar::Python, "def a(:\n    pass\n"),
             (Grammar::Dart, "class A { void b( {} }"),
             (Grammar::Dart, "void main() { var = 1; }"),
@@ -433,44 +238,10 @@ mod tests {
         }
     }
 
-    /// What stands between `<` and `>` is not always a type, and what is neutral is lost.
-    #[test]
-    fn no_declaration_becomes_neutral() {
-        for text in [
-            "a<b; function total() {} c>`x`;",
-            "a<b\nfunction total() {}\nc>`x`;",
-            "if (a<b) { let total; } c>`x`;",
-            "for (let a = 0; a<b; a++) { class total {} } c>`x`;",
-            "a<b, total = c>`x`;",
-            "a<b(() => { let total; }) && c>`x`;",
-            "a < b\nlet total\nc > `x`;",
-            "a<b\nlet total\nc>`x`;",
-            "a<b\n{ let total }\nc>`x`;",
-            "interface A { b: B\n  <total>(c: C): D }",
-        ] {
-            let changed = neutral(Grammar::TypeScript, text.as_bytes());
-            let changed = changed.unwrap_or_else(|| text.as_bytes().to_vec());
-            let changed = String::from_utf8(changed).unwrap();
-            assert!(changed.contains("total"), "{changed}");
-        }
-    }
-
-    /// `accessor` is a word like any other, too. Making it neutral must not add a gap.
+    /// Making a form neutral must not add a gap.
     #[test]
     fn the_reading_with_fewer_gaps_counts() {
-        let text = "const = 1; if (accessor in b) {}";
-        assert_eq!(unread(Grammar::TypeScript, text).len(), 1);
-    }
-
-    #[test]
-    fn a_neutral_text_has_the_same_places() {
-        let text = "export type * from \"./한\";\nlet a: import(\"./한\").B[];\r\n";
-        let changed = neutral(Grammar::TypeScript, text.as_bytes()).unwrap();
-        assert_eq!(changed.len(), text.len());
-        let ends = |text: &[u8]| {
-            let ends = text.iter().enumerate().filter(|(_, byte)| **byte == b'\n');
-            ends.map(|(at, _)| at).collect::<Vec<_>>()
-        };
-        assert_eq!(ends(&changed), ends(text.as_bytes()));
+        let text = "def a(:\n    pass\nclass B[C]: pass\n";
+        assert_eq!(unread(Grammar::Python, text).len(), 1);
     }
 }

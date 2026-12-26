@@ -101,6 +101,14 @@ lost; // open:virtual:lost/lost
 token; const shape: Shape = { edge: 1 }; shape.edge; icon; window.app.speed;
 export const view = <Panel machine={machine} aria-label="x" render={(m) => m.speed}>{1}</Panel>;
 export const menu = <Menu.Item machine={machine} />;
+=== src/held.ts
+import { Machine } from "./kinds";
+declare function open(work: () => Machine): Disposable & AsyncDisposable;
+using first = open(() => { const opened = new Machine("a", "b"); return opened; }); // is:first/opened use:first/opened
+export async function hold() {
+  await using second = open(() => { const late = new Machine("a", "b"); late.speed++; return late; }); // is:hold/second/late use:hold/second/late
+  return [first, second];
+}
 === src/again.ts
 export { Machine as Engine, Level as Grade } from './kinds';
 export * as everything from './kinds'; // open:default
