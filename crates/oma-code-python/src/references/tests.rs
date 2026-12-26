@@ -214,6 +214,32 @@ def three[T](left: T):  # is:T use:T
     ]);
 }
 
+/// `total` in `case Cart(total=1)` is the one of the cart, whatever else has this name there.
+#[test]
+fn attributes_in_a_pattern() {
+    check(&[(
+        "shop.py",
+        r"
+class Cart:
+    total = 1  # is:Cart/total
+    size = 2  # is:Cart/size
+
+def pay(cart):
+    match cart:
+        case Cart(
+            total=  # use:Cart/total
+            total,  # is:total
+            size=3,  # use:Cart/size
+        ):
+            return total  # use:total
+
+size = 1  # is:size
+match size:  # use:size
+    case Cart(size=1): ...  # use:Cart/size
+",
+    )]);
+}
+
 /// The module has the name, but from an import that nobody can follow.
 #[test]
 fn a_star_that_leads_nowhere() {

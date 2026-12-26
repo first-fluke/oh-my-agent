@@ -2,7 +2,10 @@
 
 use ruff_db::files::{File, FilePath, system_path_to_file};
 use ruff_db::panic::catch_unwind;
+use ruff_db::parsed::parsed_module;
 use ruff_db::source::source_text;
+use ruff_python_ast::AnyNodeRef;
+use ruff_python_ast::find_node::covering_node;
 use ruff_text_size::{TextRange, TextSize};
 use ty_ide::{
     NavigationTargets, RangedValue, goto_declaration, goto_definition, goto_type_definition,
@@ -35,7 +38,18 @@ pub fn parts(places: &[(String, Vec<u32>)]) -> Vec<Part<'_>> {
 }
 
 pub fn look(db: &ProjectDatabase, about: About, part: &Part) -> Known {
-    one_by_one(db, part, |file, place| at(db, about, file, place))
+    one_by_one(db, part, |file, place| match about {
+        About::Declaration | About::Definition if is_in_pattern(db, file, place) => Vec::new(),
+        _ => at(db, about, file, place),
+    })
+}
+
+/// Does the name of an attribute stand here, like `total` in `case Cart(total=1)`? `ty` takes it for a name of the
+/// function or the module, and leads to whatever has it there.
+fn is_in_pattern(db: &ProjectDatabase, file: ProgramFile<'_>, place: TextSize) -> bool {
+    let module = parsed_module(db, file.python_file(db)).load(db);
+    let found = covering_node(module.syntax().into(), TextRange::empty(place));
+    found.node().is_identifier() && matches!(found.parent(), Some(AnyNodeRef::PatternKeyword(_)))
 }
 
 /// Does this for every place of a part. What fails at one says nothing about the others.

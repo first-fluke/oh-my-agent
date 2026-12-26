@@ -1043,6 +1043,7 @@ dependencies = [
  "rayon",
  "ruff_db",
  "ruff_notebook",
+ "ruff_python_ast",
  "ruff_python_parser",
  "ruff_ranged_value",
  "ruff_text_size",
