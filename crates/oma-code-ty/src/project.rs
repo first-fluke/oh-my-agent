@@ -9,9 +9,9 @@ use std::thread::{self, Builder, ScopedJoinHandle, available_parallelism};
 use std::time::{Duration, Instant};
 
 use rayon::ThreadPoolBuilder;
+use ruff_db::Db as _;
 use ruff_db::files::{File, system_path_to_file};
 use ruff_db::system::SystemPath;
-use ruff_db::{Db as _, STACK_SIZE};
 use ruff_ranged_value::{RangedValue, ValueSource};
 use serde::de::value::MapDeserializer;
 use serde_json::Value;
@@ -34,6 +34,11 @@ const THREADS: usize = 4;
 /// So many read what a check needs, when it does one file after the other. A third one saves 3 % more of the time, but
 /// takes 3 % more memory.
 const READERS: usize = 2;
+
+/// The stack of each thread that works with `ty`, in bytes. The thread that answers a question has as much: `ty` goes some
+/// calls deeper for each level of the code, and each of them can be the one that comes to the deepest text. Only what is
+/// used of it takes memory, on Windows as well: there the rest is reserved and no more.
+pub const ROOM: usize = 512 * 1024 * 1024;
 
 /// So much time is between two looks at the memory.
 const LOOK: Duration = Duration::from_millis(5);
@@ -263,7 +268,7 @@ impl Project {
                     let _works = works;
                     run(db)
                 };
-                let thread = Builder::new().stack_size(STACK_SIZE);
+                let thread = Builder::new().stack_size(ROOM);
                 thread.spawn_scoped(scope, work).ok()
             };
             // With fewer threads it only takes longer.
@@ -369,11 +374,11 @@ fn needs_bodies(metadata: &ProjectMetadata) -> bool {
     })
 }
 
-/// The threads among which `ty` itself divides work, with as much stack as in its own program.
+/// The threads among which `ty` itself divides work.
 fn start_threads(count: usize) {
     let threads = ThreadPoolBuilder::new().num_threads(count);
     // It fails when they are there already.
-    let _ = threads.stack_size(STACK_SIZE).build_global();
+    let _ = threads.stack_size(ROOM).build_global();
 }
 
 /// What `oma-code` sets itself, on top of what the project says.
@@ -392,7 +397,7 @@ fn own_settings(settings: &Value) -> Said<Options> {
 mod tests {
     use std::sync::atomic::AtomicU32;
 
-    use oma_code_core::testing;
+    use oma_code_core::{testing, with_room};
     use serde_json::json;
 
     use super::*;
@@ -420,14 +425,11 @@ mod tests {
         begun.unwrap()
     }
 
+    /// Written as `ty` writes it, on Windows as well.
     fn absolute(project: &testing::Project, file: &str) -> String {
-        project
-            .root()
-            .path()
-            .join(file)
-            .to_str()
-            .unwrap()
-            .to_owned()
+        let mut path = project.root().path().to_owned();
+        path.extend(file.split('/'));
+        path.to_str().unwrap().to_owned()
     }
 
     /// The places that `ty` finds for one place, each with its file.
@@ -852,6 +854,20 @@ class HasName(Named): ...
     /// Here `ty` sees that it has to end.
     fn look_up(db: &impl ruff_db::Db) {
         db.unwind_if_revision_cancelled();
+    }
+
+    /// Each thread can be the one that comes to a deep text. Without room for that the whole process ends.
+    #[test]
+    fn deep_texts() {
+        let deep = ["1"; 40_000].join(" + ");
+        let text = format!("size = {deep}\nname: str = size\n");
+        let names = ["a.py", "b.py", "c.py", "d.py"];
+        let (project, mut ty) = begun(&names.map(|file| (file, &*text)));
+        let files = names.map(|file| absolute(&project, file));
+        // The others go through these texts, and this one takes apart what they know of them.
+        let said = with_room(move || ty.check(&files)).unwrap();
+        let errors = said.into_iter().map(|said| said.unwrap().len());
+        assert_eq!(Vec::from_iter(errors), [1; 4]);
     }
 
     /// The first step of each thread never ends by itself. They all give up, and then it is one after the other.

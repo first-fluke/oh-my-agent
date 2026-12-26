@@ -144,8 +144,8 @@ at once. After an answer the process ends without taking the compiler apart. Whe
 same question, as for the errors in a folder with several languages, the compiler gives its memory back first.
 
 The question has a stack of 512 MB, as much as `tsrs` gives its own threads, because a compiler goes some calls deeper for
-each level of the code. When the stack is full all the same, the process ends, and `mcp` answers that and how. A panic of the
-compiler is the failure of one question to it, and the answer names the place.
+each level of the code. So have the threads that work with `ty`. When the stack is full all the same, the process ends, and
+`mcp` answers that and how. A panic of the compiler is the failure of one question to it, and the answer names the place.
 
 Its library is a part of `oma-code`, too. When an answer names a place there, the file is written to
 `oma-code-<user>/typescript/<version>` in the temporary folder, where somebody can open it. When it cannot be written, the

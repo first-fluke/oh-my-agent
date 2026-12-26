@@ -8,7 +8,6 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::thread::{self, Builder};
 
-use ruff_db::STACK_SIZE;
 use ruff_db::files::{File, vendored_path_to_file};
 use ruff_db::parsed::parsed_module;
 use ruff_db::vendored::VendoredPath;
@@ -20,6 +19,7 @@ use ty_python_core::semantic_index;
 use ty_python_semantic::Db as _;
 
 use crate::places::safely;
+use crate::project::ROOM;
 
 /// Nearly every check needs these files of the standard library. The longest ones come first.
 const USUAL: [&str; 10] = [
@@ -45,7 +45,7 @@ pub fn read(db: &ProjectDatabase, asked: &[File], threads: usize) {
     thread::scope(|scope| {
         for _ in 1..threads {
             let (db, work) = (db.clone(), &work);
-            let thread = Builder::new().stack_size(STACK_SIZE);
+            let thread = Builder::new().stack_size(ROOM);
             // Without it the others only have more to do.
             let _ = thread.spawn_scoped(scope, move || work.all(&db));
         }
