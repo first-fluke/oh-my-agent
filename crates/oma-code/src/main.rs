@@ -110,8 +110,23 @@ fn forget_settings() {
     }
 }
 
+/// So many threads of the compiler of TypeScript read a project, or fewer on a small computer. Each one keeps memory of its
+/// own, and more of them are no faster.
+const THREADS: usize = 6;
+
+/// Says how many threads that compiler has, unless somebody else does. It only looks for that in the environment.
+fn limit_threads() {
+    const NAME: &str = "RAYON_NUM_THREADS";
+    if std::env::var_os(NAME).is_none() {
+        let there = std::thread::available_parallelism().map_or(1, usize::from);
+        // SAFETY: this is the only thread of the program, so nobody else reads the environment now.
+        unsafe { std::env::set_var(NAME, there.min(THREADS).to_string()) };
+    }
+}
+
 fn main() -> ExitCode {
     forget_settings();
+    limit_threads();
     // One that is closed cannot be changed, and says so when it is used.
     #[cfg(unix)]
     let _ = let_streams_wait();
