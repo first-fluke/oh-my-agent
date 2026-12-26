@@ -1,5 +1,12 @@
 # Changelog
 
+## [20.10.2](https://github.com/first-fluke/oh-my-agent/compare/web-v20.10.1...web-v20.10.2) (2026-12-26)
+
+
+### Documentation
+
+* **code:** say what a small trial with an agent showed ([#1773](https://github.com/first-fluke/oh-my-agent/issues/1773)) ([0e94f82](https://github.com/first-fluke/oh-my-agent/commit/0e94f823d19838177fc695cf1e5ccd66624f5014))
+
 ## [20.10.1](https://github.com/first-fluke/oh-my-agent/compare/web-v20.10.0...web-v20.10.1) (2026-12-26)
 
 
