@@ -258,6 +258,13 @@ impl<'f> Origins<'f> {
             {
                 self.part(&there, name)
             }
+            // The installed package may have a longer name than its directory.
+            // Check the child too, even when we cannot find the parent.
+            Origin::Foreign(_)
+                if !is_standard(&module) && self.files.can_have(&whole) != Ok(false) =>
+            {
+                Some(Origin::Unclear)
+            }
             origin => self.member(&origin, name),
         });
         match (taken, part) {

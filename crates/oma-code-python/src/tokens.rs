@@ -671,12 +671,19 @@ impl Tokens {
         })
     }
 
+    /// Does an assignment read its target first? Some operators span two tokens.
+    pub fn is_update(&self, sign: usize) -> bool {
+        match self.text(sign) {
+            "/" | "**" | "<" | ">" => self.text(sign + 1).ends_with('='),
+            sign => sign.ends_with('=') && !matches!(sign, "=" | "==" | "!=" | "<=" | ">=" | ":="),
+        }
+    }
+
     /// Does a name in the body of a class mean that of the module? It does until the class has made one of its
     /// `own`: `total = total`.
     pub fn is_of_module(&self, name: usize, own: &[usize]) -> bool {
         // `total += 1` makes it from the other one.
-        let next = self.text(name + 1);
-        let is_only_made = own.contains(&name) && (next == "=" || !next.ends_with('='));
+        let is_only_made = own.contains(&name) && !self.is_update(name + 1);
         if own.is_empty() || is_only_made || self.role_of(name) != Role::Name {
             return false;
         }

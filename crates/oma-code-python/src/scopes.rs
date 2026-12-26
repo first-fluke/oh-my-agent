@@ -513,8 +513,7 @@ impl<'t> Reader<'t> {
             // `total: int`
             ":" => at == first,
             // `total //= 2` has two tokens there.
-            "/" | "**" | "<" | ">" => tokens.text(sign + 1).ends_with('='),
-            sign => sign.ends_with('=') && !matches!(sign, "==" | "!=" | "<=" | ">=" | ":="),
+            _ => tokens.is_update(sign),
         }
     }
 
