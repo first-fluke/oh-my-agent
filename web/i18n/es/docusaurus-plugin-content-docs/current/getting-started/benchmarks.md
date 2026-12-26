@@ -145,7 +145,7 @@ La mediana para una pregunta cuando todo está caliente, y entre paréntesis el 
 
 ### En manos de un agente
 
-Estas preguntas muestran si una respuesta es correcta, no si un agente trabaja mejor con ella. Una pequeña prueba el 27 de diciembre de 2026 miró eso: Claude Code con Sonnet 5.6 hizo tres tareas en tres proyectos públicos, dos veces cada una solo con búsqueda de texto, con `oma-code 0.3.1`, con Serena 2.1.0 y con Gortex 0.64.14. Las 24 ejecuciones resolvieron su tarea, así que la prueba no dice nada sobre qué herramienta ayuda a resolver más. Ninguna herramienta abarató el trabajo. Frente a la búsqueda de texto sola, `oma-code` costó 1.12 veces más, Serena 1.10 veces y Gortex 1.63 veces. Para `oma-code` y Serena esto puede ser azar. Gortex casi nunca reportó un error tras un cambio en el ordenador Windows de la prueba, así que su cifra puede variar en otro entorno.
+Estas preguntas muestran si una respuesta es correcta, no si un agente trabaja mejor con ella. Una pequeña prueba el 27 de diciembre de 2026 miró eso: Claude Code con Sonnet 5.6 hizo tres tareas en tres proyectos públicos, dos veces cada una solo con búsqueda de texto, con `oma-code 0.3.1`, con Serena 2.1.0 y con Gortex 0.64.14. Las 24 ejecuciones resolvieron su tarea, así que la prueba no dice nada sobre qué herramienta ayuda a resolver más. Ninguna herramienta abarató el trabajo. `oma-code` costó 1.12 veces lo que costó la búsqueda de texto sola, Serena 1.10 veces y Gortex 1.63 veces. Para `oma-code` y Serena esto puede ser azar. Gortex casi nunca reportó un error tras un cambio en el ordenador Windows de la prueba, así que su cifra puede variar en otro entorno.
 
 ### Qué no es justo o no es seguro
 
