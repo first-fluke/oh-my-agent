@@ -132,7 +132,9 @@ describe("resume", () => {
           {
             status: "ready",
             due: "agent",
-            reason: `The claim of the last run does not hold any more: the delivered file ${file} is not what was claimed; repro failed with exit code 1 in a recheck, and ${file} had changed since it passed; ${file} is not as it was when suite ran`,
+            reason: expect.stringContaining(
+              `The claim of the last run does not hold any more: the delivered file ${file} is not what was claimed; repro failed with exit code 1 in a recheck, and ${file} had changed since it passed; ${file} is not as it was when suite ran`,
+            ),
           },
         ],
       });

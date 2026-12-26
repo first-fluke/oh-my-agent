@@ -119,8 +119,9 @@ describe("resume without agents", () => {
     const failed = {
       status: "ready",
       due: "agent",
-      reason:
+      reason: expect.stringContaining(
         "The claim of the last run does not hold any more: repro failed with exit code 1 in a recheck, and lib/util.mjs had changed since it passed; lib/util.mjs changed after suite ran",
+      ),
     };
     expect(await app.decide()).toMatchObject({
       ok: false,
@@ -222,8 +223,9 @@ describe("resume without agents", () => {
             taskId: "c",
             status: "ready",
             due: "agent",
-            reason:
+            reason: expect.stringContaining(
               "The claim of the last run does not hold any more: usage failed with exit code 1 in a recheck, and lib/limit.mjs had changed since it passed",
+            ),
           },
         ],
       });

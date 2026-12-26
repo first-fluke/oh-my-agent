@@ -55,6 +55,7 @@ import {
   recordAgentDecisions,
   verifyAgentDecisions,
 } from "./agent-decisions.js";
+import { placeOfAgent } from "./check-place.js";
 import {
   hasProjectionSources,
   syncCoordinationViews,
@@ -137,6 +138,11 @@ export interface VerificationReceipt {
   recheck?: boolean;
   /** No other run was at work in the folder, so what changed is its own output. */
   alone?: boolean;
+  /**
+   * The session of an agent in which it ran, with the signs of a sandbox. Not
+   * there when it ran outside of every agent, and in receipts of older releases.
+   */
+  place?: string;
 }
 export interface AgentRun {
   schemaVersion: 1;
@@ -279,6 +285,7 @@ export const RunSchema = z.object({
       tree: treesSchema.optional(),
       recheck: z.boolean().optional(),
       alone: z.boolean().optional(),
+      place: z.string().min(1).optional(),
     }),
   ),
   changedFiles: z.array(z.string()),
@@ -708,7 +715,7 @@ export function isAtWork({ status, runnerPid }: AgentRun): boolean {
  * the first try: right work with a mere remark among its open points is refused.
  */
 const CLAIM_LISTS =
-  'Claim "completed" only when all of the work is done and its required checks pass. A required check that you could not run is the one exception: say so in "notes", and OMA runs it itself. "unresolved" lists what the task still lacks, such as an acceptance criterion that is not met or a doubt about your own work. One entry there blocks the claim, so claim "partial" then. "notes" lists what else a person should know, such as an old failure somewhere else or a change that is not yours.';
+  'Claim "completed" only when all of the work is done and its required checks pass. The one exception is a required check that could not run, or that failed only because of the place where you work: no network, a missing tool, no login. Claim "completed" all the same and say so in "notes", and OMA runs it itself. A check that fails because of the work is no such case. "unresolved" lists what the task still lacks, such as an acceptance criterion that is not met or a doubt about your own work. One entry there blocks the claim, so claim "partial" then. "notes" lists what else a person should know, such as an old failure somewhere else or a change that is not yours.';
 
 export function agentResultInstructions(
   root: string,
@@ -831,6 +838,7 @@ function recordVerification(
       ? { tree: { before: treeBefore, after: treeAfter } }
       : {}),
     alone: runsBeside(root, run, startedAt)?.length === 0,
+    place: placeOfAgent(run),
   };
   // Verification commands run serially per run, so no receipt gets lost.
   updateAgentRun(root, runId, (latest) => {

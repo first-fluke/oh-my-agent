@@ -16,9 +16,10 @@ OMA는 에이전트 결과를 단순한 프로세스 종료 코드가 아니라 
 
 | 상태와 이유 | 의미 | 다음 단계 |
 | --- | --- | --- |
-| `ready`, `due: "recheck"` | 검사가 실행되지 않았거나, 검사 뒤 파일이나 의존 작업이 바뀜 | `oma agent resume SESSION_ID --no-agents`를 실행하세요. OMA가 검사를 실행하며 모두 통과하면 클레임이 유지됩니다 |
+| `ready`, `due: "recheck"` | 검사가 실행되지 않았거나, 검사 뒤 파일이나 의존 작업이 바뀌었거나, 에이전트 세션에서만 실패함 | `oma agent resume SESSION_ID --no-agents`를 실행하세요. OMA가 검사를 실행하며 모두 통과하면 클레임이 유지됩니다 |
 | `ready`, `TASK goes first, because its last run has left FILE changed` | 아직 끝나지 않은 다른 작업이 이 작업의 전달 파일을 바꿔 놓음 | `oma agent resume SESSION_ID`를 실행하세요. 그 작업의 에이전트를 먼저 시작합니다. 새 클레임이 그 파일을 담으면 이 작업도 다시 유효해집니다 |
 | `ready`, `due: "agent"` | 작업이 끝나지 않음: 검사 실패, `unresolved` 항목, 또는 에이전트 오류 종료 | 직접 고치거나 `oma agent resume SESSION_ID`로 에이전트를 시작하세요 |
+| `ready` 또는 `blocked`, `... If something else than the files is the reason, ...` | 검사가 실패한 뒤 바뀐 것이 없음. 작업이 잘못되었을 수도 있지만 샌드박스, 만료된 로그인, 꺼져 있던 서비스가 원인일 수도 있음 | 작업이 원인이 아니라면 그 원인을 해결하고 [검사를 다시 실행하세요](#run-a-failed-check-again---rerun-failed): `oma agent resume SESSION_ID --no-agents --rerun-failed` |
 | `blocked`, `A current contract with retry_policy=safe is required ...` | 작업이 끝나지 않았지만 정책이 `manual`(기본값)이라 OMA가 에이전트를 시작할 수 없음. 이유의 나머지 부분이 원인을 알려 줌 | 직접 고치거나 새 실행을 시작하세요 |
 | `blocked`, `WORKFLOW_EVIDENCE_FAILURE: ... a delivered file is not what was claimed` | 검사는 통과했지만 전달 파일이 바뀌었고, 지금 내용을 담은 나중 클레임도 없음 | [파일 복원 또는 새 내용 클레임](#restore-a-changed-delivered-file) |
 | `blocked`, `WORKFLOW_EVIDENCE_FAILURE: ... its claim does not hold` | 검사는 통과했지만 클레임에 필수 결정, 필드, 또는 전달 파일이 빠짐 | 수정한 클레임으로 새 실행을 한 번 시작하세요 |
@@ -29,7 +30,9 @@ OMA는 에이전트 결과를 단순한 프로세스 종료 코드가 아니라 
 
 **직접 고칠 때**는 파일을 수정한 뒤 `oma agent resume SESSION_ID --no-agents`를 실행하세요. 파일이 바뀌었으므로 OMA가 검사를 다시 실행하며, 통과하면 기존 클레임이 유지됩니다. 새 클레임, 새 실행, 시도 횟수가 필요 없고 `retry_policy: "manual"`에서도 동작합니다.
 
-**새 실행을 시작**해야 하는 경우는 파일 수정만으로 해결되지 않을 때입니다. 끝난 실행의 클레임은 바뀌지 않으므로, 미해결 항목이 해결되었거나 단순 참고 사항이었을 때(이번에는 `notes`에 적으세요), 필수 결정이 빠졌을 때, 또는 네트워크 끊김처럼 프로젝트 밖의 원인으로 검사가 실패했을 때는 새 실행이 필요합니다.
+**실패한 검사를 다시 실행**해야 하는 경우는 파일은 맞지만 네트워크가 없는 샌드박스나 꺼져 있던 서비스처럼 다른 원인이 있었을 때입니다. 원인을 해결한 뒤 `oma agent resume SESSION_ID --no-agents --rerun-failed`를 실행하세요. 이때도 새 클레임, 새 실행, 시도 횟수가 필요 없습니다.
+
+**새 실행을 시작**해야 하는 경우는 두 방법 모두 도움이 되지 않을 때입니다. 끝난 실행의 클레임은 바뀌지 않으므로, 미해결 항목이 해결되었거나 단순 참고 사항이었을 때(이번에는 `notes`에 적으세요), 또는 필수 결정이 빠졌을 때는 새 실행이 필요합니다.
 
 계획이 있는 세션만 재개할 수 있습니다. 계획이 없으면 `finish` 출력의 `unresolved`에서 이유를 확인하세요.
 
@@ -152,10 +155,13 @@ oma agent verify 492b44a0-e5db-47e9-b9b3-47f673a333d0 --required
       "before": "3a3f0841…",
       "after": "3a3f0841…"
     },
-    "alone": true
+    "alone": true,
+    "place": "claude"
   }
 ]
 ```
+
+`place`는 어느 에이전트의 세션에서 검사를 실행했는지를 샌드박스 표시와 함께 나타냅니다. 예를 들면 `codex (CODEX_SANDBOX_NETWORK_DISABLED)`입니다. 자신의 터미널에서 직접 실행한 검사의 기록에는 `place`가 없습니다.
 
 단일 명령 하나를 직접 기록할 수도 있습니다.
 
@@ -198,7 +204,7 @@ oma agent verify 492b44a0-e5db-47e9-b9b3-47f673a333d0 -- git diff --check -- REA
 - `changedFiles`에는 바꾸거나 옮기거나 지운 파일을 모두 적습니다. OMA는 이 파일들의 해시를 기록해 두고, [여러 작업이 함께 쓰는 파일](#files-that-several-tasks-write)을 어느 실행이 맡고 있는지 나중에 판단합니다.
 - `unresolved`에는 충족하지 못한 기준이나 본인 작업의 의문처럼 아직 끝나지 않은 항목을 적습니다. 항목이 하나라도 있으면 클레임이 막히므로 `partial`로 보고하세요.
 - `notes`에는 `main`에 원래 있던 실패나 본인이 고치지 않은 변경처럼 사람이 알아 두면 좋은 내용을 적습니다. 메모는 클레임을 막지 않으며 `finish`, `resume`, `spawn`이 출력합니다.
-- 네트워크가 없는 환경 등에서 필수 검사를 직접 실행하지 못했다면 `status`를 `completed`로 두고 그 이유를 `notes`에 적은 뒤 `finish`가 검사를 실행하게 두세요. `finish`도 같은 제한된 샌드박스 안에서 실행된다면 `--no-recheck`를 붙이고, 샌드박스 밖에서 `oma agent resume SESSION_ID --no-agents`를 실행해 검사를 돌리세요.
+- 필수 검사를 실행하지 못했거나, 작업하는 환경 때문에만(네트워크 없음, 도구 없음, 로그인 없음) 실패했다면 `status`를 `completed`로 두고 `notes`에 그 사실을 적으세요. OMA가 그 검사를 직접 실행합니다. `finish`도 같은 샌드박스 안에서 실행되면 검사가 거기서도 실패하므로 실행은 일단 `failed`로 끝납니다. 다음에 [다른 환경에서](#run-a-failed-check-again---rerun-failed) 판단할 때 그 검사를 한 번 더 실행합니다. 작업이 잘못되어 실패한 검사는 여기에 해당하지 않습니다.
 - `artifacts`에는 프로젝트 루트 기준 경로로 일반 파일을 적습니다. `finish`는 10 MB 이하의 전달 파일 사본을 실행 기록 옆에 보관합니다.
 - `verificationSkipped`는 실행할 검사가 없는 검토에만 쓰며, 실패한 검사를 덮어쓰지 못합니다.
 
@@ -309,7 +315,7 @@ flowchart TD
   claim -->|no| covered{"Every check passed, and nothing changed that they cover?"}
   covered -->|"yes: WORKFLOW_EVIDENCE_FAILURE"| blocked
   covered -->|no| safe
-  claim -->|yes| stale{"Pinned check missing, or a file or a dependency changed since it ran?"}
+  claim -->|yes| stale{"Pinned check missing, failed only at another place, or a file or a dependency changed since it ran?"}
   stale -->|yes| recheck["ready (due: recheck)"]
   recheck -->|"resume runs checks: one fails"| safe
   recheck -->|"resume runs checks: all pass"| files{"Every delivered file as claimed, or named as it is now by a later accepted claim?"}
@@ -328,7 +334,7 @@ flowchart TD
 `resume`의 핵심 규칙은 다음과 같습니다.
 
 - **재검사에는 `retry_policy: "safe"`가 필요 없으며 시도 횟수도 쓰지 않습니다.** 여러 작업이 공유하는 검사는 같은 파일 상태에서 한 번만 실행됩니다.
-- **재검사가 실행되는 조건:** 고정 검사가 아직 실행되지 않았거나, 선언한 입력이 바뀌었거나, 작업 트리의 다른 파일이 바뀌었거나, 상위 작업에 새 에이전트 결과가 생겼을 때입니다. 자체 재검사를 통과한 상위 작업은 최신 상태로 인정됩니다. OMA가 직접 쓰는 파일이나 검사가 실행할 때마다 새로 쓰는 보고서 같은 파일은 변경으로 세지 않습니다.
+- **재검사가 실행되는 조건:** 고정 검사가 아직 실행되지 않았거나, 다른 환경에서만 실패했거나, 선언한 입력이 바뀌었거나, 작업 트리의 다른 파일이 바뀌었거나, 상위 작업에 새 에이전트 결과가 생겼을 때입니다. 자체 재검사를 통과한 상위 작업은 최신 상태로 인정됩니다. OMA가 직접 쓰는 파일이나 검사가 실행할 때마다 새로 쓰는 보고서 같은 파일은 변경으로 세지 않습니다.
 - **마지막 재검사 단계:** 마지막 에이전트가 끝난 뒤 파일이 바뀐 작업에 대해 재검사를 한 번 더 실행하고, 검사를 실행하지 않은 채 파일 상태를 다시 확인합니다. 그때도 실패하거나, 파일이 계속 바뀌거나, 전달 파일이 바뀌었는데 이를 담은 나중 클레임이 없는 작업만 `blocked`가 됩니다.
 - **여러 작업이 함께 쓰는 파일:** 체인지로그 같은 전달 파일은 나중에 수락된 클레임이 지금 내용 그대로 담고 있으면 바뀐 것으로 세지 않습니다. 끝나지 않은 작업이 그 파일을 바꿔 놓았다면 그 작업이 먼저 진행됩니다. [아래 설명](#files-that-several-tasks-write)을 참고하세요.
 - **자동 에이전트 재실행**에는 `retry_policy: "safe"`, 재실행 가능한 프롬프트와 에이전트, 남은 시도 횟수가 필요합니다. 기본 정책은 `manual`입니다. 계획의 `max_attempts` 기본값은 첫 시도를 포함해 `3`이며, `--max-attempts`는 이를 낮출 수만 있고 높일 수는 없습니다.
@@ -371,6 +377,43 @@ oma agent resume demo-1 --max-attempts 2
 ```
 
 OMA는 `~/.oma/u/<profile>/projects/<project-hash>/agent-resume/`에 진행 보고서를 쓰고 세션 잠금을 잡아 두 조정자가 같은 세션을 동시에 재개하지 못하게 합니다. `resume`은 중단된 모델 대화를 이어가는 것이 아니라 새 시도를 시작합니다. 중단된 네이티브 실행은 재개 전에 `partial` 또는 `failed` 클레임으로 마무리하세요.
+
+### 실패한 검사 다시 실행하기 (`--rerun-failed`) {#run-a-failed-check-again---rerun-failed}
+
+파일은 맞는데도 검사가 실패할 수 있습니다. 에이전트의 샌드박스에 네트워크가 없거나, 도구가 없거나, 로그인이 만료되었거나, 서비스가 꺼져 있던 경우입니다. 이때는 파일을 고쳐도 도움이 되지 않습니다.
+
+가장 흔한 경우는 OMA가 스스로 해결합니다. 에이전트 세션에서 실패한 검사는 다른 환경에서 판단할 때 한 번 더 실행됩니다. 자신의 터미널에서 `resume`을 실행할 때나, 스폰된 에이전트의 상위 프로세스가 실행을 마무리할 때가 그렇습니다.
+
+```json
+{
+  "taskId": "docs",
+  "status": "ready",
+  "reason": "A recheck is due, because net failed with exit code 1 in the session of codex (CODEX_SANDBOX_NETWORK_DISABLED). OMA runs net once more here",
+  "due": "recheck",
+  …
+}
+```
+
+같은 환경에서는 그 검사를 다시 실행하지 않습니다. 에이전트 밖에서 실패한 결과는 어디서나 최종이며, 이전 릴리스가 기록한 실패도 마찬가지입니다. 그래서 정말 잘못된 검사는 환경마다 많아야 한 번 실패하고, 통과한 검사는 어디서나 인정됩니다.
+
+그 밖의 경우에는 원인을 해결한 뒤 검사를 다시 실행하도록 요청하세요.
+
+```bash
+oma agent resume demo-1 --no-agents --rerun-failed
+```
+
+그러면 OMA가 모든 클레임의 실패한 검사를 어디서 실패했든 다시 실행합니다. 통과하면 클레임이 유지되고, 누군가 다시 실행을 요청했다는 사실이 기록에 남습니다. 어떤 검사가 대상인지 먼저 보려면 `--dry-run`을 붙이세요. 이 옵션은 `--no-recheck`와 함께 쓸 수 없습니다.
+
+환경의 이름은 명령의 환경 변수에서 나옵니다. 다음 변수는 샌드박스를 나타냅니다.
+
+| 에이전트 | 변수 |
+| --- | --- |
+| Codex | `CODEX_SANDBOX`(macOS에서만), `CODEX_SANDBOX_NETWORK_DISABLED` |
+| Claude Code | `SANDBOX_RUNTIME` |
+| Cursor | `CURSOR_SANDBOX` |
+| Qwen Code | `SANDBOX` |
+
+이런 변수가 없으면 OMA는 샌드박스의 안과 밖을 같은 환경으로 봅니다. 그때는 `--rerun-failed`를 사용하세요. OMA가 환경을 이유로 클레임을 수락하는 일은 없습니다.
 
 ### 자동 재검사 건너뛰기 (`--no-recheck`)
 
@@ -484,6 +527,7 @@ oma agent restore 492b44a0-e5db-47e9-b9b3-47f673a333d0 --dry-run
 | --- | --- | --- |
 | 필수 검사가 실행되지 않았거나 입력이 바뀜 | `oma agent finish` 또는 `oma agent resume SESSION_ID --no-agents`를 실행합니다. | OMA가 누락되거나 오래된 검사를 실행합니다. 통과하면 에이전트를 시작하지 않고 클레임이 유지됩니다. |
 | 필수 검사가 실패함 | `finish` 전이라면 파일을 고치고 `oma agent verify RUN_ID --required`를 다시 실행합니다. `finish` 뒤라면 파일을 고치고 `oma agent resume SESSION_ID --no-agents`를 실행합니다. | 파일이 바뀌었으므로 OMA가 검사를 다시 실행합니다. 통과하면 새 클레임이나 새 실행 없이 기존 클레임이 유지됩니다. |
+| 샌드박스, 만료된 로그인, 꺼져 있던 서비스 때문에 검사가 실패함 | 원인을 해결한 뒤 `oma agent resume SESSION_ID --no-agents --rerun-failed`를 실행합니다. | OMA가 같은 파일에서 실패한 검사를 다시 실행합니다. 통과하면 새 클레임이나 새 실행 없이 기존 클레임이 유지됩니다. |
 | 클레임 뒤 전달 파일이 바뀜 | 이유에 나온 `oma agent restore` 명령을 먼저 `--dry-run`으로 실행해 확인한 뒤 되돌리거나, 새 실행으로 새 내용을 클레임합니다. | 복원하면 클레임이 다시 `reused`가 되고, 새 실행이 새 내용을 클레임합니다. |
 | 클레임을 쓰기 전에 프로세스가 종료됨 | 네이티브 실행은 `partial` 또는 `failed` 클레임으로 마무리합니다. 스폰된 실행은 별도 조치가 필요 없으며 `resume`이 프로세스 종료를 감지합니다. 그다음 `oma agent resume SESSION_ID --dry-run`을 실행합니다. | `safe` 작업은 `ready`(`due: "agent"`), `manual` 작업은 `blocked`가 됩니다. |
 | 의존 작업에 새 에이전트 결과가 생김 | `oma agent resume SESSION_ID --no-agents`(또는 옵션 없이)를 실행합니다. | 의존하는 작업을 먼저 재검사하고, 검사가 실패할 때만 에이전트를 시작합니다. |

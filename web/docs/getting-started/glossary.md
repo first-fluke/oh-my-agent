@@ -86,7 +86,7 @@ A run record is the machine-readable receipt for one agent attempt, stored in th
 
 ### Recheck
 
-A recheck is when OMA runs missing or outdated pinned checks itself on the current files instead of sending a finished task back to an agent. `oma agent finish`, the parent of `oma agent spawn`, and `oma agent resume` all recheck before deciding; if the checks pass, the claim holds and the new receipt records `"recheck": true`. Rechecks run with the caller's permissions: the parent of `spawn` runs them outside the agent's sandbox, a native agent that calls `finish` itself runs them inside it. Pass `--no-recheck` to skip them. See [Agent results and resume](../guide/agent-results-and-resume.md).
+A recheck is when OMA runs missing or outdated pinned checks itself on the current files instead of sending a finished task back to an agent. `oma agent finish`, the parent of `oma agent spawn`, and `oma agent resume` all recheck before deciding; if the checks pass, the claim holds and the new receipt records `"recheck": true`. Rechecks run with the caller's permissions: the parent of `spawn` runs them outside the agent's sandbox, a native agent that calls `finish` itself runs them inside it. So a check that failed in the session of an agent runs once more when somebody decides at another place. `oma agent resume --rerun-failed` runs every failed check again, and `--no-recheck` skips all of them. See [Agent results and resume](../guide/agent-results-and-resume.md).
 
 ## Memory and providers
 

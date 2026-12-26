@@ -20,6 +20,7 @@ import {
   updateAgentRun,
   type VerificationReceipt,
 } from "./agent-results.js";
+import { placeHere } from "./check-place.js";
 import { changedDeliveries, noteChanged } from "./file-claims.js";
 import {
   changedDuring,
@@ -30,6 +31,7 @@ import {
   evidenceRoot,
   FilesNow,
   listed,
+  rerunHint,
   weigh,
 } from "./run-evidence.js";
 
@@ -184,6 +186,7 @@ export class Recheck {
     const after = look(next);
     const finishedAt = new Date().toISOString();
     const alone = runsBeside(this.root, run, startedAt)?.length === 0;
+    const place = placeHere();
     const receipts = new Map<string, VerificationReceipt>();
     for (const [one, { id }] of having) {
       const begin = before.get(one);
@@ -203,6 +206,7 @@ export class Recheck {
           : {}),
         recheck: true,
         alone,
+        place,
       });
     }
     const own = receipts.get(run.runId) as VerificationReceipt;
@@ -336,6 +340,9 @@ export async function finishAndDecide(
         `Nobody has checked this: ${(left as OpenChecks).because}. ${why}To run the checks and decide: oma agent resume ${run.sessionId} --no-agents`,
       );
   }
+  const { evidence: result } = decision;
+  if (result.state === "refused" && result.failed)
+    console.error(rerunHint(run, result.failed));
   decision.run = updateAgentRun(root, runId, (latest) => {
     delete latest.recheckPid;
   });
