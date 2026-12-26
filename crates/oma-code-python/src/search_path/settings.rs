@@ -12,10 +12,21 @@ use crate::files::{Files, PYTEST, tool};
 /// Without one of these a file names no such folder. The second one comes from a plugin that was there before pytest could
 /// do it itself.
 const WORDS: [&str; 3] = ["pythonpath", "python_paths", "PYTHONPATH"];
+/// The option that says what pytest does with the folder of a test.
+const MODE: &str = "--import-mode";
 
-/// What the settings in some folders do, each of which lies in the next one. The folder in which Python looks first stands
-/// first.
-pub fn changes(files: &Files, above: &[ProjectPath]) -> Vec<Change> {
+/// What the settings of the tests do to the folders in which Python looks.
+#[derive(Debug, Default)]
+pub struct Settings {
+    /// The folder in which Python looks first stands first.
+    pub changes: Vec<Change>,
+    /// Does pytest not put the folder of a test in front? With `--import-mode=append` that comes last, and with `importlib`
+    /// Python does not look there at all.
+    pub is_late: bool,
+}
+
+/// The settings in some folders, each of which lies in the next one.
+pub fn settings(files: &Files, above: &[ProjectPath]) -> Settings {
     let read = |folder: &ProjectPath| {
         let names = PYTEST.iter();
         let names = names.filter(|name| files.folders.has_settings(folder, &[**name]));
@@ -28,13 +39,23 @@ pub fn changes(files: &Files, above: &[ProjectPath]) -> Vec<Change> {
     };
     let there: Vec<_> = above.iter().map(read).collect();
     let mut texts = there.iter().flatten().map(|(_, text)| text.as_str());
-    if !texts.any(|text| WORDS.iter().any(|word| text.contains(word))) {
-        return vec![];
+    let words = WORDS.iter().chain([&MODE]);
+    if !texts.any(|text| words.clone().any(|word| text.contains(word))) {
+        return Settings::default();
     }
-    let of_pytest = there.iter().filter_map(|all| {
-        let mut all = all.iter();
-        all.find_map(|(path, text)| of_pytest(files, path, text.as_str()))
-    });
+    // The first file for pytest in each folder, and what it says about one of these options.
+    let options = |names: &[&str]| {
+        let all = there.iter().filter_map(|all| {
+            let mut all = all.iter();
+            all.find_map(|(path, text)| Some((path, option(files, path, text.as_str(), names)?)))
+        });
+        all.collect::<Vec<_>>()
+    };
+    let modes = options(&["addopts"]);
+    let is_late = !modes.is_empty() && modes.iter().all(|(_, words)| is_late(words));
+    let of_pytest = options(&WORDS).into_iter();
+    let of_pytest =
+        of_pytest.map(|(path, folders)| folders_of(path, folders.iter().map(String::as_str)));
     let of_pytest: Vec<_> = of_pytest.collect();
     // With several of them it depends on the folder in which somebody starts pytest.
     let place = match of_pytest.len() {
@@ -54,32 +75,49 @@ pub fn changes(files: &Files, above: &[ProjectPath]) -> Vec<Change> {
         folder: Some(folder),
         when: When::Always,
     });
-    all.collect()
+    Settings {
+        changes: all.collect(),
+        is_late,
+    }
 }
 
-/// What a file names for pytest. Nothing when pytest goes on to the next file, because this one is not for it.
-fn of_pytest(files: &Files, path: &ProjectPath, text: &str) -> Option<Vec<ProjectPath>> {
+/// Do these words choose another import mode than the usual one? The last one counts.
+fn is_late(words: &[String]) -> bool {
+    let words = words.iter().map(|word| word.trim_matches(['"', '\'']));
+    let next = words.clone().skip(1).map(Some).chain([None]);
+    let modes = words.zip(next).filter_map(|(word, next)| {
+        let mode = word.strip_prefix(MODE)?;
+        mode.strip_prefix('=').or(next.filter(|_| mode.is_empty()))
+    });
+    modes.last().is_some_and(|mode| mode != "prepend")
+}
+
+/// What a file says about the first of these options of pytest that it has. Nothing when pytest goes on to the next file,
+/// because this one is not for it.
+fn option(files: &Files, path: &ProjectPath, text: &str, names: &[&str]) -> Option<Vec<String>> {
     let table = files.table(path).filter(|_| path.name().ends_with(".toml"));
-    let folders = match path.name() {
+    let words = match path.name() {
         "pyproject.toml" => {
             let options = tool(table.as_ref()?, &["pytest"])?;
-            listed(options.get("ini_options").unwrap_or(options))
+            listed(options.get("ini_options").unwrap_or(options), names)
         }
         "pytest.toml" | ".pytest.toml" => {
             let options = table.as_ref()?.get("pytest");
-            options.map(listed).unwrap_or_default()
+            options
+                .map(|options| listed(options, names))
+                .unwrap_or_default()
         }
         // These are for pytest, whatever stands in them.
-        "pytest.ini" | ".pytest.ini" => in_section(text, "[pytest]").unwrap_or_default(),
-        "tox.ini" => in_section(text, "[pytest]")?,
-        _ => in_section(text, "[tool:pytest]")?,
+        "pytest.ini" | ".pytest.ini" => in_section(text, "[pytest]", names).unwrap_or_default(),
+        "tox.ini" => in_section(text, "[pytest]", names)?,
+        _ => in_section(text, "[tool:pytest]", names)?,
     };
-    Some(folders_of(path, folders.into_iter()))
+    Some(words.into_iter().map(str::to_owned).collect())
 }
 
-/// The folders in a table with the options of pytest.
-fn listed(options: &Value) -> Vec<&str> {
-    let mut values = WORDS.iter().filter_map(|word| options.get(word));
+/// The words of an option in a table.
+fn listed<'t>(options: &'t Value, names: &[&str]) -> Vec<&'t str> {
+    let mut values = names.iter().filter_map(|name| options.get(name));
     match values.next() {
         Some(Value::String(all)) => all.split_whitespace().collect(),
         Some(Value::Array(all)) => all.iter().filter_map(Value::as_str).collect(),
@@ -87,10 +125,10 @@ fn listed(options: &Value) -> Vec<&str> {
     }
 }
 
-/// The folders in a section of a file like `pytest.ini`. Nothing when it has no such section. A value goes on as long as its
+/// The same in a section of a file like `pytest.ini`. Nothing when it has no such section. A value goes on as long as its
 /// lines start further right.
-fn in_section<'t>(text: &'t str, name: &str) -> Option<Vec<&'t str>> {
-    let mut lines = text.lines().skip_while(|line| line.trim_end() != name);
+fn in_section<'t>(text: &'t str, section: &str, names: &[&str]) -> Option<Vec<&'t str>> {
+    let mut lines = text.lines().skip_while(|line| line.trim_end() != section);
     lines.next()?;
     let (mut is_named, mut all) = (false, Vec::new());
     for line in lines.take_while(|line| !line.starts_with('[')) {
@@ -98,7 +136,7 @@ fn in_section<'t>(text: &'t str, name: &str) -> Option<Vec<&'t str>> {
             line
         } else {
             let (key, value) = line.split_once(['=', ':']).unwrap_or_default();
-            is_named = WORDS.contains(&key.trim_end());
+            is_named = names.contains(&key.trim_end());
             value
         };
         if is_named && !value.trim_start().starts_with(['#', ';']) {

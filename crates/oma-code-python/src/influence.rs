@@ -16,7 +16,7 @@ use oma_code_core::{ProjectPath, Unread};
 
 use crate::files::Files;
 use crate::fixtures::asking;
-use crate::tokens::{Import, Kind, LOADERS, Role, Tokens, in_name};
+use crate::tokens::{Import, Kind, Role, Tokens, in_name};
 use crate::ty::Spot;
 use crate::walk::{Reason, Unsure};
 
@@ -178,8 +178,10 @@ impl Influence {
             };
             // Some are only words in a text. Others are the argument of a call that gives back the module.
             let Some(import) = tokens.import_from(begin) else {
-                let names = LOADERS.iter().filter(|_| tokens.is_import(begin));
-                loaded.extend(names.map(|name| ((*name).to_owned(), number)));
+                if tokens.is_import(begin) {
+                    let names = tokens.loaders().into_iter();
+                    loaded.extend(names.map(|name| (name.to_owned(), number)));
+                }
                 continue;
             };
             all.imports.entry(import.all.start).or_insert(number);
