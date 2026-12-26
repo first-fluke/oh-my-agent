@@ -62,6 +62,10 @@ on:
         description: "After the study: ask OMA 27.6.1 and this release, e.g. 29.10.0, about the stored states (results-asked-again.md; no agent)"
         type: string
         default: ""
+      demo:
+        description: "Build the container of the demonstration (demo/Dockerfile) and run its 13 steps without a network"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -80,7 +84,7 @@ env:
 jobs:
   selftest:
     name: selftest (${{ matrix.os }})
-    if: ${{ github.event_name != 'workflow_dispatch' || (!inputs.selection && !inputs.later_tests && !inputs.heldout && !inputs.dry_run && inputs.contracts == 'none' && inputs.second_pass == 'none' && !inputs.overhead && !inputs.lost_line && inputs.asked_again == '') }}
+    if: ${{ github.event_name != 'workflow_dispatch' || (!inputs.selection && !inputs.later_tests && !inputs.heldout && !inputs.dry_run && inputs.contracts == 'none' && inputs.second_pass == 'none' && !inputs.overhead && !inputs.lost_line && inputs.asked_again == '' && !inputs.demo) }}
     timeout-minutes: 40
     strategy:
       fail-fast: false
@@ -144,7 +148,7 @@ jobs:
   # takes a full clone: the seal rests on the order of commits.
   openhands:
     name: openhands (${{ matrix.os }})
-    if: ${{ github.event_name != 'workflow_dispatch' || (!inputs.selection && !inputs.later_tests && !inputs.heldout && !inputs.dry_run && inputs.contracts == 'none' && inputs.second_pass == 'none' && !inputs.overhead && !inputs.lost_line && inputs.asked_again == '') }}
+    if: ${{ github.event_name != 'workflow_dispatch' || (!inputs.selection && !inputs.later_tests && !inputs.heldout && !inputs.dry_run && inputs.contracts == 'none' && inputs.second_pass == 'none' && !inputs.overhead && !inputs.lost_line && inputs.asked_again == '' && !inputs.demo) }}
     timeout-minutes: 15
     strategy:
       fail-fast: false
@@ -198,7 +202,7 @@ jobs:
   # reproduction tests are the drafting sessions' own.
   tasks:
     name: tasks (${{ matrix.os }}, ${{ matrix.slot }})
-    if: ${{ github.event_name != 'workflow_dispatch' || (!inputs.selection && !inputs.later_tests && !inputs.heldout && !inputs.dry_run && inputs.contracts == 'none' && inputs.second_pass == 'none' && !inputs.overhead && !inputs.lost_line && inputs.asked_again == '') }}
+    if: ${{ github.event_name != 'workflow_dispatch' || (!inputs.selection && !inputs.later_tests && !inputs.heldout && !inputs.dry_run && inputs.contracts == 'none' && inputs.second_pass == 'none' && !inputs.overhead && !inputs.lost_line && inputs.asked_again == '' && !inputs.demo) }}
     timeout-minutes: 60
     strategy:
       fail-fast: false
@@ -622,6 +626,37 @@ jobs:
         with:
           name: ${{ env.ANSWERS }}
           path: ${{ runner.temp }}/out/
+          if-no-files-found: warn
+
+  # The container of the demonstration: it is built with the network, and its 13 steps run without one. The job fails if the
+  # output differs from output-27.6.1.txt in more than IDs, process numbers, folders and times.
+  demo:
+    name: demo (${{ matrix.os }})
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.demo }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm] # laptops have both kinds of processor
+    runs-on: ${{ matrix.os }}
+    env:
+      DEMO: docs/artifacts/verified-agent-workflows/demo
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build the container
+        run: |
+          docker build -t oma-demo "$DEMO"
+          docker image ls oma-demo
+      - name: Run the 13 steps without a network
+        run: time docker run --rm --network none oma-demo > "$RUNNER_TEMP/output.txt"
+      - name: Compare the output with the stored one
+        run: '"$DEMO/compare.sh" < "$RUNNER_TEMP/output.txt"'
+      - name: Upload the output
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: study-demo-${{ matrix.os }}
+          path: ${{ runner.temp }}/output.txt
           if-no-files-found: warn
 
   # The overhead probe with the planned matrix (overhead/probe.py, DESIGN.md section 8.2). One job measures everything, so

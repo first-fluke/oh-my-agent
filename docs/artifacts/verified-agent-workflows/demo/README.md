@@ -20,7 +20,7 @@ Steps 10 and 11 show two weak points of this release that the study found (S12 a
 
 ## How to run it
 
-You need Linux or macOS with Git, Node.js, npm and `jq`. The network is needed for the installation and for `setup.sh`.
+You need Linux or macOS with Git, Node.js, npm and `jq`, or only [Docker](#in-a-container). The network is needed for the installation and for `setup.sh`.
 
 ```sh
 cd docs/artifacts/verified-agent-workflows/demo
@@ -31,7 +31,7 @@ cd node-semver
 ../walkthrough.sh                                 # the 13 steps, about half a minute
 ```
 
-Compare the output with [output-27.6.1.txt](output-27.6.1.txt). It should be the same but for IDs, paths and times. Two hashes show that you have the same bytes: `3f69d2c1…` for the four inputs and `a1a5e305…` for the delivered patch.
+The output should be the one in [output-27.6.1.txt](output-27.6.1.txt), but for IDs, process numbers, folders and times. `../walkthrough.sh | ../compare.sh` compares the two. Two hashes show that you have the same bytes: `3f69d2c1…` for the four inputs and `a1a5e305…` for the delivered patch.
 
 - **It ran** on Ubuntu 24.04 with Node.js 26.15.1 and npm 11.9.0, without a network. Steps 1 to 11 of an earlier version also ran on macOS 27.3 (arm64) with Node.js 26.15.1. Nothing was tried on Windows.
 - **It leaves nothing outside of this folder,** except in npm's own cache. OMA keeps its records in `state` here (`OMA_STATE_HOME`), and `OMA_NO_AGENTMEMORY=1` turns off a memory service that the demonstration does not need.
@@ -39,12 +39,25 @@ Compare the output with [output-27.6.1.txt](output-27.6.1.txt). It should be the
 - **Release 29.6.0** gives the same output but for the version, IDs, paths and times ([output-29.6.0.txt](output-29.6.0.txt)). Later releases may decide otherwise, and since 29.7.2 their messages are different.
 - **It starts no real agent.** Step 12 puts the folder `files/stand-in` first on the `PATH` of the script. If you type the steps by hand and leave this line out, OMA starts the real `claude`, if you have it.
 
+### In a container
+
+The network is needed only while the container is built.
+
+```sh
+cd docs/artifacts/verified-agent-workflows/demo
+docker build -t oma-demo .
+docker run --rm --network none oma-demo              # the 13 steps
+docker run --rm -it --network none oma-demo bash     # a shell in the folder node-semver, to type them yourself
+```
+
 ## What is here
 
 | File | What it is |
 |---|---|
 | `setup.sh` | Prepares the folder `node-semver` at commit `1d28d5e`, the base of S10 |
 | `walkthrough.sh` | The 13 steps |
+| `compare.sh` | Compares their output with `output-27.6.1.txt` |
+| `Dockerfile`, `.dockerignore` | The container: Node.js 26.15.1 on Debian 12, OMA 27.6.1, and the folder `node-semver` after `setup.sh` |
 | `output-27.6.1.txt`, `output-29.6.0.txt` | What `walkthrough.sh` printed on Ubuntu on 27 December 2026 |
 | `files/plan-demo.json` | The contract. It has the checks and the inputs of the [study's contract](../study/tasks/S10/), with shorter criteria |
 | `files/S10.js` | The study's reproduction test for this task |

@@ -1,0 +1,7 @@
+# Only what the container needs, and nothing that an earlier run outside of it has left here
+*
+!compare.sh
+!files
+!output-27.6.1.txt
+!setup.sh
+!walkthrough.sh
