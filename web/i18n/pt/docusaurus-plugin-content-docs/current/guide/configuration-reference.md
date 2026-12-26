@@ -41,6 +41,8 @@ alteram a identidade nem o escopo de memória do projeto atual.
 
 As chaves a seguir são lidas pelo schema atual do runtime ou por consumidores distribuídos com o OMA. Uma chave marcada como esparsa é intencionalmente parcial: omita um valor aninhado para manter o padrão do código.
 
+`oma update` e `oma doctor` informam cada chave desconhecida e cada valor do tipo errado, junto com o arquivo que o contém. O OMA ignora essa linha, então um erro de digitação não tem nenhum outro efeito.
+
 | Chave | Tipo ou valores aceitos | Padrão quando ausente | Finalidade |
 | --- | --- | --- | --- |
 | `language` | string | `en` | Idioma das respostas usado por workflows e skills. A instalação preserva um valor existente ou o inicializa a partir do idioma do sistema, sem perguntar. |

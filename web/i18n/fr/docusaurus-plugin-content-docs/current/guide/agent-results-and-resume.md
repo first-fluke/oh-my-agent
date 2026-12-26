@@ -16,8 +16,10 @@ Commencez par exécuter `oma agent resume SESSION_ID --dry-run`. La commande n'e
 
 | Statut et raison | Signification | Étape suivante |
 | --- | --- | --- |
-| `ready`, `due: "recheck"` | Une vérification n'a pas été exécutée, ou un fichier ou une dépendance a changé depuis | Exécutez `oma agent resume SESSION_ID --no-agents`. OMA lance les vérifications et la déclaration reste valable si elles réussissent |
+| `ready`, `due: "recheck"` | Une vérification n'a pas été exécutée, un fichier ou une dépendance a changé depuis, ou elle n'a échoué que dans la session d'un agent | Exécutez `oma agent resume SESSION_ID --no-agents`. OMA lance les vérifications et la déclaration reste valable si elles réussissent |
+| `ready`, `TASK goes first, because its last run has left FILE changed` | Une autre tâche n'est pas terminée et a modifié un fichier livré par celle-ci | Exécutez `oma agent resume SESSION_ID`. Un agent démarre d'abord pour cette tâche. Celle-ci redevient valable dès que la nouvelle déclaration nomme le fichier |
 | `ready`, `due: "agent"` | Le travail n'est pas terminé : une vérification échoue, `unresolved` mentionne un point ouvert ou l'agent s'est terminé en erreur | Corrigez vous-même ou exécutez `oma agent resume SESSION_ID` pour démarrer un agent |
+| `ready` or `blocked`, `... If something else than the files is the reason, ...` | Une vérification a échoué et rien n'a changé depuis. Le travail peut être erroné, mais la cause peut aussi être un bac à sable, une ancienne connexion ou un service indisponible | Si ce n'est pas le travail, réglez la cause et [relancez la vérification](#run-a-failed-check-again---rerun-failed) : `oma agent resume SESSION_ID --no-agents --rerun-failed` |
 | `blocked`, `A current contract with retry_policy=safe is required ...` | Le travail n'est pas terminé et OMA ne peut pas démarrer d'agent car la politique est `manual` (par défaut). Le reste de la raison indique la cause | Corrigez vous-même ou lancez une nouvelle exécution |
 | `blocked`, `WORKFLOW_EVIDENCE_FAILURE: ... a delivered file is not what was claimed` | Les vérifications réussissent, mais un fichier livré a changé et aucune déclaration ultérieure ne le mentionne dans son état actuel | [Restaurez le fichier ou déclarez son nouveau contenu](#restore-a-changed-delivered-file) |
 | `blocked`, `WORKFLOW_EVIDENCE_FAILURE: ... its claim does not hold` | Les vérifications réussissent, mais il manque à la déclaration une décision requise, un champ ou un fichier livré | Lancez une nouvelle exécution avec une déclaration corrigée |
@@ -28,7 +30,9 @@ Commencez par exécuter `oma agent resume SESSION_ID --dry-run`. La commande n'e
 
 **Pour corriger vous-même**, modifiez les fichiers puis exécutez `oma agent resume SESSION_ID --no-agents`. OMA relance la vérification parce qu'un fichier a changé, et l'ancienne déclaration reste valable si elle réussit. Cela ne demande ni nouvelle déclaration, ni nouvelle exécution, ni tentative, et fonctionne aussi avec `retry_policy: "manual"`.
 
-**Lancez une nouvelle exécution** lorsqu'aucune modification de fichier ne suffit. Une exécution terminée conserve sa déclaration. Il faut donc une nouvelle exécution lorsqu'un point ouvert est réglé ou n'était qu'une remarque (placez-la dans `notes` cette fois), lorsqu'une décision requise manque ou lorsqu'une vérification a échoué à cause d'un élément extérieur au projet, comme une absence de réseau.
+**Relancez une vérification échouée** lorsque les fichiers sont bons et que la cause était ailleurs, comme un bac à sable sans réseau ou un service indisponible. Réglez ce problème, puis exécutez `oma agent resume SESSION_ID --no-agents --rerun-failed`. Cela ne demande pas non plus de nouvelle déclaration, de nouvelle exécution ni de tentative supplémentaire.
+
+**Lancez une nouvelle exécution** lorsqu'aucune de ces deux options ne suffit. Une exécution terminée conserve sa déclaration. Il faut donc une nouvelle exécution lorsqu'un point ouvert est réglé ou n'était qu'une remarque (placez-la dans `notes` cette fois), ou lorsqu'une décision requise manque.
 
 Seule une session dotée d'un plan peut être reprise. Sans plan, la raison figure dans `unresolved` dans la sortie de `finish`.
 
@@ -151,10 +155,13 @@ oma agent verify 492b44a0-e5db-47e9-b9b3-47f673a333d0 --required
       "before": "3a3f0841…",
       "after": "3a3f0841…"
     },
-    "alone": true
+    "alone": true,
+    "place": "claude"
   }
 ]
 ```
+
+`place` indique l'agent dans la session duquel la vérification a tourné, avec les signes de son bac à sable, par exemple `codex (CODEX_SANDBOX_NETWORK_DISABLED)`. Le reçu d'une vérification lancée dans votre propre terminal n'a pas de `place`.
 
 Vous pouvez aussi enregistrer n'importe quelle commande unique :
 
@@ -197,7 +204,7 @@ Omettez ce champ lorsqu'une tâche suit une décision existante. Listez les suje
 - `changedFiles` liste chaque fichier modifié, déplacé ou supprimé. OMA note leurs empreintes afin de savoir ensuite quelle exécution répond d'[un fichier écrit par plusieurs tâches](#files-that-several-tasks-write).
 - `unresolved` liste ce qui manque encore à la tâche, comme un critère non rempli ou un doute sur votre propre travail. Toute entrée dans `unresolved` bloque la déclaration : déclarez alors `partial`.
 - `notes` liste ce qu'une personne doit savoir par ailleurs, comme un échec préexistant sur `main` ou une modification qui ne vient pas de vous. Les notes ne bloquent rien ; `finish`, `resume` et `spawn` les affichent.
-- Si vous n'avez pas pu exécuter une vérification requise, par exemple sans réseau, déclarez `completed`, indiquez-le dans `notes` et laissez `finish` exécuter la vérification. Si `finish` s'exécute dans le même bac à sable restreint, ajoutez `--no-recheck` ; `oma agent resume SESSION_ID --no-agents`, appelé hors de ce bac à sable, exécutera alors la vérification.
+- Si une vérification requise n'a pas pu s'exécuter, ou n'a échoué qu'à cause de l'endroit où vous travaillez (pas de réseau, outil manquant, pas de connexion), déclarez `completed` et indiquez-le dans `notes`. OMA exécute la vérification lui-même. Si `finish` tourne dans le même bac à sable, la vérification y échoue aussi et l'exécution se termine en `failed` pour l'instant. La décision suivante [à un autre endroit](#run-a-failed-check-again---rerun-failed) la relance une fois de plus. Une vérification qui échoue à cause du travail ne relève pas de ce cas.
 - `artifacts` liste les fichiers réguliers par leur chemin depuis la racine du projet. `finish` conserve une copie de chaque fichier livré jusqu'à 10 Mo à côté des enregistrements d'exécution.
 - N'utilisez `verificationSkipped` que pour une revue non exécutable ; cela n'annule jamais une vérification échouée.
 
@@ -308,7 +315,7 @@ flowchart TD
   claim -->|no| covered{"Every check passed, and nothing changed that they cover?"}
   covered -->|"yes: WORKFLOW_EVIDENCE_FAILURE"| blocked
   covered -->|no| safe
-  claim -->|yes| stale{"Pinned check missing, or a file or a dependency changed since it ran?"}
+  claim -->|yes| stale{"Pinned check missing, failed only at another place, or a file or a dependency changed since it ran?"}
   stale -->|yes| recheck["ready (due: recheck)"]
   recheck -->|"resume runs checks: one fails"| safe
   recheck -->|"resume runs checks: all pass"| files{"Every delivered file as claimed, or named as it is now by a later accepted claim?"}
@@ -327,7 +334,7 @@ flowchart TD
 Règles clés pendant `resume` :
 
 - **Les revérifications n'exigent pas `retry_policy: "safe"` et ne consomment aucune tentative.** Une vérification partagée par plusieurs tâches ne s'exécute qu'une fois par état des fichiers.
-- **Ce qui déclenche une revérification :** une vérification épinglée n'a pas été exécutée, une entrée déclarée a changé, un autre fichier de l'arbre de travail a changé ou une tâche parente a un nouveau résultat d'agent. Un parent ayant réussi sa propre revérification compte comme à jour. Les fichiers écrits par OMA ne comptent pas, ni ceux que les vérifications réécrivent à chaque exécution, comme un rapport.
+- **Ce qui déclenche une revérification :** une vérification épinglée n'a pas été exécutée, elle n'a échoué qu'à un autre endroit, une entrée déclarée a changé, un autre fichier de l'arbre de travail a changé ou une tâche parente a un nouveau résultat d'agent. Un parent ayant réussi sa propre revérification compte comme à jour. Les fichiers écrits par OMA ne comptent pas, ni ceux que les vérifications réécrivent à chaque exécution, comme un rapport.
 - **Dernier tour de vérification :** après la fin du dernier agent, OMA lance un tour supplémentaire de revérifications pour les tâches dont des fichiers ont changé, puis inspecte encore une fois sans lancer de vérification. Seule une tâche qui échoue encore, dont les fichiers continuent de changer ou dont un fichier livré a changé sans déclaration ultérieure le mentionnant devient `blocked`.
 - **Fichiers écrits par plusieurs tâches :** un fichier livré, tel qu'un changelog, ne compte pas comme modifié lorsqu'une déclaration ultérieure acceptée le mentionne dans son état actuel. Si une tâche inachevée l'a laissé modifié, cette tâche passe d'abord. Voir [ci-dessous](#files-that-several-tasks-write).
 - **La relance automatique d'agent** exige `retry_policy: "safe"`, un prompt et un agent rejouables ainsi que des tentatives restantes. La politique par défaut est `manual`. `max_attempts` du plan vaut `3` par défaut, tentative initiale incluse ; `--max-attempts` peut le réduire, mais pas l'augmenter.
@@ -370,6 +377,43 @@ oma agent resume demo-1 --max-attempts 2
 ```
 
 OMA écrit un rapport d'avancement dans `~/.oma/u/<profile>/projects/<project-hash>/agent-resume/` et détient un bail de session pour éviter que deux coordinateurs reprennent la même session simultanément. `resume` lance une nouvelle tentative ; il ne restaure pas une conversation de modèle interrompue. Terminez une exécution native interrompue avec une déclaration `partial` ou `failed` avant de reprendre.
+
+### Relancer une vérification échouée (`--rerun-failed`) {#run-a-failed-check-again---rerun-failed}
+
+Une vérification peut échouer alors que les fichiers sont bons : le bac à sable d'un agent n'a pas de réseau, un outil manque, une connexion a expiré ou un service était indisponible. Dans ce cas, aucune modification de fichier n'aide.
+
+OMA règle lui-même le cas le plus courant. Une vérification qui a échoué dans la session d'un agent s'exécute une fois de plus lorsque quelqu'un tranche depuis un autre endroit : lorsque vous exécutez `resume` dans votre terminal, par exemple, ou lorsque le parent d'un agent lancé finalise l'exécution.
+
+```json
+{
+  "taskId": "docs",
+  "status": "ready",
+  "reason": "A recheck is due, because net failed with exit code 1 in the session of codex (CODEX_SANDBOX_NETWORK_DISABLED). OMA runs net once more here",
+  "due": "recheck",
+  …
+}
+```
+
+Au même endroit, la vérification ne se relance pas. Un échec en dehors de tout agent fait foi partout, tout comme un échec enregistré par une ancienne version. Ainsi, une vérification vraiment erronée échoue au plus une fois à chaque endroit, et une vérification réussie compte partout.
+
+Dans tous les autres cas, réglez la cause et demandez la vérification de nouveau :
+
+```bash
+oma agent resume demo-1 --no-agents --rerun-failed
+```
+
+OMA relance alors les vérifications échouées de chaque déclaration, quel que soit l'endroit où elles ont échoué. La déclaration tient si elles réussissent, et le journal indique que quelqu'un l'a demandé. Ajoutez `--dry-run` pour voir d'abord de quelles vérifications il s'agit. Cette option ne va pas avec `--no-recheck`.
+
+Le nom de l'endroit provient de l'environnement de la commande. Ces variables signalent un bac à sable :
+
+| Agent | Variables |
+| --- | --- |
+| Codex | `CODEX_SANDBOX` (uniquement sur macOS), `CODEX_SANDBOX_NETWORK_DISABLED` |
+| Claude Code | `SANDBOX_RUNTIME` |
+| Cursor | `CURSOR_SANDBOX` |
+| Qwen Code | `SANDBOX` |
+
+Sans une telle variable, l'intérieur et l'extérieur d'un bac à sable forment un seul endroit pour OMA. Utilisez `--rerun-failed` dans ce cas. OMA n'accepte jamais une déclaration à cause de son endroit.
 
 ### Ignorer les revérifications automatiques (`--no-recheck`)
 
@@ -483,6 +527,7 @@ Un rapport dans `.agents/results/` appartient uniquement à son exécution ; une
 | --- | --- | --- |
 | Une vérification requise n'a pas été exécutée ou des entrées ont changé | Exécutez `oma agent finish` ou `oma agent resume SESSION_ID --no-agents`. | OMA exécute les vérifications manquantes ou obsolètes. Si elles réussissent, la déclaration tient sans démarrer d'agent. |
 | Une vérification requise a échoué | Avant `finish` : corrigez les fichiers et relancez `oma agent verify RUN_ID --required`. Après `finish` : corrigez les fichiers et exécutez `oma agent resume SESSION_ID --no-agents`. | OMA relance la vérification parce qu'un fichier a changé. La déclaration tient si elle réussit, sans nouvelle déclaration ni nouvelle exécution. |
+| Une vérification a échoué à cause d'un bac à sable, d'une ancienne connexion ou d'un service indisponible | Réglez ce problème, puis exécutez `oma agent resume SESSION_ID --no-agents --rerun-failed`. | OMA relance les vérifications échouées sur les mêmes fichiers. La déclaration tient si elles réussissent, sans nouvelle déclaration ni nouvelle exécution. |
 | Un fichier livré a changé après la déclaration | Exécutez la commande `oma agent restore` indiquée dans la raison, d'abord avec `--dry-run`, ou déclarez le nouveau contenu dans une nouvelle exécution. | La restauration remet la déclaration à `reused` ; une nouvelle exécution déclare le nouveau contenu. |
 | Le processus s'est arrêté avant d'écrire une déclaration | Exécution native : terminez-la avec une déclaration `partial` ou `failed`. Exécution lancée : rien à faire, `resume` voit que le processus a disparu. Exécutez ensuite `oma agent resume SESSION_ID --dry-run`. | Une tâche `safe` est `ready` (`due: "agent"`) ; une tâche `manual` est `blocked`. |
 | Une dépendance a un nouveau résultat d'agent | Exécutez `oma agent resume SESSION_ID --no-agents` (ou sans `--no-agents`). | Les tâches dépendantes sont revérifiées d'abord ; un agent ne démarre qu'en cas d'échec d'une vérification. |

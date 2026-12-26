@@ -251,6 +251,7 @@ Las tareas entre proveedores y `model_preset: free` usan `oma agent spawn`. El d
 | `/architecture` | No persistente | Diagnóstico, comparación y registros de decisiones de arquitectura | Revisar límites o elegir una arquitectura |
 | `/convert` | No persistente | Enrutar la conversión de documentos a la habilidad adecuada | Convertir fuentes PDF, HWP/HWPX u Office |
 | `/docs` | No persistente | Verificación documental y propuestas de sincronización dirigidas por diff | Comprobar docs contra el código actual |
+| [`/unslop`](../core-concepts/workflows.md#unslop) | No persistente | Revisar toda la página y luego ajustar el texto | Interfaces de producto, páginas de destino y borradores |
 | `/explain` | No persistente | Generar un explainer HTML offline de un cambio de código o de un tema, validarlo con `oma explain validate` y abrirlo con `oma explain render --open` | Enseñar un diff, PR, branch o rango de commits, o explicar un tema |
 | `/recap` | No persistente | Resumir trabajo de historiales de herramientas de IA compatibles | Recaps diarios o de períodos |
 | `/schedule` | No persistente | Registrar trabajos recurrentes de agentes | Recaps nocturnos, escaneos o mantenimiento |

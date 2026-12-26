@@ -42,7 +42,8 @@ oma doctor --json
 | `No complete test selection for affected paths: ...` | グラフにそのパスに対する完全なテスト選択がない | `--required` を使う |
 | `The spawning parent finalizes managed runs; write the claim file instead` | `oma agent spawn` で開始した実行に対して `oma agent finish` を呼び出した | 注入されたパスにクレームを書く。実行は親が確定する |
 | `<file> is not the claim of run <id> ...` | クレームファイルが実行開始前に書かれたか、別の実行の `claimPath` である。実行は開いたまま残る | この実行の `claimPath` にクレームを書き、`oma agent finish` を再実行する |
-| `A recheck is due, because ...` | 固定チェックが未実行、実行後にファイルが変更された、または依存先のタスクに新しい結果がある | エージェントを起動せずチェックだけ実行するなら `oma agent resume SESSION_ID --no-agents`、再開するなら `oma agent resume SESSION_ID` を実行する |
+| `A recheck is due, because ...` | 固定チェックが未実行、エージェントのセッション内でのみ失敗、実行後にファイルが変更された、または依存先のタスクに新しい結果がある | エージェントを起動せずチェックだけ実行するなら `oma agent resume SESSION_ID --no-agents`、再開するなら `oma agent resume SESSION_ID` を実行する |
+| `The last run is failed: <check> failed with exit code <n> ...` | 固定チェックが失敗し、その後何も変わっていない | ファイルを修正して `oma agent resume SESSION_ID --no-agents` を実行する。サンドボックス、古いログイン、または停止していたサービスが原因なら、それを解消してから同じコマンドに `--rerun-failed` を付けて実行する |
 | `WORKFLOW_EVIDENCE_FAILURE: ... a delivered file is not what was claimed ...` | チェックは通るが、納品ファイル（`artifacts`）がクレーム後に変更され、現在の内容を名指しする後続のクレームがない | 理由にある `oma agent restore` コマンドを `--dry-run` 付きで実行して差分を確認し、`--dry-run` なしで元のファイルを復元するか、新しい実行で新しい内容をクレームする |
 | `WORKFLOW_EVIDENCE_FAILURE: ... its claim does not hold ...` | チェックは通るが、クレームに必須の決定、フィールド、または納品ファイルが欠けている | 修正したクレームで新しい実行を 1 回開始する |
 | `Nobody has checked this: ...` | チェックが必要だったが、`--no-recheck` の指定、同じフォルダーでの別実行の動作、または再チェックの中断により OMA が実行しなかった | 同じフォルダーで別の実行が動いていないときに `oma agent resume SESSION_ID --no-agents` を実行する |

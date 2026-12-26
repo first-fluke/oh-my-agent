@@ -16,8 +16,10 @@ Najpierw uruchom `oma agent resume SESSION_ID --dry-run`. Polecenie nic nie uruc
 
 | Status i powód | Co to oznacza | Następny krok |
 | --- | --- | --- |
-| `ready`, `due: "recheck"` | Sprawdzenie jeszcze nie działało albo po nim zmienił się plik lub zależność | Uruchom `oma agent resume SESSION_ID --no-agents`. OMA uruchomi sprawdzenia i zgłoszenie utrzyma się, jeśli przejdą |
+| `ready`, `due: "recheck"` | Sprawdzenie jeszcze nie działało, po nim zmienił się plik lub zależność albo nie powiodło się wyłącznie w sesji agenta | Uruchom `oma agent resume SESSION_ID --no-agents`. OMA uruchomi sprawdzenia i zgłoszenie utrzyma się, jeśli przejdą |
+| `ready`, `TASK goes first, because its last run has left FILE changed` | Inne zadanie nie jest skończone i zmieniło plik dostarczony przez to zadanie | Uruchom `oma agent resume SESSION_ID`. Najpierw uruchomi agenta dla tamtego zadania. To zadanie znów będzie ważne, gdy nowe zgłoszenie wymieni ten plik |
 | `ready`, `due: "agent"` | Praca nie jest skończona: sprawdzenie kończy się błędem, `unresolved` wymienia otwarty punkt albo agent zakończył się błędem | Napraw to samodzielnie lub uruchom `oma agent resume SESSION_ID`, aby uruchomić agenta |
+| `ready` or `blocked`, `... If something else than the files is the reason, ...` | Sprawdzenie nie powiodło się i od tamtej pory nic się nie zmieniło. Praca może być błędna, ale przyczyną może być też piaskownica, wygasłe logowanie albo niedostępna usługa | Jeśli to nie wina pracy, usuń przyczynę i [uruchom sprawdzenie ponownie](#run-a-failed-check-again---rerun-failed): `oma agent resume SESSION_ID --no-agents --rerun-failed` |
 | `blocked`, `A current contract with retry_policy=safe is required ...` | Praca nie jest skończona, a OMA nie może uruchomić agenta, bo polityka to `manual` (domyślna). Reszta powodu podaje przyczynę | Napraw to samodzielnie lub zacznij nowe uruchomienie |
 | `blocked`, `WORKFLOW_EVIDENCE_FAILURE: ... a delivered file is not what was claimed` | Sprawdzenia przechodzą, ale dostarczony plik się zmienił i żadne późniejsze zgłoszenie nie wymienia go w obecnym stanie | [Przywróć plik lub zgłoś jego nową zawartość](#restore-a-changed-delivered-file) |
 | `blocked`, `WORKFLOW_EVIDENCE_FAILURE: ... its claim does not hold` | Sprawdzenia przechodzą, ale w zgłoszeniu brakuje wymaganej decyzji, pola lub dostarczonego pliku | Rozpocznij jedno nowe uruchomienie z poprawionym zgłoszeniem |
@@ -28,7 +30,9 @@ Najpierw uruchom `oma agent resume SESSION_ID --dry-run`. Polecenie nic nie uruc
 
 **Aby naprawić samodzielnie**, zmień pliki i uruchom `oma agent resume SESSION_ID --no-agents`. OMA uruchomi sprawdzenie ponownie, ponieważ zmienił się plik, a stare zgłoszenie utrzyma się, jeśli sprawdzenie przejdzie. Nie wymaga to nowego zgłoszenia, nowego uruchomienia ani kolejnej próby i działa także przy `retry_policy: "manual"`.
 
-**Rozpocznij nowe uruchomienie**, gdy żadna zmiana pliku nie pomoże. Zakończone uruchomienie zachowuje swoje zgłoszenie. Nowe uruchomienie jest więc potrzebne, gdy otwarty punkt został rozwiązany lub był tylko uwagą (tym razem wpisz ją do `notes`), gdy brakuje wymaganej decyzji albo gdy sprawdzenie nie powiodło się z powodu czynnika spoza projektu, na przykład braku sieci.
+**Uruchom ponownie nieudane sprawdzenie**, gdy pliki są poprawne, a przyczyną było coś innego, na przykład piaskownica bez dostępu do sieci albo niedostępna usługa. Usuń tę przyczynę, a następnie uruchom `oma agent resume SESSION_ID --no-agents --rerun-failed`. To również nie wymaga nowego zgłoszenia, nowego uruchomienia ani kolejnej próby.
+
+**Rozpocznij nowe uruchomienie**, gdy żadne z tych rozwiązań nie pomoże. Zakończone uruchomienie zachowuje swoje zgłoszenie. Nowe uruchomienie jest więc potrzebne, gdy otwarty punkt został rozwiązany lub był tylko uwagą (tym razem wpisz ją do `notes`), albo gdy brakuje wymaganej decyzji.
 
 Wznowić można tylko sesję z planem. Bez planu powód znajduje się w `unresolved` w wyniku `finish`.
 
@@ -151,10 +155,13 @@ oma agent verify 492b44a0-e5db-47e9-b9b3-47f673a333d0 --required
       "before": "3a3f0841…",
       "after": "3a3f0841…"
     },
-    "alone": true
+    "alone": true,
+    "place": "claude"
   }
 ]
 ```
+
+`place` podaje agenta, w którego sesji działało sprawdzenie, wraz ze znakami jego piaskownicy, na przykład `codex (CODEX_SANDBOX_NETWORK_DISABLED)`. Pokwitowanie sprawdzenia uruchomionego we własnym terminalu nie ma pola `place`.
 
 Możesz też zapisać dowolne pojedyncze polecenie:
 
@@ -197,7 +204,7 @@ Zapisz plik zgłoszenia:
 - `changedFiles` wymienia każdy plik, który zmieniłeś, przeniosłeś lub usunąłeś. OMA zapisuje ich hashe, aby później wiedzieć, które uruchomienie odpowiada za [plik zapisywany przez kilka zadań](#files-that-several-tasks-write).
 - `unresolved` wymienia to, czego zadaniu jeszcze brakuje, na przykład niespełnione kryterium lub wątpliwość co do własnej pracy. Każdy wpis w `unresolved` blokuje zgłoszenie, więc w takiej sytuacji zgłoś `partial`.
 - `notes` wymienia inne informacje warte uwagi człowieka, na przykład wcześniejszy błąd na `main` lub cudzą zmianę. Notatki niczego nie blokują; `finish`, `resume` i `spawn` je wyświetlają.
-- Jeśli nie mogłeś uruchomić wymaganego sprawdzenia, na przykład bez dostępu do sieci, zgłoś `completed`, opisz to w `notes` i pozwól `finish` je uruchomić. Jeśli `finish` działałoby w tym samym ograniczonym środowisku, dodaj `--no-recheck`; `oma agent resume SESSION_ID --no-agents`, wywołane poza tym środowiskiem, uruchomi wtedy sprawdzenie.
+- Jeśli wymagane sprawdzenie nie mogło działać albo nie powiodło się wyłącznie z powodu miejsca pracy (brak sieci, brak narzędzia, brak logowania), zgłoś `completed` i opisz to w `notes`. OMA uruchomi sprawdzenie samo. Jeśli `finish` działa w tej samej piaskownicy, sprawdzenie nie powiedzie się tam również i uruchomienie zakończy się na razie jako `failed`. Następna decyzja [w innym miejscu](#run-a-failed-check-again---rerun-failed) uruchomi je jeszcze raz. Sprawdzenie, które nie przechodzi z powodu samej pracy, nie jest takim przypadkiem.
 - `artifacts` wymienia zwykłe pliki ze ścieżką od katalogu głównego projektu. `finish` zachowuje kopię każdego dostarczonego pliku do 10 MB obok rekordów uruchomień.
 - Używaj `verificationSkipped` wyłącznie dla niewykonalnego przeglądu; nigdy nie nadpisuje nieudanego sprawdzenia.
 
@@ -308,7 +315,7 @@ flowchart TD
   claim -->|no| covered{"Every check passed, and nothing changed that they cover?"}
   covered -->|"yes: WORKFLOW_EVIDENCE_FAILURE"| blocked
   covered -->|no| safe
-  claim -->|yes| stale{"Pinned check missing, or a file or a dependency changed since it ran?"}
+  claim -->|yes| stale{"Pinned check missing, failed only at another place, or a file or a dependency changed since it ran?"}
   stale -->|yes| recheck["ready (due: recheck)"]
   recheck -->|"resume runs checks: one fails"| safe
   recheck -->|"resume runs checks: all pass"| files{"Every delivered file as claimed, or named as it is now by a later accepted claim?"}
@@ -327,7 +334,7 @@ flowchart TD
 Kluczowe zasady podczas `resume`:
 
 - **Ponowne sprawdzenia nie wymagają `retry_policy: "safe"` i nie zużywają próby.** Sprawdzenie współdzielone przez kilka zadań uruchamia się raz dla danego stanu plików.
-- **Co wywołuje ponowne sprawdzenie:** przypięte sprawdzenie jeszcze nie działało, zmieniło się zadeklarowane wejście, zmienił się inny plik w drzewie roboczym albo zadanie nadrzędne ma nowy wynik agenta. Zadanie nadrzędne, które przeszło własne ponowne sprawdzenie, liczy się jako aktualne. Pliki zapisywane przez OMA nie liczą się, podobnie jak pliki tworzone na nowo przy każdym uruchomieniu sprawdzeń, np. raport.
+- **Co wywołuje ponowne sprawdzenie:** przypięte sprawdzenie jeszcze nie działało, nie powiodło się wyłącznie w innym miejscu, zmieniło się zadeklarowane wejście, zmienił się inny plik w drzewie roboczym albo zadanie nadrzędne ma nowy wynik agenta. Zadanie nadrzędne, które przeszło własne ponowne sprawdzenie, liczy się jako aktualne. Pliki zapisywane przez OMA nie liczą się, podobnie jak pliki tworzone na nowo przy każdym uruchomieniu sprawdzeń, np. raport.
 - **Końcowa runda sprawdzeń:** po zakończeniu ostatniego agenta OMA wykonuje jeszcze jedną rundę ponownych sprawdzeń dla zadań ze zmienionymi plikami, a potem sprawdza stan raz jeszcze bez uruchamiania sprawdzeń. Tylko zadanie, które nadal nie przechodzi, którego pliki ciągle się zmieniają albo którego dostarczony plik zmienił się bez późniejszego zgłoszenia, staje się `blocked`.
 - **Pliki zapisywane przez kilka zadań:** dostarczony plik, na przykład changelog, nie liczy się jako zmieniony, gdy późniejsze zaakceptowane zgłoszenie wymienia go w obecnym stanie. Jeśli nieukończone zadanie zostawiło go zmienionego, tamto zadanie idzie najpierw. Zobacz [niżej](#files-that-several-tasks-write).
 - **Automatyczne ponowienie agenta** wymaga `retry_policy: "safe"`, powtarzalnego promptu i agenta oraz pozostałych prób. Domyślna polityka to `manual`. `max_attempts` w planie wynosi domyślnie `3` łącznie z pierwszą próbą; `--max-attempts` może tę wartość tylko obniżyć, nie podnieść.
@@ -370,6 +377,43 @@ oma agent resume demo-1 --max-attempts 2
 ```
 
 OMA zapisuje raport postępu w `~/.oma/u/<profile>/projects/<project-hash>/agent-resume/` i utrzymuje dzierżawę sesji, aby dwóch koordynatorów nie wznawiało tej samej sesji jednocześnie. `resume` zaczyna nową próbę; nie odtwarza przerwanej rozmowy modelu. Przerwane natywne uruchomienie zakończ przed wznowieniem zgłoszeniem ze statusem `partial` lub `failed`.
+
+### Uruchom ponownie nieudane sprawdzenie (`--rerun-failed`) {#run-a-failed-check-again---rerun-failed}
+
+Sprawdzenie może nie powieść się mimo poprawnych plików: piaskownica agenta nie ma sieci, brakuje narzędzia, wygasło logowanie albo usługa była niedostępna. Wtedy żadna zmiana pliku nie pomoże.
+
+Najczęstszy przypadek OMA rozstrzyga samo. Sprawdzenie, które nie powiodło się w sesji agenta, uruchamia się jeszcze raz, gdy ktoś podejmuje decyzję w innym miejscu: na przykład gdy uruchamiasz `resume` w swoim terminalu albo gdy rodzic uruchomionego agenta kończy uruchomienie.
+
+```json
+{
+  "taskId": "docs",
+  "status": "ready",
+  "reason": "A recheck is due, because net failed with exit code 1 in the session of codex (CODEX_SANDBOX_NETWORK_DISABLED). OMA runs net once more here",
+  "due": "recheck",
+  …
+}
+```
+
+W tym samym miejscu sprawdzenie nie uruchamia się ponownie. Niepowodzenie poza każdym agentem jest ostateczne wszędzie, podobnie jak niepowodzenie zapisane przez starsze wydanie. Dzięki temu naprawdę błędne sprawdzenie kończy się niepowodzeniem najwyżej raz w każdym miejscu, a sprawdzenie, które przeszło, liczy się wszędzie.
+
+We wszystkich pozostałych przypadkach usuń przyczynę i poproś o ponowne sprawdzenie:
+
+```bash
+oma agent resume demo-1 --no-agents --rerun-failed
+```
+
+OMA uruchomi wtedy ponownie nieudane sprawdzenia każdego zgłoszenia, niezależnie od tego, gdzie zawiodły. Zgłoszenie utrzyma się, jeśli przejdą, a zapis odnotuje, że ktoś o to poprosił. Dodaj `--dry-run`, aby najpierw zobaczyć, o które sprawdzenia chodzi. Opcja nie łączy się z `--no-recheck`.
+
+Nazwa miejsca pochodzi ze środowiska polecenia. Te zmienne wskazują piaskownicę:
+
+| Agent | Zmienne |
+| --- | --- |
+| Codex | `CODEX_SANDBOX` (tylko na macOS), `CODEX_SANDBOX_NETWORK_DISABLED` |
+| Claude Code | `SANDBOX_RUNTIME` |
+| Cursor | `CURSOR_SANDBOX` |
+| Qwen Code | `SANDBOX` |
+
+Bez takiej zmiennej wnętrze i zewnętrze piaskownicy są dla OMA jednym miejscem. Użyj wtedy `--rerun-failed`. OMA nigdy nie akceptuje zgłoszenia ze względu na jego miejsce.
 
 ### Pomijanie automatycznych sprawdzeń (`--no-recheck`)
 
@@ -483,6 +527,7 @@ Raport w `.agents/results/` należy wyłącznie do swojego uruchomienia, więc j
 | --- | --- | --- |
 | Wymagane sprawdzenie nie działało lub zmieniły się wejścia | Uruchom `oma agent finish` lub `oma agent resume SESSION_ID --no-agents`. | OMA uruchamia brakujące lub nieaktualne sprawdzenia. Jeśli przejdą, zgłoszenie utrzymuje się bez uruchamiania agenta. |
 | Wymagane sprawdzenie nie powiodło się | Przed `finish`: popraw pliki i uruchom ponownie `oma agent verify RUN_ID --required`. Po `finish`: popraw pliki i uruchom `oma agent resume SESSION_ID --no-agents`. | OMA uruchamia sprawdzenie ponownie, bo zmienił się plik. Zgłoszenie utrzymuje się, jeśli przejdzie, bez nowego zgłoszenia i bez nowego uruchomienia. |
+| Sprawdzenie nie powiodło się z powodu piaskownicy, wygasłego logowania albo niedostępnej usługi | Usuń tę przyczynę, a następnie uruchom `oma agent resume SESSION_ID --no-agents --rerun-failed`. | OMA uruchamia nieudane sprawdzenia ponownie na tych samych plikach. Zgłoszenie utrzymuje się, jeśli przejdą, bez nowego zgłoszenia i bez nowego uruchomienia. |
 | Dostarczony plik zmienił się po zgłoszeniu | Uruchom polecenie `oma agent restore` z powodu, najpierw z `--dry-run`, albo zgłoś nową zawartość w nowym uruchomieniu. | Przywrócenie znów daje `reused`; nowe uruchomienie zgłasza nową zawartość. |
 | Proces zakończył się przed zapisaniem zgłoszenia | Natywne uruchomienie: zakończ je zgłoszeniem `partial` lub `failed`. Uruchomienie przez `spawn`: nic nie trzeba robić, `resume` widzi, że proces zniknął. Potem uruchom `oma agent resume SESSION_ID --dry-run`. | Zadanie `safe` ma status `ready` (`due: "agent"`); zadanie `manual` ma status `blocked`. |
 | Zależność ma nowy wynik agenta | Uruchom `oma agent resume SESSION_ID --no-agents` (lub bez `--no-agents`). | Zależne zadania są najpierw sprawdzane ponownie; agent startuje tylko po nieudanym sprawdzeniu. |

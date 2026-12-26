@@ -41,6 +41,8 @@ thay đổi danh tính hay phạm vi memory của project hiện tại.
 
 Các khóa sau được runtime schema hiện tại hoặc consumer OMA được phát hành đọc. Khóa được đánh dấu sparse là một phần có chủ ý: bỏ qua giá trị lồng nhau để giữ code default.
 
+`oma update` và `oma doctor` liệt kê mọi khóa không nhận diện được và mọi giá trị sai kiểu cùng tệp chứa nó. OMA bỏ qua dòng đó nên lỗi chính tả không gây tác động nào khác.
+
 | Khóa | Kiểu hoặc giá trị được chấp nhận | Mặc định khi thiếu | Mục đích |
 | --- | --- | --- | --- |
 | `language` | string | `en` | Ngôn ngữ phản hồi được workflow và skill dùng. Install giữ giá trị hiện có hoặc khởi tạo từ ngôn ngữ hệ thống mà không hỏi. |

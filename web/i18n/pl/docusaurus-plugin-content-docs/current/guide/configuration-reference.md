@@ -41,6 +41,8 @@ zmieniają tożsamości bieżącego projektu ani zakresu jego pamięci.
 
 Poniższe klucze są odczytywane przez bieżący schemat runtime’u albo przez dostarczonych konsumentów OMA. Klucz oznaczony jako sparse jest celowo częściowy: pomiń zagnieżdżoną wartość, aby zachować domyślne ustawienie kodu.
 
+`oma update` i `oma doctor` wymieniają każdy nieznany klucz oraz każdą wartość niewłaściwego typu wraz z plikiem, który ją zawiera. OMA ignoruje taki wiersz, więc literówka nie ma żadnych innych skutków.
+
 | Klucz | Typ lub akceptowane wartości | Wartość domyślna przy braku | Przeznaczenie |
 | --- | --- | --- | --- |
 | `language` | string | `en` | Język odpowiedzi używany przez workflowy i umiejętności. Instalacja zachowuje istniejącą wartość albo inicjuje ją z języka systemu bez pytania. |

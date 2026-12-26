@@ -103,7 +103,7 @@ oma install --web-search native --code-intelligence gortex --semantic-memory age
 
 | Option | Valeurs acceptées |
 |:-------|:----------------|
-| `--preset <name>` | L’un des dix [presets de compétences nommés](../getting-started/installation.md#presets), tels que `frontend`, `research` ou `all`. La sélection individuelle Custom passe par le menu interactif. |
+| `--preset <name>` | Un preset d’installation par rôle (`all`, `engineer`, `researcher` ou `marketing`) ou un ancien preset de compétences uniquement (`frontend`, `research`, `fullstack` et les autres [presets de compétences nommés](../getting-started/installation.md#presets)). La sélection individuelle Custom passe par le menu interactif. |
 | `--web-search <provider>` | `native`, `brave` |
 | `--code-intelligence <provider>` | `oma-code`, `gortex` |
 | `--semantic-memory <provider>` | `agentmemory`, `honcho`, `none` |
@@ -112,12 +112,12 @@ oma install --web-search native --code-intelligence gortex --semantic-memory age
 
 `--web-search`, `--code-intelligence` et `--semantic-memory` conservent le choix de fournisseur enregistré lorsqu’ils sont omis. `--honcho-url` et `--honcho-workspace` configurent une nouvelle connexion Honcho lorsque ce fournisseur est sélectionné. L’option racine `-y, --yes` ignore les invites et utilise les valeurs par défaut ; `--global` cible `$OMA_HOME/.agents/` (par défaut `~/.oma/.agents/`). L’installation de projet reste dans `<cwd>/.agents/` même lorsque `OMA_HOME` est défini.
 
-`--preset` est prioritaire sur l’invite interactive des compétences et sur la valeur par défaut `all` en mode non interactif. Les noms inconnus, valeurs vides et `custom` sont rejetés avant l’installation. Il sélectionne le contenu des compétences ; il ne filtre pas les fichiers partagés, les définitions de workflows ou d’agents, les hooks ni la configuration des fournisseurs, et conserve les autres compétences déjà installées. Les [dépendances de workflows](../getting-started/installation.md#workflows-that-need-skills-outside-a-preset) peuvent donc différer du bundle sélectionné.
+`--preset` est prioritaire sur l’invite interactive des presets et sur la valeur par défaut `all` en mode non interactif. Les noms inconnus, valeurs vides et `custom` sont rejetés avant l’installation. Un bundle de rôle préremplit la liste des compétences, la sélection du serveur MCP de navigateur DevTools et le fournisseur d’intelligence de code, et est enregistré au niveau racine sous `preset:` dans `.agents/oma-config.yaml` ; chaque valeur préremplie peut encore être modifiée à sa propre invite. Un ancien nom de compétences uniquement sélectionne seulement le contenu des compétences. Aucune des deux couches ne filtre les fichiers partagés, les définitions de workflows ou d’agents ni les hooks, et toutes deux conservent les autres compétences installées. Les [dépendances de workflows](../getting-started/installation.md#workflows-that-need-skills-outside-a-preset) peuvent donc différer du bundle sélectionné.
 
 **Ce que fait la commande :**
 1. Recherche un ancien répertoire `.agent/` et le migre vers `.agents/` s’il existe.
 2. En mode interactif, détecte les autres outils d’agents et propose de les désinstaller (par défaut : conserver). `--yes`, `OMA_YES` et les installations CI les conservent ; `oma update` ne propose pas de suppression.
-3. Utilise `--preset` lorsqu’il est fourni ; sinon demande un preset de compétences ou une sélection individuelle Custom en mode interactif. L’installation sans surveillance utilise `all` par défaut.
+3. Utilise `--preset` lorsqu’il est fourni ; sinon demande d’abord un preset d’installation en mode interactif (ses compétences préremplies peuvent être ajustées ou remplacées via la sélection Custom) et réutilise le `preset:` enregistré lors d’une réinstallation sans surveillance. Une nouvelle installation sans surveillance sans `--preset` installe toutes les compétences.
 4. Si le backend est sélectionné, demande la variante de langage (Python, Node.js, Rust, Other).
 5. Demande quels outils CLI configurer.
 6. Télécharge la dernière archive depuis le registre.
@@ -197,7 +197,7 @@ oma doctor --profile
 Met à jour les compétences vers la dernière version du registre.
 
 ```text
-oma update [-f, --force] [--with-new-skills] [--ci] [-y, --yes] [--all] [--vendor <vendors>]
+oma update [-f, --force] [--with-new-skills] [--ci] [-y, --yes] [--all] [--vendor <vendors>] [--preset <name>]
 ```
 
 **Options :**
@@ -205,12 +205,13 @@ oma update [-f, --force] [--with-new-skills] [--ci] [-y, --yes] [--all] [--vendo
 | Option | Description |
 |:-----|:-----------|
 | `-f, --force` | Écrase les fichiers de configuration personnalisés (`oma-config.yaml`, `mcp.json`) |
-| `--with-new-skills` | Installe les compétences ajoutées dans cette version ; sans cette option, seules les compétences déjà installées sont actualisées. |
+| `--with-new-skills` | Installe les compétences ajoutées dans cette version ; sans cette option, le preset d’installation enregistré décide (`all` conserve les nouvelles compétences, pas les bundles de rôles sélectionnés), sinon seules les compétences déjà installées sont actualisées. |
 | `--ci` | Exécute en mode CI non interactif (ignore les invites, sortie en texte simple) |
 | `-y, --yes` | Ignore les invites. La portée des fournisseurs reste inchangée : seuls les répertoires existants sont mis à jour, sauf avec `--all` ou `--vendor`. |
 | `--allow-downgrade` | Remplace les assets installés plus récents par la version de cette CLI plus ancienne. Sans cette option, `oma update` met d'abord à jour la CLI puis s'arrête, ou se termine avec une erreur et la commande à exécuter, sans écrire d'assets (en mode interactif, il peut demander confirmation). |
 | `--all` | Crée ou met à jour tous les fournisseurs pris en charge au niveau du projet. |
 | `--vendor <vendors>` | Crée ou met à jour des fournisseurs précis. Accepte une liste séparée par des virgules, comme `claude,qwen`. |
+| `--preset <name>` | Preset d’installation à réappliquer et enregistrer (`all`, `engineer`, `researcher` ou `marketing`). Sans cette option, le `preset:` enregistré décide de la politique pour les nouvelles compétences. Également accepté avec `oma update mcp --preset <name>`, où il réapplique la sélection de navigateur initiale du bundle. |
 
 **Ce que fait la commande :**
 1. Prend la version de la CLI en cours d’exécution comme release à installer (`bunx oh-my-agent@25.9.0 update` installe la 25.9.0).
@@ -250,7 +251,7 @@ oma update --vendor claude,qwen
 oma update mcp --ci
 ```
 
-`oma update mcp` possède ses propres options `--yes`, `--ci`, `--all` et `--vendor <vendors>`. Elle sélectionne les serveurs MCP de navigateur pris en charge (Aside, Chrome DevTools ou Firefox DevTools; ego lite CLI) pour les fournisseurs sélectionnés au niveau du projet.
+`oma update mcp` possède ses propres options `--yes`, `--ci`, `--all`, `--vendor <vendors>` et `--preset <name>`. Elle sélectionne les serveurs MCP de navigateur pris en charge (Aside, Chrome DevTools ou Firefox DevTools), ou la CLI ego lite, pour les fournisseurs sélectionnés au niveau du projet.
 
 ### uninstall
 
@@ -261,7 +262,13 @@ oma uninstall --dry-run
 oma uninstall --yes
 ```
 
-`--dry-run` liste les suppressions sans modifier les fichiers. `--yes` ignore l’invite de confirmation. La commande préserve `oma-config.yaml`, `mcp.json` et les compétences écrites par l’utilisateur selon la description enregistrée de la commande. Si la prévisualisation inclut un fichier dont vous avez encore besoin, arrêtez-vous et conservez la sortie dry-run pour examen.
+`--dry-run` liste les suppressions sans modifier les fichiers. `--yes` ignore l’invite de confirmation. La commande préserve `oma-config.yaml`, `mcp.json` ainsi que les compétences, agents, workflows et règles que vous avez écrits.
+
+Dans les dossiers hôtes, elle supprime les hooks, plugins, agents et règles générés par OMA, les entrées MCP qui démarrent `oma` et le bloc OMA dans `AGENTS.md`. Vos propres entrées dans les mêmes fichiers restent en place ; la prévisualisation marque ces fichiers avec `~`. Les autres réglages ajoutés par OMA, tels que les permissions, `env`, les serveurs MCP de navigateur, les lignes `.gitignore` et `.githooks/`, restent également en place.
+
+Le service AgentMemory, `oma-code` et les minuteurs que les anciennes versions ont configurés pour Serena servent tous les projets de la machine ; seul `oma uninstall --global` les supprime donc.
+
+Si la prévisualisation inclut un fichier dont vous avez encore besoin, arrêtez-vous et conservez la sortie dry-run pour examen.
 
 ### link
 
@@ -299,7 +306,7 @@ Sans `--global`, link cible `<cwd>/.agents/` ; avec cette option, il cible `~/.o
 5. Supprime les anciennes entrées d’oma de tous les dossiers de fournisseurs, pas seulement des fournisseurs liés : liens et fichiers générés dont le workflow ou la compétence n’existe plus, et toutes les entrées lorsque le fournisseur lit lui-même `.agents/skills`. Un fichier que vous avez écrit ou modifié est conservé. `--dry-run` liste ce qui serait supprimé.
 6. Écrit chaque serveur doté d’une adresse (`url`) dans `.agents/mcp.json` dans le fichier MCP de chaque fournisseur, sous la forme attendue par celui-ci, et indique où s’y connecter. Un fournisseur conserve le serveur qu’il a déjà sous ce nom ; Cursor et Antigravity suivent le fichier partagé. Un serveur qu’OMA a copié vers Claude Code, Cursor ou Antigravity est retiré lorsqu’il quitte le fichier partagé, sauf si vous avez modifié son entrée. Un serveur dont les en-têtes ou l’adresse contiennent une clé ou une référence n’est transmis à aucun autre fournisseur ; link nomme ceux à qui il manque
 
-Utilisez cette commande après avoir modifié `.agents/agents/`, `.agents/workflows/`, `.agents/rules/`, `.agents/mcp.json` ou les définitions de hooks.
+Utilisez cette commande après avoir modifié `.agents/agents/`, `.agents/skills/`, `.agents/rules/`, `.agents/mcp.json` ou les définitions de hooks.
 
 **Comportement des modèles :**
 - La délégation native vers le même fournisseur utilise le modèle défini dans le fichier d’agent généré pour ce fournisseur.
@@ -1104,7 +1111,7 @@ oma verify reviews --session-id <id> [--no-emit] [--json] [--output <format>]
 
 Lorsque plusieurs plans de session ou reçus d’exécution correspondent, la vérification échoue et demande une identité explicite au lieu de choisir un fichier par son nom. Une nouvelle exécution sans rapport ne peut pas réutiliser le rapport d’une exécution antérieure. `--run-id` vérifie l’agent et le workspace du reçu avant d’utiliser sa session et sa tâche. Sans reçu local, fournissez les trois ID. Les anciens rapports TDD sans portée ne sont acceptés qu’avec l’ancien plan `.agents/plan.json`.
 
-`verify judge` est le contrôle du juge de `/oma-mode`. Il lit uniquement des artefacts et se termine avec `0` lorsque le rapport du juge est lié à un reçu d’exécution `judge` (ou `qa-reviewer`) terminé dans la session `{sessionId}-judge` dont l’empreinte du workspace correspond toujours, ou lorsque le fichier de session consigne `judge-inline-fallback at iteration {N}` ; sinon il se termine avec `1` et indique la raison. Les lignes Toute itération au-delà de la cinquième, la limite de `/oma-mode`, se termine aussi avec `1`. `warning:` ne bloquent pas : l’une signale un juge qui partage son fournisseur et son modèle avec l’implémenteur.
+`verify judge` est le contrôle du juge de `/oma-mode`. Il lit uniquement des artefacts et se termine avec `0` lorsque `.agents/results/result-judge-{sessionId}-iter{N}.md` est lié, par hachage de contenu, à un reçu d’exécution `judge` (ou `qa-reviewer`) terminé dans la session `{sessionId}-judge` dont l’empreinte du workspace correspond toujours, ou lorsque le fichier de session consigne `judge-inline-fallback at iteration {N}`. Il vérifie la dernière itération sauf si `--iteration` en nomme une, et se termine sinon avec `1` en indiquant la raison et une remédiation — ainsi que pour toute itération au-delà de la cinquième, la limite de `/oma-mode` — en ajoutant un événement `gate.failed` à la session active sauf si `--no-emit` est défini. Chaque ligne `warning:` est non bloquante : l’une signale un juge en ligne, une autre un juge qui partage son fournisseur et son modèle avec l’implémenteur.
 
 `verify reviews` est le contrôle des revues de `/ultrawork`. Il lit `.agents/results/reviews-{sessionId}.json`, le relevé des revues dues, et les reçus d’exécution. Il ne sort avec `0` que si chaque revue due (`plan`, `verify`, `refine`, `flow`, `release`) a une exécution `qa-reviewer` terminée avec cet identifiant de tâche dans la session `{sessionId}-reviews`. `verify` est toujours due, chaque revue a besoin de son entrée et d’un motif, et l’exécution la plus récente d’une revue compte. Un reçu ne nomme aucun agent : un agent qui commence et termine lui-même plusieurs exécutions n’est donc pas détecté. En cas d’échec, un événement `gate.failed` est ajouté à la session active, sauf avec `--no-emit`.
 
@@ -1114,7 +1121,7 @@ Le chemin enregistré est `verify agent` ; l’ancienne forme au niveau racine `
 - **Contrôle de portée** : lit les portées de tâche dans `.agents/results/plan-{sessionId}.json` à la racine du projet, même lorsque `--workspace` est un sous-dossier ou un worktree séparé. Échoue sur un fichier affiché par `git diff`, ou un nouveau fichier non suivi, hors de la portée de l’agent. Les fichiers d’une autre tâche du plan, les nouveaux fichiers antérieurs au plan et les fichiers propres à OMA ne comptent pas.
 - **Éléments de preuve TDD** : exige que le rapport sélectionné de chaque tâche concernée contienne l’ID exact de la tâche ainsi que ses propres entrées `red:` et `green:` non vides. Les rapports d’une autre session ou d’une nouvelle tentative ne peuvent pas remplacer le rapport sélectionné.
 - **Secrets codés en dur** : analyse les fichiers `.py`, `.ts`, `.tsx`, `.js`, `.dart` à la recherche de motifs comme `password = "..."` et `api_key = "..."` (les fichiers de test et d’exemple sont exclus). Seuls les fichiers que Git suit ou n’ignore pas sont lus.
-- **Test Smells** : analyse les fichiers de test que l’arbre de travail modifie par rapport à `HEAD` (plus les fichiers non suivis) sans rien exécuter, et échoue sur les tests qui passent quel que soit le code. JS/TS via `oxc-parser` (`JS001`–`JS007`), Python via le `ast` de la bibliothèque standard (`TS001`–`TS005`). Un cas délibéré porte le commentaire `test-smell: ignore[CODE] <raison>`.
+- **Test Smells** : analyse les fichiers de test que l’arbre de travail modifie par rapport à `HEAD` (plus les fichiers non suivis) et échoue sur les tests qui passent quel que soit le code. Rien n’est exécuté. JS/TS (`*.test.*`, `*.spec.*`, `__tests__/`) est analysé avec `oxc-parser` : aucune assertion (`JS001`), test ciblé (`JS002`), test ignoré (`JS003`), titre dupliqué (`JS004`), hook dupliqué (`JS005`), promesse flottante (`JS006`), assertion tautologique (`JS007`). Python (`test_*.py`, `*_test.py`) est analysé avec le `ast` de la bibliothèque standard via `uv run --no-project python`, avec repli sur `python3` : aucune assertion (`TS001`), assertions uniquement sous `if`/`for`/`while`/`except` (`TS002`), exception avalée (`TS003`), saut inconditionnel ou `xfail` non strict (`TS004`), tautologie (`TS005`). Un test qui vérifie uniquement l’absence de plantage le précise dans son titre ou un commentaire (`smoke`, `does not throw`) ; tout autre cas délibéré porte `test-smell: ignore[CODE] <reason>` dans un commentaire sur la ligne signalée ou la ligne au-dessus. Ignoré si aucun fichier de test n’a changé ; avertit si un fichier de test modifié n’a pas pu être analysé. `--json` liste chaque constat dans `details`.
 - **Commentaires TODO/FIXME** : compte les commentaires `TODO`, `FIXME`, `HACK` et `XXX` (avertit si l’un d’eux est trouvé).
 
 **Contrôles propres à chaque agent :**
@@ -1158,6 +1165,12 @@ oma verify agent backend --json
 
 # Verify one run's scope and evidence
 oma verify agent backend --run-id run-123 --json
+
+# Check that the /oma-mode judge ran as an independent run
+oma verify judge --session-id 20260101-120000
+
+# Check that each due /ultrawork review ran as a run of its own
+oma verify reviews --session-id 20260101-120000
 ```
 
 ### hook run {#hook}
@@ -1666,7 +1679,7 @@ oma describe [command-path]
 |:---------|:---------|:-----------|
 | `command-path` | Non | Commande à décrire. Si omis, décrit le programme racine. |
 
-**Ce que fait la commande :** affiche un objet JSON contenant le nom, la description, les arguments, les options et les sous-commandes de la commande. Les agents IA l’utilisent pour comprendre les capacités CLI disponibles. Les chemins utilisent des espaces, par exemple `skill eval` ; les formes avec deux-points et les autres formes supprimées renvoient `Unknown command`.
+**Ce que fait la commande :** affiche un objet JSON contenant le nom, la description, les arguments, les options et les sous-commandes de la commande. Les agents IA l’utilisent pour comprendre les capacités CLI disponibles. Les chemins utilisent des espaces, par exemple `skill eval` ; les formes avec deux-points et les autres formes supprimées renvoient `Unknown command`. `--json` est accepté et ne change rien, car la réponse est toujours en JSON.
 
 **Exemples :**
 ```bash
@@ -1722,7 +1735,7 @@ oma docs i18n --json --min-severity HIGH
 oma docs lint --json --locales ko,ja
 ```
 
-`verify` contrôle les références locales et régénère `docs/generated/doc-refs.json` ; `--urls-sync` attend le passage URL facultatif de `lychee`. `sync` utilise par défaut les modifications indexées, puis `HEAD~1..HEAD`, et émet des candidats `{doc, changedFiles, matchedRefs}`. `i18n` signale la dérive structurelle entre les documents sources et leurs traductions, tandis que `lint` signale les problèmes de style des documents traduits. Les deux lisent `web/docs` et les dossiers Docusaurus de `web/i18n` ; [`docs.i18n` dans `oma-config.yaml`](../guide/configuration-reference.md) indique d’autres emplacements. Un contrôle qui ne trouve aucun document se termine par une erreur. Aucune de ces sous-commandes ne modifie automatiquement la documentation.
+`verify` contrôle les références locales et régénère `docs/generated/doc-refs.json` ; `--urls-sync` attend le passage URL facultatif de `lychee`. `sync` utilise par défaut les modifications indexées, puis `HEAD~1..HEAD`, et émet des candidats `{doc, changedFiles, matchedRefs}`. `i18n` signale la dérive structurelle entre les documents sources et leurs traductions, tandis que `lint` signale les problèmes de style des documents traduits (`cjk-em-dash`, `wrong-language`, `broken-bold`). Les deux lisent `web/docs` et les dossiers Docusaurus de `web/i18n` ; [`docs.i18n` dans `oma-config.yaml`](../guide/configuration-reference.md) indique d’autres emplacements. Un contrôle qui ne trouve aucun document se termine par une erreur. Aucune de ces sous-commandes ne modifie automatiquement la documentation.
 
 ### slide
 
@@ -1829,6 +1842,8 @@ oma agent finish "<run-id>" "<claim-path>"
 # Inspect, recheck without agents, or resume a session
 oma agent resume "$SESSION_ID" --dry-run
 oma agent resume "$SESSION_ID" --no-agents
+# Run failed checks again, for example after a service was down
+oma agent resume "$SESSION_ID" --no-agents --rerun-failed
 # Preview or restore delivered files that changed after a claim
 oma agent restore "<run-id>" --dry-run
 oma agent restore "<run-id>"
@@ -1838,7 +1853,7 @@ oma agent restore "<run-id>"
 - `agent begin` : démarre une exécution, affiche un ID d’exécution généré ainsi que `claimPath`, et avertit s’il ne trouve aucun plan pour la session dans ce checkout.
 - `agent verify` : exécute les vérifications épinglées (`--required`), les restreint avec `--affected` ou exécute la commande placée après `--`. Stdout n’imprime que les reçus en JSON ; la sortie des vérifications va sur stderr.
 - `agent finish` : enregistre la claim et exécute les vérifications manquantes ou obsolètes avant de trancher. Il refuse un fichier écrit avant `begin` ou le `claimPath` d’une autre exécution, en laissant l’exécution ouverte.
-- `agent resume` : avec `--dry-run`, classe chaque tâche en `reused`, `ready` (avec `due` : `recheck` ou `agent`), `running` ou `blocked`. Avec `--no-agents`, exécute les revérifications dues et tranche sans démarrer d’agents. `--max-attempts <n>` (par défaut `3`) plafonne les relances d’agent autorisées par le plan.
+- `agent resume` : avec `--dry-run`, classe chaque tâche en `reused`, `ready` (avec `due` : `recheck` ou `agent`), `running` ou `blocked`. Avec `--no-agents`, exécute les revérifications dues et tranche sans démarrer d’agents. `--rerun-failed` relance aussi les vérifications échouées même si aucun fichier n’a changé. `--max-attempts <n>` (par défaut `3`) plafonne les relances d’agent autorisées par le plan.
 - `agent restore <run-id> [files...]` : rétablit les fichiers livrés octet par octet depuis la copie sauvegardée lors de `finish`, tout en conservant une copie de ce qu’il remplace. `--dry-run` imprime du JSON sur stdout et le diff sur stderr sans rien écrire. Un fichier dont le contenu actuel est requis par une autre claim acceptée est laissé intact sauf si vous le nommez explicitement.
 
 Passez `--no-recheck` à `agent finish`, `agent resume` ou `agent spawn` pour ignorer les vérifications automatiques. Sinon elles s’exécutent avec les permissions de l’appelant : hors du bac à sable de l’agent pour `spawn`, et à l’intérieur lorsqu’un agent natif appelle `finish` lui-même. `agent verify`, `agent finish`, `agent restore` et `agent resume` acceptent `--project-root <path>` pour cibler un autre projet.

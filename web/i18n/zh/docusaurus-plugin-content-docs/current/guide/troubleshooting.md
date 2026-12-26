@@ -42,7 +42,8 @@ oma doctor --json
 | `No complete test selection for affected paths: ...` | 图中没有针对这些路径的完整测试选择 | 使用 `--required` |
 | `The spawning parent finalizes managed runs; write the claim file instead` | 对由 `oma agent spawn` 启动的运行调用了 `oma agent finish` | 在注入的路径写入声明；由父级完成运行 |
 | `<file> is not the claim of run <id> ...` | 声明文件在运行开始前写入，或是另一次运行的 `claimPath`；本次运行保持打开状态 | 将声明写入本次运行的 `claimPath`，再重新运行 `oma agent finish` |
-| `A recheck is due, because ...` | 固定检查尚未运行、运行后文件发生变化，或所依赖的任务产生了新结果 | 运行 `oma agent resume SESSION_ID --no-agents` 仅运行检查而不启动 agent，或运行 `oma agent resume SESSION_ID` |
+| `A recheck is due, because ...` | 固定检查尚未运行、仅在某个智能体的会话中失败、运行后文件发生变化，或所依赖的任务产生了新结果 | 运行 `oma agent resume SESSION_ID --no-agents` 仅运行检查而不启动 agent，或运行 `oma agent resume SESSION_ID` |
+| `The last run is failed: <check> failed with exit code <n> ...` | 某项固定检查失败，且此后没有任何改动 | 修复文件后运行 `oma agent resume SESSION_ID --no-agents`。如果原因是沙箱、登录过期或服务中断，先解决该问题，再带 `--rerun-failed` 运行同一命令 |
 | `WORKFLOW_EVIDENCE_FAILURE: ... a delivered file is not what was claimed ...` | 检查通过，但某个交付文件（`artifacts`）在声明后被修改，且后续没有任何声明以当前内容列出它 | 先带 `--dry-run` 运行原因中的 `oma agent restore` 命令查看差异，再不带 `--dry-run` 恢复声明的文件，或在新运行中声明新内容 |
 | `WORKFLOW_EVIDENCE_FAILURE: ... its claim does not hold ...` | 检查通过，但声明缺少必需的决策、字段或交付文件 | 用修正后的声明开始一次新的运行 |
 | `Nobody has checked this: ...` | 原本需要检查但 OMA 没有运行：因传入 `--no-recheck`、同一目录有另一运行在工作，或复检被中止 | 当该目录没有其他运行在工作时，运行 `oma agent resume SESSION_ID --no-agents` |

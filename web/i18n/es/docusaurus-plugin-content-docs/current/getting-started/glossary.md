@@ -13,7 +13,7 @@ Una habilidad es un paquete de conocimiento de dominio en `.agents/skills/oma-<n
 
 ### Flujo de trabajo (workflow) {#workflow}
 
-Un flujo de trabajo es un proceso de varios pasos definido en `.agents/workflows/<name>.md`. Se inicia con su comando slash, como `/plan` o `/work`; cuando el hook de detección de palabras clave está habilitado, una frase de activación que coincida también puede inyectarlo. Los flujos de trabajo coordinan una o más habilidades y agentes. Consulta [Flujos de trabajo](../core-concepts/workflows.md) y [Elegir una habilidad o un flujo de trabajo](../core-concepts/workflows.md#choosing-a-skill-or-workflow).
+Un flujo de trabajo es un proceso de varios pasos definido en `.agents/skills/<name>/SKILL.md` (con `metadata.oma-kind: workflow`, o un archivo personalizado `.agents/workflows/<name>.md`). Se inicia con su comando slash, como `/plan` o `/work`; cuando el hook de detección de palabras clave está habilitado, una frase de activación que coincida también puede inyectarlo. Los flujos de trabajo coordinan una o más habilidades y agentes. Consulta [Flujos de trabajo](../core-concepts/workflows.md) y [Elegir una habilidad o un flujo de trabajo](../core-concepts/workflows.md#choosing-a-skill-or-workflow).
 
 ### Definición de agente {#agent-definition}
 
@@ -86,7 +86,7 @@ Un registro de ejecución es el registro legible por máquina de un intento de u
 
 ### Recomprobación {#recheck}
 
-Una recomprobación ocurre cuando OMA ejecuta por sí mismo las comprobaciones fijadas que faltan o están desactualizadas sobre los archivos actuales, en lugar de devolver una tarea terminada a un agente. `oma agent finish`, el padre de `oma agent spawn` y `oma agent resume` recomprueban antes de decidir; si las comprobaciones pasan, la declaración se mantiene y el nuevo recibo registra `"recheck": true`. Las recomprobaciones se ejecutan con los permisos de quien invoca el comando: el padre de `spawn` las ejecuta fuera del entorno aislado del agente, y un agente nativo que llama a `finish` por sí mismo las ejecuta dentro de él. Pasa `--no-recheck` para omitirlas. Consulta [Resultados de agentes y reanudación](../guide/agent-results-and-resume.md).
+Una recomprobación ocurre cuando OMA ejecuta por sí mismo las comprobaciones fijadas que faltan o están desactualizadas sobre los archivos actuales, en lugar de devolver una tarea terminada a un agente. `oma agent finish`, el padre de `oma agent spawn` y `oma agent resume` recomprueban antes de decidir; si las comprobaciones pasan, la declaración se mantiene y el nuevo recibo registra `"recheck": true`. Las recomprobaciones se ejecutan con los permisos de quien invoca el comando: el padre de `spawn` las ejecuta fuera del entorno aislado del agente, y un agente nativo que llama a `finish` por sí mismo las ejecuta dentro de él. Así, una comprobación que falló en la sesión de un agente vuelve a ejecutarse una vez más cuando alguien decide desde otro lugar. `oma agent resume --rerun-failed` vuelve a ejecutar todas las comprobaciones fallidas, y `--no-recheck` las omite todas. Consulta [Resultados de agentes y reanudación](../guide/agent-results-and-resume.md).
 
 ## Memoria y proveedores
 

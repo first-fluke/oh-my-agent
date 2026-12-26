@@ -13,7 +13,7 @@ Une compétence est un ensemble de connaissances de domaine situé dans `.agents
 
 ### Workflow {#workflow}
 
-Un workflow est un processus en plusieurs étapes défini dans `.agents/workflows/<name>.md`. Vous le démarrez avec sa commande slash, par exemple `/plan` ou `/work` ; lorsque le hook de détection par mots-clés est activé, une phrase de déclenchement correspondante peut aussi l’injecter. Les workflows coordonnent une ou plusieurs compétences et agents. Voir [Workflows](../core-concepts/workflows.md) et [Choisir une compétence ou un workflow](../core-concepts/workflows.md#choosing-a-skill-or-workflow).
+Un workflow est un processus en plusieurs étapes défini dans `.agents/skills/<name>/SKILL.md` (avec `metadata.oma-kind: workflow`, ou un fichier personnalisé `.agents/workflows/<name>.md`). Vous le démarrez avec sa commande slash, par exemple `/plan` ou `/work` ; lorsque le hook de détection par mots-clés est activé, une phrase de déclenchement correspondante peut aussi l’injecter. Les workflows coordonnent une ou plusieurs compétences et agents. Voir [Workflows](../core-concepts/workflows.md) et [Choisir une compétence ou un workflow](../core-concepts/workflows.md#choosing-a-skill-or-workflow).
 
 ### Définition d’agent {#agent-definition}
 
@@ -86,7 +86,7 @@ Un enregistrement d’exécution est le reçu lisible par machine d’une tentat
 
 ### Revérification {#recheck}
 
-Une revérification a lieu lorsqu’OMA exécute lui-même les vérifications épinglées manquantes ou obsolètes sur les fichiers actuels au lieu de renvoyer une tâche terminée à un agent. `oma agent finish`, le parent de `oma agent spawn` et `oma agent resume` revérifient tous avant de trancher ; si les vérifications réussissent, la claim tient et le nouveau reçu porte `"recheck": true`. Les revérifications s’exécutent avec les permissions de l’appelant : le parent de `spawn` les exécute hors du bac à sable de l’agent, tandis qu’un agent natif qui appelle `finish` lui-même les exécute à l’intérieur. Passez `--no-recheck` pour les ignorer. Voir [Résultats d'agent et reprise](../guide/agent-results-and-resume.md).
+Une revérification a lieu lorsqu’OMA exécute lui-même les vérifications épinglées manquantes ou obsolètes sur les fichiers actuels au lieu de renvoyer une tâche terminée à un agent. `oma agent finish`, le parent de `oma agent spawn` et `oma agent resume` revérifient tous avant de trancher ; si les vérifications réussissent, la claim tient et le nouveau reçu porte `"recheck": true`. Les revérifications s’exécutent avec les permissions de l’appelant : le parent de `spawn` les exécute hors du bac à sable de l’agent, tandis qu’un agent natif qui appelle `finish` lui-même les exécute à l’intérieur. Ainsi, une vérification qui a échoué dans la session d’un agent s’exécute une fois de plus lorsque quelqu’un tranche depuis un autre endroit. `oma agent resume --rerun-failed` relance chaque vérification échouée, et `--no-recheck` les ignore toutes. Voir [Résultats d'agent et reprise](../guide/agent-results-and-resume.md).
 
 ## Mémoire et fournisseurs {#memory-and-providers}
 

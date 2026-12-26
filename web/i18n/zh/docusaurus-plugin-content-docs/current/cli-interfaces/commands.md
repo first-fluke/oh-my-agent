@@ -104,7 +104,7 @@ oma install --web-search native --code-intelligence gortex --semantic-memory age
 
 | 选项 | 可接受的值 |
 |:-------|:----------------|
-| `--preset <name>` | 十种[具名技能预设](../getting-started/installation.md#presets)之一，例如 `frontend`、`research` 或 `all`。逐项 Custom 选择需使用交互式菜单。 |
+| `--preset <name>` | 角色安装预设（`all`、`engineer`、`researcher` 或 `marketing`）或旧版纯技能预设（`frontend`、`research`、`fullstack` 及其他[具名技能预设](../getting-started/installation.md#presets)）。逐项 Custom 选择需使用交互式菜单。 |
 | `--web-search <provider>` | `native`、`brave` |
 | `--code-intelligence <provider>` | `oma-code`、`gortex` |
 | `--semantic-memory <provider>` | `agentmemory`、`honcho`、`none` |
@@ -113,12 +113,12 @@ oma install --web-search native --code-intelligence gortex --semantic-memory age
 
 省略 `--web-search`、`--code-intelligence` 和 `--semantic-memory` 时，会沿用已保存的提供商选择。选中 Honcho 提供商时，`--honcho-url` 和 `--honcho-workspace` 用于配置新的 Honcho 连接。根级 `-y, --yes` 标志会跳过提示并使用默认值；`--global` 以 `$OMA_HOME/.agents/`（默认为 `~/.oma/.agents/`）为目标。即使设置了 `OMA_HOME`，项目安装仍位于 `<cwd>/.agents/`。
 
-`--preset` 优先于交互式技能提示和无人值守时的 `all` 默认值。未知名称、空值和 `custom` 会在安装前被拒绝。它只选择技能内容，不会过滤共享文件、工作流或智能体定义、钩子或提供商设置，并且会保留其他已安装的技能。因此[工作流依赖](../getting-started/installation.md#workflows-that-need-skills-outside-a-preset)可能与所选技能包不同。
+`--preset` 优先于交互式预设提示和无人值守时的 `all` 默认值。未知名称、空值和 `custom` 会在安装前被拒绝。角色组合包会预填技能列表、DevTools 浏览器 MCP 选择和代码智能提供商，并作为顶级字段 `preset:` 保存在 `.agents/oma-config.yaml` 中；每个预填值仍可在各自的提示中修改。旧版纯技能名称只选择技能内容。两层都不会过滤共享文件、工作流或智能体定义或钩子，且都会保留其他已安装的技能。因此[工作流依赖](../getting-started/installation.md#workflows-that-need-skills-outside-a-preset)可能与所选组合包不同。
 
 **功能**：
 1. 检查是否存在旧版 `.agent/` 目录，如果找到，则迁移到 `.agents/`。
 2. 在交互模式下检测其他智能体工具，并询问是否卸载（默认：保留）。`--yes`、`OMA_YES` 和 CI 安装会保留这些工具；`oma update` 不提供移除选项。
-3. 提供 `--preset` 时直接使用该预设；否则在交互模式下提示选择技能预设或逐项 Custom 选择。无人值守安装默认为 `all`。
+3. 提供 `--preset` 时直接使用该预设；否则在交互模式下先提示选择安装预设（其预填技能可微调，或通过 Custom 选择替换），并在无人值守重新安装时复用已保存的 `preset:`。不带 `--preset` 的全新无人值守安装会安装所有技能。
 4. 如果选择了 Backend，提示选择语言变体（Python、Node.js、Rust、Other）。
 5. 询问要配置哪些 CLI 工具。
 6. 从注册表下载最新的 tarball。
@@ -198,7 +198,7 @@ oma doctor --profile
 从注册表将技能更新到最新版本。
 
 ```text
-oma update [-f, --force] [--with-new-skills] [--ci] [-y, --yes] [--all] [--vendor <vendors>]
+oma update [-f, --force] [--with-new-skills] [--ci] [-y, --yes] [--all] [--vendor <vendors>] [--preset <name>]
 ```
 
 **选项**：
@@ -206,12 +206,13 @@ oma update [-f, --force] [--with-new-skills] [--ci] [-y, --yes] [--all] [--vendo
 | 标志 | 说明 |
 |:-----|:-----------|
 | `-f, --force` | 覆盖用户自定义的配置文件（`oma-config.yaml`、`mcp.json`） |
-| `--with-new-skills` | 安装此版本新增的技能；不使用时，只刷新已安装的技能。 |
+| `--with-new-skills` | 安装此版本新增的技能；不使用时，由已保存的安装预设决定（`all` 保留新技能，精选角色组合包不保留），否则只刷新已安装的技能。 |
 | `--ci` | 以非交互式 CI 模式运行（跳过提示，输出纯文本） |
 | `-y, --yes` | 跳过提示。供应商范围不变：除非提供 `--all` 或 `--vendor`，否则只更新已存在的供应商目录。 |
 | `--allow-downgrade` | 用这个较旧 CLI 的版本替换已安装的较新资源。不加此标志时，`oma update` 会先更新 CLI 并停止，或在不写入任何资源的情况下报错退出并给出要运行的命令（交互模式下可能改为询问确认）。 |
 | `--all` | 创建或更新所有受支持的项目级供应商。 |
 | `--vendor <vendors>` | 创建或更新指定的供应商。接受逗号分隔的列表，例如 `claude,qwen`。 |
+| `--preset <name>` | 要重新应用并持久化的安装预设（`all`、`engineer`、`researcher` 或 `marketing`）。未指定时，由已保存的 `preset:` 决定新技能策略。也支持 `oma update mcp --preset <name>`，用于重新应用该组合包的浏览器预填选项。 |
 
 **功能**：
 1. 以正在运行的 CLI 的版本作为要安装的发布版本（`bunx oh-my-agent@25.9.0 update` 安装 25.9.0）。
@@ -251,7 +252,7 @@ oma update --vendor claude,qwen
 oma update mcp --ci
 ```
 
-`oma update mcp` 有自己的 `--yes`、`--ci`、`--all` 和 `--vendor <vendors>` 选项。它为所选的项目级供应商选择受支持的浏览器 MCP 服务器（Aside、Chrome DevTools、Firefox DevTools 或 ego lite CLI）。
+`oma update mcp` 有自己的 `--yes`、`--ci`、`--all`、`--vendor <vendors>` 和 `--preset <name>` 选项。它为所选的项目级供应商选择受支持的浏览器 MCP 服务器（Aside、Chrome DevTools 或 Firefox DevTools），或 ego lite CLI。
 
 ### uninstall（卸载） {#uninstall}
 
@@ -262,7 +263,13 @@ oma uninstall --dry-run
 oma uninstall --yes
 ```
 
-`--dry-run` 只列出将删除的内容，不修改文件。`--yes` 跳过确认提示。根据注册的命令说明，此命令会保留 `oma-config.yaml`、`mcp.json` 和用户编写的技能。如果预览中包含你仍需要的文件，请停止操作，并保留试运行输出以供审查。
+`--dry-run` 只列出将删除的内容，不修改文件。`--yes` 跳过确认提示。此命令会保留 `oma-config.yaml`、`mcp.json` 以及你自己编写的技能、智能体、工作流和规则。
+
+在宿主目录中，它会移除 OMA 的钩子、插件、生成的智能体和规则、启动 `oma` 的 MCP 条目，以及 `AGENTS.md` 中的 OMA 区块。同一文件中你自己编写的条目会保留，预览时会用 `~` 标记这些文件。OMA 添加的其他设置（如权限、`env`、浏览器 MCP 服务器、`.gitignore` 行和 `.githooks/`）也会保留。
+
+AgentMemory 服务、`oma-code` 以及旧版本为 Serena 设置的定时器面向本机所有项目，因此只有 `oma uninstall --global` 会将它们移除。
+
+如果预览中包含你仍需要的文件，请停止操作，并保留试运行输出以供审查。
 
 ### link（链接） {#link}
 
@@ -300,7 +307,7 @@ oma link opencode --global
 5. 从所有供应商目录（不限于本次链接的供应商）移除 oma 的旧条目：工作流或技能已不存在的链接和生成的文件；如果供应商自己读取 `.agents/skills`，则移除全部条目。你自己编写或修改过的文件会保留。`--dry-run` 会列出将被移除的内容
 6. 将 `.agents/mcp.json` 中带地址（`url`）的每个服务器，按各供应商要求的格式写入其 MCP 文件，并提示在哪里登录。供应商已有同名服务器时保持不变；Cursor 和 Antigravity 以共享文件为准。OMA 复制到 Claude Code、Cursor 或 Antigravity 的服务器，在离开共享文件时会被移除，除非你改过它的条目。标头或地址中含有密钥或引用的服务器不会写入其他供应商；link 会列出缺少该服务器的供应商
 
-编辑 `.agents/agents/`、`.agents/workflows/`、`.agents/rules/`、`.agents/mcp.json` 或钩子定义后，运行此命令。
+编辑 `.agents/agents/`、`.agents/skills/`、`.agents/rules/`、`.agents/mcp.json` 或钩子定义后，运行此命令。
 
 **模型行为**：
 - 同供应商原生调度使用生成的供应商智能体文件中定义的模型。
@@ -515,7 +522,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [--vendor <vendor>] [-w <worksp
 |:---------|:---------|:-----------|
 | `agent-id` | 是 | 智能体类型，取值为以下之一：`architecture`、`design`、`qa`、`judge`、`pm`、`engineer`、`backend`、`frontend`、`mobile`、`db`、`debug`、`refactor`、`docs`、`tf-infra`、`explore` |
 | `prompt` | 是 | 任务说明。可以是内联文本，也可以是文件路径。 |
-| `session-id` | 是 | 会话标识符（格式：`YYYYMMDD-HHmmss`） |
+| `session-id` | 是 | 会话标识符，例如 `20260324-143000` 或工作流运行的 `sid` |
 
 **选项**：
 
@@ -1104,7 +1111,7 @@ oma verify reviews --session-id <id> [--no-emit] [--json] [--output <format>]
 
 如果匹配到多个会话计划或运行回执，验证会失败，并要求提供明确的标识，而不会按名称挑选文件。没有报告的新运行不能复用之前运行的报告。`--run-id` 会先检查回执中的智能体和工作区，再使用其中的会话和任务。没有本地回执时，请提供全部三个 ID。旧版的、不限定范围的 TDD 报告只在配合旧版 `.agents/plan.json` 计划时才被接受。
 
-`verify judge` 是 `/oma-mode` 的 judge 关卡。它只读取产物：当 judge 报告绑定到会话 `{sessionId}-judge` 中一条已完成的 `judge`（或 `qa-reviewer`）运行回执，且该回执的工作区指纹仍然一致，或会话文件记录了 `judge-inline-fallback at iteration {N}` 时，以 `0` 退出；否则以 `1` 退出并给出原因。超过第五轮（`/oma-mode` 的上限）的迭代同样以 `1` 退出。`warning:` 行不会阻断：其中一行会提示 judge 与实现方使用了相同的供应商和模型。
+`verify judge` 是 `/oma-mode` 的 judge 关卡。它只读取产物：当 `.agents/results/result-judge-{sessionId}-iter{N}.md` 通过内容哈希绑定到会话 `{sessionId}-judge` 中一条已完成的 `judge`（或 `qa-reviewer`）运行回执且该回执的工作区指纹仍然一致，或会话文件记录了 `judge-inline-fallback at iteration {N}` 时，以 `0` 退出。除非 `--iteration` 指定了某一轮，否则它检查最新一轮；不满足条件或超过第五轮（`/oma-mode` 的上限）时，以 `1` 退出并给出原因和修复方式，同时除非设置了 `--no-emit`，还会向当前活动会话追加一条 `gate.failed` 事件。每条 `warning:` 行都不会阻断：一条提示内联 judge，另一条提示 judge 与实现方使用了相同的供应商和模型。
 
 `verify reviews` 是 `/ultrawork` 的审查关卡。它读取记录应做审查的 `.agents/results/reviews-{sessionId}.json` 和运行回执。只有当每个应做的审查（`plan`、`verify`、`refine`、`flow`、`release`）在会话 `{sessionId}-reviews` 中都有一个以其为任务 ID、已完成的 `qa-reviewer` 运行时，才以 `0` 退出。`verify` 总是应做，每个审查都需要带理由的条目，同一审查以最新一次运行为准。回执不记录是哪个智能体，因此无法发现一个智能体自行开始并结束多个运行的情况。失败时会向活动会话追加 `gate.failed` 事件，除非使用 `--no-emit`。
 
@@ -1114,7 +1121,7 @@ oma verify reviews --session-id <id> [--no-emit] [--json] [--output <format>]
 - **范围检查**：从项目根目录的 `.agents/results/plan-{sessionId}.json` 读取任务范围；`--workspace` 是子目录或独立 worktree 时也一样。`git diff` 中的文件或新的未跟踪文件超出智能体范围时检查失败。同一计划中其他任务的文件、计划之前就存在的新文件以及 OMA 自身的文件不计入。
 - **TDD 证据**：要求每个适用任务所选的报告包含确切的任务 ID，以及属于该任务的非空 `red:` 和 `green:` 条目。来自其他会话或重试的报告不能替代所选的报告。
 - **硬编码机密**：扫描 `.py`、`.ts`、`.tsx`、`.js`、`.dart` 文件中类似 `password = "..."`、`api_key = "..."` 的模式（排除测试和示例文件）。只读取 Git 跟踪或未忽略的文件。
-- **Test Smells**：在不执行任何内容的前提下解析工作区相对 `HEAD` 改动的测试文件（含未跟踪文件），发现无论代码如何都会通过的测试即失败。JS/TS 使用 `oxc-parser`（`JS001`–`JS007`），Python 使用标准库 `ast`（`TS001`–`TS005`）。有意为之的情况用注释 `test-smell: ignore[CODE] <原因>` 标注。
+- **Test Smells**：解析工作区相对 `HEAD` 改动的测试文件（含未跟踪文件），发现无论代码如何都会通过的测试即失败。不会执行任何代码。JS/TS（`*.test.*`、`*.spec.*`、`__tests__/`）使用 `oxc-parser` 解析：无断言（`JS001`）、聚焦测试（`JS002`）、跳过测试（`JS003`）、重复标题（`JS004`）、重复钩子（`JS005`）、悬空 Promise（`JS006`）、永真断言（`JS007`）。Python（`test_*.py`、`*_test.py`）通过 `uv run --no-project python`（回退到 `python3`）使用标准库 `ast` 解析：无断言（`TS001`）、断言仅位于 `if`/`for`/`while`/`except` 中（`TS002`）、吞掉异常（`TS003`）、无条件跳过或非严格 `xfail`（`TS004`）、永真式（`TS005`）。只检查是否崩溃的测试应在标题或注释中说明（`smoke`、`does not throw`）；其他有意为之的情况在报告行或其上一行的注释中写 `test-smell: ignore[CODE] <reason>`。没有测试文件改动时跳过；改动的测试文件无法解析时发出警告。`--json` 会在 `details` 中列出每条发现。
 - **TODO/FIXME 注释**：统计 `TODO`、`FIXME`、`HACK`、`XXX` 注释（发现任何一条都会警告）。
 
 **按智能体类型的附加检查**：
@@ -1157,6 +1164,12 @@ oma verify agent backend --json
 
 # Verify one run's scope and evidence
 oma verify agent backend --run-id run-123 --json
+
+# Check that the /oma-mode judge ran as an independent run
+oma verify judge --session-id 20260101-120000
+
+# Check that each due /ultrawork review ran as a run of its own
+oma verify reviews --session-id 20260101-120000
 ```
 
 ### hook run（运行钩子） {#hook}
@@ -1665,7 +1678,7 @@ oma describe [command-path]
 |:---------|:---------|:-----------|
 | `command-path` | 否 | 要描述的命令。省略时描述根程序。 |
 
-**功能**：输出一个 JSON 对象，包含命令的名称、说明、参数、选项和子命令。AI 智能体用它了解可用的 CLI 功能。路径以空格分隔，例如 `skill eval`；冒号形式和其他已移除的写法会返回 `Unknown command`。
+**功能**：输出一个 JSON 对象，包含命令的名称、说明、参数、选项和子命令。AI 智能体用它了解可用的 CLI 功能。路径以空格分隔，例如 `skill eval`；冒号形式和其他已移除的写法会返回 `Unknown command`。接受 `--json`，但不产生变化，因为响应始终是 JSON。
 
 **示例**：
 ```bash
@@ -1721,7 +1734,7 @@ oma docs i18n --json --min-severity HIGH
 oma docs lint --json --locales ko,ja
 ```
 
-`verify` 检查本地引用并重新生成 `docs/generated/doc-refs.json`；`--urls-sync` 会等待可选的 `lychee` URL 检查完成。`sync` 默认使用暂存区的变更，没有暂存变更时改用 `HEAD~1..HEAD`，并输出 `{doc, changedFiles, matchedRefs}` 形式的候选。`i18n` 报告原文与译文之间的结构漂移，`lint` 报告译文的风格问题。两者都读取 `web/docs` 和 `web/i18n` 下的 Docusaurus 文件夹；其他位置在 [`oma-config.yaml` 的 `docs.i18n`](../guide/configuration-reference.md) 中指定。找不到任何文档的检查会以错误结束。这些子命令都不会自动编辑文档。
+`verify` 检查本地引用并重新生成 `docs/generated/doc-refs.json`；`--urls-sync` 会等待可选的 `lychee` URL 检查完成。`sync` 默认使用暂存区的变更，没有暂存变更时改用 `HEAD~1..HEAD`，并输出 `{doc, changedFiles, matchedRefs}` 形式的候选。`i18n` 报告原文与译文之间的结构漂移，`lint` 报告译文的风格问题（`cjk-em-dash`、`wrong-language`、`broken-bold`）。两者都读取 `web/docs` 和 `web/i18n` 下的 Docusaurus 文件夹；其他位置在 [`oma-config.yaml` 的 `docs.i18n`](../guide/configuration-reference.md) 中指定。找不到任何文档的检查会以错误结束。这些子命令都不会自动编辑文档。
 
 ### slide（幻灯片） {#slide}
 
@@ -1828,6 +1841,8 @@ oma agent finish "<run-id>" "<claim-path>"
 # Inspect, recheck without agents, or resume a session
 oma agent resume "$SESSION_ID" --dry-run
 oma agent resume "$SESSION_ID" --no-agents
+# Run failed checks again, for example after a service was down
+oma agent resume "$SESSION_ID" --no-agents --rerun-failed
 # Preview or restore delivered files that changed after a claim
 oma agent restore "<run-id>" --dry-run
 oma agent restore "<run-id>"
@@ -1837,7 +1852,7 @@ oma agent restore "<run-id>"
 - `agent begin`：启动一次运行，打印生成的运行 ID 和 `claimPath`，并在当前检出中找不到会话计划时发出警告。
 - `agent verify`：执行固定检查（`--required`）、用 `--affected` 缩小检查范围，或运行 `--` 之后的命令。stdout 仅打印 JSON 回执，检查输出发送到 stderr。
 - `agent finish`：记录声明，并在判定前运行缺失或过期的检查。会拒绝在 `begin` 前写入的文件或另一次运行的 `claimPath`，并保持运行打开。
-- `agent resume`：带 `--dry-run` 时将每个任务归类为 `reused`、`ready`（带 `due`：`recheck` 或 `agent`）、`running` 或 `blocked`。带 `--no-agents` 时执行待办复检并判定，不启动智能体。`--max-attempts <n>`（默认 `3`）限制计划允许的智能体重试次数。
+- `agent resume`：带 `--dry-run` 时将每个任务归类为 `reused`、`ready`（带 `due`：`recheck` 或 `agent`）、`running` 或 `blocked`。带 `--no-agents` 时执行待办复检并判定，不启动智能体。`--rerun-failed` 即使没有文件改动也会重新运行失败的检查。`--max-attempts <n>`（默认 `3`）限制计划允许的智能体重试次数。
 - `agent restore <run-id> [files...]`：从 `finish` 时保存的副本按字节恢复交付文件，同时保留被替换内容的副本。`--dry-run` 不写入磁盘，在 stdout 打印 JSON，在 stderr 打印 diff。如果另一条已接受的声明需要文件的当前内容，除非显式指定文件名，否则该文件保持不变。
 
 向 `agent finish`、`agent resume` 或 `agent spawn` 传入 `--no-recheck` 可跳过自动检查；否则它们会以调用方权限运行（`spawn` 在智能体沙箱外，原生智能体自行调用 `finish` 时在沙箱内）。`agent verify`、`agent finish`、`agent restore` 和 `agent resume` 接受 `--project-root <path>` 以指定其他项目。

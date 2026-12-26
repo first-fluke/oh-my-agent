@@ -13,7 +13,7 @@ Skill là gói kiến thức theo lĩnh vực nằm trong `.agents/skills/oma-<n
 
 ### Workflow {#workflow}
 
-Workflow là quy trình nhiều bước được định nghĩa trong `.agents/workflows/<name>.md`. Bạn khởi chạy workflow bằng lệnh slash của nó, chẳng hạn `/plan` hoặc `/work`; khi hook phát hiện từ khóa được bật, một cụm từ trigger khớp cũng có thể đưa workflow vào. Workflow điều phối một hoặc nhiều skill và agent. Xem [Các workflow](../core-concepts/workflows.md) và [Chọn skill hoặc workflow](../core-concepts/workflows.md#choosing-a-skill-or-workflow).
+Workflow là quy trình nhiều bước được định nghĩa trong `.agents/skills/<name>/SKILL.md` (với `metadata.oma-kind: workflow`, hoặc tệp tùy chỉnh `.agents/workflows/<name>.md`). Bạn khởi chạy workflow bằng lệnh slash của nó, chẳng hạn `/plan` hoặc `/work`; khi hook phát hiện từ khóa được bật, một cụm từ trigger khớp cũng có thể đưa workflow vào. Workflow điều phối một hoặc nhiều skill và agent. Xem [Các workflow](../core-concepts/workflows.md) và [Chọn skill hoặc workflow](../core-concepts/workflows.md#choosing-a-skill-or-workflow).
 
 ### Định nghĩa agent {#agent-definition}
 
@@ -86,7 +86,7 @@ Run record là receipt máy đọc được cho một lần thử của agent, l
 
 ### Kiểm tra lại {#recheck}
 
-Kiểm tra lại là khi OMA tự chạy các kiểm tra cố định còn thiếu hoặc đã cũ trên các tệp hiện tại thay vì trả một tác vụ đã hoàn thành về cho agent. `oma agent finish`, tiến trình cha của `oma agent spawn` và `oma agent resume` đều kiểm tra lại trước khi quyết định; nếu các kiểm tra đạt, claim vẫn có hiệu lực và biên nhận mới ghi `"recheck": true`. Các kiểm tra lại chạy bằng quyền của người gọi: tiến trình cha của `spawn` chạy chúng bên ngoài sandbox của agent, còn agent gốc tự gọi `finish` chạy chúng bên trong sandbox. Truyền `--no-recheck` để bỏ qua. Xem [Kết quả agent và tiếp tục phiên](../guide/agent-results-and-resume.md).
+Kiểm tra lại là khi OMA tự chạy các kiểm tra cố định còn thiếu hoặc đã cũ trên các tệp hiện tại thay vì trả một tác vụ đã hoàn thành về cho agent. `oma agent finish`, tiến trình cha của `oma agent spawn` và `oma agent resume` đều kiểm tra lại trước khi quyết định; nếu các kiểm tra đạt, claim vẫn có hiệu lực và biên nhận mới ghi `"recheck": true`. Các kiểm tra lại chạy bằng quyền của người gọi: tiến trình cha của `spawn` chạy chúng bên ngoài sandbox của agent, còn agent gốc tự gọi `finish` chạy chúng bên trong sandbox. Vì vậy, một kiểm tra thất bại trong phiên của agent sẽ chạy lại thêm một lần khi ai đó quyết định ở nơi khác. `oma agent resume --rerun-failed` chạy lại mọi kiểm tra đã thất bại, còn `--no-recheck` bỏ qua tất cả. Xem [Kết quả agent và tiếp tục phiên](../guide/agent-results-and-resume.md).
 
 ## Memory và provider
 

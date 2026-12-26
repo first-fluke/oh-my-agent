@@ -251,6 +251,7 @@ Task khác vendor và `model_preset: free` dùng `oma agent spawn`. Native dispa
 | `/architecture` | Không liên tục | Chẩn đoán kiến trúc, so sánh và ghi quyết định | Review ranh giới hoặc chọn kiến trúc |
 | `/convert` | Không liên tục | Định tuyến chuyển đổi tài liệu tới skill phù hợp | Chuyển đổi file PDF, HWP/HWPX hoặc Office |
 | `/docs` | Không liên tục | Xác minh tài liệu và đề xuất sync theo diff | Kiểm tra docs theo codebase hiện tại |
+| [`/unslop`](../core-concepts/workflows.md#unslop) | Không liên tục | Rà soát toàn bộ trang, rồi rút gọn câu chữ cho sắc gọn | Giao diện sản phẩm, trang đích và bản nháp |
 | `/explain` | Không liên tục | Tạo explainer HTML offline cho thay đổi code hoặc chủ đề, xác minh bằng `oma explain validate` và mở bằng `oma explain render --open` | Giải thích diff, PR, branch, commit range hoặc một chủ đề |
 | `/recap` | Không liên tục | Tóm tắt công việc qua lịch sử các tool AI được hỗ trợ | Retrospective theo ngày hoặc kỳ |
 | `/schedule` | Không liên tục | Đăng ký job agent lặp lại | Recap, scan hoặc housekeeping ban đêm |

@@ -41,6 +41,8 @@ modifient ni l’identité du projet courant ni sa portée mémoire.
 
 Les clés suivantes sont lues par le schéma d’exécution actuel ou par les consommateurs OMA fournis. Une clé marquée sparse est volontairement partielle : omettez une valeur imbriquée pour conserver la valeur par défaut du code.
 
+`oma update` et `oma doctor` signalent chaque clé inconnue et chaque valeur de mauvais type, avec le fichier qui la contient. OMA ignore une telle ligne, de sorte qu’une faute de frappe n’a aucun autre effet.
+
 | Clé | Type ou valeurs acceptées | Valeur par défaut en l’absence de clé | Rôle |
 | --- | --- | --- | --- |
 | `language` | chaîne | `en` | Langue des réponses utilisée par les workflows et les compétences. L’installation conserve une valeur existante ou l’initialise à partir de la langue du système, sans invite. |

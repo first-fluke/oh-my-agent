@@ -41,6 +41,8 @@ weder die Identität noch den Speicherbereich des aktuellen Projekts.
 
 Die folgenden Schlüssel werden vom aktuellen Laufzeitschema oder von ausgelieferten OMA-Konsumenten gelesen. Ein als „sparsam“ markierter Schlüssel ist absichtlich teilweise: Lassen Sie einen verschachtelten Wert weg, um den Code-Standard beizubehalten.
 
+`oma update` und `oma doctor` nennen jeden Schlüssel, den sie nicht kennen, und jeden Wert der falschen Art zusammen mit der Datei, in der er steht. OMA ignoriert eine solche Zeile, sodass ein Tippfehler keine weitere Wirkung hat.
+
 | Schlüssel | Typ oder akzeptierte Werte | Standardwert bei Abwesenheit | Zweck |
 | --- | --- | --- | --- |
 | `language` | string | `en` | Antwortsprache für Workflows und Skills. Die Installation behält einen vorhandenen Wert bei oder initialisiert ihn ohne Rückfrage anhand der Systemsprache. |

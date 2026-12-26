@@ -41,6 +41,8 @@ wijzigen de identiteit of geheugenscope van het huidige project niet.
 
 De huidige runtimeschema’s of meegeleverde OMA-consumers lezen de volgende sleutels. Een sleutel met de aanduiding sparse is bewust gedeeltelijk: laat een geneste waarde weg om de standaardwaarde van de code te behouden.
 
+`oma update` en `oma doctor` noemen elke sleutel die ze niet kennen en elke waarde van het verkeerde type, met het bestand waarin die staat. OMA negeert zo’n regel, zodat een typefout geen ander effect heeft.
+
 | Sleutel | Type of geaccepteerde waarden | Standaard bij afwezigheid | Doel |
 | --- | --- | --- | --- |
 | `language` | string | `en` | Antwoordtaal voor workflows en skills. De installatie behoudt een bestaande waarde of initialiseert die vanuit de systeemtaal zonder te vragen. |
@@ -289,7 +291,3 @@ mcp:
 Zet geen API-sleutels in dit bestand. Gebruik de velden `api_key_env` of `api_key_vault` en bewaar de eigenlijke credential in de genoemde geheime opslag of in de omgeving.
 
 Zie voor de details van modelresolutie [Modelconfiguratie per agent](/docs/guide/per-agent-models). Zie voor de semantiek van de lagen en het gedrag bij fouten [Semantiek van oma-config](/docs/guide/oma-config-semantics).
-
-Zet geen API-sleutels in dit bestand. Gebruik velden `api_key_env` of `api_key_vault` en bewaar de echte credential in de verwezen secretstore of omgeving.
-
-Zie [Modelresolutie per agent](/docs/guide/per-agent-models) voor details over modelresolutie. Zie [Semantiek van oma-config](/docs/guide/oma-config-semantics) voor laagsemantiek en foutgedrag.

@@ -13,7 +13,7 @@ description: oh-my-agent 术语的简短定义，涵盖技能、工作流、预�
 
 ### 工作流 {#workflow}
 
-工作流是定义在 `.agents/workflows/<name>.md` 中的多步骤流程。你可以用对应的斜杠命令启动工作流，例如 `/plan` 或 `/work`；启用关键词检测钩子时，匹配的触发短语也可以注入工作流。工作流负责协调一个或多个技能和智能体。参见[工作流](../core-concepts/workflows.md)和[选择技能或工作流](../core-concepts/workflows.md#choosing-a-skill-or-workflow)。
+工作流是定义在 `.agents/skills/<name>/SKILL.md`（带有 `metadata.oma-kind: workflow`，或自定义 `.agents/workflows/<name>.md` 文件）中的多步骤流程。你可以用对应的斜杠命令启动工作流，例如 `/plan` 或 `/work`；启用关键词检测钩子时，匹配的触发短语也可以注入工作流。工作流负责协调一个或多个技能和智能体。参见[工作流](../core-concepts/workflows.md)和[选择技能或工作流](../core-concepts/workflows.md#choosing-a-skill-or-workflow)。
 
 ### 智能体定义 {#agent-definition}
 
@@ -86,7 +86,7 @@ flowchart LR
 
 ### 复检 {#recheck}
 
-复检指 OMA 自行在当前文件上运行缺失或过期的固定检查，而不是直接将已完成的任务退回给智能体。`oma agent finish`、`oma agent spawn` 的父进程以及 `oma agent resume` 在判定前都会先复检；若检查全部通过，声明继续有效，新回执会记录 `"recheck": true`。复检以调用方权限运行：`spawn` 的父进程在智能体沙箱外执行，而原生智能体自行调用 `finish` 时则在沙箱内执行。传入 `--no-recheck` 可跳过复检。参见[Agent 结果与恢复](../guide/agent-results-and-resume.md)。
+复检指 OMA 自行在当前文件上运行缺失或过期的固定检查，而不是直接将已完成的任务退回给智能体。`oma agent finish`、`oma agent spawn` 的父进程以及 `oma agent resume` 在判定前都会先复检；若检查全部通过，声明继续有效，新回执会记录 `"recheck": true`。复检以调用方权限运行：`spawn` 的父进程在智能体沙箱外执行，而原生智能体自行调用 `finish` 时则在沙箱内执行。因此，在智能体会话中失败的检查会在有人于另一处做出判定时再运行一次。`oma agent resume --rerun-failed` 会重新运行所有失败的检查，`--no-recheck` 则跳过所有复检。参见[Agent 结果与恢复](../guide/agent-results-and-resume.md)。
 
 ## 记忆与提供商 {#memory-and-providers}
 

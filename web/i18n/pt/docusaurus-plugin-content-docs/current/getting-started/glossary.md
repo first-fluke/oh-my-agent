@@ -13,7 +13,7 @@ Uma skill é um pacote de conhecimento de domínio em `.agents/skills/oma-<name>
 
 ### Workflow {#workflow}
 
-Um workflow é um processo de várias etapas definido em `.agents/workflows/<name>.md`. Você inicia um com o comando slash correspondente, como `/plan` ou `/work`; quando o hook de detecção de palavras-chave está habilitado, uma frase gatilho correspondente também pode injetá-lo. Workflows coordenam uma ou mais skills e agentes. Consulte [Workflows](../core-concepts/workflows.md) e [Escolher uma skill ou um workflow](../core-concepts/workflows.md#choosing-a-skill-or-workflow).
+Um workflow é um processo de várias etapas definido em `.agents/skills/<name>/SKILL.md` (com `metadata.oma-kind: workflow`, ou um arquivo personalizado `.agents/workflows/<name>.md`). Você inicia um com o comando slash correspondente, como `/plan` ou `/work`; quando o hook de detecção de palavras-chave está habilitado, uma frase gatilho correspondente também pode injetá-lo. Workflows coordenam uma ou mais skills e agentes. Consulte [Workflows](../core-concepts/workflows.md) e [Escolher uma skill ou um workflow](../core-concepts/workflows.md#choosing-a-skill-or-workflow).
 
 ### Definição de agente {#agent-definition}
 
@@ -86,7 +86,7 @@ Um registro de execução é o recibo legível por máquina de uma tentativa de 
 
 ### Reverificação {#recheck}
 
-Uma reverificação ocorre quando o próprio OMA executa as verificações fixadas faltantes ou desatualizadas nos arquivos atuais em vez de devolver uma tarefa concluída a um agente. `oma agent finish`, o pai de `oma agent spawn` e `oma agent resume` fazem reverificação antes de decidir; se as verificações passarem, o claim permanece válido e o novo recibo registra `"recheck": true`. As reverificações rodam com as permissões de quem chama: o pai de `spawn` as executa fora do sandbox do agente, e um agente nativo que chama `finish` por conta própria as executa dentro dele. Passe `--no-recheck` para pulá-las. Consulte [Resultados de agentes e retomada](../guide/agent-results-and-resume.md).
+Uma reverificação ocorre quando o próprio OMA executa as verificações fixadas faltantes ou desatualizadas nos arquivos atuais em vez de devolver uma tarefa concluída a um agente. `oma agent finish`, o pai de `oma agent spawn` e `oma agent resume` fazem reverificação antes de decidir; se as verificações passarem, o claim permanece válido e o novo recibo registra `"recheck": true`. As reverificações rodam com as permissões de quem chama: o pai de `spawn` as executa fora do sandbox do agente, e um agente nativo que chama `finish` por conta própria as executa dentro dele. Assim, uma verificação que falhou na sessão de um agente roda mais uma vez quando alguém decide em outro lugar. `oma agent resume --rerun-failed` executa novamente todas as verificações com falha, e `--no-recheck` pula todas elas. Consulte [Resultados de agentes e retomada](../guide/agent-results-and-resume.md).
 
 ## Memória e providers
 

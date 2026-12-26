@@ -16,8 +16,10 @@ Trước hết hãy chạy `oma agent resume SESSION_ID --dry-run`. Lệnh này 
 
 | Trạng thái và lý do | Ý nghĩa | Bước tiếp theo |
 | --- | --- | --- |
-| `ready`, `due: "recheck"` | Một kiểm tra chưa chạy, hoặc có tệp hay tác vụ phụ thuộc đã thay đổi sau khi kiểm tra chạy | Chạy `oma agent resume SESSION_ID --no-agents`. OMA chạy các kiểm tra, và claim vẫn có hiệu lực nếu chúng đạt |
+| `ready`, `due: "recheck"` | Một kiểm tra chưa chạy, có tệp hay tác vụ phụ thuộc đã thay đổi sau khi kiểm tra chạy, hoặc kiểm tra chỉ thất bại trong phiên của một agent | Chạy `oma agent resume SESSION_ID --no-agents`. OMA chạy các kiểm tra, và claim vẫn có hiệu lực nếu chúng đạt |
+| `ready`, `TASK goes first, because its last run has left FILE changed` | Một tác vụ khác chưa xong và đã thay đổi tệp do tác vụ này bàn giao | Chạy `oma agent resume SESSION_ID`. Lệnh khởi chạy agent cho tác vụ kia trước. Tác vụ này sẽ có hiệu lực lại khi claim mới nêu tên tệp đó |
 | `ready`, `due: "agent"` | Công việc chưa xong: một kiểm tra thất bại, `unresolved` nêu một điểm mở, hoặc agent kết thúc với lỗi | Tự sửa, hoặc chạy `oma agent resume SESSION_ID` để khởi chạy agent |
+| `ready` or `blocked`, `... If something else than the files is the reason, ...` | Một kiểm tra đã thất bại và không có gì thay đổi kể từ đó. Công việc có thể sai, nhưng nguyên nhân cũng có thể là sandbox, phiên đăng nhập cũ hoặc dịch vụ ngừng hoạt động | Nếu không phải do công việc, hãy xử lý nguyên nhân và [chạy lại kiểm tra](#run-a-failed-check-again---rerun-failed): `oma agent resume SESSION_ID --no-agents --rerun-failed` |
 | `blocked`, `A current contract with retry_policy=safe is required ...` | Công việc chưa xong và OMA không được khởi chạy agent vì chính sách là `manual` (mặc định). Phần còn lại của lý do nêu nguyên nhân | Tự sửa, hoặc bắt đầu một lượt chạy mới |
 | `blocked`, `WORKFLOW_EVIDENCE_FAILURE: ... a delivered file is not what was claimed` | Các kiểm tra đều đạt, nhưng một tệp bàn giao đã thay đổi và không có claim nào sau đó nêu đúng nội dung hiện tại của nó | [Khôi phục tệp hoặc claim nội dung mới](#restore-a-changed-delivered-file) |
 | `blocked`, `WORKFLOW_EVIDENCE_FAILURE: ... its claim does not hold` | Các kiểm tra đều đạt, nhưng claim thiếu một quyết định bắt buộc, một trường hoặc một tệp bàn giao | Bắt đầu một lượt chạy mới với claim đã sửa |
@@ -28,7 +30,9 @@ Trước hết hãy chạy `oma agent resume SESSION_ID --dry-run`. Lệnh này 
 
 **Để tự sửa**, hãy chỉnh sửa các tệp rồi chạy `oma agent resume SESSION_ID --no-agents`. OMA sẽ chạy lại kiểm tra vì có tệp thay đổi, và claim cũ sẽ có hiệu lực trở lại nếu kiểm tra đạt. Cách này không cần claim mới, không cần lượt chạy mới, không tốn lượt thử, và hoạt động cả với `retry_policy: "manual"`.
 
-**Bắt đầu lượt chạy mới** khi sửa tệp không thể giải quyết vấn đề. Một lượt chạy đã kết thúc luôn giữ nguyên claim của nó. Vì vậy bạn cần lượt chạy mới khi một điểm mở đã được giải quyết hoặc chỉ là ghi chú (lần này hãy đưa vào `notes`), khi thiếu một quyết định bắt buộc, hoặc khi kiểm tra thất bại do nguyên nhân ngoài dự án như mất mạng.
+**Chạy lại kiểm tra đã thất bại** khi các tệp đã đúng và nguyên nhân đến từ yếu tố khác, chẳng hạn sandbox không có mạng hoặc dịch vụ ngừng hoạt động. Hãy xử lý nguyên nhân đó rồi chạy `oma agent resume SESSION_ID --no-agents --rerun-failed`. Cách này cũng không cần claim mới, lượt chạy mới hay lần thử mới.
+
+**Bắt đầu lượt chạy mới** khi cả hai cách trên đều không giải quyết được. Một lượt chạy đã kết thúc luôn giữ nguyên claim của nó. Vì vậy bạn cần lượt chạy mới khi một điểm mở đã được giải quyết hoặc chỉ là ghi chú (lần này hãy đưa vào `notes`), hoặc khi thiếu một quyết định bắt buộc.
 
 Chỉ phiên có kế hoạch mới có thể tiếp tục. Nếu không có kế hoạch, lý do nằm ở trường `unresolved` trong đầu ra của `finish`.
 
@@ -151,10 +155,13 @@ oma agent verify 492b44a0-e5db-47e9-b9b3-47f673a333d0 --required
       "before": "3a3f0841…",
       "after": "3a3f0841…"
     },
-    "alone": true
+    "alone": true,
+    "place": "claude"
   }
 ]
 ```
+
+`place` nêu tên agent mà kiểm tra đã chạy trong phiên của nó, kèm dấu hiệu sandbox của agent đó, ví dụ `codex (CODEX_SANDBOX_NETWORK_DISABLED)`. Biên nhận của một kiểm tra bạn chạy trong terminal của chính mình sẽ không có `place`.
 
 Bạn cũng có thể ghi nhận bất kỳ lệnh đơn lẻ nào:
 
@@ -197,7 +204,7 @@ Viết tệp claim:
 - `changedFiles` liệt kê mọi tệp bạn đã sửa, di chuyển hoặc xóa. OMA lưu mã băm của chúng để sau này biết lượt chạy nào chịu trách nhiệm cho [tệp mà nhiều tác vụ cùng ghi](#files-that-several-tasks-write).
 - `unresolved` liệt kê những gì tác vụ còn thiếu, chẳng hạn tiêu chí chưa đạt hoặc nghi ngại về công việc của chính bạn. Bất kỳ mục nào trong `unresolved` đều chặn claim, nên hãy khai báo `partial` khi còn điểm mở.
 - `notes` liệt kê những thông tin khác mà con người cần biết, như một lỗi sẵn có trên `main` hoặc thay đổi không phải do bạn làm. Ghi chú không chặn gì; `finish`, `resume` và `spawn` đều hiển thị chúng.
-- Nếu bạn không thể chạy một kiểm tra bắt buộc, ví dụ vì không có mạng, hãy khai báo `completed`, ghi rõ vào `notes` và để `finish` chạy kiểm tra đó. Nếu `finish` cũng chạy trong cùng sandbox bị hạn chế đó, hãy thêm `--no-recheck`; sau đó chạy `oma agent resume SESSION_ID --no-agents` bên ngoài sandbox để thực thi kiểm tra.
+- Nếu một kiểm tra bắt buộc không thể chạy, hoặc chỉ thất bại do nơi bạn làm việc (không có mạng, thiếu công cụ, chưa đăng nhập), hãy khai báo `completed` và ghi rõ trong `notes`. OMA sẽ tự chạy kiểm tra đó. Nếu `finish` chạy trong cùng sandbox, kiểm tra cũng thất bại ở đó và lượt chạy tạm thời kết thúc là `failed`. Quyết định tiếp theo [ở một nơi khác](#run-a-failed-check-again---rerun-failed) sẽ chạy lại kiểm tra thêm một lần nữa. Một kiểm tra thất bại do chính công việc không thuộc trường hợp này.
 - `artifacts` liệt kê các tệp thông thường theo đường dẫn từ gốc dự án. `finish` giữ một bản sao của mỗi tệp bàn giao tối đa 10 MB bên cạnh bản ghi lượt chạy.
 - Chỉ dùng `verificationSkipped` cho bài rà soát không có kiểm tra thực thi; nó không bao giờ ghi đè một kiểm tra thất bại.
 
@@ -308,7 +315,7 @@ flowchart TD
   claim -->|no| covered{"Every check passed, and nothing changed that they cover?"}
   covered -->|"yes: WORKFLOW_EVIDENCE_FAILURE"| blocked
   covered -->|no| safe
-  claim -->|yes| stale{"Pinned check missing, or a file or a dependency changed since it ran?"}
+  claim -->|yes| stale{"Pinned check missing, failed only at another place, or a file or a dependency changed since it ran?"}
   stale -->|yes| recheck["ready (due: recheck)"]
   recheck -->|"resume runs checks: one fails"| safe
   recheck -->|"resume runs checks: all pass"| files{"Every delivered file as claimed, or named as it is now by a later accepted claim?"}
@@ -327,7 +334,7 @@ flowchart TD
 Các quy tắc chính trong `resume`:
 
 - **Kiểm tra lại không cần `retry_policy: "safe"` và không tốn lượt thử.** Kiểm tra dùng chung giữa nhiều tác vụ chỉ chạy một lần cho mỗi trạng thái tệp.
-- **Điều gì kích hoạt kiểm tra lại:** kiểm tra cố định chưa chạy, đầu vào khai báo đã thay đổi, một tệp khác trong cây làm việc đã thay đổi, hoặc tác vụ cha có kết quả agent mới. Tác vụ cha đã vượt qua lần kiểm tra lại của chính nó được coi là hiện hành. Các tệp OMA tự ghi không được tính, cũng như những tệp kiểm tra ghi lại mới ở mỗi lần chạy (như báo cáo).
+- **Điều gì kích hoạt kiểm tra lại:** kiểm tra cố định chưa chạy, kiểm tra chỉ thất bại ở nơi khác, đầu vào khai báo đã thay đổi, một tệp khác trong cây làm việc đã thay đổi, hoặc tác vụ cha có kết quả agent mới. Tác vụ cha đã vượt qua lần kiểm tra lại của chính nó được coi là hiện hành. Các tệp OMA tự ghi không được tính, cũng như những tệp kiểm tra ghi lại mới ở mỗi lần chạy (như báo cáo).
 - **Vòng kiểm tra cuối cùng:** sau khi agent cuối hoàn tất, OMA chạy thêm một vòng kiểm tra lại cho các tác vụ có tệp thay đổi, rồi kiểm tra lại trạng thái một lần nữa mà không chạy kiểm tra. Chỉ tác vụ vẫn thất bại, có tệp tiếp tục thay đổi hoặc có tệp bàn giao bị thay đổi mà không có claim sau đó nêu tên mới trở thành `blocked`.
 - **Tệp mà nhiều tác vụ cùng ghi:** một tệp bàn giao như changelog không bị coi là đã thay đổi khi có claim được chấp nhận sau đó nêu đúng nội dung hiện tại của nó. Nếu một tác vụ chưa xong để nó ở trạng thái đã sửa, tác vụ đó sẽ chạy trước. Xem [bên dưới](#files-that-several-tasks-write).
 - **Tự động chạy lại agent** yêu cầu `retry_policy: "safe"`, prompt và agent có thể chạy lại, và còn lượt thử. Chính sách mặc định là `manual`. `max_attempts` của kế hoạch mặc định là `3` tính cả lượt đầu; `--max-attempts` chỉ có thể giảm chứ không thể tăng giới hạn này.
@@ -370,6 +377,43 @@ oma agent resume demo-1 --max-attempts 2
 ```
 
 OMA ghi báo cáo tiến độ vào `~/.oma/u/<profile>/projects/<project-hash>/agent-resume/` và giữ khóa thuê phiên để hai điều phối viên không tiếp tục cùng một phiên cùng lúc. `resume` bắt đầu một lượt thử mới; nó không khôi phục cuộc hội thoại mô hình bị gián đoạn. Hãy kết thúc lượt chạy gốc bị gián đoạn bằng claim `partial` hoặc `failed` trước khi tiếp tục.
+
+### Chạy lại kiểm tra đã thất bại (`--rerun-failed`) {#run-a-failed-check-again---rerun-failed}
+
+Một kiểm tra có thể thất bại dù các tệp đã đúng: sandbox của agent không có mạng, thiếu một công cụ, phiên đăng nhập đã quá cũ hoặc một dịch vụ ngừng hoạt động. Khi đó việc sửa tệp không giúp ích gì.
+
+OMA tự xử lý trường hợp phổ biến nhất. Một kiểm tra thất bại trong phiên của agent sẽ chạy lại thêm một lần khi ai đó quyết định ở một nơi khác: ví dụ khi bạn chạy `resume` trong terminal của mình, hoặc khi tiến trình cha của một agent được khởi chạy hoàn tất lượt chạy.
+
+```json
+{
+  "taskId": "docs",
+  "status": "ready",
+  "reason": "A recheck is due, because net failed with exit code 1 in the session of codex (CODEX_SANDBOX_NETWORK_DISABLED). OMA runs net once more here",
+  "due": "recheck",
+  …
+}
+```
+
+Ở cùng một nơi, kiểm tra sẽ không chạy lại. Một lỗi xảy ra bên ngoài mọi agent là kết quả cuối cùng ở mọi nơi, và lỗi được ghi nhận bởi bản phát hành cũ hơn cũng vậy. Nhờ đó, một kiểm tra thực sự sai chỉ thất bại tối đa một lần tại mỗi nơi, còn kiểm tra đã đạt thì có hiệu lực ở mọi nơi.
+
+Trong mọi trường hợp khác, hãy xử lý nguyên nhân và yêu cầu chạy lại kiểm tra:
+
+```bash
+oma agent resume demo-1 --no-agents --rerun-failed
+```
+
+Khi đó OMA chạy lại các kiểm tra đã thất bại của mọi claim, bất kể chúng đã thất bại ở đâu. Claim vẫn có hiệu lực nếu chúng đạt, và bản ghi nêu rõ rằng có người đã yêu cầu chạy lại. Thêm `--dry-run` để xem trước đó là những kiểm tra nào. Tùy chọn này không dùng chung được với `--no-recheck`.
+
+Tên của nơi chạy lấy từ môi trường của lệnh. Các biến sau cho biết đang ở trong sandbox:
+
+| Agent | Các biến |
+| --- | --- |
+| Codex | `CODEX_SANDBOX` (chỉ trên macOS), `CODEX_SANDBOX_NETWORK_DISABLED` |
+| Claude Code | `SANDBOX_RUNTIME` |
+| Cursor | `CURSOR_SANDBOX` |
+| Qwen Code | `SANDBOX` |
+
+Nếu không có biến nào như vậy, bên trong và bên ngoài sandbox là cùng một nơi đối với OMA. Khi đó hãy dùng `--rerun-failed`. OMA không bao giờ chấp nhận một claim chỉ vì nơi chạy của nó.
 
 ### Bỏ qua kiểm tra lại tự động (`--no-recheck`)
 
@@ -483,6 +527,7 @@ Báo cáo trong `.agents/results/` chỉ thuộc về riêng lượt chạy củ
 | --- | --- | --- |
 | Kiểm tra bắt buộc chưa chạy hoặc đầu vào thay đổi | Chạy `oma agent finish` hoặc `oma agent resume SESSION_ID --no-agents`. | OMA chạy các kiểm tra còn thiếu hoặc cũ. Nếu đạt, claim vẫn giữ hiệu lực mà không cần khởi chạy agent. |
 | Kiểm tra bắt buộc thất bại | Trước `finish`: sửa tệp rồi chạy lại `oma agent verify RUN_ID --required`. Sau `finish`: sửa tệp rồi chạy `oma agent resume SESSION_ID --no-agents`. | OMA chạy lại kiểm tra vì có tệp thay đổi. Claim vẫn giữ hiệu lực nếu đạt, không cần claim mới hay lượt chạy mới. |
+| Kiểm tra thất bại do sandbox, phiên đăng nhập cũ hoặc dịch vụ ngừng hoạt động | Xử lý nguyên nhân đó rồi chạy `oma agent resume SESSION_ID --no-agents --rerun-failed`. | OMA chạy lại các kiểm tra đã thất bại trên cùng các tệp đó. Claim vẫn giữ hiệu lực nếu đạt, không cần claim mới hay lượt chạy mới. |
 | Tệp bàn giao thay đổi sau claim | Chạy lệnh `oma agent restore` trong lý do, trước tiên với `--dry-run`, hoặc claim nội dung mới trong lượt chạy mới. | Khôi phục giúp claim quay lại `reused`; lượt chạy mới claim nội dung mới. |
 | Tiến trình dừng trước khi viết claim | Lượt chạy gốc: kết thúc bằng claim `partial` hoặc `failed`. Lượt chạy spawn: không cần làm gì, `resume` nhận biết tiến trình đã dừng. Sau đó chạy `oma agent resume SESSION_ID --dry-run`. | Tác vụ `safe` là `ready` (`due: "agent"`); tác vụ `manual` là `blocked`. |
 | Tác vụ phụ thuộc có kết quả agent mới | Chạy `oma agent resume SESSION_ID --no-agents` (hoặc không kèm `--no-agents`). | Các tác vụ phụ thuộc được kiểm tra lại trước; agent chỉ chạy nếu một kiểm tra thất bại. |

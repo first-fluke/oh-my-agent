@@ -16,8 +16,10 @@ OMA 将 agent 的结果视为一份证据记录，而不仅仅是进程退出码
 
 | 状态与原因 | 含义 | 下一步 |
 | --- | --- | --- |
-| `ready`, `due: "recheck"` | 有检查尚未运行，或检查运行后文件或依赖项发生了变化 | 运行 `oma agent resume SESSION_ID --no-agents`。OMA 会运行检查，全部通过则声明保持有效 |
+| `ready`, `due: "recheck"` | 有检查尚未运行、检查运行后文件或依赖项发生了变化，或仅在某个智能体的会话中失败 | 运行 `oma agent resume SESSION_ID --no-agents`。OMA 会运行检查，全部通过则声明保持有效 |
+| `ready`, `TASK goes first, because its last run has left FILE changed` | 另一个任务尚未完成，并且修改了本任务交付的文件 | 运行 `oma agent resume SESSION_ID`。它会先为那个任务启动 agent；当新声明列出该文件后，本任务就会重新生效 |
 | `ready`, `due: "agent"` | 工作尚未完成：检查失败、`unresolved` 列出了未决项，或 agent 出错退出 | 自行修复，或运行 `oma agent resume SESSION_ID` 启动 agent |
+| `ready` or `blocked`, `... If something else than the files is the reason, ...` | 某项检查失败，且此后没有任何改动。可能是工作有误，但也可能是沙箱、登录过期或服务中断导致的 | 如果不是工作的问题，先解决原因，然后[重新运行该检查](#run-a-failed-check-again---rerun-failed)：`oma agent resume SESSION_ID --no-agents --rerun-failed` |
 | `blocked`, `A current contract with retry_policy=safe is required ...` | 工作尚未完成，但由于策略为 `manual`（默认），OMA 不能启动 agent。原因的后半部分会指出具体问题 | 自行修复，或开始一次新的运行 |
 | `blocked`, `WORKFLOW_EVIDENCE_FAILURE: ... a delivered file is not what was claimed` | 检查通过，但某个交付文件已被修改，且后续没有任何声明以当前内容列出它 | [恢复文件或声明其新内容](#restore-a-changed-delivered-file) |
 | `blocked`, `WORKFLOW_EVIDENCE_FAILURE: ... its claim does not hold` | 检查通过，但声明缺少必需的决策、字段或交付文件 | 用修正后的声明开始一次新的运行 |
@@ -28,7 +30,9 @@ OMA 将 agent 的结果视为一份证据记录，而不仅仅是进程退出码
 
 **自行修复时**，修改文件后运行 `oma agent resume SESSION_ID --no-agents`。因为文件发生变化，OMA 会重新运行检查；检查通过后原声明继续有效。这不需要新声明、新运行或额外尝试次数，在 `retry_policy: "manual"` 下同样有效。
 
-**开始新的运行**适用于仅修改文件无法解决的情况。已结束的运行会保留其声明。因此，当未决项已解决或原本只是备注（这次请写入 `notes`）、缺少必需决策、或检查因网络断开等项目外因素失败时，需要开始新的运行。
+**重新运行失败的检查**适用于文件本身没有问题，但因其他原因失败的情况，例如无网络沙箱或服务中断。先解决该问题，然后运行 `oma agent resume SESSION_ID --no-agents --rerun-failed`。这同样不需要新声明、新运行或新的尝试次数。
+
+**开始新的运行**适用于以上两种方式都无法解决的情况。已结束的运行会保留其声明。因此，当未决项已解决或原本只是备注（这次请写入 `notes`），或缺少必需决策时，需要开始新的运行。
 
 只有带计划的会话才能恢复。没有计划时，原因会出现在 `finish` 输出的 `unresolved` 字段中。
 
@@ -151,10 +155,13 @@ oma agent verify 492b44a0-e5db-47e9-b9b3-47f673a333d0 --required
       "before": "3a3f0841…",
       "after": "3a3f0841…"
     },
-    "alone": true
+    "alone": true,
+    "place": "claude"
   }
 ]
 ```
+
+`place` 标明该检查是在哪个智能体的会话中运行的，并附带其沙箱标识，例如 `codex (CODEX_SANDBOX_NETWORK_DISABLED)`。你在自己的终端中运行检查所生成的回执没有 `place`。
 
 你也可以记录任意单条命令：
 
@@ -197,7 +204,7 @@ oma agent verify 492b44a0-e5db-47e9-b9b3-47f673a333d0 -- git diff --check -- REA
 - `changedFiles` 列出你修改、移动或删除的每个文件。OMA 会记录它们的哈希，以便后续判断哪次运行对[多个任务共同写入的文件](#files-that-several-tasks-write)负责。
 - `unresolved` 列出任务尚未满足的部分，例如未达成的标准或对自身工作的疑虑。只要 `unresolved` 非空就会阻塞声明，此时请声明 `partial`。
 - `notes` 列出需要人知晓的其他信息，例如 `main` 上原有的失败或非本人修改。备注不会阻塞声明，`finish`、`resume` 和 `spawn` 都会显示它们。
-- 如果因无网络等原因无法运行必需检查，请声明 `completed`，在 `notes` 中说明，由 `finish` 运行检查。若 `finish` 同样处于该受限沙箱中，请加上 `--no-recheck`，再在沙箱外调用 `oma agent resume SESSION_ID --no-agents` 执行检查。
+- 如果必需检查无法运行，或仅因你所处的工作环境（无网络、缺少工具、未登录）而失败，请声明 `completed` 并在 `notes` 中说明。OMA 会自行运行该检查。若 `finish` 在同一个沙箱中运行，检查在那里同样会失败，本次运行暂时以 `failed` 结束。下一次[在另一处](#run-a-failed-check-again---rerun-failed)做出判定时会再运行一次。因工作本身导致的检查失败不属于此类情况。
 - `artifacts` 以项目根目录相对路径列出普通文件。`finish` 会在运行记录旁保存每个不超过 10 MB 的交付文件副本。
 - 仅在无可执行检查的评审中使用 `verificationSkipped`，它不能覆盖失败的检查。
 
@@ -308,7 +315,7 @@ flowchart TD
   claim -->|no| covered{"Every check passed, and nothing changed that they cover?"}
   covered -->|"yes: WORKFLOW_EVIDENCE_FAILURE"| blocked
   covered -->|no| safe
-  claim -->|yes| stale{"Pinned check missing, or a file or a dependency changed since it ran?"}
+  claim -->|yes| stale{"Pinned check missing, failed only at another place, or a file or a dependency changed since it ran?"}
   stale -->|yes| recheck["ready (due: recheck)"]
   recheck -->|"resume runs checks: one fails"| safe
   recheck -->|"resume runs checks: all pass"| files{"Every delivered file as claimed, or named as it is now by a later accepted claim?"}
@@ -327,7 +334,7 @@ flowchart TD
 `resume` 的关键规则：
 
 - **复检不需要 `retry_policy: "safe"`，也不消耗尝试次数。** 多个任务共享的检查在同一文件状态下只运行一次。
-- **触发复检的条件：** 固定检查尚未运行、声明的输入发生变化、工作树中的其他文件发生变化，或父任务产生了新的 agent 结果。通过自身复检的父任务视为最新。OMA 自己写入的文件以及检查每次运行都会重写的文件（如报告）不计入变更。
+- **触发复检的条件：** 固定检查尚未运行、仅在另一处失败、声明的输入发生变化、工作树中的其他文件发生变化，或父任务产生了新的 agent 结果。通过自身复检的父任务视为最新。OMA 自己写入的文件以及检查每次运行都会重写的文件（如报告）不计入变更。
 - **最终检查轮次：** 最后一个 agent 结束后，OMA 会对文件有变更的任务再执行一轮复检，然后不再运行检查并再次审视状态。只有仍然失败、文件持续变化或交付文件被改动且无后续声明列出的任务才会变为 `blocked`。
 - **多个任务共同写入的文件：** 当后续被接受的声明以当前内容列出某个交付文件（如 changelog）时，该文件不视为变更。如果未完成的任务留下了改动，该任务会先运行。详见[下文](#files-that-several-tasks-write)。
 - **自动重跑 agent** 需要 `retry_policy: "safe"`、可重放的提示词和 agent 以及剩余尝试次数。默认策略为 `manual`。计划的 `max_attempts` 默认为 `3`（含首次尝试）；`--max-attempts` 只能调低，不能调高。
@@ -370,6 +377,43 @@ oma agent resume demo-1 --max-attempts 2
 ```
 
 OMA 会向 `~/.oma/u/<profile>/projects/<project-hash>/agent-resume/` 写入进度报告，并持有会话租约以防两个协调器同时恢复同一会话。`resume` 开启的是新尝试，不会恢复中断的模型对话。恢复前请先用 `partial` 或 `failed` 声明结束中断的原生运行。
+
+### 重新运行失败的检查（`--rerun-failed`） {#run-a-failed-check-again---rerun-failed}
+
+即使文件完全正确，检查也可能失败：智能体的沙箱没有网络、缺少某个工具、登录已过期，或某个服务当时不可用。这种情况下修改文件无济于事。
+
+最常见的情况由 OMA 自行处理。在智能体会话中失败的检查，会在有人于另一处做出判定时再运行一次：例如当你在自己的终端运行 `resume` 时，或当派生智能体的父进程结束本次运行时。
+
+```json
+{
+  "taskId": "docs",
+  "status": "ready",
+  "reason": "A recheck is due, because net failed with exit code 1 in the session of codex (CODEX_SANDBOX_NETWORK_DISABLED). OMA runs net once more here",
+  "due": "recheck",
+  …
+}
+```
+
+在同一处，检查不会再次运行。在任何智能体之外发生的失败在所有地方都是最终结论，旧版本记录的失败也是如此。因此，真正有问题的检查在每处最多只会失败一次，而通过的检查在任何地方都有效。
+
+在所有其他情况下，请先解决原因，再要求重新运行检查：
+
+```bash
+oma agent resume demo-1 --no-agents --rerun-failed
+```
+
+随后 OMA 会重新运行所有声明中失败的检查，不论它们最初在哪里失败。若检查通过，声明继续有效，记录也会注明这是有人主动要求的。加上 `--dry-run` 可先查看会重新运行哪些检查。该选项不能与 `--no-recheck` 同时使用。
+
+位置名称来自命令所处的环境。以下环境变量表示处于沙箱中：
+
+| 智能体 | 环境变量 |
+| --- | --- |
+| Codex | `CODEX_SANDBOX`（仅 macOS）、`CODEX_SANDBOX_NETWORK_DISABLED` |
+| Claude Code | `SANDBOX_RUNTIME` |
+| Cursor | `CURSOR_SANDBOX` |
+| Qwen Code | `SANDBOX` |
+
+如果没有这类变量，沙箱内外对 OMA 而言属于同一处。此时请使用 `--rerun-failed`。OMA 绝不会因为位置原因而接受某项声明。
 
 ### 跳过自动复检（`--no-recheck`）
 
@@ -483,6 +527,7 @@ oma agent restore 492b44a0-e5db-47e9-b9b3-47f673a333d0 --dry-run
 | --- | --- | --- |
 | 必需检查未运行或输入发生变化 | 运行 `oma agent finish` 或 `oma agent resume SESSION_ID --no-agents`。 | OMA 运行缺失或过期的检查。通过后声明保持有效，无需启动 agent。 |
 | 必需检查失败 | `finish` 之前：修复文件并重新运行 `oma agent verify RUN_ID --required`。`finish` 之后：修复文件并运行 `oma agent resume SESSION_ID --no-agents`。 | 因文件发生变化，OMA 重新运行检查。通过后无需新声明或新运行，原声明继续有效。 |
+| 检查因沙箱、登录过期或服务中断而失败 | 先解决该问题，然后运行 `oma agent resume SESSION_ID --no-agents --rerun-failed`。 | OMA 会在相同文件上重新运行失败的检查。通过后无需新声明或新运行，原声明继续有效。 |
 | 声明后交付文件被修改 | 先带 `--dry-run` 运行原因中的 `oma agent restore` 命令，或在新运行中声明新内容。 | 恢复后声明重新变为 `reused`；新运行则会声明新内容。 |
 | 进程在写入声明前终止 | 原生运行：用 `partial` 或 `failed` 声明结束它。spawn 运行：无需操作，`resume` 会发现进程已退出。然后运行 `oma agent resume SESSION_ID --dry-run`。 | `safe` 任务为 `ready`（`due: "agent"`）；`manual` 任务为 `blocked`。 |
 | 依赖任务产生了新的 agent 结果 | 运行 `oma agent resume SESSION_ID --no-agents`（或不带 `--no-agents`）。 | 下游任务会先复检，仅当检查失败时才启动 agent。 |

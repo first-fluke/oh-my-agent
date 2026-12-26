@@ -16,8 +16,10 @@ OMA はエージェントの結果を単なるプロセスの終了コードで�
 
 | ステータスと理由 | 意味 | 次の手順 |
 | --- | --- | --- |
-| `ready`, `due: "recheck"` | チェックが未実行、または実行後にファイルか依存先が変更された | `oma agent resume SESSION_ID --no-agents` を実行します。OMA がチェックを実行し、通ればクレームが有効になります |
+| `ready`, `due: "recheck"` | チェックが未実行、実行後にファイルか依存先が変更された、またはエージェントのセッション内でのみ失敗した | `oma agent resume SESSION_ID --no-agents` を実行します。OMA がチェックを実行し、通ればクレームが有効になります |
+| `ready`, `TASK goes first, because its last run has left FILE changed` | 別のタスクが未完了で、このタスクが納品したファイルを変更した | `oma agent resume SESSION_ID` を実行します。まずそのタスクのエージェントが起動し、新しいクレームがそのファイルを名指しするとこのタスクも再び有効になります |
 | `ready`, `due: "agent"` | 作業が完了していない（チェック失敗、`unresolved` に未解決項目がある、またはエージェントがエラー終了した） | 自分で修正するか、`oma agent resume SESSION_ID` でエージェントを起動します |
+| `ready` or `blocked`, `... If something else than the files is the reason, ...` | チェックが失敗し、その後何も変わっていない。作業に誤りがある場合もあるが、サンドボックス、古いログイン、停止していたサービスが原因の場合もある | 作業の問題でなければ原因を解消し、[チェックを再実行](#run-a-failed-check-again---rerun-failed)します：`oma agent resume SESSION_ID --no-agents --rerun-failed` |
 | `blocked`, `A current contract with retry_policy=safe is required ...` | 作業が完了していないが、ポリシーが `manual`（既定）のため OMA はエージェントを起動できない。理由の続きに原因が示される | 自分で修正するか、新しい実行を開始します |
 | `blocked`, `WORKFLOW_EVIDENCE_FAILURE: ... a delivered file is not what was claimed` | チェックは通るが納品ファイルが変更されており、現在の内容を名指しする後続のクレームがない | [ファイルを復元するか、新しい内容をクレームする](#restore-a-changed-delivered-file) |
 | `blocked`, `WORKFLOW_EVIDENCE_FAILURE: ... its claim does not hold` | チェックは通るが、クレームに必須の決定、フィールド、または納品ファイルが欠けている | 修正したクレームで新しい実行を 1 回開始します |
@@ -28,7 +30,9 @@ OMA はエージェントの結果を単なるプロセスの終了コードで�
 
 **自分で修正する場合**は、ファイルを直してから `oma agent resume SESSION_ID --no-agents` を実行してください。ファイルが変わったため OMA がチェックを再実行し、通れば元のクレームがそのまま有効になります。新しいクレーム、新しい実行、試行回数の消費はいずれも不要で、`retry_policy: "manual"` でも使えます。
 
-**新しい実行を開始する**のは、ファイル修正だけでは解決できない場合です。終了済みの実行はクレームを保持します。したがって、未解決項目が解消したか単なる備考だった場合（今度は `notes` に入れてください）、必須の決定が欠けている場合、またはネットワーク断などプロジェクト外の要因でチェックが失敗した場合は、新しい実行が必要です。
+**失敗したチェックを再実行する**のは、ファイルは正しいのにネットワークなしのサンドボックスや停止していたサービスなど別の要因が原因だった場合です。それを解消してから `oma agent resume SESSION_ID --no-agents --rerun-failed` を実行します。この場合も新しいクレーム、新しい実行、追加の試行は不要です。
+
+**新しい実行を開始する**のは、どちらでも解決できない場合です。終了済みの実行はクレームを保持します。したがって、未解決項目が解消したか単なる備考だった場合（今度は `notes` に入れてください）、または必須の決定が欠けている場合は、新しい実行が必要です。
 
 再開できるのは計画を持つセッションだけです。計画がない場合、理由は `finish` 出力の `unresolved` に示されます。
 
@@ -151,10 +155,13 @@ oma agent verify 492b44a0-e5db-47e9-b9b3-47f673a333d0 --required
       "before": "3a3f0841…",
       "after": "3a3f0841…"
     },
-    "alone": true
+    "alone": true,
+    "place": "claude"
   }
 ]
 ```
+
+`place` はチェックが実行されたセッションのエージェント名とサンドボックスの印を示します（例：`codex (CODEX_SANDBOX_NETWORK_DISABLED)`）。自分のターミナルで実行したチェックのレシートには `place` が付きません。
 
 任意の単一コマンドを記録することもできます。
 
@@ -197,7 +204,7 @@ oma agent verify 492b44a0-e5db-47e9-b9b3-47f673a333d0 -- git diff --check -- REA
 - `changedFiles` には変更、移動、削除したすべてのファイルを列挙します。OMA がハッシュを記録し、後から[複数タスクが書き込むファイル](#files-that-several-tasks-write)の担当実行を判定できるようにします。
 - `unresolved` には未達の基準や自身の作業への懸念など、タスクにまだ不足している点を記載します。1 件でも入っているとクレームがブロックされるため、未解決があるときは `partial` を宣言してください。
 - `notes` には `main` 上の既存の失敗や自分の変更ではない箇所など、人が知っておくべき補足を記載します。メモはブロック要因にならず、`finish`、`resume`、`spawn` で表示されます。
-- ネットワークがないなど必須チェックを実行できなかった場合は、`completed` を宣言して理由を `notes` に書き、`finish` にチェックを実行させてください。`finish` も同じ制限付きサンドボックス内で動く場合は `--no-recheck` を付け、サンドボックスの外から `oma agent resume SESSION_ID --no-agents` を呼んでチェックを実行します。
+- 必須チェックを実行できなかった場合、または作業場所の事情（ネットワークなし、ツール不足、未ログイン）だけで失敗した場合は、`completed` を宣言して理由を `notes` に書きます。OMA 自身がチェックを実行します。`finish` が同じサンドボックス内で動く場合はそこでも失敗し、いったん実行は `failed` で終わります。[別の場所での](#run-a-failed-check-again---rerun-failed)次の判定でもう一度実行されます。作業内容のせいで失敗するチェックはこれに該当しません。
 - `artifacts` にはプロジェクトルートからの相対パスで通常ファイルを列挙します。`finish` は 10 MB 以下の各納品ファイルのコピーを実行レコードの横に保存します。
 - `verificationSkipped` は実行可能なチェックがないレビューにのみ使ってください。失敗したチェックを上書きすることはできません。
 
@@ -308,7 +315,7 @@ flowchart TD
   claim -->|no| covered{"Every check passed, and nothing changed that they cover?"}
   covered -->|"yes: WORKFLOW_EVIDENCE_FAILURE"| blocked
   covered -->|no| safe
-  claim -->|yes| stale{"Pinned check missing, or a file or a dependency changed since it ran?"}
+  claim -->|yes| stale{"Pinned check missing, failed only at another place, or a file or a dependency changed since it ran?"}
   stale -->|yes| recheck["ready (due: recheck)"]
   recheck -->|"resume runs checks: one fails"| safe
   recheck -->|"resume runs checks: all pass"| files{"Every delivered file as claimed, or named as it is now by a later accepted claim?"}
@@ -327,7 +334,7 @@ flowchart TD
 `resume` の主なルールは次のとおりです。
 
 - **再チェックには `retry_policy: "safe"` が不要で、試行回数も消費しません。** 複数タスクで共有するチェックは同じファイル状態につき 1 回だけ実行されます。
-- **再チェックが起きる条件:** 固定チェックが未実行、宣言した入力が変更された、作業ツリーの別ファイルが変更された、または親タスクに新しいエージェント結果がある。自身の再チェックを通った親タスクは最新とみなされます。OMA 自身が書くファイルや、レポートのようにチェックのたびに書き直されるファイルは変更に数えません。
+- **再チェックが起きる条件:** 固定チェックが未実行、別の場所でのみ失敗した、宣言した入力が変更された、作業ツリーの別ファイルが変更された、または親タスクに新しいエージェント結果がある。自身の再チェックを通った親タスクは最新とみなされます。OMA 自身が書くファイルや、レポートのようにチェックのたびに書き直されるファイルは変更に数えません。
 - **最終チェックラウンド:** 最後のエージェント終了後、ファイルが変わったタスクに対してもう 1 回再チェックを行い、その後にチェックを実行せず再度確認します。それでも失敗するタスク、ファイルが変わり続けるタスク、後続クレームなしに納品ファイルが変更されたタスクだけが `blocked` になります。
 - **複数タスクが書き込むファイル:** チェンジログのような納品ファイルは、現在の内容を名指しする後続の承認済みクレームがあれば変更とみなされません。未完了タスクが変更したまま残している場合はそのタスクが先になります。[後述](#files-that-several-tasks-write)を参照してください。
 - **自動エージェント再実行**には `retry_policy: "safe"`、再実行可能なプロンプトとエージェント、残りの試行回数が必要です。既定ポリシーは `manual` です。計画の `max_attempts` の既定値は初回を含め `3` で、`--max-attempts` で減らすことはできますが増やすことはできません。
@@ -370,6 +377,43 @@ oma agent resume demo-1 --max-attempts 2
 ```
 
 OMA は `~/.oma/u/<profile>/projects/<project-hash>/agent-resume/` に進捗レポートを書き、セッションリースを保持して 2 つのコーディネーターが同じセッションを同時に再開しないようにします。`resume` は新しい試行を開始するものであり、中断したモデル会話を復元するものではありません。中断したネイティブ実行は再開前に `partial` または `failed` のクレームで終了してください。
+
+### 失敗したチェックを再実行する（`--rerun-failed`） {#run-a-failed-check-again---rerun-failed}
+
+ファイルが正しくてもチェックは失敗することがあります。エージェントのサンドボックスにネットワークがない、ツールがない、ログインが古い、サービスが停止していた、といった場合です。このときはファイルを変更しても解決しません。
+
+最もよくあるケースは OMA 自身が処理します。エージェントのセッション内で失敗したチェックは、別の場所から判定するとき（たとえば自分のターミナルで `resume` を実行するときや、起動したエージェントの親プロセスが実行を完了するとき）にもう一度実行されます。
+
+```json
+{
+  "taskId": "docs",
+  "status": "ready",
+  "reason": "A recheck is due, because net failed with exit code 1 in the session of codex (CODEX_SANDBOX_NETWORK_DISABLED). OMA runs net once more here",
+  "due": "recheck",
+  …
+}
+```
+
+同じ場所ではチェックを再実行しません。どのエージェントにも属さない場所での失敗はどこでも最終結果とみなされ、古いリリースで記録された失敗も同様です。したがって本当に誤りのあるチェックは各場所で最大 1 回しか失敗せず、通ったチェックはどこでも有効です。
+
+それ以外のケースでは、原因を解消してからチェックの再実行を求めます。
+
+```bash
+oma agent resume demo-1 --no-agents --rerun-failed
+```
+
+OMA はどこで失敗したかにかかわらず、すべてのクレームの失敗したチェックを再実行します。通ればクレームは有効になり、記録には再実行を求めた旨が残ります。対象となるチェックを先に確認するには `--dry-run` を付けます。このオプションは `--no-recheck` と併用できません。
+
+場所の名前はコマンドの環境から決まります。以下の環境変数がサンドボックスを示します。
+
+| エージェント | 環境変数 |
+| --- | --- |
+| Codex | `CODEX_SANDBOX`（macOS のみ）、`CODEX_SANDBOX_NETWORK_DISABLED` |
+| Claude Code | `SANDBOX_RUNTIME` |
+| Cursor | `CURSOR_SANDBOX` |
+| Qwen Code | `SANDBOX` |
+
+こうした変数がない場合、OMA にとってサンドボックスの内側と外側は同じ場所です。その場合は `--rerun-failed` を使ってください。OMA が場所を理由にクレームを受け入れることは決してありません。
 
 ### 自動再チェックをスキップする（`--no-recheck`）
 
@@ -483,6 +527,7 @@ oma agent restore 492b44a0-e5db-47e9-b9b3-47f673a333d0 --dry-run
 | --- | --- | --- |
 | 必須チェックが未実行、または入力が変更された | `oma agent finish` または `oma agent resume SESSION_ID --no-agents` を実行します。 | OMA が未実行または古いチェックを実行します。通ればエージェントを起動せずにクレームが維持されます。 |
 | 必須チェックが失敗した | `finish` 前：ファイルを直して `oma agent verify RUN_ID --required` を再実行します。`finish` 後：ファイルを直して `oma agent resume SESSION_ID --no-agents` を実行します。 | ファイルが変わったため OMA がチェックを再実行します。通れば新しいクレームも新しい実行も不要でクレームが維持されます。 |
+| サンドボックス、古いログイン、または停止していたサービスが原因でチェックが失敗した | それを解消してから `oma agent resume SESSION_ID --no-agents --rerun-failed` を実行します。 | OMA が同じファイル上で失敗したチェックを再実行します。通れば新しいクレームも新しい実行も不要でクレームが維持されます。 |
 | クレーム後に納品ファイルが変更された | 理由にある `oma agent restore` コマンドをまず `--dry-run` 付きで実行するか、新しい実行で新しい内容をクレームします。 | 復元するとクレームは再び `reused` になり、新しい実行は新しい内容をクレームします。 |
 | クレームを書く前にプロセスが終了した | ネイティブ実行：`partial` または `failed` のクレームで終了します。spawn 実行：操作は不要で、`resume` がプロセス終了を検知します。その後 `oma agent resume SESSION_ID --dry-run` を実行します。 | `safe` タスクは `ready`（`due: "agent"`）、`manual` タスクは `blocked` になります。 |
 | 依存先に新しいエージェント結果がある | `oma agent resume SESSION_ID --no-agents`（またはオプションなし）を実行します。 | 依存元タスクはまず再チェックされ、チェックが失敗したときだけエージェントが起動します。 |

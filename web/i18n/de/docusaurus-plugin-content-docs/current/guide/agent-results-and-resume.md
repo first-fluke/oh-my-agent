@@ -16,8 +16,10 @@ Führen Sie zuerst `oma agent resume SESSION_ID --dry-run` aus. Der Befehl start
 
 | Status und Grund | Bedeutung | Nächster Schritt |
 | --- | --- | --- |
-| `ready`, `due: "recheck"` | Eine Prüfung lief noch nicht, oder eine Datei oder Abhängigkeit hat sich danach geändert | `oma agent resume SESSION_ID --no-agents` ausführen. OMA führt die Prüfungen aus; bestehen sie, gilt der Claim |
+| `ready`, `due: "recheck"` | Eine Prüfung lief noch nicht, eine Datei oder Abhängigkeit hat sich danach geändert, oder sie ist nur in der Sitzung eines Agenten fehlgeschlagen | `oma agent resume SESSION_ID --no-agents` ausführen. OMA führt die Prüfungen aus; bestehen sie, gilt der Claim |
+| `ready`, `TASK goes first, because its last run has left FILE changed` | Eine andere Aufgabe ist nicht fertig und hat eine Datei geändert, die diese Aufgabe geliefert hat | `oma agent resume SESSION_ID` ausführen. Zuerst startet ein Agent für jene Aufgabe. Diese hier gilt wieder, sobald der neue Claim die Datei nennt |
 | `ready`, `due: "agent"` | Die Arbeit ist nicht fertig: eine Prüfung schlägt fehl, `unresolved` nennt einen offenen Punkt, oder der Agent endete mit einem Fehler | Selbst beheben oder `oma agent resume SESSION_ID` ausführen, um einen Agenten zu starten |
+| `ready` or `blocked`, `... If something else than the files is the reason, ...` | Eine Prüfung ist fehlgeschlagen, und seitdem hat sich nichts geändert. Die Arbeit kann falsch sein, aber die Ursache kann auch eine Sandbox, eine alte Anmeldung oder ein ausgefallener Dienst sein | Wenn es nicht an der Arbeit liegt, beheben Sie die Ursache und [führen Sie die Prüfung erneut aus](#run-a-failed-check-again---rerun-failed): `oma agent resume SESSION_ID --no-agents --rerun-failed` |
 | `blocked`, `A current contract with retry_policy=safe is required ...` | Die Arbeit ist nicht fertig, und OMA darf keinen Agenten starten, weil die Richtlinie `manual` (Standard) ist. Der Rest des Grundes nennt die Ursache | Selbst beheben oder einen neuen Lauf beginnen |
 | `blocked`, `WORKFLOW_EVIDENCE_FAILURE: ... a delivered file is not what was claimed` | Die Prüfungen bestehen, aber eine gelieferte Datei hat sich geändert, und kein späterer Claim nennt sie in diesem Zustand | [Datei wiederherstellen oder neuen Inhalt deklarieren](#restore-a-changed-delivered-file) |
 | `blocked`, `WORKFLOW_EVIDENCE_FAILURE: ... its claim does not hold` | Die Prüfungen bestehen, aber dem Claim fehlt eine erforderliche Entscheidung, ein Feld oder eine gelieferte Datei | Einen neuen Lauf mit korrigiertem Claim beginnen |
@@ -28,7 +30,9 @@ Führen Sie zuerst `oma agent resume SESSION_ID --dry-run` aus. Der Befehl start
 
 **Um das Problem selbst zu beheben**, ändern Sie die Dateien und führen `oma agent resume SESSION_ID --no-agents` aus. OMA führt die Prüfung erneut aus, weil sich eine Datei geändert hat; besteht sie, gilt der alte Claim weiter. Dafür sind weder ein neuer Claim noch ein neuer Lauf oder ein weiterer Versuch nötig, und es funktioniert auch bei `retry_policy: "manual"`.
 
-**Beginnen Sie einen neuen Lauf**, wenn keine Dateiänderung helfen kann. Ein beendeter Lauf behält seinen Claim. Ein neuer Lauf ist daher nötig, wenn ein offener Punkt geklärt ist oder nur ein Hinweis war (schreiben Sie ihn diesmal in `notes`), wenn eine erforderliche Entscheidung fehlt oder wenn eine Prüfung wegen etwas außerhalb des Projekts scheiterte, etwa einer fehlenden Netzwerkverbindung.
+**Führen Sie eine fehlgeschlagene Prüfung erneut aus**, wenn die Dateien stimmen und etwas anderes die Ursache war, etwa eine Sandbox ohne Netzwerk oder ein ausgefallener Dienst. Beheben Sie das und führen Sie `oma agent resume SESSION_ID --no-agents --rerun-failed` aus. Auch das braucht weder einen neuen Claim noch einen neuen Lauf oder einen weiteren Versuch.
+
+**Beginnen Sie einen neuen Lauf**, wenn keines von beidem helfen kann. Ein beendeter Lauf behält seinen Claim. Ein neuer Lauf ist daher nötig, wenn ein offener Punkt geklärt ist oder nur ein Hinweis war (schreiben Sie ihn diesmal in `notes`), oder wenn eine erforderliche Entscheidung fehlt.
 
 Nur eine Sitzung mit Plan kann fortgesetzt werden. Ohne Plan steht der Grund unter `unresolved` in der Ausgabe von `finish`.
 
@@ -151,10 +155,13 @@ oma agent verify 492b44a0-e5db-47e9-b9b3-47f673a333d0 --required
       "before": "3a3f0841…",
       "after": "3a3f0841…"
     },
-    "alone": true
+    "alone": true,
+    "place": "claude"
   }
 ]
 ```
+
+`place` nennt den Agenten, in dessen Sitzung die Prüfung lief, zusammen mit den Zeichen seiner Sandbox, zum Beispiel `codex (CODEX_SANDBOX_NETWORK_DISABLED)`. Der Beleg einer Prüfung, die Sie im eigenen Terminal ausführen, hat kein `place`.
 
 Sie können auch jeden einzelnen Befehl aufzeichnen:
 
@@ -197,7 +204,7 @@ Schreiben Sie die Claim-Datei:
 - `changedFiles` nennt jede Datei, die Sie geändert, verschoben oder entfernt haben. OMA merkt sich ihre Hashes, um später zu erkennen, welcher Lauf für [eine Datei steht, die mehrere Aufgaben schreiben](#files-that-several-tasks-write).
 - `unresolved` nennt, was der Aufgabe noch fehlt, etwa ein nicht erfülltes Kriterium oder ein Zweifel an der eigenen Arbeit. Jeder Eintrag in `unresolved` blockiert den Claim; melden Sie dann `partial`.
 - `notes` nennt, was eine Person sonst wissen sollte, etwa einen unabhängigen Fehler auf `main` oder eine fremde Änderung. Hinweise blockieren nichts; `finish`, `resume` und `spawn` geben sie aus.
-- Wenn Sie eine Pflichtprüfung nicht ausführen konnten, etwa ohne Netzwerk, melden Sie `completed`, vermerken dies in `notes` und lassen `finish` die Prüfung ausführen. Würde `finish` in derselben eingeschränkten Sandbox laufen, ergänzen Sie `--no-recheck`; `oma agent resume SESSION_ID --no-agents`, außerhalb dieser Sandbox aufgerufen, führt die Prüfung dann aus.
+- Wenn eine Pflichtprüfung nicht laufen konnte oder nur wegen des Ortes fehlgeschlagen ist, an dem Sie arbeiten (kein Netzwerk, fehlendes Werkzeug, keine Anmeldung), melden Sie `completed` und vermerken dies in `notes`. OMA führt die Prüfung selbst aus. Läuft `finish` in derselben Sandbox, schlägt die Prüfung auch dort fehl, und der Lauf endet vorerst als `failed`. Die nächste Entscheidung [an einem anderen Ort](#run-a-failed-check-again---rerun-failed) führt sie noch einmal aus. Eine Prüfung, die wegen der Arbeit fehlschlägt, ist kein solcher Fall.
 - `artifacts` listet reguläre Dateien mit ihrem Pfad ab dem Projektstamm. `finish` bewahrt eine Kopie jeder gelieferten Datei bis 10 MB neben den Laufdatensätzen auf.
 - Verwenden Sie `verificationSkipped` nur für eine nicht ausführbare Prüfung; es überschreibt niemals eine fehlgeschlagene Prüfung.
 
@@ -308,7 +315,7 @@ flowchart TD
   claim -->|no| covered{"Every check passed, and nothing changed that they cover?"}
   covered -->|"yes: WORKFLOW_EVIDENCE_FAILURE"| blocked
   covered -->|no| safe
-  claim -->|yes| stale{"Pinned check missing, or a file or a dependency changed since it ran?"}
+  claim -->|yes| stale{"Pinned check missing, failed only at another place, or a file or a dependency changed since it ran?"}
   stale -->|yes| recheck["ready (due: recheck)"]
   recheck -->|"resume runs checks: one fails"| safe
   recheck -->|"resume runs checks: all pass"| files{"Every delivered file as claimed, or named as it is now by a later accepted claim?"}
@@ -327,7 +334,7 @@ flowchart TD
 Wichtige Regeln für `resume`:
 
 - **Rechecks benötigen kein `retry_policy: "safe"` und verbrauchen keinen Versuch.** Eine Prüfung, die mehrere Aufgaben teilen, läuft pro Dateizustand nur einmal.
-- **Auslöser eines Rechecks:** Eine festgelegte Prüfung lief noch nicht, eine deklarierte Eingabe hat sich geändert, eine andere Datei im Arbeitsbaum hat sich geändert, oder eine übergeordnete Aufgabe hat ein neues Agentenergebnis. Eine übergeordnete Aufgabe, die ihren eigenen Recheck bestanden hat, gilt als aktuell. Dateien, die OMA selbst schreibt, zählen nicht mit, ebenso wenig Dateien, die Prüfungen bei jedem Lauf neu schreiben (etwa ein Bericht).
+- **Auslöser eines Rechecks:** Eine festgelegte Prüfung lief noch nicht, sie ist nur an einem anderen Ort fehlgeschlagen, eine deklarierte Eingabe hat sich geändert, eine andere Datei im Arbeitsbaum hat sich geändert, oder eine übergeordnete Aufgabe hat ein neues Agentenergebnis. Eine übergeordnete Aufgabe, die ihren eigenen Recheck bestanden hat, gilt als aktuell. Dateien, die OMA selbst schreibt, zählen nicht mit, ebenso wenig Dateien, die Prüfungen bei jedem Lauf neu schreiben (etwa ein Bericht).
 - **Abschließende Prüfungsrunde:** Nach dem letzten Agenten führt OMA eine weitere Recheck-Runde für Aufgaben mit geänderten Dateien aus und prüft danach noch einmal ohne Ausführung. Nur eine Aufgabe, die weiterhin fehlschlägt, deren Dateien sich weiter ändern oder deren gelieferte Datei ohne späteren Claim geändert wurde, wird `blocked`.
 - **Dateien, die mehrere Aufgaben schreiben:** Eine gelieferte Datei, etwa ein Changelog, gilt nicht als geändert, wenn ein späterer angenommener Claim sie in diesem Zustand nennt. Hat eine unfertige Aufgabe sie geändert zurückgelassen, kommt jene Aufgabe zuerst dran. Siehe [unten](#files-that-several-tasks-write).
 - **Automatischer Agenten-Neustart** erfordert `retry_policy: "safe"`, einen wiederholbaren Prompt samt Agenten sowie verbleibende Versuche. Standard ist `manual`. `max_attempts` im Plan beträgt standardmäßig `3` einschließlich des ersten Versuchs; `--max-attempts` kann diesen Wert nur senken, nicht erhöhen.
@@ -370,6 +377,43 @@ oma agent resume demo-1 --max-attempts 2
 ```
 
 OMA schreibt einen Fortschrittsbericht nach `~/.oma/u/<profile>/projects/<project-hash>/agent-resume/` und hält ein Sitzungs-Lease, damit nicht zwei Koordinatoren gleichzeitig dieselbe Sitzung fortsetzen. `resume` startet einen neuen Versuch und stellt keine unterbrochene Modellkonversation wieder her. Beenden Sie einen unterbrochenen nativen Lauf vor dem Fortsetzen mit einem Claim, der `partial` oder `failed` angibt.
+
+### Eine fehlgeschlagene Prüfung erneut ausführen (`--rerun-failed`) {#run-a-failed-check-again---rerun-failed}
+
+Eine Prüfung kann fehlschlagen, obwohl die Dateien stimmen: Die Sandbox eines Agenten hat kein Netzwerk, ein Werkzeug fehlt, eine Anmeldung ist abgelaufen, oder ein Dienst war ausgefallen. Dann hilft keine Dateiänderung.
+
+Den häufigsten Fall erledigt OMA selbst. Eine Prüfung, die in der Sitzung eines Agenten fehlgeschlagen ist, läuft noch einmal, wenn jemand an einem anderen Ort entscheidet: etwa wenn Sie `resume` im eigenen Terminal ausführen oder wenn der übergeordnete Prozess eines gestarteten Agenten den Lauf abschließt.
+
+```json
+{
+  "taskId": "docs",
+  "status": "ready",
+  "reason": "A recheck is due, because net failed with exit code 1 in the session of codex (CODEX_SANDBOX_NETWORK_DISABLED). OMA runs net once more here",
+  "due": "recheck",
+  …
+}
+```
+
+Am selben Ort läuft die Prüfung nicht noch einmal. Ein Fehlschlag außerhalb jedes Agenten gilt überall als letztes Wort, ebenso einer, den eine ältere Version aufgezeichnet hat. So schlägt eine wirklich fehlerhafte Prüfung an jedem Ort höchstens einmal fehl, und eine bestandene Prüfung zählt überall.
+
+In allen anderen Fällen beheben Sie die Ursache und fordern die Prüfung erneut an:
+
+```bash
+oma agent resume demo-1 --no-agents --rerun-failed
+```
+
+OMA führt dann die fehlgeschlagenen Prüfungen jedes Claims erneut aus, unabhängig davon, wo sie fehlgeschlagen sind. Bestehen sie, gilt der Claim, und das Protokoll vermerkt, dass jemand darum gebeten hat. Ergänzen Sie `--dry-run`, um vorab zu sehen, welche Prüfungen das sind. Die Option lässt sich nicht mit `--no-recheck` kombinieren.
+
+Der Name des Ortes stammt aus der Umgebung des Befehls. Diese Variablen zeigen eine Sandbox an:
+
+| Agent | Variablen |
+| --- | --- |
+| Codex | `CODEX_SANDBOX` (nur unter macOS), `CODEX_SANDBOX_NETWORK_DISABLED` |
+| Claude Code | `SANDBOX_RUNTIME` |
+| Cursor | `CURSOR_SANDBOX` |
+| Qwen Code | `SANDBOX` |
+
+Ohne eine solche Variable sind das Innere und das Äußere einer Sandbox für OMA derselbe Ort. Verwenden Sie dort `--rerun-failed`. OMA akzeptiert einen Claim niemals allein wegen seines Ortes.
 
 ### Automatische Rechecks überspringen (`--no-recheck`)
 
@@ -483,6 +527,7 @@ Ein Bericht in `.agents/results/` gehört allein zu seinem Lauf; eine Änderung 
 | --- | --- | --- |
 | Eine Pflichtprüfung lief nicht oder Eingaben haben sich geändert | `oma agent finish` oder `oma agent resume SESSION_ID --no-agents` ausführen. | OMA führt die fehlenden oder veralteten Prüfungen aus. Bestehen sie, gilt der Claim ohne Agentenstart. |
 | Eine Pflichtprüfung ist fehlgeschlagen | Vor `finish`: Dateien korrigieren und `oma agent verify RUN_ID --required` erneut ausführen. Nach `finish`: Dateien korrigieren und `oma agent resume SESSION_ID --no-agents` ausführen. | OMA führt die Prüfung erneut aus, weil sich eine Datei geändert hat. Besteht sie, gilt der Claim ohne neuen Claim und ohne neuen Lauf. |
+| Eine Prüfung ist wegen einer Sandbox, einer alten Anmeldung oder eines ausgefallenen Dienstes fehlgeschlagen | Beheben Sie das und führen Sie anschließend `oma agent resume SESSION_ID --no-agents --rerun-failed` aus. | OMA führt die fehlgeschlagenen Prüfungen erneut auf denselben Dateien aus. Bestehen sie, gilt der Claim ohne neuen Claim und ohne neuen Lauf. |
 | Eine gelieferte Datei hat sich nach dem Claim geändert | Den `oma agent restore`-Befehl aus dem Grund zuerst mit `--dry-run` ausführen, dann ohne `--dry-run`, oder den neuen Inhalt in einem neuen Lauf deklarieren. | Wiederherstellen macht den Claim wieder zu `reused`; ein neuer Lauf deklariert den neuen Inhalt. |
 | Der Prozess endete vor dem Schreiben eines Claims | Nativer Lauf: mit einem Claim beenden, der `partial` oder `failed` angibt. Gestarteter Lauf: nichts zu tun, `resume` erkennt das Ende des Prozesses. Dann `oma agent resume SESSION_ID --dry-run` ausführen. | Eine `safe`-Aufgabe ist `ready` (`due: "agent"`); eine `manual`-Aufgabe ist `blocked`. |
 | Eine Abhängigkeit hat ein neues Agentenergebnis | `oma agent resume SESSION_ID --no-agents` (oder ohne `--no-agents`) ausführen. | Abhängige Aufgaben werden zuerst neu geprüft; ein Agent startet nur bei fehlgeschlagener Prüfung. |

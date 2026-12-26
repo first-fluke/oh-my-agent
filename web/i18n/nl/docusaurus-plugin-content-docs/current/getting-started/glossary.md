@@ -13,7 +13,7 @@ Een skill is een pakket domeinkennis in `.agents/skills/oma-<name>/`. De `SKILL.
 
 ### Workflow {#workflow}
 
-Een workflow is een proces met meerdere stappen, gedefinieerd in `.agents/workflows/<name>.md`. Je start er een met het bijbehorende slashcommando, zoals `/plan` of `/work`; waar de hook voor keyworddetectie is ingeschakeld, kan ook een passende triggerfrase hem injecteren. Workflows coördineren een of meer skills en agenten. Zie [Workflows](../core-concepts/workflows.md) en [Een skill of workflow kiezen](../core-concepts/workflows.md#choosing-a-skill-or-workflow).
+Een workflow is een proces met meerdere stappen, gedefinieerd in `.agents/skills/<name>/SKILL.md` (met `metadata.oma-kind: workflow`, of een eigen `.agents/workflows/<name>.md`-bestand). Je start er een met het bijbehorende slashcommando, zoals `/plan` of `/work`; waar de hook voor keyworddetectie is ingeschakeld, kan ook een passende triggerfrase hem injecteren. Workflows coördineren een of meer skills en agenten. Zie [Workflows](../core-concepts/workflows.md) en [Een skill of workflow kiezen](../core-concepts/workflows.md#choosing-a-skill-or-workflow).
 
 ### Agentdefinitie {#agent-definition}
 
@@ -86,7 +86,7 @@ Een runrecord is het machineleesbare bewijs van één agentpoging, opgeslagen in
 
 ### Hercontrole {#recheck}
 
-Een hercontrole vindt plaats wanneer OMA zelf ontbrekende of verouderde vastgezette controles uitvoert op de huidige bestanden in plaats van een afgeronde taak terug te sturen naar een agent. `oma agent finish`, het bovenliggende proces van `oma agent spawn` en `oma agent resume` voeren allemaal een hercontrole uit voordat zij beslissen; als de controles slagen, blijft de claim geldig en bevat het nieuwe bewijs `"recheck": true`. Hercontroles draaien met de rechten van de aanroeper: het bovenliggende proces van `spawn` draait ze buiten de sandbox van de agent, terwijl een native agent die zelf `finish` aanroept ze erbinnen draait. Geef `--no-recheck` mee om ze over te slaan. Zie [Agentresultaten en hervatten](../guide/agent-results-and-resume.md).
+Een hercontrole vindt plaats wanneer OMA zelf ontbrekende of verouderde vastgezette controles uitvoert op de huidige bestanden in plaats van een afgeronde taak terug te sturen naar een agent. `oma agent finish`, het bovenliggende proces van `oma agent spawn` en `oma agent resume` voeren allemaal een hercontrole uit voordat zij beslissen; als de controles slagen, blijft de claim geldig en bevat het nieuwe bewijs `"recheck": true`. Hercontroles draaien met de rechten van de aanroeper: het bovenliggende proces van `spawn` draait ze buiten de sandbox van de agent, terwijl een native agent die zelf `finish` aanroept ze erbinnen draait. Een controle die in de sessie van een agent is mislukt, draait daarom nog een keer wanneer iemand op een andere plek beslist. `oma agent resume --rerun-failed` voert elke mislukte controle opnieuw uit, en `--no-recheck` slaat ze allemaal over. Zie [Agentresultaten en hervatten](../guide/agent-results-and-resume.md).
 
 ## Geheugen en providers
 

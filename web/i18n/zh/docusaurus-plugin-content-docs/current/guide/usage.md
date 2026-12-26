@@ -251,6 +251,7 @@ oma stats get
 | `/architecture` | 非持久化 | 架构诊断、方案比较和决策记录 | 审查边界或选择架构 |
 | `/convert` | 非持久化 | 将文档转换路由到适当技能 | 转换 PDF、HWP/HWPX 或 Office 源文件 |
 | `/docs` | 非持久化 | 文档验证和面向 diff 的同步提案 | 检查文档是否与当前代码库一致 |
+| [`/unslop`](../core-concepts/workflows.md#unslop) | 非持久化 | 通览整页内容，再精简润色文案 | 产品界面、落地页和草稿 |
 | `/explain` | 非持久化 | 为代码变更或主题生成离线 HTML 讲解，使用 `oma explain validate` 验证，并用 `oma explain render --open` 打开 | 讲解 diff、PR、分支、提交范围或某个主题 |
 | `/recap` | 非持久化 | 汇总受支持的 AI 工具历史中的工作 | 每日或周期回顾 |
 | `/schedule` | 非持久化 | 注册重复性智能体作业 | 夜间回顾、扫描或维护 |

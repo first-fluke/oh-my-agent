@@ -251,6 +251,7 @@ Cross-vendor taken en `model_preset: free` gebruiken `oma agent spawn`. Native d
 | `/architecture` | Niet-persistent | Architectuur diagnosticeren, vergelijken en beslisrecords maken | Grenzen reviewen of architectuur kiezen |
 | `/convert` | Niet-persistent | Documentconversie naar de passende skill routeren | PDF-, HWP/HWPX- of Office-bronbestanden converteren |
 | `/docs` | Niet-persistent | Documentatie verifiëren en diffgerichte syncvoorstellen maken | Docs tegen de huidige codebase controleren |
+| [`/unslop`](../core-concepts/workflows.md#unslop) | Niet-persistent | De hele pagina bekijken en daarna de tekst aanscherpen | Product-UI, landingspagina’s en concepten |
 | `/explain` | Niet-persistent | Offline HTML-uitleg genereren voor een codewijziging of een onderwerp, valideren met `oma explain validate` en openen met `oma explain render --open` | Een diff, PR, branch of commitreeks onderwijzend uitleggen, of een onderwerp verklaren |
 | `/recap` | Niet-persistent | Werk samenvatten uit ondersteunde AI-toolgeschiedenissen | Dagelijkse of periodieke retrospective |
 | `/schedule` | Niet-persistent | Terugkerende agentjobs registreren | Nachtelijke recaps, scans of housekeeping |

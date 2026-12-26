@@ -251,6 +251,7 @@ Les tâches inter-fournisseurs et `model_preset: free` utilisent `oma agent spaw
 | `/architecture` | Non persistant | Diagnostiquer, comparer et consigner les décisions d’architecture | Revoir des frontières ou choisir une architecture |
 | `/convert` | Non persistant | Router la conversion vers la compétence appropriée | Convertir des fichiers PDF, HWP/HWPX ou Office |
 | `/docs` | Non persistant | Vérifier la documentation et proposer des synchronisations ciblées par diff | Comparer les docs au code actuel |
+| [`/unslop`](../core-concepts/workflows.md#unslop) | Non persistant | Relire toute la page, puis resserrer le texte | Interfaces produit, pages d’atterrissage et brouillons |
 | `/explain` | Non persistant | Générer une explication HTML hors ligne d’un changement de code ou d’un sujet, la valider avec `oma explain validate` et l’ouvrir avec `oma explain render --open` | Enseigner un diff, une PR, une branche ou une plage de commits, ou expliquer un sujet |
 | `/recap` | Non persistant | Résumer le travail dans les historiques des outils IA pris en charge | Récapitulatif quotidien ou périodique |
 | `/schedule` | Non persistant | Enregistrer des jobs récurrents d’agents | Récaps, scans ou maintenance nocturnes |

@@ -251,6 +251,7 @@ Tarefas entre vendors e `model_preset: free` usam `oma agent spawn`. O dispatch 
 | `/architecture` | Não persistente | Diagnóstico de arquitetura, comparação e registros de decisão | Revisar fronteiras ou escolher uma arquitetura |
 | `/convert` | Não persistente | Encaminha a conversão de documentos para a skill apropriada | Converter fontes PDF, HWP/HWPX ou Office |
 | `/docs` | Não persistente | Verificação da documentação e propostas de sincronização direcionadas ao diff | Conferir a documentação contra o codebase atual |
+| [`/unslop`](../core-concepts/workflows.md#unslop) | Não persistente | Revisar a página inteira e depois enxugar o texto | Interfaces de produto, páginas de destino e rascunhos |
 | `/explain` | Não persistente | Gera um explainer HTML offline para uma mudança de código ou um tópico, valida-o com `oma explain validate` e o abre com `oma explain render --open` | Ensinar um diff, PR, branch ou intervalo de commits, ou explicar um tópico |
 | `/recap` | Não persistente | Resume o trabalho nos históricos das ferramentas de IA compatíveis | Retrospectivas diárias ou por período |
 | `/schedule` | Não persistente | Registra jobs recorrentes de agentes | Recaps noturnos, scans ou manutenção |

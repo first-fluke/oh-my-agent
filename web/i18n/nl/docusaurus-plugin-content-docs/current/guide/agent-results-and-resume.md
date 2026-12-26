@@ -16,8 +16,10 @@ Voer eerst `oma agent resume SESSION_ID --dry-run` uit. Dit voert niets uit, wij
 
 | Status en reden | Betekenis | Volgende stap |
 | --- | --- | --- |
-| `ready`, `due: "recheck"` | Een controle is niet uitgevoerd, of een bestand of afhankelijkheid is daarna gewijzigd | Voer `oma agent resume SESSION_ID --no-agents` uit. OMA voert de controles uit en de claim blijft geldig als ze slagen |
+| `ready`, `due: "recheck"` | Een controle is niet uitgevoerd, een bestand of afhankelijkheid is daarna gewijzigd, of de controle is alleen in de sessie van een agent mislukt | Voer `oma agent resume SESSION_ID --no-agents` uit. OMA voert de controles uit en de claim blijft geldig als ze slagen |
+| `ready`, `TASK goes first, because its last run has left FILE changed` | Een andere taak is niet af en heeft een bestand gewijzigd dat deze taak leverde | Voer `oma agent resume SESSION_ID` uit. Er start eerst een agent voor die taak. Deze taak geldt weer zodra de nieuwe claim het bestand noemt |
 | `ready`, `due: "agent"` | Het werk is niet af: een controle faalt, `unresolved` noemt een open punt of de agent eindigde met een fout | Los het zelf op of voer `oma agent resume SESSION_ID` uit om een agent te starten |
+| `ready` or `blocked`, `... If something else than the files is the reason, ...` | Een controle is mislukt en er is sindsdien niets gewijzigd. Het werk kan fout zijn, maar de oorzaak kan ook een sandbox, een oude aanmelding of een onbereikbare dienst zijn | Als het niet aan het werk ligt, los de oorzaak op en [voer de controle opnieuw uit](#run-a-failed-check-again---rerun-failed): `oma agent resume SESSION_ID --no-agents --rerun-failed` |
 | `blocked`, `A current contract with retry_policy=safe is required ...` | Het werk is niet af en OMA mag geen agent starten omdat het beleid `manual` (standaard) is. De rest van de reden noemt de oorzaak | Los het zelf op of begin een nieuwe run |
 | `blocked`, `WORKFLOW_EVIDENCE_FAILURE: ... a delivered file is not what was claimed` | De controles slagen, maar een geleverd bestand is gewijzigd en geen latere claim noemt het in deze staat | [Herstel het bestand of claim de nieuwe inhoud](#restore-a-changed-delivered-file) |
 | `blocked`, `WORKFLOW_EVIDENCE_FAILURE: ... its claim does not hold` | De controles slagen, maar de claim mist een vereiste beslissing, een veld of een geleverd bestand | Begin één nieuwe run met een gecorrigeerde claim |
@@ -28,7 +30,9 @@ Voer eerst `oma agent resume SESSION_ID --dry-run` uit. Dit voert niets uit, wij
 
 **Om het zelf op te lossen**, wijzigt u de bestanden en voert u `oma agent resume SESSION_ID --no-agents` uit. OMA voert de controle opnieuw uit omdat een bestand is gewijzigd, en de oude claim blijft geldig als die slaagt. Dit vergt geen nieuwe claim, geen nieuwe run en geen poging, en werkt ook met `retry_policy: "manual"`.
 
-**Begin een nieuwe run** wanneer geen bestandswijziging helpt. Een afgeronde run behoudt zijn claim. U hebt dus een nieuwe run nodig wanneer een open punt is opgelost of slechts een opmerking was (zet die dit keer in `notes`), wanneer een vereiste beslissing ontbreekt, of wanneer een controle faalde door iets buiten het project, zoals een ontbrekende netwerkverbinding.
+**Voer een mislukte controle opnieuw uit** wanneer de bestanden kloppen en iets anders de oorzaak was, zoals een sandbox zonder netwerk of een onbereikbare dienst. Los dat op en voer vervolgens `oma agent resume SESSION_ID --no-agents --rerun-failed` uit. Ook dit vereist geen nieuwe claim, geen nieuwe run en geen poging.
+
+**Begin een nieuwe run** wanneer geen van beide helpt. Een afgeronde run behoudt zijn claim. U hebt dus een nieuwe run nodig wanneer een open punt is opgelost of slechts een opmerking was (zet die dit keer in `notes`), of wanneer een vereiste beslissing ontbreekt.
 
 Alleen een sessie met een plan kan worden hervat. Zonder plan staat de reden onder `unresolved` in de uitvoer van `finish`.
 
@@ -151,10 +155,13 @@ oma agent verify 492b44a0-e5db-47e9-b9b3-47f673a333d0 --required
       "before": "3a3f0841…",
       "after": "3a3f0841…"
     },
-    "alone": true
+    "alone": true,
+    "place": "claude"
   }
 ]
 ```
+
+`place` noemt de agent in wiens sessie de controle draaide, met de kenmerken van zijn sandbox, bijvoorbeeld `codex (CODEX_SANDBOX_NETWORK_DISABLED)`. Het bewijs van een controle die u in uw eigen terminal uitvoert heeft geen `place`.
 
 U kunt ook elk afzonderlijk commando vastleggen:
 
@@ -197,7 +204,7 @@ Schrijf het claimbestand:
 - `changedFiles` noemt elk bestand dat u hebt gewijzigd, verplaatst of verwijderd. OMA noteert de hashes, zodat het later weet welke run instaat voor [een bestand dat meerdere taken schrijven](#files-that-several-tasks-write).
 - `unresolved` noemt wat de taak nog mist, zoals een niet-vervuld criterium of twijfel over uw eigen werk. Elke vermelding in `unresolved` blokkeert de claim; meld dan `partial`.
 - `notes` noemt wat iemand verder moet weten, zoals een niet-gerelateerde fout op `main` of een wijziging die u niet hebt gemaakt. Notities blokkeren niets; `finish`, `resume` en `spawn` tonen ze.
-- Als u een verplichte controle niet kon uitvoeren, bijvoorbeeld zonder netwerk, meld dan `completed`, zet dit in `notes` en laat `finish` de controle uitvoeren. Zou `finish` in dezelfde beperkte sandbox draaien, voeg dan `--no-recheck` toe; `oma agent resume SESSION_ID --no-agents`, buiten die sandbox aangeroepen, voert de controle dan uit.
+- Als een verplichte controle niet kon draaien, of alleen mislukte door de plek waar u werkt (geen netwerk, een ontbrekend hulpmiddel, geen aanmelding), meld dan `completed` en zet dit in `notes`. OMA voert de controle zelf uit. Als `finish` in dezelfde sandbox draait, mislukt de controle daar ook en eindigt de run voorlopig als `failed`. De volgende beslissing [op een andere plek](#run-a-failed-check-again---rerun-failed) voert haar nog een keer uit. Een controle die mislukt door het werk is geen dergelijk geval.
 - `artifacts` noemt reguliere bestanden met hun pad vanaf de projectroot. `finish` bewaart een kopie van elk geleverd bestand tot 10 MB naast de run-records.
 - Gebruik `verificationSkipped` alleen voor een niet-uitvoerbare review; het overschrijft nooit een mislukte controle.
 
@@ -308,7 +315,7 @@ flowchart TD
   claim -->|no| covered{"Every check passed, and nothing changed that they cover?"}
   covered -->|"yes: WORKFLOW_EVIDENCE_FAILURE"| blocked
   covered -->|no| safe
-  claim -->|yes| stale{"Pinned check missing, or a file or a dependency changed since it ran?"}
+  claim -->|yes| stale{"Pinned check missing, failed only at another place, or a file or a dependency changed since it ran?"}
   stale -->|yes| recheck["ready (due: recheck)"]
   recheck -->|"resume runs checks: one fails"| safe
   recheck -->|"resume runs checks: all pass"| files{"Every delivered file as claimed, or named as it is now by a later accepted claim?"}
@@ -327,7 +334,7 @@ flowchart TD
 Belangrijke regels tijdens `resume`:
 
 - **Hercontroles vereisen geen `retry_policy: "safe"` en verbruiken geen poging.** Een controle die door meerdere taken wordt gedeeld, draait eenmaal per bestandsstatus.
-- **Wat een hercontrole triggert:** een vastgezette controle is nog niet uitgevoerd, een gedeclareerde invoer is gewijzigd, een ander bestand in de werkboom is gewijzigd, of een bovenliggende taak heeft een nieuw agentresultaat. Een bovenliggende taak die haar eigen hercontrole heeft doorstaan, telt als actueel. Bestanden die OMA zelf schrijft tellen niet mee, evenmin als bestanden die controles bij elke run opnieuw schrijven, zoals een rapport.
+- **Wat een hercontrole triggert:** een vastgezette controle is nog niet uitgevoerd, is alleen op een andere plek mislukt, een gedeclareerde invoer is gewijzigd, een ander bestand in de werkboom is gewijzigd, of een bovenliggende taak heeft een nieuw agentresultaat. Een bovenliggende taak die haar eigen hercontrole heeft doorstaan, telt als actueel. Bestanden die OMA zelf schrijft tellen niet mee, evenmin als bestanden die controles bij elke run opnieuw schrijven, zoals een rapport.
 - **Laatste controleronde:** nadat de laatste agent klaar is, voert OMA nog één hercontroleronde uit voor taken waarvan bestanden zijn gewijzigd en inspecteert daarna nog eenmaal zonder controles uit te voeren. Alleen een taak die nog steeds faalt, waarvan bestanden blijven veranderen of waarvan een geleverd bestand is gewijzigd zonder latere claim die het noemt, wordt `blocked`.
 - **Bestanden die meerdere taken schrijven:** een geleverd bestand, zoals een changelog, telt niet als gewijzigd wanneer een latere geaccepteerde claim het in de huidige staat noemt. Als een onafgemaakte taak het gewijzigd heeft achtergelaten, gaat die taak eerst. Zie [hieronder](#files-that-several-tasks-write).
 - **Automatische herhaling door een agent** vereist `retry_policy: "safe"`, een herhaalbare prompt en agent en resterende pogingen. Het standaardbeleid is `manual`. `max_attempts` van het plan is standaard `3`, inclusief de oorspronkelijke poging; `--max-attempts` kan dit verlagen, niet verhogen.
@@ -370,6 +377,43 @@ oma agent resume demo-1 --max-attempts 2
 ```
 
 OMA schrijft een voortgangsrapport naar `~/.oma/u/<profile>/projects/<project-hash>/agent-resume/` en houdt een sessie-lease vast zodat twee coördinatoren niet tegelijk dezelfde sessie kunnen hervatten. `resume` start een nieuwe poging; het herstelt geen onderbroken modelgesprek. Rond een onderbroken native run vóór het hervatten af met een claim die `partial` of `failed` meldt.
+
+### Een mislukte controle opnieuw uitvoeren (`--rerun-failed`) {#run-a-failed-check-again---rerun-failed}
+
+Een controle kan mislukken hoewel de bestanden kloppen: de sandbox van een agent heeft geen netwerk, een hulpmiddel ontbreekt, een aanmelding is te oud of een dienst was onbereikbaar. Dan helpt geen enkele bestandswijziging.
+
+Het meest voorkomende geval lost OMA zelf op. Een controle die in de sessie van een agent is mislukt, draait nog een keer wanneer iemand op een andere plek beslist: bijvoorbeeld wanneer u `resume` in uw eigen terminal uitvoert, of wanneer het bovenliggende proces van een gestarte agent de run afrondt.
+
+```json
+{
+  "taskId": "docs",
+  "status": "ready",
+  "reason": "A recheck is due, because net failed with exit code 1 in the session of codex (CODEX_SANDBOX_NETWORK_DISABLED). OMA runs net once more here",
+  "due": "recheck",
+  …
+}
+```
+
+Op dezelfde plek draait de controle niet opnieuw. Een fout buiten elke agent is overal het laatste woord, net als een fout die door een oudere versie is vastgelegd. Zo faalt een controle die echt onjuist is op elke plek hoogstens één keer, en telt een geslaagde controle overal.
+
+In alle andere gevallen lost u de oorzaak op en vraagt u de controle opnieuw aan:
+
+```bash
+oma agent resume demo-1 --no-agents --rerun-failed
+```
+
+OMA voert dan de mislukte controles van elke claim opnieuw uit, ongeacht waar ze zijn mislukt. De claim blijft geldig als ze slagen, en het verslag vermeldt dat iemand erom heeft gevraagd. Voeg `--dry-run` toe om eerst te zien om welke controles het gaat. Deze optie gaat niet samen met `--no-recheck`.
+
+De naam van de plek komt uit de omgeving van het commando. Deze variabelen geven een sandbox aan:
+
+| Agent | Variabelen |
+| --- | --- |
+| Codex | `CODEX_SANDBOX` (alleen op macOS), `CODEX_SANDBOX_NETWORK_DISABLED` |
+| Claude Code | `SANDBOX_RUNTIME` |
+| Cursor | `CURSOR_SANDBOX` |
+| Qwen Code | `SANDBOX` |
+
+Zonder zo'n variabele zijn de binnen- en buitenkant van een sandbox voor OMA één en dezelfde plek. Gebruik daar `--rerun-failed`. OMA accepteert een claim nooit vanwege zijn plek.
 
 ### Automatische hercontroles overslaan (`--no-recheck`)
 
@@ -483,6 +527,7 @@ Een rapport in `.agents/results/` hoort alleen bij zijn eigen run, dus een wijzi
 | --- | --- | --- |
 | Een verplichte controle is niet uitgevoerd of invoer is gewijzigd | Voer `oma agent finish` of `oma agent resume SESSION_ID --no-agents` uit. | OMA voert de ontbrekende of verouderde controles uit. Als ze slagen, blijft de claim geldig zonder een agent te starten. |
 | Een verplichte controle is mislukt | Vóór `finish`: herstel de bestanden en voer `oma agent verify RUN_ID --required` opnieuw uit. Na `finish`: herstel de bestanden en voer `oma agent resume SESSION_ID --no-agents` uit. | OMA voert de controle opnieuw uit omdat een bestand is gewijzigd. De claim blijft geldig als die slaagt, zonder nieuwe claim of nieuwe run. |
+| Een controle is mislukt door een sandbox, een oude aanmelding of een onbereikbare dienst | Los dat op en voer vervolgens `oma agent resume SESSION_ID --no-agents --rerun-failed` uit. | OMA voert de mislukte controles opnieuw uit op dezelfde bestanden. De claim blijft geldig als ze slagen, zonder nieuwe claim of nieuwe run. |
 | Een geleverd bestand is na de claim gewijzigd | Voer het `oma agent restore`-commando uit de reden eerst met `--dry-run` uit, of claim de nieuwe inhoud in een nieuwe run. | Herstellen maakt de claim weer `reused`; een nieuwe run claimt de nieuwe inhoud. |
 | Het proces stopte voordat een claim werd geschreven | Native run: rond af met een claim met `partial` of `failed`. Gespawnde run: niets te doen, `resume` ziet dat het proces weg is. Voer daarna `oma agent resume SESSION_ID --dry-run` uit. | Een `safe`-taak is `ready` (`due: "agent"`); een `manual`-taak is `blocked`. |
 | Een afhankelijkheid heeft een nieuw agentresultaat | Voer `oma agent resume SESSION_ID --no-agents` (of zonder `--no-agents`) uit. | Afhankelijke taken worden eerst opnieuw gecontroleerd; een agent start alleen als een controle faalt. |

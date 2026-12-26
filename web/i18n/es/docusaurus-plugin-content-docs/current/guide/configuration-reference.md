@@ -41,6 +41,8 @@ cambian la identidad ni el ámbito de memoria del proyecto actual.
 
 Las siguientes claves las lee el esquema del runtime actual o los consumidores incluidos con OMA. Una clave marcada como sparse es intencionadamente parcial: omite un valor anidado para conservar el valor predeterminado del código.
 
+`oma update` y `oma doctor` señalan cada clave que desconocen y cada valor del tipo incorrecto, junto con el archivo que lo contiene. OMA ignora esa línea, así que un error tipográfico no tiene ningún otro efecto.
+
 | Clave | Tipo o valores aceptados | Valor predeterminado si falta | Finalidad |
 | --- | --- | --- | --- |
 | `language` | string | `en` | Idioma de respuesta usado por los flujos de trabajo y las habilidades. La instalación conserva un valor existente o lo inicializa a partir del idioma del sistema sin preguntar. |

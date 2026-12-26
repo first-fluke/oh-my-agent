@@ -13,7 +13,7 @@ Ein Skill ist ein Paket mit Domänenwissen unter `.agents/skills/oma-<name>/`. S
 
 ### Workflow {#workflow}
 
-Ein Workflow ist ein mehrstufiger Prozess, der in `.agents/workflows/<name>.md` definiert ist. Sie starten ihn mit seinem Slash-Befehl, etwa `/plan` oder `/work`; wo der Hook zur Keyword-Erkennung aktiviert ist, kann ihn auch eine passende Trigger-Phrase injizieren. Workflows koordinieren einen oder mehrere Skills und Agenten. Siehe [Workflows](../core-concepts/workflows.md) und [Skill oder Workflow auswählen](../core-concepts/workflows.md#choosing-a-skill-or-workflow).
+Ein Workflow ist ein mehrstufiger Prozess, der in `.agents/skills/<name>/SKILL.md` definiert ist (mit `metadata.oma-kind: workflow`, oder als eigene Datei `.agents/workflows/<name>.md`). Sie starten ihn mit seinem Slash-Befehl, etwa `/plan` oder `/work`; wo der Hook zur Keyword-Erkennung aktiviert ist, kann ihn auch eine passende Trigger-Phrase injizieren. Workflows koordinieren einen oder mehrere Skills und Agenten. Siehe [Workflows](../core-concepts/workflows.md) und [Skill oder Workflow auswählen](../core-concepts/workflows.md#choosing-a-skill-or-workflow).
 
 ### Agentendefinition {#agent-definition}
 
@@ -86,7 +86,7 @@ Ein Laufdatensatz (Run Record) ist der maschinenlesbare Beleg für einen Agenten
 
 ### Recheck {#recheck}
 
-Ein Recheck liegt vor, wenn OMA fehlende oder veraltete festgelegte Prüfungen selbst auf den aktuellen Dateien ausführt, statt eine abgeschlossene Aufgabe zurück an einen Agenten zu schicken. `oma agent finish`, der übergeordnete Prozess von `oma agent spawn` und `oma agent resume` führen vor der Entscheidung einen Recheck aus; bestehen die Prüfungen, gilt der Claim und der neue Beleg trägt `"recheck": true`. Rechecks laufen mit den Rechten des Aufrufers: Der übergeordnete Prozess von `spawn` führt sie außerhalb der Agenten-Sandbox aus, ein nativer Agent, der `finish` selbst aufruft, darin. Übergeben Sie `--no-recheck`, um sie zu überspringen. Siehe [Agentenergebnisse und Fortsetzen](../guide/agent-results-and-resume.md).
+Ein Recheck liegt vor, wenn OMA fehlende oder veraltete festgelegte Prüfungen selbst auf den aktuellen Dateien ausführt, statt eine abgeschlossene Aufgabe zurück an einen Agenten zu schicken. `oma agent finish`, der übergeordnete Prozess von `oma agent spawn` und `oma agent resume` führen vor der Entscheidung einen Recheck aus; bestehen die Prüfungen, gilt der Claim und der neue Beleg trägt `"recheck": true`. Rechecks laufen mit den Rechten des Aufrufers: Der übergeordnete Prozess von `spawn` führt sie außerhalb der Agenten-Sandbox aus, ein nativer Agent, der `finish` selbst aufruft, darin. Eine Prüfung, die in der Sitzung eines Agenten fehlgeschlagen ist, läuft daher noch einmal, wenn jemand an einem anderen Ort entscheidet. `oma agent resume --rerun-failed` führt jede fehlgeschlagene Prüfung erneut aus, und `--no-recheck` überspringt alle. Siehe [Agentenergebnisse und Fortsetzen](../guide/agent-results-and-resume.md).
 
 ## Memory und Provider
 

@@ -13,7 +13,7 @@ description: oh-my-agent の用語を短く定義します。スキル、ワー�
 
 ### ワークフロー {#workflow}
 
-ワークフローは `.agents/workflows/<name>.md` で定義される複数ステップのプロセスです。`/plan` や `/work` などのスラッシュコマンドで開始します。キーワード検出フックが有効な場合は、一致するトリガーフレーズでも注入されます。ワークフローは 1 つ以上のスキルとエージェントを調整します。詳しくは[ワークフロー](../core-concepts/workflows.md)と[スキルとワークフローの選び方](../core-concepts/workflows.md#choosing-a-skill-or-workflow)を参照してください。
+ワークフローは `.agents/skills/<name>/SKILL.md`（`metadata.oma-kind: workflow` 付き、またはカスタムの `.agents/workflows/<name>.md` ファイル）で定義される複数ステップのプロセスです。`/plan` や `/work` などのスラッシュコマンドで開始します。キーワード検出フックが有効な場合は、一致するトリガーフレーズでも注入されます。ワークフローは 1 つ以上のスキルとエージェントを調整します。詳しくは[ワークフロー](../core-concepts/workflows.md)と[スキルとワークフローの選び方](../core-concepts/workflows.md#choosing-a-skill-or-workflow)を参照してください。
 
 ### エージェント定義 {#agent-definition}
 
@@ -86,7 +86,7 @@ flowchart LR
 
 ### 再チェック {#recheck}
 
-再チェックとは、終了したタスクをエージェントに差し戻す代わりに、OMA 自身が現在のファイル上で未実行または古い固定チェックを実行することです。`oma agent finish`、`oma agent spawn` の親プロセス、`oma agent resume` はいずれも判定前に再チェックを行います。チェックが通ればクレームは有効のままとなり、新しいレシートには `"recheck": true` が記録されます。再チェックは呼び出し元の権限で実行されます。`spawn` の親はエージェントのサンドボックス外で、ネイティブエージェントが自分で `finish` を呼ぶ場合はそのサンドボックス内で実行します。スキップするには `--no-recheck` を渡します。詳しくは[エージェント結果と再開](../guide/agent-results-and-resume.md)を参照してください。
+再チェックとは、終了したタスクをエージェントに差し戻す代わりに、OMA 自身が現在のファイル上で未実行または古い固定チェックを実行することです。`oma agent finish`、`oma agent spawn` の親プロセス、`oma agent resume` はいずれも判定前に再チェックを行います。チェックが通ればクレームは有効のままとなり、新しいレシートには `"recheck": true` が記録されます。再チェックは呼び出し元の権限で実行されます。`spawn` の親はエージェントのサンドボックス外で、ネイティブエージェントが自分で `finish` を呼ぶ場合はそのサンドボックス内で実行します。そのため、エージェントのセッション内で失敗したチェックは、別の場所から判定するときにもう一度実行されます。`oma agent resume --rerun-failed` は失敗したすべてのチェックを再実行し、`--no-recheck` はすべてをスキップします。詳しくは[エージェント結果と再開](../guide/agent-results-and-resume.md)を参照してください。
 
 ## メモリとプロバイダー
 
