@@ -37,8 +37,17 @@ pub fn with_room<R: Send>(work: impl FnOnce() -> R + Send) -> R {
 /// Does `work` for every item, several at once, and gives the results in the order of the items. The
 /// first argument of `work` is the number of the item. Threads take the items in their order.
 pub fn parallel<T: Sync, R: Send>(items: &[T], work: impl Fn(usize, &T) -> R + Sync) -> Vec<R> {
+    parallel_with(items, |_: &mut (), number, item| work(number, item))
+}
+
+/// Each thread gets its own scratch space for the duration of the pass.
+pub(crate) fn parallel_with<T: Sync, R: Send, S: Default>(
+    items: &[T],
+    work: impl Fn(&mut S, usize, &T) -> R + Sync,
+) -> Vec<R> {
     let next = AtomicUsize::new(0);
     let run = || {
+        let mut state = S::default();
         let mut done = Vec::new();
         loop {
             let from = next.fetch_add(STEP, Ordering::Relaxed);
@@ -46,7 +55,7 @@ pub fn parallel<T: Sync, R: Send>(items: &[T], work: impl Fn(usize, &T) -> R + S
                 return done;
             };
             for (number, item) in (from..).zip(rest.iter().take(STEP)) {
-                done.push((number, work(number, item)));
+                done.push((number, work(&mut state, number, item)));
             }
         }
     };

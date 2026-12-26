@@ -17,7 +17,7 @@ brought, and `oma code check` asks it what is wrong in a Dart package: see
 | `oma-code-core` | Questions and answers, files, text search, limits, started programs |
 | `oma-code-syntax` | Outline, find and body of declarations, from a parser |
 | `oma-code-typescript` | References, definitions and diagnostics with `tsrs`, the compiler of TypeScript 7 in Rust |
-| `oma-code-python` | The same with `ty` |
+| `oma-code-python` | The same with `ty`, and uses without it where no type decides |
 | `oma-code-ty` | The parts of `ty` that it asks, in a process of their own |
 | `oma-code-dart` | The same with a resolver of our own, and diagnostics with the project's SDK |
 
@@ -49,6 +49,7 @@ A language fills the trait `Engine` with `references`, `definition` and `diagnos
 |---|---|
 | `files()` | All files of the project. Also `*.d.ts` and `.dart_tool/package_config.json` that Git ignores; `is_ignored(path)` tells |
 | `scan(language, look)` | One pass over the texts of a language, several at once. Those in which `look` finds nothing do not stay in memory |
+| `scan_files(files, look, keeps)` | A pass over selected files. Only texts whose result passes `keeps` are saved for later reads |
 | `files_with(language, names)` | The files in which one of the names stands, and which |
 | `read(path)` | A text, once for a question: every step sees the same one |
 | `read_outside(path)` | The same for a file of a package or an SDK |
