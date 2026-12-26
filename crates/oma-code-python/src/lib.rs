@@ -37,6 +37,7 @@ mod testing;
 mod tokens;
 mod ty;
 mod typeshed;
+mod values;
 mod walk;
 
 use oma_code_core::{

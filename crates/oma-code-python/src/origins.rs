@@ -62,6 +62,21 @@ impl Read {
         owners
     }
 
+    /// The classes and functions around a token and the module, from the inside to the outside.
+    pub fn around(&self, token: usize) -> Vec<Scope> {
+        self.blocks.around(token)
+    }
+
+    /// The functions around a token, by their first tokens and from the inside to the outside.
+    pub fn functions(&self, token: usize) -> Vec<usize> {
+        let around = self.around(token).into_iter();
+        let functions = around.filter_map(|scope| match scope {
+            Scope::Function(function) => Some(function),
+            _ => None,
+        });
+        functions.collect()
+    }
+
     /// The places where the module gives a name its value.
     pub fn made(&self, name: &str) -> Vec<usize> {
         let owners = self.owners(name);
@@ -76,6 +91,7 @@ pub struct Origins<'f> {
     files: &'f Files<'f>,
     /// Where the imports lead.
     around: Rc<Around<'f>>,
+    reads: RefCell<HashMap<ProjectPath, Option<Rc<Read>>>>,
     /// What the files have under these names. Nothing when they do not have them.
     known: RefCell<HashMap<(ProjectPath, String), Option<Origin>>>,
 }
@@ -85,13 +101,28 @@ impl<'f> Origins<'f> {
         Self {
             files,
             around,
+            reads: RefCell::default(),
             known: RefCell::default(),
         }
     }
 
-    pub fn read(&self, path: &ProjectPath) -> Option<Read> {
-        let tokens = self.files.tokens(path).ok()?;
-        Some(Read::new(path, tokens))
+    pub fn depends_on_order(&self, read: &Read) -> bool {
+        read.tokens.imports().iter().any(|import| {
+            self.around
+                .leads(&read.path, &read.tokens, import)
+                .iter()
+                .any(|lead| self.around.depends_on_order(lead))
+        })
+    }
+
+    pub fn read(&self, path: &ProjectPath) -> Option<Rc<Read>> {
+        if let Some(known) = self.reads.borrow().get(path) {
+            return known.clone();
+        }
+        let tokens = self.files.tokens(path).ok();
+        let read = tokens.map(|tokens| Rc::new(Read::new(path, tokens)));
+        self.reads.borrow_mut().insert(path.clone(), read.clone());
+        read
     }
 
     /// What the name at this place stands for.
@@ -142,7 +173,7 @@ impl<'f> Origins<'f> {
             Scope::Class(_) | Scope::Function(_) => {
                 same(self.made(read, name, by)).unwrap_or(Origin::Unclear)
             }
-            Scope::Either => Origin::Unclear,
+            Scope::Either(_) => Origin::Unclear,
         }
     }
 
@@ -200,7 +231,7 @@ impl<'f> Origins<'f> {
         let [file] = &files[..] else {
             return Some(Origin::Unclear);
         };
-        let is_listed = listed(&self.read(file)?, name);
+        let is_listed = listed(&*self.read(file)?, name);
         let own = self.own(file, name);
         match is_listed {
             Some(false) => None,

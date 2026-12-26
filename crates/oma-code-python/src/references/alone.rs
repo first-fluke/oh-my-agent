@@ -1,8 +1,8 @@
 //! Questions that the text alone answers, without `ty`.
 //!
 //! What a module makes is used where its name stands for itself, where an import takes it, and behind the name of the
-//! module. All of this is settled before the program runs. Only where a value stands in front of the name a type has to
-//! tell whether it is meant.
+//! module. All of this is settled before the program runs. Where a value stands in front of the name, the text can say what
+//! it is as well: in a method `self` is an object of the class around it. `ty` is needed where it does not.
 
 use std::collections::BTreeSet;
 use std::rc::Rc;
@@ -10,10 +10,12 @@ use std::rc::Rc;
 use super::Left;
 use crate::environment::Alike;
 use crate::files::Files;
-use crate::mentions::{Asked, Look, Mention, Mentions, Scope as Reach};
+use crate::mentions::{Asked, Look, Mention, Mentions, Owner, Scope as Reach};
 use crate::origins::{Origin, Origins, Read};
 use crate::scopes::Scope;
-use crate::ty::Spot;
+use crate::tokens::Role;
+use crate::ty::{Spot, Target};
+use crate::values::{Value, Values};
 
 /// What a place with the name is.
 enum Verdict {
@@ -31,20 +33,26 @@ pub struct Told {
     pub texts: Vec<Left>,
 }
 
-/// Does the question ask for something that a module makes itself? A fixture is more than its name.
-pub fn is_made_by_module(files: &Files, asked: &Asked) -> bool {
+/// Does the question ask for something that a module or a class makes itself? A fixture is more than its name.
+pub fn can_be_told(files: &Files, asked: &Asked) -> bool {
     let is_made = |spot: &Spot| {
         let tokens = files.tokens(&spot.path).ok()?;
         let token = tokens.at(spot.offset)?;
         let is_import = tokens.import_at(token).is_some();
         let owners = Read::new(&spot.path, tokens).owners(&asked.name)?;
+        if asked.is_member() {
+            return Some(true);
+        }
         let known = owners.at(token)?;
         Some(known.is_made && known.by == Scope::Module && !is_import)
     };
+    let can_be = match &asked.scope {
+        Reach::Module => true,
+        Reach::Member(owner) => !owner.is_dictionary,
+        Reach::Parameter | Reach::Local => false,
+    };
     let mut declared = asked.declared.iter();
-    asked.scope == Reach::Module
-        && asked.fixture.is_none()
-        && declared.all(|spot| is_made(spot) == Some(true))
+    can_be && asked.fixture.is_none() && declared.all(|spot| is_made(spot) == Some(true))
 }
 
 /// Looks at every place with the name. Nothing when the text does not tell what one of them is.
@@ -57,7 +65,11 @@ pub fn told<'f>(
     let mut told = Told::default();
     for alike in alike {
         let origins = Origins::new(files, Rc::clone(&alike.around));
-        let judge = Judge { asked, origins };
+        let judge = Judge {
+            asked,
+            values: Values::new(&origins),
+            origins: &origins,
+        };
         let paths = alike.numbers.iter().map(|number| &mentions.files[*number]);
         for path in paths {
             let read = judge.origins.read(path)?;
@@ -97,17 +109,54 @@ pub fn told<'f>(
                     Verdict::Unclear => return None,
                 }
             }
+            if let Reach::Member(owner) = &asked.scope {
+                told.uses.extend(in_class(&read, &asked.name, owner)?);
+            }
         }
     }
     Some(told)
 }
 
-struct Judge<'q, 'f> {
-    asked: &'q Asked,
-    origins: Origins<'f>,
+/// Where the body of a class takes its own member by the bare name, as in `@total.setter`.
+fn in_class(read: &Read, name: &str, owner: &Owner) -> Option<Vec<Spot>> {
+    let tokens = &read.tokens;
+    let own = owner.declared().iter();
+    let own = own.filter(|spot| spot.path == read.path);
+    let classes = own.filter_map(|spot| Some(tokens.statement(tokens.at(spot.offset)?)));
+    let classes: Vec<_> = classes.collect();
+    if classes.is_empty() {
+        return Some(vec![]);
+    }
+    let owners = read.owners(name)?;
+    let mut uses = Vec::new();
+    for known in &owners.places {
+        match known.by {
+            Scope::Class(class) if classes.contains(&class) => {}
+            Scope::Either(class) if classes.contains(&class) => {
+                let made: Vec<_> = owners.made_by(Scope::Class(class)).collect();
+                if tokens.is_of_module(known.token, &made) {
+                    // A forward annotation can refer to the member even before the
+                    // class binds it, in a stub or when the module has no such name.
+                    if tokens.is_in_type(known.token) {
+                        return None;
+                    }
+                    continue;
+                }
+            }
+            _ => continue,
+        }
+        uses.push(Spot::new(&read.path, tokens.range(known.token).start));
+    }
+    Some(uses)
 }
 
-impl Judge<'_, '_> {
+struct Judge<'q, 'o, 'f> {
+    asked: &'q Asked,
+    origins: &'o Origins<'f>,
+    values: Values<'o, 'f>,
+}
+
+impl Judge<'_, '_, '_> {
     fn of(&self, origin: &Origin) -> Verdict {
         let mut declared = self.asked.declared.iter();
         match origin {
@@ -121,7 +170,41 @@ impl Judge<'_, '_> {
         }
     }
 
+    /// The same for a member of a class.
+    fn member(&self, read: &Read, mention: &Mention, owner: &Owner) -> Verdict {
+        let (tokens, token) = (&read.tokens, mention.token);
+        let is_owner = |class: &Spot| owner.is(&Target::Inside(class.clone()));
+        let is_of = |value: Option<Value>| {
+            value.and_then(|value| self.values.is_of(&value, &self.asked.name, is_owner))
+        };
+        let is_ours = match (mention.look, tokens.role_of(token)) {
+            (Look::Listed, _) => Some(true),
+            (Look::Name, Role::Attribute) => is_of(self.values.before(read, token - 1)),
+            (Look::Name, Role::Argument) if !tokens.in_pattern(token) => {
+                let called = tokens.called(token);
+                called.and_then(|called| {
+                    self.values
+                        .is_set_by(read, called, &self.asked.name, is_owner)
+                })
+            }
+            // `getattr(cart, "total")`
+            (Look::Member, _) => {
+                let value = tokens.subject(token);
+                is_of(value.and_then(|value| self.values.named(read, value)))
+            }
+            _ => None,
+        };
+        match is_ours {
+            Some(true) => Verdict::Use,
+            Some(false) => Verdict::Other,
+            None => Verdict::Unclear,
+        }
+    }
+
     fn verdict(&self, read: &Read, mention: &Mention) -> Verdict {
+        if let Reach::Member(owner) = &self.asked.scope {
+            return self.member(read, mention, owner);
+        }
         let (tokens, token) = (&read.tokens, mention.token);
         let content = &tokens.source().as_str()[tokens.content(token)];
         match mention.look {

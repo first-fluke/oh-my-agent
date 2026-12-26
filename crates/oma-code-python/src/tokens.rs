@@ -460,6 +460,11 @@ impl Tokens {
         if !self.is(bracket, "(") {
             return None;
         }
+        // In operator.attrgetter("size")(cart) the object comes later.
+        // Neither the module nor another argument supplies the attribute.
+        if matches!(self.before(bracket), "attrgetter" | "methodcaller") {
+            return None;
+        }
         if self.before(token) == "(" {
             let dot = bracket.checked_sub(2).filter(|dot| self.is(*dot, "."))?;
             return self.chain(dot).first().copied();
@@ -482,6 +487,21 @@ impl Tokens {
         let mut behind = token..self.len();
         let end = behind.find(|at| self.kind(*at) == Some(Kind::End));
         self.statement(token)..end.unwrap_or(self.len())
+    }
+
+    /// The first of these signs from a token on, in the same bracket and the same statement. The end of the bracket can be
+    /// one of them.
+    pub fn end_of_part(&self, token: usize, signs: &[&str]) -> Option<usize> {
+        let around = self.all.get(token)?.within;
+        let mut behind = (token..self.len()).take_while(|at| self.kind(*at) != Some(Kind::End));
+        behind.find(|at| self.all[*at].within == around && signs.contains(&self.text(*at)))
+    }
+
+    /// Does a type stand behind this name or attribute, as in `total: int = 1` and `self.total: int`?
+    pub fn has_type(&self, name: usize) -> bool {
+        let begin = self.statement(name);
+        let is_first = name == begin || name == begin + 2 && self.before(name) == ".";
+        is_first && self.is(name + 1, ":")
     }
 
     /// Does this bracket belong to the value in front of it, as in `f(…)` and `a[…]`?
@@ -2597,6 +2617,9 @@ mod tests {
             ("replace(cart, size=2, total=1)", "cart"),
             ("replace(a + cart, total=1)", ""),
             ("attrgetter('total')", ""),
+            ("operator.attrgetter('total')(cart)", ""),
+            ("operator.attrgetter(first, 'total')(cart)", ""),
+            ("operator.methodcaller('total')(cart)", ""),
             ("{'total': 1}", ""),
         ] {
             let tokens = Tokens::of(text);
