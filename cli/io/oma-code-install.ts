@@ -12,7 +12,7 @@ import {
   statSync,
   writeFileSync,
 } from "node:fs";
-import { dirname, join, sep } from "node:path";
+import { join, sep } from "node:path";
 import { setTimeout } from "node:timers/promises";
 import { gunzipSync } from "node:zlib";
 import {
@@ -20,35 +20,21 @@ import {
   omaCodeVersions,
 } from "../../.agents/hooks/core/oma-code.js";
 import pinned from "../../.agents/hooks/core/oma-code.json";
-import { type PackedFile, readTarGz, readZip } from "../utils/archives.js";
 import { sha256Hex } from "../utils/hash.js";
 import { listProcesses } from "./process-list.js";
 import { isOutdated } from "./self-update.js";
 import { describeError, fetchBinary } from "./tarball.js";
 
-const EXE = process.platform === "win32" ? ".exe" : "";
+/** A program, packed with gzip. */
+interface Download {
+  url: string;
+  sha256: string;
+}
 
-/** Each program, and where oma-code looks for it: beside itself. */
-const PROGRAMS = {
-  "oma-code": OMA_CODE_PROGRAM,
-  // For oma-code 0.2, as long as oma-code.json names them. Later ones have both
-  // compilers in them.
-  tsc: `tsc/lib/tsc${EXE}`,
-  ty: `ty/ty${EXE}`,
-};
-type Program = keyof typeof PROGRAMS;
-const NAMES = Object.keys(PROGRAMS) as Program[];
-
-/**
- * What the release of oma-code writes into oma-code.json. When it names
- * compilers, it was tested with exactly these, so its version stands for all
- * programs.
- */
+/** What the release of oma-code writes into oma-code.json. */
 export interface OmaCodeRelease {
-  versions: { "oma-code": string } & Partial<Record<Program, string>>;
-  platforms: Partial<
-    Record<string, Partial<Record<Program, { url: string; sha256: string }>>>
-  >;
+  versions: { "oma-code": string };
+  platforms: Partial<Record<string, { "oma-code": Download }>>;
 }
 
 /** What starts a program made for glibc, on x64 and on arm64. */
@@ -76,11 +62,8 @@ function platformName(): string {
   }
 }
 
-async function download(
-  name: Program,
-  { url, sha256 }: { url: string; sha256: string },
-): Promise<Buffer> {
-  const source = `${name} from ${new URL(url).host}`;
+async function download({ url, sha256 }: Download): Promise<Buffer> {
+  const source = `oma-code from ${new URL(url).host}`;
   const bytes = await fetchBinary(url).catch((error) => {
     throw new Error(
       `Could not fetch ${source} (${describeError(error)}). Run \`oma code install\` to try again.`,
@@ -91,44 +74,18 @@ async function download(
     throw new Error(
       `Refused ${source}: its SHA-256 is ${found}, and this OMA expects ${sha256}.`,
     );
-  return bytes;
+  return gunzipSync(bytes);
 }
 
-/** The files that count in a download, by their place beside oma-code. */
-function unpack(name: Program, url: string, bytes: Buffer): PackedFile[] {
-  switch (name) {
-    // Up to 0.3.0 the program lies there as it is.
-    case "oma-code":
-      return [
-        [PROGRAMS[name], url.endsWith(".gz") ? gunzipSync(bytes) : bytes],
-      ];
-    // An npm package: the compiler and the library of types that it reads.
-    case "tsc":
-      return readTarGz(bytes).map(([path, data]) => [
-        path.replace(/^package\//, "tsc/"),
-        data,
-      ]);
-    // A Python wheel.
-    case "ty":
-      return readZip(bytes)
-        .filter(([path]) => path.endsWith(`/scripts/ty${EXE}`))
-        .map(([, data]) => [PROGRAMS[name], data]);
-  }
-}
-
-const isComplete = (folder: string, names: Program[]) =>
-  names.every((name) => existsSync(join(folder, PROGRAMS[name])));
+const isComplete = (folder: string) =>
+  existsSync(join(folder, OMA_CODE_PROGRAM));
 
 /** Give a complete folder its name. Another process can be first with its own. */
-async function publish(
-  made: string,
-  folder: string,
-  names: Program[],
-): Promise<void> {
+async function publish(made: string, folder: string): Promise<void> {
   // Windows refuses it as long as a virus scanner reads one of the new files.
-  for (let triesLeft = 50; !isComplete(folder, names); triesLeft--) {
+  for (let triesLeft = 50; !isComplete(folder); triesLeft--) {
     try {
-      // A version that lost one of its programs.
+      // A version that lost its program.
       rmSync(folder, { recursive: true, force: true });
       renameSync(made, folder);
     } catch (error) {
@@ -179,8 +136,7 @@ export async function installOmaCode(
   const version = release.versions["oma-code"];
   const versions = omaCodeVersions();
   const folder = join(versions, version);
-  const names = NAMES.filter((name) => release.versions[name]);
-  if (!isComplete(folder, names)) {
+  if (!isComplete(folder)) {
     const platform = platformName();
     const downloads = release.platforms[platform];
     if (!downloads)
@@ -188,21 +144,13 @@ export async function installOmaCode(
         `There is no oma-code for ${platform} yet. Choose another code_intelligence provider, or set OMA_CODE_BIN to a program that you built.`,
       );
     onProgress(`Fetching oma-code ${version}.`);
-    const files = await Promise.all(
-      names.map(async (name) => {
-        const pin = downloads[name];
-        if (!pin) throw new Error(`This OMA has no ${name} for ${platform}.`);
-        return unpack(name, pin.url, await download(name, pin));
-      }),
-    );
+    const program = await download(downloads["oma-code"]);
     const made = join(versions, `.${randomUUID()}`);
     try {
-      for (const [path, data] of files.flat()) {
-        mkdirSync(dirname(join(made, path)), { recursive: true });
-        writeFileSync(join(made, path), data);
-      }
-      for (const name of names) chmodSync(join(made, PROGRAMS[name]), 0o755);
-      await publish(made, folder, names);
+      mkdirSync(made, { recursive: true });
+      writeFileSync(join(made, OMA_CODE_PROGRAM), program);
+      chmodSync(join(made, OMA_CODE_PROGRAM), 0o755);
+      await publish(made, folder);
     } finally {
       rmSync(made, { recursive: true, force: true, maxRetries: 10 });
     }
