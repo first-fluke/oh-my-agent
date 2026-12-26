@@ -273,9 +273,10 @@ tells the agent: [Diagnostic feedback](../web/docs/guide/configuration-reference
 ### Benchmark
 
 On 883 new questions about nine public repositories in TypeScript or JavaScript, Python and Dart, `oma-code 0.3.1` gave
-874 right answers and Serena 2.1.0 gave 859. Gortex 0.64.14 gave 677 of the 853 that it offers. `oma-code` is ahead in uses
-and definitions. Serena is ahead in Dart, and when each kind of question counts as often as agents ask it (99.9% against
-99.2%). Wrong, or incomplete without saying so, were 9 answers of `oma-code`, 11 of Serena and 98 of Gortex.
+874 right answers and Serena 2.1.0 gave 869. Gortex 0.64.14 gave 677 of the 853 that it offers. `oma-code` is ahead in
+TypeScript and JavaScript. Serena is ahead in Dart, and when each kind of question counts as often as agents ask it
+(99.97% against 99.2%). Over all kinds the difference between the two can be chance. Wrong, or incomplete without saying
+so, were 9 answers of `oma-code`, 7 of Serena and 98 of Gortex.
 
 A text search takes `oma-code` 15 ms and 3 MB of memory (median), and nothing keeps running between two questions. We wrote
 the questions ourselves. How they were asked, all numbers, and what is not fair in them:
