@@ -315,6 +315,22 @@ mod tests {
             .collect()
     }
 
+    /// `ty` itself leads from there to what the function has under this name.
+    #[test]
+    fn attributes_in_a_pattern() {
+        let text =
+            "def pay(cart, total):\n    match cart:\n        case Cart(total=[total]): ...\n";
+        let (project, mut ty) = begun(&[("cart.py", text)]);
+        let file = absolute(&project, "cart.py");
+        let places = [text.find("total="), text.rfind("total")].map(|at| at.unwrap() as u32);
+        for about in [About::Declaration, About::Definition] {
+            let looked = ty.look(about, &[(file.clone(), places.into())]).unwrap();
+            assert_eq!(found(&looked, 0), []);
+            let own = found(&looked, 1);
+            assert!(own.iter().any(|(_, from, _)| *from == places[1]), "{own:?}");
+        }
+    }
+
     #[test]
     fn every_way_to_write_a_text() {
         let mark = "\u{feff}# é\nsize = 1\nsize\n";
