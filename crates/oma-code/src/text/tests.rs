@@ -48,7 +48,7 @@ fn used(file: &str, line: u32, column: u32, text: &str) -> Shown<Use> {
             place: place(file, line, column),
             kind: UseKind::Use,
         },
-        text: Some(text.to_owned()),
+        text: Some(text.into()),
     }
 }
 
@@ -124,7 +124,7 @@ fn names_in_texts_are_counted_apart() {
 }
 
 fn open(item: Open, text: &str) -> Shown<Open> {
-    let text = item.at.map(|_| text.to_owned());
+    let text = item.at.map(|_| text.into());
     Shown { item, text }
 }
 

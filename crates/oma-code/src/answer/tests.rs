@@ -107,7 +107,7 @@ impl Experts for Toy {
     ) -> Answer<Vec<Body>> {
         let found = self.find(context, names, Some(path))?;
         Ok(found.map(|symbols| {
-            let text = |symbol: &Symbol| context.line(path, symbol.place.at).unwrap();
+            let text = |symbol: &Symbol| context.line(path, symbol.place.at).unwrap().to_string();
             let body = |symbol: Symbol| Body {
                 text: text(&symbol),
                 symbol,

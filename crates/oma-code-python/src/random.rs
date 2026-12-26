@@ -128,11 +128,7 @@ fn line(context: &Context, place: &Declaration) -> String {
     let at = place.at;
     let (path, text) = match &place.path {
         Location::Project(path) => (path.to_string(), context.line(path, at)),
-        Location::Outside(path) => {
-            let text = context.read_outside(path).ok();
-            let line = text.and_then(|text| text.line(at.line()).map(str::to_owned));
-            (path.display().to_string(), line)
-        }
+        Location::Outside(path) => (path.display().to_string(), context.line_outside(path, at)),
     };
     format!("{path}:{at} {}", text.unwrap_or_default().trim())
 }

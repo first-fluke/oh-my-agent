@@ -1,7 +1,10 @@
 //! A file as text, and the ways in which programs count places in it.
 
-use std::ops::Range;
-use std::sync::OnceLock;
+use std::fmt;
+use std::ops::{Deref, Range};
+use std::sync::{Arc, OnceLock};
+
+use serde::{Serialize, Serializer};
 
 use crate::{Position, Span};
 
@@ -24,6 +27,66 @@ pub struct SourceText {
     lines: OnceLock<Vec<u32>>,
     /// Characters and UTF-16 units in front of every `STEP`th byte; empty when each byte is a character.
     counts: OnceLock<Vec<Counts>>,
+}
+
+/// A line of a text, without its end. It is no copy: in a built file a line can be as long as the whole file, and an
+/// answer can have hundreds of places in it.
+#[derive(Clone)]
+pub struct Line {
+    text: Arc<SourceText>,
+    place: Range<usize>,
+}
+
+impl Line {
+    /// Nothing when the text has no such line. `line` counts from 1.
+    pub fn new(text: Arc<SourceText>, line: u32) -> Option<Self> {
+        let place = text.line_range(line)?;
+        Some(Self { text, place })
+    }
+}
+
+impl Deref for Line {
+    type Target = str;
+
+    fn deref(&self) -> &str {
+        &self.text.as_str()[self.place.clone()]
+    }
+}
+
+/// A text with only this line.
+impl From<&str> for Line {
+    fn from(line: &str) -> Self {
+        Self {
+            text: Arc::new(SourceText::new(line)),
+            place: 0..line.len(),
+        }
+    }
+}
+
+impl Default for Line {
+    fn default() -> Self {
+        "".into()
+    }
+}
+
+impl PartialEq for Line {
+    fn eq(&self, other: &Self) -> bool {
+        **self == **other
+    }
+}
+
+impl Eq for Line {}
+
+impl fmt::Debug for Line {
+    fn fmt(&self, form: &mut fmt::Formatter<'_>) -> fmt::Result {
+        fmt::Debug::fmt(&**self, form)
+    }
+}
+
+impl Serialize for Line {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(self)
+    }
 }
 
 #[derive(Debug, Clone, Copy, Default)]

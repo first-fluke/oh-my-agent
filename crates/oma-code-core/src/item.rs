@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize, Serializer};
 
-use crate::{Language, Place, Position, ProjectPath, Span};
+use crate::{Language, Line, Place, Position, ProjectPath, Span};
 
 /// A line in which `search` found the pattern. Several matches in one line are one item.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -165,7 +165,7 @@ pub struct Shown<T> {
     pub item: T,
     /// Nothing for what concerns a whole file, or when this line cannot be read.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub text: Option<String>,
+    pub text: Option<Line>,
 }
 
 /// A file of the project, or one that lies elsewhere: in a package, an SDK or beside a compiler.
