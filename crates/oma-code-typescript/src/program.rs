@@ -6,6 +6,7 @@
 
 use std::cell::{OnceCell, RefCell};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::hash::{Hash, Hasher};
 use std::ops::Range;
 use std::path::Path;
 use std::rc::Rc;
@@ -229,7 +230,7 @@ impl Symbol {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Hash, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Type {
     id: u32,
@@ -247,6 +248,13 @@ pub struct Type {
     /// Is it a class, an interface, or one of these with types put in, like `Array<Cart>`?
     #[serde(default, rename = "objectFlags", deserialize_with = "has_name")]
     is_named: bool,
+}
+
+/// The number says nearly always which one it is.
+impl Hash for Type {
+    fn hash<H: Hasher>(&self, state: &mut H) {
+        self.id.hash(state);
+    }
 }
 
 impl Type {
