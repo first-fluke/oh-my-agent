@@ -8,8 +8,13 @@ use oma_code_core::testing::Project;
 use serde_json::{Value, json};
 
 fn run(arguments: &[&str], input: &[u8]) -> Output {
+    run_where(&[], arguments, input)
+}
+
+/// The same with these variables in the environment.
+fn run_where(set: &[(&str, &str)], arguments: &[&str], input: &[u8]) -> Output {
     let mut program = Command::new(env!("CARGO_BIN_EXE_oma-code"));
-    program.args(arguments);
+    program.args(arguments).envs(set.iter().copied());
     program
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -21,9 +26,14 @@ fn run(arguments: &[&str], input: &[u8]) -> Output {
 }
 
 fn ask(project: &Project, input: &[u8]) -> Value {
+    ask_where(&[], project, input)
+}
+
+fn ask_where(set: &[(&str, &str)], project: &Project, input: &[u8]) -> Value {
     let folder = project.root().path().to_str().unwrap();
-    let output = run(&["ask", "--project", folder], input);
+    let output = run_where(set, &["ask", "--project", folder], input);
     assert_eq!(output.status.code(), Some(0), "{output:?}");
+    assert!(output.stderr.is_empty(), "{output:?}");
     let text = String::from_utf8(output.stdout).unwrap();
     assert_eq!(text.find('\n'), Some(text.len() - 1));
     serde_json::from_str(&text).unwrap()
@@ -109,6 +119,47 @@ fn a_question_has_a_largest_size() {
     });
     let reply = ask(&project, question.to_string().as_bytes());
     assert_eq!(reply["message"], "a question has at most 16 MB");
+}
+
+/// A compiler goes some calls deeper for each level of the code, and a full stack would end the process.
+#[test]
+fn code_with_many_levels() {
+    const LEVELS: usize = 20_000;
+    let deep = format!("{}1{}", "[".repeat(LEVELS), "]".repeat(LEVELS));
+    let project = Project::new(&[("a.ts", &format!("const deep =\n{deep};\ndeep.length;\n"))]);
+    let question = br#"{"operation": "definition", "path": "a.ts", "line": 3, "name": "deep"}"#;
+    let declared = json!({"path": "a.ts", "line": 1, "column": 7, "text": "const deep ="});
+    let expected = json!({"status": "complete", "result": [declared]});
+    assert_eq!(ask(&project, question), expected);
+}
+
+/// This one makes the compiler write every file that it checks.
+#[test]
+fn a_setting_of_the_compiler_changes_nothing() {
+    let project = Project::new(&[("a.ts", "export const total: string = 1;\n")]);
+    let question = br#"{"operation": "diagnostics", "paths": ["a.ts"]}"#;
+    let found = ask_where(&[("TSRS_TRACE_UNION_REDUCTION", "1")], &project, question);
+    assert_eq!(found["result"][0]["code"], "TS2322", "{found}");
+}
+
+/// The library of TypeScript is a part of the program. A file of it goes to the temporary folder to be opened there.
+#[test]
+fn a_library_that_cannot_be_written() {
+    let project = Project::new(&[("a.ts", "\"\".trim();\n"), ("file", "")]);
+    let question = br#"{"operation": "definition", "path": "a.ts", "line": 1, "name": "trim"}"#;
+    // Nothing can lie in a file.
+    let folder = project.root().path().join("file");
+    let set = ["TMPDIR", "TMP", "TEMP"].map(|name| (name, folder.to_str().unwrap()));
+    let found = ask_where(&set, &project, question);
+    assert_eq!(found["status"], "incomplete", "{found}");
+    let declared = &found["partial"][0];
+    assert_eq!(declared["text"], "trim(): string;", "{found}");
+    assert_eq!(declared["path"], "bundled:///libs/lib.es5.d.ts", "{found}");
+    let why = found["open"][0]["message"].as_str().unwrap();
+    assert!(
+        why.starts_with("`lib.es5.d.ts` is a part of `oma-code` and cannot be written"),
+        "{why}"
+    );
 }
 
 #[test]

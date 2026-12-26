@@ -1,10 +1,15 @@
-//! For the tests of this crate, which run with the pinned compiler.
+//! For the tests of this crate.
+
+use std::sync::Arc;
 
 use oma_code_core::testing::Project;
 use oma_code_core::{Context, Language, ProjectPath};
+use serde::de::IgnoredAny;
 use serde_json::{Value, json};
 
-use crate::api::{Api, Request, Talk};
+use crate::api::{Api, Request};
+use crate::disk::{Disk, join};
+use crate::given::Files;
 use crate::parts;
 use crate::tree::Tree;
 
@@ -21,20 +26,17 @@ pub fn tree(name: &str, text: &str) -> Tree {
     let config = r#"{"compilerOptions": {"allowJs": true, "noLib": true, "types": []}}"#;
     let project = Project::new(&[("tsconfig.json", config), (name, text)]);
     let context = project.context();
-    let mut api = Api::start(&context, Talk::InTurn, 25).unwrap();
-    let full =
-        |path: &str| format!("{}/{path}", context.root().path().display()).replace('\\', "/");
-    let open = json!({ "openProjects": [full("tsconfig.json")] });
-    let on_disk = |_: &str| None::<&str>;
+    let disk = Disk::new(&context);
+    let files = Arc::new(Files::new(&context, disk.folders()));
+    let api = Api::start(&context, &files, 25).unwrap();
+    let open = json!({ "openProjects": [join(disk.root(), "tsconfig.json")] });
     let opened = Request::<Value>::new("createSnapshot", &open);
-    let opened = api.ask(&opened, on_disk).unwrap();
+    let opened = api.need(&opened).unwrap();
     let asked = json!({
         "snapshot": opened["snapshot"],
         "project": opened["projects"][0]["handle"],
-        "file": full(name),
+        "file": join(disk.root(), name),
     });
-    let request = Request::with("getSourceFile", &asked, |bytes| {
-        Tree::read(bytes).ok_or("this is no tree".to_owned())
-    });
-    api.ask(&request, on_disk).unwrap()
+    let asked = Request::<IgnoredAny>::new("getSourceFile", &asked);
+    Tree::read(api.ask(&asked).unwrap().unwrap()).expect("it is a tree")
 }

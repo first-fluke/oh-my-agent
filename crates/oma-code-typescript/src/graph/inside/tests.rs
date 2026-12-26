@@ -5,7 +5,6 @@ use std::fmt::Write;
 use serde_json::json;
 
 use super::*;
-use crate::api::Talk;
 use crate::complete::Complete;
 use crate::config::Configs;
 use crate::disk::Disk;
@@ -75,7 +74,7 @@ fn the_order_of_a_part() {
                 files.collect::<BTreeSet<_>>()
             });
             let parts: Vec<_> = parts.collect();
-            let mut compiler = Compiler::start(graph.context, disk, Talk::InTurn).unwrap();
+            let mut compiler = Compiler::start(graph.context, disk).unwrap();
             for level in [Level::Files, Level::Everything] {
                 let project = |files: &BTreeSet<ProjectPath>| Project {
                     config: Some(config.clone()),

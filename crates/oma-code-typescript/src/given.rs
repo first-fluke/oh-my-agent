@@ -1,0 +1,252 @@
+//! The files as the compiler finds them: those on the disk, and in front of them what the question knows better.
+
+use std::collections::HashMap;
+use std::mem;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError, RwLock, RwLockReadGuard, RwLockWriteGuard};
+use std::time::SystemTime;
+
+use oma_code_core::{Context, Reader};
+use tsrs_vfs::{Entries, FS, FileInfo, osvfs};
+
+use crate::disk::{folder, inside, is_below, name};
+use crate::folders::{Folders, Kind};
+use crate::program::key_of;
+
+/// The files of a question. The compiler asks for them from several threads.
+pub struct Files {
+    disk: &'static dyn FS,
+    /// The same for everybody in this question, and so are the texts: an edit in the meantime moves no place.
+    folders: Arc<Folders>,
+    texts: Reader,
+    given: RwLock<Given>,
+    /// The files of packages that counted as empty since somebody has asked.
+    emptied: Mutex<Vec<String>>,
+}
+
+/// What is not as on the disk.
+#[derive(Default)]
+struct Given {
+    /// Texts that count in place of those on the disk, by the keys of their files.
+    texts: HashMap<String, String>,
+    /// The texts of files that are not on the disk, by their paths.
+    made: HashMap<String, String>,
+    /// The same for the files that a load writes for itself. The next one has its own.
+    written: HashMap<String, String>,
+    /// Does the code of packages count as empty?
+    has_empty_packages: bool,
+}
+
+impl Given {
+    /// A file that is only here.
+    fn only_here(&self, path: &str) -> Option<&String> {
+        self.written.get(path).or_else(|| self.made.get(path))
+    }
+}
+
+impl Files {
+    pub fn new(context: &Context, folders: &Arc<Folders>) -> Self {
+        Self {
+            disk: osvfs::fs(),
+            folders: folders.clone(),
+            texts: context.reader(),
+            given: RwLock::default(),
+            emptied: Mutex::default(),
+        }
+    }
+
+    pub fn root(&self) -> &str {
+        self.folders.root()
+    }
+
+    /// Does the disk tell `A.ts` from `a.ts`?
+    pub fn is_exact(&self) -> bool {
+        self.disk.use_case_sensitive_file_names()
+    }
+
+    /// From the next load on, this file has another text than on the disk. It need not be there.
+    pub fn write(&self, path: &str, text: &str) {
+        let mut given = self.change();
+        match self.folders.kind(path) {
+            Kind::File => given
+                .texts
+                .insert(key_of(path, self.is_exact()), text.to_owned()),
+            _ => given.made.insert(path.to_owned(), text.to_owned()),
+        };
+    }
+
+    /// What the next load has written for itself, and whether the code of packages counts as empty for it.
+    pub fn prepare(&self, written: HashMap<String, String>, has_empty_packages: bool) {
+        let mut given = self.change();
+        given.written = written;
+        given.has_empty_packages = has_empty_packages;
+    }
+
+    /// The files of packages that counted as empty since the last call.
+    pub fn emptied(&self) -> Vec<String> {
+        mem::take(&mut *lock(&self.emptied))
+    }
+
+    fn given(&self) -> RwLockReadGuard<'_, Given> {
+        self.given.read().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn change(&self) -> RwLockWriteGuard<'_, Given> {
+        self.given.write().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Our text for a file. Nothing when the compiler shall read it by itself.
+    fn text(&self, path: &str) -> Option<String> {
+        let given = self.given();
+        let other = || given.texts.get(&key_of(path, self.is_exact()));
+        if let Some(text) = given.only_here(path).or_else(other) {
+            return Some(text.clone());
+        }
+        if path.contains("/node_modules/") {
+            let is_code = [".ts", ".tsx", ".mts", ".cts"];
+            let is_code = is_code.iter().any(|ending| path.ends_with(ending));
+            return (given.has_empty_packages && is_code).then(|| {
+                lock(&self.emptied).push(path.to_owned());
+                String::new()
+            });
+        }
+        let text = self.texts.read(&inside(self.root(), path)?);
+        text.ok().map(|text| text.as_str().to_owned())
+    }
+}
+
+fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+impl FS for Files {
+    fn read_file(&self, path: &str) -> Option<String> {
+        self.text(path).or_else(|| self.disk.read_file(path))
+    }
+
+    fn file_exists(&self, path: &str) -> bool {
+        self.given().only_here(path).is_some() || self.folders.kind(path) == Kind::File
+    }
+
+    fn realpath(&self, path: &str) -> String {
+        match self.given().only_here(path) {
+            Some(_) => path.to_owned(),
+            None => self.folders.real(path),
+        }
+    }
+
+    fn use_case_sensitive_file_names(&self) -> bool {
+        self.is_exact()
+    }
+
+    fn directory_exists(&self, path: &str) -> bool {
+        let given = self.given();
+        let mut made = given.made.keys();
+        made.any(|file| is_below(file, path)) || self.folders.kind(path) == Kind::Folder
+    }
+
+    fn get_accessible_entries(&self, path: &str) -> Entries {
+        let mut entries = self.disk.get_accessible_entries(path);
+        let given = self.given();
+        let made = given.made.keys();
+        let made = made.filter(|file| folder(file) == Some(path));
+        entries.files.extend(made.map(|file| name(file).to_owned()));
+        entries
+    }
+
+    fn stat(&self, path: &str) -> Option<FileInfo> {
+        self.disk.stat(path)
+    }
+
+    // A question changes nothing.
+
+    fn write_file(&self, path: &str, _: &str) -> Result<(), String> {
+        Err(format!("{path} stays as it is"))
+    }
+
+    fn append_file(&self, path: &str, _: &str) -> Result<(), String> {
+        Err(format!("{path} stays as it is"))
+    }
+
+    fn remove(&self, path: &str) -> Result<(), String> {
+        Err(format!("{path} stays where it is"))
+    }
+
+    fn chtimes(&self, path: &str, _: SystemTime, _: SystemTime) -> Result<(), String> {
+        Err(format!("{path} stays as it is"))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use oma_code_core::ProjectPath;
+    use oma_code_core::testing::Project;
+
+    use super::*;
+    use crate::disk::{Disk, join};
+
+    #[test]
+    fn what_the_question_knows_better() {
+        let project = Project::new(&[("src/a.ts", "old"), ("src/b.ts", "b")]);
+        let context = project.context();
+        let disk = Disk::new(&context);
+        let files = Files::new(&context, disk.folders());
+        let at = |path: &str| join(disk.root(), path);
+        let read = |path: &str| files.read_file(&at(path));
+        files.write(&at("src/a.ts"), "new");
+        files.write(&at("new/c.ts"), "c");
+        let config = "tsconfig.oma1.json";
+        files.prepare(HashMap::from([(at(config), "{}".to_owned())]), false);
+        let texts = ["src/a.ts", "src/b.ts", "new/c.ts", config, "src/no.ts"].map(read);
+        let expected = [Some("new"), Some("b"), Some("c"), Some("{}"), None];
+        assert_eq!(texts.each_ref().map(Option::as_deref), expected);
+        for path in ["src/a.ts", "src/b.ts", "new/c.ts", config] {
+            assert!(files.file_exists(&at(path)), "{path}");
+            assert_eq!(files.realpath(&at(path)), at(path));
+        }
+        assert!(files.directory_exists(&at("new")) && files.directory_exists(&at("src")));
+        assert!(!files.directory_exists(&at("ne")) && !files.file_exists(&at("src/no.ts")));
+        assert_eq!(files.get_accessible_entries(&at("new")).files, ["c.ts"]);
+        // The next load has files of its own.
+        files.prepare(HashMap::new(), false);
+        assert!(!files.file_exists(&at(config)) && read(config).is_none());
+        assert_eq!(read("new/c.ts").as_deref(), Some("c"));
+    }
+
+    #[test]
+    fn packages_that_count_as_empty() {
+        let [code, about] = [
+            "node_modules/kit/index.d.ts",
+            "node_modules/kit/package.json",
+        ];
+        let project = Project::new(&[(code, "export {};"), (about, "{}"), ("a.ts", "a")]);
+        let context = project.context();
+        let disk = Disk::new(&context);
+        let files = Files::new(&context, disk.folders());
+        let at = |path: &str| join(disk.root(), path);
+        let read = |path: &str| files.read_file(&at(path)).unwrap();
+        files.prepare(HashMap::new(), true);
+        assert_eq!([code, about, "a.ts"].map(read), ["", "{}", "a"]);
+        assert_eq!(files.emptied(), [at(code)]);
+        files.prepare(HashMap::new(), false);
+        assert_eq!(read(code), "export {};");
+        assert!(files.emptied().is_empty());
+    }
+
+    #[test]
+    fn a_question_reads_a_file_once_and_writes_none() {
+        let project = Project::new(&[("a.ts", "old")]);
+        let context = project.context();
+        let disk = Disk::new(&context);
+        let files = Files::new(&context, disk.folders());
+        let path = join(disk.root(), "a.ts");
+        let known = context.read(&ProjectPath::new("a.ts").unwrap()).unwrap();
+        project.write("a.ts", "new");
+        assert_eq!(files.read_file(&path).as_deref(), Some(known.as_str()));
+
+        let now = SystemTime::now();
+        assert!(files.write_file(&path, "").is_err() && files.append_file(&path, "").is_err());
+        assert!(files.remove(&path).is_err() && files.chtimes(&path, now, now).is_err());
+        let on_disk = std::fs::read_to_string(project.root().path().join("a.ts"));
+        assert_eq!(on_disk.unwrap(), "new");
+    }
+}

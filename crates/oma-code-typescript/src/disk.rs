@@ -5,12 +5,12 @@
 
 use std::cell::{OnceCell, RefCell};
 use std::collections::HashMap;
-use std::io::ErrorKind;
 use std::path::Path;
 use std::sync::Arc;
 
-use oma_code_core::{Context, ProjectPath, Refusal, Root, SourceText};
+use oma_code_core::{Context, ProjectPath, Refusal, SourceText};
 
+use crate::folders::{Folders, Kind};
 use crate::parts;
 
 /// The path that `written` means in a folder.
@@ -88,6 +88,15 @@ pub fn is_below(path: &str, folder: &str) -> bool {
     rest.is_some_and(|rest| folder.ends_with('/') || rest.starts_with('/'))
 }
 
+/// The path of a file in a project with this folder; nothing for one that lies elsewhere.
+pub fn inside(root: &str, full: &str) -> Option<ProjectPath> {
+    if full == root {
+        return Some(ProjectPath::root());
+    }
+    let inside = is_below(full, root).then(|| &full[root.len()..])?;
+    ProjectPath::new(inside.trim_start_matches('/')).ok()
+}
+
 /// Is it a part of an installed package?
 pub fn is_installed(path: &str) -> bool {
     path.split('/').any(|part| part == "node_modules")
@@ -123,9 +132,7 @@ pub fn bare(path: &str) -> &str {
 /// The disk during one question: what was looked up once stays as it was.
 pub struct Disk<'c> {
     context: &'c Context,
-    root: String,
-    kinds: RefCell<HashMap<String, Kind>>,
-    folders: RefCell<HashMap<String, Folder>>,
+    folders: Arc<Folders>,
     links: RefCell<HashMap<String, Option<ProjectPath>>>,
     files: OnceCell<Vec<ProjectPath>>,
 }
@@ -135,34 +142,12 @@ pub const ENDINGS: [&str; 11] = [
     ".ts", ".tsx", ".d.ts", ".mts", ".cts", ".d.mts", ".d.cts", ".js", ".jsx", ".mjs", ".cjs",
 ];
 
-/// So often somebody can ask for something in a folder before all of it is listed. To list a small folder costs
-/// as much as to look up two or three files.
-const FEW: usize = 2;
-
-enum Folder {
-    /// Somebody has asked so often.
-    Asked(usize),
-    /// What lies in it, by the names in lower case, because many disks do not tell them apart. Nothing where
-    /// only the disk knows more: for a link, and for names that differ in nothing else.
-    Listed(HashMap<String, Option<(String, Kind)>>),
-    /// Nobody may list it.
-    Closed,
-}
-
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Kind {
-    File,
-    Folder,
-    Nothing,
-}
-
 impl<'c> Disk<'c> {
     pub fn new(context: &'c Context) -> Self {
+        let root = with_slashes(context.root().path());
         Self {
             context,
-            root: with_slashes(context.root().path()),
-            kinds: RefCell::default(),
-            folders: RefCell::default(),
+            folders: Arc::new(Folders::new(root)),
             links: RefCell::default(),
             files: OnceCell::new(),
         }
@@ -180,68 +165,33 @@ impl<'c> Disk<'c> {
 
     /// The folder of the project.
     pub fn root(&self) -> &str {
-        &self.root
+        self.folders.root()
+    }
+
+    /// What lies where, for the compiler with its threads.
+    pub fn folders(&self) -> &Arc<Folders> {
+        &self.folders
     }
 
     /// How the compiler calls a file of the project.
     pub fn full(&self, path: &ProjectPath) -> String {
-        let is_apart = !path.as_str().is_empty() && !self.root.ends_with('/');
+        let root = self.root();
+        let is_apart = !path.as_str().is_empty() && !root.ends_with('/');
         let slash = if is_apart { "/" } else { "" };
-        [&self.root, slash, path.as_str()].concat()
+        [root, slash, path.as_str()].concat()
     }
 
     /// The file of the project with this absolute path; nothing for one that lies elsewhere.
     pub fn inside(&self, full: &str) -> Option<ProjectPath> {
-        if full == self.root {
-            return Some(ProjectPath::root());
-        }
-        let inside = is_below(full, &self.root).then(|| &full[self.root.len()..])?;
-        ProjectPath::new(inside.trim_start_matches('/')).ok()
-    }
-
-    fn kind(&self, full: &str) -> Kind {
-        if let Some(kind) = self.kinds.borrow().get(full) {
-            return *kind;
-        }
-        let kind = self.listed(full);
-        let kind = kind.unwrap_or_else(|| match std::fs::metadata(full) {
-            Ok(data) if data.is_dir() => Kind::Folder,
-            Ok(_) => Kind::File,
-            Err(_) => Kind::Nothing,
-        });
-        self.kinds.borrow_mut().insert(full.to_owned(), kind);
-        kind
-    }
-
-    /// What the list of its folder says. Whoever looks for a module asks for many names in one folder.
-    fn listed(&self, full: &str) -> Option<Kind> {
-        let (home, name) = (folder(full)?, name(full));
-        let mut folders = self.folders.borrow_mut();
-        let folder = folders.entry(home.to_owned()).or_insert(Folder::Asked(0));
-        if let Folder::Asked(times) = folder {
-            *times += 1;
-            if *times > FEW {
-                *folder = list(home);
-            }
-        }
-        match folder {
-            // A disk can take another spelling of other letters for the same, too.
-            Folder::Listed(names) if name.is_ascii() => match names.get(&name.to_ascii_lowercase())
-            {
-                Some(Some((spelling, kind))) if spelling == name => Some(*kind),
-                Some(_) => None,
-                None => Some(Kind::Nothing),
-            },
-            _ => None,
-        }
+        inside(self.root(), full)
     }
 
     pub fn is_file(&self, full: &str) -> bool {
-        self.kind(full) == Kind::File
+        self.folders.kind(full) == Kind::File
     }
 
     pub fn is_folder(&self, full: &str) -> bool {
-        self.kind(full) == Kind::Folder
+        self.folders.kind(full) == Kind::Folder
     }
 
     /// The source file at a path, which can lack its ending or name a folder.
@@ -270,8 +220,9 @@ impl<'c> Disk<'c> {
     /// All files of the project, when they are listed already and that says what is in this folder. The list
     /// has nothing about packages in `node_modules`, and nothing about what lies around the project.
     pub fn listing(&self, folder: &str) -> Option<&[ProjectPath]> {
-        let inside = folder.strip_prefix(&self.root).unwrap_or_default();
-        let is_part = folder == self.root || is_below(folder, &self.root);
+        let root = self.root();
+        let inside = folder.strip_prefix(root).unwrap_or_default();
+        let is_part = folder == root || is_below(folder, root);
         let files = self.files.get();
         let files = files.filter(|_| is_part && !is_installed(inside));
         files.map(Vec::as_slice)
@@ -306,8 +257,7 @@ impl<'c> Disk<'c> {
 
     /// The path of a folder without links on the way. The compiler knows an installed package by it.
     pub fn real(&self, folder: &str) -> String {
-        let real = Root::open(Path::new(folder));
-        real.map_or_else(|_| folder.to_owned(), |real| with_slashes(real.path()))
+        self.folders.real(folder)
     }
 
     /// The text of a file, wherever it lies. It is the same for all parts of the question.
@@ -317,34 +267,6 @@ impl<'c> Disk<'c> {
     pub fn text(&self, full: &str) -> Result<Arc<SourceText>, Refusal> {
         self.context.read_outside(Path::new(full))
     }
-}
-
-fn list(folder: &str) -> Folder {
-    let entries = match std::fs::read_dir(folder) {
-        Ok(entries) => entries,
-        Err(error) => {
-            return match error.kind() {
-                ErrorKind::NotFound | ErrorKind::NotADirectory => Folder::Listed(HashMap::new()),
-                _ => Folder::Closed,
-            };
-        }
-    };
-    let mut names = HashMap::new();
-    for entry in entries {
-        let Ok(entry) = entry else {
-            return Folder::Closed;
-        };
-        let name = entry.file_name().to_string_lossy().into_owned();
-        let kind = match entry.file_type() {
-            Ok(kind) if kind.is_dir() => Some(Kind::Folder),
-            Ok(kind) if !kind.is_symlink() => Some(Kind::File),
-            _ => None,
-        };
-        let known = names.entry(name.to_ascii_lowercase());
-        let known = known.and_modify(|known| *known = None);
-        known.or_insert(kind.map(|kind| (name, kind)));
-    }
-    Folder::Listed(names)
 }
 
 pub fn with_slashes(path: &Path) -> String {
@@ -421,51 +343,6 @@ mod tests {
         // A file that comes during the question does not change its answer.
         project.write("b.ts", "");
         assert!(!disk.is_file(&missing));
-    }
-
-    #[test]
-    fn a_folder_with_many_questions() {
-        let project = Project::new(&[("src/a.ts", ""), ("src/B.ts", ""), ("src/in/c.ts", "")]);
-        let at = |name: &str| project.root().path().join("src").join(name);
-        #[cfg(unix)]
-        for (to, name) in [("a.ts", "file"), ("in", "folder"), ("gone", "gone")] {
-            std::os::unix::fs::symlink(to, at(name)).unwrap();
-        }
-        let context = project.context();
-        // The same, whether somebody asks for one name or for all.
-        let names = [
-            "a.ts", "A.ts", "B.ts", "b.ts", "in", "In", "ä.ts", "file", "folder", "gone", "no.ts",
-        ];
-        let all = Disk::new(&context);
-        for name in names.iter().chain(&names) {
-            let kind = match std::fs::metadata(at(name)) {
-                Ok(data) if data.is_dir() => Kind::Folder,
-                Ok(_) => Kind::File,
-                Err(_) => Kind::Nothing,
-            };
-            let one = Disk::new(&context);
-            let full = join(one.root(), &format!("src/{name}"));
-            assert!(one.kind(&full) == kind && all.kind(&full) == kind, "{name}");
-        }
-        let listed = |disk: &Disk, name: &str| {
-            let folders = disk.folders.borrow();
-            matches!(
-                folders.get(&join(disk.root(), name)),
-                Some(Folder::Listed(_))
-            )
-        };
-        assert!(listed(&all, "src") && !listed(&all, "src/in"));
-        for name in [
-            "gone/a.ts",
-            "gone/b.ts",
-            "gone/c.ts",
-            "src/a.ts/x",
-            "src/a.ts/y",
-            "src/a.ts/z",
-        ] {
-            assert!(all.kind(&join(all.root(), name)) == Kind::Nothing, "{name}");
-        }
-        assert!(listed(&all, "gone") && listed(&all, "src/a.ts"));
     }
 
     #[test]

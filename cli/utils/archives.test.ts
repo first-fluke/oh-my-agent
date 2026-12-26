@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { NPM_PACKAGE, TY_WHEEL } from "../__tests__/oma-code-packages.js";
+import { TSC_PACKAGE, TY_WHEEL } from "../__tests__/oma-code-packages.js";
 import { type PackedFile, readTarGz, readZip } from "./archives.js";
 
 const texts = (files: PackedFile[]) =>
@@ -7,11 +7,8 @@ const texts = (files: PackedFile[]) =>
 
 describe("readTarGz", () => {
   it("gives the files, also with a long path, and no folders", () => {
-    expect(texts(readTarGz(NPM_PACKAGE))).toEqual([
+    expect(texts(readTarGz(TSC_PACKAGE))).toEqual([
       ["package/package.json", "{}"],
-      ["package/tsrs", "tsrs"],
-      ["package/tsrs.exe", "tsrs"],
-      ["package/tsgo.exe", "tsrs"],
       ["package/lib/tsc", "tsc"],
       ["package/lib/tsc.exe", "tsc"],
       [
@@ -32,6 +29,6 @@ describe("readZip", () => {
   });
 
   it("refuses what is none", () => {
-    expect(() => readZip(NPM_PACKAGE)).toThrow("this is no ZIP archive");
+    expect(() => readZip(TSC_PACKAGE)).toThrow("this is no ZIP archive");
   });
 });
