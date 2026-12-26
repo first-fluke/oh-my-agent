@@ -5,20 +5,19 @@ name: Release oma-code
 # version in crates/Cargo.toml was raised. Nothing merges that pull request: a
 # person compares the hashes first.
 #
-# A pull request that changes this file builds the programs and asks them, and
-# publishes nothing.
+# Started by hand on another branch, it builds the programs and asks them, and
+# publishes nothing. A pull request that changes this file needs such a run. It
+# does not start by itself, because it takes several Macs for half an hour:
+#   gh workflow run code-tool-release.yml --ref <branch>
 on:
   workflow_dispatch:
-  pull_request:
-    paths:
-      - .github/workflows/code-tool-release.yml
 
 permissions:
   contents: read
 
 concurrency:
   group: code-tool-release-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 defaults:
   run:
@@ -42,12 +41,9 @@ jobs:
         run: |
           version=$(sed -n 's/^version = "\(.*\)"$/\1/p' crates/Cargo.toml)
           echo "version=$version" | tee -a "$GITHUB_OUTPUT"
-          if [ "$GITHUB_EVENT_NAME" != workflow_dispatch ]; then
-            exit
-          fi
           if [ "$GITHUB_REF" != refs/heads/main ]; then
-            echo "::error::A release is built from main."
-            exit 1
+            echo "::notice::This is not main, so nothing gets published."
+            exit
           fi
           if [ "$version" = 0.0.0 ] || gh release view "oma-code-v$version"; then
             echo "::error::Raise the version in crates/Cargo.toml first."
@@ -163,16 +159,32 @@ jobs:
             console.log(`${file}: ${size} MB, starts in ${starts[50].toFixed(1)} ms (median of 100), ${starts[0].toFixed(1)} ms at best`);
           ' | tee -a "$GITHUB_STEP_SUMMARY"
 
+      # Users fetch this one, with a third of the size.
+      - name: Pack
+        run: |
+          mkdir packed
+          file=$(ls programs)
+          gzip -9nc "programs/$file" > "packed/$file.gz"
+          gzip -dc "packed/$file.gz" | cmp - "programs/$file"
+          ls -l packed
+
       - name: Say who built it
-        if: github.event_name == 'workflow_dispatch'
+        if: github.ref == 'refs/heads/main'
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
-          subject-path: programs/*
+          subject-path: packed/*
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: program-${{ matrix.starts-on || matrix.os }}
           path: programs/
+          if-no-files-found: error
+          retention-days: 7
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: packed-${{ matrix.platform }}
+          path: packed/
           if-no-files-found: error
           retention-days: 7
 
@@ -189,7 +201,7 @@ jobs:
   release:
     name: Release
     needs: [version, known]
-    if: github.event_name == 'workflow_dispatch'
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -202,18 +214,18 @@ jobs:
     steps:
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
-          pattern: program-*
-          path: programs
+          pattern: packed-*
+          path: packed
           merge-multiple: true
 
       # A release of the CLI stays the latest one.
       - name: Publish what the job above has built
         run: |
-          for program in programs/*; do
+          for program in packed/*; do
             gh attestation verify "$program" --repo "$GH_REPO" \
               --signer-workflow "$GH_REPO/.github/workflows/code-tool-release.yml"
           done
-          gh release create "oma-code-v$VERSION" programs/* \
+          gh release create "oma-code-v$VERSION" packed/* \
             --target "$GITHUB_SHA" --latest=false \
             --title "oma-code $VERSION" \
             --notes "The program with which OMA answers questions about code. OMA fetches it itself, there is nothing to install by hand."

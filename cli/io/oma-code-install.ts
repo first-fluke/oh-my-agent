@@ -14,6 +14,7 @@ import {
 } from "node:fs";
 import { dirname, join, sep } from "node:path";
 import { setTimeout } from "node:timers/promises";
+import { gunzipSync } from "node:zlib";
 import {
   OMA_CODE_PROGRAM,
   omaCodeVersions,
@@ -94,10 +95,13 @@ async function download(
 }
 
 /** The files that count in a download, by their place beside oma-code. */
-function unpack(name: Program, bytes: Buffer): PackedFile[] {
+function unpack(name: Program, url: string, bytes: Buffer): PackedFile[] {
   switch (name) {
+    // Up to 0.3.0 the program lies there as it is.
     case "oma-code":
-      return [[PROGRAMS[name], bytes]];
+      return [
+        [PROGRAMS[name], url.endsWith(".gz") ? gunzipSync(bytes) : bytes],
+      ];
     // An npm package: the compiler and the library of types that it reads.
     case "tsc":
       return readTarGz(bytes).map(([path, data]) => [
@@ -188,7 +192,7 @@ export async function installOmaCode(
       names.map(async (name) => {
         const pin = downloads[name];
         if (!pin) throw new Error(`This OMA has no ${name} for ${platform}.`);
-        return unpack(name, await download(name, pin));
+        return unpack(name, pin.url, await download(name, pin));
       }),
     );
     const made = join(versions, `.${randomUUID()}`);
