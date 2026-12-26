@@ -70,6 +70,9 @@ function hasGlibc(): boolean {
     closeSync(file);
   }
   if (!GLIBC_LOADERS.some((loader) => start.includes(loader))) return false;
+  // Otherwise Node asks for the names of all open connections, and that can
+  // take seconds. The types do not know this property yet.
+  Object.assign(process.report, { excludeNetwork: true });
   const report = process.report.getReport() as {
     header?: { glibcVersionRuntime?: string };
   };

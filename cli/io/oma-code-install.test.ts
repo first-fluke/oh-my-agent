@@ -165,8 +165,9 @@ describe("installOmaCode", () => {
     writeFileSync(node, `ELF\0${loader}\0and the rest`);
     vi.spyOn(process, "platform", "get").mockReturnValue("linux");
     vi.spyOn(process, "execPath", "get").mockReturnValue(node);
-    vi.spyOn(process.report, "getReport").mockReturnValue({
-      header: { glibcVersionRuntime: glibc },
+    vi.spyOn(process.report, "getReport").mockImplementation(() => {
+      expect(process.report).toHaveProperty("excludeNetwork", true);
+      return { header: { glibcVersionRuntime: glibc } };
     });
     release.platforms = {};
     await expect(install()).rejects.toThrow(
