@@ -1,5 +1,13 @@
 # Changelog
 
+## [20.8.1](https://github.com/first-fluke/oh-my-agent/compare/web-v20.8.0...web-v20.8.1) (2026-12-26)
+
+
+### Documentation
+
+* **cli:** describe rechecks, notes and restore ([#1702](https://github.com/first-fluke/oh-my-agent/issues/1702)) ([9f50a1d](https://github.com/first-fluke/oh-my-agent/commit/9f50a1d771fb293bbc2a87f89effe8b08fcfd736))
+* **code:** compare oma-code with Serena and Gortex ([#1700](https://github.com/first-fluke/oh-my-agent/issues/1700)) ([4b0a215](https://github.com/first-fluke/oh-my-agent/commit/4b0a215c0424adb5cf3a4b19477fa7b9600ea258))
+
 ## [20.8.0](https://github.com/first-fluke/oh-my-agent/compare/web-v20.7.0...web-v20.8.0) (2026-12-26)
 
 
