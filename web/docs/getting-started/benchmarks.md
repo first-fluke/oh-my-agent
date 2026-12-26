@@ -139,7 +139,7 @@ The median for one question when everything is warm, and in brackets what 95 of 
 
 ### In the hands of an agent
 
-These questions show whether an answer is right, not whether an agent works better with it. A small trial on 27 December 2026 looked at that: Claude Code with Sonnet 5.6 did three tasks in three public projects, twice each with text search alone, with `oma-code 0.3.1`, with Serena 2.1.0 and with Gortex 0.64.14. All 24 runs solved their task, so the trial says nothing about which tool helps to solve more. No tool made the work cheaper. Beside text search alone, `oma-code` cost 1.12 times as much, Serena 1.10 times and Gortex 1.63 times. For `oma-code` and Serena this can be chance. Gortex hardly ever reported an error after a change on the Windows computer of the trial, so its number can differ elsewhere.
+These questions show whether an answer is right, not whether an agent works better with it. A small trial on 27 December 2026 looked at that: Claude Code with Sonnet 5.6 did three tasks in three public projects, twice each with text search alone, with `oma-code 0.3.1`, with Serena 2.1.0 and with Gortex 0.64.14. All 24 runs solved their task, so the trial says nothing about which tool helps to solve more. No tool lowered the price of the model either. This price comes from how much text the model reads and writes during a task, not from how fast a tool answers. Beside text search alone it was 1.12 times as high with `oma-code`, 1.10 times with Serena and 1.63 times with Gortex. For `oma-code` and Serena this can be chance. Gortex hardly ever reported an error after a change on the Windows computer of the trial, so its number can differ elsewhere.
 
 ### What is not fair or not certain
 
