@@ -974,7 +974,12 @@ patch('stock.Cart.size')  # Cart Cart/size
         test.replace("# Cart", &format!("#{}", both.replace('*', "Cart")))
     };
     let unknown = test(" open:*@root open:*@app");
-    super::check(&[root, app, package, tox, ("tests/test_cart.py", &unknown)]);
+    let unknown = ("tests/test_cart.py", &*unknown);
+    super::check(&[root, app, package, tox, unknown]);
+    // In this mode only `python -m pytest` looks into the root before it comes to the folder of the test.
+    let append = ("pytest.ini", "[pytest]\naddopts = --import-mode=append\n");
+    let beside = ("tests/stock.py", app.1);
+    super::check(&[root, beside, append, unknown]);
     let known = test(" use:*@app");
     let known = ("tests/test_cart.py", &*known);
     check(&[root, app, package, pytest, known]);
@@ -998,6 +1003,9 @@ fn a_module_that_a_call_gets_by_its_name() {
         "load('stock')",
         "load(name='st' 'ock')",
         "importlib.import_module(NAME + 'ock')",
+        "importlib.import_module(f'{NAME}ock')",
+        "importlib.import_module('stock' if sys else 'far')",
+        "get(LAST)",
     ] {
         for (folder, uses) in [
             ("'app'", "use:Cart@app"),
@@ -1007,7 +1015,8 @@ fn a_module_that_a_call_gets_by_its_name() {
 import importlib
 import sys
 from importlib import import_module as load
-NAME = 'st'
+get = load
+NAME, LAST = 'st', 'stock'
 sys.path.insert(0, FOLDER)
 stock = CALL
 stock.Cart.size  # USES

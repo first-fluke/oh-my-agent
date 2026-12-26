@@ -20,9 +20,28 @@ const MODE: &str = "--import-mode";
 pub struct Settings {
     /// The folder in which Python looks first stands first.
     pub changes: Vec<Change>,
-    /// Does pytest not put the folder of a test in front? With `--import-mode=append` that comes last, and with `importlib`
-    /// Python does not look there at all.
-    pub is_late: bool,
+    pub mode: Mode,
+}
+
+/// What pytest does with the folders of the tests, and with those that have a `conftest.py`.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub enum Mode {
+    /// It puts them in front of all others.
+    #[default]
+    Prepend,
+    /// It puts them behind all others.
+    Append,
+    /// Nothing, so Python does not look there.
+    Importlib,
+    /// That depends on the folder in which somebody starts it.
+    Unknown,
+}
+
+impl Mode {
+    /// Do the folders of `pythonpath` come before those of the tests?
+    pub fn is_late(self) -> bool {
+        matches!(self, Self::Append | Self::Importlib)
+    }
 }
 
 /// The settings in some folders, each of which lies in the next one.
@@ -51,16 +70,26 @@ pub fn settings(files: &Files, above: &[ProjectPath]) -> Settings {
         });
         all.collect::<Vec<_>>()
     };
+    // Somebody who starts it in the root gets the usual mode when no settings are there.
     let modes = options(&["addopts"]);
-    let is_late = !modes.is_empty() && modes.iter().all(|(_, words)| is_late(words));
+    let is_in_root = modes
+        .iter()
+        .any(|(path, _)| Some(&path.folder()) == above.last());
+    let usual = (!is_in_root).then_some(Mode::Prepend);
+    let mut modes = modes.iter().map(|(_, words)| mode(words)).chain(usual);
+    let mode = modes.next().unwrap_or_default();
+    let mode = match modes.all(|other| other == mode) {
+        true => mode,
+        false => Mode::Unknown,
+    };
     let of_pytest = options(&WORDS).into_iter();
     let of_pytest =
         of_pytest.map(|(path, folders)| folders_of(path, folders.iter().map(String::as_str)));
     let of_pytest: Vec<_> = of_pytest.collect();
-    // With several of them it depends on the folder in which somebody starts pytest.
-    let place = match of_pytest.len() {
-        1 => Place::First,
-        _ => Place::Unknown,
+    // With several of them it depends on the folder in which somebody starts pytest, unless they say the same.
+    let place = match of_pytest.windows(2).all(|two| two[0] == two[1]) {
+        true => Place::First,
+        false => Place::Unknown,
     };
     let others = there.iter().flatten();
     let others = others.flat_map(|(path, text)| of_python(path, text.as_str()));
@@ -77,19 +106,23 @@ pub fn settings(files: &Files, above: &[ProjectPath]) -> Settings {
     });
     Settings {
         changes: all.collect(),
-        is_late,
+        mode,
     }
 }
 
-/// Do these words choose another import mode than the usual one? The last one counts.
-fn is_late(words: &[String]) -> bool {
+/// The import mode that these words choose. The last one counts.
+fn mode(words: &[String]) -> Mode {
     let words = words.iter().map(|word| word.trim_matches(['"', '\'']));
     let next = words.clone().skip(1).map(Some).chain([None]);
     let modes = words.zip(next).filter_map(|(word, next)| {
         let mode = word.strip_prefix(MODE)?;
         mode.strip_prefix('=').or(next.filter(|_| mode.is_empty()))
     });
-    modes.last().is_some_and(|mode| mode != "prepend")
+    match modes.last() {
+        Some("append") => Mode::Append,
+        Some("importlib") => Mode::Importlib,
+        _ => Mode::Prepend,
+    }
 }
 
 /// What a file says about the first of these options of pytest that it has. Nothing when pytest goes on to the next file,

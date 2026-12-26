@@ -20,7 +20,7 @@ use crate::mentions::module_path;
 use crate::origins::Read;
 use crate::tokens::{Kind, Tokens, in_name};
 
-pub use settings::{Settings, settings};
+pub use settings::{Mode, Settings, settings};
 
 /// What a file does to these folders at one place.
 #[derive(Debug, Clone, PartialEq, Eq)]
