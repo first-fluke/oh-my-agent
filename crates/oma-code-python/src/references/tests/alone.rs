@@ -733,6 +733,23 @@ def size_of(cart: Cart):
 }
 
 #[test]
+fn a_check_in_the_loop_cannot_narrow_its_iterable() {
+    check(&[(
+        "cart.py",
+        r"
+class Cart:
+    size = 1  # is:Cart/size
+class Big(Cart):
+    size = 2  # is:Big/size
+
+def show(cart: Cart):
+    for i in range(cart.size):  # use:Cart/size
+        if isinstance(cart, Big): return i
+",
+    )]);
+}
+
+#[test]
 fn narrowing_in_a_closure_still_applies_to_the_outer_parameter() {
     let project = Project::new(&[(
         "cart.py",
