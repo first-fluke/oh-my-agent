@@ -61,6 +61,22 @@ pub struct Group {
     pub large: bool,
 }
 
+/// When an ambient file brings the big package into both groups, the roots that would import it
+/// anyway share much of that load. Spread the other roots out, keeping neighbours together in
+/// runs of half a group. The compiler's order within each group is restored afterwards.
+fn balance<T>(files: &mut [T], size: usize, extra: impl Fn(&T) -> bool) {
+    let count = |part: &[T]| part.iter().filter(|file| extra(file)).count();
+    for pair in files.chunks_exact_mut(2 * size) {
+        let (one, other) = pair.split_at_mut(size);
+        let (a, b) = one.split_at_mut(size / 2);
+        let (c, d) = other.split_at_mut(size / 2);
+        let [first, second, third, fourth] = [count(a), count(b), count(c), count(d)];
+        if (first + fourth).abs_diff(third + second) < (first + second).abs_diff(third + fourth) {
+            b.swap_with_slice(d);
+        }
+    }
+}
+
 impl Order {
     /// Who reaches any of these files, through any number of imports, including cycles?
     fn leading(&self, files: &[usize]) -> Vec<bool> {
@@ -348,7 +364,11 @@ impl Graph<'_> {
                 large,
             }
         };
-        let heavy = heavy.chunks((mb / 16).max(1)).map(|part| group(part, true));
+        let size = (mb / 16).max(1);
+        if shared {
+            balance(&mut heavy, size, |file| !large(file));
+        }
+        let heavy = heavy.chunks(size).map(|part| group(part, true));
         let rest = rest.chunks((mb / 2).max(1)).map(|part| group(part, false));
         Ok(heavy.chain(rest).collect())
     }

@@ -159,7 +159,7 @@ impl Checker<'_> {
             match [one?, other?] {
                 [Has::Any, Has::Any] => {}
                 [Has::This(one), Has::This(other)] => {
-                    let both = [one, other];
+                    let both = [one, other].map(Rc::unwrap_or_clone);
                     pairs.push(Pair { both, is_settled });
                 }
                 _ => return Ok(None),

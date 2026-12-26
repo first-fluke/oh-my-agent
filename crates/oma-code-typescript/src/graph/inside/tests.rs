@@ -14,6 +14,16 @@ use crate::program::{Checker, Compiler, Level, Project};
 use crate::random::Random;
 use crate::traps::write;
 
+#[test]
+fn shared_imports_leave_room_for_other_roots_in_both_groups() {
+    let mut files = [0, 1, 2, 3, 4, 5, 6, 7, 8];
+    balance(&mut files, 4, |file| *file < 4);
+    assert_eq!(files, [0, 1, 6, 7, 4, 5, 2, 3, 8]);
+    let balanced = files;
+    balance(&mut files, 4, |file| *file < 4);
+    assert_eq!(files, balanced);
+}
+
 /// Runs with the graph of a repository, which is written like those in `traps/`.
 fn with_graph(text: &str, check: impl FnOnce(&Disk, &Graph)) {
     let (project, _) = write(text);
