@@ -118,6 +118,8 @@ pub struct Project {
     pub config: Option<Rc<str>>,
     /// Is another config nearer to the files that the question is about? Then they are in both projects.
     pub is_elsewhere: bool,
+    /// One group of a large project. Drop the previous compiler before loading this one.
+    pub separate: bool,
     /// The files that the question is about in this project.
     pub files: BTreeSet<ProjectPath>,
     /// More files without which it cannot be answered.
@@ -586,7 +588,12 @@ impl<'q> Compiler<'q> {
     /// # Errors
     /// The question is over, or the compiler fails.
     pub fn load(&mut self, level: Level, projects: Vec<Project>) -> Result<(), Failure> {
-        if self.is_too_much(level) || !self.api.reserve(level.usual_mb()) {
+        let separate = projects.iter().any(|project| project.separate);
+        if separate {
+            *self.files.get_mut() = Kept::default();
+            *self.known.get_mut() = Kept::default();
+        }
+        if separate || self.is_too_much(level) || !self.api.reserve(level.usual_mb()) {
             self.restart(level)?;
         }
         let gone: Vec<_> = self.programs.drain(..).map(|gone| gone.path).collect();

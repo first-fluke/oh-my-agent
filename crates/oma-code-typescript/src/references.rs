@@ -541,6 +541,7 @@ impl<'q> Search<'q> {
             files.insert(file.clone());
         }
 
+        let mut large = Vec::new();
         let mut projects = Vec::new();
         for ((_, ambient, apart, _, is_elsewhere), (config, files)) in groups {
             let mut others = BTreeSet::from([subject.file.clone()]);
@@ -565,19 +566,44 @@ impl<'q> Search<'q> {
                 packages,
                 ..Project::default()
             };
-            // Where it counts in a step before, the whole project is asked, too, see [`Judge::is_moved`].
-            if level == Level::Everything {
-                let (files, others) = (&project.files, &project.others);
-                project.order = graph.arrange(project.elsewhere(), files, others, true)?;
-            }
             let followed = match level {
                 Level::Files => Followed::default(),
                 _ => graph.guests(project.elsewhere(), &project.files)?,
             };
             project.guests = ways.guests(&project, followed);
+            // Where it counts in a step before, the whole project is asked, too, see [`Judge::is_moved`].
+            if level == Level::Everything {
+                let config = project.elsewhere();
+                let memory = self.context.limits().memory_mb;
+                let groups = graph.groups(config, &project.files, &project.others, memory)?;
+                if !groups.is_empty() {
+                    project.files.clear();
+                    for group in groups {
+                        let into = if group.large {
+                            &mut large
+                        } else {
+                            &mut projects
+                        };
+                        into.push(Project {
+                            files: group.files,
+                            order: group.order,
+                            separate: true,
+                            ..project.clone()
+                        });
+                    }
+                    continue;
+                }
+                project.order = graph.arrange(config, &project.files, &project.others, true)?;
+            }
             projects.push(project);
         }
-        Ok(projects)
+        if large.is_empty() {
+            return Ok(projects);
+        }
+        // Ask the largest groups first, before the compiler has seen files from any other project.
+        large.sort_by_key(|project| std::cmp::Reverse(project.files.len()));
+        large.extend(projects);
+        Ok(large)
     }
 
     pub(crate) fn full(&self, file: &ProjectPath) -> String {

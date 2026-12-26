@@ -5,7 +5,7 @@ use oma_code_core::ProjectPath;
 use serde_json::Value;
 
 use crate::config::Configs;
-use crate::disk::{Disk, join, upward};
+use crate::disk::{Disk, folder, join, upward};
 use crate::graph::{Graph, speaks_for_everyone};
 use crate::own::package;
 
@@ -41,6 +41,39 @@ pub fn imported<'g>(
 
 /// Does this import path, written in a file, lead to types that declare something for everyone?
 fn speaks(disk: &Disk, file: &ProjectPath, spec: &str) -> bool {
+    with_entry(disk, file, spec, speaks_for_everyone)
+}
+
+/// Hundreds of small re-exports are cheap. Divide only for a package whose declarations alone
+/// take at least a sixteenth of the allowance as text, before the compiler builds their trees.
+pub fn large(disk: &Disk, file: &ProjectPath, spec: &str, memory_mb: u32) -> bool {
+    with_entry(disk, file, spec, |path, text| {
+        let Some(paths) = crate::graph::many_imports(text) else {
+            return false;
+        };
+        let Some(at) = folder(path) else {
+            return false;
+        };
+        let mut left = (u64::from(memory_mb) << 20) / 16;
+        for path in paths {
+            let name = join(at, &format!("{path}.d.ts"));
+            if let Ok(file) = std::fs::metadata(name) {
+                left = left.saturating_sub(file.len());
+                if left == 0 {
+                    return true;
+                }
+            }
+        }
+        false
+    })
+}
+
+fn with_entry(
+    disk: &Disk,
+    file: &ProjectPath,
+    spec: &str,
+    test: impl Fn(&str, &str) -> bool,
+) -> bool {
     let name = package(spec);
     let inner = spec[name.len()..].trim_start_matches('/');
     let described = name.trim_start_matches('@').replace('/', "__");
@@ -60,7 +93,7 @@ fn speaks(disk: &Disk, file: &ProjectPath, spec: &str) -> bool {
         entries.iter().find_map(|entry| {
             let path = join(&folder, entry);
             let text = disk.text(&path).ok()?;
-            Some(speaks_for_everyone(&path, text.as_str()))
+            Some(test(&path, text.as_str()))
         })
     });
     found.unwrap_or(false)
