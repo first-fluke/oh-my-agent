@@ -877,6 +877,91 @@ def test_cart(orders, mocker):
     ]);
 }
 
+/// Whoever puts a folder in front finds its files before the modules of Python and before all that is installed.
+#[test]
+fn a_path_to_a_file_that_only_a_test_finds() {
+    let shop = r"
+class Cart:  # is:Cart
+    size = 1  # is:Cart/size
+cart = Cart()  # is:cart use:Cart
+def total(): ...  # is:total
+";
+    let paths = r"
+from unittest.mock import patch
+patch('NAME.Cart.size')  # open:Cart open:Cart/size
+patch('NAME.cart.size')  # open:cart open:Cart/size
+patch('NAME.total')  # open:total
+patch('NAME.Order.size'), patch('NAME.size'), patch('far.Cart.size'), patch('far.total')
+";
+    let changed = "import sys\nsys.path.insert(0, 'app')\n";
+    for name in ["stock", "sched"] {
+        let [file, inner] = ["app", "app/inner"].map(|folder| format!("{folder}/{name}.py"));
+        let paths = paths.replace("NAME", name);
+        let test = format!("{changed}{paths}");
+        check(&[(&file, shop), ("test_cart.py", &test)]);
+        check(&[(&file, shop), ("test_cart.py", &paths)]);
+        check(&[(&inner, shop), ("app/test_cart.py", &paths)]);
+        // The files of a package have its name in front, as long as nobody says something else.
+        let package = ("app/__init__.py", "");
+        check(&[package, (&file, shop), ("test_cart.py", &test)]);
+        let settings = ("tests/conftest.py", changed);
+        let test = ("tests/far/test_cart.py", &*paths);
+        check(&[package, (&file, shop), settings, test]);
+        let test = paths.replace("open:", "");
+        let shop = "class Cart:\n    size = 1  # is:Cart/size\ncart = Cart()\n";
+        check(&[package, (&file, shop), ("test_cart.py", &test)]);
+    }
+}
+
+/// The text of a module does not say everything that it has: another object stands in its place, or it hands on.
+#[test]
+fn a_path_to_something_that_a_module_only_gets() {
+    check(&[
+        ("shop/__init__.py", ""),
+        (
+            "shop/settings.py",
+            r"
+import sys
+class Settings:
+    size = 1  # is:Settings/size
+    def show(self): ...  # is:Settings/show
+sys.modules[__name__] = Settings()
+",
+        ),
+        (
+            "shop/state.py",
+            r"
+from .cart import cart  # use:cart
+count = 1
+def __getattr__(name): return getattr(cart, name)  # use:cart
+",
+        ),
+        (
+            "shop/cart.py",
+            r"
+class Cart:
+    count = 1  # is:Cart/count
+    def add(self): ...  # is:Cart/add
+    def show(self): ...  # is:Cart/show
+cart = Cart()  # is:cart
+",
+        ),
+        (
+            "test_cart.py",
+            r"
+from unittest.mock import patch
+patch('shop.settings.size')  # open:Settings/size
+patch('shop.settings.show.other')  # open:Settings/show open:Cart/show
+patch('shop.state.add')  # open:Cart/add
+patch('shop.state.count')
+patch('shop.cart.count')
+patch('shop.cart.cart.count')  # use:cart use:Cart/count
+patch('shop.cart')
+",
+        ),
+    ]);
+}
+
 #[test]
 fn a_path_for_something_that_is_called_patch() {
     super::check(&[

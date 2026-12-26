@@ -481,6 +481,7 @@ impl Judge<'_, '_, '_> {
     ) -> Option<bool> {
         let (path, first) = match origin {
             // Something of a module, or of a package.
+            Origin::Module(_) if self.origins.is_given(origin, name) => return None,
             Origin::Module(_) | Origin::Foreign(_) => return Some(false),
             Origin::Made(path, first) => (path, first),
             Origin::Inner | Origin::Value | Origin::Unclear => return None,

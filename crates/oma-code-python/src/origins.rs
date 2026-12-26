@@ -5,14 +5,15 @@
 //! needs a type to follow the names of modules. Where a value decides, or what the program has done before, it stays
 //! unclear.
 
-use std::cell::RefCell;
+use std::cell::{LazyCell, RefCell};
 use std::collections::HashMap;
+use std::iter;
 use std::rc::Rc;
 
 use oma_code_core::ProjectPath;
 
-use crate::around::{Around, Lead, is_standard};
-use crate::files::{Files, inside};
+use crate::around::{Around, Lead, can_hide_standard, is_standard};
+use crate::files::{Files, Module, inside};
 use crate::scopes::{Blocks, Owners, Scope};
 use crate::tokens::{Import, Kind, Role, Tokens};
 
@@ -211,13 +212,34 @@ impl<'f> Origins<'f> {
         let Some(read) = self.read(path) else {
             return Some(Origin::Unclear);
         };
-        let mut origins = self.made(&read, name, Scope::Module);
-        let stars = read.tokens.imports().iter().filter(|import| import.star);
-        origins.extend(stars.filter_map(|star| self.given(&read, star, name)));
+        let origins = self.written(&read, name);
         if origins.is_empty() && !read.made("__getattr__").is_empty() {
             return Some(Origin::Unclear);
         }
         same(origins)
+    }
+
+    /// What the text of a module says that a name stands for there, at each place that gives it.
+    fn written(&self, read: &Read, name: &str) -> Vec<Origin> {
+        let mut origins = self.made(read, name, Scope::Module);
+        let stars = read.tokens.imports().iter().filter(|import| import.star);
+        origins.extend(stars.filter_map(|star| self.given(read, star, name)));
+        origins
+    }
+
+    /// Is this a module that can have the name, although its text does not say so? A `__getattr__` can give it, an object
+    /// can stand in the place of the module, or `globals()` can have it from somewhere else.
+    pub fn is_given(&self, origin: &Origin, name: &str) -> bool {
+        let Origin::Module(there) = origin else {
+            return false;
+        };
+        let files = self.files.folders.files_of(there);
+        let is_given = |file: &ProjectPath| {
+            let is_known = !matches!(self.own(file, name), None | Some(Origin::Unclear));
+            let read = self.read(file).filter(|_| !is_known);
+            read.is_some_and(|read| self.written(&read, name).is_empty() && gives_more(&read))
+        };
+        files.iter().any(is_given) && self.part(there, name).is_none()
     }
 
     /// What `from shop import *` gives to a name. Nothing when it does not give it.
@@ -430,7 +452,13 @@ impl<'f> Origins<'f> {
             let is_foreign = is_standard(begin)
                 || !self.around.has_module(&read.path, parts[0])
                     && self.files.can_have(begin) == Ok(false);
-            return is_foreign.then(|| vec![(Origin::Foreign(parts.join(".")), parts.len())]);
+            if !is_foreign {
+                return None;
+            }
+            let foreign = (Origin::Foreign(parts.join(".")), parts.len());
+            let own = self.in_front(read, parts).into_iter();
+            let own = own.map(|(there, count)| self.further(Origin::Module(there), parts, count));
+            return Some(iter::once(foreign).chain(own).collect());
         };
         let mut there = there.as_str();
         let mut all = vec![self.further(Origin::Module(there.to_owned()), parts, count)];
@@ -462,9 +490,51 @@ impl<'f> Origins<'f> {
         Some(None)
     }
 
+    /// The modules at the begin of a path that nobody finds from this file until something puts their folders in front, and
+    /// how many names they have there. A test does that with `sys.path`, and whoever starts a program with the folder that
+    /// it lies in. What lies in a package has another name, unless the test says otherwise.
+    fn in_front(&self, read: &Read, parts: &[&str]) -> Vec<(String, usize)> {
+        let first = parts[0];
+        // Python has read some of its modules before it comes to the first file.
+        if is_standard(&[first]) && !can_hide_standard(first) {
+            return vec![];
+        }
+        let kind = |path: &str| {
+            let (folder, name) = path.rsplit_once('/').unwrap_or(("", path));
+            self.files.folders.at(folder, name)
+        };
+        let is_changed = LazyCell::new(|| {
+            let settings = self.around.settings(&read.path);
+            let settings = settings
+                .iter()
+                .filter_map(|file| self.files.tokens(file).ok());
+            let mut all = iter::once(Rc::clone(&read.tokens)).chain(settings);
+            all.any(|tokens| changes_path(&tokens))
+        });
+        let find = |folder: &str| {
+            let (mut there, mut count) = (inside(folder, first), 1);
+            while kind(&there)? == Module::Folder {
+                there = inside(&there, parts.get(count)?);
+                count += 1;
+            }
+            let module = Origin::Module(there.clone());
+            let has =
+                |name: &&str| self.member(&module, name).is_some() || self.is_given(&module, name);
+            let can_be = parts.get(count).is_none_or(has)
+                && (kind(folder) != Some(Module::Package) || *is_changed);
+            can_be.then_some((there, count))
+        };
+        let tree = self.files.tree().ok().into_iter();
+        let folders = tree.flat_map(|tree| tree.around(&[], first));
+        folders.filter_map(find).collect()
+    }
+
     /// Goes on with the next names of a path as long as they stand in a module.
     fn further(&self, mut origin: Origin, parts: &[&str], mut count: usize) -> (Origin, usize) {
         while count < parts.len() && matches!(origin, Origin::Module(_) | Origin::Foreign(_)) {
+            if self.is_given(&origin, parts[count]) {
+                return (Origin::Unclear, count);
+            }
             origin = self.behind(origin, &parts[count..=count]);
             count += 1;
         }
@@ -508,6 +578,28 @@ impl<'f> Origins<'f> {
             !made.is_empty() && made.iter().all(is_declared)
         })
     }
+}
+
+/// Can a module have more names than those that its text gives to something?
+fn gives_more(read: &Read) -> bool {
+    let tokens = &read.tokens;
+    let is_giving = |at: usize| match tokens.text(at) {
+        // Outside of a function all of them are the names of the module.
+        "globals" | "locals" | "vars" => tokens.is(at + 1, "(") && tokens.is(at + 2, ")"),
+        "exec" => tokens.is(at + 1, "("),
+        // `sys.modules[__name__] = Settings()`
+        name => name == "modules",
+    };
+    !read.made("__getattr__").is_empty() || (0..tokens.len()).any(is_giving)
+}
+
+/// Does a file change the folders in which Python looks for modules?
+fn changes_path(tokens: &Tokens) -> bool {
+    let is_changed = |at: usize| {
+        tokens.is(at, "syspath_prepend")
+            || tokens.is(at, "sys") && tokens.is(at + 1, ".") && tokens.is(at + 2, "path")
+    };
+    (0..tokens.len()).any(is_changed)
 }
 
 /// The one thing that all of these are. Nothing when there is none.
