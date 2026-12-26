@@ -51,7 +51,7 @@ describe("installOmaCode", () => {
   let home: string;
   let versions: string;
   let release: OmaCodeRelease;
-  let pins: Record<"oma-code" | "ty", { url: string; sha256: string }>;
+  let program: { url: string; sha256: string };
 
   beforeAll(async () => {
     server.listen(0, "127.0.0.1");
@@ -61,10 +61,12 @@ describe("installOmaCode", () => {
     home = mkdtempSync(join(tmpdir(), "oma-code-"));
     vi.stubEnv("OMA_HOME", home);
     versions = omaCodeVersions();
-    pins = { "oma-code": pin("oma-code"), ty: pin("ty") };
+    program = pin("oma-code");
     release = {
-      versions: { "oma-code": "0.2.0", ty: "1.5.0" },
-      platforms: { [`${process.platform}-${process.arch}`]: pins },
+      versions: { "oma-code": "0.2.0" },
+      platforms: {
+        [`${process.platform}-${process.arch}`]: { "oma-code": program },
+      },
     };
   });
   afterEach(() => {
@@ -83,34 +85,36 @@ describe("installOmaCode", () => {
   const install = (onProgress?: (message: string) => void) =>
     installOmaCode(onProgress, release);
 
-  it("puts the program and its compilers where the program looks for them", async () => {
+  it("fetches a version once", async () => {
     const onProgress = vi.fn();
     await install(onProgress);
-
-    const text = (path: string) =>
-      readFileSync(join(versions, "0.2.0", path), "utf8");
-    expect(text(OMA_CODE_PROGRAM)).toBe("the program");
-    expect(text(`ty/ty${EXE}`)).toBe("ty ".repeat(30));
+    const folder = join(versions, "0.2.0");
+    expect(readdirSync(folder)).toEqual([OMA_CODE_PROGRAM]);
+    expect(readFileSync(join(folder, OMA_CODE_PROGRAM), "utf8")).toBe(
+      "the program",
+    );
     expect(onProgress).toHaveBeenCalledOnce();
 
     await install(onProgress);
     expect(onProgress).toHaveBeenCalledOnce();
   });
 
-  it("installs a release that starts a compiler for TypeScript", async () => {
+  it("puts the compilers that a release names where the program looks for them", async () => {
     release.versions = { "oma-code": "0.1.0", tsc: "7.0.2", ty: "1.5.0" };
     release.platforms = {
-      [`${process.platform}-${process.arch}`]: { ...pins, tsc: pin("tsc") },
+      [`${process.platform}-${process.arch}`]: {
+        "oma-code": program,
+        tsc: pin("tsc"),
+        ty: pin("ty"),
+      },
     };
     await install();
-    const tsc = join(versions, "0.1.0", "tsc");
-    expect(readFileSync(join(tsc, "lib", `tsc${EXE}`), "utf8")).toBe("tsc");
-    expect(readFileSync(join(tsc, "package.json"), "utf8")).toBe("{}");
-    expect(readdirSync(join(versions, "0.1.0")).sort()).toEqual([
-      OMA_CODE_PROGRAM,
-      "tsc",
-      "ty",
-    ]);
+    const folder = join(versions, "0.1.0");
+    const text = (path: string) => readFileSync(join(folder, path), "utf8");
+    expect(text(`tsc/lib/tsc${EXE}`)).toBe("tsc");
+    expect(text("tsc/package.json")).toBe("{}");
+    expect(text(`ty/ty${EXE}`)).toBe("ty ".repeat(30));
+    expect(readdirSync(folder).sort()).toEqual([OMA_CODE_PROGRAM, "tsc", "ty"]);
   });
 
   it("leaves one complete version when two run at the same time", async () => {
@@ -118,26 +122,26 @@ describe("installOmaCode", () => {
     expect(readdirSync(versions)).toEqual(["0.2.0"]);
   });
 
-  it("fetches a version again that lost a program", async () => {
+  it("fetches a version again that lost its program", async () => {
     await install();
-    const ty = join(versions, "0.2.0", "ty", `ty${EXE}`);
-    rmSync(ty);
+    const file = join(versions, "0.2.0", OMA_CODE_PROGRAM);
+    rmSync(file);
     await install();
-    expect(existsSync(ty)).toBe(true);
+    expect(existsSync(file)).toBe(true);
   });
 
   it("refuses a file with another hash and keeps nothing of it", async () => {
-    pins.ty.sha256 = "0".repeat(64);
+    program.sha256 = "0".repeat(64);
     await expect(install()).rejects.toThrow(
-      `Refused ty from 127.0.0.1:${(server.address() as AddressInfo).port}: its SHA-256 is ${sha256Hex(TY_WHEEL)}`,
+      `Refused oma-code from 127.0.0.1:${(server.address() as AddressInfo).port}: its SHA-256 is ${sha256Hex("the program")}`,
     );
     expect(existsSync(versions)).toBe(false);
   });
 
   it("says what could not be fetched and what to do", async () => {
-    pins.ty.url += "-gone";
+    program.url += "-gone";
     await expect(install()).rejects.toThrow(
-      /^Could not fetch ty from [\d.:]+ \(HTTP 503\)\. Run `oma code install`/,
+      /^Could not fetch oma-code from [\d.:]+ \(HTTP 503\)\. Run `oma code install`/,
     );
   });
 

@@ -8,66 +8,41 @@ import { sha256Hex } from "../utils/hash.js";
 // .agents/hooks/core/oma-code.json, for code-tool-release.yml:
 //
 //   bun cli/scripts/write-oma-code-release.ts <version> <folder of programs>
-//
-// The compiler that it starts comes from crates/check/tools.json, the list that
-// people edit. The workflow asks each program its known questions with it, so a
-// release of oma-code and this compiler belong together, and only change
-// together. That list also has a program which only the tests of oma-code need.
 
 const RELEASES =
   "https://github.com/first-fluke/oh-my-agent/releases/download/oma-code-v";
 
-interface Pin {
-  url: string;
-  sha256: string;
-}
-
-export interface Compilers {
-  versions: { ty: string };
-  platforms: Record<string, { ty: Pin }>;
-}
-
-/** Fetch a file from the address that users get it from, and look at it. */
-async function checked({ url, sha256 }: Pin): Promise<Pin> {
+/** Fetch a program from the address that users get it from, and look at it. */
+async function published(url: string, tried: string) {
   const answer = await fetch(url);
   if (!answer.ok) throw new Error(`${url}: HTTP ${answer.status}`);
-  const bytes = Buffer.from(await answer.arrayBuffer());
-  if (sha256Hex(bytes) !== sha256)
+  const sha256 = sha256Hex(Buffer.from(await answer.arrayBuffer()));
+  if (sha256 !== sha256Hex(readFileSync(tried)))
     throw new Error(`${url} is not the file that was tried`);
-  return { url, sha256 };
+  return { "oma-code": { url, sha256 } };
 }
 
 /**
  * A release for the platforms whose program lies in the folder. A program for
- * Linux also runs without glibc, where only `ty` is another one.
+ * Linux runs without glibc, too.
  */
 export async function describeRelease(
   version: string,
   programs: string,
-  compilers: Compilers,
   releases = RELEASES,
 ): Promise<OmaCodeRelease> {
-  const builds = readdirSync(programs)
+  const platforms = readdirSync(programs)
     .sort()
-    .flatMap((file) => {
+    .map(async (file) => {
+      const url = `${releases}${version}/${file}`;
+      const program = await published(url, join(programs, file));
       const name = file.replace(/^oma-code-|\.exe$/g, "");
-      const found = Object.entries(compilers.platforms).filter(
-        ([platform]) => platform === name || platform === `${name}-musl`,
-      );
-      if (found.length === 0) throw new Error(`no compilers for ${file}`);
-      return found.map(([platform, pins]) => ({ file, platform, pins }));
+      const names = name.startsWith("linux-") ? [name, `${name}-musl`] : [name];
+      return names.map((platform) => [platform, program] as const);
     });
-  const platforms = builds.map(async ({ file, platform, pins }) => {
-    const program = {
-      url: `${releases}${version}/${file}`,
-      sha256: sha256Hex(readFileSync(join(programs, file))),
-    };
-    const [own, ty] = await Promise.all([checked(program), checked(pins.ty)]);
-    return [platform, { "oma-code": own, ty }] as const;
-  });
   return {
-    versions: { "oma-code": version, ty: compilers.versions.ty },
-    platforms: Object.fromEntries(await Promise.all(platforms)),
+    versions: { "oma-code": version },
+    platforms: Object.fromEntries((await Promise.all(platforms)).flat()),
   };
 }
 
@@ -75,14 +50,8 @@ if (resolve(process.argv[1] ?? "") === fileURLToPath(import.meta.url)) {
   const [version, programs] = process.argv.slice(2);
   if (!version || !programs) throw new Error("say which version, and where");
   const root = join(import.meta.dirname, "..", "..");
-  const compilers = join(root, "crates", "check", "tools.json");
-  const release = await describeRelease(
-    version,
-    programs,
-    JSON.parse(readFileSync(compilers, "utf8")),
-  );
   writeFileSync(
     join(root, ".agents", "hooks", "core", "oma-code.json"),
-    `${JSON.stringify(release, null, 2)}\n`,
+    `${JSON.stringify(await describeRelease(version, programs), null, 2)}\n`,
   );
 }

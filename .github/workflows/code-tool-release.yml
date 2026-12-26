@@ -283,23 +283,17 @@ jobs:
           bun install --frozen-lockfile
           OMA_HOME="$PWD/home" bun cli/cli.ts code install
 
-      # Both programs say their versions themselves.
-      - name: Are these the versions that were tried?
+      - name: Is this the version that was tried?
         run: |
           here=$(echo home/tools/oma-code/*)
-          says() {
-            "$here/$1" --version | grep -m1 -oE '[0-9]+\.[0-9]+\.[0-9]+[0-9A-Za-z.-]*'
-          }
-          tried=$(jq -cS --arg version "$VERSION" '{"oma-code": $version, ty: .versions.ty}' crates/check/tools.json)
-          written=$(jq -cS .versions .agents/hooks/core/oma-code.json)
-          installed=$(jq -ncS --arg code "$(says oma-code)" --arg ty "$(says ty/ty)" '{"oma-code": $code, $ty}')
-          printf 'tried     %s\nwritten   %s\ninstalled %s\n' "$tried" "$written" "$installed"
-          if [ "$written" != "$tried" ] || [ "$installed" != "$tried" ]; then
-            echo "::error::These have to be the same."
+          installed=$("$here/oma-code" --version)
+          echo "$installed"
+          if [ "$installed" != "oma-code $VERSION" ]; then
+            echo "::error::This has to be oma-code $VERSION."
             exit 1
           fi
 
-      # It has the compiler of TypeScript in it, and has to find `ty` beside itself.
+      # Both compilers are in it, so nothing lies beside it.
       - name: Ask the installed program
         run: |
           here=$(echo home/tools/oma-code/*)
@@ -310,7 +304,7 @@ jobs:
           grep --quiet invalid-assignment answer.txt
           grep --quiet 2322 answer.txt
 
-      # Linux without glibc gets another `ty`.
+      # Linux without glibc gets the same program.
       - name: Install and ask it on Alpine
         if: runner.os == 'Linux'
         run: |
@@ -376,7 +370,7 @@ jobs:
           RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           cat > "$RUNNER_TEMP/body.md" <<BODY
-          With this, \`oma install\` and \`oma update\` fetch oma-code $VERSION and the compilers that it was tried with.
+          With this, \`oma install\` and \`oma update\` fetch oma-code $VERSION. The compilers for TypeScript and Python are in it.
 
           [The run that built the programs]($RUN) has installed them with this file on Linux, Windows and a Mac with Intel. Its job "Install on macos-latest" does it on a Mac with arm64, if GitHub has one; if not, [try that program by hand]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/main/crates/README.md#release). GitHub starts no checks for a pull request that a workflow opens, so the same run also checks commit $COMMIT on Linux and Windows. Merge this when all of that is green and the hashes are right:
 

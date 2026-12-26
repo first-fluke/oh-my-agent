@@ -1,87 +1,42 @@
 {
  "versions": {
-  "tsrs": "7.1.0",
-  "ty": "1.5.0"
+  "tsrs": "7.1.0"
  },
  "platforms": {
   "linux-x64": {
    "tsrs": {
     "url": "https://registry.npmjs.org/@tsrs/linux-x64-gnu/-/linux-x64-gnu-7.1.0.tgz",
     "sha512": "V7kG7ZCcySzxBL5pGMbUhJjCkKvWqWLsnLijMHaaXMxTRl233RS2uezDWQEQPfn+fBtPSXDMCDmifLVh9G0Tvg=="
-   },
-   "ty": {
-    "url": "https://files.pythonhosted.org/packages/e9/55/3bd5e411bc3b41c457fb0c4a61e19db5223b47b2b7ce6a10273d7247fe44/ty-1.5.0-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
-    "sha256": "af44fb4ec1a86f03c1689e45428886a9c1758307ef39af094f143d067534543a"
-   }
-  },
-  "linux-x64-musl": {
-   "tsrs": {
-    "url": "https://registry.npmjs.org/@tsrs/linux-x64-musl/-/linux-x64-musl-7.1.0.tgz",
-    "sha512": "dWMDccdQ+/IRiwZ11dveCcTPSxAD+p97y8cYwa8gzolhITRUonSZeiHSZV5mTaCZ80yimL3BWWPjnAyMctFTrA=="
-   },
-   "ty": {
-    "url": "https://files.pythonhosted.org/packages/0d/a2/40d393b00e1193f04ec795b50bb9a73ec935e1e36314a8b69830865463ac/ty-1.5.0-py3-none-musllinux_1_2_x86_64.whl",
-    "sha256": "514308f4282bc631150e398b6ee985b2db706f15d61babc44d6d6fd88f4b01c0"
    }
   },
   "linux-arm64": {
    "tsrs": {
     "url": "https://registry.npmjs.org/@tsrs/linux-arm64-gnu/-/linux-arm64-gnu-7.1.0.tgz",
     "sha512": "/Ej76GLto1RIHJsQIKnkCqis0aIVi6BK0Y5WE+ZOAXCTlHiOOZFoQJP4BelIF5hM3wcO430xw/SkemjiuILPJw=="
-   },
-   "ty": {
-    "url": "https://files.pythonhosted.org/packages/9f/00/71f2e242fb4194037a6f196e9289d9436fcf7b3161af9769eb1999db7e64/ty-1.5.0-py3-none-manylinux2014_aarch64.manylinux_2_17_aarch64.whl",
-    "sha256": "6e73da1399c70f802c717f1bc2983e5dc86118f80dc63653788a450c166d45b7"
-   }
-  },
-  "linux-arm64-musl": {
-   "tsrs": {
-    "url": "https://registry.npmjs.org/@tsrs/linux-arm64-musl/-/linux-arm64-musl-7.1.0.tgz",
-    "sha512": "ZK48+7ARSUJUQyEXZIPZb0lEYJa8sBkKOMzQybIxZg64yjFTvGomKb66n8dOJ+lywCm74J7SpJ3YxeZ5JTdqxA=="
-   },
-   "ty": {
-    "url": "https://files.pythonhosted.org/packages/60/2f/d7d65c8cd78e6977d9210f4a08f2e923ef86b8260f784d85fcf0ebfe1f77/ty-1.5.0-py3-none-musllinux_1_2_aarch64.whl",
-    "sha256": "863714d5126a10890132c4c82d6056e8e87c0971ec89723897bd8ff7bd42a2f7"
    }
   },
   "win32-x64": {
    "tsrs": {
     "url": "https://registry.npmjs.org/@tsrs/win32-x64/-/win32-x64-7.1.0.tgz",
     "sha512": "t8CVwCVu05ytGwcYdUv488VlPK/bOIiyO/6M/HCXVrW6vB/g8Yu2V82tpiqDzrOwb3C3BcCkEHTcIUFJfvgnKQ=="
-   },
-   "ty": {
-    "url": "https://files.pythonhosted.org/packages/b2/96/e425c6d203dca6ea6a086a9773f48468221743c4fc08618c83adc0631710/ty-1.5.0-py3-none-win_amd64.whl",
-    "sha256": "17498058539ef9ba5fc90259ac0e5837f31e98812ffb7c380316aa59ccdab72a"
    }
   },
   "win32-arm64": {
    "tsrs": {
     "url": "https://registry.npmjs.org/@tsrs/win32-arm64/-/win32-arm64-7.1.0.tgz",
     "sha512": "FNWE/8OiAMT/319tn12G2hPGETL9oVcJcK7E6KZg2JcQIntRaqrlhWgcSB3TRlYNN2WVqcTZPzKT3LCF/qfYPg=="
-   },
-   "ty": {
-    "url": "https://files.pythonhosted.org/packages/34/c5/c41e424e5727b3406ea243d7d0a29e1bd48a5dc017897bf2842311b95b45/ty-1.5.0-py3-none-win_arm64.whl",
-    "sha256": "f0d81d10f852c4c4436846d66de67469e1694713dc815d3219bdda69bc226c58"
    }
   },
   "darwin-arm64": {
    "tsrs": {
     "url": "https://registry.npmjs.org/@tsrs/darwin-arm64/-/darwin-arm64-7.1.0.tgz",
     "sha512": "n+Wyajwi6dKXjlyUS7Qh3LVUbJTgUEi1y6C+/s0hMt+zzq/E5F0gtqC8WhUHbxhJeYFR7XFD3TzZVO/hC6n3Qg=="
-   },
-   "ty": {
-    "url": "https://files.pythonhosted.org/packages/b2/19/b6681ee5642d6ac2b3b40cc7599c14cd518238b14b7d94d67d8e1ab1f3ff/ty-1.5.0-py3-none-macosx_11_0_arm64.whl",
-    "sha256": "ad9f3530a051f37eae87a95abb52fb41d0ebc664c8dfed5e2b151da626423168"
    }
   },
   "darwin-x64": {
    "tsrs": {
     "url": "https://registry.npmjs.org/@tsrs/darwin-x64/-/darwin-x64-7.1.0.tgz",
     "sha512": "wN2Rc18yxrbfIg6GEultdmr7pGNlQYFUElk/5vpqJ0lhfjgb0oUhKHlucjLkDlhP85KoNuU6ZhSBTAyi5qQB4g=="
-   },
-   "ty": {
-    "url": "https://files.pythonhosted.org/packages/88/96/d7673a811c4977e068269303f4a2d9a98a9bc9a12de45e549bbc29407c9b/ty-1.5.0-py3-none-macosx_10_12_x86_64.whl",
-    "sha256": "8108868f6654f3cd495f022d171397995d3490a22ae200e57c569c0778907402"
    }
   }
  }

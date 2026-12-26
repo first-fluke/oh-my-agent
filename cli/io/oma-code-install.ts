@@ -30,8 +30,8 @@ const EXE = process.platform === "win32" ? ".exe" : "";
 /** Each program, and where oma-code looks for it: beside itself. */
 const PROGRAMS = {
   "oma-code": OMA_CODE_PROGRAM,
-  // For oma-code 0.2, as long as oma-code.json names that. Later ones have a
-  // compiler for TypeScript in them.
+  // For oma-code 0.2, as long as oma-code.json names them. Later ones have both
+  // compilers in them.
   tsc: `tsc/lib/tsc${EXE}`,
   ty: `ty/ty${EXE}`,
 };
@@ -39,8 +39,9 @@ type Program = keyof typeof PROGRAMS;
 const NAMES = Object.keys(PROGRAMS) as Program[];
 
 /**
- * What the release of oma-code writes into oma-code.json. It was tested with
- * exactly these compilers, so its version stands for all programs.
+ * What the release of oma-code writes into oma-code.json. When it names
+ * compilers, it was tested with exactly these, so its version stands for all
+ * programs.
  */
 export interface OmaCodeRelease {
   versions: { "oma-code": string } & Partial<Record<Program, string>>;
@@ -161,9 +162,9 @@ function removeOlder(versions: string, current: string): void {
 }
 
 /**
- * Fetch oma-code and the compilers it starts, unless this version is there, and
- * remove older versions. A version is there completely or not at all, also when
- * two of these run at the same time.
+ * Fetch oma-code, unless this version is there, and remove older versions. A
+ * version is there completely or not at all, also when two of these run at the
+ * same time.
  *
  * @throws with a message for the user when there is no oma-code afterwards.
  */
@@ -182,7 +183,7 @@ export async function installOmaCode(
       throw new Error(
         `There is no oma-code for ${platform} yet. Choose another code_intelligence provider, or set OMA_CODE_BIN to a program that you built.`,
       );
-    onProgress(`Fetching oma-code ${version} and the compilers it starts.`);
+    onProgress(`Fetching oma-code ${version}.`);
     const files = await Promise.all(
       names.map(async (name) => {
         const pin = downloads[name];

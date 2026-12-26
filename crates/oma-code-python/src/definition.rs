@@ -617,8 +617,7 @@ mod tests {
             return;
         };
         let root = Root::open(Path::new(".")).unwrap();
-        let tools = Tools::in_folder(std::env::var_os("OMA_CODE_TOOLS").unwrap());
-        let context = Context::new(root, tools, Limits::default());
+        let context = Context::new(root, Tools::in_folder(""), Limits::default());
         let place = Place {
             path: path("a.py"),
             at: Position::new(2, 1).unwrap(),

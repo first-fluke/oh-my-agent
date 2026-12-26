@@ -14,14 +14,13 @@ import {
   it,
 } from "vitest";
 import { sha256Hex } from "../utils/hash.js";
-import { type Compilers, describeRelease } from "./write-oma-code-release.js";
+import { describeRelease } from "./write-oma-code-release.js";
 
 describe("describeRelease", () => {
   // Every file consists of its own address.
   const server = createServer((request, reply) => reply.end(request.url));
   let address: string;
   let programs: string;
-  let compilers: Compilers;
 
   beforeAll(async () => {
     server.listen(0, "127.0.0.1");
@@ -32,27 +31,6 @@ describe("describeRelease", () => {
     programs = mkdtempSync(join(tmpdir(), "oma-code-release-"));
     for (const file of ["oma-code-win32-x64.exe", "oma-code-linux-x64"])
       writeFileSync(join(programs, file), `/v0.1.0/${file}`);
-    const pins = {
-      // Only the tests of oma-code need this one.
-      tsrs: { url: `${address}/tsrs.tgz`, sha512: "" },
-      ty: { url: `${address}/ty.whl`, sha256: sha256Hex("/ty.whl") },
-    };
-    const versions = { tsrs: "7.1.0", ty: "1.5.0" };
-    compilers = {
-      versions,
-      platforms: {
-        "linux-x64": pins,
-        "linux-x64-musl": {
-          ...pins,
-          ty: {
-            url: `${address}/ty-musl.whl`,
-            sha256: sha256Hex("/ty-musl.whl"),
-          },
-        },
-        "linux-arm64": pins,
-        "win32-x64": pins,
-      },
-    };
   });
   afterEach(() => {
     rmSync(programs, { recursive: true, force: true });
@@ -61,29 +39,19 @@ describe("describeRelease", () => {
     server.close();
   });
 
-  const describeIt = () =>
-    describeRelease("0.1.0", programs, compilers, `${address}/v`);
+  const describeIt = () => describeRelease("0.1.0", programs, `${address}/v`);
 
-  it("names address and hash of each program and of its compiler", async () => {
-    const file = (path: string) => ({
-      url: address + path,
-      sha256: sha256Hex(path),
-    });
+  it("names address and hash of each program", async () => {
+    const program = (file: string) => {
+      const path = `/v0.1.0/${file}`;
+      return { "oma-code": { url: address + path, sha256: sha256Hex(path) } };
+    };
     await expect(describeIt()).resolves.toEqual({
-      versions: { "oma-code": "0.1.0", ty: "1.5.0" },
+      versions: { "oma-code": "0.1.0" },
       platforms: {
-        "linux-x64": {
-          "oma-code": file("/v0.1.0/oma-code-linux-x64"),
-          ty: file("/ty.whl"),
-        },
-        "linux-x64-musl": {
-          "oma-code": file("/v0.1.0/oma-code-linux-x64"),
-          ty: file("/ty-musl.whl"),
-        },
-        "win32-x64": {
-          "oma-code": file("/v0.1.0/oma-code-win32-x64.exe"),
-          ty: file("/ty.whl"),
-        },
+        "linux-x64": program("oma-code-linux-x64"),
+        "linux-x64-musl": program("oma-code-linux-x64"),
+        "win32-x64": program("oma-code-win32-x64.exe"),
       },
     });
   });
@@ -92,14 +60,6 @@ describe("describeRelease", () => {
     writeFileSync(join(programs, "oma-code-linux-x64"), "another build");
     await expect(describeIt()).rejects.toThrow(
       "/v0.1.0/oma-code-linux-x64 is not the file that was tried",
-    );
-  });
-
-  it("refuses another ty", async () => {
-    const pins = compilers.platforms["linux-x64"];
-    if (pins) pins.ty.url += "?other";
-    await expect(describeIt()).rejects.toThrow(
-      "?other is not the file that was tried",
     );
   });
 });

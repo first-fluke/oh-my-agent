@@ -2439,14 +2439,14 @@ fn a_text_with_many_uses() {
     }
 }
 
-/// The process of a question about 60 files. In each, one place has a type that `ty` alone knows, and before it stand
-/// a thousand sums. Every sum has a type of its own, with a long text in it.
+/// The process of a question about 240 files. In each, one place has a type that `ty` alone knows, and before it stand
+/// 250 sums. Every sum has a type of its own, with a long text in it: 240 MB for all of them.
 #[test]
 fn a_question_about_long_types() {
     let Some(limit) = work() else {
         return;
     };
-    let sums = String::from_iter((0..1000).map(|n| format!("    long + '{n}'\n")));
+    let sums = String::from_iter((0..250).map(|n| format!("    long + '{n}'\n")));
     let text = |n| {
         let long = format!("from shop import make\ndef pay():\n    long = '{n:04}' * 1000\n");
         (
@@ -2454,7 +2454,7 @@ fn a_question_about_long_types() {
             long + &sums + "    [make()][0].total()\n",
         )
     };
-    let texts = Vec::from_iter((0..60).map(text));
+    let texts = Vec::from_iter((0..240).map(text));
     let shop = "class Cart:\n    def total(self): ...\ndef make():\n    return Cart()\n";
     let files = texts
         .iter()
@@ -2472,19 +2472,19 @@ fn a_question_about_long_types() {
         let answer = answer(&context, "shop.py", "Cart/total", None);
         parts(answer.unwrap())
     });
-    let is_much = own_memory_mb() > 100;
+    let is_much = own_memory_mb() > 200;
     println!("\n{} uses and {} open", uses.len(), open.len());
-    println!("more than 100 MB: {is_much}");
+    println!("more than 200 MB: {is_much}");
 }
 
 /// Where a question has less room than all of its places need together, the answer is the same.
 #[test]
 fn a_question_with_too_little_room() {
-    for (limit, needs) in [("1000", "more than 100 MB: true"), ("100", "")] {
+    for (limit, needs) in [("1000", "more than 200 MB: true"), ("200", "")] {
         let mut question = helper("references::tests::a_question_about_long_types", limit);
         let output = question.stderr(Stdio::null()).output().unwrap();
         let all = String::from_utf8(output.stdout).unwrap();
-        for said in ["\n60 uses and 0 open\n", needs] {
+        for said in ["\n240 uses and 0 open\n", needs] {
             assert!(all.contains(said), "{limit} MB: {all}");
         }
     }
