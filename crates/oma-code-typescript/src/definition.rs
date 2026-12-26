@@ -43,7 +43,7 @@ use crate::program::{Checker, Compiler, File, Handle, Level, Project, Reply};
 use crate::role::{Role, is_import_path};
 use crate::tree::{Node, Tree};
 use crate::walk::{Behind, Lack, Ordered, Shared, Walk, holds_for_everyone};
-use crate::ways::{Decided, Ways};
+use crate::ways::{Followed, Ways};
 use leads::{Doubt, Instead, Lead, Meaning, NO_NAME};
 use made::{Unseen, Unseens};
 use place::Places;
@@ -270,7 +270,7 @@ impl<'q> Search<'q> {
             }
             let mut projects: Vec<Project> = Vec::new();
             for one in &mut open {
-                one.project.guests = self.ways.guests(&one.project, Decided::new());
+                one.project.guests = self.ways.guests(&one.project, Followed::default());
                 if !projects.contains(&one.project) {
                     projects.push(one.project.clone());
                 }
@@ -685,6 +685,7 @@ impl<'q> Search<'q> {
         let graph = self.graph()?;
         compiler.know(self.disk.files());
         self.ways.add_paths(graph.own_paths());
+        self.ways.add_built(graph.built());
         let mut groups: BTreeMap<_, Vec<Asked>> = BTreeMap::new();
         for one in left {
             let group = (one.project.config.clone(), graph.around(&one.file)?);

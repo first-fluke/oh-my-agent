@@ -38,7 +38,8 @@ the same. Links are not followed. Packages in `node_modules` and other worktrees
 left out.
 
 What a generator or a build has made is ignored as a rule, and imports lead there. TypeScript follows them, but
-names no use in such a file. What a build has made from other files does not say so: a name from there is open.
+names no use in such a file. What a build has made from other files does not say so: a name from there is open, unless
+[its source is known](#which-module-an-import-means-in-typescript).
 
 ## A language
 
@@ -225,6 +226,11 @@ something else than in the project that uses the package, for example when both 
   the package says what its imports mean. The same holds for a project that a config names in `references`.
 - When they get the source itself, because `package.json` names that or the `paths` of the project lead there, it is a
   part of the project that uses it, and the config of that project counts. The compiler does the same.
+
+A test often imports what others get, `../dist/index.js`. That leads to the source, too, whether anything is built or
+not. A config says which one it is when it has `rootDir` and `outDir`. Otherwise it is the TypeScript file with the same
+name in `src`, `source` or `lib` beside `dist`, or in the package itself. The place is open when no source has the name of
+the file or several have it, and when the source does not have what is taken from there.
 
 ## What a key means in TypeScript
 

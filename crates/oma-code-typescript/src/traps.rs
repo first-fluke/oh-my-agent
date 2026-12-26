@@ -417,6 +417,20 @@ fn references_behind_a_build() {
     each_alone(include_str!("../traps/built.txt"));
 }
 
+/// Tests import what others get of a package. Nothing is built, or what is built declares everything once more. But a
+/// build makes it of a source, and there the import leads.
+#[test]
+fn references_behind_what_a_build_makes() {
+    for text in [
+        include_str!("../traps/behind.txt"),
+        // The same by the folder of the package: `../..`.
+        include_str!("../traps/folder.txt"),
+    ] {
+        check(text, false);
+        each_alone(text);
+    }
+}
+
 /// Names that stay in their file, `#total`, and private members.
 #[test]
 fn references_inside_of_a_file() {

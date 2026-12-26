@@ -94,7 +94,7 @@ pub fn is_installed(path: &str) -> bool {
 }
 
 /// How folders are called into which builds write.
-const OUTPUTS: [&str; 8] = ["dist", "build", "out", "lib", "es", "esm", "cjs", "umd"];
+pub const OUTPUTS: [&str; 8] = ["dist", "build", "out", "lib", "es", "esm", "cjs", "umd"];
 
 /// Does it lie in a folder that is called so? People write source into some of those as well, so this is for files
 /// that Git ignores.

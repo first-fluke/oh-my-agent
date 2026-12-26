@@ -1,0 +1,42 @@
+=== package.json
+{ "name": "more", "private": true, "type": "module" }
+=== said/package.json
+{ "name": "@more/said", "main": "./dist/cjs/index.js", "types": "./dist/cjs/index.d.ts", "exports": { ".": "./dist/esm/index.js" } }
+=== said/tsconfig.json
+{ "compilerOptions": { "outDir": "dist/cjs", "rootDir": "src", "strict": true, "module": "nodenext", "target": "es2022", "types": [] }, "include": ["src"] }
+=== said/src/cart.ts
+export class Cart { total = 1; } // is:said/Cart is:said/Cart/total
+=== said/src/index.ts
+export * from "./cart.js";
+=== said/test/deep/cart.test.ts
+import { Cart } from "../.."; export const total = new Cart().total; // more:said/Cart more:said/Cart/total
+import { Cart as Other } from "../../"; export const sum = new Other().total; // more:said/Cart more:said/Cart/total
+=== guessed/package.json
+{ "name": "@more/guessed", "main": "dist/index.js" }
+=== guessed/tsconfig.json
+{ "compilerOptions": { "noEmit": true, "strict": true, "module": "esnext", "moduleResolution": "bundler", "target": "es2022", "types": [] } }
+=== guessed/src/cart.ts
+export class Cart { total = 1; } // is:guessed/Cart is:guessed/Cart/total
+=== guessed/src/index.ts
+export * from "./cart";
+=== guessed/test/cart.test.ts
+import { Cart } from ".."; export const total = new Cart().total; // more:guessed/Cart more:guessed/Cart/total
+import * as cart from "../"; export const sum = new cart.Cart().total; // more:guessed/Cart more:guessed/Cart/total
+=== guessed/test/script.cjs
+const { Cart } = require(".."); exports.total = new Cart().total; // more:guessed/Cart more:guessed/Cart/total
+=== index/package.json
+{ "name": "@more/index", "main": "./dist/index.js" }
+=== index/tsconfig.json
+{ "compilerOptions": { "noEmit": true, "strict": true, "module": "esnext", "moduleResolution": "bundler", "target": "es2022", "types": [] } }
+=== index/index.ts
+export class Cart { total = 1; } // is:index/Cart is:index/Cart/total
+=== index/test/cart.test.ts
+import { Cart } from ".."; export const total = new Cart().total; // use:index/Cart use:index/Cart/total
+=== none/package.json
+{ "name": "@more/none", "main": "./dist/bundle.js" }
+=== none/tsconfig.json
+{ "compilerOptions": { "noEmit": true, "strict": true, "module": "esnext", "moduleResolution": "bundler", "target": "es2022", "types": [] } }
+=== none/src/cart.ts
+export class Cart { total = 1; } // is:none/Cart is:none/Cart/total
+=== none/test/cart.test.ts
+import { Cart } from ".."; export const total = new Cart().total; // open:none/Cart open:none/Cart/total

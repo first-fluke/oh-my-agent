@@ -551,6 +551,9 @@ impl<'q> Judge<'q> {
             None => Some(Why::Undecided),
         };
         let Some(why) = why else {
+            if self.can_have_more(left.as_ref(), &name.text())? {
+                return Ok(BUILT);
+            }
             let place = Handle::new(file, name);
             let is_undeclared = self.is_undeclared(left.as_ref(), &name.text(), &place)?;
             let undeclared = is_undeclared.then_some(place);
@@ -561,6 +564,24 @@ impl<'q> Judge<'q> {
         }
         let message = "the type of what stands in front of the name is not known";
         Ok(Verdict::Open(why, message))
+    }
+
+    /// Is this what a file has that a build makes of a module, and can it have this name although the module does not? The
+    /// compiler knows only the module, but somebody takes from that file what is not in there, so a build makes it of
+    /// something else as well.
+    fn can_have_more(&self, of: Option<&Type>, name: &str) -> Reply<bool> {
+        let parts = self.around.map(|around| around.graph.parts_of_more());
+        let parts = parts.filter(|parts| !parts.is_empty() && !self.subject.is_member);
+        let (Some(of), Some(parts)) = (of, parts) else {
+            return Ok(false);
+        };
+        let module = self.checker.symbol_of(of)?;
+        let mut modules = module.iter().flat_map(|module| &module.declarations);
+        let is_part = |module: &Handle| {
+            let path = self.checker.path(module.file());
+            module.kind() == Kind::SOURCE_FILE && path.is_some_and(|path| parts.contains(path))
+        };
+        Ok(modules.any(is_part) && self.checker.property(of, name)?.is_none())
     }
 
     /// Does the property with this name in a type lead to the symbol? One in several types of a union can do
@@ -690,6 +711,9 @@ impl<'q> Judge<'q> {
             ),
             _ => return Ok(Verdict::Other),
         };
+        if is_taken && why.is_none() && self.can_have_more(of.as_ref(), &text)? {
+            return Ok(BUILT);
+        }
         if let Some(of) = of.filter(|_| is_taken)
             && let Some(symbol) = self.checker.property(&of, &text)?
         {

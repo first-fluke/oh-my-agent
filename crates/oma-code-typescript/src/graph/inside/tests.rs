@@ -212,7 +212,7 @@ fn files_with_imports_that_another_config_explains() {
                 .map(|name| ProjectPath::new(&format!("{app}/{name}")).unwrap());
             let config = disk.full(&config).into();
             let guests = graph.guests(Some(&config), &BTreeSet::from([file]));
-            let guests = guests.unwrap().into_values().flatten();
+            let guests = guests.unwrap().decided.into_values().flatten();
             guests.map(|file| file.to_string()).collect::<Vec<_>>()
         };
         // Only these two have such an import, and `@acme/near` is a part of the shop.
