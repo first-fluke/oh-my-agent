@@ -1,13 +1,14 @@
 //! Repositories made to mislead the engine, in `traps/`.
 //!
-//! A line `=== path` begins a file, and `=== path -> other` is a link. The comment behind a line says what
-//! the line has to do with a declaration: `is:Cart/total` is the declaration itself, `use:Cart/total` a use
-//! of it, and `other:Cart/total` something else with that name. `more:Cart/total` is a use that only the
-//! engine finds: it knows the source of a package that is not built, follows the `exports` of old modules like
-//! an `export`, knows that `cart["total"]` gets at a private member from everywhere, and looks into files that
-//! no project has, like tests. `open:Cart/total` stands behind a line that nobody can decide: an answer has to
-//! name it. `refused:*.svg` is a declaration that nobody can ask for. A line with `for:others` hands on what others use,
-//! so it is there also when they are asked alone.
+//! A line `=== path` begins a file, and `=== path -> other` is a link. The comment behind a line says what the line has
+//! to do with a declaration: `is:Cart/total` is the declaration itself, `use:Cart/total` a use of it, and
+//! `other:Cart/total` something else with that name. `more:Cart/total` is a use that only the engine finds: it knows
+//! the source of a package that is not built, follows the `exports` of old modules like an `export`, knows that
+//! `cart["total"]` gets at a private member from everywhere, and looks into files that no project has, like tests.
+//! `quoted:Cart/total` and `mocked:Cart/total` are places of the kinds `text` and `mock`, and these the engine finds
+//! alone, too. `open:Cart/total` stands behind a line that nobody can decide: an answer has to name it. `refused:*.svg`
+//! is a declaration that nobody can ask for. A line with `for:others` hands on what others use, so it is there also
+//! when they are asked alone.
 //!
 //! The judge is the complete compiler, see [`Complete`]. It must agree with the marks, and the engine must
 //! agree with it: nothing else, and nothing less without saying so.
@@ -19,7 +20,7 @@ use std::path::Path;
 use oma_code_core::testing::Project;
 use oma_code_core::{
     Checked, Context, Engine, Language, Open, Place, Position, ProjectPath, Reason, Refusal,
-    Severity, Symbol, SymbolKind, TextToCheck, Word,
+    Severity, Symbol, SymbolKind, TextToCheck, UseKind, Word,
 };
 
 use crate::complete::{Complete, Uses};
@@ -29,6 +30,17 @@ use crate::{TypeScript, parts};
 
 /// A line of a file.
 pub type Line = (ProjectPath, u32);
+
+/// The marks for places at which nobody gets the symbol.
+const NAMING: [(&str, UseKind); 2] = [("quoted", UseKind::Text), ("mocked", UseKind::Mock)];
+
+/// What an answer says.
+pub struct Said {
+    pub uses: BTreeSet<Place>,
+    /// The places that only name the symbol, see [`NAMING`]. The judge does not know them.
+    named: BTreeSet<(UseKind, Place)>,
+    pub open: Vec<Open>,
+}
 
 /// What the comments say about a declaration.
 #[derive(Default)]
@@ -82,7 +94,7 @@ pub fn write(text: &str) -> (Project, BTreeMap<String, Marks>) {
                         let path = path.clone();
                         marks.entry(key.to_owned()).or_default().is = Some(Place { path, at });
                     }
-                    "use" | "other" | "open" | "more" | "refused" => {
+                    "use" | "other" | "open" | "more" | "quoted" | "mocked" | "refused" => {
                         let marks = marks.entry(key.to_owned()).or_default();
                         let lines = marks.lines.entry(word.to_owned()).or_default();
                         lines.insert((path.clone(), number));
@@ -126,9 +138,10 @@ fn declared(context: &Context) -> Vec<Symbol> {
     symbols.collect()
 }
 
-/// The places of an answer, and what is open.
-pub fn ask(context: &Context, symbol: &Symbol) -> Result<(BTreeSet<Place>, Vec<Open>), Refusal> {
-    let (uses, open) = parts(TypeScript.references(context, symbol)?);
+/// # Errors
+/// Nobody can ask for it.
+pub fn ask(context: &Context, symbol: &Symbol) -> Result<Said, Refusal> {
+    let (found, open) = parts(TypeScript.references(context, symbol)?);
     // The judge has no `default` as in `{ default as total }` and `{ total as default }`, but that in `cart.default`.
     let is_name = |place: &Place| {
         let text = context.read(&place.path).unwrap();
@@ -137,8 +150,15 @@ pub fn ask(context: &Context, symbol: &Symbol) -> Result<(BTreeSet<Place>, Vec<O
         let is_first = behind.starts_with("default as ") && !before.ends_with('.');
         !is_first && !(behind.starts_with("default") && before.ends_with(" as"))
     };
-    let uses = uses.into_iter().map(|one| one.place).filter(is_name);
-    Ok((uses.collect(), open))
+    let (mut uses, mut named) = (BTreeSet::new(), BTreeSet::new());
+    for one in found {
+        if NAMING.iter().any(|(_, kind)| *kind == one.kind) {
+            named.insert((one.kind, one.place));
+        } else if is_name(&one.place) {
+            uses.insert(one.place);
+        }
+    }
+    Ok(Said { uses, named, open })
 }
 
 /// Does an answer name this line as open?
@@ -152,7 +172,11 @@ fn compare(project: &Project, symbol: &Symbol, marks: &Marks, truth: &Uses) -> S
     let key = &symbol.name;
     let Uses { uses, related } = truth;
     let context = project.context();
-    let (have, open) = match ask(&context, symbol) {
+    let Said {
+        uses: have,
+        named,
+        open,
+    } = match ask(&context, symbol) {
         Ok(answer) => answer,
         Err(refusal) => {
             let line = (symbol.place.path.clone(), symbol.place.at.line());
@@ -198,6 +222,16 @@ fn compare(project: &Project, symbol: &Symbol, marks: &Marks, truth: &Uses) -> S
     }
     for marked in marks.lines("more").filter(|marked| !more.contains(marked)) {
         say("not found:", marked);
+    }
+    for (word, kind) in NAMING {
+        let named = named.iter().filter(|(of, _)| *of == kind);
+        let named: BTreeSet<_> = named.map(|(_, place)| line(place)).collect();
+        for marked in marks.lines(word).filter(|marked| !named.contains(marked)) {
+            say(&format!("nothing {word} at"), marked);
+        }
+        for one in named.iter().filter(|one| !marks.has(word, one)) {
+            say(&format!("something {word} at"), one);
+        }
     }
     for marked in marks
         .lines("open")
@@ -271,7 +305,7 @@ fn each_alone(text: &str) {
         let marks: Vec<_> = marks.map(|(mark, _)| mark).collect();
         // The others need what is declared, and what hands it on.
         let has = |words: &[&str]| words.iter().any(|word| marks.contains(word));
-        has(&["use", "other", "open", "more"]) && !has(&["is", "for"])
+        has(&["use", "other", "open", "more", "quoted", "mocked"]) && !has(&["is", "for"])
     };
     let lines = files.iter().flatten();
     let marked: Vec<&&str> = lines.filter(|line| is_marked(line)).collect();
@@ -478,6 +512,12 @@ fn references_beside_templates() {
     each_alone(include_str!("../traps/templates.txt"));
 }
 
+/// Whoever gives a member or an export another name has to change the texts that name it, too.
+#[test]
+fn references_in_texts() {
+    check(include_str!("../traps/texts.txt"), false);
+}
+
 /// The same in every form in which somebody can write it, and no other file says that the two have to do with each
 /// other.
 #[test]
@@ -680,7 +720,7 @@ fn references_to_a_pattern_that_several_files_declare() {
     let complete = Complete::load(&context, &disk);
     for (key, marks) in &marks {
         let symbol = marked(key, marks);
-        let (uses, open) = ask(&project.context(), &symbol).unwrap();
+        let Said { uses, open, .. } = ask(&project.context(), &symbol).unwrap();
         let uses = uses
             .into_iter()
             .filter(|place| place.path != symbol.place.path);
@@ -846,7 +886,7 @@ fn references_to_merged_and_renamed() {
     let (project, marks) = write(text);
     let context = project.context();
     for (key, needle) in [("theme", "themeMod.theme"), ("light", "lightMod.light")] {
-        let (uses, open) = ask(&context, &marked(key, &marks[key])).unwrap();
+        let Said { uses, open, .. } = ask(&context, &marked(key, &marks[key])).unwrap();
         // There the whole module goes on, and with it the default export.
         let is_whole = |open: &Open| open.path.as_str() == "src/shelf.ts";
         assert!(open.iter().all(is_whole), "{key}: {open:?}");

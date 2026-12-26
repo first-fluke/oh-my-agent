@@ -8,6 +8,7 @@
 use std::borrow::Cow;
 use std::cell::{Cell, OnceCell};
 use std::collections::{BTreeMap, BTreeSet, HashSet};
+use std::iter;
 use std::ops::Range;
 use std::panic::resume_unwind;
 use std::rc::Rc;
@@ -173,6 +174,8 @@ impl Doubt {
 #[derive(Default)]
 pub(crate) struct Known {
     uses: Places,
+    /// Places that name it although nobody gets it there, see [`Verdict::Named`].
+    named: BTreeMap<UseKind, Places>,
     pub(crate) doubts: Vec<Doubt>,
     /// What else is open: files that nobody could read, and places that are not for this compiler.
     open: Vec<Open>,
@@ -185,9 +188,20 @@ impl Known {
         for (file, places) in other.uses {
             self.uses.entry(file).or_default().extend(places);
         }
+        for (kind, places) in other.named {
+            let named = self.named.entry(kind).or_default();
+            for (file, places) in places {
+                named.entry(file).or_default().extend(places);
+            }
+        }
         self.doubts.extend(other.doubts);
         self.open.extend(other.open);
         self.unsettled.extend(other.unsettled);
+    }
+
+    /// All places of which it is certain that they have to do with it.
+    fn found(&self) -> impl Iterator<Item = &Places> {
+        iter::once(&self.uses).chain(self.named.values())
     }
 
     /// Adds what the compiler says about these places.
@@ -201,6 +215,11 @@ impl Known {
             let (why, message) = match verdict {
                 Verdict::Use => {
                     self.uses.entry(file).or_default().push(place);
+                    continue;
+                }
+                Verdict::Named(kind) => {
+                    let named = self.named.entry(kind).or_default();
+                    named.entry(file).or_default().push(place);
                     continue;
                 }
                 Verdict::Other | Verdict::Undeclared(_) => continue,
@@ -617,7 +636,8 @@ impl<'q> Search<'q> {
             for (config, places) in &asked {
                 // What is a use in one project, or open, needs no answer from another one.
                 let open = places_of(found.doubts.iter());
-                let places = &without(places, &[&known.uses, &found.uses, &open]);
+                let settled = known.found().chain(found.found()).chain([&open]);
+                let places = &without(places, &Vec::from_iter(settled));
                 if places.is_empty() {
                     continue;
                 }
@@ -952,10 +972,10 @@ impl<'q> Search<'q> {
 
     fn answer(&self, mut known: Known) -> Found<Vec<Use>> {
         // What is a use in one project needs no answer from the others.
-        let found = &known.uses;
+        let found: Vec<_> = known.found().cloned().collect();
         let is_found = |Doubt { file, place, .. }: &Doubt| {
-            let places = found.get(file);
-            places.is_some_and(|places| places.contains(place))
+            let mut places = found.iter().filter_map(|found| found.get(file));
+            places.any(|places| places.contains(place))
         };
         // And several projects can have the same place.
         let mut named = HashSet::new();
@@ -977,6 +997,18 @@ impl<'q> Search<'q> {
                     place: Place { path, at },
                     kind,
                 });
+            }
+        }
+        let plain: HashSet<_> = uses.iter().map(|one| one.place.clone()).collect();
+        for (kind, places) in known.named {
+            for (path, places) in places {
+                let text = self.texts.text(&path);
+                let places = places.into_iter().map(|place| Place {
+                    path: path.clone(),
+                    at: text.position(text.from_utf16(place.start)),
+                });
+                let others = places.filter(|place| !plain.contains(place));
+                uses.extend(others.map(|place| Use { place, kind }));
             }
         }
         let mut open = known.open;
@@ -1024,6 +1056,9 @@ fn judge<'q>(
                 }
                 if let Some(Around { graph, ways, .. }) = around {
                     judge.doubt((graph, ways), &places, moved, &mut verdicts)?;
+                }
+                if is_complete {
+                    judge.leave_texts(&places, &mut verdicts)?;
                 }
                 let unsettled = judge.unsettled(&places, &verdicts, None)?;
                 known.unsettled.extend(unsettled);

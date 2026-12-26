@@ -2430,6 +2430,7 @@ fn places_and_kinds() {
                 UseKind::Use => "",
                 UseKind::Import => " import",
                 UseKind::Label => " label",
+                UseKind::Text | UseKind::Mock => unreachable!("only TypeScript has these"),
             };
             format!("{}{kind}", one.place)
         });

@@ -1,0 +1,94 @@
+=== package.json
+{ "name": "texts", "private": true, "type": "module" }
+=== tsconfig.json
+{
+  "compilerOptions": {
+    "strict": true, "module": "esnext", "moduleResolution": "bundler", "target": "es2022", "lib": ["es2022"], "types": [],
+    "noEmit": true, "paths": { "@/*": ["./src/*"] }
+  },
+  "include": ["src"]
+}
+=== src/cart.ts
+export interface Cart { total: number; size: number; } // is:Cart/total is:Cart/size
+export interface Order extends Cart { id: string; }
+export const total = 1; // is:total other:Cart/total
+export const make = () => total; // use:total other:Cart/total
+=== src/types.ts
+import type { Cart, Order } from "./cart";
+import type { Basket } from "./gone/basket";
+export type Short = Pick<Cart, "total">; // quoted:Cart/total other:total
+export type Long = Omit<Order, "id" | "total">; // quoted:Cart/total
+export type Both = Pick<Cart, ("total") | "size">; // quoted:Cart/total quoted:Cart/size
+export interface Sub extends Pick<Cart, "size"> { total: string; } // quoted:Cart/size other:Cart/total
+export type Rest = Exclude<keyof Cart, "total">; // quoted:Cart/total
+export type Another = Pick<{ total: string }, "total">; // other:Cart/total
+export type Name = Extract<"total" | "size", "total">; // other:Cart/total
+export type Unknown = Pick<Basket, "total">; // other:Cart/total
+export const has = (one: Cart | { id: string }) => "total" in one; // quoted:Cart/total
+export const hasNot = (one: { total: string } | { id: string }) => "total" in one; // other:Cart/total
+export const nobody = (one: any) => "total" in one; // other:Cart/total
+export const same = (one: string) => one === "total"; // other:Cart/total
+export const got = (one: Cart) => one["total"]; // use:Cart/total
+=== src/base.ts
+import type { Cart } from "./cart";
+export interface Base extends Cart {}
+=== src/shop.ts
+import type { Base } from "./base";
+export interface Loose extends Base { [name: string]: unknown; }
+export interface Shop { loose: Loose; }
+export declare function get<K extends keyof Shop>(name: K): Shop[K];
+=== src/picked.ts
+// Only the key says which type this is, and that has every name.
+import { get, type Shop } from "./shop";
+export type Short = Pick<Shop["loose"], "total">; // quoted:Cart/total
+export const has = () => "total" in get("loose"); // quoted:Cart/total
+=== src/local.ts
+interface Row { cell: string } // is:Row/cell
+export type Cells = Pick<Row, "cell">; // quoted:Row/cell
+export const is = (one: Row | string[]) => "cell" in one; // quoted:Row/cell
+export const isNot = (one: { cell: string } | string[]) => "cell" in one; // other:Row/cell
+=== src/box.ts
+export class Box { private lid = 1; show() { return this.lid; } } // is:Box/lid use:Box/lid
+=== src/looks.ts
+// Everybody can look for a private member.
+import type { Box } from "./box";
+export const has = (one: Box | string[]) => "lid" in one; // quoted:Box/lid
+=== src/other.ts
+export const total = 2; // other:total
+=== src/index.ts
+export { total as sum } from "./cart"; // use:total
+export * from "./cart";
+=== src/spy.d.ts
+// The types of the real tools, as far as the tests need them.
+declare module "vitest" {
+  type Factory<M> = (load: <T extends M = M>() => Promise<T>) => Partial<M> | Promise<Partial<M>>;
+  export const vi: {
+    mock(path: string, factory?: Factory<unknown>): void;
+    mock<T>(module: Promise<T>, factory?: Factory<T>): void;
+    fn(...given: unknown[]): unknown;
+    spyOn<T, K extends keyof T>(of: T, name: K, way?: "get" | "set"): unknown;
+  };
+  export const jest: { mock(path: string, factory?: () => unknown): void; };
+}
+=== src/cart.test.ts
+import { jest, vi } from "vitest";
+import { make, type Cart } from "./cart";
+import * as cart from "./cart";
+declare const basket: Cart;
+vi.mock("./cart", () => ({ total: 2 })); // mocked:total other:Cart/total
+jest.mock("@/cart", () => { return { make: () => 1, "total": 3 }; }); // mocked:total
+vi.mock(import("./cart"), async () => ({ total: 4 })); // mocked:total
+vi.mock("./index", () => ({ sum: 1, total: 5 })); // mocked:total
+vi.mock("./other", () => ({ total: 6 })); // other:total
+vi.fn("./cart", () => ({ total: 7 })); // other:total
+vi.mock("./cart", () => ({ make: () => ({ total: 8 }) })); // other:total
+vi.spyOn(cart, "total"); // quoted:total other:Cart/total
+vi.spyOn(basket, "total", "get"); // quoted:Cart/total other:total
+vi.spyOn(vi, "total"); // other:total other:Cart/total
+export const all = make();
+=== src/page.test.ts
+import { vi } from "vitest";
+import { all } from "./cart.test";
+const total = vi.fn(); // other:total
+vi.mock("./cart", () => ({ total })); // mocked:total
+export const page = all;

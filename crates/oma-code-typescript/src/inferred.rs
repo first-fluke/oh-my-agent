@@ -327,7 +327,7 @@ impl Checker<'_> {
         let name = bare_key(*entry);
         let name = match Role::of(name) {
             // `{ [name]: cart }`
-            Role::Name | Role::Value => Cow::default(),
+            Role::Name | Role::Value | Role::Told(_) => Cow::default(),
             _ => name.text(),
         };
         let (mine, theirs) = (self.property(one, &name), self.property(other, &name));

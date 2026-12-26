@@ -379,11 +379,13 @@ of them would cost more than the rest of the answer:
 - `references` in TypeScript: who else describes a module. When a package has a `declare module "*.png"`, too, as Vite and
   Next.js do, or another file has the same `declare module "cart"` without a star, the compiler can take that for an
   import. The answer counts the import as a use all the same.
-- `references` in TypeScript: a name that stands in a text. Neither `pick(cart, "total")`, `"total" in cart`,
-  `Pick<Cart, "total">` and `const key: keyof Cart = "total"` count, nor `cart[key]` with such a key, nor the keys of
-  `Record<keyof Cart, string>` and of a mock like `vi.mock("./cart", () => ({ total: … }))`. The language server leaves
-  them out, too. `cart["total"]` and `Cart["total"]` do count. The same goes for whoever gets a whole module and takes a
-  named export out of it, like a router with `lazy: () => import("./cart")`. Only a default export is named there.
+- `references` in TypeScript: most names that stand in a text. Those in `Pick<Cart, "total">`, `Omit<Cart, "total">`,
+  `"total" in cart` and `vi.spyOn(cart, "total")` count when the type of the cart says so, with `"kind": "text"`, and the
+  keys of a mock like `vi.mock("./cart", () => ({ total: … }))` with `"kind": "mock"`. When no type says so, such a text
+  is not named as open, either. Left out are `pick(cart, "total")`, `const key: keyof Cart = "total"`, `cart[key]` with
+  such a key, and the keys of `Record<keyof Cart, string>`. The language server leaves all of them out. The same goes for
+  whoever gets a whole module and takes a named export out of it, like a router with `lazy: () => import("./cart")`.
+  Only a default export is named there. `cart["total"]` and `Cart["total"]` are uses like any other.
 - `references` in TypeScript: which signature a call takes, when the function has several and nobody knows the type of an
   argument, because a package is not there. The compiler takes the first one that fits. So `make(one).total` can belong
   to a cart, although the answer says that it belongs to what the first signature gives back.

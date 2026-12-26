@@ -134,6 +134,12 @@ pub enum UseKind {
     Import,
     /// The name of an argument that sets the symbol, like `y` in Dart's `Corner(1, y: 2)`.
     Label,
+    /// A text that names a member, although nobody gets the member there, like `"total"` in TypeScript's
+    /// `Pick<Cart, "total">`.
+    Text,
+    /// A key of what a test puts in the place of the module of the symbol, like `total` in
+    /// `vi.mock("./cart", () => ({ total: 1 }))`.
+    Mock,
 }
 
 /// Where something is declared.

@@ -8,7 +8,7 @@ use std::iter::zip;
 use oma_code_core::question::{Files, Question, Search, Symbols};
 use oma_code_core::{
     Body, Declaration, Diagnostic, Flag, Location, Match, Open, Position, ProjectPath, Reply,
-    Severity, Shown, Status, Symbol, Use,
+    Severity, Shown, Status, Symbol, Use, UseKind,
 };
 use serde::Serialize;
 use serde_json::Value;
@@ -121,6 +121,9 @@ fn show(
     if !items.is_empty() && !files.contains(&Cow::Borrowed("")) {
         first.push_str(&format!(" in {}", count(files.len(), ("file", "files"))));
     }
+    if let Results::Uses(uses) = results {
+        first.push_str(&in_other_ways(uses));
+    }
     if omitted > 0 {
         first.push_str(&format!(", and {omitted} more that `limit` left out"));
     }
@@ -161,6 +164,17 @@ fn show(
         left_out(excluded)
     };
     format!("{how}: {first}\n{excluded}{page}")
+}
+
+/// How many of these uses only name the symbol, in a text or in what a test puts in the place of its module.
+fn in_other_ways(uses: &[Shown<Use>]) -> String {
+    let number = |kind| uses.iter().filter(|found| found.item.kind == kind).count();
+    match (number(UseKind::Text), number(UseKind::Mock)) {
+        (0, 0) => String::new(),
+        (texts, 0) => format!(", {texts} of them in texts"),
+        (0, mocks) => format!(", {mocks} of them in mocks"),
+        (texts, mocks) => format!(", {texts} of them in texts and {mocks} in mocks"),
+    }
 }
 
 /// Where nobody has looked. Without this "nothing" is easily taken for "nowhere".
