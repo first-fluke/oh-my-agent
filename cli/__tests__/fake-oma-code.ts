@@ -21,7 +21,8 @@ export function placeOmaCode(
  * for `"never"`, and fails when there is none. With `stays` it does not end after
  * a reply. Returns what it was asked so far.
  *
- * Not on Windows, which starts no script by its first line.
+ * Windows starts no script by its first line. There the program is Node, which
+ * runs the script before it looks at its arguments.
  */
 export function answeringOmaCode(
   folder: string,
@@ -30,13 +31,16 @@ export function answeringOmaCode(
 ) {
   const program = join(folder, "oma-code");
   const log = join(folder, "asked.jsonl");
+  const onWindows = process.platform === "win32";
   writeFileSync(
     program,
     `#!${process.execPath}
-const { appendFileSync, readFileSync } = require("node:fs");
+const { appendFileSync, readFileSync, writeSync } = require("node:fs");
+const { basename } = require("node:path");
 const question = JSON.parse(readFileSync(0, "utf8"));
+const [operation, ...args] = process.argv.slice(${onWindows ? 1 : 2});
 const asked = {
-  args: process.argv.slice(2),
+  args: [basename(operation), ...args],
   question,
   dart: process.env.OMA_CODE_DART,
   pid: process.pid,
@@ -44,12 +48,16 @@ const asked = {
 appendFileSync(${JSON.stringify(log)}, JSON.stringify(asked) + "\\n");
 const reply = ${JSON.stringify(replies)}[question.operation];
 if (!reply) throw new Error("no reply for " + question.operation);
-if (reply !== "never") console.log(JSON.stringify(reply));
-if (reply === "never" || ${stays}) setTimeout(() => {}, 60_000);
+if (reply !== "never") writeSync(1, JSON.stringify(reply) + "\\n");
+if (reply === "never" || ${stays})
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 60_000);
+process.exit();
 `,
     { mode: 0o755 },
   );
-  vi.stubEnv("OMA_CODE_BIN", program);
+  vi.stubEnv("OMA_CODE_BIN", onWindows ? process.execPath : program);
+  if (onWindows)
+    vi.stubEnv("NODE_OPTIONS", `--require ${JSON.stringify(program)}`);
   return (): {
     args: string[];
     question: { operation: string; [field: string]: unknown };

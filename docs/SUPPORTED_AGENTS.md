@@ -81,7 +81,7 @@ Which hooks each runtime registers, from `.agents/hooks/variants/` and the vendo
 
 | Runtime | Registered in | Events | Keyword detection | Stop gate |
 |---------|---------------|--------|-------------------|-----------|
-| Claude Code | `.claude/settings.json` | SessionStart, UserPromptSubmit, PreToolUse, PostToolUse, Stop | yes | yes |
+| Claude Code | `.claude/settings.json` | SessionStart, UserPromptSubmit, PreToolUse, PostToolUse, PostToolUseFailure, Stop | yes | yes |
 | Codex CLI | `.codex/hooks.json` | UserPromptSubmit, PreToolUse, PostToolUse, Stop | yes | yes |
 | Qoder CLI | `.qoder/settings.json` + existing local overrides / `$QODER_CONFIG_DIR/settings.json` (global) | SessionStart, UserPromptSubmit, PreToolUse, PostToolUse, Stop, SubagentStart, SubagentStop | yes | yes |
 | Qwen Code | `.qwen/settings.json` | UserPromptSubmit, PreToolUse, PostToolUse, Stop | yes | yes |

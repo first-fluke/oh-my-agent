@@ -61,7 +61,7 @@ oma doctor --profile
 | `vendors` | 선택한 벤더 ID의 `string[]` | 생략 시: `oma link`는 연동 가능한 모든 벤더, `oma update`는 프로젝트 디렉토리가 있는 벤더를 사용 | `oma install`과 `oma update`가 어떤 벤더의 연동 파일을 생성할지 선택합니다. 벤더별 실행 방식은 관리되는 오케스트레이션 설정에 있습니다. [벤더 선택 및 디스패치 메타데이터](#vendor-selection-and-dispatch-metadata)를 참고하세요. |
 | `default_cli` | 벤더 ID | 지정 없음 | `agents.default.cli`의 예전 표기입니다. 여전히 읽히며 `oma update`가 옮깁니다. |
 | `session.quota_cap` | `tokens`, `spawn_count`, `per_vendor: map<string, integer>` | 생략한 항목은 제한 없음 | 다음 `oma agent spawn` 전에 확인하는 기록된 토큰 사용량과 스폰 상한입니다. 네이티브 서브에이전트와 Orca 워커는 세지 않습니다. [세션 사용량 상한](#session-quota-caps)을 참고하세요. |
-| `diagnostic_feedback` | `enabled`, `host_diagnostics`, `timeout_ms` | 지원하는 터미널 호스트에서는 자동, `false`, `3000` | 네이티브 파일 편집 전후의 `oma-code` 진단을 비교합니다. [진단 피드백](#diagnostic-feedback)을 참고하세요. |
+| `diagnostic_feedback` | `enabled`, `host_diagnostics`, `timeout_ms` | 지원하는 터미널 호스트에서는 자동, `false`, `3000` | 네이티브 파일 편집과 셸 명령 전후의 `oma-code` 진단을 비교합니다. [진단 피드백](#diagnostic-feedback)을 참고하세요. |
 | `docs` | `auto_verify`, `check_urls`, `exclude`, `i18n` | `false`, `true`, `[]`, `web/`의 Docusaurus 폴더 | `oma docs verify`의 동작과 검사 제외 항목입니다. `i18n`은 `oma docs i18n`과 `oma docs lint`가 읽을 원문과 번역의 위치를 정합니다. 예: `{ locales: [ko], paths: { docs/en: "docs/{lang}", README.md: "README.{lang}.md" } }`. |
 | `mcp.devtools_browsers` | `aside`, `chrome`, `ego`, `firefox` 또는 `[]` | 지정하지 않으면 기존 설정 유지 | 연동 설정을 갱신할 때 사용할 브라우저 DevTools MCP를 선택합니다. 명시적인 빈 목록은 선택된 브라우저 항목을 제거합니다. |
 | `video` | 필요한 값만 지정하는 스킬 설정 맵 | 스킬 기본값; [영상 생성](/docs/guide/video-generation) 참고 | 영상 생성 경로, 프로바이더 순서, 출력, 비용, 제한, HyperFrames 갱신 설정입니다. |
@@ -202,7 +202,7 @@ session:
 
 ### 진단 피드백 {#diagnostic-feedback}
 
-지원하는 터미널 호스트에서는 네이티브 파일 편집 뒤에 OMA가 새로 생긴 오류와 경고를 `oma-code`에 묻고, 이를 다음 도구 피드백에 넣습니다. `oma-code`가 유효한 코드 인텔리전스 프로바이더일 때(프로바이더를 지정하지 않으면 기본값) TypeScript, JavaScript, Python, Dart에서 동작합니다. 빌드는 실행하지 않습니다.
+지원하는 터미널 호스트에서는 네이티브 파일 편집 뒤와 코드를 바꾼 셸 명령 뒤에 OMA가 새로 생긴 오류와 경고를 `oma-code`에 묻고, 이를 다음 도구 피드백에 넣습니다. `oma-code`가 유효한 코드 인텔리전스 프로바이더일 때(프로바이더를 지정하지 않으면 기본값) TypeScript, JavaScript, Python, Dart에서 동작합니다. 빌드는 실행하지 않습니다.
 
 ```yaml
 diagnostic_feedback:
@@ -213,7 +213,9 @@ diagnostic_feedback:
 
 이 피드백을 끄려면 `enabled: false`로 설정합니다. 호스트가 이미 편집 진단을 제공하면 `host_diagnostics: true`로 설정합니다. Cursor와 Antigravity는 자동으로 건너뜁니다. 프로젝트 로컬 오버라이드는 일반적인 설정 계층을 따릅니다. 환경 변수 오버라이드는 `OMA_DIAGNOSTIC_FEEDBACK`, `OMA_HOST_DIAGNOSTICS`, `OMA_DIAGNOSTIC_FEEDBACK_TIMEOUT_MS`입니다.
 
-타임아웃은 편집 전 또는 편집 후 훅 전체를 다루며 100~10,000밀리초로 제한됩니다. 느린 프로바이더는 더 큰 타임아웃을 쓸 수 있습니다. 조회가 실패하거나 시간 초과되면 피드백을 건너뛰고 짧은 대기 시간을 시작합니다. 깨끗한 진단 결과로 세지 않습니다. 편집 전 기준선이 없거나 오래되어도 피드백을 건너뜁니다. 각 훅은 파일을 최대 3개까지 확인하고, 새 오류나 경고를 최대 8개까지 보고합니다.
+셸 명령 뒤에는 직전 명령 이후에 바뀐 코드 파일을 찾습니다. `sed -i`, 스크립트, 포매터, `git checkout`으로 바뀐 파일은 물론, 같은 폴더에서 작업하는 다른 사람이나 에이전트가 바꾼 파일도 포함됩니다. 한 번 찾는 데 `git status` 한 번이 들고, 바뀐 것이 없으면 아무것도 묻지 않습니다. Git 저장소가 필요하며, 이름이 점으로 시작하는 폴더는 제외합니다. Git이 `timeout_ms`의 6분의 1(기본값이면 0.5초)보다 오래 걸리면 10분 동안 다시 찾지 않습니다. 이전 텍스트는 프로젝트 밖의 `~/.oma/u/<profile>/diagnostic-feedback/`에 보관하고, 세션이 끝나고 하루가 지나면 지웁니다. 실패한 명령 뒤에 훅을 호출하지 않는 호스트에서는 그 명령이 바꾼 내용을 다음 명령 뒤에 알려 줍니다.
+
+타임아웃은 도구 실행 전 또는 실행 후 훅 전체를 다루며 100~10,000밀리초로 제한됩니다. 느린 프로바이더는 더 큰 타임아웃을 쓸 수 있습니다. 조회가 실패하거나 시간 초과되면 피드백을 건너뛰고 짧은 대기 시간을 시작합니다. 깨끗한 진단 결과로 세지 않습니다. 편집 전 기준선이 없거나 오래되어도 피드백을 건너뜁니다. 파일은 편집 뒤에 최대 3개, 셸 명령 뒤에 최대 50개까지 확인하고, 새 오류나 경고를 최대 8개까지 보고합니다.
 
 ### 벤더 선택 및 디스패치 메타데이터 {#vendor-selection-and-dispatch-metadata}
 

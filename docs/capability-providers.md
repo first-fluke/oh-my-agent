@@ -267,8 +267,8 @@ each place that could not be decided stands at the end, with the reason. Look at
 places before you conclude that something is unused. An answer has at most 32,000 bytes; it
 says how much did not fit and how to see the rest.
 
-After an edit with the host's own tools, OMA asks which errors and warnings are new and
-tells the agent: [Diagnostic feedback](../web/docs/guide/configuration-reference.md#diagnostic-feedback).
+After an edit with the host's own tools, and after a shell command that has changed code,
+OMA asks which errors and warnings are new and tells the agent: [Diagnostic feedback](../web/docs/guide/configuration-reference.md#diagnostic-feedback).
 
 ### Benchmark
 

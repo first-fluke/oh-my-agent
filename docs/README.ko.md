@@ -381,7 +381,7 @@ oma install --preset marketing --yes
 | 시맨틱 메모리 | AgentMemory | Honcho(실험적), none |
 | 브라우저 MCP | Aside | Chrome DevTools, Firefox DevTools, ego lite |
 
-`oma-code`는 코드에 관한 질문에 답하는 OMA 자체 프로그램입니다. 모든 파일을 검색하고, TypeScript, JavaScript, Python, Dart에서는 심볼, 정의, 사용처, 오류를 찾습니다. 지원되는 호스트에서는 편집할 때마다 어떤 오류가 새로 생겼는지도 에이전트에 알려 줍니다. 질문마다 필요한 것을 시작하고 다시 종료하므로 상주하는 프로세스가 없습니다. 프로바이더 선택은 에이전트 런타임과 별개이며, 기능은 프로바이더와 호스트에 따라 다릅니다.
+`oma-code`는 코드에 관한 질문에 답하는 OMA 자체 프로그램입니다. 모든 파일을 검색하고, TypeScript, JavaScript, Python, Dart에서는 심볼, 정의, 사용처, 오류를 찾습니다. 지원되는 호스트에서는 편집하거나 셸 명령을 실행할 때마다 어떤 오류가 새로 생겼는지도 에이전트에 알려 줍니다. 질문마다 필요한 것을 시작하고 다시 종료하므로 상주하는 프로세스가 없습니다. 프로바이더 선택은 에이전트 런타임과 별개이며, 기능은 프로바이더와 호스트에 따라 다릅니다.
 
 에이전트는 외부 서비스 없이 `.agents/state/`의 평범한 파일로 서로 조율합니다. 자세한 내용: [기능 프로바이더](./capability-providers.md).
 

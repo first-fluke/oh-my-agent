@@ -381,7 +381,7 @@ These pipelines report a missing source or vendor key instead of silently return
 | Semantic memory | AgentMemory | Honcho (experimental), none |
 | Browser MCP | Aside | Chrome DevTools, Firefox DevTools, ego lite |
 
-`oma-code` is OMA's own program for questions about code. It searches every file, and finds symbols, definitions, uses and errors in TypeScript, JavaScript, Python and Dart. In supported hosts the agent also learns after each edit which errors are new. A question starts what it needs and ends it again, so nothing keeps running. Provider selection is independent of the agent runtime; capabilities vary by provider and host.
+`oma-code` is OMA's own program for questions about code. It searches every file, and finds symbols, definitions, uses and errors in TypeScript, JavaScript, Python and Dart. In supported hosts the agent also learns after each edit and each shell command which errors are new. A question starts what it needs and ends it again, so nothing keeps running. Provider selection is independent of the agent runtime; capabilities vary by provider and host.
 
 On 883 new questions about TypeScript, Python and Dart code, `oma-code 0.3.1` gave 874 right answers, Serena 869, and Gortex 677 of the 853 that it offers. `oma-code` is ahead in TypeScript and JavaScript. Serena is ahead in Dart, and when each kind of question counts as often as agents ask it. Over all kinds the difference between the two can be chance. We wrote the questions ourselves. All numbers, and what is not fair in them: [`crates/README.md`](./crates/README.md#benchmark) · [Capability Providers](./docs/capability-providers.md#oma-code).
 

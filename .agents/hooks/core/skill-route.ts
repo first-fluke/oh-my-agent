@@ -474,13 +474,15 @@ const READ_PATH_KEYS = [
 
 /**
  * Shell tools across vendors (lowercased): Claude / Kimi / Copilot `Bash`,
+ * Claude on Windows also `PowerShell`,
  * Cursor `Shell` (opencode 2.x `shell`), Qwen `run_shell_command`, Antigravity `run_command`, Codex
  * `exec_command`, Grok `run_terminal_command` (internal id
  * `run_terminal_cmd`), Kiro `execute_bash`, Command Code `shell_command`
  * (`command` plus optional `args[]`).
  */
-const SHELL_TOOLS = new Set([
+export const SHELL_TOOLS: ReadonlySet<string> = new Set([
   "bash",
+  "powershell",
   "shell",
   "run_shell_command",
   "run_command",

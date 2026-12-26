@@ -595,6 +595,7 @@ describe("nativeEventToKind", () => {
     ["PreToolUse", "pre_tool"],
     ["preToolUse", "pre_tool"],
     ["PostToolUse", "post_tool"],
+    ["PostToolUseFailure", "post_tool"],
     ["Stop", "stop"],
     ["AfterTool", null],
     ["SessionStart", "prompt"],
