@@ -59,6 +59,15 @@ export const either = (of: Kinds) => of.total; // use:Cart/total
 declare function base<T>(): new () => T;
 export class Based extends base<Pick<Both, "total">>() {}
 export const based = new Based().total; // use:Cart/total
+// Behind `Holder<string>` stands `Holder<T>`, and only that one says what it extends.
+export interface Holder<T> extends Pick<Both, "total"> { held: T }
+export const held = (of: Holder<string>) => of.total; // use:Cart/total
+export class Shelf<T> extends base<Pick<Both, "total">>() { held?: T }
+export const shelf = new Shelf<string>().total; // use:Cart/total
+export interface Sheet<T> extends Pick<Order, "total"> { held: T }
+export const sheet = (of: Sheet<string>) => of.total; // other:Cart/total
+export class Stand<T> extends base<Pick<Order, "total">>() { held?: T }
+export const stand = new Stand<string>().total; // other:Cart/total
 type Shown = Pick<ButtonProps, "kind"> & Partial<Order>;
 export const dd = (of: Shown) => of.total; // other:Cart/total
 export const ee = (of: Pick<ButtonProps, "kind"> | Order) => "total" in of && of.total; // other:Cart/total

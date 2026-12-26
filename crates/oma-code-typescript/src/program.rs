@@ -1243,12 +1243,16 @@ impl<'c> Checker<'c> {
         Ok(named.map(|named| named.name))
     }
 
-    /// What an interface or a class extends.
+    /// What an interface or a class extends. For `Shelf<Cart>` that is what `Shelf<T>` extends.
     pub fn bases(&self, of: &Type) -> Reply<Vec<Type>> {
-        let asked = json!({ "type": of.target.unwrap_or(of.id) });
-        Ok(self
-            .ask::<Option<_>>("getBaseTypes", asked)?
-            .unwrap_or_default())
+        let mut written = of.id;
+        if of.target.is_some() {
+            // The compiler knows it by its number only after it has been asked for it.
+            let target = self.ask::<Type>("getTargetOfType", json!({ "objectId": of.id }));
+            written = target?.id;
+        }
+        let found = self.ask::<Option<_>>("getBaseTypes", json!({ "type": written }));
+        Ok(found?.unwrap_or_default())
     }
 
     /// What stands behind that name, as for `Record<string, Cart>`.
