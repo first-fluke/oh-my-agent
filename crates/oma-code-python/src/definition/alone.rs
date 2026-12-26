@@ -8,7 +8,7 @@ use crate::origins::{Origin, Origins, Read};
 use crate::scopes::Scope;
 use crate::tokens::{Kind, Role, in_name};
 use crate::ty::{Spot, Target};
-use crate::values::Values;
+use crate::values::{Values, is_plain};
 
 /// Where the names at these places lead. An empty list asks `ty` to decide.
 pub fn told(
@@ -63,14 +63,18 @@ fn targets(
         }
         _ => return None,
     };
+    let several = |there: &Read, places: &[usize]| {
+        let places = places.iter().map(|at| there.tokens.range(*at).start);
+        let targets = places.map(|start| Target::Inside(Spot::new(&there.path, start)));
+        Some(targets.collect())
+    };
+    let is_called = tokens.is(token + 1, "(");
     let target = match origin {
         Origin::Made(path, name) if !is_stub(&path) => {
             let there = origins.read(&path)?;
             if let Some(place) = only(&there, &name, Scope::Module) {
                 Some(place)
-            } else if matches!(tokens.role_of(token), Role::Name | Role::Attribute)
-                && tokens.is(token + 1, "(")
-            {
+            } else if matches!(tokens.role_of(token), Role::Name | Role::Attribute) && is_called {
                 let places = there.made(&name);
                 if read.path == path && token <= *places.last()? {
                     return None;
@@ -81,10 +85,9 @@ fn targets(
                     }
                     type_and_runtime(origins, &there, first, second)?;
                 } else {
-                    overloads(values, &there, &places)?;
+                    overloads(values, &there, &places, None)?;
                 }
-                let target = |at| Target::Inside(Spot::new(&path, there.tokens.range(at).start));
-                return Some(places.into_iter().map(target).collect());
+                return several(&there, &places);
             } else {
                 None
             }
@@ -97,8 +100,18 @@ fn targets(
             if tokens.role_of(token) == Role::Attribute =>
         {
             let value = values.before(read, token - 1)?;
-            let spot = values.declaration(&value, tokens.text(token))?;
-            (!is_stub(&spot.path)).then_some(Target::Inside(spot))
+            let name = tokens.text(token);
+            if let Some(spot) = values.declaration(&value, name) {
+                (!is_stub(&spot.path)).then_some(Target::Inside(spot))
+            } else {
+                let (there, places) = values.declarations(&value, name)?;
+                if !is_called || is_stub(&there.path) {
+                    return None;
+                }
+                let class = there.tokens.class_around(*places.first()?)?;
+                overloads(values, &there, &places, Some(there.tokens.statement(class)))?;
+                return several(&there, &places);
+            }
         }
         Origin::Inner | Origin::Value => {
             let name = tokens.text(token);
@@ -142,25 +155,29 @@ fn type_and_runtime(origins: &Origins, read: &Read, first: usize, second: usize)
     .then_some(())
 }
 
-/// A call leads to all overloads as well as the implementation.
-fn overloads(values: &Values, read: &Read, places: &[usize]) -> Option<()> {
+/// A call leads to all overloads as well as the implementation. They stand one behind the other in a module or in the body
+/// of a class.
+fn overloads(values: &Values, read: &Read, places: &[usize], class: Option<usize>) -> Option<()> {
     let tokens = &read.tokens;
     let (&last, variants) = places.split_last()?;
-    if variants.len() < 2 || tokens.before(last) != "def" || !tokens.decorators(last).is_empty() {
+    let is_overload = |place: usize| {
+        let decorators = values.decorators(read, place)?;
+        let (overload, others): (Vec<_>, Vec<_>) = decorators.iter().partition(|one| {
+            matches!(
+                one.as_str(),
+                "typing.overload" | "typing_extensions.overload"
+            )
+        });
+        let is_known = tokens.before(place) == "def"
+            && tokens.above(place).next() == class
+            && others.iter().all(|one| is_plain(one));
+        is_known.then_some(!overload.is_empty())
+    };
+    if variants.len() < 2 || is_overload(last)? {
         return None;
     }
     for (&place, &next) in variants.iter().zip(&places[1..]) {
-        let decorators = values.decorators(read, place)?;
-        let [one] = &decorators[..] else { return None };
-        let overload = matches!(
-            one.as_str(),
-            "typing.overload" | "typing_extensions.overload"
-        );
-        if !overload
-            || tokens.before(place) != "def"
-            || tokens.column(tokens.statement(place)) != 1
-            || tokens.inside(place).end != tokens.decorators(next).start
-        {
+        if !is_overload(place)? || tokens.inside(place).end != tokens.decorators(next).start {
             return None;
         }
     }
@@ -276,6 +293,59 @@ async def run(): return await |size('a')";
             led(text).as_deref(),
             Some("main.py:3:11 main.py:5:11 main.py:6:11")
         );
+    }
+
+    #[test]
+    fn calls_of_a_method_lead_to_every_overload_and_the_implementation() {
+        let class = |decorator: &str| {
+            format!(
+                "\
+from typing import overload
+class Cart:
+    @overload
+    {decorator}
+    def price(self, one: int): ...
+    @overload
+    {decorator}
+    def price(self, one: str): ...
+    {decorator}
+    def price(self, one): ...
+class Big(Cart):
+    def show(self): return super().price(1), self.price
+"
+            )
+        };
+        let all = Some("main.py:5:9 main.py:8:9 main.py:10:9");
+        for (decorator, call) in [
+            ("# by an object", "Cart().|price(1)"),
+            ("# by an object", "def f(cart: Big): cart.|price(1)"),
+            ("@classmethod", "Big.|price(1)"),
+            ("@staticmethod", "Cart().|price(1)"),
+        ] {
+            let text = format!("{}{call}", class(decorator));
+            assert_eq!(led(&text).as_deref(), all, "{text}");
+        }
+        let text = class("# by an object").replace("super().price", "super().|price");
+        assert_eq!(led(&text).as_deref(), all);
+        for text in [
+            // Without a call it is only one of them.
+            class("# by an object").replace("self.price", "self.|price"),
+            format!("{}Cart().|price(1)", class("@change")),
+            format!(
+                "{}Cart().|price(1)",
+                class("# by an object").replace(
+                    "    def price(self, one)",
+                    "    @change\n    def price(self, one)"
+                )
+            ),
+            format!(
+                "{}Cart().|price(1)",
+                class("# by an object")
+                    .replace("import overload", "import overload\noverload = change")
+            ),
+        ] {
+            assert_eq!(led(&text), None, "{text}");
+        }
     }
 
     #[test]

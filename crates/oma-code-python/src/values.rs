@@ -82,7 +82,7 @@ const ENTERED: [&str; 2] = [
 ];
 
 /// Does this decorator leave what a function takes and gives as the text says it?
-fn is_plain(decorator: &str) -> bool {
+pub fn is_plain(decorator: &str) -> bool {
     PLAIN.contains(&decorator) || ENTERED.contains(&decorator)
 }
 
