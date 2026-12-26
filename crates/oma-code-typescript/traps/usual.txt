@@ -1,0 +1,55 @@
+=== package.json
+{ "name": "shops", "private": true, "workspaces": ["apps/*"] }
+=== apps/kit/package.json
+{ "name": "kit-app", "private": true, "devDependencies": { "@sveltejs/kit": "2" } }
+=== apps/kit/tsconfig.json
+{ "extends": "./.svelte-kit/tsconfig.json", "compilerOptions": { "strict": true } } // open:Cart/size
+=== apps/kit/src/lib/cart.ts
+export interface Cart { // is:Cart
+  total: number; // is:Cart/total
+  size: number; // is:Cart/size
+}
+export const make = (): Cart => ({ total: 1, size: 2 }); // use:Cart use:Cart/total use:Cart/size
+=== apps/kit/src/lib/index.ts
+export { make as create } from "./cart";
+=== apps/kit/src/routes/page.ts
+// In a new worktree the tool has not run yet, but it always writes the same about `$lib`.
+import { browser } from "$app/environment"; import type { Cart } from "$lib/cart"; // more:Cart
+import { create } from "$lib"; export const sum = (cart: Cart) => (browser ? cart.total : create().total); // more:Cart more:Cart/total
+=== apps/kit/src/routes/other.ts
+// Only the settings of the app can say what this path means.
+import { cart } from "$ui/cart"; export const size = cart.size; // open:Cart/size
+=== apps/extension/package.json
+{ "name": "extension", "private": true, "devDependencies": { "wxt": "0.20" } }
+=== apps/extension/wxt.config.ts
+import { defineConfig } from "wxt"; export default defineConfig({ srcDir: "src" });
+=== apps/extension/tsconfig.json
+{ "extends": "./.wxt/tsconfig.json" }
+=== apps/extension/src/state.ts
+export const state = { shown: true }; // is:state
+=== apps/extension/src/main.ts
+import { state } from "@/state"; import { state as same } from "~~/src/state"; export const all = [state, same]; // more:state
+=== apps/web/package.json
+{ "name": "web-app", "private": true, "dependencies": { "nuxt": "4" } }
+=== apps/web/tsconfig.json
+{ "files": [], "references": [{ "path": "./.nuxt/tsconfig.app.json" }, { "path": "./.nuxt/tsconfig.node.json" }] }
+=== apps/web/app/utils/money.ts
+export const money = 1; // is:money
+=== apps/web/app/plugins/show.ts
+import { money } from "~/utils/money"; import { rate } from "~~/rate"; export const shown = money * rate; // more:money more:rate
+=== apps/web/rate.ts
+export const rate = 2; // is:rate
+=== apps/web/server/tsconfig.json
+{ "extends": "../.nuxt/tsconfig.server.json" }
+=== apps/web/server/api/total.ts
+import { rate } from "@@/rate"; export const total = rate; // more:rate
+=== apps/site/package.json
+{ "name": "site", "private": true, "dependencies": { "@docusaurus/core": "3" } }
+=== apps/site/docusaurus.config.ts
+export default { title: "Shop", url: "https://shop.example", baseUrl: "/" };
+=== apps/site/tsconfig.json
+{ "extends": "@docusaurus/tsconfig" }
+=== apps/site/src/prices.ts
+export const price = 3; // is:price
+=== apps/site/src/pages/index.ts
+import Layout from "@theme/Layout"; import { price } from "@site/src/prices"; export default [Layout, price]; // more:price
