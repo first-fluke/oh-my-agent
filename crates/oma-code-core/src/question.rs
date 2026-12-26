@@ -64,8 +64,8 @@ pub struct Search {
     pub multiline: bool,
     /// Only in these files and folders.
     pub paths: Vec<String>,
-    /// Only in files that fit one of these, like `*.ts` or `src/**/*.css`; with `!` in front, not in those
-    /// that fit.
+    /// Only in files that fit one of these, like `*.ts`, `src/**/*.css` or the name of a folder; with `!` in
+    /// front, not in those that fit.
     pub globs: Vec<String>,
     /// Also in files that Git ignores.
     pub ignored: bool,

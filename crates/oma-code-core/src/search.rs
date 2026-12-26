@@ -250,10 +250,15 @@ fn is_text(bytes: &[u8]) -> bool {
         || memchr::memchr(0, beginning).is_none()
 }
 
-/// Patterns for files as somebody writes them in a question: `*.ts`, `src/**`, `!*.test.ts`. They mean what
-/// they mean in a `.gitignore`, so the name of a folder stands for everything in it.
+/// Patterns for files as somebody writes them in a question: `*.ts`, `src/**`, `!*.test.ts`. They are
+/// written as in a `.gitignore`. A name stands for a folder with everything in it, too: `src`,
+/// `packages/*/src`, `{lib,test}`. A wildcard in the last part looks only at the path of the file itself, as in
+/// ripgrep: `*cart*` does not name `lib/cart_view/button.ts`, and `lib/*` only what is directly in `lib`.
+/// What `!` leaves out goes with the whole folder: `!*cart*` takes all of `lib/cart_view` away.
 struct Globs {
-    only: Gitignore,
+    files: Gitignore,
+    /// The same patterns, as far as they name folders.
+    folders: Gitignore,
     without: Gitignore,
 }
 
@@ -263,11 +268,12 @@ impl Globs {
             let message = format!("`{glob}` is no pattern for files: {why}");
             Refusal::new(Reason::InvalidQuestion, message)
         };
-        let (mut only, mut without) = (GitignoreBuilder::new(""), GitignoreBuilder::new(""));
+        let list = || GitignoreBuilder::new("");
+        let (mut files, mut folders, mut without) = (list(), list(), list());
         for glob in written {
-            let (list, pattern) = match glob.strip_prefix('!') {
-                Some(pattern) => (&mut without, pattern),
-                None => (&mut only, glob.as_str()),
+            let (is_without, pattern) = match glob.strip_prefix('!') {
+                Some(pattern) => (true, pattern),
+                None => (false, glob.as_str()),
             };
             let pattern = pattern.strip_prefix("./").unwrap_or(pattern);
             // These say something else in a `.gitignore`, or nothing at all.
@@ -275,16 +281,19 @@ impl Globs {
                 return Err(invalid(glob, "it names nothing"));
             }
             let mut add = |pattern: &str| {
-                let added = list.add_line(None, pattern);
-                added
-                    .map(drop)
-                    .map_err(|error| invalid(glob, &error.to_string()))
+                if is_without {
+                    return without.add_line(None, pattern).map(drop);
+                }
+                files.add_line(None, pattern)?;
+                of_folders(pattern)
+                    .map_or(Ok(()), |pattern| folders.add_line(None, &pattern).map(drop))
             };
-            add(pattern)?;
+            add(pattern).map_err(|error| invalid(glob, &error.to_string()))?;
             // `app/[id]/*.ts` means the folder with this name as well, which web frameworks ask for. As a
             // pattern alone it stands for `i` or `d`, and the empty answer would look like a proof.
             if pattern.contains('[') && !pattern.contains('\\') {
-                add(&pattern.replace('[', "\\[").replace(']', "\\]"))?;
+                // Not everything can be such a name: `[{]`.
+                let _ = add(&pattern.replace('[', "\\[").replace(']', "\\]"));
             }
         }
         let build = |list: GitignoreBuilder| {
@@ -292,18 +301,72 @@ impl Globs {
             list.map_err(|error| Refusal::new(Reason::InvalidQuestion, error.to_string()))
         };
         Ok(Self {
-            only: build(only)?,
+            files: build(files)?,
+            folders: build(folders)?,
             without: build(without)?,
         })
     }
 
     fn fit(&self, path: &ProjectPath) -> bool {
-        let fits = |list: &Gitignore| {
-            let found = list.matched_path_or_any_parents(path.as_str(), false);
-            found.is_ignore()
-        };
-        !fits(&self.without) && (self.only.is_empty() || fits(&self.only))
+        let path = path.as_str();
+        let within = |list: &Gitignore| list.matched_path_or_any_parents(path, false).is_ignore();
+        !within(&self.without)
+            && (self.files.is_empty()
+                || self.files.matched(path, false).is_ignore()
+                || within(&self.folders))
     }
+}
+
+/// The pattern as it names folders. With a wildcard in the last part it names none. In `{docs,*.md}` only one
+/// name has such a wildcard: there a character comes in front of it that no path has.
+fn of_folders(pattern: &str) -> Option<String> {
+    let bytes = pattern.as_bytes();
+    // What has a meaning: nothing in a class, and nothing behind a backslash.
+    let mut signs = Vec::new();
+    let mut at = 0;
+    while let Some(byte) = bytes.get(at) {
+        let length = match byte {
+            b'\\' => 2,
+            b'[' => class(&bytes[at..]),
+            _ => 1,
+        };
+        if (*byte, length) != (b'[', 1) {
+            signs.push((at, *byte));
+        }
+        at += length;
+    }
+    let mut folders = pattern.to_owned();
+    // From the end to the beginning: is this in the last part? A brace keeps whether that is so behind it, and
+    // whether it is so in front of each name in it.
+    let mut is_last = true;
+    let mut braces = Vec::new();
+    for (at, sign) in signs.into_iter().rev() {
+        match (sign, braces.last_mut()) {
+            (b'/', _) => is_last = false,
+            (b'*' | b'?' | b'[', None) if is_last => return None,
+            (b'*' | b'?' | b'[', Some(_)) if is_last => folders.insert(at, '\0'),
+            (b'}', _) => braces.push((is_last, true)),
+            (b',', Some((behind, each))) => {
+                *each &= is_last;
+                is_last = *behind;
+            }
+            (b'{', Some((_, each))) => {
+                is_last &= *each;
+                braces.pop();
+            }
+            _ => {}
+        }
+    }
+    Some(folders)
+}
+
+/// How long a class like `[a-z]` is. A `]` at its beginning is one of its characters, and a `[` that nothing
+/// ends stands for itself.
+fn class(text: &[u8]) -> usize {
+    let is_not = matches!(text.get(1), Some(b'!' | b'^'));
+    let first = 2 + usize::from(is_not);
+    let rest = text.get(first..).unwrap_or_default();
+    memchr::memchr(b']', rest).map_or(1, |length| first + length + 1)
 }
 
 #[cfg(test)]
@@ -455,6 +518,25 @@ mod tests {
         }
     }
 
+    /// The files with their names, or why there is no answer.
+    fn list(project: &Project, globs: &[&str], paths: &[&str], ignored: bool) -> String {
+        let owned = |all: &[&str]| all.iter().map(|one| (*one).to_owned()).collect();
+        let asked = question::Files {
+            globs: owned(globs),
+            paths: owned(paths),
+            ignored,
+            limit: None,
+        };
+        match files(&project.context(), &asked) {
+            Ok(Found::Complete(all)) => {
+                let names = all.items().iter().map(ToString::to_string);
+                names.collect::<Vec<_>>().join(" ")
+            }
+            Ok(Found::Incomplete(_)) => panic!("it is complete"),
+            Err(refusal) => format!("{:?}", refusal.reason),
+        }
+    }
+
     #[test]
     fn names_of_files() {
         let project = Project::new(&[
@@ -467,25 +549,7 @@ mod tests {
             ("app/[id]/e.vue", ""),
             ("app/i/f.vue", ""),
         ]);
-        let list = |globs: &[&str], paths: &[&str], ignored| {
-            let owned = |all: &[&str]| all.iter().map(|one| (*one).to_owned()).collect();
-            let asked = question::Files {
-                globs: owned(globs),
-                paths: owned(paths),
-                ignored,
-                limit: None,
-            };
-            match files(&project.context(), &asked) {
-                Ok(Found::Complete(all)) => all
-                    .items()
-                    .iter()
-                    .map(ToString::to_string)
-                    .collect::<Vec<_>>()
-                    .join(" "),
-                Ok(Found::Incomplete(_)) => panic!("it is complete"),
-                Err(refusal) => format!("{:?}", refusal.reason),
-            }
-        };
+        let list = |globs: &[&str], paths: &[&str], ignored| list(&project, globs, paths, ignored);
         assert_eq!(list(&["*.ts"], &[], false), "a.ts src/b.test.ts src/b.ts");
         assert_eq!(list(&["*.ts", "!*.test.ts"], &[], false), "a.ts src/b.ts");
         assert_eq!(
@@ -510,6 +574,105 @@ mod tests {
         assert_eq!(list(&["!"], &[], false), "InvalidQuestion");
         assert_eq!(list(&[], &["nothing"], false), "NoSuchFile");
         assert_eq!(list(&[], &[".."], false), "OutsideProject");
+    }
+
+    #[test]
+    fn what_a_pattern_for_files_names() {
+        let project = Project::new(&[
+            ("app/[id]/page.ts", ""),
+            ("app/d/page.ts", ""),
+            ("cart.ts", ""),
+            ("docs/old.md/a.txt", ""),
+            ("docs/plan.md", ""),
+            ("lib/cart.ts", ""),
+            ("lib/cart_view/button.ts", ""),
+            ("lib/cart_view/deep/icon.ts", ""),
+            ("lib/shop/my_cart.ts", ""),
+            ("lib/shop/sum.ts", ""),
+            ("packages/cart/src/total.ts", ""),
+            ("packages/todo.md", ""),
+        ]);
+        let of_lib = "lib/cart.ts lib/cart_view/button.ts lib/cart_view/deep/icon.ts lib/shop/my_cart.ts \
+             lib/shop/sum.ts";
+        let of_view = "lib/cart_view/button.ts lib/cart_view/deep/icon.ts";
+        for (glob, expected) in [
+            // A wildcard in the last part: the files whose own path fits.
+            ("*cart*", "cart.ts lib/cart.ts lib/shop/my_cart.ts"),
+            ("**/*cart*", "cart.ts lib/cart.ts lib/shop/my_cart.ts"),
+            ("cart*", "cart.ts lib/cart.ts"),
+            ("lib/*cart*", "lib/cart.ts"),
+            ("lib/*", "lib/cart.ts"),
+            ("lib/**/*cart*", "lib/cart.ts lib/shop/my_cart.ts"),
+            ("lib/cart_vie?", ""),
+            ("lib/cart_vie[a-z]", ""),
+            ("lib/[!a]art_view", ""),
+            ("packages/*", "packages/todo.md"),
+            ("packages/*/src/*.ts", "packages/cart/src/total.ts"),
+            ("*.md", "docs/plan.md packages/todo.md"),
+            // A name: a folder with everything in it as well.
+            ("lib", of_lib),
+            ("cart.ts", "cart.ts lib/cart.ts"),
+            ("cart_view", of_view),
+            ("lib/cart_view", of_view),
+            ("*/cart_view", of_view),
+            ("packages/*/src", "packages/cart/src/total.ts"),
+            (
+                "{docs,packages}",
+                "docs/old.md/a.txt docs/plan.md packages/cart/src/total.ts packages/todo.md",
+            ),
+            // A class, or the folder with this very name.
+            ("app/[id]", "app/[id]/page.ts"),
+            ("app/[id]/*", "app/[id]/page.ts app/d/page.ts"),
+            ("lib/[{c]art.ts", "lib/cart.ts"),
+            // All that is in a folder.
+            ("lib/", of_lib),
+            ("lib/**", of_lib),
+            ("lib/**/*", of_lib),
+            ("*_view/", of_view),
+            (
+                "*",
+                "app/[id]/page.ts app/d/page.ts cart.ts docs/old.md/a.txt docs/plan.md lib/cart.ts \
+                lib/cart_view/button.ts lib/cart_view/deep/icon.ts lib/shop/my_cart.ts lib/shop/sum.ts \
+                packages/cart/src/total.ts packages/todo.md",
+            ),
+            // Each name in braces is one by itself.
+            (
+                "{shop,*.md}",
+                "docs/plan.md lib/shop/my_cart.ts lib/shop/sum.ts packages/todo.md",
+            ),
+            ("lib/{cart_view,s*}", of_view),
+            ("lib/{cart*,shop}/deep", "lib/cart_view/deep/icon.ts"),
+            ("{lib/{s*,cart},docs}_view", of_view),
+            ("lib/*{_edit,_view/deep}", "lib/cart_view/deep/icon.ts"),
+            // What is left out goes with the whole folder.
+            (
+                "!*cart*",
+                "app/[id]/page.ts app/d/page.ts docs/old.md/a.txt docs/plan.md lib/shop/sum.ts \
+                packages/todo.md",
+            ),
+        ] {
+            assert_eq!(list(&project, &[glob], &[], false), expected, "{glob}");
+        }
+        let of_carts = list(&project, &["*cart*", "packages", "!lib/s*"], &[], false);
+        assert_eq!(
+            of_carts,
+            "cart.ts lib/cart.ts packages/cart/src/total.ts packages/todo.md"
+        );
+    }
+
+    #[test]
+    fn a_search_in_files_with_a_name() {
+        let project = Project::new(&[
+            ("lib/cart.ts", "pay();"),
+            ("lib/cart_view/button.ts", "pay();"),
+        ]);
+        let within = |glob: &str| question::Search {
+            globs: vec![glob.to_owned()],
+            ..asked("pay")
+        };
+        assert_eq!(found(&project, &within("*cart*")), ["lib/cart.ts:1:1"]);
+        let of_view = ["lib/cart_view/button.ts:1:1"];
+        assert_eq!(found(&project, &within("lib/cart_view")), of_view);
     }
 
     #[test]
