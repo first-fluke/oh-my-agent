@@ -314,10 +314,13 @@ knows which one comes first.
 
 The settings of the tests do that as well. The folders of `pythonpath` for pytest come behind that of a test and those with
 a `conftest.py`, and before all others. For a file that is no test they can come first, because nobody knows whether pytest
-runs it. The same goes for `PYTHONPATH = {toxinidir}/app` in `tox.ini`, `setup.cfg` and `pyproject.toml`.
+runs it. The same goes for `PYTHONPATH = {toxinidir}/app` in `tox.ini`, `setup.cfg` and `pyproject.toml`. When `addopts`
+has `--import-mode=importlib` or `append`, pytest puts no folder of a test in front. Then those of `pythonpath` come
+first, and the folder of the test and those that only have a `conftest.py` come last.
 
 A call with the name of a module, like `importlib.import_module("shop.cart")` or `pytest.importorskip("shop.cart")`, counts
-like an import of it. The name has to stand there as a text, or in a value of the same file.
+like an import of it, also when the same file calls the function by another name. The text has to stand there, in pieces like
+`SHOP + ".cart"`, or in a value of the same file.
 
 Only `references` reads the whole project. Without that an answer looks into fewer files for this: the asked one, each
 `conftest.py`, and what a test or a program imports from the folders around it.
@@ -400,8 +403,10 @@ of them would cost more than the rest of the answer:
   made from it. `cart = Order() if new else Cart()` is only a `Cart` for `ty`, so `cart.total` counts as that of `Cart`.
 - Everything about an import in Python: what other files than [these](#which-module-an-import-means-in-python) have done
   to `sys.path` before, such as a program that puts a folder in front and then imports this file, or a file that an
-  imported one imports. A `PYTHONPATH` that a Makefile or a container sets is one more. The import counts as if nobody had
-  done it, so it leads to another file with the name when the project has one.
+  imported one imports. A `PYTHONPATH` that a Makefile or a container sets is one more, and so is an `--import-mode` that
+  stands only in the command for pytest. The import counts as if nobody had done it, so it leads to another file with the
+  name when the project has one. The same goes for a call that gets the name of a module from elsewhere, like
+  `import_module(names.CART)`, and for `load("shop.cart")` when `from tools import load` gives `import_module` this name.
 - `references` in Dart: a use on a value of type `dynamic`, when only a program of somebody else can have both files.
   What the programs of the project can have is said by its `pubspec.yaml` files and its imports. Those of others count
   when both packages can be published, and not when one of them says `publish_to: none` or has no version.

@@ -979,6 +979,13 @@ patch('stock.Cart.size')  # Cart Cart/size
     let known = ("tests/test_cart.py", &*known);
     check(&[root, app, package, pytest, known]);
     check(&[app, package, tox, known]);
+    // The folder of a `conftest.py` comes before that, but not in every import mode.
+    let conftest = ("conftest.py", "");
+    let mode = format!("{}addopts = --import-mode=importlib\n", pytest.1);
+    check(&[root, app, package, conftest, ("pytest.ini", &mode), known]);
+    let first = test(" use:*@root");
+    let first = ("tests/test_cart.py", &*first);
+    check(&[root, app, package, conftest, pytest, first]);
 }
 
 /// `ty` follows the name of a module in a call, and has to find the right one.
@@ -986,25 +993,34 @@ patch('stock.Cart.size')  # Cart Cart/size
 fn a_module_that_a_call_gets_by_its_name() {
     let shop = |at: &str| format!("class Cart:  # is:Cart@{at}\n    size = 1\n");
     let (root, app) = (shop("root"), shop("app"));
-    for (folder, uses) in [
-        ("'app'", "use:Cart@app"),
-        ("far", "open:Cart@root open:Cart@app"),
+    for call in [
+        "importlib.import_module('stock')",
+        "load('stock')",
+        "load(name='st' 'ock')",
+        "importlib.import_module(NAME + 'ock')",
     ] {
-        let test = r"
+        for (folder, uses) in [
+            ("'app'", "use:Cart@app"),
+            ("far", "open:Cart@root open:Cart@app"),
+        ] {
+            let test = r"
 import importlib
 import sys
+from importlib import import_module as load
+NAME = 'st'
 sys.path.insert(0, FOLDER)
-stock = importlib.import_module('stock')
+stock = CALL
 stock.Cart.size  # USES
 def test_cart():
-    importlib.import_module('stock').Cart  # USES
+    CALL.Cart  # USES
 ";
-        let test = test.replace("FOLDER", folder).replace("USES", uses);
-        super::check(&[
-            ("stock.py", &root),
-            ("app/stock.py", &app),
-            ("test_cart.py", &test),
-        ]);
+            let test = test.replace("FOLDER", folder).replace("CALL", call);
+            super::check(&[
+                ("stock.py", &root),
+                ("app/stock.py", &app),
+                ("test_cart.py", &test.replace("USES", uses)),
+            ]);
+        }
     }
 }
 
