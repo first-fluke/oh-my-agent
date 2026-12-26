@@ -541,6 +541,52 @@ fn only_the_quoted_name_needs_a_type() {
     assert_eq!(known.uses.iter().filter(|spot| spot.path == app).count(), 2);
 }
 
+/// Python makes a type of `"Cart"`, but never of `b"Cart"`. So nobody has to look at what the function around it does.
+#[test]
+fn bytes_are_no_type() {
+    check(&[
+        ("cart.py", "class Cart: ...  # is:Cart\n"),
+        (
+            "app.py",
+            r#"
+from typing import Optional, TypeAlias, cast
+from cart import Cart  # use:Cart
+from far import Mapped, send
+read = cast
+
+def show(one: b"Cart", two: Optional[b"Cart"] = None) -> b"list[Cart]": ...
+Other: TypeAlias = b"Cart"
+class Order:
+    cart: Mapped[b"Cart"]
+    size = send(b"Cart\x00", rb"Cart", {b"Cart": 1})
+cast(b"Cart", 1), read(b"Cart", 1), send.read(Rb'Cart')
+cast("Cart", 1)  # use:Cart
+"#,
+        ),
+    ]);
+    // Bytes also say nothing about which of two imports gives the name.
+    check(&[
+        ("cart.py", "class Cart: ...  # is:Cart\n"),
+        ("order.py", "class Cart: ...\n"),
+        (
+            "app.py",
+            r#"
+from typing import cast
+if print():
+    from cart import (
+        Cart  # use:Cart
+        as Own  # use:Cart
+    )
+else:
+    from order import Cart as Own
+
+read = cast
+def show(one: b"Own"): return read(b"Own", one)
+"#,
+        ),
+    ]);
+}
+
 #[test]
 fn a_quoted_name_from_another_module_only_needs_one_check() {
     use crate::mentions::Look;
