@@ -111,7 +111,7 @@ Pełna narracja per harness, surowe wyniki i zrzuty ekranu są utrzymywane w [`b
 
 ---
 
-## Inteligencja kodu (`oma-code`)
+## Inteligencja kodu (`oma-code`) {#code-intelligence-oma-code}
 
 To osobny test. 27 grudnia 2026 roku trzy narzędzia odpowiedziały na te same 883 pytania dotyczące dziewięciu publicznych repozytoriów w TypeScript lub JavaScript, Pythonie i Darcie: `oma-code 0.3.1`, Serena 2.1.0 oraz Gortex 0.64.14. Żadne narzędzie nie widziało wcześniej żadnego z tych pytań. Każde zapytano raz i liczy się pierwsza odpowiedź. Serenie zadano pytania o Pythona w dwóch konfiguracjach, po razie w każdej, i liczy się lepszy wynik.
 

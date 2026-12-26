@@ -8,7 +8,7 @@ description: Cách skill oma-market của oh-my-agent chạy nghiên cứu commu
 
 `oma-market` tìm pain point, xu hướng, sentiment về đối thủ và chủ đề được quan tâm trong khoảng N ngày, dựa trên các nguồn cộng đồng và số liệu engagement thực tế. Các nguồn gồm Reddit (upvote và top comment), X, YouTube transcript, TikTok, Instagram, Hacker News, Polymarket, GitHub, arXiv, Techmeme, Digg, LinkedIn, StockTwits, Bluesky và web.
 
-Nghiên cứu chạy trên upstream [**last30days**](https://github.com/mvanhorn/last30days-skill) engine (MIT, Python 3.12+). oh-my-agent không fork dự án này: duy trì một bản sao được quản lý, áp dụng gate chủ đề trong mỗi lượt chạy và thêm lớp framework chiến lược. Tần suất release, số sao và độ phủ provider phụ thuộc dự án upstream và có thể thay đổi.
+Nghiên cứu chạy trên upstream [**last30days**](https://github.com/mvanhorn/last30days-skill) engine (MIT, Python 3.12+). oh-my-agent không fork dự án này: engine được cài dưới dạng agent skill thông qua [skills CLI](https://github.com/vercel-labs/skills), còn oh-my-agent áp dụng gate cho mỗi lượt chạy và thêm lớp framework chiến lược lên trên. Tần suất release, số sao và độ phủ provider phụ thuộc dự án upstream và có thể thay đổi.
 
 ---
 
@@ -120,7 +120,7 @@ flowchart TD
 | Topic bị detect-trap từ chối | Hiện reframe; engine không chạy. `--force` chỉ dùng sau explicit user reconfirmation |
 | Engine chưa được cài | `ok: false`; agent hỏi bạn rồi chạy `oma market update --yes` (cài bằng skills CLI) |
 | Không có Python 3.12+ | `ok: false` kèm install hint (brew / apt / `uv python install 3.12`), hoặc đặt `LAST30DAYS_PYTHON` / `market.python`; không thay bằng web-search-only |
-| Release check thất bại | Dùng cached engine, báo `stale` |
+| `oma market update` thất bại | Hiển thị lỗi của skills CLI; bản cài hiện có vẫn tiếp tục hoạt động |
 | Source không có key | Engine bỏ qua và liệt kê ở footer; bật qua upstream setup wizard |
 
 ---

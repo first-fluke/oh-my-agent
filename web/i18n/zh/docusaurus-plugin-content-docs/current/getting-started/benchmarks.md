@@ -111,7 +111,7 @@ done
 
 ---
 
-## 代码智能（`oma-code`）
+## 代码智能（`oma-code`） {#code-intelligence-oma-code}
 
 这是一项单独测试。2026 年 12 月 27 日，三个工具回答了针对 9 个 TypeScript 或 JavaScript、Python 和 Dart 公开仓库的同一批 883 个问题：`oma-code 0.3.1`、Serena 2.1.0 和 Gortex 0.64.14。没有任何工具事先见过这些问题。每个工具只问一次，以首次回答为准。Serena 在两种配置下各回答了一次 Python 问题，取表现更好的一次。
 

@@ -14,6 +14,8 @@ OMA đọc cấu hình dùng chung từ `.agents/oma-config.yaml`.
 
 Xem [Configuration reference](/docs/guide/configuration-reference) để biết key top-level và precedence đầy đủ.
 
+Các chủ đề cấu hình:
+
 1. Preset có sẵn và model mà mỗi role nhận được.
 2. Cách OMA resolve model và CLI cho một agent.
 3. Cấu hình local và preset FreeLLMAPI (`free`).

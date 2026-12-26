@@ -60,7 +60,7 @@ flowchart LR
 ```
 
 1. 加载 `.agents/results/plan-{sessionId}.json`，或你指定的、目标与本次请求相同的其他计划，并说明是哪一个。没有可用计划时，用同一个会话 ID 通过 `/plan` 创建；你会在任何智能体启动前看到该计划。
-2. 生成会话 ID（`YYYYMMDD-HHmmss`），或复用 `/oma-mode` 等调用方传入的 ID。
+2. 确定本次运行的[会话 ID](#session-id-strategy)。
 3. 选择每个任务需要的技能参考并记录任务：写入记忆目录中的 `task-board-{sessionId}.md`，在 Orca 会话中则记录为带依赖关系的 Orca Task。所选参考是协调者笔记，启动器不会强制执行。
 4. 按优先级层级调度智能体（先第 1 层，再第 2 层，依此类推），同层任务并行。每个智能体获得任务描述、API 契约、上下文和所选参考。在 Orca 中每个智能体都是 Orca worker；其他情况下，供应商匹配时是原生子智能体，否则使用 `oma agent spawn`。
 5. 等待智能体完成的消息。在 Orca 中，协调者结束本轮，worker 汇报或提问时由 Orca 唤醒。只有宿主不发送消息时，才以逐渐加长的间隔查询 `oma agent status`。

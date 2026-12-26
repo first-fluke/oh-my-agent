@@ -105,7 +105,7 @@ harness별 전체 서술, raw 점수, 스크린샷은 [`benchmarks/README.md`](h
 
 ---
 
-## 코드 인텔리전스 (`oma-code`)
+## 코드 인텔리전스 (`oma-code`) {#code-intelligence-oma-code}
 
 위 harness 시험과는 별도의 테스트입니다. 2026년 12월 27일, TypeScript 또는 JavaScript, Python, Dart로 작성된 공개 저장소 9곳에 대한 동일한 질문 883개에 세 도구(`oma-code 0.3.1`, Serena 2.1.0, Gortex 0.64.14)가 답했습니다. 세 도구 모두 이 질문들을 사전에 본 적이 없었습니다. 각 질문은 한 번씩만 물었고, 첫 번째 답변만 채점했습니다. Serena에는 Python 질문을 두 가지 설정으로 한 번씩 묻고, 더 나은 쪽을 표에 넣었습니다.
 
