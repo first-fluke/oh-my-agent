@@ -1,5 +1,12 @@
 # Changelog
 
+## [29.12.1](https://github.com/first-fluke/oh-my-agent/compare/cli-v29.12.0...cli-v29.12.1) (2026-12-26)
+
+
+### Bug Fixes
+
+* **cli:** refuse a claim file that an earlier run has left ([#1698](https://github.com/first-fluke/oh-my-agent/issues/1698)) ([52a7259](https://github.com/first-fluke/oh-my-agent/commit/52a7259567f3dd7b4116f41db1253ad080d41054))
+
 ## [29.12.0](https://github.com/first-fluke/oh-my-agent/compare/cli-v29.11.0...cli-v29.12.0) (2026-12-26)
 
 
