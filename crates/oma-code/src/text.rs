@@ -139,7 +139,7 @@ fn show(
         first.push_str(&format!(" in {}", count(files.len(), ("file", "files"))));
     }
     if let Results::Uses(uses) = results {
-        first.push_str(&in_other_ways(uses));
+        first.push_str(&by_kind(uses));
     }
     if omitted > 0 {
         first.push_str(&format!(", and {omitted} more that a larger `limit` shows"));
@@ -217,14 +217,35 @@ fn show(
     format!("{how}: {first}\n{excluded}{page}")
 }
 
-/// How many of these uses only name the symbol, in a text or in what a test puts in the place of its module.
-fn in_other_ways(uses: &[Shown<Use>]) -> String {
-    let number = |kind| uses.iter().filter(|found| found.item.kind == kind).count();
-    match (number(UseKind::Text), number(UseKind::Mock)) {
-        (0, 0) => String::new(),
-        (texts, 0) => format!(", {texts} of them in texts"),
-        (0, mocks) => format!(", {mocks} of them in mocks"),
-        (texts, mocks) => format!(", {texts} of them in texts and {mocks} in mocks"),
+/// How many of these uses do what: ` (2 reads, 1 call)`.
+fn by_kind(uses: &[Shown<Use>]) -> String {
+    let mut numbers = BTreeMap::new();
+    for found in uses {
+        *numbers.entry(found.item.kind).or_insert(0) += 1;
+    }
+    let numbers = numbers.into_iter();
+    let numbers: Vec<_> = numbers.map(|(kind, of)| count(of, noun(kind))).collect();
+    if numbers.is_empty() {
+        String::new()
+    } else {
+        format!(" ({})", numbers.join(", "))
+    }
+}
+
+/// What one and several uses of a kind are called.
+fn noun(kind: UseKind) -> Noun {
+    match kind {
+        UseKind::Read => ("read", "reads"),
+        UseKind::Write => ("write", "writes"),
+        UseKind::Call => ("call", "calls"),
+        UseKind::Type => ("type", "types"),
+        UseKind::Label => ("named argument", "named arguments"),
+        UseKind::Parameter => ("parameter", "parameters"),
+        UseKind::Declaration => DECLARATIONS,
+        UseKind::Import => ("import", "imports"),
+        UseKind::Text => ("text", "texts"),
+        UseKind::Mock => ("mock", "mocks"),
+        UseKind::Use => ("other", "others"),
     }
 }
 
@@ -308,24 +329,29 @@ fn fill(page: &mut String, items: &[Item<'_>], most: usize) -> usize {
     items.len()
 }
 
-/// The same for places alone, all of a file in one line.
+/// The same for places alone, all of a file in one line: `src/a.ts: read 5:44, 8:31; import 1:10`.
 fn fill_places(page: &mut String, uses: &[Shown<Use>], most: usize) -> usize {
-    let mut file = None;
-    for (number, found) in uses.iter().enumerate() {
-        let place = &found.item.place;
-        let end = page.len();
-        if file.replace(&place.path) == Some(&place.path) {
-            page.push_str(&format!(", {}", place.at));
-        } else {
-            page.push_str(&format!("\n{place}"));
-        }
-        if page.len() > most {
-            page.truncate(end);
-            return number;
+    let mut number = 0;
+    for file in uses.chunk_by(|one, next| one.item.place.path == next.item.place.path) {
+        let mut file: Vec<_> = file.iter().map(|found| &found.item).collect();
+        file.sort_by_key(|one| one.kind);
+        let mut last = None;
+        for Use { place, kind } in file {
+            let (end, (word, _)) = (page.len(), noun(*kind));
+            page.push_str(&match last.replace(kind) {
+                None => format!("\n{}: {word} {}", place.path, place.at),
+                Some(last) if last == kind => format!(", {}", place.at),
+                Some(_) => format!("; {word} {}", place.at),
+            });
+            if page.len() > most {
+                page.truncate(end);
+                return number;
+            }
+            number += 1;
         }
     }
     page.push('\n');
-    uses.len()
+    number
 }
 
 fn items<'a>(question: Option<&Question>, results: &'a Results) -> (Noun, Vec<Item<'a>>) {
@@ -436,10 +462,15 @@ fn matches(found: &[Match]) -> Vec<Item<'_>> {
     items
 }
 
+/// `12:7 read: return total;`
 fn use_of(found: &Shown<Use>) -> Item<'_> {
+    let Use { place, kind } = &found.item;
+    let (at, (word, _)) = (place.at, noun(*kind));
+    let line = found.text.as_deref();
+    let line = line.map(|line| format!(": {}", around(line, at.column())));
     Item {
-        file: found.item.place.path.as_str().into(),
-        text: shown(found.item.place.at, found.text.as_deref()),
+        file: place.path.as_str().into(),
+        text: format!("{at} {word}{}", line.unwrap_or_default()),
         ..Item::default()
     }
 }

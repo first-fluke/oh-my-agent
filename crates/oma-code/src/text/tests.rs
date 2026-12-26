@@ -46,10 +46,16 @@ fn used(file: &str, line: u32, column: u32, text: &str) -> Shown<Use> {
     Shown {
         item: Use {
             place: place(file, line, column),
-            kind: UseKind::Use,
+            kind: UseKind::Read,
         },
         text: Some(text.into()),
     }
+}
+
+fn used_as(kind: UseKind, file: &str, line: u32, column: u32, text: &str) -> Shown<Use> {
+    let mut found = used(file, line, column, text);
+    found.item.kind = kind;
+    found
 }
 
 fn hit(line: u32, text: &str, before: &[&str], after: &[&str]) -> Match {
@@ -77,50 +83,66 @@ fn symbol(name: &str, kind: SymbolKind, lines: (u32, u32), flags: &[Flag]) -> Sy
 #[test]
 fn uses_file_by_file() {
     let uses = vec![
-        used("src/a.ts", 3, 10, "import { Cart } from \"./cart\";"),
-        used("src/a.ts", 9, 5, "\tnew Cart()"),
+        used_as(
+            UseKind::Import,
+            "src/a.ts",
+            3,
+            10,
+            "import { Cart } from \"./cart\";",
+        ),
+        used_as(UseKind::Call, "src/a.ts", 9, 5, "\tnew Cart()"),
         used("src/b.ts", 1, 1, "Cart"),
     ];
-    let expected = r#"Complete: 3 uses in 2 files.
+    let expected = r#"Complete: 3 uses in 2 files (1 read, 1 call, 1 import).
 
 src/a.ts
-3:10: import { Cart } from "./cart";
-9:5: 	new Cart()
+3:10 import: import { Cart } from "./cart";
+9:5 call: 	new Cart()
 
 src/b.ts
-1:1: Cart
+1:1 read: Cart
 "#;
     assert_eq!(complete(Results::Uses(uses)), expected);
     assert_eq!(complete(Results::Uses(vec![])), "Complete: no uses.\n");
 }
 
-/// Whoever compares two answers wants to know how many of the places are uses for a compiler.
+/// Whoever changes a declaration has to change the places of some kinds, and leaves the others as they are.
 #[test]
-fn names_in_texts_are_counted_apart() {
-    let first = |kinds: &[UseKind]| {
-        let uses = (1..).zip(kinds).map(|(line, kind)| {
-            let mut found = used("a.ts", line, 1, "here");
-            found.item.kind = *kind;
-            found
-        });
-        let text = complete(Results::Uses(uses.collect()));
-        text.lines().next().unwrap().to_owned()
-    };
-    let (text, mock) = (UseKind::Text, UseKind::Mock);
-    for (kinds, expected) in [
-        (&[UseKind::Use, UseKind::Import][..], "2 uses in 1 file."),
-        (
-            &[UseKind::Use, text, text],
-            "3 uses in 1 file, 2 of them in texts.",
-        ),
-        (&[mock], "1 use in 1 file, 1 of them in mocks."),
-        (
-            &[UseKind::Use, text, mock],
-            "3 uses in 1 file, 1 of them in texts and 1 in mocks.",
-        ),
-    ] {
-        assert_eq!(first(kinds), format!("Complete: {expected}"));
-    }
+fn every_kind_of_use() {
+    let kinds = [
+        UseKind::Use,
+        UseKind::Mock,
+        UseKind::Text,
+        UseKind::Import,
+        UseKind::Declaration,
+        UseKind::Parameter,
+        UseKind::Label,
+        UseKind::Type,
+        UseKind::Call,
+        UseKind::Write,
+        UseKind::Read,
+        UseKind::Read,
+    ];
+    let uses = (1..).zip(kinds);
+    let uses = uses.map(|(line, kind)| used_as(kind, "a.ts", line, 1, "here"));
+    let expected = "Complete: 12 uses in 1 file (2 reads, 1 write, 1 call, 1 type, 1 named argument, 1 parameter, \
+        1 declaration, 1 import, 1 text, 1 mock, 1 other).
+
+a.ts
+1:1 other: here
+2:1 mock: here
+3:1 text: here
+4:1 import: here
+5:1 declaration: here
+6:1 parameter: here
+7:1 named argument: here
+8:1 type: here
+9:1 call: here
+10:1 write: here
+11:1 read: here
+12:1 read: here
+";
+    assert_eq!(complete(Results::Uses(uses.collect())), expected);
 }
 
 fn open(item: Open, text: &str) -> Shown<Open> {
@@ -147,24 +169,25 @@ fn what_is_open_comes_last() {
     let rest = "
 
 b.py
-5:18:     return order.total()
+5:18 read:     return order.total()
 
 Open, the type of `x` is not known:
 b.py
 9:18:     return x.total()
 ";
-    let first = "Complete except for 1 place: 1 use in 1 file. What could not be decided is at the end and can belong to \
-        the answer, too. Nothing else is missing.";
+    let first = "Complete except for 1 place: 1 use in 1 file (1 read). What could not be decided is at the end and can \
+        belong to the answer, too. Nothing else is missing.";
     assert_eq!(incomplete(some(), one.clone(), 0), format!("{first}{rest}"));
-    let first = "Complete except for 1 place and 1 file: 1 use in 1 file, but cannot read c.py: Permission denied. What \
-        else could not be decided is at the end and can belong to the answer, too. Nothing else is missing.";
+    let first = "Complete except for 1 place and 1 file: 1 use in 1 file (1 read), but cannot read c.py: Permission \
+        denied. What else could not be decided is at the end and can belong to the answer, too. Nothing else is \
+        missing.";
     assert_eq!(
         incomplete(some(), both.clone(), 0),
         format!("{first}{rest}")
     );
     // Then more is missing, and nobody may take it for complete.
-    let first = "INCOMPLETE: 1 use in 1 file, and 7 more that a larger `limit` shows, but cannot read c.py: Permission \
-        denied. 1 place could not be decided and can belong to the answer, too: see the end.";
+    let first = "INCOMPLETE: 1 use in 1 file (1 read), and 7 more that a larger `limit` shows, but cannot read c.py: \
+        Permission denied. 1 place could not be decided and can belong to the answer, too: see the end.";
     assert_eq!(incomplete(some(), both, 7), format!("{first}{rest}"));
 
     // With nothing else to say, these places are all there is to look at.
@@ -242,8 +265,8 @@ fn what_an_answer_is_about() {
         note: note.clone(),
         excluded: vec![],
     };
-    let places = "\na.ts\n3:10: const { total } = cart;\n";
-    let first = "Complete: 1 use in 1 file. These are the uses of both.\n";
+    let places = "\na.ts\n3:10 read: const { total } = cart;\n";
+    let first = "Complete: 1 use in 1 file (1 read). These are the uses of both.\n";
     assert_eq!(text(None, &complete), format!("{first}{places}"));
 
     let untyped = Open::at(path("b.ts"), at(1, 1), Why::Untyped, "no type");
@@ -254,8 +277,8 @@ fn what_an_answer_is_about() {
         note,
         excluded: vec![],
     };
-    let first = "Complete except for 1 place: 1 use in 1 file. These are the uses of both. What could not be decided \
-        is at the end and can belong to the answer, too. Nothing else is missing.";
+    let first = "Complete except for 1 place: 1 use in 1 file (1 read). These are the uses of both. What could not be \
+        decided is at the end and can belong to the answer, too. Nothing else is missing.";
     assert_eq!(text(None, &incomplete).lines().next(), Some(first));
 }
 
@@ -353,12 +376,12 @@ fn a_limit_holds_for_both_parts() {
         text(Some(&serde_json::from_value(question).unwrap()), &reply)
     };
     let some = ask(Some(2), 2, 5);
-    let expected = "INCOMPLETE: 2 uses in 1 file, and 5 more that a larger `limit` shows. 50 places could not be \
-        decided and can belong to the answer, too: see the end.
+    let expected = "INCOMPLETE: 2 uses in 1 file (2 reads), and 5 more that a larger `limit` shows. 50 places could \
+        not be decided and can belong to the answer, too: see the end.
 
 a.ts
-1:1: here
-2:1: here
+1:1 read: here
+2:1 read: here
 
 Open, no type:
 b.ts
@@ -369,11 +392,13 @@ b.ts
 ";
     assert_eq!(some, expected);
     // All uses are here. What is missing are open places.
-    assert!(ask(Some(7), 7, 0).starts_with("INCOMPLETE: 7 uses in 1 file. 50 places could"));
+    assert!(
+        ask(Some(7), 7, 0).starts_with("INCOMPLETE: 7 uses in 1 file (7 reads). 50 places could")
+    );
     for limit in [None, Some(50), Some(500)] {
         let all = ask(limit, 7, 0);
         assert!(
-            all.starts_with("Complete except for 50 places: 7 uses in 1 file."),
+            all.starts_with("Complete except for 50 places: 7 uses in 1 file (7 reads)."),
             "{all}"
         );
         let lines: Vec<_> = (1..=50).map(|line: u32| line.to_string()).collect();
@@ -642,14 +667,26 @@ fn more_than_fits() {
     };
     let text = complete(Results::Uses(uses(2000)));
     assert!(
-        text.starts_with("Complete: 2000 uses in 1 file. These are the places without"),
+        text.starts_with(
+            "Complete: 2000 uses in 1 file (2000 reads). These are the places without"
+        ),
         "{text}"
     );
     assert_eq!(text.split(", ").count(), 2001);
     assert!(text.ends_with(", 1999:1, 2000:1\n"));
+    // All of a kind in a file stand together.
+    let mut some: Vec<_> = uses(2000);
+    some[1].item.kind = UseKind::Import;
+    some[2].item.kind = UseKind::Write;
+    let text = complete(Results::Uses(some));
+    assert!(text.contains("\n\na.ts: read 1:1, 4:1, 5:1, "), "{text}");
+    assert!(
+        text.ends_with(", 2000:1; write 3:1; import 2:1\n"),
+        "{text}"
+    );
     let text = complete(Results::Uses(uses(9000)));
     assert!(
-        text.starts_with("INCOMPLETE: 9000 uses in 1 file. Only the first "),
+        text.starts_with("INCOMPLETE: 9000 uses in 1 file (9000 reads). Only the first "),
         "{text}"
     );
 
@@ -661,9 +698,11 @@ fn more_than_fits() {
     let maybe: Vec<_> = (1..=1000).map(maybe).collect();
     for count in [1, 200, 2000] {
         let text = incomplete(Results::Uses(uses(count)), maybe.clone(), 0);
+        let number = |noun| super::count(count as usize, noun);
         let first = format!(
-            "INCOMPLETE: {} in 1 file.",
-            super::count(count as usize, ("use", "uses"))
+            "INCOMPLETE: {} in 1 file ({}).",
+            number(("use", "uses")),
+            number(("read", "reads"))
         );
         assert!(text.starts_with(&first), "{text}");
         assert!(text.contains(" 1000 places could not be decided"), "{text}");

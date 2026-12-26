@@ -154,8 +154,8 @@ pub const OFFERS: &[Offer] = &[
         operation: "references",
         title: "Find uses",
         help: "Finds every use of a symbol in the project, also under another name, and nothing that is only \
-               called the same. Uses in files that Git ignores are left out. Give the file that declares it and its \
-               name, or any place where it stands",
+               called the same. Each says what happens there: read, write, call, type, import and so on. Uses in files \
+               that Git ignores are left out. Give the file that declares it and its name, or any place where it stands",
         fields: &[
             PATH,
             field("name", Kind::Text, NAME),

@@ -22,6 +22,13 @@ pub fn tree(name: &str, text: &str) -> Tree {
     Tree::new(Parsed::of(name, text))
 }
 
+/// The same without the only `|`, which marks the end of a name, and where that ends in UTF-16 units.
+pub fn marked(name: &str, text: &str) -> (Tree, u32) {
+    let (before, behind) = text.split_once('|').expect("a place is marked");
+    let end = u32::try_from(before.encode_utf16().count()).unwrap();
+    (tree(name, &format!("{before}{behind}")), end)
+}
+
 /// The same with its path.
 pub fn file(path: &str, text: &str) -> Rc<File> {
     File::new(Parsed::of(path, text), None)

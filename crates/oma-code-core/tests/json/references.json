@@ -18,7 +18,7 @@
         "path": "src/checkout.ts",
         "line": 3,
         "column": 27,
-        "kind": "use",
+        "kind": "type",
         "text": "export function pay(cart: Cart): number {"
       }
     ]

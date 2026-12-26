@@ -27,6 +27,7 @@ use crate::doubt::MOVED;
 use crate::engine::Failure;
 use crate::graph::{self, Graph, Rivals, Scanned, is_mixed};
 use crate::judge::{Judge, Places, UNSEEN, Verdict, member};
+use crate::kind::kind;
 use crate::names::{Finder, Names, Reach, Texts};
 use crate::narrow::Narrowed;
 use crate::own::Own;
@@ -173,9 +174,10 @@ impl Doubt {
 /// What is known about the uses of a symbol.
 #[derive(Default)]
 pub(crate) struct Known {
+    /// Nobody has looked yet what happens there.
     uses: Places,
-    /// Places that name it although nobody gets it there, see [`Verdict::Named`].
-    named: BTreeMap<UseKind, Places>,
+    /// The others, also those that name it although nobody gets it there, see [`Verdict::Named`].
+    kinds: BTreeMap<UseKind, Places>,
     pub(crate) doubts: Vec<Doubt>,
     /// What else is open: files that nobody could read, and places that are not for this compiler.
     open: Vec<Open>,
@@ -188,10 +190,10 @@ impl Known {
         for (file, places) in other.uses {
             self.uses.entry(file).or_default().extend(places);
         }
-        for (kind, places) in other.named {
-            let named = self.named.entry(kind).or_default();
+        for (kind, places) in other.kinds {
+            let known = self.kinds.entry(kind).or_default();
             for (file, places) in places {
-                named.entry(file).or_default().extend(places);
+                known.entry(file).or_default().extend(places);
             }
         }
         self.doubts.extend(other.doubts);
@@ -201,7 +203,7 @@ impl Known {
 
     /// All places of which it is certain that they have to do with it.
     fn found(&self) -> impl Iterator<Item = &Places> {
-        iter::once(&self.uses).chain(self.named.values())
+        iter::once(&self.uses).chain(self.kinds.values())
     }
 
     /// Adds what the compiler says about these places.
@@ -218,8 +220,7 @@ impl Known {
                     continue;
                 }
                 Verdict::Named(kind) => {
-                    let named = self.named.entry(kind).or_default();
-                    named.entry(file).or_default().push(place);
+                    self.add(kind, file, place);
                     continue;
                 }
                 Verdict::Other | Verdict::Undeclared(_) => continue,
@@ -238,8 +239,13 @@ impl Known {
         }
     }
 
+    fn add(&mut self, kind: UseKind, file: ProjectPath, place: Range<u32>) {
+        let known = self.kinds.entry(kind).or_default();
+        known.entry(file).or_default().push(place);
+    }
+
     /// Adds words like `this` and `super`.
-    fn add(&mut self, file: &ProjectPath, words: &[Node]) {
+    fn add_words(&mut self, file: &ProjectPath, words: &[Node]) {
         if !words.is_empty() {
             let places = words.iter().map(|word| word.word());
             self.uses.entry(file.clone()).or_default().extend(places);
@@ -423,15 +429,24 @@ impl<'q> Search<'q> {
         };
         let asked = source.asked(*at)?;
         if asked.is_constructor {
-            return Ok(self.constructor(compiler, asked.subjects)?);
+            let mut known = self.constructor(compiler, asked.subjects)?;
+            self.look(compiler, &mut known, false)?;
+            return Ok(known);
         }
         let mut known = Known::default();
         for subject in &asked.subjects {
-            known.join(self.follow(compiler, subject)?);
+            let mut found = self.follow(compiler, subject)?;
             let class = source.tree.around(subject.begin).parent();
             if is_class(class) {
-                known.add(path, &selves(class));
+                found.add_words(path, &selves(class));
             }
+            if let Some(uses) = found.uses.get_mut(path) {
+                // In `exports.total = function total() {}` both names are the declaration.
+                let is_own = |begin| asked.subjects.iter().any(|one| one.begin == begin);
+                uses.retain(|place| !is_own(place.start));
+            }
+            self.look(compiler, &mut found, subject.is_member)?;
+            known.join(found);
         }
         // `module.exports = require("./cart")`: who asks for this module gets no uses of the other one.
         let assignments = asked.subjects.iter();
@@ -448,12 +463,29 @@ impl<'q> Search<'q> {
                 });
             }
         }
-        if let Some(uses) = known.uses.get_mut(path) {
-            // In `exports.total = function total() {}` both names are the declaration.
-            let is_own = |begin| asked.subjects.iter().any(|one| one.begin == begin);
-            uses.retain(|place| !is_own(place.start));
-        }
         Ok(known)
+    }
+
+    /// Looks what happens in the places that use it, right behind the search, because then the compiler has most of these
+    /// files.
+    fn look(&self, compiler: &Compiler, known: &mut Known, is_member: bool) -> Result<(), Failure> {
+        for (file, places) in std::mem::take(&mut known.uses) {
+            let (text, statements) = (self.texts.text(&file), self.texts.statements(&file));
+            let loaded = compiler.tree_of(&file)?;
+            for place in places {
+                let kind = if statements.passes(text.from_utf16(place.start)) {
+                    UseKind::Import
+                } else {
+                    // `this` and `super` are no names.
+                    let name = Some(loaded.tree.name_at(place.end));
+                    let name = name.filter(|name| !name.is_missing());
+                    let name = name.unwrap_or_else(|| loaded.tree.around(place.start));
+                    kind(name, is_member)
+                };
+                known.add(kind, file.clone(), place);
+            }
+        }
+        Ok(())
     }
 
     /// Finds the uses of a declaration by its names.
@@ -924,7 +956,7 @@ impl<'q> Search<'q> {
             known.open.extend(found.open);
             let own = compiler.tree_of(&class.file)?;
             let own = own.tree.around(class.begin).parent();
-            known.add(&class.file, &makes_itself(own));
+            known.add_words(&class.file, &makes_itself(own));
             for (file, places) in found.uses {
                 let loaded = compiler.tree_of(&file)?;
                 let tree = &loaded.tree;
@@ -936,7 +968,7 @@ impl<'q> Search<'q> {
                     } else if heir.is_missing() {
                         continue;
                     } else if let Some(supers) = supers(heir) {
-                        known.add(&file, &supers);
+                        known.add_words(&file, &supers);
                     } else {
                         // Whoever makes this one calls the same constructor.
                         let (text, statements) =
@@ -983,34 +1015,19 @@ impl<'q> Search<'q> {
         known
             .doubts
             .retain(|doubt| !is_found(doubt) && is_new(doubt));
-        let mut uses = BTreeSet::new();
-        for (file, places) in known.uses {
-            let (text, statements) = (self.texts.text(&file), self.texts.statements(&file));
-            for place in places {
-                let at = text.from_utf16(place.start);
-                let kind = match statements.passes(at) {
-                    true => UseKind::Import,
-                    false => UseKind::Use,
-                };
-                let (path, at) = (file.clone(), text.position(at));
-                uses.insert(Use {
-                    place: Place { path, at },
-                    kind,
-                });
-            }
-        }
-        let plain: HashSet<_> = uses.iter().map(|one| one.place.clone()).collect();
-        for (kind, places) in known.named {
+        let mut uses = BTreeMap::new();
+        for (kind, places) in known.kinds {
             for (path, places) in places {
                 let text = self.texts.text(&path);
-                let places = places.into_iter().map(|place| Place {
-                    path: path.clone(),
-                    at: text.position(text.from_utf16(place.start)),
-                });
-                let others = places.filter(|place| !plain.contains(place));
-                uses.extend(others.map(|place| Use { place, kind }));
+                for place in places {
+                    let at = text.position(text.from_utf16(place.start));
+                    let path = path.clone();
+                    // Where it is several things at once the first kind counts, and a text comes behind all real uses.
+                    uses.entry(Place { path, at }).or_insert(kind);
+                }
             }
         }
+        let uses = uses.into_iter().map(|(place, kind)| Use { place, kind });
         let mut open = known.open;
         for doubt in known.doubts {
             let text = self.texts.text(&doubt.file);
@@ -1022,7 +1039,7 @@ impl<'q> Search<'q> {
             let (one, other) = ((&a.path, a.at, a.why), (&b.path, b.at, b.why));
             one.cmp(&other).then_with(|| a.message.cmp(&b.message))
         });
-        Found::new(uses.into_iter().collect(), open)
+        Found::new(uses.collect(), open)
     }
 }
 

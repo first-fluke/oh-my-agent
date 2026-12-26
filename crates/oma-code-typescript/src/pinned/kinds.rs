@@ -43,6 +43,7 @@ impl Kind {
     pub const COMPUTED_PROPERTY_NAME: Kind = Kind(168);
     pub const TYPE_PARAMETER: Kind = Kind(169);
     pub const PARAMETER: Kind = Kind(170);
+    pub const DECORATOR: Kind = Kind(171);
     pub const PROPERTY_SIGNATURE: Kind = Kind(172);
     pub const PROPERTY_DECLARATION: Kind = Kind(173);
     pub const METHOD_SIGNATURE: Kind = Kind(174);
@@ -88,6 +89,7 @@ impl Kind {
     pub const PARENTHESIZED_EXPRESSION: Kind = Kind(218);
     pub const FUNCTION_EXPRESSION: Kind = Kind(219);
     pub const ARROW_FUNCTION: Kind = Kind(220);
+    pub const DELETE_EXPRESSION: Kind = Kind(221);
     pub const TYPE_OF_EXPRESSION: Kind = Kind(222);
     pub const VOID_EXPRESSION: Kind = Kind(223);
     pub const AWAIT_EXPRESSION: Kind = Kind(224);

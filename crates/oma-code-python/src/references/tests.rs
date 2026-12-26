@@ -15,8 +15,8 @@ use std::process::{Stdio, exit};
 
 use oma_code_core::testing::{Project, helper, work};
 use oma_code_core::{
-    Answer, Context, Flag, Language, Limits, Open, Place, Symbol, SymbolKind, Use, UseKind, Why,
-    Word, own_memory_mb, with_room,
+    Answer, Context, Flag, Language, Limits, Open, Place, Symbol, SymbolKind, Use, Why, Word,
+    own_memory_mb, with_room,
 };
 use oma_code_syntax::Outline;
 
@@ -2425,26 +2425,20 @@ fn places_and_kinds() {
     let show = |name, line| {
         let (uses, open) = ask(&project, "a.py", name, line);
         assert_eq!(open, []);
-        let uses = uses.iter().map(|one| {
-            let kind = match one.kind {
-                UseKind::Use => "",
-                UseKind::Import => " import",
-                UseKind::Label => " label",
-                UseKind::Text | UseKind::Mock => unreachable!("only TypeScript has these"),
-            };
-            format!("{}{kind}", one.place)
-        });
+        let uses = uses
+            .iter()
+            .map(|one| format!("{} {:?}", one.place, one.kind));
         uses.collect::<Vec<_>>()
     };
     assert_eq!(
         show("größe", None),
         [
-            "a.py:2:13 import",
-            "b.py:1:15 import",
-            "b.py:1:24 import",
-            "b.py:1:27 import",
-            "b.py:2:7",
-            "b.py:2:28",
+            "a.py:2:13 Import",
+            "b.py:1:15 Import",
+            "b.py:1:24 Import",
+            "b.py:1:27 Import",
+            "b.py:2:7 Call",
+            "b.py:2:28 Read",
         ]
     );
 }
@@ -2452,7 +2446,7 @@ fn places_and_kinds() {
 /// A table is one statement. A question that goes through it once more for each use never ends in time.
 #[test]
 fn a_table_with_many_uses() {
-    let rows = "    Item('7', 7),\n".repeat(4000);
+    let rows = "    Item('7', 7),\n    [Item, 7],\n".repeat(2000);
     let project = Project::new(&[
         ("item.py", "class Item: ...\n"),
         (

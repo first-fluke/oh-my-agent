@@ -8,6 +8,7 @@ mod alone;
 mod classes;
 mod doubt;
 mod entries;
+mod kind;
 #[cfg(test)]
 mod tests;
 
@@ -831,14 +832,7 @@ impl Search<'_> {
             }
             let tokens = self.files.tokens(&spot.path)?;
             let token = tokens.at(spot.offset);
-            let kind = match token.map(|token| tokens.role_of(token)) {
-                Some(Role::Import) => UseKind::Import,
-                Some(Role::Argument) => UseKind::Label,
-                _ if token.is_some_and(|token| tokens.is(tokens.statement(token), "__all__")) => {
-                    UseKind::Import
-                }
-                _ => UseKind::Use,
-            };
+            let kind = token.map_or(UseKind::Use, |token| kind::kind(&tokens, token, self.asked));
             let place = Place {
                 path: spot.path.clone(),
                 at: tokens.source().position(spot.offset),

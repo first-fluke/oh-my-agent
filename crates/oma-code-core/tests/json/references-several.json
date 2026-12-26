@@ -12,14 +12,14 @@
         "path": "src/checkout.ts",
         "line": 4,
         "column": 11,
-        "kind": "use",
+        "kind": "read",
         "text": "  const { total } = cart;"
       },
       {
         "path": "src/checkout.ts",
         "line": 5,
         "column": 10,
-        "kind": "use",
+        "kind": "call",
         "text": "  return total();"
       }
     ],
