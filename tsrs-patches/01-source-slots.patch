@@ -1,0 +1,72 @@
+diff --git a/tsrs_ast-7.1.0/src/identifier.rs b/tsrs_ast-7.1.0/src/identifier.rs
+--- a/tsrs_ast-7.1.0/src/identifier.rs
++++ b/tsrs_ast-7.1.0/src/identifier.rs
+@@ -34,12 +34,26 @@
+     len: AtomicUsize,
+ }
+
+-// Zero-initialized, so untouched pages cost nothing. A text is registered by the thread that parses it, before any
+-// identifier of it exists; other threads reach those identifiers only through the synchronization that hands them
+-// the AST (end of the parse phase, the lazy JSDoc cache's lock), so relaxed accesses suffice.
+-static SOURCE_TEXTS: [SourceTextSlot; SOURCE_TEXTS_CAP] = [const {
+-    SourceTextSlot { ptr: AtomicPtr::new(std::ptr::null_mut()), len: AtomicUsize::new(0) }
+-}; SOURCE_TEXTS_CAP];
++// Windows charges for the full zero-initialized image. Materialize a segment only once
++// a source file needs it. A registered slot keeps its address until the process exits.
++const SLOTS: usize = 1024;
++type Segment = std::sync::OnceLock<Box<[SourceTextSlot]>>;
++static SOURCE_TEXTS: [Segment; SOURCE_TEXTS_CAP / SLOTS] = [const { Segment::new() }; SOURCE_TEXTS_CAP / SLOTS];
++
++#[inline]
++fn source_slot(index: u32) -> &'static SourceTextSlot {
++    let i = index as usize;
++    let segment = SOURCE_TEXTS[i / SLOTS].get_or_init(|| {
++        (0..SLOTS)
++            .map(|_| SourceTextSlot {
++                ptr: AtomicPtr::new(std::ptr::null_mut()),
++                len: AtomicUsize::new(0),
++            })
++            .collect()
++    });
++    &segment[i % SLOTS]
++}
++
+ static SOURCE_TEXT_COUNT: AtomicU32 = AtomicU32::new(0);
+
+ /// Registers a file's text for compact identifiers; `NO_SOURCE_TEXT` once the table is full (identifiers of later
+@@ -50,7 +64,7 @@
+     else {
+         return NO_SOURCE_TEXT;
+     };
+-    let slot = &SOURCE_TEXTS[index as usize];
++    let slot = source_slot(index);
+     slot.ptr.store(text.as_ptr().cast_mut(), Relaxed);
+     slot.len.store(text.len(), Relaxed);
+     index
+@@ -60,7 +74,7 @@
+ // pointer into freed memory. The index is not reused.
+ pub fn unregister_source_text(index: u32) {
+     if (index as usize) < SOURCE_TEXTS_CAP {
+-        let slot = &SOURCE_TEXTS[index as usize];
++        let slot = source_slot(index);
+         slot.len.store(0, Relaxed);
+         slot.ptr.store(std::ptr::null_mut(), Relaxed);
+     }
+@@ -68,7 +82,7 @@
+
+ #[inline]
+ fn source_text_ptr(index: u32) -> *const u8 {
+-    SOURCE_TEXTS[index as usize].ptr.load(Relaxed)
++    source_slot(index).ptr.load(Relaxed)
+ }
+
+ #[inline]
+@@ -77,7 +91,7 @@
+     reason = "from_utf8 re-validates the whole file text on every call: 291 G -> 1,247 G instructions, one checker (notes/lint-paydown-compiler.md)"
+ )]
+ fn source_text(index: u32) -> &'static str {
+-    let slot = &SOURCE_TEXTS[index as usize];
++    let slot = source_slot(index);
+     // SAFETY: the slot was stored from a `&'static str` by `register_source_text` (see the static's comment).
+     unsafe {
+         std::str::from_utf8_unchecked(std::slice::from_raw_parts(

@@ -1,0 +1,50 @@
+diff --git a/tsrs_parser-7.1.0/src/parser_1.rs b/tsrs_parser-7.1.0/src/parser_1.rs
+--- a/tsrs_parser-7.1.0/src/parser_1.rs
++++ b/tsrs_parser-7.1.0/src/parser_1.rs
+@@ -319,7 +319,7 @@
+     }
+ }
+
+-fn parse_source_file_static(
++pub fn parse_source_file_static(
+     opts: SourceFileParseOptions,
+     source_text: &'static str,
+     script_kind: ScriptKind,
+diff --git a/tsrs_parser-7.1.0/src/lib.rs b/tsrs_parser-7.1.0/src/lib.rs
+--- a/tsrs_parser-7.1.0/src/lib.rs
++++ b/tsrs_parser-7.1.0/src/lib.rs
+@@ -10,7 +10,7 @@
+ pub(crate) use parser_1::{Parser, ParsingContext};
+ pub use parser_1::{
+     enable_lazy_dts, parse_isolated_entity_name, parse_source_file, parse_source_file_embedded,
+-    parse_source_file_keep_text, parse_source_file_owned,
++    parse_source_file_keep_text, parse_source_file_owned, parse_source_file_static,
+ };
+ pub(crate) use types::ParseFlags;
+ pub use utilities::get_jsdoc_comment_ranges;
+diff --git a/tsrs_project-7.1.0/src/parsecache.rs b/tsrs_project-7.1.0/src/parsecache.rs
+--- a/tsrs_project-7.1.0/src/parsecache.rs
++++ b/tsrs_project-7.1.0/src/parsecache.rs
+@@ -208,16 +208,19 @@
+     let parse_regions = Arc::clone(&regions);
+     let mut cache =
+         new_ref_count_cache(options, move |key: &ParseCacheKey, fh: Arc<dyn FileHandle>| {
+-            let text = fh.content();
++            // Experiment for a process serving one question only. Keep the file handle alive
++            // until exit so the parser can borrow its buffer for the entire process lifetime.
++            let owner: &'static Arc<dyn FileHandle> = Box::leak(Box::new(fh));
++            let text = owner.content();
+             let region = Region::new(file_region_first_chunk(text.len()));
+             let file = {
+                 let _scope = region.enter();
+-                let file = tsrs_parser::parse_source_file(
++                let file = tsrs_parser::parse_source_file_static(
+                     key.source_file_parse_options.clone(),
+                     text,
+                     key.script_kind,
+                 );
+-                file.hash.set(fh.hash());
++                file.hash.set(owner.hash());
+                 tsrs_binder::bind_source_file(file);
+                 file
+             };

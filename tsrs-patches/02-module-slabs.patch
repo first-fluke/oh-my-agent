@@ -1,0 +1,24 @@
+diff --git a/tsrs_module-7.1.0/src/cache.rs b/tsrs_module-7.1.0/src/cache.rs
+--- a/tsrs_module-7.1.0/src/cache.rs
++++ b/tsrs_module-7.1.0/src/cache.rs
+@@ -163,7 +163,7 @@
+         }
+         let region = self
+             .entries_region
+-            .get_or_init(|| tsrs_core::arena::Region::new_in_large_slabs(16 << 10));
++            .get_or_init(|| tsrs_core::arena::Region::new(16 << 10));
+         // Entered only to copy the entry, never while resolving or reading files.
+         let _scope = region.enter();
+         let copy = |s: &'static str| if s.is_empty() { "" } else { tsrs_core::alloc_str(s) };
+diff --git a/tsrs_module-7.1.0/src/packagejson/cache.rs b/tsrs_module-7.1.0/src/packagejson/cache.rs
+--- a/tsrs_module-7.1.0/src/packagejson/cache.rs
++++ b/tsrs_module-7.1.0/src/packagejson/cache.rs
+@@ -251,7 +251,7 @@
+     ) -> P<InfoCacheEntry> {
+         let region = self
+             .entries_region
+-            .get_or_init(|| tsrs_core::arena::Region::new_in_large_slabs(4 << 10));
++            .get_or_init(|| tsrs_core::arena::Region::new(4 << 10));
+         let _scope = region.enter();
+         // The file was read and parsed before taking the region lock. Another worker may have filled the cache;
+         // discard that worker's losing parsed value before allocating it in the arena.

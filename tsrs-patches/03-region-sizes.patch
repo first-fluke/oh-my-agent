@@ -1,0 +1,74 @@
+diff --git a/tsrs_core-7.1.0/src/arena.rs b/tsrs_core-7.1.0/src/arena.rs
+--- a/tsrs_core-7.1.0/src/arena.rs
++++ b/tsrs_core-7.1.0/src/arena.rs
+@@ -30,7 +30,7 @@
+ use std::sync::atomic::{AtomicBool, AtomicU8, AtomicUsize, Ordering};
+ use std::sync::{Arc, Condvar, Mutex, RwLock, Weak};
+
+-const FIRST_CHUNK: usize = 1 << 20;
++const FIRST_CHUNK: usize = 64 << 10;
+ const CHUNK_ALIGN: usize = 16;
+ const PAGE: usize = 4096;
+ /// Linux with compressed pointers: thread-arena chunks of at least this size (all but a thread's first chunk) are
+@@ -43,10 +43,10 @@
+ const HUGE_THREAD_CHUNK: Option<usize> = None;
+ /// Largest chunk a thread arena grows to in compressed mode (larger single allocations still get their own size).
+ #[cfg(compressed_ptrs)]
+-const MAX_CHUNK: usize = 64 << 20;
++const MAX_CHUNK: usize = 512 << 10;
+ /// 32-bit targets (wasm32) cap the doubling too: a doubled 1 GiB chunk would waste half of a 4 GiB address space.
+ #[cfg(all(not(compressed_ptrs), target_pointer_width = "32"))]
+-const MAX_CHUNK: usize = 64 << 20;
++const MAX_CHUNK: usize = 512 << 10;
+
+ /// Largest block size kept on a free list; classes are `size / 8`.
+ const MAX_FREE_SIZE: usize = 512;
+@@ -255,12 +255,12 @@
+         let prev = self.end.get().addr() - self.start.get().addr();
+         let need =
+             layout.size().checked_add(layout.align()).expect("arena allocation size overflow");
+-        // A region grows by a quarter of what it has (at least 4 KiB): many regions are small (one per parsed file),
++        // A region grows by an eighth of what it has (4 to 64 KiB): many regions are small (one per parsed file),
+         // and the unused tail of a doubled chunk would dominate their footprint.
+         // Compressed pointers: thread-arena chunks stop doubling at `MAX_CHUNK`, since every chunk takes its size out
+         // of the fixed reservation, touched or not.
+         let next = if self.is_region() {
+-            (self.capacity.get() / 4).max(PAGE)
++            (self.capacity.get() / 8).clamp(PAGE, 64 << 10)
+         } else {
+             #[cfg(any(compressed_ptrs, target_pointer_width = "32"))]
+             {
+@@ -268,7 +268,7 @@
+             }
+             #[cfg(not(any(compressed_ptrs, target_pointer_width = "32")))]
+             {
+-                prev * 2
++                (prev * 2).min(512 << 10)
+             }
+         };
+         self.new_chunk(next.max(need));
+@@ -583,7 +583,7 @@
+     retired: AtomicBool,
+ }
+
+-const SLAB_SIZE: usize = 1 << 20;
++const SLAB_SIZE: usize = 256 << 10;
+
+ /// Slab size of the regions of `Region::new_scratch_in_large_slabs` (the CLI's file regions, most of which are
+ /// retired once checked). A retired region's pages go back in one system call per run of neighbouring retired pages,
+diff --git a/tsrs_project-7.1.0/src/parsecache.rs b/tsrs_project-7.1.0/src/parsecache.rs
+--- a/tsrs_project-7.1.0/src/parsecache.rs
++++ b/tsrs_project-7.1.0/src/parsecache.rs
+@@ -244,10 +244,10 @@
+ }
+
+ // The text is copied into the region; text, AST and binder data take about 8 times the text (measured on the
+-// private monorepo: 7.8x on average). Regions grow by a quarter when this is exceeded, and the region is trimmed to
++// private monorepo: 7.8x on average). Regions grow by at most 64 KiB per ordinary chunk, then trim to
+ // what it used after binding.
+ fn file_region_first_chunk(text_len: usize) -> usize {
+-    text_len.saturating_mul(10).saturating_add(4 << 10).min(64 << 20)
++    text_len.saturating_mul(7).saturating_add(2 << 10).min(64 << 10)
+ }
+
+ // parsecache.go:84 (Go embeds the *RefCountCache; the methods below delegate to it.)
