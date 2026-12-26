@@ -44,6 +44,10 @@ pub struct Settings {
     /// Does one thing after the other. Otherwise, where types need each other in a circle, it depends on the fastest
     /// thread whether there is an error, and how `ty` words it.
     pub is_steady: bool,
+    /// Of the files that nobody has [written](Project::write) it reads only what others see of them, see
+    /// [`brief`](crate::brief). Every line stays where it is, but an offset can be another one. So this is for what is
+    /// wrong in the written ones, and for no place in others.
+    pub is_brief: bool,
     /// With more memory than this, in MB, the question ends.
     pub limit_mb: u32,
     /// How much this process uses now.
@@ -129,7 +133,8 @@ impl Project {
         known.map(places::together)
     }
 
-    /// What is wrong in these files.
+    /// What is wrong in these files. When it [reads only a part](Settings::is_brief) of the files on the disk, somebody
+    /// has to have written each of these.
     pub fn check(&mut self, files: &[String]) -> Said<Vec<Said<Vec<Finding>>>> {
         // With more threads `ty` does parts of a file at the same time. That takes more memory and hardly less time.
         start_threads(1);
@@ -281,7 +286,7 @@ fn bounds(settings: &Settings) -> (u32, u32) {
 }
 
 /// `ty` with nothing in memory yet but the settings.
-fn open(settings: &Settings, files: Files) -> Said<ProjectDatabase> {
+fn open(settings: &Settings, mut files: Files) -> Said<ProjectDatabase> {
     let folder = SystemPath::new(&settings.folder);
     let wrong = |error: &dyn std::fmt::Display| {
         format!("cannot work with the settings of this project: {error:#}")
@@ -294,9 +299,19 @@ fn open(settings: &Settings, files: Files) -> Said<ProjectDatabase> {
     metadata
         .apply_configuration_files(&files)
         .map_err(|e| wrong(&e))?;
+    files.is_brief = settings.is_brief && !needs_bodies(&metadata);
     let mut db = ProjectDatabase::fallible(metadata, files).map_err(|e| wrong(&e))?;
     db.set_check_mode(CheckMode::OpenFiles);
     Ok(db)
+}
+
+/// Does a setting, also one for a few files only, say that a function returns what its body does?
+fn needs_bodies(metadata: &ProjectMetadata) -> bool {
+    let options = metadata.to_merged_options();
+    let options = serde_json::to_string(options.options());
+    options.map_or(true, |options| {
+        options.contains(r#""return-type-inference":"always""#)
+    })
 }
 
 /// The threads among which `ty` itself divides work, with as much stack as in its own program.
@@ -331,16 +346,17 @@ mod tests {
     /// A project with these files, and `ty` with it in memory.
     fn begun(files: &[(&str, &str)]) -> (testing::Project, Project) {
         let project = testing::Project::new(files);
-        let begun = begun_with(&project, json!({}));
+        let begun = begun_with(&project, json!({}), false);
         (project, begun)
     }
 
-    fn begun_with(project: &testing::Project, own: Value) -> Project {
+    fn begun_with(project: &testing::Project, own: Value, is_brief: bool) -> Project {
         let begun = Project::begin(Settings {
             folder: absolute(project, ""),
             environment: None,
             own,
             is_steady: false,
+            is_brief,
             limit_mb: 1000,
             used_mb: || 0,
         });
@@ -422,6 +438,7 @@ mod tests {
         let mut ty = begun_with(
             &project,
             json!({ "environment": { "extra-paths": [site] } }),
+            false,
         );
         let [conftest, tests, stub] =
             ["conftest.py", "test_cart.py", "cart.pyi"].map(|file| absolute(&project, file));
@@ -443,6 +460,7 @@ mod tests {
             environment: None,
             own: json!({ "colour": 1 }),
             is_steady: false,
+            is_brief: false,
             limit_mb: 1000,
             used_mb: || 0,
         });
@@ -503,6 +521,204 @@ mod tests {
                 ("size", Severity::Hint, None),
             ]
         );
+    }
+
+    /// What `ty` says about each of these lines, which are a file beside the others. First when it gets the others as
+    /// they are, and then when it gets what somebody else sees of them.
+    fn said_both_ways(files: &[(&str, &str)], lines: &[&str]) -> [Vec<Vec<String>>; 2] {
+        let project = testing::Project::new(files);
+        let main = absolute(&project, "main.py");
+        let text = lines.join("\n");
+        [false, true].map(|is_brief| {
+            let mut ty = begun_with(&project, json!({}), is_brief);
+            ty.write(&main, &text).unwrap();
+            let found = ty.check(std::slice::from_ref(&main)).unwrap().remove(0);
+            let mut said = vec![vec![]; lines.len()];
+            for found in found.unwrap() {
+                let line = text[..found.from as usize].matches('\n').count();
+                let message = found.message.lines().next().unwrap_or_default();
+                said[line].push(message.to_owned());
+            }
+            said
+        })
+    }
+
+    /// One case for each reason why a body stays, and for what stands around the bodies.
+    #[test]
+    fn what_others_see_of_a_file() {
+        let shop = r#"
+import json
+from collections.abc import AsyncIterator, Callable
+from typing import Protocol, overload
+
+def text_of(function: Callable[[int], int]) -> Callable[[int], str]:
+    texts = {}
+    return lambda one: texts.setdefault(one, str(function(one)))
+
+def limit() -> int:
+    most = 3
+    return most
+
+@text_of
+def price(one: int) -> int:
+    two = one
+    return two
+
+def order(count=limit(), size: int = limit()):
+    print(count)
+    return count
+
+@overload
+def total(one: int) -> int: ...
+@overload
+def total(one: str) -> str:
+    """What it does."""
+def total(one: int | str) -> int | str:
+    print(one)
+    return one
+
+async def items(count: int) -> AsyncIterator[int]:
+    for one in range(count):
+        yield one
+
+async def item(count: int) -> int:
+    one = count
+    return one
+
+def begin() -> None:
+    global begun
+    begun = "now"
+
+def load() -> None:
+    import json.tool
+    print(json.tool)
+
+tool = json.tool
+
+class Base:
+    def __init__(self) -> None:
+        self.name: str = "cart"
+        self.size = limit()
+
+    def fill(this, one: bytes) -> None:
+        def fill() -> None:
+            this.nested = one
+        print([None for this.each in [one]])
+        this.filled = lambda: [one for this.listed in [one]]
+        fill()
+
+class Cart(Base):
+    @property
+    def total(self) -> int:
+        total = self.size
+        return total
+
+class Priced(Protocol):
+    def price(self) -> int: ...
+
+class Taxed(Protocol):
+    def tax(self) -> int:
+        raise NotImplementedError
+
+class Named(Protocol):
+    def name(self) -> str:
+        name = "cart"
+        return name
+
+class NoPrice(Priced): ...
+class NoTax(Taxed): ...
+class HasName(Named): ...
+"#;
+        let known = [
+            ("import shop; from typing import reveal_type", ""),
+            (
+                "reveal_type(shop.price)",
+                "Revealed type: `(int, /) -> str`",
+            ),
+            ("reveal_type(shop.price(1))", "Revealed type: `str`"),
+            (
+                "reveal_type(shop.order)",
+                "Revealed type: `def order(count=..., size: int = ...) -> Unknown`",
+            ),
+            ("reveal_type(shop.total(1))", "Revealed type: `int`"),
+            ("reveal_type(shop.total('1'))", "Revealed type: `str`"),
+            (
+                "reveal_type(shop.items(1))",
+                "Revealed type: `AsyncIterator[int]`",
+            ),
+            (
+                "reveal_type(shop.item(1))",
+                "Revealed type: `CoroutineType[Any, Any, int]`",
+            ),
+            (
+                "reveal_type(shop.begun)",
+                "Revealed type: `Literal[\"now\"]`",
+            ),
+            (
+                "reveal_type(shop.tool)",
+                "Revealed type: `<module 'json.tool'>`",
+            ),
+            ("reveal_type(shop.Cart().name)", "Revealed type: `str`"),
+            ("reveal_type(shop.Cart().size)", "Revealed type: `int`"),
+            ("reveal_type(shop.Cart().total)", "Revealed type: `int`"),
+            ("reveal_type(shop.Cart().each)", "Revealed type: `bytes`"),
+            (
+                "reveal_type(shop.Cart().filled)",
+                "Revealed type: `() -> list[bytes]`",
+            ),
+            // These two `ty` does not see. Their bodies stay all the same.
+            (
+                "shop.Cart().nested",
+                "Object of type `Cart` has no attribute `nested`",
+            ),
+            (
+                "shop.Cart().listed",
+                "Object of type `Cart` has no attribute `listed`",
+            ),
+            (
+                "shop.NoPrice()",
+                "Cannot instantiate `NoPrice` with unimplemented abstract method `price`",
+            ),
+            (
+                "shop.NoTax()",
+                "Cannot instantiate `NoTax` with unimplemented abstract method `tax`",
+            ),
+            ("shop.HasName()", ""),
+        ];
+        let expected = known.map(|(_, said)| match said {
+            "" => vec![],
+            said => vec![said.to_owned()],
+        });
+        for said in said_both_ways(&[("shop.py", shop)], &known.map(|(line, _)| line)) {
+            assert_eq!(said, expected);
+        }
+    }
+
+    /// When a setting says that a function returns what its body does, every body counts.
+    #[test]
+    fn settings_that_need_all_bodies() {
+        let always = "return-type-inference = \"always\"\n";
+        let settings = format!("[tool.ty.analysis]\n{always}");
+        let of_one = "[[tool.ty.overrides]]\ninclude = [\"shop.py\"]\n";
+        let of_one = format!("{of_one}[tool.ty.overrides.analysis]\n{always}");
+        let shop = "def total():\n    one = 1\n    return str(one)\n";
+        let script = format!("# /// script\n# [tool.ty.analysis]\n# {always}# ///\n{shop}");
+        for (settings, shop, expected) in [
+            ("", shop, "Unknown"),
+            (&settings, shop, "str"),
+            (&of_one, shop, "str"),
+            ("", &script, "str"),
+        ] {
+            let files = [("pyproject.toml", settings), ("shop.py", shop)];
+            let lines = [
+                "from typing import reveal_type; from shop import total",
+                "reveal_type(total())",
+            ];
+            let expected = [vec![], vec![format!("Revealed type: `{expected}`")]];
+            for said in said_both_ways(&files, &lines) {
+                assert_eq!(said, expected, "{settings} {shop}");
+            }
+        }
     }
 
     /// A thread takes what is there, and the answers stay in the order of the questions.

@@ -107,11 +107,13 @@ program has a locked file in the temporary folder, and the system opens the lock
 When the answer is out, its programs give their share back, because others wait for an answer. Only one process
 at a time goes on after that, for work that lasts or that was left for `afterwards`.
 
-`ty` is a part of `oma-code` and works in the process of the question, with a share from `work`. It reads the files by itself
-and never writes. A mistake of `ty` is an open place, and the question goes on. `ty` keeps whatever it has worked out, so
-before the process comes near its limit of memory an empty `ty` takes over and goes on with the places that are left. The
-types of Python that it brings along are in the program, and a file of them that an answer names has to be on the disk: it
-is written to `oma-code-<user>/types/<version>` in the temporary folder, and has the same path in every answer.
+`ty` is a part of `oma-code` and works in the process of the question, with a share from `work`. It reads the files by
+itself and never writes. A mistake of `ty` is an open place, and the question goes on. When a question is about errors,
+it gets the files that nobody asks about without the bodies of most functions: `oma-code-ty/src/brief.rs` says which of
+them stay. `ty` keeps whatever it has worked out, so before the process comes near its limit of memory an empty `ty`
+takes over and goes on with the places that are left. The types of Python that it brings along are in the program, and a
+file of them that an answer names has to be on the disk: it is written to `oma-code-<user>/types/<version>` in the
+temporary folder, and has the same path in every answer.
 
 When the analysis server of Dart starts, it looks at every file of its cache to remove the oldest of them. With a few apps
 these are 20,000 files. So it gets a folder with links to the folders of its cache, which nobody can list: it finds

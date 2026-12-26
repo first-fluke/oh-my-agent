@@ -18,6 +18,8 @@ use ruff_db::system::{
 };
 use ruff_notebook::{Notebook, NotebookError};
 
+use crate::brief::brief;
+
 #[derive(Debug, Clone)]
 pub struct Files {
     /// The other texts, and how many there were of each file. With another number it is another file for `ty`.
@@ -25,6 +27,8 @@ pub struct Files {
     /// The virtual environment. The question knows which one it is, and not what it was started with.
     environment: Option<String>,
     disk: OsSystem,
+    /// Does `ty` get the files on the disk without what nobody else sees of them?
+    pub is_brief: bool,
 }
 
 impl Files {
@@ -33,6 +37,7 @@ impl Files {
             texts: Arc::default(),
             environment,
             disk: OsSystem::new(folder),
+            is_brief: false,
         }
     }
 
@@ -65,7 +70,9 @@ impl System for Files {
                 // In the same way as everybody in `oma-code`, so that an offset means the same place. `ty` itself would
                 // not read a text in UTF-16, and count a byte order mark.
                 let text = SourceText::from_bytes(fs::read(path)?);
-                Ok(text.as_str().to_owned())
+                let is_brief = self.is_brief && path.extension() == Some("py");
+                let brief = is_brief.then(|| brief(text.as_str())).flatten();
+                Ok(brief.unwrap_or_else(|| text.as_str().to_owned()))
             }
         }
     }
@@ -149,5 +156,28 @@ impl System for Files {
 
     fn dyn_clone(&self) -> Box<dyn System> {
         Box::new(self.clone())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use oma_code_core::testing::Project;
+
+    use super::*;
+
+    /// A stub has no bodies, and a text that somebody has written is one that somebody asks about.
+    #[test]
+    fn whose_bodies_are_left_out() {
+        let text = "def total():\n    return 1\n";
+        let project = Project::new(&[("a.py", text), ("b.py", text), ("c.pyi", text)]);
+        let folder = SystemPathBuf::from_path_buf(project.root().path().to_owned()).unwrap();
+        let mut files = Files::new(&folder, None);
+        for is_brief in [false, true] {
+            files.is_brief = is_brief;
+            files.write(&folder.join("b.py"), text);
+            let is_whole = ["a.py", "b.py", "c.pyi"]
+                .map(|file| files.read_to_string(&folder.join(file)).unwrap() == text);
+            assert_eq!(is_whole, [!is_brief, true, true]);
+        }
     }
 }
