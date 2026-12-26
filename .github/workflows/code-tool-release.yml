@@ -72,10 +72,13 @@ jobs:
             os: macos-26-intel
             target: x86_64-apple-darwin
           # With musl everything is in the program, so the version of glibc on
-          # the computer does not matter.
+          # the computer does not matter. For arm64 the program always lies at
+          # the same place in memory. The one for x64 would be moved at every
+          # start, and has to write 60,000 addresses into itself then.
           - platform: linux-x64
             os: ubuntu-latest
             target: x86_64-unknown-linux-musl
+            flags: -C relocation-model=static
           - platform: linux-arm64
             os: ubuntu-26.04-arm
             target: aarch64-unknown-linux-musl
