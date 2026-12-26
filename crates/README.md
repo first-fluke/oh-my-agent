@@ -587,6 +587,17 @@ One cost of `oma-code` is not in the tables: the first question about errors in 
 analyzer is still empty. For five files of one project it took 0.6 to 13 s, depending on what the file imports, and up
 to 0.9 GB of memory. With the cache there it took 0.2 to 2.1 s and 0.2 GB.
 
+### In the hands of an agent
+
+These questions show whether an answer is right, not whether an agent works better with it. A small trial on 27 December
+2026 looked at that. Claude Code 2.1.358 with Sonnet 5.6 did three tasks in three public projects, one for each
+language: give a field another name everywhere, repair a fault, and list the lines that a change breaks. It did each
+task twice with text search alone, with `oma-code 0.3.1`, with Serena 2.1.0 and with Gortex 0.64.14. All 24 runs solved
+their task, so the trial says nothing about which tool helps to solve more. No tool made the work cheaper. Beside text
+search alone, `oma-code` cost 1.12 times as much (chance leaves 0.97 to 1.28 open), Serena 1.10 times (0.96 to 1.25),
+and Gortex 1.63 times (1.42 to 1.87). Gortex hardly ever reported an error after a change on the Windows computer of the
+trial, so its number can differ elsewhere.
+
 ### What is not fair or not certain
 
 - We wrote the questions and graded the answers ourselves. The questions and the names of the repositories are not

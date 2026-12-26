@@ -143,6 +143,10 @@ De mediaan voor één vraag wanneer alles warm is, en tussen haakjes de waarde w
 
 `oma-code` start voor elke vraag een nieuw proces, heeft geen index en houdt tussendoor geen geheugen vast. De andere twee zijn servers met een index. Op drie andere repositories gaf Serena zijn eerste antwoord na 5 tot 22 s en Gortex na 16 tot 47 s wanneer niets was voorbereid, tegenover 0.1 s voor `oma-code 0.3.0`. Aan het einde hielden de servers 0.2 tot 2.8 GB geheugen vast.
 
+### In handen van een agent
+
+Deze vragen laten zien of een antwoord klopt, niet of een agent er beter mee werkt. Een kleine proef op 27 december 2026 keek daarnaar: Claude Code met Sonnet 5.6 deed drie taken in drie openbare projecten, elk twee keer met alleen tekst zoeken, met `oma-code 0.3.1`, met Serena 2.1.0 en met Gortex 0.64.14. Alle 24 runs losten hun taak op, dus de proef zegt niets over welke tool helpt om er meer op te lossen. Geen enkele tool maakte het werk goedkoper. Vergeleken met alleen tekst zoeken kostte `oma-code` 1.12 keer zoveel, Serena 1.10 keer en Gortex 1.63 keer. Voor `oma-code` en Serena kan dit toeval zijn. Gortex meldde na een wijziging nauwelijks ooit een fout op de Windows-computer van de proef, dus zijn getal kan elders anders uitvallen.
+
 ### Wat niet eerlijk of niet zeker is
 
 - Wij hebben de vragen zelf geschreven en de antwoorden zelf beoordeeld. De vragen worden niet gepubliceerd omdat latere versies ze opnieuw krijgen, dus niemand anders kan deze test nu al herhalen.

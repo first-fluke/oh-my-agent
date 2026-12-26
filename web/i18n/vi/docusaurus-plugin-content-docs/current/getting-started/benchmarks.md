@@ -143,6 +143,10 @@ Trung vị cho một câu hỏi khi mọi thứ đã ấm, và trong ngoặc là
 
 `oma-code` mở tiến trình mới cho mỗi câu hỏi, không có chỉ mục và không giữ bộ nhớ giữa các lần gọi. Hai công cụ còn lại là máy chủ có chỉ mục. Trên ba kho mã nguồn khác khi chưa chuẩn bị gì, Serena trả lời lần đầu sau 5 đến 22 s, Gortex sau 16 đến 47 s, còn `oma-code 0.3.0` sau 0.1 s. Đến cuối bài kiểm tra, các máy chủ giữ từ 0.2 đến 2.8 GB bộ nhớ.
 
+### Khi giao cho agent sử dụng
+
+Những câu hỏi trên chỉ cho thấy câu trả lời có đúng hay không, chứ không cho thấy agent có làm việc tốt hơn nhờ nó hay không. Một thử nghiệm nhỏ vào ngày 27 tháng 12 năm 2026 đã xem xét điều đó: Claude Code cùng Sonnet 5.6 thực hiện ba tác vụ trên ba dự án công khai, mỗi tác vụ chạy hai lần chỉ với tìm văn bản, với `oma-code 0.3.1`, với Serena 2.1.0 và với Gortex 0.64.14. Cả 24 lượt chạy đều giải quyết được tác vụ của mình, nên thử nghiệm này không cho biết công cụ nào giúp giải được nhiều hơn. Không công cụ nào làm công việc rẻ hơn. So với chỉ tìm văn bản, `oma-code` tốn gấp 1.12 lần, Serena gấp 1.10 lần và Gortex gấp 1.63 lần. Với `oma-code` và Serena, mức chênh lệch này có thể là ngẫu nhiên. Trên máy Windows dùng để thử nghiệm, Gortex hầu như không bao giờ báo lỗi sau khi có thay đổi, nên con số của nó có thể khác ở môi trường khác.
+
 ### Những điểm chưa công bằng hoặc chưa chắc chắn
 
 - Chính chúng tôi viết câu hỏi và chấm câu trả lời. Bộ câu hỏi chưa được công bố vì các phiên bản sau sẽ được hỏi lại, nên chưa ai khác có thể lặp lại bài kiểm tra này.
