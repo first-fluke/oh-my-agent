@@ -1,54 +1,54 @@
 {
   "versions": {
-    "oma-code": "0.3.1"
+    "oma-code": "0.3.2"
   },
   "platforms": {
     "darwin-arm64": {
       "oma-code": {
-        "url": "https://github.com/first-fluke/oh-my-agent/releases/download/oma-code-v0.3.1/oma-code-darwin-arm64.gz",
-        "sha256": "fddc1869412d002d1a57dbaedcf6330c65ecaa8e94ca665803eb3d0d15fa3177"
+        "url": "https://github.com/first-fluke/oh-my-agent/releases/download/oma-code-v0.3.2/oma-code-darwin-arm64.gz",
+        "sha256": "c9b26a5de2bdecf1a633b3cec8f1ea58bf9deccd65a6e793eec4ab027413eee5"
       }
     },
     "darwin-x64": {
       "oma-code": {
-        "url": "https://github.com/first-fluke/oh-my-agent/releases/download/oma-code-v0.3.1/oma-code-darwin-x64.gz",
-        "sha256": "a4da3921d75b5624222187b732ede23e0a4e196f5bf3c22f375d6b12a2a4b818"
+        "url": "https://github.com/first-fluke/oh-my-agent/releases/download/oma-code-v0.3.2/oma-code-darwin-x64.gz",
+        "sha256": "249560f7cd9127fccb4870dd5495d5abffdd84c2158c9a92fb815d441d72b052"
       }
     },
     "linux-arm64": {
       "oma-code": {
-        "url": "https://github.com/first-fluke/oh-my-agent/releases/download/oma-code-v0.3.1/oma-code-linux-arm64.gz",
-        "sha256": "b24785492cdc96eab2e78b4b75ab1442fd68173abf60e02df9a9aced073004c4"
+        "url": "https://github.com/first-fluke/oh-my-agent/releases/download/oma-code-v0.3.2/oma-code-linux-arm64.gz",
+        "sha256": "2665a7b3529390a2c4c1f094aab8bb56c01beac0c9702c3423b47efe9ead5fe9"
       }
     },
     "linux-arm64-musl": {
       "oma-code": {
-        "url": "https://github.com/first-fluke/oh-my-agent/releases/download/oma-code-v0.3.1/oma-code-linux-arm64.gz",
-        "sha256": "b24785492cdc96eab2e78b4b75ab1442fd68173abf60e02df9a9aced073004c4"
+        "url": "https://github.com/first-fluke/oh-my-agent/releases/download/oma-code-v0.3.2/oma-code-linux-arm64.gz",
+        "sha256": "2665a7b3529390a2c4c1f094aab8bb56c01beac0c9702c3423b47efe9ead5fe9"
       }
     },
     "linux-x64": {
       "oma-code": {
-        "url": "https://github.com/first-fluke/oh-my-agent/releases/download/oma-code-v0.3.1/oma-code-linux-x64.gz",
-        "sha256": "aa0c0993a027b15f86998e2ff76abd34a76bf37e96344d9ff6c5d3d20757332d"
+        "url": "https://github.com/first-fluke/oh-my-agent/releases/download/oma-code-v0.3.2/oma-code-linux-x64.gz",
+        "sha256": "1df6505c29543b0eef345fa16438cd759f8719fb06d21eabe830a6808ce8c08f"
       }
     },
     "linux-x64-musl": {
       "oma-code": {
-        "url": "https://github.com/first-fluke/oh-my-agent/releases/download/oma-code-v0.3.1/oma-code-linux-x64.gz",
-        "sha256": "aa0c0993a027b15f86998e2ff76abd34a76bf37e96344d9ff6c5d3d20757332d"
+        "url": "https://github.com/first-fluke/oh-my-agent/releases/download/oma-code-v0.3.2/oma-code-linux-x64.gz",
+        "sha256": "1df6505c29543b0eef345fa16438cd759f8719fb06d21eabe830a6808ce8c08f"
       }
     },
     "win32-arm64": {
       "oma-code": {
-        "url": "https://github.com/first-fluke/oh-my-agent/releases/download/oma-code-v0.3.1/oma-code-win32-arm64.exe.gz",
-        "sha256": "623f3f4a7b250d2ca01f13bc6aeda8e0c9fc742e567b922a2db066e0dd0f008e"
+        "url": "https://github.com/first-fluke/oh-my-agent/releases/download/oma-code-v0.3.2/oma-code-win32-arm64.exe.gz",
+        "sha256": "086f47dfef88fddfabc1c574eb20e78cc53cb5085fc671dadf55e7fb0054437a"
       }
     },
     "win32-x64": {
       "oma-code": {
-        "url": "https://github.com/first-fluke/oh-my-agent/releases/download/oma-code-v0.3.1/oma-code-win32-x64.exe.gz",
-        "sha256": "45258c6523116be292c97754ade4f1fe9cbcd8ee006180b0de0c4c97026eadfa"
+        "url": "https://github.com/first-fluke/oh-my-agent/releases/download/oma-code-v0.3.2/oma-code-win32-x64.exe.gz",
+        "sha256": "9718a760c02c664be24b4f087a4311e515905d30633deef2e013e517e7c0600b"
       }
     }
   }
