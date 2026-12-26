@@ -323,6 +323,22 @@ impl Finder<'_> {
         let holds = !objects.is_empty();
         let sight = Sight::new(self, objects)?;
         names.as_property = is_named && (holds || !speaking.is_empty());
+        // A collection of modules exposes the default export under the key `default`,
+        // even when the declaration itself has another name.
+        let loaders = defaults
+            .files()
+            .iter()
+            .flat_map(|file| self.graph.loaded_by(file));
+        for file in self.graph.reach(loaders.cloned())? {
+            if self.texts.text(&file).as_str().contains(DEFAULT) {
+                names
+                    .local
+                    .entry(file)
+                    .or_default()
+                    .insert(DEFAULT.to_owned());
+                names.as_property = true;
+            }
+        }
         names.for_everyone = sight.is_wide() || !speaking.is_empty();
         let named = self.with_name(names);
         let named = named.into_iter().filter(|file| importers.contains(file));
@@ -418,7 +434,17 @@ impl Finder<'_> {
                 || statements.imports.iter().any(whole)
                 || statements.exports.iter().any(named)
         };
-        importers.iter().filter(takes).cloned().collect()
+        let loaded = names
+            .through
+            .files()
+            .iter()
+            .flat_map(|file| self.graph.loaded_by(file));
+        importers
+            .iter()
+            .filter(takes)
+            .chain(loaded)
+            .cloned()
+            .collect()
     }
 
     /// The files that have one of the public names.

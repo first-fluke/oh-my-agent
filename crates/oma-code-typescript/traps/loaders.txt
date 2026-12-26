@@ -1,0 +1,80 @@
+=== tsconfig.json
+{"compilerOptions":{"module":"esnext","paths":{"@/*":["./src/*"]}}}
+=== src/pages/cart.ts
+export const total = 1; // is:total
+export function loader() {} // is:loader
+export default function CartPage() {} // is:CartPage
+export const unused = 0; // is:unused
+export class Cart { price = 1; } // is:Cart/price
+=== src/one.ts
+const pages = import.meta.glob("./pages/*.ts");
+export const sum = (await pages[key]() as any).total; // open:total
+export const page = (await pages[key]() as any).default; // open:CartPage
+=== src/two.ts
+const pages = import.meta.glob("./pages/*.ts", { eager: true });
+export const read = (pages[key] as any).loader; // open:loader
+=== src/nested.ts
+const pages = import.meta.glob("./pages/**/*.{ts,tsx}");
+export const sum = (pages[key] as any).total; // open:total
+=== src/root.ts
+const pages = import.meta.glob("/src/pages/*.ts");
+export const sum = (pages[key] as any).total; // open:total
+=== src/alias.ts
+const pages = import.meta.glob("@/pages/*.ts");
+export const sum = (pages[key] as any).total; // open:total
+=== src/list.ts
+const pages = import.meta.glob(["./other/*.ts", "./pages/*.ts", "!./pages/off.ts"]);
+export const sum = (pages[key] as any).total; // open:total
+=== src/exclusion.ts
+const pages = import.meta.glob(["./other/*.ts", "!./pages/cart.ts"]);
+export const sum = pages[key].total;
+=== src/context.ts
+const pages = require.context("./pages", true, /\.ts$/);
+export const sum = pages(key).total; // open:total
+=== src/folder.ts
+const pages = load("./pages");
+export const sum = pages[key].total; // open:total
+=== src/other-extension.ts
+const pages = import.meta.glob("./pages/*.js");
+export const sum = pages[key].total;
+=== src/group.ts
+const pages = import.meta.glob("./*/cart.ts");
+export const price = pages[key].price; // open:Cart/price
+=== src/deep.ts
+const pages = import.meta.glob("./**/cart.ts");
+export const price = pages[key].price; // open:Cart/price
+=== src/other.ts
+const pages = import.meta.glob("./other/*.ts");
+export const sum = pages[key].total;
+=== src/stories/cart.stories.tsx
+export const Story = 1; // is:Story
+=== .storybook/main.ts
+export const config = { stories: ["../src/**/*.stories.tsx"] };
+export const story = (config as any).Story; // open:Story
+=== src/cli/run.ts
+export const start = 1; // is:start
+=== build.ts
+export const config = { entry: ["lib/*.{ts,tsx}", "src/cli/*.ts"] };
+export const run = (config as any).start; // open:start
+=== src/dynamic.ts
+const page = import(`./pages/${name}.ts`);
+export const price = (page as any).price;
+=== src/mock.ts
+vi.mock("./pages/cart");
+export const price = (mock as any).price; // open:Cart/price
+=== src/url.ts
+const worker = new URL("./pages/cart.ts", import.meta.url);
+export const price = (worker as any).price; // open:Cart/price
+=== src/relative.ts
+const pages = require.context(".", true, /cart/);
+export const picked = pages(key).loader; // open:loader
+=== src/separators.ts
+const parts = path.split(".");
+const prefix = path.startsWith("./");
+export const ignored = parts[key].total;
+=== filter.ts
+const filter = { sentry: ["src/pages/*.ts"] };
+export const ignored = filter[key].total;
+=== src/lib/deep/paths.ts
+const root = resolve(__dirname, "../..");
+export const ignored = root[key].total;

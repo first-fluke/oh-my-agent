@@ -371,28 +371,40 @@ impl Walk<'_> {
 /// The members of both sides that the compiler compares with each other. The second one is that which the first
 /// has to go with.
 fn same<'m>([ones, others]: &[Vec<&'m Shape>; 2]) -> Vec<[Vec<&'m Member>; 2]> {
-    // Many types are compared, and some have hundreds of members. So nobody makes a list of all.
-    let called = |side: &[&'m Shape], name: &str| -> Vec<&'m Member> {
-        let members = side.iter().filter_map(|shape| shape.members.get(name));
-        members.flatten().collect()
+    // Many types are compared, and some have hundreds of members. Both sides are in order, so nobody looks up a name.
+    let in_order = |side: &[&'m Shape]| {
+        let named = side.iter().flat_map(|shape| &shape.members);
+        let mut named: Vec<_> = named.map(|(name, all)| (name.as_str(), &all[..])).collect();
+        if side.len() > 1 {
+            named.sort_by_key(|(name, _)| *name);
+        }
+        named
     };
-    let names = ones.iter().flat_map(|shape| shape.members.keys());
-    let mut names: Vec<_> = names.map(String::as_str).collect();
-    if ones.len() > 1 {
-        names.sort_unstable();
-        names.dedup();
+    let members = |named: &[(&str, &'m [Member])]| -> Vec<&'m Member> {
+        named.iter().flat_map(|(_, members)| *members).collect()
+    };
+    let (ones, all) = (in_order(ones), in_order(others));
+    let (mut same, mut others) = (Vec::new(), &all[..]);
+    for ones in ones.chunk_by(|(one, _), (other, _)| one == other) {
+        let name = ones[0].0;
+        let before = others.iter().take_while(|(other, _)| *other < name);
+        others = &others[before.count()..];
+        let there = others.iter().take_while(|(other, _)| *other == name);
+        let (there, behind) = others.split_at(there.count());
+        if !there.is_empty() {
+            same.push([members(ones), members(there)]);
+        }
+        others = behind;
     }
-    let same = names.iter().filter_map(|name| {
-        let others = called(others, name);
-        (!others.is_empty()).then(|| [called(ones, name), others])
-    });
-    let mut same: Vec<_> = same.collect();
-    let every = called(others, EVERY_NAME);
+    let every = all.partition_point(|(name, _)| *name < EVERY_NAME);
+    let every = all[every..]
+        .iter()
+        .take_while(|(name, _)| *name == EVERY_NAME);
+    let every: Vec<_> = every.flat_map(|(_, members)| *members).collect();
     if !every.is_empty() {
         // What stands for every name is compared with all names.
-        let named = names.iter().flat_map(|name| {
-            let members = called(ones, name).into_iter();
-            members.filter(move |one| match one.of {
+        let named = ones.iter().flat_map(|(name, members)| {
+            members.iter().filter(move |one| match one.of {
                 Source::Property(_) => !one.is_built_in,
                 _ => *name == "[]",
             })

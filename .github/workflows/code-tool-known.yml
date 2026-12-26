@@ -54,8 +54,9 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 60
+    timeout-minutes: 20
     env:
+      CARGO_TERM_COLOR: always
       CARGO_INCREMENTAL: "0"
     steps:
       - uses: actions/checkout@v7
@@ -64,21 +65,28 @@ jobs:
         working-directory: crates
         run: rustup toolchain install
 
+      # What code-tool.yml has saved.
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: crates
-          save-if: ${{ github.ref == 'refs/heads/main' }}
+          shared-key: crates
+          save-if: false
+
+      - name: Fetch the sources of ty
+        run: .github/scripts/fetch-ruff.sh
 
       - name: Build
         working-directory: crates
-        run: cargo build --release --locked --package oma-code
+        env:
+          CARGO_PROFILE_DEV_OPT_LEVEL: "3"
+        run: cargo build --locked --package oma-code
 
       - uses: actions/upload-artifact@v7.0.2
         with:
           name: known-program-${{ matrix.os }}
           path: |
-            crates/target/release/oma-code
-            crates/target/release/oma-code.exe
+            crates/target/debug/oma-code
+            crates/target/debug/oma-code.exe
           if-no-files-found: error
           retention-days: 1
 

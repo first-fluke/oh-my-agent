@@ -1,16 +1,32 @@
 //! What several tests of this crate need.
 
+use std::cell::Cell;
+
 use oma_code_core::testing::Project;
-use oma_code_core::{Context, Found, Limits, Open, Place, ProjectPath, Tools};
+use oma_code_core::{
+    Context, Declaration, Found, Location, Open, Place, ProjectPath, Reason, Refusal,
+};
 
 pub fn path(text: &str) -> ProjectPath {
     ProjectPath::new(text).unwrap()
 }
 
-/// A question that finds no `ty`, for what the text alone has to tell.
+thread_local! {
+    static HAS_TY: Cell<bool> = const { Cell::new(true) };
+}
+
+/// A question that finds no `ty`, for what the text alone has to tell. From now on this test has none.
 pub fn without_ty(project: &Project) -> Context {
-    let nowhere = Tools::in_folder("nowhere");
-    Context::new(project.root().clone(), nowhere, Limits::default())
+    HAS_TY.set(false);
+    project.context()
+}
+
+/// May this test ask `ty`?
+pub fn may_ask_ty() -> Result<(), Refusal> {
+    if HAS_TY.get() {
+        return Ok(());
+    }
+    Err(Refusal::new(Reason::NotInstalled, "this test has no `ty`"))
 }
 
 /// Where packages lie in an environment of this system.
@@ -43,6 +59,20 @@ pub fn at(project: &Project, file: &str, line: &str) -> Place {
         path: path(file),
         at: text.position(offset),
     }
+}
+
+/// Where a name is declared, as `path:line:column`.
+pub fn shown(declared: &[Declaration]) -> String {
+    let show = |declaration: &Declaration| {
+        let at = declaration.at;
+        let path = match &declaration.path {
+            Location::Project(path) => path.to_string(),
+            Location::Outside(path) => format!("~{}", path.file_name().unwrap().display()),
+        };
+        format!("{path}:{}:{}", at.line(), at.column())
+    };
+    let shown: Vec<_> = declared.iter().map(show).collect();
+    shown.join(" ")
 }
 
 /// The items and what is open.

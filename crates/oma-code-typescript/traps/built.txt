@@ -165,10 +165,10 @@ export const total = 1;
 export declare const total = 1;
 export interface Part { size: number }
 === packages/typed/test/script.js
-import { total } from "../dist/index.js"; // open:typed/total
+import { total } from "../dist/index.js"; // more:typed/total
 === packages/typed/test/typed.ts
 import type * as typed from "../dist";
-export const size = (part: typed.Part) => part.size; // open:Part open:Part/size
+export const size = (part: typed.Part) => part.size; // more:Part more:Part/size
 === packages/bundle/package.json
 { "name": "@more/bundle", "main": "./dist/index.js", "devDependencies": { "@more/main": "workspace:*" } }
 === packages/bundle/src/index.js

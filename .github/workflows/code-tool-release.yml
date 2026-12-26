@@ -119,6 +119,9 @@ jobs:
           sudo apt-get install --yes --quiet musl-tools
           echo "CC_${TARGET//-/_}=musl-gcc" >> "$GITHUB_ENV"
 
+      - name: Fetch the sources of ty
+        run: .github/scripts/fetch-ruff.sh
+
       - name: Build
         working-directory: crates
         run: |

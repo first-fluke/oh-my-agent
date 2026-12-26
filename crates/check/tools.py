@@ -1,6 +1,7 @@
 """The compilers that `oma-code` starts, in the folder that OMA_CODE_TOOLS names: `tsrs/tsrs` from npm and `ty/ty` from PyPI, checked against pinned hashes."""
 import base64
 import hashlib
+import http.client
 import io
 import json
 import pathlib
@@ -8,6 +9,7 @@ import platform
 import shutil
 import sys
 import tarfile
+import time
 import urllib.request
 import zipfile
 
@@ -26,9 +28,22 @@ def dart():
     return next((str(file) for file in (sdk / "dart.exe", sdk / "dart") if file.is_file()), None) if sdk else None
 
 
+def read(url, tries=3, pause=5):
+    """A connection can be cut at any moment, so there is more than one try."""
+    while True:
+        tries -= 1
+        try:
+            with urllib.request.urlopen(url, timeout=120) as reply:
+                return reply.read()
+        except (OSError, http.client.HTTPException) as error:
+            if not tries:
+                raise
+            print(f"{url}: {error!r}, once more in {pause} s", file=sys.stderr)
+            time.sleep(pause)
+
+
 def download(pin):
-    with urllib.request.urlopen(pin["url"], timeout=120) as reply:
-        data = reply.read()
+    data = read(pin["url"])
     wanted = pin.get("sha256") or base64.b64decode(pin["sha512"]).hex()
     found = hashlib.new("sha256" if "sha256" in pin else "sha512", data).hexdigest()
     if found != wanted:

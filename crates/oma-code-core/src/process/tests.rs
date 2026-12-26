@@ -242,3 +242,37 @@ fn a_program_goes_on_after_the_answer() {
     wait_until("others get its memory", || programs.memory().used_mb == 0);
     assert!(started.process.end.get().is_none());
 }
+
+/// What this process does itself counts like a program: it waits for its turn, grows with the process, and gives
+/// everything back.
+#[test]
+fn our_own_work_has_a_share_like_a_program() {
+    let project = Project::new(&[]);
+    let programs = Programs::of(Budget::new(project.root().path().to_path_buf(), 200));
+    let bounds = Bounds::new(Limits::default());
+    let used = || programs.memory().used_mb;
+    // Without work of our own nobody asks how large this process is.
+    programs.weigh(100);
+    assert_eq!(used(), 0);
+    let work = programs.work(60, &bounds).unwrap();
+    assert_eq!(used(), 60);
+    programs.weigh(50);
+    assert_eq!(used(), 60);
+    programs.weigh(100);
+    assert_eq!(used(), 150);
+    assert!(work.reserve(200) && used() == 200);
+
+    // Another question waits until it is over.
+    let others = Programs::of(Budget::new(project.root().path().to_path_buf(), 200));
+    let little_time = Bounds::new(Limits {
+        time: Duration::from_millis(100),
+        ..Limits::default()
+    });
+    let refusal = others.work(60, &little_time).unwrap_err();
+    assert_eq!(refusal.reason, Reason::Busy);
+    drop(work);
+    assert_eq!(used(), 0);
+    programs.weigh(100);
+    assert_eq!(used(), 0);
+    assert!(others.work(60, &bounds).is_ok());
+}

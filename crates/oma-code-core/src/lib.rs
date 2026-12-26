@@ -30,7 +30,7 @@ pub mod uri;
 mod word;
 
 pub use answer::{Answer, Complete, Found, Incomplete, Open, Reason, Refusal, Why};
-pub use context::{Context, Tool, Tools, Unread};
+pub use context::{Context, Reader, Tool, Tools, Unread};
 pub use engine::{Checked, Engine, Language, TextToCheck};
 pub use item::{
     Body, Declaration, Diagnostic, EngineStatus, Flag, Location, Match, MemoryStatus, Severity,
@@ -38,7 +38,7 @@ pub use item::{
 };
 pub use limits::Limits;
 pub use place::{InvalidPath, Place, Position, ProjectPath, Span};
-pub use process::{Process, Started, spawn};
+pub use process::{OwnWork, Process, Started, spawn};
 pub use question::{Operation, Question};
 pub use reply::Reply;
 pub use root::Root;

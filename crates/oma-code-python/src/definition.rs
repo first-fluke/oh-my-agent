@@ -1,5 +1,7 @@
 //! Where names are declared.
 
+mod alone;
+
 use std::collections::{BTreeMap, HashSet};
 use std::mem;
 use std::ops::Range;
@@ -33,21 +35,12 @@ struct State {
 }
 
 pub fn definition(context: &Context, places: &[Place]) -> Answer<Vec<Vec<Declaration>>> {
-    // It gets up while everything else is prepared.
-    let mut ready = Some(Ty::start(context, None)?);
     let files = Files::new(context);
-    let mut about = About::default();
     let mut states = Vec::with_capacity(places.len());
     let mut asked = Vec::with_capacity(places.len());
     for (number, place) in places.iter().enumerate() {
         let state = match spot(&files, place) {
             Ok(spot) => {
-                let tokens = files.tokens(&spot.path)?;
-                if let Some(token) = tokens.at(spot.offset) {
-                    about.names.insert(tokens.text(token).to_owned());
-                    let bracket = tokens.bracket(token);
-                    about.fixtures |= bracket.is_some_and(|at| tokens.function(at).is_some());
-                }
                 asked.push((number, spot));
                 State::default()
             }
@@ -58,9 +51,34 @@ pub fn definition(context: &Context, places: &[Place]) -> Answer<Vec<Vec<Declara
         };
         states.push(state);
     }
-    let environments = Environments::new(&files).about(about, HashSet::new());
+    let start = || Ty::start(context, None);
+    let needs_type = |(_, spot): &(usize, Spot)| !alone::can_be_told(&files, spot);
+    // It gets up while everything else is prepared.
+    let mut ready = asked.iter().any(needs_type).then(start).transpose()?;
+    let environments = Environments::new(&files);
+    let mut about = About::default();
+    let mut left = Vec::new();
+    let spots: Vec<_> = asked.iter().map(|(_, spot)| spot).collect();
+    let told = alone::told(&files, &environments, &spots)?;
+    for ((number, spot), target) in asked.into_iter().zip(told) {
+        if let Some(target) = target {
+            states[number].targets.push(target);
+            continue;
+        }
+        let tokens = files.tokens(&spot.path)?;
+        if let Some(token) = tokens.at(spot.offset) {
+            about.names.insert(tokens.text(token).to_owned());
+            let bracket = tokens.bracket(token);
+            about.fixtures |= bracket.is_some_and(|at| tokens.function(at).is_some());
+        }
+        left.push((number, spot));
+    }
+    if ready.is_none() && !left.is_empty() {
+        ready = Some(start()?);
+    }
+    let environments = environments.about(about, HashSet::new());
     let mut rounds = ROUNDS.map(|_| vec![]);
-    rounds[0] = asked;
+    rounds[0] = left;
     for (round, way) in ROUNDS.into_iter().enumerate() {
         let (step, _) = way;
         let asked = mem::take(&mut rounds[round]);
@@ -556,7 +574,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::testing::{at, environment, parts, path, site};
+    use crate::testing::{at, environment, parts, path, shown, site};
 
     /// Where the marked names are declared, as `path:line:column`, and why some are open.
     fn declared(project: &Project, places: &[(&str, &str)]) -> (Vec<String>, Vec<(u32, Why)>) {
@@ -566,18 +584,7 @@ mod tests {
             .collect();
         let (found, open) = parts(definition(&project.context(), &places).unwrap());
         assert_eq!(found.len(), places.len());
-        let show = |declaration: &Declaration| {
-            let at = declaration.at;
-            let path = match &declaration.path {
-                Location::Project(path) => path.to_string(),
-                Location::Outside(path) => format!("~{}", path.file_name().unwrap().display()),
-            };
-            format!("{path}:{}:{}", at.line(), at.column())
-        };
-        let found = found.iter().map(|declared| {
-            let shown: Vec<_> = declared.iter().map(show).collect();
-            shown.join(" ")
-        });
+        let found = found.iter().map(|declared| shown(declared));
         let open = open.iter().map(|open| (open.at.unwrap().line(), open.why));
         (found.collect(), open.collect())
     }

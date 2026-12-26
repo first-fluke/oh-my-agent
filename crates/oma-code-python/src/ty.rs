@@ -608,6 +608,7 @@ fn itself() -> Result<Command, Refusal> {
 /// The tests are a program of their own, and one of them is `ty` when somebody asks for it.
 #[cfg(test)]
 fn itself() -> Result<Command, Refusal> {
+    crate::testing::may_ask_ty()?;
     let work = tests::WORK.get();
     Ok(oma_code_core::testing::helper("ty::tests::ty_itself", work))
 }

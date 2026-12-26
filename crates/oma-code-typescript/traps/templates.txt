@@ -17,8 +17,13 @@ import * as icons from "@acme/icons";
 export const a = icons.total; // other:total
 export const b = (one: icons.Cart) => one.sum; // other:Cart other:Cart/sum
 === packages/cart/speed/total.ts
-import { total } from "../dist/index.js"; // open:total
+import { total } from "../dist/index.js"; // more:total
 import * as cart from "../dist/index.js";
+export const a = cart.total; // more:total
+export const b = (one: cart.Cart) => one.sum; // more:Cart more:Cart/sum
+=== packages/cart/speed/bundle.ts
+import { total } from "../dist/bundle.js"; // open:total
+import * as cart from "../dist/bundle.js";
 export const a = cart.total; // open:total
 export const b = (one: cart.Cart) => one.sum; // open:Cart open:Cart/sum
 === packages/web/package.json

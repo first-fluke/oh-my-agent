@@ -203,6 +203,29 @@ fn an_import_inside_a_method_stays_local() {
     ]);
 }
 
+#[test]
+fn the_first_class_update_reads_the_module_name() {
+    for op in [
+        "+=", "-=", "*=", "**=", "/=", "//=", "<<=", ">>=", "|=", "&=", "^=", "%=", "@=",
+    ] {
+        let text = format!(
+            "LIMIT = 3  # is:LIMIT\nclass Grown:\n    LIMIT {op} 1  # use:LIMIT\n    LIMIT {op} 1\n"
+        );
+        super::check(&[("shop.py", &text)]);
+    }
+}
+
+#[test]
+fn an_import_with_an_extra_prefix_can_still_belong_to_the_project() {
+    super::check(&[
+        ("plugins/cart.py", "class Cart: ...  # is:Cart\n"),
+        (
+            "plugins/app.py",
+            "from all.our.plugins import cart\ncart.Cart()  # open:Cart\n",
+        ),
+    ]);
+}
+
 /// These are more than names of a module that makes them.
 #[test]
 fn other_questions() {

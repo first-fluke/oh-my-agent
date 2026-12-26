@@ -17,6 +17,10 @@ use crate::defaults::OF_NODE;
 use crate::disk::{self, Disk, folder, join, upward};
 use crate::own::{Own, package};
 
+mod built;
+
+pub use built::Built;
+
 /// Options with a word as value, for which upper and lower case are the same.
 const WORDS: [&str; 5] = [
     "jsx",
@@ -274,6 +278,10 @@ pub struct Configs<'d> {
     sources: RefCell<HashMap<(String, Rc<str>), bool>>,
     /// Folders, and whether a config for the files in them could not be read completely.
     near_gaps: RefCell<HashMap<String, bool>>,
+    /// The folders into which builds write, each with the one that they read, where a config says that.
+    outputs: OnceCell<Vec<(String, Option<String>)>>,
+    /// By an absolute path, see [`behind`](Self::behind).
+    built: RefCell<HashMap<String, Option<Rc<Built>>>>,
 }
 
 impl<'d> Configs<'d> {
@@ -289,6 +297,8 @@ impl<'d> Configs<'d> {
             referred: RefCell::default(),
             sources: RefCell::default(),
             near_gaps: RefCell::default(),
+            outputs: OnceCell::new(),
+            built: RefCell::default(),
         }
     }
 
@@ -1029,7 +1039,7 @@ fn is_package_folder(name: &str) -> bool {
 }
 
 /// One name against one part of a pattern: `*` is any text, `?` one character.
-fn fits_name(pattern: &str, name: &str, exact: bool) -> bool {
+pub(super) fn fits_name(pattern: &str, name: &str, exact: bool) -> bool {
     if pattern == name || pattern == "*" {
         return true;
     }

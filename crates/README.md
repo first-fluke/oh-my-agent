@@ -17,7 +17,7 @@ brought, and `oma code check` asks it what is wrong in a Dart package: see
 | `oma-code-core` | Questions and answers, files, text search, limits, started programs |
 | `oma-code-syntax` | Outline, find and body of declarations, from a parser |
 | `oma-code-typescript` | References, definitions and diagnostics with `tsrs`, the compiler of TypeScript 7 in Rust |
-| `oma-code-python` | The same with `ty`, and uses without it where no type decides |
+| `oma-code-python` | The same with `ty`, and uses and definitions without it where no type decides |
 | `oma-code-ty` | The parts of `ty` that it asks, in a process of their own |
 | `oma-code-dart` | The same with a resolver of our own, and diagnostics with the project's SDK |
 
@@ -39,7 +39,8 @@ the same. Links are not followed. Packages in `node_modules` and other worktrees
 left out.
 
 What a generator or a build has made is ignored as a rule, and imports lead there. TypeScript follows them, but
-names no use in such a file. What a build has made from other files does not say so: a name from there is open.
+names no use in such a file. What a build has made from other files does not say so: a name from there is open, unless
+[its source is known](#which-module-an-import-means-in-typescript).
 
 ## A language
 
@@ -227,6 +228,11 @@ something else than in the project that uses the package, for example when both 
 - When they get the source itself, because `package.json` names that or the `paths` of the project lead there, it is a
   part of the project that uses it, and the config of that project counts. The compiler does the same.
 
+A test often imports what others get, `../dist/index.js`. That leads to the source, too, whether anything is built or
+not. A config says which one it is when it has `rootDir` and `outDir`. Otherwise it is the TypeScript file with the same
+name in `src`, `source` or `lib` beside `dist`, or in the package itself. The place is open when no source has the name of
+the file or several have it, and when the source does not have what is taken from there.
+
 ## What a key means in TypeScript
 
 In `const cart: Cart = freeze({ total: 1 })` the compiler makes a type from the object itself, so for it the key is the
@@ -393,8 +399,15 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 ```
 
+The first build compiles about 250 crates of others, most of them for `ty`, and fetches the repository of Ruff. Some paths
+in it are too long for Windows, so say this there once: `git config --global core.longpaths true`.
+
 A commit that changes Rust files formats and lints them when cargo is installed. The workflow
 `code-tool.yml` checks all of it on Linux, macOS and Windows.
+
+The checks build the program with `cargo build` like this one, and not as it is released: `cargo build --release` optimises
+all crates together, and that takes ten minutes and more. The crates of others are always optimised, because the tests ask
+`ty` hundreds of times.
 
 Tests of TypeScript need its compiler, and find it in the folder that `OMA_CODE_TOOLS` names. This fetches it in the
 version that belongs to the program:
@@ -409,7 +422,7 @@ Those of `oma-code-dart` need a Dart SDK, because a project is asked about with 
 
 [`check`](check/README.md) has 1,885 answers that are known, about six public repositories, and a script
 that asks the program for them. The workflow `code-tool-known.yml` runs it on Linux and Windows, and
-`check/expected.json` says what is not right yet.
+`check/expected.json` says what is not right yet. The program as it is released is asked before a release.
 
 The workflow `code-tool-compare.yml` asks who uses random declarations in TypeScript, and compares each answer
 with the complete compiler. It also asks where random names are declared and what is wrong in random files, and
