@@ -7,6 +7,9 @@ name: Code tool, random declarations
 # at once for it, and the others with TypeScript's own language server. Start it
 # by hand after a change to the engine, with a new seed each time. It fails when
 # there is a difference, and a person has to look at each.
+#
+# For Python, compare uses and definitions with a full search by ty.
+# Show every difference, with the reason when the source settles it.
 on:
   workflow_dispatch:
     inputs:
@@ -90,3 +93,77 @@ jobs:
           OMA_COMPARE_COUNT: ${{ inputs.count }}
           OMA_COMPARE_SEED: ${{ inputs.seed }}
         run: cargo test --locked --package oma-code-typescript random -- --ignored --nocapture --test-threads=1
+
+  python:
+    name: Python on ${{ matrix.repo }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - repo: litestar
+          - repo: opentelemetry-python
+          - repo: discord.py
+            repository: Rapptz/discord.py
+            commit: f21785ac6ba3df7131be4a8ba4d279bf5f72bd61
+          - repo: warehouse
+            repository: pypi/warehouse
+            commit: 7dc151045aed016c70239bed93aee5b565e17406
+          - repo: Pillow
+            repository: python-pillow/Pillow
+            commit: bdb90fd209a0e2cbbb82f55c7d2edcd22a68ccdc
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      TREES: ${{ github.workspace }}/.known/trees
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install the pinned toolchain
+        working-directory: crates
+        run: rustup toolchain install
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: crates
+          save-if: false
+
+      # Use the same environment as code-tool-known.yml for the two projects it prepares.
+      - if: ${{ !matrix.repository }}
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+
+      - if: ${{ !matrix.repository }}
+        id: cache
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            .known/trees/${{ matrix.repo }}
+            .known/pub
+          key: known-1-${{ runner.os }}-${{ runner.arch }}-${{ matrix.repo }}-${{ hashFiles('crates/check/repositories.json', 'crates/check/patches/**') }}
+
+      - if: ${{ !matrix.repository && steps.cache.outputs.cache-hit != 'true' }}
+        run: python -m pip install --disable-pip-version-check uv==0.14.0
+
+      - if: ${{ !matrix.repository }}
+        name: Prepare the repository
+        env:
+          REPO: ${{ matrix.repo }}
+        run: python crates/check/check.py prepare "$REPO" --trees "$TREES"
+
+      # Only read the sources of the three additional projects.
+      - if: matrix.repository
+        uses: actions/checkout@v7
+        with:
+          repository: ${{ matrix.repository }}
+          ref: ${{ matrix.commit }}
+          path: .known/trees/${{ matrix.repo }}
+          persist-credentials: false
+
+      - name: Compare
+        working-directory: crates
+        env:
+          OMA_COMPARE: ${{ github.workspace }}/.known/trees/${{ matrix.repo }}
+          OMA_COMPARE_COUNT: ${{ inputs.count }}
+          OMA_COMPARE_SEED: ${{ inputs.seed }}
+        run: cargo test --locked --package oma-code-python random -- --ignored --nocapture --test-threads=1
