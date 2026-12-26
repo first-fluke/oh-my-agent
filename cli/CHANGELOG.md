@@ -1,5 +1,17 @@
 # Changelog
 
+## [29.14.2](https://github.com/first-fluke/oh-my-agent/compare/cli-v29.14.1...cli-v29.14.2) (2026-12-26)
+
+
+### Bug Fixes
+
+* **hooks:** see the work inside of a word before a search is refused ([#1747](https://github.com/first-fluke/oh-my-agent/issues/1747)) ([aa802db](https://github.com/first-fluke/oh-my-agent/commit/aa802dba75757e51f3e16c36bdc34632a2af41eb))
+
+
+### Documentation
+
+* **code:** update comparison with Serena running Pyright for Python ([#1748](https://github.com/first-fluke/oh-my-agent/issues/1748)) ([68ec04c](https://github.com/first-fluke/oh-my-agent/commit/68ec04cf3dcae662d066ed19aefd7c8477623c4f))
+
 ## [29.14.1](https://github.com/first-fluke/oh-my-agent/compare/cli-v29.14.0...cli-v29.14.1) (2026-12-26)
 
 
