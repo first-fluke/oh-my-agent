@@ -17,8 +17,8 @@ use crate::limits::Bounds;
 use crate::packs::Packs;
 use crate::process::{OwnWork, Programs};
 use crate::{
-    Answer, Found, Language, Limits, MemoryStatus, Open, Position, ProjectPath, Reason, Refusal,
-    Root, SourceText, Started, Why, Word, parallel,
+    Answer, Found, Language, Limits, Line, MemoryStatus, Open, Position, ProjectPath, Reason,
+    Refusal, Root, SourceText, Started, Why, Word, parallel,
 };
 
 /// Larger files are not read. No source file is near it, and offsets in a text have 32 bits.
@@ -589,8 +589,13 @@ impl Context {
     }
 
     /// The line at a place, to show it. Nothing when it cannot be read.
-    pub fn line(&self, path: &ProjectPath, at: Position) -> Option<String> {
-        self.read(path).ok()?.line(at.line()).map(str::to_owned)
+    pub fn line(&self, path: &ProjectPath, at: Position) -> Option<Line> {
+        Line::new(self.read(path).ok()?, at.line())
+    }
+
+    /// The same for a file outside of the project, see [`read_outside`](Self::read_outside).
+    pub fn line_outside(&self, path: &Path, at: Position) -> Option<Line> {
+        Line::new(self.read_outside(path).ok()?, at.line())
     }
 
     /// Starts a program for this question. It ends with its [`Process`](crate::Process), and also when this
@@ -717,6 +722,20 @@ mod tests {
         let line = next.line(&path("a.ts"), Position::START);
         assert_eq!(line.as_deref(), Some("two"));
         assert_eq!(next.read(&path("b.ts")).unwrap().as_str(), "new");
+    }
+
+    /// In a built file a line can be as long as the file, and an answer can have hundreds of places in it.
+    #[test]
+    fn places_in_one_line_share_its_text() {
+        let project = Project::new(&[("a.js", "one(two)\nthree")]);
+        let context = project.context();
+        let line = |line, column| {
+            let at = Position::new(line, column).unwrap();
+            context.line(&path("a.js"), at).unwrap()
+        };
+        let (one, two) = (line(1, 1), line(1, 5));
+        assert_eq!((&*one, &*line(2, 1)), ("one(two)", "three"));
+        assert_eq!(one.as_ptr(), two.as_ptr());
     }
 
     #[test]

@@ -567,10 +567,7 @@ impl<'a> Desk<'a> {
         let show = |declaration: Declaration| Shown {
             text: match &declaration.path {
                 Location::Project(path) => self.context.line(path, declaration.at),
-                Location::Outside(path) => self.context.read_outside(path).ok().and_then(|text| {
-                    let line = text.line(declaration.at.line());
-                    line.map(str::to_owned)
-                }),
+                Location::Outside(path) => self.context.line_outside(path, declaration.at),
             },
             item: declaration,
         };

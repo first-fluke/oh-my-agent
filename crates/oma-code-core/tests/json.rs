@@ -82,7 +82,7 @@ fn place(file: &str, line: u32, column: u32) -> Place {
 fn shown<T>(item: T, text: &str) -> Shown<T> {
     Shown {
         item,
-        text: Some(text.to_owned()),
+        text: Some(text.into()),
     }
 }
 
