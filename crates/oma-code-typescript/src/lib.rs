@@ -1,8 +1,9 @@
 //! References, definitions and diagnostics for TypeScript and JavaScript, with `tsrs`, the compiler of
-//! TypeScript 7 in Rust, started for one question.
+//! TypeScript 7 in Rust. It is a part of this program, and works in the process of the question.
 
 mod alone;
 mod api;
+mod built_in;
 mod class;
 #[cfg(test)]
 mod complete;
@@ -15,6 +16,8 @@ mod doubt;
 #[cfg(test)]
 mod editor;
 mod filled;
+mod folders;
+mod given;
 mod graph;
 mod inferred;
 mod judge;
@@ -45,8 +48,8 @@ pub mod walk;
 mod ways;
 
 use oma_code_core::{
-    Answer, Checked, Context, Declaration, Engine, EngineStatus, Found, Language, Open, Place,
-    Symbol, TextToCheck, Tool, Use,
+    Answer, Checked, Context, Declaration, Engine, EngineStatus, Found, Language, Limits, Open,
+    Operation, Place, Symbol, TextToCheck, Use,
 };
 
 /// The engine for TypeScript and JavaScript.
@@ -58,14 +61,22 @@ impl Engine for TypeScript {
         Language::TypeScript
     }
 
-    fn status(&self, context: &Context) -> EngineStatus {
-        let missing = context.tool(Tool::Tsrs).err();
+    fn status(&self, _: &Context) -> EngineStatus {
         EngineStatus {
             language: Language::TypeScript,
             engine: "tsrs".to_owned(),
             version: Some(pinned::VERSION.to_owned()),
-            ready: missing.is_none(),
-            message: missing.map(|refusal| refusal.message),
+            ready: true,
+            message: None,
+        }
+    }
+
+    fn limits(&self, _: Operation) -> Limits {
+        // The compiler is a part of this process. As a program of its own it had as much as this process beside it, so
+        // 1,000 MB for both would refuse questions about large projects that had an answer before.
+        Limits {
+            memory_mb: 1250,
+            ..Limits::default()
         }
     }
 

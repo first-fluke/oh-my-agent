@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import { once } from "node:events";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
@@ -34,14 +33,13 @@ describe("describeRelease", () => {
     for (const file of ["oma-code-win32-x64.exe", "oma-code-linux-x64"])
       writeFileSync(join(programs, file), `/v0.1.0/${file}`);
     const pins = {
-      tsrs: {
-        url: `${address}/tsrs.tgz`,
-        sha512: createHash("sha512").update("/tsrs.tgz").digest("base64"),
-      },
+      // Only the tests of oma-code need this one.
+      tsrs: { url: `${address}/tsrs.tgz`, sha512: "" },
       ty: { url: `${address}/ty.whl`, sha256: sha256Hex("/ty.whl") },
     };
+    const versions = { tsrs: "7.1.0", ty: "1.5.0" };
     compilers = {
-      versions: { tsrs: "7.1.0", ty: "1.5.0" },
+      versions,
       platforms: {
         "linux-x64": pins,
         "linux-x64-musl": {
@@ -66,27 +64,25 @@ describe("describeRelease", () => {
   const describeIt = () =>
     describeRelease("0.1.0", programs, compilers, `${address}/v`);
 
-  it("names address and hash of each program and of its compilers", async () => {
+  it("names address and hash of each program and of its compiler", async () => {
     const file = (path: string) => ({
       url: address + path,
       sha256: sha256Hex(path),
     });
-    const compiled = { tsrs: file("/tsrs.tgz"), ty: file("/ty.whl") };
     await expect(describeIt()).resolves.toEqual({
-      versions: { "oma-code": "0.1.0", tsrs: "7.1.0", ty: "1.5.0" },
+      versions: { "oma-code": "0.1.0", ty: "1.5.0" },
       platforms: {
         "linux-x64": {
           "oma-code": file("/v0.1.0/oma-code-linux-x64"),
-          ...compiled,
+          ty: file("/ty.whl"),
         },
         "linux-x64-musl": {
           "oma-code": file("/v0.1.0/oma-code-linux-x64"),
-          tsrs: compiled.tsrs,
           ty: file("/ty-musl.whl"),
         },
         "win32-x64": {
           "oma-code": file("/v0.1.0/oma-code-win32-x64.exe"),
-          ...compiled,
+          ty: file("/ty.whl"),
         },
       },
     });
@@ -99,9 +95,9 @@ describe("describeRelease", () => {
     );
   });
 
-  it.each(["tsrs", "ty"] as const)("refuses another %s", async (name) => {
+  it("refuses another ty", async () => {
     const pins = compilers.platforms["linux-x64"];
-    if (pins) pins[name].url += "?other";
+    if (pins) pins.ty.url += "?other";
     await expect(describeIt()).rejects.toThrow(
       "?other is not the file that was tried",
     );

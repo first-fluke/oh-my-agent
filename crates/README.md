@@ -5,7 +5,7 @@ the compiler says about a file, which lines contain a text. It answers for TypeS
 and Dart, and searches text in every file. A question starts what it needs and ends it again: there is no
 daemon, no index, no cache on disk and no file watcher. Only the analysis server of a Dart SDK keeps a cache of
 its own in `~/.dartServer`, as it does for every editor. In the temporary folder stay links to that cache, and the files
-with the types of Python that an answer names.
+that an answer names with the types of Python or the library of TypeScript.
 
 OMA fetches it at install and update. Coding agents ask it over MCP. OMA itself asks it which errors an edit has
 brought, and `oma code check` asks it what is wrong in a Dart package: see
@@ -16,7 +16,7 @@ brought, and `oma code check` asks it what is wrong in a Dart package: see
 | `oma-code` | The program: one question on the command line, or many over MCP |
 | `oma-code-core` | Questions and answers, files, text search, limits, started programs |
 | `oma-code-syntax` | Outline, find and body of declarations, from a parser |
-| `oma-code-typescript` | References, definitions and diagnostics with `tsrs`, the compiler of TypeScript 7 in Rust |
+| `oma-code-typescript` | References, definitions and diagnostics with `tsrs`, the compiler of TypeScript 7 in Rust, which is built in |
 | `oma-code-python` | The same with `ty`, and uses and definitions without it where no type decides |
 | `oma-code-ty` | The parts of `ty` that it asks |
 | `oma-code-dart` | The same with a resolver of our own, and diagnostics with the project's SDK |
@@ -57,6 +57,7 @@ A language fills the trait `Engine` with `references`, `definition` and `diagnos
 | `read(path)` | A text, once for a question: every step sees the same one |
 | `read_outside(path)` | The same for a file of a package or an SDK |
 | `start(command, usual_mb)` | A program for this question, see below |
+| `work(usual_mb)` | Memory for a compiler that works in this process, see below |
 | `changed(files)` | Files written since the question began, for programs that read the disk themselves |
 | `check()` | May the question go on? For long work of its own |
 | `afterwards(work)` | Something that can wait until the answer is out |
@@ -123,6 +124,22 @@ a change. To read these notes and to compare them costs nearly every question mo
 without them. What an IDE leaves in the cache has the notes, and is of little use here: the first question about a project
 links its packages once more.
 
+## The compiler that is built in
+
+`tsrs` works in the process of the question, so nothing starts, no message goes through a pipe, and a file is read once for
+both. `work(usual_mb)` waits for its memory as `start` does. From then on the thread that looks at the programs weighs this
+process, too: when it has too much memory or takes too long, the thread writes the refusal and ends the process at once.
+After an answer the process ends without taking the compiler apart. When it still has to ask another engine for the same
+question, as for the errors in a folder with several languages, the compiler gives its memory back first.
+
+The question has a stack of 512 MB, as much as `tsrs` gives its own threads, because a compiler goes some calls deeper for
+each level of the code. When the stack is full all the same, the process ends, and `mcp` answers that and how. A panic of the
+compiler is the failure of one question to it, and the answer names the place.
+
+Its library is a part of `oma-code`, too. When an answer names a place there, the file is written to
+`oma-code-<user>/typescript/<version>` in the temporary folder, where somebody can open it. When it cannot be written, the
+answer has the line and its text all the same, and says why the file is missing.
+
 ## Ask it
 
 ```sh
@@ -145,7 +162,7 @@ questions. When the caller is killed, nobody reads the output any more; the prog
 about a second later. An output that goes into a file always has a reader, so then the program goes on until it
 has the answer, at most as long as its time allows.
 
-`oma-code --version` starts nothing. `tsrs` lies in the folder that `OMA_CODE_TOOLS` names, else beside the program.
+`oma-code --version` starts nothing.
 
 ## For coding agents
 
@@ -426,10 +443,10 @@ A commit that changes Rust files formats and lints them when cargo is installed.
 
 The checks build the program with `cargo build` like this one, and not as it is released: `cargo build --release` optimises
 all crates together, and that takes much longer. The crates of others are always optimised, because the tests ask `ty`
-hundreds of times.
+and `tsrs` hundreds of times.
 
-Tests of TypeScript need its compiler, and find it in the folder that `OMA_CODE_TOOLS` names. This fetches it in the
-version that belongs to the program:
+A few tests of TypeScript compare with its language server. They find `tsrs` as a program in the folder that
+`OMA_CODE_TOOLS` names. This fetches it in the version that belongs to `oma-code`:
 
 ```sh
 python3 check/check.py tools target/tools
@@ -472,15 +489,15 @@ cd oma-code
 ## Release
 
 `oma-code` has a version of its own and releases of its own, like `oma-code-v0.1.0`, because the CLI is
-released far more often. OMA fetches what `.agents/hooks/core/oma-code.json` names: this version, `tsrs`
-and `ty`, each with its address and hash. Nobody edits that file.
+released far more often. OMA fetches what `.agents/hooks/core/oma-code.json` names: this version and `ty`,
+each with its address and hash. Nobody edits that file.
 
 1. Raise `version` in `Cargo.toml`, run `cargo check` for `Cargo.lock`, and merge both.
 2. Start the workflow "Release oma-code" on main. It builds the program for macOS, Linux and Windows (arm64 and
    x64), asks them the known questions about one repository for each language, and publishes them. Then it
    installs OMA's new file on each system and opens the pull request with that file. It stops when a version in
    that file or in `check/tools.json` is not the one that the installed programs name.
-3. Compare the hashes and merge it. Users get the three programs with the next release of the CLI.
+3. Compare the hashes and merge it. Users get both programs with the next release of the CLI.
 
 The program for macOS on arm64 is built on a Mac with Intel, because GitHub has few others, and is not asked.
 Only the job "Install on macos-latest" starts it, and nothing waits for that job. When GitHub had no machine
@@ -500,15 +517,14 @@ uv run --with 'mcp<2' oma-code/scripts/mcp-client.py "$program" .
 `codesign` has to say `Signature=adhoc`, because a Mac with arm64 ends a program without a signature, and
 `otool` may only name libraries in `/usr/lib`. The last command asks over MCP and ends with `fine`.
 
-For another version of `tsrs`, change `check/tools.json`. It reaches users with the next release of `oma-code` and
-never alone, because a program is only tried with the compilers in that list. `linux-x64-musl` and `linux-arm64-musl`
-are Linux without glibc, such as Alpine, or with one before 2.34, such as Debian 11. They get the same `oma-code`, and a
-`tsrs` that needs no glibc.
+`tsrs` is a part of the program. For another version of it, change `Cargo.toml`, and `check/tools.json` for the tests.
 
-`ty` is a part of the program. For another version of it, take the commit of [Ruff](https://github.com/astral-sh/ruff) to
+`ty` is a part of the program, too. For another version of it, take the commit of [Ruff](https://github.com/astral-sh/ruff) to
 which the folder `ruff` of [`ty`](https://github.com/astral-sh/ty) leads at the tag of that version, and write it into
 `oma-code-ty/Cargo.toml` in place of the old one. The version belongs into `VERSION` in `oma-code-ty/src/lib.rs`. The
 crates are made for Ruff alone and can change with every version, and only this crate names them. The known questions show
 whether the answers are the same.
 
-The list still has the separate `ty` of the same version, and OMA fetches it, but nobody asks it any more.
+The list still has the separate `ty` of the same version, and OMA fetches it, but nobody asks it any more. In that list
+`linux-x64-musl` and `linux-arm64-musl` are Linux without glibc, such as Alpine, or with one before 2.34, such as Debian 11.
+They get the same `oma-code`.

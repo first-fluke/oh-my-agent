@@ -8,7 +8,10 @@ mod offers;
 mod project;
 mod respond;
 mod text;
+#[cfg(target_os = "macos")]
+mod unwatched;
 
+use std::ffi::OsString;
 use std::io::{IsTerminal, Read};
 use std::process::ExitCode;
 use std::thread;
@@ -90,7 +93,22 @@ fn let_streams_wait() -> std::io::Result<()> {
     Ok(())
 }
 
+/// Takes the settings out of the environment that the compiler of TypeScript reads, like `TSRS_FAST`. Somebody sets
+/// them for builds of their own, and here they would change what it finds.
+fn forget_settings() {
+    let set = std::env::vars_os().map(|(name, _)| name);
+    let is_setting = |name: &OsString| {
+        let name = name.to_ascii_uppercase();
+        name.as_encoded_bytes().starts_with(b"TSRS_")
+    };
+    for name in set.filter(is_setting) {
+        // SAFETY: this is the only thread of the program, so nobody else reads the environment now.
+        unsafe { std::env::remove_var(name) };
+    }
+}
+
 fn main() -> ExitCode {
+    forget_settings();
     // One that is closed cannot be changed, and says so when it is used.
     #[cfg(unix)]
     let _ = let_streams_wait();

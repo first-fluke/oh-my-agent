@@ -85,6 +85,7 @@ pub struct Context {
     /// When the question began, as the disk writes it down.
     began: SystemTime,
     ends_with_question: AtomicBool,
+    is_followed: AtomicBool,
     programs: Arc<Programs>,
     later: Later,
     listed: OnceLock<Result<Listed, Refusal>>,
@@ -211,6 +212,7 @@ impl Context {
             bounds: Bounds::new(limits),
             began: SystemTime::now(),
             ends_with_question: AtomicBool::new(false),
+            is_followed: AtomicBool::new(false),
             programs: Arc::default(),
             later: Later::default(),
             listed: OnceLock::new(),
@@ -252,10 +254,17 @@ impl Context {
         guard::guard(self.bounds.clone(), self.programs.clone(), stop);
     }
 
-    /// Does this process answer only this question? Then the system takes back its memory at once, and nobody has to
-    /// take apart what lies in it.
+    /// Does this process end after what works now? Then the system takes back its memory at once, and nobody has to take
+    /// apart what lies in it. For that it has to answer only this question, and nothing else may
+    /// [follow](Self::set_followed).
     pub fn ends_with_question(&self) -> bool {
-        self.ends_with_question.load(Ordering::Relaxed)
+        self.ends_with_question.load(Ordering::Relaxed) && !self.is_followed.load(Ordering::Relaxed)
+    }
+
+    /// Is another engine asked for this question after the next one? Then the next one has to give its memory back when it
+    /// is done, because both count towards the same limit.
+    pub fn set_followed(&self, is_followed: bool) {
+        self.is_followed.store(is_followed, Ordering::Relaxed);
     }
 
     /// There is an answer, and it is written now. From here on the caller can go: writing fails when nobody
@@ -924,6 +933,11 @@ mod tests {
         let context = project.context();
         assert!(!context.ends_with_question());
         context.guard(drop);
+        assert!(context.ends_with_question());
+        // Not as long as something else follows.
+        context.set_followed(true);
+        assert!(!context.ends_with_question());
+        context.set_followed(false);
         assert!(context.ends_with_question());
     }
 

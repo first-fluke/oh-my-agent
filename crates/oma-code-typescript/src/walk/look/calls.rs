@@ -670,30 +670,24 @@ fn class_of(test: Node) -> Node {
 mod tests {
     use std::collections::BTreeSet;
 
-    use oma_code_core::Tool;
-    use oma_code_core::testing::Project;
+    use tsrs_vfs::bundled;
 
     use super::*;
 
     #[test]
     fn functions_of_the_library_that_speak() {
-        let project = Project::new(&[]);
-        let tsrs = project.context().tool(Tool::Tsrs).unwrap();
+        let library = bundled::lib_path();
         let mut found = BTreeSet::new();
-        for file in std::fs::read_dir(tsrs.parent().unwrap()).unwrap() {
-            let path = file.unwrap().path();
-            let name = path.file_name().unwrap().to_string_lossy().into_owned();
-            if name.starts_with("lib.") && name.ends_with(".d.ts") {
-                let text = std::fs::read_to_string(&path).unwrap();
-                assert!(!text.contains("): asserts "), "{name}");
-                let speaks = |line: &&str| {
-                    let result = line.rsplit_once("): ").map_or("", |(_, result)| result);
-                    result.contains(" is ") || result == "never;"
-                };
-                let lines = text.lines().filter(speaks);
-                let names = lines.map(|line| line.trim().split(['<', '(']).next().unwrap());
-                found.extend(names.map(str::to_owned));
-            }
+        for name in bundled::LIB_NAMES {
+            let text = bundled::embedded_file(&format!("{library}/{name}")).unwrap();
+            assert!(!text.contains("): asserts "), "{name}");
+            let speaks = |line: &&str| {
+                let result = line.rsplit_once("): ").map_or("", |(_, result)| result);
+                result.contains(" is ") || result == "never;"
+            };
+            let lines = text.lines().filter(speaks);
+            let names = lines.map(|line| line.trim().split(['<', '(']).next().unwrap());
+            found.extend(names.map(str::to_owned));
         }
         assert_eq!(found.into_iter().collect::<Vec<_>>(), SPEAKING);
     }

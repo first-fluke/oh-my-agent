@@ -1,4 +1,4 @@
-"""The compilers that `oma-code` starts, in the folder that OMA_CODE_TOOLS names: `tsrs/tsrs` from npm and `ty/ty` from PyPI, checked against pinned hashes."""
+"""The compilers in the folder that OMA_CODE_TOOLS names, checked against pinned hashes: `ty/ty` from PyPI, which `oma-code` starts, and `tsrs/tsrs` from npm for its tests."""
 import base64
 import hashlib
 import http.client

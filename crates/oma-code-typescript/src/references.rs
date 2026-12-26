@@ -7,7 +7,7 @@
 
 use std::borrow::Cow;
 use std::cell::{Cell, OnceCell};
-use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::iter;
 use std::ops::Range;
 use std::panic::resume_unwind;
@@ -20,7 +20,7 @@ use oma_code_core::{
 use serde_json::{Map, Value};
 
 use crate::alone::{MISTAKE, Past};
-use crate::api::{Failure, Talk, patiently};
+use crate::api::Failure;
 use crate::class::{heir, is_class, is_made, makes_itself, selves, supers};
 use crate::config::{Configs, Paths};
 use crate::disk::Disk;
@@ -29,7 +29,7 @@ use crate::graph::{self, Graph, Scanned, is_mixed};
 use crate::judge::{Judge, Places, UNSEEN, Verdict};
 use crate::names::{Finder, Names, Reach, Texts};
 use crate::own::Own;
-use crate::program::{Checker, Compiler, File, Level, Project};
+use crate::program::{Checker, Compiler, Level, Project};
 use crate::statements::DEFAULT;
 use crate::subject::{Source, Subject};
 use crate::tree::Node;
@@ -44,10 +44,6 @@ const STEPS: [Level; 3] = [Level::Files, Level::Imports, Level::Everything];
 /// # Errors
 /// There is no answer at all.
 pub fn references(context: &Context, symbol: &Symbol) -> Answer<Vec<Use>> {
-    patiently(|talk| find(context, symbol, talk))
-}
-
-fn find(context: &Context, symbol: &Symbol, talk: Talk) -> Answer<Vec<Use>> {
     let Place { path, at } = &symbol.place;
     let text = context.read(path)?;
     let (disk, texts) = (Disk::new(context), Texts::new(context));
@@ -62,13 +58,13 @@ fn find(context: &Context, symbol: &Symbol, talk: Talk) -> Answer<Vec<Use>> {
                 Others::scanned(context, Some(&symbol.own_name))
             }
         });
-        let begun = Compiler::start(context, &disk, talk).and_then(|mut compiler| {
-            let trees = compiler.trees(BTreeSet::from([path.clone()]))?;
-            Ok((compiler, trees))
+        let begun = Compiler::start(context, &disk).and_then(|mut compiler| {
+            let file = compiler.tree_of(path)?;
+            Ok((compiler, file))
         });
         (begun, others.join())
     });
-    let (mut compiler, trees) = begun?;
+    let (mut compiler, file) = begun?;
     let others = others.unwrap_or_else(|panic| resume_unwind(panic))?;
 
     let known = Repository::default();
@@ -82,7 +78,7 @@ fn find(context: &Context, symbol: &Symbol, talk: Talk) -> Answer<Vec<Use>> {
     let source = Source {
         path,
         text: &text,
-        tree: &trees[0].tree,
+        tree: &file.tree,
         statements: &statements,
     };
     let asked = source.asked(*at)?;
@@ -300,8 +296,8 @@ impl<'q> Search<'q> {
         let names = Names::alone(&subject.file, &subject.name);
         let (mut places, _) = self.places(subject, &names);
         if subject.is_hidden() {
-            let trees = compiler.trees(BTreeSet::from([subject.file.clone()]))?;
-            let home = |end| alone::home(trees[0].tree.name_at(end));
+            let file = compiler.tree_of(&subject.file)?;
+            let home = |end| alone::home(file.tree.name_at(end));
             let own = home(subject.end);
             for places in places.values_mut() {
                 places.retain(|place| !own.is_missing() && home(place.end) == own);
@@ -592,13 +588,12 @@ impl<'q> Search<'q> {
             let files = found.uses.keys();
             let files = files.chain(found.doubts.iter().map(|doubt| &doubt.file));
             let files: BTreeSet<_> = files.chain([&class.file]).cloned().collect();
-            let trees = files.iter().cloned().zip(compiler.trees(files.clone())?);
-            let trees: HashMap<ProjectPath, Rc<File>> = trees.collect();
-
-            let own = trees[&class.file].tree.around(class.begin).parent();
+            let own = compiler.tree_among(&files, &class.file)?;
+            let own = own.tree.around(class.begin).parent();
             known.add(&class.file, &makes_itself(own));
             for (file, places) in found.uses {
-                let tree = &trees[&file].tree;
+                let loaded = compiler.tree_among(&files, &file)?;
+                let tree = &loaded.tree;
                 for place in places {
                     let name = tree.name_at(place.end);
                     let heir = heir(name);
@@ -629,12 +624,13 @@ impl<'q> Search<'q> {
                     }
                 }
             }
-            known
-                .doubts
-                .extend(found.doubts.into_iter().filter(|doubt| {
-                    let name = trees[&doubt.file].tree.name_at(doubt.place.end);
-                    is_made(name) || !heir(name).is_missing()
-                }));
+            for doubt in found.doubts {
+                let file = compiler.tree_among(&files, &doubt.file)?;
+                let name = file.tree.name_at(doubt.place.end);
+                if is_made(name) || !heir(name).is_missing() {
+                    known.doubts.push(doubt);
+                }
+            }
             seen.push(class);
         }
         Ok(known)
@@ -675,6 +671,11 @@ impl<'q> Search<'q> {
             let at = text.position(text.from_utf16(doubt.place.start));
             open.push(Open::at(doubt.file, at, doubt.why, doubt.message));
         }
+        // They come in the order in which somebody has looked at them, and that says nothing.
+        open.sort_by(|a, b| {
+            let (one, other) = ((&a.path, a.at, a.why), (&b.path, b.at, b.why));
+            one.cmp(&other).then_with(|| a.message.cmp(&b.message))
+        });
         Found::new(uses.into_iter().collect(), open)
     }
 }
@@ -748,7 +749,10 @@ pub(crate) fn is_end_of_text(before: &str, behind: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use oma_code_core::testing::Project as Folder;
+    use std::time::Duration;
+
+    use oma_code_core::testing::{Project as Folder, helper, work};
+    use oma_code_core::{Limits, with_room};
 
     use super::*;
 
@@ -760,13 +764,13 @@ mod tests {
         let (disk, texts) = (Disk::new(&context), Texts::new(&context));
         let path = ProjectPath::new(files[0].0).unwrap();
         let (text, statements) = (texts.text(&path), texts.statements(&path));
-        let mut compiler = Compiler::start(&context, &disk, Talk::InTurn).unwrap();
+        let mut compiler = Compiler::start(&context, &disk).unwrap();
         let follow = |name: &&str| {
-            let trees = compiler.trees(BTreeSet::from([path.clone()])).unwrap();
+            let file = compiler.tree_of(&path).unwrap();
             let source = Source {
                 path: &path,
                 text: &text,
-                tree: &trees[0].tree,
+                tree: &file.tree,
                 statements: &statements,
             };
             let known = Repository::default();
@@ -975,6 +979,52 @@ mod tests {
         ];
         let wanted = [(2, true, Level::Everything)];
         assert_eq!(follow(&files, &["total"]), wanted);
+    }
+
+    /// Here a question needs most of the memory that it may use. When a change makes it need more, it has no answer.
+    #[test]
+    fn a_question_close_to_its_limit() {
+        const FILES: usize = 60;
+        // With the trees of all files at once it needs 218 MB on Linux and 232 on macOS. Windows counts more.
+        let memory_mb = match std::env::consts::OS {
+            "linux" => 190,
+            "macos" => 205,
+            _ => 305,
+        };
+        let test = "references::tests::a_question_close_to_its_limit";
+        if work().is_none() {
+            let output = helper(test, "ask").output().unwrap();
+            let said = String::from_utf8(output.stdout).unwrap();
+            assert!(said.contains("60 uses and 0 open places"), "{said}");
+            return;
+        }
+        let row = |row| format!("export const x{row} = {{ a: {row}, b: true }};\n");
+        let rows: String = (0..2000).map(row).collect();
+        let text = format!(
+            "import type {{ Cart }} from \"./cart\";\nexport const f = (a: Cart) => a.total;\n{rows}"
+        );
+        let folder = Folder::new(&[
+            ("tsconfig.json", "{}"),
+            ("cart.ts", "export interface Cart { total: number }"),
+        ]);
+        for number in 0..FILES {
+            folder.write(&format!("uses{number}.ts"), &text);
+        }
+        // Only the memory decides here, and a busy computer needs long.
+        let context = folder.context_with(Limits {
+            memory_mb,
+            time: Duration::from_secs(3600),
+        });
+        context.guard(|refusal| {
+            println!("{refusal}");
+            std::process::exit(7);
+        });
+        let file = ProjectPath::new("cart.ts").unwrap();
+        let (symbols, _) = parts(oma_code_syntax::outline(&context, &file).unwrap());
+        let total = symbols.iter().find(|one| one.own_name == "total").unwrap();
+        let found = with_room(|| references(&context, total)).unwrap();
+        let (uses, open) = parts(found);
+        println!("{} uses and {} open places", uses.len(), open.len());
     }
 
     /// For a name of another package of the repository the files with the name are enough, whether that is

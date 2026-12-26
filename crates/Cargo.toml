@@ -33,6 +33,9 @@ mimalloc = { version = "3.7.3", features = ["no_thp", "override"] }
 regex = "1.13.2"
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = { version = "1.0.157", features = ["raw_value"] }
+# Its tables are in oma-code-typescript/src/pinned, so both change together.
+tsrs_api = "=7.1.0"
+tsrs_vfs = "=7.1.0"
 windows-sys = "0.61.2"
 
 [workspace.lints.rust]

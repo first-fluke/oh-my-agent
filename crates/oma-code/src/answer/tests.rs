@@ -1,6 +1,7 @@
 //! A toy language stands in for the engines. `def Cart/total` declares a method, `var x` a local name, and
 //! every other place with the name uses it. The compiler complains about lines with `wrong` and `careful`.
 
+use std::cell::RefCell;
 use std::path::PathBuf;
 use std::time::Duration;
 
@@ -18,6 +19,17 @@ const ENGINES: [Engines; 3] = [
     Engines(Language::Python),
     Engines(Language::Dart),
 ];
+
+thread_local! {
+    /// Which engines were asked, and whether they could leave their memory to the end of the process.
+    static ASKED: RefCell<Vec<(Language, bool)>> = const { RefCell::new(Vec::new()) };
+}
+
+impl Engines {
+    fn is_asked(&self, context: &Context) {
+        ASKED.with_borrow_mut(|asked| asked.push((self.0, context.ends_with_question())));
+    }
+}
 
 impl Experts for Toy {
     fn engine(&self, language: Language) -> &dyn Engine {
@@ -121,6 +133,7 @@ impl Engine for Engines {
     }
 
     fn references(&self, context: &Context, symbol: &Symbol) -> Answer<Vec<Use>> {
+        self.is_asked(context);
         let word = Word::new(&symbol.own_name, self.0);
         let files = context.files_with(self.0, &[&symbol.own_name])?;
         files.and_then(|files| {
@@ -149,6 +162,7 @@ impl Engine for Engines {
     }
 
     fn definition(&self, context: &Context, places: &[Place]) -> Answer<Vec<Vec<Declaration>>> {
+        self.is_asked(context);
         let (mut lists, mut open) = (Vec::new(), Vec::new());
         for place in places {
             let text = context.read(&place.path)?;
@@ -193,6 +207,7 @@ impl Engine for Engines {
     }
 
     fn diagnostics(&self, context: &Context, texts: &[TextToCheck]) -> Answer<Vec<Checked>> {
+        self.is_asked(context);
         // A file called `slow.dart` gets less time than usual.
         let slow = texts.iter().any(|text| text.path.as_str() == "slow.dart");
         let usual = self.limits(Operation::Diagnostics);
@@ -581,6 +596,37 @@ fn only_what_is_new() {
     let both = json!({"operation": "diagnostics", "paths": ["a.py", "b.py"], "baseline": baseline});
     assert_eq!(places(&ask(&project, both)), ["b.py:1:1"]);
     assert_eq!(new("# excluded").len(), 4);
+}
+
+#[test]
+fn only_the_last_engine_leaves_its_memory_to_the_end() {
+    let shop = shop();
+    shop.write("web/a.ts", "def show\nshow");
+    let asked = |question: Value| {
+        let mut context = shop.context();
+        context.guard(drop);
+        let question = serde_json::from_value(question).unwrap();
+        ASKED.take();
+        answer(&question, &mut context, &Toy, None);
+        ASKED.take()
+    };
+    let (script, python) = (Language::TypeScript, Language::Python);
+    // All of them work in this process, one after the other.
+    let several = [(script, false), (python, true)];
+    let errors = json!({"operation": "diagnostics", "paths": ["shop", "web"]});
+    assert_eq!(asked(errors), several);
+    let place = |path: &str| json!({"path": path, "line": 2, "column": 1});
+    let places = [place("shop/report.py"), place("web/a.ts")];
+    assert_eq!(
+        asked(json!({"operation": "definitions", "places": places})),
+        several
+    );
+    // What a name means comes before its uses.
+    let mut used = place("web/a.ts");
+    used["operation"] = "references".into();
+    assert_eq!(asked(used), [(script, false), (script, true)]);
+    let by_name = json!({"operation": "references", "path": "web/a.ts", "name": "show"});
+    assert_eq!(asked(by_name), [(script, true)]);
 }
 
 #[test]

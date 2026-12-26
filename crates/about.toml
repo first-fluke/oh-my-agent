@@ -36,6 +36,9 @@ windows-link.clarify = { license = "MIT", files = [
 windows-sys.clarify = { license = "MIT", files = [
     { path = "license-mit", checksum = "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383" },
 ] }
+dragonbox_ecma.clarify = { license = "Apache-2.0 WITH LLVM-exception", files = [
+    { path = "LICENSE-Apache2-LLVM", checksum = "624d724f544656ff2f965b3b41e3050133fa042d80292a05330c786a12808cb9" },
+] }
 
 # The text is not in the package, only in the repository. The first does not name its commit: this one is v3.7.3.
 mimalloc.clarify = { license = "MIT", override-git-commit = "b6d7aea7fb5715860553ed358d8beccab6de7902", git = [
@@ -64,6 +67,52 @@ tree-sitter.clarify = { license = "MIT AND ICU", files = [
     { license = "MIT", path = "LICENSE", checksum = "c5cfb43042b6b72045f4ba997834d0a7786d2793d91680868b5815b39f14fc78" },
     { license = "ICU", path = "src/unicode/LICENSE", end = "property of their respective owners.", checksum = "83926ecb3c6f610b82c529f0462149f3796bdfbb97898413c8783ad14fb24b9c" },
 ] }
+unicode-id-start.accepted = ["Unicode-DFS-2016"]
+unicode-id-start.clarify = { license = "MIT AND Unicode-DFS-2016", files = [
+    { license = "MIT", path = "LICENSE-MIT", checksum = "23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3" },
+    { license = "Unicode-DFS-2016", path = "LICENSE-UNICODE", checksum = "68f5b9f5ea36881a0942ba02f558e9e1faf76cc09cb165ad801744c61b738844" },
+] }
+
+# A hash function that the compiler of TypeScript needs. Nothing else has this licence.
+xxhash-rust.accepted = ["BSL-1.0"]
+
+# The text in the crates of that compiler is that of Apache-2.0 without its appendix, and `cargo-about` takes it for another
+# licence. They all have the same notices, too, and Apache-2.0 wants these to go along. Most of them are about the library
+# of TypeScript, which is in the program.
+tsrs_api.clarify = { license = "Apache-2.0", files = [
+    { path = "LICENSE", checksum = "a7d00bfd54525bc694b6e32f64c7ebcf5e6b7ae3657be5cc12767bce74654a47" },
+    { path = "NOTICE", checksum = "1a4f42d83bf205aaf1b474e1a8c133cc5365003a188ba5f257d8aa4741355118" },
+] }
+tsrs_api_codec.clarify = { license = "Apache-2.0", files = [{ path = "LICENSE", checksum = "a7d00bfd54525bc694b6e32f64c7ebcf5e6b7ae3657be5cc12767bce74654a47" }] }
+tsrs_api_transport.clarify = { license = "Apache-2.0", files = [{ path = "LICENSE", checksum = "a7d00bfd54525bc694b6e32f64c7ebcf5e6b7ae3657be5cc12767bce74654a47" }] }
+tsrs_ast.clarify = { license = "Apache-2.0", files = [{ path = "LICENSE", checksum = "a7d00bfd54525bc694b6e32f64c7ebcf5e6b7ae3657be5cc12767bce74654a47" }] }
+tsrs_astnav.clarify = { license = "Apache-2.0", files = [{ path = "LICENSE", checksum = "a7d00bfd54525bc694b6e32f64c7ebcf5e6b7ae3657be5cc12767bce74654a47" }] }
+tsrs_binder.clarify = { license = "Apache-2.0", files = [{ path = "LICENSE", checksum = "a7d00bfd54525bc694b6e32f64c7ebcf5e6b7ae3657be5cc12767bce74654a47" }] }
+tsrs_checker.clarify = { license = "Apache-2.0", files = [{ path = "LICENSE", checksum = "a7d00bfd54525bc694b6e32f64c7ebcf5e6b7ae3657be5cc12767bce74654a47" }] }
+tsrs_compiler.clarify = { license = "Apache-2.0", files = [{ path = "LICENSE", checksum = "a7d00bfd54525bc694b6e32f64c7ebcf5e6b7ae3657be5cc12767bce74654a47" }] }
+tsrs_contentmapper.clarify = { license = "Apache-2.0", files = [{ path = "LICENSE", checksum = "a7d00bfd54525bc694b6e32f64c7ebcf5e6b7ae3657be5cc12767bce74654a47" }] }
+tsrs_core.clarify = { license = "Apache-2.0", files = [{ path = "LICENSE", checksum = "a7d00bfd54525bc694b6e32f64c7ebcf5e6b7ae3657be5cc12767bce74654a47" }] }
+tsrs_declarations.clarify = { license = "Apache-2.0", files = [{ path = "LICENSE", checksum = "a7d00bfd54525bc694b6e32f64c7ebcf5e6b7ae3657be5cc12767bce74654a47" }] }
+tsrs_diagnostics.clarify = { license = "Apache-2.0", files = [{ path = "LICENSE", checksum = "a7d00bfd54525bc694b6e32f64c7ebcf5e6b7ae3657be5cc12767bce74654a47" }] }
+tsrs_execute.clarify = { license = "Apache-2.0", files = [{ path = "LICENSE", checksum = "a7d00bfd54525bc694b6e32f64c7ebcf5e6b7ae3657be5cc12767bce74654a47" }] }
+tsrs_fswatch.clarify = { license = "Apache-2.0", files = [{ path = "LICENSE", checksum = "a7d00bfd54525bc694b6e32f64c7ebcf5e6b7ae3657be5cc12767bce74654a47" }] }
+tsrs_incremental.clarify = { license = "Apache-2.0", files = [{ path = "LICENSE", checksum = "a7d00bfd54525bc694b6e32f64c7ebcf5e6b7ae3657be5cc12767bce74654a47" }] }
+tsrs_ipc.clarify = { license = "Apache-2.0", files = [{ path = "LICENSE", checksum = "a7d00bfd54525bc694b6e32f64c7ebcf5e6b7ae3657be5cc12767bce74654a47" }] }
+tsrs_ls.clarify = { license = "Apache-2.0", files = [{ path = "LICENSE", checksum = "a7d00bfd54525bc694b6e32f64c7ebcf5e6b7ae3657be5cc12767bce74654a47" }] }
+tsrs_lsproto.clarify = { license = "Apache-2.0", files = [{ path = "LICENSE", checksum = "a7d00bfd54525bc694b6e32f64c7ebcf5e6b7ae3657be5cc12767bce74654a47" }] }
+tsrs_module.clarify = { license = "Apache-2.0", files = [{ path = "LICENSE", checksum = "a7d00bfd54525bc694b6e32f64c7ebcf5e6b7ae3657be5cc12767bce74654a47" }] }
+tsrs_modulespecifiers.clarify = { license = "Apache-2.0", files = [{ path = "LICENSE", checksum = "a7d00bfd54525bc694b6e32f64c7ebcf5e6b7ae3657be5cc12767bce74654a47" }] }
+tsrs_parser.clarify = { license = "Apache-2.0", files = [{ path = "LICENSE", checksum = "a7d00bfd54525bc694b6e32f64c7ebcf5e6b7ae3657be5cc12767bce74654a47" }] }
+tsrs_printer.clarify = { license = "Apache-2.0", files = [{ path = "LICENSE", checksum = "a7d00bfd54525bc694b6e32f64c7ebcf5e6b7ae3657be5cc12767bce74654a47" }] }
+tsrs_project.clarify = { license = "Apache-2.0", files = [{ path = "LICENSE", checksum = "a7d00bfd54525bc694b6e32f64c7ebcf5e6b7ae3657be5cc12767bce74654a47" }] }
+tsrs_projectutil.clarify = { license = "Apache-2.0", files = [{ path = "LICENSE", checksum = "a7d00bfd54525bc694b6e32f64c7ebcf5e6b7ae3657be5cc12767bce74654a47" }] }
+tsrs_pseudochecker.clarify = { license = "Apache-2.0", files = [{ path = "LICENSE", checksum = "a7d00bfd54525bc694b6e32f64c7ebcf5e6b7ae3657be5cc12767bce74654a47" }] }
+tsrs_scanner.clarify = { license = "Apache-2.0", files = [{ path = "LICENSE", checksum = "a7d00bfd54525bc694b6e32f64c7ebcf5e6b7ae3657be5cc12767bce74654a47" }] }
+tsrs_sourcemap.clarify = { license = "Apache-2.0", files = [{ path = "LICENSE", checksum = "a7d00bfd54525bc694b6e32f64c7ebcf5e6b7ae3657be5cc12767bce74654a47" }] }
+tsrs_spanmap.clarify = { license = "Apache-2.0", files = [{ path = "LICENSE", checksum = "a7d00bfd54525bc694b6e32f64c7ebcf5e6b7ae3657be5cc12767bce74654a47" }] }
+tsrs_transformers.clarify = { license = "Apache-2.0", files = [{ path = "LICENSE", checksum = "a7d00bfd54525bc694b6e32f64c7ebcf5e6b7ae3657be5cc12767bce74654a47" }] }
+tsrs_tsoptions.clarify = { license = "Apache-2.0", files = [{ path = "LICENSE", checksum = "a7d00bfd54525bc694b6e32f64c7ebcf5e6b7ae3657be5cc12767bce74654a47" }] }
+tsrs_vfs.clarify = { license = "Apache-2.0", files = [{ path = "LICENSE", checksum = "a7d00bfd54525bc694b6e32f64c7ebcf5e6b7ae3657be5cc12767bce74654a47" }] }
 
 # The text is in the package, but `cargo-about` takes it for another one, or does not find it.
 constant_time_eq.clarify = { license = "Apache-2.0", files = [

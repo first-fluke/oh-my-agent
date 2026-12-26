@@ -60,6 +60,13 @@ mod tests {
     /// Another compiler needs other tables: then `scripts/typescript.ts` has to run again.
     #[test]
     fn the_compiler_has_the_version_of_the_tables() {
+        let crates = include_str!("../../../Cargo.toml").lines();
+        let pins = crates.filter(|line| line.starts_with("tsrs_"));
+        let pins: Vec<_> = pins.map(|line| line.split('"').nth(1)).collect();
+        let pin = format!("={VERSION}");
+        assert!(!pins.is_empty() && pins.iter().all(|one| *one == Some(&pin)));
+
+        // The program answers as an editor for some tests, see `editor.rs`.
         let project = Project::new(&[]);
         let context = project.context();
         let mut command = Command::new(context.tool(Tool::Tsrs).unwrap());

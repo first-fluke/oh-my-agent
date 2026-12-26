@@ -8,7 +8,7 @@ use std::collections::BTreeMap;
 use std::fmt::Write;
 
 use oma_code_core::testing::Project as Folder;
-use oma_code_core::{Engine, Location};
+use oma_code_core::{Engine, Location, SourceText};
 
 use super::*;
 use crate::random::Sample;
@@ -364,6 +364,24 @@ fn the_spelling_of_the_disk() {
     });
     assert_eq!(there.collect::<Vec<_>>(), ["src/cart.ts"; 2]);
     assert!(open.iter().all(Option::is_none));
+}
+
+#[test]
+fn a_place_in_the_library() {
+    let folder = Folder::new(&[("tsconfig.json", "{}"), ("a.ts", "[1].map(String);\n")]);
+    let context = folder.context();
+    let found = definition(&context, &[place("a.ts", 1, 5)]).unwrap();
+    let (found, open) = parts(found);
+    assert_eq!(open, []);
+    let Location::Outside(path) = &found[0][0].path else {
+        panic!("{found:?}");
+    };
+    let line = found[0][0].at.line();
+    // What stands in the file is what the answer shows.
+    let file = SourceText::new(std::fs::read_to_string(path).unwrap());
+    assert!(file.line(line).unwrap().trim_start().starts_with("map<U>("));
+    let shown = context.read_outside(path).unwrap();
+    assert_eq!(shown.line(line), file.line(line));
 }
 
 /// Random words of a real repository, see `random.rs`.

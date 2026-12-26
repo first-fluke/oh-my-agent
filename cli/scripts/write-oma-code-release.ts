@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -10,41 +9,37 @@ import { sha256Hex } from "../utils/hash.js";
 //
 //   bun cli/scripts/write-oma-code-release.ts <version> <folder of programs>
 //
-// The compilers come from crates/check/tools.json, the list that people edit.
-// The workflow asks each program its known questions with them, so a release
-// of oma-code and its compilers belong together, and only change together.
+// The compiler that it starts comes from crates/check/tools.json, the list that
+// people edit. The workflow asks each program its known questions with it, so a
+// release of oma-code and this compiler belong together, and only change
+// together. That list also has a program which only the tests of oma-code need.
 
 const RELEASES =
   "https://github.com/first-fluke/oh-my-agent/releases/download/oma-code-v";
 
-/** An address, and the hash as its registry gives it: npm sha512, PyPI sha256. */
 interface Pin {
   url: string;
-  sha256?: string;
-  sha512?: string;
+  sha256: string;
 }
 
 export interface Compilers {
-  versions: { tsrs: string; ty: string };
-  platforms: Record<string, { tsrs: Pin; ty: Pin }>;
+  versions: { ty: string };
+  platforms: Record<string, { ty: Pin }>;
 }
 
 /** Fetch a file from the address that users get it from, and look at it. */
-async function checked({ url, sha256, sha512 }: Pin) {
+async function checked({ url, sha256 }: Pin): Promise<Pin> {
   const answer = await fetch(url);
   if (!answer.ok) throw new Error(`${url}: HTTP ${answer.status}`);
   const bytes = Buffer.from(await answer.arrayBuffer());
-  const found = sha256Hex(bytes);
-  const isRight = sha256
-    ? sha256 === found
-    : sha512 === createHash("sha512").update(bytes).digest("base64");
-  if (!isRight) throw new Error(`${url} is not the file that was tried`);
-  return { url, sha256: found };
+  if (sha256Hex(bytes) !== sha256)
+    throw new Error(`${url} is not the file that was tried`);
+  return { url, sha256 };
 }
 
 /**
  * A release for the platforms whose program lies in the folder. A program for
- * Linux also runs without glibc, where only its compilers are other ones.
+ * Linux also runs without glibc, where only `ty` is another one.
  */
 export async function describeRelease(
   version: string,
@@ -67,15 +62,11 @@ export async function describeRelease(
       url: `${releases}${version}/${file}`,
       sha256: sha256Hex(readFileSync(join(programs, file))),
     };
-    const [own, tsrs, ty] = await Promise.all([
-      checked(program),
-      checked(pins.tsrs),
-      checked(pins.ty),
-    ]);
-    return [platform, { "oma-code": own, tsrs, ty }] as const;
+    const [own, ty] = await Promise.all([checked(program), checked(pins.ty)]);
+    return [platform, { "oma-code": own, ty }] as const;
   });
   return {
-    versions: { "oma-code": version, ...compilers.versions },
+    versions: { "oma-code": version, ty: compilers.versions.ty },
     platforms: Object.fromEntries(await Promise.all(platforms)),
   };
 }
