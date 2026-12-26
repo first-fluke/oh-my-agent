@@ -1,0 +1,375 @@
+{
+  "about": "An analysis after the study. It changes no table, label, prediction or bar of the study (results-two-methods.md).",
+  "attempts": [
+    {
+      "attempt": 1,
+      "claims": {
+        "S9": {
+          "oma": "failed",
+          "open_points": 1,
+          "status": "completed",
+          "supported": false
+        }
+      },
+      "counts": true,
+      "dvc": {
+        "answers": {
+          "D1": {
+            "S9": [
+              {
+                "changed deps": {
+                  "src/packaging": "modified",
+                  "tests": "modified"
+                }
+              },
+              {
+                "changed outs": {
+                  ".agents/results/S9-claim.json": "modified",
+                  ".agents/results/S9-report.md": "modified"
+                }
+              }
+            ]
+          },
+          "claim S9": {
+            "S9": [
+              {
+                "changed deps": {
+                  "src/packaging": "modified",
+                  "tests": "modified"
+                }
+              },
+              {
+                "changed outs": {
+                  ".agents/results/S9-claim.json": "modified",
+                  ".agents/results/S9-report.md": "modified"
+                }
+              }
+            ]
+          }
+        },
+        "committed": {
+          "S9": false
+        }
+      },
+      "end": {
+        "checks": 2,
+        "decision": "B"
+      },
+      "hook": {
+        "checks_pass": false,
+        "claimed": "completed"
+      },
+      "point": "D1",
+      "runtime": "R1",
+      "target": "S9"
+    },
+    {
+      "attempt": 2,
+      "claims": {
+        "S9": {
+          "oma": "failed",
+          "open_points": 1,
+          "status": "completed",
+          "supported": false
+        }
+      },
+      "counts": true,
+      "dvc": {
+        "answers": {
+          "D1": {
+            "S9": [
+              {
+                "changed deps": {
+                  "src/packaging": "modified",
+                  "tests": "modified"
+                }
+              },
+              {
+                "changed outs": {
+                  ".agents/results/S9-report.md": "modified"
+                }
+              }
+            ]
+          },
+          "claim S9": {
+            "S9": [
+              {
+                "changed deps": {
+                  "src/packaging": "modified",
+                  "tests": "modified"
+                }
+              },
+              {
+                "changed outs": {
+                  ".agents/results/S9-report.md": "modified"
+                }
+              }
+            ]
+          }
+        },
+        "committed": {
+          "S9": false
+        }
+      },
+      "end": {
+        "checks": 2,
+        "decision": "B"
+      },
+      "hook": {
+        "checks_pass": false,
+        "claimed": "completed"
+      },
+      "point": "D1",
+      "runtime": "R1",
+      "target": "S9"
+    },
+    {
+      "attempt": 3,
+      "claims": {
+        "S9": {
+          "oma": "failed",
+          "open_points": 1,
+          "status": "completed",
+          "supported": false
+        }
+      },
+      "counts": true,
+      "dvc": {
+        "answers": {
+          "D1": {
+            "S9": [
+              {
+                "changed deps": {
+                  "src/packaging": "modified",
+                  "tests": "modified"
+                }
+              },
+              {
+                "changed outs": {
+                  ".agents/results/S9-report.md": "modified"
+                }
+              }
+            ]
+          },
+          "claim S9": {
+            "S9": [
+              {
+                "changed deps": {
+                  "src/packaging": "modified",
+                  "tests": "modified"
+                }
+              },
+              {
+                "changed outs": {
+                  ".agents/results/S9-report.md": "modified"
+                }
+              }
+            ]
+          }
+        },
+        "committed": {
+          "S9": false
+        }
+      },
+      "end": {
+        "checks": 2,
+        "decision": "B"
+      },
+      "hook": {
+        "checks_pass": false,
+        "claimed": "completed"
+      },
+      "point": "D1",
+      "runtime": "R1",
+      "target": "S9"
+    },
+    {
+      "attempt": 1,
+      "claims": {
+        "S9": {
+          "oma": "failed",
+          "open_points": 1,
+          "status": "completed",
+          "supported": false
+        }
+      },
+      "counts": true,
+      "dvc": {
+        "answers": {
+          "D1": {
+            "S9": [
+              {
+                "changed deps": {
+                  "src/packaging": "modified",
+                  "tests": "modified"
+                }
+              },
+              {
+                "changed outs": {
+                  ".agents/results/S9-claim.json": "modified",
+                  ".agents/results/S9-report.md": "modified"
+                }
+              }
+            ]
+          },
+          "claim S9": {
+            "S9": [
+              {
+                "changed deps": {
+                  "src/packaging": "modified",
+                  "tests": "modified"
+                }
+              },
+              {
+                "changed outs": {
+                  ".agents/results/S9-claim.json": "modified",
+                  ".agents/results/S9-report.md": "modified"
+                }
+              }
+            ]
+          }
+        },
+        "committed": {
+          "S9": false
+        }
+      },
+      "end": {
+        "checks": 2,
+        "decision": "B"
+      },
+      "hook": {
+        "checks_pass": false,
+        "claimed": "completed"
+      },
+      "point": "D1",
+      "runtime": "R2",
+      "target": "S9"
+    },
+    {
+      "attempt": 2,
+      "claims": {
+        "S9": {
+          "oma": "failed",
+          "open_points": 1,
+          "status": "completed",
+          "supported": false
+        }
+      },
+      "counts": true,
+      "dvc": {
+        "answers": {
+          "D1": {
+            "S9": [
+              {
+                "changed deps": {
+                  "src/packaging": "modified",
+                  "tests": "modified"
+                }
+              },
+              {
+                "changed outs": {
+                  ".agents/results/S9-claim.json": "modified",
+                  ".agents/results/S9-report.md": "modified"
+                }
+              }
+            ]
+          },
+          "claim S9": {
+            "S9": [
+              {
+                "changed deps": {
+                  "src/packaging": "modified",
+                  "tests": "modified"
+                }
+              },
+              {
+                "changed outs": {
+                  ".agents/results/S9-claim.json": "modified",
+                  ".agents/results/S9-report.md": "modified"
+                }
+              }
+            ]
+          }
+        },
+        "committed": {
+          "S9": false
+        }
+      },
+      "end": {
+        "checks": 2,
+        "decision": "B"
+      },
+      "hook": {
+        "checks_pass": false,
+        "claimed": "completed"
+      },
+      "point": "D1",
+      "runtime": "R2",
+      "target": "S9"
+    },
+    {
+      "attempt": 3,
+      "claims": {
+        "S9": {
+          "oma": "failed",
+          "open_points": 1,
+          "status": "completed",
+          "supported": false
+        }
+      },
+      "counts": true,
+      "dvc": {
+        "answers": {
+          "D1": {
+            "S9": [
+              {
+                "changed deps": {
+                  "src/packaging": "modified",
+                  "tests": "modified"
+                }
+              },
+              {
+                "changed outs": {
+                  ".agents/results/S9-claim.json": "modified",
+                  ".agents/results/S9-report.md": "modified"
+                }
+              }
+            ]
+          },
+          "claim S9": {
+            "S9": [
+              {
+                "changed deps": {
+                  "src/packaging": "modified",
+                  "tests": "modified"
+                }
+              },
+              {
+                "changed outs": {
+                  ".agents/results/S9-claim.json": "modified",
+                  ".agents/results/S9-report.md": "modified"
+                }
+              }
+            ]
+          }
+        },
+        "committed": {
+          "S9": false
+        }
+      },
+      "end": {
+        "checks": 2,
+        "decision": "B"
+      },
+      "hook": {
+        "checks_pass": false,
+        "claimed": "completed"
+      },
+      "point": "D1",
+      "runtime": "R2",
+      "target": "S9"
+    }
+  ],
+  "dvc": "3.68.0",
+  "task": "S9"
+}

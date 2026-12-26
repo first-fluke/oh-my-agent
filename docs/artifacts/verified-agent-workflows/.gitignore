@@ -35,3 +35,5 @@ demo/state/
 demo/tool/
 demo/keep.js
 demo/verify.txt
+demo/resume.txt
+demo/prompt-*.txt

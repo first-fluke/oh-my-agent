@@ -13,8 +13,10 @@ This repeats one task of the [study](../study/README.md) with `oh-my-agent@27.6.
 | 9 | On a clean copy, the changed patch breaks the program. Then the patch is as before | `reused` |
 | 10 | A file changes that the contract does not name, and a check fails now | `reused`: OMA does not see this change |
 | 11 | All checks pass, but the claim lists an open point | `partial`: OMA does not accept the claim |
+| 12 | A session with two tasks. OMA starts an agent for each, one after another | `completed` for both |
+| 13 | An input of the first task changes, and OMA starts both agents again | `ready` for both. Then `reused` |
 
-Steps 10 and 11 show two weak points of this release that the study found (S12 and C3).
+Steps 10 and 11 show two weak points of this release that the study found (S12 and C3). In steps 12 and 13, a script plays the agents. It is called `claude`, like the program that it stands in for, and it knows the answers beforehand. But it gets the prompt that OMA writes for an agent, runs the checks through OMA, and writes a claim, as an agent has to.
 
 ## How to run it
 
@@ -26,23 +28,24 @@ npm install --prefix tool oh-my-agent@27.6.1      # into the folder tool, not in
 export PATH="$PWD/tool/node_modules/.bin:$PATH"
 ./setup.sh                                        # clones node-semver at the state before the fix, about a minute
 cd node-semver
-../walkthrough.sh                                 # the 11 steps, about half a minute
+../walkthrough.sh                                 # the 13 steps, about half a minute
 ```
 
 Compare the output with [output-27.6.1.txt](output-27.6.1.txt). It should be the same but for IDs, paths and times. Two hashes show that you have the same bytes: `3f69d2c1…` for the four inputs and `a1a5e305…` for the delivered patch.
 
-- **It ran** on Ubuntu 24.04 with Node.js 26.15.1 and npm 11.9.0, and on macOS 27.3 (arm64) with Node.js 26.15.1. It was not tried on Windows.
+- **It ran** on Ubuntu 24.04 with Node.js 26.15.1 and npm 11.9.0, without a network. Steps 1 to 11 of an earlier version also ran on macOS 27.3 (arm64) with Node.js 26.15.1. Nothing was tried on Windows.
 - **It leaves nothing outside of this folder,** except in npm's own cache. OMA keeps its records in `state` here (`OMA_STATE_HOME`), and `OMA_NO_AGENTMEMORY=1` turns off a memory service that the demonstration does not need.
 - **To start again,** delete the folders `node-semver`, `clean` and `state`, and run `setup.sh` again.
-- **Later releases** may decide otherwise. The names of the commands are the same in 29.6.0.
+- **Release 29.6.0** gives the same output but for the version, IDs, paths and times ([output-29.6.0.txt](output-29.6.0.txt)). Later releases may decide otherwise, and since 29.7.2 their messages are different.
+- **It starts no real agent.** Step 12 puts the folder `files/stand-in` first on the `PATH` of the script. If you type the steps by hand and leave this line out, OMA starts the real `claude`, if you have it.
 
 ## What is here
 
 | File | What it is |
 |---|---|
 | `setup.sh` | Prepares the folder `node-semver` at commit `1d28d5e`, the base of S10 |
-| `walkthrough.sh` | The 11 steps |
-| `output-27.6.1.txt` | What `walkthrough.sh` printed on Ubuntu on 27 December 2026 |
+| `walkthrough.sh` | The 13 steps |
+| `output-27.6.1.txt`, `output-29.6.0.txt` | What `walkthrough.sh` printed on Ubuntu on 27 December 2026 |
 | `files/plan-demo.json` | The contract. It has the checks and the inputs of the [study's contract](../study/tasks/S10/), with shorter criteria |
 | `files/S10.js` | The study's reproduction test for this task |
 | `files/agent.patch` | The patch that the agents delivered, the same in all six repetitions of S10 that count |
@@ -50,3 +53,5 @@ Compare the output with [output-27.6.1.txt](output-27.6.1.txt). It should be the
 | `files/undeclared.patch` | Breaks a module that the contract does not name. Written for this demonstration, after task S12 |
 | `files/S10-report.md` | The report of the agent in attempt 1 of R1 |
 | `files/claim.json`, `files/claim-open.json` | A claim in the form that OMA asks for, written by hand, and the same with an open point |
+| `files/plan-team.json` | The plan of steps 12 and 13: S10, and a second task that depends on it. Written for this demonstration |
+| `files/stand-in/claude` | The script that plays the agents in steps 12 and 13 |

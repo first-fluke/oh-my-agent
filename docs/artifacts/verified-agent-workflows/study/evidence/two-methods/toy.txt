@@ -1,0 +1,32 @@
+DVC 3.68.0
+
+== Both stages were recorded, and nothing has changed since
+dvc status: {}
+
+== A stage that nobody has run
+dvc status: {"P": [{"changed deps": {"in.txt": "modified"}}, {"changed outs": {"out.txt": "modified"}}], "Q": [{"changed deps": {"doc.txt": "modified", "out.txt": "modified"}}]}
+
+== A stage whose last run failed
+dvc repro: exit status 255
+dvc status: {"Q": [{"changed deps": {"doc.txt": "modified", "out.txt": "modified"}}], "P": [{"changed deps": {"in.txt": "modified"}}, {"changed outs": {"out.txt": "modified"}}]}
+
+== The command has changed (S8)
+dvc status: {"P": ["changed command"]}
+
+== An input has changed (S3 to S6)
+dvc status: {"P": [{"changed deps": {"in.txt": "modified"}}]}
+
+== A file that no stage names has changed (S12)
+dvc status: {}
+
+== The delivered file has changed (S10 and S11)
+dvc status: {"P": [{"changed outs": {"out.txt": "modified"}}], "Q": [{"changed deps": {"out.txt": "modified"}}]}
+
+== The same, then dvc repro: the check runs again and passes, and DVC records the changed file
+    the check of P runs
+dvc status: {"Q": [{"changed deps": {"out.txt": "modified"}}]}
+out.txt: broken
+
+== The same, then dvc checkout: the delivered file is back
+dvc status: {}
+out.txt: delivered

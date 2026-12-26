@@ -40,6 +40,8 @@ This meets the bar that the design had set: at least 11 stale tasks and no contr
 | [results-r2.md](study/results-r2.md) | R2 alone |
 | [results-overhead.md](study/results-overhead.md) | The time that OMA adds to a check, and the bytes that it stores |
 | [results-lost-line.md](study/results-lost-line.md) | An analysis after the study: what a lost line does to the patches of the other tasks |
+| [results-two-methods.md](study/results-two-methods.md) | Another one: what a check when the agent stops and what the pipeline tool DVC say about the recorded runs. DVC decides on all 16 tasks as OMA does |
+| [evidence/states.md](study/evidence/states.md) | Where the 410 labeled states come from |
 | [evidence/tables.md](study/evidence/tables.md) | Every number, made by a script from the records |
 | [DESIGN.md](study/DESIGN.md) | The design, its amendments before the first run, and all that happened after it ("Deviations") |
 
@@ -54,6 +56,8 @@ Use a clone of the repository. The archives that GitHub offers for download leav
    python3 analysis/tables.py evidence --out /tmp/oma-tables > /dev/null
    diff /tmp/oma-tables/tables.md evidence/tables.md && echo "the same tables"
    python3 analysis/lost_line.py --table evidence/lost-line | diff - evidence/lost-line/tables.md && echo "the same tables"
+   python3 analysis/two_methods.py --table evidence/two-methods | diff - evidence/two-methods/tables.md && echo "the same tables"
+   python3 analysis/states.py evidence | diff - evidence/states.md && echo "the same tables"
    ```
 
 2. **Look into a run.** Each attempt has a folder, for example `study/evidence/R1/S10/attempt-1/`: `result.json` has every decision and label, and `raw.zip` has the events of the agent, OMA's own records, and the states of the project as patches.
@@ -62,7 +66,7 @@ Use a clone of the repository. The archives that GitHub offers for download leav
 
 ## Try the tool
 
-[demo/](demo/README.md) repeats task S10 in 11 steps. It takes one or two minutes on Linux or macOS and needs no model. One lost line in a delivered patch makes OMA say `blocked`, although both tests still pass. The last two steps show what OMA misses and what it wrongly refuses.
+[demo/](demo/README.md) repeats task S10 in 13 steps. It takes one or two minutes on Linux or macOS and needs no model. One lost line in a delivered patch makes OMA say `blocked`, although both tests still pass. Two steps show what OMA misses and what it wrongly refuses. In the last two, OMA starts the agents of a session itself, and a script plays them.
 
 To use OMA in a project of your own, see the [documentation of the tool](https://github.com/first-fluke/oh-my-agent). Its newest release may have other rules than those in [protocol.md](protocol.md).
 

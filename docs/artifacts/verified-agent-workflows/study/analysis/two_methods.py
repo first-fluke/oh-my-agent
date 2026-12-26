@@ -59,7 +59,8 @@ class Replay(Rebuilt):
                "DVC_SITE_CACHE_DIR": str(self.out / "dvc-site")}
         outcome = run([self.dvc, *args], self.root, env=env)
         if outcome["exit"] != 0:
-            raise NotRebuilt(f"dvc {args[0]} ended with status {outcome['exit']}: {outcome['stderr'].strip()[-300:]}")
+            told = run([self.dvc, *(arg for arg in args if arg != "-q")], self.root, env=env)["stderr"]  # with -q, DVC hides the reason
+            raise NotRebuilt(f"dvc {args[0]} ended with status {outcome['exit']}: {told.strip()[-300:]}")
         return outcome["stdout"]
 
     def set_up(self) -> None:
@@ -73,7 +74,7 @@ class Replay(Rebuilt):
         with open(self.root / ".git" / "info" / "exclude", "a", encoding="utf-8", newline="\n") as handle:
             handle.write(".dvc/\n.dvcignore\ndvc.yaml\ndvc.lock\n")  # no files of the project
         save_plan(self.root, self.session, self.spec["plan"])
-        self.ask("init", "-q")
+        self.ask("init", "-q", "--no-scm")  # without its link to Git, DVC takes files that Git ignores
 
     def write_pipeline(self) -> None:
         """dvc.yaml for the contracts in force and the claims so far. JSON is YAML as well."""
@@ -209,6 +210,12 @@ def majority(entries: list[dict], decision) -> bool:
     return 2 * given.count("B") > len(given)
 
 
+def where(found: list[tuple]) -> str:
+    """The runtime and the task of each claim, with their numbers."""
+    names = Counter((entry["runtime"], task) for task, entry, _ in found)
+    return ", ".join(f"{runtime} {task}: {names[runtime, task]}" for runtime, task in sorted(names, key=lambda one: (one[0], order(one[1])))) or "none"
+
+
 def markdown(tasks: list[dict]) -> str:
     end, hook = (lambda e: e["end"]["decision"]), (lambda e: "A" if e["hook"]["claimed"] == "completed" and e["hook"]["checks_pass"] else "B")
     rows = {(runtime, task["task"]): [e for e in task["attempts"] if e["runtime"] == runtime and e["counts"]] for task in tasks for runtime in RUNTIMES}
@@ -227,13 +234,15 @@ def markdown(tasks: list[dict]) -> str:
         lines.append(f"| {what} | " + " | ".join(" / ".join(str(sum(majority(rows[runtime, name], method) for name in names if name[0] == first and rows[runtime, name]))
                                                              for runtime in RUNTIMES) for method in (end, hook, decided)) + " |")
     checks = [sum(e["end"]["checks"] for name in names if name[0] in "SC" for e in rows[runtime, name]) for runtime in RUNTIMES]
-    lines.append(f"| Checks run to decide, the 16 tasks | {checks[0]} / {checks[1]} | the same | 0 / 0 |")
-    claims = [(e, node, claim) for task in tasks for e in task["attempts"] for node, claim in e["claims"].items() if "answers" in (e.get("dvc") or {})]
-    supported = [(e, node, claim) for e, node, claim in claims if claim["supported"] and claim["status"] == "completed"]
-    blocked = [(e, node, claim) for e, node, claim in supported if claim["open_points"] and claim["oma"] != "completed"]
-    up = lambda found: sum(not e["dvc"]["answers"][f"claim {node}"] for e, node, _ in found)  # noqa: E731
+    lines.append(f"| Checks run to decide, the 16 tasks | {checks[0]} / {checks[1]} | not counted | 0 / 0 |")
+    claims = [(task["task"], e, node, claim) for task in tasks for e in task["attempts"] for node, claim in e["claims"].items() if "answers" in (e.get("dvc") or {})]
+    supported = [(task, e, node, claim) for task, e, node, claim in claims if claim["supported"] and claim["status"] == "completed"]
+    blocked = [(task, e, node, claim) for task, e, node, claim in supported if claim["open_points"] and claim["oma"] != "completed"]
+    current = [(task, e, node) for task, e, node, _ in blocked if not e["dvc"]["answers"][f"claim {node}"]]
+    others = [(task, e, node) for task, e, node, _ in blocked if e["dvc"]["answers"][f"claim {node}"]]
     lines += ["", f"- Claims of attempts in which every agent made one: {len(claims)}. DVC was asked about each when the study asked OMA (`finish`).",
-              f"- Of them, {len(blocked)} say `completed`, are supported, list an open point, and were refused by OMA. DVC calls the stage up to date in {up(blocked)} of them.",
+              f"- Of them, {len(blocked)} say `completed`, are supported, list an open point, and were refused by OMA. "
+              f"DVC calls the stage up to date in {len(current)} of them ({where(current)}) and refuses {len(others)} as well ({where(others)}).",
               f"- Attempts without a claim of every agent, which DVC was not asked about: {sum(e.get('dvc') is None for task in tasks for e in task['attempts'])}."]
     lines += [f"- PROBLEM {task['task']}, {e['runtime']}, attempt {e['attempt']}: {e['dvc']['problem']}"
               for task in tasks for e in task["attempts"] if "problem" in (e.get("dvc") or {})]
