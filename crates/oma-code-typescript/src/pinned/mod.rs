@@ -40,6 +40,7 @@ pub enum Part {
     TypeArguments,
     Condition,
     DotDotDotToken,
+    QuestionToken,
     QuestionDotToken,
     Label,
     AsteriskToken,

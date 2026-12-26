@@ -34,6 +34,7 @@ use crate::tree::Node;
 use crate::walk::Walk;
 use crate::ways::Import;
 
+mod chosen;
 mod loaded;
 mod quoted;
 
@@ -535,7 +536,8 @@ impl<'q> Judge<'q> {
                 false => self.alone(&own, name, || self.decided(file, end, symbol)),
             };
         }
-        self.decided(file, end, symbol)
+        let verdict = self.decided(file, end, symbol)?;
+        self.chosen(file, end, verdict)
     }
 
     fn decided(&self, file: &ProjectPath, end: u32, symbol: Option<&Symbol>) -> Reply<Verdict> {

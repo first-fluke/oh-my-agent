@@ -711,6 +711,12 @@ fn references_beside_a_config_that_is_not_there() {
     check(include_str!("../traps/hidden.txt"), false);
 }
 
+/// Which of several signatures a call takes nobody knows without the type of what it gets.
+#[test]
+fn references_behind_a_call_with_several_signatures() {
+    check(include_str!("../traps/chosen-signature.txt"), false);
+}
+
 /// What a file and a package both declare for everyone is one thing, also where a file only adds a type.
 #[test]
 fn references_to_what_a_package_declares_too() {

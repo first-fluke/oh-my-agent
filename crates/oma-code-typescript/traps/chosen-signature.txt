@@ -1,0 +1,59 @@
+=== package.json
+{ "name": "shops", "private": true, "dependencies": { "kit": "1" } }
+=== tsconfig.json
+{
+  "compilerOptions": {
+    "strict": true, "module": "esnext", "moduleResolution": "bundler", "target": "es2022", "lib": ["es2022"], "types": [],
+    "noEmit": true
+  },
+  "include": ["src"]
+}
+=== src/find.ts
+export interface Bill { total: string; } // other:Cart/total is:Bill/total
+export interface Cart { total: number; } // is:Cart/total other:Bill/total
+export declare function find(one: string): Bill;
+export declare function find(one: number): Cart;
+export declare function wait(one: string): Promise<Bill>;
+export declare function wait(one: number): Promise<Cart>;
+export declare function make(one: string): Cart;
+export declare function make(one: number): Cart;
+export declare function copy<T>(one: T): T;
+export declare function hold(one: string): { first: Bill };
+export declare function hold(one: number): { first: Cart };
+export declare function name(one: string): { name: string };
+export declare function name(one: number): Cart;
+export declare function size(one: string): Cart;
+export declare function size(one: number): { size: number };
+export declare function join(one: string, two: string): Bill;
+export declare function join(one: string, ...others: number[]): Cart;
+=== src/known.ts
+// The compiler knows what these are given.
+import { find, wait } from "./find"; import { one } from "./one";
+export const first = find("a").total; // other:Cart/total use:Bill/total
+export const second = find(one).total; // use:Cart/total other:Bill/total
+export const third = async () => (await wait(one)).total; // use:Cart/total other:Bill/total
+=== src/one.ts
+export const one = 1;
+=== src/unknown.ts
+// A package that is not there. The compiler takes the first signature for its values, as these fit everywhere.
+import { find, make, wait, copy, join, hold, name, size } from "./find"; import { one, type Kit } from "kit";
+export const first = find(one).total; // open:Cart/total open:Bill/total
+export const second = async () => (await wait(one.of)).total; // open:Cart/total open:Bill/total
+const found = find(copy(one));
+export const third = () => found.total; // open:Cart/total open:Bill/total
+const { total } = find([one][0]); // open:Cart/total open:Bill/total
+export const fourth = [total];
+const box = { kit: one as Kit };
+export const inside = find(box.kit).total; // open:Cart/total open:Bill/total
+export const behind = hold(one).first.total; // open:Cart/total open:Bill/total
+// The compiler takes the first one here, too, and it has no such member.
+export const without = name(one).total; // open:Cart/total open:Bill/total
+// Both signatures give the same, and here nothing is missing.
+export const fifth = make(one).total; // use:Cart/total other:Bill/total
+export const sixth = [one, find(2).total]; // use:Cart/total other:Bill/total
+// Only one of them gives something with this name.
+export const certain = size(one).total; // use:Cart/total other:Bill/total
+// Only one of the signatures has room for so much.
+export const seventh = join(one).total + join(one, 1, 2).total; // use:Cart/total other:Bill/total
+export const eighth = join(one, one).total; // open:Cart/total open:Bill/total
+export const ninth = [{ total: 1 }].find(one)?.total;
