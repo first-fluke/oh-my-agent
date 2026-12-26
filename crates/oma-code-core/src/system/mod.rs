@@ -11,7 +11,11 @@ mod unix;
 mod windows;
 
 #[cfg(not(target_os = "macos"))]
+pub use elsewhere::clone_file;
+#[cfg(not(target_os = "macos"))]
 pub(crate) use elsewhere::{Mapped, apfs, inside, map, there, unpack};
+#[cfg(target_os = "macos")]
+pub use macos::clone_file;
 #[cfg(target_os = "macos")]
 pub(crate) use macos::{Mapped, apfs, inside, map, there, unpack};
 #[cfg(unix)]

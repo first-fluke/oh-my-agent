@@ -2,13 +2,13 @@
 
 use std::ffi::{CStr, CString, c_int, c_ulong};
 use std::fs::File;
-use std::mem;
 use std::ops::Deref;
 use std::os::fd::AsRawFd;
 use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::MetadataExt;
 use std::path::Path;
 use std::ptr::{NonNull, null_mut};
+use std::{io, mem};
 
 use super::{Kind, State, There};
 
@@ -26,6 +26,21 @@ pub(crate) fn apfs(folder: &Path) -> Option<u32> {
     // SAFETY: a name of the system ends with a zero, and zeros stood there before.
     let is_apfs = failed == 0 && unsafe { CStr::from_ptr(disk.f_fstypename.as_ptr()) } == c"apfs";
     is_apfs.then_some(number as u32)
+}
+
+/// Makes a copy of a file that takes room only for what somebody changes in one of the two. That works on one disk of a
+/// Mac.
+///
+/// # Errors
+/// There is something already, or the two do not lie on such a disk.
+pub fn clone_file(from: &Path, to: &Path) -> io::Result<()> {
+    let from = CString::new(from.as_os_str().as_bytes())?;
+    let to = CString::new(to.as_os_str().as_bytes())?;
+    // SAFETY: both paths end with a zero, and the system only reads them.
+    match unsafe { libc::clonefile(from.as_ptr(), to.as_ptr(), 0) } {
+        0 => Ok(()),
+        _ => Err(io::Error::last_os_error()),
+    }
 }
 
 /// What is asked about something. The system answers with the length of the answer, which of these it has, and then one
@@ -222,10 +237,24 @@ pub(crate) fn unpack(packed: &[u8], text: &mut [u8]) -> bool {
 
 #[cfg(test)]
 mod tests {
+    use std::fs;
     use std::os::unix::fs::symlink;
 
     use super::*;
     use crate::testing::Project;
+
+    #[test]
+    fn a_copy_that_costs_nothing() {
+        let project = Project::new(&[("a", "one")]);
+        let [a, b] = ["a", "b"].map(|name| project.root().path().join(name));
+        clone_file(&a, &b).unwrap();
+        fs::write(&a, "two").unwrap();
+        assert_eq!(fs::read_to_string(&b).unwrap(), "one");
+        // What is there already stays.
+        assert!(clone_file(&a, &b).is_err());
+        assert!(clone_file(&a, Path::new("/dev/b")).is_err());
+        assert_eq!(fs::read_to_string(&b).unwrap(), "one");
+    }
 
     #[test]
     fn what_lies_at_a_path() {
