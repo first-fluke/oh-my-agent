@@ -37,7 +37,7 @@ Dùng một mục lục tài liệu của project, chẳng hạn `docs/README.md
 | `.agents/results/plan-{sessionId}.json` | Kế hoạch task hiện tại |
 | `.agents/results/reviews-{sessionId}.json` | Những review nào của `/ultrawork` cần chạy và vì sao |
 | `.agents/state/memories/` | Tóm tắt session, bảng task, tiến độ, bài học và bản ghi thí nghiệm |
-| Runtime `agent-runs/` | Receipt có cấu trúc, claim và bằng chứng xác minh |
+| Runtime `agent-runs/` | Receipt có cấu trúc, claim, bằng chứng xác minh, bản sao tệp bàn giao tối đa 10 MB và ảnh chụp cây làm việc |
 | Runtime `agent-plans/` | Kế hoạch thực thi đã đóng băng |
 
 Các thư mục con của báo cáo vẫn tách theo domain. Báo cáo người đọc được bổ sung cho bằng chứng có cấu trúc; riêng chúng không xác lập việc hoàn tất đã được xác minh. Xem [Kết quả và Resume](../agent-results-and-resume/).

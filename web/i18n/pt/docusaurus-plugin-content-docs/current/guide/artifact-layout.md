@@ -37,7 +37,7 @@ Use um índice de documentos do projeto, como `docs/README.md`, para apontar par
 | `.agents/results/plan-{sessionId}.json` | Plano de tarefas atual |
 | `.agents/results/reviews-{sessionId}.json` | Quais revisões do `/ultrawork` são necessárias e por quê |
 | `.agents/state/memories/` | Resumos de sessão, quadros de tarefas, progresso, lições e registros de experimentos |
-| `agent-runs/` de runtime | Recibos estruturados, claims e evidência de verificação |
+| `agent-runs/` de runtime | Recibos estruturados, claims, evidência de verificação, cópias de arquivos entregues até 10 MB e snapshots da árvore de trabalho |
 | `agent-plans/` de runtime | Planos de execução congelados |
 
 Os subdiretórios de relatório permanecem separados por domínio. Os relatórios legíveis por pessoas complementam a evidência estruturada; sozinhos, eles não estabelecem uma conclusão verificada. Consulte [Resultados e retomada](../agent-results-and-resume/).

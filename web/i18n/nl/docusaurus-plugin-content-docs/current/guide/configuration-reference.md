@@ -77,7 +77,7 @@ Het meegeleverde template bevat ook blokken waarvan de consumer eigenaar is. Hun
 
 | Blok | Door de consumer gelezen sleutels | Standaard | Effect |
 | --- | --- | --- | --- |
-| `memory.gc` | `keep_sessions`, `max_age_days` | 100 sessies bewaren; run-artefacten ouder dan 50 dagen opruimen; `0` schakelt opruimen op leeftijd uit | Standaardwaarden voor `oma memory gc`; commandovlaggen overschrijven ze. |
+| `memory.gc` | `keep_sessions`, `max_age_days` | 100 sessies bewaren; run-artefacten ouder dan 50 dagen opruimen; `0` schakelt opruimen op leeftijd uit | Standaardwaarden voor `oma memory gc`; commandovlaggen overschrijven ze. `keep_sessions` bepaalt ook welke kopieën van geleverde bestanden en werkboom-snapshots behouden blijven; native runs hebben geen sessiemap, dus tellen de meest recente van die sessies. |
 | `refactor_guard` | `enabled`, `max_lines` | `false`, `500` | Schakelt de stop-hook voor het regellimiet in en stelt het codebudget per bestand in. |
 | `role_guard` | `enabled` | `true` | Voorkomt in Claude Code en Codex dat rollen die alleen reviewen of onderzoek doen (`qa-reviewer`, `design-reviewer`, `judge`, `research-explorer`) het project bewerken, en dat welke rol dan ook `.agents/` bewerkt. Zet dit uit als je agents de inhoud van `.agents/` ontwikkelen. |
 | `scm` | `conventional_commits`, `branching_strategy`, `require_pr_for_default_branch`, `co_author.*`, `forbidden_patterns`, `allowed_exceptions` | het meegeleverde template schakelt conventional commits en PR-bescherming in, met de co-author- en bestandslijsten uit het template | Regelt de SCM-skill, commit-hook en guard voor geheime patronen. Vervang de identiteitswaarden uit het template door je eigen waarden voordat je co-author-trailers inschakelt. |

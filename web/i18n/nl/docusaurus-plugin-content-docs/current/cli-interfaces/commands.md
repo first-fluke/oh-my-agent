@@ -550,6 +550,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [--vendor <vendor>] [-w <worksp
 | `--isolation <mode>` | Isolatiemodus per spawn. Ondersteunt momenteel `worktree`: maakt een verse git-worktree aan op `${tmpdir}/oma-worktrees/{sessionId}/{agentId}` op branch `oma/{sessionId}/{agentId}` en voert de agent daar uit. De worktree blijft na afloop behouden, met de niet-gecommitte wijzigingen van de agent; de commando's om ze te bekijken, te committen, te mergen of weg te gooien worden afgedrukt (geen automatische merge). |
 | `--read-only` | Voor een reviewer: de agent wijzigt geen bestand, en zijn laatste bericht wordt als rapport opgeslagen in `.agents/results/`. `claude`, `codex`, `grok` en `qwen` starten met de opties van [`agent review`](#agent-review); daar staat ook wat zo'n agent kan en welke versie nodig is. `pi` start zonder zijn bewerkings- en shelltools. Elke andere vendor heeft een `read_only_flag` in zijn configuratie nodig en wordt zonder die vlag geweigerd. |
 | `--fallback-vendors <vendors>` | Kies expliciet voor een geordende, kommagescheiden keten van maximaal drie geconfigureerde CLI-vendors. Doorgaan vereist een herkende quota-, rate-limit- of tijdelijke fout en een nieuw safe-handoff-checkpoint. |
+| `--no-recheck` | Sla het uitvoeren van ontbrekende of verouderde controles bij het afronden van de run over. Zonder deze optie voert het bovenliggende proces ze uit met jouw rechten buiten de sandbox van de agent. |
 
 **Volgorde voor vendorresolutie:** vlag `--vendor` > `agents:`-overschrijving in `oma-config.yaml` > standaardwaarden van agenten in de actieve `model_preset`.
 
@@ -628,7 +629,7 @@ oma agent status <session-id> [agent-ids...] [--project-root <path>]
 | `--project-root <path>` | Project waarvan runrecords, memories en PID-bestanden worden gecontroleerd | Huidige map |
 
 **Statuswaarden:**
-- `running`, `completed`, `partial`, `blocked`, `failed`: de status van het nieuwste runrecord voor die agent in de sessie. Een `running`-record waarvan het runnerproces is verdwenen, wordt gemeld als `failed`. De korte en de lange naam van een rol (`backend`, `backend-engineer`) vinden dezelfde runs.
+- `running`, `completed`, `partial`, `blocked`, `failed`: de status van het nieuwste runrecord voor die agent in de sessie. `running` verschijnt ook terwijl OMA aan het eind van `finish` en `spawn` ontbrekende of verouderde controles van een claim uitvoert. Een `running`-record waarvan het runnerproces is verdwenen, wordt gemeld als `failed`. De korte en de lange naam van een rol (`backend`, `backend-engineer`) vinden dezelfde runs.
 - `stale`: de run is vastgelegd als `completed`, maar het bewijs ervan valideert niet meer.
 - `legacy-<status>`, `unverified`, `legacy-completed`: gelezen uit een ouder `result-<agent>.md`-bestand of een tijdelijk statusbestand wanneer er geen runrecord bestaat.
 - `running` / `crashed` uit een PID-bestand: het proces leeft, of het is verdwenen.
@@ -1859,11 +1860,24 @@ oma agent verify "<run-id>" --required
 # Or record one check and its real exit code
 oma agent verify "<run-id>" -- bun run test
 oma agent finish "<run-id>" "<claim-path>"
-# Inspect, then resume a session
+# Inspect, recheck without agents, or resume a session
 oma agent resume "$SESSION_ID" --dry-run
+oma agent resume "$SESSION_ID" --no-agents
+# Preview or restore delivered files that changed after a claim
+oma agent restore "<run-id>" --dry-run
+oma agent restore "<run-id>"
 ```
 
-`agent context` laadt grafiekgeselecteerde context; `begin` start een run, print een gegenereerd run-ID plus claimpad en waarschuwt als er in deze checkout geen plan voor de sessie is; `verify` ontvangt dat run-ID en voert de vastgelegde controles uit (`--required`), beperkt ze met `--affected`, of voert het commando na `--` uit en legt de exitcode ervan vast; `finish` ontvangt het run-ID en het pad naar het claimbestand. `agent resume <session-id> --dry-run` meldt welke taken klaar en herbruikbaar zijn, en `agent resume <session-id> --max-attempts <n>` (standaard `3`) probeert alleen taken opnieuw die volgens het plan zijn toegestaan. `agent verify` en `agent resume` accepteren `--project-root <path>` om een ander project te targeten. Zie [Agentresultaten en hervatten](../guide/agent-results-and-resume.md) voor plan en claimvorm. Deze commando's zijn voor het OMA-uitvoeringscontract; voor gewoon gebruikerswerk kun je `agent spawn` of `agent review` gebruiken.
+- `agent context`: laadt door de graaf geselecteerde context voor de rol.
+- `agent begin`: start een run, print een gegenereerd run-ID en `claimPath` en waarschuwt wanneer er in deze checkout geen plan voor de sessie is.
+- `agent verify`: voert de vastgezette controles uit (`--required`), beperkt ze met `--affected` of voert het commando na `--` uit. Stdout print alleen de JSON-receipts; controle-uitvoer gaat naar stderr.
+- `agent finish`: legt de claim vast en voert vóór de beslissing ontbrekende of verouderde controles uit. Een bestand dat vóór `begin` is geschreven of het `claimPath` van een andere run wordt geweigerd, waarbij de run open blijft.
+- `agent resume`: classificeert met `--dry-run` elke taak als `reused`, `ready` (met `due`: `recheck` of `agent`), `running` of `blocked`. Met `--no-agents` voert het verschuldigde hercontroles uit en beslist zonder agents te starten. `--max-attempts <n>` (standaard `3`) begrenst de door het plan toegestane herpogingen door agents.
+- `agent restore <run-id> [files...]`: zet geleverde bestanden byte voor byte terug vanuit de bij `finish` bewaarde kopie, en bewaart een kopie van wat wordt vervangen. `--dry-run` print JSON op stdout en het diff op stderr zonder te schrijven. Een bestand waarvan de huidige inhoud door een andere geaccepteerde claim wordt vereist, blijft ongemoeid tenzij je het expliciet noemt.
+
+Geef `--no-recheck` mee aan `agent finish`, `agent resume` of `agent spawn` om automatische controles over te slaan. Anders draaien ze met de rechten van de aanroeper: buiten de sandbox van de agent voor `spawn`, en erbinnen wanneer een native agent zelf `finish` aanroept. `agent verify`, `agent finish`, `agent restore` en `agent resume` accepteren `--project-root <path>` om een ander project aan te spreken.
+
+Zie [Agentresultaten en hervatten](../guide/agent-results-and-resume.md) voor de vorm van plan en claim. Deze commando's zijn voor het OMA-uitvoeringscontract; voor gewoon gebruikerswerk kun je `agent spawn` of `agent review` gebruiken.
 
 ### memory
 
@@ -1876,7 +1890,7 @@ oma memory import --source claude --since 7d --dry-run --json
 oma memory gc --scope sessions --keep 20 --dry-run --json
 ```
 
-`memory gc --scope` accepteert `all` (standaard), `sessions` of `serena`. `--max-age <duration>` heeft een eenheid nodig, bijvoorbeeld `50d`; `0` schakelt opschonen op basis van leeftijd uit.
+`memory gc --scope` accepteert `all` (standaard), `sessions` of `serena`. `--max-age <duration>` heeft een eenheid nodig, bijvoorbeeld `50d`; `0` schakelt opschonen op basis van leeftijd uit. Bij het opschonen van sessies verwijdert `memory gc` ook kopieën van geleverde bestanden en werkboom-snapshots die alleen door runs van verwijderde sessies worden genoemd (`prunedRunFiles` in de JSON); de runrecords zelf blijven behouden.
 
 `memory keys` configureert Honcho-verbinding of embeddingcredentials; `--dry-run` toont bestemmingen zonder sleutels te lezen of schrijven. `memory setup` bereidt een AgentMemory-endpoint voor en kan dit optioneel `--install`eren of `--start`en. `memory daemon` en `memory service` beheren lokale processen of OS-service-integratie. `memory maintain backup|prune|vacuum`, `memory retry drain`, `memory upgrade` en `memory gc` zijn onderhoudsacties; inspecteer hun JSON- of dry-run-uitvoer voordat je ze toepast. Een back-up kopieert `~/.agentmemory` en, als AgentMemory zijn opslag in een andere map bewaart, ook die map als `data-dir/`.
 

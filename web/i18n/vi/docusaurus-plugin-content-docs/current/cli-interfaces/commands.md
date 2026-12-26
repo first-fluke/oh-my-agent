@@ -550,6 +550,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [--vendor <vendor>] [-w <worksp
 | `--isolation <mode>` | Chế độ cô lập cho từng lần spawn. Hiện hỗ trợ `worktree`: tạo một git worktree mới tại `${tmpdir}/oma-worktrees/{sessionId}/{agentId}` trên branch `oma/{sessionId}/{agentId}` và chạy agent ở đó. Worktree được giữ lại sau khi thoát, với các thay đổi chưa commit của agent; các lệnh để review, commit, merge hoặc discard được in ra (không tự động merge). |
 | `--read-only` | Dành cho reviewer: agent không thay đổi file nào, và tin nhắn cuối cùng của nó được lưu thành báo cáo trong `.agents/results/`. `claude`, `codex`, `grok` và `qwen` khởi chạy với các tùy chọn của [`agent review`](#agent-review); phần đó cũng cho biết agent như vậy làm được gì và cần phiên bản nào. `pi` khởi chạy không có các tool chỉnh sửa và shell. Mọi vendor khác cần `read_only_flag` trong cấu hình và bị từ chối nếu không có. |
 | `--fallback-vendors <vendors>` | Opt-in một chuỗi có thứ tự, phân tách bằng dấu phẩy, gồm tối đa ba CLI vendor đã cấu hình. Việc tiếp tục yêu cầu một lỗi quota/rate-limit/tạm thời được nhận diện và một checkpoint safe-handoff mới. |
+| `--no-recheck` | Bỏ qua việc chạy các kiểm tra còn thiếu hoặc đã cũ khi hoàn tất lượt chạy. Nếu không có tùy chọn này, tiến trình cha sẽ chạy chúng bằng quyền của bạn bên ngoài sandbox của agent. |
 
 **Thứ tự phân giải vendor:** flag `--vendor` > override `agents:` trong `oma-config.yaml` > mặc định agent của `model_preset` đang hoạt động.
 
@@ -629,7 +630,7 @@ oma agent status <session-id> [agent-ids...] [--project-root <path>]
 | `--project-root <path>` | Project có run record, memory và file PID được kiểm tra | Thư mục hiện tại |
 
 **Giá trị trạng thái:**
-- `running`, `completed`, `partial`, `blocked`, `failed`: trạng thái của run record mới nhất cho agent đó trong session. Một record `running` mà tiến trình runner đã biến mất được báo là `failed`. Tên ngắn và tên dài của một role (`backend`, `backend-engineer`) tìm thấy cùng các run.
+- `running`, `completed`, `partial`, `blocked`, `failed`: trạng thái của run record mới nhất cho agent đó trong session. `running` cũng xuất hiện trong lúc OMA chạy các kiểm tra còn thiếu hoặc đã cũ của một claim ở cuối `finish` và `spawn`. Một record `running` mà tiến trình runner đã biến mất được báo là `failed`. Tên ngắn và tên dài của một role (`backend`, `backend-engineer`) tìm thấy cùng các run.
 - `stale`: run được ghi là `completed`, nhưng evidence của nó không còn hợp lệ.
 - `legacy-<status>`, `unverified`, `legacy-completed`: đọc từ một file `result-<agent>.md` cũ hơn hoặc một file trạng thái tạm thời khi không có run record.
 - `running` / `crashed` từ một file PID: tiến trình còn sống, hoặc đã biến mất.
@@ -1860,11 +1861,24 @@ oma agent verify "<run-id>" --required
 # Or record one check and its real exit code
 oma agent verify "<run-id>" -- bun run test
 oma agent finish "<run-id>" "<claim-path>"
-# Inspect, then resume a session
+# Inspect, recheck without agents, or resume a session
 oma agent resume "$SESSION_ID" --dry-run
+oma agent resume "$SESSION_ID" --no-agents
+# Preview or restore delivered files that changed after a claim
+oma agent restore "<run-id>" --dry-run
+oma agent restore "<run-id>"
 ```
 
-`agent context` nạp context do graph chọn; `begin` bắt đầu một run, in ra run ID được tạo cùng claim path và cảnh báo khi checkout này không có plan của session; `verify` nhận run ID đó và thực thi các check đã ghim (`--required`), thu hẹp chúng bằng `--affected`, hoặc chạy lệnh đứng sau `--` và ghi lại exit code của lệnh đó; `finish` nhận run ID và đường dẫn claim file. `agent resume <session-id> --dry-run` báo cáo các task ready và có thể reuse, còn `agent resume <session-id> --max-attempts <n>` (mặc định `3`) chỉ retry các task mà plan cho phép. `agent verify` và `agent resume` nhận `--project-root <path>` để nhắm tới một project khác. Xem [Kết quả agent và resume](../guide/agent-results-and-resume.md) để biết cấu trúc của plan và claim. Các lệnh này dành cho execution contract của OMA; công việc thông thường của người dùng có thể dùng `agent spawn` hoặc `agent review` thay thế.
+- `agent context`: nạp ngữ cảnh do đồ thị chọn cho vai trò.
+- `agent begin`: bắt đầu một lượt chạy, in ra run ID được tạo cùng `claimPath`, và cảnh báo khi checkout này không có plan của session.
+- `agent verify`: thực thi các kiểm tra cố định (`--required`), thu hẹp chúng bằng `--affected`, hoặc chạy lệnh sau `--`. Stdout chỉ in các biên nhận JSON; đầu ra của kiểm tra đi ra stderr.
+- `agent finish`: ghi nhận claim và chạy các kiểm tra còn thiếu hoặc đã cũ trước khi quyết định. Lệnh từ chối tệp được ghi trước `begin` hoặc `claimPath` của lượt chạy khác và giữ lượt chạy ở trạng thái mở.
+- `agent resume`: với `--dry-run`, phân loại từng tác vụ là `reused`, `ready` (với `due`: `recheck` hoặc `agent`), `running` hoặc `blocked`. Với `--no-agents`, chạy các kiểm tra lại cần thiết và quyết định mà không khởi chạy agent. `--max-attempts <n>` (mặc định `3`) giới hạn số lần thử lại agent mà plan cho phép.
+- `agent restore <run-id> [files...]`: đưa các tệp bàn giao về đúng từng byte từ bản sao đã lưu ở `finish`, đồng thời giữ bản sao của nội dung bị thay thế. `--dry-run` in JSON ra stdout và diff ra stderr mà không ghi tệp. Tệp có nội dung hiện tại đang được một claim đã chấp nhận khác yêu cầu sẽ được giữ nguyên trừ khi bạn nêu tên tường minh.
+
+Truyền `--no-recheck` cho `agent finish`, `agent resume` hoặc `agent spawn` để bỏ qua các kiểm tra tự động. Ngược lại, chúng chạy bằng quyền của người gọi: bên ngoài sandbox của agent đối với `spawn`, và bên trong sandbox khi agent gốc tự gọi `finish`. `agent verify`, `agent finish`, `agent restore` và `agent resume` nhận `--project-root <path>` để nhắm tới dự án khác.
+
+Xem [Kết quả agent và tiếp tục phiên](../guide/agent-results-and-resume.md) để biết cấu trúc của plan và claim. Các lệnh này dành cho execution contract của OMA; công việc thông thường của người dùng có thể dùng `agent spawn` hoặc `agent review` thay thế.
 
 ### memory
 
@@ -1877,7 +1891,7 @@ oma memory import --source claude --since 7d --dry-run --json
 oma memory gc --scope sessions --keep 20 --dry-run --json
 ```
 
-`memory gc --scope` nhận `all` (mặc định), `sessions` hoặc `serena`. `--max-age <duration>` cần có đơn vị, ví dụ `50d`; `0` tắt việc dọn dẹp theo tuổi.
+`memory gc --scope` nhận `all` (mặc định), `sessions` hoặc `serena`. `--max-age <duration>` cần có đơn vị, ví dụ `50d`; `0` tắt việc dọn dẹp theo tuổi. Khi dọn session, `memory gc` cũng xóa các bản sao tệp bàn giao và ảnh chụp cây làm việc chỉ được tham chiếu bởi các lượt chạy thuộc session đã xóa (`prunedRunFiles` trong JSON); bản thân các run record vẫn được giữ lại.
 
 `memory keys` cấu hình kết nối Honcho hoặc credential cho embedding; `--dry-run` xem trước các đích đến mà không đọc hay ghi key. `memory setup` chuẩn bị một AgentMemory endpoint và có thể tùy chọn `--install` hoặc `--start` nó. `memory daemon` và `memory service` quản lý tiến trình cục bộ hoặc việc tích hợp OS service. `memory maintain backup|prune|vacuum`, `memory retry drain`, `memory upgrade` và `memory gc` là các thao tác bảo trì; hãy kiểm tra đầu ra JSON hoặc dry-run của chúng trước khi áp dụng. Bản sao lưu chép `~/.agentmemory` và, nếu AgentMemory giữ kho dữ liệu ở thư mục khác, cả thư mục đó dưới tên `data-dir/`.
 

@@ -345,7 +345,7 @@ Bei `oma agent spawn` führt die CLI aus:
 3. Agenten-Prompt aus SKILL.md-Kernregeln, Ausführungsprotokoll und aufgabenrelevanten Ressourcen zusammensetzen
 4. Agenten als unabhängigen CLI-Prozess starten
 5. Einen strukturierten Ausführungsbeleg (Receipt) unter `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` aufzeichnen und einen Pfad zur Ergebnisdeklaration (Claim) injizieren
-6. Der Agent schreibt eine strukturierte Ergebnisdeklaration (Claim); lesbare Fortschritts- und Ergebnis-Markdown-Dateien sind ergänzend
+6. Der Agent schreibt eine strukturierte Ergebnisdeklaration (Claim); am Ende führt der übergeordnete Prozess fehlende oder veraltete festgelegte Prüfungen aus, bevor er den Lauf abschließt. Lesbare Fortschritts- und Ergebnis-Markdown-Dateien sind ergänzend
 
 ### Projekt-Memory-Speicher
 

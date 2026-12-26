@@ -77,7 +77,7 @@ oma doctor --profile
 
 | Блок | Ключи, читаемые consumer | По умолчанию | Эффект |
 | --- | --- | --- | --- |
-| `memory.gc` | `keep_sessions`, `max_age_days` | хранить 100 сессий; удалять артефакты запусков старше 50 дней; `0` отключает удаление по возрасту | Значения по умолчанию для `oma memory gc`; flags команды их переопределяют. |
+| `memory.gc` | `keep_sessions`, `max_age_days` | хранить 100 сессий; удалять артефакты запусков старше 50 дней; `0` отключает удаление по возрасту | Значения по умолчанию для `oma memory gc`; flags команды их переопределяют. `keep_sessions` также определяет, какие копии доставленных файлов и снимки рабочего дерева сохраняются; у нативных запусков нет папки сессии, поэтому учитываются самые последние такие сессии. |
 | `refactor_guard` | `enabled`, `max_lines` | `false`, `500` | Включает stop-hook guard бюджета строк и задаёт бюджет кода для файла. |
 | `role_guard` | `enabled` | `true` | В Claude Code и Codex не даёт ролям, которые только проверяют или исследуют (`qa-reviewer`, `design-reviewer`, `judge`, `research-explorer`), менять проект, а всем ролям — менять `.agents/`. Отключите, если ваши агенты разрабатывают содержимое `.agents/`. |
 | `scm` | `conventional_commits`, `branching_strategy`, `require_pr_for_default_branch`, `co_author.*`, `forbidden_patterns`, `allowed_exceptions` | поставляемый шаблон включает conventional commits и защиту PR, используя заданные в шаблоне co-author и списки имён файлов | Управляет SCM skill, commit hook и guard паттернов секретов. Перед включением co-author trailers замените значения identity из шаблона своими. |

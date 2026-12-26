@@ -82,7 +82,11 @@ Charter là một khối preflight cố định (`CHARTER_CHECK`) được ghi t
 
 ### Run record và claim {#run-record-and-claim}
 
-Run record là receipt máy đọc được cho một lần thử của agent, lưu trong thư mục trạng thái theo project của profile, `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` (phiên bản cũ dùng `.agents/state/agent-runs/`); `oma agent begin` tạo run record và chụp lại task contract. Claim là báo cáo của chính agent tại path `.claim.json` tương ứng, với trạng thái `completed`, `partial`, `blocked` hoặc `failed`, cùng các file đã thay đổi, phần việc chưa giải quyết và artifact. `oma agent finish` đối chiếu claim với contract hiện tại, receipt xác minh và hash của artifact, nên claim có bằng chứng lỗi thời không giữ được trạng thái completed. Xem [Kết quả agent và resume](../guide/agent-results-and-resume.md).
+Run record là receipt máy đọc được cho một lần thử của agent, lưu trong thư mục trạng thái theo project của profile, `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` (phiên bản cũ dùng `.agents/state/agent-runs/`); `oma agent begin` tạo run record và chụp lại task contract. Claim là báo cáo của chính agent tại path `.claim.json` tương ứng (hoặc tệp khác được ghi sau `begin`), với trạng thái `completed`, `partial`, `blocked` hoặc `failed`, cùng các tệp đã thay đổi, điểm mở (`unresolved`), ghi chú (`notes`) và tệp bàn giao (`artifacts`). Một mục trong `unresolved` sẽ chặn claim, còn `notes` cung cấp ngữ cảnh thêm cho con người và không chặn gì. `oma agent finish` đối chiếu claim với contract hiện tại, receipt và hash của artifact, đồng thời chạy trước các kiểm tra còn thiếu hoặc đã cũ (trừ khi truyền `--no-recheck`) trước khi hạ cấp một claim `completed`. Xem [Kết quả agent và tiếp tục phiên](../guide/agent-results-and-resume.md).
+
+### Kiểm tra lại {#recheck}
+
+Kiểm tra lại là khi OMA tự chạy các kiểm tra cố định còn thiếu hoặc đã cũ trên các tệp hiện tại thay vì trả một tác vụ đã hoàn thành về cho agent. `oma agent finish`, tiến trình cha của `oma agent spawn` và `oma agent resume` đều kiểm tra lại trước khi quyết định; nếu các kiểm tra đạt, claim vẫn có hiệu lực và biên nhận mới ghi `"recheck": true`. Các kiểm tra lại chạy bằng quyền của người gọi: tiến trình cha của `spawn` chạy chúng bên ngoài sandbox của agent, còn agent gốc tự gọi `finish` chạy chúng bên trong sandbox. Truyền `--no-recheck` để bỏ qua. Xem [Kết quả agent và tiếp tục phiên](../guide/agent-results-and-resume.md).
 
 ## Memory và provider
 

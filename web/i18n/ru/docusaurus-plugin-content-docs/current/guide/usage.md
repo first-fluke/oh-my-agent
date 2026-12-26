@@ -345,7 +345,7 @@ oma stats get
 3. Собирает prompt агента из core rules SKILL.md, execution protocol и task-relevant resources
 4. Запускает агента как независимый CLI process
 5. Запуск записывает structured receipt в `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` и внедряет claim path
-6. Агент пишет structured claim; человекочитаемые progress и result Markdown-файлы являются дополнительными
+6. Агент пишет structured claim; в конце родительский процесс запускает закреплённые проверки, которые агент пропустил или которые устарели, перед завершением запуска. Человекочитаемые progress и result Markdown-файлы являются дополнительными
 
 ### Хранилище памяти проекта
 
