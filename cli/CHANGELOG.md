@@ -1,5 +1,12 @@
 # Changelog
 
+## [29.13.1](https://github.com/first-fluke/oh-my-agent/compare/cli-v29.13.0...cli-v29.13.1) (2026-12-26)
+
+
+### Bug Fixes
+
+* **cli:** let checks and later claims decide about delivered files ([#1729](https://github.com/first-fluke/oh-my-agent/issues/1729)) ([faaa638](https://github.com/first-fluke/oh-my-agent/commit/faaa6382b6745c27c6f6cefc5bbb94679ad251ee))
+
 ## [29.13.0](https://github.com/first-fluke/oh-my-agent/compare/cli-v29.12.3...cli-v29.13.0) (2026-12-26)
 
 
