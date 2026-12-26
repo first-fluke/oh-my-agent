@@ -48,6 +48,7 @@ A language fills the trait `Engine` with `references`, `definition` and `diagnos
 |---|---|
 | `files()` | All files of the project. Also `*.d.ts` and `.dart_tool/package_config.json` that Git ignores; `is_ignored(path)` tells |
 | `scan(language, look)` | One pass over the texts of a language, several at once. Those in which `look` finds nothing do not stay in memory |
+| `scan_files(files, look, keeps)` | A pass over selected files. Only texts whose result passes `keeps` are saved for later reads |
 | `files_with(language, names)` | The files in which one of the names stands, and which |
 | `read(path)` | A text, once for a question: every step sees the same one |
 | `read_outside(path)` | The same for a file of a package or an SDK |

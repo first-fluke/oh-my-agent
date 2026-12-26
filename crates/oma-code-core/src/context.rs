@@ -231,7 +231,12 @@ impl Context {
 
     /// Reads a file and does not keep it.
     pub(crate) fn bytes(&self, path: &ProjectPath) -> Result<Vec<u8>, Unread> {
-        let bytes = from_disk(&self.root.absolute(path), path.as_str());
+        self.bytes_in(path, Vec::new())
+    }
+
+    /// The same in memory that is there already.
+    fn bytes_in(&self, path: &ProjectPath, room: Vec<u8>) -> Result<Vec<u8>, Unread> {
+        let bytes = from_disk(&self.root.absolute(path), path.as_str(), room);
         bytes.map_err(|refusal| Unread {
             path: path.clone(),
             reason: refusal.reason,
@@ -249,7 +254,7 @@ impl Context {
             return self.read(&inside).map_err(Refusal::from);
         }
         self.outside.get(&path.to_path_buf(), || {
-            let bytes = from_disk(path, &path.to_string_lossy())?;
+            let bytes = from_disk(path, &path.to_string_lossy(), Vec::new())?;
             Ok(Arc::new(SourceText::from_bytes(bytes)))
         })
     }
@@ -319,19 +324,34 @@ impl Context {
     ) -> Answer<Vec<(ProjectPath, T)>> {
         self.files()?.and_then(|mut files| {
             files.retain(|path| Language::of(path) == Some(language));
-            let seen = self.look_into(&files, look)?;
-            let (mut found, mut open) = (Vec::new(), Vec::new());
-            for (path, seen) in files.into_iter().zip(seen) {
-                match seen {
-                    Ok(Some(what)) => found.push((path, what)),
-                    Ok(None) => {}
-                    // It was listed a moment ago and is gone now.
-                    Err(unread) if unread.reason == Reason::NoSuchFile => {}
-                    Err(unread) => open.push(unread.into()),
-                }
-            }
-            Ok(Found::new(found, open))
+            self.scan_files(files, look, |_| true)
         })
+    }
+
+    /// Like [`scan`](Self::scan), in the order of `files`. Every result of `look` is returned, but only
+    /// results accepted by `keeps` cause the text to be saved for later reads. A text already saved
+    /// stays the same. Reading a discarded text again can see a newer version on disk.
+    ///
+    /// # Errors
+    /// The question is over.
+    pub fn scan_files<T: Send>(
+        &self,
+        files: Vec<ProjectPath>,
+        look: impl Fn(&ProjectPath, &SourceText) -> Option<T> + Sync,
+        keeps: impl Fn(&T) -> bool + Sync,
+    ) -> Answer<Vec<(ProjectPath, T)>> {
+        let seen = self.inspect_files(&files, look, keeps)?;
+        let (mut found, mut open) = (Vec::new(), Vec::new());
+        for (path, seen) in files.into_iter().zip(seen) {
+            match seen {
+                Ok(Some(what)) => found.push((path, what)),
+                Ok(None) => {}
+                // It was listed a moment ago and is gone now.
+                Err(unread) if unread.reason == Reason::NoSuchFile => {}
+                Err(unread) => open.push(unread.into()),
+            }
+        }
+        Ok(Found::new(found, open))
     }
 
     /// The same for these files, in their order, whether the project lists them or not. A generator can have
@@ -344,26 +364,51 @@ impl Context {
         files: &[ProjectPath],
         look: impl Fn(&ProjectPath, &SourceText) -> Option<T> + Sync,
     ) -> Result<Vec<Result<Option<T>, Unread>>, Refusal> {
-        let seen = parallel(files, |_, path| {
-            self.check().map(|()| self.look_at(path, &look))
+        self.inspect_files(files, look, |_| true)
+    }
+
+    fn inspect_files<T: Send>(
+        &self,
+        files: &[ProjectPath],
+        look: impl Fn(&ProjectPath, &SourceText) -> Option<T> + Sync,
+        keeps: impl Fn(&T) -> bool + Sync,
+    ) -> Result<Vec<Result<Option<T>, Unread>>, Refusal> {
+        let seen = crate::threads::parallel_with(files, |room, _, path| {
+            self.check()
+                .map(|()| self.look_at(path, &look, &keeps, room))
         });
         seen.into_iter().collect()
     }
 
-    /// What `look` finds in a text, which is kept only then.
+    /// What `look` finds in a text, kept only when `keeps` accepts the result.
     fn look_at<T>(
         &self,
         path: &ProjectPath,
         look: impl Fn(&ProjectPath, &SourceText) -> Option<T>,
+        keeps: impl Fn(&T) -> bool,
+        room: &mut Vec<u8>,
     ) -> Result<Option<T>, Unread> {
         if let Some(text) = self.texts.known(path) {
             return text.map(|text| look(path, &text));
         }
-        let text = Arc::new(SourceText::from_bytes(self.bytes(path)?));
+        let mut text = SourceText::from_bytes(self.bytes_in(path, std::mem::take(room))?);
         let found = look(path, &text);
-        if found.is_none() {
-            return Ok(None);
+        if !found.as_ref().is_some_and(keeps) {
+            // Do not hold on to an unusually large file for the rest of the pass.
+            let bytes = text.into_bytes();
+            if bytes.capacity() <= 256 * 1024 {
+                *room = bytes;
+            }
+            // A concurrent read may already have saved another version of this file.
+            if found.is_some()
+                && let Some(first) = self.texts.known(path)
+            {
+                return first.map(|first| look(path, &first));
+            }
+            return Ok(found);
         }
+        text.shrink();
+        let text = Arc::new(text);
         match self.texts.get(path, || Ok(text.clone())) {
             Ok(first) if Arc::ptr_eq(&first, &text) => Ok(found),
             // Somebody else has read it in the meantime, and maybe another state of it.
@@ -467,7 +512,7 @@ impl fmt::Debug for Later {
     }
 }
 
-fn from_disk(file: &Path, name: &str) -> Result<Vec<u8>, Refusal> {
+fn from_disk(file: &Path, name: &str, room: Vec<u8>) -> Result<Vec<u8>, Refusal> {
     let failed = |error: std::io::Error| match error.kind() {
         ErrorKind::NotFound | ErrorKind::NotADirectory => {
             Refusal::new(Reason::NoSuchFile, format!("there is no {name}"))
@@ -481,14 +526,14 @@ fn from_disk(file: &Path, name: &str) -> Result<Vec<u8>, Refusal> {
         let message = format!("{name} has {megabytes} MB and is not read");
         return Err(Refusal::new(Reason::Unreadable, message));
     }
-    read_all(&mut file, size).map_err(failed)
+    read_all(&mut file, size, room).map_err(failed)
 }
 
 /// Reads to the end. The size is only what is expected, because somebody can write just now.
-fn read_all(file: &mut impl Read, size: u64) -> std::io::Result<Vec<u8>> {
+fn read_all(file: &mut impl Read, size: u64, mut bytes: Vec<u8>) -> std::io::Result<Vec<u8>> {
     let size = usize::try_from(size).unwrap_or_default();
     // With room for one byte more the end shows at once, without another call of the system.
-    let mut bytes = vec![0; size + 1];
+    bytes.resize(size + 1, 0);
     let length = file.read(&mut bytes);
     bytes.truncate(*length.as_ref().unwrap_or(&0));
     if !length.is_ok_and(|length| length == size) {
@@ -564,11 +609,11 @@ mod tests {
         let text = b"one two three".as_slice();
         for expected in [0, 5, text.len(), 100] {
             let expected = expected as u64;
-            assert_eq!(read_all(&mut { text }, expected).unwrap(), text);
+            assert_eq!(read_all(&mut { text }, expected, Vec::new()).unwrap(), text);
             let mut parts = text[..4].chain(&text[4..]);
-            assert_eq!(read_all(&mut parts, expected).unwrap(), text);
+            assert_eq!(read_all(&mut parts, expected, vec![7; 9]).unwrap(), text);
         }
-        assert_eq!(read_all(&mut std::io::empty(), 0).unwrap(), b"");
+        assert_eq!(read_all(&mut std::io::empty(), 0, vec![7; 9]).unwrap(), b"");
     }
 
     #[test]
@@ -673,21 +718,63 @@ mod tests {
     }
 
     #[test]
-    fn a_file_that_changes_during_a_pass() {
-        let project = Project::new(&[("a.ts", "old")]);
+    fn a_pass_keeps_only_what_is_needed_again() {
+        let project = Project::new(&[
+            ("a.ts", "one, two"),
+            ("b.py", "\u{feff}two = 1"),
+            ("c.md", "two and three"),
+            ("d.md", ""),
+            ("e.ts", "none"),
+        ]);
         let context = project.context();
-        let looked = context.scan(Language::TypeScript, |path, text| {
-            if text.as_str() == "old" {
-                project.write("a.ts", "new");
-                context.read(path).unwrap();
-            }
-            Some(text.as_str().to_owned())
-        });
+        let files = ["a.ts", "b.py", "c.md", "d.md", "e.ts", "gone.ts"].map(path);
+        let looked = context.scan_files(
+            files.to_vec(),
+            |path, text| (path.name() != "e.ts").then(|| text.as_str().to_owned()),
+            |text| text.contains("one"),
+        );
         let Ok(Found::Complete(looked)) = looked else {
-            panic!("the file can be read");
+            panic!("every file can be read");
         };
-        // What was found and what is read later belong together.
-        assert_eq!(looked.items(), &[(path("a.ts"), "new".to_owned())]);
+        // Each text is whole, whatever the memory held before.
+        let expected = [
+            ("a.ts", "one, two"),
+            ("b.py", "two = 1"),
+            ("c.md", "two and three"),
+            ("d.md", ""),
+        ];
+        let expected = expected.map(|(file, text)| (path(file), text.to_owned()));
+        assert_eq!(looked.items(), &expected);
+        let kept = files.map(|path| context.texts.known(&path).is_some());
+        assert_eq!(kept, [true, false, false, false, false, false]);
+        project.write("a.ts", "new");
+        assert_eq!(context.read(&path("a.ts")).unwrap().as_str(), "one, two");
+        project.write("c.md", "four");
+        assert_eq!(context.read(&path("c.md")).unwrap().as_str(), "four");
+    }
+
+    #[test]
+    fn a_file_that_changes_during_a_pass() {
+        for keep in [true, false] {
+            let project = Project::new(&[("a.ts", "old")]);
+            let context = project.context();
+            let looked = context.scan_files(
+                vec![path("a.ts")],
+                |path, text| {
+                    if text.as_str() == "old" {
+                        project.write("a.ts", "new");
+                        context.read(path).unwrap();
+                    }
+                    Some(text.as_str().to_owned())
+                },
+                |_| keep,
+            );
+            let Ok(Found::Complete(looked)) = looked else {
+                panic!("the file can be read");
+            };
+            // What was found and what is read later belong together.
+            assert_eq!(looked.items(), &[(path("a.ts"), "new".to_owned())]);
+        }
     }
 
     #[test]
