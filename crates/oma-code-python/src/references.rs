@@ -1,8 +1,8 @@
 //! Where something is used.
 //!
-//! `ty` lists the uses that it can connect with the declaration. Everything else with the name is looked at one by one:
-//! where does it lead? To the declaration after all, to something else, or nowhere. What leads nowhere is asked
-//! again with the installed packages, and named as open when these do not help.
+//! Ask `ty` about places where the source leaves a doubt. For fixtures, unresolved imports and quoted types,
+//! also ask it to list uses starting at the declaration. Check each remaining place on its own.
+//! Try unresolved names again with the installed packages and leave them open if those do not help.
 
 mod alone;
 mod classes;
@@ -40,13 +40,23 @@ pub fn references(context: &Context, symbol: &Symbol) -> Answer<Vec<Use>> {
     let start = || Ty::start(context, None);
     // It gets up while the files are searched.
     let mut ready = (!can_be_told).then(start).transpose()?;
-    let mentions = Mentions::find(&files, &asked)?;
+    let mut mentions = Mentions::find(&files, &asked)?;
     let environments = Environments::new(&files);
     let root = ProjectPath::root();
     let (step, _) = ROUNDS[0];
     let alike = environments.alike(&files, &mentions.files, &root, step)?;
-    let told = can_be_told.then(|| alone::told(&files, &asked, &mentions, &alike));
-    let told = told.flatten();
+    let told = if can_be_told {
+        // Start the server at the first unknown place, while the resolver
+        // continues checking the other files.
+        let mut started = None;
+        let told = alone::told(&files, &asked, &mentions, &alike, || {
+            started = Some(start())
+        });
+        ready = started.transpose()?;
+        told
+    } else {
+        None
+    };
     let mut search = Search {
         files: &files,
         asked: &asked,
@@ -55,10 +65,16 @@ pub fn references(context: &Context, symbol: &Symbol) -> Answer<Vec<Use>> {
         classes: Classes::default(),
         unclear: BTreeMap::new(),
     };
+    let mut rest = Rest::default();
+    let list = told.is_none();
     if let Some(told) = told {
         search.uses = told.uses;
-        // Nobody else has read the files, and maybe another state of them.
-        return search.finish(told.texts, &[]);
+        if told.unclear.is_empty() {
+            // Only this process has read the files.
+            return search.finish(told.texts, &[]);
+        }
+        rest.open = told.texts;
+        mentions.all = told.unclear;
     }
     if ready.is_none() {
         ready = Some(start()?);
@@ -68,8 +84,9 @@ pub fn references(context: &Context, symbol: &Symbol) -> Answer<Vec<Use>> {
         fixtures: asked.fixture.is_some(),
     };
     let environments = environments.about(about, mentions.plain);
+    // The search order depends on the imports of every file in a group.
+    // Keep them all when only some places still need types.
     let mut first = Some((mentions.files.clone(), mentions.all, alike));
-    let mut rest = Rest::default();
     for (round, (step, order)) in ROUNDS.into_iter().enumerate() {
         let (paths, all, alike) = match first.take() {
             Some(first) => first,
@@ -84,12 +101,17 @@ pub fn references(context: &Context, symbol: &Symbol) -> Answer<Vec<Use>> {
             let here = all.iter();
             let here = here.filter(|mention| inside.contains(&mention.spot.path));
             let mut here: Vec<_> = here.cloned().collect();
+            if !list && here.is_empty() {
+                continue;
+            }
             let mut setup = Setup::for_names(&group.modules, step)?;
             if asked.fixture.is_some() {
                 setup.know_fixtures()?;
             }
-            let declaring = asked.declared.iter().map(|spot| &spot.path);
-            setup.search_in(inside.iter().copied().chain(declaring));
+            if list {
+                let declaring = asked.declared.iter().map(|spot| &spot.path);
+                setup.search_in(inside.iter().copied().chain(declaring));
+            }
             if order == Order::Own {
                 let mut unsure = Vec::new();
                 here = search.doubt(&environments.unsure(&group), here, &mut unsure)?;
@@ -104,7 +126,7 @@ pub fn references(context: &Context, symbol: &Symbol) -> Answer<Vec<Use>> {
             };
             ty.begin(&root, setup)?;
             // Later everything that is left is asked about by its place.
-            if order == Order::Shared {
+            if order == Order::Shared && list {
                 search.list(&mut ty, &mentions.renamed, &inside, &all)?;
                 search.drop_texts(&mut ty, &mut here)?;
             }
