@@ -1,0 +1,188 @@
+The errors of one file in small projects where its config lies in all kinds of places, or nowhere. Behind `#####` stands the file
+that is asked about. The next lines say what the answer has to be with TypeScript 5.9 and with 7: each error with its line and its
+code, with a `?` behind those that are open, and the file when it is open itself. The judge is the compiler of the project with each
+config that has the file. STRICT, EASY, CODE and TYPES stand for texts in `diagnostics/tests.rs`.
+##### types/index.d.ts: only the tests of the types have a config, and it is not for everybody that it brings `node:http`
+5 and 7: nothing
+=== package.json
+{ "name": "shop", "types": "types/index.d.ts" }
+=== types/index.d.ts
+TYPES
+=== test/types/tsconfig.json
+{ "compilerOptions": STRICT }
+=== test/types/shop.test.ts
+import { serve } from "../../types/index"; serve(1);
+##### types/index.d.ts: the same, and the test imports the package by its name
+5 and 7: nothing
+=== package.json
+{ "name": "shop", "types": "types/index.d.ts", "exports": { ".": { "types": "./types/index.d.ts" } } }
+=== types/index.d.ts
+TYPES
+=== test/types/tsconfig.json
+{ "compilerOptions": STRICT }
+=== test/types/shop.test.ts
+import { serve } from "shop"; serve(1);
+##### src/index.ts: the config lies beside the file
+5 and 7: 3 7006, 4 2532, 5 18048
+=== src/index.ts
+CODE
+=== src/tsconfig.json
+{ "compilerOptions": STRICT }
+##### src/index.ts: the config lies above the file
+5 and 7: 3 7006, 4 2532, 5 18048
+=== src/index.ts
+CODE
+=== tsconfig.json
+{ "compilerOptions": STRICT }
+##### src/index.ts: a strict config below has it by an import
+5 and 7: 3 7006, 4 2532, 5 18048
+=== src/index.ts
+CODE
+=== test/types/tsconfig.json
+{ "compilerOptions": STRICT }
+=== test/types/shop.test.ts
+import { serve } from "../../src/index"; serve(1);
+##### src/index.ts: an easy config below has it by an import
+5 and 7: 4 2550, 6 2550
+=== src/index.ts
+CODE
+=== test/types/tsconfig.json
+{ "compilerOptions": EASY }
+=== test/types/shop.test.ts
+import { serve } from "../../src/index"; serve(1);
+##### src/index.ts: two configs below have it, and they do not agree
+5 and 7: 3 7006?, 4 2532?, 4 2550?, 5 18048?, 6 2550?
+=== src/index.ts
+CODE
+=== test/types/tsconfig.json
+{ "compilerOptions": STRICT }
+=== test/types/shop.test.ts
+import { serve } from "../../src/index"; serve(1);
+=== bench/speed/tsconfig.json
+{ "compilerOptions": EASY }
+=== bench/speed/run.ts
+import { serve } from "../../src/index"; serve(1);
+##### src/index.ts: a config in a folder beside it names the file
+5 and 7: 3 7006, 4 2532, 5 18048
+=== src/index.ts
+CODE
+=== build/tsconfig.json
+{ "compilerOptions": STRICT, "files": ["../src/index.ts"] }
+##### src/index.ts: a config in a folder beside it has a pattern for the file
+5 and 7: 4 2550, 6 2550
+=== src/index.ts
+CODE
+=== build/tsconfig.json
+{ "compilerOptions": EASY, "include": ["../src"] }
+##### src/index.ts: the config above leaves it out, and one in a folder beside it has it
+5 and 7: 3 7006, 4 2532, 5 18048
+=== src/index.ts
+CODE
+=== tsconfig.json
+{ "compilerOptions": EASY, "include": ["scripts"] }
+=== scripts/a.ts
+export {};
+=== build/tsconfig.json
+{ "compilerOptions": STRICT, "include": ["../src"] }
+##### src/index.ts: the config above has another name, and no editor opens it
+5 and 7: 3 7006, 4 2532, 5 18048
+=== src/index.ts
+CODE
+=== tsconfig.build.json
+{ "compilerOptions": STRICT, "include": ["src"] }
+##### src/index.ts: there is no config, so the settings are those of an editor
+5: 4 2532?, 5 18048?
+7: 1 2591?, 2 2591?, 3 7006?, 4 2532?, 5 2591?
+=== src/index.ts
+CODE
+##### types/index.d.ts: the same for declarations
+5: nothing
+7: 1 2591?
+=== package.json
+{ "name": "shop", "types": "types/index.d.ts" }
+=== types/index.d.ts
+TYPES
+##### src/index.ts: the only config has nothing to do with it
+5: 4 2532?, 5 18048?
+7: 1 2591?, 2 2591?, 3 7006?, 4 2532?, 5 2591?
+=== src/index.ts
+CODE
+=== examples/one/tsconfig.json
+{ "compilerOptions": STRICT }
+=== examples/one/a.ts
+export {};
+##### src/index.js: a config below looks into JavaScript, too
+5 and 7: 2 2339
+=== src/index.js
+const http = require("node:http");
+exports.serve = port => http.createServer().listen(port).gone;
+=== test/types/tsconfig.json
+{ "compilerOptions": { "allowJs": true, "checkJs": true, "module": "esnext", "moduleResolution": "bundler", "strict": false, "types": ["node"] } }
+=== test/types/shop.test.ts
+import { serve } from "../../src/index"; serve(1);
+##### scripts/build.ts: the config above is only there for others to extend
+5: 4 2532?, 5 18048?
+7: 1 2591?, 2 2591?, 3 7006?, 4 2532?, 5 2591?
+=== scripts/build.ts
+CODE
+=== tsconfig.base.json
+{ "compilerOptions": STRICT }
+=== packages/app/tsconfig.json
+{ "extends": "../../tsconfig.base.json" }
+=== packages/app/a.ts
+export {};
+##### lib/index.ts: the config above does not list it, and one of its files imports it
+5 and 7: 3 7006, 4 2532, 5 18048
+=== lib/index.ts
+CODE
+=== tsconfig.json
+{ "compilerOptions": STRICT, "include": ["src"] }
+=== src/a.ts
+import { serve } from "../lib/index"; serve(1);
+##### test/index.ts: the config above does not list it, and nobody imports it
+5 and 7: 3 7006?, 4 2532?, 5 18048?
+=== test/index.ts
+CODE
+=== tsconfig.json
+{ "compilerOptions": STRICT, "include": ["src"] }
+=== src/a.ts
+export {};
+##### test/index.ts: the config above only names two others, and none of these has it
+5: 4 2550?, 6 2550?
+7: 1 2591?, 2 2591?, 3 7006?, 4 2532?, 5 2591?
+=== test/index.ts
+CODE
+=== tsconfig.json
+{ "files": [], "references": [{ "path": "./tsconfig.app.json" }, { "path": "./tsconfig.node.json" }] }
+=== tsconfig.app.json
+{ "compilerOptions": STRICT, "include": ["src"] }
+=== tsconfig.node.json
+{ "compilerOptions": EASY, "include": ["scripts"] }
+=== src/a.ts
+export {};
+=== scripts/b.ts
+export {};
+##### src/index.ts: five configs below have it, and only four of them are asked
+5 and 7: 3 7006?, 4 2532?, 4 2550?, 5 18048?, 6 2550?, src/index.ts Undecided
+=== src/index.ts
+CODE
+=== examples/a/tsconfig.json
+{ "compilerOptions": STRICT }
+=== examples/a/run.ts
+import { serve } from "../../src/index"; serve(1);
+=== examples/b/tsconfig.json
+{ "compilerOptions": EASY }
+=== examples/b/run.ts
+import { serve } from "../../src/index"; serve(1);
+=== examples/c/tsconfig.json
+{ "compilerOptions": STRICT }
+=== examples/c/run.ts
+import { serve } from "../../src/index"; serve(1);
+=== examples/d/tsconfig.json
+{ "compilerOptions": EASY }
+=== examples/d/run.ts
+import { serve } from "../../src/index"; serve(1);
+=== examples/e/tsconfig.json
+{ "compilerOptions": STRICT }
+=== examples/e/run.ts
+import { serve } from "../../src/index"; serve(1);

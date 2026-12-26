@@ -10,22 +10,27 @@
 //! When a name is missing then, a file deep in the packages can still declare it for everyone. Only for that
 //! their texts are followed to the ends, and the compiler is asked once more with the files that have it.
 //!
-//! A file that belongs to no config is looked at with the nearest one.
+//! A file that no config above it lists can still have a project, see `projects.rs`. When it has none, nobody knows with
+//! which settings somebody looks at it, see `guess.rs`.
 
+mod guess;
+mod projects;
+
+use std::cmp::Ordering;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::Path;
 use std::rc::Rc;
 use std::sync::Arc;
 
 use oma_code_core::{
-    Answer, Checked, Context, Diagnostic, Found, Language, Open, ProjectPath, Refusal, SourceText,
-    TextToCheck, Why, Word,
+    Answer, Checked, Context, Diagnostic, Found, Language, Open, ProjectPath, Refusal, Severity,
+    SourceText, TextToCheck, Why, Word,
 };
-use serde_json::{Map, Value, json};
+use serde_json::{Map, Value};
 
-use crate::config::{Config, Configs, Paths};
+use crate::config::{Configs, Paths};
 use crate::defaults;
-use crate::disk::{Disk, is_below, join, upward};
+use crate::disk::{Disk, folder, is_below, join, upward};
 use crate::engine::{Each, Failure};
 use crate::graph::{Part, has_only_declarations, is_script};
 use crate::names::Texts;
@@ -48,6 +53,9 @@ const OUT_OF_PLACE: [u32; 2] = [NOT_UNDER_ROOT, NOT_LISTED];
 /// first two are about names that differ in upper and lower case.
 const EXPLAINED: [u32; 4] = [1149, 1261, NOT_UNDER_ROOT, NOT_LISTED];
 
+/// When no config above a file has it, so many others are asked at most.
+const MOST: usize = 4;
+
 /// # Errors
 /// The question is over.
 pub fn diagnostics(context: &Context, texts: &[TextToCheck]) -> Answer<Vec<Checked>> {
@@ -66,6 +74,7 @@ pub fn diagnostics(context: &Context, texts: &[TextToCheck]) -> Answer<Vec<Check
         reaches: HashMap::new(),
         texts,
         sources: HashMap::new(),
+        elsewhere: BTreeMap::new(),
         all: texts.iter().map(|_| Checked::Analysed(vec![])).collect(),
         open: Vec::new(),
     };
@@ -83,6 +92,9 @@ pub fn diagnostics(context: &Context, texts: &[TextToCheck]) -> Answer<Vec<Check
             Err(unread) => check.open.push(unread.into()),
         }
     }
+    let files = asked.iter().map(|number| &texts[*number].path);
+    let files = files.filter(|path| !configs.covers(path)).collect();
+    check.elsewhere = projects::having(context, &disk, &own, &configs, files)?;
     let mut others = BTreeSet::new();
     for round in TextToCheck::rounds(texts, asked) {
         let mut groups = BTreeMap::<_, Vec<usize>>::new();
@@ -92,18 +104,49 @@ pub fn diagnostics(context: &Context, texts: &[TextToCheck]) -> Answer<Vec<Check
                 compiler.write(path, check.sources[&number].as_str());
                 others.insert(path.clone());
             }
-            groups.entry(check.group(path)).or_default().push(number);
+            groups.entry(check.by(path)).or_default().push(number);
         }
-        for (group, numbers) in groups {
-            check.group_of(&mut compiler, group, numbers, &others)?;
+        let mut guesses = Vec::new();
+        for (by, numbers) in groups {
+            match by {
+                By::Projects(configs) => {
+                    check.look_by(&mut compiler, &configs, &numbers, &others)?;
+                }
+                By::Guess(config, path) => {
+                    let settings = check.guessed(config.as_ref(), &path);
+                    let (said, project) = check.look(&mut compiler, settings, &numbers, &others)?;
+                    for (number, said) in numbers.into_iter().zip(said) {
+                        check.keep(number, said);
+                        guesses.push((number, project.clone()));
+                    }
+                }
+            }
         }
+        check.doubt(&mut compiler, guesses)?;
     }
     Ok(Found::new(check.all, check.open))
 }
 
-/// The texts that the compiler looks at together are those of one project, given by its config. A file that the
-/// nearest config does not contain is looked at alone: it knows nothing of others like it.
-type Group = (Option<Rc<str>>, Option<ProjectPath>);
+/// By which settings the compiler looks at some texts together.
+#[derive(Debug, PartialEq, Eq, PartialOrd, Ord)]
+enum By {
+    /// Those of the projects with these configs, which have them.
+    Projects(Vec<Rc<str>>),
+    /// No project has this file. Its nearest config is only a guess. The compiler looks at it alone, because it knows nothing
+    /// of others like it.
+    Guess(Option<Rc<str>>, ProjectPath),
+}
+
+/// How the compiler looks at some files.
+struct Settings {
+    config: Option<Rc<str>>,
+    /// What it does not read in the config by itself.
+    options: Map<String, Value>,
+    /// Does the project have these files?
+    is_part: bool,
+    /// Is it no error when a file lies beside the folder of the config?
+    has_no_root: bool,
+}
 
 struct Check<'q> {
     context: &'q Context,
@@ -111,28 +154,46 @@ struct Check<'q> {
     own: &'q Own<'q>,
     configs: &'q Configs<'q>,
     ways: &'q Ways<'q>,
-    /// What holds for everyone in a project, by its config, and whether that is for files that the config
-    /// contains.
+    /// What holds for everyone in a project, by its config, and whether that is for files that the project has.
     reaches: HashMap<(Rc<str>, bool), Reach<'q>>,
     texts: &'q [TextToCheck],
     /// The texts that somebody can look at, by their numbers.
     sources: HashMap<usize, Arc<SourceText>>,
+    /// The projects of the files that no config above them lists, see [`projects::having`].
+    elsewhere: BTreeMap<ProjectPath, Vec<Rc<str>>>,
     /// For each text.
     all: Vec<Checked>,
     open: Vec<Open>,
 }
 
 impl<'q> Check<'q> {
-    fn group(&mut self, path: &ProjectPath) -> Group {
-        let config = self.configs.of(path);
-        let gaps = self.configs.open(path);
+    /// By which settings the compiler looks at a file. What nobody can know about them is open.
+    fn by(&mut self, path: &ProjectPath) -> By {
+        let nearest = self.configs.of(path);
+        let mut gaps = self.configs.open(path);
+        let by = match self.elsewhere.get(path) {
+            None => By::Projects(Vec::from_iter(nearest)),
+            Some(none) if none.is_empty() => By::Guess(nearest, path.clone()),
+            Some(having) => {
+                let (asked, more) = having.split_at(having.len().min(MOST));
+                let configs = asked.iter().map(|config| self.configs.read(config));
+                gaps.extend(configs.flat_map(|config| config.gaps().to_vec()));
+                gaps.extend(more.first().map(|config| {
+                    let (count, name) = (having.len(), self.name(config));
+                    let message = format!(
+                        "{count} projects have this file, and only the closest {MOST} were asked, so not that of {name}"
+                    );
+                    Open::file(path.clone(), Why::Undecided, message)
+                }));
+                By::Projects(asked.to_vec())
+            }
+        };
         for gap in gaps.into_iter().chain(self.not_installed(path)) {
             if !self.open.contains(&gap) {
                 self.open.push(gap);
             }
         }
-        let alone = (!self.configs.covers(path)).then(|| path.clone());
-        (config, alone)
+        by
     }
 
     /// Does this file belong to something that asks for packages, and nobody has installed any?
@@ -149,27 +210,98 @@ impl<'q> Check<'q> {
         Some(Open::file(package, Why::Missing, message))
     }
 
-    /// Looks at some texts of one project. `others` are the files of which another text than that on the disk
-    /// counts.
-    fn group_of(
+    /// What a config is called in a message.
+    fn name(&self, config: &str) -> String {
+        let inside = self.disk.inside(config);
+        inside.map_or_else(|| config.to_owned(), |path| path.to_string())
+    }
+
+    /// What the compiler is told about the files of a project.
+    fn settings(&self, config: &Rc<str>) -> Settings {
+        let about = self.configs.read(config);
+        let mut options = match about.is_pieced() {
+            true => self.configs.told(Some(config), Paths::new()),
+            false => Map::new(),
+        };
+        let version = defaults::version(self.disk, config);
+        if let Some(version) = version {
+            options.extend(defaults::older(version, &about));
+        }
+        Settings {
+            config: Some(config.clone()),
+            options,
+            is_part: true,
+            has_no_root: version.is_some_and(|version| defaults::has_no_root(version, &about)),
+        }
+    }
+
+    /// The same for a file that no project has.
+    fn guessed(&self, nearest: Option<&Rc<str>>, path: &ProjectPath) -> Settings {
+        let mut settings = nearest.map_or_else(
+            || Settings {
+                config: None,
+                options: guess::usual(defaults::version(self.disk, &self.disk.full(path))),
+                is_part: false,
+                has_no_root: true,
+            },
+            |config| self.settings(config),
+        );
+        settings.is_part = false;
+        if is_script(path.as_str()) {
+            settings.options.insert("allowJs".to_owned(), true.into());
+        }
+        settings
+    }
+
+    /// Looks at some texts with the settings of each of these projects.
+    fn look_by(
         &mut self,
         compiler: &mut Compiler,
-        (config, alone): Group,
-        numbers: Vec<usize>,
+        configs: &[Rc<str>],
+        numbers: &[usize],
         others: &BTreeSet<ProjectPath>,
     ) -> Result<(), Failure> {
+        let mut looks = Vec::new();
+        for config in configs {
+            let settings = self.settings(config);
+            let (said, _) = self.look(compiler, settings, numbers, others)?;
+            looks.push((self.name(config), said.into_iter()));
+        }
+        for number in numbers {
+            let said = looks.iter_mut();
+            let said = said.filter_map(|(name, said)| Some((name.as_str(), said.next()?)));
+            let said = agreed(said.collect());
+            self.keep(*number, said);
+        }
+        Ok(())
+    }
+
+    fn keep(&mut self, number: usize, said: Result<Checked, String>) {
+        match said {
+            Ok(checked) => self.all[number] = checked,
+            Err(why) => {
+                let path = self.texts[number].path.clone();
+                self.open.push(Open::file(path, Why::Undecided, why));
+            }
+        }
+    }
+
+    /// Looks at some texts of one project, and says which one the compiler had for them. `others` are the files of which
+    /// another text than that on the disk counts.
+    fn look(
+        &mut self,
+        compiler: &mut Compiler,
+        settings: Settings,
+        numbers: &[usize],
+        others: &BTreeSet<ProjectPath>,
+    ) -> Result<(Each<Checked>, Project), Failure> {
+        let Settings {
+            config,
+            options,
+            is_part,
+            has_no_root,
+        } = settings;
         let about = config.as_deref().map(|config| self.configs.read(config));
-        let version = config.as_deref();
-        let version = version.and_then(|config| defaults::version(self.disk, config));
-        let mut options = self.options(config.as_deref(), about.as_deref());
-        let mut has_no_root = false;
-        if let (Some(version), Some(about)) = (version, &about) {
-            options.extend(defaults::older(version, about));
-            has_no_root = defaults::has_no_root(version, about);
-        }
-        if alone.as_ref().is_some_and(|path| is_script(path.as_str())) {
-            options.insert("allowJs".to_owned(), true.into());
-        }
         let is_on = |name| {
             let options = about.as_ref().map(|about| about.options());
             options.and_then(|options| options.get(name)) == Some(&Value::Bool(true))
@@ -179,7 +311,6 @@ impl<'q> Check<'q> {
 
         let paths = numbers.iter().map(|number| &self.texts[*number].path);
         let paths: Vec<_> = paths.collect();
-        let is_part = alone.is_none();
         let key = config.clone().map(|config| (config, is_part));
         let mut reach = match key.as_ref().and_then(|key| self.reaches.remove(key)) {
             Some(known) => known,
@@ -223,9 +354,10 @@ impl<'q> Check<'q> {
             self.reaches.insert(key, reach);
         }
         let configs = self.configs;
+        // Nobody says where a file has to lie that no project has.
         let holds = |one: &Finding| match one.code {
-            NOT_UNDER_ROOT => !has_no_root,
-            NOT_LISTED => !is_listed(configs, config.as_deref(), one),
+            NOT_UNDER_ROOT => is_part && !has_no_root,
+            NOT_LISTED => is_part && !is_listed(configs, config.as_deref(), one),
             _ => true,
         };
         let is_out = |one: &Finding| OUT_OF_PLACE.contains(&one.code) && holds(one);
@@ -233,42 +365,101 @@ impl<'q> Check<'q> {
             // Only the whole project knows which import comes first.
             let whole = self.whole(&project, others);
             let all = ask(compiler, &whole, &paths, is_declared)?;
-            take_over(&mut said, all, is_part, is_out);
+            take_over(&mut said, all, is_out);
         }
         let checker = Checker::new(compiler, &compiler.programs()[0]);
-        for ((number, path), said) in numbers.into_iter().zip(paths).zip(said) {
-            let said = match said {
-                Ok(said) => said,
-                Err(why) => {
-                    let open = Open::file(path.clone(), Why::Undecided, why);
-                    self.open.push(open);
-                    continue;
-                }
-            };
-            let text = &self.sources[&number];
-            let said = said.into_iter().filter(holds);
-            let found = said.map(|one| Diagnostic {
-                path: path.clone(),
-                span: text.span(text.from_utf16(one.pos), text.from_utf16(one.end)),
-                severity: one.severity(),
-                code: Some(one.code.to_string()),
-                message: message(checker, &one),
-                doubt: None,
-            });
+        let said = numbers.iter().zip(paths).zip(said);
+        let said = said.map(|((number, path), said)| {
+            let said = said?.into_iter().filter(holds);
+            let found = said.map(|one| self.shown(*number, &one, message(checker, &one)));
             let mut found: Vec<_> = found.collect();
-            found.sort_by(|a, b| {
-                let key = |one: &Diagnostic| (one.span.from, one.span.to, one.severity);
-                (key(a), &a.code, &a.message).cmp(&(key(b), &b.code, &b.message))
-            });
+            found.sort_by(by_place);
             found.dedup();
             // The compiler looks only at the syntax of these.
             let is_left_out = no_types || no_library && has_only_declarations(path.as_str());
-            self.all[number] = match is_left_out && found.is_empty() {
+            Ok(match is_left_out && found.is_empty() {
                 true => Checked::Excluded,
                 false => Checked::Analysed(found),
-            };
+            })
+        });
+        Ok((said.collect(), project))
+    }
+
+    /// What the compiler finds in one of the texts, as the answer has it.
+    fn shown(&self, number: usize, one: &Finding, message: String) -> Diagnostic {
+        let text = &self.sources[&number];
+        Diagnostic {
+            path: self.texts[number].path.clone(),
+            span: text.span(text.from_utf16(one.pos), text.from_utf16(one.end)),
+            severity: one.severity(),
+            code: Some(one.code.to_string()),
+            message,
+            doubt: None,
+        }
+    }
+
+    /// For files with guessed settings: what is an error only because of these is in doubt. The compiler looks at such files
+    /// once more, at all with the same config together. `guesses` has with each text the project that the compiler had for it.
+    fn doubt(
+        &mut self,
+        compiler: &mut Compiler,
+        guesses: Vec<(usize, Project)>,
+    ) -> Result<(), Failure> {
+        let mut unsure = BTreeMap::<_, (Vec<usize>, Project)>::new();
+        for (number, project) in guesses {
+            let config = project.config.clone();
+            let doubt = self.doubt_about(config.as_deref());
+            let full = self.disk.full(&self.texts[number].path);
+            let home = folder(&full).unwrap_or_default();
+            let (mut is_sure, mut has_runtime) = (true, true);
+            for error in errors_in(&mut self.all[number]) {
+                if guess::can_be_there(self.disk, home, error) {
+                    error.doubt = Some(doubt.clone());
+                } else {
+                    is_sure = false;
+                    has_runtime &= error.code.as_deref() != Some(guess::NO_RUNTIME);
+                }
+            }
+            if is_sure {
+                continue;
+            }
+            let (numbers, all) = unsure.entry((config, has_runtime)).or_default();
+            numbers.push(number);
+            all.files.extend(project.files);
+            all.others.extend(project.others);
+            all.outside.extend(project.outside);
+            all.options.extend(project.options);
+            all.references = project.references;
+        }
+        for ((config, has_runtime), (numbers, mut project)) in unsure {
+            let doubt = self.doubt_about(config.as_deref());
+            let about = config.as_deref().map(|config| self.configs.read(config));
+            let paths = numbers.iter().map(|number| &self.texts[*number].path);
+            let paths: Vec<_> = paths.collect();
+            let files: Vec<_> = paths.iter().map(|path| self.disk.full(path)).collect();
+            let guessed = &project.options;
+            project.options =
+                guess::mild(self.disk, guessed, about.as_deref(), has_runtime, &files);
+            project.config = config;
+            let said = ask(compiler, &project, &paths, false)?;
+            for (number, said) in numbers.into_iter().zip(said) {
+                // When the compiler fails at it, nothing is sure.
+                let said = said.unwrap_or_default().into_iter();
+                let said = said.map(|one| self.shown(number, &one, String::new()));
+                let said: Vec<_> = said.collect();
+                for error in errors_in(&mut self.all[number]) {
+                    if !said.iter().any(|one| guess::is_same(one, error)) {
+                        error.doubt = Some(doubt.clone());
+                    }
+                }
+            }
         }
         Ok(())
+    }
+
+    fn doubt_about(&self, config: Option<&str>) -> String {
+        let whose = config.map_or("an editor".to_owned(), |config| self.name(config));
+        format!("no config has this file, and with the settings of {whose} this is an error")
     }
 
     /// What holds for everyone in the project with this config. For a file that is no part of it, others that are
@@ -286,7 +477,6 @@ impl<'q> Check<'q> {
         let config = config.map(|config| self.configs.read(config));
         Reach::new(self.context, self.disk, self.ways, config, files)
     }
-
     /// Adds files to a project by their absolute paths.
     fn add(&self, project: &mut Project, files: &[String]) {
         for file in files {
@@ -294,26 +484,6 @@ impl<'q> Check<'q> {
                 Some(path) => project.others.insert(path),
                 None => project.outside.insert(file.clone()),
             };
-        }
-    }
-
-    /// What the compiler does not read in the config by itself.
-    fn options(&self, config: Option<&str>, about: Option<&Config>) -> Map<String, Value> {
-        match about {
-            Some(about) if about.is_pieced() => self.configs.told(config, Paths::new()),
-            Some(_) => Map::new(),
-            // What an editor takes for files without a config.
-            None => {
-                let usual = json!({
-                    "allowImportingTsExtensions": true,
-                    "allowJs": true,
-                    "jsx": "react-jsx",
-                    "module": "esnext",
-                    "moduleResolution": "bundler",
-                    "resolveJsonModule": true,
-                });
-                usual.as_object().cloned().unwrap_or_default()
-            }
         }
     }
 
@@ -369,12 +539,10 @@ fn unlisted_file(message: &str) -> Option<&str> {
     Some(file)
 }
 
-/// Of what the whole project says about some files, only that counts which `is_out` means. `is_part`: the project
-/// has to have them.
+/// Of what the whole project says about some files, only that counts which `is_out` means.
 fn take_over(
     said: &mut Each<Vec<Finding>>,
     whole: Each<Vec<Finding>>,
-    is_part: bool,
     is_out: impl Fn(&Finding) -> bool,
 ) {
     for (said, whole) in said.iter_mut().zip(whole) {
@@ -383,10 +551,63 @@ fn take_over(
                 said.retain(|one| !is_out(one));
                 said.extend(whole.into_iter().filter(&is_out));
             }
-            (Ok(said), Err(_)) if !is_part => said.retain(|one| !is_out(one)),
             (said, whole) => *said = whole,
         }
     }
+}
+
+/// What several projects say about one file, each with the name of its config. An error that not all of them find is in
+/// doubt, because nobody knows which one counts. One that leaves the file out says nothing about it.
+fn agreed(said: Vec<(&str, Result<Checked, String>)>) -> Result<Checked, String> {
+    let mut looks = Vec::new();
+    for (name, said) in said {
+        if let Checked::Analysed(found) = said? {
+            looks.push((name, found));
+        }
+    }
+    let Some((_, mut all)) = looks.first().cloned() else {
+        return Ok(Checked::Excluded);
+    };
+    let has = |found: &[Diagnostic], one: &Diagnostic| {
+        let mut found = found.iter();
+        found.any(|other| guess::is_same(one, other))
+    };
+    for (_, found) in looks.iter().skip(1) {
+        let new = found.iter().filter(|one| one.severity == Severity::Error);
+        let new: Vec<_> = new.filter(|one| !has(&all, one)).cloned().collect();
+        all.extend(new);
+    }
+    all.sort_by(by_place);
+    let mut all = Checked::Analysed(all);
+    for error in errors_in(&mut all) {
+        let names = |finds: bool| {
+            let looks = looks.iter().filter(|(_, found)| has(found, error) == finds);
+            let names: Vec<_> = looks.map(|(name, _)| *name).collect();
+            names.join(", ")
+        };
+        let (with, without) = (names(true), names(false));
+        if !without.is_empty() {
+            error.doubt = Some(format!("an error by {with}, and none by {without}"));
+        }
+    }
+    Ok(all)
+}
+
+/// The errors in a file about which nobody has a doubt yet.
+fn errors_in(checked: &mut Checked) -> impl Iterator<Item = &mut Diagnostic> {
+    let found = match checked {
+        Checked::Analysed(found) => found.as_mut_slice(),
+        Checked::Excluded => &mut [],
+    };
+    let is_sure = |one: &&mut Diagnostic| one.severity == Severity::Error && one.doubt.is_none();
+    found.iter_mut().filter(is_sure)
+}
+
+fn by_place(one: &Diagnostic, other: &Diagnostic) -> Ordering {
+    let key = |one: &Diagnostic| (one.span.from, one.span.to, one.severity);
+    let texts = |one: &Diagnostic| (one.code.clone(), one.message.clone());
+    let by_text = || texts(one).cmp(&texts(other));
+    key(one).cmp(&key(other)).then_with(by_text)
 }
 
 /// What the compiler says about these files of a project.

@@ -503,20 +503,35 @@ impl Graph<'_> {
         files: &[ProjectPath],
         leading: &BTreeSet<ProjectPath>,
     ) -> Result<BTreeSet<Rc<str>>, Refusal> {
-        // Hardly any project begins with a file that can lead to one of them, and that is quick to see.
-        let begins = |config: &str| {
-            let is_listed = |file| self.configs.contains(config, &self.disk.full(file));
-            let named = Follower::new(self, Some(config), true).types();
-            let is_named = |number: usize| leading.contains(&self.files[number]);
-            leading.iter().any(is_listed) || named.into_iter().any(is_named)
-        };
         let mut projects = BTreeSet::new();
         for config in self.configs.projects() {
-            if begins(&config) && self.has_one(Some(&config), true, files)? {
+            if self.begins(&config, leading) && self.has_one(Some(&config), true, files)? {
                 projects.insert(Rc::from(config));
             }
         }
         Ok(projects)
+    }
+
+    /// Does the project with this config surely have a file, because it lists it or by an import? `leading` is what
+    /// [`loading`](Self::loading) says about the file.
+    ///
+    /// # Errors
+    /// The question is over.
+    pub fn comes_to(
+        &self,
+        config: &str,
+        file: &ProjectPath,
+        leading: &BTreeSet<ProjectPath>,
+    ) -> Result<bool, Refusal> {
+        Ok(self.begins(config, leading) && self.surely_has(Some(config), true, file)?)
+    }
+
+    /// Does a project begin with one of these files? Hardly any does, and that is quick to see.
+    fn begins(&self, config: &str, leading: &BTreeSet<ProjectPath>) -> bool {
+        let is_listed = |file| self.configs.contains(config, &self.disk.full(file));
+        let named = Follower::new(self, Some(config), true).types();
+        let is_named = |number: usize| leading.contains(&self.files[number]);
+        leading.iter().any(is_listed) || named.into_iter().any(is_named)
     }
 
     /// Does a project have one of these files? See [`has`](Self::has).
