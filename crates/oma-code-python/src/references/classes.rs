@@ -207,10 +207,10 @@ impl Search<'_> {
         if let Scope::Member(owner) = &self.asked.scope {
             own.is_owner = owner.is(&Target::Inside(class.clone()));
             let mut functions = tokens.with_parameter(&self.asked.name);
-            own.takes = functions.any(|(function, at)| {
+            own.takes = functions.any(|(function, _)| {
                 is_constructor(tokens.text(function))
                     && tokens.class_around(function) == name
-                    && !matches!(tokens.before(at), "*" | "**")
+                    && tokens.taking(function, &self.asked.name).is_some()
             });
         }
         if let Some(name) = name {

@@ -428,6 +428,19 @@ impl Tokens {
         parameters.filter_map(|at| Some((self.function(self.bracket(at)?)?, at)))
     }
 
+    /// The parameter of a function that gets an argument with this name. One in front of `/` only gets what stands at its
+    /// place, and `**total` gets all that no other one takes.
+    pub fn taking(&self, function: usize, name: &str) -> Option<usize> {
+        let mut own = self.with_parameter(name).filter(|(of, _)| *of == function);
+        let (_, at) = own.next()?;
+        let mut behind = at..self.around(function).end;
+        let is_placed = behind.any(|sign| {
+            let ends_them = self.is(sign, "/") && self.before(sign) == ",";
+            ends_them && self.bracket(sign) == self.bracket(at)
+        });
+        (!is_placed && !matches!(self.before(at), "*" | "**")).then_some(at)
+    }
+
     /// Does this bracket hold the bases of a class?
     pub fn has_bases(&self, bracket: usize) -> bool {
         self.declared("class", bracket).is_some()

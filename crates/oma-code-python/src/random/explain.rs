@@ -136,9 +136,7 @@ fn parameter(
     };
     let there = origins.read(&spot.path)?;
     let function = there.tokens.at(spot.offset)?;
-    let mut parameters = there.tokens.with_parameter(name);
-    let (_, name) = parameters
-        .find(|(of, at)| *of == function && !matches!(there.tokens.before(*at), "*" | "**"))?;
+    let name = there.tokens.taking(function, name)?;
     let declared = there
         .tokens
         .source()
