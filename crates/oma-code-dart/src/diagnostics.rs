@@ -2,10 +2,11 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
+use std::time::Instant;
 
 use oma_code_core::{
-    Answer, Checked, Context, Diagnostic, Found, Open, ProjectPath, Reason, Refusal, Severity,
-    TextToCheck, Why,
+    Answer, Checked, Context, Diagnostic, Found, Open, Process, ProjectPath, Reason, Refusal,
+    Severity, TextToCheck, Why,
 };
 use rustc_hash::FxHashMap;
 
@@ -24,6 +25,10 @@ type Setup<'a> = [Option<&'a str>; 2];
 
 /// From so many files on, the server looks at their folder as a whole.
 const MANY: usize = 100;
+
+/// At most so many servers do that one after the other, when one alone needs more memory than there is for all questions.
+/// Each of them has to read the packages again.
+const PORTIONS: usize = 4;
 
 /// A file that is not there, beside an asked one. As the root it brings the settings of its folder and nothing else. The
 /// asked one would be worked on because it is a root, and once more because we ask about it.
@@ -62,12 +67,9 @@ pub fn diagnostics(context: &Context, texts: &[TextToCheck]) -> Answer<Vec<Check
             check.saw(world.looked_at());
             continue;
         }
-        let analyzer = match &mut started {
+        let mut analyzer = match started.take() {
             Some(analyzer) => analyzer,
-            None => {
-                let state = State::of(sdk.number());
-                started.insert(Analyzer::start(context, &sdk, state)?)
-            }
+            None => Analyzer::start(context, &sdk, State::of(sdk.number()))?,
         };
         let made = settings.made.iter();
         let made: Vec<_> = made.map(|file| (file.path, world.text(file))).collect();
@@ -98,9 +100,24 @@ pub fn diagnostics(context: &Context, texts: &[TextToCheck]) -> Answer<Vec<Check
             check.judge(&world, yaml, said);
         }
         let mut said = FxHashMap::default();
-        for folder in wholes(&world, &mut settings, &dart) {
-            said.extend(analyzer.check_folder(folder)?);
+        for (folder, files) in wholes(&world, &mut settings, &dart) {
             begun = None;
+            // So many has one server to do before the next one starts, and so many have to be left for it.
+            let least = files.div_ceil(PORTIONS);
+            let all = said.len() + files;
+            // One that needs longer for that goes on: there may be no time for another one.
+            let most = context.limits().time / 6;
+            loop {
+                let (begin, before) = (Instant::now(), said.len());
+                let is_enough = |server: &Process, said: usize| {
+                    let is_part = before + least <= said && said + least <= all;
+                    is_part && !server.fits() && begin.elapsed() < most
+                };
+                if analyzer.check_folder(folder, &mut said, is_enough)? {
+                    break;
+                }
+                analyzer = analyzer.renewed(context, &sdk)?;
+            }
         }
         for (setup, files) in dart {
             let folder = settings.folder(paths::folder(files[0].1.path));
@@ -147,6 +164,7 @@ pub fn diagnostics(context: &Context, texts: &[TextToCheck]) -> Answer<Vec<Check
         }
         check.saw(world.looked_at());
         check.failed(&analyzer.failures());
+        started = Some(analyzer);
     }
     if let Some(analyzer) = started {
         analyzer.finish(context);
@@ -155,12 +173,12 @@ pub fn diagnostics(context: &Context, texts: &[TextToCheck]) -> Answer<Vec<Check
 }
 
 /// The folders at which the server looks as a whole: for each package configuration the one that holds its asked files,
-/// if there are many, and if they are at least half of what the server would look at there.
+/// if there are many, and if they are at least half of what the server would look at there. Each with the number of these.
 fn wholes<'a>(
     world: &World<'a>,
     settings: &mut Settings<'_, 'a>,
     dart: &BTreeMap<Setup<'a>, Files<'a>>,
-) -> Vec<&'a str> {
+) -> Vec<(&'a str, usize)> {
     // An older server also runs plugins there. And until Dart 3.10 its cache is out of date for a file when only
     // another file of the same library has changed.
     if settings.dart < (3, 12) {
@@ -175,9 +193,11 @@ fn wholes<'a>(
             *asked += 1;
         }
     }
-    let mut wholes = Vec::<&str>::new();
+    let mut wholes = Vec::<(&str, usize)>::new();
     for (folder, asked) in folders.into_values() {
-        let is_known = wholes.iter().any(|whole| paths::is_within(folder, whole));
+        let is_known = wholes
+            .iter()
+            .any(|(whole, _)| paths::is_within(folder, whole));
         // It cannot watch a folder that is only in the question.
         if asked < MANY || is_known || !Path::new(folder).is_dir() {
             continue;
@@ -186,8 +206,9 @@ fn wholes<'a>(
         let files = world.files().iter().filter(dart);
         let files = files.map(|path| world.own_file(path));
         let files = files.filter(|file| paths::is_within(file.path, folder));
-        if files.filter(|file| !settings.leaves_out(file)).count() <= 2 * asked {
-            wholes.push(folder);
+        let files = files.filter(|file| !settings.leaves_out(file)).count();
+        if files <= 2 * asked {
+            wholes.push((folder, files));
         }
     }
     wholes
