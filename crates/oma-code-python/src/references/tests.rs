@@ -120,6 +120,73 @@ fn a_renamed_import() {
     ]);
 }
 
+/// Only the function knows them, whatever the file imports under the same name.
+#[test]
+fn names_of_a_function() {
+    let shop = r#"
+from item import Item, result  # use:result@item
+total = 1  # is:total@shop
+
+def one(total):  # is:total@one
+    result = Item()  # is:result@one
+    total = total + 1  # use:total@one
+    result = result.next  # use:result@one
+    def inner():
+        return result  # use:result@one
+    return [
+        each  # use:each
+        for each in inner(total)  # is:each use:total@one
+    ]
+
+def two(result):  # is:result@two
+    global total  # use:total@shop
+    total = 2  # use:total@shop
+    result = result.next  # use:result@two
+    count = result  # is:count use:result@two
+    def add():
+        nonlocal count  # use:count
+        count += 1  # use:count
+    with open("a") as file:  # is:file
+        file.read()  # use:file
+    try:
+        for line in file:  # is:line use:file
+            print(line, count)  # use:line use:count
+    except ValueError as error:  # is:error
+        raise error  # use:error
+    if found := add():  # is:found
+        print(found)  # use:found
+    match found:  # use:found
+        case [first, *_]:  # is:first
+            return first  # use:first
+        case {"a": 1, **others}:  # is:others
+            return others  # use:others
+        case Item(size=big):  # is:big
+            return big  # use:big
+        case whole:  # is:whole
+            return whole  # use:whole
+
+def three[T](left: T):  # is:T use:T
+    type Pair = tuple[T, T]  # is:Pair use:T
+    pair: Pair = (left, left)  # is:pair use:Pair
+    same = (  # is:same
+        lambda right:  # is:right
+            right.next  # use:right
+    )
+    class Inside:  # is:Inside
+        def half(self) -> "T": ...  # is:half use:T
+    def make(some: "list[Inside | Pair]"):  # is:make use:Inside use:Pair
+        return Inside().half()  # use:Inside use:half
+    return make, same, pair, "Inside"  # use:make use:same use:pair
+"#;
+    check(&[
+        (
+            "item.py",
+            "class Item: ...\ndef result(): ...  # is:result@item\n",
+        ),
+        ("shop.py", shop),
+    ]);
+}
+
 /// The module has the name, but from an import that nobody can follow.
 #[test]
 fn a_star_that_leads_nowhere() {
@@ -2283,6 +2350,20 @@ fn a_table_with_many_uses() {
     let (uses, open) = ask(&project, "item.py", "Item", None);
     // The rows, both imports, and the name between quotes.
     assert_eq!((uses.len(), open.len()), (4003, 0));
+}
+
+/// The same between quotes. What such a text is has to be read once and not for each name in it.
+#[test]
+fn a_text_with_many_uses() {
+    let rows = "{'name': 'Item'},\n".repeat(16_000);
+    let item = format!(
+        "class Item: ...\ndef build():\n    Item = 1\n    return Item, \"\"\"{rows}\"\"\"\n"
+    );
+    let project = Project::new(&[("item.py", &item)]);
+    for (line, uses) in [(1, 0), (3, 1)] {
+        let (found, open) = ask(&project, "item.py", "Item", Some(line));
+        assert_eq!((found.len(), open.len()), (uses, 0));
+    }
 }
 
 /// The process of a question about 60 files. In each, one place has a type that `ty` alone knows, and before it stand

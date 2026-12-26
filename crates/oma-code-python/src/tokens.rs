@@ -172,7 +172,7 @@ impl Tokens {
 
     fn read_by(reader: Reader, source: &Arc<SourceText>) -> Self {
         let ends = (0..).zip(&reader.all);
-        let ends = ends.filter_map(|(at, token)| (token.kind == Kind::End).then_some(at));
+        let ends = ends.filter_map(|(at, token)| (token.kind() == Kind::End).then_some(at));
         let mut tokens = Self {
             sound: reader.sound && reader.brackets.is_empty(),
             ends: ends.collect(),

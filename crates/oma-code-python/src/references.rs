@@ -27,7 +27,7 @@ use crate::files::Files;
 use crate::fixtures::{asking, is_given};
 use crate::influence::Doubts;
 use crate::meaning::{self, Led, is_of_module};
-use crate::mentions::{Asked, Look, Mention, Mentions, Scope};
+use crate::mentions::{Asked, Look, Mention, Mentions, Scope, quoted};
 use crate::setup::{Setup, Step};
 use crate::tokens::{Kind, Role, Tokens};
 use crate::ty::{Spot, Target, Ty, Type};
@@ -65,7 +65,9 @@ pub fn references(context: &Context, symbol: &Symbol) -> Answer<Vec<Use>> {
         rest.open = told.texts;
         mentions.all = told.unclear;
     }
-    let names = mentions.names.clone();
+    let mut names = mentions.names.clone();
+    // Nobody searches the files for a name that only its function knows.
+    names.insert(asked.name.clone());
     let about = About {
         names: mentions.names,
         fixtures: asked.fixture.is_some(),
@@ -218,14 +220,18 @@ impl Search<'_> {
             places.extend(named(path, &tokens, 0..tokens.len(), |name| {
                 names.contains(name)
             }));
+            if asked.scope == Scope::Local {
+                // It has no mentions.
+                places.extend(quoted(path, &tokens, &asked.name));
+            }
         }
         let mentioned = mentions
             .iter()
             .filter(|mention| inside.contains(&mention.spot.path));
-        let quoted = mentioned
+        let types = mentioned
             .clone()
             .filter(|mention| matches!(mention.look, Look::Type | Look::Quoted));
-        places.extend(quoted.map(|mention| mention.spot.clone()));
+        places.extend(types.map(|mention| mention.spot.clone()));
         let places = Vec::from_iter(places);
         let found = ty.definitions(&places)?;
         let mentioned: HashSet<_> = mentioned.map(|mention| &mention.spot).collect();
@@ -248,8 +254,9 @@ impl Search<'_> {
         // Another file can see other modules than this `ty` does.
         uses.retain(|spot| inside.contains(&spot.path));
         // Where a file binds the same name in more than one place (e.g. `from old import X` in one branch and
-        // `from new import Y as X` in the other), a place can lead to both; let `explain` check them.
-        if !matches!(asked.scope, Scope::Member(_)) {
+        // `from new import Y as X` in the other), a place can lead to both; let `explain` check them. It looks at
+        // mentions, and what stands in a function for a name of that function is none.
+        if asked.scope == Scope::Module {
             let mut bound = HashMap::new();
             let mut deferred = Vec::new();
             for spot in &uses {
