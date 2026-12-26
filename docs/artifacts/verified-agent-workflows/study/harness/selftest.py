@@ -24,6 +24,7 @@ from harness.selftest_cases import cases  # noqa: E402
 from harness.selftest_contracts import CASES as CONTRACT_CASES  # noqa: E402
 from harness.selftest_files import CASES as FILE_CASES  # noqa: E402
 from harness.selftest_heldout import CASES as HELDOUT_CASES  # noqa: E402
+from harness.selftest_lost_line import CASES as LOST_LINE_CASES  # noqa: E402
 from harness.selftest_oracle import CASES as ORACLE_CASES, run_cases  # noqa: E402
 from harness.selftest_primitives import primitive_cases  # noqa: E402
 from harness.selftest_seal import CASES as SEAL_CASES  # noqa: E402
@@ -81,7 +82,7 @@ def main() -> int:
     parser.add_argument("--only", nargs="*", help="run only these cases: IDs of the scripted ones, names of the others")
     args = parser.parse_args()
     others = {**ORACLE_CASES, **HELDOUT_CASES, **SEAL_CASES, **CONTRACT_CASES, **TRIAL_CASES, **FILE_CASES, **STUDY_CASES,
-              **TABLES_CASES, **SECOND_PASS_CASES}
+              **TABLES_CASES, **SECOND_PASS_CASES, **LOST_LINE_CASES}
     unknown = set(args.only or ()) - set(others) - {spec["id"] for spec in cases()}
     if unknown:
         parser.error(f"no such case: {', '.join(sorted(unknown))}")

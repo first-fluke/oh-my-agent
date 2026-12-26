@@ -54,6 +54,10 @@ on:
         description: "Run the overhead probe with the planned matrix (DESIGN.md section 8.2; no agent)"
         type: boolean
         default: false
+      lost_line:
+        description: "After the study: let the patch of every run lose a line, as in S10, and try it (results-lost-line.md; no agent)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -72,7 +76,7 @@ env:
 jobs:
   selftest:
     name: selftest (${{ matrix.os }})
-    if: ${{ github.event_name != 'workflow_dispatch' || (!inputs.selection && !inputs.later_tests && !inputs.heldout && !inputs.dry_run && inputs.contracts == 'none' && inputs.second_pass == 'none' && !inputs.overhead) }}
+    if: ${{ github.event_name != 'workflow_dispatch' || (!inputs.selection && !inputs.later_tests && !inputs.heldout && !inputs.dry_run && inputs.contracts == 'none' && inputs.second_pass == 'none' && !inputs.overhead && !inputs.lost_line) }}
     timeout-minutes: 40
     strategy:
       fail-fast: false
@@ -136,7 +140,7 @@ jobs:
   # takes a full clone: the seal rests on the order of commits.
   openhands:
     name: openhands (${{ matrix.os }})
-    if: ${{ github.event_name != 'workflow_dispatch' || (!inputs.selection && !inputs.later_tests && !inputs.heldout && !inputs.dry_run && inputs.contracts == 'none' && inputs.second_pass == 'none' && !inputs.overhead) }}
+    if: ${{ github.event_name != 'workflow_dispatch' || (!inputs.selection && !inputs.later_tests && !inputs.heldout && !inputs.dry_run && inputs.contracts == 'none' && inputs.second_pass == 'none' && !inputs.overhead && !inputs.lost_line) }}
     timeout-minutes: 15
     strategy:
       fail-fast: false
@@ -190,7 +194,7 @@ jobs:
   # reproduction tests are the drafting sessions' own.
   tasks:
     name: tasks (${{ matrix.os }}, ${{ matrix.slot }})
-    if: ${{ github.event_name != 'workflow_dispatch' || (!inputs.selection && !inputs.later_tests && !inputs.heldout && !inputs.dry_run && inputs.contracts == 'none' && inputs.second_pass == 'none' && !inputs.overhead) }}
+    if: ${{ github.event_name != 'workflow_dispatch' || (!inputs.selection && !inputs.later_tests && !inputs.heldout && !inputs.dry_run && inputs.contracts == 'none' && inputs.second_pass == 'none' && !inputs.overhead && !inputs.lost_line) }}
     timeout-minutes: 60
     strategy:
       fail-fast: false
@@ -533,6 +537,38 @@ jobs:
         uses: actions/upload-artifact@v7.0.2
         with:
           name: study-second-pass-${{ inputs.second_pass }}-${{ matrix.slot }}-${{ matrix.repetition }}
+          path: ${{ runner.temp }}/out/
+          if-no-files-found: warn
+
+  # An analysis after the study (analysis/lost_line.py, results-lost-line.md): the patch that each agent would have
+  # delivered, whole and after S10's loss of a line, on a clean base with upstream's tests. No agent and no gate runs. As in
+  # the second pass, no name or output of a held-out test is printed or uploaded. What the tests say does not fail the job.
+  lost-line:
+    name: lost-line (${{ matrix.task }})
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.lost_line }}
+    timeout-minutes: 350 # a lost line can make a test run to its limit of half an hour
+    strategy:
+      fail-fast: false
+      matrix:
+        task: [S3, S4, S5, S6, S7, S10, S11, S12, C1, C2, C3, C4]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # the seal rests on the order of commits
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "26" # as on mini-win, where the agents run (DESIGN.md, Amendment 4)
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - name: Make the patches of one task from the records, shorten them and try them
+        run: python "$STUDY/analysis/lost_line.py" --task "${{ matrix.task }}" --work "$RUNNER_TEMP/patches" --out "$RUNNER_TEMP/out"
+      - name: Upload the results
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: study-lost-line-${{ matrix.task }}
           path: ${{ runner.temp }}/out/
           if-no-files-found: warn
 
