@@ -135,4 +135,4 @@ Checked on 25 December 2026, with scripts that only read the records.
 
 - **R1.** The pass bar and every comparison of the two runtimes wait for it.
 - **The second pass of the oracle for R1,** with the same command as for R2.
-- **The overhead probe on the Windows computer of the agents** (section 8.2). It runs right after R1. [results-overhead.md](results-overhead.md) has the numbers for Linux.
+- **The overhead probe on the Windows computer of the agents** (section 8.2) is done (26 December 2026). [results-overhead.md](results-overhead.md) has the numbers for both Linux and Windows.
