@@ -1029,7 +1029,7 @@ fn is_package_folder(name: &str) -> bool {
 }
 
 /// One name against one part of a pattern: `*` is any text, `?` one character.
-fn fits_name(pattern: &str, name: &str, exact: bool) -> bool {
+pub(super) fn fits_name(pattern: &str, name: &str, exact: bool) -> bool {
     if pattern == name || pattern == "*" {
         return true;
     }

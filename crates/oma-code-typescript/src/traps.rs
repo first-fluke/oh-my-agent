@@ -597,6 +597,12 @@ fn references_in_files_of_frameworks() {
     check(include_str!("../traps/frameworks.txt"), false);
 }
 
+/// Tools can load modules without import statements. The type behind an untyped lookup stays open.
+#[test]
+fn references_through_a_collection_of_modules() {
+    check(include_str!("../traps/loaders.txt"), false);
+}
+
 /// Templates of Angular, and templates that are texts in a file. Nobody can say what a name in them means, so
 /// each place with it is open. The lines with `<!-- crlf -->` end with `CRLF`.
 #[test]
