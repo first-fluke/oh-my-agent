@@ -319,12 +319,10 @@ impl Context {
     ) -> Answer<Vec<(ProjectPath, T)>> {
         self.files()?.and_then(|mut files| {
             files.retain(|path| Language::of(path) == Some(language));
-            let seen = parallel(&files, |_, path| {
-                self.check().map(|()| self.look_into(path, &look))
-            });
+            let seen = self.look_into(&files, look)?;
             let (mut found, mut open) = (Vec::new(), Vec::new());
             for (path, seen) in files.into_iter().zip(seen) {
-                match seen? {
+                match seen {
                     Ok(Some(what)) => found.push((path, what)),
                     Ok(None) => {}
                     // It was listed a moment ago and is gone now.
@@ -336,8 +334,24 @@ impl Context {
         })
     }
 
+    /// The same for these files, in their order, whether the project lists them or not. A generator can have
+    /// written more text into files that Git ignores than all the others have.
+    ///
+    /// # Errors
+    /// The question is over.
+    pub fn look_into<T: Send>(
+        &self,
+        files: &[ProjectPath],
+        look: impl Fn(&ProjectPath, &SourceText) -> Option<T> + Sync,
+    ) -> Result<Vec<Result<Option<T>, Unread>>, Refusal> {
+        let seen = parallel(files, |_, path| {
+            self.check().map(|()| self.look_at(path, &look))
+        });
+        seen.into_iter().collect()
+    }
+
     /// What `look` finds in a text, which is kept only then.
-    fn look_into<T>(
+    fn look_at<T>(
         &self,
         path: &ProjectPath,
         look: impl Fn(&ProjectPath, &SourceText) -> Option<T>,
@@ -631,6 +645,31 @@ mod tests {
         project.write("a.ts", "sub total");
         assert_eq!(context.read(&path("a.ts")).unwrap().as_str(), "total");
         assert_eq!(find(), [(path("a.ts"), vec!["total"])]);
+    }
+
+    #[test]
+    fn a_look_into_files_that_nobody_lists() {
+        let project = Project::new(&[("a.ts", "total"), ("made/b.ts", "total"), ("made/c.ts", "")]);
+        project.write(".gitignore", "made/");
+        let context = project.context();
+        let files = ["made/c.ts", "made/d.ts", "made/b.ts"].map(path);
+        let looked = context.look_into(&files, |_, text| {
+            text.as_str().contains("total").then(|| text.as_str().len())
+        });
+        let [empty, missing, found] = &looked.unwrap()[..] else {
+            panic!("there is one result for each file");
+        };
+        assert_eq!((empty, found), (&Ok(None), &Ok(Some(5))));
+        let reason = missing.as_ref().map_err(|unread| unread.reason);
+        assert_eq!(reason, Err(Reason::NoSuchFile));
+        assert!(context.texts.known(&files[0]).is_none());
+        assert!(context.texts.known(&files[2]).is_some());
+        let late = project.context_with(Limits {
+            time: Duration::ZERO,
+            ..Limits::default()
+        });
+        let refusal = late.look_into(&files, |_, _| Some(())).unwrap_err();
+        assert_eq!(refusal.reason, Reason::TimeLimit);
     }
 
     #[test]
