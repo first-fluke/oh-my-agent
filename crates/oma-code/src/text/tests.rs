@@ -365,6 +365,7 @@ fn what_a_compiler_says() {
         severity,
         code: code.map(str::to_owned),
         message: message.to_owned(),
+        doubt: None,
     };
     let all = vec![
         found(

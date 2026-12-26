@@ -153,6 +153,7 @@ impl<'c> Editor<'c> {
             },
             code: Some(one.code.to_string()),
             message: one.message.replace(&theirs, &root),
+            doubt: None,
         });
         found.collect()
     }

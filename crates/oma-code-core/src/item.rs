@@ -198,6 +198,10 @@ pub struct Diagnostic {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub code: Option<String>,
     pub message: String,
+    /// Only some settings make a problem of it, and nobody can say whether these count for the file. This says which, as
+    /// the beginning of a sentence. The answer then names the place as open, and nothing as wrong there.
+    #[serde(skip)]
+    pub doubt: Option<String>,
 }
 
 /// The worst comes first.

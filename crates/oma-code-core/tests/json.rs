@@ -268,6 +268,7 @@ fn what_a_compiler_says() {
             severity: Severity::Error,
             code: Some("2322".to_owned()),
             message: "Type 'string' is not assignable to type 'number'.".to_owned(),
+            doubt: None,
         }]),
     );
 }
@@ -284,6 +285,7 @@ fn what_a_compiler_does_not_look_at() {
         severity: Severity::Warning,
         code: Some("include_file_not_found".to_owned()),
         message: "The include file 'package:lints/recommended.yaml' can't be found.".to_owned(),
+        doubt: None,
     };
     let reply = complete(vec![missing]).excluding(vec![path("lib/api.g.dart")]);
     check("diagnostics-excluded", &reply);

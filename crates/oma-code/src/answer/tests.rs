@@ -1,7 +1,7 @@
 //! A toy language stands in for the engines. `def Cart/total` declares a method, `var x` a local name, `take total` makes
 //! a name out of a method, and every other place with the name uses it. In `total: total` the method stands in front and
 //! the local name behind it. Nobody knows if `maybe total` is the method. The compiler complains about lines with `wrong`
-//! and `careful`.
+//! and `careful`, and when one begins with `perhaps`, only by some settings.
 
 use std::cell::RefCell;
 use std::path::PathBuf;
@@ -261,8 +261,11 @@ impl Engine for Engines {
                     path: asked.path.clone(),
                     span: oma_code_core::Span { from: at, to: at },
                     severity,
-                    code: None,
-                    message: "bad".to_owned(),
+                    code: Some("7".to_owned()),
+                    message: "bad.\nBecause of that.".to_owned(),
+                    doubt: line
+                        .starts_with("perhaps ")
+                        .then(|| "wrong by a.json".to_owned()),
                 })
             });
             Ok(Checked::Analysed(found.collect()))
@@ -743,6 +746,44 @@ fn only_what_is_new() {
     let both = json!({"operation": "diagnostics", "paths": ["a.py", "b.py"], "baseline": baseline});
     assert_eq!(places(&ask(&project, both)), ["b.py:1:1"]);
     assert_eq!(new("# excluded").len(), 4);
+}
+
+/// When nobody knows whether the settings count, the place is open.
+#[test]
+fn what_only_some_settings_find() {
+    let project = Project::new(&[("a.py", "wrong\nperhaps wrong\nperhaps careful")]);
+    let check = |mut question: Value| {
+        question["operation"] = "diagnostics".into();
+        question["paths"] = json!(["a.py"]);
+        ask(&project, question)
+    };
+    let lines = |reply: &Value, list: &str| {
+        let list = reply[list].as_array().unwrap().iter();
+        let lines = list.map(|one| one["line"].as_u64().unwrap());
+        lines.collect::<Vec<_>>()
+    };
+    let errors = check(json!({}));
+    assert_eq!(errors["status"], "incomplete");
+    assert_eq!(lines(&errors, "partial"), [1]);
+    let place = json!({
+        "path": "a.py",
+        "line": 2,
+        "column": 1,
+        "why": "undecided",
+        "message": "wrong by a.json: 7 bad",
+        "text": "perhaps wrong",
+    });
+    assert_eq!(errors["open"], json!([place]));
+    let warnings = check(json!({"severity": "warning"}));
+    assert_eq!(lines(&warnings, "partial"), [1]);
+    assert_eq!(lines(&warnings, "open"), [2, 3]);
+
+    // What was open before is nothing new.
+    let since = |old: &str| check(json!({"baseline": [{"path": "a.py", "text": old}]}));
+    assert_eq!(places(&since("wrong\nperhaps wrong")), [] as [&str; 0]);
+    let new = since("wrong");
+    assert_eq!(lines(&new, "partial"), [] as [u64; 0]);
+    assert_eq!(lines(&new, "open"), [2]);
 }
 
 #[test]
