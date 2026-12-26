@@ -98,7 +98,7 @@ pub fn call(server: &str, options: &Options, experts: &dyn Experts) -> Result<u8
             return respond(&question, &options, experts, form);
         }
     };
-    print(&Said::refusal(Reason::Internal, why).line()).map(|()| 0)
+    print(Said::refusal(Reason::Internal, why).line()).map(|()| 0)
 }
 
 /// How the server works with its processes.

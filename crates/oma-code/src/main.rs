@@ -126,7 +126,7 @@ fn main() -> ExitCode {
         Ok(Command::Mcp(options)) => serve(options).map(|()| 0),
         Ok(Command::Call(server, options)) => with_room(|| mcp::call(&server, &options, &Crates)),
         Ok(Command::Help(help)) => print(help.trim_end()).map(|()| 0),
-        Ok(Command::Version) => print(&format!("oma-code {VERSION}")).map(|()| 0),
+        Ok(Command::Version) => print(format!("oma-code {VERSION}")).map(|()| 0),
         Ok(Command::Licenses) => print(LICENSES.trim_end()).map(|()| 0),
         Err(message) => Err(message),
     };
@@ -139,14 +139,18 @@ fn main() -> ExitCode {
 /// A question from a shell. There a command that has no answer has failed. One with an incomplete answer has
 /// not: coding agents would throw the answer away, and its first line says what it is.
 fn one(question: &Question, json: bool, options: &Options) -> Result<u8, String> {
+    let code = |reply: &Reply<Results>| match reply {
+        Reply::Refused { .. } => 2,
+        _ => 0,
+    };
+    if json {
+        let form = move |reply: &_| (serde_json::json!(reply), code(reply));
+        return respond(question, options, &Crates, form);
+    }
     let asked = question.clone();
     respond(question, options, &Crates, move |reply| {
-        let written = match json {
-            true => serde_json::json!(reply).to_string(),
-            false => text(Some(&asked), reply).trim_end().to_owned(),
-        };
-        let failed = matches!(reply, Reply::Refused { .. });
-        (written, if failed { 2 } else { 0 })
+        let written = text(Some(&asked), reply);
+        (written.trim_end().to_owned(), code(reply))
     })
 }
 
@@ -159,10 +163,10 @@ fn ask(options: &Options) -> Result<u8, String> {
             help()
         ));
     }
-    let json = |reply: &Reply<Results>| (serde_json::json!(reply).to_string(), 0);
+    let json = |reply: &Reply<Results>| (serde_json::json!(reply), 0);
     match read(input.lock()) {
         Ok(question) => respond(&question, options, &Crates, json),
-        Err(refusal) => print(&json(&refusal.into()).0).map(|()| 0),
+        Err(refusal) => print(json(&refusal.into()).0).map(|()| 0),
     }
 }
 
