@@ -47,8 +47,8 @@ describe("readCommandLine", () => {
       [[["for", "x", "in", "a", "b"]], [["do", "c", "$x"]], [["done"]]],
     ],
     [
-      "case x in a|b) c;; *) d;; esac",
-      [[["case", "x", "in", "a"]], [["c"]], [["d"]], [["esac"]]],
+      "case x in a) b;; c|d) e;; *) f;; esac",
+      [[["case", "x", "in"]], [["b"]], [["c"]], [["e"]], [["f"]], [["esac"]]],
     ],
     // Nothing of this has an end, and reading it ends all the same.
     ["a 'b; c", [[["a", "b; c"]]]],
@@ -84,6 +84,28 @@ describe("readCommandLine", () => {
     expect(after?.[0]?.words).toEqual(["c"]);
     expect(first("a <<E\nno end").block).toBe("no end");
     expect(first("a <<E\nE").block).toBe("");
+  });
+
+  it.each<[string, unknown[] | undefined]>([
+    ["a $(b; c | d) e", [[["b"]], [["c"], ["d"]]]],
+    ['X="1 $(b "c d")"', [[["b", "c d"]]]],
+    ["a `b c`", [[["b", "c"]]]],
+    ["a `b", [[["b"]]]],
+    ["a <(b) $(c) >(d)", [[["b"]], [["c"]], [["d"]]]],
+    ['a > "$(b)"', [[["b"]]]],
+    // A sum, a list and the name of a function call nothing.
+    ["a $((1 + 2))", undefined],
+    ["x=(b c)", undefined],
+    ["f() { b; }", undefined],
+  ])("finds the commands inside of the words of %j", (command, expected) => {
+    const { inner } = first(command);
+    expect(inner && words(inner)).toEqual(expected);
+  });
+
+  it("keeps a command inside of a word with its own call", () => {
+    const [outer] = first("a $(b $(c))").inner?.[0] ?? [];
+    expect(outer?.words).toEqual(["b", "$(c)"]);
+    expect(words(outer?.inner ?? [])).toEqual([[["c"]]]);
   });
 
   it("finds the end of a block inside of a word", () => {

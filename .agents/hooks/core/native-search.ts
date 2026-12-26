@@ -2,8 +2,8 @@
 // code-intelligence-guard. A search looks through a tree of files, and the agent
 // reads its answer: `rg` / `ag` / `ack` / `fd`, `grep` with a recursive flag,
 // `find` with a name/path predicate, or `git grep`. No search are a filter on a
-// pipe, `--version`, and one whose answer goes to another program
-// (`| xargs sed -i`, `find … -delete`).
+// pipe, `--version`, and one whose answer goes to another program or into a file
+// (`| xargs sed -i`, `find … -delete`, `$(rg -l x)`, `> list.txt`).
 
 import { existsSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
@@ -111,7 +111,6 @@ const VIEWERS = new Set([
   "awk",
   "nl",
   "column",
-  "tee",
   "jq",
 ]);
 
@@ -141,7 +140,8 @@ function isTextSearch(words: string[]): boolean {
 }
 
 /** True when the agent reads what this call makes of the pipe before it. */
-function shows({ words, group }: ShellCall): boolean {
+function shows({ words, group, writes }: ShellCall): boolean {
+  if (writes) return false;
   const [program = "", ...args] = programOf(words);
   if (basename(program) !== "xargs")
     return !group && (VIEWERS.has(basename(program)) || isTextSearch(words));
@@ -229,8 +229,11 @@ function searchWords(bin: string, args: string[]): string[] {
     return option < 0 ? [] : args.slice(option + 1, option + 2);
   }
   if (bin === "find") {
-    const end = args.findIndex((arg) => /^[-(!]/.test(arg));
-    return end < 0 ? args : args.slice(0, end);
+    // `-L` and the like stand in front of the folders, `-name` behind them.
+    const start = args.findIndex((arg) => !/^-(?:[HLPEXdsx]+|O\d)$/.test(arg));
+    const words = start < 0 ? [] : args.slice(start);
+    const end = words.findIndex((word) => /^[-(!]/.test(word));
+    return end < 0 ? words : words.slice(0, end);
   }
   // Common options whose value is a separate word. The caller drops the value
   // of any other one, unless a path of that name exists.
@@ -287,19 +290,19 @@ class CommandLook {
   read(pipelines: ShellCall[][]): this {
     for (const calls of pipelines) {
       for (const [i, call] of calls.entries())
-        this.look(call, i > 0, calls.slice(i + 1).every(shows));
+        this.look(call, i > 0, !call.writes && calls.slice(i + 1).every(shows));
     }
     return this;
   }
 
   private look(call: ShellCall, piped: boolean, shown: boolean): void {
+    // What stands in a word gives its answer to the program.
+    if (call.inner) this.enter(call.inner, false);
     const [program = "", ...args] = programOf(call.words);
     const bin = basename(program);
-    const inner = call.group ?? shellCommands(bin, args, call.block);
-    if (inner) {
-      const own = new CommandLook(this.folder, new Map(this.variables));
-      this.add(own.read(inner).searches, shown);
-      if (own.works) this.works = true;
+    const own = call.group ?? shellCommands(bin, args, call.block);
+    if (own) {
+      this.enter(own, shown);
       return;
     }
     const tool = treeSearch(bin, args, piped || call.reads);
@@ -310,10 +313,17 @@ class CommandLook {
     } else if (!piped || !shows(call)) this.works = true;
   }
 
-  /** An answer that goes to another program is a part of its work. */
+  /** Look at commands that run in a shell of their own. */
+  private enter(pipelines: ShellCall[][], shown: boolean): void {
+    const own = new CommandLook(this.folder, new Map(this.variables));
+    this.add(own.read(pipelines).searches, shown);
+    if (own.works) this.works = true;
+  }
+
+  /** An answer that goes to a program or into a file is a part of other work. */
   private add(searches: NativeSearch[], shown: boolean): void {
     if (shown) this.searches.push(...searches);
-    else this.works = true;
+    else if (searches.length > 0) this.works = true;
   }
 
   /** Follow what a call changes for the ones behind it. */
@@ -342,10 +352,10 @@ class CommandLook {
     const match = /\$(?:(\w+)|\{(\w+)\})/.exec(word);
     if (!match) return [word];
     const name = match[1] ?? match[2] ?? "";
-    const inherited = process.env[name];
+    const single = name === "PWD" ? this.folder : process.env[name];
     const values = this.variables.has(name)
       ? this.variables.get(name)
-      : inherited && [inherited];
+      : single && [single];
     const rest = this.expand(word.slice(match.index + match[0].length));
     if (!values || !rest || values.length * rest.length > 50) return null;
     return values.flatMap((value) =>

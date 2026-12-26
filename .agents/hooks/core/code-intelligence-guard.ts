@@ -62,10 +62,24 @@ function isFile(path: string): boolean {
   }
 }
 
-/** True when a search looks at nothing that the provider is there for. */
-function staysNative(projectDir: string, roots: string[]): boolean {
-  // A search of named files reads those files and finds no other one.
-  return roots.every(isFile) || isExcludedSearchScope(projectDir, roots);
+/** The first search of the project, and whether a refusal costs other work too. */
+function judge(
+  { searches, works }: ReturnType<typeof lookAtCommand>,
+  projectDir: string,
+): { tool?: string; works: boolean } {
+  const known = new Map<string, boolean>();
+  let tool: string | undefined;
+  for (const { tool: name, roots } of searches) {
+    // A search of named files reads those files and finds no other one.
+    const allowed =
+      roots !== null &&
+      (roots.every(isFile) || isExcludedSearchScope(projectDir, roots, known));
+    if (allowed) works = true;
+    else tool ??= name;
+    // Nothing behind it can change the answer any more.
+    if (tool && works) break;
+  }
+  return { tool, works };
 }
 
 // --- Deny reasons ---
@@ -155,12 +169,9 @@ export async function run(
   if (isCodeIntelligenceUnavailable(provider)) return null;
 
   if (look) {
-    const searches = look.searches.filter(
-      ({ roots }) => !roots || !staysNative(projectDir, roots),
-    );
-    const tool = searches[0]?.tool;
+    const { tool, works } = judge(look, projectDir);
     if (!tool) return null;
-    return look.works || searches.length < look.searches.length
+    return works
       ? {
           type: "context",
           additionalContext: hint(provider, tool),

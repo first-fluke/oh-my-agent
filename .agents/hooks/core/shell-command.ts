@@ -8,6 +8,8 @@ export interface ShellCall {
   words: string[];
   /** The command lines of a group. */
   group?: ShellCall[][];
+  /** The command lines inside of its words: `$(…)`, `<(…)`. */
+  inner?: ShellCall[][];
   /** It reads a file or a block: `< list.txt`, `<<EOF`. */
   reads: boolean;
   /** Its output goes to a file. */
@@ -72,10 +74,11 @@ class Reader {
       } else if (this.text[this.at] === ")") {
         this.at++;
         if (inGroup) break;
-        call = newCall(); // It was a pattern of `case`.
+        // It ends a pattern of `case x in`, which is no call.
+        call.words.splice(call.words[0] === "case" ? 3 : 0);
         endPipeline();
       } else {
-        call.words.push(this.word());
+        call.words.push(this.word(call));
       }
     }
     endPipeline();
@@ -91,7 +94,7 @@ class Reader {
 
   private redirect(call: ShellCall, from: string, sign: string): void {
     this.take(BLANK);
-    const target = this.word();
+    const target = this.word(call);
     if (sign === "<<" || sign === "<<-")
       this.blocks.push({ call, end: target });
     if (sign.startsWith("<")) call.reads = true;
@@ -111,8 +114,8 @@ class Reader {
     }
   }
 
-  /** One word without its quotes. */
-  private word(): string {
+  /** One word of a call without its quotes. */
+  private word(call: ShellCall): string {
     let word = "";
     for (;;) {
       const [char = "", next = ""] = this.text.slice(this.at, this.at + 2);
@@ -125,13 +128,13 @@ class Reader {
         word += this.text.slice(this.at + 1, stop);
         this.at = stop + 1;
       } else if (char === '"') {
-        word += this.quoted();
+        word += this.quoted(call);
       } else if (
         char === "`" ||
         (next === "(" && /[$<>]/.test(char)) ||
         (char === "(" && word !== "")
       ) {
-        word += this.inner();
+        word += this.inner(call);
       } else if (char === "" || /[ \t\r\n;|&<>()]/.test(char)) {
         return word;
       } else {
@@ -142,7 +145,7 @@ class Reader {
   }
 
   /** The text between two `"`. */
-  private quoted(): string {
+  private quoted(call: ShellCall): string {
     let text = "";
     this.at++;
     while (this.at < this.text.length) {
@@ -152,7 +155,7 @@ class Reader {
         break;
       }
       if (char === "`" || (char === "$" && next === "(")) {
-        text += this.inner();
+        text += this.inner(call);
       } else if (char === "\\") {
         text += /["\\$`]/.test(next) ? next : next === "\n" ? "" : char + next;
         this.at += 2;
@@ -164,16 +167,23 @@ class Reader {
     return text;
   }
 
-  /** A command inside of a word, as it is written: `$(…)`, `<(…)`. */
-  private inner(): string {
+  /** A part of a word in brackets or backticks, as it is written. */
+  private inner(call: ShellCall): string {
     const from = this.at;
+    let lines: ShellCall[][];
     if (this.text[from] === "`") {
-      const end = this.text.indexOf("`", from + 1);
-      this.at = end < 0 ? this.text.length : end + 1;
+      const next = this.text.indexOf("`", from + 1);
+      const end = next < 0 ? this.text.length : next;
+      this.at = end + 1;
+      lines = readCommandLine(this.text.slice(from + 1, end));
     } else {
       this.at = this.text.indexOf("(", from) + 1;
-      this.pipelines(true);
+      lines = this.pipelines(true);
     }
-    return this.text.slice(from, this.at);
+    const written = this.text.slice(from, this.at);
+    // A list `x=(a b)` and a sum `$((1 + 2))` call nothing.
+    if (/^(?:`|[$<>]\((?!\())/.test(written))
+      call.inner = [...(call.inner ?? []), ...lines];
+    return written;
   }
 }

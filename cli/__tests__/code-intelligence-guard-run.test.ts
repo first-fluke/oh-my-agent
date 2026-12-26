@@ -7,7 +7,13 @@
  */
 
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, sep } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -111,6 +117,12 @@ describe("code-intelligence-guard run() — a search in a shell command", () => 
     "command -v rg >/dev/null && rg total web 2>/dev/null || grep -rn total web",
     "find web -name '*.ts' | xargs -n 1 grep -n total",
     "find web -name '*.ts' -exec grep -l total {} +",
+    "rg total web > /dev/null 2>&1",
+    // These words do no work.
+    'grep -rn total "$(pwd)"',
+    'rg total "$PWD/web"',
+    "echo $((1 + 2)); rg total web",
+    "find -L web -name '*.ts'",
     // In a loop, in a condition, in a group.
     "for d in web api; do grep -rn total $d; done",
     "if grep -rq total web; then echo yes; fi",
@@ -138,8 +150,17 @@ describe("code-intelligence-guard run() — a search in a shell command", () => 
     "cat web/src/cart.ts | grep -r total",
     // The other search is a legal one, and a refusal would cost it too.
     "rg total node_modules && rg total web",
+    // The work stands inside of a word.
+    'OUT=$(npm test 2>&1); echo "$OUT" | tail -5; grep -rn total web',
+    'echo "$(npm run build)"; rg total web',
+    "export X=$(make build) && rg total web",
+    '[ "$(npm run lint | wc -l)" -gt 0 ] && rg total web',
+    "X=`npm test`; rg total web",
+    "for f in $(npm run -s list); do echo $f; done; rg total web",
+    "echo <(npm test); rg total web",
+    "case $(npm test) in ok) rg total web;; esac",
     // Only the shell knows the folder, so it can be in the project.
-    'ls; grep -rn total "$(git rev-parse --show-toplevel)"',
+    'grep -rn total "$(git rev-parse --show-toplevel)"',
     "ls; pushd $UNKNOWN_FOLDER && rg total",
   ])("lets it run with a hint when it does more: %s", async (command) => {
     expect(await answer(command)).toBe("hint");
@@ -172,6 +193,13 @@ describe("code-intelligence-guard run() — a search in a shell command", () => 
     "find . -name '*.orig' -exec rm {} +",
     "find web -name '*.ts' | xargs wc -l",
     "fd -e ts -x wc -l",
+    "wc -l $(rg -l total web)",
+    'FILES=$(grep -rl total web); echo "$FILES"',
+    // A file gets it.
+    "rg -l total web > list.txt",
+    "rg -n total web | head -5 > out.txt",
+    "(rg total web) > out.txt",
+    "rg -n total web | tee out.txt",
     // Text that only mentions a search.
     "echo rg",
     'echo "next: rg -n total web"',
@@ -185,13 +213,30 @@ describe("code-intelligence-guard run() — a search in a shell command", () => 
     "grep -rn 'error\\|fail' EXT/logs",
     "(cd EXT/logs && grep -rn total .)",
     "cd EXT/logs && rg total",
+    'cd EXT/logs && rg total "$PWD/app"',
     "git -C EXT/logs grep total",
     "LOGS=EXT/logs; grep -rn total $LOGS/app",
     "for d in EXT/logs EXT/other; do rg total $d; done",
+    "find -L EXT/logs -name '*.log'",
+    "find -E EXT/logs -regex '.*log'",
+    "find -H -O3 EXT/logs -name '*.log'",
     "rg total EXT/not-there-yet > EXT/out.txt",
     "npm run build && ! grep -rq localhost dist",
   ])("says nothing about %s", async (command) => {
     expect(await answer(command)).toBe("runs");
+  });
+
+  it.each([
+    ["rg a web; rg b web; rg c web; rg d web", "refused", 1],
+    ["npm test; rg a web; rg b api; rg c docs", "hint", 1],
+    ["rg a dist; rg b dist; rg c dist", "runs", 1],
+    ["rg a dist; rg b web; rg c api; rg d docs", "hint", 2],
+  ])("asks git no more than it has to: %s", async (command, become, times) => {
+    const trace = join(externalDir, "trace.txt");
+    vi.stubEnv("GIT_TRACE", trace);
+    expect(await answer(command)).toBe(become);
+    const starts = readFileSync(trace, "utf8").match(/built-in: git ls-files/g);
+    expect(starts).toHaveLength(times);
   });
 
   it("names the tools in the hint, only for the agent", async () => {
@@ -285,7 +330,7 @@ describe("code-intelligence-guard run() — oma-code configured", () => {
   it.each([
     "rg foo cli 2>/dev/null",
     "rg -C 3 /api/users",
-    "rg foo $(git rev-parse --show-toplevel)",
+    "rg foo $NO_SUCH_VARIABLE",
     "git grep foo",
     "cd cli && rg foo .",
     "cd - && rg foo src",

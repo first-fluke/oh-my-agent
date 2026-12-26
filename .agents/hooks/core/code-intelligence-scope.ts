@@ -35,15 +35,19 @@ function isGitIgnored(projectDir: string, path: string): boolean {
 export function isExcludedSearchScope(
   projectDir: string,
   roots: string[],
+  /** What git has said about a path. Every other one costs a start of git. */
+  known = new Map<string, boolean>(),
 ): boolean {
   return (
     roots.length > 0 &&
     roots.every((root) => {
       const path = relative(projectDir, root).split(sep).join("/");
       if (!path) return false;
-      const outside =
-        path === ".." || path.startsWith("../") || isAbsolute(path);
-      return outside || isGitIgnored(projectDir, path);
+      if (path === ".." || path.startsWith("../") || isAbsolute(path))
+        return true;
+      const ignored = known.get(path) ?? isGitIgnored(projectDir, path);
+      known.set(path, ignored);
+      return ignored;
     })
   );
 }
