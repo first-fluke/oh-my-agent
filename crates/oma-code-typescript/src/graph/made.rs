@@ -157,8 +157,8 @@ impl Graph<'_> {
         source: &ProjectPath,
         offers: &mut Offers,
     ) -> bool {
-        let mut whole = statements.objects.iter().chain(&statements.stars);
-        if whole.any(|path| path == spec) {
+        let whole = statements.objects.iter().chain(&statements.parts);
+        if whole.chain(&statements.stars).any(|path| path == spec) {
             return true;
         }
         let mut has = |name: &str| self.offers(source, name, offers, &mut HashSet::new());

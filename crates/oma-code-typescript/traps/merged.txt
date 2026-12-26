@@ -23,10 +23,10 @@ export { hidden as shown };
 const only = { dark: true }; // is:only
 export default only;
 === src/shelf.ts
-import * as themeMod from "./theme";
-import * as cartMod from "./cart";
-import * as lightMod from "./light";
-import * as renamedMod from "./renamed";
+import * as themeMod from "./theme"; // open:theme for:others
+import * as cartMod from "./cart"; // open:Cart for:others
+import * as lightMod from "./light"; // open:light for:others
+import * as renamedMod from "./renamed"; // open:only for:others
 export { themeMod, cartMod, lightMod, renamedMod };
 === src/uses.ts
 import { themeMod, cartMod, lightMod, renamedMod } from "./shelf";

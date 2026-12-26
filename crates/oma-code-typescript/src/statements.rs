@@ -25,6 +25,16 @@ pub struct Passed {
     pub from: Option<String>,
 }
 
+/// Where somebody loads a module, and can get it as a whole.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Loaded {
+    /// Where the path begins.
+    pub at: usize,
+    pub path: String,
+    /// A bundler looks for all modules that it fits: `import.meta.glob("./pages/*.ts")`, `require.context("./pages")`.
+    pub is_pattern: bool,
+}
+
 /// The statements that take names from other modules or hand them on.
 #[derive(Debug, Default)]
 pub struct Statements {
@@ -40,12 +50,23 @@ pub struct Statements {
     pub stars: Vec<String>,
     /// Paths of modules that are used as an object which can go anywhere, as in `load(import("./cart"))`.
     pub objects: Vec<String>,
+    /// Paths of modules of which only single names go on, as in `(await import("./cart")).total`.
+    pub parts: Vec<String>,
     /// It hands something on with `exports`, so all of that is one object, too.
     pub is_common: bool,
     /// It exports something without a name.
     pub has_default: bool,
     /// With `export = cart` the properties of `cart` are names of the module.
     pub is_object: bool,
+    /// The name of what the module is as a whole: `export = cart` and `module.exports = cart`.
+    pub value: Option<String>,
+    /// The paths in `import("./cart")` and `require("./cart")`. Who gets such a module as a whole takes from it what they
+    /// like. So does who gets it from `export * as cart from "./cart"`, or from `import * as cart from "./cart"` when it
+    /// is used like that.
+    pub loads: Vec<Loaded>,
+    /// Where `default` is what one module exports, and the path of that module: `export { default } from "./cart"`,
+    /// `(await import("./cart")).default`. Without a path it is this file, as in `export { cart as default }`.
+    pub defaults: Vec<(usize, Option<String>)>,
     /// Where these statements stand.
     ranges: Vec<Range<usize>>,
 }
@@ -53,12 +74,16 @@ pub struct Statements {
 impl Statements {
     pub fn read(text: &str) -> Self {
         let mut out = Self::default();
-        // Most texts have none of the last two.
+        // Most texts have only the first two.
         for (word, read) in [
             ("import", Self::import as fn(&mut Self, &str, usize)),
             ("export", Self::export),
             ("require", Self::require),
             ("exports", Self::common),
+            ("glob", Self::collected),
+            ("globEager", Self::collected),
+            ("context", Self::collected),
+            ("webpackContext", Self::collected),
         ] {
             for at in Word::new(word, Language::TypeScript).places(text) {
                 read(&mut out, text, at);
@@ -72,7 +97,8 @@ impl Statements {
         let passed = self.imports.iter().chain(&self.exports);
         let passed = passed.chain(&self.typed);
         let paths = passed.filter_map(|passed| passed.from.as_ref());
-        paths.chain(&self.stars).chain(&self.objects)
+        let paths = paths.chain(&self.stars).chain(&self.objects);
+        paths.chain(&self.parts)
     }
 
     /// Does this offset lie in an import, or in an export that passes a name on?
@@ -82,7 +108,7 @@ impl Statements {
 
     fn import(&mut self, text: &str, at: usize) {
         let mut read = Reader::behind(text, at, "import");
-        let mut names = Vec::new();
+        let (mut names, mut listed) = (Vec::new(), Vec::new());
         let from = loop {
             if let Some(path) = read.from() {
                 break path;
@@ -91,7 +117,10 @@ impl Statements {
                 // `import type { Cart } from`, but not `import type from`.
                 Token::Word("type" | "defer") if read.is_modifier() => {}
                 Token::Word(name) => names.push((DEFAULT, name)),
-                Token::Sign('{') => names.extend(read.list()),
+                Token::Sign('{') => {
+                    listed = read.list();
+                    names.extend(&listed);
+                }
                 Token::Sign('*') => {
                     // `* as all`
                     read.token();
@@ -123,9 +152,11 @@ impl Statements {
             .iter()
             .map(|(there, here)| passed(there, here, Some(from)));
         self.imports.extend(all);
+        self.take_default(text, &listed, Some(from));
         let mut objects = names.iter().filter(|(there, _)| *there == ALL);
         if objects.any(|(_, name)| goes_on(text, name)) {
             self.objects.push(from.to_owned());
+            self.loads.push(whole(text, from));
         }
         self.ranges.push(at..read.at);
     }
@@ -137,6 +168,42 @@ impl Statements {
         }
     }
 
+    /// `import.meta.glob(["./pages/*.ts", "./more/*.ts"])` and `require.context("./pages")` give all modules at once.
+    fn collected(&mut self, text: &str, at: usize) {
+        let fronts = ["import.meta.", "require."];
+        if !fronts.iter().any(|front| text[..at].ends_with(front)) {
+            return;
+        }
+        let mut read = Reader { text, at };
+        match (read.token(), read.token()) {
+            (_, Token::Sign('(')) => {}
+            // `glob<Page>(`
+            (_, Token::Sign('<')) => {
+                while !matches!(read.token(), Token::Sign('(') | Token::End) {}
+            }
+            _ => return,
+        }
+        if read.peek() == Token::Sign('[') {
+            read.token();
+        }
+        while let Token::Text(path) = read.token() {
+            self.loads.push(Loaded {
+                is_pattern: true,
+                ..whole(text, path)
+            });
+            if read.token() != Token::Sign(',') {
+                return;
+            }
+        }
+    }
+
+    /// Remembers where a list like `{ default as Cart, total }` takes the default export of a module.
+    fn take_default(&mut self, text: &str, list: &[(&str, &str)], from: Option<&str>) {
+        let taken = list.iter().filter(|(there, _)| *there == DEFAULT);
+        let taken = taken.map(|(there, _)| (place(text, there), from.map(str::to_owned)));
+        self.defaults.extend(taken);
+    }
+
     /// `require("./cart")` and `import("./cart")`: what becomes of the module stands around them.
     fn loaded(&mut self, text: &str, at: usize, mut read: Reader) {
         let Token::Text(path) = read.token() else {
@@ -145,15 +212,28 @@ impl Statements {
         let from = Some(path);
         let before = text[..at].trim_end();
         if let Some((there, here)) = typed(before, read.clone()) {
+            self.take_default(text, &[(there, here)], from);
             self.typed.push(passed(there, here, from));
             return;
         }
+        self.loads.push(whole(text, path));
         let awaited = before.strip_suffix("await");
-        let is_promise = awaited.is_none() && text[at..].starts_with("import");
+        let is_import = text[at..].starts_with("import");
+        let is_promise = awaited.is_none() && is_import;
         let before = awaited.unwrap_or(before).trim_end();
         let target = before.strip_suffix('=').map(str::trim_end);
         let end = read.at;
         read.close();
+        let parts = match read.peek() == Token::Sign(')') {
+            // `(await import("./cart")).total`
+            true if is_promise => None,
+            false if is_import => parts_of_promise(read.clone()),
+            _ => parts_of(before, read.clone()),
+        };
+        let has_parts = parts.is_some();
+        let defaults = parts.into_iter().flatten();
+        self.defaults
+            .extend(defaults.map(|at| (at, Some(path.to_owned()))));
         // `const total = require("./cart").total`
         let part = match (read.token(), read.token()) {
             (Token::Sign('.'), Token::Word(part)) => Some(part),
@@ -163,7 +243,11 @@ impl Statements {
         let waits = matches!(part, Some("then" | "catch" | "finally"));
         let target = target.filter(|_| !waits);
         let Some((begin, target)) = target.and_then(assigned) else {
-            self.objects.push(path.to_owned());
+            let paths = match has_parts {
+                true => &mut self.parts,
+                false => &mut self.objects,
+            };
+            paths.push(path.to_owned());
             return;
         };
         match target {
@@ -174,7 +258,11 @@ impl Statements {
                         self.exports.push(passed(there, DEFAULT, from));
                         self.objects.push(path.to_owned());
                     }
-                    None => self.stars.push(path.to_owned()),
+                    None => {
+                        // Unlike `export *` it passes on the default export, too.
+                        self.exports.push(passed(DEFAULT, DEFAULT, from));
+                        self.stars.push(path.to_owned());
+                    }
                 }
             }
             Target::Pattern(pattern) => match part {
@@ -194,6 +282,7 @@ impl Statements {
                         at: 0,
                     }
                     .list();
+                    self.take_default(text, &names, from);
                     let names = names.iter().map(|(there, here)| passed(there, here, from));
                     self.imports.extend(names);
                 }
@@ -202,7 +291,9 @@ impl Statements {
                 self.ranges.push(begin..end);
                 self.imports
                     .push(passed(part.unwrap_or(DEFAULT), name, from));
-                if is_promise && part.is_none() || goes_on(text, name) {
+                if part.is_some() {
+                    self.parts.push(path.to_owned());
+                } else if is_promise || goes_on(text, name) {
                     self.objects.push(path.to_owned());
                 }
             }
@@ -219,6 +310,13 @@ impl Statements {
             Token::Sign('{') => {
                 let names = read.list();
                 let from = read.from();
+                if from.is_some() {
+                    self.take_default(text, &names, from);
+                }
+                let given = names.iter();
+                let given = given.filter(|(there, here)| *here == DEFAULT && there != here);
+                self.defaults
+                    .extend(given.map(|(_, here)| (place(text, here), None)));
                 let names = names.iter().map(|(there, here)| passed(there, here, from));
                 self.exports.extend(names);
             }
@@ -231,25 +329,21 @@ impl Statements {
                     read = ahead;
                 }
                 if let Some(from) = read.from() {
-                    let name = name.map(|name| passed(ALL, name, Some(from)));
-                    self.exports.extend(name);
+                    if let Some(name) = name {
+                        self.exports.push(passed(ALL, name, Some(from)));
+                        self.loads.push(whole(text, from));
+                    }
                     self.stars.push(from.to_owned());
                 }
             }
             Token::Sign('=') | Token::Word(DEFAULT) => {
                 self.has_default = true;
                 self.is_object |= token == Token::Sign('=');
-                let words = ["async", "abstract", "function", "class", "interface"];
-                while let Token::Word(word) = read.peek()
-                    && words.contains(&word)
-                {
-                    read.token();
+                let value = read.value();
+                if token == Token::Sign('=') {
+                    self.value = named(value);
                 }
-                if read.peek() == Token::Sign('*') {
-                    read.token();
-                }
-                let name = read.last_name();
-                let name = name.map(|name| passed(name, DEFAULT, None));
+                let name = value.map(|(name, _)| passed(name, DEFAULT, None));
                 self.exports.extend(name);
             }
             _ => return,
@@ -261,6 +355,7 @@ impl Statements {
     fn common(&mut self, text: &str, at: usize) {
         let mut read = Reader::behind(text, at, "exports");
         let (mut token, mut here) = (read.token(), DEFAULT);
+        let is_whole = token == Token::Sign('=');
         if token == Token::Sign('.') {
             let Token::Word(name) = read.token() else {
                 return;
@@ -279,8 +374,13 @@ impl Statements {
             let names = read.list();
             let names = names.iter().map(|(here, there)| passed(there, here, None));
             self.exports.extend(names);
-        } else if let Some(there) = read.last_name() {
-            self.exports.push(passed(there, here, None));
+        } else if let Token::Word(_) = read.peek() {
+            let value = read.value();
+            if is_whole {
+                self.value = named(value);
+            }
+            let name = value.map(|(there, _)| passed(there, here, None));
+            self.exports.extend(name);
         } else {
             return;
         }
@@ -351,6 +451,226 @@ pub fn taken_from<'t>(text: &'t str, name: &str) -> Vec<&'t str> {
     taken.collect()
 }
 
+/// Where the word `default` can name what a module exports without a name: `cart.default`, `{ default: Page }`,
+/// `cart["default"]`, `export { default } from`. As the word of the language it stands behind `export` and in a
+/// `switch`. `taken`: only where somebody takes it from an object, and not where an object gets it.
+pub fn defaults_in(text: &str, taken: bool) -> Vec<usize> {
+    let word = Word::new(DEFAULT, Language::TypeScript);
+    let is_name = |at: &usize| names_default(text, *at) && !(taken && gives_default(text, *at));
+    word.places(text).filter(is_name).collect()
+}
+
+/// Where `default` is taken from a module that a call loads, when nobody gets more than single names of it:
+/// `require("./cart").total`, `(await import("./cart")).total`. `before` ends in front of the call, and `read` stands
+/// behind it. Nothing when the module goes on as a whole.
+fn parts_of(mut before: &str, mut read: Reader) -> Option<Vec<usize>> {
+    while read.peek() == Token::Sign(')') {
+        // `load(await import("./cart")).total` is something else.
+        before = before.strip_suffix('(')?.trim_end();
+        let (front, word) = before.split_at(before.trim_end_matches(in_name).len());
+        let is_group = match word {
+            "" => !before.ends_with([')', ']', '}', '>', '"', '\'', '`']) || before.ends_with("=>"),
+            "await" | "new" | "return" | "typeof" | "void" | "yield" => {
+                !front.trim_end().ends_with('.')
+            }
+            _ => false,
+        };
+        if !is_group {
+            return None;
+        }
+        read.token();
+    }
+    let part = read.part()?;
+    let is_default = part == DEFAULT;
+    Some(
+        is_default
+            .then(|| place(read.text, part))
+            .into_iter()
+            .collect(),
+    )
+}
+
+/// The same for `import("./cart").then((cart) => cart.total)` and `.then(({ total }) => total)`, and for the type
+/// `typeof import("./cart").total`.
+fn parts_of_promise(mut read: Reader) -> Option<Vec<usize>> {
+    let text = read.text;
+    match read.clone().part()? {
+        "then" => {}
+        // They give the module, or nothing.
+        "catch" | "finally" => return None,
+        _ => return parts_of("", read),
+    }
+    read.part();
+    if read.token() != Token::Sign('(') {
+        return None;
+    }
+    let mut behind = read.clone();
+    behind.close();
+    let mut first = read.token();
+    let is_within = first == Token::Sign('(');
+    if is_within {
+        first = read.token();
+    }
+    let mut parts = Vec::new();
+    if first == Token::Sign('{') {
+        // What `{ total, ...rest }` leaves over can go anywhere.
+        let list = read.at;
+        let names = read.list();
+        if text[list..read.at].contains("...") {
+            return None;
+        }
+        let names = names.iter().filter(|(there, _)| *there == DEFAULT);
+        parts.extend(names.map(|(there, _)| place(text, there)));
+    }
+    let is_function = (!is_within || read.token() == Token::Sign(')'))
+        && read.token() == Token::Sign('=')
+        && read.token() == Token::Sign('>');
+    match first {
+        _ if !is_function => return None,
+        Token::Word(name) => {
+            let body = &text[..behind.at];
+            for at in Word::new(name, Language::TypeScript).places(&body[read.at..]) {
+                let mut read = Reader::behind(body, read.at + at, name);
+                let part = read.part()?;
+                parts.extend((part == DEFAULT).then(|| place(text, part)));
+            }
+        }
+        Token::Sign('{') => {}
+        _ => return None,
+    }
+    Some(parts)
+}
+
+/// Where a part of a text begins.
+fn place(text: &str, part: &str) -> usize {
+    part.as_ptr().addr() - text.as_ptr().addr()
+}
+
+fn names_default(text: &str, at: usize) -> bool {
+    let (before, end) = (&text[..at], at + DEFAULT.len());
+    let mut read = Reader { text, at: end };
+    let quoted = ["\"", "'", "`"].iter().find_map(|quote| {
+        let is_whole = text[end..].starts_with(quote);
+        before.strip_suffix(quote).filter(|_| is_whole)
+    });
+    if let Some(before) = quoted {
+        read.at += 1;
+        let mut token = read.token();
+        // `"small" | "default" | "large"` is a name only in the brackets of `Page["small" | "default"]`.
+        while token == Token::Sign('|') && matches!(read.token(), Token::Text(_)) {
+            token = read.token();
+        }
+        return match token {
+            Token::Sign(']') => stands_behind(before, &["[", "|"]),
+            Token::Sign(':' | '(') | Token::Word("as") => stands_behind(before, &["{", ","]),
+            _ => false,
+        };
+    }
+    let fronts: &[&str] = match read.token() {
+        // `{ default: Page }`, and `default:` in a `switch`.
+        Token::Sign(':') => &[".", "{", ","],
+        // `{ default }`, `{ type default as Page }`, `{ page as default }`
+        Token::Sign(',' | '}') => &[".", "{", ",", "type", "as"],
+        Token::Word("as") => &[".", "{", ",", "type"],
+        // `export * as default from "./page"`
+        Token::Word("from") => &[".", "as"],
+        // `{ async *default() {} }`
+        Token::Sign('(') => &[".", "{", ",", "get", "set", "async", "*"],
+        _ => &["."],
+    };
+    // A text has no such property: `find(".default")`.
+    let is_text = before.ends_with('.') && before[..at - 1].ends_with(['"', '\'']);
+    !is_text && stands_behind(before, fronts) && !is_in_comment(before)
+}
+
+/// Is what follows this text a part of a comment that has whole lines for itself? Such a line can also lie in a text with
+/// `${cart.total}` in it, or between tags, and there code stands in braces.
+fn is_in_comment(before: &str) -> bool {
+    let mut lines = before.rsplit('\n').map(str::trim_start);
+    let is_plain = |line: &&str| !line.contains('{') && !line.contains("*/");
+    let Some(own) = lines.next().filter(is_plain) else {
+        return false;
+    };
+    if !own.starts_with('*') {
+        return own.starts_with("//") || own.starts_with("/*");
+    }
+    // ` * cart.total`: the lines in front of it begin like that, too, up to the one with `/*`.
+    let first = lines.find(|line| !line.starts_with('*') || line.contains("*/"));
+    first.is_some_and(|line| line.starts_with("/*") && !line.contains("*/"))
+}
+
+/// Does a text end with one of these, but for blanks and comments? Whether `//` begins a comment or stands in a text
+/// nobody knows here, so both count. But when it stands in the last line, a comment has what follows in it, too.
+fn stands_behind(mut before: &str, signs: &[&str]) -> bool {
+    let last = before.rfind('\n').map_or(0, |at| at + 1);
+    loop {
+        before = before.trim_end();
+        let is_sign = |sign: &&str| {
+            let rest = before.strip_suffix(*sign);
+            rest.is_some_and(|rest| !sign.ends_with(in_name) || !rest.ends_with(in_name))
+        };
+        if signs.iter().any(is_sign) {
+            return true;
+        }
+        let line = before.rfind('\n').map_or(0, |at| at + 1);
+        let comment = match before.strip_suffix("*/") {
+            Some(before) => before.rfind("/*"),
+            None => {
+                let comment = before[line..].rfind("//").map(|at| line + at);
+                comment.filter(|_| line < last)
+            }
+        };
+        match comment {
+            Some(at) => before = &before[..at],
+            None => return false,
+        }
+    }
+}
+
+/// Is this `default` a key of an object, as in `{ type: String, default: "" }`, and not one of a pattern like
+/// `const { default: Page } = cart` or `({ default: Page }) => Page`?
+fn gives_default(text: &str, at: usize) -> bool {
+    let quotes = ['"', '\'', '`'];
+    let end = at + DEFAULT.len();
+    let is_quoted = text[end..].starts_with(quotes);
+    let mut read = Reader {
+        text,
+        at: end + usize::from(is_quoted),
+    };
+    let before = text[..at].trim_end_matches(quotes);
+    let is_key = matches!(read.token(), Token::Sign(':' | '('));
+    if !is_key || !stands_behind(before, &["{", ","]) {
+        return false;
+    }
+    if text[..read.at].ends_with('(') {
+        // A method: a pattern has none.
+        return true;
+    }
+    loop {
+        read.close();
+        match read.peek() {
+            Token::Sign(',' | ')' | ']' | '}') => {}
+            Token::Sign('=' | '{' | ':') | Token::Word("of" | "in") => return false,
+            _ => return true,
+        }
+    }
+}
+
+/// The name of a value, when that is all of it.
+fn named(value: Option<(&str, bool)>) -> Option<String> {
+    let name = value.filter(|(_, is_all)| *is_all);
+    name.map(|(name, _)| name.to_owned())
+}
+
+/// A path in this text by which somebody loads a module.
+fn whole(text: &str, path: &str) -> Loaded {
+    Loaded {
+        at: place(text, path),
+        path: path.to_owned(),
+        is_pattern: false,
+    }
+}
+
 fn passed(there: &str, here: &str, from: Option<&str>) -> Passed {
     Passed {
         there: there.to_owned(),
@@ -359,8 +679,8 @@ fn passed(there: &str, here: &str, from: Option<&str>) -> Passed {
     }
 }
 
-/// Is this module used as a whole somewhere, not only as in `cart.total`?
-fn goes_on(text: &str, name: &str) -> bool {
+/// Is this module used as a whole somewhere, not only as in `cart.total` or `cart()`?
+pub fn goes_on(text: &str, name: &str) -> bool {
     let word = Word::new(name, Language::TypeScript);
     word.places(text).any(|at| {
         let before = text[..at].trim_end();
@@ -368,7 +688,14 @@ fn goes_on(text: &str, name: &str) -> bool {
             .iter()
             .any(|word| before.ends_with(word));
         let mut read = Reader::behind(text, at, name);
-        !declares && !matches!(read.token(), Token::Sign('.' | '?'))
+        // In code no name has a quotation mark right behind it: this is the end of `"./cart"`.
+        let is_text = text[read.at..].starts_with(['"', '\'']);
+        let is_whole = match read.token() {
+            // `cart?.total` and `cart ? 1 : 2`, but not `cart ?? {}`.
+            Token::Sign('?') => read.peek() == Token::Sign('?'),
+            token => !matches!(token, Token::Sign('.' | '(' | '/' | '-')),
+        };
+        is_whole && !is_text && !declares && !is_in_comment(&text[..at])
     })
 }
 
@@ -521,6 +848,24 @@ impl<'t> Reader<'t> {
         }
     }
 
+    /// The name in the `.total`, `?.total`, `["total"]` or `?.["total"]` that follows.
+    fn part(&mut self) -> Option<&'t str> {
+        let mut token = self.token();
+        if token == Token::Sign('?') && self.peek() == Token::Sign('.') {
+            token = self.token();
+            if self.peek() == Token::Sign('[') {
+                token = self.token();
+            }
+        }
+        match (token, self.token()) {
+            (Token::Sign('.'), Token::Word(part)) => Some(part),
+            (Token::Sign('['), Token::Text(part)) => {
+                (self.token() == Token::Sign(']')).then_some(part)
+            }
+            _ => None,
+        }
+    }
+
     /// Does a word like `type` say something about what follows, or is it a name itself?
     fn is_modifier(&self) -> bool {
         match self.peek() {
@@ -558,6 +903,27 @@ impl<'t> Reader<'t> {
             }
             _ => None,
         }
+    }
+
+    /// What the value that follows is called: `cart`, `Shop.cart`, `class Cart {}` and `async function* cart() {}`. And is
+    /// that all of it? `wrap(cart)` is something else than `wrap`.
+    fn value(&mut self) -> Option<(&'t str, bool)> {
+        let words = ["async", "abstract", "function", "class", "interface"];
+        let mut is_declared = false;
+        while let Token::Word(word) = self.peek()
+            && words.contains(&word)
+        {
+            self.token();
+            is_declared = true;
+        }
+        if self.peek() == Token::Sign('*') {
+            self.token();
+        }
+        let name = self.last_name()?;
+        let ends = [Token::End, Token::Sign(';'), Token::Sign('}')];
+        let next = self.peek();
+        let is_all = is_declared || ends.contains(&next) || matches!(next, Token::Word(_));
+        Some((name, is_all))
     }
 
     /// The last name in `A.B.c`.
@@ -770,6 +1136,213 @@ mod tests {
     }
 
     #[test]
+    fn what_a_module_is_as_a_whole() {
+        for (text, value) in [
+            ("export = a;", Some("a")),
+            ("module.exports = a", Some("a")),
+            ("exports = module.exports = a\nb()", Some("a")),
+            ("module.exports = a.b;", Some("b")),
+            ("module.exports = a(b)", None),
+            ("module.exports = { a }", None),
+            ("module.exports.a = b", None),
+            ("module.exports = function a() {}", Some("a")),
+            ("module.exports = async function* a() {}", Some("a")),
+            ("module.exports = class a extends b {}", Some("a")),
+            ("module.exports = class {}", None),
+            ("module.exports = async (a) => b", None),
+            ("exports.default = a", None),
+            ("export default a", None),
+        ] {
+            let statements = Statements::read(text);
+            assert_eq!(statements.value.as_deref(), value, "{text}");
+        }
+    }
+
+    #[test]
+    fn modules_that_are_loaded() {
+        for (text, loads) in [
+            ("const a = await import('./x')", vec!["./x"]),
+            ("load(() => import(/* now */ \"./x\"))", vec!["./x"]),
+            (
+                "import(`./${name}`); import('./' + name)",
+                vec!["./${name}", "./"],
+            ),
+            ("const { a } = require('./x').b", vec!["./x"]),
+            ("import a = require('./x')", vec!["./x"]),
+            ("import a, * as b from './x'; c(b)", vec!["./x"]),
+            ("import * as a from './x'; a.b", vec![]),
+            ("export * as a from './x'", vec!["./x"]),
+            ("import a from './x'; export * from './y'", vec![]),
+            ("const a: typeof import('./x')['b'] = c", vec![]),
+            ("import(path); require.resolve('./x')", vec![]),
+            (
+                "import.meta.glob<{ a: 1 }>('./*.ts', { eager: true })",
+                vec!["./*.ts"],
+            ),
+            (
+                "import.meta.glob(['./*.ts', '!./x.ts',])",
+                vec!["./*.ts", "!./x.ts"],
+            ),
+            ("require.context('./x', true, /[.]ts$/)", vec!["./x"]),
+            ("glob('./*.ts'); a.context('./x')", vec![]),
+        ] {
+            let found = Statements::read(text).loads;
+            for load in &found {
+                assert!(text[load.at..].starts_with(&load.path), "{text}");
+                let is_pattern = text.contains("glob") || text.contains("context");
+                assert_eq!(load.is_pattern, is_pattern, "{text}");
+            }
+            let paths: Vec<_> = found.iter().map(|load| load.path.as_str()).collect();
+            assert_eq!(paths, loads, "{text}");
+        }
+    }
+
+    /// The `|` stands in front of the word when it can be a name.
+    #[test]
+    fn where_default_is_a_name() {
+        for (text, is_name) in [
+            ("cart.|default", true),
+            ("cart?.\n  |default()", true),
+            ("cart[\"|default\"]", true),
+            ("type A = B[\"c\" | '|default']", true),
+            ("export { |default } from './x'", true),
+            ("export { a as |default }", true),
+            ("export * as |default from './x'", true),
+            ("import { b, |default as c } from './x'", true),
+            ("const { |default: a } = b", true),
+            ("const {\n  // which one?\n  |default: a } = b", true),
+            ("export { type |default } from './x'", true),
+            ("import { type |default as a } from './x'", true),
+            ("export { a as |default, b }", true),
+            ("a({ async *|default() {} })", true),
+            ("type A = B[\"c\" | '|default' | \"d\"]", true),
+            ("a({ url: \"https://x\", |default: b })", true),
+            ("a({ // see https://x, too\n |default: b })", true),
+            ("a({ b, /* one */ /* two */ |default: c })", true),
+            ("a({ '|default': b })", true),
+            ("a({ get |default() { return b } })", true),
+            ("export |default a", false),
+            ("export |default (a, b) => c", false),
+            ("switch (a) { case 1: b(); |default: c() }", false),
+            ("switch (a) { case 1: // or\n |default: c() }", false),
+            ("switch (a) { case b: { c() } |default: d() }", false),
+            ("interface A { b: 1; |default: 2 }", false),
+            ("a = \"|default\"", false),
+            ("a(\"|default\", b)", false),
+            ("a = \"the |default: b\"", false),
+            ("// the |default value", false),
+            ("a()\n  // b.|default", false),
+            ("/* b.|default */", false),
+            ("/**\n * once\n * b.|default\n */", false),
+            ("a(`\n// ${b.|default}\n`)", true),
+            ("a(`/**\n * ${b.|default}\n */`)", true),
+            ("/* a */ b.|default", true),
+            ("/**\n * a\n */ b.|default", true),
+            ("a\n  * b.|default", true),
+            ("/* a\n b */ c\n  * b.|default", true),
+            ("a // b\n  .|default", true),
+            ("a(\".|default-b\")", false),
+            ("a('.|default')", false),
+            ("a({ // by |default, b\n })", false),
+            ("a({ // once\n // by |default, b\n })", false),
+            ("/** used as |default value */", false),
+            ("/**\n * |default: 1\n */", false),
+            ("a: \"b\" | \"|default\" | \"c\";", false),
+            ("<slot name=\"|default\" />", false),
+        ] {
+            let at = text
+                .find('|')
+                .filter(|at| text[*at..].starts_with("|default"));
+            let at = at.or_else(|| text.find("|default")).unwrap();
+            let text = format!("{}{}", &text[..at], &text[at + 1..]);
+            let found = defaults_in(&text, false);
+            assert_eq!(found, if is_name { vec![at] } else { vec![] }, "{text}");
+        }
+    }
+
+    #[test]
+    fn where_somebody_takes_the_default() {
+        for (text, is_taken) in [
+            ("cart.default(1)", true),
+            ("const { default: a } = b", true),
+            ("const { a, default: b }: C = d", true),
+            ("({ default: a }) => a", true),
+            ("function a({ default: b }) {}", true),
+            ("a.map(([b, { default: c }]) => c)", true),
+            ("const { a: { default: b }, c } = d", true),
+            ("for (const { default: a } of b) {}", true),
+            ("import { default as a } from './x'", true),
+            ("a({ b: { type: String, default: '' }, c })", false),
+            ("a({ 'default': b })", false),
+            ("a({ default() {} })", false),
+            ("export a = { default: b };", false),
+        ] {
+            assert_eq!(
+                defaults_in(text, true).len(),
+                usize::from(is_taken),
+                "{text}"
+            );
+        }
+    }
+
+    /// The `|` stands in front of the word when a path says from which module it comes, and `x` is that path.
+    #[test]
+    fn a_default_that_comes_from_one_module() {
+        for (text, is_known) in [
+            ("export { |default } from './x'", true),
+            ("export { a, |default as b } from './x'", true),
+            ("export { type |default as b } from './x'", true),
+            ("import { |default as a, b } from './x'", true),
+            ("import a, { type |default as b } from './x'", true),
+            ("const a = require('./x').|default", true),
+            ("const a = (await import('./x')).|default;", true),
+            ("return (await import('./x', { with: {} }))?.|default", true),
+            ("a(((await import('./x'))).|default)", true),
+            ("a(() => (await import('./x'))[\"|default\"])", true),
+            ("import('./x').then((a) => a.|default)", true),
+            ("import('./x').then(a => a?.|default ?? b, c)", true),
+            ("import('./x').then(({ b, |default: a }) => a)", true),
+            ("const { |default: a } = await import('./x')", true),
+            ("const { b, |default: a } = require('./x')", true),
+            ("type A = typeof import('./x').|default", true),
+            ("const a: typeof import('./x')['|default'] = b", true),
+            ("const a = b(require('./x')).|default", false),
+            ("const a = b.await(await import('./x')).|default", false),
+            ("const a = b()(await import('./x')).|default", false),
+            ("const a = (b, await import('./x')).|default", false),
+            ("(await import('./x').catch(b)).|default", false),
+            ("require('./x').a.|default", false),
+            ("import('./x').then((a) => b.|default)", false),
+            ("import('./x').then((a, b) => b.|default)", false),
+            ("import('./x').then((a) => ({ |default: a.b }))", false),
+            ("import('./x').then((a) => c((a) => a.|default))", false),
+            ("import('./x').then((a) => { b(a.|default); a.c; })", true),
+            ("import('./x').then((a) => a.|default || a)", false),
+            ("import('./x').then(({ |default: a, ...b }) => a)", false),
+            ("import('./x').catch((a) => a.|default)", false),
+            ("import('./x').then({ |default: a })", false),
+            ("const { a: { |default: b } } = require('./x')", false),
+            ("const { |default: b } = require('./x').a", false),
+            ("import * as a from './x'; a.|default", false),
+            ("exports.|default = a", false),
+        ] {
+            let at = text.find('|').unwrap();
+            let text = text.replacen('|', "", 1);
+            let found = Statements::read(&text).defaults;
+            let expected = [(at, Some("./x".to_owned()))];
+            assert_eq!(found, if is_known { &expected[..] } else { &[] }, "{text}");
+        }
+        for text in [
+            "export { a, b as |default }",
+            "export { a as |default } from './x'",
+        ] {
+            let at = text.find('|').unwrap();
+            let found = Statements::read(&text.replacen('|', "", 1)).defaults;
+            assert_eq!(found, [(at, None)], "{text}");
+        }
+    }
+
+    #[test]
     fn modules_that_are_passed_on() {
         for text in [
             "export * from 'x'",
@@ -781,6 +1354,9 @@ mod tests {
             let statements = Statements::read(text);
             assert_eq!(statements.stars, ["x"], "{text}");
             assert!(statements.objects.is_empty(), "{text}");
+            // `export *` leaves it out.
+            let has_default = shown(&statements.exports).contains(&"default>default<x".to_owned());
+            assert_eq!(has_default, text.starts_with("module"), "{text}");
         }
     }
 
@@ -796,6 +1372,16 @@ mod tests {
         for (text, goes) in [
             ("import * as a from 'x'; a.b()", false),
             ("import * as a from 'x'; a?.b()", false),
+            ("import a = require('x'); a(1)", false),
+            ("import a = require('x'); load(a ?? {})", true),
+            ("import a = require('x'); load(a ? 1 : 2)", false),
+            ("load(new (require('x')).b())", false),
+            ("// what a does\nimport * as a from 'x'; a.b()", false),
+            ("import * as a from 'x'; import b from './a'; a.b()", false),
+            (
+                "import * as a from 'x'; import b from './a/a-b'; a.b()",
+                false,
+            ),
             ("import * as a from 'x'; load(a)", true),
             ("import * as a from 'x'; export { a }", true),
             ("import * as a from 'x'; type A = typeof a", true),
@@ -808,16 +1394,29 @@ mod tests {
             ("const { a, ...b } = require('x')", true),
             ("const { a } = require('x').b", true),
             ("module.exports = require('x').a", true),
-            ("const a = import('x').then(({ b }) => b)", true),
+            ("const a = import('x').then(({ b }) => b)", false),
+            ("const a = import('x').then(({ b, ...c }) => b)", true),
+            ("const a = import('x').then((b) => b)", true),
+            ("const a = import('x').then((b) => ({ c: b.c }))", false),
+            ("const a = import('x').then(load)", true),
             (
                 "const a = await import('x')\n.then(({ b }) => b); a.b()",
-                true,
+                false,
             ),
             ("const { a } = await import('x').catch(() => b)", true),
             (
                 "const a = await import('x', { with: {} },).then(({ b }) => b)",
-                true,
+                false,
             ),
+            ("load((await import('x')).a)", false),
+            ("load(await import('x')).a", true),
+            ("load(require('x').a, require('x')?.['b'])", false),
+            ("load(require('x')[b])", true),
+            ("const a = require('x').b; load(a)", false),
+            ("await import('x').then(load)", true),
+            ("(import('x')).then(load)", true),
+            ("load<typeof import('x').a>()", false),
+            ("load<typeof import('x')>()", true),
             ("const a = import('x'); a.then(({ b }) => b)", true),
             ("load(() => import('x'))", true),
             ("this.a = require('x')", true),

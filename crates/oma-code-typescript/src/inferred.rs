@@ -446,7 +446,7 @@ impl Checker<'_> {
     }
 
     /// What a function gives back.
-    fn given_back(&self, function: &Type) -> Reply<Option<Type>> {
+    pub fn given_back(&self, function: &Type) -> Reply<Option<Type>> {
         match self.signatures(function, false)?.first() {
             Some(form) => self.result(form),
             None => Ok(None),

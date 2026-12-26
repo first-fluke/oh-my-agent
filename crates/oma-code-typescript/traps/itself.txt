@@ -1,0 +1,37 @@
+=== tsconfig.json
+{
+  "compilerOptions": {
+    "strict": true, "module": "esnext", "moduleResolution": "bundler", "target": "es2022", "types": [], "allowJs": true,
+    "noEmit": true
+  },
+  "include": ["src"]
+}
+=== src/cart.js
+class Cart { total() { return 1; } } // is:Cart
+module.exports = Cart; // use:Cart for:others
+=== src/passed.js
+module.exports = require("./cart"); // more:Cart for:others
+=== src/named.js
+const { use } = require("kit");
+use(require("./cart")); // more:Cart
+use(require("./passed")); // more:Cart
+use([require("./cart"), { cart: require("./cart") }]); // more:Cart
+use(new (require("./cart"))()); // more:Cart
+use(require("./cart").total); // more:Cart
+require("./cart");
+=== src/variable.js
+const Cart = require("./cart"); // use:Cart for:others
+module.exports = { Cart, one: new Cart() }; // use:Cart
+=== src/shop.ts
+class Shop {} // is:Shop
+export = Shop; // use:Shop for:others
+=== src/equals.ts
+import Shop = require("./shop"); // use:Shop for:others
+export const shop = new Shop(); // use:Shop
+=== src/object.js
+const total = () => 1; // is:total
+module.exports = { total }; // use:total for:others
+=== src/of-object.js
+const { use } = require("kit");
+use(require("./object"));
+use(require("./object").total); // more:total

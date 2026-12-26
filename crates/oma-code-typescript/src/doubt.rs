@@ -207,7 +207,10 @@ impl Judge<'_> {
                 Verdict::Open(..) | Verdict::Failed(_) => continue,
             }
             let name = file.tree.name_at(place.end);
-            if !name.is_missing() && !matches!(Role::of(name), Role::Name | Role::Value) {
+            // What no module passes on by this name is no property of one, whatever its type is.
+            let can_be = self.subject.is_member || self.names.is_public(&name.text());
+            let is_name = matches!(Role::of(name), Role::Name | Role::Value);
+            if !name.is_missing() && !is_name && can_be {
                 asked.push((Handle::new(file, name), is_moved, verdict));
             }
         }
@@ -347,7 +350,8 @@ impl Doubts<'_> {
         // that leads to the object.
         let mut name = name.map(str::to_owned);
         loop {
-            let can_be_expected = is_expression(inner) || inner.kind() == Kind::JSX_ATTRIBUTES;
+            let others = [Kind::JSX_ATTRIBUTES, Kind::IDENTIFIER];
+            let can_be_expected = is_expression(inner) || others.contains(&inner.kind());
             if can_be_expected && let Some(expected) = self.checker.expected_at(file, inner)? {
                 let why = unknown(&expected);
                 if why == Some(Why::Untyped) && self.is_written(file, inner)? {

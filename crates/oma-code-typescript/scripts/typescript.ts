@@ -126,6 +126,8 @@ const KINDS = [
   "ParenthesizedExpression",
   "FunctionExpression",
   "ArrowFunction",
+  "TypeOfExpression",
+  "VoidExpression",
   "AwaitExpression",
   "PrefixUnaryExpression",
   "BinaryExpression",

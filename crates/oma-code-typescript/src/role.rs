@@ -249,17 +249,40 @@ pub fn import_path(name: Node) -> Option<String> {
         Kind::VARIABLE_DECLARATION => {
             // `require("./cart").Cart`, too.
             let value = statement.child(Part::Initializer);
-            let loads = |node: &Node| {
-                let called = node.child(Part::Expression);
-                called.kind() == Kind::IMPORT_KEYWORD || called.text() == "require"
-            };
             let mut inside = std::iter::once(value).chain(value.below());
-            let call = inside.find(loads)?;
-            call.child(Part::Arguments).children().next()?
+            inside.find_map(loaded)?
         }
         _ => statement.child(Part::ModuleSpecifier),
     };
     path.is_quoted().then(|| path.text().into_owned())
+}
+
+/// The path in `import("./cart")` and in `require("./cart")`.
+fn loaded(call: Node) -> Option<Node> {
+    let called = call.child(Part::Expression);
+    let loads = called.kind() == Kind::IMPORT_KEYWORD || called.text() == "require";
+    let path = call.child(Part::Arguments).children().next();
+    path.filter(|_| loads)
+}
+
+/// The path of the module that a call loads. A part that is made while the program runs is a `${}` in it. Nothing when
+/// nobody can say in which folder the path begins.
+pub fn module_path(call: Node) -> Option<String> {
+    let path = loaded(call)?;
+    if path.is_quoted() {
+        return Some(path.text().into_owned());
+    }
+    let mut parts = path.children();
+    let mut text = parts.next()?.text().into_owned();
+    let is_certain = text.starts_with('.') && text.contains('/');
+    if path.kind() != Kind::TEMPLATE_EXPRESSION || !is_certain {
+        return None;
+    }
+    for part in parts {
+        text += "${}";
+        text += &part.children().last()?.text();
+    }
+    Some(text)
 }
 
 #[cfg(test)]
@@ -435,6 +458,27 @@ mod tests {
         ] {
             let (tree, end) = marked(text);
             assert_eq!(is_import_path(tree.name_at(end)), wanted, "{text}");
+        }
+    }
+
+    #[test]
+    fn the_path_of_a_module_that_a_call_loads() {
+        for (text, wanted) in [
+            ("import(\"./cart\")", Some("./cart")),
+            ("require(`./cart`)", Some("./cart")),
+            ("import(`./${name}`)", Some("./${}")),
+            ("import(`../${a}/b-${c}.json`)", Some("../${}/b-${}.json")),
+            ("import(`./${a ? `b/${c}.json` : \"d\"}`)", Some("./${}")),
+            ("import(`${name}.json`)", None),
+            ("import(`.${name}/cart`)", None),
+            ("import(\"./\" + name)", None),
+            ("import(name)", None),
+            ("load(\"./cart\")", None),
+        ] {
+            let tree = tree("a.ts", text);
+            let mut all = tree.root().below();
+            let call = all.find(|node| node.kind() == Kind::CALL_EXPRESSION);
+            assert_eq!(module_path(call.unwrap()).as_deref(), wanted, "{text}");
         }
     }
 
