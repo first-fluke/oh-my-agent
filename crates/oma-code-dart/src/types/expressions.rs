@@ -189,7 +189,10 @@ impl<'a> Types<'_, 'a> {
             Kind::SetOrMap { items, .. } => self.set_or_map(node, items),
             Kind::Record(fields) => self.record(fields),
             Kind::This => match class_around(node) {
-                Some(class) => self.this(class),
+                Some(class) => {
+                    let usual = self.this(class);
+                    self.narrowed(node, usual)
+                }
                 None => unknown("no class is around this", ""),
             },
             Kind::Super => match class_around(node) {
@@ -234,8 +237,13 @@ impl<'a> Types<'_, 'a> {
         let Some(class) = class_around(node) else {
             return Look::Nobody;
         };
-        let this = self.this(class);
-        self.used(this, node.word(), node)
+        let narrower = self.narrower_this(node, class);
+        let this = narrower.unwrap_or_else(|| self.this(class));
+        let look = self.used(this, node.word(), node);
+        if matches!(look, Look::Nobody) && self.may_this_be_narrower(node) {
+            return Look::Unknown(Doubt::narrowed(node.word()));
+        }
+        look
     }
 
     fn in_scope(&mut self, node: N<'a>, found: Ns<'a>) -> Look<'a> {
@@ -250,8 +258,12 @@ impl<'a> Types<'_, 'a> {
             let how = How::of(node);
             let is_half = how != How::Writes && !serves(found, false)
                 || how != How::Reads && !serves(found, true);
-            if is_half {
-                let this = Ty::Instance(class, self.own_args(class));
+            // `if (this is Circle) area`: a `Circle` can have its own. That says nothing about members of an extension.
+            let narrower = (!is_kind(class, ClassKind::Extension))
+                .then(|| self.narrower_this(node, class))
+                .flatten();
+            if is_half || narrower.is_some() {
+                let this = narrower.unwrap_or_else(|| Ty::Instance(class, self.own_args(class)));
                 if let look @ Look::Found(_) = self.used(this, node.word(), node) {
                     return look;
                 }

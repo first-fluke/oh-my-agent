@@ -1732,3 +1732,30 @@ fn a_value_that_a_test_makes_narrower() {
         ),
     ]);
 }
+
+#[test]
+fn a_test_that_makes_this_narrower() {
+    let newer = "
+class Shape {
+  Shape get next => this;
+  int get /*area*//*=own*/area => 0;
+  void a() { if (this is Circle) { /*=x*/x; this./*=x*/x; /*=area,own*/area; next./*=area,own*/area; } }
+  void b() { if (this is! Circle) return; /*=x*/x++; }
+  int c() => switch (this) { Circle _ => /*=x*/x, _ => 0 };
+  // Nobody here follows what this makes of it.
+  void d() { while (this is! Circle) { return; } /*?x*/x; }
+  void e() { x; }
+}
+class Circle extends Shape { int /*x*/x = 1; int get /*own*//*=area*/area => 1; }";
+    // `this` keeps its type there.
+    let older = "import 'package:a/a.dart';
+mixin M on Shape { void f() { if (this is Circle) { x; this./*?x*/x; /*=area,own*/area; } } }";
+    let config = r#"{"packages": [
+        {"name": "a", "rootUri": "../", "languageVersion": "3.15"},
+        {"name": "b", "rootUri": "../b", "languageVersion": "3.14"}]}"#;
+    check(&[
+        (".dart_tool/package_config.json", config),
+        ("lib/a.dart", newer),
+        ("b/test/b.dart", older),
+    ]);
+}
