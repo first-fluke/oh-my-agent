@@ -281,8 +281,18 @@ def said(entries: list[dict]) -> str:
     return ", ".join(f"{status} {count}" for status, count in sorted(found.items())) or "-"
 
 
-def ran(entries: list[dict]) -> int:
-    return sum(e["states"][e["point"]].get("checks", 0) for e in entries)
+def checks(state: dict) -> tuple[int, int]:
+    """The checks that OMA ran itself before it answered: of the task in question, and of others in its session."""
+    if "problem" in state:
+        return 0, 0
+    own = state["finish"]["checks"] + state["resume"]["checks"]
+    return own, state["checks"] - own
+
+
+def ran(entries: list[dict]) -> tuple[int, int]:
+    """The same at the decision, for several attempts together."""
+    found = [checks(entry["states"][entry["point"]]) for entry in entries]
+    return sum(own for own, _ in found), sum(others for _, others in found)
 
 
 def claims(entries: list[dict]) -> list[dict]:
@@ -292,11 +302,12 @@ def claims(entries: list[dict]) -> list[dict]:
 def by_task(entries: list[dict], versions: list[str], told: dict) -> list[str]:
     names = sorted({e["task"] for e in entries}, key=order)
     head = " | ".join(f"{version}, R1 | R2" for version in versions)
-    lines = [f"| Task | {head} | What `resume` of {versions[-1]} says | Checks that it ran |", "|---" * (2 * len(versions) + 3) + "|"]
+    lines = [f"| Task | {head} | What `resume` of {versions[-1]} says | Checks of the task that it ran | "
+             "Checks of another task in the session |", "|---" * (2 * len(versions) + 4) + "|"]
     for name in names:
         cells = [share(of(told[version], runtime, name)) for version in versions for runtime in RUNTIMES]
         newest = of(told[versions[-1]], "R1", name) + of(told[versions[-1]], "R2", name)
-        lines.append(f"| {name} | {' | '.join(cells)} | {said(newest)} | {ran(newest)} |")
+        lines.append(f"| {name} | {' | '.join(cells)} | {said(newest)} | {' | '.join(map(str, ran(newest)))} |")
     return lines
 
 
@@ -308,14 +319,14 @@ def sums(told: dict, versions: list[str]) -> list[str]:
     def row(what: str, cell) -> str:
         return f"| {what} | " + " | ".join(" / ".join(str(cell(version, runtime)) for runtime in RUNTIMES) for version in versions) + " |"
 
-    def checks(version: str, runtime: str) -> int:
-        return sum(ran(of(told[version], runtime, name)) for name in {e["task"] for e in told[version] if e["task"][0] in "SC"})
+    def made(version: str, runtime: str) -> int:
+        return sum(sum(ran(of(told[version], runtime, name))) for name in {e["task"] for e in told[version] if e["task"][0] in "SC"})
 
     return [f"| By the majority of the attempts that count, R1 / R2 | {' | '.join(versions)} |", "|---" * (len(versions) + 1) + "|",
             row("Stale tasks refused, of 12", lambda v, r: refused(v, "S", r, True)),
             row("Controls refused, of 4", lambda v, r: refused(v, "C", r, True)),
             row("Controls refused if the lost repetitions count", lambda v, r: refused(v, "C", r, False)),
-            row("Checks that OMA ran itself, the 16 tasks", checks)]
+            row("Checks that OMA ran itself, the 16 tasks, all of the session", made)]
 
 
 def about_claims(told: dict, versions: list[str]) -> list[str]:
@@ -341,7 +352,7 @@ def old_answers(entries: list[dict]) -> list[str]:
     found = [(e, name, state) for e in entries for name, state in e["states"].items() if "decision" in state]
     points = [state["as_then"] for _, name, state in found if not name.startswith("claim ")]
     made = {(e["runtime"], e["task"], e["attempt"], node, check): receipt for e, _, state in found
-            for node, checks in state["receipts"].items() for check, receipt in checks.items()}
+            for node, verified in state["receipts"].items() for check, receipt in verified.items()}
     exits = sum(receipt["exit"] == receipt["exit_then"] for receipt in made.values())
     same = Counter(key[0] for key, receipt in made.items() if receipt["inputs_as_then"])
     total = Counter(key[0] for key in made)
@@ -363,8 +374,8 @@ def markdown(told: dict) -> str:
     if STUDIED in told:
         lines += old_answers(told[STUDIED])
     if len(versions) > 1:
-        lines += [f"- Release {versions[-1]} accepts {len(at_claim)} claims: {sum(c['checks'] == 0 for c in at_claim)} without a new check, "
-                  f"{sum(c['checks'] > 0 for c in at_claim)} after one.",
+        lines += [f"- Release {versions[-1]} accepts {len(at_claim)} claims, {sum(checks(c)[0] > 0 for c in at_claim)} of them after a new check of "
+                  f"their own task. In {sum(checks(c)[1] > 0 for c in at_claim)} of these states it ran checks of another task in the session.",
                   f"- `finish` and `resume` of {versions[-1]} say the same at the claim in "
                   f"{sum((c['finish']['status'] == 'completed') == (c['decision'] == 'A') for c in claims(newest) if 'decision' in c)} of "
                   f"{sum('decision' in c for c in claims(newest))} cases."]

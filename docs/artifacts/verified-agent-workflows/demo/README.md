@@ -50,6 +50,8 @@ docker run --rm --network none oma-demo              # the 13 steps
 docker run --rm -it --network none oma-demo bash     # a shell in the folder node-semver, to type them yourself
 ```
 
+The workflow `Study self-test` does this on amd64 and on arm64 when somebody starts it with the input `demo`, and compares the output with [output-27.6.1.txt](output-27.6.1.txt).
+
 ## What is here
 
 | File | What it is |

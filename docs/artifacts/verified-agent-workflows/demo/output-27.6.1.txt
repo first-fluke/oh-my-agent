@@ -12,7 +12,7 @@ $ jq -c '.tasks[0] | .acceptance_criteria[], .required_checks[], .inputs, .retry
 
 # 2 Start the run
 $ RUN=$(oma agent begin fixer S10 demo | jq -r .runId); echo $RUN
-ca4da459-806d-4e1c-8d0c-6dfb6bbce999
+f8642702-dcd9-4eb1-bd25-add9c1473547
 
 # 3 The agent works (its recorded patch)
 $ git apply --whitespace=nowarn ../files/agent.patch
@@ -26,8 +26,8 @@ $ git diff --stat
 $ oma agent verify $RUN --required > ../verify.txt; echo $?
 0
 $ grep -E '^(ok|not ok)' ../verify.txt
-ok 1 - test/study/S10.js # time=448.56ms
-ok 1 - test/bin/semver.js # time=1159.61ms
+ok 1 - test/study/S10.js # time=846.072ms
+ok 1 - test/bin/semver.js # time=1765.955ms
 $ sed -n '/^\[/,$p' ../verify.txt | jq '.[] | {checkId, exitCode, before, after}'
 {
   "checkId": "repro",
@@ -43,6 +43,7 @@ $ sed -n '/^\[/,$p' ../verify.txt | jq '.[] | {checkId, exitCode, before, after}
 }
 
 # 5 The claim and the decision
+$ cp ../files/S10-report.md ../files/claim.json .agents/results/
 $ cat .agents/results/claim.json
 {
   "status": "completed",
@@ -102,7 +103,7 @@ $ oma agent resume demo --dry-run | jq '.tasks[] | {taskId, status, reason}'
 {
   "taskId": "S10",
   "status": "blocked",
-  "reason": "WORKFLOW_EVIDENCE_FAILURE: product checks passed for run ca4da459-806d-4e1c-8d0c-6dfb6bbce999; stop product replay and recursive planning. Inspect /home/paper/rec-27/demo/state/u/0/projects/51dd3d65733e9fd25c0648b3ca4c410d80494bce8869a574ee3f44954ebf13ba/agent-runs/ca4da459-806d-4e1c-8d0c-6dfb6bbce999.claim.json and its receipt/artifact bindings; preserve the plan and report partial with the failing evidence."
+  "reason": "WORKFLOW_EVIDENCE_FAILURE: product checks passed for run f8642702-dcd9-4eb1-bd25-add9c1473547; stop product replay and recursive planning. Inspect /home/paper/rec-27/demo/state/u/0/projects/51dd3d65733e9fd25c0648b3ca4c410d80494bce8869a574ee3f44954ebf13ba/agent-runs/f8642702-dcd9-4eb1-bd25-add9c1473547.claim.json and its receipt/artifact bindings; preserve the plan and report partial with the failing evidence."
 }
 
 # 9 What the changed patch does
@@ -134,6 +135,7 @@ $ git checkout -q functions/valid.js
 $ RUN=$(oma agent begin fixer S10 demo | jq -r .runId)
 $ oma agent verify $RUN --required > /dev/null; echo $?
 0
+$ cp ../files/claim-open.json .agents/results/
 $ cat .agents/results/claim-open.json
 {
   "status": "completed",
@@ -165,9 +167,9 @@ $ export PATH="$(cd ../files/stand-in && pwd):$PATH"
 $ oma agent resume team > ../resume.txt 2>&1; echo $?
 0
 $ grep -E 'Started|Exited' ../resume.txt
-[fixer] Started with PID 259474
+[fixer] Started with PID 312277
 [fixer] Exited with code 0
-[writer] Started with PID 260237
+[writer] Started with PID 313820
 [writer] Exited with code 0
 $ sed -n '/^{/,$p' ../resume.txt | jq -r '.tasks[] | [.taskId, .status, .reason] | join(": ")'
 S10: completed: New acceptance evidence recorded
@@ -176,10 +178,10 @@ $ head -7 ../prompt-S10.txt
 fix(cli): pass options to semver.valid() for loose version validation
 
 ## Execution result contract
-Run: 1b4c27b8-e3d9-45eb-acba-3b454756bcbb
+Run: 375fdd20-cced-46b7-8698-52388c20fc7e
 Task: S10
 Session: team
-Execute the pinned required checks with: oma agent verify 1b4c27b8-e3d9-45eb-acba-3b454756bcbb --required (from "/home/paper/rec-27/demo/node-semver").
+Execute the pinned required checks with: oma agent verify 375fdd20-cced-46b7-8698-52388c20fc7e --required (from "/home/paper/rec-27/demo/node-semver").
 
 # 13 A change in the first task
 $ echo '// one more line' >> bin/semver.js
@@ -189,9 +191,9 @@ S10-doc: ready: Dependency evidence changed; dependent work must be verified aga
 $ oma agent resume team > ../resume.txt 2>&1; echo $?
 0
 $ grep -E 'Started|Exited' ../resume.txt
-[fixer] Started with PID 260405
+[fixer] Started with PID 314397
 [fixer] Exited with code 0
-[writer] Started with PID 261183
+[writer] Started with PID 315555
 [writer] Exited with code 0
 $ oma agent resume team --dry-run | jq -r '.tasks[] | [.taskId, .status] | join(": ")'
 S10: reused
