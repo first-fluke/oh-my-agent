@@ -1,5 +1,12 @@
 # Changelog
 
+## [29.8.0](https://github.com/first-fluke/oh-my-agent/compare/cli-v29.7.2...cli-v29.8.0) (2026-12-26)
+
+
+### Features
+
+* **cli:** name the changed files in every reason of finish and resume ([#1676](https://github.com/first-fluke/oh-my-agent/issues/1676)) ([7bd6226](https://github.com/first-fluke/oh-my-agent/commit/7bd622671142215de3719ee383fa2cb2c75514ba))
+
 ## [29.7.2](https://github.com/first-fluke/oh-my-agent/compare/cli-v29.7.1...cli-v29.7.2) (2026-12-26)
 
 
