@@ -421,6 +421,31 @@ C().|size";
         assert!(unknown.is_empty(), "{unknown:#?}");
     }
 
+    #[test]
+    fn a_later_check_cannot_narrow_an_earlier_read() {
+        let head = "from shop.cart import Cart, Big\ndef show(cart: Cart):\n";
+        for body in [
+            "    value = cart.|size\n    if isinstance(cart, Big): return value",
+            "    for n in range(cart.|size):\n        if isinstance(cart, Big): return n",
+        ] {
+            assert_eq!(
+                led(&format!("{head}{body}")).as_deref(),
+                Some("shop/cart.py:3:5")
+            );
+        }
+        for body in [
+            "    return cart.|size if isinstance(cart, Big) else 0",
+            "    while cart.|size:\n        if isinstance(cart, Big): continue",
+            "    for i in items:\n        n = cart.|size\n        if isinstance(cart, Big): continue",
+            "    def inner(): return cart.|size\n    if isinstance(cart, Big): return inner()",
+            "    pick = lambda: cart.|size\n    if isinstance(cart, Big): return pick()",
+            "    type Size = cart.|size\n    if isinstance(cart, Big): return Size",
+            "    sizes = (cart.|size for _ in items)\n    if isinstance(cart, Big): return next(sizes)",
+        ] {
+            assert_eq!(led(&format!("{head}{body}")), None, "{body}");
+        }
+    }
+
     /// More than the text decides what stands in front of the name.
     #[test]
     fn members_that_need_ty() {

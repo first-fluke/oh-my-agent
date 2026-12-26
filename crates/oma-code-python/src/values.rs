@@ -632,10 +632,28 @@ impl Changes {
         let owners = read.owners(name);
         let by = |at| Some(owners.as_ref()?.at(at)?.by);
         let here = by(token);
-        checks.iter().any(|at| match (here, by(*at)) {
-            (Some(Scope::Function(a)), Some(Scope::Function(b))) => a == b,
-            _ => true,
-        })
+        let Some(Scope::Function(function)) = here else {
+            return true;
+        };
+        let tokens = &read.tokens;
+        let statement = tokens.around(token);
+        let mut later = false;
+        for &at in checks {
+            match by(at) {
+                Some(Scope::Function(other)) if other != function => continue,
+                Some(Scope::Function(_)) if at >= statement.end => later = true,
+                _ => return true,
+            }
+        }
+        // A statement directly in the function runs before the next one.
+        // A loop can come back here. Closures, generators and type aliases can run later.
+        later
+            && (tokens.above(token).next() != Some(function)
+                || statement.clone().any(|at| match tokens.text(at) {
+                    "def" | "class" | "while" | "lambda" | "type" => true,
+                    "for" => at != statement.start,
+                    _ => false,
+                }))
     }
 
     fn record(&mut self, tokens: &Tokens, at: usize) {
