@@ -724,6 +724,13 @@ fn references_beside_a_config_that_is_not_there() {
     check(include_str!("../traps/hidden.txt"), false);
 }
 
+/// Some tools make a config that says the same about their short paths in every project. So these lead somewhere before the
+/// tool has run.
+#[test]
+fn references_by_the_short_paths_of_a_tool() {
+    check(include_str!("../traps/usual.txt"), false);
+}
+
 /// Which of several signatures a call takes nobody knows without the type of what it gets.
 #[test]
 fn references_behind_a_call_with_several_signatures() {

@@ -18,6 +18,8 @@ use crate::disk::{self, Disk, folder, join, upward};
 use crate::own::{Own, package};
 
 mod built;
+mod settings;
+mod usual;
 
 pub use built::Built;
 
@@ -109,6 +111,7 @@ pub struct Config {
     /// The folder at which `paths` begin.
     begin: String,
     begins_anywhere: bool,
+    has_usual_paths: bool,
     is_vague: bool,
     is_pieced: bool,
 }
@@ -189,6 +192,12 @@ impl Config {
             Some(lead[folder.len()..].trim_start_matches('/').to_owned())
         };
         leads.filter_map(end).collect()
+    }
+
+    /// Are the `paths` those that a tool has in every project? The config that it makes can be missing, and then nobody
+    /// knows what else is in it. But an import that they explain leads where they say.
+    pub fn has_usual_paths(&self) -> bool {
+        self.has_usual_paths
     }
 
     /// Does nobody know which files belong to it?
@@ -295,7 +304,19 @@ struct Written {
     is_vague: bool,
     /// The options of [`LEADING`] that can stand in what could not be read, as far as nothing that counts more has them.
     hidden: BTreeSet<&'static str>,
+    /// See [`Config::has_usual_paths`].
+    has_usual_paths: bool,
     is_pieced: bool,
+}
+
+impl Written {
+    /// Takes the `paths` that a tool has in every project.
+    fn take_usual(&mut self, paths: Option<Map<String, Value>>) {
+        self.has_usual_paths = paths.is_some();
+        if let Some(paths) = paths {
+            self.options.insert("paths".to_owned(), paths.into());
+        }
+    }
 }
 
 /// The configs that a question came across.
@@ -777,6 +798,7 @@ impl<'d> Configs<'d> {
             blind: written.hidden.contains("paths").then_some(blind),
             begin,
             begins_anywhere: !written.hidden.contains("paths") && !written.hidden.is_empty(),
+            has_usual_paths: written.has_usual_paths,
             open: written.open,
             is_vague: written.is_vague,
             is_pieced: written.is_pieced,
@@ -819,6 +841,7 @@ impl<'d> Configs<'d> {
         };
         way.push(path.to_owned());
         for base in extends.iter().filter_map(Value::as_str) {
+            let usual = || usual::paths(self.disk, &join(home, base));
             let Some((found, by_compiler)) = self.extended(base, home) else {
                 let at = text.as_ref().ok().and_then(|text| {
                     let at = text.as_str().find(&format!("\"{base}\""))?;
@@ -828,12 +851,14 @@ impl<'d> Configs<'d> {
                 out.open.push(self.gap(path, at, Why::Missing, &message));
                 out.is_vague |= is_path(base);
                 out.hidden = LEADING.into();
+                out.take_usual(usual());
                 continue;
             };
             if way.contains(&found) {
                 // The compiler goes in no circle either.
                 continue;
             }
+            let is_of_site = usual::is_of_site(base);
             let base = self.written(&found, way);
             out.open.extend(base.open);
             out.is_vague |= base.is_vague;
@@ -843,11 +868,15 @@ impl<'d> Configs<'d> {
             out.exclude = base.exclude.or(out.exclude);
             if base.options.contains_key("paths") {
                 out.paths_in = base.paths_in;
+                out.has_usual_paths = base.has_usual_paths;
             }
             // It replaces what came before it.
             out.hidden.retain(|name| !base.options.contains_key(*name));
             out.hidden.extend(base.hidden);
             out.options.extend(base.options);
+            if is_of_site {
+                out.take_usual(usual());
+            }
         }
         way.pop();
 
@@ -868,10 +897,17 @@ impl<'d> Configs<'d> {
                 false => join(home, &format!("{to}/tsconfig.json")),
             });
             out.references = configs.collect();
+            // Nuxt has no config to extend, but several that the one of the app refers to.
+            if !out.options.contains_key("paths") {
+                let mut absent = out.references.iter();
+                let mut absent = absent.by_ref().filter(|config| !self.disk.is_file(config));
+                out.take_usual(absent.find_map(|config| usual::paths(self.disk, config)));
+            }
         }
         if let Some(Value::Object(own)) = raw.get("compilerOptions") {
             if own.contains_key("paths") {
                 home.clone_into(&mut out.paths_in);
+                out.has_usual_paths = false;
             }
             out.hidden.retain(|name| !own.contains_key(*name));
             let mut own = own.clone();
