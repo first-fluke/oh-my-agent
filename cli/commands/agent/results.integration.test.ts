@@ -22,6 +22,7 @@ import {
   resultEvidenceValid,
 } from "../../state/agent-results.js";
 import { runtimeStateDir } from "../../state/project-runtime.js";
+import { writeLauncher } from "../../test/launcher.js";
 
 // Upper bounds only: a busy machine may need many seconds to start the CLI.
 const START_TIMEOUT = 90_000;
@@ -225,10 +226,14 @@ fs.writeFileSync(path.join(dir,run.runId+".claim.json"),JSON.stringify({status:"
   it("prints only the receipts on stdout, and what the checks print on stderr", () => {
     const root = mkdtempSync(join(tmpdir(), "oma-result-cli-"));
     roots.push(root);
+    // A launcher is a .cmd file on Windows, like npm.
     const command = [
-      process.execPath,
-      "-e",
-      "console.log('one test passed'); console.error('one warning')",
+      writeLauncher(
+        join(root, "check tool"),
+        "node",
+        "console.log('one test passed'); console.error(process.argv[2]);\n",
+      ),
+      "one warning",
     ];
     mkdirSync(join(root, ".agents/results"), { recursive: true });
     writeFileSync(

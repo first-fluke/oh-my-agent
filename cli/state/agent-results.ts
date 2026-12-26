@@ -34,6 +34,7 @@ import {
   recordSubagentProcess,
   type SubagentProcessRecord,
 } from "../io/subagent-process.js";
+import { prepareCommand } from "../utils/windows-cmd.js";
 import { listAgentDecisionSubjects } from "./agent-decision-catalog.js";
 import {
   AgentDecisionSchema,
@@ -506,10 +507,11 @@ export function verifyAgentRun(
   cwd?: string,
 ): VerificationReceipt {
   const context = prepareVerification(root, runId, command, cwd);
-  const result = spawnSync(context.executable, command.slice(1), {
+  const result = spawnSync(context.prepared.command, context.prepared.args, {
     cwd: context.directory,
     stdio: CHECK_STDIO,
     shell: false,
+    windowsVerbatimArguments: context.prepared.windowsVerbatimArguments,
   });
   return recordVerification(root, runId, command, context, result.status);
 }
@@ -532,6 +534,10 @@ function prepareVerification(
       JSON.stringify(check.command) === JSON.stringify(command) &&
       resolve(run.artifactRoot, check.cwd) === directory,
   );
+  // On Windows, npm and other launchers are .cmd files, which need cmd.exe.
+  const prepared = prepareCommand(command[0], command.slice(1), {
+    cwd: directory,
+  });
   const startedAt = new Date().toISOString();
   const before = runFingerprint(run);
   return {
@@ -540,7 +546,7 @@ function prepareVerification(
     declared,
     startedAt,
     before,
-    executable: command[0],
+    prepared,
   };
 }
 
@@ -584,10 +590,11 @@ export async function verifyAgentRunAsync(
   execution.assertActive();
   const context = prepareVerification(root, runId, command, cwd);
   execution.assertActive();
-  const child = spawn(context.executable, command.slice(1), {
+  const child = spawn(context.prepared.command, context.prepared.args, {
     cwd: context.directory,
     stdio: CHECK_STDIO,
     shell: false,
+    windowsVerbatimArguments: context.prepared.windowsVerbatimArguments,
     ...ownedProcessSpawnOptions(),
     env: execution.childEnv(),
   });
