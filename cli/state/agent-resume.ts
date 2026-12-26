@@ -13,6 +13,7 @@ import {
 } from "./agent-results.js";
 import { atomicWriteJson } from "./events.js";
 import { runtimeStateDir } from "./project-runtime.js";
+import { FilesNow, listed, runProblem, unchecked } from "./run-evidence.js";
 import {
   loadSessionPlanSnapshot,
   type SessionPlanSnapshot,
@@ -79,6 +80,7 @@ function scheduleSessionResume(
   maxAttempts = Math.min(maxAttempts, plan.max_attempts);
   if (!plan.tasks.length)
     throw new Error("Resume requires a nonempty task plan");
+  const now = new FilesNow();
   const tasks = new Map<string, ResumeTask>();
   for (const definition of plan.tasks) {
     const contract = snapshot.taskContract(definition.id);
@@ -103,9 +105,7 @@ function scheduleSessionResume(
       previousRunId: previous?.runId,
       dependsOn: contract?.dependencies ?? [],
       status: "ready",
-      reason: previous
-        ? "Previous evidence is missing, stale, or incomplete"
-        : "Task has not run",
+      reason: "Task has not run",
     };
     if (
       previous?.status === "running" &&
@@ -114,28 +114,35 @@ function scheduleSessionResume(
       task.status = "running";
       task.reason =
         "An attempt is still active or has no process liveness evidence";
-    } else if (previous && resultEvidenceValid(previous)) {
+    } else if (previous && resultEvidenceValid(previous, true, now)) {
       task.status = "reused";
-      task.reason = "Acceptance evidence and declared inputs remain current";
+      task.reason = [
+        "Acceptance evidence and declared inputs remain current",
+        ...unchecked(previous, now),
+      ].join(". ");
     } else if (
       lastGoalRun &&
-      classifyRunFailure(lastGoalRun) === "WORKFLOW_EVIDENCE_FAILURE"
+      classifyRunFailure(lastGoalRun, now) === "WORKFLOW_EVIDENCE_FAILURE"
     ) {
       task.status = "blocked";
       task.reason = evidenceFailureHandoff(
         lastGoalRun,
         canRepairEvidence(history, plan.max_attempts),
       );
-    } else if (contract?.retry_policy !== "safe") {
-      task.status = "blocked";
-      task.reason =
-        "A current contract with retry_policy=safe is required for automatic execution";
-    } else if (!task.prompt || !task.agentId) {
-      task.status = "blocked";
-      task.reason = "No replayable prompt/agent is recorded in the run or plan";
-    } else if (history.length >= maxAttempts) {
-      task.status = "blocked";
-      task.reason = "Attempt limit reached";
+    } else {
+      if (previous) task.reason = runProblem(previous, now);
+      const obstacle =
+        contract?.retry_policy !== "safe"
+          ? "A current contract with retry_policy=safe is required for automatic execution"
+          : !task.prompt || !task.agentId
+            ? "No replayable prompt/agent is recorded in the run or plan"
+            : history.length >= maxAttempts
+              ? "Attempt limit reached"
+              : undefined;
+      if (obstacle) {
+        task.status = "blocked";
+        task.reason = `${obstacle}. ${task.reason}`;
+      }
     }
     tasks.set(task.taskId, task);
   }
@@ -149,10 +156,10 @@ function scheduleSessionResume(
     if (!task) throw new Error(`Unknown dependency: ${id}`);
     visiting.add(id);
     for (const dependency of task.dependsOn) visit(dependency);
-    if (
-      task.status === "reused" &&
-      task.dependsOn.some((id) => tasks.get(id)?.status !== "reused")
-    ) {
+    const changed = task.dependsOn.filter(
+      (id) => tasks.get(id)?.status !== "reused",
+    );
+    if (task.status === "reused" && changed.length > 0) {
       const contract = snapshot.taskContract(id);
       task.status =
         contract?.retry_policy === "safe" &&
@@ -161,17 +168,14 @@ function scheduleSessionResume(
         goalRuns(runs, lineageId, contract?.goal_id ?? id).length < maxAttempts
           ? "ready"
           : "blocked";
-      task.reason =
-        "Dependency evidence changed; dependent work must be verified again";
+      task.reason = `Dependency evidence changed (${listed(changed)}); dependent work must be verified again`;
     }
-    if (
-      task.status === "ready" &&
-      task.dependsOn.some((id) =>
-        ["blocked", "running"].includes(tasks.get(id)?.status ?? "blocked"),
-      )
-    ) {
+    const waiting = task.dependsOn.filter((id) =>
+      ["blocked", "running"].includes(tasks.get(id)?.status ?? "blocked"),
+    );
+    if (task.status === "ready" && waiting.length > 0) {
       task.status = "blocked";
-      task.reason = "A dependency is blocked or still running";
+      task.reason = `A dependency is blocked or still running: ${listed(waiting)}`;
     }
     visiting.delete(id);
     visited.add(id);
@@ -248,6 +252,14 @@ export async function resumeSession(args: {
       `${args.sessionId}.json`,
     );
     atomicWriteJson(progressReportPath, report);
+    /** The dependencies of a task that nobody has accepted. */
+    const incomplete = (task: ResumeTask) =>
+      task.dependsOn.filter(
+        (id) =>
+          !["reused", "completed"].includes(
+            report.tasks.find(({ taskId }) => taskId === id)?.status ?? "",
+          ),
+      );
     for (const task of report.tasks) {
       if (task.status !== "ready") continue;
       if (!snapshot.isCurrent()) {
@@ -257,17 +269,10 @@ export async function resumeSession(args: {
         atomicWriteJson(progressReportPath, report);
         continue;
       }
-      if (
-        task.dependsOn.some(
-          (id) =>
-            !["reused", "completed"].includes(
-              report.tasks.find((candidate) => candidate.taskId === id)
-                ?.status ?? "",
-            ),
-        )
-      ) {
+      const waiting = incomplete(task);
+      if (waiting.length > 0) {
         task.status = "blocked";
-        task.reason = "A dependency is incomplete";
+        task.reason = `A dependency is incomplete: ${listed(waiting)}`;
       } else {
         // A prior dispatch can consume the shared goal budget of a different
         // task ID. Recheck before every dispatch, not just when scheduling.
@@ -315,7 +320,10 @@ export async function resumeSession(args: {
           task.reason = "New acceptance evidence recorded";
         } else {
           task.status = "failed";
-          task.reason = "Retry did not produce new valid acceptance evidence";
+          task.reason =
+            latest && latest.runId !== task.previousRunId
+              ? `Retry did not produce new valid acceptance evidence. ${runProblem(latest, new FilesNow())}`
+              : "Retry did not produce new valid acceptance evidence";
         }
       }
       atomicWriteJson(progressReportPath, report);
@@ -328,24 +336,21 @@ export async function resumeSession(args: {
         .map((run) => [run.taskId, run]),
     );
     const planChanged = !snapshot.isCurrent();
+    const now = new FilesNow();
     for (const task of report.tasks) {
       if (!["reused", "completed"].includes(task.status)) continue;
       const run = finalRuns.get(task.taskId);
-      if (
-        planChanged ||
-        !run ||
-        !resultEvidenceValid(run) ||
-        task.dependsOn.some(
-          (id) =>
-            !["reused", "completed"].includes(
-              report.tasks.find((candidate) => candidate.taskId === id)
-                ?.status ?? "",
-            ),
-        )
-      ) {
+      const waiting = incomplete(task);
+      const change = planChanged
+        ? "The plan has changed"
+        : !run
+          ? "The record of the run is gone"
+          : !resultEvidenceValid(run, true, now)
+            ? runProblem(run, now)
+            : waiting.length > 0 && `Not accepted: ${listed(waiting)}`;
+      if (change) {
         task.status = "blocked";
-        task.reason =
-          "Evidence or dependencies changed during resume; new verification is required";
+        task.reason = `Evidence or dependencies changed during resume; new verification is required. ${change}`;
       }
     }
     report.ok = report.tasks.every((task) =>

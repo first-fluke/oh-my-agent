@@ -19,6 +19,8 @@ Receipts and claim files live in the project's runtime state directory, outside 
 
 Checks cover the Git working tree (HEAD, tracked contents/modes and nonignored untracked files). Generated `.agents/state`, `.agents/results`, and `.serena/memories`, and generated `.opencode/agents/oma-spawn-*.md` / `.kilo/agents/oma-spawn-*.md` wrappers are excluded from the tree hash and artifacts are hashed separately. In an unversioned directory, all files except those generated directories, `.git`, and `node_modules` are covered. External services, ignored dependencies, and malicious receipt tampering require separate controls.
 
+Each receipt also names two snapshots of the working tree, from before and after the check: the tree of the commit, and what `git status` finds different from it. They cost no more in a large repository. With them, `finish` and `resume` name the files that changed since a check ran, among the declared inputs and around them.
+
 ## Artifact storage
 
 - `docs/decisions/`: retained approach proposals, architecture decisions, and ADRs intended for version control; update `docs/decisions/index.md`. `design` names UI work. Read `docs/plans/designs/` and `docs/design-docs/` only as legacy fallback until migration.

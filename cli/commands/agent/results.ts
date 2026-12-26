@@ -13,6 +13,11 @@ import {
   verifyAgentRunAsync,
   verifyRequiredChecksAsync,
 } from "../../state/agent-results.js";
+import {
+  changedDuring,
+  changedInputs,
+  listed,
+} from "../../state/run-evidence.js";
 import { loadSessionPlan, sessionPlanPath } from "../../state/task-contract.js";
 import { resolveProjectRoot } from "../../utils/fs-utils.js";
 import { buildGraph, selectGraph } from "../../utils/graph.js";
@@ -116,6 +121,14 @@ export async function verifyResult(
         2,
       ),
     );
+    for (const receipt of receipts) {
+      if (receipt.before === receipt.after) continue;
+      const run = readAgentRun(root, runId);
+      const files = changedInputs(run, changedDuring(run, receipt));
+      console.error(
+        `${files.length > 0 ? listed(files) : "An input"} changed while ${receipt.checkId ?? receipt.command.join(" ")} ran, so this receipt does not count. Run the check again.`,
+      );
+    }
     if (
       receipts.some(
         (receipt) => receipt.exitCode !== 0 || receipt.before !== receipt.after,

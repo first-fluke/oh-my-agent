@@ -232,9 +232,14 @@ describe("session recovery", () => {
       },
     });
     expect(report.ok).toBe(false);
-    expect(report.tasks.map((task) => task.status)).toEqual([
-      "blocked",
-      "blocked",
+    expect(report.tasks).toMatchObject([
+      {
+        status: "blocked",
+        reason: expect.stringContaining(
+          "The evidence of the last run is old: a.txt is not as it was when acceptance ran",
+        ),
+      },
+      { status: "blocked", reason: expect.stringContaining("Not accepted: A") },
     ]);
   });
   it("recovers a dead managed attempt and retains its ancestry", async () => {
@@ -243,7 +248,10 @@ describe("session recovery", () => {
       join(runtimeStateDir(root, "agent-runs"), `${dead.runId}.json`),
       { ...dead, runnerPid: 2147483647 },
     );
-    expect(planSessionResume(root, "s1").tasks[0]?.status).toBe("ready");
+    expect(planSessionResume(root, "s1").tasks[0]).toMatchObject({
+      status: "ready",
+      reason: "The last run stopped without a claim",
+    });
     const report = await resumeSession({ root, sessionId: "s1", dispatch });
     expect(report.ok).toBe(true);
   });
@@ -260,8 +268,8 @@ describe("session recovery", () => {
     plan();
     const first = finishAgentRun(root, start("A").runId, 1);
     finishAgentRun(root, start("A", first.runId).runId, 1);
-    expect(planSessionResume(root, "s1", 2).tasks[0]?.reason).toBe(
-      "Attempt limit reached",
+    expect(planSessionResume(root, "s1", 2).tasks[0]?.reason).toMatch(
+      /^Attempt limit reached\. The last run is failed: its agent ended with exit code 1; /,
     );
   });
   it("rejects dependency cycles before dispatch", () => {
@@ -271,7 +279,7 @@ describe("session recovery", () => {
   it("counts independent run IDs against the same attempt budget", () => {
     finishAgentRun(root, start("A").runId, 1);
     finishAgentRun(root, start("A").runId, 1);
-    expect(planSessionResume(root, "s1", 2).tasks[0]?.reason).toBe(
+    expect(planSessionResume(root, "s1", 2).tasks[0]?.reason).toContain(
       "Attempt limit reached",
     );
   });
@@ -280,7 +288,7 @@ describe("session recovery", () => {
     finishAgentRun(root, start("A").runId, 1);
     finishAgentRun(root, start("A").runId, 1);
     expect(planSessionResume(root, "s1", 2).tasks[1]?.reason).toBe(
-      "Attempt limit reached",
+      "Attempt limit reached. Task has not run",
     );
   });
   it("rechecks a shared goal budget between dispatches", async () => {

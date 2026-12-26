@@ -3,12 +3,9 @@ import { join, posix } from "node:path";
 import { z } from "zod";
 import { AGENTS_RESULTS_DIR } from "../constants/paths.js";
 import { normalizeAgentId } from "../platform/agent-config/agent-ids.js";
-import {
-  type AgentRun,
-  isGeneratedEvidencePath,
-  listAgentRuns,
-} from "./agent-results.js";
+import { type AgentRun, listAgentRuns } from "./agent-results.js";
 import { emitEventWithMemory, getActiveSid, readIndex } from "./events.js";
+import { isGeneratedEvidencePath } from "./tree-snapshot.js";
 
 /**
  * Deterministic gate for the `/ultrawork` reviews. The workflow gives each due

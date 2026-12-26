@@ -52,6 +52,12 @@ import { atomicWriteJson, emitEvent } from "./events.js";
 import { recordHarnessEvolutionEvidence } from "./harness-evolution.js";
 import { runtimeStateDir } from "./project-runtime.js";
 import {
+  changedInputs,
+  checkProblems,
+  FilesNow,
+  inBrackets,
+} from "./run-evidence.js";
+import {
   contractStillCurrent,
   loadSessionPlan,
   loadTaskContract,
@@ -60,6 +66,7 @@ import {
   type TaskContract,
   TaskContractSchema,
 } from "./task-contract.js";
+import { isGeneratedEvidencePath, saveSnapshot } from "./tree-snapshot.js";
 
 export const AgentClaimSchema = z.object({
   status: z.enum(["completed", "partial", "blocked", "failed"]),
@@ -79,6 +86,8 @@ export interface VerificationReceipt {
   exitCode: number | null;
   before: string;
   after: string;
+  /** Names of the snapshots of what Git saw before and after the check. */
+  tree?: { before: string; after: string };
 }
 export interface AgentRun {
   schemaVersion: 1;
@@ -106,6 +115,8 @@ export interface AgentRun {
   exitCode?: number | null;
   before: string;
   after?: string;
+  /** Snapshots of what Git saw: at the claim, and at the start of a repair. */
+  tree?: { before?: string; after?: string };
   checks: VerificationReceipt[];
   changedFiles: string[];
   unresolved: string[];
@@ -131,6 +142,10 @@ export interface AgentRun {
 }
 
 const hashSchema = z.string().regex(/^[a-f0-9]{64}$/);
+const treesSchema = z.object({ before: hashSchema, after: hashSchema });
+/** How the open points begin that `finish` itself adds because of the checks. */
+export const STALE_EVIDENCE = "Verification failed or evidence became stale";
+export const MISSING_CHECKS = "Missing declared checks";
 export const RunSchema = z.object({
   schemaVersion: z.literal(1),
   runId: z.string().uuid(),
@@ -152,6 +167,7 @@ export const RunSchema = z.object({
   exitCode: z.number().int().nullable().optional(),
   before: hashSchema,
   after: hashSchema.optional(),
+  tree: treesSchema.partial().optional(),
   checks: z.array(
     z.object({
       command: z.array(z.string()).min(1),
@@ -162,6 +178,7 @@ export const RunSchema = z.object({
       exitCode: z.number().int().nullable(),
       before: hashSchema,
       after: hashSchema,
+      tree: treesSchema.optional(),
     }),
   ),
   changedFiles: z.array(z.string()),
@@ -190,12 +207,6 @@ export const RunSchema = z.object({
     .optional(),
 });
 
-const generated =
-  /^(?:\.agents\/(?:state|results)(?:\/|$)|\.serena\/memories(?:\/|$)|\.(?:opencode|kilo)\/agents\/oma-spawn-[^/]+\.md$)/;
-/** Run evidence and coordination files, which are never product changes. */
-export function isGeneratedEvidencePath(name: string): boolean {
-  return generated.test(name.replaceAll("\\", "/"));
-}
 function digest(content: string | Buffer): string {
   return createHash("sha256").update(content).digest("hex");
 }
@@ -210,7 +221,11 @@ export function workspaceFingerprint(
     const root = resolve(workspace);
     const hash = createHash("sha256");
     const visit = (name: string) => {
-      if (generated.test(name) || name === ".git" || name.startsWith(".git/"))
+      if (
+        isGeneratedEvidencePath(name) ||
+        name === ".git" ||
+        name.startsWith(".git/")
+      )
         return;
       const file = resolve(root, name);
       hash.update(`${name}\0`);
@@ -285,7 +300,7 @@ export function workspaceFingerprint(
       })) {
         if ([".git", "node_modules"].includes(entry.name)) continue;
         const name = dir ? `${dir}/${entry.name}` : entry.name;
-        if (generated.test(name)) continue;
+        if (isGeneratedEvidencePath(name)) continue;
         if (entry.isDirectory()) walk(name);
         else files.push(name);
       }
@@ -294,7 +309,7 @@ export function workspaceFingerprint(
   }
   const hash = createHash("sha256").update(`${head}\0`);
   for (const name of [...new Set(files)]
-    .filter((name) => !generated.test(name))
+    .filter((name) => !isGeneratedEvidencePath(name))
     .sort()) {
     hash.update(`${name}\0`);
     try {
@@ -420,6 +435,7 @@ export function beginAgentRun(args: {
         if (!canRepairEvidence(history, plan.max_attempts))
           throw new Error(evidenceFailureHandoff(previous, false));
         run.evidenceRepair = true;
+        run.tree = { before: noteTree(run) };
       }
       pinSessionPlan(args.root, args.sessionId);
     }
@@ -539,15 +555,22 @@ function prepareVerification(
     cwd: directory,
   });
   const startedAt = new Date().toISOString();
-  const before = runFingerprint(run);
+  const now = new FilesNow();
   return {
     run,
     directory,
     declared,
     startedAt,
-    before,
+    before: now.inputs(run),
+    treeBefore: noteTree(run, now),
     prepared,
   };
+}
+
+/** Keep what Git sees around the checks of a run, unless it cannot tell. */
+function noteTree(run: AgentRun, now = new FilesNow()): string | undefined {
+  const tree = now.tree(run);
+  return tree ? saveSnapshot(run.artifactRoot, tree) : undefined;
 }
 
 function recordVerification(
@@ -557,7 +580,9 @@ function recordVerification(
   context: ReturnType<typeof prepareVerification>,
   exitCode: number | null,
 ): VerificationReceipt {
-  const { run, directory, declared, startedAt, before } = context;
+  const { run, directory, declared, startedAt, before, treeBefore } = context;
+  const now = new FilesNow();
+  const treeAfter = noteTree(run, now);
   const receipt: VerificationReceipt = {
     command,
     cwd: directory,
@@ -566,7 +591,10 @@ function recordVerification(
     finishedAt: new Date().toISOString(),
     exitCode,
     before,
-    after: runFingerprint(run),
+    after: now.inputs(run),
+    ...(treeBefore && treeAfter
+      ? { tree: { before: treeBefore, after: treeAfter } }
+      : {}),
   };
   // Re-read to preserve prior receipts; verification commands run serially per run.
   withStateIndexLock(root, () => {
@@ -772,7 +800,9 @@ export function finishAgentRun(
   claim?: unknown,
   options: { logPath?: string; stopReason?: "cancelled" | "timed_out" } = {},
 ): AgentRun {
-  const after = runFingerprint(readAgentRun(root, runId));
+  const now = new FilesNow();
+  const after = now.inputs(readAgentRun(root, runId));
+  const treeAfter = noteTree(readAgentRun(root, runId), now);
   let newlyFinished = false;
   const finished = withStateIndexLock(root, () => {
     const run = readAgentRun(root, runId);
@@ -780,6 +810,7 @@ export function finishAgentRun(
     run.exitCode = exitCode;
     run.finishedAt = new Date().toISOString();
     run.after = after;
+    if (treeAfter) run.tree = { ...run.tree, after: treeAfter };
     if (options.logPath) {
       const output = preserveRunOutput(root, runId, options.logPath);
       if (output) run.output = output;
@@ -812,7 +843,9 @@ export function finishAgentRun(
           );
         } else if (run.checks.length > 0 && !hasCurrentChecks(run)) {
           run.status = "failed";
-          run.unresolved.push("Verification failed or evidence became stale");
+          run.unresolved.push(
+            `${STALE_EVIDENCE}: ${checkProblems(run, now).join("; ")}`,
+          );
         } else if (run.unresolved.length > 0) {
           run.status = "partial";
         } else if (
@@ -821,7 +854,7 @@ export function finishAgentRun(
         ) {
           run.status = "partial";
           run.unresolved.push(
-            "Missing declared checks: create acceptance_criteria and required_checks in the session plan, then verify a new run",
+            `${MISSING_CHECKS}: ${checkProblems(run, now).join("; ")}`,
           );
         }
       }
@@ -876,8 +909,9 @@ export function finishAgentRun(
     }
     if (run.evidenceRepair && run.before !== run.after) {
       run.status = "failed";
+      const files = changedInputs(run, now.changedSince(run, run.tree?.before));
       run.unresolved.push(
-        "Evidence repair changed product inputs; preserve the product and report the unresolved work",
+        `Evidence repair changed product inputs${inBrackets(files)}; preserve the product and report the unresolved work`,
       );
     }
     atomicWriteJson(runPath(root, runId), run);
@@ -912,7 +946,7 @@ export function finishAgentRun(
   return finished;
 }
 
-function hasCurrentDecisionRequirements(run: AgentRun): boolean {
+export function hasCurrentDecisionRequirements(run: AgentRun): boolean {
   return (
     JSON.stringify(
       loadTaskDecisionRequirements(run.artifactRoot, run.sessionId, run.taskId),
@@ -986,13 +1020,14 @@ export function listAgentRuns(root: string): AgentRun[] {
 export function resultEvidenceValid(
   run: AgentRun,
   requireChecks = true,
+  now = new FilesNow(),
 ): boolean {
   try {
     return (
       run.status === "completed" &&
       run.exitCode === 0 &&
       run.unresolved.length === 0 &&
-      run.after === runFingerprint(run) &&
+      run.after === now.inputs(run) &&
       contractStillCurrent(
         run.artifactRoot,
         run.sessionId,
@@ -1029,14 +1064,16 @@ export function goalRuns(
 
 export function classifyRunFailure(
   run: AgentRun,
+  now = new FilesNow(),
 ): "PRODUCT_FAILURE" | "WORKFLOW_EVIDENCE_FAILURE" | null {
-  if (run.status === "running" || resultEvidenceValid(run)) return null;
+  if (run.status === "running" || resultEvidenceValid(run, true, now))
+    return null;
   try {
     // Invalid claims and missing artifacts add a diagnostic, not a product finding.
     if (
       run.exitCode === 0 &&
       hasCurrentChecks(run) &&
-      run.after === runFingerprint(run) &&
+      run.after === now.inputs(run) &&
       run.unresolved.every(
         (issue) =>
           issue.startsWith("Missing or invalid structured result:") ||
@@ -1052,7 +1089,7 @@ export function classifyRunFailure(
 }
 
 /** Delivered files that are not, byte for byte, what the claim named. */
-function changedDeliveries(
+export function changedDeliveries(
   run: AgentRun,
 ): { name: string; claimed: string; current: string | null }[] {
   return Object.entries(run.artifacts).flatMap(([name, claimed]) => {
@@ -1114,13 +1151,6 @@ export function evidenceFailureHandoff(
       : `The record of the run is ${runPath(run.artifactRoot, run.runId)}.`,
     newRun,
   ].join(" ");
-}
-
-export function runFingerprint(run: AgentRun): string {
-  return workspaceFingerprint(
-    run.contract?.inputs ? run.artifactRoot : run.workspace,
-    run.contract?.inputs,
-  );
 }
 
 export function verifyRequiredChecks(

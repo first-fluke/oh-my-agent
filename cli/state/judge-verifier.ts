@@ -10,12 +10,12 @@ import { normalizeAgentId } from "../platform/agent-config/agent-ids.js";
 import type { OmaConfig } from "../platform/agent-config.js";
 import {
   type AgentRun,
-  isGeneratedEvidencePath,
   listAgentRuns,
   resultEvidenceValid,
-  runFingerprint,
 } from "./agent-results.js";
 import { emitEventWithMemory, getActiveSid, readIndex } from "./events.js";
+import { changedInputs, FilesNow, inBrackets } from "./run-evidence.js";
+import { isGeneratedEvidencePath } from "./tree-snapshot.js";
 
 /**
  * Deterministic gate for the `/oma-mode` judge (oma-mode.md Step 5). The
@@ -191,8 +191,11 @@ function invalidRunReason(run: AgentRun, report: string): string {
   if (recorded !== current)
     return `the judge report changed after ${id} recorded it`;
   try {
-    if (run.after !== runFingerprint(run))
-      return `the workspace changed after ${id} finished; its verdict covers an older tree`;
+    const now = new FilesNow();
+    if (run.after !== now.inputs(run)) {
+      const files = changedInputs(run, now.changedSince(run, run.tree?.after));
+      return `the workspace changed after ${id} finished${inBrackets(files)}; its verdict covers an older tree`;
+    }
   } catch {
     // Fall through to the generic reason.
   }
