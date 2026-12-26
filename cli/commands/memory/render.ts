@@ -205,6 +205,8 @@ export function printMemoryGc(json: boolean, args: MemoryGcOptions): void {
     `Sessions: pruned ${result.prunedSessions.length}, kept ${result.keptSessions} (keep ${result.keep})`,
     result.prunedOrphanSessions.length > 0 &&
       `Orphaned sessions (project removed): pruned ${result.prunedOrphanSessions.length}`,
+    result.prunedRunFiles.length > 0 &&
+      `Copies and snapshots of old agent runs: pruned ${result.prunedRunFiles.length}`,
     `Serena: pruned ${result.prunedSerena.length}, kept ${result.keptSerena} (max-age ${result.maxAgeDays}d)`,
     block("Pruned sessions", result.prunedSessions),
     block("Pruned Serena files", result.prunedSerena),

@@ -18,14 +18,17 @@ import { sha256Hex } from "../utils/hash.js";
 import { joinNames } from "../utils/join-names.js";
 import { isPathWithin } from "../utils/run-dir.js";
 import { atomicWriteFileSync } from "../utils/safe-write.js";
-import type { AgentRun } from "./agent-results.js";
+import { type AgentRun, claimantOf } from "./agent-results.js";
 import { runtimeStateDir } from "./project-runtime.js";
 
 /** A claim leaves no copy of a larger file. */
 const LARGEST_COPY = 10 * 1024 * 1024;
 
+/** The folder of the copies, beside the records of the runs. */
+export const COPIES = "files";
+
 const copyPath = (root: string, hash: string) =>
-  join(runtimeStateDir(root, "agent-runs"), "files", hash);
+  join(runtimeStateDir(root, "agent-runs"), COPIES, hash);
 
 /** The content with this hash, or null when OMA has no copy of it. */
 export function readCopy(root: string, hash: string): Buffer | null {
@@ -79,6 +82,18 @@ function contentOf(file: string): Buffer | null {
   return lstatSync(file, { throwIfNoEntry: false }) ? readFileSync(file) : null;
 }
 
+/** The mode of a script that is gone. Git knows it when it has the file. */
+function modeInGit(root: string, name: string): number | undefined {
+  const { stdout } = runGit(root, [
+    "--literal-pathspecs",
+    "ls-files",
+    "--stage",
+    "--",
+    name,
+  ]);
+  return stdout.startsWith("100755 ") ? 0o755 : undefined;
+}
+
 export interface RestoredFile {
   name: string;
   /** SHA-256 at the claim. */
@@ -87,6 +102,8 @@ export interface RestoredFile {
   found: string | null;
   /** Whether it has the claimed content now. */
   asClaimed: boolean;
+  /** The run that has claimed the content which this command found. */
+  claimedBy?: Pick<AgentRun, "sessionId" | "taskId" | "runId">;
   /** Where a copy of the content lies that was replaced. */
   replaced?: string;
   /** Why it cannot be brought back. */
@@ -96,7 +113,7 @@ export interface RestoredFile {
 function restoreFile(
   run: AgentRun,
   name: string,
-  dryRun: boolean,
+  { named, dryRun }: { named: boolean; dryRun: boolean },
 ): RestoredFile {
   const root = run.artifactRoot;
   const claimed = run.artifacts[name] as string;
@@ -107,14 +124,23 @@ function restoreFile(
     file.found = present && sha256Hex(present);
     file.asClaimed = file.found === claimed;
     if (file.asClaimed) return file;
+    const other = claimantOf(run, name, file.found);
+    if (other) {
+      const { sessionId, taskId, runId } = other;
+      file.claimedBy = { sessionId, taskId, runId };
+    }
     const content = readCopy(root, claimed);
     if (!content)
       throw new Error(
         "OMA has no copy of the claimed content. It keeps none of a file above 10 MB, and older releases kept none at all",
       );
-    if (dryRun) return file;
+    if (dryRun || (other && !named)) return file;
     if (present) file.replaced = keepCopy(root, present);
-    atomicWriteFileSync(target, content);
+    atomicWriteFileSync(
+      target,
+      content,
+      present ? {} : { mode: modeInGit(root, name) },
+    );
     file.asClaimed = true;
   } catch (error) {
     file.problem = (error as Error).message;
@@ -124,8 +150,9 @@ function restoreFile(
 
 /**
  * Bring delivered files back as a run claimed them, byte for byte: these, or
- * all of them. It never writes through a link, and never without a copy of what
- * it replaces. A dry run writes nothing.
+ * all of them but those whose present content another run has claimed. It never
+ * writes through a link, and never without a copy of what it replaces. A dry run
+ * writes nothing.
  */
 export function restoreDelivered(
   run: AgentRun,
@@ -142,8 +169,9 @@ export function restoreDelivered(
     throw new Error(
       `Run ${run.runId} did not deliver ${joinNames(unknown) || "any file"}${delivered.length > 0 ? `, but ${joinNames(delivered)}` : ""}`,
     );
-  return [...new Set(names.length > 0 ? known : delivered)].map((name) =>
-    restoreFile(run, name as string, dryRun),
+  const named = names.length > 0;
+  return [...new Set(named ? known : delivered)].map((name) =>
+    restoreFile(run, name as string, { named, dryRun }),
   );
 }
 

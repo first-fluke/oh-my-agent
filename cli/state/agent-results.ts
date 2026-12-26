@@ -1334,6 +1334,47 @@ export function changedDeliveries(
   });
 }
 
+/** `run R of task T`, with its session when that is another one. */
+export function runOfTask(
+  {
+    runId,
+    taskId,
+    sessionId,
+  }: Pick<AgentRun, "runId" | "taskId" | "sessionId">,
+  hereIn: string,
+): string {
+  const elsewhere = sessionId === hereIn ? "" : ` in session ${sessionId}`;
+  return `run ${runId} of task ${taskId}${elsewhere}`;
+}
+
+/**
+ * The run that has claimed this content of a delivered file: that of another
+ * task, as with a changelog that several of them go on writing, or a newer one
+ * of the same task. Only the last run of a task counts.
+ */
+export function claimantOf(
+  run: AgentRun,
+  name: string,
+  content: string | null,
+): AgentRun | undefined {
+  if (!content) return undefined;
+  const place = resolve(run.artifactRoot, name);
+  const last = new Map(
+    listAgentRuns(run.artifactRoot).map((one) => [
+      JSON.stringify([one.sessionId, one.taskId]),
+      one,
+    ]),
+  );
+  return [...last.values()].find(
+    ({ runId, artifactRoot, artifacts }) =>
+      runId !== run.runId &&
+      Object.entries(artifacts).some(
+        ([file, hash]) =>
+          hash === content && resolve(artifactRoot, file) === place,
+      ),
+  );
+}
+
 /** A goal gets one run that repairs its evidence, within its attempts. */
 export function canRepairEvidence(
   history: AgentRun[],
@@ -1384,9 +1425,20 @@ export function evidenceFailureHandoff(
         ]
       : []),
   ].join(" ");
-  const ways = repairLeft
-    ? `${compare} Then take one of two ways. 1. The claimed content was right: ${back} 2. The new content is right, or you make the file again: claim it in a new run.`
-    : `${compare} If the claimed content was right, ${back}`;
+  const ways = [
+    compare,
+    repairLeft
+      ? `Then take one of two ways. 1. The claimed content was right: ${back} 2. The new content is right, or you make the file again: claim it in a new run.`
+      : `If the claimed content was right, ${back}`,
+    ...files.flatMap(({ name, current }) => {
+      const other = claimantOf(run, name, current);
+      return other
+        ? [
+            `But ${runOfTask(other, run.sessionId)} has claimed the content of ${name} that is there now. Bringing the old one back would break that claim, so ${restore} leaves this file as it is${repairLeft ? ": take the second way for it" : ""}.`,
+          ]
+        : [];
+    }),
+  ].join(" ");
   return [
     `WORKFLOW_EVIDENCE_FAILURE: the checks of run ${run.runId} passed and nothing that they cover has changed, but ${problem}.`,
     "Leave the product and the plan as they are.",

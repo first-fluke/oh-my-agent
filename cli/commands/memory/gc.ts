@@ -132,6 +132,7 @@ export function garbageCollectLocalState(
     scope === "serena"
       ? {
           pruned: [],
+          prunedRunFiles: [],
           kept: 0,
           retainedSessionIds: new Set([
             ...activeSessionIds(baseDir),
@@ -142,7 +143,9 @@ export function garbageCollectLocalState(
   // Sessions of projects that no longer exist are never reached by the
   // per-project sweep above; collect them with the session scope.
   const orphans =
-    scope === "serena" ? { pruned: [] } : gcOrphanSessions({ dryRun, nowMs });
+    scope === "serena"
+      ? { pruned: [], prunedRunFiles: [] }
+      : gcOrphanSessions({ dryRun, nowMs });
   const coordination =
     scope === "sessions"
       ? { pruned: [], kept: 0 }
@@ -154,17 +157,28 @@ export function garbageCollectLocalState(
           sessions.retainedSessionIds,
         );
 
+  const prunedRunFiles = [
+    ...sessions.prunedRunFiles,
+    ...orphans.prunedRunFiles,
+  ];
   const total =
-    sessions.pruned.length + orphans.pruned.length + coordination.pruned.length;
+    sessions.pruned.length +
+    orphans.pruned.length +
+    prunedRunFiles.length +
+    coordination.pruned.length;
   const verb = dryRun ? "would prune" : "pruned";
   const orphanPart =
     orphans.pruned.length > 0
       ? `, ${orphans.pruned.length} orphaned session(s) of removed projects`
       : "";
+  const runFilesPart =
+    prunedRunFiles.length > 0
+      ? `, ${prunedRunFiles.length} file(s) of old runs`
+      : "";
   const message =
     total === 0
       ? "Nothing to prune"
-      : `${verb} ${sessions.pruned.length} session(s)${orphanPart} and ${coordination.pruned.length} coordination file(s)`;
+      : `${verb} ${sessions.pruned.length} session(s)${orphanPart}${runFilesPart} and ${coordination.pruned.length} coordination file(s)`;
 
   return {
     baseDir,
@@ -175,6 +189,7 @@ export function garbageCollectLocalState(
     prunedSessions: sessions.pruned,
     keptSessions: sessions.kept,
     prunedOrphanSessions: orphans.pruned,
+    prunedRunFiles,
     // Public result keys remain for CLI/API compatibility.
     prunedSerena: coordination.pruned,
     keptSerena: coordination.kept,

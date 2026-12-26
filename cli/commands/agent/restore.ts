@@ -1,4 +1,4 @@
-import { readAgentRun } from "../../state/agent-results.js";
+import { readAgentRun, runOfTask } from "../../state/agent-results.js";
 import {
   changeSinceClaim,
   restoreDelivered,
@@ -13,13 +13,12 @@ export function restoreFiles(
 ): void {
   const run = readAgentRun(root ?? resolveProjectRoot(process.cwd()), runId);
   const files = restoreDelivered(run, names, dryRun);
+  const open = files.filter(({ asClaimed, problem }) => !asClaimed && !problem);
   if (dryRun)
     process.stderr.write(
       changeSinceClaim(
         run,
-        files
-          .filter(({ asClaimed, problem }) => !asClaimed && !problem)
-          .map(({ name }) => name),
+        open.map(({ name }) => name),
       ),
     );
   for (const { name, problem, replaced } of files) {
@@ -27,6 +26,13 @@ export function restoreFiles(
     if (replaced)
       console.error(`${name} is as claimed again. What was there: ${replaced}`);
   }
+  if (names.length === 0)
+    for (const { name, claimedBy } of open)
+      if (claimedBy)
+        console.error(
+          `${name} ${dryRun ? "would stay" : "stays"} as it is, because ${runOfTask(claimedBy, run.sessionId)} has claimed what is there now. To bring the older content back all the same, name the file.`,
+        );
   console.log(JSON.stringify({ runId, files }, null, 2));
-  if (files.some(({ problem }) => problem)) process.exitCode = 1;
+  if (files.some(({ problem }) => problem) || (!dryRun && open.length > 0))
+    process.exitCode = 1;
 }

@@ -96,6 +96,47 @@ describe("a delivered file", () => {
     );
   });
 
+  describe("that several runs deliver", () => {
+    const log = "CHANGELOG.md";
+    const by = (taskId: string, text: string): AgentRun => {
+      app.write(log, text);
+      return app.finish(app.begin(taskId), { artifacts: [log] });
+    };
+    beforeEach(() => {
+      app.plan(studyTask(), studyTask({ id: "c" }));
+    });
+
+    it("stays when another task has claimed what is there now", () => {
+      const first = by("t", "one\n");
+      const second = by("c", "one\ntwo\n");
+      app.write(patch, "changed");
+      const { sessionId, taskId, runId } = second;
+      const claimedBy = { sessionId, taskId, runId };
+      expect(restoreDelivered(first)).toMatchObject([
+        { name: log, asClaimed: false, claimedBy },
+      ]);
+      expect(app.read(log)).toBe("one\ntwo\n");
+      // Whoever names the file means it.
+      expect(restoreDelivered(first, [log])).toMatchObject([
+        { asClaimed: true, claimedBy, replaced: copy("one\ntwo\n") },
+      ]);
+      expect(app.read(log)).toBe("one\n");
+    });
+
+    it("counts only the last run of a task", () => {
+      const first = by("t", "one\n");
+      const second = by("t", "two\n");
+      expect(restoreDelivered(first)).toMatchObject([
+        { asClaimed: false, claimedBy: { runId: second.runId } },
+      ]);
+      app.write(log, "one\n");
+      const [file] = restoreDelivered(second);
+      expect(file).toMatchObject({ asClaimed: true });
+      expect(file?.claimedBy).toBeUndefined();
+      expect(app.read(log)).toBe("two\n");
+    });
+  });
+
   it("stays as it is when OMA has no copy of the claimed content", () => {
     const large = Buffer.alloc(10 * 1024 * 1024 + 1, "a");
     writeFileSync(path("large.txt"), large);
@@ -135,13 +176,28 @@ describe("a delivered file", () => {
   });
 
   describe.skipIf(process.platform === "win32")("with a mode", () => {
-    it("keeps it, and its copy is for the owner alone", () => {
+    const mode = (file: string) => statSync(file).mode & 0o777;
+    const script = () => {
       app.write("run.sh", "echo 1\n");
       chmodSync(path("run.sh"), 0o755);
+    };
+
+    it("gets it from Git when the script is gone", () => {
+      script();
+      app.commit();
+      const run = deliver("run.sh", "README.md");
+      const before = [path("run.sh"), path("README.md")].map(mode);
+      rmSync(path("run.sh"));
+      rmSync(path("README.md"));
+      restoreDelivered(run);
+      expect([path("run.sh"), path("README.md")].map(mode)).toEqual(before);
+    });
+
+    it("keeps it, and its copy is for the owner alone", () => {
+      script();
       const run = deliver("run.sh");
       app.write("run.sh", "echo 2\n");
       restoreDelivered(run);
-      const mode = (file: string) => statSync(file).mode & 0o777;
       expect(app.read("run.sh")).toBe("echo 1\n");
       expect(mode(path("run.sh"))).toBe(0o755);
       expect(mode(copy("echo 1\n"))).toBe(0o600);
