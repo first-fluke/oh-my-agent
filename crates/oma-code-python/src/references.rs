@@ -27,7 +27,7 @@ use crate::files::Files;
 use crate::fixtures::{asking, is_given};
 use crate::influence::Doubts;
 use crate::meaning::{self, Led, is_of_module};
-use crate::mentions::{Asked, Look, Mention, Mentions, Scope, quoted};
+use crate::mentions::{Asked, Look, Mention, Mentions, Scope, imports, quoted};
 use crate::setup::{Setup, Step};
 use crate::tokens::{Kind, Role, Tokens};
 use crate::ty::{Spot, Target, Ty, Type};
@@ -217,8 +217,17 @@ impl Search<'_> {
         let mut places = BTreeSet::new();
         for path in inside {
             let tokens = self.files.tokens(path)?;
+            // A file that has it by its name can bind the name in more ways than a mention shows. Elsewhere only a
+            // mention can lead there. A test gets a fixture by its name alone.
+            let is_declaring = asked.declared.iter().any(|spot| spot.path == **path);
+            let is_there = |name: &&String| {
+                is_declaring
+                    || asked.fixture.is_some()
+                    || asked.scope == Scope::Module && imports(&tokens, name)
+            };
+            let there: Vec<_> = names.iter().filter(is_there).collect();
             places.extend(named(path, &tokens, 0..tokens.len(), |name| {
-                names.contains(name)
+                there.iter().any(|there| *there == name)
             }));
             if asked.scope == Scope::Local {
                 // It has no mentions.
@@ -228,10 +237,10 @@ impl Search<'_> {
         let mentioned = mentions
             .iter()
             .filter(|mention| inside.contains(&mention.spot.path));
-        let types = mentioned
+        let leading = mentioned
             .clone()
-            .filter(|mention| matches!(mention.look, Look::Type | Look::Quoted));
-        places.extend(types.map(|mention| mention.spot.clone()));
+            .filter(|mention| matches!(mention.look, Look::Name | Look::Type | Look::Quoted));
+        places.extend(leading.map(|mention| mention.spot.clone()));
         let places = Vec::from_iter(places);
         let found = ty.definitions(&places)?;
         let mentioned: HashSet<_> = mentioned.map(|mention| &mention.spot).collect();
