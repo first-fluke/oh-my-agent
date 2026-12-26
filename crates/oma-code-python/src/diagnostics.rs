@@ -158,6 +158,7 @@ fn judge(path: &ProjectPath, said: Said<Vec<Finding>>) -> (Vec<Diagnostic>, Opti
             severity: found.severity,
             code: found.code,
             message,
+            doubt: None,
         }
     });
     let why = broken.map(|why| {

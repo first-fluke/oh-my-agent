@@ -564,7 +564,7 @@ impl<'a> Desk<'a> {
     }
 
     /// What the compiler of a language says about its files; where there is an earlier text, only what it
-    /// did not say about that one.
+    /// did not say about that one. What nobody can be sure of is open.
     fn check(
         &mut self,
         language: Language,
@@ -586,28 +586,34 @@ impl<'a> Desk<'a> {
         let texts: Vec<_> = texts.collect();
         let checked = self.engine(language).diagnostics(self.context, &texts)?;
         let checked = one_each(checked, texts.len())?;
-        Ok(checked.map(|mut now| {
+        checked.and_then(|mut now| {
             let before = now.split_off(files.len());
             let before = old.into_iter().zip(before);
             let mut before: BTreeMap<_, _> = before
                 .map(|((path, text), checked)| (path, (text, checked)))
                 .collect();
-            let mut all = Vec::new();
+            let (mut all, mut open) = (Vec::new(), Vec::new());
             for (path, now) in files.iter().zip(now) {
                 let Checked::Analysed(mut now) = now else {
                     self.excluded.push(path.clone());
                     continue;
                 };
                 now.retain(|found| found.severity <= severity);
-                all.extend(match before.remove(path) {
+                let now = match before.remove(path) {
                     Some((text, Checked::Analysed(before))) => {
                         self.new_since(path, now, text, &before)
                     }
                     Some((_, Checked::Excluded)) | None => now,
-                });
+                };
+                for found in now {
+                    match in_doubt(&found) {
+                        Some(doubt) => open.push(doubt),
+                        None => all.push(found),
+                    }
+                }
             }
-            all
-        }))
+            Ok(Found::new(all, open))
+        })
     }
 
     /// The files of the question that a compiler looks at, by language.
@@ -700,6 +706,18 @@ fn items<T>(found: &Found<T>) -> &T {
         Found::Complete(all) => all.items(),
         Found::Incomplete(some) => some.items(),
     }
+}
+
+/// The place that is open when only some settings make a problem of what was found there, and nobody knows whether these
+/// count.
+fn in_doubt(found: &Diagnostic) -> Option<Open> {
+    let doubt = found.doubt.as_ref()?;
+    let message = found.message.lines().next().unwrap_or_default();
+    let message = message.trim_end_matches('.');
+    let code = found.code.iter().map(|code| format!("{code} "));
+    let message = format!("{doubt}: {}{message}", code.collect::<String>());
+    let (path, at) = (found.path.clone(), found.span.from);
+    Some(Open::at(path, at, Why::Undecided, message))
 }
 
 /// An engine gives one result for each place or text. Any other number would mix them up in silence.

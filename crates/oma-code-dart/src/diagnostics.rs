@@ -344,6 +344,7 @@ impl Check<'_> {
                     severity: one.severity,
                     code: Some(one.code),
                     message: one.message,
+                    doubt: None,
                 }
             });
             self.all[number] = Checked::Analysed(found.collect());

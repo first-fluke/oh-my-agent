@@ -253,6 +253,7 @@ impl<'q> Check<'q> {
                 severity: one.severity(),
                 code: Some(one.code.to_string()),
                 message: message(checker, &one),
+                doubt: None,
             });
             let mut found: Vec<_> = found.collect();
             found.sort_by(|a, b| {
