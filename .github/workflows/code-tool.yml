@@ -17,14 +17,6 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  # A newer commit of a pull request makes the older run useless. On main a run
-  # goes on to its end, and of the commits that wait behind it GitHub keeps only
-  # the newest. That is enough: each of them has passed the same checks in its
-  # pull request, and here it matters that all of them are right together.
-  group: code-tool-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
-
 defaults:
   run:
     shell: bash
@@ -33,6 +25,15 @@ defaults:
 jobs:
   check:
     name: ${{ matrix.os }}
+    concurrency:
+      # A newer commit of a pull request makes the older run useless. On main a
+      # job goes on to its end, and of the commits that wait behind it GitHub
+      # keeps only the newest. That is enough: each of them has passed the same
+      # checks in its pull request, and here it matters that all of them are
+      # right together. Each system waits for itself: a runner with macOS can
+      # take an hour to come.
+      group: code-tool-${{ github.ref }}-${{ matrix.os }}
+      cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
     strategy:
       fail-fast: false
       matrix:
