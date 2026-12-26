@@ -542,6 +542,8 @@ fn a_runtime_fallback_for_a_type_checking_import() {
         "Cart = Box = Any",
         "Cart: type = Any",
         "Cart, Box = Any, Any",
+        "type Cart = int",
+        "print(Cart := Any)",
     ] {
         for (start, indent) in [("", ""), ("def run():\n", "    ")] {
             let app = format!(

@@ -22,11 +22,45 @@ pub enum Kind {
 
 #[derive(Debug, Clone, Copy)]
 struct Token {
-    kind: Kind,
     from: u32,
     to: u32,
-    /// The bracket that is open here, as the number of its token.
-    within: Option<u32>,
+    /// Two low bits for the kind, then one plus the number of the enclosing
+    /// bracket, or zero outside brackets. Every token takes at least one byte
+    /// and the core reads files up to 512 MiB, so 30 bits suffice.
+    tag: u32,
+}
+
+impl Token {
+    fn new(kind: Kind, from: u32, to: u32, within: Option<u32>) -> Self {
+        let bracket = within.map_or(0, |at| at + 1);
+        let bits = bracket
+            .checked_mul(4)
+            .expect("a bracket number fits in 30 bits");
+        let kind = match kind {
+            Kind::Name => 0,
+            Kind::Text => 1,
+            Kind::Sign => 2,
+            Kind::End => 3,
+        };
+        Self {
+            from,
+            to,
+            tag: bits | kind,
+        }
+    }
+
+    fn kind(self) -> Kind {
+        match self.tag & 3 {
+            0 => Kind::Name,
+            1 => Kind::Text,
+            2 => Kind::Sign,
+            _ => Kind::End,
+        }
+    }
+
+    fn within(self) -> Option<usize> {
+        ((self.tag >> 2) as usize).checked_sub(1)
+    }
 }
 
 /// What a name does at a place.
@@ -146,7 +180,7 @@ impl Tokens {
     }
 
     pub fn kind(&self, token: usize) -> Option<Kind> {
-        self.all.get(token).map(|token| token.kind)
+        self.all.get(token).map(|token| token.kind())
     }
 
     pub fn range(&self, token: usize) -> Range<usize> {
@@ -157,7 +191,7 @@ impl Tokens {
     /// A token as it is written. Empty when there is none, also for the end of a statement.
     pub fn text(&self, token: usize) -> &str {
         match self.all.get(token) {
-            Some(token) if token.kind != Kind::End => {
+            Some(token) if token.kind() != Kind::End => {
                 &self.source.as_str()[token.from as usize..token.to as usize]
             }
             _ => "",
@@ -188,7 +222,7 @@ impl Tokens {
 
     /// The bracket around a token.
     pub fn bracket(&self, token: usize) -> Option<usize> {
-        self.all[token].within.map(|bracket| bracket as usize)
+        self.all[token].within()
     }
 
     /// The content of a text without its prefix and quotes, as it is written.
@@ -308,7 +342,7 @@ impl Tokens {
         let Some(token) = self.at(offset) else {
             return Role::Comment;
         };
-        match self.all[token].kind {
+        match self.all[token].kind() {
             Kind::Name => self.role_of(token),
             Kind::Text => Role::Text,
             Kind::Sign | Kind::End => Role::Comment,
@@ -422,7 +456,7 @@ impl Tokens {
         let Some(called) = bracket.checked_sub(1) else {
             return false;
         };
-        match self.all[called].kind {
+        match self.all[called].kind() {
             Kind::Name => true,
             Kind::Sign => matches!(self.text(called), ")" | "]" | "}"),
             Kind::Text | Kind::End => false,
@@ -492,9 +526,9 @@ impl Tokens {
     /// The first of these signs from a token on, in the same bracket and the same statement. The end of the bracket can be
     /// one of them.
     pub fn end_of_part(&self, token: usize, signs: &[&str]) -> Option<usize> {
-        let around = self.all.get(token)?.within;
+        let around = self.all.get(token)?.within();
         let mut behind = (token..self.len()).take_while(|at| self.kind(*at) != Some(Kind::End));
-        behind.find(|at| self.all[*at].within == around && signs.contains(&self.text(*at)))
+        behind.find(|at| self.all[*at].within() == around && signs.contains(&self.text(*at)))
     }
 
     /// Does a type stand behind this name or attribute, as in `total: int = 1` and `self.total: int`?
@@ -1999,7 +2033,8 @@ impl<'t> Reader<'t> {
             } else {
                 self.code();
             }
-            if self.all.len() > before && self.all.last().is_some_and(|last| last.kind == Kind::End)
+            if self.all.len() > before
+                && self.all.last().is_some_and(|last| last.kind() == Kind::End)
             {
                 break;
             }
@@ -2027,12 +2062,12 @@ impl<'t> Reader<'t> {
 
     fn push(&mut self, kind: Kind, length: usize) {
         let small = |offset: usize| u32::try_from(offset).expect("a text has less than 4 GiB");
-        self.all.push(Token {
+        self.all.push(Token::new(
             kind,
-            from: small(self.at),
-            to: small(self.at + length),
-            within: self.brackets.last().copied(),
-        });
+            small(self.at),
+            small(self.at + length),
+            self.brackets.last().copied(),
+        ));
         self.at += length;
     }
 
@@ -2042,7 +2077,7 @@ impl<'t> Reader<'t> {
         match byte {
             b'\n' | b'\r' | b';' => {
                 let ends = self.brackets.is_empty() && !self.all.is_empty();
-                if ends && self.all.last().is_some_and(|last| last.kind != Kind::End) {
+                if ends && self.all.last().is_some_and(|last| last.kind() != Kind::End) {
                     self.push(Kind::End, 1);
                 } else {
                     self.at += 1;
@@ -2305,6 +2340,19 @@ mod tests {
         text.match_indices("total")
             .map(|(offset, _)| tokens.role(offset))
             .collect()
+    }
+
+    #[test]
+    fn token_kinds_and_enclosing_brackets_fit_in_one_word() {
+        assert_eq!(std::mem::size_of::<Token>(), 12);
+        let end = 512 * 1024 * 1024;
+        for kind in [Kind::Name, Kind::Text, Kind::Sign, Kind::End] {
+            for bracket in [None, Some(0), Some(end - 2)] {
+                let token = Token::new(kind, end - 1, end, bracket);
+                assert_eq!(token.kind(), kind);
+                assert_eq!(token.within(), bracket.map(|at| at as usize));
+            }
+        }
     }
 
     #[test]
