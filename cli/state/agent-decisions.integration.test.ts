@@ -394,7 +394,7 @@ describe("agent decision completion evidence", () => {
       expect(instructions).toContain("before dispatch");
       expect(instructions).toContain("omit this field for routine execution");
       expect(instructions).toContain(
-        "oma state required-decisions --agent <agent-id> --json",
+        "oma state decisions list --agent <agent-id> --json",
       );
     }
   });
