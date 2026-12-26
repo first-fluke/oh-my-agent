@@ -36,6 +36,10 @@ pub struct Told {
 
 /// Does the question ask for something that a module or a class makes itself? A fixture is more than its name.
 pub fn can_be_told(files: &Files, asked: &Asked) -> bool {
+    #[cfg(test)]
+    if crate::random::full_search() {
+        return false;
+    }
     let is_made = |spot: &Spot| {
         let tokens = files.tokens(&spot.path).ok()?;
         let token = tokens.at(spot.offset)?;
