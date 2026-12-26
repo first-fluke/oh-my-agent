@@ -1,0 +1,56 @@
+=== package.json
+{ "name": "run" }
+=== tsconfig.json
+{
+  "compilerOptions": {
+    "strict": true, "module": "esnext", "moduleResolution": "bundler", "target": "es2022", "types": [], "noEmit": true,
+    "allowJs": true
+  }
+}
+=== src/show.js
+function show() {} // is:show
+=== src/hide.js
+export function hide() {} // is:hide
+=== src/Page.svelte
+<script>
+  // This can show and hide a cart.
+  import { hide } from "./hide"; // open:hide
+  const text = "<button onclick='show(); hide()'>show or hide</button>"; // open:show
+</script>
+<button onclick="show(); hide()">show or hide</button> <!-- open:show -->
+<button title="to show or to hide">show or hide</button>
+<button x-on:click="show(); hide()">show or hide</button> <!-- open:show -->
+<a class="show" href="javascript:show(); hide()">show or hide</a> <!-- open:show -->
+<button onclick="const one = show">show or hide</button> <!-- open:show -->
+<button onclick={show}>show or hide</button> <!-- open:show -->
+<button onclick={hide}>show or hide</button> <!-- open:hide -->
+<button {/* show or hide */ ...text}>show or hide</button>
+=== src/Page.astro
+---
+// This can show and hide a cart.
+import { hide } from "./hide"; // open:hide
+---
+<button onclick="show(); hide()">show or hide</button> <!-- open:show -->
+<button onclick={`show(${1}); hide(${1})`}>show or hide</button> <!-- open:show -->
+{1 && <button onclick="show(); hide()">show or hide</button>} <!-- open:show -->
+{1 && <button>{/* show or hide */}</button>}
+{1 && <button title="to show or to hide">show or hide</button>}
+=== src/page.mdx
+import { hide } from "./hide" // open:hide
+// This can show and hide a cart.
+export const Show = () => <button onclick="show(); hide()">show or hide</button> // open:show
+
+<button onclick="show(); hide()">show or hide</button> {/* open:show */}
+
+<button>{/* show or hide */} show or hide</button>
+=== src/Page.vue
+<script setup>
+// This can show and hide a cart.
+import { hide } from "./hide"; // open:hide
+</script>
+<template>
+  <button onclick="show(); hide()">show or hide</button> <!-- open:show -->
+  <button @click="show(); /* or */ hide()">show or hide</button> <!-- open:show open:hide -->
+  <button :title="1 /* show or hide */">show or hide</button>
+  <button title="to show or to hide">show or hide</button>
+</template>

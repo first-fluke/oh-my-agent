@@ -5,32 +5,73 @@
 //! what stands around it: `{{ cart.total }}` becomes ` ( cart.total ) `, and `<CartItem :sum="total">` becomes
 //! `;CartItem      (total) `. What `v-for` and the pattern of a slot declare has no declaration there.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Range;
 
 use oma_code_core::{ProjectPath, SourceText};
 
-use super::attributes::{Attribute, attributes, bound, name_of, until};
-use super::{pieces, tag};
+use super::attributes::{Attribute, attributes, bound, can_run, name_of, until};
+use super::{Reach, outside, pieces, tag};
 use crate::statements::in_name;
 
 pub struct Module {
     /// It lies beside the file, so its import paths mean the same.
     pub path: ProjectPath,
     pub text: String,
+    /// The names of the question in it, counted in UTF-16.
+    pub places: Vec<Range<u32>>,
+}
+
+/// All that TypeScript can read of a file.
+pub struct Modules<'n> {
+    names: &'n BTreeMap<usize, &'n str>,
+    pub modules: Vec<Module>,
+    /// Names of the question that are in none of them, although nothing says that they are only text for people.
+    pub left: BTreeSet<usize>,
+}
+
+impl<'n> Modules<'n> {
+    /// `texts`: where there is only text for people, or a comment.
+    pub fn new(names: &'n BTreeMap<usize, &'n str>, texts: &BTreeSet<usize>) -> Self {
+        let left = names.keys().filter(|at| !texts.contains(at));
+        Self {
+            names,
+            modules: Vec::new(),
+            left: left.copied().collect(),
+        }
+    }
+
+    pub fn add(
+        &mut self,
+        path: &ProjectPath,
+        kind: &str,
+        ending: &str,
+        canvas: &Canvas,
+        tail: &str,
+    ) -> Option<()> {
+        let names = self.names.iter();
+        let found = names.filter_map(|(at, name)| Some((*at, canvas.place(*at, name)?)));
+        let found: BTreeMap<_, _> = found.collect();
+        self.left.retain(|at| !found.contains_key(at));
+        self.modules.push(Module {
+            path: ProjectPath::new(&format!("{path}{kind}.{ending}")).ok()?,
+            text: canvas.text() + tail,
+            places: found.into_values().collect(),
+        });
+        Some(())
+    }
 }
 
 /// `names` are those that the question is about, by their places. A template can write them in another way,
 /// `<cart-item>` for `CartItem`. Nothing when somebody has to know more than Vue to read the file.
-pub fn modules(
+pub fn vue<'n>(
     path: &ProjectPath,
     source: &SourceText,
-    names: &BTreeMap<usize, &str>,
-) -> Option<Vec<Module>> {
-    if path.extension() != Some("vue") {
-        return None;
-    }
+    names: &'n BTreeMap<usize, &'n str>,
+    reach: Reach,
+) -> Option<Modules<'n>> {
     let text = source.as_str();
+    let mut texts = BTreeSet::new();
     let (mut ending, mut is_setup) = (None, false);
     let mut script = Canvas::new(source);
     let mut template = Canvas::new(source);
@@ -40,9 +81,9 @@ pub fn modules(
         let is_open_tag = piece.starts_with('<') && !piece.starts_with("</");
         let tag_name = is_open_tag.then(|| &text[name_of(text, part.start)]);
         if tag_name == Some("script") {
-            let begin = tag(text, part.start);
+            let begin = tag(text, part.start, false);
             let mut lang = "js";
-            for Attribute { name, value } in attributes(text, part.start..begin) {
+            for Attribute { name, value } in attributes(text, part.start..begin, false) {
                 match (&text[name], value) {
                     ("lang", Some(value)) => lang = &text[value],
                     ("generic", Some(value)) if !value.is_empty() => {
@@ -79,30 +120,35 @@ pub fn modules(
             template.take(begin..begin + inside.len(), ["(", ")"]);
         } else if piece.starts_with('<') {
             let has_lang = |Attribute { name, .. }: Attribute| &text[name] == "lang";
-            if tag_name == Some("template") && attributes(text, part.clone()).any(has_lang) {
+            if tag_name == Some("template") && attributes(text, part.clone(), false).any(has_lang) {
                 return None;
+            }
+            for Attribute { name, value } in attributes(text, part.clone(), false) {
+                let called = &text[name];
+                let runs =
+                    |value: &Range<usize>| reach.everyone && can_run(called, &text[value.clone()]);
+                let is_plain = !is_bound(called) && !BOUND.contains(&called);
+                let is_plain = is_plain && !value.as_ref().is_some_and(runs);
+                // `name="total"` can be the name of a slot, but `class="a total"` is only a text.
+                let is_text = |(at, name): &(&usize, &&str)| {
+                    is_plain && value.as_ref() != Some(&(**at..**at + name.len()))
+                };
+                let inside = value.iter().flat_map(|value| names.range(value.clone()));
+                texts.extend(inside.filter(is_text).map(|(at, _)| *at));
             }
             template.tag(part, names);
         }
     }
     // What a script without `setup` declares the template does not see.
     let ending = ending.unwrap_or("ts");
-    let module = |kind: &str, ending: &str, canvas: Canvas, tail: &str| {
-        Some(Module {
-            path: ProjectPath::new(&format!("{path}{kind}.{ending}")).ok()?,
-            // Then nobody else sees what it declares.
-            text: canvas.text() + tail,
-        })
-    };
-    let mut out = if is_setup {
+    let mut out = Modules::new(names, &texts);
+    if is_setup {
         script.add(&template);
-        vec![module(".oma", ending, script, "\nexport {};")?]
+        out.add(path, ".oma", ending, &script, TAIL)?;
     } else {
-        vec![
-            module(".oma", ending, script, "\nexport {};")?,
-            module(".template.oma", ending, template, "\nexport {};")?,
-        ]
-    };
+        out.add(path, ".oma", ending, &script, TAIL)?;
+        out.add(path, ".template.oma", ending, &template, TAIL)?;
+    }
     let generic_ending = if ending == "tsx" { "tsx" } else { "ts" };
     for (index, generic) in generics.into_iter().enumerate() {
         let kind = if index == 0 {
@@ -110,15 +156,24 @@ pub fn modules(
         } else {
             format!(".generic{index}.oma")
         };
-        out.push(module(
-            &kind,
-            generic_ending,
-            generic,
-            "\n> = 0;\nexport {};",
-        )?);
+        out.add(path, &kind, generic_ending, &generic, GENERIC_TAIL)?;
     }
     Some(out)
 }
+
+/// Behind every module. So nobody else sees what it declares.
+pub const TAIL: &str = "\nexport {};";
+
+/// The same behind the parameters of a type.
+pub const GENERIC_TAIL: &str = "\n> = 0;\nexport {};";
+
+/// Has an attribute of Vue with this name code as its value?
+fn is_bound(name: &str) -> bool {
+    name.starts_with([':', '@', '#', '.']) || name.starts_with("v-")
+}
+
+/// Others with code.
+const BOUND: [&str; 2] = ["is", "slot-scope"];
 
 /// Combines script languages across multiple `<script>` blocks without downgrading `ts`/`tsx` back to `js`.
 fn merge_ending(current: Option<&'static str>, next: &'static str) -> &'static str {
@@ -133,25 +188,41 @@ fn merge_ending(current: Option<&'static str>, next: &'static str) -> &'static s
 }
 
 /// A text as long as the file, blank where nobody has written into it.
-struct Canvas<'t> {
+pub struct Canvas<'t> {
     source: &'t SourceText,
     units: Vec<u16>,
 }
 
 const BLANK: u16 = b' ' as u16;
 
+fn is_line_end(unit: u16) -> bool {
+    (*b"\n\r").map(u16::from).contains(&unit)
+}
+
 impl<'t> Canvas<'t> {
-    fn new(source: &'t SourceText) -> Self {
-        let is_end = |unit: &u16| [u16::from(b'\n'), u16::from(b'\r')].contains(unit);
+    pub fn new(source: &'t SourceText) -> Self {
         let units = source.as_str().encode_utf16();
-        let units = units.map(|unit| if is_end(&unit) { unit } else { BLANK });
+        let units = units.map(|unit| if is_line_end(unit) { unit } else { BLANK });
         Self {
             source,
             units: units.collect(),
         }
     }
 
-    fn put(&mut self, at: usize, text: &str) {
+    /// From where to where a name stands that begins at this place in the file. Nothing when it is not here.
+    fn place(&self, at: usize, name: &str) -> Option<Range<u32>> {
+        let begin = self.source.to_utf16(at);
+        let there = &self.units[begin as usize..];
+        // In Svelte it can be `$total`.
+        let mut names = [name.to_owned(), format!("${name}")].into_iter();
+        let units: Vec<_> = names.find_map(|name| {
+            let units: Vec<_> = name.encode_utf16().collect();
+            there.starts_with(&units).then_some(units)
+        })?;
+        Some(begin..begin + u32::try_from(units.len()).ok()?)
+    }
+
+    pub fn put(&mut self, at: usize, text: &str) {
         let at = self.source.to_utf16(at) as usize;
         for (place, unit) in self.units[at..].iter_mut().zip(text.encode_utf16()) {
             *place = unit;
@@ -164,19 +235,33 @@ impl<'t> Canvas<'t> {
         }
     }
 
-    /// Takes over a part of the file. Each of the signs around it is written in place of one that stands there.
+    /// Takes over a part of the file. What is written around it takes the place of what stands there.
     /// Any trailing `//…` or unclosed `/*…` comment is left blank so it cannot swallow later code on the same line.
-    fn take(&mut self, part: Range<usize>, [before, behind]: [&str; 2]) {
+    pub fn take(&mut self, part: Range<usize>, [before, behind]: [&str; 2]) {
         let slice = &self.source.as_str()[part.clone()];
         let end = trailing_comment_start(slice).unwrap_or(slice.len());
-        self.put(part.start - 1, before);
+        let begin = part.start - before.len();
+        if before != ";" {
+            self.end_before(begin);
+        }
+        self.put(begin, before);
         self.put(part.start, &slice[..end]);
         self.put(part.end, behind);
     }
 
+    /// Ends what stands in front of this place, unless code ends right there. Otherwise `(one) (two)` calls `one`.
+    fn end_before(&mut self, at: usize) {
+        let front = self.source.to_utf16(at) as usize;
+        let front = &mut self.units[..front];
+        let last = front.iter_mut().rfind(|unit| !is_line_end(**unit));
+        if let Some(blank) = last.filter(|unit| **unit == BLANK) {
+            *blank = b';'.into();
+        }
+    }
+
     /// Writes `generic="T extends Cart"` as `type _<T extends Cart` in a dedicated canvas so it parses cleanly as
-    /// TypeScript without corrupting the main script module.
-    fn take_generic(&mut self, part: Range<usize>) -> bool {
+    /// TypeScript without corrupting the main script module. [`GENERIC_TAIL`] ends it.
+    pub fn take_generic(&mut self, part: Range<usize>) -> bool {
         const PREFIX: &str = "type _<";
         let start = self.source.to_utf16(part.start) as usize;
         if start < PREFIX.len() {
@@ -205,7 +290,7 @@ impl<'t> Canvas<'t> {
         if let Some(name) = names.get(&own.start).filter(|_| is_component) {
             self.name(own.start, name);
         }
-        for Attribute { name, value } in attributes(text, tag) {
+        for Attribute { name, value } in attributes(text, tag, false) {
             let called = &text[name.clone()];
             if called.starts_with("v-")
                 && let Some(directive) = names.get(&name.start)
@@ -218,13 +303,21 @@ impl<'t> Canvas<'t> {
             {
                 self.take(name.start + open + 1..name.start + close, ["(", ")"]);
             }
-            let is_bound = called.starts_with([':', '@', '#', '.']) || called.starts_with("v-");
             match value {
-                Some(value) if called.starts_with('@') || called.starts_with("v-on") => {
-                    self.take(value, [";", ";"]);
+                Some(value) if called.starts_with('@') || called.starts_with("v-on:") => {
+                    // It can have statements, and what they declare holds only there.
+                    let begins = |word| text[value.clone()].trim_start().starts_with(word);
+                    let brackets = match ["{", "function", "async function"].iter().any(begins) {
+                        true => ["(", ")"],
+                        false => ["{", "}"],
+                    };
+                    self.take(value, brackets);
                 }
-                Some(value) if is_bound || ["is", "slot-scope"].contains(&called) => {
-                    self.take(value, ["(", ")"]);
+                Some(value) if is_bound(called) || BOUND.contains(&called) => {
+                    self.take(value.clone(), ["(", ")"]);
+                    if called == "v-for" {
+                        self.each(value);
+                    }
                 }
                 None if called.starts_with(':') || called.starts_with("v-bind:") => {
                     // `:total` is the same as `:total="total"`.
@@ -235,6 +328,14 @@ impl<'t> Canvas<'t> {
                 }
                 _ => {}
             }
+        }
+    }
+
+    /// `one of total` is no expression, but `one in total` is.
+    fn each(&mut self, value: Range<usize>) {
+        let mut words = outside(&self.source.as_str()[value.clone()], &["in", "of"]);
+        if let Some(word) = words.next() {
+            self.put(value.start + word.start, "in");
         }
     }
 
@@ -425,25 +526,28 @@ mod tests {
     use super::*;
     use crate::mixed::places;
 
+    /// Only those who import the symbol know it.
+    const REACH: Reach = Reach {
+        elements: false,
+        everyone: false,
+    };
+
     /// The modules of a file without their blanks. Each word of it has to stand where it did.
     fn read(name: &str, text: &str) -> Vec<String> {
         let path = ProjectPath::new("cart.vue").unwrap();
         let source = SourceText::new(text);
         let names = places(&path, text, &BTreeSet::from([name]));
-        let modules = modules(&path, &source, &names).unwrap_or_default();
+        let modules = vue(&path, &source, &names, REACH).map_or(Vec::new(), |read| read.modules);
         let shown = modules.into_iter().map(|module| {
             let is_generic = module.path.as_str().contains(".generic");
-            let tail = if is_generic {
-                "\n> = 0;\nexport {};"
-            } else {
-                "\nexport {};"
-            };
+            let tail = if is_generic { GENERIC_TAIL } else { TAIL };
             let (code, _) = module.text.rsplit_once(tail).unwrap();
             assert_eq!(code.encode_utf16().count(), text.encode_utf16().count());
             let units: Vec<_> = text.encode_utf16().collect();
             for (at, unit) in code.encode_utf16().enumerate() {
                 let sign = char::from_u32(unit.into()).unwrap_or(' ');
-                let is_put = " ;()".contains(sign)
+                // `one of total` is written as `one in total`.
+                let is_put = " ;(){}in".contains(sign)
                     || (is_generic && "type_<".contains(sign))
                     || name.contains(sign);
                 assert!(is_put || units[at] == unit, "{at} in {code}");
@@ -462,8 +566,8 @@ mod tests {
               <b v-for=\"one in total\" #item=\"{ total }\" v-if='total' :[total]=\"1\" v-else />
             </template>
             <style>b { width: v-bind(total); height: v-bind('total.a') } .total {}</style>";
-        let wanted = "cart.vue.oma.ts: ;const 🚀a = 1;; (total) ;total++; go(); ( total ) \
-            (one in total) ({ total }) (total) (total) (1) (total) (total.a)";
+        let wanted = "cart.vue.oma.ts: ;const 🚀a = 1;; ;(total) ;{total++; go()} ;( total ) \
+            ;(one in total) ;({ total }) ;(total) ;(total);(1) ;(total) ;(total.a)";
         assert_eq!(read("total", text), [wanted]);
     }
 
@@ -475,12 +579,28 @@ mod tests {
                 "<CartItem a=\"1\"></CartItem>",
                 ";CartItem ;CartItem",
             ),
-            ("CartItem", "<cart-item :a=\"1\" />", ";CartItem (1)"),
-            ("CartItem", "<component is=\"CartItem\" />", "(CartItem)"),
-            ("total", "<total total=\"1\" :total=\"2\" total />", "(2)"),
+            ("CartItem", "<cart-item :a=\"1\" />", ";CartItem ;(1)"),
+            ("CartItem", "<component is=\"CartItem\" />", ";(CartItem)"),
+            ("total", "<total total=\"1\" :total=\"2\" total />", ";(2)"),
             ("total", "<b :total /><b v-bind:total>", ";total ;total"),
             ("cartTotal", "<b :cart-total />", ";cartTotal"),
             ("vFocus", "<input v-focus />", ";vFocus"),
+            (
+                "total",
+                "<b @a=\"() => total\" @b=\"function () { total() }\" v-on=\"{ total }\" />",
+                ";{() => total} ;(function () { total() }) ;({ total })",
+            ),
+            // Nothing is called with what stands behind it, also in the next line.
+            (
+                "total",
+                "<b :total=\n\"total\">{{ total }}",
+                "; (total) ;( total )",
+            ),
+            (
+                "total",
+                "<b v-for=\"[a, b] of total.of\" />",
+                ";([a, b] in total.of)",
+            ),
         ] {
             let text = format!("<script setup>\n</script>{tag}");
             let wanted = format!("cart.vue.oma.js: ; ; {wanted}");
@@ -494,11 +614,11 @@ mod tests {
         for (text, wanted) in [
             ("<b a]:[total ={{ :=total total= '", ""),
             ("<b :total", ";total"),
-            ("<b :total=", "("),
-            ("<b :a='total", "(total"),
+            ("<b :total=", ";("),
+            ("<b :a='total", ";(total"),
             ("<b :[total", ""),
-            ("{{ total", "( total"),
-            ("<style>a { b: v-bind('total", "(total"),
+            ("{{ total", ";( total"),
+            ("<style>a { b: v-bind('total", ";(total"),
             ("<Total", ""),
             ("<script setup>total", ";total"),
             ("<script setup", ""),
@@ -518,7 +638,7 @@ mod tests {
         let text = "<script lang='tsx'>const total = 1;</script><b>{{ total }}</b>";
         let wanted = [
             "cart.vue.oma.tsx: ;const total = 1;;",
-            "cart.vue.template.oma.tsx: ( total )",
+            "cart.vue.template.oma.tsx: ;( total )",
         ];
         assert_eq!(read("total", text), wanted);
         for text in [
@@ -533,7 +653,7 @@ mod tests {
     fn custom_tags_trailing_comments_generics_and_endings() {
         // Custom components starting with `style` or `script` keep their tags and attributes.
         let text = "<script setup lang=\"ts\"></script><style-guide :title=\"total\" /><script-loader :title=\"total\" />";
-        assert_eq!(read("total", text), ["cart.vue.oma.ts: (total) (total)"]);
+        assert_eq!(read("total", text), ["cart.vue.oma.ts: ;(total) ;(total)"]);
         assert_eq!(
             read("StyleGuide", "<script setup></script><style-guide />"),
             ["cart.vue.oma.js: ;StyleGuide"]
@@ -544,7 +664,7 @@ mod tests {
         assert_eq!(
             read("total", text),
             [
-                "cart.vue.oma.ts: ;const u = \"https://a\"; const r = /a\\//; ; ;go() ; (total) ( total )"
+                "cart.vue.oma.ts: ;const u = \"https://a\"; const r = /a\\//; ; ;{go() } ;(total) ;( total )"
             ]
         );
 

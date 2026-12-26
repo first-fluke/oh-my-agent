@@ -1,0 +1,14 @@
+=== package.json
+{ "name": "told" }
+=== tsconfig.json
+{
+  "compilerOptions": {
+    "strict": true, "module": "esnext", "moduleResolution": "bundler", "target": "es2022", "types": [], "noEmit": true
+  }
+}
+=== src/elements.d.ts
+declare namespace JSX { interface IntrinsicElements { cart: Cart; } } // is:cart
+interface Cart { total: number; } // is:total
+=== src/page.mdx
+<cart total="1" /> {/* open:cart open:total */}
+<b title="the total of a cart">the total of a cart</b>

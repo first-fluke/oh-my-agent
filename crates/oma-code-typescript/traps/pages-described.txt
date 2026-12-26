@@ -1,0 +1,32 @@
+=== package.json
+{ "name": "described" }
+=== tsconfig.json
+{
+  "compilerOptions": {
+    "strict": true, "module": "esnext", "moduleResolution": "bundler", "target": "es2022", "types": [], "noEmit": true
+  }
+}
+=== src/titled.ts
+export interface Titled { label?: string; } // is:Titled/label
+export interface Named { alias?: string; } // is:Named/alias
+=== src/other.ts
+export interface Other { label: number; alias: number; } // is:Other/label is:Other/alias
+=== src/elements.d.ts
+// Nothing here is called `IntrinsicElements`, and yet every element can have these attributes.
+import type { Named, Titled } from "./titled";
+declare module "svelte/elements" { interface HTMLAttributes<T> extends Titled {} }
+declare global { namespace astroHTML.JSX { interface HTMLAttributes extends Named {} } }
+=== src/Page.svelte
+<script lang="ts">
+  import type { Other } from "./other";
+  let first = "";
+</script>
+<b label="one">two</b> <!-- open:Titled/label -->
+<b label={first}>two</b> <!-- open:Titled/label -->
+=== src/Page.astro
+---
+import type { Other } from "./other";
+const first = "";
+---
+<b alias="one">two</b> <!-- open:Named/alias -->
+<b alias={first}>two</b> <!-- open:Named/alias -->
