@@ -415,6 +415,28 @@ impl<'t> Node<'t> {
         })
     }
 
+    /// Those of them that are code. Nothing inside of comments and types is, and nothing there has a value.
+    pub fn code(self) -> impl Iterator<Item = Self> + use<'t> {
+        let mut pile = Vec::new();
+        self.pile(&mut pile, false);
+        std::iter::from_fn(move || {
+            loop {
+                let next = self.with(Some(pile.pop()?));
+                if !next.is_type() {
+                    next.pile(&mut pile, false);
+                    return Some(next);
+                }
+            }
+        })
+    }
+
+    /// Is it a type, like `Cart` in `let cart: Cart`? That in `class Order extends Cart` is a value.
+    fn is_type(self) -> bool {
+        let types = K::TypePredicate as u32..=K::ImportType as u32;
+        self.at
+            .is_some_and(|at| types.contains(&(at.kind() as u32)))
+    }
+
     /// Goes over this node and all inside of it, in the order of the text. Where `enter` says no it passes
     /// over what is inside.
     pub fn visit(self, mut enter: impl FnMut(Self) -> bool) {
@@ -788,6 +810,24 @@ mod tests {
         assert_eq!((a.parent(), a.child(Part::Name).text().as_ref()), (f, "a"));
         assert!(tree.root().parent().is_missing());
         assert!(tree.node(None).parent().is_missing());
+    }
+
+    #[test]
+    fn only_the_code() {
+        let text = "/** {@link docs} */ function f(a: typeof b, c = d as e) { type g = h; return i<j>(k); }
+            /** @type {l} */ let m = /** @type {n} */ (o); class p extends q<r> { [s]: t; }
+            const u: { [v.w]: x } = y;";
+        for (path, wanted) in [
+            ("a.ts", "f a c d g i k m o p q s u y"),
+            // There `i<j>(k)` compares three values.
+            ("a.js", "f a c d g i j k m o p q s u y"),
+        ] {
+            let tree = tree(path, text);
+            let names = tree.root().code();
+            let names = names.filter(|node| node.kind() == Kind::IDENTIFIER);
+            let names: Vec<_> = names.map(|name| name.text().into_owned()).collect();
+            assert_eq!(names.join(" "), wanted, "{path}");
+        }
     }
 
     #[test]
