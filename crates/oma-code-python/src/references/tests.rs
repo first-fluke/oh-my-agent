@@ -693,6 +693,26 @@ config.total  # open:Config/total@a open:Config/total@b
     ]);
 }
 
+#[test]
+fn an_import_can_name_a_project_file_or_a_standard_module() {
+    check(&[
+        ("app/pyproject.toml", "[project]\n"),
+        ("app/src/json.py", "class Cart: ...  # is:Cart\n"),
+        ("tool/pyproject.toml", "[project]\n"),
+        (
+            "tool/use.py",
+            r#"from json import Cart  # open:Cart
+Cart()  # open:Cart
+def make() -> "Cart": ...  # open:Cart
+"#,
+        ),
+        (
+            "tool/alias.py",
+            "from json import Cart as Box  # open:Cart\nBox()  # open:Cart\n",
+        ),
+    ]);
+}
+
 /// `ty` lists the types between quotes only for the module that it takes itself. Another text is none.
 #[test]
 fn types_between_quotes() {

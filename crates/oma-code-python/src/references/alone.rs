@@ -93,6 +93,15 @@ pub fn told<'f>(
                     if matches!(scope, Scope::Class(_)) {
                         return None;
                     }
+                    // A standard module can hide a file in another package of the
+                    // project. Let ty check that the module really exports the name.
+                    if !asked.is_member()
+                        && import.is_from()
+                        && matches!(origins.at(&read, bound), Origin::Foreign(_))
+                        && !files.is_foreign(&read.tokens, bound).ok()?
+                    {
+                        return None;
+                    }
                     // An assignment can supply the same name at runtime as an
                     // import under TYPE_CHECKING. Only a references request
                     // finds that binding when its branch is unreachable.
