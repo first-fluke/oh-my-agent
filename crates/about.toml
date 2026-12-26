@@ -1,0 +1,66 @@
+# For `cargo-about`, which makes oma-code/third-party-licenses.txt: see README.md.
+
+# The only licences that a library in the program may have. When it offers several, the first of these is taken.
+accepted = [
+    "MIT",
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "Unicode-3.0",
+    "Zlib",
+    "CC0-1.0",
+    "0BSD",
+    "MPL-2.0",
+]
+
+# Those of .github/workflows/code-tool-release.yml.
+targets = [
+    "aarch64-apple-darwin",
+    "x86_64-apple-darwin",
+    "x86_64-unknown-linux-musl",
+    "aarch64-unknown-linux-musl",
+    "x86_64-pc-windows-msvc",
+    "aarch64-pc-windows-msvc",
+]
+ignore-build-dependencies = true
+ignore-dev-dependencies = true
+# Our own crates.
+private.ignore = true
+
+# The text is in the package, under a name that `cargo-about` does not look for.
+windows-link.clarify = { license = "MIT", files = [
+    { path = "license-mit", checksum = "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383" },
+] }
+windows-sys.clarify = { license = "MIT", files = [
+    { path = "license-mit", checksum = "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383" },
+] }
+
+# The text is not in the package, only in the repository. The first does not name its commit: this one is v3.7.3.
+mimalloc.clarify = { license = "MIT", override-git-commit = "b6d7aea7fb5715860553ed358d8beccab6de7902", git = [
+    { path = "LICENSE", checksum = "82ade5d7d9b029044b5fbbc326207fc47c2d44ee4dd71e8a559c36d728217de9" },
+] }
+tree-sitter-typescript.clarify = { license = "MIT", git = [
+    { path = "LICENSE", checksum = "49bf33cf78ef5897e4e161ce1517df7de1ae5042a65b6bcfd44401e0fc606559" },
+] }
+
+# It asks for the notices of everybody who has worked on it.
+granit-parser.clarify = { license = "MIT", files = [
+    { path = "LICENSE", checksum = "1af262e6647807eecaec988ecf2b783fb8fdbdecba396d582c1aab90615f6845" },
+    { path = ".licenses/ChenYuheng-MIT", checksum = "70480dc70c2fe1d9bbb64dab9a0abce266332905ffef9cabeae26dd027716ecb" },
+    { path = ".licenses/Ethiraric-MIT", checksum = "90f4ea53f408858ba4886f57b8e3ceac876eefbb59c20f0844f0abbfa59e2749" },
+] }
+
+# There is something from others in these: tables of Unicode, and a few lines of ICU. The licences of that are allowed
+# only here. Behind `end` come texts about parts of ICU that are not in it.
+regex-syntax.accepted = ["Unicode-DFS-2016"]
+regex-syntax.clarify = { license = "MIT AND Unicode-DFS-2016", files = [
+    { license = "MIT", path = "LICENSE-MIT", checksum = "6485b8ed310d3f0340bf1ad1f47645069ce4069dcc6bb46c7d5c6faf41de1fdb" },
+    { license = "Unicode-DFS-2016", path = "src/unicode_tables/LICENSE-UNICODE", checksum = "74db5baf44a41b1000312c673544b3374e4198af5605c7f9080a402cec42cfa3" },
+] }
+tree-sitter.accepted = ["ICU"]
+tree-sitter.clarify = { license = "MIT AND ICU", files = [
+    { license = "MIT", path = "LICENSE", checksum = "c5cfb43042b6b72045f4ba997834d0a7786d2793d91680868b5815b39f14fc78" },
+    { license = "ICU", path = "src/unicode/LICENSE", end = "property of their respective owners.", checksum = "83926ecb3c6f610b82c529f0462149f3796bdfbb97898413c8783ad14fb24b9c" },
+] }

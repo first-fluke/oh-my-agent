@@ -67,6 +67,24 @@ jobs:
         if: matrix.os == 'ubuntu-latest'
         run: cargo fmt --all --check
 
+      # It must not even warn: then a text no longer is what crates/about.toml says,
+      # and the file has lost it.
+      - name: Licences of the libraries
+        if: matrix.os == 'ubuntu-latest'
+        working-directory: crates/oma-code
+        run: |
+          about=cargo-about-0.9.3-x86_64-unknown-linux-musl
+          curl -fsSL --retry 3 --output "$RUNNER_TEMP/about.tar.gz" \
+            "https://github.com/EmbarkStudios/cargo-about/releases/download/0.9.3/$about.tar.gz"
+          echo "3ad1e94ea1e63d69d1961f4fb15ccbbe9575d906111f96d2cb4dce6df48f71b4  $RUNNER_TEMP/about.tar.gz" | sha256sum --check
+          tar -xzf "$RUNNER_TEMP/about.tar.gz" -C "$RUNNER_TEMP"
+          arguments="generate --locked --fail --output-file third-party-licenses.txt ../about.hbs"
+          "$RUNNER_TEMP/$about/cargo-about" $arguments 2>&1 | { ! grep .; } &&
+            git diff --exit-code third-party-licenses.txt || {
+              echo "::error::Make the file again, as in crates/README.md. In crates/oma-code: cargo-about $arguments"
+              exit 1
+            }
+
       - name: Lint
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
 
