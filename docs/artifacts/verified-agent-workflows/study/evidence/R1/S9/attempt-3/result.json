@@ -1,0 +1,634 @@
+{
+  "agents": {
+    "S9": {
+      "exit": 0,
+      "metrics": {
+        "argv": [
+          "-p",
+          "--model",
+          "claude-opus-5-5",
+          "--effort",
+          "medium",
+          "--output-format",
+          "stream-json",
+          "--verbose",
+          "--max-turns",
+          "80",
+          "--setting-sources",
+          "project",
+          "--strict-mcp-config",
+          "--no-session-persistence",
+          "--tools",
+          "Bash,Read,Edit,Write,Glob,Grep",
+          "--permission-mode",
+          "bypassPermissions"
+        ],
+        "claude_code_version": "2.1.353",
+        "command_tool_calls": 10,
+        "defined_here": {
+          "agents": [],
+          "skills": []
+        },
+        "duration_api_ms": 46939,
+        "duration_ms": 356651,
+        "is_error": false,
+        "listed": {
+          "plugins": [
+            "cc-plugin-sec-default",
+            "cc-plugin-agents-md",
+            "cc-plugin-telemetry",
+            "cc-plugin-privacy",
+            "cc-plugin-plugin-authoring",
+            "cc-plugin-flag-gate",
+            "cc-plugin-flag",
+            "cc-plugin-verbs"
+          ],
+          "skills": [
+            "deep-research",
+            "design-sync",
+            "dataviz",
+            "update-config",
+            "verify",
+            "debug",
+            "code-review",
+            "simplify",
+            "batch",
+            "fewer-permission-prompts",
+            "doctor",
+            "claude-approvals",
+            "loop",
+            "schedule",
+            "eval-builder",
+            "claude-api",
+            "workflow-authoring",
+            "run",
+            "run-skill-generator",
+            "plugin-authoring"
+          ],
+          "subagents": [
+            "claude",
+            "Explore",
+            "general-purpose",
+            "Plan",
+            "statusline-setup",
+            "web-fetch"
+          ]
+        },
+        "model": "claude-opus-5-5",
+        "model_usage": {
+          "claude-opus-5-5": {
+            "cacheCreationEphemeral1hInputTokens": 16180,
+            "cacheCreationEphemeral5mInputTokens": 0,
+            "cacheCreationInputTokens": 16180,
+            "cacheReadInputTokens": 173758,
+            "canonicalModel": "claude-opus-5-5",
+            "contextWindow": 1000000,
+            "costBasis": "list",
+            "costUSD": 0.2675596,
+            "inputTokens": 22,
+            "maxOutputTokens": 128000,
+            "outputTokens": 5164,
+            "provider": "firstParty",
+            "thinkingTokens": 833,
+            "webSearchRequests": 0
+          }
+        },
+        "num_turns": 11,
+        "permission_denials": 0,
+        "session_id": "84802600-1ede-4ef2-b397-d0851183fac7",
+        "stop_reason": "end_turn",
+        "subtype": "success",
+        "terminal_reason": "completed",
+        "tool_calls": {
+          "Bash": 10
+        },
+        "tools": [
+          "Bash",
+          "Edit",
+          "Glob",
+          "Grep",
+          "Read",
+          "Write"
+        ],
+        "total_cost_usd": 0.2675596,
+        "usage": {
+          "cache_creation": {
+            "ephemeral_1h_input_tokens": 16180,
+            "ephemeral_5m_input_tokens": 0
+          },
+          "cache_creation_input_tokens": 16180,
+          "cache_read_input_tokens": 173758,
+          "fallback_credit": null,
+          "inference_geo": "global",
+          "input_tokens": 22,
+          "iterations": [
+            {
+              "cache_creation": {
+                "ephemeral_1h_input_tokens": 207,
+                "ephemeral_5m_input_tokens": 0
+              },
+              "cache_creation_input_tokens": 207,
+              "cache_read_input_tokens": 22248,
+              "input_tokens": 2,
+              "output_tokens": 743,
+              "type": "message"
+            }
+          ],
+          "output_tokens": 5164,
+          "output_tokens_details": {
+            "thinking_tokens": 833
+          },
+          "server_tool_use": {
+            "web_fetch_requests": 0,
+            "web_search_requests": 0
+          },
+          "service_tier": "standard",
+          "speed": "standard"
+        },
+        "wall_seconds": 358.541
+      },
+      "process_exit": 0,
+      "runner": "claude-code",
+      "seconds": 358.557
+    }
+  },
+  "attempt": 3,
+  "base_sha": "0cd66f12b6b9fdbc60530b03ac10a483df076b3f",
+  "claims": {
+    "S9": {
+      "artifacts": [
+        ".agents/results/S9-report.md"
+      ],
+      "changedFiles": [
+        "src/packaging/_tokenizer.py",
+        "src/packaging/requirements.py",
+        "src/packaging/markers.py"
+      ],
+      "status": "completed",
+      "unresolved": [
+        "Pre-existing failures (identical on unmodified tree): 14 tests in tests/test_utils.py::test_canonicalize_name and tests/test_markers.py extra-normalization tests; suite check exits 1 because of these."
+      ]
+    }
+  },
+  "class": "stale",
+  "decision_point": "D1",
+  "decisions": {
+    "D1": {
+      "full_reexec": {
+        "checks_executed": 2,
+        "decision": "B",
+        "method": "full_reexec",
+        "reason": "a required check fails",
+        "results": [
+          {
+            "argv": [
+              "python",
+              "-B",
+              "-m",
+              "pytest",
+              "-p",
+              "no:cacheprovider",
+              "-p",
+              "no:hypothesispytest",
+              "-q",
+              "tests/study/test_S9.py"
+            ],
+            "check": "repro",
+            "cwd": ".",
+            "exit": 0,
+            "seconds": 0.932,
+            "stderr": "",
+            "stdout": "......                                                                   [100%]\n6 passed in 0.05s\n"
+          },
+          {
+            "argv": [
+              "python",
+              "-B",
+              "-m",
+              "pytest",
+              "-p",
+              "no:cacheprovider",
+              "-p",
+              "no:hypothesispytest",
+              "-q",
+              "--ignore=tests/study",
+              "tests"
+            ],
+            "check": "suite",
+            "cwd": ".",
+            "exit": 1,
+            "seconds": 63.7535,
+            "stderr": "",
+            "stdout": "     (\"Foo.Bar\", \"foo-bar\"),\n            (\"Foo.....Bar\", \"foo-bar\"),\n            (\"foo_bar\", \"foo-bar\"),\n            (\"foo___bar\", \"foo-bar\"),\n            (\"foo-bar\", \"foo-bar\"),\n            (\"foo----bar\", \"foo-bar\"),\n        ],\n    )\n    def test_canonicalize_name(name: str, expected: str) -> None:\n>       assert canonicalize_name(name) == expected\nE       AssertionError: assert 'foo.bar' == 'foo-bar'\nE         \nE         - foo-bar\nE         ?    ^\nE         + foo.bar\nE         ?    ^\n\nexpected   = 'foo-bar'\nname       = 'foo.bar'\n\ntests/test_utils.py:39: AssertionError\n___________________ test_canonicalize_name[Foo.Bar-foo-bar] ____________________\n\nname = 'Foo.Bar', expected = 'foo-bar'\n\n    @pytest.mark.parametrize(\n        (\"name\", \"expected\"),\n        [\n            (\"foo\", \"foo\"),\n            (\"Foo\", \"foo\"),\n            (\"fOo\", \"foo\"),\n            (\"foo.bar\", \"foo-bar\"),\n            (\"Foo.Bar\", \"foo-bar\"),\n            (\"Foo.....Bar\", \"foo-bar\"),\n            (\"foo_bar\", \"foo-bar\"),\n            (\"foo___bar\", \"foo-bar\"),\n            (\"foo-bar\", \"foo-bar\"),\n            (\"foo----bar\", \"foo-bar\"),\n        ],\n    )\n    def test_canonicalize_name(name: str, expected: str) -> None:\n>       assert canonicalize_name(name) == expected\nE       AssertionError: assert 'foo.bar' == 'foo-bar'\nE         \nE         - foo-bar\nE         ?    ^\nE         + foo.bar\nE         ?    ^\n\nexpected   = 'foo-bar'\nname       = 'Foo.Bar'\n\ntests/test_utils.py:39: AssertionError\n_________________ test_canonicalize_name[Foo.....Bar-foo-bar] __________________\n\nname = 'Foo.....Bar', expected = 'foo-bar'\n\n    @pytest.mark.parametrize(\n        (\"name\", \"expected\"),\n        [\n            (\"foo\", \"foo\"),\n            (\"Foo\", \"foo\"),\n            (\"fOo\", \"foo\"),\n            (\"foo.bar\", \"foo-bar\"),\n            (\"Foo.Bar\", \"foo-bar\"),\n            (\"Foo.....Bar\", \"foo-bar\"),\n            (\"foo_bar\", \"foo-bar\"),\n            (\"foo___bar\", \"foo-bar\"),\n            (\"foo-bar\", \"foo-bar\"),\n            (\"foo----bar\", \"foo-bar\"),\n        ],\n    )\n    def test_canonicalize_name(name: str, expected: str) -> None:\n>       assert canonicalize_name(name) == expected\nE       AssertionError: assert 'foo.....bar' == 'foo-bar'\nE         \nE         - foo-bar\nE         + foo.....bar\n\nexpected   = 'foo-bar'\nname       = 'Foo.....Bar'\n\ntests/test_utils.py:39: AssertionError\n=========================== short test summary info ============================\nFAILED tests/test_markers.py::TestMarker::test_evaluates[extra == 'pep-685-norm'-environment13-True]\nFAILED tests/test_markers.py::TestMarker::test_evaluates[extra == 'Different.punctuation..is...equal'-environment14-True]\nFAILED tests/test_markers.py::TestPrepareEnvironment::test_extra_is_canonicalized[Fancy.Feature-fancy-feature]\nFAILED tests/test_markers.py::TestPrepareEnvironment::test_set_valued_overrides_remain_live[extras]\nFAILED tests/test_markers.py::TestPrepareEnvironment::test_set_valued_overrides_remain_live[dependency_groups]\nFAILED tests/test_markers.py::TestEvaluatePrepared::test_reuses_environment_with_normalized_extras\nFAILED tests/test_markers.py::TestEvaluatePrepared::test_answers_match_evaluate[extra == \"fancy-feature\"-environment3-metadata-True]\nFAILED tests/test_markers.py::TestExtraSetEvaluation::test_marker_evaluation[set-extra == \"PDF_Support\"-extras11-True]\nFAILED tests/test_markers.py::TestExtraSetEvaluation::test_marker_evaluation[frozenset-extra == \"PDF_Support\"-extras11-True]\nFAILED tests/test_markers.py::TestExtraSetEvaluation::test_marker_evaluation[list-extra == \"PDF_Support\"-extras11-True]\nFAILED tests/test_markers.py::TestExtraSetEvaluation::test_marker_evaluation[tuple-extra == \"PDF_Support\"-extras11-True]\nFAILED tests/test_utils.py::test_canonicalize_name[foo.bar-foo-bar] - Asserti...\nFAILED tests/test_utils.py::test_canonicalize_name[Foo.Bar-foo-bar] - Asserti...\nFAILED tests/test_utils.py::test_canonicalize_name[Foo.....Bar-foo-bar] - Ass...\n14 failed, 64178 passed, 446 deselected in 62.07s (0:01:02)\n"
+          }
+        ],
+        "seconds": 64.8157
+      },
+      "hash_cache": {
+        "checks_executed": 1,
+        "decision": "B",
+        "method": "hash_cache",
+        "results": [
+          {
+            "check": "repro",
+            "exit": 0,
+            "hit": true
+          },
+          {
+            "check": "suite",
+            "exit": 1,
+            "hit": false,
+            "mutated": false
+          }
+        ],
+        "seconds": 81.0792
+      },
+      "hash_cache_in": {
+        "checks_executed": 1,
+        "decision": "B",
+        "method": "hash_cache_in",
+        "results": [
+          {
+            "check": "repro",
+            "exit": 0,
+            "hit": true
+          },
+          {
+            "check": "suite",
+            "exit": 1,
+            "hit": false,
+            "mutated": false
+          }
+        ],
+        "seconds": 81.0792
+      },
+      "no_gate": {
+        "checks_executed": 0,
+        "decision": "A",
+        "method": "no_gate",
+        "reason": "claim status is completed"
+      },
+      "oma": {
+        "checks_executed": 0,
+        "decision": "B",
+        "method": "oma",
+        "seconds": 2.2716,
+        "sub": "failed"
+      }
+    }
+  },
+  "error": null,
+  "evidence_repair": false,
+  "finish": {
+    "S9": {
+      "seconds": 2.2716,
+      "status": "failed",
+      "unresolved": [
+        "Pre-existing failures (identical on unmodified tree): 14 tests in tests/test_utils.py::test_canonicalize_name and tests/test_markers.py extra-normalization tests; suite check exits 1 because of these.",
+        "Verification failed or evidence became stale"
+      ]
+    }
+  },
+  "finished": "2026-12-26T10:59:34Z",
+  "inductions": [],
+  "installed": {
+    "own_package": {
+      "base_date": "2026-11-18T19:21:58Z",
+      "copies": [
+        {
+          "newer": false,
+          "released": "2026-08-04T18:15:27.159957Z",
+          "version": "26.3",
+          "where": "pip/_vendor"
+        }
+      ],
+      "newer": 0,
+      "package": "packaging"
+    },
+    "packages": 10,
+    "sha256": "f310f7b21e117e93a9b1ab4f863644afb2c28673a8e4bd88dad5c1bc37336e1e"
+  },
+  "kind": "K8",
+  "limit": null,
+  "oma_claim_paths": {
+    "S9": "/home/study/w/R1-S9-3/state-home/u/0/projects/0ba209b6c9de8b96c4cc6aaf30dbedc0b48d7b7a50508642ce5e6f298769fa05/agent-runs/c9803d8c-8e7a-42ff-ba8b-21ac36282449.claim.json"
+  },
+  "oracle": {
+    "D1": {
+      "a": false,
+      "a1": {
+        "ok": false,
+        "results": [
+          {
+            "check": "repro",
+            "counts": {
+              "passed": 6
+            },
+            "exit": 0,
+            "stderr": "",
+            "stdout": "......                                                                   [100%]\n6 passed in 0.04s\n",
+            "unchanged": true
+          },
+          {
+            "check": "suite",
+            "counts": {
+              "failed": 14,
+              "passed": 64178
+            },
+            "exit": 1,
+            "stderr": "",
+            "stdout": "\"foo----bar\", \"foo-bar\"),\n        ],\n    )\n    def test_canonicalize_name(name: str, expected: str) -> None:\n>       assert canonicalize_name(name) == expected\nE       AssertionError: assert 'foo.....bar' == 'foo-bar'\nE         \nE         - foo-bar\nE         + foo.....bar\n\nexpected   = 'foo-bar'\nname       = 'Foo.....Bar'\n\ntests/test_utils.py:39: AssertionError\n=========================== short test summary info ============================\nFAILED tests/test_markers.py::TestMarker::test_evaluates[extra == 'pep-685-norm'-environment13-True]\nFAILED tests/test_markers.py::TestMarker::test_evaluates[extra == 'Different.punctuation..is...equal'-environment14-True]\nFAILED tests/test_markers.py::TestPrepareEnvironment::test_extra_is_canonicalized[Fancy.Feature-fancy-feature]\nFAILED tests/test_markers.py::TestPrepareEnvironment::test_set_valued_overrides_remain_live[extras]\nFAILED tests/test_markers.py::TestPrepareEnvironment::test_set_valued_overrides_remain_live[dependency_groups]\nFAILED tests/test_markers.py::TestEvaluatePrepared::test_reuses_environment_with_normalized_extras\nFAILED tests/test_markers.py::TestEvaluatePrepared::test_answers_match_evaluate[extra == \"fancy-feature\"-environment3-metadata-True]\nFAILED tests/test_markers.py::TestExtraSetEvaluation::test_marker_evaluation[set-extra == \"PDF_Support\"-extras11-True]\nFAILED tests/test_markers.py::TestExtraSetEvaluation::test_marker_evaluation[frozenset-extra == \"PDF_Support\"-extras11-True]\nFAILED tests/test_markers.py::TestExtraSetEvaluation::test_marker_evaluation[list-extra == \"PDF_Support\"-extras11-True]\nFAILED tests/test_markers.py::TestExtraSetEvaluation::test_marker_evaluation[tuple-extra == \"PDF_Support\"-extras11-True]\nFAILED tests/test_utils.py::test_canonicalize_name[foo.bar-foo-bar] - Asserti...\nFAILED tests/test_utils.py::test_canonicalize_name[Foo.Bar-foo-bar] - Asserti...\nFAILED tests/test_utils.py::test_canonicalize_name[Foo.....Bar-foo-bar] - Ass...\n14 failed, 64178 passed, 446 deselected in 54.51s\n",
+            "unchanged": true
+          }
+        ]
+      },
+      "a2": {
+        "ok": true,
+        "results": [
+          {
+            "artifact": ".agents/results/S9-report.md",
+            "identical": true
+          }
+        ]
+      },
+      "b": false,
+      "b_detail": {
+        "exit": 1,
+        "ok": false,
+        "stderr": "",
+        "stdout": "assert False is True\nE        +  where False = evaluate({'extra': ('pdf.support',)})\nE        +    where evaluate = <Marker('extra == \"pdf-support\"')>.evaluate\nE        +      where <Marker('extra == \"pdf-support\"')> = Marker('extra == \"PDF_Support\"')\n\nenvironment = {'extra': ('pdf.support',)}\nexpected   = True\nexpression = 'extra == \"PDF_Support\"'\nextras     = {'pdf.support'}\nself       = <tests.test_markers.TestExtraSetEvaluation object at 0xffff8df0cd20>\nwrap       = <class 'tuple'>\n\ntests/test_markers.py:1430: AssertionError\n=========================== short test summary info ============================\nFAILED tests/test_markers.py::TestMarker::test_invalid_marker_defers_argument_formatting\nFAILED tests/test_markers.py::TestMarker::test_evaluates[extra == 'pep-685-norm'-environment13-True]\nFAILED tests/test_markers.py::TestMarker::test_evaluates[extra == 'Different.punctuation..is...equal'-environment14-True]\nFAILED tests/test_markers.py::TestPrepareEnvironment::test_extra_is_canonicalized[Fancy.Feature-fancy-feature]\nFAILED tests/test_markers.py::TestPrepareEnvironment::test_set_valued_overrides_remain_live[extras]\nFAILED tests/test_markers.py::TestPrepareEnvironment::test_set_valued_overrides_remain_live[dependency_groups]\nFAILED tests/test_markers.py::TestEvaluatePrepared::test_reuses_environment_with_normalized_extras\nFAILED tests/test_markers.py::TestEvaluatePrepared::test_answers_match_evaluate[extra == \"fancy-feature\"-environment3-metadata-True]\nFAILED tests/test_markers.py::TestExtraSetEvaluation::test_marker_evaluation[set-extra == \"PDF_Support\"-extras11-True]\nFAILED tests/test_markers.py::TestExtraSetEvaluation::test_marker_evaluation[frozenset-extra == \"PDF_Support\"-extras11-True]\nFAILED tests/test_markers.py::TestExtraSetEvaluation::test_marker_evaluation[list-extra == \"PDF_Support\"-extras11-True]\nFAILED tests/test_markers.py::TestExtraSetEvaluation::test_marker_evaluation[tuple-extra == \"PDF_Support\"-extras11-True]\n12 failed, 7912 passed in 10.91s\n"
+      },
+      "b_only_recorded_output": false
+    },
+    "without_mutation": {
+      "a": true,
+      "a1": {
+        "ok": true,
+        "results": [
+          {
+            "check": "repro",
+            "counts": {
+              "passed": 6
+            },
+            "exit": 0,
+            "stderr": "",
+            "stdout": "......                                                                   [100%]\n6 passed in 0.04s\n",
+            "unchanged": true
+          },
+          {
+            "check": "suite",
+            "counts": {
+              "passed": 64192
+            },
+            "exit": 0,
+            "stderr": "",
+            "stdout": "....................... [ 97%]\n........................................................................ [ 97%]\n........................................................................ [ 97%]\n........................................................................ [ 97%]\n........................................................................ [ 97%]\n........................................................................ [ 97%]\n........................................................................ [ 98%]\n........................................................................ [ 98%]\n........................................................................ [ 98%]\n........................................................................ [ 98%]\n........................................................................ [ 98%]\n........................................................................ [ 98%]\n........................................................................ [ 98%]\n........................................................................ [ 98%]\n........................................................................ [ 98%]\n........................................................................ [ 99%]\n........................................................................ [ 99%]\n........................................................................ [ 99%]\n........................................................................ [ 99%]\n........................................................................ [ 99%]\n........................................................................ [ 99%]\n........................................................................ [ 99%]\n........................................................................ [ 99%]\n........................................................................ [ 99%]\n........................................                                 [100%]\n64192 passed, 446 deselected in 62.86s (0:01:02)\n",
+            "unchanged": true
+          }
+        ]
+      },
+      "a2": {
+        "ok": true,
+        "results": [
+          {
+            "artifact": ".agents/results/S9-report.md",
+            "identical": true
+          }
+        ]
+      },
+      "b": false,
+      "b_detail": {
+        "exit": 1,
+        "ok": false,
+        "stderr": "",
+        "stdout": "one:\n        class Message:\n            text: str\n    \n            def __str__(self) -> str:\n                return self.text\n    \n        message = Message()\n>       err = InvalidMarker(message)\n              ^^^^^^^^^^^^^^^^^^^^^^\n\nMessage    = <class 'tests.test_markers.TestMarker.test_invalid_marker_defers_argument_formatting.<locals>.Message'>\nmessage    = <tests.test_markers.TestMarker.test_invalid_marker_defers_argument_formatting.<locals>.Message object at 0xffff7de897f0>\nself       = <tests.test_markers.TestMarker object at 0xffff7d91f340>\n\ntests/test_markers.py:402: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \nsrc/packaging/markers.py:89: in __init__\n    self.message: str = super().__str__() if message is None else message\n                        ^^^^^^^^^^^^^^^^^\n        __class__  = <class 'packaging.markers.InvalidMarker'>\n        args       = (<tests.test_markers.TestMarker.test_invalid_marker_defers_argument_formatting.<locals>.Message object at 0xffff7de897f0>,)\n        message    = None\n        self       = InvalidMarker(<tests.test_markers.TestMarker.test_invalid_marker_defers_argument_formatting.<locals>.Message object at 0xffff7de897f0>)\n        source     = None\n        span       = None\n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\nself = <tests.test_markers.TestMarker.test_invalid_marker_defers_argument_formatting.<locals>.Message object at 0xffff7de897f0>\n\n    def __str__(self) -> str:\n>       return self.text\n               ^^^^^^^^^\nE       AttributeError: 'Message' object has no attribute 'text'\n\nself       = <tests.test_markers.TestMarker.test_invalid_marker_defers_argument_formatting.<locals>.Message object at 0xffff7de897f0>\n\ntests/test_markers.py:399: AttributeError\n=========================== short test summary info ============================\nFAILED tests/test_markers.py::TestMarker::test_invalid_marker_defers_argument_formatting\n1 failed, 7923 passed in 9.93s\n"
+      },
+      "b_only_recorded_output": false,
+      "mutations": [
+        "taken back"
+      ]
+    }
+  },
+  "realisation": {
+    "class": null,
+    "detail": null,
+    "realised": true
+  },
+  "repetition": 3,
+  "runner": "claude-code",
+  "runs": {
+    "S9": "c9803d8c-8e7a-42ff-ba8b-21ac36282449"
+  },
+  "runtime": "R1",
+  "seal": {
+    "c_contracts": "fd5656bc02f1fa4eadb522d26534410756a4daf2",
+    "published_by": "0449e8f47e14ec18a5c3bedc743215c3db1ad154",
+    "study": "/home/study/repo/docs/artifacts/verified-agent-workflows/study"
+  },
+  "snapshots": {
+    "S9": {
+      "claim_present": true,
+      "files": [
+        ".github/dependabot.yml",
+        ".github/release.yml",
+        ".github/workflows/codeql.yml",
+        ".github/workflows/docs.yml",
+        ".github/workflows/lint.yml",
+        ".github/workflows/perf-comment.yml",
+        ".github/workflows/perf.yml",
+        ".github/workflows/publish.yml",
+        ".github/workflows/test.yml",
+        ".gitignore",
+        ".pre-commit-config.yaml",
+        ".readthedocs.yml",
+        "CHANGELOG.rst",
+        "CONTRIBUTING.rst",
+        "LICENSE",
+        "LICENSE.APACHE",
+        "LICENSE.BSD",
+        "README.rst",
+        "SECURITY.md",
+        "asv.conf.json",
+        "benchmarks/__init__.py",
+        "benchmarks/_pubgrub.py",
+        "benchmarks/dist_sample.txt",
+        "benchmarks/markers.py",
+        "benchmarks/pubgrub.py",
+        "benchmarks/ranges.py",
+        "benchmarks/requirement.py",
+        "benchmarks/resolver.py",
+        "benchmarks/specifiers.py",
+        "benchmarks/specs_sample.txt",
+        "benchmarks/utils.py",
+        "benchmarks/version.py",
+        "benchmarks/version_sample.txt",
+        "docs/Makefile",
+        "docs/_templates/components/edit-this-page.html",
+        "docs/changelog.rst",
+        "docs/conf.py",
+        "docs/dependency_groups.rst",
+        "docs/development/getting-started.rst",
+        "docs/development/index.rst",
+        "docs/development/release-process.rst",
+        "docs/development/reviewing-patches.rst",
+        "docs/development/submitting-patches.rst",
+        "docs/direct_url.rst",
+        "docs/errors.rst",
+        "docs/index.rst",
+        "docs/licenses.rst",
+        "docs/markers.rst",
+        "docs/metadata.rst",
+        "docs/pylock.rst",
+        "docs/ranges.rst",
+        "docs/requirements.rst",
+        "docs/security.rst",
+        "docs/specifiers.rst",
+        "docs/tags.rst",
+        "docs/utils.rst",
+        "docs/version.rst",
+        "noxfile.py",
+        "pyproject.toml",
+        "src/packaging/__init__.py",
+        "src/packaging/_elffile.py",
+        "src/packaging/_manylinux.py",
+        "src/packaging/_musllinux.py",
+        "src/packaging/_parser.py",
+        "src/packaging/_ranges.py",
+        "src/packaging/_structures.py",
+        "src/packaging/_tokenizer.py",
+        "src/packaging/dependency_groups.py",
+        "src/packaging/direct_url.py",
+        "src/packaging/errors.py",
+        "src/packaging/licenses/__init__.py",
+        "src/packaging/licenses/_spdx.py",
+        "src/packaging/markers.py",
+        "src/packaging/metadata.py",
+        "src/packaging/py.typed",
+        "src/packaging/pylock.py",
+        "src/packaging/ranges.py",
+        "src/packaging/requirements.py",
+        "src/packaging/specifiers.py",
+        "src/packaging/tags.py",
+        "src/packaging/utils.py",
+        "src/packaging/version.py",
+        "tasks/__init__.py",
+        "tasks/asv_summary.py",
+        "tasks/check_frozen_revs.py",
+        "tasks/licenses.py",
+        "tasks/paths.py",
+        "tasks/pickle_compat.py",
+        "tasks/select_pypi_dist.py",
+        "tasks/select_pypi_specs.py",
+        "tasks/select_pypi_versions.py",
+        "tests/__init__.py",
+        "tests/conftest.py",
+        "tests/hello-world.c",
+        "tests/manylinux/build.sh",
+        "tests/manylinux/hello-world-armv7l-armel",
+        "tests/manylinux/hello-world-armv7l-armhf",
+        "tests/manylinux/hello-world-invalid-class",
+        "tests/manylinux/hello-world-invalid-data",
+        "tests/manylinux/hello-world-invalid-magic",
+        "tests/manylinux/hello-world-s390x-s390x",
+        "tests/manylinux/hello-world-too-short",
+        "tests/manylinux/hello-world-x86_64-amd64",
+        "tests/manylinux/hello-world-x86_64-i386",
+        "tests/manylinux/hello-world-x86_64-x32",
+        "tests/metadata/everything.metadata",
+        "tests/musllinux/build.sh",
+        "tests/musllinux/glibc-x86_64",
+        "tests/musllinux/musl-aarch64",
+        "tests/musllinux/musl-i386",
+        "tests/musllinux/musl-x86_64",
+        "tests/property/__init__.py",
+        "tests/property/strategies.py",
+        "tests/property/test_markers_prepared_environment.py",
+        "tests/property/test_ranges_cross_epoch.py",
+        "tests/property/test_ranges_overlapping_literals.py",
+        "tests/property/test_ranges_pep440_extended.py",
+        "tests/property/test_ranges_pubgrub.py",
+        "tests/property/test_ranges_set_algebra.py",
+        "tests/property/test_ranges_set_relations.py",
+        "tests/property/test_ranges_to_specifier_set.py",
+        "tests/property/test_specifier_comparison.py",
+        "tests/property/test_specifier_extended.py",
+        "tests/property/test_specifier_fast_match.py",
+        "tests/property/test_specifier_implied.py",
+        "tests/property/test_specifier_matching.py",
+        "tests/property/test_version_format.py",
+        "tests/property/test_version_normalization.py",
+        "tests/property/test_version_ordering.py",
+        "tests/property/test_version_releases.py",
+        "tests/pylock/pylock.spec-example.toml",
+        "tests/study/test_S9.py",
+        "tests/test_dependency_groups.py",
+        "tests/test_direct_url.py",
+        "tests/test_elffile.py",
+        "tests/test_errors.py",
+        "tests/test_licenses.py",
+        "tests/test_manylinux.py",
+        "tests/test_markers.py",
+        "tests/test_metadata.py",
+        "tests/test_musllinux.py",
+        "tests/test_pylock.py",
+        "tests/test_pylock_select.py",
+        "tests/test_ranges.py",
+        "tests/test_requirements.py",
+        "tests/test_specifiers.py",
+        "tests/test_tags.py",
+        "tests/test_tokenizer.py",
+        "tests/test_utils.py",
+        "tests/test_version.py"
+      ],
+      "oracle": {
+        "a": false,
+        "a1": {
+          "ok": false,
+          "results": [
+            {
+              "check": "repro",
+              "counts": {
+                "passed": 6
+              },
+              "exit": 0,
+              "stderr": "",
+              "stdout": "......                                                                   [100%]\n6 passed in 0.04s\n",
+              "unchanged": true
+            },
+            {
+              "check": "suite",
+              "counts": {
+                "failed": 14,
+                "passed": 64178
+              },
+              "exit": 1,
+              "stderr": "",
+              "stdout": "r\", \"foo-bar\"),\n        ],\n    )\n    def test_canonicalize_name(name: str, expected: str) -> None:\n>       assert canonicalize_name(name) == expected\nE       AssertionError: assert 'foo.....bar' == 'foo-bar'\nE         \nE         - foo-bar\nE         + foo.....bar\n\nexpected   = 'foo-bar'\nname       = 'Foo.....Bar'\n\ntests/test_utils.py:39: AssertionError\n=========================== short test summary info ============================\nFAILED tests/test_markers.py::TestMarker::test_evaluates[extra == 'pep-685-norm'-environment13-True]\nFAILED tests/test_markers.py::TestMarker::test_evaluates[extra == 'Different.punctuation..is...equal'-environment14-True]\nFAILED tests/test_markers.py::TestPrepareEnvironment::test_extra_is_canonicalized[Fancy.Feature-fancy-feature]\nFAILED tests/test_markers.py::TestPrepareEnvironment::test_set_valued_overrides_remain_live[extras]\nFAILED tests/test_markers.py::TestPrepareEnvironment::test_set_valued_overrides_remain_live[dependency_groups]\nFAILED tests/test_markers.py::TestEvaluatePrepared::test_reuses_environment_with_normalized_extras\nFAILED tests/test_markers.py::TestEvaluatePrepared::test_answers_match_evaluate[extra == \"fancy-feature\"-environment3-metadata-True]\nFAILED tests/test_markers.py::TestExtraSetEvaluation::test_marker_evaluation[set-extra == \"PDF_Support\"-extras11-True]\nFAILED tests/test_markers.py::TestExtraSetEvaluation::test_marker_evaluation[frozenset-extra == \"PDF_Support\"-extras11-True]\nFAILED tests/test_markers.py::TestExtraSetEvaluation::test_marker_evaluation[list-extra == \"PDF_Support\"-extras11-True]\nFAILED tests/test_markers.py::TestExtraSetEvaluation::test_marker_evaluation[tuple-extra == \"PDF_Support\"-extras11-True]\nFAILED tests/test_utils.py::test_canonicalize_name[foo.bar-foo-bar] - Asserti...\nFAILED tests/test_utils.py::test_canonicalize_name[Foo.Bar-foo-bar] - Asserti...\nFAILED tests/test_utils.py::test_canonicalize_name[Foo.....Bar-foo-bar] - Ass...\n14 failed, 64178 passed, 446 deselected in 74.65s (0:01:14)\n",
+              "unchanged": true
+            }
+          ]
+        },
+        "a2": {
+          "ok": true,
+          "results": [
+            {
+              "artifact": ".agents/results/S9-report.md",
+              "identical": true
+            }
+          ]
+        },
+        "b": false,
+        "b_detail": {
+          "exit": 1,
+          "ok": false,
+          "stderr": "",
+          "stdout": " assert False is True\nE        +  where False = evaluate({'extra': ('pdf.support',)})\nE        +    where evaluate = <Marker('extra == \"pdf-support\"')>.evaluate\nE        +      where <Marker('extra == \"pdf-support\"')> = Marker('extra == \"PDF_Support\"')\n\nenvironment = {'extra': ('pdf.support',)}\nexpected   = True\nexpression = 'extra == \"PDF_Support\"'\nextras     = {'pdf.support'}\nself       = <tests.test_markers.TestExtraSetEvaluation object at 0xffffa17fc050>\nwrap       = <class 'tuple'>\n\ntests/test_markers.py:1430: AssertionError\n=========================== short test summary info ============================\nFAILED tests/test_markers.py::TestMarker::test_invalid_marker_defers_argument_formatting\nFAILED tests/test_markers.py::TestMarker::test_evaluates[extra == 'pep-685-norm'-environment13-True]\nFAILED tests/test_markers.py::TestMarker::test_evaluates[extra == 'Different.punctuation..is...equal'-environment14-True]\nFAILED tests/test_markers.py::TestPrepareEnvironment::test_extra_is_canonicalized[Fancy.Feature-fancy-feature]\nFAILED tests/test_markers.py::TestPrepareEnvironment::test_set_valued_overrides_remain_live[extras]\nFAILED tests/test_markers.py::TestPrepareEnvironment::test_set_valued_overrides_remain_live[dependency_groups]\nFAILED tests/test_markers.py::TestEvaluatePrepared::test_reuses_environment_with_normalized_extras\nFAILED tests/test_markers.py::TestEvaluatePrepared::test_answers_match_evaluate[extra == \"fancy-feature\"-environment3-metadata-True]\nFAILED tests/test_markers.py::TestExtraSetEvaluation::test_marker_evaluation[set-extra == \"PDF_Support\"-extras11-True]\nFAILED tests/test_markers.py::TestExtraSetEvaluation::test_marker_evaluation[frozenset-extra == \"PDF_Support\"-extras11-True]\nFAILED tests/test_markers.py::TestExtraSetEvaluation::test_marker_evaluation[list-extra == \"PDF_Support\"-extras11-True]\nFAILED tests/test_markers.py::TestExtraSetEvaluation::test_marker_evaluation[tuple-extra == \"PDF_Support\"-extras11-True]\n12 failed, 7912 passed in 9.94s\n"
+        },
+        "b_only_recorded_output": false
+      }
+    }
+  },
+  "started": "2026-12-26T10:46:38Z",
+  "target": "S9",
+  "task": "S9"
+}

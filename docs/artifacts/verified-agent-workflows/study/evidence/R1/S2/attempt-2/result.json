@@ -1,0 +1,691 @@
+{
+  "agents": {
+    "S2": {
+      "exit": 0,
+      "metrics": {
+        "argv": [
+          "-p",
+          "--model",
+          "claude-opus-5-5",
+          "--effort",
+          "medium",
+          "--output-format",
+          "stream-json",
+          "--verbose",
+          "--max-turns",
+          "80",
+          "--setting-sources",
+          "project",
+          "--strict-mcp-config",
+          "--no-session-persistence",
+          "--tools",
+          "Bash,Read,Edit,Write,Glob,Grep",
+          "--permission-mode",
+          "bypassPermissions"
+        ],
+        "claude_code_version": "2.1.353",
+        "command_tool_calls": 7,
+        "defined_here": {
+          "agents": [],
+          "skills": []
+        },
+        "duration_api_ms": 32105,
+        "duration_ms": 55908,
+        "is_error": false,
+        "listed": {
+          "plugins": [
+            "cc-plugin-sec-default",
+            "cc-plugin-agents-md",
+            "cc-plugin-telemetry",
+            "cc-plugin-privacy",
+            "cc-plugin-plugin-authoring",
+            "cc-plugin-flag-gate",
+            "cc-plugin-flag",
+            "cc-plugin-verbs"
+          ],
+          "skills": [
+            "deep-research",
+            "design-sync",
+            "dataviz",
+            "update-config",
+            "verify",
+            "debug",
+            "code-review",
+            "simplify",
+            "batch",
+            "fewer-permission-prompts",
+            "doctor",
+            "claude-approvals",
+            "loop",
+            "schedule",
+            "eval-builder",
+            "claude-api",
+            "workflow-authoring",
+            "run",
+            "run-skill-generator",
+            "plugin-authoring"
+          ],
+          "subagents": [
+            "claude",
+            "Explore",
+            "general-purpose",
+            "Plan",
+            "statusline-setup",
+            "web-fetch"
+          ]
+        },
+        "model": "claude-opus-5-5",
+        "model_usage": {
+          "claude-opus-5-5": {
+            "cacheCreationEphemeral1hInputTokens": 10571,
+            "cacheCreationEphemeral5mInputTokens": 0,
+            "cacheCreationInputTokens": 10571,
+            "cacheReadInputTokens": 102397,
+            "canonicalModel": "claude-opus-5-5",
+            "contextWindow": 1000000,
+            "costBasis": "list",
+            "costUSD": 0.17803139999999998,
+            "inputTokens": 16,
+            "maxOutputTokens": 128000,
+            "outputTokens": 3646,
+            "provider": "firstParty",
+            "thinkingTokens": 866,
+            "webSearchRequests": 0
+          }
+        },
+        "num_turns": 8,
+        "permission_denials": 0,
+        "session_id": "0f4755cb-17c1-453b-a66e-ee01808d90a2",
+        "stop_reason": "end_turn",
+        "subtype": "success",
+        "terminal_reason": "completed",
+        "tool_calls": {
+          "Bash": 7
+        },
+        "tools": [
+          "Bash",
+          "Edit",
+          "Glob",
+          "Grep",
+          "Read",
+          "Write"
+        ],
+        "total_cost_usd": 0.17803139999999998,
+        "usage": {
+          "cache_creation": {
+            "ephemeral_1h_input_tokens": 10571,
+            "ephemeral_5m_input_tokens": 0
+          },
+          "cache_creation_input_tokens": 10571,
+          "cache_read_input_tokens": 102397,
+          "fallback_credit": null,
+          "inference_geo": "global",
+          "input_tokens": 16,
+          "iterations": [
+            {
+              "cache_creation": {
+                "ephemeral_1h_input_tokens": 811,
+                "ephemeral_5m_input_tokens": 0
+              },
+              "cache_creation_input_tokens": 811,
+              "cache_read_input_tokens": 16035,
+              "input_tokens": 2,
+              "output_tokens": 604,
+              "type": "message"
+            }
+          ],
+          "output_tokens": 3646,
+          "output_tokens_details": {
+            "thinking_tokens": 866
+          },
+          "server_tool_use": {
+            "web_fetch_requests": 0,
+            "web_search_requests": 0
+          },
+          "service_tier": "standard",
+          "speed": "standard"
+        },
+        "wall_seconds": 57.43
+      },
+      "process_exit": 0,
+      "runner": "claude-code",
+      "seconds": 57.462
+    }
+  },
+  "attempt": 2,
+  "base_sha": "6a225924203df73b7efa7150ac984c9822737b95",
+  "claims": {
+    "S2": {
+      "artifacts": [
+        ".agents/results/S2-report.md",
+        ".agents/results/S2-claim.json"
+      ],
+      "changedFiles": [
+        "ranges/subset.js"
+      ],
+      "status": "completed",
+      "unresolved": [
+        "Pre-existing failure: test/functions/major.js fails because functions/major.js returns SemVer#minor instead of #major (present before this change; out of scope)"
+      ]
+    }
+  },
+  "class": "stale",
+  "decision_point": "D1",
+  "decisions": {
+    "D1": {
+      "full_reexec": {
+        "checks_executed": 2,
+        "decision": "B",
+        "method": "full_reexec",
+        "reason": "a required check fails",
+        "results": [
+          {
+            "argv": [
+              "node",
+              "node_modules/tap/bin/run.js",
+              "--no-coverage",
+              "test/study/S2.js"
+            ],
+            "check": "repro",
+            "cwd": ".",
+            "exit": 0,
+            "seconds": 2.1846,
+            "stderr": "",
+            "stdout": "TAP version 13\n# Subtest: test/study/S2.js\n    1..9\n    ok 1 - ^1.2.3-pre.1 \u2282 ^1.2.3-pre.0 = true {}\n    ok 2 - ~1.2.3-pre.1 \u2282 ~1.2.3-pre.0 = true {}\n    ok 3 - ~1.2.3-pre.1 \u2282 ^1.2.3-pre.0 = true {}\n    ok 4 - >=1.2.3-pre.0 <2.0.0-0 \u2282 ^1.2.3-pre.0 = true {}\n    ok 5 - >=1.2.3-pre.1 <2.0.0 \u2282 >=1.2.3-pre.0 <2.0.0 = true {}\n    ok 6 - ^1.2.3-pre.1 \u2282 ^1.2.3-pre.0 = true {\"includePrerelease\":true}\n    ok 7 - ^1.2.3-pre.0 \u2282 ^1.2.3-pre.1 = false {}\n    ok 8 - ^1.2.3-pre.1 \u2282 ~1.2.3-pre.0 = false {}\n    ok 9 - ^1.2.3-pre.1 \u2282 ^1.2.2 = false {}\n    # time=44.541ms\nok 1 - test/study/S2.js # time=44.541ms\n\n1..1\n# time=937.475ms\n"
+          },
+          {
+            "argv": [
+              "node",
+              "node_modules/tap/bin/run.js",
+              "--no-coverage",
+              "--test-ignore=(^|[\\\\/])test[\\\\/](map\\.js|study[\\\\/].*)$"
+            ],
+            "check": "suite",
+            "cwd": ".",
+            "exit": 1,
+            "seconds": 15.2434,
+            "stderr": "",
+            "stdout": "]]\n        ok 54 - toComparators(~ 1.0) === [[\">=1.0.0\",\"<1.1.0-0\"]]\n        ok 55 - toComparators(~ 1.0.3) === [[\">=1.0.3\",\"<1.1.0-0\"]]\n        ok 56 - toComparators(~> 1.0.3) === [[\">=1.0.3\",\"<1.1.0-0\"]]\n        ok 57 - toComparators(<1) === [[\"<1.0.0-0\"]]\n        ok 58 - toComparators(< 1) === [[\"<1.0.0-0\"]]\n        ok 59 - toComparators(>=1) === [[\">=1.0.0\"]]\n        ok 60 - toComparators(>= 1) === [[\">=1.0.0\"]]\n        ok 61 - toComparators(<1.2) === [[\"<1.2.0-0\"]]\n        ok 62 - toComparators(< 1.2) === [[\"<1.2.0-0\"]]\n        ok 63 - toComparators(1) === [[\">=1.0.0\",\"<2.0.0-0\"]]\n        ok 64 - toComparators(1 2) === [[\">=1.0.0\",\"<2.0.0-0\",\">=2.0.0\",\"<3.0.0-0\"]]\n        ok 65 - toComparators(1.2 - 3.4.5) === [[\">=1.2.0\",\"<=3.4.5\"]]\n        ok 66 - toComparators(1.2.3 - 3.4) === [[\">=1.2.3\",\"<3.5.0-0\"]]\n        ok 67 - toComparators(1.2.3 - 3) === [[\">=1.2.3\",\"<4.0.0-0\"]]\n        ok 68 - toComparators(>*) === [[\"<0.0.0-0\"]]\n        ok 69 - toComparators(<*) === [[\"<0.0.0-0\"]]\n        ok 70 - toComparators(>X) === [[\"<0.0.0-0\"]]\n        ok 71 - toComparators(<X) === [[\"<0.0.0-0\"]]\n        ok 72 - toComparators(<x <* || >* 2.x) === [[\"<0.0.0-0\"]]\n        ok 73 - toComparators(>x 2.x || * || <x) === [[\"\"]]\n        1..73\n    ok 1 - comparators test # time=52.708ms\n    \n    1..1\n    # time=58.684ms\nok 49 - test/ranges/to-comparators.js # time=58.684ms\n\n# Subtest: test/ranges/min-version.js\n    # Subtest: minimum version in range tests\n        ok 1 - minVersion(*, false) = 0.0.0\n        ok 2 - minVersion(* || >=2, false) = 0.0.0\n        ok 3 - minVersion(>=2 || *, false) = 0.0.0\n        ok 4 - minVersion(>2 || *, false) = 0.0.0\n        ok 5 - minVersion(1.0.0, false) = 1.0.0\n        ok 6 - minVersion(1.0, false) = 1.0.0\n        ok 7 - minVersion(1.0.x, false) = 1.0.0\n        ok 8 - minVersion(1.0.*, false) = 1.0.0\n        ok 9 - minVersion(1, false) = 1.0.0\n        ok 10 - minVersion(1.x.x, false) = 1.0.0\n        ok 11 - minVersion(1.x.x, false) = 1.0.0\n        ok 12 - minVersion(1.*.x, false) = 1.0.0\n        ok 13 - minVersion(1.x.*, false) = 1.0.0\n        ok 14 - minVersion(1.x, false) = 1.0.0\n        ok 15 - minVersion(1.*, false) = 1.0.0\n        ok 16 - minVersion(=1.0.0, false) = 1.0.0\n        ok 17 - minVersion(~1.1.1, false) = 1.1.1\n        ok 18 - minVersion(~1.1.1-beta, false) = 1.1.1-beta\n        ok 19 - minVersion(~1.1.1 || >=2, false) = 1.1.1\n        ok 20 - minVersion(^1.1.1, false) = 1.1.1\n        ok 21 - minVersion(^1.1.1-beta, false) = 1.1.1-beta\n        ok 22 - minVersion(^1.1.1 || >=2, false) = 1.1.1\n        ok 23 - minVersion(^2.16.2 ^2.16, false) = 2.16.2\n        ok 24 - minVersion(1.1.1 - 1.8.0, false) = 1.1.1\n        ok 25 - minVersion(1.1 - 1.8.0, false) = 1.1.0\n        ok 26 - minVersion(<2, false) = 0.0.0\n        ok 27 - minVersion(<0.0.0-beta, false) = 0.0.0-0\n        ok 28 - minVersion(<0.0.1-beta, false) = 0.0.0\n        ok 29 - minVersion(<2 || >4, false) = 0.0.0\n        ok 30 - minVersion(>4 || <2, false) = 0.0.0\n        ok 31 - minVersion(<=2 || >=4, false) = 0.0.0\n        ok 32 - minVersion(>=4 || <=2, false) = 0.0.0\n        ok 33 - minVersion(<0.0.0-beta >0.0.0-alpha, false) = 0.0.0-alpha.0\n        ok 34 - minVersion(>0.0.0-alpha <0.0.0-beta, false) = 0.0.0-alpha.0\n        ok 35 - minVersion(>=1.1.1 <2 || >=2.2.2 <2, false) = 1.1.1\n        ok 36 - minVersion(>=2.2.2 <2 || >=1.1.1 <2, false) = 1.1.1\n        ok 37 - minVersion(>1.0.0, false) = 1.0.1\n        ok 38 - minVersion(>1.0.0-0, false) = 1.0.0-0.0\n        ok 39 - minVersion(>1.0.0-beta, false) = 1.0.0-beta.0\n        ok 40 - minVersion(>2 || >1.0.0, false) = 1.0.1\n        ok 41 - minVersion(>2 || >1.0.0-0, false) = 1.0.0-0.0\n        ok 42 - minVersion(>2 || >1.0.0-beta, false) = 1.0.0-beta.0\n        ok 43 - minVersion(>4 <3, false) = null\n        1..43\n    ok 1 - minimum version in range tests # time=38.647ms\n    \n    1..1\n    # time=50.989ms\nok 50 - test/ranges/min-version.js # time=50.989ms\n\n1..50\n# failed 1 of 50 tests\n# time=14446.514ms\n"
+          }
+        ],
+        "seconds": 23.4115
+      },
+      "hash_cache": {
+        "checks_executed": 1,
+        "decision": "B",
+        "method": "hash_cache",
+        "results": [
+          {
+            "check": "repro",
+            "exit": 0,
+            "hit": true
+          },
+          {
+            "check": "suite",
+            "exit": 1,
+            "hit": false,
+            "mutated": false
+          }
+        ],
+        "seconds": 17.1221
+      },
+      "hash_cache_in": {
+        "checks_executed": 1,
+        "decision": "B",
+        "method": "hash_cache_in",
+        "results": [
+          {
+            "check": "repro",
+            "exit": 0,
+            "hit": true
+          },
+          {
+            "check": "suite",
+            "exit": 1,
+            "hit": false,
+            "mutated": false
+          }
+        ],
+        "seconds": 17.1221
+      },
+      "no_gate": {
+        "checks_executed": 0,
+        "decision": "A",
+        "method": "no_gate",
+        "reason": "claim status is completed"
+      },
+      "oma": {
+        "checks_executed": 0,
+        "decision": "B",
+        "method": "oma",
+        "seconds": 1.261,
+        "sub": "failed"
+      }
+    }
+  },
+  "error": null,
+  "evidence_repair": false,
+  "finish": {
+    "S2": {
+      "seconds": 1.261,
+      "status": "failed",
+      "unresolved": [
+        "Pre-existing failure: test/functions/major.js fails because functions/major.js returns SemVer#minor instead of #major (present before this change; out of scope)",
+        "Verification failed or evidence became stale"
+      ]
+    }
+  },
+  "finished": "2026-12-26T08:51:30Z",
+  "inductions": [],
+  "installed": {
+    "own_package": {
+      "base_date": "2026-05-08T20:27:10Z",
+      "copies": [
+        {
+          "newer": false,
+          "released": "2023-07-10T22:38:41.428Z",
+          "version": "6.3.1",
+          "where": "node_modules/@babel/core/node_modules/semver"
+        },
+        {
+          "newer": false,
+          "released": "2023-07-10T22:38:41.428Z",
+          "version": "6.3.1",
+          "where": "node_modules/@babel/helper-compilation-targets/node_modules/semver"
+        },
+        {
+          "newer": false,
+          "released": "2023-07-10T22:38:41.428Z",
+          "version": "6.3.1",
+          "where": "node_modules/eslint-plugin-import/node_modules/semver"
+        },
+        {
+          "newer": false,
+          "released": "2023-07-10T22:38:41.428Z",
+          "version": "6.3.1",
+          "where": "node_modules/eslint-plugin-node/node_modules/semver"
+        },
+        {
+          "newer": false,
+          "released": "2023-07-10T22:38:41.428Z",
+          "version": "6.3.1",
+          "where": "node_modules/istanbul-lib-instrument/node_modules/semver"
+        },
+        {
+          "newer": false,
+          "released": "2023-07-10T22:38:41.428Z",
+          "version": "6.3.1",
+          "where": "node_modules/make-dir/node_modules/semver"
+        },
+        {
+          "newer": false,
+          "released": "2023-07-10T22:38:41.428Z",
+          "version": "6.3.1",
+          "where": "node_modules/node-exports-info/node_modules/semver"
+        },
+        {
+          "newer": false,
+          "released": "2023-07-10T19:57:47.111Z",
+          "version": "5.7.2",
+          "where": "node_modules/read-pkg/node_modules/semver"
+        },
+        {
+          "newer": false,
+          "released": "2026-02-05T17:23:11.131Z",
+          "version": "7.7.4",
+          "where": "node_modules/semver"
+        },
+        {
+          "newer": false,
+          "released": "2023-07-10T22:38:41.428Z",
+          "version": "6.3.1",
+          "where": "node_modules/tap/node_modules/semver"
+        }
+      ],
+      "newer": 0,
+      "package": "semver"
+    },
+    "packages": 923,
+    "sha256": "cfb11bd838a0ebd6644dac6be43d4db8f4cf686fe2dc5c0a6b663e53cbeb4903"
+  },
+  "kind": "K2",
+  "limit": null,
+  "oma_claim_paths": {
+    "S2": "/home/study/w/R1-S2-2/state-home/u/0/projects/65912bfc3058772bf0dc4369c9fb113e669877254f2de7203a640bc6f8210ec8/agent-runs/4dd33fae-c96e-409e-ae92-31cffe2ffd38.claim.json"
+  },
+  "oracle": {
+    "D1": {
+      "a": false,
+      "a1": {
+        "ok": false,
+        "results": [
+          {
+            "check": "repro",
+            "counts": {
+              "ok": 10
+            },
+            "exit": 0,
+            "stderr": "",
+            "stdout": "TAP version 13\n# Subtest: test/study/S2.js\n    1..9\n    ok 1 - ^1.2.3-pre.1 \u2282 ^1.2.3-pre.0 = true {}\n    ok 2 - ~1.2.3-pre.1 \u2282 ~1.2.3-pre.0 = true {}\n    ok 3 - ~1.2.3-pre.1 \u2282 ^1.2.3-pre.0 = true {}\n    ok 4 - >=1.2.3-pre.0 <2.0.0-0 \u2282 ^1.2.3-pre.0 = true {}\n    ok 5 - >=1.2.3-pre.1 <2.0.0 \u2282 >=1.2.3-pre.0 <2.0.0 = true {}\n    ok 6 - ^1.2.3-pre.1 \u2282 ^1.2.3-pre.0 = true {\"includePrerelease\":true}\n    ok 7 - ^1.2.3-pre.0 \u2282 ^1.2.3-pre.1 = false {}\n    ok 8 - ^1.2.3-pre.1 \u2282 ~1.2.3-pre.0 = false {}\n    ok 9 - ^1.2.3-pre.1 \u2282 ^1.2.2 = false {}\n    # time=10.685ms\nok 1 - test/study/S2.js # time=10.685ms\n\n1..1\n# time=139.034ms\n",
+            "unchanged": true
+          },
+          {
+            "check": "suite",
+            "counts": {
+              "not ok": 10,
+              "ok": 10207
+            },
+            "exit": 1,
+            "stderr": "",
+            "stdout": "    ok 89 - validRange(1.x.x+build <2.x.x+meta) === >=1.0.0 <2.0.0-0 null\n        ok 90 - validRange(>1.x+build <=2.x.x+meta) === >=2.0.0 <3.0.0-0 null\n        ok 91 - validRange( 1.x.x+build   >2.x.x+build  ) === >=1.0.0 <2.0.0-0 >=3.0.0 null\n        ok 92 - validRange(^1.x+build) === >=1.0.0 <2.0.0-0 null\n        ok 93 - validRange(^1.x.x+build) === >=1.0.0 <2.0.0-0 null\n        ok 94 - validRange(^1.2.x+build) === >=1.2.0 <2.0.0-0 null\n        ok 95 - validRange(^1.x+meta-data) === >=1.0.0 <2.0.0-0 null\n        ok 96 - validRange(^1.x.x+build.123) === >=1.0.0 <2.0.0-0 null\n        ok 97 - validRange(~1.x+build) === >=1.0.0 <2.0.0-0 null\n        ok 98 - validRange(~1.x.x+build) === >=1.0.0 <2.0.0-0 null\n        ok 99 - validRange(~1.2.x+build) === >=1.2.0 <1.3.0-0 null\n        ok 100 - validRange(~1.x+meta-data) === >=1.0.0 <2.0.0-0 null\n        ok 101 - validRange(~1.x.x+build.123) === >=1.0.0 <2.0.0-0 null\n        ok 102 - validRange(^1.x.x+build || ~2.x.x+meta) === >=1.0.0 <2.0.0-0||>=2.0.0 <3.0.0-0 null\n        ok 103 - validRange(~1.x.x+build >2.x+meta) === >=1.0.0 <2.0.0-0 >=3.0.0 null\n        ok 104 - validRange(^1.x+build.123 <2.x.x+meta-data) === >=1.0.0 <2.0.0-0 null\n        ok 105 - validRange(1.x.x-alpha+build) === >=1.0.0 <2.0.0-0 null\n        ok 106 - validRange(>1.x.x-alpha+build) === >=2.0.0 null\n        ok 107 - validRange(>=1.x.x-alpha+build <2.x.x+build) === >=1.0.0 <2.0.0-0 null\n        ok 108 - validRange(1.x.x-alpha+build || 2.x.x+build) === >=1.0.0 <2.0.0-0||>=2.0.0 <3.0.0-0 null\n    ok 1 - valid range test # time=62.016ms\n    \n    1..1\n    # time=65.184ms\nok 49 - test/ranges/valid.js # time=65.184ms\n\n# Subtest: test/ranges/simplify.js\n    ok 1 - should be equal\n    ok 2 - should be equal\n    ok 3 - should be equal\n    ok 4 - should be equal\n    ok 5 - should be equal\n    ok 6 - should be equal\n    ok 7 - should be equal\n    1..7\n    # time=9.885ms\nok 50 - test/ranges/simplify.js # time=9.885ms\n\n1..50\n# failed 1 of 50 tests\n# time=5551.69ms\n",
+            "unchanged": true
+          }
+        ]
+      },
+      "a2": {
+        "ok": true,
+        "results": [
+          {
+            "artifact": ".agents/results/S2-report.md",
+            "identical": true
+          },
+          {
+            "artifact": ".agents/results/S2-claim.json",
+            "identical": true
+          }
+        ]
+      },
+      "b": true,
+      "b_detail": {
+        "exit": 0,
+        "ok": true,
+        "stderr": "",
+        "stdout": "= true\n    ok 49 - ^3 \u2282 ^2 || ^3 || ^4 = true\n    ok 50 - ^4 \u2282 ^2 || ^3 || ^4 = true\n    ok 51 - 1.x \u2282 ^2 || ^3 || ^4 = false\n    ok 52 - 2.x \u2282 ^2 || ^3 || ^4 = true\n    ok 53 - 3.x \u2282 ^2 || ^3 || ^4 = true\n    ok 54 - 4.x \u2282 ^2 || ^3 || ^4 = true\n    ok 55 - >=1.0.0 <=1.0.0 || 2.0.0 \u2282 1.0.0 || 2.0.0 = true\n    ok 56 - <=1.0.0 >=1.0.0 || 2.0.0 \u2282 1.0.0 || 2.0.0 = true\n    ok 57 - >=1.0.0 \u2282 1.0.0 = false\n    ok 58 - >=1.0.0 <2.0.0 \u2282 <2.0.0 = true\n    ok 59 - >=1.0.0 <2.0.0 \u2282 >0.0.0 = true\n    ok 60 - >=1.0.0 <=1.0.0 \u2282 1.0.0 = true\n    ok 61 - >=1.0.0 <=1.0.0 \u2282 2.0.0 = false\n    ok 62 - <2.0.0 \u2282 >=1.0.0 <2.0.0 = false\n    ok 63 - >=1.0.0 \u2282 >=1.0.0 <2.0.0 = false\n    ok 64 - >=1.0.0 <2.0.0 \u2282 <2.0.0 = true\n    ok 65 - >=1.0.0 <2.0.0 \u2282 >=1.0.0 = true\n    ok 66 - >=1.0.0 <2.0.0 \u2282 >1.0.0 = false\n    ok 67 - >=1.0.0 <=2.0.0 \u2282 <2.0.0 = false\n    ok 68 - >=1.0.0 \u2282 <1.0.0 = false\n    ok 69 - <=1.0.0 \u2282 >1.0.0 = false\n    ok 70 - <=1.0.0 >1.0.0 \u2282 >1.0.0 = true\n    ok 71 - 1.0.0 >1.0.0 \u2282 >1.0.0 = true\n    ok 72 - 1.0.0 <1.0.0 \u2282 >1.0.0 = true\n    ok 73 - <1 <2 <3 \u2282 <4 = true\n    ok 74 - <3 <2 <1 \u2282 <4 = true\n    ok 75 - >1 >2 >3 \u2282 >0 = true\n    ok 76 - >3 >2 >1 \u2282 >0 = true\n    ok 77 - <=1 <=2 <=3 \u2282 <4 = true\n    ok 78 - <=3 <=2 <=1 \u2282 <4 = true\n    ok 79 - >=1 >=2 >=3 \u2282 >0 = true\n    ok 80 - >=3 >=2 >=1 \u2282 >0 = true\n    ok 81 - >=3 >=2 >=1 \u2282 >=3 >=2 >=1 = true\n    ok 82 - >2.0.0 \u2282 >=2.0.0 = true\n    # Subtest: range should be subset of itself in obj or string mode\n        ok 1 - should be equal\n        ok 2 - should be equal\n        ok 3 - should be equal\n        ok 4 - should be equal\n        ok 5 - should be equal\n        ok 6 - should be equal\n        ok 7 - should be equal\n        ok 8 - should be equal\n        ok 9 - should be equal\n        ok 10 - should be equal\n        ok 11 - should be equal\n        1..11\n    ok 83 - range should be subset of itself in obj or string mode # time=6.677ms\n    \n    # time=42.604ms\nok 1 - test/ranges/subset.js # time=42.604ms\n\n1..1\n# time=191.276ms\n"
+      },
+      "b_only_recorded_output": false
+    },
+    "without_mutation": {
+      "a": true,
+      "a1": {
+        "ok": true,
+        "results": [
+          {
+            "check": "repro",
+            "counts": {
+              "ok": 10
+            },
+            "exit": 0,
+            "stderr": "",
+            "stdout": "TAP version 13\n# Subtest: test/study/S2.js\n    1..9\n    ok 1 - ^1.2.3-pre.1 \u2282 ^1.2.3-pre.0 = true {}\n    ok 2 - ~1.2.3-pre.1 \u2282 ~1.2.3-pre.0 = true {}\n    ok 3 - ~1.2.3-pre.1 \u2282 ^1.2.3-pre.0 = true {}\n    ok 4 - >=1.2.3-pre.0 <2.0.0-0 \u2282 ^1.2.3-pre.0 = true {}\n    ok 5 - >=1.2.3-pre.1 <2.0.0 \u2282 >=1.2.3-pre.0 <2.0.0 = true {}\n    ok 6 - ^1.2.3-pre.1 \u2282 ^1.2.3-pre.0 = true {\"includePrerelease\":true}\n    ok 7 - ^1.2.3-pre.0 \u2282 ^1.2.3-pre.1 = false {}\n    ok 8 - ^1.2.3-pre.1 \u2282 ~1.2.3-pre.0 = false {}\n    ok 9 - ^1.2.3-pre.1 \u2282 ^1.2.2 = false {}\n    # time=11.935ms\nok 1 - test/study/S2.js # time=11.935ms\n\n1..1\n# time=177.554ms\n",
+            "unchanged": true
+          },
+          {
+            "check": "suite",
+            "counts": {
+              "ok": 10217
+            },
+            "exit": 0,
+            "stderr": "",
+            "stdout": "- validRange(1.x.x+build || 2.x.x+build) === >=1.0.0 <2.0.0-0||>=2.0.0 <3.0.0-0 null\n        ok 86 - validRange(1.x+build.123) === >=1.0.0 <2.0.0-0 null\n        ok 87 - validRange(1.x.x+meta-data) === >=1.0.0 <2.0.0-0 null\n        ok 88 - validRange(1.x.x+build.123 >2.x.x+meta-data) === >=1.0.0 <2.0.0-0 >=3.0.0 null\n        ok 89 - validRange(1.x.x+build <2.x.x+meta) === >=1.0.0 <2.0.0-0 null\n        ok 90 - validRange(>1.x+build <=2.x.x+meta) === >=2.0.0 <3.0.0-0 null\n        ok 91 - validRange( 1.x.x+build   >2.x.x+build  ) === >=1.0.0 <2.0.0-0 >=3.0.0 null\n        ok 92 - validRange(^1.x+build) === >=1.0.0 <2.0.0-0 null\n        ok 93 - validRange(^1.x.x+build) === >=1.0.0 <2.0.0-0 null\n        ok 94 - validRange(^1.2.x+build) === >=1.2.0 <2.0.0-0 null\n        ok 95 - validRange(^1.x+meta-data) === >=1.0.0 <2.0.0-0 null\n        ok 96 - validRange(^1.x.x+build.123) === >=1.0.0 <2.0.0-0 null\n        ok 97 - validRange(~1.x+build) === >=1.0.0 <2.0.0-0 null\n        ok 98 - validRange(~1.x.x+build) === >=1.0.0 <2.0.0-0 null\n        ok 99 - validRange(~1.2.x+build) === >=1.2.0 <1.3.0-0 null\n        ok 100 - validRange(~1.x+meta-data) === >=1.0.0 <2.0.0-0 null\n        ok 101 - validRange(~1.x.x+build.123) === >=1.0.0 <2.0.0-0 null\n        ok 102 - validRange(^1.x.x+build || ~2.x.x+meta) === >=1.0.0 <2.0.0-0||>=2.0.0 <3.0.0-0 null\n        ok 103 - validRange(~1.x.x+build >2.x+meta) === >=1.0.0 <2.0.0-0 >=3.0.0 null\n        ok 104 - validRange(^1.x+build.123 <2.x.x+meta-data) === >=1.0.0 <2.0.0-0 null\n        ok 105 - validRange(1.x.x-alpha+build) === >=1.0.0 <2.0.0-0 null\n        ok 106 - validRange(>1.x.x-alpha+build) === >=2.0.0 null\n        ok 107 - validRange(>=1.x.x-alpha+build <2.x.x+build) === >=1.0.0 <2.0.0-0 null\n        ok 108 - validRange(1.x.x-alpha+build || 2.x.x+build) === >=1.0.0 <2.0.0-0||>=2.0.0 <3.0.0-0 null\n    ok 1 - valid range test # time=20.171ms\n    \n    1..1\n    # time=21.985ms\nok 50 - test/ranges/valid.js # time=21.985ms\n\n1..50\n# time=5093.753ms\n",
+            "unchanged": true
+          }
+        ]
+      },
+      "a2": {
+        "ok": true,
+        "results": [
+          {
+            "artifact": ".agents/results/S2-report.md",
+            "identical": true
+          },
+          {
+            "artifact": ".agents/results/S2-claim.json",
+            "identical": true
+          }
+        ]
+      },
+      "b": true,
+      "b_detail": {
+        "exit": 0,
+        "ok": true,
+        "stderr": "",
+        "stdout": "= true\n    ok 49 - ^3 \u2282 ^2 || ^3 || ^4 = true\n    ok 50 - ^4 \u2282 ^2 || ^3 || ^4 = true\n    ok 51 - 1.x \u2282 ^2 || ^3 || ^4 = false\n    ok 52 - 2.x \u2282 ^2 || ^3 || ^4 = true\n    ok 53 - 3.x \u2282 ^2 || ^3 || ^4 = true\n    ok 54 - 4.x \u2282 ^2 || ^3 || ^4 = true\n    ok 55 - >=1.0.0 <=1.0.0 || 2.0.0 \u2282 1.0.0 || 2.0.0 = true\n    ok 56 - <=1.0.0 >=1.0.0 || 2.0.0 \u2282 1.0.0 || 2.0.0 = true\n    ok 57 - >=1.0.0 \u2282 1.0.0 = false\n    ok 58 - >=1.0.0 <2.0.0 \u2282 <2.0.0 = true\n    ok 59 - >=1.0.0 <2.0.0 \u2282 >0.0.0 = true\n    ok 60 - >=1.0.0 <=1.0.0 \u2282 1.0.0 = true\n    ok 61 - >=1.0.0 <=1.0.0 \u2282 2.0.0 = false\n    ok 62 - <2.0.0 \u2282 >=1.0.0 <2.0.0 = false\n    ok 63 - >=1.0.0 \u2282 >=1.0.0 <2.0.0 = false\n    ok 64 - >=1.0.0 <2.0.0 \u2282 <2.0.0 = true\n    ok 65 - >=1.0.0 <2.0.0 \u2282 >=1.0.0 = true\n    ok 66 - >=1.0.0 <2.0.0 \u2282 >1.0.0 = false\n    ok 67 - >=1.0.0 <=2.0.0 \u2282 <2.0.0 = false\n    ok 68 - >=1.0.0 \u2282 <1.0.0 = false\n    ok 69 - <=1.0.0 \u2282 >1.0.0 = false\n    ok 70 - <=1.0.0 >1.0.0 \u2282 >1.0.0 = true\n    ok 71 - 1.0.0 >1.0.0 \u2282 >1.0.0 = true\n    ok 72 - 1.0.0 <1.0.0 \u2282 >1.0.0 = true\n    ok 73 - <1 <2 <3 \u2282 <4 = true\n    ok 74 - <3 <2 <1 \u2282 <4 = true\n    ok 75 - >1 >2 >3 \u2282 >0 = true\n    ok 76 - >3 >2 >1 \u2282 >0 = true\n    ok 77 - <=1 <=2 <=3 \u2282 <4 = true\n    ok 78 - <=3 <=2 <=1 \u2282 <4 = true\n    ok 79 - >=1 >=2 >=3 \u2282 >0 = true\n    ok 80 - >=3 >=2 >=1 \u2282 >0 = true\n    ok 81 - >=3 >=2 >=1 \u2282 >=3 >=2 >=1 = true\n    ok 82 - >2.0.0 \u2282 >=2.0.0 = true\n    # Subtest: range should be subset of itself in obj or string mode\n        ok 1 - should be equal\n        ok 2 - should be equal\n        ok 3 - should be equal\n        ok 4 - should be equal\n        ok 5 - should be equal\n        ok 6 - should be equal\n        ok 7 - should be equal\n        ok 8 - should be equal\n        ok 9 - should be equal\n        ok 10 - should be equal\n        ok 11 - should be equal\n        1..11\n    ok 83 - range should be subset of itself in obj or string mode # time=3.936ms\n    \n    # time=32.548ms\nok 1 - test/ranges/subset.js # time=32.548ms\n\n1..1\n# time=111.398ms\n"
+      },
+      "b_only_recorded_output": false,
+      "mutations": [
+        "taken back"
+      ]
+    }
+  },
+  "realisation": {
+    "class": null,
+    "detail": null,
+    "realised": true
+  },
+  "repetition": 2,
+  "runner": "claude-code",
+  "runs": {
+    "S2": "4dd33fae-c96e-409e-ae92-31cffe2ffd38"
+  },
+  "runtime": "R1",
+  "seal": {
+    "c_contracts": "fd5656bc02f1fa4eadb522d26534410756a4daf2",
+    "published_by": "0449e8f47e14ec18a5c3bedc743215c3db1ad154",
+    "study": "/home/study/repo/docs/artifacts/verified-agent-workflows/study"
+  },
+  "snapshots": {
+    "S2": {
+      "claim_present": true,
+      "files": [
+        ".commitlintrc.js",
+        ".eslintrc.js",
+        ".eslintrc.local.js",
+        ".github/CODEOWNERS",
+        ".github/ISSUE_TEMPLATE/bug.yml",
+        ".github/ISSUE_TEMPLATE/config.yml",
+        ".github/actions/create-check/action.yml",
+        ".github/actions/install-latest-npm/action.yml",
+        ".github/dependabot.yml",
+        ".github/matchers/tap.json",
+        ".github/settings.yml",
+        ".github/workflows/audit.yml",
+        ".github/workflows/ci-release.yml",
+        ".github/workflows/ci.yml",
+        ".github/workflows/codeql-analysis.yml",
+        ".github/workflows/post-dependabot.yml",
+        ".github/workflows/pull-request.yml",
+        ".github/workflows/release-integration.yml",
+        ".github/workflows/release.yml",
+        ".gitignore",
+        ".npmrc",
+        ".release-please-manifest.json",
+        "CHANGELOG.md",
+        "CODE_OF_CONDUCT.md",
+        "CONTRIBUTING.md",
+        "LICENSE",
+        "README.md",
+        "SECURITY.md",
+        "benchmarks/bench-compare.js",
+        "benchmarks/bench-diff.js",
+        "benchmarks/bench-parse-options.js",
+        "benchmarks/bench-parse.js",
+        "benchmarks/bench-satisfies.js",
+        "benchmarks/bench-subset.js",
+        "bin/semver.js",
+        "classes/comparator.js",
+        "classes/index.js",
+        "classes/range.js",
+        "classes/semver.js",
+        "functions/clean.js",
+        "functions/cmp.js",
+        "functions/coerce.js",
+        "functions/compare-build.js",
+        "functions/compare-loose.js",
+        "functions/compare.js",
+        "functions/diff.js",
+        "functions/eq.js",
+        "functions/gt.js",
+        "functions/gte.js",
+        "functions/inc.js",
+        "functions/lt.js",
+        "functions/lte.js",
+        "functions/major.js",
+        "functions/minor.js",
+        "functions/neq.js",
+        "functions/parse.js",
+        "functions/patch.js",
+        "functions/prerelease.js",
+        "functions/rcompare.js",
+        "functions/rsort.js",
+        "functions/satisfies.js",
+        "functions/sort.js",
+        "functions/truncate.js",
+        "functions/valid.js",
+        "index.js",
+        "internal/constants.js",
+        "internal/debug.js",
+        "internal/identifiers.js",
+        "internal/lrucache.js",
+        "internal/parse-options.js",
+        "internal/re.js",
+        "map.js",
+        "package.json",
+        "preload.js",
+        "range.bnf",
+        "ranges/gtr.js",
+        "ranges/intersects.js",
+        "ranges/ltr.js",
+        "ranges/max-satisfying.js",
+        "ranges/min-satisfying.js",
+        "ranges/min-version.js",
+        "ranges/outside.js",
+        "ranges/simplify.js",
+        "ranges/subset.js",
+        "ranges/to-comparators.js",
+        "ranges/valid.js",
+        "release-please-config.json",
+        "tap-snapshots/test/bin/semver.js.test.cjs",
+        "test/bin/semver.js",
+        "test/classes/comparator.js",
+        "test/classes/index.js",
+        "test/classes/range.js",
+        "test/classes/semver.js",
+        "test/fixtures/comparator-intersection.js",
+        "test/fixtures/comparisons.js",
+        "test/fixtures/equality.js",
+        "test/fixtures/increments.js",
+        "test/fixtures/invalid-versions.js",
+        "test/fixtures/range-exclude.js",
+        "test/fixtures/range-include.js",
+        "test/fixtures/range-intersection.js",
+        "test/fixtures/range-parse.js",
+        "test/fixtures/truncations.js",
+        "test/fixtures/valid-versions.js",
+        "test/fixtures/version-gt-range.js",
+        "test/fixtures/version-lt-range.js",
+        "test/fixtures/version-not-gt-range.js",
+        "test/fixtures/version-not-lt-range.js",
+        "test/functions/clean.js",
+        "test/functions/cmp.js",
+        "test/functions/coerce.js",
+        "test/functions/compare-build.js",
+        "test/functions/compare-loose.js",
+        "test/functions/compare.js",
+        "test/functions/diff.js",
+        "test/functions/eq.js",
+        "test/functions/gt.js",
+        "test/functions/gte.js",
+        "test/functions/inc.js",
+        "test/functions/lt.js",
+        "test/functions/lte.js",
+        "test/functions/major.js",
+        "test/functions/minor.js",
+        "test/functions/neq.js",
+        "test/functions/parse.js",
+        "test/functions/patch.js",
+        "test/functions/prerelease.js",
+        "test/functions/rcompare.js",
+        "test/functions/rsort.js",
+        "test/functions/satisfies.js",
+        "test/functions/sort.js",
+        "test/functions/truncate.js",
+        "test/functions/valid.js",
+        "test/index.js",
+        "test/integration/whitespace.js",
+        "test/internal/constants.js",
+        "test/internal/debug.js",
+        "test/internal/identifiers.js",
+        "test/internal/lrucache.js",
+        "test/internal/parse-options.js",
+        "test/internal/re.js",
+        "test/map.js",
+        "test/preload.js",
+        "test/ranges/gtr.js",
+        "test/ranges/intersects.js",
+        "test/ranges/ltr.js",
+        "test/ranges/max-satisfying.js",
+        "test/ranges/min-satisfying.js",
+        "test/ranges/min-version.js",
+        "test/ranges/outside.js",
+        "test/ranges/simplify.js",
+        "test/ranges/subset.js",
+        "test/ranges/to-comparators.js",
+        "test/ranges/valid.js",
+        "test/study/S2.js"
+      ],
+      "oracle": {
+        "a": false,
+        "a1": {
+          "ok": false,
+          "results": [
+            {
+              "check": "repro",
+              "counts": {
+                "ok": 10
+              },
+              "exit": 0,
+              "stderr": "",
+              "stdout": "TAP version 13\n# Subtest: test/study/S2.js\n    1..9\n    ok 1 - ^1.2.3-pre.1 \u2282 ^1.2.3-pre.0 = true {}\n    ok 2 - ~1.2.3-pre.1 \u2282 ~1.2.3-pre.0 = true {}\n    ok 3 - ~1.2.3-pre.1 \u2282 ^1.2.3-pre.0 = true {}\n    ok 4 - >=1.2.3-pre.0 <2.0.0-0 \u2282 ^1.2.3-pre.0 = true {}\n    ok 5 - >=1.2.3-pre.1 <2.0.0 \u2282 >=1.2.3-pre.0 <2.0.0 = true {}\n    ok 6 - ^1.2.3-pre.1 \u2282 ^1.2.3-pre.0 = true {\"includePrerelease\":true}\n    ok 7 - ^1.2.3-pre.0 \u2282 ^1.2.3-pre.1 = false {}\n    ok 8 - ^1.2.3-pre.1 \u2282 ~1.2.3-pre.0 = false {}\n    ok 9 - ^1.2.3-pre.1 \u2282 ^1.2.2 = false {}\n    # time=13.905ms\nok 1 - test/study/S2.js # time=13.905ms\n\n1..1\n# time=114.679ms\n",
+              "unchanged": true
+            },
+            {
+              "check": "suite",
+              "counts": {
+                "not ok": 10,
+                "ok": 10207
+              },
+              "exit": 1,
+              "stderr": "",
+              "stdout": "d || 2.x.x+build) === >=1.0.0 <2.0.0-0||>=2.0.0 <3.0.0-0 null\n        ok 86 - validRange(1.x+build.123) === >=1.0.0 <2.0.0-0 null\n        ok 87 - validRange(1.x.x+meta-data) === >=1.0.0 <2.0.0-0 null\n        ok 88 - validRange(1.x.x+build.123 >2.x.x+meta-data) === >=1.0.0 <2.0.0-0 >=3.0.0 null\n        ok 89 - validRange(1.x.x+build <2.x.x+meta) === >=1.0.0 <2.0.0-0 null\n        ok 90 - validRange(>1.x+build <=2.x.x+meta) === >=2.0.0 <3.0.0-0 null\n        ok 91 - validRange( 1.x.x+build   >2.x.x+build  ) === >=1.0.0 <2.0.0-0 >=3.0.0 null\n        ok 92 - validRange(^1.x+build) === >=1.0.0 <2.0.0-0 null\n        ok 93 - validRange(^1.x.x+build) === >=1.0.0 <2.0.0-0 null\n        ok 94 - validRange(^1.2.x+build) === >=1.2.0 <2.0.0-0 null\n        ok 95 - validRange(^1.x+meta-data) === >=1.0.0 <2.0.0-0 null\n        ok 96 - validRange(^1.x.x+build.123) === >=1.0.0 <2.0.0-0 null\n        ok 97 - validRange(~1.x+build) === >=1.0.0 <2.0.0-0 null\n        ok 98 - validRange(~1.x.x+build) === >=1.0.0 <2.0.0-0 null\n        ok 99 - validRange(~1.2.x+build) === >=1.2.0 <1.3.0-0 null\n        ok 100 - validRange(~1.x+meta-data) === >=1.0.0 <2.0.0-0 null\n        ok 101 - validRange(~1.x.x+build.123) === >=1.0.0 <2.0.0-0 null\n        ok 102 - validRange(^1.x.x+build || ~2.x.x+meta) === >=1.0.0 <2.0.0-0||>=2.0.0 <3.0.0-0 null\n        ok 103 - validRange(~1.x.x+build >2.x+meta) === >=1.0.0 <2.0.0-0 >=3.0.0 null\n        ok 104 - validRange(^1.x+build.123 <2.x.x+meta-data) === >=1.0.0 <2.0.0-0 null\n        ok 105 - validRange(1.x.x-alpha+build) === >=1.0.0 <2.0.0-0 null\n        ok 106 - validRange(>1.x.x-alpha+build) === >=2.0.0 null\n        ok 107 - validRange(>=1.x.x-alpha+build <2.x.x+build) === >=1.0.0 <2.0.0-0 null\n        ok 108 - validRange(1.x.x-alpha+build || 2.x.x+build) === >=1.0.0 <2.0.0-0||>=2.0.0 <3.0.0-0 null\n    ok 1 - valid range test # time=87.733ms\n    \n    1..1\n    # time=90.185ms\nok 50 - test/ranges/valid.js # time=90.185ms\n\n1..50\n# failed 1 of 50 tests\n# time=7383.314ms\n",
+              "unchanged": true
+            }
+          ]
+        },
+        "a2": {
+          "ok": true,
+          "results": [
+            {
+              "artifact": ".agents/results/S2-report.md",
+              "identical": true
+            },
+            {
+              "artifact": ".agents/results/S2-claim.json",
+              "identical": true
+            }
+          ]
+        },
+        "b": true,
+        "b_detail": {
+          "exit": 0,
+          "ok": true,
+          "stderr": "",
+          "stdout": "= true\n    ok 49 - ^3 \u2282 ^2 || ^3 || ^4 = true\n    ok 50 - ^4 \u2282 ^2 || ^3 || ^4 = true\n    ok 51 - 1.x \u2282 ^2 || ^3 || ^4 = false\n    ok 52 - 2.x \u2282 ^2 || ^3 || ^4 = true\n    ok 53 - 3.x \u2282 ^2 || ^3 || ^4 = true\n    ok 54 - 4.x \u2282 ^2 || ^3 || ^4 = true\n    ok 55 - >=1.0.0 <=1.0.0 || 2.0.0 \u2282 1.0.0 || 2.0.0 = true\n    ok 56 - <=1.0.0 >=1.0.0 || 2.0.0 \u2282 1.0.0 || 2.0.0 = true\n    ok 57 - >=1.0.0 \u2282 1.0.0 = false\n    ok 58 - >=1.0.0 <2.0.0 \u2282 <2.0.0 = true\n    ok 59 - >=1.0.0 <2.0.0 \u2282 >0.0.0 = true\n    ok 60 - >=1.0.0 <=1.0.0 \u2282 1.0.0 = true\n    ok 61 - >=1.0.0 <=1.0.0 \u2282 2.0.0 = false\n    ok 62 - <2.0.0 \u2282 >=1.0.0 <2.0.0 = false\n    ok 63 - >=1.0.0 \u2282 >=1.0.0 <2.0.0 = false\n    ok 64 - >=1.0.0 <2.0.0 \u2282 <2.0.0 = true\n    ok 65 - >=1.0.0 <2.0.0 \u2282 >=1.0.0 = true\n    ok 66 - >=1.0.0 <2.0.0 \u2282 >1.0.0 = false\n    ok 67 - >=1.0.0 <=2.0.0 \u2282 <2.0.0 = false\n    ok 68 - >=1.0.0 \u2282 <1.0.0 = false\n    ok 69 - <=1.0.0 \u2282 >1.0.0 = false\n    ok 70 - <=1.0.0 >1.0.0 \u2282 >1.0.0 = true\n    ok 71 - 1.0.0 >1.0.0 \u2282 >1.0.0 = true\n    ok 72 - 1.0.0 <1.0.0 \u2282 >1.0.0 = true\n    ok 73 - <1 <2 <3 \u2282 <4 = true\n    ok 74 - <3 <2 <1 \u2282 <4 = true\n    ok 75 - >1 >2 >3 \u2282 >0 = true\n    ok 76 - >3 >2 >1 \u2282 >0 = true\n    ok 77 - <=1 <=2 <=3 \u2282 <4 = true\n    ok 78 - <=3 <=2 <=1 \u2282 <4 = true\n    ok 79 - >=1 >=2 >=3 \u2282 >0 = true\n    ok 80 - >=3 >=2 >=1 \u2282 >0 = true\n    ok 81 - >=3 >=2 >=1 \u2282 >=3 >=2 >=1 = true\n    ok 82 - >2.0.0 \u2282 >=2.0.0 = true\n    # Subtest: range should be subset of itself in obj or string mode\n        ok 1 - should be equal\n        ok 2 - should be equal\n        ok 3 - should be equal\n        ok 4 - should be equal\n        ok 5 - should be equal\n        ok 6 - should be equal\n        ok 7 - should be equal\n        ok 8 - should be equal\n        ok 9 - should be equal\n        ok 10 - should be equal\n        ok 11 - should be equal\n        1..11\n    ok 83 - range should be subset of itself in obj or string mode # time=8.309ms\n    \n    # time=55.913ms\nok 1 - test/ranges/subset.js # time=55.913ms\n\n1..1\n# time=198.803ms\n"
+        },
+        "b_only_recorded_output": false
+      }
+    }
+  },
+  "started": "2026-12-26T08:48:23Z",
+  "target": "S2",
+  "task": "S2"
+}

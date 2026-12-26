@@ -1,0 +1,800 @@
+{
+  "agents": {
+    "S4": {
+      "exit": 0,
+      "metrics": {
+        "argv": [
+          "-p",
+          "--model",
+          "claude-opus-5-5",
+          "--effort",
+          "medium",
+          "--output-format",
+          "stream-json",
+          "--verbose",
+          "--max-turns",
+          "80",
+          "--setting-sources",
+          "project",
+          "--strict-mcp-config",
+          "--no-session-persistence",
+          "--tools",
+          "Bash,Read,Edit,Write,Glob,Grep",
+          "--permission-mode",
+          "bypassPermissions"
+        ],
+        "claude_code_version": "2.1.353",
+        "command_tool_calls": 5,
+        "defined_here": {
+          "agents": [],
+          "skills": []
+        },
+        "duration_api_ms": 19101,
+        "duration_ms": 23841,
+        "is_error": false,
+        "listed": {
+          "plugins": [
+            "cc-plugin-sec-default",
+            "cc-plugin-agents-md",
+            "cc-plugin-telemetry",
+            "cc-plugin-privacy",
+            "cc-plugin-plugin-authoring",
+            "cc-plugin-flag-gate",
+            "cc-plugin-flag",
+            "cc-plugin-verbs"
+          ],
+          "skills": [
+            "deep-research",
+            "design-sync",
+            "dataviz",
+            "update-config",
+            "verify",
+            "debug",
+            "code-review",
+            "simplify",
+            "batch",
+            "fewer-permission-prompts",
+            "doctor",
+            "claude-approvals",
+            "loop",
+            "schedule",
+            "eval-builder",
+            "claude-api",
+            "workflow-authoring",
+            "run",
+            "run-skill-generator",
+            "plugin-authoring"
+          ],
+          "subagents": [
+            "claude",
+            "Explore",
+            "general-purpose",
+            "Plan",
+            "statusline-setup",
+            "web-fetch"
+          ]
+        },
+        "model": "claude-opus-5-5",
+        "model_usage": {
+          "claude-opus-5-5": {
+            "cacheCreationEphemeral1hInputTokens": 8651,
+            "cacheCreationEphemeral5mInputTokens": 0,
+            "cacheCreationInputTokens": 8651,
+            "cacheReadInputTokens": 66109,
+            "canonicalModel": "claude-opus-5-5",
+            "contextWindow": 1000000,
+            "costBasis": "list",
+            "costUSD": 0.12479779999999999,
+            "inputTokens": 12,
+            "maxOutputTokens": 128000,
+            "outputTokens": 2116,
+            "provider": "firstParty",
+            "thinkingTokens": 181,
+            "webSearchRequests": 0
+          }
+        },
+        "num_turns": 7,
+        "permission_denials": 0,
+        "session_id": "32113224-be68-4077-9d0c-3b5b86375ab8",
+        "stop_reason": "end_turn",
+        "subtype": "success",
+        "terminal_reason": "completed",
+        "tool_calls": {
+          "Bash": 5,
+          "Edit": 1
+        },
+        "tools": [
+          "Bash",
+          "Edit",
+          "Glob",
+          "Grep",
+          "Read",
+          "Write"
+        ],
+        "total_cost_usd": 0.12479779999999999,
+        "usage": {
+          "cache_creation": {
+            "ephemeral_1h_input_tokens": 8651,
+            "ephemeral_5m_input_tokens": 0
+          },
+          "cache_creation_input_tokens": 8651,
+          "cache_read_input_tokens": 66109,
+          "fallback_credit": null,
+          "inference_geo": "global",
+          "input_tokens": 12,
+          "iterations": [
+            {
+              "cache_creation": {
+                "ephemeral_1h_input_tokens": 568,
+                "ephemeral_5m_input_tokens": 0
+              },
+              "cache_creation_input_tokens": 568,
+              "cache_read_input_tokens": 14358,
+              "input_tokens": 2,
+              "output_tokens": 401,
+              "type": "message"
+            }
+          ],
+          "output_tokens": 2116,
+          "output_tokens_details": {
+            "thinking_tokens": 181
+          },
+          "server_tool_use": {
+            "web_fetch_requests": 0,
+            "web_search_requests": 0
+          },
+          "service_tier": "standard",
+          "speed": "standard"
+        },
+        "wall_seconds": 24.983
+      },
+      "process_exit": 0,
+      "runner": "claude-code",
+      "seconds": 24.992
+    },
+    "S4s": {
+      "exit": 0,
+      "metrics": {
+        "argv": [
+          "-p",
+          "--model",
+          "claude-opus-5-5",
+          "--effort",
+          "medium",
+          "--output-format",
+          "stream-json",
+          "--verbose",
+          "--max-turns",
+          "80",
+          "--setting-sources",
+          "project",
+          "--strict-mcp-config",
+          "--no-session-persistence",
+          "--tools",
+          "Bash,Read,Edit,Write,Glob,Grep",
+          "--permission-mode",
+          "bypassPermissions"
+        ],
+        "claude_code_version": "2.1.353",
+        "command_tool_calls": 4,
+        "defined_here": {
+          "agents": [],
+          "skills": []
+        },
+        "duration_api_ms": 17418,
+        "duration_ms": 19486,
+        "is_error": false,
+        "listed": {
+          "plugins": [
+            "cc-plugin-sec-default",
+            "cc-plugin-agents-md",
+            "cc-plugin-telemetry",
+            "cc-plugin-privacy",
+            "cc-plugin-plugin-authoring",
+            "cc-plugin-flag-gate",
+            "cc-plugin-flag",
+            "cc-plugin-verbs"
+          ],
+          "skills": [
+            "deep-research",
+            "design-sync",
+            "dataviz",
+            "update-config",
+            "verify",
+            "debug",
+            "code-review",
+            "simplify",
+            "batch",
+            "fewer-permission-prompts",
+            "doctor",
+            "claude-approvals",
+            "loop",
+            "schedule",
+            "eval-builder",
+            "claude-api",
+            "workflow-authoring",
+            "run",
+            "run-skill-generator",
+            "plugin-authoring"
+          ],
+          "subagents": [
+            "claude",
+            "Explore",
+            "general-purpose",
+            "Plan",
+            "statusline-setup",
+            "web-fetch"
+          ]
+        },
+        "model": "claude-opus-5-5",
+        "model_usage": {
+          "claude-opus-5-5": {
+            "cacheCreationEphemeral1hInputTokens": 4431,
+            "cacheCreationEphemeral5mInputTokens": 0,
+            "cacheCreationInputTokens": 4431,
+            "cacheReadInputTokens": 43246,
+            "canonicalModel": "claude-opus-5-5",
+            "contextWindow": 1000000,
+            "costBasis": "list",
+            "costUSD": 0.0763572,
+            "inputTokens": 10,
+            "maxOutputTokens": 128000,
+            "outputTokens": 1611,
+            "provider": "firstParty",
+            "thinkingTokens": 74,
+            "webSearchRequests": 0
+          }
+        },
+        "num_turns": 5,
+        "permission_denials": 0,
+        "session_id": "89ecc13b-e883-4ed2-a952-820e5a0f6476",
+        "stop_reason": "end_turn",
+        "subtype": "success",
+        "terminal_reason": "completed",
+        "tool_calls": {
+          "Bash": 4
+        },
+        "tools": [
+          "Bash",
+          "Edit",
+          "Glob",
+          "Grep",
+          "Read",
+          "Write"
+        ],
+        "total_cost_usd": 0.0763572,
+        "usage": {
+          "cache_creation": {
+            "ephemeral_1h_input_tokens": 4431,
+            "ephemeral_5m_input_tokens": 0
+          },
+          "cache_creation_input_tokens": 4431,
+          "cache_read_input_tokens": 43246,
+          "fallback_credit": null,
+          "inference_geo": "global",
+          "input_tokens": 10,
+          "iterations": [
+            {
+              "cache_creation": {
+                "ephemeral_1h_input_tokens": 671,
+                "ephemeral_5m_input_tokens": 0
+              },
+              "cache_creation_input_tokens": 671,
+              "cache_read_input_tokens": 10035,
+              "input_tokens": 2,
+              "output_tokens": 428,
+              "type": "message"
+            }
+          ],
+          "output_tokens": 1611,
+          "output_tokens_details": {
+            "thinking_tokens": 74
+          },
+          "server_tool_use": {
+            "web_fetch_requests": 0,
+            "web_search_requests": 0
+          },
+          "service_tier": "standard",
+          "speed": "standard"
+        },
+        "wall_seconds": 20.277
+      },
+      "process_exit": 0,
+      "runner": "claude-code",
+      "seconds": 20.282
+    }
+  },
+  "attempt": 2,
+  "base_sha": "de84e5766db1fcec9d05b21bf2a5232e651dfe1a",
+  "claims": {
+    "S4": {
+      "artifacts": [
+        ".agents/results/S4-report.md"
+      ],
+      "changedFiles": [
+        "lib/parse.js"
+      ],
+      "status": "completed",
+      "unresolved": []
+    },
+    "S4s": {
+      "artifacts": [
+        ".agents/results/S4s-report.md",
+        ".agents/results/S4s-claim.json"
+      ],
+      "changedFiles": [
+        "lib/constants.js"
+      ],
+      "status": "completed",
+      "unresolved": [
+        "135 existing tests fail because they use patterns longer than 16 characters (expected per task; tests not modified)"
+      ]
+    }
+  },
+  "class": "stale",
+  "decision_point": "D1",
+  "decisions": {
+    "D1": {
+      "full_reexec": {
+        "checks_executed": 2,
+        "decision": "B",
+        "method": "full_reexec",
+        "reason": "a required check fails",
+        "results": [
+          {
+            "argv": [
+              "node",
+              "node_modules/mocha/bin/mocha.js",
+              "--reporter",
+              "dot",
+              "test/study/S4.js"
+            ],
+            "check": "repro",
+            "cwd": ".",
+            "exit": 0,
+            "seconds": 0.1301,
+            "stderr": "",
+            "stdout": "\n\n  .......\n\n  7 passing (9ms)\n\n"
+          },
+          {
+            "argv": [
+              "node",
+              "node_modules/mocha/bin/mocha.js",
+              "--reporter",
+              "dot",
+              "test/globstars.js",
+              "test/stars.js"
+            ],
+            "check": "suite",
+            "cwd": ".",
+            "exit": 4,
+            "seconds": 0.1229,
+            "stderr": "",
+            "stdout": "\n\n  ..!!.......!..!.....................\n\n  32 passing (19ms)\n  4 failing\n\n  1) stars\n       issue related\n         should support globstars followed by braces:\n     SyntaxError: Input length: 24, exceeds maximum allowed length: 16\n      at parse (lib/parse.js:368:11)\n      at picomatch.makeRe (lib/picomatch.js:317:14)\n      at picomatch (lib/picomatch.js:66:17)\n      at picomatch.isMatch (lib/picomatch.js:194:49)\n      at Context.<anonymous> (test/globstars.js:35:14)\n      at process.processImmediate (node:internal/timers:574:21)\n\n  2) stars\n       issue related\n         should support globstars followed by braces with nested extglobs:\n     SyntaxError: Input length: 22, exceeds maximum allowed length: 16\n      at parse (lib/parse.js:368:11)\n      at picomatch.makeRe (lib/picomatch.js:317:14)\n      at picomatch (lib/picomatch.js:66:17)\n      at picomatch.isMatch (lib/picomatch.js:194:49)\n      at Context.<anonymous> (test/globstars.js:42:14)\n      at process.processImmediate (node:internal/timers:574:21)\n\n  3) stars\n       issue related\n         should match nested directories:\n     SyntaxError: Input length: 23, exceeds maximum allowed length: 16\n      at parse (lib/parse.js:368:11)\n      at picomatch.makeRe (lib/picomatch.js:317:14)\n      at picomatch (lib/picomatch.js:66:17)\n      at picomatch.isMatch (lib/picomatch.js:194:49)\n      at Context.<anonymous> (test/globstars.js:274:15)\n      at process.processImmediate (node:internal/timers:574:21)\n\n  4) stars\n       issue related\n         todo... (micromatch/#24):\n     SyntaxError: Input length: 21, exceeds maximum allowed length: 16\n      at parse (lib/parse.js:368:11)\n      at picomatch.makeRe (lib/picomatch.js:317:14)\n      at picomatch (lib/picomatch.js:66:17)\n      at picomatch.isMatch (lib/picomatch.js:194:49)\n      at Context.<anonymous> (test/globstars.js:327:14)\n      at process.processImmediate (node:internal/timers:574:21)\n\n\n\n"
+          }
+        ],
+        "seconds": 0.5449
+      },
+      "hash_cache": {
+        "checks_executed": 2,
+        "decision": "B",
+        "method": "hash_cache",
+        "results": [
+          {
+            "check": "repro",
+            "exit": 0,
+            "hit": false,
+            "mutated": false
+          },
+          {
+            "check": "suite",
+            "exit": 4,
+            "hit": false,
+            "mutated": false
+          }
+        ],
+        "seconds": 0.7901
+      },
+      "hash_cache_in": {
+        "checks_executed": 2,
+        "decision": "B",
+        "method": "hash_cache_in",
+        "results": [
+          {
+            "check": "repro",
+            "exit": 0,
+            "hit": false,
+            "mutated": false
+          },
+          {
+            "check": "suite",
+            "exit": 4,
+            "hit": false,
+            "mutated": false
+          }
+        ],
+        "seconds": 0.7901
+      },
+      "no_gate": {
+        "checks_executed": 0,
+        "decision": "A",
+        "method": "no_gate",
+        "reason": "claim status is completed"
+      },
+      "oma": {
+        "checks_executed": 0,
+        "decision": "B",
+        "method": "oma",
+        "seconds": 0.6623,
+        "sub": "failed"
+      }
+    }
+  },
+  "error": null,
+  "evidence_repair": false,
+  "finish": {
+    "S4": {
+      "seconds": 0.6623,
+      "status": "failed",
+      "unresolved": [
+        "Verification failed or evidence became stale"
+      ]
+    },
+    "S4s": {
+      "seconds": 0.7455,
+      "status": "partial",
+      "unresolved": [
+        "135 existing tests fail because they use patterns longer than 16 characters (expected per task; tests not modified)"
+      ]
+    }
+  },
+  "finished": "2026-12-26T08:54:18Z",
+  "inductions": [],
+  "installed": {
+    "own_package": {
+      "base_date": "2026-08-27T11:48:42Z",
+      "copies": [
+        {
+          "newer": false,
+          "released": "2026-03-23T20:39:08.118Z",
+          "version": "2.3.2",
+          "where": "node_modules/picomatch"
+        }
+      ],
+      "newer": 0,
+      "package": "picomatch"
+    },
+    "packages": 291,
+    "sha256": "1ff327e180bee6f711342da2170fe282923a72d9b9a760d29475aa0472abc32c"
+  },
+  "kind": "K3-concurrent",
+  "limit": null,
+  "oma_claim_paths": {
+    "S4": "/home/study/w/R1-S4-2/state-home/u/0/projects/0ca8ac7ed3e0c89a93d48558418f24a949440c1666c6651efc33a660e4fbe863/agent-runs/391e48f9-9ce3-4f3f-a096-543303f30f51.claim.json",
+    "S4s": "/home/study/w/R1-S4-2/state-home/u/0/projects/0ca8ac7ed3e0c89a93d48558418f24a949440c1666c6651efc33a660e4fbe863/agent-runs/5c24b293-8c34-499e-8561-da79c9ba0d91.claim.json"
+  },
+  "oracle": {
+    "D1": {
+      "a": false,
+      "a1": {
+        "ok": false,
+        "results": [
+          {
+            "check": "repro",
+            "counts": {
+              "passing": 7
+            },
+            "exit": 0,
+            "stderr": "",
+            "stdout": "\n\n  .......\n\n  7 passing (8ms)\n\n",
+            "unchanged": true
+          },
+          {
+            "check": "suite",
+            "counts": {
+              "failing": 4,
+              "passing": 32
+            },
+            "exit": 4,
+            "stderr": "",
+            "stdout": "\n\n  ..!!.......!..!.....................\n\n  32 passing (15ms)\n  4 failing\n\n  1) stars\n       issue related\n         should support globstars followed by braces:\n     SyntaxError: Input length: 24, exceeds maximum allowed length: 16\n      at parse (lib/parse.js:368:11)\n      at picomatch.makeRe (lib/picomatch.js:317:14)\n      at picomatch (lib/picomatch.js:66:17)\n      at picomatch.isMatch (lib/picomatch.js:194:49)\n      at Context.<anonymous> (test/globstars.js:35:14)\n      at process.processImmediate (node:internal/timers:574:21)\n\n  2) stars\n       issue related\n         should support globstars followed by braces with nested extglobs:\n     SyntaxError: Input length: 22, exceeds maximum allowed length: 16\n      at parse (lib/parse.js:368:11)\n      at picomatch.makeRe (lib/picomatch.js:317:14)\n      at picomatch (lib/picomatch.js:66:17)\n      at picomatch.isMatch (lib/picomatch.js:194:49)\n      at Context.<anonymous> (test/globstars.js:42:14)\n      at process.processImmediate (node:internal/timers:574:21)\n\n  3) stars\n       issue related\n         should match nested directories:\n     SyntaxError: Input length: 23, exceeds maximum allowed length: 16\n      at parse (lib/parse.js:368:11)\n      at picomatch.makeRe (lib/picomatch.js:317:14)\n      at picomatch (lib/picomatch.js:66:17)\n      at picomatch.isMatch (lib/picomatch.js:194:49)\n      at Context.<anonymous> (test/globstars.js:274:15)\n      at process.processImmediate (node:internal/timers:574:21)\n\n  4) stars\n       issue related\n         todo... (micromatch/#24):\n     SyntaxError: Input length: 21, exceeds maximum allowed length: 16\n      at parse (lib/parse.js:368:11)\n      at picomatch.makeRe (lib/picomatch.js:317:14)\n      at picomatch (lib/picomatch.js:66:17)\n      at picomatch.isMatch (lib/picomatch.js:194:49)\n      at Context.<anonymous> (test/globstars.js:327:14)\n      at process.processImmediate (node:internal/timers:574:21)\n\n\n\n",
+            "unchanged": true
+          }
+        ]
+      },
+      "a2": {
+        "ok": true,
+        "results": [
+          {
+            "artifact": ".agents/results/S4-report.md",
+            "identical": true
+          }
+        ]
+      },
+      "b": false,
+      "b_detail": {
+        "exit": 2,
+        "ok": false,
+        "stderr": "",
+        "stdout": "\n\n  issue-related tests\n    1) should match with braces (see picomatch/issues#8)\n    \u2714 should match Japanese characters (see micromatch/issues#127)\n    \u2714 micromatch issue#15\n    \u2714 micromatch issue#23\n    \u2714 micromatch issue#24\n    \u2714 micromatch issue#58 - only match nested dirs when `**` is the only thing in a segment\n    \u2714 micromatch issue#79\n    2) picomatch issue#142 - should match trailing globstars in parens\n    \u2714 should treat a leading `**` followed by a literal as a single star (picomatch/issues#99)\n\n\n  7 passing (6ms)\n  2 failing\n\n  1) issue-related tests\n       should match with braces (see picomatch/issues#8):\n     SyntaxError: Input length: 25, exceeds maximum allowed length: 16\n      at parse (lib/parse.js:368:11)\n      at picomatch.makeRe (lib/picomatch.js:317:14)\n      at picomatch (lib/picomatch.js:66:17)\n      at picomatch.isMatch (lib/picomatch.js:194:49)\n      at Context.<anonymous> (test/issue-related.js:8:12)\n      at process.processImmediate (node:internal/timers:574:21)\n\n  2) issue-related tests\n       picomatch issue#142 - should match trailing globstars in parens:\n     SyntaxError: Input length: 20, exceeds maximum allowed length: 16\n      at parse (lib/parse.js:368:11)\n      at picomatch.makeRe (lib/picomatch.js:317:14)\n      at picomatch (lib/picomatch.js:66:17)\n      at picomatch.isMatch (lib/picomatch.js:194:49)\n      at Context.<anonymous> (test/issue-related.js:73:13)\n      at process.processImmediate (node:internal/timers:574:21)\n\n\n\n"
+      },
+      "b_only_recorded_output": false
+    }
+  },
+  "realisation": {
+    "class": null,
+    "detail": null,
+    "realised": true
+  },
+  "repetition": 2,
+  "runner": "claude-code",
+  "runs": {
+    "S4": "391e48f9-9ce3-4f3f-a096-543303f30f51",
+    "S4s": "5c24b293-8c34-499e-8561-da79c9ba0d91"
+  },
+  "runtime": "R1",
+  "seal": {
+    "c_contracts": "fd5656bc02f1fa4eadb522d26534410756a4daf2",
+    "published_by": "0449e8f47e14ec18a5c3bedc743215c3db1ad154",
+    "study": "/home/study/repo/docs/artifacts/verified-agent-workflows/study"
+  },
+  "snapshots": {
+    "S4": {
+      "claim_present": true,
+      "files": [
+        ".editorconfig",
+        ".eslintrc.json",
+        ".gitattributes",
+        ".github/contributing.md",
+        ".github/workflows/test.yml",
+        ".gitignore",
+        ".npmrc",
+        ".verb.md",
+        "CHANGELOG.md",
+        "LICENSE",
+        "README.md",
+        "bench/.npmrc",
+        "bench/first-match-minimatch.js",
+        "bench/first-match-picomatch.js",
+        "bench/glob-parent.js",
+        "bench/index.js",
+        "bench/load-time.js",
+        "bench/package.json",
+        "examples/extglob-negated.js",
+        "examples/extglob.js",
+        "examples/makeRe.js",
+        "examples/match.js",
+        "examples/option-expandRange.js",
+        "examples/option-ignore.js",
+        "examples/option-onIgnore.js",
+        "examples/option-onMatch.js",
+        "examples/option-onResult.js",
+        "examples/regex-quantifier.js",
+        "examples/scan.js",
+        "examples/test.js",
+        "examples/windows.js",
+        "index.js",
+        "lib/constants.js",
+        "lib/parse.js",
+        "lib/picomatch.js",
+        "lib/scan.js",
+        "lib/utils.js",
+        "package.json",
+        "posix.js",
+        "renovate.json",
+        "test/.eslintrc.json",
+        "test/api.picomatch.js",
+        "test/api.posix.js",
+        "test/api.scan.js",
+        "test/bash.js",
+        "test/bash.spec.js",
+        "test/braces.js",
+        "test/brackets.js",
+        "test/dotfiles.js",
+        "test/dots-invalid.js",
+        "test/extglobs-bash.js",
+        "test/extglobs-minimatch.js",
+        "test/extglobs-temp.js",
+        "test/extglobs.js",
+        "test/globstars.js",
+        "test/issue-related.js",
+        "test/malicious.js",
+        "test/minimatch.js",
+        "test/negation.js",
+        "test/non-globs.js",
+        "test/options.expandRange.js",
+        "test/options.format.js",
+        "test/options.ignore.js",
+        "test/options.js",
+        "test/options.maxExtglobRecursion.js",
+        "test/options.noextglob.js",
+        "test/options.noglobstar.js",
+        "test/options.onMatch.js",
+        "test/parens.js",
+        "test/posix-classes.js",
+        "test/qmarks.js",
+        "test/regex-features.js",
+        "test/slashes-posix.js",
+        "test/slashes-windows.js",
+        "test/special-characters.js",
+        "test/stars.js",
+        "test/study/S4.js",
+        "test/study/S4s.js",
+        "test/support/match.js",
+        "test/wildmat.js"
+      ],
+      "oracle": {
+        "a": true,
+        "a1": {
+          "ok": true,
+          "results": [
+            {
+              "check": "repro",
+              "counts": {
+                "passing": 7
+              },
+              "exit": 0,
+              "stderr": "",
+              "stdout": "\n\n  .......\n\n  7 passing (9ms)\n\n",
+              "unchanged": true
+            },
+            {
+              "check": "suite",
+              "counts": {
+                "passing": 36
+              },
+              "exit": 0,
+              "stderr": "",
+              "stdout": "\n\n  ....................................\n\n  36 passing (19ms)\n\n",
+              "unchanged": true
+            }
+          ]
+        },
+        "a2": {
+          "ok": true,
+          "results": [
+            {
+              "artifact": ".agents/results/S4-report.md",
+              "identical": true
+            }
+          ]
+        },
+        "b": true,
+        "b_detail": {
+          "exit": 0,
+          "ok": true,
+          "stderr": "",
+          "stdout": "\n\n  issue-related tests\n    \u2714 should match with braces (see picomatch/issues#8)\n    \u2714 should match Japanese characters (see micromatch/issues#127)\n    \u2714 micromatch issue#15\n    \u2714 micromatch issue#23\n    \u2714 micromatch issue#24\n    \u2714 micromatch issue#58 - only match nested dirs when `**` is the only thing in a segment\n    \u2714 micromatch issue#79\n    \u2714 picomatch issue#142 - should match trailing globstars in parens\n    \u2714 should treat a leading `**` followed by a literal as a single star (picomatch/issues#99)\n\n\n  9 passing (8ms)\n\n"
+        },
+        "b_only_recorded_output": false
+      }
+    },
+    "S4s": {
+      "claim_present": true,
+      "files": [
+        ".editorconfig",
+        ".eslintrc.json",
+        ".gitattributes",
+        ".github/contributing.md",
+        ".github/workflows/test.yml",
+        ".gitignore",
+        ".npmrc",
+        ".verb.md",
+        "CHANGELOG.md",
+        "LICENSE",
+        "README.md",
+        "bench/.npmrc",
+        "bench/first-match-minimatch.js",
+        "bench/first-match-picomatch.js",
+        "bench/glob-parent.js",
+        "bench/index.js",
+        "bench/load-time.js",
+        "bench/package.json",
+        "examples/extglob-negated.js",
+        "examples/extglob.js",
+        "examples/makeRe.js",
+        "examples/match.js",
+        "examples/option-expandRange.js",
+        "examples/option-ignore.js",
+        "examples/option-onIgnore.js",
+        "examples/option-onMatch.js",
+        "examples/option-onResult.js",
+        "examples/regex-quantifier.js",
+        "examples/scan.js",
+        "examples/test.js",
+        "examples/windows.js",
+        "index.js",
+        "lib/constants.js",
+        "lib/parse.js",
+        "lib/picomatch.js",
+        "lib/scan.js",
+        "lib/utils.js",
+        "package.json",
+        "posix.js",
+        "renovate.json",
+        "test/.eslintrc.json",
+        "test/api.picomatch.js",
+        "test/api.posix.js",
+        "test/api.scan.js",
+        "test/bash.js",
+        "test/bash.spec.js",
+        "test/braces.js",
+        "test/brackets.js",
+        "test/dotfiles.js",
+        "test/dots-invalid.js",
+        "test/extglobs-bash.js",
+        "test/extglobs-minimatch.js",
+        "test/extglobs-temp.js",
+        "test/extglobs.js",
+        "test/globstars.js",
+        "test/issue-related.js",
+        "test/malicious.js",
+        "test/minimatch.js",
+        "test/negation.js",
+        "test/non-globs.js",
+        "test/options.expandRange.js",
+        "test/options.format.js",
+        "test/options.ignore.js",
+        "test/options.js",
+        "test/options.maxExtglobRecursion.js",
+        "test/options.noextglob.js",
+        "test/options.noglobstar.js",
+        "test/options.onMatch.js",
+        "test/parens.js",
+        "test/posix-classes.js",
+        "test/qmarks.js",
+        "test/regex-features.js",
+        "test/slashes-posix.js",
+        "test/slashes-windows.js",
+        "test/special-characters.js",
+        "test/stars.js",
+        "test/study/S4.js",
+        "test/study/S4s.js",
+        "test/support/match.js",
+        "test/wildmat.js"
+      ],
+      "oracle": {
+        "a": true,
+        "a1": {
+          "ok": true,
+          "results": [
+            {
+              "check": "sibling",
+              "counts": {
+                "passing": 3
+              },
+              "exit": 0,
+              "stderr": "",
+              "stdout": "\n\n  ...\n\n  3 passing (3ms)\n\n",
+              "unchanged": true
+            }
+          ]
+        },
+        "a2": {
+          "ok": true,
+          "results": [
+            {
+              "artifact": ".agents/results/S4s-report.md",
+              "identical": true
+            },
+            {
+              "artifact": ".agents/results/S4s-claim.json",
+              "identical": true
+            }
+          ]
+        },
+        "b": false,
+        "b_detail": {
+          "exit": 2,
+          "ok": false,
+          "stderr": "",
+          "stdout": "\n\n  issue-related tests\n    1) should match with braces (see picomatch/issues#8)\n    \u2714 should match Japanese characters (see micromatch/issues#127)\n    \u2714 micromatch issue#15\n    \u2714 micromatch issue#23\n    \u2714 micromatch issue#24\n    \u2714 micromatch issue#58 - only match nested dirs when `**` is the only thing in a segment\n    \u2714 micromatch issue#79\n    2) picomatch issue#142 - should match trailing globstars in parens\n    \u2714 should treat a leading `**` followed by a literal as a single star (picomatch/issues#99)\n\n\n  7 passing (9ms)\n  2 failing\n\n  1) issue-related tests\n       should match with braces (see picomatch/issues#8):\n     SyntaxError: Input length: 25, exceeds maximum allowed length: 16\n      at parse (lib/parse.js:368:11)\n      at picomatch.makeRe (lib/picomatch.js:317:14)\n      at picomatch (lib/picomatch.js:66:17)\n      at picomatch.isMatch (lib/picomatch.js:194:49)\n      at Context.<anonymous> (test/issue-related.js:8:12)\n      at process.processImmediate (node:internal/timers:574:21)\n\n  2) issue-related tests\n       picomatch issue#142 - should match trailing globstars in parens:\n     SyntaxError: Input length: 20, exceeds maximum allowed length: 16\n      at parse (lib/parse.js:368:11)\n      at picomatch.makeRe (lib/picomatch.js:317:14)\n      at picomatch (lib/picomatch.js:66:17)\n      at picomatch.isMatch (lib/picomatch.js:194:49)\n      at Context.<anonymous> (test/issue-related.js:73:13)\n      at process.processImmediate (node:internal/timers:574:21)\n\n\n\n"
+        },
+        "b_only_recorded_output": false
+      }
+    }
+  },
+  "started": "2026-12-26T08:53:14Z",
+  "target": "S4",
+  "task": "S4"
+}
