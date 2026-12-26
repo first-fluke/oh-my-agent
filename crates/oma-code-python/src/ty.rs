@@ -18,7 +18,7 @@ use oma_code_core::{
     Unread, own_memory_mb,
 };
 use oma_code_syntax::Outline;
-use oma_code_ty::{About, File, Found, Project, Settings};
+use oma_code_ty::{About, File, Found, Known, Project, Settings};
 
 use crate::environment::{Installed, among_packages, is_among_links, real};
 use crate::files::Files;
@@ -103,7 +103,12 @@ pub struct Seen {
     pub names: BTreeSet<String>,
     /// The files of the project in which it has followed imports.
     pub used: HashSet<ProjectPath>,
+    /// All files of the project that it has read, each with the parts that it did not look at. Nothing when that says
+    /// nothing, because others have a say in the answers as well.
+    pub read: Option<Read>,
 }
+
+pub type Read = HashMap<ProjectPath, Vec<Range<usize>>>;
 
 /// `ty` with a project in memory.
 pub struct Ty<'c> {
@@ -168,9 +173,18 @@ impl<'c> Ty<'c> {
         Project::clear();
         let work = context.work(USUAL_MB)?;
         let environment = setup.environment.as_deref();
+        let (root, reader) = (context.root().clone(), context.reader());
+        let known = Known::new(move |file| {
+            // Nobody else reads the packages, and these texts stay until the question has its answer.
+            let path = root
+                .relative(file)
+                .filter(|_| among_packages(file).is_none())?;
+            reader.read(&path).ok()
+        });
         let settings = Settings {
             folder: in_unicode(&context.root().absolute(folder))?,
             environment: environment.map(in_unicode).transpose()?,
+            known,
             own: setup.options["configuration"].take(),
             is_steady,
             is_brief: setup.is_brief,
@@ -203,8 +217,17 @@ impl<'c> Ty<'c> {
         }
         let followed = self.project().followed().into_iter();
         let used = followed.filter_map(|file| in_project(self.context, Path::new(&file)));
+        let used = used.collect();
+        let read = self.project().read().map(|read| {
+            let read = read.into_iter();
+            let read = read.filter_map(|(file, left_out)| {
+                Some((in_project(self.context, Path::new(&file))?, left_out))
+            });
+            read.collect()
+        });
         Ok(Seen {
-            used: used.collect(),
+            used,
+            read,
             asked: self.asked.clone(),
             names: self.names.clone(),
         })

@@ -16,6 +16,7 @@ mod system;
 
 pub use project::{Project, Settings};
 pub use said::{About, File, Finding, Found, Looked, Said, Severity};
+pub use system::Known;
 
 /// The version of `ty` to which the crates belong.
 pub const VERSION: &str = "1.5.0";

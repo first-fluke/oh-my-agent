@@ -39,9 +39,9 @@ fn noted() -> MutexGuard<'static, Noted> {
     NOTED.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-/// The settings for every file.
+/// The settings for every file. They do not say so: `ty` builds a filter from what they say, and that takes longer.
 pub fn everywhere() -> Value {
-    json!([{ "include": ["**"], "analysis": { "allowed-unresolved-imports": [] } }])
+    json!([{ "analysis": { "allowed-unresolved-imports": [] } }])
 }
 
 /// From now on the files are noted. This says how many lines there are already.

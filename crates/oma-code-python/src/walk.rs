@@ -7,7 +7,8 @@
 //! Most of what can be reached from a question has nothing to do with it, and to read it would cost more than the
 //! question itself. `ty` names each file in which it follows an import to learn a type, and all imports count there. It
 //! only looks through some others, and does not name them: for what a star import gives, and for the way of the name
-//! that it is asked about, or of a fixture. These are found here.
+//! that it is asked about, or of a fixture. These are found here. When everything in the answer comes from `ty`, a file
+//! that it has not even read has no say.
 
 use std::cell::OnceCell;
 use std::cmp::Reverse;
@@ -18,6 +19,7 @@ use oma_code_core::{ProjectPath, Why};
 
 use crate::around::{Around, Lead, Leads};
 use crate::tokens::{Import, Tokens};
+use crate::ty;
 
 /// The imports of a file that can lead elsewhere, by the offsets at which they begin, and why. Some can be words in a
 /// text. Nothing stands for what pytest gives to a test.
@@ -95,12 +97,14 @@ pub struct About {
 
 impl<'w> Walk<'w> {
     /// Begins at some files. Of each of them it is said whether all imports count, or only those with a name of the
-    /// question. `ty` has named the files that it has `used`. Without them it does not go on behind the imports.
+    /// question. `ty` has named the files that it has `used`. Without them it does not go on behind the imports. When it
+    /// is known what `ty` has `read`, only that counts.
     pub fn new(
         around: &'w Around<'w>,
         starts: impl IntoIterator<Item = (ProjectPath, bool)>,
         about: &About,
         used: Option<&HashSet<ProjectPath>>,
+        read: Option<&ty::Read>,
     ) -> Self {
         let mut walk = Self {
             around,
@@ -129,6 +133,10 @@ impl<'w> Walk<'w> {
                 continue;
             }
             let path = file.path.clone();
+            let left_out = read.map(|read| read.get(&path));
+            if left_out == Some(None) {
+                continue;
+            }
             // `ty` finds nothing in a file that cannot be read.
             let Ok(tokens) = around.files.imports(&path) else {
                 continue;
@@ -140,12 +148,17 @@ impl<'w> Walk<'w> {
                     || tokens.source().as_str().contains(SCRIPT)
             });
             walk.files[number].is_whole = Some(is_whole);
+            let mut left_out = left_out.flatten().into_iter().flatten().peekable();
             let mut behind = Vec::new();
             for import in tokens.imports() {
                 let is_sought = |name: &str| about.names.contains(name) || sought.has(name);
                 let is_sought = import.star || has(&tokens, import, is_sought);
                 if is_whole || is_sought {
                     let begin = tokens.range(import.all.start).start;
+                    while left_out.next_if(|part| part.end <= begin).is_some() {}
+                    if left_out.peek().is_some_and(|part| part.start <= begin) {
+                        continue;
+                    }
                     let leads = around.leads(&path, &tokens, import);
                     let all = import.star;
                     behind.extend(walk.follow((number, Some(begin)), leads, is_sought, all));
@@ -378,11 +391,19 @@ mod tests {
     }
 
     /// Why something can be wrong in a file when `ty` begins in this folder and has `used` these files.
-    fn doubts(
+    fn doubts(project: &Project, place: (&str, &str), about: About, used: &[&str]) -> Vec<String> {
+        let seen = Seen {
+            used: used.iter().map(|file| path(file)).collect(),
+            ..Seen::default()
+        };
+        doubts_after(project, place, about, seen)
+    }
+
+    fn doubts_after(
         project: &Project,
         (folder, file): (&str, &str),
         about: About,
-        used: &[&str],
+        seen: Seen,
     ) -> Vec<String> {
         let context = project.context();
         let files = Files::new(&context);
@@ -391,10 +412,6 @@ mod tests {
         let way = (Step::Hidden, Order::Own);
         let groups = environments.groups(&files, &[path(file)], &folder, way);
         let group: &Group = &groups.unwrap()[0];
-        let seen = Seen {
-            used: used.iter().map(|file| path(file)).collect(),
-            ..Seen::default()
-        };
         let mut unsure = environments.check(group, seen).unsure;
         let unsure = unsure.remove(&path(file)).unwrap_or_default().into_iter();
         unsure.map(|(_, (_, why))| why).collect()
@@ -485,6 +502,43 @@ mod tests {
             let found = doubts(&project, ("", "main.py"), names(&["Cart"]), &[]);
             let why = is_unsure.then(|| format!("{WHY}two.py"));
             assert_eq!(found, Vec::from_iter(why), "{two}");
+        }
+    }
+
+    /// Nothing else has a say when the whole answer comes from `ty`.
+    #[test]
+    fn what_ty_has_not_read() {
+        let one = "from config import *\ndef make():\n    import config\n    return 1\n";
+        let project = services(&[
+            ("one.py", one),
+            ("two.py", "import config\n"),
+            ("main.py", "from one import Cart\nimport two\n"),
+        ]);
+        let (star, body) = (0..20, one.find("import config").unwrap()..one.len() - 1);
+        for (read, is_unsure) in [
+            // Nobody knows it.
+            (None, true),
+            (Some(vec![]), false),
+            (Some(vec![("one.py", vec![])]), true),
+            (Some(vec![("one.py", vec![star.clone()])]), true),
+            (Some(vec![("one.py", vec![body.clone()])]), true),
+            (Some(vec![("one.py", vec![star, body])]), false),
+            // It has looked into this one for its text only.
+            (Some(vec![("two.py", vec![])]), false),
+        ] {
+            let read = read.map(|read| {
+                let read = read.into_iter().chain([("main.py", vec![])]);
+                let read = read.map(|(file, left_out)| (path(file), left_out));
+                read.collect()
+            });
+            let seen = Seen {
+                used: ["main.py", "one.py"].map(path).into(),
+                read: read.clone(),
+                ..Seen::default()
+            };
+            let found = doubts_after(&project, ("", "main.py"), names(&[]), seen);
+            let why = is_unsure.then(|| format!("{WHY}one.py"));
+            assert_eq!(found, Vec::from_iter(why), "{read:?}");
         }
     }
 
