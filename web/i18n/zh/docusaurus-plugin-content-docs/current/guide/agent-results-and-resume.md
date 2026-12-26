@@ -19,7 +19,7 @@ OMA 将 agent 的结果视为一份证据记录，而不仅仅是进程退出码
 | `ready`, `due: "recheck"` | 有检查尚未运行、检查运行后文件或依赖项发生了变化，或仅在某个智能体的会话中失败 | 运行 `oma agent resume SESSION_ID --no-agents`。OMA 会运行检查，全部通过则声明保持有效 |
 | `ready`, `TASK goes first, because its last run has left FILE changed` | 另一个任务尚未完成，并且修改了本任务交付的文件 | 运行 `oma agent resume SESSION_ID`。它会先为那个任务启动 agent；当新声明列出该文件后，本任务就会重新生效 |
 | `ready`, `due: "agent"` | 工作尚未完成：检查失败、`unresolved` 列出了未决项，或 agent 出错退出 | 自行修复，或运行 `oma agent resume SESSION_ID` 启动 agent |
-| `ready` or `blocked`, `... If something else than the files is the reason, ...` | 某项检查失败，且此后没有任何改动。可能是工作有误，但也可能是沙箱、登录过期或服务中断导致的 | 如果不是工作的问题，先解决原因，然后[重新运行该检查](#run-a-failed-check-again---rerun-failed)：`oma agent resume SESSION_ID --no-agents --rerun-failed` |
+| `ready` 或 `blocked`, `... If something else than the files is the reason, ...` | 某项检查失败，且此后没有任何改动。可能是工作有误，但也可能是沙箱、登录过期或服务中断导致的 | 如果不是工作的问题，先解决原因，然后[重新运行该检查](#run-a-failed-check-again---rerun-failed)：`oma agent resume SESSION_ID --no-agents --rerun-failed` |
 | `blocked`, `A current contract with retry_policy=safe is required ...` | 工作尚未完成，但由于策略为 `manual`（默认），OMA 不能启动 agent。原因的后半部分会指出具体问题 | 自行修复，或开始一次新的运行 |
 | `blocked`, `WORKFLOW_EVIDENCE_FAILURE: ... a delivered file is not what was claimed` | 检查通过，但某个交付文件已被修改，且后续没有任何声明以当前内容列出它 | [恢复文件或声明其新内容](#restore-a-changed-delivered-file) |
 | `blocked`, `WORKFLOW_EVIDENCE_FAILURE: ... its claim does not hold` | 检查通过，但声明缺少必需的决策、字段或交付文件 | 用修正后的声明开始一次新的运行 |

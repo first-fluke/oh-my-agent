@@ -63,6 +63,7 @@ Runtime điều phối theo vai trò chuẩn. Mỗi vai trò có đúng một đ
 |------|-----------------|---------------|--------|
 | `pm` | `pm-planner.md` | `pm-planner` | oma-pm |
 | `architecture` | `architecture-reviewer.md` | `architecture-reviewer` | oma-architecture |
+| `design` | `design-reviewer.md` | `design-reviewer` | oma-design |
 | `qa` | `qa-reviewer.md` | `qa-reviewer` | oma-qa |
 | `judge` | `judge.md` | | không có: `/oma-mode` giao cho nó `judge-protocol.md` |
 | `engineer` | `engineer.md` | | không có: bản giao việc nêu tên chúng |

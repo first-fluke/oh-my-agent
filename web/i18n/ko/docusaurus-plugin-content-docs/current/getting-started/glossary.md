@@ -13,7 +13,7 @@ description: 스킬, 워크플로우, 프리셋, OMA 세션과 벤더 세션, �
 
 ### 워크플로우 {#workflow}
 
-워크플로우는 `.agents/workflows/<name>.md`에 정의된 다단계 프로세스입니다. `/plan`이나 `/work` 같은 슬래시 명령으로 시작하며, 키워드 감지 훅이 활성화된 환경에서는 일치하는 트리거 문구로도 주입될 수 있습니다. 워크플로우는 하나 이상의 스킬과 에이전트를 조율합니다. [워크플로우](../core-concepts/workflows.md)와 [스킬과 워크플로우 선택 기준](../core-concepts/workflows.md#choosing-a-skill-or-workflow)을 참고하세요.
+워크플로우는 `.agents/skills/<name>/SKILL.md`(`metadata.oma-kind: workflow` 포함, 또는 사용자 지정 `.agents/workflows/<name>.md` 파일)에 정의된 다단계 프로세스입니다. `/plan`이나 `/work` 같은 슬래시 명령으로 시작하며, 키워드 감지 훅이 활성화된 환경에서는 일치하는 트리거 문구로도 주입될 수 있습니다. 워크플로우는 하나 이상의 스킬과 에이전트를 조율합니다. [워크플로우](../core-concepts/workflows.md)와 [스킬과 워크플로우 선택 기준](../core-concepts/workflows.md#choosing-a-skill-or-workflow)을 참고하세요.
 
 ### 에이전트 정의 {#agent-definition}
 

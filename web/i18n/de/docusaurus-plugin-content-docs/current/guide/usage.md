@@ -136,7 +136,7 @@ There's a bug. Clicking the save button shows "Cannot read property 'map' of und
 7. **Schritt 6, ähnliche Muster scannen:** Mit `code_search` nach weiteren `.map()`-Aufrufen auf potenziell undefinierten Arrays suchen.
    - Drei ähnliche Muster in `user-list.tsx`, `comment-list.tsx` und `notification-list.tsx` finden.
    - Dasselbe Korrekturmuster gezielt anwenden.
-8. **Schritt 7, dokumentieren:** Bug-Bericht mit Grundursache, Korrektur und Vorbeugung im Memory speichern.
+8. **Schritt 7, dokumentieren:** Bug-Bericht wird mit Grundursache, Korrektur und Vorbeugung in `.agents/results/bugs/` geschrieben.
 
 ---
 
@@ -185,7 +185,7 @@ Wenn die aktuelle Laufzeit dem Ziel-Vendor in `.agents/oma-config.yaml` entspric
 - Claude Code -> `.claude/agents/*.md`
 - Codex CLI -> `.codex/agents/*.toml`
 - Qwen Code -> `.qwen/agents/*.md`, ausgewählt über den `subagent_type` des Agent-Tools
-- Antigravity CLI/IDE -> `oma agent spawn` über `agy`
+- Antigravity CLI/IDE -> `invoke_subagent` (bei Bedarf mit `define_subagent`) für das Modell der Sitzung; `oma agent spawn ... --vendor antigravity --model-id <model>` (über `agy acp`), wenn ein Modell festgelegt oder vendorübergreifend gestartet wird
 
 Cross-Vendor-Aufgaben und `model_preset: free` verwenden `oma agent spawn`. Der native Dispatch erfordert weiterhin den [Ergebnis-Lebenszyklus](./agent-results-and-resume.md), um Verifizierungsbelege zu erfassen.
 
@@ -240,7 +240,7 @@ Cross-Vendor-Aufgaben und `model_preset: free` verwenden `oma agent spawn`. Der 
 | `/work` | Persistent | Kanonischer Multi-Agenten-Team-Workflow: lädt ein vorhandenes `plan-*.json` oder lässt den PM eines erstellen, dispatcht Spezialisten parallel, verifiziert Aufgaben und führt ein QA-Review durch | Features über mehrere Domänen oder das Ausführen eines Plans aus `/plan` |
 | `/ultrawork` | Persistent | Qualitätsworkflow mit 5 Phasen und bis zu 10 isolierten Reviews, so vielen, wie die Änderung braucht | Maximale Qualität bei produktionskritischem Code |
 | `/plan` | Nicht-persistent | PM-gesteuerte Aufgabenzerlegung, API-Verträge und nachverfolgte Plan-Artefakte in `docs/plans/work/` (fortlaufendes `NNN-name.md`, Feld `Status`) | Vor komplexer Multi-Agenten-Arbeit oder bei benötigten Entscheidungsprotokollen |
-| `/brainstorm` | Nicht-persistent | Design-first-Ideenfindung mit 2–3 Ansätzen | Vor der Festlegung auf einen Implementierungsansatz |
+| `/brainstorm` | Nicht-persistent | Ansatz-Erkundung mit 2–3 Vorschlägen und einem Entwurf in `docs/decisions/` | Vor der Festlegung auf einen Implementierungsansatz |
 | `/deepinit` | Nicht-persistent | Schreibt in AGENTS.md, was der Code nicht sagt; weitere Dokumente auf Wunsch | Einrichtung von oh-my-agent in einer bestehenden Codebasis |
 | `/review` | Nicht-persistent | QA-Pipeline: OWASP-Sicherheit, Performance, Barrierefreiheit und Codequalität. Der Umfang ergibt sich aus der Anfrage; Standard sind die aktuellen Änderungen | Vor Merge oder Deployment |
 | `/security` | Nicht-persistent | Anwendungsquellcode, Agenten-Skills oder MCP-Komponenten scannen, Befunde validieren und Sicherheits-Gates über `oma-security` konfigurieren. Penetrationstests eines abgegrenzten Web-Test-Deployments laufen nur gegen eine vom Benutzer bereitgestellte, geprüfte Laufzeitplattform | Vor einem Release oder wenn eine Änderung einen Sicherheitsscan oder ein Gate braucht |
@@ -291,9 +291,9 @@ Das `all`-Preset des Installers folgt der Live-Registry. Die Tabelle gruppiert a
 | Skill | Besonders geeignet für | Primäre Ausgabe |
 |-------|---------|---------------|
 | **oma-academic-writing** | Akademisches Schreiben, Überarbeiten und Anti-KI-Review | Publikationsorientierte Prosa sowie Überarbeitungen von Claims und Belegen |
-| **oma-architecture** | Systemgrenzen, Trade-offs, ADRs | Architekturempfehlung oder Entscheidungsprotokoll |
+| **oma-architecture** | Systemgrenzen, Trade-offs, ADRs | Berichte in `.agents/results/architecture/`; Entscheidungsprotokolle in `docs/decisions/` |
 | **oma-backend** | APIs, Auth, Serverlogik, Migrationen | Router-/Service-/Repository-Änderungen und Verifikation |
-| **oma-brainstorm** | Unklare Ideen und Ansatzvergleich | Designdokument in `docs/plans/designs/` |
+| **oma-brainstorm** | Unklare Ideen und Ansatzvergleich | Entscheidungsentwurf in `docs/decisions/` |
 | **oma-db** | Schemaentwurf, ERD, Query-Tuning, Kapazitätsplanung | Schemadokumentation, Migrationen und Wiederherstellungsplan |
 | **oma-debug** | Bug-Reproduktion und Grundursachenanalyse | Minimale Korrektur, Regressionsevidenz und Musterscan |
 | **oma-security** | Sicherheitsscans von Quellcode, Agenten-Skills und MCP; Penetrationstests nur auf einer vom Benutzer bereitgestellten, geprüften Laufzeitplattform | Validierte Befunde und Scan-Gate-Konfiguration |
@@ -350,7 +350,7 @@ Bei `oma agent spawn` führt die CLI aus:
 
 ### Projekt-Memory-Speicher
 
-Agenten koordinieren über dauerhafte Dateien in `.agents/state/memories/` (ältere Projekte fallen auf `.serena/memories/` zurück). Der Orchestrator schreibt sitzungs- und taskbezogene Dateien pro Lauf. Jeder Lauf schreibt `progress-{agentId}-{taskId}-{runId}-{sessionId}.md` und `result-{agentId}-{taskId}-{runId}-{sessionId}.md`, wenn Markdown-Fortschritt oder -Ergebnis aktiviert ist; strukturierte Ausführungsbelege (Receipts) und Ergebnisdeklarationen (Claims) unter `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` sind für CLI-Spawns maßgeblich. Agenten lesen und schreiben diese Dateien mit ihren nativen Dateitools; die Tool-Zuordnung bleibt in `.agents/mcp.json → memoryConfig.tools` konfigurierbar.
+Agenten koordinieren über dauerhafte Dateien in `.agents/state/memories/` (ältere Projekte fallen auf `.serena/memories/` zurück). Dieses Verzeichnis speichert Sitzungszusammenfassungen, Task-Boards, Fortschritt, Lektionen und Versuchsprotokolle. Menschenlesbare Berichte `result-{agentId}-{taskId}-{runId}-{sessionId}.md` liegen in `.agents/results/`. Strukturierte Belege und Claims unter `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` bleiben für CLI-Spawns maßgeblich, und eingefrorene Ausführungspläne liegen unter `~/.oma/u/<profile>/projects/<project-hash>/agent-plans/`. Agenten lesen und schreiben diese Dateien mit ihren nativen Dateitools; die Tool-Zuordnung bleibt in `.agents/mcp.json → memoryConfig.tools` konfigurierbar.
 
 ### Dokumente und Berichte
 

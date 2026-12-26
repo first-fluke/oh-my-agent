@@ -79,6 +79,7 @@ Wartości w nawiasach to `effort` presetu (Codex) albo `thinking: true` (Qwen). 
 | Dowolny | `model` ma postać `<provider>/<model-id>` dla wpisu `providers.<name>` | `<model-id>`, przekazywany do CLI bez zmian | Reguła vendora z wiersza powyżej; rejestr nie jest konsultowany |
 | `auto` | Nie | Brak. Obowiązują własne ustawienia agenta i sesji vendora. | `--vendor`, w przeciwnym razie obsługiwane `OMA_RUNTIME_VENDOR`, w przeciwnym razie wykryty runtime, w przeciwnym razie `agents.default.cli`, w przeciwnym razie `claude`. Nieobsługiwana wartość jest błędem. |
 | `auto` | Tak | `model` z nadpisania | `cli` tego modelu, a następnie reguła nadpisania vendora opisana niżej |
+| `auto` | Tak, bez `model` | Brak, jak w wierszu dla `auto` bez wpisu; `effort`, `thinking` i `memory` roli nadal obowiązują | Jak w wierszu dla `auto` bez wpisu |
 | Wbudowany albo alias | Nie | Wpis presetu dla roli. Rola, której preset nie wymienia, jest rozstrzygana tak jak w wierszu `auto` powyżej | `cli` tego modelu, a następnie reguła nadpisania vendora opisana niżej |
 | Wbudowany albo alias | Tak | Wpis presetu, jeśli rola go ma, płytko scalony z nadpisaniem (wygrywają pola nadpisania) | `cli` tego modelu, a następnie reguła nadpisania vendora opisana niżej |
 
@@ -224,6 +225,8 @@ models:
       native_dispatch_from: [antigravity]
       api_only: false
 ```
+
+Wymagane są wyłącznie `cli`, `cli_model` i `supports.native_dispatch_from`. Brak `effort` liczy się jako `null`. Flagi możliwości z wcześniejszych przykładów (`apply_patch`, `task_budget`, `prompt_cache`, `computer_use`) nigdy nie były odczytywane i można je usunąć.
 
 Do zarejestrowanego identyfikatora używanego w `agents:` stosują się dwie reguły:
 

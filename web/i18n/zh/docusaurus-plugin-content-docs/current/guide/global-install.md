@@ -13,6 +13,7 @@ description: 将 oh-my-agent 安装到 OMA 全局主目录（`~/.oma/`），而�
 | 方面 | 项目（`oma install`） | 全局（`oma install --global`，默认 OMA 主目录） |
 |--------|------------------------|--------------------------------|
 | SSOT 位置 | `<cwd>/.agents/` | `~/.oma/.agents/` |
+| 钩子包装脚本 | 按供应商存放 `<cwd>/.<host>/hooks/oma-hook.sh`（仓库内自包含） | 共用一个 `~/.oma/hooks/oma-hook.sh`，由各宿主的全局配置引用 |
 | 供工具读取的技能和工作流 | `<cwd>/.agents/skills/` | `~/.agents/skills/`，其中是指向 `~/.oma/.agents/` 的链接 |
 | 供应商配置 | `<cwd>/.claude/`、`<cwd>/.codex/` 等 | `~/.claude/`、`~/.codex/` 等 |
 | 锁文件 | `<cwd>/.agents/_install.lock` | `~/.oma/.agents/_install.lock` |
@@ -96,7 +97,7 @@ WSL 安装和 PowerShell 安装彼此独立。如果希望两侧都覆盖，请�
 
 ### cwd = HOME 保护（项目模式） {#cwd--home-guard-project-mode}
 
-`oma link` 和 `oma update`（不带 `--global`）在当前目录是 HOME 时会拒绝运行。此时项目模式的 `<cwd>/.claude/settings.json` 就是 `~/.claude/settings.json`，也就是你的全局 Claude Code 设置；项目范围的渲染会把其中的 `$HOME/.claude/hooks/...` 命令改写为 `$CLAUDE_PROJECT_DIR/...`，使没有自带 `.claude/hooks/` 的项目里所有钩子和状态栏都失效。如需操作全局安装，请改用 `oma link --global` / `oma update --global`，或先 `cd` 进入某个项目。
+`oma link` 和 `oma update`（不带 `--global`）在当前目录是 HOME 时会拒绝运行。此时项目模式的 `<cwd>/.claude/settings.json` 就是 `~/.claude/settings.json`，也就是你的全局 Claude Code 设置；项目范围的渲染会把其中的 `~/.oma/hooks/oma-hook.sh` 命令改写为 `$CLAUDE_PROJECT_DIR/...`，使没有自带 `.claude/hooks/` 的项目里所有钩子和状态栏都失效。如需操作全局安装，请改用 `oma link --global` / `oma update --global`，或先 `cd` 进入某个项目。
 
 如果当前目录是 HOME，却运行了不带 `--global` 的 `oma install`，oma 会发出警告：
 
@@ -158,6 +159,7 @@ OMA_HOME=/tmp/oma-test oma install --global
 | 数据 | 位置 |
 |---|---|
 | 全局定义、配置、安装元数据 | `~/.oma/.agents/` |
+| 共享全局钩子包装脚本（`oma-hook.sh`） | `~/.oma/hooks/` |
 | 计划清单、捕获的环境、运行日志 | `~/.oma/schedule/` |
 | 全局备份 | `~/.oma/backup/` |
 | `oma-code` | `~/.oma/tools/oma-code/` |

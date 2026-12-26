@@ -63,6 +63,7 @@ El runtime despacha por rol canónico. Cada rol tiene una definición registrada
 |-----|-----------------------|-------------------|-------------|
 | `pm` | `pm-planner.md` | `pm-planner` | oma-pm |
 | `architecture` | `architecture-reviewer.md` | `architecture-reviewer` | oma-architecture |
+| `design` | `design-reviewer.md` | `design-reviewer` | oma-design |
 | `qa` | `qa-reviewer.md` | `qa-reviewer` | oma-qa |
 | `judge` | `judge.md` | | ninguna: `/oma-mode` le entrega `judge-protocol.md` |
 | `engineer` | `engineer.md` | | ninguna: el encargo las nombra |

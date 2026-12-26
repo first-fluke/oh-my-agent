@@ -151,7 +151,7 @@ Một số lệnh dùng giá trị định dạng riêng:
 
 ### Các lệnh hỗ trợ JSON {#commands-supporting-json-output}
 
-Mọi lệnh nhận `--json` hoặc `--output` đều báo `supportsJsonOutput: true` trong `oma describe`, và [registry](#complete-public-option-registry) ở cuối trang này liệt kê các flag theo từng đường dẫn. Các lệnh luôn in JSON mà không cần flag (`describe` và hầu hết các subcommand `search`) không được đánh dấu. Để liệt kê các đường dẫn này từ CLI:
+Mọi lệnh nhận `--json` hoặc `--output` đều báo `supportsJsonOutput: true` trong `oma describe`, và [registry](#complete-public-option-registry) ở cuối trang này liệt kê các flag theo từng đường dẫn. Các lệnh luôn in JSON mà không cần flag (hầu hết các subcommand `search`) không được đánh dấu; `describe` nhận `--json` và được đánh dấu. Để liệt kê các đường dẫn này từ CLI:
 
 ```bash
 oma describe | jq -r '.. | objects | select(.supportsJsonOutput? == true) | .path'
@@ -169,7 +169,7 @@ Dùng `select(.supportsDryRun? == true)` theo cách tương tự để tìm các
 oma install [--preset <name>] [--web-search <provider>] [--code-intelligence <provider>] [--semantic-memory <provider>] [--honcho-url <url>] [--honcho-workspace <id>]
 ```
 
-`--preset` chọn một preset cài đặt từ [Presets](../getting-started/installation.md#presets): một gói theo vai trò (`all`, `engineer`, `researcher`, `marketing`) hoặc tên cũ chỉ dành cho skill (`fullstack`, `frontend`, `research`, `content`, v.v.). Nó ghi đè prompt preset tương tác cùng mặc định `all` khi không giám sát. Các gói theo vai trò điền trước skill, lựa chọn trình duyệt DevTools và provider code intelligence (`oma-code`), đồng thời được lưu thành `preset:` để `oma update` áp dụng lại; tên cũ chỉ chọn skill. Tên không xác định, giá trị rỗng và `custom` thất bại trước khi cài đặt; chọn từng skill dùng menu Custom tương tác. Cả hai lớp đều giữ file dùng chung của runtime, định nghĩa workflow/agent, hook và skill đã giữ lại. Xem [Chọn cách thiết lập](../getting-started/choose-setup.md) để tải instruction của một skill tạm thời.
+`--preset` chọn một preset cài đặt từ [Presets](../getting-started/installation.md#presets): một gói theo vai trò (`all`, `engineer`, `researcher`, `marketing`) hoặc tên cũ chỉ dành cho skill (`fullstack`, `frontend`, `research`, `content`, v.v.). Nó ghi đè prompt preset tương tác cùng mặc định `all` khi không giám sát. Các gói theo vai trò điền trước skill, lựa chọn trình duyệt DevTools và provider code intelligence (`oma-code`), đồng thời được lưu thành khóa cấp cao nhất `preset:` trong `.agents/oma-config.yaml` để `oma update` áp dụng lại; tên cũ chỉ chọn skill và không được lưu thành `preset:`. Tên không xác định, giá trị rỗng và `custom` thất bại trước khi cài đặt; chọn từng skill dùng menu Custom tương tác. Cả hai lớp đều giữ file dùng chung của runtime, định nghĩa workflow/agent, hook và skill đã giữ lại. Xem [Chọn cách thiết lập](../getting-started/choose-setup.md) để tải instruction của một skill tạm thời.
 
 Trình cài đặt tương tác ghi các thiết lập provider đã chọn vào `.agents/oma-config.yaml`. Các flag provider chọn integration cho web-search, code-intelligence và semantic-memory; `--honcho-url` và `--honcho-workspace` cấu hình dịch vụ memory Honcho khi provider đó được chọn. Flag gốc `-y, --yes` được áp dụng khi luồng cài đặt yêu cầu xác nhận.
 
@@ -197,15 +197,17 @@ oma update mcp [-y | --yes] [--ci] [--all] [--vendor <vendors>] [--preset <name>
 | Flag | Viết tắt | Mô tả | Mặc định |
 |:-----|:------|:-----------|:--------|
 | `--force` | `-f` | Ghi đè các file config do người dùng tùy chỉnh trong lúc cập nhật. Ảnh hưởng tới: `oma-config.yaml`, `mcp.json`. Nếu không có flag này, các file đó được giữ nguyên. Các thư mục `stack/` được giữ lại dù có flag hay không. | `false` |
-| `--with-new-skills` | | Cài các skill được thêm vào registry kể từ lần cài đặt hiện tại. | `false` |
+| `--with-new-skills` | | Cài các skill được thêm vào registry kể từ lần cài đặt hiện tại. Khi bỏ qua, preset cài đặt đã lưu sẽ quyết định (`all` giữ skill mới; các gói vai trò được tuyển chọn thì không). | `false` trừ khi preset đã lưu là `all` |
 | `--ci` | | Chạy ở chế độ CI không tương tác. Bỏ qua mọi prompt xác nhận, dùng output console thuần thay vì spinner và animation. Bắt buộc cho pipeline CI/CD khi không có stdin. | `false` |
 | `--yes` | `-y` | Bỏ qua prompt. Không tạo các thư mục vendor còn thiếu trừ khi dùng kèm `--all` hoặc `--vendor`. | `false` |
 | `--allow-downgrade` | | Thay các asset đã cài mới hơn bằng bản phát hành của CLI cũ này. Nếu không có cờ này, `oma update` trước tiên cập nhật CLI rồi dừng, hoặc thoát với lỗi và lệnh cần chạy mà không ghi asset (chế độ tương tác có thể hỏi xác nhận thay vào đó). | `false` |
 | `--all` | | Tạo/cập nhật mọi vendor phạm vi project được hỗ trợ. | `false` |
 | `--vendor <vendors>` | | Tạo/cập nhật danh sách vendor phân tách bằng dấu phẩy, ví dụ `claude,qwen`. | Chỉ các thư mục vendor đã có |
-| `--preset <name>` | | Preset cài đặt để áp dụng lại và lưu (`all`, `engineer`, `researcher`, `marketing`); nếu không có, `preset:` đã lưu sẽ được đọc lại. `all` giữ skill mới; các gói vai trò được tuyển chọn thì không. | `preset:` đã lưu (không có nếu chưa đặt) |
+| `--preset <name>` | | Preset cài đặt để áp dụng lại và lưu: `all`, `engineer`, `researcher` hoặc `marketing`. Nếu không có, `oma update` đọc lại `preset:` đã lưu cho chính sách skill mới và `oma update mcp` áp dụng lại cấu hình trình duyệt ban đầu khi chưa có lựa chọn trình duyệt đã lưu. Tên cũ chỉ dành cho skill không được chấp nhận ở đây. | `preset:` đã lưu (không có nếu chưa đặt) |
 
 `oma update mcp` dùng cùng các tùy chọn `--yes`, `--ci`, `--all`, `--vendor` và `--preset` khi chọn browser MCP server. Lệnh này không dùng `--force` hay `--with-new-skills`.
+
+Một gói vai trò đã lưu (hoặc mới truyền vào) cũng quyết định chính sách skill mới khi chạy `oma update` mà không có `--with-new-skills`: `all` giữ các skill mới thêm trong bản phát hành, còn các gói tuyển chọn (`engineer`, `researcher`, `marketing`) thì không. Truyền rõ `--with-new-skills` sẽ cài các skill mới của bản phát hành cho mọi gói.
 
 **Hành vi với --force:**
 - `oma-config.yaml` được thay bằng mặc định của registry.

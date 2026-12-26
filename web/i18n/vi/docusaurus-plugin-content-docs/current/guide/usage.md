@@ -185,7 +185,7 @@ Nếu runtime hiện tại khớp vendor đích trong `.agents/oma-config.yaml`,
 - Claude Code → `.claude/agents/*.md`
 - Codex CLI → `.codex/agents/*.toml`
 - Qwen Code → `.qwen/agents/*.md`, được chọn thông qua `subagent_type` của Agent tool
-- Antigravity CLI/IDE → `oma agent spawn` qua `agy`
+- Antigravity CLI/IDE -> `invoke_subagent` (kèm `define_subagent` khi cần) cho mô hình của phiên; `oma agent spawn ... --vendor antigravity --model-id <model>` (qua `agy acp`) khi cố định mô hình hoặc điều phối giữa các vendor
 
 Task khác vendor và `model_preset: free` dùng `oma agent spawn`. Native dispatch vẫn cần [lifecycle của result](./agent-results-and-resume.md) để ghi lại bằng chứng xác minh.
 

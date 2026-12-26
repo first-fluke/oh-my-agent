@@ -262,13 +262,8 @@ your-project/
       oma-backend/                  # Backend skill
       oma-qa/                       # QA skill
       ...
-      work/                         # One folder per workflow
-        SKILL.md                    # -> .agents/workflows/work.md
-      ...
-    workflows/                      # Workflow definitions
-      work.md
-      ultrawork.md
-      plan.md
+      work/                         # One folder per workflow (metadata.oma-kind: workflow)
+        SKILL.md
       ...
     state/                          # Runtime coordination state
       memories/                     # Session, progress, task-board, lessons, experiments
@@ -283,7 +278,7 @@ your-project/
       contracts/                    # Adopted API contracts
   DESIGN.md                         # UI design system
   .claude/                          # Claude Code — skill symlinks + generated files
-    skills/                         # -> .agents/skills/* and .agents/workflows/*
+    skills/                         # -> .agents/skills/* (skills and available workflows)
     agents/                         # generated from .agents/agents/*
   .codex/                           # Codex — generated files; it reads .agents/skills/ itself
     agents/                         # generated from .agents/agents/*
@@ -362,7 +357,7 @@ git clean -fd .agents/ .claude/
 
 ### 5. 워크플로우 설치
 
-`installWorkflows()`가 모든 워크플로우 파일을 `.agents/workflows/`에 복사합니다. `/work`, `/ultrawork`, `/plan` 등의 정의가 여기에 해당합니다. 전체 목록은 [워크플로우](../core-concepts/workflows.md)를 참고하세요. 이와 함께 `installHooks()`, `installAgents()`, `installRules()`가 훅, 에이전트 정의, 규칙 소스를 `.agents/`에 복사합니다.
+`installWorkflows()`는 `/work`, `/ultrawork`, `/plan` 같은 모든 OMA 워크플로우 폴더를 `.agents/skills/{workflow}/`에 복사하며, 복사가 옛 링크를 통해 쓰이지 않도록 기존 워크플로우 심볼릭 링크를 먼저 정리합니다. 전체 목록은 [워크플로우](../core-concepts/workflows.md)를 참고하세요. 이와 함께 `installHooks()`, `installAgents()`, `installRules()`가 훅, 에이전트 정의, 규칙 소스를 `.agents/`에 복사합니다.
 
 ### 6. 설정 설치
 
@@ -384,14 +379,12 @@ Codex는 훅을 일회성 신뢰 단계 뒤에 두기 때문에, Codex의 `/hook
 
 ### 9. CLI 심볼릭 링크
 
-`linkSharedWorkflows()`는 `.agents/skills/`를 읽는 도구를 위해 각 워크플로우를 스킬 옆에 표시합니다:
+`linkSharedWorkflows()`는 공유 스킬 폴더에 워크플로우를 노출합니다. 프로젝트에서는 OMA의 워크플로우가 이미 `.agents/skills/{workflow}/SKILL.md`에 실제 파일로 직접 놓이며(사용자가 만든 `.agents/workflows/{name}.md`는 `.agents/skills/{name}/SKILL.md`로 링크됩니다), 글로벌 설치에서는 `~/.agents/skills/{workflow}`가 `~/.oma/.agents/skills/{workflow}`를 가리키는 디렉토리 링크입니다.
 
-- `.agents/skills/{workflow}/SKILL.md` -> `../../workflows/{workflow}.md`
-
-`createVendorSymlinks()`와 `createVendorWorkflowSymlinks()`는 자체 폴더(`.claude/skills/`, `.kiro/skills/`, `~/.hermes/skills/oma/`)만 읽는 도구를 위해 심볼릭 링크를 생성합니다:
+`createVendorSymlinks()`와 `createVendorWorkflowSymlinks()`는 자체 폴더(`.claude/skills/`, `.kiro/skills/`, `~/.hermes/skills/oma/`)만 읽는 도구를 위해 디렉토리 심볼릭 링크를 생성합니다:
 
 - `.claude/skills/{skill}` -> `../../.agents/skills/{skill}`
-- `.claude/skills/{workflow}/SKILL.md` -> `../../../.agents/workflows/{workflow}.md`
+- `.claude/skills/{workflow}` -> `../../.agents/skills/{workflow}`
 
 OMA가 다른 도구의 폴더에 만든 항목은 제거됩니다. 그 폴더에 있는 사용자의 파일은 그대로 남습니다.
 

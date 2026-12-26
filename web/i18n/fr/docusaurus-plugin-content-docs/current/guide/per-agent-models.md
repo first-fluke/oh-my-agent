@@ -77,6 +77,7 @@ Les valeurs entre parenthèses sont l'`effort` du preset (Codex) ou `thinking: t
 | N'importe lequel | `model` vaut `<provider>/<model-id>` pour une entrée `providers.<name>` | `<model-id>`, transmis tel quel à la CLI | La règle de fournisseur de la ligne ci-dessus ; le registre n'est pas consulté |
 | `auto` | Non | Aucun. Les réglages d'agent et de session propres au fournisseur s'appliquent. | `--vendor`, sinon un `OMA_RUNTIME_VENDOR` pris en charge, sinon le runtime détecté, sinon `agents.default.cli`, sinon `claude`. Une valeur non prise en charge est une erreur. |
 | `auto` | Oui | Le `model` de la surcharge | La `cli` de ce modèle, puis la règle de remplacement du fournisseur ci-dessous |
+| `auto` | Oui, sans `model` | Aucun, comme dans la ligne pour `auto` sans entrée ; `effort`, `thinking` et `memory` du rôle s’appliquent toujours | Comme dans la ligne pour `auto` sans entrée |
 | Intégré ou alias | Non | L'entrée du preset pour le rôle. Un rôle que le preset ne liste pas est résolu comme dans la ligne `auto` ci-dessus | La `cli` de ce modèle, puis la règle de remplacement du fournisseur ci-dessous |
 | Intégré ou alias | Oui | L'entrée du preset, lorsque le rôle en a une, fusionnée superficiellement avec la surcharge (les champs de la surcharge l'emportent) | La `cli` de ce modèle, puis la règle de remplacement du fournisseur ci-dessous |
 
@@ -222,6 +223,8 @@ models:
       native_dispatch_from: [antigravity]
       api_only: false
 ```
+
+Seuls `cli`, `cli_model` et `supports.native_dispatch_from` sont requis. Un `effort` absent vaut `null`. Les indicateurs de capacité des exemples précédents (`apply_patch`, `task_budget`, `prompt_cache`, `computer_use`) n’ont jamais été lus et peuvent être supprimés.
 
 Deux règles s'appliquent à un slug enregistré que vous référencez depuis `agents:` :
 

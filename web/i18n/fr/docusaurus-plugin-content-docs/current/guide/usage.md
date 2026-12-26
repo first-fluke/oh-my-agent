@@ -136,7 +136,7 @@ There's a bug. Clicking the save button shows "Cannot read property 'map' of und
 7. **Step 6, rechercher les motifs similaires :** `code_search` cherche d’autres appels `.map()` sur des tableaux potentiellement indéfinis :
    - trouve 3 motifs similaires dans `user-list.tsx`, `comment-list.tsx`, `notification-list.tsx` ;
    - applique le même motif de correction de manière préventive.
-8. **Step 7, documenter :** le rapport de bug est écrit en mémoire avec la cause profonde, la correction et la prévention.
+8. **Step 7, documenter :** le rapport de bug est écrit dans `.agents/results/bugs/` avec la cause profonde, la correction et la prévention.
 
 ---
 
@@ -185,7 +185,7 @@ Si le runtime courant correspond au fournisseur cible dans `.agents/oma-config.y
 - Claude Code -> `.claude/agents/*.md`
 - Codex CLI -> `.codex/agents/*.toml`
 - Qwen Code -> `.qwen/agents/*.md`, sélectionné via le `subagent_type` de l’outil Agent
-- Antigravity CLI/IDE -> `oma agent spawn` via `agy`
+- Antigravity CLI/IDE -> `invoke_subagent` (avec `define_subagent` si besoin) pour le modèle de la session ; `oma agent spawn ... --vendor antigravity --model-id <model>` (via `agy acp`) pour fixer un modèle ou répartir entre fournisseurs
 
 Les tâches inter-fournisseurs et `model_preset: free` utilisent `oma agent spawn`. Le dispatch natif exige toujours que le [cycle de vie des résultats](./agent-results-and-resume.md) enregistre les preuves de vérification.
 
@@ -240,7 +240,7 @@ Les tâches inter-fournisseurs et `model_preset: free` utilisent `oma agent spaw
 | `/work` | Persistant | Workflow d’équipe multi-agents canonique : charge un `plan-*.json` existant ou en fait créer un par le PM, dispatche des spécialistes en parallèle, vérifie les tâches et lance la revue QA | Fonctionnalités couvrant plusieurs domaines, ou exécution d’un plan issu de `/plan` |
 | `/ultrawork` | Persistant | Workflow qualité en 5 phases avec jusqu’à 10 revues isolées, autant que le changement en demande | Livraison de qualité maximale, code critique pour la production |
 | `/plan` | Non persistant | Découpage PM, contrats API et artefacts suivis dans `docs/plans/work/` (`NNN-name.md` séquentiels, champ Status) | Avant tout travail multi-agents complexe ; fonctionnalités complexes avec suivi et journal de décisions |
-| `/brainstorm` | Non persistant | Idéation centrée sur le design avec 2 ou 3 propositions | Avant de choisir une approche d’implémentation |
+| `/brainstorm` | Non persistant | Exploration d’approches avec 2 ou 3 propositions et un brouillon dans `docs/decisions/` | Avant de choisir une approche d’implémentation |
 | `/deepinit` | Non persistant | Écrit dans AGENTS.md ce que le code ne dit pas ; les autres documents sur demande | Installer oh-my-agent dans un code existant |
 | `/review` | Non persistant | Pipeline QA : sécurité OWASP, performance, accessibilité et qualité du code. Le périmètre provient de la demande et s’applique par défaut aux changements courants | Avant la fusion ou le déploiement |
 | `/security` | Non persistant | Scanner le code source applicatif, les compétences d’agents ou les composants MCP, valider les constats et configurer les gates de sécurité via `oma-security`. Les tests d’intrusion d’un déploiement web de test délimité ne s’exécutent que sur une plateforme d’exécution fournie par l’utilisateur et préalablement vérifiée | Avant une release, ou lorsqu’un changement nécessite un scan ou un gate de sécurité |
@@ -291,9 +291,9 @@ Le preset `all` de l’installateur suit le registre actif. Cette table regroupe
 | Compétence | Idéal pour | Sortie principale |
 |-------|------------|------------------|
 | **oma-academic-writing** | Rédaction académique, révision et revue anti-AI | Prose destinée à la publication et révisions claim/evidence |
-| **oma-architecture** | Frontières système, compromis, ADR | Recommandation d’architecture ou décision consignée |
+| **oma-architecture** | Frontières système, compromis, ADR | Rapports dans `.agents/results/architecture/` ; journaux de décision dans `docs/decisions/` |
 | **oma-backend** | API, auth, logique serveur, migrations | Changements Router/service/repository et vérification |
-| **oma-brainstorm** | Idées ambiguës et comparaison d’approches | Document de design dans `docs/plans/designs/` |
+| **oma-brainstorm** | Idées ambiguës et comparaison d’approches | Brouillon de décision dans `docs/decisions/` |
 | **oma-db** | Schéma, ERD, réglage de requêtes, capacité | Documentation de schéma, migrations et plan de récupération |
 | **oma-debug** | Reproduction et cause profonde d’un bug | Correction minimale, preuve de régression et recherche de motifs |
 | **oma-security** | Scan de sécurité du code source, des compétences d’agents et de MCP ; tests d’intrusion uniquement sur une plateforme d’exécution fournie par l’utilisateur et préalablement vérifiée | Constats validés et configuration des gates de scan |
@@ -350,7 +350,7 @@ Lorsque vous exécutez `oma agent spawn`, le CLI :
 
 ### Magasin mémoire du projet
 
-Les agents se coordonnent avec des fichiers durables dans `.agents/state/memories/` (les projets anciens utilisent en fallback le chemin `.serena/memories/`). L’orchestrateur écrit les fichiers de session et de task board propres au run. Chaque run écrit `progress-{agentId}-{taskId}-{runId}-{sessionId}.md` et `result-{agentId}-{taskId}-{runId}-{sessionId}.md` lorsque la sortie Markdown est activée ; les reçus et claims structurés sous `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` font foi pour les lancements CLI. Les agents lisent et écrivent ces fichiers avec leurs outils natifs ; le mapping des outils reste configurable dans `.agents/mcp.json → memoryConfig.tools`.
+Les agents se coordonnent avec des fichiers durables dans `.agents/state/memories/` (les projets anciens utilisent en fallback le chemin `.serena/memories/`). L’orchestrateur écrit les fichiers de session et de task board propres au run. Chaque run écrit `progress-{agentId}-{taskId}-{runId}-{sessionId}.md` et `result-{agentId}-{taskId}-{runId}-{sessionId}.md` lorsque la sortie Markdown est activée ; les rapports lisibles `result-{agentId}-{taskId}-{runId}-{sessionId}.md` vont dans `.agents/results/`. Les reçus et claims structurés sous `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` font foi pour les lancements CLI, et les plans d’exécution figés restent dans `~/.oma/u/<profile>/projects/<project-hash>/agent-plans/`. Les agents lisent et écrivent ces fichiers avec leurs outils natifs ; le mapping des outils reste configurable dans `.agents/mcp.json → memoryConfig.tools`.
 
 ### Documents et rapports
 

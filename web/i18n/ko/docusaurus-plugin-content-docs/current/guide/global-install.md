@@ -13,6 +13,7 @@ description: 프로젝트별 설치 대신 OMA 글로벌 홈(~/.oma/)에 oh-my-a
 | 항목 | 프로젝트 (`oma install`) | 글로벌 (`oma install --global`, 기본 OMA 홈) |
 |--------|------------------------|--------------------------------|
 | SSOT 위치 | `<cwd>/.agents/` | `~/.oma/.agents/` |
+| 훅 래퍼 | 벤더별 `<cwd>/.<host>/hooks/oma-hook.sh`(저장소 내부에 완결) | 공용 `~/.oma/hooks/oma-hook.sh` 하나를 각 호스트의 글로벌 설정에서 참조 |
 | 도구가 읽는 스킬과 워크플로우 | `<cwd>/.agents/skills/` | `~/.agents/skills/`(`~/.oma/.agents/`를 가리키는 링크) |
 | 벤더 설정 | `<cwd>/.claude/`, `<cwd>/.codex/` 등 | `~/.claude/`, `~/.codex/` 등 |
 | Lock 파일 | `<cwd>/.agents/_install.lock` | `~/.oma/.agents/_install.lock` |
@@ -96,7 +97,7 @@ WSL 설치와 PowerShell 설치는 서로 독립적입니다. 양쪽 모두에�
 
 ### cwd = HOME 가드 (프로젝트 모드)
 
-`--global` 없는 `oma link`와 `oma update`는 현재 디렉토리가 HOME인 동안 실행을 거부합니다. 프로젝트 모드에서는 `<cwd>/.claude/settings.json`이 `~/.claude/settings.json`과 같은 파일, 즉 전역 Claude Code 설정이 됩니다. 프로젝트 범위 렌더링은 이 파일의 `$HOME/.claude/hooks/...` 명령을 `$CLAUDE_PROJECT_DIR/...`로 다시 쓰므로, 자체 `.claude/hooks/`가 없는 프로젝트에서는 모든 훅과 상태 바가 깨집니다. 글로벌 설치에는 대신 `oma link --global` / `oma update --global`을 사용하거나, 먼저 `cd`로 프로젝트 디렉토리에 들어가세요.
+`--global` 없는 `oma link`와 `oma update`는 현재 디렉토리가 HOME인 동안 실행을 거부합니다. 프로젝트 모드에서는 `<cwd>/.claude/settings.json`이 `~/.claude/settings.json`과 같은 파일, 즉 전역 Claude Code 설정이 됩니다. 프로젝트 범위 렌더링은 이 파일의 `~/.oma/hooks/oma-hook.sh` 명령을 `$CLAUDE_PROJECT_DIR/...`로 다시 쓰므로, 자체 `.claude/hooks/`가 없는 프로젝트에서는 모든 훅과 상태 바가 깨집니다. 글로벌 설치에는 대신 `oma link --global` / `oma update --global`을 사용하거나, 먼저 `cd`로 프로젝트 디렉토리에 들어가세요.
 
 현재 디렉토리가 HOME인 상태에서 `--global` 없이 `oma install`을 실행하면, oma는 다음과 같이 경고합니다.
 
@@ -158,6 +159,7 @@ OMA_HOME=/tmp/oma-test oma install --global
 | 데이터 | 위치 |
 |---|---|
 | 글로벌 정의, 설정, 설치 메타데이터 | `~/.oma/.agents/` |
+| 공용 글로벌 훅 래퍼(`oma-hook.sh`) | `~/.oma/hooks/` |
 | 스케줄 매니페스트, 캡처된 환경, 실행 로그 | `~/.oma/schedule/` |
 | 글로벌 백업 | `~/.oma/backup/` |
 | `oma-code` | `~/.oma/tools/oma-code/` |

@@ -36,10 +36,9 @@ description: 各 OMA 供应商的技能发现、智能体定义、钩子和包�
 仓库根目录是一个 [Agent Plugins 1.0](https://agent-plugins.org/) 包，`oma emit` 会从 `.agents/` 这一 SSOT 重新生成它：
 
 ```text
-plugin.json              # $schema 1.0.0, name "oma", version, keywords, extensions
+plugin.json              # $schema 1.0.0, name "oma", version, keywords, extensions (references ./.agents/)
 mcp.json                 # portable MCP servers (1.0.0 mcp schema)
 skills/<name>/SKILL.md   # Agent Skills (+ bundled references/)
-com.firstfluke.oma/      # agents, workflows, rules, oma-config.yaml (oma-aware hosts)
 com.github.copilot/      # Copilot CLI components (see below)
 ```
 

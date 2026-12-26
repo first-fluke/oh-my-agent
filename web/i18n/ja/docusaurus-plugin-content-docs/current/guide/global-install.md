@@ -13,6 +13,7 @@ description: プロジェクトごとではなく OMA のグローバルホー�
 | 項目 | プロジェクト（`oma install`） | グローバル（`oma install --global`、デフォルトの OMA ホーム） |
 |--------|------------------------|--------------------------------|
 | SSOT の場所 | `<cwd>/.agents/` | `~/.oma/.agents/` |
+| フックラッパー | ベンダーごとの `<cwd>/.<host>/hooks/oma-hook.sh`（リポジトリ内で完結） | 共有の `~/.oma/hooks/oma-hook.sh` を 1 つだけ置き、各ホストのグローバル設定から参照 |
 | ツールが読むスキルとワークフロー | `<cwd>/.agents/skills/` | `~/.agents/skills/`（`~/.oma/.agents/` へのリンク） |
 | ベンダー設定 | `<cwd>/.claude/`、`<cwd>/.codex/` など | `~/.claude/`、`~/.codex/` など |
 | ロックファイル | `<cwd>/.agents/_install.lock` | `~/.oma/.agents/_install.lock` |
@@ -96,7 +97,7 @@ WSL のインストールと PowerShell のインストールは独立してい�
 
 ### cwd が HOME の場合のガード（プロジェクトモード）
 
-`oma link` と `oma update`（`--global` なし）は、現在のディレクトリが HOME の間は実行を拒否します。プロジェクトモードでは `<cwd>/.claude/settings.json` が `~/.claude/settings.json`、つまりグローバルの Claude Code 設定になります。プロジェクトスコープのレンダーは、その `$HOME/.claude/hooks/...` コマンドを `$CLAUDE_PROJECT_DIR/...` に書き換えるため、独自の `.claude/hooks/` を持たないプロジェクトで、すべてのフックとステータスラインが壊れます。グローバルインストールには代わりに `oma link --global` / `oma update --global` を使うか、先にプロジェクトへ `cd` してください。
+`oma link` と `oma update`（`--global` なし）は、現在のディレクトリが HOME の間は実行を拒否します。プロジェクトモードでは `<cwd>/.claude/settings.json` が `~/.claude/settings.json`、つまりグローバルの Claude Code 設定になります。プロジェクトスコープのレンダーは、その `~/.oma/hooks/oma-hook.sh` コマンドを `$CLAUDE_PROJECT_DIR/...` に書き換えるため、独自の `.claude/hooks/` を持たないプロジェクトで、すべてのフックとステータスラインが壊れます。グローバルインストールには代わりに `oma link --global` / `oma update --global` を使うか、先にプロジェクトへ `cd` してください。
 
 現在のディレクトリが HOME であるときに `--global` を付けずに `oma install` を実行すると、oma は次の警告を出します。
 
@@ -158,6 +159,7 @@ OMA_HOME=/tmp/oma-test oma install --global
 | データ | 場所 |
 |---|---|
 | グローバル定義、設定、インストールメタデータ | `~/.oma/.agents/` |
+| 共有グローバルフックラッパー（`oma-hook.sh`） | `~/.oma/hooks/` |
 | スケジュールのマニフェスト、取得した環境、実行ログ | `~/.oma/schedule/` |
 | グローバルのバックアップ | `~/.oma/backup/` |
 | `oma-code` | `~/.oma/tools/oma-code/` |

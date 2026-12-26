@@ -37,10 +37,9 @@ description: OMA 벤더별 스킬 탐색, 에이전트 정의, 훅, 패키지 �
 저장소 루트는 [Agent Plugins 1.0](https://agent-plugins.org/) 패키지이며, `oma emit`이 `.agents/` SSOT에서 다시 생성합니다.
 
 ```text
-plugin.json              # $schema 1.0.0, name "oma", version, keywords, extensions
+plugin.json              # $schema 1.0.0, name "oma", version, keywords, extensions (references ./.agents/)
 mcp.json                 # portable MCP servers (1.0.0 mcp schema)
 skills/<name>/SKILL.md   # Agent Skills (+ bundled references/)
-com.firstfluke.oma/      # agents, workflows, rules, oma-config.yaml (oma-aware hosts)
 com.github.copilot/      # Copilot CLI components (see below)
 ```
 

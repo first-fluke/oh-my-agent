@@ -151,7 +151,7 @@ Alguns comandos usam seus próprios valores de formato:
 
 ### Quais comandos suportam JSON {#commands-supporting-json-output}
 
-Todo comando que aceita `--json` ou `--output` informa `supportsJsonOutput: true` em `oma describe`, e o [registro](#complete-public-option-registry) no fim desta página lista os indicadores por caminho. Os comandos que sempre exibem JSON sem indicador (`describe` e a maioria dos subcomandos `search`) não são marcados. Para listar os caminhos a partir da CLI:
+Todo comando que aceita `--json` ou `--output` informa `supportsJsonOutput: true` em `oma describe`, e o [registro](#complete-public-option-registry) no fim desta página lista os indicadores por caminho. Os comandos que sempre exibem JSON sem indicador (a maioria dos subcomandos `search`) não são marcados; `describe` aceita `--json` e é marcado. Para listar os caminhos a partir da CLI:
 
 ```bash
 oma describe | jq -r '.. | objects | select(.supportsJsonOutput? == true) | .path'
@@ -173,8 +173,7 @@ oma install [--preset <name>] [--web-search <provider>] [--code-intelligence <pr
 um pacote de função (`all`, `engineer`, `researcher`, `marketing`) ou um nome legado
 apenas de skills (`fullstack`, `frontend`, `research`, `content` etc.). Ele substitui o prompt
 interativo de presets e o padrão `all` sem supervisão. Os pacotes de função preenchem as skills, a
-seleção do navegador DevTools e o provider de inteligência de código (`oma-code`) e são salvos como
-`preset:` para `oma update` reaplicar; os nomes legados selecionam apenas skills. Nomes
+seleção do navegador DevTools e o provider de inteligência de código (`oma-code`) e são salvos como `preset:` de nível superior em `.agents/oma-config.yaml` para `oma update` reaplicar; os nomes legados selecionam apenas skills e não são salvos como `preset:`. Nomes
 desconhecidos, valores vazios e `custom` falham antes da instalação; a seleção individual
 usa o menu interativo Custom. Ambos preservam os arquivos compartilhados do runtime, as definições
 de workflows/agentes, os hooks e as skills mantidas. Consulte [Escolher uma configuração](../getting-started/choose-setup.md) para o carregamento temporário
@@ -206,15 +205,17 @@ oma update mcp [-y | --yes] [--ci] [--all] [--vendor <vendors>] [--preset <name>
 | Opção | Curto | Descrição | Valor padrão |
 |:-----|:------|:-----------|:--------|
 | `--force` | `-f` | Substitui os arquivos de configuração personalizados durante a atualização. Abrange `oma-config.yaml` e `mcp.json`. Sem esta opção, esses arquivos ficam como estão. Os diretórios `stack/` são mantidos com ou sem ela. | `false` |
-| `--with-new-skills` | | Instala as skills adicionadas ao registro desde a instalação atual. | `false` |
+| `--with-new-skills` | | Instala as skills adicionadas ao registro desde a instalação atual. Quando ausente, o preset de instalação salvo decide (`all` mantém skills novas; os pacotes de função selecionados, não). | `false`, salvo se o preset salvo for `all` |
 | `--ci` | | Executa em modo CI não interativo. Ignora todas as confirmações e usa saída simples no console em vez de spinners e animações. Obrigatório em pipelines de CI/CD sem stdin. | `false` |
 | `--yes` | `-y` | Ignora os prompts. Não cria os diretórios de vendors ausentes, exceto com `--all` ou `--vendor`. | `false` |
 | `--allow-downgrade` | | Substitui os assets instalados mais novos pela versão desta CLI mais antiga. Sem a opção, `oma update` primeiro atualiza a CLI e para, ou termina com um erro e o comando a executar, sem gravar assets (no modo interativo pode perguntar). | `false` |
 | `--all` | | Cria ou atualiza todos os vendors compatíveis no nível do projeto. | `false` |
 | `--vendor <vendors>` | | Cria ou atualiza uma lista de vendors separados por vírgulas, por exemplo `claude,qwen`. | Apenas os diretórios de vendors existentes |
-| `--preset <name>` | | Preset de instalação para reaplicar e persistir (`all`, `engineer`, `researcher`, `marketing`); sem ele, o `preset:` salvo é relido. `all` mantém skills novas; os pacotes de função selecionados, não. | `preset:` salvo (nenhum se não definido) |
+| `--preset <name>` | | Preset de instalação para reaplicar e persistir: `all`, `engineer`, `researcher` ou `marketing`. Sem ele, `oma update` relê o `preset:` salvo para sua política de novas skills e `oma update mcp` reaplica a seleção inicial de navegador quando não há seleção salva. Nomes legados apenas de skills não são aceitos aqui. | `preset:` salvo (nenhum se não definido) |
 
 `oma update mcp` usa os mesmos controles `--yes`, `--ci`, `--all`, `--vendor` e `--preset` ao escolher os servidores MCP do navegador. Ele não usa `--force` nem `--with-new-skills`.
+
+Um pacote de função salvo (ou recém-passado) também decide a política de novas skills em `oma update` quando `--with-new-skills` não é usado: `all` mantém as skills adicionadas na versão, enquanto os pacotes selecionados (`engineer`, `researcher`, `marketing`) não. Um `--with-new-skills` explícito instala as novas skills da versão em qualquer pacote.
 
 **Comportamento com --force:**
 - `oma-config.yaml` é substituído pelo valor padrão do registro.

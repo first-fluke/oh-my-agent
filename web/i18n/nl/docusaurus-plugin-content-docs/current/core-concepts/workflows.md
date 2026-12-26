@@ -468,7 +468,7 @@ In een checkout van de OMA-broncode draait `oma skill eval --skill oma-unslop --
 | Aspect | Skills | Workflows |
 |--------|--------|-----------|
 | **Wat het zijn** | Agentexpertise (wat een agent weet) | Georchestreerde processen (hoe agenten samenwerken) |
-| **Locatie** | `.agents/skills/oma-{name}/` | `.agents/workflows/{name}.md` |
+| **Locatie** | `.agents/skills/oma-{name}/` | `.agents/skills/{name}/SKILL.md` (`metadata.oma-kind: workflow`) |
 | **Activatie** | De host matcht de naam van de skill en, bij de meeste hosts, de beschrijving; de skill-injector kan hints toevoegen | Slashcommando. `oma-mode`, `ultrawork` en `work` starten ook wanneer een zin de modus bij naam aanroept |
 | **Scope** | Uitvoering binnen één domein | Proces met meerdere stappen, vaak met meerdere agenten |
 | **Voorbeelden** | "Build a React component" | "Plan the feature -> build -> review -> commit" |
@@ -494,7 +494,7 @@ oh-my-agent gebruikt een `UserPromptSubmit`-hook die draait voordat elk gebruike
 5. Is de vraag informatief (bijvoorbeeld "what is ultrawork?"), filter die dan weg (geen workflowtrigger).
 6. Roept de zin de modus aan ("use ultrawork for this", "work 모드로 고쳐줘"), injecteer dan `[OMA WORKFLOW: {workflow-name}]` en draag de agent op die workflow direct te starten. Een zin die de naam alleen noemt ("ultrawork is slow", "Add a work mode toggle") triggert niets. Als meerdere namen worden aangeroepen, wint de langste en daarna de eerst genoemde.
 7. Dezelfde aanroep schrijft het statusbestand van de persistente modus. De modus noemen binnen een korte vraag start hem nog steeds (`ultrawork로 해줄래?`). Een vraag over de modus (`What is ultrawork?`) doet dat niet.
-8. De agent leest de geïnjecteerde tag en laadt het bijbehorende workflowbestand uit `.agents/workflows/`.
+8. De agent leest de geïnjecteerde tag en laadt het bijbehorende workflowbestand uit `.agents/skills/{name}/SKILL.md`.
 
 ### Taalsectieconventie
 
@@ -527,7 +527,7 @@ Als de invoer zowel een expliciete modusnaam als een informatief patroon matcht,
 
 ### Workflows die de keyword-hook niet opent {#workflows-the-keyword-hook-does-not-open}
 
-Elke workflow behalve `oma-mode`, `ultrawork` en `work` start vanuit zijn slashcommando. Het procedurebestand blijft in `.agents/workflows/` staan. `/explain` blijft slash-only omdat "explain" alledaagse taal is. Keywordhints voor skills in hetzelfde bestand staan daar los van en injecteren nog steeds skillcontext.
+Elke workflow behalve `oma-mode`, `ultrawork` en `work` start vanuit zijn slashcommando. Het procedurebestand staat op `.agents/skills/{name}/SKILL.md` (met `disable-model-invocation: true` en `metadata.oma-kind: workflow`). `/explain` blijft slash-only omdat "explain" alledaagse taal is. Keywordhints voor skills in hetzelfde bestand staan daar los van en injecteren nog steeds skillcontext.
 
 ---
 

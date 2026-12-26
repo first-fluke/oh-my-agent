@@ -13,6 +13,7 @@ Standaard beperkt `oma install` alles tot de huidige projectmap: de SSOT staat i
 | Aspect | Project (`oma install`) | Globaal (`oma install --global`, standaard-OMA-home) |
 |--------|------------------------|--------------------------------|
 | SSOT-locatie | `<cwd>/.agents/` | `~/.oma/.agents/` |
+| Hookwrapper | Per vendor `<cwd>/.<host>/hooks/oma-hook.sh` (zelfstandig in de repo) | Eén gedeelde `~/.oma/hooks/oma-hook.sh`, waarnaar de globale configuratie van elke host verwijst |
 | Skills en workflows voor de tools | `<cwd>/.agents/skills/` | `~/.agents/skills/`, met links naar `~/.oma/.agents/` |
 | Vendorconfiguraties | `<cwd>/.claude/`, `<cwd>/.codex/`, enz. | `~/.claude/`, `~/.codex/`, enz. |
 | Lockbestand | `<cwd>/.agents/_install.lock` | `~/.oma/.agents/_install.lock` |
@@ -96,7 +97,7 @@ Een WSL-installatie en een PowerShell-installatie zijn onafhankelijk. Wil je aan
 
 ### cwd = HOME-guard (projectmodus) {#cwd--home-guard-project-mode}
 
-`oma link` en `oma update` (zonder `--global`) weigeren te draaien zolang je huidige map je HOME is. In projectmodus zou `<cwd>/.claude/settings.json` gelijk zijn aan `~/.claude/settings.json` — je globale Claude Code-instellingen — en zou de projectgebonden render de `$HOME/.claude/hooks/...`-commando's daarin herschrijven naar `$CLAUDE_PROJECT_DIR/...`, waardoor elke hook en de statusline stukgaan in projecten zonder eigen `.claude/hooks/`. Gebruik in plaats daarvan `oma link --global` / `oma update --global` voor de globale installatie, of ga eerst met `cd` naar een project.
+`oma link` en `oma update` (zonder `--global`) weigeren te draaien zolang je huidige map je HOME is. In projectmodus zou `<cwd>/.claude/settings.json` gelijk zijn aan `~/.claude/settings.json` — je globale Claude Code-instellingen — en zou de projectgebonden render de `~/.oma/hooks/oma-hook.sh`-commando's daarin herschrijven naar `$CLAUDE_PROJECT_DIR/...`, waardoor elke hook en de statusline stukgaan in projecten zonder eigen `.claude/hooks/`. Gebruik in plaats daarvan `oma link --global` / `oma update --global` voor de globale installatie, of ga eerst met `cd` naar een project.
 
 Als je `oma install` zonder `--global` uitvoert terwijl je huidige map je HOME is, waarschuwt oma:
 
@@ -158,6 +159,7 @@ Globale gegevens staan standaard onder `~/.oma`. Wanneer `OMA_HOME` is ingesteld
 | Gegevens | Locatie |
 |---|---|
 | Globale definities, configuratie, installatiemetadata | `~/.oma/.agents/` |
+| Gedeelde globale hookwrapper (`oma-hook.sh`) | `~/.oma/hooks/` |
 | Schedulemanifest, vastgelegde omgeving, runlogs | `~/.oma/schedule/` |
 | Globale back-ups | `~/.oma/backup/` |
 | `oma-code` | `~/.oma/tools/oma-code/` |

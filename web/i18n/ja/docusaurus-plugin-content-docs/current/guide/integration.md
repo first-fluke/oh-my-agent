@@ -168,7 +168,7 @@ Qwen Code では、生成された Markdown 定義が `.qwen/agents/` に置か�
 
 Qwen Code は、ほかのベンダーと同じ `code-intelligence-primer` を使います。Claude Code と同様に、共有プライマーを `SessionStart` と `UserPromptSubmit` に登録します。ガイダンスはセッションごとに 1 回、コンパクション後にもう一度注入されます。プライマーは設定されたプロバイダー（`oma-code` または Gortex）に従い、遅延ツール（deferred tool）のガイダンスを含みます。プロバイダーが利用できない場合やタイムアウトした場合は、ネイティブ検索へのフォールバックを許可します。Qwen は、コード検索のブロックやプロバイダー結果の追跡を別途追加しません。
 
-CLI を更新したら、`oma link qwen` を実行してフック設定とラッパーを再生成し、新しい Qwen セッションを開始してください。フック出力のテストが検証するのは統合の契約であり、モデルがどのツールを選ぶかまでは保証しません。
+CLI を更新したら、`oma link qwen` を実行してフック設定とラッパーを再生成し、新しい Qwen セッションを開始してください。Qwen Code は、その設定を承認したあとでのみプロジェクトフックを実行します（`~/.qwen/hookApprovals.json`）。`oma link` は自分が書き込んだフックの承認を記録するため、最初の対話セッションでも `qwen -p` でもフックは保留されません。oma が書いていないフックを承認することはなく、Qwen で拒否した設定を上書きすることもありません。フック出力のテストが検証するのは統合の契約であり、モデルがどのツールを選ぶかまでは保証しません。
 
 ### Step 3：ユーザー設定を構成する
 
@@ -263,13 +263,8 @@ your-project/
       oma-backend/                  # Backend skill
       oma-qa/                       # QA skill
       ...
-      work/                         # One folder per workflow
-        SKILL.md                    # -> .agents/workflows/work.md
-      ...
-    workflows/                      # Workflow definitions
-      work.md
-      ultrawork.md
-      plan.md
+      work/                         # One folder per workflow (metadata.oma-kind: workflow)
+        SKILL.md
       ...
     state/                          # Runtime coordination state
       memories/                     # Session, progress, task-board, lessons, experiments
@@ -284,7 +279,7 @@ your-project/
       contracts/                    # Adopted API contracts
   DESIGN.md                         # UI design system
   .claude/                          # Claude Code — skill symlinks + generated files
-    skills/                         # -> .agents/skills/* and .agents/workflows/*
+    skills/                         # -> .agents/skills/* (skills and available workflows)
     agents/                         # generated from .agents/agents/*
   .codex/                           # Codex — generated files; it reads .agents/skills/ itself
     agents/                         # generated from .agents/agents/*
@@ -363,7 +358,7 @@ git clean -fd .agents/ .claude/
 
 ### 5. ワークフローのインストール
 
-`installWorkflows()` は、`/work`、`/ultrawork`、`/plan` の定義など、すべてのワークフローファイルを `.agents/workflows/` にコピーします。完全な一覧は[ワークフロー](../core-concepts/workflows.md)を参照してください。あわせて、`installHooks()`、`installAgents()`、`installRules()` がフック、エージェント定義、ルールのソースを `.agents/` にコピーします。
+`installWorkflows()` は、`/work`、`/ultrawork`、`/plan` などのすべての OMA ワークフローフォルダーを `.agents/skills/{workflow}/` にコピーし、コピーが古いリンク越しに書き込まないよう先に旧ワークフローシンボリックリンクを削除します。完全な一覧は[ワークフロー](../core-concepts/workflows.md)を参照してください。あわせて、`installHooks()`、`installAgents()`、`installRules()` がフック、エージェント定義、ルールのソースを `.agents/` にコピーします。
 
 ### 6. 設定のインストール
 
@@ -385,14 +380,12 @@ Codex は一度だけ必要な信頼手順の後ろでフックを有効にす�
 
 ### 9. CLI シンボリックリンク
 
-`linkSharedWorkflows()` は、`.agents/skills/` を読むツールのために、各ワークフローをスキルの隣に表示します。
+`linkSharedWorkflows()` は共有スキルフォルダーにワークフローを公開します。プロジェクトでは OMA のワークフローはすでに `.agents/skills/{workflow}/SKILL.md` に実ファイルとして直接置かれ（ユーザーが作成した `.agents/workflows/{name}.md` は `.agents/skills/{name}/SKILL.md` にリンクされます）、グローバルインストールでは `~/.agents/skills/{workflow}` が `~/.oma/.agents/skills/{workflow}` へのディレクトリリンクになります。
 
-- `.agents/skills/{workflow}/SKILL.md` -> `../../workflows/{workflow}.md`
-
-`createVendorSymlinks()` と `createVendorWorkflowSymlinks()` は、自分のフォルダー（`.claude/skills/`、`.kiro/skills/`、`~/.hermes/skills/oma/`）だけを読むツールのためにシンボリックリンクを作成します。
+`createVendorSymlinks()` と `createVendorWorkflowSymlinks()` は、自分のフォルダー（`.claude/skills/`、`.kiro/skills/`、`~/.hermes/skills/oma/`）だけを読むツールのためにディレクトリシンボリックリンクを作成します。
 
 - `.claude/skills/{skill}` -> `../../.agents/skills/{skill}`
-- `.claude/skills/{workflow}/SKILL.md` -> `../../../.agents/workflows/{workflow}.md`
+- `.claude/skills/{workflow}` -> `../../.agents/skills/{workflow}`
 
 OMA がほかのツールのフォルダーに作成したエントリーは削除されます。そこにあるユーザー自身のファイルは残ります。
 

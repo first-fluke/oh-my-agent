@@ -36,10 +36,9 @@ Un puente de hooks o un directorio de agentes no implica un adaptador de runtime
 La raíz del repositorio es un paquete [Agent Plugins 1.0](https://agent-plugins.org/), y `oma emit` lo regenera desde la fuente de verdad de `.agents/`:
 
 ```text
-plugin.json              # $schema 1.0.0, name "oma", version, keywords, extensions
+plugin.json              # $schema 1.0.0, name "oma", version, keywords, extensions (references ./.agents/)
 mcp.json                 # portable MCP servers (1.0.0 mcp schema)
 skills/<name>/SKILL.md   # Agent Skills (+ bundled references/)
-com.firstfluke.oma/      # agents, workflows, rules, oma-config.yaml (oma-aware hosts)
 com.github.copilot/      # Copilot CLI components (see below)
 ```
 

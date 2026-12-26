@@ -468,7 +468,7 @@ Im Quellcode-Checkout von OMA führt `oma skill eval --skill oma-unslop --live` 
 | Aspekt | Skills | Workflows |
 |--------|--------|-----------|
 | **Was sie sind** | Agentenexpertise (was ein Agent weiß) | Orchestrierte Prozesse (wie Agenten zusammenarbeiten) |
-| **Speicherort** | `.agents/skills/oma-{name}/` | `.agents/workflows/{name}.md` |
+| **Speicherort** | `.agents/skills/oma-{name}/` | `.agents/skills/{name}/SKILL.md` (`metadata.oma-kind: workflow`) |
 | **Aktivierung** | Host gleicht den Namen des Skills ab, bei den meisten Hosts auch die Beschreibung; der Skill-Injector kann Hinweise ergänzen | Slash-Befehl. `oma-mode`, `ultrawork` und `work` starten auch, wenn ein Satz den Modus beim Namen aufruft |
 | **Umfang** | Einzeldomänen-Ausführung | Mehrstufig, oft multi-agentisch |
 | **Beispiele** | "Baue eine React-Komponente" | "Feature planen -> bauen -> prüfen -> committen" |
@@ -496,7 +496,7 @@ oh-my-agent verwendet einen `UserPromptSubmit`-Hook, der vor der Verarbeitung je
 5. Bei informationellem Charakter (z. B. "what is ultrawork?") wird die Eingabe herausgefiltert (es wird kein Workflow ausgelöst).
 6. Ruft der Satz den Modus auf ("use ultrawork for this", "work 모드로 고쳐줘"), wird `[OMA WORKFLOW: {workflow-name}]` injiziert und der Agent angewiesen, diesen Workflow sofort zu starten. Ein Satz, der den Namen nur erwähnt ("ultrawork is slow", "Add a work mode toggle"), löst nichts aus. Werden mehrere Namen aufgerufen, gewinnt der längste, danach der zuerst genannte.
 7. Derselbe Aufruf schreibt die Zustandsdatei des persistenten Modus. Wird der Modus innerhalb einer kurzen Frage genannt, startet er dennoch (`ultrawork로 해줄래?`). Eine Frage über den Modus (`What is ultrawork?`) startet ihn nicht.
-8. Der Agent liest das injizierte Tag und lädt die entsprechende Workflow-Datei aus `.agents/workflows/`.
+8. Der Agent liest das injizierte Tag und lädt die entsprechende Workflow-Datei aus `.agents/skills/{name}/SKILL.md`.
 
 ### Sprachabschnitt-Konvention
 
@@ -529,7 +529,7 @@ Wenn die Eingabe sowohl einem expliziten Modusnamen als auch einem informationel
 
 ### Ausgeschlossene Workflows
 
-Jeder Workflow außer `oma-mode`, `ultrawork` und `work` startet über seinen Slash-Befehl. Die Verfahrensdatei verbleibt in `.agents/workflows/`. `/explain` bleibt Slash-only, weil „explain“ alltägliches Vokabular ist. Skill-Keyword-Hinweise stehen in derselben Datei getrennt davon und injizieren weiterhin Skill-Kontext.
+Jeder Workflow außer `oma-mode`, `ultrawork` und `work` startet über seinen Slash-Befehl. Die Verfahrensdatei liegt unter `.agents/skills/{name}/SKILL.md` (mit `disable-model-invocation: true` und `metadata.oma-kind: workflow`). `/explain` bleibt Slash-only, weil „explain“ alltägliches Vokabular ist. Skill-Keyword-Hinweise stehen in derselben Datei getrennt davon und injizieren weiterhin Skill-Kontext.
 
 ---
 

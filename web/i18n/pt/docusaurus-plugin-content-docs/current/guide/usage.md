@@ -185,7 +185,7 @@ Se o runtime atual corresponder ao vendor-alvo em `.agents/oma-config.yaml`, os 
 - Claude Code -> `.claude/agents/*.md`
 - Codex CLI -> `.codex/agents/*.toml`
 - Qwen Code -> `.qwen/agents/*.md`, selecionado por meio do `subagent_type` da ferramenta Agent
-- Antigravity CLI/IDE -> `oma agent spawn` por meio de `agy`
+- Antigravity CLI/IDE -> `invoke_subagent` (com `define_subagent` quando necessário) para o modelo da sessão; `oma agent spawn ... --vendor antigravity --model-id <model>` (sobre `agy acp`) ao fixar um modelo ou despachar entre vendors
 
 Tarefas entre vendors e `model_preset: free` usam `oma agent spawn`. O dispatch nativo ainda exige o [ciclo de vida do resultado](./agent-results-and-resume.md) para registrar a evidência de verificação.
 

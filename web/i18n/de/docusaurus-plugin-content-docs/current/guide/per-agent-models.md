@@ -79,6 +79,7 @@ Ist `OMA_MODEL_PRESET` gesetzt, ersetzt es zuerst `model_preset` (siehe [Laden d
 | Beliebig | `model` ist `<provider>/<model-id>` für einen `providers.<name>`-Eintrag | `<model-id>`, unverändert an die CLI übergeben | Die Vendor-Regel der Zeile darüber; die Registry wird nicht konsultiert |
 | `auto` | Nein | Keines. Es gelten die eigenen Agenten- und Sitzungseinstellungen des Vendors. | `--vendor`, sonst ein unterstütztes `OMA_RUNTIME_VENDOR`, sonst die erkannte Laufzeit, sonst `agents.default.cli`, sonst `claude`. Ein nicht unterstützter Wert ist ein Fehler. |
 | `auto` | Ja | Das `model` der Überschreibung | Die `cli` dieses Modells, danach die Vendor-Überschreibungsregel unten |
+| `auto` | Ja, ohne `model` | Keines, wie in der Zeile für `auto` ohne Eintrag; `effort`, `thinking` und `memory` der Rolle gelten weiterhin | Wie in der Zeile für `auto` ohne Eintrag |
 | Eingebaut oder Alias | Nein | Der Eintrag des Presets für die Rolle. Eine Rolle, die das Preset nicht aufführt, wird wie in der `auto`-Zeile oben aufgelöst | Die `cli` dieses Modells, danach die Vendor-Überschreibungsregel unten |
 | Eingebaut oder Alias | Ja | Der Preset-Eintrag, sofern die Rolle einen hat, flach mit der Überschreibung zusammengeführt (Felder der Überschreibung gewinnen) | Die `cli` dieses Modells, danach die Vendor-Überschreibungsregel unten |
 
@@ -224,6 +225,8 @@ models:
       native_dispatch_from: [antigravity]
       api_only: false
 ```
+
+Erforderlich sind nur `cli`, `cli_model` und `supports.native_dispatch_from`. Ein fehlendes `effort` zählt als `null`. Die Fähigkeitsflags früherer Beispiele (`apply_patch`, `task_budget`, `prompt_cache`, `computer_use`) wurden nie gelesen und können entfernt werden.
 
 Für einen registrierten Slug, den Sie unter `agents:` referenzieren, gelten zwei Regeln:
 

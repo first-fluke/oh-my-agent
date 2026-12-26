@@ -185,7 +185,7 @@ Als je huidige runtime overeenkomt met de doelvendor in `.agents/oma-config.yaml
 - Claude Code -> `.claude/agents/*.md`
 - Codex CLI -> `.codex/agents/*.toml`
 - Qwen Code -> `.qwen/agents/*.md`, geselecteerd via de `subagent_type` van de Agent-tool
-- Antigravity CLI/IDE -> `oma agent spawn` via `agy`
+- Antigravity CLI/IDE -> `invoke_subagent` (zo nodig met `define_subagent`) voor het model van de sessie; `oma agent spawn ... --vendor antigravity --model-id <model>` (via `agy acp`) bij het vastzetten van een model of bij cross-vendor dispatch
 
 Cross-vendor taken en `model_preset: free` gebruiken `oma agent spawn`. Native dispatch vereist nog steeds de [resultaatlevenscyclus](./agent-results-and-resume.md) om verificatie-evidence vast te leggen.
 

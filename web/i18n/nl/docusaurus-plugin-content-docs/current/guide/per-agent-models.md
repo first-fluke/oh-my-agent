@@ -79,6 +79,7 @@ Als `OMA_MODEL_PRESET` is ingesteld, vervangt die eerst `model_preset` (zie [Con
 | Willekeurig | `model` is `<provider>/<model-id>` voor een invoer `providers.<name>` | `<model-id>`, ongewijzigd aan de CLI doorgegeven | De vendorregel van de rij hierboven; het register wordt niet geraadpleegd |
 | `auto` | Nee | Geen. De eigen agent- en sessie-instellingen van de vendor gelden. | `--vendor`, anders een ondersteunde `OMA_RUNTIME_VENDOR`, anders de gedetecteerde runtime, anders `agents.default.cli`, anders `claude`. Een niet-ondersteunde waarde is een fout. |
 | `auto` | Ja | Het `model` van de override | De `cli` van dat model, daarna de onderstaande vendor-overrideregel |
+| `auto` | Ja, zonder `model` | Geen, zoals in de rij voor `auto` zonder vermelding; `effort`, `thinking` en `memory` van de rol gelden nog steeds | Zoals in de rij voor `auto` zonder vermelding |
 | Ingebouwd of alias | Nee | De entry van de preset voor de rol. Een rol die de preset niet noemt, wordt opgelost zoals in de `auto`-rij hierboven | De `cli` van dat model, daarna de onderstaande vendor-overrideregel |
 | Ingebouwd of alias | Ja | De presetentry, als de rol er een heeft, oppervlakkig samengevoegd met de override (velden van de override winnen) | De `cli` van dat model, daarna de onderstaande vendor-overrideregel |
 
@@ -224,6 +225,8 @@ models:
       native_dispatch_from: [antigravity]
       api_only: false
 ```
+
+Alleen `cli`, `cli_model` en `supports.native_dispatch_from` zijn verplicht. Een ontbrekende `effort` telt als `null`. De capabilityvlaggen uit eerdere voorbeelden (`apply_patch`, `task_budget`, `prompt_cache`, `computer_use`) zijn nooit gelezen en kunnen worden verwijderd.
 
 Voor een geregistreerde slug waarnaar je vanuit `agents:` verwijst, gelden twee regels:
 

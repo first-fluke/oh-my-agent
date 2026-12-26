@@ -151,7 +151,7 @@ Sommige commando's gebruiken hun eigen formaatwaarden:
 
 ### Welke commando's JSON ondersteunen {#commands-supporting-json-output}
 
-Elk commando dat `--json` of `--output` accepteert, meldt `supportsJsonOutput: true` in `oma describe`, en het [register](#complete-public-option-registry) aan het einde van deze pagina toont de vlaggen per pad. Commando's die zonder vlag altijd JSON afdrukken (`describe` en de meeste `search`-subcommando's) zijn niet gemarkeerd. Zo toon je de paden vanuit de CLI:
+Elk commando dat `--json` of `--output` accepteert, meldt `supportsJsonOutput: true` in `oma describe`, en het [register](#complete-public-option-registry) aan het einde van deze pagina toont de vlaggen per pad. Commando's die zonder vlag altijd JSON afdrukken (de meeste `search`-subcommando's) zijn niet gemarkeerd; `describe` accepteert `--json` en is wel gemarkeerd. Zo toon je de paden vanuit de CLI:
 
 ```bash
 oma describe | jq -r '.. | objects | select(.supportsJsonOutput? == true) | .path'
@@ -169,7 +169,7 @@ Gebruik `select(.supportsDryRun? == true)` op dezelfde manier om commando's met 
 oma install [--preset <name>] [--web-search <provider>] [--code-intelligence <provider>] [--semantic-memory <provider>] [--honcho-url <url>] [--honcho-workspace <id>]
 ```
 
-`--preset` selecteert een installatiepreset uit [Presets](../getting-started/installation.md#presets): een rolpakket (`all`, `engineer`, `researcher`, `marketing`) of een oudere naam die alleen skills betreft (`fullstack`, `frontend`, `research`, `content`, enz.). De optie heeft voorrang op de interactieve presetvraag en op de standaard `all` bij onbeheerde installatie. Rolpakketten vullen vooraf de skills, de DevTools-browserkeuze en de code-intelligenceprovider (`oma-code`) in en worden opgeslagen als `preset:` zodat `oma update` ze opnieuw toepast; oudere namen selecteren alleen skills. Onbekende namen, lege waarden en `custom` mislukken vóór de installatie; een individuele selectie maak je in het interactieve Custom-menu. Beide lagen laten de gedeelde bestanden van de runtime, workflow- en agentdefinities, hooks en behouden skills intact. Zie [Kies een setup](../getting-started/choose-setup.md) om instructies tijdelijk voor één skill te laden.
+`--preset` selecteert een installatiepreset uit [Presets](../getting-started/installation.md#presets): een rolpakket (`all`, `engineer`, `researcher`, `marketing`) of een oudere naam die alleen skills betreft (`fullstack`, `frontend`, `research`, `content`, enz.). De optie heeft voorrang op de interactieve presetvraag en op de standaard `all` bij onbeheerde installatie. Rolpakketten vullen vooraf de skills, de DevTools-browserkeuze en de code-intelligenceprovider (`oma-code`) in en worden opgeslagen als `preset:` op het hoogste niveau in `.agents/oma-config.yaml` zodat `oma update` ze opnieuw toepast; oudere namen selecteren alleen skills en worden niet als `preset:` opgeslagen. Onbekende namen, lege waarden en `custom` mislukken vóór de installatie; een individuele selectie maak je in het interactieve Custom-menu. Beide lagen laten de gedeelde bestanden van de runtime, workflow- en agentdefinities, hooks en behouden skills intact. Zie [Kies een setup](../getting-started/choose-setup.md) om instructies tijdelijk voor één skill te laden.
 
 De interactieve installer schrijft de geselecteerde providerinstellingen naar `.agents/oma-config.yaml`. De browser-DevTools-selectie en de vault-verwijzing van `oma memory keys` volgen dezelfde regel; de CLI-vendorselectie en `oma model propose --write` doen dat wanneer er geen `oma-config.yaml` is. De providervlaggen kiezen de integraties voor websearch, code-intelligentie en semantisch geheugen; `--honcho-url` en `--honcho-workspace` configureren de Honcho-geheugendienst wanneer die provider is gekozen. De rootvlag `-y, --yes` geldt wanneer een installatieproces om bevestiging vraagt.
 
@@ -197,15 +197,17 @@ oma update mcp [-y | --yes] [--ci] [--all] [--vendor <vendors>] [--preset <name>
 | Vlag | Kort | Beschrijving | Standaard |
 |:-----|:------|:-----------|:--------|
 | `--force` | `-f` | Overschrijf tijdens de update door de gebruiker aangepaste configuratiebestanden. Dit betreft `oma-config.yaml` en `mcp.json`. Zonder deze vlag blijven deze bestanden zoals ze zijn. De `stack/`-mappen blijven met en zonder deze vlag behouden. | `false` |
-| `--with-new-skills` | | Installeer skills die sinds de huidige installatie aan het register zijn toegevoegd. | `false` |
+| `--with-new-skills` | | Installeer skills die sinds de huidige installatie aan het register zijn toegevoegd. Zonder deze vlag beslist het opgeslagen installatiepreset (`all` behoudt nieuwe skills; de samengestelde rolpakketten niet). | `false` tenzij het opgeslagen preset `all` is |
 | `--ci` | | Voer uit in niet-interactieve CI-modus. Sla alle bevestigingsvragen over en gebruik gewone console-uitvoer in plaats van spinners en animaties. Vereist voor CI/CD-pipelines zonder stdin. | `false` |
 | `--yes` | `-y` | Sla bevestigingsvragen over. Maakt geen ontbrekende vendormappen aan tenzij dit wordt gecombineerd met `--all` of `--vendor`. | `false` |
 | `--allow-downgrade` | | Vervangt nieuwere geïnstalleerde assets door de release van deze oudere CLI. Zonder de vlag werkt `oma update` eerst de CLI bij en stopt, of eindigt met een fout en het uit te voeren commando, zonder assets te schrijven (interactief kan het in plaats daarvan om bevestiging vragen). | `false` |
 | `--all` | | Maak alle ondersteunde projectgebonden vendors aan of werk ze bij. | `false` |
 | `--vendor <vendors>` | | Maak een kommagescheiden vendorlijst aan of werk die bij, bijvoorbeeld `claude,qwen`. | Alleen bestaande vendormappen |
-| `--preset <name>` | | Installatiepreset om opnieuw toe te passen en te bewaren (`all`, `engineer`, `researcher`, `marketing`); zonder deze optie wordt de opgeslagen `preset:` opnieuw gelezen. `all` behoudt nieuwe skills; de samengestelde rolpakketten niet. | Opgeslagen `preset:` (geen als niet ingesteld) |
+| `--preset <name>` | | Installatiepreset om opnieuw toe te passen en te bewaren: `all`, `engineer`, `researcher` of `marketing`. Zonder deze optie leest `oma update` de opgeslagen `preset:` opnieuw voor het beleid rond nieuwe skills en past `oma update mcp` de browserkeuze ervan opnieuw toe als er geen browserkeuze is opgeslagen. Oudere namen die alleen skills betreffen worden hier niet geaccepteerd. | Opgeslagen `preset:` (geen als niet ingesteld) |
 
 `oma update mcp` gebruikt dezelfde besturing met `--yes`, `--ci`, `--all`, `--vendor` en `--preset` bij het kiezen van browser-MCP-servers. Dit commando gebruikt `--force` en `--with-new-skills` niet.
+
+Een opgeslagen (of nieuw meegegeven) rolpakket bepaalt ook het beleid voor nieuwe skills bij `oma update` wanneer `--with-new-skills` ontbreekt: `all` behoudt skills die in de release zijn toegevoegd, terwijl de samengestelde pakketten (`engineer`, `researcher`, `marketing`) dat niet doen. Een expliciete `--with-new-skills` installeert nieuwe releaseskills voor elk pakket.
 
 **Gedrag met --force:**
 - `oma-config.yaml` wordt vervangen door de standaard uit het register.

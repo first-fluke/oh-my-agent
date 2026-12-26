@@ -63,6 +63,7 @@ Die Laufzeit dispatcht nach kanonischer Rolle. Jede Rolle hat genau eine eingech
 |------|-----------------|---------------|--------|
 | `pm` | `pm-planner.md` | `pm-planner` | oma-pm |
 | `architecture` | `architecture-reviewer.md` | `architecture-reviewer` | oma-architecture |
+| `design` | `design-reviewer.md` | `design-reviewer` | oma-design |
 | `qa` | `qa-reviewer.md` | `qa-reviewer` | oma-qa |
 | `judge` | `judge.md` | | keine: `/oma-mode` gibt ihm `judge-protocol.md` |
 | `engineer` | `engineer.md` | | keine: der Auftrag nennt sie |

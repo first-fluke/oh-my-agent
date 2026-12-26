@@ -468,7 +468,7 @@ Dans un checkout du code source d’OMA, `oma skill eval --skill oma-unslop --li
 | Aspect | Compétences | Workflows |
 |--------|--------|-----------|
 | **Ce que c’est** | Expertise d’agent (ce qu’un agent sait) | Processus orchestrés (comment les agents collaborent) |
-| **Emplacement** | `.agents/skills/oma-{name}/` | `.agents/workflows/{name}.md` |
+| **Emplacement** | `.agents/skills/oma-{name}/` | `.agents/skills/{name}/SKILL.md` (`metadata.oma-kind: workflow`) |
 | **Activation** | L’hôte fait correspondre le nom de la compétence et, sur la plupart des hôtes, la description ; l’injecteur de compétences peut ajouter des indications | Commande slash. `oma-mode`, `ultrawork` et `work` démarrent aussi lorsqu’une phrase appelle le mode par son nom |
 | **Périmètre** | Exécution dans un seul domaine | Plusieurs étapes, souvent plusieurs agents |
 | **Exemples** | « Build a React component » | « Plan the feature -> build -> review -> commit » |
@@ -494,7 +494,7 @@ oh-my-agent utilise un hook `UserPromptSubmit` exécuté avant le traitement de 
 5. Si l’entrée est informative (par exemple « what is ultrawork? »), la filtrer : aucun workflow ne se déclenche.
 6. Si la phrase appelle le mode (« use ultrawork for this », « work 모드로 고쳐줘 »), injecter `[OMA WORKFLOW: {workflow-name}]` et demander à l’agent de démarrer immédiatement ce workflow. Une phrase qui ne fait que mentionner le nom (« ultrawork is slow », « Add a work mode toggle ») ne déclenche rien. Lorsque plusieurs noms sont appelés, le plus long l’emporte, puis celui qui apparaît en premier.
 7. Ce même appel écrit le fichier d’état du mode persistant. Nommer le mode dans une courte question le démarre tout de même (`ultrawork로 해줄래?`). Une question sur le mode (`What is ultrawork?`) ne le démarre pas.
-8. L’agent lit la balise injectée et charge le fichier correspondant dans `.agents/workflows/`.
+8. L’agent lit la balise injectée et charge le fichier correspondant dans `.agents/skills/{name}/SKILL.md`.
 
 ### Convention des sections de langue
 
@@ -527,7 +527,7 @@ Si l’entrée correspond à la fois à un nom de mode explicite et à un motif 
 
 ### Workflows que le hook de mots-clés n’ouvre pas
 
-Tous les workflows autres que `oma-mode`, `ultrawork` et `work` se lancent par leur commande slash. Le fichier de procédure reste dans `.agents/workflows/`. `/explain` reste uniquement slash parce que « explain » est un mot courant. Les indications de compétences par mots-clés du même fichier sont distinctes et injectent toujours le contexte des compétences.
+Tous les workflows autres que `oma-mode`, `ultrawork` et `work` se lancent par leur commande slash. Le fichier de procédure se trouve dans `.agents/skills/{name}/SKILL.md` (avec `disable-model-invocation: true` et `metadata.oma-kind: workflow`). `/explain` reste uniquement slash parce que « explain » est un mot courant. Les indications de compétences par mots-clés du même fichier sont distinctes et injectent toujours le contexte des compétences.
 
 ---
 

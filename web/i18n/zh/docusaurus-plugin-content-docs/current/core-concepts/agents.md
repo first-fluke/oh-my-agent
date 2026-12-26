@@ -63,6 +63,7 @@ OMA 将[技能](../getting-started/glossary.md#skill)、调度角色和[智能�
 |------|---------|-------|------|
 | `pm` | `pm-planner.md` | `pm-planner` | oma-pm |
 | `architecture` | `architecture-reviewer.md` | `architecture-reviewer` | oma-architecture |
+| `design` | `design-reviewer.md` | `design-reviewer` | oma-design |
 | `qa` | `qa-reviewer.md` | `qa-reviewer` | oma-qa |
 | `judge` | `judge.md` | | 无：`/oma-mode` 把 `judge-protocol.md` 交给它 |
 | `engineer` | `engineer.md` | | 无：由任务说明指定 |

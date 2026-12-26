@@ -468,7 +468,7 @@ En el checkout del código fuente de OMA, `oma skill eval --skill oma-unslop --l
 | Aspecto | Habilidades | Flujos de trabajo |
 |---------|-------------|-------------------|
 | **Qué son** | Experiencia del agente (lo que sabe un agente) | Procesos orquestados (cómo colaboran los agentes) |
-| **Ubicación** | `.agents/skills/oma-{name}/` | `.agents/workflows/{name}.md` |
+| **Ubicación** | `.agents/skills/oma-{name}/` | `.agents/skills/{name}/SKILL.md` (`metadata.oma-kind: workflow`) |
 | **Activación** | El host empareja el nombre de la habilidad y, en la mayoría de los hosts, la descripción; el inyector de habilidades puede añadir sugerencias | Comando slash. `oma-mode`, `ultrawork` y `work` también se inician cuando una frase llama al modo por su nombre |
 | **Alcance** | Ejecución de un solo dominio | Varios pasos, a menudo con varios agentes |
 | **Ejemplos** | "Build a React component" | "Plan the feature -> build -> review -> commit" |
@@ -496,7 +496,7 @@ oh-my-agent usa un hook `UserPromptSubmit` que se ejecuta antes de procesar cada
 5. Si es informativa (por ejemplo, "what is ultrawork?"), la filtra (no activa flujos).
 6. Si la frase llama al modo ("use ultrawork for this", "work 모드로 고쳐줘"), inyecta `[OMA WORKFLOW: {workflow-name}]` e indica al agente que inicie ese flujo de inmediato. Una frase que solo menciona el nombre ("ultrawork is slow", "Add a work mode toggle") no activa nada. Cuando se llama a varios nombres, gana el más largo y después el que aparece antes.
 7. La misma llamada escribe el archivo de estado del modo persistente. Nombrar el modo dentro de una pregunta breve sigue iniciándolo (`ultrawork로 해줄래?`). Una pregunta sobre el modo (`What is ultrawork?`) no lo inicia.
-8. El agente lee la etiqueta inyectada y carga el archivo correspondiente desde `.agents/workflows/`.
+8. El agente lee la etiqueta inyectada y carga el archivo correspondiente desde `.agents/skills/{name}/SKILL.md`.
 
 ### Convención de secciones de idioma
 
@@ -529,7 +529,7 @@ Si la entrada coincide tanto con un nombre explícito de modo como con un patró
 
 ### Flujos de trabajo que el hook de palabras clave no abre
 
-Todo flujo distinto de `oma-mode`, `ultrawork` y `work` se inicia desde su comando slash. El archivo de procedimiento permanece en `.agents/workflows/`. `/explain` permanece solo por slash porque `"explain"` es vocabulario cotidiano. Las sugerencias por palabras clave para habilidades en el mismo archivo van aparte y siguen inyectando el contexto de la habilidad.
+Todo flujo distinto de `oma-mode`, `ultrawork` y `work` se inicia desde su comando slash. El archivo de procedimiento está en `.agents/skills/{name}/SKILL.md` (con `disable-model-invocation: true` y `metadata.oma-kind: workflow`). `/explain` permanece solo por slash porque `"explain"` es vocabulario cotidiano. Las sugerencias por palabras clave para habilidades en el mismo archivo van aparte y siguen inyectando el contexto de la habilidad.
 
 ---
 

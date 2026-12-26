@@ -164,10 +164,10 @@ Tout ce dont oh-my-agent a besoin réside dans le répertoire `.agents/` :
 .agents/
 ├── oma-config.yaml   # Shared preferences and provider/model settings
 ├── mcp.json          # MCP server configuration
-├── skills/           # Skill directories + _shared resources
+├── skills/           # Skill and workflow directories + _shared resources
 │   ├── _shared/      # Core resources used by all agents
-│   └── oma-{skill}/  # Per-skill SKILL.md + resources/variants
-├── workflows/        # Workflow definitions
+│   ├── oma-{skill}/  # Per-skill SKILL.md + resources/variants
+│   └── {workflow}/   # Workflow SKILL.md (metadata.oma-kind: workflow)
 ├── agents/           # Subagent definitions
 ├── hooks/            # Hook sources, including core/triggers.json
 ├── rules/            # Project rules projected into vendor files

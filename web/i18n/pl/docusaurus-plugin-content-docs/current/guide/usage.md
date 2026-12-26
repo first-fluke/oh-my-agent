@@ -185,7 +185,7 @@ Jeśli bieżący runtime odpowiada docelowemu dostawcy w `.agents/oma-config.yam
 - Claude Code -> `.claude/agents/*.md`
 - Codex CLI -> `.codex/agents/*.toml`
 - Qwen Code -> `.qwen/agents/*.md`, wybierane przez `subagent_type` narzędzia Agent
-- Antigravity CLI/IDE -> `oma agent spawn` przez `agy`
+- Antigravity CLI/IDE -> `invoke_subagent` (w razie potrzeby z `define_subagent`) dla modelu sesji; `oma agent spawn ... --vendor antigravity --model-id <model>` (przez `agy acp`), gdy przypinasz model lub uruchamiasz między dostawcami
 
 Zadania między dostawcami oraz `model_preset: free` używają `oma agent spawn`. Natywny dispatch nadal wymaga [cyklu życia wyniku](./agent-results-and-resume.md), aby zapisać dowody weryfikacji.
 

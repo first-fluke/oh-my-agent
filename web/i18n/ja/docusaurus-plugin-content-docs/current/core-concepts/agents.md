@@ -63,6 +63,7 @@ OMA は、[スキル](../getting-started/glossary.md#skill)、ディスパッチ
 |------|-----------------|---------------|--------|
 | `pm` | `pm-planner.md` | `pm-planner` | oma-pm |
 | `architecture` | `architecture-reviewer.md` | `architecture-reviewer` | oma-architecture |
+| `design` | `design-reviewer.md` | `design-reviewer` | oma-design |
 | `qa` | `qa-reviewer.md` | `qa-reviewer` | oma-qa |
 | `judge` | `judge.md` | | なし：`/oma-mode` が `judge-protocol.md` を渡します |
 | `engineer` | `engineer.md` | | なし：指示書が指定します |

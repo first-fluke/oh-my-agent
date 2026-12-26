@@ -79,6 +79,7 @@ model_preset: auto
 | 任意 | `model` 为某个 `providers.<name>` 条目的 `<provider>/<model-id>` | `<model-id>`，原样传给 CLI | 上一行的供应商规则；不查询注册表 |
 | `auto` | 否 | 无。由供应商自身的智能体和会话设置决定。 | `--vendor`，否则受支持的 `OMA_RUNTIME_VENDOR`，否则检测到的运行时，否则 `agents.default.cli`，否则 `claude`。不受支持的值会报错。 |
 | `auto` | 是 | 覆盖中的 `model` | 该模型的 `cli`，然后应用下文的供应商覆盖规则 |
+| `auto` | 是，但不含 `model` | 无，与无条目的 `auto` 行相同；该角色的 `effort`、`thinking` 和 `memory` 仍然生效 | 与无条目的 `auto` 行相同 |
 | 内置或别名 | 否 | 预设中该角色的条目。预设未列出的角色按上面的 `auto` 行解析 | 该模型的 `cli`，然后应用下文的供应商覆盖规则 |
 | 内置或别名 | 是 | 预设条目（该角色有条目时）与覆盖浅合并（覆盖字段优先） | 该模型的 `cli`，然后应用下文的供应商覆盖规则 |
 
@@ -224,6 +225,8 @@ models:
       native_dispatch_from: [antigravity]
       api_only: false
 ```
+
+只有 `cli`、`cli_model` 和 `supports.native_dispatch_from` 是必填项。省略 `effort` 时视作 `null`。早期示例中的能力标志（`apply_patch`、`task_budget`、`prompt_cache`、`computer_use`）从未被读取过，可以直接删除。
 
 在 `agents:` 中引用已注册 slug 时需要遵守两条规则：
 

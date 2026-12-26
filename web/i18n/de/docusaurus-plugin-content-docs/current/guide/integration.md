@@ -262,13 +262,8 @@ your-project/
       oma-backend/                  # Backend skill
       oma-qa/                       # QA skill
       ...
-      work/                         # One folder per workflow
-        SKILL.md                    # -> .agents/workflows/work.md
-      ...
-    workflows/                      # Workflow definitions
-      work.md
-      ultrawork.md
-      plan.md
+      work/                         # One folder per workflow (metadata.oma-kind: workflow)
+        SKILL.md
       ...
     state/                          # Runtime coordination state
       memories/                     # Session, progress, task-board, lessons, experiments
@@ -283,7 +278,7 @@ your-project/
       contracts/                    # Adopted API contracts
   DESIGN.md                         # UI design system
   .claude/                          # Claude Code — skill symlinks + generated files
-    skills/                         # -> .agents/skills/* and .agents/workflows/*
+    skills/                         # -> .agents/skills/* (skills and available workflows)
     agents/                         # generated from .agents/agents/*
   .codex/                           # Codex — generated files; it reads .agents/skills/ itself
     agents/                         # generated from .agents/agents/*
@@ -362,7 +357,7 @@ Der Installer lädt das neueste Release-Tarball aus den oh-my-agent-GitHub-Relea
 
 ### 5. Workflow-Installation
 
-`installWorkflows()` kopiert alle Workflow-Dateien nach `.agents/workflows/`, etwa die Definitionen für `/work`, `/ultrawork` und `/plan`. Die vollständige Liste finden Sie unter [Workflows](../core-concepts/workflows.md). Daneben kopieren `installHooks()`, `installAgents()` und `installRules()` die Quellen für Hooks, Agentendefinitionen und Regeln nach `.agents/`.
+`installWorkflows()` kopiert jeden OMA-Workflow-Ordner nach `.agents/skills/{workflow}/` (etwa `/work`, `/ultrawork` und `/plan`) und entfernt vorher alle alten Workflow-Symlinks, damit Kopien nie über alte Links schreiben. Die vollständige Liste finden Sie unter [Workflows](../core-concepts/workflows.md). Daneben kopieren `installHooks()`, `installAgents()` und `installRules()` die Quellen für Hooks, Agentendefinitionen und Regeln nach `.agents/`.
 
 ### 6. Konfigurationsinstallation
 
@@ -384,14 +379,12 @@ Codex schützt seine Hooks durch einen einmaligen Vertrauensschritt. Daher wird 
 
 ### 9. CLI-Symlinks
 
-`linkSharedWorkflows()` stellt jeden Workflow neben die Skills, für die Tools, die `.agents/skills/` lesen:
+`linkSharedWorkflows()` stellt Workflows im gemeinsamen Skill-Ordner bereit: In einem Projekt liegen die OMA-Workflows bereits direkt unter `.agents/skills/{workflow}/SKILL.md` als echte Dateien (und jedes vom Benutzer angelegte `.agents/workflows/{name}.md` wird unter `.agents/skills/{name}/SKILL.md` verlinkt); bei einer globalen Installation ist `~/.agents/skills/{workflow}` ein Verzeichnis-Link auf `~/.oma/.agents/skills/{workflow}`.
 
-- `.agents/skills/{workflow}/SKILL.md` -> `../../workflows/{workflow}.md`
-
-`createVendorSymlinks()` und `createVendorWorkflowSymlinks()` erstellen Symlinks für die Tools, die nur einen eigenen Ordner lesen (`.claude/skills/`, `.kiro/skills/`, `~/.hermes/skills/oma/`):
+`createVendorSymlinks()` und `createVendorWorkflowSymlinks()` erstellen Verzeichnis-Symlinks für die Tools, die nur einen eigenen Ordner lesen (`.claude/skills/`, `.kiro/skills/`, `~/.hermes/skills/oma/`):
 
 - `.claude/skills/{skill}` -> `../../.agents/skills/{skill}`
-- `.claude/skills/{workflow}/SKILL.md` -> `../../../.agents/workflows/{workflow}.md`
+- `.claude/skills/{workflow}` -> `../../.agents/skills/{workflow}`
 
 Einträge, die OMA im Ordner eines anderen Tools angelegt hat, werden entfernt. Ihre eigenen Dateien dort bleiben.
 

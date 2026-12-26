@@ -262,13 +262,8 @@ your-project/
       oma-backend/                  # Backend skill
       oma-qa/                       # QA skill
       ...
-      work/                         # One folder per workflow
-        SKILL.md                    # -> .agents/workflows/work.md
-      ...
-    workflows/                      # Workflow definitions
-      work.md
-      ultrawork.md
-      plan.md
+      work/                         # One folder per workflow (metadata.oma-kind: workflow)
+        SKILL.md
       ...
     state/                          # Runtime coordination state
       memories/                     # Session, progress, task-board, lessons, experiments
@@ -283,7 +278,7 @@ your-project/
       contracts/                    # Adopted API contracts
   DESIGN.md                         # UI design system
   .claude/                          # Claude Code — skill symlinks + generated files
-    skills/                         # -> .agents/skills/* and .agents/workflows/*
+    skills/                         # -> .agents/skills/* (skills and available workflows)
     agents/                         # generated from .agents/agents/*
   .codex/                           # Codex — generated files; it reads .agents/skills/ itself
     agents/                         # generated from .agents/agents/*
@@ -362,7 +357,7 @@ git clean -fd .agents/ .claude/
 
 ### 5. 工作流安装 {#5-workflow-installation}
 
-`installWorkflows()` 将每个工作流文件复制到 `.agents/workflows/`，例如 `/work`、`/ultrawork` 和 `/plan` 的定义。完整列表见[工作流](../core-concepts/workflows.md)。与此同时，`installHooks()`、`installAgents()` 和 `installRules()` 会把钩子、智能体定义和规则的源文件复制到 `.agents/`。
+`installWorkflows()` 将每个 OMA 工作流文件夹复制到 `.agents/skills/{workflow}/`（例如 `/work`、`/ultrawork` 和 `/plan`），并先清理所有旧版工作流符号链接，避免复制时通过旧链接写入。完整列表见[工作流](../core-concepts/workflows.md)。与此同时，`installHooks()`、`installAgents()` 和 `installRules()` 会把钩子、智能体定义和规则的源文件复制到 `.agents/`。
 
 ### 6. 配置安装 {#6-config-installation}
 
@@ -384,14 +379,12 @@ Codex 会将钩子置于一次性信任步骤之后，因此 `.codex/hooks.json`
 
 ### 9. CLI 符号链接 {#9-cli-symlinks}
 
-`linkSharedWorkflows()` 把每个工作流放在技能旁边，供读取 `.agents/skills/` 的工具使用：
+`linkSharedWorkflows()` 在共享技能文件夹中公开工作流：在项目中，OMA 的工作流已经作为真实文件直接位于 `.agents/skills/{workflow}/SKILL.md`（用户自行创建的 `.agents/workflows/{name}.md` 会链接到 `.agents/skills/{name}/SKILL.md`）；在全局安装中，`~/.agents/skills/{workflow}` 是指向 `~/.oma/.agents/skills/{workflow}` 的目录链接。
 
-- `.agents/skills/{workflow}/SKILL.md` -> `../../workflows/{workflow}.md`
-
-`createVendorSymlinks()` 和 `createVendorWorkflowSymlinks()` 为只读取自己文件夹的工具（`.claude/skills/`、`.kiro/skills/`、`~/.hermes/skills/oma/`）创建符号链接：
+`createVendorSymlinks()` 和 `createVendorWorkflowSymlinks()` 为只读取自己文件夹的工具（`.claude/skills/`、`.kiro/skills/`、`~/.hermes/skills/oma/`）创建目录符号链接：
 
 - `.claude/skills/{skill}` -> `../../.agents/skills/{skill}`
-- `.claude/skills/{workflow}/SKILL.md` -> `../../../.agents/workflows/{workflow}.md`
+- `.claude/skills/{workflow}` -> `../../.agents/skills/{workflow}`
 
 OMA 在其他工具的文件夹中创建的条目会被移除。你自己放在那里的文件会保留。
 

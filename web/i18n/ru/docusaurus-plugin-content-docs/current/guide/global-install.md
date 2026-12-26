@@ -13,6 +13,7 @@ description: Установите oh-my-agent в глобальный home OMA (
 | Аспект | Проект (`oma install`) | Глобальная (`oma install --global`, home OMA по умолчанию) |
 |--------|------------------------|--------------------------------|
 | Расположение SSOT | `<cwd>/.agents/` | `~/.oma/.agents/` |
+| Обёртка хуков | Для каждого вендора `<cwd>/.<host>/hooks/oma-hook.sh` (автономно в репозитории) | Одна общая `~/.oma/hooks/oma-hook.sh`, на которую ссылается глобальная конфигурация каждого хоста |
 | Навыки и рабочие процессы для инструментов | `<cwd>/.agents/skills/` | `~/.agents/skills/`, со ссылками на `~/.oma/.agents/` |
 | Конфигурации вендоров | `<cwd>/.claude/`, `<cwd>/.codex/` и т. д. | `~/.claude/`, `~/.codex/` и т. д. |
 | Файл блокировки | `<cwd>/.agents/_install.lock` | `~/.oma/.agents/_install.lock` |
@@ -96,7 +97,7 @@ If you want a Windows-side install, re-run this command from PowerShell.
 
 ### cwd = HOME: защита в режиме проекта
 
-`oma link` и `oma update` (без `--global`) отказываются запускаться, пока текущий каталог — ваш HOME. В режиме проекта `<cwd>/.claude/settings.json` оказался бы `~/.claude/settings.json` — вашими глобальными настройками Claude Code, — а рендер на уровне проекта переписал бы его команды `$HOME/.claude/hooks/...` в `$CLAUDE_PROJECT_DIR/...`, сломав каждый хук и statusline в проектах без собственного `.claude/hooks/`. Вместо этого используйте `oma link --global` / `oma update --global` для глобальной установки или сначала перейдите (`cd`) в проект.
+`oma link` и `oma update` (без `--global`) отказываются запускаться, пока текущий каталог — ваш HOME. В режиме проекта `<cwd>/.claude/settings.json` оказался бы `~/.claude/settings.json` — вашими глобальными настройками Claude Code, — а рендер на уровне проекта переписал бы его команды `~/.oma/hooks/oma-hook.sh` в `$CLAUDE_PROJECT_DIR/...`, сломав каждый хук и statusline в проектах без собственного `.claude/hooks/`. Вместо этого используйте `oma link --global` / `oma update --global` для глобальной установки или сначала перейдите (`cd`) в проект.
 
 Если запустить `oma install` (без `--global`), находясь в HOME, oma предупредит:
 
@@ -158,6 +159,7 @@ OMA_HOME=/tmp/oma-test oma install --global
 | Данные | Расположение |
 |---|---|
 | Глобальные определения, конфигурация, метаданные установки | `~/.oma/.agents/` |
+| Общая глобальная обёртка хуков (`oma-hook.sh`) | `~/.oma/hooks/` |
 | Манифест расписаний, сохранённое окружение, журналы запусков | `~/.oma/schedule/` |
 | Глобальные резервные копии | `~/.oma/backup/` |
 | `oma-code` | `~/.oma/tools/oma-code/` |

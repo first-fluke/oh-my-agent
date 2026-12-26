@@ -124,7 +124,7 @@ There's a bug. Clicking the save button shows "Cannot read property 'map' of und
 3. **Шаг 2, воспроизведение:** `code_search` находит вызов `.map()` в `src/features/tasks/components/task-list.tsx`
 <!-- oma-docs:ignore-end -->
 4. **Шаг 3, диагностика:** `code_references` отслеживает поток данных:
-   - hook `useQuery` получает tasks из API
+   - hook `useQuery` получает `tasks` из API
    - Component отображается до поступления данных
    - Во время loading state `tasks` имеет значение `undefined`
    - Корневая причина: перед `.map()` нет проверки loading state
@@ -136,7 +136,7 @@ There's a bug. Clicking the save button shows "Cannot read property 'map' of und
 7. **Шаг 6, поиск похожих паттернов:** `code_search` ищет другие вызовы `.map()` для потенциально undefined arrays
    - находит 3 похожих паттерна в `user-list.tsx`, `comment-list.tsx`, `notification-list.tsx`
    - применяет тот же fix pattern заранее
-8. **Шаг 7, документирование:** bug report записывается в память с root cause, fix и prevention
+8. **Шаг 7, документирование:** bug report записывается в `.agents/results/bugs/` с root cause, fix и prevention
 
 ---
 
@@ -185,7 +185,7 @@ oma stats get
 - Claude Code -> `.claude/agents/*.md`
 - Codex CLI -> `.codex/agents/*.toml`
 - Qwen Code -> `.qwen/agents/*.md`, выбирается через `subagent_type` Agent tool
-- Antigravity CLI/IDE -> `oma agent spawn` через `agy`
+- Antigravity CLI/IDE -> `invoke_subagent` (при необходимости с `define_subagent`) для модели сессии; `oma agent spawn ... --vendor antigravity --model-id <model>` (через `agy acp`) при закреплении модели или запуске у другого вендора
 
 Для cross-vendor tasks и `model_preset: free` используется `oma agent spawn`. Native dispatch по-прежнему требует, чтобы [жизненный цикл результата](./agent-results-and-resume.md) фиксировал доказательства верификации.
 
@@ -239,8 +239,8 @@ oma stats get
 | `/oma-mode` | Persistent | Принимает цель, выбирает маршрут, выполняет его и продолжает, пока не выполнится условие завершения или не сработает лимит | Когда вы хотите передать цель, а не выбирать workflow |
 | `/work` | Persistent | Канонический командный мультиагентный workflow: загружает существующий `plan-*.json` или создаёт его через PM, параллельно диспетчеризует специалистов, проверяет задачи и запускает QA-ревью | Фичи нескольких доменов или выполнение плана из `/plan` |
 | `/ultrawork` | Persistent | 5-фазный workflow качества, до 10 изолированных ревью, столько, сколько требует изменение | Доставка максимального качества и production-critical code |
-| `/plan` | Non-persistent | PM task breakdown, API contracts и tracked plan artifacts в `docs/plans/work/` (последовательные `NNN-name.md`, поле Status для lifecycle) | Перед сложной multi-agent работой и feature с журналом решений |
-| `/brainstorm` | Non-persistent | Design-first ideation с 2–3 предложениями подходов | Перед выбором подхода реализации |
+| `/plan` | Непостоянный | PM task breakdown, API contracts и tracked plan artifacts в `docs/plans/work/` (последовательные `NNN-name.md`, поле Status для lifecycle) | Перед сложной multi-agent работой и feature с журналом решений |
+| `/brainstorm` | Non-persistent | Исследование подходов с 2–3 предложениями и черновиком в `docs/decisions/` | Перед выбором подхода реализации |
 | `/deepinit` | Non-persistent | Записывает в AGENTS.md то, чего не видно из кода; другие документы — по запросу | Настройка oh-my-agent в существующей кодовой базе |
 | `/review` | Non-persistent | QA pipeline: OWASP security, performance, accessibility, code quality. Scope берётся из запроса и по умолчанию равен текущим изменениям | Перед merge кода и pre-deployment review |
 | `/security` | Non-persistent | Сканирует исходный код приложений, навыки агентов или MCP-компоненты, проверяет findings и настраивает security gates через `oma-security`. Тесты на проникновение для ограниченного по scope тестового веб-развёртывания запускаются только против проверенной runtime-платформы, предоставленной пользователем | Перед релизом или когда изменению нужен security scan или gate |

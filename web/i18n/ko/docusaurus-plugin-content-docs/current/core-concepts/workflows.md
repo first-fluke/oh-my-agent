@@ -468,7 +468,7 @@ OMA 소스를 체크아웃한 환경에서는 `oma skill eval --skill oma-unslop
 | 측면 | 스킬 | 워크플로우 |
 |--------|--------|-----------|
 | **정의** | 에이전트 전문성 (에이전트가 아는 것) | 오케스트레이션 프로세스 (에이전트가 협업하는 방법) |
-| **위치** | `.agents/skills/oma-{name}/` | `.agents/workflows/{name}.md` |
+| **위치** | `.agents/skills/oma-{name}/` | `.agents/skills/{name}/SKILL.md` (`metadata.oma-kind: workflow`) |
 | **활성화** | 호스트가 스킬 이름(대부분은 설명도)을 맞추고, skill injector가 힌트를 더할 수 있음 | 슬래시 명령. `oma-mode`, `ultrawork`, `work`는 문장이 모드를 이름으로 부를 때도 시작 |
 | **범위** | 단일 도메인 실행 | 다단계, 종종 멀티 에이전트 |
 | **예시** | "React 컴포넌트 만들어줘" | "기능 계획 -> 구현 -> 리뷰 -> 커밋" |
@@ -494,7 +494,7 @@ oh-my-agent은 각 사용자 메시지가 처리되기 전에 실행되는 `User
 5. 정보성이면 필터링되며(예: "what is ultrawork?"), 워크플로우는 트리거되지 않습니다.
 6. 문장이 모드를 부르면("use ultrawork for this", "work 모드로 고쳐줘") `[OMA WORKFLOW: {workflow-name}]`를 주입하고 그 워크플로우를 바로 시작하라고 알립니다. 이름을 언급만 하는 문장("ultrawork가 너무 느려", "work mode 버튼 추가해줘")은 아무것도 트리거하지 않습니다. 여러 이름을 부르면 더 긴 이름이 우선하고, 그다음은 먼저 나온 이름입니다.
 7. 같은 호출이 지속 모드 상태 파일을 기록합니다. 짧은 질문 안에 모드 이름이 있으면 시작합니다(`ultrawork로 해줄래?`). 모드에 대한 질문(`What is ultrawork?`)은 시작하지 않습니다.
-8. 에이전트가 주입된 태그를 읽고 `.agents/workflows/`에서 해당 워크플로우 파일을 로드합니다.
+8. 에이전트가 주입된 태그를 읽고 `.agents/skills/{name}/SKILL.md`에서 해당 워크플로우 파일을 로드합니다.
 
 ### 언어 섹션 컨벤션
 
@@ -527,7 +527,7 @@ oh-my-agent은 각 사용자 메시지가 처리되기 전에 실행되는 `User
 
 ### 키워드 훅이 열지 않는 워크플로우
 
-`oma-mode`, `ultrawork`, `work`를 제외한 모든 워크플로우는 슬래시 명령으로 시작합니다. 절차 파일은 `.agents/workflows/`에 그대로 있습니다. `/explain`은 "explain"이 일상 어휘라서 슬래시로만 시작합니다. 같은 파일의 skill 키워드 힌트는 별개이며 계속 skill 컨텍스트를 주입합니다.
+`oma-mode`, `ultrawork`, `work`를 제외한 모든 워크플로우는 슬래시 명령으로 시작합니다. 절차 파일은 `.agents/skills/{name}/SKILL.md`(`disable-model-invocation: true`, `metadata.oma-kind: workflow` 포함)에 있습니다. `/explain`은 "explain"이 일상 어휘라서 슬래시로만 시작합니다. 같은 파일의 skill 키워드 힌트는 별개이며 계속 skill 컨텍스트를 주입합니다.
 
 ---
 

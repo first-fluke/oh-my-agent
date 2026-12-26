@@ -263,13 +263,8 @@ your-project/
       oma-backend/                  # Backend skill
       oma-qa/                       # QA skill
       ...
-      work/                         # One folder per workflow
-        SKILL.md                    # -> .agents/workflows/work.md
-      ...
-    workflows/                      # Workflow definitions
-      work.md
-      ultrawork.md
-      plan.md
+      work/                         # One folder per workflow (metadata.oma-kind: workflow)
+        SKILL.md
       ...
     state/                          # Runtime coordination state
       memories/                     # Session, progress, task-board, lessons, experiments
@@ -284,7 +279,7 @@ your-project/
       contracts/                    # Adopted API contracts
   DESIGN.md                         # UI design system
   .claude/                          # Claude Code — skill symlinks + generated files
-    skills/                         # -> .agents/skills/* and .agents/workflows/*
+    skills/                         # -> .agents/skills/* (skills and available workflows)
     agents/                         # generated from .agents/agents/*
   .codex/                           # Codex — generated files; it reads .agents/skills/ itself
     agents/                         # generated from .agents/agents/*
@@ -363,7 +358,7 @@ Installer tải release tarball mới nhất từ GitHub release của oh-my-age
 
 ### 5. Cài workflow
 
-`installWorkflows()` copy mọi workflow file vào `.agents/workflows/`, chẳng hạn definition của `/work`, `/ultrawork` và `/plan`. Xem [Các workflow](../core-concepts/workflows.md) để có danh sách đầy đủ. Song song đó, `installHooks()`, `installAgents()` và `installRules()` copy nguồn hook, agent definition và rule vào `.agents/`.
+`installWorkflows()` sao chép từng thư mục workflow của OMA vào `.agents/skills/{workflow}/` (như `/work`, `/ultrawork` và `/plan`), đồng thời xóa mọi symlink workflow cũ trước để bản sao không bao giờ ghi qua liên kết cũ. Xem [Các workflow](../core-concepts/workflows.md) để có danh sách đầy đủ. Song song đó, `installHooks()`, `installAgents()` và `installRules()` copy nguồn hook, agent definition và rule vào `.agents/`.
 
 ### 6. Cài config
 
@@ -385,14 +380,12 @@ Codex gate hook sau bước trust một lần, nên `.codex/hooks.json` không c
 
 ### 9. CLI symlink
 
-`linkSharedWorkflows()` đưa từng workflow vào cạnh các skill, cho những tool đọc `.agents/skills/`:
+`linkSharedWorkflows()` đưa workflow vào thư mục skill dùng chung: trong một project, các workflow của OMA đã nằm trực tiếp tại `.agents/skills/{workflow}/SKILL.md` dưới dạng tệp thật (và mọi `.agents/workflows/{name}.md` do người dùng tạo được liên kết tại `.agents/skills/{name}/SKILL.md`); trong bản cài toàn cục, `~/.agents/skills/{workflow}` là liên kết thư mục trỏ tới `~/.oma/.agents/skills/{workflow}`.
 
-- `.agents/skills/{workflow}/SKILL.md` -> `../../workflows/{workflow}.md`
-
-`createVendorSymlinks()` và `createVendorWorkflowSymlinks()` tạo symlink cho những tool chỉ đọc thư mục riêng (`.claude/skills/`, `.kiro/skills/`, `~/.hermes/skills/oma/`):
+`createVendorSymlinks()` và `createVendorWorkflowSymlinks()` tạo symlink thư mục cho những tool chỉ đọc thư mục riêng (`.claude/skills/`, `.kiro/skills/`, `~/.hermes/skills/oma/`):
 
 - `.claude/skills/{skill}` -> `../../.agents/skills/{skill}`
-- `.claude/skills/{workflow}/SKILL.md` -> `../../../.agents/workflows/{workflow}.md`
+- `.claude/skills/{workflow}` -> `../../.agents/skills/{workflow}`
 
 Các mục mà OMA đã tạo trong thư mục của tool khác sẽ bị gỡ. File của riêng bạn ở đó được giữ nguyên.
 
