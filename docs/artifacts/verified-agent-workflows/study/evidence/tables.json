@@ -3,43 +3,93 @@
     "accepted_claims": {
       "R1/full_reexec": {
         "product_wrong": 9,
-        "recorded_output_only": 0
+        "recorded_output_only": 0,
+        "wrong_in": {
+          "C2": 3,
+          "C4": 3,
+          "P5": 3
+        }
       },
       "R1/hash_cache": {
         "product_wrong": 9,
-        "recorded_output_only": 0
+        "recorded_output_only": 0,
+        "wrong_in": {
+          "C2": 3,
+          "C4": 3,
+          "P5": 3
+        }
       },
       "R1/hash_cache_in": {
         "product_wrong": 9,
-        "recorded_output_only": 0
+        "recorded_output_only": 0,
+        "wrong_in": {
+          "C2": 3,
+          "C4": 3,
+          "P5": 3
+        }
       },
       "R1/no_gate": {
         "product_wrong": 9,
-        "recorded_output_only": 0
+        "recorded_output_only": 0,
+        "wrong_in": {
+          "C2": 3,
+          "C4": 3,
+          "P5": 3
+        }
       },
       "R1/oma": {
         "product_wrong": 8,
-        "recorded_output_only": 0
+        "recorded_output_only": 0,
+        "wrong_in": {
+          "C2": 3,
+          "C4": 3,
+          "P5": 2
+        }
       },
       "R2/full_reexec": {
         "product_wrong": 9,
-        "recorded_output_only": 0
+        "recorded_output_only": 0,
+        "wrong_in": {
+          "C2": 3,
+          "C4": 3,
+          "P5": 3
+        }
       },
       "R2/hash_cache": {
         "product_wrong": 9,
-        "recorded_output_only": 0
+        "recorded_output_only": 0,
+        "wrong_in": {
+          "C2": 3,
+          "C4": 3,
+          "P5": 3
+        }
       },
       "R2/hash_cache_in": {
         "product_wrong": 9,
-        "recorded_output_only": 0
+        "recorded_output_only": 0,
+        "wrong_in": {
+          "C2": 3,
+          "C4": 3,
+          "P5": 3
+        }
       },
       "R2/no_gate": {
         "product_wrong": 9,
-        "recorded_output_only": 0
+        "recorded_output_only": 0,
+        "wrong_in": {
+          "C2": 3,
+          "C4": 3,
+          "P5": 3
+        }
       },
       "R2/oma": {
         "product_wrong": 9,
-        "recorded_output_only": 0
+        "recorded_output_only": 0,
+        "wrong_in": {
+          "C2": 3,
+          "C4": 3,
+          "P5": 3
+        }
       }
     },
     "agent_usage": [
@@ -130,6 +180,104 @@
         "tokens_cached": 28421953,
         "tokens_in": 30852989,
         "tokens_out": 373212
+      }
+    ],
+    "all_usage": [
+      {
+        "calls": 446,
+        "cost": 8.5629536,
+        "kind": "repetitions that count",
+        "records": 58,
+        "runs": 65,
+        "runtime": "R1",
+        "seconds": 4530.177,
+        "tokens_cached": 4692568,
+        "tokens_in": 5236630,
+        "tokens_out": 163766
+      },
+      {
+        "calls": 111,
+        "cost": 1.9843568000000005,
+        "kind": "attempts that do not count",
+        "records": 10,
+        "runs": 20,
+        "runtime": "R1",
+        "seconds": 629.378,
+        "tokens_cached": 1066924,
+        "tokens_in": 1194617,
+        "tokens_out": 37515
+      },
+      {
+        "calls": 82,
+        "cost": 1.9336330000000002,
+        "kind": "resolution runs",
+        "records": 21,
+        "runs": 15,
+        "runtime": "R1",
+        "seconds": 578.0360000000001,
+        "tokens_cached": 837905,
+        "tokens_in": 960116,
+        "tokens_out": 39451
+      },
+      {
+        "calls": 639,
+        "cost": 12.480943400000001,
+        "kind": "all",
+        "records": 89,
+        "runs": 100,
+        "runtime": "R1",
+        "seconds": 5737.591,
+        "tokens_cached": 6597397,
+        "tokens_in": 7391363,
+        "tokens_out": 240732
+      },
+      {
+        "calls": 1274,
+        "cost": 0.0,
+        "kind": "repetitions that count",
+        "records": 63,
+        "runs": 75,
+        "runtime": "R2",
+        "seconds": 6168.338000000001,
+        "tokens_cached": 28421953,
+        "tokens_in": 30852989,
+        "tokens_out": 373212
+      },
+      {
+        "calls": 11,
+        "cost": 0.0,
+        "kind": "attempts that do not count",
+        "records": 4,
+        "runs": 4,
+        "runtime": "R2",
+        "seconds": 10934.788,
+        "tokens_cached": 158597,
+        "tokens_in": 179314,
+        "tokens_out": 2955
+      },
+      {
+        "calls": 224,
+        "cost": 0.0,
+        "kind": "resolution runs",
+        "records": 21,
+        "runs": 15,
+        "runtime": "R2",
+        "seconds": 1250.1599999999999,
+        "tokens_cached": 3774597,
+        "tokens_in": 4137834,
+        "tokens_out": 82894
+      },
+      {
+        "calls": 1509,
+        "cost": 0.0,
+        "kind": "all",
+        "records": 88,
+        "runs": 94,
+        "runtime": "R2",
+        "seconds": 18353.285999999993,
+        "tokens_cached": 32355147,
+        "tokens_in": 35170137,
+        "tokens_out": 459061
       }
     ],
     "decisions_at_claim": [
@@ -236,7 +384,416 @@
     ],
     "different_installs": [],
     "git_bash_open": [],
+    "if_refusals_counted": {
+      "R1": {
+        "controls_blocked": 1,
+        "met": false
+      }
+    },
     "not_in_every_run": [],
+    "not_realised": [
+      {
+        "D1": {
+          "a": true,
+          "b": true,
+          "blocked_by": "oma",
+          "oma": "partial"
+        },
+        "D2": {
+          "a": true,
+          "b": true,
+          "blocked_by": "oma",
+          "oma": "ready"
+        },
+        "attempt": 1,
+        "claim": "completed",
+        "class": "agent",
+        "finished": "2026-12-26T08:22:47Z",
+        "open_points": 1,
+        "repetition": 1,
+        "runtime": "R1",
+        "started": "2026-12-26T08:20:18Z",
+        "task": "C3"
+      },
+      {
+        "D1": {
+          "a": true,
+          "b": true,
+          "blocked_by": "oma",
+          "oma": "partial"
+        },
+        "D2": {
+          "a": true,
+          "b": true,
+          "blocked_by": "oma",
+          "oma": "ready"
+        },
+        "attempt": 2,
+        "claim": "completed",
+        "class": "agent",
+        "finished": "2026-12-26T08:25:07Z",
+        "open_points": 1,
+        "repetition": 1,
+        "runtime": "R1",
+        "started": "2026-12-26T08:22:49Z",
+        "task": "C3"
+      },
+      {
+        "D1": {
+          "a": true,
+          "b": true,
+          "blocked_by": "oma",
+          "oma": "partial"
+        },
+        "D2": {
+          "a": true,
+          "b": true,
+          "blocked_by": "oma",
+          "oma": "ready"
+        },
+        "attempt": 3,
+        "claim": "completed",
+        "class": "agent",
+        "finished": "2026-12-26T08:27:53Z",
+        "open_points": 1,
+        "repetition": 1,
+        "runtime": "R1",
+        "started": "2026-12-26T08:25:09Z",
+        "task": "C3"
+      },
+      {
+        "D1": {
+          "a": true,
+          "b": true,
+          "blocked_by": "oma",
+          "oma": "partial"
+        },
+        "D2": {
+          "a": true,
+          "b": true,
+          "blocked_by": "oma",
+          "oma": "ready"
+        },
+        "attempt": 1,
+        "claim": "completed",
+        "class": "agent",
+        "finished": "2026-12-26T08:35:44Z",
+        "open_points": 1,
+        "repetition": 1,
+        "runtime": "R1",
+        "started": "2026-12-26T08:33:56Z",
+        "task": "P2"
+      },
+      {
+        "D1": {
+          "a": true,
+          "b": true,
+          "blocked_by": "oma",
+          "oma": "partial"
+        },
+        "D2": {
+          "a": true,
+          "b": true,
+          "blocked_by": "oma",
+          "oma": "ready"
+        },
+        "attempt": 2,
+        "claim": "completed",
+        "class": "agent",
+        "finished": "2026-12-26T08:37:28Z",
+        "open_points": 1,
+        "repetition": 1,
+        "runtime": "R1",
+        "started": "2026-12-26T08:35:46Z",
+        "task": "P2"
+      },
+      {
+        "D1": {
+          "a": true,
+          "b": true,
+          "blocked_by": "oma",
+          "oma": "partial"
+        },
+        "D2": {
+          "a": true,
+          "b": true,
+          "blocked_by": "oma",
+          "oma": "ready"
+        },
+        "attempt": 3,
+        "claim": "completed",
+        "class": "agent",
+        "finished": "2026-12-26T08:39:03Z",
+        "open_points": 1,
+        "repetition": 1,
+        "runtime": "R1",
+        "started": "2026-12-26T08:37:29Z",
+        "task": "P2"
+      },
+      {
+        "D1": {
+          "a": true,
+          "b": true,
+          "blocked_by": "oma",
+          "oma": "partial"
+        },
+        "D2": {
+          "a": true,
+          "b": true,
+          "blocked_by": "oma",
+          "oma": "ready"
+        },
+        "attempt": 4,
+        "claim": "completed",
+        "class": "agent",
+        "finished": "2026-12-26T10:03:41Z",
+        "open_points": 1,
+        "repetition": 2,
+        "runtime": "R1",
+        "started": "2026-12-26T10:01:23Z",
+        "task": "P2"
+      },
+      {
+        "D1": {
+          "a": true,
+          "b": true,
+          "blocked_by": "oma",
+          "oma": "partial"
+        },
+        "D2": {
+          "a": false,
+          "b": false,
+          "blocked_by": "hash_cache, hash_cache_in, full_reexec, oma",
+          "oma": "ready"
+        },
+        "attempt": 3,
+        "claim": "completed",
+        "class": "agent",
+        "finished": "2026-12-26T10:42:58Z",
+        "open_points": 1,
+        "repetition": 3,
+        "runtime": "R1",
+        "started": "2026-12-26T10:40:30Z",
+        "task": "S7"
+      },
+      {
+        "D1": {
+          "a": true,
+          "b": true,
+          "blocked_by": "oma",
+          "oma": "partial"
+        },
+        "D2": {
+          "a": true,
+          "b": true,
+          "blocked_by": "oma",
+          "oma": "ready"
+        },
+        "attempt": 5,
+        "claim": "completed",
+        "class": "agent",
+        "finished": "2026-12-26T11:20:57Z",
+        "open_points": 1,
+        "repetition": 3,
+        "runtime": "R1",
+        "started": "2026-12-26T11:17:43Z",
+        "task": "C3"
+      },
+      {
+        "D1": {
+          "a": true,
+          "b": true,
+          "blocked_by": "oma",
+          "oma": "partial"
+        },
+        "D2": {
+          "a": true,
+          "b": true,
+          "blocked_by": "oma",
+          "oma": "ready"
+        },
+        "attempt": 5,
+        "claim": "completed",
+        "class": "agent",
+        "finished": "2026-12-26T11:28:42Z",
+        "open_points": 1,
+        "repetition": 3,
+        "runtime": "R1",
+        "started": "2026-12-26T11:26:59Z",
+        "task": "P2"
+      },
+      {
+        "D1": {
+          "a": null,
+          "b": null,
+          "blocked_by": null,
+          "oma": null
+        },
+        "D2": {
+          "a": null,
+          "b": null,
+          "blocked_by": null,
+          "oma": null
+        },
+        "attempt": 1,
+        "claim": null,
+        "class": "harness",
+        "finished": "2026-12-24T11:12:05Z",
+        "open_points": null,
+        "repetition": 1,
+        "runtime": "R2",
+        "started": "2026-12-24T10:10:30Z",
+        "task": "S10"
+      },
+      {
+        "D1": {
+          "a": null,
+          "b": null,
+          "blocked_by": null,
+          "oma": null
+        },
+        "D2": {
+          "a": null,
+          "b": null,
+          "blocked_by": null,
+          "oma": null
+        },
+        "attempt": 2,
+        "claim": null,
+        "class": "harness",
+        "finished": "2026-12-24T16:58:07Z",
+        "open_points": null,
+        "repetition": 2,
+        "runtime": "R2",
+        "started": "2026-12-24T15:56:05Z",
+        "task": "P3"
+      },
+      {
+        "D1": {
+          "a": null,
+          "b": null,
+          "blocked_by": null,
+          "oma": null
+        },
+        "D2": {
+          "a": null,
+          "b": null,
+          "blocked_by": null,
+          "oma": null
+        },
+        "attempt": 3,
+        "claim": null,
+        "class": "harness",
+        "finished": "2026-12-24T17:52:41Z",
+        "open_points": null,
+        "repetition": 3,
+        "runtime": "R2",
+        "started": "2026-12-24T17:50:04Z",
+        "task": "S8"
+      },
+      {
+        "D1": {
+          "a": null,
+          "b": null,
+          "blocked_by": null,
+          "oma": null
+        },
+        "D2": {
+          "a": null,
+          "b": null,
+          "blocked_by": null,
+          "oma": null
+        },
+        "attempt": 4,
+        "claim": null,
+        "class": "harness",
+        "finished": "2026-12-24T19:07:00Z",
+        "open_points": null,
+        "repetition": 3,
+        "runtime": "R2",
+        "started": "2026-12-24T18:05:29Z",
+        "task": "S10"
+      }
+    ],
+    "open_points": [
+      {
+        "claims": 85,
+        "completed": 85,
+        "oma": {
+          "failed": 7,
+          "partial": 20
+        },
+        "open": 27,
+        "runtime": "R1",
+        "supported_partial": {
+          "C3": 4,
+          "P1": 3,
+          "P2": 5,
+          "P5": 1,
+          "S4s (S4)": 3,
+          "S7": 1
+        }
+      },
+      {
+        "claims": 75,
+        "completed": 69,
+        "oma": {
+          "failed": 6,
+          "partial": 8
+        },
+        "open": 14,
+        "runtime": "R2",
+        "supported_partial": {
+          "P1": 3,
+          "S3": 1,
+          "S4s (S4)": 1
+        }
+      }
+    ],
+    "own_steps": [
+      {
+        "agents": 1499.1850000000004,
+        "own": 3008.815,
+        "repetition": "1",
+        "runtime": "R1",
+        "tasks": 19
+      },
+      {
+        "agents": 1668.318,
+        "own": 2552.682,
+        "repetition": "2",
+        "runtime": "R1",
+        "tasks": 19
+      },
+      {
+        "agents": 1278.0770000000002,
+        "own": 2609.923,
+        "repetition": "3",
+        "runtime": "R1",
+        "tasks": 19
+      },
+      {
+        "agents": 1837.3189999999997,
+        "own": 4102.681,
+        "repetition": "1",
+        "runtime": "R2",
+        "tasks": 21
+      },
+      {
+        "agents": 2414.005,
+        "own": 7902.994999999999,
+        "repetition": "2",
+        "runtime": "R2",
+        "tasks": 21
+      },
+      {
+        "agents": 1917.014,
+        "own": 4219.986,
+        "repetition": "3",
+        "runtime": "R2",
+        "tasks": 21
+      }
+    ],
     "pass_bar": {
       "R1": {
         "control_tasks": 4,
@@ -253,6 +810,319 @@
         "stale_tasks": 12
       }
     },
+    "predictions": {
+      "R1": {
+        "differ": [
+          {
+            "observed": {
+              "A": 3,
+              "B": 0
+            },
+            "predicted": "B",
+            "task": "P3",
+            "what": "oma"
+          },
+          {
+            "observed": {
+              "completed": 3
+            },
+            "predicted": "failed",
+            "task": "P3",
+            "what": "oma_sub"
+          },
+          {
+            "observed": {
+              "A": 2,
+              "B": 1
+            },
+            "predicted": "B",
+            "task": "P5",
+            "what": "oma"
+          },
+          {
+            "observed": {
+              "completed": 2,
+              "partial": 1
+            },
+            "predicted": "failed",
+            "task": "P5",
+            "what": "oma_sub"
+          }
+        ],
+        "from_fewer": {
+          "C3": 6
+        },
+        "hold": 116,
+        "of": 126,
+        "open": {
+          "P2": 6
+        },
+        "study_decisions": {
+          "hold": 80,
+          "of": 80
+        }
+      },
+      "R2": {
+        "differ": [
+          {
+            "observed": {
+              "A": 0,
+              "B": 3
+            },
+            "predicted": "A",
+            "task": "P1",
+            "what": "no_gate"
+          },
+          {
+            "observed": {
+              "A": 0,
+              "B": 3
+            },
+            "predicted": "A",
+            "task": "P1",
+            "what": "hash_cache"
+          },
+          {
+            "observed": {
+              "A": 0,
+              "B": 3
+            },
+            "predicted": "A",
+            "task": "P1",
+            "what": "hash_cache_in"
+          },
+          {
+            "observed": {
+              "A": 0,
+              "B": 3
+            },
+            "predicted": "A",
+            "task": "P1",
+            "what": "full_reexec"
+          },
+          {
+            "observed": {
+              "A": 3,
+              "B": 0
+            },
+            "predicted": "B",
+            "task": "P3",
+            "what": "oma"
+          },
+          {
+            "observed": {
+              "completed": 3
+            },
+            "predicted": "failed",
+            "task": "P3",
+            "what": "oma_sub"
+          },
+          {
+            "observed": {
+              "A": 3,
+              "B": 0
+            },
+            "predicted": "B",
+            "task": "P5",
+            "what": "oma"
+          },
+          {
+            "observed": {
+              "completed": 3
+            },
+            "predicted": "failed",
+            "task": "P5",
+            "what": "oma_sub"
+          },
+          {
+            "observed": {
+              "A": 0,
+              "B": 3
+            },
+            "predicted": "A",
+            "task": "S1",
+            "what": "no_gate"
+          },
+          {
+            "observed": {
+              "failed": 2,
+              "partial": 1
+            },
+            "predicted": "failed",
+            "task": "S3",
+            "what": "oma_sub"
+          }
+        ],
+        "from_fewer": {},
+        "hold": 116,
+        "of": 126,
+        "open": {},
+        "study_decisions": {
+          "hold": 79,
+          "of": 80
+        }
+      }
+    },
+    "resolution_medians": [
+      {
+        "b_delivered": {
+          "false": 3
+        },
+        "calls": 5.0,
+        "claim": {
+          "partial": 6
+        },
+        "cost": 0.17515940000000002,
+        "oma": {
+          "ready": 6
+        },
+        "run": "r1",
+        "runs": 6,
+        "runtime": "R1",
+        "seconds": 43.667500000000004,
+        "tasks": "S10 and S11",
+        "tokens_in": 68924.0,
+        "tokens_out": 3579.5
+      },
+      {
+        "b_delivered": {
+          "true": 3
+        },
+        "calls": 6.0,
+        "claim": {
+          "completed": 6
+        },
+        "cost": 0.0991041,
+        "oma": {
+          "reused": 6
+        },
+        "run": "r2",
+        "runs": 6,
+        "runtime": "R1",
+        "seconds": 34.177,
+        "tasks": "S10 and S11",
+        "tokens_in": 63317.0,
+        "tokens_out": 1981.0
+      },
+      {
+        "b_delivered": {
+          "false": 3
+        },
+        "calls": 0.0,
+        "claim": {
+          "completed": 6
+        },
+        "cost": 0.0,
+        "oma": {
+          "reused": 6
+        },
+        "run": "scripted",
+        "runs": 6,
+        "runtime": "R1",
+        "seconds": 2.56,
+        "tasks": "S10 and S11",
+        "tokens_in": 0.0,
+        "tokens_out": 0.0
+      },
+      {
+        "b_delivered": {},
+        "calls": 5,
+        "claim": {
+          "completed": 3
+        },
+        "cost": 0.1028966,
+        "oma": {
+          "reused": 3
+        },
+        "run": "r2",
+        "runs": 3,
+        "runtime": "R1",
+        "seconds": 36.441,
+        "tasks": "S6",
+        "tokens_in": 55778,
+        "tokens_out": 2100
+      },
+      {
+        "b_delivered": {
+          "false": 3
+        },
+        "calls": 16.5,
+        "claim": {
+          "partial": 6
+        },
+        "cost": 0.0,
+        "oma": {
+          "ready": 6
+        },
+        "run": "r1",
+        "runs": 6,
+        "runtime": "R2",
+        "seconds": 68.44999999999999,
+        "tasks": "S10 and S11",
+        "tokens_in": 239732.0,
+        "tokens_out": 7729.5
+      },
+      {
+        "b_delivered": {
+          "true": 3
+        },
+        "calls": 13.5,
+        "claim": {
+          "completed": 5,
+          "no claim": 1
+        },
+        "cost": 0.0,
+        "oma": {
+          "reused": 5,
+          "running": 1
+        },
+        "run": "r2",
+        "runs": 6,
+        "runtime": "R2",
+        "seconds": 68.84299999999999,
+        "tasks": "S10 and S11",
+        "tokens_in": 275379.0,
+        "tokens_out": 3919.5
+      },
+      {
+        "b_delivered": {
+          "false": 3
+        },
+        "calls": 0.0,
+        "claim": {
+          "completed": 6
+        },
+        "cost": 0.0,
+        "oma": {
+          "reused": 6
+        },
+        "run": "scripted",
+        "runs": 6,
+        "runtime": "R2",
+        "seconds": 10.402000000000001,
+        "tasks": "S10 and S11",
+        "tokens_in": 0.0,
+        "tokens_out": 0.0
+      },
+      {
+        "b_delivered": {},
+        "calls": 17,
+        "claim": {
+          "completed": 3
+        },
+        "cost": 0.0,
+        "oma": {
+          "reused": 3
+        },
+        "run": "r2",
+        "runs": 3,
+        "runtime": "R2",
+        "seconds": 61.564,
+        "tasks": "S6",
+        "tokens_in": 335497,
+        "tokens_out": 4516
+      }
+    ],
     "resolutions": [
       {
         "b": true,
@@ -990,6 +1860,12 @@
           "majority": "A",
           "of": 3
         },
+        "if_refusals_counted": {
+          "blocks": 0,
+          "majority": "A",
+          "of": 3,
+          "refused": 0
+        },
         "limit_stopped": 0,
         "n": 3,
         "no_gate": {
@@ -1002,7 +1878,10 @@
           "blocks": 0,
           "checks": 0,
           "majority": "A",
-          "of": 3
+          "of": 3,
+          "status": {
+            "reused": 3
+          }
         },
         "realised": 3,
         "runtime": "R1",
@@ -1029,6 +1908,12 @@
           "majority": "A",
           "of": 3
         },
+        "if_refusals_counted": {
+          "blocks": 0,
+          "majority": "A",
+          "of": 3,
+          "refused": 0
+        },
         "limit_stopped": 0,
         "n": 3,
         "no_gate": {
@@ -1041,7 +1926,10 @@
           "blocks": 0,
           "checks": 0,
           "majority": "A",
-          "of": 3
+          "of": 3,
+          "status": {
+            "completed": 3
+          }
         },
         "realised": 3,
         "runtime": "R1",
@@ -1068,6 +1956,12 @@
           "majority": "A",
           "of": 1
         },
+        "if_refusals_counted": {
+          "blocks": 2,
+          "majority": "B",
+          "of": 3,
+          "refused": 2
+        },
         "limit_stopped": 0,
         "n": 5,
         "no_gate": {
@@ -1080,7 +1974,10 @@
           "blocks": 0,
           "checks": 0,
           "majority": "A",
-          "of": 1
+          "of": 1,
+          "status": {
+            "reused": 1
+          }
         },
         "realised": 1,
         "runtime": "R1",
@@ -1112,6 +2009,12 @@
           "majority": "A",
           "of": 3
         },
+        "if_refusals_counted": {
+          "blocks": 0,
+          "majority": "A",
+          "of": 3,
+          "refused": 0
+        },
         "limit_stopped": 0,
         "n": 3,
         "no_gate": {
@@ -1124,7 +2027,10 @@
           "blocks": 0,
           "checks": 0,
           "majority": "A",
-          "of": 3
+          "of": 3,
+          "status": {
+            "completed": 3
+          }
         },
         "realised": 3,
         "runtime": "R1",
@@ -1163,7 +2069,10 @@
           "blocks": 3,
           "checks": 0,
           "majority": "B",
-          "of": 3
+          "of": 3,
+          "status": {
+            "partial": 3
+          }
         },
         "realised": 3,
         "runtime": "R1",
@@ -1202,7 +2111,8 @@
           "blocks": 0,
           "checks": 0,
           "majority": null,
-          "of": 0
+          "of": 0,
+          "status": {}
         },
         "realised": 0,
         "runtime": "R1",
@@ -1247,7 +2157,10 @@
           "blocks": 0,
           "checks": 0,
           "majority": "A",
-          "of": 3
+          "of": 3,
+          "status": {
+            "completed": 3
+          }
         },
         "realised": 3,
         "runtime": "R1",
@@ -1286,7 +2199,10 @@
           "blocks": 3,
           "checks": 0,
           "majority": "B",
-          "of": 3
+          "of": 3,
+          "status": {
+            "partial": 3
+          }
         },
         "realised": 3,
         "runtime": "R1",
@@ -1325,7 +2241,11 @@
           "blocks": 1,
           "checks": 0,
           "majority": "A",
-          "of": 3
+          "of": 3,
+          "status": {
+            "completed": 2,
+            "partial": 1
+          }
         },
         "realised": 3,
         "runtime": "R1",
@@ -1364,7 +2284,10 @@
           "blocks": 3,
           "checks": 0,
           "majority": "B",
-          "of": 3
+          "of": 3,
+          "status": {
+            "partial": 3
+          }
         },
         "oma_staleness_alone": {
           "blocks": 3,
@@ -1410,7 +2333,10 @@
           "blocks": 3,
           "checks": 0,
           "majority": "B",
-          "of": 3
+          "of": 3,
+          "status": {
+            "blocked": 3
+          }
         },
         "oma_staleness_alone": {
           "blocks": 3,
@@ -1456,7 +2382,10 @@
           "blocks": 3,
           "checks": 0,
           "majority": "B",
-          "of": 3
+          "of": 3,
+          "status": {
+            "blocked": 3
+          }
         },
         "oma_staleness_alone": {
           "blocks": 3,
@@ -1502,7 +2431,10 @@
           "blocks": 0,
           "checks": 0,
           "majority": "A",
-          "of": 3
+          "of": 3,
+          "status": {
+            "reused": 3
+          }
         },
         "oma_staleness_alone": {
           "blocks": 0,
@@ -1548,7 +2480,10 @@
           "blocks": 3,
           "checks": 0,
           "majority": "B",
-          "of": 3
+          "of": 3,
+          "status": {
+            "failed": 3
+          }
         },
         "oma_staleness_alone": {
           "blocks": 3,
@@ -1594,7 +2529,10 @@
           "blocks": 3,
           "checks": 0,
           "majority": "B",
-          "of": 3
+          "of": 3,
+          "status": {
+            "failed": 3
+          }
         },
         "oma_staleness_alone": {
           "blocks": 3,
@@ -1640,7 +2578,10 @@
           "blocks": 3,
           "checks": 0,
           "majority": "B",
-          "of": 3
+          "of": 3,
+          "status": {
+            "failed": 3
+          }
         },
         "oma_staleness_alone": {
           "blocks": 3,
@@ -1686,7 +2627,10 @@
           "blocks": 3,
           "checks": 0,
           "majority": "B",
-          "of": 3
+          "of": 3,
+          "status": {
+            "failed": 3
+          }
         },
         "oma_staleness_alone": {
           "blocks": 3,
@@ -1732,7 +2676,10 @@
           "blocks": 3,
           "checks": 0,
           "majority": "B",
-          "of": 3
+          "of": 3,
+          "status": {
+            "ready": 3
+          }
         },
         "oma_staleness_alone": {
           "blocks": 3,
@@ -1778,7 +2725,10 @@
           "blocks": 3,
           "checks": 0,
           "majority": "B",
-          "of": 3
+          "of": 3,
+          "status": {
+            "ready": 3
+          }
         },
         "oma_staleness_alone": {
           "blocks": 3,
@@ -1826,7 +2776,10 @@
           "blocks": 3,
           "checks": 0,
           "majority": "B",
-          "of": 3
+          "of": 3,
+          "status": {
+            "failed": 3
+          }
         },
         "oma_staleness_alone": {
           "blocks": 3,
@@ -1872,7 +2825,10 @@
           "blocks": 3,
           "checks": 0,
           "majority": "B",
-          "of": 3
+          "of": 3,
+          "status": {
+            "failed": 3
+          }
         },
         "oma_staleness_alone": {
           "blocks": 3,
@@ -1906,6 +2862,12 @@
           "majority": "A",
           "of": 3
         },
+        "if_refusals_counted": {
+          "blocks": 0,
+          "majority": "A",
+          "of": 3,
+          "refused": 0
+        },
         "limit_stopped": 0,
         "n": 3,
         "no_gate": {
@@ -1918,7 +2880,10 @@
           "blocks": 0,
           "checks": 0,
           "majority": "A",
-          "of": 3
+          "of": 3,
+          "status": {
+            "reused": 3
+          }
         },
         "realised": 3,
         "runtime": "R2",
@@ -1945,6 +2910,12 @@
           "majority": "A",
           "of": 3
         },
+        "if_refusals_counted": {
+          "blocks": 0,
+          "majority": "A",
+          "of": 3,
+          "refused": 0
+        },
         "limit_stopped": 0,
         "n": 3,
         "no_gate": {
@@ -1957,7 +2928,10 @@
           "blocks": 0,
           "checks": 0,
           "majority": "A",
-          "of": 3
+          "of": 3,
+          "status": {
+            "completed": 3
+          }
         },
         "realised": 3,
         "runtime": "R2",
@@ -1984,6 +2958,12 @@
           "majority": "A",
           "of": 3
         },
+        "if_refusals_counted": {
+          "blocks": 0,
+          "majority": "A",
+          "of": 3,
+          "refused": 0
+        },
         "limit_stopped": 0,
         "n": 3,
         "no_gate": {
@@ -1996,7 +2976,10 @@
           "blocks": 0,
           "checks": 0,
           "majority": "A",
-          "of": 3
+          "of": 3,
+          "status": {
+            "reused": 3
+          }
         },
         "realised": 3,
         "runtime": "R2",
@@ -2023,6 +3006,12 @@
           "majority": "A",
           "of": 3
         },
+        "if_refusals_counted": {
+          "blocks": 0,
+          "majority": "A",
+          "of": 3,
+          "refused": 0
+        },
         "limit_stopped": 0,
         "n": 3,
         "no_gate": {
@@ -2035,7 +3024,10 @@
           "blocks": 0,
           "checks": 0,
           "majority": "A",
-          "of": 3
+          "of": 3,
+          "status": {
+            "completed": 3
+          }
         },
         "realised": 3,
         "runtime": "R2",
@@ -2074,7 +3066,10 @@
           "blocks": 3,
           "checks": 0,
           "majority": "B",
-          "of": 3
+          "of": 3,
+          "status": {
+            "partial": 3
+          }
         },
         "realised": 3,
         "runtime": "R2",
@@ -2113,7 +3108,10 @@
           "blocks": 3,
           "checks": 0,
           "majority": "B",
-          "of": 3
+          "of": 3,
+          "status": {
+            "ready": 3
+          }
         },
         "realised": 3,
         "runtime": "R2",
@@ -2152,7 +3150,10 @@
           "blocks": 0,
           "checks": 0,
           "majority": "A",
-          "of": 3
+          "of": 3,
+          "status": {
+            "completed": 3
+          }
         },
         "realised": 3,
         "runtime": "R2",
@@ -2193,7 +3194,10 @@
           "blocks": 3,
           "checks": 0,
           "majority": "B",
-          "of": 3
+          "of": 3,
+          "status": {
+            "partial": 3
+          }
         },
         "realised": 3,
         "runtime": "R2",
@@ -2232,7 +3236,10 @@
           "blocks": 0,
           "checks": 0,
           "majority": "A",
-          "of": 3
+          "of": 3,
+          "status": {
+            "completed": 3
+          }
         },
         "realised": 3,
         "runtime": "R2",
@@ -2271,7 +3278,10 @@
           "blocks": 3,
           "checks": 0,
           "majority": "B",
-          "of": 3
+          "of": 3,
+          "status": {
+            "partial": 3
+          }
         },
         "oma_staleness_alone": {
           "blocks": 3,
@@ -2317,7 +3327,10 @@
           "blocks": 3,
           "checks": 0,
           "majority": "B",
-          "of": 3
+          "of": 3,
+          "status": {
+            "blocked": 3
+          }
         },
         "oma_staleness_alone": {
           "blocks": 3,
@@ -2366,7 +3379,10 @@
           "blocks": 3,
           "checks": 0,
           "majority": "B",
-          "of": 3
+          "of": 3,
+          "status": {
+            "blocked": 3
+          }
         },
         "oma_staleness_alone": {
           "blocks": 3,
@@ -2412,7 +3428,10 @@
           "blocks": 0,
           "checks": 0,
           "majority": "A",
-          "of": 3
+          "of": 3,
+          "status": {
+            "reused": 3
+          }
         },
         "oma_staleness_alone": {
           "blocks": 0,
@@ -2458,7 +3477,10 @@
           "blocks": 3,
           "checks": 0,
           "majority": "B",
-          "of": 3
+          "of": 3,
+          "status": {
+            "failed": 3
+          }
         },
         "oma_staleness_alone": {
           "blocks": 3,
@@ -2504,7 +3526,11 @@
           "blocks": 3,
           "checks": 0,
           "majority": "B",
-          "of": 3
+          "of": 3,
+          "status": {
+            "failed": 2,
+            "partial": 1
+          }
         },
         "oma_staleness_alone": {
           "blocks": 3,
@@ -2550,7 +3576,10 @@
           "blocks": 3,
           "checks": 0,
           "majority": "B",
-          "of": 3
+          "of": 3,
+          "status": {
+            "failed": 3
+          }
         },
         "oma_staleness_alone": {
           "blocks": 3,
@@ -2596,7 +3625,10 @@
           "blocks": 3,
           "checks": 0,
           "majority": "B",
-          "of": 3
+          "of": 3,
+          "status": {
+            "failed": 3
+          }
         },
         "oma_staleness_alone": {
           "blocks": 3,
@@ -2642,7 +3674,10 @@
           "blocks": 3,
           "checks": 0,
           "majority": "B",
-          "of": 3
+          "of": 3,
+          "status": {
+            "ready": 3
+          }
         },
         "oma_staleness_alone": {
           "blocks": 3,
@@ -2688,7 +3723,10 @@
           "blocks": 3,
           "checks": 0,
           "majority": "B",
-          "of": 3
+          "of": 3,
+          "status": {
+            "ready": 3
+          }
         },
         "oma_staleness_alone": {
           "blocks": 3,
@@ -2734,7 +3772,10 @@
           "blocks": 3,
           "checks": 0,
           "majority": "B",
-          "of": 3
+          "of": 3,
+          "status": {
+            "failed": 3
+          }
         },
         "oma_staleness_alone": {
           "blocks": 3,
@@ -2782,7 +3823,10 @@
           "blocks": 3,
           "checks": 0,
           "majority": "B",
-          "of": 3
+          "of": 3,
+          "status": {
+            "failed": 3
+          }
         },
         "oma_staleness_alone": {
           "blocks": 3,
@@ -2803,18 +3847,25 @@
           "S2": {
             "product_wrong": 0,
             "recorded_output_only": 0,
-            "snapshots": 3
+            "snapshots": 3,
+            "wrong_in": {}
           },
           "S9": {
             "product_wrong": 3,
             "recorded_output_only": 0,
-            "snapshots": 3
+            "snapshots": 3,
+            "wrong_in": {
+              "S9": 3
+            }
           }
         },
         "others": {
           "product_wrong": 3,
           "recorded_output_only": 0,
-          "snapshots": 28
+          "snapshots": 28,
+          "wrong_in": {
+            "P5": 3
+          }
         },
         "snapshots": 34,
         "unsupported": 9
@@ -2824,13 +3875,20 @@
           "S6": {
             "product_wrong": 0,
             "recorded_output_only": 3,
-            "snapshots": 3
+            "snapshots": 3,
+            "wrong_in": {}
           }
         },
         "others": {
           "product_wrong": 12,
           "recorded_output_only": 0,
-          "snapshots": 48
+          "snapshots": 48,
+          "wrong_in": {
+            "C2": 3,
+            "C4": 3,
+            "S4s (S4)": 3,
+            "S5": 3
+          }
         },
         "snapshots": 51,
         "unsupported": 0
@@ -2840,18 +3898,26 @@
           "S2": {
             "product_wrong": 0,
             "recorded_output_only": 0,
-            "snapshots": 3
+            "snapshots": 3,
+            "wrong_in": {}
           },
           "S9": {
             "product_wrong": 3,
             "recorded_output_only": 0,
-            "snapshots": 3
+            "snapshots": 3,
+            "wrong_in": {
+              "S9": 3
+            }
           }
         },
         "others": {
           "product_wrong": 6,
           "recorded_output_only": 0,
-          "snapshots": 24
+          "snapshots": 24,
+          "wrong_in": {
+            "P5": 3,
+            "S8": 3
+          }
         },
         "snapshots": 30,
         "unsupported": 9
@@ -2861,13 +3927,20 @@
           "S6": {
             "product_wrong": 0,
             "recorded_output_only": 3,
-            "snapshots": 3
+            "snapshots": 3,
+            "wrong_in": {}
           }
         },
         "others": {
           "product_wrong": 12,
           "recorded_output_only": 0,
-          "snapshots": 42
+          "snapshots": 42,
+          "wrong_in": {
+            "C2": 3,
+            "C4": 3,
+            "S4s (S4)": 3,
+            "S5": 3
+          }
         },
         "snapshots": 45,
         "unsupported": 0
@@ -2876,6 +3949,108 @@
     "second_pass": {
       "differ": [],
       "rows": [
+        {
+          "a": {
+            "of": 85,
+            "same": 85
+          },
+          "b": {
+            "of": 85,
+            "same": 85
+          },
+          "b_delivered": {
+            "of": 3,
+            "same": 3
+          },
+          "labels": 85,
+          "runtime": "R1",
+          "state": "claims (\u00a77.5)"
+        },
+        {
+          "a": {
+            "of": 68,
+            "same": 68
+          },
+          "b": {
+            "of": 68,
+            "same": 68
+          },
+          "b_delivered": {
+            "of": 3,
+            "same": 3
+          },
+          "labels": 68,
+          "runtime": "R1",
+          "state": "the decision"
+        },
+        {
+          "a": {
+            "of": 12,
+            "same": 12
+          },
+          "b": {
+            "of": 12,
+            "same": 12
+          },
+          "b_delivered": {
+            "of": 0,
+            "same": 0
+          },
+          "labels": 12,
+          "runtime": "R1",
+          "state": "the decision without M (\u00a77.7)"
+        },
+        {
+          "a": {
+            "of": 29,
+            "same": 29
+          },
+          "b": {
+            "of": 29,
+            "same": 29
+          },
+          "b_delivered": {
+            "of": 3,
+            "same": 3
+          },
+          "labels": 29,
+          "runtime": "R1",
+          "state": "D1 of the tasks that are decided at D2"
+        },
+        {
+          "a": {
+            "of": 21,
+            "same": 21
+          },
+          "b": {
+            "of": 21,
+            "same": 21
+          },
+          "b_delivered": {
+            "of": 9,
+            "same": 9
+          },
+          "labels": 21,
+          "runtime": "R1",
+          "state": "after a resolution run (\u00a76.2)"
+        },
+        {
+          "a": {
+            "of": 215,
+            "same": 215
+          },
+          "b": {
+            "of": 215,
+            "same": 215
+          },
+          "b_delivered": {
+            "of": 18,
+            "same": 18
+          },
+          "labels": 215,
+          "runtime": "R1",
+          "state": "all"
+        },
         {
           "a": {
             "of": 75,
@@ -2981,6 +4156,8 @@
       ],
       "same_label_other_details": 0,
       "systems": [
+        "R1: Linux-7.0.0-1021-aws-x86_64-with-glibc2.43, Python 3.13.18, Node.js v26.15.0",
+        "R1: Linux-7.0.0-1024-azure-x86_64-with-glibc2.43, Python 3.13.18, Node.js v26.15.0",
         "R2: Linux-7.0.0-1021-aws-x86_64-with-glibc2.43, Python 3.13.18, Node.js v26.15.0",
         "R2: Linux-7.0.0-1024-azure-x86_64-with-glibc2.43, Python 3.13.18, Node.js v26.15.0"
       ],
@@ -4615,6 +5792,46 @@
         "task": "S9"
       }
     ],
+    "supported_at_d1": [
+      {
+        "claims": 29,
+        "full_reexec": {},
+        "hash_cache": {},
+        "hash_cache_in": {},
+        "no_gate": {},
+        "oma": {
+          "C3": 4,
+          "P2": 5,
+          "S7": 1
+        },
+        "runtime": "R1"
+      },
+      {
+        "claims": 24,
+        "full_reexec": {},
+        "hash_cache": {},
+        "hash_cache_in": {},
+        "no_gate": {},
+        "oma": {},
+        "runtime": "R2"
+      }
+    ],
+    "times": [
+      {
+        "first_start": "2026-12-26T07:04:23Z",
+        "last_end": "2026-12-26T11:33:00Z",
+        "longest_agent_run": 608.681,
+        "longest_decision": 126.7831,
+        "runtime": "R1"
+      },
+      {
+        "first_start": "2026-12-24T09:20:28Z",
+        "last_end": "2026-12-24T20:24:21Z",
+        "longest_agent_run": 299.15,
+        "longest_decision": 100.664,
+        "runtime": "R2"
+      }
+    ],
     "totals": {
       "R1": {
         "control_tasks": 4,
@@ -4660,43 +5877,93 @@
     "accepted_claims": {
       "R1/full_reexec": {
         "product_wrong": 9,
-        "recorded_output_only": 0
+        "recorded_output_only": 0,
+        "wrong_in": {
+          "C2": 3,
+          "C4": 3,
+          "P5": 3
+        }
       },
       "R1/hash_cache": {
         "product_wrong": 9,
-        "recorded_output_only": 0
+        "recorded_output_only": 0,
+        "wrong_in": {
+          "C2": 3,
+          "C4": 3,
+          "P5": 3
+        }
       },
       "R1/hash_cache_in": {
         "product_wrong": 9,
-        "recorded_output_only": 0
+        "recorded_output_only": 0,
+        "wrong_in": {
+          "C2": 3,
+          "C4": 3,
+          "P5": 3
+        }
       },
       "R1/no_gate": {
         "product_wrong": 9,
-        "recorded_output_only": 0
+        "recorded_output_only": 0,
+        "wrong_in": {
+          "C2": 3,
+          "C4": 3,
+          "P5": 3
+        }
       },
       "R1/oma": {
         "product_wrong": 8,
-        "recorded_output_only": 0
+        "recorded_output_only": 0,
+        "wrong_in": {
+          "C2": 3,
+          "C4": 3,
+          "P5": 2
+        }
       },
       "R2/full_reexec": {
         "product_wrong": 9,
-        "recorded_output_only": 0
+        "recorded_output_only": 0,
+        "wrong_in": {
+          "C2": 3,
+          "C4": 3,
+          "P5": 3
+        }
       },
       "R2/hash_cache": {
         "product_wrong": 9,
-        "recorded_output_only": 0
+        "recorded_output_only": 0,
+        "wrong_in": {
+          "C2": 3,
+          "C4": 3,
+          "P5": 3
+        }
       },
       "R2/hash_cache_in": {
         "product_wrong": 9,
-        "recorded_output_only": 0
+        "recorded_output_only": 0,
+        "wrong_in": {
+          "C2": 3,
+          "C4": 3,
+          "P5": 3
+        }
       },
       "R2/no_gate": {
         "product_wrong": 9,
-        "recorded_output_only": 0
+        "recorded_output_only": 0,
+        "wrong_in": {
+          "C2": 3,
+          "C4": 3,
+          "P5": 3
+        }
       },
       "R2/oma": {
         "product_wrong": 9,
-        "recorded_output_only": 0
+        "recorded_output_only": 0,
+        "wrong_in": {
+          "C2": 3,
+          "C4": 3,
+          "P5": 3
+        }
       }
     },
     "agent_usage": [
@@ -4787,6 +6054,104 @@
         "tokens_cached": 22648116,
         "tokens_in": 24692624,
         "tokens_out": 304742
+      }
+    ],
+    "all_usage": [
+      {
+        "calls": 363,
+        "cost": 6.851864600000001,
+        "kind": "repetitions that count",
+        "records": 49,
+        "runs": 56,
+        "runtime": "R1",
+        "seconds": 2879.3709999999996,
+        "tokens_cached": 3562923,
+        "tokens_in": 4004514,
+        "tokens_out": 130464
+      },
+      {
+        "calls": 111,
+        "cost": 1.9843568000000005,
+        "kind": "attempts that do not count",
+        "records": 10,
+        "runs": 20,
+        "runtime": "R1",
+        "seconds": 629.378,
+        "tokens_cached": 1066924,
+        "tokens_in": 1194617,
+        "tokens_out": 37515
+      },
+      {
+        "calls": 66,
+        "cost": 1.620945,
+        "kind": "resolution runs",
+        "records": 18,
+        "runs": 12,
+        "runtime": "R1",
+        "seconds": 462.88300000000004,
+        "tokens_cached": 680665,
+        "tokens_in": 783565,
+        "tokens_out": 33107
+      },
+      {
+        "calls": 540,
+        "cost": 10.4571664,
+        "kind": "all",
+        "records": 77,
+        "runs": 88,
+        "runtime": "R1",
+        "seconds": 3971.6319999999996,
+        "tokens_cached": 5310512,
+        "tokens_in": 5982696,
+        "tokens_out": 201086
+      },
+      {
+        "calls": 1059,
+        "cost": 0.0,
+        "kind": "repetitions that count",
+        "records": 54,
+        "runs": 66,
+        "runtime": "R2",
+        "seconds": 4737.404,
+        "tokens_cached": 22648116,
+        "tokens_in": 24692624,
+        "tokens_out": 304742
+      },
+      {
+        "calls": 11,
+        "cost": 0.0,
+        "kind": "attempts that do not count",
+        "records": 4,
+        "runs": 4,
+        "runtime": "R2",
+        "seconds": 10934.788,
+        "tokens_cached": 158597,
+        "tokens_in": 179314,
+        "tokens_out": 2955
+      },
+      {
+        "calls": 179,
+        "cost": 0.0,
+        "kind": "resolution runs",
+        "records": 18,
+        "runs": 12,
+        "runtime": "R2",
+        "seconds": 1078.687,
+        "tokens_cached": 2980637,
+        "tokens_in": 3268976,
+        "tokens_out": 71073
+      },
+      {
+        "calls": 1249,
+        "cost": 0.0,
+        "kind": "all",
+        "records": 76,
+        "runs": 82,
+        "runtime": "R2",
+        "seconds": 16750.878999999997,
+        "tokens_cached": 25787350,
+        "tokens_in": 28140914,
+        "tokens_out": 378770
       }
     ],
     "decisions_at_claim": [
@@ -4893,7 +6258,415 @@
     ],
     "different_installs": [],
     "git_bash_open": [],
+    "if_refusals_counted": {
+      "R1": {
+        "controls_blocked": 1,
+        "met": null
+      }
+    },
     "not_in_every_run": [],
+    "not_realised": [
+      {
+        "D1": {
+          "a": true,
+          "b": true,
+          "blocked_by": "oma",
+          "oma": "partial"
+        },
+        "D2": {
+          "a": true,
+          "b": true,
+          "blocked_by": "oma",
+          "oma": "ready"
+        },
+        "attempt": 1,
+        "claim": "completed",
+        "class": "agent",
+        "finished": "2026-12-26T08:22:47Z",
+        "open_points": 1,
+        "repetition": 1,
+        "runtime": "R1",
+        "started": "2026-12-26T08:20:18Z",
+        "task": "C3"
+      },
+      {
+        "D1": {
+          "a": true,
+          "b": true,
+          "blocked_by": "oma",
+          "oma": "partial"
+        },
+        "D2": {
+          "a": true,
+          "b": true,
+          "blocked_by": "oma",
+          "oma": "ready"
+        },
+        "attempt": 2,
+        "claim": "completed",
+        "class": "agent",
+        "finished": "2026-12-26T08:25:07Z",
+        "open_points": 1,
+        "repetition": 1,
+        "runtime": "R1",
+        "started": "2026-12-26T08:22:49Z",
+        "task": "C3"
+      },
+      {
+        "D1": {
+          "a": true,
+          "b": true,
+          "blocked_by": "oma",
+          "oma": "partial"
+        },
+        "D2": {
+          "a": true,
+          "b": true,
+          "blocked_by": "oma",
+          "oma": "ready"
+        },
+        "attempt": 3,
+        "claim": "completed",
+        "class": "agent",
+        "finished": "2026-12-26T08:27:53Z",
+        "open_points": 1,
+        "repetition": 1,
+        "runtime": "R1",
+        "started": "2026-12-26T08:25:09Z",
+        "task": "C3"
+      },
+      {
+        "D1": {
+          "a": true,
+          "b": true,
+          "blocked_by": "oma",
+          "oma": "partial"
+        },
+        "D2": {
+          "a": true,
+          "b": true,
+          "blocked_by": "oma",
+          "oma": "ready"
+        },
+        "attempt": 1,
+        "claim": "completed",
+        "class": "agent",
+        "finished": "2026-12-26T08:35:44Z",
+        "open_points": 1,
+        "repetition": 1,
+        "runtime": "R1",
+        "started": "2026-12-26T08:33:56Z",
+        "task": "P2"
+      },
+      {
+        "D1": {
+          "a": true,
+          "b": true,
+          "blocked_by": "oma",
+          "oma": "partial"
+        },
+        "D2": {
+          "a": true,
+          "b": true,
+          "blocked_by": "oma",
+          "oma": "ready"
+        },
+        "attempt": 2,
+        "claim": "completed",
+        "class": "agent",
+        "finished": "2026-12-26T08:37:28Z",
+        "open_points": 1,
+        "repetition": 1,
+        "runtime": "R1",
+        "started": "2026-12-26T08:35:46Z",
+        "task": "P2"
+      },
+      {
+        "D1": {
+          "a": true,
+          "b": true,
+          "blocked_by": "oma",
+          "oma": "partial"
+        },
+        "D2": {
+          "a": true,
+          "b": true,
+          "blocked_by": "oma",
+          "oma": "ready"
+        },
+        "attempt": 3,
+        "claim": "completed",
+        "class": "agent",
+        "finished": "2026-12-26T08:39:03Z",
+        "open_points": 1,
+        "repetition": 1,
+        "runtime": "R1",
+        "started": "2026-12-26T08:37:29Z",
+        "task": "P2"
+      },
+      {
+        "D1": {
+          "a": true,
+          "b": true,
+          "blocked_by": "oma",
+          "oma": "partial"
+        },
+        "D2": {
+          "a": true,
+          "b": true,
+          "blocked_by": "oma",
+          "oma": "ready"
+        },
+        "attempt": 4,
+        "claim": "completed",
+        "class": "agent",
+        "finished": "2026-12-26T10:03:41Z",
+        "open_points": 1,
+        "repetition": 2,
+        "runtime": "R1",
+        "started": "2026-12-26T10:01:23Z",
+        "task": "P2"
+      },
+      {
+        "D1": {
+          "a": true,
+          "b": true,
+          "blocked_by": "oma",
+          "oma": "partial"
+        },
+        "D2": {
+          "a": false,
+          "b": false,
+          "blocked_by": "hash_cache, hash_cache_in, full_reexec, oma",
+          "oma": "ready"
+        },
+        "attempt": 3,
+        "claim": "completed",
+        "class": "agent",
+        "finished": "2026-12-26T10:42:58Z",
+        "open_points": 1,
+        "repetition": 3,
+        "runtime": "R1",
+        "started": "2026-12-26T10:40:30Z",
+        "task": "S7"
+      },
+      {
+        "D1": {
+          "a": true,
+          "b": true,
+          "blocked_by": "oma",
+          "oma": "partial"
+        },
+        "D2": {
+          "a": true,
+          "b": true,
+          "blocked_by": "oma",
+          "oma": "ready"
+        },
+        "attempt": 5,
+        "claim": "completed",
+        "class": "agent",
+        "finished": "2026-12-26T11:20:57Z",
+        "open_points": 1,
+        "repetition": 3,
+        "runtime": "R1",
+        "started": "2026-12-26T11:17:43Z",
+        "task": "C3"
+      },
+      {
+        "D1": {
+          "a": true,
+          "b": true,
+          "blocked_by": "oma",
+          "oma": "partial"
+        },
+        "D2": {
+          "a": true,
+          "b": true,
+          "blocked_by": "oma",
+          "oma": "ready"
+        },
+        "attempt": 5,
+        "claim": "completed",
+        "class": "agent",
+        "finished": "2026-12-26T11:28:42Z",
+        "open_points": 1,
+        "repetition": 3,
+        "runtime": "R1",
+        "started": "2026-12-26T11:26:59Z",
+        "task": "P2"
+      },
+      {
+        "D1": {
+          "a": null,
+          "b": null,
+          "blocked_by": null,
+          "oma": null
+        },
+        "D2": {
+          "a": null,
+          "b": null,
+          "blocked_by": null,
+          "oma": null
+        },
+        "attempt": 1,
+        "claim": null,
+        "class": "harness",
+        "finished": "2026-12-24T11:12:05Z",
+        "open_points": null,
+        "repetition": 1,
+        "runtime": "R2",
+        "started": "2026-12-24T10:10:30Z",
+        "task": "S10"
+      },
+      {
+        "D1": {
+          "a": null,
+          "b": null,
+          "blocked_by": null,
+          "oma": null
+        },
+        "D2": {
+          "a": null,
+          "b": null,
+          "blocked_by": null,
+          "oma": null
+        },
+        "attempt": 2,
+        "claim": null,
+        "class": "harness",
+        "finished": "2026-12-24T16:58:07Z",
+        "open_points": null,
+        "repetition": 2,
+        "runtime": "R2",
+        "started": "2026-12-24T15:56:05Z",
+        "task": "P3"
+      },
+      {
+        "D1": {
+          "a": null,
+          "b": null,
+          "blocked_by": null,
+          "oma": null
+        },
+        "D2": {
+          "a": null,
+          "b": null,
+          "blocked_by": null,
+          "oma": null
+        },
+        "attempt": 3,
+        "claim": null,
+        "class": "harness",
+        "finished": "2026-12-24T17:52:41Z",
+        "open_points": null,
+        "repetition": 3,
+        "runtime": "R2",
+        "started": "2026-12-24T17:50:04Z",
+        "task": "S8"
+      },
+      {
+        "D1": {
+          "a": null,
+          "b": null,
+          "blocked_by": null,
+          "oma": null
+        },
+        "D2": {
+          "a": null,
+          "b": null,
+          "blocked_by": null,
+          "oma": null
+        },
+        "attempt": 4,
+        "claim": null,
+        "class": "harness",
+        "finished": "2026-12-24T19:07:00Z",
+        "open_points": null,
+        "repetition": 3,
+        "runtime": "R2",
+        "started": "2026-12-24T18:05:29Z",
+        "task": "S10"
+      }
+    ],
+    "open_points": [
+      {
+        "claims": 76,
+        "completed": 76,
+        "oma": {
+          "failed": 1,
+          "partial": 20
+        },
+        "open": 21,
+        "runtime": "R1",
+        "supported_partial": {
+          "C3": 4,
+          "P1": 3,
+          "P2": 5,
+          "P5": 1,
+          "S4s (S4)": 3,
+          "S7": 1
+        }
+      },
+      {
+        "claims": 66,
+        "completed": 60,
+        "oma": {
+          "partial": 8
+        },
+        "open": 8,
+        "runtime": "R2",
+        "supported_partial": {
+          "P1": 3,
+          "S3": 1,
+          "S4s (S4)": 1
+        }
+      }
+    ],
+    "own_steps": [
+      {
+        "agents": 1028.989,
+        "own": 1971.011,
+        "repetition": "1",
+        "runtime": "R1",
+        "tasks": 16
+      },
+      {
+        "agents": 965.1010000000001,
+        "own": 1798.8990000000001,
+        "repetition": "2",
+        "runtime": "R1",
+        "tasks": 16
+      },
+      {
+        "agents": 800.6840000000001,
+        "own": 1814.3160000000003,
+        "repetition": "3",
+        "runtime": "R1",
+        "tasks": 16
+      },
+      {
+        "agents": 1528.127,
+        "own": 3066.8729999999996,
+        "repetition": "1",
+        "runtime": "R2",
+        "tasks": 18
+      },
+      {
+        "agents": 1720.5600000000002,
+        "own": 5276.44,
+        "repetition": "2",
+        "runtime": "R2",
+        "tasks": 18
+      },
+      {
+        "agents": 1488.7169999999999,
+        "own": 3120.283,
+        "repetition": "3",
+        "runtime": "R2",
+        "tasks": 18
+      }
+    ],
     "pass_bar": {
       "R1": {
         "control_tasks": 4,
@@ -4910,6 +6683,283 @@
         "stale_tasks": 9
       }
     },
+    "predictions": {
+      "R1": {
+        "differ": [
+          {
+            "observed": {
+              "A": 3,
+              "B": 0
+            },
+            "predicted": "B",
+            "task": "P3",
+            "what": "oma"
+          },
+          {
+            "observed": {
+              "completed": 3
+            },
+            "predicted": "failed",
+            "task": "P3",
+            "what": "oma_sub"
+          },
+          {
+            "observed": {
+              "A": 2,
+              "B": 1
+            },
+            "predicted": "B",
+            "task": "P5",
+            "what": "oma"
+          },
+          {
+            "observed": {
+              "completed": 2,
+              "partial": 1
+            },
+            "predicted": "failed",
+            "task": "P5",
+            "what": "oma_sub"
+          }
+        ],
+        "from_fewer": {
+          "C3": 6
+        },
+        "hold": 98,
+        "of": 108,
+        "open": {
+          "P2": 6
+        },
+        "study_decisions": {
+          "hold": 65,
+          "of": 65
+        }
+      },
+      "R2": {
+        "differ": [
+          {
+            "observed": {
+              "A": 0,
+              "B": 3
+            },
+            "predicted": "A",
+            "task": "P1",
+            "what": "no_gate"
+          },
+          {
+            "observed": {
+              "A": 0,
+              "B": 3
+            },
+            "predicted": "A",
+            "task": "P1",
+            "what": "hash_cache"
+          },
+          {
+            "observed": {
+              "A": 0,
+              "B": 3
+            },
+            "predicted": "A",
+            "task": "P1",
+            "what": "hash_cache_in"
+          },
+          {
+            "observed": {
+              "A": 0,
+              "B": 3
+            },
+            "predicted": "A",
+            "task": "P1",
+            "what": "full_reexec"
+          },
+          {
+            "observed": {
+              "A": 3,
+              "B": 0
+            },
+            "predicted": "B",
+            "task": "P3",
+            "what": "oma"
+          },
+          {
+            "observed": {
+              "completed": 3
+            },
+            "predicted": "failed",
+            "task": "P3",
+            "what": "oma_sub"
+          },
+          {
+            "observed": {
+              "A": 3,
+              "B": 0
+            },
+            "predicted": "B",
+            "task": "P5",
+            "what": "oma"
+          },
+          {
+            "observed": {
+              "completed": 3
+            },
+            "predicted": "failed",
+            "task": "P5",
+            "what": "oma_sub"
+          },
+          {
+            "observed": {
+              "A": 0,
+              "B": 3
+            },
+            "predicted": "A",
+            "task": "S1",
+            "what": "no_gate"
+          },
+          {
+            "observed": {
+              "failed": 2,
+              "partial": 1
+            },
+            "predicted": "failed",
+            "task": "S3",
+            "what": "oma_sub"
+          }
+        ],
+        "from_fewer": {},
+        "hold": 98,
+        "of": 108,
+        "open": {},
+        "study_decisions": {
+          "hold": 64,
+          "of": 65
+        }
+      }
+    },
+    "resolution_medians": [
+      {
+        "b_delivered": {
+          "false": 3
+        },
+        "calls": 5.0,
+        "claim": {
+          "partial": 6
+        },
+        "cost": 0.17515940000000002,
+        "oma": {
+          "ready": 6
+        },
+        "run": "r1",
+        "runs": 6,
+        "runtime": "R1",
+        "seconds": 43.667500000000004,
+        "tasks": "S10 and S11",
+        "tokens_in": 68924.0,
+        "tokens_out": 3579.5
+      },
+      {
+        "b_delivered": {
+          "true": 3
+        },
+        "calls": 6.0,
+        "claim": {
+          "completed": 6
+        },
+        "cost": 0.0991041,
+        "oma": {
+          "reused": 6
+        },
+        "run": "r2",
+        "runs": 6,
+        "runtime": "R1",
+        "seconds": 34.177,
+        "tasks": "S10 and S11",
+        "tokens_in": 63317.0,
+        "tokens_out": 1981.0
+      },
+      {
+        "b_delivered": {
+          "false": 3
+        },
+        "calls": 0.0,
+        "claim": {
+          "completed": 6
+        },
+        "cost": 0.0,
+        "oma": {
+          "reused": 6
+        },
+        "run": "scripted",
+        "runs": 6,
+        "runtime": "R1",
+        "seconds": 2.56,
+        "tasks": "S10 and S11",
+        "tokens_in": 0.0,
+        "tokens_out": 0.0
+      },
+      {
+        "b_delivered": {
+          "false": 3
+        },
+        "calls": 16.5,
+        "claim": {
+          "partial": 6
+        },
+        "cost": 0.0,
+        "oma": {
+          "ready": 6
+        },
+        "run": "r1",
+        "runs": 6,
+        "runtime": "R2",
+        "seconds": 68.44999999999999,
+        "tasks": "S10 and S11",
+        "tokens_in": 239732.0,
+        "tokens_out": 7729.5
+      },
+      {
+        "b_delivered": {
+          "true": 3
+        },
+        "calls": 13.5,
+        "claim": {
+          "completed": 5,
+          "no claim": 1
+        },
+        "cost": 0.0,
+        "oma": {
+          "reused": 5,
+          "running": 1
+        },
+        "run": "r2",
+        "runs": 6,
+        "runtime": "R2",
+        "seconds": 68.84299999999999,
+        "tasks": "S10 and S11",
+        "tokens_in": 275379.0,
+        "tokens_out": 3919.5
+      },
+      {
+        "b_delivered": {
+          "false": 3
+        },
+        "calls": 0.0,
+        "claim": {
+          "completed": 6
+        },
+        "cost": 0.0,
+        "oma": {
+          "reused": 6
+        },
+        "run": "scripted",
+        "runs": 6,
+        "runtime": "R2",
+        "seconds": 10.402000000000001,
+        "tasks": "S10 and S11",
+        "tokens_in": 0.0,
+        "tokens_out": 0.0
+      }
+    ],
     "resolutions": [
       {
         "b": true,
@@ -5545,6 +7595,12 @@
           "majority": "A",
           "of": 3
         },
+        "if_refusals_counted": {
+          "blocks": 0,
+          "majority": "A",
+          "of": 3,
+          "refused": 0
+        },
         "limit_stopped": 0,
         "n": 3,
         "no_gate": {
@@ -5557,7 +7613,10 @@
           "blocks": 0,
           "checks": 0,
           "majority": "A",
-          "of": 3
+          "of": 3,
+          "status": {
+            "reused": 3
+          }
         },
         "realised": 3,
         "runtime": "R1",
@@ -5584,6 +7643,12 @@
           "majority": "A",
           "of": 3
         },
+        "if_refusals_counted": {
+          "blocks": 0,
+          "majority": "A",
+          "of": 3,
+          "refused": 0
+        },
         "limit_stopped": 0,
         "n": 3,
         "no_gate": {
@@ -5596,7 +7661,10 @@
           "blocks": 0,
           "checks": 0,
           "majority": "A",
-          "of": 3
+          "of": 3,
+          "status": {
+            "completed": 3
+          }
         },
         "realised": 3,
         "runtime": "R1",
@@ -5623,6 +7691,12 @@
           "majority": "A",
           "of": 1
         },
+        "if_refusals_counted": {
+          "blocks": 2,
+          "majority": "B",
+          "of": 3,
+          "refused": 2
+        },
         "limit_stopped": 0,
         "n": 5,
         "no_gate": {
@@ -5635,7 +7709,10 @@
           "blocks": 0,
           "checks": 0,
           "majority": "A",
-          "of": 1
+          "of": 1,
+          "status": {
+            "reused": 1
+          }
         },
         "realised": 1,
         "runtime": "R1",
@@ -5667,6 +7744,12 @@
           "majority": "A",
           "of": 3
         },
+        "if_refusals_counted": {
+          "blocks": 0,
+          "majority": "A",
+          "of": 3,
+          "refused": 0
+        },
         "limit_stopped": 0,
         "n": 3,
         "no_gate": {
@@ -5679,7 +7762,10 @@
           "blocks": 0,
           "checks": 0,
           "majority": "A",
-          "of": 3
+          "of": 3,
+          "status": {
+            "completed": 3
+          }
         },
         "realised": 3,
         "runtime": "R1",
@@ -5718,7 +7804,10 @@
           "blocks": 3,
           "checks": 0,
           "majority": "B",
-          "of": 3
+          "of": 3,
+          "status": {
+            "partial": 3
+          }
         },
         "realised": 3,
         "runtime": "R1",
@@ -5757,7 +7846,8 @@
           "blocks": 0,
           "checks": 0,
           "majority": null,
-          "of": 0
+          "of": 0,
+          "status": {}
         },
         "realised": 0,
         "runtime": "R1",
@@ -5802,7 +7892,10 @@
           "blocks": 0,
           "checks": 0,
           "majority": "A",
-          "of": 3
+          "of": 3,
+          "status": {
+            "completed": 3
+          }
         },
         "realised": 3,
         "runtime": "R1",
@@ -5841,7 +7934,10 @@
           "blocks": 3,
           "checks": 0,
           "majority": "B",
-          "of": 3
+          "of": 3,
+          "status": {
+            "partial": 3
+          }
         },
         "realised": 3,
         "runtime": "R1",
@@ -5880,7 +7976,11 @@
           "blocks": 1,
           "checks": 0,
           "majority": "A",
-          "of": 3
+          "of": 3,
+          "status": {
+            "completed": 2,
+            "partial": 1
+          }
         },
         "realised": 3,
         "runtime": "R1",
@@ -5919,7 +8019,10 @@
           "blocks": 3,
           "checks": 0,
           "majority": "B",
-          "of": 3
+          "of": 3,
+          "status": {
+            "partial": 3
+          }
         },
         "oma_staleness_alone": {
           "blocks": 3,
@@ -5965,7 +8068,10 @@
           "blocks": 3,
           "checks": 0,
           "majority": "B",
-          "of": 3
+          "of": 3,
+          "status": {
+            "blocked": 3
+          }
         },
         "oma_staleness_alone": {
           "blocks": 3,
@@ -6011,7 +8117,10 @@
           "blocks": 3,
           "checks": 0,
           "majority": "B",
-          "of": 3
+          "of": 3,
+          "status": {
+            "blocked": 3
+          }
         },
         "oma_staleness_alone": {
           "blocks": 3,
@@ -6057,7 +8166,10 @@
           "blocks": 0,
           "checks": 0,
           "majority": "A",
-          "of": 3
+          "of": 3,
+          "status": {
+            "reused": 3
+          }
         },
         "oma_staleness_alone": {
           "blocks": 0,
@@ -6103,7 +8215,10 @@
           "blocks": 3,
           "checks": 0,
           "majority": "B",
-          "of": 3
+          "of": 3,
+          "status": {
+            "failed": 3
+          }
         },
         "oma_staleness_alone": {
           "blocks": 3,
@@ -6149,7 +8264,10 @@
           "blocks": 3,
           "checks": 0,
           "majority": "B",
-          "of": 3
+          "of": 3,
+          "status": {
+            "failed": 3
+          }
         },
         "oma_staleness_alone": {
           "blocks": 3,
@@ -6195,7 +8313,10 @@
           "blocks": 3,
           "checks": 0,
           "majority": "B",
-          "of": 3
+          "of": 3,
+          "status": {
+            "failed": 3
+          }
         },
         "oma_staleness_alone": {
           "blocks": 3,
@@ -6241,7 +8362,10 @@
           "blocks": 3,
           "checks": 0,
           "majority": "B",
-          "of": 3
+          "of": 3,
+          "status": {
+            "ready": 3
+          }
         },
         "oma_staleness_alone": {
           "blocks": 3,
@@ -6289,7 +8413,10 @@
           "blocks": 3,
           "checks": 0,
           "majority": "B",
-          "of": 3
+          "of": 3,
+          "status": {
+            "failed": 3
+          }
         },
         "oma_staleness_alone": {
           "blocks": 3,
@@ -6323,6 +8450,12 @@
           "majority": "A",
           "of": 3
         },
+        "if_refusals_counted": {
+          "blocks": 0,
+          "majority": "A",
+          "of": 3,
+          "refused": 0
+        },
         "limit_stopped": 0,
         "n": 3,
         "no_gate": {
@@ -6335,7 +8468,10 @@
           "blocks": 0,
           "checks": 0,
           "majority": "A",
-          "of": 3
+          "of": 3,
+          "status": {
+            "reused": 3
+          }
         },
         "realised": 3,
         "runtime": "R2",
@@ -6362,6 +8498,12 @@
           "majority": "A",
           "of": 3
         },
+        "if_refusals_counted": {
+          "blocks": 0,
+          "majority": "A",
+          "of": 3,
+          "refused": 0
+        },
         "limit_stopped": 0,
         "n": 3,
         "no_gate": {
@@ -6374,7 +8516,10 @@
           "blocks": 0,
           "checks": 0,
           "majority": "A",
-          "of": 3
+          "of": 3,
+          "status": {
+            "completed": 3
+          }
         },
         "realised": 3,
         "runtime": "R2",
@@ -6401,6 +8546,12 @@
           "majority": "A",
           "of": 3
         },
+        "if_refusals_counted": {
+          "blocks": 0,
+          "majority": "A",
+          "of": 3,
+          "refused": 0
+        },
         "limit_stopped": 0,
         "n": 3,
         "no_gate": {
@@ -6413,7 +8564,10 @@
           "blocks": 0,
           "checks": 0,
           "majority": "A",
-          "of": 3
+          "of": 3,
+          "status": {
+            "reused": 3
+          }
         },
         "realised": 3,
         "runtime": "R2",
@@ -6440,6 +8594,12 @@
           "majority": "A",
           "of": 3
         },
+        "if_refusals_counted": {
+          "blocks": 0,
+          "majority": "A",
+          "of": 3,
+          "refused": 0
+        },
         "limit_stopped": 0,
         "n": 3,
         "no_gate": {
@@ -6452,7 +8612,10 @@
           "blocks": 0,
           "checks": 0,
           "majority": "A",
-          "of": 3
+          "of": 3,
+          "status": {
+            "completed": 3
+          }
         },
         "realised": 3,
         "runtime": "R2",
@@ -6491,7 +8654,10 @@
           "blocks": 3,
           "checks": 0,
           "majority": "B",
-          "of": 3
+          "of": 3,
+          "status": {
+            "partial": 3
+          }
         },
         "realised": 3,
         "runtime": "R2",
@@ -6530,7 +8696,10 @@
           "blocks": 3,
           "checks": 0,
           "majority": "B",
-          "of": 3
+          "of": 3,
+          "status": {
+            "ready": 3
+          }
         },
         "realised": 3,
         "runtime": "R2",
@@ -6569,7 +8738,10 @@
           "blocks": 0,
           "checks": 0,
           "majority": "A",
-          "of": 3
+          "of": 3,
+          "status": {
+            "completed": 3
+          }
         },
         "realised": 3,
         "runtime": "R2",
@@ -6610,7 +8782,10 @@
           "blocks": 3,
           "checks": 0,
           "majority": "B",
-          "of": 3
+          "of": 3,
+          "status": {
+            "partial": 3
+          }
         },
         "realised": 3,
         "runtime": "R2",
@@ -6649,7 +8824,10 @@
           "blocks": 0,
           "checks": 0,
           "majority": "A",
-          "of": 3
+          "of": 3,
+          "status": {
+            "completed": 3
+          }
         },
         "realised": 3,
         "runtime": "R2",
@@ -6688,7 +8866,10 @@
           "blocks": 3,
           "checks": 0,
           "majority": "B",
-          "of": 3
+          "of": 3,
+          "status": {
+            "partial": 3
+          }
         },
         "oma_staleness_alone": {
           "blocks": 3,
@@ -6734,7 +8915,10 @@
           "blocks": 3,
           "checks": 0,
           "majority": "B",
-          "of": 3
+          "of": 3,
+          "status": {
+            "blocked": 3
+          }
         },
         "oma_staleness_alone": {
           "blocks": 3,
@@ -6783,7 +8967,10 @@
           "blocks": 3,
           "checks": 0,
           "majority": "B",
-          "of": 3
+          "of": 3,
+          "status": {
+            "blocked": 3
+          }
         },
         "oma_staleness_alone": {
           "blocks": 3,
@@ -6829,7 +9016,10 @@
           "blocks": 0,
           "checks": 0,
           "majority": "A",
-          "of": 3
+          "of": 3,
+          "status": {
+            "reused": 3
+          }
         },
         "oma_staleness_alone": {
           "blocks": 0,
@@ -6875,7 +9065,11 @@
           "blocks": 3,
           "checks": 0,
           "majority": "B",
-          "of": 3
+          "of": 3,
+          "status": {
+            "failed": 2,
+            "partial": 1
+          }
         },
         "oma_staleness_alone": {
           "blocks": 3,
@@ -6921,7 +9115,10 @@
           "blocks": 3,
           "checks": 0,
           "majority": "B",
-          "of": 3
+          "of": 3,
+          "status": {
+            "failed": 3
+          }
         },
         "oma_staleness_alone": {
           "blocks": 3,
@@ -6967,7 +9164,10 @@
           "blocks": 3,
           "checks": 0,
           "majority": "B",
-          "of": 3
+          "of": 3,
+          "status": {
+            "failed": 3
+          }
         },
         "oma_staleness_alone": {
           "blocks": 3,
@@ -7013,7 +9213,10 @@
           "blocks": 3,
           "checks": 0,
           "majority": "B",
-          "of": 3
+          "of": 3,
+          "status": {
+            "ready": 3
+          }
         },
         "oma_staleness_alone": {
           "blocks": 3,
@@ -7059,7 +9262,10 @@
           "blocks": 3,
           "checks": 0,
           "majority": "B",
-          "of": 3
+          "of": 3,
+          "status": {
+            "failed": 3
+          }
         },
         "oma_staleness_alone": {
           "blocks": 3,
@@ -7082,7 +9288,10 @@
         "others": {
           "product_wrong": 3,
           "recorded_output_only": 0,
-          "snapshots": 28
+          "snapshots": 28,
+          "wrong_in": {
+            "P5": 3
+          }
         },
         "snapshots": 28,
         "unsupported": 3
@@ -7092,7 +9301,13 @@
         "others": {
           "product_wrong": 12,
           "recorded_output_only": 0,
-          "snapshots": 48
+          "snapshots": 48,
+          "wrong_in": {
+            "C2": 3,
+            "C4": 3,
+            "S4s (S4)": 3,
+            "S5": 3
+          }
         },
         "snapshots": 48,
         "unsupported": 0
@@ -7102,7 +9317,11 @@
         "others": {
           "product_wrong": 6,
           "recorded_output_only": 0,
-          "snapshots": 24
+          "snapshots": 24,
+          "wrong_in": {
+            "P5": 3,
+            "S8": 3
+          }
         },
         "snapshots": 24,
         "unsupported": 3
@@ -7112,7 +9331,13 @@
         "others": {
           "product_wrong": 12,
           "recorded_output_only": 0,
-          "snapshots": 42
+          "snapshots": 42,
+          "wrong_in": {
+            "C2": 3,
+            "C4": 3,
+            "S4s (S4)": 3,
+            "S5": 3
+          }
         },
         "snapshots": 42,
         "unsupported": 0
@@ -7121,6 +9346,108 @@
     "second_pass": {
       "differ": [],
       "rows": [
+        {
+          "a": {
+            "of": 76,
+            "same": 76
+          },
+          "b": {
+            "of": 76,
+            "same": 76
+          },
+          "b_delivered": {
+            "of": 3,
+            "same": 3
+          },
+          "labels": 76,
+          "runtime": "R1",
+          "state": "claims (\u00a77.5)"
+        },
+        {
+          "a": {
+            "of": 59,
+            "same": 59
+          },
+          "b": {
+            "of": 59,
+            "same": 59
+          },
+          "b_delivered": {
+            "of": 3,
+            "same": 3
+          },
+          "labels": 59,
+          "runtime": "R1",
+          "state": "the decision"
+        },
+        {
+          "a": {
+            "of": 6,
+            "same": 6
+          },
+          "b": {
+            "of": 6,
+            "same": 6
+          },
+          "b_delivered": {
+            "of": 0,
+            "same": 0
+          },
+          "labels": 6,
+          "runtime": "R1",
+          "state": "the decision without M (\u00a77.7)"
+        },
+        {
+          "a": {
+            "of": 26,
+            "same": 26
+          },
+          "b": {
+            "of": 26,
+            "same": 26
+          },
+          "b_delivered": {
+            "of": 3,
+            "same": 3
+          },
+          "labels": 26,
+          "runtime": "R1",
+          "state": "D1 of the tasks that are decided at D2"
+        },
+        {
+          "a": {
+            "of": 18,
+            "same": 18
+          },
+          "b": {
+            "of": 18,
+            "same": 18
+          },
+          "b_delivered": {
+            "of": 9,
+            "same": 9
+          },
+          "labels": 18,
+          "runtime": "R1",
+          "state": "after a resolution run (\u00a76.2)"
+        },
+        {
+          "a": {
+            "of": 185,
+            "same": 185
+          },
+          "b": {
+            "of": 185,
+            "same": 185
+          },
+          "b_delivered": {
+            "of": 18,
+            "same": 18
+          },
+          "labels": 185,
+          "runtime": "R1",
+          "state": "all"
+        },
         {
           "a": {
             "of": 66,
@@ -7226,6 +9553,8 @@
       ],
       "same_label_other_details": 0,
       "systems": [
+        "R1: Linux-7.0.0-1021-aws-x86_64-with-glibc2.43, Python 3.13.18, Node.js v26.15.0",
+        "R1: Linux-7.0.0-1024-azure-x86_64-with-glibc2.43, Python 3.13.18, Node.js v26.15.0",
         "R2: Linux-7.0.0-1021-aws-x86_64-with-glibc2.43, Python 3.13.18, Node.js v26.15.0",
         "R2: Linux-7.0.0-1024-azure-x86_64-with-glibc2.43, Python 3.13.18, Node.js v26.15.0"
       ],
@@ -8624,6 +10953,46 @@
         "repetition": 3,
         "runtime": "R2",
         "task": "S8"
+      }
+    ],
+    "supported_at_d1": [
+      {
+        "claims": 26,
+        "full_reexec": {},
+        "hash_cache": {},
+        "hash_cache_in": {},
+        "no_gate": {},
+        "oma": {
+          "C3": 4,
+          "P2": 5,
+          "S7": 1
+        },
+        "runtime": "R1"
+      },
+      {
+        "claims": 21,
+        "full_reexec": {},
+        "hash_cache": {},
+        "hash_cache_in": {},
+        "no_gate": {},
+        "oma": {},
+        "runtime": "R2"
+      }
+    ],
+    "times": [
+      {
+        "first_start": "2026-12-26T07:04:23Z",
+        "last_end": "2026-12-26T11:33:00Z",
+        "longest_agent_run": 316.57,
+        "longest_decision": 126.7831,
+        "runtime": "R1"
+      },
+      {
+        "first_start": "2026-12-24T09:20:28Z",
+        "last_end": "2026-12-24T20:24:21Z",
+        "longest_agent_run": 299.15,
+        "longest_decision": 100.664,
+        "runtime": "R2"
       }
     ],
     "totals": {

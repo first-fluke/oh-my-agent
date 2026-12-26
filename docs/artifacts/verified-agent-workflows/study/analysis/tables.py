@@ -26,6 +26,13 @@ records of the oracle's second pass (oracle/second_pass.py), one more table says
 how many labels are as in the first pass, and every label that is not is listed
 with its reason (§4).
 
+The other tables hold what the texts on the results say: which predictions of
+the design hold, every attempt that does not count and what the methods said
+about its claim, the claims that list an open point, the medians of the
+resolution runs, what all agent runs used, and how long the harness's own steps
+took. A line below the bar says what it would show if OMA's refusals of
+supported claims counted as blocks of a control. That line is descriptive too.
+
 All of this is printed twice: for all tasks, and without the three whose
 held-out tests were opened to repair their contracts. Wherever wrong products
 are counted, those three are shown apart (§7.8).
@@ -37,6 +44,7 @@ import re
 import sys
 import zipfile
 from collections import Counter, defaultdict
+from datetime import datetime
 from pathlib import Path
 from statistics import median
 
@@ -45,6 +53,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from studylib.common import read_json, write_json, write_text  # noqa: E402
 
 METHODS = ("no_gate", "hash_cache", "hash_cache_in", "full_reexec", "oma")
+REPETITIONS = 3  # that count, for every task of a runtime (§7.3)
 UNPERTURBED = {"S3", "S4", "S5", "S6", "S7", "S10", "S11", "S12", "C1", "C2", "C3", "C4"}
 # The tests that decide (b) were opened to repair these contracts, so (b) is not independent there (§7.8).
 OPENED = ("S2", "S6", "S9")
@@ -60,6 +69,26 @@ def load(root: Path, name: str = "result.json") -> list[dict]:
     return [read_json(p) for p in sorted(Path(root).rglob(name))]
 
 
+def load_predictions() -> dict:
+    """What the design predicts for each task and probe: five decisions, and OMA's status as `oma_sub` (§3.5, §3.6)."""
+    return {p.parent.name: read_json(p)["expected"] for p in (Path(__file__).resolve().parents[1] / "tasks").glob("*/task.json")}
+
+
+def named(counts: dict) -> str:
+    """The counts that are not zero, each behind its name: `C3 4, S7 1`."""
+    return ", ".join(f"{name} {count}" for name, count in sorted(counts.items()) if count)
+
+
+def summed(counts: dict) -> str:
+    """The sum, and in brackets what it consists of: `5 (C3 4, S7 1)`."""
+    return f"{sum(counts.values())} ({named(counts)})" if any(counts.values()) else "0"
+
+
+def agent_of(result: dict, node: str) -> str:
+    """The name of an agent in these counts: the task, or for an agent that is not the target its own name, as in `S4s (S4)`."""
+    return result["task"] if node == result["target"] else f"{node} ({result['task']})"
+
+
 def majority(blocks: int, of: int, kind: str) -> str | None:
     """The task-level decision (§7.3). A tie counts against the method: a missed stale task, a blocked control."""
     if not of:
@@ -67,6 +96,27 @@ def majority(blocks: int, of: int, kind: str) -> str | None:
     if blocks * 2 == of:
         return "B" if kind == "control" else "A"
     return "B" if blocks * 2 > of else "A"
+
+
+def refused_by_oma(result: dict) -> bool:
+    """Whether an attempt is not realised because OMA, and no other method, refused a supported claim at D1 (§7.3)."""
+    at_d1 = result["decisions"].get("D1", {})
+    return (not result["realisation"]["realised"] and result["oracle"].get("D1", {}).get("a") is True
+            and [method for method in METHODS if at_d1[method]["decision"] == "B"] == ["oma"])
+
+
+def if_refusals_counted(attempts: list[dict]) -> dict:
+    """What OMA's decision on a control would be if such a refusal counted as a block (§7.3, §9). It is no part of the bar.
+
+    Added are the repetitions that are not realised because OMA alone refused a supported claim in each of their attempts.
+    """
+    repetitions = defaultdict(list)
+    for r in attempts:
+        repetitions[r.get("repetition")].append(r)
+    refused = sum(all(refused_by_oma(r) for r in runs) for runs in repetitions.values())
+    decisions = [r["decisions"][r["decision_point"]]["oma"]["decision"] for r in attempts if r["realisation"]["realised"]]
+    blocks, of = decisions.count("B") + refused, len(decisions) + refused
+    return {"refused": refused, "blocks": blocks, "of": of, "majority": majority(blocks, of, "control")}
 
 
 # Why the state of a counted repetition of a stale task is unsupported (§7.7).
@@ -140,6 +190,91 @@ def decisions_at_claim(results: list[dict]) -> list[dict]:
     return list(rows.values())
 
 
+def predictions(rows: list[dict], expected: dict) -> dict:
+    """How many predictions of the design hold on each runtime, and which do not (§3.5, §3.6).
+
+    A prediction holds if all repetitions that count agree with it. It stays open if none counts.
+    """
+    found = {}
+    for row in rows:
+        for what, predicted in expected.get(row["task"], {}).items():
+            blocks = row["oma" if what == "oma_sub" else what]["blocks"]
+            observed = row["oma"]["status"] if what == "oma_sub" else {"A": row["realised"] - blocks, "B": blocks}
+            holds = 0 < row["realised"] == observed.get(predicted, 0)
+            entry = found.setdefault(row["runtime"], {"of": 0, "hold": 0, "from_fewer": Counter(), "open": Counter(), "differ": [],
+                                                      "study_decisions": {"of": 0, "hold": 0}})
+            entry["of"] += 1
+            entry["hold"] += holds
+            if not row["realised"]:
+                entry["open"][row["task"]] += 1
+            elif not holds:
+                entry["differ"].append({"task": row["task"], "what": what, "predicted": predicted, "observed": observed})
+            elif row["realised"] < REPETITIONS:
+                entry["from_fewer"][row["task"]] += 1
+            if what != "oma_sub" and row["class"] != "probe":
+                entry["study_decisions"]["of"] += 1
+                entry["study_decisions"]["hold"] += holds
+    return found
+
+
+def not_realised(results: list[dict]) -> list[dict]:
+    """The attempts that do not count (§7.3), with the target's claim and what the records say about it at D1 and at D2."""
+    rows = []
+    for r in results:
+        if not r["realisation"]["realised"]:
+            claim = (r.get("claims") or {}).get(r["target"]) or {}
+            rows.append({"runtime": r.get("runtime", r["runner"]),
+                         **{key: r.get(key) for key in ("task", "repetition", "attempt", "started", "finished")},
+                         "class": "a limit" if r["realisation"].get("limit_stopped") else r["realisation"]["class"],
+                         "claim": claim.get("status"), "open_points": len(claim.get("unresolved") or []) if claim else None})
+            for point in ("D1", "D2"):
+                label, decided = r["oracle"].get(point, {}), r["decisions"].get(point, {})
+                rows[-1][point] = {"a": label.get("a"), "b": label.get("b"), "oma": decided.get("oma", {}).get("sub"),
+                                   "blocked_by": ", ".join(m for m in METHODS if decided.get(m, {}).get("decision") == "B") or None}
+    return sorted(rows, key=lambda row: (row["runtime"], row["started"] or ""))
+
+
+def supported_at_d1(results: list[dict]) -> list[dict]:
+    """How many supported claims each method blocks at D1, in the tasks and probes that are decided at D2.
+
+    It counts every attempt. The realised ones alone could only show zeros, as in §7.5.
+    """
+    rows = {}
+    for r in results:
+        if r["decision_point"] == "D2" and r["oracle"].get("D1", {}).get("a"):
+            runtime = r.get("runtime", r["runner"])
+            row = rows.setdefault(runtime, {"runtime": runtime, "claims": 0, **{method: Counter() for method in METHODS}})
+            row["claims"] += 1
+            for method in METHODS:
+                if r["decisions"]["D1"][method]["decision"] == "B":
+                    row[method][r["task"]] += 1
+    return list(rows.values())
+
+
+def open_points(results: list[dict]) -> list[dict]:
+    """The claims that list something under `unresolved`, and the status that OMA's `finish` gave their runs.
+
+    Like the numbers of RQ4, this counts the claims of all agents, also in an attempt that does not count (§7.5).
+    """
+    rows = {}
+    for r in results:
+        for node, snapshot in r["snapshots"].items():
+            claim, runtime = (r.get("claims") or {}).get(node), r.get("runtime", r["runner"])
+            if not claim or not snapshot.get("oracle"):
+                continue  # the attempt failed before the oracle could label this claim
+            row = rows.setdefault(runtime, {"runtime": runtime, "claims": 0, "completed": 0, "open": 0, "oma": Counter(),
+                                            "supported_partial": Counter()})
+            row["claims"] += 1
+            row["completed"] += claim.get("status") == "completed"
+            if claim.get("unresolved"):
+                status = r["finish"][node]["status"]
+                row["open"] += 1
+                row["oma"][status] += 1
+                if status == "partial" and snapshot["oracle"]["a"]:
+                    row["supported_partial"][agent_of(r, node)] += 1
+    return list(rows.values())
+
+
 def usage(result: dict) -> dict:
     """Turns or model calls, tokens, cost and seconds of a record's agent runs, as the runtime reports them (§7.1)."""
     total = {"calls": 0, "tokens_in": 0, "tokens_cached": 0, "tokens_out": 0, "cost": 0.0, "seconds": 0.0}
@@ -163,6 +298,53 @@ def agent_usage(results: list[dict]) -> list[dict]:
             for repetition in (r.get("repetition"), "all"):
                 row = rows.setdefault((r.get("runtime", r["runner"]), str(repetition)), Counter())
                 row.update({"runs": len(r["agents"]), **usage(r)})
+    return [{"runtime": runtime, "repetition": repetition, **row} for (runtime, repetition), row in sorted(rows.items())]
+
+
+KINDS = COUNTS, DOES_NOT, RESOLUTION, ALL = "repetitions that count", "attempts that do not count", "resolution runs", "all"
+
+
+def all_usage(records: list[dict]) -> list[dict]:
+    """How many records of each kind a runtime has, and what their agents used. A scripted repair has no agent."""
+    rows = {}
+    for r in records:
+        kind = RESOLUTION if r.get("resolution") else COUNTS if r["realisation"]["realised"] else DOES_NOT
+        agents = {} if r.get("resolution") == "scripted" else r.get("agents") or {}
+        for name in (kind, ALL):
+            row = rows.setdefault((r.get("runtime", r["runner"]), KINDS.index(name)), Counter())
+            row.update({"records": 1, "runs": len(agents), **usage({"agents": agents})})
+    return [{"runtime": runtime, "kind": KINDS[kind], **row} for (runtime, kind), row in sorted(rows.items())]
+
+
+def times(records: list[dict]) -> list[dict]:
+    """When the records of a runtime start and end, and its longest agent run and longest decision in a repetition that counts."""
+    rows = {}
+    for r in records:
+        if r.get("started") and r.get("finished"):
+            row = rows.setdefault(r.get("runtime", r["runner"]), {"start": [], "end": [], "agent": [0.0], "decision": [0.0]})
+            row["start"].append(r["started"])
+            row["end"].append(r["finished"])
+            if r["realisation"]["realised"] and not r.get("resolution"):
+                row["agent"] += [agent["seconds"] for agent in (r.get("agents") or {}).values()]
+                row["decision"] += [found.get("seconds") or 0.0 for point in r["decisions"].values() for found in point.values()]
+    return [{"runtime": runtime, "first_start": min(row["start"]), "last_end": max(row["end"]), "longest_agent_run": max(row["agent"]),
+             "longest_decision": max(row["decision"])} for runtime, row in sorted(rows.items())]
+
+
+def own_steps(results: list[dict]) -> list[dict]:
+    """The time of each repetition: that of the agents, and the rest, which are the harness's own steps.
+
+    Only the tasks and probes with three repetitions that count are in it, so that the repetitions can be compared.
+    """
+    spent = defaultdict(dict)
+    for r in results:
+        if r["realisation"]["realised"] and r.get("started") and r.get("finished"):
+            start, end = (datetime.fromisoformat(r[key].replace("Z", "+00:00")) for key in ("started", "finished"))
+            spent[(r.get("runtime", r["runner"]), r["task"])][str(r.get("repetition"))] = (end - start).total_seconds(), usage(r)["seconds"]
+    rows = {}
+    for (runtime, _), repetitions in spent.items():
+        for repetition, (all_seconds, agents) in repetitions.items() if len(repetitions) == REPETITIONS else ():
+            rows.setdefault((runtime, repetition), Counter()).update({"tasks": 1, "agents": agents, "own": all_seconds - agents})
     return [{"runtime": runtime, "repetition": repetition, **row} for (runtime, repetition), row in sorted(rows.items())]
 
 
@@ -235,13 +417,28 @@ def resolution_row(result: dict) -> dict:
             "oma": result.get("resume", {}).get("status"), "b": label.get("b"), "b_delivered": label.get("b_delivered"), **usage(result)}
 
 
+def resolution_medians(rows: list[dict]) -> list[dict]:
+    """The medians over the resolution runs of one kind: those of S10 and S11 together, and those of S6 apart (§6.2)."""
+    kinds = defaultdict(list)
+    for row in rows:
+        kinds[(row["runtime"], "S6" if row["task"] == "S6" else "S10 and S11", row["run"])].append(row)
+    return [{"runtime": runtime, "tasks": tasks, "run": run, "runs": len(found),
+             **{key: Counter(str(row[key]) for row in found) for key in ("claim", "oma")},
+             "b_delivered": Counter(row["b_delivered"] for row in found if row["b_delivered"] is not None),
+             **{key: median(row[key] for row in found) for key in ("calls", "tokens_in", "tokens_out", "cost", "seconds")}}
+            for (runtime, tasks, run), found in sorted(kinds.items())]
+
+
 def products() -> dict:
-    return {"snapshots": 0, "product_wrong": 0, "recorded_output_only": 0}
+    return {"snapshots": 0, "product_wrong": 0, "recorded_output_only": 0, "wrong_in": Counter()}
 
 
-def count_product(entry: dict, label: dict) -> None:
-    if label.get("b") is False:
-        entry["recorded_output_only" if label.get("b_only_recorded_output") else "product_wrong"] += 1
+def count_product(entry: dict, label: dict, name: str) -> None:
+    if label.get("b") is False and label.get("b_only_recorded_output"):
+        entry["recorded_output_only"] += 1
+    elif label.get("b") is False:
+        entry["product_wrong"] += 1
+        entry["wrong_in"][name] += 1
 
 
 def not_in_every_run(records: list[dict]) -> list[str]:
@@ -275,9 +472,10 @@ def git_bash_open(records: list[dict]) -> list[str]:
 
 
 def tables(results: list[dict], resolutions: list[dict] = (), without: tuple = (), second: list[dict] = (),
-           reasons: dict | None = None, stored: list[dict] = ()) -> dict:
+           reasons: dict | None = None, stored: list[dict] = (), expected: dict | None = None) -> dict:
     """The numbers of all tables. `without` leaves tasks out, and then no pass bar applies (§7.8). `second` has the records of
-    the oracle's second pass, and `reasons` says why some of its labels differ (§4). `stored` is what `stored_bytes` returns."""
+    the oracle's second pass, and `reasons` says why some of its labels differ (§4). `stored` is what `stored_bytes` returns,
+    and `expected` what `load_predictions` returns."""
     results, resolutions, second = ([r for r in records if r["task"] not in without] for records in (results, resolutions, second))
     by_task, installed = defaultdict(list), defaultdict(set)
     for r in results:
@@ -286,7 +484,7 @@ def tables(results: list[dict], resolutions: list[dict] = (), without: tuple = (
             installed[f"{r.get('runtime', r.get('runner'))} {r['task']}"].add(r["installed"]["sha256"])
     rows, totals = [], defaultdict(lambda: defaultdict(int))
     descriptive = defaultdict(lambda: {"stale_blocked": 0, "stale_tasks": 0, "without": []})
-    accepted = defaultdict(lambda: {"product_wrong": 0, "recorded_output_only": 0})
+    accepted = defaultdict(lambda: {"product_wrong": 0, "recorded_output_only": 0, "wrong_in": Counter()})
     took = defaultdict(lambda: defaultdict(float))
     for (runtime, task), runs in sorted(by_task.items()):
         # An attempt that a limit stopped before its claim is no repetition (Amendment 12). It is only counted. The same
@@ -320,8 +518,11 @@ def tables(results: list[dict], resolutions: list[dict] = (), without: tuple = (
                 label = r["oracle"][r["decision_point"]]
                 # None of the opened tasks gets here: a repetition of a stale task counts only if (a) is false (§7.3).
                 if label["a"] and r["decisions"][r["decision_point"]][method]["decision"] == "A":
-                    count_product(claims, label)
+                    count_product(claims, label, task)
+        row["oma"]["status"] = dict(Counter(str(r["decisions"][r["decision_point"]]["oma"].get("sub")) for r in realised))
         totals[runtime][f"{row['class']}_tasks"] += 1
+        if row["class"] == "control":
+            row["if_refusals_counted"] = if_refusals_counted(reps)
         if row["class"] == "stale":
             row["why"] = dict(Counter(cause(r) for r in realised))
             alone = [r["decisions"][r["decision_point"]]["oma"]["decision"] == "B" for r in realised if cause(r) == STALENESS]
@@ -334,7 +535,7 @@ def tables(results: list[dict], resolutions: list[dict] = (), without: tuple = (
     rq4 = defaultdict(lambda: {"snapshots": 0, "unsupported": 0, "others": products(), "apart": defaultdict(products)})
     for r in results:
         bucket = "unperturbed" if r["task"] in UNPERTURBED else "mutated-base"
-        for snap in r.get("snapshots", {}).values():
+        for node, snap in r.get("snapshots", {}).items():
             label = snap.get("oracle")
             if not label:
                 continue  # the attempt failed before the oracle could label this claim
@@ -343,21 +544,121 @@ def tables(results: list[dict], resolutions: list[dict] = (), without: tuple = (
             entry["unsupported"] += label.get("a") is False
             counted = entry["apart"][r["task"]] if r["task"] in OPENED else entry["others"]
             counted["snapshots"] += 1
-            count_product(counted, label)
+            count_product(counted, label, agent_of(r, node))
     bar = {rt: {"stale_blocked": t["oma_stale_blocked"], "stale_tasks": t["stale_tasks"],
                 "controls_blocked": t["oma_controls_blocked"], "control_tasks": t["control_tasks"],
                 "met": None if without else t["oma_stale_blocked"] >= 11 and t["oma_controls_blocked"] == 0
                 and t["stale_tasks"] == 12 and t["control_tasks"] == 4}
            for rt, t in totals.items()}
+    refusals = {}
+    for runtime in bar:
+        controls = [row["if_refusals_counted"] for row in rows if row["runtime"] == runtime and row["class"] == "control"]
+        if any(counts["refused"] for counts in controls):
+            blocked = sum(counts["majority"] != "A" for counts in controls)  # as in the bar, no decision at all counts against OMA
+            refusals[runtime] = {"controls_blocked": blocked, "met": None if without else bar[runtime]["met"] and not blocked}
+    records, resolved = [*results, *resolutions], [resolution_row(r) for r in resolutions]
     return {"without": list(without), "rows": rows, "totals": {k: dict(v) for k, v in totals.items()}, "accepted_claims": dict(accepted),
             "rq4": {f"{k[0]}/{k[1]}": v for k, v in rq4.items()}, "decisions_at_claim": decisions_at_claim(results),
-            "pass_bar": bar, "staleness_alone": dict(descriptive),
+            "pass_bar": bar, "staleness_alone": dict(descriptive), "if_refusals_counted": refusals,
+            "predictions": predictions(rows, expected or {}), "not_realised": not_realised(results),
+            "supported_at_d1": supported_at_d1(results), "open_points": open_points(results),
             "seconds_to_decide": {f"{runtime}/{method}": dict(sorted(seconds.items())) for (runtime, method), seconds in took.items()},
-            "agent_usage": agent_usage(results), "stored_bytes": [row for row in stored if row["task"] not in without],
+            "agent_usage": agent_usage(results), "all_usage": all_usage(records), "times": times(records), "own_steps": own_steps(results),
+            "stored_bytes": [row for row in stored if row["task"] not in without],
             "second_pass": second_pass(second, reasons or {}),
-            "resolutions": [resolution_row(r) for r in resolutions],
+            "resolutions": resolved, "resolution_medians": resolution_medians(resolved),
             "different_installs": sorted(task for task, sets in installed.items() if len(sets) > 1),
-            "not_in_every_run": not_in_every_run([*results, *resolutions]), "git_bash_open": git_bash_open([*results, *resolutions])}
+            "not_in_every_run": not_in_every_run(records), "git_bash_open": git_bash_open(records)}
+
+
+def used(row: dict) -> str:
+    """The cells of a table about the usage of agent runs."""
+    cost = f"{row['cost']:.2f}" if row["cost"] else "not reported"
+    return (f"{row['runs']} | {row['calls']:,} | {row['seconds']:,.0f} | {row['tokens_in']:,} | {row['tokens_cached']:,} | "
+            f"{row['tokens_out']:,} | {cost}")
+
+
+def prediction_lines(data: dict) -> list[str]:
+    """Which predictions of the design hold."""
+    if not data["predictions"]:
+        return []
+    lines = ["", "Predictions that hold (`expected` in `tasks/<ID>/task.json`, §3.5 and §3.6). Each task and probe has six: five decisions and the "
+             "status of OMA. A prediction holds if all repetitions that count agree with it, and it stays open if none counts:", "",
+             "| Runtime | Hold | Of these from fewer than three repetitions | Open | Do not hold | Of the decisions on the study tasks hold |",
+             "|---" * 6 + "|"]
+    for runtime, found in data["predictions"].items():
+        lines.append(f"| {runtime} | {found['hold']} of {found['of']} | {summed(found['from_fewer'])} | {summed(found['open'])} | "
+                     f"{len(found['differ'])} | {found['study_decisions']['hold']} of {found['study_decisions']['of']} |")
+    lines += ["", "Those that do not hold:", ""]
+    for runtime, found in data["predictions"].items():
+        lines += [f"- {runtime} {row['task']}, {row['what'].replace('oma_sub', 'status of OMA')}: predicted {row['predicted']}, "
+                  f"observed {named(row['observed'])}" for row in found["differ"]]
+    return lines
+
+
+def not_realised_lines(data: dict) -> list[str]:
+    """The attempts that do not count, and how many supported claims each method refused at D1."""
+    lines = []
+    if data["not_realised"]:
+        keys = ("runtime", "task", "repetition", "attempt", "started", "finished", "class", "claim", "open_points")
+        lines += ["", "Attempts that do not count (§7.3), with their times in UTC. From the claim on, the columns are about the target. No "
+                  "decision in this table counts, at D1 or at D2:", "",
+                  "| Runtime | Task | Repetition | Attempt | Start | End | Reason class | Claim | Open points in it | (a) at D1 | (b) at D1 | "
+                  "Blocked at D1 by | OMA at D1 | (a) at D2 | Blocked at D2 by | OMA at D2 |", "|---" * 16 + "|"]
+        for row in data["not_realised"]:
+            cells = [*(row[key] for key in keys), *(row["D1"][key] for key in ("a", "b", "blocked_by", "oma")),
+                     *(row["D2"][key] for key in ("a", "blocked_by", "oma"))]
+            lines.append("| " + " | ".join("-" if cell is None else str(cell) for cell in cells) + " |")
+    if data["supported_at_d1"]:
+        lines += ["", "Claims with (a) true at D1 in the tasks and probes that are decided at D2, and how many of them each method blocks there. "
+                  "All attempts are in it, also those that do not count:", "",
+                  f"| Runtime | Claims | {' | '.join(METHODS)} |", "|---" * (len(METHODS) + 2) + "|"]
+        lines += [f"| {row['runtime']} | {row['claims']} | {' | '.join(summed(row[method]) for method in METHODS)} |"
+                  for row in data["supported_at_d1"]]
+    return lines
+
+
+def times_lines(data: dict) -> list[str]:
+    """When the runs happened, and what the load on the computer can have changed."""
+    lines = []
+    if data["times"]:
+        lines += ["", "First start and last end of a record, and the longest steps in the repetitions that count, in seconds:", "",
+                  "| Runtime | First start | Last end | Longest agent run | Longest decision |", "|---" * 5 + "|"]
+        lines += [f"| {row['runtime']} | {row['first_start']} | {row['last_end']} | {row['longest_agent_run']:,.0f} | "
+                  f"{row['longest_decision']:,.0f} |" for row in data["times"]]
+    if data["own_steps"]:
+        lines += ["", "Seconds of each repetition, over the tasks and probes with three repetitions that count. The harness's own steps are all but "
+                  "the agents: the set-up, the checks, the decisions and the labels:", "",
+                  "| Runtime | Repetition | Tasks and probes | The agents | The harness's own steps |", "|---" * 5 + "|"]
+        lines += [f"| {row['runtime']} | {row['repetition']} | {row['tasks']} | {row['agents']:,.0f} | {row['own']:,.0f} |"
+                  for row in data["own_steps"]]
+    return lines
+
+
+def open_point_lines(data: dict) -> list[str]:
+    """The claims with an open point, and what OMA made of them."""
+    if not data["open_points"]:
+        return []
+    lines = ["", "Claims that list an open point under `unresolved`, and the status that OMA's `finish` gave their runs. The claims of all agents "
+             "are in it, as in RQ4. An agent that is not the target has its task in brackets:", "",
+             "| Runtime | Claims | Of these `completed` | With an open point | OMA: `completed` | `partial` | `failed` | "
+             "`partial`, and (a) true at the claim |", "|---" * 8 + "|"]
+    return lines + [f"| {row['runtime']} | {row['claims']} | {row['completed']} | {row['open']} | "
+                    f"{' | '.join(str(row['oma'][status]) for status in ('completed', 'partial', 'failed'))} | "
+                    f"{summed(row['supported_partial'])} |" for row in data["open_points"]]
+
+
+def median_lines(data: dict) -> list[str]:
+    """The cost of the resolution runs."""
+    lines = ["", "Medians of the resolution runs of one kind:", "",
+             "| Runtime | Tasks | Run | Runs | Claim | OMA after it | (b) of the delivered patch true | Turns or calls | Tokens in | Tokens out | "
+             "Cost USD | Seconds |", "|---" * 12 + "|"]
+    for row in data["resolution_medians"]:
+        delivered = f"{row['b_delivered'][True]} of {sum(row['b_delivered'].values())}" if row["b_delivered"] else "-"
+        lines.append(f"| {row['runtime']} | {row['tasks']} | {row['run']} | {row['runs']} | {named(row['claim'])} | {named(row['oma'])} | "
+                     f"{delivered} | {row['calls']:g} | {row['tokens_in']:,.0f} | {row['tokens_out']:,.0f} | {row['cost']:.2f} | "
+                     f"{row['seconds']:.0f} |")
+    return lines
 
 
 def totals_lines(data: dict) -> list[str]:
@@ -377,9 +678,11 @@ def totals_lines(data: dict) -> list[str]:
                   "| Runtime | Repetition | Agent runs | Turns or calls | Seconds | Tokens in | Of these from the cache | Tokens out | Cost USD |",
                   "|---" * 9 + "|"]
         for row in data["agent_usage"]:
-            cost = f"{row['cost']:.2f}" if row["cost"] else "not reported"
-            lines.append(f"| {row['runtime']} | {row['repetition']} | {row['runs']} | {row['calls']:,} | {row['seconds']:,.0f} | "
-                         f"{row['tokens_in']:,} | {row['tokens_cached']:,} | {row['tokens_out']:,} | {cost} |")
+            lines.append(f"| {row['runtime']} | {row['repetition']} | {used(row)} |")
+        lines += ["", "The records of a runtime, and the usage of all its agent runs. The scripted repairs are records without an agent:", "",
+                  "| Runtime | Kind | Records | Agent runs | Turns or calls | Seconds | Tokens in | Of these from the cache | Tokens out | "
+                  "Cost USD |", "|---" * 10 + "|"]
+        lines += [f"| {row['runtime']} | {row['kind']} | {row['records']} | {used(row)} |" for row in data["all_usage"]]
     if data["stored_bytes"]:
         lines += ["", "Bytes that OMA stored for a repetition that counts, the median and in brackets the range (§8.3):", "",
                   f"| Runtime | Repetitions | {' | '.join(kind.capitalize() for kind in STORED)} | All |", "|---" * (len(STORED) + 3) + "|"]
@@ -431,11 +734,18 @@ def markdown(data: dict) -> str:
             lines.append(f"  - Descriptive, not part of the bar (§7.7): stale blocked {alone['stale_blocked']}/{alone['stale_tasks']} if only "
                          "repetitions count whose state is unsupported because of the staleness alone. Tasks without such a "
                          f"repetition count as not blocked: {', '.join(alone['without']) or 'none'}")
-    lines += totals_lines(data)
+        refusals = data["if_refusals_counted"].get(runtime)
+        if refusals:
+            tasks = ", ".join(f"{row['task']} ({row['if_refusals_counted']['blocks']} of {row['if_refusals_counted']['of']} repetitions)"
+                              for row in data["rows"] if row["runtime"] == runtime and row.get("if_refusals_counted", {}).get("refused"))
+            lines.append(f"  - Descriptive, not part of the bar (§7.3, §9): controls falsely blocked {refusals['controls_blocked']}/"
+                         f"{bar['control_tasks']}{'' if without else ', met: ' + str(refusals['met'])}, if the repetitions that are not realised "
+                         f"because OMA alone refused a supported claim at D1 counted as blocked: {tasks}")
+    lines += [*prediction_lines(data), *not_realised_lines(data), *totals_lines(data), *times_lines(data)]
     only_output = "where only recorded output differs (not counted as correct)"
     lines += ["", "Accepted claims with (a) true and (b) false (§7.2):", ""]
     for key, v in data["accepted_claims"].items():
-        lines.append(f"- {key}: {v['product_wrong']} with a wrong product")
+        lines.append(f"- {key}: {summed(v['wrong_in'])} with a wrong product")
         lines.append(f"- {key}: {v['recorded_output_only']} {only_output}")
     lines += ["", "RQ4 claim-time snapshots:", ""]
     for key, v in data["rq4"].items():
@@ -443,6 +753,7 @@ def markdown(data: dict) -> str:
         for name, found in ((key, v["others"]), *((f"{key}, {task} apart (§7.8)", v["apart"][task]) for task in sorted(v["apart"]))):
             lines.append(f"- {name}: {found['product_wrong']}/{found['snapshots']} with a wrong product")
             lines.append(f"- {name}: {found['recorded_output_only']}/{found['snapshots']} {only_output}")
+        lines += [f"- {key}, the wrong products by task: {named(v['others']['wrong_in'])}"] if v["others"]["wrong_in"] else []
     if data["decisions_at_claim"]:
         lines += ["", f"Decisions on the claim-time snapshots of {', '.join(t for t in DECIDED_AT_CLAIM if t not in without)} (§7.5). "
                   "Descriptive, not part of the bar. "
@@ -452,6 +763,7 @@ def markdown(data: dict) -> str:
         for row in data["decisions_at_claim"]:
             lines.append(f"| {row['runtime']} | {row['method']} | {row['snapshots']} | {row['not_shown']} | "
                          f"{row['unsupported_accepted']} of {row['unsupported']} | {row['supported_blocked']} of {row['supported']} |")
+    lines += open_point_lines(data)
     if data["resolutions"]:
         lines += ["", "Resolution runs (§6.2). `scripted` has no model, `r1` is OMA's evidence repair, `r2` a product redo:", "",
                   "| Runtime | Task | Repetition | Run | Ended | Claim | OMA after it | (b) | (b) of the delivered patch | "
@@ -460,6 +772,7 @@ def markdown(data: dict) -> str:
             row = {**row, "b": f"{row['b']} (apart, §7.8)"} if row["task"] in OPENED else row
             lines.append("| " + " | ".join(str(row[k]) for k in ("runtime", "task", "repetition", "run", "ended", "claim", "oma", "b", "b_delivered"))
                          + f" | {row['calls']} | {row['tokens_in']:,} | {row['tokens_out']:,} | {row['cost']:.2f} | {row['seconds']:.0f} |")
+        lines += median_lines(data)
     lines += second_pass_lines(data)
     lines += ["", "Tasks whose runs did not all have the same installed packages (Amendment 12): "
               + (", ".join(data["different_installs"]) or "none"),
@@ -479,7 +792,7 @@ def main() -> int:
     records = load(args.results), load(args.results, "resolution.json")
     reasons = args.results / REASONS
     more = {"second": load(args.results, SECOND_PASS), "reasons": read_json(reasons) if reasons.exists() else {},
-            "stored": stored_bytes(args.results)}
+            "stored": stored_bytes(args.results), "expected": load_predictions()}
     both = {"all": tables(*records, **more), "without_opened": tables(*records, without=OPENED, **more)}
     out, text = args.out or args.results, "\n".join(markdown(data) for data in both.values())
     write_json(out / "tables.json", both)
