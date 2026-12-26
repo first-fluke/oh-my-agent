@@ -2,6 +2,6 @@
 *
 !compare.sh
 !files
-!output-27.6.1.txt
+!output-*.txt
 !setup.sh
 !walkthrough.sh

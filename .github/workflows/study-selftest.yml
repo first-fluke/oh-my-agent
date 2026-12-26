@@ -59,7 +59,7 @@ on:
         type: boolean
         default: false
       asked_again:
-        description: "After the study: ask OMA 27.6.1 and this release, e.g. 29.10.0, about the stored states (results-asked-again.md; no agent)"
+        description: "After the study: ask OMA 27.6.1 and this release, e.g. 29.12.1, about the stored states (results-asked-again.md; no agent)"
         type: string
         default: ""
       demo:
@@ -629,33 +629,35 @@ jobs:
           if-no-files-found: warn
 
   # The container of the demonstration: it is built with the network, and its 13 steps run without one. The job fails if the
-  # output differs from output-27.6.1.txt in more than IDs, process numbers, folders and times.
+  # output differs from the stored one of the release in more than IDs, process numbers, folders and times.
   demo:
-    name: demo (${{ matrix.os }})
+    name: demo (${{ matrix.os }}, ${{ matrix.release }})
     if: ${{ github.event_name == 'workflow_dispatch' && inputs.demo }}
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, ubuntu-24.04-arm] # laptops have both kinds of processor
+        release: ["27.6.1", "29.12.1"]
     runs-on: ${{ matrix.os }}
     env:
       DEMO: docs/artifacts/verified-agent-workflows/demo
+      RELEASE: ${{ matrix.release }}
     steps:
       - uses: actions/checkout@v7
       - name: Build the container
         run: |
-          docker build -t oma-demo "$DEMO"
+          docker build --build-arg OMA="$RELEASE" -t oma-demo "$DEMO"
           docker image ls oma-demo
       - name: Run the 13 steps without a network
         run: time docker run --rm --network none oma-demo > "$RUNNER_TEMP/output.txt"
       - name: Compare the output with the stored one
-        run: '"$DEMO/compare.sh" < "$RUNNER_TEMP/output.txt"'
+        run: '"$DEMO/compare.sh" "$RELEASE" < "$RUNNER_TEMP/output.txt"'
       - name: Upload the output
         if: always()
         uses: actions/upload-artifact@v7.0.2
         with:
-          name: study-demo-${{ matrix.os }}
+          name: study-demo-${{ matrix.os }}-${{ matrix.release }}
           path: ${{ runner.temp }}/output.txt
           if-no-files-found: warn
 

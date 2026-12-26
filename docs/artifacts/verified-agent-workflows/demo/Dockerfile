@@ -14,7 +14,9 @@ RUN apt-get update \
 
 # npm takes no package that is newer than this day, so OMA and node-semver get the same dependencies in every build
 ENV npm_config_before=2026-12-27
-RUN npm install --global --ignore-scripts --no-fund --no-audit oh-my-agent@27.6.1
+# The release of the study. The other one with a stored output is 29.12.1: docker build --build-arg OMA=29.12.1 -t oma-demo .
+ARG OMA=27.6.1
+RUN npm install --global --ignore-scripts --no-fund --no-audit "oh-my-agent@$OMA"
 
 USER node
 RUN mkdir /home/node/demo

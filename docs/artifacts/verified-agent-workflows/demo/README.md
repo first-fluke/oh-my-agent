@@ -51,7 +51,9 @@ docker run --rm --network none oma-demo              # the 13 steps
 docker run --rm -it --network none oma-demo bash     # a shell in the folder node-semver, to type them yourself
 ```
 
-The workflow `Study self-test` does this on amd64 and on arm64 when somebody starts it with the input `demo`, and compares the output with [output-27.6.1.txt](output-27.6.1.txt).
+For the newer release, build it with `--build-arg OMA=29.12.1`.
+
+The workflow `Study self-test` does this with both releases, on amd64 and on arm64, when somebody starts it with the input `demo`. It compares the output with the stored one.
 
 ## What is here
 
@@ -59,7 +61,7 @@ The workflow `Study self-test` does this on amd64 and on arm64 when somebody sta
 |---|---|
 | `setup.sh` | Prepares the folder `node-semver` at commit `1d28d5e`, the base of S10 |
 | `walkthrough.sh` | The 13 steps |
-| `compare.sh` | Compares their output with `output-27.6.1.txt` |
+| `compare.sh` | Compares their output with `output-27.6.1.txt`, or with that of the release in its argument |
 | `Dockerfile`, `.dockerignore` | The container: Node.js 26.15.1 on Debian 12, OMA 27.6.1, and the folder `node-semver` after `setup.sh` |
 | `output-27.6.1.txt`, `output-29.6.0.txt`, `output-29.12.1.txt` | What `walkthrough.sh` printed on Ubuntu on 27 December 2026 |
 | `files/plan-demo.json` | The contract. It has the checks and the inputs of the [study's contract](../study/tasks/S10/), with shorter criteria |
