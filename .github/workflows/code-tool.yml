@@ -30,16 +30,19 @@ jobs:
     concurrency:
       # A newer commit of a pull request makes the older run useless. On main a
       # job goes on to its end, and of the commits that wait behind it GitHub
-      # keeps only the newest. That is enough: each of them has passed the same
-      # checks in its pull request, and here it matters that all of them are
-      # right together. Each system waits for itself: a runner with macOS can
-      # take an hour to come.
+      # keeps only the newest. That is enough: Linux and Windows are asked for
+      # each of them in its pull request, and here it matters that all of them
+      # are right together. macOS is asked only here, so when it fails, look at
+      # every commit since the last one that it has checked. Each system waits
+      # for itself: a runner with macOS can take an hour to come.
       group: code-tool-${{ github.ref }}-${{ matrix.os }}
       cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        # Not macOS for a pull request: that is merged long before a runner has
+        # come, and main and the release would wait behind it.
+        os: ${{ fromJSON(github.event_name == 'pull_request' && '["ubuntu-latest", "windows-latest"]' || '["ubuntu-latest", "windows-latest", "macos-latest"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     env:

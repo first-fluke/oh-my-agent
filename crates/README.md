@@ -444,7 +444,8 @@ The first build compiles about 250 crates of others, most of them for `ty`, and 
 in it are too long for Windows, so say this there once: `git config --global core.longpaths true`.
 
 A commit that changes Rust files formats and lints them when cargo is installed. The workflow
-`code-tool.yml` checks all of it on Linux, macOS and Windows.
+`code-tool.yml` checks all of it: a pull request on Linux and Windows, and main on macOS as well. For a change that
+macOS could see differently, start it by hand on the branch: `gh workflow run code-tool.yml --ref <branch>`.
 
 The checks build the program with `cargo build` like this one, and not as it is released: `cargo build --release` optimises
 all crates together, and that takes much longer. The crates of others are always optimised, because the tests ask `ty`
