@@ -31,7 +31,7 @@ mod loaders;
 mod made;
 mod page;
 
-pub use inside::{Ambient, Rivals};
+pub use inside::{Ambient, Foreign, Rivals, can_count};
 use inside::{Order, Projects};
 use made::Sources;
 use page::Page;
@@ -578,7 +578,8 @@ impl<'q> Graph<'q> {
             } else if can_have_tags(&path) {
                 for spec in &runtimes {
                     let files = graph.others.entry(spec.clone()).or_default();
-                    add(files, number, Sort::Import);
+                    // Not every config adds it.
+                    add(files, number, Sort::Likely);
                     imports.push((Written::Runtime(spec.clone()), Sort::Import));
                 }
             }
@@ -1525,12 +1526,19 @@ impl<'q> Graph<'q> {
 
     /// The import paths that begin with something else, and the files that import them.
     pub fn foreign_paths(&self) -> impl Iterator<Item = (&str, Vec<&ProjectPath>)> {
+        self.foreign().map(|(spec, files)| {
+            let files = files.map(|(file, _)| &self.files[file]);
+            (spec, files.collect())
+        })
+    }
+
+    /// The same with the numbers of the files, and how certain each import is.
+    fn foreign(&self) -> impl Iterator<Item = (&str, impl Iterator<Item = (usize, Sort)>)> {
         let others = self.others.iter();
         let others = others.filter(|(spec, _)| self.own.folder(package(spec)).is_none());
         others.map(|(spec, files)| {
-            let files = files.iter().filter(|(_, sort)| *sort > Sort::Text);
-            let files = files.map(|(file, _)| &self.files[*file]);
-            (spec.as_str(), files.collect())
+            let files = files.iter().copied();
+            (spec.as_str(), files.filter(|(_, sort)| *sort > Sort::Text))
         })
     }
 }
@@ -2210,6 +2218,8 @@ pub struct Part {
     /// The modules to which it adds something without importing them: `declare module "./cart"`. So they do not
     /// come with it.
     pub adds_to: Vec<String>,
+    /// The import paths of which it says what they mean, see [`described`].
+    pub describes: Vec<String>,
 }
 
 impl Part {
@@ -2236,12 +2246,11 @@ impl Part {
             }
         }
         part.for_everyone |= is_for_everyone(path, text);
+        if !part.adds_to.is_empty() && !is_module(path, text) {
+            part.describes = std::mem::take(&mut part.adds_to);
+        }
         let leads = &part.leads;
         part.adds_to.retain(|path| !leads.contains(path));
-        if !part.adds_to.is_empty() && !is_module(path, text) {
-            // These are all that anybody knows of the modules.
-            part.adds_to.clear();
-        }
         part
     }
 }
@@ -2466,6 +2475,10 @@ mod tests {
             ["./a", "b"]
         );
         assert_eq!(adds_to(text), [""; 0]);
+        // In a file that is no module they say all that anybody knows.
+        let describes = |text: &str| Part::new("a.d.ts", text).describes;
+        assert_eq!(describes(&format!("{shown}{text}")), ["./a", "b"]);
+        assert_eq!(describes(&format!("export {{}};\n{text}")), [""; 0]);
         let speaks = |text: &str| Part::new("a.ts", text).for_everyone;
         assert!(speaks("/// <reference types='node' />\nexport {};\n"));
         assert!(speaks("export {};\ndeclare global {}\n") && speaks("declare module '*.svg';\n"));

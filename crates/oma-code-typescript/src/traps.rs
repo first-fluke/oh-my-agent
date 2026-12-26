@@ -107,11 +107,21 @@ pub fn write(text: &str) -> (Project, BTreeMap<String, Marks>) {
     (project, marks)
 }
 
+/// Makes a link to a folder, which is given by its path from the folder of the link.
 fn link(to: &str, path: &Path) {
     #[cfg(unix)]
     std::os::unix::fs::symlink(to, path).unwrap();
+    // Not everybody may make links there, but everybody may make junctions, and so do the package managers.
     #[cfg(windows)]
-    std::os::windows::fs::symlink_dir(to.replace('/', "\\"), path).unwrap();
+    {
+        let with_backslashes = |path: &Path| path.to_string_lossy().replace('/', "\\");
+        let to = path.parent().unwrap().join(to);
+        let mut command = std::process::Command::new("cmd");
+        let command = command.args(["/c", "mklink", "/J"]);
+        let command = command.args([path, &to].map(with_backslashes));
+        let made = command.output().unwrap();
+        assert!(made.status.success(), "{made:?}");
+    }
 }
 
 /// The declaration with this mark.

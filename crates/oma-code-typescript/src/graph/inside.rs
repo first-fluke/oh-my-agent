@@ -24,7 +24,7 @@ use crate::ways::Followed;
 
 mod rivals;
 
-pub use rivals::Rivals;
+pub use rivals::{Rivals, can_count};
 
 /// Projects by their config, and by whether only their own files count.
 pub type Projects<T> = RefCell<HashMap<(Option<String>, bool), T>>;
@@ -43,6 +43,8 @@ pub struct Order {
     certain: Option<u32>,
     /// The files whose imports it follows by other configs than that of the project, by these.
     guests: BTreeMap<Rc<str>, BTreeSet<usize>>,
+    /// The import that it adds to files with tags.
+    runtime: Option<String>,
 }
 
 /// One file on this way.
@@ -56,6 +58,18 @@ struct Stop {
     from: Option<usize>,
     /// Where the imports in it lead.
     next: Vec<usize>,
+}
+
+/// An import path of a file that leads out of the repository.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Foreign<'g> {
+    pub file: &'g ProjectPath,
+    /// Without the ending of a file.
+    pub path: &'g str,
+    /// It is the name in `/// <reference types="node" />`.
+    pub is_types: bool,
+    /// It only looks like an import, see [`Graph::is_import`].
+    is_unsure: bool,
 }
 
 /// Some of the files asked about, and where to begin to read them.
@@ -401,6 +415,57 @@ impl Graph<'_> {
         orders.collect()
     }
 
+    /// The import paths that lead out of the repository from the projects of these files. They come in the order in which
+    /// the compiler comes to the files with them.
+    ///
+    /// # Errors
+    /// The question is over.
+    pub fn foreign_in(&self, files: &BTreeSet<ProjectPath>) -> Result<Vec<Foreign<'_>>, Refusal> {
+        let mut all = Vec::new();
+        for order in self.orders_of(None, files)? {
+            let is_read = |file: usize| order.surely_has(file) && !is_mixed(&self.files[file]);
+            let mut found = Vec::new();
+            for (path, users) in self.foreign() {
+                for (number, sort) in users.filter(|(file, _)| is_read(*file)) {
+                    let file = &self.files[number];
+                    let is_added = order.runtime.as_deref() == Some(path) && can_have_tags(file);
+                    let foreign = Foreign {
+                        file,
+                        path,
+                        is_types: false,
+                        is_unsure: sort == Sort::Likely && !is_added,
+                    };
+                    found.push((order.stops[number].met, foreign));
+                }
+            }
+            for (number, imports) in self.imports.iter().enumerate() {
+                let names = imports.iter().filter_map(|(written, _)| match written {
+                    Written::Types(name) => Some(name),
+                    _ => None,
+                });
+                for path in names.filter(|_| is_read(number)) {
+                    let foreign = Foreign {
+                        file: &self.files[number],
+                        path,
+                        is_types: true,
+                        is_unsure: false,
+                    };
+                    found.push((order.stops[number].met, foreign));
+                }
+            }
+            found.sort_by_key(|(met, _)| *met);
+            all.extend(found.into_iter().map(|(_, foreign)| foreign));
+        }
+        Ok(all)
+    }
+
+    /// Does the compiler find this import in its file, too?
+    pub fn is_import(&self, foreign: &Foreign) -> bool {
+        let written = || Written::Other(foreign.path.to_owned());
+        let number = self.files.binary_search(foreign.file);
+        !foreign.is_unsure || number.is_ok_and(|number| self.read(number).contains(&written()))
+    }
+
     /// The files whose imports the compiler has to follow by other configs when it has the whole projects of these
     /// files, see [`arrange`](Self::arrange), and what a build makes and they import.
     ///
@@ -717,6 +782,7 @@ impl<'f, 'q> Follower<'f, 'q> {
         let graph = self.graph;
         let mut order = Order {
             stops: vec![Stop::default(); graph.files.len()],
+            runtime: self.runtime.clone(),
             ..Order::default()
         };
         // Files that the compiler does not load. They come after all others and so change nothing in their order.

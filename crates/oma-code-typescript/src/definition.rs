@@ -35,12 +35,13 @@ use crate::config::Configs;
 use crate::disk::{Disk, folder, join};
 use crate::doubt::{MOVED, can_change_places};
 use crate::engine::Failure;
-use crate::graph::{self, Graph, Speaking, described, fits, has_only_declarations};
+use crate::graph::{self, Graph, Speaking, can_count, described, fits, has_only_declarations};
 use crate::names::Texts;
 use crate::own::Own;
 use crate::packages;
 use crate::pinned::{self, Kind, Part};
 use crate::program::{Checker, Compiler, File, Handle, Level, Project, Reply};
+use crate::reach::Tour;
 use crate::role::{Role, is_import_path};
 use crate::tree::{Node, Tree};
 use crate::walk::{Behind, Lack, Ordered, Shared, Walk, holds_for_everyone};
@@ -115,6 +116,9 @@ struct Said {
     open: Option<Doubt>,
     /// Which of two files the compiler reads first decides this, and one of them is in the repository.
     needs_order: bool,
+    /// The import paths on the way of which a file of the repository says what they mean, with `declare module "cart"`
+    /// for example. A package can say the same. With everything loaded also those of which nobody says it.
+    modules: BTreeSet<String>,
 }
 
 impl Said {
@@ -358,7 +362,7 @@ impl<'q> Search<'q> {
             {
                 return Ok(step);
             }
-            return Ok(match said.needs_order {
+            return Ok(match said.needs_order || !said.modules.is_empty() {
                 true => Step::Whole,
                 false => Step::Done(said),
             });
@@ -513,6 +517,7 @@ impl<'q> Search<'q> {
     fn say(&self, lead: Lead, behind: &Behind, is_last: bool) -> Reply<Option<Said>> {
         let places = self.places(lead.checker);
         let mut said = Said::default();
+        let mut way: BTreeSet<_> = lead.walk.places().cloned().collect();
         for mut meaning in lead.meanings()? {
             let is_found = !meaning.declared.is_empty();
             let is_enough = match is_found {
@@ -557,6 +562,12 @@ impl<'q> Search<'q> {
                 }
                 _ => {}
             }
+            way.extend(meaning.declared);
+        }
+        said.modules = modules(lead, &Vec::from_iter(way))?;
+        if is_last && said.open.is_some() {
+            // A package that comes in with another one can say what a missing import means.
+            said.modules.append(&mut self.gone(behind));
         }
         Ok(Some(said))
     }
@@ -674,27 +685,37 @@ impl<'q> Search<'q> {
     /// Are packages and files that are not there all that is missing, and does no file say what they have? Then
     /// without a `node_modules` the whole project does not know more.
     fn is_absent(&self, file: &File, behind: &Behind) -> bool {
-        let mut gone = BTreeSet::new();
-        for lack in behind.lacks() {
-            match lack {
-                Lack::Property(_) | Lack::Absent(_) => {}
-                Lack::Package(import) => drop(gone.insert(import.path.clone())),
-                Lack::File(import) => {
-                    let way = self.ways.follow(import);
-                    if way.lost.is_empty() {
-                        return false;
-                    }
-                    let lost = way.lost.iter().chain(&way.foreign);
-                    gone.extend(lost.map(|import| import.path.clone()));
-                }
-                _ => return false,
-            }
+        let is_gone = |lack: &Lack| match lack {
+            Lack::Property(_) | Lack::Absent(_) | Lack::Package(_) => true,
+            Lack::File(import) => !self.ways.follow(import).lost.is_empty(),
+            _ => false,
+        };
+        if !behind.lacks().all(is_gone) {
+            return false;
         }
+        let gone = self.gone(behind);
         let is_described = |spec: &String| {
             let mut described = self.described().iter();
             described.any(|name| fits(name, spec))
         };
         !gone.is_empty() && !self.has_packages(file) && !gone.iter().any(is_described)
+    }
+
+    /// The import paths that are missing on the way.
+    fn gone(&self, behind: &Behind) -> BTreeSet<String> {
+        let mut gone = BTreeSet::new();
+        for lack in behind.lacks() {
+            match lack {
+                Lack::Package(import) => drop(gone.insert(import.path.clone())),
+                Lack::File(import) => {
+                    let way = self.ways.follow(import);
+                    let lost = way.lost.iter().chain(&way.foreign);
+                    gone.extend(lost.map(|import| import.path.clone()));
+                }
+                _ => {}
+            }
+        }
+        gone
     }
 
     /// The import paths of which the declarations of the repository say what they mean, see [`described`].
@@ -706,6 +727,23 @@ impl<'q> Search<'q> {
             let all = texts.flat_map(|(file, text)| described(file.as_str(), text.as_str()));
             all.collect()
         })
+    }
+
+    /// The files with which those of packages come into a project that say what one of these import paths means.
+    fn describing<'g>(
+        &self,
+        graph: &'g Graph,
+        config: Option<&str>,
+        files: &BTreeSet<ProjectPath>,
+        modules: &BTreeSet<String>,
+    ) -> Result<BTreeSet<&'g ProjectPath>, Refusal> {
+        if modules.is_empty() {
+            return Ok(BTreeSet::new());
+        }
+        let config = config.map(|config| self.configs.read(config));
+        let counts = |path: &String| modules.iter().any(|module| can_count(path, module));
+        let is_wanted = |part: &graph::Part| part.describes.iter().any(counts);
+        Tour::new(self.context, self.disk, self.ways, config).first(graph, files, is_wanted)
     }
 
     /// Answers places with everything that their project has, and what holds for everyone there.
@@ -724,28 +762,45 @@ impl<'q> Search<'q> {
             let group = (one.project.config.clone(), graph.around(&one.file)?);
             groups.entry(group).or_default().push(one);
         }
-        for ((config, ambient), open) in groups {
+        for ((config, ambient), mut open) in groups {
             // What a place needs is not always imported: `declare module "./cart"` does not load that file.
             let needed = open.iter().flat_map(|one| &one.project.others);
             let outside = open.iter().flat_map(|one| &one.project.outside);
-            let files = open.iter().map(|one| one.file.clone()).collect();
-            let others = ambient.files.iter().chain(needed).cloned().collect();
-            let followed = graph.guests(None, &files)?;
             let mut project = Project {
-                order: graph.arrange(None, &files, &others, true)?,
-                files,
-                others,
+                files: open.iter().map(|one| one.file.clone()).collect(),
+                others: ambient.files.iter().chain(needed).cloned().collect(),
                 outside: outside.cloned().collect(),
                 options: self.ways.options(config.as_deref()),
                 packages: packages::speaking(self.disk, self.configs, graph, config.as_deref()),
                 config,
                 ..Project::default()
             };
-            project.guests = self.ways.guests(&project, followed);
-            compiler.load(Level::Everything, vec![project])?;
-            let checker = Checker::new(compiler, &compiler.programs()[0]);
-            for mut one in open {
-                said[one.number] = self.look_wholly(checker, &mut one)?;
+            let mut known = BTreeSet::new();
+            loop {
+                let Project { files, others, .. } = &project;
+                let followed = graph.guests(None, files)?;
+                project.order = graph.arrange(None, files, others, true)?;
+                project.guests = self.ways.guests(&project, followed);
+                compiler.load(Level::Everything, vec![project.clone()])?;
+                let checker = Checker::new(compiler, &compiler.programs()[0]);
+                let mut modules = BTreeSet::new();
+                for one in &mut open {
+                    said[one.number] = self.look_wholly(checker, one)?;
+                    modules.append(&mut said[one.number].modules);
+                }
+                modules.retain(|module| known.insert(module.clone()));
+                let config = project.config.as_deref();
+                let mut new = Vec::new();
+                for file in self.describing(graph, config, &project.files, &modules)? {
+                    if checker.find(|| checker.has_own(file))? != Ok(true) {
+                        new.push(file.clone());
+                    }
+                }
+                if new.is_empty() {
+                    break;
+                }
+                // With it the package comes at its turn.
+                project.others.extend(new);
             }
         }
         Ok(())
@@ -797,6 +852,37 @@ fn one_of_each<'d>(checker: Checker, declared: &'d [Handle]) -> Reply<Vec<&'d Ha
         found.push(first);
     }
     Ok(found)
+}
+
+/// The import paths of which files of the repository say at these places what they mean. `places`: in their order.
+fn modules(lead: Lead, places: &[Handle]) -> Reply<BTreeSet<String>> {
+    let mut modules = BTreeSet::new();
+    for places in places.chunk_by(|one, other| one.file() == other.file()) {
+        let key = places[0].file();
+        if lead.checker.path(key).is_none() {
+            continue;
+        }
+        let file = lead.checker.file_by(key)?;
+        // A module only adds to what there is already.
+        if file.tree.is_module() {
+            continue;
+        }
+        let is_here = file.key == lead.file.key;
+        for place in places {
+            let node = file.node(place);
+            let module = match node.is_named_module() {
+                true => Some(node),
+                false => node.named_module(),
+            };
+            // What stands in the same one counts in any order.
+            let is_around = |module: &Node| {
+                is_here && (module.begin()..module.end()).contains(&lead.name.begin())
+            };
+            let module = module.filter(|module| !is_around(module));
+            modules.extend(module.map(|module| module.child(Part::Name).text().into_owned()));
+        }
+    }
+    Ok(modules)
 }
 
 /// Can the real library help, or a package?

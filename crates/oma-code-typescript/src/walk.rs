@@ -496,6 +496,11 @@ impl<'q> Walk<'q> {
         self.ways.extend(project, imports)
     }
 
+    /// The places through which it went, also those in packages.
+    pub fn places(&self) -> impl Iterator<Item = &Handle> {
+        self.looked().map(|(step, _)| step.at())
+    }
+
     /// The names of what is on the way. Another file can add to it, although nothing imports that file:
     /// `declare module "./cart" { interface Cart { total: number } }`.
     pub fn declares(&self) -> impl Iterator<Item = &str> {

@@ -1,0 +1,125 @@
+
+A package says what some imports mean, and a file of the repository says the same. What both of them have the compiler takes
+from the one that it reads first, and it reads the package where it comes to the first import that leads there.
+=== node_modules/kit/client.d.ts
+declare module "*.png" { const logo: { total: string }; export default logo; }
+declare module "cart" { export const total: string, far: string; export interface Cart { total: string; } }
+=== node_modules/tool/index.d.ts
+/// <reference types="kit/client" />
+export declare const tool: number;
+=== first/tsconfig.json
+{ "include": ["src", "types"] }
+=== first/src/early.ts
+import "kit/client";
+=== first/src/main.ts
+import logo from "./logo.png";
+import { far, near, total, type Cart } from "cart";
+export const sum = (cart: Cart) => [logo.total, far, near, total, cart.total, cart.price];
+=== first/types/kinds.d.ts
+declare module "*.png" { const logo: { total: number }; export default logo; }
+declare module "cart" { export const total: number, near: number; export interface Cart { price: number; } }
+=== last/tsconfig.json
+{ "include": ["types", "src"] }
+=== last/src/early.ts
+import "kit/client";
+=== last/src/main.ts
+import logo from "./logo.png";
+import { far, near, total, type Cart } from "cart";
+export const sum = (cart: Cart) => [logo.total, far, near, total, cart.total, cart.price];
+=== last/types/kinds.d.ts
+declare module "*.png" { const logo: { total: number }; export default logo; }
+declare module "cart" { export const total: number, near: number; export interface Cart { price: number; } }
+=== behind/tsconfig.json
+{ "include": ["src", "types"] }
+=== behind/src/early.ts
+// It comes in with another package.
+export { tool } from "tool";
+=== behind/src/main.ts
+import logo from "./logo.png";
+import { far, near, total, type Cart } from "cart";
+export const sum = (cart: Cart) => [logo.total, far, near, total, cart.total, cart.price];
+=== behind/types/kinds.d.ts
+declare module "*.png" { const logo: { total: number }; export default logo; }
+declare module "cart" { export const total: number, near: number; export interface Cart { price: number; } }
+=== sooner/tsconfig.json
+{ "include": ["src", "types"] }
+=== sooner/src/early.ts
+/// <reference path="../types/kinds.d.ts" />
+import "kit/client";
+=== sooner/src/main.ts
+import logo from "./logo.png";
+import { far, near, total, type Cart } from "cart";
+export const sum = (cart: Cart) => [logo.total, far, near, total, cart.total, cart.price];
+=== sooner/types/kinds.d.ts
+declare module "*.png" { const logo: { total: number }; export default logo; }
+declare module "cart" { export const total: number, near: number; export interface Cart { price: number; } }
+=== later/tsconfig.json
+{ "include": ["src", "types"] }
+=== later/src/early.ts
+import "kit/client";
+import "./more";
+=== later/src/more.ts
+/// <reference path="../types/kinds.d.ts" />
+export {};
+=== later/src/main.ts
+import logo from "./logo.png";
+import { far, near, total, type Cart } from "cart";
+export const sum = (cart: Cart) => [logo.total, far, near, total, cart.total, cart.price];
+=== later/types/kinds.d.ts
+declare module "*.png" { const logo: { total: number }; export default logo; }
+declare module "cart" { export const total: number, near: number; export interface Cart { price: number; } }
+=== said/tsconfig.json
+{ "include": ["src", "types"] }
+=== said/src/early.ts
+// Only a text has the import here.
+export const how = `
+import "kit/client";
+`;
+=== said/src/late.ts
+/// <reference path="../types/kinds.d.ts" />
+import "kit/client";
+=== said/src/main.ts
+import logo from "./logo.png";
+import { far, near, total, type Cart } from "cart";
+export const sum = (cart: Cart) => [logo.total, far, near, total, cart.total, cart.price];
+=== said/types/kinds.d.ts
+declare module "*.png" { const logo: { total: number }; export default logo; }
+declare module "cart" { export const total: number, near: number; export interface Cart { price: number; } }
+=== config/tsconfig.json
+{ "compilerOptions": { "types": ["kit/client"] }, "include": ["src", "types"] }
+=== config/src/main.ts
+// What a config names comes behind all files.
+import logo from "./logo.png";
+import { far, near, total, type Cart } from "cart";
+export const sum = (cart: Cart) => [logo.total, far, near, total, cart.total, cart.price];
+=== config/types/kinds.d.ts
+declare module "*.png" { const logo: { total: number }; export default logo; }
+declare module "cart" { export const total: number, near: number; export interface Cart { price: number; } }
+=== near/tsconfig.json
+{ "include": ["app", "src", "types"] }
+=== near/app/node_modules/kit/client.d.ts
+// The file beside it has a package of its own.
+declare module "*.png" { const logo: { total: bigint }; export default logo; }
+declare module "cart" { export const total: bigint, far: bigint; export interface Cart { total: bigint; } }
+=== near/app/early.ts
+import "kit/client";
+=== near/src/main.ts
+import logo from "./logo.png";
+import { far, near, total, type Cart } from "cart";
+export const sum = (cart: Cart) => [logo.total, far, near, total, cart.total, cart.price];
+=== near/types/kinds.d.ts
+declare module "*.png" { const logo: { total: number }; export default logo; }
+declare module "cart" { export const total: number, near: number; export interface Cart { price: number; } }
+=== whole/tsconfig.json
+{ "include": ["types", "src"] }
+=== whole/node_modules/icons/names.d.ts
+declare module "icons/cart" { const icon: { total: string }; export default icon; }
+=== whole/src/late.ts
+import "icons/names";
+=== whole/src/main.ts
+// Who names the whole path counts, also when it comes last.
+import icon from "icons/cart";
+import other from "icons/shop";
+export const sum = [icon.total, other.total];
+=== whole/types/icons.d.ts
+declare module "icons/*" { const icon: { total: number }; export default icon; }

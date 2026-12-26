@@ -11,7 +11,7 @@ use std::slice;
 
 use oma_code_core::{ProjectPath, Refusal};
 
-use super::super::{Graph, Sort};
+use super::super::{Graph, Sort, fits};
 
 /// The other files that say what an import means about which the file of a declaration says something, too.
 #[derive(Debug, PartialEq, Eq)]
@@ -28,6 +28,17 @@ pub struct Behind {
     pub is_inside: bool,
     /// The other projects with both, each with other rivals in front. Nothing when it comes first in one of them.
     pub elsewhere: Option<Vec<Rc<str>>>,
+}
+
+/// Two files say what imports mean, each with one of these paths in `declare module`. Can there be an import for which the
+/// first one counts, at least when the compiler reads it first?
+pub fn can_count(one: &str, other: &str) -> bool {
+    match (one.split_once('*'), other.split_once('*')) {
+        (Some(one), Some(other)) => one.0.len() >= other.0.len() && meet(one, other),
+        // A path without a star counts more than any pattern.
+        (None, Some(_)) => fits(other, one),
+        (_, None) => fits(one, other),
+    }
 }
 
 /// Can one import path fit both of these patterns? Each is the text in front of the star, and the text behind it.
@@ -156,6 +167,26 @@ mod tests {
             let parts = [one, other].map(|pattern| pattern.split_once('*').unwrap());
             assert_eq!(meet(parts[0], parts[1]), expected, "{one} {other}");
             assert_eq!(meet(parts[1], parts[0]), expected, "{other} {one}");
+        }
+    }
+
+    #[test]
+    fn whose_path_can_count() {
+        for (one, other, expected) in [
+            ("*.png", "*.png", true),
+            // The longer text in front of the star counts, and nothing else.
+            ("*.png", "icons/*", false),
+            ("icons/*", "*.png", true),
+            ("*.svg", "*.png", false),
+            ("cart", "cart", true),
+            ("cart", "*", true),
+            ("cart", "shop", false),
+            ("cart.png", "*.png", true),
+            ("cart.svg", "*.png", false),
+            // Nobody has found `cart` yet.
+            ("*", "cart", true),
+        ] {
+            assert_eq!(can_count(one, other), expected, "{one} {other}");
         }
     }
 

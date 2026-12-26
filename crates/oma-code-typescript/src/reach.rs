@@ -5,30 +5,32 @@
 //! those imports, at whatever depth. So the texts are followed from file to file, as the compiler does it. What
 //! lies deep in packages is much more than the rest, and hardly ever says something that is missing elsewhere.
 
-use std::collections::{BTreeSet, HashMap, HashSet};
+mod finder;
+mod tour;
+
+pub use finder::Finder;
+pub use tour::Tour;
+
+use std::collections::{BTreeSet, HashSet};
 use std::path::Path;
 use std::rc::Rc;
 
 use oma_code_core::{Context, Refusal, parallel_while};
-use serde_json::Value;
 
 use crate::config::Config;
-use crate::disk::{Disk, bare, folder, join, upward};
+use crate::disk::{Disk, bare, folder, join};
 use crate::graph::Part;
 use crate::ways::Ways;
 
 pub struct Reach<'q> {
     context: &'q Context,
-    disk: &'q Disk<'q>,
     ways: &'q Ways<'q>,
-    config: Option<Rc<Config>>,
+    finder: Finder<'q>,
     /// The paths of all files that the project is known to have, without their endings.
     known: HashSet<String>,
-    /// The import paths of packages that were looked up, with the place where a file finds its packages, and
-    /// whether only their types were asked for.
+    /// The import paths of packages that were looked up, with the [place](Finder::place) of the file, and whether only
+    /// their types were asked for.
     asked: HashSet<(Rc<str>, String, bool)>,
-    /// That place, for the files in a folder: what holds the nearest `node_modules`.
-    places: HashMap<String, Rc<str>>,
     /// Files of packages that were read, and nobody has looked yet where they lead.
     edge: Vec<(String, Part)>,
     /// Those that declare something for everyone.
@@ -51,12 +53,10 @@ impl<'q> Reach<'q> {
     ) -> Result<Self, Refusal> {
         let mut reach = Self {
             context,
-            disk,
             ways,
-            config,
+            finder: Finder::new(disk, ways, config),
             known: HashSet::new(),
             asked: HashSet::new(),
-            places: HashMap::new(),
             edge: Vec::new(),
             speaking: Vec::new(),
             adding: Vec::new(),
@@ -98,7 +98,7 @@ impl<'q> Reach<'q> {
     /// The question is over.
     pub fn added_to(&mut self) -> Result<Vec<String>, Refusal> {
         let files = self.adding.iter().filter_map(|(file, path)| {
-            let found = self.means(folder(file)?, path);
+            let found = self.finder.means(folder(file)?, path);
             // A package can also name itself.
             found.or_else(|| self.ways.module(file, path))
         });
@@ -174,45 +174,28 @@ impl<'q> Reach<'q> {
         found
     }
 
-    /// The file that an import path means in a folder, when nobody has seen it yet. It has to be one that the
-    /// compiler finds by itself.
+    /// The file that an import path means in a folder, when nobody has seen it yet.
     fn lead(&mut self, home: &str, path: &str) -> Option<String> {
         let is_seen = if path.starts_with(['.', '/']) {
             self.has(&join(home, path))
         } else {
-            let place = self.place(home);
+            let place = self.finder.place(home);
             !self.asked.insert((place, path.to_owned(), false))
         };
         if is_seen {
             return None;
         }
-        self.means(home, path).filter(|file| self.is_new(file))
-    }
-
-    /// The file that an import path means in a folder.
-    fn means(&self, home: &str, path: &str) -> Option<String> {
-        let file = if path.starts_with(['.', '/']) {
-            self.disk.source(&join(home, path))
-        } else {
-            let config = self.config.as_deref();
-            let conditions = config.and_then(|config| config.options().get("customConditions"));
-            let conditions = conditions
-                .and_then(Value::as_array)
-                .map_or(&[][..], Vec::as_slice);
-            let by_config = config.and_then(|config| self.ways.by_paths(config, path));
-            by_config.or_else(|| self.ways.types(home, path, Some(conditions)))
-        };
-        // JSON says nothing to anybody who does not import it.
-        file.filter(|file| !file.ends_with(".json"))
+        let file = self.finder.means(home, path);
+        file.filter(|file| self.is_new(file))
     }
 
     /// The same for `/// <reference types="node" />`.
     fn types(&mut self, home: &str, name: &str) -> Option<String> {
-        let place = self.place(home);
+        let place = self.finder.place(home);
         if !self.asked.insert((place, name.to_owned(), true)) {
             return None;
         }
-        let file = self.ways.referred(self.config.as_deref(), home, name);
+        let file = self.finder.types(home, name);
         file.filter(|file| self.is_new(file))
     }
 
@@ -224,17 +207,6 @@ impl<'q> Reach<'q> {
             self.known.insert(folder.to_owned());
         }
         self.known.insert(bare.to_owned())
-    }
-
-    fn place(&mut self, home: &str) -> Rc<str> {
-        if let Some(known) = self.places.get(home) {
-            return known.clone();
-        }
-        let mut folders = upward(home);
-        let place = folders.find(|at| self.disk.is_folder(&join(at, "node_modules")));
-        let place: Rc<str> = place.unwrap_or_default().into();
-        self.places.insert(home.to_owned(), place.clone());
-        place
     }
 }
 

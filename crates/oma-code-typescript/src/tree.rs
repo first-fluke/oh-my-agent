@@ -306,6 +306,16 @@ impl<'t> Node<'t> {
         all.take_while(|node| !node.is_missing())
     }
 
+    /// Is it a `declare module "kit"`?
+    pub fn is_named_module(self) -> bool {
+        self.kind() == Kind::MODULE_DECLARATION && self.child(Part::Name).is_quoted()
+    }
+
+    /// The `declare module "kit"` around it.
+    pub fn named_module(self) -> Option<Self> {
+        self.above().find(|at| at.is_named_module())
+    }
+
     /// Is it a name, or a number that stands for one?
     pub fn is_word(self) -> bool {
         let words = [
