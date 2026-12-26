@@ -9,6 +9,7 @@
 //! other files as well, and [`walk`](crate::walk) finds out for which imports that matters.
 
 use std::cell::{OnceCell, RefCell};
+use std::cmp::Reverse;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
@@ -20,6 +21,7 @@ use oma_code_core::{Language, ProjectPath, Why};
 use crate::environment::{End, Installed, layout};
 use crate::files::{Files, Module, PACKAGE, PROJECT, Where, inside, joined};
 use crate::influence::KEYWORDS;
+use crate::search_path::{self, Change, Changing, Place, When};
 use crate::settings::Folders;
 use crate::setup::Step;
 use crate::tokens::{Import, Tokens};
@@ -52,6 +54,11 @@ pub struct Around<'f> {
     /// How the files below plain folders import what lies in these.
     taken: RefCell<HashMap<ProjectPath, Rc<Taken>>>,
     places: RefCell<HashMap<ProjectPath, Rc<Surroundings>>>,
+    /// What the files do to the folders in which Python looks.
+    changes: RefCell<HashMap<ProjectPath, Rc<Vec<Change>>>>,
+    /// Which files do it, by themselves or by what they import, and which can find it done.
+    changing: RefCell<HashMap<ProjectPath, bool>>,
+    changed: RefCell<HashMap<ProjectPath, bool>>,
     /// Where the imports of a file lead.
     leads: RefCell<HashMap<ProjectPath, LeadsByImport>>,
 }
@@ -78,14 +85,19 @@ struct Surroundings {
     known: RefCell<HashMap<String, bool>>,
     /// Every `conftest.py` that pytest reads for a file here.
     settings: OnceCell<Vec<ProjectPath>>,
+    /// The files of the packages around a file here. Python reads them before it.
+    packages: OnceCell<Vec<ProjectPath>>,
 }
 
 /// A folder in which Python can look for what a file imports.
+#[derive(Clone)]
 struct Near {
     folder: ProjectPath,
     /// Nobody can tell which one comes first of those with the same number.
     level: usize,
     cause: Cause,
+    /// Can any other one come before it, because somebody has changed their order?
+    is_open: bool,
 }
 
 /// Why Python looks into a folder.
@@ -97,6 +109,16 @@ enum Cause {
     Package,
     /// None is known. Somebody can start a program there.
     Unknown,
+    /// A file says so, as with `sys.path.insert(0, "app")`.
+    Given,
+    /// A file says so about some folder, and nobody knows which one it is.
+    Guess,
+}
+
+impl Cause {
+    fn is_known(self) -> bool {
+        !matches!(self, Self::Unknown | Self::Guess)
+    }
 }
 
 /// How the files below a plain folder import what lies in it.
@@ -336,6 +358,9 @@ impl<'f> Around<'f> {
             sources: OnceCell::new(),
             taken: RefCell::default(),
             places: RefCell::default(),
+            changes: RefCell::default(),
+            changing: RefCell::default(),
+            changed: RefCell::default(),
             leads: RefCell::default(),
         }
     }
@@ -352,10 +377,16 @@ impl<'f> Around<'f> {
         settings.filter(|file| *file != path).cloned().collect()
     }
 
-    /// How far this folder is from a file, among those from which it can import something.
-    pub fn distance(&self, path: &ProjectPath, folder: &ProjectPath) -> Option<usize> {
+    /// How far this folder is from a file, among those from which it can import something. What a file puts in front of
+    /// them comes first.
+    pub fn distance(&self, path: &ProjectPath, folder: &ProjectPath) -> Option<(bool, usize)> {
         let around = self.surroundings(path);
-        around.near.iter().position(|near| near.folder == *folder)
+        let place = around.near.iter().position(|near| near.folder == *folder);
+        place.map(|place| (true, place)).or_else(|| {
+            let changes = self.changes_before(path, None).concat();
+            let is_it = |change: &Change| change.folder.as_ref() == Some(folder);
+            Some((false, changes.iter().position(is_it)?))
+        })
     }
 
     /// Where an import of a file leads, and the further modules that `ty` got with it.
@@ -373,7 +404,8 @@ impl<'f> Around<'f> {
         let further = further.map(|module| (module.iter().map(String::as_str).collect(), vec![]));
         let modules = tokens.modules(import).into_iter().chain(further);
         let leads = modules.flat_map(|(module, names)| {
-            self.follow(path, (import.dots, import.star), &module, &names)
+            let place = (path, Some(begin.0));
+            self.follow(place, (import.dots, import.star), &module, &names)
         });
         let leads = Rc::new(leads.collect());
         let mut known = self.leads.borrow_mut();
@@ -385,7 +417,7 @@ impl<'f> Around<'f> {
     /// The same for the plugins that a file names for pytest.
     pub fn plugins(&self, path: &ProjectPath, tokens: &Tokens) -> Leads {
         let plugins = tokens.plugins().into_iter();
-        let leads = plugins.flat_map(|module| self.follow(path, (0, true), &module, &[]));
+        let leads = plugins.flat_map(|module| self.follow((path, None), (0, true), &module, &[]));
         // The file itself gets no names from them.
         let leads = leads.map(|lead| Lead {
             star: false,
@@ -607,10 +639,11 @@ impl<'f> Around<'f> {
         })
     }
 
-    /// Where an import leads that names a module, or some of what lies in it.
+    /// Where an import leads that names a module, or some of what lies in it. Without an offset it is one that comes when
+    /// the whole file has been read.
     fn follow(
         &self,
-        path: &ProjectPath,
+        (path, begin): (&ProjectPath, Option<usize>),
         (dots, star): (usize, bool),
         module: &[&str],
         names: &[&str],
@@ -627,12 +660,24 @@ impl<'f> Around<'f> {
         };
         // Most modules are in none of the folders around a file.
         let is_built_in = matches!(module, [name] if BUILT_IN.contains(name));
-        if dots == 0 && (is_built_in || !self.is_around(path, module[0])) {
+        let is_moved = |module: &[&str]| self.moved((path, begin), module).is_some();
+        let mut parts = names.iter().map(|name| [module, &[*name]].concat());
+        let mut is_gone = || {
+            !self.is_around(path, module[0])
+                && !is_moved(module)
+                && !parts.any(|module| is_moved(&module))
+        };
+        if dots == 0 && (is_built_in || is_gone()) {
             return vec![foreign(names)];
         }
+        let around = self.surroundings(path);
         let lead = |module: &[&str], names: &[&str], star| {
             let (meant, way) = match dots {
-                0 => self.absolute(path, module, names, star)?,
+                0 => {
+                    let moved = self.moved((path, begin), module);
+                    let near = moved.as_deref().unwrap_or(&around.near);
+                    self.absolute((path, near), module, names, star)?
+                }
                 _ => self.relative(path, dots, module)?,
             };
             // `import a.b` gives `a`, and `b` through it.
@@ -683,7 +728,7 @@ impl<'f> Around<'f> {
     /// package of the project.
     fn absolute(
         &self,
-        path: &ProjectPath,
+        (path, near): (&ProjectPath, &[Near]),
         module: &[&str],
         names: &[&str],
         star: bool,
@@ -693,7 +738,8 @@ impl<'f> Around<'f> {
         let is_standard = is_standard(module);
         let has = |there: &str| self.has(there, module, names, star);
         let around = self.surroundings(path);
-        let candidates = self.candidates(&around, path, (module, names, star), found.as_ref());
+        let nears = (near, &around.inner[..]);
+        let candidates = self.candidates(nears, path, (module, names, star), found.as_ref());
         let mut candidates = candidates.into_iter();
         if let Some((near, there)) = candidates.next() {
             // A package hides a plain folder in every order.
@@ -705,6 +751,10 @@ impl<'f> Around<'f> {
             if is_standard && !is_clear() {
                 return Some((None, Way::or(there)));
             }
+            if near.cause == Cause::Guess {
+                let other = candidates.next();
+                return Some((other.map(|(_, other)| other), Way::or(there)));
+            }
             // What a package takes from itself is never one that is installed.
             let is_own = || {
                 let own = ProjectPath::new(&joined(&near.folder, &module[..1]));
@@ -713,7 +763,9 @@ impl<'f> Around<'f> {
                     kind == Some(Module::Package) && path.is_within(&own)
                 })
             };
-            let is_first = near.cause == Cause::First || self.is_named(&near.folder) || is_own();
+            let is_given = near.cause == Cause::Given && !near.is_open;
+            let is_first =
+                near.cause == Cause::First || is_given || self.is_named(&near.folder) || is_own();
             if (is_plain || !is_first) && self.is_installed(module, names, &there) {
                 return Some((None, Way::or(there)));
             }
@@ -726,12 +778,13 @@ impl<'f> Around<'f> {
             });
             let other = other.or_else(|| {
                 let hiding =
-                    is_plain.then(|| self.hiding(&around, &near.folder, (module, names, star)));
+                    is_plain.then(|| self.hiding(nears.0, &near.folder, (module, names, star)));
                 hiding.flatten()
             });
             // A test or a program can begin between the file and its sources.
             let other = other.or_else(|| {
-                let inner = around.inner.iter().filter(|_| near.level > 0);
+                let inner = around.inner.iter();
+                let inner = inner.filter(|_| near.level > 0 && !is_given);
                 let mut inner = inner.filter_map(|near| self.inside(&near.folder, module));
                 inner.find(|other| has(other) && !self.needs_another(other, (module, names, star)))
             });
@@ -783,7 +836,7 @@ impl<'f> Around<'f> {
     /// which of them comes first.
     fn candidates<'n>(
         &self,
-        around: &'n Surroundings,
+        (near, inner): (&'n [Near], &'n [Near]),
         path: &ProjectPath,
         (module, names, star): (&[&str], &[&str], bool),
         found: Option<&Hit>,
@@ -821,7 +874,7 @@ impl<'f> Around<'f> {
         // A program that is started in such a folder finds what lies there before the modules of Python. The names that are
         // taken from the module say themselves whether it can be this one.
         let is_bare = module.len() == 1 && names.is_empty() && !star;
-        let inner = around.inner.iter().filter(|Near { folder, .. }| {
+        let inner = inner.iter().filter(|Near { folder, .. }| {
             is_standard(module)
                 && self.has_name(folder, module[0])
                 && (!is_bare || self.is_started(folder, path))
@@ -830,11 +883,11 @@ impl<'f> Around<'f> {
         let can_be_other = is_standard(module) || self.installed(&module[..1]).is_some();
         let is_place = |near: &&Near| {
             !can_be_other
-                || near.cause == Cause::Package
+                || matches!(near.cause, Cause::Package | Cause::Given)
                 || !self.has_name(&near.folder, module[0])
                 || !self.is_part(&near.folder, path)
         };
-        let mut near = around.near.iter().chain(inner).filter(is_place);
+        let mut near = near.iter().chain(inner).filter(is_place);
         let Some(nearest) = near.find_map(inside) else {
             return vec![];
         };
@@ -844,7 +897,8 @@ impl<'f> Around<'f> {
             return vec![];
         }
         let Near { level, cause, .. } = *nearest.0;
-        let others = near.take_while(|near| cause == Cause::Unknown || near.level == level);
+        let is_open = nearest.0.is_open || cause == Cause::Unknown;
+        let others = near.take_while(|near| is_open || near.level == level);
         let mut all: Vec<_> = iter::once(nearest)
             .chain(others.filter_map(inside))
             .collect();
@@ -862,7 +916,7 @@ impl<'f> Around<'f> {
             // A package hides a plain folder in every order, but not when others with its name belong to it, or when nobody
             // knows whether Python looks into its folder.
             let near = all.iter().map(|(near, ..)| *near);
-            let known = near.clone().filter(|near| near.cause != Cause::Unknown);
+            let known = near.clone().filter(|near| near.cause.is_known());
             let known = known.map(|near| Where::of(&near.folder));
             let mut ends = near.map(|near| {
                 let order = iter::once(Where::of(&near.folder)).chain(known.clone());
@@ -886,7 +940,7 @@ impl<'f> Around<'f> {
     /// lies. The one in the folder that Python searches first does it also when it does not have the module.
     fn hiding(
         &self,
-        around: &Surroundings,
+        all: &[Near],
         near: &ProjectPath,
         (module, names, star): (&[&str], &[&str], bool),
     ) -> Option<String> {
@@ -899,8 +953,8 @@ impl<'f> Around<'f> {
                 _ => None,
             }
         };
-        let known = around.near.iter();
-        let known = known.filter(|near| near.cause != Cause::Unknown);
+        let known = all.iter().filter(|near| near.cause.is_known());
+        let first = &all.first()?.folder;
         // Of the others only those can do it that have a file or a package for a part of the module.
         let mut hiding = BTreeSet::new();
         for count in 1..=module.len() {
@@ -920,10 +974,7 @@ impl<'f> Around<'f> {
                 self.has(&there, package, &[*name], false).then_some(there)
             })
         });
-        other.or_else(|| {
-            let first = &around.near.first()?.folder;
-            (1..=module.len()).find_map(|count| hides(first, &module[..count]))
-        })
+        other.or_else(|| (1..=module.len()).find_map(|count| hides(first, &module[..count])))
     }
 
     /// Can a program that is started in this folder come to a file that lies deeper? Then a file there imports something in
@@ -1026,7 +1077,8 @@ impl<'f> Around<'f> {
             let found = found?;
             // Parts of a package that shares its name lie in other folders as well.
             if folders.is_shared(&Where::of(package)) {
-                return self.absolute(path, &self.whole(&[], path, dots, module)?, &[], false);
+                let whole = self.whole(&[], path, dots, module)?;
+                return self.absolute((path, &around.near), &whole, &[], false);
             }
             // What has the same name in another folder is not meant.
             return Some((None, Way::Unsure(Some(found))));
@@ -1243,14 +1295,18 @@ impl<'f> Around<'f> {
         if module.is_empty() {
             return None;
         }
-        let leads = self.follow(path, (0, false), module, &[]);
+        let leads = self.follow((path, None), (0, false), module, &[]);
         let [lead] = leads.as_slice() else {
             return None;
         };
         if self.depends_on_order(lead) {
             return None;
         }
-        Some(lead.end().ok()?.map(str::to_owned))
+        match lead.end() {
+            Ok(there) => Some(there.map(str::to_owned)),
+            // Only a folder that nobody knows can have it.
+            Err(_) => (!self.has_module(path, module[0])).then_some(None),
+        }
     }
 
     /// Can this file import a file or a package with this name from the project? A plain folder can also have the name of
@@ -1456,6 +1512,7 @@ impl<'f> Around<'f> {
             folder: folder.clone(),
             level,
             cause,
+            is_open: false,
         };
         let mut add = |folder: &ProjectPath, level, cause| {
             if near.iter().all(|known| known.folder != *folder) {
@@ -1510,9 +1567,381 @@ impl<'f> Around<'f> {
             above,
             known: RefCell::default(),
             settings: OnceCell::new(),
+            packages: OnceCell::new(),
         });
         self.places.borrow_mut().insert(folder, around.clone());
         around
+    }
+
+    /// Where Python looks for a module when it comes to an import, after somebody has changed that. Nothing when it makes no
+    /// difference: nobody has done it, or the project has only one module with this name, and that is found anyway.
+    fn moved(
+        &self,
+        (path, begin): (&ProjectPath, Option<usize>),
+        module: &[&str],
+    ) -> Option<Vec<Near>> {
+        let around = self.surroundings(path);
+        let having = || {
+            let having = self.files.with_module(module);
+            let is_near = |folder: &ProjectPath| {
+                let mut near = around.near.iter().map(|near| &near.folder);
+                near.any(|near| near == folder) || self.seen.0.contains(folder)
+            };
+            let is_found = having.len() == 1 && is_near(&having[0]);
+            (!having.is_empty() && !is_found).then_some(having)
+        };
+        if !self.can_be_changed(path) {
+            return None;
+        }
+        // Without a list of all files somebody has to give a reason to make one.
+        let known = self.files.is_listed().then(having);
+        if known == Some(None) {
+            return None;
+        }
+        // The package around the file is there already.
+        let own = self.packages_around(path).last();
+        if own.is_some_and(|own| own.name() == module[0]) {
+            return None;
+        }
+        let begin = self.first_import((path, begin), module[0]);
+        let [front, behind] = self.changes_before(path, begin);
+        if front.is_empty() && behind.is_empty() {
+            return None;
+        }
+        let having = known.unwrap_or_else(having)?;
+        let mut all = Vec::<Near>::new();
+        // Each new one has a level of its own.
+        let add = |all: &mut Vec<Near>, folder, cause, is_open| {
+            let level = usize::MAX - all.len();
+            all.push(Near {
+                folder,
+                level,
+                cause,
+                is_open,
+            });
+        };
+        let (first, others) = around.near.split_at(around.near.len().min(1));
+        let (mut is_open, mut last) = (false, Vec::new());
+        for (changes, folders) in [(front, first), (behind, others)] {
+            let (ends, changes): (Vec<_>, Vec<_>) = changes.into_iter().partition(Change::is_last);
+            last.extend(ends);
+            for Change { place, folder, .. } in changes {
+                match folder {
+                    None => is_open = true,
+                    // It comes first in any case.
+                    Some(folder)
+                        if place == Place::Unknown
+                            && first.iter().any(|first| first.folder == folder) => {}
+                    Some(folder) => {
+                        let is_open = is_open || place == Place::Unknown;
+                        add(&mut all, folder, Cause::Given, is_open);
+                    }
+                }
+            }
+            let folders = folders.iter().cloned();
+            all.extend(folders.map(|near| Near { is_open, ..near }));
+        }
+        // At the end the first one that came there comes first, and behind what Python has itself.
+        last.reverse();
+        last.sort_by_key(|change| !change.is_called());
+        for Change { place, folder, .. } in last.into_iter().filter(|_| !is_standard(module)) {
+            match folder {
+                None => is_open = true,
+                Some(folder) => {
+                    let is_open = is_open || place == Place::MaybeLast;
+                    add(&mut all, folder, Cause::Package, is_open);
+                }
+            }
+        }
+        for folder in having.into_iter().filter(|_| is_open) {
+            add(&mut all, folder, Cause::Guess, true);
+        }
+        let mut known = HashSet::new();
+        all.retain(|near| known.insert(near.folder.clone()));
+        Some(all)
+    }
+
+    /// The first import with this name that a program has come to when it comes to an import. Python reads a module only once,
+    /// so what happens after that has no say.
+    fn first_import(
+        &self,
+        (path, begin): (&ProjectPath, Option<usize>),
+        name: &str,
+    ) -> Option<usize> {
+        let Ok(tokens) = self.files.tokens(path) else {
+            return begin;
+        };
+        let now = begin.and_then(|begin| tokens.at(begin));
+        let is_late = now.is_none_or(|now| !tokens.runs_at_once(now));
+        let first = tokens.imports().iter().find(|import| {
+            let at = import.all.start;
+            let modules = tokens.modules(import);
+            import.dots == 0
+                && (is_late || now.is_some_and(|now| at < now))
+                && modules.iter().any(|(module, _)| module[0] == name)
+                && search_path::is_always(&tokens, at)
+        });
+        let first = first.map(|import| tokens.range(import.all.start).start);
+        first.or(begin)
+    }
+
+    /// Can somebody have changed the folders in which Python looks for what this file names? Hardly any file has to look closer.
+    fn can_be_changed(&self, path: &ProjectPath) -> bool {
+        let changing = self.files.changing.get();
+        if changing.is_some_and(Changing::is_empty) {
+            return false;
+        }
+        let known = self.changed.borrow().get(path).copied();
+        known.unwrap_or_else(|| {
+            let does = |file: &ProjectPath| !self.changes(file).is_empty();
+            let is_so = self.can_change(path)
+                || self.files_around(path).iter().any(does)
+                || self
+                    .settings_before(path)
+                    .iter()
+                    .any(|file| match changing {
+                        Some(_) => self.can_change(file),
+                        None => does(file),
+                    });
+            self.changed.borrow_mut().insert(path.clone(), is_so);
+            is_so
+        })
+    }
+
+    /// Does a file do it, or one that it can import or names as a plugin?
+    fn can_change(&self, path: &ProjectPath) -> bool {
+        let known = self.changing.borrow().get(path).copied();
+        known.unwrap_or_else(|| {
+            let imports = || {
+                let tokens = self.files.imports(path).ok()?;
+                let mut imports = tokens.imports().iter();
+                let plugins = (path.name() == "conftest.py").then(|| tokens.plugins());
+                let mut plugins = plugins.into_iter().flatten().map(|module| (module, vec![]));
+                Some(
+                    imports.any(|import| self.can_lead_to_change(path, &tokens, import))
+                        || plugins.any(|module| self.can_mean_change(path, 0, &module)),
+                )
+            };
+            let is_so = !self.changes(path).is_empty() || imports().unwrap_or_default();
+            self.changing.borrow_mut().insert(path.clone(), is_so);
+            is_so
+        })
+    }
+
+    fn can_lead_to_change(&self, path: &ProjectPath, tokens: &Tokens, import: &Import) -> bool {
+        // Most imports have none of the names.
+        if let Some(changing) = self.files.changing.get() {
+            let names = import.names.iter().flat_map(|(parts, _)| parts);
+            let mut names = import.module.iter().chain(names);
+            if !names.any(|name| changing.has_name(tokens.text(*name))) {
+                return false;
+            }
+        }
+        let modules = tokens.modules(import);
+        let mut modules = modules.iter();
+        modules.any(|module| self.can_mean_change(path, import.dots, module))
+    }
+
+    /// What has been done to the folders in which Python looks when the program comes to an import, the last one first: what
+    /// counts before the folder in which it begins, and what counts behind that.
+    fn changes_before(&self, path: &ProjectPath, begin: Option<usize>) -> [Vec<Change>; 2] {
+        let mut front = self.changes_at(path, begin);
+        front.extend(self.changes_by(self.files_around(path)));
+        let mut behind = Vec::new();
+        // Pytest reads these for a test, and puts the folder of the test in front afterwards.
+        for file in self.settings_before(path) {
+            let changes = match self.files.changing.get() {
+                Some(_) => {
+                    let plugged = self.changes_by(self.plugged(&file));
+                    [plugged, self.changes_at(&file, None)].concat()
+                }
+                // To read what it imports would take longer than many a definition.
+                None => self.changes_by([file]),
+            };
+            for change in changes {
+                let is_early = || self.runs_at_once(path, begin);
+                match change.when {
+                    // Another file can also run without pytest.
+                    When::Always | When::Maybe => behind.push(change.known(is_test(path.name()))),
+                    When::Called if is_early() => behind.push(change),
+                    When::Fixture if is_early() => {}
+                    When::Called | When::Fixture => front.push(change),
+                }
+            }
+        }
+        [front, behind]
+    }
+
+    /// Every `conftest.py` that can have run before this file. For a module of a package it is the program that counts, but
+    /// tests can have a package with modules of their own.
+    fn settings_before(&self, path: &ProjectPath) -> Vec<ProjectPath> {
+        let mut settings = self.settings(path);
+        if self.is_inner(path) {
+            let packages: Vec<_> = self.packages_around(path).collect();
+            settings.retain(|file| packages.contains(&file.folder()));
+        }
+        settings
+    }
+
+    /// What a file has done to them when it comes to one of its imports or to its end, the last change first. What it
+    /// imports does it as well.
+    fn changes_at(&self, path: &ProjectPath, begin: Option<usize>) -> Vec<Change> {
+        let own = self.changes(path);
+        let Ok(tokens) = self.files.imports(path) else {
+            return vec![];
+        };
+        // In the first column stands no function, which would run when the whole file has been read.
+        let is_plain = begin.is_some_and(|begin| tokens.source().position(begin).column() == 1);
+        let imports = tokens.imports().iter().filter_map(|import| {
+            let at = tokens.range(import.all.start).start;
+            let is_behind = is_plain && begin.is_some_and(|begin| at >= begin);
+            // Hardly any leads to a file that does it, and to find out where one leads takes long.
+            (!is_behind && self.can_lead_to_change(path, &tokens, import)).then_some(at)
+        });
+        let imports: Vec<_> = imports.collect();
+        if own.is_empty() && imports.is_empty() {
+            return vec![];
+        }
+        let Ok(tokens) = self.files.tokens(path) else {
+            return vec![];
+        };
+        let now = begin.and_then(|begin| tokens.at(begin));
+        let is_late = now.is_none_or(|now| !tokens.runs_at_once(now));
+        let is_done = |place| search_path::is_done(&tokens, place, now);
+        let own = own.iter();
+        let own = own.filter_map(|change| Some(change.known(is_done(change.at)?)));
+        let mut all: Vec<_> = own.collect();
+        for import in imports.into_iter().filter_map(|at| tokens.import_from(at)) {
+            let at = import.all.start;
+            let is_early = tokens.runs_at_once(at);
+            // Two functions can wait for each other.
+            let can_ask = is_early || is_late && now.is_none_or(|now| at < now);
+            let Some(is_sure) = is_done(at).filter(|_| can_ask) else {
+                continue;
+            };
+            for lead in &*self.leads(path, &tokens, import) {
+                let files = lead.files.iter();
+                let files = files.flat_map(|file| self.with_packages(file));
+                all.extend(self.changes_by(files).into_iter().map(|change| Change {
+                    at,
+                    when: if is_early { change.when } else { When::Called },
+                    ..change.known(is_sure)
+                }));
+            }
+        }
+        all.sort_by_key(|change| Reverse(change.at));
+        all
+    }
+
+    /// Does the program come to this import when it reads the file, and not later?
+    fn runs_at_once(&self, path: &ProjectPath, begin: Option<usize>) -> bool {
+        let tokens = self.files.tokens(path).ok().zip(begin);
+        tokens.is_some_and(|(tokens, begin)| {
+            let import = tokens.at(begin);
+            import.is_some_and(|import| tokens.runs_at_once(import))
+        })
+    }
+
+    /// Does a file change them that can be this module, or one of the names in it? As long as nobody has read the whole project
+    /// this has to be quick: then only the files in the folders around a test or a program count.
+    fn can_mean_change(
+        &self,
+        path: &ProjectPath,
+        dots: usize,
+        (module, names): &(Vec<&str>, Vec<&str>),
+    ) -> bool {
+        let is_known = self.files.changing.get().is_some();
+        // Most modules are in none of these folders.
+        let is_gone = || dots == 0 && !self.is_around(path, module[0]);
+        if !is_known && self.is_inner(path) || is_gone() {
+            return false;
+        }
+        let around = self.surroundings(path);
+        let above = &around.above;
+        let begins = match dots {
+            0 => &above[..],
+            dots => above.get(dots - 1..dots).unwrap_or_default(),
+        };
+        let folders = &self.files.folders;
+        let is_beside = |there: &String| {
+            let (folder, name) = there.rsplit_once('/').unwrap_or(("", there));
+            let is_above = above.iter().any(|above| above.as_str() == folder);
+            is_above && folders.listed(folder).has_file(name)
+        };
+        let does = |there: String| {
+            let files = Some(&there).filter(|there| is_known || is_beside(there));
+            let files = files.into_iter().flat_map(|there| self.files_of(there));
+            let mut files = files.flat_map(|file| self.with_packages(&file));
+            files.any(|file| !self.changes(&file).is_empty())
+        };
+        begins.iter().any(|begin| {
+            let there = joined(begin, module);
+            names.iter().any(|name| does(inside(&there, name))) || does(there)
+        })
+    }
+
+    /// What files do to them as soon as somebody reads them. The last one comes first.
+    fn changes_by(&self, files: impl IntoIterator<Item = ProjectPath>) -> Vec<Change> {
+        let mut all = Vec::new();
+        for file in files {
+            let changes = self.changes(&file);
+            let changes = changes.iter().rev();
+            all.extend(changes.map(|change| change.known(change.when == When::Always)));
+        }
+        all
+    }
+
+    fn changes(&self, path: &ProjectPath) -> Rc<Vec<Change>> {
+        if let Some(known) = self.changes.borrow().get(path) {
+            return Rc::clone(known);
+        }
+        let changes = Rc::new(search_path::changes(self.files, path));
+        let mut known = self.changes.borrow_mut();
+        known.insert(path.clone(), Rc::clone(&changes));
+        changes
+    }
+
+    /// The packages that a file lies in, from the inside to the outside.
+    fn packages_around(&self, path: &ProjectPath) -> impl Iterator<Item = ProjectPath> {
+        let above = iter::successors(Some(path.folder()), |folder| {
+            (!folder.is_root()).then(|| folder.folder())
+        });
+        let folders = Rc::clone(&self.files.folders);
+        above.take_while(move |folder| folders.module(folder, &[]) == Some(Module::Package))
+    }
+
+    /// Their files. Python reads them before this one.
+    fn files_around(&self, path: &ProjectPath) -> Vec<ProjectPath> {
+        let around = self.surroundings(path);
+        let files = around.packages.get_or_init(|| {
+            let packages = self.packages_around(path);
+            let files = packages.flat_map(|folder| self.files_of(folder.as_str()));
+            files.collect()
+        });
+        files.iter().filter(|file| *file != path).cloned().collect()
+    }
+
+    fn with_packages(&self, path: &ProjectPath) -> Vec<ProjectPath> {
+        [vec![path.clone()], self.files_around(path)].concat()
+    }
+
+    /// The files that a file names for pytest as plugins.
+    fn plugged(&self, path: &ProjectPath) -> Vec<ProjectPath> {
+        let tokens = self.files.imports(path).ok();
+        let leads = tokens.map(|tokens| self.plugins(path, &tokens));
+        let leads = leads.iter().flat_map(|leads| leads.iter());
+        leads.flat_map(|lead| lead.files.clone()).collect()
+    }
+
+    /// Is it a module of a package, and no test?
+    fn is_inner(&self, path: &ProjectPath) -> bool {
+        self.packages_around(path).next().is_some() && !is_test(path.name())
+    }
+
+    /// Does anybody change the folders in which Python looks for what this file names?
+    pub fn is_moved(&self, path: &ProjectPath) -> bool {
+        let is_so = |changes: &Vec<Change>| !changes.is_empty();
+        self.can_be_changed(path) && self.changes_before(path, None).iter().any(is_so)
     }
 
     /// The sources of the package in this folder, also when it is not installed. Nothing when they are the folder itself.
@@ -1598,6 +2027,11 @@ mod tests {
     /// What has to be known about each of these files when `ty` has followed all imports of the project: the folders that
     /// come first, and why something is unsure.
     fn needs(project: &Project, step: Step, files: &[&str]) -> Vec<String> {
+        needs_when(false, project, step, files)
+    }
+
+    /// The same, also when the files of the project are listed.
+    fn needs_when(is_listed: bool, project: &Project, step: Step, files: &[&str]) -> Vec<String> {
         let context = project.context();
         let read = Files::new(&context);
         let about = About {
@@ -1611,6 +2045,15 @@ mod tests {
         let root = ProjectPath::root();
         // No question knows the files already when it follows their imports.
         let views = [Files::new(&context), Files::new(&context)];
+        if is_listed {
+            let changing = |view: &Files| {
+                let all = read.all().unwrap().into_iter();
+                Changing::new(all.filter(|file| view.is_changing(file)))
+            };
+            views.iter().for_each(|view| {
+                view.changing.get_or_init(|| changing(view));
+            });
+        }
         let groups = |view| {
             environments
                 .groups(view, &paths, &root, (step, Order::Own))
@@ -1644,8 +2087,20 @@ mod tests {
         all
     }
 
-    /// Each file comes with what has to be known about it. Nothing is said about the others.
+    /// Each file comes with what has to be known about it. Nothing is said about the others. It makes no difference whether
+    /// the files of the project are listed.
     fn check(step: Step, environment: &[(&str, &str)], files: &[(&str, &str, Option<&str>)]) {
+        for is_listed in [false, true] {
+            check_when(is_listed, step, environment, files);
+        }
+    }
+
+    fn check_when(
+        is_listed: bool,
+        step: Step,
+        environment: &[(&str, &str)],
+        files: &[(&str, &str, Option<&str>)],
+    ) {
         let texts: Vec<_> = files.iter().map(|(file, text, _)| (*file, *text)).collect();
         let project = Project::new(&texts);
         for (file, text) in environment {
@@ -1655,9 +2110,9 @@ mod tests {
             .iter()
             .filter_map(|(file, _, needed)| Some((*file, (*needed)?)));
         let (asked, needed): (Vec<_>, Vec<_>) = asked.unzip();
-        let found = needs(&project, step, &asked);
+        let found = needs_when(is_listed, &project, step, &asked);
         for ((file, needed), found) in asked.iter().zip(needed).zip(found) {
-            assert_eq!(found, needed, "{file}");
+            assert_eq!(found, needed, "{file}, listed: {is_listed}");
         }
     }
 
@@ -2131,6 +2586,252 @@ mod tests {
                 ("app/tests/b.py", "from tests.one import make\n", Some("")),
             ],
         );
+    }
+
+    /// Whoever puts a folder in front decides which of two modules an import means.
+    #[test]
+    fn a_folder_that_a_file_puts_in_front() {
+        let files = [("stock.py", MAKE, None), ("app/stock.py", MAKE, None)];
+        let app = Some("app");
+        let own = Some("");
+        let open = Some("`stock` can be app/stock.py or stock.py here");
+        let both = Some("app; `stock` can be stock.py or app/stock.py here");
+        for (text, needed) in [
+            ("PUT\nUSE\n", app),
+            ("USE\nPUT\n", own),
+            ("sys.path.append('app')\nUSE\n", own),
+            ("sys.path.append(far)\nUSE\n", own),
+            ("sys.path.insert(1, 'app')\nUSE\n", open),
+            // Somebody has to come there, or to call the function.
+            ("if far:\n    PUT\nUSE\n", open),
+            ("if far:\n    PUT\n    USE\n", app),
+            ("if far: PUT\nUSE\n", open),
+            ("def put():\n    PUT\nput()\nUSE\n", open),
+            ("USE\ndef put():\n    PUT\n", own),
+            // A function runs when the file has been read.
+            ("def test_a():\n    PUT\n    USE\n", app),
+            ("def test_a():\n    USE\n    PUT\n", own),
+            ("def test_a():\n    USE\nPUT\n", app),
+            ("def test_a():\n    USE\nif far:\n    PUT\n", open),
+            ("def test_a():\n    USE\ndef test_b():\n    PUT\n", open),
+            // The last one comes first.
+            ("sys.path.insert(0, far)\nPUT\nUSE\n", app),
+            ("PUT\nsys.path.insert(0, '')\nUSE\n", own),
+            // Python reads a module only once.
+            ("USE\nPUT\nUSE\n", own),
+            ("import stock\nPUT\ndef test_a():\n    USE\n", own),
+            ("PUT\nUSE\nsys.path.insert(0, far)\nUSE\n", app),
+            ("if far:\n    USE\nPUT\nUSE\n", both),
+        ] {
+            let text = text
+                .replace("PUT", "sys.path.insert(0, 'app')")
+                .replace("USE", "from stock import make");
+            check(
+                Step::Hidden,
+                &[],
+                &[&files[..], &[("a.py", &text, needed)]].concat(),
+            );
+        }
+        // Nobody knows which one it is, and the project has a second one.
+        let other = Some("`stock` can be stock.py or app/stock.py here");
+        for (text, needed) in [
+            ("sys.path.insert(0, far)\nfrom stock import make\n", other),
+            ("sys.path = ['app']\nfrom stock import make\n", other),
+            (
+                "sys.path.insert(0, 'app')\nsys.path.pop(0)\nfrom stock import make\n",
+                open,
+            ),
+        ] {
+            let test = ("a.py", text, needed);
+            check(Step::Hidden, &[], &[&files[..], &[test]].concat());
+            check(Step::Hidden, &[], &[files[0], ("a.py", text, own)]);
+        }
+        // At the end the first one comes first.
+        let files = [("app/stock.py", MAKE, None), ("lib/stock.py", MAKE, None)];
+        let (app, lib) = (Some("app"), Some("lib"));
+        let open = Some("`stock` can be app/stock.py or lib/stock.py here");
+        let other = Some("`stock` can be lib/stock.py or app/stock.py here");
+        for (text, needed) in [
+            ("APP\nLIB\nUSE\n", app),
+            ("LIB\nAPP\nUSE\n", lib),
+            ("sys.path.insert(0, 'app')\nLIB\nUSE\n", app),
+            ("LIB\nsys.path.insert(0, 'app')\nUSE\n", app),
+            // Nobody knows whether the first one is there, or which one it is.
+            ("if far:\n    APP\nLIB\nUSE\n", open),
+            ("LIB\nif far:\n    APP\nUSE\n", lib),
+            ("sys.path.append(far)\nLIB\nUSE\n", other),
+            ("LIB\nsys.path.append(far)\nUSE\n", lib),
+            // A function can have run before, wherever it stands.
+            ("def put():\n    APP\nput()\nLIB\nUSE\n", open),
+            (
+                "def test_a():\n    LIB\n    USE\ndef put():\n    APP\n",
+                open,
+            ),
+        ] {
+            let text = text
+                .replace("APP", "sys.path.append('app')")
+                .replace("LIB", "sys.path.append('lib')")
+                .replace("USE", "from stock import make");
+            check(
+                Step::Hidden,
+                &[],
+                &[&files[..], &[("a.py", &text, needed)]].concat(),
+            );
+        }
+        // Pytest reads the settings before the test.
+        let settings = "import sys\nsys.path.append('app')\n";
+        let test = "import sys\nsys.path.append('lib')\nfrom stock import make\n";
+        for (file, needed) in [("tests/test_a.py", app), ("tests/tool.py", open)] {
+            let settings = ("tests/conftest.py", settings, None);
+            let all = [settings, (file, test, needed)];
+            check(Step::Hidden, &[], &[&files[..], &all].concat());
+        }
+    }
+
+    /// Others run before the file: what it imports, the packages around it, and for a test every `conftest.py` above it.
+    #[test]
+    fn a_folder_that_another_file_puts_in_front() {
+        let put = "import sys\nsys.path.insert(0, 'app')\n";
+        let use_ = "from stock import make\n";
+        let open = Some("`stock` can be app/stock.py or stock.py here");
+        let files = [
+            ("stock.py", MAKE, None),
+            ("app/stock.py", MAKE, None),
+            ("context.py", put, None),
+        ];
+        let all = [
+            (
+                "a.py",
+                "import context\nfrom stock import make\n",
+                Some("app"),
+            ),
+            (
+                "b.py",
+                "from context import sys\nfrom stock import make\n",
+                Some("app"),
+            ),
+            ("c.py", "from stock import make\nimport context\n", Some("")),
+            (
+                "d.py",
+                "try:\n    import context\nexcept ImportError: ...\nfrom stock import make\n",
+                open,
+            ),
+            (
+                "e.py",
+                "def run():\n    from stock import make\nimport context\n",
+                Some("app"),
+            ),
+            ("f.py", use_, Some("")),
+        ];
+        check(Step::Hidden, &[], &[&files[..], &all].concat());
+        let near = ("tests/near/stock.py", MAKE, None);
+        for (file, needed) in [
+            ("tests/test_a.py", Some("app")),
+            ("tests/deep/test_a.py", Some("app")),
+            // Pytest puts the folder of a test in front of all others.
+            ("tests/near/test_a.py", Some("tests/near")),
+            // This one can run without pytest as well.
+            ("tests/tool.py", open),
+        ] {
+            let settings = ("tests/conftest.py", put, None);
+            let files = [files[0], files[1], near, settings, (file, use_, needed)];
+            check(Step::Hidden, &[], &files);
+        }
+        let late = "def test_a():\n    from stock import make\n";
+        let hook = "import sys\ndef pytest_configure():\n    sys.path.insert(0, 'app')\n";
+        let fixture =
+            "@pytest.fixture\ndef put(monkeypatch):\n    monkeypatch.syspath_prepend('app')\n";
+        for (settings, test, needed) in [
+            (hook, use_, open),
+            (hook, late, open),
+            // A fixture runs when the files of all tests have been read.
+            (fixture, use_, Some("")),
+            (fixture, late, open),
+        ] {
+            let test = ("tests/test_a.py", test, needed);
+            let settings = [("tests/conftest.py", settings, None), test];
+            check(Step::Hidden, &[], &[&files[..], &settings].concat());
+        }
+        // What this file reads does it as well, but that counts only when the project is listed.
+        for (settings, needed) in [
+            ("import context\n", Some("app")),
+            ("if far:\n    import context\n", open),
+            ("def put():\n    import context\n", open),
+            ("from tests.pack import tool\n", Some("app")),
+            ("pytest_plugins = ['context']\n", Some("app")),
+        ] {
+            let pack = [
+                ("tests/pack/__init__.py", put, None),
+                ("tests/pack/tool.py", "", None),
+                ("tests/conftest.py", settings, None),
+            ];
+            for (is_listed, needed) in [(true, needed), (false, Some(""))] {
+                let test = [("tests/test_a.py", use_, needed)];
+                let files = [&files[..], &pack, &test].concat();
+                check_when(is_listed, Step::Hidden, &[], &files);
+            }
+        }
+        // Tests can have modules of their own, but the ones of a package run with other programs.
+        let put_far = "import sys\nsys.path.insert(0, 'far')\n";
+        let files_of_package = [
+            ("far/only.py", MAKE, None),
+            ("conftest.py", put_far, None),
+            ("shop/__init__.py", "", None),
+            ("shop/a.py", "from only import make\n", Some("")),
+            ("tests/__init__.py", "", None),
+            ("tests/conftest.py", put_far, None),
+            ("tests/tool.py", "from only import make\n", Some("far")),
+            ("tests/test_a.py", "from only import make\n", Some("far")),
+        ];
+        check(Step::Hidden, &[], &files_of_package);
+        for (file, needed) in [
+            ("tests/test_a.py", Some("app")),
+            ("tests/deep/test_a.py", Some("app")),
+            ("tests/plain/test_a.py", Some("")),
+        ] {
+            let packages = [
+                ("tests/__init__.py", put, None),
+                ("tests/deep/__init__.py", "", None),
+            ];
+            let files = [files[0], files[1], packages[0], packages[1]];
+            let test = (file, use_, needed);
+            check(Step::Hidden, &[], &[&files[..], &[test]].concat());
+        }
+    }
+
+    /// Without the text nobody would find it, or would take it for something else.
+    #[test]
+    fn a_module_that_only_a_changed_folder_has() {
+        let put = "import sys\nsys.path.insert(0, 'far')\n";
+        let test = |text: &str| format!("{put}{text}");
+        let only = test("from only import make\n");
+        let sched = test("from sched import make\n");
+        let inner = test("from plain import inner\n");
+        let late = "import sys\nsys.path.append('far')\nfrom only import make\n";
+        let files = [
+            ("far/only.py", MAKE, None),
+            ("far/sched.py", MAKE, None),
+            ("far/plain/inner.py", MAKE, None),
+            ("far/plain/deep/only.py", MAKE, None),
+            ("a.py", &*only, Some("far")),
+            ("b.py", late, Some("far")),
+            (
+                "c.py",
+                &sched,
+                Some("`sched` can be a module of Python or far/sched.py here"),
+            ),
+            ("d.py", &inner, Some("far")),
+            ("e.py", "from only import make\n", Some("")),
+        ];
+        check(Step::Hidden, &[], &files);
+        let installed = [("only.py", MAKE)];
+        let open = Some("`only` can be an installed package or far/only.py here");
+        let files = [
+            ("far/only.py", MAKE, None),
+            ("a.py", &*only, Some("far")),
+            ("b.py", late, open),
+        ];
+        check(Step::Real, &installed, &files);
     }
 
     /// Both have a `src` that others import from, and both have the same names in there.

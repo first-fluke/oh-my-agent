@@ -5,11 +5,13 @@ use std::cell::LazyCell;
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 
 use oma_code_core::{
-    Found, Language, Open, ProjectPath, Reason, Refusal, Symbol, SymbolKind, Why, Word, parallel,
+    Answer, Found, Language, Open, ProjectPath, Reason, Refusal, Symbol, SymbolKind, Why, Word,
+    parallel,
 };
 
 use crate::files::Files;
 use crate::fixtures::{can_ask, fixture_name};
+use crate::search_path::{self, Changing};
 use crate::tokens::{Import, Kind, Role, Tokens, in_name};
 use crate::ty::{Spot, Target};
 
@@ -401,15 +403,14 @@ impl Search<'_> {
         let mut fresh = BTreeSet::from([self.asked.name.clone()]);
         fresh.extend(self.asked.fixture.clone());
         while !fresh.is_empty() {
-            let words: Vec<_> = fresh.iter().map(String::as_str).collect();
-            let found = match context.files_with(Language::Python, &words)? {
+            let found = match self.files_with(&fresh)? {
                 Found::Complete(all) => all.into_items(),
                 Found::Incomplete(some) => {
                     open.extend_from_slice(some.open());
                     some.into_items()
                 }
             };
-            let paths = found.into_iter().map(|(path, _)| path);
+            let paths = found.into_iter();
             let paths: Vec<_> = paths.filter(|path| !self.seen.contains_key(path)).collect();
             let read = parallel(&paths, |_, path| context.read(path).map(Tokens::new));
             for (path, tokens) in paths.into_iter().zip(read) {
@@ -422,6 +423,39 @@ impl Search<'_> {
         open.sort_by(|a, b| a.path.cmp(&b.path));
         open.dedup();
         Ok(open)
+    }
+
+    /// The files with any of these names. There can be some too many, but none too few. The first look into all files also
+    /// says which of them can change where Python looks for modules.
+    fn files_with(&self, names: &BTreeSet<String>) -> Answer<Vec<ProjectPath>> {
+        let changing = &self.files.changing;
+        let is_first = changing.get().is_none();
+        let words = names.iter().map(|name| Word::new(name, Language::Python));
+        let words: Vec<_> = words.collect();
+        // In a file that is not readable as text everywhere, only names in ASCII can be found for sure.
+        let is_sure = names.iter().all(|name| name.is_ascii());
+        let looked = self.files.context.scan(Language::Python, |_, text| {
+            let is_strange = !is_sure && !text.is_exact();
+            let text = text.as_str();
+            let is_ours = words.iter().any(|word| word.is_in(text));
+            let is_changing = is_first && search_path::is_changing(text);
+            (is_ours || is_changing || is_strange).then_some((is_ours, is_changing, is_strange))
+        })?;
+        looked.and_then(|looked| {
+            let paths = |is_so: fn(&(bool, bool, bool)) -> bool| {
+                let some = looked.iter().filter(move |(_, found)| is_so(found));
+                some.map(|(path, _)| path.clone())
+            };
+            changing.get_or_init(|| Changing::new(paths(|(_, is_changing, _)| *is_changing)));
+            let open = paths(|(.., is_strange)| *is_strange).map(|path| {
+                let message = format!("{path} is not in UTF-8, so names in it can be missing");
+                Open::file(path, Why::Unread, message)
+            });
+            Ok(Found::new(
+                paths(|(is_ours, ..)| *is_ours).collect(),
+                open.collect(),
+            ))
+        })
     }
 
     /// The names that imports give to one of ours.
@@ -880,6 +914,52 @@ mod tests {
                 flags: [Flag::Local].into(),
             }
         })
+    }
+
+    /// Looks for a name that this file declares.
+    fn find(read: &Files, file: &str, name: &str) -> Mentions {
+        let tokens = read.tokens(&path(file)).unwrap();
+        let offset = tokens.source().as_str().find(name).unwrap();
+        let asked = Asked::new(read, &symbol_at(read, path(file), offset)).unwrap();
+        Mentions::find(read, &asked).unwrap()
+    }
+
+    /// In a file with another encoding only names in ASCII are sure to be found.
+    #[test]
+    fn a_file_in_another_encoding() {
+        let project = Project::new(&[("shop.py", "def 합계(): ...\ndef total(): ...\n")]);
+        // A call of the first one in CP949.
+        let old = project.root().path().join("old.py");
+        std::fs::write(old, b"\xC7\xD5\xB0\xE8()\n").unwrap();
+        let context = project.context();
+        let strange = "old.py is not in UTF-8, so names in it can be missing";
+        for (name, needed) in [("합계", vec![strange]), ("total", vec![])] {
+            let open = find(&Files::new(&context), "shop.py", name).open;
+            let open: Vec<_> = open.iter().map(|open| &*open.message).collect();
+            assert_eq!(open, needed);
+        }
+    }
+
+    /// The look into all files for a name also tells which of them change where Python looks for modules.
+    #[test]
+    fn files_that_change_where_python_looks() {
+        let files = [
+            ("shop.py", "def total(): ...\n"),
+            (
+                "tests/conftest.py",
+                "import sys\nsys.path.insert(0, 'app')\n",
+            ),
+            ("tests/test_a.py", "import sys\nprint(sys.argv)\n"),
+        ];
+        let project = Project::new(&files);
+        let context = project.context();
+        let read = Files::new(&context);
+        find(&read, "shop.py", "total");
+        let changing = read.changing.get().unwrap();
+        let found = files.map(|(file, _)| changing.has(&path(file)));
+        assert_eq!(found, [false, true, false]);
+        let names = ["shop", "conftest", "test_a"].map(|name| changing.has_name(name));
+        assert_eq!(names, [false, true, false]);
     }
 
     #[test]

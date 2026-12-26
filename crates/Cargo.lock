@@ -1008,6 +1008,7 @@ name = "oma-code-python"
 version = "0.3.1"
 dependencies = [
  "ignore",
+ "memchr",
  "oma-code-core",
  "oma-code-syntax",
  "oma-code-ty",

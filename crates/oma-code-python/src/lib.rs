@@ -31,6 +31,7 @@ mod quoted;
 mod random;
 mod references;
 mod scopes;
+mod search_path;
 mod settings;
 mod setup;
 mod submodules;
