@@ -106,7 +106,7 @@ pub fn definition(context: &Context, places: &[Place]) -> Answer<Vec<Vec<Declara
                 answers[number] = Ok(led);
             }
             let checked = environments.check(&group, ty.seen()?);
-            ty.keep(&mut answers)?;
+            ty.keep(&mut answers);
             drop(ty);
             let doubts = Doubts::new(&files, &checked.unsure)?;
             let missing = group.missing();

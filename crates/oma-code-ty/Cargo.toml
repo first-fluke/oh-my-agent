@@ -1,0 +1,40 @@
+[package]
+name = "oma-code-ty"
+description = "The parts of ty that oma-code asks about Python files, in a process of its own for each question"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+# An update of `ty` is another commit here, and the same `VERSION` in `src/lib.rs`.
+[dependencies]
+oma-code-core.workspace = true
+
+ruff_db = { git = "https://github.com/astral-sh/ruff", rev = "650cd513d4cb3f50c2694b68a895e2a5e86854f1", features = ["os"] }
+ruff_notebook = { git = "https://github.com/astral-sh/ruff", rev = "650cd513d4cb3f50c2694b68a895e2a5e86854f1" }
+# With `stacker` its parser gets more stack for a deep text in place of ending the program.
+ruff_python_parser = { git = "https://github.com/astral-sh/ruff", rev = "650cd513d4cb3f50c2694b68a895e2a5e86854f1", features = ["stacker"] }
+ruff_ranged_value = { git = "https://github.com/astral-sh/ruff", rev = "650cd513d4cb3f50c2694b68a895e2a5e86854f1" }
+ruff_text_size = { git = "https://github.com/astral-sh/ruff", rev = "650cd513d4cb3f50c2694b68a895e2a5e86854f1" }
+ty_combine = { git = "https://github.com/astral-sh/ruff", rev = "650cd513d4cb3f50c2694b68a895e2a5e86854f1" }
+ty_ide = { git = "https://github.com/astral-sh/ruff", rev = "650cd513d4cb3f50c2694b68a895e2a5e86854f1" }
+ty_project = { git = "https://github.com/astral-sh/ruff", rev = "650cd513d4cb3f50c2694b68a895e2a5e86854f1" }
+ty_python_core = { git = "https://github.com/astral-sh/ruff", rev = "650cd513d4cb3f50c2694b68a895e2a5e86854f1" }
+ty_python_semantic = { git = "https://github.com/astral-sh/ruff", rev = "650cd513d4cb3f50c2694b68a895e2a5e86854f1", features = ["serde"] }
+ty_vendored = { git = "https://github.com/astral-sh/ruff", rev = "650cd513d4cb3f50c2694b68a895e2a5e86854f1" }
+
+rayon = "1.12.0"
+serde.workspace = true
+serde_json.workspace = true
+tracing = { version = "0.1.44", default-features = false, features = ["std"] }
+
+[dev-dependencies]
+oma-code-core = { workspace = true, features = ["testing"] }
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true

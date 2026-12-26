@@ -185,6 +185,11 @@ impl Temporary {
     }
 
     pub fn new(fill: impl FnOnce(&Path) -> io::Result<()>) -> Result<Self, Refusal> {
+        let made = Self::make(fill);
+        made.map_err(|error| Refusal::new(Reason::EngineFailed, unwritable(&error)))
+    }
+
+    pub fn make(fill: impl FnOnce(&Path) -> io::Result<()>) -> io::Result<Self> {
         static COUNT: AtomicU32 = AtomicU32::new(0);
         let made = loop {
             let number = COUNT.fetch_add(1, Ordering::Relaxed);
@@ -197,8 +202,7 @@ impl Temporary {
                 Err(error) => break Err(error),
             }
         };
-        let filled = made.and_then(|made| fill(&made.0).map(|()| made));
-        filled.map_err(|error| Refusal::new(Reason::EngineFailed, unwritable(&error)))
+        made.and_then(|made| fill(&made.0).map(|()| made))
     }
 }
 

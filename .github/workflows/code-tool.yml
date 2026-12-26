@@ -7,10 +7,12 @@ on:
     branches: [main]
     paths:
       - crates/**
+      - .github/scripts/fetch-ruff.sh
       - .github/workflows/code-tool.yml
   pull_request:
     paths:
       - crates/**
+      - .github/scripts/fetch-ruff.sh
       - .github/workflows/code-tool.yml
   workflow_dispatch:
 
@@ -38,7 +40,7 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
+    timeout-minutes: 40
     env:
       CARGO_TERM_COLOR: always
       # Nothing here is compiled twice in one run.
@@ -57,12 +59,19 @@ jobs:
       - name: Install the pinned toolchain
         run: rustup toolchain install
 
+      # The compiled crates of others, also for code-tool-known.yml and
+      # code-tool-clients.yml. They find it with the same key and the same CARGO_
+      # variables, and use it because they build with the same profile.
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: crates
+          shared-key: crates
           # Other branches read the cache of main and do not fill the space that
           # all workflows share.
           save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      - name: Fetch the sources of ty
+        run: ../.github/scripts/fetch-ruff.sh
 
       - name: Format
         if: matrix.os == 'ubuntu-latest'
@@ -117,14 +126,16 @@ jobs:
       - name: Test
         run: cargo test --workspace --locked
 
+      # Not the release: that takes more than ten minutes, because all crates are
+      # optimised together. code-tool-release.yml builds and asks it.
       - name: Build
-        run: cargo build --release --locked --package oma-code
+        run: cargo build --locked --package oma-code
 
       - name: Ask the program
         run: |
-          ls -l target/release/oma-code*
-          target/release/oma-code --version
-          echo '{"operation": "search", "pattern": "^fn main"}' | target/release/oma-code ask
+          ls -l target/debug/oma-code*
+          target/debug/oma-code --version
+          echo '{"operation": "search", "pattern": "^fn main"}' | target/debug/oma-code ask
 
       # test.yml does not start for a change of only crates/, but the CLI speaks
       # the JSON form of oma-code-core/tests/json, and this test reads it there.
@@ -140,7 +151,7 @@ jobs:
         with:
           name: oma-code-${{ matrix.os }}
           path: |
-            crates/target/release/oma-code
-            crates/target/release/oma-code.exe
+            crates/target/debug/oma-code
+            crates/target/debug/oma-code.exe
           if-no-files-found: error
           retention-days: 7

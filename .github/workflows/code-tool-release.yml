@@ -89,7 +89,7 @@ jobs:
             target: aarch64-pc-windows-msvc
             flags: -C target-feature=+crt-static
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+    timeout-minutes: 40
     permissions:
       contents: read
       id-token: write
@@ -118,6 +118,9 @@ jobs:
           sudo apt-get update --quiet
           sudo apt-get install --yes --quiet musl-tools
           echo "CC_${TARGET//-/_}=musl-gcc" >> "$GITHUB_ENV"
+
+      - name: Fetch the sources of ty
+        run: .github/scripts/fetch-ruff.sh
 
       - name: Build
         working-directory: crates

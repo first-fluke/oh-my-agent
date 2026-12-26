@@ -6,6 +6,7 @@ members = [
   "oma-code-dart",
   "oma-code-python",
   "oma-code-syntax",
+  "oma-code-ty",
   "oma-code-typescript",
 ]
 
@@ -22,6 +23,7 @@ oma-code-core = { path = "oma-code-core" }
 oma-code-dart = { path = "oma-code-dart" }
 oma-code-python = { path = "oma-code-python" }
 oma-code-syntax = { path = "oma-code-syntax" }
+oma-code-ty = { path = "oma-code-ty" }
 oma-code-typescript = { path = "oma-code-typescript" }
 
 ignore = "0.4.35"
@@ -44,8 +46,22 @@ undocumented_unsafe_blocks = "deny"
 
 [profile.dev]
 debug = "line-tables-only"
+# Otherwise the parts of an optimised crate are optimised together once more.
+lto = "off"
+
+# The tests ask `ty` hundreds of times, and it is far too slow without this.
+[profile.dev.package."*"]
+debug = false
+debug-assertions = false
+opt-level = 3
+overflow-checks = false
 
 [profile.release]
 codegen-units = 1
-lto = "fat"
+# All crates are optimised together, by several threads. With "fat" one thread does it, and a release takes twice as long.
+lto = "thin"
 strip = "symbols"
+
+# The largest crate of `ty` alone would take minutes in one piece.
+[profile.release.package."*"]
+codegen-units = 16

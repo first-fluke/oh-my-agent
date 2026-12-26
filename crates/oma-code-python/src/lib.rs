@@ -42,7 +42,7 @@ mod walk;
 
 use oma_code_core::{
     Answer, Checked, Context, Declaration, Engine, EngineStatus, Language, Place, Symbol,
-    TextToCheck, Tool, Use,
+    TextToCheck, Use,
 };
 
 /// The engine for Python.
@@ -54,14 +54,13 @@ impl Engine for Python {
         Language::Python
     }
 
-    fn status(&self, context: &Context) -> EngineStatus {
-        let missing = context.tool(Tool::Ty).err();
+    fn status(&self, _: &Context) -> EngineStatus {
         EngineStatus {
             language: Language::Python,
             engine: "ty".to_owned(),
-            version: None,
-            ready: missing.is_none(),
-            message: missing.map(|missing| missing.message),
+            version: Some(oma_code_ty::VERSION.to_owned()),
+            ready: true,
+            message: None,
         }
     }
 

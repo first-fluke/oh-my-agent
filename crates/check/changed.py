@@ -2,7 +2,7 @@
 import json
 
 LANGUAGES = {"ts": "TypeScript", "py": "Python", "dart": "Dart"}
-CRATES = {"crates/oma-code-typescript/": "ts", "crates/oma-code-python/": "py", "crates/oma-code-dart/": "dart"}
+CRATES = {"crates/oma-code-typescript/": "ts", "crates/oma-code-python/": "py", "crates/oma-code-ty/": "py", "crates/oma-code-dart/": "dart"}
 WORKFLOW = ".github/workflows/code-tool-known.yml"
 
 

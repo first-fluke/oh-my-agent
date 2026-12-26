@@ -52,6 +52,19 @@ fn a_reply_for_every_question() {
     assert_eq!(nothing["reason"], "invalidQuestion");
 }
 
+/// For this one the program starts itself a second time.
+#[test]
+fn a_question_about_python() {
+    let project = Project::new(&[("cart.py", "total: int = 'one'\n")]);
+    let found = ask(
+        &project,
+        br#"{"operation": "diagnostics", "paths": ["cart.py"]}"#,
+    );
+    let errors = found["result"].as_array().unwrap();
+    let codes: Vec<_> = errors.iter().map(|error| &error["code"]).collect();
+    assert_eq!(codes, ["invalid-assignment"], "{found}");
+}
+
 #[test]
 fn a_question_in_the_arguments() {
     let files = [("src/a.ts", "const größe = 1;\n"), ("b.md", "größe\n")];

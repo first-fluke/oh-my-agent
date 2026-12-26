@@ -12,6 +12,7 @@ publish.workspace = true
 ignore.workspace = true
 oma-code-core.workspace = true
 oma-code-syntax.workspace = true
+oma-code-ty.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 toml = { version = "1.2.3", default-features = false, features = ["parse", "serde"] }

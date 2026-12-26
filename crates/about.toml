@@ -64,3 +64,29 @@ tree-sitter.clarify = { license = "MIT AND ICU", files = [
     { license = "MIT", path = "LICENSE", checksum = "c5cfb43042b6b72045f4ba997834d0a7786d2793d91680868b5815b39f14fc78" },
     { license = "ICU", path = "src/unicode/LICENSE", end = "property of their respective owners.", checksum = "83926ecb3c6f610b82c529f0462149f3796bdfbb97898413c8783ad14fb24b9c" },
 ] }
+
+# The text is in the package, but `cargo-about` takes it for another one, or does not find it.
+constant_time_eq.clarify = { license = "Apache-2.0", files = [
+    { path = "LICENSE-APACHE", checksum = "62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a" },
+] }
+dunce.clarify = { license = "CC0-1.0", files = [
+    { path = "LICENSE", checksum = "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499" },
+] }
+pep440_rs.clarify = { license = "Apache-2.0", files = [
+    { path = "License-Apache", checksum = "a6cba85bc92e0cff7a450b1d873c0eaa2e9fc96bf472df0247a26bec77bf3ff9" },
+] }
+ryu.clarify = { license = "Apache-2.0", files = [
+    { path = "LICENSE-APACHE", checksum = "62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a" },
+] }
+
+# `ty`: all crates of its repository have one text, with the notices of others in it. Here it is once, and about.hbs
+# points to it from the others. Typeshed, the declarations of the library of Python, is inside of this crate.
+ty_vendored.clarify = { license = "MIT AND Apache-2.0", files = [
+    { license = "MIT", path = "../../LICENSE", checksum = "f8cefa12192e013795946d1156753043cf70aeaf21995c2e0679e6abb7bed54e" },
+    { license = "Apache-2.0", path = "vendor/typeshed/LICENSE", checksum = "295f8538c94ae5c3043301cf7cff1c852dab6a786a8ddee471e061b40d5ecabe" },
+] }
+ruff_unicode_names2.accepted = ["Unicode-DFS-2016"]
+ruff_unicode_names2.clarify = { license = "MIT AND Unicode-DFS-2016", files = [
+    { license = "MIT", path = "LICENSE-MIT", checksum = "6d3a9431e65e69c73a8923e6517b889d17549b23db406b9ec027710d16af701f" },
+    { license = "Unicode-DFS-2016", path = "data/LICENSE-UNICODE", checksum = "f858d5fab15f87699a92876e78d7699a92bdb116b57bf64bf6778c374b5cb0fe" },
+] }

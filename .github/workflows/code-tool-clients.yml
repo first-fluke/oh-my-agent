@@ -32,6 +32,8 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     env:
+      CARGO_TERM_COLOR: always
+      CARGO_INCREMENTAL: "0"
       SCRIPTS: ${{ github.workspace }}/crates/oma-code/scripts
       PROGRAM: ${{ github.workspace }}/crates/target/debug/oma-code
     steps:
@@ -41,10 +43,14 @@ jobs:
           python-version: "3.14"
       - working-directory: crates
         run: rustup toolchain install
+      # What code-tool.yml has saved.
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: crates
+          shared-key: crates
           save-if: false
+      - name: Fetch the sources of ty
+        run: .github/scripts/fetch-ruff.sh
       - name: Build
         working-directory: crates
         run: cargo build --package oma-code --locked

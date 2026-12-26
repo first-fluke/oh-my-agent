@@ -199,6 +199,7 @@ def needs():
     python, dart = "crates/oma-code-python/src/ty.rs", "crates/oma-code-dart/Cargo.toml"
     tests = {
         "one crate": ([python, "crates/oma-code-python/src/ty/tests.rs"], ["py"]),
+        "both crates of one language": ([python, "crates/oma-code-ty/Cargo.toml"], ["py"]),
         "two crates": ([dart, python], ["py", "dart"]),
         "a text for people, and something outside": ([python, "crates/README.md", "cli/cli.ts"], ["py"]),
         "what all of them share": ([python, "crates/Cargo.lock"], ["ts", "py", "dart"]),
