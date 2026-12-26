@@ -69,8 +69,8 @@ pub fn references(context: &Context, symbol: &Symbol, named_sdk: Option<&str>) -
                 files.push((path, places));
             }
         }
-        let beside = listed.follow(&world, leads);
-        files.extend(with_names(&world, &names, beside.files));
+        let beside = listed.follow(&world, &names, leads)?;
+        files.extend(beside.files);
         let found = Search::new(&world, symbol, &names, files, beside.missing)?.run()?;
         Ok(found.with_open(beside.unread))
     })

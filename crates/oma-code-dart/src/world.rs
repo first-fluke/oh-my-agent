@@ -14,7 +14,7 @@ use crate::paths;
 use crate::sdk;
 use crate::syntax::arena::Arena;
 use crate::syntax::ast::{
-    Class, ClassKind, Directive, DirectiveKind, Flags, Kind, Members, N, Node, Ns,
+    Class, ClassKind, Directive, DirectiveKind, Flags, Kind, Members, N, Node, Ns, Sort,
 };
 use crate::syntax::parser::{self, Header, Need, Parsed};
 use crate::syntax::token::is_name_part;
@@ -479,13 +479,8 @@ impl<'a> World<'a> {
 
     // ---- members of classes
 
-    pub fn members(&self, node: N<'a>) -> &'a Members<'a> {
-        match node.kind {
-            Kind::Class(class) => {
-                parser::members_of(self.arena, self.text(self.file_of(node)), node, class)
-            }
-            _ => Members::new(self.arena, &[], &[]),
-        }
+    fn members(&self, node: N<'a>, class: &'a Class<'a>) -> &'a Members<'a> {
+        parser::members_of(self.arena, self.text(self.file_of(node)), node, class)
     }
 
     /// The members of a class with this name, without constructors: one, or a getter and a setter. The class is not
@@ -495,7 +490,11 @@ impl<'a> World<'a> {
             return &[];
         };
         if self.mentions(node, class, name) {
-            let found = self.members(node).named(name);
+            let members = self.members(node, class);
+            let text = self.text(self.file_of(node));
+            let found = members.named(self.arena, name, |member| {
+                parser::member_of(self.arena, text, node, class, member)
+            });
             if !found.is_empty() {
                 return found;
             }
@@ -512,7 +511,7 @@ impl<'a> World<'a> {
         let text = self.text(self.file_of(node));
         self.mentions(node, class, name)
             && self
-                .members(node)
+                .members(node, class)
                 .broken
                 .iter()
                 .any(|&part| has_name(cut(text, part), name))
@@ -520,15 +519,33 @@ impl<'a> World<'a> {
 
     /// The constructors of a class, also the primary one.
     pub fn constructors(&self, node: N<'a>) -> impl Iterator<Item = N<'a>> {
-        let is_one = |member: &N| {
-            matches!(member.kind, Kind::Constructor(_)) && !member.has(Flags::PRIMARY_BODY)
-        };
         let primary = match node.kind {
             Kind::Class(class) => class.primary,
             _ => None,
         };
-        let members = self.members(node).list.iter().copied();
-        members.filter(is_one).chain(primary)
+        let others = self.like_constructors(node);
+        let others = others.filter(|member| !member.has(Flags::PRIMARY_BODY));
+        others.chain(primary)
+    }
+
+    /// The body of a primary constructor, `this : a = 1;`
+    pub fn primary_body(&self, node: N<'a>) -> Option<N<'a>> {
+        let mut all = self.like_constructors(node);
+        all.find(|member| member.has(Flags::PRIMARY_BODY))
+    }
+
+    fn like_constructors(&self, node: N<'a>) -> impl Iterator<Item = N<'a>> {
+        let class = match node.kind {
+            Kind::Class(class) => Some(class),
+            _ => None,
+        };
+        let all = class.into_iter().flat_map(move |class| {
+            let text = self.text(self.file_of(node));
+            let all = self.members(node, class).all.iter();
+            all.filter(|member| member.sort == Sort::Constructor)
+                .map(move |member| parser::member_of(self.arena, text, node, class, member))
+        });
+        all.filter(|member| matches!(member.kind, Kind::Constructor(_)))
     }
 
     /// Does the name stand between the braces of the class? Also yes when they were read already.

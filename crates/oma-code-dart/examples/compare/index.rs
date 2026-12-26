@@ -292,7 +292,9 @@ fn members<'a>(
     let is_fixed = matches!(class.kind, ClassKind::Extension | ClassKind::ExtensionType);
     let can_be = |member: N| !is_fixed && !member.has(Flags::STATIC);
     let constructor = |word: &str| format!(".{}", if word.is_empty() { "new" } else { word });
-    let all = parser::members_of(arena, text, node, class).list;
+    let all = parser::members_of(arena, text, node, class).all.iter();
+    let all = all.map(|member| parser::member_of(arena, text, node, class, member));
+    let all: Vec<N> = all.collect();
     let is_constructor = |member: &N| {
         matches!(member.kind, Kind::Constructor(_)) && !member.has(Flags::PRIMARY_BODY)
     };
@@ -313,7 +315,7 @@ fn members<'a>(
             }
         }
     }
-    for &member in all {
+    for member in all {
         match member.kind {
             Kind::Fields(fields) => {
                 for &one in fields.list {

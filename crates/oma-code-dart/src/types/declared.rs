@@ -248,14 +248,12 @@ impl<'a> Types<'_, 'a> {
         let (params, initializers) = match around.kind {
             Kind::Constructor(constructor) => (constructor.params, constructor.initializers),
             Kind::Primary(constructor) => {
-                let members = self.world.members(class).list.iter();
-                let body = members
-                    .filter(|member| member.has(Flags::PRIMARY_BODY))
-                    .find_map(|member| match member.kind {
-                        Kind::Constructor(body) => Some(body.initializers),
-                        _ => None,
-                    });
-                (constructor.params, body.unwrap_or_default())
+                let body = self.world.primary_body(class).map(|body| body.kind);
+                let initializers = match body {
+                    Some(Kind::Constructor(body)) => body.initializers,
+                    _ => &[],
+                };
+                (constructor.params, initializers)
             }
             _ => return Err(nobody),
         };

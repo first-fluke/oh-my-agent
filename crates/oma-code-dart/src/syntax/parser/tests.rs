@@ -752,6 +752,33 @@ fn read<'a>(arena: &'a Arena, text: &str, names: &[&str]) -> Parsed<'a> {
     file(arena, 0, text, need)
 }
 
+fn members_in<'a>(arena: &'a Arena, text: &str, node: N<'a>) -> &'a Members<'a> {
+    let Kind::Class(class) = node.kind else {
+        panic!("no class");
+    };
+    members_of(arena, arena.text(text), node, class)
+}
+
+/// The members of a class with a name.
+fn named<'a>(arena: &'a Arena, text: &str, node: N<'a>, name: &str) -> Vec<String> {
+    let (Kind::Class(class), text) = (node.kind, arena.text(text)) else {
+        panic!("no class");
+    };
+    let members = members_of(arena, text, node, class);
+    let trees = members.named(arena, name, |member| {
+        member_of(arena, text, node, class, member)
+    });
+    for tree in trees {
+        let around = tree.parent().expect("what is around it");
+        let around = match around.kind {
+            Kind::Fields(_) => around.parent().expect("its class"),
+            _ => around,
+        };
+        assert!(std::ptr::eq(around, node));
+    }
+    trees.iter().map(|tree| show(tree)).collect()
+}
+
 fn starts(nodes: Ns) -> Vec<u32> {
     nodes.iter().map(|node| node.start).collect()
 }
@@ -774,13 +801,10 @@ fn a_mistake_hides_one_member() {
         expected: "an expression",
     };
     assert_eq!(parsed.mistakes, [expected]);
-    let Kind::Class(class) = parsed.declarations[0].kind else {
-        panic!("no class");
-    };
-    let members = class.members.get().expect("its members");
-    assert_eq!(members.broken, [(21, 37)]);
-    assert_eq!(members.named("x").len(), 1);
-    assert_eq!(members.named("f").len(), 0);
+    let class = parsed.declarations[0];
+    assert_eq!(members_in(&arena, text, class).broken, [(21, 37)]);
+    assert_eq!(named(&arena, text, class, "x"), ["(var x)"]);
+    assert!(named(&arena, text, class, "f").is_empty());
 }
 
 #[test]
@@ -825,19 +849,50 @@ fn only_bodies_with_an_asked_name_are_read() {
     let [a, b, i] = parsed.declarations else {
         panic!("three declarations");
     };
-    assert_eq!(
-        show(a),
-        "(class A (fn f (block (do x))) (fn g) (fields (type int) (var h)))"
-    );
+    assert_eq!(show(a), "(class A (fn f (block (do x))))");
     assert_eq!((show(b), show(i)), ("(class B)".into(), "(fn i)".into()));
     // Somebody needs them later.
-    let Kind::Class(class) = b.kind else {
-        panic!("no class");
-    };
-    assert!(class.members.get().is_none());
-    let members = members_of(&arena, arena.text(text), b, class);
-    assert_eq!(members.named("y")[0].parent(), Some(*b));
+    assert_eq!(named(&arena, text, b, "y"), ["(fn y)"]);
     assert_eq!(show(b), "(class B (fn y))");
+    assert_eq!(named(&arena, text, a, "h"), ["(var h)"]);
+    let whole = "(class A (fn f (block (do x))) (fields (type int) (var h)))";
+    assert_eq!(show(a), whole);
+}
+
+/// The tree of a member is the same, whether it was read with its class, because of a name in it, or for somebody who
+/// needs this one only.
+#[test]
+fn members_that_somebody_needs() {
+    let arena = Arena::default();
+    let text = "class A extends B { @c A(this.a); A.b() : a = 1; final int a, d; int get e => a; \
+        set e(int f) { a; } g<T>(T a) => a; @c static h() async {} operator +(int i) => a; \
+        external int j(); late final k = a; this : a = 1; }
+        enum E { l(1), @c m.n(2), o; const E(this.a); final int a; p() => l; } \
+        mixin M { a() {} } extension type X(int a) { X.b(this.a); a() {} }";
+    let all = file(&arena, 0, arena.text(text), Need::All);
+    let shape = file(&arena, 0, arena.text(text), Need::Shape);
+    let some = read(&arena, text, &["a", "j"]);
+    assert_eq!((all.mistakes, some.mistakes), (&[][..], &[][..]));
+    let names = "A B E M X a b c d e f g h i j k l m n o p";
+    let mut found = 0;
+    for (number, node) in all.declarations.iter().enumerate() {
+        for name in names.split(' ') {
+            let whole = named(&arena, text, node, name);
+            // Without what stands in the bodies.
+            let without = named(&arena, text, shape.declarations[number], name);
+            assert_eq!(whole.len(), without.len(), "{name}");
+            let begins =
+                |whole: &str, without: &str| whole.starts_with(without.trim_end_matches(')'));
+            assert!(
+                whole.iter().zip(&without).all(|(a, b)| begins(a, b)),
+                "{whole:?} {without:?}"
+            );
+            let some = named(&arena, text, some.declarations[number], name);
+            assert!(some == whole || some == without, "{some:?} {whole:?}");
+            found += whole.len();
+        }
+    }
+    assert_eq!(found, 15);
 }
 
 #[test]

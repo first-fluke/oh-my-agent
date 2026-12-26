@@ -15,7 +15,7 @@ use memchr::memmem;
 use rustc_hash::FxHashMap;
 
 use super::arena::Arena;
-use super::ast::{Class, Kind, Members, N, Node, Ns};
+use super::ast::{Class, Kind, Member, Members, N, Node, Ns};
 use super::lexer::Lexer;
 use super::skip;
 use super::token::T;
@@ -168,7 +168,7 @@ pub fn declaration_at<'a>(
     })
 }
 
-/// The members of a class that were not read with its declaration.
+/// What the members of a class are, which were not all read with its declaration.
 pub fn members_of<'a>(
     arena: &'a Arena,
     text: &'a str,
@@ -176,15 +176,30 @@ pub fn members_of<'a>(
     class: &'a Class<'a>,
 ) -> &'a Members<'a> {
     class.members.get_or_init(|| {
+        let trees = Arena::default();
         let from = class.body;
-        let mut parser = Parser::new(arena, node.file, text, from as usize, Need::Shape);
-        let members = parser
-            .members(class.kind, class.word())
-            .unwrap_or_else(|_| Members::new(arena, &[], &[(from, text.len() as u32)]));
-        for member in members.list {
-            member.set_parent(node);
+        let mut parser = Parser::new(&trees, node.file, text, from as usize, Need::Shape);
+        match parser.members(class.kind, class.word()) {
+            Ok(list) => Members::new(arena, &list, class.asked),
+            Err(_) => Members::lost(arena, (from, text.len() as u32)),
         }
-        members
+    })
+}
+
+/// The tree of a member, without what stands in its braces unless an asked name does.
+pub fn member_of<'a>(
+    arena: &'a Arena,
+    text: &'a str,
+    node: N<'a>,
+    class: &'a Class<'a>,
+    member: &'a Member<'a>,
+) -> N<'a> {
+    member.tree.get_or_init(|| {
+        let from = member.start as usize;
+        let mut parser = Parser::new(arena, node.file, text, from, Need::Shape);
+        let tree = parser.known_member(class.word(), member);
+        tree.set_parent(node);
+        tree
     })
 }
 
