@@ -4,7 +4,8 @@ use std::ops::Range;
 
 use oma_code_core::{Language, Word};
 
-use crate::tokens::{Kind, Tokens};
+use crate::origins::Read;
+use crate::tokens::{Kind, Role, Tokens};
 
 /// Where the name of a fixture stands that this `def` declares: in the decorator, or it is that of the function.
 pub fn fixture_name(tokens: &Tokens, name: usize) -> Option<usize> {
@@ -44,6 +45,29 @@ pub fn is_given(tokens: &Tokens, test: usize, name: &str) -> bool {
                     && word.places(tokens.text(token)).next().is_some()
             })
     })
+}
+
+/// A pytest test or fixture can ask for the monkeypatch fixture. A
+/// parameter supplied by parametrize can be a different object.
+pub fn patches(read: &Read, called: usize) -> Option<bool> {
+    let tokens = &read.tokens;
+    let object = called.checked_sub(2)?;
+    if !matches!(tokens.text(called), "setattr" | "delattr")
+        || tokens.before(called) != "."
+        || !tokens.is(object, "monkeypatch")
+        || tokens.before(object) == "."
+    {
+        return None;
+    }
+    let owners = read.owners("monkeypatch")?;
+    let mut made = owners.made_by(owners.at(object)?.by);
+    let at = made.next()?;
+    let test = asking(tokens, at)?;
+    Some(
+        made.next().is_none()
+            && tokens.role_of(at) == Role::Parameter
+            && !is_given(tokens, test, "monkeypatch"),
+    )
 }
 
 /// Can this text in a decorator be the name of a fixture that a test will ask for: `@pytest.fixture(params=["cart"])`?

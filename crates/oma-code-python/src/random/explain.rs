@@ -1,7 +1,11 @@
 //! Evidence for a different definition or a place left open by ty.
 //! A missing use or a new doubt always needs review.
 
-use oma_code_core::{Context, Location, Open, ProjectPath, Why};
+mod tests;
+
+use std::collections::BTreeSet;
+
+use oma_code_core::{Context, Declaration, Location, Open, ProjectPath, Why};
 
 use super::{Question, ResultSet};
 use crate::environment::{Environments, ROUNDS};
@@ -23,16 +27,23 @@ pub(super) fn reason(
     let at = open.at?;
     let files = Files::new(context);
     let asked = Asked::new(&files, symbol).ok()?;
-    let paths = std::slice::from_ref(&open.path);
-    let groups = Environments::new(&files)
-        .alike(&files, paths, &ProjectPath::root(), ROUNDS[0].0)
-        .ok()?;
-    let origins = Origins::new(&files, groups.into_iter().next()?.around);
+    let origins = origins(&files, &open.path)?;
     let read = origins.read(&open.path)?;
     let tokens = &read.tokens;
     let offset = tokens.source().offset(at)?;
     let token = tokens.at(offset)?;
     match (open.why, found) {
+        (Why::Untyped, false)
+            if asked.is_member()
+                && tokens.role_of(token) == Role::Attribute
+                && tokens.is(token, &asked.name)
+                && Values::new(&origins).before(&read, token - 1) == Some(Value::Module) =>
+        {
+            let Origin::Module(module) = origins.at(&read, token.checked_sub(2)?) else {
+                return None;
+            };
+            Some(format!("the receiver is the project module {module}"))
+        }
         (Why::Missing, false) if tokens.role_of(token) == Role::Attribute => {
             receiver(&origins, &read, token, &asked)
         }
@@ -51,6 +62,14 @@ pub(super) fn reason(
     }
 }
 
+fn origins<'f>(files: &'f Files<'f>, path: &ProjectPath) -> Option<Origins<'f>> {
+    let paths = std::slice::from_ref(path);
+    let groups = Environments::new(files)
+        .alike(files, paths, &ProjectPath::root(), ROUNDS[0].0)
+        .ok()?;
+    Some(Origins::new(files, groups.into_iter().next()?.around))
+}
+
 /// Which other class or imported object owns this member?
 fn receiver(origins: &Origins, read: &Read, token: usize, asked: &Asked) -> Option<String> {
     let values = Values::new(origins);
@@ -64,18 +83,13 @@ fn receiver(origins: &Origins, read: &Read, token: usize, asked: &Asked) -> Opti
             let there = origins.read(&class.path)?;
             let at = there.tokens.at(class.offset)?;
             let name = there.tokens.text(at);
-            // Find the assignment itself, even when it is on the single base.
+            let object = Value::Object(class.clone());
+            if values.is_of(&object, &asked.name, |at| owner.declared().contains(at))? {
+                return None;
+            }
             let member = values
-                .declaration(&Value::Object(class), &asked.name)
-                .or_else(|| {
-                    let [Some(base)] = there.tokens.bases(at)[..] else {
-                        return None;
-                    };
-                    let Value::Class(base) = values.named(&there, base)? else {
-                        return None;
-                    };
-                    values.declaration(&Value::Object(base), &asked.name)
-                })?;
+                .declaration(&object, &asked.name)
+                .or_else(|| values.assignment(&class, &asked.name))?;
             if !asked.declared.contains(&member) {
                 let assignment = origins.read(&member.path)?;
                 let line = assignment.tokens.source().position(member.offset);
@@ -142,9 +156,7 @@ fn text(
         }
         if found
             && !asked.is_member()
-            && tokens.is(called, "setattr")
-            && called >= 2
-            && tokens.is(called - 2, "monkeypatch")
+            && crate::fixtures::patches(read, called) == Some(true)
             && let Origin::Made(path, name) = origins.taken(read, subject, text)
             && name == asked.name
             && asked.declared.iter().any(|declared| declared.path == path)
@@ -152,12 +164,10 @@ fn text(
             return Some(format!("monkeypatch changes {name} in {path}"));
         }
     }
-    let Origin::Foreign(api) = origins.at(read, called) else {
-        return None;
-    };
+    let api = origins.at(read, called);
     if !found
         && asked.is_member()
-        && api == "builtins.hasattr"
+        && api == Origin::Foreign("builtins.hasattr".to_owned())
         && text == asked.name
         && let Origin::Foreign(receiver) = origins.at(read, tokens.subject(token)?)
         && !receiver.starts_with("builtins.")
@@ -168,7 +178,8 @@ fn text(
     }
     if found
         && !asked.is_member()
-        && api == "unittest.mock.patch"
+        && (api == Origin::Foreign("unittest.mock.patch".to_owned())
+            || crate::fixtures::patches(read, called) == Some(true))
         && token == called + 2
         && content.end == offset + asked.name.len()
         && let Origin::Made(path, name) =
@@ -194,49 +205,47 @@ pub(super) fn package(
     let Question::Definition(place) = question else {
         return None;
     };
-    let module = |answer: &ResultSet| {
-        let one = answer.0.first()?;
-        if answer.0.len() != 1 || !answer.1.is_empty() || one.at.line() != 1 || one.at.column() != 1
-        {
-            return None;
-        }
-        match &one.path {
-            Location::Project(path) => Some(path.clone()),
-            Location::Outside(_) => None,
-        }
+    let module = |one: &Declaration| match &one.path {
+        Location::Project(path) if one.at.line() == 1 && one.at.column() == 1 => Some(path.clone()),
+        _ => None,
     };
-    let package = module(usual)?;
-    let child = module(full)?;
-    let tokens = crate::tokens::Tokens::new(context.read(&place.path).ok()?);
+    if usual.0.len() != 1 || !usual.1.is_empty() || full.0.is_empty() || !full.1.is_empty() {
+        return None;
+    }
+    let package = module(usual.0.first()?)?;
+    let children = full.0.iter().map(module).collect::<Option<BTreeSet<_>>>()?;
+    let files = Files::new(context);
+    let origins = origins(&files, &place.path)?;
+    let read = origins.read(&place.path)?;
+    let tokens = &read.tokens;
     let at = tokens.at(tokens.source().offset(place.at)?)?;
     let name = tokens.text(at);
+    let Origin::Module(root) = origins.at(&read, at) else {
+        return None;
+    };
     if tokens.role_of(at) != Role::Name
         || !tokens.is(at + 1, ".")
-        || package.as_str() != format!("{name}/__init__.py")
+        || package.as_str() != format!("{root}/__init__.py")
     {
         return None;
     }
-    for import in tokens.imports().iter().filter(|import| !import.is_from()) {
-        for (parts, alias) in &import.names {
-            if alias.is_none()
-                && parts.len() > 1
-                && parts.iter().enumerate().all(|(i, part)| {
-                    tokens.is(at + 2 * i, tokens.text(*part))
-                        && (i == 0 || tokens.is(at + 2 * i - 1, "."))
-                })
-            {
-                let dotted = parts
-                    .iter()
-                    .map(|at| tokens.text(*at))
-                    .collect::<Vec<_>>()
-                    .join(".");
-                if child.as_str() == format!("{}.py", dotted.replace('.', "/")) {
-                    return Some(format!(
-                        "import {dotted} binds {name} to its package {package}"
-                    ));
-                }
-            }
+    // Check every binding in this scope and every jump made by ty.
+    let owners = read.owners(name)?;
+    let mut imports = BTreeSet::new();
+    for bound in owners.made_by(owners.at(at)?.by) {
+        let import = tokens.import_at(bound)?;
+        let (parts, alias) = import.names.iter().find(|(parts, _)| parts[0] == bound)?;
+        if import.is_from() || alias.is_some() || parts.len() < 2 {
+            return None;
         }
+        let Origin::Module(child) = origins.at(&read, *parts.last()?) else {
+            return None;
+        };
+        let [file] = &files.folders.files_of(&child)[..] else {
+            return None;
+        };
+        imports.insert(file.clone());
     }
-    None
+    (imports == children)
+        .then(|| format!("all dotted imports bind {name} to its package {package}"))
 }

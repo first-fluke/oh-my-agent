@@ -106,13 +106,36 @@ impl Values<'_, '_> {
                 let has_it = !is_class || !own.declared.is_empty();
                 return (has_it && !can_be_foreign).then_some(true);
             }
-            if !own.declared.is_empty() {
+            // A missing base may supply the name before this class does.
+            if !can_be_foreign && !own.declared.is_empty() {
                 return Some(false);
             }
-            is_set |= !own.set.is_empty();
+            is_set |= !can_be_foreign && !own.set.is_empty();
         }
         // An object has one attribute with this name. So it is the inherited one if there is any.
         (is_set && !is_class).then_some(false)
+    }
+
+    /// For the comparison with ty, point to the actual assignment and stop
+    /// at the first base whose members we cannot inspect.
+    #[cfg(test)]
+    pub fn assignment(&self, class: &Spot, name: &str) -> Option<Spot> {
+        for base in self.line(class)?.iter() {
+            let Base::Own(base) = base else {
+                return None;
+            };
+            let own = self.own(base, name)?;
+            if !own.declared.is_empty() {
+                return None;
+            }
+            if let [at] = own.set[..] {
+                return Some(self.spot(&*self.origins.read(&base.path)?, at));
+            }
+            if !own.set.is_empty() {
+                return None;
+            }
+        }
+        None
     }
 
     /// Does a call set this member of the owner by the name of an argument, as in `Cart(total=1)`? Nothing when nobody can tell.
