@@ -88,6 +88,7 @@ pub struct Context {
     programs: Arc<Programs>,
     later: Later,
     listed: OnceLock<Result<Listed, Refusal>>,
+    ignored: OnceLock<Result<Vec<ProjectPath>, Refusal>>,
     texts: Arc<Texts>,
     outside: Store<PathBuf, Result<Arc<SourceText>, Refusal>>,
 }
@@ -213,6 +214,7 @@ impl Context {
             programs: Arc::default(),
             later: Later::default(),
             listed: OnceLock::new(),
+            ignored: OnceLock::new(),
             texts: Arc::new(Texts {
                 kept: Store::new(),
                 packs: OnceLock::new(),
@@ -378,24 +380,42 @@ impl Context {
     /// All files of the project in the order of their paths, not only those with code: what Git tracks, also
     /// when a rule ignores it, and what Git would add. Folders that cannot be listed are open.
     ///
-    /// Beyond these it has files that Git ignores and a compiler reads all the same, `*.d.ts`,
-    /// `tsconfig.json`, also as a link, and `.dart_tool/package_config.json`;
-    /// [`is_ignored`](Self::is_ignored) tells them from the others.
+    /// Beyond these it has files that Git ignores and TypeScript reads all the same, `*.d.ts` and
+    /// `tsconfig.json`, also as a link; [`is_ignored`](Self::is_ignored) tells them from the others.
     /// Packages in `node_modules` are not listed. Like every file of the project they can be read.
     ///
     /// # Errors
     /// The question is over.
     pub fn files(&self) -> Answer<Vec<ProjectPath>> {
+        let ignored = self.ignored()?;
+        Ok(self.unignored_files()?.map(|mut files| {
+            files.extend_from_slice(ignored);
+            files.sort();
+            files
+        }))
+    }
+
+    /// The same without anything that Git ignores. That saves the way through the folders with what was built, which can
+    /// be more than all others.
+    ///
+    /// # Errors
+    /// The question is over.
+    pub fn unignored_files(&self) -> Answer<Vec<ProjectPath>> {
         let listed = self.listed()?;
-        let mut files = [listed.files.as_slice(), &listed.ignored].concat();
-        files.sort();
-        Ok(Found::new(files, listed.open.clone()))
+        Ok(Found::new(listed.files.clone(), listed.open.clone()))
     }
 
     /// Is this one of the files in [`files`](Self::files) that Git ignores?
     pub fn is_ignored(&self, path: &ProjectPath) -> bool {
-        self.listed()
-            .is_ok_and(|listed| listed.ignored.binary_search(path).is_ok())
+        self.ignored()
+            .is_ok_and(|ignored| ignored.binary_search(path).is_ok())
+    }
+
+    fn ignored(&self) -> Result<&[ProjectPath], Refusal> {
+        let ignored = self
+            .ignored
+            .get_or_init(|| files::ignored(self, self.listed()?));
+        ignored.as_deref().map_err(Clone::clone)
     }
 
     pub(crate) fn listed(&self) -> Result<&Listed, Refusal> {
@@ -427,7 +447,12 @@ impl Context {
         language: Language,
         look: impl Fn(&ProjectPath, &SourceText) -> Option<T> + Sync,
     ) -> Answer<Vec<(ProjectPath, T)>> {
-        self.files()?.and_then(|mut files| {
+        let files = match language {
+            Language::TypeScript => self.files()?,
+            // No other language reads what Git ignores.
+            Language::Python | Language::Dart => self.unignored_files()?,
+        };
+        files.and_then(|mut files| {
             files.retain(|path| Language::of(path) == Some(language));
             self.scan_files(files, look, |_| true)
         })
