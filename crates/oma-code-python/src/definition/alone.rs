@@ -50,6 +50,10 @@ fn targets(
 ) -> Option<Vec<Target>> {
     let tokens = &read.tokens;
     let token = tokens.at(offset)?;
+    if tokens.role_of(token) == Role::Argument && !tokens.in_pattern(token) {
+        let field = values.constructor_field(read, token)?;
+        return (!is_stub(&field.path)).then(|| vec![Target::Inside(field)]);
+    }
     let origin = match tokens.kind(token)? {
         Kind::Name => origins.at(read, token),
         Kind::Text if origins.is_type(read, token)? => {
@@ -324,6 +328,42 @@ class B(A): pass
 class C(A, B): pass
 C().|size";
         assert_eq!(led(conflict), None);
+    }
+
+    #[test]
+    fn a_generated_constructor_takes_the_names_of_its_fields() {
+        for text in [
+            "import dataclasses as d\n@d.dataclass(frozen=True, kw_only=True)\nclass Cart:\n    total: int\nCart(|total=1)",
+            "from dataclasses import dataclass as record\n@record\nclass Cart:\n    total: int | None\nCart(|total=1)",
+            "from dataclasses import dataclass\n@dataclass\nclass Cart:\n    total: int | float\nCart(|total=1)",
+            "from dataclasses import dataclass, field\n@dataclass\nclass Cart:\n    total: int = field(default=0)\nCart(|total=1)",
+        ] {
+            assert_eq!(led(text).as_deref(), Some("main.py:4:5"), "{text}");
+        }
+    }
+
+    #[test]
+    fn a_keyword_can_belong_to_a_different_constructor() {
+        for body in [
+            "class Cart:\n    total: int",
+            "@dataclass(init=False)\nclass Cart:\n    total: int",
+            "@dataclass(**options)\nclass Cart:\n    total: int",
+            "@dataclass\nclass Cart:\n    total: int = field(init=False)",
+            "@dataclass\nclass Cart:\n    total: int = field(**options)",
+            "@dataclass\nclass Cart:\n    total: int = custom_field()",
+            "@dataclass\nclass Cart:\n    total: int\n    def __init__(self, total): ...",
+            "@dataclass\nclass Cart:\n    total: int\n    def __new__(cls, total): ...",
+            "@dataclass\nclass Cart(Base):\n    total: int",
+            "@dataclass\nclass Cart:\n    total: Shared[int]",
+            "@dataclass\nclass Cart:\n    total: KW_ONLY",
+            "@dataclass\nclass Cart:\n    if flag:\n        total: int",
+            "def dataclass(cls): ...\n@dataclass\nclass Cart:\n    total: int",
+        ] {
+            let text = format!(
+                "from dataclasses import dataclass, field, KW_ONLY\nfrom typing import ClassVar as Shared\n{body}\nCart(|total=1)"
+            );
+            assert_eq!(led(&text), None, "{body}");
+        }
     }
 
     #[test]
