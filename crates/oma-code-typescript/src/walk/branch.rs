@@ -167,7 +167,7 @@ impl Walk<'_> {
         let new: Vec<_> = new.collect();
         let found = checker.decide(&new, |at| {
             let file = checker.file_by(at.file())?;
-            checker.sides(&file, file.tree.node(at.index()))
+            checker.sides(&file, file.node(at))
         })?;
         for (at, sides) in new.into_iter().zip(found) {
             let is_clear = |[one, other]: &[Side; 2]| !one.is_empty() && !other.is_empty();
@@ -217,7 +217,7 @@ impl Walk<'_> {
         let new: Vec<_> = new.collect();
         let found = checker.decide(&new, |(_, at, is_declared)| {
             let file = checker.file_by(at.file())?;
-            let node = file.tree.node(at.index());
+            let node = file.node(at);
             if *is_declared {
                 let type_ = checker.type_at(&file, node.child(Part::Name))?;
                 return Ok(Vec::from_iter(type_));
@@ -398,7 +398,7 @@ impl Checker<'_> {
                 continue;
             }
             if at.file() == file.key {
-                let parameter = file.tree.node(at.index());
+                let parameter = file.node(at);
                 if node.covers(parameter) {
                     // `infer T` stands for whatever is there.
                     continue;

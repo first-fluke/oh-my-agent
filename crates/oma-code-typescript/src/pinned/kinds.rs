@@ -5,9 +5,6 @@ use super::{Flags, Kind};
 /// The version that everything in this folder was read from.
 pub const VERSION: &str = "7.1.0";
 
-/// The version of the encoding in which the compiler hands out a syntax tree.
-pub const ENCODING: u8 = 10;
-
 impl Kind {
     pub const UNKNOWN: Kind = Kind(0);
     pub const SOURCE_FILE: Kind = Kind(307);
@@ -163,13 +160,6 @@ impl Kind {
     pub const JS_DOC_PROPERTY_TAG: Kind = Kind(340);
 }
 
-/// `NodeFlags` of the compiler.
-pub mod nodes {
-    use super::Flags;
-
-    pub const THIS_NODE_OR_ANY_SUB_NODES_HAS_ERROR: Flags = Flags(1 << 17);
-}
-
 /// `TypeFlags` of the compiler.
 pub mod types {
     use super::Flags;
@@ -190,15 +180,6 @@ pub mod types {
     pub const INTERSECTION: Flags = Flags(1 << 28);
 }
 
-/// `ObjectFlags` of the compiler.
-pub mod objects {
-    use super::Flags;
-
-    pub const CLASS: Flags = Flags(1 << 0);
-    pub const INTERFACE: Flags = Flags(1 << 1);
-    pub const REFERENCE: Flags = Flags(1 << 2);
-}
-
 /// `SymbolFlags` of the compiler.
 pub mod symbols {
     use super::Flags;
@@ -214,132 +195,4 @@ pub mod checks {
     use super::Flags;
 
     pub const INSTANTIATED: Flags = Flags(1 << 0);
-}
-
-/// What a child is to its node.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Part {
-    Name,
-    Type,
-    Initializer,
-    Body,
-    Modifiers,
-    Expression,
-    Arguments,
-    Left,
-    OperatorToken,
-    Right,
-    ArgumentExpression,
-    ObjectType,
-    IndexType,
-    PropertyName,
-    ParameterName,
-    ModuleSpecifier,
-    ModuleReference,
-    Attributes,
-    OpeningElement,
-    TagName,
-    Tag,
-    TypeArguments,
-    Condition,
-    DotDotDotToken,
-    QuestionDotToken,
-    Label,
-    AsteriskToken,
-    Constraint,
-    DefaultType,
-    NameType,
-    TrueType,
-    FalseType,
-}
-
-/// Which of the children that a node of this kind can have is this one? They stand in the tree in this
-/// order, and a bit for each says whether the node has it.
-pub fn place(kind: Kind, part: Part) -> Option<u32> {
-    Some(match (part, kind.0) {
-        (Part::Name, 261 | 306 | 275 | 281 | 237 | 302 | 292 | 309 | 274 | 319 | 321 | 320) => 0,
-        (
-            Part::Name,
-            264 | 232 | 265 | 266 | 345 | 267 | 271 | 282 | 178 | 179 | 174 | 172 | 173 | 303 | 304
-            | 203 | 296 | 268 | 272 | 277 | 169 | 333 | 340,
-        ) => 1,
-        (Part::Name, 170 | 209 | 263 | 175 | 219 | 212 | 331 | 338) => 2,
-        (Part::Type, 217 | 199 | 191 | 192 | 197 | 205 | 308 | 312 | 311 | 314 | 313) => 0,
-        (Part::Type, 278 | 235 | 239) => 1,
-        (Part::Type, 261 | 180 | 181 | 182 | 227 | 183 | 185 | 318) => 2,
-        (Part::Type, 266 | 345 | 177 | 172 | 173 | 220 | 303 | 304 | 203 | 186) => 3,
-        (Part::Type, 170 | 178 | 179 | 201) => 4,
-        (Part::Type, 263 | 174 | 219) => 5,
-        (Part::Type, 175) => 6,
-        (Part::Initializer, 249) => 0,
-        (Part::Initializer, 250 | 251 | 306 | 292) => 1,
-        (Part::Initializer, 261 | 209) => 3,
-        (Part::Initializer, 172 | 173 | 303) => 4,
-        (Part::Initializer, 170) => 5,
-        (Part::Body, 176) => 1,
-        (Part::Body, 268) => 3,
-        (Part::Body, 177) => 4,
-        (Part::Body, 178 | 179 | 220) => 5,
-        (Part::Body, 263 | 219) => 6,
-        (Part::Body, 175) => 7,
-        (
-            Part::Modifiers,
-            244 | 170 | 283 | 263 | 264 | 232 | 265 | 266 | 345 | 267 | 273 | 346 | 278 | 271 | 177
-            | 178 | 179 | 182 | 174 | 175 | 172 | 173 | 176 | 227 | 220 | 219 | 303 | 304 | 186
-            | 268 | 272 | 279 | 169,
-        ) => 0,
-        (
-            Part::Expression,
-            168 | 171 | 246 | 248 | 254 | 255 | 256 | 297 | 258 | 245 | 284 | 235 | 239 | 212 | 213
-            | 214 | 215 | 236 | 231 | 240 | 218 | 305 | 221 | 222 | 223 | 224 | 234 | 348 | 294
-            | 349,
-        ) => 0,
-        (Part::Expression, 247 | 230 | 217 | 295) => 1,
-        (Part::Expression, 250 | 251 | 278) => 2,
-        (Part::Expression, 169) => 3,
-        (Part::Arguments, 215) => 2,
-        (Part::Arguments, 214) => 3,
-        (Part::Left, 167) => 0,
-        (Part::Left, 227) => 1,
-        (Part::OperatorToken, 227) => 3,
-        (Part::Right, 167) => 1,
-        (Part::Right, 227) => 4,
-        (Part::ArgumentExpression, 213) => 2,
-        (Part::ObjectType, 200) => 0,
-        (Part::IndexType, 200) => 1,
-        (Part::PropertyName, 282 | 277) => 0,
-        (Part::PropertyName, 209) => 1,
-        (Part::ParameterName, 183) => 1,
-        (Part::ModuleSpecifier, 273 | 346 | 343 | 279) => 2,
-        (Part::ModuleReference, 272) => 2,
-        (Part::Attributes, 301) => 0,
-        (Part::Attributes, 206) => 1,
-        (Part::Attributes, 287 | 286 | 268) => 2,
-        (Part::Attributes, 273 | 346 | 343 | 279) => 3,
-        (Part::OpeningElement, 285) => 0,
-        (
-            Part::TagName,
-            287 | 286 | 288 | 336 | 322 | 337 | 334 | 326 | 327 | 328 | 329 | 330 | 325 | 339 | 324
-            | 323 | 342 | 341 | 335 | 343 | 331 | 332 | 338 | 333 | 340,
-        ) => 0,
-        (Part::Tag, 216) => 0,
-        (Part::TypeArguments, 215 | 184 | 234 | 187 | 287 | 286) => 1,
-        (Part::TypeArguments, 214 | 216) => 2,
-        (Part::TypeArguments, 206) => 3,
-        (Part::Condition, 228) => 0,
-        (Part::Condition, 249) => 1,
-        (Part::DotDotDotToken, 209 | 203 | 295) => 0,
-        (Part::DotDotDotToken, 170) => 1,
-        (Part::QuestionDotToken, 212 | 213 | 214 | 216) => 1,
-        (Part::Label, 253 | 252 | 257) => 0,
-        (Part::AsteriskToken, 230) => 0,
-        (Part::AsteriskToken, 263 | 175 | 219) => 1,
-        (Part::Constraint, 337) => 1,
-        (Part::Constraint, 169) => 2,
-        (Part::DefaultType, 169) => 4,
-        (Part::NameType, 201) => 2,
-        (Part::TrueType, 195) => 2,
-        (Part::FalseType, 195) => 3,
-        _ => return None,
-    })
 }

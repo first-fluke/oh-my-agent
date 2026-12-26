@@ -64,6 +64,7 @@ export declare function steps<C extends Cart>(make: () => Generator<C>): void;
 export declare function third<A, B, C extends Cart>(one: A, two: B, three: C): void;
 export declare function exact<const C extends Cart>(cart: C): C;
 export declare function later<T>(): <C extends T>(cart: C) => C;
+export declare function which<T extends object>(key: keyof T, of?: T): void;
 export declare class Store<C extends Cart> { constructor(cart: C); }
 === src/results.ts
 import type { Cart, Page } from "./cart";
@@ -146,7 +147,7 @@ export const j3: Cart = count({ total: 0 }); // other:Cart/total
 export const j4: number = same({ total: 0 }).total; // other:Cart/total
 === src/bounds.ts
 import type { Cart } from "./cart";
-import { createStore, deep, exact, field, later, lazy, list, many, maybe, named, pair, plan, put, steps, Store, third, tuple, usual, wide } from "./take";
+import { createStore, deep, exact, field, later, lazy, list, many, maybe, named, pair, plan, put, steps, Store, third, tuple, usual, which, wide } from "./take";
 import { same } from "./hand";
 declare const cart: Cart;
 declare const two: [number, number];
@@ -186,6 +187,8 @@ export const d7 = steps(function* () { yield* same([{ total: 0 }]); }); // more:
 export const d8 = put({ total: 0 } satisfies unknown); // more:Cart/total
 export const d9 = put(same({ total: 0 }) satisfies object); // more:Cart/total
 export const e1 = (take?: typeof put) => take!({ total: 0 }); // more:Cart/total
+// @ts-ignore: an object is no key.
+export const e2 = which({ total: 0 }); // other:Cart/total
 === src/tags.d.ts
 declare namespace JSX {
   interface Element { readonly element: true; }

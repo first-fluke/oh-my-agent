@@ -1,57 +1,31 @@
-//! The syntax tree of a file as the compiler hands it out: seven numbers for each node, in the order of the
-//! text, and behind them the strings. It is read where it lies, nothing is built from it.
+//! The syntax tree of a file. It is the one that the compiler has, read where it lies.
 //!
-//! Places are UTF-16 units from the beginning of the file, as the compiler counts.
+//! Places are UTF-16 units from the beginning of the file.
 
 use std::borrow::Cow;
-use std::cell::OnceCell;
-use std::collections::HashMap;
+use std::cmp::Reverse;
 use std::ops::Range;
+use std::sync::Arc;
 
-use crate::pinned::{ENCODING, Flags, Kind, Part, nodes, place};
+use tsrs_ast::{Kind as K, NodeFlags, SourceFile};
+use tsrs_core::P;
+use tsrs_core::text::TextPos;
 
-/// Where the parts of the encoding begin is written at these bytes.
-const STRING_OFFSETS: usize = 24;
-const STRINGS: usize = 28;
-const EXTENDED: usize = 32;
-const NODES: usize = 40;
-/// The number that the compiler has given to this tree.
-const ID: usize = 44;
+use crate::engine::Parsed;
+use crate::pinned::{Kind, Part};
 
-/// Numbers of a node.
-const KIND: usize = 0;
-const BEGIN: usize = 1;
-const END: usize = 2;
-const NEXT: usize = 3;
-const PARENT: usize = 4;
-const DATA: usize = 5;
-const FLAGS: usize = 6;
-const NUMBERS: usize = 7;
-
-/// A list of nodes is no node of the language, but it has a place in the encoding.
+/// A list of nodes is no node of the language, but it can be the child of one.
 const LIST: Kind = Kind(u32::MAX);
 
-/// What the data of a node is: which children it has, a string, or the place of more data.
-const FORM: u32 = 0b11 << 30;
-const IS_STRING: u32 = 0b01 << 30;
-const IS_EXTENDED: u32 = 0b10 << 30;
-const CHILDREN: u32 = 0xFF;
-const INDEX: u32 = 0xFF_FFFF;
+/// Lists that are longer are not read from the beginning to find a place.
+const LONG: usize = 16;
 
-/// In the data of the part of a class that names others: it says `implements`, not `extends`. In that of the type
-/// `import("./cart").total`: it has `typeof` in front. In that of an export: it is `export = cart`.
-const IMPLEMENTS: u32 = 1 << 24;
-const TYPEOF: u32 = 1 << 24;
-const EQUALS: u32 = 1 << 24;
-
-/// Where the data of a file says by which node it is a module.
-const MODULE: usize = 44;
+/// A node as the compiler knows it, or nothing.
+pub type At = Option<P<tsrs_ast::Node>>;
 
 pub struct Tree {
-    bytes: Vec<u8>,
-    nodes: usize,
-    count: u32,
-    names: OnceCell<HashMap<u32, u32>>,
+    /// The file with everything that its nodes point to.
+    parsed: Arc<Parsed>,
 }
 
 /// A node, or nothing: what a missing node is asked for is missing, too. So a way through the tree needs no
@@ -59,152 +33,217 @@ pub struct Tree {
 #[derive(Clone, Copy)]
 pub struct Node<'t> {
     tree: &'t Tree,
-    at: u32,
+    at: At,
+    /// It is this list of the node, not the node itself.
+    list: Option<Part>,
 }
 
 impl Tree {
-    /// Nothing when this is not a tree in the encoding of the pinned version.
-    pub fn read(mut bytes: Vec<u8>) -> Option<Self> {
-        // The compiler has written it with room for twice as much.
-        bytes.shrink_to_fit();
-        let nodes = number(&bytes, NODES)? as usize;
-        let length = bytes.len().checked_sub(nodes)?;
-        let whole = bytes[3] == ENCODING && length % (4 * NUMBERS) == 0;
-        let count = u32::try_from(length / (4 * NUMBERS)).ok()?;
-        (whole && count > 1).then_some(Self {
-            bytes,
-            nodes,
-            count,
-            names: OnceCell::new(),
-        })
+    pub fn new(parsed: Arc<Parsed>) -> Self {
+        Self { parsed }
     }
 
-    /// So many bytes it takes.
-    pub fn size(&self) -> usize {
-        self.bytes.len()
+    pub fn parsed(&self) -> &Arc<Parsed> {
+        &self.parsed
     }
 
-    /// The number of this tree in questions.
-    pub fn id(&self) -> u64 {
-        let half = |at| u64::from(number(&self.bytes, at).unwrap_or(0));
-        half(ID) | half(ID + 4) << 32
+    fn file(&self) -> P<SourceFile> {
+        self.parsed.file
     }
 
     /// The whole file.
     pub fn root(&self) -> Node<'_> {
-        self.node(1)
+        self.node(Some(self.file().as_node()))
     }
 
-    /// The node with this number, which is the beginning of its handle.
-    pub fn node(&self, at: u32) -> Node<'_> {
-        let there = at < self.count;
-        Node {
-            tree: self,
-            at: if there { at } else { 0 },
-        }
+    pub fn node(&self, at: At) -> Node<'_> {
+        let (tree, list) = (self, None);
+        Node { tree, at, list }
     }
 
     /// Is the file an ES module? Then only those who import it know what it declares.
     pub fn is_module(&self) -> bool {
-        let sign = self.extended(self.number(1, DATA), MODULE);
-        sign.is_some_and(|node| node != 0)
+        self.file().external_module_indicator().is_some()
     }
 
     /// The smallest node that covers this place, with the space and the comments in front of it.
     pub fn around(&self, at: u32) -> Node<'_> {
-        let covers = |node: &Node| node.begin() <= at && at < node.end();
-        let nodes = self.root().below().filter(covers);
-        nodes.last().unwrap_or(self.node(0))
+        let behind = self.bytes(at) + 1;
+        let mut found = None;
+        let mut next = self.root().at.filter(|root| covers(*root, behind));
+        while let Some(node) = next {
+            found = next;
+            let mut comments = self.comments(node).iter().rev();
+            let comment = comments.find(|comment| covers(**comment, behind));
+            next = comment.copied().or_else(|| towards(node, behind));
+        }
+        self.node(found)
     }
 
     /// The name that ends at this place, or the string whose text does. Nothing inside of comments and text.
     pub fn name_at(&self, end: u32) -> Node<'_> {
-        let names = self.names.get_or_init(|| {
-            let mut names = HashMap::new();
-            for node in self.root().below() {
-                if node.is_word() {
-                    names.insert(node.end(), node.at);
-                } else if node.is_quoted() {
-                    // Its end lies behind the quote.
-                    names.entry(node.end() - 1).or_insert(node.at);
-                }
+        let end = self.bytes(end);
+        // The end of a string lies behind the quote.
+        let ends = |name: &Node| {
+            let own = name.at.map_or(0, end_of);
+            name.is_word() && own == end || name.is_quoted() && own == end + 1
+        };
+        let mut above = Vec::new();
+        let mut next = self.root();
+        while !next.is_missing() {
+            if ends(&next) {
+                return next;
             }
-            names
-        });
-        self.node(names.get(&end).copied().unwrap_or(0))
+            above.extend(next.at);
+            next = self.node(next.at.and_then(|node| towards(node, end)));
+        }
+        // The comments that belong to a node stand in the space in front of it.
+        let comments = above.iter().rev().flat_map(|node| self.comments(*node));
+        let mut comments = comments.filter(|comment| covers(**comment, end));
+        let comment = self.node(comments.next().copied());
+        comment.below().find(ends).unwrap_or(self.node(None))
     }
 
-    fn number(&self, at: u32, which: usize) -> u32 {
-        number(
-            &self.bytes,
-            self.nodes + 4 * (NUMBERS * at as usize + which),
-        )
-        .unwrap_or(0)
+    /// The node of this tree that stands where that one does in another tree of the same text.
+    ///
+    /// The way from the file down to it says which one it is. Its place would not: the compiler makes types of the tree from
+    /// those in the comments of JavaScript, and they have the places of the comments.
+    pub fn like(&self, other: Node<'_>) -> Node<'_> {
+        let all = |node: Node<'_>| {
+            let mut pile = Vec::new();
+            node.pile(&mut pile, true);
+            pile
+        };
+        let mut way = Vec::new();
+        let mut next = other;
+        while !next.parent().is_missing() {
+            let mut beside = all(next.parent()).into_iter();
+            way.push(beside.position(|one| Some(one) == next.at));
+            next = next.parent();
+        }
+        let mut own = self.root();
+        for step in way.into_iter().rev() {
+            let next = step.and_then(|step| all(own).get(step).copied());
+            own = self.node(next);
+        }
+        let is_same = own.kind() == other.kind() && own.at.map(range) == other.at.map(range);
+        if is_same { own } else { own.missing() }
     }
 
-    /// More data of a node, for which its own number has no room.
-    fn extended(&self, data: u32, offset: usize) -> Option<u32> {
-        let extended = number(&self.bytes, EXTENDED)? as usize;
-        number(&self.bytes, extended + (data & INDEX) as usize + offset)
+    fn comments(&self, node: P<tsrs_ast::Node>) -> &'static [P<tsrs_ast::Node>] {
+        node.jsdoc(Some(self.file().get()))
     }
 
-    fn string(&self, index: u32) -> Cow<'_, str> {
-        let part = |header| number(&self.bytes, header).unwrap_or(0) as usize;
-        let edge = |index| part(part(STRING_OFFSETS) + 4 * index as usize);
-        let strings = part(STRINGS);
-        let bytes = self
-            .bytes
-            .get(strings + edge(index)..strings + edge(index + 1));
-        String::from_utf8_lossy(bytes.unwrap_or_default())
+    fn bytes(&self, units: u32) -> u32 {
+        self.file().get_position_map().utf16_to_utf8(units)
+    }
+
+    fn units(&self, bytes: u32) -> u32 {
+        self.file().get_position_map().utf8_to_utf16(bytes)
     }
 }
 
-fn number(bytes: &[u8], at: usize) -> Option<u32> {
-    let four = bytes.get(at..at + 4)?;
-    Some(u32::from_le_bytes(four.try_into().ok()?))
+fn number(place: TextPos) -> u32 {
+    place.source_offset().unwrap_or(u32::MAX)
+}
+
+fn end_of(node: P<tsrs_ast::Node>) -> u32 {
+    number(node.end())
+}
+
+/// Where a node begins and ends, in bytes.
+pub fn range(node: P<tsrs_ast::Node>) -> (u32, u32) {
+    (number(node.pos()), end_of(node))
+}
+
+/// Does this place stand inside of the node or at its end?
+fn covers(node: P<tsrs_ast::Node>, end: u32) -> bool {
+    number(node.pos()) < end && end <= end_of(node)
+}
+
+/// The child that covers a place.
+fn towards(node: P<tsrs_ast::Node>, end: u32) -> At {
+    // The compiler makes types of the tree from those in a comment of JavaScript. They have the places of the comment.
+    let is_code = |node: P<tsrs_ast::Node>| !node.flags().intersects(NodeFlags::Reparsed);
+    let many: &[_] = match node.kind() {
+        K::SourceFile | K::Block | K::ModuleBlock => node.statements(),
+        K::ClassDeclaration | K::ClassExpression | K::InterfaceDeclaration => node.members(),
+        K::EnumDeclaration | K::TypeLiteral => node.members(),
+        K::ObjectLiteralExpression => node.properties(),
+        K::ArrayLiteralExpression => node.elements(),
+        _ => &[],
+    };
+    if many.len() > LONG {
+        let first = many.partition_point(|one| end_of(*one) < end);
+        let found = many[first..].iter().copied().find(|one| is_code(*one));
+        if found.is_some_and(|one| covers(one, end)) {
+            return found;
+        }
+    }
+    let mut found = None;
+    node.for_each_child(&mut |child| {
+        if covers(child, end) && is_code(child) {
+            found = Some(child);
+        }
+        false
+    });
+    found
 }
 
 impl PartialEq for Node<'_> {
     fn eq(&self, other: &Self) -> bool {
-        self.at == other.at
+        self.at == other.at && self.list == other.list
     }
 }
 
 impl std::fmt::Debug for Node<'_> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "{}:{:?}[{}]", self.at, self.kind(), self.end())
+        write!(f, "{:?}[{}]", self.kind(), self.end())
     }
 }
 
 impl<'t> Node<'t> {
     pub fn is_missing(self) -> bool {
-        self.at == 0
+        self.at.is_none()
     }
 
-    pub fn index(self) -> u32 {
+    /// See [`Tree::node`].
+    pub fn at(self) -> At {
         self.at
     }
 
-    fn number(self, which: usize) -> u32 {
-        self.tree.number(self.at, which)
+    /// Whoever comes first in a file is less.
+    pub fn order(self) -> (u32, Reverse<u32>) {
+        (self.begin(), Reverse(self.end()))
     }
 
-    fn with(self, at: u32) -> Self {
-        Self { at, ..self }
+    fn with(self, at: At) -> Self {
+        self.tree.node(at)
     }
 
     /// `Kind::UNKNOWN` for a missing node.
     pub fn kind(self) -> Kind {
-        Kind(self.number(KIND))
+        match self.list {
+            None => self.at.map_or(Kind::UNKNOWN, |at| Kind(at.kind() as u32)),
+            Some(_) => LIST,
+        }
     }
 
     /// Where it begins, with the space and the comments in front of it.
     pub fn begin(self) -> u32 {
-        self.number(BEGIN)
+        let first = match self.list {
+            None => self.at,
+            Some(_) => self.listed().first().copied(),
+        };
+        first.map_or(0, |at| self.tree.units(number(at.pos())))
     }
 
     pub fn end(self) -> u32 {
-        self.number(END)
+        let last = match self.list {
+            None => self.at,
+            Some(_) => self.listed().last().copied(),
+        };
+        last.map_or(0, |at| self.tree.units(end_of(at)))
     }
 
     /// Where a name or a word like `this` stands, without the space in front of it, and a text without its
@@ -225,16 +264,15 @@ impl<'t> Node<'t> {
 
     /// The node that this one is part of. A list is none.
     pub fn parent(self) -> Self {
-        let mut above = self.with(self.number(PARENT));
-        while above.kind() == LIST {
-            above = above.with(above.number(PARENT));
+        match self.list {
+            None => self.with(self.at.and_then(|at| at.parent())),
+            Some(_) => self.with(self.at),
         }
-        above
     }
 
     /// A missing node of the same tree.
     pub fn missing(self) -> Self {
-        self.with(0)
+        self.with(None)
     }
 
     /// All nodes that this one is part of, the nearest first.
@@ -262,105 +300,280 @@ impl<'t> Node<'t> {
 
     /// Does this part of a class begin with `implements`? Else it begins with `extends`.
     pub fn implements(self) -> bool {
-        self.number(DATA) & IMPLEMENTS != 0
+        let part = self.at.filter(|at| at.kind() == K::HeritageClause);
+        part.is_some_and(|at| at.as_heritage_clause().token == K::ImplementsKeyword)
     }
 
     /// Does this type begin with `typeof`, as in `typeof import("./cart").total`?
     pub fn is_typeof(self) -> bool {
-        self.kind() == Kind::IMPORT_TYPE && self.number(DATA) & TYPEOF != 0
+        let type_ = self.at.filter(|at| at.kind() == K::ImportType);
+        type_.is_some_and(|at| at.as_import_type_node().is_type_of)
     }
 
     /// Is it `export = cart`, and not `export default cart`?
     pub fn is_export_equals(self) -> bool {
-        self.kind() == Kind::EXPORT_ASSIGNMENT && self.number(DATA) & EQUALS != 0
+        let export = self.at.filter(|at| at.kind() == K::ExportAssignment);
+        export.is_some_and(|at| at.as_export_assignment().is_export_equals)
     }
 
     /// Could the compiler not read a part of this node?
     pub fn has_mistake(self) -> bool {
-        Flags(self.number(FLAGS)).has(nodes::THIS_NODE_OR_ANY_SUB_NODES_HAS_ERROR)
+        let sign = NodeFlags::ThisNodeOrAnySubNodesHasError;
+        self.at.is_some_and(|at| at.flags().intersects(sign))
     }
 
-    /// What stands directly in this node, in the order of the encoding. A list counts as one.
-    fn parts(self) -> impl Iterator<Item = Self> + use<'t> {
-        let first = self.tree.node(self.at + 1);
-        let has = !self.is_missing() && first.number(PARENT) == self.at;
-        let mut next = if has { first } else { self.with(0) };
-        std::iter::from_fn(move || {
-            let part = next;
-            next = part.with(part.number(NEXT));
-            (!part.is_missing()).then_some(part)
-        })
+    /// What stands in this list.
+    fn listed(self) -> &'static [P<tsrs_ast::Node>] {
+        let Some((at, part)) = self.at.zip(self.list) else {
+            return &[];
+        };
+        list(at, part).unwrap_or_default()
+    }
+
+    /// Puts what stands directly in this node on a pile, the last one at the bottom.
+    fn pile(self, pile: &mut Vec<P<tsrs_ast::Node>>, has_comments: bool) {
+        let begin = pile.len();
+        if self.list.is_some() {
+            pile.extend(self.listed());
+        } else if let Some(at) = self.at {
+            at.for_each_child_static(&mut |child| {
+                pile.push(child);
+                false
+            });
+            if has_comments {
+                pile.extend(self.tree.comments(at));
+            }
+        }
+        pile[begin..].reverse();
     }
 
     /// The nodes that are part of this one, in the order of the text; the comment that documents it is none.
     pub fn children(self) -> impl Iterator<Item = Self> + use<'t> {
-        self.parts()
-            .flat_map(|part| {
-                let list = part.kind() == LIST;
-                let inside = if list { part } else { part.with(0) };
-                (!list).then_some(part).into_iter().chain(inside.parts())
-            })
-            .filter(|part| part.kind() != Kind::JS_DOC)
+        let mut pile = Vec::new();
+        self.pile(&mut pile, false);
+        let nodes = pile.into_iter().rev();
+        nodes.map(move |at| self.with(Some(at)))
     }
 
     /// The child that is this to the node, like the initializer of a variable.
     pub fn child(self, part: Part) -> Self {
-        let data = self.number(DATA);
-        let bit = place(self.kind(), part).map_or(0, |place| 1 << place);
-        if data & FORM != 0 || data & CHILDREN & bit == 0 {
-            return self.with(0);
+        let Some(at) = self.at.filter(|_| self.list.is_none()) else {
+            return self.missing();
+        };
+        match part {
+            Part::Modifiers | Part::Arguments | Part::TypeArguments => Self {
+                at: list(at, part).map(|_| at),
+                list: Some(part),
+                ..self
+            },
+            _ => self.with(child(at, part)),
         }
-        let before = (data & (bit - 1)).count_ones() as usize;
-        self.parts().nth(before).unwrap_or(self.with(0))
     }
 
     /// Every node inside of this one, in the order of the text.
     pub fn below(self) -> impl Iterator<Item = Self> + use<'t> {
-        (self.at + 1..self.behind())
-            .map(move |at| self.with(at))
-            .filter(|node| node.kind() != LIST)
+        let mut pile = Vec::new();
+        self.pile(&mut pile, true);
+        std::iter::from_fn(move || {
+            let next = self.with(Some(pile.pop()?));
+            next.pile(&mut pile, true);
+            Some(next)
+        })
     }
 
     /// Goes over this node and all inside of it, in the order of the text. Where `enter` says no it passes
     /// over what is inside.
     pub fn visit(self, mut enter: impl FnMut(Self) -> bool) {
-        let (mut at, behind) = (self.at, self.behind());
-        while at < behind {
-            let node = self.with(at);
-            let goes_in = node.kind() == LIST || enter(node);
-            at = if goes_in { at + 1 } else { node.behind() };
+        let mut pile = Vec::new();
+        match self.list {
+            Some(_) => self.pile(&mut pile, true),
+            None => pile.extend(self.at),
+        }
+        while let Some(next) = pile.pop() {
+            let next = self.with(Some(next));
+            if enter(next) {
+                next.pile(&mut pile, true);
+            }
         }
     }
 
     /// Is this the other node, or does that one stand somewhere inside of it?
     pub fn covers(self, other: Self) -> bool {
-        (self.at..self.behind()).contains(&other.at)
-    }
-
-    /// The number of the node that follows behind all of this one.
-    fn behind(self) -> u32 {
-        let mut last = self;
-        while !last.is_missing() && last.number(NEXT) == 0 {
-            last = last.with(last.number(PARENT));
-        }
-        match last.number(NEXT) {
-            0 if self.is_missing() => 0,
-            0 => self.tree.count,
-            next => next,
-        }
+        !self.is_missing() && (self == other || other.above().any(|above| above == self))
     }
 
     /// What a name, a string or a piece of text says, without quotes; and the text of the whole file.
     pub fn text(self) -> Cow<'t, str> {
-        let data = self.number(DATA);
-        match data & FORM {
-            IS_STRING => self.tree.string(data & INDEX),
-            IS_EXTENDED => {
-                let first = self.tree.extended(data, 0);
-                first.map_or(Cow::Borrowed(""), |index| self.tree.string(index))
-            }
-            _ => Cow::Borrowed(""),
+        let text = self
+            .at
+            .filter(|_| self.list.is_none())
+            .map(|at| match at.kind() {
+                K::SourceFile => at.as_source_file().text(),
+                K::Identifier
+                | K::PrivateIdentifier
+                | K::StringLiteral
+                | K::NumericLiteral
+                | K::BigIntLiteral
+                | K::RegularExpressionLiteral
+                | K::NoSubstitutionTemplateLiteral
+                | K::TemplateHead
+                | K::TemplateMiddle
+                | K::TemplateTail => at.text(),
+                K::JsxText => at.as_jsx_text().text(),
+                _ => "",
+            });
+        Cow::Borrowed(text.unwrap_or_default())
+    }
+}
+
+/// One of the children of a node that are lists.
+fn list(at: P<tsrs_ast::Node>, part: Part) -> Option<&'static [P<tsrs_ast::Node>]> {
+    let list = match (part, at.kind()) {
+        (Part::Modifiers, _) => {
+            let words = at.modifiers()?.nodes();
+            return (!words.is_empty()).then_some(words);
         }
+        (Part::Arguments, K::CallExpression | K::NewExpression) => at.argument_list(),
+        (
+            Part::TypeArguments,
+            K::CallExpression
+            | K::NewExpression
+            | K::TaggedTemplateExpression
+            | K::TypeReference
+            | K::ExpressionWithTypeArguments
+            | K::ImportType
+            | K::TypeQuery
+            | K::JsxOpeningElement
+            | K::JsxSelfClosingElement,
+        ) => at.type_argument_list(),
+        _ => None,
+    };
+    list.map(|list| list.nodes())
+}
+
+/// A child of a node by what it is to it. No node has one that nodes of its kind never have.
+fn child(at: P<tsrs_ast::Node>, part: Part) -> At {
+    let kind = at.kind();
+    match (part, kind) {
+        (Part::Name, _) => at.name(),
+        // The type of a parameter in a comment belongs to the comment.
+        (Part::Type, K::JSDocParameterTag | K::JSDocPropertyTag) => None,
+        (Part::Type, K::JSDocVariadicType) => Some(at.as_jsdoc_variadic_type().type_),
+        (Part::Type, _) => at.type_node(),
+        (Part::Body, K::ClassStaticBlockDeclaration) => {
+            Some(at.as_class_static_block_declaration().body)
+        }
+        (Part::Body, _) => at.body(),
+        (
+            Part::Initializer,
+            K::VariableDeclaration
+            | K::Parameter
+            | K::BindingElement
+            | K::PropertyDeclaration
+            | K::PropertySignature
+            | K::PropertyAssignment
+            | K::EnumMember
+            | K::ForStatement
+            | K::ForInStatement
+            | K::ForOfStatement
+            | K::JsxAttribute,
+        ) => at.initializer(),
+        (
+            Part::Expression,
+            K::PropertyAccessExpression
+            | K::ElementAccessExpression
+            | K::ParenthesizedExpression
+            | K::CallExpression
+            | K::NewExpression
+            | K::ExpressionWithTypeArguments
+            | K::ComputedPropertyName
+            | K::NonNullExpression
+            | K::TypeAssertionExpression
+            | K::AsExpression
+            | K::SatisfiesExpression
+            | K::TypeOfExpression
+            | K::SpreadAssignment
+            | K::SpreadElement
+            | K::TemplateSpan
+            | K::DeleteExpression
+            | K::VoidExpression
+            | K::AwaitExpression
+            | K::YieldExpression
+            | K::IfStatement
+            | K::DoStatement
+            | K::WhileStatement
+            | K::WithStatement
+            | K::ForInStatement
+            | K::ForOfStatement
+            | K::SwitchStatement
+            | K::CaseClause
+            | K::ExpressionStatement
+            | K::ReturnStatement
+            | K::ThrowStatement
+            | K::ExternalModuleReference
+            | K::ExportAssignment
+            | K::Decorator
+            | K::JsxExpression
+            | K::JsxSpreadAttribute,
+        ) => at.expression(),
+        (Part::Left, K::BinaryExpression) => Some(at.as_binary_expression().left),
+        (Part::OperatorToken, K::BinaryExpression) => {
+            Some(at.as_binary_expression().operator_token)
+        }
+        (Part::Right, K::BinaryExpression) => Some(at.as_binary_expression().right.get()),
+        (Part::Left, K::QualifiedName) => Some(at.as_qualified_name().left),
+        (Part::Right, K::QualifiedName) => Some(at.as_qualified_name().right),
+        (Part::ArgumentExpression, K::ElementAccessExpression) => {
+            Some(at.as_element_access_expression().argument_expression)
+        }
+        (Part::ObjectType, K::IndexedAccessType) => {
+            Some(at.as_indexed_access_type_node().object_type)
+        }
+        (Part::IndexType, K::IndexedAccessType) => {
+            Some(at.as_indexed_access_type_node().index_type)
+        }
+        (Part::PropertyName, _) => at.property_name(),
+        (Part::ParameterName, K::TypePredicate) => Some(at.as_type_predicate_node().parameter_name),
+        (
+            Part::ModuleSpecifier,
+            K::ImportDeclaration
+            | K::JSImportDeclaration
+            | K::ExportDeclaration
+            | K::JSDocImportTag,
+        ) => at.module_specifier(),
+        (Part::ModuleReference, K::ImportEqualsDeclaration) => {
+            Some(at.as_import_equals_declaration().module_reference)
+        }
+        (Part::Attributes, K::JsxOpeningElement | K::JsxSelfClosingElement) => at.attributes(),
+        (Part::OpeningElement, K::JsxElement) => Some(at.as_jsx_element().opening_element),
+        (Part::TagName, K::JsxOpeningElement | K::JsxClosingElement | K::JsxSelfClosingElement) => {
+            Some(at.tag_name())
+        }
+        (Part::Tag, K::TaggedTemplateExpression) => Some(at.as_tagged_template_expression().tag),
+        (Part::Condition, K::ConditionalExpression) => {
+            Some(at.as_conditional_expression().condition)
+        }
+        (Part::Condition, K::ForStatement) => at.as_for_statement().condition,
+        (Part::DotDotDotToken, K::Parameter) => at.as_parameter_declaration().dot_dot_dot_token(),
+        (Part::DotDotDotToken, K::BindingElement) => at.as_binding_element().dot_dot_dot_token(),
+        (Part::DotDotDotToken, K::NamedTupleMember) => at.as_named_tuple_member().dot_dot_dot_token,
+        (Part::DotDotDotToken, K::JsxExpression) => at.as_jsx_expression().dot_dot_dot_token,
+        (
+            Part::QuestionDotToken,
+            K::PropertyAccessExpression
+            | K::ElementAccessExpression
+            | K::CallExpression
+            | K::TaggedTemplateExpression,
+        ) => at.question_dot_token(),
+        (Part::Label, K::LabeledStatement | K::BreakStatement | K::ContinueStatement) => at.label(),
+        (Part::AsteriskToken, K::YieldExpression) => at.as_yield_expression().asterisk_token,
+        (Part::AsteriskToken, _) => at.body_data().and_then(|body| body.asterisk_token),
+        (Part::Constraint, K::TypeParameter) => at.as_type_parameter_declaration().constraint,
+        (Part::DefaultType, K::TypeParameter) => at.as_type_parameter_declaration().default_type,
+        (Part::NameType, K::MappedType) => at.as_mapped_type_node().name_type,
+        (Part::TrueType, K::ConditionalType) => Some(at.as_conditional_type_node().true_type),
+        (Part::FalseType, K::ConditionalType) => Some(at.as_conditional_type_node().false_type),
+        _ => None,
     }
 }
 
@@ -373,7 +586,7 @@ mod tests {
     fn named<'t>(tree: &'t Tree, name: &str) -> Node<'t> {
         let mut all = tree.root().below();
         all.find(|node| node.child(Part::Name).text() == name)
-            .unwrap_or(tree.node(0))
+            .unwrap_or(tree.node(None))
     }
 
     #[test]
@@ -499,7 +712,7 @@ mod tests {
         assert_eq!(names(f), ["f", "a", "b", "a"]);
         assert_eq!(names(f.child(Part::Body)), ["a"]);
         assert_eq!(names(tree.root()), ["f", "a", "b", "a", "c"]);
-        assert_eq!(names(tree.node(0)), [""; 0]);
+        assert_eq!(names(tree.node(None)), [""; 0]);
         let mut seen = Vec::new();
         tree.root().visit(|node| {
             seen.push(node.text().into_owned());
@@ -507,15 +720,14 @@ mod tests {
         });
         seen.retain(|text| !text.is_empty() && !text.contains(' '));
         assert_eq!(seen, ["f", "c"]);
-        tree.node(0).visit(|node| panic!("{node:?}"));
+        tree.node(None).visit(|node| panic!("{node:?}"));
         let inside = tree.root().below().filter(|node| f.covers(*node));
         assert_eq!(inside.count(), 1 + f.below().count());
-        assert!(!tree.node(0).covers(tree.root()));
+        assert!(!tree.node(None).covers(tree.root()));
         let a = f.children().nth(1).unwrap();
         assert_eq!((a.parent(), a.child(Part::Name).text().as_ref()), (f, "a"));
         assert!(tree.root().parent().is_missing());
-        assert!(tree.node(0).parent().is_missing());
-        assert!(tree.node(u32::MAX).is_missing());
+        assert!(tree.node(None).parent().is_missing());
     }
 
     #[test]
@@ -560,13 +772,35 @@ mod tests {
     }
 
     #[test]
-    fn what_is_no_tree() {
-        assert!(Tree::read(Vec::new()).is_none());
-        assert!(Tree::read(vec![0; 100]).is_none());
-        let mut bytes = tree("a.ts", "let a").bytes;
-        assert!(Tree::read(bytes.clone()).is_some());
-        assert!(Tree::read(bytes[..bytes.len() - 1].to_vec()).is_none());
-        bytes[3] += 1;
-        assert!(Tree::read(bytes).is_none(), "another version");
+    fn the_same_node_in_another_tree() {
+        let text = "/** @typedef {{ total: number }} Cart */
+            /** @type {Cart} */ let cart = { total: 1 };
+            /**
+             * @this {Cart}
+             * @param {object} of
+             * @param {Cart[]} of.carts all of them
+             * @param {number} [of.count=1] how many
+             * @param {...Cart} more
+             * @returns {Cart}
+             */
+            function first(of, ...more) { return of.carts[0]; }
+            class Shop { /** @type {Cart} */ cart; }
+            let = ; f(";
+        let (one, other) = (tree("a.js", text), tree("a.js", text));
+        let all = |tree: &Tree| -> Vec<_> { tree.root().below().map(Node::at).collect() };
+        // `total`, `carts` and `count`, which the compiler takes from the comments.
+        let is_made = |node: Node<'_>| node.at().unwrap().flags().intersects(NodeFlags::Reparsed);
+        let properties = one.root().below();
+        let properties = properties.filter(|node| node.kind() == Kind::PROPERTY_SIGNATURE);
+        let made = properties.filter(|node| is_made(*node) || node.above().any(is_made));
+        assert_eq!(made.count(), 3);
+        for (node, same) in all(&one).into_iter().zip(all(&other)) {
+            let node = one.node(node);
+            assert_eq!(other.like(node).at(), same, "{node:?} {:?}", node.text());
+        }
+        assert_eq!(other.like(one.root()), other.root());
+        assert!(other.like(one.node(None)).is_missing());
+        let shorter = tree("a.js", "let cart");
+        assert!(shorter.like(named(&one, "first")).is_missing());
     }
 }

@@ -30,11 +30,11 @@ use oma_code_core::{
     Refusal, Why, Word, name_at,
 };
 
-use crate::api::Failure;
 use crate::built_in;
 use crate::config::Configs;
 use crate::disk::{Disk, folder, join};
 use crate::doubt::{MOVED, can_change_places};
+use crate::engine::Failure;
 use crate::graph::{self, Graph, Speaking, described, fits, has_only_declarations};
 use crate::names::Texts;
 use crate::own::Own;
@@ -786,7 +786,7 @@ fn one_of_each<'d>(checker: Checker, declared: &'d [Handle]) -> Reply<Vec<&'d Ha
         let first = left.remove(0);
         if !left.is_empty() {
             let file = checker.file_by(first.file())?;
-            let name = file.tree.node(first.index()).child(Part::Name);
+            let name = file.node(first).child(Part::Name);
             let symbol = match name.is_missing() {
                 true => None,
                 false => checker.symbol_at(&file, name.end() - 1)?,
@@ -871,7 +871,7 @@ fn add_others(lead: Lead, meaning: &mut Meaning, ordered: &[&Ordered]) -> Reply<
     let mut first = BTreeMap::new();
     for (_, other) in others {
         let first = first.entry(other.file()).or_insert(other);
-        if other.index() < first.index() {
+        if other < *first {
             *first = other;
         }
     }

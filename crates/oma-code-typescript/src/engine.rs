@@ -1,0 +1,541 @@
+//! The compiler of one question. It is `tsrs`, TypeScript 7 in Rust, and a part of this program.
+//!
+//! Which files it finds says `given.rs`. A file is parsed once for all projects of a question that want it in the same
+//! way. What limits a question holds for the compiler, too: [`Context::guard`] ends the process when it needs too much or
+//! does not come to an end, and a panic of the compiler is the failure of one question to it.
+//!
+//! Whatever the compiler makes lies in regions of its own and is never moved, and it hands out pointers without saying
+//! how long they are good for. Here a region lives as long as somebody has the [`Parsed`] or the [`Loaded`] that it
+//! belongs to, and nobody gets a pointer without one of the two.
+
+use std::any::Any;
+use std::collections::HashMap;
+use std::fmt::Display;
+use std::mem::{forget, take};
+use std::panic::{AssertUnwindSafe, catch_unwind};
+use std::rc::Rc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
+
+use oma_code_core::{Context, OwnWork, Reason, Refusal};
+use tsrs_ast::{ExternalModuleIndicatorOptions, Kind, SourceFile, SourceFileParseOptions};
+use tsrs_compiler::{
+    CheckerHandle, CheckerPool, CompilerHost, PooledChecker, Program, ProgramOptions,
+    ProgramRegions, free_unshared_program, new_compiler_host, new_program,
+};
+use tsrs_contentmapper::{self as contentmapper, Mapper};
+use tsrs_core::arena::Region;
+use tsrs_core::tspath::Path;
+use tsrs_core::{CheckerLifetime, P, ensure_script_kind_from_file_name, get_checker_lifetime};
+use tsrs_diagnostics::Message;
+use tsrs_parser::{parse_source_file_embedded, parse_source_file_owned};
+use tsrs_tsoptions::{ParseConfigHost, ParsedCommandLine, get_parsed_command_line_of_config_file};
+use tsrs_vfs::{FS, bundled};
+
+use crate::given::Files;
+
+/// Why a step has no result.
+#[derive(Debug)]
+pub enum Failure {
+    /// The question is over: a limit is reached, or nobody waits for the answer.
+    Refused(Refusal),
+    /// The compiler fails at this. It can still answer others.
+    Unexpected(String),
+}
+
+impl From<Refusal> for Failure {
+    fn from(refusal: Refusal) -> Self {
+        Self::Refused(refusal)
+    }
+}
+
+impl From<Failure> for Refusal {
+    fn from(failure: Failure) -> Self {
+        match failure {
+            Failure::Refused(refusal) => refusal,
+            Failure::Unexpected(message) => Self::new(Reason::EngineFailed, message),
+        }
+    }
+}
+
+/// A result for each of many questions. A text says why the compiler has no answer to one of them.
+pub type Each<T> = Vec<Result<T, String>>;
+
+/// What the compiler does in this function. A panic says why it cannot.
+pub fn tried<T>(what: &str, work: impl FnOnce() -> T) -> Result<T, String> {
+    catch_unwind(AssertUnwindSafe(work)).map_err(|panic| format!("tsrs, {what}: {}", said(&*panic)))
+}
+
+/// The first line of a panic says what it was.
+fn said(panic: &(dyn Any + Send)) -> &str {
+    let text = panic.downcast_ref::<String>().map(String::as_str);
+    let text = text.or_else(|| panic.downcast_ref::<&str>().copied());
+    let first = text.and_then(|text| text.lines().next());
+    first.unwrap_or("it stopped")
+}
+
+/// The compiler of one question.
+pub struct Engine<'q> {
+    context: &'q Context,
+    sources: Arc<Sources>,
+    /// Nothing once it was ended before its time.
+    memory: Option<OwnWork>,
+}
+
+impl<'q> Engine<'q> {
+    /// It loads nothing yet. `usual_mb` is the memory that this process normally needs with what it will load.
+    pub fn start(context: &'q Context, files: &Arc<Files>, usual_mb: u32) -> Result<Self, Refusal> {
+        Ok(Self {
+            context,
+            memory: Some(context.work(usual_mb)?),
+            sources: Arc::new(Sources::new(files)),
+        })
+    }
+
+    /// Memory for a step that needs more than the compiler was started for. `false`: others wait for it, so
+    /// this one has to end and a new one has to wait, too.
+    pub fn reserve(&self, usual_mb: u32) -> bool {
+        let memory = self.memory.as_ref();
+        memory.is_some_and(|memory| memory.reserve(usual_mb))
+    }
+
+    /// Gives its memory back before its time.
+    pub fn end(&mut self) {
+        self.memory = None;
+        self.clear();
+    }
+
+    /// Forgets all files.
+    pub fn clear(&self) {
+        self.sources.parsed().clear();
+    }
+
+    /// From now on these files have another text.
+    pub fn forget(&self, keys: &[String]) {
+        let mut parsed = self.sources.parsed();
+        for key in keys {
+            parsed.remove(key.as_str());
+        }
+    }
+
+    /// Forgets the files that nobody has any more.
+    pub fn tidy(&self) {
+        self.sources.parsed().retain(|_, ways| {
+            ways.retain(|(_, parsed)| Arc::strong_count(parsed) > 1);
+            !ways.is_empty()
+        });
+    }
+
+    /// The files that the compiler finds for a config, for tests.
+    #[cfg(test)]
+    pub fn listed(files: &Arc<Files>, config: &str) -> Vec<String> {
+        let sources = Sources::new(files);
+        let (line, _) = get_parsed_command_line_of_config_file(config, None, None, &sources, None);
+        line.unwrap().file_names().to_vec()
+    }
+
+    /// Parses one file, unless it is there already for a project. `full` is its path, and `key` the same as the
+    /// compiler writes it.
+    ///
+    /// # Errors
+    /// The question is over, or the compiler fails.
+    pub fn parse(&self, full: &str, key: &str) -> Result<Arc<Parsed>, Failure> {
+        self.context.check()?;
+        let known = self
+            .sources
+            .parsed()
+            .get(key)
+            .and_then(|ways| ways.first())
+            .cloned();
+        if let Some((_, known)) = known {
+            return Ok(known);
+        }
+        let options = SourceFileParseOptions {
+            file_name: full.to_owned(),
+            path: Path::new(key),
+            external_module_indicator_options: ExternalModuleIndicatorOptions::default(),
+        };
+        let parsed = tried("parse", || self.sources.file(options)).map_err(Failure::Unexpected)?;
+        parsed.ok_or_else(|| Failure::Unexpected(format!("tsrs cannot read {full}")))
+    }
+
+    /// Loads the project of a config.
+    ///
+    /// # Errors
+    /// The question is over, or the compiler fails.
+    pub fn load(&self, config: &str) -> Result<Rc<Loaded>, Failure> {
+        self.context.check()?;
+        let load = || Loaded::new(&self.sources, config);
+        let loaded = tried("load", load).map_err(Failure::Unexpected)?;
+        loaded
+            .map(Rc::new)
+            .map_err(|why| Failure::Unexpected(format!("tsrs, {config}: {why}")))
+    }
+
+    /// Asks a question about a program that is loaded.
+    pub fn ask<T>(
+        &self,
+        what: &str,
+        work: impl FnOnce() -> T,
+    ) -> Result<Result<T, String>, Refusal> {
+        self.context.check()?;
+        Ok(tried(what, work))
+    }
+}
+
+impl Drop for Engine<'_> {
+    fn drop(&mut self) {
+        if self.context.ends_with_question() {
+            // To give all of it back one by one takes long after a large project, and the system does not need that.
+            forget(self.sources.clone());
+        }
+    }
+}
+
+/// A file as the compiler has parsed it.
+pub struct Parsed {
+    pub file: P<SourceFile>,
+    /// Its text, its nodes and what they declare.
+    _region: Region,
+}
+
+impl Parsed {
+    /// Parses a text, for tests. The path begins at the root in any case.
+    #[cfg(test)]
+    pub fn of(path: &str, text: &str) -> Arc<Self> {
+        let path = format!("/{}", path.trim_start_matches('/'));
+        let kind = ensure_script_kind_from_file_name(&path);
+        let options = SourceFileParseOptions {
+            path: Path::new(&path),
+            file_name: path,
+            external_module_indicator_options: ExternalModuleIndicatorOptions::default(),
+        };
+        let parse = || Some(parse_source_file_owned(options, text.to_owned(), kind));
+        Arc::new(Self::new(text.len(), parse).unwrap())
+    }
+
+    /// It has room for what follows from a text of this length. The compiler counts on ten times as much, too.
+    fn new(length: usize, parse: impl FnOnce() -> Option<P<SourceFile>>) -> Option<Self> {
+        let region = Region::new((10 * length + 4096).min(64 << 20));
+        let scope = region.enter();
+        let file = parse()?;
+        tsrs_binder::bind_source_file(file);
+        drop(scope);
+        region.trim();
+        Some(Self {
+            file,
+            _region: region,
+        })
+    }
+}
+
+impl Parsed {
+    /// Is this a node of its tree? The compiler makes one for an editor where a word has none, which only knows the
+    /// node that it stands in.
+    pub fn has(&self, node: P<tsrs_ast::Node>) -> bool {
+        if node.kind() as u32 >= Kind::FIRST_NODE as u32 {
+            return true;
+        }
+        let mut found = false;
+        if let Some(parent) = node.parent() {
+            parent.for_each_child(&mut |child| {
+                found |= child == node;
+                found
+            });
+        }
+        found
+    }
+}
+
+/// A project as the compiler has it, with all that it finds out about it.
+pub struct Loaded {
+    pub program: &'static Program,
+    files: HashMap<P<SourceFile>, Arc<Parsed>>,
+    /// What this thread has made for it, and what the others have.
+    _region: Region,
+    _regions: Arc<ProgramRegions>,
+}
+
+impl Loaded {
+    fn new(sources: &Arc<Sources>, config: &str) -> Result<Self, &'static str> {
+        let region = Region::new(64 << 10);
+        let scope = region.enter();
+        let (line, _) =
+            get_parsed_command_line_of_config_file(config, None, None, &**sources, None);
+        let line = line.ok_or("the config is not there")?;
+        let regions = Arc::<ProgramRegions>::default();
+        let mut options = ProgramOptions::new(P::new(line), sources.clone());
+        options.use_source_of_project_reference = true;
+        options.size_load_pool = true;
+        options.regions = Some(regions.clone());
+        options.create_checker_pool = Some(Arc::new(|program| Box::new(Checkers::new(program))));
+        let program = new_program(&tsrs_core::Context::background(), options);
+        let program = program.map_err(|_| "it stopped")?;
+        program.bind_source_files();
+        drop(scope);
+        let files = take(&mut *sources.given()).into_iter();
+        Ok(Self {
+            program,
+            files: files.map(|parsed| (parsed.file, parsed)).collect(),
+            _region: region,
+            _regions: regions,
+        })
+    }
+
+    /// A file that belongs to it, with its memory.
+    pub fn parsed(&self, file: P<SourceFile>) -> Option<&Arc<Parsed>> {
+        self.files.get(&file)
+    }
+}
+
+impl Drop for Loaded {
+    fn drop(&mut self) {
+        // SAFETY: `new_program` has made it, and it shares nothing with another one. Whoever has a pointer into it has
+        // this `Loaded` as well, so there is none any more.
+        unsafe { free_unshared_program(self.program) };
+    }
+}
+
+/// The checkers of a project: one for questions, and another one that looks for mistakes, so that no question changes
+/// what is said about them. Each is made when somebody asks for it.
+struct Checkers {
+    program: &'static Program,
+    slots: [OnceLock<Arc<Slot>>; 2],
+}
+
+struct Slot {
+    checker: Mutex<PooledChecker>,
+    /// Everything that the checker makes. It goes after the checker.
+    region: Region,
+    is_taken: AtomicBool,
+}
+
+impl Checkers {
+    fn new(program: &'static Program) -> Self {
+        let slots = Default::default();
+        Self { program, slots }
+    }
+}
+
+impl CheckerPool for Checkers {
+    fn get_checker(&self, context: &tsrs_core::Context, _: Option<P<SourceFile>>) -> CheckerHandle {
+        let is_for_mistakes = get_checker_lifetime(context) == CheckerLifetime::Diagnostics;
+        let slot = self.slots[usize::from(is_for_mistakes)].get_or_init(|| {
+            let region = Region::new(1 << 20);
+            let scope = region.enter();
+            let checker = PooledChecker::new(tsrs_checker::new_checker(self.program));
+            drop(scope);
+            Arc::new(Slot {
+                checker: Mutex::new(checker),
+                region,
+                is_taken: AtomicBool::new(false),
+            })
+        });
+        let is_taken = slot.is_taken.swap(true, Ordering::Acquire);
+        assert!(!is_taken, "somebody has the checker already");
+        let mut checker = slot.checker.lock().unwrap_or_else(PoisonError::into_inner);
+        let (checker, scope) = (checker.as_non_null(), slot.region.enter());
+        let slot = slot.clone();
+        let release = move || {
+            drop(scope);
+            slot.is_taken.store(false, Ordering::Release);
+        };
+        // SAFETY: the slot has the checker in a box and lives at least as long as `release`, and nobody else gets it
+        // before that has run.
+        unsafe { CheckerHandle::from_raw(checker, release) }
+    }
+}
+
+/// The ways in which programs wanted to have a file parsed, and what came of it.
+type Ways = Vec<(ExternalModuleIndicatorOptions, Arc<Parsed>)>;
+
+/// The files of a question for all its programs.
+struct Sources {
+    root: String,
+    files: Arc<Files>,
+    /// The compiler reads the library, and the configs of other projects, by itself.
+    theirs: Arc<dyn CompilerHost>,
+    parsed: Mutex<HashMap<Path, Ways>>,
+    /// Those that the program which is made now has got.
+    given: Mutex<Vec<Arc<Parsed>>>,
+}
+
+impl Sources {
+    fn new(files: &Arc<Files>) -> Self {
+        let root = files.root().to_owned();
+        let all: Arc<dyn FS> = Arc::new(bundled::wrap_fs(files.clone()));
+        Self {
+            files: files.clone(),
+            theirs: new_compiler_host(&root, all, &bundled::lib_path(), None, None, None),
+            parsed: Mutex::default(),
+            given: Mutex::default(),
+            root,
+        }
+    }
+
+    fn parsed(&self) -> MutexGuard<'_, HashMap<Path, Ways>> {
+        self.parsed.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn given(&self) -> MutexGuard<'_, Vec<Arc<Parsed>>> {
+        self.given.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn file(&self, options: SourceFileParseOptions) -> Option<Arc<Parsed>> {
+        let (path, wanted) = (
+            options.path.clone(),
+            options.external_module_indicator_options,
+        );
+        let known = |ways: &Ways| {
+            let mut ways = ways.iter();
+            ways.find(|(way, _)| *way == wanted)
+                .map(|(_, parsed)| parsed.clone())
+        };
+        if let Some(known) = self.parsed().get(&path).and_then(known) {
+            return Some(known);
+        }
+        // Others can parse it in the meantime. Then theirs counts for everybody.
+        let parsed = Arc::new(self.parse(options)?);
+        let mut all = self.parsed();
+        let ways = all.entry(path).or_default();
+        Some(known(ways).unwrap_or_else(|| {
+            ways.push((wanted, parsed.clone()));
+            parsed
+        }))
+    }
+
+    fn parse(&self, options: SourceFileParseOptions) -> Option<Parsed> {
+        let kind = ensure_script_kind_from_file_name(&options.file_name);
+        if let Some(text) = bundled::embedded_file(&options.file_name) {
+            return Parsed::new(text.len(), || {
+                Some(parse_source_file_embedded(options, text, kind))
+            });
+        }
+        let text = self.files.read_file(&options.file_name)?;
+        Parsed::new(text.len(), || {
+            Some(parse_source_file_owned(options, text, kind))
+        })
+    }
+}
+
+impl ParseConfigHost for Sources {
+    fn fs(&self) -> &dyn FS {
+        self.theirs.fs()
+    }
+
+    fn get_current_directory(&self) -> &str {
+        &self.root
+    }
+}
+
+impl CompilerHost for Sources {
+    fn fs(&self) -> &dyn FS {
+        self.theirs.fs()
+    }
+
+    fn default_library_path(&self) -> &str {
+        self.theirs.default_library_path()
+    }
+
+    fn get_current_directory(&self) -> &str {
+        &self.root
+    }
+
+    fn trace(&self, message: &'static Message, parts: &[&dyn Display]) {
+        self.theirs.trace(message, parts);
+    }
+
+    fn get_source_file(&self, options: SourceFileParseOptions) -> Option<P<SourceFile>> {
+        let parsed = self.file(options)?;
+        let file = parsed.file;
+        self.given().push(parsed);
+        Some(file)
+    }
+
+    fn get_content_mapped_source_files(
+        &self,
+        options: SourceFileParseOptions,
+        mapper: &Mapper,
+    ) -> Result<contentmapper::SourceFiles, contentmapper::Error> {
+        self.theirs.get_content_mapped_source_files(options, mapper)
+    }
+
+    fn content_mapper_project(&self) -> Option<Arc<dyn contentmapper::Project>> {
+        self.theirs.content_mapper_project()
+    }
+
+    fn get_resolved_project_reference(
+        &self,
+        config: &str,
+        path: Path,
+    ) -> Option<P<ParsedCommandLine>> {
+        self.theirs.get_resolved_project_reference(config, path)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use oma_code_core::testing::Project;
+
+    use super::*;
+    use crate::disk::{Disk, join};
+
+    #[test]
+    fn a_panic_is_the_failure_of_one_question() {
+        let project = Project::new(&[("tsconfig.json", "{}"), ("a.ts", "const total = 1;")]);
+        let context = project.context();
+        let disk = Disk::new(&context);
+        let files = Arc::new(Files::new(&context, disk.folders()));
+        let engine = Engine::start(&context, &files, 25).unwrap();
+        let loaded = engine.load(&join(disk.root(), "tsconfig.json")).unwrap();
+        let count = || {
+            let work = || loaded.program.get_source_files().len();
+            engine.ask("count", work).unwrap().unwrap()
+        };
+        assert!(count() > 1);
+        let ask = |text: &'static str| {
+            let context = tsrs_core::Context::background();
+            let work = || {
+                let _checker = loaded.program.get_type_checker(&context);
+                assert!(text.is_empty(), "{text}");
+            };
+            engine.ask("nothing", work).unwrap()
+        };
+        assert_eq!(
+            ask("no more\nthan this"),
+            Err("tsrs, nothing: no more".to_owned())
+        );
+        // Whoever comes next gets the same checker.
+        assert_eq!(ask(""), Ok(()));
+        assert!(count() > 1);
+        let gone = engine.load(&join(disk.root(), "gone.json")).map(drop);
+        assert!(matches!(gone, Err(Failure::Unexpected(why)) if why.contains("gone.json")));
+    }
+
+    #[test]
+    fn nobody_takes_a_compiler_apart_at_the_end() {
+        let project = Project::new(&[("tsconfig.json", "{}"), ("a.ts", "")]);
+        for ends_with_question in [false, true] {
+            let context = project.context();
+            if ends_with_question {
+                context.guard(drop);
+            }
+            let disk = Disk::new(&context);
+            let files = Arc::new(Files::new(&context, disk.folders()));
+            let mut engine = Engine::start(&context, &files, 25).unwrap();
+            let load = |engine: &Engine| {
+                let loaded = engine.load(&join(disk.root(), "tsconfig.json")).unwrap();
+                let parsed = loaded.files.values().next().unwrap();
+                Arc::downgrade(parsed)
+            };
+            // One that ends before its time gives its memory back in any case.
+            let file = load(&engine);
+            engine.end();
+            assert!(file.upgrade().is_none());
+            let engine = Engine::start(&context, &files, 25).unwrap();
+            let file = load(&engine);
+            drop(engine);
+            assert_eq!(file.upgrade().is_some(), ends_with_question);
+        }
+    }
+}

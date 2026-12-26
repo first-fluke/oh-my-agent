@@ -20,7 +20,7 @@ impl Places<'_> {
     /// Where the name of a declaration stands. When it has none, that is where it begins.
     pub fn of(self, declared: &Handle) -> Reply<Declaration> {
         let file = self.checker.file_by(declared.file())?;
-        let node = file.tree.node(declared.index());
+        let node = file.node(declared);
         self.at(&file, |text| match node.kind() {
             Kind::SOURCE_FILE => Position::START,
             _ => text.position(begin(text, node)),

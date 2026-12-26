@@ -1173,7 +1173,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::api::{Api, Request};
+    use crate::engine::Engine;
     use crate::given::Files;
 
     /// Files with every ending, in every place that patterns treat in a special way.
@@ -1374,15 +1374,12 @@ mod tests {
         let context = project.context();
         let disk = Disk::new(&context);
         let files = Arc::new(Files::new(&context, disk.folders()));
-        let api = Api::start(&context, &files, 25).unwrap();
         let own = Own::new(&disk);
         let read = Configs::new(&disk, &own, files.is_exact());
         for (config, text) in configs {
             let config = join(disk.root(), config);
-            let request = Request::<Value>::new("parseConfigFile", &json!({ "file": config }));
-            let expected = api.need(&request).unwrap();
-            let expected = expected["fileNames"].as_array().unwrap().iter();
-            let expected = expected.map(|file| disk.inside(file.as_str().unwrap()).unwrap());
+            let expected = Engine::listed(&files, &config).into_iter();
+            let expected = expected.map(|file| disk.inside(&file).unwrap());
             let mut expected: Vec<_> = expected.map(|path| path.to_string()).collect();
             // One that is listed twice counts where it stands first.
             let mut seen = BTreeSet::new();

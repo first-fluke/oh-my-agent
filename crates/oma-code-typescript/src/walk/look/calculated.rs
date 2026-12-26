@@ -63,7 +63,7 @@ impl<'l> Look<'l, '_> {
             let mut declared = constant.iter().flat_map(|constant| &constant.declarations);
             if let Some(one) = declared.next() {
                 let file = self.checker.file_by(one.file())?;
-                let one = file.tree.node(one.index());
+                let one = file.node(one);
                 let value = one.child(Part::Initializer);
                 let has_type = !one.child(Part::Type).is_missing();
                 match one.kind() {

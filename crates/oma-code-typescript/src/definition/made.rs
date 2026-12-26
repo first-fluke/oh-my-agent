@@ -217,7 +217,7 @@ impl<'l> Search<'l> {
             Piece::Known(of) => self.known(aim, &of),
             Piece::Written(at, given) => {
                 let file = self.checker.file_by(at.file())?;
-                self.written(aim, &file, file.tree.node(at.index()), &given)
+                self.written(aim, &file, file.node(&at), &given)
             }
         }
     }
@@ -260,7 +260,7 @@ impl<'l> Search<'l> {
             .filter(|one| one.kind() == Kind::MAPPED_TYPE);
         for one in mapped.filter(|_| aim == Aim::Itself) {
             let file = self.checker.file_by(one.file())?;
-            let key = key_of(file.tree.node(one.index()));
+            let key = key_of(file.node(one));
             self.made.keys.push(Handle::new(&file, key));
         }
         let Some(alias) = alias else {
@@ -325,7 +325,7 @@ impl<'l> Search<'l> {
         let mut found = Vec::new();
         for name in self.lead.map_or(Vec::new(), Lead::names) {
             let file = self.checker.file_by(name.file())?;
-            let node = file.tree.node(name.index());
+            let node = file.node(name);
             if REFERENCES.contains(&node.parent().kind()) && node.text() == alias.name {
                 let known = self.checker.type_at(&file, node.parent());
                 found.push((known, Handle::new(&file, node.parent())));
@@ -349,7 +349,7 @@ impl<'l> Search<'l> {
         }
         for one in declared.iter().rev() {
             let file = self.checker.file_by(one.file())?;
-            let node = file.tree.node(one.index());
+            let node = file.node(one);
             let mut inner = Given::new();
             let mut next = node;
             if ALIASES.contains(&node.kind()) {
@@ -548,7 +548,7 @@ impl<'l> Search<'l> {
             return Ok(None);
         };
         let file = self.checker.file_by(declared.file())?;
-        let limit = file.tree.node(declared.index()).child(Part::Constraint);
+        let limit = file.node(&declared).child(Part::Constraint);
         // `K extends string`, and `keyof any` for `Record`, say nothing about where the names are from.
         let is_from = |limit: Type| limit.flags.has(types::INDEX);
         if limit.is_missing() || !self.checker.type_at(&file, limit)?.is_some_and(is_from) {
@@ -561,7 +561,7 @@ impl<'l> Search<'l> {
         let from = self.meaning(&file, from, given)?;
         if let Piece::Written(at, given) = &from {
             let file = self.checker.file_by(at.file())?;
-            if self.is_general(&file, file.tree.node(at.index()), given)? {
+            if self.is_general(&file, file.node(at), given)? {
                 return Ok(self.inside(from)?.unseen);
             }
         }
@@ -617,7 +617,7 @@ impl<'l> Search<'l> {
         let mut parameters = HashSet::new();
         for one in given.keys() {
             let file = self.checker.file_by(one.file())?;
-            let name = file.tree.node(one.index()).child(Part::Name);
+            let name = file.node(one).child(Part::Name);
             parameters.insert(name.text().into_owned());
         }
         let mut names: Vec<_> = iter::once(node).chain(node.below()).collect();
@@ -665,7 +665,7 @@ impl<'l> Search<'l> {
         match declared.find_map(|one| given.get(one)) {
             Some(Piece::Written(at, given)) => {
                 let file = self.checker.file_by(at.file())?;
-                self.meaning(&file, file.tree.node(at.index()), given)
+                self.meaning(&file, file.node(at), given)
             }
             Some(known) => Ok(known.clone()),
             None => Ok(Piece::Written(Handle::new(file, node), given.clone())),
@@ -677,7 +677,7 @@ impl<'l> Search<'l> {
             Piece::Known(of) => Ok(Some(of.clone())),
             Piece::Written(at, _) => {
                 let file = self.checker.file_by(at.file())?;
-                self.checker.type_at(&file, file.tree.node(at.index()))
+                self.checker.type_at(&file, file.node(at))
             }
         }
     }

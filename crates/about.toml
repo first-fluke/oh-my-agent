@@ -79,24 +79,18 @@ xxhash-rust.accepted = ["BSL-1.0"]
 # The text in the crates of that compiler is that of Apache-2.0 without its appendix, and `cargo-about` takes it for another
 # licence. They all have the same notices, too, and Apache-2.0 wants these to go along. Most of them are about the library
 # of TypeScript, which is in the program.
-tsrs_api.clarify = { license = "Apache-2.0", files = [
-    { path = "LICENSE", checksum = "a7d00bfd54525bc694b6e32f64c7ebcf5e6b7ae3657be5cc12767bce74654a47" },
-    { path = "NOTICE", checksum = "1a4f42d83bf205aaf1b474e1a8c133cc5365003a188ba5f257d8aa4741355118" },
-] }
-tsrs_api_codec.clarify = { license = "Apache-2.0", files = [{ path = "LICENSE", checksum = "a7d00bfd54525bc694b6e32f64c7ebcf5e6b7ae3657be5cc12767bce74654a47" }] }
-tsrs_api_transport.clarify = { license = "Apache-2.0", files = [{ path = "LICENSE", checksum = "a7d00bfd54525bc694b6e32f64c7ebcf5e6b7ae3657be5cc12767bce74654a47" }] }
 tsrs_ast.clarify = { license = "Apache-2.0", files = [{ path = "LICENSE", checksum = "a7d00bfd54525bc694b6e32f64c7ebcf5e6b7ae3657be5cc12767bce74654a47" }] }
 tsrs_astnav.clarify = { license = "Apache-2.0", files = [{ path = "LICENSE", checksum = "a7d00bfd54525bc694b6e32f64c7ebcf5e6b7ae3657be5cc12767bce74654a47" }] }
 tsrs_binder.clarify = { license = "Apache-2.0", files = [{ path = "LICENSE", checksum = "a7d00bfd54525bc694b6e32f64c7ebcf5e6b7ae3657be5cc12767bce74654a47" }] }
 tsrs_checker.clarify = { license = "Apache-2.0", files = [{ path = "LICENSE", checksum = "a7d00bfd54525bc694b6e32f64c7ebcf5e6b7ae3657be5cc12767bce74654a47" }] }
-tsrs_compiler.clarify = { license = "Apache-2.0", files = [{ path = "LICENSE", checksum = "a7d00bfd54525bc694b6e32f64c7ebcf5e6b7ae3657be5cc12767bce74654a47" }] }
+tsrs_compiler.clarify = { license = "Apache-2.0", files = [
+    { path = "LICENSE", checksum = "a7d00bfd54525bc694b6e32f64c7ebcf5e6b7ae3657be5cc12767bce74654a47" },
+    { path = "NOTICE", checksum = "1a4f42d83bf205aaf1b474e1a8c133cc5365003a188ba5f257d8aa4741355118" },
+] }
 tsrs_contentmapper.clarify = { license = "Apache-2.0", files = [{ path = "LICENSE", checksum = "a7d00bfd54525bc694b6e32f64c7ebcf5e6b7ae3657be5cc12767bce74654a47" }] }
 tsrs_core.clarify = { license = "Apache-2.0", files = [{ path = "LICENSE", checksum = "a7d00bfd54525bc694b6e32f64c7ebcf5e6b7ae3657be5cc12767bce74654a47" }] }
 tsrs_declarations.clarify = { license = "Apache-2.0", files = [{ path = "LICENSE", checksum = "a7d00bfd54525bc694b6e32f64c7ebcf5e6b7ae3657be5cc12767bce74654a47" }] }
 tsrs_diagnostics.clarify = { license = "Apache-2.0", files = [{ path = "LICENSE", checksum = "a7d00bfd54525bc694b6e32f64c7ebcf5e6b7ae3657be5cc12767bce74654a47" }] }
-tsrs_execute.clarify = { license = "Apache-2.0", files = [{ path = "LICENSE", checksum = "a7d00bfd54525bc694b6e32f64c7ebcf5e6b7ae3657be5cc12767bce74654a47" }] }
-tsrs_fswatch.clarify = { license = "Apache-2.0", files = [{ path = "LICENSE", checksum = "a7d00bfd54525bc694b6e32f64c7ebcf5e6b7ae3657be5cc12767bce74654a47" }] }
-tsrs_incremental.clarify = { license = "Apache-2.0", files = [{ path = "LICENSE", checksum = "a7d00bfd54525bc694b6e32f64c7ebcf5e6b7ae3657be5cc12767bce74654a47" }] }
 tsrs_ipc.clarify = { license = "Apache-2.0", files = [{ path = "LICENSE", checksum = "a7d00bfd54525bc694b6e32f64c7ebcf5e6b7ae3657be5cc12767bce74654a47" }] }
 tsrs_ls.clarify = { license = "Apache-2.0", files = [{ path = "LICENSE", checksum = "a7d00bfd54525bc694b6e32f64c7ebcf5e6b7ae3657be5cc12767bce74654a47" }] }
 tsrs_lsproto.clarify = { license = "Apache-2.0", files = [{ path = "LICENSE", checksum = "a7d00bfd54525bc694b6e32f64c7ebcf5e6b7ae3657be5cc12767bce74654a47" }] }
@@ -104,7 +98,6 @@ tsrs_module.clarify = { license = "Apache-2.0", files = [{ path = "LICENSE", che
 tsrs_modulespecifiers.clarify = { license = "Apache-2.0", files = [{ path = "LICENSE", checksum = "a7d00bfd54525bc694b6e32f64c7ebcf5e6b7ae3657be5cc12767bce74654a47" }] }
 tsrs_parser.clarify = { license = "Apache-2.0", files = [{ path = "LICENSE", checksum = "a7d00bfd54525bc694b6e32f64c7ebcf5e6b7ae3657be5cc12767bce74654a47" }] }
 tsrs_printer.clarify = { license = "Apache-2.0", files = [{ path = "LICENSE", checksum = "a7d00bfd54525bc694b6e32f64c7ebcf5e6b7ae3657be5cc12767bce74654a47" }] }
-tsrs_project.clarify = { license = "Apache-2.0", files = [{ path = "LICENSE", checksum = "a7d00bfd54525bc694b6e32f64c7ebcf5e6b7ae3657be5cc12767bce74654a47" }] }
 tsrs_projectutil.clarify = { license = "Apache-2.0", files = [{ path = "LICENSE", checksum = "a7d00bfd54525bc694b6e32f64c7ebcf5e6b7ae3657be5cc12767bce74654a47" }] }
 tsrs_pseudochecker.clarify = { license = "Apache-2.0", files = [{ path = "LICENSE", checksum = "a7d00bfd54525bc694b6e32f64c7ebcf5e6b7ae3657be5cc12767bce74654a47" }] }
 tsrs_scanner.clarify = { license = "Apache-2.0", files = [{ path = "LICENSE", checksum = "a7d00bfd54525bc694b6e32f64c7ebcf5e6b7ae3657be5cc12767bce74654a47" }] }

@@ -8,7 +8,7 @@ use super::{FUNCTIONS, plain};
 use crate::class::is_class;
 use crate::pinned::{Kind, Part, types};
 use crate::program::{Checker, File, Handle, Reply, Type};
-use crate::tree::Node;
+use crate::tree::{At, Node};
 use crate::walk::Choice;
 use crate::walk::compare::is_known;
 use crate::walk::guards::By;
@@ -16,14 +16,14 @@ use crate::walk::guards::By;
 /// A function, or a class: `new Cart(…)` is a cart, whichever constructor makes it.
 pub struct Form {
     file: Rc<File>,
-    at: u32,
+    at: At,
 }
 
 impl Form {
     pub fn new(file: &Rc<File>, node: Node) -> Self {
         Self {
             file: file.clone(),
-            at: node.index(),
+            at: node.at(),
         }
     }
 
@@ -404,7 +404,7 @@ pub fn returned(block: Node) -> Vec<Node> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::tree;
+    use crate::testing::file;
 
     /// The deeper a type parameter stands in what a function takes, the more of a value decides what stands for it.
     #[test]
@@ -432,7 +432,7 @@ mod tests {
             ("one: T.Cart", 0),
         ] {
             let text = format!("declare function pick<T>({takes}): T;");
-            let file = File::of("a.ts", tree("a.ts", &text));
+            let file = file("a.ts", &text);
             let function = file.tree.root().children().next().unwrap();
             let forms = Forms {
                 all: vec![Form::new(&file, function)],
@@ -442,7 +442,7 @@ mod tests {
         }
         // Everything of a class counts that makes one.
         let text = "class Box<T> { constructor(one: T); constructor(one: Promise<T>); }";
-        let file = File::of("a.ts", tree("a.ts", text));
+        let file = file("a.ts", text);
         let class = file.tree.root().children().next().unwrap();
         let forms = Forms {
             all: vec![Form::new(&file, class)],

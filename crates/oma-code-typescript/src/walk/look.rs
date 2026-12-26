@@ -36,7 +36,7 @@ const MOST_DECLARATIONS: usize = 60;
 
 pub fn look(walk: &Walk, checker: Checker, step: &Step) -> Reply<Seen> {
     let file = checker.file_by(step.at().file())?;
-    let node = file.tree.node(step.at().index());
+    let node = file.node(step.at());
     let mut look = Look {
         walk,
         checker,
@@ -419,7 +419,7 @@ impl<'l> Look<'l, '_> {
         for one in declarations.iter().filter(|one| KEYS.contains(&one.kind())) {
             if !self.checker.is_library(one.file()) {
                 let file = self.checker.file_by(one.file())?;
-                let name = bare_key(file.tree.node(one.index()));
+                let name = bare_key(file.node(one));
                 let is_key = !matches!(Role::of(name), Role::Name | Role::Value);
                 if is_key {
                     self.seen.next.push(Step::Place(Handle::new(&file, name)));
@@ -554,7 +554,7 @@ impl<'l> Look<'l, '_> {
             }
             if self.checker.stands_in(one.file()) {
                 let file = self.checker.file_by(one.file())?;
-                let name = file.tree.node(one.index()).child(Part::Name).text();
+                let name = file.node(one).child(Part::Name).text();
                 self.seen.lacks.push(Lack::StandIn(name.into_owned()));
                 continue;
             }
@@ -563,7 +563,7 @@ impl<'l> Look<'l, '_> {
             }
             if TYPES.contains(&kind) {
                 let file = self.checker.file_by(one.file())?;
-                let own = extended(file.tree.node(one.index())).count();
+                let own = extended(file.node(one)).count();
                 bases += own;
                 if own > 0 {
                     extending.push(one.clone());
@@ -603,7 +603,7 @@ impl<'l> Look<'l, '_> {
     /// The types that a declaration extends.
     fn bases(&self, declared: &Handle) -> Reply<Vec<Type>> {
         let file = self.checker.file_by(declared.file())?;
-        let bases = extended(file.tree.node(declared.index()));
+        let bases = extended(file.node(declared));
         let bases: Vec<_> = bases
             .map(|base| self.checker.type_at(&file, base))
             .collect();
@@ -634,7 +634,7 @@ impl<'l> Look<'l, '_> {
     fn is_ordered(&self, one: &Handle, other: &Handle) -> Reply<bool> {
         let declared = |at: &Handle| {
             let file = self.checker.file_by(at.file())?;
-            let mut node = file.tree.node(at.index());
+            let mut node = file.node(at);
             if [Kind::CALL_SIGNATURE, Kind::CONSTRUCT_SIGNATURE].contains(&node.kind()) {
                 // `interface Load { (name: string): Cart }`
                 node = node.parent();
@@ -791,7 +791,7 @@ impl<'l> Look<'l, '_> {
         for one in &symbol.declarations {
             // `import total = shop.total`
             let file = self.checker.file_by(one.file())?;
-            let of = file.tree.node(one.index()).child(Part::ModuleReference);
+            let of = file.node(one).child(Part::ModuleReference);
             if !of.is_missing() && imports.is_empty() {
                 let of = Handle::new(&file, of);
                 self.seen.next.push(Step::Inside(of));
@@ -822,7 +822,7 @@ impl<'l> Look<'l, '_> {
         let mut found = Vec::new();
         for one in &symbol.declarations {
             let file = self.checker.file_by(one.file())?;
-            found.extend(self.import_by(&file, file.tree.node(one.index())));
+            found.extend(self.import_by(&file, file.node(one)));
         }
         Ok(found)
     }
@@ -1095,7 +1095,7 @@ impl<'l> Look<'l, '_> {
         let tree = &self.file.tree;
         let declared = variable.and_then(|variable| variable.declarations.first());
         let declared = declared.filter(|one| one.file() == self.file.key);
-        let declared = declared.map_or(value.missing(), |one| tree.node(one.index()));
+        let declared = declared.map_or(value.missing(), |one| self.file.node(one));
         let guards = self.file.guards();
         for call in guards.ends(test, tree, value.end() - 1, declared) {
             self.by(call, By::End);
@@ -1385,7 +1385,7 @@ pub fn holds_for_everyone(checker: Checker, declared: &Handle) -> Reply<bool> {
         return Ok(false);
     }
     let file = checker.file_by(declared.file())?;
-    Ok(is_global(&file, file.tree.node(declared.index())))
+    Ok(is_global(&file, file.node(declared)))
 }
 
 /// Does this declaration hold for every file?

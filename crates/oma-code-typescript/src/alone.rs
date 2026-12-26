@@ -293,7 +293,7 @@ impl Judge<'_> {
         if declared.file() != file.key {
             return Ok(false);
         }
-        let declared = file.tree.node(declared.index());
+        let declared = file.node(declared);
         let (type_, value) = (
             declared.child(Part::Type),
             declared.child(Part::Initializer),
@@ -374,7 +374,7 @@ mod tests {
         let project = Project::new(&files);
         let context = project.context();
         let disk = Disk::new(&context);
-        let mut compiler = Compiler::start(&context, &disk).unwrap();
+        let compiler = Compiler::start(&context, &disk).unwrap();
         let (mut seen, mut refused) = (Vec::new(), Vec::new());
         for (path, _) in files {
             let path = ProjectPath::new(path).unwrap();

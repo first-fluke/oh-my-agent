@@ -11,14 +11,26 @@ publish.workspace = true
 [dependencies]
 memchr.workspace = true
 oma-code-core.workspace = true
-serde.workspace = true
 serde_json.workspace = true
-tsrs_api.workspace = true
+tsrs_ast.workspace = true
+tsrs_astnav.workspace = true
+tsrs_binder.workspace = true
+tsrs_checker.workspace = true
+tsrs_compiler.workspace = true
+tsrs_contentmapper.workspace = true
+tsrs_core.workspace = true
+tsrs_diagnostics.workspace = true
+tsrs_ls.workspace = true
+tsrs_lsproto.workspace = true
+tsrs_parser.workspace = true
+tsrs_sourcemap.workspace = true
+tsrs_tsoptions.workspace = true
 tsrs_vfs.workspace = true
 
 [dev-dependencies]
 oma-code-core = { workspace = true, features = ["testing"] }
 oma-code-syntax.workspace = true
+serde.workspace = true
 
 [lints]
 workspace = true

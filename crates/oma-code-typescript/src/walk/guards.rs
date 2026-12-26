@@ -13,38 +13,37 @@ use std::ops::Range;
 use super::look::{FUNCTIONS, called, plain};
 use crate::pinned::{Kind, Part};
 use crate::role::Role;
-use crate::tree::{Node, Tree};
+use crate::tree::{At, Node, Tree};
 
 #[derive(Debug, Default)]
 pub struct Guards {
     tests: Vec<Test>,
     /// The nodes of the calls that stand alone, in the order of the text: `stop();`. One that never comes back
     /// ends a branch.
-    alone: Vec<u32>,
+    alone: Vec<At>,
     /// What only says which part of a union a value is, by the way to that: `cart.kind === "full"` for `cart`. An
     /// assignment says it, too.
     picking: HashMap<String, Vec<Test>>,
     /// Tests of a name that can stand for a member: `kind === "full"`.
     members: HashMap<String, Vec<Test>>,
     /// Names that get their values together, and what these are members of, as in `const { kind, price } = cart`:
-    /// a test of the kind also says which price and which cart it is. For each the way and the number of its node.
-    together: Vec<Vec<(String, u32)>>,
+    /// a test of the kind also says which price and which cart it is. For each the way and its node.
+    together: Vec<Vec<(String, At)>>,
     /// In which of these a value is.
     groups: HashMap<String, Vec<usize>>,
     /// Values, by the way to what they are assigned to.
-    assigned: HashMap<String, Vec<u32>>,
+    assigned: HashMap<String, Vec<At>>,
     /// For each test that a variable holds, as in `const is = isText(node)`, the conditions that depend on it.
-    held: HashMap<u32, Vec<u32>>,
-    /// By the number of the function.
-    finds: HashMap<u32, Vec<Finds>>,
+    held: HashMap<At, Vec<At>>,
+    /// By the function.
+    finds: HashMap<At, Vec<Finds>>,
 }
 
 /// What a function finds out about something that it is given, as in `(node) => node instanceof Text`. When nobody
 /// has written that, the compiler reads it from the result.
 #[derive(Debug)]
 pub struct Finds {
-    /// The number of the parameter.
-    pub parameter: u32,
+    pub parameter: At,
     pub test: Test,
     /// It only says which part of a union that is.
     pub is_pick: bool,
@@ -80,11 +79,11 @@ pub enum By {
 pub struct Test {
     /// The way to what is tested.
     pub way: String,
-    /// The number of the variable at its beginning. Another function can have one with the same name.
-    pub root: u32,
+    /// The variable at its beginning. Another function can have one with the same name.
+    pub root: At,
     pub by: By,
-    /// The number of the node of the test. For `for (cart of carts)` it is that of the carts.
-    pub node: u32,
+    /// The node of the test. For `for (cart of carts)` it is that of the carts.
+    pub node: At,
     /// Where that stands. It says nothing about what is inside of it.
     place: Range<u32>,
     /// The function around it. No other one knows what it says.
@@ -110,9 +109,9 @@ impl Test {
         }
         Some(Self {
             way: way(tested)?,
-            root: root(tested).index(),
+            root: root(tested).at(),
             by: By::Given,
-            node: by.index(),
+            node: by.at(),
             place: place.begin()..place.end(),
             inside,
             around,
@@ -225,7 +224,7 @@ impl Guards {
                         tests.extend(whole.map(|value| (value, node, Says::Whole)));
                     }
                     if is_statement {
-                        out.alone.push(node.index());
+                        out.alone.push(node.at());
                     }
                     if ["push", "unshift"].contains(&function.child(Part::Name).text().as_ref()) {
                         let given = node.child(Part::Arguments).children();
@@ -269,7 +268,7 @@ impl Guards {
         }
         for (tested, test, says) in tests {
             if !holder(test).is_missing() {
-                let held = out.held.entry(test.index());
+                let held = out.held.entry(test.at());
                 held.or_insert_with(|| uses(test, &conditions));
             }
             let conditions = out.conditions(tree, test);
@@ -295,9 +294,9 @@ impl Guards {
                     let Some(parameter) = parameter(function, about) else {
                         continue;
                     };
-                    let finds = out.finds.entry(function.index()).or_default();
+                    let finds = out.finds.entry(function.at()).or_default();
                     finds.extend(new(about).map(|test| Finds {
-                        parameter: parameter.index(),
+                        parameter: parameter.at(),
                         test,
                         is_pick: matches!(says, Says::Part | Says::Whole),
                     }));
@@ -326,7 +325,7 @@ impl Guards {
     fn join(&mut self, all: &[Node]) {
         let all = all
             .iter()
-            .filter_map(|one| Some((way(*one)?, root(*one).index())));
+            .filter_map(|one| Some((way(*one)?, root(*one).at())));
         let all: Vec<_> = all.collect();
         if all.len() > 1 {
             for (way, _) in &all {
@@ -366,7 +365,7 @@ impl Guards {
             }
         };
         for way in ways {
-            self.assigned.entry(way).or_default().push(value.index());
+            self.assigned.entry(way).or_default().push(value.at());
         }
     }
 
@@ -420,7 +419,9 @@ impl Guards {
             let Some(outermost) = branches.last() else {
                 continue;
             };
-            let first = self.alone.partition_point(|call| *call < outermost.index());
+            let first = self
+                .alone
+                .partition_point(|call| tree.node(*call).order() < outermost.order());
             let calls = self.alone[first..].iter().map(|call| tree.node(*call));
             let calls = calls.take_while(|call| outermost.covers(*call));
             found.extend(calls.filter(|call| {
@@ -438,7 +439,7 @@ impl Guards {
 
     /// The conditions that depend on a test: itself, or each `is` behind `const is = isText(node)`.
     pub fn conditions<'t>(&self, tree: &'t Tree, test: Node<'t>) -> Vec<Node<'t>> {
-        match self.held.get(&test.index()) {
+        match self.held.get(&test.at()) {
             Some(uses) => uses.iter().map(|one| tree.node(*one)).collect(),
             None => vec![test],
         }
@@ -446,13 +447,13 @@ impl Guards {
 
     /// What a function finds out when it returns what a test says.
     pub fn finds(&self, function: Node) -> &[Finds] {
-        let finds = self.finds.get(&function.index());
+        let finds = self.finds.get(&function.at());
         finds.map_or(&[], Vec::as_slice)
     }
 
     /// The nodes of all values that the file assigns to a variable or a field, and of those that it puts into
     /// a list.
-    pub fn assigned(&self, way: &str) -> &[u32] {
+    pub fn assigned(&self, way: &str) -> &[At] {
         self.assigned.get(way).map_or(&[], Vec::as_slice)
     }
 }
@@ -619,14 +620,14 @@ fn parameter<'t>(function: Node<'t>, value: Node<'t>) -> Option<Node<'t>> {
 }
 
 /// The conditions that depend on a test because a variable has what it says. `conditions`: all of a file, by name.
-fn uses<'t>(test: Node<'t>, conditions: &HashMap<Cow<'t, str>, Vec<Node<'t>>>) -> Vec<u32> {
+fn uses<'t>(test: Node<'t>, conditions: &HashMap<Cow<'t, str>, Vec<Node<'t>>>) -> Vec<At> {
     let mut found = Vec::new();
     let mut tests = vec![test];
     while let Some(test) = tests.pop() {
         let name = holder(test).child(Part::Name);
         for one in conditions.get(&name.text()).into_iter().flatten() {
-            if !found.contains(&one.index()) {
-                found.push(one.index());
+            if !found.contains(&one.at()) {
+                found.push(one.at());
                 tests.push(*one);
             }
         }
@@ -782,7 +783,7 @@ pub fn reference(variable: Node) -> String {
 
 #[cfg(test)]
 mod tests {
-    use std::collections::BTreeSet;
+    use std::collections::BTreeMap;
 
     use super::*;
     use crate::testing::tree;
@@ -1077,9 +1078,9 @@ mod tests {
             let tests = guards.about(&way, at).cloned();
             let tests = tests.chain(guards.picking("a", at));
             let ends = tests.flat_map(|test| guards.ends(&test, &tree, at, declared));
-            let ends: BTreeSet<_> = ends.map(|call| call.index()).collect();
+            let ends: BTreeMap<_, _> = ends.map(|call| (call.order(), call)).collect();
             let source = tree.root().text();
-            let ends = ends.into_iter().map(|call| tree.node(call));
+            let ends = ends.into_values();
             let ends = ends.map(|call| source[call.begin() as usize..call.end() as usize].trim());
             assert_eq!(ends.collect::<Vec<_>>(), wanted, "{text}");
         }

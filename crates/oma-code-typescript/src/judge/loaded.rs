@@ -336,7 +336,7 @@ impl Judge<'_> {
                     continue;
                 }
                 Fate::Named(whole) => {
-                    if named.insert(whole.node.index()) {
+                    if named.insert(whole.node.at()) {
                         let wholes = self.mentions(file, whole)?;
                         fates.extend(wholes.into_iter().map(Fate::Is));
                     }

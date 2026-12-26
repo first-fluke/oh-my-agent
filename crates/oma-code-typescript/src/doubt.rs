@@ -77,7 +77,7 @@ pub fn unknown(type_: &Type) -> Option<Why> {
     if !type_.flags.has(types::ANY) {
         return None;
     }
-    Some(match type_.intrinsic_name.as_str() {
+    Some(match type_.intrinsic_name() {
         "error" | "unresolved" => Why::Missing,
         _ => Why::Untyped,
     })
@@ -131,7 +131,7 @@ impl Judge<'_> {
         }
         let files = checker.find(|| {
             let file = checker.file_by(place.file())?;
-            let name = file.tree.node(place.index()).text();
+            let name = file.node(place).text();
             // The place can lead to a key, and that one to a member of a type. But all of them have the same name.
             let ordered = behind.ordered();
             let ordered = ordered.filter(|one| one.counts(|member| member.name == name));

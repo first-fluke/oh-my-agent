@@ -60,12 +60,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "107d767ae7f210ff0fc54d5c3a5b82d419af40bac5d038cc0a8a85c1c9720d0c"
 
 [[package]]
-name = "base64"
-version = "0.23.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ac07cdecf99051d9a5238b80f35af32cdeba5b336e55d957b318b50137e18da5"
-
-[[package]]
 name = "bitflags"
 version = "2.13.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1067,7 +1061,19 @@ dependencies = [
  "oma-code-syntax",
  "serde",
  "serde_json",
- "tsrs_api",
+ "tsrs_ast",
+ "tsrs_astnav",
+ "tsrs_binder",
+ "tsrs_checker",
+ "tsrs_compiler",
+ "tsrs_contentmapper",
+ "tsrs_core",
+ "tsrs_diagnostics",
+ "tsrs_ls",
+ "tsrs_lsproto",
+ "tsrs_parser",
+ "tsrs_sourcemap",
+ "tsrs_tsoptions",
  "tsrs_vfs",
 ]
 
@@ -2131,60 +2137,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "tsrs_api"
-version = "7.1.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "54418f767dcd1948bafd0e88850e75f9006892bd571fb8b95aa21f26664c3e53"
-dependencies = [
- "rustc-hash",
- "tsrs_api_codec",
- "tsrs_api_transport",
- "tsrs_ast",
- "tsrs_astnav",
- "tsrs_checker",
- "tsrs_compiler",
- "tsrs_contentmapper",
- "tsrs_core",
- "tsrs_diagnostics",
- "tsrs_execute",
- "tsrs_ls",
- "tsrs_lsproto",
- "tsrs_module",
- "tsrs_printer",
- "tsrs_project",
- "tsrs_scanner",
- "tsrs_tsoptions",
- "tsrs_vfs",
-]
-
-[[package]]
-name = "tsrs_api_codec"
-version = "7.1.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "af10757d88118803fec39932cd17ca6ca183f2a36781c4aedcd19a76ffd3d51e"
-dependencies = [
- "rustc-hash",
- "tsrs_ast",
- "tsrs_core",
- "tsrs_spanmap",
-]
-
-[[package]]
-name = "tsrs_api_transport"
-version = "7.1.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "81e3cdee66bc76a18f081cafc5387b0d5cdd74ab1a0a0ee7684023598bba0933"
-dependencies = [
- "base64",
- "rustc-hash",
- "serde",
- "serde_json",
- "tsrs_core",
- "tsrs_vfs",
- "windows-sys",
-]
-
-[[package]]
 name = "tsrs_ast"
 version = "7.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2342,59 +2294,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "tsrs_execute"
-version = "7.1.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ad4b9d4eb93f732f5e665734330805a973ea7f079179b580c9392e5edc8cd384"
-dependencies = [
- "libc",
- "rustc-hash",
- "tsrs_ast",
- "tsrs_compiler",
- "tsrs_contentmapper",
- "tsrs_core",
- "tsrs_diagnostics",
- "tsrs_fswatch",
- "tsrs_incremental",
- "tsrs_ipc",
- "tsrs_tsoptions",
- "tsrs_vfs",
-]
-
-[[package]]
-name = "tsrs_fswatch"
-version = "7.1.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "067eb161987a48d40a8004e057f9ddbe948ee31b2603fd34b582ef99435d79fe"
-dependencies = [
- "libc",
- "rustc-hash",
- "tsrs_core",
-]
-
-[[package]]
-name = "tsrs_incremental"
-version = "7.1.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "407d70eaa46549c6444060885f20654fcc2c47189f38c62ca03a8716590d4a0e"
-dependencies = [
- "bitflags",
- "rayon",
- "rustc-hash",
- "tsrs_ast",
- "tsrs_binder",
- "tsrs_checker",
- "tsrs_compiler",
- "tsrs_contentmapper",
- "tsrs_core",
- "tsrs_diagnostics",
- "tsrs_module",
- "tsrs_tsoptions",
- "tsrs_vfs",
- "xxhash-rust",
-]
-
-[[package]]
 name = "tsrs_ipc"
 version = "7.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2500,30 +2399,6 @@ dependencies = [
  "tsrs_core",
  "tsrs_scanner",
  "tsrs_sourcemap",
-]
-
-[[package]]
-name = "tsrs_project"
-version = "7.1.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "14d9470096bf568e250f1c161f1fbcb54ff0ffb15fb298bd0c2eccdf71642753"
-dependencies = [
- "rustc-hash",
- "tsrs_ast",
- "tsrs_binder",
- "tsrs_checker",
- "tsrs_compiler",
- "tsrs_contentmapper",
- "tsrs_core",
- "tsrs_diagnostics",
- "tsrs_ls",
- "tsrs_lsproto",
- "tsrs_module",
- "tsrs_parser",
- "tsrs_projectutil",
- "tsrs_tsoptions",
- "tsrs_vfs",
- "xxhash-rust",
 ]
 
 [[package]]

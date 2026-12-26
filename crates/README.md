@@ -132,10 +132,11 @@ links its packages once more.
 ## The compiler that is built in
 
 `tsrs` works in the process of the question, so nothing starts, no message goes through a pipe, and a file is read once for
-both. `work(usual_mb)` waits for its memory as `start` does. From then on the thread that looks at the programs weighs this
-process, too: when it has too much memory or takes too long, the thread writes the refusal and ends the process at once.
-After an answer the process ends without taking the compiler apart. When it still has to ask another engine for the same
-question, as for the errors in a folder with several languages, the compiler gives its memory back first.
+both. `oma-code-typescript` asks its checker directly and reads the syntax trees where the compiler has them, so there is no
+copy of either. `work(usual_mb)` waits for its memory as `start` does. From then on the thread that looks at the programs
+weighs this process, too: when it has too much memory or takes too long, the thread writes the refusal and ends the process
+at once. After an answer the process ends without taking the compiler apart. When it still has to ask another engine for the
+same question, as for the errors in a folder with several languages, the compiler gives its memory back first.
 
 The question has a stack of 512 MB, as much as `tsrs` gives its own threads, because a compiler goes some calls deeper for
 each level of the code. When the stack is full all the same, the process ends, and `mcp` answers that and how. A panic of the
@@ -532,7 +533,8 @@ uv run --with 'mcp<2' oma-code/scripts/mcp-client.py "$program" .
 `codesign` has to say `Signature=adhoc`, because a Mac with arm64 ends a program without a signature, and
 `otool` may only name libraries in `/usr/lib`. The last command asks over MCP and ends with `fine`.
 
-`tsrs` is a part of the program. For another version of it, change `Cargo.toml`, and `check/tools.json` for the tests.
+`tsrs` is a part of the program. For another version of it, change `Cargo.toml`, and `check/tools.json` for the tests. Its
+crates are made for the compiler alone and can change with every version, and only `oma-code-typescript` names them.
 
 `ty` is a part of the program, too. For another version of it, take the commit of [Ruff](https://github.com/astral-sh/ruff) to
 which the folder `ruff` of [`ty`](https://github.com/astral-sh/ty) leads at the tag of that version, and write it into

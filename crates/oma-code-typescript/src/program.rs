@@ -4,24 +4,31 @@
 //! and lists the files that matter. When these do not answer the question, more is loaded. The compiler
 //! stays the same and parses no text twice.
 
-use std::cell::{Cell, OnceCell, RefCell};
+use std::cell::{OnceCell, RefCell};
+use std::cmp::{Ordering, Reverse};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::fmt;
 use std::hash::{Hash, Hasher};
 use std::ops::Range;
 use std::rc::Rc;
 use std::sync::Arc;
 
 use oma_code_core::{Context, ProjectPath, Refusal, Severity, SourceText, own_memory_mb};
-use serde::de::{DeserializeOwned, IgnoredAny};
-use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::{Map, Value, json};
+use tsrs_ast::{Diagnostic, SourceFile};
+use tsrs_checker::{ContextFlags, ObjectFlags, SignatureKind, TypeDataTag, TypeFlags};
+use tsrs_core::stringutil::{encode_js_string, js_string_for_json};
+use tsrs_core::tspath::Path;
+use tsrs_core::{CheckerLifetime, P, with_checker_lifetime};
+use tsrs_diagnostics::Category;
 use tsrs_vfs::bundled;
 
-use crate::api::{Api, Each, Failure, Raw, Request};
 use crate::disk::{Disk, folder, is_below, is_installed, join, name};
+use crate::engine::{Each, Engine, Failure, Loaded, Parsed};
 use crate::given::Files;
-use crate::pinned::{Flags, Kind, checks, objects, symbols, types};
-use crate::tree::{Node, Tree};
+use crate::pinned::{Flags, Kind, checks, symbols, types};
+use crate::service::{Meaning, Service};
+use crate::tree::{self, At, Node, Tree};
 use crate::walk::guards::Guards;
 
 /// How much of a project is loaded.
@@ -81,36 +88,6 @@ const LIBRARY: [(&str, &str); 3] = [
 /// This part of the small library declares names that the real one has with more members.
 const STAND_INS: &str = "oma-names.d.ts";
 
-/// So many bytes of trees are kept for those who ask for them again, and as many of answers. In a large project all of
-/// them together would take more than the project itself. Tests have less, so that something goes in them, too.
-const KEPT: usize = if cfg!(test) { 64 << 10 } else { 32 << 20 };
-
-/// What the compiler has said. When it becomes too much all of it goes, and comes again when somebody asks for it.
-struct Kept<K, T> {
-    all: HashMap<K, T>,
-    bytes: usize,
-}
-
-impl<K, T> Default for Kept<K, T> {
-    fn default() -> Self {
-        Self {
-            all: HashMap::new(),
-            bytes: 0,
-        }
-    }
-}
-
-impl<K: Eq + Hash, T> Kept<K, T> {
-    fn keep(&mut self, key: K, one: T, bytes: usize) {
-        let bytes = bytes + size_of::<(K, T)>();
-        if self.bytes + bytes > KEPT {
-            *self = Self::default();
-        }
-        self.bytes += bytes;
-        self.all.insert(key, one);
-    }
-}
-
 /// A project as a question needs it.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Project {
@@ -158,7 +135,7 @@ impl Project {
 
 /// A project that is loaded.
 pub struct Program {
-    id: u64,
+    loaded: Rc<Loaded>,
     /// The path of the config that was written for it.
     path: String,
     pub level: Level,
@@ -197,84 +174,93 @@ pub enum NoAnswer {
 
 pub type Reply<T> = Result<T, NoAnswer>;
 
-/// A node by its number in the tree, its kind, and the path of the file. The compiler also names the tree, as in
-/// `12.79.#5./shop/cart.ts`. Another project can have another tree of the same text, so we leave that out here, and a
-/// question gets it from [`Checker::location`].
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct Handle(String);
-
-impl<'de> Deserialize<'de> for Handle {
-    fn deserialize<D: Deserializer<'de>>(from: D) -> Result<Self, D::Error> {
-        let mut text = String::deserialize(from)?;
-        if let Some(begin) = text.find(".#")
-            && let Some(length) = text[begin + 1..].find('.')
-        {
-            text.replace_range(begin..=begin + length, "");
-        }
-        Ok(Self(text))
-    }
+/// A declaration, a name, or another node of a file.
+///
+/// The compiler parses a file again for a project with other options that change its tree, so a node can be there more
+/// than once. All of these are the same place.
+#[derive(Clone)]
+pub struct Handle {
+    node: At,
+    parsed: Arc<Parsed>,
 }
 
 impl Handle {
     pub fn new(file: &File, node: Node) -> Self {
-        Self(format!("{}.{}.{}", node.index(), node.kind().0, file.key))
+        let (node, parsed) = (node.at(), file.tree.parsed().clone());
+        Self { node, parsed }
     }
 
-    fn part(&self, which: usize) -> &str {
-        self.0.splitn(3, '.').nth(which).unwrap_or_default()
+    /// The node in its own tree, see [`File::node`]. Nothing for a word that has no node of its own; the compiler makes one
+    /// for editors, which stands outside of the tree.
+    fn at(&self) -> At {
+        self.node.filter(|node| self.parsed.has(*node))
     }
 
-    /// Zero for a word that has no node of its own.
-    pub fn index(&self) -> u32 {
-        self.part(0).parse().unwrap_or(0)
-    }
-
+    /// `Kind::UNKNOWN` for a missing node.
     pub fn kind(&self) -> Kind {
-        Kind(self.part(1).parse().unwrap_or(0))
+        self.node
+            .map_or(Kind::UNKNOWN, |node| Kind(node.kind() as u32))
     }
 
     /// The path of the file, see [`File`].
     pub fn file(&self) -> &str {
-        self.part(2)
+        self.parsed.file.path().as_str()
+    }
+
+    fn place(&self) -> (&str, u32, Reverse<u32>, u32) {
+        let (begin, end) = self.node.map_or((0, 0), tree::range);
+        (self.file(), begin, Reverse(end), self.kind().0)
     }
 }
 
-/// How a question names a symbol. One that a file declares belongs to this file, and all others to what is loaded.
-#[derive(Debug, Clone, Serialize, Deserialize)]
-struct Reference {
-    kind: u8,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    file: Option<Value>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    snapshot: Option<u64>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    project: Option<u64>,
-    /// No other symbol has it, whatever it belongs to.
-    id: u64,
+impl PartialEq for Handle {
+    fn eq(&self, other: &Self) -> bool {
+        self.node.is_some() && self.node == other.node || self.place() == other.place()
+    }
 }
 
-/// The same where nobody asks about it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Deserialize)]
-struct Named {
-    id: u64,
+impl Eq for Handle {}
+
+impl PartialOrd for Handle {
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
+impl Ord for Handle {
+    fn cmp(&self, other: &Self) -> Ordering {
+        self.place().cmp(&other.place())
+    }
+}
+
+impl Hash for Handle {
+    fn hash<H: Hasher>(&self, state: &mut H) {
+        self.place().hash(state);
+    }
+}
+
+impl fmt::Debug for Handle {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.place().fmt(f)
+    }
 }
 
 /// What the compiler knows about a name.
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Clone)]
 pub struct Symbol {
-    reference: Reference,
+    it: P<tsrs_ast::Symbol>,
+    /// The project that it belongs to. It lies in the memory of that one.
+    of: Rc<Loaded>,
     pub name: String,
     pub flags: Flags,
-    #[serde(rename = "checkFlags", default)]
     checks: Flags,
-    #[serde(default, deserialize_with = "or_nothing")]
     pub declarations: Vec<Handle>,
 }
 
 impl Symbol {
     /// Is it the same one? Then its type is the same, too.
     pub fn is(&self, other: &Self) -> bool {
-        self.reference.id == other.reference.id
+        self.it == other.it
     }
 
     /// Does it only stand for a type that the compiler does not find? That is how it answers at `Cart` in
@@ -293,71 +279,95 @@ impl Symbol {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Type {
-    id: u32,
-    pub flags: Flags,
-    #[serde(default)]
-    pub intrinsic_name: String,
-    /// The number of `Promise<T>`, for `Promise<Cart>`.
-    #[serde(default)]
-    target: Option<u32>,
-    /// `Cart`, for `type Cart = { total: number }`.
-    #[serde(default)]
-    alias_symbol: Option<Named>,
-    #[serde(default)]
-    symbol: Option<Named>,
-    /// Is it a class, an interface, or one of these with types put in, like `Array<Cart>`?
-    #[serde(default, rename = "objectFlags", deserialize_with = "has_name")]
-    is_named: bool,
+impl fmt::Debug for Symbol {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{} {:?}", self.name, self.declarations)
+    }
 }
 
-/// The number says nearly always which one it is.
+#[derive(Clone)]
+pub struct Type {
+    it: P<tsrs_checker::Type>,
+    of: Rc<Loaded>,
+    pub flags: Flags,
+}
+
+impl fmt::Debug for Type {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "type {:?}", self.flags)
+    }
+}
+
+impl PartialEq for Type {
+    fn eq(&self, other: &Self) -> bool {
+        self.it == other.it
+    }
+}
+
+impl Eq for Type {}
+
 impl Hash for Type {
     fn hash<H: Hasher>(&self, state: &mut H) {
-        self.id.hash(state);
+        self.it.hash(state);
     }
 }
 
 impl Type {
+    fn new(it: P<tsrs_checker::Type>, of: &Rc<Loaded>) -> Self {
+        let flags = Flags(it.flags().bits());
+        let of = of.clone();
+        Self { it, of, flags }
+    }
+
+    pub fn intrinsic_name(&self) -> &str {
+        match self.it.data_tag() {
+            TypeDataTag::Intrinsic => self.it.as_intrinsic_type().intrinsic_name(),
+            _ => "",
+        }
+    }
+
+    /// The name that somebody has given to it.
+    fn alias(&self) -> Option<P<tsrs_ast::Symbol>> {
+        self.it.alias().and_then(|alias| alias.symbol())
+    }
+
     /// Is it written down somewhere? The text `"full"` is the same everywhere.
     pub fn has_origin(&self) -> bool {
-        self.alias_symbol.is_some() || self.symbol.is_some()
+        self.alias().is_some() || self.it.symbol().is_some()
     }
 
     /// Are both written at the same place, like all types that are made from one object?
     pub fn shares_origin(&self, other: &Self) -> bool {
-        self.symbol.is_some() && self.symbol == other.symbol
+        self.it.symbol().is_some() && self.it.symbol() == other.it.symbol()
+    }
+
+    /// `Promise<T>`, for `Promise<Cart>`.
+    fn target(&self) -> Option<P<tsrs_checker::Type>> {
+        let is_reference = self.it.object_flags().intersects(ObjectFlags::Reference);
+        is_reference.then(|| self.it.target()).flatten()
+    }
+
+    /// Is it a class, an interface, or one of these with types put in, like `Array<Cart>`?
+    fn is_named(&self) -> bool {
+        let named = ObjectFlags::ClassOrInterface | ObjectFlags::Reference;
+        self.it.object_flags().intersects(named)
     }
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Clone)]
 pub struct Signature {
-    id: u64,
-    /// The number of the function as it was written, when a call has put types into it.
-    #[serde(default)]
-    target: Option<u64>,
+    it: P<tsrs_checker::Signature>,
+    of: Rc<Loaded>,
     /// Where it is written. Nothing for the constructor of a class that has none.
-    #[serde(default)]
     pub declaration: Option<Handle>,
 }
 
-/// `node is Text`, as the result of a function.
-#[derive(Debug, Clone, Deserialize)]
-struct Predicate {
-    #[serde(rename = "type")]
-    type_: Option<Type>,
-}
-
 /// `[key: string]: number`
-#[derive(Debug, Clone, Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[derive(Clone)]
 pub struct Index {
     pub key_type: Type,
     pub value_type: Type,
     /// Where it is written. `Record<string, number>` has none.
-    #[serde(default)]
     pub declaration: Option<Handle>,
 }
 
@@ -370,48 +380,73 @@ impl Index {
     }
 }
 
-/// What the compiler's own search found for one meaning of a name.
-#[derive(Debug, Clone, Deserialize)]
-struct Referenced {
-    /// A declaration of it.
-    definition: Handle,
-    #[serde(default, deserialize_with = "or_nothing")]
-    references: Vec<Handle>,
-}
-
 /// Something that the compiler says about a file.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Finding {
     /// Where it begins and ends, in UTF-16 units.
     pub pos: u32,
     pub end: u32,
     pub code: u32,
-    category: u32,
-    #[serde(flatten)]
+    severity: Severity,
     pub message: Message,
 }
 
 impl Finding {
-    pub fn severity(&self) -> Severity {
-        match self.category {
-            0 => Severity::Warning,
-            1 => Severity::Error,
-            2 => Severity::Hint,
-            _ => Severity::Info,
+    fn new(file: P<SourceFile>, said: P<Diagnostic>) -> Self {
+        let length = u32::try_from(file.text().len()).unwrap_or(u32::MAX);
+        let begin = said.pos().unwrap_or(0).min(length);
+        let end = said.end().unwrap_or(begin).min(length).max(begin);
+        let places = file.get_position_map();
+        Self {
+            pos: places.utf8_to_utf16(begin),
+            end: places.utf8_to_utf16(end),
+            code: u32::try_from(said.code()).unwrap_or(0),
+            severity: match said.category() {
+                Category::Warning => Severity::Warning,
+                Category::Error => Severity::Error,
+                Category::Suggestion => Severity::Hint,
+                Category::Message => Severity::Info,
+            },
+            message: Message::new(said),
         }
+    }
+
+    /// One for tests.
+    #[cfg(test)]
+    pub fn of(code: u32, text: String) -> Self {
+        Self {
+            pos: 0,
+            end: 1,
+            code,
+            severity: Severity::Error,
+            message: Message {
+                text,
+                message_chain: Vec::new(),
+            },
+        }
+    }
+
+    pub fn severity(&self) -> Severity {
+        self.severity
     }
 }
 
 /// A text of the compiler, and the reasons behind it.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Message {
     pub text: String,
-    #[serde(default, deserialize_with = "or_nothing")]
     message_chain: Vec<Message>,
 }
 
 impl Message {
+    fn new(said: P<Diagnostic>) -> Self {
+        let reasons = tsrs_compiler::diagnosticwriter::diagnostic_message_chain(said);
+        Self {
+            text: said.localize(),
+            message_chain: reasons.iter().map(|one| Self::new(*one)).collect(),
+        }
+    }
+
     /// The names of what it says is not there: `React` in `Cannot find name 'React'.`
     pub fn missing(&self) -> Vec<&str> {
         let says = |words: &str| self.text.contains(words);
@@ -464,17 +499,6 @@ impl Message {
     }
 }
 
-fn or_nothing<'de, D: Deserializer<'de>, T: DeserializeOwned>(from: D) -> Result<Vec<T>, D::Error> {
-    Ok(Option::deserialize(from)?.unwrap_or_default())
-}
-
-/// Reads this from the flags of an object. The others can change while the compiler works.
-fn has_name<'de, D: Deserializer<'de>>(from: D) -> Result<bool, D::Error> {
-    let flags = Flags::deserialize(from)?;
-    let named = [objects::CLASS, objects::INTERFACE, objects::REFERENCE];
-    Ok(named.into_iter().any(|one| flags.has(one)))
-}
-
 /// A file with its syntax tree.
 pub struct File {
     /// Its absolute path. When the disk does not care about upper and lower case, it is in lower case.
@@ -482,22 +506,26 @@ pub struct File {
     /// Nothing for a file that lies elsewhere.
     pub path: Option<ProjectPath>,
     pub tree: Tree,
-    /// The number that a compiler has given to its tree, and the [`Compiler::turn`] of that one. It gives another
-    /// number when it parses the file again.
-    id: Cell<(usize, u64)>,
     guards: OnceCell<Guards>,
 }
 
 impl File {
-    #[cfg(test)]
-    pub fn of(key: &str, tree: Tree) -> Rc<Self> {
+    pub fn new(parsed: Arc<Parsed>, path: Option<ProjectPath>) -> Rc<Self> {
         Rc::new(Self {
-            key: key.to_owned(),
-            path: None,
-            id: Cell::new((0, tree.id())),
-            tree,
+            key: parsed.file.path().as_str().to_owned(),
+            path,
+            tree: Tree::new(parsed),
             guards: OnceCell::new(),
         })
+    }
+
+    /// The node at the place of this one, which can be from another tree of the same file.
+    pub fn node(&self, one: &Handle) -> Node<'_> {
+        if Arc::ptr_eq(&one.parsed, self.tree.parsed()) {
+            return self.tree.node(one.at());
+        }
+        let other = Tree::new(one.parsed.clone());
+        self.tree.like(other.node(one.at()))
     }
 
     /// Its tests and assignments, read once for all who ask.
@@ -510,9 +538,7 @@ pub struct Compiler<'q> {
     context: &'q Context,
     disk: &'q Disk<'q>,
     given: Arc<Files>,
-    api: Api<'q>,
-    /// So many compilers came before the one that runs now. Each has numbers of its own for everything.
-    turn: usize,
+    engine: Engine<'q>,
     /// Does the disk tell `A.ts` from `a.ts`?
     exact: bool,
     /// The folder with the library of the language, as the compiler calls it.
@@ -521,15 +547,13 @@ pub struct Compiler<'q> {
     paths: HashMap<String, ProjectPath>,
     /// The same for the files of packages that were loaded by their paths.
     outside: HashMap<String, String>,
-    snapshot: Option<u64>,
     programs: Vec<Program>,
     /// So many projects were loaded. Each has a config with a name of its own.
     count: usize,
     /// The files of which the compiler has another text than the one that it gets next.
     hidden: Vec<String>,
-    files: RefCell<Kept<String, Rc<File>>>,
-    /// What it said about the projects that are loaded now, by the bytes of the question.
-    known: RefCell<Kept<Vec<u8>, Raw>>,
+    /// Those of the loaded projects for which somebody has asked.
+    files: RefCell<HashMap<P<SourceFile>, Rc<File>>>,
 }
 
 impl<'q> Compiler<'q> {
@@ -540,19 +564,16 @@ impl<'q> Compiler<'q> {
         Ok(Self {
             context,
             disk,
-            api: Api::start(context, &given, Level::Files.usual_mb())?,
-            turn: 0,
+            engine: Engine::start(context, &given, Level::Files.usual_mb())?,
             exact: given.is_exact(),
             given,
             library: bundled::lib_path(),
             paths: HashMap::new(),
             outside: HashMap::new(),
-            snapshot: None,
             programs: Vec::new(),
             count: 0,
             hidden: Vec::new(),
             files: RefCell::default(),
-            known: RefCell::default(),
         })
     }
 
@@ -588,15 +609,15 @@ impl<'q> Compiler<'q> {
     /// # Errors
     /// The question is over, or the compiler fails.
     pub fn load(&mut self, level: Level, projects: Vec<Project>) -> Result<(), Failure> {
-        let separate = projects.iter().any(|project| project.separate);
-        if separate {
-            *self.files.get_mut() = Kept::default();
-            *self.known.get_mut() = Kept::default();
+        let is_apart = projects.iter().any(|project| project.separate);
+        let is_too_much = is_apart || self.is_too_much(level);
+        self.close();
+        if is_too_much {
+            self.engine.clear();
         }
-        if separate || self.is_too_much(level) || !self.api.reserve(level.usual_mb()) {
+        if !self.engine.reserve(level.usual_mb()) {
             self.restart(level)?;
         }
-        let gone: Vec<_> = self.programs.drain(..).map(|gone| gone.path).collect();
         for project in &projects {
             for path in project.files.union(&project.others) {
                 let key = self.key(path);
@@ -616,52 +637,33 @@ impl<'q> Compiler<'q> {
             configs.push(path);
         }
         self.given.prepare(written, level == Level::Imports);
-        let hidden = std::mem::take(&mut self.hidden);
-        let mut changes = json!({ "openProjects": configs });
-        let answer = match self.snapshot {
-            Some(last) => {
-                changes["closeProjects"] = json!(gone);
-                changes["fileNotifications"] = json!({ "changed": hidden });
-                let asked = json!({ "snapshot": last, "changes": changes });
-                Request::<Snapshot>::new("updateSnapshot", &asked)
-            }
-            None => Request::new("createSnapshot", &changes),
-        };
-        let answer = self.api.need(&answer)?;
-        // The next load can have the texts of these.
-        self.hidden = self.given.emptied();
-        let opened = answer.projects.into_iter();
-        let mut ids: HashMap<_, _> = opened
-            .map(|one| (one.config_file_name, one.handle))
-            .collect();
+        // The compiler has these files with another text.
+        let changed = std::mem::take(&mut self.hidden);
+        let changed: Vec<_> = changed.iter().map(|path| self.key_of(path)).collect();
+        self.engine.forget(&changed);
         for (path, project) in configs.into_iter().zip(projects) {
-            let id = ids.remove(&path);
-            let id = id.ok_or_else(|| Failure::Unexpected(format!("tsrs has no {path}")))?;
             self.programs.push(Program {
-                id,
+                loaded: self.engine.load(&path)?,
                 path,
                 level,
                 project,
                 files: OnceCell::new(),
             });
         }
-
-        // Its types are of no use any more.
-        let snapshot = self.snapshot.replace(answer.snapshot);
-        if let Some(snapshot) = snapshot {
-            let release = Request::<IgnoredAny>::new("release", &json!({ "snapshot": snapshot }));
-            self.api.need(&release)?;
-        }
-        *self.known.get_mut() = Kept::default();
-        // The trees of these files are of another text.
-        for path in hidden.iter().chain(&self.hidden) {
-            self.files.get_mut().all.remove(&key_of(path, self.exact));
-        }
+        // The next load can have the texts of these.
+        self.hidden = self.given.emptied();
+        self.engine.tidy();
         Ok(())
     }
 
-    /// Two whole projects at a time can be too much, and nobody asks about the first one any more. It goes before the next
-    /// one comes, when this process already has a quarter of what the question may use.
+    /// Nobody asks about the projects any more that are loaded now.
+    fn close(&mut self) {
+        self.programs.clear();
+        self.files.get_mut().clear();
+    }
+
+    /// Is it too much to keep the files of a whole project for the next whole one? They go first when this process already
+    /// has a quarter of what the question may use.
     fn is_too_much(&self, next: Level) -> bool {
         let is_whole = |level: Level| level >= Level::Everything;
         let has_whole = self.programs.iter().any(|one| is_whole(one.level));
@@ -671,11 +673,9 @@ impl<'q> Compiler<'q> {
     /// Ends the compiler and waits for memory for another one. Whoever holds some while waiting for more
     /// keeps others from ending.
     fn restart(&mut self, level: Level) -> Result<(), Failure> {
-        self.api.end();
-        self.api = Api::start(self.context, &self.given, level.usual_mb())?;
-        self.turn += 1;
-        self.programs.clear();
-        self.snapshot = None;
+        self.close();
+        self.engine.end();
+        self.engine = Engine::start(self.context, &self.given, level.usual_mb())?;
         Ok(())
     }
 
@@ -705,26 +705,16 @@ impl<'q> Compiler<'q> {
         });
         let paths: Vec<_> = paths.collect();
         self.given.prepare(written, false);
-        let request = json!({ "openProjects": paths });
-        let answer = self
-            .api
-            .need(&Request::<Snapshot>::new("createSnapshot", &request))?;
-        self.snapshot = Some(answer.snapshot);
-        let opened = answer.projects.into_iter();
-        let mut ids: HashMap<_, _> = opened
-            .map(|one| (one.config_file_name, one.handle))
-            .collect();
-        let programs = paths
-            .into_iter()
-            .zip(projects)
-            .map(|(path, project)| Program {
-                id: ids.remove(&path).expect(&path),
+        let programs = paths.into_iter().zip(projects).map(|(path, project)| {
+            Ok::<_, Failure>(Program {
+                loaded: self.engine.load(&path)?,
                 path,
                 level: Level::Everything,
                 project,
                 files: OnceCell::new(),
-            });
-        self.programs = programs.collect();
+            })
+        });
+        self.programs = programs.collect::<Result<_, _>>()?;
         Ok(())
     }
 
@@ -848,31 +838,20 @@ impl<'q> Compiler<'q> {
         self.load(Level::Files, vec![project])
     }
 
-    /// The syntax tree of a file.
+    /// The syntax tree of a file. The projects that are loaded stay.
     ///
     /// # Errors
     /// The question is over, or the compiler fails.
-    pub fn tree_of(&mut self, path: &ProjectPath) -> Result<Rc<File>, Failure> {
-        self.tree_among(&BTreeSet::from([path.clone()]), path)
-    }
-
-    /// The same for somebody who asks for one of these files after the other. They need not have to do with each other.
-    /// All are loaded together, and the projects that are loaded stay as long as the trees are known already.
-    ///
-    /// # Errors
-    /// The question is over, or the compiler fails.
-    pub fn tree_among(
-        &mut self,
-        files: &BTreeSet<ProjectPath>,
-        path: &ProjectPath,
-    ) -> Result<Rc<File>, Failure> {
-        if let Some(known) = self.files.borrow().all.get(&self.key(path)) {
+    pub fn tree_of(&self, path: &ProjectPath) -> Result<Rc<File>, Failure> {
+        let known = self.files.borrow();
+        if let Some(known) = known
+            .values()
+            .find(|known| known.path.as_ref() == Some(path))
+        {
             return Ok(known.clone());
         }
-        self.load_just(files)?;
-        let checker = Checker::new(self, &self.programs[0]);
-        let file = checker.find(|| checker.file(path))?;
-        file.map_err(Failure::Unexpected)
+        let parsed = self.engine.parse(&self.disk.full(path), &self.key(path))?;
+        Ok(File::new(parsed, Some(path.clone())))
     }
 
     /// Looks at many places, one after the other. `look` asks the compiler what it needs to know about one of them,
@@ -896,34 +875,20 @@ impl<'q> Compiler<'q> {
         looked.collect()
     }
 
-    fn ask<T>(&self, request: &Request<T>) -> Reply<Raw> {
+    /// Asks the compiler something. `what` says it in a message.
+    fn ask<T>(&self, what: &str, work: impl FnOnce() -> T) -> Reply<T> {
         // Whoever looks at a place stops here, and `decide` says why.
-        self.api.ask(request).map_err(|_| NoAnswer::Yet)
+        let answer = self.engine.ask(what, work).map_err(|_| NoAnswer::Yet)?;
+        answer.map_err(NoAnswer::Failed)
     }
+}
 
-    fn get<T: DeserializeOwned>(&self, request: &Request<T>) -> Reply<T> {
-        if let Some(answer) = self.known.borrow().all.get(request.bytes()) {
-            return request.read(answer).map_err(NoAnswer::Failed);
+impl Drop for Compiler<'_> {
+    fn drop(&mut self) {
+        if self.context.ends_with_question() {
+            // See the same for the compiler itself.
+            std::mem::forget(std::mem::take(&mut self.programs));
         }
-        let answer = self.ask(request)?;
-        let read = request.read(&answer).map_err(NoAnswer::Failed);
-        let question = request.bytes().to_vec();
-        let size = question.len() + answer.as_ref().map_or_else(String::capacity, Vec::capacity);
-        self.known.borrow_mut().keep(question, answer, size);
-        read
-    }
-
-    /// The tree of the file with this key in a project. It is not kept here: whoever has it keeps the tree.
-    fn tree(&self, program: &Program, key: &str) -> Reply<Tree> {
-        let asked = json!({
-            "snapshot": self.snapshot,
-            "project": program.id,
-            "file": key,
-        });
-        let request = Request::<IgnoredAny>::new("getSourceFile", &asked);
-        let bytes = self.ask(&request)?;
-        let tree = bytes.map(Tree::read).map_err(NoAnswer::Failed)?;
-        tree.ok_or_else(|| NoAnswer::Failed(format!("{key} is not in the project")))
     }
 }
 
@@ -932,15 +897,6 @@ impl<'q> Compiler<'q> {
 pub struct Checker<'c> {
     compiler: &'c Compiler<'c>,
     program: &'c Program,
-}
-
-/// A question about a project, with what every one says.
-#[derive(Serialize)]
-struct Asked {
-    snapshot: u64,
-    project: u64,
-    #[serde(flatten)]
-    more: Value,
 }
 
 impl<'c> Checker<'c> {
@@ -962,17 +918,97 @@ impl<'c> Checker<'c> {
         self.program.level != Level::Files
     }
 
-    fn asked(&self, more: Value) -> Asked {
-        Asked {
-            snapshot: self.compiler.snapshot.unwrap_or_default(),
-            project: self.program.id,
-            more,
+    /// Asks the checker of this project something.
+    fn ask<T>(&self, what: &str, work: impl FnOnce(&mut tsrs_checker::Checker) -> T) -> Reply<T> {
+        self.compiler.ask(what, || {
+            let context = tsrs_core::Context::background();
+            let context = with_checker_lifetime(&context, CheckerLifetime::API);
+            work(&mut self.program.loaded.program.get_type_checker(&context))
+        })
+    }
+
+    /// The same about something that it has made. What belongs to another project says nothing here.
+    fn ask_about<T>(
+        &self,
+        of: &Rc<Loaded>,
+        what: &str,
+        work: impl FnOnce(&mut tsrs_checker::Checker) -> T,
+    ) -> Reply<T> {
+        if !Rc::ptr_eq(of, &self.program.loaded) {
+            return Err(NoAnswer::Failed(format!(
+                "{what}: it belongs to another project"
+            )));
+        }
+        self.ask(what, work)
+    }
+
+    fn handle(&self, node: P<tsrs_ast::Node>) -> Option<Handle> {
+        let file = tsrs_ast::get_source_file_of_node(node)?;
+        let parsed = self.program.loaded.parsed(file)?.clone();
+        let node = Some(node);
+        Some(Handle { node, parsed })
+    }
+
+    fn symbol(&self, it: P<tsrs_ast::Symbol>) -> Symbol {
+        let declarations = it.declarations().iter();
+        Symbol {
+            it,
+            of: self.program.loaded.clone(),
+            name: tsrs_ast::escape_symbol_name(&js_string_for_json(it.name())),
+            flags: Flags(it.flags().bits()),
+            checks: Flags(it.check_flags().bits()),
+            declarations: declarations.filter_map(|one| self.handle(*one)).collect(),
         }
     }
 
-    fn ask<T: DeserializeOwned>(&self, method: &'static str, more: Value) -> Reply<T> {
-        let request = Request::new(method, &self.asked(more));
-        self.compiler.get(&request)
+    fn type_(&self, it: P<tsrs_checker::Type>) -> Type {
+        Type::new(it, &self.program.loaded)
+    }
+
+    fn signature(&self, it: P<tsrs_checker::Signature>) -> Signature {
+        Signature {
+            it,
+            of: self.program.loaded.clone(),
+            declaration: it.declaration().and_then(|node| self.handle(node)),
+        }
+    }
+
+    fn all_types(&self, all: &[P<tsrs_checker::Type>]) -> Vec<Type> {
+        all.iter().map(|it| self.type_(*it)).collect()
+    }
+
+    fn all_symbols(&self, all: &[P<tsrs_ast::Symbol>]) -> Vec<Symbol> {
+        all.iter().map(|it| self.symbol(*it)).collect()
+    }
+
+    /// The file with this key as this project has it.
+    fn parsed(&self, key: &str) -> Reply<P<SourceFile>> {
+        let file = self
+            .program
+            .loaded
+            .program
+            .get_source_file_by_path(&Path::new(key));
+        file.ok_or_else(|| NoAnswer::Failed(format!("{key} is not in the project")))
+    }
+
+    /// The same for a node, which can come from another project.
+    fn node(&self, file: &File, node: Node) -> Reply<P<tsrs_ast::Node>> {
+        let parsed = self.parsed(&file.key)?;
+        let node = match parsed == file.tree.parsed().file {
+            true => node.at(),
+            false => {
+                let own = self.program.loaded.parsed(parsed);
+                let own = own.map(|own| Tree::new(own.clone()));
+                own.and_then(|own| own.like(node).at())
+            }
+        };
+        node.ok_or_else(|| NoAnswer::Failed(format!("{} has no such node", file.key)))
+    }
+
+    /// The node of the name at a place, which is given in UTF-16 units.
+    fn touched(file: P<SourceFile>, place: u32) -> P<tsrs_ast::Node> {
+        let place = file.get_position_map().utf16_to_utf8(place);
+        tsrs_astnav::get_touching_property_name(file, place)
     }
 
     /// See [`Compiler::decide`].
@@ -1005,43 +1041,77 @@ impl<'c> Checker<'c> {
         places: &BTreeMap<ProjectPath, Vec<Range<u32>>>,
     ) -> Result<Each<Vec<Option<Symbol>>>, Refusal> {
         let found = places.iter().map(|(path, places)| {
-            let file = self.compiler.disk.full(path);
-            let begins: Vec<_> = places.iter().map(|place| place.start).collect();
-            let asked = self.asked(json!({ "file": file, "positions": begins }));
-            let request = Request::new("getSymbolsAtPositions", &asked);
-            Ok(request.read(&self.compiler.api.ask(&request)?))
+            let look = || {
+                let file = self.parsed(&self.compiler.key(path))?;
+                self.ask("symbols", |checker| {
+                    let symbols = places.iter().map(|place| {
+                        let node = Self::touched(file, place.start);
+                        let symbol = checker.get_symbol_at_location_exported(node);
+                        symbol.map(|symbol| self.symbol(symbol))
+                    });
+                    symbols.collect()
+                })
+            };
+            self.find(look)
         });
         found.collect()
     }
 
     pub fn symbol_at(&self, file: &File, position: u32) -> Reply<Option<Symbol>> {
-        let more = json!({ "file": file.key, "position": position });
-        self.ask("getSymbolAtPosition", more)
+        let file = self.parsed(&file.key)?;
+        let node = Self::touched(file, position);
+        let found = self.ask("symbol", |checker| {
+            checker.get_symbol_at_location_exported(node)
+        })?;
+        Ok(found.map(|symbol| self.symbol(symbol)))
     }
 
-    /// What an import leads to.
+    /// What an import leads to in the end. Another symbol leads nowhere.
     pub fn aliased(&self, symbol: &Symbol) -> Reply<Option<Symbol>> {
-        self.ask("getAliasedSymbol", json!({ "symbol": symbol.reference }))
+        if !symbol.flags.has(symbols::ALIAS) {
+            return Ok(None);
+        }
+        let ask = |checker: &mut tsrs_checker::Checker| checker.get_aliased_symbol(symbol.it);
+        Ok(Some(self.symbol(self.ask_about(&symbol.of, "alias", ask)?)))
     }
 
-    /// What an import names, and that can be one, too.
+    /// What it names, and that can be an import, too.
     pub fn next(&self, import: &Symbol) -> Reply<Option<Symbol>> {
-        let more = json!({ "symbol": import.reference });
-        self.ask("getImmediateAliasedSymbol", more)
+        if !import.flags.has(symbols::ALIAS) {
+            return Ok(None);
+        }
+        let ask = |checker: &mut tsrs_checker::Checker| {
+            checker.get_immediate_aliased_symbol_exported(import.it)
+        };
+        Ok(self
+            .ask_about(&import.of, "import", ask)?
+            .map(|symbol| self.symbol(symbol)))
     }
 
     /// The variable that `{ total }` puts into an object.
     pub fn shorthand_value(&self, file: &File, node: Node) -> Reply<Option<Symbol>> {
-        self.at("getShorthandAssignmentValueSymbol", file, node)
+        let node = self.node(file, node)?;
+        let ask = |checker: &mut tsrs_checker::Checker| {
+            checker.get_shorthand_assignment_value_symbol(Some(node))
+        };
+        Ok(self
+            .ask("shorthand", ask)?
+            .map(|symbol| self.symbol(symbol)))
     }
 
     pub fn type_at(&self, file: &File, node: Node) -> Reply<Option<Type>> {
-        self.at("getTypeAtLocation", file, node)
+        let node = self.node(file, node)?;
+        let it = self.ask("type", |checker| checker.get_type_at_location(node))?;
+        Ok(Some(self.type_(it)))
     }
 
     /// The type that is expected of an expression by what stands around it.
     pub fn expected_at(&self, file: &File, node: Node) -> Reply<Option<Type>> {
-        self.at("getContextualType", file, node)
+        let node = self.node(file, node)?;
+        let ask = |checker: &mut tsrs_checker::Checker| {
+            checker.get_contextual_type_exported(node, ContextFlags::None)
+        };
+        Ok(self.ask("expected type", ask)?.map(|it| self.type_(it)))
     }
 
     /// What the compiler proposes to write at this place.
@@ -1049,40 +1119,34 @@ impl<'c> Checker<'c> {
     /// # Errors
     /// It fails where it wants to propose names that no file has imported yet.
     pub fn proposed_at(&self, file: &File, position: u32) -> Reply<Vec<Symbol>> {
-        #[derive(Deserialize)]
-        struct Proposals {
-            entries: Vec<Proposal>,
-        }
-        #[derive(Deserialize)]
-        struct Proposal {
-            symbol: Option<Symbol>,
-        }
-        let more = json!({ "file": file.key, "position": position, "includeSymbol": true });
-        let found: Option<Proposals> = self.ask("getCompletionsAtPosition", more)?;
-        let entries = found.map_or(Vec::new(), |found| found.entries);
-        Ok(entries
-            .into_iter()
-            .filter_map(|entry| entry.symbol)
-            .collect())
+        let service = Service::new(self.program.loaded.program, &self.compiler.given);
+        let file = self.parsed(&file.key)?;
+        let found = self
+            .compiler
+            .ask("proposals", || service.proposed(file, position))?;
+        let found = found.map_err(NoAnswer::Failed)?;
+        Ok(self.all_symbols(&found))
     }
 
     /// What is wrong in a file: in its syntax, in its types, what could be better, and, when others get to see its
     /// declarations, what cannot be written there.
     pub fn findings(&self, path: &ProjectPath, is_declared: bool) -> Reply<Vec<Finding>> {
-        let file = self.compiler.disk.full(path);
-        let methods = [
-            "getSyntacticDiagnostics",
-            "getSemanticDiagnostics",
-            "getSuggestionDiagnostics",
-            "getDeclarationDiagnostics",
-        ];
-        let methods = methods.iter().take(if is_declared { 4 } else { 3 });
-        let mut found = Vec::new();
-        for method in methods {
-            let answer: Option<Vec<_>> = self.ask(method, json!({ "files": [file] }))?;
-            found.extend(answer.unwrap_or_default());
-        }
-        Ok(found)
+        let file = self.parsed(&self.compiler.key(path))?;
+        let program = self.program.loaded.program;
+        let context = tsrs_core::Context::background();
+        let context = with_checker_lifetime(&context, CheckerLifetime::Diagnostics);
+        self.compiler.ask("findings", || {
+            let mut found = program.get_syntactic_diagnostics(&context, Some(file));
+            found.extend(program.get_semantic_diagnostics(&context, Some(file)));
+            found.extend(program.get_suggestion_diagnostics(&context, Some(file)));
+            if is_declared {
+                found.extend(program.get_declaration_diagnostics(&context, Some(file)));
+            }
+            found
+                .into_iter()
+                .map(|one| Finding::new(file, one))
+                .collect()
+        })
     }
 
     /// The whole message, with each reason in a line of its own. It names the real config, and not the one that
@@ -1097,58 +1161,45 @@ impl<'c> Checker<'c> {
 
     /// The function that a call calls.
     pub fn called_at(&self, file: &File, node: Node) -> Reply<Option<Signature>> {
-        self.at("getResolvedSignature", file, node)
+        let node = self.node(file, node)?;
+        let it = self.ask("call", |checker| {
+            checker.get_resolved_signature_exported(node)
+        })?;
+        Ok(Some(self.signature(it)))
     }
 
     /// The functions as which a value of this type can be called, or with `new`.
     pub fn signatures(&self, of: &Type, with_new: bool) -> Reply<Vec<Signature>> {
-        let more = json!({ "type": of.id, "kind": u8::from(with_new) });
-        let found = self.ask::<Option<_>>("getSignaturesOfType", more);
-        Ok(found?.unwrap_or_default())
+        let kind = match with_new {
+            true => SignatureKind::Construct,
+            false => SignatureKind::Call,
+        };
+        let ask = |checker: &mut tsrs_checker::Checker| {
+            checker.get_signatures_of_type_exported(of.it, kind)
+        };
+        let found = self.ask_about(&of.of, "signatures", ask)?.iter();
+        Ok(found.map(|it| self.signature(*it)).collect())
     }
 
     /// The type that a function finds in what it is given: `Text` for `node is Text`.
     pub fn tested(&self, by: &Signature) -> Reply<Option<Type>> {
-        let more = json!({ "signature": by.id });
-        let found = self.ask::<Option<Predicate>>("getTypePredicateOfSignature", more)?;
-        Ok(found.and_then(|found| found.type_))
+        let found = self.ask_about(&by.of, "guard", |checker| {
+            checker.get_type_predicate_of_signature_exported(by.it)
+        })?;
+        let found = found.and_then(|found| found.type_());
+        Ok(found.map(|it| self.type_(it)))
     }
 
     /// The type that a class or another type declares.
     pub fn declared(&self, by: &Symbol) -> Reply<Option<Type>> {
-        self.ask("getDeclaredTypeOfSymbol", json!({ "symbol": by.reference }))
-    }
-
-    fn at<T: DeserializeOwned>(&self, method: &'static str, file: &File, node: Node) -> Reply<T> {
-        self.about(file, node, |location| {
-            self.ask(method, json!({ "location": location }))
-        })
-    }
-
-    /// Asks something about a node of this file.
-    fn about<T>(&self, file: &File, node: Node, ask: impl Fn(String) -> Reply<T>) -> Reply<T> {
-        let ask = |id| ask(format!("{}.#{id}", node.index()));
-        let (turn, id) = file.id.get();
-        if turn != self.compiler.turn {
-            return ask(self.number(file)?);
-        }
-        match ask(id) {
-            // It has parsed the file again, for a project with other options.
-            Err(NoAnswer::Failed(why)) if why.contains("handle may be stale") => {
-                match self.number(file)? {
-                    new if new == id => Err(NoAnswer::Failed(why)),
-                    new => ask(new),
-                }
-            }
-            answer => answer,
-        }
-    }
-
-    /// The number that this compiler gives to the tree of a file in this project.
-    fn number(&self, file: &File) -> Reply<u64> {
-        let id = self.compiler.tree(self.program, &file.key)?.id();
-        file.id.set((self.compiler.turn, id));
-        Ok(id)
+        let ask = |checker: &mut tsrs_checker::Checker| {
+            checker.get_declared_type_of_symbol_exported(by.it)
+        };
+        Ok(Some(self.type_(self.ask_about(
+            &by.of,
+            "declared type",
+            ask,
+        )?)))
     }
 
     /// The property with this name. A module can only hand it on, with `export { total } from "./cart"`. Then this
@@ -1165,30 +1216,50 @@ impl<'c> Checker<'c> {
 
     /// The same, but with the line of a module that hands it on.
     pub fn passed(&self, of: &Type, name: &str) -> Reply<Option<Symbol>> {
-        self.ask("getPropertyOfType", json!({ "type": of.id, "name": name }))
+        let name = encode_js_string(name);
+        let found = self.ask_about(&of.of, "property", |checker| {
+            checker.get_property_of_type_exported(of.it, &name)
+        })?;
+        Ok(found.map(|symbol| self.symbol(symbol)))
     }
 
     /// All properties of a type. A union has those that all of its parts have.
     pub fn properties(&self, of: &Type) -> Reply<Vec<Symbol>> {
-        let found = self.ask::<Option<_>>("getPropertiesOfType", json!({ "type": of.id }));
-        Ok(found?.unwrap_or_default())
+        Ok(self.all_symbols(self.members(of)?))
     }
 
     /// Has it any property of its own? `{}` and `object` have none.
     pub fn has_properties(&self, of: &Type) -> Reply<bool> {
-        let found = self.ask::<Option<_>>("getPropertiesOfType", json!({ "type": of.id }));
-        Ok(found?.is_some_and(|found: Vec<IgnoredAny>| !found.is_empty()))
+        Ok(!self.members(of)?.is_empty())
+    }
+
+    fn members(&self, of: &Type) -> Reply<&'static [P<tsrs_ast::Symbol>]> {
+        self.ask_about(&of.of, "properties", |checker| {
+            checker.get_properties_of_type_exported(of.it)
+        })
     }
 
     pub fn indexes(&self, of: &Type) -> Reply<Vec<Index>> {
-        let found = self.ask::<Option<_>>("getIndexInfosOfType", json!({ "type": of.id }));
-        Ok(found?.unwrap_or_default())
+        let ask =
+            |checker: &mut tsrs_checker::Checker| checker.get_index_infos_of_type_exported(of.it);
+        let found = self
+            .ask_about(&of.of, "indexes", ask)?
+            .iter()
+            .map(|index| Index {
+                key_type: self.type_(index.key_type()),
+                value_type: self.type_(index.value_type()),
+                declaration: index.declaration().and_then(|node| self.handle(node)),
+            });
+        Ok(found.collect())
     }
 
     /// The parts of a union or an intersection.
     pub fn parts(&self, of: &Type) -> Reply<Vec<Type>> {
-        let found = self.ask::<Option<_>>("getTypesOfType", json!({ "objectId": of.id }));
-        Ok(found?.unwrap_or_default())
+        let has_parts = TypeFlags::UnionOrIntersection | TypeFlags::TemplateLiteral;
+        match of.it.flags().intersects(has_parts) {
+            true => Ok(self.all_types(of.it.types())),
+            false => Err(NoAnswer::Failed("the type has no parts".to_owned())),
+        }
     }
 
     /// What `look` finds in a type. Where it finds nothing in a union it looks at the parts. There can be
@@ -1210,119 +1281,119 @@ impl<'c> Checker<'c> {
         Ok(found)
     }
 
-    /// The cart in `Promise<Cart>`.
+    /// The cart in `Promise<Cart>`. There is none in `keyof T` and `Uppercase<T>`: their values are only names.
     pub fn arguments(&self, of: &Type) -> Reply<Vec<Type>> {
-        if of.target.is_none() {
+        if of.target().is_none() || of.it.try_as_type_reference().is_none() {
             return Ok(Vec::new());
         }
-        let found = self.ask::<Option<_>>("getTypeArguments", json!({ "type": of.id }));
-        Ok(found?.unwrap_or_default())
+        let ask = |checker: &mut tsrs_checker::Checker| checker.get_type_arguments_exported(of.it);
+        Ok(self.all_types(self.ask_about(&of.of, "arguments", ask)?))
     }
 
     /// What comes back from a function.
     pub fn result(&self, of: &Signature) -> Reply<Option<Type>> {
-        self.ask("getReturnTypeOfSignature", json!({ "objectId": of.id }))
+        let ask = |checker: &mut tsrs_checker::Checker| {
+            checker.get_return_type_of_signature_exported(of.it)
+        };
+        Ok(Some(self.type_(self.ask_about(&of.of, "result", ask)?)))
     }
 
     /// Does the first type go with the other one?
     pub fn is_assignable(&self, one: &Type, other: &Type) -> Reply<bool> {
-        let both = json!({ "source": one.id, "target": other.id });
-        self.ask("isTypeAssignableTo", both)
+        let ask = |checker: &mut tsrs_checker::Checker| {
+            checker.is_type_assignable_to_exported(one.it, other.it)
+        };
+        match Rc::ptr_eq(&one.of, &other.of) {
+            true => self.ask_about(&one.of, "comparison", ask),
+            false => Err(NoAnswer::Failed(
+                "the types belong to two projects".to_owned(),
+            )),
+        }
     }
 
     pub fn type_of(&self, symbol: &Symbol) -> Reply<Option<Type>> {
-        self.ask("getTypeOfSymbol", json!({ "symbol": symbol.reference }))
+        let ask =
+            |checker: &mut tsrs_checker::Checker| checker.get_type_of_symbol_exported(symbol.it);
+        Ok(Some(self.type_(self.ask_about(
+            &symbol.of,
+            "type of a name",
+            ask,
+        )?)))
     }
 
     /// The class, the interface or the object that a type comes from.
     pub fn symbol_of(&self, of: &Type) -> Reply<Option<Symbol>> {
-        if of.symbol.is_none() {
-            return Ok(None);
-        }
-        self.ask("getSymbolOfType", json!({ "objectId": of.id }))
+        Ok(of.it.symbol().map(|symbol| self.symbol(symbol)))
     }
 
     /// The name that somebody gave to a type, with `type Cart = …`.
     pub fn alias_of(&self, of: &Type) -> Reply<Option<Symbol>> {
-        if of.alias_symbol.is_none() {
-            return Ok(None);
-        }
-        self.ask("getAliasSymbolOfType", json!({ "objectId": of.id }))
+        Ok(of.alias().map(|symbol| self.symbol(symbol)))
     }
 
     /// The name by which the compiler sorts a type. `{ total: number }` and `typeof cart` have none.
     pub fn name_of(&self, of: &Type) -> Reply<Option<String>> {
-        let named = match of.alias_symbol.is_some() {
+        let named = match of.alias().is_some() {
             true => self.alias_of(of)?,
-            false if of.is_named => self.symbol_of(of)?,
+            false if of.is_named() => self.symbol_of(of)?,
             false => None,
         };
         Ok(named.map(|named| named.name))
     }
 
-    /// What an interface or a class extends. For `Shelf<Cart>` that is what `Shelf<T>` extends.
+    /// What an interface or a class extends.
     pub fn bases(&self, of: &Type) -> Reply<Vec<Type>> {
-        let mut written = of.id;
-        if of.target.is_some() {
-            // The compiler knows it by its number only after it has been asked for it.
-            let target = self.ask::<Type>("getTargetOfType", json!({ "objectId": of.id }));
-            written = target?.id;
-        }
-        let found = self.ask::<Option<_>>("getBaseTypes", json!({ "type": written }));
-        Ok(found?.unwrap_or_default())
+        let written = of.target().unwrap_or(of.it);
+        let ask = |checker: &mut tsrs_checker::Checker| checker.get_base_types_exported(written);
+        Ok(self.all_types(self.ask_about(&of.of, "bases", ask)?))
     }
 
     /// What stands behind that name, as for `Record<string, Cart>`.
     pub fn alias_arguments(&self, of: &Type) -> Reply<Vec<Type>> {
-        let more = json!({ "objectId": of.id });
-        let found = self.ask::<Option<_>>("getAliasTypeArgumentsOfType", more);
-        Ok(found?.unwrap_or_default())
+        let alias = of.it.alias();
+        Ok(alias.map_or(Vec::new(), |alias| self.all_types(alias.type_arguments())))
     }
 
     /// What `T extends Action` says about `T`.
     pub fn constraint(&self, of: &Type) -> Reply<Option<Type>> {
-        self.ask("getConstraintOfTypeParameter", json!({ "objectId": of.id }))
+        let ask = |checker: &mut tsrs_checker::Checker| {
+            checker.get_constraint_of_type_parameter_exported(of.it)
+        };
+        Ok(self
+            .ask_about(&of.of, "constraint", ask)?
+            .map(|it| self.type_(it)))
     }
 
     /// What a function takes.
     pub fn parameters(&self, of: &Signature) -> Reply<Vec<Symbol>> {
-        let more = json!({ "objectId": of.id });
-        let found = self.ask::<Option<_>>("getParametersOfSignature", more);
-        Ok(found?.unwrap_or_default())
+        Ok(self.all_symbols(of.it.parameters()))
     }
 
     /// The parameters as the function was written, before a call put types into it.
     pub fn written_parameters(&self, of: &Signature) -> Reply<Vec<Symbol>> {
-        let mut written = of.id;
-        if of.target.is_some() {
-            // The compiler knows it by its number only after it has been asked for it.
-            let target =
-                self.ask::<Signature>("getTargetOfSignature", json!({ "objectId": of.id }));
-            written = target?.id;
-        }
-        let found =
-            self.ask::<Option<_>>("getParametersOfSignature", json!({ "objectId": written }));
-        Ok(found?.unwrap_or_default())
+        let written = of.it.target().unwrap_or(of.it);
+        Ok(self.all_symbols(written.parameters()))
     }
 
     /// Everything that the compiler's own search finds for the name at a node.
     pub fn references(&self, file: &File, node: Node, position: u32) -> Reply<Vec<Handle>> {
         let found = self.searched(file, node, position)?.into_iter();
-        Ok(found.flat_map(|meaning| meaning.references).collect())
+        let found = found.flat_map(|meaning| meaning.references);
+        Ok(found.filter_map(|node| self.handle(node)).collect())
     }
 
     /// One declaration of each thing that the name at a node means, by that search.
     pub fn meant(&self, file: &File, node: Node) -> Reply<Vec<Handle>> {
         let found = self.searched(file, node, node.end() - 1)?.into_iter();
-        Ok(found.map(|meaning| meaning.definition).collect())
+        let found = found.filter_map(|meaning| self.handle(meaning.declared));
+        Ok(found.collect())
     }
 
-    fn searched(&self, file: &File, node: Node, position: u32) -> Reply<Vec<Referenced>> {
-        let found: Option<_> = self.about(file, node, |node| {
-            let more = json!({ "node": node, "position": position });
-            self.ask("getReferencedSymbolsForNode", more)
-        })?;
-        Ok(found.unwrap_or_default())
+    fn searched(&self, file: &File, node: Node, position: u32) -> Reply<Vec<Meaning>> {
+        let node = self.node(file, node)?;
+        let service = Service::new(self.program.loaded.program, &self.compiler.given);
+        self.compiler
+            .ask("search", || service.referenced(node, position))
     }
 
     /// An absolute path as it is in a [`Handle`].
@@ -1395,7 +1466,8 @@ impl<'c> Checker<'c> {
 
     /// The paths of all files that the project has.
     pub fn names(&self) -> Reply<Vec<String>> {
-        self.ask("getSourceFileNames", json!({}))
+        let files = self.program.loaded.program.get_source_files().iter();
+        Ok(files.map(|file| file.file_name().to_owned()).collect())
     }
 
     /// Does the project have the file with this absolute path?
@@ -1437,20 +1509,15 @@ impl<'c> Checker<'c> {
 
     /// The tree of the file with this key.
     pub fn file_by(&self, key: &str) -> Reply<Rc<File>> {
-        let compiler = self.compiler;
-        if let Some(known) = compiler.files.borrow().all.get(key) {
+        let parsed = self.parsed(key)?;
+        let mut files = self.compiler.files.borrow_mut();
+        if let Some(known) = files.get(&parsed) {
             return Ok(known.clone());
         }
-        let tree = compiler.tree(self.program, key)?;
-        let file = Rc::new(File {
-            id: Cell::new((compiler.turn, tree.id())),
-            tree,
-            key: key.to_owned(),
-            path: compiler.paths.get(key).cloned(),
-            guards: OnceCell::new(),
-        });
-        let mut files = compiler.files.borrow_mut();
-        files.keep(key.to_owned(), file.clone(), file.tree.size());
+        let own = self.program.loaded.parsed(parsed);
+        let own = own.ok_or_else(|| NoAnswer::Failed(format!("{key} has no tree")))?;
+        let file = File::new(own.clone(), self.compiler.paths.get(key).cloned());
+        files.insert(parsed, file.clone());
         Ok(file)
     }
 }
@@ -1475,20 +1542,6 @@ pub fn key_of(path: &str, exact: bool) -> String {
     path.chars().map(one).collect()
 }
 
-#[derive(Deserialize)]
-struct Snapshot {
-    snapshot: u64,
-    projects: Vec<Opened>,
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct Opened {
-    /// Its number, as long as it is open.
-    handle: u64,
-    config_file_name: String,
-}
-
 #[cfg(test)]
 mod tests {
     use oma_code_core::Limits;
@@ -1496,10 +1549,62 @@ mod tests {
 
     use super::*;
     use crate::pinned::Part;
-    use crate::testing::tree;
+    use crate::testing::{self, tree};
 
     fn path(text: &str) -> ProjectPath {
         ProjectPath::new(text).unwrap()
+    }
+
+    #[test]
+    fn a_node_of_another_tree_of_the_same_file() {
+        let text = "/** says it */\nconst cart = { total: 1, of: [() => 2, 'a'] };\nexport default cart?.total;\n";
+        let (own, other) = (
+            testing::file("/shop/a.ts", text),
+            testing::file("/shop/a.ts", text),
+        );
+        let all = |file: &Rc<File>| {
+            let nodes = file.tree.root().below();
+            nodes
+                .map(|node| Handle::new(file, node))
+                .collect::<Vec<_>>()
+        };
+        assert!(all(&own).len() > 20);
+        for (here, there) in all(&own).iter().zip(&all(&other)) {
+            assert_ne!(here.at(), there.at(), "{here:?}");
+            assert_eq!(here, there);
+            assert_eq!(own.node(there), own.node(here), "{here:?}");
+        }
+        let nothing = Handle::new(&other, other.tree.node(None));
+        assert!(own.node(&nothing).is_missing());
+    }
+
+    #[test]
+    fn a_type_only_counts_in_its_own_project() {
+        let folder = Folder::new(&[("a.ts", "export const cart = { total: 1 };")]);
+        let context = folder.context();
+        let disk = Disk::new(&context);
+        let mut compiler = Compiler::start(&context, &disk).unwrap();
+        let project = Project {
+            files: BTreeSet::from([path("a.ts")]),
+            ..Project::default()
+        };
+        let projects = vec![project.clone(), project];
+        compiler.load(Level::Files, projects).unwrap();
+        let [one, other] = compiler.programs() else {
+            panic!("there are two");
+        };
+        let (one, other) = (Checker::new(&compiler, one), Checker::new(&compiler, other));
+        let cart = one.find(|| {
+            let file = one.file(&path("a.ts"))?;
+            let name = file.tree.name_at(17);
+            one.type_at(&file, name)
+        });
+        let cart = cart.unwrap().unwrap().unwrap();
+        let total = |checker: Checker| checker.find(|| checker.property(&cart, "total")).unwrap();
+        assert!(total(one).unwrap().is_some());
+        assert!(total(other).unwrap_err().contains("another project"));
+        let both = other.find(|| other.is_assignable(&cart, &cart)).unwrap();
+        assert!(both.unwrap_err().contains("another project"));
     }
 
     /// When the small library has fewer forms of a function than the real one, or one without its guard
@@ -1556,7 +1661,7 @@ mod tests {
                 let mut guards = 0;
                 for form in forms {
                     let file = checker.file_by(form.file())?;
-                    let node = file.tree.node(form.index());
+                    let node = file.node(form);
                     let text = file.tree.root().text();
                     // Not the comment in front of it.
                     let begin = node.child(Part::Name).end();
@@ -1592,7 +1697,7 @@ mod tests {
         context.read(&path("a.ts")).unwrap();
         folder.write("a.ts", &format!("\n\n{text}"));
         let disk = Disk::new(&context);
-        let mut compiler = Compiler::start(&context, &disk).unwrap();
+        let compiler = Compiler::start(&context, &disk).unwrap();
         let file = compiler.tree_of(&path("a.ts")).unwrap();
         assert_eq!(file.tree.root().text(), text);
         drop(compiler);
@@ -1676,31 +1781,7 @@ mod tests {
         found.into_iter().map(Result::unwrap).collect()
     }
 
-    /// Nobody can keep all trees and answers of a large project.
-    #[test]
-    fn what_went_comes_again() {
-        let files = typed_files(12);
-        let texts: Vec<_> = files
-            .iter()
-            .map(|(name, text)| (&**name, &**text))
-            .collect();
-        let folder = Folder::new(&texts);
-        let context = folder.context();
-        let disk = Disk::new(&context);
-        let mut compiler = Compiler::start(&context, &disk).unwrap();
-        let files: Vec<_> = texts.iter().map(|(name, _)| path(name)).collect();
-        compiler
-            .load_alone(files.iter().cloned().collect())
-            .unwrap();
-        let expected: Vec<_> = (0..files.len()).map(|number| number % 2 == 0).collect();
-        for row in [0, 1, 0, 99] {
-            assert_eq!(has_strings(&compiler, &files, row), expected);
-            let trees = compiler.files.borrow();
-            assert!(trees.bytes <= KEPT && trees.all.len() < files.len());
-        }
-    }
-
-    /// Two whole projects do not stay beside each other when one of them already takes much.
+    /// Two whole projects have no files in common when one of them already takes much.
     #[test]
     fn one_whole_project_after_the_other() {
         let files = typed_files(2);
@@ -1709,64 +1790,61 @@ mod tests {
             .map(|(name, text)| (&**name, &**text))
             .collect();
         let folder = Folder::new(&texts);
-        for (memory_mb, is_full) in [(0, true), (u32::MAX, false)] {
+        for memory_mb in [0, u32::MAX] {
             let context = folder.context_with(Limits {
                 memory_mb,
                 ..Limits::default()
             });
             let disk = Disk::new(&context);
             let mut compiler = Compiler::start(&context, &disk).unwrap();
-            for (step, number) in [0, 1, 0].into_iter().enumerate() {
-                assert!(!compiler.is_too_much(Level::Library));
-                let goes = compiler.is_too_much(Level::Everything);
-                assert_eq!(goes, is_full && step > 0);
-                let turn = compiler.turn;
+            for number in [0, 1, 0] {
                 let files = [path(texts[number].0)];
                 let project = Project {
                     files: BTreeSet::from(files.clone()),
                     ..Project::default()
                 };
                 compiler.load(Level::Everything, vec![project]).unwrap();
-                // Without it one can go as well, when others wait for memory.
-                assert!(!goes || compiler.turn > turn);
                 assert_eq!(has_strings(&compiler, &files, 7), [number == 0]);
             }
         }
     }
 
-    /// A compiler that takes over has other numbers for the same files.
+    /// A tree is good for as long as somebody has it, also for another compiler and beside a project that has the same
+    /// file in another way.
     #[test]
     fn trees_from_compiler_to_compiler() {
-        let folder = Folder::new(&[
-            ("a.ts", "export const total: number = 1;"),
-            ("b.ts", "export const total: string = '';"),
-        ]);
+        let text = "export class Cart {}\nexport const cart = new Cart();";
+        let folder = Folder::new(&[("a.ts", text), ("b.ts", text)]);
         let context = folder.context();
         let disk = Disk::new(&context);
         let mut compiler = Compiler::start(&context, &disk).unwrap();
-        // They are counted in the order in which they are read.
-        let mut trees = ["a.ts", "b.ts"].map(|file| compiler.tree_of(&path(file)).unwrap());
-        let known = |compiler: &Compiler| {
+        let trees = ["a.ts", "b.ts"].map(|file| compiler.tree_of(&path(file)).unwrap());
+        // Every tree has a class of its own. What the next compiler says at a node of these has to be about the class that
+        // it has itself, because no type of its files fits another one.
+        let compare = |compiler: &Compiler| {
             let checker = Checker::new(compiler, &compiler.programs()[0]);
-            let kind = |file: &Rc<File>| {
-                let found = checker.type_at(file, file.tree.name_at(18))?;
-                Ok(found.map(|one| one.flags.has(types::STRING)))
+            let cart = |file: &File| checker.type_at(file, file.tree.name_at(38));
+            let both = |file: &Rc<File>| {
+                let own = checker.file_by(&file.key)?;
+                Ok((cart(file)?, cart(&own)?))
             };
-            let found = compiler.decide(&trees, kind).unwrap();
-            found.into_iter().map(Result::unwrap).collect::<Vec<_>>()
+            for found in compiler.decide(&trees, both).unwrap() {
+                let (here, there) = found.unwrap();
+                assert!(here.is_some());
+                assert_eq!(here, there);
+            }
         };
         let both = BTreeSet::from(["a.ts", "b.ts"].map(path));
-        compiler.load_alone(both.clone()).unwrap();
-        assert_eq!(known(&compiler), [Some(false), Some(true)]);
         compiler.restart(Level::Files).unwrap();
+        compiler.load_alone(both.clone()).unwrap();
+        compare(&compiler);
         compiler.load_alone(BTreeSet::from([path("b.ts")])).unwrap();
         compiler.load_alone(both).unwrap();
-        assert_eq!(known(&compiler), [Some(false), Some(true)]);
+        compare(&compiler);
 
         // And a text that was written before it came is there.
         compiler.write(&path("a.ts"), "export const other = 1;");
         compiler.restart(Level::Files).unwrap();
-        trees[0] = compiler.tree_of(&path("b.ts")).unwrap();
         compiler.load_only(&path("a.ts")).unwrap();
         let written = compiler.tree_of(&path("a.ts")).unwrap();
         assert_eq!(written.tree.root().text(), "export const other = 1;");

@@ -1224,9 +1224,6 @@ limitations under the License.
 ================================================================================
 Apache License 2.0
 
-tsrs_api 7.1.0: https://crates.io/crates/tsrs_api/7.1.0
-tsrs_api_codec 7.1.0: https://crates.io/crates/tsrs_api_codec/7.1.0
-tsrs_api_transport 7.1.0: https://crates.io/crates/tsrs_api_transport/7.1.0
 tsrs_ast 7.1.0: https://crates.io/crates/tsrs_ast/7.1.0
 tsrs_astnav 7.1.0: https://crates.io/crates/tsrs_astnav/7.1.0
 tsrs_binder 7.1.0: https://crates.io/crates/tsrs_binder/7.1.0
@@ -1236,9 +1233,6 @@ tsrs_contentmapper 7.1.0: https://crates.io/crates/tsrs_contentmapper/7.1.0
 tsrs_core 7.1.0: https://crates.io/crates/tsrs_core/7.1.0
 tsrs_declarations 7.1.0: https://crates.io/crates/tsrs_declarations/7.1.0
 tsrs_diagnostics 7.1.0: https://crates.io/crates/tsrs_diagnostics/7.1.0
-tsrs_execute 7.1.0: https://crates.io/crates/tsrs_execute/7.1.0
-tsrs_fswatch 7.1.0: https://crates.io/crates/tsrs_fswatch/7.1.0
-tsrs_incremental 7.1.0: https://crates.io/crates/tsrs_incremental/7.1.0
 tsrs_ipc 7.1.0: https://crates.io/crates/tsrs_ipc/7.1.0
 tsrs_ls 7.1.0: https://crates.io/crates/tsrs_ls/7.1.0
 tsrs_lsproto 7.1.0: https://crates.io/crates/tsrs_lsproto/7.1.0
@@ -1246,7 +1240,6 @@ tsrs_module 7.1.0: https://crates.io/crates/tsrs_module/7.1.0
 tsrs_modulespecifiers 7.1.0: https://crates.io/crates/tsrs_modulespecifiers/7.1.0
 tsrs_parser 7.1.0: https://crates.io/crates/tsrs_parser/7.1.0
 tsrs_printer 7.1.0: https://crates.io/crates/tsrs_printer/7.1.0
-tsrs_project 7.1.0: https://crates.io/crates/tsrs_project/7.1.0
 tsrs_projectutil 7.1.0: https://crates.io/crates/tsrs_projectutil/7.1.0
 tsrs_pseudochecker 7.1.0: https://crates.io/crates/tsrs_pseudochecker/7.1.0
 tsrs_scanner 7.1.0: https://crates.io/crates/tsrs_scanner/7.1.0
@@ -1560,7 +1553,7 @@ DEALINGS IN THE SOFTWARE.
 ================================================================================
 Apache License 2.0
 
-tsrs_api 7.1.0: https://crates.io/crates/tsrs_api/7.1.0
+tsrs_compiler 7.1.0: https://crates.io/crates/tsrs_compiler/7.1.0
 
 tsrs
 Copyright 2026 Max Schwenk and the tsrs contributors
@@ -5329,34 +5322,6 @@ SOFTWARE.
 ================================================================================
 MIT License
 
-base64 0.23.1: https://crates.io/crates/base64/0.23.1
-
-The MIT License (MIT)
-
-Copyright (c) 2025 Alice Maz, Marshall Pierce
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in
-all copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
-THE SOFTWARE.
-
-
-================================================================================
-MIT License
-
 hashlink 0.12.3: https://crates.io/crates/hashlink/0.12.3
 
 This work is derived in part from the `linked-hash-map` crate, Copyright (c)
@@ -6936,7 +6901,7 @@ authorization of the copyright holder.
 Apache License 2.0
 
 TypeScript, whose library is in the program, and from which numbers of its syntax tree are taken: https://github.com/microsoft/TypeScript
-What it says about the work of others stands with tsrs_api.
+What it says about the work of others stands with tsrs_compiler.
 
 Copyright (c) Microsoft Corporation. All rights reserved.
 
