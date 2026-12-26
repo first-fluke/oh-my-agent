@@ -1,5 +1,12 @@
 # Changelog
 
+## [29.15.3](https://github.com/first-fluke/oh-my-agent/compare/cli-v29.15.2...cli-v29.15.3) (2026-12-26)
+
+
+### Documentation
+
+* **code:** say what the price in the trial with an agent is ([#1774](https://github.com/first-fluke/oh-my-agent/issues/1774)) ([bf99e58](https://github.com/first-fluke/oh-my-agent/commit/bf99e58e307cdfef9e6937fdcff481916c61233b))
+
 ## [29.15.2](https://github.com/first-fluke/oh-my-agent/compare/cli-v29.15.1...cli-v29.15.2) (2026-12-26)
 
 
