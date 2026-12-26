@@ -857,6 +857,12 @@ fn references_beside_the_texts_of_pages() {
     check(include_str!("../traps/pages-described.txt"), false);
 }
 
+/// In SvelteKit a page gets what the `load` beside it returns, and those of the layouts above. Its types say no more.
+#[test]
+fn references_in_the_files_of_a_route() {
+    check(include_str!("../traps/routes.txt"), false);
+}
+
 /// Tools can load modules without import statements. The type behind an untyped lookup stays open.
 #[test]
 fn references_through_a_collection_of_modules() {
