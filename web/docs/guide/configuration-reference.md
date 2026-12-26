@@ -79,7 +79,7 @@ The shipped template also contains consumer-owned blocks. Their current keys and
 
 | Block | Keys read by the consumer | Default | Effect |
 | --- | --- | --- | --- |
-| `memory.gc` | `keep_sessions`, `max_age_days` | keep 100 sessions; prune run artifacts older than 50 days; `0` disables age pruning | Defaults for `oma memory gc`; command flags override them. |
+| `memory.gc` | `keep_sessions`, `max_age_days` | keep 100 sessions; prune run artifacts older than 50 days; `0` disables age pruning | Defaults for `oma memory gc`; command flags override them. `keep_sessions` also decides which copies of delivered files and working-tree snapshots to retain; native runs have no session folder, so the most recent of those sessions count. |
 | `refactor_guard` | `enabled`, `max_lines` | `false`, `500` | Opts into the stop-hook line-budget guard and sets its per-file code budget. |
 | `role_guard` | `enabled` | `true` | In Claude Code and Codex, keeps the roles that only review or research (`qa-reviewer`, `design-reviewer`, `judge`, `research-explorer`) from editing the project, and every role from editing `.agents/`. Turn it off when your agents develop what is in `.agents/`. |
 | `scm` | `conventional_commits`, `branching_strategy`, `require_pr_for_default_branch`, `co_author.*`, `forbidden_patterns`, `allowed_exceptions` | shipped template enables conventional commits and PR protection, with the template’s co-author and filename lists | Governs the SCM skill, commit hook, and secret-pattern guard. Replace template identity values with your own before enabling co-author trailers. |

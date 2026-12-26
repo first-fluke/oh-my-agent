@@ -37,7 +37,7 @@ Use a project document index, such as `docs/README.md`, to link to the maintaine
 | `.agents/results/plan-{sessionId}.json` | Current task plan |
 | `.agents/results/reviews-{sessionId}.json` | Which reviews of `/ultrawork` are due, and why |
 | `.agents/state/memories/` | Session summaries, task boards, progress, lessons, and experiment records |
-| Runtime `agent-runs/` | Structured receipts, claims, and verification evidence |
+| Runtime `agent-runs/` | Structured receipts, claims, verification evidence, copies of delivered files up to 10 MB, and working-tree snapshots |
 | Runtime `agent-plans/` | Frozen execution plans |
 
 Report subdirectories remain separate by domain. Human-readable reports supplement the structured evidence; they do not establish verified completion on their own. See [Results and Resume](../agent-results-and-resume/).

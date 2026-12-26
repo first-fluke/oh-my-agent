@@ -37,10 +37,15 @@ Each message below is printed by the CLI. Match the start of the message.
 | `Plan is immutable after dispatch; ...` | The session plan changed after its first dispatch | Restore the plan, or save the changed plan under a new session ID (and a new `lineage_id` if you set one) |
 | `Task acceptance contract changed before dispatch` or `Plan changed before dispatch` | The plan was edited while a run was starting | Retry once the plan is stable |
 | `Attempt limit reached for workflow lineage and logical goal` | The plan's `max_attempts` (default 3, including the first attempt) is used up | Inspect the failed attempts before planning another one |
-| `Cannot verify a finished run; start a new run` | `oma agent verify` ran after the run finished | Start a new run with `oma agent begin` |
+| `Cannot verify a finished run; start a new run` | `oma agent verify` ran after the run finished | If you only fixed a failed check, run `oma agent resume SESSION_ID --no-agents`. Otherwise start a new run with `oma agent begin` |
 | `Choose a command, --required, or --affected` | `oma agent verify` received no verification mode, or more than one | Use exactly one of `--required`, `--affected PATH...`, or `-- <argv>` |
 | `No complete test selection for affected paths: ...` | The graph has no complete test selection for those paths | Use `--required` |
 | `The spawning parent finalizes managed runs; write the claim file instead` | `oma agent finish` was called on a run started by `oma agent spawn` | Write the claim at the injected path; the parent finalizes the run |
+| `<file> is not the claim of run <id> ...` | The claim file was written before the run began, or is the `claimPath` of another run; the run stays open | Write the claim to this run's `claimPath` and run `oma agent finish` again |
+| `A recheck is due, because ...` | A pinned check has not run, files changed since it ran, or a task that this one depends on has a new result | Run `oma agent resume SESSION_ID --no-agents` to run the checks without starting agents, or `oma agent resume SESSION_ID` |
+| `WORKFLOW_EVIDENCE_FAILURE: ... a delivered file is not what was claimed ...` | The checks hold, but a delivered file (`artifacts`) has changed since the claim | Run `oma agent restore RUN_ID --dry-run` to see the difference, then `oma agent restore RUN_ID` to bring the claimed file back, or claim the new content in a new run |
+| `WORKFLOW_EVIDENCE_FAILURE: ... its claim does not hold ...` | The checks hold, but the claim lacks a required decision, a field, or a delivered file | Begin one new run with a corrected claim |
+| `Nobody has checked this: ...` | A check was due, and OMA did not run it: because of `--no-recheck`, because another run was still at work in the same folder, or because the recheck was stopped | Run `oma agent resume SESSION_ID --no-agents` when no other run is at work in the folder |
 | `Resume requires a session plan with task contracts` | The session has no plan file | Resume works only for plan-based sessions; spawn the task again instead |
 | `A resume coordinator already owns this session` | Another `oma agent resume` for the session is running, or its lease came from another host | Wait for the other resume to finish; a lease left by a dead process on the same host is reclaimed automatically |
 | `No graph-backed context found for <agent>` | No graph context exists for that agent | Fix the task definition, or continue with the project's documented native search path |
@@ -169,8 +174,8 @@ oma agent resume SESSION_ID --dry-run
 
 | Symptom | Cause | Fix |
 |---------|-------|-----|
-| A completed claim is rejected or downgraded | A failed receipt, changed inputs, missing artifacts, unresolved items, or a changed task contract | Run `oma agent verify RUN_ID --required` before finishing, and fix what the receipt reports |
-| Resume leaves a task `blocked` | Automatic resume needs `retry_policy: "safe"`, a replayable prompt, and attempts remaining | Read the reason in the dry-run report. The plan is frozen after its first dispatch, so set `retry_policy` in a new session's plan, or rerun the task manually |
+| A completed claim is rejected or downgraded | A failing check on the current files, an entry in `unresolved`, a missing required decision, missing artifacts, or a changed task contract | After a failed check, fix the files and run `oma agent resume SESSION_ID --no-agents`. A finished run keeps its claim: for an open point that is settled, a missing decision, or a missing artifact, begin a new run with a corrected claim. Remarks that do not block completion belong in `notes`, not `unresolved` |
+| Resume leaves a task `blocked` | Automatic replay cannot start (it needs `retry_policy: "safe"`, a replayable prompt, and attempts left), a dependency is blocked, failed, or running, or the checks hold but a delivered file or the claim does not (`WORKFLOW_EVIDENCE_FAILURE`) | Read the reason in the dry-run report and find it under [When a task is not accepted](./agent-results-and-resume.md#when-a-task-is-not-accepted). With a frozen plan without `retry_policy: "safe"`, rerun the task manually or start a new session |
 | Resume does not retry a task | A live process, or an interrupted native attempt without a clear partial or failed result, is left alone to prevent duplicate work | Wait for the live process, or finalize the native attempt first |
 
 See [Agent results and resume](./agent-results-and-resume.md) for the full lifecycle.

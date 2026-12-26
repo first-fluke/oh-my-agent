@@ -37,7 +37,7 @@ OMA는 세 위치를 사용합니다. 유지하는 프로젝트 문서는 `docs/
 | `.agents/results/plan-{sessionId}.json` | 현재 태스크 계획 |
 | `.agents/results/reviews-{sessionId}.json` | `/ultrawork`의 어떤 리뷰가 필요한지와 그 이유 |
 | `.agents/state/memories/` | 세션 요약, 태스크 보드, 진행 상황, 교훈, 실험 기록 |
-| 런타임 `agent-runs/` | 구조화된 실행 기록, 클레임, 검증 증거 |
+| 런타임 `agent-runs/` | 구조화된 실행 기록, 클레임, 검증 증거, 10 MB 이하 전달 파일 사본, 작업 트리 스냅샷 |
 | 런타임 `agent-plans/` | 고정된 실행 계획 |
 
 보고서 하위 디렉토리는 도메인별로 나뉩니다. 사람이 읽는 보고서는 구조화된 증거를 보완하며, 그 자체로 검증된 완료를 성립시키지 않습니다. [에이전트 결과 및 재개](../agent-results-and-resume/)를 참고하세요.

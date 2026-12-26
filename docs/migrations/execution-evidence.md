@@ -1,6 +1,6 @@
 # Execution evidence and dependency queries
 
-OMA now separates process termination from task completion. A successful process without a valid structured result is `partial`. An unsuccessful process is `failed`. Completed claims with unresolved work become `partial`; failed or stale verification cannot be overridden by a skip reason.
+OMA now separates process termination from task completion. A successful process without a valid structured result is `partial`. An unsuccessful process is `failed`. Completed claims with unresolved work become `partial`; failed checks cannot be overridden by a skip reason. When pinned checks are missing or out of date, `finish` and `resume` run them first (unless `--no-recheck` is passed) and accept the claim if they pass.
 
 ## Agent results
 
@@ -12,7 +12,7 @@ Native agents register the same evidence explicitly:
 # First define T1 acceptance_criteria and required_checks in the session plan.
 oma agent begin qa-reviewer T1 session-1
 oma agent context qa-reviewer --difficulty Medium
-# Use runId returned by agent:begin:
+# Use runId returned by agent begin; write the claim file after begin:
 oma agent verify RUN_ID --required
 oma agent finish RUN_ID .agents/state/claim.json
 ```
@@ -26,6 +26,7 @@ Example claim (`artifacts` paths are relative to the project storing the run):
   "status": "completed",
   "changedFiles": ["src/parser.ts"],
   "unresolved": [],
+  "notes": [],
   "artifacts": [
     ".agents/results/result-qa-session-1.md",
     ".agents/results/plan-session-1.json",
@@ -36,7 +37,7 @@ Example claim (`artifacts` paths are relative to the project storing the run):
 
 For a task requiring only inspection, `verificationSkipped` records a specific reason. That waiver does not override a failed command and does not satisfy Ralph's executable-evidence gate. Read-only dispatch returns the same JSON on a final `OMA_RESULT_JSON: {...}` stdout line so the parent can persist it.
 
-Receipts are local under `.agents/state/agent-runs/`. Hashes cover HEAD, tracked contents/modes, and nonignored untracked files. Runtime results/state and generated OpenCode dispatch wrappers are excluded; referenced artifacts are hashed separately. In an unversioned directory, OMA recursively hashes files except runtime directories, `.git`, and `node_modules`.
+Receipts live under `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` (outside the repository), together with working-tree snapshots and copies of delivered files up to 10 MB. Hashes cover HEAD, tracked contents/modes, and nonignored untracked files. Runtime results/state and generated OpenCode/Kilo dispatch wrappers are excluded; referenced artifacts are hashed separately. In an unversioned directory, OMA recursively hashes files except runtime directories, `.git`, and `node_modules`.
 
 ## Ralph migration
 
@@ -87,7 +88,7 @@ Declare the task contract before starting a run:
 
 Replace the example command with the repository's actual check. OMA matches executable, arguments, cwd and check ID; it cannot judge whether test assertions express the user's intent. Every criterion needs a check. Changing the contract invalidates earlier receipts, and inspection waivers cannot bypass a declared executable contract.
 
-`inputs` is optional. Declare it only when the list covers all behavioral inputs, including tests and dependency/configuration files. Use concrete project-relative files/directories, without globs or symlink traversal. Missing/deleted inputs affect the hash. Omit `inputs` to retain conservative whole-tree verification. Generated evidence is excluded and artifacts are hashed separately.
+`inputs` is optional. Declare it only when the list covers all behavioral inputs, including tests and dependency/configuration files. Use concrete project-relative files/directories, without globs or symlink traversal. Missing/deleted inputs affect the hash. What Git ignores inside a declared directory does not count unless Git ignores everything in it, so declare an ignored path explicitly when a check depends on it. Changes outside declared `inputs` now trigger a recheck as well (unless `--no-recheck` is passed); omit `inputs` to retain whole-tree hashing. Generated evidence is excluded and artifacts are hashed separately.
 
 ## Runtime graph integration
 
@@ -105,11 +106,12 @@ This executes graph-selected tests and records outcomes. Unmatched paths and emp
 
 ```sh
 oma agent resume session-1 --dry-run
+oma agent resume session-1 --no-agents
 oma agent resume session-1 --max-attempts 3
 ```
 
-Recovery reuses current acceptance evidence and orders retries by `dependencies`. It retries stale/failed/missing tasks only when `retry_policy` is `safe`; the default is `manual`. A replayable `task` prompt and `agent` can come from the plan or saved dispatch. Pending tasks can start even when interruption preceded their first dispatch.
+Recovery reuses current acceptance evidence, runs missing or outdated checks itself (recheck), and starts an agent only when a recheck does not settle the task. `--dry-run` reports `due: "recheck"` or `due: "agent"` on `ready` tasks; `--no-agents` runs rechecks and decides without starting agents. Rechecks do not require `retry_policy: "safe"` or consume attempts. Automatic agent replay requires `retry_policy: "safe"` (default `manual`) and a replayable `task` prompt and `agent` from the plan or saved dispatch. Pending tasks can start even when interruption preceded their first dispatch.
 
-Changed dependencies force dependent revalidation. Failed prerequisites block downstream execution. Live processes and native attempts whose liveness is unknown are not duplicated; mark an interrupted native attempt partial/failed through its result contract before resuming. Retry ancestry enforces attempt limits, and checkpoints live in `.agents/state/agent-resume/`. A lease prevents concurrent coordinators and recovers a dead local owner.
+A dependency with a new agent result triggers a recheck of dependent tasks; a parent that passed its own recheck counts as current. Failed prerequisites block downstream execution. Live processes and native attempts whose liveness is unknown are not duplicated; mark an interrupted native attempt partial/failed through its result contract before resuming. Retry ancestry enforces attempt limits, and a progress report lives in `~/.oma/u/<profile>/projects/<project-hash>/agent-resume/`. A lease prevents concurrent coordinators and recovers a dead local owner.
 
-Keep the JSON plan fixed during recovery and use the Markdown tracker/run records for progress. The coordinator rechecks evidence before returning success, including when a later task changes earlier inputs. This resumes tasks; it does not reconstruct model conversation state or make external side effects idempotent automatically.
+Keep the JSON plan fixed during recovery and use coordination notes/run records for progress. After the last agent finishes, `resume` runs one more round of rechecks for tasks whose files changed; tasks whose checks still fail or whose files keep changing become `blocked`. When a delivered file changed after the claim (`WORKFLOW_EVIDENCE_FAILURE`), `resume` blocks the task and names the file and both SHA-256 hashes; use `oma agent restore RUN_ID [FILE...]` (`--dry-run` previews the diff) or claim the new content in a new run. Pass `--no-recheck` to skip automatic checks. This resumes tasks; it does not reconstruct model conversation state or make external side effects idempotent automatically.

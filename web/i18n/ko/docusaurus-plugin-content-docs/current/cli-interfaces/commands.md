@@ -528,6 +528,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [--vendor <vendor>] [-w <worksp
 | `--isolation <mode>` | 스폰별 격리 모드입니다. 현재 `worktree`를 지원하며, `${tmpdir}/oma-worktrees/{sessionId}/{agentId}`에 `oma/{sessionId}/{agentId}` 브랜치로 새 git 워크트리를 만들고 거기서 에이전트를 실행합니다. 종료 후에도 워크트리는 에이전트의 변경이 커밋되지 않은 채로 남으며, 확인·커밋·머지·폐기 명령을 출력합니다(자동 머지는 하지 않습니다). |
 | `--read-only` | 리뷰어용입니다. 에이전트는 파일을 바꾸지 않고, 마지막 메시지가 `.agents/results/`에 보고서로 저장됩니다. `claude`, `codex`, `grok`, `qwen`은 [`agent review`](#agent-review)의 옵션으로 시작합니다. 이런 에이전트가 할 수 있는 일과 필요한 버전도 그 절에 있습니다. `pi`는 편집 도구와 셸 도구 없이 시작합니다. 다른 벤더는 설정에 `read_only_flag`가 있어야 하며, 없으면 거부됩니다. |
 | `--fallback-vendors <vendors>` | 설정된 CLI 벤더를 최대 3개까지 쉼표로 구분해 순서대로 나열한 체인을 명시적으로 선택합니다. 이어서 실행하려면 인식된 쿼터/속도 제한/일시적 실패가 발생했고, 안전하게 인계할 수 있는 최신 체크포인트가 있어야 합니다. |
+| `--no-recheck` | 실행을 마무리할 때 누락되거나 오래된 검사를 실행하지 않습니다. 이 옵션이 없으면 상위 프로세스가 에이전트 샌드박스 밖에서 호출자 권한으로 해당 검사를 실행합니다. |
 
 **벤더 해석 순서:** `--vendor` 플래그 > `oma-config.yaml`의 `agents:` 오버라이드 > 활성 `model_preset`의 에이전트 기본값.
 
@@ -594,7 +595,7 @@ oma agent status <session-id> [agent-ids...] [--project-root <path>]
 | `--project-root <path>` | 실행 기록, 메모리, PID 파일을 확인할 프로젝트 | 현재 디렉토리 |
 
 **상태 값:**
-- `running`, `completed`, `partial`, `blocked`, `failed`: 세션에서 해당 에이전트의 최신 실행 기록 상태입니다. 실행 프로세스가 사라진 `running` 기록은 `failed`로 보고합니다. 역할의 짧은 이름과 긴 이름(`backend`, `backend-engineer`)은 같은 실행을 찾습니다.
+- `running`, `completed`, `partial`, `blocked`, `failed`: 세션에서 해당 에이전트의 최신 실행 기록 상태입니다. `finish`와 `spawn`의 마지막에 OMA가 클레임의 누락되거나 오래된 검사를 실행하는 동안에도 `running`이 표시됩니다. 실행 프로세스가 사라진 `running` 기록은 `failed`로 보고합니다. 역할의 짧은 이름과 긴 이름(`backend`, `backend-engineer`)은 같은 실행을 찾습니다.
 - `stale`: 실행은 `completed`로 기록되었지만 그 증거가 더 이상 검증되지 않습니다.
 - `legacy-<status>`, `unverified`, `legacy-completed`: 실행 기록이 없을 때 예전 `result-<agent>.md` 파일이나 임시 상태 파일에서 읽은 값입니다.
 - PID 파일 기반 `running` / `crashed`: 프로세스가 살아 있거나 사라졌습니다.
@@ -1822,11 +1823,24 @@ oma agent verify "<run-id>" --required
 # Or record one check and its real exit code
 oma agent verify "<run-id>" -- bun run test
 oma agent finish "<run-id>" "<claim-path>"
-# Inspect, then resume a session
+# Inspect, recheck without agents, or resume a session
 oma agent resume "$SESSION_ID" --dry-run
+oma agent resume "$SESSION_ID" --no-agents
+# Preview or restore delivered files that changed after a claim
+oma agent restore "<run-id>" --dry-run
+oma agent restore "<run-id>"
 ```
 
-`agent context`는 그래프가 선택한 컨텍스트를 읽습니다. `begin`은 실행을 시작하고 생성된 run ID와 클레임 경로를 출력하며, 이 체크아웃에 세션의 계획이 없으면 경고합니다. `verify`는 해당 run ID를 받아 고정된 검사(`--required`)를 실행하거나, `--affected`로 범위를 줄이거나, `--` 뒤의 명령을 실행하고 그 종료 코드를 기록합니다. `finish`는 run ID와 클레임 파일 경로를 받습니다. `agent resume <session-id> --dry-run`은 준비되어 재사용할 수 있는 태스크를 보고하며, `agent resume <session-id> --max-attempts <n>`(기본값 `3`)은 계획이 허용하는 태스크만 재시도합니다. `agent verify`와 `agent resume`은 다른 프로젝트를 대상으로 하는 `--project-root <path>`를 받습니다. 계획과 클레임 형태는 [에이전트 결과 및 재개](../guide/agent-results-and-resume.md)를 참고합니다. 이 명령은 OMA 실행 계약용이며, 일반 사용자 작업은 `agent spawn`、`agent review`를 사용하면 됩니다.
+- `agent context`: 역할에 맞는 그래프 선택 컨텍스트를 읽습니다.
+- `agent begin`: 실행을 시작해 생성된 run ID와 `claimPath`를 출력하며, 이 체크아웃에 세션 계획이 없으면 경고합니다.
+- `agent verify`: 고정된 검사(`--required`)를 실행하거나 `--affected`로 범위를 줄이거나 `--` 뒤의 명령을 실행합니다. 표준 출력에는 JSON 검증 기록만 출력하고, 검사 출력은 표준 오류로 보냅니다.
+- `agent finish`: 클레임을 기록하고 누락되었거나 오래된 검사를 실행한 뒤 결과를 결정합니다. `begin` 전에 작성된 파일이나 다른 실행의 `claimPath`는 거부하며 실행을 열린 상태로 둡니다.
+- `agent resume`: `--dry-run`은 각 작업을 `reused`, `ready`(`due`: `recheck` 또는 `agent`), `running`, `blocked`로 분류합니다. `--no-agents`는 에이전트를 시작하지 않고 필요한 재검사만 실행해 결정합니다. `--max-attempts <n>`(기본값 `3`)은 계획이 허용하는 에이전트 재시도 횟수를 제한합니다.
+- `agent restore <run-id> [files...]`: `finish` 때 보관한 사본에서 전달 파일을 바이트 단위로 되돌리고 덮어쓴 내용의 사본을 남깁니다. `--dry-run`은 쓰지 않고 표준 출력에 JSON, 표준 오류에 diff를 출력합니다. 현재 내용을 다른 실행이 클레임한 파일은 이름을 직접 지정하지 않는 한 그대로 둡니다.
+
+자동 검사를 건너뛰려면 `agent finish`, `agent resume`, `agent spawn`에 `--no-recheck`를 전달하세요. 이 옵션이 없으면 호출자 권한으로 실행되며, `spawn`에서는 에이전트 샌드박스 밖에서, 네이티브 에이전트가 `finish`를 직접 호출할 때는 그 샌드박스 안에서 실행됩니다. `agent verify`, `agent finish`, `agent restore`, `agent resume`은 다른 프로젝트를 대상으로 하는 `--project-root <path>`를 받습니다.
+
+계획과 클레임 형태는 [에이전트 결과 및 재개](../guide/agent-results-and-resume.md)를 참고하세요. 이 명령은 OMA 실행 계약용이며, 일반 사용자 작업은 `agent spawn`이나 `agent review`를 사용하면 됩니다.
 
 ### memory
 
@@ -1839,7 +1853,7 @@ oma memory import --source claude --since 7d --dry-run --json
 oma memory gc --scope sessions --keep 20 --dry-run --json
 ```
 
-`memory gc --scope`는 `all`(기본값), `sessions`, `serena`를 받습니다. `--max-age <duration>`에는 `50d`처럼 단위가 필요하며, `0`이면 기간 기반 정리를 끕니다.
+`memory gc --scope`는 `all`(기본값), `sessions`, `serena`를 받습니다. `--max-age <duration>`에는 `50d`처럼 단위가 필요하며, `0`이면 기간 기반 정리를 끕니다. 세션을 정리할 때 `memory gc`는 제거된 세션의 실행만 참조하는 전달 파일 사본과 작업 트리 스냅샷도 함께 지우며(JSON의 `prunedRunFiles`), 실행 기록 자체는 남습니다.
 
 `memory keys`는 Honcho 연결 또는 임베딩 자격 증명을 설정합니다. `--dry-run`은 키를 읽거나 쓰지 않고 대상을 미리 보여줍니다. `memory setup`은 AgentMemory 엔드포인트를 준비하며 필요하면 `--install` 또는 `--start`를 사용할 수 있습니다. `memory daemon`과 `memory service`는 로컬 프로세스 또는 OS 서비스 통합을 관리합니다. `memory maintain backup|prune|vacuum`, `memory retry drain`, `memory upgrade`, `memory gc`는 유지보수 작업이므로 적용 전에 JSON 또는 dry-run 결과를 검사합니다. 백업은 `~/.agentmemory`를 복사하고, AgentMemory가 저장소를 다른 폴더에 두면 그 폴더도 `data-dir/`로 함께 복사합니다.
 
