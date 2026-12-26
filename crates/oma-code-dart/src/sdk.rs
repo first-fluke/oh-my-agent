@@ -3,10 +3,10 @@
 use std::env::consts::EXE_EXTENSION;
 use std::ffi::OsStr;
 use std::io::Read;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use oma_code_core::{Context, Reason, Refusal};
+use oma_code_core::{Context, Reason, Refusal, Started};
 
 use crate::paths;
 
@@ -25,7 +25,7 @@ impl Sdk {
     /// # Errors
     /// There is none, or the one that somebody named is none.
     pub fn of(context: &Context) -> Result<Self, Refusal> {
-        let folder = named()?.map_or_else(|| find(context), Ok)?;
+        let folder = named()?.map_or_else(|| Search::begin(context).end(context), Ok)?;
         let version = std::fs::read_to_string(format!("{folder}/version"));
         Ok(Sdk {
             version: version.unwrap_or_default().trim().to_owned(),
@@ -92,47 +92,65 @@ pub fn named() -> Result<Option<String>, Refusal> {
     folder.map(Some)
 }
 
-/// The folder of the SDK that the project runs with.
-///
-/// # Errors
-/// There is none.
-pub fn find(context: &Context) -> Result<String, Refusal> {
-    for program in ["flutter", "dart"] {
-        if let Some(folder) = installed(context, program)? {
-            return Ok(folder);
-        }
+/// Finds the SDK that the project runs with. `mise` is asked first, and it takes as long as all the rest of a small
+/// question. So who knows that somebody will want the SDK begins early.
+pub struct Search(Option<Started>);
+
+impl Search {
+    pub fn begin(context: &Context) -> Self {
+        let mut mise = Command::new("mise");
+        // The folders that it puts in front of the PATH in this project: one question for all programs.
+        mise.arg("bin-paths").current_dir(context.root().path());
+        Search(context.start(mise, 50).ok())
     }
-    let path = std::env::var_os("PATH").unwrap_or_default();
-    on_path(&path).ok_or_else(|| {
-        let message = format!(
-            "neither `mise` nor the PATH has a Flutter or a Dart for this project, and {NAMED} names none"
-        );
-        Refusal::new(Reason::NotInstalled, message)
-    })
+
+    /// The folder of the SDK.
+    ///
+    /// # Errors
+    /// There is none.
+    pub fn end(self, context: &Context) -> Result<String, Refusal> {
+        let mut folders = String::new();
+        if let Some(mut started) = self.0 {
+            // It says nothing when it fails, and then the PATH counts.
+            _ = started.output.read_to_string(&mut folders);
+        }
+        context.check()?;
+        let path = std::env::var_os("PATH").unwrap_or_default();
+        in_folders(&folders).or_else(|| on_path(&path)).ok_or_else(|| {
+            let message = format!(
+                "neither `mise` nor the PATH has a Flutter or a Dart for this project, and {NAMED} names none"
+            );
+            Refusal::new(Reason::NotInstalled, message)
+        })
+    }
 }
 
-fn installed(context: &Context, program: &str) -> Result<Option<String>, Refusal> {
-    let mut mise = Command::new("mise");
-    mise.args(["which", program])
-        .current_dir(context.root().path());
-    let mut path = String::new();
-    let Ok(mut started) = context.start(mise, 50) else {
-        context.check()?;
-        return Ok(None);
-    };
-    let read = started.output.read_to_string(&mut path);
-    Ok(read.ok().and_then(|_| of_program(Path::new(path.trim()))))
+/// The names that a program can have.
+const FLUTTER: &[&str] = if cfg!(windows) {
+    &["flutter.bat"]
+} else {
+    &["flutter"]
+};
+const DART: &[&str] = if cfg!(windows) {
+    &["dart.exe", "dart.bat"]
+} else {
+    &["dart"]
+};
+
+/// The SDK of the first `flutter` in these folders, one in each line, or else of the first `dart`.
+fn in_folders(folders: &str) -> Option<String> {
+    let folders = || folders.lines().map(PathBuf::from);
+    first(folders(), FLUTTER).or_else(|| first(folders(), DART))
 }
 
 /// The SDK of the first `dart` on the PATH. It can be the script of Flutter: that is only looked at, and never started.
 fn on_path(path: &OsStr) -> Option<String> {
-    let names: &[&str] = if cfg!(windows) {
-        &["dart.exe", "dart.bat"]
-    } else {
-        &["dart"]
-    };
+    first(std::env::split_paths(path), DART)
+}
+
+fn first(folders: impl Iterator<Item = PathBuf>, names: &[&str]) -> Option<String> {
     // What a relative path means depends on the folder that somebody asks in.
-    let folders = std::env::split_paths(path).filter(|folder| folder.is_absolute());
+    let folders = folders.filter(|folder| folder.is_absolute());
     let mut programs = folders.flat_map(|folder| names.iter().map(move |name| folder.join(name)));
     programs.find_map(|program| of_program(&program))
 }
@@ -151,6 +169,32 @@ fn of_program(program: &Path) -> Option<String> {
 mod tests {
     use super::*;
     use oma_code_core::testing::Project;
+
+    #[test]
+    fn the_first_program_in_some_folders() {
+        let project = Project::new(&[
+            ("one/bin/dart", ""),
+            ("one/bin/dart.bat", ""),
+            ("one/lib/core/core.dart", ""),
+            ("flutter/bin/flutter", ""),
+            ("flutter/bin/flutter.bat", ""),
+            ("flutter/bin/cache/dart-sdk/lib/core/core.dart", ""),
+            ("node/bin/node", ""),
+        ]);
+        let folders = |names: &[&str]| {
+            let folder = |name| project.root().path().join(name).join("bin");
+            let lines = names
+                .iter()
+                .map(|name| format!("{}\n", folder(name).display()));
+            in_folders(&lines.collect::<String>())
+        };
+        let root = paths::from_system(project.root().path());
+        let flutter = Some(format!("{root}/flutter/bin/cache/dart-sdk"));
+        assert_eq!(folders(&["node", "one"]), Some(format!("{root}/one")));
+        assert_eq!(folders(&["node", "one", "flutter"]), flutter);
+        assert_eq!(folders(&["node", "gone"]), None);
+        assert_eq!(in_folders("one/bin\n"), None);
+    }
 
     #[test]
     fn the_sdk_of_a_program() {

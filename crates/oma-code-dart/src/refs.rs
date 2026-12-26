@@ -41,6 +41,7 @@ pub fn references(context: &Context, symbol: &Symbol, named_sdk: Option<&str>) -
     let mut names = vec![arena.text(name)];
     if name.starts_with('_') {
         let world = World::new(&arena, context, Some(arena.list(&names)), named_sdk);
+        expect_sdk(&world, symbol);
         let library = Own::of(&world, &symbol.place.path);
         let files = with_names(&world, &names, library.files);
         let search = Search::new(&world, symbol, &names, files, library.missing)?;
@@ -52,6 +53,7 @@ pub fn references(context: &Context, symbol: &Symbol, named_sdk: Option<&str>) -
         names.extend(label);
     }
     let world = World::new(&arena, context, Some(arena.list(&names)), named_sdk);
+    expect_sdk(&world, symbol);
     let listed = Listed::new(&world);
     // Where a name stands, also in comments and texts. All names are ASCII, so bytes that are no text hide none.
     let looked = context.scan(Language::Dart, |path, text| {
@@ -74,6 +76,13 @@ pub fn references(context: &Context, symbol: &Symbol, named_sdk: Option<&str>) -
         let found = Search::new(&world, symbol, &names, files, beside.missing)?.run()?;
         Ok(found.with_open(beside.unread))
     })
+}
+
+/// A member can come from a class of the SDK, and other names nearly never lead there.
+fn expect_sdk(world: &World, symbol: &Symbol) {
+    if symbol.name != symbol.own_name {
+        world.expect_sdk(world.own_file(&symbol.place.path));
+    }
 }
 
 /// The library that a file belongs to.
