@@ -7,7 +7,8 @@ use std::sync::Arc;
 
 use crate::git::Repository;
 use crate::gitignore::Gitignore;
-use crate::{Context, Open, ProjectPath, Refusal, Why, parallel};
+use crate::threads::parallel_from;
+use crate::{Context, Open, ProjectPath, Refusal, Why};
 
 /// Where version control keeps its own data: no files of the project.
 const STORES: [&str; 4] = [".git", ".hg", ".jj", ".svn"];
@@ -37,29 +38,27 @@ pub(crate) fn list(
     let whole = [ProjectPath::root()];
     let within = if within.is_empty() { &whole } else { within };
     let mut all = Listed::default();
-    let mut wave = Vec::new();
+    let mut folders = Vec::new();
     for start in within {
         if context.root().absolute(start).is_file() {
             all.files.push(start.clone());
         } else {
-            wave.push(walk.start(start));
+            folders.push(walk.start(start));
         }
     }
     let mut repositories: Vec<_> = walk.repository.clone().into_iter().collect();
-    // All folders of one depth, several at once, and then those inside of them.
-    while !wave.is_empty() {
-        context.check()?;
-        let seen = parallel(&wave, |_, folder| walk.look(folder));
-        wave.clear();
-        for mut seen in seen {
-            all.files.append(&mut seen.listed.files);
-            all.ignored.append(&mut seen.listed.ignored);
-            all.open.append(&mut seen.listed.open);
-            wave.append(&mut seen.inner);
-            repositories.extend(seen.repository);
-        }
+    let look = |folder: Folder, seen: &mut Seen| match context.check() {
+        Ok(()) => walk.look(&folder, seen),
+        Err(_) => Vec::new(),
+    };
+    for seen in parallel_from(folders, look) {
+        all.files.extend(seen.listed.files);
+        all.ignored.extend(seen.listed.ignored);
+        all.open.extend(seen.listed.open);
+        repositories.extend(seen.repositories);
     }
     context.check()?;
+    all.open.sort_by(|one, other| one.path.cmp(&other.path));
     sort(&mut all.files);
     if !everything {
         for (at, repository) in &repositories {
@@ -144,11 +143,11 @@ struct Folder {
     ignored: bool,
 }
 
+/// What a thread has seen on its way.
 #[derive(Default)]
 struct Seen {
     listed: Listed,
-    inner: Vec<Folder>,
-    repository: Option<(String, Repository)>,
+    repositories: Vec<(String, Repository)>,
 }
 
 struct Walk<'a> {
@@ -215,14 +214,14 @@ impl<'a> Walk<'a> {
         rules
     }
 
-    /// Lists one folder.
-    fn look(&self, folder: &Folder) -> Seen {
-        let mut seen = Seen::default();
+    /// Lists one folder, and gives those inside of it.
+    fn look(&self, folder: &Folder, seen: &mut Seen) -> Vec<Folder> {
+        let mut inner = Vec::new();
         let full = self.top.join(&folder.path);
         let entries = match read_folder(&full) {
             Ok(entries) => entries,
             // What was there a moment ago and is gone now belongs to nobody.
-            Err(error) if error.kind() == ErrorKind::NotFound => return seen,
+            Err(error) if error.kind() == ErrorKind::NotFound => return inner,
             Err(error) => {
                 if !folder.ignored {
                     let path = self.project_path(&folder.path);
@@ -231,13 +230,13 @@ impl<'a> Walk<'a> {
                         .open
                         .push(Open::file(path, Why::Unread, message));
                 }
-                return seen;
+                return inner;
             }
         };
         let has = |name: &str| entries.iter().any(|entry| entry.name == name);
         if folder.ignored && (has("CACHEDIR.TAG") || has("pyvenv.cfg")) {
             // A cache, or the packages of Python.
-            return seen;
+            return inner;
         }
         let begin = if folder.path.is_empty() {
             String::new()
@@ -247,17 +246,17 @@ impl<'a> Walk<'a> {
         let mut rules = folder.rules.clone();
         if has(".git")
             && !folder.path.is_empty()
-            && let Some(inner) = Repository::at(&full)
+            && let Some(other) = Repository::at(&full)
         {
             if let Some((_, own)) = &self.repository
-                && inner.is_other_worktree_of(own)
+                && other.is_other_worktree_of(own)
             {
-                return seen;
+                return inner;
             }
             // A submodule or another repository has rules of its own, and those around it end here.
-            rules = rules.map(|_| Rules::of_user(begin.len()).read(&inner.exclude(), begin.len()));
+            rules = rules.map(|_| Rules::of_user(begin.len()).read(&other.exclude(), begin.len()));
             if !folder.ignored {
-                seen.repository = Some((begin.clone(), inner));
+                seen.repositories.push((begin.clone(), other));
             }
         }
         if has(".gitignore") {
@@ -275,7 +274,7 @@ impl<'a> Walk<'a> {
                     .as_ref()
                     .is_some_and(|all| all.ignore(&path, is_folder));
             if is_folder && exact {
-                seen.inner.push(Folder {
+                inner.push(Folder {
                     path,
                     rules: rules.clone(),
                     ignored,
@@ -296,7 +295,7 @@ impl<'a> Walk<'a> {
                 seen.listed.ignored.push(self.project_path(&path));
             }
         }
-        seen
+        inner
     }
 
     /// Adds the files that Git tracks although a rule ignores them. The walk has found all others.
