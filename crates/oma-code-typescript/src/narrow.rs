@@ -26,10 +26,10 @@ use crate::{packages, pinned};
 /// When more files than these have the name, or more others are on the way, or the way is longer, the whole
 /// project costs less.
 const MOST_FILES: usize = 200;
-const MOST_ADDED: usize = 20;
-const MOST_STEPS: usize = 2500;
+const MOST_ADDED: usize = 10;
+const MOST_STEPS: usize = 1600;
 /// The same for steps inside of packages.
-const MOST_OUTSIDE: usize = 600;
+const MOST_OUTSIDE: usize = 350;
 
 /// A question about a member.
 struct Narrow<'n, 'q> {

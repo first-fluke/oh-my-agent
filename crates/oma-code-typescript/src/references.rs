@@ -891,6 +891,47 @@ mod tests {
         }
     }
 
+    /// Each link hides the type in one more file. Changing from a partial project to a whole one
+    /// must keep the use and leave out the unrelated property of the same name.
+    #[test]
+    fn a_member_behind_a_chain_of_imports() {
+        for (count, level) in [(3, Level::Files), (12, Level::Everything)] {
+            let mut files = vec![
+                ("cart.ts", "export interface Cart { total: number }"),
+                ("tsconfig.json", "{}"),
+                (
+                    "shop.ts",
+                    "import type { Cart } from './link1';
+                    export const price = (cart: Cart) => cart.total;
+                    const other = { total: 0 }; other.total;",
+                ),
+            ];
+            let links: Vec<_> = (1..=count)
+                .map(|i| {
+                    let next = if i == count {
+                        "cart".to_owned()
+                    } else {
+                        format!("link{}", i + 1)
+                    };
+                    (
+                        format!("link{i}.ts"),
+                        format!("export type {{ Cart }} from './{next}';"),
+                    )
+                })
+                .collect();
+            files.extend(
+                links
+                    .iter()
+                    .map(|(path, text)| (path.as_str(), text.as_str())),
+            );
+            assert_eq!(
+                follow(&files, &["total"]),
+                [(1, true, level)],
+                "{count} links"
+            );
+        }
+    }
+
     /// The places can be in several projects. One after the other is loaded as a whole, with the packages that
     /// hold for everyone in it.
     #[test]
