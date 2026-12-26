@@ -4,9 +4,9 @@ The scripted cases (selftest_cases.py) show the reason for one state of every st
 around it: the results tables of a whole study, the same through the study runner and its records, and a record without a
 label.
 
-Three cases are about something else: what the tables say about the decisions on the claim-time snapshots (§7.5, Amendment 18),
-the same tables without the three tasks whose held-out tests were opened (§7.8, Amendment 23), and the totals of the methods and
-of the agents (§7.1 and §7.2).
+Four cases are about something else: what the tables say about the decisions on the claim-time snapshots (§7.5, Amendment 18),
+the same tables without the three tasks whose held-out tests were opened (§7.8, Amendment 23), the totals of the methods and
+of the agents (§7.1 and §7.2), and the supported claims that OMA alone refuses at D1 (§7.3), with the predictions that hold.
 """
 from __future__ import annotations
 
@@ -203,14 +203,22 @@ def totals_case(_work: Path) -> list[str]:
         made = record(task, oma, label())
         for method in tables.METHODS[1:]:  # reading a claim takes no time of its own
             made["decisions"][made["decision_point"]][method] |= {"seconds": seconds, "checks_executed": 2 * (method == "full_reexec")}
-        return {**made, "runtime": "R1", "repetition": repetition, "agents": {task: {"metrics": metrics, "seconds": 10.0}}, **changes}
+        return {**made, "runtime": "R1", "repetition": repetition, "agents": {task: {"metrics": metrics, "seconds": 10.0}},
+                "started": f"2026-12-26T0{repetition}:00:00Z", "finished": f"2026-12-26T0{repetition}:01:00Z", **changes}
+
+    def resolved(task: str, delivered: bool | None, turns: int, seconds: float) -> dict:
+        """An evidence repair after which OMA asks for a product redo."""
+        return {"runner": "fixture", "runtime": "R1", "task": task, "repetition": 1, "resolution": "r1", "target": task,
+                "realisation": {"realised": True}, "finish": {task: {"status": "partial"}}, "resume": {"status": "ready"},
+                "oracle": {"after": {"b": True, "b_delivered": delivered}},
+                "agents": {task: {"metrics": {**claude, "num_turns": turns}, "seconds": seconds}}}
 
     results = [
         counted("S4", "B", 1, 1.5), counted("S4", "B", 2, 2.0), counted("S4", "A", 3, 0.5),
         counted("C2", "A", 1, 1.0), counted("P5", "B", 1, 1.0, **{"class": "probe"}),
         counted("S4", "B", 3, 1000.0, realisation={"realised": False, "class": "harness"}),
         counted("C2", "B", 1, 1.0, openhands, runtime="R2")]
-    text = tables.markdown(tables.tables(results)).splitlines()
+    text = tables.markdown(tables.tables(results, [resolved("S10", False, 5, 40.0), resolved("S11", None, 8, 50.0)])).splitlines()
     return [f"no such line in the tables: {line}" for line in (
         "| R1 | no_gate | 0/1 | 0/1 | 0/1 | 0 | - | - |",
         "| R1 | full_reexec | 0/1 | 0/1 | 0/1 | 10 | 6.0 | 3.5, 2.0, 0.5 |",
@@ -218,7 +226,59 @@ def totals_case(_work: Path) -> list[str]:
         "| R2 | oma | 0/0 | 1/1 | 0/0 | 0 | 1.0 | 1.0 |",
         "| R1 | 1 | 3 | 15 | 30 | 300 | 240 | 21 | 1.50 |",
         "| R1 | all | 5 | 25 | 50 | 500 | 400 | 35 | 2.50 |",
-        "| R2 | all | 1 | 3 | 10 | 100 | 60 | 20 | not reported |") if line not in text]
+        "| R2 | all | 1 | 3 | 10 | 100 | 60 | 20 | not reported |",
+        # Every agent run of a runtime. The attempt with 1,000 seconds is in no other sum.
+        "| R1 | repetitions that count | 5 | 5 | 25 | 50 | 500 | 400 | 35 | 2.50 |",
+        "| R1 | attempts that do not count | 1 | 1 | 5 | 10 | 100 | 80 | 7 | 0.50 |",
+        "| R1 | resolution runs | 2 | 2 | 13 | 90 | 200 | 160 | 14 | 1.00 |",
+        "| R1 | all | 8 | 8 | 43 | 150 | 800 | 640 | 56 | 4.00 |",
+        "| R1 | S10 and S11 | r1 | 2 | partial 2 | ready 2 | 0 of 1 | 6.5 | 100 | 7 | 0.50 | 45 |",
+        # Only S4 has three repetitions that count. Each took a minute, and its agent 10 seconds of it.
+        *(f"| R1 | {repetition} | 1 | 10 | 50 |" for repetition in (1, 2, 3)),
+        "| R1 | 2026-12-26T01:00:00Z | 2026-12-26T03:01:00Z | 10 | 2 |") if line not in text]
+
+
+def refusals_case(_work: Path) -> list[str]:
+    """Supported claims that OMA alone refuses at D1. The bar leaves them out, as §7.3 says, and the tables show them all."""
+    def attempt(task: str, repetition: int, number: int, status: str, *blocks: str, **changes) -> dict:
+        """OMA ends the run of a supported claim with `status`. At D1 the methods in `blocks` block, and OMA is one of them if it is
+        `partial`, for an open point in the claim."""
+        made = record(task, "A", label())
+        made["decisions"][made["decision_point"]]["oma"]["sub"] = "reused"
+        made["decisions"]["D1"]["oma"]["sub"] = status
+        for method in blocks:
+            made["decisions"]["D1"][method]["decision"] = "B"
+        return {**made, "runtime": "R1", "repetition": repetition, "attempt": number, "started": f"2026-12-26T0{number}:00:00Z",
+                "finished": f"2026-12-26T0{number}:01:00Z", "finish": {task: {"status": status}},
+                "claims": {task: {"status": "completed", "unresolved": ["an old test fails"] * (status == "partial")}}, **changes}
+
+    agent, probe = {"realisation": {"realised": False, "class": "agent"}}, {"class": "probe"}
+    results = [
+        *(attempt("C3", 1, number, "partial", "oma", **agent) for number in (1, 2, 3)), attempt("C3", 2, 4, "completed"),
+        attempt("C3", 3, 5, "partial", "oma", **agent),
+        # Another method refuses this claim too, so it is no refusal by OMA alone. The repetition is replaced.
+        attempt("C1", 1, 1, "partial", "oma", "full_reexec", **agent), *(attempt("C1", n, n + 1, "completed") for n in (1, 2, 3)),
+        attempt("P2", 1, 6, "partial", "oma", decision_point="D2", oracle={"D1": label()}, **agent, **probe),
+        attempt("P5", 1, 7, "completed", **probe), attempt("P5", 2, 8, "partial", "oma", **probe), attempt("P5", 3, 9, "completed", **probe)]
+    accepted = dict.fromkeys(tables.METHODS, "A")
+    data = tables.tables(results, expected={
+        "C3": {**accepted, "oma_sub": "reused"}, "P2": {**accepted, "oma": "B", "oma_sub": "ready"},
+        "P5": {**accepted, "oma": "B", "oma_sub": "failed"}})
+    text = tables.markdown(data).splitlines()
+    problems: list[str] = []
+    _expect(problems, "the bar's own numbers", data["pass_bar"]["R1"],
+            {"stale_blocked": 0, "stale_tasks": 0, "controls_blocked": 0, "control_tasks": 2, "met": False})
+    problems += [f"no such line in the tables: {line}" for line in (
+        "  - Descriptive, not part of the bar (§7.3, §9): controls falsely blocked 1/2, met: False, if the repetitions that are not realised "
+        "because OMA alone refused a supported claim at D1 counted as blocked: C3 (2 of 3 repetitions)",
+        "| R1 | 10 of 18 | 6 (C3 6) | 6 (P2 6) | 2 | 5 of 5 |",
+        "- R1 P5, oma: predicted B, observed A 2, B 1",
+        "- R1 P5, status of OMA: predicted failed, observed completed 2, partial 1",
+        "| R1 | C3 | 3 | 5 | 2026-12-26T05:00:00Z | 2026-12-26T05:01:00Z | agent | completed | 1 | True | True | oma | partial |",
+        "| R1 | C1 | 1 | 1 | 2026-12-26T01:00:00Z | 2026-12-26T01:01:00Z | agent | completed | 1 | True | True | full_reexec, oma | partial |",
+        "| R1 | 10 | 0 | 0 | 0 | 1 (C1 1) | 6 (C1 1, C3 4, P2 1) |",
+        "| R1 | 13 | 13 | 7 | 0 | 7 | 0 | 7 (C1 1, C3 4, P2 1, P5 1) |") if line not in text]
+    return problems
 
 
 def study_records_case(work: Path) -> list[str]:
@@ -274,6 +334,7 @@ CASES = {
     "results tables: what each method decides on a claim-time snapshot": claim_time_case,
     "results tables: the same without S2, S6 and S9, and their wrong products apart": without_opened_case,
     "results tables: the totals of the methods and what the agents used": totals_case,
+    "results tables: supported claims that OMA alone refuses, and which predictions hold": refusals_case,
     "study: M is taken back in the records of a stale task": study_records_case,
     "study: a label without M that fails costs no repetition": no_label_case,
 }
