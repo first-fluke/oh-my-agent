@@ -1800,6 +1800,9 @@ mod tests {
         let context = folder.context();
         let disk = Disk::new(&context);
         let mut compiler = Compiler::start(&context, &disk).unwrap();
+        // It has the memory for all steps from here on. For more it would have to ask, and whenever another test has just
+        // asked, too, it starts anew and reads every file again.
+        compiler.restart(Level::Library).unwrap();
         let mut load = |level, files: &[&str], separate, text: Option<&str>| {
             if let Some(text) = text {
                 compiler.write(&path("a.ts"), text);
