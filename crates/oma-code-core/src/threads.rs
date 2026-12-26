@@ -1,10 +1,10 @@
 //! Work on many files at once.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::num::NonZero;
 use std::panic::resume_unwind;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::mpsc;
+use std::sync::{Condvar, Mutex, MutexGuard, PoisonError, mpsc};
 use std::thread;
 
 /// More threads than this cost more than they save: they wait for the same disk and memory.
@@ -63,25 +63,101 @@ pub(crate) fn parallel_with<T: Sync, R: Send, S: Default>(
             }
         }
     };
-    let others = threads().min(items.len().div_ceil(STEP)).saturating_sub(1);
-    let mut done = thread::scope(|scope| {
+    let done = on_threads(threads().min(items.len().div_ceil(STEP)), run);
+    let mut done: Vec<(usize, R)> = done.into_iter().flatten().collect();
+    done.sort_unstable_by_key(|(number, _)| *number);
+    done.into_iter().map(|(_, result)| result).collect()
+}
+
+/// Does the same on this thread and on others beside it, and gives what each of them has.
+fn on_threads<R: Send>(threads: usize, run: impl Fn() -> R + Sync) -> Vec<R> {
+    thread::scope(|scope| {
         let start = |_| {
             thread::Builder::new()
                 .stack_size(STACK)
-                .spawn_scoped(scope, run)
+                .spawn_scoped(scope, &run)
         };
         // With fewer threads it only takes longer.
-        let others: Vec<_> = (0..others)
+        let others: Vec<_> = (1..threads)
             .filter_map(|number| start(number).ok())
             .collect();
-        let mut done = run();
+        let mut all = vec![run()];
         for other in others {
-            done.extend(other.join().unwrap_or_else(|panic| resume_unwind(panic)));
+            all.push(other.join().unwrap_or_else(|panic| resume_unwind(panic)));
+        }
+        all
+    })
+}
+
+/// Does `work` for these items, and for those that it gives back, until there are no more, several at once.
+/// What they have in common is put together by each thread for itself, in no order.
+pub(crate) fn parallel_from<T: Send, R: Default + Send>(
+    items: Vec<T>,
+    work: impl Fn(T, &mut R) -> Vec<T> + Sync,
+) -> Vec<R> {
+    let mut done = R::default();
+    let mut items = VecDeque::from(items);
+    // So few are not worth another thread.
+    while items.len() < STEP {
+        let Some(item) = items.pop_front() else {
+            return vec![done];
+        };
+        items.extend(work(item, &mut done));
+    }
+    let queue = Queue {
+        waiting: Mutex::new((items.into(), 0)),
+        news: Condvar::new(),
+    };
+    let mut all = on_threads(threads(), || {
+        let mut done = R::default();
+        while let Some(item) = queue.next() {
+            let mut busy = Busy {
+                queue: &queue,
+                found: Vec::new(),
+            };
+            busy.found = work(item, &mut done);
         }
         done
     });
-    done.sort_unstable_by_key(|(number, _)| *number);
-    done.into_iter().map(|(_, result)| result).collect()
+    all.push(done);
+    all
+}
+
+/// What is still to do, and how many threads work on something that can bring more.
+struct Queue<T> {
+    waiting: Mutex<(Vec<T>, usize)>,
+    news: Condvar,
+}
+
+impl<T> Queue<T> {
+    fn lock(&self) -> MutexGuard<'_, (Vec<T>, usize)> {
+        self.waiting.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Nothing: all is done, and nobody can bring more.
+    fn next(&self) -> Option<T> {
+        let can_come = |(items, busy): &mut (Vec<T>, usize)| items.is_empty() && *busy > 0;
+        let now = self.news.wait_while(self.lock(), can_come);
+        let mut now = now.unwrap_or_else(PoisonError::into_inner);
+        let item = now.0.pop()?;
+        now.1 += 1;
+        Some(item)
+    }
+}
+
+/// A thread that works on an item. It is done with that also when it panics; otherwise the others would wait for ever.
+struct Busy<'q, T> {
+    queue: &'q Queue<T>,
+    found: Vec<T>,
+}
+
+impl<T> Drop for Busy<'_, T> {
+    fn drop(&mut self) {
+        let mut now = self.queue.lock();
+        now.0.append(&mut self.found);
+        now.1 -= 1;
+        self.queue.news.notify_all();
+    }
 }
 
 /// The same for somebody who can go on with the first results while the others are still worked out: `take`
@@ -149,6 +225,35 @@ mod tests {
             );
             assert!(taken.into_iter().eq((0..count).map(|item| item * 2 + 1)));
         }
+    }
+
+    #[test]
+    fn items_that_bring_more() {
+        // Each number brings those that are twice as large, and one more: together all of them.
+        let bring = |most: usize| {
+            move |item: usize, sum: &mut Vec<usize>| {
+                sum.push(item);
+                let more = [2 * item, 2 * item + 1];
+                more.into_iter().filter(|more| *more <= most).collect()
+            }
+        };
+        for most in [1, STEP, 10_000] {
+            let mut all = parallel_from(vec![1], bring(most)).concat();
+            all.sort_unstable();
+            assert!(all.into_iter().eq(1..=most));
+        }
+        assert!(parallel_from(Vec::new(), bring(1)).concat().is_empty());
+    }
+
+    #[test]
+    fn a_panic_ends_the_others_as_well() {
+        let done = std::panic::catch_unwind(|| {
+            parallel_from((0..100).collect(), |item, _: &mut ()| {
+                assert_ne!(item, 50, "as expected");
+                Vec::new()
+            })
+        });
+        assert!(done.is_err());
     }
 
     #[test]
