@@ -1,5 +1,12 @@
 # Changelog
 
+## [29.15.0](https://github.com/first-fluke/oh-my-agent/compare/cli-v29.14.2...cli-v29.15.0) (2026-12-26)
+
+
+### Features
+
+* **hooks:** tell the agent of new errors after a shell command ([#1758](https://github.com/first-fluke/oh-my-agent/issues/1758)) ([d97e5db](https://github.com/first-fluke/oh-my-agent/commit/d97e5dbe15d706c1445523cf270863cc1f9620fa))
+
 ## [29.14.2](https://github.com/first-fluke/oh-my-agent/compare/cli-v29.14.1...cli-v29.14.2) (2026-12-26)
 
 
