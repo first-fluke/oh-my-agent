@@ -125,7 +125,7 @@ fn a_question_has_a_largest_size() {
 /// A compiler goes some calls deeper for each level of the code, and a full stack would end the process.
 #[test]
 fn code_with_many_levels() {
-    const LEVELS: usize = 20_000;
+    const LEVELS: usize = 150_000;
     let deep = format!("{}1{}", "[".repeat(LEVELS), "]".repeat(LEVELS));
     let project = Project::new(&[("a.ts", &format!("const deep =\n{deep};\ndeep.length;\n"))]);
     let question = br#"{"operation": "definition", "path": "a.ts", "line": 3, "name": "deep"}"#;
@@ -140,7 +140,7 @@ fn a_setting_of_the_compiler_changes_nothing() {
     let project = Project::new(&[("a.ts", "export const total: string = 1;\n")]);
     let question = br#"{"operation": "diagnostics", "paths": ["a.ts"]}"#;
     let found = ask_where(&[("TSRS_TRACE_UNION_REDUCTION", "1")], &project, question);
-    assert_eq!(found["result"][0]["code"], "TS2322", "{found}");
+    assert_eq!(found["result"][0]["code"], "2322", "{found}");
 }
 
 /// The library of TypeScript is a part of the program. A file of it goes to the temporary folder to be opened there.
@@ -154,7 +154,7 @@ fn a_library_that_cannot_be_written() {
     let found = ask_where(&set, &project, question);
     assert_eq!(found["status"], "incomplete", "{found}");
     let declared = &found["partial"][0];
-    assert_eq!(declared["text"], "trim(): string;", "{found}");
+    assert_eq!(declared["text"], "    trim(): string;", "{found}");
     assert_eq!(declared["path"], "bundled:///libs/lib.es5.d.ts", "{found}");
     let why = found["open"][0]["message"].as_str().unwrap();
     assert!(

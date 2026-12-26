@@ -136,6 +136,13 @@ jobs:
         if: matrix.starts-on
         run: codesign --verify --strict --verbose "programs/$PROGRAM"
 
+      # Every other library is loaded at every start.
+      - name: Libraries
+        if: runner.os == 'macOS'
+        run: |
+          otool -L "programs/$PROGRAM"
+          ! otool -L "programs/$PROGRAM" | tail -n +2 | grep --invert-match /usr/lib/
+
       - name: Size and start
         if: ${{ !matrix.starts-on }}
         run: |

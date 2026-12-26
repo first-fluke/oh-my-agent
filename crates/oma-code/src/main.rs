@@ -8,6 +8,8 @@ mod offers;
 mod project;
 mod respond;
 mod text;
+#[cfg(target_os = "macos")]
+mod unwatched;
 
 use std::ffi::OsString;
 use std::io::{IsTerminal, Read};
