@@ -275,6 +275,56 @@ fs.writeFileSync(path.join(dir,run.runId+".claim.json"),JSON.stringify({status:"
     expect(single.stderr).toContain("one test passed");
   }, 300_000);
 
+  it("names the input that a check changed while it ran", () => {
+    const root = mkdtempSync(join(tmpdir(), "oma-result-cli-"));
+    roots.push(root);
+    writeFileSync(join(root, "a.txt"), "a  \n");
+    mkdirSync(join(root, ".agents/results"), { recursive: true });
+    const format = `const fs = require("node:fs");
+fs.writeFileSync("a.txt", fs.readFileSync("a.txt", "utf8").replace(/ +$/gm, ""));
+fs.writeFileSync("log.txt", "formatted");`;
+    writeFileSync(
+      join(root, ".agents/results/plan-s1.json"),
+      JSON.stringify({
+        tasks: [
+          testTask("T1", {
+            inputs: ["a.txt"],
+            required_checks: [
+              {
+                id: "format",
+                criteria: ["AC1"],
+                command: [process.execPath, "-e", format],
+                cwd: ".",
+              },
+            ],
+          }),
+        ],
+      }),
+    );
+    const { runId } = beginAgentRun({
+      root,
+      workspace: root,
+      agentId: "qa-reviewer",
+      taskId: "T1",
+      sessionId: "s1",
+      vendor: "native",
+    });
+    const verify = () =>
+      spawnSync(
+        "bun",
+        [cli, "agent", "verify", runId, "--project-root", root, "--required"],
+        { cwd: root, encoding: "utf8", timeout: START_TIMEOUT },
+      );
+    const first = verify();
+    expect(first.status).toBe(1);
+    expect(first.stderr).toContain(
+      "a.txt changed while format ran, so this receipt does not count. Run the check again.",
+    );
+    const second = verify();
+    expect(second.status, second.stderr).toBe(0);
+    expect(second.stderr).not.toContain("changed while");
+  }, 300_000);
+
   it("records real checks through Commander and invalidates completion after source edits", () => {
     const root = mkdtempSync(join(tmpdir(), "oma-result-cli-"));
     roots.push(root);

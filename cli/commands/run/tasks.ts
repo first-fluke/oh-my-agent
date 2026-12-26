@@ -21,11 +21,7 @@ import {
   type Worktree,
   worktreeStatus,
 } from "../../io/worktree.js";
-import {
-  type AgentRun,
-  isGeneratedEvidencePath,
-  listAgentRuns,
-} from "../../state/agent-results.js";
+import { type AgentRun, listAgentRuns } from "../../state/agent-results.js";
 import { atomicWriteJson } from "../../state/events.js";
 import { runtimeStateDir } from "../../state/project-runtime.js";
 import {
@@ -33,6 +29,7 @@ import {
   sessionPlanPath,
   type TaskContract,
 } from "../../state/task-contract.js";
+import { isGeneratedEvidencePath } from "../../state/tree-snapshot.js";
 import { resolveProjectRoot } from "../../utils/fs-utils.js";
 
 export interface Project {

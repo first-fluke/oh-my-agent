@@ -287,7 +287,9 @@ describe("oma-mode judge gate", () => {
       const result = await verify();
       expect(result.ok).toBe(false);
       expect(result.problems).toHaveLength(1);
-      expect(result.problems[0]).toContain("the workspace changed after");
+      expect(result.problems[0]).toMatch(
+        /^the workspace changed after judge run \S+ finished \(app\.ts\); /,
+      );
     });
 
     it("stays valid when only run evidence and session notes change", async () => {
