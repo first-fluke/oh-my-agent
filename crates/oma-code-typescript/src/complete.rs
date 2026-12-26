@@ -258,6 +258,7 @@ impl<'q> Complete<'q> {
             }
             let is_related = match name.kind() {
                 Kind::CONSTRUCTOR => node.is_word() && !is_made(node),
+                _ if is_short_for(checker, &file, node, &own)? => false,
                 _ => {
                     let there = match symbol {
                         // It can be an import of the variable, or of what the pattern reads.
@@ -357,6 +358,16 @@ fn expected(checker: Checker, file: &File, name: Node) -> Reply<Option<Vec<Handl
 /// property, or what a module exports.
 fn is_taken(own: &[Handle]) -> bool {
     own.iter().any(|one| one.kind() == Kind::BINDING_ELEMENT)
+}
+
+/// Does `{ total }` stand for the value of what is declared here? Then it is a use, whatever the key means.
+fn is_short_for(checker: Checker, file: &File, name: Node, own: &[Handle]) -> Reply<bool> {
+    let entry = name.parent();
+    if entry.kind() != Kind::SHORTHAND_PROPERTY_ASSIGNMENT {
+        return Ok(false);
+    }
+    let value = declarations(checker.shorthand_value(file, entry)?);
+    Ok(value.iter().any(|one| own.contains(one)))
 }
 
 /// Does a name mean something that only has to do with a declaration, by what each of them declares?

@@ -1017,6 +1017,12 @@ impl<'c> Checker<'c> {
         self.ask("getAliasedSymbol", json!({ "symbol": symbol.reference }))
     }
 
+    /// What an import names, and that can be one, too.
+    pub fn next(&self, import: &Symbol) -> Reply<Option<Symbol>> {
+        let more = json!({ "symbol": import.reference });
+        self.ask("getImmediateAliasedSymbol", more)
+    }
+
     /// The variable that `{ total }` puts into an object.
     pub fn shorthand_value(&self, file: &File, node: Node) -> Reply<Option<Symbol>> {
         self.at("getShorthandAssignmentValueSymbol", file, node)
@@ -1141,14 +1147,18 @@ impl<'c> Checker<'c> {
     /// The property with this name. A module can only hand it on, with `export { total } from "./cart"`. Then this
     /// is what it leads to, or that line as long as nobody knows more.
     pub fn property(&self, of: &Type, name: &str) -> Reply<Option<Symbol>> {
-        let asked = json!({ "type": of.id, "name": name });
-        let found: Option<Symbol> = self.ask("getPropertyOfType", asked)?;
+        let found = self.passed(of, name)?;
         let target = match &found {
             Some(found) if found.flags.has(symbols::ALIAS) => self.aliased(found)?,
             _ => None,
         };
         let target = target.filter(|target| !target.declarations.is_empty());
         Ok(target.or(found))
+    }
+
+    /// The same, but with the line of a module that hands it on.
+    pub fn passed(&self, of: &Type, name: &str) -> Reply<Option<Symbol>> {
+        self.ask("getPropertyOfType", json!({ "type": of.id, "name": name }))
     }
 
     /// All properties of a type. A union has those that all of its parts have.

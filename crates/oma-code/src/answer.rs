@@ -297,12 +297,16 @@ impl<'a> Desk<'a> {
         };
         lists.and_then(|lists| {
             let mut symbols = Vec::<Symbol>::new();
-            let mut elsewhere = None;
+            let (mut module, mut elsewhere) = (None, None);
             for declaration in unique(lists.concat()) {
                 match declaration.path {
                     Location::Project(path) => {
                         let at = declaration.at;
-                        let symbol = self.symbol_at(Place { path, at })?;
+                        let place = Place { path, at };
+                        let Some(symbol) = self.symbol_at(&place)? else {
+                            module = Some(place.path);
+                            continue;
+                        };
                         let same = |known: &Symbol| {
                             known.name == symbol.name && known.place.path == symbol.place.path
                         };
@@ -323,6 +327,14 @@ impl<'a> Desk<'a> {
                 symbols.retain(|symbol| !is_local(symbol) || !known.contains(&name(symbol)));
             }
             let refuse = |reason, message| Err(Refusal::new(reason, message));
+            if let Some(module) = module.filter(|_| symbols.is_empty()) {
+                let message = format!(
+                    "`{name}` stands for the whole module {module}, and nobody here lists the uses of one. \
+                     `search` finds its places in {}",
+                    places[0].path
+                );
+                return refuse(Reason::Unsupported, message);
+            }
             match (symbols.pop(), elsewhere, undecided) {
                 (Some(symbol), _, _) if symbols.is_empty() => Ok(Found::new(symbol, vec![])),
                 (Some(last), _, _) => {
@@ -350,23 +362,32 @@ impl<'a> Desk<'a> {
         })
     }
 
-    /// What is declared at a place. The outline of a file does not have the names inside of functions;
-    /// about these the place says all there is to know.
-    fn symbol_at(&self, place: Place) -> Result<Symbol, Refusal> {
+    /// What is declared at a place. The outline of a file does not have the names inside of functions; about these the
+    /// place says all there is to know. Nothing for the beginning of a file where nothing is declared: there the whole
+    /// module is meant, as with `import * as cart from "./cart"`. Only `export = cart` in TypeScript begins there and has
+    /// no name of its own.
+    fn symbol_at(&self, place: &Place) -> Result<Option<Symbol>, Refusal> {
         let outline = self.experts.outline(self.context, &place.path)?;
-        if let Some(symbol) = items(&outline).iter().find(|symbol| symbol.place == place) {
-            return Ok(symbol.clone());
+        if let Some(symbol) = items(&outline).iter().find(|symbol| symbol.place == *place) {
+            return Ok(Some(symbol.clone()));
         }
-        let name = self.name(&place)?;
-        Ok(Symbol {
+        if place.at == Position::START {
+            let line = self.context.line(&place.path, place.at);
+            let value = line.as_deref().and_then(|line| line.strip_prefix("export"));
+            if !value.is_some_and(|value| value.trim_start().starts_with('=')) {
+                return Ok(None);
+            }
+        }
+        let name = self.name(place)?;
+        Ok(Some(Symbol {
             name: name.clone(),
             own_name: name,
             kind: SymbolKind::Variable,
             start_line: place.at.line(),
             end_line: place.at.line(),
-            place,
+            place: place.clone(),
             flags: [Flag::Local].into(),
-        })
+        }))
     }
 
     /// The name that stands at a place.

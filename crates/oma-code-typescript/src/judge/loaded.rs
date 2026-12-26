@@ -487,7 +487,7 @@ impl Judge<'_> {
         };
         let found = self.checker.each(of, |part| {
             if let Some(found) = self.checker.property(part, DEFAULT)? {
-                return Ok(Some(!self.leads_here(Some(found))?));
+                return Ok(Some(self.meant(&found, &mut Vec::new())? != Verdict::Use));
             }
             if part.flags.has(types::UNION) || !is_promise {
                 return Ok(None);
@@ -531,12 +531,8 @@ impl Judge<'_> {
                 false => MISSING,
             });
         };
-        let found = match self.checker.property(&module, DEFAULT)? {
-            Some(found) if found.flags.has(symbols::ALIAS) => self.checker.aliased(&found)?,
-            found => found,
-        };
-        Ok(match found {
-            Some(found) => match self.imported(&found)? {
+        Ok(match self.checker.property(&module, DEFAULT)? {
+            Some(found) => match self.meant(&found, &mut Vec::new())? {
                 Verdict::Use => verdict,
                 other => other,
             },

@@ -417,6 +417,13 @@ fn references_to_single_names_of_a_whole_module() {
     each_alone(include_str!("../traps/wholes.txt"));
 }
 
+/// `{ total }` is a use of `total`, wherever that comes from. With `module.exports = { total }` a file hands it on.
+#[test]
+fn references_with_the_short_key_of_an_object() {
+    check(include_str!("../traps/short.txt"), false);
+    each_alone(include_str!("../traps/short.txt"));
+}
+
 /// `Pick<Cart & ButtonProps, "total">`: what `Pick` takes from a type is declared nowhere as long as that is not known.
 #[test]
 fn references_behind_a_name_from_a_type_that_is_not_known() {
