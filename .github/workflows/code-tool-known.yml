@@ -77,8 +77,6 @@ jobs:
 
       - name: Build
         working-directory: crates
-        env:
-          CARGO_PROFILE_DEV_OPT_LEVEL: "3"
         run: cargo build --locked --package oma-code
 
       - uses: actions/upload-artifact@v7.0.2
