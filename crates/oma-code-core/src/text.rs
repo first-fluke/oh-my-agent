@@ -86,6 +86,17 @@ impl SourceText {
         &self.text
     }
 
+    /// Gives its memory to the next text.
+    pub(crate) fn into_bytes(self) -> Vec<u8> {
+        self.text.into_bytes()
+    }
+
+    /// Gives back what it does not need of memory that was there before.
+    pub(crate) fn shrink(&mut self) {
+        // It has room for one byte more, see `read_all`.
+        self.text.shrink_to(self.text.len() + 1);
+    }
+
     /// Was every byte of the file readable as text? If not, names that are not ASCII can be missing here.
     pub fn is_exact(&self) -> bool {
         self.exact
