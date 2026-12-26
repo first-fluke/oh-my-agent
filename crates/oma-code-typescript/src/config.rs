@@ -100,6 +100,8 @@ pub struct Config {
     files: HashMap<String, usize>,
     include: Vec<Pattern>,
     exclude: Vec<Pattern>,
+    /// Does it say itself which files belong to it, and not one that it extends?
+    names_files: bool,
     references: Vec<String>,
     scripts: bool,
     options: Map<String, Value>,
@@ -117,6 +119,14 @@ pub struct Config {
 }
 
 impl Config {
+    /// One that says nothing but these options.
+    pub fn of(options: Map<String, Value>) -> Self {
+        Self {
+            options,
+            ..Self::default()
+        }
+    }
+
     /// The folder it lies in.
     pub fn home(&self) -> &str {
         &self.home
@@ -295,6 +305,8 @@ struct Written {
     exclude: Option<Vec<String>>,
     /// Only of the config itself: nobody takes them over.
     references: Vec<String>,
+    /// The same for this: has it `files` or `include`?
+    names_files: bool,
     options: Map<String, Value>,
     /// The folder of the config that wrote the option `paths`.
     paths_in: String,
@@ -393,6 +405,14 @@ impl<'d> Configs<'d> {
             opened.as_ref() == Some(path)
         };
         self.with_referred(self.usual().filter(is_opened).collect())
+    }
+
+    /// The same with others like `tsconfig.test.json` that say which files they have. One that says nothing about that
+    /// is there for others to extend.
+    pub fn with_files(&self) -> BTreeSet<String> {
+        let mut all = self.projects();
+        all.extend(self.all().filter(|config| self.read(config).names_files));
+        all
     }
 
     fn with_referred(&self, mut queue: Vec<String>) -> BTreeSet<String> {
@@ -550,10 +570,17 @@ impl<'d> Configs<'d> {
         if !self.is_near_gap(&self.disk.full(&file.folder())) {
             return Vec::new();
         }
+        let configs = self.asked(file).into_iter();
+        let configs = configs.map(|config| self.read(&config));
+        configs.filter(|config| config.has_gaps()).collect()
+    }
+
+    /// The configs that an editor asks about a file, one after the other until one lists it: those above it, the nearest
+    /// first, each with the ones to which it refers.
+    pub fn asked(&self, file: &ProjectPath) -> Vec<String> {
         let mut asked = Vec::new();
         self.look(file, &mut asked);
-        let configs = asked.iter().map(|config| self.read(config));
-        configs.filter(|config| config.has_gaps()).collect()
+        asked
     }
 
     /// Can a config that nobody could read completely have a say in the files of this folder? That is
@@ -788,6 +815,7 @@ impl<'d> Configs<'d> {
             files,
             include: patterns(include, true),
             exclude: patterns(exclude, false),
+            names_files: written.names_files,
             references: written.references,
             scripts: switch("allowJs")
                 .or(switch("checkJs"))
@@ -888,6 +916,7 @@ impl<'d> Configs<'d> {
         out.files = texts("files").or(out.files);
         out.include = texts("include").or(out.include);
         out.exclude = texts("exclude").or(out.exclude);
+        out.names_files = raw.contains_key("files") || raw.contains_key("include");
         if let Some(Value::Array(entries)) = raw.get("references") {
             let paths = entries
                 .iter()

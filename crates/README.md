@@ -250,10 +250,20 @@ question is an error.
 
 ## Errors in TypeScript and JavaScript
 
-A project decides what is wrong in its files. A file belongs to the nearest `tsconfig.json` or `jsconfig.json` that
-contains it, or to one that this config names in `references`. When no config contains the file, it is checked by
-itself, with the options of the nearest one. When there is no config at all, the options are those that an editor
-uses.
+A project decides what is wrong in its files. A file belongs to the nearest `tsconfig.json` or `jsconfig.json` above it
+that lists it, or to one that this config names in `references`. When none above lists it, the nearest one counts whose
+files import it.
+
+The config can also lie elsewhere. The types of a library are in `types/index.d.ts`, for example, and the only config is
+that of their tests in `test/types`. When none above the file has it, any other config counts that lists it, and when none
+does, any whose files import it. When several do, the closest 4 of them are asked. An error that only some of them find is
+open, because nobody can say which one counts.
+
+When no project has the file, nobody knows with which settings somebody looks at it. The compiler takes those of the
+nearest config above, or those that an editor takes when there is none. The answer calls only that an error which the
+compiler also finds with other settings: everything is turned off there that makes it strict, and everything is there that
+can explain something, like all packages in `@types` and the newest standard library. All else is open, with the name of
+the config. So is each name and each package that it does not find, because `types`, `lib` or `paths` can bring it.
 
 The compiler is always TypeScript 7, and the answer has to be that of the project's own compiler. Versions 6 and 7
 changed what a config means by the options that it leaves out. So for an older project the compiler is told what that

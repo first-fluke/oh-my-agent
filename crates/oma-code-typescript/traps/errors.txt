@@ -462,6 +462,6 @@ export const c: Missing; // error:2304
 === tsconfig.json
 {"compilerOptions": {"strict": true}, "include": ["src"]}
 === scripts/build.ts
-export const f = (a) => a; // error:7006
+export const f = (a) => a; // error:7006?
 === src/a.ts
 export const f = (a) => a; // error:7006

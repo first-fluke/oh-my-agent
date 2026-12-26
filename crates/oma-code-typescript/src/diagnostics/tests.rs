@@ -2,8 +2,9 @@ use std::fmt::Write;
 use std::ops::Range;
 use std::time::Duration;
 
+use oma_code_core::Limits;
 use oma_code_core::testing::Project as Folder;
-use oma_code_core::{Limits, Severity};
+use serde_json::json;
 
 use super::*;
 use crate::config::object;
@@ -12,7 +13,7 @@ use crate::parts;
 use crate::random::Sample;
 use crate::testing::sources;
 
-/// The errors in these texts, as `line code`; and the files that are open.
+/// The errors in these texts, as `line code`, with a `?` behind those in doubt; and the files that are open.
 fn say(project: &Folder, texts: &[(&str, Option<&str>)]) -> (Vec<String>, Vec<String>) {
     let texts = texts.iter().map(|(file, text)| TextToCheck {
         path: ProjectPath::new(file).unwrap(),
@@ -30,7 +31,8 @@ fn say(project: &Folder, texts: &[(&str, Option<&str>)]) -> (Vec<String>, Vec<St
             .filter(|found| found.severity == Severity::Error);
         let found = found.map(|found| {
             let code = found.code.as_deref().unwrap_or_default();
-            format!("{} {code}", found.span.from.line())
+            let doubt = found.doubt.as_ref().map_or("", |_| "?");
+            format!("{} {code}{doubt}", found.span.from.line())
         });
         found.collect::<Vec<_>>().join(", ")
     });
@@ -305,7 +307,7 @@ fn files_that_no_config_contains() {
         "src/a.ts",
     ];
     let (said, open) = say(&project, &asked.map(|file| (file, None)));
-    assert_eq!(said, ["3 7006", "", "", "1 2304"]);
+    assert_eq!(said, ["3 7006?", "", "", "1 2304"]);
     assert_eq!(open, [""; 0]);
 
     let project = Folder::new(&[
@@ -343,8 +345,176 @@ fn files_that_give_way_to_another_one() {
     ]);
     let asked = ["src/flow.ts", "src/flow.tsx", "src/env.ts", "src/env.d.ts"];
     let (said, open) = say(&project, &asked.map(|file| (file, None)));
-    assert_eq!(said, ["1 2304", "3 6133", "1 2304", ""]);
+    assert_eq!(said, ["1 2304", "3 6133?", "1 2304", ""]);
     assert_eq!(open, [""; 0]);
+}
+
+/// Small projects in which the config of a file lies in all kinds of places. What the answers have to be stands with them.
+#[test]
+fn errors_by_a_config_anywhere() {
+    let options = |more: &str| {
+        let same = r#""module": "esnext", "moduleResolution": "bundler", "types": ["node"]"#;
+        format!("{{ {same}, {more} }}")
+    };
+    let http = "import * as http from \"node:http\";\n";
+    let types = format!("{http}export declare function serve(port: number): http.Server;");
+    let code = format!(
+        "{http}import * as fs from \"fs\";\n\
+         export function serve(port) {{ return http.createServer().listen(port); }}\n\
+         export const last = [1, 2].at(-1).toFixed();\n\
+         export const home = process.env.HOME.length;\n\
+         export const text = fs.readFileSync(\"a\", \"utf8\").replaceAll(\"a\", \"b\");"
+    );
+    let texts = [
+        ("STRICT", options(r#""strict": true, "target": "es2022""#)),
+        ("EASY", options(r#""strict": false, "target": "es2019""#)),
+        ("CODE", code),
+        ("TYPES", types),
+    ];
+    let node = "declare module \"node:http\" {\n\
+        interface Server { listen(port: number): this; }\n\
+        function createServer(): Server;\n\
+        }\n\
+        declare module \"fs\" { function readFileSync(path: string, encoding: string): string; }\n\
+        declare const process: { env: { [name: string]: string | undefined } };";
+    let mut wrong = String::new();
+    let cases = include_str!("../../traps/settings.txt").split("##### ");
+    for case in cases.skip(1) {
+        let (head, files) = case.split_once("\n=== ").unwrap();
+        let (title, answers) = head.split_once('\n').unwrap();
+        let (file, _) = title.split_once(':').unwrap();
+        let mut files = files.to_owned();
+        for (name, text) in &texts {
+            files = files.replace(name, text);
+        }
+        for line in answers.lines() {
+            let (versions, expected) = line.split_once(": ").unwrap();
+            for version in ["5.9.3", "7.0.2"] {
+                if !versions.contains(&version[..1]) {
+                    continue;
+                }
+                let (project, _) = crate::traps::write(&format!(
+                    "=== node_modules/typescript/package.json\n{{ \"version\": \"{version}\" }}\n\
+                     === node_modules/@types/node/index.d.ts\n{node}\n=== {files}"
+                ));
+                let (mut said, open) = say(&project, &[(file, None)]);
+                said.retain(|said| !said.is_empty());
+                said.extend(open);
+                if said.is_empty() {
+                    said.push("nothing".to_owned());
+                }
+                let said = said.join(", ");
+                if said != expected {
+                    writeln!(wrong, "{title}\n    {version}: {said}").unwrap();
+                }
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong}");
+}
+
+/// Several configs have the same file, and only some of them say that `a` needs a type.
+#[test]
+fn which_one_of_several_configs_counts() {
+    let config = |strict: bool, more: &str| {
+        format!(r#"{{ "compilerOptions": {{ "strict": {strict} }}{more} }}"#)
+    };
+    let (easy, strict) = (config(false, ""), config(true, ""));
+    let src = r#", "include": ["src"]"#;
+    let (easy_src, strict_src) = (config(false, src), config(true, src));
+    let listing = config(true, r#", "include": ["../lib"]"#);
+    let import = "import { cart } from '../lib/cart';\ncart(1);\n";
+    let ask = |files: &[(&str, &str)]| {
+        let own = [
+            ("lib/cart.ts", "export const cart = (a) => a;\n"),
+            ("test/tsconfig.json", easy.as_str()),
+            ("test/a.ts", import),
+        ];
+        let project = Folder::new(&[&own, files].concat());
+        let (said, open) = say(&project, &[("lib/cart.ts", None)]);
+        assert_eq!(open, [""; 0], "{files:?}");
+        said.concat()
+    };
+    assert_eq!(ask(&[]), "");
+    // One that lists it counts more than one that imports it.
+    assert_eq!(ask(&[("build/tsconfig.json", &listing)]), "1 7006");
+    // Before all others comes one above it, but only when it has the file.
+    let above = ("tsconfig.json", strict_src.as_str());
+    let nearest = ("lib/tsconfig.json", easy_src.as_str());
+    let user = ("src/a.ts", import);
+    assert_eq!(ask(&[above, user]), "1 7006");
+    assert_eq!(ask(&[above, user, nearest]), "1 7006");
+    assert_eq!(ask(&[above, ("src/a.ts", "")]), "");
+    let referring = r#"{ "files": [], "references": [{ "path": "./app.json" }] }"#;
+    let referred = [("tsconfig.json", referring), ("app.json", above.1), user];
+    assert_eq!(ask(&referred), "1 7006");
+    // Nobody knows which one of these counts.
+    let bench = |config| [("bench/tsconfig.json", config), ("bench/a.ts", import)];
+    assert_eq!(ask(&bench(&strict)), "1 7006?");
+    assert_eq!(ask(&bench(&easy)), "");
+}
+
+/// One project looks at the declarations of its packages and the other one does not. Nobody says that they are right.
+#[test]
+fn declarations_that_only_some_projects_look_at() {
+    let import = "import { cart } from '../types/cart';\ncart;\n";
+    let ask = |skips: [bool; 2]| {
+        let [test, bench] =
+            skips.map(|skips| format!(r#"{{"compilerOptions": {{"skipLibCheck": {skips}}}}}"#));
+        let project = Folder::new(&[
+            ("types/cart.d.ts", "export const cart: Missing;\n"),
+            ("test/tsconfig.json", &test),
+            ("test/a.ts", import),
+            ("bench/tsconfig.json", &bench),
+            ("bench/a.ts", import),
+        ]);
+        say(&project, &[("types/cart.d.ts", None)]).0.concat()
+    };
+    assert_eq!(ask([false, false]), "1 2304");
+    assert_eq!(ask([true, false]), "1 2304");
+    assert_eq!(ask([true, true]), "excluded");
+}
+
+/// Nobody knows with which settings somebody looks at these. So only that is wrong what is wrong with any.
+#[test]
+fn a_file_that_nobody_has() {
+    let text = "export const total: string = 1;\n\
+        total.gone;\n\
+        export const f = (a) => a;\n\
+        export const first: number = [1].at(-1);\n\
+        basket;\n\
+        import { one } from './gone';\n\
+        import logo from './logo.svg';\n\
+        import kit from 'kit';\n\
+        function mark(target: object, name: string) {}\n\
+        export class Cart { @mark size = 1; }\n\
+        export const tag = <div />;\n";
+    let checked = "// @ts-check\nexport const c = (a) => a.b.c;\nc(1, 2);\n";
+    let project = Folder::new(&[
+        ("a.tsx", text),
+        ("b.ts", "export const = 1;\nconst name = 1;\n"),
+        ("c.js", checked),
+        ("logo.svg", ""),
+    ]);
+    let ask = |file: &str| {
+        let (said, open) = say(&project, &[(file, None)]);
+        assert_eq!(open, [""; 0], "{file}");
+        said.concat()
+    };
+    let expected = "1 2322, 2 2339, 3 7006?, 4 2322?, 5 2304?, 6 2307, 7 2307?, 8 2307?, 10 1240?, 11 2875?, 11 7026?";
+    assert_eq!(ask("a.tsx"), expected);
+    assert_eq!(ask("b.ts"), "1 1134, 1 1134");
+    assert_eq!(ask("c.js"), "2 7006?, 3 2554");
+    // One that is not on the disk yet.
+    let new = say(
+        &project,
+        &[("new.ts", Some("export const f = (a) => a.b;\nf();\n"))],
+    );
+    assert_eq!(new, (vec!["1 7006?, 2 2554".to_owned()], vec![]));
+    // The editor of an older version is not so strict.
+    let installed = "node_modules/typescript/package.json";
+    project.write(installed, r#"{"version": "5.9.3"}"#);
+    assert!(!ask("a.tsx").contains("7006"));
 }
 
 #[test]
@@ -367,6 +537,16 @@ fn what_nobody_can_know() {
             "other/tsconfig.json Syntax"
         ]
     );
+
+    // The config of its tests is the only one that has this file, and nobody can read that one, either.
+    let config = r#"{"extends": "./gone.json", "files": ["../cart.ts"]}"#;
+    let project = Folder::new(&[
+        ("test/tsconfig.json", config),
+        ("cart.ts", "export const cart = (a) => a;\n"),
+    ]);
+    let (said, open) = say(&project, &[("cart.ts", None)]);
+    assert_eq!(said, ["1 7006"]);
+    assert_eq!(open, ["test/tsconfig.json Missing"]);
 }
 
 /// Everything that the compiler gets for a question stays in the conversation.
@@ -393,7 +573,8 @@ fn nothing_is_written_into_the_project() {
     assert_eq!(names, ["a.ts", "tsconfig.json"]);
 }
 
-/// Everything that is wrong in the files of small repositories. Behind `error:` stands each code that a line has.
+/// Everything that is wrong in the files of small repositories. Behind `error:` stands each code that a line has, with a `?`
+/// when it comes only from a guess of the settings.
 /// The judge is the language server of the compiler, which loads the whole project. Only for [`NOT_LISTED`] it is the mark:
 /// the server says that at the import to which it comes first, and this depends on the order in which files were opened.
 /// The command line always says it at the same one.
@@ -421,14 +602,20 @@ fn check(case: &str) -> String {
     let (project, _) = crate::traps::write(text);
     let context = project.context();
     let files = sources(&context);
-    let mut marked: BTreeSet<Error> = BTreeSet::new();
+    let (mut marked, mut in_doubt) = (BTreeSet::<Error>::new(), BTreeSet::<Error>::new());
     for file in &files {
         let text = context.read(file).unwrap();
         for (number, line) in (1..).zip(text.as_str().lines()) {
             let codes = line
                 .split_whitespace()
                 .filter_map(|word| word.strip_prefix("error:"));
-            marked.extend(codes.map(|code| (file.to_string(), number, code.to_owned())));
+            for code in codes {
+                let error = (file.to_string(), number, code.replace('?', ""));
+                if code.ends_with('?') {
+                    in_doubt.insert(error.clone());
+                }
+                marked.insert(error);
+            }
         }
     }
     let mut out = String::new();
@@ -478,10 +665,24 @@ fn check(case: &str) -> String {
         let context = project.context();
         let (checked, open) = parts(diagnostics(&context, &texts.collect::<Vec<_>>()).unwrap());
         for (file, checked) in asked.iter().zip(checked) {
-            let mine = match checked {
+            let mut mine = match checked {
                 Checked::Analysed(found) => found,
                 Checked::Excluded => vec![],
             };
+            let has_doubt = |one: &mut Diagnostic| one.doubt.take().is_some();
+            let doubted: Vec<_> = mine
+                .iter_mut()
+                .filter_map(|one| has_doubt(one).then(|| one.clone()))
+                .collect();
+            let theirs = in_doubt.iter().filter(|(path, ..)| path == file.as_str());
+            if !errors(&doubted).iter().eq(theirs) {
+                writeln!(
+                    out,
+                    "{title}, {} files, {file}: in doubt {doubted:?}",
+                    asked.len()
+                )
+                .unwrap();
+            }
             let (mine_outside, mine): (Vec<_>, Vec<_>) =
                 mine.into_iter().partition(|one| is_not_listed(one));
             let theirs = outside.iter().filter(|(path, ..)| path == file.as_str());
@@ -517,11 +718,6 @@ fn judge(editor: &mut Editor, path: &ProjectPath, text: &SourceText) -> Vec<Diag
         }
     }
     said
-}
-
-fn by_place(a: &Diagnostic, b: &Diagnostic) -> std::cmp::Ordering {
-    let key = |one: &Diagnostic| (one.span.from, one.span.to, one.severity);
-    (key(a), &a.code, &a.message).cmp(&(key(b), &b.code, &b.message))
 }
 
 /// What only one of both says.
