@@ -888,23 +888,67 @@ fn what_the_server_says_about_a_folder() {
     let sdk = Sdk::of(&context).unwrap();
     let arena = Arena::default();
     let world = World::new(&arena, &context, None, None);
-    let mut analyzer = Analyzer::start(&context, &sdk, State::of(sdk.number())).unwrap();
-    let mut about = |folder: &str| {
-        let folder = format!("{}/{folder}", world.root());
-        let said = analyzer.check_folder(&folder).unwrap();
-        let said = said.keys().filter(|path| path.ends_with(".dart"));
-        let said = said.map(|path| world.own(path).unwrap().to_owned());
-        said.collect::<BTreeSet<_>>()
-    };
-    let is_said = |path: &str| path.starts_with("app/") && !path.ends_with(".g.dart");
-    let paths = LARGE.iter().map(|(path, ..)| (*path).to_owned());
-    let expected = paths.filter(|path| is_said(path)).chain(others);
-    let expected = expected.collect::<BTreeSet<_>>();
-    if sdk.number() >= (3, 12) {
-        assert_eq!(about("app"), expected);
-        assert_eq!(about("app/inner").len(), 2);
-        assert_eq!(about("app"), expected);
+    if sdk.number() < (3, 12) {
+        return;
     }
+    let mut analyzer = Analyzer::start(&context, &sdk, State::of(sdk.number())).unwrap();
+    // Every server has to get them.
+    let unsaved = others[..50].iter();
+    let unsaved: Vec<_> = unsaved
+        .map(|path| format!("{}/{path}", world.root()))
+        .collect();
+    let unsaved: Vec<_> = unsaved
+        .iter()
+        .map(|path| (path.as_str(), "int m = '';\n"))
+        .collect();
+    analyzer.set_texts(&unsaved).unwrap();
+
+    let folder = |name: &str| format!("{}/{name}", world.root());
+    let all = |_: &Process, _: usize| false;
+    // In how many places something is wrong in each file in Dart.
+    let count = |said: &FxHashMap<String, Vec<Finding>>| {
+        let said = said.iter().filter(|(path, _)| path.ends_with(".dart"));
+        let said = said.map(|(path, found)| (world.own(path).unwrap().to_owned(), found.len()));
+        said.collect::<BTreeMap<_, _>>()
+    };
+    let mut said = FxHashMap::default();
+    assert!(
+        analyzer
+            .check_folder(&folder("app"), &mut said, all)
+            .unwrap()
+    );
+    let at_once = count(&said);
+    let is_said = |path: &&str| path.starts_with("app/") && !path.ends_with(".g.dart");
+    let paths = LARGE.iter().map(|(path, ..)| *path).filter(is_said);
+    let paths: BTreeSet<_> = paths.chain(others.iter().map(String::as_str)).collect();
+    assert!(at_once.keys().eq(paths));
+    let is_wrong = |path: &String| at_once[path] == 1;
+    assert_eq!(
+        others.iter().filter(|path| is_wrong(path)).count(),
+        unsaved.len()
+    );
+
+    let mut inner = FxHashMap::default();
+    assert!(
+        analyzer
+            .check_folder(&folder("app/inner"), &mut inner, all)
+            .unwrap()
+    );
+    assert_eq!(count(&inner).len(), 2);
+
+    // As many servers as it takes: a quick one has done everything before somebody looks.
+    let mut said = FxHashMap::default();
+    let mut analyzer = analyzer.renewed(&context, &sdk).unwrap();
+    loop {
+        let most = said.len() + 30;
+        let is_enough = |_: &Process, said| said >= most;
+        let checked = analyzer.check_folder(&folder("app"), &mut said, is_enough);
+        if checked.unwrap() {
+            break;
+        }
+        analyzer = analyzer.renewed(&context, &sdk).unwrap();
+    }
+    assert_eq!(count(&said), at_once);
 }
 
 /// The server also looks at a large folder as a whole when the packages of its package are not installed.
@@ -1026,7 +1070,7 @@ fn wholes_for(dart: (u32, u32), project: &Project, asked: &[&[String]]) -> Vec<S
         files.entry(setup).or_default().push((0, file));
     }
     let wholes = wholes(&world, &mut settings, &files);
-    let wholes = wholes.iter().map(|folder| world.own(folder));
+    let wholes = wholes.iter().map(|(folder, _)| world.own(folder));
     wholes
         .map(|folder| folder.unwrap_or(".").to_owned())
         .collect()

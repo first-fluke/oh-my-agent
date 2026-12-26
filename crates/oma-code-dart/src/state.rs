@@ -5,9 +5,9 @@
 //! of the cache: a folder of ours with a link to each folder in it, which nobody can list. Then there is nothing to look
 //! at, and what a server reads and writes by its name lies in the cache all the same.
 
-use std::env;
 use std::hash::{BuildHasher, RandomState};
 use std::path::PathBuf;
+use std::{env, fs};
 
 use oma_code_core::own_folder;
 
@@ -70,6 +70,16 @@ impl State {
 
     pub fn is_view(&self) -> bool {
         self.is_view
+    }
+
+    /// Can a server write into its cache now?
+    pub fn is_writable(&self) -> bool {
+        let file = self
+            .cache()
+            .join(format!("oma-code-{}", std::process::id()));
+        fs::write(&file, "")
+            .and_then(|()| fs::remove_file(&file))
+            .is_ok()
     }
 }
 
@@ -257,6 +267,25 @@ mod view {
             allow(0o700).unwrap();
             fs::remove_dir(folders.cache().join("0b")).unwrap();
             assert_eq!(folders.view(), None);
+        }
+
+        #[test]
+        fn a_cache_that_nobody_can_write() {
+            let project = Project::new(&[(".analysis-driver/gate", "")]);
+            let folder = project.root().path().to_owned();
+            let state = State {
+                folder,
+                is_view: false,
+            };
+            let files = || fs::read_dir(state.cache()).unwrap().count();
+            assert!(state.is_writable());
+            assert_eq!(files(), 1);
+            let allow = |mode| fs::set_permissions(state.cache(), Permissions::from_mode(mode));
+            allow(0o500).unwrap();
+            // Root can write everywhere.
+            let is_root = fs::write(state.cache().join("other"), "").is_ok();
+            assert_eq!(state.is_writable(), is_root);
+            allow(0o700).unwrap();
         }
 
         /// The system removes old files from the temporary folder, and links as well.

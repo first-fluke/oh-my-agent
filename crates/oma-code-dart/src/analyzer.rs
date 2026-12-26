@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 use std::{fs, thread};
 
-use oma_code_core::{Asked, Context, Notice, Protocol, Reason, Refusal, Server, Severity};
+use oma_code_core::{Asked, Context, Notice, Process, Protocol, Reason, Refusal, Server, Severity};
 use rustc_hash::FxHashMap;
 use serde::de::{Deserialize, Deserializer, IgnoredAny};
 use serde_json::{Map, Value, json};
@@ -73,6 +73,8 @@ struct Work {
 pub struct Analyzer {
     server: Server,
     state: Option<State>,
+    /// What counts in place of the files on the disk.
+    texts: FxHashMap<String, String>,
     failures: Vec<String>,
     is_busy: bool,
 }
@@ -101,6 +103,7 @@ impl Analyzer {
         Ok(Analyzer {
             server,
             state,
+            texts: FxHashMap::default(),
             failures: Vec::new(),
             is_busy: false,
         })
@@ -111,6 +114,9 @@ impl Analyzer {
     /// # Errors
     /// The server is gone.
     pub fn set_texts(&mut self, texts: &[(&str, &str)]) -> Result<(), Refusal> {
+        let owned = texts.iter().copied();
+        let owned = owned.map(|(path, text)| (path.to_owned(), text.to_owned()));
+        self.texts.extend(owned);
         let files = texts.iter().map(|(path, text)| {
             let text = json!({ "type": "add", "content": text });
             (paths::to_system(path), text)
@@ -124,6 +130,7 @@ impl Analyzer {
     /// # Errors
     /// The server is gone.
     pub fn remove_texts(&mut self, paths: &[&str]) -> Result<(), Refusal> {
+        self.texts.retain(|path, _| !paths.contains(&path.as_str()));
         let files = paths.iter().map(|path| {
             let text = json!({ "type": "remove" });
             (paths::to_system(path), text)
@@ -192,12 +199,18 @@ impl Analyzer {
     /// takes from its cache what it has found before. It says nothing about files that the options leave out, and
     /// nothing about one at which it failed.
     ///
+    /// It stops early, and the answer is `false`, when that `is_enough` for one server, given how many files are in
+    /// `said`. One that is [`Self::renewed`] can go on then: it finds in the cache what this one has worked out. When
+    /// this one cannot write there, as in many sandboxes, it goes on to the end.
+    ///
     /// # Errors
     /// The server is gone, or it cannot work with the settings.
     pub fn check_folder(
         &mut self,
         folder: &str,
-    ) -> Result<FxHashMap<String, Vec<Finding>>, Refusal> {
+        said: &mut FxHashMap<String, Vec<Finding>>,
+        is_enough: impl Fn(&Process, usize) -> bool,
+    ) -> Result<bool, Refusal> {
         let status = json!({ "subscriptions": ["STATUS"] });
         self.tell("server.setSubscriptions", &status)?;
         // It does not say again what is wrong in a root that it has already.
@@ -207,12 +220,35 @@ impl Analyzer {
         self.set_roots(&[folder])?;
         // It can answer before it says that it has begun.
         self.is_free()?;
-        let mut said = self.published();
+        said.extend(self.published());
         while self.is_busy {
+            if is_enough(self.server.process(), said.len())
+                && self.state.as_ref().is_some_and(State::is_writable)
+            {
+                self.set_roots(&[])?;
+                said.extend(self.published());
+                return Ok(false);
+            }
             let notice = self.server.notice()?;
-            self.hear(&notice, &mut said);
+            self.hear(&notice, said);
         }
-        Ok(said)
+        Ok(true)
+    }
+
+    /// A new server with the same texts and without roots. It starts when the memory of this one is free.
+    ///
+    /// # Errors
+    /// The server does not start, or it is gone.
+    pub fn renewed(mut self, context: &Context, sdk: &Sdk) -> Result<Self, Refusal> {
+        self.write_all();
+        let failures = self.failures();
+        drop(self.server);
+        let mut next = Self::start(context, sdk, self.state)?;
+        next.failures = failures;
+        let texts = self.texts.iter();
+        let texts = texts.map(|(path, text)| (path.as_str(), text.as_str()));
+        next.set_texts(&texts.collect::<Vec<_>>())?;
+        Ok(next)
     }
 
     /// What is wrong in files in YAML, given by their paths and texts. They are the roots afterwards.
