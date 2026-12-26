@@ -162,7 +162,7 @@ Global data lives under `~/.oma` by default. When `OMA_HOME` is set, replace `~/
 | Shared global hook wrapper (`oma-hook.sh`) | `~/.oma/hooks/` |
 | Schedule manifest, captured environment, run logs | `~/.oma/schedule/` |
 | Global backups | `~/.oma/backup/` |
-| `oma-code` and the compilers it starts | `~/.oma/tools/oma-code/` |
+| `oma-code` | `~/.oma/tools/oma-code/` |
 | Vault key-name index | `~/.oma/state/vault-index.json` |
 | Profiles, L1 sessions, project runtime | `~/.oma/u/<profile>/` (`<OMA_STATE_HOME>/u/<profile>/` when `OMA_STATE_HOME` is set) |
 

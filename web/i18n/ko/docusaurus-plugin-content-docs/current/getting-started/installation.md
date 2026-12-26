@@ -25,7 +25,7 @@ https://raw.githubusercontent.com/first-fluke/oh-my-agent/main/docs/agent-instal
 - **AI 기반 IDE 또는 CLI**: Claude Code, Codex CLI, Qwen Code, Antigravity CLI (`agy`), Cursor, OpenCode, Kimi Code CLI, Kiro, CommandCode, pi, GitHub Copilot, Hermes 등 지원되는 호스트 하나 이상
 - **bun**: JavaScript 런타임 및 패키지 매니저 (설치 스크립트에서 없으면 자동 설치)
 - **uv**: Python 패키지 매니저 (없으면 부트스트랩 스크립트가 설치를 제안)
-- **코드 인텔리전스 프로바이더**: `oma-code`가 기본 프로바이더입니다. 프로바이더 설정에서 선택하면 Gortex도 지원합니다. 설치 프로그램은 `oma-code`와 그것이 실행하는 컴파일러를 내려받습니다. 실패하면 경고 후 계속하며, `oma code install`로 다시 시도할 수 있습니다. Gortex를 선택하면 프로젝트 모드의 `oma install`과 `oma update`가 아직 추적되지 않은 프로젝트를 Gortex 데몬에 등록하고(`gortex track`), OMA가 생성한 디렉토리를 Gortex CLI로 해당 프로젝트의 제외 목록에 추가합니다. 프로젝트 트리에는 아무것도 쓰지 않습니다. Gortex 자체는 별도로 설치해야 합니다.
+- **코드 인텔리전스 프로바이더**: `oma-code`가 기본 프로바이더입니다. 프로바이더 설정에서 선택하면 Gortex도 지원합니다. 설치 프로그램은 `oma-code`를 내려받습니다. 실패하면 경고 후 계속하며, `oma code install`로 다시 시도할 수 있습니다. Gortex를 선택하면 프로젝트 모드의 `oma install`과 `oma update`가 아직 추적되지 않은 프로젝트를 Gortex 데몬에 등록하고(`gortex track`), OMA가 생성한 디렉토리를 Gortex CLI로 해당 프로젝트의 제외 목록에 추가합니다. 프로젝트 트리에는 아무것도 쓰지 않습니다. Gortex 자체는 별도로 설치해야 합니다.
 
 설치 프로그램은 기능별로 통합을 분류합니다. 훅 벤더는 Antigravity, Claude, Codex, CommandCode, Copilot, Cursor, Grok, Kimi, Kiro, Qwen입니다. OpenCode와 pi는 확장 브리지를 사용하고, Hermes는 스킬 링크를 받으며, ZCode는 MCP 서버를 받습니다. 여러 벤더를 선택할 수 있지만 첫 태스크에는 사용할 호스트만 있으면 됩니다.
 

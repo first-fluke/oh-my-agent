@@ -25,7 +25,7 @@ https://raw.githubusercontent.com/first-fluke/oh-my-agent/main/docs/agent-instal
 - **AI 驱动的 IDE 或 CLI**：至少安装一个受支持的主机，例如 Claude Code、Codex CLI、Qwen Code、Antigravity CLI（`agy`）、Cursor、OpenCode、Kimi Code CLI、Kiro、CommandCode、pi、GitHub Copilot 或 Hermes
 - **bun**：JavaScript 运行时和包管理器（安装脚本缺少时会自动安装）
 - **uv**：Python 包管理器（引导脚本缺少时会提供安装选项）
-- **代码智能提供商**：`oma-code` 是默认提供商。在提供商配置中选择后也支持 Gortex。安装器会下载 `oma-code` 及其启动的编译器；如果失败，会发出警告并继续，之后可以用 `oma code install` 重试。选择 Gortex 后，项目模式的 `oma install` 和 `oma update` 会在项目尚未被跟踪时，将其注册到 Gortex 守护进程（`gortex track`），并通过 Gortex CLI 把 OMA 生成的目录加入该项目的排除列表；不会向项目目录写入任何内容。Gortex 本身需要单独安装。
+- **代码智能提供商**：`oma-code` 是默认提供商。在提供商配置中选择后也支持 Gortex。安装器会下载 `oma-code`；如果失败，会发出警告并继续，之后可以用 `oma code install` 重试。选择 Gortex 后，项目模式的 `oma install` 和 `oma update` 会在项目尚未被跟踪时，将其注册到 Gortex 守护进程（`gortex track`），并通过 Gortex CLI 把 OMA 生成的目录加入该项目的排除列表；不会向项目目录写入任何内容。Gortex 本身需要单独安装。
 
 安装器按能力组织集成。钩子供应商包括 Antigravity、Claude、Codex、CommandCode、Copilot、Cursor、Grok、Kimi、Kiro 和 Qwen；OpenCode 与 pi 使用扩展桥接；Hermes 会获得技能链接；ZCode 会获得 MCP 服务器。你可以选择多个供应商，但第一次任务只需要选择计划使用的主机。
 

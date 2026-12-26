@@ -100,7 +100,7 @@ To wybiera osiem umiejętności presetu frontend. Instalator nadal konfiguruje r
 <details>
 <summary>Co instalator robi domyślnie poza tym</summary>
 
-- Instaluje **bun** (wymagany). Próbuje zainstalować **uv**, którego potrzebują skille do PDF, slajdów i rynków, oraz pobiera **`oma-code`** z kompilatorami, które on uruchamia, do `~/.oma/tools/` i sprawdza każdy pobrany plik na podstawie SHA-256. Jeśli któraś z tych czynności się nie powiedzie, kontynuuje z ostrzeżeniem.
+- Instaluje **bun** (wymagany). Próbuje zainstalować **uv**, którego potrzebują skille do PDF, slajdów i rynków, oraz pobiera **`oma-code`** do `~/.oma/tools/`, sprawdzając jego SHA-256. Jeśli któraś z tych czynności się nie powiedzie, kontynuuje z ostrzeżeniem.
 - Wstępnie zaznacza browser MCP **Aside** w interaktywnej konfiguracji i instaluje go przez `curl -fsSL https://releases.aside.com/install.sh | bash` tylko wtedy, gdy zostawisz go zaznaczonego. Odznacz go w kroku wyboru browser MCP albo zmień później przez `oma update mcp`.
 - Używa **AgentMemory** jako pamięci semantycznej, co uruchamia `bun install -g @agentmemory/agentmemory` i rejestruje go jako usługę logowania (launchd, jednostka użytkownika systemd albo zaplanowane zadanie Windows). Wybierz dostawcę `none` albo ustaw `OMA_NO_AGENTMEMORY=1`, aby to pominąć.
 - Pyta, zanim podlinkuje umiejętności do folderu Hermes w katalogu domowym. W `$HOME` bez `--global` prosi o potwierdzenie.

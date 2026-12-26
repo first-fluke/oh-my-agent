@@ -160,7 +160,7 @@ OMA_HOME=/tmp/oma-test oma install --global
 | グローバル定義、設定、インストールメタデータ | `~/.oma/.agents/` |
 | スケジュールのマニフェスト、取得した環境、実行ログ | `~/.oma/schedule/` |
 | グローバルのバックアップ | `~/.oma/backup/` |
-| `oma-code` と、それが起動するコンパイラー | `~/.oma/tools/oma-code/` |
+| `oma-code` | `~/.oma/tools/oma-code/` |
 | vault のキー名インデックス | `~/.oma/state/vault-index.json` |
 | プロファイル、L1 セッション、プロジェクトのランタイム | `~/.oma/u/<profile>/`（`OMA_STATE_HOME` を設定した場合は `<OMA_STATE_HOME>/u/<profile>/`） |
 

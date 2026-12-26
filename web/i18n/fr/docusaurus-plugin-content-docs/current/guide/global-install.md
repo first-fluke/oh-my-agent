@@ -160,7 +160,7 @@ Les données globales se trouvent par défaut sous `~/.oma`. Lorsque `OMA_HOME` 
 | Définitions globales, configuration, métadonnées d'installation | `~/.oma/.agents/` |
 | Manifeste des plannings, environnement capturé, journaux d'exécution | `~/.oma/schedule/` |
 | Sauvegardes globales | `~/.oma/backup/` |
-| `oma-code` et les compilateurs qu'il démarre | `~/.oma/tools/oma-code/` |
+| `oma-code` | `~/.oma/tools/oma-code/` |
 | Index des noms de clés du coffre | `~/.oma/state/vault-index.json` |
 | Profils, sessions L1, exécution des projets | `~/.oma/u/<profile>/` (`<OMA_STATE_HOME>/u/<profile>/` lorsque `OMA_STATE_HOME` est défini) |
 

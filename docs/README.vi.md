@@ -103,7 +103,7 @@ Lệnh này chọn chín skill của preset frontend. Installer vẫn cấu hìn
 <details>
 <summary>Những việc installer cũng làm theo mặc định</summary>
 
-- Cài **bun** (bắt buộc). Thử cài **uv** mà các skill về PDF, slide và thị trường cần, và tải **`oma-code`** cùng các compiler mà nó khởi chạy vào `~/.oma/tools/`, kiểm tra từng tệp tải về bằng SHA-256 của nó. Vẫn tiếp tục kèm cảnh báo nếu có cái nào thất bại.
+- Cài **bun** (bắt buộc). Thử cài **uv** mà các skill về PDF, slide và thị trường cần, và tải **`oma-code`** vào `~/.oma/tools/`, kiểm tra bằng SHA-256 của nó. Vẫn tiếp tục kèm cảnh báo nếu có cái nào thất bại.
 - Chọn sẵn browser MCP **Aside** trong phần thiết lập tương tác, và chỉ cài nó bằng `curl -fsSL https://releases.aside.com/install.sh | bash` nếu bạn giữ lựa chọn đó. Bỏ chọn ở bước browser MCP, hoặc đổi sau bằng `oma update mcp`.
 - Dùng **AgentMemory** cho semantic memory: chạy `bun install -g @agentmemory/agentmemory` và đăng ký nó làm login service (launchd, systemd user unit hoặc Windows scheduled task). Chọn provider `none` hoặc đặt `OMA_NO_AGENTMEMORY=1` để bỏ qua.
 - Hỏi trước khi link skill vào thư mục của Hermes trong thư mục home. Khi ở `$HOME` mà không có `--global`, nó sẽ yêu cầu xác nhận.

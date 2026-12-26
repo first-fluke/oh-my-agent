@@ -103,7 +103,7 @@ oma install --preset frontend --yes
 <details>
 <summary>インストーラーがデフォルトでほかに行うこと</summary>
 
-- **bun** をインストールします（必須）。PDF、スライド、市場調査のスキルが使う **uv** のインストールも試み、**`oma-code`** とそれが起動するコンパイラーを `~/.oma/tools/` に取得して、それぞれを SHA-256 で検証します。どれかが失敗しても警告を出して続行します。
+- **bun** をインストールします（必須）。PDF、スライド、市場調査のスキルが使う **uv** のインストールも試み、**`oma-code`** を `~/.oma/tools/` に取得して SHA-256 で検証します。どちらかが失敗しても警告を出して続行します。
 - 対話式セットアップでは **Aside** ブラウザ MCP があらかじめ選択されており、選択したままにした場合にのみ `curl -fsSL https://releases.aside.com/install.sh | bash` でインストールします。ブラウザ MCP のステップで選択を外すか、後から `oma update mcp` で変更できます。
 - セマンティックメモリには **AgentMemory** を使います。`bun install -g @agentmemory/agentmemory` を実行し、ログインサービス（launchd、systemd ユーザーユニット、または Windows のスケジュールされたタスク）として登録します。スキップするにはプロバイダーに `none` を選ぶか、`OMA_NO_AGENTMEMORY=1` を設定してください。
 - ホームディレクトリにある Hermes のフォルダーにスキルをリンクする前に確認します。`--global` なしで `$HOME` にいる場合も確認を求めます。

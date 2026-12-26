@@ -160,7 +160,7 @@ Dữ liệu global mặc định nằm dưới `~/.oma`. Khi đặt `OMA_HOME`, 
 | Định nghĩa global, config, metadata cài đặt | `~/.oma/.agents/` |
 | Schedule manifest, environment đã capture, run log | `~/.oma/schedule/` |
 | Backup global | `~/.oma/backup/` |
-| `oma-code` cùng các compiler mà nó khởi chạy | `~/.oma/tools/oma-code/` |
+| `oma-code` | `~/.oma/tools/oma-code/` |
 | Index tên key của Vault | `~/.oma/state/vault-index.json` |
 | Profile, L1 session, project runtime | `~/.oma/u/<profile>/` (`<OMA_STATE_HOME>/u/<profile>/` khi đặt `OMA_STATE_HOME`) |
 

@@ -102,7 +102,7 @@ oma install --preset frontend --yes
 <details>
 <summary>安装器默认还会做的事</summary>
 
-- 安装 **bun**（必需）。尝试安装 PDF、幻灯片和市场类技能所需的 **uv**，并将 **`oma-code`** 及其启动的编译器下载到 `~/.oma/tools/`，逐一校验其 SHA-256。其中任何一个失败都会给出警告并继续。
+- 安装 **bun**（必需）。尝试安装 PDF、幻灯片和市场类技能所需的 **uv**，并将 **`oma-code`** 下载到 `~/.oma/tools/`，校验其 SHA-256。其中任何一个失败都会给出警告并继续。
 - 在交互式设置中预先选中 **Aside** 浏览器 MCP，只有保持选中时才会通过 `curl -fsSL https://releases.aside.com/install.sh | bash` 安装。可以在浏览器 MCP 步骤中取消勾选，或之后用 `oma update mcp` 更换。
 - 使用 **AgentMemory** 作为语义记忆，它会运行 `bun install -g @agentmemory/agentmemory`，并将其注册为登录服务（launchd、systemd 用户单元或 Windows 计划任务）。选择提供商 `none` 或设置 `OMA_NO_AGENTMEMORY=1` 即可跳过。
 - 把技能链接到主目录下的 Hermes 文件夹之前会先询问。在 `$HOME` 中不带 `--global` 运行时会请求确认。

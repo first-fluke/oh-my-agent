@@ -1390,7 +1390,7 @@ oma code check [--project <path>] [--dart-sdk <path>] [--timeout <duration>] [--
 
 | コマンド | 説明 |
 |:--------|:-----------|
-| `code install` | この OMA バージョン用の `oma-code` と、それが起動するコンパイラーを `$OMA_HOME/tools/oma-code/`（デフォルトは `~/.oma/tools/oma-code/`）に取得し、それぞれを SHA-256 で検証します。`oma install` と `oma update` も同じ処理を行います。 |
+| `code install` | この OMA バージョン用の `oma-code` を `$OMA_HOME/tools/oma-code/`（デフォルトは `~/.oma/tools/oma-code/`）に取得し、SHA-256 で検証します。`oma install` と `oma update` も同じ処理を行います。 |
 | `code check` | プロジェクトの Dart SDK で Dart パッケージを解析します。Git フックなどで使えます。`--project` のデフォルトは `apps/mobile` です。`--timeout`（デフォルト `60s`）は質問ごとに適用されます。`--staged` は Git インデックスと異なる入力を拒否します。 |
 
 `oma-code` が答えられる内容と対応言語: [Capability Providers](https://github.com/first-fluke/oh-my-agent/blob/main/docs/capability-providers.md#oma-code)。

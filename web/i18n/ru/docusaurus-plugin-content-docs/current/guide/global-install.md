@@ -160,7 +160,7 @@ OMA_HOME=/tmp/oma-test oma install --global
 | Глобальные определения, конфигурация, метаданные установки | `~/.oma/.agents/` |
 | Манифест расписаний, сохранённое окружение, журналы запусков | `~/.oma/schedule/` |
 | Глобальные резервные копии | `~/.oma/backup/` |
-| `oma-code` и компиляторы, которые он запускает | `~/.oma/tools/oma-code/` |
+| `oma-code` | `~/.oma/tools/oma-code/` |
 | Индекс имён ключей Vault | `~/.oma/state/vault-index.json` |
 | Профили, сессии L1, runtime проектов | `~/.oma/u/<profile>/` (`<OMA_STATE_HOME>/u/<profile>/`, если задан `OMA_STATE_HOME`) |
 

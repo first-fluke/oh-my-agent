@@ -17,7 +17,7 @@ sidebar_label: 重要默认值
 | 响应语言 | 已保存的语言，否则为系统语言；回退到 `en` | 安装时不询问即可检测语言。区域语言环境会映射到受支持的基础语言，例如 `ko_KR.UTF-8` → `ko`；不支持的语言环境使用 `en`。用户提示的语言优先于这项设置。 | `.agents/oma-config.yaml` 中的 `language` |
 | 模型路由（[模型预设](./glossary.md#model-preset)） | `auto` | 使用当前运行时的原生智能体配置。未知运行时在已设置时回退到 `agents.default.cli`。 | `model_preset`、`agents.default.cli` 或 `agents.<id>` |
 | 技能内容（[技能预设](./glossary.md#skill-preset)） | 交互式选择；无人值守安装时为 `all`，除非指定了 `--preset` | 预设选择技能。共享文件、全部工作流和智能体定义、钩子以及提供方设置仍属于运行时安装；其他已有技能会保留。 | `oma install --preset <name>`；参见[预设限制](./installation.md#presets) |
-| 代码智能（[能力提供商](./glossary.md#capability-provider)） | `oma-code` | 安装和更新会下载 `oma-code` 及其启动的编译器，并将其加入每个主机的 MCP 配置。符号、使用位置和错误支持 TypeScript、JavaScript、Python 和 Dart；其他语言可以使用文本搜索和文件列表。 | `providers.code_intelligence: gortex` |
+| 代码智能（[能力提供商](./glossary.md#capability-provider)） | `oma-code` | 安装和更新会下载 `oma-code`，并将其加入每个主机的 MCP 配置。符号、使用位置和错误支持 TypeScript、JavaScript、Python 和 Dart；其他语言可以使用文本搜索和文件列表。 | `providers.code_intelligence: gortex` |
 | 代码搜索保护 | `block` | 只要配置了代码智能提供方，PreToolUse 钩子就会拒绝原生 `Grep`/`Glob` 和递归 shell 搜索（`rg`、`grep -r`、`find -name`），并引导智能体改用提供方的工具。仅限已确认排除项或项目之外路径的搜索会被放行。该钩子不会提示针对项目源代码的绕过方式。 | `providers.code_intelligence_guard: off` |
 | 角色守卫 | 开启 | 在 Claude Code 和 Codex 中，PreToolUse 钩子会拒绝只做审查或调研的角色编辑项目，也会拒绝任何角色编辑 `.agents/`。允许写入结果文件。无法发现通过 shell 命令进行的编辑。 | `role_guard.enabled: false` |
 | 语义内存 | `agentmemory` | 安装和更新会复用健康的 AgentMemory 端点，或安装并启动托管的本地服务。如果 AgentMemory 的安装、启动或健康检查失败，`oma install` 和 `oma update` 会发出警告但仍会完成；请运行 `oma memory status` 和 `oma memory setup --start` 进行修复。显式的自定义端点只会被检查，不会被替换。 | `providers.semantic_memory: honcho` 或 `none`；`OMA_NO_AGENTMEMORY=1` 会跳过 AgentMemory 设置。 |
@@ -53,7 +53,7 @@ OMA 从 `$OMA_HOME/.agents/`（默认为 `~/.oma/.agents/`）加载全局默认�
 
 省略 `mcp.devtools_browsers` 键表示“保留当前浏览器条目”。明确的空列表会在协调时移除浏览器条目。浏览器 MCP 进程按智能体会话运行，因此仅在任务需要驱动浏览器时启用它们。
 
-`oma-code` 不会让任何进程常驻：每个问题启动所需的编译器，并在回答后结束它。它取代了 Serena。从带有 Serena 的版本首次运行 `oma update` 时，会替换 OMA 写入的 MCP 条目，在没有会话使用后结束 OMA 的共享 Serena 服务器，并移除其定时器。你的 `.serena/` 文件夹、`serena-agent` 工具以及你自行配置的 Serena 都会保留。若要继续使用 Serena，请以 `serena` 以外的名称将它添加到你的智能体。
+`oma-code` 不会让任何进程常驻：每个问题按需启动所需部分，并在回答后结束。它取代了 Serena。从带有 Serena 的版本首次运行 `oma update` 时，会替换 OMA 写入的 MCP 条目，在没有会话使用后结束 OMA 的共享 Serena 服务器，并移除其定时器。你的 `.serena/` 文件夹、`serena-agent` 工具以及你自行配置的 Serena 都会保留。若要继续使用 Serena，请以 `serena` 以外的名称将它添加到你的智能体。
 
 默认遥测设置为退出。设置 `telemetry: true` 后，下一次链接或更新会移除 OMA 的供应商退出条目，这可能重新启用依赖遥测的供应商功能。此设置控制供应商集成变更，不会改变 OMA 为自身记账而写入的会话成本文件。
 

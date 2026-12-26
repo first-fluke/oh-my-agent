@@ -16,7 +16,7 @@ description: 라우팅, 모델 선택, 프로바이더, 업데이트, 텔레메�
 | 응답 언어 | 저장된 언어, 없으면 시스템 언어. 폴백은 `en` | 설치할 때 묻지 않고 언어를 감지합니다. `ko_KR.UTF-8` → `ko`처럼 지역 로케일은 지원하는 기본 언어로 대응하고, 지원하지 않는 로케일은 `en`을 씁니다. 사용자가 프롬프트에 쓴 언어가 이 설정보다 우선합니다. | `.agents/oma-config.yaml`의 `language` |
 | 모델 라우팅([모델 프리셋](./glossary.md#model-preset)) | `auto` | 현재 런타임의 네이티브 에이전트 설정을 사용합니다. 알 수 없는 런타임은 `agents.default.cli`가 설정된 경우 그 값으로 폴백합니다. | `model_preset`, `agents.default.cli`, `agents.<id>` |
 | 스킬 내용([스킬 프리셋](./glossary.md#skill-preset)) | 대화형으로 선택합니다. `--preset`을 주지 않은 무인 설정은 `all` | 프리셋은 스킬을 고릅니다. 공유 파일, 워크플로우와 에이전트 정의 전체, 훅, 프로바이더 설정은 런타임 설치에 그대로 포함되고, 이미 있는 다른 스킬은 유지됩니다. | `oma install --preset <name>`. [프리셋 한계](./installation.md#presets)를 참고하세요. |
-| 코드 인텔리전스([기능 프로바이더](./glossary.md#capability-provider)) | `oma-code` | 설치와 업데이트가 `oma-code`와 그것이 실행하는 컴파일러를 내려받아 각 호스트의 MCP 설정에 추가합니다. 심볼, 사용처, 오류는 TypeScript, JavaScript, Python, Dart를 지원하며, 다른 언어에서는 텍스트 검색과 파일 목록을 쓸 수 있습니다. | `providers.code_intelligence: gortex` |
+| 코드 인텔리전스([기능 프로바이더](./glossary.md#capability-provider)) | `oma-code` | 설치와 업데이트가 `oma-code`를 내려받아 각 호스트의 MCP 설정에 추가합니다. 심볼, 사용처, 오류는 TypeScript, JavaScript, Python, Dart를 지원하며, 다른 언어에서는 텍스트 검색과 파일 목록을 쓸 수 있습니다. | `providers.code_intelligence: gortex` |
 | 코드 검색 가드 | `block` | 코드 인텔리전스 프로바이더가 설정된 동안에는 PreToolUse 훅이 네이티브 `Grep`/`Glob`과 재귀 셸 검색(`rg`, `grep -r`, `find -name`)을 거부하고, 에이전트가 프로바이더의 도구를 쓰도록 안내합니다. 확인된 제외 대상 안에서만 이루어지는 검색과 프로젝트 밖 경로의 검색은 허용됩니다. 훅은 프로젝트 소스용 우회 방법을 안내하지 않습니다. | `providers.code_intelligence_guard: off` |
 | 역할 가드 | 켜짐 | Claude Code와 Codex에서 PreToolUse 훅이 리뷰나 조사만 하는 역할의 프로젝트 수정과, 모든 역할의 `.agents/` 수정을 거부합니다. 결과 파일은 쓸 수 있습니다. 셸 명령으로 고치는 것은 잡지 못합니다. | `role_guard.enabled: false` |
 | 시맨틱 메모리 | `agentmemory` | 설치와 업데이트 시 정상 동작하는 AgentMemory 엔드포인트를 재사용하거나 관리형 로컬 서비스를 설치하고 시작합니다. AgentMemory 설치, 시작 또는 헬스 체크가 실패하면 `oma install`과 `oma update`는 경고를 표시하고 계속 완료됩니다. 복구하려면 `oma memory status`와 `oma memory setup --start`를 실행하세요. 명시적으로 지정한 사용자 정의 엔드포인트는 교체하지 않고 확인만 합니다. | `providers.semantic_memory: honcho` 또는 `none`. `OMA_NO_AGENTMEMORY=1`이면 AgentMemory 설정을 건너뜁니다. |
@@ -52,7 +52,7 @@ OMA는 `$OMA_HOME/.agents/`(기본값 `~/.oma/.agents/`)에서 전역 기본값�
 
 `mcp.devtools_browsers` 키를 생략하면 현재 브라우저 항목을 그대로 둡니다. 빈 목록을 명시하면 조정할 때 브라우저 항목을 제거합니다. 브라우저 MCP 프로세스는 에이전트 세션마다 실행되므로 브라우저를 조작하는 태스크에서만 활성화하세요.
 
-`oma-code`는 아무것도 상주시키지 않습니다. 질문마다 필요한 컴파일러를 시작하고 답과 함께 종료합니다. `oma-code`는 Serena를 대체합니다. Serena를 쓰던 버전에서 처음 `oma update`를 실행하면 OMA가 작성한 MCP 항목을 교체하고, 사용하는 세션이 없어지는 대로 OMA의 공유 Serena 서버를 종료하며, 그 타이머를 제거합니다. `.serena/` 폴더, `serena-agent` 도구, 직접 설정한 Serena는 그대로 남습니다. Serena를 계속 사용하려면 `serena`가 아닌 다른 이름으로 에이전트에 추가하세요.
+`oma-code`는 아무것도 상주시키지 않습니다. 질문마다 필요한 것을 시작하고 답과 함께 종료합니다. `oma-code`는 Serena를 대체합니다. Serena를 쓰던 버전에서 처음 `oma update`를 실행하면 OMA가 작성한 MCP 항목을 교체하고, 사용하는 세션이 없어지는 대로 OMA의 공유 Serena 서버를 종료하며, 그 타이머를 제거합니다. `.serena/` 폴더, `serena-agent` 도구, 직접 설정한 Serena는 그대로 남습니다. Serena를 계속 사용하려면 `serena`가 아닌 다른 이름으로 에이전트에 추가하세요.
 
 기본 텔레메트리 설정은 옵트아웃입니다. `telemetry: true`로 설정하면 다음 링크/업데이트에서 OMA의 벤더 옵트아웃 항목을 제거하여 텔레메트리에 의존하는 벤더 기능을 다시 활성화할 수 있습니다. 이 설정은 벤더 통합 변경을 제어하며, OMA가 자체 회계를 위해 작성하는 세션 비용 파일에는 영향을 주지 않습니다.
 

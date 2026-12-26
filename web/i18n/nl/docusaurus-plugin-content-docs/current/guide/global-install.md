@@ -160,7 +160,7 @@ Globale gegevens staan standaard onder `~/.oma`. Wanneer `OMA_HOME` is ingesteld
 | Globale definities, configuratie, installatiemetadata | `~/.oma/.agents/` |
 | Schedulemanifest, vastgelegde omgeving, runlogs | `~/.oma/schedule/` |
 | Globale back-ups | `~/.oma/backup/` |
-| `oma-code` en de compilers die het start | `~/.oma/tools/oma-code/` |
+| `oma-code` | `~/.oma/tools/oma-code/` |
 | Index van vault-sleutelnamen | `~/.oma/state/vault-index.json` |
 | Profielen, L1-sessies, projectruntime | `~/.oma/u/<profile>/` (`<OMA_STATE_HOME>/u/<profile>/` wanneer `OMA_STATE_HOME` is ingesteld) |
 

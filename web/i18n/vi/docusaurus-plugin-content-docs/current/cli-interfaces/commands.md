@@ -1397,7 +1397,7 @@ oma code check [--project <path>] [--dart-sdk <path>] [--timeout <duration>] [--
 
 | Lệnh | Mô tả |
 |:--------|:-----------|
-| `code install` | Tải `oma-code` của phiên bản OMA này cùng các compiler mà nó khởi chạy vào `$OMA_HOME/tools/oma-code/` (mặc định `~/.oma/tools/oma-code/`) và kiểm tra từng tệp tải về bằng SHA-256 của nó. `oma install` và `oma update` cũng làm như vậy. |
+| `code install` | Tải `oma-code` của phiên bản OMA này vào `$OMA_HOME/tools/oma-code/` (mặc định `~/.oma/tools/oma-code/`) và kiểm tra bằng SHA-256 của nó. `oma install` và `oma update` cũng làm như vậy. |
 | `code check` | Phân tích một Dart package bằng Dart SDK của project, ví dụ trong một Git hook. `--project` mặc định là `apps/mobile`; `--timeout` (mặc định `60s`) áp dụng cho từng câu hỏi; `--staged` từ chối các input khác với Git index. |
 
 `oma-code` trả lời được những gì và cho ngôn ngữ nào: [Capability Providers](https://github.com/first-fluke/oh-my-agent/blob/main/docs/capability-providers.md#oma-code).

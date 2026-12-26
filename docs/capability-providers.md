@@ -244,7 +244,7 @@ should be cited.
 ## oma-code
 
 `oma-code` is OMA's own program for questions about code, and the default. A question
-starts the compiler it needs and ends it with the answer. Nothing runs between two
+starts what it needs and ends it with the answer. Nothing runs between two
 questions, and there is no index or cache to keep up to date: files are read as they are
 on disk now. It writes nothing into the project, and no question needs the network.
 
@@ -309,14 +309,14 @@ comparison against it:
 
 ### Setup and storage
 
-`oma install` and `oma update` fetch `oma-code` and its two compilers, `tsc` and `ty`, into
-`$OMA_HOME/tools/oma-code/<version>/` (default `~/.oma/tools/oma-code/`). Each download is
-checked against the SHA-256 that is part of OMA. If one fails, the installation warns and
-continues, and `oma code install` tries again. The next update removes older versions,
-except one that a process still runs from; `oma uninstall --global` removes all of them.
-There are programs for macOS, Linux and Windows, each for arm64 and x64. Dart files are
-checked with the Dart SDK of the project, but without plugins of its analyzer. For their
-findings, run `dart analyze` or the plugin's own command.
+`oma install` and `oma update` fetch `oma-code` into `$OMA_HOME/tools/oma-code/<version>/`
+(default `~/.oma/tools/oma-code/`), checked against the SHA-256 that is part of OMA. If
+that fails, the installation warns and continues, and `oma code install` tries again. The
+next update removes older versions, except one that a process still runs from; `oma
+uninstall --global` removes all of them. There are programs for macOS, Linux and Windows,
+each for arm64 and x64. The checkers for TypeScript, JavaScript and Python are part of the
+program. Dart files are checked with the Dart SDK of the project, but without plugins of
+its analyzer. For their findings, run `dart analyze` or the plugin's own command.
 
 Each host gets the same entry, in its own format:
 

@@ -100,7 +100,7 @@ oma install --preset frontend --yes
 <details>
 <summary>สิ่งที่ตัวติดตั้งทำเพิ่มเติมโดยค่าเริ่มต้น</summary>
 
-- ติดตั้ง **bun** (จำเป็น) พยายามติดตั้ง **uv** ซึ่งสกิลด้าน PDF สไลด์ และตลาดต้องใช้ แล้วดาวน์โหลด **`oma-code`** พร้อมคอมไพเลอร์ที่มันเรียกใช้ไปไว้ที่ `~/.oma/tools/` โดยตรวจสอบทุกไฟล์ที่ดาวน์โหลดด้วย SHA-256 และทำงานต่อพร้อมคำเตือนถ้าตัวใดไม่สำเร็จ
+- ติดตั้ง **bun** (จำเป็น) พยายามติดตั้ง **uv** ซึ่งสกิลด้าน PDF สไลด์ และตลาดต้องใช้ แล้วดาวน์โหลด **`oma-code`** ไปไว้ที่ `~/.oma/tools/` โดยตรวจสอบด้วย SHA-256 และทำงานต่อพร้อมคำเตือนถ้าตัวใดไม่สำเร็จ
 - เลือก browser MCP **Aside** ไว้ล่วงหน้าในการตั้งค่าแบบโต้ตอบ และจะติดตั้งด้วย `curl -fsSL https://releases.aside.com/install.sh | bash` ก็ต่อเมื่อคุณยังเลือกไว้เท่านั้น ยกเลิกการเลือกได้ในขั้นตอน browser MCP หรือเปลี่ยนภายหลังด้วย `oma update mcp`
 - ใช้ **AgentMemory** สำหรับ semantic memory ซึ่งจะรัน `bun install -g @agentmemory/agentmemory` และลงทะเบียนเป็น login service (launchd, systemd user unit หรือ Windows scheduled task) หากต้องการข้าม ให้เลือก provider เป็น `none` หรือตั้ง `OMA_NO_AGENTMEMORY=1`
 - ถามก่อนลิงก์ skill เข้าโฟลเดอร์ของ Hermes ในโฮมไดเรกทอรี ถ้าอยู่ใน `$HOME` โดยไม่มี `--global` จะขอให้ยืนยัน

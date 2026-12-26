@@ -1359,7 +1359,7 @@ oma code check [--project <path>] [--dart-sdk <path>] [--timeout <duration>] [--
 
 | 명령 | 설명 |
 |:--------|:-----------|
-| `code install` | 이 OMA 버전에 맞는 `oma-code`와 그것이 실행하는 컴파일러를 `$OMA_HOME/tools/oma-code/`(기본값 `~/.oma/tools/oma-code/`)로 내려받고, 각각 SHA-256으로 검증합니다. `oma install`과 `oma update`도 같은 작업을 합니다. |
+| `code install` | 이 OMA 버전에 맞는 `oma-code`를 `$OMA_HOME/tools/oma-code/`(기본값 `~/.oma/tools/oma-code/`)로 내려받고 SHA-256으로 검증합니다. `oma install`과 `oma update`도 같은 작업을 합니다. |
 | `code check` | 프로젝트의 Dart SDK로 Dart 패키지를 분석합니다. Git 훅에서 쓸 수 있습니다. `--project` 기본값은 `apps/mobile`이고, `--timeout`(기본값 `60s`)은 질문마다 적용됩니다. `--staged`는 Git 인덱스와 다른 입력을 거부합니다. |
 
 `oma-code`가 답할 수 있는 내용과 지원 언어: [Capability Providers](https://github.com/first-fluke/oh-my-agent/blob/main/docs/capability-providers.md#oma-code).
