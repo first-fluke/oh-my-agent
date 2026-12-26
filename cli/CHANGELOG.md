@@ -1,5 +1,12 @@
 # Changelog
 
+## [29.7.2](https://github.com/first-fluke/oh-my-agent/compare/cli-v29.7.1...cli-v29.7.2) (2026-12-26)
+
+
+### Bug Fixes
+
+* **cli:** name the delivered file that changed, and print only JSON from verify ([#1668](https://github.com/first-fluke/oh-my-agent/issues/1668)) ([20b2761](https://github.com/first-fluke/oh-my-agent/commit/20b2761c8eab46757133e130e9a3449447d64d43))
+
 ## [29.7.1](https://github.com/first-fluke/oh-my-agent/compare/cli-v29.7.0...cli-v29.7.1) (2026-12-26)
 
 
