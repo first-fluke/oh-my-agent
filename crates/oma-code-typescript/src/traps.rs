@@ -522,11 +522,17 @@ fn references_beside_templates() {
     each_alone(include_str!("../traps/templates.txt"));
 }
 
-/// A test of a rule for code has the code as a text. That hands nothing on, so an import beside it that leads nowhere
-/// has nothing to do with the symbol.
+/// A test of a rule for code has the code as a text. That hands nothing on, so an import beside it that leads nowhere has
+/// nothing to do with the symbol.
 #[test]
 fn references_beside_code_that_is_only_text() {
     check(include_str!("../traps/strings.txt"), false);
+}
+
+/// Code in a line that begins like a comment, and types in one.
+#[test]
+fn references_in_lines_that_begin_like_a_comment() {
+    check(include_str!("../traps/noted.txt"), false);
 }
 
 /// Whoever gives a member or an export another name has to change the texts that name it, too.

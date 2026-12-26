@@ -200,8 +200,7 @@ pub struct Parsed {
 }
 
 impl Parsed {
-    /// Parses a text, for tests. The path begins at the root in any case.
-    #[cfg(test)]
+    /// Parses a text by itself, whatever project it belongs to. The path begins at the root in any case.
     pub fn of(path: &str, text: &str) -> Arc<Self> {
         let path = format!("/{}", path.trim_start_matches('/'));
         let kind = ensure_script_kind_from_file_name(&path);

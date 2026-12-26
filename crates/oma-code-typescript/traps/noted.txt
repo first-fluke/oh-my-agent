@@ -1,0 +1,76 @@
+=== package.json
+{ "name": "noted", "private": true }
+=== tsconfig.json
+{ "compilerOptions": { "strict": true, "module": "commonjs", "moduleResolution": "node", "target": "es2022", "allowJs": true, "checkJs": true, "jsx": "preserve", "types": [], "noEmit": true }, "include": ["src"] }
+=== src/cart.ts
+export const total = 1; // is:total
+export interface Cart { price: number } // is:Cart is:price
+=== src/before.ts
+// These lines begin like a comment, and they are none, or not all of it is one.
+/* The total had
+// another name */ export { total as before } from "./cart"; // use:total
+=== src/before-page.ts
+import { before } from "./before"; export const page = before; // use:total
+=== src/method.ts
+class Everything {
+* [Symbol.iterator]() {} } export { total as method } from "./cart"; // use:total
+=== src/method-page.ts
+import { method } from "./method"; export const page = method; // use:total
+=== src/product.ts
+const one = 1, two = one
+* 2; export { total as product } from "./cart"; // use:total
+=== src/product-page.ts
+import { product } from "./product"; export const page = product; // use:total
+=== src/template.js
+exports.text = `
+// ${require("./cart").total}`; // more:total
+exports.both = `
+// } ` + require("./cart").total; // more:total
+exports.brace = `
+// ${"}" + require("./cart").total}`; // more:total
+exports.more = `
+/* ${exports.text}
+ * ` + exports.text
+* require("./cart").total; // more:total
+=== src/text.js
+exports.text = 'the total is \
+// ' + require("./cart").total; // more:total
+=== src/tags.jsx
+exports.tags = <p>
+  // {require("./cart").total} more:total
+  // {"}" + require("./cart").total} more:total
+</p>;
+exports.tag = <p title="
+  // " id={require("./cart").total} />; // more:total
+=== src/type.js
+/** @import { Cart as Own } from "./cart" */ // use:Cart
+/** @type {Own} */ // use:Cart
+export const cart = { price: 1 }; // use:price
+=== src/types.js
+/**
+ * @import {
+ *   Cart as Own, // use:Cart
+ * } from "./cart"
+ */
+/** @type {Own} */ // use:Cart
+export const cart = { price: 1 }; // use:price
+=== src/example.tsx
+/**
+ * An example leads nowhere, and that is no gap: `load({ total: () => import("./gone") })`
+ */
+export const example = (cart: any) => <b>{cart.total}</b>; // other:total
+=== src/gap.js
+exports.text = `
+// ${import("./gone")}`;
+exports.gap = (cart) => cart.total; // open:total
+=== src/none.ts
+const name = `none`;
+// The `name` is no `total` of `require("./cart")` or `import("./cart")`.
+// export { total as none } from "./cart";
+// Say `import { total } from "./cart"`, "or" require("./cart").total.
+/* export { total as none } from "./cart"; */
+/**
+ * export { total as none } from "./cart";
+ * @type {import("./cart").Cart}
+ */
+export const none = 1; // other:total
