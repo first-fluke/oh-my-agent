@@ -63,7 +63,8 @@ const PATHS: Field = field("paths", Kind::Texts, "Only in these files and folder
 const GLOBS: Field = field(
     "globs",
     Kind::Texts,
-    "Only files that fit one of these, like `*.ts` or `src/**/*.css`; with `!` in front, not those that fit",
+    "Only files that fit one of these, like `*.ts`, `src/**/*.css` or the name of a folder; with `!` in front, \
+     not those that fit",
 );
 const IGNORED: Field = field("ignored", Kind::Switch, "Also files that Git ignores");
 const LIMIT: Field = field("limit", Kind::Number, "At most so many results");
