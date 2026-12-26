@@ -34,12 +34,22 @@ impl Change {
     pub fn known(&self, is_sure: bool) -> Self {
         let place = match self.place {
             Place::First if !is_sure => Place::Unknown,
+            Place::Last if !is_sure => Place::MaybeLast,
             place => place,
         };
         Self {
             place,
             ..self.clone()
         }
+    }
+
+    pub fn is_last(&self) -> bool {
+        matches!(self.place, Place::Last | Place::MaybeLast)
+    }
+
+    /// Has somebody perhaps called a function that puts a folder at the end, whenever that was?
+    pub fn is_called(&self) -> bool {
+        self.place == Place::MaybeLast && matches!(self.when, When::Called | When::Fixture)
     }
 }
 
@@ -48,6 +58,8 @@ impl Change {
 pub enum Place {
     First,
     Last,
+    /// There as well, if anybody has put it there.
+    MaybeLast,
     /// Nobody can tell.
     Unknown,
 }

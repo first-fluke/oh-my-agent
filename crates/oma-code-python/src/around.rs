@@ -1623,9 +1623,10 @@ impl<'f> Around<'f> {
         let (first, others) = around.near.split_at(around.near.len().min(1));
         let (mut is_open, mut last) = (false, Vec::new());
         for (changes, folders) in [(front, first), (behind, others)] {
+            let (ends, changes): (Vec<_>, Vec<_>) = changes.into_iter().partition(Change::is_last);
+            last.extend(ends);
             for Change { place, folder, .. } in changes {
                 match folder {
-                    _ if place == Place::Last => last.extend(folder),
                     None => is_open = true,
                     // It comes first in any case.
                     Some(folder)
@@ -1640,9 +1641,17 @@ impl<'f> Around<'f> {
             let folders = folders.iter().cloned();
             all.extend(folders.map(|near| Near { is_open, ..near }));
         }
-        // What Python has itself comes before those at the end.
-        for folder in last.into_iter().filter(|_| !is_standard(module)) {
-            add(&mut all, folder, Cause::Package, is_open);
+        // At the end the first one that came there comes first, and behind what Python has itself.
+        last.reverse();
+        last.sort_by_key(|change| !change.is_called());
+        for Change { place, folder, .. } in last.into_iter().filter(|_| !is_standard(module)) {
+            match folder {
+                None => is_open = true,
+                Some(folder) => {
+                    let is_open = is_open || place == Place::MaybeLast;
+                    add(&mut all, folder, Cause::Package, is_open);
+                }
+            }
         }
         for folder in having.into_iter().filter(|_| is_open) {
             add(&mut all, folder, Cause::Guess, true);
@@ -2636,6 +2645,46 @@ mod tests {
             let test = ("a.py", text, needed);
             check(Step::Hidden, &[], &[&files[..], &[test]].concat());
             check(Step::Hidden, &[], &[files[0], ("a.py", text, own)]);
+        }
+        // At the end the first one comes first.
+        let files = [("app/stock.py", MAKE, None), ("lib/stock.py", MAKE, None)];
+        let (app, lib) = (Some("app"), Some("lib"));
+        let open = Some("`stock` can be app/stock.py or lib/stock.py here");
+        let other = Some("`stock` can be lib/stock.py or app/stock.py here");
+        for (text, needed) in [
+            ("APP\nLIB\nUSE\n", app),
+            ("LIB\nAPP\nUSE\n", lib),
+            ("sys.path.insert(0, 'app')\nLIB\nUSE\n", app),
+            ("LIB\nsys.path.insert(0, 'app')\nUSE\n", app),
+            // Nobody knows whether the first one is there, or which one it is.
+            ("if far:\n    APP\nLIB\nUSE\n", open),
+            ("LIB\nif far:\n    APP\nUSE\n", lib),
+            ("sys.path.append(far)\nLIB\nUSE\n", other),
+            ("LIB\nsys.path.append(far)\nUSE\n", lib),
+            // A function can have run before, wherever it stands.
+            ("def put():\n    APP\nput()\nLIB\nUSE\n", open),
+            (
+                "def test_a():\n    LIB\n    USE\ndef put():\n    APP\n",
+                open,
+            ),
+        ] {
+            let text = text
+                .replace("APP", "sys.path.append('app')")
+                .replace("LIB", "sys.path.append('lib')")
+                .replace("USE", "from stock import make");
+            check(
+                Step::Hidden,
+                &[],
+                &[&files[..], &[("a.py", &text, needed)]].concat(),
+            );
+        }
+        // Pytest reads the settings before the test.
+        let settings = "import sys\nsys.path.append('app')\n";
+        let test = "import sys\nsys.path.append('lib')\nfrom stock import make\n";
+        for (file, needed) in [("tests/test_a.py", app), ("tests/tool.py", open)] {
+            let settings = ("tests/conftest.py", settings, None);
+            let all = [settings, (file, test, needed)];
+            check(Step::Hidden, &[], &[&files[..], &all].concat());
         }
     }
 

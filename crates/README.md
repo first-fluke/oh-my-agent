@@ -301,11 +301,12 @@ every import, but Python goes by the program that runs. An answer follows Python
 3. all other packages of the repository
 
 A file can change where Python looks. The folder of `sys.path.insert(0, folder)` and `monkeypatch.syspath_prepend(folder)`
-comes before all of these, and that of `sys.path.append(folder)` behind them. This counts for an import when the program
-has come there before: in the file itself, in a file that it imports, or in the `__init__.py` of a package around one of
-them. For a test each `conftest.py` above it counts, too, with what that one imports, but the folder of the test stays in
-front. The text has to say which folder it is, as with `Path(__file__).parent / "app"`. When it does not, or when a
-condition or a call decides, nobody knows which one comes first.
+comes before all of these, and that of `sys.path.append(folder)` behind them. Of several in front the last one comes
+first, and of several behind the first one. This counts for an import when the program has come there before: in the file
+itself, in a file that it imports, or in the `__init__.py` of a package around one of them. For a test each `conftest.py`
+above it counts, too, with what that one imports, but the folder of the test stays in front. The text has to say which
+folder it is, as with `Path(__file__).parent / "app"`. When it does not, or when a condition or a call decides, nobody
+knows which one comes first.
 
 Only `references` reads the whole project. Without that an answer looks into fewer files for this: the asked one, each
 `conftest.py`, and what a test or a program imports from the folders around it.
