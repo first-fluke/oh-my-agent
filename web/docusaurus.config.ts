@@ -15,6 +15,7 @@ const config: Config = {
   projectName: "oh-my-agent",
 
   onBrokenLinks: "throw",
+  onBrokenAnchors: "throw",
   future: {
     v4: true,
     faster: true,

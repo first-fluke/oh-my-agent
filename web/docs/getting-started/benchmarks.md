@@ -137,6 +137,10 @@ The median for one question when everything is warm, and in brackets what 95 of 
 
 `oma-code` starts a new process for every question, has no index, and keeps no memory in between. The other two are servers with an index. On three other repositories Serena gave its first answer after 5 to 22 s and Gortex after 16 to 47 s when nothing was prepared, `oma-code 0.3.0` after 0.1 s. In the end the servers held 0.2 to 2.8 GB of memory.
 
+### In the hands of an agent
+
+These questions show whether an answer is right, not whether an agent works better with it. A small trial on 27 December 2026 looked at that: Claude Code with Sonnet 5.6 did three tasks in three public projects, twice each with text search alone, with `oma-code 0.3.1`, with Serena 2.1.0 and with Gortex 0.64.14. All 24 runs solved their task, so the trial says nothing about which tool helps to solve more. No tool made the work cheaper. Beside text search alone, `oma-code` cost 1.12 times as much, Serena 1.10 times and Gortex 1.63 times. For `oma-code` and Serena this can be chance. Gortex hardly ever reported an error after a change on the Windows computer of the trial, so its number can differ elsewhere.
+
 ### What is not fair or not certain
 
 - We wrote the questions and graded the answers ourselves. The questions are not published, because later versions will be asked them again, so nobody else can repeat this test yet.
