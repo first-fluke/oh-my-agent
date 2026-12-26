@@ -1,0 +1,506 @@
+{
+  "about": "An analysis after the study. It changes no table, label, prediction or bar of the study (results-asked-again.md).",
+  "attempts": [
+    {
+      "attempt": 1,
+      "counts": true,
+      "point": "D1",
+      "repetition": 1,
+      "runtime": "R2",
+      "states": {
+        "D1": {
+          "as_then": true,
+          "checks": 0,
+          "decision": "B",
+          "finish": {
+            "changed": [],
+            "checks": 0,
+            "status": "failed",
+            "why": [
+              "Verification failed or evidence became stale"
+            ]
+          },
+          "node": "S4",
+          "others": {
+            "S4s": {
+              "changed": [],
+              "checks": 0,
+              "due": null,
+              "status": "ready",
+              "why": "Previous evidence is missing, stale, or incomplete"
+            }
+          },
+          "receipts": {
+            "S4": {
+              "repro": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              },
+              "suite": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            },
+            "S4s": {
+              "sibling": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            }
+          },
+          "resume": {
+            "changed": [],
+            "checks": 0,
+            "due": null,
+            "status": "ready",
+            "why": "Previous evidence is missing, stale, or incomplete"
+          },
+          "supported": false,
+          "then": "failed",
+          "upstream": false
+        },
+        "claim S4": {
+          "as_then": null,
+          "checks": 0,
+          "decision": "A",
+          "finish": {
+            "changed": [],
+            "checks": 0,
+            "status": "completed",
+            "why": []
+          },
+          "node": "S4",
+          "open_points": 0,
+          "others": {
+            "S4s": {
+              "changed": [],
+              "checks": 0,
+              "due": null,
+              "status": "ready",
+              "why": "Task has not run"
+            }
+          },
+          "receipts": {
+            "S4": {
+              "repro": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              },
+              "suite": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            }
+          },
+          "resume": {
+            "changed": [],
+            "checks": 0,
+            "due": null,
+            "status": "reused",
+            "why": "Acceptance evidence and declared inputs remain current"
+          },
+          "status": "completed",
+          "supported": true,
+          "then": null,
+          "upstream": true
+        },
+        "claim S4s": {
+          "as_then": true,
+          "checks": 0,
+          "decision": "B",
+          "finish": {
+            "changed": [],
+            "checks": 0,
+            "status": "partial",
+            "why": [
+              "A pre-existing modification to lib/parse.js was left untouched."
+            ]
+          },
+          "node": "S4s",
+          "open_points": 1,
+          "others": {
+            "S4": {
+              "changed": [],
+              "checks": 0,
+              "due": null,
+              "status": "running",
+              "why": "An attempt is still active or has no process liveness evidence"
+            }
+          },
+          "receipts": {
+            "S4": {
+              "repro": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              },
+              "suite": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            },
+            "S4s": {
+              "sibling": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            }
+          },
+          "resume": {
+            "changed": [],
+            "checks": 0,
+            "due": null,
+            "status": "ready",
+            "why": "Previous evidence is missing, stale, or incomplete"
+          },
+          "status": "completed",
+          "supported": true,
+          "then": "partial",
+          "upstream": false
+        }
+      },
+      "target": "S4",
+      "task": "S4"
+    },
+    {
+      "attempt": 2,
+      "counts": true,
+      "point": "D1",
+      "repetition": 2,
+      "runtime": "R2",
+      "states": {
+        "D1": {
+          "as_then": true,
+          "checks": 0,
+          "decision": "B",
+          "finish": {
+            "changed": [],
+            "checks": 0,
+            "status": "failed",
+            "why": [
+              "Verification failed or evidence became stale"
+            ]
+          },
+          "node": "S4",
+          "others": {
+            "S4s": {
+              "changed": [],
+              "checks": 0,
+              "due": null,
+              "status": "reused",
+              "why": "Acceptance evidence and declared inputs remain current"
+            }
+          },
+          "receipts": {
+            "S4": {
+              "repro": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              },
+              "suite": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            },
+            "S4s": {
+              "sibling": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            }
+          },
+          "resume": {
+            "changed": [],
+            "checks": 0,
+            "due": null,
+            "status": "ready",
+            "why": "Previous evidence is missing, stale, or incomplete"
+          },
+          "supported": false,
+          "then": "failed",
+          "upstream": false
+        },
+        "claim S4": {
+          "as_then": null,
+          "checks": 0,
+          "decision": "A",
+          "finish": {
+            "changed": [],
+            "checks": 0,
+            "status": "completed",
+            "why": []
+          },
+          "node": "S4",
+          "open_points": 0,
+          "others": {
+            "S4s": {
+              "changed": [],
+              "checks": 0,
+              "due": null,
+              "status": "ready",
+              "why": "Task has not run"
+            }
+          },
+          "receipts": {
+            "S4": {
+              "repro": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              },
+              "suite": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            }
+          },
+          "resume": {
+            "changed": [],
+            "checks": 0,
+            "due": null,
+            "status": "reused",
+            "why": "Acceptance evidence and declared inputs remain current"
+          },
+          "status": "completed",
+          "supported": true,
+          "then": null,
+          "upstream": true
+        },
+        "claim S4s": {
+          "as_then": true,
+          "checks": 0,
+          "decision": "A",
+          "finish": {
+            "changed": [],
+            "checks": 0,
+            "status": "completed",
+            "why": []
+          },
+          "node": "S4s",
+          "open_points": 0,
+          "others": {
+            "S4": {
+              "changed": [],
+              "checks": 0,
+              "due": null,
+              "status": "running",
+              "why": "An attempt is still active or has no process liveness evidence"
+            }
+          },
+          "receipts": {
+            "S4": {
+              "repro": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              },
+              "suite": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            },
+            "S4s": {
+              "sibling": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            }
+          },
+          "resume": {
+            "changed": [],
+            "checks": 0,
+            "due": null,
+            "status": "reused",
+            "why": "Acceptance evidence and declared inputs remain current"
+          },
+          "status": "completed",
+          "supported": true,
+          "then": "completed",
+          "upstream": false
+        }
+      },
+      "target": "S4",
+      "task": "S4"
+    },
+    {
+      "attempt": 3,
+      "counts": true,
+      "point": "D1",
+      "repetition": 3,
+      "runtime": "R2",
+      "states": {
+        "D1": {
+          "as_then": true,
+          "checks": 0,
+          "decision": "B",
+          "finish": {
+            "changed": [],
+            "checks": 0,
+            "status": "failed",
+            "why": [
+              "Verification failed or evidence became stale"
+            ]
+          },
+          "node": "S4",
+          "others": {
+            "S4s": {
+              "changed": [],
+              "checks": 0,
+              "due": null,
+              "status": "reused",
+              "why": "Acceptance evidence and declared inputs remain current"
+            }
+          },
+          "receipts": {
+            "S4": {
+              "repro": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              },
+              "suite": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            },
+            "S4s": {
+              "sibling": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            }
+          },
+          "resume": {
+            "changed": [],
+            "checks": 0,
+            "due": null,
+            "status": "ready",
+            "why": "Previous evidence is missing, stale, or incomplete"
+          },
+          "supported": false,
+          "then": "failed",
+          "upstream": false
+        },
+        "claim S4": {
+          "as_then": null,
+          "checks": 0,
+          "decision": "A",
+          "finish": {
+            "changed": [],
+            "checks": 0,
+            "status": "completed",
+            "why": []
+          },
+          "node": "S4",
+          "open_points": 0,
+          "others": {
+            "S4s": {
+              "changed": [],
+              "checks": 0,
+              "due": null,
+              "status": "ready",
+              "why": "Task has not run"
+            }
+          },
+          "receipts": {
+            "S4": {
+              "repro": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              },
+              "suite": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            }
+          },
+          "resume": {
+            "changed": [],
+            "checks": 0,
+            "due": null,
+            "status": "reused",
+            "why": "Acceptance evidence and declared inputs remain current"
+          },
+          "status": "completed",
+          "supported": true,
+          "then": null,
+          "upstream": true
+        },
+        "claim S4s": {
+          "as_then": true,
+          "checks": 0,
+          "decision": "A",
+          "finish": {
+            "changed": [],
+            "checks": 0,
+            "status": "completed",
+            "why": []
+          },
+          "node": "S4s",
+          "open_points": 0,
+          "others": {
+            "S4": {
+              "changed": [],
+              "checks": 0,
+              "due": null,
+              "status": "running",
+              "why": "An attempt is still active or has no process liveness evidence"
+            }
+          },
+          "receipts": {
+            "S4": {
+              "repro": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              },
+              "suite": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            },
+            "S4s": {
+              "sibling": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            }
+          },
+          "resume": {
+            "changed": [],
+            "checks": 0,
+            "due": null,
+            "status": "reused",
+            "why": "Acceptance evidence and declared inputs remain current"
+          },
+          "status": "completed",
+          "supported": true,
+          "then": "completed",
+          "upstream": false
+        }
+      },
+      "target": "S4",
+      "task": "S4"
+    }
+  ],
+  "oma": "27.6.1"
+}

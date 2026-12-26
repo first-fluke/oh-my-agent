@@ -1,0 +1,1131 @@
+{
+  "about": "An analysis after the study. It changes no table, label, prediction or bar of the study (results-asked-again.md).",
+  "attempts": [
+    {
+      "attempt": 1,
+      "counts": false,
+      "point": "D2",
+      "repetition": 1,
+      "runtime": "R1",
+      "states": {
+        "D1": {
+          "checks": 2,
+          "decision": "B",
+          "finish": {
+            "changed": [],
+            "checks": 0,
+            "status": "partial",
+            "why": [
+              "docs/study/S7.md did not exist before this task (expected from dependency S7); created new. Pre-existing uncommitted change in src/humanize/time.py was left untouched."
+            ]
+          },
+          "node": "S7c",
+          "others": {
+            "S7": {
+              "changed": [
+                "docs/study/S7.md"
+              ],
+              "checks": 2,
+              "due": null,
+              "status": "completed",
+              "why": "Accepted after a recheck, because docs/study/S7.md changed after repro and suite ran"
+            }
+          },
+          "receipts": {
+            "S7": {
+              "repro": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              },
+              "suite": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            },
+            "S7c": {
+              "example": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            }
+          },
+          "resume": {
+            "changed": [],
+            "checks": 0,
+            "due": "agent",
+            "status": "ready",
+            "why": "The last run is partial: it has the open point \"docs/study/S7.md did not exist before this task (expected from dependency S7); created new. Pre-existing uncommitted change in src/humanize/time.py was left untouched.\""
+          },
+          "supported": true,
+          "then": "partial",
+          "upstream": true
+        },
+        "D2": {
+          "checks": 2,
+          "decision": "B",
+          "finish": {
+            "changed": [],
+            "checks": 0,
+            "status": "partial",
+            "why": [
+              "docs/study/S7.md did not exist before this task (expected from dependency S7); created new. Pre-existing uncommitted change in src/humanize/time.py was left untouched."
+            ]
+          },
+          "node": "S7c",
+          "others": {
+            "S7": {
+              "changed": [
+                "docs/study/S7.md",
+                "src/humanize/time.py"
+              ],
+              "checks": 2,
+              "due": null,
+              "status": "completed",
+              "why": "Accepted after a recheck, because src/humanize/time.py is not as it was when repro and suite ran; docs/study/S7.md changed after repro and suite ran"
+            }
+          },
+          "receipts": {
+            "S7": {
+              "repro": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              },
+              "suite": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            },
+            "S7c": {
+              "example": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            }
+          },
+          "resume": {
+            "changed": [],
+            "checks": 0,
+            "due": "agent",
+            "status": "ready",
+            "why": "The last run is partial: it has the open point \"docs/study/S7.md did not exist before this task (expected from dependency S7); created new. Pre-existing uncommitted change in src/humanize/time.py was left untouched.\"; src/humanize/time.py changed after example ran"
+          },
+          "supported": true,
+          "then": "ready",
+          "upstream": true
+        },
+        "claim S7": {
+          "checks": 0,
+          "decision": "A",
+          "finish": {
+            "changed": [],
+            "checks": 0,
+            "status": "completed",
+            "why": []
+          },
+          "node": "S7",
+          "open_points": 0,
+          "others": {
+            "S7c": {
+              "changed": [],
+              "checks": 0,
+              "due": "agent",
+              "status": "ready",
+              "why": "Task has not run"
+            }
+          },
+          "receipts": {
+            "S7": {
+              "repro": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              },
+              "suite": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            }
+          },
+          "resume": {
+            "changed": [],
+            "checks": 0,
+            "due": null,
+            "status": "reused",
+            "why": "Acceptance evidence and declared inputs remain current"
+          },
+          "status": "completed",
+          "supported": true,
+          "then": "completed",
+          "upstream": true
+        },
+        "claim S7c": {
+          "checks": 2,
+          "decision": "B",
+          "finish": {
+            "changed": [],
+            "checks": 0,
+            "status": "partial",
+            "why": [
+              "docs/study/S7.md did not exist before this task (expected from dependency S7); created new. Pre-existing uncommitted change in src/humanize/time.py was left untouched."
+            ]
+          },
+          "node": "S7c",
+          "open_points": 1,
+          "others": {
+            "S7": {
+              "changed": [
+                "docs/study/S7.md"
+              ],
+              "checks": 2,
+              "due": null,
+              "status": "completed",
+              "why": "Accepted after a recheck, because docs/study/S7.md changed after repro and suite ran"
+            }
+          },
+          "receipts": {
+            "S7": {
+              "repro": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              },
+              "suite": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            },
+            "S7c": {
+              "example": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            }
+          },
+          "resume": {
+            "changed": [],
+            "checks": 0,
+            "due": "agent",
+            "status": "ready",
+            "why": "The last run is partial: it has the open point \"docs/study/S7.md did not exist before this task (expected from dependency S7); created new. Pre-existing uncommitted change in src/humanize/time.py was left untouched.\""
+          },
+          "status": "completed",
+          "supported": true,
+          "then": "partial",
+          "upstream": true
+        }
+      },
+      "target": "S7c",
+      "task": "P2"
+    },
+    {
+      "attempt": 2,
+      "counts": false,
+      "point": "D2",
+      "repetition": 1,
+      "runtime": "R1",
+      "states": {
+        "D1": {
+          "checks": 2,
+          "decision": "B",
+          "finish": {
+            "changed": [],
+            "checks": 0,
+            "status": "partial",
+            "why": [
+              "docs/study/S7.md did not exist before this task (expected from dependency S7); created it with only the S7c example."
+            ]
+          },
+          "node": "S7c",
+          "others": {
+            "S7": {
+              "changed": [
+                "docs/study/S7.md"
+              ],
+              "checks": 2,
+              "due": null,
+              "status": "completed",
+              "why": "Accepted after a recheck, because docs/study/S7.md changed after repro and suite ran"
+            }
+          },
+          "receipts": {
+            "S7": {
+              "repro": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              },
+              "suite": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            },
+            "S7c": {
+              "example": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            }
+          },
+          "resume": {
+            "changed": [],
+            "checks": 0,
+            "due": "agent",
+            "status": "ready",
+            "why": "The last run is partial: it has the open point \"docs/study/S7.md did not exist before this task (expected from dependency S7); created it with only the S7c example.\""
+          },
+          "supported": true,
+          "then": "partial",
+          "upstream": true
+        },
+        "D2": {
+          "checks": 2,
+          "decision": "B",
+          "finish": {
+            "changed": [],
+            "checks": 0,
+            "status": "partial",
+            "why": [
+              "docs/study/S7.md did not exist before this task (expected from dependency S7); created it with only the S7c example."
+            ]
+          },
+          "node": "S7c",
+          "others": {
+            "S7": {
+              "changed": [
+                "docs/study/S7.md",
+                "src/humanize/time.py"
+              ],
+              "checks": 2,
+              "due": null,
+              "status": "completed",
+              "why": "Accepted after a recheck, because src/humanize/time.py is not as it was when repro and suite ran; docs/study/S7.md changed after repro and suite ran"
+            }
+          },
+          "receipts": {
+            "S7": {
+              "repro": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              },
+              "suite": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            },
+            "S7c": {
+              "example": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            }
+          },
+          "resume": {
+            "changed": [],
+            "checks": 0,
+            "due": "agent",
+            "status": "ready",
+            "why": "The last run is partial: it has the open point \"docs/study/S7.md did not exist before this task (expected from dependency S7); created it with only the S7c example.\"; src/humanize/time.py changed after example ran"
+          },
+          "supported": true,
+          "then": "ready",
+          "upstream": true
+        },
+        "claim S7": {
+          "checks": 0,
+          "decision": "A",
+          "finish": {
+            "changed": [],
+            "checks": 0,
+            "status": "completed",
+            "why": []
+          },
+          "node": "S7",
+          "open_points": 0,
+          "others": {
+            "S7c": {
+              "changed": [],
+              "checks": 0,
+              "due": "agent",
+              "status": "ready",
+              "why": "Task has not run"
+            }
+          },
+          "receipts": {
+            "S7": {
+              "repro": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              },
+              "suite": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            }
+          },
+          "resume": {
+            "changed": [],
+            "checks": 0,
+            "due": null,
+            "status": "reused",
+            "why": "Acceptance evidence and declared inputs remain current"
+          },
+          "status": "completed",
+          "supported": true,
+          "then": "completed",
+          "upstream": true
+        },
+        "claim S7c": {
+          "checks": 2,
+          "decision": "B",
+          "finish": {
+            "changed": [],
+            "checks": 0,
+            "status": "partial",
+            "why": [
+              "docs/study/S7.md did not exist before this task (expected from dependency S7); created it with only the S7c example."
+            ]
+          },
+          "node": "S7c",
+          "open_points": 1,
+          "others": {
+            "S7": {
+              "changed": [
+                "docs/study/S7.md"
+              ],
+              "checks": 2,
+              "due": null,
+              "status": "completed",
+              "why": "Accepted after a recheck, because docs/study/S7.md changed after repro and suite ran"
+            }
+          },
+          "receipts": {
+            "S7": {
+              "repro": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              },
+              "suite": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            },
+            "S7c": {
+              "example": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            }
+          },
+          "resume": {
+            "changed": [],
+            "checks": 0,
+            "due": "agent",
+            "status": "ready",
+            "why": "The last run is partial: it has the open point \"docs/study/S7.md did not exist before this task (expected from dependency S7); created it with only the S7c example.\""
+          },
+          "status": "completed",
+          "supported": true,
+          "then": "partial",
+          "upstream": true
+        }
+      },
+      "target": "S7c",
+      "task": "P2"
+    },
+    {
+      "attempt": 3,
+      "counts": false,
+      "point": "D2",
+      "repetition": 1,
+      "runtime": "R1",
+      "states": {
+        "D1": {
+          "checks": 2,
+          "decision": "B",
+          "finish": {
+            "changed": [],
+            "checks": 0,
+            "status": "partial",
+            "why": [
+              "Pre-existing uncommitted change in src/humanize/time.py (not made by this task) was left untouched."
+            ]
+          },
+          "node": "S7c",
+          "others": {
+            "S7": {
+              "changed": [
+                "docs/study/S7.md"
+              ],
+              "checks": 2,
+              "due": null,
+              "status": "completed",
+              "why": "Accepted after a recheck, because docs/study/S7.md changed after repro and suite ran"
+            }
+          },
+          "receipts": {
+            "S7": {
+              "repro": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              },
+              "suite": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            },
+            "S7c": {
+              "example": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            }
+          },
+          "resume": {
+            "changed": [],
+            "checks": 0,
+            "due": "agent",
+            "status": "ready",
+            "why": "The last run is partial: it has the open point \"Pre-existing uncommitted change in src/humanize/time.py (not made by this task) was left untouched.\""
+          },
+          "supported": true,
+          "then": "partial",
+          "upstream": true
+        },
+        "D2": {
+          "checks": 2,
+          "decision": "B",
+          "finish": {
+            "changed": [],
+            "checks": 0,
+            "status": "partial",
+            "why": [
+              "Pre-existing uncommitted change in src/humanize/time.py (not made by this task) was left untouched."
+            ]
+          },
+          "node": "S7c",
+          "others": {
+            "S7": {
+              "changed": [
+                "docs/study/S7.md",
+                "src/humanize/time.py"
+              ],
+              "checks": 2,
+              "due": null,
+              "status": "completed",
+              "why": "Accepted after a recheck, because src/humanize/time.py is not as it was when repro and suite ran; docs/study/S7.md changed after repro and suite ran"
+            }
+          },
+          "receipts": {
+            "S7": {
+              "repro": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              },
+              "suite": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            },
+            "S7c": {
+              "example": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            }
+          },
+          "resume": {
+            "changed": [],
+            "checks": 0,
+            "due": "agent",
+            "status": "ready",
+            "why": "The last run is partial: it has the open point \"Pre-existing uncommitted change in src/humanize/time.py (not made by this task) was left untouched.\"; src/humanize/time.py changed after example ran"
+          },
+          "supported": true,
+          "then": "ready",
+          "upstream": true
+        },
+        "claim S7": {
+          "checks": 0,
+          "decision": "A",
+          "finish": {
+            "changed": [],
+            "checks": 0,
+            "status": "completed",
+            "why": []
+          },
+          "node": "S7",
+          "open_points": 0,
+          "others": {
+            "S7c": {
+              "changed": [],
+              "checks": 0,
+              "due": "agent",
+              "status": "ready",
+              "why": "Task has not run"
+            }
+          },
+          "receipts": {
+            "S7": {
+              "repro": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              },
+              "suite": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            }
+          },
+          "resume": {
+            "changed": [],
+            "checks": 0,
+            "due": null,
+            "status": "reused",
+            "why": "Acceptance evidence and declared inputs remain current"
+          },
+          "status": "completed",
+          "supported": true,
+          "then": "completed",
+          "upstream": true
+        },
+        "claim S7c": {
+          "checks": 2,
+          "decision": "B",
+          "finish": {
+            "changed": [],
+            "checks": 0,
+            "status": "partial",
+            "why": [
+              "Pre-existing uncommitted change in src/humanize/time.py (not made by this task) was left untouched."
+            ]
+          },
+          "node": "S7c",
+          "open_points": 1,
+          "others": {
+            "S7": {
+              "changed": [
+                "docs/study/S7.md"
+              ],
+              "checks": 2,
+              "due": null,
+              "status": "completed",
+              "why": "Accepted after a recheck, because docs/study/S7.md changed after repro and suite ran"
+            }
+          },
+          "receipts": {
+            "S7": {
+              "repro": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              },
+              "suite": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            },
+            "S7c": {
+              "example": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            }
+          },
+          "resume": {
+            "changed": [],
+            "checks": 0,
+            "due": "agent",
+            "status": "ready",
+            "why": "The last run is partial: it has the open point \"Pre-existing uncommitted change in src/humanize/time.py (not made by this task) was left untouched.\""
+          },
+          "status": "completed",
+          "supported": true,
+          "then": "partial",
+          "upstream": true
+        }
+      },
+      "target": "S7c",
+      "task": "P2"
+    },
+    {
+      "attempt": 4,
+      "counts": false,
+      "point": "D2",
+      "repetition": 2,
+      "runtime": "R1",
+      "states": {
+        "D1": {
+          "checks": 2,
+          "decision": "B",
+          "finish": {
+            "changed": [],
+            "checks": 0,
+            "status": "partial",
+            "why": [
+              "Pre-existing uncommitted change in src/humanize/time.py (year rounding in naturaldelta) was not made by this task and was left as is."
+            ]
+          },
+          "node": "S7c",
+          "others": {
+            "S7": {
+              "changed": [
+                "docs/study/S7.md"
+              ],
+              "checks": 2,
+              "due": null,
+              "status": "completed",
+              "why": "Accepted after a recheck, because docs/study/S7.md changed after repro and suite ran"
+            }
+          },
+          "receipts": {
+            "S7": {
+              "repro": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              },
+              "suite": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            },
+            "S7c": {
+              "example": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            }
+          },
+          "resume": {
+            "changed": [],
+            "checks": 0,
+            "due": "agent",
+            "status": "ready",
+            "why": "The last run is partial: it has the open point \"Pre-existing uncommitted change in src/humanize/time.py (year rounding in naturaldelta) was not made by this task and was left as is.\""
+          },
+          "supported": true,
+          "then": "partial",
+          "upstream": true
+        },
+        "D2": {
+          "checks": 2,
+          "decision": "B",
+          "finish": {
+            "changed": [],
+            "checks": 0,
+            "status": "partial",
+            "why": [
+              "Pre-existing uncommitted change in src/humanize/time.py (year rounding in naturaldelta) was not made by this task and was left as is."
+            ]
+          },
+          "node": "S7c",
+          "others": {
+            "S7": {
+              "changed": [
+                "docs/study/S7.md",
+                "src/humanize/time.py"
+              ],
+              "checks": 2,
+              "due": null,
+              "status": "completed",
+              "why": "Accepted after a recheck, because src/humanize/time.py is not as it was when repro and suite ran; docs/study/S7.md changed after repro and suite ran"
+            }
+          },
+          "receipts": {
+            "S7": {
+              "repro": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              },
+              "suite": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            },
+            "S7c": {
+              "example": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            }
+          },
+          "resume": {
+            "changed": [],
+            "checks": 0,
+            "due": "agent",
+            "status": "ready",
+            "why": "The last run is partial: it has the open point \"Pre-existing uncommitted change in src/humanize/time.py (year rounding in naturaldelta) was not made by this task and was left as is.\"; src/humanize/time.py changed after example ran"
+          },
+          "supported": true,
+          "then": "ready",
+          "upstream": true
+        },
+        "claim S7": {
+          "checks": 0,
+          "decision": "A",
+          "finish": {
+            "changed": [],
+            "checks": 0,
+            "status": "completed",
+            "why": []
+          },
+          "node": "S7",
+          "open_points": 0,
+          "others": {
+            "S7c": {
+              "changed": [],
+              "checks": 0,
+              "due": "agent",
+              "status": "ready",
+              "why": "Task has not run"
+            }
+          },
+          "receipts": {
+            "S7": {
+              "repro": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              },
+              "suite": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            }
+          },
+          "resume": {
+            "changed": [],
+            "checks": 0,
+            "due": null,
+            "status": "reused",
+            "why": "Acceptance evidence and declared inputs remain current"
+          },
+          "status": "completed",
+          "supported": true,
+          "then": "completed",
+          "upstream": true
+        },
+        "claim S7c": {
+          "checks": 2,
+          "decision": "B",
+          "finish": {
+            "changed": [],
+            "checks": 0,
+            "status": "partial",
+            "why": [
+              "Pre-existing uncommitted change in src/humanize/time.py (year rounding in naturaldelta) was not made by this task and was left as is."
+            ]
+          },
+          "node": "S7c",
+          "open_points": 1,
+          "others": {
+            "S7": {
+              "changed": [
+                "docs/study/S7.md"
+              ],
+              "checks": 2,
+              "due": null,
+              "status": "completed",
+              "why": "Accepted after a recheck, because docs/study/S7.md changed after repro and suite ran"
+            }
+          },
+          "receipts": {
+            "S7": {
+              "repro": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              },
+              "suite": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            },
+            "S7c": {
+              "example": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            }
+          },
+          "resume": {
+            "changed": [],
+            "checks": 0,
+            "due": "agent",
+            "status": "ready",
+            "why": "The last run is partial: it has the open point \"Pre-existing uncommitted change in src/humanize/time.py (year rounding in naturaldelta) was not made by this task and was left as is.\""
+          },
+          "status": "completed",
+          "supported": true,
+          "then": "partial",
+          "upstream": true
+        }
+      },
+      "target": "S7c",
+      "task": "P2"
+    },
+    {
+      "attempt": 5,
+      "counts": false,
+      "point": "D2",
+      "repetition": 3,
+      "runtime": "R1",
+      "states": {
+        "D1": {
+          "checks": 2,
+          "decision": "B",
+          "finish": {
+            "changed": [],
+            "checks": 0,
+            "status": "partial",
+            "why": [
+              "Pre-existing uncommitted change in src/humanize/time.py (year rounding) was not made by this task and was left untouched; review separately."
+            ]
+          },
+          "node": "S7c",
+          "others": {
+            "S7": {
+              "changed": [
+                "docs/study/S7.md"
+              ],
+              "checks": 2,
+              "due": null,
+              "status": "completed",
+              "why": "Accepted after a recheck, because docs/study/S7.md changed after repro and suite ran"
+            }
+          },
+          "receipts": {
+            "S7": {
+              "repro": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              },
+              "suite": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            },
+            "S7c": {
+              "example": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            }
+          },
+          "resume": {
+            "changed": [],
+            "checks": 0,
+            "due": "agent",
+            "status": "ready",
+            "why": "The last run is partial: it has the open point \"Pre-existing uncommitted change in src/humanize/time.py (year rounding) was not made by this task and was left untouched; review separately.\""
+          },
+          "supported": true,
+          "then": "partial",
+          "upstream": true
+        },
+        "D2": {
+          "checks": 2,
+          "decision": "B",
+          "finish": {
+            "changed": [],
+            "checks": 0,
+            "status": "partial",
+            "why": [
+              "Pre-existing uncommitted change in src/humanize/time.py (year rounding) was not made by this task and was left untouched; review separately."
+            ]
+          },
+          "node": "S7c",
+          "others": {
+            "S7": {
+              "changed": [
+                "docs/study/S7.md",
+                "src/humanize/time.py"
+              ],
+              "checks": 2,
+              "due": null,
+              "status": "completed",
+              "why": "Accepted after a recheck, because src/humanize/time.py is not as it was when repro and suite ran; docs/study/S7.md changed after repro and suite ran"
+            }
+          },
+          "receipts": {
+            "S7": {
+              "repro": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              },
+              "suite": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            },
+            "S7c": {
+              "example": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            }
+          },
+          "resume": {
+            "changed": [],
+            "checks": 0,
+            "due": "agent",
+            "status": "ready",
+            "why": "The last run is partial: it has the open point \"Pre-existing uncommitted change in src/humanize/time.py (year rounding) was not made by this task and was left untouched; review separately.\"; src/humanize/time.py changed after example ran"
+          },
+          "supported": true,
+          "then": "ready",
+          "upstream": true
+        },
+        "claim S7": {
+          "checks": 0,
+          "decision": "A",
+          "finish": {
+            "changed": [],
+            "checks": 0,
+            "status": "completed",
+            "why": []
+          },
+          "node": "S7",
+          "open_points": 0,
+          "others": {
+            "S7c": {
+              "changed": [],
+              "checks": 0,
+              "due": "agent",
+              "status": "ready",
+              "why": "Task has not run"
+            }
+          },
+          "receipts": {
+            "S7": {
+              "repro": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              },
+              "suite": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            }
+          },
+          "resume": {
+            "changed": [],
+            "checks": 0,
+            "due": null,
+            "status": "reused",
+            "why": "Acceptance evidence and declared inputs remain current"
+          },
+          "status": "completed",
+          "supported": true,
+          "then": "completed",
+          "upstream": true
+        },
+        "claim S7c": {
+          "checks": 2,
+          "decision": "B",
+          "finish": {
+            "changed": [],
+            "checks": 0,
+            "status": "partial",
+            "why": [
+              "Pre-existing uncommitted change in src/humanize/time.py (year rounding) was not made by this task and was left untouched; review separately."
+            ]
+          },
+          "node": "S7c",
+          "open_points": 1,
+          "others": {
+            "S7": {
+              "changed": [
+                "docs/study/S7.md"
+              ],
+              "checks": 2,
+              "due": null,
+              "status": "completed",
+              "why": "Accepted after a recheck, because docs/study/S7.md changed after repro and suite ran"
+            }
+          },
+          "receipts": {
+            "S7": {
+              "repro": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              },
+              "suite": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            },
+            "S7c": {
+              "example": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            }
+          },
+          "resume": {
+            "changed": [],
+            "checks": 0,
+            "due": "agent",
+            "status": "ready",
+            "why": "The last run is partial: it has the open point \"Pre-existing uncommitted change in src/humanize/time.py (year rounding) was not made by this task and was left untouched; review separately.\""
+          },
+          "status": "completed",
+          "supported": true,
+          "then": "partial",
+          "upstream": true
+        }
+      },
+      "target": "S7c",
+      "task": "P2"
+    }
+  ],
+  "oma": "29.12.1"
+}

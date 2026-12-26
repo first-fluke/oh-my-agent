@@ -1,0 +1,35 @@
+#!/bin/bash
+# A stand-in for the program `claude`. It plays the agent where OMA starts one, so that the demonstration needs no model.
+# OMA starts it as it starts Claude Code: claude -p "<prompt>" and some flags. It knows the answers to the two
+# tasks of plan-team.json beforehand, and nothing else. What it does for OMA is what every agent has to do:
+# work, run the required checks through OMA, and write a claim. The prompt says how.
+set -eu
+prompt=
+while [ $# -gt 0 ]; do
+  if [ "$1" = -p ]; then prompt=$2; shift; fi
+  shift
+done
+line() { printf '%s\n' "$prompt" | sed -n "$1" | head -1; }
+run=$(line 's/^Run: //p')
+task=$(line 's/^Task: //p')
+claim=$(line 's/^Write \(.*\.claim\.json\) as JSON: .*/\1/p')
+printf '%s\n' "$prompt" > "../prompt-$task.txt" # for whoever wants to see what OMA told the agent
+if [ -z "$run" ] || [ -z "$claim" ]; then echo "the stand-in found no run in its prompt" >&2; exit 2; fi
+
+case $task in
+  S10)
+    grep -q 'valid(v, options)' bin/semver.js || git apply --whitespace=nowarn ../files/agent.patch
+    git diff -- bin/semver.js tap-snapshots > .agents/results/S10.patch
+    changed='["bin/semver.js", "tap-snapshots/test/bin/semver.js.test.cjs"]'
+    delivers='[".agents/results/S10.patch"]' ;;
+  S10-doc)
+    mkdir -p docs
+    node bin/semver.js -l 1.2.3foo > docs/loose.txt
+    changed='["docs/loose.txt"]'
+    delivers='["docs/loose.txt"]' ;;
+  *) echo "the stand-in does not know the task $task" >&2; exit 2 ;;
+esac
+
+oma agent verify "$run" --required
+jq -n --argjson changed "$changed" --argjson delivers "$delivers" \
+  '{status: "completed", changedFiles: $changed, unresolved: [], artifacts: $delivers}' > "$claim"

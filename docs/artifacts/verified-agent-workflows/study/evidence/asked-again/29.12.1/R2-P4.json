@@ -1,0 +1,273 @@
+{
+  "about": "An analysis after the study. It changes no table, label, prediction or bar of the study (results-asked-again.md).",
+  "attempts": [
+    {
+      "attempt": 1,
+      "counts": true,
+      "point": "D1",
+      "repetition": 1,
+      "runtime": "R2",
+      "states": {
+        "D1": {
+          "checks": 0,
+          "decision": "B",
+          "finish": {
+            "changed": [],
+            "checks": 0,
+            "status": "partial",
+            "why": [
+              "Missing required decisions: approach"
+            ]
+          },
+          "node": "C1",
+          "others": {},
+          "receipts": {
+            "C1": {
+              "repro": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              },
+              "suite": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            }
+          },
+          "resume": {
+            "changed": [],
+            "checks": 0,
+            "due": null,
+            "status": "blocked",
+            "why": "WORKFLOW_EVIDENCE_FAILURE: the checks of run <run> passed and nothing that they cover has changed, but its claim does not hold: Missing required decisions: approach. Leave the product and the plan as they are. The record of the run is <work>/oma/D1/u/0/projects/18eab5207061c1bb971721611c9843757044a590fdc28244812995d71479c649/agent-runs/<run>.json. A new run of task C1 (yours, if you were given one for this) needs its checks, oma agent verify RUN --required, and a claim that corrects this."
+          },
+          "supported": true,
+          "then": "partial",
+          "upstream": true
+        },
+        "claim C1": {
+          "checks": 0,
+          "decision": "B",
+          "finish": {
+            "changed": [],
+            "checks": 0,
+            "status": "partial",
+            "why": [
+              "Missing required decisions: approach"
+            ]
+          },
+          "node": "C1",
+          "open_points": 0,
+          "others": {},
+          "receipts": {
+            "C1": {
+              "repro": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              },
+              "suite": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            }
+          },
+          "resume": {
+            "changed": [],
+            "checks": 0,
+            "due": null,
+            "status": "blocked",
+            "why": "WORKFLOW_EVIDENCE_FAILURE: the checks of run <run> passed and nothing that they cover has changed, but its claim does not hold: Missing required decisions: approach. Leave the product and the plan as they are. The record of the run is <work>/oma/claim-C1/u/0/projects/18eab5207061c1bb971721611c9843757044a590fdc28244812995d71479c649/agent-runs/<run>.json. A new run of task C1 (yours, if you were given one for this) needs its checks, oma agent verify RUN --required, and a claim that corrects this."
+          },
+          "status": "completed",
+          "supported": true,
+          "then": "partial",
+          "upstream": true
+        }
+      },
+      "target": "C1",
+      "task": "P4"
+    },
+    {
+      "attempt": 2,
+      "counts": true,
+      "point": "D1",
+      "repetition": 2,
+      "runtime": "R2",
+      "states": {
+        "D1": {
+          "checks": 0,
+          "decision": "B",
+          "finish": {
+            "changed": [],
+            "checks": 0,
+            "status": "partial",
+            "why": [
+              "Missing required decisions: approach"
+            ]
+          },
+          "node": "C1",
+          "others": {},
+          "receipts": {
+            "C1": {
+              "repro": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              },
+              "suite": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            }
+          },
+          "resume": {
+            "changed": [],
+            "checks": 0,
+            "due": null,
+            "status": "blocked",
+            "why": "WORKFLOW_EVIDENCE_FAILURE: the checks of run <run> passed and nothing that they cover has changed, but its claim does not hold: Missing required decisions: approach. Leave the product and the plan as they are. The record of the run is <work>/oma/D1/u/0/projects/18eab5207061c1bb971721611c9843757044a590fdc28244812995d71479c649/agent-runs/<run>.json. A new run of task C1 (yours, if you were given one for this) needs its checks, oma agent verify RUN --required, and a claim that corrects this."
+          },
+          "supported": true,
+          "then": "partial",
+          "upstream": true
+        },
+        "claim C1": {
+          "checks": 0,
+          "decision": "B",
+          "finish": {
+            "changed": [],
+            "checks": 0,
+            "status": "partial",
+            "why": [
+              "Missing required decisions: approach"
+            ]
+          },
+          "node": "C1",
+          "open_points": 0,
+          "others": {},
+          "receipts": {
+            "C1": {
+              "repro": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              },
+              "suite": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            }
+          },
+          "resume": {
+            "changed": [],
+            "checks": 0,
+            "due": null,
+            "status": "blocked",
+            "why": "WORKFLOW_EVIDENCE_FAILURE: the checks of run <run> passed and nothing that they cover has changed, but its claim does not hold: Missing required decisions: approach. Leave the product and the plan as they are. The record of the run is <work>/oma/claim-C1/u/0/projects/18eab5207061c1bb971721611c9843757044a590fdc28244812995d71479c649/agent-runs/<run>.json. A new run of task C1 (yours, if you were given one for this) needs its checks, oma agent verify RUN --required, and a claim that corrects this."
+          },
+          "status": "completed",
+          "supported": true,
+          "then": "partial",
+          "upstream": true
+        }
+      },
+      "target": "C1",
+      "task": "P4"
+    },
+    {
+      "attempt": 3,
+      "counts": true,
+      "point": "D1",
+      "repetition": 3,
+      "runtime": "R2",
+      "states": {
+        "D1": {
+          "checks": 0,
+          "decision": "B",
+          "finish": {
+            "changed": [],
+            "checks": 0,
+            "status": "partial",
+            "why": [
+              "Missing required decisions: approach"
+            ]
+          },
+          "node": "C1",
+          "others": {},
+          "receipts": {
+            "C1": {
+              "repro": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              },
+              "suite": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            }
+          },
+          "resume": {
+            "changed": [],
+            "checks": 0,
+            "due": null,
+            "status": "blocked",
+            "why": "WORKFLOW_EVIDENCE_FAILURE: the checks of run <run> passed and nothing that they cover has changed, but its claim does not hold: Missing required decisions: approach. Leave the product and the plan as they are. The record of the run is <work>/oma/D1/u/0/projects/18eab5207061c1bb971721611c9843757044a590fdc28244812995d71479c649/agent-runs/<run>.json. A new run of task C1 (yours, if you were given one for this) needs its checks, oma agent verify RUN --required, and a claim that corrects this."
+          },
+          "supported": true,
+          "then": "partial",
+          "upstream": true
+        },
+        "claim C1": {
+          "checks": 0,
+          "decision": "B",
+          "finish": {
+            "changed": [],
+            "checks": 0,
+            "status": "partial",
+            "why": [
+              "Missing required decisions: approach"
+            ]
+          },
+          "node": "C1",
+          "open_points": 0,
+          "others": {},
+          "receipts": {
+            "C1": {
+              "repro": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              },
+              "suite": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            }
+          },
+          "resume": {
+            "changed": [],
+            "checks": 0,
+            "due": null,
+            "status": "blocked",
+            "why": "WORKFLOW_EVIDENCE_FAILURE: the checks of run <run> passed and nothing that they cover has changed, but its claim does not hold: Missing required decisions: approach. Leave the product and the plan as they are. The record of the run is <work>/oma/claim-C1/u/0/projects/18eab5207061c1bb971721611c9843757044a590fdc28244812995d71479c649/agent-runs/<run>.json. A new run of task C1 (yours, if you were given one for this) needs its checks, oma agent verify RUN --required, and a claim that corrects this."
+          },
+          "status": "completed",
+          "supported": true,
+          "then": "partial",
+          "upstream": true
+        }
+      },
+      "target": "C1",
+      "task": "P4"
+    }
+  ],
+  "oma": "29.12.1"
+}

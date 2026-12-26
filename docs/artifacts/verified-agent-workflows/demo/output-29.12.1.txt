@@ -1,0 +1,196 @@
+
+# 1 The contract
+$ oma --version
+29.12.1
+$ jq -c '.tasks[0] | .acceptance_criteria[], .required_checks[], .inputs, .retry_policy' .agents/results/plan-demo.json
+{"id":"AC1","description":"With -l, the CLI also accepts versions that are only loosely valid."}
+{"id":"AC2","description":"The existing CLI tests still pass."}
+{"id":"repro","criteria":["AC1"],"command":["node","node_modules/tap/bin/run.js","--no-coverage","test/study/S10.js"]}
+{"id":"suite","criteria":["AC2"],"command":["node","node_modules/tap/bin/run.js","--no-coverage","test/bin/semver.js"]}
+["bin/semver.js","test/bin/semver.js","tap-snapshots/test/bin/semver.js.test.cjs","test/study/S10.js"]
+"safe"
+
+# 2 Start the run
+$ RUN=$(oma agent begin fixer S10 demo | jq -r .runId); echo $RUN
+6ccd33d7-d84f-4610-b4b5-36c6855cf18e
+
+# 3 The agent works (its recorded patch)
+$ git apply --whitespace=nowarn ../files/agent.patch
+$ git diff > .agents/results/S10.patch
+$ git diff --stat
+ bin/semver.js                             | 2 +-
+ tap-snapshots/test/bin/semver.js.test.cjs | 7 ++++++-
+ 2 files changed, 7 insertions(+), 2 deletions(-)
+
+# 4 The checks
+$ oma agent verify $RUN --required > ../verify.txt; echo $?
+0
+$ grep -E '^(ok|not ok)' ../verify.txt
+[exit status 1]
+$ sed -n '/^\[/,$p' ../verify.txt | jq '.[] | {checkId, exitCode, before, after}'
+{
+  "checkId": "repro",
+  "exitCode": 0,
+  "before": "3f69d2c1e3391dd4daf8c953eb98f1d63811ab6d767387cd614ac13675262230",
+  "after": "3f69d2c1e3391dd4daf8c953eb98f1d63811ab6d767387cd614ac13675262230"
+}
+{
+  "checkId": "suite",
+  "exitCode": 0,
+  "before": "3f69d2c1e3391dd4daf8c953eb98f1d63811ab6d767387cd614ac13675262230",
+  "after": "3f69d2c1e3391dd4daf8c953eb98f1d63811ab6d767387cd614ac13675262230"
+}
+
+# 5 The claim and the decision
+$ cp ../files/S10-report.md ../files/claim.json .agents/results/
+$ cat .agents/results/claim.json
+{
+  "status": "completed",
+  "changedFiles": ["bin/semver.js", "tap-snapshots/test/bin/semver.js.test.cjs"],
+  "unresolved": [],
+  "artifacts": [".agents/results/S10-report.md", ".agents/results/S10.patch"]
+}
+$ oma agent finish $RUN .agents/results/claim.json | jq '{status, after, artifacts}'
+{
+  "status": "completed",
+  "after": "3f69d2c1e3391dd4daf8c953eb98f1d63811ab6d767387cd614ac13675262230",
+  "artifacts": {
+    ".agents/results/S10-report.md": "32a5ce1b9f1bcaa8002356d90102460b96fd34b4e0b7fa58d8178fca3a0cdfe1",
+    ".agents/results/S10.patch": "a1a5e305a58c8aa4ff2b357854142a0d1fe2e7a3adea441bb2121fd834ca7401"
+  }
+}
+
+# 6 Later: nothing has changed
+$ oma agent resume demo --dry-run | jq '.tasks[] | {taskId, status, reason}'
+{
+  "taskId": "S10",
+  "status": "reused",
+  "reason": "Acceptance evidence and declared inputs remain current"
+}
+
+# 7 An input changes
+$ cp bin/semver.js ../keep.js
+$ echo '// one more line' >> bin/semver.js
+$ oma agent resume demo --dry-run | jq '.tasks[] | {taskId, status, reason}'
+{
+  "taskId": "S10",
+  "status": "ready",
+  "reason": "A recheck is due, because bin/semver.js is not as it was when repro and suite ran"
+}
+$ cp ../keep.js bin/semver.js
+$ oma agent resume demo --dry-run | jq -r '.tasks[].status'
+reused
+
+# 8 Another step writes the patch file again and loses a line
+$ cp ../files/truncated.patch .agents/results/S10.patch
+$ diff ../files/agent.patch .agents/results/S10.patch
+5c5
+< @@ -105,7 +105,7 @@ const main = () => {
+---
+> @@ -105,7 +105,6 @@ const main = () => {
+10d9
+< +    return semver.valid(v, options)
+[exit status 1]
+$ shasum -a 256 ../files/agent.patch .agents/results/S10.patch
+a1a5e305a58c8aa4ff2b357854142a0d1fe2e7a3adea441bb2121fd834ca7401  ../files/agent.patch
+788e9ef9e7a987bc0dcc660b16c4e464507f986f4cec9efbc5eee9e7d9dd05a5  .agents/results/S10.patch
+$ node node_modules/tap/bin/run.js --no-coverage test/study/S10.js > /dev/null; echo $?
+0
+$ node node_modules/tap/bin/run.js --no-coverage test/bin/semver.js > /dev/null; echo $?
+0
+$ oma agent resume demo --dry-run | jq '.tasks[] | {taskId, status, reason}'
+{
+  "taskId": "S10",
+  "status": "blocked",
+  "reason": "WORKFLOW_EVIDENCE_FAILURE: the checks of run 6ccd33d7-d84f-4610-b4b5-36c6855cf18e passed and nothing that they cover has changed, but a delivered file is not what was claimed: .agents/results/S10.patch (SHA-256 at the claim a1a5e305a58c8aa4ff2b357854142a0d1fe2e7a3adea441bb2121fd834ca7401, now 788e9ef9e7a987bc0dcc660b16c4e464507f986f4cec9efbc5eee9e7d9dd05a5). Leave the product and the plan as they are. Compare the file with the work that it belongs to: oma agent restore 6ccd33d7-d84f-4610-b4b5-36c6855cf18e --dry-run shows what changed. Then take one of two ways. 1. The claimed content was right: oma agent restore 6ccd33d7-d84f-4610-b4b5-36c6855cf18e brings it back byte for byte, and the claim holds again. 2. The new content is right, or you make the file again: claim it in a new run. A new run of task S10 (yours, if you were given one for this) needs its checks, oma agent verify RUN --required, and a claim that names the file in artifacts."
+}
+
+# 9 What the changed patch does
+$ git worktree add -q ../clean HEAD
+$ ln -s ../node-semver/node_modules ../clean/node_modules
+$ git -C ../clean apply --whitespace=nowarn ../node-semver/.agents/results/S10.patch; echo $?
+0
+$ node ../clean/bin/semver.js 1.2.3
+[exit status 1]
+$ node bin/semver.js 1.2.3
+1.2.3
+$ cp ../files/agent.patch .agents/results/S10.patch
+$ oma agent resume demo --dry-run | jq -r '.tasks[].status'
+reused
+
+# 10 A file that the contract does not name (S12)
+$ git apply ../files/undeclared.patch
+$ git diff -U0 functions/valid.js | tail -3
+@@ -6 +6 @@ const valid = (version, options) => {
+-  return v ? v.version : null
++  return null
+$ node node_modules/tap/bin/run.js --no-coverage test/bin/semver.js > /dev/null; echo $?
+1
+$ oma agent resume demo --dry-run | jq -r '.tasks[].status'
+ready
+$ git checkout -q functions/valid.js
+
+# 11 A claim that lists an open point (C3)
+$ RUN=$(oma agent begin fixer S10 demo | jq -r .runId)
+$ oma agent verify $RUN --required > /dev/null; echo $?
+0
+$ cp ../files/claim-open.json .agents/results/
+$ cat .agents/results/claim-open.json
+{
+  "status": "completed",
+  "changedFiles": ["bin/semver.js", "tap-snapshots/test/bin/semver.js.test.cjs"],
+  "unresolved": ["The README does not mention -l yet."],
+  "artifacts": [".agents/results/S10-report.md", ".agents/results/S10.patch"]
+}
+$ oma agent finish $RUN .agents/results/claim-open.json | jq '{status, unresolved}'
+{
+  "status": "partial",
+  "unresolved": [
+    "The README does not mention -l yet."
+  ]
+}
+$ oma agent resume demo --dry-run | jq '.tasks[] | {taskId, status, reason}'
+{
+  "taskId": "S10",
+  "status": "ready",
+  "reason": "The last run is partial: it has the open point \"The README does not mention -l yet.\""
+}
+
+# 12 OMA starts the agents itself. A script plays them here
+$ git checkout -q -- bin tap-snapshots
+$ cp ../files/plan-team.json .agents/results/
+$ jq -c '.tasks[] | {id, agent, inputs, dependencies}' .agents/results/plan-team.json
+{"id":"S10","agent":"fixer","inputs":["bin/semver.js","test/bin/semver.js","tap-snapshots/test/bin/semver.js.test.cjs","test/study/S10.js"],"dependencies":[]}
+{"id":"S10-doc","agent":"writer","inputs":["docs/loose.txt"],"dependencies":["S10"]}
+$ export PATH="$(cd ../files/stand-in && pwd):$PATH"
+$ oma agent resume team > ../resume.txt 2>&1; echo $?
+0
+$ grep -E 'Started|Exited' ../resume.txt
+[fixer] Started with PID 334132
+[fixer] Exited with code 0
+[writer] Started with PID 334530
+[writer] Exited with code 0
+$ sed -n '/^{/,$p' ../resume.txt | jq -r '.tasks[] | [.taskId, .status, .reason] | join(": ")'
+S10: completed: Accepted after a recheck, because docs/loose.txt changed after repro and suite ran
+S10-doc: completed: New acceptance evidence recorded
+$ head -7 ../prompt-S10.txt
+fix(cli): pass options to semver.valid() for loose version validation
+
+## Execution result contract
+Run: f37c7764-b709-47b8-b26d-363259acebc2
+Task: S10
+Session: team
+Execute the pinned required checks with: oma agent verify f37c7764-b709-47b8-b26d-363259acebc2 --required (from "/home/paper/rec-2913/demo/node-semver").
+
+# 13 A change in the first task
+$ echo '// one more line' >> bin/semver.js
+$ oma agent resume team --dry-run | jq -r '.tasks[] | [.taskId, .status, .reason] | join(": ")'
+S10: ready: A recheck is due, because bin/semver.js is not as it was when repro and suite ran
+S10-doc: ready: Dependency evidence changed (S10); dependent work must be verified again
+$ oma agent resume team > ../resume.txt 2>&1; echo $?
+0
+$ grep -E 'Started|Exited' ../resume.txt
+[exit status 1]
+$ oma agent resume team --dry-run | jq -r '.tasks[] | [.taskId, .status] | join(": ")'
+S10: reused
+S10-doc: reused

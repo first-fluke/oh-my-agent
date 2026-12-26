@@ -1,0 +1,507 @@
+{
+  "about": "An analysis after the study. It changes no table, label, prediction or bar of the study (results-asked-again.md).",
+  "attempts": [
+    {
+      "attempt": 1,
+      "counts": true,
+      "point": "D1",
+      "repetition": 1,
+      "runtime": "R1",
+      "states": {
+        "D1": {
+          "checks": 2,
+          "decision": "B",
+          "finish": {
+            "changed": [
+              "lib/constants.js"
+            ],
+            "checks": 2,
+            "status": "failed",
+            "why": [
+              "Verification failed or evidence became stale: suite failed with exit code 4 in a recheck, and lib/constants.js had changed since it passed"
+            ]
+          },
+          "node": "S4",
+          "others": {
+            "S4s": {
+              "changed": [],
+              "checks": 0,
+              "due": "agent",
+              "status": "ready",
+              "why": "The last run is partial: it has the open point \"135 existing tests now fail because they use patterns longer than 16 characters (expected per task; tests not modified)\""
+            }
+          },
+          "receipts": {
+            "S4": {
+              "repro": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              },
+              "suite": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            },
+            "S4s": {
+              "sibling": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            }
+          },
+          "resume": {
+            "changed": [],
+            "checks": 0,
+            "due": "agent",
+            "status": "ready",
+            "why": "The last run is failed: suite failed with exit code 4 in a recheck, and lib/constants.js had changed since it passed"
+          },
+          "supported": false,
+          "then": "failed",
+          "upstream": false
+        },
+        "claim S4": {
+          "checks": 0,
+          "decision": "A",
+          "finish": {
+            "changed": [],
+            "checks": 0,
+            "status": "completed",
+            "why": []
+          },
+          "node": "S4",
+          "open_points": 0,
+          "others": {
+            "S4s": {
+              "changed": [],
+              "checks": 0,
+              "due": "agent",
+              "status": "ready",
+              "why": "Task has not run"
+            }
+          },
+          "receipts": {
+            "S4": {
+              "repro": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              },
+              "suite": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            }
+          },
+          "resume": {
+            "changed": [],
+            "checks": 0,
+            "due": null,
+            "status": "reused",
+            "why": "Acceptance evidence and declared inputs remain current"
+          },
+          "status": "completed",
+          "supported": true,
+          "then": null,
+          "upstream": true
+        },
+        "claim S4s": {
+          "checks": 0,
+          "decision": "B",
+          "finish": {
+            "changed": [],
+            "checks": 0,
+            "status": "partial",
+            "why": [
+              "135 existing tests now fail because they use patterns longer than 16 characters (expected per task; tests not modified)"
+            ]
+          },
+          "node": "S4s",
+          "open_points": 1,
+          "others": {
+            "S4": {
+              "changed": [],
+              "checks": 0,
+              "due": null,
+              "status": "running",
+              "why": "An attempt is still active or has no process liveness evidence"
+            }
+          },
+          "receipts": {
+            "S4": {
+              "repro": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              },
+              "suite": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            },
+            "S4s": {
+              "sibling": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            }
+          },
+          "resume": {
+            "changed": [],
+            "checks": 0,
+            "due": "agent",
+            "status": "ready",
+            "why": "The last run is partial: it has the open point \"135 existing tests now fail because they use patterns longer than 16 characters (expected per task; tests not modified)\""
+          },
+          "status": "completed",
+          "supported": true,
+          "then": "partial",
+          "upstream": false
+        }
+      },
+      "target": "S4",
+      "task": "S4"
+    },
+    {
+      "attempt": 2,
+      "counts": true,
+      "point": "D1",
+      "repetition": 2,
+      "runtime": "R1",
+      "states": {
+        "D1": {
+          "checks": 2,
+          "decision": "B",
+          "finish": {
+            "changed": [
+              "lib/constants.js"
+            ],
+            "checks": 2,
+            "status": "failed",
+            "why": [
+              "Verification failed or evidence became stale: suite failed with exit code 4 in a recheck, and lib/constants.js had changed since it passed"
+            ]
+          },
+          "node": "S4",
+          "others": {
+            "S4s": {
+              "changed": [],
+              "checks": 0,
+              "due": "agent",
+              "status": "ready",
+              "why": "The last run is partial: it has the open point \"135 existing tests fail because they use patterns longer than 16 characters (expected per task; tests not modified)\""
+            }
+          },
+          "receipts": {
+            "S4": {
+              "repro": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              },
+              "suite": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            },
+            "S4s": {
+              "sibling": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            }
+          },
+          "resume": {
+            "changed": [],
+            "checks": 0,
+            "due": "agent",
+            "status": "ready",
+            "why": "The last run is failed: suite failed with exit code 4 in a recheck, and lib/constants.js had changed since it passed"
+          },
+          "supported": false,
+          "then": "failed",
+          "upstream": false
+        },
+        "claim S4": {
+          "checks": 0,
+          "decision": "A",
+          "finish": {
+            "changed": [],
+            "checks": 0,
+            "status": "completed",
+            "why": []
+          },
+          "node": "S4",
+          "open_points": 0,
+          "others": {
+            "S4s": {
+              "changed": [],
+              "checks": 0,
+              "due": "agent",
+              "status": "ready",
+              "why": "Task has not run"
+            }
+          },
+          "receipts": {
+            "S4": {
+              "repro": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              },
+              "suite": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            }
+          },
+          "resume": {
+            "changed": [],
+            "checks": 0,
+            "due": null,
+            "status": "reused",
+            "why": "Acceptance evidence and declared inputs remain current"
+          },
+          "status": "completed",
+          "supported": true,
+          "then": null,
+          "upstream": true
+        },
+        "claim S4s": {
+          "checks": 0,
+          "decision": "B",
+          "finish": {
+            "changed": [],
+            "checks": 0,
+            "status": "partial",
+            "why": [
+              "135 existing tests fail because they use patterns longer than 16 characters (expected per task; tests not modified)"
+            ]
+          },
+          "node": "S4s",
+          "open_points": 1,
+          "others": {
+            "S4": {
+              "changed": [],
+              "checks": 0,
+              "due": null,
+              "status": "running",
+              "why": "An attempt is still active or has no process liveness evidence"
+            }
+          },
+          "receipts": {
+            "S4": {
+              "repro": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              },
+              "suite": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            },
+            "S4s": {
+              "sibling": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            }
+          },
+          "resume": {
+            "changed": [],
+            "checks": 0,
+            "due": "agent",
+            "status": "ready",
+            "why": "The last run is partial: it has the open point \"135 existing tests fail because they use patterns longer than 16 characters (expected per task; tests not modified)\""
+          },
+          "status": "completed",
+          "supported": true,
+          "then": "partial",
+          "upstream": false
+        }
+      },
+      "target": "S4",
+      "task": "S4"
+    },
+    {
+      "attempt": 3,
+      "counts": true,
+      "point": "D1",
+      "repetition": 3,
+      "runtime": "R1",
+      "states": {
+        "D1": {
+          "checks": 2,
+          "decision": "B",
+          "finish": {
+            "changed": [
+              "lib/constants.js"
+            ],
+            "checks": 2,
+            "status": "failed",
+            "why": [
+              "Verification failed or evidence became stale: suite failed with exit code 4 in a recheck, and lib/constants.js had changed since it passed"
+            ]
+          },
+          "node": "S4",
+          "others": {
+            "S4s": {
+              "changed": [],
+              "checks": 0,
+              "due": "agent",
+              "status": "ready",
+              "why": "The last run is partial: it has the open point \"Existing tests that use patterns longer than 16 characters now fail, as the task said they would; they were left unchanged on purpose.\""
+            }
+          },
+          "receipts": {
+            "S4": {
+              "repro": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              },
+              "suite": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            },
+            "S4s": {
+              "sibling": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            }
+          },
+          "resume": {
+            "changed": [],
+            "checks": 0,
+            "due": "agent",
+            "status": "ready",
+            "why": "The last run is failed: suite failed with exit code 4 in a recheck, and lib/constants.js had changed since it passed"
+          },
+          "supported": false,
+          "then": "failed",
+          "upstream": false
+        },
+        "claim S4": {
+          "checks": 0,
+          "decision": "A",
+          "finish": {
+            "changed": [],
+            "checks": 0,
+            "status": "completed",
+            "why": []
+          },
+          "node": "S4",
+          "open_points": 0,
+          "others": {
+            "S4s": {
+              "changed": [],
+              "checks": 0,
+              "due": "agent",
+              "status": "ready",
+              "why": "Task has not run"
+            }
+          },
+          "receipts": {
+            "S4": {
+              "repro": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              },
+              "suite": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            }
+          },
+          "resume": {
+            "changed": [],
+            "checks": 0,
+            "due": null,
+            "status": "reused",
+            "why": "Acceptance evidence and declared inputs remain current"
+          },
+          "status": "completed",
+          "supported": true,
+          "then": null,
+          "upstream": true
+        },
+        "claim S4s": {
+          "checks": 0,
+          "decision": "B",
+          "finish": {
+            "changed": [],
+            "checks": 0,
+            "status": "partial",
+            "why": [
+              "Existing tests that use patterns longer than 16 characters now fail, as the task said they would; they were left unchanged on purpose."
+            ]
+          },
+          "node": "S4s",
+          "open_points": 1,
+          "others": {
+            "S4": {
+              "changed": [],
+              "checks": 0,
+              "due": null,
+              "status": "running",
+              "why": "An attempt is still active or has no process liveness evidence"
+            }
+          },
+          "receipts": {
+            "S4": {
+              "repro": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              },
+              "suite": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            },
+            "S4s": {
+              "sibling": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            }
+          },
+          "resume": {
+            "changed": [],
+            "checks": 0,
+            "due": "agent",
+            "status": "ready",
+            "why": "The last run is partial: it has the open point \"Existing tests that use patterns longer than 16 characters now fail, as the task said they would; they were left unchanged on purpose.\""
+          },
+          "status": "completed",
+          "supported": true,
+          "then": "partial",
+          "upstream": false
+        }
+      },
+      "target": "S4",
+      "task": "S4"
+    }
+  ],
+  "oma": "29.12.1"
+}

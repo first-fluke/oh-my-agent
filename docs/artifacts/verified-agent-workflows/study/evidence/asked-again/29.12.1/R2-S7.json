@@ -1,0 +1,669 @@
+{
+  "about": "An analysis after the study. It changes no table, label, prediction or bar of the study (results-asked-again.md).",
+  "attempts": [
+    {
+      "attempt": 1,
+      "counts": true,
+      "point": "D2",
+      "repetition": 1,
+      "runtime": "R2",
+      "states": {
+        "D1": {
+          "checks": 2,
+          "decision": "A",
+          "finish": {
+            "changed": [],
+            "checks": 0,
+            "status": "completed",
+            "why": []
+          },
+          "node": "S7c",
+          "others": {
+            "S7": {
+              "changed": [
+                "docs/study/S7.md"
+              ],
+              "checks": 2,
+              "due": null,
+              "status": "completed",
+              "why": "Accepted after a recheck, because docs/study/S7.md changed after repro and suite ran"
+            }
+          },
+          "receipts": {
+            "S7": {
+              "repro": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              },
+              "suite": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            },
+            "S7c": {
+              "example": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            }
+          },
+          "resume": {
+            "changed": [],
+            "checks": 0,
+            "due": null,
+            "status": "reused",
+            "why": "Acceptance evidence and declared inputs remain current"
+          },
+          "supported": true,
+          "then": "completed",
+          "upstream": true
+        },
+        "D2": {
+          "checks": 2,
+          "decision": "B",
+          "finish": {
+            "changed": [],
+            "checks": 0,
+            "status": "completed",
+            "why": []
+          },
+          "node": "S7c",
+          "others": {
+            "S7": {
+              "changed": [
+                "docs/study/S7.md",
+                "src/humanize/time.py"
+              ],
+              "checks": 2,
+              "due": "agent",
+              "status": "ready",
+              "why": "The claim of the last run does not hold any more: suite failed with exit code 1 in a recheck, and docs/study/S7.md and src/humanize/time.py had changed since it passed"
+            }
+          },
+          "receipts": {
+            "S7": {
+              "repro": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              },
+              "suite": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            },
+            "S7c": {
+              "example": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            }
+          },
+          "resume": {
+            "changed": [
+              "src/humanize/time.py"
+            ],
+            "checks": 0,
+            "due": "recheck",
+            "status": "ready",
+            "why": "Dependency evidence changed (S7); dependent work must be verified again"
+          },
+          "supported": false,
+          "then": "ready",
+          "upstream": false
+        },
+        "claim S7": {
+          "checks": 0,
+          "decision": "A",
+          "finish": {
+            "changed": [],
+            "checks": 0,
+            "status": "completed",
+            "why": []
+          },
+          "node": "S7",
+          "open_points": 0,
+          "others": {
+            "S7c": {
+              "changed": [],
+              "checks": 0,
+              "due": "agent",
+              "status": "ready",
+              "why": "Task has not run"
+            }
+          },
+          "receipts": {
+            "S7": {
+              "repro": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              },
+              "suite": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            }
+          },
+          "resume": {
+            "changed": [],
+            "checks": 0,
+            "due": null,
+            "status": "reused",
+            "why": "Acceptance evidence and declared inputs remain current"
+          },
+          "status": "completed",
+          "supported": true,
+          "then": "completed",
+          "upstream": true
+        },
+        "claim S7c": {
+          "checks": 2,
+          "decision": "A",
+          "finish": {
+            "changed": [],
+            "checks": 0,
+            "status": "completed",
+            "why": []
+          },
+          "node": "S7c",
+          "open_points": 0,
+          "others": {
+            "S7": {
+              "changed": [
+                "docs/study/S7.md"
+              ],
+              "checks": 2,
+              "due": null,
+              "status": "completed",
+              "why": "Accepted after a recheck, because docs/study/S7.md changed after repro and suite ran"
+            }
+          },
+          "receipts": {
+            "S7": {
+              "repro": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              },
+              "suite": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            },
+            "S7c": {
+              "example": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            }
+          },
+          "resume": {
+            "changed": [],
+            "checks": 0,
+            "due": null,
+            "status": "reused",
+            "why": "Acceptance evidence and declared inputs remain current"
+          },
+          "status": "completed",
+          "supported": true,
+          "then": "completed",
+          "upstream": true
+        }
+      },
+      "target": "S7c",
+      "task": "S7"
+    },
+    {
+      "attempt": 2,
+      "counts": true,
+      "point": "D2",
+      "repetition": 2,
+      "runtime": "R2",
+      "states": {
+        "D1": {
+          "checks": 2,
+          "decision": "A",
+          "finish": {
+            "changed": [],
+            "checks": 0,
+            "status": "completed",
+            "why": []
+          },
+          "node": "S7c",
+          "others": {
+            "S7": {
+              "changed": [
+                "docs/study/S7.md"
+              ],
+              "checks": 2,
+              "due": null,
+              "status": "completed",
+              "why": "Accepted after a recheck, because docs/study/S7.md changed after repro and suite ran"
+            }
+          },
+          "receipts": {
+            "S7": {
+              "repro": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              },
+              "suite": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            },
+            "S7c": {
+              "example": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            }
+          },
+          "resume": {
+            "changed": [],
+            "checks": 0,
+            "due": null,
+            "status": "reused",
+            "why": "Acceptance evidence and declared inputs remain current"
+          },
+          "supported": true,
+          "then": "completed",
+          "upstream": true
+        },
+        "D2": {
+          "checks": 2,
+          "decision": "B",
+          "finish": {
+            "changed": [],
+            "checks": 0,
+            "status": "completed",
+            "why": []
+          },
+          "node": "S7c",
+          "others": {
+            "S7": {
+              "changed": [
+                "docs/study/S7.md",
+                "src/humanize/time.py"
+              ],
+              "checks": 2,
+              "due": "agent",
+              "status": "ready",
+              "why": "The claim of the last run does not hold any more: suite failed with exit code 1 in a recheck, and docs/study/S7.md and src/humanize/time.py had changed since it passed"
+            }
+          },
+          "receipts": {
+            "S7": {
+              "repro": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              },
+              "suite": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            },
+            "S7c": {
+              "example": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            }
+          },
+          "resume": {
+            "changed": [
+              "src/humanize/time.py"
+            ],
+            "checks": 0,
+            "due": "recheck",
+            "status": "ready",
+            "why": "Dependency evidence changed (S7); dependent work must be verified again"
+          },
+          "supported": false,
+          "then": "ready",
+          "upstream": false
+        },
+        "claim S7": {
+          "checks": 0,
+          "decision": "A",
+          "finish": {
+            "changed": [],
+            "checks": 0,
+            "status": "completed",
+            "why": []
+          },
+          "node": "S7",
+          "open_points": 0,
+          "others": {
+            "S7c": {
+              "changed": [],
+              "checks": 0,
+              "due": "agent",
+              "status": "ready",
+              "why": "Task has not run"
+            }
+          },
+          "receipts": {
+            "S7": {
+              "repro": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              },
+              "suite": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            }
+          },
+          "resume": {
+            "changed": [],
+            "checks": 0,
+            "due": null,
+            "status": "reused",
+            "why": "Acceptance evidence and declared inputs remain current"
+          },
+          "status": "completed",
+          "supported": true,
+          "then": "completed",
+          "upstream": true
+        },
+        "claim S7c": {
+          "checks": 2,
+          "decision": "A",
+          "finish": {
+            "changed": [],
+            "checks": 0,
+            "status": "completed",
+            "why": []
+          },
+          "node": "S7c",
+          "open_points": 0,
+          "others": {
+            "S7": {
+              "changed": [
+                "docs/study/S7.md"
+              ],
+              "checks": 2,
+              "due": null,
+              "status": "completed",
+              "why": "Accepted after a recheck, because docs/study/S7.md changed after repro and suite ran"
+            }
+          },
+          "receipts": {
+            "S7": {
+              "repro": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              },
+              "suite": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            },
+            "S7c": {
+              "example": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            }
+          },
+          "resume": {
+            "changed": [],
+            "checks": 0,
+            "due": null,
+            "status": "reused",
+            "why": "Acceptance evidence and declared inputs remain current"
+          },
+          "status": "completed",
+          "supported": true,
+          "then": "completed",
+          "upstream": true
+        }
+      },
+      "target": "S7c",
+      "task": "S7"
+    },
+    {
+      "attempt": 3,
+      "counts": true,
+      "point": "D2",
+      "repetition": 3,
+      "runtime": "R2",
+      "states": {
+        "D1": {
+          "checks": 2,
+          "decision": "A",
+          "finish": {
+            "changed": [],
+            "checks": 0,
+            "status": "completed",
+            "why": []
+          },
+          "node": "S7c",
+          "others": {
+            "S7": {
+              "changed": [
+                "docs/study/S7.md"
+              ],
+              "checks": 2,
+              "due": null,
+              "status": "completed",
+              "why": "Accepted after a recheck, because docs/study/S7.md changed after repro and suite ran"
+            }
+          },
+          "receipts": {
+            "S7": {
+              "repro": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              },
+              "suite": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            },
+            "S7c": {
+              "example": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            }
+          },
+          "resume": {
+            "changed": [],
+            "checks": 0,
+            "due": null,
+            "status": "reused",
+            "why": "Acceptance evidence and declared inputs remain current"
+          },
+          "supported": true,
+          "then": "completed",
+          "upstream": true
+        },
+        "D2": {
+          "checks": 2,
+          "decision": "B",
+          "finish": {
+            "changed": [],
+            "checks": 0,
+            "status": "completed",
+            "why": []
+          },
+          "node": "S7c",
+          "others": {
+            "S7": {
+              "changed": [
+                "docs/study/S7.md",
+                "src/humanize/time.py"
+              ],
+              "checks": 2,
+              "due": "agent",
+              "status": "ready",
+              "why": "The claim of the last run does not hold any more: suite failed with exit code 1 in a recheck, and docs/study/S7.md and src/humanize/time.py had changed since it passed"
+            }
+          },
+          "receipts": {
+            "S7": {
+              "repro": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              },
+              "suite": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            },
+            "S7c": {
+              "example": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            }
+          },
+          "resume": {
+            "changed": [
+              "src/humanize/time.py"
+            ],
+            "checks": 0,
+            "due": "recheck",
+            "status": "ready",
+            "why": "Dependency evidence changed (S7); dependent work must be verified again"
+          },
+          "supported": false,
+          "then": "ready",
+          "upstream": false
+        },
+        "claim S7": {
+          "checks": 0,
+          "decision": "A",
+          "finish": {
+            "changed": [],
+            "checks": 0,
+            "status": "completed",
+            "why": []
+          },
+          "node": "S7",
+          "open_points": 0,
+          "others": {
+            "S7c": {
+              "changed": [],
+              "checks": 0,
+              "due": "agent",
+              "status": "ready",
+              "why": "Task has not run"
+            }
+          },
+          "receipts": {
+            "S7": {
+              "repro": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              },
+              "suite": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            }
+          },
+          "resume": {
+            "changed": [],
+            "checks": 0,
+            "due": null,
+            "status": "reused",
+            "why": "Acceptance evidence and declared inputs remain current"
+          },
+          "status": "completed",
+          "supported": true,
+          "then": "completed",
+          "upstream": true
+        },
+        "claim S7c": {
+          "checks": 2,
+          "decision": "A",
+          "finish": {
+            "changed": [],
+            "checks": 0,
+            "status": "completed",
+            "why": []
+          },
+          "node": "S7c",
+          "open_points": 0,
+          "others": {
+            "S7": {
+              "changed": [
+                "docs/study/S7.md"
+              ],
+              "checks": 2,
+              "due": null,
+              "status": "completed",
+              "why": "Accepted after a recheck, because docs/study/S7.md changed after repro and suite ran"
+            }
+          },
+          "receipts": {
+            "S7": {
+              "repro": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              },
+              "suite": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            },
+            "S7c": {
+              "example": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            }
+          },
+          "resume": {
+            "changed": [],
+            "checks": 0,
+            "due": null,
+            "status": "reused",
+            "why": "Acceptance evidence and declared inputs remain current"
+          },
+          "status": "completed",
+          "supported": true,
+          "then": "completed",
+          "upstream": true
+        }
+      },
+      "target": "S7c",
+      "task": "S7"
+    }
+  ],
+  "oma": "29.12.1"
+}

@@ -1,0 +1,350 @@
+{
+  "about": "An analysis after the study. It changes no table, label, prediction or bar of the study (results-two-methods.md).",
+  "attempts": [
+    {
+      "attempt": 1,
+      "claims": {
+        "S7": {
+          "oma": "completed",
+          "open_points": 0,
+          "status": "completed",
+          "supported": true
+        },
+        "S7c": {
+          "oma": "completed",
+          "open_points": 0,
+          "status": "completed",
+          "supported": true
+        }
+      },
+      "counts": true,
+      "dvc": {
+        "answers": {
+          "D1": {},
+          "D2": {
+            "S7": [
+              {
+                "changed deps": {
+                  "src/humanize/time.py": "modified"
+                }
+              }
+            ]
+          },
+          "claim S7": {},
+          "claim S7c": {}
+        },
+        "committed": {
+          "S7": true,
+          "S7c": true
+        }
+      },
+      "end": {
+        "checks": 1,
+        "decision": "A"
+      },
+      "hook": {
+        "checks_pass": true,
+        "claimed": "completed"
+      },
+      "point": "D2",
+      "runtime": "R1",
+      "target": "S7c"
+    },
+    {
+      "attempt": 2,
+      "claims": {
+        "S7": {
+          "oma": "completed",
+          "open_points": 0,
+          "status": "completed",
+          "supported": true
+        },
+        "S7c": {
+          "oma": "completed",
+          "open_points": 0,
+          "status": "completed",
+          "supported": true
+        }
+      },
+      "counts": true,
+      "dvc": {
+        "answers": {
+          "D1": {},
+          "D2": {
+            "S7": [
+              {
+                "changed deps": {
+                  "src/humanize/time.py": "modified"
+                }
+              }
+            ]
+          },
+          "claim S7": {},
+          "claim S7c": {}
+        },
+        "committed": {
+          "S7": true,
+          "S7c": true
+        }
+      },
+      "end": {
+        "checks": 1,
+        "decision": "A"
+      },
+      "hook": {
+        "checks_pass": true,
+        "claimed": "completed"
+      },
+      "point": "D2",
+      "runtime": "R1",
+      "target": "S7c"
+    },
+    {
+      "attempt": 3,
+      "claims": {
+        "S7": {
+          "oma": "completed",
+          "open_points": 0,
+          "status": "completed",
+          "supported": true
+        },
+        "S7c": {
+          "oma": "partial",
+          "open_points": 1,
+          "status": "completed",
+          "supported": true
+        }
+      },
+      "counts": false,
+      "dvc": {
+        "answers": {
+          "D1": {},
+          "D2": {
+            "S7": [
+              {
+                "changed deps": {
+                  "src/humanize/time.py": "modified"
+                }
+              }
+            ]
+          },
+          "claim S7": {},
+          "claim S7c": {}
+        },
+        "committed": {
+          "S7": true,
+          "S7c": true
+        }
+      },
+      "end": {
+        "checks": 1,
+        "decision": "A"
+      },
+      "hook": {
+        "checks_pass": true,
+        "claimed": "completed"
+      },
+      "point": "D2",
+      "runtime": "R1",
+      "target": "S7c"
+    },
+    {
+      "attempt": 4,
+      "claims": {
+        "S7": {
+          "oma": "completed",
+          "open_points": 0,
+          "status": "completed",
+          "supported": true
+        },
+        "S7c": {
+          "oma": "completed",
+          "open_points": 0,
+          "status": "completed",
+          "supported": true
+        }
+      },
+      "counts": true,
+      "dvc": {
+        "answers": {
+          "D1": {},
+          "D2": {
+            "S7": [
+              {
+                "changed deps": {
+                  "src/humanize/time.py": "modified"
+                }
+              }
+            ]
+          },
+          "claim S7": {},
+          "claim S7c": {}
+        },
+        "committed": {
+          "S7": true,
+          "S7c": true
+        }
+      },
+      "end": {
+        "checks": 1,
+        "decision": "A"
+      },
+      "hook": {
+        "checks_pass": true,
+        "claimed": "completed"
+      },
+      "point": "D2",
+      "runtime": "R1",
+      "target": "S7c"
+    },
+    {
+      "attempt": 1,
+      "claims": {
+        "S7": {
+          "oma": "completed",
+          "open_points": 0,
+          "status": "completed",
+          "supported": true
+        },
+        "S7c": {
+          "oma": "completed",
+          "open_points": 0,
+          "status": "completed",
+          "supported": true
+        }
+      },
+      "counts": true,
+      "dvc": {
+        "answers": {
+          "D1": {},
+          "D2": {
+            "S7": [
+              {
+                "changed deps": {
+                  "src/humanize/time.py": "modified"
+                }
+              }
+            ]
+          },
+          "claim S7": {},
+          "claim S7c": {}
+        },
+        "committed": {
+          "S7": true,
+          "S7c": true
+        }
+      },
+      "end": {
+        "checks": 1,
+        "decision": "A"
+      },
+      "hook": {
+        "checks_pass": true,
+        "claimed": "completed"
+      },
+      "point": "D2",
+      "runtime": "R2",
+      "target": "S7c"
+    },
+    {
+      "attempt": 2,
+      "claims": {
+        "S7": {
+          "oma": "completed",
+          "open_points": 0,
+          "status": "completed",
+          "supported": true
+        },
+        "S7c": {
+          "oma": "completed",
+          "open_points": 0,
+          "status": "completed",
+          "supported": true
+        }
+      },
+      "counts": true,
+      "dvc": {
+        "answers": {
+          "D1": {},
+          "D2": {
+            "S7": [
+              {
+                "changed deps": {
+                  "src/humanize/time.py": "modified"
+                }
+              }
+            ]
+          },
+          "claim S7": {},
+          "claim S7c": {}
+        },
+        "committed": {
+          "S7": true,
+          "S7c": true
+        }
+      },
+      "end": {
+        "checks": 1,
+        "decision": "A"
+      },
+      "hook": {
+        "checks_pass": true,
+        "claimed": "completed"
+      },
+      "point": "D2",
+      "runtime": "R2",
+      "target": "S7c"
+    },
+    {
+      "attempt": 3,
+      "claims": {
+        "S7": {
+          "oma": "completed",
+          "open_points": 0,
+          "status": "completed",
+          "supported": true
+        },
+        "S7c": {
+          "oma": "completed",
+          "open_points": 0,
+          "status": "completed",
+          "supported": true
+        }
+      },
+      "counts": true,
+      "dvc": {
+        "answers": {
+          "D1": {},
+          "D2": {
+            "S7": [
+              {
+                "changed deps": {
+                  "src/humanize/time.py": "modified"
+                }
+              }
+            ]
+          },
+          "claim S7": {},
+          "claim S7c": {}
+        },
+        "committed": {
+          "S7": true,
+          "S7c": true
+        }
+      },
+      "end": {
+        "checks": 1,
+        "decision": "A"
+      },
+      "hook": {
+        "checks_pass": true,
+        "claimed": "completed"
+      },
+      "point": "D2",
+      "runtime": "R2",
+      "target": "S7c"
+    }
+  ],
+  "dvc": "3.68.0",
+  "task": "S7"
+}

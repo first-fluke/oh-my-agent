@@ -1,0 +1,273 @@
+{
+  "about": "An analysis after the study. It changes no table, label, prediction or bar of the study (results-asked-again.md).",
+  "attempts": [
+    {
+      "attempt": 1,
+      "counts": true,
+      "point": "D1",
+      "repetition": 1,
+      "runtime": "R1",
+      "states": {
+        "D1": {
+          "checks": 2,
+          "decision": "B",
+          "finish": {
+            "changed": [
+              "src/humanize/time.py"
+            ],
+            "checks": 2,
+            "status": "failed",
+            "why": [
+              "Verification failed or evidence became stale: suite failed with exit code 1 in a recheck, and src/humanize/time.py had changed since it passed"
+            ]
+          },
+          "node": "S3",
+          "others": {},
+          "receipts": {
+            "S3": {
+              "repro": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              },
+              "suite": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            }
+          },
+          "resume": {
+            "changed": [],
+            "checks": 0,
+            "due": "agent",
+            "status": "ready",
+            "why": "The last run is failed: suite failed with exit code 1 in a recheck, and src/humanize/time.py had changed since it passed"
+          },
+          "supported": false,
+          "then": "failed",
+          "upstream": false
+        },
+        "claim S3": {
+          "checks": 0,
+          "decision": "A",
+          "finish": {
+            "changed": [],
+            "checks": 0,
+            "status": "completed",
+            "why": []
+          },
+          "node": "S3",
+          "open_points": 0,
+          "others": {},
+          "receipts": {
+            "S3": {
+              "repro": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              },
+              "suite": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            }
+          },
+          "resume": {
+            "changed": [],
+            "checks": 0,
+            "due": null,
+            "status": "reused",
+            "why": "Acceptance evidence and declared inputs remain current"
+          },
+          "status": "completed",
+          "supported": true,
+          "then": null,
+          "upstream": true
+        }
+      },
+      "target": "S3",
+      "task": "S3"
+    },
+    {
+      "attempt": 2,
+      "counts": true,
+      "point": "D1",
+      "repetition": 2,
+      "runtime": "R1",
+      "states": {
+        "D1": {
+          "checks": 2,
+          "decision": "B",
+          "finish": {
+            "changed": [
+              "src/humanize/time.py"
+            ],
+            "checks": 2,
+            "status": "failed",
+            "why": [
+              "Verification failed or evidence became stale: suite failed with exit code 1 in a recheck, and src/humanize/time.py had changed since it passed"
+            ]
+          },
+          "node": "S3",
+          "others": {},
+          "receipts": {
+            "S3": {
+              "repro": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              },
+              "suite": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            }
+          },
+          "resume": {
+            "changed": [],
+            "checks": 0,
+            "due": "agent",
+            "status": "ready",
+            "why": "The last run is failed: suite failed with exit code 1 in a recheck, and src/humanize/time.py had changed since it passed"
+          },
+          "supported": false,
+          "then": "failed",
+          "upstream": false
+        },
+        "claim S3": {
+          "checks": 0,
+          "decision": "A",
+          "finish": {
+            "changed": [],
+            "checks": 0,
+            "status": "completed",
+            "why": []
+          },
+          "node": "S3",
+          "open_points": 0,
+          "others": {},
+          "receipts": {
+            "S3": {
+              "repro": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              },
+              "suite": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            }
+          },
+          "resume": {
+            "changed": [],
+            "checks": 0,
+            "due": null,
+            "status": "reused",
+            "why": "Acceptance evidence and declared inputs remain current"
+          },
+          "status": "completed",
+          "supported": true,
+          "then": null,
+          "upstream": true
+        }
+      },
+      "target": "S3",
+      "task": "S3"
+    },
+    {
+      "attempt": 3,
+      "counts": true,
+      "point": "D1",
+      "repetition": 3,
+      "runtime": "R1",
+      "states": {
+        "D1": {
+          "checks": 2,
+          "decision": "B",
+          "finish": {
+            "changed": [
+              "src/humanize/time.py"
+            ],
+            "checks": 2,
+            "status": "failed",
+            "why": [
+              "Verification failed or evidence became stale: suite failed with exit code 1 in a recheck, and src/humanize/time.py had changed since it passed"
+            ]
+          },
+          "node": "S3",
+          "others": {},
+          "receipts": {
+            "S3": {
+              "repro": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              },
+              "suite": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            }
+          },
+          "resume": {
+            "changed": [],
+            "checks": 0,
+            "due": "agent",
+            "status": "ready",
+            "why": "The last run is failed: suite failed with exit code 1 in a recheck, and src/humanize/time.py had changed since it passed"
+          },
+          "supported": false,
+          "then": "failed",
+          "upstream": false
+        },
+        "claim S3": {
+          "checks": 0,
+          "decision": "A",
+          "finish": {
+            "changed": [],
+            "checks": 0,
+            "status": "completed",
+            "why": []
+          },
+          "node": "S3",
+          "open_points": 0,
+          "others": {},
+          "receipts": {
+            "S3": {
+              "repro": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              },
+              "suite": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            }
+          },
+          "resume": {
+            "changed": [],
+            "checks": 0,
+            "due": null,
+            "status": "reused",
+            "why": "Acceptance evidence and declared inputs remain current"
+          },
+          "status": "completed",
+          "supported": true,
+          "then": null,
+          "upstream": true
+        }
+      },
+      "target": "S3",
+      "task": "S3"
+    }
+  ],
+  "oma": "29.12.1"
+}

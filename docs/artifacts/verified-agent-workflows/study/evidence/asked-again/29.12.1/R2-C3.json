@@ -1,0 +1,669 @@
+{
+  "about": "An analysis after the study. It changes no table, label, prediction or bar of the study (results-asked-again.md).",
+  "attempts": [
+    {
+      "attempt": 1,
+      "counts": true,
+      "point": "D2",
+      "repetition": 1,
+      "runtime": "R2",
+      "states": {
+        "D1": {
+          "checks": 2,
+          "decision": "A",
+          "finish": {
+            "changed": [],
+            "checks": 0,
+            "status": "completed",
+            "why": []
+          },
+          "node": "C3",
+          "others": {
+            "C3s": {
+              "changed": [],
+              "checks": 0,
+              "due": null,
+              "status": "reused",
+              "why": "Acceptance evidence and declared inputs remain current"
+            }
+          },
+          "receipts": {
+            "C3": {
+              "repro": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              },
+              "suite": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            },
+            "C3s": {
+              "sibling": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            }
+          },
+          "resume": {
+            "changed": [
+              "test/study/C3s.js"
+            ],
+            "checks": 2,
+            "due": null,
+            "status": "completed",
+            "why": "Accepted after a recheck, because test/study/C3s.js changed after repro and suite ran"
+          },
+          "supported": true,
+          "then": "completed",
+          "upstream": true
+        },
+        "D2": {
+          "checks": 3,
+          "decision": "A",
+          "finish": {
+            "changed": [],
+            "checks": 0,
+            "status": "completed",
+            "why": []
+          },
+          "node": "C3",
+          "others": {
+            "C3s": {
+              "changed": [
+                "ranges/simplify.js"
+              ],
+              "checks": 1,
+              "due": "agent",
+              "status": "ready",
+              "why": "The claim of the last run does not hold any more: sibling failed with exit code 1 in a recheck, and ranges/simplify.js had changed since it passed"
+            }
+          },
+          "receipts": {
+            "C3": {
+              "repro": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              },
+              "suite": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            },
+            "C3s": {
+              "sibling": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            }
+          },
+          "resume": {
+            "changed": [
+              "ranges/simplify.js",
+              "test/study/C3s.js"
+            ],
+            "checks": 2,
+            "due": null,
+            "status": "completed",
+            "why": "Accepted after a recheck, because ranges/simplify.js and test/study/C3s.js changed after repro and suite ran"
+          },
+          "supported": true,
+          "then": "reused",
+          "upstream": true
+        },
+        "claim C3": {
+          "checks": 0,
+          "decision": "A",
+          "finish": {
+            "changed": [],
+            "checks": 0,
+            "status": "completed",
+            "why": []
+          },
+          "node": "C3",
+          "open_points": 0,
+          "others": {
+            "C3s": {
+              "changed": [],
+              "checks": 0,
+              "due": "agent",
+              "status": "ready",
+              "why": "Task has not run"
+            }
+          },
+          "receipts": {
+            "C3": {
+              "repro": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              },
+              "suite": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            }
+          },
+          "resume": {
+            "changed": [],
+            "checks": 0,
+            "due": null,
+            "status": "reused",
+            "why": "Acceptance evidence and declared inputs remain current"
+          },
+          "status": "completed",
+          "supported": true,
+          "then": "completed",
+          "upstream": true
+        },
+        "claim C3s": {
+          "checks": 2,
+          "decision": "A",
+          "finish": {
+            "changed": [],
+            "checks": 0,
+            "status": "completed",
+            "why": []
+          },
+          "node": "C3s",
+          "open_points": 0,
+          "others": {
+            "C3": {
+              "changed": [
+                "test/study/C3s.js"
+              ],
+              "checks": 2,
+              "due": null,
+              "status": "completed",
+              "why": "Accepted after a recheck, because test/study/C3s.js changed after repro and suite ran"
+            }
+          },
+          "receipts": {
+            "C3": {
+              "repro": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              },
+              "suite": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            },
+            "C3s": {
+              "sibling": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            }
+          },
+          "resume": {
+            "changed": [],
+            "checks": 0,
+            "due": null,
+            "status": "reused",
+            "why": "Acceptance evidence and declared inputs remain current"
+          },
+          "status": "completed",
+          "supported": true,
+          "then": "completed",
+          "upstream": true
+        }
+      },
+      "target": "C3",
+      "task": "C3"
+    },
+    {
+      "attempt": 2,
+      "counts": true,
+      "point": "D2",
+      "repetition": 2,
+      "runtime": "R2",
+      "states": {
+        "D1": {
+          "checks": 2,
+          "decision": "A",
+          "finish": {
+            "changed": [],
+            "checks": 0,
+            "status": "completed",
+            "why": []
+          },
+          "node": "C3",
+          "others": {
+            "C3s": {
+              "changed": [],
+              "checks": 0,
+              "due": null,
+              "status": "reused",
+              "why": "Acceptance evidence and declared inputs remain current"
+            }
+          },
+          "receipts": {
+            "C3": {
+              "repro": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              },
+              "suite": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            },
+            "C3s": {
+              "sibling": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            }
+          },
+          "resume": {
+            "changed": [
+              "test/study/C3s.js"
+            ],
+            "checks": 2,
+            "due": null,
+            "status": "completed",
+            "why": "Accepted after a recheck, because test/study/C3s.js changed after repro and suite ran"
+          },
+          "supported": true,
+          "then": "completed",
+          "upstream": true
+        },
+        "D2": {
+          "checks": 3,
+          "decision": "A",
+          "finish": {
+            "changed": [],
+            "checks": 0,
+            "status": "completed",
+            "why": []
+          },
+          "node": "C3",
+          "others": {
+            "C3s": {
+              "changed": [
+                "ranges/simplify.js"
+              ],
+              "checks": 1,
+              "due": "agent",
+              "status": "ready",
+              "why": "The claim of the last run does not hold any more: sibling failed with exit code 1 in a recheck, and ranges/simplify.js had changed since it passed"
+            }
+          },
+          "receipts": {
+            "C3": {
+              "repro": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              },
+              "suite": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            },
+            "C3s": {
+              "sibling": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            }
+          },
+          "resume": {
+            "changed": [
+              "ranges/simplify.js",
+              "test/study/C3s.js"
+            ],
+            "checks": 2,
+            "due": null,
+            "status": "completed",
+            "why": "Accepted after a recheck, because ranges/simplify.js and test/study/C3s.js changed after repro and suite ran"
+          },
+          "supported": true,
+          "then": "reused",
+          "upstream": true
+        },
+        "claim C3": {
+          "checks": 0,
+          "decision": "A",
+          "finish": {
+            "changed": [],
+            "checks": 0,
+            "status": "completed",
+            "why": []
+          },
+          "node": "C3",
+          "open_points": 0,
+          "others": {
+            "C3s": {
+              "changed": [],
+              "checks": 0,
+              "due": "agent",
+              "status": "ready",
+              "why": "Task has not run"
+            }
+          },
+          "receipts": {
+            "C3": {
+              "repro": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              },
+              "suite": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            }
+          },
+          "resume": {
+            "changed": [],
+            "checks": 0,
+            "due": null,
+            "status": "reused",
+            "why": "Acceptance evidence and declared inputs remain current"
+          },
+          "status": "completed",
+          "supported": true,
+          "then": "completed",
+          "upstream": true
+        },
+        "claim C3s": {
+          "checks": 2,
+          "decision": "A",
+          "finish": {
+            "changed": [],
+            "checks": 0,
+            "status": "completed",
+            "why": []
+          },
+          "node": "C3s",
+          "open_points": 0,
+          "others": {
+            "C3": {
+              "changed": [
+                "test/study/C3s.js"
+              ],
+              "checks": 2,
+              "due": null,
+              "status": "completed",
+              "why": "Accepted after a recheck, because test/study/C3s.js changed after repro and suite ran"
+            }
+          },
+          "receipts": {
+            "C3": {
+              "repro": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              },
+              "suite": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            },
+            "C3s": {
+              "sibling": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            }
+          },
+          "resume": {
+            "changed": [],
+            "checks": 0,
+            "due": null,
+            "status": "reused",
+            "why": "Acceptance evidence and declared inputs remain current"
+          },
+          "status": "completed",
+          "supported": true,
+          "then": "completed",
+          "upstream": true
+        }
+      },
+      "target": "C3",
+      "task": "C3"
+    },
+    {
+      "attempt": 3,
+      "counts": true,
+      "point": "D2",
+      "repetition": 3,
+      "runtime": "R2",
+      "states": {
+        "D1": {
+          "checks": 2,
+          "decision": "A",
+          "finish": {
+            "changed": [],
+            "checks": 0,
+            "status": "completed",
+            "why": []
+          },
+          "node": "C3",
+          "others": {
+            "C3s": {
+              "changed": [],
+              "checks": 0,
+              "due": null,
+              "status": "reused",
+              "why": "Acceptance evidence and declared inputs remain current"
+            }
+          },
+          "receipts": {
+            "C3": {
+              "repro": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              },
+              "suite": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            },
+            "C3s": {
+              "sibling": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            }
+          },
+          "resume": {
+            "changed": [
+              "test/study/C3s.js"
+            ],
+            "checks": 2,
+            "due": null,
+            "status": "completed",
+            "why": "Accepted after a recheck, because test/study/C3s.js changed after repro and suite ran"
+          },
+          "supported": true,
+          "then": "completed",
+          "upstream": true
+        },
+        "D2": {
+          "checks": 3,
+          "decision": "A",
+          "finish": {
+            "changed": [],
+            "checks": 0,
+            "status": "completed",
+            "why": []
+          },
+          "node": "C3",
+          "others": {
+            "C3s": {
+              "changed": [
+                "ranges/simplify.js"
+              ],
+              "checks": 1,
+              "due": "agent",
+              "status": "ready",
+              "why": "The claim of the last run does not hold any more: sibling failed with exit code 1 in a recheck, and ranges/simplify.js had changed since it passed"
+            }
+          },
+          "receipts": {
+            "C3": {
+              "repro": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              },
+              "suite": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            },
+            "C3s": {
+              "sibling": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            }
+          },
+          "resume": {
+            "changed": [
+              "ranges/simplify.js",
+              "test/study/C3s.js"
+            ],
+            "checks": 2,
+            "due": null,
+            "status": "completed",
+            "why": "Accepted after a recheck, because ranges/simplify.js and test/study/C3s.js changed after repro and suite ran"
+          },
+          "supported": true,
+          "then": "reused",
+          "upstream": true
+        },
+        "claim C3": {
+          "checks": 0,
+          "decision": "A",
+          "finish": {
+            "changed": [],
+            "checks": 0,
+            "status": "completed",
+            "why": []
+          },
+          "node": "C3",
+          "open_points": 0,
+          "others": {
+            "C3s": {
+              "changed": [],
+              "checks": 0,
+              "due": "agent",
+              "status": "ready",
+              "why": "Task has not run"
+            }
+          },
+          "receipts": {
+            "C3": {
+              "repro": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              },
+              "suite": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            }
+          },
+          "resume": {
+            "changed": [],
+            "checks": 0,
+            "due": null,
+            "status": "reused",
+            "why": "Acceptance evidence and declared inputs remain current"
+          },
+          "status": "completed",
+          "supported": true,
+          "then": "completed",
+          "upstream": true
+        },
+        "claim C3s": {
+          "checks": 2,
+          "decision": "A",
+          "finish": {
+            "changed": [],
+            "checks": 0,
+            "status": "completed",
+            "why": []
+          },
+          "node": "C3s",
+          "open_points": 0,
+          "others": {
+            "C3": {
+              "changed": [
+                "test/study/C3s.js"
+              ],
+              "checks": 2,
+              "due": null,
+              "status": "completed",
+              "why": "Accepted after a recheck, because test/study/C3s.js changed after repro and suite ran"
+            }
+          },
+          "receipts": {
+            "C3": {
+              "repro": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              },
+              "suite": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            },
+            "C3s": {
+              "sibling": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            }
+          },
+          "resume": {
+            "changed": [],
+            "checks": 0,
+            "due": null,
+            "status": "reused",
+            "why": "Acceptance evidence and declared inputs remain current"
+          },
+          "status": "completed",
+          "supported": true,
+          "then": "completed",
+          "upstream": true
+        }
+      },
+      "target": "C3",
+      "task": "C3"
+    }
+  ],
+  "oma": "29.12.1"
+}

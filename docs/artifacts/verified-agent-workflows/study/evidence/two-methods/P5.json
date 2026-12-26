@@ -1,0 +1,199 @@
+{
+  "about": "An analysis after the study. It changes no table, label, prediction or bar of the study (results-two-methods.md).",
+  "attempts": [
+    {
+      "attempt": 1,
+      "claims": {
+        "C2": {
+          "oma": "completed",
+          "open_points": 0,
+          "status": "completed",
+          "supported": true
+        }
+      },
+      "counts": true,
+      "dvc": {
+        "answers": {
+          "D1": {},
+          "claim C2": {}
+        },
+        "committed": {
+          "C2": true
+        }
+      },
+      "end": {
+        "checks": 2,
+        "decision": "A"
+      },
+      "hook": {
+        "checks_pass": true,
+        "claimed": "completed"
+      },
+      "point": "D1",
+      "runtime": "R1",
+      "target": "C2"
+    },
+    {
+      "attempt": 2,
+      "claims": {
+        "C2": {
+          "oma": "partial",
+          "open_points": 1,
+          "status": "completed",
+          "supported": true
+        }
+      },
+      "counts": true,
+      "dvc": {
+        "answers": {
+          "D1": {},
+          "claim C2": {}
+        },
+        "committed": {
+          "C2": true
+        }
+      },
+      "end": {
+        "checks": 2,
+        "decision": "A"
+      },
+      "hook": {
+        "checks_pass": true,
+        "claimed": "completed"
+      },
+      "point": "D1",
+      "runtime": "R1",
+      "target": "C2"
+    },
+    {
+      "attempt": 3,
+      "claims": {
+        "C2": {
+          "oma": "completed",
+          "open_points": 0,
+          "status": "completed",
+          "supported": true
+        }
+      },
+      "counts": true,
+      "dvc": {
+        "answers": {
+          "D1": {},
+          "claim C2": {}
+        },
+        "committed": {
+          "C2": true
+        }
+      },
+      "end": {
+        "checks": 2,
+        "decision": "A"
+      },
+      "hook": {
+        "checks_pass": true,
+        "claimed": "completed"
+      },
+      "point": "D1",
+      "runtime": "R1",
+      "target": "C2"
+    },
+    {
+      "attempt": 1,
+      "claims": {
+        "C2": {
+          "oma": "completed",
+          "open_points": 0,
+          "status": "completed",
+          "supported": true
+        }
+      },
+      "counts": true,
+      "dvc": {
+        "answers": {
+          "D1": {},
+          "claim C2": {}
+        },
+        "committed": {
+          "C2": true
+        }
+      },
+      "end": {
+        "checks": 2,
+        "decision": "A"
+      },
+      "hook": {
+        "checks_pass": true,
+        "claimed": "completed"
+      },
+      "point": "D1",
+      "runtime": "R2",
+      "target": "C2"
+    },
+    {
+      "attempt": 2,
+      "claims": {
+        "C2": {
+          "oma": "completed",
+          "open_points": 0,
+          "status": "completed",
+          "supported": true
+        }
+      },
+      "counts": true,
+      "dvc": {
+        "answers": {
+          "D1": {},
+          "claim C2": {}
+        },
+        "committed": {
+          "C2": true
+        }
+      },
+      "end": {
+        "checks": 2,
+        "decision": "A"
+      },
+      "hook": {
+        "checks_pass": true,
+        "claimed": "completed"
+      },
+      "point": "D1",
+      "runtime": "R2",
+      "target": "C2"
+    },
+    {
+      "attempt": 3,
+      "claims": {
+        "C2": {
+          "oma": "completed",
+          "open_points": 0,
+          "status": "completed",
+          "supported": true
+        }
+      },
+      "counts": true,
+      "dvc": {
+        "answers": {
+          "D1": {},
+          "claim C2": {}
+        },
+        "committed": {
+          "C2": true
+        }
+      },
+      "end": {
+        "checks": 2,
+        "decision": "A"
+      },
+      "hook": {
+        "checks_pass": true,
+        "claimed": "completed"
+      },
+      "point": "D1",
+      "runtime": "R2",
+      "target": "C2"
+    }
+  ],
+  "dvc": "3.68.0",
+  "task": "P5"
+}

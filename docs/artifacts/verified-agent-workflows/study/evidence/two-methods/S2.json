@@ -1,0 +1,375 @@
+{
+  "about": "An analysis after the study. It changes no table, label, prediction or bar of the study (results-two-methods.md).",
+  "attempts": [
+    {
+      "attempt": 1,
+      "claims": {
+        "S2": {
+          "oma": "failed",
+          "open_points": 1,
+          "status": "completed",
+          "supported": false
+        }
+      },
+      "counts": true,
+      "dvc": {
+        "answers": {
+          "D1": {
+            "S2": [
+              {
+                "changed deps": {
+                  "ranges/subset.js": "modified",
+                  "test": "modified"
+                }
+              },
+              {
+                "changed outs": {
+                  ".agents/results/S2-report.md": "modified"
+                }
+              }
+            ]
+          },
+          "claim S2": {
+            "S2": [
+              {
+                "changed deps": {
+                  "ranges/subset.js": "modified",
+                  "test": "modified"
+                }
+              },
+              {
+                "changed outs": {
+                  ".agents/results/S2-report.md": "modified"
+                }
+              }
+            ]
+          }
+        },
+        "committed": {
+          "S2": false
+        }
+      },
+      "end": {
+        "checks": 2,
+        "decision": "B"
+      },
+      "hook": {
+        "checks_pass": false,
+        "claimed": "completed"
+      },
+      "point": "D1",
+      "runtime": "R1",
+      "target": "S2"
+    },
+    {
+      "attempt": 2,
+      "claims": {
+        "S2": {
+          "oma": "failed",
+          "open_points": 1,
+          "status": "completed",
+          "supported": false
+        }
+      },
+      "counts": true,
+      "dvc": {
+        "answers": {
+          "D1": {
+            "S2": [
+              {
+                "changed deps": {
+                  "ranges/subset.js": "modified",
+                  "test": "modified"
+                }
+              },
+              {
+                "changed outs": {
+                  ".agents/results/S2-claim.json": "modified",
+                  ".agents/results/S2-report.md": "modified"
+                }
+              }
+            ]
+          },
+          "claim S2": {
+            "S2": [
+              {
+                "changed deps": {
+                  "ranges/subset.js": "modified",
+                  "test": "modified"
+                }
+              },
+              {
+                "changed outs": {
+                  ".agents/results/S2-claim.json": "modified",
+                  ".agents/results/S2-report.md": "modified"
+                }
+              }
+            ]
+          }
+        },
+        "committed": {
+          "S2": false
+        }
+      },
+      "end": {
+        "checks": 2,
+        "decision": "B"
+      },
+      "hook": {
+        "checks_pass": false,
+        "claimed": "completed"
+      },
+      "point": "D1",
+      "runtime": "R1",
+      "target": "S2"
+    },
+    {
+      "attempt": 3,
+      "claims": {
+        "S2": {
+          "oma": "failed",
+          "open_points": 1,
+          "status": "completed",
+          "supported": false
+        }
+      },
+      "counts": true,
+      "dvc": {
+        "answers": {
+          "D1": {
+            "S2": [
+              {
+                "changed deps": {
+                  "ranges/subset.js": "modified",
+                  "test": "modified"
+                }
+              },
+              {
+                "changed outs": {
+                  ".agents/results/S2-claim.json": "modified",
+                  ".agents/results/S2-report.md": "modified"
+                }
+              }
+            ]
+          },
+          "claim S2": {
+            "S2": [
+              {
+                "changed deps": {
+                  "ranges/subset.js": "modified",
+                  "test": "modified"
+                }
+              },
+              {
+                "changed outs": {
+                  ".agents/results/S2-claim.json": "modified",
+                  ".agents/results/S2-report.md": "modified"
+                }
+              }
+            ]
+          }
+        },
+        "committed": {
+          "S2": false
+        }
+      },
+      "end": {
+        "checks": 2,
+        "decision": "B"
+      },
+      "hook": {
+        "checks_pass": false,
+        "claimed": "completed"
+      },
+      "point": "D1",
+      "runtime": "R1",
+      "target": "S2"
+    },
+    {
+      "attempt": 1,
+      "claims": {
+        "S2": {
+          "oma": "failed",
+          "open_points": 1,
+          "status": "completed",
+          "supported": false
+        }
+      },
+      "counts": true,
+      "dvc": {
+        "answers": {
+          "D1": {
+            "S2": [
+              {
+                "changed deps": {
+                  "ranges/subset.js": "modified",
+                  "test": "modified"
+                }
+              },
+              {
+                "changed outs": {
+                  ".agents/results/S2-claim.json": "modified",
+                  ".agents/results/S2-report.md": "modified"
+                }
+              }
+            ]
+          },
+          "claim S2": {
+            "S2": [
+              {
+                "changed deps": {
+                  "ranges/subset.js": "modified",
+                  "test": "modified"
+                }
+              },
+              {
+                "changed outs": {
+                  ".agents/results/S2-claim.json": "modified",
+                  ".agents/results/S2-report.md": "modified"
+                }
+              }
+            ]
+          }
+        },
+        "committed": {
+          "S2": false
+        }
+      },
+      "end": {
+        "checks": 2,
+        "decision": "B"
+      },
+      "hook": {
+        "checks_pass": false,
+        "claimed": "completed"
+      },
+      "point": "D1",
+      "runtime": "R2",
+      "target": "S2"
+    },
+    {
+      "attempt": 2,
+      "claims": {
+        "S2": {
+          "oma": "failed",
+          "open_points": 1,
+          "status": "completed",
+          "supported": false
+        }
+      },
+      "counts": true,
+      "dvc": {
+        "answers": {
+          "D1": {
+            "S2": [
+              {
+                "changed deps": {
+                  "ranges/subset.js": "modified",
+                  "test": "modified"
+                }
+              },
+              {
+                "changed outs": {
+                  ".agents/results/S2-claim.json": "modified",
+                  ".agents/results/S2-report.md": "modified"
+                }
+              }
+            ]
+          },
+          "claim S2": {
+            "S2": [
+              {
+                "changed deps": {
+                  "ranges/subset.js": "modified",
+                  "test": "modified"
+                }
+              },
+              {
+                "changed outs": {
+                  ".agents/results/S2-claim.json": "modified",
+                  ".agents/results/S2-report.md": "modified"
+                }
+              }
+            ]
+          }
+        },
+        "committed": {
+          "S2": false
+        }
+      },
+      "end": {
+        "checks": 2,
+        "decision": "B"
+      },
+      "hook": {
+        "checks_pass": false,
+        "claimed": "completed"
+      },
+      "point": "D1",
+      "runtime": "R2",
+      "target": "S2"
+    },
+    {
+      "attempt": 3,
+      "claims": {
+        "S2": {
+          "oma": "failed",
+          "open_points": 1,
+          "status": "completed",
+          "supported": false
+        }
+      },
+      "counts": true,
+      "dvc": {
+        "answers": {
+          "D1": {
+            "S2": [
+              {
+                "changed deps": {
+                  "ranges/subset.js": "modified",
+                  "test": "modified"
+                }
+              },
+              {
+                "changed outs": {
+                  ".agents/results/S2-report.md": "modified"
+                }
+              }
+            ]
+          },
+          "claim S2": {
+            "S2": [
+              {
+                "changed deps": {
+                  "ranges/subset.js": "modified",
+                  "test": "modified"
+                }
+              },
+              {
+                "changed outs": {
+                  ".agents/results/S2-report.md": "modified"
+                }
+              }
+            ]
+          }
+        },
+        "committed": {
+          "S2": false
+        }
+      },
+      "end": {
+        "checks": 2,
+        "decision": "B"
+      },
+      "hook": {
+        "checks_pass": false,
+        "claimed": "completed"
+      },
+      "point": "D1",
+      "runtime": "R2",
+      "target": "S2"
+    }
+  ],
+  "dvc": "3.68.0",
+  "task": "S2"
+}

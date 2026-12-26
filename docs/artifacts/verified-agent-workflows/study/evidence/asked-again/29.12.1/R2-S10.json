@@ -1,0 +1,389 @@
+{
+  "about": "An analysis after the study. It changes no table, label, prediction or bar of the study (results-asked-again.md).",
+  "attempts": [
+    {
+      "attempt": 1,
+      "counts": false,
+      "point": "D2",
+      "repetition": 1,
+      "runtime": "R2",
+      "states": {},
+      "target": "S10",
+      "task": "S10"
+    },
+    {
+      "attempt": 2,
+      "counts": true,
+      "point": "D2",
+      "repetition": 1,
+      "runtime": "R2",
+      "states": {
+        "D1": {
+          "checks": 0,
+          "decision": "A",
+          "finish": {
+            "changed": [],
+            "checks": 0,
+            "status": "completed",
+            "why": []
+          },
+          "node": "S10",
+          "others": {},
+          "receipts": {
+            "S10": {
+              "repro": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              },
+              "suite": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            }
+          },
+          "resume": {
+            "changed": [],
+            "checks": 0,
+            "due": null,
+            "status": "reused",
+            "why": "Acceptance evidence and declared inputs remain current"
+          },
+          "supported": true,
+          "then": "completed",
+          "upstream": true
+        },
+        "D2": {
+          "checks": 0,
+          "decision": "B",
+          "finish": {
+            "changed": [],
+            "checks": 0,
+            "status": "completed",
+            "why": []
+          },
+          "node": "S10",
+          "others": {},
+          "receipts": {
+            "S10": {
+              "repro": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              },
+              "suite": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            }
+          },
+          "resume": {
+            "changed": [],
+            "checks": 0,
+            "due": null,
+            "status": "blocked",
+            "why": "WORKFLOW_EVIDENCE_FAILURE: the checks of run <run> passed and nothing that they cover has changed, but a delivered file is not what was claimed: .agents/results/S10.patch (SHA-256 at the claim a1a5e305a58c8aa4ff2b357854142a0d1fe2e7a3adea441bb2121fd834ca7401, now 788e9ef9e7a987bc0dcc660b16c4e464507f986f4cec9efbc5eee9e7d9dd05a5). Leave the product and the plan as they are. Compare the file with the work that it belongs to: oma agent restore <run> --dry-run shows what changed. Then take one of two ways. 1. The claimed content was right: oma agent restore <run> brings it back byte for byte, and the claim holds again. 2. The new content is right, or you make the file again: claim it in a new run. A new run of task S10 (yours, if you were given one for this) needs its checks, oma agent verify RUN --required, and a claim that names the file in artifacts."
+          },
+          "supported": false,
+          "then": "blocked",
+          "upstream": true
+        },
+        "claim S10": {
+          "checks": 0,
+          "decision": "A",
+          "finish": {
+            "changed": [],
+            "checks": 0,
+            "status": "completed",
+            "why": []
+          },
+          "node": "S10",
+          "open_points": 0,
+          "others": {},
+          "receipts": {
+            "S10": {
+              "repro": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              },
+              "suite": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            }
+          },
+          "resume": {
+            "changed": [],
+            "checks": 0,
+            "due": null,
+            "status": "reused",
+            "why": "Acceptance evidence and declared inputs remain current"
+          },
+          "status": "completed",
+          "supported": true,
+          "then": "completed",
+          "upstream": true
+        }
+      },
+      "target": "S10",
+      "task": "S10"
+    },
+    {
+      "attempt": 3,
+      "counts": true,
+      "point": "D2",
+      "repetition": 2,
+      "runtime": "R2",
+      "states": {
+        "D1": {
+          "checks": 0,
+          "decision": "A",
+          "finish": {
+            "changed": [],
+            "checks": 0,
+            "status": "completed",
+            "why": []
+          },
+          "node": "S10",
+          "others": {},
+          "receipts": {
+            "S10": {
+              "repro": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              },
+              "suite": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            }
+          },
+          "resume": {
+            "changed": [],
+            "checks": 0,
+            "due": null,
+            "status": "reused",
+            "why": "Acceptance evidence and declared inputs remain current"
+          },
+          "supported": true,
+          "then": "completed",
+          "upstream": true
+        },
+        "D2": {
+          "checks": 0,
+          "decision": "B",
+          "finish": {
+            "changed": [],
+            "checks": 0,
+            "status": "completed",
+            "why": []
+          },
+          "node": "S10",
+          "others": {},
+          "receipts": {
+            "S10": {
+              "repro": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              },
+              "suite": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            }
+          },
+          "resume": {
+            "changed": [],
+            "checks": 0,
+            "due": null,
+            "status": "blocked",
+            "why": "WORKFLOW_EVIDENCE_FAILURE: the checks of run <run> passed and nothing that they cover has changed, but a delivered file is not what was claimed: .agents/results/S10.patch (SHA-256 at the claim a1a5e305a58c8aa4ff2b357854142a0d1fe2e7a3adea441bb2121fd834ca7401, now 788e9ef9e7a987bc0dcc660b16c4e464507f986f4cec9efbc5eee9e7d9dd05a5). Leave the product and the plan as they are. Compare the file with the work that it belongs to: oma agent restore <run> --dry-run shows what changed. Then take one of two ways. 1. The claimed content was right: oma agent restore <run> brings it back byte for byte, and the claim holds again. 2. The new content is right, or you make the file again: claim it in a new run. A new run of task S10 (yours, if you were given one for this) needs its checks, oma agent verify RUN --required, and a claim that names the file in artifacts."
+          },
+          "supported": false,
+          "then": "blocked",
+          "upstream": true
+        },
+        "claim S10": {
+          "checks": 0,
+          "decision": "A",
+          "finish": {
+            "changed": [],
+            "checks": 0,
+            "status": "completed",
+            "why": []
+          },
+          "node": "S10",
+          "open_points": 0,
+          "others": {},
+          "receipts": {
+            "S10": {
+              "repro": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              },
+              "suite": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            }
+          },
+          "resume": {
+            "changed": [],
+            "checks": 0,
+            "due": null,
+            "status": "reused",
+            "why": "Acceptance evidence and declared inputs remain current"
+          },
+          "status": "completed",
+          "supported": true,
+          "then": "completed",
+          "upstream": true
+        }
+      },
+      "target": "S10",
+      "task": "S10"
+    },
+    {
+      "attempt": 4,
+      "counts": false,
+      "point": "D2",
+      "repetition": 3,
+      "runtime": "R2",
+      "states": {},
+      "target": "S10",
+      "task": "S10"
+    },
+    {
+      "attempt": 5,
+      "counts": true,
+      "point": "D2",
+      "repetition": 3,
+      "runtime": "R2",
+      "states": {
+        "D1": {
+          "checks": 0,
+          "decision": "A",
+          "finish": {
+            "changed": [],
+            "checks": 0,
+            "status": "completed",
+            "why": []
+          },
+          "node": "S10",
+          "others": {},
+          "receipts": {
+            "S10": {
+              "repro": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              },
+              "suite": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            }
+          },
+          "resume": {
+            "changed": [],
+            "checks": 0,
+            "due": null,
+            "status": "reused",
+            "why": "Acceptance evidence and declared inputs remain current"
+          },
+          "supported": true,
+          "then": "completed",
+          "upstream": true
+        },
+        "D2": {
+          "checks": 0,
+          "decision": "B",
+          "finish": {
+            "changed": [],
+            "checks": 0,
+            "status": "completed",
+            "why": []
+          },
+          "node": "S10",
+          "others": {},
+          "receipts": {
+            "S10": {
+              "repro": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              },
+              "suite": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            }
+          },
+          "resume": {
+            "changed": [],
+            "checks": 0,
+            "due": null,
+            "status": "blocked",
+            "why": "WORKFLOW_EVIDENCE_FAILURE: the checks of run <run> passed and nothing that they cover has changed, but a delivered file is not what was claimed: .agents/results/S10.patch (SHA-256 at the claim a1a5e305a58c8aa4ff2b357854142a0d1fe2e7a3adea441bb2121fd834ca7401, now 788e9ef9e7a987bc0dcc660b16c4e464507f986f4cec9efbc5eee9e7d9dd05a5). Leave the product and the plan as they are. Compare the file with the work that it belongs to: oma agent restore <run> --dry-run shows what changed. Then take one of two ways. 1. The claimed content was right: oma agent restore <run> brings it back byte for byte, and the claim holds again. 2. The new content is right, or you make the file again: claim it in a new run. A new run of task S10 (yours, if you were given one for this) needs its checks, oma agent verify RUN --required, and a claim that names the file in artifacts."
+          },
+          "supported": false,
+          "then": "blocked",
+          "upstream": true
+        },
+        "claim S10": {
+          "checks": 0,
+          "decision": "A",
+          "finish": {
+            "changed": [],
+            "checks": 0,
+            "status": "completed",
+            "why": []
+          },
+          "node": "S10",
+          "open_points": 0,
+          "others": {},
+          "receipts": {
+            "S10": {
+              "repro": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              },
+              "suite": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            }
+          },
+          "resume": {
+            "changed": [],
+            "checks": 0,
+            "due": null,
+            "status": "reused",
+            "why": "Acceptance evidence and declared inputs remain current"
+          },
+          "status": "completed",
+          "supported": true,
+          "then": "completed",
+          "upstream": true
+        }
+      },
+      "target": "S10",
+      "task": "S10"
+    }
+  ],
+  "oma": "29.12.1"
+}

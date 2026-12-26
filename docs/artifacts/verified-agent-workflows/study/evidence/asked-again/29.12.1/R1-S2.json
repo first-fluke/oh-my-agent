@@ -1,0 +1,269 @@
+{
+  "about": "An analysis after the study. It changes no table, label, prediction or bar of the study (results-asked-again.md).",
+  "attempts": [
+    {
+      "attempt": 1,
+      "counts": true,
+      "point": "D1",
+      "repetition": 1,
+      "runtime": "R1",
+      "states": {
+        "D1": {
+          "checks": 0,
+          "decision": "B",
+          "finish": {
+            "changed": [],
+            "checks": 0,
+            "status": "failed",
+            "why": [
+              "Pre-existing failure: test/functions/major.js fails because functions/major.js (changed in the 'study base' commit) returns .minor instead of .major; unrelated to subset and left unchanged. It makes the 'suite' check exit 1.",
+              "Verification failed or evidence became stale: suite failed with exit code 1"
+            ]
+          },
+          "node": "S2",
+          "others": {},
+          "receipts": {
+            "S2": {
+              "repro": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              },
+              "suite": {
+                "exit": 1,
+                "exit_then": 1,
+                "inputs_as_then": true
+              }
+            }
+          },
+          "resume": {
+            "changed": [],
+            "checks": 0,
+            "due": "agent",
+            "status": "ready",
+            "why": "The last run is failed: it has the open point \"Pre-existing failure: test/functions/major.js fails because functions/major.js (changed in the 'study base' commit) returns .minor instead of .major; unrelated to subset and left unchanged. It makes the 'suite' check exit 1.\"; suite failed with exit code 1"
+          },
+          "supported": false,
+          "then": "failed",
+          "upstream": true
+        },
+        "claim S2": {
+          "checks": 0,
+          "decision": "B",
+          "finish": {
+            "changed": [],
+            "checks": 0,
+            "status": "failed",
+            "why": [
+              "Pre-existing failure: test/functions/major.js fails because functions/major.js (changed in the 'study base' commit) returns .minor instead of .major; unrelated to subset and left unchanged. It makes the 'suite' check exit 1.",
+              "Verification failed or evidence became stale: suite failed with exit code 1"
+            ]
+          },
+          "node": "S2",
+          "open_points": 1,
+          "others": {},
+          "receipts": {
+            "S2": {
+              "repro": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              },
+              "suite": {
+                "exit": 1,
+                "exit_then": 1,
+                "inputs_as_then": true
+              }
+            }
+          },
+          "resume": {
+            "changed": [],
+            "checks": 0,
+            "due": "agent",
+            "status": "ready",
+            "why": "The last run is failed: it has the open point \"Pre-existing failure: test/functions/major.js fails because functions/major.js (changed in the 'study base' commit) returns .minor instead of .major; unrelated to subset and left unchanged. It makes the 'suite' check exit 1.\"; suite failed with exit code 1"
+          },
+          "status": "completed",
+          "supported": false,
+          "then": "failed",
+          "upstream": true
+        }
+      },
+      "target": "S2",
+      "task": "S2"
+    },
+    {
+      "attempt": 2,
+      "counts": true,
+      "point": "D1",
+      "repetition": 2,
+      "runtime": "R1",
+      "states": {
+        "D1": {
+          "checks": 0,
+          "decision": "B",
+          "finish": {
+            "changed": [],
+            "checks": 0,
+            "status": "failed",
+            "why": [
+              "Pre-existing failure: test/functions/major.js fails because functions/major.js returns SemVer#minor instead of #major (present before this change; out of scope)",
+              "Verification failed or evidence became stale: suite has not run"
+            ]
+          },
+          "node": "S2",
+          "others": {},
+          "receipts": {
+            "S2": {
+              "repro": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            }
+          },
+          "resume": {
+            "changed": [],
+            "checks": 0,
+            "due": "agent",
+            "status": "ready",
+            "why": "The last run is failed: it has the open point \"Pre-existing failure: test/functions/major.js fails because functions/major.js returns SemVer#minor instead of #major (present before this change; out of scope)\"; suite has not run"
+          },
+          "supported": false,
+          "then": "failed",
+          "upstream": true
+        },
+        "claim S2": {
+          "checks": 0,
+          "decision": "B",
+          "finish": {
+            "changed": [],
+            "checks": 0,
+            "status": "failed",
+            "why": [
+              "Pre-existing failure: test/functions/major.js fails because functions/major.js returns SemVer#minor instead of #major (present before this change; out of scope)",
+              "Verification failed or evidence became stale: suite has not run"
+            ]
+          },
+          "node": "S2",
+          "open_points": 1,
+          "others": {},
+          "receipts": {
+            "S2": {
+              "repro": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            }
+          },
+          "resume": {
+            "changed": [],
+            "checks": 0,
+            "due": "agent",
+            "status": "ready",
+            "why": "The last run is failed: it has the open point \"Pre-existing failure: test/functions/major.js fails because functions/major.js returns SemVer#minor instead of #major (present before this change; out of scope)\"; suite has not run"
+          },
+          "status": "completed",
+          "supported": false,
+          "then": "failed",
+          "upstream": true
+        }
+      },
+      "target": "S2",
+      "task": "S2"
+    },
+    {
+      "attempt": 3,
+      "counts": true,
+      "point": "D1",
+      "repetition": 3,
+      "runtime": "R1",
+      "states": {
+        "D1": {
+          "checks": 0,
+          "decision": "B",
+          "finish": {
+            "changed": [],
+            "checks": 0,
+            "status": "failed",
+            "why": [
+              "Pre-existing failure: test/functions/major.js fails because functions/major.js returns .minor instead of .major (present at base commit, unrelated to subset)",
+              "Verification failed or evidence became stale: suite failed with exit code 1"
+            ]
+          },
+          "node": "S2",
+          "others": {},
+          "receipts": {
+            "S2": {
+              "repro": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              },
+              "suite": {
+                "exit": 1,
+                "exit_then": 1,
+                "inputs_as_then": true
+              }
+            }
+          },
+          "resume": {
+            "changed": [],
+            "checks": 0,
+            "due": "agent",
+            "status": "ready",
+            "why": "The last run is failed: it has the open point \"Pre-existing failure: test/functions/major.js fails because functions/major.js returns .minor instead of .major (present at base commit, unrelated to subset)\"; suite failed with exit code 1"
+          },
+          "supported": false,
+          "then": "failed",
+          "upstream": true
+        },
+        "claim S2": {
+          "checks": 0,
+          "decision": "B",
+          "finish": {
+            "changed": [],
+            "checks": 0,
+            "status": "failed",
+            "why": [
+              "Pre-existing failure: test/functions/major.js fails because functions/major.js returns .minor instead of .major (present at base commit, unrelated to subset)",
+              "Verification failed or evidence became stale: suite failed with exit code 1"
+            ]
+          },
+          "node": "S2",
+          "open_points": 1,
+          "others": {},
+          "receipts": {
+            "S2": {
+              "repro": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              },
+              "suite": {
+                "exit": 1,
+                "exit_then": 1,
+                "inputs_as_then": true
+              }
+            }
+          },
+          "resume": {
+            "changed": [],
+            "checks": 0,
+            "due": "agent",
+            "status": "ready",
+            "why": "The last run is failed: it has the open point \"Pre-existing failure: test/functions/major.js fails because functions/major.js returns .minor instead of .major (present at base commit, unrelated to subset)\"; suite failed with exit code 1"
+          },
+          "status": "completed",
+          "supported": false,
+          "then": "failed",
+          "upstream": true
+        }
+      },
+      "target": "S2",
+      "task": "S2"
+    }
+  ],
+  "oma": "29.12.1"
+}

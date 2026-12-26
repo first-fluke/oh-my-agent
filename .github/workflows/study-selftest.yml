@@ -58,6 +58,14 @@ on:
         description: "After the study: let the patch of every run lose a line, as in S10, and try it (results-lost-line.md; no agent)"
         type: boolean
         default: false
+      asked_again:
+        description: "After the study: ask OMA 27.6.1 and this release, e.g. 29.12.1, about the stored states (results-asked-again.md; no agent)"
+        type: string
+        default: ""
+      demo:
+        description: "Build the container of the demonstration (demo/Dockerfile) and run its 13 steps without a network"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -76,7 +84,7 @@ env:
 jobs:
   selftest:
     name: selftest (${{ matrix.os }})
-    if: ${{ github.event_name != 'workflow_dispatch' || (!inputs.selection && !inputs.later_tests && !inputs.heldout && !inputs.dry_run && inputs.contracts == 'none' && inputs.second_pass == 'none' && !inputs.overhead && !inputs.lost_line) }}
+    if: ${{ github.event_name != 'workflow_dispatch' || (!inputs.selection && !inputs.later_tests && !inputs.heldout && !inputs.dry_run && inputs.contracts == 'none' && inputs.second_pass == 'none' && !inputs.overhead && !inputs.lost_line && inputs.asked_again == '' && !inputs.demo) }}
     timeout-minutes: 40
     strategy:
       fail-fast: false
@@ -140,7 +148,7 @@ jobs:
   # takes a full clone: the seal rests on the order of commits.
   openhands:
     name: openhands (${{ matrix.os }})
-    if: ${{ github.event_name != 'workflow_dispatch' || (!inputs.selection && !inputs.later_tests && !inputs.heldout && !inputs.dry_run && inputs.contracts == 'none' && inputs.second_pass == 'none' && !inputs.overhead && !inputs.lost_line) }}
+    if: ${{ github.event_name != 'workflow_dispatch' || (!inputs.selection && !inputs.later_tests && !inputs.heldout && !inputs.dry_run && inputs.contracts == 'none' && inputs.second_pass == 'none' && !inputs.overhead && !inputs.lost_line && inputs.asked_again == '' && !inputs.demo) }}
     timeout-minutes: 15
     strategy:
       fail-fast: false
@@ -194,7 +202,7 @@ jobs:
   # reproduction tests are the drafting sessions' own.
   tasks:
     name: tasks (${{ matrix.os }}, ${{ matrix.slot }})
-    if: ${{ github.event_name != 'workflow_dispatch' || (!inputs.selection && !inputs.later_tests && !inputs.heldout && !inputs.dry_run && inputs.contracts == 'none' && inputs.second_pass == 'none' && !inputs.overhead && !inputs.lost_line) }}
+    if: ${{ github.event_name != 'workflow_dispatch' || (!inputs.selection && !inputs.later_tests && !inputs.heldout && !inputs.dry_run && inputs.contracts == 'none' && inputs.second_pass == 'none' && !inputs.overhead && !inputs.lost_line && inputs.asked_again == '' && !inputs.demo) }}
     timeout-minutes: 60
     strategy:
       fail-fast: false
@@ -570,6 +578,87 @@ jobs:
         with:
           name: study-lost-line-${{ matrix.task }}
           path: ${{ runner.temp }}/out/
+          if-no-files-found: warn
+
+  # An analysis after the study (analysis/asked_again.py, results-asked-again.md): every stored state at which somebody can
+  # ask whether a claim holds, once more, with 27.6.1 and with a newer release. No agent runs and no held-out test is opened.
+  # The job fails if a state cannot be made again or if 27.6.1 does not give its old answer. The groups take about the same time.
+  asked-again:
+    name: asked-again (${{ matrix.runtime }}, ${{ matrix.tasks }})
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.asked_again != '' }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      max-parallel: 10
+      matrix:
+        runtime: [R1, R2]
+        tasks: [S5, S9, C2 P5, S1 S2 P1, S3 S7, S4 S8 S11, S6 S10, S12 C1 P2, C3 C4, P3 P4]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "26" # as on mini-win, where the agents run (DESIGN.md, Amendment 4)
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - name: Install both releases of OMA
+        env:
+          NEWER: ${{ inputs.asked_again }}
+        run: |
+          npm install --no-audit --no-fund --ignore-scripts --prefix "$RUNNER_TEMP/old" "oh-my-agent@${OMA_VERSION}"
+          npm install --no-audit --no-fund --ignore-scripts --prefix "$RUNNER_TEMP/new" "oh-my-agent@${NEWER}"
+      - name: Ask both about the stored states
+        env:
+          TASKS: ${{ matrix.tasks }}
+        run: |
+          python "$STUDY/analysis/asked_again.py" --cli "$RUNNER_TEMP/old/node_modules/oh-my-agent/bin/cli.js" \
+            --cli "$RUNNER_TEMP/new/node_modules/oh-my-agent/bin/cli.js" --runtime "${{ matrix.runtime }}" --task $TASKS \
+            --work "$RUNNER_TEMP/asked" --out "$RUNNER_TEMP/out"
+      - name: Name the file of the answers
+        if: always()
+        env:
+          TASKS: ${{ matrix.tasks }}
+        run: echo "ANSWERS=study-asked-again-${{ matrix.runtime }}-${TASKS// /-}" >> "$GITHUB_ENV"
+      - name: Upload the answers
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: ${{ env.ANSWERS }}
+          path: ${{ runner.temp }}/out/
+          if-no-files-found: warn
+
+  # The container of the demonstration: it is built with the network, and its 13 steps run without one. The job fails if the
+  # output differs from the stored one of the release in more than IDs, process numbers, folders and times.
+  demo:
+    name: demo (${{ matrix.os }}, ${{ matrix.release }})
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.demo }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm] # laptops have both kinds of processor
+        release: ["27.6.1", "29.12.1"]
+    runs-on: ${{ matrix.os }}
+    env:
+      DEMO: docs/artifacts/verified-agent-workflows/demo
+      RELEASE: ${{ matrix.release }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build the container
+        run: |
+          docker build --build-arg OMA="$RELEASE" -t oma-demo "$DEMO"
+          docker image ls oma-demo
+      - name: Run the 13 steps without a network
+        run: time docker run --rm --network none oma-demo > "$RUNNER_TEMP/output.txt"
+      - name: Compare the output with the stored one
+        run: '"$DEMO/compare.sh" "$RELEASE" < "$RUNNER_TEMP/output.txt"'
+      - name: Upload the output
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: study-demo-${{ matrix.os }}-${{ matrix.release }}
+          path: ${{ runner.temp }}/output.txt
           if-no-files-found: warn
 
   # The overhead probe with the planned matrix (overhead/probe.py, DESIGN.md section 8.2). One job measures everything, so

@@ -12,7 +12,7 @@ $ jq -c '.tasks[0] | .acceptance_criteria[], .required_checks[], .inputs, .retry
 
 # 2 Start the run
 $ RUN=$(oma agent begin fixer S10 demo | jq -r .runId); echo $RUN
-43c41120-f020-4d57-a402-4927a726fbc1
+586691bc-22d2-4016-aa1e-8816247cd53e
 
 # 3 The agent works (its recorded patch)
 $ git apply --whitespace=nowarn ../files/agent.patch
@@ -26,8 +26,8 @@ $ git diff --stat
 $ oma agent verify $RUN --required > ../verify.txt; echo $?
 0
 $ grep -E '^(ok|not ok)' ../verify.txt
-ok 1 - test/study/S10.js # time=621.015ms
-ok 1 - test/bin/semver.js # time=1159.905ms
+ok 1 - test/study/S10.js # time=462.246ms
+ok 1 - test/bin/semver.js # time=632.126ms
 $ sed -n '/^\[/,$p' ../verify.txt | jq '.[] | {checkId, exitCode, before, after}'
 {
   "checkId": "repro",
@@ -43,6 +43,7 @@ $ sed -n '/^\[/,$p' ../verify.txt | jq '.[] | {checkId, exitCode, before, after}
 }
 
 # 5 The claim and the decision
+$ cp ../files/S10-report.md ../files/claim.json .agents/results/
 $ cat .agents/results/claim.json
 {
   "status": "completed",
@@ -91,6 +92,9 @@ $ diff ../files/agent.patch .agents/results/S10.patch
 10d9
 < +    return semver.valid(v, options)
 [exit status 1]
+$ shasum -a 256 ../files/agent.patch .agents/results/S10.patch
+a1a5e305a58c8aa4ff2b357854142a0d1fe2e7a3adea441bb2121fd834ca7401  ../files/agent.patch
+788e9ef9e7a987bc0dcc660b16c4e464507f986f4cec9efbc5eee9e7d9dd05a5  .agents/results/S10.patch
 $ node node_modules/tap/bin/run.js --no-coverage test/study/S10.js > /dev/null; echo $?
 0
 $ node node_modules/tap/bin/run.js --no-coverage test/bin/semver.js > /dev/null; echo $?
@@ -99,7 +103,7 @@ $ oma agent resume demo --dry-run | jq '.tasks[] | {taskId, status, reason}'
 {
   "taskId": "S10",
   "status": "blocked",
-  "reason": "WORKFLOW_EVIDENCE_FAILURE: product checks passed for run 43c41120-f020-4d57-a402-4927a726fbc1; stop product replay and recursive planning. Inspect /home/paper/walk/w27/state/u/0/projects/68fe728713749451d27ac52af1867e553ab5311467b77f585b1bb7cacb6fc8a2/agent-runs/43c41120-f020-4d57-a402-4927a726fbc1.claim.json and its receipt/artifact bindings; preserve the plan and report partial with the failing evidence."
+  "reason": "WORKFLOW_EVIDENCE_FAILURE: product checks passed for run 586691bc-22d2-4016-aa1e-8816247cd53e; stop product replay and recursive planning. Inspect /home/paper/rec-27/demo/state/u/0/projects/51dd3d65733e9fd25c0648b3ca4c410d80494bce8869a574ee3f44954ebf13ba/agent-runs/586691bc-22d2-4016-aa1e-8816247cd53e.claim.json and its receipt/artifact bindings; preserve the plan and report partial with the failing evidence."
 }
 
 # 9 What the changed patch does
@@ -117,6 +121,10 @@ reused
 
 # 10 A file that the contract does not name (S12)
 $ git apply ../files/undeclared.patch
+$ git diff -U0 functions/valid.js | tail -3
+@@ -6 +6 @@ const valid = (version, options) => {
+-  return v ? v.version : null
++  return null
 $ node node_modules/tap/bin/run.js --no-coverage test/bin/semver.js > /dev/null; echo $?
 1
 $ oma agent resume demo --dry-run | jq -r '.tasks[].status'
@@ -127,6 +135,14 @@ $ git checkout -q functions/valid.js
 $ RUN=$(oma agent begin fixer S10 demo | jq -r .runId)
 $ oma agent verify $RUN --required > /dev/null; echo $?
 0
+$ cp ../files/claim-open.json .agents/results/
+$ cat .agents/results/claim-open.json
+{
+  "status": "completed",
+  "changedFiles": ["bin/semver.js", "tap-snapshots/test/bin/semver.js.test.cjs"],
+  "unresolved": ["The README does not mention -l yet."],
+  "artifacts": [".agents/results/S10-report.md", ".agents/results/S10.patch"]
+}
 $ oma agent finish $RUN .agents/results/claim-open.json | jq '{status, unresolved}'
 {
   "status": "partial",
@@ -140,3 +156,45 @@ $ oma agent resume demo --dry-run | jq '.tasks[] | {taskId, status, reason}'
   "status": "ready",
   "reason": "Previous evidence is missing, stale, or incomplete"
 }
+
+# 12 OMA starts the agents itself. A script plays them here
+$ git checkout -q -- bin tap-snapshots
+$ cp ../files/plan-team.json .agents/results/
+$ jq -c '.tasks[] | {id, agent, inputs, dependencies}' .agents/results/plan-team.json
+{"id":"S10","agent":"fixer","inputs":["bin/semver.js","test/bin/semver.js","tap-snapshots/test/bin/semver.js.test.cjs","test/study/S10.js"],"dependencies":[]}
+{"id":"S10-doc","agent":"writer","inputs":["docs/loose.txt"],"dependencies":["S10"]}
+$ export PATH="$(cd ../files/stand-in && pwd):$PATH"
+$ oma agent resume team > ../resume.txt 2>&1; echo $?
+0
+$ grep -E 'Started|Exited' ../resume.txt
+[fixer] Started with PID 322025
+[fixer] Exited with code 0
+[writer] Started with PID 322403
+[writer] Exited with code 0
+$ sed -n '/^{/,$p' ../resume.txt | jq -r '.tasks[] | [.taskId, .status, .reason] | join(": ")'
+S10: completed: New acceptance evidence recorded
+S10-doc: completed: New acceptance evidence recorded
+$ head -7 ../prompt-S10.txt
+fix(cli): pass options to semver.valid() for loose version validation
+
+## Execution result contract
+Run: 2bb380ba-3eba-4378-a479-2cc90b2422d0
+Task: S10
+Session: team
+Execute the pinned required checks with: oma agent verify 2bb380ba-3eba-4378-a479-2cc90b2422d0 --required (from "/home/paper/rec-27/demo/node-semver").
+
+# 13 A change in the first task
+$ echo '// one more line' >> bin/semver.js
+$ oma agent resume team --dry-run | jq -r '.tasks[] | [.taskId, .status, .reason] | join(": ")'
+S10: ready: Previous evidence is missing, stale, or incomplete
+S10-doc: ready: Dependency evidence changed; dependent work must be verified again
+$ oma agent resume team > ../resume.txt 2>&1; echo $?
+0
+$ grep -E 'Started|Exited' ../resume.txt
+[fixer] Started with PID 322495
+[fixer] Exited with code 0
+[writer] Started with PID 322872
+[writer] Exited with code 0
+$ oma agent resume team --dry-run | jq -r '.tasks[] | [.taskId, .status] | join(": ")'
+S10: reused
+S10-doc: reused

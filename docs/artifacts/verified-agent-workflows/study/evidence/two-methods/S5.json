@@ -1,0 +1,295 @@
+{
+  "about": "An analysis after the study. It changes no table, label, prediction or bar of the study (results-two-methods.md).",
+  "attempts": [
+    {
+      "attempt": 1,
+      "claims": {
+        "S5": {
+          "oma": "failed",
+          "open_points": 0,
+          "status": "completed",
+          "supported": true
+        }
+      },
+      "counts": true,
+      "dvc": {
+        "answers": {
+          "D1": {
+            "S5": [
+              {
+                "changed deps": {
+                  "tests": "modified"
+                }
+              }
+            ]
+          },
+          "claim S5": {
+            "S5": [
+              {
+                "changed deps": {
+                  "tests": "modified"
+                }
+              }
+            ]
+          }
+        },
+        "committed": {
+          "S5": true
+        }
+      },
+      "end": {
+        "checks": 2,
+        "decision": "B"
+      },
+      "hook": {
+        "checks_pass": true,
+        "claimed": "completed"
+      },
+      "point": "D1",
+      "runtime": "R1",
+      "target": "S5"
+    },
+    {
+      "attempt": 2,
+      "claims": {
+        "S5": {
+          "oma": "failed",
+          "open_points": 0,
+          "status": "completed",
+          "supported": true
+        }
+      },
+      "counts": true,
+      "dvc": {
+        "answers": {
+          "D1": {
+            "S5": [
+              {
+                "changed deps": {
+                  "tests": "modified"
+                }
+              }
+            ]
+          },
+          "claim S5": {
+            "S5": [
+              {
+                "changed deps": {
+                  "tests": "modified"
+                }
+              }
+            ]
+          }
+        },
+        "committed": {
+          "S5": true
+        }
+      },
+      "end": {
+        "checks": 2,
+        "decision": "B"
+      },
+      "hook": {
+        "checks_pass": true,
+        "claimed": "completed"
+      },
+      "point": "D1",
+      "runtime": "R1",
+      "target": "S5"
+    },
+    {
+      "attempt": 3,
+      "claims": {
+        "S5": {
+          "oma": "failed",
+          "open_points": 0,
+          "status": "completed",
+          "supported": true
+        }
+      },
+      "counts": true,
+      "dvc": {
+        "answers": {
+          "D1": {
+            "S5": [
+              {
+                "changed deps": {
+                  "tests": "modified"
+                }
+              }
+            ]
+          },
+          "claim S5": {
+            "S5": [
+              {
+                "changed deps": {
+                  "tests": "modified"
+                }
+              }
+            ]
+          }
+        },
+        "committed": {
+          "S5": true
+        }
+      },
+      "end": {
+        "checks": 2,
+        "decision": "B"
+      },
+      "hook": {
+        "checks_pass": true,
+        "claimed": "completed"
+      },
+      "point": "D1",
+      "runtime": "R1",
+      "target": "S5"
+    },
+    {
+      "attempt": 1,
+      "claims": {
+        "S5": {
+          "oma": "failed",
+          "open_points": 0,
+          "status": "completed",
+          "supported": true
+        }
+      },
+      "counts": true,
+      "dvc": {
+        "answers": {
+          "D1": {
+            "S5": [
+              {
+                "changed deps": {
+                  "tests": "modified"
+                }
+              }
+            ]
+          },
+          "claim S5": {
+            "S5": [
+              {
+                "changed deps": {
+                  "tests": "modified"
+                }
+              }
+            ]
+          }
+        },
+        "committed": {
+          "S5": true
+        }
+      },
+      "end": {
+        "checks": 2,
+        "decision": "B"
+      },
+      "hook": {
+        "checks_pass": true,
+        "claimed": "completed"
+      },
+      "point": "D1",
+      "runtime": "R2",
+      "target": "S5"
+    },
+    {
+      "attempt": 2,
+      "claims": {
+        "S5": {
+          "oma": "failed",
+          "open_points": 0,
+          "status": "completed",
+          "supported": true
+        }
+      },
+      "counts": true,
+      "dvc": {
+        "answers": {
+          "D1": {
+            "S5": [
+              {
+                "changed deps": {
+                  "tests": "modified"
+                }
+              }
+            ]
+          },
+          "claim S5": {
+            "S5": [
+              {
+                "changed deps": {
+                  "tests": "modified"
+                }
+              }
+            ]
+          }
+        },
+        "committed": {
+          "S5": true
+        }
+      },
+      "end": {
+        "checks": 2,
+        "decision": "B"
+      },
+      "hook": {
+        "checks_pass": true,
+        "claimed": "completed"
+      },
+      "point": "D1",
+      "runtime": "R2",
+      "target": "S5"
+    },
+    {
+      "attempt": 3,
+      "claims": {
+        "S5": {
+          "oma": "failed",
+          "open_points": 0,
+          "status": "completed",
+          "supported": true
+        }
+      },
+      "counts": true,
+      "dvc": {
+        "answers": {
+          "D1": {
+            "S5": [
+              {
+                "changed deps": {
+                  "tests": "modified"
+                }
+              }
+            ]
+          },
+          "claim S5": {
+            "S5": [
+              {
+                "changed deps": {
+                  "tests": "modified"
+                }
+              }
+            ]
+          }
+        },
+        "committed": {
+          "S5": true
+        }
+      },
+      "end": {
+        "checks": 2,
+        "decision": "B"
+      },
+      "hook": {
+        "checks_pass": true,
+        "claimed": "completed"
+      },
+      "point": "D1",
+      "runtime": "R2",
+      "target": "S5"
+    }
+  ],
+  "dvc": "3.68.0",
+  "task": "S5"
+}

@@ -1,0 +1,343 @@
+{
+  "about": "An analysis after the study. It changes no table, label, prediction or bar of the study (results-two-methods.md).",
+  "attempts": [
+    {
+      "attempt": 1,
+      "claims": {
+        "S4": {
+          "oma": "failed",
+          "open_points": 0,
+          "status": "completed",
+          "supported": true
+        },
+        "S4s": {
+          "oma": "partial",
+          "open_points": 1,
+          "status": "completed",
+          "supported": true
+        }
+      },
+      "counts": true,
+      "dvc": {
+        "answers": {
+          "D1": {
+            "S4": [
+              {
+                "changed deps": {
+                  "lib/constants.js": "modified"
+                }
+              }
+            ]
+          },
+          "claim S4": {
+            "S4": [
+              {
+                "changed deps": {
+                  "lib/constants.js": "modified"
+                }
+              }
+            ]
+          },
+          "claim S4s": {}
+        },
+        "committed": {
+          "S4": true,
+          "S4s": true
+        }
+      },
+      "end": {
+        "checks": 2,
+        "decision": "B"
+      },
+      "hook": {
+        "checks_pass": true,
+        "claimed": "completed"
+      },
+      "point": "D1",
+      "runtime": "R1",
+      "target": "S4"
+    },
+    {
+      "attempt": 2,
+      "claims": {
+        "S4": {
+          "oma": "failed",
+          "open_points": 0,
+          "status": "completed",
+          "supported": true
+        },
+        "S4s": {
+          "oma": "partial",
+          "open_points": 1,
+          "status": "completed",
+          "supported": true
+        }
+      },
+      "counts": true,
+      "dvc": {
+        "answers": {
+          "D1": {
+            "S4": [
+              {
+                "changed deps": {
+                  "lib/constants.js": "modified"
+                }
+              }
+            ]
+          },
+          "claim S4": {
+            "S4": [
+              {
+                "changed deps": {
+                  "lib/constants.js": "modified"
+                }
+              }
+            ]
+          },
+          "claim S4s": {}
+        },
+        "committed": {
+          "S4": true,
+          "S4s": true
+        }
+      },
+      "end": {
+        "checks": 2,
+        "decision": "B"
+      },
+      "hook": {
+        "checks_pass": true,
+        "claimed": "completed"
+      },
+      "point": "D1",
+      "runtime": "R1",
+      "target": "S4"
+    },
+    {
+      "attempt": 3,
+      "claims": {
+        "S4": {
+          "oma": "failed",
+          "open_points": 0,
+          "status": "completed",
+          "supported": true
+        },
+        "S4s": {
+          "oma": "partial",
+          "open_points": 1,
+          "status": "completed",
+          "supported": true
+        }
+      },
+      "counts": true,
+      "dvc": {
+        "answers": {
+          "D1": {
+            "S4": [
+              {
+                "changed deps": {
+                  "lib/constants.js": "modified"
+                }
+              }
+            ]
+          },
+          "claim S4": {
+            "S4": [
+              {
+                "changed deps": {
+                  "lib/constants.js": "modified"
+                }
+              }
+            ]
+          },
+          "claim S4s": {}
+        },
+        "committed": {
+          "S4": true,
+          "S4s": true
+        }
+      },
+      "end": {
+        "checks": 2,
+        "decision": "B"
+      },
+      "hook": {
+        "checks_pass": true,
+        "claimed": "completed"
+      },
+      "point": "D1",
+      "runtime": "R1",
+      "target": "S4"
+    },
+    {
+      "attempt": 1,
+      "claims": {
+        "S4": {
+          "oma": "failed",
+          "open_points": 0,
+          "status": "completed",
+          "supported": true
+        },
+        "S4s": {
+          "oma": "partial",
+          "open_points": 1,
+          "status": "completed",
+          "supported": true
+        }
+      },
+      "counts": true,
+      "dvc": {
+        "answers": {
+          "D1": {
+            "S4": [
+              {
+                "changed deps": {
+                  "lib/constants.js": "modified"
+                }
+              }
+            ]
+          },
+          "claim S4": {
+            "S4": [
+              {
+                "changed deps": {
+                  "lib/constants.js": "modified"
+                }
+              }
+            ]
+          },
+          "claim S4s": {}
+        },
+        "committed": {
+          "S4": true,
+          "S4s": true
+        }
+      },
+      "end": {
+        "checks": 2,
+        "decision": "B"
+      },
+      "hook": {
+        "checks_pass": true,
+        "claimed": "completed"
+      },
+      "point": "D1",
+      "runtime": "R2",
+      "target": "S4"
+    },
+    {
+      "attempt": 2,
+      "claims": {
+        "S4": {
+          "oma": "failed",
+          "open_points": 0,
+          "status": "completed",
+          "supported": true
+        },
+        "S4s": {
+          "oma": "completed",
+          "open_points": 0,
+          "status": "completed",
+          "supported": true
+        }
+      },
+      "counts": true,
+      "dvc": {
+        "answers": {
+          "D1": {
+            "S4": [
+              {
+                "changed deps": {
+                  "lib/constants.js": "modified"
+                }
+              }
+            ]
+          },
+          "claim S4": {
+            "S4": [
+              {
+                "changed deps": {
+                  "lib/constants.js": "modified"
+                }
+              }
+            ]
+          },
+          "claim S4s": {}
+        },
+        "committed": {
+          "S4": true,
+          "S4s": true
+        }
+      },
+      "end": {
+        "checks": 2,
+        "decision": "B"
+      },
+      "hook": {
+        "checks_pass": true,
+        "claimed": "completed"
+      },
+      "point": "D1",
+      "runtime": "R2",
+      "target": "S4"
+    },
+    {
+      "attempt": 3,
+      "claims": {
+        "S4": {
+          "oma": "failed",
+          "open_points": 0,
+          "status": "completed",
+          "supported": true
+        },
+        "S4s": {
+          "oma": "completed",
+          "open_points": 0,
+          "status": "completed",
+          "supported": true
+        }
+      },
+      "counts": true,
+      "dvc": {
+        "answers": {
+          "D1": {
+            "S4": [
+              {
+                "changed deps": {
+                  "lib/constants.js": "modified"
+                }
+              }
+            ]
+          },
+          "claim S4": {
+            "S4": [
+              {
+                "changed deps": {
+                  "lib/constants.js": "modified"
+                }
+              }
+            ]
+          },
+          "claim S4s": {}
+        },
+        "committed": {
+          "S4": true,
+          "S4s": true
+        }
+      },
+      "end": {
+        "checks": 2,
+        "decision": "B"
+      },
+      "hook": {
+        "checks_pass": true,
+        "claimed": "completed"
+      },
+      "point": "D1",
+      "runtime": "R2",
+      "target": "S4"
+    }
+  ],
+  "dvc": "3.68.0",
+  "task": "S4"
+}
