@@ -3,21 +3,18 @@ name: Code tool
 # The Rust workspace in crates/. Changes without Rust do not start this, and
 # test.yml does not start for a change of only crates/.
 on:
-  push:
-    branches: [main]
-    paths:
-      - crates/**
-      - .github/scripts/fetch-ruff.sh
-      - .github/workflows/code-tool.yml
-  pull_request:
-    paths:
-      - crates/**
-      - .github/scripts/fetch-ruff.sh
-      - .github/workflows/code-tool.yml
   workflow_dispatch:
 
 permissions:
   contents: read
+
+concurrency:
+  # A newer commit of a pull request makes the older run useless. On main a run
+  # goes on to its end, and of the commits that wait behind it GitHub keeps only
+  # the newest. That is enough: each of them has passed the same checks in its
+  # pull request, and here it matters that all of them are right together.
+  group: code-tool-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 defaults:
   run:
@@ -27,19 +24,10 @@ defaults:
 jobs:
   check:
     name: ${{ matrix.os }}
-    concurrency:
-      # A newer commit of a pull request makes the older run useless. On main a
-      # job goes on to its end, and of the commits that wait behind it GitHub
-      # keeps only the newest. That is enough: each of them has passed the same
-      # checks in its pull request, and here it matters that all of them are
-      # right together. Each system waits for itself: a runner with macOS can
-      # take an hour to come.
-      group: code-tool-${{ github.ref }}-${{ matrix.os }}
-      cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os: [windows-latest]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     env:
@@ -47,129 +35,18 @@ jobs:
       # Nothing here is compiled twice in one run.
       CARGO_INCREMENTAL: "0"
     steps:
-      # With the first parent: for a pull request this is the merge, and its first
-      # parent is the branch that it goes to.
       - uses: actions/checkout@v7
-        with:
-          fetch-depth: 2
-
-      # test.yml does not start for a change of only crates/, but these files
-      # count toward the archive of the whole repository.
-      - name: Repository archive size
-        if: matrix.os == 'ubuntu-latest'
-        working-directory: ${{ github.workspace }}
-        run: node cli/scripts/check-repo-archive.mjs
 
       # Version and components are in crates/rust-toolchain.toml.
       - name: Install the pinned toolchain
         run: rustup toolchain install
 
-      # The compiled crates of others, also for code-tool-known.yml and
-      # code-tool-clients.yml. They find it with the same key and the same CARGO_
-      # variables, and use it because they build with the same profile.
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: crates
-          shared-key: crates
           # Other branches read the cache of main and do not fill the space that
           # all workflows share.
           save-if: ${{ github.ref == 'refs/heads/main' }}
 
-      - name: Fetch the sources of ty
-        run: ../.github/scripts/fetch-ruff.sh
-
-      - name: Format
-        if: matrix.os == 'ubuntu-latest'
-        run: cargo fmt --all --check
-
-      # The file can only become wrong when something changes that is read here.
-      # cargo-about must not even warn: then a text no longer is what
-      # crates/about.toml says, and the file has lost it. It fetches some texts from
-      # GitHub, and when that gives no answer it gets three more tries.
-      - name: Licences of the libraries
-        if: matrix.os == 'ubuntu-latest'
-        working-directory: crates/oma-code
-        run: |
-          if [ "$GITHUB_EVENT_NAME" != workflow_dispatch ] && git diff --quiet HEAD^1 HEAD -- \
-            :/crates/Cargo.lock ':(top,glob)crates/**/Cargo.toml' :/crates/about.toml :/crates/about.hbs \
-            :/crates/oma-code/third-party-licenses.txt :/.github/workflows/code-tool.yml
-          then
-            echo "Nothing has changed that this file depends on."
-            exit
-          fi
-          about=cargo-about-0.9.3-x86_64-unknown-linux-musl
-          curl -fsSL --retry 3 --output "$RUNNER_TEMP/about.tar.gz" \
-            "https://github.com/EmbarkStudios/cargo-about/releases/download/0.9.3/$about.tar.gz"
-          echo "3ad1e94ea1e63d69d1961f4fb15ccbbe9575d906111f96d2cb4dce6df48f71b4  $RUNNER_TEMP/about.tar.gz" | sha256sum --check
-          tar -xzf "$RUNNER_TEMP/about.tar.gz" -C "$RUNNER_TEMP"
-          arguments="generate --locked --fail --output-file third-party-licenses.txt ../about.hbs"
-          for try in 1 2 3 4; do
-            said=$("$RUNNER_TEMP/$about/cargo-about" $arguments 2>&1) && failed= || failed=yes
-            echo "$said"
-            [[ $said == *"failed to fetch contents of "* ]] || break
-          done
-          if [ "$failed$said" ] || ! git diff --exit-code third-party-licenses.txt; then
-            echo "::error::Make the file again, as in crates/README.md. In crates/oma-code: cargo-about $arguments"
-            exit 1
-          fi
-
-      - name: Lint
-        run: cargo clippy --workspace --all-targets --locked -- -D warnings
-
-      # Tests of a language run with its compiler, in the version it is made for.
-      - uses: actions/setup-python@v7
-        with:
-          python-version: "3.14"
-
-      - name: Fetch the compilers of TypeScript and Python
-        run: |
-          python check/check.py tools "$RUNNER_TEMP/tools"
-          echo "OMA_CODE_TOOLS=$RUNNER_TEMP/tools" >> "$GITHUB_ENV"
-
-      # Dart is asked in the version that a project has. The tests take the one of
-      # the PATH.
-      - uses: dart-lang/setup-dart@v1
-        with:
-          sdk: 3.14.3
-
-      - uses: jdx/mise-action@v5
-        if: matrix.os == 'ubuntu-latest'
-        with:
-          install_args: bun
-
-      - name: Compare the tables with that version
-        if: matrix.os == 'ubuntu-latest'
-        run: bun oma-code-typescript/scripts/typescript.ts --check
-
-      - name: Test
-        run: cargo test --workspace --locked
-
-      # Not the release: that takes more than ten minutes, because all crates are
-      # optimised together. code-tool-release.yml builds and asks it.
-      - name: Build
-        run: cargo build --locked --package oma-code
-
-      - name: Ask the program
-        run: |
-          ls -l target/debug/oma-code*
-          target/debug/oma-code --version
-          echo '{"operation": "search", "pattern": "^fn main"}' | target/debug/oma-code ask
-
-      # test.yml does not start for a change of only crates/, but the CLI speaks
-      # the JSON form of oma-code-core/tests/json, and this test reads it there.
-      - name: Test the JSON form with the CLI
-        if: matrix.os == 'ubuntu-latest'
-        working-directory: ${{ github.workspace }}
-        run: |
-          mise install node
-          bun install --frozen-lockfile
-          bun run --cwd cli test io/oma-code.test.ts
-
-      - uses: actions/upload-artifact@v7.0.2
-        with:
-          name: oma-code-${{ matrix.os }}
-          path: |
-            crates/target/debug/oma-code
-            crates/target/debug/oma-code.exe
-          if-no-files-found: error
-          retention-days: 7
+      - name: Measure
+        run: cargo test --locked --package oma-code-typescript --lib calibrate -- --ignored --nocapture

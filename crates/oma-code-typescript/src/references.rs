@@ -976,6 +976,40 @@ mod tests {
         assert_eq!(follow(&files, &["total"]), wanted);
     }
 
+    /// The smallest limits with which the question of the next test has an answer.
+    #[test]
+    #[ignore = "it measures"]
+    fn calibrate() {
+        let test = "references::tests::a_question_close_to_its_limit";
+        for kept in [64_usize << 10, 32 << 20, 1 << 40] {
+            for threads in ["", "2", "8"] {
+                let has_answer = |limit: u32| {
+                    let mut command = helper(test, "ask");
+                    command.env("OMA_KEPT", kept.to_string());
+                    command.env("OMA_LIMIT", limit.to_string());
+                    if !threads.is_empty() {
+                        command.env("RAYON_NUM_THREADS", threads);
+                    }
+                    let said = String::from_utf8(command.output().unwrap().stdout).unwrap();
+                    said.contains("60 uses and 0 open places")
+                };
+                let least = |_| {
+                    let (mut too_low, mut enough) = (20, 1000);
+                    while enough - too_low > 2 {
+                        let middle = (too_low + enough) / 2;
+                        match has_answer(middle) {
+                            true => enough = middle,
+                            false => too_low = middle,
+                        }
+                    }
+                    enough
+                };
+                let found: Vec<u32> = (0..4).map(least).collect();
+                println!("LIMIT kept {kept} threads {threads:?}: {found:?} MB");
+            }
+        }
+    }
+
     /// Here a question needs most of the memory that it may use. When a change makes it need more, it has no answer.
     #[test]
     fn a_question_close_to_its_limit() {
@@ -1006,7 +1040,7 @@ mod tests {
             folder.write(&format!("uses{number}.ts"), &text);
         }
         let context = folder.context_with(Limits {
-            memory_mb,
+            memory_mb: std::env::var("OMA_LIMIT").map_or(memory_mb, |set| set.parse().unwrap()),
             ..Limits::default()
         });
         context.guard(|refusal| {

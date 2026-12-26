@@ -83,7 +83,10 @@ const STAND_INS: &str = "oma-names.d.ts";
 
 /// So many bytes of trees are kept for those who ask for them again, and as many of answers. In a large project all of
 /// them together would take more than the project itself. Tests have less, so that something goes in them, too.
-const KEPT: usize = if cfg!(test) { 64 << 10 } else { 32 << 20 };
+static KEPT: std::sync::LazyLock<usize> = std::sync::LazyLock::new(|| {
+    let set = std::env::var("OMA_KEPT").ok();
+    set.map_or(64 << 10, |set| set.parse().expect("a number of bytes"))
+});
 
 /// What the compiler has said. When it becomes too much all of it goes, and comes again when somebody asks for it.
 struct Kept<K, T> {
@@ -103,7 +106,7 @@ impl<K, T> Default for Kept<K, T> {
 impl<K: Eq + Hash, T> Kept<K, T> {
     fn keep(&mut self, key: K, one: T, bytes: usize) {
         let bytes = bytes + size_of::<(K, T)>();
-        if self.bytes + bytes > KEPT {
+        if self.bytes + bytes > *KEPT {
             *self = Self::default();
         }
         self.bytes += bytes;
@@ -1675,7 +1678,7 @@ mod tests {
         for row in [0, 1, 0, 99] {
             assert_eq!(has_strings(&compiler, &files, row), expected);
             let trees = compiler.files.borrow();
-            assert!(trees.bytes <= KEPT && trees.all.len() < files.len());
+            assert!(trees.bytes <= *KEPT && trees.all.len() < files.len());
         }
     }
 
