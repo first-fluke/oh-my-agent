@@ -6,6 +6,7 @@
 use std::io::{self, Read};
 use std::path::Path;
 use std::process::{Child, ChildStderr, ChildStdin, ChildStdout, Command, ExitStatus, Stdio};
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 use std::thread::{self, JoinHandle};
@@ -79,6 +80,13 @@ impl Process {
         self.memory.enlarge(usual_mb)
     }
 
+    /// Does the program get along with the memory that all questions share? `false`: it uses more than its part, and
+    /// nothing is left for a larger one. Whoever can do the rest of the work with a new one does everybody a favour then.
+    pub fn fits(&self) -> bool {
+        self.memory.uses.load(Ordering::Relaxed) <= self.memory.share().mb()
+            || self.memory.budget.is_none()
+    }
+
     /// Why the program answers no more: the limit at which it was ended, or how it ended by itself and what
     /// it said about that. For whoever finds a pipe to it closed.
     pub fn failure(&self) -> Refusal {
@@ -129,6 +137,8 @@ struct Memory {
     /// Nothing when this computer has no place for it. The limit of the question holds all the same.
     budget: Option<Arc<Budget>>,
     share: Arc<Mutex<Share>>,
+    /// How much it has used the last time that somebody looked, in MB.
+    uses: Arc<AtomicU32>,
 }
 
 impl Memory {
@@ -143,10 +153,11 @@ impl Memory {
 
     /// Whoever has this share uses so much now.
     fn keep_up(&self, mb: u32) {
-        if mb > self.share().mb() {
-            // With some room, because every step costs an open file.
-            self.enlarge(mb + mb / 4 + 25);
+        // With some room, because every step costs an open file. When there is none, the bare need counts.
+        if mb > self.share().mb() && !self.enlarge(mb + mb / 4 + 25) {
+            self.enlarge(mb);
         }
+        self.uses.store(mb, Ordering::Relaxed);
     }
 }
 
@@ -228,6 +239,7 @@ impl Programs {
         let memory = Memory {
             budget,
             share: Arc::new(Mutex::new(share)),
+            uses: Arc::default(),
         };
         memory.enlarge(usual_mb);
         Ok((memory, running))
