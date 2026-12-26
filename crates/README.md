@@ -165,13 +165,13 @@ the packages once. It goes on with that after the refusal, and the next question
 With `--timeout` the host has another limit.
 
 A reply is text. Its first line says whether it is complete, and what could not be decided comes before the
-rest:
+rest. The reason stands once in a file, above the places that have it:
 
 ```
 INCOMPLETE: 1 use in 1 file. 1 place could not be decided and can belong to the answer. Look at it:
 
-shop/report.py
-9:18:     return order.total() (the type of `order` is not known)
+shop/report.py, the type of `order` is not known:
+9:18:     return order.total()
 
 Found:
 

@@ -118,8 +118,8 @@ fn what_is_open_comes_first() {
         "INCOMPLETE: 1 use in 1 file. 2 places could not be decided and can belong to the answer. \
         Look at them:
 
-b.py
-9:18:     return x.total() (the type of `x` is not known)
+b.py, the type of `x` is not known:
+9:18:     return x.total()
 
 c.py
 cannot read c.py: Permission denied
@@ -138,6 +138,46 @@ b.py
     let cut = Results::Files(vec![path("a.ts"), path("b.ts")]);
     let expected = "INCOMPLETE: 2 files, and 40 more that `limit` left out.\n\na.ts\nb.ts\n";
     assert_eq!(incomplete(cut, vec![], 40), expected);
+}
+
+#[test]
+fn a_reason_stands_once_in_a_file() {
+    let open = |file: &str, line: u32, message: &str| Shown {
+        item: Open::at(path(file), at(line, 7), Why::Untyped, message),
+        text: Some(format!("line {line}")),
+    };
+    let whole = Shown {
+        item: Open::file(path("b.ts"), Why::Unread, "nobody can read it"),
+        text: None,
+    };
+    let open = vec![
+        open("a.ts", 1, "no type"),
+        open("a.ts", 2, "no type"),
+        whole,
+        open("b.ts", 1, "no type"),
+        open("b.ts", 2, "no module"),
+        open("b.ts", 3, "no type"),
+        open("c.ts", 4, "no type"),
+    ];
+    let expected =
+        "INCOMPLETE: no uses. 7 places could not be decided and can belong to the answer. Look at them:
+
+a.ts, no type:
+1:7: line 1
+2:7: line 2
+
+b.ts
+nobody can read it
+no type:
+1:7: line 1
+3:7: line 3
+no module:
+2:7: line 2
+
+c.ts, no type:
+4:7: line 4
+";
+    assert_eq!(incomplete(Results::Uses(vec![]), open, 0), expected);
 }
 
 #[test]
