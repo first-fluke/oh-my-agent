@@ -27,7 +27,7 @@ oma-code-typescript = { path = "oma-code-typescript" }
 ignore = "0.4.35"
 libc = "0.2.192"
 memchr = "2.8.4"
-mimalloc = { version = "3.7.3", features = ["override"] }
+mimalloc = { version = "3.7.3", features = ["no_thp", "override"] }
 regex = "1.13.2"
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = { version = "1.0.157", features = ["raw_value"] }
