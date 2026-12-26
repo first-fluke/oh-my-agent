@@ -878,7 +878,7 @@ fn what_the_server_says_about_a_folder() {
     let sdk = Sdk::of(&context).unwrap();
     let arena = Arena::default();
     let world = World::new(&arena, &context, None, None);
-    let mut analyzer = Analyzer::start(&context, &sdk, true).unwrap();
+    let mut analyzer = Analyzer::start(&context, &sdk, State::of(sdk.number()), true).unwrap();
     let mut about = |folder: &str| {
         let folder = format!("{}/{folder}", world.root());
         let said = analyzer.check_folder(&folder).unwrap();
