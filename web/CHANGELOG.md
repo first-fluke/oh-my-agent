@@ -1,5 +1,17 @@
 # Changelog
 
+## [20.8.0](https://github.com/first-fluke/oh-my-agent/compare/web-v20.7.0...web-v20.8.0) (2026-12-26)
+
+
+### Features
+
+* **cli:** let a claim say what blocks it and what is only a note ([#1694](https://github.com/first-fluke/oh-my-agent/issues/1694)) ([100c903](https://github.com/first-fluke/oh-my-agent/commit/100c90362fee33b7626ad84ed850b00fc6fd3ef9))
+
+
+### Bug Fixes
+
+* **cli:** leave a file that another run has claimed, and remove old copies ([#1695](https://github.com/first-fluke/oh-my-agent/issues/1695)) ([49c0552](https://github.com/first-fluke/oh-my-agent/commit/49c0552d4dceb3a173efe868c3b298ec265ae6e4))
+
 ## [20.7.0](https://github.com/first-fluke/oh-my-agent/compare/web-v20.6.0...web-v20.7.0) (2026-12-26)
 
 
