@@ -420,7 +420,8 @@ Those of `oma-code-dart` need a Dart SDK, because a project is asked about with 
 
 [`check`](check/README.md) has 1,885 answers that are known, about six public repositories, and a script
 that asks the program for them. The workflow `code-tool-known.yml` runs it on Linux and Windows, and
-`check/expected.json` says what is not right yet.
+`check/expected.json` says what is not right yet. For a change of only one language's crate it leaves the others out,
+and the name of its last job says which.
 
 The workflow `code-tool-compare.yml` asks who uses random declarations in TypeScript, and compares each answer
 with the complete compiler. It also asks where random names are declared and what is wrong in random files, and

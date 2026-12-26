@@ -3,7 +3,8 @@ name: Code tool, known questions
 # Asks the program of crates/ the questions of crates/check, whose answers are
 # known. Each job takes one repository on one system, all at the same time. A
 # pull request asks all six on Linux and four on Windows, main asks all of them
-# on both.
+# on both. When only the crate of one language has changed, the questions about
+# the others are left out, and the name of the last job says so.
 on:
   push:
     branches: [main]
@@ -35,10 +36,11 @@ permissions:
   contents: read
 
 concurrency:
-  # A newer commit of a pull request makes the older run useless. Each run on
-  # main has a group of its own, as in code-tool.yml, and so has a run for
-  # another workflow, whose name github.workflow then is.
-  group: code-tool-known-${{ github.workflow }}-${{ github.ref == 'refs/heads/main' && github.run_id || github.ref }}
+  # A newer commit of a pull request makes the older run useless. Main has one
+  # group, as in code-tool.yml: of the runs that wait only the newest stays, and
+  # it asks for all commits since the last run that was right. A run for another
+  # workflow has a group of its own.
+  group: code-tool-known-${{ inputs.programs && github.run_id || github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 defaults:
@@ -46,6 +48,41 @@ defaults:
     shell: bash
 
 jobs:
+  needed:
+    name: What to ask
+    if: ${{ !inputs.programs }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      languages: ${{ steps.changed.outputs.languages }}
+      repositories: ${{ steps.changed.outputs.repositories }}
+      name: ${{ steps.changed.outputs.name }}
+    steps:
+      # For a pull request this is the merge, whose first parent is the branch
+      # that it goes to.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+
+      # Without a commit to compare with, everything is asked.
+      - id: changed
+        name: What has changed
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUNS: repos/${{ github.repository }}/actions/workflows/code-tool-known.yml/runs
+        run: |
+          before=
+          case "$GITHUB_EVENT_NAME" in
+            pull_request) before=$(git rev-parse HEAD^1) ;;
+            push)
+              before=$(gh api "$RUNS?branch=main&event=push&status=success&per_page=1" --jq '.workflow_runs[0].head_sha // empty' || true)
+              [ -z "$before" ] || git fetch --quiet --depth 1 origin "$before" || before= ;;
+          esac
+          echo "Compared with ${before:-nothing}"
+          if [ -n "$before" ]; then git diff --name-only --no-renames "$before" HEAD; fi > files.txt
+          grep '^crates/' files.txt || true
+          python3 crates/check/check.py changed < files.txt | tee -a "$GITHUB_OUTPUT"
+
   binary:
     name: Program for ${{ matrix.os }}
     if: ${{ !inputs.programs }}
@@ -84,13 +121,13 @@ jobs:
 
   known:
     name: ${{ matrix.repo }} on ${{ matrix.os }}
-    needs: binary
+    needs: [needed, binary]
     if: ${{ !failure() && !cancelled() }}
     strategy:
       fail-fast: false
       matrix:
         os: ${{ fromJSON(inputs.os || '["ubuntu-latest", "windows-latest"]') }}
-        repo: ${{ fromJSON(inputs.repos || '["base", "typeorm", "excalidraw", "litestar", "opentelemetry-python", "localsend"]') }}
+        repo: ${{ fromJSON(inputs.repos || needs.needed.outputs.repositories) }}
         pull_request:
           - ${{ github.event_name == 'pull_request' }}
         # One for each language is left for a pull request, and base, whose
@@ -168,13 +205,16 @@ jobs:
           name: ${{ inputs.programs || 'known-program-' }}${{ matrix.os }}
           path: .known/bin
 
+      # Another workflow names no languages, and then all of them are asked.
       - name: Ask
+        env:
+          LANGUAGES: ${{ needs.needed.outputs.languages }}
         run: |
           chmod +x .known/bin/oma-code* || true
           python crates/check/check.py tools "$OMA_CODE_TOOLS"
           python crates/check/check.py run --many \
             --binary "$(ls .known/bin/oma-code*)" \
-            --repo "${{ matrix.repo }}" --trees "$TREES" \
+            --repo "${{ matrix.repo }}" --lang "$LANGUAGES" --trees "$TREES" \
             --out "results/${{ matrix.repo }}.jsonl"
 
       - if: always()
@@ -187,12 +227,17 @@ jobs:
 
   # All parts together, and whether expected.json only got shorter.
   verdict:
-    name: All together
-    needs: known
+    name: ${{ needs.needed.outputs.name || 'All together' }}
+    needs: [needed, known]
     if: ${{ !cancelled() && !inputs.programs }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
+      - name: What was asked
+        env:
+          NAME: ${{ needs.needed.outputs.name }}
+        run: echo "# $NAME" >> "$GITHUB_STEP_SUMMARY"
+
       - uses: actions/checkout@v7
 
       - uses: actions/setup-python@v7
