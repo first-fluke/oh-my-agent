@@ -229,11 +229,12 @@ function searchWords(bin: string, args: string[]): string[] {
     return option < 0 ? [] : args.slice(option + 1, option + 2);
   }
   if (bin === "find") {
-    // `-L` and the like stand in front of the folders, `-name` behind them.
-    const start = args.findIndex((arg) => !/^-(?:[HLPEXdsx]+|O\d)$/.test(arg));
-    const words = start < 0 ? [] : args.slice(start);
-    const end = words.findIndex((word) => /^[-(!]/.test(word));
-    return end < 0 ? words : words.slice(0, end);
+    // `-L` and the like stand in front of the folders, `-name` behind them. The
+    // word after `-f` is a folder (macOS), the one after `-D` is none (Linux).
+    const isOption = (arg: string) => /^-(?:[HLPEXdsx]+|O\d|[fD])$/.test(arg);
+    const end = args.findIndex((arg) => /^[-(!]/.test(arg) && !isOption(arg));
+    const front = end < 0 ? args : args.slice(0, end);
+    return front.filter((arg, i) => !isOption(arg) && front[i - 1] !== "-D");
   }
   // Common options whose value is a separate word. The caller drops the value
   // of any other one, unless a path of that name exists.
