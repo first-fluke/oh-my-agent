@@ -2,7 +2,7 @@
 //! because hosts cut off the end of a long text.
 
 use std::borrow::Cow;
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::iter::zip;
 
 use oma_code_core::question::{Files, Question, Search, Symbols};
@@ -85,7 +85,8 @@ fn show(
     let (noun, items) = items(question, results);
     let mut page = String::new();
     if !open.is_empty() {
-        let places: Vec<_> = open.iter().map(open_place).collect();
+        let files = open.chunk_by(|one, next| one.item.path == next.item.path);
+        let places: Vec<_> = files.flat_map(open_places).collect();
         let shown = fill(&mut page, &places, MOST_OPEN);
         if shown < open.len() {
             page.push_str(&format!("\n… and {} more\n", open.len() - shown));
@@ -350,17 +351,31 @@ fn declaration(found: &Shown<Declaration>) -> Item<'_> {
     }
 }
 
-/// With the reason, because it often says where to look.
-fn open_place(open: &Shown<Open>) -> Item<'_> {
-    let message = &open.item.message;
-    let text = match open.item.at {
-        Some(at) => format!("{} ({message})", shown(at, open.text.as_deref())),
-        None => message.clone(),
-    };
-    Item {
-        file: open.item.path.as_str().into(),
-        text,
+/// What is open in one file. The reason often says where to look, and stands once above all places that have it.
+fn open_places(open: &[Shown<Open>]) -> Vec<Item<'_>> {
+    let mut first = BTreeMap::new();
+    for (number, open) in open.iter().enumerate() {
+        first.entry(&open.item.message).or_insert(number);
     }
+    let mut open: Vec<_> = open.iter().enumerate().collect();
+    open.sort_by_key(|(_, open)| first[&open.item.message]);
+    let items = open.into_iter().map(|(number, open)| {
+        let Open { path, message, .. } = &open.item;
+        let mut item = Item {
+            file: path.as_str().into(),
+            text: message.clone(),
+        };
+        if let Some(at) = open.item.at {
+            item.text = shown(at, open.text.as_deref());
+            if first.len() == 1 {
+                item.file = format!("{path}, {message}:").into();
+            } else if first[message] == number {
+                item.text.insert_str(0, &format!("{message}:\n"));
+            }
+        }
+        item
+    });
+    items.collect()
 }
 
 fn symbol(symbol: &Symbol) -> Item<'_> {
