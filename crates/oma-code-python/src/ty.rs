@@ -173,6 +173,7 @@ impl<'c> Ty<'c> {
             environment: environment.map(in_unicode).transpose()?,
             own: setup.options["configuration"].take(),
             is_steady,
+            is_brief: setup.is_brief,
             limit_mb: context.limits().memory_mb,
             used_mb: own_memory_mb,
         };
@@ -776,6 +777,7 @@ mod tests {
             options,
             environment: None,
             installed: None,
+            is_brief: false,
             temporary: vec![],
         }
     }

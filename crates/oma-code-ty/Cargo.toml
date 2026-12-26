@@ -26,6 +26,7 @@ ty_python_core = { git = "https://github.com/astral-sh/ruff", rev = "650cd513d4c
 ty_python_semantic = { git = "https://github.com/astral-sh/ruff", rev = "650cd513d4cb3f50c2694b68a895e2a5e86854f1", features = ["serde"] }
 ty_vendored = { git = "https://github.com/astral-sh/ruff", rev = "650cd513d4cb3f50c2694b68a895e2a5e86854f1" }
 
+memchr.workspace = true
 rayon = "1.12.0"
 serde.workspace = true
 serde_json.workspace = true

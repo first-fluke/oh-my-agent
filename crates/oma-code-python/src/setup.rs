@@ -38,6 +38,8 @@ pub struct Setup {
     pub environment: Option<PathBuf>,
     /// The packages that `ty` sees.
     pub installed: Option<Rc<Installed>>,
+    /// `ty` gets only what others see of the files that nobody asks about.
+    pub is_brief: bool,
     /// `ty` reads in them until it ends.
     pub temporary: Vec<Temporary>,
 }
@@ -58,10 +60,13 @@ impl Setup {
                     options: json!({ "configuration": { "environment": environment } }),
                     environment: None,
                     installed: None,
+                    is_brief: false,
                     temporary: vec![empty],
                 }
             }
         };
+        // The places can lie in every body, and what a function returns comes from it.
+        setup.is_brief = false;
         let configuration = &mut setup.options["configuration"];
         // Otherwise the members in `if sys.platform == "win32":` mean something only on Windows.
         configuration["environment"]["python-platform"] = "all".into();
@@ -126,6 +131,7 @@ impl Setup {
             options,
             environment,
             installed: modules.installed.clone(),
+            is_brief: true,
             temporary,
         })
     }

@@ -1039,6 +1039,7 @@ dependencies = [
 name = "oma-code-ty"
 version = "0.3.0"
 dependencies = [
+ "memchr",
  "oma-code-core",
  "rayon",
  "ruff_db",
