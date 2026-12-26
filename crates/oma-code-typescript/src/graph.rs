@@ -763,15 +763,19 @@ impl<'q> Graph<'q> {
                 Written::Other(spec) if !spec.contains('*') => Some(spec),
                 _ => None,
             });
-        let free = free.filter(|spec| is_free(self.own, spec, path));
-        let free: Vec<_> = free.collect();
-        if free.is_empty() {
-            return None;
-        }
         let is_there = |lead: &String| {
             let lead = self.disk.inside(lead);
             lead.is_some_and(|lead| self.is_there(&key(lead.as_str())))
         };
+        let is_usual = |spec: &str| {
+            let mut usual = gaps.iter().filter(|config| config.has_usual_paths());
+            usual.any(|config| config.leads(without_file_ending(spec)).iter().any(is_there))
+        };
+        let free = free.filter(|spec| is_free(self.own, spec, path) && !is_usual(spec));
+        let free: Vec<_> = free.collect();
+        if free.is_empty() {
+            return None;
+        }
         for config in others {
             for spec in &free {
                 keys.extend(self.ending_with(spec));
