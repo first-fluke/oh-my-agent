@@ -1,5 +1,12 @@
 # Changelog
 
+## [29.5.0](https://github.com/first-fluke/oh-my-agent/compare/cli-v29.4.1...cli-v29.5.0) (2026-12-26)
+
+
+### Features
+
+* **qa:** add oma test-smells command ([#1541](https://github.com/first-fluke/oh-my-agent/issues/1541)) ([3bb9dc9](https://github.com/first-fluke/oh-my-agent/commit/3bb9dc910adb63e549e9197eec3d76644d6e0ed5))
+
 ## [29.4.1](https://github.com/first-fluke/oh-my-agent/compare/cli-v29.4.0...cli-v29.4.1) (2026-12-25)
 
 
