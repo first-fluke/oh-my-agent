@@ -89,7 +89,8 @@ telemetry: false
 # code_intelligence_guard — `block` (default) | `off`. While a code-intelligence
 # provider is configured, the PreToolUse hook `code-intelligence-guard` denies
 # native search (Claude `Grep` / `Glob`; shell `rg`, `ag`, `fd`, `grep -r`,
-# `find -name`, `git grep`) and points the agent at the provider's tools. Set
+# `find -name`, `git grep`) and points the agent at the provider's tools. A
+# shell command that does other work too runs, and the agent gets a hint. Set
 # `off` to fall back to the advisory-only primer. Searches confined to paths
 # outside the project or provider-excluded paths already pass.
 #

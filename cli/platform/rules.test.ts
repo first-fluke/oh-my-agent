@@ -323,7 +323,7 @@ describe("mergeRulesIndexForVendor", () => {
       "While oma-code answers, native search is only for paths outside this project or ignored paths.",
     );
     expect(content).toContain(
-      "lets a native search of the project through, that search is fine",
+      "lets a native search of the project through without a hint, that search is fine",
     );
     expect(content).not.toContain("OMA_CI_ALLOW_NATIVE");
     expect(content).toContain("execution-policy.md");

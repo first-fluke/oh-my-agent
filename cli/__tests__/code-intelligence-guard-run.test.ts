@@ -1,19 +1,17 @@
 /**
  * Pure in-process tests for the code-intelligence-guard handler's `run()` —
- * no subprocess spawn. The guard denies native code search (Grep / Glob tools
- * and recursive shell search) while a code-intelligence provider is
- * configured, and fails open everywhere else.
+ * no subprocess spawn. While a code-intelligence provider is configured, the
+ * guard refuses the Grep / Glob tools and shell commands that only search the
+ * project. A command that does other work too runs, with a hint. The guard fails
+ * open everywhere else.
  */
 
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, sep } from "node:path";
+import { dirname, join, sep } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  detectNativeSearchCommand,
-  run,
-} from "../../.agents/hooks/core/code-intelligence-guard.ts";
+import { run } from "../../.agents/hooks/core/code-intelligence-guard.ts";
 import { resolveHookConfig } from "../commands/hook/hook-config.js";
 import { placeOmaCode } from "./fake-oma-code.js";
 
@@ -41,6 +39,34 @@ function runShell(command: string, toolName = "Bash") {
   return runTool(toolName, { command });
 }
 
+/** What becomes of a command. `EXT` stands for a folder outside of the project. */
+async function answer(command: string): Promise<"refused" | "hint" | "runs"> {
+  const external = externalDir.split(sep).join("/");
+  const result = await runShell(command.replaceAll("EXT", external));
+  if (!result) return "runs";
+  return result.type === "block" ? "refused" : "hint";
+}
+
+/** A project in git with two parts, docs, and folders that git ignores. */
+function writeShop(): void {
+  writeConfig("providers:\n  code_intelligence: oma-code\n");
+  execFileSync("git", ["init", "-q", projectDir]);
+  for (const [path, text] of [
+    [".gitignore", "node_modules/\ndist/\n"],
+    ["web/package.json", "{}"],
+    ["web/src/cart.ts", "total"],
+    ["api/cart.py", "total"],
+    ["docs/cart.md", "total"],
+    ["scripts/check.sh", "grep -rn total web"],
+    ["node_modules/lib/index.js", "total"],
+    ["dist/bundle.js", "total"],
+  ] as const) {
+    mkdirSync(dirname(join(projectDir, path)), { recursive: true });
+    writeFileSync(join(projectDir, path), text);
+  }
+  mkdirSync(join(externalDir, "logs/app"), { recursive: true });
+}
+
 beforeEach(() => {
   projectDir = mkdtempSync(join(tmpdir(), "oma-ci-guard-"));
   externalDir = mkdtempSync(join(tmpdir(), "oma-ci-external-"));
@@ -55,68 +81,128 @@ afterEach(() => {
   rmSync(externalDir, { recursive: true, force: true });
 });
 
-describe("detectNativeSearchCommand — shell command classification", () => {
+describe("code-intelligence-guard run() — a search in a shell command", () => {
+  beforeEach(writeShop);
+
   it.each([
-    ["rg foo cli", "rg"],
-    ["rg -n 'foo bar' .", "rg"],
-    ["ag pattern src", "ag"],
-    ["fd -e ts hook", "fd"],
-    ["grep -r foo .", "grep"],
-    ["grep -rn foo cli", "grep"],
-    ["grep -Rin foo cli", "grep"],
-    ["grep --recursive foo .", "grep"],
-    ["egrep -r 'a|b' src", "egrep"],
-    ["find . -name '*.ts'", "find"],
-    ["find cli -type d -iname '*hook*'", "find"],
-    ["find . -path '*/hooks/*'", "find"],
-    ["git grep -n foo", "git grep"],
-    ["cd /repo && rg foo", "rg"],
-    ["ls; grep -r foo src", "grep"],
-    ["FOO=1 rg foo", "rg"],
-    ["/usr/bin/grep -r foo .", "grep"],
-    ["sudo rg foo", "rg"],
-    ["env -i rg foo", "rg"],
-    // A pipe does not make these filters.
-    ["git ls-files | rg api src", "rg"],
-    ["git ls-files | rg -e api src", "rg"],
-    ['git ls-files | rg "<div" src', "rg"],
-    ["echo | rg --files", "rg"],
-    ["git ls-files | fd api", "fd"],
-    ["cat a.txt | grep -r foo", "grep"],
-    ["ls || rg foo", "rg"],
-    ["rg --version && rg foo", "rg"],
+    "rg -n total web/src",
+    "rg -n 'a total' .",
+    "ag total web",
+    "fd -e ts cart",
+    "rg --files | grep cart",
+    "echo | rg --files",
+    "grep -rn total docs",
+    "grep -Rin total web",
+    "grep --recursive total .",
+    "egrep -r 'a|b' web",
+    "/usr/bin/grep -r total .",
+    "find . -name '*.ts' | sort",
+    "find web -type d -iname '*src*'",
+    "find . -path '*/src/*'",
+    "git grep -n total",
+    "git -C web --no-pager grep -n total",
+    "FOO=1 rg total",
+    "sudo rg total",
+    "env -i rg total",
+    "timeout 10 rg total web",
+    // What stands around it only prepares, announces or shows it.
+    "cd web && grep -rn total src | head -20",
+    "echo web; rg total web; echo api; rg total api | sort | uniq -c",
+    "command -v rg >/dev/null && rg total web 2>/dev/null || grep -rn total web",
+    "find web -name '*.ts' | xargs -n 1 grep -n total",
+    "find web -name '*.ts' -exec grep -l total {} +",
+    // In a loop, in a condition, in a group.
+    "for d in web api; do grep -rn total $d; done",
+    "if grep -rq total web; then echo yes; fi",
+    "(cd web && rg total) | head",
+    "case $x in a) rg total;; esac",
     // A shell runs what it reads.
-    ["bash <<'E'\ngrep -r foo .\nE", "grep"],
-  ])("flags %s", (command, expected) => {
-    expect(detectNativeSearchCommand(command)).toBe(expected);
+    "bash -c 'grep -rn total web'",
+    "bash <<'E'\ngrep -r total .\nE",
+    "sh <<'E'\ncd web\nrg total\nE",
+  ])("refuses a command that only searches: %s", async (command) => {
+    expect(await answer(command)).toBe("refused");
   });
 
   it.each([
-    "cat file.ts",
-    "ls -la src",
-    "grep foo file.ts",
-    "grep -n foo file.ts",
-    "cat log.txt | grep ERROR",
-    "ps aux | grep node",
-    "git status | grep modified",
+    "cd web && npm test && grep -rn total src",
+    "grep -rn total web/src; npm test",
+    "npm test 2>&1 | tail -5; rg total web",
+    "sed -i 's/total/sum/' web/src/cart.ts && grep -rn total web",
+    "cat web/package.json; grep -rn total web/src | head",
+    "cat > sum.py <<'E'\nprint(1)\nE\npython sum.py; rg -n total api",
+    "rg total web; cat > EXT/s.py <<'E'\nprint(1)\nE",
+    "echo notes > notes.txt; rg total web",
+    "ls || rg total",
+    "git ls-files | rg total web",
+    "cat web/src/cart.ts | grep -r total",
+    // The other search is a legal one, and a refusal would cost it too.
+    "rg total node_modules && rg total web",
+    // Only the shell knows the folder, so it can be in the project.
+    'ls; grep -rn total "$(git rev-parse --show-toplevel)"',
+    "ls; pushd $UNKNOWN_FOLDER && rg total",
+  ])("lets it run with a hint when it does more: %s", async (command) => {
+    expect(await answer(command)).toBe("hint");
+  });
+
+  it.each([
+    "cat web/src/cart.ts",
+    "ls -la web",
+    "git diff",
     "find . -type d",
     "find . -maxdepth 1 -type f",
-    "git diff",
-    "git log --grep=fix",
-    "bun run test",
-    "echo rg",
     "npm install ripgrep",
-    "git ls-files | rg api",
-    "cat src/a.ts | rg api",
+    "rg --version",
+    "fd --help",
+    "command -v rg",
+    // A filter on what a program or a file gives.
+    "git log --oneline | grep total",
+    "npm test 2>&1 | grep -E 'fail|pass'",
     "git ls-files | rg -i -C 3 'a|b' 2>&1 | head",
     "git ls-files | rg api > out.txt",
     "bun run lint 2>&1 | rg -v -e warning",
-    "rg --version",
-    "fd --help",
-    // The block is input: its lines are no commands.
-    "cat > x <<'E'\ngrep -r foo .\nE",
-  ])("passes %s", (command) => {
-    expect(detectNativeSearchCommand(command)).toBeNull();
+    "rg total < web/src/cart.ts",
+    // Named files.
+    "grep -n total web/src/cart.ts",
+    'for f in web/src/*.ts; do grep -n total "$f"; done',
+    "git diff --name-only | xargs grep -n total",
+    // Another program gets the answer.
+    "grep -rl total web/src | xargs sed -i 's/total/sum/g'",
+    "find . -name '*.log' -delete",
+    "find . -name '*.orig' -exec rm {} +",
+    "find web -name '*.ts' | xargs wc -l",
+    "fd -e ts -x wc -l",
+    // Text that only mentions a search.
+    "echo rg",
+    'echo "next: rg -n total web"',
+    "git log --grep=fix",
+    "git commit -m 'Use rg instead of grep -r'",
+    'git commit -m "Say \\"no\\"; rg total web finds nothing"',
+    "npm test # then rg total web",
+    "cat > notes.md <<'E'\ngrep -r total web\nE",
+    "sh scripts/check.sh",
+    // Outside of the project, or ignored by git.
+    "grep -rn 'error\\|fail' EXT/logs",
+    "(cd EXT/logs && grep -rn total .)",
+    "cd EXT/logs && rg total",
+    "git -C EXT/logs grep total",
+    "LOGS=EXT/logs; grep -rn total $LOGS/app",
+    "for d in EXT/logs EXT/other; do rg total $d; done",
+    "rg total EXT/not-there-yet > EXT/out.txt",
+    "npm run build && ! grep -rq localhost dist",
+  ])("says nothing about %s", async (command) => {
+    expect(await answer(command)).toBe("runs");
+  });
+
+  it("names the tools in the hint, only for the agent", async () => {
+    const result = await runShell("npm test && grep -rn total web");
+    expect(result).toEqual({
+      type: "context",
+      quiet: true,
+      additionalContext: expect.stringMatching(
+        /`grep` in this command .*oma-code.*`code_search`.*`code_files`/,
+      ),
+    });
   });
 });
 
@@ -198,7 +284,6 @@ describe("code-intelligence-guard run() — oma-code configured", () => {
 
   it.each([
     "rg foo cli 2>/dev/null",
-    "rg foo /tmp > out.txt",
     "rg -C 3 /api/users",
     "rg foo $(git rev-parse --show-toplevel)",
     "git grep foo",
@@ -352,7 +437,6 @@ describe("code-intelligence-guard run() — excluded search scope", () => {
   it.each([
     "rg node_modules src",
     "rg foo node_modules src",
-    "rg foo node_modules && rg bar src",
     "rg foo src | grep node_modules",
     "rg -g node_modules foo src",
     "rg -e node_modules src",
@@ -441,10 +525,6 @@ describe("code-intelligence-guard run() — input blocks and redirections", () =
     mkdirSync(join(externalDir, "d"), { recursive: true });
   });
 
-  function shell(text: string): string {
-    return text.replaceAll("EXT", externalDir.split(sep).join("/"));
-  }
-
   it.each([
     // A block is input, so the search behind it stays an external search.
     ["cat > EXT/s.py <<'PY'\nprint(1)\nPY\ngrep -rln \"x y\" EXT"],
@@ -458,10 +538,11 @@ describe("code-intelligence-guard run() — input blocks and redirections", () =
     // The block only writes a report whose lines look like a search.
     ["cat > EXT/report.md <<'E'\ngrep -r foo src\nE"],
     ["cat > EXT/report.md <<'E'\nrun grep -r foo src to see\nE"],
-    // A redirection in a part that is neither the search nor cd.
+    // A redirection hides nothing.
     ['echo hi > EXT/log.txt; grep -rln "x y" EXT'],
-  ])("allows %j", async (text) => {
-    expect(await runShell(shell(text))).toBeNull();
+    ['grep -rln "x y" EXT > EXT/out.txt'],
+  ])("says nothing about %j", async (text) => {
+    expect(await answer(text)).toBe("runs");
   });
 
   it.each([
@@ -472,18 +553,13 @@ describe("code-intelligence-guard run() — input blocks and redirections", () =
     ["cat > EXT/s.py <<'PY'\nprint(1)\nPY\necho hi; rg foo src"],
     ["cat > EXT/s.py <<'PY'\nprint(1)\nPY\necho hi | rg foo src"],
     ["cat > x <<'E'\nprint(1)\nE\ncd src && rg foo"],
-    // A redirection in the part with the search, or with cd.
-    ['grep -rln "x y" EXT > EXT/out.txt'],
     ["cd src > EXT/log && rg foo"],
-    // A shell runs what it reads.
-    ["bash <<'E'\nrg foo src\nE"],
-    ["sh <<'E'\ncd src\nrg foo\nE"],
-    // Everything else that makes the guard give up.
-    ["cat > EXT/s.py <<'PY'\nprint(1)\nPY\ngrep -rln \"x y\" $EXT"],
+    // Everything that makes the guard give up on the path.
+    ["cat > EXT/s.py <<'PY'\nprint(1)\nPY\ngrep -rln \"x y\" $NO_SUCH_FOLDER"],
     ["cat > EXT/s.py <<'PY'\nprint(1)\nPY\ngrep -rln \"x y\" `pwd`"],
     ["cat > EXT/s.py <<'PY'\nprint(1)\nPY\npushd src && rg foo"],
-  ])("still refuses %j", async (text) => {
-    expect((await runShell(shell(text)))?.type).toBe("block");
+  ])("still finds the search in %j", async (text) => {
+    expect(await answer(text)).toBe("hint");
   });
 });
 

@@ -350,7 +350,7 @@ These pipelines report a missing source or vendor key instead of silently return
 | Refactor guard | At stop, flags edited files over 500 lines for `refactor-engineer` | Opt-in: `refactor_guard.enabled` |
 | Role guard | In Claude Code and Codex, keeps roles that only review or research from editing the project, and every role from editing `.agents/` | `role_guard.enabled: false`; an edit through the shell is not seen |
 | Secret guard | Blocks `git add` of `*.env`, `*.pem`, `id_rsa*`, `*.tfstate` and similar files | Prefix that one command with `OMA_SCM_ALLOW_SECRETS=1` |
-| Code-search guard | Blocks native recursive search in the project so the agent uses `oma-code` or Gortex | `providers.code_intelligence_guard: off` |
+| Code-search guard | Blocks native recursive search in the project so the agent uses `oma-code` or Gortex. A command that does other work too runs, with a hint | `providers.code_intelligence_guard: off` |
 | Test filter | Keeps only failures and summaries from test output, so fewer tokens are spent | `OMA_TEST_FILTER=0` |
 | Session memory | When you switch or resume a session (or after compaction), re-injects the active session's recent events plus AgentMemory recall | Memory provider `none` or `OMA_NO_AGENTMEMORY=1` turns off the recall; the local event snapshot stays |
 

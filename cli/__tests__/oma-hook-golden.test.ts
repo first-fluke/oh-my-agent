@@ -101,6 +101,17 @@ describe("hook-output golden — context (context/prompt)", () => {
     expect(out).toBe(ctx);
   });
 
+  it("kiro postToolUse -> {hookSpecificOutput}, the only form it reads there", () => {
+    expect(
+      JSON.parse(HOST_OUTPUT.kiro.context(ctx, "postToolUse")),
+    ).toStrictEqual({
+      hookSpecificOutput: {
+        hookEventName: "PostToolUse",
+        additionalContext: ctx,
+      },
+    });
+  });
+
   it("antigravity -> {injectSteps:[{ephemeralMessage}]}", () => {
     const out = JSON.parse(HOST_OUTPUT.antigravity.context(ctx)) as Record<
       string,

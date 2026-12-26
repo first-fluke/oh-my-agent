@@ -1,5 +1,6 @@
 import {
   existsSync,
+  mkdirSync,
   mkdtempSync,
   readdirSync,
   rmSync,
@@ -8,6 +9,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { runHookDispatch } from "./dispatch.js";
 import { type HeldContextScope, passHeldContext } from "./held-context.js";
 import type { HandlerResult } from "./types.js";
 
@@ -96,6 +98,58 @@ describe("passHeldContext", () => {
     expect(pass("prompt", context("workflow"), copilot)).toBeNull();
     expect(pass("pre_tool", null, copilot)).toBeNull();
     expect(pass("post_tool", null, copilot)).toEqual(context("workflow"));
+  });
+
+  it.each([
+    ["cursor", "post_tool"],
+    ["copilot", "post_tool"],
+    ["kiro", "post_tool"],
+    ["antigravity", "prompt"],
+  ] as const)(
+    "gives %s what a hook says before a tool at the next %s",
+    (vendor, kind) => {
+      const call: HandlerResult = {
+        type: "mutate",
+        updatedInput: { command: "filtered" },
+      };
+      const told = { ...call, additionalContext: "first" };
+      expect(pass("pre_tool", told, { vendor })).toEqual(call);
+      expect(pass("pre_tool", context("second"), { vendor })).toBeNull();
+      expect(pass("pre_tool", call, { vendor })).toEqual(call);
+      expect(pass(kind, null, { vendor })).toEqual(context("first\n\nsecond"));
+      expect(pass(kind, null, { vendor })).toBeNull();
+    },
+  );
+
+  it("reaches Antigravity at a later call of the model, which runs no handler", async () => {
+    mkdirSync(join(projectRoot, ".agents"));
+    writeFileSync(
+      join(projectRoot, ".agents/oma-config.yaml"),
+      "providers:\n  code_intelligence: gortex\n  semantic_memory: none\n",
+    );
+    const fire = async (nativeEvent: string, payload: object) => {
+      const { output } = await runHookDispatch({
+        vendor: "antigravity",
+        nativeEvent,
+        // The folder of the hook's own process is another one.
+        cwd: tmpdir(),
+        sid: "s1",
+        rawStdin: JSON.stringify({
+          conversationId: "s1",
+          workspacePaths: [projectRoot],
+          ...payload,
+        }),
+      });
+      return output;
+    };
+    const CommandLine = "npm run build && grep -rn total .";
+    const toolCall = { name: "run_command", args: { CommandLine } };
+    expect(await fire("PreToolUse", { toolCall })).toBe("");
+    const later = { invocationNum: 4 };
+    expect(JSON.parse(await fire("PreInvocation", later))).toEqual({
+      injectSteps: [{ ephemeralMessage: expect.stringContaining("`grep`") }],
+    });
+    expect(await fire("PreInvocation", later)).toBe("");
   });
 
   it("leaves the context of a session start, which Copilot reads", () => {

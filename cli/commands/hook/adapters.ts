@@ -104,6 +104,15 @@ function resolveCwd(vendor: Vendor, payload: Payload): string {
   );
 }
 
+/** The project folder that a raw payload or the environment names, or "". */
+export function extractCwd(vendor: Vendor, raw: string): string {
+  try {
+    return resolveCwd(vendor, raw.trim() ? (JSON.parse(raw) as Payload) : {});
+  } catch {
+    return "";
+  }
+}
+
 /**
  * Handlers filter on the Claude tool names. MiniMax names its tools in
  * lowercase, Copilot has names of its own; an unknown tool keeps its name.

@@ -277,6 +277,33 @@ describe("runChain — pre_tool: informational context is kept", () => {
     });
   });
 
+  it("is quiet only when all of its context is", async () => {
+    const hint: RunFn = async () => ({
+      type: "context",
+      additionalContext: "hint",
+      quiet: true,
+    });
+    const run = (...handlers: RunFn[]) =>
+      runChain(
+        handlers.map((handler, i) => h(`h${i}`, handler)),
+        input,
+        ctx,
+      );
+    const rewritten = makeMutateHandler({ command: "wrapped" });
+    expect(await run(hint, hint)).toMatchObject({ quiet: true });
+    expect(await run(hint, rewritten)).toEqual({
+      type: "mutate",
+      updatedInput: { command: "wrapped" },
+      additionalContext: "hint",
+      quiet: true,
+    });
+    expect(await run(makeContextHandler(line), hint, rewritten)).toEqual({
+      type: "mutate",
+      updatedInput: { command: "wrapped" },
+      additionalContext: `${line}\n\nhint`,
+    });
+  });
+
   it("still lets a later block win over the context", async () => {
     const result = await runChain(
       [
@@ -336,6 +363,29 @@ describe("renderHookResult — pre_tool context", () => {
         additionalContext: line,
       },
     });
+  });
+
+  it.each([
+    { type: "context", additionalContext: line, quiet: true },
+    {
+      type: "mutate",
+      updatedInput: { command: "wrapped" },
+      additionalContext: line,
+      quiet: true,
+    },
+  ] as const)("shows a quiet $type to the model only", async (result) => {
+    const { renderHookResult } = await import("./dispatch.js");
+    for (const vendor of ["claude", "codex"] as const) {
+      const { output } = renderHookResult(
+        result,
+        vendor,
+        "pre_tool",
+        "PreToolUse",
+      );
+      const { systemMessage, hookSpecificOutput } = JSON.parse(output);
+      expect(systemMessage).toBeUndefined();
+      expect(hookSpecificOutput.additionalContext).toBe(line);
+    }
   });
 
   it("stays silent for vendors without a pre-tool context channel", async () => {

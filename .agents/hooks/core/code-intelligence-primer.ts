@@ -87,7 +87,7 @@ export function primerContext(
       "[OMA GORTEX PRIMER]",
       "For code work, use Gortex MCP tools for code search, navigation, impact, contracts and edits.",
       "A PreToolUse hook guards native Grep, Glob and recursive shell search. Searches confined to ignored paths or paths outside this project are allowed.",
-      "Load deferred tools before use. While Gortex answers, native search is only for paths outside this project or ignored paths. If Gortex MCP tools are absent from this session or time out, do not retry them; list tracked project paths with `git ls-files` and use scoped `Read` or non-recursive single-file `grep -n` reads. When the hook lets a native search of the project through, that search is fine.",
+      "Load deferred tools before use. While Gortex answers, native search is only for paths outside this project or ignored paths. If Gortex MCP tools are absent from this session or time out, do not retry them; list tracked project paths with `git ls-files` and use scoped `Read` or non-recursive single-file `grep -n` reads. When the hook lets a native search of the project through without a hint, that search is fine.",
     ].join("\n");
   }
   return [
@@ -95,7 +95,7 @@ export function primerContext(
     "For code work, use the oma-code MCP tools. Load them first when they are deferred.",
     "`code_search` finds text and `code_files` finds paths, in every file. For TypeScript, JavaScript, Python and Dart, `code_symbols` lists declarations by name or of one file, `code_body` shows a declaration, `code_definition` and `code_references` follow a name, and `code_diagnostics` asks the compiler.",
     "An answer is complete, or it says that it is not and names each open place with the reason. Look at those places before you conclude that something is not used or does not exist.",
-    "A PreToolUse hook guards native Grep, Glob and recursive shell search. Searches confined to ignored paths or paths outside this project are allowed. If the oma-code MCP tools are absent from this session, list tracked project paths with `git ls-files` and use scoped `Read` or non-recursive single-file `grep -n` reads. When the hook lets a native search of the project through, that search is fine.",
+    "A PreToolUse hook guards native Grep, Glob and recursive shell search. Searches confined to ignored paths or paths outside this project are allowed. If the oma-code MCP tools are absent from this session, list tracked project paths with `git ls-files` and use scoped `Read` or non-recursive single-file `grep -n` reads. When the hook lets a native search of the project through without a hint, that search is fine.",
   ].join("\n");
 }
 

@@ -9,15 +9,16 @@ export interface HostOutput {
   /**
    * Context for the model. `event` is the host event the text answers. For
    * "PreToolUse" it never carries a permission decision, so it cannot
-   * auto-approve the call; a host without such a channel returns "".
+   * auto-approve the call; a host without such a channel returns "". There the
+   * person sees the text as well, unless it is `quiet`.
    */
-  context: (text: string, event?: string) => string;
+  context: (text: string, event?: string, quiet?: boolean) => string;
   /** Keep the agent working when it wants to stop. */
   stop: (reason: string) => string;
   /** Refuse a tool call. */
   deny: (reason: string) => string;
   /** Replace the input of a tool call. */
-  mutate: (updatedInput: Json, context?: string) => string;
+  mutate: (updatedInput: Json, context?: string, quiet?: boolean) => string;
 }
 
 const PROMPT = "UserPromptSubmit";
@@ -37,8 +38,8 @@ const denial = (reason: string) => ({
 });
 
 /** `systemMessage` is shown to the user, `additionalContext` to the model. */
-const preToolContext = (text: string) =>
-  preTool({ additionalContext: text }, { systemMessage: text });
+const preToolContext = (text: string, quiet = false) =>
+  preTool({ additionalContext: text }, quiet ? {} : { systemMessage: text });
 
 /** New tool input without a permission decision. */
 const rewrite = (updatedInput: Json, context?: string) =>
@@ -55,9 +56,9 @@ const promptOnly =
 
 /** The documented `hookSpecificOutput` contract. */
 const codex: HostOutput = {
-  context: (text, event = PROMPT) =>
+  context: (text, event = PROMPT, quiet) =>
     event === "PreToolUse"
-      ? preToolContext(text)
+      ? preToolContext(text, quiet)
       : json({
           hookSpecificOutput: { hookEventName: event, additionalContext: text },
         }),
@@ -65,23 +66,23 @@ const codex: HostOutput = {
   deny: (reason) => preTool(denial(reason)),
   // Codex requires `permissionDecision: "allow"` alongside `updatedInput`
   // (developers.openai.com/codex/hooks); Claude documents the same shape.
-  mutate: (updatedInput, context) =>
+  mutate: (updatedInput, context, quiet) =>
     preTool(
       {
         permissionDecision: "allow",
         updatedInput,
         ...(context ? { additionalContext: context } : {}),
       },
-      context ? { systemMessage: context } : {},
+      context && !quiet ? { systemMessage: context } : {},
     ),
 };
 
 /** The same plus a top-level `additionalContext`, which older builds read. */
 const claudeFamily = (sessionStart: Json = {}): HostOutput => ({
   ...codex,
-  context: (text, event = PROMPT) =>
+  context: (text, event = PROMPT, quiet) =>
     event === "PreToolUse"
-      ? preToolContext(text)
+      ? preToolContext(text, quiet)
       : json({
           additionalContext: text,
           hookSpecificOutput: {
@@ -111,9 +112,12 @@ export const HOST_OUTPUT: Readonly<Record<Vendor | "copilot", HostOutput>> = {
     deny: (reason) => preTool(denial(reason), { decision: "block", reason }),
     mutate: (updatedInput) => codex.mutate(updatedInput),
   },
-  // Kiro adds the stdout of a prompt hook to the context.
+  // Kiro adds the stdout of a prompt hook to the context, but reads what a hook
+  // after a tool says only from JSON (kiro.dev/docs/hooks/types).
   kiro: {
-    context: promptOnly((text) => text),
+    context: promptOnly((text, event) =>
+      event === "postToolUse" ? codex.context(text, "PostToolUse") : text,
+    ),
     stop: block,
     deny: block,
     mutate: (updatedInput) => codex.mutate(updatedInput),
