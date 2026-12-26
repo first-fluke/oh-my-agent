@@ -36,7 +36,24 @@ oma agent spawn <agent-id> <prompt> <session-id> [options]
 | `--fallback-vendors <vendors>` |  | 主供应商无法运行时使用的、有序逗号分隔供应商回退列表。 |
 | `--task-id <id>` |  | 将启动绑定到会话计划中的任务 ID。 |
 | `--isolation <mode>` |  | `worktree` 会在临时 OMA 工作树目录下创建新的 Git 工作树。工作树会保留，智能体的改动尚未提交，你可以审查后提交并合并，或者丢弃。 |
-| `--read-only` |  | 用于审查者：智能体不会更改任何文件，它的回答会保存为报告。 |
+| `--read-only` |  | 用于审查者：智能体不修改任何文件，其回答会保存为报告。 |
+| `--edit-only` |  | 仅批准文件编辑，不做其他操作。智能体不执行命令，由父进程运行检查。不支持该模式的供应商会拒绝启动。 |
+| `--model-id <id>` |  | 使用目标 CLI 所期望写法的指定模型运行。会替换本次启动已配置的方案，包括其 effort 与提供商路由。 |
+
+`--read-only`、`--edit-only` 与两者都不传是启动的三个权限级别。两者都不传时，智能体会带上供应商的自动批准标志运行。
+
+| 供应商 | `--edit-only` 传入参数 | 效果 |
+|--------|------------------------|------|
+| Claude Code | `--disallowedTools Bash --permission-mode acceptEdits` | 允许编辑，shell 不可用 |
+| Grok | `--permission-mode acceptEdits --allow Edit --allow Write` | 允许编辑，shell 被拒绝 |
+| Antigravity | `--mode accept-edits` | 允许编辑，shell 被拒绝 |
+| Qwen Code | `--approval-mode auto-edit` | 允许编辑，shell 不可用。在不信任的文件夹中 Qwen 会重置该模式 |
+| Kiro | `--trust-tools=fs_read,fs_write` | 允许编辑，shell 被拒绝 |
+| Codex | `--sandbox workspace-write` | Codex 没有工具级规则：shell 在沙箱内运行，写入限于工作区，且网络关闭 |
+| pi | `--exclude-tools bash,powershell` | 移除 shell 工具 |
+| Cursor, OpenCode, Kilo, Kimi | （无） | 拒绝启动，除非 `vendors.<id>.edit_only_flag` 指定了限制 |
+
+前六行已于 2026-11-16 在已安装的 CLI 上验证（Claude Code 2.1.325、Grok 1.0.77、agy 1.5.9、Qwen Code 0.27.1、kiro-cli 3.2.1、Codex 0.167.1）。Cursor 会被拒绝，因为无论是否带有 `--sandbox enabled`，其 shell 工具在没有 `--force` 时仍可运行。各供应商的用户级允许规则仍会在这些标志之外继续生效。
 
 ### 示例 {#examples}
 
@@ -58,6 +75,9 @@ oma agent spawn backend ./prompts/auth-api.md session-01 -w ./apps/api
 
 # Run inside an isolated git worktree (hypothesis spawn pattern)
 oma agent spawn backend "Try a Drizzle-based rewrite" session-01 --isolation worktree
+
+# Hand a task to a named vendor and model, with edits approved and nothing else
+oma agent spawn docs ./prompts/translate-intro.md session-01 --vendor grok --model-id grok-4.7 --edit-only
 ```
 
 ---
@@ -90,6 +110,45 @@ wait
 # After implementation, run QA (sequential; depends on implementation)
 oma agent spawn qa "Review all implementations for security and accessibility" session-02 --read-only
 ```
+
+---
+
+## oma agent batch：工作列表每项一个会话 {#agentbatch-worklist}
+
+当大量条目形态相同时（例如要翻译的文件或要迁移的模块），可使用批处理。每个条目是否完成由检查命令决定，而不是由智能体说了算。
+
+```bash
+oma agent batch <agent-id> <prompt-template> --items <file> --check "<command>" [options]
+```
+
+- `--items` 是每行一个条目的文件（`-` 表示从标准输入读取）。空行与 `#` 注释会被跳过，重复项会被去重。
+- `--check` 是在条目完成时以 0 退出的命令。每个参数中的 `{item}` 会被替换为当前条目，命令不经过 shell 直接运行。
+- `<prompt-template>` 是包含 `{item}` 的文件。每个会话都会收到渲染后的模板、检查命令以及检查当前的输出。
+
+批处理会先对所有条目运行一次检查并跳过已通过的条目。剩余的每个条目在每次尝试时都会获得一个智能体会话，会话结束后由父进程再次运行检查。智能体正常退出本身不算完成，只有检查通过才算数。再次运行同一条命令即可继续批处理，因为检查会决定还剩哪些条目。
+
+| 标志 | 说明 |
+|------|------|
+| `--vendor <vendor>` | 所有条目使用的 CLI 供应商 |
+| `--fallback-vendors <vendors>` | 当前供应商连续失败时按顺序切换的备用供应商 |
+| `--model-id <id>` | 主供应商使用的模型；备用供应商使用各自的配置 |
+| `--edit-only` | 仅批准文件编辑，不做其他操作 |
+| `--concurrency <count>` | 同时运行的会话数（默认 3） |
+| `--max-attempts <count>` | 报告失败前每个条目的最大会话数（默认 2） |
+| `--dry-run` | 运行检查并报告将要派发的条目 |
+| `--session-id <id>`, `--workspace <path>`, `--timeout-seconds`, `--deadline` | 与 `oma agent spawn` 含义相同 |
+
+供应商故障是指启动以 0 和 3 以外的退出码结束，表示供应商 CLI 本身失败（配额耗尽、认证失败、崩溃）。这不会消耗尝试次数。连续发生两次供应商故障后，批处理会切换到下一个备用供应商；如果没有备用供应商，它会停止并将剩余条目标记为 `not-run`，避免把剩余列表继续喂给已耗尽的供应商。
+
+```bash
+# Fix lint errors one file per session; rerun the same command to resume
+oma agent batch frontend ./prompts/fix-lint.md \
+  --items ./files-with-lint-errors.txt \
+  --check "bunx biome check {item}" \
+  --vendor antigravity --fallback-vendors grok,claude --edit-only
+```
+
+报告写入 `.agents/results/batch-<timestamp>/report.json`，每个条目对应一项：`already-passing`、`fixed`、`failed` 或 `not-run`。只要有任意条目为 `failed` 或 `not-run`，命令就会以 1 退出。
 
 ---
 
@@ -195,7 +254,7 @@ oma agent status <session-id> <agent-id>
 
 - **每个功能使用一个会话**：处理“用户身份验证”的所有智能体共用 `session-auth-01`
 - **格式**：使用描述性 ID，例如 `session-auth-01`、`session-payment-v2`、`20260324-143000`
-- **自动生成**：编排器生成 `YYYYMMDD-HHmmss` 格式的 ID
+- **自动生成**：`/work` 使用钩子的 `sid`，没有钩子时生成 `YYYYMMDD-HHmmss` 格式的 ID
 - **迭代复用**：使用相同会话 ID 重新启动需要改进的智能体
 
 会话 ID 决定：

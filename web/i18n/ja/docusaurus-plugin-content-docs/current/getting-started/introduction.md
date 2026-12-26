@@ -40,7 +40,7 @@ OMA はスキルにドメインを割り当て、タスクをエージェント�
 
 - [**スキル**](./glossary.md#skill)は `.agents/skills/*/SKILL.md` にあるドメイン知識パッケージです。自然言語の意図からルーティングし、リソースを段階的に読み込みます。
 - [**エージェント定義**](./glossary.md#agent-definition)は `.agents/agents/` にあるファイルです。ベンダーのネイティブなサブエージェント人格を提供し、1つ以上のスキルを参照します。
-- [**ワークフロー**](./glossary.md#workflow)は `.agents/workflows/` にあるプロセス定義です。`oma-mode`、`work`、`ultrawork` が[永続的](./glossary.md#persistent-workflow)で、残りはレポートまで実行して永続モードを維持しません。
+- [**ワークフロー**](./glossary.md#workflow)は `.agents/skills/<name>/SKILL.md`（`metadata.oma-kind: workflow`）にあるプロセス定義です。`oma-mode`、`work`、`ultrawork` が[永続的](./glossary.md#persistent-workflow)で、残りはレポートまで実行して永続モードを維持しません。
 
 以下では詳細なスキルカタログを保持します。名前や説明が変わった場合は、各 `SKILL.md` のフロントマターが最新の基準です。
 
@@ -206,7 +206,7 @@ oh-my-agent は、ネイティブのスキル／プロンプト読み込みま�
 ```mermaid
 flowchart TD
   P["User prompt"] --> SL{"Starts with a /command?"}
-  SL -->|yes| WF["Workflow: .agents/workflows/name.md"]
+  SL -->|yes| WF["Workflow: .agents/skills/name/SKILL.md"]
   SL -->|no| KD["Keyword hook checks triggers.json"]
   KD -->|"explicit name of oma-mode, ultrawork, or work"| CTX["Inject OMA WORKFLOW context"]
   CTX --> WF
@@ -219,7 +219,7 @@ flowchart TD
   GATE --> STOP["Stop hook keeps a persistent workflow open until done or 'workflow done'"]
 ```
 
-出典：`.agents/hooks/core/keyword-detector.ts`（スラッシュコマンドのスキップ、明示的なモード名の照合）、`.agents/hooks/core/skill-injector.ts`、`.agents/hooks/core/persistent-mode.ts`、および `.agents/workflows/` 配下のワークフローファイル。すべてのワークフローがすべてのゲートを持つわけではありません。`/work` は検証スクリプトを、`/review` は QA レビューを実行し、`/oma-mode` は [judge](./glossary.md#judge) を追加します。
+出典：`.agents/hooks/core/keyword-detector.ts`（スラッシュコマンドのスキップ、明示的なモード名の照合）、`.agents/hooks/core/skill-injector.ts`、`.agents/hooks/core/persistent-mode.ts`、および `.agents/skills/*/SKILL.md` 配下のワークフローファイル。すべてのワークフローがすべてのゲートを持つわけではありません。`/work` は検証スクリプトを、`/review` は QA レビューを実行し、`/oma-mode` は [judge](./glossary.md#judge) を追加します。
 
 ---
 
@@ -256,6 +256,12 @@ Claude Code で実行すると、oh-my-agent はステータスバーに `[OMA]`
 
 HUD は Claude Code の `statusLine` フック機能を使う `.agents/hooks/core/hud.ts` で動作します。
 
+### Command Code
+
+Command Code には自由形式の `statusLine` コマンドがありません。入力欄の下の行は `~/.commandcode/settings.json` の構造化された `statusline` オブジェクトで、`/statusline` から設定します。OMA は Command Code のインストールまたはリンク時に、自分の `statusline` がまだない場合に限って**1 回だけ**デフォルトのレイアウトを初期設定します。OMA HUD に対応する組み込み項目（モデル、使用コンテキスト、Git ブランチ、およびバックグラウンドタスク・権限モード・IDE・プルリクエスト・taste・ショートカットヒントの各バッジ）と、右端に固定するフェーズモデルおよび `legacy-mods` グループを有効にします。既存の `statusline` は上書きせず、無関係な設定キーも保持します。`oma uninstall` がキーを削除するのは、内容が OMA の初期設定と完全に一致したままの場合だけで、自分で設定したり `/statusline` で変更したりした内容はそのまま残ります。
+
+組み込み項目では表示できない情報（セッションコスト、5h/7d のレート上限、追加・削除行数、サブエージェントやキューの状態、実行中の OMA ワークフロー、トークン数、`[OMA]` ラベル）には、`cmd.ui.setStatus` を使う Command Code の mod セグメントが必要です。OMA はまだそのセグメントを同梱していません。コストやレート上限を含むベンダーのステータスラインデータは mod に渡されず、`oh-my-agent-commandcode` mod も `cmd mods add` で別途インストールするためです。初期設定の `legacy-mods` グループは有効になっているので、将来 mod セグメントが追加されても設定を変更せずに表示されます。
+
 ---
 
 ## 自動検出
@@ -286,8 +292,8 @@ oh-my-agent は Claude Code に限定されません。フック対応ベンダ�
 | **Grok** | `oma-hook.sh --vendor grok --event UserPromptSubmit` / `PreToolUse` / `Stop` | なし |
 | **Kiro** | `oma-hook.sh --vendor kiro --event userPromptSubmit` / `preToolUse` / `stop` | なし |
 | **Kimi Code** | `oma-hook.sh --vendor kimi --event UserPromptSubmit` / `PreToolUse` / `Stop`（`~/.kimi-code/config.toml` のグローバル専用 `[[hooks]]`） | なし |
-| **Antigravity** | `.agents/hooks.json` → `bun .agents/hooks/core/*.ts` (`PreInvocation` / `PostToolUse` / `Stop`) | `statusLine` → `~/.gemini/antigravity-cli/settings.json` |
-| **CommandCode** | `oma-hook.sh --vendor commandcode --event SessionStart` / `PostToolUse` / `Stop` | なし |
+| **Antigravity** | `.agents/hooks.json` → `oma hook script --vendor antigravity` (`PreInvocation` / `PreToolUse` / `PostToolUse` / `Stop`) | `statusLine` → `~/.gemini/antigravity-cli/settings.json` |
+| **CommandCode** | `oma-hook.sh --vendor commandcode --event SessionStart` / `PostToolUse` / `Stop` | 構造化 `statusline` 初期設定 → `~/.commandcode/settings.json`（組み込み項目。自由コマンドなし） |
 | **OpenCode** | インプロセスブリッジ（`installOpencodePlugin`） → `oma hook run --raw` | なし |
 | **pi** | インプロセスブリッジ（`installPiExtension`） → `oma hook run --raw` | なし |
 

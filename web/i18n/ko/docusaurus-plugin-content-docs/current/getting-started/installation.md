@@ -63,6 +63,7 @@ irm https://raw.githubusercontent.com/first-fluke/oh-my-agent/main/cli/install.p
 - **Claude Code 설정**: `.claude/settings.json`에서 설정되지 않은 키를 채웁니다. `skipDangerousModePermissionPrompt: true`, `effortLevel: high`, `cleanupPeriodDays: 180`과 auto memory, adaptive thinking, 오류 보고, 내장 git 지침을 끄는 env 플래그가 포함됩니다. 이미 설정한 값은 유지됩니다.
 - **묻지 않고 실행하는 명령**: Claude Code에서는 `git add`, `ls`, `oma`, `oma-code`의 도구(`.claude/settings.json`의 `permissions.allow`), Qwen Code에서는 `ls`와 `oma`(`.qwen/settings.json`)입니다. 다시 묻게 하려면 같은 항목을 `permissions.ask`에도 적으세요. 지우기만 한 항목은 다음 `oma update` 때 다시 들어갑니다.
 - **공동 작성자 트레일러**: Claude Code의 커밋 attribution이 `Co-Authored-By: First Fluke <our.first.fluke@gmail.com>`이 되고, PR에는 "Generated with oh-my-agent" 줄이 붙습니다. 끄려면 `scm.co_author.enabled: false`를 설정하세요.
+- **네이티브 커밋 트레일러 비활성화**: `scm.co_author` 설정과 무관하게 Copilot CLI용 `.github/copilot/settings.json`에는 `includeCoAuthoredBy: false`를, Command Code용 `.commandcode/settings.json`에는 `attribution.commit: ""`을 넣어 `Co-authored-by: CommandCodeBot`이 더 이상 붙지 않게 합니다. 전역 설치에서는 Command Code 설정을 `~/.commandcode/settings.json`에 쓰며, Copilot 설정은 프로젝트별로만 적용됩니다.
 - **commit-msg 가드**: `.githooks/commit-msg`는 `.githooks/co-authors.allow`나 `scm.co_author.email`에 없는 `Co-authored-by` 주소를 거부합니다. `git config --local core.hooksPath .githooks`는 프로젝트를 처음 설치할 때만, 그리고 값이 설정되어 있지 않고 훅을 관리하는 다른 수단(hk, husky, lefthook, pre-commit 또는 `.git/hooks`의 파일)이 없을 때만 설정됩니다. 그렇지 않으면 oma가 가드를 활성화하는 방법을 출력합니다. 이전 릴리스가 이 값을 설정해서 기존 훅이 실행되지 않는다면 `git config --unset core.hooksPath`를 실행하세요. 사용하지 않으려면 `scm.co_author.enforce_hook: false`를 설정하세요.
 - **백그라운드 업데이트**: `oma update`는 백그라운드에서 `oma` CLI를 업데이트하고(멈추려면 `auto_update_cli: false` 또는 `OMA_SKIP_VERSION_CHECK=1`), 그에 맞는 `oma-code`를 내려받습니다.
 - **비대화형 실행**(`-y`, `OMA_YES=1`, `CI=true`)은 재설치 시 저장된 설치 프리셋을, 그 외에는 모든 스킬을 사용하며, `--preset`으로 다른 프리셋(역할 번들 또는 기존 스킬 프리셋)을 선택할 수 있습니다. `model_preset: auto`와 백엔드 언어 Python을 사용합니다. 저장된 `mcp.devtools_browsers` 항목이나 `marketing` 같은 역할 번들이 이미 브라우저를 고른 경우를 제외하면 브라우저 MCP를 선택하지 않습니다(Aside 설치 스크립트도 건너뜁니다). `--preset` 없이 처음 실행하는 비대화형 설치는 모든 스킬을 설치하지만 저장된 `preset:`은 쓰지 않으므로, 저장하려면 `--preset all`을 넘기세요.
@@ -92,7 +93,7 @@ bunx oh-my-agent@latest
 | **researcher** | 문헌, 시장, 문서 연구와 학술 작성 | academic-writing, explanation, hwp, market, pdf, scholar, scm, search, translation (9) | 없음으로 채움(저장된 선택이 있으면 그쪽이 우선) | `oma-code` | 자동 설치하지 않음. 추가하려면 `--with-new-skills`를 넘기세요 |
 | **marketing** | 시장 조사, 시각 디자인, 콘텐츠 제작, 덱 | design, image, market, pm, scm, slide, translation, unslop, video, voice (10) | Chrome DevTools로 채움(저장된 선택이 있으면 그쪽이 우선) | `oma-code` | 자동 설치하지 않음. 추가하려면 `--with-new-skills`를 넘기세요 |
 
-대화형 프롬프트나 `--preset all|engineer|researcher|marketing`으로 고른 역할 번들은 `.agents/oma-config.yaml`의 최상위 `preset:`에 저장됩니다. `oma update`는 이 값을 다시 읽어 새 스킬 정책을 적용하고, `oma update mcp`는 저장된 브라우저 선택이 없을 때 번들의 브라우저 초기값을 다시 적용합니다. 다른 번들로 바꾸려면 `oma update`나 `oma update mcp`에 `--preset <이름>`을 다시 넘기세요. 비대화형 재설치에서는 저장된 번들이 그대로 재사용됩니다. 저장된 번들이 없는 첫 비대화형 실행은 모든 스킬을 설치하지만 `preset:`은 쓰지 않으므로, 저장하려면 `--preset all`을 넘기세요.
+대화형 프롬프트나 `--preset all|engineer|researcher|marketing`으로 고른 역할 번들은 `.agents/oma-config.yaml`의 최상위 `preset:`에 저장됩니다. `oma update`는 이 값을 다시 읽어 새 스킬 정책을 적용하고, `oma update mcp`는 저장된 브라우저 선택이 없을 때 번들의 브라우저 초기값을 다시 적용합니다. 다른 번들로 바꾸려면 `oma update`나 `oma update mcp`에 `--preset <name>`을 다시 넘기세요. 비대화형 재설치에서는 저장된 번들이 그대로 재사용됩니다. 저장된 번들이 없는 첫 비대화형 실행은 모든 스킬을 설치하지만 `preset:`은 쓰지 않으므로, 저장하려면 `--preset all`을 넘기세요.
 
 **기존 스킬 전용 프리셋**은 기존 스크립트 호환을 위해 `--preset`에서 계속 받습니다. 스킬 축만 선택하며 브라우저 MCP, 코드 인텔리전스 프로바이더, 새 스킬 정책을 채우지 않고, `preset:`으로 저장되지도 않습니다. 공유 파일, 에이전트, 워크플로우, 훅, 프로바이더 설정은 그 외에 여전히 런타임 설치 프로그램을 따르며, 더 작은 프리셋으로 재설치하면 이전에 설치된 스킬이 유지됩니다.
 
@@ -346,7 +347,7 @@ agents:
 | `providers` | map | 선택 | 기능 프로바이더(`code_intelligence`의 `oma-code` 또는 `gortex`, `code_intelligence_guard`의 `block` 또는 `off`, `docs`의 `context7`, `web`의 `native` 또는 `brave`, `semantic_memory`의 `agentmemory`, `honcho`, 또는 `none`), 자격 증명 섹션(`brave`, `exa`, `honcho`), `free`(`model_preset: free`가 사용하는 FreeLLMAPI 게이트웨이) 같은 이름 있는 LLM 프로바이더입니다. API 키는 환경 변수에 보관하세요. |
 | `date_format` | string | 선택 | 타임스탬프 형식 (`ISO`, `US`, `EU`). 기본값: `ISO`. |
 | `timezone` | string | 선택 | 시간대 식별자(예: `Asia/Seoul`). 생략하면 호스트 시스템 시간대를 사용합니다. |
-| `auto_update_cli` | boolean | 선택 | 정기 CLI 확인이 백그라운드에서 업데이트할 수 있는지 결정합니다. 기본값 `true`이며 `false`로 옵트아웃합니다. CLI가 프로젝트의 에셋보다 오래되었으면 `oma update`가 먼저 CLI를 업데이트하고 다시 실행하라고 안내합니다. 업데이트할 수 없으면 에셋을 바꾸지 않고 멈춥니다. |
+| `auto_update_cli` | boolean | 선택 | `oma update`가 CLI도 함께 업데이트할지 결정합니다. 패키지 관리자가 끝날 때까지 기다린 뒤 PATH가 선택하는 버전을 확인합니다. 기본값 `true`이며 `false`로 옵트아웃합니다. CLI가 프로젝트의 에셋보다 오래되었으면 `oma update`가 먼저 CLI를 업데이트하고 다시 실행하라고 안내합니다. 업데이트할 수 없으면 에셋을 바꾸지 않고 멈춥니다. |
 | `telemetry` | boolean | 선택 | 벤더 텔레메트리 옵트인입니다. 기본값 `false`입니다. |
 | `agents` | map | 선택 | 에이전트별 부분 오버라이드 (object 전용 `AgentSpec`). 프리셋 기본값 위에 얕게 병합됩니다. |
 | `models` | map | 선택 | 사용자 정의 모델 슬러그 (이전의 `models.yaml`에서 이동). |

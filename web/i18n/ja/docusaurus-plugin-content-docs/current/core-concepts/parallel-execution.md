@@ -36,7 +36,24 @@ oma agent spawn <agent-id> <prompt> <session-id> [options]
 | `--fallback-vendors <vendors>` | | プライマリが実行できない場合に使う、順序付きのカンマ区切りベンダーフォールバックです。 |
 | `--task-id <id>` | | セッションプランのタスク ID にスポーンを関連付けます。 |
 | `--isolation <mode>` | | `worktree` を指定すると、一時 OMA ワークツリー領域に新しい Git ワークツリーを作成します。エージェントの変更は未コミットのままワークツリーに残るため、レビューしてからコミットとマージ、または破棄ができます。 |
-| `--read-only` | | レビュアー用です。エージェントはファイルを変更せず、回答がレポートとして保存されます。 |
+| `--read-only` | | レビュー担当者向けです。エージェントはファイルを一切変更せず、その応答がレポートとして保存されます。 |
+| `--edit-only` | | ファイル編集だけを許可します。エージェントはコマンドを実行しないため、親プロセスがチェックを実行します。こうしたモードがないベンダーは起動を拒否します。 |
+| `--model-id <id>` | | 対象 CLI が期待する表記のモデルで実行します。このスポーンでは設定済みのプラン（effort やプロバイダールートを含む）を置き換えます。 |
+
+`--read-only`、`--edit-only`、および指定なしの 3 つがスポーンの権限レベルです。どちらも指定しない場合、エージェントはベンダーの自動承認フラグ付きで実行されます。
+
+| ベンダー | `--edit-only` が渡す引数 | 効果 |
+|----------|--------------------------|------|
+| Claude Code | `--disallowedTools Bash --permission-mode acceptEdits` | 編集は適用され、シェルは使えません |
+| Grok | `--permission-mode acceptEdits --allow Edit --allow Write` | 編集は適用され、シェルは拒否されます |
+| Antigravity | `--mode accept-edits` | 編集は適用され、シェルは拒否されます |
+| Qwen Code | `--approval-mode auto-edit` | 編集は適用され、シェルは使えません。信頼されていないフォルダーでは Qwen がモードをリセットします |
+| Kiro | `--trust-tools=fs_read,fs_write` | 編集は適用され、シェルは拒否されます |
+| Codex | `--sandbox workspace-write` | Codex にはツール単位の制限がないため、シェルはサンドボックス内で動き、書き込みはワークスペース内に限られ、ネットワークは無効になります |
+| pi | `--exclude-tools bash,powershell` | シェルツールが除外されます |
+| Cursor, OpenCode, Kilo, Kimi | (なし) | `vendors.<id>.edit_only_flag` で制限を指定しない限り拒否されます |
+
+先頭 6 行は 2026-11-16 にインストール済みの CLI で確認しました（Claude Code 2.1.325、Grok 1.0.77、agy 1.5.9、Qwen Code 0.27.1、kiro-cli 3.2.1、Codex 0.167.1）。Cursor は `--sandbox enabled` の有無にかかわらず `--force` なしでシェルツールが動いたため拒否されます。各ベンダー固有のユーザー許可ルールはこれらのフラグに加えて引き続き適用されます。
 
 ### 使用例
 
@@ -58,6 +75,9 @@ oma agent spawn backend ./prompts/auth-api.md session-01 -w ./apps/api
 
 # Run inside an isolated git worktree (hypothesis spawn pattern)
 oma agent spawn backend "Try a Drizzle-based rewrite" session-01 --isolation worktree
+
+# Hand a task to a named vendor and model, with edits approved and nothing else
+oma agent spawn docs ./prompts/translate-intro.md session-01 --vendor grok --model-id grok-4.7 --edit-only
 ```
 
 ---
@@ -90,6 +110,45 @@ wait
 # After implementation, run QA (sequential; depends on implementation)
 oma agent spawn qa "Review all implementations for security and accessibility" session-02 --read-only
 ```
+
+---
+
+## oma agent batch: 作業リストの項目ごとに 1 セッション {#agentbatch-worklist}
+
+翻訳するファイル一覧や移行するモジュール群のように、同じ形の項目が多数あるときにバッチを使います。各項目の完了を決めるのはエージェントの報告ではなくチェックコマンドです。
+
+```bash
+oma agent batch <agent-id> <prompt-template> --items <file> --check "<command>" [options]
+```
+
+- `--items` は 1 行に 1 項目を書いたファイルです（`-` で標準入力を読みます）。空行と `#` コメントはスキップされ、重複は除かれます。
+- `--check` は項目が完了していれば 0 で終了するコマンドです。各引数の `{item}` が項目に置換され、シェルを経由せず実行されます。
+- `<prompt-template>` は `{item}` を含むファイルです。各セッションには展開後のテンプレート、チェックコマンド、現在のチェック出力が渡されます。
+
+バッチは最初に全項目のチェックを実行し、すでに通る項目をスキップします。残った項目ごとに試行 1 回につき 1 セッションを起動し、セッション後に親プロセスがチェックを再実行します。エージェントが正常終了しただけでは完了にならず、チェック結果だけで決まります。同じコマンドをもう一度実行すると、チェック結果から残りを判断してバッチを再開します。
+
+| フラグ | 説明 |
+|--------|------|
+| `--vendor <vendor>` | すべての項目に使う CLI ベンダー |
+| `--fallback-vendors <vendors>` | 現在のベンダーが続けて失敗したときに順に切り替えるベンダー |
+| `--model-id <id>` | プライマリベンダー用のモデル。フォールバックベンダーは独自の設定を使います |
+| `--edit-only` | ファイル編集だけを許可します |
+| `--concurrency <count>` | 同時に実行するセッション数（デフォルト 3） |
+| `--max-attempts <count>` | 失敗と報告するまでの項目あたりセッション数（デフォルト 2） |
+| `--dry-run` | チェックを実行し、何がディスパッチされるかを報告します |
+| `--session-id <id>`, `--workspace <path>`, `--timeout-seconds`, `--deadline` | `oma agent spawn` と同じ意味です |
+
+ベンダー障害とは、終了コードが 0 と 3 以外で終わるスポーンを指し、ベンダー CLI 自体が失敗したこと（クォータ切れ、認証失敗、クラッシュ）を意味します。これは試行回数を消費しません。ベンダー障害が 2 回連続すると次のフォールバックベンダーへ移り、残りがなければ停止して未処理項目を `not-run` として報告するため、枯渇したベンダーに残りのリストを流し続けることはありません。
+
+```bash
+# Fix lint errors one file per session; rerun the same command to resume
+oma agent batch frontend ./prompts/fix-lint.md \
+  --items ./files-with-lint-errors.txt \
+  --check "bunx biome check {item}" \
+  --vendor antigravity --fallback-vendors grok,claude --edit-only
+```
+
+レポートは `.agents/results/batch-<timestamp>/report.json` に書き出され、項目ごとに `already-passing`、`fixed`、`failed`、`not-run` のいずれかが記録されます。`failed` または `not-run` の項目が 1 つでもあれば終了コード 1 で終了します。
 
 ---
 

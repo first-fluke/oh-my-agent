@@ -12,7 +12,9 @@ OMA effectue des vérifications mécaniques lorsque vous les appelez ou que vous
 
 L'ensemble du système réside dans un répertoire `.agents/` portable au sein de votre projet. Passez de Claude Code à Codex CLI, Antigravity CLI ou IDE, Cursor, OpenCode et d'autres outils pris en charge : la configuration de vos agents reste avec votre code.
 
-Si vous découvrez OMA, commencez par le [Démarrage rapide](./quick-start.md), puis lisez les [Valeurs par défaut importantes](./important-defaults.md). L'installation crée la [SSOT](./glossary.md#ssot) et les intégrations des fournisseurs ; la première vérification utile est `oma doctor`, et la première tâche utile est une petite modification dans un seul domaine. Passez à `/work` uniquement lorsque la tâche nécessite une coordination.
+Commencez par [Choisir une configuration](./choose-setup.md) : chargez une compétence pour une tâche dans votre agent actuel, choisissez un preset de compétences runtime pour les hooks et les workflows, ou installez le plugin Claude Code. Le chargement temporaire de compétences fournit les instructions et les fichiers d'accompagnement ; les dépendances CLI, règles de projet et services externes restent explicites. L'installation runtime crée la [SSOT](./glossary.md#ssot) et les intégrations des fournisseurs.
+
+Utilisez le [Démarrage rapide](./quick-start.md) pour une première tâche et ses vérifications observées. `oma doctor` vérifie une installation runtime ; [Valeurs par défaut importantes](./important-defaults.md) explique ses fournisseurs et sa configuration. Passez à `/work` lorsqu'une coordination est nécessaire et que les compétences référencées sont installées.
 
 ---
 
@@ -40,7 +42,7 @@ Le catalogue sépare trois éléments qu'il est facile de confondre :
 
 - **Les [compétences](./glossary.md#skill)** sont les paquets de connaissances de domaine sous `.agents/skills/*/SKILL.md`. Elles partent d'une intention en langage naturel et chargent progressivement leurs ressources.
 - **Les [définitions d'agents](./glossary.md#agent-definition)** sont les fichiers sous `.agents/agents/`. Elles fournissent des personas de sous-agents propres aux fournisseurs et référencent une ou plusieurs compétences.
-- **Les [workflows](./glossary.md#workflow)** sont les définitions de processus sous `.agents/workflows/`. `oma-mode`, `work` et `ultrawork` sont [persistants](./glossary.md#persistent-workflow) ; les autres produisent un rapport sans maintenir un mode persistant actif.
+- **Les [workflows](./glossary.md#workflow)** sont les définitions de processus sous `.agents/skills/<name>/SKILL.md` (`metadata.oma-kind: workflow`). `oma-mode`, `work` et `ultrawork` sont [persistants](./glossary.md#persistent-workflow) ; les autres produisent un rapport sans maintenir un mode persistant actif.
 
 Les sections suivantes conservent le catalogue détaillé des compétences. Lorsqu'un nom ou une description change, le frontmatter du fichier `SKILL.md` actif fait foi.
 
@@ -206,7 +208,7 @@ Le diagramme montre ce qui se passe entre un prompt et un résultat terminé. Le
 ```mermaid
 flowchart TD
   P["User prompt"] --> SL{"Starts with a /command?"}
-  SL -->|yes| WF["Workflow: .agents/workflows/name.md"]
+  SL -->|yes| WF["Workflow: .agents/skills/name/SKILL.md"]
   SL -->|no| KD["Keyword hook checks triggers.json"]
   KD -->|"explicit name of oma-mode, ultrawork, or work"| CTX["Inject OMA WORKFLOW context"]
   CTX --> WF
@@ -219,7 +221,7 @@ flowchart TD
   GATE --> STOP["Stop hook keeps a persistent workflow open until done or 'workflow done'"]
 ```
 
-Sources : `.agents/hooks/core/keyword-detector.ts` (saut des commandes slash, correspondance des déclencheurs, suggestion persistante), `.agents/hooks/core/skill-injector.ts`, `.agents/hooks/core/persistent-mode.ts` et les fichiers de workflow sous `.agents/workflows/`. Tous les workflows n'ont pas toutes les portes : `/work` exécute le script de vérification, `/review` exécute la revue QA et `/oma-mode` ajoute le [juge](./glossary.md#judge).
+Sources : `.agents/hooks/core/keyword-detector.ts` (saut des commandes slash, correspondance explicite du nom de mode), `.agents/hooks/core/skill-injector.ts`, `.agents/hooks/core/persistent-mode.ts` et les fichiers de workflow sous `.agents/skills/*/SKILL.md`. Tous les workflows n'ont pas toutes les portes : `/work` exécute le script de vérification, `/review` exécute la revue QA et `/oma-mode` ajoute le [juge](./glossary.md#judge).
 
 ---
 
@@ -255,6 +257,12 @@ Dans Claude Code, oh-my-agent affiche dans la barre d'état un indicateur persis
 
 Le HUD est alimenté par `.agents/hooks/core/hud.ts` grâce à la fonctionnalité `statusLine` de Claude Code.
 
+### Command Code
+
+Command Code ne dispose pas d'une commande libre `statusLine` : la ligne sous la saisie est un objet structuré `statusline` dans `~/.commandcode/settings.json`, configuré avec `/statusline`. Lorsqu'OMA installe ou lie Command Code, il initialise une disposition par défaut **une seule fois**, uniquement si vous n'avez pas déjà votre propre `statusline`. Il active les éléments intégrés qui correspondent au HUD d'OMA : modèle, contexte utilisé, branche Git et les badges des tâches en arrière-plan, du mode de permissions, de l'IDE, des pull requests, de taste et des raccourcis, ainsi que le modèle de phase épinglé à droite et le groupe `legacy-mods`. Un `statusline` existant n'est jamais écrasé, les autres clés de paramètres sont conservées et `oma uninstall` ne retire la clé que si elle correspond toujours exactement au modèle initial d'OMA ; tout ce que vous avez configuré ou modifié avec `/statusline` reste intact.
+
+Les champs que les éléments intégrés ne peuvent pas afficher (coût de session, limites de débit 5 h/7 j, lignes ajoutées ou supprimées, état des sous-agents et de la file, workflow OMA actif, jetons et libellé `[OMA]`) nécessiteraient un segment de mod Command Code via `cmd.ui.setStatus`. OMA ne fournit pas encore ce segment : les données de barre d'état du fournisseur qui transportent le coût et les limites de débit ne sont pas transmises aux mods, et le mod `oh-my-agent-commandcode` s'installe séparément avec `cmd mods add`. Le groupe initialisé `legacy-mods` est activé, si bien que tout futur segment de mod s'affichera sur la ligne sans modifier les paramètres.
+
 ---
 
 ## Détection automatique {#automatic-workflow-detection}
@@ -285,8 +293,8 @@ Les fournisseurs compatibles avec les hooks partagent la même ABI `oma hook run
 | **Grok** | `oma-hook.sh --vendor grok --event UserPromptSubmit` / `PreToolUse` / `Stop` | — |
 | **Kiro** | `oma-hook.sh --vendor kiro --event userPromptSubmit` / `preToolUse` / `stop` | — |
 | **Kimi Code** | `oma-hook.sh --vendor kimi --event UserPromptSubmit` / `PreToolUse` / `Stop` (TOML global uniquement `[[hooks]]` dans `~/.kimi-code/config.toml`) | — |
-| **Antigravity** | `.agents/hooks.json` → `bun .agents/hooks/core/*.ts` (`PreInvocation` / `PostToolUse` / `Stop`) | `statusLine` → `~/.gemini/antigravity-cli/settings.json` |
-| **CommandCode** | `oma-hook.sh --vendor commandcode --event SessionStart` / `PostToolUse` / `Stop` | — |
+| **Antigravity** | `.agents/hooks.json` → `oma hook script --vendor antigravity` (`PreInvocation` / `PreToolUse` / `PostToolUse` / `Stop`) | `statusLine` → `~/.gemini/antigravity-cli/settings.json` |
+| **CommandCode** | `oma-hook.sh --vendor commandcode --event SessionStart` / `PostToolUse` / `Stop` | modèle structuré `statusline` → `~/.commandcode/settings.json` (éléments intégrés ; pas de commande libre) |
 | **OpenCode** | Pont in-process (`installOpencodePlugin`) → `oma hook run --raw` | — |
 | **pi** | Pont in-process (`installPiExtension`) → `oma hook run --raw` | — |
 

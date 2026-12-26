@@ -36,7 +36,24 @@ oma agent spawn <agent-id> <prompt> <session-id> [options]
 | `--fallback-vendors <vendors>` |  | Các vendor fallback theo thứ tự, phân tách bằng dấu phẩy, khi vendor chính không chạy được. |
 | `--task-id <id>` |  | Gắn spawn với task ID trong session plan. |
 | `--isolation <mode>` |  | `worktree` tạo git worktree mới trong thư mục worktree tạm OMA. Worktree được giữ lại cùng các thay đổi chưa commit của agent, để bạn review, commit và merge hoặc discard. |
-| `--read-only` |  | Dành cho reviewer: agent không thay đổi file nào, và câu trả lời của nó được lưu thành báo cáo. |
+| `--read-only` |  | Dành cho người rà soát: agent không sửa tệp nào và câu trả lời của nó được lưu làm báo cáo. |
+| `--edit-only` |  | Chỉ phê duyệt chỉnh sửa tệp và không gì khác. Agent không chạy lệnh, nên tiến trình cha chạy các kiểm tra. Vendor không có chế độ này sẽ từ chối khởi chạy. |
+| `--model-id <id>` |  | Chạy trên mô hình này, viết đúng như CLI đích yêu cầu. Thay thế kế hoạch đã cấu hình cho lượt spawn này, gồm cả effort và tuyến provider. |
+
+`--read-only`, `--edit-only` và không dùng cờ nào là ba mức quyền của một lượt spawn. Nếu không dùng cờ nào, agent chạy với cờ tự động phê duyệt của vendor.
+
+| Vendor | `--edit-only` truyền vào | Tác dụng |
+|--------|--------------------------|----------|
+| Claude Code | `--disallowedTools Bash --permission-mode acceptEdits` | Cho phép chỉnh sửa; shell không khả dụng |
+| Grok | `--permission-mode acceptEdits --allow Edit --allow Write` | Cho phép chỉnh sửa; shell bị từ chối |
+| Antigravity | `--mode accept-edits` | Cho phép chỉnh sửa; shell bị từ chối |
+| Qwen Code | `--approval-mode auto-edit` | Cho phép chỉnh sửa; shell không khả dụng. Qwen đặt lại chế độ trong thư mục mà nó không tin cậy |
+| Kiro | `--trust-tools=fs_read,fs_write` | Cho phép chỉnh sửa; shell bị từ chối |
+| Codex | `--sandbox workspace-write` | Codex không có quy tắc theo từng công cụ: shell chạy trong sandbox, ghi chỉ giới hạn trong workspace và mạng bị tắt |
+| pi | `--exclude-tools bash,powershell` | Gỡ bỏ các công cụ shell |
+| Cursor, OpenCode, Kilo, Kimi | (không có) | Bị từ chối trừ khi `vendors.<id>.edit_only_flag` khai báo giới hạn |
+
+Sáu hàng đầu được chạy thử với các CLI đã cài vào ngày 2026-11-16 (Claude Code 2.1.325, Grok 1.0.77, agy 1.5.9, Qwen Code 0.27.1, kiro-cli 3.2.1, Codex 0.167.1). Cursor bị từ chối vì công cụ shell của nó vẫn chạy khi không có `--force`, dù có hay không có `--sandbox enabled`. Quy tắc cho phép cấp người dùng của từng vendor vẫn áp dụng bổ sung trên các cờ này.
 
 ### Ví dụ
 
@@ -58,6 +75,9 @@ oma agent spawn backend ./prompts/auth-api.md session-01 -w ./apps/api
 
 # Run inside an isolated git worktree (hypothesis spawn pattern)
 oma agent spawn backend "Try a Drizzle-based rewrite" session-01 --isolation worktree
+
+# Hand a task to a named vendor and model, with edits approved and nothing else
+oma agent spawn docs ./prompts/translate-intro.md session-01 --vendor grok --model-id grok-4.7 --edit-only
 ```
 
 ---
@@ -90,6 +110,45 @@ wait
 # After implementation, run QA (sequential; depends on implementation)
 oma agent spawn qa "Review all implementations for security and accessibility" session-02 --read-only
 ```
+
+---
+
+## oma agent batch: một phiên cho mỗi mục trong danh sách {#agentbatch-worklist}
+
+Dùng batch khi có nhiều mục cùng dạng, chẳng hạn danh sách tệp cần dịch hoặc các module cần di chuyển. Mỗi mục được coi là xong khi một lệnh xác nhận, không phải khi agent nói vậy.
+
+```bash
+oma agent batch <agent-id> <prompt-template> --items <file> --check "<command>" [options]
+```
+
+- `--items` là tệp chứa mỗi dòng một mục (`-` đọc từ stdin). Dòng trống và chú thích `#` được bỏ qua, các mục trùng bị loại bỏ.
+- `--check` là lệnh thoát với mã 0 khi một mục đã xong. `{item}` được thay bằng tên mục trong mọi đối số; lệnh chạy không qua shell.
+- `<prompt-template>` là tệp có chứa `{item}`. Mỗi phiên nhận mẫu đã điền, lệnh kiểm tra và đầu ra hiện tại của lệnh kiểm tra.
+
+Batch chạy kiểm tra cho từng mục trước và bỏ qua các mục đã đạt. Mỗi mục còn lại có một phiên agent cho mỗi lần thử, và tiến trình cha chạy lại kiểm tra sau phiên đó. Agent thoát không lỗi không được tính: chỉ lệnh kiểm tra mới quyết định. Chạy lại cùng lệnh sẽ tiếp tục batch, vì lệnh kiểm tra xác định những gì còn lại.
+
+| Cờ | Mô tả |
+|----|-------|
+| `--vendor <vendor>` | CLI vendor cho mọi mục |
+| `--fallback-vendors <vendors>` | Các vendor chuyển sang theo thứ tự khi vendor hiện tại liên tiếp lỗi |
+| `--model-id <id>` | Mô hình cho vendor chính; các vendor dự phòng dùng cấu hình riêng của chúng |
+| `--edit-only` | Chỉ phê duyệt chỉnh sửa tệp và không gì khác |
+| `--concurrency <count>` | Số phiên chạy đồng thời (mặc định 3) |
+| `--max-attempts <count>` | Số phiên cho mỗi mục trước khi báo thất bại (mặc định 2) |
+| `--dry-run` | Chạy kiểm tra và báo cáo những mục sẽ được gửi đi |
+| `--session-id <id>`, `--workspace <path>`, `--timeout-seconds`, `--deadline` | Cùng ý nghĩa như trong `oma agent spawn` |
+
+Lỗi vendor là lượt spawn thoát với mã khác 0 và 3, nghĩa là bản thân CLI của vendor bị lỗi (hết hạn mức, xác thực, sập). Lỗi này không tiêu tốn lượt thử. Sau hai lỗi vendor liên tiếp, batch chuyển sang vendor dự phòng tiếp theo; khi không còn vendor nào, batch dừng lại và báo các mục còn lại là `not-run` để không đẩy phần còn lại của danh sách vào một vendor đã cạn.
+
+```bash
+# Fix lint errors one file per session; rerun the same command to resume
+oma agent batch frontend ./prompts/fix-lint.md \
+  --items ./files-with-lint-errors.txt \
+  --check "bunx biome check {item}" \
+  --vendor antigravity --fallback-vendors grok,claude --edit-only
+```
+
+Báo cáo được ghi vào `.agents/results/batch-<timestamp>/report.json` với một mục cho mỗi phần tử: `already-passing`, `fixed`, `failed` hoặc `not-run`. Lệnh thoát với mã 1 khi có bất kỳ mục nào là `failed` hoặc `not-run`.
 
 ---
 

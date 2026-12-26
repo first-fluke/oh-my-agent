@@ -36,7 +36,24 @@ oma agent spawn <agent-id> <prompt> <session-id> [options]
 | `--fallback-vendors <vendors>` | | Proveedores alternativos ordenados y separados por comas cuando el principal no puede ejecutarse. |
 | `--task-id <id>` | | Vincula la generación con un ID de tarea del plan de la sesión. |
 | `--isolation <mode>` | | `worktree` crea un worktree de Git nuevo en el directorio temporal de worktrees de OMA. El worktree permanece, con los cambios del agente sin confirmar, para revisarlos, confirmarlos y fusionarlos o descartarlos. |
-| `--read-only` | | Para un revisor: el agente no cambia ningún archivo y su respuesta se guarda como informe. |
+| `--read-only` | | Para un revisor: el agente no modifica ningún archivo y su respuesta se guarda como informe. |
+| `--edit-only` | | Aprueba ediciones de archivos y nada más. El agente no ejecuta comandos, así que el padre ejecuta las comprobaciones. Un proveedor sin este modo rechaza el lanzamiento. |
+| `--model-id <id>` | | Ejecuta en este modelo, escrito tal como lo espera la CLI destino. Sustituye el plan configurado para este lanzamiento, incluidos su esfuerzo y su ruta de proveedor. |
+
+`--read-only`, `--edit-only` y ninguno de los dos son los tres niveles de permisos de un lanzamiento. Sin ninguno de ellos, el agente se ejecuta con el flag de aprobación automática del proveedor.
+
+| Proveedor | `--edit-only` pasa | Efecto |
+|-----------|--------------------|--------|
+| Claude Code | `--disallowedTools Bash --permission-mode acceptEdits` | Las ediciones se aplican; la shell no está disponible |
+| Grok | `--permission-mode acceptEdits --allow Edit --allow Write` | Las ediciones se aplican; la shell se rechaza |
+| Antigravity | `--mode accept-edits` | Las ediciones se aplican; la shell se rechaza |
+| Qwen Code | `--approval-mode auto-edit` | Las ediciones se aplican; la shell no está disponible. Qwen restablece el modo en una carpeta en la que no confía |
+| Kiro | `--trust-tools=fs_read,fs_write` | Las ediciones se aplican; la shell se rechaza |
+| Codex | `--sandbox workspace-write` | Codex no tiene una regla por herramienta: la shell se ejecuta dentro de la sandbox, las escrituras quedan en el workspace y la red está desactivada |
+| pi | `--exclude-tools bash,powershell` | Se eliminan las herramientas de shell |
+| Cursor, OpenCode, Kilo, Kimi | (ninguno) | Se rechaza salvo que `vendors.<id>.edit_only_flag` indique una restricción |
+
+Las seis primeras filas se ejecutaron contra las CLI instaladas el 2026-11-16 (Claude Code 2.1.325, Grok 1.0.77, agy 1.5.9, Qwen Code 0.27.1, kiro-cli 3.2.1, Codex 0.167.1). Cursor se rechaza porque su herramienta de shell se ejecutó sin `--force`, tanto con `--sandbox enabled` como sin ella. Las reglas propias de permiso del usuario en cada proveedor siguen aplicándose además de estos flags.
 
 ### Ejemplos
 
@@ -58,6 +75,9 @@ oma agent spawn backend ./prompts/auth-api.md session-01 -w ./apps/api
 
 # Run inside an isolated git worktree (hypothesis spawn pattern)
 oma agent spawn backend "Try a Drizzle-based rewrite" session-01 --isolation worktree
+
+# Hand a task to a named vendor and model, with edits approved and nothing else
+oma agent spawn docs ./prompts/translate-intro.md session-01 --vendor grok --model-id grok-4.7 --edit-only
 ```
 
 ---
@@ -90,6 +110,45 @@ wait
 # After implementation, run QA (sequential; depends on implementation)
 oma agent spawn qa "Review all implementations for security and accessibility" session-02 --read-only
 ```
+
+---
+
+## oma agent batch: una sesión por elemento de la lista {#agentbatch-worklist}
+
+Usa un lote cuando muchos elementos tienen la misma forma, como archivos por traducir o módulos por migrar. Cada elemento termina cuando lo dice un comando, no cuando lo dice un agente.
+
+```bash
+oma agent batch <agent-id> <prompt-template> --items <file> --check "<command>" [options]
+```
+
+- `--items` es un archivo con un elemento por línea (`-` lee stdin). Se omiten las líneas en blanco y los comentarios `#`, y se descartan los duplicados.
+- `--check` es un comando que sale con 0 cuando un elemento está listo. `{item}` se sustituye por el elemento en cada argumento; el comando se ejecuta sin shell.
+- `<prompt-template>` es un archivo que contiene `{item}`. Cada sesión recibe la plantilla renderizada, el comando de comprobación y la salida actual de la comprobación.
+
+El lote ejecuta primero la comprobación para cada elemento y omite los que ya pasan. Cada elemento restante recibe una sesión de agente por intento, y el padre vuelve a ejecutar la comprobación después de la sesión. Una salida limpia del agente no cuenta: solo cuenta la comprobación. Volver a ejecutar el mismo comando reanuda el lote, porque la comprobación decide qué queda.
+
+| Flag | Descripción |
+|------|-------------|
+| `--vendor <vendor>` | Proveedor CLI para todos los elementos |
+| `--fallback-vendors <vendors>` | Proveedores a los que cambiar, en orden, cuando el actual sigue fallando |
+| `--model-id <id>` | Modelo para el proveedor principal; los proveedores de respaldo usan su propia configuración |
+| `--edit-only` | Aprobar ediciones de archivos y nada más |
+| `--concurrency <count>` | Sesiones simultáneas (predeterminado 3) |
+| `--max-attempts <count>` | Sesiones por elemento antes de informarlo como fallido (predeterminado 2) |
+| `--dry-run` | Ejecutar las comprobaciones e informar qué se lanzaría |
+| `--session-id <id>`, `--workspace <path>`, `--timeout-seconds`, `--deadline` | Mismo significado que en `oma agent spawn` |
+
+Un fallo de proveedor es un lanzamiento que sale con un código distinto de 0 o 3, lo que significa que falló la propia CLI del proveedor (cuota, autenticación, bloqueo). No consume un intento. Tras dos fallos de proveedor seguidos, el lote pasa al siguiente proveedor de respaldo; si no queda ninguno, se detiene e informa los elementos restantes como `not-run`, para no enviar el resto de la lista a un proveedor agotado.
+
+```bash
+# Fix lint errors one file per session; rerun the same command to resume
+oma agent batch frontend ./prompts/fix-lint.md \
+  --items ./files-with-lint-errors.txt \
+  --check "bunx biome check {item}" \
+  --vendor antigravity --fallback-vendors grok,claude --edit-only
+```
+
+El informe se escribe en `.agents/results/batch-<timestamp>/report.json` con una entrada por elemento: `already-passing`, `fixed`, `failed` o `not-run`. El comando sale con 1 si algún elemento es `failed` o `not-run`.
 
 ---
 

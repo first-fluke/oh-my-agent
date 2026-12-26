@@ -63,9 +63,10 @@ Bootstrap продолжает работу после сбоев необяза
 - **Настройки Claude Code**: незаданные ключи в `.claude/settings.json` заполняются, включая `skipDangerousModePermissionPrompt: true`, `effortLevel: high`, `cleanupPeriodDays: 180` и env-флаги, которые отключают auto memory, adaptive thinking, отправку отчётов об ошибках и встроенные инструкции git. Уже заданные вами значения сохраняются.
 - **Команды, выполняемые без запроса**: `git add`, `ls`, `oma` и инструменты `oma-code` в Claude Code (`permissions.allow` в `.claude/settings.json`), `ls` и `oma` в Qwen Code (`.qwen/settings.json`). Чтобы запрос снова появлялся, повторите запись в `permissions.ask`; просто удалённая запись вернётся при следующем `oma update`.
 - **Co-author trailer**: атрибуция коммитов Claude Code становится `Co-Authored-By: First Fluke <our.first.fluke@gmail.com>`, а в PR добавляется строка "Generated with oh-my-agent". Задайте `scm.co_author.enabled: false`, чтобы это отключить.
+- **Отключение встроенных трейлеров коммитов**: независимо от значения `scm.co_author`, файл `.github/copilot/settings.json` получает `includeCoAuthoredBy: false` для Copilot CLI, а `.commandcode/settings.json` получает `attribution.commit: ""`, чтобы Command Code больше не добавлял `Co-authored-by: CommandCodeBot`. При глобальной установке настройка Command Code записывается в `~/.commandcode/settings.json`; настройка Copilot действует только на уровне проекта.
 - **Commit-msg guard**: `.githooks/commit-msg` отклоняет адреса `Co-authored-by`, которых нет ни в `.githooks/co-authors.allow`, ни в `scm.co_author.email`. Только первая установка проекта задаёт `git config --local core.hooksPath .githooks`, и только пока значение не задано и ничто другое не управляет хуками (hk, husky, lefthook, pre-commit или файлы в `.git/hooks`); иначе oma выводит, как включить guard. Если значение задал более ранний выпуск и ваши собственные хуки перестали запускаться, выполните `git config --unset core.hooksPath`. Чтобы отказаться, задайте `scm.co_author.enforce_hook: false`.
 - **Фоновые обновления**: `oma update` обновляет CLI `oma` в фоне (`auto_update_cli: false` или `OMA_SKIP_VERSION_CHECK=1`, чтобы это остановить) и загружает соответствующую версию `oma-code`.
-- **Неинтерактивные запуски** (`-y`, `OMA_YES=1`, `CI=true`) используют пресет навыков `All`, если `--preset` не выбирает другой, плюс `model_preset: auto` и Python как язык бэкенда. Они не выбирают browser MCP (и пропускают скрипт установки Aside), если в `mcp.devtools_browsers` ещё нет ни одного.
+- **Неинтерактивные запуски** (`-y`, `OMA_YES=1`, `CI=true`) используют сохранённый пресет установки при повторной установке, либо все навыки в остальных случаях, если `--preset` не выбирает другой пресет (ролевой набор или устаревший пресет навыков), плюс `model_preset: auto` и Python как язык бэкенда. Они не выбирают browser MCP (и пропускают скрипт установки Aside), если сохранённая запись `mcp.devtools_browsers` или ролевой набор вроде `marketing` ещё не выбрали его. Новый запуск без участия пользователя и без `--preset` устанавливает все навыки, но не записывает сохранённый `preset:`; передайте `--preset all`, чтобы сохранить этот выбор.
 
 ---
 
@@ -77,55 +78,70 @@ bunx oh-my-agent@latest
 
 Эта команда запускает интерактивный установщик без bootstrap зависимостей. bun уже должен быть установлен.
 
-Установщик предложит выбрать [пресет навыков](./glossary.md#skill-preset). Текущие пресеты определены в `PRESETS` в файле `cli/constants/skill-data.ts`:
+Установщик сначала запрашивает пресет установки, а затем позволяет скорректировать каждое предзаполненное значение. Ролевые наборы определены в `cli/platform/install-presets.ts`; устаревшие пресеты только для навыков определены в `PRESETS` в файле `cli/constants/skill-data.ts`. У двух уровней есть только одно общее имя `--preset`, `all`, которое на обоих уровнях обозначает один и тот же полный список навыков:
 
 ### Пресеты {#presets}
 
 Выберите пресет, соответствующий работе, которая нужна репозиторию. В названиях навыков ниже опущен префикс `oma-`.
 
-| Пресет | Выбирайте, если проект — это | Включённые навыки | Количество |
+**Ролевые пресеты установки** отвечают на несколько вопросов сразу: они предзаполняют список навыков, выбор браузерного MCP DevTools и провайдера code-intelligence, а также задают политику для новых навыков, которую позже применяет `oma update`. Каждое предзаполненное значение можно изменить отдельно на соответствующем шаге (или флагом провайдера) в интерактивном режиме; сохранённый выбор провайдера или браузера по-прежнему имеет приоритет при переустановке.
+
+| Пресет | Выбирайте, если проект это | Включённые навыки | Начальный выбор браузерного MCP | Code intelligence | Новые навыки при обновлении |
+|--------|-------------------------------|-----------------|------------------|-------------------|----------------------|
+| **all** | Любой проект, или вы хотите, чтобы все рабочие процессы работали сразу | Все навыки из реестра (33) | Запрос по умолчанию (Aside предвыбран интерактивно; без участия пользователя ничего, если не сохранено) | `oma-code` | Добавляются (поведение `--with-new-skills`) |
+| **engineer** | Репозиторий ПО: разработка, ревью, отладка, инфраструктура и процессы репозитория | architecture, backend, brainstorm, db, debug, design, dev-workflow, docs, explanation, frontend, mobile, observability, orchestration, pm, qa, refactor, scm, search, security, tf-infra, unslop (21) | Запрос по умолчанию | `oma-code` | Не устанавливаются автоматически; передайте `--with-new-skills`, чтобы добавить |
+| **researcher** | Исследование литературы, рынка или документов и академическое письмо | academic-writing, explanation, hwp, market, pdf, scholar, scm, search, translation (9) | Без предзаполнения (сохранённый выбор по-прежнему в приоритете) | `oma-code` | Не устанавливаются автоматически; передайте `--with-new-skills`, чтобы добавить |
+| **marketing** | Исследование рынка, визуальный дизайн, создание контента и презентации | design, image, market, pm, scm, slide, translation, unslop, video, voice (10) | Предвыбран Chrome DevTools (сохранённый выбор по-прежнему в приоритете) | `oma-code` | Не устанавливаются автоматически; передайте `--with-new-skills`, чтобы добавить |
+
+Ролевой набор, выбранный в интерактивном запросе или с помощью `--preset all|engineer|researcher|marketing`, сохраняется на верхнем уровне как `preset:` в `.agents/oma-config.yaml`. Его повторно применяют `oma update` (читая его политику новых навыков) и `oma update mcp` (повторно применяя начальный выбор браузера, если сохранённого выбора нет); передайте `--preset <name>` в `oma update` или `oma update mcp`, чтобы переопределить и сохранить другой набор. При неинтерактивной переустановке сохранённый набор используется повторно. Новый неинтерактивный запуск без сохранённого набора устанавливает все навыки, но не записывает `preset:`; передайте `--preset all`, чтобы сохранить его.
+
+**Устаревшие пресеты только для навыков** по-прежнему принимаются флагом `--preset` для существующих скриптов. Они выбирают только ось навыков: не предзаполняют браузерный MCP, провайдер code-intelligence и политику новых навыков и не сохраняются как `preset:`. Общие файлы, агенты, рабочие процессы, хуки и настройка провайдеров по-прежнему следуют установщику runtime, а повторная установка с меньшим пресетом сохраняет ранее установленные навыки.
+
+| Пресет | Выбирайте, если проект это | Включённые навыки | Количество |
 |--------|-------------------------------|-----------------|-------|
-| **all** | Любой проект, или вы хотите, чтобы все рабочие процессы работали сразу | Все навыки из реестра | 32 |
-| **fullstack** | Веб- и мобильные клиенты с backend и инфраструктурой Terraform | architecture, brainstorm, design, frontend, backend, mobile, db, pm, qa, orchestration, debug, scm, tf-infra, dev-workflow | 14 |
-| **fullstack-web** | Веб-frontend с backend и базой данных | architecture, brainstorm, design, frontend, backend, db, pm, qa, orchestration, debug, scm, dev-workflow | 12 |
+| **fullstack** | Веб- и мобильные клиенты с backend и инфраструктурой Terraform | architecture, brainstorm, design, frontend, unslop, backend, mobile, db, pm, qa, orchestration, debug, scm, tf-infra, dev-workflow | 15 |
+| **fullstack-web** | Веб-frontend с backend и базой данных | architecture, brainstorm, design, frontend, unslop, backend, db, pm, qa, orchestration, debug, scm, dev-workflow | 13 |
 | **fullstack-mobile** | Мобильное приложение с backend и базой данных | architecture, brainstorm, design, mobile, backend, db, pm, qa, orchestration, debug, scm, dev-workflow | 12 |
-| **frontend** | Только веб-интерфейс | architecture, brainstorm, design, frontend, pm, qa, orchestration, debug, scm | 9 |
+| **frontend** | Только веб-интерфейс | architecture, brainstorm, design, frontend, unslop, pm, qa, orchestration, debug, scm | 10 |
 | **backend** | API или сервис с базой данных | architecture, brainstorm, backend, db, pm, qa, orchestration, debug, scm, dev-workflow | 10 |
 | **mobile** | Только мобильное приложение | architecture, brainstorm, mobile, pm, qa, orchestration, debug, scm | 8 |
 | **devops** | Работа с инфраструктурой, CI/CD и observability | architecture, brainstorm, tf-infra, dev-workflow, observability, pm, qa, orchestration, debug, scm | 10 |
 | **security** | Сканирование безопасности, ревью кода и исправления | security, architecture, qa, debug, refactor, scm | 6 |
 | **research** | Научные статьи, исследование рынка и конвертация PDF/HWP/Office | scholar, market, pdf, hwp, academic-writing, search, translation, scm | 8 |
-| **content** | Дизайн-ассеты, изображения, голос и текстовый контент | design, image, voice, academic-writing, translation, scm | 6 |
+| **content** | Дизайн-ассеты, изображения, голос и текстовый контент | design, image, voice, academic-writing, translation, unslop, scm | 7 |
 
-Пресеты — это наборы навыков; они не создают отдельное определение субагента для каждого навыка. Пресет `all` строится из актуального реестра навыков, поэтому список может расти вместе с репозиторием. Предметные пресеты включают только навыки для соответствующего фокуса.
+Пресеты — это наборы навыков; они не создают отдельное определение субагента для каждого навыка. Пресет `all` строится из актуального реестра навыков, поэтому список может расти вместе с репозиторием. Кураторские ролевые наборы и устаревшие предметные пресеты включают только навыки для соответствующего фокуса.
 
 Выберите пресет из командной строки:
 
 ```bash
-oma install --preset frontend --yes
+oma install --preset engineer --yes
+oma install --preset researcher --yes
+oma install --preset marketing --yes
+oma install --preset frontend --yes # legacy skill-only preset
 ```
 
-`--preset` использует имена из таблицы и имеет приоритет над интерактивным запросом навыков и неинтерактивным значением по умолчанию `all`. Неизвестное имя отклоняется до начала установки. Если опцию опустить, сохраняется существующий поток выбора. Опция выбирает навыки; общие файлы, агенты, рабочие процессы, хуки и настройка провайдеров по-прежнему следуют установщику runtime. Повторная установка с меньшим пресетом сохраняет ранее установленные навыки. Пользовательский выбор доступен только через интерактивное меню; `custom` и пустые значения `--preset` не принимает.
+`--preset` использует имена ролевых наборов и устаревшие имена из таблиц выше и имеет приоритет над интерактивными запросами пресета и навыков, а также над неинтерактивным значением по умолчанию `all`. Неизвестное имя отклоняется до начала установки. Если опцию опустить, в интерактивном режиме запрашивается пресет, а без участия пользователя сохраняется существующий поток выбора. Пользовательский выбор доступен только через интерактивное меню; `custom` и пустые значения `--preset` не принимает. В интерактивном режиме начальные навыки ролевого набора можно скорректировать, когда установщик спрашивает, хотите ли вы их настроить.
 
 После установки прочитайте список выбранных навыков и отчёт о доступности рабочих процессов. Рабочий процесс открывается, только если манифесты требуемых навыков имеют корректные имена и описания. Уже сохранённые навыки могут удовлетворять этим требованиям. Условные ссылки сообщаются отдельно и не расширяют выбранный пресет. Эта проверка охватывает манифесты; инструменты, провайдеры, учётные данные и выполнение всё ещё нуждаются в собственных проверках.
 
 ### Рабочие процессы, которым нужны навыки вне пресета {#workflows-that-need-skills-outside-a-preset}
 
-Каждый пресет копирует определения рабочих процессов и агентов. Команды и prompt открываются только для рабочих процессов, чьи требуемые навыки доступны. Например, свежая установка frontend оставляет `/docs` недоступным, потому что в ней нет `oma-docs`, тогда как `/work` и `/ultrawork` доступны: навыки PM, QA и orchestration из пресета удовлетворяют их требованиям входа. Установщик сообщает о недостающем навыке и не переключается на `all`.
+Каждый пресет копирует определения рабочих процессов и агентов. Команды и prompt открываются только для рабочих процессов, чьи требуемые навыки доступны. Например, свежая установка frontend оставляет `/docs` недоступным, потому что в ней нет `oma-docs`, тогда как `/work` и `/ultrawork` доступны: навыки PM, QA и orchestration из пресета удовлетворяют их требованиям входа. Ролевые наборы следуют тому же правилу: свежая установка `engineer` удовлетворяет требованиям `/docs`, `/explain` и `/security`, свежая установка `researcher` удовлетворяет `/explain`, но не `/plan` и не `/review` (в ней нет ни PM, ни QA), а свежая установка `marketing` удовлетворяет `/video` и `/plan`, но не `/review`. Установщик сообщает о недостающем навыке и не переключается на `all`.
 
 | Рабочий процесс | Навыки, обязательные для входа | Пресеты, которые их включают |
 |----------|-------------|-------------------------|
 | `/oma-mode` | нет | все пресеты |
-| `/work`, `/ultrawork` | oma-pm, oma-qa | all, fullstack, fullstack-web, fullstack-mobile, frontend, backend, mobile, devops |
-| `/docs` | oma-docs | all |
-| `/explain` | oma-explanation | all |
-| `/security` | oma-security | all, security |
+| `/work`, `/ultrawork` | oma-pm, oma-qa | all, engineer, fullstack, fullstack-web, fullstack-mobile, frontend, backend, mobile, devops |
+| `/docs` | oma-docs | all, engineer |
+| `/explain` | oma-explanation | all, engineer, researcher |
+| `/security` | oma-security | all, engineer, security |
 | `/recap` | oma-recap | all |
-| `/video` | oma-video | all |
-| `/design` | oma-design | all, fullstack, fullstack-web, fullstack-mobile, frontend, content |
-| `/architecture` | oma-architecture | all, fullstack, fullstack-web, fullstack-mobile, frontend, backend, mobile, devops, security |
-| `/plan` | oma-pm | all, fullstack, fullstack-web, fullstack-mobile, frontend, backend, mobile, devops |
-| `/review` | oma-qa | all, fullstack, fullstack-web, fullstack-mobile, frontend, backend, mobile, devops, security |
+| `/video` | oma-video | all, marketing |
+| `/design` | oma-design | all, engineer, marketing, fullstack, fullstack-web, fullstack-mobile, frontend, content |
+| `/architecture` | oma-architecture | all, engineer, fullstack, fullstack-web, fullstack-mobile, frontend, backend, mobile, devops, security |
+| `/plan` | oma-pm | all, engineer, marketing, fullstack, fullstack-web, fullstack-mobile, frontend, backend, mobile, devops |
+| `/review` | oma-qa | all, engineer, fullstack, fullstack-web, fullstack-mobile, frontend, backend, mobile, devops, security |
 | `/scm` | oma-scm | все пресеты |
 
 Ссылки, зависящие от ветки, остаются рекомендательными. Например, `/convert` выбирает инструменты PDF, HWP или video после проверки входных данных; `/oma-mode` и `/ultrawork` могут потребовать `oma-refactor` для ветки рефакторинга. Эти ссылки не являются безусловными требованиями входа.
@@ -326,11 +342,12 @@ agents:
 |-------|------|----------|-------------|
 | `language` | string | Да | Код языка ответов. Поддерживаются en, ko, ja, zh, es, fr, de, pt, ru, nl, pl. |
 | `model_preset` | string | Да | Ключ активного [пресета моделей](./glossary.md#model-preset). `auto` следует текущему runtime; фиксированные ключи включают `free`, `antigravity`, `claude`, `codex`, `qwen`, `cursor`, `kiro` и `mixed`. См. [модели для агентов](../guide/per-agent-models.md). |
+| `preset` | string | Нет | Сохранённый ролевой пресет установки (`all`, `engineer`, `researcher` или `marketing`), выбранный при установке. `oma update` повторно применяет его политику новых навыков, а `oma update mcp` его начальный выбор браузера; передайте `--preset` в любую из этих команд, чтобы переопределить и сохранить новый набор. См. [Пресеты](#presets). Это поле отдельно от `model_preset`. |
 | `agents` | map | Нет | Переопределения модели для роли; `agents.default` хранит `cli` (читается только командой `oma agent spawn`: вендор, который запускается, когда runtime неизвестен), а также `effort`, `thinking` и `memory` по умолчанию. |
 | `providers` | map | Нет | Провайдеры возможностей: `code_intelligence` (`oma-code` или `gortex`), `code_intelligence_guard` (`block` или `off`), `docs` (`context7`), `web` (`native` или `brave`) и `semantic_memory` (`agentmemory`, `honcho` или `none`); их разделы учётных данных (`brave`, `exa`, `honcho`); и именованные LLM-провайдеры, такие как `free` (шлюз FreeLLMAPI, который использует `model_preset: free`). API-ключи храните в переменных окружения. |
 | `date_format` | string | Нет | Формат временных меток (`ISO`, `US`, `EU`). По умолчанию: `ISO`. |
 | `timezone` | string | Нет | Идентификатор часового пояса (например, `Asia/Seoul`). Если значение не задано, используется часовой пояс системы хоста. |
-| `auto_update_cli` | boolean | Нет | Могут ли обычные проверки CLI обновляться в фоне. По умолчанию: `true` (отключите значением `false`). Если CLI старше ресурсов проекта, `oma update` сначала обновляет CLI и просит запустить его снова; если не получается, останавливается, не меняя ресурсы. |
+| `auto_update_cli` | boolean | Нет | Обновляет ли `oma update` также сам CLI. Команда дожидается менеджера пакетов и проверяет, какую версию выбирает PATH. По умолчанию: `true` (отключите значением `false`). Если CLI старше ресурсов проекта, `oma update` сначала обновляет CLI и просит запустить его снова; если не получается, останавливается, не меняя ресурсы. |
 | `telemetry` | boolean | Нет | Согласие на телеметрию вендора. По умолчанию: `false`. |
 | `agents` | map | Нет | Частичные переопределения для отдельных агентов (объектный `AgentSpec`). Поверх значений пресета выполняется неглубокое слияние. |
 | `models` | map | Нет | Пользовательские slug моделей, ранее хранившиеся в `models.yaml`. |
