@@ -383,6 +383,8 @@ oma install --preset marketing --yes
 
 `oma-code`는 코드에 관한 질문에 답하는 OMA 자체 프로그램입니다. 모든 파일을 검색하고, TypeScript, JavaScript, Python, Dart에서는 심볼, 정의, 사용처, 오류를 찾습니다. 지원되는 호스트에서는 편집하거나 셸 명령을 실행할 때마다 어떤 오류가 새로 생겼는지도 에이전트에 알려 줍니다. 질문마다 필요한 것을 시작하고 다시 종료하므로 상주하는 프로세스가 없습니다. 프로바이더 선택은 에이전트 런타임과 별개이며, 기능은 프로바이더와 호스트에 따라 다릅니다.
 
+TypeScript, Python, Dart 코드에 대한 새 질문 883개에서 `oma-code 0.3.1`은 874개, Serena는 869개, Gortex는 지원하는 853개 중 677개를 맞혔습니다. `oma-code`는 TypeScript와 JavaScript에서 앞서고, Serena는 Dart와 에이전트가 질문하는 빈도대로 가중치를 둔 비교에서 앞섭니다. 모든 유형을 합치면 두 도구의 차이는 우연일 수 있습니다. 질문은 직접 작성했습니다. 전체 수치와 공정하지 않은 점: [`crates/README.md`](../crates/README.md#benchmark) · [Capability Providers](./capability-providers.md#oma-code).
+
 에이전트는 외부 서비스 없이 `.agents/state/`의 평범한 파일로 서로 조율합니다. 자세한 내용: [기능 프로바이더](./capability-providers.md).
 
 </details>

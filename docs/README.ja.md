@@ -345,7 +345,7 @@ oma install --preset frontend --yes
 | リファクタガード | 終了時に、500 行を超える編集済みファイルを `refactor-engineer` 向けにフラグ付けします | オプトイン: `refactor_guard.enabled` |
 | ロールガード | Claude Code と Codex で、レビューや調査だけを行うロールによるプロジェクトの編集と、すべてのロールによる `.agents/` の編集を止めます | `role_guard.enabled: false`。シェル経由の編集は検出できません |
 | シークレットガード | `*.env`、`*.pem`、`id_rsa*`、`*.tfstate` などのファイルの `git add` をブロックします | そのコマンドにだけ `OMA_SCM_ALLOW_SECRETS=1` を前置 |
-| コード検索ガード | プロジェクト内でのネイティブな再帰検索をブロックし、エージェントに `oma-code` か Gortex を使わせます | `providers.code_intelligence_guard: off` |
+| コード検索ガード | プロジェクト内でのネイティブな再帰検索をブロックし、エージェントに `oma-code` か Gortex を使わせます。ほかの作業も兼ねるコマンドはヒント付きでそのまま実行されます | `providers.code_intelligence_guard: off` |
 | テストフィルター | テスト出力から失敗とサマリーだけを残し、消費トークンを減らします | `OMA_TEST_FILTER=0` |
 | セッションメモリー | セッションを切り替えたり再開したりしたとき（またはコンパクション後）、アクティブなセッションの最近のイベントと AgentMemory の想起結果を再注入します | メモリープロバイダー `none` または `OMA_NO_AGENTMEMORY=1` で想起をオフ。ローカルのイベントスナップショットは残る |
 
@@ -376,7 +376,9 @@ oma install --preset frontend --yes
 | セマンティックメモリー | AgentMemory | Honcho（実験的）、none |
 | ブラウザ MCP | Aside | Chrome DevTools、Firefox DevTools、ego lite |
 
-`oma-code` は、コードについての質問に答える OMA 独自のプログラムです。すべてのファイルを検索し、TypeScript、JavaScript、Python、Dart ではシンボル、定義、使用箇所、エラーも見つけます。対応するホストでは、編集のたびにどのエラーが新しいかもエージェントに伝わります。質問ごとに必要なものを起動して終了するため、何も常駐しません。プロバイダーの選択はエージェントのランタイムとは独立しており、利用できる機能はプロバイダーとホストによって異なります。
+`oma-code` は、コードについての質問に答える OMA 独自のプログラムです。すべてのファイルを検索し、TypeScript、JavaScript、Python、Dart ではシンボル、定義、使用箇所、エラーも見つけます。対応するホストでは、編集のたび、またシェルコマンドのたびにどのエラーが新しいかもエージェントに伝わります。質問ごとに必要なものを起動して終了するため、何も常駐しません。プロバイダーの選択はエージェントのランタイムとは独立しており、利用できる機能はプロバイダーとホストによって異なります。
+
+TypeScript、Python、Dart のコードに関する新しい 883 問では、`oma-code 0.3.1` が 874 問正解、Serena が 869 問、Gortex が対応する 853 問中 677 問でした。`oma-code` は TypeScript と JavaScript でリードしています。Serena は Dart でリードし、エージェントが質問する頻度で種類ごとに重み付けした場合もリードしています。全種類を合わせると両者の差は偶然の範囲になり得ます。質問は自分たちで作成しました。すべての数値と公平でない点: [`crates/README.md`](../crates/README.md#benchmark) · [Capability Providers](./capability-providers.md#oma-code)。
 
 エージェントは外部サービスを使わず、`.agents/state/` のプレーンなファイルで連携します。詳細: [機能プロバイダー](./capability-providers.md)。
 

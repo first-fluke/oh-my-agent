@@ -172,17 +172,17 @@ your-project/
 │   │   │       └── ...
 │   │   │
 │   │   └── work/                      ← One such folder for each workflow
-│   │       └── SKILL.md -> ../../workflows/work.md
+│   │   ├── work/                      ← Workflow folder (`metadata.oma-kind: workflow`)
+│   │   │   └── SKILL.md
+│   │   ├── oma-mode/                  ← Persistent: autonomous mode with a judge
+│   │   │   ├── SKILL.md
+│   │   │   └── resources/
+│   │   ├── ultrawork/                 ← Persistent: 5-phase quality workflow
+│   │   │   ├── SKILL.md
+│   │   │   └── resources/
+│   │   └── plan/ / brainstorm/ / architecture/ / deepinit/ / review/ / ...
 │   │
-│   ├── workflows/                    ← Process definitions
-│   │   ├── oma-mode.md                ← Persistent: autonomous mode with a judge
-│   │   ├── work.md                    ← Persistent: plan, parallel dispatch, QA review
-│   │   ├── ultrawork.md               ← Persistent: 5-phase quality workflow
-│   │   ├── plan.md / brainstorm.md / architecture.md
-│   │   ├── deepinit.md / review.md / security.md / debug.md / design.md
-│   │   ├── scm.md / stack-set.md / convert.md
-│   │   ├── docs.md / explain.md / recap.md / schedule.md / video.md
-│   │   └── ...                         ← Keep this list aligned with `.agents/workflows/`
+│   ├── workflows/                    ← Optional: user-created custom workflows (`*.md`)
 │   │
 │   ├── agents/                        ← Checked-in subagent definitions
 │   │   ├── architecture-reviewer.md / backend-engineer.md
@@ -196,7 +196,6 @@ your-project/
 │   ├── state/                         ← Active workflow state files
 │   │   ├── work-state-{sessionId}.json    ← (exists only while the workflow is active)
 │   │   ├── ultrawork-state-{sessionId}.json
-│   │   ├── keyword-detector-state.json    ← Keyword re-trigger guard
 │   │   └── memories/                  ← Coordination memory store (canonical path)
 │   │       ├── task-board-{sessionId}.md          ← Task assignments and status
 │   │       ├── progress-{agentId}-{taskId}-{runId}-{sessionId}.md ← Run-scoped progress updates
@@ -247,7 +246,7 @@ Dit is de kernmap. Alles wat agenten nodig hebben, staat hier. Het is de enige m
 - `agents`: gedeeltelijke overschrijvingen per agent (alleen objecten van het type `AgentSpec`)
 - `models`: door de gebruiker gedefinieerde modelslugs
 
-Deze lijst behandelt de meest gebruikte sleutels. Zie de [configuratiereferentie](../guide/configuration-reference.md) voor de ondersteunde sleutels, hun types en standaardwaarden, en [oma-config-semantiek](../guide/oma-config-semantics.md) voor hoe de bestanden `.yaml` en de lokale overlay worden gecombineerd.
+Deze lijst behandelt de meest gebruikte sleutels. Zie de [configuratiereferentie](../guide/configuration-reference.md) voor de ondersteunde sleutels, hun types en standaardwaarden, en [oma-config-semantiek](../guide/oma-config-semantics.md) voor hoe de bestanden `oma-config.yaml` en de lokale overlay worden gecombineerd.
 
 ### skills/
 
@@ -263,19 +262,14 @@ Hier staat de skillkennis. Hier staan de skilldirectories plus gedeelde `_shared
 - `resources/`: Laag 2, on demand geladen. Bevat uitvoeringsprotocollen, voorbeelden, checklists, foutoplossingshandleidingen, techstacks, snippets en templates.
 - Sommige skills hebben extra subdirectories: `stack/` (de backendvariant die bij de installatie is gekozen, of referenties die `/stack-set` genereert), `variants/` (de meegeleverde stackreferenties; een skill die zonder gekozen variant is geïnstalleerd, behoudt zijn `variants/`-map en leest de bijbehorende variant) en skillspecifieke scripts/configuratie.
 
-**`{workflow}/`**: één map per workflow. De `SKILL.md` daarin is een link naar `.agents/workflows/{workflow}.md`, zodat tools die `.agents/skills/` lezen de workflow tonen. Het is geen skill.
+**`{workflow}/`**: Eén map per OMA-workflow (`SKILL.md` met `disable-model-invocation: true` en `metadata.oma-kind: workflow`, plus optioneel `resources/` voor `oma-mode` en `ultrawork`). Omdat `SKILL.md` een echt bestand is, toont elke host, inclusief Codex en Antigravity, de workflow natief zonder duplicaten. OMA telt workflowmappen niet mee als skills.
 
-### workflows/
+### workflows/ (optioneel, eigen workflows) {#workflows}
 
-Markdown-bestanden definiëren het gedrag van slashcommando's. Elk bestand bevat:
-- YAML-frontmatter met `description`
-- Een verplichte regelsectie (antwoordtaal, volgorde van stappen, vereiste MCP-tools)
-- Instructies voor vendordetectie
-- Een stapsgewijs uitvoeringsprotocol
-- Gate-definities (voor persistente workflows)
+OMA levert zijn ingebouwde workflows onder `.agents/skills/{workflow}/SKILL.md`. Als je eigen projectworkflows als losse Markdown-bestanden in `.agents/workflows/{name}.md` bewaart, blijft `oma link` ze koppelen naar `.agents/skills/{name}/SKILL.md` en blijven ze behouden bij updates en de-installaties.
 
-Persistente workflows: `oma-mode.md`, `work.md` en `ultrawork.md`.
-Niet-persistente workflows zijn `plan.md`, `brainstorm.md`, `architecture.md`, `deepinit.md`, `review.md`, `security.md`, `debug.md`, `design.md`, `scm.md`, `stack-set.md`, `convert.md`, `docs.md`, `explain.md`, `recap.md`, `schedule.md` en `video.md`.
+Persistente workflows: `oma-mode`, `work` en `ultrawork`.
+Niet-persistente workflows omvatten `plan`, `brainstorm`, `architecture`, `deepinit`, `review`, `security`, `debug`, `design`, `scm`, `stack-set`, `convert`, `docs`, `explain`, `recap`, `schedule`, `unslop` en `video`.
 
 ### agents/
 
@@ -343,7 +337,7 @@ De directory `hooks/` van een vendor bevat **alleen de bestanden die daar tijden
 
 **`hud.ts`**: rendert de `[OMA]`-indicator in de statusbalk met modelnaam, contextgebruik (kleurgecodeerd: groen/geel/rood) en actieve workflowstatus. Wordt rechtstreeks onder `statusLine` geregistreerd (niet via `oma hook run`) om de renderlatentie op het hot path laag te houden.
 
-**`filter-test-output.sh`**: shellfilter dat ruis uit test-runneroutput verwijdert. De in-process test-filterhandler herschrijft gedetecteerde Bash-testcommando's zodat ze via `<hookDir>/oma/filter-test-output.sh` worden gepiped. Daarom wordt dit bestand gematerialiseerd voor elke vendor waarvan de variant `test-filter.ts` registreert (alle behalve cursor).
+**`filter-test-output.sh`**: Shellfilter dat ruisrijke testrunner-uitvoer inkort. De in-process test-filterhandler herschrijft herkende Bash-testcommando's zodat ze door de kopie in `.agents/hooks/core/` van het project lopen, of van de globale installatie (`~/.oma`) wanneer het project er geen heeft. Het opencode-npm-pakket en de Command Code-mod gebruiken de kopie die ze zelf meeleveren.
 
 #### Waar de handlerlogica werkelijk staat
 
@@ -353,14 +347,14 @@ De handlerbronnen zijn de SSOT in `.agents/hooks/core/` en draaien in-process vi
 1. Saniteert de invoer (verwijdert codeblokken, geciteerde strings en geplakte system-echo-blokken)
 2. Vergelijkt de opgeschoonde invoer met trigger-`keywords`
 3. Controleert informatieve patronen in een venster van 60 tekens rond elke match, en of de zin de workflow aanroept (`workflow-call.ts`)
-4. Past de reinforcement guard toe (onderdrukt dezelfde workflow als die binnen 60s twee keer of vaker is getriggerd)
-5. Geeft een `context`-resultaat terug dat `[OMA WORKFLOW: ...]` injecteert
+4. Geeft een `context`-resultaat terug dat `[OMA WORKFLOW: ...]` injecteert
+
 
 **`persistent-mode.ts`**: pure handler (`run()`) die actieve statusbestanden in `.agents/state/` controleert en persistente workflowuitvoering opnieuw afdwingt. Wordt bij `Stop`-events in-process aangeroepen via `oma hook run`.
 
-**`scm-guard.ts`**: pure handler (`run()`) op `PreToolUse` (Bash/shell-tools) die `git add` van vermoedelijke secretbestanden weigert. Handhaaft `forbidden_patterns` minus `allowed_exceptions` uit `.agents/skills/oma-scm/config/commit-config.yaml` (ingebouwde defaults wanneer de config ontbreekt). Draait vóór `test-filter` in de keten voor claude, codex, cursor, grok, kimi, kiro en qwen, en in de opencode-bridge (`tool.execute.before` werpt een fout om te blokkeren) en pi-bridge (`tool_call` retourneert `{ block: true, reason }`); een commando met prefix `OMA_SCM_ALLOW_SECRETS=1` omzeilt de guard na expliciete gebruikersgoedkeuring. Breed stagen (`git add -A` / `git add .`) wordt opzettelijk niet geblokkeerd; die regel hangt af van toestemming van de gebruiker, die de hook niet kan waarnemen.
+**`scm-guard.ts`**: Pure handler (`run()`) op `PreToolUse` (Bash-/shelltools) die `git add`, `git stage` en `git commit -a` weigert wanneer ze een vermoedelijk geheim bestand zouden stagen. Handhaaft `scm.forbidden_patterns` minus `scm.allowed_exceptions` uit `.agents/oma-config.yaml` (ingebouwde standaardwaarden wanneer ze ontbreken); `*.env.schema` (Varlock) is altijd toegestaan. Draait vóór `test-filter` in de keten voor claude, codex, cursor, grok, kimi, kiro en qwen, en in de opencode-bridge (`tool.execute.before` gooit een fout om te blokkeren) en pi-bridge (`tool_call` retourneert `{ block: true, reason }`); een commando met het voorvoegsel `OMA_SCM_ALLOW_SECRETS=1` omzeilt de guard na uitdrukkelijke goedkeuring van de gebruiker. Breed stagen (`git add -A`, `git add .`, `git add <folder>`) wordt niet geblokkeerd omdat het breed is, want die regel hangt af van toestemming die de hook niet kan waarnemen. De guard vraagt Git welke nieuwe of gewijzigde bestanden zouden worden gestaged en blokkeert alleen als een daarvan overeenkomt. Een zoekopdracht, een `echo` of een commitbericht dat zo'n commando alleen citeert blijft ongemoeid. Dezelfde handler weigert `git commit` zolang een subagent van de sessie nog draait, omdat een pre-commit-hook die niet-gestagede wijzigingen stasht de lopende bewerkingen van de subagent kan weggooien. Open subagents komen uit de `SubagentStart`- / `SubagentStop`-hooks van de host (Claude Code, Codex, Copilot) en staan per bestand onder `.agents/state/open-subagents/`; een start zonder stop verloopt na twee uur, en twee soorten agenten worden genegeerd: de ingebouwde alleen-lezen `Explore` en `Plan`, en in Claude Code een subagent van de sessie waarvan de definitie `Write`, `Edit`, `NotebookEdit` en `Agent` wegneemt (de reviewers). Een commit met het voorvoegsel `OMA_SCM_ALLOW_BUSY=1` omzeilt de controle nadat de gebruiker heeft bevestigd dat de agenten de werkboom niet bewerken.
 
-**`code-intelligence-guard.ts`**: pure handler (`run()`) op `PreToolUse` die de regel "Code Search" mechanisch afdwingt. Zolang `providers.code_intelligence` naar `oma-code` (of `gortex`) wordt opgelost en `providers.code_intelligence_guard` niet `off` is, weigert de handler de native zoektools (`Grep`, `Glob` op Claude Code) en shellcommando's waarvan het eerste binary een recursieve codezoekopdracht is (`rg`, `ag`, `ack`, `fd`, `grep -r`, `find -name`/`-path`, `git grep`), en noemt de weigeringsreden de providertool die in plaats daarvan moet worden gebruikt (voor `oma-code` is dat `code_search`, `code_files` of `code_symbols`). Niet-recursieve `grep` (pipefilters, losse bestanden), `rg` als filter op een pipe, zoeken in alleen genoemde bestanden, `find` zonder naampredicaat en leesacties worden nooit aangeraakt. Wordt direct na `scm-guard` geregistreerd voor claude, codex, cursor, grok, kimi, kiro en qwen; de installer voegt de matchers van de keten samen, zodat het `PreToolUse`-item van Claude `Bash|Grep|Glob|Edit|Write|NotebookEdit|MultiEdit` wordt.
+**`code-intelligence-guard.ts`**: Pure handler (`run()`) op `PreToolUse` die de regel "Code Search" mechanisch afdwingt. Zolang `providers.code_intelligence` oplost naar `oma-code` (of `gortex`) en `providers.code_intelligence_guard` niet `off` is, weigert deze native zoektools (`Grep`, `Glob` in Claude Code) en shellcommando's die het project alleen doorzoeken (`rg`, `ag`, `ack`, `fd`, `grep -r`, `find -name`/`-path`, `git grep`), en noemt de weigeringsreden de providertool die in plaats daarvan gebruikt moet worden (voor `oma-code`: `code_search`, `code_files` of `code_symbols`). Wanneer een commando ook ander werk doet, zoals `npm test && grep -rn total src`, zou een weigering dat werk kosten. Daarom wordt het commando uitgevoerd en krijgt de agent een korte hint met de tool voor de volgende zoekopdracht. Een bestand lezen telt als ander werk; `cd`, `echo` of `| head` niet. De guard leest de volledige commandoregel, inclusief lussen, groepen, `$(…)` en `bash -c '…'`. Niet-recursieve `grep` (pipefilters, losse bestanden), `rg` dat een pipe filtert, een zoekopdracht in alleen met naam genoemde bestanden, een zoekopdracht waarvan de uitvoer naar een ander programma of een bestand gaat (`| xargs sed -i`, `> list.txt`), `find` zonder naampredicaat en leesacties blijven altijd ongemoeid. Geregistreerd direct na `scm-guard` voor claude, codex, cursor, grok, kimi, kiro en qwen; het installatieprogramma voegt de matchers van de keten samen, zodat Claude's `PreToolUse`-vermelding `Bash|Grep|Glob|Edit|Write|NotebookEdit|MultiEdit` wordt.
 
 **`role-guard.ts`**: pure handler (`run()`) op `PreToolUse` die een subagent binnen de grenzen van zijn rol houdt, op de hosts die de rol in het event noemen (Claude Code en Codex). De handler weigert wijzigingen aan het project door `qa-reviewer`, `design-reviewer`, `judge` en `research-explorer`, en wijzigingen aan `.agents/` door elke rol die de installatie definieert. `.agents/results/`, `.agents/state/`, de notitiemap uit `.agents/mcp.json` en bestanden buiten het project blijven toegestaan. Waar `.agents/` de bron is en niet is geïnstalleerd (`_version.json` heeft geen `mode`), mag het worden bewerkt. De guard leest de paden van de bewerkingstools en van `apply_patch`; een bestand dat een shellcommando schrijft, wordt niet gezien. `role_guard.enabled: false` zet de guard uit.
 
@@ -401,7 +395,7 @@ Installaties ouder dan oma 8.43.0 met oude entries als `bun "$CLAUDE_PROJECT_DIR
 
 ### skills/
 
-Symlinks naar elke skill in `.agents/skills/` en elke workflow in `.agents/workflows/`. Claude Code leest alleen deze map; `.agents/` blijft de single source of truth. De meeste andere tools lezen `.agents/skills/` zelf en hebben zo'n map niet nodig.
+Symlinks naar elke skill en beschikbare workflow in `.agents/skills/`. Claude Code leest alleen deze map; `.agents/` blijft de enige bron van waarheid. De meeste andere tools lezen `.agents/skills/` zelf en hebben zo'n map niet nodig.
 
 ### agents/
 
@@ -476,7 +470,7 @@ Ontwikkelcommando's (uitvoeren vanuit de repositoryroot):
 
 ## Zie ook
 
-- [Workflows](./workflows.md): wat elk bestand onder `.agents/workflows/` doet
+- [Workflows](./workflows.md): wat elk bestand onder `.agents/skills/` doet
 - [Parallelle uitvoering](./parallel-execution.md): hoe rungebonden geheugenbestanden ontstaan
 - [Globale installatie](../guide/global-install.md): projectmodus en globale modus
 - [Configuratiereferentie](../guide/configuration-reference.md)

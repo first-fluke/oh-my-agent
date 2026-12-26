@@ -52,7 +52,7 @@ OMA는 `$OMA_HOME/.agents/`(기본값 `~/.oma/.agents/`)에서 전역 기본값�
 
 `mcp.devtools_browsers` 키를 생략하면 현재 브라우저 항목을 그대로 둡니다. 빈 목록을 명시하면 조정할 때 브라우저 항목을 제거합니다. 브라우저 MCP 프로세스는 에이전트 세션마다 실행되므로 브라우저를 조작하는 태스크에서만 활성화하세요.
 
-`oma-code`는 아무것도 상주시키지 않습니다. 질문마다 필요한 것을 시작하고 답과 함께 종료합니다. `oma-code`는 Serena를 대체합니다. Serena를 쓰던 버전에서 처음 `oma update`를 실행하면 OMA가 작성한 MCP 항목을 교체하고, 사용하는 세션이 없어지는 대로 OMA의 공유 Serena 서버를 종료하며, 그 타이머를 제거합니다. `.serena/` 폴더, `serena-agent` 도구, 직접 설정한 Serena는 그대로 남습니다. Serena를 계속 사용하려면 `serena`가 아닌 다른 이름으로 에이전트에 추가하세요.
+`oma-code`는 아무것도 상주시키지 않습니다. 질문마다 필요한 것을 시작하고 답과 함께 종료합니다([벤치마크](./benchmarks.md#code-intelligence-oma-code)). `oma-code`는 Serena를 대체합니다. Serena를 쓰던 버전에서 처음 `oma update`를 실행하면 OMA가 작성한 MCP 항목을 교체하고, 사용하는 세션이 없어지는 대로 OMA의 공유 Serena 서버를 종료하며, 그 타이머를 제거합니다. `.serena/` 폴더, `serena-agent` 도구, 직접 설정한 Serena는 그대로 남습니다. Serena를 계속 사용하려면 `serena`가 아닌 다른 이름으로 에이전트에 추가하세요.
 
 기본 텔레메트리 설정은 옵트아웃입니다. `telemetry: true`로 설정하면 다음 링크/업데이트에서 OMA의 벤더 옵트아웃 항목을 제거하여 텔레메트리에 의존하는 벤더 기능을 다시 활성화할 수 있습니다. 이 설정은 벤더 통합 변경을 제어하며, OMA가 자체 회계를 위해 작성하는 세션 비용 파일에는 영향을 주지 않습니다.
 

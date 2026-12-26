@@ -63,7 +63,7 @@ Các khóa sau được runtime schema hiện tại hoặc consumer OMA được
 | `vendors` | `string[]` gồm vendor ID được chọn | khi thiếu: `oma link` dùng mọi vendor có thể link, `oma update` dùng các vendor đã có thư mục trong project | Chọn vendor integration mà `oma install` và `oma update` project. Capability map cho dispatch nằm trong managed orchestration config; xem [Vendor selection và dispatch metadata](#vendor-selection-and-dispatch-metadata). |
 | `default_cli` | vendor ID | chưa đặt | Cách viết cũ của `agents.default.cli`; vẫn được đọc, và `oma update` chuyển nó. |
 | `session.quota_cap` | `tokens`, `spawn_count`, `per_vendor: map<string, integer>` | mỗi dimension bị bỏ qua là không giới hạn | Token usage đã ghi và giới hạn spawn được kiểm tra trước `oma agent spawn` tiếp theo; native subagent và Orca worker không được tính. Xem [Session quota caps](#session-quota-caps). |
-| `diagnostic_feedback` | `enabled`, `host_diagnostics`, `timeout_ms` | tự động với terminal host được hỗ trợ, `false`, `3000` | So sánh diagnostic của `oma-code` trước và sau các lần sửa file native; xem [Diagnostic feedback](#diagnostic-feedback). |
+| `diagnostic_feedback` | `enabled`, `host_diagnostics`, `timeout_ms` | tự động với terminal host được hỗ trợ, `false`, `3000` | So sánh diagnostic của `oma-code` trước và sau các lần sửa file native và lệnh shell; xem [Diagnostic feedback](#diagnostic-feedback). |
 | `docs` | `auto_verify`, `check_urls`, `exclude`, `i18n` | `false`, `true`, `[]`, các thư mục Docusaurus trong `web/` | Hành vi và phạm vi loại trừ khi scan của `oma docs verify`. `i18n` cho `oma docs i18n` và `oma docs lint` biết tài liệu và bản dịch nằm ở đâu, ví dụ `{ locales: [ko], paths: { docs/en: "docs/{lang}", README.md: "README.{lang}.md" } }`. |
 | `mcp.devtools_browsers` | `aside`, `chrome`, `ego`, `firefox` hoặc `[]` | chưa đặt = giữ nguyên setup hiện có | Chọn Browser DevTools MCP khi reconciliation. List rỗng rõ ràng sẽ xóa browser entry đã chọn. |
 | `video` | sparse map do skill sở hữu | skill default; xem [Tạo video](/docs/guide/video-generation) | Routing video, thứ tự provider, output, chi phí, limit và thiết lập refresh HyperFrames. |
@@ -200,7 +200,7 @@ Khi hủy, OMA dừng nhận thêm và cố kết thúc có giới hạn phần 
 
 ### Diagnostic feedback {#diagnostic-feedback}
 
-Với terminal host được hỗ trợ, sau một lần sửa file native, OMA hỏi `oma-code` xem error và warning nào là mới rồi đưa chúng vào phản hồi tool tiếp theo. Việc này áp dụng cho TypeScript, JavaScript, Python và Dart khi `oma-code` là code-intelligence provider hiệu lực (mặc định khi không chỉ định provider). OMA không bao giờ chạy build.
+Với terminal host được hỗ trợ, sau một lần sửa file native và sau một lệnh shell đã thay đổi mã nguồn, OMA hỏi `oma-code` xem error và warning nào là mới rồi đưa chúng vào phản hồi tool tiếp theo. Việc này áp dụng cho TypeScript, JavaScript, Python và Dart khi `oma-code` là code-intelligence provider hiệu lực (mặc định khi không chỉ định provider). OMA không bao giờ chạy build.
 
 ```yaml
 diagnostic_feedback:
@@ -211,7 +211,9 @@ diagnostic_feedback:
 
 Đặt `enabled: false` để tắt phản hồi này. Đặt `host_diagnostics: true` khi host đã cung cấp diagnostic của lần sửa; Cursor và Antigravity được bỏ qua tự động. Override theo project tuân theo các layer cấu hình thông thường. Environment override là `OMA_DIAGNOSTIC_FEEDBACK`, `OMA_HOST_DIAGNOSTICS` và `OMA_DIAGNOSTIC_FEEDBACK_TIMEOUT_MS`.
 
-Timeout bao quát mỗi hook pre-edit hoặc post-edit hoàn chỉnh và bị giới hạn 100–10.000 millisecond. Provider chậm có thể dùng timeout lớn hơn. Tra cứu thất bại hoặc hết giờ bỏ qua phản hồi và bắt đầu cooldown ngắn; nó không tính là kết quả diagnostic sạch. Baseline pre-edit thiếu hoặc cũ cũng bỏ qua phản hồi. Mỗi hook kiểm tra tối đa ba file và báo tối đa tám error hoặc warning mới.
+Sau một lệnh shell, OMA tìm các file mã nguồn đã thay đổi kể từ lệnh trước đó, dù do `sed -i`, một script, trình định dạng, `git checkout` hay người khác làm việc trong cùng thư mục. Lần kiểm tra này tốn một lệnh `git status`, và khi không có gì thay đổi thì không hỏi thêm gì. Nó cần một kho Git và bỏ qua các thư mục có tên bắt đầu bằng dấu chấm. Khi Git chạy lâu hơn một phần sáu của `timeout_ms` (mặc định nửa giây), sẽ không có lần kiểm tra nào khác trong mười phút. OMA giữ các bản văn bản trước đó bên ngoài dự án, trong `~/.oma/u/<profile>/diagnostic-feedback/`, và xóa chúng một ngày sau phiên làm việc. Một số host không gọi hook sau lệnh thất bại; ở đó agent sẽ biết về thay đổi của mình sau lệnh tiếp theo.
+
+Timeout bao quát mỗi hook hoàn chỉnh trước hoặc sau một công cụ và bị giới hạn 100–10.000 millisecond. Provider chậm có thể dùng timeout lớn hơn. Tra cứu thất bại hoặc hết giờ bỏ qua phản hồi và bắt đầu cooldown ngắn; nó không tính là kết quả diagnostic sạch. Baseline pre-edit thiếu hoặc cũ cũng bỏ qua phản hồi. OMA kiểm tra tối đa ba file sau một lần sửa và 50 file sau một lệnh shell, đồng thời báo tối đa tám error hoặc warning mới.
 
 ### Vendor selection và dispatch metadata {#vendor-selection-and-dispatch-metadata}
 

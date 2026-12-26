@@ -344,7 +344,7 @@ oma install --preset frontend --yes
 | 重构守卫 | 停止时标出超过 500 行的已编辑文件，交给 `refactor-engineer` | 需手动开启：`refactor_guard.enabled` |
 | 角色守卫 | 在 Claude Code 和 Codex 中，阻止只做审查或调研的角色编辑项目，并阻止任何角色编辑 `.agents/` | `role_guard.enabled: false`；无法发现通过 shell 进行的编辑 |
 | 密钥守卫 | 阻止对 `*.env`、`*.pem`、`id_rsa*`、`*.tfstate` 等文件执行 `git add` | 在那一条命令前加上 `OMA_SCM_ALLOW_SECRETS=1` |
-| 代码搜索守卫 | 阻止在项目中使用原生递归搜索，让 agent 改用 `oma-code` 或 Gortex | `providers.code_intelligence_guard: off` |
+| 代码搜索守卫 | 阻止在项目中使用原生递归搜索，让 agent 改用 `oma-code` 或 Gortex。同时执行其他工作的命令仍会运行，并附带提示 | `providers.code_intelligence_guard: off` |
 | 测试过滤器 | 只保留测试输出中的失败和摘要，从而少花 token | `OMA_TEST_FILTER=0` |
 | 会话记忆 | 当你切换或恢复会话（或在压缩之后）时，重新注入当前会话的近期事件以及 AgentMemory 召回的内容 | 记忆提供商设为 `none` 或设置 `OMA_NO_AGENTMEMORY=1` 会关闭召回；本地事件快照仍会保留 |
 
@@ -375,7 +375,9 @@ oma install --preset frontend --yes
 | 语义记忆 | AgentMemory | Honcho（实验性）、none |
 | 浏览器 MCP | Aside | Chrome DevTools、Firefox DevTools、ego lite |
 
-`oma-code` 是 OMA 自己的程序，用来回答有关代码的问题。它可以搜索所有文件，并在 TypeScript、JavaScript、Python 和 Dart 中查找符号、定义、使用位置和错误。在支持的宿主中，agent 还会在每次编辑后得知哪些错误是新出现的。每个问题启动所需的程序，回答后再将其结束，因此不会有任何进程常驻。能力提供商的选择独立于 agent 运行时；可用能力因提供商和宿主而异。
+`oma-code` 是 OMA 自己的程序，用来回答有关代码的问题。它可以搜索所有文件，并在 TypeScript、JavaScript、Python 和 Dart 中查找符号、定义、使用位置和错误。在支持的宿主中，agent 还会在每次编辑和每次 shell 命令后得知哪些错误是新出现的。每个问题启动所需的程序，回答后再将其结束，因此不会有任何进程常驻。能力提供商的选择独立于 agent 运行时；可用能力因提供商和宿主而异。
+
+在 883 个关于 TypeScript、Python 和 Dart 代码的新问题上，`oma-code 0.3.1` 答对 874 题，Serena 答对 869 题，Gortex 在其支持的 853 题中答对 677 题。`oma-code` 在 TypeScript 和 JavaScript 上领先；Serena 在 Dart 上领先，且按智能体提问频率加权时领先。综合全部题型来看，两者的差距可能只是偶然。这些问题由我们自己编写。完整数据与其中不公平之处：[`crates/README.md`](../crates/README.md#benchmark) · [Capability Providers](./capability-providers.md#oma-code)。
 
 agent 之间通过 `.agents/state/` 中的普通文件协调，不依赖任何外部服务。详情：[能力提供商](./capability-providers.md)。
 

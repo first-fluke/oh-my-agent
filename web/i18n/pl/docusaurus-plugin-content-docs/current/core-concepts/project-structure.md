@@ -172,17 +172,17 @@ your-project/
 │   │   │       └── ...
 │   │   │
 │   │   └── work/                      ← One such folder for each workflow
-│   │       └── SKILL.md -> ../../workflows/work.md
+│   │   ├── work/                      ← Workflow folder (`metadata.oma-kind: workflow`)
+│   │   │   └── SKILL.md
+│   │   ├── oma-mode/                  ← Persistent: autonomous mode with a judge
+│   │   │   ├── SKILL.md
+│   │   │   └── resources/
+│   │   ├── ultrawork/                 ← Persistent: 5-phase quality workflow
+│   │   │   ├── SKILL.md
+│   │   │   └── resources/
+│   │   └── plan/ / brainstorm/ / architecture/ / deepinit/ / review/ / ...
 │   │
-│   ├── workflows/                    ← Process definitions
-│   │   ├── oma-mode.md                ← Persistent: autonomous mode with a judge
-│   │   ├── work.md                    ← Persistent: plan, parallel dispatch, QA review
-│   │   ├── ultrawork.md               ← Persistent: 5-phase quality workflow
-│   │   ├── plan.md / brainstorm.md / architecture.md
-│   │   ├── deepinit.md / review.md / security.md / debug.md / design.md
-│   │   ├── scm.md / stack-set.md / convert.md
-│   │   ├── docs.md / explain.md / recap.md / schedule.md / video.md
-│   │   └── ...                         ← Keep this list aligned with `.agents/workflows/`
+│   ├── workflows/                    ← Optional: user-created custom workflows (`*.md`)
 │   │
 │   ├── agents/                        ← Checked-in subagent definitions
 │   │   ├── architecture-reviewer.md / backend-engineer.md
@@ -196,7 +196,6 @@ your-project/
 │   ├── state/                         ← Active workflow state files
 │   │   ├── work-state-{sessionId}.json    ← (exists only while the workflow is active)
 │   │   ├── ultrawork-state-{sessionId}.json
-│   │   ├── keyword-detector-state.json    ← Keyword re-trigger guard
 │   │   └── memories/                  ← Coordination memory store (canonical path)
 │   │       ├── task-board-{sessionId}.md          ← Task assignments and status
 │   │       ├── progress-{agentId}-{taskId}-{runId}-{sessionId}.md ← Run-scoped progress updates
@@ -247,7 +246,7 @@ To główny katalog. Znajduje się tu wszystko, czego potrzebują agenci. Jest t
 - `agents`: opcjonalne nadpisania per agent (tylko obiektowy `AgentSpec`)
 - `models`: opcjonalne slugi modeli zdefiniowane przez użytkownika
 
-Ta lista obejmuje najczęściej używane klucze. Obsługiwane klucze, ich typy i wartości domyślne opisuje [referencja konfiguracji](../guide/configuration-reference.md), a sposób łączenia plików `.yaml` i lokalnych nakładek — [semantyka oma-config](../guide/oma-config-semantics.md).
+Ta lista obejmuje najczęściej używane klucze. Obsługiwane klucze, ich typy i wartości domyślne opisuje [referencja konfiguracji](../guide/configuration-reference.md), a sposób łączenia plików `oma-config.yaml` i lokalnych nakładek — [semantyka oma-config](../guide/oma-config-semantics.md).
 
 ### skills/ {#skills}
 
@@ -263,19 +262,14 @@ Tu znajdują się specjalistyczne umiejętności. Zawiera katalogi umiejętnośc
 - `resources/`: warstwa 2 ładowana na żądanie. Protokoły wykonywania, przykłady, checklisty, podręczniki błędów, stosy technologiczne, fragmenty i szablony.
 - Niektóre umiejętności mają dodatkowe podkatalogi: `stack/` (wariant backendu wybrany podczas instalacji albo referencje wygenerowane przez `/stack-set`), `variants/` (dostarczane referencje stosu; umiejętność zainstalowana bez wybranego wariantu zachowuje swój katalog `variants/` i czyta pasujący wariant) oraz skrypty i konfiguracje właściwe dla umiejętności.
 
-**`{workflow}/`**: jeden folder na workflow. Jego `SKILL.md` to dowiązanie do `.agents/workflows/{workflow}.md`, dzięki czemu narzędzia czytające `.agents/skills/` pokazują ten workflow. Nie jest to umiejętność.
+**`{workflow}/`**: Jeden folder na każdy workflow OMA (`SKILL.md` z `disable-model-invocation: true` i `metadata.oma-kind: workflow`, plus opcjonalnie `resources/` dla `oma-mode` i `ultrawork`). Ponieważ `SKILL.md` jest prawdziwym plikiem, każdy host, w tym Codex i Antigravity, pokazuje workflow natywnie bez duplikatów. OMA nie liczy folderów workflow jako umiejętności.
 
-### workflows/ {#workflows}
+### workflows/ (opcjonalne, własne workflow) {#workflows}
 
-Pliki Markdown definiujące zachowanie poleceń slash. Każdy plik zawiera:
-- frontmatter YAML z `description`
-- sekcję obowiązkowych reguł (język odpowiedzi, kolejność kroków, wymagane narzędzia MCP)
-- instrukcje wykrywania dostawcy
-- protokół wykonywania krok po kroku
-- definicje bramek (dla workflowów trwałych)
+OMA dostarcza wbudowane workflow w `.agents/skills/{workflow}/SKILL.md`. Jeśli trzymasz własne workflow projektu jako samodzielne pliki Markdown w `.agents/workflows/{name}.md`, `oma link` nadal linkuje je do `.agents/skills/{name}/SKILL.md` i zachowuje podczas aktualizacji oraz odinstalowywania.
 
-Workflowy trwałe: `oma-mode.md`, `work.md` i `ultrawork.md`.
-Workflowy nietrwałe obejmują `plan.md`, `brainstorm.md`, `architecture.md`, `deepinit.md`, `review.md`, `security.md`, `debug.md`, `design.md`, `scm.md`, `stack-set.md`, `convert.md`, `docs.md`, `explain.md`, `recap.md`, `schedule.md` i `video.md`.
+Workflow trwałe: `oma-mode`, `work` i `ultrawork`.
+Workflow nietrwałe obejmują `plan`, `brainstorm`, `architecture`, `deepinit`, `review`, `security`, `debug`, `design`, `scm`, `stack-set`, `convert`, `docs`, `explain`, `recap`, `schedule`, `unslop` i `video`.
 
 ### agents/ {#agents}
 
@@ -343,7 +337,7 @@ Katalog `hooks/` dostawcy zawiera **wyłącznie pliki, które coś z tego katalo
 
 **`hud.ts`**: renderuje wskaźnik `[OMA]` na pasku stanu, pokazując nazwę modelu, użycie kontekstu (kolory: zielony/żółty/czerwony) i stan aktywnego workflowu. Jest rejestrowany bezpośrednio pod `statusLine` (bez routingu przez `oma hook run`), aby zachować opóźnienie renderowania gorącej ścieżki. Jest materializowany tylko dla dostawców, których wariant rejestruje `statusLine` lub zdarzenie tylko dla HUD (np.
 
-**`filter-test-output.sh`**: filtr powłoki, który skraca hałaśliwe wyjście runnera testów. Handler test-filter działający w procesie przepisuje wykryte polecenia testowe Basha tak, aby przekazywały dane przez `<hookDir>/oma/filter-test-output.sh`; dlatego plik jest materializowany dla każdego dostawcy, którego wariant rejestruje `test-filter.ts` (wszyscy poza cursorem).
+**`filter-test-output.sh`**: Filtr powłoki przycinający gadatliwe wyjście runnerów testowych. Wbudowany handler test-filter przepisuje wykryte polecenia testowe Bash tak, aby przechodziły przez kopię w `.agents/hooks/core/` projektu lub instalacji globalnej (`~/.oma`), gdy projekt jej nie ma. Pakiet npm opencode i mod Command Code używają kopii, którą same dostarczają.
 
 #### Gdzie faktycznie znajduje się logika handlerów {#where-the-handler-logic-actually-lives}
 
@@ -353,14 +347,14 @@ Katalog `hooks/` dostawcy zawiera **wyłącznie pliki, które coś z tego katalo
 1. Czyści wejście (usuwa bloki kodu, ciągi w cudzysłowach i wklejone bloki echo systemu)
 2. Skanuje oczyszczone wejście pod kątem wyzwalających `keywords`
 3. Sprawdza wzorce informacyjne w 60-znakowym oknie wokół każdego dopasowania oraz to, czy zdanie wywołuje workflow (`workflow-call.ts`)
-4. Stosuje strażnika wzmocnienia (wycisza, jeśli ten sam workflow uruchomił się co najmniej 2 razy w 60 s)
-5. Zwraca wynik `context` wstrzykujący `[OMA WORKFLOW: ...]`
+4. Zwraca wynik `context` wstrzykujący `[OMA WORKFLOW: ...]`
+
 
 **`persistent-mode.ts`**: czysty handler (`run()`), który sprawdza aktywne pliki stanu w `.agents/state/` i wzmacnia wykonywanie trwałego workflowu. Jest wywoływany w procesie przez `oma hook run` dla zdarzeń `Stop`.
 
-**`scm-guard.ts`**: czysty handler (`run()`) dla `PreToolUse` (narzędzia Bash/powłoki), który odmawia `git add` plików prawdopodobnie zawierających sekrety. Wymusza `forbidden_patterns` pomniejszone o `allowed_exceptions` z `.agents/skills/oma-scm/config/commit-config.yaml` (domyślne wartości wbudowane, gdy konfiguracja nie istnieje). W łańcuchu dla claude, codex, cursor, grok, kimi, kiro i qwen działa przed `test-filter`, a także w mostku opencode (`tool.execute.before` rzuca wyjątek blokujący) i w mostku pi (`tool_call` zwraca `{ block: true, reason }`); polecenie z prefiksem `OMA_SCM_ALLOW_SECRETS=1` omija strażnika po jawnym zatwierdzeniu użytkownika. Szerokie stagingowanie (`git add -A` / `git add .`) celowo nie jest blokowane — ta reguła zależy od zgody użytkownika, której hook nie może obserwować.
+**`scm-guard.ts`**: Czysty handler (`run()`) dla `PreToolUse` (narzędzia Bash/powłoki), który blokuje `git add`, `git stage` i `git commit -a`, gdy dodałyby do poczekalni plik mogący zawierać sekrety. Egzekwuje `scm.forbidden_patterns` minus `scm.allowed_exceptions` z `.agents/oma-config.yaml` (wbudowane wartości domyślne, gdy ich brak); `*.env.schema` (Varlock) jest zawsze dozwolone. Działa przed `test-filter` w łańcuchu dla claude, codex, cursor, grok, kimi, kiro i qwen, a także w moście opencode (`tool.execute.before` rzuca wyjątek, aby zablokować) i moście pi (`tool_call` zwraca `{ block: true, reason }`); polecenie z prefiksem `OMA_SCM_ALLOW_SECRETS=1` omija strażnika po wyraźnej zgodzie użytkownika. Szerokie dodawanie (`git add -A`, `git add .`, `git add <folder>`) nie jest blokowane za samą szerokość, ponieważ ta reguła zależy od zgody użytkownika, której hook nie widzi. Strażnik pyta Git, które nowe lub zmienione pliki zostałyby dodane, i blokuje tylko wtedy, gdy któryś pasuje. Wyszukiwanie, `echo` albo komunikat commita, który tylko cytuje takie polecenie, pozostają nietknięte. Ten sam handler blokuje `git commit`, dopóki działa jeszcze podagent sesji, ponieważ hook pre-commit odkładający niezatwierdzone zmiany do stasha może usunąć trwające edycje podagenta. Otwarte podagenty pochodzą z hooków `SubagentStart` / `SubagentStop` hosta (Claude Code, Codex, Copilot) i są zapisywane po jednym pliku pod `.agents/state/open-subagents/`; start bez zatrzymania wygasa po dwóch godzinach, a dwa rodzaje agentów są ignorowane: wbudowane tylko do odczytu `Explore` i `Plan` oraz w Claude Code podagent sesji, którego definicja odbiera `Write`, `Edit`, `NotebookEdit` i `Agent` (recenzenci). Commit z prefiksem `OMA_SCM_ALLOW_BUSY=1` omija sprawdzenie po potwierdzeniu przez użytkownika, że agenci nie edytują drzewa.
 
-**`code-intelligence-guard.ts`**: czysty handler (`run()`) dla `PreToolUse`, który mechanicznie wymusza regułę „Code Search”. Dopóki rozstrzygnięta wartość `providers.code_intelligence` to `oma-code` (lub `gortex`), a `providers.code_intelligence_guard` nie jest `off`, odmawia użycia natywnych narzędzi wyszukiwania (`Grep`, `Glob` w Claude Code) oraz poleceń powłoki, których początkowy program to rekurencyjne wyszukiwanie kodu (`rg`, `ag`, `ack`, `fd`, `grep -r`, `find -name`/`-path`, `git grep`), a uzasadnienie odmowy wskazuje zamiast nich narzędzie dostawcy (w przypadku `oma-code` są to `code_search`, `code_files` lub `code_symbols`). Nierekurencyjny `grep` (filtry potokowe, pojedyncze pliki), `rg` filtrujący potok, wyszukiwanie tylko we wskazanych plikach, `find` bez predykatu nazwy oraz odczyty nigdy nie są blokowane. Zarejestrowany tuż po `scm-guard` dla claude, codex, cursor, grok, kimi, kiro i qwen; instalator scala matchery łańcucha, więc wpis `PreToolUse` dla Claude przyjmuje postać `Bash|Grep|Glob|Edit|Write|NotebookEdit|MultiEdit`.
+**`code-intelligence-guard.ts`**: Czysty handler (`run()`) dla `PreToolUse`, który mechanicznie egzekwuje regułę „Code Search”. Dopóki `providers.code_intelligence` wskazuje na `oma-code` (lub `gortex`), a `providers.code_intelligence_guard` nie ma wartości `off`, blokuje natywne narzędzia wyszukiwania (`Grep`, `Glob` w Claude Code) oraz polecenia powłoki, które tylko przeszukują projekt (`rg`, `ag`, `ack`, `fd`, `grep -r`, `find -name`/`-path`, `git grep`), a powód odmowy podaje nazwę narzędzia dostawcy do użycia zamiast nich (dla `oma-code`: `code_search`, `code_files` lub `code_symbols`). Gdy polecenie wykonuje też inną pracę, jak `npm test && grep -rn total src`, odmowa zmarnowałaby tę pracę. Polecenie zostaje więc uruchomione, a agent dostaje krótką wskazówkę z nazwą narzędzia do następnego wyszukiwania. Czytanie pliku liczy się jako inna praca; `cd`, `echo` czy `| head` już nie. Strażnik czyta cały wiersz polecenia wraz z pętlami, grupami, `$(…)` i `bash -c '…'`. Nierekurencyjny `grep` (filtry potoków, pojedyncze pliki), `rg` filtrujący potok, wyszukiwanie wyłącznie w nazwanych plikach, wyszukiwanie kierujące wynik do innego programu lub pliku (`| xargs sed -i`, `> list.txt`), `find` bez predykatu nazwy oraz odczyty nigdy nie są blokowane. Rejestrowany zaraz po `scm-guard` dla claude, codex, cursor, grok, kimi, kiro i qwen; instalator łączy matchery łańcucha, więc wpis `PreToolUse` w Claude staje się `Bash|Grep|Glob|Edit|Write|NotebookEdit|MultiEdit`.
 
 **`role-guard.ts`**: czysty handler (`run()`) dla `PreToolUse`, który trzyma subagenta w granicach jego roli na hostach podających rolę w zdarzeniu (Claude Code i Codex). Odmawia edycji projektu rolom `qa-reviewer`, `design-reviewer`, `judge` i `research-explorer`, a edycji `.agents/` każdej roli, którą definiuje instalacja. `.agents/results/`, `.agents/state/`, folder notatek ustawiony w `.agents/mcp.json` oraz pliki spoza projektu pozostają dozwolone. Tam, gdzie `.agents/` jest źródłem, a nie wynikiem instalacji (`_version.json` nie ma `mode`), można je edytować. Handler czyta ścieżki narzędzi edycji i `apply_patch`; pliku zapisanego przez polecenie powłoki nie widzi. `role_guard.enabled: false` go wyłącza.
 
@@ -401,7 +395,7 @@ Instalacje starsze niż oma 8.43.0 zawierające stare wpisy `bun "$CLAUDE_PROJEC
 
 ### skills/ {#skills-1}
 
-Dowiązania symboliczne do każdej umiejętności w `.agents/skills/` i każdego workflowu w `.agents/workflows/`. Claude Code czyta tylko ten folder; `.agents/` pozostaje jedynym źródłem prawdy. Większość innych narzędzi sama czyta `.agents/skills/` i nie potrzebuje takiego folderu.
+Dowiązania symboliczne do każdej umiejętności i dostępnego workflow w `.agents/skills/`. Claude Code czyta tylko ten katalog; `.agents/` pozostaje jedynym źródłem prawdy. Większość pozostałych narzędzi sama czyta `.agents/skills/` i nie potrzebuje takiego katalogu.
 
 ### agents/ {#agents-1}
 
@@ -476,7 +470,7 @@ Polecenia deweloperskie (uruchamiane z katalogu głównego repozytorium):
 
 ## Zobacz także {#see-also}
 
-- [Workflowy](./workflows.md): co robi każdy plik w `.agents/workflows/`
+- [Workflowy](./workflows.md): co robi każdy plik w `.agents/skills/`
 - [Wykonywanie równoległe](./parallel-execution.md): jak powstają pliki pamięci przypisane do uruchomienia
 - [Instalacja globalna](../guide/global-install.md): tryb projektowy i tryb globalny
 - [Referencja konfiguracji](../guide/configuration-reference.md)

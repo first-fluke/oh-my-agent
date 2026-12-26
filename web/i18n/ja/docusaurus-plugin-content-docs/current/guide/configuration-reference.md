@@ -63,7 +63,7 @@ oma doctor --profile
 | `vendors` | 選択したベンダー ID の `string[]` | 省略時: `oma link` はリンク可能なすべてのベンダー、`oma update` はプロジェクトディレクトリが存在するベンダーを使う | `oma install` と `oma update` が投影するベンダー統合を選択します。ディスパッチの機能マップは管理対象のオーケストレーション設定にあります。[ベンダー選択とディスパッチメタデータ](#vendor-selection-and-dispatch-metadata)を参照してください。 |
 | `default_cli` | ベンダー ID | 未設定 | `agents.default.cli` の古い書き方です。引き続き読み込まれ、`oma update` が移動します。 |
 | `session.quota_cap` | `tokens`、`spawn_count`、`per_vendor: map<string, integer>` | 省略した各次元は上限なし | 次の `oma agent spawn` の前に確認する、記録されたトークン使用量と起動数の上限。ネイティブサブエージェントと Orca ワーカーは数えません。[セッションのクォータ上限](#session-quota-caps)を参照してください。 |
-| `diagnostic_feedback` | `enabled`、`host_diagnostics`、`timeout_ms` | 対応するターミナルホストでは自動、`false`、`3000` | ネイティブなファイル編集の前後で `oma-code` の診断を比較します。[診断フィードバック](#diagnostic-feedback)を参照してください。 |
+| `diagnostic_feedback` | `enabled`、`host_diagnostics`、`timeout_ms` | 対応するターミナルホストでは自動、`false`、`3000` | ネイティブなファイル編集とシェルコマンドの前後で `oma-code` の診断を比較します。[診断フィードバック](#diagnostic-feedback)を参照してください。 |
 | `docs` | `auto_verify`、`check_urls`、`exclude`、`i18n` | `false`、`true`、`[]`、`web/` の Docusaurus フォルダー | `oma docs verify` の動作とスキャン除外。`i18n` は、`oma docs i18n` と `oma docs lint` が読む原文と翻訳の場所を指定します。例: `{ locales: [ko], paths: { docs/en: "docs/{lang}", README.md: "README.{lang}.md" } }`。 |
 | `mcp.devtools_browsers` | `aside`、`chrome`、`ego`、`firefox`、または `[]` | 未設定 = 既存の設定をそのままにする | 調整時に使うブラウザー DevTools MCP の選択。空のリストを明示すると、選択したブラウザーのエントリを削除します。 |
 | `video` | スキルが所有する部分的なマップ | スキルのデフォルト。[動画生成](/docs/guide/video-generation)を参照 | 動画のルーティング、プロバイダー順、出力、コスト、上限、HyperFrames の更新設定。 |
@@ -200,7 +200,7 @@ session:
 
 ### 診断フィードバック {#diagnostic-feedback}
 
-対応するターミナルホストでは、OMA はネイティブなファイル編集のあとに、新しく生じたエラーと警告を `oma-code` に問い合わせ、次のツールフィードバックに追加します。`oma-code` が有効なコードインテリジェンスプロバイダーであるとき（プロバイダー未指定時のデフォルト）に、TypeScript、JavaScript、Python、Dart で動作します。ビルドを実行することはありません。
+対応するターミナルホストでは、OMA はネイティブなファイル編集のあと、およびコードを変更したシェルコマンドのあとに、新しく生じたエラーと警告を `oma-code` に問い合わせ、次のツールフィードバックに追加します。`oma-code` が有効なコードインテリジェンスプロバイダーであるとき（プロバイダー未指定時のデフォルト）に、TypeScript、JavaScript、Python、Dart で動作します。ビルドを実行することはありません。
 
 ```yaml
 diagnostic_feedback:
@@ -211,7 +211,9 @@ diagnostic_feedback:
 
 このフィードバックを止めるには `enabled: false` にします。ホストがすでに編集診断を渡す場合は `host_diagnostics: true` にします。Cursor と Antigravity は自動でスキップされます。プロジェクトローカルの上書きは、通常の設定レイヤーに従います。環境変数の上書きは `OMA_DIAGNOSTIC_FEEDBACK`、`OMA_HOST_DIAGNOSTICS`、`OMA_DIAGNOSTIC_FEEDBACK_TIMEOUT_MS` です。
 
-タイムアウトは、編集前または編集後のフック 1 回全体を対象とし、100〜10,000 ミリ秒に制限されます。遅いプロバイダーでは、より長いタイムアウトを使えます。失敗またはタイムアウトした検索はフィードバックを省略し、短いクールダウンを始めます。診断がきれいだったことには数えません。編集前のベースラインがない、または古い場合もフィードバックを省略します。各フックは最大 3 ファイルを確認し、新しいエラーまたは警告を最大 8 件報告します。
+シェルコマンドのあと、OMA は前回のコマンド以降に変更されたコードファイルを探します。`sed -i`、スクリプト、フォーマッター、`git checkout`、あるいは同じフォルダーで作業している別の誰かによる変更も含まれます。この確認にかかるのは `git status` 1 回だけで、変更がなければ問い合わせは行いません。Git リポジトリが必要で、ドットで始まる名前のフォルダーは対象外です。Git が `timeout_ms` の 6 分の 1（デフォルトでは 0.5 秒）より長くかかった場合、10 分間は追加の確認を行いません。OMA は以前のテキストをプロジェクト外の `~/.oma/u/<profile>/diagnostic-feedback/` に保存し、セッション終了の 1 日後に削除します。失敗したコマンドのあとにフックを呼ばないホストもあり、その場合エージェントは次のコマンドのあとに変更を知ります。
+
+タイムアウトは、ツール実行前または実行後のフック 1 回全体を対象とし、100〜10,000 ミリ秒に制限されます。遅いプロバイダーでは、より長いタイムアウトを使えます。失敗またはタイムアウトした検索はフィードバックを省略し、短いクールダウンを始めます。診断がきれいだったことには数えません。編集前のベースラインがない、または古い場合もフィードバックを省略します。OMA は編集後には最大 3 ファイル、シェルコマンド後には最大 50 ファイルを確認し、新しいエラーまたは警告を最大 8 件報告します。
 
 ### ベンダー選択とディスパッチメタデータ {#vendor-selection-and-dispatch-metadata}
 

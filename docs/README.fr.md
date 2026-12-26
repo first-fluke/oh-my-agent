@@ -344,7 +344,7 @@ Ces pipelines signalent une source ou une clé vendor manquante au lieu de renvo
 | Garde refactor | À l'arrêt, signale à `refactor-engineer` les fichiers modifiés de plus de 500 lignes | Opt-in : `refactor_guard.enabled` |
 | Garde des rôles | Dans Claude Code et Codex, empêche les rôles qui ne font que relire ou rechercher de modifier le projet, et tous les rôles de modifier `.agents/` | `role_guard.enabled: false` ; une modification faite par le shell n'est pas vue |
 | Garde secrets | Bloque `git add` de `*.env`, `*.pem`, `id_rsa*`, `*.tfstate` et fichiers similaires | Préfixe cette seule commande par `OMA_SCM_ALLOW_SECRETS=1` |
-| Garde recherche de code | Bloque la recherche récursive native dans le projet pour que l'agent utilise `oma-code` ou Gortex | `providers.code_intelligence_guard: off` |
+| Garde recherche de code | Bloque la recherche récursive native dans le projet pour que l'agent utilise `oma-code` ou Gortex. Une commande qui fait aussi autre chose s'exécute, avec un indice | `providers.code_intelligence_guard: off` |
 | Filtre de tests | Ne garde que les échecs et les résumés de la sortie des tests, pour dépenser moins de tokens | `OMA_TEST_FILTER=0` |
 | Mémoire de session | Quand tu changes de session ou en reprends une (ou après une compaction), réinjecte les événements récents de la session active, plus le rappel AgentMemory | Le fournisseur de mémoire `none` ou `OMA_NO_AGENTMEMORY=1` désactive le rappel ; le snapshot local des événements reste |
 
@@ -375,7 +375,9 @@ Ces pipelines signalent une source ou une clé vendor manquante au lieu de renvo
 | Mémoire sémantique | AgentMemory | Honcho (expérimental), none |
 | MCP navigateur | Aside | Chrome DevTools, Firefox DevTools, ego lite |
 
-`oma-code` est le programme propre à OMA pour les questions sur le code. Il cherche dans tous les fichiers et trouve les symboles, les définitions, les utilisations et les erreurs en TypeScript, JavaScript, Python et Dart. Dans les hôtes pris en charge, l’agent apprend aussi après chaque modification quelles erreurs sont nouvelles. Une question démarre ce dont elle a besoin puis l’arrête : rien ne continue de tourner. Le choix du fournisseur est indépendant du runtime de l’agent ; les capacités varient selon le fournisseur et l’hôte.
+`oma-code` est le programme propre à OMA pour les questions sur le code. Il cherche dans tous les fichiers et trouve les symboles, les définitions, les utilisations et les erreurs en TypeScript, JavaScript, Python et Dart. Dans les hôtes pris en charge, l’agent apprend aussi après chaque modification et chaque commande shell quelles erreurs sont nouvelles. Une question démarre ce dont elle a besoin puis l’arrête : rien ne continue de tourner. Le choix du fournisseur est indépendant du runtime de l’agent ; les capacités varient selon le fournisseur et l’hôte.
+
+Sur 883 nouvelles questions sur du code TypeScript, Python et Dart, `oma-code 0.3.1` a donné 874 bonnes réponses, Serena 869 et Gortex 677 sur les 853 qu’il propose. `oma-code` est en tête en TypeScript et JavaScript. Serena est en tête en Dart, ainsi que lorsque chaque type de question compte à la fréquence où les agents le posent. Sur l’ensemble des types, la différence entre les deux peut tenir au hasard. Nous avons écrit les questions nous-mêmes. Tous les chiffres, et ce qui n’y est pas équitable : [`crates/README.md`](../crates/README.md#benchmark) · [Capability Providers](./capability-providers.md#oma-code).
 
 Les agents se coordonnent via de simples fichiers dans `.agents/state/`, sans service externe. Détails : [Fournisseurs de capacités](./capability-providers.md).
 

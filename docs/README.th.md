@@ -342,7 +342,7 @@ oma install --preset frontend --yes
 | Refactor guard | ตอนหยุด จะชี้ไฟล์ที่แก้ไขซึ่งยาวเกิน 500 บรรทัดให้ `refactor-engineer` | ต้องเปิดเอง: `refactor_guard.enabled` |
 | Role guard | ใน Claude Code และ Codex กันไม่ให้บทบาทที่มีหน้าที่แค่รีวิวหรือค้นคว้าแก้ไขโปรเจกต์ และกันไม่ให้ทุกบทบาทแก้ไข `.agents/` | `role_guard.enabled: false` ทั้งนี้มองไม่เห็นการแก้ไขผ่าน shell |
 | Secret guard | บล็อก `git add` ของ `*.env`, `*.pem`, `id_rsa*`, `*.tfstate` และไฟล์ทำนองเดียวกัน | เติม `OMA_SCM_ALLOW_SECRETS=1` หน้าคำสั่งนั้นเพียงคำสั่งเดียว |
-| Code-search guard | บล็อกการค้นหาแบบ recursive ของเครื่องมือเนทีฟในโปรเจกต์ เพื่อให้เอเจนต์ใช้ `oma-code` หรือ Gortex | `providers.code_intelligence_guard: off` |
+| Code-search guard | บล็อกการค้นหาแบบ recursive ของเครื่องมือเนทีฟในโปรเจกต์ เพื่อให้เอเจนต์ใช้ `oma-code` หรือ Gortex คำสั่งที่ทำงานอื่นด้วยจะยังคงรันได้พร้อมคำแนะนำ | `providers.code_intelligence_guard: off` |
 | Test filter | เก็บเฉพาะความล้มเหลวและสรุปจากเอาต์พุตของเทสต์ เพื่อใช้ token น้อยลง | `OMA_TEST_FILTER=0` |
 | Session memory | เมื่อคุณสลับหรือกลับมาทำเซสชันต่อ (หรือหลัง compaction) จะฉีด event ล่าสุดของเซสชันที่ทำงานอยู่กลับเข้าไปพร้อมสิ่งที่ AgentMemory เรียกคืนได้ | ตั้ง memory provider เป็น `none` หรือ `OMA_NO_AGENTMEMORY=1` เพื่อปิดการเรียกคืน ส่วน snapshot ของ event บนเครื่องยังคงอยู่ |
 
@@ -373,7 +373,9 @@ oma install --preset frontend --yes
 | Semantic memory | AgentMemory | Honcho (ทดลอง), none |
 | Browser MCP | Aside | Chrome DevTools, Firefox DevTools, ego lite |
 
-`oma-code` เป็นโปรแกรมของ OMA เองสำหรับคำถามเกี่ยวกับโค้ด ค้นหาได้ในทุกไฟล์ และหาสัญลักษณ์ นิยาม ตำแหน่งที่ใช้งาน และข้อผิดพลาดใน TypeScript, JavaScript, Python และ Dart ในโฮสต์ที่รองรับ เอเจนต์จะรู้หลังการแก้ไขแต่ละครั้งด้วยว่าข้อผิดพลาดใดเป็นของใหม่ แต่ละคำถามจะเริ่มสิ่งที่ต้องใช้แล้วปิดลงเมื่อตอบเสร็จ จึงไม่มีอะไรทำงานค้างอยู่ การเลือก provider แยกจาก runtime ของเอเจนต์ ความสามารถจะแตกต่างกันไปตาม provider และโฮสต์
+`oma-code` เป็นโปรแกรมของ OMA เองสำหรับคำถามเกี่ยวกับโค้ด ค้นหาได้ในทุกไฟล์ และหาสัญลักษณ์ นิยาม ตำแหน่งที่ใช้งาน และข้อผิดพลาดใน TypeScript, JavaScript, Python และ Dart ในโฮสต์ที่รองรับ เอเจนต์จะรู้หลังการแก้ไขแต่ละครั้งและหลังคำสั่งเชลล์แต่ละครั้งด้วยว่าข้อผิดพลาดใดเป็นของใหม่ แต่ละคำถามจะเริ่มสิ่งที่ต้องใช้แล้วปิดลงเมื่อตอบเสร็จ จึงไม่มีอะไรทำงานค้างอยู่ การเลือก provider แยกจาก runtime ของเอเจนต์ ความสามารถจะแตกต่างกันไปตาม provider และโฮสต์
+
+จากคำถามใหม่ 883 ข้อเกี่ยวกับโค้ด TypeScript, Python และ Dart, `oma-code 0.3.1` ตอบถูก 874 ข้อ, Serena 869 ข้อ และ Gortex 677 จาก 853 ข้อที่รองรับ `oma-code` นำใน TypeScript และ JavaScript ส่วน Serena นำใน Dart และเมื่อนับน้ำหนักแต่ละประเภทตามความถี่ที่เอเจนต์ถามจริง เมื่อรวมทุกประเภทความต่างระหว่างทั้งสองอาจเป็นเรื่องบังเอิญ เราเขียนคำถามเองทั้งหมด ดูตัวเลขทั้งหมดและจุดที่ไม่เป็นธรรมได้ที่ [`crates/README.md`](../crates/README.md#benchmark) · [Capability Providers](./capability-providers.md#oma-code)
 
 เอเจนต์ประสานงานกันผ่านไฟล์ธรรมดาใน `.agents/state/` โดยไม่พึ่งบริการภายนอก รายละเอียด: [ผู้ให้บริการความสามารถ (Capability Providers)](./capability-providers.md)
 

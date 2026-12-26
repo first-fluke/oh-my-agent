@@ -58,7 +58,7 @@ oma doctor --profile
 | `vendors` | 所选供应商 ID 的 `string[]` | 缺省时：`oma link` 使用所有可链接供应商，`oma update` 使用项目目录已存在的供应商 | 选择 `oma install` 和 `oma update` 投影哪些供应商集成。调度能力映射位于托管编排配置中，请参阅[供应商选择和调度元数据](#vendor-selection-and-dispatch-metadata)。 |
 | `default_cli` | 供应商 ID | unset | `agents.default.cli` 的旧写法；仍会被读取，`oma update` 会把它移走。 |
 | `session.quota_cap` | `tokens`、`spawn_count`、`per_vendor: map<string, integer>` | 每个省略的维度都不设上限 | 在下一次 `oma agent spawn` 前检查已记录的 token 用量和生成次数限制；原生子智能体和 Orca worker 不计入。请参阅[会话配额上限](#session-quota-caps)。 |
-| `diagnostic_feedback` | `enabled`、`host_diagnostics`、`timeout_ms` | 支持的终端宿主自动启用，`false`，`3000` | 比较原生文件编辑前后的 `oma-code` 诊断；请参阅[诊断反馈](#diagnostic-feedback)。 |
+| `diagnostic_feedback` | `enabled`、`host_diagnostics`、`timeout_ms` | 支持的终端宿主自动启用，`false`，`3000` | 比较原生文件编辑和 shell 命令前后的 `oma-code` 诊断；请参阅[诊断反馈](#diagnostic-feedback)。 |
 | `docs` | `auto_verify`、`check_urls`、`exclude`、`i18n` | `false`、`true`、`[]`、`web/` 下的 Docusaurus 文件夹 | `oma docs verify` 的行为和扫描排除项。`i18n` 告诉 `oma docs i18n` 和 `oma docs lint` 原文和译文在哪里，例如 `{ locales: [ko], paths: { docs/en: "docs/{lang}", README.md: "README.{lang}.md" } }`。 |
 | `mcp.devtools_browsers` | `aside`、`chrome`、`ego`、`firefox` 或 `[]` | unset = 保留现有设置 | 协调时选择浏览器 DevTools MCP。明确的空列表会移除所选浏览器条目。 |
 | `video` | 技能拥有的 sparse 映射 | 技能默认值；请参阅[视频生成](/docs/guide/video-generation) | 视频路由、供应商顺序、输出、成本、限制和 HyperFrames 刷新设置。 |
@@ -195,7 +195,7 @@ session:
 
 ### 诊断反馈 {#diagnostic-feedback}
 
-在受支持的终端宿主上，OMA 会在原生文件编辑后询问 `oma-code` 哪些错误和警告是新增的，并把它们加入下一次工具反馈。当 `oma-code` 是实际生效的代码智能提供方时（未指定提供方时的默认值），这适用于 TypeScript、JavaScript、Python 和 Dart。OMA 从不为此运行构建。
+在受支持的终端宿主上，OMA 会在原生文件编辑后，以及改动了代码的 shell 命令后，询问 `oma-code` 哪些错误和警告是新增的，并把它们加入下一次工具反馈。当 `oma-code` 是实际生效的代码智能提供方时（未指定提供方时的默认值），这适用于 TypeScript、JavaScript、Python 和 Dart。OMA 从不为此运行构建。
 
 ```yaml
 diagnostic_feedback:
@@ -206,7 +206,9 @@ diagnostic_feedback:
 
 设置 `enabled: false` 会关闭此反馈。宿主已经提供编辑诊断时，设置 `host_diagnostics: true`；Cursor 和 Antigravity 会自动跳过。项目本地覆盖遵循常规配置层。环境变量覆盖为 `OMA_DIAGNOSTIC_FEEDBACK`、`OMA_HOST_DIAGNOSTICS` 和 `OMA_DIAGNOSTIC_FEEDBACK_TIMEOUT_MS`。
 
-该超时适用于每一次完整的编辑前或编辑后钩子，范围是 100 到 10,000 毫秒。较慢的提供方可以使用更大的超时。查找失败或超时会跳过反馈并开始一段短冷却；这不算一次干净的诊断结果。缺少或过期的编辑前基线也会跳过反馈。每个钩子最多检查三个文件，最多报告八条新的错误或警告。
+在 shell 命令之后，OMA 会查找自上一条命令以来发生改动的代码文件，无论是通过 `sed -i`、脚本、格式化工具、`git checkout`，还是同一文件夹里其他人的改动。这种检查只耗费一次 `git status`，没有任何改动时不会发起查询。它需要 Git 仓库，并跳过名称以点号开头的文件夹。如果 Git 耗时超过 `timeout_ms` 的六分之一（默认半秒），接下来十分钟内不再检查。OMA 把先前的文件内容保存在项目外部的 `~/.oma/u/<profile>/diagnostic-feedback/` 中，并在会话结束后一天删除。部分宿主在命令失败后不会调用钩子，此时智能体会在下一条命令之后得知这些改动。
+
+该超时适用于工具执行前后的每一次完整钩子，范围是 100 到 10,000 毫秒。较慢的提供方可以使用更大的超时。查找失败或超时会跳过反馈并开始一段短冷却；这不算一次干净的诊断结果。缺少或过期的编辑前基线也会跳过反馈。OMA 在编辑后最多检查三个文件、在 shell 命令后最多检查 50 个文件，并最多报告八条新的错误或警告。
 
 ### 供应商选择和调度元数据 {#vendor-selection-and-dispatch-metadata}
 
