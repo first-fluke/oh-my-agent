@@ -27,6 +27,8 @@ mod mentions;
 mod missing;
 mod origins;
 mod quoted;
+#[cfg(test)]
+mod random;
 mod references;
 mod scopes;
 mod settings;

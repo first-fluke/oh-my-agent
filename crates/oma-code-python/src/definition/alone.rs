@@ -26,6 +26,10 @@ pub fn told(
     spots: &[&Spot],
     mut need_type: impl FnMut() -> Result<(), Refusal>,
 ) -> Result<Vec<Option<Target>>, Refusal> {
+    #[cfg(test)]
+    if crate::random::full_search() {
+        return Ok(vec![None; spots.len()]);
+    }
     let paths: Vec<_> = spots.iter().map(|spot| spot.path.clone()).collect();
     let mut told = vec![None; spots.len()];
     let (step, _) = ROUNDS[0];
