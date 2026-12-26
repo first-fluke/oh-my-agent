@@ -109,7 +109,7 @@ impl Origins<'_> {
 }
 
 /// What `typing` calls this, or Python itself when others can stand behind it in square brackets.
-fn typing(origin: &Origin) -> Option<&str> {
+pub fn typing(origin: &Origin) -> Option<&str> {
     let Origin::Foreign(name) = origin else {
         return None;
     };

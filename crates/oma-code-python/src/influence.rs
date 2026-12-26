@@ -99,6 +99,11 @@ static BUILTINS: LazyLock<HashSet<&str>> = LazyLock::new(|| {
         .split(' ')
         .collect()
 });
+/// Does every file have this name without an import?
+pub fn is_builtin(name: &str) -> bool {
+    BUILTINS.contains(name)
+}
+
 /// They begin a line that goes on behind a colon.
 const HEADS: [&str; 14] = [
     "if", "elif", "else", "while", "for", "with", "try", "except", "finally", "def", "class",

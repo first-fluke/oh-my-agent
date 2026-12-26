@@ -1229,6 +1229,12 @@ impl<'f> Around<'f> {
         self.files.folders.listed(folder.as_str()).has(name)
     }
 
+    /// A module that an imported file sees can depend on where the program starts.
+    pub fn depends_on_order(&self, lead: &Lead) -> bool {
+        lead.name()
+            .is_some_and(|module| self.everywhere(&module).len() > 1)
+    }
+
     /// Can this file import a file or a package with this name from the project? A plain folder can also have the name of
     /// something that is not there.
     pub fn has_module(&self, path: &ProjectPath, name: &str) -> bool {

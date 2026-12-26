@@ -56,6 +56,11 @@ impl Owner {
         matches!(class, Target::Inside(spot) if self.declared.contains(spot))
     }
 
+    /// Every place that declares the class.
+    pub fn declared(&self) -> &[Spot] {
+        &self.declared
+    }
+
     /// Does this token of its file stand in the class?
     fn is_around(&self, tokens: &Tokens, token: usize) -> bool {
         let line = tokens.source().position(tokens.range(token).start).line();

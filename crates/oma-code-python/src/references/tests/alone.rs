@@ -1,4 +1,4 @@
-//! Names of modules, for which the text alone is enough.
+//! Module names and members that the text alone resolves.
 
 use oma_code_core::Reason;
 use oma_code_core::testing::Project;
@@ -76,6 +76,26 @@ def test(monkeypatch):
     ]);
 }
 
+#[test]
+fn a_function_that_takes_the_object_later() {
+    super::check(&[
+        (
+            "cart.py",
+            "class Cart:\n    size = 1  # is:Cart/size\n    def total(self): ...  # is:Cart/total\ncart = Cart()\n",
+        ),
+        (
+            "app.py",
+            r"
+import operator
+from cart import cart
+setattr(cart, 'size', 1)  # use:Cart/size
+operator.attrgetter('size')(cart)  # open:Cart/size
+operator.methodcaller('total')(cart)  # open:Cart/total
+",
+        ),
+    ]);
+}
+
 /// The name belongs to somebody else at all of these places.
 #[test]
 fn other_things_with_the_name() {
@@ -123,6 +143,106 @@ print('total', 'Item')
     ]);
 }
 
+/// What a class makes, behind values whose class the text says.
+#[test]
+fn members_of_plain_values() {
+    check(&[
+        (
+            "cart.py",
+            r"
+from __future__ import annotations
+from dataclasses import dataclass
+from typing import Optional
+
+class Base:
+    total = 1  # is:Base/total
+    size: int  # is:Base/size
+
+    @property
+    def price(self): return self.size  # is:Base/price use:Base/size
+
+    @price.setter  # use:Base/price
+    def price(self, given): self.size = given  # use:Base/size
+
+class Cart(Base):
+    total = 2  # is:Cart/total
+    more = total  # use:Cart/total
+
+    def __init__(self, owner: 'Owner'):
+        self.owner = owner  # is:Cart/owner
+        self.next: Cart | None = None  # is:Cart/next
+        super().total, super().price  # use:Base/total use:Base/price
+
+    def join(self, other: Cart, more: Optional['Cart'] = None) -> Cart:  # is:Cart/join
+        self.total = other.total + more.total  # use:Cart/total
+        self.owner.total, self.next.total, self.join().total  # use:Cart/total use:Owner/total use:Cart/owner use:Cart/next use:Cart/join
+        return lambda: self.total  # use:Cart/total
+
+    @classmethod
+    def make(cls) -> Cart:  # is:Cart/make
+        return cls(cls.total)  # use:Cart/total
+
+@dataclass
+class Owner:
+    total: int = 0  # is:Owner/total
+",
+        ),
+        (
+            "app.py",
+            r"
+import cart
+from cart import Base, Cart, Owner
+
+made = Cart.make()  # use:Cart/make
+made.total, made.price, cart.Cart.total  # use:Cart/total use:Base/price
+first: Base
+first.total, first.size  # use:Base/total use:Base/size
+getattr(made, 'total')  # use:Cart/total
+Owner(total=1).total, Owner.total  # use:Owner/total
+
+def given(one: cart.Cart, two: type[Cart], *more: Cart, **others):
+    one.total, two.total, Cart(others['total']).total  # use:Cart/total
+    for total in range(one.size): total  # use:Base/size
+",
+        ),
+    ]);
+}
+
+#[test]
+fn a_member_after_narrowing_or_descriptor_access() {
+    super::check(&[(
+        "app.py",
+        r"
+class Cart:
+    size = 1  # is:Cart/size
+class Big(Cart):
+    size = 2  # is:Big/size
+
+def show(cart: Cart, carts: list[Cart], by_name: dict[str, Cart]):
+    print(cart.size)  # use:Cart/size
+    if Big is type(cart):
+        print(cart.size)  # use:Big/size
+    if cart.__class__ is Big:
+        print(cart.size)  # use:Big/size
+    if Big is cart.__class__:
+        print(cart.size)  # use:Big/size
+    if isinstance(carts[0], Big):
+        print(carts[0].size)  # use:Big/size
+    if isinstance(by_name['a'], Big):
+        print(by_name['a'].size)  # use:Big/size
+    carts[0] = Big()
+    print(carts[0].size)  # use:Big/size
+
+class Descriptor:
+    size = 3
+    def __get__(self, instance, owner) -> Big: return Big()
+class Order:
+    cart = Descriptor()
+print(Order().cart.size)  # use:Big/size
+",
+    )]);
+}
+
 /// A value stands in front of the name, or the way of the program decides what it is.
 #[test]
 fn places_that_need_more() {
@@ -163,13 +283,14 @@ fn imports_and_modules_held_by_classes() {
         "import enum\nclass Kind(enum.Enum): B = cart\nKind.B.value.Item()",
         "class Cart:\n    backend = cart\n    def get(self): return getattr(self.backend, 'Item')",
     ] {
-        let text = format!("import shop.cart\nfrom shop import cart\n{text}\n");
+        let text = format!("import shop.cart\nfrom shop import cart\n{text}.size\n");
         let project = Project::new(&[
             ("shop/__init__.py", ""),
-            ("shop/cart.py", "class Item: ...\n"),
+            ("shop/cart.py", "class Item:\n    size = 3\n"),
             ("app.py", &text),
         ]);
         assert!(needs_ty(&project, "shop/cart.py", "Item", 1), "{text}");
+        assert!(needs_ty(&project, "shop/cart.py", "Item/size", 2), "{text}");
     }
 }
 
@@ -218,12 +339,32 @@ fn the_first_class_update_reads_the_module_name() {
 #[test]
 fn an_import_with_an_extra_prefix_can_still_belong_to_the_project() {
     super::check(&[
-        ("plugins/cart.py", "class Cart: ...  # is:Cart\n"),
+        (
+            "plugins/cart.py",
+            "class Cart:  # is:Cart\n    total = 1  # is:Cart/total\n",
+        ),
         (
             "plugins/app.py",
-            "from all.our.plugins import cart\ncart.Cart()  # open:Cart\n",
+            "from all.our.plugins import cart\ncart.Cart.total  # open:Cart open:Cart/total\n",
         ),
     ]);
+}
+
+#[test]
+fn super_in_a_local_class_with_a_shadowed_base() {
+    super::check(&[(
+        "shop.py",
+        r"
+class Base:
+    size = 1  # is:Base/size
+
+def make():
+    class Base:
+        size = 2
+    class Child(Base):
+        def get(self): return super().size  # open:Base/size
+",
+    )]);
 }
 
 /// These are more than names of a module that makes them.
@@ -233,14 +374,11 @@ fn other_questions() {
 import pytest
 from far import total
 
-class Cart:
-    size = 1
-
 @pytest.fixture
 def cart(): ...
 ";
     let project = Project::new(&[("a.py", text)]);
-    for (name, line) in [("total", 2), ("Cart/size", 5), ("cart", 8)] {
+    for (name, line) in [("total", 2), ("cart", 5)] {
         assert!(needs_ty(&project, "a.py", name, line), "{name}");
     }
 }
