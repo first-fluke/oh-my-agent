@@ -126,10 +126,10 @@ fn doubts(files: &Files, path: &ProjectPath, unsure: &Unsure) -> Result<Vec<Open
         let Some(begin) = *begin else {
             return Some(Open::file(path, *why, message));
         };
-        // Some are only words in a text.
-        tokens.import_from(begin)?;
         let at = tokens.source().position(begin);
-        Some(Open::at(path, at, *why, message))
+        // Some are only words in a text.
+        let is_import = tokens.is_import(begin);
+        is_import.then(|| Open::at(path, at, *why, message))
     });
     Ok(unsure.collect())
 }

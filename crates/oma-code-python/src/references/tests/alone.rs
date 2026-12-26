@@ -952,6 +952,62 @@ def test_cart():
     }
 }
 
+/// The settings of pytest and tox do that as well, also with the folder of a package.
+#[test]
+fn two_files_and_a_folder_that_the_settings_put_in_front() {
+    let shop = |at: &str| {
+        let shop = "class Cart:  # is:Cart@AT\n    size = 1  # is:Cart/size@AT\n";
+        shop.replace("AT", at)
+    };
+    let (root, app) = (shop("root"), shop("app"));
+    let (root, app) = (("stock.py", &*root), ("app/stock.py", &*app));
+    let package = ("app/__init__.py", "");
+    let pytest = ("pytest.ini", "[pytest]\npythonpath = app\n");
+    let tox = ("tox.ini", "[testenv]\nsetenv = PYTHONPATH = app\n");
+    let test = |both: &str| {
+        let test = r"
+from unittest.mock import patch
+from stock import Cart  # Cart
+patch('stock.Cart.size')  # Cart Cart/size
+";
+        let test = test.replace(" Cart/size", &both.replace('*', "Cart/size"));
+        test.replace("# Cart", &format!("#{}", both.replace('*', "Cart")))
+    };
+    let unknown = test(" open:*@root open:*@app");
+    super::check(&[root, app, package, tox, ("tests/test_cart.py", &unknown)]);
+    let known = test(" use:*@app");
+    let known = ("tests/test_cart.py", &*known);
+    check(&[root, app, package, pytest, known]);
+    check(&[app, package, tox, known]);
+}
+
+/// `ty` follows the name of a module in a call, and has to find the right one.
+#[test]
+fn a_module_that_a_call_gets_by_its_name() {
+    let shop = |at: &str| format!("class Cart:  # is:Cart@{at}\n    size = 1\n");
+    let (root, app) = (shop("root"), shop("app"));
+    for (folder, uses) in [
+        ("'app'", "use:Cart@app"),
+        ("far", "open:Cart@root open:Cart@app"),
+    ] {
+        let test = r"
+import importlib
+import sys
+sys.path.insert(0, FOLDER)
+stock = importlib.import_module('stock')
+stock.Cart.size  # USES
+def test_cart():
+    importlib.import_module('stock').Cart  # USES
+";
+        let test = test.replace("FOLDER", folder).replace("USES", uses);
+        super::check(&[
+            ("stock.py", &root),
+            ("app/stock.py", &app),
+            ("test_cart.py", &test),
+        ]);
+    }
+}
+
 /// The text of a module does not say everything that it has: another object stands in its place, or it hands on.
 #[test]
 fn a_path_to_something_that_a_module_only_gets() {

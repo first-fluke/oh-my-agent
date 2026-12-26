@@ -87,6 +87,8 @@ struct Surroundings {
     settings: OnceCell<Vec<ProjectPath>>,
     /// The files of the packages around a file here. Python reads them before it.
     packages: OnceCell<Vec<ProjectPath>>,
+    /// What the settings of pytest and tox do to the folders in which Python looks.
+    changes: OnceCell<Vec<Change>>,
 }
 
 /// A folder in which Python can look for what a file imports.
@@ -109,7 +111,7 @@ enum Cause {
     Package,
     /// None is known. Somebody can start a program there.
     Unknown,
-    /// A file says so, as with `sys.path.insert(0, "app")`.
+    /// A file says so, as with `sys.path.insert(0, "app")` or with `pythonpath = app` in `pytest.ini`.
     Given,
     /// A file says so about some folder, and nobody knows which one it is.
     Guess,
@@ -379,14 +381,23 @@ impl<'f> Around<'f> {
 
     /// How far this folder is from a file, among those from which it can import something. What a file puts in front of
     /// them comes first.
-    pub fn distance(&self, path: &ProjectPath, folder: &ProjectPath) -> Option<(bool, usize)> {
+    pub fn distance(&self, path: &ProjectPath, folder: &ProjectPath) -> Option<(usize, usize)> {
         let around = self.surroundings(path);
-        let place = around.near.iter().position(|near| near.folder == *folder);
-        place.map(|place| (true, place)).or_else(|| {
-            let changes = self.changes_before(path, None).concat();
-            let is_it = |change: &Change| change.folder.as_ref() == Some(folder);
-            Some((false, changes.iter().position(is_it)?))
-        })
+        let near = &around.near;
+        if let Some(place) = near.iter().position(|near| near.folder == *folder) {
+            return Some((place + 1, 0));
+        }
+        let is_it = |change: &Change| change.folder.as_ref() == Some(folder);
+        let place = |changes: &[Change]| Some(1 + changes.iter().position(is_it)?);
+        if let Some(place) = place(&self.changes_before(path, None).concat()) {
+            return Some((0, place));
+        }
+        // Pytest puts the folders of the tests in front of those from its settings.
+        let first = near.iter().rposition(|near| near.cause == Cause::First);
+        Some((
+            first.unwrap_or_default() + 1,
+            place(&self.settings_for(path))?,
+        ))
     }
 
     /// Where an import of a file leads, and the further modules that `ty` got with it.
@@ -423,6 +434,23 @@ impl<'f> Around<'f> {
             star: false,
             ..lead
         });
+        Rc::new(leads.collect())
+    }
+
+    /// The same for a call like `import_module("shop.cart")`. It begins at an offset, and gets one of these texts.
+    pub fn loaded(
+        &self,
+        path: &ProjectPath,
+        begin: usize,
+        tokens: &Tokens,
+        texts: &[usize],
+    ) -> Leads {
+        let texts = texts.iter().map(|text| tokens.content(*text));
+        let modules = texts.map(|text| tokens.source().as_str()[text].split('.'));
+        let modules = modules.map(Iterator::collect::<Vec<_>>);
+        let modules = modules.filter(|module| module.iter().all(|name| is_name(name)));
+        let place = (path, Some(begin));
+        let leads = modules.flat_map(|module| self.follow(place, (0, false), &module, &[]));
         Rc::new(leads.collect())
     }
 
@@ -1380,7 +1408,7 @@ impl<'f> Around<'f> {
     pub fn is_import(&self, path: &ProjectPath, begin: Option<usize>) -> bool {
         begin.is_none_or(|begin| {
             let tokens = self.files.tokens(path);
-            tokens.is_ok_and(|tokens| tokens.import_from(begin).is_some())
+            tokens.is_ok_and(|tokens| tokens.is_import(begin))
         })
     }
 
@@ -1568,6 +1596,7 @@ impl<'f> Around<'f> {
             known: RefCell::default(),
             settings: OnceCell::new(),
             packages: OnceCell::new(),
+            changes: OnceCell::new(),
         });
         self.places.borrow_mut().insert(folder, around.clone());
         around
@@ -1590,7 +1619,13 @@ impl<'f> Around<'f> {
             let is_found = having.len() == 1 && is_near(&having[0]);
             (!having.is_empty() && !is_found).then_some(having)
         };
-        if !self.can_be_changed(path) {
+        let mut settings = self.settings_for(path);
+        settings.retain(|change| {
+            let mut folder = change.folder.iter();
+            folder.any(|folder| self.has_name(folder, module[0]))
+        });
+        let can_be_changed = self.can_be_changed(path);
+        if !can_be_changed && settings.is_empty() {
             return None;
         }
         // Without a list of all files somebody has to give a reason to make one.
@@ -1604,11 +1639,17 @@ impl<'f> Around<'f> {
             return None;
         }
         let begin = self.first_import((path, begin), module[0]);
-        let [front, behind] = self.changes_before(path, begin);
-        if front.is_empty() && behind.is_empty() {
+        let changes = can_be_changed.then(|| self.changes_before(path, begin));
+        let [mut front, behind] = changes.unwrap_or_default();
+        let is_changed = !front.is_empty() || !behind.is_empty();
+        if !is_changed && settings.is_empty() {
             return None;
         }
-        let having = known.unwrap_or_else(having)?;
+        // The settings always say which folder it is, so nobody has to look for others.
+        let having = match known {
+            None if !is_changed => vec![],
+            known => known.unwrap_or_else(having)?,
+        };
         let mut all = Vec::<Near>::new();
         // Each new one has a level of its own.
         let add = |all: &mut Vec<Near>, folder, cause, is_open| {
@@ -1621,8 +1662,16 @@ impl<'f> Around<'f> {
             });
         };
         let (first, others) = around.near.split_at(around.near.len().min(1));
+        // A test among the sources begins in another folder than these.
+        if is_test(path.name()) && first.iter().any(|near| near.cause != Cause::First) {
+            front.extend(settings.drain(..).map(|change| change.known(false)));
+        }
+        // Pytest puts the folder of each `conftest.py` in front of those from its settings.
+        let is_early = |near: &Near| settings.is_empty() || near.cause == Cause::First;
+        let (early, late) = others.iter().cloned().partition(is_early);
+        let folders = [(front, first.to_vec()), (behind, early), (settings, late)];
         let (mut is_open, mut last) = (false, Vec::new());
-        for (changes, folders) in [(front, first), (behind, others)] {
+        for (changes, folders) in folders {
             let (ends, changes): (Vec<_>, Vec<_>) = changes.into_iter().partition(Change::is_last);
             last.extend(ends);
             for Change { place, folder, .. } in changes {
@@ -1638,8 +1687,7 @@ impl<'f> Around<'f> {
                     }
                 }
             }
-            let folders = folders.iter().cloned();
-            all.extend(folders.map(|near| Near { is_open, ..near }));
+            all.extend(folders.into_iter().map(|near| Near { is_open, ..near }));
         }
         // At the end the first one that came there comes first, and behind what Python has itself.
         last.reverse();
@@ -1683,6 +1731,16 @@ impl<'f> Around<'f> {
         });
         let first = first.map(|import| tokens.range(import.all.start).start);
         first.or(begin)
+    }
+
+    /// What the settings of pytest and tox do to the folders for a file. They count for every test, and nobody knows who
+    /// starts another file.
+    fn settings_for(&self, path: &ProjectPath) -> Vec<Change> {
+        let around = self.surroundings(path);
+        let find = || search_path::changes_by_settings(self.files, &around.above);
+        let changes = around.changes.get_or_init(find).iter();
+        let is_test = is_test(path.name());
+        changes.map(|change| change.known(is_test)).collect()
     }
 
     /// Can somebody have changed the folders in which Python looks for what this file names? Hardly any file has to look closer.
@@ -1938,7 +1996,14 @@ impl<'f> Around<'f> {
         self.packages_around(path).next().is_some() && !is_test(path.name())
     }
 
-    /// Does anybody change the folders in which Python looks for what this file names?
+    /// Do the settings of pytest or tox name this folder for a file?
+    pub fn is_set(&self, path: &ProjectPath, folder: &str) -> bool {
+        let settings = self.settings_for(path).into_iter();
+        let mut folders = settings.filter_map(|change| change.folder);
+        folders.any(|known| known.as_str() == folder)
+    }
+
+    /// Does any file change the folders in which Python looks for what this one names?
     pub fn is_moved(&self, path: &ProjectPath) -> bool {
         let is_so = |changes: &Vec<Change>| !changes.is_empty();
         self.can_be_changed(path) && self.changes_before(path, None).iter().any(is_so)
@@ -2685,6 +2750,161 @@ mod tests {
             let settings = ("tests/conftest.py", settings, None);
             let all = [settings, (file, test, needed)];
             check(Step::Hidden, &[], &[&files[..], &all].concat());
+        }
+    }
+
+    /// Such a call is as good as an import.
+    #[test]
+    fn a_module_that_a_call_gets_by_its_name() {
+        let files = [("stock.py", MAKE, None), ("app/stock.py", MAKE, None)];
+        let (app, own) = (Some("app"), Some(""));
+        for (text, needed) in [
+            ("PUT\nstock = importlib.import_module('stock')\n", app),
+            ("PUT\npytest.importorskip('stock', reason='far')\n", app),
+            ("PUT\nprint(__import__('stock').make)\n", app),
+            ("importlib.import_module('stock')\nPUT\n", own),
+            (
+                "if far: PUT\nstock = import_module('stock')\n",
+                Some("`stock` can be app/stock.py or stock.py here"),
+            ),
+            // It can also get a name for the text.
+            ("NAME = 'stock'\nPUT\nimport_module(NAME)\n", app),
+            ("NAME: str = 'stock'\nPUT\nimport_module(NAME)\n", app),
+            (
+                "for name in names:\n    PUT\n    import_module(name)\n",
+                own,
+            ),
+            // Nobody imports these.
+            ("PUT\nload('stock')\n", own),
+            ("PUT\nimport_module('stock-one')\n", own),
+            ("PUT\nimport_module(far, 'stock')\n", own),
+            ("PUT\n'import_module(\"stock\")'\n", own),
+        ] {
+            let text = text.replace("PUT", "sys.path.insert(0, 'app')");
+            let file = ("a.py", &*text, needed);
+            check(Step::Hidden, &[], &[&files[..], &[file]].concat());
+        }
+    }
+
+    /// Where the settings of pytest and tox stand, and in which form.
+    #[test]
+    fn a_folder_that_the_settings_of_the_tests_name() {
+        let (app, own) = (Some("app"), Some(""));
+        let open = Some("`stock` can be app/stock.py or stock.py here");
+        for (file, settings, needed) in [
+            ("pytest.toml", "[pytest]\npythonpath = ['app']\n", app),
+            (".pytest.toml", "[pytest]\npythonpath = ['app']\n", app),
+            ("pytest.ini", "[pytest]\npythonpath = app\n", app),
+            (".pytest.ini", "[pytest]\npythonpath: ./app lib\n", app),
+            (
+                "pyproject.toml",
+                "[tool.pytest]\npythonpath = ['app']\n",
+                app,
+            ),
+            ("tox.ini", "[tox]\n[pytest]\npythonpath = app\n", app),
+            ("setup.cfg", "[tool:pytest]\npython_paths = 'app'\n", app),
+            (
+                "pyproject.toml",
+                "[tool.pytest.ini_options]\npythonpath = 'app lib'\n",
+                app,
+            ),
+            (
+                "pytest.ini",
+                "[pytest]\npythonpath =\n    # far\n    app\n    lib\n",
+                app,
+            ),
+            // Not for pytest, or not its folders.
+            ("setup.cfg", "[pytest]\npythonpath = app\n", own),
+            ("pyproject.toml", "[tool.ruff]\npythonpath = ['app']\n", own),
+            ("pytest.ini", "[pytest]\n[far]\npythonpath = app\n", own),
+            ("pytest.ini", "[pytest]\npythonpath =\naddopts = app\n", own),
+            ("pytest.ini", "[pytest]\n# pythonpath = app\n", own),
+            // Tox starts the tests in this way. Somebody else can do it without.
+            (
+                "tox.ini",
+                "[testenv]\nsetenv =\n    PYTHONPATH = {toxinidir}{/}app:lib\n",
+                open,
+            ),
+            (
+                "tox.ini",
+                "[testenv]\nset_env = PYTHONPATH={env:PYTHONPATH:}{:}{tox_root}/app\n",
+                open,
+            ),
+            (
+                "pyproject.toml",
+                "[tool.tox.env.test]\nset_env = { PYTHONPATH = \"app\" }\n",
+                open,
+            ),
+            ("tox.ini", "[testenv]\npassenv = PYTHONPATH\n    app\n", own),
+            ("tox.ini", "[testenv]\n# PYTHONPATH = app\n", own),
+        ] {
+            let files = [
+                (file, settings, None),
+                ("stock.py", MAKE, None),
+                ("app/stock.py", MAKE, None),
+                ("tests/test_a.py", "from stock import make\n", needed),
+            ];
+            check(Step::Hidden, &[], &files);
+        }
+    }
+
+    /// Pytest puts them in front of the installed packages, but behind the folders of the tests.
+    #[test]
+    fn the_place_of_the_folders_that_pytest_gets() {
+        let use_ = "from stock import make\n";
+        let settings = |text| ("pytest.ini", text, None);
+        let app_lib = settings("[pytest]\npythonpath = app lib\n");
+        let lib_app = settings("[pytest]\npythonpath = lib app\n");
+        let files = [("app/stock.py", MAKE, None), ("lib/stock.py", MAKE, None)];
+        let (app, lib) = (Some("app"), Some("lib"));
+        let installed = [("stock.py", MAKE)];
+        for environment in [&[][..], &installed] {
+            for (settings, needed) in [(app_lib, app), (lib_app, lib)] {
+                let test = ("tests/test_a.py", use_, needed);
+                let files = [files[0], files[1], settings, test];
+                check(Step::Real, environment, &files);
+            }
+        }
+        let put = "import sys\nsys.path.insert(0, 'lib')\n";
+        let append = "import sys\nsys.path.append('lib')\nfrom stock import make\n";
+        let own = ("tests/stock.py", MAKE, None);
+        let root = ("stock.py", MAKE, None);
+        for (others, needed) in [
+            // `ty` finds it there by itself.
+            (&[own][..], Some("")),
+            // The root comes first because of its `conftest.py`.
+            (&[root], app),
+            (&[root, ("conftest.py", "", None)], Some("")),
+            (&[("tests/conftest.py", put, None)], lib),
+        ] {
+            let test = ("tests/test_a.py", use_, needed);
+            let files = [files[0], files[1], app_lib, test];
+            check(Step::Hidden, &[], &[&files[..], others].concat());
+        }
+        let test = ("tests/test_a.py", append, app);
+        check(Step::Hidden, &[], &[files[0], files[1], app_lib, test]);
+        // Nobody knows whether pytest starts the other files. The root is the folder of the first one.
+        let open = Some("`stock` can be app/stock.py or stock.py here");
+        let only = ("app/only.py", MAKE, None);
+        for (file, text, needed) in [
+            ("tool.py", use_, Some("")),
+            ("tests/tool.py", use_, open),
+            ("tests/tool.py", "from only import make\n", app),
+        ] {
+            let files = [files[0], root, only, app_lib, (file, text, needed)];
+            check(Step::Hidden, &[], &files);
+        }
+        // The place of the caller decides which settings count.
+        let near = ("tests/pytest.ini", "[pytest]\n", None);
+        let test = ("tests/test_a.py", use_, open);
+        check(Step::Hidden, &[], &[files[0], root, app_lib, near, test]);
+        // These tests begin beside the sources, and nobody has installed those.
+        let project = ("pyproject.toml", PROJECT, None);
+        let source = ("src/stock.py", MAKE, None);
+        let open = Some("`stock` can be app/stock.py or src/stock.py here");
+        for (file, needed) in [("src/tests/test_a.py", open), ("tests/test_a.py", app)] {
+            let files = [files[0], source, project, app_lib, (file, use_, needed)];
+            check(Step::Hidden, &[], &files);
         }
     }
 

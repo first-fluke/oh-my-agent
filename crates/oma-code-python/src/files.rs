@@ -15,7 +15,7 @@ use toml::Table;
 use crate::mentions::module_path;
 use crate::search_path::{self, Changing};
 use crate::submodules::Further;
-use crate::tokens::{Kind, Tokens, in_name};
+use crate::tokens::{Kind, LOADERS, Tokens, in_name};
 
 pub struct Files<'c> {
     pub context: &'c Context,
@@ -78,6 +78,16 @@ const ENDINGS: [&str; 2] = ["py", "pyi"];
 pub const PACKAGE: [&str; 3] = ["pyproject.toml", "setup.py", "setup.cfg"];
 /// Those that say it to `ty`.
 pub const PROJECT: [&str; 2] = ["pyproject.toml", "ty.toml"];
+/// Those in which pytest looks for its settings, in this order.
+pub const PYTEST: [&str; 7] = [
+    "pytest.toml",
+    ".pytest.toml",
+    "pytest.ini",
+    ".pytest.ini",
+    "pyproject.toml",
+    "tox.ini",
+    "setup.cfg",
+];
 
 /// What an import finds at this path without an ending.
 pub fn module_at(path: &Path) -> Option<Module> {
@@ -196,7 +206,7 @@ pub struct Folder {
     files: HashMap<String, [bool; 2]>,
     /// The names of the folders, and whether each is a package as soon as somebody has asked for that.
     folders: HashMap<String, OnceCell<bool>>,
-    /// Which files it has of [`PACKAGE`] and [`PROJECT`].
+    /// Which files it has of [`PACKAGE`], [`PROJECT`] and [`PYTEST`].
     settings: Vec<&'static str>,
     /// Is anything written in its `__init__.py`? In most packages it is empty.
     is_written: bool,
@@ -267,7 +277,8 @@ impl<'c> Folders<'c> {
         })
     }
 
-    /// Has a folder one of these files, which are all of [`PACKAGE`] or [`PROJECT`]? It is not listed only for that.
+    /// Has a folder one of these files, which are all of [`PACKAGE`], [`PROJECT`] or [`PYTEST`]? It is not listed only for
+    /// that.
     pub fn has_settings(&self, folder: &ProjectPath, names: &[&str]) -> bool {
         if let Some(known) = self.known.borrow().get(folder.as_str()) {
             return names.iter().any(|name| known.settings.contains(name));
@@ -470,7 +481,7 @@ impl<'c> Folders<'c> {
         for entry in entries.into_iter().flatten().flatten() {
             let name = entry.file_name();
             let Some(name) = name.to_str() else { continue };
-            let settings = PACKAGE.iter().chain(&PROJECT);
+            let settings = PACKAGE.iter().chain(&PROJECT).chain(&PYTEST);
             folder
                 .settings
                 .extend(settings.filter(|known| **known == name));
@@ -561,7 +572,8 @@ impl<'c> Files<'c> {
         }
         let source = self.context.read(path)?;
         // They are as good as an import.
-        if source.as_str().contains("pytest_plugins") {
+        let mut others = iter::once("pytest_plugins").chain(LOADERS);
+        if others.any(|name| source.as_str().contains(name)) {
             return self.tokens(path);
         }
         let tokens = Rc::new(Tokens::of_imports(&source));

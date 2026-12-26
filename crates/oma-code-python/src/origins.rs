@@ -514,7 +514,9 @@ impl<'f> Origins<'f> {
             let has =
                 |name: &&str| self.member(&module, name).is_some() || self.is_given(&module, name);
             let can_be = parts.get(count).is_none_or(has)
-                && (kind(folder) != Some(Module::Package) || *is_changed);
+                && (kind(folder) != Some(Module::Package)
+                    || *is_changed
+                    || self.around.is_set(from, folder));
             can_be.then_some((there, count))
         };
         let tree = self.files.tree().ok().into_iter();

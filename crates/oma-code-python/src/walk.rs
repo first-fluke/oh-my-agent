@@ -164,6 +164,17 @@ impl<'w> Walk<'w> {
                     behind.extend(walk.follow((number, Some(begin)), leads, is_sought, all));
                 }
             }
+            for (argument, texts) in tokens.loaded() {
+                let begin = tokens.range(*argument).start;
+                let left_out = read.and_then(|read| read.get(&path)).into_iter().flatten();
+                let is_left_out = left_out.into_iter().any(|part| part.contains(&begin));
+                let mut names = tokens.around(*argument).map(|token| tokens.text(token));
+                let is_sought = |name: &str| about.names.contains(name) || sought.has(name);
+                if (is_whole || names.any(is_sought)) && !is_left_out {
+                    let leads = around.loaded(&path, begin, &tokens, texts);
+                    behind.extend(walk.follow((number, Some(begin)), leads, true, false));
+                }
+            }
             if about.fixtures {
                 let leads = around.plugins(&path, &tokens);
                 behind.extend(walk.follow((number, None), leads, true, true));
