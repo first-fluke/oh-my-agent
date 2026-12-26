@@ -1577,3 +1577,53 @@ fn quoted_types_through_another_module() {
         }
     }
 }
+
+/// A class without a constructor hands an argument to the one above it. When that has a parameter for it, the argument is no
+/// attribute of the class.
+#[test]
+fn an_argument_for_an_inherited_constructor() {
+    check(&[(
+        "shop.py",
+        r"
+from dataclasses import dataclass
+from typing import overload
+from far import Base
+class Cart(Exception):
+    def __init__(self, total=0, **more): ...
+class Big(Cart):
+    total = 1  # is:Big/total
+    size = 2  # is:Big/size
+class Huge(Big): ...
+class Bag:
+    @overload
+    def __init__(self, total: int): ...
+    @overload
+    def __init__(self, size: int): ...
+    def __init__(self, total=0, size=0): ...
+class Pocket(Bag):
+    total = 3  # is:Pocket/total
+class Row:
+    total = 4  # is:Row/total
+@dataclass
+class Item(Cart):
+    total: int = 5  # is:Item/total
+class Model(metaclass=far):
+    def __init__(self, total=0, **more): ...
+class Kind(Model):
+    total: int = 6  # is:Kind/total
+class Form(Base):
+    def __init__(self, total=0, **more): ...
+class Login(Form):
+    total: int = 7  # is:Login/total
+def run():
+    Big(total=1).total  # use:Big/total
+    Huge(total=1)
+    Pocket(total=1)
+    Big(size=1)  # use:Big/size
+    Row(total=1)  # use:Row/total
+    Item(total=1)  # use:Item/total
+    Kind(total=1)  # use:Kind/total
+    Login(total=1)  # use:Login/total
+",
+    )]);
+}
