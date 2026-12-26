@@ -1,5 +1,17 @@
 # Changelog
 
+## [29.15.1](https://github.com/first-fluke/oh-my-agent/compare/cli-v29.15.0...cli-v29.15.1) (2026-12-26)
+
+
+### Bug Fixes
+
+* **hooks:** see the work inside of a sum before a search is refused ([#1763](https://github.com/first-fluke/oh-my-agent/issues/1763)) ([2e3b624](https://github.com/first-fluke/oh-my-agent/commit/2e3b624555693e0972ab3efb7feb00bb9d5f0a98))
+
+
+### Documentation
+
+* **web:** bring the translated pages about hooks up to date ([#1764](https://github.com/first-fluke/oh-my-agent/issues/1764)) ([eb6e0ab](https://github.com/first-fluke/oh-my-agent/commit/eb6e0ab7b7574bd12fb4988e92b1241b4085c6c9))
+
 ## [29.15.0](https://github.com/first-fluke/oh-my-agent/compare/cli-v29.14.2...cli-v29.15.0) (2026-12-26)
 
 
