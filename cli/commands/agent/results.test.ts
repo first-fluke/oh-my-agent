@@ -72,7 +72,9 @@ describe("beginResult", () => {
     finishAgentRun(root, first.runId, 0, { status: "completed" });
     beginResult("backend-engineer", "T1", "s1", { root });
     expect(err).toHaveBeenCalledExactlyOnceWith(
-      expect.stringContaining(`the checks of run ${first.runId} passed`),
+      expect.stringContaining(
+        `the checks of run ${first.runId} pass on the files as they are, but its claim does not hold`,
+      ),
     );
     expect(JSON.parse(out.mock.calls[0]?.[0])).toMatchObject({
       evidenceRepair: true,

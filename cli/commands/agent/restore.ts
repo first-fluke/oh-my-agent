@@ -30,7 +30,7 @@ export function restoreFiles(
     for (const { name, claimedBy } of open)
       if (claimedBy)
         console.error(
-          `${name} ${dryRun ? "would stay" : "stays"} as it is, because ${runOfTask(claimedBy, run.sessionId)} has claimed what is there now. To bring the older content back all the same, name the file.`,
+          `${name} ${dryRun ? "would stay" : "stays"} as it is, because ${runOfTask(claimedBy, run.sessionId)} has claimed what is there now. To bring the content of this claim back all the same, name the file.`,
         );
   console.log(JSON.stringify({ runId, files }, null, 2));
   if (files.some(({ problem }) => problem) || (!dryRun && open.length > 0))

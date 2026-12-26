@@ -43,6 +43,7 @@ import {
   recordSubagentProcess,
   type SubagentProcessRecord,
 } from "../io/subagent-process.js";
+import { joinNames } from "../utils/join-names.js";
 import { isProcessAlive } from "../utils/process-alive.js";
 import { isPathWithin } from "../utils/run-dir.js";
 import { type PreparedCommand, prepareCommand } from "../utils/windows-cmd.js";
@@ -61,17 +62,28 @@ import {
 import type { RequiredDecision } from "./decision-verifier.js";
 import { keepDelivered, readCopy } from "./delivered-files.js";
 import { atomicWriteJson, emitEvent } from "./events.js";
+import {
+  changedDeliveries,
+  claimAgainst,
+  claimedAs,
+  deliveredAs,
+  lastClaim,
+  noteChanged,
+} from "./file-claims.js";
 import { recordHarnessEvolutionEvidence } from "./harness-evolution.js";
 import { runtimeStateDir } from "./project-runtime.js";
 import {
   changedInputs,
   checkKey,
   checkProblems,
+  claimStands,
   evidenceRoot,
   FilesNow,
+  filesInQuestion,
   inBrackets,
   lastReceipts,
   listed,
+  runProblem,
 } from "./run-evidence.js";
 import {
   contractStillCurrent,
@@ -131,6 +143,8 @@ export interface AgentRun {
   lineageId?: string;
   goalId?: string;
   evidenceRepair?: boolean;
+  /** The delivered files that a repair has to claim, because they changed. */
+  filesInQuestion?: string[];
   agentId: string;
   vendor: string;
   /**
@@ -152,6 +166,12 @@ export interface AgentRun {
   tree?: { before?: string; after?: string };
   checks: VerificationReceipt[];
   changedFiles: string[];
+  /**
+   * SHA-256 of the changed files at the claim, or null for one that was gone.
+   * They tell who stands for the content of a file. The run itself is bound to
+   * its `artifacts` alone.
+   */
+  changedHashes?: Record<string, string | null>;
   unresolved: string[];
   /** What the agent wants a person to know. No decision depends on it. */
   notes?: string[];
@@ -171,6 +191,8 @@ export interface AgentRun {
     changed: string[];
     /** Hash of the inputs then. The one in the run stays that of the claim. */
     after: string;
+    /** Later runs that have claimed what is in delivered files now. */
+    claimedBy?: Record<string, string>;
   };
   decisionEventIds?: string[];
   decisionEventHashes?: Record<string, string>;
@@ -196,6 +218,16 @@ const treesSchema = z.object({ before: hashSchema, after: hashSchema });
 /** How the open points begin that `finish` itself adds because of the checks. */
 export const STALE_EVIDENCE = "Verification failed or evidence became stale";
 export const MISSING_CHECKS = "Missing declared checks";
+/** The open point of a repair that leaves out what it was there for. */
+const UNNAMED_FILES =
+  "The claim of a repair has to name each file in question, in artifacts, or in changedFiles when it is gone";
+/** How the open points begin that are about the claim and not about the work. */
+const CLAIM_PROBLEMS = [
+  "Missing or invalid structured result:",
+  "Missing or invalid decision evidence:",
+  "Missing required decisions:",
+  UNNAMED_FILES,
+];
 export const RunSchema = z.object({
   schemaVersion: z.literal(1),
   runId: z.string().uuid(),
@@ -205,6 +237,7 @@ export const RunSchema = z.object({
   lineageId: z.string().min(1).optional(),
   goalId: z.string().min(1).optional(),
   evidenceRepair: z.boolean().optional(),
+  filesInQuestion: z.array(z.string()).optional(),
   agentId: z.string().min(1),
   vendor: z.string().min(1),
   runtimeVendor: z.string().min(1).optional(),
@@ -234,6 +267,7 @@ export const RunSchema = z.object({
     }),
   ),
   changedFiles: z.array(z.string()),
+  changedHashes: z.record(z.string(), hashSchema.nullable()).optional(),
   unresolved: z.array(z.string()),
   notes: z.array(z.string()).optional(),
   artifacts: z.record(z.string(), hashSchema),
@@ -246,6 +280,7 @@ export const RunSchema = z.object({
       because: z.string(),
       changed: z.array(z.string()),
       after: hashSchema,
+      claimedBy: z.record(z.string(), z.string().uuid()).optional(),
     })
     .optional(),
   decisionEventIds: z.array(z.string().min(1)).optional(),
@@ -559,13 +594,18 @@ export function beginAgentRun(args: {
           "Attempt limit reached for workflow lineage and logical goal",
         );
       const previous = history.at(-1);
+      const now = new FilesNow();
       if (
         previous &&
-        classifyRunFailure(previous) === "WORKFLOW_EVIDENCE_FAILURE"
+        classifyRunFailure(previous, now) === "WORKFLOW_EVIDENCE_FAILURE"
       ) {
         if (!canRepairEvidence(history, plan.max_attempts))
-          throw new Error(evidenceFailureHandoff(previous, false));
+          throw new Error(evidenceFailureHandoff(previous, false, now));
         run.evidenceRepair = true;
+        if (claimStands(previous))
+          run.filesInQuestion = filesInQuestion(previous, now).map(
+            ({ name }) => name,
+          );
         run.tree = { before: noteTree(run) };
       }
       pinSessionPlan(args.root, args.sessionId);
@@ -599,16 +639,23 @@ export function beginAgentRun(args: {
   }
   return started;
 }
-/** What the run that repairs evidence has to repair. */
-export function repairAssignment(root: string, run: AgentRun): string {
-  const repaired = goalRuns(
+/** Why the last run of a planned task was not enough. Nothing for a first one. */
+export function handover(root: string, run: AgentRun): string {
+  if (!run.contract) return "";
+  const last = goalRuns(
     listAgentRuns(root),
     run.lineageId ?? run.sessionId,
     run.goalId ?? run.taskId,
   )
     .filter((earlier) => earlier.sequence < run.sequence)
     .at(-1);
-  return repaired ? evidenceFailureHandoff(repaired) : "";
+  if (!last) return "";
+  if (run.evidenceRepair)
+    return `This run repairs the evidence of an earlier one, in one attempt. Do not spawn planning or review tasks. ${evidenceFailureHandoff(last)}`;
+  const now = new FilesNow();
+  return classifyRunFailure(last, now) === "PRODUCT_FAILURE"
+    ? `An earlier run has worked on this task. ${runProblem(last, now)}.`
+    : "";
 }
 /**
  * Which list of a claim a sentence belongs in. An agent has to get this right at
@@ -628,24 +675,24 @@ export function agentResultInstructions(
     (["pm-planner", "pm"].includes(run.agentId)
       ? 'When authoring a plan, declare task.required_decisions as [{"subject":"relevant subject","description":"choice the task must resolve"}] before dispatch for substantive choices downstream agents must make; omit this field for routine execution. Use oma state decisions list --agent <agent-id> --json to find suggested subjects.\n'
       : "");
+  const before = handover(root, run);
+  const earlier = before ? `${before}\n` : "";
   if (readOnly)
-    return `## Read-only result contract\nRun ${run.runId}, task ${run.taskId}, session ${run.sessionId}. Do not write coordination or result files. Return one final line: OMA_RESULT_JSON: {"status":"completed|partial|blocked|failed","changedFiles":[],"unresolved":[],"notes":[],"artifacts":[],"decisions":[],"verificationSkipped":"specific explanation of the read-only inspection performed"}. ${CLAIM_LISTS} The parent records this inspection; it does not count as executable verification.\n${decisions}`;
+    return `## Read-only result contract\nRun ${run.runId}, task ${run.taskId}, session ${run.sessionId}. ${earlier}Do not write coordination or result files. Return one final line: OMA_RESULT_JSON: {"status":"completed|partial|blocked|failed","changedFiles":[],"unresolved":[],"notes":[],"artifacts":[],"decisions":[],"verificationSkipped":"specific explanation of the read-only inspection performed"}. ${CLAIM_LISTS} The parent records this inspection; it does not count as executable verification.\n${decisions}`;
   // An edit-only run has no approved shell, so it can neither execute checks
   // nor reliably write outside its workspace: it reports through its output,
   // and the parent verifies.
   if (editOnly)
-    return `## Edit-only result contract\nRun ${run.runId}, task ${run.taskId}, session ${run.sessionId}. This run approves file edits and nothing else: edit files under ${JSON.stringify(run.workspace)}, do not attempt shell commands, and do not write coordination or result files. Return one final line: OMA_RESULT_JSON: {"status":"completed|partial|blocked|failed","changedFiles":[],"unresolved":[],"notes":[],"artifacts":[],"decisions":[],"verificationSkipped":"edit-only run without shell access; the parent verifies the change"}. ${CLAIM_LISTS} List every file you changed in changedFiles, relative to ${JSON.stringify(run.artifactRoot)}. The parent records this result; it does not count as executable verification.\n${decisions}`;
+    return `## Edit-only result contract\nRun ${run.runId}, task ${run.taskId}, session ${run.sessionId}. ${earlier}This run approves file edits and nothing else: edit files under ${JSON.stringify(run.workspace)}, do not attempt shell commands, and do not write coordination or result files. Return one final line: OMA_RESULT_JSON: {"status":"completed|partial|blocked|failed","changedFiles":[],"unresolved":[],"notes":[],"artifacts":[],"decisions":[],"verificationSkipped":"edit-only run without shell access; the parent verifies the change"}. ${CLAIM_LISTS} List every file you changed, moved or removed in changedFiles, relative to ${JSON.stringify(run.artifactRoot)}. The parent records this result; it does not count as executable verification.\n${decisions}`;
   return (
     `## Execution result contract\nRun: ${run.runId}\nTask: ${run.taskId}\nSession: ${run.sessionId}\n` +
-    (run.evidenceRepair
-      ? `This run repairs the evidence of an earlier one, in one attempt. Do not spawn planning or review tasks. ${repairAssignment(root, run)}\n`
-      : "") +
+    earlier +
     `Execute the pinned required checks with: oma agent verify ${run.runId} --required (from ${JSON.stringify(root)}).\nRequired checks: ${JSON.stringify(run.contract?.required_checks ?? [])}. A missing contract cannot prove acceptance criteria; define it in the session plan before starting a new run.\n` +
     decisions +
     `Write the human-readable report to ${AGENTS_RESULTS_DIR}/result-${run.agentId}-${run.taskId}-${run.runId}-${run.sessionId}.md under ${JSON.stringify(run.artifactRoot)}. Keep progress and coordination notes in .agents/state/memories/. Include this report path in artifacts; preserve the injected claim path below.\n` +
     `Write ${claimPath(root, run.runId)} as JSON: {"status":"completed|partial|blocked|failed","changedFiles":[],"unresolved":[],"notes":[],"artifacts":[],"decisions":[]}.
 ${CLAIM_LISTS}
-Paths are relative to ${run.artifactRoot}. Include the report and relevant plan/phase artifacts. Work that needs no executable check gives the reason in verificationSkipped. Do not invent checks. Never run a build unless the user explicitly requested it.\n`
+Paths are relative to ${run.artifactRoot}. List every file you changed, moved or removed in changedFiles. Include the report and relevant plan/phase artifacts. Work that needs no executable check gives the reason in verificationSkipped. Do not invent checks. Never run a build unless the user explicitly requested it.\n`
   );
 }
 
@@ -987,12 +1034,18 @@ export function finishAgentRun(
       );
       run.status = parsed.status;
       run.changedFiles = parsed.changedFiles;
+      noteChanged(run, parsed.changedFiles);
       run.unresolved = parsed.unresolved;
       if (parsed.notes?.length) run.notes = parsed.notes;
       run.verificationSkipped = parsed.verificationSkipped;
       recordAgentDecisions(run, parsed.decisions ?? []);
       for (const name of parsed.artifacts) deliver(run, name);
       if (run.status === "completed") {
+        const unnamed = (run.filesInQuestion ?? []).filter(
+          (name) => !deliveredAs(run, name) && claimedAs(run, name) !== null,
+        );
+        if (unnamed.length > 0)
+          run.unresolved.push(`${UNNAMED_FILES}: ${listed(unnamed)}`);
         if (
           !contractStillCurrent(root, run.sessionId, run.taskId, run.contract)
         ) {
@@ -1070,11 +1123,19 @@ export function finishAgentRun(
       run.unresolved.push(`Execution ${options.stopReason}`);
     }
     if (run.evidenceRepair && run.before !== run.after) {
-      run.status = "failed";
       const files = changedInputs(run, now.changedSince(run, run.tree?.before));
-      run.unresolved.push(
-        `Evidence repair changed product inputs${inBrackets(files)}; preserve the product and report the unresolved work`,
+      const place = (name: string) => resolve(run.artifactRoot, name);
+      const own = run.filesInQuestion?.map(place) ?? [];
+      const others = files.filter(
+        (file) => !own.includes(resolve(evidenceRoot(run), file)),
       );
+      // When Git names nothing, nobody can tell what the repair has changed.
+      if (files.length === 0 || others.length > 0) {
+        run.status = "failed";
+        run.unresolved.push(
+          `Evidence repair changed product inputs${inBrackets(others)}; preserve the product and report the unresolved work`,
+        );
+      }
     }
     if (run.status !== "completed")
       run.onlyChecksOpen =
@@ -1136,17 +1197,19 @@ export function hasCurrentDecisionRequirements(run: AgentRun): boolean {
 }
 
 /** Hash of the inputs on which OMA accepted a claim last. */
-function acceptedInputs(run: AgentRun): string | undefined {
+export function acceptedInputs(run: AgentRun): string | undefined {
   return run.recheck?.after ?? run.after;
 }
 
 /**
- * Whether every check of the contract passed on the inputs that the claim
- * stands for. The last run of a command counts. Another command than the
- * checks counts only when it failed on these inputs.
+ * Whether every check of the contract passed on these inputs, or else on those
+ * that the claim stands for. The last run of a command counts. Another command
+ * than the checks counts only when it failed on these inputs.
  */
-export function hasCurrentChecks(run: AgentRun): boolean {
-  const inputs = acceptedInputs(run);
+export function hasCurrentChecks(
+  run: AgentRun,
+  inputs = acceptedInputs(run),
+): boolean {
   const last = lastReceipts(run);
   const declared = run.contract?.required_checks;
   if (
@@ -1195,16 +1258,11 @@ export function listAgentRuns(root: string): AgentRun[] {
     .sort((a, b) => a.sequence - b.sequence);
 }
 
-/** The last run of each task of a session, or none when a record is broken. */
-export function lastRuns(root: string, sessionId: string): AgentRun[] {
-  try {
-    const runs = listAgentRuns(root).filter(
-      (run) => run.sessionId === sessionId,
-    );
-    return [...new Map(runs.map((run) => [run.taskId, run])).values()];
-  } catch {
-    return [];
-  }
+/** The last run of each task among these runs. */
+export function lastRuns(runs: AgentRun[]): AgentRun[] {
+  const task = ({ sessionId, taskId }: AgentRun) =>
+    JSON.stringify([sessionId, taskId]);
+  return [...new Map(runs.map((run) => [task(run), run])).values()];
 }
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -1273,7 +1331,7 @@ export function resultEvidenceValid(
         run.decisionEventIds ?? [],
         run.decisionEventHashes ?? {},
       ).ok &&
-      changedDeliveries(run).length === 0
+      filesInQuestion(run, now).length === 0
     );
   } catch {
     return false;
@@ -1300,38 +1358,22 @@ export function classifyRunFailure(
   if (run.status === "running" || resultEvidenceValid(run, true, now))
     return null;
   try {
-    // Invalid claims and missing artifacts add a diagnostic, not a product finding.
+    // A changed delivered file, an invalid claim and a missing artifact add a
+    // diagnostic, not a product finding.
     if (
       run.exitCode === 0 &&
-      hasCurrentChecks(run) &&
-      acceptedInputs(run) === now.inputs(run) &&
-      run.unresolved.every(
-        (issue) =>
-          issue.startsWith("Missing or invalid structured result:") ||
-          issue.startsWith("Missing or invalid decision evidence:") ||
-          issue.startsWith("Missing required decisions:"),
-      )
+      hasCurrentChecks(run, now.inputs(run)) &&
+      (claimStands(run)
+        ? filesInQuestion(run, now).length > 0
+        : run.unresolved.every((point) =>
+            CLAIM_PROBLEMS.some((problem) => point.startsWith(problem)),
+          ))
     )
       return "WORKFLOW_EVIDENCE_FAILURE";
   } catch {
     // Without current product evidence it is unsafe to claim product success.
   }
   return "PRODUCT_FAILURE";
-}
-
-/** Delivered files that are not, byte for byte, what the claim named. */
-export function changedDeliveries(
-  run: AgentRun,
-): { name: string; claimed: string; current: string | null }[] {
-  return Object.entries(run.artifacts).flatMap(([name, claimed]) => {
-    let current: string | null = null;
-    try {
-      current = digest(readFileSync(artifactPath(run.artifactRoot, name)));
-    } catch {
-      // It is gone, or no longer a regular file.
-    }
-    return current === claimed ? [] : [{ name, claimed, current }];
-  });
 }
 
 /** `run R of task T`, with its session when that is another one. */
@@ -1348,41 +1390,19 @@ export function runOfTask(
 }
 
 /**
- * The run that has claimed this content of a delivered file: that of another
- * task, as with a changelog that several of them go on writing, or a newer one
- * of the same task. Only the last run of a task counts.
+ * A goal gets one run that repairs its evidence, within its attempts. Once its
+ * claim was accepted, that repair is over, and a later change is a new matter.
  */
-export function claimantOf(
-  run: AgentRun,
-  name: string,
-  content: string | null,
-): AgentRun | undefined {
-  if (!content) return undefined;
-  const place = resolve(run.artifactRoot, name);
-  const last = new Map(
-    listAgentRuns(run.artifactRoot).map((one) => [
-      JSON.stringify([one.sessionId, one.taskId]),
-      one,
-    ]),
-  );
-  return [...last.values()].find(
-    ({ runId, artifactRoot, artifacts }) =>
-      runId !== run.runId &&
-      Object.entries(artifacts).some(
-        ([file, hash]) =>
-          hash === content && resolve(artifactRoot, file) === place,
-      ),
-  );
-}
-
-/** A goal gets one run that repairs its evidence, within its attempts. */
 export function canRepairEvidence(
   history: AgentRun[],
   maxAttempts: number,
 ): boolean {
+  const accepted = history.findLastIndex(
+    ({ status }) => status === "completed",
+  );
   return (
     history.length < maxAttempts &&
-    !history.some((attempt) => attempt.evidenceRepair)
+    !history.slice(accepted + 1).some((attempt) => attempt.evidenceRepair)
   );
 }
 
@@ -1393,59 +1413,91 @@ export function canRepairEvidence(
 export function evidenceFailureHandoff(
   run: AgentRun,
   repairLeft = true,
+  now = new FilesNow(),
 ): string {
-  const files = changedDeliveries(run);
-  const fileChanged = run.status === "completed" && files.length > 0;
-  const problem = fileChanged
-    ? `${files.length === 1 ? "a delivered file is" : "delivered files are"} not what was claimed: ${files
-        .map(
-          ({ name, claimed, current }) =>
-            `${name} (SHA-256 at the claim ${claimed}, now ${current ?? "there is no such file"})`,
-        )
-        .join("; ")}`
-    : `its claim does not hold: ${
+  const files = claimStands(run) ? filesInQuestion(run, now) : [];
+  const newRun = (claim: string) =>
+    repairLeft
+      ? `A new run of task ${run.taskId} (yours, if you were given one for this) needs its checks, oma agent verify RUN --required, and a claim that ${claim}.`
+      : `Task ${run.taskId} cannot get a new run: its repair run or its attempts are used up.`;
+  const failure = `WORKFLOW_EVIDENCE_FAILURE: the checks of run ${run.runId} pass on the files as they are, but`;
+  if (files.length === 0)
+    return [
+      `${failure} its claim does not hold: ${
         run.unresolved.join("; ") ||
         (run.status === "completed"
           ? "the decisions that it reported are not on record as they were"
           : `it says ${run.status} and names no open point`)
-      }`;
-  const newRun = repairLeft
-    ? `A new run of task ${run.taskId} (yours, if you were given one for this) needs its checks, oma agent verify RUN --required, and a claim that ${fileChanged ? "names the file in artifacts" : "corrects this"}.`
-    : `Task ${run.taskId} cannot get a new run: its repair run or its attempts are used up.`;
-  const lost = files.filter(
-    ({ claimed }) => !readCopy(run.artifactRoot, claimed),
-  );
-  const restore = `oma agent restore ${run.runId}`;
-  const compare = `Compare the file with the work that it belongs to${lost.length < files.length ? `: ${restore} --dry-run shows what changed` : ""}.`;
+      }.`,
+      "Leave the product and the plan as they are.",
+      `The record of the run is ${runPath(run.artifactRoot, run.runId)}.`,
+      newRun("corrects this"),
+    ].join(" ");
+
+  // Several tasks can write one file. Then the content to go back to is that of
+  // the last accepted claim, because the earlier ones hold with it too.
+  const runs = now.runs(run.artifactRoot);
+  const states = files.map((file) => {
+    const last = lastClaim(run, file.name, runs);
+    const copy =
+      deliveredAs(last.run, file.name) &&
+      readCopy(run.artifactRoot, last.content);
+    const other = claimAgainst(last.run, file.name, runs);
+    return { ...file, last, copy, other };
+  });
+  const lost = states.filter(({ copy }) => !copy);
+  const restore = [
+    ...Map.groupBy(
+      states.filter(({ copy }) => copy),
+      ({ last }) => last.run.runId,
+    ),
+  ].map(([runId, group]) => {
+    const names = group.map(({ name }) =>
+      /[^\w./@+-]/.test(name) ? JSON.stringify(name) : name,
+    );
+    const all =
+      runId === run.runId && names.length === changedDeliveries(run).length;
+    return ["oma agent restore", runId, ...(all ? [] : names)].join(" ");
+  });
+  const one = files.length === 1;
+  const it = one ? "it" : "them";
+  const bring =
+    restore.length > 0
+      ? `${joinNames(restore)} ${restore.length > 1 ? "bring" : "brings"}`
+      : "bring";
   const back = [
-    `${lost.length < files.length ? `${restore} brings it` : "bring it"} back byte for byte, and the claim holds again.`,
+    `${bring} ${it} back byte for byte, and the claim holds again.`,
     ...(lost.length > 0
       ? [
           `OMA has no copy of ${listed(lost.map(({ name }) => name))}, so that one is up to you.`,
         ]
       : []),
   ].join(" ");
-  const ways = [
-    compare,
+  return [
+    `${failure} ${one ? "a delivered file is" : "delivered files are"} not what was claimed: ${states
+      .map(({ name, last, current }) => {
+        const claim =
+          last.run.runId === run.runId
+            ? "the claim"
+            : `the claim of ${runOfTask(last.run, run.sessionId)}`;
+        return `${name} (SHA-256 at ${claim} ${last.content}, now ${current ?? "there is no such file"})`;
+      })
+      .join("; ")}.`,
+    "Leave the rest of the product and the plan as they are.",
+    `Compare ${one ? "the file" : "each file"} with the work that it belongs to${restore.length > 0 ? `: ${joinNames(restore.map((command) => `${command} --dry-run`))} shows what changed` : ""}.`,
     repairLeft
       ? `Then take one of two ways. 1. The claimed content was right: ${back} 2. The new content is right, or you make the file again: claim it in a new run.`
       : `If the claimed content was right, ${back}`,
-    ...files.flatMap(({ name, current }) => {
-      const other = claimantOf(run, name, current);
-      return other
+    ...states.flatMap(({ name, last, other }) =>
+      other
         ? [
-            `But ${runOfTask(other, run.sessionId)} has claimed the content of ${name} that is there now. Bringing the old one back would break that claim, so ${restore} leaves this file as it is${repairLeft ? ": take the second way for it" : ""}.`,
+            `But ${runOfTask(other, run.sessionId)} has claimed the content of ${name} that is there now. Bringing the old one back would break that claim, so oma agent restore ${last.run.runId} leaves this file as it is${repairLeft ? ": take the second way for it" : ""}.`,
           ]
-        : [];
-    }),
-  ].join(" ");
-  return [
-    `WORKFLOW_EVIDENCE_FAILURE: the checks of run ${run.runId} passed and nothing that they cover has changed, but ${problem}.`,
-    "Leave the product and the plan as they are.",
-    fileChanged
-      ? ways
-      : `The record of the run is ${runPath(run.artifactRoot, run.runId)}.`,
-    newRun,
+        : [],
+    ),
+    newRun(
+      `names ${one ? "the file" : "each file"} in artifacts, or in changedFiles when it is gone`,
+    ),
   ].join(" ");
 }
 

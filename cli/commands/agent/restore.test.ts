@@ -1,8 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  studyTask,
-  useStudyProject,
-} from "../../state/__fixtures__/study-project.js";
+import { useStudyProject } from "../../state/__fixtures__/study-project.js";
 import { restoreFiles } from "./restore.js";
 
 describe("oma agent restore", () => {
@@ -24,7 +21,6 @@ describe("oma agent restore", () => {
     vi.spyOn(console, "log").mockImplementation(() => {});
     vi.spyOn(console, "error").mockImplementation(() => {});
     vi.spyOn(process.stderr, "write").mockImplementation(() => true);
-    app.plan(studyTask(), studyTask({ id: "c" }));
   });
   afterEach(() => {
     process.exitCode = undefined;
@@ -34,10 +30,13 @@ describe("oma agent restore", () => {
   it("leaves a file whose content another run has claimed, unless it is named", () => {
     const [first, second] = ["t", "c"].map((taskId) => {
       app.write(log, `changed by ${taskId}\n`);
-      return app.finish(app.begin(taskId), { artifacts: [log] });
+      // Without a plan, OMA accepts a claim that has no open point.
+      const verificationSkipped = "Nothing to run here";
+      const claim = { artifacts: [log], verificationSkipped };
+      return app.finish(app.begin(taskId), claim);
     });
     const id = first?.runId ?? "";
-    const why = `as it is, because run ${second?.runId} of task c has claimed what is there now. To bring the older content back all the same, name the file.`;
+    const why = `as it is, because run ${second?.runId} of task c has claimed what is there now. To bring the content of this claim back all the same, name the file.`;
 
     const shown = restore(id, [], true);
     expect(shown).toMatchObject({

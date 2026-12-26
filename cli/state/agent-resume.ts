@@ -14,9 +14,10 @@ import {
   listAgentRuns,
   publishDecision,
 } from "./agent-results.js";
+import { claimedLater } from "./delivered-files.js";
 import { atomicWriteJson } from "./events.js";
 import { runtimeStateDir } from "./project-runtime.js";
-import { Recheck } from "./recheck.js";
+import { isRecorded, Recheck } from "./recheck.js";
 import {
   type Evidence,
   evidenceRoot,
@@ -93,7 +94,7 @@ class Schedule {
   private readonly lineageId: string;
   private readonly maxAttempts: number;
   private runs: AgentRun[] = [];
-  now = new FilesNow(() => this.lastRuns());
+  now = new FilesNow(() => this.runs);
 
   constructor(
     private readonly root: string,
@@ -232,7 +233,7 @@ class Schedule {
     let problem = "Task has not run";
     if (
       this.recheck &&
-      evidence.state !== "refused" &&
+      (evidence.state === "current" || evidence.state === "open") &&
       when !== "after recheck"
     ) {
       if (blocked) return blocked;
@@ -248,13 +249,21 @@ class Schedule {
         run &&
         evidence.state === "open" &&
         evidence.inputsCurrent &&
+        evidence.files.length === 0 &&
         trackedFiles(evidenceRoot(run), changed).length === 0;
       if (evidence.state === "open" && !settled)
         return {
           status: "ready",
           due: "recheck",
           changed,
-          reason: `A recheck is due, because ${evidence.because}`,
+          reason: [
+            `A recheck is due, because ${evidence.because}`,
+            ...(evidence.files.length > 0
+              ? [
+                  `After that, somebody has to decide about ${listed(evidence.files.map(({ name }) => name))}: not what was claimed`,
+                ]
+              : []),
+          ].join(". "),
         };
       return this.reused(run);
     }
@@ -262,7 +271,9 @@ class Schedule {
       !this.recheck &&
       run?.status === "completed" &&
       (evidence.state === "current" ||
-        (evidence.state === "open" && evidence.inputsCurrent))
+        (evidence.state === "open" &&
+          evidence.inputsCurrent &&
+          evidence.files.length === 0))
     ) {
       const renewed = this.parents(task, ({ status, taskId }) =>
         status === "completed"
@@ -288,6 +299,7 @@ class Schedule {
         reason: evidenceFailureHandoff(
           last,
           canRepairEvidence(history, this.snapshot.plan.max_attempts),
+          this.now,
         ),
       };
     const obstacle =
@@ -315,6 +327,7 @@ class Schedule {
               `OMA accepted this after a recheck (${run.recheck.at}), because ${run.recheck.because}`,
             ]
           : []),
+        ...(run ? claimedLater(run, this.now) : []),
         ...(unchecked?.state === "open"
           ? [`Nobody has checked this: ${unchecked.because}`]
           : []),
@@ -412,7 +425,10 @@ export async function resumeSession(
             ? {
                 status: "completed",
                 changed,
-                reason: `Accepted after a recheck, because ${decision.run.recheck?.because}`,
+                reason: [
+                  `Accepted after a recheck, because ${decision.run.recheck?.because}`,
+                  ...claimedLater(decision.run, decision.now),
+                ].join(". "),
               }
             : schedule.judge(task),
         );
@@ -441,7 +457,9 @@ export async function resumeSession(
       if (schedule.parents(task, (parent) => !accepted(parent)).length > 0)
         continue;
       // The evidence of a claim can be complete before anybody records it.
-      const recorded = schedule.latest(task.taskId)?.status === "completed";
+      const run = schedule.latest(task.taskId);
+      const recorded =
+        !schedule.recheck || (run && isRecorded(run, schedule.now));
       if (task.due === "recheck" || (accepted(task) && !recorded)) {
         await recheck(task);
         acted = true;

@@ -13,7 +13,7 @@ import { join } from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
 import { sha256Hex } from "../utils/hash.js";
 import { studyTask, useStudyProject } from "./__fixtures__/study-project.js";
-import type { AgentRun } from "./agent-results.js";
+import type { AgentClaim, AgentRun } from "./agent-results.js";
 import {
   changeSinceClaim,
   readCopy,
@@ -98,15 +98,24 @@ describe("a delivered file", () => {
 
   describe("that several runs deliver", () => {
     const log = "CHANGELOG.md";
-    const by = (taskId: string, text: string): AgentRun => {
+    const by = (
+      taskId: string,
+      text: string,
+      claim: Partial<AgentClaim> = {},
+    ): AgentRun => {
       app.write(log, text);
-      return app.finish(app.begin(taskId), { artifacts: [log] });
+      return app.finish(app.begin(taskId), {
+        artifacts: [log],
+        verificationSkipped: "Nothing to run here",
+        ...claim,
+      });
     };
     beforeEach(() => {
-      app.plan(studyTask(), studyTask({ id: "c" }));
+      // Without a plan, OMA accepts a claim that has no open point.
+      rmSync(path(".agents/results/plan-s1.json"));
     });
 
-    it("stays when another task has claimed what is there now", () => {
+    it("stays when a later task has claimed what is there now", () => {
       const first = by("t", "one\n");
       const second = by("c", "one\ntwo\n");
       app.write(patch, "changed");
@@ -121,6 +130,43 @@ describe("a delivered file", () => {
         { asClaimed: true, claimedBy, replaced: copy("one\ntwo\n") },
       ]);
       expect(app.read(log)).toBe("one\n");
+    });
+
+    it("stays when a later task has only named it as changed", () => {
+      const first = by("t", "one\n");
+      const changed = { artifacts: [], changedFiles: [log] };
+      const { runId } = by("c", "one\ntwo\n", changed);
+      expect(restoreDelivered(first)).toMatchObject([
+        { asClaimed: false, claimedBy: { runId } },
+      ]);
+    });
+
+    it("comes back when only an older claim names what is there now", () => {
+      by("t", "one\n");
+      const second = by("c", "one\ntwo\n");
+      // Somebody checks the older version out.
+      app.write(log, "one\n");
+      const [file] = restoreDelivered(second);
+      expect(file).toMatchObject({ asClaimed: true });
+      expect(file?.claimedBy).toBeUndefined();
+      expect(app.read(log)).toBe("one\ntwo\n");
+    });
+
+    it("comes back when nobody has accepted the claim for what is there now", () => {
+      const first = by("t", "one\n");
+      by("c", "one\ntw", { unresolved: ["the example is missing"] });
+      expect(restoreDelivered(first)).toMatchObject([{ asClaimed: true }]);
+      expect(app.read(log)).toBe("one\n");
+    });
+
+    it("stays when it is a report that another accepted claim needs", () => {
+      const first = by("t", "one\n", { artifacts: [patch] });
+      app.write(patch, "changed");
+      const { runId } = by("c", "one\n", { artifacts: [patch] });
+      expect(restoreDelivered(first)).toMatchObject([
+        { asClaimed: false, claimedBy: { runId } },
+      ]);
+      expect(app.read(patch)).toBe("changed");
     });
 
     it("counts only the last run of a task", () => {
