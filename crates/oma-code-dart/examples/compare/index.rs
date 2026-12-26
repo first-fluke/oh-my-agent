@@ -184,22 +184,23 @@ pub fn wanted_at(file: &File, name: N) -> BTreeSet<Id> {
     let clean =
         |ids: BTreeSet<Id>| -> BTreeSet<Id> { ids.into_iter().filter(|id| !is_sign(id)).collect() };
     let own = clean(at(name.start));
-    if !own.is_empty() {
-        return own;
-    }
     let Some(parent) = name.parent() else {
         return own;
     };
+    if matches!(parent.kind, Kind::VariablePattern { .. }) {
+        // What `:final x` and `:x` read is recorded at the colon. `:x` also sets a parameter that has a label.
+        let mut around = name.ancestors();
+        let field = around.find(|node| matches!(node.kind, Kind::FieldPattern { .. }));
+        let is_first = |field: &N| {
+            file.text.as_str()[field.start as usize..name.start as usize].starts_with(':')
+        };
+        let read = field.filter(is_first).map(|field| at(field.start));
+        return own.into_iter().chain(read.unwrap_or_default()).collect();
+    }
+    if !own.is_empty() {
+        return own;
+    }
     match parent.kind {
-        // `:final x` is recorded at the colon.
-        Kind::VariablePattern { .. } => {
-            let mut around = name.ancestors();
-            let field = around.find(|node| matches!(node.kind, Kind::FieldPattern { .. }));
-            let is_first = |field: &N| {
-                file.text.as_str()[field.start as usize..name.start as usize].starts_with(':')
-            };
-            field.filter(is_first).map_or(own, |field| at(field.start))
-        }
         // The name of a constructor is recorded from the period on.
         Kind::Member { name: own, .. } | Kind::NamedType { name: own, .. } if own == name => {
             clean(at(name.start - 1))
