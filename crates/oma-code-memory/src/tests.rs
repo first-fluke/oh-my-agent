@@ -3,6 +3,8 @@
 //! nobody can write an allocator that Miri lets a whole program use, and the tests ask this one themselves.
 
 use std::cell::RefCell;
+use std::env;
+use std::process::Command;
 use std::sync::atomic::AtomicUsize;
 use std::sync::{Barrier, mpsc};
 use std::thread;
@@ -23,6 +25,25 @@ static PIECES: AtomicUsize = AtomicUsize::new(0);
 pub fn may_have(size: usize) -> bool {
     PIECES.fetch_add(size, Ordering::Relaxed);
     !IS_POOR.get()
+}
+
+/// Does this in a process where no other test runs. A thread that ends leaves its place and its blocks to the others, and
+/// the thread of a test ends some time after the test. So a lock would not keep them apart. In Miri, where a program can
+/// start no other one, they run one after the other.
+fn alone(test: &str, work: impl FnOnce()) {
+    const ALONE: &str = "OMA_CODE_TEST_ALONE";
+    if cfg!(miri) || env::var_os(ALONE).is_some() {
+        return work();
+    }
+    let mut again = Command::new(env::current_exe().unwrap());
+    let again = again
+        .args(["--exact", test])
+        .env(ALONE, "")
+        .output()
+        .unwrap();
+    let said = [again.stdout, again.stderr].concat();
+    let said = String::from_utf8_lossy(&said);
+    assert!(said.contains("test result: ok. 1 passed"), "{said}");
 }
 
 /// Miri takes a thousand times as long.
@@ -341,7 +362,7 @@ fn many_threads_at_the_same_time() {
 
 #[test]
 fn a_system_without_memory() {
-    thread::spawn(|| {
+    alone("tests::a_system_without_memory", || {
         // What there is free of this size goes first.
         let layout = Layout::from_size_align(LARGEST, 8).unwrap();
         let small = Layout::from_size_align(8, 8).unwrap();
@@ -372,17 +393,15 @@ fn a_system_without_memory() {
         // One that came back is there again, and what could not grow is as it was.
         assert_eq!(again.1.is_null(), again.0 == 0);
         kept.resize(LARGEST);
-    })
-    .join()
-    .unwrap();
+    });
 }
 
 /// A thread that has no place of its own, and can get none, still gives back what it has.
 #[test]
 fn a_thread_without_a_place() {
-    let block = Block::new(3000, 8, 1);
-    let layout = block.layout;
-    thread::spawn(move || {
+    alone("tests::a_thread_without_a_place", || {
+        let block = Block::new(3000, 8, 1);
+        let layout = block.layout;
         let place = PLACE.replace(null_mut());
         IS_POOR.set(true);
         // SAFETY: each is entered here and left again.
@@ -405,7 +424,5 @@ fn a_thread_without_a_place() {
         }
         IS_POOR.set(false);
         PLACE.set(place);
-    })
-    .join()
-    .unwrap();
+    });
 }
