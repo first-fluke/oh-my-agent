@@ -100,13 +100,18 @@ pub trait Engine: Sync {
     /// There is no answer for any of them.
     fn definition(&self, context: &Context, places: &[Place]) -> Answer<Vec<Vec<Declaration>>>;
 
-    /// Does one of the names at these places mean a whole file, like `cart` in Python's `import cart`? It is
-    /// declared at the begin of that file, and what stands there is something else.
+    /// Does one of the names at these places mean this whole file, like `cart` in Python's `import cart`, and none of
+    /// them what stands first in it? Both are declared at the begin of the file.
     ///
     /// # Errors
     /// There is no answer.
-    fn means_file(&self, context: &Context, places: &[Place]) -> Result<bool, Refusal> {
-        let _ = (context, places);
+    fn means_file(
+        &self,
+        context: &Context,
+        places: &[Place],
+        file: &ProjectPath,
+    ) -> Result<bool, Refusal> {
+        let _ = (context, places, file);
         Ok(false)
     }
 
