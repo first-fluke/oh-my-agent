@@ -1,6 +1,6 @@
 //! Where something is used.
 //!
-//! Ask `ty` about places where the source leaves a doubt. For fixtures, unresolved imports and quoted types, first ask
+//! Ask `ty` about places where the source leaves a doubt. For fixtures, unresolved imports and quoted members, first ask
 //! it about every place with one of the names, and follow from each to the declaration. Check each remaining place on
 //! its own. Try unresolved names again with the installed packages and leave them open if those do not help.
 
@@ -107,8 +107,10 @@ pub fn references(context: &Context, symbol: &Symbol) -> Answer<Vec<Use>> {
             }
             let mut ty = Ty::begin(context, &root, setup)?;
             // Later everything that is left is asked about by its place.
-            if order == Order::Shared && list {
-                search.list(&mut ty, &names, &inside, &all)?;
+            if order == Order::Shared {
+                if list {
+                    search.list(&mut ty, &names, &inside, &all)?;
+                }
                 search.drop_texts(&mut ty, &mut here)?;
             }
             search.ask(ty, &environments, &group, (round, step), here, &mut rest)?;
@@ -511,6 +513,9 @@ impl Search<'_> {
         let quoted = mentions.iter().filter(is_quoted);
         let others = quoted.filter(|mention| !self.uses.contains(&mention.spot));
         let others: Vec<_> = others.map(|mention| mention.spot.clone()).collect();
+        if others.is_empty() {
+            return Ok(());
+        }
         let led = ty.definitions(&others)?;
         let known = led.into_iter().zip(ty.types(&others)?);
         let texts = others.iter().zip(known).filter(|(_, (led, types))| {
