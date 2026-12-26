@@ -437,6 +437,8 @@ else:
             ("def f():\n  from shop.cart import total\n  |total()", total),
             ("[|a for a in b]", "main.py:1:8"),
             ("lambda a, b=1: |b", "main.py:1:11"),
+            ("def f(a=lambda b, c: |c): ...", "main.py:1:19"),
+            ("c = 1\ndef f(a=lambda b, c: c): return |c", "main.py:1:1"),
             ("a = 1\nclass B:\n  c = |a", "main.py:1:1"),
         ] {
             assert_eq!(led(text).as_deref(), Some(expected), "{text}");
@@ -521,6 +523,13 @@ C().|size";
             ("def f(a): ...\nassert is_far(f)\nf(|a=1)", "main.py:1:7"),
             ("async def f(*, a=1, **b): ...\nf(|a=1)", "main.py:1:16"),
             ("def f(b=1/2, /, a=1): ...\nf(|a=1)", "main.py:1:17"),
+            // A `lambda` has parameters of its own.
+            ("def f(b=lambda c, a: c, a=1): ...\nf(|a=1)", "main.py:1:25"),
+            (
+                "def f(b=lambda c, **a: c, a=1): ...\nf(|a=1)",
+                "main.py:1:27",
+            ),
+            ("def f(a, b=lambda c, /: c): ...\nf(|a=1)", "main.py:1:7"),
             (
                 "from functools import lru_cache as keep\n@keep\ndef f(a): ...\nf(|a=1)",
                 "main.py:3:7",
@@ -579,6 +588,7 @@ C().|size";
             "@far\ndef f(a): ...\nf(|a=1)",
             "if b:\n  def f(a): ...\nelse:\n  def f(a): ...\nf(|a=1)",
             "f = lambda a: a\nf(|a=1)",
+            "def f(b=lambda c, a: c, **d): ...\nf(|a=1)",
             "class A:\n  def __call__(self, a): ...\nA()(|a=1)",
             // `__init_subclass__` gets it.
             "class A:\n  def __init__(self, a): ...\nclass B(A, |a=1): ...",

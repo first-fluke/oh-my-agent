@@ -391,29 +391,37 @@ impl Tokens {
                     "*" | "**" => matches!(self.before(token - 1), "(" | ","),
                     _ => false,
                 };
-                if self.function(bracket).is_some() {
-                    if first { Role::Parameter } else { Role::Name }
-                } else if first
-                    && self.is(token + 1, "=")
-                    && self.is_call(bracket)
-                    && !self.is_of_lambda(token, bracket)
-                {
-                    Role::Argument
-                } else {
+                let is_parameter = first && self.function(bracket).is_some();
+                let is_argument = first && self.is(token + 1, "=") && self.is_call(bracket);
+                if !(is_parameter || is_argument) || self.is_of_lambda(token, bracket) {
                     Role::Name
+                } else if is_parameter {
+                    Role::Parameter
+                } else {
+                    Role::Argument
                 }
             }
             _ => Role::Name,
         }
     }
 
-    /// Is this a parameter in `call(lambda item, total=1: item)`?
-    fn is_of_lambda(&self, name: usize, bracket: usize) -> bool {
-        let mut before = (bracket + 1..name).rev();
-        let sign = before.find(|at| {
-            matches!(self.text(*at), "lambda" | ":") && self.bracket(*at) == Some(bracket)
-        });
-        sign.is_some_and(|sign| self.is(sign, "lambda"))
+    /// Does this stand between `lambda` and its colon, like `total` in `call(lambda item, total=1: item)`?
+    fn is_of_lambda(&self, token: usize, bracket: usize) -> bool {
+        let mut colons = 0;
+        let mut before = (bracket + 1..token).rev();
+        before.any(|at| {
+            match self.text(at) {
+                ":" if self.bracket(at) == Some(bracket) => colons += 1,
+                "lambda" if self.bracket(at) == Some(bracket) => {
+                    if colons == 0 {
+                        return true;
+                    }
+                    colons -= 1;
+                }
+                _ => {}
+            }
+            false
+        })
     }
 
     /// The name behind `def` whose parameters stand in this bracket.
@@ -433,10 +441,11 @@ impl Tokens {
     pub fn taking(&self, function: usize, name: &str) -> Option<usize> {
         let mut own = self.with_parameter(name).filter(|(of, _)| *of == function);
         let (_, at) = own.next()?;
+        let bracket = self.bracket(at)?;
         let mut behind = at..self.around(function).end;
         let is_placed = behind.any(|sign| {
             let ends_them = self.is(sign, "/") && self.before(sign) == ",";
-            ends_them && self.bracket(sign) == self.bracket(at)
+            ends_them && self.bracket(sign) == Some(bracket) && !self.is_of_lambda(sign, bracket)
         });
         (!is_placed && !matches!(self.before(at), "*" | "**")).then_some(at)
     }
@@ -2524,6 +2533,18 @@ mod tests {
         assert_eq!(
             roles("f(lambda a, total=1, *b: total, total=2)"),
             [Name, Name, Argument]
+        );
+        assert_eq!(
+            roles("f(lambda a=lambda: 1, total=2: total, total=3)"),
+            [Name, Name, Argument]
+        );
+        assert_eq!(
+            roles("def f(a: int = lambda b, total: total, total=1): ..."),
+            [Name, Name, Parameter]
+        );
+        assert_eq!(
+            roles("def f(a=lambda b=lambda: 1, **total: total, *total: int): ..."),
+            [Name, Name, Parameter]
         );
         assert_eq!(
             roles("f(total=1, x=total, y=(total)); a[0](total = 2); f(total == 1)"),
