@@ -14,7 +14,7 @@ use std::rc::Rc;
 
 use oma_code_core::{ProjectPath, Refusal};
 
-use super::{Form, Graph, Sort, Written, can_have_tags, is_mixed, is_script, is_within, key};
+use super::{Form, Graph, Sort, Written, can_have_tags, is_mixed, is_script, key};
 use crate::config::Config;
 use crate::disk::ENDINGS;
 use crate::disk::{bare, join};
@@ -740,9 +740,8 @@ impl<'f, 'q> Follower<'f, 'q> {
                 return Ok(order);
             };
             order.certain.get_or_insert(order.met);
-            let (_, folders) = unsure.swap_remove(at);
-            let can_be = |file: &ProjectPath| folders.iter().any(|folder| is_within(folder, file));
-            later.extend((0..graph.files.len()).filter(|number| can_be(&graph.files[*number])));
+            let (_, keys) = unsure.swap_remove(at);
+            later.extend(graph.meant_by(keys));
         }
     }
 

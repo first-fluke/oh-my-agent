@@ -433,19 +433,6 @@ impl<'q> Graph<'q> {
             open,
         }: Scanned,
     ) -> Self {
-        let blind = |(path, seen): &(ProjectPath, Seen)| {
-            let gaps = configs.with_gaps(path);
-            let folders = gaps.iter().filter_map(|config| config.blind());
-            let folders = folders.map(|folder| disk.inside(folder).unwrap_or(ProjectPath::root()));
-            let keys: Vec<_> = folders.map(|folder| within(folder.as_str())).collect();
-            let has_free = || {
-                seen.paths.iter().any(|(written, sort, _)| {
-                    let is_import = *sort > Sort::Text;
-                    matches!(written, Written::Other(spec) if is_import && is_free(own, spec, path))
-                })
-            };
-            (!keys.is_empty() && has_free()).then(|| (path.clone(), keys))
-        };
         let has_suffixes = |config: String| {
             let config = configs.read(&config);
             config.options().contains_key("moduleSuffixes")
@@ -495,7 +482,10 @@ impl<'q> Graph<'q> {
         if !graph.made.is_empty() {
             graph.know(&files);
         }
-        graph.unsure = files.iter().filter_map(blind).collect();
+        graph.unsure = files
+            .iter()
+            .filter_map(|(path, seen)| Some((path.clone(), graph.hidden_from(path, seen)?)))
+            .collect();
         graph.has_elements = files.iter().any(|(_, seen)| seen.elements);
         graph.templates = files
             .iter()
@@ -639,6 +629,62 @@ impl<'q> Graph<'q> {
             });
         }
         graph
+    }
+
+    /// The files that these keys of an unsure import can mean.
+    fn meant_by(&self, keys: &[String]) -> Vec<usize> {
+        let meant = keys.iter().flat_map(|key| match is_whole(key) {
+            true => {
+                let files = 0..self.files.len();
+                let files = files.filter(|number| is_within(key, &self.files[*number]));
+                files.collect()
+            }
+            false => {
+                let named = self.known.get(key).into_iter();
+                let files = named.flat_map(|named| &named.files);
+                files.map(|(_, number)| *number).collect::<Vec<_>>()
+            }
+        });
+        meant.collect()
+    }
+
+    /// The keys of all that a free import of this file can mean because a config is not there or cannot be read. Nothing
+    /// when the configs say enough.
+    fn hidden_from(&self, path: &ProjectPath, seen: &Seen) -> Option<Vec<String>> {
+        let gaps = self.configs.with_gaps(path);
+        let folders = gaps.iter().filter_map(|config| config.blind());
+        let folders = folders.map(|folder| self.disk.inside(folder).unwrap_or(ProjectPath::root()));
+        let mut keys: Vec<_> = folders.map(|folder| within(folder.as_str())).collect();
+        if keys.is_empty() && !gaps.iter().any(|config| config.begins_anywhere()) {
+            return None;
+        }
+        // To see which imports are free costs more, and most projects have no gaps.
+        let free = seen
+            .paths
+            .iter()
+            .filter_map(|(written, sort, _)| match written {
+                Written::Other(spec) if *sort > Sort::Text => Some(spec),
+                _ => None,
+            });
+        let mut free = free.filter(|spec| is_free(self.own, spec, path)).peekable();
+        free.peek()?;
+        if keys.is_empty() {
+            keys.extend(free.flat_map(|spec| self.ending_with(spec)));
+        }
+        (!keys.is_empty()).then_some(keys)
+    }
+
+    /// The keys of all files with a path that ends with this import path, like `web/src/cart/total` for `cart/total`.
+    fn ending_with(&self, spec: &str) -> Vec<String> {
+        let spec = without_file_ending(spec).to_lowercase();
+        if !self.has_name(&spec) {
+            return Vec::new();
+        }
+        let ends = |path: &&String| {
+            let front = path.strip_suffix(&spec);
+            front.is_some_and(|front| front.is_empty() || front.ends_with('/'))
+        };
+        self.known.keys().filter(ends).cloned().collect()
     }
 
     /// Takes the files, and the names by which they can be imported.
@@ -901,10 +947,10 @@ impl<'q> Graph<'q> {
         keys
     }
 
-    /// Does the file have an import path of which nobody knows what it means, because its config cannot be
-    /// read?
-    pub fn is_unsure(&self, file: &ProjectPath) -> bool {
-        self.unsure.contains_key(file)
+    /// Can an import of this file lead to one of these modules because nobody can read all of its config?
+    pub fn is_unsure(&self, file: &ProjectPath, modules: &Modules) -> bool {
+        let keys = self.unsure.get(file);
+        keys.is_some_and(|keys| keys.iter().any(|key| modules.keys.contains(key)))
     }
 
     /// Tools can hand the whole module to a caller as an object.
@@ -969,8 +1015,12 @@ impl<'q> Graph<'q> {
                     near.entry(number).or_insert(false);
                 }
             }
-            for (other, folders) in &self.unsure {
-                if other != file && folders.iter().any(|folder| is_within(folder, file)) {
+            let can_be = |key: &String| match is_whole(key) {
+                true => is_within(key, file),
+                false => names.iter().any(|(_, name)| name == key),
+            };
+            for (other, keys) in &self.unsure {
+                if other != file && keys.iter().any(can_be) {
                     let number = self.files.binary_search(other);
                     near.extend(number.ok().map(|number| (number, true)));
                 }

@@ -16,6 +16,9 @@ declare module "*.page" {
 === apps/shop/src/theme.ts
 export {};
 declare global { interface Theme { dark: boolean; } } // is:Theme is:Theme/dark
+=== apps/shop/src/cart.ts
+export const price = 1; // is:price
+export const weight = 2; // is:weight
 === apps/shop/src/main.ts
 import first from "./first.page"; export const title = first.title; // use:page
 export const dark = (one: Theme) => one.dark; // use:Theme use:Theme/dark
@@ -31,7 +34,7 @@ declare global { interface Theme { dark: boolean; } } // other:Theme other:Theme
 import first from "./first.page"; export const title = first.title; // other:page
 export const dark = (one: Theme) => one.dark; // other:Theme other:Theme/dark
 === apps/site/tsconfig.json
-{ "extends": "./.made/tsconfig.json" } // open:Theme open:Theme/dark open:page open:App open:App/user
+{ "extends": "./.made/tsconfig.json" } // open:Theme open:Theme/dark open:page open:App open:App/user open:price
 === apps/site/src/main.ts
 // Only a tool can say what this path means, and it has not run yet.
 import { one } from "$lib/one"; export const two = one;
@@ -41,3 +44,36 @@ declare namespace App { interface Locals { user: string; } } // is:App is:App/us
 export const user = (one: App.Locals) => one.user; // use:App use:App/user
 === apps/site/src/theme.ts
 export const dark = (one: Theme) => one; // other:Theme other:Theme/dark
+=== apps/own/tsconfig.json
+{
+  "extends": "./.made/tsconfig.json", // open:sum open:weight
+  "compilerOptions": { "paths": { "@/*": ["./src/*"] } }
+}
+=== apps/own/src/cart.ts
+export const cost = 1; // is:cost
+export const sum = 2; // is:sum
+=== apps/own/src/page.ts
+// The config says itself what this path means. Those of the one that is not there count less.
+import { cost } from "@/cart"; export const first = cost; // use:cost
+import { cost as other } from "cart-of-others"; export const second = other;
+=== apps/own/src/base.ts
+// But that one can have a `baseUrl`.
+import { sum } from "src/cart"; export const third = sum; // open:sum
+=== apps/own/src/all.ts
+// Everyone has the module as an object. Nobody here writes the name of its first export, so for that one it does not matter
+// which files this project has. But that of `site` can have this file and every other one.
+import * as all from "../../shop/src/cart"; declare global { var bag: typeof all; }
+export * from "../../shop/src/cart";
+=== apps/own/src/bag.ts
+export const heavy = bag.weight; // more:weight
+=== apps/docs/tsconfig.json
+{ "extends": "@kit/docs/tsconfig.json", "compilerOptions": { "baseUrl": "." } } // open:font
+=== apps/docs/src/font.ts
+export const font = 1; // is:font
+=== apps/docs/src/title.ts
+import { font } from "@site/src/font"; export const title = font; // open:font
+=== apps/docs/src/price.ts
+// Nobody can say what the second path means. But who wrote a config for others can only mean something in this project
+// with it, and nothing in here has the price.
+import { price } from "../../shop/src/cart"; import { Page } from "@theme/page"; // use:price
+export const all = [price, Page]; // use:price

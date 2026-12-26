@@ -83,6 +83,9 @@ const WITH_ROOT: [&str; 5] = [
 /// In a config it stands for the folder of the project, also when another config is extended.
 const CONFIG_DIR: &str = "${configDir}";
 
+/// What says where an import leads that does not begin with a dot.
+const LEADING: [&str; 2] = ["paths", "baseUrl"];
+
 /// An import path or a pattern of them, and the absolute paths it stands for.
 pub type Paths = BTreeMap<String, Vec<String>>;
 
@@ -103,6 +106,7 @@ pub struct Config {
     /// Why nobody knows everything that it says: it cannot be read, or one that it extends.
     open: Vec<Open>,
     blind: Option<String>,
+    begins_anywhere: bool,
     is_vague: bool,
     is_pieced: bool,
 }
@@ -148,11 +152,29 @@ impl Config {
         self.is_pieced
     }
 
+    /// Could nobody read all of it?
+    pub fn has_gaps(&self) -> bool {
+        !self.open.is_empty()
+    }
+
+    /// What nobody could read: itself, or one that it extends.
+    pub fn gaps(&self) -> &[Open] {
+        &self.open
+    }
+
     /// The folder in which imports can lead somewhere without anybody knowing it, because of what is open.
     /// Whoever writes a config for a package knows nothing of what lies around a project that extends it, so
     /// one that is missing concerns only the project itself. All others can say anything.
+    ///
+    /// Nothing when the `paths` are known: those of the config that counts more replace all that the others say.
     pub fn blind(&self) -> Option<&str> {
         self.blind.as_deref()
+    }
+
+    /// Are the `paths` known, but not whether there is a `baseUrl`? Then `cart/total` can begin anywhere, and nothing
+    /// else is open: somebody wrote the `paths` for the files of this project.
+    pub fn begins_anywhere(&self) -> bool {
+        self.begins_anywhere
     }
 
     /// Does nobody know which files belong to it?
@@ -257,6 +279,8 @@ struct Written {
     /// files is about its own.
     open: Vec<Open>,
     is_vague: bool,
+    /// The options of [`LEADING`] that can stand in what could not be read, as far as nothing that counts more has them.
+    hidden: BTreeSet<&'static str>,
     is_pieced: bool,
 }
 
@@ -466,7 +490,7 @@ impl<'d> Configs<'d> {
         let mut asked = Vec::new();
         self.look(file, &mut asked);
         let configs = asked.iter().map(|config| self.read(config));
-        configs.filter(|config| !config.open.is_empty()).collect()
+        configs.filter(|config| config.has_gaps()).collect()
     }
 
     /// Can a config that nobody could read completely have a say in the files of this folder? That is
@@ -480,7 +504,7 @@ impl<'d> Configs<'d> {
         let mut is_near = false;
         while let Some(path) = configs.get(at) {
             let config = self.read(path);
-            is_near |= !config.open.is_empty();
+            is_near |= config.has_gaps();
             for other in &config.references {
                 if !configs.contains(other) {
                     configs.push(other.clone());
@@ -699,7 +723,8 @@ impl<'d> Configs<'d> {
             meaning: meaning(&options),
             paths: paths(&options),
             options,
-            blind: (!written.open.is_empty()).then_some(blind),
+            blind: written.hidden.contains("paths").then_some(blind),
+            begins_anywhere: !written.hidden.contains("paths") && !written.hidden.is_empty(),
             open: written.open,
             is_vague: written.is_vague,
             is_pieced: written.is_pieced,
@@ -721,6 +746,7 @@ impl<'d> Configs<'d> {
                 out.open
                     .push(self.gap(path, at, Why::Syntax, "this is no JSON"));
                 out.is_vague = true;
+                out.hidden = LEADING.into();
                 Map::new()
             }),
             Err(refusal) => {
@@ -728,6 +754,7 @@ impl<'d> Configs<'d> {
                     let gap = self.gap(path, None, Why::Unread, &refusal.message);
                     out.open.push(gap);
                     out.is_vague = true;
+                    out.hidden = LEADING.into();
                 }
                 Map::new()
             }
@@ -748,6 +775,7 @@ impl<'d> Configs<'d> {
                 let message = format!("the config {base} is not there");
                 out.open.push(self.gap(path, at, Why::Missing, &message));
                 out.is_vague |= is_path(base);
+                out.hidden = LEADING.into();
                 continue;
             };
             if way.contains(&found) {
@@ -764,6 +792,9 @@ impl<'d> Configs<'d> {
             if base.options.contains_key("paths") {
                 out.paths_in = base.paths_in;
             }
+            // It replaces what came before it.
+            out.hidden.retain(|name| !base.options.contains_key(*name));
+            out.hidden.extend(base.hidden);
             out.options.extend(base.options);
         }
         way.pop();
@@ -790,6 +821,7 @@ impl<'d> Configs<'d> {
             if own.contains_key("paths") {
                 home.clone_into(&mut out.paths_in);
             }
+            out.hidden.retain(|name| !own.contains_key(*name));
             let mut own = own.clone();
             each_path(&mut own, |text| in_folder(text, home));
             out.options.extend(own);
@@ -1828,6 +1860,54 @@ mod tests {
         let blind = ["web/tsconfig.json", "lib/tsconfig.json", "ok/tsconfig.json"].map(blind);
         let folder = |path| Some(ProjectPath::new(path).unwrap());
         assert_eq!(blind, [folder("web"), folder(""), None]);
+    }
+
+    /// The `paths` of the config that counts most replace all others, so nobody has to know those.
+    #[test]
+    fn what_a_config_hides_that_is_not_there() {
+        const PATHS: &str = r#""paths": {"@/*": ["./src/*"]}"#;
+        const GONE: &str = r#""./gone.json""#;
+        for (extends, options, hidden) in [
+            (GONE, "", "paths"),
+            (GONE, r#""baseUrl": ".""#, "paths"),
+            (GONE, PATHS, "baseUrl"),
+            (GONE, r#""baseUrl": ".", "paths": {}"#, ""),
+            (r#"["./gone.json", "./paths.json"]"#, "", "baseUrl"),
+            // Here the one that is not there counts more.
+            (r#"["./paths.json", "./gone.json"]"#, "", "paths"),
+            (r#""./above.json""#, "", "paths"),
+            (r#""./above.json""#, PATHS, "baseUrl"),
+            (r#""./between.json""#, "", "baseUrl"),
+            (r#""./broken.json""#, PATHS, "baseUrl"),
+            (r#""./paths.json""#, "", ""),
+        ] {
+            let text = format!(r#"{{"extends": {extends}, "compilerOptions": {{{options}}}}}"#);
+            let project = Project::new(&[
+                ("tsconfig.json", &text),
+                (
+                    "paths.json",
+                    &format!(r#"{{"compilerOptions": {{{PATHS}}}}}"#),
+                ),
+                ("above.json", &format!(r#"{{"extends": {GONE}}}"#)),
+                (
+                    "between.json",
+                    &format!(r#"{{"extends": {GONE}, "compilerOptions": {{"paths": {{}}}}}}"#),
+                ),
+                ("broken.json", r#"{"compilerOptions": {"paths": {}"#),
+            ]);
+            let context = project.context();
+            let disk = Disk::new(&context);
+            let own = Own::new(&disk);
+            let configs = Configs::new(&disk, &own, true);
+            let config = configs.read(&join(disk.root(), "tsconfig.json"));
+            let found = match (config.blind(), config.begins_anywhere()) {
+                (Some(_), false) => "paths",
+                (None, true) => "baseUrl",
+                (None, false) => "",
+                both => panic!("{both:?} for {text}"),
+            };
+            assert_eq!(found, hidden, "{text}");
+        }
     }
 
     /// In a new worktree nothing in `node_modules` leads to the packages of the repository.
