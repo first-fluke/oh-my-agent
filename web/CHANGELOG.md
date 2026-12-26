@@ -1,5 +1,12 @@
 # Changelog
 
+## [20.5.2](https://github.com/first-fluke/oh-my-agent/compare/web-v20.5.1...web-v20.5.2) (2026-12-26)
+
+
+### Bug Fixes
+
+* **cli:** name the delivered file that changed, and print only JSON from verify ([#1668](https://github.com/first-fluke/oh-my-agent/issues/1668)) ([20b2761](https://github.com/first-fluke/oh-my-agent/commit/20b2761c8eab46757133e130e9a3449447d64d43))
+
 ## [20.5.1](https://github.com/first-fluke/oh-my-agent/compare/web-v20.5.0...web-v20.5.1) (2026-12-26)
 
 
