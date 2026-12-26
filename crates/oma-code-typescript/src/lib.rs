@@ -14,6 +14,7 @@ mod disk;
 mod doubt;
 #[cfg(test)]
 mod editor;
+mod filled;
 mod graph;
 mod inferred;
 mod judge;

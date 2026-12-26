@@ -15,6 +15,7 @@ use oma_code_core::{ProjectPath, Refusal, Why};
 use crate::definition::made::{Unseen, Unseens};
 use crate::disk::is_declaration;
 use crate::doubt::{Doubts, is_element, is_function, is_of_element, unknown};
+use crate::filled::Filled;
 use crate::graph::is_script;
 use crate::inferred::is_beside;
 use crate::names::{Names, Reach};
@@ -25,6 +26,7 @@ use crate::property::{Bound, Proposed, UNSAID};
 use crate::references::Around;
 use crate::role::{
     Role, bare_key, import_path, import_type, is_component, is_pattern, module_path, stands_for,
+    taken_by,
 };
 use crate::statements::ALL;
 use crate::subject::Subject;
@@ -529,8 +531,8 @@ impl<'q> Judge<'q> {
     ) -> Reply<Verdict> {
         let mut by_key = Verdict::Other;
         if let Some(symbol) = symbol {
-            if self.leads_nowhere(symbol)? {
-                return Ok(NOWHERE);
+            if let Some(verdict) = self.unresolved(symbol)? {
+                return Ok(verdict);
             }
             let place = Handle::new(file, name.parent());
             let inside = of.kind() == Kind::THIS_KEYWORD;
@@ -567,7 +569,7 @@ impl<'q> Judge<'q> {
             let undeclared = is_undeclared.then_some(place);
             return Ok(Verdict::undeclared(undeclared.into_iter().collect()));
         };
-        if self.is_foreign(file, of)? {
+        if self.is_foreign(file, of, &name.text())? {
             return Ok(Verdict::Other);
         }
         let message = "the type of what stands in front of the name is not known";
@@ -627,8 +629,8 @@ impl<'q> Judge<'q> {
                 others = true;
                 if self.is_built(&found) {
                     open = Some(BUILT);
-                } else if self.leads_nowhere(&found)? {
-                    open = Some(NOWHERE);
+                } else if let Some(verdict) = self.unresolved(&found)? {
+                    open = Some(verdict);
                 } else {
                     match unseen.map(Verdict::unseen) {
                         None => {}
@@ -729,7 +731,7 @@ impl<'q> Judge<'q> {
             _ => name.missing(),
         };
         let why = match why {
-            Some(_) if self.is_foreign(file, value)? => None,
+            Some(_) if self.is_foreign(file, value, &text)? => None,
             why => why,
         };
         if let Some(of) = of.filter(|_| is_taken)
@@ -1050,6 +1052,7 @@ impl<'q> Judge<'q> {
             let comes = is_passed.then(|| self.comes_from_here(file, name));
             return Ok(match comes.flatten() {
                 Some(true) => NOWHERE,
+                Some(false) if self.is_filled(file, name) => FILLED,
                 Some(false) => Verdict::Other,
                 None if is_element(name) || is_label(name) => Verdict::Other,
                 None if self.is_known_to_all() => UNKNOWN,
@@ -1057,18 +1060,41 @@ impl<'q> Judge<'q> {
                 None => Verdict::Other,
             });
         };
-        Ok(match self.leads_nowhere(symbol)? {
-            true => NOWHERE,
-            false => Verdict::Other,
-        })
+        Ok(self.unresolved(symbol)?.unwrap_or(Verdict::Other))
     }
 
-    /// Is this an import or an export that can bring in the symbol? Who asks knows that it leads to nothing. It can be
-    /// in another file, as with `cart.total` where `cart` has `export { total } from "./gone"`.
-    fn leads_nowhere(&self, symbol: &Symbol) -> Reply<bool> {
+    /// Does the import or export around this name take from its module what the text of that does not say, and can it be
+    /// the symbol?
+    fn is_filled(&self, file: &File, name: Node) -> bool {
+        let taken = import_path(name).zip(taken_by(name));
+        taken.is_some_and(|(path, there)| self.can_be_filled(file, &path, &there))
+    }
+
+    /// Can the module behind this path have the symbol by this name without saying so?
+    fn can_be_filled(&self, file: &File, path: &str, name: &str) -> bool {
+        let Some((Around { graph, texts, .. }, file)) = self.around.zip(file.path.as_ref()) else {
+            return false;
+        };
+        let filled = Filled {
+            graph,
+            texts,
+            holds: &|module: &ProjectPath| self.names.is_held(module),
+        };
+        filled.can_have(path, file, name)
+    }
+
+    /// Why an import or an export can bring in the symbol. Who asks knows that it leads to nothing. It can be in another
+    /// file, as with `cart.total` where `cart` has `export { total } from "./gone"`.
+    fn unresolved(&self, symbol: &Symbol) -> Reply<Option<Verdict>> {
         let can_be_it = self.around.is_some() && !self.subject.is_member;
-        let is_alias = can_be_it && symbol.flags.has(symbols::ALIAS);
-        Ok(is_alias && self.is_imported(symbol, |file, name| self.comes_from_here(file, name))?)
+        if !can_be_it || !symbol.flags.has(symbols::ALIAS) {
+            return Ok(None);
+        }
+        if self.is_imported(symbol, |file, name| self.comes_from_here(file, name))? {
+            return Ok(Some(NOWHERE));
+        }
+        let is_filled = |file: &File, name: Node| Some(self.is_filled(file, name));
+        Ok(self.is_imported(symbol, is_filled)?.then_some(FILLED))
     }
 
     /// Can an import behind this name bring in what counts? `can` says it for one of them.
@@ -1125,8 +1151,9 @@ impl<'q> Judge<'q> {
 
     /// Does `thing.a.b` come from a package, or from a global name that nobody here declares? Such a thing
     /// has no type of this repository, as nothing here that holds for everyone knows the symbol. And in
-    /// `(await import("./gone")).total` the name is one that the module exports, and this one cannot export the symbol.
-    fn is_foreign(&self, file: &File, thing: Node) -> Reply<bool> {
+    /// `(await import("./other")).total` the `name` is one that the module exports: this one has nothing of the symbol, and
+    /// it cannot get it while the program runs.
+    fn is_foreign(&self, file: &File, thing: Node, name: &str) -> Reply<bool> {
         if self.for_everyone() {
             return Ok(false);
         }
@@ -1145,7 +1172,9 @@ impl<'q> Judge<'q> {
                     let path = module_path(first);
                     let can = path.and_then(|path| match is_inside {
                         true => self.can_hold_it(file, &path),
-                        false => self.leads_from(file, &path),
+                        false => Some(
+                            self.leads_from(file, &path)? || self.can_be_filled(file, &path, name),
+                        ),
                     });
                     return Ok(can == Some(false));
                 }
@@ -1193,6 +1222,11 @@ const BROUGHT: Verdict = Verdict::Open(Why::Missing, SUPPLIED);
 const NOWHERE: Verdict = Verdict::Open(
     Why::Missing,
     "the import that this name comes from leads nowhere",
+);
+
+const FILLED: Verdict = Verdict::Open(
+    Why::Undecided,
+    "the module that this name comes from makes its exports while the program runs",
 );
 
 const BUILT: Verdict = Verdict::Open(

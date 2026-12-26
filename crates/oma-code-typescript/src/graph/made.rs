@@ -212,12 +212,10 @@ impl Graph<'_> {
             names.insert(DEFAULT.to_owned());
         }
         let stars = statements.stars.iter();
-        let stars = stars.flat_map(|path| self.keys(&Written::new(path, module)));
-        let stars = stars.filter_map(|key| self.known.get(&key));
-        let stars = stars.flat_map(|named| named.files.iter().map(|(_, file)| *file));
+        let stars = stars.flat_map(|path| self.targets(path, module));
         Offer {
             names,
-            stars: stars.map(|file| self.files[file].clone()).collect(),
+            stars: stars.cloned().collect(),
         }
     }
 
