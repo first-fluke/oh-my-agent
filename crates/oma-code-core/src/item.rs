@@ -44,6 +44,14 @@ pub struct Symbol {
     pub flags: BTreeSet<Flag>,
 }
 
+impl Symbol {
+    /// Can a question mean it with this name? For `Cart/total` that is the whole name and `total`.
+    pub fn is_called(&self, name: &str) -> bool {
+        let before = self.name.strip_suffix(name);
+        before.is_some_and(|before| before.is_empty() || before.ends_with('/'))
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub enum SymbolKind {

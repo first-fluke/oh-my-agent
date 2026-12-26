@@ -34,19 +34,23 @@ pub fn outline(context: &Context, path: &ProjectPath) -> Answer<Vec<Symbol>> {
     Ok(Outline::of(context, path)?.symbols())
 }
 
-/// The declarations called `name`, like `total` or `Cart/total`: in one file, or in the whole project.
+/// The declarations with one of these names, like `total` or `Cart/total`: in one file, or in the whole project.
 /// `total` is every one with this name. What lies inside of functions counts when it is called with its
 /// function, or when nothing else has the name.
 ///
 /// # Errors
 /// The file cannot be read, or no parser is there for files of this kind; or the question is over.
-pub fn find(context: &Context, name: &str, within: Option<&ProjectPath>) -> Answer<Vec<Symbol>> {
+pub fn find(
+    context: &Context,
+    names: &[impl AsRef<str> + Sync],
+    within: Option<&ProjectPath>,
+) -> Answer<Vec<Symbol>> {
     let found = match within {
-        Some(path) => Outline::of(context, path)?.named(name),
-        None => find_everywhere(context, name)?,
+        Some(path) => Outline::of(context, path)?.named(names),
+        None => find_everywhere(context, names)?,
     };
     Ok(found.map(|mut symbols| {
-        outline::prefer_others_to_locals(name, &mut symbols);
+        outline::prefer_others_to_locals(names, &mut symbols);
         symbols
     }))
 }
@@ -61,18 +65,26 @@ pub fn find_places(context: &Context, name: &str, path: &ProjectPath) -> Answer<
     Ok(Outline::of(context, path)?.placed(&text, name))
 }
 
-fn find_everywhere(context: &Context, name: &str) -> Answer<Vec<Symbol>> {
-    // One word is enough to find the files. `operator ==` can be written with more blanks in it.
-    let own = name.rsplit('/').next().unwrap_or(name);
+fn find_everywhere(context: &Context, names: &[impl AsRef<str> + Sync]) -> Answer<Vec<Symbol>> {
+    // One word of each name is enough to find the files. `operator ==` can be written with more blanks in it.
     let in_word = |c: char| c.is_alphanumeric() || c == '_' || c == '$';
-    let word = own.split(|c| !in_word(c)).find(|word| !word.is_empty());
+    let words = names.iter().map(|name| {
+        let own = name.as_ref().rsplit('/').next().unwrap_or_default();
+        own.split(|c| !in_word(c)).find(|word| !word.is_empty())
+    });
+    let words: Vec<_> = words.collect();
     let mut all = Found::new(Vec::new(), Vec::new());
     for language in Language::ALL {
-        let word = word.map(|word| Word::new(word, language));
+        let words = words.iter().map(|word| Some(Word::new((*word)?, language)));
+        let words: Vec<_> = words.collect();
         let files = context.scan(language, |path, text| {
-            let can_have = word.as_ref().is_none_or(|word| word.is_in(text.as_str()));
+            let is_in = |word: &Option<Word<'_>>| {
+                let word = word.as_ref();
+                word.is_none_or(|word| word.is_in(text.as_str()))
+            };
+            let can_have = words.iter().any(is_in);
             let outline = can_have.then(|| Outline::read(path, text))?;
-            Some(outline.ok()?.named(name))
+            Some(outline.ok()?.named(names))
         })?;
         let found = files.and_then(|files| {
             let nothing = Found::new(Vec::new(), Vec::new());
@@ -98,18 +110,19 @@ fn join(one: Found<Vec<Symbol>>, other: Found<Vec<Symbol>>) -> Answer<Vec<Symbol
     })
 }
 
-/// The declarations called `name` in a file with their text; `line` decides between several.
+/// The declarations with these names in a file with their text, in the order of the names; `line` decides between
+/// several that have the same. A name that the file does not declare is open.
 ///
 /// # Errors
-/// The file cannot be read, declares no such name, or no parser is there for files of this kind.
-pub fn body(
+/// The file cannot be read, declares none of the names, or no parser is there for files of this kind.
+pub fn bodies(
     context: &Context,
     path: &ProjectPath,
-    name: &str,
+    names: &[impl AsRef<str>],
     line: Option<u32>,
 ) -> Answer<Vec<Body>> {
     let text = context.read(path)?;
-    Outline::read(path, &text)?.bodies(&text, name, line)
+    Outline::read(path, &text)?.bodies(&text, names, line)
 }
 
 #[cfg(test)]
@@ -150,7 +163,11 @@ mod tests {
     }
 
     fn everywhere(project: &Project, name: &str) -> Vec<String> {
-        match find(&project.context(), name, None).unwrap() {
+        all_of(project, &[name])
+    }
+
+    fn all_of(project: &Project, names: &[&str]) -> Vec<String> {
+        match find(&project.context(), names, None).unwrap() {
             Found::Complete(all) => places(all.items()),
             Found::Incomplete(some) => panic!("{:?}", some.open()),
         }
@@ -183,6 +200,36 @@ mod tests {
         );
     }
 
+    /// Each name means what it means alone, and what two of them mean is there once.
+    #[test]
+    fn several_names_in_the_whole_project() {
+        let project = project();
+        let total = ["b/shop.py:2 Cart/total", "c.dart:2 total"];
+        assert_eq!(all_of(&project, &["total", "Cart/total", "gone"]), total);
+        assert_eq!(
+            all_of(&project, &["Cart/operator ==", "run", "Cart/total"]),
+            [
+                "a.ts:1 run",
+                "b/shop.py:2 Cart/total",
+                "c.dart:1 run",
+                "e.dart:1 Cart/operator =="
+            ]
+        );
+        // The one inside of the function is asked for with its function.
+        assert_eq!(
+            all_of(&project, &["total", "run/total"]),
+            ["a.ts:1 run/total", total[0], total[1]]
+        );
+        let local = Project::new(&[
+            ("a.ts", "function run() { const sum = 1, tax = 2; }"),
+            ("b.ts", "const tax = 3;"),
+        ]);
+        assert_eq!(
+            all_of(&local, &["sum", "tax"]),
+            ["a.ts:1 run/sum", "b.ts:1 tax"]
+        );
+    }
+
     /// A file without the name does not matter, whatever is wrong with it.
     #[test]
     fn a_file_that_is_not_understood_is_open() {
@@ -191,7 +238,7 @@ mod tests {
             ("b.ts", "let total = 1;"),
             ("c.ts", "let = ;"),
         ]);
-        let Found::Incomplete(some) = find(&project.context(), "total", None).unwrap() else {
+        let Found::Incomplete(some) = find(&project.context(), &["total"], None).unwrap() else {
             panic!("it is not complete");
         };
         assert_eq!(places(some.items()), ["b.ts:1 total"]);
@@ -304,7 +351,7 @@ mod tests {
             assert_eq!(open, lines, "{name} in {file}");
         }
         // Who wants to see the declaration itself has to know that its end can be wrong.
-        let whole = find(&context, "pay", Some(&path("a.ts"))).unwrap();
+        let whole = find(&context, &["pay"], Some(&path("a.ts"))).unwrap();
         assert!(matches!(whole, Found::Incomplete(_)));
     }
 
@@ -312,7 +359,7 @@ mod tests {
     fn one_file() {
         let project = project();
         let context = project.context();
-        let Found::Complete(all) = find(&context, "total", Some(&path("a.ts"))).unwrap() else {
+        let Found::Complete(all) = find(&context, &["total"], Some(&path("a.ts"))).unwrap() else {
             panic!("it is complete");
         };
         assert_eq!(places(all.items()), ["a.ts:1 run/total"]);
@@ -320,7 +367,8 @@ mod tests {
             panic!("it is complete");
         };
         assert_eq!(places(all.items()), ["c.dart:1 run", "c.dart:2 total"]);
-        let Found::Complete(all) = body(&context, &path("c.dart"), "total", None).unwrap() else {
+        let Found::Complete(all) = bodies(&context, &path("c.dart"), &["total"], None).unwrap()
+        else {
             panic!("it is complete");
         };
         assert_eq!(all.items()[0].text, "int total = 1;");
@@ -333,7 +381,7 @@ mod tests {
         let reason = |file: &str| {
             let (all, one) = (
                 outline(&context, &path(file)).unwrap_err().reason,
-                find(&context, "total", Some(&path(file)))
+                find(&context, &["total"], Some(&path(file)))
                     .unwrap_err()
                     .reason,
             );
@@ -345,7 +393,7 @@ mod tests {
             assert_eq!(reason(file), Reason::Unsupported, "{file}");
         }
         assert_eq!(reason("missing.py"), Reason::NoSuchFile);
-        let refusal = body(&context, &path("a.ts"), "nothing", None).unwrap_err();
+        let refusal = bodies(&context, &path("a.ts"), &["nothing"], None).unwrap_err();
         assert_eq!(refusal.reason, Reason::NoSymbol);
     }
 }

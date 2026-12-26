@@ -1,7 +1,6 @@
 //! The program as others start it.
 
 use std::io::Write;
-use std::path::Path;
 use std::process::{Command, Output, Stdio};
 
 use oma_code_core::testing::Project;
@@ -199,14 +198,47 @@ fn a_question_in_the_arguments() {
     let reply: Value = serde_json::from_str(&text).unwrap();
     assert_eq!((code, &reply["status"]), (0, &json!("incomplete")));
 
-    let (code, text) = run("src", &["search", "größe", "b.md"]);
-    let missing = Path::new("src").join("b.md");
-    assert!(
-        text.starts_with("No answer (noSuchFile): there is no "),
-        "{text}"
+    let nothing = "No answer (noSuchFile): there is no src/b.md\n";
+    assert_eq!(
+        run("src", &["search", "größe", "b.md"]),
+        (2, nothing.to_owned())
     );
-    assert!(text.contains(missing.to_str().unwrap()), "{text}");
-    assert_eq!(code, 2);
+}
+
+/// What is not there takes nothing away from what is.
+#[test]
+fn several_things_in_one_question() {
+    let project = Project::new(&[("src/a.ts", "const tax = 19;\nexport const total = tax;\n")]);
+    let folder = project.root().path().to_str().unwrap();
+    let run = |arguments: &[&str]| {
+        let output = run(&[arguments, &["--project", folder]].concat(), b"");
+        let text = String::from_utf8(output.stdout).unwrap();
+        (output.status.code().unwrap(), text)
+    };
+    let (code, text) = run(&["search", "total", "src", "lib"]);
+    let expected = "Complete except for 1 file: 1 matching line in 1 file, but there is no lib. Nothing else is missing.
+
+src/a.ts
+2:14: export const total = tax;
+";
+    assert_eq!((code, &*text), (0, expected));
+
+    let (code, text) = run(&["body", "src/a.ts", "total", "tax", "gone"]);
+    let expected = "Complete except for 1 place: 2 declarations in 1 file, but src/a.ts declares no `gone`; parameters, \
+        imports and names of loops do not count. Nothing else is missing.
+
+src/a.ts
+2: exported variable total
+export const total = tax;
+
+1: variable tax
+const tax = 19;
+";
+    assert_eq!((code, &*text), (0, expected));
+    let (code, text) = run(&["body", "src/a.ts", "gone", "total, tax"]);
+    let expected = "No answer (noSymbol): src/a.ts declares no `gone` and no `total, tax`; parameters, imports and names of \
+        loops do not count. Several names are a list and not one text\n";
+    assert_eq!((code, &*text), (2, expected));
 }
 
 #[test]

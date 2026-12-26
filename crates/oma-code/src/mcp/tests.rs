@@ -68,8 +68,13 @@ fn lock(file: impl Into<PathBuf>) -> File {
 struct Toy;
 
 impl Experts for Toy {
-    fn find(&self, context: &Context, name: &str, _: Option<&ProjectPath>) -> Answer<Vec<Symbol>> {
-        let (work, name) = name.split_once(' ').unwrap();
+    fn find(
+        &self,
+        context: &Context,
+        names: &[String],
+        _: Option<&ProjectPath>,
+    ) -> Answer<Vec<Symbol>> {
+        let (work, name) = names[0].split_once(' ').unwrap();
         let file = |end: &str| context.root().path().join(format!("{name}.{end}"));
         match work {
             "hang" => {
@@ -99,13 +104,8 @@ impl Experts for Toy {
         Ok(Found::new(vec![], vec![]))
     }
 
-    fn find_places(
-        &self,
-        context: &Context,
-        name: &str,
-        path: &ProjectPath,
-    ) -> Answer<Vec<Symbol>> {
-        self.find(context, name, Some(path))
+    fn find_places(&self, _: &Context, _: &str, _: &ProjectPath) -> Answer<Vec<Symbol>> {
+        unreachable!("nobody asks about uses")
     }
 
     fn engine(&self, _: Language) -> &dyn Engine {
@@ -116,7 +116,13 @@ impl Experts for Toy {
         unreachable!("nobody asks about files")
     }
 
-    fn body(&self, _: &Context, _: &ProjectPath, _: &str, _: Option<u32>) -> Answer<Vec<Body>> {
+    fn bodies(
+        &self,
+        _: &Context,
+        _: &ProjectPath,
+        _: &[String],
+        _: Option<u32>,
+    ) -> Answer<Vec<Body>> {
         unreachable!("nobody asks for a text")
     }
 }
