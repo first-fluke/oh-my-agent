@@ -132,7 +132,9 @@ pub struct Class<'a> {
     pub meta: Ns<'a>,
     /// Where the opening brace stands.
     pub body: u32,
-    /// Nothing as long as nobody needed them; `parser::members_of` reads them then.
+    /// Those of its members that were read with the file, because asked names stand in them. In the order of the text.
+    pub asked: Ns<'a>,
+    /// Nothing as long as nobody needed them; `parser::members_of` finds them then.
     pub members: OnceCell<&'a Members<'a>>,
 }
 
@@ -142,48 +144,150 @@ impl<'a> Class<'a> {
     }
 }
 
+/// What stands between the braces of a class. The tree of a member is made when somebody needs it: a generated class can
+/// have thousands of them, and nearly every question is about a few.
 pub struct Members<'a> {
-    pub list: Ns<'a>,
-    /// Members that can be asked for by name (no constructors), sorted by name.
-    names: &'a [(&'a str, Ns<'a>)],
+    /// In the order of the text, without those that were not understood.
+    pub all: &'a [Member<'a>],
+    /// The names that somebody can ask for, so none of constructors. Sorted.
+    names: &'a [Named<'a>],
     /// Parts that were not understood.
     pub broken: &'a [(u32, u32)],
 }
 
+pub struct Member<'a> {
+    /// Where it begins.
+    pub start: u32,
+    pub sort: Sort,
+    pub tree: OnceCell<N<'a>>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Sort {
+    /// One of an enum.
+    Constant,
+    /// Also the body of a primary constructor.
+    Constructor,
+    Other,
+}
+
+struct Named<'a> {
+    name: &'a str,
+    /// The numbers of the members: one, or a getter and a setter.
+    members: &'a [u32],
+    trees: OnceCell<Ns<'a>>,
+}
+
 impl<'a> Members<'a> {
-    pub fn new(arena: &'a Arena, list: &[N<'a>], broken: &[(u32, u32)]) -> &'a Members<'a> {
-        let mut named: Vec<(&'a str, N<'a>)> = Vec::new();
-        for &member in list {
-            match member.kind {
-                Kind::Fields(fields) => {
-                    named.extend(fields.list.iter().map(|&field| (field.name(), field)))
-                }
-                Kind::Function(_) | Kind::EnumConstant(_) => named.push((member.name(), member)),
-                _ => {}
+    /// The trees in `list` may lie in another arena, because only what they say is kept. Those of `asked` are kept.
+    pub fn new(arena: &'a Arena, list: &[N], asked: Ns<'a>) -> &'a Members<'a> {
+        let mut found = Found::default();
+        let mut asked = asked.iter().copied().peekable();
+        let mut behind = 0;
+        for member in list {
+            while let Some(own) = asked.next_if(|own| own.start <= member.start) {
+                behind = own.end;
+                found.add(own, Some(own));
+            }
+            if member.start >= behind {
+                found.add(member, None);
             }
         }
-        named.sort_by_key(|&(name, _)| name);
-        let names: Vec<(&str, Ns)> = named
-            .chunk_by(|a, b| a.0 == b.0)
+        asked.for_each(|own| found.add(own, Some(own)));
+        let Found {
+            all,
+            mut names,
+            broken,
+        } = found;
+        names.sort_by(|a, b| a.0.cmp(&b.0));
+        let same = names.chunk_by(|a, b| a.0 == b.0);
+        let names: Vec<Named> = same
             .map(|same| {
-                (
-                    same[0].0,
-                    arena.list(&same.iter().map(|&(_, member)| member).collect::<Vec<_>>()),
-                )
+                let mut members: Vec<u32> = same.iter().map(|&(_, number)| number).collect();
+                members.dedup();
+                Named {
+                    name: arena.text(&same[0].0),
+                    members: arena.list(&members),
+                    trees: OnceCell::new(),
+                }
             })
             .collect();
         arena.alloc(Members {
-            list: arena.list(list),
-            names: arena.list(&names),
-            broken: arena.list(broken),
+            all: arena.row(all.into_iter()),
+            names: arena.row(names.into_iter()),
+            broken: arena.list(&broken),
         })
     }
 
-    /// The members with this name: one, or a getter and a setter.
-    pub fn named(&self, name: &str) -> Ns<'a> {
-        self.names
-            .binary_search_by_key(&name, |&(n, _)| n)
-            .map_or(&[], |at| self.names[at].1)
+    /// Nothing here is understood.
+    pub fn lost(arena: &'a Arena, whole: (u32, u32)) -> &'a Members<'a> {
+        arena.alloc(Members {
+            all: &[],
+            names: &[],
+            broken: arena.list(&[whole]),
+        })
+    }
+
+    /// The members with this name: one, or a getter and a setter. `read` makes the tree of one that has none.
+    pub fn named(
+        &'a self,
+        arena: &'a Arena,
+        name: &str,
+        read: impl Fn(&'a Member<'a>) -> N<'a>,
+    ) -> Ns<'a> {
+        let Ok(at) = self.names.binary_search_by_key(&name, |one| one.name) else {
+            return &[];
+        };
+        let one = &self.names[at];
+        one.trees.get_or_init(|| {
+            let trees = one.members.iter().filter_map(|&number| {
+                let tree = read(&self.all[number as usize]);
+                match tree.kind {
+                    Kind::Fields(fields) => {
+                        fields.list.iter().copied().find(|one| one.name() == name)
+                    }
+                    _ => Some(tree),
+                }
+            });
+            arena.list(&trees.collect::<Vec<_>>())
+        })
+    }
+}
+
+/// What the members of a class say, before it is kept.
+#[derive(Default)]
+struct Found<'a> {
+    all: Vec<Member<'a>>,
+    names: Vec<(String, u32)>,
+    broken: Vec<(u32, u32)>,
+}
+
+impl<'a> Found<'a> {
+    fn add(&mut self, member: N, own: Option<N<'a>>) {
+        let number = self.all.len() as u32;
+        let mut name = |name: &str| self.names.push((name.to_owned(), number));
+        let sort = match member.kind {
+            Kind::Error => return self.broken.push((member.start, member.end)),
+            Kind::Fields(fields) => {
+                fields.list.iter().for_each(|field| name(field.name()));
+                Sort::Other
+            }
+            Kind::Function(_) => {
+                name(member.name());
+                Sort::Other
+            }
+            Kind::EnumConstant(_) => {
+                name(member.name());
+                Sort::Constant
+            }
+            Kind::Constructor(_) => Sort::Constructor,
+            _ => Sort::Other,
+        };
+        self.all.push(Member {
+            start: member.start,
+            sort,
+            tree: own.map_or_else(OnceCell::new, OnceCell::from),
+        });
     }
 }
 
@@ -714,8 +818,12 @@ impl<'a> Node<'a> {
                 all(c.on, f);
                 all(c.with, f);
                 all(c.implements, f);
-                if let Some(members) = c.members.get() {
-                    all(members.list, f);
+                match c.members.get() {
+                    Some(members) => {
+                        let trees = members.all.iter().filter_map(|member| member.tree.get());
+                        trees.for_each(|tree| f(tree));
+                    }
+                    None => all(c.asked, f),
                 }
             }
             Kind::Alias(a) => {

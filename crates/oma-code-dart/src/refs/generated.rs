@@ -3,10 +3,10 @@
 
 use std::path::Path;
 
-use oma_code_core::{Open, Position, ProjectPath, Why};
+use oma_code_core::{Open, Position, ProjectPath, Refusal, Why, parallel};
 use rustc_hash::{FxHashMap, FxHashSet};
 
-use super::{Aim, Search, outermost};
+use super::{Aim, Search, outermost, places};
 use crate::packages;
 use crate::paths;
 use crate::syntax::arena::Arena;
@@ -34,8 +34,8 @@ pub struct Lead {
 /// Where addresses lead that the list does not have.
 #[derive(Default)]
 pub struct Beside<'a> {
-    /// More files to search.
-    pub files: Vec<ProjectPath>,
+    /// More files that have the names, each with the places.
+    pub files: Vec<(ProjectPath, Vec<u32>)>,
     pub missing: Vec<Missing<'a>>,
     /// Files that are there and that nobody can read.
     pub unread: Vec<Open>,
@@ -120,38 +120,74 @@ impl<'w, 'a> Listed<'w, 'a> {
         (!self.files.contains(inside)).then_some(path)
     }
 
-    /// Goes where these addresses lead, also through each other.
-    pub fn follow(&self, world: &World<'a>, leads: Vec<(ProjectPath, Vec<Lead>)>) -> Beside<'a> {
+    /// Goes where these addresses lead, also through each other, and looks for the names there.
+    ///
+    /// Generated files can be most of the text of a project. So several are looked into at once, and only those stay
+    /// that have a name.
+    ///
+    /// # Errors
+    /// The question is over.
+    pub fn follow(
+        &self,
+        world: &World<'a>,
+        names: &[&str],
+        leads: Vec<(ProjectPath, Vec<Lead>)>,
+    ) -> Result<Beside<'a>, Refusal> {
         let mut beside = Beside::default();
+        // Every place that an address leads to, and whether a file is there.
+        let mut known = FxHashMap::default();
         let mut seen = FxHashSet::default();
         let mut waiting = leads;
-        while let Some((from, leads)) = waiting.pop() {
-            for lead in leads {
-                if !Path::new(&lead.path).is_file() {
-                    if lead.is_part || is_generated(&lead.uri) {
-                        beside.missing.push(Missing {
-                            file: world.own_file(&from),
-                            at: lead.at,
-                            uri: lead.uri,
-                            is_part: lead.is_part,
-                        });
-                    }
-                    continue;
+        while !waiting.is_empty() {
+            let all = waiting.iter().flat_map(|(_, leads)| leads);
+            let mut new: Vec<&str> = all.map(|lead| lead.path.as_str()).collect();
+            new.retain(|path| !known.contains_key(*path));
+            new.sort_unstable();
+            new.dedup();
+            // Through a link it can be one that is listed, or one that lies elsewhere.
+            let root = world.context.root();
+            let there = parallel(&new, |_, path| {
+                Path::new(path).is_file().then(|| root.locate(path).ok())
+            });
+            let mut files = Vec::new();
+            for (path, there) in new.into_iter().zip(there) {
+                known.insert(path.to_owned(), there.is_some());
+                let file = there.flatten().filter(|file| {
+                    !self.files.contains(file.as_str()) && world.own(path).is_some()
+                });
+                files.extend(file.filter(|file| seen.insert(file.clone())));
+            }
+            let leads = std::mem::take(&mut waiting);
+            for (from, lead) in leads
+                .iter()
+                .flat_map(|(from, leads)| leads.iter().map(move |lead| (from, lead)))
+            {
+                if !known[&lead.path] && (lead.is_part || is_generated(&lead.uri)) {
+                    beside.missing.push(Missing {
+                        file: world.own_file(from),
+                        at: lead.at,
+                        uri: lead.uri.clone(),
+                        is_part: lead.is_part,
+                    });
                 }
-                // Through a link it can be one that is listed, or one that lies elsewhere.
-                let Ok(path) = world.context.root().locate(&lead.path) else {
-                    continue;
-                };
-                let is_new = !self.files.contains(path.as_str())
-                    && world.own(&lead.path).is_some()
-                    && seen.insert(path.clone());
-                if !is_new {
-                    continue;
-                }
-                match world.context.read(&path) {
-                    Ok(text) => {
-                        waiting.push((path.clone(), self.leads(&path, text.as_str())));
-                        beside.files.push(path);
+            }
+            let looked = world.context.look_into(&files, |path, text| {
+                let text = text.as_str();
+                let mut leads = self.leads(path, text);
+                leads.retain(|lead| known.get(&lead.path) != Some(&true));
+                let places = places(names, text);
+                (!places.is_empty() || !leads.is_empty()).then_some((places, leads))
+            })?;
+            for (path, looked) in files.into_iter().zip(looked) {
+                match looked {
+                    Ok(None) => {}
+                    Ok(Some((places, leads))) => {
+                        if !leads.is_empty() {
+                            waiting.push((path.clone(), leads));
+                        }
+                        if !places.is_empty() {
+                            beside.files.push((path, places));
+                        }
                     }
                     Err(unread) => beside.unread.push(unread.into()),
                 }
@@ -159,7 +195,7 @@ impl<'w, 'a> Listed<'w, 'a> {
         }
         let missing = &mut beside.missing;
         missing.sort_by(|a, b| (a.file.path, a.at).cmp(&(b.file.path, b.at)));
-        beside
+        Ok(beside)
     }
 }
 

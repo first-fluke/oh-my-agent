@@ -38,11 +38,11 @@ class /*Cart*/Cart {
             "import 'package:shop/main.config.dart';\nvoid main() => start();",
         ),
         ("pubspec.yaml", "name: shop"),
-        // One file that Git ignores leads to the next.
+        // One file that Git ignores leads to the next, and back.
         ("lib/main.config.dart", "export 'src/start.config.dart';"),
         (
             "lib/src/start.config.dart",
-            "import '../cart.dart';\nvoid start() => print(/*=Cart*/Cart()./*=total*/total);",
+            "import '../cart.dart';\nimport '../main.config.dart';\nvoid start() => print(/*=Cart*/Cart()./*=total*/total);",
         ),
         // Nobody uses it.
         (

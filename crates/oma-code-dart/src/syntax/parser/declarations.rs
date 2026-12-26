@@ -2,10 +2,11 @@
 
 use std::cell::OnceCell;
 
-use super::{Context, Parse, Parser};
+use super::{Context, Need, Parse, Parser};
+use crate::syntax::arena::Arena;
 use crate::syntax::ast::{
     Alias, Body, Class, ClassKind, Constructor, Directive, DirectiveKind, EnumConstant, Flags,
-    Function, Kind, Members, N, Ns, Parameter, Variables,
+    Function, Kind, Member, Members, N, Ns, Parameter, Sort, Variables,
 };
 use crate::syntax::token::T;
 
@@ -314,6 +315,7 @@ impl<'a> Parser<'a, '_> {
             primary: None,
             meta,
             body: 0,
+            asked: &[],
             members: OnceCell::new(),
         };
         if matches!(self.here(), T::LParen | T::Dot)
@@ -337,7 +339,11 @@ impl<'a> Parser<'a, '_> {
         if self.is(T::LBrace) && !is_application {
             class.body = self.start();
             if !self.step_over() {
-                class.members = OnceCell::from(self.members(kind, class.word())?);
+                let list = self.members(kind, class.word())?;
+                class.asked = self.arena.list(&list);
+                if matches!(self.need, Need::All) {
+                    class.members = OnceCell::from(Members::new(self.arena, &[], class.asked));
+                }
             }
         } else {
             self.need(T::Semicolon)?;
@@ -378,14 +384,17 @@ impl<'a> Parser<'a, '_> {
         self.node(start, kind(constructor))
     }
 
-    /// Everything between the braces of a class. A member that is not understood does not harm the others.
-    pub(super) fn members(&mut self, kind: ClassKind, class: &'a str) -> Parse<&'a Members<'a>> {
+    /// Everything between the braces of a class, or only the members in which an asked name stands. One that is not
+    /// understood does not harm the others.
+    pub(super) fn members(&mut self, kind: ClassKind, class: &'a str) -> Parse<Vec<N<'a>>> {
+        let others = self.without_names(kind, class);
         self.need(T::LBrace)?;
         let mut list = Vec::new();
-        let mut broken = Vec::new();
         if kind == ClassKind::Enum {
             while !matches!(self.here(), T::Semicolon | T::RBrace) {
-                list.push(self.enum_constant()?);
+                if !self.passes(&others) {
+                    list.push(self.enum_constant()?);
+                }
                 if !self.eat(T::Comma) {
                     break;
                 }
@@ -404,19 +413,60 @@ impl<'a> Parser<'a, '_> {
                 }
                 _ => {}
             }
-            let first = self.at;
-            let start = self.start();
-            let member = self
-                .metadata()
-                .and_then(|meta| self.member(start, meta, Some(class)));
-            list.push(member.unwrap_or_else(|fail| {
-                let node = self.recover(first, fail, true);
-                broken.push((node.start, node.end));
-                node
-            }));
+            if !self.passes(&others) {
+                list.push(self.one_member(class));
+            }
         }
         self.at += 1;
-        Ok(Members::new(self.arena, &list, &broken))
+        Ok(list)
+    }
+
+    fn one_member(&mut self, class: &'a str) -> N<'a> {
+        let first = self.at;
+        let start = self.start();
+        let member = self
+            .metadata()
+            .and_then(|meta| self.member(start, meta, Some(class)));
+        member.unwrap_or_else(|fail| self.recover(first, fail, true))
+    }
+
+    /// The member that begins where this parser does.
+    pub(super) fn known_member(&mut self, class: &'a str, member: &Member) -> N<'a> {
+        match member.sort {
+            Sort::Constant => match self.enum_constant() {
+                Ok(constant) => constant,
+                Err(fail) => self.recover(0, fail, true),
+            },
+            Sort::Constructor | Sort::Other => self.one_member(class),
+        }
+    }
+
+    /// Where the members begin and end in which no asked name stands. The trees that say it are thrown away.
+    fn without_names(&mut self, kind: ClassKind, class: &str) -> Vec<(u32, u32)> {
+        if !matches!(self.need, Need::Names { .. }) {
+            return Vec::new();
+        }
+        let arena = Arena::default();
+        let from = self.start() as usize;
+        let mut other = Parser::new(&arena, self.file, self.text, from, Need::Shape);
+        // Of a class that is not understood every member is read.
+        let list = other.members(kind, class).unwrap_or_default();
+        let understood = list.iter().filter(|one| !matches!(one.kind, Kind::Error));
+        let places = understood.map(|one| (one.start, one.end));
+        places
+            .filter(|&(start, end)| !self.need.asks_between(start, end))
+            .collect()
+    }
+
+    /// Steps over the member that begins here if it is one of these.
+    fn passes(&mut self, others: &[(u32, u32)]) -> bool {
+        let start = self.start();
+        let Ok(number) = others.binary_search_by_key(&start, |&(start, _)| start) else {
+            return false;
+        };
+        self.lexer.step_over(self.at, others[number].1 as usize);
+        self.at += 1;
+        true
     }
 
     fn enum_constant(&mut self) -> Parse<N<'a>> {
