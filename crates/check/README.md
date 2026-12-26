@@ -78,7 +78,12 @@ python crates/check/check.py judge results/*/*.jsonl --write
 They hold paths, line numbers, names and the lines that a question changes, and no source file of the repositories. They are data and not code to change by hand:
 when one of them is wrong, tell whoever keeps the measure, with the line that proves it.
 
-This is version 4. It differs from version 3, with which the prototype was measured, in two lines of one question: `ts-ref-1304602e`
+This is version 5. It differs from version 4 in ten lines of five questions that check out another commit: `ts-live-2ae29a8f`, `ts-live-d9910944`,
+`py-live-3702ca61`, `dart-live-ccba388a` and `dart-live-f446eae0`. These lines hold the name only in a text, or as a key in the factory of a mock such as
+`setTokens: vi.fn()` in `vi.mock("@/lib/auth/token", …)`. They were neutral in the first step already and had been forgotten for the other commit, where they
+stand unchanged. A program then compared the steps of all questions with changes: these ten were the only ones.
+
+Version 4 differed from version 3, with which the prototype was measured, in two lines of one question: `ts-ref-1304602e`
 (`ColumnNumericOptions/precision` in typeorm) now lists `column-unsigned-numeric.output.ts:4` and `column-unsigned-numeric-string-computed-keys.output.ts:6` in
 `packages/codemod/test/transforms/v1/fixtures/column-unsigned-numeric/` as neutral. These files import `typeorm` by the name of the package, which leads nowhere
 without a build, and all other questions had such lines as neutral already. A program then applied the rule to all 159 questions about typeorm: these two lines
