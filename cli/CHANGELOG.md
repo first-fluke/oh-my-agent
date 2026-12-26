@@ -1,5 +1,12 @@
 # Changelog
 
+## [29.6.0](https://github.com/first-fluke/oh-my-agent/compare/cli-v29.5.0...cli-v29.6.0) (2026-12-26)
+
+
+### Features
+
+* **skills:** measure a workflow like a skill ([#1542](https://github.com/first-fluke/oh-my-agent/issues/1542)) ([a7ae29f](https://github.com/first-fluke/oh-my-agent/commit/a7ae29fe82b20c1f468ae703fa384978b71e278f))
+
 ## [29.5.0](https://github.com/first-fluke/oh-my-agent/compare/cli-v29.4.1...cli-v29.5.0) (2026-12-26)
 
 
