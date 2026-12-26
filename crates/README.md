@@ -376,81 +376,129 @@ of them would cost more than the rest of the answer:
 - `references` in Dart: a use on a value of type `dynamic`, when only a program of somebody else can have both files.
   What the programs of the project can have is said by its `pubspec.yaml` files and its imports. Those of others count
   when both packages can be published, and not when one of them says `publish_to: none` or has no version.
+- `references` in Dart: uses that no file of the project shows. `jsonEncode(cart)` calls `Cart.toJson` inside of the
+  SDK, a function with `@pragma('vm:entry-point')` is called from outside, and `make(Cart.new)` hands on a
+  constructor, so that `create(total: 3)` in `make` sets `Cart.total`.
+- `references` in Dart: names in comments, like `[Cart.total]`, which the analyzer does count, and names that stand
+  only in a text, like `json['total']`.
+- `references` in Dart: files that are not Dart, like `build.yaml`, `dartPluginClass` in `pubspec.yaml`, and the keys
+  of `.arb` files.
+- `diagnostics` in Dart: errors in `lib/fix_data.yaml`.
 - Everything on a Mac: that a program has changed a text at the checkout (`filter` in `.gitattributes`), when it kept the
   size of the text, and nobody has checked the file out again since the rule for it is gone. As long as the rule is there,
   such a file is opened.
 
-## Benchmark (`oma-code 0.2.3`)
+## Benchmark
 
-The benchmark has **661** questions across multiple repositories in TypeScript (229), Python (224) and Dart
-(208), split into seven categories: `references` (331), `references (no use)` (68), `definition` (49),
-`definition (many)` (all 49 asked together), `outline` (57), `diagnostics` (69) and `live` edits (87). The
-prototype is an unreleased trial version of `oma-code` itself, written in Python with small C++ and
-JavaScript helpers to test the design before `oma-code` was written in Rust; nobody can install it, and it
-is not another product. Comparisons with it show how `oma-code` changed and say nothing about other tools,
-as no other tool has answered these 661 questions. On 25 December 2026, `oma-code 0.2.2` and the prototype
-ran on them blind: `0.2.2` got 636 right (96.2%) and the prototype got 640 (2 wrong and 15 silent).
-Afterwards the causes of what `0.2.2` missed were inspected and repaired in `0.2.3`, and on 26 December
-`0.2.3` answered the same 661 questions, getting 657 right (99.4%). The 657 result shows that those repairs
-work on known questions and is not a blind comparison against the prototype's 640.
+On 27 December 2026 three tools answered the same questions about code: `oma-code 0.3.1`, Serena 2.1.0 and Gortex
+0.64.14. The questions are about nine public repositories, three each for TypeScript or JavaScript, for Python and for
+Dart. No tool had been asked one of them before. Each was asked once, and its first answer counts.
 
-### Accuracy
+### Right answers
 
-`oma-code 0.2.3` answered **657 of 661 (99.4%)** right (up from 636/661 in `0.2.2` with no regressions),
-called no wrong or silently incomplete answer complete, and got **49 of 49** batched `definition (many)`
-questions right.
+| | Asked | `oma-code 0.3.1` | Serena 2.1.0 | Gortex 0.64.14 |
+|---|---:|---:|---:|---:|
+| Text search | 390 | 390 | 390 | 366 |
+| Files by name | 48 | 40 | 48 | 45 |
+| A symbol by name | 81 | 81 | 81 | 66 |
+| Text of a declaration | 58 | 58 | 58 | 58 |
+| Outline of a file | 36 | 36 | 35 | 27 |
+| Uses of a symbol | 72 | 72 | 58 | 23 |
+| Symbols without a use | 15 | 15 | 13 | 9 |
+| Definition | 42 | 42 | 36 | 15 |
+| Errors of a file | 60 | 59 | 60 | 35 of 40 |
+| After a change on disk | 81 | 81 | 80 | 33 of 71 |
+| **TypeScript, JavaScript** | 291 | 288 | 277 | 214 |
+| **Python** | 297 | 296 | 287 | 240 |
+| **Dart** | 295 | 290 | 295 | 223 of 265 |
+| **All** | **883** | **874** | **859** | **677 of 853** |
 
-| Language | Asked | Right | Wrong | Silent | Open | Refused |
-|---|---:|---:|---:|---:|---:|---:|
-| TypeScript | 229 | 227 (99.1%) | 0 | 0 | 2 | 0 |
-| Python | 224 | 223 (99.6%) | 0 | 0 | 0 | 1 |
-| Dart | 208 | 207 (99.5%) | 0 | 0 | 0 | 1 |
-| **Total** | **661** | **657 (99.4%)** | **0** | **0** | **2** | **2** |
+Gortex does not report errors for Dart, so 30 questions do not count for it. Without these 30:
 
-The 4 other answers were:
+| | `oma-code 0.3.1` | Serena 2.1.0 | Gortex 0.64.14 |
+|---|---:|---:|---:|
+| Right | 98.9% | 97.2% | 79.4% |
+| 95% interval | 98.0–99.4% | 95.8–98.1% | 76.5–81.9% |
+| Wrong, or incomplete without saying so | 9 answers | 11 answers | 98 answers |
+| Right, when each kind counts as often as agents ask it | 99.2% | **99.9%** | 91.6% |
 
-- **2 `open`** (TypeScript `references`): all 6 missing places were named in `open` with `why: "undecided"`.
-- **2 `refused`**: 1 Python `references` question exceeding the 1,000 MB per-query memory ceiling (also
-  refused by the prototype) and 1 Dart `diagnostics` question in a package with an uninstalled dependency
-  (`notInstalled`).
+- `oma-code` was right 24 times where Serena was not, and Serena 9 times where `oma-code` was not. `oma-code` is ahead in
+  uses and definitions, where it has everything right.
+- Serena is ahead in Dart, and when each kind counts as often as agents ask it. Of 100 of their calls 89 search for
+  text, 4 ask for files by name, 4 for errors, and 3 for all the rest. Serena has everything right in the first three,
+  `oma-code` only in the first.
+- The nine wrong answers of `oma-code` miss nothing, but each names something false. In eight of them a mask like
+  `*cart*` also brought the files in every folder with a fitting name. In one, an error was reported that the compiler
+  of the project does not report, because the only `tsconfig.json` for this file lies in another folder.
 
-Naming all 6 missing places in `open` does not mean every `open` entry is a real gap: **125 of the 657**
-right answers also name places in `open` when nothing is missing (**76 of 227** in TypeScript,
-**23 of 223** in Python, **26 of 207** in Dart). On the other side, seven cases are still left out without
-being named in `open`; see [What an answer does not promise](#what-an-answer-does-not-promise).
+### Time and memory
 
-### Speed and memory
+The median for one question when everything is warm, and in brackets what 95 of 100 stay below. Only right answers
+count.
 
-Measured in 3 interleaved rounds against the prototype (one question at a time, alternating start order).
-Ratios are per-question medians (`oma-code 0.2.3 / prototype`; lower is better). Resident memory between
-questions is **0 MB** because no daemon stays running. The gain in time comes from Dart (0.56x); in
-TypeScript `0.2.3` needs more than the prototype (1.08x time, 1.34x memory), and in Python about the same
-(1.04x time, 1.09x memory).
+| | `oma-code 0.3.1` | Serena 2.1.0 | Gortex 0.64.14 | Memory of `oma-code`: median, most |
+|---|---:|---:|---:|---:|
+| Text search | 15 ms (60 ms) | 152 ms (433 ms) | 23 ms (287 ms) | 3 MB, 15 MB |
+| Files by name | 13 ms (27 ms) | 119 ms (202 ms) | 4 ms (12 ms) | 2 MB, 3 MB |
+| A symbol by name | 27 ms (75 ms) | 335 ms (1.3 s) | 12 ms (335 ms) | 4 MB, 18 MB |
+| Text of a declaration | 13 ms (29 ms) | 104 ms (146 ms) | 4 ms (10 ms) | 2 MB, 5 MB |
+| Outline of a file | 14 ms (31 ms) | 105 ms (127 ms) | 8 ms (22 ms) | 2 MB, 3 MB |
+| Uses of a symbol | 38 ms (406 ms) | 232 ms (2.1 s) | 6 ms (320 ms) | 5 MB, 129 MB |
+| Definition | 21 ms (297 ms) | 196 ms (913 ms) | 16 ms (123 ms) | 4 MB, 68 MB |
+| Errors of a file | 178 ms (2.2 s) | 1.4 s (5.1 s) | 377 ms (15 s) | 53 MB, 301 MB |
 
-| Language | Questions | Wall time p50 (p95) | Time ratio | Peak RSS p50 (p95) | Memory ratio | Instructions ratio (with client) |
-|---|---:|---:|---:|---:|---:|---:|
-| TypeScript | 229 | 52 ms (1,218 ms) | 1.08x | 78 MB (800 MB) | 1.34x | 1.04x |
-| Python | 223 | 101 ms (757 ms) | 1.04x | 35 MB (247 MB) | 1.09x | 1.00x |
-| Dart | 207 | 93 ms (3,741 ms) | 0.56x | 26 MB (329 MB) | 0.38x | 0.67x |
-| **All** | **659** | **89 ms (1,446 ms)** | **0.94x** | **35 MB (613 MB)** | **1.05x** | **0.91x** |
+`oma-code` starts a new process for every question and has no index. The other two are servers that keep running, and
+both make an index. What that costs was measured with `oma-code 0.3.0` on three other repositories, one for each
+language. In each field: `oma-code` / Serena / Gortex.
 
-- **Overall vs prototype**: median wall time **89 ms** vs 116 ms (**0.94x**, IQR 0.61–1.24), median peak RSS
-  **35 MB** vs 42 MB (**1.05x**, IQR 0.43–1.32), and **0.91x** CPU instructions when counting the prototype's
-  Python client (1.10x server-only).
-- **Outliers and outlines**: worst-case TypeScript latency dropped from 13.7 s (`0.2.2`) to **2.52 s** (below
-  the prototype's 5.07 s). `outline` queries take 10–12 ms vs 0–2 ms for the prototype because `oma-code`
-  spawns a fresh CLI process per call instead of keeping tree-sitter in-process.
-- **Note on `659` vs `653`**: the 659 total includes 6 Dart `diagnostics` questions refused by the frozen
-  prototype; restricting strictly to the 653 questions answered by both yields the same ratios (0.94x time,
-  1.05x memory, 0.91x instructions; median 87 vs 114 ms and 35 vs 39 MB).
+| | TypeScript | Python | Dart |
+|---|---:|---:|---:|
+| First right answer, nothing prepared | 0.1 / 22 / 47 s | 0.1 / 4.7 / 51 s | under 0.1 / 13 / 16 s |
+| First right answer, index there | under 0.1 / 16 / 2.1 s | under 0.1 / 4.2 / 2.3 s | under 0.1 / 11 / 1.6 s |
+| Memory at rest, after all questions | 0 / 2.8 / 2.1 GB | 0 / 0.4 / 0.6 GB | 0 / 1.1 / 0.2 GB |
+| Most memory, index included | 0.15 / 3.1 / 4.9 GB | 0.06 / 0.4 / 1.4 GB | 0.2 / 1.1 / 0.9 GB |
+| Index on disk | 0 / 72 / 362 MB | 0 / 15 / 329 MB | 0 / 40 / 217 MB |
+
+Serena can start without its index, as in the first row. Its documentation recommends to make it first, and then the
+first answer comes after 31 to 39 s.
+
+One cost of `oma-code` is not in the tables: the first question about errors in a Flutter app, while the cache of
+Dart's analyzer is still empty. It took about 20 s in two trials.
+
+### What is not fair or not certain
+
+- We wrote the questions and graded the answers ourselves. The questions and the names of the repositories are not
+  published, because later versions will be asked them again. So nobody else can repeat this test yet.
+- The kinds of questions, and how often each is asked, come from the calls of agents that had Serena as their tool.
+- Serena and Gortex had made their index and answered a first question before the test began. `oma-code` had no such
+  start, and its cache for Dart was empty.
+- Both ran in the best of several documented set-ups, chosen with other questions, and with longer time limits than a
+  user has. The 15 s of Gortex for errors are such a limit; its own is 5 s.
+- The mistakes of `oma-code` in the first test, below, had been repaired before. The versions of the other two are
+  older than both tests.
+- Only the three languages that `oma-code` knows were asked. The other two know many more, and they also edit, rename
+  and trace calls.
+- There were 885 answers to grade. In two of them the expected answer was too narrow. They were left out for all three
+  tools before `oma-code` was asked.
+- After a change on disk the question came at once. Asked again 5 seconds later, Gortex had 12 more of them right.
+- The three were not asked in turns, and the computer was busy with other work. Small differences in time mean
+  nothing.
+- Serena's documentation prefers its paid plugin for JetBrains IDEs. It was not measured.
+
+### The first test
+
+On 25 and 26 December 2026 the tools had answered 661 other questions, drawn for rare and difficult forms. `oma-code
+0.2.2` had 636 right, Serena 594, and Gortex 281 of the 633 that it offers. Wrong, or incomplete without saying so,
+were 1, 38 and 167 answers. These questions are known by now, so they only show whether an old mistake comes back.
+`0.3.1` has 658 of them right. In 2 it names itself what is missing, and 1 it refuses.
 
 ### Conditions
 
-- **Hardware and OS**: Apple M5 Pro, 24 GB RAM, macOS (`arm64`).
-- **Program and compilers**: `oma-code 0.2.3` with bundled `tsc 7.0.2` and `ty 1.5.0`, plus Dart SDK `3.14.3`.
-- **Caches and aggregation**: the `0.2.3` grading run (`JOBS=3`, 3m 30s) started with an empty Dart cache;
-  interleaved timing ran with warm Dart caches on both sides, taking the fastest wall time and median peak
-  RSS / instructions across 3 rounds.
+- **Computer**: Apple M5 Pro, 24 GB, macOS 27 (`arm64`).
+- **`oma-code`**: as released, with `tsrs 7.1.0` and `ty 1.5.0` inside, and the Dart SDK 3.14.3.
+- **Serena**: with its language servers. The configuration names every package folder of a TypeScript repository, `ty
+  1.5.0` takes the place of Pyright, and Dart has the SDK 3.14.3.
+- **Gortex**: with `typescript-language-server` and `ty` for errors.
 
 ## Work on it
 
