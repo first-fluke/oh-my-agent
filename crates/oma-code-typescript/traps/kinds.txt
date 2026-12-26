@@ -103,7 +103,7 @@ export const view = <Panel machine={machine} aria-label="x" render={(m) => m.spe
 export const menu = <Menu.Item machine={machine} />;
 === src/again.ts
 export { Machine as Engine, Level as Grade } from './kinds';
-export * as everything from './kinds';
+export * as everything from './kinds'; // open:default
 export type { Table as Grid } from './kinds';
 export { default as Anonymous } from './kinds';
 === src/third.ts

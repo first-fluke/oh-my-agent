@@ -10,7 +10,7 @@ use std::ops::Range;
 use oma_code_core::{Language, ProjectPath, Word};
 
 use crate::references::is_end_of_text;
-use crate::statements::{Reader, Token};
+use crate::statements::{DEFAULT, Reader, Token, defaults_in};
 
 mod attributes;
 mod module;
@@ -28,6 +28,13 @@ pub fn places<'n>(
     let part = |at: usize| code.iter().find(|part| part.contains(&at));
     let mut found = BTreeMap::new();
     for name in names {
+        if *name == DEFAULT {
+            // `{ type: String, default: "" }` gives something a default value.
+            let taken = defaults_in(text, true).into_iter();
+            let taken = taken.filter(|at| part(*at).is_some());
+            found.extend(taken.map(|at| (at, *name)));
+            continue;
+        }
         for at in Word::new(name, Language::TypeScript).places(text) {
             let (before, behind) = (&text[..at], &text[at + name.len()..]);
             let is_text = is_end_of_text(before, behind) && !is_end_of_code(before, behind);

@@ -54,6 +54,48 @@ pub(super) fn is_path(text: &str, spec: &str) -> bool {
     setting(before) || list.is_some_and(|start| in_loader(start) || setting(start))
 }
 
+/// Does a function get this path as the first thing, as in `load("./cart")`? In `name.split(".")` a text gets it.
+pub(super) fn is_given(text: &str, spec: &str) -> bool {
+    let at = spec.as_ptr().addr() - text.as_ptr().addr();
+    let Some(name) = text[..at - 1].trim_end().strip_suffix('(') else {
+        return false;
+    };
+    let of_texts = [
+        "concat",
+        "endsWith",
+        "includes",
+        "indexOf",
+        "join",
+        "lastIndexOf",
+        "padEnd",
+        "padStart",
+        "replace",
+        "replaceAll",
+        "split",
+        "startsWith",
+    ];
+    let mut words = name.trim_end().rsplit(|sign: char| !sign.is_alphanumeric());
+    let is_dots = spec.chars().all(|sign| matches!(sign, '.' | '/'));
+    !is_dots || !of_texts.contains(&words.next().unwrap_or_default())
+}
+
+/// What `./pages/${name}.ts` can mean, as a pattern. The name can have folders in it, and `.js` can stand for the source
+/// that a build makes it of. Nothing for a path that begins with something unknown.
+pub(super) fn computed(spec: &str) -> Option<String> {
+    let (certain, rest) = spec.split_once("${")?;
+    let (folder, _) = certain.rsplit_once('/')?;
+    let end = rest.rsplit_once('}').map_or("", |(_, end)| end);
+    let ending = end.rfind('.').map(|at| &end[at..]);
+    Some(match ending.filter(|ending| !ending.contains('/')) {
+        Some(".js") => format!("{folder}/**/*.{{js,jsx,ts,tsx}}"),
+        Some(".jsx") => format!("{folder}/**/*.{{jsx,tsx}}"),
+        Some(".mjs") => format!("{folder}/**/*.{{mjs,mts}}"),
+        Some(".cjs") => format!("{folder}/**/*.{{cjs,cts}}"),
+        Some(ending) => format!("{folder}/**/*{ending}"),
+        None => format!("{folder}/**"),
+    })
+}
+
 #[derive(Default)]
 pub(super) struct Loaders {
     /// The literal folder prefix, then the remaining pattern and the file that uses it.
@@ -174,6 +216,26 @@ mod tests {
             ("c?rt.ts", "cart.ts", true),
         ] {
             assert_eq!(fits(pattern, file), yes, "{pattern} against {file}");
+        }
+    }
+
+    #[test]
+    fn paths_that_are_made_while_the_program_runs() {
+        for (spec, pattern) in [
+            ("./${name}", Some("./**")),
+            ("./pages/${name}.ts", Some("./pages/**/*.ts")),
+            ("./pages/${name}.js", Some("./pages/**/*.{js,jsx,ts,tsx}")),
+            ("@/pages/cart-${name}.jsx", Some("@/pages/**/*.{jsx,tsx}")),
+            ("../${area}/${name}.mjs", Some("../**/*.{mjs,mts}")),
+            ("./${area}/index", Some("./**")),
+            ("./locales/${name}.json", Some("./locales/**/*.json")),
+            ("./cart.js?v=${now}", Some("./**")),
+            // The text ends at the first mark inside of the braces.
+            ("./${is_full ? ", Some("./**")),
+            ("${base}/cart.ts", None),
+            ("./cart.ts", None),
+        ] {
+            assert_eq!(computed(spec).as_deref(), pattern, "{spec}");
         }
     }
 }

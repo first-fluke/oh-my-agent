@@ -14,7 +14,7 @@ use oma_code_core::{ProjectPath, Refusal, Why};
 
 use crate::definition::made::{Unseen, Unseens};
 use crate::disk::is_declaration;
-use crate::doubt::{Doubts, is_element, is_of_element, unknown};
+use crate::doubt::{Doubts, is_element, is_function, is_of_element, unknown};
 use crate::graph::is_script;
 use crate::inferred::is_beside;
 use crate::names::{Names, Reach};
@@ -23,11 +23,15 @@ use crate::pinned::{Kind, Part, symbols, types};
 use crate::program::{Checker, File, Handle, NoAnswer, Reply, Symbol, Type};
 use crate::property::{Bound, Proposed, UNSAID};
 use crate::references::Around;
-use crate::role::{Role, bare_key, import_path, import_type, is_component, is_pattern, stands_for};
+use crate::role::{
+    Role, bare_key, import_path, import_type, is_component, is_pattern, module_path, stands_for,
+};
 use crate::statements::ALL;
 use crate::subject::Subject;
 use crate::tree::Node;
 use crate::ways::Import;
+
+mod loaded;
 
 /// Declarations that get their meaning from outside: keys of objects and patterns, and attributes.
 const KEYS: [Kind; 7] = [
@@ -246,6 +250,10 @@ impl<'q> Judge<'q> {
     }
 
     fn look(&self, file: &ProjectPath, end: u32, symbol: Option<&Symbol>) -> Reply<Verdict> {
+        let mut loads = self.names.loads.get(file).into_iter().flatten();
+        if let Some(load) = loads.find(|load| load.path.end == end) {
+            return self.loaded(&*self.checker.file(file)?, load);
+        }
         if self.around.is_none() && self.subject.reach == Reach::Private {
             let own = self.checker.file(file)?;
             let name = own.tree.name_at(end);
@@ -495,7 +503,7 @@ impl<'q> Judge<'q> {
             && self.comes_from_here(file, name) == Some(true);
         let is_behind = |path: &ProjectPath| self.names.behind_lost.contains(path);
         let can_be_property = self.subject.is_member
-            || self.names.as_property
+            || self.names.is_property(&name.text(), file.path.as_ref())
             || is_taken
             || file.path.as_ref().is_some_and(is_behind);
         match role {
@@ -559,7 +567,7 @@ impl<'q> Judge<'q> {
             let undeclared = is_undeclared.then_some(place);
             return Ok(Verdict::undeclared(undeclared.into_iter().collect()));
         };
-        if !self.for_everyone() && self.is_foreign(file, of)? {
+        if self.is_foreign(file, of)? {
             return Ok(Verdict::Other);
         }
         let message = "the type of what stands in front of the name is not known";
@@ -714,6 +722,16 @@ impl<'q> Judge<'q> {
         if is_taken && why.is_none() && self.can_have_more(of.as_ref(), &text)? {
             return Ok(BUILT);
         }
+        let value = match role {
+            Role::Taken(pattern) if pattern.parent().kind() == Kind::VARIABLE_DECLARATION => {
+                pattern.parent().child(Part::Initializer)
+            }
+            _ => name.missing(),
+        };
+        let why = match why {
+            Some(_) if self.is_foreign(file, value)? => None,
+            why => why,
+        };
         if let Some(of) = of.filter(|_| is_taken)
             && let Some(symbol) = self.checker.property(&of, &text)?
         {
@@ -886,7 +904,10 @@ impl<'q> Judge<'q> {
             return Ok(Verdict::Other.unsaid(is_unsaid));
         }
         let verdict = match self.checker.proposed(file, name)? {
-            Proposed::By(proposed) if self.is_it(&proposed) => LOOSE,
+            Proposed::By(proposed) if self.is_it(&proposed) => match self.is_next(file, object)? {
+                true => Verdict::Other,
+                false => LOOSE,
+            },
             Proposed::By(mut proposed) => {
                 // `make(() => is_full ? { total: 1 } : { total: 2 })`: the type is made from the first object, and only
                 // there the compiler says what was expected of both.
@@ -900,6 +921,40 @@ impl<'q> Judge<'q> {
             Proposed::Unknown | Proposed::No => Verdict::Other,
         };
         Ok(verdict.unsaid(is_unsaid))
+    }
+
+    /// Does a function make this object for the next one, as in `load().then((cart) => ({ total: cart.sum }))`? For the
+    /// `R` in `then<R = Cart>` the compiler proposes a `Cart`, but whatever the function gives back stands for it. So
+    /// what the promise had before says nothing about the object.
+    fn is_next(&self, file: &File, object: Node) -> Reply<bool> {
+        let through = [
+            Kind::ARRAY_LITERAL_EXPRESSION,
+            Kind::BINARY_EXPRESSION,
+            Kind::CONDITIONAL_EXPRESSION,
+            Kind::OBJECT_LITERAL_EXPRESSION,
+            Kind::PARENTHESIZED_EXPRESSION,
+            Kind::PROPERTY_ASSIGNMENT,
+        ];
+        let mut above = object.above();
+        let outer = above.find(|outer| !through.contains(&outer.kind()));
+        let function = match outer.map(Node::kind) {
+            Some(Kind::ARROW_FUNCTION) => outer,
+            Some(Kind::RETURN_STATEMENT) => above.find(|outer| is_function(*outer)),
+            _ => None,
+        };
+        let Some(call) = function.map(Node::parent) else {
+            return Ok(false);
+        };
+        let called = call.child(Part::Expression);
+        let is_then = call.kind() == Kind::CALL_EXPRESSION
+            && called.kind() == Kind::PROPERTY_ACCESS_EXPRESSION
+            && ["then", "catch"].contains(&&*called.child(Part::Name).text());
+        if !is_then {
+            return Ok(false);
+        }
+        let called = self.checker.called_at(file, call)?;
+        let declared = called.and_then(|called| called.declaration);
+        Ok(declared.is_some_and(|one| self.checker.is_built_in(one.file())))
     }
 
     /// Is this name one that nobody declares in a type? `[name: string]: Cart` and `unknown` take every name, and
@@ -1034,9 +1089,13 @@ impl<'q> Judge<'q> {
 
     /// Can the import path of the statement around this name lead to the symbol? Nothing when there is none.
     fn comes_from_here(&self, file: &File, name: Node) -> Option<bool> {
+        self.leads_from(file, &import_path(name)?)
+    }
+
+    /// Can a name of the module behind this path be the symbol?
+    fn leads_from(&self, file: &File, path: &str) -> Option<bool> {
         let Around { graph, own, .. } = self.around?;
         let file = file.path.as_ref()?;
-        let path = import_path(name)?;
         if path.starts_with('#') && self.names.supplied.contains(file) {
             // Behind `#imports` a tool like Nuxt has whatever it brings in without an import, too.
             return Some(true);
@@ -1047,36 +1106,49 @@ impl<'q> Judge<'q> {
             return Some(true);
         }
         // `declare module "*.svg"` says what something elsewhere is.
-        let is_here = || !own.is_elsewhere(&path, file) || graph.is_described(&path, file, through);
-        Some(graph.means(&path, file, through) && is_here())
+        let is_here = || !own.is_elsewhere(path, file) || graph.is_described(path, file, through);
+        Some(graph.means(path, file, through) && is_here())
     }
 
     /// Can what an import brings in have the symbol somewhere inside? Also a file that does not pass on a name can
     /// have its module as a value: `import * as cart from "./cart"; export const shop = { cart }`. And nobody knows
     /// what is in a file that is not there, because somebody has moved it or a build makes it.
-    fn can_hold_it(&self, file: &File, name: Node) -> Option<bool> {
+    fn can_hold_it(&self, file: &File, path: &str) -> Option<bool> {
         let Around { graph, ways, .. } = self.around?;
-        let (path, from) = (import_path(name)?, file.path.as_ref()?);
+        let from = file.path.as_ref()?;
         let is_elsewhere = || {
-            let import = Import::new(&self.checker.full(file), &path, ALL);
-            self.subject.is_member && !graph.is_meant_here(&path, from)
-                || ways.is_elsewhere(&import)
+            let import = Import::new(&self.checker.full(file), path, ALL);
+            self.subject.is_member && !graph.is_meant_here(path, from) || ways.is_elsewhere(&import)
         };
-        Some(graph.is_known(&path, from) || !is_elsewhere() || self.comes_from_here(file, name)?)
+        Some(graph.is_known(path, from) || !is_elsewhere() || self.leads_from(file, path)?)
     }
 
     /// Does `thing.a.b` come from a package, or from a global name that nobody here declares? Such a thing
-    /// has no type of this repository, as nothing here that holds for everyone knows the symbol.
+    /// has no type of this repository, as nothing here that holds for everyone knows the symbol. And in
+    /// `(await import("./gone")).total` the name is one that the module exports, and this one cannot export the symbol.
     fn is_foreign(&self, file: &File, thing: Node) -> Reply<bool> {
+        if self.for_everyone() {
+            return Ok(false);
+        }
         let mut first = thing;
+        let mut is_inside = self.subject.is_member;
         loop {
+            is_inside |= first.kind() == Kind::PROPERTY_ACCESS_EXPRESSION;
             first = match first.kind() {
                 Kind::PROPERTY_ACCESS_EXPRESSION
                 | Kind::PARENTHESIZED_EXPRESSION
-                | Kind::NON_NULL_EXPRESSION => first.child(Part::Expression),
+                | Kind::NON_NULL_EXPRESSION
+                | Kind::AWAIT_EXPRESSION => first.child(Part::Expression),
                 Kind::QUALIFIED_NAME => first.child(Part::Left),
                 Kind::IDENTIFIER => break,
-                _ => return Ok(false),
+                _ => {
+                    let path = module_path(first);
+                    let can = path.and_then(|path| match is_inside {
+                        true => self.can_hold_it(file, &path),
+                        false => self.leads_from(file, &path),
+                    });
+                    return Ok(can == Some(false));
+                }
             };
         }
         let symbol = self.checker.symbol_at(file, first.end() - 1)?;
@@ -1087,7 +1159,9 @@ impl<'q> Judge<'q> {
                 .as_ref()
                 .is_some_and(|path| supplied.contains(path));
             // `import("kit").Shop.Cart`
-            return Ok(!is_supplied && self.can_hold_it(file, first) != Some(true));
+            let path = import_path(first);
+            let can_hold_it = path.and_then(|path| self.can_hold_it(file, &path));
+            return Ok(!is_supplied && can_hold_it != Some(true));
         };
         if !symbol.flags.has(symbols::ALIAS) {
             return Ok(false);
@@ -1096,7 +1170,7 @@ impl<'q> Judge<'q> {
         if target.is_some_and(|target| !target.declarations.is_empty()) {
             return Ok(false);
         }
-        let can_hold_it = |file: &File, name: Node| self.can_hold_it(file, name);
+        let can_hold_it = |file: &File, name: Node| self.can_hold_it(file, &import_path(name)?);
         Ok(self.around.is_none() || !self.is_imported(&symbol, can_hold_it)?)
     }
 }
