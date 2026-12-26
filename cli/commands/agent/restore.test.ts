@@ -31,7 +31,7 @@ describe("oma agent restore", () => {
     vi.restoreAllMocks();
   });
 
-  it("leaves a file that another run has claimed since, unless it is named", () => {
+  it("leaves a file whose content another run has claimed, unless it is named", () => {
     const [first, second] = ["t", "c"].map((taskId) => {
       app.write(log, `changed by ${taskId}\n`);
       return app.finish(app.begin(taskId), { artifacts: [log] });

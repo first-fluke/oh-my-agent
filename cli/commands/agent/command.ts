@@ -12,7 +12,7 @@ import { checkStatus, spawnAgent } from "./spawn-status.js";
 /** Three commands decide about a claim, and all of them can leave the checks out. */
 const NO_RECHECK = [
   "--no-recheck",
-  "Run no check for the decision. Without this option, OMA itself runs those that are missing or out of date: with your rights and not in the sandbox of the agent, on code that the agent wrote",
+  "Run no check for the decision. Without this option, OMA itself runs those that are missing or out of date: with the rights of whoever runs this command, on code that an agent wrote",
 ] as const;
 
 export function registerAgentCommands(program: Command): void {
@@ -108,7 +108,7 @@ export function registerAgentCommands(program: Command): void {
   program
     .command("agent:restore <run-id> [files...]")
     .description(
-      "Bring delivered files back as the run claimed them, byte for byte: these files, or all of the run except those that another run has claimed since (JSON on stdout)",
+      "Bring delivered files back as the run claimed them, byte for byte: these files, or all of the run except those whose present content another run has claimed (JSON on stdout)",
     )
     .option("--root <path>", "Project storing the run")
     .option(
