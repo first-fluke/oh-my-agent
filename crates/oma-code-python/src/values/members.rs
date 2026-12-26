@@ -297,11 +297,16 @@ impl Values<'_, '_> {
             Value::Super(class) => (class, 1),
             _ => return None,
         };
+        // The receiver comes first even if the bases cannot be put in order.
+        // Only super starts above it. Stop at the first unknown base.
+        let line = self.line(class);
+        let bases = line.iter().flat_map(|line| line.iter().skip(1));
+        let bases = bases.map_while(|base| match base {
+            Base::Own(class) => Some(class),
+            Base::Foreign(_) => None,
+        });
         let receiver = class;
-        for class in self.line(class)?.iter().skip(first) {
-            let Base::Own(class) = class else {
-                return None;
-            };
+        for class in std::iter::once(receiver).chain(bases).skip(first) {
             let own = self.own(class, name)?;
             let read = self.origins.read(&class.path)?;
             let mut places = own.declared.clone();
@@ -315,6 +320,18 @@ impl Values<'_, '_> {
                     _ => None,
                 };
                 let first = own.set.iter().find_map(method)?;
+                if line.is_none() {
+                    // For an unknown hierarchy require one assignment in a
+                    // plain constructor, with its original first parameter.
+                    let tokens = &read.tokens;
+                    let owners = read.owners("self")?;
+                    let plain = own.set.len() == 1
+                        && tokens.is(first + 1, "__init__")
+                        && tokens.decorators(first + 1).is_empty()
+                        && owners.made_by(Scope::Function(first)).eq([first + 3])
+                        && !is_changed(tokens, tokens.at(class.offset)?, name);
+                    return plain.then(|| self.spot(&read, own.set[0]));
+                }
                 if is_changed(&read.tokens, first, name) {
                     return None;
                 }
