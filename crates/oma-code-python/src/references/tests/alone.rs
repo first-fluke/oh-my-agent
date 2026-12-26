@@ -18,6 +18,87 @@ fn needs_ty(project: &Project, file: &str, name: &str, line: u32) -> bool {
 }
 
 #[test]
+fn a_keyword_bound_to_a_signature_is_a_parameter() {
+    check(&[(
+        "app.py",
+        r"import inspect as tools
+from inspect import signature as sig
+
+class Cart:
+    total: int  # is:Cart/total
+
+def add(total): ...
+def price():
+    params = tools.signature(add)
+    params.bind(total=1)
+    sig(add).bind_partial(total=1)
+    Cart(total=1)  # use:Cart/total
+",
+    )]);
+}
+
+#[test]
+fn binding_a_class_signature_uses_the_constructor_parameters() {
+    check(&[(
+        "app.py",
+        r"import inspect
+from dataclasses import dataclass
+
+@dataclass
+class Cart:
+    total: int  # is:Cart/total
+
+@dataclass
+class Other:
+    total: int  # is:Other/total
+
+inspect.signature(Cart).bind(total=1)  # use:Cart/total
+params = inspect.signature(Other)
+params.bind_partial(total=1)  # use:Other/total
+",
+    )]);
+}
+
+#[test]
+fn a_signature_can_belong_to_a_class_even_when_the_name_is_a_function() {
+    super::check(&[(
+        "app.py",
+        r"import inspect
+from dataclasses import dataclass
+from functools import partial
+
+@dataclass
+class Cart:
+    total: int  # is:Cart/total
+
+def run(func):
+    inspect.signature(func).bind(total=1)  # open:Cart/total
+
+@replace
+def make(total): ...
+inspect.signature(make).bind_partial(total=1)  # open:Cart/total
+inspect.signature(partial(Cart)).bind(total=1)  # open:Cart/total
+",
+    )]);
+}
+
+#[test]
+fn a_method_named_bind_can_make_a_cart() {
+    for code in [
+        "def run(sig): sig.bind(total=1)",
+        "def signature(f): ...\nsignature(add).bind_partial(total=1)",
+        "def run(other):\n    sig = inspect.signature(add)\n    sig = other\n    sig.bind(total=1)",
+        "sig = inspect.signature(add)\nsig.bind = Cart\nsig.bind(total=1)",
+        "inspect.signature = other\ninspect.signature(add).bind(total=1)",
+    ] {
+        let text =
+            format!("import inspect\nclass Cart:\n    total: int\ndef add(total): ...\n{code}\n");
+        let project = Project::new(&[("app.py", &text)]);
+        assert!(needs_ty(&project, "app.py", "Cart/total", 3), "{code}");
+    }
+}
+
+#[test]
 fn every_way_to_a_name() {
     check(&[
         (

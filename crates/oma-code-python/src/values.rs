@@ -35,6 +35,8 @@ pub enum Value {
     Function(Spot, Option<Spot>),
     /// A module of the project.
     Module,
+    /// The callable inspected by `inspect.signature`.
+    Signature(Box<Value>),
     /// Something in a package as it is there, by its whole name.
     Foreign(String),
     /// An object of a class of Python itself, like a text or a list.
@@ -172,6 +174,23 @@ impl<'o, 'f> Values<'o, 'f> {
         let given = self.by_function(read, open).filter(|_| !is_awaited);
         given.or_else(|| {
             let called = self.before(read, open)?;
+            if !is_awaited && matches!(&called, Value::Foreign(name) if name == "inspect.signature")
+            {
+                let end = read.tokens.end_of_part(open + 1, &[",", ")"])?;
+                let inspected = self.expression(read, open + 1..end)?;
+                match &inspected {
+                    Value::Function(at, _) => {
+                        let there = self.origins.read(&at.path)?;
+                        let function = there.tokens.at(at.offset)?;
+                        if !there.tokens.decorators(function).is_empty() {
+                            return None;
+                        }
+                    }
+                    Value::Class(_) => {}
+                    _ => return None,
+                }
+                return Some(Value::Signature(Box::new(inspected)));
+            }
             // A mapping may return the caller's default instead of a stored value.
             if matches!(called, Value::Method(_)) {
                 let end = read.tokens.end_of_part(open + 1, &[",", ")"])?;

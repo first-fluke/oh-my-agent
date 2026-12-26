@@ -82,7 +82,9 @@ impl Values<'_, '_> {
             Value::Module => return Some(false),
             Value::Foreign(whole) => return (!can_be_object(whole)).then_some(false),
             Value::Builtin(_) => return BUILTIN.contains(name).then_some(false),
-            Value::Function(..) | Value::Manager(_) | Value::Method(_) => return None,
+            Value::Signature(_) | Value::Function(..) | Value::Manager(_) | Value::Method(_) => {
+                return None;
+            }
             Value::Class(class) => (class, true),
             Value::Object(class) | Value::Super(class) => (class, false),
         };
@@ -138,6 +140,25 @@ impl Values<'_, '_> {
         None
     }
 
+    /// Signature.bind and bind_partial take the keywords of the inspected callable.
+    pub fn inspected(&self, read: &Read, called: usize) -> Option<Value> {
+        let method = read.tokens.text(called);
+        if !matches!(method, "bind" | "bind_partial") || read.tokens.before(called) != "." {
+            return None;
+        }
+        let changes = self.changes(read);
+        if changes.set.contains_key(method)
+            || changes.set.contains_key("signature")
+            || changes.set.contains_key("__signature__")
+        {
+            return None;
+        }
+        let Value::Signature(callable) = self.before(read, called - 1)? else {
+            return None;
+        };
+        Some(*callable)
+    }
+
     /// Does a call set this member of the owner by the name of an argument, as in `Cart(total=1)`? Nothing when nobody can tell.
     pub fn is_set_by(
         &self,
@@ -153,7 +174,10 @@ impl Values<'_, '_> {
             let is_one = own.any(|(_, at)| !matches!(read.tokens.before(at), "*" | "**"));
             is_one.then_some(false)
         };
-        let class = match self.named(read, called)? {
+        let callable = self
+            .inspected(read, called)
+            .or_else(|| self.named(read, called))?;
+        let class = match callable {
             Value::Function(function, _) => {
                 let there = self.origins.read(&function.path)?;
                 return takes(&there, there.tokens.at(function.offset)?);
