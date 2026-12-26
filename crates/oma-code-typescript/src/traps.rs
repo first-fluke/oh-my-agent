@@ -857,6 +857,13 @@ fn references_beside_the_texts_of_pages() {
     check(include_str!("../traps/pages-described.txt"), false);
 }
 
+/// What a page declares itself is no member of a type from elsewhere: its variables, its props, and what has their types.
+/// Everything else that has the same name there stays open.
+#[test]
+fn references_beside_the_own_names_of_pages() {
+    check(include_str!("../traps/pages-own.txt"), false);
+}
+
 /// In SvelteKit a page gets what the `load` beside it returns, and those of the layouts above. Its types say no more.
 #[test]
 fn references_in_the_files_of_a_route() {
@@ -881,6 +888,12 @@ fn references_in_templates_of_angular() {
 #[test]
 fn references_without_an_import() {
     check(include_str!("../traps/unimported.txt"), false);
+}
+
+/// It brings something from a package only into the apps that name this package: `@shop/site` is not `shop`.
+#[test]
+fn references_in_the_apps_that_name_a_package() {
+    check(include_str!("../traps/named-packages.txt"), false);
 }
 
 /// Of two types that are alike the compiler keeps the one from the file that it has read first.

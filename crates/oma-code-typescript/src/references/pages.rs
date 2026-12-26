@@ -2,7 +2,8 @@
 //!
 //! Only the compiler of the framework knows what such a name means. But TypeScript can read the code of the file as
 //! modules, with every sign at its place. Where their trees have no name there is only a comment or a text, so nothing
-//! there can be the symbol, unless a browser runs that text. All other places are open.
+//! there can be the symbol, unless a browser runs that text. What the file declares itself is no member of a type from
+//! elsewhere, see `mixed/declared.rs`. All other places are open.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Range;
@@ -13,7 +14,7 @@ use super::{Around, Search};
 use crate::engine::Failure;
 use crate::graph::is_mixed;
 use crate::judge::Places;
-use crate::mixed::{self, Reach};
+use crate::mixed::{self, Declared, Reach};
 use crate::names::Names;
 use crate::pinned::{Kind, Part};
 use crate::program::Compiler;
@@ -28,6 +29,8 @@ pub(super) struct Pages<'n> {
     pub places: Places,
     /// The file of each module.
     pub homes: BTreeMap<ProjectPath, &'n ProjectPath>,
+    /// The module with the scripts of each file.
+    pub scripts: BTreeMap<&'n ProjectPath, ProjectPath>,
     /// Names that are in no module, although they can be code.
     pub left: BTreeSet<(&'n ProjectPath, usize)>,
     /// The same in files that nobody can read as modules.
@@ -46,6 +49,7 @@ impl Search<'_> {
         let mut pages = Pages {
             places: Places::new(),
             homes: BTreeMap::new(),
+            scripts: BTreeMap::new(),
             left: BTreeSet::new(),
             unread: BTreeSet::new(),
         };
@@ -63,8 +67,14 @@ impl Search<'_> {
             };
             pages.left.extend(read.left.iter().map(|at| (file, *at)));
             for module in read.modules {
-                if !module.places.is_empty() {
+                let is_first = !pages.scripts.contains_key(file);
+                if is_first {
+                    pages.scripts.insert(file, module.path.clone());
+                }
+                if is_first || !module.places.is_empty() {
                     compiler.write(&module.path, &module.text);
+                }
+                if !module.places.is_empty() {
                     pages.homes.insert(module.path.clone(), file);
                     pages.places.insert(module.path, module.places);
                 }
@@ -74,12 +84,13 @@ impl Search<'_> {
     }
 
     /// The names of the symbol that are open in files of frameworks. Those for which nothing there says where they come
-    /// from are left to [`unimported`](Self::unimported).
+    /// from are left to [`unimported`](Self::unimported). `is_member`: the symbol is a member of a type or an object.
     pub(super) fn pages(
         &self,
         compiler: &mut Compiler,
         around: Around,
         names: &Names,
+        is_member: bool,
     ) -> Result<Vec<Open>, Failure> {
         let files = names.files.difference(&names.unimported);
         let files = files.filter(|file| is_mixed(file));
@@ -104,7 +115,17 @@ impl Search<'_> {
                 let named = places
                     .iter()
                     .filter(|place| !is_read || can_be_code(&file.tree, place, reach));
-                open.extend(named.map(|place| (home, text.from_utf16(place.start))));
+                let named = named.map(|place| (text.from_utf16(place.start), place.end));
+                let mut named: Vec<_> = named.collect();
+                if is_member && !named.is_empty() {
+                    let script = match &pages.scripts[home] {
+                        script if script == module => file.clone(),
+                        script => compiler.tree_of(script)?,
+                    };
+                    let page = Declared::new(home, text.as_str(), &script.tree, &file.tree);
+                    named.retain(|(at, end)| !page.has(*at, *end));
+                }
+                open.extend(named.into_iter().map(|(at, _)| (home, at)));
             }
         }
         let open = open.into_iter().map(|(file, at)| {

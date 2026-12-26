@@ -1,0 +1,180 @@
+=== package.json
+{ "name": "shop" }
+=== tsconfig.json
+{
+  "compilerOptions": {
+    "strict": true, "module": "esnext", "moduleResolution": "bundler", "target": "es2022", "types": [], "allowJs": true,
+    "noEmit": true
+  }
+}
+=== src/cart.ts
+export interface Cart { total: number; } // is:Cart/total
+=== src/all.ts
+// With this every page can have a cart, also without an import.
+import type { Cart } from "./cart";
+declare global {
+  interface Window { shop: Cart }
+  interface CartProps extends Cart { note?: string }
+  function isCart(one: unknown): one is Cart;
+}
+=== src/common.js
+class Basket { static total = 1; } // is:Basket/total
+module.exports = Basket;
+=== src/Own.vue
+<script setup lang="ts">
+interface Props { total?: number; rows?: any[] }
+const props = withDefaults(defineProps<Props>(), { total: 1 });
+const sum = (props.total ?? 0) + 1;
+const first = props.rows![0].total; // open:Cart/total
+save({ total: 1 }); // open:Cart/total
+</script>
+<template>
+  <p :title="String(total)" @click="$emit('pick', total)">{{ total }} in total</p>
+  <p v-for="row in rows">{{ row.total }}</p> <!-- open:Cart/total -->
+  <p v-for="{ total } in rows">1</p> <!-- open:Cart/total -->
+  <Row :total /> <!-- open:Cart/total -->
+  <Row :sum="total" />
+</template>
+=== src/Typed.vue
+<script setup lang="ts">
+defineProps<CartProps>();
+const add = (total: number) => total + 1;
+</script>
+<template>
+  <p>{{ total }}</p> <!-- open:Cart/total -->
+</template>
+=== src/Another.vue
+<script setup lang="ts">
+interface Props extends CartProps { total: number }
+defineProps<Props>();
+</script>
+<template>
+  <p>{{ total }}</p>
+</template>
+=== src/Both.vue
+<script setup lang="ts">
+defineProps<{ total: number } & CartProps>();
+</script>
+<template>
+  <p>{{ total }}</p> <!-- open:Cart/total -->
+</template>
+=== src/Listed.vue
+<script lang="ts">
+export default defineComponent({ props: { total: Number }, data: () => window.shop });
+</script>
+<template>
+  <p>{{ total }}</p>
+</template>
+=== src/Data.vue
+<script lang="ts">
+export default defineComponent({ data: () => window.shop });
+</script>
+<template>
+  <p>{{ total }}</p> <!-- open:Cart/total -->
+</template>
+=== src/Variable.vue
+<script setup lang="ts">
+const { total } = window.shop; // open:Cart/total
+</script>
+<template>
+  <p>{{ total }}</p>
+</template>
+=== src/Imported.vue
+<script setup lang="ts">
+import { total } from "./common"; // open:Basket/total open:Cart/total
+const row: { total: number } = { total }; // open:Basket/total open:Cart/total
+defineProps<{ total: number }>();
+</script>
+<template>
+  <p>{{ total }}</p> <!-- open:Basket/total open:Cart/total -->
+</template>
+=== src/Global.vue
+<script lang="ts">
+declare global { interface Shop { total: number } } // open:Cart/total
+interface Row { total: number }
+</script>
+=== src/Broken.vue
+<script setup lang="ts">
+const total = 1; // open:Cart/total
+const = {
+</script>
+<template>
+  <p>{{ total }}</p> <!-- open:Cart/total -->
+</template>
+=== src/Own.svelte
+<script lang="ts">
+  let { total, rows }: { total: number; rows: any[] } = $props();
+  const sum = total + 1;
+</script>
+<p title={String(total)}>{total}</p>
+<Row {total} /> <!-- open:Cart/total -->
+{#each rows as row}{row.total}{/each} <!-- open:Cart/total -->
+=== src/Typed.svelte
+<script lang="ts">
+  let { total }: CartProps = $props(); // open:Cart/total
+</script>
+<p>{total}</p>
+=== src/Own.astro
+---
+interface Props { total: number; rows: any[] }
+const { total, rows } = Astro.props;
+---
+<p>{total} of {Astro.props.total}</p>
+<p>{rows.map((row) => row.total)}</p> <!-- open:Cart/total -->
+=== src/Typed.astro
+---
+type Props = CartProps;
+const { total } = Astro.props; // open:Cart/total
+---
+<p>{total}</p>
+=== src/own.mdx
+export const total = 1
+
+This is the {total} of all.
+
+This is another one: {props.total} {/* open:Cart/total */}
+=== src/Inner.vue
+<script setup lang="ts">
+// Further inside another variable can have the same name.
+interface Row { total: number }
+const row: Row = { total: 1 }, line: Row = row, one: Row = line;
+const show = (row: CartProps) => row.total; // open:Cart/total
+const sum = one.total;
+defineProps<{ carts: any[] }>();
+</script>
+<template>
+  <p v-for="line in carts">{{ line.total }}</p> <!-- open:Cart/total -->
+  <p>{{ one.total }}</p>
+</template>
+=== src/InnerType.vue
+<script setup lang="ts">
+interface Row { total: number }
+function show<Row extends CartProps>(row: Row) {
+  return row.total; // open:Cart/total
+}
+</script>
+=== src/Asked.vue
+<script setup lang="ts">
+interface Row { total: number }
+const row: Row = { total: 1 }, line: Row = { total: 2 };
+if (isCart(row)) save(row.total); // open:Cart/total
+</script>
+<template>
+  <p v-if="isCart(line)">{{ line.total }}</p> <!-- open:Cart/total -->
+</template>
+=== src/Inner.svelte
+<script lang="ts">
+  interface Row { total: number }
+  const row: Row = { total: 1 }, line: Row = { total: 2 }, one: Row = { total: 3 };
+  let { carts }: { carts: any[] } = $props();
+</script>
+{#each carts as row}{row.total}{/each} <!-- open:Cart/total -->
+{#snippet show(line: CartProps)}{line.total}{/snippet} <!-- open:Cart/total -->
+{#each carts as cart}{one.total}{/each}
+=== src/Inner.astro
+---
+interface Row { total: number }
+const row: Row = { total: 1 }, line: Row = { total: 2 };
+---
+<p>{window.carts.map((row) => row.total)}</p> <!-- open:Cart/total -->
+<p>{line.total}</p>

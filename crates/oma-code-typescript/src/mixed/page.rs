@@ -141,14 +141,7 @@ impl Page<'_> {
             _ => ["{0,", "}"],
         };
         self.canvas.take(code.clone(), brackets);
-        let words: &[&str] = match word {
-            "#each" => &["as"],
-            "#await" => &["then", "catch"],
-            _ => &[],
-        };
-        let inside = &self.text[code.clone()];
-        // It is the last one in `{#each carts as Cart[] as cart}`.
-        if let Some(word) = outside(inside, words).last() {
+        if let Some(word) = behind(word, &self.text[code.clone()]) {
             let comma = format!("{:1$}", ",", word.len());
             self.canvas.put(code.start + word.start, &comma);
         }
@@ -247,8 +240,20 @@ impl Page<'_> {
     }
 }
 
+/// Behind what in a block with this word Svelte declares something: `as` in `{#each carts as cart}`, `then` in
+/// `{#await cart then it}`.
+pub fn behind(word: &str, inside: &str) -> Option<Range<usize>> {
+    let words: &[&str] = match word {
+        "#each" => &["as"],
+        "#await" => &["then", "catch"],
+        _ => &[],
+    };
+    // It is the last one in `{#each carts as Cart[] as cart}`.
+    outside(inside, words).last()
+}
+
 /// The word of Svelte that says what follows: `#if`, `:else if`, `@html`, `/each`. In `{/a/.test(b)}` there is none.
-fn word_of_svelte(inside: &str) -> &str {
+pub fn word_of_svelte(inside: &str) -> &str {
     let is_comment = inside.starts_with("//") || inside.starts_with("/*");
     if is_comment || !inside.starts_with(['#', ':', '@', '/']) {
         return "";

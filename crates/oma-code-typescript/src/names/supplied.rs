@@ -7,11 +7,13 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use oma_code_core::{Language, ProjectPath, Word};
+use serde_json::Value;
 
 use super::{Finder, Names};
 use crate::disk::{bare, name};
 use crate::graph::{Modules, is_mixed};
 use crate::mixed::other_name;
+use crate::own::package;
 use crate::statements::{DEFAULT, Reader, Token, in_name};
 
 impl Finder<'_> {
@@ -119,59 +121,105 @@ impl Finder<'_> {
         })
     }
 
-    /// All apps in `apps` that are in `homes`, are Nuxt auto `layers/*` children/parents of one, or name one in
-    /// their settings, computed transitively (`app -> layerA -> layerB`).
+    /// These packages, and all apps that know one of them, also by way of another app: `app -> layerA -> layerB`.
     fn near(
         &self,
         apps: &BTreeMap<ProjectPath, Vec<&ProjectPath>>,
         homes: &BTreeSet<ProjectPath>,
     ) -> BTreeSet<ProjectPath> {
-        let own = self.graph.own();
         let mut near = homes.clone();
         let mut frontier: Vec<ProjectPath> = homes.iter().cloned().collect();
         while !frontier.is_empty() {
-            let names: Vec<String> = frontier
-                .iter()
-                .flat_map(|home| {
-                    let folder = Some(home.name().to_owned()).filter(|name| !name.is_empty());
-                    folder.into_iter().chain(own.called(home))
-                })
-                .collect();
-            let words: Vec<_> = names
-                .iter()
-                .map(|word| Word::new(word, Language::TypeScript))
-                .collect();
-            let mut next = Vec::new();
-            for (app, files) in apps {
-                if near.contains(app) {
-                    continue;
-                }
-                let is_layer = frontier
-                    .iter()
-                    .any(|home| is_auto_layer(app, home) || is_auto_layer(home, app));
-                if is_layer || self.mentions(app, files, &words) {
-                    near.insert(app.clone());
-                    next.push(app.clone());
-                }
-            }
+            let others = apps.iter().filter(|(app, _)| !near.contains(app));
+            let knowing = others.filter(|(app, files)| self.knows(app, files, &frontier));
+            let next: Vec<_> = knowing.map(|(app, _)| app.clone()).collect();
+            near.extend(next.iter().cloned());
             frontier = next;
         }
         near
     }
 
-    /// Does `app`'s top-level config or `package.json` mention any of `words`?
-    fn mentions(&self, app: &ProjectPath, files: &[&ProjectPath], words: &[Word<'_>]) -> bool {
-        if words.is_empty() {
-            return false;
+    /// Does an app get something from one of these packages? It is a layer of one or has one as a layer, or its
+    /// `package.json` or a file beside that names one.
+    fn knows(&self, app: &ProjectPath, files: &[&ProjectPath], homes: &[ProjectPath]) -> bool {
+        let is_layer = |home: &ProjectPath| is_auto_layer(app, home) || is_auto_layer(home, app);
+        if homes.iter().any(is_layer) {
+            return true;
         }
+        let own = self.graph.own();
+        let called = homes.iter().map(|home| (home.name(), own.called(home)));
+        let called: Vec<_> = called.collect();
+        let is_one = |path: &str| {
+            let mut called = called.iter();
+            called.any(|(folder, name)| leads_to(path, folder, name.as_deref()))
+        };
+        // `../../packages/*/src` means each of these folders.
+        let has_one = |path: &str| {
+            let front = path
+                .split_once('*')
+                .and_then(|(front, _)| front.rsplit_once('/'));
+            let folder = front.and_then(|(folder, _)| app.join(folder).ok());
+            folder.is_some_and(|folder| homes.iter().any(|home| home.is_within(&folder)))
+        };
         let package = app.join("package.json").ok();
-        let beside = files.iter().filter(|file| file.folder() == *app);
-        let mut beside = beside.copied().chain(&package);
-        beside.any(|file| {
-            let text = self.texts.text(file);
-            words.iter().any(|word| word.is_in(text.as_str()))
-        })
+        let package = package.map(|file| self.texts.text(&file));
+        let package = package.and_then(|text| serde_json::from_str::<Value>(text.as_str()).ok());
+        let asked = package.iter().filter_map(Value::as_object).flatten();
+        let mut asked = asked.filter(|(field, _)| !ABOUT.contains(&field.as_str()));
+        let mut beside = files.iter().filter(|file| file.folder() == *app);
+        asked.any(|(_, value)| has_text(value, &|text| paths(text).any(is_one)))
+            || beside.any(|file| {
+                let text = self.texts.text(file);
+                paths(text.as_str()).any(|path| is_one(path) || has_one(path))
+            })
     }
+}
+
+/// What a `package.json` says about its own package, and not about others.
+const ABOUT: [&str; 7] = [
+    "author",
+    "bugs",
+    "description",
+    "homepage",
+    "keywords",
+    "name",
+    "repository",
+];
+
+/// Is one of the texts in this value like this, or one of its keys?
+fn has_text(value: &Value, is: &dyn Fn(&str) -> bool) -> bool {
+    match value {
+        Value::String(text) => is(text),
+        Value::Array(all) => all.iter().any(|one| has_text(one, is)),
+        Value::Object(all) => all.iter().any(|(key, one)| is(key) || has_text(one, is)),
+        _ => false,
+    }
+}
+
+/// What can be a path or the name of a package in this text.
+fn paths(text: &str) -> impl Iterator<Item = &str> {
+    text.split(|sign: char| sign.is_whitespace() || "\"'`()[]{},;=".contains(sign))
+}
+
+/// Can this path or name in the settings of an app mean the package `name` in a folder that is called `folder`? With
+/// `@shop/site` nobody means `shop`.
+fn leads_to(path: &str, folder: &str, name: Option<&str>) -> bool {
+    // `file:../shop`, and a key like `shop:`
+    let path = path.trim_end_matches(':');
+    let path = path.rsplit_once(':').map_or(path, |(_, path)| path);
+    let own = package(path);
+    // `workspace:@acme/shop@*`
+    let version = own.char_indices().skip(1).find(|(_, sign)| *sign == '@');
+    if Some(version.map_or(own, |(at, _)| &own[..at])) == name {
+        return true;
+    }
+    let is_scoped = path.starts_with('@') && !path.starts_with("@/");
+    let inside = if is_scoped { &path[own.len()..] } else { path };
+    // `..\\shop`, `../shop?inline`
+    !folder.is_empty()
+        && inside
+            .split(['/', '\\', '?', '#'])
+            .any(|part| part == folder)
 }
 
 /// Is `child` a direct Nuxt auto-loaded layer under `parent/layers/*`?
@@ -383,6 +431,57 @@ mod tests {
         }
         assert!(is_exported("export const type = 1", "type"));
         assert!(!is_exported("export declare type Foo = 1", "type"));
+    }
+
+    #[test]
+    fn what_the_settings_of_an_app_mean() {
+        let is_shop = |path: &str| leads_to(path, "shop", Some("@acme/shop"));
+        for path in [
+            "../shop",
+            "./layers/shop/nuxt.config",
+            "@acme/shop",
+            "@acme/shop/layer",
+            "workspace:@acme/shop@*",
+            "npm:@acme/shop@1.0.0",
+            "file:../shop",
+            "shop",
+            "shop:",
+            "@/shop",
+            "@acme/all/shop",
+            "..\\\\layers\\\\shop",
+            "../shop?inline",
+            "../shop#main",
+        ] {
+            assert!(is_shop(path), "{path}");
+        }
+        for path in [
+            "@shop/site",
+            "shop-ui",
+            "../shops",
+            "workspace:*",
+            "@other/site",
+            "",
+        ] {
+            assert!(!is_shop(path), "{path}");
+        }
+        assert!(leads_to("shop", "", Some("shop")) && !leads_to("shop/", "", None));
+        assert!(!leads_to("", "", None) && !leads_to("@", "shop", None));
+    }
+
+    #[test]
+    fn what_a_package_says_of_others() {
+        let has = |text: &str| {
+            let value = serde_json::from_str(text).unwrap();
+            has_text(&value, &|text| paths(text).any(|path| path == "../shop"))
+        };
+        for text in [
+            r#""nuxt dev --extends=../shop""#,
+            r#"[{ "a": ["../shop"] }]"#,
+            r#"{ "../shop": 1 }"#,
+        ] {
+            assert!(has(text), "{text}");
+        }
+        assert!(!has(r#"{ "a": ["../shops", 1, true, null] }"#));
     }
 
     #[test]

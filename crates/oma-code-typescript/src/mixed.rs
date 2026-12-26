@@ -13,12 +13,14 @@ use crate::references::is_end_of_text;
 use crate::statements::{DEFAULT, Reader, Token, defaults_in};
 
 mod attributes;
+mod declared;
 mod markdown;
 mod module;
 mod page;
 
 pub use attributes::can_run;
 use attributes::{Attribute, attributes, bound, end_of_comment, end_of_quote, name_of};
+pub use declared::Declared;
 pub use module::Modules;
 
 /// Who knows the symbol of a question without an import.

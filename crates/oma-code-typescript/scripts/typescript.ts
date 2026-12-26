@@ -77,6 +77,7 @@ const KINDS = [
   "AnyKeyword",
   "NeverKeyword",
   "StringKeyword",
+  "UndefinedKeyword",
   "QualifiedName",
   "ComputedPropertyName",
   "TypeParameter",
