@@ -22,7 +22,7 @@ use oma_code_core::{Language, ProjectPath, Why};
 use crate::environment::{End, Installed, layout};
 use crate::files::{Files, Module, PACKAGE, PROJECT, Where, inside, joined};
 use crate::influence::KEYWORDS;
-use crate::search_path::{self, Change, Changing, Place, When};
+use crate::search_path::{self, Change, Changing, Mode, Place, When};
 use crate::settings::Folders;
 use crate::setup::Step;
 use crate::tokens::{Import, Load, Tokens};
@@ -101,24 +101,43 @@ struct Near {
     cause: Cause,
     /// The one that is left when pytest does not put the folders of the tests in front.
     other: Cause,
-    /// Can any other one come before it, because somebody has changed their order?
+    /// Can any other one come before it, because somebody has changed their order, or can do so?
     is_open: bool,
 }
 
 impl Surroundings {
-    /// The folders from which a file can import something. When pytest does not put those of the tests in front, all that have
-    /// no other cause come last.
-    fn order(&self, is_late: bool) -> Cow<'_, [Near]> {
-        if !is_late {
-            return Cow::Borrowed(&self.near);
-        }
-        let near = self.near.iter().map(|near| Near {
-            cause: near.other,
-            ..near.clone()
-        });
-        let (mut known, others): (Vec<_>, Vec<_>) = near.partition(|near| near.cause.is_known());
-        known.extend(others);
-        Cow::Owned(known)
+    /// The folders from which a file can import something, in the order in which Python looks there when pytest has this mode.
+    fn order(&self, mode: Mode) -> Cow<'_, [Near]> {
+        let near = self.near.iter().cloned();
+        let is_package = |near: &Near| near.cause == Cause::Package;
+        let open = |near| Near {
+            is_open: true,
+            ..near
+        };
+        Cow::Owned(match mode {
+            Mode::Prepend => return Cow::Borrowed(&self.near),
+            Mode::Unknown => near.map(open).collect(),
+            // Those that have no other cause come last.
+            Mode::Importlib => {
+                let near = near.map(|near| Near {
+                    cause: near.other,
+                    ..near
+                });
+                let (packages, others): (Vec<_>, Vec<_>) = near.partition(is_package);
+                [packages, others].concat()
+            }
+            // The first `conftest.py` that pytest reads is the outermost one. Python looks into the folder of a package before
+            // that, but only when somebody has installed it, or starts `python -m pytest` there.
+            Mode::Append => {
+                let (packages, others): (Vec<_>, Vec<_>) = near.partition(is_package);
+                let packages: Vec<_> = packages.into_iter().map(open).collect();
+                let (mut last, others): (Vec<_>, Vec<_>) = others
+                    .into_iter()
+                    .partition(|near| near.cause == Cause::First);
+                last.reverse();
+                [packages, last, others].concat()
+            }
+        })
     }
 }
 
@@ -402,12 +421,13 @@ impl<'f> Around<'f> {
     /// How far this folder is from a file, among those from which it can import something. What a file puts in front of
     /// them comes first.
     pub fn distance(&self, path: &ProjectPath, folder: &ProjectPath) -> Option<(usize, usize)> {
-        let is_late = self.is_late(path);
+        let mode = self.mode(path);
         let around = self.surroundings(path);
-        let near = around.order(is_late);
+        let near = around.order(mode);
         let is_it = |change: &Change| change.folder.as_ref() == Some(folder);
         let place = |changes: &[Change]| Some(1 + changes.iter().position(is_it)?);
         let before = || self.changes_before(path, None).concat();
+        let is_late = mode.is_late();
         let all = is_late.then(|| [before(), self.settings_for(path)].concat());
         if let Some(place) = all.and_then(|all| place(&all)) {
             return Some((0, place));
@@ -1649,8 +1669,8 @@ impl<'f> Around<'f> {
             folder.any(|folder| self.has_name(folder, module[0]))
         });
         // Another order of the usual ones makes a difference when several of them have the module.
-        let is_late = self.is_late(path);
-        let is_other = is_late && {
+        let mode = self.mode(path);
+        let is_other = mode != Mode::Prepend && {
             let having = around.near.iter();
             let having = having.filter(|near| self.has_name(&near.folder, module[0]));
             having.count() > 1
@@ -1693,9 +1713,9 @@ impl<'f> Around<'f> {
                 is_open,
             });
         };
-        let near = around.order(is_late);
+        let near = around.order(mode);
         let (first, others) = near.split_at(near.len().min(1));
-        if is_late {
+        if mode.is_late() {
             front.append(&mut behind);
             front.append(&mut settings);
         }
@@ -1724,7 +1744,17 @@ impl<'f> Around<'f> {
                     }
                 }
             }
-            all.extend(folders.into_iter().map(|near| Near { is_open, ..near }));
+            all.extend(folders.into_iter().map(|near| Near {
+                is_open: is_open || near.is_open,
+                ..near
+            }));
+        }
+        // When pytest does not put the folders of the tests in front, nobody knows whether Python comes to them, and to the
+        // root, before it comes to those that a file puts at the end.
+        let mut ends = last.iter().filter_map(|change| change.folder.as_ref());
+        if mode.is_late() && ends.any(|folder| self.has_name(folder, module[0])) {
+            let near = all.iter_mut().filter(|near| near.cause != Cause::Given);
+            near.for_each(|near| near.is_open = true);
         }
         // At the end the first one that came there comes first, and behind what Python has itself.
         last.reverse();
@@ -1740,6 +1770,10 @@ impl<'f> Around<'f> {
         }
         for folder in having.into_iter().filter(|_| is_open) {
             add(&mut all, folder, Cause::Guess, true);
+        }
+        // Then Python looks beside a test only when somebody starts it there.
+        if mode == Mode::Importlib {
+            all.sort_by_key(|near| near.cause == Cause::Unknown);
         }
         let mut known = HashSet::new();
         all.retain(|near| known.insert(near.folder.clone()));
@@ -1785,9 +1819,12 @@ impl<'f> Around<'f> {
         around.of_tests.get_or_init(find)
     }
 
-    /// Is it a test whose folder pytest does not put in front?
-    fn is_late(&self, path: &ProjectPath) -> bool {
-        is_test(path.name()) && self.settings_of_tests(&self.surroundings(path)).is_late
+    /// What pytest does with the folder of this file. Nobody knows who starts another file than a test.
+    fn mode(&self, path: &ProjectPath) -> Mode {
+        match is_test(path.name()) {
+            true => self.settings_of_tests(&self.surroundings(path)).mode,
+            false => Mode::Prepend,
+        }
     }
 
     /// Can somebody have changed the folders in which Python looks for what this file names? Hardly any file has to look closer.
@@ -2832,6 +2869,14 @@ mod tests {
             ("PUT\nimport_module('st' 'ock')\n", app),
             ("PUT\nimport_module('st' + 'ock')\n", app),
             ("NAME = 'st' + 'ock'\nPUT\nimport_module(NAME)\n", app),
+            ("NAME = 'st'\nPUT\nimport_module(f'{NAME}ock')\n", app),
+            // It can be one of several.
+            ("PUT\nimport_module('stock' if sys else 'far')\n", app),
+            ("PUT\nimport_module('far' if sys else 'stock')\n", app),
+            (
+                "NAME, FAR = 'stock', 'far'\nPUT\nimport_module(NAME)\n",
+                app,
+            ),
             (
                 "for name in names:\n    PUT\n    import_module(name)\n",
                 own,
@@ -3047,22 +3092,69 @@ mod tests {
         }
         let usual = "[pytest]\n";
         let late = "[pytest]\naddopts = --import-mode=importlib\n";
+        let last = "[pytest]\naddopts = --import-mode=append\n";
         let put = "import sys\nsys.path.insert(0, 'app')\n";
         let put = ("tests/conftest.py", put, None);
+        let end = "import sys\nsys.path.append('app')\n";
+        let [end, near_end] = ["conftest.py", "tests/conftest.py"].map(|file| (file, end, None));
+        let package = ("tests/__init__.py", "", None);
+        let [root_or_own, own_or_root] = [
+            "`stock` can be stock.py or tests/stock.py here",
+            "`stock` can be tests/stock.py or stock.py here",
+        ];
+        let [root_or_app, own_or_app] = [
+            "`stock` can be stock.py or app/stock.py here",
+            "`stock` can be tests/stock.py or app/stock.py here",
+        ];
         for (settings, others, needed) in [
             // Most people start it in the root.
             (usual, &[root, own][..], "tests"),
             (late, &[root, own], ""),
             (late, &[own], ""),
+            (late, &[root, own, package], ""),
+            // Only `python -m pytest` puts the root in front, and then the folder of the test is at the end.
+            (last, &[root, own], root_or_own),
+            (last, &[root, own, conftest], ""),
+            (last, &[root, own, package], ""),
+            (last, &[own], ""),
             // What a `conftest.py` does comes before that.
             (usual, &[own, app, put], ""),
             (late, &[own, app, put], "app"),
+            (last, &[own, app, put], "app"),
+            // Unless it puts the folder at the end.
+            (late, &[own, app, near_end], "app"),
+            (late, &[root, app, end], root_or_app),
+            (last, &[own, app, near_end], own_or_app),
+            (last, &[root, own, end], ""),
         ] {
             is_first("pytest.ini", settings, others, needed);
         }
         // These settings count only when pytest starts somewhere below them.
-        let near = ("tests/pytest.ini", usual, None);
-        is_first("pytest.ini", late, &[root, own, near], "tests");
+        let near = |settings| ("tests/pytest.ini", settings, None);
+        for (settings, others, needed) in [
+            (late, &[root, own, near(usual)][..], own_or_root),
+            (usual, &[root, own, near(late)], own_or_root),
+            (late, &[root, own, near(late)], ""),
+            (
+                "[pytest]\npythonpath = app\naddopts = --import-mode=importlib\n",
+                &[own, app, near(usual)],
+                own_or_app,
+            ),
+            ("[tox]\n", &[root, own, near(late)], own_or_root),
+            ("[tox]\n", &[root, own, near(usual)], "tests"),
+        ] {
+            is_first("tox.ini", settings, others, needed);
+        }
+        // Both say the same.
+        let [far, near] = ["app", "../app"].map(|folder| {
+            format!("[pytest]\npythonpath = {folder}\naddopts = --import-mode=importlib\n")
+        });
+        is_first(
+            "pytest.ini",
+            &far,
+            &[own, app, ("tests/pytest.ini", &near, None)],
+            "app",
+        );
     }
 
     /// Others run before the file: what it imports, the packages around it, and for a test every `conftest.py` above it.

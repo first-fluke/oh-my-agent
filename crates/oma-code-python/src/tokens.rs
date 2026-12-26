@@ -1,11 +1,15 @@
 //! A Python file as tokens. This is enough to say what a name does at a place; what it means is for `ty`.
 
+mod loads;
+
 use std::collections::{HashMap, HashSet};
 use std::iter;
 use std::ops::Range;
 use std::sync::{Arc, OnceLock};
 
 use oma_code_core::SourceText;
+
+pub use loads::{LOADERS, Load};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
@@ -114,21 +118,6 @@ impl Import {
     pub fn is_from(&self) -> bool {
         self.dots > 0 || !self.module.is_empty()
     }
-}
-
-/// Functions that get the name of a module as a text and give back the module.
-pub const LOADERS: [&str; 3] = ["import_module", "importorskip", "__import__"];
-/// So many names of texts lead from one to the next at most.
-const TEXTS: usize = 5;
-
-/// A call of one of the [`LOADERS`], which is as good as an import.
-#[derive(Debug)]
-pub struct Load {
-    /// The first token of the argument with the name of the module.
-    pub argument: usize,
-    /// The names that this can be, as in `import_module("shop.cart")`. For `import_module(NAME)` that is each one that the
-    /// file gives to `NAME`.
-    pub modules: Vec<String>,
 }
 
 /// Where a file binds a name.
@@ -313,105 +302,6 @@ impl Tokens {
             .names
             .iter()
             .find_map(|(parts, alias)| (*alias == Some(token)).then(|| parts.last().copied())?)
-    }
-
-    /// The names under which the file can call the [`LOADERS`]: also `load` behind `from importlib import import_module as load`
-    /// or `load = importlib.import_module`.
-    pub fn loaders(&self) -> Vec<&str> {
-        let is_loader = |at: usize| LOADERS.contains(&self.text(at));
-        let imported = self.imports.iter().flat_map(|import| &import.names);
-        let imported = imported.filter(|(parts, _)| is_loader(parts[0]));
-        let imported = imported.filter_map(|(_, alias)| *alias);
-        let given = (0..self.len()).filter(|at| is_loader(*at) && self.is(*at + 1, ""));
-        let given = given.filter(|at| self.before(self.value(*at + 1)) == "=");
-        let given = given.map(|at| self.statement(at));
-        let given = given.filter(|name| self.is(*name + 1, "="));
-        let others = imported.chain(given).map(|name| self.text(name));
-        LOADERS.into_iter().chain(others).collect()
-    }
-
-    /// The calls of the [`LOADERS`].
-    pub fn loaded(&self) -> &[Load] {
-        self.loaded.get_or_init(|| {
-            let source = self.source.as_str();
-            if !LOADERS.iter().any(|name| source.contains(name)) {
-                return vec![];
-            }
-            let loaders = self.loaders();
-            let is_call = |at: &usize| {
-                self.is(*at, "(")
-                    && loaders.contains(&self.before(*at))
-                    && self.function(*at).is_none()
-            };
-            let brackets = (0..self.len()).filter(is_call);
-            let all = brackets.filter_map(|bracket| self.load(bracket));
-            all.collect()
-        })
-    }
-
-    /// The call with this bracket. Nothing when it has no end.
-    fn load(&self, bracket: usize) -> Option<Load> {
-        let mut inside = self.around(bracket);
-        let named = inside.find(|at| {
-            matches!(self.text(*at), "name" | "modname")
-                && self.is(at + 1, "=")
-                && self.bracket(*at) == Some(bracket)
-        });
-        let argument = named.map_or(bracket + 1, |name| name + 2);
-        let whole = argument..self.end_of_part(argument, &[",", ")"])?;
-        let values = if whole.len() == 1 && self.is_name(argument) {
-            self.values(self.text(argument))
-        } else {
-            vec![whole]
-        };
-        let modules = values.into_iter();
-        let modules = modules.filter_map(|value| self.joined(value, TEXTS));
-        Some(Load {
-            argument,
-            modules: modules.collect(),
-        })
-    }
-
-    /// What stands behind `NAME =`, wherever a statement begins with this name.
-    fn values(&self, name: &str) -> Vec<Range<usize>> {
-        let begins = (0..self.len()).filter(|at| self.is(*at, name) && self.statement(*at) == *at);
-        let values = begins.filter_map(|begin| {
-            let mut all = self.around(begin);
-            let end = all.end;
-            let sign = all.rfind(|at| self.is(*at, "=") && self.bracket(*at).is_none());
-            sign.map(|sign| sign + 1..end)
-        });
-        values.collect()
-    }
-
-    /// The text that an expression gives when nothing but texts and names of texts stand in it: `"shop" ".cart"`,
-    /// `SHOP + ".cart"`.
-    fn joined(&self, all: Range<usize>, depth: usize) -> Option<String> {
-        let source = self.source.as_str();
-        // One like `f"shop.{name}"` is no token.
-        let is_missed = |at: usize| {
-            let next = self.all.get(at);
-            let next = next.map_or(source.len(), |next| next.from as usize);
-            source[self.range(at - 1).end..next].contains(['"', '\''])
-        };
-        if (all.start..=all.end).any(is_missed) {
-            return None;
-        }
-        let mut text = String::new();
-        for at in all {
-            match self.kind(at)? {
-                Kind::Text if !self.is_bytes(at) => text += &source[self.content(at)],
-                Kind::Name if depth > 0 && !self.is(at + 1, "(") => {
-                    let [value] = &self.values(self.text(at))[..] else {
-                        return None;
-                    };
-                    text += &self.joined(value.clone(), depth - 1)?;
-                }
-                Kind::Sign if matches!(self.text(at), "+" | "(" | ")") => {}
-                _ => return None,
-            }
-        }
-        (!text.contains('\\')).then_some(text)
     }
 
     /// Does an import begin at this offset, or the argument of a call that is as good as one?
