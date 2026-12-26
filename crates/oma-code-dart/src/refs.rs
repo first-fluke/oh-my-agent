@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 use oma_code_core::{
-    Answer, Context, Found, Language, Open, Place, ProjectPath, Reason, Refusal, SourceText,
+    Answer, Context, Flag, Found, Language, Open, Place, ProjectPath, Reason, Refusal, SourceText,
     Symbol, Use, UseKind, Why, Word,
 };
 
@@ -19,7 +19,7 @@ use crate::packages::Choices;
 use crate::programs::Programs;
 use crate::project::{Project, Whose};
 use crate::refs::generated::{Listed, Missing};
-use crate::scope::class_of;
+use crate::scope::{class_of, declared_with};
 use crate::syntax::arena::Arena;
 use crate::syntax::ast::{Class, ClassKind, Flags, Kind, N, Ns};
 use crate::syntax::parser::Mistake;
@@ -40,9 +40,15 @@ pub fn references(context: &Context, symbol: &Symbol, named_sdk: Option<&str>) -
     }
     let arena = Arena::default();
     let mut names = vec![arena.text(name)];
+    let mut world = World::new(&arena, context, Some(arena.list(&names)), named_sdk);
+    // What the outline of a file does not have is most often declared in a function.
+    let is_inside = symbol.flags.contains(&Flag::Local);
+    if is_inside && target(&world, &names, symbol).is_some_and(is_local) {
+        let files = with_names(&world, &names, vec![symbol.place.path.clone()]);
+        return Search::new(&world, symbol, &names, files, Vec::new(), None)?.run();
+    }
+    expect_sdk(&world, symbol);
     if name.starts_with('_') {
-        let world = World::new(&arena, context, Some(arena.list(&names)), named_sdk);
-        expect_sdk(&world, symbol);
         let library = Own::of(&world, &symbol.place.path);
         let files = with_names(&world, &names, library.files);
         let search = Search::new(&world, symbol, &names, files, library.missing, None)?;
@@ -52,9 +58,9 @@ pub fn references(context: &Context, symbol: &Symbol, named_sdk: Option<&str>) -
             return search.run();
         }
         names.extend(label);
+        world = World::new(&arena, context, Some(arena.list(&names)), named_sdk);
+        expect_sdk(&world, symbol);
     }
-    let world = World::new(&arena, context, Some(arena.list(&names)), named_sdk);
-    expect_sdk(&world, symbol);
     let listed = Listed::new(&world);
     // Where a name stands, also in comments and texts. All names are ASCII, so bytes that are no text hide none.
     let looked = context.scan(Language::Dart, |path, text| {
@@ -462,6 +468,10 @@ impl<'w, 'a> Search<'w, 'a> {
     // ---- what a name means, as far as it can mean the target
 
     fn by_scope(&mut self, number: usize, hit: N<'a>, has_copy: bool) -> Meaning<'a> {
+        if matches!(self.aim, Aim::Local) && self.world.lexical(hit.word(), hit).is_none() {
+            // Nothing around it has this name, so it comes from outside of the function.
+            return Meaning::Nothing;
+        }
         let project = &mut self.projects[number].project;
         let ours = match by_scope(project, hit, Whose::Ours) {
             // A member, a label or something else that is never declared at the top level.
@@ -539,6 +549,15 @@ impl<'w, 'a> Search<'w, 'a> {
     }
 }
 
+/// What is declared at the place of the symbol. Its file is read for these names, unless somebody has done that.
+fn target<'a>(world: &World<'a>, names: &[&str], symbol: &Symbol) -> Option<N<'a>> {
+    let home = world.own_file(&symbol.place.path);
+    world.ask(home, &places(names, world.text(home)));
+    let at = world.source(home)?.offset(symbol.place.at)?;
+    let mut hits = world.tree(home)?.hits.iter();
+    declared_by(hits.find(|hit| hit.start as usize == at)?)
+}
+
 /// What the question is about, and what is declared there: both halves of a property.
 fn aim<'a>(
     types: &mut Types<'_, 'a>,
@@ -546,12 +565,7 @@ fn aim<'a>(
     home: F<'a>,
 ) -> Result<(Aim<'a>, Ns<'a>), Refusal> {
     let world = types.project.world;
-    let at = world
-        .source(home)
-        .and_then(|text| text.offset(symbol.place.at));
-    let hits = world.tree(home).map_or(&[][..], |tree| tree.hits);
-    let name = hits.iter().find(|hit| Some(hit.start as usize) == at);
-    let Some(mut target) = name.and_then(|name| declared_by(name)) else {
+    let Some(mut target) = target(world, &[], symbol) else {
         let message = format!("nothing is declared at {}", symbol.place);
         return Err(Refusal::new(Reason::NoSymbol, message));
     };
@@ -567,16 +581,10 @@ fn aim<'a>(
         target = types.field_named(target, target.name()).unwrap_or(target);
     }
     let Some(class) = class_of(target) else {
-        let is_known_outside = target.has(Flags::NAMED)
-            || matches!(
-                target.parent().map(|around| around.kind),
-                Some(Kind::Constructor(_) | Kind::Primary(_))
-            );
-        let is_parameter = matches!(target.kind, Kind::Parameter(_)) && is_known_outside;
-        return Ok(if is_parameter {
-            (Aim::Parameter, one(target))
+        return Ok(if is_local(target) {
+            (Aim::Local, world.arena.list(&together(target)))
         } else {
-            (Aim::Local, one(target))
+            (Aim::Parameter, one(target))
         });
     };
     match target.kind {
@@ -608,6 +616,26 @@ fn aim<'a>(
             };
             Ok((aim, world.arena.list(&halves)))
         }
+    }
+}
+
+/// Is it declared in a function, and nobody outside of its file can name it? That is not so for a parameter with a
+/// label, or for one of a constructor, to which `super.x` can lead.
+fn is_local(target: N) -> bool {
+    let is_of_constructor = || {
+        let parent = target.parent().map(|around| around.kind);
+        matches!(parent, Some(Kind::Constructor(_) | Kind::Primary(_)))
+    };
+    let is_known_outside = matches!(target.kind, Kind::Parameter(_))
+        && (target.has(Flags::NAMED) || is_of_constructor());
+    around(target).is_some() && class_of(target).is_none() && !is_known_outside
+}
+
+/// The places that declare the same as this one, with itself.
+fn together<'a>(target: N<'a>) -> Vec<N<'a>> {
+    match target.kind {
+        Kind::VariablePattern { .. } => declared_with(target),
+        _ => vec![target],
     }
 }
 

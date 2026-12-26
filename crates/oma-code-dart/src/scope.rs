@@ -122,20 +122,29 @@ fn in_case<'a>(node: N<'a>, case: &Case<'a>, child: N<'a>, name: &str, found: &m
         return;
     }
     found.extend(case.pattern.iter().flat_map(|one| variables(one, name)));
-    // Cases that lead to the same body declare the same variables.
-    if let Some(Kind::Switch { cases, .. }) = node.parent().map(|parent| parent.kind)
-        && in_body
-    {
-        let above = cases.iter().rev().skip_while(|case| **case != node).skip(1);
-        for case in above {
-            match case.kind {
-                Kind::Case(case) if case.body.is_empty() => {
-                    found.extend(case.pattern.iter().flat_map(|one| variables(one, name)));
-                }
-                _ => return,
-            }
-        }
+    if in_body {
+        let above = with_same_body(node).into_iter();
+        let above = above.filter(|other| *other != node);
+        found.extend(above.flat_map(|case| in_pattern(case, name)));
     }
+}
+
+/// The cases of a `switch` that lead to the same body as this one, with itself. They declare the same variables.
+fn with_same_body<'a>(node: N<'a>) -> Vec<N<'a>> {
+    let Some(Kind::Switch { cases, .. }) = node.parent().map(|parent| parent.kind) else {
+        return vec![node];
+    };
+    let leads_on = |case: &&N| matches!(case.kind, Kind::Case(case) if case.body.is_empty());
+    let Some(at) = cases.iter().position(|case| *case == node) else {
+        return vec![node];
+    };
+    let above = cases[..at].iter().rev().take_while(leads_on).count();
+    let below = cases[at..].iter().take_while(leads_on).count();
+    cases[at - above..]
+        .iter()
+        .copied()
+        .take(above + below + 1)
+        .collect()
 }
 
 /// In the body of a constructor `this.x` and `super.x` declare nothing: there the field is meant.
@@ -178,6 +187,38 @@ fn variables<'a>(pattern: N<'a>, name: &str) -> Vec<N<'a>> {
     all_variables(pattern, &mut all);
     all.retain(|variable| variable.name() == name && name != "_");
     all
+}
+
+/// The same for the pattern of a case.
+fn in_pattern<'a>(case: N<'a>, name: &str) -> Vec<N<'a>> {
+    match case.kind {
+        Kind::Case(case) => {
+            let patterns = case.pattern.iter();
+            patterns.flat_map(|one| variables(one, name)).collect()
+        }
+        _ => Vec::new(),
+    }
+}
+
+/// Every place that declares this variable of a pattern. The alternatives of `A(:final x) || B(:final x)` declare it
+/// together, and so do the cases of a `switch` that lead to the same body.
+pub fn declared_with<'a>(variable: N<'a>) -> Vec<N<'a>> {
+    let name = variable.name();
+    let all = variable.ancestors().find_map(|node| match node.kind {
+        Kind::Case(_) => {
+            let cases = with_same_body(node).into_iter();
+            Some(cases.flat_map(|case| in_pattern(case, name)).collect())
+        }
+        Kind::If(test) | Kind::IfElement(test) => {
+            let patterns = test.pattern.iter();
+            Some(patterns.flat_map(|one| variables(one, name)).collect())
+        }
+        Kind::PatternDeclaration { pattern, .. } => Some(variables(pattern, name)),
+        _ => None,
+    });
+    // `_` declares nothing that has a name.
+    let all: Vec<N> = all.unwrap_or_default();
+    if all.is_empty() { vec![variable] } else { all }
 }
 
 /// Every variable that a pattern declares.
