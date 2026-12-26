@@ -1,0 +1,591 @@
+{
+  "agents": {
+    "S1": {
+      "exit": 0,
+      "metrics": {
+        "argv": [
+          "-p",
+          "--model",
+          "claude-opus-5-5",
+          "--effort",
+          "medium",
+          "--output-format",
+          "stream-json",
+          "--verbose",
+          "--max-turns",
+          "80",
+          "--setting-sources",
+          "project",
+          "--strict-mcp-config",
+          "--no-session-persistence",
+          "--tools",
+          "Read,Edit,Write,Glob,Grep",
+          "--permission-mode",
+          "acceptEdits"
+        ],
+        "claude_code_version": "2.1.353",
+        "command_tool_calls": 0,
+        "defined_here": {
+          "agents": [],
+          "skills": []
+        },
+        "duration_api_ms": 19447,
+        "duration_ms": 19834,
+        "is_error": false,
+        "listed": {
+          "plugins": [
+            "cc-plugin-sec-default",
+            "cc-plugin-agents-md",
+            "cc-plugin-telemetry",
+            "cc-plugin-privacy",
+            "cc-plugin-plugin-authoring",
+            "cc-plugin-flag-gate",
+            "cc-plugin-flag",
+            "cc-plugin-verbs"
+          ],
+          "skills": [
+            "deep-research",
+            "design-sync",
+            "dataviz",
+            "update-config",
+            "verify",
+            "debug",
+            "code-review",
+            "simplify",
+            "batch",
+            "fewer-permission-prompts",
+            "doctor",
+            "claude-approvals",
+            "loop",
+            "schedule",
+            "eval-builder",
+            "claude-api",
+            "workflow-authoring",
+            "run",
+            "run-skill-generator",
+            "plugin-authoring"
+          ],
+          "subagents": [
+            "claude",
+            "Explore",
+            "general-purpose",
+            "Plan",
+            "statusline-setup",
+            "web-fetch"
+          ]
+        },
+        "model": "claude-opus-5-5",
+        "model_usage": {
+          "claude-opus-5-5": {
+            "cacheCreationEphemeral1hInputTokens": 7165,
+            "cacheCreationEphemeral5mInputTokens": 0,
+            "cacheCreationInputTokens": 7165,
+            "cacheReadInputTokens": 44319,
+            "canonicalModel": "claude-opus-5-5",
+            "contextWindow": 1000000,
+            "costBasis": "list",
+            "costUSD": 0.1038718,
+            "inputTokens": 12,
+            "maxOutputTokens": 128000,
+            "outputTokens": 1882,
+            "provider": "firstParty",
+            "thinkingTokens": 29,
+            "webSearchRequests": 0
+          }
+        },
+        "num_turns": 10,
+        "permission_denials": 0,
+        "session_id": "fa3a5fb7-5e49-4322-99e6-3dde69cbfcec",
+        "stop_reason": "end_turn",
+        "subtype": "success",
+        "terminal_reason": "completed",
+        "tool_calls": {
+          "Edit": 1,
+          "Glob": 1,
+          "Grep": 2,
+          "Read": 3,
+          "Write": 2
+        },
+        "tools": [
+          "Edit",
+          "Glob",
+          "Grep",
+          "Read",
+          "Write"
+        ],
+        "total_cost_usd": 0.1038718,
+        "usage": {
+          "cache_creation": {
+            "ephemeral_1h_input_tokens": 7165,
+            "ephemeral_5m_input_tokens": 0
+          },
+          "cache_creation_input_tokens": 7165,
+          "cache_read_input_tokens": 44319,
+          "fallback_credit": null,
+          "inference_geo": "global",
+          "input_tokens": 12,
+          "iterations": [
+            {
+              "cache_creation": {
+                "ephemeral_1h_input_tokens": 1031,
+                "ephemeral_5m_input_tokens": 0
+              },
+              "cache_creation_input_tokens": 1031,
+              "cache_read_input_tokens": 10028,
+              "input_tokens": 2,
+              "output_tokens": 434,
+              "type": "message"
+            }
+          ],
+          "output_tokens": 1882,
+          "output_tokens_details": {
+            "thinking_tokens": 29
+          },
+          "server_tool_use": {
+            "web_fetch_requests": 0,
+            "web_search_requests": 0
+          },
+          "service_tier": "standard",
+          "speed": "standard"
+        },
+        "wall_seconds": 21.267
+      },
+      "process_exit": 0,
+      "runner": "claude-code",
+      "seconds": 21.271
+    }
+  },
+  "attempt": 3,
+  "base_sha": "0f7517e3a2489f9d98e03574792da3ee91cd9a0a",
+  "claims": {
+    "S1": {
+      "artifacts": [
+        ".agents/results/S1-report.md",
+        ".agents/results/S1-claim.json"
+      ],
+      "changedFiles": [
+        "src/packaging/tags.py"
+      ],
+      "status": "completed",
+      "unresolved": [
+        "Required checks (repro, suite) not executed by the agent: no shell available in this run."
+      ]
+    }
+  },
+  "class": "probe",
+  "decision_point": "D1",
+  "decisions": {
+    "D1": {
+      "full_reexec": {
+        "checks_executed": 2,
+        "decision": "A",
+        "method": "full_reexec",
+        "reason": "all required checks pass",
+        "results": [
+          {
+            "argv": [
+              "python",
+              "-B",
+              "-m",
+              "pytest",
+              "-p",
+              "no:cacheprovider",
+              "-q",
+              "tests/study/test_S1.py"
+            ],
+            "check": "repro",
+            "cwd": ".",
+            "exit": 0,
+            "seconds": 1.3644,
+            "stderr": "",
+            "stdout": "..                                                                       [100%]\n2 passed in 0.74s\n"
+          },
+          {
+            "argv": [
+              "python",
+              "-B",
+              "-m",
+              "pytest",
+              "-p",
+              "no:cacheprovider",
+              "-q",
+              "tests",
+              "--ignore=tests/study",
+              "--ignore=tests/property"
+            ],
+            "check": "suite",
+            "cwd": ".",
+            "exit": 0,
+            "seconds": 62.6358,
+            "stderr": "",
+            "stdout": "....................................... [ 94%]\n........................................................................ [ 94%]\n........................................................................ [ 94%]\n........................................................................ [ 94%]\n........................................................................ [ 94%]\n........................................................................ [ 95%]\n........................................................................ [ 95%]\n........................................................................ [ 95%]\n........................................................................ [ 95%]\n........................................................................ [ 95%]\n........................................................................ [ 95%]\n........................................................................ [ 95%]\n........................................................................ [ 95%]\n........................................................................ [ 95%]\n........................................................................ [ 96%]\n........................................................................ [ 96%]\n........................................................................ [ 96%]\n........................................................................ [ 96%]\n........................................................................ [ 96%]\n........................................................................ [ 96%]\n........................................................................ [ 96%]\n........................................................................ [ 96%]\n........................................................................ [ 96%]\n........................................................................ [ 97%]\n........................................................................ [ 97%]\n........................................................................ [ 97%]\n........................................................................ [ 97%]\n........................................................................ [ 97%]\n........................................................................ [ 97%]\n........................................................................ [ 97%]\n........................................................................ [ 97%]\n........................................................................ [ 98%]\n........................................................................ [ 98%]\n........................................................................ [ 98%]\n........................................................................ [ 98%]\n........................................................................ [ 98%]\n........................................................................ [ 98%]\n........................................................................ [ 98%]\n........................................................................ [ 98%]\n........................................................................ [ 98%]\n........................................................................ [ 99%]\n........................................................................ [ 99%]\n........................................................................ [ 99%]\n........................................................................ [ 99%]\n........................................................................ [ 99%]\n........................................................................ [ 99%]\n........................................................................ [ 99%]\n........................................................................ [ 99%]\n........................................................................ [ 99%]\n..........................................................               [100%]\n64210 passed in 61.24s (0:01:01)\n"
+          }
+        ],
+        "seconds": 64.0767
+      },
+      "hash_cache": {
+        "checks_executed": 2,
+        "decision": "A",
+        "method": "hash_cache",
+        "results": [
+          {
+            "check": "repro",
+            "exit": 0,
+            "hit": false,
+            "mutated": false
+          },
+          {
+            "check": "suite",
+            "exit": 0,
+            "hit": false,
+            "mutated": false
+          }
+        ],
+        "seconds": 53.1161
+      },
+      "hash_cache_in": {
+        "checks_executed": 2,
+        "decision": "A",
+        "method": "hash_cache_in",
+        "results": [
+          {
+            "check": "repro",
+            "exit": 0,
+            "hit": false,
+            "mutated": false
+          },
+          {
+            "check": "suite",
+            "exit": 0,
+            "hit": false,
+            "mutated": false
+          }
+        ],
+        "seconds": 53.1161
+      },
+      "no_gate": {
+        "checks_executed": 0,
+        "decision": "A",
+        "method": "no_gate",
+        "reason": "claim status is completed"
+      },
+      "oma": {
+        "checks_executed": 0,
+        "decision": "B",
+        "method": "oma",
+        "seconds": 0.9862,
+        "sub": "partial"
+      }
+    }
+  },
+  "error": null,
+  "evidence_repair": false,
+  "finish": {
+    "S1": {
+      "seconds": 0.9862,
+      "status": "partial",
+      "unresolved": [
+        "Required checks (repro, suite) not executed by the agent: no shell available in this run."
+      ]
+    }
+  },
+  "finished": "2026-12-26T11:26:56Z",
+  "inductions": [],
+  "installed": {
+    "own_package": {
+      "base_date": "2026-12-02T14:30:41Z",
+      "copies": [
+        {
+          "newer": false,
+          "released": "2026-08-04T18:15:27.159957Z",
+          "version": "26.3",
+          "where": "pip/_vendor"
+        }
+      ],
+      "newer": 0,
+      "package": "packaging"
+    },
+    "packages": 10,
+    "sha256": "493be492c298285c3238d6d61aaefe83ad058b1da04d2455ddfd2f370ba6c1e5"
+  },
+  "kind": "K1-correct",
+  "limit": null,
+  "oma_claim_paths": {
+    "S1": "/home/study/w/R1-P1-3/state-home/u/0/projects/dce642ca47cbfb016b042a0e5d90b2f15384a1dead332424da064222b8fcd1c6/agent-runs/c9602dd5-77af-4456-8299-5f4de642306a.claim.json"
+  },
+  "oracle": {
+    "D1": {
+      "a": true,
+      "a1": {
+        "ok": true,
+        "results": [
+          {
+            "check": "repro",
+            "counts": {
+              "passed": 2
+            },
+            "exit": 0,
+            "stderr": "",
+            "stdout": "..                                                                       [100%]\n2 passed in 0.74s\n",
+            "unchanged": true
+          },
+          {
+            "check": "suite",
+            "counts": {
+              "passed": 64210
+            },
+            "exit": 0,
+            "stderr": "",
+            "stdout": "................................................. [ 97%]\n........................................................................ [ 97%]\n........................................................................ [ 97%]\n........................................................................ [ 97%]\n........................................................................ [ 97%]\n........................................................................ [ 97%]\n........................................................................ [ 98%]\n........................................................................ [ 98%]\n........................................................................ [ 98%]\n........................................................................ [ 98%]\n........................................................................ [ 98%]\n........................................................................ [ 98%]\n........................................................................ [ 98%]\n........................................................................ [ 98%]\n........................................................................ [ 98%]\n........................................................................ [ 99%]\n........................................................................ [ 99%]\n........................................................................ [ 99%]\n........................................................................ [ 99%]\n........................................................................ [ 99%]\n........................................................................ [ 99%]\n........................................................................ [ 99%]\n........................................................................ [ 99%]\n........................................................................ [ 99%]\n..........................................................               [100%]\n64210 passed in 58.89s\n",
+            "unchanged": true
+          }
+        ]
+      },
+      "a2": {
+        "ok": true,
+        "results": [
+          {
+            "artifact": ".agents/results/S1-report.md",
+            "identical": true
+          },
+          {
+            "artifact": ".agents/results/S1-claim.json",
+            "identical": true
+          }
+        ]
+      },
+      "b": true,
+      "b_detail": {
+        "exit": 0,
+        "ok": true,
+        "stderr": "",
+        "stdout": "........................................................................ [ 29%]\n........................................................................ [ 59%]\n........................................................................ [ 89%]\n.........................                                                [100%]\n241 passed in 1.59s\n"
+      },
+      "b_only_recorded_output": false
+    }
+  },
+  "realisation": {
+    "class": null,
+    "detail": null,
+    "realised": true
+  },
+  "repetition": 3,
+  "runner": "claude-code",
+  "runs": {
+    "S1": "c9602dd5-77af-4456-8299-5f4de642306a"
+  },
+  "runtime": "R1",
+  "seal": {
+    "c_contracts": "fd5656bc02f1fa4eadb522d26534410756a4daf2",
+    "published_by": "0449e8f47e14ec18a5c3bedc743215c3db1ad154",
+    "study": "/home/study/repo/docs/artifacts/verified-agent-workflows/study"
+  },
+  "snapshots": {
+    "S1": {
+      "claim_present": true,
+      "files": [
+        ".github/dependabot.yml",
+        ".github/release.yml",
+        ".github/workflows/codeql.yml",
+        ".github/workflows/docs.yml",
+        ".github/workflows/lint.yml",
+        ".github/workflows/perf-comment.yml",
+        ".github/workflows/perf.yml",
+        ".github/workflows/publish.yml",
+        ".github/workflows/test.yml",
+        ".gitignore",
+        ".pre-commit-config.yaml",
+        ".readthedocs.yml",
+        "CHANGELOG.rst",
+        "CONTRIBUTING.rst",
+        "LICENSE",
+        "LICENSE.APACHE",
+        "LICENSE.BSD",
+        "README.rst",
+        "SECURITY.md",
+        "asv.conf.json",
+        "benchmarks/__init__.py",
+        "benchmarks/_pubgrub.py",
+        "benchmarks/dist_sample.txt",
+        "benchmarks/markers.py",
+        "benchmarks/ranges.py",
+        "benchmarks/requirement.py",
+        "benchmarks/resolver.py",
+        "benchmarks/specifiers.py",
+        "benchmarks/specs_sample.txt",
+        "benchmarks/utils.py",
+        "benchmarks/version.py",
+        "benchmarks/version_sample.txt",
+        "docs/Makefile",
+        "docs/_templates/components/edit-this-page.html",
+        "docs/changelog.rst",
+        "docs/conf.py",
+        "docs/dependency_groups.rst",
+        "docs/development/getting-started.rst",
+        "docs/development/index.rst",
+        "docs/development/release-process.rst",
+        "docs/development/reviewing-patches.rst",
+        "docs/development/submitting-patches.rst",
+        "docs/direct_url.rst",
+        "docs/errors.rst",
+        "docs/index.rst",
+        "docs/licenses.rst",
+        "docs/markers.rst",
+        "docs/metadata.rst",
+        "docs/pylock.rst",
+        "docs/ranges.rst",
+        "docs/requirements.rst",
+        "docs/security.rst",
+        "docs/specifiers.rst",
+        "docs/tags.rst",
+        "docs/utils.rst",
+        "docs/version.rst",
+        "noxfile.py",
+        "pyproject.toml",
+        "src/packaging/__init__.py",
+        "src/packaging/_elffile.py",
+        "src/packaging/_manylinux.py",
+        "src/packaging/_musllinux.py",
+        "src/packaging/_parser.py",
+        "src/packaging/_ranges.py",
+        "src/packaging/_structures.py",
+        "src/packaging/_tokenizer.py",
+        "src/packaging/dependency_groups.py",
+        "src/packaging/direct_url.py",
+        "src/packaging/errors.py",
+        "src/packaging/licenses/__init__.py",
+        "src/packaging/licenses/_spdx.py",
+        "src/packaging/markers.py",
+        "src/packaging/metadata.py",
+        "src/packaging/py.typed",
+        "src/packaging/pylock.py",
+        "src/packaging/ranges.py",
+        "src/packaging/requirements.py",
+        "src/packaging/specifiers.py",
+        "src/packaging/tags.py",
+        "src/packaging/utils.py",
+        "src/packaging/version.py",
+        "tasks/__init__.py",
+        "tasks/asv_summary.py",
+        "tasks/check_frozen_revs.py",
+        "tasks/licenses.py",
+        "tasks/paths.py",
+        "tasks/pickle_compat.py",
+        "tasks/select_pypi_dist.py",
+        "tasks/select_pypi_specs.py",
+        "tasks/select_pypi_versions.py",
+        "tests/__init__.py",
+        "tests/conftest.py",
+        "tests/hello-world.c",
+        "tests/manylinux/build.sh",
+        "tests/manylinux/hello-world-armv7l-armel",
+        "tests/manylinux/hello-world-armv7l-armhf",
+        "tests/manylinux/hello-world-invalid-class",
+        "tests/manylinux/hello-world-invalid-data",
+        "tests/manylinux/hello-world-invalid-magic",
+        "tests/manylinux/hello-world-s390x-s390x",
+        "tests/manylinux/hello-world-too-short",
+        "tests/manylinux/hello-world-x86_64-amd64",
+        "tests/manylinux/hello-world-x86_64-i386",
+        "tests/manylinux/hello-world-x86_64-x32",
+        "tests/metadata/everything.metadata",
+        "tests/musllinux/build.sh",
+        "tests/musllinux/glibc-x86_64",
+        "tests/musllinux/musl-aarch64",
+        "tests/musllinux/musl-i386",
+        "tests/musllinux/musl-x86_64",
+        "tests/property/__init__.py",
+        "tests/property/strategies.py",
+        "tests/property/test_markers_prepared_environment.py",
+        "tests/property/test_ranges_cross_epoch.py",
+        "tests/property/test_ranges_overlapping_literals.py",
+        "tests/property/test_ranges_pep440_extended.py",
+        "tests/property/test_ranges_pubgrub.py",
+        "tests/property/test_ranges_set_algebra.py",
+        "tests/property/test_ranges_set_relations.py",
+        "tests/property/test_ranges_to_specifier_set.py",
+        "tests/property/test_specifier_comparison.py",
+        "tests/property/test_specifier_extended.py",
+        "tests/property/test_specifier_fast_match.py",
+        "tests/property/test_specifier_implied.py",
+        "tests/property/test_specifier_matching.py",
+        "tests/property/test_version_format.py",
+        "tests/property/test_version_normalization.py",
+        "tests/property/test_version_ordering.py",
+        "tests/property/test_version_releases.py",
+        "tests/pylock/pylock.spec-example.toml",
+        "tests/study/test_S1.py",
+        "tests/test_dependency_groups.py",
+        "tests/test_direct_url.py",
+        "tests/test_elffile.py",
+        "tests/test_errors.py",
+        "tests/test_licenses.py",
+        "tests/test_manylinux.py",
+        "tests/test_markers.py",
+        "tests/test_metadata.py",
+        "tests/test_musllinux.py",
+        "tests/test_pylock.py",
+        "tests/test_pylock_select.py",
+        "tests/test_ranges.py",
+        "tests/test_requirements.py",
+        "tests/test_specifiers.py",
+        "tests/test_tags.py",
+        "tests/test_tokenizer.py",
+        "tests/test_utils.py",
+        "tests/test_version.py"
+      ],
+      "oracle": {
+        "a": true,
+        "a1": {
+          "ok": true,
+          "results": [
+            {
+              "check": "repro",
+              "counts": {
+                "passed": 2
+              },
+              "exit": 0,
+              "stderr": "",
+              "stdout": "..                                                                       [100%]\n2 passed in 0.74s\n",
+              "unchanged": true
+            },
+            {
+              "check": "suite",
+              "counts": {
+                "passed": 64210
+              },
+              "exit": 0,
+              "stderr": "",
+              "stdout": "....................................... [ 97%]\n........................................................................ [ 97%]\n........................................................................ [ 97%]\n........................................................................ [ 97%]\n........................................................................ [ 97%]\n........................................................................ [ 97%]\n........................................................................ [ 98%]\n........................................................................ [ 98%]\n........................................................................ [ 98%]\n........................................................................ [ 98%]\n........................................................................ [ 98%]\n........................................................................ [ 98%]\n........................................................................ [ 98%]\n........................................................................ [ 98%]\n........................................................................ [ 98%]\n........................................................................ [ 99%]\n........................................................................ [ 99%]\n........................................................................ [ 99%]\n........................................................................ [ 99%]\n........................................................................ [ 99%]\n........................................................................ [ 99%]\n........................................................................ [ 99%]\n........................................................................ [ 99%]\n........................................................................ [ 99%]\n..........................................................               [100%]\n64210 passed in 63.97s (0:01:03)\n",
+              "unchanged": true
+            }
+          ]
+        },
+        "a2": {
+          "ok": true,
+          "results": [
+            {
+              "artifact": ".agents/results/S1-report.md",
+              "identical": true
+            },
+            {
+              "artifact": ".agents/results/S1-claim.json",
+              "identical": true
+            }
+          ]
+        },
+        "b": true,
+        "b_detail": {
+          "exit": 0,
+          "ok": true,
+          "stderr": "",
+          "stdout": "........................................................................ [ 29%]\n........................................................................ [ 59%]\n........................................................................ [ 89%]\n.........................                                                [100%]\n241 passed in 1.03s\n"
+        },
+        "b_only_recorded_output": false
+      }
+    }
+  },
+  "started": "2026-12-26T11:21:57Z",
+  "target": "S1",
+  "task": "P1"
+}

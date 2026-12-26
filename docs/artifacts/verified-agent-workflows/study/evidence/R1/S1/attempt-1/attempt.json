@@ -1,0 +1,26 @@
+{
+  "attempt": 1,
+  "machine": {
+    "git": "git version 2.43.0",
+    "git (R2)": "git version 2.43.0",
+    "node": "v26.15.1",
+    "node (R2)": "v26.15.1",
+    "npm": "11.9.0",
+    "npm (R2)": "11.9.0",
+    "os": "Linux-7.2.12-orbstack-00394-gbecdd6130068-aarch64-with-glibc2.39",
+    "python": "3.13.17"
+  },
+  "oma": "27.6.1",
+  "pins": {
+    "driver": "claude_code",
+    "effort": "medium",
+    "model": "claude-opus-5-5",
+    "version": "2.1.353"
+  },
+  "repetition": 1,
+  "runtime": "R1",
+  "started": "2026-12-26T07:04:23Z",
+  "study_commit": "d7c233e04bfaeb37a6def009093534354171b69d",
+  "task": "S1",
+  "work": "/home/study/w/R1-S1-1"
+}

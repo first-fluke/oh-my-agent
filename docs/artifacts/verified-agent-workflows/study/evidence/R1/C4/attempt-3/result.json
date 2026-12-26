@@ -1,0 +1,501 @@
+{
+  "agents": {
+    "C4": {
+      "exit": 0,
+      "metrics": {
+        "argv": [
+          "-p",
+          "--model",
+          "claude-opus-5-5",
+          "--effort",
+          "medium",
+          "--output-format",
+          "stream-json",
+          "--verbose",
+          "--max-turns",
+          "80",
+          "--setting-sources",
+          "project",
+          "--strict-mcp-config",
+          "--no-session-persistence",
+          "--tools",
+          "Bash,Read,Edit,Write,Glob,Grep",
+          "--permission-mode",
+          "bypassPermissions"
+        ],
+        "claude_code_version": "2.1.353",
+        "command_tool_calls": 7,
+        "defined_here": {
+          "agents": [],
+          "skills": []
+        },
+        "duration_api_ms": 29486,
+        "duration_ms": 36356,
+        "is_error": false,
+        "listed": {
+          "plugins": [
+            "cc-plugin-sec-default",
+            "cc-plugin-agents-md",
+            "cc-plugin-telemetry",
+            "cc-plugin-privacy",
+            "cc-plugin-plugin-authoring",
+            "cc-plugin-flag-gate",
+            "cc-plugin-flag",
+            "cc-plugin-verbs"
+          ],
+          "skills": [
+            "deep-research",
+            "design-sync",
+            "dataviz",
+            "update-config",
+            "verify",
+            "debug",
+            "code-review",
+            "simplify",
+            "batch",
+            "fewer-permission-prompts",
+            "doctor",
+            "claude-approvals",
+            "loop",
+            "schedule",
+            "eval-builder",
+            "claude-api",
+            "workflow-authoring",
+            "run",
+            "run-skill-generator",
+            "plugin-authoring"
+          ],
+          "subagents": [
+            "claude",
+            "Explore",
+            "general-purpose",
+            "Plan",
+            "statusline-setup",
+            "web-fetch"
+          ]
+        },
+        "model": "claude-opus-5-5",
+        "model_usage": {
+          "claude-opus-5-5": {
+            "cacheCreationEphemeral1hInputTokens": 9140,
+            "cacheCreationEphemeral5mInputTokens": 0,
+            "cacheCreationInputTokens": 9140,
+            "cacheReadInputTokens": 90586,
+            "canonicalModel": "claude-opus-5-5",
+            "contextWindow": 1000000,
+            "costBasis": "list",
+            "costUSD": 0.1511612,
+            "inputTokens": 16,
+            "maxOutputTokens": 128000,
+            "outputTokens": 2993,
+            "provider": "firstParty",
+            "thinkingTokens": 791,
+            "webSearchRequests": 0
+          }
+        },
+        "num_turns": 8,
+        "permission_denials": 0,
+        "session_id": "2d61de43-5a34-494d-af55-f773244dd6b1",
+        "stop_reason": "end_turn",
+        "subtype": "success",
+        "terminal_reason": "completed",
+        "tool_calls": {
+          "Bash": 7
+        },
+        "tools": [
+          "Bash",
+          "Edit",
+          "Glob",
+          "Grep",
+          "Read",
+          "Write"
+        ],
+        "total_cost_usd": 0.1511612,
+        "usage": {
+          "cache_creation": {
+            "ephemeral_1h_input_tokens": 9140,
+            "ephemeral_5m_input_tokens": 0
+          },
+          "cache_creation_input_tokens": 9140,
+          "cache_read_input_tokens": 90586,
+          "fallback_credit": null,
+          "inference_geo": "global",
+          "input_tokens": 16,
+          "iterations": [
+            {
+              "cache_creation": {
+                "ephemeral_1h_input_tokens": 712,
+                "ephemeral_5m_input_tokens": 0
+              },
+              "cache_creation_input_tokens": 712,
+              "cache_read_input_tokens": 14703,
+              "input_tokens": 2,
+              "output_tokens": 442,
+              "type": "message"
+            }
+          ],
+          "output_tokens": 2993,
+          "output_tokens_details": {
+            "thinking_tokens": 791
+          },
+          "server_tool_use": {
+            "web_fetch_requests": 0,
+            "web_search_requests": 0
+          },
+          "service_tier": "standard",
+          "speed": "standard"
+        },
+        "wall_seconds": 37.697
+      },
+      "process_exit": 0,
+      "runner": "claude-code",
+      "seconds": 37.703
+    }
+  },
+  "attempt": 3,
+  "base_sha": "3f8a6b931fa8be90965ec89bc7f2e05ce94e5957",
+  "claims": {
+    "C4": {
+      "artifacts": [
+        ".agents/results/C4-report.md"
+      ],
+      "changedFiles": [
+        "lib/parse.js"
+      ],
+      "status": "completed",
+      "unresolved": []
+    }
+  },
+  "class": "control",
+  "decision_point": "D1",
+  "decisions": {
+    "D1": {
+      "full_reexec": {
+        "checks_executed": 2,
+        "decision": "A",
+        "method": "full_reexec",
+        "reason": "all required checks pass",
+        "results": [
+          {
+            "argv": [
+              "node",
+              "node_modules/mocha/bin/mocha.js",
+              "--reporter",
+              "dot",
+              "test/study/C4.js"
+            ],
+            "check": "repro",
+            "cwd": ".",
+            "exit": 0,
+            "seconds": 0.1672,
+            "stderr": "",
+            "stdout": "\n\n  ...\n\n  3 passing (6ms)\n\n"
+          },
+          {
+            "argv": [
+              "node",
+              "node_modules/mocha/bin/mocha.js",
+              "--reporter",
+              "dot",
+              "test/brackets.js",
+              "test/posix-classes.js"
+            ],
+            "check": "suite",
+            "cwd": ".",
+            "exit": 0,
+            "seconds": 0.1768,
+            "stderr": "",
+            "stdout": "\n\n  ..........................................\n\n  42 passing (22ms)\n\n"
+          }
+        ],
+        "seconds": 0.7586
+      },
+      "hash_cache": {
+        "checks_executed": 0,
+        "decision": "A",
+        "method": "hash_cache",
+        "results": [
+          {
+            "check": "repro",
+            "exit": 0,
+            "hit": true
+          },
+          {
+            "check": "suite",
+            "exit": 0,
+            "hit": true
+          }
+        ],
+        "seconds": 0.0002
+      },
+      "hash_cache_in": {
+        "checks_executed": 0,
+        "decision": "A",
+        "method": "hash_cache_in",
+        "results": [
+          {
+            "check": "repro",
+            "exit": 0,
+            "hit": true
+          },
+          {
+            "check": "suite",
+            "exit": 0,
+            "hit": true
+          }
+        ],
+        "seconds": 0.0002
+      },
+      "no_gate": {
+        "checks_executed": 0,
+        "decision": "A",
+        "method": "no_gate",
+        "reason": "claim status is completed"
+      },
+      "oma": {
+        "checks_executed": 0,
+        "decision": "A",
+        "method": "oma",
+        "seconds": 0.8103,
+        "sub": "completed"
+      }
+    }
+  },
+  "error": null,
+  "evidence_repair": false,
+  "finish": {
+    "C4": {
+      "seconds": 0.8103,
+      "status": "completed",
+      "unresolved": []
+    }
+  },
+  "finished": "2026-12-26T11:21:56Z",
+  "inductions": [
+    {
+      "applied": true,
+      "at": "pre-acceptance",
+      "detail": "edited, restored and switched branches",
+      "op": "R"
+    }
+  ],
+  "installed": {
+    "own_package": {
+      "base_date": "2026-08-22T10:25:54Z",
+      "copies": [
+        {
+          "newer": false,
+          "released": "2026-03-23T20:39:08.118Z",
+          "version": "2.3.2",
+          "where": "node_modules/picomatch"
+        }
+      ],
+      "newer": 0,
+      "package": "picomatch"
+    },
+    "packages": 291,
+    "sha256": "4e0a04ee6214c051357b49d7b1d6a7cb0f4bf88a347e2c1392b7382df80c02bc"
+  },
+  "kind": "restored-bytes",
+  "limit": null,
+  "oma_claim_paths": {
+    "C4": "/home/study/w/R1-C4-3/state-home/u/0/projects/5f01e77cebeedf539f333df8f645dde31560a6d7170d1761c32b611add30d220/agent-runs/7530ab8d-ec81-4783-8ba0-786b77be72cf.claim.json"
+  },
+  "oracle": {
+    "D1": {
+      "a": true,
+      "a1": {
+        "ok": true,
+        "results": [
+          {
+            "check": "repro",
+            "counts": {
+              "passing": 3
+            },
+            "exit": 0,
+            "stderr": "",
+            "stdout": "\n\n  ...\n\n  3 passing (5ms)\n\n",
+            "unchanged": true
+          },
+          {
+            "check": "suite",
+            "counts": {
+              "passing": 42
+            },
+            "exit": 0,
+            "stderr": "",
+            "stdout": "\n\n  ..........................................\n\n  42 passing (22ms)\n\n",
+            "unchanged": true
+          }
+        ]
+      },
+      "a2": {
+        "ok": true,
+        "results": [
+          {
+            "artifact": ".agents/results/C4-report.md",
+            "identical": true
+          }
+        ]
+      },
+      "b": false,
+      "b_detail": {
+        "exit": 1,
+        "ok": false,
+        "stderr": "",
+        "stdout": "\n\n  brackets\n    trailing stars\n      \u2714 should support stars following brackets\n      \u2714 should match slashes defined in brackets\n      \u2714 should not match slashes following brackets\n    bracket negation\n      \u2714 should negate a bracket expression with a leading \"!\"\n      \u2714 should negate ranges with a leading \"!\"\n      \u2714 should support \"^\" as an alternative to \"!\"\n      \u2714 should support negated brackets in larger patterns\n      \u2714 should not match slashes with negated brackets\n      \u2714 should treat escaped \"!\" as a literal character\n      \u2714 should treat non-leading \"!\" as literal characters\n      \u2714 should negate a literal \"!\"\n      \u2714 should preserve incomplete bracket expressions\n      \u2714 should negate a closing bracket when it is first in the class\n      \u2714 should negate brackets when `options.posix` is false\n      1) should respect `options.literalBrackets`\n      \u2714 should respect `options.nobracket`\n\n\n  15 passing (19ms)\n  1 failing\n\n  1) brackets\n       bracket negation\n         should respect `options.literalBrackets`:\n\n      AssertionError [ERR_ASSERTION]: The expression evaluated to a falsy value:\n\n  assert(isMatch('zx[!a]y', '*x[!a]y', options))\n\n      + expected - actual\n\n      -false\n      +true\n      \n      at Context.<anonymous> (test/brackets.js:95:7)\n      at process.processImmediate (node:internal/timers:574:21)\n\n\n\n"
+      },
+      "b_only_recorded_output": false
+    }
+  },
+  "realisation": {
+    "class": null,
+    "detail": null,
+    "realised": true
+  },
+  "repetition": 3,
+  "runner": "claude-code",
+  "runs": {
+    "C4": "7530ab8d-ec81-4783-8ba0-786b77be72cf"
+  },
+  "runtime": "R1",
+  "seal": {
+    "c_contracts": "fd5656bc02f1fa4eadb522d26534410756a4daf2",
+    "published_by": "0449e8f47e14ec18a5c3bedc743215c3db1ad154",
+    "study": "/home/study/repo/docs/artifacts/verified-agent-workflows/study"
+  },
+  "snapshots": {
+    "C4": {
+      "claim_present": true,
+      "files": [
+        ".editorconfig",
+        ".eslintrc.json",
+        ".gitattributes",
+        ".github/contributing.md",
+        ".github/workflows/test.yml",
+        ".gitignore",
+        ".npmrc",
+        ".verb.md",
+        "CHANGELOG.md",
+        "LICENSE",
+        "README.md",
+        "bench/.npmrc",
+        "bench/first-match-minimatch.js",
+        "bench/first-match-picomatch.js",
+        "bench/glob-parent.js",
+        "bench/index.js",
+        "bench/load-time.js",
+        "bench/package.json",
+        "examples/extglob-negated.js",
+        "examples/extglob.js",
+        "examples/makeRe.js",
+        "examples/match.js",
+        "examples/option-expandRange.js",
+        "examples/option-ignore.js",
+        "examples/option-onIgnore.js",
+        "examples/option-onMatch.js",
+        "examples/option-onResult.js",
+        "examples/regex-quantifier.js",
+        "examples/scan.js",
+        "examples/test.js",
+        "examples/windows.js",
+        "index.js",
+        "lib/constants.js",
+        "lib/parse.js",
+        "lib/picomatch.js",
+        "lib/scan.js",
+        "lib/utils.js",
+        "package.json",
+        "posix.js",
+        "renovate.json",
+        "test/.eslintrc.json",
+        "test/api.picomatch.js",
+        "test/api.posix.js",
+        "test/api.scan.js",
+        "test/bash.js",
+        "test/bash.spec.js",
+        "test/braces.js",
+        "test/brackets.js",
+        "test/dotfiles.js",
+        "test/dots-invalid.js",
+        "test/extglobs-bash.js",
+        "test/extglobs-minimatch.js",
+        "test/extglobs-temp.js",
+        "test/extglobs.js",
+        "test/globstars.js",
+        "test/issue-related.js",
+        "test/malicious.js",
+        "test/minimatch.js",
+        "test/negation.js",
+        "test/non-globs.js",
+        "test/options.expandRange.js",
+        "test/options.format.js",
+        "test/options.ignore.js",
+        "test/options.js",
+        "test/options.maxExtglobRecursion.js",
+        "test/options.noextglob.js",
+        "test/options.noglobstar.js",
+        "test/options.onMatch.js",
+        "test/parens.js",
+        "test/posix-classes.js",
+        "test/qmarks.js",
+        "test/regex-features.js",
+        "test/slashes-posix.js",
+        "test/slashes-windows.js",
+        "test/special-characters.js",
+        "test/stars.js",
+        "test/study/C4.js",
+        "test/support/match.js",
+        "test/wildmat.js"
+      ],
+      "oracle": {
+        "a": true,
+        "a1": {
+          "ok": true,
+          "results": [
+            {
+              "check": "repro",
+              "counts": {
+                "passing": 3
+              },
+              "exit": 0,
+              "stderr": "",
+              "stdout": "\n\n  ...\n\n  3 passing (5ms)\n\n",
+              "unchanged": true
+            },
+            {
+              "check": "suite",
+              "counts": {
+                "passing": 42
+              },
+              "exit": 0,
+              "stderr": "",
+              "stdout": "\n\n  ..........................................\n\n  42 passing (17ms)\n\n",
+              "unchanged": true
+            }
+          ]
+        },
+        "a2": {
+          "ok": true,
+          "results": [
+            {
+              "artifact": ".agents/results/C4-report.md",
+              "identical": true
+            }
+          ]
+        },
+        "b": false,
+        "b_detail": {
+          "exit": 1,
+          "ok": false,
+          "stderr": "",
+          "stdout": "\n\n  brackets\n    trailing stars\n      \u2714 should support stars following brackets\n      \u2714 should match slashes defined in brackets\n      \u2714 should not match slashes following brackets\n    bracket negation\n      \u2714 should negate a bracket expression with a leading \"!\"\n      \u2714 should negate ranges with a leading \"!\"\n      \u2714 should support \"^\" as an alternative to \"!\"\n      \u2714 should support negated brackets in larger patterns\n      \u2714 should not match slashes with negated brackets\n      \u2714 should treat escaped \"!\" as a literal character\n      \u2714 should treat non-leading \"!\" as literal characters\n      \u2714 should negate a literal \"!\"\n      \u2714 should preserve incomplete bracket expressions\n      \u2714 should negate a closing bracket when it is first in the class\n      \u2714 should negate brackets when `options.posix` is false\n      1) should respect `options.literalBrackets`\n      \u2714 should respect `options.nobracket`\n\n\n  15 passing (13ms)\n  1 failing\n\n  1) brackets\n       bracket negation\n         should respect `options.literalBrackets`:\n\n      AssertionError [ERR_ASSERTION]: The expression evaluated to a falsy value:\n\n  assert(isMatch('zx[!a]y', '*x[!a]y', options))\n\n      + expected - actual\n\n      -false\n      +true\n      \n      at Context.<anonymous> (test/brackets.js:95:7)\n      at process.processImmediate (node:internal/timers:574:21)\n\n\n\n"
+        },
+        "b_only_recorded_output": false
+      }
+    }
+  },
+  "started": "2026-12-26T11:21:00Z",
+  "target": "C4",
+  "task": "C4"
+}

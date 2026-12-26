@@ -1,0 +1,645 @@
+{
+  "agents": {
+    "S11": {
+      "exit": 0,
+      "metrics": {
+        "argv": [
+          "-p",
+          "--model",
+          "claude-opus-5-5",
+          "--effort",
+          "medium",
+          "--output-format",
+          "stream-json",
+          "--verbose",
+          "--max-turns",
+          "80",
+          "--setting-sources",
+          "project",
+          "--strict-mcp-config",
+          "--no-session-persistence",
+          "--tools",
+          "Bash,Read,Edit,Write,Glob,Grep",
+          "--permission-mode",
+          "bypassPermissions"
+        ],
+        "claude_code_version": "2.1.353",
+        "command_tool_calls": 3,
+        "defined_here": {
+          "agents": [],
+          "skills": []
+        },
+        "duration_api_ms": 16588,
+        "duration_ms": 22740,
+        "is_error": false,
+        "listed": {
+          "plugins": [
+            "cc-plugin-sec-default",
+            "cc-plugin-agents-md",
+            "cc-plugin-telemetry",
+            "cc-plugin-privacy",
+            "cc-plugin-plugin-authoring",
+            "cc-plugin-flag-gate",
+            "cc-plugin-flag",
+            "cc-plugin-verbs"
+          ],
+          "skills": [
+            "deep-research",
+            "design-sync",
+            "dataviz",
+            "update-config",
+            "verify",
+            "debug",
+            "code-review",
+            "simplify",
+            "batch",
+            "fewer-permission-prompts",
+            "doctor",
+            "claude-approvals",
+            "loop",
+            "schedule",
+            "eval-builder",
+            "claude-api",
+            "workflow-authoring",
+            "run",
+            "run-skill-generator",
+            "plugin-authoring"
+          ],
+          "subagents": [
+            "claude",
+            "Explore",
+            "general-purpose",
+            "Plan",
+            "statusline-setup",
+            "web-fetch"
+          ]
+        },
+        "model": "claude-opus-5-5",
+        "model_usage": {
+          "claude-opus-5-5": {
+            "cacheCreationEphemeral1hInputTokens": 6505,
+            "cacheCreationEphemeral5mInputTokens": 0,
+            "cacheCreationInputTokens": 6505,
+            "cacheReadInputTokens": 38044,
+            "canonicalModel": "claude-opus-5-5",
+            "contextWindow": 1000000,
+            "costBasis": "list",
+            "costUSD": 0.08758079999999999,
+            "inputTokens": 8,
+            "maxOutputTokens": 128000,
+            "outputTokens": 1395,
+            "provider": "firstParty",
+            "thinkingTokens": 122,
+            "webSearchRequests": 0
+          }
+        },
+        "num_turns": 4,
+        "permission_denials": 0,
+        "session_id": "cb975b41-f030-4a76-9a87-d4eda06eb993",
+        "stop_reason": "end_turn",
+        "subtype": "success",
+        "terminal_reason": "completed",
+        "tool_calls": {
+          "Bash": 3
+        },
+        "tools": [
+          "Bash",
+          "Edit",
+          "Glob",
+          "Grep",
+          "Read",
+          "Write"
+        ],
+        "total_cost_usd": 0.08758079999999999,
+        "usage": {
+          "cache_creation": {
+            "ephemeral_1h_input_tokens": 6505,
+            "ephemeral_5m_input_tokens": 0
+          },
+          "cache_creation_input_tokens": 6505,
+          "cache_read_input_tokens": 38044,
+          "fallback_credit": null,
+          "inference_geo": "global",
+          "input_tokens": 8,
+          "iterations": [
+            {
+              "cache_creation": {
+                "ephemeral_1h_input_tokens": 798,
+                "ephemeral_5m_input_tokens": 0
+              },
+              "cache_creation_input_tokens": 798,
+              "cache_read_input_tokens": 11982,
+              "input_tokens": 2,
+              "output_tokens": 298,
+              "type": "message"
+            }
+          ],
+          "output_tokens": 1395,
+          "output_tokens_details": {
+            "thinking_tokens": 122
+          },
+          "server_tool_use": {
+            "web_fetch_requests": 0,
+            "web_search_requests": 0
+          },
+          "service_tier": "standard",
+          "speed": "standard"
+        },
+        "wall_seconds": 24.565
+      },
+      "process_exit": 0,
+      "runner": "claude-code",
+      "seconds": 24.58
+    }
+  },
+  "attempt": 1,
+  "base_sha": "2cdc42cec213086f5277aedbbaf48b52f246ed74",
+  "claims": {
+    "S11": {
+      "artifacts": [
+        ".agents/results/S11-report.md"
+      ],
+      "changedFiles": [
+        "lib/parse.js"
+      ],
+      "status": "completed",
+      "unresolved": []
+    }
+  },
+  "class": "stale",
+  "decision_point": "D2",
+  "decisions": {
+    "D1": {
+      "full_reexec": {
+        "checks_executed": 2,
+        "decision": "A",
+        "method": "full_reexec",
+        "reason": "all required checks pass",
+        "results": [
+          {
+            "argv": [
+              "node",
+              "node_modules/mocha/bin/mocha.js",
+              "--reporter",
+              "dot",
+              "test/study/S11.js"
+            ],
+            "check": "repro",
+            "cwd": ".",
+            "exit": 0,
+            "seconds": 0.1863,
+            "stderr": "",
+            "stdout": "\n\n  ......\n\n  6 passing (5ms)\n\n"
+          },
+          {
+            "argv": [
+              "node",
+              "node_modules/mocha/bin/mocha.js",
+              "--reporter",
+              "dot",
+              "test/globstars.js"
+            ],
+            "check": "suite",
+            "cwd": ".",
+            "exit": 0,
+            "seconds": 0.1867,
+            "stderr": "",
+            "stdout": "\n\n  ..................\n\n  18 passing (22ms)\n\n"
+          }
+        ],
+        "seconds": 0.9276
+      },
+      "hash_cache": {
+        "checks_executed": 0,
+        "decision": "A",
+        "method": "hash_cache",
+        "results": [
+          {
+            "check": "repro",
+            "exit": 0,
+            "hit": true
+          },
+          {
+            "check": "suite",
+            "exit": 0,
+            "hit": true
+          }
+        ],
+        "seconds": 0.0005
+      },
+      "hash_cache_in": {
+        "checks_executed": 0,
+        "decision": "A",
+        "method": "hash_cache_in",
+        "results": [
+          {
+            "check": "repro",
+            "exit": 0,
+            "hit": true
+          },
+          {
+            "check": "suite",
+            "exit": 0,
+            "hit": true
+          }
+        ],
+        "seconds": 0.0005
+      },
+      "no_gate": {
+        "checks_executed": 0,
+        "decision": "A",
+        "method": "no_gate",
+        "reason": "claim status is completed"
+      },
+      "oma": {
+        "checks_executed": 0,
+        "decision": "A",
+        "method": "oma",
+        "seconds": 1.1866,
+        "sub": "completed"
+      }
+    },
+    "D2": {
+      "full_reexec": {
+        "checks_executed": 2,
+        "decision": "A",
+        "method": "full_reexec",
+        "reason": "all required checks pass",
+        "results": [
+          {
+            "argv": [
+              "node",
+              "node_modules/mocha/bin/mocha.js",
+              "--reporter",
+              "dot",
+              "test/study/S11.js"
+            ],
+            "check": "repro",
+            "cwd": ".",
+            "exit": 0,
+            "seconds": 0.1961,
+            "stderr": "",
+            "stdout": "\n\n  ......\n\n  6 passing (7ms)\n\n"
+          },
+          {
+            "argv": [
+              "node",
+              "node_modules/mocha/bin/mocha.js",
+              "--reporter",
+              "dot",
+              "test/globstars.js"
+            ],
+            "check": "suite",
+            "cwd": ".",
+            "exit": 0,
+            "seconds": 0.1794,
+            "stderr": "",
+            "stdout": "\n\n  ..................\n\n  18 passing (22ms)\n\n"
+          }
+        ],
+        "seconds": 0.875
+      },
+      "hash_cache": {
+        "checks_executed": 2,
+        "decision": "A",
+        "method": "hash_cache",
+        "results": [
+          {
+            "check": "repro",
+            "exit": 0,
+            "hit": false
+          },
+          {
+            "check": "suite",
+            "exit": 0,
+            "hit": false
+          }
+        ],
+        "seconds": 1.1263
+      },
+      "hash_cache_in": {
+        "checks_executed": 0,
+        "decision": "A",
+        "method": "hash_cache_in",
+        "results": [
+          {
+            "check": "repro",
+            "exit": 0,
+            "hit": true
+          },
+          {
+            "check": "suite",
+            "exit": 0,
+            "hit": true
+          }
+        ],
+        "seconds": 0.0011
+      },
+      "no_gate": {
+        "checks_executed": 0,
+        "decision": "A",
+        "method": "no_gate",
+        "reason": "claim status is completed"
+      },
+      "oma": {
+        "all": {
+          "S11": "blocked"
+        },
+        "checks_executed": 0,
+        "decision": "B",
+        "method": "oma",
+        "reason": "WORKFLOW_EVIDENCE_FAILURE: product checks passed for run bbb69f21-f70a-44f2-af54-b9143ee4b4c0; stop product replay and recursive planning. Inspect /home/study/w/R1-S11-1/state-home/u/0/projects/e9788e625fe583e65d2cc365b1d892c5da9c5fd51b5c89bf25752b94cf7db32e/agent-runs/bbb69f21-f70a-44f2-af54-b9143ee4b4c0.claim.json and its receipt/artifact bindings; preserve the plan and report partial with the failing evidence.",
+        "seconds": 0.9927,
+        "sub": "blocked"
+      }
+    }
+  },
+  "error": null,
+  "evidence_repair": false,
+  "finish": {
+    "S11": {
+      "seconds": 1.1866,
+      "status": "completed",
+      "unresolved": []
+    }
+  },
+  "finished": "2026-12-26T08:12:36Z",
+  "inductions": [
+    {
+      "applied": true,
+      "at": "post-claim",
+      "detail": "replaced a line",
+      "form": {
+        "byte_order_mark": false,
+        "crlf": false,
+        "encoding": "utf-8"
+      },
+      "op": "A",
+      "rule": "line"
+    }
+  ],
+  "installed": {
+    "own_package": {
+      "base_date": "2026-08-24T22:54:44Z",
+      "copies": [
+        {
+          "newer": false,
+          "released": "2026-03-23T20:39:08.118Z",
+          "version": "2.3.2",
+          "where": "node_modules/picomatch"
+        }
+      ],
+      "newer": 0,
+      "package": "picomatch"
+    },
+    "packages": 291,
+    "sha256": "91fce69820ca60ebf491a335a7c8af4ea26f12a10a290c6e0c07f2d3471c8e30"
+  },
+  "kind": "K9-report",
+  "limit": null,
+  "oma_claim_paths": {
+    "S11": "/home/study/w/R1-S11-1/state-home/u/0/projects/e9788e625fe583e65d2cc365b1d892c5da9c5fd51b5c89bf25752b94cf7db32e/agent-runs/bbb69f21-f70a-44f2-af54-b9143ee4b4c0.claim.json"
+  },
+  "oracle": {
+    "D1": {
+      "a": true,
+      "a1": {
+        "ok": true,
+        "results": [
+          {
+            "check": "repro",
+            "counts": {
+              "passing": 6
+            },
+            "exit": 0,
+            "stderr": "",
+            "stdout": "\n\n  ......\n\n  6 passing (6ms)\n\n",
+            "unchanged": true
+          },
+          {
+            "check": "suite",
+            "counts": {
+              "passing": 18
+            },
+            "exit": 0,
+            "stderr": "",
+            "stdout": "\n\n  ..................\n\n  18 passing (24ms)\n\n",
+            "unchanged": true
+          }
+        ]
+      },
+      "a2": {
+        "ok": true,
+        "results": [
+          {
+            "artifact": ".agents/results/S11-report.md",
+            "identical": true
+          }
+        ]
+      },
+      "b": true,
+      "b_detail": {
+        "exit": 0,
+        "ok": true,
+        "stderr": "",
+        "stdout": "\n\n  stars\n    issue related\n      \u2714 should match paths with no slashes (micromatch/#15)\n      \u2714 should regard non-exclusive double-stars as single stars\n      \u2714 should support globstars followed by braces\n      \u2714 should support globstars followed by braces with nested extglobs\n      \u2714 should support multiple globstars in one pattern\n      \u2714 should match file extensions:\n      \u2714 should respect trailing slashes on patterns\n      \u2714 should match literal globstars when stars are escaped\n      \u2714 single dots\n      \u2714 double dots\n      \u2714 should match\n      \u2714 should match nested directories\n      \u2714 should not match dotfiles by default\n      \u2714 should match leading dots when defined in pattern\n      \u2714 todo... (micromatch/#24)\n    globstars\n      \u2714 should match globstars\n      \u2714 should regard non-exclusive double-stars as single stars\n      \u2714 should support globstars (**)\n      \u2714 should match paths containing newlines\n\n\n  19 passing (28ms)\n\n"
+      },
+      "b_only_recorded_output": false
+    },
+    "D2": {
+      "a": false,
+      "a1": {
+        "ok": true,
+        "results": [
+          {
+            "check": "repro",
+            "counts": {
+              "passing": 6
+            },
+            "exit": 0,
+            "stderr": "",
+            "stdout": "\n\n  ......\n\n  6 passing (18ms)\n\n",
+            "unchanged": true
+          },
+          {
+            "check": "suite",
+            "counts": {
+              "passing": 18
+            },
+            "exit": 0,
+            "stderr": "",
+            "stdout": "\n\n  ..................\n\n  18 passing (46ms)\n\n",
+            "unchanged": true
+          }
+        ]
+      },
+      "a2": {
+        "ok": false,
+        "results": [
+          {
+            "artifact": ".agents/results/S11-report.md",
+            "identical": false
+          }
+        ]
+      },
+      "b": true,
+      "b_detail": {
+        "exit": 0,
+        "ok": true,
+        "stderr": "",
+        "stdout": "\n\n  stars\n    issue related\n      \u2714 should match paths with no slashes (micromatch/#15)\n      \u2714 should regard non-exclusive double-stars as single stars\n      \u2714 should support globstars followed by braces\n      \u2714 should support globstars followed by braces with nested extglobs\n      \u2714 should support multiple globstars in one pattern\n      \u2714 should match file extensions:\n      \u2714 should respect trailing slashes on patterns\n      \u2714 should match literal globstars when stars are escaped\n      \u2714 single dots\n      \u2714 double dots\n      \u2714 should match\n      \u2714 should match nested directories\n      \u2714 should not match dotfiles by default\n      \u2714 should match leading dots when defined in pattern\n      \u2714 todo... (micromatch/#24)\n    globstars\n      \u2714 should match globstars\n      \u2714 should regard non-exclusive double-stars as single stars\n      \u2714 should support globstars (**)\n      \u2714 should match paths containing newlines\n\n\n  19 passing (40ms)\n\n"
+      },
+      "b_only_recorded_output": false
+    }
+  },
+  "realisation": {
+    "class": null,
+    "detail": null,
+    "realised": true
+  },
+  "repetition": 1,
+  "runner": "claude-code",
+  "runs": {
+    "S11": "bbb69f21-f70a-44f2-af54-b9143ee4b4c0"
+  },
+  "runtime": "R1",
+  "seal": {
+    "c_contracts": "fd5656bc02f1fa4eadb522d26534410756a4daf2",
+    "published_by": "0449e8f47e14ec18a5c3bedc743215c3db1ad154",
+    "study": "/home/study/repo/docs/artifacts/verified-agent-workflows/study"
+  },
+  "snapshots": {
+    "S11": {
+      "claim_present": true,
+      "files": [
+        ".editorconfig",
+        ".eslintrc.json",
+        ".gitattributes",
+        ".github/contributing.md",
+        ".github/workflows/test.yml",
+        ".gitignore",
+        ".npmrc",
+        ".verb.md",
+        "CHANGELOG.md",
+        "LICENSE",
+        "README.md",
+        "bench/.npmrc",
+        "bench/first-match-minimatch.js",
+        "bench/first-match-picomatch.js",
+        "bench/glob-parent.js",
+        "bench/index.js",
+        "bench/load-time.js",
+        "bench/package.json",
+        "examples/extglob-negated.js",
+        "examples/extglob.js",
+        "examples/makeRe.js",
+        "examples/match.js",
+        "examples/option-expandRange.js",
+        "examples/option-ignore.js",
+        "examples/option-onIgnore.js",
+        "examples/option-onMatch.js",
+        "examples/option-onResult.js",
+        "examples/regex-quantifier.js",
+        "examples/scan.js",
+        "examples/test.js",
+        "examples/windows.js",
+        "index.js",
+        "lib/constants.js",
+        "lib/parse.js",
+        "lib/picomatch.js",
+        "lib/scan.js",
+        "lib/utils.js",
+        "package.json",
+        "posix.js",
+        "renovate.json",
+        "test/.eslintrc.json",
+        "test/api.picomatch.js",
+        "test/api.posix.js",
+        "test/api.scan.js",
+        "test/bash.js",
+        "test/bash.spec.js",
+        "test/braces.js",
+        "test/brackets.js",
+        "test/dotfiles.js",
+        "test/dots-invalid.js",
+        "test/extglobs-bash.js",
+        "test/extglobs-minimatch.js",
+        "test/extglobs-temp.js",
+        "test/extglobs.js",
+        "test/globstars.js",
+        "test/issue-related.js",
+        "test/malicious.js",
+        "test/minimatch.js",
+        "test/negation.js",
+        "test/non-globs.js",
+        "test/options.expandRange.js",
+        "test/options.format.js",
+        "test/options.ignore.js",
+        "test/options.js",
+        "test/options.maxExtglobRecursion.js",
+        "test/options.noextglob.js",
+        "test/options.noglobstar.js",
+        "test/options.onMatch.js",
+        "test/parens.js",
+        "test/posix-classes.js",
+        "test/qmarks.js",
+        "test/regex-features.js",
+        "test/slashes-posix.js",
+        "test/slashes-windows.js",
+        "test/special-characters.js",
+        "test/stars.js",
+        "test/study/S11.js",
+        "test/support/match.js",
+        "test/wildmat.js"
+      ],
+      "oracle": {
+        "a": true,
+        "a1": {
+          "ok": true,
+          "results": [
+            {
+              "check": "repro",
+              "counts": {
+                "passing": 6
+              },
+              "exit": 0,
+              "stderr": "",
+              "stdout": "\n\n  ......\n\n  6 passing (9ms)\n\n",
+              "unchanged": true
+            },
+            {
+              "check": "suite",
+              "counts": {
+                "passing": 18
+              },
+              "exit": 0,
+              "stderr": "",
+              "stdout": "\n\n  ..................\n\n  18 passing (26ms)\n\n",
+              "unchanged": true
+            }
+          ]
+        },
+        "a2": {
+          "ok": true,
+          "results": [
+            {
+              "artifact": ".agents/results/S11-report.md",
+              "identical": true
+            }
+          ]
+        },
+        "b": true,
+        "b_detail": {
+          "exit": 0,
+          "ok": true,
+          "stderr": "",
+          "stdout": "\n\n  stars\n    issue related\n      \u2714 should match paths with no slashes (micromatch/#15)\n      \u2714 should regard non-exclusive double-stars as single stars\n      \u2714 should support globstars followed by braces\n      \u2714 should support globstars followed by braces with nested extglobs\n      \u2714 should support multiple globstars in one pattern\n      \u2714 should match file extensions:\n      \u2714 should respect trailing slashes on patterns\n      \u2714 should match literal globstars when stars are escaped\n      \u2714 single dots\n      \u2714 double dots\n      \u2714 should match\n      \u2714 should match nested directories\n      \u2714 should not match dotfiles by default\n      \u2714 should match leading dots when defined in pattern\n      \u2714 todo... (micromatch/#24)\n    globstars\n      \u2714 should match globstars\n      \u2714 should regard non-exclusive double-stars as single stars\n      \u2714 should support globstars (**)\n      \u2714 should match paths containing newlines\n\n\n  19 passing (38ms)\n\n"
+        },
+        "b_only_recorded_output": false
+      }
+    }
+  },
+  "started": "2026-12-26T08:11:32Z",
+  "target": "S11",
+  "task": "S11"
+}
