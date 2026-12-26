@@ -6,8 +6,8 @@ use std::fmt;
 use serde::Serialize;
 
 use crate::{
-    Answer, Context, Declaration, Diagnostic, EngineStatus, Limits, Operation, Place, ProjectPath,
-    Refusal, Symbol, Use,
+    Answer, Context, Declaration, Diagnostic, EngineStatus, Found, Limits, Open, Operation, Place,
+    ProjectPath, Refusal, Symbol, Use,
 };
 
 /// A language whose types somebody here understands. Text search and names of files work for all files.
@@ -90,6 +90,29 @@ pub trait Engine: Sync {
     /// There is no answer at all, not even an incomplete one.
     fn references(&self, context: &Context, symbol: &Symbol) -> Answer<Vec<Use>>;
 
+    /// The same for all that one name stands for at once: every place that means at least one of these symbols.
+    ///
+    /// # Errors
+    /// There is no answer for one of them.
+    fn references_of_all(&self, context: &Context, symbols: &[Symbol]) -> Answer<Vec<Use>> {
+        let mut all = Found::new(Vec::new(), Vec::new());
+        for symbol in symbols {
+            all = all.join(self.references(context, symbol)?);
+        }
+        Ok(match all {
+            // A use of one of them is in no doubt because of the others.
+            Found::Incomplete(some) => {
+                let uses = some.items().iter();
+                let uses: HashSet<_> = uses.map(|one| (&one.place.path, one.place.at)).collect();
+                let is_open =
+                    |open: &&Open| open.at.is_none_or(|at| !uses.contains(&(&open.path, at)));
+                let open = some.open().iter().filter(is_open).cloned().collect();
+                Found::new(some.into_items(), open)
+            }
+            complete => complete,
+        })
+    }
+
     /// Where the name at each place is declared, in the order of the places: never an import on the way,
     /// unless it leads nowhere. A declaration can have several places, like overloads.
     ///
@@ -113,6 +136,16 @@ pub trait Engine: Sync {
     ) -> Result<bool, Refusal> {
         let _ = (context, places, file);
         Ok(false)
+    }
+
+    /// What a question about the uses of the name at each place is about, in the same form. For most names this is
+    /// what [`definition`](Self::definition) says. But `{ total }` in a pattern of TypeScript names a property and
+    /// declares a variable, and who asks there means both.
+    ///
+    /// # Errors
+    /// There is no answer for any of them.
+    fn meanings(&self, context: &Context, places: &[Place]) -> Answer<Vec<Vec<Declaration>>> {
+        self.definition(context, places)
     }
 
     /// What the compiler says about each text, in the same order. All of them are asked in one go.

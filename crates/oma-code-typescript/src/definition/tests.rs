@@ -3,6 +3,7 @@
 
 mod case;
 mod small;
+mod uses;
 
 use std::collections::BTreeMap;
 use std::fmt::Write;

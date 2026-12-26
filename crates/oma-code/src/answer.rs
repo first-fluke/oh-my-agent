@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 use std::panic::{self, AssertUnwindSafe};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use oma_code_core::question::{self, Target};
@@ -63,13 +63,16 @@ pub fn answer(
             context,
             experts,
             time,
+            note: None,
             excluded: Vec::new(),
         };
         desk.set_limits(Limits::default());
         let answer = desk.answer(question);
         // An engine need not notice that its program was ended at a limit. Its answer can lack something.
         let answer = desk.context.over().map_or(answer, Err);
-        Reply::new(desk.context, answer).excluding(desk.excluded)
+        Reply::new(desk.context, answer)
+            .noting(desk.note)
+            .excluding(desk.excluded)
     });
     panic::catch_unwind(work).unwrap_or_else(|panic| {
         let what = match panic.downcast_ref::<&str>() {
@@ -84,8 +87,25 @@ struct Desk<'a> {
     context: &'a mut Context,
     experts: &'a dyn Experts,
     time: Option<Duration>,
+    /// What the answer is about, when the question does not say it.
+    note: Option<String>,
     /// Files of the question that the settings of the project leave out.
     excluded: Vec<ProjectPath>,
+}
+
+/// When a name stands for so many things at once, the uses of all are searched. For more it is refused, because each can
+/// cost as much as a question of its own.
+const MOST_SYMBOLS: usize = 8;
+
+/// What a name means. Nearly always that is one symbol. In TypeScript `{ total }` in a pattern names a property and
+/// makes a variable, and `cart.total` is a property of each class that `cart` can be.
+#[derive(Default)]
+struct Meant {
+    symbols: Vec<Symbol>,
+    /// A file outside of the project that declares it, too. Nobody here lists the uses of that.
+    elsewhere: Option<PathBuf>,
+    /// The file that it stands for as a whole.
+    module: Option<ProjectPath>,
 }
 
 impl<'a> Desk<'a> {
@@ -237,13 +257,17 @@ impl<'a> Desk<'a> {
         self.allow(Operation::References, [language]);
         // The engine can be asked twice: what the name means, and for its uses.
         self.context.set_followed(true);
-        let symbol = match target {
+        let symbols = match target {
             Target::Name { name, line } => self.by_name(&path, language, name, line),
             Target::Place(at) => self.by_place(language, Place { path, at }),
         }?;
-        self.context.set_followed(false);
+        // An engine can start anew for each of several symbols.
+        self.context.set_followed(items(&symbols).len() > 1);
         let engine = self.engine(language);
-        let uses = symbol.and_then(|symbol| engine.references(self.context, &symbol))?;
+        let uses = symbols.and_then(|symbols| match &*symbols {
+            [symbol] => engine.references(self.context, symbol),
+            symbols => engine.references_of_all(self.context, symbols),
+        })?;
         let uses = uses.map(unique).cut(asked.limit.unwrap_or(usize::MAX));
         Ok(uses.map(|uses| {
             let show = |found: Use| Shown {
@@ -257,12 +281,12 @@ impl<'a> Desk<'a> {
     /// The symbol that a file declares. A name that is not declared in the line that the question gives, but
     /// stands there, means what it means at that place.
     fn by_name(
-        &self,
+        &mut self,
         path: &ProjectPath,
         language: Language,
         name: &str,
         line: Option<u32>,
-    ) -> Answer<Symbol> {
+    ) -> Answer<Vec<Symbol>> {
         let found = self.experts.find(self.context, name, Some(path))?;
         if let Some(line) = line
             && !items(&found)
@@ -272,102 +296,140 @@ impl<'a> Desk<'a> {
         {
             return self.meant_by(language, name, &places);
         }
-        found.and_then(|found| Ok(Found::new(choose(found, path, name, line)?, vec![])))
+        found.and_then(|found| {
+            let symbol = choose(found, path, name, line)?;
+            Ok(Found::new(vec![symbol], vec![]))
+        })
     }
 
-    fn by_place(&self, language: Language, place: Place) -> Answer<Symbol> {
+    fn by_place(&mut self, language: Language, place: Place) -> Answer<Vec<Symbol>> {
         let name = self.name(&place)?;
         let text = self.context.read(&place.path)?;
-        let begin = name_at(&text, place.at).map(|name| text.position(name.start));
-        // The declaration itself needs no engine.
+        let begin = name_at(&text, place.at).map_or(place.at, |name| text.position(name.start));
+        // The declaration itself needs no engine, unless its name takes a property at the same time.
         let declared = self.experts.outline(self.context, &place.path)?;
         let mut declared = items(&declared).iter();
-        match declared.find(|symbol| Some(symbol.place.at) == begin) {
-            Some(symbol) => Ok(Found::new(symbol.clone(), vec![])),
-            None => self.meant_by(language, &name, &[place]),
+        match declared.find(|symbol| symbol.place.at == begin) {
+            Some(symbol) if !symbol.flags.contains(&Flag::Shorthand) => {
+                Ok(Found::new(vec![symbol.clone()], vec![]))
+            }
+            _ => {
+                let path = place.path;
+                self.meant_by(language, &name, &[Place { path, at: begin }])
+            }
         }
     }
 
-    /// The one symbol that a name means at all of these places.
-    fn meant_by(&self, language: Language, name: &str, places: &[Place]) -> Answer<Symbol> {
-        let lists = self.declarations(language, places)?;
-        let undecided = match &lists {
-            Found::Complete(_) => None,
-            Found::Incomplete(some) => some.open().first().map(|open| open.message.clone()),
+    /// What a name means at these places of a line. In `{ total: total }` it is a property and a variable, and nobody
+    /// knows which of them is asked for, so it is both.
+    fn meant_by(
+        &mut self,
+        language: Language,
+        name: &str,
+        places: &[Place],
+    ) -> Answer<Vec<Symbol>> {
+        let lists = self.engine(language).meanings(self.context, places)?;
+        let lists = one_each(lists, places.len())?;
+        let open = match &lists {
+            Found::Complete(_) => Vec::new(),
+            Found::Incomplete(some) => some.open().to_vec(),
         };
-        lists.and_then(|lists| {
-            let mut symbols = Vec::<Symbol>::new();
-            let (mut module, mut elsewhere) = (None, None);
-            for declaration in unique(lists.concat()) {
-                match declaration.path {
-                    Location::Project(path) => {
-                        let at = declaration.at;
-                        let place = Place { path, at };
-                        let mut symbol = self.symbol_at(&place)?;
-                        if at == Position::START && symbol.is_some() {
-                            // It can be that this only stands first in the module that is meant.
-                            let engine = self.engine(language);
-                            if engine.means_file(self.context, places, &place.path)? {
-                                symbol = None;
-                            }
-                        }
-                        let Some(symbol) = symbol else {
-                            module = Some(place.path);
-                            continue;
-                        };
-                        let same = |known: &Symbol| {
-                            known.name == symbol.name && known.place.path == symbol.place.path
-                        };
-                        if !symbols.iter().any(same) {
-                            symbols.push(symbol);
-                        }
-                    }
-                    Location::Outside(path) => elsewhere = Some(path),
+        let meant = self.meant(language, places, items(&lists).concat())?;
+        let symbols = meant.symbols;
+        let refuse = |reason, message| Err(Refusal::new(reason, message));
+        if symbols.len() > MOST_SYMBOLS {
+            let message = format!("`{name}` can mean several symbols: {}", names(&symbols));
+            let places = symbols.into_iter().map(|symbol| symbol.place).collect();
+            return Err(Refusal::new(Reason::AmbiguousSymbol, message).with_places(places));
+        }
+        if !symbols.is_empty() {
+            // Of `const { total } = gone()` the variable is known, and which property it takes is not. No place of the
+            // answer is in doubt because of that.
+            let is_declared = |open: &Open| {
+                let mut places = symbols.iter().map(|symbol| &symbol.place);
+                places.any(|place| place.path == open.path && Some(place.at) == open.at)
+            };
+            let (unknown, open): (Vec<_>, Vec<_>) = open.into_iter().partition(is_declared);
+            self.note = note(name, &symbols, meant.elsewhere.as_deref(), unknown.first());
+            return Ok(Found::new(symbols, open));
+        }
+        if let Some(module) = meant.module {
+            let message = format!(
+                "`{name}` stands for the whole module {module}, and nobody here lists the uses of one. \
+                 `search` finds its places in {}",
+                places[0].path
+            );
+            return refuse(Reason::Unsupported, message);
+        }
+        if let Some(path) = meant.elsewhere {
+            let path = path.display();
+            let message = format!(
+                "`{name}` is declared outside of the project, in {path}, and nobody here lists \
+                 the uses of such a symbol. `search` finds the lines with its name"
+            );
+            return refuse(Reason::Unsupported, message);
+        }
+        let message = match open.first() {
+            Some(open) => format!("nobody can tell which `{name}` this is: {}", open.message),
+            None => format!("`{name}` is declared nowhere"),
+        };
+        refuse(Reason::NoSymbol, message)
+    }
+
+    /// What a name means at these places, by where that is declared.
+    fn meant(
+        &self,
+        language: Language,
+        places: &[Place],
+        declared: Vec<Declaration>,
+    ) -> Result<Meant, Refusal> {
+        let is_local = |symbol: &Symbol| symbol.flags.contains(&Flag::Local);
+        let mut meant = Meant::default();
+        for declaration in unique(declared) {
+            let path = match declaration.path {
+                Location::Project(path) => path,
+                Location::Outside(path) => {
+                    meant.elsewhere = Some(path);
+                    continue;
+                }
+            };
+            let at = declaration.at;
+            let place = Place { path, at };
+            let mut symbol = self.symbol_at(&place)?;
+            if at == Position::START && symbol.is_some() {
+                // It can be that this only stands first in the module that is meant.
+                let engine = self.engine(language);
+                if engine.means_file(self.context, places, &place.path)? {
+                    symbol = None;
                 }
             }
-            if language == Language::Python {
-                // `if new: self.total = 0`, `else: self.total = 1` declares one attribute. The outline has it
-                // where it stands first, and the other place is no symbol of its own.
-                let is_local = |symbol: &Symbol| symbol.flags.contains(&Flag::Local);
-                let name = |symbol: &Symbol| (symbol.place.path.clone(), symbol.own_name.clone());
-                let known = symbols.iter().filter(|symbol| !is_local(symbol));
-                let known: Vec<_> = known.map(name).collect();
-                symbols.retain(|symbol| !is_local(symbol) || !known.contains(&name(symbol)));
+            let Some(symbol) = symbol else {
+                meant.module = Some(place.path);
+                continue;
+            };
+            // Overloads are one symbol. The names inside of functions do not say where they belong, and there the
+            // compiler of TypeScript has named only one place for each symbol.
+            let is_own = |one: &Symbol| language == Language::TypeScript && is_local(one);
+            let is_same = |known: &Symbol| {
+                let has_same_name = known.name == symbol.name;
+                has_same_name && known.place.path == symbol.place.path && !is_own(known)
+            };
+            if is_own(&symbol) || !meant.symbols.iter().any(is_same) {
+                meant.symbols.push(symbol);
             }
-            let refuse = |reason, message| Err(Refusal::new(reason, message));
-            if let Some(module) = module.filter(|_| symbols.is_empty()) {
-                let message = format!(
-                    "`{name}` stands for the whole module {module}, and nobody here lists the uses of one. \
-                     `search` finds its places in {}",
-                    places[0].path
-                );
-                return refuse(Reason::Unsupported, message);
-            }
-            match (symbols.pop(), elsewhere, undecided) {
-                (Some(symbol), _, _) if symbols.is_empty() => Ok(Found::new(symbol, vec![])),
-                (Some(last), _, _) => {
-                    symbols.push(last);
-                    let message = format!("`{name}` can mean several symbols: {}", names(&symbols));
-                    let places = symbols.into_iter().map(|symbol| symbol.place).collect();
-                    Err(Refusal::new(Reason::AmbiguousSymbol, message).with_places(places))
-                }
-                (None, Some(path), _) => {
-                    let path = path.display();
-                    let message = format!(
-                        "`{name}` is declared outside of the project, in {path}, and nobody here lists \
-                         the uses of such a symbol. `search` finds the lines with its name"
-                    );
-                    refuse(Reason::Unsupported, message)
-                }
-                (None, None, Some(why)) => refuse(
-                    Reason::NoSymbol,
-                    format!("nobody can tell which `{name}` this is: {why}"),
-                ),
-                (None, None, None) => {
-                    refuse(Reason::NoSymbol, format!("`{name}` is declared nowhere"))
-                }
-            }
-        })
+        }
+        if language == Language::Python {
+            // `if new: self.total = 0`, `else: self.total = 1` declares one attribute. The outline has it
+            // where it stands first, and the other place is no symbol of its own.
+            let name = |symbol: &Symbol| (symbol.place.path.clone(), symbol.own_name.clone());
+            let known = meant.symbols.iter().filter(|symbol| !is_local(symbol));
+            let known: Vec<_> = known.map(name).collect();
+            let is_known = |symbol: &Symbol| known.contains(&name(symbol));
+            meant
+                .symbols
+                .retain(|symbol| !is_local(symbol) || !is_known(symbol));
+        }
+        Ok(meant)
     }
 
     /// What is declared at a place. The outline of a file does not have the names inside of functions; about these the
@@ -667,6 +729,33 @@ fn choose(
     let message = format!("{path} declares several `{name}`: {}", names(&found));
     let places = found.into_iter().map(|symbol| symbol.place).collect();
     Err(Refusal::new(Reason::AmbiguousSymbol, message).with_places(places))
+}
+
+/// The uses alone do not say that they are those of several things, or that something more is meant whose uses are not
+/// among them.
+fn note(
+    name: &str,
+    symbols: &[Symbol],
+    elsewhere: Option<&Path>,
+    unknown: Option<&Open>,
+) -> Option<String> {
+    let show = |symbol: &Symbol| format!("{} ({})", symbol.name, symbol.place);
+    let all: Vec<_> = symbols.iter().map(show).collect();
+    let all = all.join(", ");
+    let mut said = vec![match symbols {
+        [_] => format!("These are the uses of {all}"),
+        _ => format!(
+            "`{name}` stands for several things at once, and these are the uses of all: {all}"
+        ),
+    }];
+    said.extend(elsewhere.map(|path| {
+        format!(
+            "`{name}` is also declared outside of the project, in {}, and nobody here lists the uses of that",
+            path.display()
+        )
+    }));
+    said.extend(unknown.map(|open| open.message.clone()));
+    (said.len() > 1 || symbols.len() > 1).then(|| said.join("; "))
 }
 
 fn names(symbols: &[Symbol]) -> String {

@@ -13,6 +13,9 @@ use crate::{Answer, Context, Found, Open, Place, ProjectPath, Reason, Refusal, S
 pub enum Reply<T> {
     Complete {
         result: T,
+        /// See [`Reply::noting`].
+        #[serde(skip_serializing_if = "Option::is_none")]
+        note: Option<String>,
         /// See [`Reply::excluding`].
         #[serde(skip_serializing_if = "Vec::is_empty")]
         excluded: Vec<ProjectPath>,
@@ -23,6 +26,9 @@ pub enum Reply<T> {
         open: Vec<Shown<Open>>,
         /// Items that were found and left out because of `limit`.
         omitted: usize,
+        /// See [`Reply::noting`].
+        #[serde(skip_serializing_if = "Option::is_none")]
+        note: Option<String>,
         /// See [`Reply::excluding`].
         #[serde(skip_serializing_if = "Vec::is_empty")]
         excluded: Vec<ProjectPath>,
@@ -41,6 +47,7 @@ impl<T> Reply<T> {
         match answer {
             Ok(Found::Complete(all)) => Self::Complete {
                 result: all.into_items(),
+                note: None,
                 excluded: Vec::new(),
             },
             Ok(Found::Incomplete(some)) => {
@@ -52,11 +59,21 @@ impl<T> Reply<T> {
                     open: some.open().iter().map(show).collect(),
                     omitted: some.omitted(),
                     partial: some.into_items(),
+                    note: None,
                     excluded: Vec::new(),
                 }
             }
             Err(refusal) => refusal.into(),
         }
+    }
+
+    /// Says what the answer is about, when it is not only what whoever asked can expect.
+    pub fn noting(mut self, said: Option<String>) -> Self {
+        match &mut self {
+            Self::Complete { note, .. } | Self::Incomplete { note, .. } => *note = said,
+            Self::Refused { .. } => {}
+        }
+        self
     }
 
     /// Names the files that the question asked for and the settings of the project leave out. The answer is

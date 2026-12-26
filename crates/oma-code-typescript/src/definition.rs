@@ -39,7 +39,7 @@ use crate::graph::{self, Graph, Speaking, described, fits, has_only_declarations
 use crate::names::Texts;
 use crate::own::Own;
 use crate::packages;
-use crate::pinned::{self, Kind};
+use crate::pinned::{self, Kind, Part};
 use crate::program::{Checker, Compiler, File, Handle, Level, Project, Reply};
 use crate::role::{Role, is_import_path};
 use crate::tree::{Node, Tree};
@@ -62,12 +62,28 @@ const MOST_FILES: usize = 60;
 /// # Errors
 /// The question is over.
 pub fn definition(context: &Context, places: &[Place]) -> Answer<Vec<Vec<Declaration>>> {
+    declared(context, places, false)
+}
+
+/// The same for a question about uses. There one declaration of each symbol is enough. But `{ total }` declares
+/// something itself: in a pattern the variable, and in an object the property when nothing else says what it is.
+///
+/// # Errors
+/// The question is over.
+pub fn meanings(context: &Context, places: &[Place]) -> Answer<Vec<Vec<Declaration>>> {
+    declared(context, places, true)
+}
+
+fn declared(context: &Context, places: &[Place], for_uses: bool) -> Answer<Vec<Vec<Declaration>>> {
     let (disk, texts) = (Disk::new(context), Texts::new(context));
     let mut compiler = Compiler::start(context, &disk)?;
     let own = Own::new(&disk);
     let configs = Configs::new(&disk, &own, compiler.is_exact());
     let ways = Ways::new(&disk, &own, &configs, &texts);
-    let search = Search::new(context, &disk, &own, &configs, &ways);
+    let search = Search {
+        for_uses,
+        ..Search::new(context, &disk, &own, &configs, &ways)
+    };
     let (mut all, mut open) = (Vec::new(), Vec::new());
     for (place, said) in places.iter().zip(search.all(&mut compiler, places)?) {
         if let Some(doubt) = said.open {
@@ -159,6 +175,8 @@ struct Search<'q> {
     own: &'q Own<'q>,
     configs: &'q Configs<'q>,
     ways: &'q Ways<'q>,
+    /// See [`meanings`].
+    for_uses: bool,
     described: OnceCell<Vec<String>>,
     speaking: OnceCell<Vec<Speaking>>,
     graph: OnceCell<Graph<'q>>,
@@ -178,6 +196,7 @@ impl<'q> Search<'q> {
             own,
             configs,
             ways,
+            for_uses: false,
             described: OnceCell::new(),
             speaking: OnceCell::new(),
             graph: OnceCell::new(),
@@ -513,8 +532,19 @@ impl<'q> Search<'q> {
             said.needs_order |= files.any(|file| lead.checker.path(file).is_some());
             let doubt = doubt.or(add_others(lead, &mut meaning, &ordered)?);
             said.open = said.open.or(doubt);
-            for one in &meaning.declared {
+            let declared = match self.for_uses {
+                true => one_of_each(lead.checker, &meaning.declared)?,
+                false => meaning.declared.iter().collect(),
+            };
+            for one in declared {
                 said.declared.push(places.of(one)?);
+            }
+            let is_new = match &meaning.instead {
+                Instead::Variable => !is_found,
+                _ => meaning.is_new,
+            };
+            if self.for_uses && is_new && !lead.is_import()? {
+                said.declared.push(places.of_name(lead.file, lead.name)?);
             }
             match &meaning.instead {
                 Instead::Itself if !is_found => {
@@ -744,6 +774,29 @@ impl<'q> Search<'q> {
             Err(why) => Said::unknown(Why::Undecided, why),
         })
     }
+}
+
+/// One declaration of each symbol, in the repository when there is one. Forms of a function are one symbol, and so is an
+/// interface to which other files add something.
+fn one_of_each<'d>(checker: Checker, declared: &'d [Handle]) -> Reply<Vec<&'d Handle>> {
+    let mut left: Vec<_> = declared.iter().collect();
+    left.sort_by_key(|one| checker.path(one.file()).is_none());
+    let mut found = Vec::new();
+    while !left.is_empty() {
+        let first = left.remove(0);
+        if !left.is_empty() {
+            let file = checker.file_by(first.file())?;
+            let name = file.tree.node(first.index()).child(Part::Name);
+            let symbol = match name.is_missing() {
+                true => None,
+                false => checker.symbol_at(&file, name.end() - 1)?,
+            };
+            let others = symbol.map_or(Vec::new(), |symbol| symbol.declarations);
+            left.retain(|one| !others.contains(one));
+        }
+        found.push(first);
+    }
+    Ok(found)
 }
 
 /// Can the real library help, or a package?

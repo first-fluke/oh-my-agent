@@ -1,0 +1,28 @@
+{
+  "question": {
+    "operation": "references",
+    "path": "src/checkout.ts",
+    "line": 4,
+    "column": 11
+  },
+  "reply": {
+    "status": "complete",
+    "result": [
+      {
+        "path": "src/checkout.ts",
+        "line": 4,
+        "column": 11,
+        "kind": "use",
+        "text": "  const { total } = cart;"
+      },
+      {
+        "path": "src/checkout.ts",
+        "line": 5,
+        "column": 10,
+        "kind": "use",
+        "text": "  return total();"
+      }
+    ],
+    "note": "`total` stands for several things at once, and these are the uses of all: total (src/checkout.ts:4:11), Cart/total (src/cart.ts:6:3)"
+  }
+}

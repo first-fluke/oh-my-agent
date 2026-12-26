@@ -213,6 +213,11 @@ the tests hold the program to them. Every reply has a `status`:
 An answer to `diagnostics` can also have `excluded`: files of the question that the settings of the project
 leave out, so nobody looked at them.
 
+One to `references` can have a `note`, which names what the uses are of when the question does not say it. In
+TypeScript `{ title }` in a pattern takes a property and makes a variable, and `item.title` can be a property of
+each class that `item` can be. The answer then has the uses of all of them, up to 8. In the text the note stands
+in the first line.
+
 An incomplete reply has no `result`, so it cannot be taken for the whole by mistake. An unknown field in a
 question is an error.
 

@@ -47,6 +47,8 @@ mod tree;
 pub mod walk;
 mod ways;
 
+use std::slice;
+
 use oma_code_core::{
     Answer, Checked, Context, Declaration, Engine, EngineStatus, Found, Language, Limits, Open,
     Operation, Place, Symbol, TextToCheck, Use,
@@ -81,11 +83,19 @@ impl Engine for TypeScript {
     }
 
     fn references(&self, context: &Context, symbol: &Symbol) -> Answer<Vec<Use>> {
-        references::references(context, symbol)
+        references::references(context, slice::from_ref(symbol))
+    }
+
+    fn references_of_all(&self, context: &Context, symbols: &[Symbol]) -> Answer<Vec<Use>> {
+        references::references(context, symbols)
     }
 
     fn definition(&self, context: &Context, places: &[Place]) -> Answer<Vec<Vec<Declaration>>> {
         definition::definition(context, places)
+    }
+
+    fn meanings(&self, context: &Context, places: &[Place]) -> Answer<Vec<Vec<Declaration>>> {
+        definition::meanings(context, places)
     }
 
     fn diagnostics(&self, context: &Context, texts: &[TextToCheck]) -> Answer<Vec<Checked>> {
