@@ -1,5 +1,12 @@
 # Changelog
 
+## [20.8.3](https://github.com/first-fluke/oh-my-agent/compare/web-v20.8.2...web-v20.8.3) (2026-12-26)
+
+
+### Bug Fixes
+
+* **cli:** let checks and later claims decide about delivered files ([#1729](https://github.com/first-fluke/oh-my-agent/issues/1729)) ([faaa638](https://github.com/first-fluke/oh-my-agent/commit/faaa6382b6745c27c6f6cefc5bbb94679ad251ee))
+
 ## [20.8.2](https://github.com/first-fluke/oh-my-agent/compare/web-v20.8.1...web-v20.8.2) (2026-12-26)
 
 
