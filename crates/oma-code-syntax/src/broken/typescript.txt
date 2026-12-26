@@ -1,0 +1,64 @@
+import { load } from "./load";
+
+export interface Cart {
+  total: number;
+  sizes: [number, number];
+  add?(size: number): void;
+}
+
+/** Sells carts. */
+export class Shop<T extends Cart> {
+  static first = new Shop<Cart>("first");
+  private carts: T[] = [];
+
+  constructor(private name: string) {}
+
+  get total() {
+    return this.carts.reduce((sum, cart) => sum + cart.total, 0);
+  }
+
+  add(cart: T): this {
+    if (cart.total > 0) {
+      this.carts.push(cart);
+    }
+    return this;
+  }
+
+  async load(path: string) {
+    const found = await load<T[]>(`${this.name}/${path}`);
+    for (const cart of found) {
+      this.add(cart);
+    }
+  }
+}
+
+export const total = (cart: Cart) => cart.total;
+
+export function sum(one: string): number;
+export function sum(one: number, two?: number): number;
+export function sum(one: unknown) {
+  const total = Number(one);
+  switch (total) {
+    case 1:
+      return { total, sum: () => total };
+    default:
+      return { total: [1, 2], "add": sum };
+  }
+}
+
+type Size = "small" | "large" | Record<string, { size: Size }>;
+
+enum Kind {
+  small = 1,
+  large,
+}
+
+namespace Tools {
+  export const size = 1;
+  export function add() {}
+}
+
+let size = { small: 1, large: [1, 2] }["small"];
+const add = function add() {
+  return size ? total : sum;
+};

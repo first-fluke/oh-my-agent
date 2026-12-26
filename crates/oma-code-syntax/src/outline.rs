@@ -2,15 +2,16 @@
 
 use std::borrow::Borrow;
 use std::collections::BTreeSet;
+use std::iter;
 use std::sync::{Arc, Mutex, PoisonError, Weak};
 
 use oma_code_core::{
-    Answer, Body, Context, Flag, Found, Open, Position, ProjectPath, Reason, Refusal, SourceText,
-    Span, Symbol, SymbolKind, Why,
+    Answer, Body, Context, Flag, Found, Language, Open, Position, ProjectPath, Reason, Refusal,
+    SourceText, Span, Symbol, SymbolKind, Why, Word,
 };
 
 use crate::collect::Collector;
-use crate::parse::{Grammar, parse};
+use crate::parse::{Gap, Grammar, is_balanced, parse};
 use crate::{dart, python, typescript};
 
 /// What was read already, with the texts it was read from. Several steps of a question need the same outline, and
@@ -24,7 +25,17 @@ pub struct Outline {
     /// All of them in the order of the text, also those inside of functions.
     symbols: Vec<Symbol>,
     /// What was not understood.
-    gaps: Vec<Span>,
+    gaps: Vec<Unread>,
+    /// Has every bracket its partner? Nobody asks when all was understood.
+    is_balanced: bool,
+}
+
+/// A place that was not understood.
+#[derive(Debug, Clone)]
+struct Unread {
+    span: Span,
+    /// The line in which the statement around it begins.
+    begin: u32,
 }
 
 impl Outline {
@@ -66,20 +77,25 @@ impl Outline {
         }
         let (symbols, skipped) = out.finish();
         let mut gaps = parsed.gaps;
-        gaps.extend(skipped);
-        gaps.sort_by_key(|gap| gap.start);
+        gaps.extend(skipped.into_iter().map(Gap::new));
+        gaps.sort_by_key(|gap| gap.range.start);
         // One for each line is enough.
-        let mut lines: Vec<Span> = Vec::new();
+        let mut lines: Vec<Unread> = Vec::new();
         for gap in gaps {
-            let gap = text.span(gap.start, gap.end);
+            let span = text.span(gap.range.start, gap.range.end);
+            let begin = text.position(gap.begin).line();
             match lines.last_mut() {
-                Some(last) if gap.from.line() <= last.to.line() => last.to = last.to.max(gap.to),
-                _ => lines.push(gap),
+                Some(last) if span.from.line() <= last.span.to.line() => {
+                    last.span.to = last.span.to.max(span.to);
+                    last.begin = last.begin.min(begin);
+                }
+                _ => lines.push(Unread { span, begin }),
             }
         }
         Ok(Self {
             path: path.clone(),
             symbols,
+            is_balanced: lines.is_empty() || is_balanced(&parsed.tree),
             gaps: lines,
         })
     }
@@ -98,6 +114,51 @@ impl Outline {
     /// Every declaration with this name, `total` or `Cart/total`, also inside of functions.
     pub(crate) fn named(&self, name: &str) -> Found<Vec<Symbol>> {
         Found::new(self.with_name(name).cloned().collect(), self.open())
+    }
+
+    /// Those of them that a name means at first, for a question that needs only the places of their names.
+    ///
+    /// Then a place that was not understood is open only when it can hide something about them. Another declaration writes
+    /// its name, and as long as every bracket has its partner, what stands in front of the statement with such a place was
+    /// understood as what it is. So the name has to stand in that statement or behind it, and not as that of one of these.
+    /// For `Cart/total` the place can also hide the end of `Cart`, when it lies between the two.
+    pub(crate) fn placed(&self, text: &SourceText, name: &str) -> Found<Vec<Symbol>> {
+        let mut found: Vec<_> = self.with_name(name).cloned().collect();
+        prefer_others_to_locals(name, &mut found);
+        let own = name.rsplit('/').next().unwrap_or(name);
+        // `operator ==` can be written with more blanks in it.
+        let is_plain = own
+            .chars()
+            .all(|sign| sign.is_alphanumeric() || "_$#".contains(sign));
+        let is_understood = is_plain && self.is_balanced && !found.is_empty();
+        let language = Language::of(&self.path).filter(|_| is_understood);
+        let Some(language) = language.filter(|_| !self.gaps.is_empty()) else {
+            return Found::new(found, self.open());
+        };
+        let word = Word::new(own, language);
+        let places = word.places(text.as_str()).map(|at| text.position(at));
+        let is_found = |at: &Position| found.iter().any(|symbol| symbol.place.at == *at);
+        let last = places.filter(|at| !is_found(at)).last();
+        let ways = found.iter().map(|symbol| self.way_to(symbol, name));
+        let ways: Vec<_> = ways.collect();
+        let hides = |gap: &&Unread| {
+            let mut ways = ways.iter();
+            last.is_some_and(|last| gap.begin <= last.line())
+                || ways.any(|(from, to)| gap.span.from <= *to && gap.span.to >= *from)
+        };
+        let gaps = self.gaps.iter().filter(hides);
+        let open = gaps.map(|gap| self.unread(gap)).collect();
+        Found::new(found, open)
+    }
+
+    /// Where the name of the first declaration in `Cart/total` stands, and where that of the last one, which is `symbol`.
+    fn way_to(&self, symbol: &Symbol, name: &str) -> (Position, Position) {
+        let at = symbol.place.at;
+        let names = iter::successors(Some(&*symbol.name), |name| Some(name.rsplit_once('/')?.0));
+        let first = names.take(name.split('/').count()).last();
+        let mut before = self.symbols.iter().rev();
+        let first = before.find(|one| one.place.at <= at && Some(&*one.name) == first);
+        (first.map_or(Position::START, |first| first.place.at), at)
     }
 
     fn with_name(&self, name: &str) -> impl Iterator<Item = &Symbol> {
@@ -156,9 +217,9 @@ impl Outline {
         let found = self.choose(name, line)?;
         // The end of a declaration can be wrong when something in it was not understood. What stands
         // elsewhere does not change it.
-        let gaps = self.gaps.iter().filter(|gap| {
+        let gaps = self.gaps.iter().filter(|Unread { span, .. }| {
             let overlaps = |symbol: &&Symbol| {
-                gap.from.line() <= symbol.end_line && gap.to.line() >= symbol.start_line
+                span.from.line() <= symbol.end_line && span.to.line() >= symbol.start_line
             };
             found.iter().any(overlaps)
         });
@@ -192,7 +253,7 @@ impl Outline {
             self.path
         );
         if let Some(gap) = self.gaps.first() {
-            let line = gap.from.line();
+            let line = gap.span.from.line();
             message += &format!(". Line {line} was not understood, so it can be there or behind");
         }
         Err(Refusal::new(Reason::NoSymbol, message))
@@ -203,14 +264,14 @@ impl Outline {
         self.gaps.iter().map(|gap| self.unread(gap)).collect()
     }
 
-    fn unread(&self, gap: &Span) -> Open {
-        let lines = match (gap.from.line(), gap.to.line()) {
+    fn unread(&self, Unread { span, .. }: &Unread) -> Open {
+        let lines = match (span.from.line(), span.to.line()) {
             (from, to) if from == to => format!("line {from}"),
             (from, to) => format!("lines {from} to {to}"),
         };
         let message =
             format!("not understood: {lines}. Declarations there and behind can be missing");
-        Open::at(self.path.clone(), gap.from, Why::Syntax, message)
+        Open::at(self.path.clone(), span.from, Why::Syntax, message)
     }
 }
 

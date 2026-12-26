@@ -99,6 +99,15 @@ impl Experts for Toy {
         Ok(Found::new(vec![], vec![]))
     }
 
+    fn find_places(
+        &self,
+        context: &Context,
+        name: &str,
+        path: &ProjectPath,
+    ) -> Answer<Vec<Symbol>> {
+        self.find(context, name, Some(path))
+    }
+
     fn engine(&self, _: Language) -> &dyn Engine {
         unreachable!("nobody asks about types")
     }

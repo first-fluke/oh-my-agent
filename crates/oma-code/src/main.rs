@@ -65,6 +65,15 @@ impl Experts for Crates {
         oma_code_syntax::find(context, name, within)
     }
 
+    fn find_places(
+        &self,
+        context: &Context,
+        name: &str,
+        path: &ProjectPath,
+    ) -> Answer<Vec<Symbol>> {
+        oma_code_syntax::find_places(context, name, path)
+    }
+
     fn body(
         &self,
         context: &Context,
