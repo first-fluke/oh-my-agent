@@ -103,3 +103,19 @@ export const sum = cart.total {/* open:Cart/total open:cart */}
 The total is {cart.total}. {/* open:Cart/total open:cart */}
 
 <b title={cart.total}>the total</b> {/* open:Cart/total open:cart */}
+=== src/shown.mdx
+import { cart } from "./cart" {/* open:cart */}
+
+{cart.total} {/* open:Cart/total open:cart */}
+
+```tsx
+import { sums } from "./cart";
+export const total = sums.length + cart.total;
+```
+=== src/look.ts
+import Shown from "./shown.mdx";
+export const total = Shown.total;
+=== src/use.ts
+import Page, { sum } from "./page.mdx";
+export const one = Page.total; // open:Cart/total
+export const two = sum.total; // open:Cart/total

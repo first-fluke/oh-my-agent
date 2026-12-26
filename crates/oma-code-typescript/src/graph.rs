@@ -30,9 +30,11 @@ use crate::statements::{Reader, Token, in_name};
 
 mod inside;
 mod made;
+mod page;
 
 pub use inside::Ambient;
 use inside::{Order, Projects};
+use page::Page;
 
 /// No import path is longer.
 const LONGEST: usize = 300;
@@ -64,6 +66,8 @@ struct Seen {
     tags_from: Option<String>,
     /// It holds in its project without an import.
     ambient: bool,
+    /// It is a page through which no type gets, see [`Page::is_open`].
+    is_closed: bool,
     /// It has a template in it, or the values of a `host` object.
     has_template: bool,
     /// It declares a component or a directive.
@@ -73,6 +77,8 @@ struct Seen {
 /// What can a text be that looks like an import path?
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 enum Sort {
+    /// Any text in quotation marks: `text/html`, or what a tool gets to read. It counts only where a file is.
+    Quoted,
     /// Some tool can take it for one, but not the compiler.
     Text,
     /// It stands where an import has it. But all of that can be part of a longer text or of a comment.
@@ -147,7 +153,16 @@ impl Seen {
         paths.sort_by_key(|(written, ..)| matches!(written, Written::Types(_)));
         let mut describes = Vec::new();
         let mut before = Before::new(path.as_str(), text);
+        let page = (path.extension() == Some("mdx")).then(|| Page::new(text));
+        let is_shown = |spec: &str| {
+            let at = spec.as_ptr().addr() - text.as_ptr().addr();
+            page.as_ref().is_some_and(|page| page.is_shown(at))
+        };
         for (spec, front) in quoted(text) {
+            // An example imports nothing.
+            if is_shown(spec) {
+                continue;
+            }
             if front == Front::Module {
                 describes.push(Written::new(spec, path));
             }
@@ -155,7 +170,8 @@ impl Seen {
             if front != Front::Module || looks_like_path(spec) {
                 let sort = match is_mixed(path) {
                     true if front.is_import() => Some(Sort::Import),
-                    true => Some(Sort::Text),
+                    true if front == Front::Module => Some(Sort::Text),
+                    true => Some(Sort::Quoted),
                     false => before.sort(spec, front),
                 };
                 let paths = match front {
@@ -192,6 +208,7 @@ impl Seen {
             tags_from: tags_from(text).map(str::to_owned),
             for_everyone,
             ambient: for_everyone || has_only_declarations(path.as_str()) || !tags.is_empty(),
+            is_closed: page.is_some_and(|page| !page.is_open()),
             has_template: is_own
                 && (text.contains("template") || (is_angular && text.contains("host"))),
             is_component,
@@ -309,6 +326,8 @@ pub struct Graph<'q> {
     names: OnceCell<HashSet<String>>,
     /// The other files, like `./logo.svg`, in lower case. The same holds for them.
     plain: OnceCell<HashSet<String>>,
+    /// See [`folders`](Self::folders).
+    folders: OnceCell<HashSet<String>>,
     /// The folders of the packages of this repository, in lower case.
     homes: HashSet<String>,
     /// What `declare module "*.svg"` fits: the text in front of the star, and behind it.
@@ -345,6 +364,8 @@ pub struct Graph<'q> {
     components: Vec<ProjectPath>,
     for_everyone: BTreeSet<ProjectPath>,
     ambient: BTreeSet<ProjectPath>,
+    /// Pages like `cart.mdx` through which no type gets.
+    closed: HashSet<ProjectPath>,
     open: Vec<Open>,
 }
 
@@ -391,6 +412,7 @@ impl<'q> Graph<'q> {
             known: HashMap::new(),
             names: OnceCell::new(),
             plain: OnceCell::new(),
+            folders: OnceCell::new(),
             homes: own.homes().map(|at| at.as_str().to_lowercase()).collect(),
             patterns: BTreeSet::new(),
             described: HashMap::new(),
@@ -410,6 +432,7 @@ impl<'q> Graph<'q> {
             components: Vec::new(),
             for_everyone: BTreeSet::new(),
             ambient: BTreeSet::new(),
+            closed: HashSet::new(),
             open,
         };
         graph.know(&files);
@@ -485,6 +508,9 @@ impl<'q> Graph<'q> {
                     // A file with the same name has nothing to do with what comes from elsewhere.
                     keys.retain(|key| graph.known.contains_key(key));
                 }
+                if sort == Sort::Quoted {
+                    keys.retain(|key| !is_guess(key));
+                }
                 if has_names && sort > Sort::Text {
                     keys.extend(graph.lost(&written, &path));
                 }
@@ -510,6 +536,9 @@ impl<'q> Graph<'q> {
             if seen.ambient {
                 graph.ambient.insert(path.clone());
             }
+            if seen.is_closed {
+                graph.closed.insert(path.clone());
+            }
             if seen.named {
                 graph.named.insert(path);
             }
@@ -530,9 +559,12 @@ impl<'q> Graph<'q> {
                 }
             }
             for key in keys {
+                let is_guess = is_guess(&key);
                 let importers = graph.importers.entry(key).or_default();
                 for (file, sort) in &files {
-                    add(importers, *file, *sort);
+                    if *sort > Sort::Quoted || !is_guess {
+                        add(importers, *file, *sort);
+                    }
                 }
             }
             graph.others.insert(spec, files);
@@ -633,7 +665,26 @@ impl<'q> Graph<'q> {
         {
             return Vec::new();
         }
-        paths.iter().map(|path| within(self.home(path))).collect()
+        let keys = paths.iter().flat_map(|path| {
+            // Where a whole folder is missing, it can be one of those that lie beside it, under another name.
+            let mut above = std::iter::successors(folder(path), |path| folder(path));
+            let beside = above.find(|at| self.folders().contains(*at));
+            [all_of(self.home(path)), within(beside.unwrap_or(""))]
+        });
+        keys.collect()
+    }
+
+    /// All folders in which there is something, in lower case.
+    fn folders(&self) -> &HashSet<String> {
+        self.folders.get_or_init(|| {
+            let folders: HashSet<_> = self.disk.files().iter().map(ProjectPath::folder).collect();
+            let mut all = HashSet::new();
+            for at in &folders {
+                let above = std::iter::successors(Some(at.as_str()), |path| folder(path));
+                all.extend(above.map(str::to_lowercase));
+            }
+            all
+        })
     }
 
     /// Is there a file at this path that says itself what it has, or one without source? What a build has made does not
@@ -820,7 +871,7 @@ impl<'q> Graph<'q> {
         let known = self.near.borrow().get(file).cloned();
         let near = known.unwrap_or_else(|| {
             let names = import_names(file.as_str());
-            let guesses = guesses(file.as_str(), &names);
+            let guesses = self.guesses(file.as_str(), &names);
             let is_exact = |form: &Form| *form != Form::Part || self.has_suffixes;
             let exact = names
                 .iter()
@@ -842,11 +893,22 @@ impl<'q> Graph<'q> {
         files.map(|(file, _)| &self.files[file])
     }
 
+    /// The keys that a file has in common with import paths of which nobody knows where they lead.
+    fn guesses(&self, file: &str, names: &[(Form, String)]) -> Vec<String> {
+        let mut keys = vec![all_of(self.home(&file.to_lowercase()))];
+        let folders = std::iter::successors(folder(file), |path| folder(path));
+        for folder in folders.chain([""]) {
+            keys.push(within(folder));
+            keys.extend(names.iter().map(|(_, name)| vague(folder, name)));
+        }
+        keys
+    }
+
     /// Adds a file to these modules, with what it describes.
     pub fn add(&self, file: &ProjectPath, modules: &mut Modules) {
         if modules.files.insert(file.clone()) {
             let names = import_names(file.as_str());
-            modules.keys.extend(guesses(file.as_str(), &names));
+            modules.keys.extend(self.guesses(file.as_str(), &names));
             modules.keys.extend(names.into_iter().map(|(_, name)| name));
             let described = self.described.get(file).into_iter().flatten();
             modules.keys.extend(described.cloned());
@@ -919,6 +981,10 @@ impl<'q> Graph<'q> {
         let mut seen = HashSet::new();
         while let Some(file) = queue.pop() {
             self.context.check()?;
+            // A project has the files behind such a page all the same.
+            if !really && self.closed.contains(file) {
+                continue;
+            }
             let new = self.near(file, really).filter(|file| seen.insert(*file));
             queue.extend(new);
         }
@@ -1083,6 +1149,17 @@ fn within(folder: &str) -> String {
     format!("{}/**", folder.to_lowercase())
 }
 
+/// Stands for every file of the package in this folder, without those of the packages inside of it.
+fn all_of(home: &str) -> String {
+    format!("{home}/*/")
+}
+
+/// Does this key stand for files that an import path only can mean, because nobody knows where it leads? [`vague`],
+/// [`within`] and [`all_of`] make such ones.
+fn is_guess(key: &str) -> bool {
+    is_whole(key) || key.contains("/*/")
+}
+
 /// Did [`within`] make this key?
 fn is_whole(key: &str) -> bool {
     key.ends_with("/**")
@@ -1116,17 +1193,6 @@ fn import_names(file: &str) -> Vec<(Form, String)> {
     }
     names.push((Form::File, path));
     names
-}
-
-/// The keys that a file has in common with import paths of which nobody knows where they lead.
-fn guesses(file: &str, names: &[(Form, String)]) -> Vec<String> {
-    let mut keys = Vec::new();
-    let folders = std::iter::successors(folder(file), |path| folder(path));
-    for folder in folders.chain([""]) {
-        keys.push(within(folder));
-        keys.extend(names.iter().map(|(_, name)| vague(folder, name)));
-    }
-    keys
 }
 
 /// What stands in front of a text in quotation marks.
@@ -1241,8 +1307,10 @@ impl<'t> Before<'t> {
         }
         // `/* one */ "accent-color"?: string`
         let is_key = self.text[at + spec.len() + 1..].starts_with([':', '?']);
-        let is_import = front.is_import() && (self.is_script || front != Front::Require);
-        if !is_import || is_key {
+        if front == Front::Other || is_key {
+            return Some(Sort::Quoted);
+        }
+        if !front.is_import() || front == Front::Require && !self.is_script {
             return Some(Sort::Text);
         }
         let begins = ["import", "export", "}"].iter();
@@ -1749,6 +1817,7 @@ mod tests {
         const IMPORT: Option<Sort> = Some(Sort::Import);
         const LIKELY: Option<Sort> = Some(Sort::Likely);
         const TEXT: Option<Sort> = Some(Sort::Text);
+        const QUOTED: Option<Sort> = Some(Sort::Quoted);
         for (file, text, expected) in [
             ("a.ts", "import a from './b'", IMPORT),
             ("a.ts", "export {\n  a\n} from './b'", IMPORT),
@@ -1766,12 +1835,16 @@ mod tests {
             ("a.ts", "const a = require('./b')", TEXT),
             ("a.ts", "const important = require('./b')", TEXT),
             ("a.js", "const a = require('./b')", LIKELY),
-            ("a.ts", "f('./b')", TEXT),
-            ("a.ts", "let a: { /* c */ './b'?: 1 }", TEXT),
-            ("a.ts", "a = { from: 1, /* c */ './b': 1 }", TEXT),
+            ("a.ts", "f('./b')", QUOTED),
+            ("a.ts", "let a: { /* c */ './b'?: 1 }", QUOTED),
+            ("a.ts", "a = { from: 1, /* c */ './b': 1 }", QUOTED),
             ("a.vue", "import './b'", IMPORT),
             ("a.vue", "// import './b'", IMPORT),
-            ("a.vue", "f('./b')", TEXT),
+            ("a.vue", "f('./b')", QUOTED),
+            ("a.ts", "declare module './b' {}", TEXT),
+            ("a.vue", "declare module './b' {}", TEXT),
+            ("a.mdx", "import a from './b'", IMPORT),
+            ("a.mdx", "```ts\nimport a from './b'\n```", None),
             ("a.ts", "// import './b'", None),
             ("a.ts", "/* import './b' */", None),
             ("a.ts", "/*\n * import './b'\n */", None),
@@ -1987,6 +2060,85 @@ mod tests {
                 [index, a, b].into()
             );
         });
+    }
+
+    #[test]
+    fn a_text_that_leads_nowhere() {
+        let files = [
+            ("src/cart/index.ts", ""),
+            ("src/cart/total.ts", ""),
+            // It is no import, and nothing is there that a tool could read.
+            ("a.ts", "fetch('api/total', { type: 'text/html' })"),
+            ("b.ts", "load('./gone/total'); load('src/gone/total')"),
+            ("c.vue", "<script>load('./gone/total')</script>"),
+            ("d.ts", "a = { 'api/total': 1 }"),
+            ("e.ts", "load('./src/cart/total.ts')"),
+            ("f.vue", "<script>load('./src/cart/total')</script>"),
+            ("g.ts", "import('./gone/total')"),
+            ("h.ts", "const { total } = require('./gone/total')"),
+            ("i.ts", "declare module 'gone/total' {}"),
+        ];
+        let expected = ["e.ts", "f.vue", "g.ts", "h.ts", "i.ts"];
+        assert_eq!(importers(&files, "src/cart/total.ts"), expected);
+        assert_eq!(importers(&files, "src/cart/index.ts"), ["g.ts"]);
+    }
+
+    #[test]
+    fn what_a_page_brings_in() {
+        let files = [
+            ("cart.ts", ""),
+            ("a.mdx", "import { cart } from './cart'\n\n{cart.total}\n"),
+            ("b.mdx", "```ts\nimport { cart } from './cart'\n```\n"),
+            (
+                "c.mdx",
+                "import { cart } from './cart'\n\nexport const total = cart.total\n",
+            ),
+            ("d.ts", "import A from './a.mdx'"),
+            ("e.ts", "import B from './b.mdx'"),
+            ("f.ts", "import C, { total } from './c.mdx'"),
+        ];
+        with_graph(&Project::new(&files), "", |graph| {
+            let cart = path("cart.ts");
+            assert_eq!(
+                all(graph.importers(&cart)),
+                ["a.mdx", "c.mdx"].map(path).into()
+            );
+            let reach = graph.reach([cart.clone()]).unwrap();
+            let expected = ["a.mdx", "c.mdx", "cart.ts", "f.ts"];
+            assert_eq!(reach, expected.map(path).into());
+            // A project with `d.ts` has `cart.ts`, too.
+            let loading = graph.loading([cart]).unwrap();
+            let expected = ["a.mdx", "c.mdx", "cart.ts", "d.ts", "f.ts"];
+            assert_eq!(loading, expected.map(path).into());
+        });
+    }
+
+    #[test]
+    fn what_a_missing_file_can_have() {
+        let files = [
+            ("package.json", r#"{"name": "shop"}"#),
+            ("tools/total.ts", ""),
+            ("tools/kit/package.json", r#"{"name": "@acme/kit"}"#),
+            ("tools/kit/total.ts", ""),
+            ("packages/cart/package.json", r#"{"name": "@acme/cart"}"#),
+            ("packages/cart/src/total.ts", ""),
+            // Nothing says that this is a package of its own.
+            ("packages/plain/package.json", "{}"),
+            ("packages/plain/total.ts", ""),
+            ("a.ts", "import { sum } from './tools/gone'"),
+            ("b.ts", "import { sum } from './Packages/old/src/gone'"),
+            ("c.ts", "import { sum } from './gone'"),
+            ("d.ts", "import { sum } from './packages/cart/gone'"),
+        ];
+        for (file, expected) in [
+            ("tools/total.ts", vec!["a.ts", "b.ts", "c.ts"]),
+            ("tools/kit/total.ts", vec!["a.ts", "c.ts"]),
+            // It can be the folder `old` under another name.
+            ("packages/cart/src/total.ts", vec!["b.ts", "c.ts", "d.ts"]),
+            ("packages/plain/total.ts", vec!["a.ts", "b.ts", "c.ts"]),
+        ] {
+            assert_eq!(importers(&files, file), expected, "{file}");
+        }
     }
 
     #[test]
@@ -2276,9 +2428,8 @@ mod tests {
         // Nobody knows what `./Made` can bring in. The other two say it themselves.
         let expected = [&made[..], &["src/c.ts", "ui/dist/all.js"]].concat();
         assert_eq!(importers(&files, "src/cart.ts"), expected);
-        // The same holds for a script that a program has made.
-        let expected = ["app/e.ts", "src/Made/graph.ts", "src/c.ts"];
-        assert_eq!(importers(&files, "ui/dist/all.js"), expected);
+        // The same holds for a script that a program has made. But this one is in another package.
+        assert_eq!(importers(&files, "ui/dist/all.js"), ["app/e.ts"]);
         with_graph(&Project::new(&files), "", |graph| {
             let mut parts = Modules::default();
             graph.add(&path("src/Made/Deep/all.js"), &mut parts);
