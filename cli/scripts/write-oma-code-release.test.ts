@@ -4,6 +4,7 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { gzipSync } from "node:zlib";
 import {
   afterAll,
   afterEach,
@@ -17,8 +18,11 @@ import { sha256Hex } from "../utils/hash.js";
 import { describeRelease } from "./write-oma-code-release.js";
 
 describe("describeRelease", () => {
-  // Every file consists of its own address.
-  const server = createServer((request, reply) => reply.end(request.url));
+  // Every program consists of its own address.
+  const packed = (path: string) => gzipSync(path.replace(/\.gz$/, ""));
+  const server = createServer((request, reply) =>
+    reply.end(packed(request.url ?? "")),
+  );
   let address: string;
   let programs: string;
 
@@ -41,10 +45,11 @@ describe("describeRelease", () => {
 
   const describeIt = () => describeRelease("0.1.0", programs, `${address}/v`);
 
-  it("names address and hash of each program", async () => {
+  it("names address and hash of each packed program", async () => {
     const program = (file: string) => {
-      const path = `/v0.1.0/${file}`;
-      return { "oma-code": { url: address + path, sha256: sha256Hex(path) } };
+      const path = `/v0.1.0/${file}.gz`;
+      const sha256 = sha256Hex(packed(path));
+      return { "oma-code": { url: address + path, sha256 } };
     };
     await expect(describeIt()).resolves.toEqual({
       versions: { "oma-code": "0.1.0" },
@@ -59,7 +64,7 @@ describe("describeRelease", () => {
   it("refuses a published program that is not the one that was tried", async () => {
     writeFileSync(join(programs, "oma-code-linux-x64"), "another build");
     await expect(describeIt()).rejects.toThrow(
-      "/v0.1.0/oma-code-linux-x64 is not the file that was tried",
+      "/v0.1.0/oma-code-linux-x64.gz is not the program that was tried",
     );
   });
 });

@@ -16,6 +16,7 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { gzipSync } from "node:zlib";
 import {
   afterAll,
   afterEach,
@@ -38,6 +39,7 @@ const isWindows = process.platform === "win32";
 const EXE = isWindows ? ".exe" : "";
 const DOWNLOADS = {
   "oma-code": Buffer.from("the program"),
+  "oma-code.gz": gzipSync("the program"),
   tsc: TSC_PACKAGE,
   ty: TY_WHEEL,
 };
@@ -85,7 +87,11 @@ describe("installOmaCode", () => {
   const install = (onProgress?: (message: string) => void) =>
     installOmaCode(onProgress, release);
 
-  it("fetches a version once", async () => {
+  it.each([
+    ["a program as it is", "oma-code"],
+    ["a packed program", "oma-code.gz"],
+  ] as const)("fetches %s once", async (_, file) => {
+    Object.assign(program, pin(file));
     const onProgress = vi.fn();
     await install(onProgress);
     const folder = join(versions, "0.2.0");

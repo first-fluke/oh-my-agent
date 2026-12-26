@@ -496,21 +496,25 @@ cd oma-code
 
 `oma-code` has a version of its own and releases of its own, like `oma-code-v0.1.0`, because the CLI is
 released far more often. OMA fetches what `.agents/hooks/core/oma-code.json` names: one program for each system,
-with its address and hash. Nobody edits that file.
+packed with `gzip`, with its address and hash. Nobody edits that file.
 
 1. Raise `version` in `Cargo.toml`, run `cargo check` for `Cargo.lock`, and merge both.
 2. Start the workflow "Release oma-code" on main. It builds the program for macOS, Linux and Windows (arm64 and
-   x64), asks them the known questions about one repository for each language, and publishes them. Then it
+   x64), asks them the known questions about one repository for each language, and publishes them packed. Then it
    installs OMA's new file on each system and opens the pull request with that file. It stops when the installed
    program has another version, or cannot answer.
 3. Compare the hashes and merge it. Users get the program with the next release of the CLI.
+
+Started on another branch, the workflow builds the programs and asks them, and publishes nothing. Do that before a
+change of the workflow is merged: `gh workflow run code-tool-release.yml --ref <branch>`.
 
 The program for macOS on arm64 is built on a Mac with Intel, because GitHub has few others, and is not asked.
 Only the job "Install on macos-latest" starts it, and nothing waits for that job. When GitHub had no machine
 for it, try the program on such a Mac before the merge, in this folder:
 
 ```sh
-gh release download oma-code-v0.2.3 --pattern oma-code-darwin-arm64 --dir target/arm64
+gh release download oma-code-v0.3.1 --pattern oma-code-darwin-arm64.gz --dir target/arm64
+gunzip target/arm64/oma-code-darwin-arm64.gz
 program=$PWD/target/arm64/oma-code-darwin-arm64
 chmod +x "$program"
 codesign -dv "$program"

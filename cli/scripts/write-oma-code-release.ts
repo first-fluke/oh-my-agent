@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { gunzipSync } from "node:zlib";
 import type { OmaCodeRelease } from "../io/oma-code-install.js";
 import { sha256Hex } from "../utils/hash.js";
 
@@ -8,18 +9,21 @@ import { sha256Hex } from "../utils/hash.js";
 // .agents/hooks/core/oma-code.json, for code-tool-release.yml:
 //
 //   bun cli/scripts/write-oma-code-release.ts <version> <folder of programs>
+//
+// The folder has the programs as they were tried. Each of them is published
+// packed, with `.gz` behind its name.
 
 const RELEASES =
   "https://github.com/first-fluke/oh-my-agent/releases/download/oma-code-v";
 
-/** Fetch a program from the address that users get it from, and look at it. */
+/** Fetch a program from the address that users get it from, and look into it. */
 async function published(url: string, tried: string) {
   const answer = await fetch(url);
   if (!answer.ok) throw new Error(`${url}: HTTP ${answer.status}`);
-  const sha256 = sha256Hex(Buffer.from(await answer.arrayBuffer()));
-  if (sha256 !== sha256Hex(readFileSync(tried)))
-    throw new Error(`${url} is not the file that was tried`);
-  return { "oma-code": { url, sha256 } };
+  const packed = Buffer.from(await answer.arrayBuffer());
+  if (!gunzipSync(packed).equals(readFileSync(tried)))
+    throw new Error(`${url} is not the program that was tried`);
+  return { "oma-code": { url, sha256: sha256Hex(packed) } };
 }
 
 /**
@@ -34,7 +38,7 @@ export async function describeRelease(
   const platforms = readdirSync(programs)
     .sort()
     .map(async (file) => {
-      const url = `${releases}${version}/${file}`;
+      const url = `${releases}${version}/${file}.gz`;
       const program = await published(url, join(programs, file));
       const name = file.replace(/^oma-code-|\.exe$/g, "");
       const names = name.startsWith("linux-") ? [name, `${name}-musl`] : [name];
