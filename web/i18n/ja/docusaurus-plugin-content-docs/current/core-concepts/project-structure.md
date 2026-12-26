@@ -173,17 +173,17 @@ your-project/
 │   │   │       └── ...
 │   │   │
 │   │   └── work/                      ← One such folder for each workflow
-│   │       └── SKILL.md -> ../../workflows/work.md
+│   │   ├── work/                      ← Workflow folder (`metadata.oma-kind: workflow`)
+│   │   │   └── SKILL.md
+│   │   ├── oma-mode/                  ← Persistent: autonomous mode with a judge
+│   │   │   ├── SKILL.md
+│   │   │   └── resources/
+│   │   ├── ultrawork/                 ← Persistent: 5-phase quality workflow
+│   │   │   ├── SKILL.md
+│   │   │   └── resources/
+│   │   └── plan/ / brainstorm/ / architecture/ / deepinit/ / review/ / ...
 │   │
-│   ├── workflows/                    ← Process definitions
-│   │   ├── oma-mode.md                ← Persistent: autonomous mode with a judge
-│   │   ├── work.md                    ← Persistent: plan, parallel dispatch, QA review
-│   │   ├── ultrawork.md               ← Persistent: 5-phase quality workflow
-│   │   ├── plan.md / brainstorm.md / architecture.md
-│   │   ├── deepinit.md / review.md / security.md / debug.md / design.md
-│   │   ├── scm.md / stack-set.md / convert.md
-│   │   ├── docs.md / explain.md / recap.md / schedule.md / video.md
-│   │   └── ...                         ← Keep this list aligned with `.agents/workflows/`
+│   ├── workflows/                    ← Optional: user-created custom workflows (`*.md`)
 │   │
 │   ├── agents/                        ← Checked-in subagent definitions
 │   │   ├── architecture-reviewer.md / backend-engineer.md
@@ -197,7 +197,6 @@ your-project/
 │   ├── state/                         ← Active workflow state files
 │   │   ├── work-state-{sessionId}.json    ← (exists only while the workflow is active)
 │   │   ├── ultrawork-state-{sessionId}.json
-│   │   ├── keyword-detector-state.json    ← Keyword re-trigger guard
 │   │   └── memories/                  ← Coordination memory store (canonical path)
 │   │       ├── task-board-{sessionId}.md          ← Task assignments and status
 │   │       ├── progress-{agentId}-{taskId}-{runId}-{sessionId}.md ← Run-scoped progress updates
@@ -248,7 +247,7 @@ your-project/
 - `agents`: エージェントごとの任意のオーバーライド（オブジェクト型の `AgentSpec` のみ）
 - `models`: 任意のユーザー定義モデルスラッグ
 
-この一覧はよく使うキーだけを示しています。サポートされるキー、その型、デフォルト値は[設定リファレンス](../guide/configuration-reference.md)を、`.yaml`、ローカルのオーバーレイファイルがどう組み合わさるかは [oma-config のセマンティクス](../guide/oma-config-semantics.md)を参照してください。
+この一覧はよく使うキーだけを示しています。サポートされるキー、その型、デフォルト値は[設定リファレンス](../guide/configuration-reference.md)を、`oma-config.yaml`、ローカルのオーバーレイファイルがどう組み合わさるかは [oma-config のセマンティクス](../guide/oma-config-semantics.md)を参照してください。
 
 ### skills/
 
@@ -264,18 +263,14 @@ your-project/
 - `resources/`: オンデマンドで読む Layer 2。実行プロトコル、例、チェックリスト、エラー対応手順、技術スタック、スニペット、テンプレートを含みます。
 - 一部のスキルには追加のサブディレクトリがあります。`stack/`（インストール時に選んだ backend の variant、または `/stack-set` が生成するリファレンス）、`variants/`（同梱のスタックリファレンス。variant を選ばずにインストールしたスキルには `variants/` ディレクトリが残り、対応するものを読みます）、スキル固有のスクリプトや設定です。
 
-**`{workflow}/`** はワークフローごとに 1 つあるフォルダーです。その `SKILL.md` は `.agents/workflows/{workflow}.md` へのリンクで、`.agents/skills/` を読むツールがワークフローを一覧に表示できるようにします。これはスキルではありません。
+**`{workflow}/`**: OMA ワークフローごとのフォルダーです（`disable-model-invocation: true` と `metadata.oma-kind: workflow` を含む `SKILL.md`、さらに `oma-mode` と `ultrawork` には任意の `resources/` があります）。`SKILL.md` は実ファイルなので、Codex や Antigravity を含むすべてのホストが重複なくネイティブにワークフローを一覧表示します。OMA はワークフローフォルダーをスキル数に含めません。
 
-### workflows/
+### workflows/（任意、カスタムワークフロー） {#workflows}
 
-`workflows/` にはスラッシュコマンドの挙動を定義する Markdown ファイルがあります。各ファイルには次が含まれます。
-- `description` を持つ YAML フロントマター
-- 応答言語、手順の順序、MCP ツール要件を含む必須ルールセクション
-- ベンダー検出の指示
-- 手順ごとの実行プロトコル
-- 永続ワークフローのゲート定義
+OMA の組み込みワークフローは `.agents/skills/{workflow}/SKILL.md` に同梱されます。プロジェクト独自のカスタムワークフローを単独の Markdown ファイルとして `.agents/workflows/{name}.md` に置いている場合でも、`oma link` は引き続き `.agents/skills/{name}/SKILL.md` へリンクし、更新やアンインストール時にも保持します。
 
-永続ワークフローは `oma-mode.md`、`work.md`、`ultrawork.md` です。非永続ワークフローには `plan.md`、`brainstorm.md`、`architecture.md`、`deepinit.md`、`review.md`、`security.md`、`debug.md`、`design.md`、`scm.md`、`stack-set.md`、`convert.md`、`docs.md`、`explain.md`、`recap.md`、`schedule.md`、`video.md` があります。
+永続ワークフロー: `oma-mode`、`work`、`ultrawork`。
+非永続ワークフローには `plan`、`brainstorm`、`architecture`、`deepinit`、`review`、`security`、`debug`、`design`、`scm`、`stack-set`、`convert`、`docs`、`explain`、`recap`、`schedule`、`unslop`、`video` があります。
 
 ### agents/
 
@@ -343,7 +338,7 @@ Claude Code のフックと権限を登録します。各イベントフック�
 
 **`hud.ts`** はステータスバーの `[OMA]` インジケーターを描画し、モデル名、コンテキスト使用率（緑／黄／赤）、アクティブなワークフロー状態を表示します。ホットパスの表示遅延を保つため、`oma hook run` ではなく `statusLine` に直接登録します。
 
-**`filter-test-output.sh`** はテストランナーのノイズを削るシェルフィルターです。インプロセスの test-filter ハンドラーが、検出した Bash のテストコマンドを `<hookDir>/oma/filter-test-output.sh` にパイプするよう書き換えます。そのため、`test-filter.ts` を登録する variant（cursor 以外）に配置されます。
+**`filter-test-output.sh`**: テストランナーの冗長な出力を切り詰めるシェルフィルターです。インプロセスの test-filter ハンドラーは、検出した Bash テストコマンドをプロジェクトの `.agents/hooks/core/` にあるコピー、またはプロジェクトにない場合はグローバルインストール（`~/.oma`）のコピーへパイプするよう書き換えます。opencode npm パッケージと Command Code mod はそれぞれ同梱のコピーを使います。
 
 #### ハンドラーロジックの実体
 
@@ -353,14 +348,14 @@ Claude Code のフックと権限を登録します。各イベントフック�
 1. 入力をサニタイズします（コードブロック、引用文字列、貼り付けたシステムエコーブロックを除去）。
 2. クリアした入力をトリガーの `keywords` に照合します。
 3. 各マッチの周囲60文字のウィンドウで情報パターンを確認し、文がワークフローを呼び出しているかどうかも確認します（`workflow-call.ts`）。
-4. 強化ガードを適用します（同じワークフローが60秒以内に2回以上トリガーされた場合は抑制）。
-5. `[OMA WORKFLOW: ...]` をコンテキストへ注入する `context` 結果を返します。
+4. `[OMA WORKFLOW: ...]` をコンテキストへ注入する `context` 結果を返します。
+
 
 **`persistent-mode.ts`** は `run()` を持つ純粋なハンドラーで、`.agents/state/` のアクティブな状態ファイルを確認し、永続モードを再適用します。`Stop` イベントで `oma hook run` からインプロセスで呼ばれます。
 
-**`scm-guard.ts`** は Bash／シェルツールの `PreToolUse` で動く純粋なハンドラーです。秘密らしいファイルの `git add` を拒否します。`.agents/skills/oma-scm/config/commit-config.yaml` の `forbidden_patterns` から `allowed_exceptions` を除いた規則を適用し、設定がない場合は埋め込みのデフォルトを使います。claude、codex、cursor、grok、kimi、kiro、qwen のチェーンでは `test-filter` より前に動き、opencode ブリッジ（`tool.execute.before` から例外を投げてブロック）と pi ブリッジ（`tool_call` が `{ block: true, reason }` を返す）でも動きます。`OMA_SCM_ALLOW_SECRETS=1` を前置したコマンドは、ユーザーが明示的に承認した後にガードを迂回できます。広いステージング（`git add -A` / `git add .`）は、フックがユーザーの同意を観測できないため意図的にブロックしません。
+**`scm-guard.ts`**: `PreToolUse`（Bash/シェルツール）で動作する純粋ハンドラー（`run()`）で、シークレットの可能性があるファイルをステージしようとしたときに `git add`、`git stage`、`git commit -a` を拒否します。`.agents/oma-config.yaml` の `scm.forbidden_patterns` から `scm.allowed_exceptions` を除いたルールを適用し（未設定時は組み込みデフォルトを使用）、`*.env.schema`（Varlock）は常に許可します。claude、codex、cursor、grok、kimi、kiro、qwen のチェーンでは `test-filter` より前に実行され、opencode ブリッジ（`tool.execute.before` が例外を投げてブロック）および pi ブリッジ（`tool_call` が `{ block: true, reason }` を返す）でも動作します。ユーザーの明示的な承認後に `OMA_SCM_ALLOW_SECRETS=1` を先頭に付けたコマンドはガードをバイパスします。広範囲なステージング（`git add -A`、`git add .`、`git add <folder>`）は範囲が広いという理由だけではブロックしません。そのルールはフックから観測できないユーザー同意に依存するためです。ガードは Git にどの新規・変更ファイルがステージされるかを問い合わせ、一致するものがあるときだけブロックします。そのようなコマンドを引用しているだけの検索、`echo`、コミットメッセージには触れません。同じハンドラーは、セッションのサブエージェントがまだ実行中の間は `git commit` も拒否します。未ステージの変更を stash する pre-commit フックがサブエージェントの編集中の内容を失わせる恐れがあるためです。実行中のサブエージェントはホストの `SubagentStart` / `SubagentStop` フック（Claude Code、Codex、Copilot）から取得し、`.agents/state/open-subagents/` 配下に 1 件 1 ファイルで記録されます。停止のない開始は 2 時間で期限切れになり、組み込みの読み取り専用 `Explore` と `Plan`、および Claude Code 上で定義から `Write`、`Edit`、`NotebookEdit`、`Agent` を取り除いているセッションのサブエージェント（レビュアー）の 2 種類は無視されます。エージェントがツリーを編集していないことをユーザーが確認したうえで `OMA_SCM_ALLOW_BUSY=1` を先頭に付けたコミットは、このチェックをバイパスします。
 
-**`code-intelligence-guard.ts`** は `PreToolUse` で動く純粋なハンドラー（`run()`）で、「Code Search」ルールを機械的に強制します。`providers.code_intelligence` が `oma-code`（または `gortex`）に解決され、かつ `providers.code_intelligence_guard` が `off` でない間は、ネイティブの検索ツール（Claude Code では `Grep`、`Glob`）と、先頭のバイナリが再帰的なコード検索（`rg`、`ag`、`ack`、`fd`、`grep -r`、`find -name`/`-path`、`git grep`）であるシェルコマンドを拒否します。拒否の理由には、代わりに使うプロバイダーのツール（`oma-code` の場合は `code_search`、`code_files`、`code_symbols`）が示されます。再帰的でない `grep`（パイプのフィルター、単一ファイル）、パイプを絞り込む `rg`、指定したファイルだけの検索、名前の条件がない `find`、読み取りには干渉しません。claude、codex、cursor、grok、kimi、kiro、qwen では `scm-guard` の直後に登録されます。インストーラーはチェーンのマッチャーの和集合を取るため、Claude の `PreToolUse` エントリは `Bash|Grep|Glob|Edit|Write|NotebookEdit|MultiEdit` になります。
+**`code-intelligence-guard.ts`**: `PreToolUse` で動作する純粋ハンドラー（`run()`）で、「Code Search」ルールを機械的に適用します。`providers.code_intelligence` が `oma-code`（または `gortex`）に解決され、`providers.code_intelligence_guard` が `off` でない間、ネイティブ検索ツール（Claude Code の `Grep`、`Glob`）とプロジェクトを検索するだけのシェルコマンド（`rg`、`ag`、`ack`、`fd`、`grep -r`、`find -name`/`-path`、`git grep`）を拒否し、拒否理由に代わりに使うプロバイダーツール名（`oma-code` では `code_search`、`code_files`、`code_symbols`）を示します。`npm test && grep -rn total src` のようにほかの作業も兼ねるコマンドでは、拒否するとその作業が無駄になります。そのためコマンドはそのまま実行し、次の検索で使うツール名を示す短いヒントをエージェントに渡します。ファイルの読み取りはほかの作業とみなしますが、`cd`、`echo`、`| head` は含みません。ガードはループ、グループ、`$(…)`、`bash -c '…'` を含めてコマンドライン全体を読み取ります。非再帰の `grep`（パイプフィルター、単一ファイル）、パイプをフィルタする `rg`、名前指定されたファイルだけの検索、出力が別プログラムやファイルへ渡る検索（`| xargs sed -i`、`> list.txt`）、名前条件のない `find`、通常の読み取りには一切触れません。claude、codex、cursor、grok、kimi、kiro、qwen で `scm-guard` の直後に登録され、インストーラーがチェーンの matcher を結合するため、Claude の `PreToolUse` エントリは `Bash|Grep|Glob|Edit|Write|NotebookEdit|MultiEdit` になります。
 
 **`role-guard.ts`** は `PreToolUse` で動く純粋なハンドラー（`run()`）で、イベントにロール名を含めるホスト（Claude Code と Codex）で、サブエージェントに自分のロールの範囲を守らせます。`qa-reviewer`、`design-reviewer`、`judge`、`research-explorer` によるプロジェクトの編集と、インストールが定義するロールによる `.agents/` の編集を拒否します。`.agents/results/`、`.agents/state/`、`.agents/mcp.json` が指定するメモのフォルダー、プロジェクト外のファイルには書き込めます。`.agents/` がインストールされたものではなくソースである場所（`_version.json` に `mode` がない）では、`.agents/` も編集できます。編集ツールと `apply_patch` のパスだけを読むため、シェルコマンドが書き込むファイルは検出できません。`role_guard.enabled: false` で無効になります。
 
@@ -401,7 +396,7 @@ oma 8.43.0 より前のインストールで、古い `bun "$CLAUDE_PROJECT_DIR/
 
 ### skills/
 
-`.agents/skills/` の各スキルと `.agents/workflows/` の各ワークフローを指すシンボリックリンクです。Claude Code はこのフォルダーだけを読みますが、SSOT は `.agents/` です。ほかのほとんどのツールは `.agents/skills/` を直接読むため、このようなフォルダーは必要ありません。
+`.agents/skills/` 内の各スキルと利用可能なワークフローへのシンボリックリンクです。Claude Code はこのフォルダーだけを読み込み、`.agents/` が唯一の信頼できる情報源であり続けます。ほかのほとんどのツールは `.agents/skills/` を直接読むため、このようなフォルダーは不要です。
 
 ### agents/
 
@@ -476,7 +471,7 @@ oh-my-agent/
 
 ## 関連項目
 
-- [ワークフロー](./workflows.md)：`.agents/workflows/` の各ファイルの役割
+- [ワークフロー](./workflows.md)：`.agents/skills/` の各ファイルの役割
 - [並列実行](./parallel-execution.md)：実行単位のメモリファイルがどう作られるか
 - [グローバルインストール](../guide/global-install.md)：プロジェクトモードとグローバルモード
 - [設定リファレンス](../guide/configuration-reference.md)

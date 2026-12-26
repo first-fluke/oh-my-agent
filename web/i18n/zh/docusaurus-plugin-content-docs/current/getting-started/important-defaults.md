@@ -53,7 +53,7 @@ OMA 从 `$OMA_HOME/.agents/`（默认为 `~/.oma/.agents/`）加载全局默认�
 
 省略 `mcp.devtools_browsers` 键表示“保留当前浏览器条目”。明确的空列表会在协调时移除浏览器条目。浏览器 MCP 进程按智能体会话运行，因此仅在任务需要驱动浏览器时启用它们。
 
-`oma-code` 不会让任何进程常驻：每个问题按需启动所需部分，并在回答后结束。它取代了 Serena。从带有 Serena 的版本首次运行 `oma update` 时，会替换 OMA 写入的 MCP 条目，在没有会话使用后结束 OMA 的共享 Serena 服务器，并移除其定时器。你的 `.serena/` 文件夹、`serena-agent` 工具以及你自行配置的 Serena 都会保留。若要继续使用 Serena，请以 `serena` 以外的名称将它添加到你的智能体。
+`oma-code` 不会让任何进程常驻：每个问题按需启动所需部分，并在回答后结束（[基准测试](./benchmarks.md#code-intelligence-oma-code)）。它取代了 Serena。从带有 Serena 的版本首次运行 `oma update` 时，会替换 OMA 写入的 MCP 条目，在没有会话使用后结束 OMA 的共享 Serena 服务器，并移除其定时器。你的 `.serena/` 文件夹、`serena-agent` 工具以及你自行配置的 Serena 都会保留。若要继续使用 Serena，请以 `serena` 以外的名称将它添加到你的智能体。
 
 默认遥测设置为退出。设置 `telemetry: true` 后，下一次链接或更新会移除 OMA 的供应商退出条目，这可能重新启用依赖遥测的供应商功能。此设置控制供应商集成变更，不会改变 OMA 为自身记账而写入的会话成本文件。
 

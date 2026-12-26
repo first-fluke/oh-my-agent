@@ -338,7 +338,7 @@ Lorsque vous exécutez `oma` (la commande d'installation), voici précisément c
 
 ### 1. Migration héritée
 
-L'installateur recherche l'ancien répertoire `.agent/` (au singulier) et le migre vers `.agents/` (au pluriel) s'il le trouve. Cette migration unique est destinée aux utilisateurs qui mettent à niveau une version antérieure.
+L'installateur recherche l'ancien répertoire `.agent/` (au singulier) et le migre vers `.agents/` (au pluriel) s'il le trouve. Il applique aussi la [migration de la disposition des artefacts](./artifact-layout.md#migrate-an-existing-project), qui regroupe les documents de décision et les rapports de résultats lisibles. La mise à jour utilise la même migration. La relancer laisse intact un projet déjà migré.
 
 ### 2. Détection des concurrents
 

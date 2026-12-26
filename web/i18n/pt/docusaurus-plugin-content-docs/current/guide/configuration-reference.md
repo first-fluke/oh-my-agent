@@ -63,7 +63,7 @@ As chaves a seguir são lidas pelo schema atual do runtime ou por consumidores d
 | `vendors` | `string[]` de IDs de vendors selecionados | ausente: `oma link` usa todos os vendors vinculáveis, `oma update` usa os vendors cujos diretórios de projeto existem | Seleciona quais integrações de vendors `oma install` e `oma update` projetam. O mapa de capacidades de dispatch fica na configuração de orquestração gerenciada; consulte [Seleção de vendor e metadados de dispatch](#vendor-selection-and-dispatch-metadata). |
 | `default_cli` | ID de vendor | não definido | Grafia legada de `agents.default.cli`; ainda é lida, e `oma update` a move. |
 | `session.quota_cap` | `tokens`, `spawn_count`, `per_vendor: map<string, integer>` | cada dimensão omitida fica sem limite | Uso de tokens registrado e limites de spawn verificados antes do próximo `oma agent spawn`; subagentes nativos e workers do Orca não são contados. Consulte [Limites de cota da sessão](#session-quota-caps). |
-| `diagnostic_feedback` | `enabled`, `host_diagnostics`, `timeout_ms` | automático para hosts de terminal compatíveis, `false`, `3000` | Compara os diagnósticos do `oma-code` antes e depois de edições nativas de arquivo; consulte [Feedback de diagnóstico](#diagnostic-feedback). |
+| `diagnostic_feedback` | `enabled`, `host_diagnostics`, `timeout_ms` | automático para hosts de terminal compatíveis, `false`, `3000` | Compara os diagnósticos do `oma-code` antes e depois de edições nativas de arquivo e comandos de shell; consulte [Feedback de diagnóstico](#diagnostic-feedback). |
 | `docs` | `auto_verify`, `check_urls`, `exclude`, `i18n` | `false`, `true`, `[]`, pastas do Docusaurus em `web/` | Comportamento e exclusões de varredura de `oma docs verify`. `i18n` informa a `oma docs i18n` e `oma docs lint` onde estão os documentos e as traduções, por exemplo `{ locales: [ko], paths: { docs/en: "docs/{lang}", README.md: "README.{lang}.md" } }`. |
 | `mcp.devtools_browsers` | `aside`, `chrome`, `ego`, `firefox` ou `[]` | não definido = manter a configuração existente | Seleção do MCP Browser DevTools durante a reconciliação. Uma lista vazia explícita remove as entradas de navegador selecionadas. |
 | `video` | mapa esparso pertencente à skill | padrão da skill; consulte [Geração de vídeo](/docs/guide/video-generation) | Roteamento de vídeo, ordem dos providers, saída, custo, limites e configurações de atualização do HyperFrames. |
@@ -200,7 +200,7 @@ No cancelamento, o OMA interrompe a admissão e tenta o encerramento delimitado 
 
 ### Feedback de diagnóstico {#diagnostic-feedback}
 
-Em hosts de terminal compatíveis, o OMA pergunta ao `oma-code`, depois de uma edição nativa de arquivo, quais erros e avisos são novos e os adiciona ao feedback seguinte da ferramenta. Isso vale para TypeScript, JavaScript, Python e Dart enquanto o `oma-code` for o provider efetivo de inteligência de código (o padrão quando nenhum provider é especificado). O OMA nunca executa um build.
+Em hosts de terminal compatíveis, o OMA pergunta ao `oma-code`, depois de uma edição nativa de arquivo e depois de um comando de shell que alterou código, quais erros e avisos são novos e os adiciona ao feedback seguinte da ferramenta. Isso vale para TypeScript, JavaScript, Python e Dart enquanto o `oma-code` for o provider efetivo de inteligência de código (o padrão quando nenhum provider é especificado). O OMA nunca executa um build.
 
 ```yaml
 diagnostic_feedback:
@@ -211,7 +211,9 @@ diagnostic_feedback:
 
 Defina `enabled: false` para desativar este feedback. Defina `host_diagnostics: true` quando o host já fornece diagnósticos de edição; Cursor e Antigravity são ignorados automaticamente. As substituições locais do projeto seguem as camadas normais de configuração. As substituições de ambiente são `OMA_DIAGNOSTIC_FEEDBACK`, `OMA_HOST_DIAGNOSTICS` e `OMA_DIAGNOSTIC_FEEDBACK_TIMEOUT_MS`.
 
-O timeout cobre cada hook completo de pré-edição ou pós-edição e fica limitado a 100–10.000 milissegundos. Providers lentos podem usar um timeout maior. Uma consulta com falha ou timeout pula o feedback e inicia um cooldown curto; ela não conta como um resultado de diagnóstico limpo. Baselines de pré-edição ausentes ou desatualizadas também pulam o feedback. Cada hook verifica no máximo três arquivos e reporta no máximo oito erros ou avisos novos.
+Depois de um comando de shell, o OMA procura arquivos de código que mudaram desde o comando anterior, seja por `sed -i`, um script, um formatador, `git checkout` ou outra pessoa trabalhando na mesma pasta. Essa verificação custa um `git status`, e quando nada mudou nada é consultado. Ela exige um repositório Git e ignora pastas cujo nome começa com um ponto. Quando o Git leva mais de um sexto de `timeout_ms` (meio segundo por padrão), nenhuma outra verificação ocorre por dez minutos. O OMA guarda os textos anteriores fora do projeto, em `~/.oma/u/<profile>/diagnostic-feedback/`, e os remove um dia após a sessão. Alguns hosts não chamam nenhum hook depois de um comando que falhou; nesses casos o agente fica sabendo das mudanças após o comando seguinte.
+
+O timeout cobre cada hook completo antes ou depois de uma ferramenta e fica limitado a 100–10.000 milissegundos. Providers lentos podem usar um timeout maior. Uma consulta com falha ou timeout pula o feedback e inicia um cooldown curto; ela não conta como um resultado de diagnóstico limpo. Baselines de pré-edição ausentes ou desatualizadas também pulam o feedback. O OMA verifica no máximo três arquivos após uma edição e 50 após um comando de shell, e reporta no máximo oito erros ou avisos novos.
 
 ### Seleção de vendor e metadados de dispatch {#vendor-selection-and-dispatch-metadata}
 

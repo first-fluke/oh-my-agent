@@ -172,17 +172,17 @@ your-project/
 │   │   │       └── ...
 │   │   │
 │   │   └── work/                      ← One such folder for each workflow
-│   │       └── SKILL.md -> ../../workflows/work.md
+│   │   ├── work/                      ← Workflow folder (`metadata.oma-kind: workflow`)
+│   │   │   └── SKILL.md
+│   │   ├── oma-mode/                  ← Persistent: autonomous mode with a judge
+│   │   │   ├── SKILL.md
+│   │   │   └── resources/
+│   │   ├── ultrawork/                 ← Persistent: 5-phase quality workflow
+│   │   │   ├── SKILL.md
+│   │   │   └── resources/
+│   │   └── plan/ / brainstorm/ / architecture/ / deepinit/ / review/ / ...
 │   │
-│   ├── workflows/                    ← Process definitions
-│   │   ├── oma-mode.md                ← Persistent: autonomous mode with a judge
-│   │   ├── work.md                    ← Persistent: plan, parallel dispatch, QA review
-│   │   ├── ultrawork.md               ← Persistent: 5-phase quality workflow
-│   │   ├── plan.md / brainstorm.md / architecture.md
-│   │   ├── deepinit.md / review.md / security.md / debug.md / design.md
-│   │   ├── scm.md / stack-set.md / convert.md
-│   │   ├── docs.md / explain.md / recap.md / schedule.md / video.md
-│   │   └── ...                         ← Keep this list aligned with `.agents/workflows/`
+│   ├── workflows/                    ← Optional: user-created custom workflows (`*.md`)
 │   │
 │   ├── agents/                        ← Checked-in subagent definitions
 │   │   ├── architecture-reviewer.md / backend-engineer.md
@@ -196,7 +196,6 @@ your-project/
 │   ├── state/                         ← Active workflow state files
 │   │   ├── work-state-{sessionId}.json    ← (exists only while the workflow is active)
 │   │   ├── ultrawork-state-{sessionId}.json
-│   │   ├── keyword-detector-state.json    ← Keyword re-trigger guard
 │   │   └── memories/                  ← Coordination memory store (canonical path)
 │   │       ├── task-board-{sessionId}.md          ← Task assignments and status
 │   │       ├── progress-{agentId}-{taskId}-{runId}-{sessionId}.md ← Run-scoped progress updates
@@ -247,7 +246,7 @@ your-project/
 - `agents`: Override từng agent tùy chọn (object-only `AgentSpec`)
 - `models`: Slug model do người dùng định nghĩa tùy chọn
 
-Danh sách này gồm các key phổ biến nhất. Xem [tham chiếu cấu hình](../guide/configuration-reference.md) để biết các key được hỗ trợ, kiểu và giá trị mặc định của chúng, và [ngữ nghĩa oma-config](../guide/oma-config-semantics.md) để biết cách các file `.yaml` và file overlay cục bộ kết hợp với nhau.
+Danh sách này gồm các key phổ biến nhất. Xem [tham chiếu cấu hình](../guide/configuration-reference.md) để biết các key được hỗ trợ, kiểu và giá trị mặc định của chúng, và [ngữ nghĩa oma-config](../guide/oma-config-semantics.md) để biết cách các file `oma-config.yaml` và file overlay cục bộ kết hợp với nhau.
 
 ### skills/
 
@@ -263,19 +262,14 @@ Nơi lưu kiến thức chuyên môn của skill. Ở đây có các thư mục 
 - `resources/`: Lớp 2, tải theo nhu cầu. Chứa execution protocol, ví dụ, checklist, error playbook, tech stack, snippet và template.
 - Một số skill có thêm thư mục con: `stack/` (variant backend được chọn khi cài đặt, hoặc tham chiếu do `/stack-set` tạo), `variants/` (các tham chiếu stack đi kèm; skill được cài mà không chọn variant vẫn giữ thư mục `variants/` của nó và đọc variant tương ứng) và script/config riêng của skill.
 
-**`{workflow}/`**: Mỗi workflow một thư mục. `SKILL.md` trong đó là link tới `.agents/workflows/{workflow}.md`, để các công cụ đọc `.agents/skills/` liệt kê workflow. Đây không phải là skill.
+**`{workflow}/`**: Một thư mục cho mỗi workflow của OMA (`SKILL.md` có `disable-model-invocation: true` và `metadata.oma-kind: workflow`, cùng `resources/` tùy chọn cho `oma-mode` và `ultrawork`). Vì `SKILL.md` là tệp thật, mọi host, kể cả Codex và Antigravity, đều liệt kê workflow một cách tự nhiên mà không bị trùng lặp. OMA không tính thư mục workflow là skill.
 
-### workflows/
+### workflows/ (tùy chọn, workflow tùy chỉnh) {#workflows}
 
-Các file Markdown định nghĩa hành vi lệnh slash. Mỗi file gồm:
-- Frontmatter YAML với `description`
-- Phần rule bắt buộc (ngôn ngữ phản hồi, thứ tự bước, yêu cầu MCP tool)
-- Hướng dẫn phát hiện vendor
-- Protocol thực thi từng bước
-- Định nghĩa gate (đối với workflow liên tục)
+OMA phát hành các workflow tích hợp sẵn trong `.agents/skills/{workflow}/SKILL.md`. Nếu bạn giữ các workflow tùy chỉnh của dự án dưới dạng tệp Markdown độc lập trong `.agents/workflows/{name}.md`, `oma link` vẫn liên kết chúng vào `.agents/skills/{name}/SKILL.md` và giữ lại chúng qua các lần cập nhật và gỡ cài đặt.
 
-Workflow liên tục: `oma-mode.md`, `work.md` và `ultrawork.md`.
-Workflow không persistent gồm `plan.md`, `brainstorm.md`, `architecture.md`, `deepinit.md`, `review.md`, `security.md`, `debug.md`, `design.md`, `scm.md`, `stack-set.md`, `convert.md`, `docs.md`, `explain.md`, `recap.md`, `schedule.md` và `video.md`.
+Workflow bền vững: `oma-mode`, `work` và `ultrawork`.
+Các workflow không bền vững bao gồm `plan`, `brainstorm`, `architecture`, `deepinit`, `review`, `security`, `debug`, `design`, `scm`, `stack-set`, `convert`, `docs`, `explain`, `recap`, `schedule`, `unslop` và `video`.
 
 ### agents/
 
@@ -343,7 +337,7 @@ Thư mục `hooks/` của vendor **chỉ chứa các file được runtime thự
 
 **`hud.ts`**: Render chỉ báo `[OMA]` trên status bar, hiển thị tên model, mức dùng context (mã màu xanh/vàng/đỏ) và state workflow đang hoạt động. Được đăng ký trực tiếp dưới `statusLine` (không đi qua `oma hook run`) để giữ độ trễ render hot path.
 
-**`filter-test-output.sh`**: Shell filter cắt bớt output ồn của test runner. Handler test-filter trong process viết lại lệnh test Bash được phát hiện để pipe qua `<hookDir>/oma/filter-test-output.sh`, vì vậy file này được materialize cho mọi vendor có variant đăng ký `test-filter.ts` (tất cả trừ cursor).
+**`filter-test-output.sh`**: Bộ lọc shell giúp cắt gọn đầu ra rườm rà của trình chạy kiểm thử. Handler test-filter trong tiến trình viết lại các lệnh kiểm thử Bash được phát hiện để dẫn qua bản sao trong `.agents/hooks/core/` của dự án, hoặc của bản cài toàn cục (`~/.oma`) khi dự án không có. Gói npm opencode và bản mod Command Code dùng bản sao đi kèm của chúng.
 
 #### Logic handler thực sự nằm ở đâu
 
@@ -353,14 +347,14 @@ Nguồn handler là SSOT tại `.agents/hooks/core/` và chạy trong process qu
 1. Làm sạch input (bỏ code block, chuỗi được trích dẫn, block system-echo được dán vào)
 2. Quét input đã làm sạch theo `keywords` trigger
 3. Kiểm tra pattern thông tin trong cửa sổ 60 ký tự quanh mỗi match, và xem câu có gọi workflow không (`workflow-call.ts`)
-4. Áp dụng guard củng cố (suppress nếu cùng workflow đã trigger từ 2 lần trở lên trong 60 giây)
-5. Trả về result `context` chèn `[OMA WORKFLOW: ...]`
+4. Trả về result `context` chèn `[OMA WORKFLOW: ...]`
+
 
 **`persistent-mode.ts`**: Handler thuần (`run()`) kiểm tra các state file đang hoạt động trong `.agents/state/` và củng cố việc chạy workflow liên tục. Được gọi trong process qua `oma hook run` trên event `Stop`.
 
-**`scm-guard.ts`**: Handler thuần (`run()`) trên `PreToolUse` (tool Bash/shell), từ chối `git add` các file có vẻ chứa secret. Thực thi `forbidden_patterns` trừ `allowed_exceptions` từ `.agents/skills/oma-scm/config/commit-config.yaml` (default nhúng khi thiếu config). Chạy trước `test-filter` trong chain của claude, codex, cursor, grok, kimi, kiro và qwen, cũng như trong bridge opencode (`tool.execute.before` throw để block) và bridge pi (`tool_call` trả về `{ block: true, reason }`); lệnh có tiền tố `OMA_SCM_ALLOW_SECRETS=1` bypass guard sau khi người dùng chấp thuận rõ ràng. Staging rộng (`git add -A` / `git add .`) cố ý không bị block, vì rule đó phụ thuộc vào consent của người dùng mà hook không quan sát được.
+**`scm-guard.ts`**: Handler thuần (`run()`) trên `PreToolUse` (công cụ Bash/shell) từ chối `git add`, `git stage` và `git commit -a` khi chúng sẽ stage một tệp có khả năng chứa bí mật. Áp dụng `scm.forbidden_patterns` trừ `scm.allowed_exceptions` trong `.agents/oma-config.yaml` (dùng mặc định tích hợp khi thiếu); `*.env.schema` (Varlock) luôn được phép. Chạy trước `test-filter` trong chuỗi cho claude, codex, cursor, grok, kimi, kiro và qwen, cũng như trong cầu nối opencode (`tool.execute.before` ném lỗi để chặn) và cầu nối pi (`tool_call` trả về `{ block: true, reason }`); lệnh có tiền tố `OMA_SCM_ALLOW_SECRETS=1` bỏ qua lớp bảo vệ sau khi người dùng đồng ý rõ ràng. Stage diện rộng (`git add -A`, `git add .`, `git add <folder>`) không bị chặn chỉ vì diện rộng, vì quy tắc đó phụ thuộc vào sự đồng ý của người dùng mà hook không quan sát được. Lớp bảo vệ hỏi Git những tệp mới hoặc thay đổi nào sẽ được stage và chỉ chặn khi có tệp khớp. Lệnh tìm kiếm, `echo` hay thông điệp commit chỉ trích dẫn lệnh như vậy sẽ không bị đụng tới. Chính handler này từ chối `git commit` khi một subagent của phiên vẫn đang chạy, vì hook pre-commit stash các thay đổi chưa stage có thể làm mất phần chỉnh sửa subagent đang ghi. Danh sách subagent đang mở lấy từ các hook `SubagentStart` / `SubagentStop` của host (Claude Code, Codex, Copilot), lưu mỗi subagent một tệp trong `.agents/state/open-subagents/`; một lượt bắt đầu không có lượt dừng sẽ hết hạn sau hai giờ, và hai loại agent được bỏ qua: `Explore` và `Plan` chỉ đọc tích hợp sẵn, cùng subagent của phiên trên Claude Code có định nghĩa loại bỏ `Write`, `Edit`, `NotebookEdit` và `Agent` (các reviewer). Commit có tiền tố `OMA_SCM_ALLOW_BUSY=1` bỏ qua bước kiểm tra này sau khi người dùng xác nhận các agent không đang sửa cây mã nguồn.
 
-**`code-intelligence-guard.ts`**: Handler thuần (`run()`) trên `PreToolUse`, thực thi rule "Code Search" một cách cơ học. Khi `providers.code_intelligence` resolve thành `oma-code` (hoặc `gortex`) và `providers.code_intelligence_guard` không phải `off`, handler từ chối các tool tìm kiếm native (`Grep`, `Glob` trên Claude Code) và các lệnh shell có binary đứng đầu là tìm kiếm code đệ quy (`rg`, `ag`, `ack`, `fd`, `grep -r`, `find -name`/`-path`, `git grep`); lý do từ chối nêu tên tool của provider cần dùng thay thế (với `oma-code` là `code_search`, `code_files` hoặc `code_symbols`). `grep` không đệ quy (bộ lọc pipe, file đơn lẻ), `rg` lọc pipe, tìm kiếm chỉ trong các file được chỉ định, `find` không có name predicate và thao tác đọc không bao giờ bị can thiệp. Được đăng ký ngay sau `scm-guard` cho claude, codex, cursor, grok, kimi, kiro và qwen; installer gộp các matcher của chain, nên entry `PreToolUse` của Claude trở thành `Bash|Grep|Glob|Edit|Write|NotebookEdit|MultiEdit`.
+**`code-intelligence-guard.ts`**: Handler thuần (`run()`) trên `PreToolUse` thực thi quy tắc "Code Search" một cách cơ học. Khi `providers.code_intelligence` phân giải thành `oma-code` (hoặc `gortex`) và `providers.code_intelligence_guard` không phải `off`, nó từ chối các công cụ tìm kiếm gốc (`Grep`, `Glob` trên Claude Code) và các lệnh shell chỉ tìm kiếm trong dự án (`rg`, `ag`, `ack`, `fd`, `grep -r`, `find -name`/`-path`, `git grep`), đồng thời nêu tên công cụ của provider cần dùng thay thế trong lý do từ chối (với `oma-code`: `code_search`, `code_files` hoặc `code_symbols`). Khi một lệnh còn làm việc khác, như `npm test && grep -rn total src`, việc từ chối sẽ làm mất công việc đó. Vì vậy lệnh vẫn chạy, và agent nhận được một gợi ý ngắn nêu tên công cụ cho lần tìm kiếm tiếp theo. Đọc một tệp được tính là công việc khác; `cd`, `echo` hoặc `| head` thì không. Lớp bảo vệ đọc toàn bộ dòng lệnh, gồm cả vòng lặp, nhóm, `$(…)` và `bash -c '…'`. `grep` không đệ quy (bộ lọc pipe, tệp đơn lẻ), `rg` lọc một pipe, tìm kiếm chỉ trên các tệp được nêu tên, tìm kiếm đưa đầu ra sang chương trình khác hoặc vào tệp (`| xargs sed -i`, `> list.txt`), `find` không có điều kiện tên và thao tác đọc không bao giờ bị chặn. Được đăng ký ngay sau `scm-guard` cho claude, codex, cursor, grok, kimi, kiro và qwen; trình cài đặt gộp các matcher của chuỗi nên mục `PreToolUse` của Claude trở thành `Bash|Grep|Glob|Edit|Write|NotebookEdit|MultiEdit`.
 
 **`role-guard.ts`**: Handler thuần (`run()`) trên `PreToolUse`, giữ subagent trong giới hạn vai trò của nó, trên các host có nêu vai trò trong event (Claude Code và Codex). Handler từ chối việc `qa-reviewer`, `design-reviewer`, `judge` và `research-explorer` sửa dự án, và việc bất kỳ vai trò nào do bản cài đặt định nghĩa sửa `.agents/`. `.agents/results/`, `.agents/state/`, thư mục ghi chú do `.agents/mcp.json` đặt và các file ngoài dự án vẫn được phép. Ở nơi `.agents/` là mã nguồn chứ không phải do cài đặt (`_version.json` không có `mode`), có thể sửa `.agents/`. Guard đọc đường dẫn của các tool chỉnh sửa và của `apply_patch`; file do lệnh shell ghi thì không thấy được. `role_guard.enabled: false` để tắt.
 
@@ -401,7 +395,7 @@ Các cài đặt cũ hơn oma 8.43.0 có entry cũ `bun "$CLAUDE_PROJECT_DIR/.cl
 
 ### skills/
 
-Symlink tới từng skill trong `.agents/skills/` và từng workflow trong `.agents/workflows/`. Claude Code chỉ đọc thư mục này; `.agents/` vẫn là nguồn sự thật duy nhất. Hầu hết các công cụ khác tự đọc `.agents/skills/` nên không cần thư mục như vậy.
+Liên kết tượng trưng tới từng skill và workflow khả dụng trong `.agents/skills/`. Claude Code chỉ đọc thư mục này; `.agents/` vẫn là nguồn chân lý duy nhất. Hầu hết các công cụ khác tự đọc `.agents/skills/` và không cần thư mục này.
 
 ### agents/
 
@@ -476,7 +470,7 @@ Các lệnh phát triển (chạy từ root repository):
 
 ## Xem thêm {#see-also}
 
-- [Các workflow](./workflows.md): vai trò của từng file trong `.agents/workflows/`
+- [Các workflow](./workflows.md): vai trò của từng file trong `.agents/skills/`
 - [Thực thi song song](./parallel-execution.md): cách các file memory theo run được tạo ra
 - [Cài đặt global](../guide/global-install.md): chế độ project và chế độ global
 - [Tham chiếu cấu hình](../guide/configuration-reference.md)

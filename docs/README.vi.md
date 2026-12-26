@@ -345,7 +345,7 @@ Các pipeline này báo rõ khi thiếu nguồn hoặc key của vendor thay vì
 | Refactor guard | Khi dừng, đánh dấu các file đã sửa dài quá 500 dòng cho `refactor-engineer` | Phải bật thủ công: `refactor_guard.enabled` |
 | Role guard | Trong Claude Code và Codex, không cho các vai trò chỉ review hoặc nghiên cứu sửa dự án, và không cho vai trò nào sửa `.agents/` | `role_guard.enabled: false`; không thấy chỉnh sửa qua shell |
 | Secret guard | Chặn `git add` với `*.env`, `*.pem`, `id_rsa*`, `*.tfstate` và các file tương tự | Thêm tiền tố `OMA_SCM_ALLOW_SECRETS=1` vào riêng lệnh đó |
-| Code-search guard | Chặn tìm kiếm đệ quy native trong dự án để agent dùng `oma-code` hoặc Gortex | `providers.code_intelligence_guard: off` |
+| Code-search guard | Chặn tìm kiếm đệ quy native trong dự án để agent dùng `oma-code` hoặc Gortex. Lệnh còn làm việc khác vẫn chạy, kèm gợi ý | `providers.code_intelligence_guard: off` |
 | Bộ lọc test | Chỉ giữ lại lỗi và phần tóm tắt từ output test, để tốn ít token hơn | `OMA_TEST_FILTER=0` |
 | Bộ nhớ phiên | Khi bạn chuyển hoặc tiếp tục một phiên (hoặc sau compaction), nạp lại các event gần đây của phiên đang hoạt động cùng phần recall từ AgentMemory | Memory provider `none` hoặc `OMA_NO_AGENTMEMORY=1` tắt recall; snapshot event cục bộ vẫn giữ nguyên |
 
@@ -376,7 +376,9 @@ Các pipeline này báo rõ khi thiếu nguồn hoặc key của vendor thay vì
 | Semantic memory | AgentMemory | Honcho (thử nghiệm), none |
 | Browser MCP | Aside | Chrome DevTools, Firefox DevTools, ego lite |
 
-`oma-code` là chương trình riêng của OMA dành cho các câu hỏi về mã. Nó tìm kiếm trong mọi tệp và tìm symbol, định nghĩa, nơi sử dụng và lỗi trong TypeScript, JavaScript, Python và Dart. Ở các host được hỗ trợ, sau mỗi lần chỉnh sửa agent còn biết lỗi nào là mới. Mỗi câu hỏi khởi chạy những gì nó cần rồi kết thúc chúng, nên không có gì chạy nền. Việc chọn provider độc lập với runtime của agent; khả năng thay đổi tùy theo provider và host.
+`oma-code` là chương trình riêng của OMA dành cho các câu hỏi về mã. Nó tìm kiếm trong mọi tệp và tìm symbol, định nghĩa, nơi sử dụng và lỗi trong TypeScript, JavaScript, Python và Dart. Ở các host được hỗ trợ, sau mỗi lần chỉnh sửa và mỗi lệnh shell agent còn biết lỗi nào là mới. Mỗi câu hỏi khởi chạy những gì nó cần rồi kết thúc chúng, nên không có gì chạy nền. Việc chọn provider độc lập với runtime của agent; khả năng thay đổi tùy theo provider và host.
+
+Trên 883 câu hỏi mới về mã TypeScript, Python và Dart, `oma-code 0.3.1` trả lời đúng 874 câu, Serena 869 câu và Gortex 677 trong số 853 câu mà nó hỗ trợ. `oma-code` dẫn đầu ở TypeScript và JavaScript. Serena dẫn đầu ở Dart và khi mỗi loại câu hỏi được tính theo tần suất agent thường hỏi. Tính trên mọi loại, chênh lệch giữa hai công cụ có thể chỉ là ngẫu nhiên. Chính chúng tôi viết các câu hỏi này. Toàn bộ số liệu và những điểm chưa công bằng: [`crates/README.md`](../crates/README.md#benchmark) · [Capability Providers](./capability-providers.md#oma-code).
 
 Các agent phối hợp qua các file thường trong `.agents/state/`, không cần dịch vụ bên ngoài. Chi tiết: [Capability Provider](./capability-providers.md).
 

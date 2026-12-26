@@ -342,7 +342,7 @@ Te pipeline'y zgłaszają brak źródła lub klucza dostawcy, zamiast po cichu z
 | Strażnik refaktoryzacji | Przy zatrzymaniu oznacza dla `refactor-engineer` edytowane pliki dłuższe niż 500 linii | Opt-in: `refactor_guard.enabled` |
 | Strażnik ról | W Claude Code i Codex nie pozwala rolom, które tylko recenzują lub badają, edytować projektu, a żadnej roli edytować `.agents/` | `role_guard.enabled: false`; edycji przez powłokę nie widzi |
 | Strażnik sekretów | Blokuje `git add` plików `*.env`, `*.pem`, `id_rsa*`, `*.tfstate` i podobnych | Poprzedź to jedno polecenie `OMA_SCM_ALLOW_SECRETS=1` |
-| Strażnik wyszukiwania kodu | Blokuje natywne rekurencyjne wyszukiwanie w projekcie, aby agent używał `oma-code` lub Gortex | `providers.code_intelligence_guard: off` |
+| Strażnik wyszukiwania kodu | Blokuje natywne rekurencyjne wyszukiwanie w projekcie, aby agent używał `oma-code` lub Gortex. Polecenie wykonujące też inną pracę działa, ze wskazówką | `providers.code_intelligence_guard: off` |
 | Filtr testów | Zostawia z wyjścia testów tylko błędy i podsumowania, więc zużywa się mniej tokenów | `OMA_TEST_FILTER=0` |
 | Pamięć sesji | Gdy przełączasz lub wznawiasz sesję (albo po kompaktowaniu), ponownie wstrzykuje ostatnie zdarzenia aktywnej sesji oraz przywołania z AgentMemory | Dostawca pamięci `none` lub `OMA_NO_AGENTMEMORY=1` wyłącza przywoływanie; lokalny snapshot zdarzeń pozostaje |
 
@@ -373,7 +373,9 @@ Te pipeline'y zgłaszają brak źródła lub klucza dostawcy, zamiast po cichu z
 | Pamięć semantyczna | AgentMemory | Honcho (eksperymentalny), none |
 | Browser MCP | Aside | Chrome DevTools, Firefox DevTools, ego lite |
 
-`oma-code` to własny program OMA do pytań o kod. Przeszukuje każdy plik oraz znajduje symbole, definicje, użycia i błędy w TypeScript, JavaScript, Python i Dart. Na obsługiwanych hostach agent dowiaduje się też po każdej edycji, które błędy są nowe. Pytanie uruchamia to, czego potrzebuje, i zaraz to kończy, więc nic nie pozostaje uruchomione. Wybór dostawcy jest niezależny od środowiska uruchomieniowego agenta; możliwości zależą od dostawcy i hosta.
+`oma-code` to własny program OMA do pytań o kod. Przeszukuje każdy plik oraz znajduje symbole, definicje, użycia i błędy w TypeScript, JavaScript, Python i Dart. Na obsługiwanych hostach agent dowiaduje się też po każdej edycji i każdym poleceniu powłoki, które błędy są nowe. Pytanie uruchamia to, czego potrzebuje, i zaraz to kończy, więc nic nie pozostaje uruchomione. Wybór dostawcy jest niezależny od środowiska uruchomieniowego agenta; możliwości zależą od dostawcy i hosta.
+
+W 883 nowych pytaniach o kod w TypeScript, Pythonie i Darcie `oma-code 0.3.1` dało 874 poprawne odpowiedzi, Serena 869, a Gortex 677 z 853, które obsługuje. `oma-code` prowadzi w TypeScript i JavaScript. Serena prowadzi w Darcie oraz wtedy, gdy każdy rodzaj pytania waży tyle, ile częstość zapytań agentów. Łącznie we wszystkich rodzajach różnica między nimi może być dziełem przypadku. Pytania napisaliśmy sami. Wszystkie liczby i to, co nie jest w nich uczciwe: [`crates/README.md`](../crates/README.md#benchmark) · [Capability Providers](./capability-providers.md#oma-code).
 
 Agenci koordynują się przez zwykłe pliki w `.agents/state/`, bez zewnętrznej usługi. Szczegóły: [Dostawcy możliwości](./capability-providers.md).
 

@@ -41,6 +41,8 @@ oma doctor --profile
 
 다음 키는 현재 실행 코드의 스키마나 OMA의 각 기능에서 읽습니다. 일부(sparse)로 표시된 키는 의도적으로 필요한 항목만 지정하는 설정입니다. 중첩된 값을 생략하면 코드의 기본값을 유지합니다.
 
+`oma update`와 `oma doctor`는 알지 못하는 키와 타입이 맞지 않는 값을 모두 찾아 그 파일과 함께 알려 줍니다. OMA는 그런 줄을 무시하므로 오타가 다른 영향을 주지 않습니다.
+
 | 키 | 타입 또는 허용 값 | 생략했을 때 기본값 | 목적 |
 | --- | --- | --- | --- |
 | `language` | 문자열 | `en` | 워크플로우와 스킬이 사용하는 응답 언어입니다. 설치는 기존 값을 유지하거나, 묻지 않고 시스템 언어로 초기화합니다. |
@@ -50,11 +52,11 @@ oma doctor --profile
 | `auto_update_cli` | 불리언 | `true` | CLI를 백그라운드에서 업데이트합니다. `oma update`가 끝날 때, 그리고 프로젝트 에셋이 CLI보다 새로울 때 `oma hook`에서(CLI만, 최대 6시간에 한 번) 실행됩니다. `false`로 끌 수 있습니다. |
 | `telemetry` | 불리언 | `false` | 설치·업데이트·연동 파일을 갱신할 때 벤더의 텔레메트리 수집 설정에 동의할지 정합니다. |
 | `vendor_auto_update` | 불리언 | 지정 없음 | 선택한 모든 벤더 CLI의 자체 업데이트를 한 번에 정합니다. `false`는 벤더별 업데이트 opt-out을 쓰고, `true`는 OMA가 쓴 opt-out을 지우며, 키가 없으면 벤더의 업데이트 설정을 건드리지 않습니다. 벤더별 키는 [참고 사항](/docs/guide/oma-config-semantics#notes)을 보세요. |
-| `model_preset` | 비어 있지 않은 문자열 | 새 템플릿에서는 `auto` | 기본 제공 또는 사용자 정의 모델 프리셋입니다. `OMA_MODEL_PRESET`으로 현재 프로세스에서만 바꿀 수 있습니다. |
+| `model_preset` | 비어 있지 않은 문자열 | 새 템플릿에서는 `auto` | `auto`, 기본 제공 모델 프리셋, 또는 `providers.<name>` 키입니다. `OMA_MODEL_PRESET`으로 현재 프로세스에서만 바꿀 수 있습니다. |
 | `free` | `base_url`, `api_key_env`, `model` | 지정 없음 | `providers.free`의 예전 표기입니다. 그쪽의 `model`은 `default_model`입니다. 여전히 읽히며 `oma update`가 옮깁니다. |
 | `providers` | `docs`, `web`, `code_intelligence`, `code_intelligence_guard`, `semantic_memory`, `brave`·`exa`·`honcho` 자격 증명 섹션, 그 외 `<name>` → LLM 프로바이더 객체 | `context7`, `native`, `oma-code`, `block`, `agentmemory`. 자격 증명이나 LLM 프로바이더는 없음 | 문서, 검색, 코드 인텔리전스, 시맨틱 메모리 프로바이더를 고르고, 자격 증명 참조를 담으며, 에이전트를 보낼 LLM 엔드포인트를 선언합니다. [프로바이더](#providers)를 참고하세요. |
 | `brave`, `exa`, `honcho` | `providers` 아래와 같음 | 지정 없음 | `providers.brave`, `providers.exa`, `providers.honcho`의 예전 최상위 표기입니다. 여전히 읽히며 `oma update`가 옮깁니다. |
-| `agents` | 에이전트 ID → `model`, 선택적 `effort`, `thinking`, `memory`. `default` → `cli`, `effort`, `thinking`, `memory` | 프리셋 해석. `default.cli`는 `claude`로 폴백(`codex`는 프로바이더 경로) | 선택한 프리셋 위에 적용할 에이전트별 설정입니다. `effort`는 `none`, `low`, `medium`, `high`, `xhigh`이고 `memory`는 `user`, `project`, `local`입니다. `agents.default`는 자체 값을 하나도 설정하지 않은 모든 역할에 그 필드를 채우고, `cli`(`claude`, `codex`, `cursor`, `antigravity`, `qwen`, `grok`, `kimi`, `kiro`, `opencode`, `pi` 중 하나)는 다른 곳에서 벤더를 고르지 않을 때 씁니다. `auto`에서 런타임을 감지하지 못한 경우, 또는 프로바이더 경로에서 `--vendor`, `OMA_RUNTIME_VENDOR`, 감지된 런타임 다음입니다. `<provider>/<model-id>` 모델은 그 역할을 해당 LLM 프로바이더로 보냅니다. |
+| `agents` | 에이전트 ID → `model`, 선택적 `effort`, `thinking`, `memory`. `default` → `cli`, `effort`, `thinking`, `memory` | 프리셋 해석. `default.cli`는 `claude`로 폴백(`codex`는 프로바이더 경로) | 선택한 프리셋 위에 적용할 에이전트별 설정입니다. `effort`는 `none`, `low`, `medium`, `high`, `xhigh`이고 `memory`는 `user`, `project`, `local`입니다. `agents.default`는 자체 값을 하나도 설정하지 않은 모든 역할에 그 필드를 채우고, `cli`(`claude`, `codex`, `cursor`, `antigravity`, `qwen`, `grok`, `kimi`, `kiro`, `opencode`, `pi` 중 하나)는 `oma agent spawn`에서만 읽으며 다른 곳에서 벤더를 고르지 않을 때 씁니다. `auto`에서 런타임을 감지하지 못한 경우, 또는 프로바이더 경로에서 `--vendor`, `OMA_RUNTIME_VENDOR`, 감지된 런타임 다음입니다. `<provider>/<model-id>` 모델은 그 역할을 해당 LLM 프로바이더로 보냅니다. |
 | `models` | 모델 식별자 → CLI 매핑 | 지정 없음 | 지원하는 벤더 CLI에서 사용할 모델을 직접 정의합니다. `cli_model`과 `supports.native_dispatch_from`은 `oma agent spawn`만 읽습니다. |
 | `custom_presets`, `agents.orchestrator` | 임의 | 무시 | 제거된 키입니다. 둘 다 읽지 않습니다. 이 키가 남아 있는 파일도 그대로 파싱되며 `oma doctor`가 알려 줍니다. `auto`나 빌트인 `model_preset`을 쓰고 차이는 `agents.<id>`에 두세요. |
 | `serena`, `serena_reaper` | 임의 | 무시 | 제거된 키입니다. 둘 다 읽지 않습니다. 이 키가 남아 있는 파일도 그대로 파싱되며 `oma doctor`가 알려 줍니다. |
@@ -162,9 +164,7 @@ honcho:
 
 ### 세션 사용량 상한 {#session-quota-caps}
 
-`session.quota_cap`은 `oma agent spawn` 실행만 셉니다. 네이티브 서브에이전트와 Orca 워커는 세지도 제한하지도 않습니다.
-
-`session.quota_cap`에는 필요한 항목만 지정할 수 있습니다. 모든 필드는 선택 사항이며, 생략하면 해당 항목은 제한하지 않습니다. 값은 `_` 구분자 없이 쓴 0 이상의 정수여야 합니다(YAML은 `2_000_000`을 문자열로 읽으므로 해당 항목은 제한되지 않습니다). `per_vendor`에는 `claude`, `codex`, `antigravity` 같은 디스패치 벤더 ID별 토큰 예산을 지정합니다.
+`session.quota_cap`에는 필요한 항목만 지정할 수 있습니다. `oma agent spawn` 실행만 세며, 네이티브 서브에이전트와 Orca 워커는 세지도 제한하지도 않습니다. 모든 필드는 선택 사항이며, 생략하면 해당 항목은 제한하지 않습니다. 값은 `_` 구분자 없이 쓴 0 이상의 정수여야 합니다(YAML은 `2_000_000`을 문자열로 읽으므로 해당 항목은 제한되지 않습니다). `per_vendor`에는 `claude`, `codex`, `antigravity` 같은 디스패치 벤더 ID별 토큰 예산을 지정합니다.
 
 ```yaml
 session:
@@ -182,9 +182,7 @@ session:
 
 ### 세션 실행 예산 {#session-execution-budget}
 
-`session.execution`은 `oma agent spawn`과 아래 명령에만 적용됩니다. 네이티브 서브에이전트와 Orca 워커는 제한하지 않습니다.
-
-OMA가 관리하는 CLI 디스패치와 검증의 경과 시간을 제한하려면 `session.execution`을 설정합니다. 양의 `timeout_seconds` 또는 시간대가 있는 ISO 8601 `deadline` 중 하나를 사용합니다.
+OMA가 관리하는 CLI 디스패치와 검증(`oma agent spawn`과 아래 명령; 네이티브 서브에이전트와 Orca 워커는 제한하지 않음)의 경과 시간을 제한하려면 `session.execution`을 설정합니다. 양의 `timeout_seconds` 또는 시간대가 있는 ISO 8601 `deadline` 중 하나를 사용합니다.
 
 ```yaml
 session:

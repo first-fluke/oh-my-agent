@@ -63,7 +63,7 @@ De huidige runtimeschema’s of meegeleverde OMA-consumers lezen de volgende sle
 | `vendors` | `string[]` met geselecteerde vendor-ID’s | afwezig: `oma link` gebruikt elke linkbare vendor, `oma update` gebruikt vendors waarvan de projectmappen bestaan | Selecteert welke vendorintegraties `oma install` en `oma update` projecteren. De capabilitymap voor dispatch staat in de beheerde orchestratieconfiguratie; zie [Vendorkeuze en dispatchmetadata](#vendor-selection-and-dispatch-metadata). |
 | `default_cli` | vendor-ID | niet ingesteld | Verouderde spelling van `agents.default.cli`; wordt nog gelezen, en `oma update` verplaatst de sleutel. |
 | `session.quota_cap` | `tokens`, `spawn_count`, `per_vendor: map<string, integer>` | elke ontbrekende dimensie heeft geen limiet | Geregistreerd tokengebruik en spawnlimieten die vóór de volgende `oma agent spawn` worden gecontroleerd; native subagents en Orca-workers worden niet meegeteld. Zie [Sessie-quota caps](#session-quota-caps). |
-| `diagnostic_feedback` | `enabled`, `host_diagnostics`, `timeout_ms` | automatisch voor ondersteunde terminalhosts, `false`, `3000` | Vergelijkt de diagnostiek van `oma-code` vóór en na native bestandsbewerkingen; zie [Diagnostische feedback](#diagnostic-feedback). |
+| `diagnostic_feedback` | `enabled`, `host_diagnostics`, `timeout_ms` | automatisch voor ondersteunde terminalhosts, `false`, `3000` | Vergelijkt de diagnostiek van `oma-code` vóór en na native bestandsbewerkingen en shellcommando's; zie [Diagnostische feedback](#diagnostic-feedback). |
 | `docs` | `auto_verify`, `check_urls`, `exclude`, `i18n` | `false`, `true`, `[]`, Docusaurus-mappen onder `web/` | Gedrag en scanuitsluitingen van `oma docs verify`. `i18n` vertelt `oma docs i18n` en `oma docs lint` waar documenten en vertalingen staan, bijvoorbeeld `{ locales: [ko], paths: { docs/en: "docs/{lang}", README.md: "README.{lang}.md" } }`. |
 | `mcp.devtools_browsers` | `aside`, `chrome`, `ego`, `firefox` of `[]` | niet ingesteld = bestaande setup behouden | Selectie van Browser DevTools MCP tijdens reconciliatie. Een expliciete lege lijst verwijdert geselecteerde browservermeldingen. |
 | `video` | sparse skill-owned map | standaard van de skill; zie [Video Generation](/docs/guide/video-generation) | Videorouting, providervolgorde, uitvoer, kosten, limieten en HyperFrames-verversingsinstellingen. |
@@ -200,7 +200,7 @@ Bij annulering stopt OMA de toelating en probeert het begrensd de eigen berekeni
 
 ### Diagnostische feedback {#diagnostic-feedback}
 
-Op ondersteunde terminalhosts vraagt OMA na een native bestandsbewerking aan `oma-code` welke fouten en waarschuwingen nieuw zijn, en voegt die toe aan de volgende toolfeedback. Dat gebeurt voor TypeScript, JavaScript, Python en Dart zolang `oma-code` de effectieve code-intelligenceprovider is (de standaard wanneer geen provider is opgegeven). OMA voert nooit een build uit.
+Op ondersteunde terminalhosts vraagt OMA na een native bestandsbewerking, en na een shellcommando dat code heeft gewijzigd, aan `oma-code` welke fouten en waarschuwingen nieuw zijn, en voegt die toe aan de volgende toolfeedback. Dat gebeurt voor TypeScript, JavaScript, Python en Dart zolang `oma-code` de effectieve code-intelligenceprovider is (de standaard wanneer geen provider is opgegeven). OMA voert nooit een build uit.
 
 ```yaml
 diagnostic_feedback:
@@ -211,7 +211,9 @@ diagnostic_feedback:
 
 Stel `enabled: false` in om deze feedback uit te schakelen. Stel `host_diagnostics: true` in wanneer de host al bewerkingsdiagnostiek levert; Cursor en Antigravity worden automatisch overgeslagen. Projectlokale overrides volgen de normale configuratielagen. Omgevingsoverschrijvingen zijn `OMA_DIAGNOSTIC_FEEDBACK`, `OMA_HOST_DIAGNOSTICS` en `OMA_DIAGNOSTIC_FEEDBACK_TIMEOUT_MS`.
 
-De time-out dekt elke volledige pre-edit- of post-edit-hook en is beperkt tot 100–10.000 milliseconden. Trage providers kunnen een grotere time-out gebruiken. Een mislukte of verlopen lookup slaat feedback over en start een korte cooldown; die telt niet als een schoon diagnostisch resultaat. Ontbrekende of verouderde pre-edit-baselines slaan feedback eveneens over. Elke hook controleert hoogstens drie bestanden en meldt hoogstens acht nieuwe fouten of waarschuwingen.
+Na een shellcommando zoekt OMA naar codebestanden die sinds het vorige commando zijn veranderd, of dat nu door `sed -i`, een script, een formatter, `git checkout` of iemand anders in dezelfde map gebeurde. Zo'n controle kost één `git status`, en als er niets is veranderd wordt niets opgevraagd. Er is een Git-repository voor nodig en mappen waarvan de naam met een punt begint worden overgeslagen. Duurt Git langer dan een zesde van `timeout_ms` (standaard een halve seconde), dan volgt er tien minuten lang geen nieuwe controle. OMA bewaart de eerdere teksten buiten het project, in `~/.oma/u/<profile>/diagnostic-feedback/`, en verwijdert ze een dag na de sessie. Sommige hosts roepen geen hook aan na een mislukt commando; daar hoort de agent na het volgende commando over zijn wijzigingen.
+
+De time-out dekt elke volledige hook vóór of na een tool en is beperkt tot 100–10.000 milliseconden. Trage providers kunnen een grotere time-out gebruiken. Een mislukte of verlopen lookup slaat feedback over en start een korte cooldown; die telt niet als een schoon diagnostisch resultaat. Ontbrekende of verouderde pre-edit-baselines slaan feedback eveneens over. OMA controleert hoogstens drie bestanden na een bewerking en 50 na een shellcommando, en meldt hoogstens acht nieuwe fouten of waarschuwingen.
 
 ### Vendorkeuze en dispatchmetadata {#vendor-selection-and-dispatch-metadata}
 

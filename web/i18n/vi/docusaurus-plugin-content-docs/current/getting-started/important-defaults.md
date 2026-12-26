@@ -52,7 +52,7 @@ Preset `free` cung cấp mặc định cho cả ba thiết lập provider: `base
 
 Khóa `mcp.devtools_browsers` bị bỏ qua có nghĩa là “giữ nguyên browser entry hiện tại”. List rỗng ghi rõ sẽ xóa browser entry khi reconciliation. Browser MCP process chạy theo từng agent session, vì vậy chỉ bật khi task điều khiển trình duyệt.
 
-`oma-code` không để lại gì chạy nền: mỗi câu hỏi khởi chạy những gì nó cần và kết thúc cùng câu trả lời. Nó thay thế Serena. Lần `oma update` đầu tiên từ một phiên bản có Serena sẽ thay các mục MCP do OMA ghi, kết thúc các Serena server dùng chung của OMA khi không còn session nào dùng chúng, và gỡ các timer của chúng. Các thư mục `.serena/`, công cụ `serena-agent` và Serena do bạn tự cấu hình vẫn được giữ nguyên. Để tiếp tục dùng Serena, hãy thêm nó vào agent của bạn dưới một tên khác `serena`.
+`oma-code` không để lại gì chạy nền: mỗi câu hỏi khởi chạy những gì nó cần và kết thúc cùng câu trả lời ([Benchmarks](./benchmarks.md#code-intelligence-oma-code)). Nó thay thế Serena. Lần `oma update` đầu tiên từ một phiên bản có Serena sẽ thay các mục MCP do OMA ghi, kết thúc các Serena server dùng chung của OMA khi không còn session nào dùng chúng, và gỡ các timer của chúng. Các thư mục `.serena/`, công cụ `serena-agent` và Serena do bạn tự cấu hình vẫn được giữ nguyên. Để tiếp tục dùng Serena, hãy thêm nó vào agent của bạn dưới một tên khác `serena`.
 
 Thiết lập telemetry mặc định là opt-out. Đặt `telemetry: true` sẽ xóa các vendor opt-out entry của OMA ở lần link/update tiếp theo, có thể bật lại các vendor feature phụ thuộc telemetry. Thiết lập này điều khiển thay đổi tích hợp vendor; nó không thay đổi các session-cost file OMA ghi cho việc hạch toán riêng.
 

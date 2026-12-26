@@ -172,17 +172,17 @@ your-project/
 │   │   │       └── ...
 │   │   │
 │   │   └── work/                      ← One such folder for each workflow
-│   │       └── SKILL.md -> ../../workflows/work.md
+│   │   ├── work/                      ← Workflow folder (`metadata.oma-kind: workflow`)
+│   │   │   └── SKILL.md
+│   │   ├── oma-mode/                  ← Persistent: autonomous mode with a judge
+│   │   │   ├── SKILL.md
+│   │   │   └── resources/
+│   │   ├── ultrawork/                 ← Persistent: 5-phase quality workflow
+│   │   │   ├── SKILL.md
+│   │   │   └── resources/
+│   │   └── plan/ / brainstorm/ / architecture/ / deepinit/ / review/ / ...
 │   │
-│   ├── workflows/                    ← Process definitions
-│   │   ├── oma-mode.md                ← Persistent: autonomous mode with a judge
-│   │   ├── work.md                    ← Persistent: plan, parallel dispatch, QA review
-│   │   ├── ultrawork.md               ← Persistent: 5-phase quality workflow
-│   │   ├── plan.md / brainstorm.md / architecture.md
-│   │   ├── deepinit.md / review.md / security.md / debug.md / design.md
-│   │   ├── scm.md / stack-set.md / convert.md
-│   │   ├── docs.md / explain.md / recap.md / schedule.md / video.md
-│   │   └── ...                         ← Keep this list aligned with `.agents/workflows/`
+│   ├── workflows/                    ← Optional: user-created custom workflows (`*.md`)
 │   │
 │   ├── agents/                        ← Checked-in subagent definitions
 │   │   ├── architecture-reviewer.md / backend-engineer.md
@@ -196,7 +196,6 @@ your-project/
 │   ├── state/                         ← Active workflow state files
 │   │   ├── work-state-{sessionId}.json    ← (exists only while the workflow is active)
 │   │   ├── ultrawork-state-{sessionId}.json
-│   │   ├── keyword-detector-state.json    ← Keyword re-trigger guard
 │   │   └── memories/                  ← Coordination memory store (canonical path)
 │   │       ├── task-board-{sessionId}.md          ← Task assignments and status
 │   │       ├── progress-{agentId}-{taskId}-{runId}-{sessionId}.md ← Run-scoped progress updates
@@ -247,7 +246,7 @@ your-project/
 - `agents`: 에이전트별 오버라이드 (선택, object 전용 `AgentSpec`)
 - `models`: 사용자 정의 모델 슬러그 (선택)
 
-이 목록은 자주 쓰는 키만 다룹니다. 지원되는 키와 타입, 기본값은 [설정 레퍼런스](../guide/configuration-reference.md)를, `.yaml`, 로컬 오버레이 파일이 어떻게 합쳐지는지는 [oma-config 시맨틱](../guide/oma-config-semantics.md)을 참고하세요.
+이 목록은 자주 쓰는 키만 다룹니다. 지원되는 키와 타입, 기본값은 [설정 레퍼런스](../guide/configuration-reference.md)를, `oma-config.yaml`, 로컬 오버레이 파일이 어떻게 합쳐지는지는 [oma-config 시맨틱](../guide/oma-config-semantics.md)을 참고하세요.
 
 ### skills/
 
@@ -263,19 +262,14 @@ your-project/
 - `resources/`: 레이어 2입니다. 온디맨드로 로드되며 실행 프로토콜, 예제, 체크리스트, 오류 플레이북, 기술 스택, 스니펫, 템플릿을 담습니다.
 - 일부 스킬은 추가 하위 디렉토리를 가집니다: `stack/`(설치 시 선택한 백엔드 변형 또는 `/stack-set`이 생성한 레퍼런스), `variants/`(함께 제공되는 스택 레퍼런스. 변형을 선택하지 않고 설치한 스킬은 `variants/` 디렉토리를 그대로 두고 일치하는 변형을 읽습니다), 스킬별 스크립트와 설정.
 
-**`{workflow}/`**: 워크플로우별 폴더입니다. 그 안의 `SKILL.md`는 `.agents/workflows/{workflow}.md`를 가리키는 링크이며, `.agents/skills/`를 읽는 도구가 워크플로우를 목록에 표시할 수 있게 합니다. 스킬은 아닙니다.
+**`{workflow}/`**: OMA 워크플로우마다 폴더 하나를 둡니다(`disable-model-invocation: true`와 `metadata.oma-kind: workflow`가 들어간 `SKILL.md`, 그리고 `oma-mode`와 `ultrawork`의 선택적 `resources/`). `SKILL.md`가 실제 파일이므로 Codex와 Antigravity를 포함한 모든 호스트가 중복 없이 워크플로우를 네이티브로 나열합니다. OMA는 워크플로우 폴더를 스킬 수에 넣지 않습니다.
 
-### workflows/
+### workflows/ (선택 사항, 사용자 지정 워크플로우) {#workflows}
 
-슬래시 명령 동작을 정의하는 Markdown 파일. 각 파일에는 다음이 포함됩니다:
-- `description`이 포함된 YAML 프론트매터
-- 필수 규칙 섹션 (응답 언어, 단계 순서, MCP 도구 요구사항)
-- 벤더 감지 지시사항
-- 단계별 실행 프로토콜
-- 게이트 정의 (지속 워크플로우용)
+OMA는 기본 제공 워크플로우를 `.agents/skills/{workflow}/SKILL.md` 아래에 배포합니다. 프로젝트의 사용자 지정 워크플로우를 `.agents/workflows/{name}.md`에 단독 Markdown 파일로 두어도 `oma link`가 계속 `.agents/skills/{name}/SKILL.md`로 링크하며, 업데이트와 제거 시 그대로 보존합니다.
 
-지속 워크플로우: `oma-mode.md`, `work.md`, `ultrawork.md`.
-비지속 워크플로우에는 `plan.md`, `brainstorm.md`, `architecture.md`, `deepinit.md`, `review.md`, `security.md`, `debug.md`, `design.md`, `scm.md`, `stack-set.md`, `convert.md`, `docs.md`, `explain.md`, `recap.md`, `schedule.md`, `video.md`가 포함됩니다.
+지속 워크플로우: `oma-mode`, `work`, `ultrawork`.
+비지속 워크플로우에는 `plan`, `brainstorm`, `architecture`, `deepinit`, `review`, `security`, `debug`, `design`, `scm`, `stack-set`, `convert`, `docs`, `explain`, `recap`, `schedule`, `unslop`, `video`가 포함됩니다.
 
 ### agents/
 
@@ -343,7 +337,7 @@ Claude Code용 훅과 권한을 등록합니다. 이제 각 이벤트 훅 항목
 
 **`hud.ts`**: 상태 바에 `[OMA]` 인디케이터를 렌더링해 모델명, 컨텍스트 사용량(색상 코드: 녹색/노란색/빨간색), 활성 워크플로우 상태를 표시합니다. 렌더링 지연을 아끼려고 `oma hook run`을 거치지 않고 `statusLine` 아래에 직접 등록됩니다.
 
-**`filter-test-output.sh`**: 시끄러운 테스트 러너 출력을 다듬는 셸 필터입니다. 인프로세스 test-filter 핸들러가 감지한 Bash 테스트 명령을 `<hookDir>/oma/filter-test-output.sh`로 파이프하도록 다시 쓰므로, `test-filter.ts`를 등록하는 모든 벤더(cursor를 제외한 전부)에 이 파일이 실체화됩니다.
+**`filter-test-output.sh`**: 시끄러운 테스트 러너 출력을 다듬는 셸 필터입니다. 인프로세스 test-filter 핸들러는 감지한 Bash 테스트 명령을 프로젝트의 `.agents/hooks/core/`에 있는 사본, 프로젝트에 없으면 글로벌 설치(`~/.oma`)의 사본으로 파이프하도록 고쳐 씁니다. opencode npm 패키지와 Command Code 모드는 각자 함께 배포하는 사본을 씁니다.
 
 #### 핸들러 로직이 실제로 있는 곳
 
@@ -353,12 +347,12 @@ Claude Code용 훅과 권한을 등록합니다. 이제 각 이벤트 훅 항목
 1. 입력을 정제합니다 (코드 블록, 인용 문자열, 붙여넣은 시스템 에코 블록 제거)
 2. 정제된 입력을 트리거 `keywords`와 대조해 스캔합니다
 3. 각 매치 주변 60자 윈도우에서 정보성 패턴을 확인하고, 문장이 워크플로우를 부르는지도 확인합니다(`workflow-call.ts`)
-4. 강화 가드를 적용합니다 (동일 워크플로우가 60초 안에 2회 이상 트리거되면 억제)
-5. `[OMA WORKFLOW: ...]`를 주입하는 `context` 결과를 반환합니다
+4. `[OMA WORKFLOW: ...]`를 주입하는 `context` 결과를 반환합니다
+
 
 **`persistent-mode.ts`**: `.agents/state/`의 활성 상태 파일을 확인하고 지속 워크플로우 실행을 강제하는 순수 핸들러(`run()`)입니다. `Stop` 이벤트에서 `oma hook run`을 통해 인프로세스로 호출됩니다.
 
-**`scm-guard.ts`**: `PreToolUse`(Bash/셸 도구)에서 동작하는 순수 핸들러(`run()`)로, 시크릿일 가능성이 있는 파일의 `git add`를 거부합니다. `.agents/skills/oma-scm/config/commit-config.yaml`의 `forbidden_patterns`에서 `allowed_exceptions`를 뺀 목록을 강제합니다(설정이 없으면 내장 기본값을 씁니다). claude, codex, cursor, grok, kimi, kiro, qwen에서는 체인상 `test-filter`보다 먼저 실행되고, opencode 브릿지에서는 `tool.execute.before`가 예외를 던져 차단하며, pi 브릿지에서는 `tool_call`이 `{ block: true, reason }`을 반환합니다. 사용자가 명시적으로 승인한 뒤 명령 앞에 `OMA_SCM_ALLOW_SECRETS=1`을 붙이면 가드를 우회합니다. 광범위 스테이징(`git add -A` / `git add .`)은 의도적으로 막지 않는데, 이 규칙은 훅이 관찰할 수 없는 사용자 동의에 달려 있기 때문입니다.
+**`scm-guard.ts`**: `PreToolUse`(Bash/셸 도구)에서 동작하는 순수 핸들러(`run()`)로, 시크릿일 가능성이 있는 파일을 스테이징하려 할 때 `git add`, `git stage`, `git commit -a`를 거부합니다. `.agents/oma-config.yaml`의 `scm.forbidden_patterns`에서 `scm.allowed_exceptions`를 뺀 규칙을 적용하며(없으면 내장 기본값 사용), `*.env.schema`(Varlock)는 항상 허용합니다. claude, codex, cursor, grok, kimi, kiro, qwen 체인에서 `test-filter`보다 먼저 실행되고, opencode 브리지(`tool.execute.before`가 예외를 던져 차단)와 pi 브리지(`tool_call`이 `{ block: true, reason }` 반환)에서도 동작합니다. 사용자의 명시적 승인 뒤에 `OMA_SCM_ALLOW_SECRETS=1` 접두사를 붙인 명령은 가드를 우회합니다. 광범위 스테이징(`git add -A`, `git add .`, `git add <folder>`)은 범위가 넓다는 이유만으로는 차단하지 않습니다. 그 규칙은 훅이 관찰할 수 없는 사용자 동의에 달려 있기 때문입니다. 가드는 Git에 어떤 새 파일이나 바뀐 파일이 스테이징되는지 물어 일치하는 항목이 있을 때만 차단합니다. 그런 명령을 인용만 하는 검색, `echo`, 커밋 메시지는 건드리지 않습니다. 같은 핸들러는 세션의 서브에이전트가 아직 실행 중일 때 `git commit`도 거부합니다. 스테이징되지 않은 변경을 stash하는 pre-commit 훅이 서브에이전트가 쓰는 편집 내용을 날릴 수 있기 때문입니다. 열려 있는 서브에이전트는 호스트의 `SubagentStart` / `SubagentStop` 훅(Claude Code, Codex, Copilot)에서 가져와 `.agents/state/open-subagents/` 아래에 파일 하나로 기록합니다. 종료 없는 시작은 두 시간 뒤에 만료되며, 두 종류의 에이전트는 무시합니다. 내장 읽기 전용인 `Explore`와 `Plan`, 그리고 Claude Code에서 정의가 `Write`, `Edit`, `NotebookEdit`, `Agent`를 빼고 있는 세션 서브에이전트(리뷰어)입니다. 에이전트가 트리를 편집하지 않음을 사용자가 확인한 뒤 `OMA_SCM_ALLOW_BUSY=1`을 붙인 커밋은 이 검사를 우회합니다.
 
 **`code-intelligence-guard.ts`**: `PreToolUse`에서 동작하는 순수 핸들러(`run()`)로, "Code Search" 규칙을 기계적으로 강제합니다. `providers.code_intelligence`가 `oma-code`(또는 `gortex`)로 해석되고 `providers.code_intelligence_guard`가 `off`가 아닌 동안에는 네이티브 검색 도구(Claude Code의 `Grep`, `Glob`)와, 프로젝트를 검색하기만 하는 셸 명령(`rg`, `ag`, `ack`, `fd`, `grep -r`, `find -name`/`-path`, `git grep`)을 거부하며, 거부 사유는 대신 써야 할 프로바이더 도구(`oma-code`의 경우 `code_search`, `code_files`, `code_symbols`)의 이름을 알려 줍니다. `npm test && grep -rn total src`처럼 다른 작업도 함께 하는 명령을 거부하면 그 작업까지 잃습니다. 그래서 이런 명령은 실행되고, 에이전트는 다음 검색에 쓸 도구를 알려 주는 짧은 힌트를 받습니다. 파일을 읽는 것도 다른 작업으로 치지만 `cd`, `echo`, `| head`는 치지 않습니다. 가드는 반복문, 그룹, `$(…)`, `bash -c '…'`를 포함해 명령줄 전체를 읽습니다. 재귀가 아닌 `grep`(파이프 필터, 단일 파일), 파이프를 거르는 `rg`, 지정한 파일만 찾는 검색, 결과를 다른 프로그램이나 파일에 넘기는 검색(`| xargs sed -i`, `> list.txt`), 이름 조건이 없는 `find`, 읽기는 어떤 경우에도 건드리지 않습니다. claude, codex, cursor, grok, kimi, kiro, qwen에서는 `scm-guard` 바로 뒤에 등록되며, 설치 프로그램이 체인의 matcher를 하나로 합치므로 Claude의 `PreToolUse` 항목은 `Bash|Grep|Glob|Edit|Write|NotebookEdit|MultiEdit`이 됩니다.
 
@@ -401,7 +395,7 @@ echo '{"cwd":"/path/to/project"}' \
 
 ### skills/
 
-`.agents/skills/`의 각 스킬과 `.agents/workflows/`의 각 워크플로우를 가리키는 심볼릭 링크입니다. Claude Code는 이 폴더만 읽으며, 단일 진실 원천은 그대로 `.agents/`입니다. 다른 도구는 대부분 `.agents/skills/`를 직접 읽으므로 이런 폴더가 필요하지 않습니다.
+`.agents/skills/`의 각 스킬과 사용 가능한 워크플로우를 가리키는 심볼릭 링크입니다. Claude Code는 이 폴더만 읽으며, 단일 진실 원천은 그대로 `.agents/`입니다. 다른 대부분의 도구는 `.agents/skills/`를 직접 읽으므로 이런 폴더가 필요하지 않습니다.
 
 ### agents/
 
@@ -476,7 +470,7 @@ oh-my-agent/
 
 ## 관련 문서
 
-- [워크플로우](./workflows.md): `.agents/workflows/` 아래 각 파일의 역할
+- [워크플로우](./workflows.md): `.agents/skills/` 아래 각 파일의 역할
 - [병렬 실행](./parallel-execution.md): 실행 범위 메모리 파일이 만들어지는 방식
 - [글로벌 설치](../guide/global-install.md): 프로젝트 모드와 글로벌 모드
 - [설정 레퍼런스](../guide/configuration-reference.md)

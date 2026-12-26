@@ -63,7 +63,7 @@ Poniższe klucze są odczytywane przez bieżący schemat runtime’u albo przez 
 | `vendors` | `string[]` wybranych ID dostawców | brak: `oma link` używa każdego dostawcy możliwego do linkowania, `oma update` używa dostawców, których katalogi projektu istnieją | Wybór integracji dostawców, które `oma install` i `oma update` projektują. Mapa możliwości dispatchu znajduje się w zarządzanej konfiguracji orkiestracji; zobacz [metadane wyboru dostawcy i dispatchu](#vendor-selection-and-dispatch-metadata). |
 | `default_cli` | ID dostawcy | nieustawione | Starsza pisownia `agents.default.cli`; nadal jest odczytywana, a `oma update` ją przenosi. |
 | `session.quota_cap` | `tokens`, `spawn_count`, `per_vendor: map<string, integer>` | każdy pominięty wymiar nie ma limitu | Zapisane użycie tokenów i limity uruchomień sprawdzane przed następnym `oma agent spawn`; natywni subagenci i workery Orca nie są liczeni. Zobacz [limity kwot sesji](#session-quota-caps). |
-| `diagnostic_feedback` | `enabled`, `host_diagnostics`, `timeout_ms` | automatycznie dla obsługiwanych hostów terminalowych, `false`, `3000` | Porównuje diagnostykę `oma-code` przed i po natywnych edycjach plików; zobacz [Informacja zwrotna diagnostyki](#diagnostic-feedback). |
+| `diagnostic_feedback` | `enabled`, `host_diagnostics`, `timeout_ms` | automatycznie dla obsługiwanych hostów terminalowych, `false`, `3000` | Porównuje diagnostykę `oma-code` przed i po natywnych edycjach plików oraz poleceniach powłoki; zobacz [Informacja zwrotna diagnostyki](#diagnostic-feedback). |
 | `docs` | `auto_verify`, `check_urls`, `exclude`, `i18n` | `false`, `true`, `[]`, foldery Docusaurusa w `web/` | Zachowanie `oma docs verify` i wykluczenia skanowania. `i18n` wskazuje poleceniom `oma docs i18n` i `oma docs lint`, gdzie są dokumenty i ich tłumaczenia, na przykład `{ locales: [ko], paths: { docs/en: "docs/{lang}", README.md: "README.{lang}.md" } }`. |
 | `mcp.devtools_browsers` | `aside`, `chrome`, `ego`, `firefox` albo `[]` | nieustawione = pozostaw istniejącą konfigurację | Wybór Browser DevTools MCP podczas uzgadniania. Jawnie pusta lista usuwa wybrane wpisy przeglądarek. |
 | `video` | częściowa mapa należąca do umiejętności | domyślna umiejętności; zobacz [Generowanie wideo](/docs/guide/video-generation) | Routing wideo, kolejność dostawców, wynik, koszty, limity i ustawienia odświeżania HyperFrames. |
@@ -200,7 +200,7 @@ Przy anulowaniu OMA wstrzymuje przyjmowanie nowych uruchomień i próbuje ograni
 
 ### Informacja zwrotna diagnostyki {#diagnostic-feedback}
 
-Dla obsługiwanych hostów terminalowych OMA po natywnej edycji pliku pyta `oma-code`, które błędy i ostrzeżenia są nowe, i dodaje je do następnej informacji zwrotnej narzędzia. Dotyczy to TypeScript, JavaScript, Pythona i Darta, gdy `oma-code` jest skutecznym dostawcą inteligencji kodu (domyślnie, gdy nie wskazano dostawcy). OMA nigdy nie uruchamia przy tym buildu.
+Dla obsługiwanych hostów terminalowych OMA po natywnej edycji pliku oraz po poleceniu powłoki, które zmieniło kod, pyta `oma-code`, które błędy i ostrzeżenia są nowe, i dodaje je do następnej informacji zwrotnej narzędzia. Dotyczy to TypeScript, JavaScript, Pythona i Darta, gdy `oma-code` jest skutecznym dostawcą inteligencji kodu (domyślnie, gdy nie wskazano dostawcy). OMA nigdy nie uruchamia przy tym buildu.
 
 ```yaml
 diagnostic_feedback:
@@ -211,7 +211,9 @@ diagnostic_feedback:
 
 Ustaw `enabled: false`, aby wyłączyć tę informację. Ustaw `host_diagnostics: true`, gdy host już dostarcza diagnostykę edycji; Cursor i Antigravity są pomijane automatycznie. Nadpisania lokalne dla projektu podążają za zwykłymi warstwami konfiguracji. Nadpisania środowiskowe to `OMA_DIAGNOSTIC_FEEDBACK`, `OMA_HOST_DIAGNOSTICS` i `OMA_DIAGNOSTIC_FEEDBACK_TIMEOUT_MS`.
 
-Limit czasu obejmuje każdy kompletny hook przed edycją albo po niej i mieści się w zakresie 100–10 000 milisekund. Wolni dostawcy mogą użyć większego limitu. Nieudane albo przekroczone wyszukanie pomija informację i zaczyna krótkie ochłodzenie; nie liczy się jako czysty wynik diagnostyczny. Brakujące albo nieaktualne linie bazowe sprzed edycji również pomijają informację. Każdy hook sprawdza co najwyżej trzy pliki i zgłasza co najwyżej osiem nowych błędów albo ostrzeżeń.
+Po poleceniu powłoki OMA szuka plików kodu zmienionych od poprzedniego polecenia, niezależnie od tego, czy zmienił je `sed -i`, skrypt, formater, `git checkout` czy ktoś inny pracujący w tym samym katalogu. Takie sprawdzenie kosztuje jedno wywołanie `git status`, a gdy nic się nie zmieniło, nie wysyła żadnego zapytania. Wymaga repozytorium Git i pomija katalogi, których nazwa zaczyna się od kropki. Gdy Git trwa dłużej niż jedną szóstą `timeout_ms` (domyślnie pół sekundy), przez dziesięć minut nie wykonuje kolejnego sprawdzenia. OMA przechowuje wcześniejsze treści poza projektem, w `~/.oma/u/<profile>/diagnostic-feedback/`, i usuwa je dzień po sesji. Niektóre hosty nie wywołują hooka po poleceniu zakończonym błędem; tam agent dowiaduje się o zmianach po następnym poleceniu.
+
+Limit czasu obejmuje każdy kompletny hook przed narzędziem albo po nim i mieści się w zakresie 100–10 000 milisekund. Wolni dostawcy mogą użyć większego limitu. Nieudane albo przekroczone wyszukanie pomija informację i zaczyna krótkie ochłodzenie; nie liczy się jako czysty wynik diagnostyczny. Brakujące albo nieaktualne linie bazowe sprzed edycji również pomijają informację. OMA sprawdza co najwyżej trzy pliki po edycji i 50 po poleceniu powłoki oraz zgłasza co najwyżej osiem nowych błędów albo ostrzeżeń.
 
 ### Wybór dostawcy i metadane dispatchu {#vendor-selection-and-dispatch-metadata}
 

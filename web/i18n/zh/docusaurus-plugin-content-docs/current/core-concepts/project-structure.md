@@ -172,17 +172,17 @@ your-project/
 │   │   │       └── ...
 │   │   │
 │   │   └── work/                      ← One such folder for each workflow
-│   │       └── SKILL.md -> ../../workflows/work.md
+│   │   ├── work/                      ← Workflow folder (`metadata.oma-kind: workflow`)
+│   │   │   └── SKILL.md
+│   │   ├── oma-mode/                  ← Persistent: autonomous mode with a judge
+│   │   │   ├── SKILL.md
+│   │   │   └── resources/
+│   │   ├── ultrawork/                 ← Persistent: 5-phase quality workflow
+│   │   │   ├── SKILL.md
+│   │   │   └── resources/
+│   │   └── plan/ / brainstorm/ / architecture/ / deepinit/ / review/ / ...
 │   │
-│   ├── workflows/                    ← Process definitions
-│   │   ├── oma-mode.md                ← Persistent: autonomous mode with a judge
-│   │   ├── work.md                    ← Persistent: plan, parallel dispatch, QA review
-│   │   ├── ultrawork.md               ← Persistent: 5-phase quality workflow
-│   │   ├── plan.md / brainstorm.md / architecture.md
-│   │   ├── deepinit.md / review.md / security.md / debug.md / design.md
-│   │   ├── scm.md / stack-set.md / convert.md
-│   │   ├── docs.md / explain.md / recap.md / schedule.md / video.md
-│   │   └── ...                         ← Keep this list aligned with `.agents/workflows/`
+│   ├── workflows/                    ← Optional: user-created custom workflows (`*.md`)
 │   │
 │   ├── agents/                        ← Checked-in subagent definitions
 │   │   ├── architecture-reviewer.md / backend-engineer.md
@@ -196,7 +196,6 @@ your-project/
 │   ├── state/                         ← Active workflow state files
 │   │   ├── work-state-{sessionId}.json    ← (exists only while the workflow is active)
 │   │   ├── ultrawork-state-{sessionId}.json
-│   │   ├── keyword-detector-state.json    ← Keyword re-trigger guard
 │   │   └── memories/                  ← Coordination memory store (canonical path)
 │   │       ├── task-board-{sessionId}.md          ← Task assignments and status
 │   │       ├── progress-{agentId}-{taskId}-{runId}-{sessionId}.md ← Run-scoped progress updates
@@ -247,7 +246,7 @@ your-project/
 - `agents`：可选的按智能体覆盖（仅对象形式的 `AgentSpec`）
 - `models`：可选的用户定义模型 slug
 
-此列表只涵盖最常用的键。受支持的键及其类型和默认值，参见[配置参考](../guide/configuration-reference.md)；`.yaml` 和本地覆盖文件如何组合，参见 [oma-config 语义](../guide/oma-config-semantics.md)。
+此列表只涵盖最常用的键。受支持的键及其类型和默认值，参见[配置参考](../guide/configuration-reference.md)；`oma-config.yaml` 和本地覆盖文件如何组合，参见 [oma-config 语义](../guide/oma-config-semantics.md)。
 
 ### skills/
 
@@ -263,19 +262,14 @@ your-project/
 - `resources/`：第二层，按需加载，包含执行协议、示例、检查清单、错误处理手册、技术栈、代码片段和模板
 - 某些技能还有额外子目录：`stack/`（安装时选择的后端变体，或由 `/stack-set` 生成的参考资料）、`variants/`（随附的栈参考资料；未选定变体就安装的技能会保留其 `variants/` 目录，并读取其中匹配的变体）以及技能专用脚本或配置
 
-**`{workflow}/`**：每个工作流一个文件夹。其中的 `SKILL.md` 是指向 `.agents/workflows/{workflow}.md` 的链接，让读取 `.agents/skills/` 的工具能列出该工作流。它不是技能。
+**`{workflow}/`**：每个 OMA 工作流对应一个文件夹（包含带有 `disable-model-invocation: true` 和 `metadata.oma-kind: workflow` 的 `SKILL.md`，以及 `oma-mode` 和 `ultrawork` 可选的 `resources/`）。因为 `SKILL.md` 是真实文件，包括 Codex 和 Antigravity 在内的所有宿主都会原生列出工作流且不会重复。OMA 不会将工作流文件夹计入技能数量。
 
-### workflows/
+### workflows/（可选，自定义工作流） {#workflows}
 
-定义斜杠命令行为的 Markdown 文件。每个文件包含：
-- 带 `description` 的 YAML 前置元数据
-- 强制规则部分（响应语言、步骤顺序和 MCP 工具要求）
-- 供应商检测指令
-- 分步执行协议
-- 关卡定义（适用于持久化工作流）
+OMA 的内置工作流位于 `.agents/skills/{workflow}/SKILL.md`。如果你将自定义项目工作流作为独立 Markdown 文件保存在 `.agents/workflows/{name}.md` 中，`oma link` 仍会将它们链接到 `.agents/skills/{name}/SKILL.md`，并在更新和卸载时保留它们。
 
-持久化工作流：`oma-mode.md`、`work.md` 和 `ultrawork.md`。
-非持久化工作流包括 `plan.md`、`brainstorm.md`、`architecture.md`、`deepinit.md`、`review.md`、`security.md`、`debug.md`、`design.md`、`scm.md`、`stack-set.md`、`convert.md`、`docs.md`、`explain.md`、`recap.md`、`schedule.md` 和 `video.md`。
+持久工作流：`oma-mode`、`work` 和 `ultrawork`。
+非持久工作流包括 `plan`、`brainstorm`、`architecture`、`deepinit`、`review`、`security`、`debug`、`design`、`scm`、`stack-set`、`convert`、`docs`、`explain`、`recap`、`schedule`、`unslop` 和 `video`。
 
 ### agents/
 
@@ -343,7 +337,7 @@ MCP 服务器配置，包括：
 
 **`hud.ts`**：在状态栏中渲染 `[OMA]` 指示器，显示模型名称、上下文使用量（按绿/黄/红标色）和活动工作流状态。它直接注册在 `statusLine` 下（不经 `oma hook run`），以保留热路径的渲染延迟。
 
-**`filter-test-output.sh`**：削减测试运行器噪声的 Shell 过滤器。进程内的 test-filter 处理器会把检测到的 Bash 测试命令重写为通过 `<hookDir>/oma/filter-test-output.sh`，因此每个注册 `test-filter.ts` 变体的供应商都会生成此文件（cursor 除外）。
+**`filter-test-output.sh`**：裁剪测试运行器冗长输出的 shell 过滤器。进程内的 test-filter 处理器会改写检测到的 Bash 测试命令，使其通过项目 `.agents/hooks/core/` 中的副本（若项目没有，则使用全局安装 `~/.oma` 中的副本）进行管道过滤。opencode npm 包和 Command Code mod 使用各自随附的副本。
 
 #### 处理器逻辑实际所在的位置 {#where-the-handler-logic-actually-lives}
 
@@ -353,14 +347,14 @@ MCP 服务器配置，包括：
 1. 清理输入（去除代码块、引号字符串和粘贴的系统回显块）
 2. 在清理后的输入中扫描触发器的 `keywords`
 3. 在每次匹配前后 60 个字符的窗口内检查信息模式，并检查句子是否调用该工作流（`workflow-call.ts`）
-4. 应用强化保护机制（同一工作流在 60 秒内触发 2 次或以上时抑制）
-5. 返回 `context` 结果，注入 `[OMA WORKFLOW: ...]`
+4. 返回 `context` 结果，注入 `[OMA WORKFLOW: ...]`
+
 
 **`persistent-mode.ts`**：纯处理器（`run()`），检查 `.agents/state/` 中的活动状态文件，并强化持久化工作流执行。在 `Stop` 事件上通过 `oma hook run` 进程内调用。
 
-**`scm-guard.ts`**：在 `PreToolUse`（Bash/Shell 工具）上运行的纯处理器（`run()`），拒绝对可能含密钥文件执行 `git add`。它使用 `.agents/skills/oma-scm/config/commit-config.yaml` 中的 `forbidden_patterns` 减去 `allowed_exceptions` 强制执行规则（配置缺失时使用内置默认值）。在 claude、codex、cursor、grok、kimi、kiro 和 qwen 的链中先于 `test-filter` 运行；在 opencode 桥接中会通过 `tool.execute.before` 抛出异常来阻止，在 pi 桥接中会返回 `tool_call` 的 `{ block: true, reason }`；命令以 `OMA_SCM_ALLOW_SECRETS=1` 为前缀时，在用户明确批准后可以绕过保护。广泛暂存（`git add -A` / `git add .`）有意不拦截，因为该规则依赖钩子无法观察的用户同意。
+**`scm-guard.ts`**：`PreToolUse`（Bash/shell 工具）上的纯处理器（`run()`），当 `git add`、`git stage` 和 `git commit -a` 将暂存疑似密钥文件时予以拒绝。它执行 `.agents/oma-config.yaml` 中的 `scm.forbidden_patterns` 减去 `scm.allowed_exceptions`（缺失时使用内置默认值）；`*.env.schema`（Varlock）始终允许。它在 claude、codex、cursor、grok、kimi、kiro 和 qwen 的链中排在 `test-filter` 之前运行，也在 opencode 桥接（`tool.execute.before` 抛出异常以阻止）和 pi 桥接（`tool_call` 返回 `{ block: true, reason }`）中运行；经用户明确批准后，带 `OMA_SCM_ALLOW_SECRETS=1` 前缀的命令可绕过该守卫。宽泛暂存（`git add -A`、`git add .`、`git add <folder>`）不会仅因范围宽泛而被阻止，因为该规则依赖钩子无法观测到的用户同意。守卫会询问 Git 哪些新增或修改的文件将被暂存，仅当其中有文件命中时才阻止。仅仅引用此类命令的搜索、`echo` 或提交说明不受影响。同一个处理器在会话子智能体仍在运行期间也会拒绝 `git commit`，因为暂存未提交更改的 pre-commit 钩子可能会丢弃子智能体正在写入的编辑。运行中的子智能体来自宿主的 `SubagentStart` / `SubagentStop` 钩子（Claude Code、Codex、Copilot），每个记录为 `.agents/state/open-subagents/` 下的一个文件；没有对应停止事件的启动会在两小时后过期，且有两类智能体会被忽略：内置只读的 `Explore` 和 `Plan`，以及在 Claude Code 上其定义移除了 `Write`、`Edit`、`NotebookEdit` 和 `Agent` 的会话子智能体（审查者）。在用户确认智能体未在编辑工作树后，带 `OMA_SCM_ALLOW_BUSY=1` 前缀的提交可绕过此检查。
 
-**`code-intelligence-guard.ts`**：在 `PreToolUse` 上运行的纯处理器（`run()`），以程序化方式强制执行“Code Search”规则。当 `providers.code_intelligence` 解析为 `oma-code`（或 `gortex`），且 `providers.code_intelligence_guard` 不是 `off` 时，它会拒绝原生搜索工具（Claude Code 上的 `Grep`、`Glob`），以及起始可执行文件是递归代码搜索工具的 shell 命令（`rg`、`ag`、`ack`、`fd`、`grep -r`、`find -name`/`-path`、`git grep`），拒绝原因会指明应改用的提供方工具（使用 `oma-code` 时为 `code_search`、`code_files` 或 `code_symbols`）。非递归的 `grep`（管道过滤、单个文件）、过滤管道的 `rg`、仅搜索指定文件的检索、不带名称谓词的 `find` 以及读取操作从不受影响。它在 claude、codex、cursor、grok、kimi、kiro 和 qwen 的链中紧接 `scm-guard` 之后注册；安装器会合并链中的匹配器，因此 Claude 的 `PreToolUse` 条目变为 `Bash|Grep|Glob|Edit|Write|NotebookEdit|MultiEdit`。
+**`code-intelligence-guard.ts`**：`PreToolUse` 上的纯处理器（`run()`），以机械方式执行“Code Search”规则。只要 `providers.code_intelligence` 解析为 `oma-code`（或 `gortex`）且 `providers.code_intelligence_guard` 不为 `off`，它就会拒绝原生搜索工具（Claude Code 上的 `Grep`、`Glob`）以及只用于搜索项目的 shell 命令（`rg`、`ag`、`ack`、`fd`、`grep -r`、`find -name`/`-path`、`git grep`），并在拒绝理由中指出应改用的提供商工具（对 `oma-code` 为 `code_search`、`code_files` 或 `code_symbols`）。当命令还执行其他工作时，例如 `npm test && grep -rn total src`，拒绝会白白损失那些工作；因此命令会照常运行，同时智能体会收到一条简短提示，告知下次搜索应使用的工具。读取文件算作其他工作；`cd`、`echo` 或 `| head` 不算。守卫会读取整条命令行，包括循环、分组、`$(…)` 和 `bash -c '…'`。非递归 `grep`（管道过滤、单个文件）、过滤管道的 `rg`、仅针对具名文件的搜索、将输出送往其他程序或文件的搜索（`| xargs sed -i`、`> list.txt`）、不带名称谓词的 `find` 以及读取操作永远不会被拦截。它在 claude、codex、cursor、grok、kimi、kiro 和 qwen 中注册在 `scm-guard` 之后；安装器会合并链上的匹配器，因此 Claude 的 `PreToolUse` 条目会变为 `Bash|Grep|Glob|Edit|Write|NotebookEdit|MultiEdit`。
 
 **`role-guard.ts`**：在 `PreToolUse` 上运行的纯处理器（`run()`），在事件中附带角色名称的宿主（Claude Code 和 Codex）上，让子智能体遵守自己角色的限制。它会拒绝 `qa-reviewer`、`design-reviewer`、`judge` 和 `research-explorer` 编辑项目，也会拒绝安装所定义的任何角色编辑 `.agents/`。`.agents/results/`、`.agents/state/`、`.agents/mcp.json` 设定的笔记文件夹以及项目之外的文件仍可写入。如果 `.agents/` 是源代码而不是安装产物（`_version.json` 中没有 `mode`），则可以编辑 `.agents/`。它只读取编辑工具和 `apply_patch` 的路径，因此无法发现由 shell 命令写入的文件。`role_guard.enabled: false` 可将其关闭。
 
@@ -401,7 +395,7 @@ echo '{"cwd":"/path/to/project"}' \
 
 ### skills/
 
-指向 `.agents/skills/` 中每个技能和 `.agents/workflows/` 中每个工作流的符号链接。Claude Code 只读取这个文件夹；`.agents/` 仍是唯一事实来源。其他工具大多会自己读取 `.agents/skills/`，不需要这样的文件夹。
+指向 `.agents/skills/` 中每个技能和可用工作流的符号链接。Claude Code 只读取此文件夹；`.agents/` 依然是唯一的单一事实来源。大多数其他工具会直接读取 `.agents/skills/`，不需要这样的文件夹。
 
 ### agents/
 
@@ -476,7 +470,7 @@ oh-my-agent/
 
 ## 另请参阅 {#see-also}
 
-- [工作流](./workflows.md)：`.agents/workflows/` 下每个文件的作用
+- [工作流](./workflows.md)：`.agents/skills/` 下每个文件的作用
 - [并行执行](./parallel-execution.md)：运行范围的记忆文件如何生成
 - [全局安装](../guide/global-install.md)：项目模式和全局模式
 - [配置参考](../guide/configuration-reference.md)
