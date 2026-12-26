@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 
 use crate::limits::Bounds;
 use crate::process::{LOOK, Programs};
-use crate::system::{nobody_reads, own_memory};
+use crate::system::{nobody_reads, own_memory_mb};
 use crate::{Reason, Refusal};
 
 /// So long may a question go on after its end, to say by itself why.
@@ -22,7 +22,7 @@ pub(crate) fn guard(
         loop {
             thread::sleep(LOOK);
             let limit = bounds.limits().memory_mb;
-            let mb = u32::try_from(own_memory() / 1024 / 1024).unwrap_or(u32::MAX);
+            let mb = own_memory_mb();
             programs.weigh(mb);
             let is_too_large = mb > limit;
             if is_too_large {

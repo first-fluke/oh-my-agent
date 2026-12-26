@@ -14,3 +14,28 @@ pub(crate) use unix::{Group, nobody_reads, own_memory, spawn, total_memory};
 pub use windows::own_folder;
 #[cfg(windows)]
 pub(crate) use windows::{Group, nobody_reads, own_memory, spawn, total_memory};
+
+/// How much memory this process uses, in MB. Above its limit [`guard`](crate::Context::guard) ends the question, and
+/// work that can do with less looks here in time.
+#[must_use]
+pub fn own_memory_mb() -> u32 {
+    u32::try_from(own_memory() / 1024 / 1024).unwrap_or(u32::MAX)
+}
+
+#[cfg(test)]
+mod tests {
+    use std::hint::black_box;
+
+    use super::*;
+
+    #[test]
+    fn memory_that_is_in_use() {
+        let much = black_box(vec![1_u8; 200 * 1024 * 1024]);
+        let used = own_memory_mb();
+        assert!(
+            (200..10_000).contains(&used),
+            "{used} MB for {}",
+            much.len()
+        );
+    }
+}
