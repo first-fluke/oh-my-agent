@@ -14,6 +14,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use oma_code_core::{Context, ProjectPath, Refusal, Severity, SourceText, own_memory_mb};
+use oma_code_memory::free_mb;
 use serde_json::{Map, Value, json};
 use tsrs_ast::{Diagnostic, SourceFile};
 use tsrs_checker::{ContextFlags, ObjectFlags, SignatureKind, TypeDataTag, TypeFlags};
@@ -663,11 +664,12 @@ impl<'q> Compiler<'q> {
     }
 
     /// Is it too much to keep the files of a whole project for the next whole one? They go first when this process already
-    /// has a quarter of what the question may use.
+    /// uses a quarter of what the question may have.
     fn is_too_much(&self, next: Level) -> bool {
         let is_whole = |level: Level| level >= Level::Everything;
         let has_whole = self.programs.iter().any(|one| is_whole(one.level));
-        is_whole(next) && has_whole && own_memory_mb() > self.context.limits().memory_mb / 4
+        let uses_mb = || own_memory_mb().saturating_sub(free_mb());
+        is_whole(next) && has_whole && uses_mb() > self.context.limits().memory_mb / 4
     }
 
     /// Ends the compiler and waits for memory for another one. Whoever holds some while waiting for more

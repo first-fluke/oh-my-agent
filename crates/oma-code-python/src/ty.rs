@@ -17,6 +17,7 @@ use oma_code_core::{
     Context, Flag, OwnWork, Position, ProjectPath, Reason, Refusal, Severity, SourceText, Span,
     Unread, own_memory_mb,
 };
+use oma_code_memory::free_mb;
 use oma_code_syntax::Outline;
 use oma_code_ty::{About, File, Found, Known, Project, Settings};
 
@@ -189,7 +190,8 @@ impl<'c> Ty<'c> {
             is_steady,
             is_brief: setup.is_brief,
             limit_mb: context.limits().memory_mb,
-            used_mb: own_memory_mb,
+            has_mb: own_memory_mb,
+            free_mb,
         };
         Ok(Self {
             context,

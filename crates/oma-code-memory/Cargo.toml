@@ -1,0 +1,15 @@
+[package]
+name = "oma-code-memory"
+description = "The allocator of oma-code, for a process that ends with its question"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true

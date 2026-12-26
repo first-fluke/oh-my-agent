@@ -20,6 +20,7 @@ brought, and `oma code check` asks it what is wrong in a Dart package: see
 | `oma-code-python` | The same with `ty`, and uses and definitions without it where no type decides |
 | `oma-code-ty` | The parts of `ty` that it asks |
 | `oma-code-dart` | The same with a resolver of our own, and diagnostics with the project's SDK |
+| `oma-code-memory` | The allocator of the program |
 
 ## Rules
 
@@ -148,6 +149,22 @@ compiler is the failure of one question to it, and the answer names the place.
 Its library is a part of `oma-code`, too. When an answer names a place there, the file is written to
 `oma-code-<user>/typescript/<version>` in the temporary folder, where somebody can open it. When it cannot be written, the
 answer has the line and its text all the same, and says why the file is missing.
+
+## Its memory
+
+The allocators of the systems serve programs that run for days: they keep the blocks of each size in pages of their
+own, so that whole pages can become free again. A question asks for some hundred thousand small blocks and has ended
+before that pays. So in `oma-code-memory` blocks up to 32 KB lie one behind the other, as somebody asks for them, and
+one that is given back is for the next one of its size, in every thread. Larger blocks come from the allocator of the
+system and go back to it.
+
+The parsers are C code and get their memory from there as well. So do the scanners of their grammars, because
+`.cargo/config.toml` has a setting for that: the one of Python makes a list anew at every word, and the C library of musl
+serves one thread at a time.
+
+Small ones stay in the process until it ends. So what the process has does not fall when a compiler gives its memory
+back, and the limit of a question counts all of it. Whoever wants to know whether there is room for more takes off
+what lies free, `free_mb()`: `ty` before it begins anew, and `tsrs` before it forgets the files of a project.
 
 ## Ask it
 
@@ -549,6 +566,14 @@ macOS could see differently, start it by hand on the branch: `gh workflow run co
 The checks build the program with `cargo build` like this one, and not as it is released: `cargo build --release` optimises
 all crates together, and that takes much longer. The crates of others are always optimised, because the tests ask `ty`
 and `tsrs` hundreds of times.
+
+The allocator is written with raw pointers. Its tests also run in [Miri](https://github.com/rust-lang/miri), which
+sees every access that Rust does not allow. `code-tool.yml` names the toolchain that it needs. The memory for small
+blocks never goes back, and Miri must not take that for a mistake:
+
+```sh
+MIRIFLAGS=-Zmiri-ignore-leaks cargo +nightly miri test --package oma-code-memory
+```
 
 A few tests of TypeScript compare with its language server. They find `tsrs` as a program in the folder that
 `OMA_CODE_TOOLS` names. This fetches it in the version that belongs to `oma-code`:

@@ -53,19 +53,27 @@ pub struct Settings {
     pub is_brief: bool,
     /// With more memory than this, in MB, the question ends.
     pub limit_mb: u32,
-    /// How much this process uses now.
-    pub used_mb: fn() -> u32,
+    /// How much this process has now.
+    pub has_mb: fn() -> u32,
+    /// How much of that nobody uses.
+    pub free_mb: fn() -> u32,
 }
 
 pub struct Project {
     db: ProjectDatabase,
     settings: Settings,
-    /// With more memory than this, in MB, it is time for an empty one, see [`all`](Self::all).
-    most: u32,
-    /// With more than this the threads do not even end what they are at.
-    end: u32,
+    room: Room,
     /// So many lines were in the log when it began.
     lines: usize,
+}
+
+/// How far the memory of the process may grow, in MB.
+#[derive(Clone, Copy)]
+struct Room {
+    /// With more than this in use it is time for an empty one, see [`all`](Project::all).
+    most: u32,
+    /// When the process has more than this, the threads do not even end what they are at.
+    end: u32,
 }
 
 /// The last project that nobody asks any more, see [`Project::leave`].
@@ -79,11 +87,9 @@ impl Project {
         let mut files = Files::new(folder, environment, known);
         files.read = settings.is_brief.then(Arc::default);
         let db = safely(|| open(&settings, files))??;
-        let (most, end) = bounds(&settings);
         Ok(Self {
             db,
-            most,
-            end,
+            room: Room::now(&settings),
             settings,
             lines: followed::listen(),
         })
@@ -93,7 +99,7 @@ impl Project {
     fn renew(&mut self) -> Said<()> {
         let files = self.files().clone();
         self.db = safely(|| open(&self.settings, files))??;
-        (self.most, self.end) = bounds(&self.settings);
+        self.room = Room::now(&self.settings);
         Ok(())
     }
 
@@ -182,7 +188,7 @@ impl Project {
     ) -> Said<Vec<T>> {
         let mut known = Vec::from_iter(all.iter().map(|_| None));
         let mut left = Vec::from_iter(all.iter().enumerate());
-        let mut is_full = (self.settings.used_mb)() > self.most;
+        let mut is_full = self.room.is_full(&self.settings);
         // Without others this thread does the work itself.
         let is_one = self.settings.is_steady || all.len() == 1;
         let mut others = if is_one { 0 } else { threads() };
@@ -217,7 +223,7 @@ impl Project {
         others: usize,
         work: impl Fn(&ProjectDatabase, &P) -> T + Sync,
     ) -> Vec<(usize, T)> {
-        let (used_mb, most) = (self.settings.used_mb, self.most);
+        let (settings, room) = (&self.settings, self.room);
         let (next, is_over) = (AtomicUsize::new(0), AtomicBool::new(false));
         let run = |db: ProjectDatabase| {
             let mut done = Vec::new();
@@ -225,7 +231,7 @@ impl Project {
             loop {
                 let is_time = looked.is_none_or(|looked| looked.elapsed() > LOOK);
                 if is_time && next.load(Ordering::Relaxed) > 0 {
-                    if used_mb() > most {
+                    if room.is_full(settings) {
                         break;
                     }
                     looked = Some(Instant::now());
@@ -263,7 +269,7 @@ impl Project {
             }
             drop(works);
             while working.recv_timeout(LOOK) == Err(RecvTimeoutError::Timeout) {
-                if others.len() > 1 && used_mb() > self.end {
+                if others.len() > 1 && (settings.has_mb)() > room.end {
                     is_over.store(true, Ordering::Relaxed);
                     fence(Ordering::Release);
                     end_all(&mut self.db);
@@ -290,18 +296,32 @@ fn threads() -> usize {
     available_parallelism().map_or(1, usize::from).min(THREADS)
 }
 
-/// [`most`](Project::most) and [`end`](Project::end).
-///
-/// Not every system takes back all that the last one had. The next one works in that, and may take a quarter of what is
-/// left on top of it. With what they are at the threads may go on in half of the rest, and the other half is for what
-/// they take between two looks at the memory. So only a step that is too large by itself comes to the limit.
-fn bounds(settings: &Settings) -> (u32, u32) {
-    if settings.is_steady {
-        return (u32::MAX, u32::MAX);
+impl Room {
+    /// For one that is empty now. It may take two thirds of what nobody uses.
+    ///
+    /// The process can have more than what is in use then: a free block is only good for one size. In half of the rest
+    /// the threads may go on with what they are at, and the other half is for what they take between two looks at the
+    /// memory. So only a step that is too large by itself comes to the limit.
+    fn now(settings: &Settings) -> Self {
+        if settings.is_steady {
+            let (most, end) = (u32::MAX, u32::MAX);
+            return Self { most, end };
+        }
+        let (limit, has) = (settings.limit_mb, (settings.has_mb)());
+        let uses = has.saturating_sub((settings.free_mb)());
+        let most = uses + limit.saturating_sub(uses) / 3 * 2;
+        // What the last one had is free now, but the process still has it.
+        let has = most.max(has);
+        let end = has + limit.saturating_sub(has) / 2;
+        Self { most, end }
     }
-    let (limit, used) = (settings.limit_mb, (settings.used_mb)());
-    let most = (limit / 5 * 3).max(used + limit.saturating_sub(used) / 4);
-    (most, most + limit.saturating_sub(most) / 2)
+
+    /// There is none left for another step. What is free does not count, unless the process comes near its limit
+    /// because nobody can use it.
+    fn is_full(self, settings: &Settings) -> bool {
+        let has = (settings.has_mb)();
+        has.saturating_sub((settings.free_mb)()) > self.most || has > self.end
+    }
 }
 
 /// `ty` with nothing in memory yet but the settings.
@@ -378,7 +398,8 @@ mod tests {
             is_steady: false,
             is_brief,
             limit_mb: 1000,
-            used_mb: || 0,
+            has_mb: || 0,
+            free_mb: || 0,
         });
         begun.unwrap()
     }
@@ -483,7 +504,8 @@ mod tests {
             is_steady: false,
             is_brief: false,
             limit_mb: 1000,
-            used_mb: || 0,
+            has_mb: || 0,
+            free_mb: || 0,
         });
         let why = begun.map(drop).unwrap_err();
         assert!(why.contains("colour"), "{why}");
@@ -764,7 +786,7 @@ class HasName(Named): ...
     fn steps_that_are_too_large_together() {
         static STEPS: AtomicU32 = AtomicU32::new(0);
         let (_project, mut ty) = begun(&[]);
-        ty.settings.used_mb = || match STEPS.load(Ordering::Relaxed) as usize {
+        ty.settings.has_mb = || match STEPS.load(Ordering::Relaxed) as usize {
             begun if begun < threads() => 0,
             _ => 950,
         };
@@ -782,6 +804,40 @@ class HasName(Named): ...
         }
     }
 
+    /// What the last one had is free, but the process still has it. The next one works in that.
+    #[test]
+    fn free_memory() {
+        static MEMORY: [AtomicU32; 2] = [const { AtomicU32::new(0) }; 2];
+        let (_project, mut ty) = begun(&[]);
+        ty.settings.has_mb = || MEMORY[0].load(Ordering::Relaxed);
+        ty.settings.free_mb = || MEMORY[1].load(Ordering::Relaxed);
+        let set = |has, uses| {
+            MEMORY[0].store(has, Ordering::Relaxed);
+            MEMORY[1].store(has - uses, Ordering::Relaxed);
+        };
+        for (begin, enough, too_much) in [
+            ((0, 0), [(666, 666), (833, 666)], [(667, 667), (834, 1)]),
+            ((650, 100), [(700, 700), (850, 700)], [(701, 701), (851, 1)]),
+            // Here the process has more than the next one may take.
+            ((900, 300), [(900, 766), (950, 766)], [(900, 767), (951, 1)]),
+        ] {
+            set(begin.0, begin.1);
+            let room = Room::now(&ty.settings);
+            for ((has, uses), is_full) in enough
+                .map(|memory| (memory, false))
+                .into_iter()
+                .chain(too_much.map(|memory| (memory, true)))
+            {
+                set(has, uses);
+                assert_eq!(
+                    room.is_full(&ty.settings),
+                    is_full,
+                    "{begin:?} {has} {uses}"
+                );
+            }
+        }
+    }
+
     /// Whenever it looks, there is less room than `ty` needs. So it gets one part, and then an empty one goes on.
     #[test]
     fn many_empty_ones() {
@@ -792,7 +848,7 @@ class HasName(Named): ...
             ("c.py", "from b import size\nsize: str\n"),
         ]);
         let files = ["a.py", "b.py", "c.py"].map(|file| absolute(&project, file));
-        ty.settings.used_mb = || USED.fetch_add(1000, Ordering::Relaxed);
+        ty.settings.has_mb = || USED.fetch_add(1000, Ordering::Relaxed);
         // They all have to know this text.
         ty.write(&files[0], "\n\nsize = 1\n").unwrap();
 
@@ -807,12 +863,12 @@ class HasName(Named): ...
         for number in 0..3 {
             assert_eq!(found(&looked, number), [(&a, 2, 6)]);
         }
-        let most = ty.most;
+        let most = ty.room.most;
         assert!(most > 1000, "it was never an empty one: {most}");
 
         let said = ty.check(&files).unwrap();
         let errors = said.iter().map(|said| said.as_ref().unwrap().len());
         assert_eq!(Vec::from_iter(errors), [0, 0, 1]);
-        assert!(ty.most > most);
+        assert!(ty.room.most > most);
     }
 }

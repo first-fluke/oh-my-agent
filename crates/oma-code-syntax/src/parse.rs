@@ -1,11 +1,12 @@
 //! From a text to a tree, and the places that the parser did not understand.
 
 use std::ops::Range;
-use std::sync::LazyLock;
+use std::sync::{LazyLock, Once};
 
 use oma_code_core::{Language, ProjectPath};
+use oma_code_memory::c;
 use regex::bytes::{Regex, RegexBuilder};
-use tree_sitter::{Node, Parser, Tree};
+use tree_sitter::{Allocator, Node, Parser, Tree, set_allocator};
 
 /// A grammar. JavaScript is read with that of TSX, which knows everything JavaScript has.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -88,8 +89,25 @@ pub(crate) fn parse(grammar: Grammar, text: &str) -> Parsed {
     }
 }
 
+/// The parser is written in C, and gets its memory from [our allocator](oma_code_memory) as well.
+fn parser() -> Parser {
+    static BEGIN: Once = Once::new();
+    BEGIN.call_once(|| {
+        let own = Allocator {
+            malloc: c::malloc,
+            calloc: c::calloc,
+            realloc: c::realloc,
+            free: c::free,
+        };
+        // SAFETY: they belong together and never give null, and their blocks begin at a multiple of 16. Nobody has
+        // parsed anything before this, and all others wait here.
+        unsafe { set_allocator(Some(own)) };
+    });
+    Parser::new()
+}
+
 fn read(grammar: Grammar, text: &[u8]) -> Parsed {
-    let mut parser = Parser::new();
+    let mut parser = parser();
     parser
         .set_language(&grammar.language())
         .expect("a test loads every grammar with this version of the parser");

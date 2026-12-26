@@ -1,0 +1,4 @@
+# In the grammars of tree-sitter the scanner takes its memory from the parser, and so from `oma-code-memory`. Otherwise
+# that of Python asks the C library at every word, and the one of musl lets in one thread at a time.
+[env]
+CPPFLAGS = { value = "-DTREE_SITTER_REUSE_ALLOCATOR", force = true }
