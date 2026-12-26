@@ -31,6 +31,9 @@ pub struct About {
     pub name: Option<String>,
     /// Import paths, and what each of them stands for. Both can have a `*`.
     targets: Vec<(String, Target)>,
+    /// What an import of its folder stands for, `"../.."`, in the order in which the compiler takes it. `exports` say
+    /// nothing about that.
+    pub entries: Vec<String>,
     /// It says which paths others can import, so the compiler does not look for any more.
     is_closed: bool,
     /// The packages that it takes from elsewhere.
@@ -257,14 +260,10 @@ impl<'d> Own<'d> {
         let about = self.about(home);
         let targets = about.targets.iter();
         let targets = targets.filter(|(key, _)| !key.starts_with('#'));
-        let is_written = |path: &str| {
-            let is_there = |endings| self.written_at(path, endings).is_some();
-            self.source_at(path).is_some() || is_there(&DECLARATIONS) || is_there(&SCRIPTS)
-        };
         let places = targets.filter_map(|(_, target)| {
             // `./dist/parts/*.js`
             let begin = join(home, target.path.split('*').next().unwrap_or_default());
-            if begin == home || is_written(&begin) {
+            if begin == home || self.is_written(&begin) {
                 return None;
             }
             let folder = folder(&begin).filter(|at| *at != home && !is_below(home, at));
@@ -464,6 +463,12 @@ impl<'d> Own<'d> {
             let file = ProjectPath::new(&(name + ending)).ok()?;
             (!self.disk.is_ignored(&file)).then(|| self.disk.full(&file))
         })
+    }
+
+    /// Has somebody written the file at this path, whatever its ending is? Git ignores what a build makes.
+    pub fn is_written(&self, path: &str) -> bool {
+        let is_there = |endings| self.written_at(path, endings).is_some();
+        self.source_at(path).is_some() || is_there(&DECLARATIONS) || is_there(&SCRIPTS)
     }
 
     /// The same without a list. That has no files with source that Git ignores, but the compiler reads them.
@@ -758,6 +763,7 @@ fn read(json: &Value) -> About {
     }
     // These are for the files of the package itself, so it needs no name for them.
     collect("", &json["imports"], true, &mut targets);
+    let entries = ["typings", "types", "main"].map(|key| json[key].as_str());
     let has_supplier = ["dependencies", "devDependencies"]
         .iter()
         .filter_map(|kind| json[kind].as_object())
@@ -783,6 +789,7 @@ fn read(json: &Value) -> About {
         has_supplier,
         name,
         targets,
+        entries: entries.into_iter().flatten().map(str::to_owned).collect(),
         is_closed,
         is_broken: false,
     }

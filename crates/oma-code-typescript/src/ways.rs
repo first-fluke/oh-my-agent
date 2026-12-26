@@ -13,8 +13,8 @@ use std::sync::Arc;
 use oma_code_core::{Language, ProjectPath, SourceText, Word};
 use serde_json::{Map, Value};
 
-use crate::config::{Config, Configs, Paths};
-use crate::disk::{Disk, bare, folder, join, upward};
+use crate::config::{Built, Config, Configs, Paths};
+use crate::disk::{Disk, bare, folder, is_in_output, join, upward};
 use crate::graph::{is_mixed, modules_in, paths_in, tags_from};
 use crate::names::Texts;
 use crate::own::{Own, is_usual, package, without_file_ending};
@@ -23,6 +23,15 @@ use crate::statements::{ALL, DEFAULT, Passed, Reader, Statements, Token};
 
 /// Files by the config that decides about their imports, see [`Configs::deciding`].
 pub type Decided = BTreeMap<Rc<str>, BTreeSet<ProjectPath>>;
+
+/// What the compiler has to be told about files to which it goes on by itself.
+#[derive(Debug, Default)]
+pub struct Followed {
+    /// Those whose imports another config explains.
+    pub decided: Decided,
+    /// What a build makes, and one of them imports it.
+    pub built: BTreeSet<Rc<Built>>,
+}
 
 /// In place of a name: only the module itself, whatever it takes from others.
 pub const FILE: &str = "";
@@ -77,6 +86,8 @@ pub struct Ways<'q> {
     modules: RefCell<HashMap<(String, String), Option<String>>>,
     /// Import paths of own packages, without their endings, and files with them.
     own_paths: RefCell<BTreeMap<String, BTreeSet<ProjectPath>>>,
+    /// Files with an import of what a build makes.
+    built: RefCell<BTreeMap<ProjectPath, BTreeSet<Rc<Built>>>>,
     ways: RefCell<HashMap<Import, Rc<Way>>>,
 }
 
@@ -95,6 +106,7 @@ impl<'q> Ways<'q> {
             packed: RefCell::default(),
             modules: RefCell::default(),
             own_paths: RefCell::default(),
+            built: RefCell::default(),
             ways: RefCell::default(),
         }
     }
@@ -104,6 +116,14 @@ impl<'q> Ways<'q> {
         let mut own_paths = self.own_paths.borrow_mut();
         for (path, files) in paths {
             own_paths.entry(path).or_default().extend(files);
+        }
+    }
+
+    /// Adds files with an import of what a build makes.
+    pub fn add_built(&self, built: impl Iterator<Item = (ProjectPath, Rc<Built>)>) {
+        let mut all = self.built.borrow_mut();
+        for (file, built) in built {
+            all.entry(file).or_default().insert(built);
         }
     }
 
@@ -226,11 +246,14 @@ impl<'q> Ways<'q> {
     }
 
     /// The files of a project whose imports the compiler has to follow by other configs than that of the project.
-    /// `others` are such files, too, to which it goes on by itself.
-    pub fn guests(&self, project: &Project, others: Decided) -> Vec<Guests> {
-        let mut all = others;
+    /// `others` are such files, too, to which it goes on by itself. When a file imports what a build makes, the source is
+    /// one of them: only then the compiler goes there.
+    pub fn guests(&self, project: &Project, others: Followed) -> Vec<Guests> {
+        let mut all = others.decided;
+        let mut built = others.built;
         let config = project.config.as_deref();
         for file in project.files.iter().chain(&project.others) {
+            built.extend(self.built.borrow().get(file).into_iter().flatten().cloned());
             if let Some(own) = self.configs.deciding(config, file)
                 && self.is_led_elsewhere(file, &own, config)
             {
@@ -242,7 +265,22 @@ impl<'q> Ways<'q> {
             config,
             files,
         });
-        guests.collect()
+        let mut sources: BTreeMap<_, BTreeSet<_>> = BTreeMap::new();
+        for built in built {
+            let way = (built.config.clone(), built.from.clone(), built.to.clone());
+            sources.entry(way).or_default().insert(built.source.clone());
+        }
+        let sources = sources.into_iter().map(|((config, from, to), files)| {
+            let mut options = self.options(Some(&config));
+            let folders = [("rootDir", &from), ("outDir", &to), ("declarationDir", &to)];
+            options.extend(folders.map(|(option, at)| (option.to_owned(), at.as_str().into())));
+            Guests {
+                config,
+                files,
+                options,
+            }
+        });
+        guests.chain(sources).collect()
     }
 
     /// Does an import in this file lead elsewhere by the second one of these configs than by the first one?
@@ -299,6 +337,7 @@ impl<'q> Ways<'q> {
             return known.clone();
         }
         let module = match self.inside(file) {
+            Some(file) if path.starts_with('.') => self.beside(&file, &join(home, path)),
             _ if path.starts_with(['.', '/']) => self.disk.source(&join(home, path)),
             Some(file) => self
                 .by_config(&file, path)
@@ -309,6 +348,26 @@ impl<'q> Ways<'q> {
         let mut modules = self.modules.borrow_mut();
         modules.insert(key, module.clone());
         module
+    }
+
+    /// The file that a relative import of a file of the repository means, by its absolute path. For what a build makes that
+    /// is the source.
+    fn beside(&self, file: &ProjectPath, path: &str) -> Option<String> {
+        let found = self.disk.source(path);
+        let is_written = |found: &String| {
+            let inside = self.inside(found);
+            inside.is_none_or(|file| !is_in_output(file.as_str()))
+        };
+        if found.as_ref().is_some_and(is_written) {
+            return found;
+        }
+        let Some(built) = self.configs.behind(path) else {
+            return found;
+        };
+        let source = self.disk.full(&built.source);
+        let mut all = self.built.borrow_mut();
+        all.entry(file.clone()).or_default().insert(built);
+        Some(source)
     }
 
     /// The files of the repository to which these import paths lead, where the disk has another spelling: it

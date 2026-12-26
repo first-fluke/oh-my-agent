@@ -32,7 +32,7 @@ use crate::own::Own;
 use crate::program::{Checker, Compiler, File, Level, Project};
 use crate::subject::{Source, Subject};
 use crate::tree::Node;
-use crate::ways::{Decided, Ways};
+use crate::ways::{Followed, Ways};
 use crate::{alone, mixed, packages, parts, templates};
 
 mod unimported;
@@ -256,6 +256,7 @@ impl<'q> Search<'q> {
         let ways = known.ways.get_or_init(|| {
             let ways = Ways::new(self.disk, own, configs, self.texts);
             ways.add_paths(graph.own_paths());
+            ways.add_built(graph.built());
             ways
         });
         Ok(Around {
@@ -534,7 +535,7 @@ impl<'q> Search<'q> {
                 project.order = graph.arrange(project.elsewhere(), files, others, true)?;
             }
             let followed = match level {
-                Level::Files => Decided::new(),
+                Level::Files => Followed::default(),
                 _ => graph.guests(project.elsewhere(), &project.files)?,
             };
             project.guests = ways.guests(&project, followed);

@@ -3,6 +3,7 @@
 //! This decides which files are loaded, never what a name means. A statement in a comment counts, too: too
 //! much costs time, too little would cost places.
 
+use std::collections::BTreeSet;
 use std::ops::Range;
 
 use oma_code_core::{Language, Word};
@@ -286,6 +287,68 @@ impl Statements {
         self.is_common = true;
         self.ranges.push(at..read.at);
     }
+}
+
+/// The names that a text declares and exports in the same statement, as in `export const total = 1`. Of
+/// `export const total = 1, sum = 2` it is only the first one.
+pub fn declared(text: &str) -> BTreeSet<&str> {
+    let mut names = BTreeSet::new();
+    for at in Word::new("export", Language::TypeScript).places(text) {
+        let mut read = Reader::behind(text, at, "export");
+        let mut is_declared = false;
+        loop {
+            match read.token() {
+                Token::Word(word) if DECLARING.contains(&word) => is_declared = true,
+                // `export function* total() {}`
+                Token::Sign('*') if is_declared => {}
+                Token::Word(name) if is_declared => {
+                    names.insert(name);
+                    break;
+                }
+                // `export const { total, sum } = cart`
+                Token::Sign('{') if is_declared => {
+                    names.extend(read.list().into_iter().map(|(_, here)| here));
+                    break;
+                }
+                _ => break,
+            }
+        }
+    }
+    names
+}
+
+/// The words that can stand between `export` and the name of what is declared.
+const DECLARING: [&str; 13] = [
+    "abstract",
+    "async",
+    "class",
+    "const",
+    "declare",
+    "enum",
+    "function",
+    "interface",
+    "let",
+    "module",
+    "namespace",
+    "type",
+    "var",
+];
+
+/// What a text takes from the object with this name, as in `cart.total` and `cart?.total`.
+pub fn taken_from<'t>(text: &'t str, name: &str) -> Vec<&'t str> {
+    let word = Word::new(name, Language::TypeScript);
+    let taken = word.places(text).filter_map(|at| {
+        let mut read = Reader::behind(text, at, name);
+        let mut token = read.token();
+        if token == Token::Sign('?') {
+            token = read.token();
+        }
+        match (token, read.token()) {
+            (Token::Sign('.'), Token::Word(part)) => Some(part),
+            _ => None,
+        }
+    });
+    taken.collect()
 }
 
 fn passed(there: &str, here: &str, from: Option<&str>) -> Passed {
@@ -828,6 +891,34 @@ mod tests {
             assert_eq!(shown(&typed), names, "{text}");
             assert!(typed.is_empty() || objects.is_empty(), "{text}");
         }
+    }
+
+    #[test]
+    fn names_that_are_declared_and_exported() {
+        for (text, names) in [
+            ("export const a = 1, b = 2", vec!["a"]),
+            ("export const { a, b: c, d = 1 } = e", vec!["a", "c", "d"]),
+            ("export let a: number;\nexport var b", vec!["a", "b"]),
+            ("export async function a() {}", vec!["a"]),
+            ("export function* a() {}", vec!["a"]),
+            ("export declare abstract class A<T> {}", vec!["A"]),
+            ("export interface A {}\nexport type B = A", vec!["A", "B"]),
+            ("export const enum A {}\nexport enum B {}", vec!["A", "B"]),
+            ("export namespace a.b {}", vec!["a"]),
+            ("export default class A {}", vec![]),
+            ("export { a }; const b = 1", vec![]),
+            ("export * from 'x'", vec![]),
+            ("const a = 1", vec![]),
+        ] {
+            let found: Vec<_> = declared(text).into_iter().collect();
+            assert_eq!(found, names, "{text}");
+        }
+    }
+
+    #[test]
+    fn what_a_text_takes_from_an_object() {
+        let text = "import * as a from 'x'; a.b(a?.c, a [d], ba.e, a\n  .f, [...a], a ? 1 : a)";
+        assert_eq!(taken_from(text, "a"), ["b", "c", "f"]);
     }
 
     #[test]

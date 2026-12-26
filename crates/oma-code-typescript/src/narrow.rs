@@ -20,7 +20,7 @@ use crate::program::{Checker, Compiler, Handle, Level, Project};
 use crate::references::{Around, Known, Search};
 use crate::subject::Subject;
 use crate::walk::{Behind, Lack, Walk};
-use crate::ways::Decided;
+use crate::ways::Followed;
 use crate::{packages, pinned};
 
 /// When more files than these have the name, or more others are on the way, or the way is longer, the whole
@@ -188,7 +188,7 @@ impl<'q> Narrow<'_, 'q> {
             }
             let projects = loaded.iter().map(|(part, _)| {
                 let project = part.project.clone();
-                let guests = self.around.ways.guests(&project, Decided::new());
+                let guests = self.around.ways.guests(&project, Followed::default());
                 Project { guests, ..project }
             });
             compiler.load(level, projects.collect())?;

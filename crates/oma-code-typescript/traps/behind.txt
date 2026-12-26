@@ -1,0 +1,124 @@
+=== .gitignore
+/made/dist
+=== package.json
+{ "name": "more", "private": true, "type": "module" }
+=== said/package.json
+{ "name": "@more/said", "type": "module" }
+=== said/tsconfig.json
+{ "compilerOptions": { "outDir": "dist", "rootDir": "code", "strict": true, "module": "nodenext", "target": "es2022", "types": [] }, "include": ["code"] }
+=== said/code/cart.ts
+export class Cart { total = 1; } // is:said/Cart is:said/Cart/total
+export interface Order { sum: number } // is:said/Order is:said/Order/sum
+=== said/code/index.ts
+export * from "./cart.js";
+=== said/code/part/one.mts
+export const one = 1; // is:said/one
+=== said/code/plain.js
+export const plain = 1; // is:said/plain
+=== said/test/tsconfig.json
+{ "extends": "../tsconfig.json", "compilerOptions": { "noEmit": true, "rootDir": "..", "allowJs": true }, "include": ["."] }
+=== said/test/cart.test.ts
+import { Cart } from "../dist/index.js"; export const total = new Cart().total; // more:said/Cart more:said/Cart/total
+import type { Order } from "../dist/cart.js"; export const sum = (one: Order) => one.sum; // more:said/Order more:said/Order/sum
+import { one } from "../dist/part/one.mjs"; export const both = one; // more:said/one
+import { plain } from "../dist/plain.js"; export const same = plain; // more:said/plain
+=== said/test/whole.test.ts
+import * as cart from "../dist/index.js";
+export const total = new cart.Cart().total; // more:said/Cart more:said/Cart/total
+export const load = async () => new (await import("../dist/index.js")).Cart().total; // more:said/Cart more:said/Cart/total
+export const sum = (order: import("../dist/index.js").Order) => order.sum; // more:said/Order more:said/Order/sum
+=== said/test/helper.ts
+export * from "../dist/index.js";
+=== said/test/helped.test.ts
+import { Cart } from "./helper.js"; export const total = new Cart().total; // more:said/Cart more:said/Cart/total
+=== said/test/script.test.js
+import { Cart } from "../dist/index.js"; export const total = new Cart().total; // more:said/Cart more:said/Cart/total
+=== said/test/gone.test.ts
+// No source has this name, so nobody knows what a build makes of what.
+import { Cart } from "../dist/bundle.js"; export const total = new Cart().total; // open:said/Cart open:said/Cart/total
+// Node finds no folder in an import, and the compiler does not go there.
+import { Cart as Found } from "../dist"; export const sum = new Found().total; // open:said/Cart open:said/Cart/total
+=== guessed/package.json
+{ "name": "@more/guessed", "type": "module", "main": "./dist/index.js" }
+=== guessed/tsconfig.json
+{ "compilerOptions": { "noEmit": true, "strict": true, "module": "esnext", "moduleResolution": "bundler", "target": "es2022", "types": [] } }
+=== guessed/src/cart.ts
+export class Cart { total = 1; } // is:guessed/Cart is:guessed/Cart/total
+=== guessed/src/index.ts
+export * from "./cart";
+=== guessed/src/two.ts
+export const two = 1; // is:guessed/two
+export class Shop { sum = 1; } // is:guessed/Shop is:guessed/Shop/sum
+=== guessed/two.ts
+export const two = 1; // is:guessed/other/two
+=== guessed/src/plain.js
+export const plain = 1; // is:guessed/plain
+=== guessed/test/cart.test.ts
+import { Cart } from "../dist"; export const total = new Cart().total; // more:guessed/Cart more:guessed/Cart/total
+import * as cart from "../dist/esm/cart.js";
+export const sum = new cart.Cart().total; // more:guessed/Cart more:guessed/Cart/total
+=== guessed/test/none.test.ts
+// Two sources have this name.
+import { two } from "../dist/two.js"; // open:guessed/two open:guessed/other/two
+// The compiler reads no such source here, so nobody knows whether a build does.
+import { plain } from "../dist/plain.js"; // open:guessed/plain
+// Nothing is made into this folder.
+import { Cart } from "../parts/cart.js"; export const total = new Cart().total; // open:guessed/Cart open:guessed/Cart/total
+=== guessed/test/more.test.ts
+// The source has neither of them. So a build makes this file of something else as well.
+import { two, Shop } from "../dist/index.js"; export const sum = [two, new Shop().sum]; // open:guessed/two open:guessed/other/two open:guessed/Shop open:guessed/Shop/sum
+=== guessed/test/all.test.ts
+import * as all from "../dist/index.js";
+export const both = all.two; // open:guessed/two open:guessed/other/two
+export const sum = new all.Shop().sum; // open:guessed/Shop open:guessed/Shop/sum
+export const total = new all.Cart().total; // more:guessed/Cart more:guessed/Cart/total
+=== guessed/test/load.test.ts
+export const both = async () => (await import("../dist/index.js")).two; // open:guessed/two open:guessed/other/two
+export const take = async () => { const { two } = await import("../dist/index.js"); return two; }; // open:guessed/two open:guessed/other/two
+export const call = () => import("../dist/index.js").then(({ two }) => two); // open:guessed/two open:guessed/other/two
+export const shop = (one: import("../dist/index.js").Shop) => one.sum; // open:guessed/Shop open:guessed/Shop/sum
+=== guessed/test/helper.ts
+export * from "../dist/index.js";
+=== guessed/test/helped.test.ts
+// The file in between is there, but nobody knows all that it passes on.
+import { two, Shop } from "./helper"; export const sum = [two, new Shop().sum]; // open:guessed/two open:guessed/other/two open:guessed/Shop open:guessed/Shop/sum
+=== guessed/test/common.cjs
+const { two } = require("../dist/index.js"); // open:guessed/two open:guessed/other/two
+=== other/package.json
+{ "name": "@more/other", "type": "module", "main": "./dist/index.js" }
+=== other/tsconfig.json
+{ "compilerOptions": { "noEmit": true, "strict": true, "module": "esnext", "moduleResolution": "bundler", "target": "es2022", "types": [] } }
+=== other/src/index.ts
+export const two = 1; // is:other/index/two
+export * from "./cart";
+=== other/src/cart.ts
+export class Shop { sum = 1; } // is:other/cart/Shop is:other/cart/Shop/sum
+=== other/src/two.ts
+export const two = 1; // is:other/two
+export class Shop { sum = 1; } // is:other/Shop is:other/Shop/sum
+=== other/test/two.test.ts
+// The source has others with these names.
+import { two, Shop } from "../dist/index.js"; export const sum = [two, new Shop().sum]; // other:other/two other:other/Shop other:other/Shop/sum more:other/index/two more:other/cart/Shop more:other/cart/Shop/sum
+=== made/package.json
+{ "name": "@more/made", "type": "module" }
+=== made/tsconfig.json
+{ "compilerOptions": { "outDir": "dist", "rootDir": "src", "strict": true, "module": "esnext", "moduleResolution": "bundler", "target": "es2022", "types": [] }, "include": ["src"] }
+=== made/src/cart.ts
+export class Cart { total = 1; } // is:made/Cart is:made/Cart/total
+=== made/dist/cart.js
+export class Cart { total = 1; }
+=== made/dist/cart.d.ts
+export declare class Cart { total: number; }
+=== made/test/cart.test.ts
+import { Cart } from "../dist/cart.js"; export const total = new Cart().total; // more:made/Cart more:made/Cart/total
+=== kept/package.json
+{ "name": "@more/kept", "type": "module" }
+=== kept/tsconfig.json
+{ "compilerOptions": { "outDir": "dist", "rootDir": "src", "strict": true, "module": "esnext", "moduleResolution": "bundler", "target": "es2022", "types": [] }, "include": ["src"] }
+=== kept/src/cart.ts
+export class Cart { total = 1; } // is:kept/Cart is:kept/Cart/total
+=== kept/dist/cart.d.ts
+// Somebody has put this into Git, so it is a file like all others.
+export declare class Cart { total: number; } // is:kept/other/Cart is:kept/other/Cart/total
+=== kept/test/cart.test.ts
+import { Cart } from "../dist/cart.js"; export const total = new Cart().total; // other:kept/Cart other:kept/Cart/total more:kept/other/Cart more:kept/other/Cart/total

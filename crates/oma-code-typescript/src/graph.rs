@@ -19,7 +19,7 @@ use oma_code_core::{
     parallel,
 };
 
-use crate::config::Configs;
+use crate::config::{Built, Configs};
 use crate::disk::{
     Disk, bare, folder, is_below, is_declaration, is_in_output, is_installed, join, name,
 };
@@ -34,6 +34,7 @@ mod page;
 
 pub use inside::Ambient;
 use inside::{Order, Projects};
+use made::Sources;
 use page::Page;
 
 /// No import path is longer.
@@ -350,6 +351,8 @@ pub struct Graph<'q> {
     around: Projects<Rc<Ambient>>,
     /// The import paths that the compiler finds in a file, once somebody has doubted one.
     read: RefCell<HashMap<usize, Rc<[Written]>>>,
+    /// What a build makes of which source, and others import it with a relative path.
+    built: Sources,
     /// Files with an import path that only their config explains, while nobody can read all of the config, and
     /// the keys of all that such a path can mean.
     unsure: BTreeMap<ProjectPath, Vec<String>>,
@@ -425,6 +428,7 @@ impl<'q> Graph<'q> {
             orders: Projects::default(),
             around: Projects::default(),
             read: RefCell::default(),
+            built: Sources::default(),
             name,
             named: BTreeSet::new(),
             has_elements: false,
@@ -436,7 +440,7 @@ impl<'q> Graph<'q> {
             open,
         };
         graph.know(&files);
-        graph.made = graph.add_made(&mut files);
+        (graph.made, graph.built) = graph.add_made(&mut files);
         if !graph.made.is_empty() {
             graph.know(&files);
         }
@@ -518,7 +522,7 @@ impl<'q> Graph<'q> {
                     add(graph.importers.entry(key).or_default(), number, sort);
                 }
                 let is_known = match &written {
-                    Written::Relative(path) => graph.known.contains_key(path),
+                    Written::Relative(path) => graph.known.contains_key(graph.source_of(path)),
                     _ => true,
                 };
                 if is_known && sort > Sort::Text {
@@ -593,17 +597,25 @@ impl<'q> Graph<'q> {
         }
     }
 
+    /// A relative import path, but that of the source when it means what a build makes of one.
+    fn source_of<'p>(&'p self, path: &'p str) -> &'p str {
+        self.built.get(path).map_or(path, |(source, _)| source)
+    }
+
     /// Everything that an import path stands for: paths of files without their endings, patterns that it
     /// fits, and what [`vague`] and [`within`] make.
     fn keys(&self, written: &Written) -> Vec<String> {
         let (mut keys, text) = match written {
             // Where one leads to no known file, a build can make it from one with the same name in the package.
-            Written::Relative(path) => match self.known.contains_key(path) {
-                true => (vec![path.clone()], path),
-                false => (vec![vague(self.home(path), path)], path),
-            },
+            Written::Relative(path) => {
+                let path = self.source_of(path);
+                match self.known.contains_key(path) {
+                    true => (vec![path.to_owned()], path),
+                    false => (vec![vague(self.home(path), path)], path),
+                }
+            }
             Written::Other(spec) | Written::Types(spec) | Written::Runtime(spec) => {
-                (self.leads(spec).to_vec(), spec)
+                (self.leads(spec).to_vec(), spec.as_str())
             }
         };
         let fits = |(begin, end): &&(String, String)| {
@@ -626,9 +638,14 @@ impl<'q> Graph<'q> {
     /// there; none for all others. The file was moved or renamed, or a build makes it. So it can have everything in it
     /// that the package around it has, whatever that is called.
     fn lost(&self, written: &Written, importer: &ProjectPath) -> Vec<String> {
+        // What a build makes can have more in it than the source.
+        let is_more =
+            matches!(written, Written::Relative(path) if self.built.is_more(importer, path));
         let paths = match written {
             // Not for a text that has code in it: "import './${name}'".
-            Written::Relative(path) if !path.contains("${") => vec![path.clone()],
+            Written::Relative(path) if !path.contains("${") => {
+                vec![self.source_of(path).to_owned()]
+            }
             Written::Other(spec) if self.own.folder(package(spec)).is_some() => {
                 let leads = self.leads(spec);
                 let mut lost: Vec<_> = leads.iter().filter(|key| is_whole(key)).cloned().collect();
@@ -656,7 +673,7 @@ impl<'q> Graph<'q> {
         let is_lost = |path: &String| {
             !self.is_there(path) && !is_installed(path) && !share_hidden(path, importer)
         };
-        if !paths.iter().all(is_lost) {
+        if !is_more && !paths.iter().all(is_lost) {
             return Vec::new();
         }
         // `@acme/*` can stand for the packages of the repository, and others with this scope come from elsewhere.
@@ -666,8 +683,9 @@ impl<'q> Graph<'q> {
             return Vec::new();
         }
         let keys = paths.iter().flat_map(|path| {
-            // Where a whole folder is missing, it can be one of those that lie beside it, under another name.
-            let mut above = std::iter::successors(folder(path), |path| folder(path));
+            // Where a whole folder is missing, it can be one of those that lie beside it, under another name. When this
+            // is a folder itself, the file is missing in there: `from ".."`.
+            let mut above = std::iter::successors(Some(path.as_str()), |path| folder(path));
             let beside = above.find(|at| self.folders().contains(*at));
             [all_of(self.home(path)), within(beside.unwrap_or(""))]
         });
@@ -758,9 +776,9 @@ impl<'q> Graph<'q> {
         is_here || self.is_known(spec, importer)
     }
 
-    /// The folder of the package around a path, or the root.
+    /// The folder of the package around a path, or the root. The folder of a package lies in that one itself.
     fn home<'p>(&self, path: &'p str) -> &'p str {
-        let mut above = std::iter::successors(folder(path), |path| folder(path));
+        let mut above = std::iter::successors(Some(path), |path| folder(path));
         above.find(|at| self.homes.contains(*at)).unwrap_or("")
     }
 
@@ -1058,6 +1076,37 @@ impl<'q> Graph<'q> {
             (spec.clone(), files.collect())
         })
         .collect()
+    }
+
+    /// The sources of which a build makes a file that can have more in it, because somebody takes from it what they do
+    /// not have.
+    pub fn parts_of_more(&self) -> &BTreeSet<ProjectPath> {
+        &self.built.parts
+    }
+
+    /// The files with an import of what a build makes, by their numbers, and what is known about the source.
+    fn built_by_file(&self) -> impl Iterator<Item = (usize, Rc<Built>)> {
+        // Hardly any repository has one.
+        let files = if self.built.is_empty() {
+            0
+        } else {
+            self.imports.len()
+        };
+        (0..files).flat_map(|file| {
+            let built = self.imports[file]
+                .iter()
+                .filter_map(|(written, _)| match written {
+                    Written::Relative(path) => self.built.get(path),
+                    _ => None,
+                });
+            built.map(move |(_, built)| (file, built.clone()))
+        })
+    }
+
+    /// The files with an import of what a build makes, and what is known about the source.
+    pub fn built(&self) -> impl Iterator<Item = (ProjectPath, Rc<Built>)> {
+        let built = self.built_by_file();
+        built.map(|(file, built)| (self.files[file].clone(), built))
     }
 
     /// The import paths that begin with something else, and the files that import them.
@@ -2129,13 +2178,16 @@ mod tests {
             ("b.ts", "import { sum } from './Packages/old/src/gone'"),
             ("c.ts", "import { sum } from './gone'"),
             ("d.ts", "import { sum } from './packages/cart/gone'"),
+            // There is no `index.ts` in that folder.
+            ("tools/kit/e.ts", "import { sum } from '..'"),
         ];
+        let all = ["a.ts", "b.ts", "c.ts", "tools/kit/e.ts"];
         for (file, expected) in [
-            ("tools/total.ts", vec!["a.ts", "b.ts", "c.ts"]),
-            ("tools/kit/total.ts", vec!["a.ts", "c.ts"]),
+            ("tools/total.ts", &all[..]),
+            ("tools/kit/total.ts", &["a.ts", "c.ts", "tools/kit/e.ts"]),
             // It can be the folder `old` under another name.
-            ("packages/cart/src/total.ts", vec!["b.ts", "c.ts", "d.ts"]),
-            ("packages/plain/total.ts", vec!["a.ts", "b.ts", "c.ts"]),
+            ("packages/cart/src/total.ts", &["b.ts", "c.ts", "d.ts"]),
+            ("packages/plain/total.ts", &all),
         ] {
             assert_eq!(importers(&files, file), expected, "{file}");
         }

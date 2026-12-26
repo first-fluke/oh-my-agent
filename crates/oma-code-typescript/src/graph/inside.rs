@@ -20,7 +20,7 @@ use crate::disk::ENDINGS;
 use crate::disk::{bare, join};
 use crate::own::without_file_ending;
 use crate::statements::{Reader, Token};
-use crate::ways::Decided;
+use crate::ways::Followed;
 
 /// Projects by their config, and by whether only their own files count.
 pub type Projects<T> = RefCell<HashMap<(Option<String>, bool), T>>;
@@ -263,7 +263,7 @@ impl Graph<'_> {
     }
 
     /// The files whose imports the compiler has to follow by other configs when it has the whole projects of these
-    /// files, see [`arrange`](Self::arrange).
+    /// files, see [`arrange`](Self::arrange), and what a build makes and they import.
     ///
     /// # Errors
     /// The question is over.
@@ -271,13 +271,20 @@ impl Graph<'_> {
         &self,
         elsewhere: Option<&Rc<str>>,
         files: &BTreeSet<ProjectPath>,
-    ) -> Result<Decided, Refusal> {
-        let mut all = Decided::new();
+    ) -> Result<Followed, Refusal> {
+        let mut all = Followed::default();
         for order in self.orders_of(elsewhere, files)? {
             for (config, guests) in &order.guests {
                 let guests = guests.iter().map(|file| self.files[*file].clone());
-                all.entry(config.clone()).or_default().extend(guests);
+                let decided = all.decided.entry(config.clone());
+                decided.or_default().extend(guests);
             }
+            let users = self.built_by_file();
+            all.built.extend(
+                users
+                    .filter(|(file, _)| order.has(*file))
+                    .map(|(_, built)| built),
+            );
         }
         Ok(all)
     }
@@ -739,7 +746,7 @@ impl<'f, 'q> Follower<'f, 'q> {
         let own = self.graph.own;
         let from = &self.graph.files[from];
         match written {
-            Written::Relative(path) => self.found(path),
+            Written::Relative(path) => self.found(self.graph.source_of(path)),
             Written::Runtime(spec) if self.runtime.as_ref() != Some(spec) => None,
             Written::Other(spec) | Written::Runtime(spec) => {
                 let way = usize::from(self.takes_all);
