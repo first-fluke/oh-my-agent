@@ -317,6 +317,14 @@ Bez `agents.eval` rola `eval` podąża za aktywnym `model_preset` albo za `agent
 
 Zadania z kilku domen dostają po jednej kolumnie na domenę. Raport nie wybiera tekstu: przedział zawierający zero oznacza, że te zadania nie pokazują różnicy. `No room left` oznacza, że z umiejętnością przechodzą wszystkie zadania. Lepszy tekst nie może się tam wyróżnić, więc dodaj trudniejsze zadania.
 
+#### Pomiar workflowu {#measure-a-workflow}
+
+`--skill` przyjmuje też nazwę workflowu, na przykład `review`. Jego zadania leżą w `.agents/eval/<workflow>/`. Wariant badany dostaje tekst workflowu oraz kopię wszystkich zainstalowanych umiejętności, workflowów i ról. Wariant bazowy to jeden agent bez nich.
+
+W [projekcie](#command) workflow może też uruchamiać role z `.agents/agents/`, wszystkie na modelu, który mierzysz. Potrzebny jest do tego model Claude oraz `oma` w zmiennej `PATH`.
+
+`--against` przyjmuje tu plik, a nie folder. `--routing` nie ma zastosowania, bo workflow uruchamia się po nazwie.
+
 #### Pomiar negative transfer
 
 Z `--neg-transfer` każde wybrane zadanie sąsiednie jest uruchamiane dwukrotnie: najpierw świeży wariant bazowy bez kandydata, potem wariant badany ze wstrzykniętym dokładnym ciałem kandydata. Sąsiadami są zadania innych umiejętności z tej samej `domain`, oprócz tych, które potrzebują `project` lub `replace_in_skill`. Gdy żadna inna umiejętność nie dzieli domeny, używana jest zamiast tego ograniczona próbka międzydomenowa (do sześciu zadań, rozłożonych między pozostałe umiejętności), a `negativeTransferCoverage.scope` zgłasza `cross-domain`; zakłócenia powodowane przez wstrzyknięte ciało nie ograniczają się do jego własnej domeny, a domena występująca tylko u jednej umiejętności nie może uniemożliwiać tej kontroli. Oba warianty używają tego samego ewaluatora i oddzielnych workspace’ów. Delta to wynik wariantu badanego minus wynik bazowy; wartość ujemna oznacza, że kandydat zaszkodził temu zadaniu sąsiedniemu. Podgląd live obejmuje te dodatkowe dispatche wariantów i sędziów. `--max-tasks` ogranicza także próbkę sąsiadów, z ostrzeżeniem, gdy zadania są pomijane.
@@ -388,7 +396,7 @@ Po udanym uruchomieniu live raport zawiera liczbę wyników bazowych i badanych,
 
 Warianty live, warianty sąsiadów, wywołania sędziów i sondy kierowania korzystają z jednej wspólnej puli podprocesów, której rozmiar określa `OMA_SKILL_EVAL_CONCURRENCY` (domyślnie 4, maksymalnie 16). Dwa warianty jednej próby startują jeden po drugim w oddzielnych katalogach, przy czym wariant uruchamiany jako pierwszy zmienia się naprzemiennie między próbami, a wyniki zachowują kolejność zadań, więc nagrania i wyniki są takie same jak przy uruchomieniu szeregowym. Ustaw zmienną na 1, aby wymusić wykonanie szeregowe.
 
-Każde uruchomienie wariantu live i każde wywołanie sędziego jest przerywane po `OMA_SKILL_EVAL_TIMEOUT_MS` (domyślnie 180000). Dispatch, który przekroczył limit czasu, jest ponawiany raz, zanim próba zostanie wyłączona z raportu, ponieważ jedna wolna odpowiedź jest awarią transportu, a nie odpowiedzią; drugie przekroczenie limitu wyłącza próbę. Zwiększ limit dla fixture’ów, które zasadnie wymagają długich odpowiedzi. Uruchomienie w projekcie dostaje 900000 i nie jest ponawiane, bo pierwsza próba już zmieniła projekt.
+Każde uruchomienie wariantu live i każde wywołanie sędziego jest przerywane po `OMA_SKILL_EVAL_TIMEOUT_MS` (domyślnie 180000). Dispatch, który przekroczył limit czasu, jest ponawiany raz, zanim próba zostanie wyłączona z raportu, ponieważ jedna wolna odpowiedź jest awarią transportu, a nie odpowiedzią; drugie przekroczenie limitu wyłącza próbę. Zwiększ limit dla fixture’ów, które zasadnie wymagają długich odpowiedzi. Uruchomienie w projekcie dostaje 900000, a z workflowem 3600000, i nie jest ponawiane, bo pierwsza próba już zmieniła projekt.
 
 ## Kierowanie: czy umiejętność zostaje wybrana?
 

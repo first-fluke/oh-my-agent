@@ -315,6 +315,14 @@ Khi không có `agents.eval`, role `eval` theo `model_preset` đang hoạt độ
 
 Task thuộc nhiều domain có một cột cho mỗi domain. Report không chọn bản văn nào: khoảng chứa số 0 nghĩa là các task này không cho thấy khác biệt. `No room left` nghĩa là mọi task đều đạt khi có skill. Một bản văn tốt hơn không thể thể hiện ở đó, vì vậy hãy thêm task khó hơn.
 
+#### Đo một workflow {#measure-a-workflow}
+
+`--skill` cũng nhận tên của một workflow, ví dụ `review`. Các task của nó nằm trong `.agents/eval/<workflow>/`. Treatment arm nhận bản văn của workflow và một bản sao của mọi skill, workflow và vai trò đã cài đặt. Baseline arm là một agent duy nhất không có chúng.
+
+Trong một [project](#command), workflow còn có thể khởi chạy các vai trò trong `.agents/agents/`, tất cả đều dùng model mà bạn đo. Việc này cần một model Claude và `oma` trong `PATH`.
+
+Ở đây `--against` nhận một file, không nhận thư mục. `--routing` không áp dụng, vì workflow được khởi chạy bằng tên.
+
 #### Đo negative transfer {#negative-transfer-measurement}
 
 Với `--neg-transfer`, mỗi neighbor task được chọn chạy hai lần: một baseline mới không có candidate, sau đó một treatment với đúng candidate body được inject. Neighbor là các task của skill khác trong cùng `domain`, trừ những task cần `project` hoặc `replace_in_skill`. Khi không có skill nào khác dùng chung domain, một mẫu cross-domain có giới hạn (tối đa sáu task, trải đều trên các skill khác) được dùng thay thế và `negativeTransferCoverage.scope` báo `cross-domain`; sự can thiệp của một body được inject không bị giới hạn trong domain của chính nó, và một domain duy nhất không được khiến check này trở nên bất khả thi. Cả hai arm dùng cùng evaluator và các workspace riêng biệt. Delta là treatment score trừ baseline score; giá trị âm nghĩa là candidate đã gây hại cho neighbor task đó. Live preview bao gồm các arm và judge dispatch bổ sung này. `--max-tasks` cũng giới hạn mẫu neighbor, kèm cảnh báo khi có task bị bỏ qua.
@@ -381,7 +389,7 @@ Sau live run thành công, report gồm baseline và treatment count, `utilityLi
 
 Live arm, neighbor arm, judge call và routing probe dùng chung một pool gồm `OMA_SKILL_EVAL_CONCURRENCY` subprocess (mặc định 4, tối đa 16). Hai arm của một trial khởi động liền nhau trong các directory riêng biệt, với arm được khởi động trước luân phiên giữa các trial, và kết quả giữ nguyên thứ tự task, nên recording và score giống hệt một lần chạy tuần tự. Đặt biến này bằng 1 để chạy tuần tự.
 
-Mỗi live arm và judge call bị kill sau `OMA_SKILL_EVAL_TIMEOUT_MS` (mặc định 180000). Một dispatch bị timeout được retry một lần trước khi trial bị loại khỏi report, vì một phản hồi chậm là lỗi transport chứ không phải một câu trả lời; lần timeout thứ hai sẽ loại trial đó. Hãy nâng giới hạn cho những fixture thực sự cần câu trả lời dài. Một lần chạy trong project có 900000 và không được thử lại, vì lần đầu đã thay đổi project.
+Mỗi live arm và judge call bị kill sau `OMA_SKILL_EVAL_TIMEOUT_MS` (mặc định 180000). Một dispatch bị timeout được retry một lần trước khi trial bị loại khỏi report, vì một phản hồi chậm là lỗi transport chứ không phải một câu trả lời; lần timeout thứ hai sẽ loại trial đó. Hãy nâng giới hạn cho những fixture thực sự cần câu trả lời dài. Một lần chạy trong project có 900000, với workflow là 3600000, và không được thử lại, vì lần đầu đã thay đổi project.
 
 ## Routing: skill có được chọn không? {#routing-does-the-skill-get-selected}
 

@@ -1,0 +1,11 @@
+id: work-login-form
+skill: work
+domain: team-work
+project: projects/club
+prompt: |
+  The page `/members` shall be for members only. Add a page where they log in with
+  their e-mail address and password, and a button to log out. You may run the tests.
+checker:
+  type: command
+  run: node --stack-trace-limit=0 --test --test-timeout=60000 hidden/
+weight: 1

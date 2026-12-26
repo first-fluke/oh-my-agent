@@ -1956,7 +1956,7 @@ oma skill eval [--skill <id>] [--mock | --live] [--record] [--yes]
 
 | Opção | Descrição |
 |:-----|:-----------|
-| `--skill <id>` | Identificador da skill a avaliar (nome simples, sem separadores de caminho). Padrão: `_all`. |
+| `--skill <id>` | Skill ou workflow a avaliar (nome simples, sem separadores de caminho). Padrão: `_all`. |
 | `--mock` | Reproduz as execuções registradas a partir de `_rollouts/` (padrão; determinístico, sem despacho para LLM). Seguro para a CI. |
 | `--live` | Despacho de agente ao vivo — executa dois braços (referência e tratamento) por tarefa por meio do despacho interno. Exibe uma pré-visualização do custo e pede confirmação, a menos que `--yes` seja usado. |
 | `--against <path>` | Executa também outro `SKILL.md`, ou uma pasta que contenha um, e compara os textos. Requer `--live` e `--skill`. |

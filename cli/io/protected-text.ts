@@ -23,6 +23,8 @@ export interface WorkAccess {
   dir: string;
   /** Folders that the commands must not read; `dir` may lie in one of them. */
   closed: string[];
+  /** The agents that the process may start, as the JSON of `--agents`. */
+  agents?: string;
 }
 
 /**
@@ -47,7 +49,8 @@ function claudeToolArgs(access: ProtectedAccess): string[] {
   };
   return [
     "--tools",
-    "Read,Grep,Glob,Edit,Write,Bash",
+    `Read,Grep,Glob,Edit,Write,Bash${access.agents ? ",Agent" : ""}`,
+    ...(access.agents ? ["--agents", access.agents] : []),
     "--permission-mode",
     "acceptEdits",
     "--permission-prompts",
@@ -84,6 +87,9 @@ export function protectTextInvocation(
   const capability = getProtectedTextCapability(vendor);
   if (!capability.supported || !capability.profile)
     throw new Error(capability.reason);
+  // Safe mode would hide the agents that are handed over, too. Without it, no
+  // settings source keeps the instruction files and other agents out.
+  const startsAgents = typeof access === "object" && access.agents;
   return {
     command: invocation.command,
     args: [
@@ -93,7 +99,7 @@ export function protectTextInvocation(
         "--effort",
         "--fallback-model",
       ]),
-      "--safe-mode",
+      ...(startsAgents ? ["--setting-sources", ""] : ["--safe-mode"]),
       "--restricted",
       "--strict-mcp-config",
       "--mcp-config",
@@ -107,7 +113,7 @@ export function protectTextInvocation(
     env: {
       ...invocation.env,
       OMA_NO_AGENTMEMORY: "1",
-      CLAUDE_CODE_SAFE_MODE: "1",
+      ...(startsAgents ? {} : { CLAUDE_CODE_SAFE_MODE: "1" }),
     },
     input: prompt,
     outputKind: "vendor-envelope",

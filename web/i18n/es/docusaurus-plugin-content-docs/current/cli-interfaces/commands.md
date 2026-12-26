@@ -1980,7 +1980,7 @@ oma skill eval [--skill <id>] [--mock | --live] [--record] [--yes]
 
 | Flag | Descripción |
 |:-----|:-----------|
-| `--skill <id>` | ID de la habilidad que se evaluará (nombre simple, sin separadores de ruta). Predeterminado: `_all`. |
+| `--skill <id>` | Habilidad o flujo de trabajo que se evaluará (nombre simple, sin separadores de ruta). Predeterminado: `_all`. |
 | `--mock` | Reproduce rollouts registrados desde `_rollouts/` (predeterminado; determinista y sin dispatch de LLM). Seguro para CI. |
 | `--live` | Dispatch de agentes en vivo: ejecuta dos brazos (baseline y treatment) por tarea mediante dispatch interno. Muestra una estimación de coste y solicita confirmación salvo que se indique `--yes`. |
 | `--against <path>` | Ejecuta además otro `SKILL.md`, o una carpeta que contenga uno, y compara los textos. Necesita `--live` y `--skill`. |

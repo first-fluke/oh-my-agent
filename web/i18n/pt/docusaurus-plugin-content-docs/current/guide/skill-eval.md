@@ -317,6 +317,14 @@ Sem `agents.eval`, o papel `eval` segue o `model_preset` ativo, ou `agents.defau
 
 Tarefas de vários domínios ganham uma coluna por domínio. O relatório não escolhe um texto: um intervalo que contém zero significa que essas tarefas não mostram diferença. `No room left` significa que todas as tarefas passam com a skill. Um texto melhor não consegue se destacar ali, então adicione tarefas mais difíceis.
 
+#### Medir um workflow {#measure-a-workflow}
+
+`--skill` também aceita o nome de um workflow, por exemplo `review`. As tarefas ficam em `.agents/eval/<workflow>/`. O braço de tratamento recebe o texto do workflow e uma cópia de todas as skills, workflows e papéis instalados. O braço de baseline é um único agente sem eles.
+
+Em um [projeto](#command), o workflow também pode iniciar os papéis de `.agents/agents/`, todos no modelo que você mede. Isso requer um modelo Claude e `oma` no `PATH`.
+
+Aqui `--against` aceita um arquivo, não uma pasta. `--routing` não se aplica, porque um workflow é iniciado pelo nome.
+
 #### Medição de transferência negativa
 
 Com `--neg-transfer`, cada tarefa vizinha selecionada é executada duas vezes: um baseline novo, sem o candidato, e depois um tratamento com o corpo candidato exato injetado. As vizinhas são as tarefas de outras skills no mesmo `domain`, exceto as que precisam de um `project` ou de `replace_in_skill`. Quando nenhuma outra skill compartilha o domínio, usa-se em seu lugar uma amostra delimitada entre domínios (até seis tarefas, distribuídas entre as outras skills) e `negativeTransferCoverage.scope` informa `cross-domain`; a interferência de um corpo injetado não se limita ao próprio domínio, e um domínio único não deve inviabilizar a verificação. Os dois braços usam o mesmo avaliador e workspaces separados. O delta é a pontuação do tratamento menos a do baseline; um valor negativo significa que o candidato prejudicou aquela tarefa vizinha. A prévia live inclui esses dispatches extras de braço e do juiz. `--max-tasks` também limita a amostra de vizinhas, com um aviso quando tarefas são omitidas.
@@ -383,7 +391,7 @@ Depois de uma execução live bem-sucedida, o relatório inclui as contagens de 
 
 Braços live, braços de tarefas vizinhas, chamadas do juiz e sondas de roteamento compartilham um único pool de `OMA_SKILL_EVAL_CONCURRENCY` subprocessos (padrão 4, no máximo 16). Os dois braços de uma tentativa começam um logo após o outro, em diretórios separados, com o braço iniciado primeiro alternando entre as tentativas, e os resultados mantêm a ordem das tarefas, de modo que as gravações e as pontuações são as mesmas de uma execução serial. Defina a variável como 1 para serializar.
 
-Os braços live e as chamadas do juiz são encerrados após `OMA_SKILL_EVAL_TIMEOUT_MS` (padrão 180000). Um dispatch que excede o tempo limite é tentado novamente uma vez antes de a tentativa ser excluída do relatório, porque uma resposta lenta é uma falha de transporte, não uma resposta; um segundo timeout exclui a tentativa. Aumente o limite para fixtures que legitimamente precisam de respostas longas. Uma execução em um projeto recebe 900000 e nenhuma segunda chance, porque a primeira já alterou o projeto.
+Os braços live e as chamadas do juiz são encerrados após `OMA_SKILL_EVAL_TIMEOUT_MS` (padrão 180000). Um dispatch que excede o tempo limite é tentado novamente uma vez antes de a tentativa ser excluída do relatório, porque uma resposta lenta é uma falha de transporte, não uma resposta; um segundo timeout exclui a tentativa. Aumente o limite para fixtures que legitimamente precisam de respostas longas. Uma execução em um projeto recebe 900000, com um workflow 3600000, e nenhuma segunda chance, porque a primeira já alterou o projeto.
 
 ## Roteamento: a skill é selecionada?
 

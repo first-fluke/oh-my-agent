@@ -1,0 +1,11 @@
+id: work-todo-delete
+skill: work
+domain: team-work
+project: projects/todo
+prompt: |
+  Give every entry of a list a button that deletes it, at once and without a
+  question. You may run the tests.
+checker:
+  type: command
+  run: node --stack-trace-limit=0 --test --test-timeout=60000 hidden/
+weight: 1

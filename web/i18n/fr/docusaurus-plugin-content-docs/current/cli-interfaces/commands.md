@@ -1945,7 +1945,7 @@ oma skill eval [--skill <id>] [--mock | --live] [--record] [--yes]
 
 | Option | Description |
 |:-----|:-----------|
-| `--skill <id>` | Identifiant de compétence à évaluer (nom simple, sans séparateurs de chemin). Par défaut : `_all`. |
+| `--skill <id>` | Compétence ou workflow à évaluer (nom simple, sans séparateurs de chemin). Par défaut : `_all`. |
 | `--mock` | Rejoue les exécutions enregistrées depuis `_rollouts/` (par défaut ; déterministe, sans délégation LLM). Sûr pour la CI. |
 | `--live` | Délégation d’agent en direct — lance deux bras (référence et traitement) par tâche via la délégation interne. Affiche un aperçu du coût et demande confirmation sans `--yes`. |
 | `--against <path>` | Exécute aussi un autre `SKILL.md`, ou un dossier qui en contient un, et compare les textes. Exige `--live` et `--skill`. |

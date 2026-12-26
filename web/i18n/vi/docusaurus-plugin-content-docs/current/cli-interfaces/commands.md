@@ -1980,7 +1980,7 @@ oma skill eval [--skill <id>] [--mock | --live] [--record] [--yes]
 
 | Flag | Mô tả |
 |:-----|:-----------|
-| `--skill <id>` | Skill ID cần đánh giá (tên đơn giản, không có dấu phân cách đường dẫn). Mặc định là `_all`. |
+| `--skill <id>` | Skill hoặc workflow cần đánh giá (tên đơn giản, không có dấu phân cách đường dẫn). Mặc định là `_all`. |
 | `--mock` | Replay các rollout đã ghi từ `_rollouts/` (mặc định; xác định, không dispatch LLM). An toàn cho CI. |
 | `--live` | Dispatch agent trực tiếp — chạy hai arm (baseline và treatment) cho mỗi task qua dispatch nội bộ. In bản xem trước chi phí và hỏi xác nhận trừ khi có `--yes`. |
 | `--against <path>` | Chạy thêm một `SKILL.md` khác, hoặc một thư mục chứa file đó, và so sánh hai bản văn. Cần `--live` và `--skill`. |

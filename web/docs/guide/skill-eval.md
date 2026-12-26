@@ -317,6 +317,14 @@ Without `agents.eval`, the `eval` role follows the active `model_preset`, or `ag
 
 Tasks from several domains get one column per domain. The report does not choose a text: an interval that contains zero means that these tasks show no difference. `No room left` means that every task passes with the skill. A better text cannot show there, so add harder tasks.
 
+#### Measure a workflow {#measure-a-workflow}
+
+`--skill` also takes the name of a workflow, such as `review`. Its tasks lie in `.agents/eval/<workflow>/`. The treatment arm gets the text of the workflow and a copy of all installed skills, workflows, and roles. The baseline arm is a single agent without them.
+
+In a [project](#command), the workflow can also start the roles from `.agents/agents/`, all on the model that you measure. This needs a Claude model, and `oma` on your `PATH`.
+
+`--against` takes a file here, not a folder. `--routing` does not apply, because a workflow is started by its name.
+
 #### Negative-transfer measurement
 
 With `--neg-transfer`, each selected neighbor task runs twice: a fresh baseline without the candidate, then a treatment with the exact candidate body injected. Neighbors are the tasks of other skills in the same `domain`, without those that need a `project` or `replace_in_skill`. When no other skill shares the domain, a bounded cross-domain sample (up to six tasks, spread across the other skills) is used instead and `negativeTransferCoverage.scope` reports `cross-domain`; interference by an injected body is not confined to its own domain, and a unique domain must not make the check impossible. Both arms use the same evaluator and separate workspaces. The delta is treatment score minus baseline score; a negative value means the candidate harmed that neighbor task. The live preview includes these extra arm and judge dispatches. `--max-tasks` also caps the neighbor sample, with a warning when tasks are omitted.
@@ -389,7 +397,7 @@ After a successful live run, the report includes baseline and treatment counts, 
 Live arms, neighbor arms, judge calls, and routing probes share one pool of `OMA_SKILL_EVAL_CONCURRENCY` subprocesses (default 4, at most 16). The two arms of a trial start right after each other in separate directories, with the arm started first alternating between trials, and results keep task order, so recordings and scores are the same as a serial run. Set the variable to 1 to serialize.
 
 
-Each live arm and judge call is killed after `OMA_SKILL_EVAL_TIMEOUT_MS` (default 180000). A timed-out dispatch is retried once before the trial is excluded from the report, because one slow response is a transport failure rather than an answer; a second timeout excludes the trial. Raise the limit for fixtures that legitimately need long answers. A run in a project gets 900000 and no second try, because the first one has already changed the project.
+Each live arm and judge call is killed after `OMA_SKILL_EVAL_TIMEOUT_MS` (default 180000). A timed-out dispatch is retried once before the trial is excluded from the report, because one slow response is a transport failure rather than an answer; a second timeout excludes the trial. Raise the limit for fixtures that legitimately need long answers. A run in a project gets 900000, with a workflow 3600000, and no second try, because the first one has already changed the project.
 
 ## Routing: does the skill get selected?
 

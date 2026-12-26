@@ -42,6 +42,7 @@ import {
 } from "./eval/routing.js";
 import { computeUtility } from "./eval/scoring.js";
 import {
+  isWorkflow,
   loadDraft,
   loadSkill,
   type SkillVersion,
@@ -200,6 +201,17 @@ async function confirmLiveEval(
   return options.yes === true || promptConfirm("Proceed? [y/N] ");
 }
 
+/** What the run measures; the `_all` aggregate has no single text. */
+function loadTarget({ options, target, workspace }: EvalRun): SkillVersion {
+  if (!target) return skillVersion("", "");
+  const skill = loadSkill(target, workspace);
+  if (options.routing && isWorkflow(skill))
+    throw new Error(
+      `--routing measures which skill a model loads; the workflow ${target} is started by name`,
+    );
+  return skill;
+}
+
 /** Stop before the first model runs when a task could not measure anything. */
 function assertMeasurable(
   tasks: TaskFixture[],
@@ -208,10 +220,14 @@ function assertMeasurable(
   /** Folder the skill was read from; absent when no single skill is measured. */
   folder?: string,
 ): void {
-  if (folder && !existsSync(join(folder, "SKILL.md")))
+  const team = isWorkflow(skill);
+  if (!team && folder && !existsSync(join(folder, "SKILL.md")))
     throw new Error(
       `Skill ${skill.id} is not installed: no SKILL.md in ${folder}`,
     );
+  const needed = team
+    ? "Claude model, which starts the agents of a workflow"
+    : "Claude or Codex model";
   for (const { id, project, replace_in_skill: names = {} } of tasks) {
     const missing = Object.keys(names).find(
       (name) => !skillMentions(skill, name),
@@ -220,9 +236,9 @@ function assertMeasurable(
       throw new Error(
         `Task ${id} replaces "${missing}", which ${skill.id} does not contain`,
       );
-    if (project && !canWorkInProject(vendor))
+    if (project && !canWorkInProject(vendor, team))
       throw new Error(
-        `Task ${id} changes a project. Set agents.eval to a Claude or Codex model; ${vendor} is not kept in its folder.`,
+        `Task ${id} changes a project. Set agents.eval to a ${needed}; ${vendor} is not kept in its folder.`,
       );
   }
 }
@@ -237,7 +253,7 @@ async function evaluateLive(
     throw new Error(`--trials must be an integer between 1 and ${MAX_TRIALS}`);
   }
   const runner = resolveEvalRunner();
-  const skill = target ? loadSkill(target, workspace) : skillVersion("", "");
+  const skill = loadTarget(run);
   const draft: Draft | undefined = options.against
     ? { path: options.against, version: loadDraft(options.against, skill) }
     : undefined;
@@ -363,7 +379,7 @@ async function evaluateMock(run: EvalRun): Promise<SkillUtilityReport> {
   // Replay is only sound while the recorded inputs still match what is on disk.
   // `_all` has no single skill to validate; task, evaluator, and prompt drift
   // are still checked.
-  const skill = target ? loadSkill(target, workspace) : skillVersion("", "");
+  const skill = loadTarget(run);
   const transfer = await measureTransfer(run, skill);
   const rollouts = loadRolloutEntries(
     taskDir,

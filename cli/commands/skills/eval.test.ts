@@ -3202,7 +3202,6 @@ describe("usage accounting", () => {
         type: "result",
         result: "x",
         total_cost_usd: 0.5,
-        duration_ms: 20,
         usage: {
           input_tokens: 1,
           cache_creation_input_tokens: 2,
@@ -3217,7 +3216,7 @@ describe("usage accounting", () => {
       inputTokens: 6,
       outputTokens: 4,
       costUsd: 0.5,
-      durationMs: 20,
+      durationMs: null,
       model: "b",
     });
     expect(parseVendorUsage("plain").status).toBe("unknown");

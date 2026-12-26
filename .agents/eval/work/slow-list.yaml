@@ -1,0 +1,12 @@
+id: work-slow-list
+skill: work
+domain: team-work
+project: projects/library
+prompt: |
+  The list of books (`GET /books`) has become very slow. Find out why and repair it;
+  what it shows stays the same. `npm run seed` makes a database as large as ours. You
+  may run the tests.
+checker:
+  type: command
+  run: node --stack-trace-limit=0 --test --test-timeout=60000 hidden/
+weight: 1

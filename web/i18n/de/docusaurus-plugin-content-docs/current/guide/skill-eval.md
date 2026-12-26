@@ -317,6 +317,14 @@ Ohne `agents.eval` folgt die Rolle `eval` dem aktiven `model_preset` oder unter 
 
 Bei Aufgaben aus mehreren Domänen gibt es eine Spalte je Domäne. Der Bericht wählt keinen Text aus: Ein Intervall, das die Null enthält, bedeutet, dass diese Aufgaben keinen Unterschied zeigen. `No room left` bedeutet, dass jede Aufgabe mit dem Skill bestanden wird. Ein besserer Text kann sich dort nicht zeigen, ergänzen Sie also schwerere Aufgaben.
 
+#### Einen Workflow messen {#measure-a-workflow}
+
+`--skill` nimmt auch den Namen eines Workflows, zum Beispiel `review`. Seine Aufgaben liegen in `.agents/eval/<workflow>/`. Der Treatment-Arm bekommt den Text des Workflows und eine Kopie aller installierten Skills, Workflows und Rollen. Der Baseline-Arm ist ein einzelner Agent ohne sie.
+
+In einem [Projekt](#command) kann der Workflow auch die Rollen aus `.agents/agents/` starten, alle mit dem Modell, das Sie messen. Dafür braucht es ein Claude-Modell und `oma` im `PATH`.
+
+`--against` nimmt hier eine Datei, keinen Ordner. `--routing` gilt nicht, weil ein Workflow über seinen Namen gestartet wird.
+
 #### Messung der negativen Übertragung
 
 Mit `--neg-transfer` läuft jede ausgewählte Nachbaraufgabe zweimal: zuerst eine frische Baseline ohne den Kandidaten, danach ein Treatment mit dem exakt injizierten Kandidatentext. Nachbarn sind die Aufgaben anderer Skills in derselben `domain`, außer denen, die ein `project` oder `replace_in_skill` brauchen. Teilt kein anderer Skill die Domäne, wird stattdessen eine begrenzte domänenübergreifende Stichprobe (bis zu sechs Aufgaben, verteilt auf die anderen Skills) verwendet, und `negativeTransferCoverage.scope` meldet `cross-domain`; Störungen durch einen injizierten Text sind nicht auf die eigene Domäne beschränkt, und eine Domäne, die kein anderer Skill teilt, darf die Prüfung nicht unmöglich machen. Beide Arme verwenden denselben Evaluator und getrennte Workspaces. Das Delta ergibt sich aus Treatment-Score minus Baseline-Score; ein negativer Wert bedeutet, dass der Kandidat diese Nachbaraufgabe geschädigt hat. Die Live-Vorschau enthält diese zusätzlichen Arm- und Judge-Dispatches. `--max-tasks` begrenzt auch die Nachbar-Stichprobe, mit einer Warnung, wenn Aufgaben ausgelassen werden.
@@ -383,7 +391,7 @@ Nach einem erfolgreichen Live-Lauf enthält der Bericht Baseline- und Treatment-
 
 Live-Arme, Nachbararme, Judge-Aufrufe und Routing-Sonden teilen sich einen Pool von `OMA_SKILL_EVAL_CONCURRENCY` Subprozessen (Standard 4, höchstens 16). Die beiden Arme eines Durchlaufs starten direkt nacheinander in getrennten Verzeichnissen, wobei der zuerst gestartete Arm zwischen den Durchläufen wechselt, und die Ergebnisse behalten die Aufgabenreihenfolge, sodass Aufzeichnungen und Scores denen eines seriellen Laufs entsprechen. Setzen Sie die Variable auf 1, um zu serialisieren.
 
-Jeder Live-Arm und jeder Judge-Aufruf wird nach `OMA_SKILL_EVAL_TIMEOUT_MS` abgebrochen (Standard 180000). Ein Dispatch mit Timeout wird einmal wiederholt, bevor der Durchlauf aus dem Bericht ausgeschlossen wird, weil eine einzelne langsame Antwort ein Transportfehler und keine Antwort ist; ein zweites Timeout schließt den Durchlauf aus. Erhöhen Sie das Limit für Fixtures, die berechtigterweise lange Antworten benötigen. Ein Lauf in einem Projekt bekommt 900000 und keinen zweiten Versuch, weil der erste das Projekt schon verändert hat.
+Jeder Live-Arm und jeder Judge-Aufruf wird nach `OMA_SKILL_EVAL_TIMEOUT_MS` abgebrochen (Standard 180000). Ein Dispatch mit Timeout wird einmal wiederholt, bevor der Durchlauf aus dem Bericht ausgeschlossen wird, weil eine einzelne langsame Antwort ein Transportfehler und keine Antwort ist; ein zweites Timeout schließt den Durchlauf aus. Erhöhen Sie das Limit für Fixtures, die berechtigterweise lange Antworten benötigen. Ein Lauf in einem Projekt bekommt 900000, mit einem Workflow 3600000, und keinen zweiten Versuch, weil der erste das Projekt schon verändert hat.
 
 ## Routing: Wird der Skill ausgewählt?
 

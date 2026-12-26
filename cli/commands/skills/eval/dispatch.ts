@@ -8,9 +8,11 @@ import {
   realpathSync,
   rmSync,
   symlinkSync,
+  writeFileSync,
 } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { dirname, join, sep } from "node:path";
+import { AGENTS_DIR, AGENTS_STATE_DIR } from "../../../constants/paths.js";
 import {
   CLI_SKILLS_DIR,
   INSTALLED_SKILLS_DIR,
@@ -21,17 +23,20 @@ import {
   type ProtectedAccess,
   protectTextInvocation,
   selectedArgs,
+  type WorkAccess,
 } from "../../../io/protected-text.js";
 import {
   type Invocation,
   planDispatch,
   plannedModel,
 } from "../../../io/runtime-dispatch.js";
+import { renderVendorAgentFiles } from "../../../platform/agent-composer.js";
 import {
   resolvePromptFlag,
   resolveVendor,
   type VendorConfig,
 } from "../../../platform/agent-config.js";
+import { parseFrontmatter } from "../../../utils/frontmatter.js";
 import { hostPath, readFolders } from "../../../utils/host-folder.js";
 import {
   type DispatchUsage,
@@ -44,12 +49,18 @@ import type {
   EvalRunner,
   IsolationStatus,
   JudgeDispatchFn,
+  LiveAccess,
   LiveDispatchFn,
 } from "./types.js";
 
-export const EVAL_DISPATCH_TIMEOUT_MS = 180_000;
-/** Changing a project takes many turns. */
-const EVAL_WORK_TIMEOUT_MS = 900_000;
+const DISPATCH_TIMEOUT_MS: Record<LiveAccess, number> = {
+  none: 180_000,
+  read: 180_000,
+  /** Changing a project takes many turns. */
+  work: 900_000,
+  /** A workflow waits for one agent after the other. */
+  team: 3_600_000,
+};
 
 /** A failed process or API envelope is missing evaluation data, not an answer. */
 export class EvalDispatchError extends Error {
@@ -64,20 +75,24 @@ export class EvalDispatchError extends Error {
   }
 }
 
-export function evalDispatchTimeoutMs(work = false): number {
+export function evalDispatchTimeoutMs(access: LiveAccess = "read"): number {
   const configured = Number.parseInt(
     process.env.OMA_SKILL_EVAL_TIMEOUT_MS ?? "",
     10,
   );
   if (Number.isFinite(configured) && configured >= 1_000) return configured;
-  return work ? EVAL_WORK_TIMEOUT_MS : EVAL_DISPATCH_TIMEOUT_MS;
+  return DISPATCH_TIMEOUT_MS[access];
 }
 
 export interface EvalInvocation extends Invocation {
   input?: string;
   outputKind?: "text" | "vendor-envelope";
-  /** The process changes its working directory. */
-  work?: boolean;
+  /** `read` when absent. */
+  access?: LiveAccess;
+}
+
+function changesProject(access: LiveAccess | undefined): boolean {
+  return access === "work" || access === "team";
 }
 
 /**
@@ -120,7 +135,10 @@ export async function runEvalDispatch(
     // A timed-out dispatch is a transport failure, not an answer; one retry
     // keeps a single slow response from voiding a run. A project has no second
     // try, because the first one has already changed it.
-    if (!(err instanceof EvalDispatchError && err.timedOut) || invocation.work)
+    if (
+      !(err instanceof EvalDispatchError && err.timedOut) ||
+      changesProject(invocation.access)
+    )
       throw err;
     console.warn("[oma skill eval] retrying the timed-out dispatch once.");
     return attempt();
@@ -133,6 +151,8 @@ function runEvalDispatchOnce(
   cwd: string,
   input: string | undefined,
 ): Promise<{ output: string; usage: DispatchUsage }> {
+  const timeoutMs = evalDispatchTimeoutMs(invocation.access);
+  const started = performance.now();
   return new Promise((resolve, reject) => {
     const child = execFile(
       invocation.command,
@@ -142,7 +162,7 @@ function runEvalDispatchOnce(
         env: invocation.env,
         encoding: "utf-8",
         maxBuffer: 64 * 1024 * 1024,
-        timeout: evalDispatchTimeoutMs(invocation.work) + 1_000,
+        timeout: timeoutMs + 1_000,
         killSignal: "SIGTERM",
       },
       (error, stdout, stderr) => {
@@ -153,13 +173,23 @@ function runEvalDispatchOnce(
                 stdout: typeof stdout === "string" ? stdout : "",
                 stderr: typeof stderr === "string" ? stderr : "",
               }),
-              evalDispatchTimeoutMs(invocation.work),
+              timeoutMs,
             ),
           );
           return;
         }
         try {
-          resolve(interpretDispatchOutput(invocation, String(stdout)));
+          const { output, usage } = interpretDispatchOutput(
+            invocation,
+            String(stdout),
+          );
+          // Not the time in the envelope: after a message from a background
+          // agent, that is only the time of the last turn.
+          const durationMs = Math.round(performance.now() - started);
+          resolve({
+            output,
+            usage: usage.status === "actual" ? { ...usage, durationMs } : usage,
+          });
         } catch (err) {
           reject(err);
         }
@@ -402,9 +432,9 @@ function planEvalInvocation(
   vendorConfig: VendorConfig,
   promptFlag: string | null,
   prompt: string,
-  access: ProtectedAccess,
+  access: LiveAccess,
+  folder?: WorkAccess,
 ): EvalInvocation {
-  const work = typeof access === "object";
   const { invocation } = planDispatch(
     "eval-agent",
     vendor,
@@ -414,25 +444,84 @@ function planEvalInvocation(
     process.env,
     { readOnly: true },
   );
-  if (getProtectedTextCapability(vendor).supported)
+  if (getProtectedTextCapability(vendor).supported) {
+    const allowed: ProtectedAccess =
+      folder ?? (access === "none" ? "none" : "read");
     return {
-      ...protectTextInvocation(invocation, vendor, prompt, access),
-      work,
+      ...protectTextInvocation(invocation, vendor, prompt, allowed),
+      access,
     };
+  }
   if (vendor === "codex")
-    return { ...codexEvalInvocation(invocation, prompt, work), work };
+    return {
+      ...codexEvalInvocation(invocation, prompt, folder !== undefined),
+      access,
+    };
   return isolateEvalMemory(invocation);
 }
 
 /** The checks lie in the project under test, and the other runs beside this one. */
-function workAccess(runDir: string, workspace: string): ProtectedAccess {
+function workAccess(runDir: string, workspace: string): WorkAccess {
   const dir = realpathSync(runDir);
   return { dir, closed: [realpathSync(workspace), dirname(dir)] };
 }
 
-/** Whether a task with a project can run: only these CLIs keep an agent in its folder. */
-export function canWorkInProject(vendor: string): boolean {
-  return getProtectedTextCapability(vendor).supported || vendor === "codex";
+/** `--agents` wants a list where the file of an agent may have text. */
+function asList(tools: unknown): string[] | undefined {
+  if (tools === undefined) return undefined;
+  return [tools].flat().flatMap((entry) => String(entry).split(/,\s*/));
+}
+
+/** The roles of the workspace, all on the model that is measured. */
+function roleAgents(workspace: string): string {
+  const roles = renderVendorAgentFiles(workspace, "claude").map(
+    ({ agentKey, content }) => {
+      const { frontmatter, body } = parseFrontmatter(content);
+      const { name, description, maxTurns } = frontmatter;
+      // `skills` stays out: a run loads none, and each role reads its own.
+      return [
+        name ?? agentKey,
+        {
+          description,
+          prompt: body,
+          maxTurns,
+          tools: asList(frontmatter.tools),
+          disallowedTools: asList(frontmatter.disallowedTools),
+        },
+      ];
+    },
+  );
+  return JSON.stringify(Object.fromEntries(roles));
+}
+
+/**
+ * What a workflow finds in an installed project: a preset, here for the CLI that
+ * runs, and a place for the records of its agents, here in the folder of the run.
+ * Nothing tells it that the measurement itself was started by Orca.
+ */
+function teamEnv(
+  env: NodeJS.ProcessEnv,
+  runDir: string,
+  vendor: string,
+): NodeJS.ProcessEnv {
+  const config = join(runDir, AGENTS_DIR, "oma-config.yaml");
+  if (!existsSync(config)) writeFileSync(config, `model_preset: ${vendor}\n`);
+  return {
+    ...Object.fromEntries(
+      Object.entries(env).filter(([name]) => !name.startsWith("ORCA_")),
+    ),
+    OMA_HOME: join(runDir, AGENTS_STATE_DIR, "home"),
+    // The CLI would stop waiting for its agents after ten minutes.
+    CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS: String(evalDispatchTimeoutMs("team")),
+  };
+}
+
+/** Whether these CLIs keep an agent, or a team of them, in the folder of a project. */
+export function canWorkInProject(vendor: string, team = false): boolean {
+  return (
+    getProtectedTextCapability(vendor).supported ||
+    (vendor === "codex" && !team)
+  );
 }
 
 /**
@@ -475,15 +564,21 @@ export function buildLiveDispatchFn(
       }
     }
 
+    const folder = changesProject(access)
+      ? workAccess(cwd, workspace)
+      : undefined;
+    if (folder && access === "team") folder.agents = roleAgents(workspace);
     const invocation = planEvalInvocation(
       vendor,
       vendorConfig,
       promptFlag,
       prompt,
-      access === "work" ? workAccess(cwd, workspace) : access,
+      access,
+      folder,
     );
-    if (access === "work")
-      invocation.env = { ...invocation.env, ...NEUTRAL_GIT };
+    if (folder) invocation.env = { ...invocation.env, ...NEUTRAL_GIT };
+    if (folder && access === "team")
+      invocation.env = teamEnv(invocation.env, folder.dir, vendor);
     return runEvalDispatch(invocation, cwd, prompt, promptFlag);
   };
 }

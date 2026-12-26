@@ -315,6 +315,14 @@ Zonder `agents.eval` volgt de rol `eval` de actieve `model_preset`, of `agents.d
 
 Taken uit meerdere domeinen krijgen één kolom per domein. Het rapport kiest geen tekst: een interval dat nul bevat, betekent dat deze taken geen verschil laten zien. `No room left` betekent dat elke taak met de skill slaagt. Een betere tekst kan daar niet opvallen, dus voeg moeilijkere taken toe.
 
+#### Een workflow meten {#measure-a-workflow}
+
+`--skill` accepteert ook de naam van een workflow, bijvoorbeeld `review`. De taken staan in `.agents/eval/<workflow>/`. De behandelingsarm krijgt de tekst van de workflow en een kopie van alle geïnstalleerde skills, workflows en rollen. De baseline-arm is één agent zonder deze bestanden.
+
+In een [project](#command) kan de workflow ook de rollen uit `.agents/agents/` starten, allemaal op het model dat je meet. Hiervoor zijn een Claude-model en `oma` in je `PATH` nodig.
+
+`--against` accepteert hier een bestand, geen map. `--routing` is niet van toepassing, omdat een workflow met zijn naam wordt gestart.
+
 #### Meting van negative transfer {#negative-transfer-measurement}
 
 Met `--neg-transfer` draait elke geselecteerde buurtaak twee keer: eerst een verse baseline zonder de kandidaat, daarna een behandeling waarin precies de kandidaatbody is geïnjecteerd. Buren zijn de taken van andere skills binnen hetzelfde `domain`, behalve taken die een `project` of `replace_in_skill` nodig hebben. Als geen enkele andere skill het domein deelt, wordt in plaats daarvan een begrensde steekproef over domeinen heen gebruikt (maximaal zes taken, verspreid over de andere skills) en meldt `negativeTransferCoverage.scope` `cross-domain`; interferentie door een geïnjecteerde body is niet beperkt tot het eigen domein en een uniek domein mag de controle niet onmogelijk maken. Beide armen gebruiken dezelfde evaluator en aparte workspaces. De delta is de behandelingsscore min de baselinescore; een negatieve waarde betekent dat de kandidaat die buurtaak heeft benadeeld. De preview van een live run bevat deze extra arm- en judge-dispatches. `--max-tasks` begrenst ook de buursteekproef, met een waarschuwing wanneer taken worden weggelaten.
@@ -381,7 +389,7 @@ Na een geslaagde live run bevat het rapport baseline- en behandelingsaantallen, 
 
 Live-armen, buurarmen, judge-aanroepen en routingprobes delen één pool van `OMA_SKILL_EVAL_CONCURRENCY` subprocessen (standaard 4, maximaal 16). De twee armen van een proef starten vlak na elkaar in aparte mappen, waarbij de arm die als eerste start per proef afwisselt, en de resultaten behouden de taakvolgorde, zodat opnames en scores gelijk zijn aan die van een seriële run. Stel de variabele in op 1 om te serialiseren.
 
-Elke live-arm en judge-aanroep wordt afgebroken na `OMA_SKILL_EVAL_TIMEOUT_MS` (standaard 180000). Een dispatch met een time-out wordt één keer opnieuw geprobeerd voordat de proef uit het rapport wordt uitgesloten, omdat één trage reactie een transportfout is en geen antwoord; een tweede time-out sluit de proef uit. Verhoog de limiet voor fixtures die legitiem lange antwoorden nodig hebben. Een run in een project krijgt 900000 en geen tweede poging, omdat de eerste het project al heeft gewijzigd.
+Elke live-arm en judge-aanroep wordt afgebroken na `OMA_SKILL_EVAL_TIMEOUT_MS` (standaard 180000). Een dispatch met een time-out wordt één keer opnieuw geprobeerd voordat de proef uit het rapport wordt uitgesloten, omdat één trage reactie een transportfout is en geen antwoord; een tweede time-out sluit de proef uit. Verhoog de limiet voor fixtures die legitiem lange antwoorden nodig hebben. Een run in een project krijgt 900000, met een workflow 3600000, en geen tweede poging, omdat de eerste het project al heeft gewijzigd.
 
 ## Routing: wordt de skill geselecteerd? {#routing-does-the-skill-get-selected}
 

@@ -1979,7 +1979,7 @@ oma skill eval [--skill <id>] [--mock | --live] [--record] [--yes]
 
 | Vlag | Beschrijving |
 |:-----|:-----------|
-| `--skill <id>` | Te evalueren skill-ID (eenvoudige naam, zonder padscheidingstekens). Standaard `_all`. |
+| `--skill <id>` | Te evalueren skill of workflow (eenvoudige naam, zonder padscheidingstekens). Standaard `_all`. |
 | `--mock` | Speel vastgelegde rollouts uit `_rollouts/` opnieuw af (standaard; deterministisch, zonder LLM-dispatch). Veilig voor CI. |
 | `--live` | Live agent-dispatch — voert per taak twee armen (baseline en treatment) uit via interne dispatch. Print een kostenpreview en vraagt om bevestiging, tenzij `--yes`. |
 | `--against <path>` | Voer ook een andere `SKILL.md` uit, of een map met zo’n bestand, en vergelijk de teksten. Vereist `--live` en `--skill`. |
