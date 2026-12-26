@@ -1,7 +1,9 @@
+use std::collections::BTreeSet;
+
 use oma_code_core::testing::Project;
 use oma_code_core::{Position, Why};
 
-use super::{Declaration, Location, Open, Question, package, reason};
+use super::{Declaration, Location, Open, Question, package, reason, silent};
 use crate::testing::{at, parts, path};
 
 #[test]
@@ -14,6 +16,10 @@ fn every_jump_must_be_explained_by_a_binding_here() {
         (
             "app.py",
             "import shop.cart\nimport shop.items\nprint(shop.items)\ndef local(): import shop.other\n",
+        ),
+        (
+            "both.py",
+            "import shop\nimport shop.cart\nprint(shop.cart)\n",
         ),
     ]);
     let context = project.context();
@@ -30,6 +36,9 @@ fn every_jump_must_be_explained_by_a_binding_here() {
     assert!(package(&context, &question, &usual, &children).is_some());
     let other = modules(&["shop/items.py", "shop/other.py"]);
     assert!(package(&context, &question, &usual, &other).is_none());
+    let question = Question::Definition(at(&project, "both.py", "print(|shop.cart)"));
+    let children = modules(&["shop/__init__.py", "shop/cart/__init__.py"]);
+    assert!(package(&context, &question, &usual, &children).is_some());
 }
 
 fn explanation(
@@ -85,6 +94,199 @@ fn the_patch_must_lead_back_to_the_declaration() {
     assert!(check("cart.|total").unwrap().contains("shop.py"));
     assert!(check("other.|total").is_none());
     assert!(check("shop.|total").is_none());
+}
+
+/// `# NAME: PART` behind a text says that it names something else than `NAME` of shop.py, and that the reason has this part.
+/// `# NAME?` says that nobody can tell, or that it is this very `NAME`.
+#[test]
+fn a_text_that_names_something_else() {
+    let app = r#"
+import sys
+from unittest.mock import patch
+import requests
+import shop
+from store import size, order as late
+
+patch("store.size.total")  # size: store/size.py
+patch("store.size.Basket.__init__")  # Cart/__init__: store/size.py:4:9
+patch("store.app.total")  # total: store/size.py:2:5
+patch("sys.stdout")  # Cart/stdout: sys
+patch("requests.total")  # total: no requests
+patch.object(requests, "total")  # total: no requests
+mocker.spy(size, "total")  # total: store/size.py:2:5
+patch.object(size, "total")  # total: store/size.py:2:5
+setattr(late.Order, "size", 0)  # Cart/size: store/order.py:2:5
+register("store.size.total")  # total: store/size.py:2:5
+register("csv.total")  # total: csv
+
+patch("shop.total")  # total?
+patch("store.again.total")  # total?
+patch.object(shop, "total")  # total?
+patch("store.size.Crate.size")  # Cart/size?
+setattr(size.Crate, "size", 0)  # Cart/size?
+patch("store.nothing.total")  # total?
+register("store.order.Order.size")  # Cart/size?
+patch("twice.total")  # total?
+register("twice.total")  # total?
+register("json.total")  # total?
+
+def test_total(basket):
+    setattr(basket, "total", 0)  # total?
+"#;
+    let project = Project::new(&[
+        (
+            "shop.py",
+            "size = 0\nclass Cart:\n    size = 0\n    stdout = None\n    def __init__(self): ...\ndef total(): ...\n",
+        ),
+        ("store/__init__.py", ""),
+        (
+            "store/size.py",
+            "from shop import Cart\ndef total(): ...\nclass Basket:\n    def __init__(self): ...\nclass Crate(Cart): ...\n",
+        ),
+        ("store/order.py", "class Order:\n    size = 0\n"),
+        ("store/app.py", "from store.size import total\n"),
+        ("store/again.py", "from shop import total\n"),
+        ("twice.py", "def total(): ...\n"),
+        ("old/twice.py", "from shop import total\n"),
+        ("old/json.py", "from shop import total\n"),
+        ("old/csv.py", "from store.size import total\n"),
+        ("app.py", app),
+    ]);
+    for line in app.lines() {
+        let Some((code, marked)) = line.trim().split_once("  # ") else {
+            continue;
+        };
+        let (name, reason) = marked.split_once(": ").unwrap_or((marked, ""));
+        let name = name.trim_end_matches('?');
+        let own = name.rsplit('/').next().unwrap();
+        let at = code.rfind(own).unwrap();
+        let place = format!("{}|{}", &code[..at], &code[at..]);
+        let found = explanation(&project, name, &place, Why::Text, false);
+        match &found {
+            Some(found) => assert!(
+                !reason.is_empty() && found.contains(reason),
+                "{line}: {found}"
+            ),
+            None => assert!(reason.is_empty(), "{line}: nothing"),
+        }
+    }
+}
+
+/// No `Cart` comes behind `if not hasattr(cart, "total")`, so `ty` knows nothing about the next line.
+#[test]
+fn a_line_that_never_runs() {
+    let app = r#"
+from shop import Cart
+def run(cart: Cart):
+    """Behind this one"""
+    if not hasattr(cart, "total"):
+        cart.total = 0
+def fill(cart: Cart, far):
+    if not hasattr(cart, "total"):
+        cart.total = 1
+    cart = far
+def rows(carts: list[Cart]):
+    return [str(one.total) if isinstance(one.total, int) else one.total for one in carts]
+def both(carts: list[Cart], far):
+    return [str(two.total) if isinstance(two.total, int) else two.total for two in carts for two in far]
+class Bag:
+    total: int
+    def __init__(self):
+        if not hasattr(self, "total"):
+            self.total = 3
+        if not hasattr(self, "size"):
+            self.size = 4
+    size: int
+"#;
+    let project = Project::new(&[
+        ("shop.py", "class Cart:\n    total: int = 0\n"),
+        ("app.py", app),
+    ]);
+    let check = |place, found| explanation(&project, "Cart/total", place, Why::Untyped, found);
+    let found = check("cart.|total = 0", true).unwrap();
+    assert_eq!(
+        found,
+        "at the begin of run, cart.total leads to shop.py:2:5"
+    );
+    let found = check("self.|total = 3", false).unwrap();
+    assert_eq!(
+        found,
+        "at the begin of __init__, self.total leads to app.py:16:5"
+    );
+    let found = check("else one.|total", true).unwrap();
+    assert_eq!(found, "beside, one.total leads to shop.py:2:5");
+    // The answer has missed it, it is another one, or the name can mean something else.
+    assert!(check("else one.|total", false).is_none());
+    assert!(check("else two.|total", true).is_none());
+    assert!(check("cart.|total = 0", false).is_none());
+    assert!(check("self.|total = 3", true).is_none());
+    assert!(check("cart.|total = 1", true).is_none());
+
+    let context = project.context();
+    let check = |place, line| {
+        let asked = at(&project, "app.py", place);
+        let open = Open::at(asked.path.clone(), asked.at, Why::Untyped, "unknown");
+        let found = Declaration {
+            path: Location::Project(path("app.py")),
+            at: Position::new(line, 5).unwrap(),
+        };
+        let usual = (BTreeSet::from([found]), vec![]);
+        let full = (BTreeSet::new(), vec![open]);
+        silent(&context, &Question::Definition(asked), &usual, &full)
+    };
+    assert!(check("self.|total = 3", 16).is_some());
+    assert!(check("self.|total = 3", 22).is_none());
+    assert!(check("self.|size = 4", 22).is_some());
+    assert!(check("cart.|total = 0", 16).is_none());
+}
+
+/// An import or `super()` says what stands in front of a name, also when a package is not there.
+#[test]
+fn an_attribute_of_something_else() {
+    let app = r#"
+from far.engine import Base
+from far import parts
+from near.engine import tools
+from near import wheels
+from wide.engine import belts
+from store import item
+from shop import cart
+class Big(Base):
+    def total(self): return super().total()
+parts.Cart.size
+tools.Cart.size
+wheels.Cart.size
+belts.Cart.size
+item.size
+cart.size
+def run(cart): return cart
+"#;
+    let shop = "def total(): ...\nclass Cart:\n    size = 0\ncart = Cart()\n";
+    let project = Project::new(&[
+        ("shop.py", shop),
+        ("store.py", "class Item:\n    size = 1\nitem = Item()\n"),
+        ("old/near/__init__.py", ""),
+        (
+            "old/wide/__init__.py",
+            "import sys\nsys.modules['wide.engine'] = sys\n",
+        ),
+        ("app.py", app),
+    ]);
+    let check = |name, place: &str, found| explanation(&project, name, place, Why::Missing, found);
+    let found = check("total", "super().|total()", false).unwrap();
+    assert!(found.starts_with("super() has"));
+    assert!(check("total", "super().|total()", true).is_none());
+    let found = check("Cart/size", "parts.Cart.|size", false).unwrap();
+    assert_eq!(found, "the project has no far");
+    let found = check("Cart/size", "tools.Cart.|size", false).unwrap();
+    assert_eq!(found, "the project has no near.engine");
+    // A module of the project can have these.
+    assert!(check("Cart/size", "wheels.Cart.|size", false).is_none());
+    assert!(check("Cart/size", "belts.Cart.|size", false).is_none());
+    let found = check("Cart/size", "item.|size", false).unwrap();
+    assert_eq!(found, "store.item.size leads to store.py:2:5");
+    // A parameter has the name as well.
+    assert!(check("Cart/size", "\ncart.|size", true).is_none());
 }
 
 #[test]
