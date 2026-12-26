@@ -29,6 +29,7 @@ use crate::parts;
 use crate::statements::{Reader, Token, in_name};
 
 mod inside;
+mod loaders;
 mod made;
 mod page;
 
@@ -78,6 +79,8 @@ struct Seen {
 /// What can a text be that looks like an import path?
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 enum Sort {
+    /// Punctuation or an unqualified string. It can still name an exact module.
+    Literal,
     /// Any text in quotation marks: `text/html`, or what a tool gets to read. It counts only where a file is.
     Quoted,
     /// Some tool can take it for one, but not the compiler.
@@ -180,7 +183,20 @@ impl Seen {
                     _ => &mut calls,
                 };
                 let has_names = front.is_import() && front != Front::Alone;
-                paths.extend(sort.map(|sort| (Written::new(spec, path), sort, has_names)));
+                if let Some(sort) = sort {
+                    let sort = if sort == Sort::Quoted && !loaders::is_path(text, spec) {
+                        Sort::Literal
+                    } else {
+                        sort
+                    };
+                    // A glob names files by their full names, including the extension.
+                    let written = if sort == Sort::Quoted && spec.starts_with('.') {
+                        Written::Relative(join(folder(path.as_str()).unwrap_or_default(), spec))
+                    } else {
+                        Written::new(spec, path)
+                    };
+                    paths.push((written, sort, has_names));
+                }
             }
         }
         paths.append(&mut calls);
@@ -369,6 +385,7 @@ pub struct Graph<'q> {
     ambient: BTreeSet<ProjectPath>,
     /// Pages like `cart.mdx` through which no type gets.
     closed: HashSet<ProjectPath>,
+    loaders: loaders::Loaders,
     open: Vec<Open>,
 }
 
@@ -437,6 +454,7 @@ impl<'q> Graph<'q> {
             for_everyone: BTreeSet::new(),
             ambient: BTreeSet::new(),
             closed: HashSet::new(),
+            loaders: loaders::Loaders::default(),
             open,
         };
         graph.know(&files);
@@ -468,6 +486,7 @@ impl<'q> Graph<'q> {
             .all()
             .filter_map(|config| configs.read(&config).runtime());
         let runtimes: BTreeSet<_> = runtimes.collect();
+        let mut loaders = loaders::Loaders::default();
         for (number, (path, mut seen)) in files.into_iter().enumerate() {
             if !seen.describes.is_empty() {
                 let keys = seen.describes.iter().flat_map(|name| graph.keys(name));
@@ -494,7 +513,13 @@ impl<'q> Graph<'q> {
                     imports.push((Written::Runtime(spec.clone()), Sort::Import));
                 }
             }
-            for (written, sort, has_names) in seen.paths {
+            for (mut written, sort, has_names) in seen.paths {
+                if sort == Sort::Quoted {
+                    loaders.add(&graph, &written, number);
+                    if let Written::Relative(path) = &mut written {
+                        *path = key(path);
+                    }
+                }
                 if let Written::Other(spec) = &written {
                     // Many files have the same.
                     let spec = without_file_ending(spec).to_owned();
@@ -512,7 +537,7 @@ impl<'q> Graph<'q> {
                     // A file with the same name has nothing to do with what comes from elsewhere.
                     keys.retain(|key| graph.known.contains_key(key));
                 }
-                if sort == Sort::Quoted {
+                if sort <= Sort::Quoted {
                     keys.retain(|key| !is_guess(key));
                 }
                 if has_names && sort > Sort::Text {
@@ -547,6 +572,7 @@ impl<'q> Graph<'q> {
                 graph.named.insert(path);
             }
         }
+        graph.loaders = loaders;
         let mut elsewhere = HashSet::new();
         for (spec, files) in std::mem::take(&mut graph.others) {
             let written = Written::Other(spec.clone());
@@ -848,6 +874,15 @@ impl<'q> Graph<'q> {
         self.unsure.contains_key(file)
     }
 
+    /// Tools can hand the whole module to a caller as an object.
+    pub fn loaded_by<'a>(&'a self, file: &'a ProjectPath) -> impl Iterator<Item = &'a ProjectPath> {
+        self.loaders
+            .of(file)
+            .into_iter()
+            .map(|number| &self.files[number])
+            .filter(move |loaded| *loaded != file)
+    }
+
     /// The files that can import this one directly.
     pub fn importers(&self, file: &ProjectPath) -> impl Iterator<Item = &ProjectPath> {
         self.near(file, false)
@@ -896,6 +931,11 @@ impl<'q> Graph<'q> {
                 .map(|(form, name)| (name.as_str(), is_exact(form)));
             let guessed = guesses.iter().map(|key| (key.as_str(), false));
             let mut near = self.with_keys(file, exact.chain(guessed));
+            for number in self.loaders.of(file) {
+                if self.files[number] != *file {
+                    near.entry(number).or_insert(false);
+                }
+            }
             for (other, folders) in &self.unsure {
                 if other != file && folders.iter().any(|folder| is_within(folder, file)) {
                     let number = self.files.binary_search(other);
@@ -1410,7 +1450,7 @@ fn quoted(text: &str) -> impl Iterator<Item = (&str, Front)> {
 fn path_until_mark(text: &str) -> Option<&str> {
     let bytes = text.as_bytes();
     let first = bytes.first()?;
-    if !b"@#~".contains(first) {
+    if !b"@#~/".contains(first) {
         // Most texts have something in front of the first slash that no path has there.
         let name = bytes.iter().position(|byte| of(*byte) != Byte::Name)?;
         if bytes[name] != b'/' && !(*first == b'.' && name < 3) {
@@ -1454,6 +1494,9 @@ fn of(byte: u8) -> Byte {
 }
 
 fn looks_like_path(text: &str) -> bool {
+    if let Some(rest) = text.strip_prefix('/') {
+        return !rest.is_empty() && !rest.starts_with('/') && rest.contains('/');
+    }
     let relative = text.strip_prefix("..").or(text.strip_prefix('.'));
     if relative.is_some_and(|rest| rest.is_empty() || rest.starts_with('/')) {
         return true;
