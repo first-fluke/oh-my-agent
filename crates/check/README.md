@@ -5,7 +5,7 @@ proven before any engine was built: two type checkers agree, or somebody read th
 
 ```sh
 python crates/check/check.py prepare litestar           # fetch the repository at its commit and install its packages
-python crates/check/check.py tools ~/.oma-code-tools    # the pinned tsc and ty
+python crates/check/check.py tools ~/.oma-code-tools    # the pinned tsrs and ty
 OMA_CODE_TOOLS=~/.oma-code-tools python crates/check/check.py run --binary crates/target/release/oma-code --repo litestar
 ```
 
@@ -69,7 +69,7 @@ python crates/check/check.py judge results/*/*.jsonl --write
 | `grade.py` | compares an answer with the truth |
 | `expected.py` | the rules of `expected.json` |
 | `trees.py` | fetches and installs the repositories, changes files for a question and puts them back, also after a run that was killed |
-| `tools.py`, `tools.json` | the pinned `tsc` and `ty` in the layout of `OMA_CODE_TOOLS` |
+| `tools.py`, `tools.json` | the pinned `tsrs` and `ty` in the layout of `OMA_CODE_TOOLS` |
 | `selftest.py` | gives the grader answers whose grade is known and does every change on disk. Run it on a new system before you believe a result |
 | `questions.json.gz` | the questions |
 | `repositories.json`, `patches/` | addresses, commits, installation; small patches that make a repository installable, and lock files for the two that use another package manager |

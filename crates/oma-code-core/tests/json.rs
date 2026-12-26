@@ -173,7 +173,7 @@ fn where_a_name_leads() {
         &complete(vec![shown(inside, "  total(): number {")]),
     );
     let outside = Declaration {
-        path: Location::Outside(PathBuf::from("/opt/oma/tsc/lib/lib.es5.d.ts")),
+        path: Location::Outside(PathBuf::from("/opt/oma/tsrs/lib.es5.d.ts")),
         at: at(1428, 5),
     };
     let line = "    reduce(callbackfn: (previousValue: T, currentValue: T) => T): T;";
@@ -277,8 +277,8 @@ fn what_is_installed() {
             engines: vec![
                 EngineStatus {
                     language: Language::TypeScript,
-                    engine: "tsc".to_owned(),
-                    version: Some("7.0.2".to_owned()),
+                    engine: "tsrs".to_owned(),
+                    version: Some("7.1.0".to_owned()),
                     ready: true,
                     message: None,
                 },

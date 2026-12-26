@@ -1,6 +1,6 @@
 [package]
 name = "oma-code-typescript"
-description = "TypeScript and JavaScript for oma-code: references, definitions and diagnostics with tsc"
+description = "TypeScript and JavaScript for oma-code: references, definitions and diagnostics with tsrs"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

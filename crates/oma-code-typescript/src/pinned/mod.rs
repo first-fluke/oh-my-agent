@@ -62,12 +62,17 @@ mod tests {
     fn the_compiler_has_the_version_of_the_tables() {
         let project = Project::new(&[]);
         let context = project.context();
-        let mut command = Command::new(context.tool(Tool::Tsc).unwrap());
+        let mut command = Command::new(context.tool(Tool::Tsrs).unwrap());
         command.arg("--version");
         let mut started = context.start(command, 25).unwrap();
         let mut version = String::new();
         started.output.read_to_string(&mut version).unwrap();
-        assert_eq!(version.trim(), format!("Version {VERSION}"));
+        // `Version 7.1.2 (tsrs 7.1.0, microsoft/TypeScript@715a8bf8d11b)`: first the TypeScript that it follows.
+        let own = version
+            .split("(tsrs ")
+            .nth(1)
+            .and_then(|rest| rest.split(',').next());
+        assert_eq!(own, Some(VERSION), "{version}");
     }
 
     #[test]

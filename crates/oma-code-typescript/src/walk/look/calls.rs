@@ -22,8 +22,14 @@ enum Callable {
 
 /// The functions of the library that say something about what has them, like `this is S[]`, or about what they are
 /// given, and one that never comes back.
-const SPEAKING: [&str; 6] = [
-    "every", "isArray", "isError", "isView", "matches", "valueOf",
+const SPEAKING: [&str; 7] = [
+    "every",
+    "isArray",
+    "isError",
+    "isRawJSON",
+    "isView",
+    "matches",
+    "valueOf",
 ];
 
 /// What one parameter takes.
@@ -672,9 +678,9 @@ mod tests {
     #[test]
     fn functions_of_the_library_that_speak() {
         let project = Project::new(&[]);
-        let tsc = project.context().tool(Tool::Tsc).unwrap();
+        let tsrs = project.context().tool(Tool::Tsrs).unwrap();
         let mut found = BTreeSet::new();
-        for file in std::fs::read_dir(tsc.parent().unwrap()).unwrap() {
+        for file in std::fs::read_dir(tsrs.parent().unwrap()).unwrap() {
             let path = file.unwrap().path();
             let name = path.file_name().unwrap().to_string_lossy().into_owned();
             if name.starts_with("lib.") && name.ends_with(".d.ts") {

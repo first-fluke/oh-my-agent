@@ -1,4 +1,4 @@
-//! A conversation with `tsc --api`, the compiler as a program that answers questions about a project.
+//! A conversation with `tsrs --api`, the compiler as a program that answers questions about a project.
 //!
 //! While it works on a question it can ask back for the text of a file and waits for nothing but this text. So a
 //! question that loads files goes out alone. The others are sent many at a time, because nearly none of them needs
@@ -134,7 +134,7 @@ impl<T> Request<T> {
 
     fn read(&self, answer: Message) -> Result<T, String> {
         let method = String::from_utf8_lossy(&answer.method).into_owned();
-        let failed = |why: &str| format!("tsc, {method}: {why}");
+        let failed = |why: &str| format!("tsrs, {method}: {why}");
         match answer.kind {
             ANSWER => (self.read)(answer.payload).map_err(|why| failed(&why)),
             ERROR => {
@@ -159,20 +159,18 @@ impl Api {
     /// Starts the compiler in the root of the project. It loads nothing yet, and nobody waits for it.
     /// `usual_mb` is the memory that it normally needs for what it will load.
     pub fn start(context: &Context, talk: Talk, usual_mb: u32) -> Result<Self, Refusal> {
-        let mut command = Command::new(context.tool(Tool::Tsc)?);
-        // Whoever gets past the limit of the question is ended, so it stays a little below.
-        let most_mb = context.limits().memory_mb / 10 * 9;
+        let mut command = Command::new(context.tool(Tool::Tsrs)?);
         command
             .args(["--api", "--callbacks", "readFile", "--cwd"])
             .arg(context.root().path())
             .current_dir(context.root().path())
-            .env("GOMAXPROCS", "8")
-            // It lives for one question, so it collects no garbage before it gets large: for the first time
-            // with 520 MB, which is this percentage of 4 MB, and from then on as late as the limit lets it. A
-            // question about thousands of places needs 700 MB at once. With a limit below that it would
-            // collect garbage all the time.
-            .env("GOGC", "13000")
-            .env("GOMEMLIMIT", format!("{most_mb}MiB"));
+            .env("RAYON_NUM_THREADS", "8");
+        // What somebody has set for builds of their own would change what it says, like `TSRS_FAST` or
+        // `TSRS_LIB_PATH`.
+        let set = std::env::vars_os().map(|(name, _)| name);
+        for name in set.filter(|name| name.to_string_lossy().starts_with("TSRS_")) {
+            command.env_remove(name);
+        }
         if talk == Talk::Overlapping {
             command.arg("--async");
             let server = Server::start(context, command, usual_mb, Protocol::LanguageServer)?;
@@ -216,8 +214,10 @@ impl Api {
         let text = |path: &[u8]| {
             let path: String = serde_json::from_slice(path).ok()?;
             let text = text(&path)?;
-            let content = text.as_ref();
-            Some(serde_json::to_vec(&Content { content }).expect("a text is plain data"))
+            let text = Text::Value {
+                value: text.as_ref(),
+            };
+            Some(serde_json::to_vec(&text).expect("a text is plain data"))
         };
         let answer = match self {
             Self::InTurn(turns) => turns.ask(&request.message, text)?,
@@ -262,12 +262,13 @@ fn ask_overlapping(
     let asked = server.ask(&method, parameters)?;
     // It asks back for nothing but texts.
     let answer = server.answer_after::<Box<RawValue>>(asked, &mut |_, path| {
-        text(path.map_or("null", RawValue::get).as_bytes())
+        let text = text(path.map_or("null", RawValue::get).as_bytes());
+        Some(text.unwrap_or(ON_DISK.to_vec()))
     })?;
     (message.kind, message.payload) = match answer {
         Ok(answer) => (ANSWER, answer.get().into()),
         // Every message gets the name of the program in front.
-        Err(why) => (ERROR, why.trim_start_matches("tsc: ").into()),
+        Err(why) => (ERROR, why.trim_start_matches("tsrs: ").into()),
     };
     Ok(message)
 }
@@ -296,7 +297,7 @@ impl Turns {
                 if next.kind != WANTS_TEXT {
                     return Ok(next);
                 }
-                let content = text(&next.payload).unwrap_or(b"null".to_vec());
+                let content = text(&next.payload).unwrap_or(ON_DISK.to_vec());
                 self.input
                     .write_all(&message(TEXT, &next.method, &content))?;
             }
@@ -356,16 +357,21 @@ impl Turns {
 fn end(process: &mut Result<Process, Refusal>, error: &io::Error) {
     let Ok(running) = process else { return };
     *process = Err(match error.kind() {
-        ErrorKind::InvalidData => Refusal::new(Reason::EngineFailed, format!("tsc: {error}")),
+        ErrorKind::InvalidData => Refusal::new(Reason::EngineFailed, format!("tsrs: {error}")),
         // It ended by itself, or at a limit of the question.
         _ => running.failure(),
     });
 }
 
+/// What we say about a file.
 #[derive(Serialize)]
-struct Content<'a> {
-    content: &'a str,
+#[serde(tag = "kind", rename_all = "camelCase")]
+enum Text<'a> {
+    Value { value: &'a str },
 }
+
+/// The compiler reads it itself.
+const ON_DISK: &[u8] = br#"{"kind":"useOS"}"#;
 
 struct Message {
     kind: u8,
@@ -442,9 +448,9 @@ mod tests {
     /// Opens a config and gives the parameters that every question about its files has.
     fn open(api: &mut Api, context: &Context, text: impl FnMut(&str) -> Option<String>) -> Value {
         let config = format!("{}/tsconfig.json", context.root().path().display());
-        let request = Request::<Value>::new("updateSnapshot", &json!({ "openProjects": [config] }));
+        let request = Request::<Value>::new("createSnapshot", &json!({ "openProjects": [config] }));
         let answer = api.ask(&request, text).unwrap();
-        json!({ "snapshot": answer["snapshot"], "project": answer["projects"][0]["id"] })
+        json!({ "snapshot": answer["snapshot"], "project": answer["projects"][0]["handle"] })
     }
 
     fn symbol_at(program: &Value, file: &str, position: usize) -> Request<Value> {
@@ -562,7 +568,7 @@ const second = "two";
             message
         });
         assert!(
-            messages[0].starts_with("tsc, noSuchMethod: "),
+            messages[0].starts_with("tsrs, noSuchMethod: "),
             "{messages:?}"
         );
         assert_eq!(messages[0], messages[1]);
@@ -585,7 +591,7 @@ const second = "two";
             for few in [5000, 1] {
                 let refusal = api.ask_all(&requests[..few]).unwrap_err();
                 assert_eq!(refusal.reason, Reason::EngineFailed);
-                assert!(refusal.message.contains("`tsc` ended"), "{refusal:?}");
+                assert!(refusal.message.contains("`tsrs` ended"), "{refusal:?}");
             }
             api.end();
             let refusal = api.ask_all(&requests[..1]).unwrap_err();

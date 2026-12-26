@@ -183,7 +183,7 @@ fn a_file_from_outside_is_said_once() {
     assert_eq!(ask(&[("src/b.ts", None)]), [""]);
     let files = ["src/b.ts", "src/c.ts", "src/z.ts"].map(|file| (file, None));
     assert_eq!(ask(&files), ["", "1 6307", "1 6307"]);
-    // The language server has another project for this file, but `tsc` says it.
+    // The language server has another project for this file, but the compiler says it.
     assert_eq!(ask(&[("lib/cart.ts", None)]), ["1 6307"]);
     let texts = [
         ("src/b.ts", None),
@@ -401,7 +401,9 @@ fn nothing_is_written_into_the_project() {
 }
 
 /// Everything that is wrong in the files of small repositories. Behind `error:` stands each code that a line has.
-/// The judge is the language server of the compiler, which loads the whole project.
+/// The judge is the language server of the compiler, which loads the whole project. Only for [`NOT_LISTED`] it is the mark:
+/// the server says that at the import to which it comes first, and this depends on the order in which files were opened.
+/// The command line always says it at the same one.
 #[test]
 fn errors_in_a_repository() {
     let cases: Vec<_> = include_str!("../../traps/errors.txt")
@@ -437,6 +439,11 @@ fn check(case: &str) -> String {
         }
     }
     let mut out = String::new();
+    let not_listed = NOT_LISTED.to_string();
+    let is_not_listed = |one: &Diagnostic| one.code.as_ref() == Some(&not_listed);
+    let (outside, marked): (BTreeSet<Error>, BTreeSet<Error>) = marked
+        .into_iter()
+        .partition(|(.., code)| *code == not_listed);
     let errors = |all: &[Diagnostic]| {
         let all = all.iter().filter(|one| one.severity == Severity::Error);
         let all = all.map(|one| {
@@ -451,6 +458,7 @@ fn check(case: &str) -> String {
     for file in &files {
         editor.open(file);
         let mut said = judge(&mut editor, file, &context.read(file).unwrap());
+        said.retain(|one| !is_not_listed(one));
         said.sort_by(by_place);
         truth.push(said);
     }
@@ -481,6 +489,17 @@ fn check(case: &str) -> String {
                 Checked::Analysed(found) => found,
                 Checked::Excluded => vec![],
             };
+            let (mine_outside, mine): (Vec<_>, Vec<_>) =
+                mine.into_iter().partition(|one| is_not_listed(one));
+            let theirs = outside.iter().filter(|(path, ..)| path == file.as_str());
+            if !errors(&mine_outside).iter().eq(theirs) {
+                writeln!(
+                    out,
+                    "{title}, {} files, {file}: {mine_outside:?}",
+                    asked.len()
+                )
+                .unwrap();
+            }
             let at = files.iter().position(|one| one == file).unwrap();
             for (who, one) in differences(&mine, &truth[at]) {
                 writeln!(out, "{title}, {} files, {file}: {who} {one:?}", asked.len()).unwrap();

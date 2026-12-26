@@ -539,8 +539,10 @@ impl<'d> Configs<'d> {
             return Some((*listed, false));
         }
         let pattern = self.finds(&config, file)?;
-        let mut better = self.better(file);
-        let gives_way = better.any(|other| self.finds(&config, &other).is_some());
+        let has = |other: &String| {
+            config.files.contains_key(&self.spelling(other)) || self.finds(&config, other).is_some()
+        };
+        let gives_way = self.better(file).any(|other| has(&other));
         let is_outside = !disk::is_below(file, &config.home);
         (!gives_way).then_some((config.files.len() + pattern, is_outside))
     }
@@ -1330,7 +1332,7 @@ mod tests {
         let on_disk = |_: &str| None::<&str>;
         let about = Request::<Value>::new("initialize", &Value::Null);
         let about = api.ask(&about, on_disk).unwrap();
-        let exact = about["useCaseSensitiveFileNames"].as_bool().unwrap();
+        let exact = about["caseSensitivity"] == 1;
         let own = Own::new(&disk);
         let read = Configs::new(&disk, &own, exact);
         for (config, text) in configs {

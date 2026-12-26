@@ -1,4 +1,4 @@
-"""The compilers that `oma-code` starts, in the folder that OMA_CODE_TOOLS names: `tsc/lib/tsc` from npm and `ty/ty` from PyPI, checked against pinned hashes."""
+"""The compilers that `oma-code` starts, in the folder that OMA_CODE_TOOLS names: `tsrs/tsrs` from npm and `ty/ty` from PyPI, checked against pinned hashes."""
 import base64
 import hashlib
 import io
@@ -47,11 +47,11 @@ def fetch(folder):
         shutil.rmtree(home, ignore_errors=True)
         home.mkdir(parents=True)
         data = download(pin)
-        if tool == "tsc":  # package/lib/tsc and the lib.*.d.ts beside it
+        if tool == "tsrs":  # package/tsrs and the lib.*.d.ts beside it; for Windows also a copy of it with another name
             with tarfile.open(fileobj=io.BytesIO(data)) as archive:
                 for member in archive.getmembers():
                     path = pathlib.PurePosixPath(member.name)
-                    if member.isfile() and path.parts[0] == "package" and ".." not in path.parts:
+                    if member.isfile() and path.parts[0] == "package" and ".." not in path.parts and path.name != "tsgo.exe":
                         write(home.joinpath(*path.parts[1:]), archive.extractfile(member).read(), member.mode & 0o111)
         else:  # ty-1.5.0.data/scripts/ty
             with zipfile.ZipFile(io.BytesIO(data)) as archive:

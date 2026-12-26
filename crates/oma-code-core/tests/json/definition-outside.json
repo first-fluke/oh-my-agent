@@ -9,7 +9,7 @@
     "status": "complete",
     "result": [
       {
-        "path": "/opt/oma/tsc/lib/lib.es5.d.ts",
+        "path": "/opt/oma/tsrs/lib.es5.d.ts",
         "line": 1428,
         "column": 5,
         "text": "    reduce(callbackfn: (previousValue: T, currentValue: T) => T): T;"

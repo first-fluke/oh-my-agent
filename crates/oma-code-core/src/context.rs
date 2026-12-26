@@ -26,8 +26,8 @@ const LARGEST_FILE: u64 = 512 * 1024 * 1024;
 /// project.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Tool {
-    /// The compiler of TypeScript 7.
-    Tsc,
+    /// The compiler of TypeScript 7 in Rust.
+    Tsrs,
     /// The type checker for Python.
     Ty,
 }
@@ -49,7 +49,7 @@ impl Tools {
     /// The program is not there.
     pub fn find(&self, tool: Tool) -> Result<PathBuf, Refusal> {
         let (name, file) = match tool {
-            Tool::Tsc => ("tsc", "tsc/lib/tsc"),
+            Tool::Tsrs => ("tsrs", "tsrs/tsrs"),
             Tool::Ty => ("ty", "ty/ty"),
         };
         let path = self

@@ -15,6 +15,8 @@ const STRING_OFFSETS: usize = 24;
 const STRINGS: usize = 28;
 const EXTENDED: usize = 32;
 const NODES: usize = 40;
+/// The number that the compiler has given to this tree.
+const ID: usize = 44;
 
 /// Numbers of a node.
 const KIND: usize = 0;
@@ -72,6 +74,12 @@ impl Tree {
             count,
             names: OnceCell::new(),
         })
+    }
+
+    /// The number of this tree in questions.
+    pub fn id(&self) -> u64 {
+        let half = |at| u64::from(number(&self.bytes, at).unwrap_or(0));
+        half(ID) | half(ID + 4) << 32
     }
 
     /// The whole file.

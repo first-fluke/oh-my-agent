@@ -25,8 +25,8 @@ interface Pin {
 }
 
 export interface Compilers {
-  versions: { tsc: string; ty: string };
-  platforms: Record<string, { tsc: Pin; ty: Pin }>;
+  versions: { tsrs: string; ty: string };
+  platforms: Record<string, { tsrs: Pin; ty: Pin }>;
 }
 
 /** Fetch a file from the address that users get it from, and look at it. */
@@ -44,7 +44,7 @@ async function checked({ url, sha256, sha512 }: Pin) {
 
 /**
  * A release for the platforms whose program lies in the folder. A program for
- * Linux also runs without glibc, where only `ty` is another one.
+ * Linux also runs without glibc, where only its compilers are other ones.
  */
 export async function describeRelease(
   version: string,
@@ -67,12 +67,12 @@ export async function describeRelease(
       url: `${releases}${version}/${file}`,
       sha256: sha256Hex(readFileSync(join(programs, file))),
     };
-    const [own, tsc, ty] = await Promise.all([
+    const [own, tsrs, ty] = await Promise.all([
       checked(program),
-      checked(pins.tsc),
+      checked(pins.tsrs),
       checked(pins.ty),
     ]);
-    return [platform, { "oma-code": own, tsc, ty }] as const;
+    return [platform, { "oma-code": own, tsrs, ty }] as const;
   });
   return {
     versions: { "oma-code": version, ...compilers.versions },

@@ -4,13 +4,18 @@
  * formats.
  */
 
-/** As npm packs it, by Python: a folder, a path of more than 100 characters. */
-export const TSC_PACKAGE = Buffer.from(
+/**
+ * As npm packs it, by Python: a folder, a path of more than 100 characters. It
+ * has `tsrs` where its package has it, and `tsc` where that of the compiler
+ * before it had it.
+ */
+export const NPM_PACKAGE = Buffer.from(
   `
-  H4sIAJuFLGsC/+3X0QqCMBQG4F33FHuC6dxaUE+z5ohKdLQFQfTujbKIddHVTPH/BI+cG2GH/4hO
-  m6Pe2aLZbwuSSRkpKR81Suv3M4+XIHRJBnD2QZ/i68k8uX7+fWUH37XDz79K5s8VV4SWmH921xuB
-  GXMf+z9486f9L9L9r7hA/oeQa+Ywyfwze7EjyD8XK+Qf+YfsamtdkeUWNwqrWfA/88+lTP7/RKUq
-  OfH8vxbr+0DGOn/T6JOlpmt9oHpN+WaBHnroPXv4QgAAAAAAAAAAAMBU3QGM62B9ACgAAA==
+  H4sIAAAAAAAC/+2ZTQrCMBBGs/YUOUHNNGkKepoYg/iDLU0FQby7Qa1gEcVFYtXvLTJlNoV+vOlA
+  amPXZuHGLCIiUBbFuQb69cFzKZVgvGAJ2PnWNOGV7D+pr/lfa7by1TZG/lqpJ/nn9/kTadKMC+Qf
+  ncORgT+m87/1jY85/5/7r3r+i7wQ8D8FMXMH3+V/5vZuGP6TkPAf/oOE/i+qIflPBP/hP0jl/2Y5
+  CzPAfmj/l/39X5OE/2n8t5AA/nf+R1kB3vefZAn/4T+Izty5ehzlCBMlm2etf+k/KdW7/5G5ztWX
+  +98N1tsHGWr+dmMax2219S03E07TEXrooXfp4Q8BAAAAgF/jBKz6uf8AKAAA
 `,
   "base64",
 );

@@ -16,7 +16,7 @@ brought, and `oma code check` asks it what is wrong in a Dart package: see
 | `oma-code` | The program: one question on the command line, or many over MCP |
 | `oma-code-core` | Questions and answers, files, text search, limits, started programs |
 | `oma-code-syntax` | Outline, find and body of declarations, from a parser |
-| `oma-code-typescript` | References, definitions and diagnostics with the compiler of TypeScript 7 |
+| `oma-code-typescript` | References, definitions and diagnostics with `tsrs`, the compiler of TypeScript 7 in Rust |
 | `oma-code-python` | The same with `ty` |
 | `oma-code-dart` | The same with a resolver of our own, and diagnostics with the project's SDK |
 
@@ -128,7 +128,7 @@ questions. When the caller is killed, nobody reads the output any more; the prog
 about a second later. An output that goes into a file always has a reader, so then the program goes on until it
 has the answer, at most as long as its time allows.
 
-`oma-code --version` starts nothing. `tsc` and `ty` lie in the folder that `OMA_CODE_TOOLS` names, else beside
+`oma-code --version` starts nothing. `tsrs` and `ty` lie in the folder that `OMA_CODE_TOOLS` names, else beside
 the program.
 
 ## For coding agents
@@ -390,7 +390,7 @@ A commit that changes Rust files formats and lints them when cargo is installed.
 `code-tool.yml` checks all of it on Linux, macOS and Windows.
 
 Tests of a language that need its compiler find it in the folder that `OMA_CODE_TOOLS` names. This fetches
-`tsc` and `ty` in the versions that belong to the program:
+`tsrs` and `ty` in the versions that belong to the program:
 
 ```sh
 python3 check/check.py tools target/tools
@@ -421,8 +421,8 @@ new version.
 ## Release
 
 `oma-code` has a version of its own and releases of its own, like `oma-code-v0.1.0`, because the CLI is
-released far more often. OMA fetches what `.agents/hooks/core/oma-code.json` names: this version, `tsc` and
-`ty`, each with its address and hash. Nobody edits that file.
+released far more often. OMA fetches what `.agents/hooks/core/oma-code.json` names: this version, `tsrs`
+and `ty`, each with its address and hash. Nobody edits that file.
 
 1. Raise `version` in `Cargo.toml`, run `cargo check` for `Cargo.lock`, and merge both.
 2. Start the workflow "Release oma-code" on main. It builds the program for macOS, Linux and Windows (arm64 and
@@ -449,7 +449,8 @@ uv run --with 'mcp<2' oma-code/scripts/mcp-client.py "$program" .
 `codesign` has to say `Signature=adhoc`, because a Mac with arm64 ends a program without a signature, and
 `otool` may only name libraries in `/usr/lib`. The last command asks over MCP and ends with `fine`.
 
-For another version of `tsc` or `ty`, change `check/tools.json`. It reaches users with the next release of
+For another version of `tsrs` or `ty`, change `check/tools.json`. It reaches users with the next release of
 `oma-code` and never alone, because a program is only tried with the compilers in that list. `linux-x64-musl` and
-`linux-arm64-musl` are Linux without glibc, such as Alpine. They get the same `oma-code` and `tsc`, and a `ty`
-that needs no glibc. With glibc nobody gets that one, because it is 14 % slower on arm64 and 37 to 39 % on x64.
+`linux-arm64-musl` are Linux without glibc, such as Alpine, or with one before 2.34, such as Debian 11. They get the
+same `oma-code`, and a `tsrs` and a `ty` that need no glibc. Nobody else gets these, because that `ty` is 14 % slower
+on arm64 and 37 to 39 % on x64.

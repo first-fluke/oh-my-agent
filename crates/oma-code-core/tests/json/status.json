@@ -10,8 +10,8 @@
       "engines": [
         {
           "language": "typescript",
-          "engine": "tsc",
-          "version": "7.0.2",
+          "engine": "tsrs",
+          "version": "7.1.0",
           "ready": true
         },
         {
