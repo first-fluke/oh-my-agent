@@ -117,6 +117,64 @@ fn a_python_module_and_a_variable_with_its_name() {
     }
 }
 
+/// In every language a `\r` alone ends a line, and a comment with it.
+#[test]
+fn lines_that_end_with_a_carriage_return_alone() {
+    for (files, uses) in [
+        (
+            [
+                ("cart.ts", "// shop\nexport function total() {}\n"),
+                (
+                    "user.ts",
+                    "// one\nimport { total } from './cart';\n// two\ntotal();\n",
+                ),
+            ],
+            2,
+        ),
+        (
+            [
+                ("cart.py", "# shop\ndef total():\n    pass\n"),
+                ("user.py", "# one\nfrom cart import total\n# two\ntotal()\n"),
+            ],
+            2,
+        ),
+        (
+            [
+                ("cart.dart", "// shop\nvoid total() {}\n"),
+                (
+                    "user.dart",
+                    "// one\nimport 'cart.dart';\n// two\nfinal x = total();\n",
+                ),
+            ],
+            1,
+        ),
+    ] {
+        let [declaring, using] = files.map(|(path, _)| path);
+        let questions = [
+            json!({"operation": "references", "path": using, "line": 4, "name": "total"}),
+            json!({"operation": "definition", "path": using, "line": 4, "name": "total"}),
+            json!({"operation": "body", "path": declaring, "name": "total"}),
+        ];
+        let answers = |change: fn(&str) -> String| {
+            let files = files.map(|(path, text)| (path, change(text)));
+            let project =
+                Project::new(&files.each_ref().map(|(path, text)| (*path, text.as_str())));
+            questions
+                .each_ref()
+                .map(|question| ask(&project, question.to_string().as_bytes()))
+        };
+        let right = answers(str::to_owned);
+        assert_eq!(
+            right.each_ref().map(|answer| &answer["status"]),
+            ["complete"; 3],
+            "{right:?}"
+        );
+        assert_eq!(right[0]["result"].as_array().unwrap().len(), uses);
+        assert_eq!(answers(|text| text.replace('\n', "\r")), right);
+        assert_eq!(answers(|text| text.replacen('\n', "\r", 1)), right);
+    }
+}
+
 #[test]
 fn a_question_in_the_arguments() {
     let files = [("src/a.ts", "const größe = 1;\n"), ("b.md", "größe\n")];
