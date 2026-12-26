@@ -21,18 +21,21 @@ pub fn page<'n>(
     names: &'n BTreeMap<usize, &'n str>,
     reach: Reach,
 ) -> Option<Modules<'n>> {
-    let is_svelte = path.extension() == Some("svelte");
+    let kind = path.extension()?;
+    let is_svelte = kind == "svelte";
     let text = source.as_str();
     let mut page = Page {
         text,
         names,
         reach,
         is_svelte,
+        is_markdown: kind == "mdx",
         canvas: Canvas::new(source),
         script: Canvas::new(source),
         generic: Canvas::new(source),
         comments: Canvas::new(source),
         texts: BTreeSet::new(),
+        runs: Vec::new(),
     };
     for part in pieces(path, text) {
         let piece = &text[part.clone()];
@@ -47,7 +50,7 @@ pub fn page<'n>(
             page.canvas.put(begin, &text[begin..end.max(begin)]);
         }
     }
-    let mut modules = Modules::new(names, &page.texts);
+    let mut modules = Modules::new(names, &page.texts, page.runs);
     // The braces of Svelte have no tags in them.
     let ending = if is_svelte { "ts" } else { "tsx" };
     modules.add(path, ".oma", ending, &page.canvas, TAIL)?;
@@ -65,6 +68,7 @@ struct Page<'t> {
     names: &'t BTreeMap<usize, &'t str>,
     reach: Reach,
     is_svelte: bool,
+    is_markdown: bool,
     canvas: Canvas<'t>,
     script: Canvas<'t>,
     /// The parameters of a type in `<script generics="T extends Cart">`.
@@ -75,6 +79,8 @@ struct Page<'t> {
     comments: Canvas<'t>,
     /// The places at which there is only text for people, or a comment.
     texts: BTreeSet<usize>,
+    /// See [`Modules::runs`].
+    runs: Vec<Range<usize>>,
 }
 
 /// What stands around braces.
@@ -140,6 +146,9 @@ impl Page<'_> {
             _ if word.len() < 3 => ["(", ")"],
             _ => ["{0,", "}"],
         };
+        if word == "@html" {
+            self.runs.push(code.clone());
+        }
         self.canvas.take(code.clone(), brackets);
         if let Some(word) = behind(word, &self.text[code.clone()]) {
             let comma = format!("{:1$}", ",", word.len());
@@ -180,6 +189,8 @@ impl Page<'_> {
         for Attribute { name, value } in attributes() {
             let called = &text[name.clone()];
             if called.starts_with('{') {
+                // `{...{ onclick: "total()" }}`
+                self.runs.push(name.clone());
                 // `{total}` is short for `total={total}`.
                 self.expression(name, Around::Tag);
                 continue;
@@ -189,6 +200,11 @@ impl Page<'_> {
                 self.is_text(name);
             }
             let Some(value) = value else { continue };
+            let word = called.split_once(':').map(|(word, _)| word);
+            let is_used = word.is_some_and(|word| WORDS.contains(&word));
+            if !is_used && can_run(called, &text[value.clone()]) {
+                self.runs.push(value.clone());
+            }
             if is_svelte && has_text && called == "generics" {
                 self.generic.take_generic(value);
             } else if text[..value.start].ends_with(['"', '\'']) {
@@ -208,6 +224,10 @@ impl Page<'_> {
                     0
                 };
             if head.end < end {
+                if self.is_markdown {
+                    // <script>{`total()`}</script>
+                    self.runs.push(head.end..end);
+                }
                 let canvas = match self.is_svelte {
                     true => &mut self.canvas,
                     false => &mut self.script,
@@ -239,6 +259,25 @@ impl Page<'_> {
         }
     }
 }
+
+/// Svelte and Astro use the value behind these themselves, as in `on:click={…}` and `class:list={…}`. No browser runs
+/// what it is.
+const WORDS: [&str; 14] = [
+    "animate",
+    "bind",
+    "class",
+    "client",
+    "define",
+    "in",
+    "is",
+    "let",
+    "on",
+    "out",
+    "server",
+    "style",
+    "transition",
+    "use",
+];
 
 /// Behind what in a block with this word Svelte declares something: `as` in `{#each carts as cart}`, `then` in
 /// `{#await cart then it}`.

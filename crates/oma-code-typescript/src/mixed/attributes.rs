@@ -113,9 +113,10 @@ const PLAIN: [&str; 22] = [
 ];
 
 /// Can a browser, or a library for its pages, run the text of this attribute, as in `onclick="total()"` and
-/// `x-text="total"`? There it knows what holds for everyone.
-pub fn can_run(attribute: &str, text: &str) -> bool {
-    !PLAIN.contains(&attribute) || text.trim_start().starts_with("javascript:")
+/// `x-text="total"`? There it knows what holds for everyone. `value`: the text, or code that makes it.
+pub fn can_run(attribute: &str, value: &str) -> bool {
+    let is_plain = PLAIN.contains(&attribute) || attribute.starts_with("aria-");
+    !is_plain || value.contains("javascript:")
 }
 
 /// The name of a tag, which can be a closing one.

@@ -28,16 +28,23 @@ pub struct Modules<'n> {
     pub modules: Vec<Module>,
     /// Names of the question that are in none of them, although nothing says that they are only text for people.
     pub left: BTreeSet<usize>,
+    /// Where the file has code that can make a text which a browser runs: ``onclick={`total(${id})`}``.
+    pub runs: Vec<Range<usize>>,
 }
 
 impl<'n> Modules<'n> {
     /// `texts`: where there is only text for people, or a comment.
-    pub fn new(names: &'n BTreeMap<usize, &'n str>, texts: &BTreeSet<usize>) -> Self {
+    pub fn new(
+        names: &'n BTreeMap<usize, &'n str>,
+        texts: &BTreeSet<usize>,
+        runs: Vec<Range<usize>>,
+    ) -> Self {
         let left = names.keys().filter(|at| !texts.contains(at));
         Self {
             names,
             modules: Vec::new(),
             left: left.copied().collect(),
+            runs,
         }
     }
 
@@ -71,7 +78,7 @@ pub fn vue<'n>(
     reach: Reach,
 ) -> Option<Modules<'n>> {
     let text = source.as_str();
-    let mut texts = BTreeSet::new();
+    let (mut texts, mut runs) = (BTreeSet::new(), Vec::new());
     let (mut ending, mut is_setup) = (None, false);
     let mut script = Canvas::new(source);
     let mut template = Canvas::new(source);
@@ -125,23 +132,27 @@ pub fn vue<'n>(
             }
             for Attribute { name, value } in attributes(text, part.clone(), false) {
                 let called = &text[name];
-                let runs =
-                    |value: &Range<usize>| reach.everyone && can_run(called, &text[value.clone()]);
-                let is_plain = !is_bound(called) && !BOUND.contains(&called);
-                let is_plain = is_plain && !value.as_ref().is_some_and(runs);
+                let Some(value) = value else { continue };
+                if is_bound(called) || BOUND.contains(&called) {
+                    if makes_text(called, &text[value.clone()]) {
+                        runs.push(value);
+                    }
+                    continue;
+                }
+                if reach.everyone && can_run(called, &text[value.clone()]) {
+                    continue;
+                }
                 // `name="total"` can be the name of a slot, but `class="a total"` is only a text.
-                let is_text = |(at, name): &(&usize, &&str)| {
-                    is_plain && value.as_ref() != Some(&(**at..**at + name.len()))
-                };
-                let inside = value.iter().flat_map(|value| names.range(value.clone()));
-                texts.extend(inside.filter(is_text).map(|(at, _)| *at));
+                let is_text = |(at, name): &(&usize, &&str)| value != (**at..**at + name.len());
+                let inside = names.range(value.clone()).filter(is_text);
+                texts.extend(inside.map(|(at, _)| *at));
             }
             template.tag(part, names);
         }
     }
     // What a script without `setup` declares the template does not see.
     let ending = ending.unwrap_or("ts");
-    let mut out = Modules::new(names, &texts);
+    let mut out = Modules::new(names, &texts, runs);
     if is_setup {
         script.add(&template);
         out.add(path, ".oma", ending, &script, TAIL)?;
@@ -174,6 +185,20 @@ fn is_bound(name: &str) -> bool {
 
 /// Others with code.
 const BOUND: [&str; 2] = ["is", "slot-scope"];
+
+/// Can the code of this attribute make a text that a browser runs? Behind words like `v-if` and `@click` Vue runs the
+/// code itself, and what it makes is no text for anybody.
+fn makes_text(name: &str, code: &str) -> bool {
+    match name.strip_prefix("v-bind").unwrap_or(name) {
+        // `v-bind="{ onclick: 'total()' }"`
+        "" | "v-html" => true,
+        ":key" | ":ref" => false,
+        name => {
+            let bound = name.strip_prefix([':', '.']);
+            bound.is_some_and(|name| can_run(name, code))
+        }
+    }
+}
 
 /// Combines script languages across multiple `<script>` blocks without downgrading `ts`/`tsx` back to `js`.
 fn merge_ending(current: Option<&'static str>, next: &'static str) -> &'static str {

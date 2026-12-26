@@ -2,13 +2,14 @@
 //!
 //! Only the compiler of the framework knows what such a name means. But TypeScript can read the code of the file as
 //! modules, with every sign at its place. Where their trees have no name there is only a comment or a text, so nothing
-//! there can be the symbol, unless a browser runs that text. What the file declares itself is no member of a type from
-//! elsewhere, see `mixed/declared.rs`. All other places are open.
+//! there can be the symbol, unless a browser runs that text. In `t("cart.total")` it does not, just as in `cart.ts`.
+//! What the file declares itself is no member of a type from elsewhere, see `mixed/declared.rs`. All other places are
+//! open.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Range;
 
-use oma_code_core::{Open, ProjectPath, Why};
+use oma_code_core::{Open, ProjectPath, SourceText, Why};
 
 use super::{Around, Search};
 use crate::engine::Failure;
@@ -31,6 +32,8 @@ pub(super) struct Pages<'n> {
     pub homes: BTreeMap<ProjectPath, &'n ProjectPath>,
     /// The module with the scripts of each file.
     pub scripts: BTreeMap<&'n ProjectPath, ProjectPath>,
+    /// Where each file has code that can make a text which a browser runs.
+    pub runs: BTreeMap<&'n ProjectPath, Vec<Range<usize>>>,
     /// Names that are in no module, although they can be code.
     pub left: BTreeSet<(&'n ProjectPath, usize)>,
     /// The same in files that nobody can read as modules.
@@ -50,6 +53,7 @@ impl Search<'_> {
             places: Places::new(),
             homes: BTreeMap::new(),
             scripts: BTreeMap::new(),
+            runs: BTreeMap::new(),
             left: BTreeSet::new(),
             unread: BTreeSet::new(),
         };
@@ -66,6 +70,7 @@ impl Search<'_> {
                 continue;
             };
             pages.left.extend(read.left.iter().map(|at| (file, *at)));
+            pages.runs.insert(file, read.runs);
             for module in read.modules {
                 let is_first = !pages.scripts.contains_key(file);
                 if is_first {
@@ -112,9 +117,10 @@ impl Search<'_> {
                 let home = pages.homes[module];
                 let text = self.texts.text(home);
                 let is_read = is_read(&file.tree);
+                let runs = |node: Node| reach.everyone && is_run(&text, node, &pages.runs[home]);
                 let named = places
                     .iter()
-                    .filter(|place| !is_read || can_be_code(&file.tree, place, reach));
+                    .filter(|place| !is_read || can_be_code(&file.tree, place, &runs));
                 let named = named.map(|place| (text.from_utf16(place.start), place.end));
                 let mut named: Vec<_> = named.collect();
                 if is_member && !named.is_empty() {
@@ -143,8 +149,8 @@ fn is_read(tree: &Tree) -> bool {
     statements.any(|one| one.kind() == Kind::EXPORT_DECLARATION && one.end() == root.end())
 }
 
-/// Can a name at this place of a module be code?
-fn can_be_code(tree: &Tree, place: &Range<u32>, reach: Reach) -> bool {
+/// Can a name at this place of a module be code? `runs`: can somebody run this text?
+fn can_be_code(tree: &Tree, place: &Range<u32>, runs: &dyn Fn(Node) -> bool) -> bool {
     // Behind a mistake the tree can lack what stands there.
     if !tree.name_at(place.end).is_missing() || tree.has_mistake_in(0..place.end) {
         return true;
@@ -153,10 +159,29 @@ fn can_be_code(tree: &Tree, place: &Range<u32>, reach: Reach) -> bool {
     let tag = text.parent().child(Part::OpeningElement);
     if !tag.is_missing() {
         // In Astro a whole script can stand in braces, and for TypeScript that is a text, too.
-        return tag.child(Part::TagName).text() == "script";
+        return is_script(tag);
     }
-    // A browser runs some texts, and there it knows what holds for everyone: `{one && <b onclick="total()" />}`.
-    let attribute = Some(text.parent()).filter(|of| of.kind() == Kind::JSX_ATTRIBUTE);
-    let runs = |of: Node| mixed::can_run(&of.child(Part::Name).text(), &text.text());
-    reach.everyone && !text.is_missing() && attribute.is_none_or(runs)
+    !text.is_missing() && runs(text)
+}
+
+/// Is it the tag of a script?
+fn is_script(tag: Node) -> bool {
+    tag.child(Part::TagName).text() == "script"
+}
+
+/// Can a browser, or a library for its pages, run this text in the code of a file? There it knows what holds for
+/// everyone. It gets the values of attributes, as in `{one && <b onclick={"total()"} />}`, what is written as HTML, and
+/// scripts. All other texts are as in `cart.ts`: the path of an import, or a key for `t("cart.total")`. `made`: see
+/// `Modules::runs`.
+fn is_run(page: &SourceText, text: Node, made: &[Range<usize>]) -> bool {
+    let place = |at| page.from_utf16(at);
+    let around = [Kind::JSX_ATTRIBUTE, Kind::JSX_ELEMENT];
+    match text.above().find(|of| around.contains(&of.kind())) {
+        Some(of) if of.kind() == Kind::JSX_ATTRIBUTE => {
+            let value = &page.as_str()[place(of.begin())..place(of.end())];
+            mixed::can_run(&of.child(Part::Name).text(), value)
+        }
+        Some(element) => is_script(element.child(Part::OpeningElement)),
+        None => made.iter().any(|part| part.contains(&place(text.begin()))),
+    }
 }
