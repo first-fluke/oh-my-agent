@@ -40,6 +40,9 @@ pub enum Reach {
 /// The modules that have the symbol as their default export, and whether another one can hold one of them.
 type Defaults<'d> = (&'d Modules, &'d dyn Fn(&ProjectPath) -> bool);
 
+/// See [`Names::apart`].
+type Apart = HashMap<ProjectPath, BTreeSet<ProjectPath>>;
+
 /// The texts of a question and what their statements say.
 pub struct Texts<'q> {
     context: &'q Context,
@@ -119,7 +122,7 @@ pub struct Names {
     /// For some of the files: modules from which it can be had and that declare something for everyone, while it is
     /// certain of no project that it has both. When they are loaded together, the file sees what it does not see in
     /// truth.
-    pub apart: HashMap<ProjectPath, BTreeSet<ProjectPath>>,
+    pub apart: Apart,
     /// What nobody could read, and what can have to do with it: files, and the configs of those in which it
     /// can stand.
     pub open: Vec<Open>,
@@ -142,7 +145,7 @@ impl Names {
             foreign: HashMap::new(),
             for_everyone: false,
             speaking: BTreeSet::new(),
-            apart: HashMap::new(),
+            apart: Apart::new(),
             open: Vec::new(),
         }
     }
@@ -249,20 +252,17 @@ impl Finder<'_> {
             .retain(|at| !context.is_ignored(at) && !is_left_out(at));
         names.unimported.retain(|at| names.files.contains(at));
         if who != Reach::File {
-            let mut unsure = BTreeSet::new();
-            names.apart = self.apart(&names, &mut unsure)?;
-            names.open = self.open(&names, &unsure);
+            let (apart, unsure) = self.apart(&names)?;
+            names.apart = apart;
+            names.open = self.open(&names, unsure);
         }
         Ok(names)
     }
 
-    /// See [`Names::apart`]. `unsure` gets the files with the imports because of which it is not certain.
-    fn apart(
-        &self,
-        names: &Names,
-        unsure: &mut BTreeSet<ProjectPath>,
-    ) -> Result<HashMap<ProjectPath, BTreeSet<ProjectPath>>, Refusal> {
-        let mut apart: HashMap<_, BTreeSet<_>> = HashMap::new();
+    /// See [`Names::apart`], and the configs because of which it is not certain.
+    fn apart(&self, names: &Names) -> Result<(Apart, Vec<Open>), Refusal> {
+        let mut apart = Apart::new();
+        let mut unsure = Vec::new();
         let modules = names.through.files().iter();
         for module in modules.filter(|module| self.graph.speaks_for_everyone(module)) {
             let certain = Told::new(self, vec![module.clone()], true)?;
@@ -272,33 +272,49 @@ impl Finder<'_> {
                     continue;
                 }
                 if let Some((config, is_part)) = possible.both(file)? {
-                    unsure.extend(self.graph.unsure_in(config.as_deref(), is_part)?);
+                    let config = config.as_deref();
+                    let read = config.map(|config| self.configs.read(config));
+                    match read.filter(|config| config.is_vague()) {
+                        // Any file can belong to it, so what other configs say does not count.
+                        Some(config) => unsure.extend_from_slice(config.gaps()),
+                        None => {
+                            let files = self.graph.unsure_in(config, is_part)?.into_iter();
+                            unsure.extend(files.flat_map(|file| self.configs.open(&file)));
+                        }
+                    }
                 }
                 let modules = apart.entry(file.clone()).or_default();
                 modules.insert(module.clone());
             }
         }
-        Ok(apart)
+        Ok((apart, unsure))
     }
 
-    /// What nobody can read. A config counts where it alone says what an import path means. And for a symbol
-    /// that everyone sees it counts that it says which files a project has.
-    fn open(&self, names: &Names, unsure: &BTreeSet<ProjectPath>) -> Vec<Open> {
+    /// What nobody can read. A config counts where it alone says what an import path means, and that can be a module with
+    /// the symbol. And for a symbol that everyone sees it counts that it says which files a project has.
+    fn open(&self, names: &Names, unsure: Vec<Open>) -> Vec<Open> {
+        // Which files a project has says what a name means that nobody imports. A file that writes none of the names,
+        // because it only passes them on with `export * from "./cart"`, has no place where that counts.
         let is_vague = |file: &ProjectPath| {
             let config = self.configs.of(file);
-            config.is_some_and(|config| self.configs.read(&config).is_vague())
+            if !config.is_some_and(|config| self.configs.read(&config).is_vague()) {
+                return false;
+            }
+            let (mut called, text) = (names.of(file), self.texts.text(file));
+            called.remove(DEFAULT) && !names.defaults(file, text.as_str()).is_empty()
+                || Words::new(called.into_iter()).are_in(file, text.as_str())
         };
-        let mut open = self.graph.open().to_vec();
         // In a mixed file every place is open in any case.
         let files = names.files.iter().filter(|file| {
-            let is_unsure = self.graph.is_unsure(file) || names.for_everyone && is_vague(file);
+            let is_unsure =
+                self.graph.is_unsure(file, &names.through) || names.for_everyone && is_vague(file);
             is_unsure && !is_mixed(file)
         });
-        for file in files.chain(unsure.iter().filter(|_| names.for_everyone)) {
-            for gap in self.configs.open(file) {
-                if !open.contains(&gap) {
-                    open.push(gap);
-                }
+        let gaps = files.flat_map(|file| self.configs.open(file));
+        let mut open = self.graph.open().to_vec();
+        for gap in gaps.chain(unsure.into_iter().filter(|_| names.for_everyone)) {
+            if !open.contains(&gap) {
+                open.push(gap);
             }
         }
         open
@@ -668,18 +684,28 @@ impl Finder<'_> {
         {
             return files.iter().cloned().collect();
         }
-        let list: Vec<_> = words.collect();
-        let compiled: Vec<_> = list
-            .iter()
-            .map(|name| Word::new(name, Language::TypeScript))
-            .collect();
-        let has = |file: &&ProjectPath| {
-            let text = self.texts.text(file);
-            let mut others = list.iter().filter_map(|name| other_name(file, name));
-            compiled.iter().any(|word| word.is_in(text.as_str()))
-                || others.any(|other| text.as_str().contains(&other))
-        };
+        let words = Words::new(words);
+        let has = |file: &&ProjectPath| words.are_in(file, self.texts.text(file).as_str());
         self.graph.files().iter().filter(has).cloned().collect()
+    }
+}
+
+/// Names to look for in files.
+struct Words<'n>(Vec<(&'n str, Word<'n>)>);
+
+impl<'n> Words<'n> {
+    fn new(names: impl Iterator<Item = &'n str>) -> Self {
+        Self(
+            names
+                .map(|name| (name, Word::new(name, Language::TypeScript)))
+                .collect(),
+        )
+    }
+
+    /// Does the file write one of them, or what a template calls it?
+    fn are_in(&self, file: &ProjectPath, text: &str) -> bool {
+        let mut others = self.0.iter().filter_map(|(name, _)| other_name(file, name));
+        self.0.iter().any(|(_, word)| word.is_in(text)) || others.any(|other| text.contains(&other))
     }
 }
 

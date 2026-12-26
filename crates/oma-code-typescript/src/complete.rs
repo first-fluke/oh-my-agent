@@ -119,7 +119,7 @@ impl<'q> Complete<'q> {
         let programs = self.compiler.programs().iter();
         for ((program, inside), order) in programs.zip(&self.inside).zip(&self.orders) {
             let config = program.project().config.as_deref();
-            let has_gaps = config.is_some_and(|config| configs.read(config).blind().is_some());
+            let has_gaps = config.is_some_and(|config| configs.read(config).has_gaps());
             let mut is_same = true;
             for file in graph.files().iter().filter(|file| !is_mixed(file)) {
                 let is_inside = graph.has(config, true, file).unwrap();
