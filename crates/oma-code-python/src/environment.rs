@@ -19,7 +19,7 @@ use crate::missing::Missing;
 use crate::settings;
 use crate::setup::Step;
 use crate::tokens::{Kind, Tokens};
-use crate::ty::Seen;
+use crate::ty::{self, Seen};
 use crate::walk::{About, Unsure, Walk};
 
 /// The usual names of an environment beside the files it is for.
@@ -429,6 +429,8 @@ pub struct Checked {
     pub unsure: HashMap<ProjectPath, Unsure>,
     /// For these files it can help when other folders come first.
     pub again: HashSet<ProjectPath>,
+    /// It depends on files that were read on a guess. So it is right only when `ty` needed them, and nobody knows that.
+    pub is_guess: bool,
 }
 
 impl<'f> Environments<'f> {
@@ -657,11 +659,22 @@ impl<'f> Environments<'f> {
             names: &self.about.names | &seen.names,
             ..self.about
         };
-        let files = (&group.files | &seen.asked).into_iter();
-        let starts = files.map(|path| (path, false));
+        let files = &group.files | &seen.asked;
+        let unsure = |read: Option<&ty::Read>| {
+            let starts = files.iter().map(|path| (path.clone(), false));
+            let walk = Walk::new(&group.around, starts, &about, Some(&seen.used), read);
+            walk.unsure(&group.first)
+        };
         let read = seen.read.as_ref();
-        let walk = Walk::new(&group.around, starts, &about, Some(&seen.used), read);
-        let unsure = walk.unsure(&group.first);
+        let all = unsure(read);
+        // More files can only make more of it unsure.
+        let is_guess = !all.is_empty() && !seen.guessed.is_empty() && {
+            let read = read.into_iter().flatten();
+            let read = read.filter(|(path, _)| !seen.guessed.contains(*path));
+            let read = read.map(|(path, left_out)| (path.clone(), left_out.clone()));
+            all != unsure(Some(&read.collect()))
+        };
+        let unsure = all;
         let mut used = self.used.borrow_mut();
         used.extend(seen.used);
         let mut again = HashSet::new();
@@ -676,7 +689,11 @@ impl<'f> Environments<'f> {
             );
             again = walk.changed(&group.first);
         }
-        Checked { unsure, again }
+        Checked {
+            unsure,
+            again,
+            is_guess,
+        }
     }
 
     /// Has somebody installed a package of the repository in this environment?

@@ -107,6 +107,8 @@ pub struct Seen {
     /// All files of the project that it has read, each with the parts that it did not look at. Nothing when that says
     /// nothing, because others have a say in the answers as well.
     pub read: Option<Read>,
+    /// Those of them that another thread has read on a guess. Perhaps `ty` did not need them.
+    pub guessed: HashSet<ProjectPath>,
 }
 
 pub type Read = HashMap<ProjectPath, Vec<Range<usize>>>;
@@ -189,6 +191,7 @@ impl<'c> Ty<'c> {
             own: setup.options["configuration"].take(),
             is_steady,
             is_brief: setup.is_brief,
+            may_guess: setup.may_guess,
             limit_mb: context.limits().memory_mb,
             has_mb: own_memory_mb,
             free_mb,
@@ -219,17 +222,24 @@ impl<'c> Ty<'c> {
         }
         let followed = self.project().followed().into_iter();
         let used = followed.filter_map(|file| in_project(self.context, Path::new(&file)));
-        let used = used.collect();
+        let used: HashSet<_> = used.collect();
+        let mut guessed = HashSet::new();
         let read = self.project().read().map(|read| {
             let read = read.into_iter();
-            let read = read.filter_map(|(file, left_out)| {
-                Some((in_project(self.context, Path::new(&file))?, left_out))
+            let read = read.filter_map(|(file, read)| {
+                let path = in_project(self.context, Path::new(&file))?;
+                // Nobody follows an import on a guess.
+                if read.is_guess && !used.contains(&path) {
+                    guessed.insert(path.clone());
+                }
+                Some((path, read.left_out))
             });
             read.collect()
         });
         Ok(Seen {
             used,
             read,
+            guessed,
             asked: self.asked.clone(),
             names: self.names.clone(),
         })
@@ -803,6 +813,7 @@ mod tests {
             environment: None,
             installed: None,
             is_brief: false,
+            may_guess: false,
             temporary: vec![],
         }
     }
