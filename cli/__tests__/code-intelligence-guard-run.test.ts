@@ -123,6 +123,8 @@ describe("code-intelligence-guard run() — a search in a shell command", () => 
     'rg total "$PWD/web"',
     "echo $((1 + 2)); rg total web",
     "find -L web -name '*.ts'",
+    "find -f EXT/logs -f web -name '*.ts'",
+    "find -D stat web -name '*.ts'",
     // In a loop, in a condition, in a group.
     "for d in web api; do grep -rn total $d; done",
     "if grep -rq total web; then echo yes; fi",
@@ -156,6 +158,8 @@ describe("code-intelligence-guard run() — a search in a shell command", () => 
     "export X=$(make build) && rg total web",
     '[ "$(npm run lint | wc -l)" -gt 0 ] && rg total web',
     "X=`npm test`; rg total web",
+    "n=$((1 + $(npm test | wc -l))); rg total web",
+    "X=($(npm test)); rg total web",
     "for f in $(npm run -s list); do echo $f; done; rg total web",
     "echo <(npm test); rg total web",
     "case $(npm test) in ok) rg total web;; esac",
@@ -220,6 +224,8 @@ describe("code-intelligence-guard run() — a search in a shell command", () => 
     "find -L EXT/logs -name '*.log'",
     "find -E EXT/logs -regex '.*log'",
     "find -H -O3 EXT/logs -name '*.log'",
+    "find -E -f EXT/logs EXT/other -name '*.log'",
+    "find -D stat EXT/logs -name '*.log'",
     "rg total EXT/not-there-yet > EXT/out.txt",
     "npm run build && ! grep -rq localhost dist",
   ])("says nothing about %s", async (command) => {

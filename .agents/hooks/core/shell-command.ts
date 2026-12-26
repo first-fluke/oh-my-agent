@@ -170,20 +170,38 @@ class Reader {
   /** A part of a word in brackets or backticks, as it is written. */
   private inner(call: ShellCall): string {
     const from = this.at;
-    let lines: ShellCall[][];
+    let lines: ShellCall[][] = [];
     if (this.text[from] === "`") {
       const next = this.text.indexOf("`", from + 1);
       const end = next < 0 ? this.text.length : next;
       this.at = end + 1;
       lines = readCommandLine(this.text.slice(from + 1, end));
+    } else if (this.text.startsWith("$((", from)) {
+      this.sum(call);
     } else {
       this.at = this.text.indexOf("(", from) + 1;
       lines = this.pipelines(true);
+      // A list `x=(a b)` calls only what stands inside of its words.
+      if (this.text[from] === "(")
+        lines = lines.flat().flatMap(({ inner = [] }) => inner);
     }
-    const written = this.text.slice(from, this.at);
-    // A list `x=(a b)` and a sum `$((1 + 2))` call nothing.
-    if (/^(?:`|[$<>]\((?!\())/.test(written))
-      call.inner = [...(call.inner ?? []), ...lines];
-    return written;
+    if (lines.length > 0) call.inner = [...(call.inner ?? []), ...lines];
+    return this.text.slice(from, this.at);
+  }
+
+  /** To the end of a sum `$((1 + 2))`, which calls only its `$(…)`. */
+  private sum(call: ShellCall): void {
+    this.at++;
+    let open = 0;
+    do {
+      const [char = "", next = ""] = this.text.slice(this.at, this.at + 2);
+      if (char === "`" || (char === "$" && next === "(")) {
+        this.inner(call);
+        continue;
+      }
+      if (char === "(") open++;
+      if (char === ")") open--;
+      this.at++;
+    } while (open > 0 && this.at < this.text.length);
   }
 }

@@ -39,6 +39,8 @@ describe("readCommandLine", () => {
     ['a "$(b "c d" | e)" f', [[["a", '$(b "c d" | e)', "f"]]]],
     ["a `b; c` d", [[["a", "`b; c`", "d"]]]],
     ["a <(b | c) $((1 + 2))", [[["a", "<(b | c)", "$((1 + 2))"]]]],
+    // This is no block, and nothing is written into a file.
+    ["a $((1 << (2 > 1)))\nb", [[["a", "$((1 << (2 > 1)))"]], [["b"]]]],
     ["x=(a b) c", [[["x=(a b)", "c"]]]],
     // Groups and the words of the shell.
     ["(a; b | c) | d", [[[[["a"]], [["b"], ["c"]]], ["d"]]]],
@@ -93,7 +95,11 @@ describe("readCommandLine", () => {
     ["a `b", [[["b"]]]],
     ["a <(b) $(c) >(d)", [[["b"]], [["c"]], [["d"]]]],
     ['a > "$(b)"', [[["b"]]]],
-    // A sum, a list and the name of a function call nothing.
+    // A sum and a list call only what stands in there. A function calls nothing.
+    ["a $((1 + $(b | c) * (2 + `d`)))", [[["b"], ["c"]], [["d"]]]],
+    ['a "$(($(b) + $((1 + $(c)))))"', [[["b"]], [["c"]]]],
+    ["a $((1 + $(b)", [[["b"]]]],
+    ["x=(b $(c) $(d))", [[["c"]], [["d"]]]],
     ["a $((1 + 2))", undefined],
     ["x=(b c)", undefined],
     ["f() { b; }", undefined],
