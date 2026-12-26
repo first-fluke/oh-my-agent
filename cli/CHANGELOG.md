@@ -1,5 +1,12 @@
 # Changelog
 
+## [29.12.3](https://github.com/first-fluke/oh-my-agent/compare/cli-v29.12.2...cli-v29.12.3) (2026-12-26)
+
+
+### Bug Fixes
+
+* **cli:** send planning agents to a command that exists ([#1712](https://github.com/first-fluke/oh-my-agent/issues/1712)) ([2b8e8d0](https://github.com/first-fluke/oh-my-agent/commit/2b8e8d0f76e89da3ed771596dafb5a6d6751f885))
+
 ## [29.12.2](https://github.com/first-fluke/oh-my-agent/compare/cli-v29.12.1...cli-v29.12.2) (2026-12-26)
 
 
