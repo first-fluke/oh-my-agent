@@ -13,6 +13,7 @@ use crate::analyzer::{Analyzer, Finding, Said};
 use crate::paths;
 use crate::sdk::Sdk;
 use crate::settings::Settings;
+use crate::state::State;
 use crate::syntax::arena::Arena;
 use crate::syntax::ast::DirectiveKind;
 use crate::world::{F, World, found};
@@ -22,6 +23,10 @@ type Setup<'a> = [Option<&'a str>; 2];
 
 /// From so many files on, the server looks at their folder as a whole.
 const MANY: usize = 100;
+
+/// A file that is not there, beside an asked one. As the root it brings the settings of its folder and nothing else. The
+/// asked one would be worked on because it is a root, and once more because we ask about it.
+const NOTHING: &str = "oma-code-is-asking";
 
 pub fn diagnostics(context: &Context, texts: &[TextToCheck]) -> Answer<Vec<Checked>> {
     context.set_lasting("the analyzer still reads the SDK and the packages of this project");
@@ -56,7 +61,10 @@ pub fn diagnostics(context: &Context, texts: &[TextToCheck]) -> Answer<Vec<Check
         }
         let analyzer = match &mut started {
             Some(analyzer) => analyzer,
-            None => started.insert(Analyzer::start(context, &sdk, texts.len() >= MANY)?),
+            None => {
+                let state = State::of(sdk.number());
+                started.insert(Analyzer::start(context, &sdk, state, texts.len() >= MANY)?)
+            }
         };
         let made = settings.made.iter();
         let made: Vec<_> = made.map(|file| (file.path, world.text(file))).collect();
@@ -107,7 +115,12 @@ pub fn diagnostics(context: &Context, texts: &[TextToCheck]) -> Answer<Vec<Check
             if begun != Some(setup) {
                 let mut roots = files.iter().map(|(_, file)| file.path);
                 let on_disk = roots.clone().find(|path| Path::new(path).is_file());
-                let root = on_disk.or(roots.next()).unwrap_or_default();
+                let mut root = on_disk.or(roots.next()).unwrap_or_default();
+                let nothing = paths::join(paths::folder(root), NOTHING);
+                // Before Dart 3.3 the server waits for ever on Windows for a root that is not there.
+                if !cfg!(windows) || sdk.number() >= (3, 3) {
+                    root = &nothing;
+                }
                 analyzer.set_roots(&[root])?;
                 begun = Some(setup);
             }

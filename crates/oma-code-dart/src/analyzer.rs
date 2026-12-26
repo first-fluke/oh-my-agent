@@ -6,7 +6,7 @@ use std::collections::BTreeSet;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
-use std::{env, fs, thread};
+use std::{fs, thread};
 
 use oma_code_core::{Context, Notice, Protocol, Reason, Refusal, Server, Severity};
 use rustc_hash::FxHashMap;
@@ -15,6 +15,7 @@ use serde_json::{Map, Value, json};
 
 use crate::paths;
 use crate::sdk::Sdk;
+use crate::state::{self, State};
 
 /// The memory for a few files of an app.
 const USUAL_MB: u32 = 300;
@@ -71,6 +72,7 @@ struct Work {
 
 pub struct Analyzer {
     server: Server,
+    state: Option<State>,
     failures: Vec<String>,
     is_busy: bool,
 }
@@ -80,7 +82,12 @@ impl Analyzer {
     ///
     /// # Errors
     /// The SDK has no server, or it does not start.
-    pub fn start(context: &Context, sdk: &Sdk, for_folders: bool) -> Result<Self, Refusal> {
+    pub fn start(
+        context: &Context,
+        sdk: &Sdk,
+        state: Option<State>,
+        for_folders: bool,
+    ) -> Result<Self, Refusal> {
         let mut command = sdk.analysis_server()?;
         command.args(["--protocol=analyzer", "--client-id=oma-code"]);
         command.arg("--suppress-analytics");
@@ -94,10 +101,14 @@ impl Analyzer {
                 command.arg("--no-with-fine-dependencies");
             }
         }
+        if let Some(view) = state.as_ref().filter(|state| state.is_view()) {
+            command.env(state::NAMED, view.folder());
+        }
         command.current_dir(context.root().path());
         let server = Server::start(context, command, USUAL_MB, Protocol::Dart)?;
         Ok(Analyzer {
             server,
+            state,
             failures: Vec::new(),
             is_busy: false,
         })
@@ -280,12 +291,21 @@ impl Analyzer {
     /// again for the next question. For Flutter these are thousands of small files: a moment, but half a minute on
     /// Windows.
     pub fn finish(mut self, context: &Context) {
-        context.afterwards(move |_| {
-            if let Some(cache) = cache() {
+        context.afterwards(move |_| self.write_all());
+    }
+
+    /// Waits until the server has written everything. It is of no use afterwards.
+    pub fn write_all(&mut self) {
+        match &self.state {
+            // It answers when it is done.
+            Some(state) if state.is_view() => drop(self.tell("server.shutdown", &Value::Null)),
+            Some(state) => {
+                let cache = state.cache();
                 let end = format!("-temp-{}", self.server.process().id());
                 wait_for_files(&cache, &end, || self.is_free().is_ok());
             }
-        });
+            None => {}
+        }
     }
 
     /// Waits until the server has nothing else to do.
@@ -317,18 +337,6 @@ fn severity<'d, D: Deserializer<'d>>(from: D) -> Result<Severity, D::Error> {
         "WARNING" => Severity::Warning,
         _ => Severity::Error,
     })
-}
-
-/// The folder of the server's cache.
-fn cache() -> Option<PathBuf> {
-    let named = env::var_os("ANALYZER_STATE_LOCATION_OVERRIDE").map(PathBuf::from);
-    let home = if cfg!(windows) {
-        "LOCALAPPDATA"
-    } else {
-        "HOME"
-    };
-    let usual = || Some(PathBuf::from(env::var_os(home)?).join(".dartServer"));
-    Some(named.or_else(usual)?.join(".analysis-driver"))
 }
 
 /// The files in a folder whose names end like this.

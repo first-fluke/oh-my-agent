@@ -68,6 +68,8 @@ impl Sdk {
         })?;
         let mut command = Command::new(program);
         command
+            // Half as many MB for new objects as usual. Every server fills them, and a few files need no more.
+            .arg("--new_gen_semi_max_size=8")
             .arg(snapshot)
             .arg(format!("--dart-sdk={}", self.folder));
         Ok(command)

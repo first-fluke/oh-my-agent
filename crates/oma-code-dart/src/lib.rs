@@ -16,6 +16,7 @@ mod refs;
 mod scope;
 mod sdk;
 mod settings;
+mod state;
 pub mod syntax;
 #[cfg(test)]
 mod testing;

@@ -4,8 +4,8 @@ One small program that answers questions about code: where a symbol is used, whe
 the compiler says about a file, which lines contain a text. It answers for TypeScript, JavaScript, Python
 and Dart, and searches text in every file. A question starts what it needs and ends it again: there is no
 daemon, no index, no cache on disk and no file watcher. Only the analysis server of a Dart SDK keeps a cache of
-its own in `~/.dartServer`, as it does for every editor, and the files with the types of Python that an answer names
-stay in the temporary folder.
+its own in `~/.dartServer`, as it does for every editor. In the temporary folder stay links to that cache, and the files
+with the types of Python that an answer names.
 
 OMA fetches it at install and update. Coding agents ask it over MCP. OMA itself asks it which errors an edit has
 brought, and `oma code check` asks it what is wrong in a Dart package: see
@@ -105,6 +105,12 @@ at a time goes on after that, for work that lasts or that was left for `afterwar
 the first time. Without that it leaves the place out and says nothing. So each `ty` gets an empty cache in the temporary
 folder, which goes away with it. A file that an answer names has to stay: it is copied to
 `oma-code-<user>/types/<version>` there, and has the same path in every answer.
+
+When the analysis server of Dart starts, it looks at every file of its cache to remove the oldest of them. With a few apps
+these are 20,000 files. So it gets a folder with links to the folders of its cache, which nobody can list: it finds
+nothing to look at, and reads and writes in its cache as before. The links stay in `oma-code-<user>/dart` in the temporary
+folder. One server in 32 gets the cache itself and tidies it up. So does every server on Windows, for root, of another
+Dart than 3.14, and when a file cannot be moved from the temporary folder into the cache, because it is on another disk.
 
 ## Ask it
 
