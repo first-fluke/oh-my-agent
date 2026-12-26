@@ -17,7 +17,7 @@ use memchr::memmem::Finder;
 use memchr::{memchr_iter, memchr2_iter, memchr3_iter};
 use oma_code_core::{Answer, Context, Language, Open, ProjectPath, Refusal, SourceText, Word};
 
-use crate::config::{Built, Configs};
+use crate::config::{Built, Config, Configs};
 use crate::disk::{
     Disk, bare, folder, is_below, is_declaration, is_in_output, is_installed, join, name,
 };
@@ -358,6 +358,8 @@ pub struct Graph<'q> {
     /// What an import path without a dot in front can mean, by `paths` or `typeRoots` of any config:
     /// patterns, and the paths from the root that they stand for.
     aliases: Aliases,
+    /// The same of one config, once somebody has asked for it.
+    own_aliases: RefCell<HashMap<Rc<str>, Rc<Aliases>>>,
     /// Has a config `moduleSuffixes`?
     has_suffixes: bool,
     /// All files, in the order of their paths. The number of a file is its place here.
@@ -393,7 +395,7 @@ pub struct Graph<'q> {
     others: BTreeMap<String, Importers>,
     /// Files that import a package with many declaration files behind its entry.
     large: OnceCell<Vec<usize>>,
-    leads: RefCell<HashMap<String, Rc<[String]>>>,
+    leads: RefCell<HashMap<String, Rc<Leads>>>,
     /// How the compiler reads the files of a project, once somebody has asked for that project.
     orders: Projects<Rc<Order>>,
     around: Projects<Rc<Ambient>>,
@@ -443,6 +445,7 @@ impl<'q> Graph<'q> {
             own,
             configs,
             aliases: Aliases::new(aliases(disk, configs)),
+            own_aliases: RefCell::default(),
             has_suffixes: configs.all().any(has_suffixes),
             unsure: BTreeMap::new(),
             files: Vec::new(),
@@ -600,13 +603,12 @@ impl<'q> Graph<'q> {
         for (spec, files) in std::mem::take(&mut graph.others) {
             let written = Written::Other(spec.clone());
             let keys = graph.keys(&written);
-            let named: Vec<_> = keys.iter().filter_map(|key| graph.known.get(key)).collect();
-            if named.is_empty() {
+            if !keys.iter().any(|key| graph.known.contains_key(key)) {
                 elsewhere.insert(spec.clone());
             }
-            if !named.iter().any(|named| named.is_written) {
+            if graph.leads(&spec).found < Found::Everywhere {
                 for (file, sort) in files.iter().filter(|(_, sort)| **sort > Sort::Text) {
-                    for key in graph.lost(&written, &graph.files[*file]) {
+                    for key in graph.missed(&written, &graph.files[*file]) {
                         add(graph.importers.entry(key).or_default(), *file, *sort);
                     }
                 }
@@ -655,7 +657,10 @@ impl<'q> Graph<'q> {
         let folders = gaps.iter().filter_map(|config| config.blind());
         let folders = folders.map(|folder| self.disk.inside(folder).unwrap_or(ProjectPath::root()));
         let mut keys: Vec<_> = folders.map(|folder| within(folder.as_str())).collect();
-        if keys.is_empty() && !gaps.iter().any(|config| config.begins_anywhere()) {
+        // A file can have one config of each kind: that of its project, and another one that was asked before that.
+        let others = gaps.iter().filter(|config| config.begins_anywhere());
+        let others: Vec<_> = others.collect();
+        if keys.is_empty() && others.is_empty() {
             return None;
         }
         // To see which imports are free costs more, and most projects have no gaps.
@@ -666,10 +671,25 @@ impl<'q> Graph<'q> {
                 Written::Other(spec) if *sort > Sort::Text => Some(spec),
                 _ => None,
             });
-        let mut free = free.filter(|spec| is_free(self.own, spec, path)).peekable();
-        free.peek()?;
-        if keys.is_empty() {
-            keys.extend(free.flat_map(|spec| self.ending_with(spec)));
+        let free = free.filter(|spec| is_free(self.own, spec, path));
+        let free: Vec<_> = free.collect();
+        if free.is_empty() {
+            return None;
+        }
+        let is_there = |lead: &String| {
+            let lead = self.disk.inside(lead);
+            lead.is_some_and(|lead| self.is_there(&key(lead.as_str())))
+        };
+        for config in others {
+            for spec in &free {
+                keys.extend(self.ending_with(spec));
+                // Its own `paths` begin elsewhere, too, when nothing is where they lead.
+                let spec = without_file_ending(spec);
+                if !config.leads(spec).iter().any(is_there) {
+                    let ends = config.ends(spec);
+                    keys.extend(ends.iter().flat_map(|end| self.ending_with(end)));
+                }
+            }
         }
         (!keys.is_empty()).then_some(keys)
     }
@@ -720,7 +740,7 @@ impl<'q> Graph<'q> {
                 }
             }
             Written::Other(spec) | Written::Types(spec) | Written::Runtime(spec) => {
-                (self.leads(spec).to_vec(), spec.as_str())
+                (self.leads(spec).keys.clone(), spec.as_str())
             }
         };
         let fits = |(begin, end): &&(String, String)| {
@@ -752,25 +772,26 @@ impl<'q> Graph<'q> {
                 vec![self.source_of(path).to_owned()]
             }
             Written::Other(spec) if self.own.folder(package(spec)).is_some() => {
-                let leads = self.leads(spec);
-                let mut lost: Vec<_> = leads.iter().filter(|key| is_whole(key)).cloned().collect();
                 // Another package with this name can be installed.
-                if !lost.is_empty() && self.own.is_elsewhere(spec, importer) {
-                    lost.clear();
+                if !self.is_missing(spec, importer) || self.own.is_elsewhere(spec, importer) {
+                    return Vec::new();
                 }
-                return lost;
+                let leads = self.leads(spec);
+                let whole = leads.guesses.iter().filter(|key| is_whole(key));
+                return whole.cloned().collect();
             }
             Written::Other(spec) => {
                 // `*` stands for every package, too.
-                let targets = self.aliases.targets(without_file_ending(spec));
-                let targets = targets.iter().filter(|(is_free, _)| !is_free);
-                let targets = targets.map(|(_, target)| target.clone());
-                let inner = spec.starts_with('#');
-                let inner = inner.then(|| self.own.inner(spec, importer));
-                let inner = inner.into_iter().flatten();
-                let inner = inner.filter_map(|path| self.disk.inside(&path));
-                let all = targets.chain(inner.map(|path| path.as_str().to_owned()));
-                all.map(|path| key(&path)).collect()
+                let paths = |leads: &[Lead]| -> Vec<_> {
+                    let leads = leads.iter().filter(|(length, _)| *length > 0);
+                    leads.map(|(_, path)| key(path)).collect()
+                };
+                let all = paths(&self.aliases.targets(without_file_ending(spec)));
+                if all.is_empty() && !spec.starts_with('#') {
+                    return all;
+                }
+                let own = paths(&self.leads_in(spec, importer));
+                if own.is_empty() { all } else { own }
             }
             _ => Vec::new(),
         };
@@ -794,6 +815,79 @@ impl<'q> Graph<'q> {
             [all_of(self.home(path)), within(beside.unwrap_or(""))]
         });
         keys.collect()
+    }
+
+    /// The keys that an import path has in this file beside those that it has in every one: what [`lost`](Self::lost)
+    /// says. When it leads to a source, but only in the files of another project, it can mean here what it would mean
+    /// without that project.
+    fn missed(&self, written: &Written, importer: &ProjectPath) -> Vec<String> {
+        let Written::Other(spec) = written else {
+            return self.lost(written, importer);
+        };
+        if !self.is_missing(spec, importer) {
+            return Vec::new();
+        }
+        let mut keys = self.lost(written, importer);
+        let leads = self.leads(spec);
+        if leads.found == Found::Somewhere && !self.own.is_elsewhere(spec, importer) {
+            keys.extend(leads.guesses.iter().cloned());
+        }
+        keys
+    }
+
+    /// Does an import path without a dot in front lead to no source in this file? What the config of another project
+    /// says about it does not count: in `apps/web` the path `@/cart` means another file than in `apps/shop`.
+    fn is_missing(&self, spec: &str, importer: &ProjectPath) -> bool {
+        match self.leads(spec).found {
+            Found::Everywhere => false,
+            Found::Nowhere => true,
+            Found::Somewhere => {
+                let mut leads = self.leads_in(spec, importer).into_iter();
+                !leads.any(|(_, path)| self.is_written(&key(&path)))
+            }
+        }
+    }
+
+    /// Where an import path without a dot in front leads by the config of the project that has this file, and for
+    /// `#inner` by the next `package.json`, whether something is there or not. Empty when these say nothing about it.
+    fn leads_in(&self, spec: &str, importer: &ProjectPath) -> Vec<Lead> {
+        let spec = without_file_ending(spec.trim_end_matches('/'));
+        let projects = self.configs.projects_of(importer);
+        let by_config = projects.iter();
+        let mut leads: Vec<_> = by_config
+            .flat_map(|config| self.leads_by(config, spec))
+            .collect();
+        if spec.starts_with('#') {
+            let inner = self.own.inner(spec, importer).into_iter();
+            let inner = inner.filter_map(|path| self.disk.inside(&path));
+            leads.extend(inner.map(|path| (spec.len(), path.as_str().to_owned())));
+        }
+        leads
+    }
+
+    /// Where one config leads with an import path: by the pattern with the longest text in front of its star, as the
+    /// compiler does.
+    fn leads_by(&self, config: &Rc<str>, spec: &str) -> Vec<Lead> {
+        let known = self.own_aliases.borrow().get(config).cloned();
+        let aliases = known.unwrap_or_else(|| {
+            let read = self.configs.read(config);
+            let aliases = aliases_in(self.disk, &read).collect();
+            let aliases = Rc::new(Aliases::new(aliases));
+            let mut own = self.own_aliases.borrow_mut();
+            own.insert(config.clone(), aliases.clone());
+            aliases
+        });
+        let targets = aliases.targets(spec);
+        let longest = targets.iter().map(|(length, _)| *length).max();
+        let best = targets
+            .iter()
+            .filter(|(length, _)| Some(*length) == longest);
+        best.cloned().collect()
+    }
+
+    /// Is there a file with this key that somebody has written?
+    fn is_written(&self, key: &str) -> bool {
+        self.known.get(key).is_some_and(|named| named.is_written)
     }
 
     /// All folders in which there is something, in lower case.
@@ -907,44 +1001,57 @@ impl<'q> Graph<'q> {
             && homes.any(|at| at == home || home.is_empty() || is_below(at, home))
     }
 
-    /// The keys that an import path without a dot in front stands for.
-    fn leads(&self, spec: &str) -> Rc<[String]> {
+    /// What an import path without a dot in front stands for, whoever writes it.
+    fn leads(&self, spec: &str) -> Rc<Leads> {
         let spec = without_file_ending(spec.trim_end_matches('/'));
         if let Some(known) = self.leads.borrow().get(spec) {
             return known.clone();
         }
         let by_config = self.aliases.targets(spec);
-        let by_config = by_config.iter().map(|(_, target)| target.clone());
+        let by_config = by_config.iter().map(|(_, path)| key(path));
         let own = self.own.leads(spec);
         let own = own.iter().filter_map(|path| self.disk.inside(path));
-        let all = by_config.chain(own.map(|path| path.as_str().to_owned()));
-        let mut keys: Vec<_> = all
-            .map(|path| key(&path))
-            .filter(|path| self.known.contains_key(path))
-            .collect();
-        if !keys.iter().any(|key| self.known[key].is_written) {
+        let own: Vec<_> = own.map(|path| key(path.as_str())).collect();
+        // For `#inner` every package has its own `package.json`.
+        let is_for_all = !spec.starts_with('#') && own.iter().any(|key| self.is_written(key));
+        let all = by_config.chain(own);
+        let mut keys: Vec<_> = all.filter(|path| self.known.contains_key(path)).collect();
+        let found = match keys.iter().any(|key| self.is_written(key)) {
+            _ if is_for_all => Found::Everywhere,
+            true => Found::Somewhere,
+            false => Found::Nowhere,
+        };
+        let mut guesses = Vec::new();
+        if found < Found::Everywhere {
             let home = self.own.folder(package(spec));
             if let Some(home) = home.and_then(|home| self.disk.inside(&home)) {
                 // Nobody knows from what it was made, but that is in the package.
-                keys.push(within(home.as_str()));
+                guesses.push(within(home.as_str()));
             } else {
                 let homes = self.own.nameless(package(spec)).iter();
                 let homes = homes.filter_map(|home| self.disk.inside(home));
-                keys.extend(homes.map(|home| within(home.as_str())));
-                keys.push(vague("", bare(spec)));
+                guesses.extend(homes.map(|home| within(home.as_str())));
+                guesses.push(vague("", bare(spec)));
             }
+        }
+        if found == Found::Nowhere {
+            keys.extend(guesses.iter().cloned());
         }
         // It can name several modules, and then only the compiler knows which one an import means.
         let behind = self.own.behind(spec);
         let behind = behind.iter().filter_map(|path| self.disk.inside(path));
         keys.extend(behind.map(|path| key(bare(path.as_str()))));
         for other in self.own.renamed(spec) {
-            keys.extend(self.leads(&other).iter().cloned());
+            keys.extend(self.leads(&other).keys.iter().cloned());
         }
-        let keys: Rc<[String]> = keys.into();
+        let found = Rc::new(Leads {
+            keys,
+            found,
+            guesses,
+        });
         let mut leads = self.leads.borrow_mut();
-        leads.insert(spec.to_owned(), keys.clone());
-        keys
+        leads.insert(spec.to_owned(), found.clone());
+        found
     }
 
     /// Can an import of this file lead to one of these modules because nobody can read all of its config?
@@ -1060,7 +1167,7 @@ impl<'q> Graph<'q> {
     pub fn means(&self, spec: &str, importer: &ProjectPath, modules: &Modules) -> bool {
         let written = Written::new(spec, importer);
         let mut keys = self.keys(&written);
-        keys.extend(self.lost(&written, importer));
+        keys.extend(self.missed(&written, importer));
         if let (Written::Other(spec), Some(blind)) = (&written, self.unsure.get(importer))
             && is_free(self.own, spec, importer)
         {
@@ -1272,12 +1379,12 @@ fn add(importers: &mut Importers, file: usize, sort: Sort) {
 }
 
 /// What an import path stands for by a pattern of a config, if it fits.
-fn target((pattern, target): &(String, String), spec: &str) -> Option<String> {
+fn target((pattern, target): &(String, String), spec: &str) -> Option<Lead> {
     match pattern.split_once('*') {
-        None => (without_file_ending(pattern) == spec).then(|| target.clone()),
+        None => (without_file_ending(pattern) == spec).then(|| (usize::MAX, target.clone())),
         Some((begin, end)) => {
             let star = spec.strip_prefix(begin)?.strip_suffix(end)?;
-            Some(target.replace('*', star))
+            Some((begin.len(), target.replace('*', star)))
         }
     }
 }
@@ -1312,19 +1419,41 @@ fn is_free(own: &Own, spec: &str, file: &ProjectPath) -> bool {
 fn aliases(disk: &Disk, configs: &Configs) -> BTreeSet<(String, String)> {
     let mut out = BTreeSet::new();
     for config in configs.all() {
-        let config = configs.read(&config);
-        for (pattern, targets) in config.paths() {
-            // `inside` refuses no star: to it a pattern is a path like any other.
-            let targets = targets.iter().filter_map(|target| disk.inside(target));
-            out.extend(targets.map(|target| (pattern.clone(), target.as_str().to_owned())));
-        }
-        let roots = config
-            .texts("typeRoots")
-            .filter(|root| !root.contains("/node_modules/"));
-        let roots = roots.filter_map(|root| disk.inside(&join(root, "*")));
-        out.extend(roots.map(|root| ("*".to_owned(), root.as_str().to_owned())));
+        out.extend(aliases_in(disk, &configs.read(&config)));
     }
     out
+}
+
+/// The same of one config.
+fn aliases_in(disk: &Disk, config: &Config) -> impl Iterator<Item = (String, String)> {
+    let paths = config.paths().iter().flat_map(|(pattern, targets)| {
+        // `inside` refuses no star: to it a pattern is a path like any other.
+        let targets = targets.iter().filter_map(|target| disk.inside(target));
+        targets.map(|target| (pattern.clone(), target.as_str().to_owned()))
+    });
+    let roots = config
+        .texts("typeRoots")
+        .filter(|root| !root.contains("/node_modules/"));
+    let roots = roots.filter_map(|root| disk.inside(&join(root, "*")));
+    paths.chain(roots.map(|root| ("*".to_owned(), root.as_str().to_owned())))
+}
+
+/// What an import path without a dot in front means by all configs and packages of the repository.
+struct Leads {
+    /// The keys of all that is there, and the guesses when nobody has a source for it.
+    keys: Vec<String>,
+    found: Found,
+    /// The keys of all that it can mean where it leads to no source.
+    guesses: Vec<String>,
+}
+
+/// In which files does an import path without a dot in front lead to a source?
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum Found {
+    Nowhere,
+    /// That depends on the config or, for `#inner`, on the package of the file with the import.
+    Somewhere,
+    Everywhere,
 }
 
 /// What import paths without a dot in front can mean by the configs. The same few hundred patterns are asked about each
@@ -1342,8 +1471,10 @@ struct Aliases {
     known: RefCell<HashMap<String, Targets>>,
 }
 
-/// What a path stands for, and whether the pattern begins with its star. Such a one fits every package, too.
-type Targets = Rc<[(bool, String)]>;
+/// How much text stands in front of the star of a pattern, and the path from the root to which it leads. One that
+/// begins with its star fits every package, too.
+type Lead = (usize, String);
+type Targets = Rc<[Lead]>;
 
 impl Aliases {
     fn new(all: BTreeSet<(String, String)>) -> Self {
@@ -1377,11 +1508,10 @@ impl Aliases {
             .filter_map(|length| self.begun.get(spec.get(..*length)?));
         let places = begun.chain(self.whole.get(spec)).flatten();
         let places: BTreeSet<_> = places.copied().collect();
-        let targets = places.into_iter().filter_map(|place| {
-            let alias = &self.all[place];
-            Some((alias.0.starts_with('*'), target(alias, spec)?))
-        });
-        let targets: Targets = targets.collect();
+        let targets = places.into_iter();
+        let targets: Targets = targets
+            .filter_map(|place| target(&self.all[place], spec))
+            .collect();
         self.known
             .borrow_mut()
             .insert(spec.to_owned(), targets.clone());
@@ -2585,6 +2715,115 @@ mod tests {
         });
     }
 
+    /// Which file `@/cart` means says the config of the file with the import, whatever that of another app says.
+    #[test]
+    fn a_path_that_leads_somewhere_only_in_other_projects() {
+        let own = r#"{"compilerOptions": {"paths": {"@/*": ["./*"], "@/ui/*": ["./parts/*"]}}}"#;
+        let files = [
+            ("shop/tsconfig.json", own),
+            (
+                "shop/package.json",
+                r##"{"name": "shop", "imports": {"#lib/*": "./lib/*.ts"}}"##,
+            ),
+            ("shop/cart.ts", ""),
+            ("shop/lib/cart.ts", ""),
+            ("shop/ui/box.ts", ""),
+            (
+                "shop/a.ts",
+                "import { sum } from '@/cart'; import { rate } from '#lib/cart'",
+            ),
+            // The compiler takes only the pattern that fits best.
+            ("shop/b.ts", "import { Box } from '@/ui/box'"),
+            ("web/tsconfig.json", own),
+            (
+                "web/package.json",
+                r##"{"name": "web", "imports": {"#lib/*": "./lib/*.ts"}}"##,
+            ),
+            ("web/basket.ts", ""),
+            ("web/a.ts", "import { sum } from '@/cart'"),
+            ("web/b.ts", "import { rate } from '#lib/cart'"),
+            ("web/c.ts", "import { sum } from '@/basket'"),
+            // Its config says nothing about the path.
+            ("plain/tsconfig.json", "{}"),
+            ("plain/deep/cart.ts", ""),
+            ("plain/a.ts", "import { sum } from '@/cart'"),
+            // Only the one to which this config refers does, and nobody lists a file like `b.vue`.
+            (
+                "parts/tsconfig.json",
+                r#"{"files": [], "references": [{"path": "./all.json"}]}"#,
+            ),
+            ("parts/all.json", own),
+            ("parts/cart.ts", ""),
+            ("parts/a.ts", "import { sum } from '@/cart'"),
+            (
+                "parts/b.vue",
+                "<script>import { sum } from '@/cart'</script>",
+            ),
+        ];
+        with_graph(&Project::new(&files), "", |graph| {
+            for (spec, file, is_lost) in [
+                ("@/cart", "shop/a.ts", false),
+                ("#lib/cart", "shop/a.ts", false),
+                ("@/ui/box", "shop/b.ts", true),
+                ("@/cart", "web/a.ts", true),
+                ("#lib/cart", "web/b.ts", true),
+                ("@/basket", "web/c.ts", false),
+                ("@/cart", "plain/a.ts", false),
+                ("@/cart", "parts/a.ts", false),
+                ("@/cart", "parts/b.vue", false),
+            ] {
+                let found = graph.is_lost(spec, &path(file));
+                assert_eq!(found, is_lost, "{spec} in {file}");
+            }
+        });
+        let lost = ["web/a.ts", "web/b.ts", "web/c.ts"];
+        assert_eq!(importers(&files, "web/basket.ts"), lost);
+        // What leads to nothing can mean every file of that name, too.
+        let named = ["plain/a.ts", "web/a.ts", "web/b.ts"];
+        assert_eq!(importers(&files, "plain/deep/cart.ts"), named);
+        // Without the app that has files with these names it is the same.
+        let others = files.iter().filter(|(path, _)| !path.starts_with("shop/"));
+        let others: Vec<_> = others.copied().collect();
+        assert_eq!(importers(&others, "web/basket.ts"), lost);
+        assert_eq!(importers(&others, "plain/deep/cart.ts"), named);
+    }
+
+    /// The config that an editor opens refers to two others, and of each one a part is not there.
+    #[test]
+    fn a_file_with_two_configs_that_lack_something() {
+        let files = [
+            (
+                "web/tsconfig.json",
+                r#"{"files": [], "references": [{"path": "./kit.json"}, {"path": "./own.json"}]}"#,
+            ),
+            (
+                "web/kit.json",
+                r#"{"extends": "@kit/base", "include": ["kit"]}"#,
+            ),
+            (
+                "web/own.json",
+                r#"{"extends": "./made.json", "include": ["src"], "compilerOptions": {"paths": {"@libs/*": ["libs/*/src"]}}}"#,
+            ),
+            ("web/package.json", r#"{"name": "web"}"#),
+            ("web/src/a.ts", "import { sum } from 'shared/cart'"),
+            ("web/src/b.ts", "import { sum } from '@libs/ui'"),
+            ("web/other.ts", ""),
+            ("packages/shared/cart.ts", ""),
+            ("libs/ui/src/index.ts", ""),
+        ];
+        // The first config can say anything about the files in its folder.
+        assert_eq!(
+            importers(&files, "web/other.ts"),
+            ["web/src/a.ts", "web/src/b.ts"]
+        );
+        // And the `paths` of the second one can begin anywhere.
+        assert_eq!(
+            importers(&files, "packages/shared/cart.ts"),
+            ["web/src/a.ts"]
+        );
+        assert_eq!(importers(&files, "libs/ui/src/index.ts"), ["web/src/b.ts"]);
+    }
+
     /// Only a compiler that is told of such endings takes one of these files.
     #[test]
     fn a_file_for_one_platform() {
@@ -2650,7 +2889,7 @@ mod tests {
             let expected: Vec<_> = aliases
                 .all
                 .iter()
-                .filter_map(|alias| Some((alias.0.starts_with('*'), target(alias, spec)?)))
+                .filter_map(|alias| target(alias, spec))
                 .collect();
             assert_eq!(&*aliases.targets(spec), &expected, "{spec}");
         }
