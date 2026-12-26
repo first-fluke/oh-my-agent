@@ -508,6 +508,8 @@ pub struct File {
     pub path: Option<ProjectPath>,
     pub tree: Tree,
     guards: OnceCell<Guards>,
+    /// The nodes of names for which somebody has asked, by their places in UTF-16 units.
+    touched: RefCell<HashMap<u32, P<tsrs_ast::Node>>>,
 }
 
 impl File {
@@ -517,6 +519,7 @@ impl File {
             path,
             tree: Tree::new(parsed),
             guards: OnceCell::new(),
+            touched: RefCell::default(),
         })
     }
 
@@ -533,6 +536,19 @@ impl File {
     pub fn guards(&self) -> &Guards {
         self.guards.get_or_init(|| Guards::read(&self.tree))
     }
+
+    /// The node of the name at a place. The way down from the whole file is long, and many ask for the same names.
+    fn touched(&self, place: u32) -> P<tsrs_ast::Node> {
+        let mut known = self.touched.borrow_mut();
+        let find = || touched(self.tree.parsed().file, place);
+        *known.entry(place).or_insert_with(find)
+    }
+}
+
+/// The node of the name at a place, which is given in UTF-16 units.
+fn touched(file: P<SourceFile>, place: u32) -> P<tsrs_ast::Node> {
+    let place = file.get_position_map().utf16_to_utf8(place);
+    tsrs_astnav::get_touching_property_name(file, place)
 }
 
 pub struct Compiler<'q> {
@@ -612,11 +628,14 @@ impl<'q> Compiler<'q> {
     pub fn load(&mut self, level: Level, projects: Vec<Project>) -> Result<(), Failure> {
         let is_apart = projects.iter().any(|project| project.separate);
         let is_too_much = is_apart || self.is_too_much(level);
+        let mut known = std::mem::take(self.files.get_mut());
         self.close();
         if is_too_much {
+            known.clear();
             self.engine.clear();
         }
         if !self.engine.reserve(level.usual_mb()) {
+            known.clear();
             self.restart(level)?;
         }
         for project in &projects {
@@ -651,6 +670,13 @@ impl<'q> Compiler<'q> {
                 files: OnceCell::new(),
             });
         }
+        // What somebody has found out about a file holds as long as a project has the same tree of it.
+        let (programs, paths) = (&self.programs, &self.paths);
+        known.retain(|parsed, file| {
+            let has_it = |one: &Program| one.loaded.parsed(*parsed).is_some();
+            programs.iter().any(has_it) && file.path.as_ref() == paths.get(&file.key)
+        });
+        self.files = RefCell::new(known);
         // The next load can have the texts of these.
         self.hidden = self.given.emptied();
         self.engine.tidy();
@@ -1007,12 +1033,6 @@ impl<'c> Checker<'c> {
         node.ok_or_else(|| NoAnswer::Failed(format!("{} has no such node", file.key)))
     }
 
-    /// The node of the name at a place, which is given in UTF-16 units.
-    fn touched(file: P<SourceFile>, place: u32) -> P<tsrs_ast::Node> {
-        let place = file.get_position_map().utf16_to_utf8(place);
-        tsrs_astnav::get_touching_property_name(file, place)
-    }
-
     /// See [`Compiler::decide`].
     ///
     /// # Errors
@@ -1047,7 +1067,7 @@ impl<'c> Checker<'c> {
                 let file = self.parsed(&self.compiler.key(path))?;
                 self.ask("symbols", |checker| {
                     let symbols = places.iter().map(|place| {
-                        let node = Self::touched(file, place.start);
+                        let node = touched(file, place.start);
                         let symbol = checker.get_symbol_at_location_exported(node);
                         symbol.map(|symbol| self.symbol(symbol))
                     });
@@ -1060,9 +1080,12 @@ impl<'c> Checker<'c> {
     }
 
     pub fn symbol_at(&self, file: &File, position: u32) -> Reply<Option<Symbol>> {
-        let file = self.parsed(&file.key)?;
-        let node = Self::touched(file, position);
+        let own = self.parsed(&file.key)?;
         let found = self.ask("symbol", |checker| {
+            let node = match own == file.tree.parsed().file {
+                true => file.touched(position),
+                false => touched(own, position),
+            };
             checker.get_symbol_at_location_exported(node)
         })?;
         Ok(found.map(|symbol| self.symbol(symbol)))
@@ -1768,6 +1791,53 @@ mod tests {
             (Level::Everything, true),
         ];
         assert_eq!(steps.map(&mut total), [false, true, false, false, true]);
+    }
+
+    /// What somebody has found out about a file stays until the compiler reads it again.
+    #[test]
+    fn a_file_from_project_to_project() {
+        let folder = Folder::new(&[("a.ts", "export const cart = 1;"), ("b.ts", "cart;")]);
+        let context = folder.context();
+        let disk = Disk::new(&context);
+        let mut compiler = Compiler::start(&context, &disk).unwrap();
+        let mut load = |level, files: &[&str], separate, text: Option<&str>| {
+            if let Some(text) = text {
+                compiler.write(&path("a.ts"), text);
+            }
+            let project = Project {
+                files: files.iter().map(|file| path(file)).collect(),
+                separate,
+                ..Project::default()
+            };
+            compiler.load(level, vec![project]).unwrap();
+            let checker = Checker::new(&compiler, &compiler.programs()[0]);
+            let look = || {
+                let file = checker.file(&path("a.ts"))?;
+                // The second one asks for the same place in the same file.
+                let names = [13, 13].map(|place| checker.symbol_at(&file, place));
+                let [one, other] = names.map(|found| found.unwrap().unwrap());
+                assert!(one.is(&other));
+                Ok((file, one.name))
+            };
+            checker.find(look).unwrap().unwrap()
+        };
+        let (first, name) = load(Level::Files, &["a.ts"], false, None);
+        assert_eq!(name, "cart");
+        let (second, _) = load(Level::Library, &["a.ts", "b.ts"], false, None);
+        assert!(Rc::ptr_eq(&first, &second));
+        let (third, name) = load(
+            Level::Library,
+            &["a.ts"],
+            false,
+            Some("export const that = 1;"),
+        );
+        assert!(!Rc::ptr_eq(&second, &third));
+        assert_eq!(
+            (third.tree.root().text().as_ref(), &*name),
+            ("export const that = 1;", "that")
+        );
+        let (fourth, _) = load(Level::Library, &["a.ts"], true, None);
+        assert!(!Rc::ptr_eq(&third, &fourth));
     }
 
     /// The names in these files have the type that the name of the file says.

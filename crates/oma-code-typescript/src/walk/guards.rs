@@ -7,7 +7,9 @@
 //! it, and for all of a loop.
 
 use std::borrow::Cow;
-use std::collections::HashMap;
+use std::cmp::Reverse;
+use std::collections::{HashMap, HashSet};
+use std::iter::successors;
 use std::ops::Range;
 
 use super::look::{FUNCTIONS, called, plain};
@@ -17,27 +19,45 @@ use crate::tree::{At, Node, Tree};
 
 #[derive(Debug, Default)]
 pub struct Guards {
-    tests: Vec<Test>,
+    /// In the order of the text. The first one is the file itself.
+    functions: Vec<Function>,
     /// The nodes of the calls that stand alone, in the order of the text: `stop();`. One that never comes back
     /// ends a branch.
     alone: Vec<At>,
-    /// What only says which part of a union a value is, by the way to that: `cart.kind === "full"` for `cart`. An
-    /// assignment says it, too.
-    picking: HashMap<String, Vec<Test>>,
-    /// Tests of a name that can stand for a member: `kind === "full"`.
-    members: HashMap<String, Vec<Test>>,
     /// Names that get their values together, and what these are members of, as in `const { kind, price } = cart`:
     /// a test of the kind also says which price and which cart it is. For each the way and its node.
-    together: Vec<Vec<(String, At)>>,
-    /// In which of these a value is.
-    groups: HashMap<String, Vec<usize>>,
+    together: Vec<Group>,
     /// Values, by the way to what they are assigned to.
     assigned: HashMap<String, Vec<At>>,
-    /// For each test that a variable holds, as in `const is = isText(node)`, the conditions that depend on it.
-    held: HashMap<At, Vec<At>>,
+    /// For each test that a variable holds, as in `const is = isText(node)`, that variable.
+    held: HashMap<At, At>,
+    /// For each such variable the conditions that depend on it.
+    depending: HashMap<At, Vec<At>>,
     /// By the function.
     finds: HashMap<At, Vec<Finds>>,
 }
+
+/// A function and what it says about values. Only what stands inside of it has to know that: in a built file
+/// thousands of functions call their variables the same.
+#[derive(Debug, Default)]
+struct Function {
+    place: Range<u32>,
+    /// The number of the one around it.
+    outer: Option<usize>,
+    /// By the variable at the beginning of what they are about.
+    tests: Tests,
+    /// What only says which part of a union a value is, by the way to that: `cart.kind === "full"` for `cart`. An
+    /// assignment says it, too.
+    picking: Tests,
+    /// Tests of a name that can stand for a member: `kind === "full"`.
+    members: Tests,
+    /// In which of [`Guards::together`] a value is.
+    groups: HashMap<String, Vec<usize>>,
+}
+
+type Tests = HashMap<String, Vec<Test>>;
+
+type Group = Vec<(String, At)>;
 
 /// What a function finds out about something that it is given, as in `(node) => node instanceof Text`. When nobody
 /// has written that, the compiler reads it from the result.
@@ -81,40 +101,33 @@ pub struct Test {
     pub way: String,
     /// The variable at its beginning. Another function can have one with the same name.
     pub root: At,
+    /// Whichever was read first has the smaller one.
+    number: usize,
     pub by: By,
     /// The node of the test. For `for (cart of carts)` it is that of the carts.
     pub node: At,
     /// Where that stands. It says nothing about what is inside of it.
     place: Range<u32>,
-    /// The function around it. No other one knows what it says.
-    inside: Range<u32>,
     /// The loop or the `switch` around it. Only there it also says something about what stands in front of it.
     around: Range<u32>,
 }
 
 impl Test {
     /// `place`: what it says nothing about. There is no way to what a call returns.
-    fn new(tested: Node, by: Node, place: Node) -> Option<Self> {
+    fn new(number: usize, tested: Node, by: Node, place: Node) -> Option<Self> {
         let tested = handed(tested);
-        let (mut inside, mut around) = (0..u32::MAX, 0..0);
-        for node in by.above() {
-            let place = node.begin()..node.end();
-            if FUNCTIONS.contains(&node.kind()) {
-                inside = place;
-                break;
-            }
-            if COMING_BACK.contains(&node.kind()) {
-                around = place;
-            }
-        }
+        let inside = by.above();
+        let inside = inside.take_while(|outer| !FUNCTIONS.contains(&outer.kind()));
+        let around = inside.filter(|outer| COMING_BACK.contains(&outer.kind()));
+        let around = around.last().map(|outer| outer.begin()..outer.end());
         Some(Self {
             way: way(tested)?,
             root: root(tested).at(),
+            number,
             by: By::Given,
             node: by.at(),
             place: place.begin()..place.end(),
-            inside,
-            around,
+            around: around.unwrap_or_default(),
         })
     }
 
@@ -144,10 +157,40 @@ impl Test {
         Some(rest.unwrap_or_default())
     }
 
-    /// Can it say something about a value with a sign at this place?
+    /// Can it say something about a value with a sign at this place in its function?
     fn holds_at(&self, at: u32) -> bool {
         let is_before = self.place.end <= at || self.around.contains(&at);
-        self.inside.contains(&at) && !self.place.contains(&at) && is_before
+        !self.place.contains(&at) && is_before
+    }
+}
+
+impl Function {
+    /// The file, and what it has of them.
+    fn all(mut functions: Vec<Node>) -> Vec<Self> {
+        // What the compiler makes of a comment comes before the function that has the comment, and begins behind it.
+        functions.sort_by_key(|one| one.order());
+        let places = functions.iter().map(|one| one.begin()..one.end());
+        let mut all = Vec::new();
+        for place in std::iter::once(0..u32::MAX).chain(places) {
+            let outer = Self::around(&all, place.start).next();
+            all.push(Self {
+                place,
+                outer,
+                ..Self::default()
+            });
+        }
+        all
+    }
+
+    /// The numbers of those around a place, the innermost one first.
+    fn around(all: &[Self], at: u32) -> impl Iterator<Item = usize> {
+        let behind = all.partition_point(|one| one.place.start <= at);
+        let numbers = successors(behind.checked_sub(1), |number| all[*number].outer);
+        numbers.filter(move |number| all[*number].place.contains(&at))
+    }
+
+    fn order(&self) -> (u32, Reverse<u32>) {
+        (self.place.start, Reverse(self.place.end))
     }
 }
 
@@ -158,8 +201,10 @@ impl Guards {
         let mut tests = Vec::new();
         // What gets a value, and from what.
         let mut given = Vec::new();
+        let mut together = Vec::new();
+        let mut functions = Vec::new();
         let mut conditions: HashMap<_, Vec<_>> = HashMap::new();
-        for node in tree.root().below() {
+        for node in tree.root().code() {
             match node.kind() {
                 Kind::IDENTIFIER
                 | Kind::PROPERTY_ACCESS_EXPRESSION
@@ -246,7 +291,7 @@ impl Guards {
                         given.extend(targets(name).map(|target| (target, node)));
                     } else if name.is_word() {
                         // `const kind = cart.kind;`
-                        out.join(&[name, plain(value).child(Part::Expression)]);
+                        together.push(vec![name, plain(value).child(Part::Expression)]);
                     }
                 }
                 Kind::OBJECT_BINDING_PATTERN | Kind::ARRAY_BINDING_PATTERN => {
@@ -254,22 +299,28 @@ impl Guards {
                     if node.parent().kind() == Kind::VARIABLE_DECLARATION {
                         names.push(node.parent().child(Part::Initializer));
                     }
-                    out.join(&names);
+                    together.push(names);
                 }
                 kind if FUNCTIONS.contains(&kind) => {
+                    functions.push(node);
                     // `(kind, price) => …` for a `(...cart: Full | Empty) => void`
                     let parameters = node.children();
-                    out.join(&taken(
+                    together.push(taken(
                         parameters.filter(|one| one.kind() == Kind::PARAMETER),
                     ));
                 }
                 _ => {}
             }
         }
-        for (tested, test, says) in tests {
-            if !holder(test).is_missing() {
-                let held = out.held.entry(test.at());
-                held.or_insert_with(|| uses(test, &conditions));
+        out.functions = Function::all(functions);
+        together.iter().for_each(|names| out.join(names));
+        let count = tests.len();
+        for (number, (tested, test, says)) in tests.into_iter().enumerate() {
+            let variable = holder(test);
+            if !variable.is_missing() {
+                out.held.insert(test.at(), variable.at());
+                let known = out.depending.entry(variable.at());
+                known.or_insert_with(|| depending(variable, &conditions));
             }
             let conditions = out.conditions(tree, test);
             let (by, about) = match says {
@@ -280,7 +331,7 @@ impl Guards {
             let new = |tested| {
                 Some(Test {
                     by,
-                    ..Test::new(tested, test, test)?
+                    ..Test::new(number, tested, test, test)?
                 })
             };
             let function = function_around(test);
@@ -306,40 +357,72 @@ impl Guards {
             let is_followed =
                 |one: &Node| !is_result(*one) || is_condition(*one) || is_optional(*one);
             if conditions.iter().any(is_followed) {
+                let inside = out.inside(test);
                 match says {
-                    Says::Type | Says::Own => out.tests.extend(new(about)),
-                    Says::Part => keep(&mut out.picking, new(about)),
-                    Says::Whole if tested.is_word() => keep(&mut out.members, new(tested)),
-                    Says::Whole => keep(&mut out.picking, new(about)),
+                    Says::Type | Says::Own => {
+                        if let Some(test) = new(about) {
+                            let first = first(&test.way).to_owned();
+                            inside.tests.entry(first).or_default().push(test);
+                        }
+                    }
+                    Says::Part => keep(&mut inside.picking, new(about)),
+                    Says::Whole if tested.is_word() => keep(&mut inside.members, new(tested)),
+                    Says::Whole => keep(&mut inside.picking, new(about)),
                 }
             }
         }
         // `cart = next(cart)` in a loop also says something about the second cart.
-        for (target, by) in given {
-            keep(&mut out.picking, Test::new(target, by, target));
+        for (number, (target, by)) in (count..).zip(given) {
+            let test = Test::new(number, target, by, target);
+            keep(&mut out.inside(by).picking, test);
         }
         out
     }
 
-    /// Takes names that get their values together.
-    fn join(&mut self, all: &[Node]) {
-        let all = all
+    /// The function around a node, or the file.
+    fn inside(&mut self, node: Node) -> &mut Function {
+        let order = function_around(node).order();
+        let found = self.functions.binary_search_by_key(&order, Function::order);
+        &mut self.functions[found.unwrap_or_default()]
+    }
+
+    /// Takes names that get their values together. The function that declares the first one has them.
+    fn join(&mut self, names: &[Node]) {
+        let all = names
             .iter()
             .filter_map(|one| Some((way(*one)?, root(*one).at())));
         let all: Vec<_> = all.collect();
         if all.len() > 1 {
+            let number = self.together.len();
+            let groups = &mut self.inside(names[0]).groups;
             for (way, _) in &all {
-                let groups = self.groups.entry(way.clone()).or_default();
-                groups.push(self.together.len());
+                groups.entry(way.clone()).or_default().push(number);
             }
             self.together.push(all);
         }
     }
 
+    /// The names that get their values together with this one, as far as that counts at this place.
+    fn groups<'g>(&'g self, value: &str, at: u32) -> impl Iterator<Item = &'g Group> + use<'g> {
+        let around = Function::around(&self.functions, at);
+        let numbers = around.filter_map(|one| self.functions[one].groups.get(value));
+        let mut numbers: Vec<_> = numbers.flatten().collect();
+        numbers.sort();
+        numbers.into_iter().map(|number| &self.together[*number])
+    }
+
+    /// The tests in the functions around a place that can say something there, in the order in which they were read.
+    fn holding(&self, at: u32, tests: impl Fn(&Function) -> Option<&Vec<Test>>) -> Vec<&Test> {
+        let around = Function::around(&self.functions, at);
+        let all = around.filter_map(|one| tests(&self.functions[one]));
+        let mut all: Vec<_> = all.flatten().filter(|test| test.holds_at(at)).collect();
+        all.sort_by_key(|test| test.number);
+        all
+    }
+
     /// What this name is a member of: the cart behind `const { kind } = cart` and `const kind = cart.kind`.
     fn owners<'t>(&self, tree: &'t Tree, name: Node) -> Vec<Node<'t>> {
-        let groups = self.groups.get(&*name.text()).into_iter().flatten();
-        let all = groups.flat_map(|group| &self.together[*group]);
+        let all = self.groups(&name.text(), name.begin()).flatten();
         let owners = all.filter_map(|(way, root)| {
             let root = tree.node(*root);
             // Not `total` in `const { kind, total } = cart`, and nothing for `cart.held.kind`.
@@ -371,29 +454,28 @@ impl Guards {
 
     /// The tests that can say something about a value with a sign at this place.
     pub fn about(&self, value: &str, at: u32) -> impl Iterator<Item = &Test> {
-        // Files can have thousands of tests, and only a few are about this place.
-        let tests = self.tests.iter().filter(move |test| test.holds_at(at));
+        let tests = self.holding(at, |function| function.tests.get(first(value)));
+        let tests = tests.into_iter();
         tests.filter(move |test| test.rest(value).is_some())
     }
 
     /// Those that only say which part of a union it is, and what is assigned to it. None is about a part of it.
     pub fn picking(&self, value: &str, at: u32) -> impl Iterator<Item = Test> {
-        let own = self.picking.get(value).into_iter().flatten().cloned();
-        let groups = self.groups.get(value).into_iter().flatten();
+        let own = self.holding(at, |function| function.picking.get(value));
+        let groups = self.groups(value, at);
         let others = groups.flat_map(move |group| {
-            let group = self.together[*group].iter();
-            let (own, others): (Vec<_>, Vec<_>) = group.partition(|(way, _)| way == value);
+            let (own, others): (Vec<_>, Vec<_>) = group.iter().partition(|(way, _)| way == value);
             let tests = others
                 .into_iter()
-                .filter_map(|(way, _)| self.members.get(way));
+                .flat_map(move |(way, _)| self.holding(at, |function| function.members.get(way)));
             let root = own[0].1;
             // It is about the other one, but here it counts for this value.
-            tests.flatten().map(move |test| Test {
+            tests.map(move |test| Test {
                 root,
                 ..test.clone()
             })
         });
-        own.chain(others).filter(move |test| test.holds_at(at))
+        own.into_iter().cloned().chain(others)
     }
 
     /// Does something in front of this test say of which type a value is? `isCase(cart) && cart.kind === "full"`
@@ -440,7 +522,10 @@ impl Guards {
     /// The conditions that depend on a test: itself, or each `is` behind `const is = isText(node)`.
     pub fn conditions<'t>(&self, tree: &'t Tree, test: Node<'t>) -> Vec<Node<'t>> {
         match self.held.get(&test.at()) {
-            Some(uses) => uses.iter().map(|one| tree.node(*one)).collect(),
+            Some(variable) => {
+                let depending = self.depending[variable].iter();
+                depending.map(|one| tree.node(*one)).collect()
+            }
             None => vec![test],
         }
     }
@@ -458,10 +543,15 @@ impl Guards {
     }
 }
 
-fn keep(tests: &mut HashMap<String, Vec<Test>>, test: Option<Test>) {
+fn keep(tests: &mut Tests, test: Option<Test>) {
     if let Some(test) = test {
         tests.entry(test.way.clone()).or_default().push(test);
     }
+}
+
+/// The variable at the beginning of a way. No other sign that [`Test::rest`] knows can stand there.
+fn first(way: &str) -> &str {
+    way.split_once('.').map_or(way, |(first, _)| first)
 }
 
 /// What gets or hands on a value: `cart` for `(cart = load())`.
@@ -619,16 +709,26 @@ fn parameter<'t>(function: Node<'t>, value: Node<'t>) -> Option<Node<'t>> {
     all.find(|one| value.is_word() && one.child(Part::Name).text() == value.text())
 }
 
-/// The conditions that depend on a test because a variable has what it says. `conditions`: all of a file, by name.
-fn uses<'t>(test: Node<'t>, conditions: &HashMap<Cow<'t, str>, Vec<Node<'t>>>) -> Vec<At> {
-    let mut found = Vec::new();
-    let mut tests = vec![test];
-    while let Some(test) = tests.pop() {
-        let name = holder(test).child(Part::Name);
-        for one in conditions.get(&name.text()).into_iter().flatten() {
-            if !found.contains(&one.at()) {
+/// The conditions that depend on a variable, also those that another one holds: `is` and `it` in
+/// `const it = is && a; if (it) …`. `conditions`: all of a file, by name, in the order of the text.
+fn depending<'t>(variable: Node<'t>, conditions: &HashMap<Cow<'t, str>, Vec<Node<'t>>>) -> Vec<At> {
+    let (mut found, mut known) = (Vec::new(), HashSet::new());
+    let mut variables = vec![variable];
+    while let Some(variable) = variables.pop() {
+        let all = conditions.get(&variable.child(Part::Name).text());
+        let all = all.map_or(&[][..], Vec::as_slice);
+        // Outside of this function a variable with the same name is another one. In a bundle there are thousands of them.
+        let function = function_around(variable);
+        let end = match function.is_missing() {
+            true => u32::MAX,
+            false => function.end(),
+        };
+        let first = all.partition_point(|one| one.begin() < function.begin());
+        for one in all[first..].iter().take_while(|one| one.begin() < end) {
+            if known.insert(one.at()) {
                 found.push(one.at());
-                tests.push(*one);
+                let next = holder(*one);
+                variables.extend((!next.is_missing()).then_some(next));
             }
         }
     }
@@ -855,6 +955,15 @@ mod tests {
                 &["a instanceof B"],
             ),
             ("const is = isB(a); load(is.b); a|.total;", &[]),
+            (
+                "const is = isB(a); function f() { if (is) a|.total; }",
+                &["isB(a)"],
+            ),
+            // The other one is another variable.
+            (
+                "function f() { const is = isB(a); a|.total; } function g(is) { if (is) {} }",
+                &[],
+            ),
             ("const is = c && a instanceof B; a|.total;", &[]),
             ("const b = c ? isB(a) : 1; a|.total;", &[]),
             ("load(load(a)); a|.total;", &["load(a)"]),
@@ -884,6 +993,10 @@ mod tests {
             ),
             ("function f() { return isB(a) ?? a|.total; }", &["isB(a)"]),
             ("if (isB(a)) { run(() => a|.total); }", &["isB(a)"]),
+            (
+                "function f() { if (isB(a)) { run(() => { c(); a|.total; }); } }",
+                &["isB(a)"],
+            ),
             ("if (isB(a|)) { a.total; }", &[]),
             ("if (B === a|.constructor) { a.total; }", &[]),
             // What comes later says nothing yet, except in a loop.
@@ -899,6 +1012,49 @@ mod tests {
             ("while (c) { run(() => a|.total); ok(a); }", &["ok(a)"]),
         ] {
             assert_eq!(tested(text, false), wanted, "{text}");
+        }
+    }
+
+    /// In a built file nearly everything has one of a few names. What a place looks at is what the functions around it
+    /// have, however many others there are.
+    #[test]
+    fn thousands_of_functions_with_the_same_names() {
+        const MANY: usize = 5000;
+        let one =
+            "function a(b) { const c = b && b.d, { e, f } = b; return e === 1 && c ? f : b.g; }\n";
+        let tree = tree("a.js", &one.repeat(MANY));
+        let guards = Guards::read(&tree);
+        assert_eq!(guards.functions.len(), MANY + 1);
+        assert!(guards.depending.values().all(|all| all.len() <= 1));
+        let last = one.len() * (MANY - 1) + one.find("b.g").unwrap();
+        let at = u32::try_from(last).unwrap();
+        let around: Vec<_> = Function::around(&guards.functions, at).collect();
+        assert_eq!(around, [MANY, 0]);
+        let around = around.iter().map(|number| &guards.functions[*number]);
+        let tests = around.flat_map(|one| [&one.tests, &one.picking, &one.members]);
+        let tests = tests.flat_map(HashMap::values).flatten();
+        assert_eq!(tests.count(), 6);
+        assert_eq!(guards.groups("b", at).count(), 1);
+        // `b.d`, and `e` and `e === 1` for the `b` that has this `e`.
+        assert_eq!(guards.picking("b", at).count(), 3);
+    }
+
+    /// The compiler makes functions of some comments in JavaScript. They stand inside of what the comment is about.
+    #[test]
+    fn functions_in_a_comment() {
+        let text = "/** @overload @param {string} b */\n\
+                    /** @overload @param {number} b */\n\
+                    /** @param {unknown} b */\n\
+                    function a(b) { if (isC(b)) return b.d; }\n\
+                    function e(b) { return b.d; }";
+        let tree = tree("a.js", text);
+        let guards = Guards::read(&tree);
+        assert_eq!(guards.functions.len(), 5);
+        for (function, wanted) in [("function a", 1), ("function e", 0)] {
+            let at = text.find(function).unwrap();
+            let at = at + text[at..].find("b.d").unwrap();
+            let tests = guards.about("b.d", u32::try_from(at).unwrap());
+            assert_eq!(tests.count(), wanted, "{function}");
         }
     }
 
@@ -937,6 +1093,15 @@ mod tests {
             ("run((b, a) => b === 1 && a|.total);", "b === 1"),
             ("run((b: C, a) => b === 1 && a|.total);", ""),
             ("const { b, a } = c; if (isB(b)) a|.total;", ""),
+            (
+                "const { b, a } = c; function f() { if (b === 1) a|.total; }",
+                "b === 1",
+            ),
+            // The other one is another variable.
+            (
+                "function f() { const { b } = a; } function g(b) { if (b === 1) a|.total; }",
+                "",
+            ),
             ("const { b, a } = c; isB(b); a|.total;", "isB(b)"),
             ("switch (a.kind) { case B.C: a|.total; }", "B.C"),
             ("switch (a.b) { default: a|.total; case 1: }", "1"),
@@ -968,6 +1133,10 @@ mod tests {
             ("(a) => { const { b } = a; return !b; }", &["a b?"]),
             // This says nothing about the other one.
             ("(a, b) => b === 1;", &["b b === 1?"]),
+            (
+                "(a, b) => b === 1; (a) => { const { b } = a; };",
+                &["b b === 1?"],
+            ),
             ("(a) => { const b = a.c.d; return b === 1; }", &[]),
             ("(a, b) => c && isB(b);", &["b isB(b)"]),
             ("function f(a) { return isB(a); }", &["a isB(a)"]),
