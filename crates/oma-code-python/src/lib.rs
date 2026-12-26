@@ -43,7 +43,7 @@ mod values;
 mod walk;
 
 use oma_code_core::{
-    Answer, Checked, Context, Declaration, Engine, EngineStatus, Language, Place, Symbol,
+    Answer, Checked, Context, Declaration, Engine, EngineStatus, Language, Place, Refusal, Symbol,
     TextToCheck, Use,
 };
 
@@ -72,6 +72,10 @@ impl Engine for Python {
 
     fn definition(&self, context: &Context, places: &[Place]) -> Answer<Vec<Vec<Declaration>>> {
         definition::definition(context, places)
+    }
+
+    fn means_file(&self, context: &Context, places: &[Place]) -> Result<bool, Refusal> {
+        definition::means_module(context, places)
     }
 
     fn diagnostics(&self, context: &Context, texts: &[TextToCheck]) -> Answer<Vec<Checked>> {

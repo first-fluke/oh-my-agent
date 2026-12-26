@@ -303,7 +303,15 @@ impl<'a> Desk<'a> {
                     Location::Project(path) => {
                         let at = declaration.at;
                         let place = Place { path, at };
-                        let Some(symbol) = self.symbol_at(&place)? else {
+                        let mut symbol = self.symbol_at(&place)?;
+                        if at == Position::START
+                            && symbol.is_some()
+                            && self.engine(language).means_file(self.context, places)?
+                        {
+                            // It only stands first in the module that is meant.
+                            symbol = None;
+                        }
+                        let Some(symbol) = symbol else {
                             module = Some(place.path);
                             continue;
                         };

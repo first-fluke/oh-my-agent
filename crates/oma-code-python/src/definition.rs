@@ -34,7 +34,14 @@ struct State {
     open: Option<(Why, String)>,
 }
 
-pub fn definition(context: &Context, places: &[Place]) -> Answer<Vec<Vec<Declaration>>> {
+/// Does one of the names at these places mean a module of the project?
+pub fn means_module(context: &Context, places: &[Place]) -> Result<bool, Refusal> {
+    let states = states(context, places)?;
+    let mut targets = states.iter().flat_map(|state| &state.targets);
+    Ok(targets.any(|target| matches!(target, Target::Module(_))))
+}
+
+fn states(context: &Context, places: &[Place]) -> Result<Vec<State>, Refusal> {
     let files = Files::new(context);
     let mut states = Vec::with_capacity(places.len());
     let mut asked = Vec::with_capacity(places.len());
@@ -119,7 +126,11 @@ pub fn definition(context: &Context, places: &[Place]) -> Answer<Vec<Vec<Declara
             }
         }
     }
+    Ok(states)
+}
 
+pub fn definition(context: &Context, places: &[Place]) -> Answer<Vec<Vec<Declaration>>> {
+    let states = states(context, places)?;
     let mut open = Vec::new();
     let mut found = Vec::with_capacity(places.len());
     let read = places.iter().map(|place| &place.path);
@@ -665,6 +676,37 @@ mod tests {
         ]);
         let found = all_known(&project, &[("main.py", "shop.cart.|Cart()")]);
         assert_eq!(found, ["shop/cart.py:1:7"]);
+    }
+
+    /// Both have the same place.
+    #[test]
+    fn a_module_and_what_stands_first_in_it() {
+        let project = Project::new(&[
+            ("cart.py", "total = 1\n"),
+            (
+                "main.py",
+                "import cart\nimport cart as c, os\nfrom cart import total\n\nprint(cart.total, c, total)\n",
+            ),
+        ]);
+        let places = [
+            ("import |cart\n", true),
+            ("cart as |c, os", true),
+            ("cart as c, |os", false),
+            ("from |cart", true),
+            ("import |total", false),
+            ("(|cart.total", true),
+            ("(cart.|total", false),
+            ("total, |c,", true),
+            ("c, |total)", false),
+        ];
+        for (line, is_module) in places {
+            let places = [at(&project, "main.py", line)];
+            let means = means_module(&project.context(), &places);
+            assert_eq!(means, Ok(is_module), "{line}");
+            let (found, _) = parts(definition(&project.context(), &places).unwrap());
+            let found = shown(&found[0]);
+            assert_eq!(found == "cart.py:1:1", !line.contains("|os"), "{found}");
+        }
     }
 
     /// From a call `ty` also leads to the function that is called in the end.

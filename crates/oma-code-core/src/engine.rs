@@ -7,7 +7,7 @@ use serde::Serialize;
 
 use crate::{
     Answer, Context, Declaration, Diagnostic, EngineStatus, Limits, Operation, Place, ProjectPath,
-    Symbol, Use,
+    Refusal, Symbol, Use,
 };
 
 /// A language whose types somebody here understands. Text search and names of files work for all files.
@@ -99,6 +99,16 @@ pub trait Engine: Sync {
     /// # Errors
     /// There is no answer for any of them.
     fn definition(&self, context: &Context, places: &[Place]) -> Answer<Vec<Vec<Declaration>>>;
+
+    /// Does one of the names at these places mean a whole file, like `cart` in Python's `import cart`? It is
+    /// declared at the begin of that file, and what stands there is something else.
+    ///
+    /// # Errors
+    /// There is no answer.
+    fn means_file(&self, context: &Context, places: &[Place]) -> Result<bool, Refusal> {
+        let _ = (context, places);
+        Ok(false)
+    }
 
     /// What the compiler says about each text, in the same order. All of them are asked in one go.
     ///
