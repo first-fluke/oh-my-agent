@@ -264,6 +264,12 @@ impl Tokens {
         from..range.end.saturating_sub(quotes).max(from)
     }
 
+    /// Does this text hold bytes, like `b"Cart"`? Python takes them for a value, also where a type stands.
+    pub fn is_bytes(&self, token: usize) -> bool {
+        let prefix = self.text(token).split(['"', '\'']).next();
+        prefix.is_some_and(|prefix| prefix.contains(['b', 'B']))
+    }
+
     pub fn imports(&self) -> &[Import] {
         &self.imports
     }

@@ -492,7 +492,7 @@ impl Search<'_> {
                     let content = tokens.content(token);
                     let text = &tokens.source().as_str()[content.clone()];
                     // Once for the whole text, because a table between quotes can have a name in each of its lines.
-                    let is_type = LazyCell::new(|| is_type(text));
+                    let is_type = LazyCell::new(|| !tokens.is_bytes(token) && is_type(text));
                     for name in self
                         .names
                         .iter()
@@ -686,7 +686,7 @@ pub fn quoted(path: &ProjectPath, tokens: &Tokens, name: &str) -> Vec<Spot> {
     for token in (0..tokens.len()).filter(|token| tokens.kind(*token) == Some(Kind::Text)) {
         let content = tokens.content(token);
         let text = &tokens.source().as_str()[content.clone()];
-        if word.is_in(text) && is_type(text) {
+        if word.is_in(text) && !tokens.is_bytes(token) && is_type(text) {
             let found = word.places(text).map(|at| content.start + at);
             places.extend(found.map(|offset| Spot::new(path, offset)));
         }
@@ -873,6 +873,9 @@ one: 'dict[str, total]'  # |Quoted
 Mapped['total']  # |Type
 Mapped['dict[str, cart.total]']  # |Type
 Mapped['a total of 3']
+one: b'total'
+Mapped[b'total'], cast(rb'list[total]', one), {b'total': B'total'}
+patch(b'shop.total')  # |Text
 carts()['total'], carts['a']['total']
 ['total', 'a total of 3', 'totals']  # |Quoted
 getattr(shop, 'total')  # |Member
