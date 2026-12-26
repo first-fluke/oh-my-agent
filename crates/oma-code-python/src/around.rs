@@ -1238,8 +1238,8 @@ impl<'f> Around<'f> {
             .is_some_and(|module| self.everywhere(&module).len() > 1)
     }
 
-    /// The destination of an absolute import that has a single meaning.
-    pub fn unique_module(&self, path: &ProjectPath, module: &[&str]) -> Option<String> {
+    /// The destination of an absolute import that has a single meaning. Nothing inside when it is not in the project.
+    pub fn unique_module(&self, path: &ProjectPath, module: &[&str]) -> Option<Option<String>> {
         if module.is_empty() {
             return None;
         }
@@ -1250,7 +1250,7 @@ impl<'f> Around<'f> {
         if self.depends_on_order(lead) {
             return None;
         }
-        Some(lead.end().ok()??.to_owned())
+        Some(lead.end().ok()?.map(str::to_owned))
     }
 
     /// Can this file import a file or a package with this name from the project? A plain folder can also have the name of

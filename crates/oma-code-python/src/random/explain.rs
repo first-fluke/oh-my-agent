@@ -198,14 +198,15 @@ fn text(
             "hasattr looks on {receiver}, imported from outside the project"
         ));
     }
+    let parts: Vec<_> = text.split('.').collect();
     if found
         && !asked.is_member()
         && (api == Origin::Foreign("unittest.mock.patch".to_owned())
             || crate::fixtures::patches(read, called) == Some(true))
         && token == called + 2
         && content.end == offset + asked.name.len()
-        && let Origin::Made(path, name) =
-            origins.qualified(read, &text.split('.').collect::<Vec<_>>())?
+        && let (Origin::Made(path, name), led) = origins.in_path(read, &parts)?.swap_remove(0)
+        && led == parts.len()
         && name == asked.name
         && asked.declared.iter().any(|declared| declared.path == path)
     {

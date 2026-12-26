@@ -53,6 +53,7 @@ pub fn references(context: &Context, symbol: &Symbol) -> Answer<Vec<Use>> {
         open: mentions.open,
         classes: Classes::default(),
         unclear: BTreeMap::new(),
+        modules: mentions.modules,
     };
     let mut rest = Rest::default();
     let list = told.is_none();
@@ -127,6 +128,8 @@ struct Search<'q> {
     classes: Classes,
     /// Attributes that a method sets, and why nobody knows whether its class has them from another one.
     unclear: BTreeMap<Spot, String>,
+    /// The files that declare one of the names or import it.
+    modules: Vec<ProjectPath>,
 }
 
 /// A place that nobody has explained yet.
@@ -405,10 +408,11 @@ impl Search<'_> {
                 rest.put(next_round(round, needs_order, true), [left]);
             }
         }
-        alone::resolve_texts(self.files, self.asked, group, &mut texts, &mut self.uses);
+        let known = (self.asked, &*self.modules);
+        alone::resolve_texts(self.files, known, group, &mut texts, &mut self.uses);
         rest.open.extend(texts);
         if is_last {
-            alone::resolve_texts(self.files, self.asked, group, &mut left, &mut self.uses);
+            alone::resolve_texts(self.files, known, group, &mut left, &mut self.uses);
             let missing = group.missing();
             for left in &mut left {
                 if left.why == Why::Untyped
