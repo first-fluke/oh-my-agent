@@ -2265,6 +2265,26 @@ fn places_and_kinds() {
     );
 }
 
+/// A table is one statement. A question that goes through it once more for each use never ends in time.
+#[test]
+fn a_table_with_many_uses() {
+    let rows = "    Item('7', 7),\n".repeat(4000);
+    let project = Project::new(&[
+        ("item.py", "class Item: ...\n"),
+        (
+            "table.py",
+            &format!("from item import Item\nALL = [\n{rows}]\n"),
+        ),
+        (
+            "app.py",
+            "from item import Item\nfrom typing import cast\nfirst = cast('Item', ALL[0])\n",
+        ),
+    ]);
+    let (uses, open) = ask(&project, "item.py", "Item", None);
+    // The rows, both imports, and the name between quotes.
+    assert_eq!((uses.len(), open.len()), (4003, 0));
+}
+
 /// The process of a question about 60 files. In each, one place has a type that `ty` alone knows, and before it stand
 /// a thousand sums. Every sum has a type of its own, with a long text in it.
 #[test]

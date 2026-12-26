@@ -561,6 +561,46 @@ fn a_runtime_fallback_for_a_type_checking_import() {
     }
 }
 
+/// Whatever else gives the name a value in the scope of the import belongs to it, also in a branch that `ty` skips. A
+/// class, a function and another import are something of their own.
+#[test]
+fn what_binds_the_name_of_an_import_as_well() {
+    let use_ = "  # use:Cart";
+    let bindings = [
+        ("Cart = Any", use_),
+        ("Cart: Any = None", use_),
+        ("for Cart in [1]: pass", use_),
+        ("with open('x') as Cart: pass", use_),
+        ("print(Cart := Any)", use_),
+        ("type Cart = int", use_),
+        ("class Cart: ...", ""),
+        ("def Cart(): ...", ""),
+        ("from other import Cart", ""),
+        ("import other as Cart", ""),
+    ];
+    let places = [
+        "if TYPE_CHECKING:\n    IMPORT\nelse:\n    BINDING\n",
+        "try:\n    IMPORT\nexcept ImportError:\n    BINDING\n",
+        "BINDING\nif TYPE_CHECKING:\n    IMPORT\n",
+        "IMPORT\nBINDING\n",
+    ];
+    let head = "from typing import TYPE_CHECKING, Any\n";
+    for (binding, mark) in bindings {
+        for place in places {
+            let place = place.replace("IMPORT", "from shop import Cart  # use:Cart");
+            let place = place.replace("BINDING", &format!("{binding}{mark}"));
+            let inside = String::from_iter(place.lines().map(|line| format!("    {line}\n")));
+            for text in [place, format!("def run():\n{inside}")] {
+                check(&[
+                    ("shop.py", "class Cart: ...  # is:Cart\n"),
+                    ("other.py", "class Cart: ...\n"),
+                    ("app.py", &format!("{head}{text}")),
+                ]);
+            }
+        }
+    }
+}
+
 /// A fallback variable assigned in `except ImportError:` alongside an import of a class or module under the same name
 /// (as in `try: from importlib.metadata import SelectableGroups as _SelectableGroups / except ImportError:
 /// _SelectableGroups = None`, or `try: import winreg / except ImportError: winreg = None`). Its `typeDefinition` is

@@ -116,10 +116,33 @@ impl Import {
     }
 }
 
+/// Where a file binds a name.
+#[derive(Debug)]
+pub struct Bound {
+    /// How many imports give this name to something.
+    imports: usize,
+    /// With one import, the first two places that declare the name as well or give it a value or a type.
+    others: Vec<usize>,
+}
+
+impl Bound {
+    /// Does the file import the name, and bind it at another place than this token as well (e.g. two imports in
+    /// different branches, or an import and an assignment)?
+    pub fn is_elsewhere(&self, token: usize) -> bool {
+        match self.imports {
+            0 => false,
+            1 => self.others.iter().any(|other| *other != token),
+            _ => true,
+        }
+    }
+}
+
 #[derive(Debug)]
 pub struct Tokens {
     source: Arc<SourceText>,
     all: Vec<Token>,
+    /// The tokens that end a statement.
+    ends: Vec<u32>,
     imports: Vec<Import>,
     sound: bool,
 }
@@ -148,8 +171,11 @@ impl Tokens {
     }
 
     fn read_by(reader: Reader, source: &Arc<SourceText>) -> Self {
+        let ends = (0..).zip(&reader.all);
+        let ends = ends.filter_map(|(at, token)| (token.kind == Kind::End).then_some(at));
         let mut tokens = Self {
             sound: reader.sound && reader.brackets.is_empty(),
+            ends: ends.collect(),
             all: reader.all,
             imports: Vec::new(),
             source: source.clone(),
@@ -266,38 +292,31 @@ impl Tokens {
             .find_map(|(parts, alias)| (*alias == Some(token)).then(|| parts.last().copied())?)
     }
 
-    /// Does this file bind the name of `token` in more than one place (e.g. two imports in different branches, or an
-    /// import alongside a declaration/assignment)?
-    pub fn is_bound_elsewhere(&self, token: usize) -> bool {
-        let name = self.text(token);
-        let mut imports = 0;
-        for import in &self.imports {
-            for (parts, other) in &import.names {
-                let bound = other.unwrap_or(parts[0]);
-                if self.is(bound, name) {
-                    imports += 1;
-                    if imports > 1 {
-                        return true;
-                    }
-                }
+    /// Where this file binds a name. This goes through the whole file, so ask once for all places with the name.
+    pub fn bound(&self, name: &str) -> Bound {
+        let imported = self.imports.iter().flat_map(|import| &import.names);
+        let imported = imported.filter(|(parts, alias)| self.is(alias.unwrap_or(parts[0]), name));
+        let imports = imported.count();
+        let named = (0..self.len()).filter(|at| self.is(*at, name));
+        let others = match imports {
+            1 => named.filter(|at| self.is_binding(*at)).take(2).collect(),
+            _ => Vec::new(),
+        };
+        Bound { imports, others }
+    }
+
+    /// Is this name declared here, or does it get a value or a type?
+    fn is_binding(&self, name: usize) -> bool {
+        match self.role_of(name) {
+            Role::Declared => true,
+            Role::Name => {
+                let next = self.text(name + 1);
+                let is_followed = next == "=" || next == ":" && self.bracket(name).is_none();
+                // This looks through the statement in front of the name, so it comes last.
+                is_followed && !self.is_in_type(name)
             }
+            _ => false,
         }
-        if imports == 0 {
-            return false;
-        }
-        (0..self.len()).any(|at| {
-            if at == token || !self.is(at, name) {
-                return false;
-            }
-            match self.role_of(at) {
-                Role::Declared => true,
-                Role::Name if !self.is_in_type(at) => {
-                    let next = self.text(at + 1);
-                    next == "=" || (next == ":" && self.bracket(at).is_none())
-                }
-                _ => false,
-            }
-        })
     }
 
     /// The first token of the `def` or `async def` that encloses a place, if there is one.
@@ -511,16 +530,16 @@ impl Tokens {
 
     /// The first token of the statement that a token belongs to.
     pub fn statement(&self, token: usize) -> usize {
-        let mut before = (0..token).rev();
-        let end = before.find(|at| self.kind(*at) == Some(Kind::End));
-        end.map_or(0, |end| end + 1)
+        self.around(token).start
     }
 
-    /// All tokens of the statement that a token belongs to.
+    /// All tokens of the statement that a token belongs to. A table of thousands of values is one statement as well, so
+    /// this does not walk through it.
     pub fn around(&self, token: usize) -> Range<usize> {
-        let mut behind = token..self.len();
-        let end = behind.find(|at| self.kind(*at) == Some(Kind::End));
-        self.statement(token)..end.unwrap_or(self.len())
+        let before = self.ends.partition_point(|end| (*end as usize) < token);
+        let (before, behind) = self.ends.split_at(before);
+        let start = before.last().map_or(0, |end| *end as usize + 1);
+        start..behind.first().map_or(self.len(), |end| *end as usize)
     }
 
     /// The first of these signs from a token on, in the same bracket and the same statement. The end of the bracket can be
@@ -2509,6 +2528,31 @@ mod tests {
             roles("import total.a, b as total; total"),
             [Import, Import, Name]
         );
+    }
+
+    /// For each `total` behind the import: does the file bind the name at another place as well?
+    #[test]
+    fn names_that_are_bound_once_more() {
+        for (text, expected) in [
+            ("total()", vec![false, false]),
+            ("if b: from c import d as total\ntotal()", vec![true; 3]),
+            ("def total(): ...\ntotal()", vec![true, false, true]),
+            ("total = total", vec![true, false, true]),
+            ("total: int", vec![true, false]),
+            ("total = 1\ntotal = 2", vec![true; 3]),
+            // An argument, an attribute, a key, and types.
+            ("f(total=total)\nx.total = {total: 1}", vec![false; 5]),
+            ("x: total = 1\ndef f(x: total = 1): ...", vec![false; 3]),
+        ] {
+            let text = format!("from a import total\n{text}");
+            let tokens = Tokens::of(&text);
+            let bound = tokens.bound("total");
+            let places = text.match_indices("total");
+            let is_elsewhere = places.map(|(at, _)| bound.is_elsewhere(tokens.at(at).unwrap()));
+            assert_eq!(Vec::from_iter(is_elsewhere), expected, "{text}");
+        }
+        let tokens = Tokens::of("total = 1\ntotal = 2");
+        assert!(!tokens.bound("total").is_elsewhere(0), "no import");
     }
 
     #[test]

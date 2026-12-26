@@ -250,16 +250,21 @@ impl Search<'_> {
         // Where a file binds the same name in more than one place (e.g. `from old import X` in one branch and
         // `from new import Y as X` in the other), a place can lead to both; let `explain` check them.
         if !matches!(asked.scope, Scope::Member(_)) {
+            let mut bound = HashMap::new();
             let mut deferred = Vec::new();
             for spot in &uses {
                 if asked.declared.contains(spot) {
                     continue;
                 }
                 let tokens = self.files.tokens(&spot.path)?;
-                if tokens
-                    .at(spot.offset)
-                    .is_some_and(|token| tokens.is_bound_elsewhere(token))
-                {
+                let Some(token) = tokens.at(spot.offset) else {
+                    continue;
+                };
+                let name = tokens.text(token);
+                let bound = bound
+                    .entry((&spot.path, name.to_owned()))
+                    .or_insert_with(|| tokens.bound(name));
+                if bound.is_elsewhere(token) {
                     deferred.push(spot.clone());
                 }
             }

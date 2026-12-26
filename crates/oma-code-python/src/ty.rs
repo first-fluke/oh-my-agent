@@ -994,7 +994,12 @@ mod tests {
         let names = text.match_indices("name").map(|(offset, _)| offset);
         let spots = names.map(|offset| Spot::new(&path("a.py"), offset));
         let spots = Vec::from_iter(spots);
-        match with_room(|| begun(&context).definitions(&spots)) {
+        let said = with_room(|| {
+            // On a slow computer the time can be over already.
+            let mut ty = Ty::begin(&context, &ProjectPath::root(), setup(json!({})))?;
+            ty.definitions(&spots)
+        });
+        match said {
             Ok(found) => println!("\nall {}", found.len()),
             Err(refusal) => println!("\n{:?}", refusal.reason),
         }
