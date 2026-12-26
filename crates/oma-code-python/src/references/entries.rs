@@ -174,8 +174,18 @@ fn entries(path: &ProjectPath, text: &str) -> Vec<Entry> {
 fn in_table(text: &str, above: &[&str], value: &Spanned<DeValue>, all: &mut Vec<Entry>) {
     let is_start = matches!(
         above,
-        ["project", "scripts" | "gui-scripts", _] | ["project", "entry-points", _, _, ..]
+        ["project", "scripts" | "gui-scripts", _]
+            | ["project", "entry-points", _, _, ..]
+            | ["tool", "poetry", "scripts", _]
+            | ["tool", "poetry", "scripts", _, "callable" | "reference"]
+            | ["tool", "poetry", "plugins", _, _, ..]
     );
+    // `{ reference = "bin/shop.sh", type = "file" }`
+    let is_file = |table: &DeTable| {
+        let kind = table.get("type");
+        matches!(above, ["tool", "poetry", "scripts", _])
+            && kind.is_some_and(|kind| kind.get_ref().as_str() == Some("file"))
+    };
     match value.get_ref() {
         DeValue::String(_) => all.extend(Entry::new(text, value.span(), is_start)),
         DeValue::Array(values) => {
@@ -183,7 +193,7 @@ fn in_table(text: &str, above: &[&str], value: &Spanned<DeValue>, all: &mut Vec<
                 in_table(text, above, value, all);
             }
         }
-        DeValue::Table(table) => {
+        DeValue::Table(table) if !is_file(table) => {
             for (key, value) in table {
                 all.extend(Entry::new(text, key.span(), false));
                 in_table(text, &[above, &[key.get_ref()]].concat(), value, all);
@@ -212,9 +222,9 @@ fn in_sections(text: &str, all: &mut Vec<Entry>) {
         let from = code.rfind('=').map_or(0, |at| at + 1);
         let mut at = begin + from;
         for piece in code[from..].split(',') {
-            // `version = attr: shop.__version__`
-            let path = piece.rsplit_once(": ").map_or(piece, |(_, path)| path);
-            let path = path.trim_start();
+            // `version = attr: shop.__version__`, but also `shop = shop.cart: total`.
+            let path = piece.rsplit_once(": ").filter(|_| !is_start);
+            let path = path.map_or(piece, |(_, path)| path).trim_start();
             let path = path.strip_prefix("attr:").unwrap_or(path);
             at += piece.len();
             all.extend(Entry::new(text, at - path.len()..at, is_start));
