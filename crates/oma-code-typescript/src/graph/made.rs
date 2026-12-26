@@ -4,10 +4,11 @@
 //! every other one, and `src/generated/graph.ts` can pass on what `src/cart.ts` has. So each one to which an import
 //! leads is read, with whatever it imports, and nothing else of its folder.
 
-use std::collections::{BTreeSet, HashMap, HashSet};
+use std::collections::BTreeSet;
 use std::rc::Rc;
 
 use oma_code_core::{Context, Language, ProjectPath, parallel};
+use rustc_hash::{FxHashMap as HashMap, FxHashSet as HashSet};
 
 use super::{Front, Graph, Seen, Sort, Sought, Written, key, quoted};
 use crate::config::Built;
@@ -102,8 +103,8 @@ impl Graph<'_> {
         files: &mut Vec<(ProjectPath, Seen)>,
     ) -> (BTreeSet<ProjectPath>, Sources) {
         let sought = Sought::new(self.name.as_deref());
-        let (mut made, mut asked) = (BTreeSet::new(), HashSet::new());
-        let (mut sources, mut offers) = (Sources::default(), Offers::new());
+        let (mut made, mut asked) = (BTreeSet::new(), HashSet::default());
+        let (mut sources, mut offers) = (Sources::default(), Offers::default());
         let mut begin = 0;
         while begin < files.len() && self.context.check().is_ok() {
             // The absolute paths to which imports lead beside the files of the list.

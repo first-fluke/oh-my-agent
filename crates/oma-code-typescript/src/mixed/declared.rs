@@ -9,10 +9,11 @@
 //! page has them, because another one can be meant: `v-for="row in carts"` beside `const row: Row = …`.
 
 use std::borrow::Cow;
-use std::collections::{BTreeSet, HashMap, HashSet};
+use std::collections::BTreeSet;
 use std::ops::Range;
 
 use oma_code_core::ProjectPath;
+use rustc_hash::{FxHashMap as HashMap, FxHashSet as HashSet};
 
 use super::attributes::{Attribute, attributes, name_of};
 use super::page::{behind, word_of_svelte};
@@ -129,9 +130,9 @@ impl<'t> Declared<'t> {
             is_broken: script.root().has_mistake() || module.root().has_mistake(),
             tags: Vec::new(),
             props: Vec::new(),
-            named: HashMap::new(),
+            named: HashMap::default(),
             others: BTreeSet::new(),
-            tested: HashSet::new(),
+            tested: HashSet::default(),
         };
         let is_svelte = kind == "svelte";
         for part in pieces(path, text) {

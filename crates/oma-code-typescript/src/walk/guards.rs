@@ -8,9 +8,10 @@
 
 use std::borrow::Cow;
 use std::cmp::Reverse;
-use std::collections::{HashMap, HashSet};
 use std::iter::successors;
 use std::ops::Range;
+
+use rustc_hash::{FxHashMap as HashMap, FxHashSet as HashSet};
 
 use super::look::{FUNCTIONS, called, plain};
 use crate::pinned::{Kind, Part};
@@ -203,7 +204,7 @@ impl Guards {
         let mut given = Vec::new();
         let mut together = Vec::new();
         let mut functions = Vec::new();
-        let mut conditions: HashMap<_, Vec<_>> = HashMap::new();
+        let mut conditions: HashMap<_, Vec<_>> = HashMap::default();
         for node in tree.root().code() {
             match node.kind() {
                 Kind::IDENTIFIER
@@ -712,7 +713,7 @@ fn parameter<'t>(function: Node<'t>, value: Node<'t>) -> Option<Node<'t>> {
 /// The conditions that depend on a variable, also those that another one holds: `is` and `it` in
 /// `const it = is && a; if (it) …`. `conditions`: all of a file, by name, in the order of the text.
 fn depending<'t>(variable: Node<'t>, conditions: &HashMap<Cow<'t, str>, Vec<Node<'t>>>) -> Vec<At> {
-    let (mut found, mut known) = (Vec::new(), HashSet::new());
+    let (mut found, mut known) = (Vec::new(), HashSet::default());
     let mut variables = vec![variable];
     while let Some(variable) = variables.pop() {
         let all = conditions.get(&variable.child(Part::Name).text());

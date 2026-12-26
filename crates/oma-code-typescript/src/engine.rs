@@ -9,7 +9,6 @@
 //! belongs to, and nobody gets a pointer without one of the two.
 
 use std::any::Any;
-use std::collections::HashMap;
 use std::fmt::Display;
 use std::mem::{forget, take};
 use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -18,6 +17,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 
 use oma_code_core::{Context, OwnWork, Reason, Refusal};
+use rustc_hash::FxHashMap as HashMap;
 use tsrs_ast::{ExternalModuleIndicatorOptions, Kind, SourceFile, SourceFileParseOptions};
 use tsrs_compiler::{
     CheckerHandle, CheckerPool, CompilerHost, PooledChecker, Program, ProgramOptions,

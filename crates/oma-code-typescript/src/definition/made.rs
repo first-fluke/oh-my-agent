@@ -12,11 +12,11 @@
 //! as the compiler does not know the rectangle, all it has is the text, see [`Unseens`].
 
 use std::cell::RefCell;
-use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 use std::{iter, mem};
 
 use oma_code_core::Why;
+use rustc_hash::{FxHashMap as HashMap, FxHashSet as HashSet};
 
 use super::leads::Lead;
 use crate::doubt::Doubts;
@@ -65,7 +65,7 @@ impl Unseens {
     /// Does the type, or a part of it, take this name from another one, as in `Pick<Rect, "left">`, and why does nobody
     /// see it there? What else declares the name does not count.
     pub fn why(&self, checker: Checker, name: &str, of: &Type) -> Reply<Option<Unseen>> {
-        let (mut unseen, mut left, mut seen) = (None, vec![of.clone()], HashSet::new());
+        let (mut unseen, mut left, mut seen) = (None, vec![of.clone()], HashSet::default());
         while let Some(next) = left.pop() {
             if seen.insert(next.clone()) {
                 let looked = self.look(checker, name, next)?;
@@ -187,7 +187,7 @@ impl<'l> Search<'l> {
             checker,
             name,
             left: vec![(Aim::Itself, of)],
-            seen: HashSet::new(),
+            seen: HashSet::default(),
             followed: 0,
             made: Made::default(),
         }
@@ -350,7 +350,7 @@ impl<'l> Search<'l> {
         for one in declared.iter().rev() {
             let file = self.checker.file_by(one.file())?;
             let node = file.node(one);
-            let mut inner = Given::new();
+            let mut inner = Given::default();
             let mut next = node;
             if ALIASES.contains(&node.kind()) {
                 next = node.child(Part::Type);
@@ -614,7 +614,7 @@ impl<'l> Search<'l> {
 
     /// Does this name a type parameter for which something is given? At this place the compiler does not know what that is.
     fn is_general(&self, file: &File, node: Node, given: &Given) -> Reply<bool> {
-        let mut parameters = HashSet::new();
+        let mut parameters = HashSet::default();
         for one in given.keys() {
             let file = self.checker.file_by(one.file())?;
             let name = file.node(one).child(Part::Name);

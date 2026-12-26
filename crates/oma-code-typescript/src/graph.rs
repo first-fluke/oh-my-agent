@@ -10,12 +10,13 @@
 //! their framework can say what a name in them means.
 
 use std::cell::{OnceCell, RefCell};
-use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
 
 use memchr::memmem::Finder;
 use memchr::{memchr_iter, memchr2_iter, memchr3_iter};
 use oma_code_core::{Answer, Context, Language, Open, ProjectPath, Refusal, SourceText, Word};
+use rustc_hash::{FxBuildHasher, FxHashMap as HashMap, FxHashSet as HashSet};
 
 use crate::config::{Built, Config, Configs};
 use crate::disk::{
@@ -495,17 +496,17 @@ impl<'q> Graph<'q> {
             files: Vec::new(),
             imports: Vec::new(),
             made: BTreeSet::new(),
-            known: HashMap::new(),
+            known: HashMap::default(),
             names: OnceCell::new(),
             plain: OnceCell::new(),
             folders: OnceCell::new(),
             homes: own.homes().map(|at| at.as_str().to_lowercase()).collect(),
             patterns: BTreeSet::new(),
-            described: HashMap::new(),
+            described: HashMap::default(),
             adding: BTreeSet::new(),
             adding_blindly: BTreeSet::new(),
-            declared: HashMap::new(),
-            importers: HashMap::new(),
+            declared: HashMap::default(),
+            importers: HashMap::default(),
             near: RefCell::default(),
             noted: RefCell::default(),
             others: BTreeMap::new(),
@@ -523,7 +524,7 @@ impl<'q> Graph<'q> {
             components: Vec::new(),
             for_everyone: BTreeSet::new(),
             ambient: BTreeSet::new(),
-            closed: HashSet::new(),
+            closed: HashSet::default(),
             loaders: loaders::Loaders::default(),
             routes: Routes::default(),
             open,
@@ -564,7 +565,8 @@ impl<'q> Graph<'q> {
         let runtimes: BTreeSet<_> = runtimes.collect();
         let mut loaders = loaders::Loaders::default();
         // Many files import the same, and what a relative path stands for is the same for all of them.
-        let mut relative: HashMap<String, Relative> = HashMap::with_capacity(files.len());
+        let mut relative: HashMap<String, Relative> =
+            HashMap::with_capacity_and_hasher(files.len(), FxBuildHasher);
         for (number, (path, mut seen)) in files.into_iter().enumerate() {
             if seen.takes_data {
                 graph.routes.add(number, path.folder().as_str());
@@ -688,7 +690,7 @@ impl<'q> Graph<'q> {
         for known in relative.into_values() {
             graph.import(known.keys, &known.importers);
         }
-        let mut elsewhere = HashSet::new();
+        let mut elsewhere = HashSet::default();
         let others = std::mem::take(&mut graph.others);
         for (spec, files) in &others {
             let written = Written::Other(spec.clone());
@@ -1064,7 +1066,7 @@ impl<'q> Graph<'q> {
     fn folders(&self) -> &HashSet<String> {
         self.folders.get_or_init(|| {
             let folders: HashSet<_> = self.disk.files().iter().map(ProjectPath::folder).collect();
-            let mut all = HashSet::new();
+            let mut all = HashSet::default();
             for at in &folders {
                 let above = std::iter::successors(Some(at.as_str()), |path| folder(path));
                 all.extend(above.map(str::to_lowercase));
@@ -1485,7 +1487,7 @@ impl<'q> Graph<'q> {
     ) -> Result<BTreeSet<ProjectPath>, Refusal> {
         let files: BTreeSet<_> = files.into_iter().collect();
         let mut queue: Vec<_> = files.iter().collect();
-        let mut seen = HashSet::new();
+        let mut seen = HashSet::default();
         while let Some(file) = queue.pop() {
             self.context.check()?;
             // A project has the files behind such a page all the same.
@@ -2120,7 +2122,7 @@ fn declared(text: &str) -> Vec<String> {
 
 /// A bounded sample of the files a package entry imports or re-exports. Only a hint for dividing the work.
 pub fn many_imports(text: &str) -> Option<HashSet<&str>> {
-    let mut paths = HashSet::new();
+    let mut paths = HashSet::default();
     let mut imports =
         quoted(text).filter(|(path, front)| front.is_import() && path.starts_with('.'));
     let many = imports.any(|(path, _)| paths.insert(bare(path)) && paths.len() >= 256);

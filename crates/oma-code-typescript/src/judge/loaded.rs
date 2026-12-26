@@ -5,9 +5,8 @@
 //! open. But where names say what is taken, as in `(await import("./cart")).default`, each of them is a place of its own,
 //! and the import says nothing.
 
-use std::collections::HashSet;
-
 use oma_code_core::Why;
+use rustc_hash::FxHashSet as HashSet;
 
 use super::{Judge, Verdict};
 use crate::doubt::{is_function, unknown};
@@ -328,7 +327,7 @@ impl Judge<'_> {
             Kind::CALL_EXPRESSION => module.fates(),
             _ => vec![Fate::Named(module)],
         };
-        let (mut verdict, mut named) = (Verdict::Other, HashSet::new());
+        let (mut verdict, mut named) = (Verdict::Other, HashSet::default());
         while let Some(fate) = fates.pop() {
             let found = match fate {
                 Fate::Is(whole) => {

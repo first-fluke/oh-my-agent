@@ -4,8 +4,9 @@
 //! it come its members and those of their types, wherever they are declared. It is the same with two types that one type
 //! extends, when both have a member with the same name.
 
-use std::collections::HashSet;
 use std::rc::Rc;
+
+use rustc_hash::FxHashSet as HashSet;
 
 use super::{Has, MOST_TYPES, Member, Sides};
 use crate::pinned::types;

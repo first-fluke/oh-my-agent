@@ -5,9 +5,8 @@
 //! `module.exports = wrap(cart)`. So does `export = wrap(cart)` in TypeScript. Nobody sees these names, and the compiler
 //! has nothing for them. But such a module can only hand on what it holds.
 
-use std::collections::HashSet;
-
 use oma_code_core::{Language, ProjectPath, Word};
+use rustc_hash::FxHashSet as HashSet;
 
 use crate::graph::Graph;
 use crate::names::Texts;
@@ -24,7 +23,7 @@ pub struct Filled<'f> {
 impl Filled<'_> {
     /// Can this path, written in `importer`, lead to a module that has the name without saying so?
     pub fn can_have(&self, path: &str, importer: &ProjectPath, name: &str) -> bool {
-        self.leads(path, importer, name, &mut HashSet::new())
+        self.leads(path, importer, name, &mut HashSet::default())
     }
 
     fn leads(&self, path: &str, importer: &ProjectPath, name: &str, seen: &mut Seen) -> bool {

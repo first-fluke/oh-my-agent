@@ -4,11 +4,12 @@
 //! Configs and packages can lie outside of the project, so everything about them uses such paths.
 
 use std::cell::{OnceCell, RefCell};
-use std::collections::HashMap;
 use std::path::Path;
 use std::sync::Arc;
 
+use memchr::memrchr;
 use oma_code_core::{Context, ProjectPath, Refusal, SourceText};
+use rustc_hash::FxHashMap as HashMap;
 
 use crate::folders::{Folders, Kind};
 use crate::parts;
@@ -64,7 +65,8 @@ pub fn is_absolute(path: &str) -> bool {
 /// The folder a path lies in; nothing for the root of the disk.
 pub fn folder(path: &str) -> Option<&str> {
     let root = drive(path).len();
-    let (above, name) = path.rsplit_once('/')?;
+    let at = memrchr(b'/', path.as_bytes())?;
+    let (above, name) = (&path[..at], &path[at + 1..]);
     match above.len() {
         length if length >= root => Some(above),
         _ if name.is_empty() => None,
@@ -74,7 +76,7 @@ pub fn folder(path: &str) -> Option<&str> {
 
 /// The last part of a path.
 pub fn name(path: &str) -> &str {
-    path.rsplit('/').next().unwrap_or(path)
+    memrchr(b'/', path.as_bytes()).map_or(path, |at| &path[at + 1..])
 }
 
 /// This path and all folders above it, the nearest first.

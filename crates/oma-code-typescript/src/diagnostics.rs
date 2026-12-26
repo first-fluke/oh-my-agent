@@ -17,7 +17,7 @@ mod guess;
 mod projects;
 
 use std::cmp::Ordering;
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -26,6 +26,7 @@ use oma_code_core::{
     Answer, Checked, Context, Diagnostic, Found, Language, Open, ProjectPath, Refusal, Severity,
     SourceText, TextToCheck, Why, Word,
 };
+use rustc_hash::FxHashMap as HashMap;
 use serde_json::{Map, Value};
 
 use crate::config::{Configs, Paths};
@@ -71,9 +72,9 @@ pub fn diagnostics(context: &Context, texts: &[TextToCheck]) -> Answer<Vec<Check
         own: &own,
         configs: &configs,
         ways: &ways,
-        reaches: HashMap::new(),
+        reaches: HashMap::default(),
         texts,
-        sources: HashMap::new(),
+        sources: HashMap::default(),
         elsewhere: BTreeMap::new(),
         all: texts.iter().map(|_| Checked::Analysed(vec![])).collect(),
         open: Vec::new(),

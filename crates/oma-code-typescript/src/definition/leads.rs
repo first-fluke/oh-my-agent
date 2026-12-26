@@ -3,9 +3,8 @@
 //! For most names the compiler says it at once. A key of an object means the property of the type that is
 //! expected there, and there it says only the type. Nothing here says what a type is.
 
-use std::collections::HashSet;
-
 use oma_code_core::Why;
+use rustc_hash::FxHashSet as HashSet;
 
 use super::made::{Made, Unseen, Unseens};
 use crate::doubt::Doubts;
@@ -387,7 +386,7 @@ impl<'l> Lead<'l> {
             Kind::SHORTHAND_PROPERTY_ASSIGNMENT,
         ];
         let mut found = Vec::new();
-        let mut seen = HashSet::new();
+        let mut seen = HashSet::default();
         let mut queue = declared;
         queue.reverse();
         while let Some(one) = queue.pop() {

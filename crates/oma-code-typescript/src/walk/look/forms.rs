@@ -1,7 +1,8 @@
 //! How the functions are written that a call can mean.
 
-use std::collections::HashSet;
 use std::rc::Rc;
+
+use rustc_hash::FxHashSet as HashSet;
 
 use super::found::finds;
 use super::{FUNCTIONS, plain};
@@ -53,7 +54,7 @@ impl Form {
 
     /// Can more than one value say what stands for one of its type parameters, as in `<T>(one: T, other: T) => T`?
     fn is_mixed(&self) -> bool {
-        let mut names = HashSet::new();
+        let mut names = HashSet::default();
         let parameters = self.takers().into_iter().flat_map(parameters);
         parameters.into_iter().any(|one| {
             let takes_many = !one.child(Part::DotDotDotToken).is_missing();

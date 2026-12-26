@@ -1,11 +1,11 @@
 //! The files as the compiler finds them: those on the disk, and in front of them what the question knows better.
 
-use std::collections::HashMap;
 use std::mem;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, RwLock, RwLockReadGuard, RwLockWriteGuard};
 use std::time::SystemTime;
 
 use oma_code_core::{Context, Reader};
+use rustc_hash::FxHashMap as HashMap;
 use tsrs_vfs::{Entries, FS, FileInfo, osvfs};
 
 use crate::disk::{folder, inside, is_below, name};
@@ -195,7 +195,7 @@ mod tests {
         files.write(&at("src/a.ts"), "new");
         files.write(&at("new/c.ts"), "c");
         let config = "tsconfig.oma1.json";
-        files.prepare(HashMap::from([(at(config), "{}".to_owned())]), false);
+        files.prepare(HashMap::from_iter([(at(config), "{}".to_owned())]), false);
         let texts = ["src/a.ts", "src/b.ts", "new/c.ts", config, "src/no.ts"].map(read);
         let expected = [Some("new"), Some("b"), Some("c"), Some("{}"), None];
         assert_eq!(texts.each_ref().map(Option::as_deref), expected);
@@ -207,7 +207,7 @@ mod tests {
         assert!(!files.directory_exists(&at("ne")) && !files.file_exists(&at("src/no.ts")));
         assert_eq!(files.get_accessible_entries(&at("new")).files, ["c.ts"]);
         // The next load has files of its own.
-        files.prepare(HashMap::new(), false);
+        files.prepare(HashMap::default(), false);
         assert!(!files.file_exists(&at(config)) && read(config).is_none());
         assert_eq!(read("new/c.ts").as_deref(), Some("c"));
     }
@@ -224,10 +224,10 @@ mod tests {
         let files = Files::new(&context, disk.folders());
         let at = |path: &str| join(disk.root(), path);
         let read = |path: &str| files.read_file(&at(path)).unwrap();
-        files.prepare(HashMap::new(), true);
+        files.prepare(HashMap::default(), true);
         assert_eq!([code, about, "a.ts"].map(read), ["", "{}", "a"]);
         assert_eq!(files.emptied(), [at(code)]);
-        files.prepare(HashMap::new(), false);
+        files.prepare(HashMap::default(), false);
         assert_eq!(read(code), "export {};");
         assert!(files.emptied().is_empty());
     }

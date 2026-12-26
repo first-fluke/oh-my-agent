@@ -1,8 +1,8 @@
 //! Where the imports in the files of a folder lead.
 
-use std::collections::HashMap;
 use std::rc::Rc;
 
+use rustc_hash::FxHashMap as HashMap;
 use serde_json::Value;
 
 use crate::config::Config;
@@ -24,7 +24,7 @@ impl<'q> Finder<'q> {
             disk,
             ways,
             config,
-            places: HashMap::new(),
+            places: HashMap::default(),
         }
     }
 

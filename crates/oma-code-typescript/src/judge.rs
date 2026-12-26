@@ -6,11 +6,12 @@
 //! the place stays open. Then more has to be loaded, or the answer names the place.
 
 use std::cell::OnceCell;
-use std::collections::{BTreeMap, BTreeSet, HashSet};
+use std::collections::{BTreeMap, BTreeSet};
 use std::mem;
 use std::ops::Range;
 
 use oma_code_core::{ProjectPath, Refusal, UseKind, Why};
+use rustc_hash::FxHashSet as HashSet;
 
 use crate::definition::made::{Unseen, Unseens};
 use crate::disk::is_declaration;
@@ -196,7 +197,7 @@ impl<'q> Judge<'q> {
     ) -> Result<Option<Self>, Refusal> {
         let look = |subject: &&Subject| {
             if !checker.has_own(&subject.file)? {
-                return Ok(Some((HashSet::new(), false, false)));
+                return Ok(Some((HashSet::default(), false, false)));
             }
             let file = checker.file(&subject.file)?;
             let is_lost = subject.adds && is_lost(checker, &file, subject.begin)?;

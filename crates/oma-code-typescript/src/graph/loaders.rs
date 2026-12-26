@@ -2,9 +2,8 @@
 //! alone cannot see this edge. Look it up when following a file, without expanding a
 //! pattern such as `src/**/*.ts` into thousands of edges.
 
-use std::collections::HashMap;
-
 use oma_code_core::ProjectPath;
+use rustc_hash::FxHashMap as HashMap;
 
 use super::{Graph, Written};
 use crate::config::fits_name;

@@ -13,9 +13,10 @@ use forms::returned;
 pub use forms::{called, parameters};
 use found::can_find;
 
-use std::collections::HashSet;
 use std::rc::Rc;
 use std::slice;
+
+use rustc_hash::FxHashSet as HashSet;
 
 use super::branch::BRANCHES;
 use super::compare::{Sides, is_known};
@@ -350,7 +351,7 @@ impl<'l> Look<'l, '_> {
             return Ok(known.clone());
         }
         let (mut typed, mut parts) = (Typed::default(), vec![type_.clone()]);
-        let mut seen = HashSet::new();
+        let mut seen = HashSet::default();
         while let Some(part) = parts.pop() {
             if !seen.insert(part.clone()) {
                 continue;

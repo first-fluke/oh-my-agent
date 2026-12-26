@@ -4,12 +4,13 @@
 //! packages. For hardly any question it matters whose import that is. But with `declare module "*.png"` a package can say
 //! the same as a file of the repository, and then the one that is read first counts.
 
-use std::collections::{BTreeSet, HashMap};
+use std::collections::BTreeSet;
 use std::mem::{replace, take};
 use std::path::Path;
 use std::rc::Rc;
 
 use oma_code_core::{Context, ProjectPath, Refusal, parallel_while};
+use rustc_hash::FxHashMap as HashMap;
 
 use super::Finder;
 use crate::config::Config;
@@ -44,9 +45,9 @@ impl<'q> Tour<'q> {
             disk,
             ways,
             finder: Finder::new(disk, ways, config),
-            files: HashMap::new(),
+            files: HashMap::default(),
             new: Vec::new(),
-            leads: HashMap::new(),
+            leads: HashMap::default(),
         }
     }
 

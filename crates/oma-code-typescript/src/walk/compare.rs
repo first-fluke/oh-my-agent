@@ -6,11 +6,12 @@
 mod alike;
 
 use std::cell::OnceCell;
-use std::collections::{BTreeMap, HashSet};
+use std::collections::BTreeMap;
 use std::ptr;
 use std::rc::Rc;
 
 use oma_code_core::Refusal;
+use rustc_hash::FxHashSet as HashSet;
 
 use super::{Choice, Lack, Seen, Step, Walk};
 use crate::doubt::is_missing;
@@ -152,7 +153,7 @@ impl Checker<'_> {
     /// The types with members that these are made of.
     pub fn with_members(&self, of: &[Type]) -> Reply<Vec<Type>> {
         let (mut found, mut layer) = (Vec::new(), of.to_vec());
-        let mut seen = HashSet::new();
+        let mut seen = HashSet::default();
         while !layer.is_empty() {
             let inner = layer.iter().map(|one| {
                 if one.flags.has(types::UNION) {
@@ -269,7 +270,7 @@ impl Walk<'_> {
 
     /// All types with members that these are made of, each once.
     fn parts_of(&self, types: &[Rc<Type>]) -> Vec<Type> {
-        let mut seen = HashSet::new();
+        let mut seen = HashSet::default();
         let parts = types.iter().flat_map(|one| self.parts[&**one].iter());
         parts.filter(|one| seen.insert(*one)).cloned().collect()
     }
@@ -283,10 +284,13 @@ impl Walk<'_> {
                 layer.push((step, sides));
             }
         }
-        let mut seen: Vec<_> = all.iter().map(|_| HashSet::new()).collect();
-        let mut types: Vec<_> = all.iter().map(|_| HashSet::new()).collect();
+        let mut seen: Vec<_> = all.iter().map(|_| HashSet::default()).collect();
+        let mut types: Vec<_> = all.iter().map(|_| HashSet::default()).collect();
         // The same member comes in many pairs. No shape goes away meanwhile, so its address says which one it is.
-        let (mut met, mut declared) = (HashSet::<(usize, *const Member)>::new(), HashSet::new());
+        let (mut met, mut declared) = (
+            HashSet::<(usize, *const Member)>::default(),
+            HashSet::default(),
+        );
         let mut unsure = BTreeMap::new();
         while !layer.is_empty() {
             let new = layer.iter().flat_map(|(_, sides)| sides.iter().flatten());
@@ -334,7 +338,7 @@ impl Walk<'_> {
                 seen.choice = seen.choice.max(Choice::Here);
             }
             same.iter_mut().for_each(|(_, sides)| leave_out(sides));
-            let mut known = HashSet::new();
+            let mut known = HashSet::default();
             let new = same.iter().flat_map(|(_, sides)| sides.iter().flatten());
             let new = new.filter(|one| one.type_.get().is_none());
             let new = new.filter(|one| known.insert(ptr::from_ref::<Member>(one)));

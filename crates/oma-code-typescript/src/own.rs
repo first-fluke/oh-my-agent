@@ -7,10 +7,11 @@
 //! stands for, as an entry of `paths` in the config that exists only for the question.
 
 use std::cell::{OnceCell, RefCell};
-use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
 
 use oma_code_core::ProjectPath;
+use rustc_hash::{FxHashMap as HashMap, FxHashSet as HashSet};
 use serde_json::Value;
 
 use crate::config::Paths;
@@ -233,7 +234,7 @@ impl<'d> Own<'d> {
     /// The folders of all packages by name, those nearer to the root first.
     fn names(&self) -> &HashMap<String, Vec<String>> {
         self.names.get_or_init(|| {
-            let mut names: HashMap<String, Vec<String>> = HashMap::new();
+            let mut names: HashMap<String, Vec<String>> = HashMap::default();
             let mut packages: Vec<_> = self.packages().collect();
             packages.sort_by_cached_key(|at| (at.as_str().matches('/').count(), at.clone()));
             for at in packages {
