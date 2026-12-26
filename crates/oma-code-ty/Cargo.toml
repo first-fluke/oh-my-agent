@@ -21,6 +21,7 @@ ruff_ranged_value = { git = "https://github.com/astral-sh/ruff", rev = "650cd513
 ruff_text_size = { git = "https://github.com/astral-sh/ruff", rev = "650cd513d4cb3f50c2694b68a895e2a5e86854f1" }
 ty_combine = { git = "https://github.com/astral-sh/ruff", rev = "650cd513d4cb3f50c2694b68a895e2a5e86854f1" }
 ty_ide = { git = "https://github.com/astral-sh/ruff", rev = "650cd513d4cb3f50c2694b68a895e2a5e86854f1" }
+ty_module_resolver = { git = "https://github.com/astral-sh/ruff", rev = "650cd513d4cb3f50c2694b68a895e2a5e86854f1" }
 ty_project = { git = "https://github.com/astral-sh/ruff", rev = "650cd513d4cb3f50c2694b68a895e2a5e86854f1" }
 ty_python_core = { git = "https://github.com/astral-sh/ruff", rev = "650cd513d4cb3f50c2694b68a895e2a5e86854f1" }
 ty_python_semantic = { git = "https://github.com/astral-sh/ruff", rev = "650cd513d4cb3f50c2694b68a895e2a5e86854f1", features = ["serde"] }

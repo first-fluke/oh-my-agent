@@ -9,7 +9,7 @@ use std::thread::{self, Builder, ScopedJoinHandle, available_parallelism};
 use std::time::{Duration, Instant};
 
 use rayon::ThreadPoolBuilder;
-use ruff_db::files::system_path_to_file;
+use ruff_db::files::{File, system_path_to_file};
 use ruff_db::system::SystemPath;
 use ruff_db::{Db as _, STACK_SIZE};
 use ruff_ranged_value::{RangedValue, ValueSource};
@@ -21,6 +21,7 @@ use ty_project::watch::ChangeEvent;
 use ty_project::{CheckMode, Db as _, ProjectDatabase, ProjectMetadata, UseUv};
 use ty_python_semantic::default_lint_registry;
 
+use crate::ahead;
 use crate::findings;
 use crate::followed;
 use crate::places::{self, safely};
@@ -29,6 +30,10 @@ use crate::system::{Files, Known};
 
 /// As many threads as the server of `ty` has at most.
 const THREADS: usize = 4;
+
+/// So many read what a check needs, when it does one file after the other. A third one saves 3 % more of the time, but
+/// takes 3 % more memory.
+const READERS: usize = 2;
 
 /// So much time is between two looks at the memory.
 const LOOK: Duration = Duration::from_millis(5);
@@ -154,7 +159,11 @@ impl Project {
     /// The same question about many places: files, and the offsets in them.
     pub fn look(&mut self, about: About, places: &[(String, Vec<u32>)]) -> Said<Looked> {
         let parts = places::parts(places);
-        let known = self.all(&parts, |_, _| {}, |db, part| places::look(db, about, part));
+        let known = self.all(
+            &parts,
+            |_, _, _| {},
+            |db, part| places::look(db, about, part),
+        );
         known.map(places::together)
     }
 
@@ -163,27 +172,24 @@ impl Project {
     pub fn check(&mut self, files: &[String]) -> Said<Vec<Said<Vec<Finding>>>> {
         // With more threads `ty` does parts of a file at the same time. That takes more memory and hardly less time.
         start_threads(1);
-        // Only an opened file is checked.
-        let open = |db: &mut ProjectDatabase, file: &String| {
-            let path = SystemPath::new(file);
-            let project = db.project();
-            if let Ok(file) = system_path_to_file(db, path)
-                && project.is_file_included(db, path).is_included()
-            {
-                project.open_file(db, file);
-            }
+        let prepare = |db: &mut ProjectDatabase, files: &[(usize, &String)], together: usize| {
+            let files = files.iter().filter_map(|(_, file)| show(db, file));
+            let mut files = Vec::from_iter(files);
+            files.truncate(together);
+            ahead::read(db, &files, together.max(READERS).min(threads()));
         };
-        self.all(files, open, |db, file| findings::of(db, file))
+        self.all(files, prepare, |db, file| findings::of(db, file))
     }
 
     /// Does this work for all of them, and gives the results in their order.
     ///
     /// `ty` keeps whatever it works out. When that has become too much, an empty one goes on with those that are left.
-    /// It works out some things once more, but the question has an answer.
+    /// It works out some things once more, but the question has an answer. Each one is prepared for those that are left,
+    /// and hears how many of them it does at the same time.
     fn all<P: Sync, T: Send>(
         &mut self,
         all: &[P],
-        prepare: impl Fn(&mut ProjectDatabase, &P),
+        prepare: impl Fn(&mut ProjectDatabase, &[(usize, &P)], usize),
         work: impl Fn(&ProjectDatabase, &P) -> T + Sync,
     ) -> Said<Vec<T>> {
         let mut known = Vec::from_iter(all.iter().map(|_| None));
@@ -197,9 +203,7 @@ impl Project {
                 self.renew()?;
             }
             is_full = true;
-            for (_, one) in &left {
-                prepare(&mut self.db, one);
-            }
+            prepare(&mut self.db, &left, others.max(1));
             let done = self.some(&left, others, &work);
             if done.is_empty() {
                 // Together they are too much, so from here on it is one after the other.
@@ -342,6 +346,18 @@ fn open(settings: &Settings, mut files: Files) -> Said<ProjectDatabase> {
     let mut db = ProjectDatabase::fallible(metadata, files).map_err(|e| wrong(&e))?;
     db.set_check_mode(CheckMode::OpenFiles);
     Ok(db)
+}
+
+/// Only a file that somebody has shown is checked. Nothing when the settings leave it out.
+fn show(db: &mut ProjectDatabase, file: &str) -> Option<File> {
+    let path = SystemPath::new(file);
+    let project = db.project();
+    let file = system_path_to_file(db, path).ok()?;
+    if !project.is_file_included(db, path).is_included() {
+        return None;
+    }
+    project.open_file(db, file);
+    Some(file)
 }
 
 /// Does a setting, also one for a few files only, say that a function returns what its body does?
@@ -566,6 +582,63 @@ mod tests {
         );
     }
 
+    /// What a question says depends on which files `ty` has read. So none is read ahead that a check would not read.
+    #[test]
+    fn what_is_read_ahead() {
+        let text = "\
+import plain, package.other
+from cart import total, size
+from tools import *
+from package import part
+from ignored import x
+from gone import x
+if size:
+    from one import x
+else:
+    from two import x
+def pay():
+    from .three import x
+class Shop:
+    from shop.four import x
+";
+        let needed = [
+            "cart",
+            "one",
+            "package/__init__",
+            "shop/__init__",
+            "shop/four",
+            "shop/main",
+            "shop/three",
+            "tools",
+            "two",
+        ];
+        let others = ["ignored", "package/other", "package/part", "plain"];
+        let files = needed.iter().chain(&others);
+        let files = Vec::from_iter(files.map(|file| (format!("{file}.py"), "total = size = 1\n")));
+        let files = Vec::from_iter(files.iter().map(|(file, text)| (file.as_str(), *text)));
+        let project = testing::Project::new(&files);
+        let main = absolute(&project, "shop/main.py");
+        let own = json!({ "analysis": { "replace-imports-with-any": ["ignored"] } });
+        let read_by = |work: &dyn Fn(&ProjectDatabase, ruff_db::files::File)| {
+            let mut ty = begun_with(&project, own.clone(), true);
+            ty.write(&main, text).unwrap();
+            let file = show(&mut ty.db, &main).unwrap();
+            work(&ty.db, file);
+            // Also the settings of the environment.
+            let read = ty.read().unwrap().into_iter().map(|(file, _)| file);
+            let mut read = Vec::from_iter(read.filter(|file| file.ends_with(".py")));
+            read.sort();
+            read
+        };
+        let needed = needed.map(|file| absolute(&project, &format!("{file}.py")));
+        for threads in [1, 3] {
+            let ahead = read_by(&|db, file| ahead::read(db, &[file], threads));
+            assert_eq!(ahead, needed, "{threads}");
+        }
+        let check = read_by(&|db, _| drop(findings::of(db, &main).unwrap()));
+        assert_eq!(check, needed);
+    }
+
     /// What `ty` says about each of these lines, which are a file beside the others. First when it gets the others as
     /// they are, and then when it gets what somebody else sees of them.
     fn said_both_ways(files: &[(&str, &str)], lines: &[&str]) -> [Vec<Vec<String>>; 2] {
@@ -771,7 +844,7 @@ class HasName(Named): ...
         for (is_steady, count) in [(false, 1000), (true, 1000), (false, 0)] {
             ty.settings.is_steady = is_steady;
             let numbers = Vec::from_iter(0..count);
-            let same = ty.all(&numbers, |_, _| {}, |_, number| *number);
+            let same = ty.all(&numbers, |_, _, _| {}, |_, number| *number);
             assert_eq!(same.unwrap(), numbers);
         }
     }
@@ -798,7 +871,7 @@ class HasName(Named): ...
             *number
         };
         let numbers = Vec::from_iter(0..20);
-        assert_eq!(ty.all(&numbers, |_, _| {}, work).unwrap(), numbers);
+        assert_eq!(ty.all(&numbers, |_, _, _| {}, work).unwrap(), numbers);
         if threads() > 1 {
             assert_eq!(STEPS.load(Ordering::Relaxed) as usize, threads() + 20);
         }
