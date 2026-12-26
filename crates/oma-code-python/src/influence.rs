@@ -16,7 +16,7 @@ use oma_code_core::{ProjectPath, Unread};
 
 use crate::files::Files;
 use crate::fixtures::asking;
-use crate::tokens::{Import, Kind, Role, Tokens, in_name};
+use crate::tokens::{Import, Kind, LOADERS, Role, Tokens, in_name};
 use crate::ty::Spot;
 use crate::walk::{Reason, Unsure};
 
@@ -169,14 +169,17 @@ impl Influence {
     fn of(tokens: &Tokens, unsure: &Unsure) -> Self {
         let mut all = Self::default();
         let reader = OnceCell::new();
+        let mut loaded = Vec::new();
         for (number, (begin, why)) in unsure.iter().enumerate() {
             all.why.push(why.clone());
             let Some(begin) = *begin else {
                 all.fixtures.get_or_insert(number);
                 continue;
             };
-            // Some are only words in a text.
+            // Some are only words in a text. Others are the argument of a call that gives back the module.
             let Some(import) = tokens.import_from(begin) else {
+                let names = LOADERS.iter().filter(|_| tokens.is_import(begin));
+                loaded.extend(names.map(|name| ((*name).to_owned(), number)));
                 continue;
             };
             all.imports.entry(import.all.start).or_insert(number);
@@ -196,9 +199,9 @@ impl Influence {
                 all.given.entry(name).or_insert(number);
             }
         }
-        if !all.given.is_empty() {
+        if !all.given.is_empty() || !loaded.is_empty() {
             let reader = reader.get_or_init(|| Reader::new(tokens));
-            reader.spread(&mut all);
+            reader.spread(&mut all, loaded);
         }
         all
     }
@@ -378,8 +381,8 @@ impl<'t> Reader<'t> {
         names
     }
 
-    fn spread(&self, all: &mut Influence) {
-        let mut next: Vec<(String, usize)> = all.given.clone().into_iter().collect();
+    fn spread(&self, all: &mut Influence, mut next: Vec<(String, usize)>) {
+        next.extend(all.given.clone());
         // Which of several reasons is said must not change from one run to the next.
         next.sort();
         while let Some((name, why)) = next.pop() {

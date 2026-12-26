@@ -738,7 +738,7 @@ fn attributes_of_a_standard_module_that_hides_a_project_file() {
         ),
         (
             "tool/dynamic.py",
-            "import importlib\nj = importlib.import_module('json')\nj.make()  # use:make\nj.loads('0')\n",
+            "import importlib\nj = importlib.import_module('json')\nj.make()  # open:make\nj.loads('0')\n",
         ),
         ("tool/pkg/__init__.py", "import json\n"),
         (

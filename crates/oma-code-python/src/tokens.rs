@@ -3,7 +3,7 @@
 use std::collections::{HashMap, HashSet};
 use std::iter;
 use std::ops::Range;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 use oma_code_core::SourceText;
 
@@ -116,6 +116,9 @@ impl Import {
     }
 }
 
+/// Functions that get the name of a module as a text and give back the module.
+pub const LOADERS: [&str; 3] = ["import_module", "importorskip", "__import__"];
+
 /// Where a file binds a name.
 #[derive(Debug)]
 pub struct Bound {
@@ -144,6 +147,7 @@ pub struct Tokens {
     /// The tokens that end a statement.
     ends: Vec<u32>,
     imports: Vec<Import>,
+    loaded: OnceLock<Vec<(usize, Vec<usize>)>>,
     sound: bool,
 }
 
@@ -178,6 +182,7 @@ impl Tokens {
             ends: ends.collect(),
             all: reader.all,
             imports: Vec::new(),
+            loaded: OnceLock::new(),
             source: source.clone(),
         };
         let imports = (0..tokens.len()).filter(|at| tokens.is(*at, "import"));
@@ -296,6 +301,41 @@ impl Tokens {
             .names
             .iter()
             .find_map(|(parts, alias)| (*alias == Some(token)).then(|| parts.last().copied())?)
+    }
+
+    /// What the calls of the [`LOADERS`] get, which is as good as an import: the first token of each argument, and the texts
+    /// that it can stand for. That is `"shop.cart"` in `import_module("shop.cart")`, and the one in `NAME = "shop.cart"` for
+    /// `import_module(NAME)`.
+    pub fn loaded(&self) -> &[(usize, Vec<usize>)] {
+        self.loaded.get_or_init(|| {
+            let source = self.source.as_str();
+            if !LOADERS.iter().any(|name| source.contains(name)) {
+                return vec![];
+            }
+            let is_text = |at: &usize| self.kind(*at) == Some(Kind::Text);
+            let is_call = |at: &usize| self.is(*at, "(") && LOADERS.contains(&self.before(*at));
+            let brackets = (0..self.len()).filter(is_call);
+            let all = brackets.map(|bracket| {
+                let argument = bracket + 1;
+                let name = self.text(argument);
+                let is_value = |at: &usize| {
+                    is_text(at) && self.before(*at) == "=" && self.is(self.statement(*at), name)
+                };
+                let texts = match self.kind(argument) {
+                    Some(Kind::Name) => (0..self.len()).filter(is_value).collect(),
+                    _ => Vec::from_iter(Some(argument).filter(is_text)),
+                };
+                (argument, texts)
+            });
+            all.collect()
+        })
+    }
+
+    /// Does an import begin at this offset, or the argument of a call that is as good as one?
+    pub fn is_import(&self, offset: usize) -> bool {
+        let mut loaded = self.loaded().iter();
+        self.import_from(offset).is_some()
+            || loaded.any(|(argument, _)| self.range(*argument).start == offset)
     }
 
     /// Where this file binds a name. This goes through the whole file, so ask once for all places with the name.

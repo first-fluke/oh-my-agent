@@ -3,6 +3,8 @@
 //! Most files name such a folder from their own place, like `Path(__file__).parent / "app"`. So the text often says which
 //! one it is.
 
+mod settings;
+
 use std::cell::Cell;
 use std::collections::HashSet;
 use std::iter;
@@ -17,6 +19,8 @@ use crate::fixtures::fixture_name;
 use crate::mentions::module_path;
 use crate::origins::Read;
 use crate::tokens::{Kind, Tokens, in_name};
+
+pub use settings::changes as changes_by_settings;
 
 /// What a file does to these folders at one place.
 #[derive(Debug, Clone, PartialEq, Eq)]

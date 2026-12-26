@@ -308,6 +308,13 @@ above it counts, too, with what that one imports, but the folder of the test sta
 folder it is, as with `Path(__file__).parent / "app"`. When it does not, or when a condition or a call decides, nobody
 knows which one comes first.
 
+The settings of the tests do that as well. The folders of `pythonpath` for pytest come behind that of a test and those with
+a `conftest.py`, and before all others. For a file that is no test they can come first, because nobody knows whether pytest
+runs it. The same goes for `PYTHONPATH = {toxinidir}/app` in `tox.ini`, `setup.cfg` and `pyproject.toml`.
+
+A call with the name of a module, like `importlib.import_module("shop.cart")` or `pytest.importorskip("shop.cart")`, counts
+like an import of it. The name has to stand there as a text, or in a value of the same file.
+
 Only `references` reads the whole project. Without that an answer looks into fewer files for this: the asked one, each
 `conftest.py`, and what a test or a program imports from the folders around it.
 
@@ -387,8 +394,8 @@ of them would cost more than the rest of the answer:
   made from it. `cart = Order() if new else Cart()` is only a `Cart` for `ty`, so `cart.total` counts as that of `Cart`.
 - Everything about an import in Python: what other files than [these](#which-module-an-import-means-in-python) have done
   to `sys.path` before, such as a program that puts a folder in front and then imports this file, or a file that an
-  imported one imports. The import counts as if nobody had done it, so it leads to another file with the name when the
-  project has one.
+  imported one imports. A `PYTHONPATH` that a Makefile or a container sets is one more. The import counts as if nobody had
+  done it, so it leads to another file with the name when the project has one.
 - `references` in Dart: a use on a value of type `dynamic`, when only a program of somebody else can have both files.
   What the programs of the project can have is said by its `pubspec.yaml` files and its imports. Those of others count
   when both packages can be published, and not when one of them says `publish_to: none` or has no version.
