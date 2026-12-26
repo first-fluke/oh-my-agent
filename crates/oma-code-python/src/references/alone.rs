@@ -267,29 +267,6 @@ impl Judge<'_, '_, '_> {
         }
     }
 
-    /// A pytest test or fixture can ask for the monkeypatch fixture. A
-    /// parameter supplied by parametrize can be a different object.
-    fn patches(read: &Read, called: usize) -> Option<bool> {
-        let tokens = &read.tokens;
-        let object = called.checked_sub(2)?;
-        if !matches!(tokens.text(called), "setattr" | "delattr")
-            || tokens.before(called) != "."
-            || !tokens.is(object, "monkeypatch")
-            || tokens.before(object) == "."
-        {
-            return None;
-        }
-        let owners = read.owners("monkeypatch")?;
-        let mut made = owners.made_by(owners.at(object)?.by);
-        let at = made.next()?;
-        let test = crate::fixtures::asking(tokens, at)?;
-        Some(
-            made.next().is_none()
-                && tokens.role_of(at) == Role::Parameter
-                && !crate::fixtures::is_given(tokens, test, "monkeypatch"),
-        )
-    }
-
     /// Which argument actually names the attribute? A later string can be
     /// the default value. A function shadowing a builtin has its own rules.
     fn attribute_argument(&self, read: &Read, token: usize) -> Option<bool> {
@@ -301,7 +278,7 @@ impl Judge<'_, '_, '_> {
             return None;
         }
         let builtin = self.origins.at(read, called) == Origin::Foreign(format!("builtins.{name}"));
-        if !builtin && Self::patches(read, called) != Some(true) {
+        if !builtin && crate::fixtures::patches(read, called) != Some(true) {
             return None;
         }
         // A starred argument can supply both the object and its name.
@@ -367,7 +344,7 @@ impl Judge<'_, '_, '_> {
             && matches!(tokens.text(token + 1), ")" | ",")
             && (self.origins.at(read, open - 1)
                 == Origin::Foreign("unittest.mock.patch".to_owned())
-                || Self::patches(read, open - 1) == Some(true))
+                || crate::fixtures::patches(read, open - 1) == Some(true))
     }
 
     /// A whole name between quotes, down to the final component. The same

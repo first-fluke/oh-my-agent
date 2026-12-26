@@ -102,6 +102,33 @@ fn answer(context: &Context, file: &str, name: &str, line: Option<u32>) -> Answe
     references(context, &symbol)
 }
 
+/// An assignment on a later base cannot settle a lookup past an unknown base.
+#[test]
+fn an_unknown_base_before_an_inherited_assignment() {
+    check(&[(
+        "forms.py",
+        r"
+import absent
+
+class Order:
+    def __init__(self):
+        self.total = 0  # is:Order/total
+
+class Prices(absent.Base):
+    def __init__(self, value):
+        self.total = value
+
+class Cart(absent.Form, Prices):
+    def show(self):
+        return self.total  # open:Order/total
+
+class Bill(Prices, absent.Form):
+    def show(self):
+        return self.total
+",
+    )]);
+}
+
 /// What `ty` lists for a name does not hold the names that imports give it.
 #[test]
 fn a_renamed_import() {
