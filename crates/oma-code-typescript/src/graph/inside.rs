@@ -134,6 +134,16 @@ pub struct Ambient {
 }
 
 impl Graph<'_> {
+    /// Once the groups own their roots, ambient files and load order, give the space for the
+    /// traversals back to the compiler. A later project can ask again from the same texts.
+    pub fn release_traversals(&self) {
+        self.orders.take();
+        self.around.take();
+        self.near.take();
+        self.leads.take();
+        self.read.take();
+    }
+
     /// Does the project with this config have a file? Without `is_part` it has also the files that no config
     /// lists, when this is the nearest one, and what they import: a test knows what the setup of the tests
     /// brings. Files without any config are taken for one project, too.

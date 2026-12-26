@@ -600,6 +600,7 @@ impl<'q> Search<'q> {
         if large.is_empty() {
             return Ok(projects);
         }
+        graph.release_traversals();
         // Ask the largest groups first, before the compiler has seen files from any other project.
         large.sort_by_key(|project| std::cmp::Reverse(project.files.len()));
         large.extend(projects);
