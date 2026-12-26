@@ -88,7 +88,7 @@ jobs:
             target: aarch64-pc-windows-msvc
             flags: -C target-feature=+crt-static
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 40
+    timeout-minutes: 70
     permissions:
       contents: read
       id-token: write
