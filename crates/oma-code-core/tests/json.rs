@@ -209,6 +209,17 @@ fn uses_of_a_symbol() {
         ]),
     );
 
+    // `{ total }` takes the property and makes a variable, so the answer has the uses of both.
+    let taken = found("src/checkout.ts", 4, 11, UseKind::Use);
+    let paid = found("src/checkout.ts", 5, 10, UseKind::Use);
+    let note = "`total` stands for several things at once, and these are the uses of all: \
+                total (src/checkout.ts:4:11), Cart/total (src/cart.ts:6:3)";
+    let both = complete(vec![
+        shown(taken, "  const { total } = cart;"),
+        shown(paid, "  return total();"),
+    ]);
+    check("references-several", &both.noting(Some(note.to_owned())));
+
     let line = "    return order.total()";
     let sure = found("shop/report.py", 5, 18, UseKind::Use);
     let unread = Open::file(

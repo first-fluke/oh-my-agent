@@ -1,5 +1,6 @@
 //! What a name is for the code around it, as far as the syntax tree says it.
 
+use crate::doubt::is_function;
 use crate::pinned::{Kind, Part};
 use crate::statements::DEFAULT;
 use crate::tree::Node;
@@ -240,7 +241,9 @@ pub fn import_path(name: Node) -> Option<String> {
         Kind::IMPORT_EQUALS_DECLARATION,
         Kind::VARIABLE_DECLARATION,
     ];
+    // `const Page = ({ total }) => import("./cart")`: what is inside of a function is no part of the declaration around it.
     let own = std::iter::once(name).chain(name.above());
+    let own = own.take_while(|at| !is_function(*at));
     let statement = own.take(6).find(|at| statement.contains(&at.kind()))?;
     let path = match statement.kind() {
         Kind::IMPORT_EQUALS_DECLARATION => {
@@ -529,6 +532,8 @@ mod tests {
                 Some("./cart"),
             ),
             ("const total| = load(\"./cart\");", None),
+            ("const load = ({ total| }) => import(\"./cart\");", None),
+            ("const a = { b(total|) { require(\"./cart\"); } };", None),
             ("total|();", None),
             ("let a: import(\"./cart\").Cart|;", Some("./cart")),
             ("let a: import(\"./cart\").Shop|.Cart;", Some("./cart")),

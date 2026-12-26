@@ -27,6 +27,8 @@ pub struct Meaning {
     pub declared: Vec<Handle>,
     /// Several parts of a union have a declaration of their own.
     pub is_mixed: bool,
+    /// The name makes a variable itself, too: `{ total }` in a pattern.
+    pub is_new: bool,
     /// The type has every name, and this is where it says so.
     pub is_any: bool,
     /// See [`Unseens::why`].
@@ -104,6 +106,7 @@ impl<'l> Lead<'l> {
             Role::Taken(pattern) => {
                 let type_ = self.checker.type_at(self.file, pattern)?;
                 vec![Meaning {
+                    is_new: self.name.parent().child(Part::Name) == self.name,
                     instead: Instead::Itself,
                     ..self.needed(type_)?
                 }]
@@ -111,6 +114,13 @@ impl<'l> Lead<'l> {
             Role::Property(left) | Role::Indexed(left) => vec![self.property(left)?],
             Role::Name | Role::Value => vec![self.named()?],
         })
+    }
+
+    /// Does the compiler take the name for an import? In JavaScript `const { total } = require("./cart")` is one, and means
+    /// the same as what it leads to. After `await import("./cart")` it is a new variable.
+    pub fn is_import(self) -> Reply<bool> {
+        let symbol = self.checker.symbol_at(self.file, self.name.end() - 1)?;
+        Ok(symbol.is_some_and(|symbol| symbol.flags.has(symbols::ALIAS)))
     }
 
     /// The part of an object or a pattern that has the name.
@@ -243,8 +253,23 @@ impl<'l> Lead<'l> {
         Ok((meaning, beside))
     }
 
-    /// `({ total } = cart)`: only the compiler's own search knows the property. It goes on to the variable.
+    /// `({ total } = cart)`: the compiler has no symbol for this key, so the type that is taken apart says what it means.
+    /// Which part of a list it is only the compiler's own search knows. That goes on to the variable, and from a union
+    /// to properties of other types.
     fn assigned(self, object: Node<'l>) -> Reply<Meaning> {
+        let taken = self.checker.taken_apart(self.file, object)?;
+        if let [of] = &*taken.exact
+            && !taken.is_partial
+        {
+            return Ok(Meaning {
+                instead: Instead::Itself,
+                ..self.needed(Some(of.clone()))?
+            });
+        }
+        let mut possible = Vec::new();
+        for of in [taken.exact, taken.defaults, taken.loose].concat() {
+            possible.extend(self.properties(Some(of))?.0.concat());
+        }
         let entry = self.entry(object);
         let mut declared = self.checker.meant(self.file, self.name)?;
         let mut others = vec![Handle::new(self.file, entry)];
@@ -253,6 +278,9 @@ impl<'l> Lead<'l> {
             others.extend(value.into_iter().flat_map(|value| value.declarations));
         }
         declared.retain(|declared| !others.contains(declared));
+        if declared.iter().any(|one| possible.contains(one)) {
+            declared.retain(|one| possible.contains(one));
+        }
         Ok(Meaning {
             is_mixed: declared.len() > 1,
             declared,

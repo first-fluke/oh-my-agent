@@ -25,6 +25,7 @@ fn place(file: &str, line: u32, column: u32) -> Place {
 fn complete(result: Results) -> String {
     let reply = Reply::Complete {
         result,
+        note: None,
         excluded: vec![],
     };
     text(None, &reply)
@@ -35,6 +36,7 @@ fn incomplete(partial: Results, open: Vec<Shown<Open>>, omitted: usize) -> Strin
         partial,
         open,
         omitted,
+        note: None,
         excluded: vec![],
     };
     text(None, &reply)
@@ -138,6 +140,37 @@ b.py
     let cut = Results::Files(vec![path("a.ts"), path("b.ts")]);
     let expected = "INCOMPLETE: 2 files, and 40 more that `limit` left out.\n\na.ts\nb.ts\n";
     assert_eq!(incomplete(cut, vec![], 40), expected);
+}
+
+/// What the uses are of comes before the places that nobody could decide.
+#[test]
+fn what_an_answer_is_about() {
+    let note = Some("These are the uses of both".to_owned());
+    let uses = || Results::Uses(vec![used("a.ts", 3, 10, "const { total } = cart;")]);
+    let complete = Reply::Complete {
+        result: uses(),
+        note: note.clone(),
+        excluded: vec![],
+    };
+    let places = "\na.ts\n3:10: const { total } = cart;\n";
+    let first = "Complete: 1 use in 1 file. These are the uses of both.\n";
+    assert_eq!(text(None, &complete), format!("{first}{places}"));
+
+    let unread = Open::file(path("b.ts"), Why::Unread, "cannot read b.ts");
+    let open = vec![Shown {
+        item: unread,
+        text: None,
+    }];
+    let incomplete = Reply::Incomplete {
+        partial: uses(),
+        open,
+        omitted: 0,
+        note,
+        excluded: vec![],
+    };
+    let first = "INCOMPLETE: 1 use in 1 file. These are the uses of both. 1 place could not be decided and can \
+                 belong to the answer. Look at it:";
+    assert_eq!(text(None, &incomplete).lines().next(), Some(first));
 }
 
 #[test]
@@ -261,6 +294,7 @@ fn where_nobody_has_looked() {
     let nothing = |question, result| {
         let reply = Reply::Complete {
             result,
+            note: None,
             excluded: vec![],
         };
         text(Some(&serde_json::from_value(question).unwrap()), &reply)
@@ -317,6 +351,7 @@ fn what_a_compiler_says() {
     };
     let reply = |result| Reply::Complete {
         result: Results::Diagnostics(result),
+        note: None,
         excluded: vec![path("b.ts"), path("c.ts")],
     };
     let said = text(Some(&question(Some("hint"))), &reply(all));

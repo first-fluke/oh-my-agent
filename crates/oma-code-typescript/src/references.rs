@@ -29,7 +29,7 @@ use crate::graph::{self, Graph, Scanned, is_mixed};
 use crate::judge::{Judge, Places, UNSEEN, Verdict};
 use crate::names::{Finder, Names, Reach, Texts};
 use crate::own::Own;
-use crate::program::{Checker, Compiler, Level, Project};
+use crate::program::{Checker, Compiler, File, Level, Project};
 use crate::statements::DEFAULT;
 use crate::subject::{Source, Subject, passed_module};
 use crate::tree::Node;
@@ -43,30 +43,42 @@ const STEPS: [Level; 3] = [Level::Files, Level::Imports, Level::Everything];
 
 const SAME: &str = "the module behind this path is the same as this one, and it can have more uses";
 
+/// Every place that means one of these symbols. A name can stand for several at once.
+///
 /// # Errors
 /// There is no answer at all.
-pub fn references(context: &Context, symbol: &Symbol) -> Answer<Vec<Use>> {
-    let Place { path, at } = &symbol.place;
-    let text = context.read(path)?;
+pub fn references(context: &Context, symbols: &[Symbol]) -> Answer<Vec<Use>> {
     let (disk, texts) = (Disk::new(context), Texts::new(context));
-    let statements = texts.statements(path);
-    let guess = alone::guess(symbol, text.as_str(), &statements);
+    let mut guesses = Vec::new();
+    for symbol in symbols {
+        let path = &symbol.place.path;
+        let text = context.read(path)?;
+        let guess = alone::guess(symbol, text.as_str(), &texts.statements(path));
+        guesses.push((guess, &symbol.own_name));
+    }
+    let named = |wanted: &[Reach]| {
+        let mut guesses = guesses.iter();
+        let found = guesses.find(|(guess, _)| wanted.contains(guess));
+        found.map(|(_, name)| name.as_str())
+    };
+    let far = named(&[Reach::Importers, Reach::Renamed, Reach::Holders]);
+    let private = named(&[Reach::Private]);
     let (begun, others) = std::thread::scope(|scope| {
         // Nearly every question needs the texts of all files. They are read while the compiler starts.
-        let others = scope.spawn(|| match guess {
-            Reach::File => Ok(Others::default()),
-            Reach::Private => Others::past(context, &symbol.own_name),
-            Reach::Importers | Reach::Renamed | Reach::Holders => {
-                Others::scanned(context, Some(&symbol.own_name))
-            }
+        let others = scope.spawn(|| match (far, private) {
+            (Some(name), _) => Others::scanned(context, Some(name)),
+            (None, Some(name)) => Others::past(context, name),
+            (None, None) => Ok(Others::default()),
         });
         let begun = Compiler::start(context, &disk).and_then(|mut compiler| {
-            let file = compiler.tree_of(path)?;
-            Ok((compiler, file))
+            let files = symbols.iter().map(|symbol| &symbol.place.path);
+            let files = files.map(|path| compiler.tree_of(path));
+            let files = files.collect::<Result<Vec<_>, _>>()?;
+            Ok((compiler, files))
         });
         (begun, others.join())
     });
-    let (mut compiler, file) = begun?;
+    let (mut compiler, files) = begun?;
     let others = others.unwrap_or_else(|panic| resume_unwind(panic))?;
 
     let known = Repository::default();
@@ -77,46 +89,10 @@ pub fn references(context: &Context, symbol: &Symbol) -> Answer<Vec<Use>> {
         others: Cell::new(others),
         known: &known,
     };
-    let source = Source {
-        path,
-        text: &text,
-        tree: &file.tree,
-        statements: &statements,
-    };
-    let asked = source.asked(*at)?;
-    let known = if asked.is_constructor {
-        search.constructor(&mut compiler, asked.subjects)?
-    } else {
-        let mut known = Known::default();
-        for subject in &asked.subjects {
-            known.join(search.follow(&mut compiler, subject)?);
-            let class = source.tree.around(subject.begin).parent();
-            if is_class(class) {
-                known.add(path, &selves(class));
-            }
-        }
-        // `module.exports = require("./cart")`: who asks for this module gets no uses of the other one.
-        let assignments = asked.subjects.iter();
-        let assignments = assignments.map(|one| source.tree.name_at(one.end).parent().parent());
-        if let Some(same) = assignments.filter_map(passed_module).next() {
-            let graph = search.around(&mut compiler)?.graph;
-            if !graph.targets(&same.text(), path).is_empty() {
-                known.doubts.push(Doubt {
-                    file: path.clone(),
-                    place: same.word(),
-                    why: Why::Undecided,
-                    message: SAME.into(),
-                    is_final: true,
-                });
-            }
-        }
-        if let Some(uses) = known.uses.get_mut(path) {
-            // In `exports.total = function total() {}` both names are the declaration.
-            let is_own = |begin| asked.subjects.iter().any(|one| one.begin == begin);
-            uses.retain(|place| !is_own(place.start));
-        }
-        known
-    };
+    let mut known = Known::default();
+    for (symbol, file) in symbols.iter().zip(files) {
+        known.join(search.symbol(&mut compiler, &symbol.place, &file)?);
+    }
     Ok(search.answer(known))
 }
 
@@ -360,6 +336,55 @@ impl<'q> Search<'q> {
             }
         }
         Ok(Found::new(files, open))
+    }
+
+    /// Finds the uses of what is declared at a place.
+    fn symbol(
+        &self,
+        compiler: &mut Compiler,
+        Place { path, at }: &Place,
+        file: &File,
+    ) -> Result<Known, Refusal> {
+        let (text, statements) = (self.texts.text(path), self.texts.statements(path));
+        let source = Source {
+            path,
+            text: &text,
+            tree: &file.tree,
+            statements: &statements,
+        };
+        let asked = source.asked(*at)?;
+        if asked.is_constructor {
+            return Ok(self.constructor(compiler, asked.subjects)?);
+        }
+        let mut known = Known::default();
+        for subject in &asked.subjects {
+            known.join(self.follow(compiler, subject)?);
+            let class = source.tree.around(subject.begin).parent();
+            if is_class(class) {
+                known.add(path, &selves(class));
+            }
+        }
+        // `module.exports = require("./cart")`: who asks for this module gets no uses of the other one.
+        let assignments = asked.subjects.iter();
+        let assignments = assignments.map(|one| source.tree.name_at(one.end).parent().parent());
+        if let Some(same) = assignments.filter_map(passed_module).next() {
+            let graph = self.around(compiler)?.graph;
+            if !graph.targets(&same.text(), path).is_empty() {
+                known.doubts.push(Doubt {
+                    file: path.clone(),
+                    place: same.word(),
+                    why: Why::Undecided,
+                    message: SAME.into(),
+                    is_final: true,
+                });
+            }
+        }
+        if let Some(uses) = known.uses.get_mut(path) {
+            // In `exports.total = function total() {}` both names are the declaration.
+            let is_own = |begin| asked.subjects.iter().any(|one| one.begin == begin);
+            uses.retain(|place| !is_own(place.start));
+        }
+        Ok(known)
     }
 
     /// Finds the uses of a declaration by its names.
@@ -1071,7 +1096,7 @@ mod tests {
         let file = ProjectPath::new("cart.ts").unwrap();
         let (symbols, _) = parts(oma_code_syntax::outline(&context, &file).unwrap());
         let total = symbols.iter().find(|one| one.own_name == "total").unwrap();
-        let found = with_room(|| references(&context, total)).unwrap();
+        let found = with_room(|| references(&context, std::slice::from_ref(total))).unwrap();
         let (uses, open) = parts(found);
         println!("{} uses and {} open places", uses.len(), open.len());
     }

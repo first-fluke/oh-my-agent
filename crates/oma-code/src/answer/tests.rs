@@ -1,5 +1,7 @@
-//! A toy language stands in for the engines. `def Cart/total` declares a method, `var x` a local name, and
-//! every other place with the name uses it. The compiler complains about lines with `wrong` and `careful`.
+//! A toy language stands in for the engines. `def Cart/total` declares a method, `var x` a local name, `take total` makes
+//! a name out of a method, and every other place with the name uses it. In `total: total` the method stands in front and
+//! the local name behind it. Nobody knows if `maybe total` is the method. The compiler complains about lines with `wrong`
+//! and `careful`.
 
 use std::cell::RefCell;
 use std::path::PathBuf;
@@ -40,7 +42,8 @@ impl Experts for Toy {
         let text = context.read(path)?;
         let lines = text.as_str().lines().zip(1..);
         let symbols = lines.filter_map(|(line, number)| {
-            let name = line.strip_prefix("def ")?;
+            let taken = line.strip_prefix("take ");
+            let name = line.strip_prefix("def ").or(taken)?;
             let own = name.rsplit('/').next()?;
             Some(Symbol {
                 name: name.to_owned(),
@@ -53,7 +56,7 @@ impl Experts for Toy {
                 // As if a decorator stood in the line above.
                 start_line: (number - 1).max(1),
                 end_line: number,
-                flags: [].into(),
+                flags: taken.map(|_| Flag::Shorthand).into_iter().collect(),
             })
         });
         Ok(Found::new(symbols.collect(), broken(&text, path)))
@@ -137,7 +140,7 @@ impl Engine for Engines {
         let word = Word::new(&symbol.own_name, self.0);
         let files = context.files_with(self.0, &[&symbol.own_name])?;
         files.and_then(|files| {
-            let mut uses = Vec::new();
+            let (mut uses, mut open) = (Vec::new(), Vec::new());
             for (path, _) in files {
                 let text = context.read(&path)?;
                 for at in word.places(text.as_str()) {
@@ -146,7 +149,9 @@ impl Engine for Engines {
                         at: text.position(at),
                     };
                     let line = text.line(place.at.line()).unwrap();
-                    if !line.starts_with("def ") && !line.starts_with("var ") {
+                    if line.starts_with("maybe ") && symbol.name.contains('/') {
+                        open.push(Open::at(path.clone(), place.at, Why::Untyped, "who knows"));
+                    } else if !line.starts_with("def ") && !line.starts_with("var ") {
                         uses.push(Use {
                             place,
                             kind: UseKind::Use,
@@ -157,7 +162,7 @@ impl Engine for Engines {
             // An engine can find a place twice and in any order.
             uses.extend(uses.clone());
             uses.reverse();
-            Ok(Found::new(uses, vec![]))
+            Ok(Found::new(uses, open))
         })
     }
 
@@ -191,8 +196,12 @@ impl Engine for Engines {
                     message,
                 ));
             }
+            let line = text.line(place.at.line()).unwrap();
+            let begin = place.at.column() as usize - 1;
+            let is_key = line[begin..].starts_with(&format!("{name}:"));
+            let is_value = line[..begin].ends_with(": ");
             let files = items(&context.files()?).clone().into_iter();
-            for path in files.filter(|path| Language::of(path) == Some(self.0)) {
+            for path in files.filter(|path| Language::of(path) == Some(self.0) && !is_value) {
                 let outline = Toy.outline(context, &path)?;
                 let named = items(&outline)
                     .iter()
@@ -203,7 +212,7 @@ impl Engine for Engines {
                 }));
             }
             let local = text.as_str().find(&format!("var {name}\n"));
-            list.extend(local.map(|at| Declaration {
+            list.extend(local.filter(|_| !is_key).map(|at| Declaration {
                 path: Location::Project(place.path.clone()),
                 at: text.position(at + "var ".len()),
             }));
@@ -363,8 +372,10 @@ fn uses_of_a_symbol_by_a_place() {
     assert_eq!(places(&own), ["shop/report.py:2:7"]);
 
     let both = at(2, 7);
-    assert_eq!(refused(&both).0, "ambiguousSymbol");
-    assert_eq!(both["places"].as_array().unwrap().len(), 2);
+    assert_eq!(places(&both), ["shop/report.py:2:7"]);
+    let said = "`total` stands for several things at once, and these are the uses of all: \
+                Order/total (shop/order.py:2:11), Refund/total (shop/order.py:3:12)";
+    assert_eq!(both["note"], said);
     assert_eq!(refused(&at(4, 1)).0, "unsupported");
     let untyped = "nobody can tell which `unknown_name` this is: the type of `x` is not known";
     assert_eq!(refused(&at(5, 1)), ("noSymbol", untyped));
@@ -396,8 +407,98 @@ fn an_attribute_that_two_branches_set() {
     let text = "def Order/total\nvar total\npay total\n";
     let project = Project::new(&[("a.py", text), ("a.ts", text)]);
     let at = |path| references(&project, json!({"path": path, "line": 3, "column": 5}));
-    assert_eq!(places(&at("a.py")), ["a.py:3:5"]);
-    assert_eq!(refused(&at("a.ts")).0, "ambiguousSymbol");
+    let (one, both) = (at("a.py"), at("a.ts"));
+    assert_eq!(
+        (places(&one), &one["note"]),
+        (vec!["a.py:3:5".to_owned()], &Value::Null)
+    );
+    assert_eq!(places(&both), ["a.ts:3:5"]);
+    let said = "`total` stands for several things at once, and these are the uses of all: \
+                Order/total (a.ts:1:11), total (a.ts:2:5)";
+    assert_eq!(both["note"], said);
+}
+
+/// Nobody knows which of them is asked for, so the answer has the uses of all.
+#[test]
+fn a_name_that_means_several_things() {
+    let text = "def Order/total\nvar total\ntotal: total\n";
+    let project = Project::new(&[("a.ts", text)]);
+    let ask = |mut question: Value| {
+        question["path"] = "a.ts".into();
+        question["line"] = 3.into();
+        references(&project, question)
+    };
+    for column in [1, 8] {
+        let one = ask(json!({ "column": column }));
+        let found = (places(&one).len(), &one["note"]);
+        assert_eq!(found, (2, &Value::Null), "{column}");
+    }
+    let said = "`total` stands for several things at once, and these are the uses of all: \
+                Order/total (a.ts:1:11), total (a.ts:2:5)";
+    assert_eq!(ask(json!({ "name": "total" }))["note"], said);
+}
+
+/// The declaration of a variable can take a member at the same time.
+#[test]
+fn a_variable_that_is_taken_out_of_something() {
+    let text = "take total\npay total\ntake unknown_total\n";
+    let project = Project::new(&[("a.ts", "def Order/total\n"), ("b.ts", text)]);
+    let at = |line, column| {
+        references(
+            &project,
+            json!({"path": "b.ts", "line": line, "column": column}),
+        )
+    };
+    let taken = at(1, 6);
+    assert_eq!(places(&taken), ["b.ts:1:6", "b.ts:2:5"]);
+    let said = "`total` stands for several things at once, and these are the uses of all: \
+                Order/total (a.ts:1:11), total (b.ts:1:6)";
+    assert_eq!(taken["note"], said);
+    // A use of one of them is in no doubt because of the other.
+    project.write("c.ts", "maybe total\n");
+    let found = references(&project, json!({"path": "a.ts", "name": "total"}));
+    assert_eq!(found["status"], "incomplete");
+    assert_eq!(places(&at(1, 6)), ["b.ts:1:6", "b.ts:2:5", "c.ts:1:7"]);
+    // By its name it is only what this file declares.
+    let own = references(&project, json!({"path": "b.ts", "name": "total"}));
+    assert_eq!((places(&own).len(), &own["note"]), (3, &Value::Null));
+
+    // Nobody knows what the other one is taken out of. The uses of the variable are all there, and only the declaration
+    // would be in doubt, wherever in the name somebody asks.
+    let half = at(3, 9);
+    assert_eq!(places(&half), ["b.ts:3:6"]);
+    let said = "These are the uses of unknown_total (b.ts:3:6); the type of `x` is not known";
+    assert_eq!(half["note"], said);
+}
+
+#[test]
+fn a_name_that_means_too_much() {
+    let ask = |number: usize| {
+        let all: String = (0..number)
+            .map(|one| format!("def Order{one}/total\n"))
+            .collect();
+        let project = Project::new(&[("a.ts", &*(all + "pay total\n"))]);
+        references(
+            &project,
+            json!({"path": "a.ts", "line": number + 1, "column": 5}),
+        )
+    };
+    assert_eq!(places(&ask(MOST_SYMBOLS)).len(), 1);
+    let more = ask(MOST_SYMBOLS + 1);
+    assert_eq!(refused(&more).0, "ambiguousSymbol");
+    assert_eq!(more["places"].as_array().unwrap().len(), MOST_SYMBOLS + 1);
+}
+
+/// One part of a union can come from a package. Its uses are in no answer, and nobody may think so.
+#[test]
+fn a_name_that_a_package_declares_too() {
+    let text = "def Order/lib_total\npay lib_total\n";
+    let project = Project::new(&[("a.ts", text)]);
+    let found = references(&project, json!({"path": "a.ts", "line": 2, "column": 5}));
+    assert_eq!(places(&found), ["a.ts:2:5"]);
+    let said = "These are the uses of Order/lib_total (a.ts:1:11); `lib_total` is also declared outside of the \
+                project, in /opt/lib/a.pyi, and nobody here lists the uses of that";
+    assert_eq!(found["note"], said);
 }
 
 #[test]

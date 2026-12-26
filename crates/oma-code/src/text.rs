@@ -54,13 +54,18 @@ type Noun = (&'static str, &'static str);
 /// Without the question a reply says a little less about what else to ask.
 pub fn text(question: Option<&Question>, reply: &Reply<Results>) -> String {
     match reply {
-        Reply::Complete { result, excluded } => show(question, result, &[], 0, excluded),
+        Reply::Complete {
+            result,
+            note,
+            excluded,
+        } => show(question, result, &[], 0, note.as_deref(), excluded),
         Reply::Incomplete {
             partial,
             open,
             omitted,
+            note,
             excluded,
-        } => show(question, partial, open, *omitted, excluded),
+        } => show(question, partial, open, *omitted, note.as_deref(), excluded),
         Reply::Refused {
             reason,
             message,
@@ -80,6 +85,7 @@ fn show(
     results: &Results,
     open: &[Shown<Open>],
     omitted: usize,
+    note: Option<&str>,
     excluded: &[ProjectPath],
 ) -> String {
     let (noun, items) = items(question, results);
@@ -134,6 +140,9 @@ fn show(
     }
     if without_lines {
         first.push_str(" These are the places without their lines, because there are so many.");
+    }
+    if let Some(note) = note {
+        first.push_str(&format!(" {note}."));
     }
     if !open.is_empty() {
         let (places, these) = match open.len() {

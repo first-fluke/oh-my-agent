@@ -179,10 +179,21 @@ impl<'c> Editor<'c> {
 
     /// Where each of these names is declared. The files have to be open.
     pub fn definition(&mut self, places: &[Place]) -> Vec<BTreeSet<Declaration>> {
+        self.places("textDocument/definition", places)
+    }
+
+    /// Where each of these names is used and declared. The files have to be open.
+    pub fn references(&mut self, places: &[Place]) -> Vec<BTreeSet<Declaration>> {
+        self.places("textDocument/references", places)
+    }
+
+    fn places(&mut self, method: &str, places: &[Place]) -> Vec<BTreeSet<Declaration>> {
         let mut asked = Vec::new();
         for place in places {
-            let question = self.server.ask("textDocument/definition", self.at(place));
-            asked.push(question.unwrap());
+            let mut about = self.at(place);
+            // Only a question about uses looks at this.
+            about["context"] = json!({ "includeDeclaration": true });
+            asked.push(self.server.ask(method, about).unwrap());
         }
         let answers = asked.into_iter().map(|asked| {
             let found: Option<Found> = self.server.answer(asked).unwrap().unwrap();

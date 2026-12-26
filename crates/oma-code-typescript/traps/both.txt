@@ -1,0 +1,83 @@
+=== tsconfig.json
+{"compilerOptions": {"strict": true, "allowJs": true, "module": "esnext", "moduleResolution": "bundler", "target": "es2022", "types": []}}
+=== props.ts
+export interface Props { title: string }
+export interface Page { title: string; path: string }
+export interface Size { width: number }
+export const make = (): Props => ({ title: "made" });
+export const page = (): Page => ({ title: "page", path: "/" });
+=== patterns.ts
+import { make, page, type Page, type Props } from "./props";
+export function parameter({ title }: Props) {
+  return title + title;
+}
+export function usual({ title = "usual" }: Partial<Props>) {
+  return title;
+}
+export function nested({ props: { title } }: { props: Props }) {
+  return title;
+}
+export function written({ title }: { title: string }) {
+  return title;
+}
+export function renamed({ title: head }: Props) {
+  return head;
+}
+export function either({ title }: Page | Props) {
+  return title;
+}
+export function constant(props: Props) {
+  const { title } = props;
+  return title;
+}
+export function called() {
+  const { title } = make();
+  return () => title;
+}
+export function assigned(props: Props) {
+  let title: string;
+  ({ title } = props);
+  return title;
+}
+export function each(all: Props[]) {
+  for (const { title } of all) title.trim();
+  return all.map(({ title }) => title);
+}
+export const { path } = page();
+path.trim();
+parameter({ title: "a" });
+written({ title: "b" });
+=== objects.ts
+import type { Page, Props, Size } from "./props";
+import { path } from "./patterns";
+export function expected(): Props {
+  const title = "expected";
+  return { title };
+}
+export function free() {
+  const total = 1;
+  const all = { total };
+  return all.total;
+}
+export function satisfied() {
+  const width = 2;
+  const all = { width } satisfies Size;
+  return all.width;
+}
+export const imported = { path };
+imported.path.trim();
+export const union = (all: Page | Props) => all.title;
+export const one = (all: { kind: string } | { kind: number }) => all.kind;
+one({ kind: 1 });
+=== loads.ts
+export const later = async () => {
+  const { path } = await import("./patterns");
+  return path.trim();
+};
+export const drawn = ({ title }: { title: string }) => {
+  void import("./patterns").then(({ make }) => make);
+  return title;
+};
+=== script.js
+const { drawn } = require("./loads");
+drawn({ title: "c" });
