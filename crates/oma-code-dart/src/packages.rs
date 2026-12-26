@@ -156,11 +156,6 @@ impl<'a> Packages<'a> {
         self.has(name).is_none().then_some(name)
     }
 
-    /// The `lib` folders of all packages.
-    pub fn folders(&self) -> impl Iterator<Item = &'a str> {
-        self.folders.values().copied()
-    }
-
     /// Can a package outside of the project export something of ours? Only when it needs, itself or through others, a
     /// package that lies in the project.
     pub fn leads_back(&self, world: &World<'a>, file: F<'a>) -> bool {
