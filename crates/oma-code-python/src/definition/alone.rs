@@ -75,7 +75,16 @@ fn targets(
                 if read.path == path && token <= *places.last()? {
                     return None;
                 }
-                return overloads(values, &there, &places);
+                if let [first, second] = places[..] {
+                    if read.path == path {
+                        return None;
+                    }
+                    type_and_runtime(origins, &there, first, second)?;
+                } else {
+                    overloads(values, &there, &places)?;
+                }
+                let target = |at| Target::Inside(Spot::new(&path, there.tokens.range(at).start));
+                return Some(places.into_iter().map(target).collect());
             } else {
                 None
             }
@@ -100,9 +109,41 @@ fn targets(
     Some(vec![target])
 }
 
-/// A call leads to all overloads as well as the implementation. A conditional
-/// definition, another binding or a different decorator needs the type engine.
-fn overloads(values: &Values, read: &Read, places: &[usize]) -> Option<Vec<Target>> {
+/// An importing file sees both versions of a function split across
+/// `if TYPE_CHECKING` and its `else`. Inside the module the branch matters.
+fn type_and_runtime(origins: &Origins, read: &Read, first: usize, second: usize) -> Option<()> {
+    let tokens = &read.tokens;
+    for place in [first, second] {
+        if tokens.before(place) != "def" || !tokens.decorators(place).is_empty() {
+            return None;
+        }
+    }
+    let guard = tokens.above(first).next()?;
+    let other = tokens.above(second).next()?;
+    if tokens.column(guard) != 1
+        || !tokens.is(guard, "if")
+        || tokens.inside(guard).end != other
+        || !tokens.is(other, "else")
+    {
+        return None;
+    }
+    let name = match tokens.around(guard).len() {
+        3 => guard + 1,
+        5 if tokens.is(guard + 2, ".") => guard + 3,
+        _ => return None,
+    };
+    let Origin::Foreign(what) = origins.at(read, name) else {
+        return None;
+    };
+    matches!(
+        what.as_str(),
+        "typing.TYPE_CHECKING" | "typing_extensions.TYPE_CHECKING"
+    )
+    .then_some(())
+}
+
+/// A call leads to all overloads as well as the implementation.
+fn overloads(values: &Values, read: &Read, places: &[usize]) -> Option<()> {
     let tokens = &read.tokens;
     let (&last, variants) = places.split_last()?;
     if variants.len() < 2 || tokens.before(last) != "def" || !tokens.decorators(last).is_empty() {
@@ -123,8 +164,7 @@ fn overloads(values: &Values, read: &Read, places: &[usize]) -> Option<Vec<Targe
             return None;
         }
     }
-    let target = |&place| Target::Inside(Spot::new(&read.path, tokens.range(place).start));
-    Some(places.iter().map(target).collect())
+    Some(())
 }
 
 /// `ty` looks for the source of a stub.
@@ -170,12 +210,16 @@ class Big(Cart, Exception):
 
     /// Where the marked name in a file leads that knows `shop/cart.py`. Nothing when only `ty` can tell it.
     fn led(text: &str) -> Option<String> {
+        led_from(CART, text)
+    }
+
+    fn led_from(cart: &str, text: &str) -> Option<String> {
         let mut plain = text.to_owned();
         let mark = plain.rfind('|').expect("a mark");
         plain.remove(mark);
         let project = Project::new(&[
             ("shop/__init__.py", "from .cart import total as sum\n"),
-            ("shop/cart.py", CART),
+            ("shop/cart.py", cart),
             ("shop/far.py", "total = 1\n"),
             ("shop/far.pyi", "total: int\n"),
             ("main.py", &plain),
@@ -232,6 +276,42 @@ async def run(): return await |size('a')";
             led(text).as_deref(),
             Some("main.py:3:11 main.py:5:11 main.py:6:11")
         );
+    }
+
+    #[test]
+    fn an_imported_call_leads_to_both_the_type_and_runtime_definitions() {
+        let cart = "\
+from typing import TYPE_CHECKING as checking
+if checking:
+    def price(x: str) -> int: ...
+else:
+    def price(x): return 1
+";
+        let call = "from shop.cart import price as cost\n|cost('a')";
+        let both = Some("shop/cart.py:3:9 shop/cart.py:5:9");
+        assert_eq!(led_from(cart, call).as_deref(), both);
+        let qualified = cart
+            .replace(
+                "from typing import TYPE_CHECKING as checking",
+                "import typing",
+            )
+            .replace("if checking", "if typing.TYPE_CHECKING");
+        assert_eq!(
+            led_from(&qualified, "import shop.cart\nshop.cart.|price('a')").as_deref(),
+            both
+        );
+        assert_eq!(led(&format!("{cart}|price('a')")), None);
+        for other in [
+            cart.replace("from typing", "from elsewhere"),
+            cart.replace("if checking", "if checking and debug"),
+            cart.replace("else:", "if other:"),
+            cart.replace("else:", "elif debug:\n    pass\nelse:"),
+            cart.replace("    def price(x):", "    @change\n    def price(x):"),
+            cart.replace("def price(x): return 1", "price = another"),
+            format!("{cart}price = another"),
+        ] {
+            assert_eq!(led_from(&other, call), None, "{other}");
+        }
     }
 
     #[test]
