@@ -11,7 +11,7 @@ use rustc_hash::FxHashMap;
 
 use crate::packages::{self, OwnPackages};
 use crate::paths;
-use crate::sdk;
+use crate::sdk::Search;
 use crate::syntax::arena::Arena;
 use crate::syntax::ast::{
     Class, ClassKind, Directive, DirectiveKind, Flags, Kind, Members, N, Node, Ns, Sort,
@@ -151,6 +151,8 @@ pub struct World<'a> {
     /// The `lib` folder of the SDK that somebody named, and of the one that was found.
     named_sdk: Option<&'a str>,
     found_sdk: OnceCell<Option<&'a str>>,
+    /// Somebody looks for it already.
+    search: Cell<Option<Search>>,
     /// The conditions on which it depends what a name means, and whether a file of the project says so.
     cases: RefCell<Vec<(&'a str, bool)>>,
 }
@@ -173,6 +175,7 @@ impl<'a> World<'a> {
             own_packages: OnceCell::new(),
             named_sdk: named_sdk.map(|folder| arena.text(&paths::join(folder, "lib"))),
             found_sdk: OnceCell::new(),
+            search: Cell::default(),
             cases: RefCell::default(),
         }
     }
@@ -346,9 +349,18 @@ impl<'a> World<'a> {
     /// The same of the one that the project runs with.
     pub fn found_sdk(&self) -> Option<&'a str> {
         *self.found_sdk.get_or_init(|| {
-            let folder = sdk::find(self.context).ok()?;
+            let search = self.search.take();
+            let search = search.unwrap_or_else(|| Search::begin(self.context));
+            let folder = search.end(self.context).ok()?;
             Some(self.arena.text(&paths::join(&folder, "lib")))
         })
+    }
+
+    /// From here on another program looks for it, if this file belongs to a project that does not say where it is.
+    pub fn expect_sdk(&self, file: F<'a>) {
+        if self.named_sdk.is_none() && !packages::name_sdk(self, file) {
+            self.search.set(Some(Search::begin(self.context)));
+        }
     }
 
     // ---- conditions

@@ -558,6 +558,11 @@ impl Choices {
     }
 }
 
+/// Does Flutter say where it lies, for the project of this file?
+pub fn name_sdk<'a>(world: &World<'a>, file: F<'a>) -> bool {
+    config_of(world, file).is_some_and(|config| world.text(config).contains("\"flutterRoot\""))
+}
+
 /// The nearest package configuration above a file, also above the root: a workspace has one for all its packages.
 pub fn config_of<'a>(world: &World<'a>, file: F<'a>) -> Option<F<'a>> {
     let mut folder = paths::folder(file.path);
