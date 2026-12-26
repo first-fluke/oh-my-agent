@@ -58,6 +58,8 @@ pub struct Subject {
     pub is_member: bool,
     /// It adds something to another module, or to what everyone has.
     pub adds: bool,
+    /// The path of the module around it when many imports fit that: `declare module "*.svg"`.
+    pub pattern: Option<String>,
     /// Everyone knows it by its name: it stands at the top of a script, or of `declare global`. Then a package can say
     /// more about the same name.
     pub is_global: bool,
@@ -298,9 +300,11 @@ impl<'s> Source<'s> {
     }
 
     fn subject(&self, declared: Node<'s>, name: &str, place: std::ops::Range<u32>) -> Subject {
-        let mut modules = declared
+        let modules = declared
             .above()
-            .filter(|at| at.kind() == Kind::MODULE_DECLARATION);
+            .filter(|at| at.kind() == Kind::MODULE_DECLARATION && is_addition(*at));
+        let paths = modules.map(|module| module.child(Part::Name).text().into_owned());
+        let paths: Vec<_> = paths.collect();
         let reach = self.reach(declared, name);
         Subject {
             file: self.path.clone(),
@@ -308,7 +312,8 @@ impl<'s> Source<'s> {
             end: place.end,
             name: name.to_owned(),
             is_member: is_member(declared),
-            adds: modules.any(is_addition),
+            adds: !paths.is_empty(),
+            pattern: paths.into_iter().find(|path| path.contains('*')),
             is_global: reach == Reach::Importers && self.is_global(declared),
             reach,
         }
@@ -716,6 +721,28 @@ mod tests {
         ] {
             let asked = asked("a.ts", marked).unwrap();
             assert_eq!(asked.subjects[0].is_global, expected, "{marked}");
+        }
+    }
+
+    /// Another file can say something about the same imports only when many fit the path.
+    #[test]
+    fn what_stands_in_a_module_with_a_pattern() {
+        for (marked, expected) in [
+            (
+                "declare module \"*.png\" { const |src: string; export default src; }",
+                Some("*.png"),
+            ),
+            (
+                "declare module \"*\" { export interface Frame { |edge: 1 } }",
+                Some("*"),
+            ),
+            ("declare module \"x\" { export const |src: string; }", None),
+            ("export {}; declare global { const |src: string; }", None),
+            ("export const |src = \"*.png\";", None),
+        ] {
+            let asked = asked("a.ts", marked).unwrap();
+            let pattern = asked.subjects[0].pattern.as_deref();
+            assert_eq!(pattern, expected, "{marked}");
         }
     }
 

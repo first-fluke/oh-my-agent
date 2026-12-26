@@ -1,0 +1,141 @@
+=== base.json
+{
+  "compilerOptions": {
+    "strict": true, "module": "esnext", "moduleResolution": "bundler", "target": "es2022", "types": [],
+    "noEmit": true, "skipLibCheck": true
+  }
+}
+=== listed/tsconfig.json
+{ "extends": "../base.json", "include": ["b", "a", "z"] }
+=== listed/a/images.d.ts
+declare module "*.png" {
+  const src: string; export default src; // is:listed/a/src
+  export const size: number; // is:listed/a/size
+  export interface Frame { edge: number; } // is:listed/a/Frame is:listed/a/edge
+  export const depth: number; // is:listed/a/depth
+  export interface Print { width: number; } // is:listed/a/width
+  export const print: { width: number };
+}
+=== listed/b/images.d.ts
+// The config names this folder first.
+declare module "*.png" {
+  const src: string; export default src; // is:listed/b/src
+  export const size: number; // is:listed/b/size
+  export interface Frame { edge: number; } // is:listed/b/Frame is:listed/b/edge
+  export interface Print {}
+  export const print: Print;
+}
+=== listed/z/logo.ts
+import logo from "./logo.png"; export const first = logo; // more:listed/b/src open:listed/a/src
+=== listed/z/whole.ts
+import * as all from "./logo.png"; export const second = all.size; // use:listed/b/size open:listed/a/size
+=== listed/z/later.ts
+export const third = async () => (await import("./logo.png")).default; // more:listed/b/src open:listed/a/src
+=== listed/z/only.ts
+import "./only.png";
+=== listed/z/depth.ts
+// Only one of them has this name, and the compiler puts the two together.
+import { depth } from "./logo.png"; export const fourth = depth; // use:listed/a/depth
+=== listed/z/frame.ts
+import type { Frame } from "./logo.png"; // use:listed/a/Frame use:listed/b/Frame for:others
+export const fifth = (one: Frame) => one.edge; // use:listed/a/Frame use:listed/b/Frame use:listed/a/edge use:listed/b/edge
+=== listed/z/print.ts
+// Only because the other file says of what type it is. If this one came first, it would be another width.
+import { print } from "./logo.png"; export const eighth = print.width; // use:listed/a/width
+=== listed/z/passed.ts
+export { size as passed } from "./logo.png"; // use:listed/b/size open:listed/a/size for:others
+=== listed/z/behind.ts
+import { passed } from "./passed"; export const sixth = passed; // use:listed/b/size open:listed/a/size
+=== files/tsconfig.json
+{ "extends": "../base.json", "files": ["b/images.d.ts", "a/images.d.ts"], "include": ["a", "b", "z"] }
+=== files/a/images.d.ts
+declare module "*.png" { export const size: number; } // is:files/a/size
+=== files/b/images.d.ts
+declare module "*.png" { export const size: number; } // is:files/b/size
+=== files/z/logo.ts
+import { size } from "./logo.png"; export const first = size; // use:files/b/size open:files/a/size
+=== plain/tsconfig.json
+{ "extends": "../base.json" }
+=== plain/a/images.d.ts
+declare module "*.png" { export const size: number; } // is:plain/a/size
+=== plain/b/images.d.ts
+declare module "*.png" { export const size: number; } // is:plain/b/size
+=== plain/z/logo.ts
+import { size } from "./logo.png"; export const first = size; // use:plain/a/size open:plain/b/size
+=== three/tsconfig.json
+{ "extends": "../base.json", "include": ["c", "a", "b", "z"] }
+=== three/a/images.d.ts
+declare module "*.png" { export const size: number; } // is:three/a/size
+=== three/b/images.d.ts
+declare module "*.png" { export const size: number; } // is:three/b/size
+=== three/c/images.d.ts
+declare module "*.png" { export const depth: number; } // is:three/c/depth
+=== three/z/logo.ts
+import { depth, size } from "./logo.png"; export const first = [depth, size]; // use:three/c/depth use:three/a/size open:three/b/size
+=== wide/tsconfig.json
+{ "extends": "../base.json", "include": ["b", "a", "z"] }
+=== wide/a/images.d.ts
+declare module "*.png" { const src: string; export default src; } // is:wide/a/src
+declare module "*.gif" { export interface Size { height: number } } // is:wide/a/Size is:wide/a/height
+=== wide/b/all.d.ts
+// Of two patterns with the same text in front of the star the first one counts, however much stands behind it.
+declare module "*" { const any: string; export default any; } // is:wide/b/any
+declare module "icons/*" { const icon: string; export default icon; } // is:wide/b/icon
+=== wide/z/logo.ts
+import logo from "./logo.png"; export const first = logo; // use:wide/b/any open:wide/a/src
+=== wide/z/size.ts
+import type { Size } from "./logo.gif"; export const second = (one: Size) => one.height; // open:wide/a/Size open:wide/a/height
+=== wide/z/icon.ts
+// Here the order says nothing.
+import icon from "icons/cart.png"; export const third = icon; // use:wide/b/icon other:wide/a/src other:wide/b/any
+=== short/tsconfig.json
+{ "extends": "../base.json", "include": ["b", "a", "z"] }
+=== short/a/styles.d.ts
+declare module "*.css" {
+  const names: Record<string, string>; export default names; // is:short/a/names
+  export const total: string; // is:short/a/total
+}
+=== short/b/styles.d.ts
+declare module "*.css";
+=== short/z/cart.ts
+import names from "./cart.css"; export const first = names.cart; // more:short/a/names
+=== short/z/total.ts
+// All other names are `any`.
+import { total } from "./cart.css"; export const second = total; // open:short/a/total
+=== packages/store/tsconfig.json
+{ "extends": "../../base.json", "include": ["images.d.ts", "src"] }
+=== packages/store/images.d.ts
+declare module "*.png" { const src: string; export default src; } // is:store/src
+=== packages/store/src/logo.ts
+// This file is in two projects, and each of them has only one of the declarations.
+import logo from "./logo.png"; export const first = logo; // use:store/src use:web/src
+=== packages/store/src/own.ts
+import logo from "./own.png"; export const second = logo; // use:store/src other:web/src
+=== apps/web/tsconfig.json
+{ "extends": "../../base.json", "include": ["types", "src"] }
+=== apps/web/types/images.d.ts
+declare module "*.png" { const src: string; export default src; } // is:web/src
+=== apps/web/src/main.ts
+import logo from "./main.png"; export const third = logo; // use:web/src other:store/src
+=== apps/web/src/store.ts
+export { first } from "../../../packages/store/src/logo";
+=== turned/a/images.d.ts
+declare module "*.png" { export const size: number; } // is:turned/a/size
+=== turned/b/images.d.ts
+declare module "*.png" { export const size: number; } // is:turned/b/size
+=== turned/z/tsconfig.json
+{ "extends": "../../base.json", "compilerOptions": { "paths": { "kit": ["./box.ts"] } }, "include": ["../b", "../a", "."] }
+=== turned/z/box.ts
+export const box = { size: 1 };
+=== turned/z/kit.ts
+// Only this project knows the type, so what the other one says about it must not count.
+import { box } from "kit"; export const third = box.size; // other:turned/a/size other:turned/b/size
+=== turned/z/logo.ts
+// Another project has this file, too, and reads the two declarations in the opposite order.
+import { size } from "./logo.png"; export const first = size; // use:turned/b/size use:turned/a/size
+=== turned/z/own.ts
+import { size } from "./own.png"; export const second = size; // use:turned/b/size open:turned/a/size
+=== turned/y/tsconfig.json
+{ "extends": "../../base.json", "include": ["../a", "../b", "."] }
+=== turned/y/main.ts
+export { first } from "../z/logo"; export { third } from "../z/kit";

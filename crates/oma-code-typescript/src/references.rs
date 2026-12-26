@@ -8,7 +8,6 @@
 use std::borrow::Cow;
 use std::cell::{Cell, OnceCell};
 use std::collections::{BTreeMap, BTreeSet, HashSet};
-use std::iter;
 use std::ops::Range;
 use std::panic::resume_unwind;
 use std::rc::Rc;
@@ -25,7 +24,7 @@ use crate::config::{Configs, Paths};
 use crate::disk::Disk;
 use crate::doubt::MOVED;
 use crate::engine::Failure;
-use crate::graph::{self, Graph, Scanned, is_mixed};
+use crate::graph::{self, Graph, Rivals, Scanned, is_mixed};
 use crate::judge::{Judge, Places, UNSEEN, Verdict};
 use crate::names::{Finder, Names, Reach, Texts};
 use crate::own::Own;
@@ -42,6 +41,12 @@ mod unimported;
 const STEPS: [Level; 3] = [Level::Files, Level::Imports, Level::Everything];
 
 const SAME: &str = "the module behind this path is the same as this one, and it can have more uses";
+
+const TAKEN: &str =
+    "another file says what this import means, too, and here the compiler takes what that says";
+
+/// Places to look at in each project, by its config. The nearest projects of the files have none here.
+type Asked = BTreeMap<Option<Rc<str>>, Places>;
 
 /// Every place that means one of these symbols. A name can stand for several at once.
 ///
@@ -212,6 +217,35 @@ impl Known {
             let places = words.iter().map(|word| word.word());
             self.uses.entry(file.clone()).or_default().extend(places);
         }
+    }
+}
+
+/// A declaration, and what is known about it before anything is loaded.
+#[derive(Clone, Copy)]
+struct Question<'n, 'q> {
+    around: Around<'q>,
+    subject: &'n Subject,
+    names: &'n Names,
+    turn: Option<Turn<'n>>,
+}
+
+/// Several files say what an import means, see [`Rivals`].
+#[derive(Clone, Copy)]
+struct Turn<'n> {
+    /// The others.
+    rivals: &'n BTreeSet<ProjectPath>,
+    /// Does the file of the declaration come before them, whatever the project says?
+    is_first: bool,
+}
+
+impl Question<'_, '_> {
+    /// The order in which the compiler gets the files of a project. Not every project has the file of the declaration.
+    fn in_turn(&self, mut order: Vec<ProjectPath>) -> Vec<ProjectPath> {
+        let own = order.iter().position(|file| *file == self.subject.file);
+        if let Some(own) = own.filter(|_| self.turn.is_some_and(|turn| turn.is_first)) {
+            order[..=own].rotate_right(1);
+        }
+        order
     }
 }
 
@@ -427,36 +461,149 @@ impl<'q> Search<'q> {
         } else {
             Level::Files
         };
-        // What is open in projects that are not the nearest ones of the files.
-        let mut elsewhere = BTreeMap::new();
-        if subject.is_member && !subject.adds {
-            let found = self.narrowly(compiler, around, subject, &names, &wanted)?;
-            known.doubts.clear();
-            known.join(found.known);
-            (wanted, elsewhere) = (found.open, found.elsewhere);
-            first = Level::Everything;
+        let question = Question {
+            around,
+            subject,
+            names: &names,
+            turn: None,
+        };
+        let rivals = match &subject.pattern {
+            Some(pattern) => {
+                let own = &subject.file;
+                let files = wanted.keys();
+                let files = files.filter(|file| *file != own && !names.is_apart(file, own));
+                around.graph.rivals(own, pattern, files)?
+            }
+            None => None,
+        };
+        if let Some(rivals) = &rivals {
+            self.in_turns(compiler, question, first, rivals, wanted, &mut known)?;
+        } else {
+            let mut asked = Asked::new();
+            if subject.is_member && !subject.adds {
+                let found = self.narrowly(compiler, around, subject, &names, &wanted)?;
+                known.doubts.clear();
+                known.join(found.known);
+                let elsewhere = found.elsewhere.into_iter();
+                asked.extend(elsewhere.map(|(config, places)| (Some(config), places)));
+                asked.insert(None, found.open);
+                first = Level::Everything;
+            } else {
+                asked.insert(None, wanted);
+            }
+            self.decide(compiler, question, first, asked, &mut known)?;
         }
+        known.open.extend(names.open);
+        known.open.extend(mixed);
+        if subject.is_member && subject.reach == Reach::Holders {
+            // What a template says is not for this compiler.
+            let graph = around.graph;
+            let open = templates::open(
+                self.context,
+                graph.templates(),
+                graph.components(),
+                &subject.name,
+            );
+            known.open.extend(open);
+        }
+        Ok(known)
+    }
+
+    /// Several files say what an import means. Each place is asked about in the order of its project. Where that has
+    /// another file in front, the compiler gets the one with the declaration first, too. What is a use only then stays
+    /// open, unless another project says that it is one: it is one as soon as somebody changes the config, or opens the
+    /// files in another order.
+    fn in_turns(
+        &self,
+        compiler: &mut Compiler,
+        question: Question<'_, 'q>,
+        first: Level,
+        rivals: &Rivals,
+        mut wanted: Places,
+        known: &mut Known,
+    ) -> Result<(), Failure> {
+        let turn = |is_first| {
+            let rivals = &rivals.files;
+            let turn = Some(Turn { rivals, is_first });
+            Question { turn, ..question }
+        };
+        let near = |places| Asked::from([(None, places)]);
+        let mut behind = wanted.clone();
+        behind.retain(|file, _| rivals.behind.contains_key(file));
+        // Where a project lacks the declaration, the compiler has it only because we ask.
+        wanted.retain(|file, _| rivals.behind.get(file).is_none_or(|one| one.is_inside));
+        self.decide(compiler, turn(false), first, near(wanted), known)?;
+
+        let open = places_of(known.doubts.iter());
+        let left = without(&behind, &[&known.uses, &open]);
+        let mut found = Known::default();
+        self.decide(compiler, turn(true), first, near(left), &mut found)?;
+
+        let (mut ours, mut asked) = (Places::new(), Asked::new());
+        for (file, places) in std::mem::take(&mut found.uses) {
+            let Some(projects) = &rivals.behind[&file].elsewhere else {
+                known.uses.entry(file).or_default().extend(places);
+                continue;
+            };
+            for config in projects {
+                let there = asked.entry(Some(config.clone())).or_default();
+                there.insert(file.clone(), places.clone());
+            }
+            ours.insert(file, places);
+        }
+        known.join(found);
+        let mut found = Known::default();
+        self.decide(compiler, turn(false), first, asked, &mut found)?;
+        let taken = without(&ours, &[&found.uses]);
+        known.join(found);
+        for (file, places) in taken {
+            known.doubts.extend(places.into_iter().map(|place| Doubt {
+                file: file.clone(),
+                place,
+                why: Why::Undecided,
+                message: TAKEN.into(),
+                is_final: true,
+            }));
+        }
+        Ok(())
+    }
+
+    /// Asks the compiler about these places, with more of the projects in each step, until nothing is open any more.
+    fn decide(
+        &self,
+        compiler: &mut Compiler,
+        question: Question<'_, 'q>,
+        first: Level,
+        mut asked: Asked,
+        known: &mut Known,
+    ) -> Result<(), Failure> {
+        let Question {
+            around,
+            subject,
+            names,
+            ..
+        } = question;
         for level in STEPS {
-            if level < first || wanted.is_empty() && elsewhere.is_empty() {
+            asked.retain(|_, places| !places.is_empty());
+            if level < first || asked.is_empty() {
                 continue;
             }
             let mut found = Known::default();
+            let mut left = Asked::new();
             let moved = places_of(known.doubts.iter().filter(|doubt| doubt.is_moved()));
-            let others = elsewhere
-                .iter()
-                .map(|(config, places)| (Some(config), places));
-            for (config, places) in iter::once((None, &wanted)).chain(others) {
+            for (config, places) in &asked {
                 // What is a use in one project, or open, needs no answer from another one.
                 let open = places_of(found.doubts.iter());
                 let places = &without(places, &[&known.uses, &found.uses, &open]);
                 if places.is_empty() {
                     continue;
                 }
+                let before = found.doubts.len();
                 let files = places.keys().map(|file| {
                     let nearest = || around.configs.of(file);
-                    (config.cloned().or_else(nearest), file)
+                    (config.clone().or_else(nearest), file)
                 });
-                let projects = self.projects(around, level, subject, &names, files)?;
+                let projects = self.projects(question, level, files)?;
                 // One whole project after the other, because each can need nearly all the memory there is.
                 let at_once = match level {
                     Level::Everything => 1,
@@ -467,7 +614,7 @@ impl<'q> Search<'q> {
                         compiler,
                         Some(around),
                         subject,
-                        &names,
+                        names,
                         places,
                         &moved,
                         later,
@@ -500,35 +647,27 @@ impl<'q> Search<'q> {
                     around.graph.release_traversals();
                     let smaller = Project {
                         files,
-                        order,
+                        order: question.in_turn(order),
                         ..project.clone()
                     };
                     compiler.load(level, vec![smaller])?;
                     found.join(check(compiler, &places, None)?);
                 }
+                let doubts = found.doubts[before..].iter();
+                left.insert(
+                    config.clone(),
+                    places_of(doubts.filter(|doubt| !doubt.is_final)),
+                );
             }
             if level == Level::Files && !found.doubts.is_empty() {
                 // Then what the files import is needed, and all places are looked at again with it.
                 continue;
             }
-            wanted = places_of(found.doubts.iter().filter(|doubt| !doubt.is_final));
+            asked = left;
             known.doubts.retain(|doubt| doubt.is_final);
             known.join(found);
         }
-        known.open.extend(names.open);
-        known.open.extend(mixed);
-        if subject.is_member && subject.reach == Reach::Holders {
-            // What a template says is not for this compiler.
-            let graph = around.graph;
-            let open = templates::open(
-                self.context,
-                graph.templates(),
-                graph.components(),
-                &subject.name,
-            );
-            known.open.extend(open);
-        }
-        Ok(known)
+        Ok(())
     }
 
     /// All places with one of the names, except for the declaration itself, and those that load its module. Those in
@@ -578,12 +717,16 @@ impl<'q> Search<'q> {
     /// The projects with these configs and files, with as much of each as this step needs.
     fn projects<'f>(
         &self,
-        around: Around<'q>,
+        question: Question<'_, 'q>,
         level: Level,
-        subject: &Subject,
-        names: &Names,
         wanted: impl Iterator<Item = (Option<Rc<str>>, &'f ProjectPath)>,
     ) -> Result<Vec<Project>, Refusal> {
+        let Question {
+            around,
+            subject,
+            names,
+            turn,
+        } = question;
         let Around {
             configs,
             graph,
@@ -629,6 +772,12 @@ impl<'q> Search<'q> {
                 // Those that hold for everyone, although none of these files imports them.
                 packages = packages::speaking(self.disk, configs, graph, config.as_deref());
             }
+            if let Some(Turn { rivals, .. }) = turn {
+                for file in &files {
+                    let there = graph.around_in(config.as_deref(), file)?;
+                    others.extend(there.speaking.intersection(rivals).cloned());
+                }
+            }
             let mut project = Project {
                 options: self.options(around, config.as_deref()),
                 config,
@@ -643,9 +792,9 @@ impl<'q> Search<'q> {
                 _ => graph.guests(project.elsewhere(), &project.files)?,
             };
             project.guests = ways.guests(&project, followed);
+            let config = project.elsewhere();
             // Where it counts in a step before, the whole project is asked, too, see [`Judge::is_moved`].
             if level == Level::Everything {
-                let config = project.elsewhere();
                 let memory = self.context.limits().memory_mb;
                 let groups = graph.groups(config, &project.files, &project.others, memory)?;
                 if !groups.is_empty() {
@@ -658,14 +807,17 @@ impl<'q> Search<'q> {
                         };
                         into.push(Project {
                             files: group.files,
-                            order: group.order,
+                            order: question.in_turn(group.order),
                             separate: true,
                             ..project.clone()
                         });
                     }
                     continue;
                 }
-                project.order = graph.arrange(config, &project.files, &project.others, true)?;
+            }
+            if level == Level::Everything || turn.is_some() {
+                let order = graph.arrange(config, &project.files, &project.others, true)?;
+                project.order = question.in_turn(order);
             }
             projects.push(project);
         }

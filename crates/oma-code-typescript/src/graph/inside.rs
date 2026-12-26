@@ -22,6 +22,10 @@ use crate::own::without_file_ending;
 use crate::statements::{Reader, Token};
 use crate::ways::Followed;
 
+mod rivals;
+
+pub use rivals::Rivals;
+
 /// Projects by their config, and by whether only their own files count.
 pub type Projects<T> = RefCell<HashMap<(Option<String>, bool), T>>;
 

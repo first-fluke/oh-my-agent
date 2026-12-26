@@ -31,7 +31,7 @@ mod loaders;
 mod made;
 mod page;
 
-pub use inside::Ambient;
+pub use inside::{Ambient, Rivals};
 use inside::{Order, Projects};
 use made::Sources;
 use page::Page;

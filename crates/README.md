@@ -271,6 +271,12 @@ not. A config says which one it is when it has `rootDir` and `outDir`. Otherwise
 name in `src`, `source` or `lib` beside `dist`, or in the package itself. The place is open when no source has the name of
 the file or several have it, and when the source does not have what is taken from there.
 
+Two files of a project can both have a `declare module "*.png"`, or one of them has a `"*"`. The compiler takes the
+pattern with the longest text in front of the star, and of two that are alike the one that it reads first: `files` in the
+config come before `include`, and both count in their order. `references` to the other one names every import as open that
+would lead there if this one came first. When another project has the file with the import, too, and reads this one first,
+it is a use.
+
 ## What a key means in TypeScript
 
 In `const cart: Cart = freeze({ total: 1 })` the compiler makes a type from the object itself, so for it the key is the
@@ -346,9 +352,13 @@ of them would cost more than the rest of the answer:
   file adds to a module as a whole. Such a type can choose something else because of it, and then a member behind it
   belongs to another type.
 - `references` in TypeScript: what a name means in a second project. When several projects have the same file, the one
-  whose config is nearest to it says what the names in it mean. Others are asked only about members, and only when few
-  files show that another file adds to a type on the way, and that this one belongs to some of these projects and not to
-  all. What files add to a type of the standard library, like `Window`, does not count for that.
+  whose config is nearest to it says what the names in it mean. Others are asked about an import only when several files
+  have a `declare module "*.png"` for it, and about members only when few files show that another file adds to a type on
+  the way, and that this one belongs to some of these projects and not to all. What files add to a type of the standard
+  library, like `Window`, does not count for that.
+- `references` in TypeScript: who else describes a module. When a package has a `declare module "*.png"`, too, as Vite and
+  Next.js do, or another file has the same `declare module "cart"` without a star, the compiler can take that for an
+  import. The answer counts the import as a use all the same.
 - `references` in TypeScript: a name that stands in a text. Neither `pick(cart, "total")`, `"total" in cart`,
   `Pick<Cart, "total">` and `const key: keyof Cart = "total"` count, nor `cart[key]` with such a key, nor the keys of
   `Record<keyof Cart, string>` and of a mock like `vi.mock("./cart", () => ({ total: … }))`. The language server leaves

@@ -639,6 +639,41 @@ fn references_to_what_a_package_declares_too() {
     each_alone(include_str!("../traps/shared.txt"));
 }
 
+/// Several files say what `import logo from "./logo.png"` means, and which of them counts depends on the config.
+#[test]
+fn references_to_a_pattern_that_several_files_declare() {
+    let text = include_str!("../traps/wildcards.txt");
+    check(text, false);
+    // The search of the compiler does not find the uses of such a default export, but it knows what an import means.
+    let (project, marks) = write(text);
+    let context = project.context();
+    let disk = Disk::new(&context);
+    let complete = Complete::load(&context, &disk);
+    for (key, marks) in &marks {
+        let symbol = marked(key, marks);
+        let (uses, open) = ask(&project.context(), &symbol).unwrap();
+        let uses = uses
+            .into_iter()
+            .filter(|place| place.path != symbol.place.path);
+        let open = open.into_iter().filter_map(|open| {
+            let path = open.path;
+            open.at.map(|at| Place { path, at })
+        });
+        let places = uses.map(|place| (place, true));
+        for (place, is_use) in places.chain(open.map(|place| (place, false))) {
+            let leads = complete.leads(&place, &symbol.place);
+            assert_eq!(leads, is_use, "{key}: {place}");
+        }
+    }
+    drop(complete);
+    context.finish();
+}
+
+#[test]
+fn each_reference_to_a_pattern_that_several_files_declare() {
+    each_alone(include_str!("../traps/wildcards.txt"));
+}
+
 /// Files can say for everyone which elements a tag can name, or add them to a package.
 #[test]
 fn references_to_elements() {
