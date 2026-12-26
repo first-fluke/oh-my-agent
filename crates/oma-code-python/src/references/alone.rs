@@ -26,11 +26,12 @@ enum Verdict {
     Unclear,
 }
 
-/// All uses, and the places where the name is given as text.
+/// Known uses, names given as text and places that still need a type.
 #[derive(Default)]
 pub struct Told {
     pub uses: BTreeSet<Spot>,
     pub texts: Vec<Left>,
+    pub unclear: Vec<Mention>,
 }
 
 /// Does the question ask for something that a module or a class makes itself? A fixture is more than its name.
@@ -55,12 +56,14 @@ pub fn can_be_told(files: &Files, asked: &Asked) -> bool {
     can_be && asked.fixture.is_none() && declared.all(|spot| is_made(spot) == Some(true))
 }
 
-/// Looks at every place with the name. Nothing when the text does not tell what one of them is.
+/// Keep the places that need a type separate. If an alias or the body of a class
+/// cannot be accounted for, let the server search the whole project as before.
 pub fn told<'f>(
     files: &'f Files<'f>,
     asked: &Asked,
     mentions: &Mentions,
     alike: &[Alike<'f>],
+    mut need_type: impl FnMut(),
 ) -> Option<Told> {
     let mut told = Told::default();
     for alike in alike {
@@ -95,7 +98,19 @@ pub fn told<'f>(
                     }
                     Verdict::Text => told.texts.push(Left::text(mention.clone())),
                     Verdict::Other => {}
-                    Verdict::Unclear => return None,
+                    // A references request can find names in quoted types
+                    // even when the definition at that position leads nowhere.
+                    Verdict::Unclear
+                        if matches!(mention.look, Look::Type | Look::Quoted | Look::Text) =>
+                    {
+                        return None;
+                    }
+                    Verdict::Unclear => {
+                        if told.unclear.is_empty() {
+                            need_type();
+                        }
+                        told.unclear.push(mention.clone());
+                    }
                 }
             }
             // `amount` in `from shop import total as amount` is a use as well.

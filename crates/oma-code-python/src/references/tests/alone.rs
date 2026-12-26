@@ -382,3 +382,100 @@ def cart(): ...
         assert!(needs_ty(&project, "a.py", name, line), "{name}");
     }
 }
+
+/// A project can have both plain uses and uses whose receiver is a call.
+/// An alias and a quoted type may occur outside the files that need types.
+#[test]
+fn uses_in_separate_files_with_and_without_types() {
+    super::check(&[
+        (
+            "shop.py",
+            "class Cart:  # is:Cart\n    size = 1  # is:Cart/size\n",
+        ),
+        (
+            "plain.py",
+            r"
+from shop import Cart as Basket  # use:Cart
+order: 'Basket' = Basket()  # use:Cart
+print(order.size)  # use:Cart/size
+",
+        ),
+        (
+            "factory.py",
+            r"
+from typing import TypeVar
+T = TypeVar('T')
+def keep(value: T) -> T: return value
+",
+        ),
+        (
+            "main.py",
+            r"
+from factory import keep
+from shop import Cart  # use:Cart
+import shop
+print(keep(Cart()).size)  # use:Cart use:Cart/size
+print(keep(shop).Cart())  # use:Cart
+",
+        ),
+    ]);
+}
+
+#[test]
+fn only_the_unknown_receiver_needs_a_type() {
+    use crate::environment::{Environments, ROUNDS};
+    use crate::files::Files;
+    use crate::mentions::{Asked, Mentions};
+    use crate::references::alone;
+    use crate::testing::path;
+    use oma_code_core::ProjectPath;
+
+    let project = Project::new(&[
+        ("shop.py", "class Cart:\n    size = 1\n"),
+        (
+            "plain.py",
+            r"
+from shop import Cart
+print(Cart().size)
+class Box:
+    @classmethod
+    def make(cls, *, size):
+        return cls()
+Box.make(size=1)
+",
+        ),
+        (
+            "mixed.py",
+            "from shop import Cart\ndef show(other): return Cart().size, other.size, other.size\n",
+        ),
+    ]);
+    let context = without_ty(&project);
+    let files = Files::new(&context);
+    let outline = super::Outline::of(&context, &path("shop.py")).unwrap();
+    let symbol = outline.one("Cart/size", None).unwrap();
+    let asked = Asked::new(&files, symbol).unwrap();
+    let mentions = Mentions::find(&files, &asked).unwrap();
+    let alike = Environments::new(&files)
+        .alike(&files, &mentions.files, &ProjectPath::root(), ROUNDS[0].0)
+        .unwrap();
+    let mut starts = 0;
+    let known = alone::told(&files, &asked, &mentions, &alike, || starts += 1).unwrap();
+    assert_eq!(starts, 1);
+    for file in ["plain.py", "mixed.py"] {
+        assert_eq!(
+            known
+                .uses
+                .iter()
+                .filter(|spot| spot.path == path(file))
+                .count(),
+            1
+        );
+    }
+    assert_eq!(known.unclear.len(), 2);
+    let place = &known.unclear[0].spot;
+    assert_eq!(place.path, path("mixed.py"));
+    assert_eq!(
+        place.offset,
+        "from shop import Cart\ndef show(other): return Cart().size, other.".len()
+    );
+}

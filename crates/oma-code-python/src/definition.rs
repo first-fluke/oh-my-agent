@@ -51,15 +51,23 @@ pub fn definition(context: &Context, places: &[Place]) -> Answer<Vec<Vec<Declara
         };
         states.push(state);
     }
-    let start = || Ty::start(context, None);
+    let mut ready = None;
+    let mut need_type = || {
+        if ready.is_none() {
+            ready = Some(Ty::start(context, None)?);
+        }
+        Ok(())
+    };
     let needs_type = |(_, spot): &(usize, Spot)| !alone::can_be_told(&files, spot);
     // It gets up while everything else is prepared.
-    let mut ready = asked.iter().any(needs_type).then(start).transpose()?;
+    if asked.iter().any(needs_type) {
+        need_type()?;
+    }
     let environments = Environments::new(&files);
     let mut about = About::default();
     let mut left = Vec::new();
     let spots: Vec<_> = asked.iter().map(|(_, spot)| spot).collect();
-    let told = alone::told(&files, &environments, &spots)?;
+    let told = alone::told(&files, &environments, &spots, need_type)?;
     for ((number, spot), target) in asked.into_iter().zip(told) {
         if let Some(target) = target {
             states[number].targets.push(target);
@@ -72,9 +80,6 @@ pub fn definition(context: &Context, places: &[Place]) -> Answer<Vec<Vec<Declara
             about.fixtures |= bracket.is_some_and(|at| tokens.function(at).is_some());
         }
         left.push((number, spot));
-    }
-    if ready.is_none() && !left.is_empty() {
-        ready = Some(start()?);
     }
     let environments = environments.about(about, HashSet::new());
     let mut rounds = ROUNDS.map(|_| vec![]);
