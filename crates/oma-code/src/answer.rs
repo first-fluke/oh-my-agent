@@ -199,7 +199,8 @@ impl<'a> Desk<'a> {
         }
         self.allow(Operation::Definitions, of_language.keys().copied());
         let mut all = Found::new(vec![Vec::new(); asked.len()], open);
-        for (language, (numbers, places)) in of_language {
+        while let Some((language, (numbers, places))) = of_language.pop_first() {
+            self.context.set_followed(!of_language.is_empty());
             let lists = self.declarations(language, &places)?;
             all = all.and_then(|mut all| {
                 Ok(lists.map(|lists| {
@@ -234,10 +235,13 @@ impl<'a> Desk<'a> {
         let target = asked.target()?;
         let (path, language) = self.source(&asked.path)?;
         self.allow(Operation::References, [language]);
+        // The engine can be asked twice: what the name means, and for its uses.
+        self.context.set_followed(true);
         let symbol = match target {
             Target::Name { name, line } => self.by_name(&path, language, name, line),
             Target::Place(at) => self.by_place(language, Place { path, at }),
         }?;
+        self.context.set_followed(false);
         let engine = self.engine(language);
         let uses = symbol.and_then(|symbol| engine.references(self.context, &symbol))?;
         let uses = uses.map(unique).cut(asked.limit.unwrap_or(usize::MAX));
@@ -424,7 +428,7 @@ impl<'a> Desk<'a> {
             earlier.insert(self.context.root().locate(&old.path)?, old.text.as_str());
         }
         let severity = asked.severity.unwrap_or(Severity::Error);
-        let found = self.to_check(&asked.paths)?.and_then(|files| {
+        let found = self.to_check(&asked.paths)?.and_then(|mut files| {
             let mut paths = earlier.keys();
             if let Some(path) = paths.find(|path| !files.values().any(|files| files.contains(path)))
             {
@@ -434,8 +438,9 @@ impl<'a> Desk<'a> {
             }
             self.allow(Operation::Diagnostics, files.keys().copied());
             let mut all = Found::new(vec![], vec![]);
-            for (language, files) in files {
-                all = all.join(self.check(language, &files, &earlier, severity)?);
+            while let Some((language, these)) = files.pop_first() {
+                self.context.set_followed(!files.is_empty());
+                all = all.join(self.check(language, &these, &earlier, severity)?);
             }
             Ok(all)
         })?;

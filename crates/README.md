@@ -129,7 +129,8 @@ links its packages once more.
 `tsrs` works in the process of the question, so nothing starts, no message goes through a pipe, and a file is read once for
 both. `work(usual_mb)` waits for its memory as `start` does. From then on the thread that looks at the programs weighs this
 process, too: when it has too much memory or takes too long, the thread writes the refusal and ends the process at once.
-After an answer the process ends without taking the compiler apart.
+After an answer the process ends without taking the compiler apart. When it still has to ask another engine for the same
+question, as for the errors in a folder with several languages, the compiler gives its memory back first.
 
 The question has a stack of 512 MB, as much as `tsrs` gives its own threads, because a compiler goes some calls deeper for
 each level of the code. When the stack is full all the same, the process ends, and `mcp` answers that and how. A panic of the
