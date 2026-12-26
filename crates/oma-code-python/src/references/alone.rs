@@ -23,8 +23,8 @@ use crate::values::{Value, Values};
 const BY_PATH: [&str; 3] = ["mock.patch", "mock.patch.dict", "mock.patch.multiple"];
 
 /// What a place with the name is.
-#[derive(PartialEq)]
-enum Verdict {
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Verdict {
     Use,
     /// The name is given as text, and something looks for it when the program runs.
     Text,
@@ -77,12 +77,7 @@ pub fn told<'f>(
     let mut told = Told::default();
     for alike in alike {
         let origins = Origins::new(files, Rc::clone(&alike.around));
-        let judge = Judge {
-            asked,
-            modules: &mentions.modules,
-            values: Values::new(&origins),
-            origins: &origins,
-        };
+        let judge = Judge::new(asked, &mentions.modules, &origins);
         let paths = alike.numbers.iter().map(|number| &mentions.files[*number]);
         for path in paths {
             let read = judge.origins.read(path)?;
@@ -188,12 +183,7 @@ pub fn resolve_texts<'f>(
         return;
     }
     let origins = Origins::new(files, Rc::clone(&group.around));
-    let judge = Judge {
-        asked,
-        modules,
-        origins: &origins,
-        values: Values::new(&origins),
-    };
+    let judge = Judge::new(asked, modules, &origins);
     texts.retain(|left| {
         let one = &left.mention;
         let read = origins.read(&one.spot.path).filter(|_| candidate(left));
@@ -245,7 +235,7 @@ fn in_class(read: &Read, name: &str, owner: &Owner) -> Option<Vec<Spot>> {
     Some(uses)
 }
 
-struct Judge<'q, 'o, 'f> {
+pub struct Judge<'q, 'o, 'f> {
     asked: &'q Asked,
     /// The files that declare one of the names or import it.
     modules: &'q [ProjectPath],
@@ -253,7 +243,16 @@ struct Judge<'q, 'o, 'f> {
     values: Values<'o, 'f>,
 }
 
-impl Judge<'_, '_, '_> {
+impl<'q, 'o, 'f> Judge<'q, 'o, 'f> {
+    pub fn new(asked: &'q Asked, modules: &'q [ProjectPath], origins: &'o Origins<'f>) -> Self {
+        Self {
+            asked,
+            modules,
+            origins,
+            values: Values::new(origins),
+        }
+    }
+
     fn of(&self, origin: &Origin) -> Verdict {
         let mut declared = self.asked.declared.iter();
         match origin {
@@ -413,36 +412,27 @@ impl Judge<'_, '_, '_> {
         self.is_followed(read, token)
     }
 
-    /// What a name means in a text that is a whole path: `Cart` in `"shop.cart.Cart.add"` and `"shop.cart:Cart"`. Nothing
-    /// for a text of another form, and when somebody can read it in another way.
-    fn in_path(&self, read: &Read, mention: &Mention) -> Option<Verdict> {
-        let tokens = &read.tokens;
-        let content = tokens.content(mention.token);
-        let text = &tokens.source().as_str()[content.clone()];
-        let before = text.get(..mention.spot.offset - content.start)?;
-        let count = before.matches(['.', ':']).count();
-        let parts: Vec<_> = text.split(['.', ':']).collect();
-        let is_name = |part: &&str| !part.is_empty() && part.chars().all(in_name);
-        if !parts.iter().all(is_name) {
-            return None;
-        }
+    /// What the name at a place of a whole path is, when `ways` says what the names in front of it can lead to: `Cart` in
+    /// `"shop.cart.Cart.add"` and `"shop.cart:Cart"`. Nothing when somebody can read it in another way.
+    pub fn on_path(
+        &self,
+        parts: &[&str],
+        count: usize,
+        ways: impl Fn(&[&str]) -> Option<Vec<(Origin, usize)>>,
+    ) -> Option<Verdict> {
         // `cart` in `shop.cart.total` is a module or stands in one, and is no member of anything.
-        let is_in_module = || {
-            let ways = self.origins.in_path(read, &parts);
-            ways.is_some_and(|ways| ways.iter().all(|(_, led)| count < *led))
-        };
+        let is_in_module =
+            || ways(parts).is_some_and(|ways| ways.iter().all(|(_, led)| count < *led));
         if self.asked.is_member() && (count == 0 || is_in_module()) {
-            return self
-                .is_followed(read, mention.token)
-                .then_some(Verdict::Other);
+            return Some(Verdict::Other);
         }
         let (above, name) = (&parts[..count], *parts.get(count)?);
         if above.is_empty() {
             return None;
         }
         let ways = match &self.asked.scope {
-            Reach::Module => self.origins.in_path(read, &parts[..=count])?,
-            _ => self.origins.in_path(read, above)?,
+            Reach::Module => ways(&parts[..=count])?,
+            _ => ways(above)?,
         };
         let mut known = ways
             .into_iter()
@@ -458,16 +448,48 @@ impl Judge<'_, '_, '_> {
                 Reach::Parameter | Reach::Local => Verdict::Unclear,
             });
         match known.next()? {
+            Verdict::Use => Some(Verdict::Use),
+            Verdict::Other if known.all(|other| other == Verdict::Other) => Some(Verdict::Other),
+            _ => None,
+        }
+    }
+
+    /// The same in a text of the settings that nobody has to follow.
+    pub fn in_settings(&self, from: &ProjectPath, parts: &[&str], count: usize) -> Verdict {
+        let known = self.on_path(parts, count, |parts| self.origins.in_path(from, parts));
+        let can_be_end =
+            || self.asked.scope == Reach::Module && self.can_be_end(&parts[..count], parts[count]);
+        match known {
+            Some(Verdict::Other) if !can_be_end() => Verdict::Other,
+            _ => Verdict::Text,
+        }
+    }
+
+    /// What a name means in a text that is a whole path. Nothing for a text of another form.
+    fn in_path(&self, read: &Read, mention: &Mention) -> Option<Verdict> {
+        let tokens = &read.tokens;
+        let content = tokens.content(mention.token);
+        let text = &tokens.source().as_str()[content.clone()];
+        let before = text.get(..mention.spot.offset - content.start)?;
+        let count = before.matches(['.', ':']).count();
+        let parts: Vec<_> = text.split(['.', ':']).collect();
+        let is_name = |part: &&str| !part.is_empty() && part.chars().all(in_name);
+        if !parts.iter().all(is_name) {
+            return None;
+        }
+        let known = self.on_path(&parts, count, |parts| {
+            self.origins.in_path(&read.path, parts)
+        })?;
+        match known {
             Verdict::Use => self.uses_path(read, mention.token).then_some(Verdict::Use),
             // Nobody knows who reads the other texts. But this one is the path of something else.
-            Verdict::Other if known.all(|other| other == Verdict::Other) => {
+            _ => {
                 let is_known = self.is_followed(read, mention.token)
                     || self.asked.scope == Reach::Module
                         && self.origins.is_type(read, mention.token) == Some(false)
-                        && !self.can_be_end(above, name);
+                        && !self.can_be_end(&parts[..count], parts[count]);
                 is_known.then_some(Verdict::Other)
             }
-            _ => None,
         }
     }
 

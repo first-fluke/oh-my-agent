@@ -7,6 +7,7 @@
 mod alone;
 mod classes;
 mod doubt;
+mod entries;
 #[cfg(test)]
 mod tests;
 
@@ -38,6 +39,8 @@ pub fn references(context: &Context, symbol: &Symbol) -> Answer<Vec<Use>> {
     let asked = Asked::new(&files, symbol)?;
     let mut mentions = Mentions::find(&files, &asked)?;
     let environments = Environments::new(&files);
+    let (entries, open) = entries::uses(&files, &asked, &mentions, &environments)?;
+    mentions.open.extend(open);
     let root = ProjectPath::root();
     let (step, _) = ROUNDS[0];
     let alike = environments.alike(&files, &mentions.files, &root, step)?;
@@ -50,6 +53,7 @@ pub fn references(context: &Context, symbol: &Symbol) -> Answer<Vec<Use>> {
         files: &files,
         asked: &asked,
         uses: BTreeSet::new(),
+        entries,
         open: mentions.open,
         classes: Classes::default(),
         unclear: BTreeMap::new(),
@@ -124,6 +128,8 @@ struct Search<'q> {
     files: &'q Files<'q>,
     asked: &'q Asked,
     uses: BTreeSet<Spot>,
+    /// Those in files that are no Python.
+    entries: Vec<Use>,
     open: Vec<Open>,
     classes: Classes,
     /// Attributes that a method sets, and why nobody knows whether its class has them from another one.
@@ -839,6 +845,8 @@ impl Search<'_> {
             };
             uses.push(Use { place, kind });
         }
+        uses.append(&mut self.entries);
+        uses.sort();
         for left in left {
             self.name(left)?;
         }
