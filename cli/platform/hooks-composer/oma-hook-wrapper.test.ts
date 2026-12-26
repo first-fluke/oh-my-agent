@@ -376,18 +376,17 @@ describe.skipIf(!bash || !existsSync(bash))(
       expect(script).toContain(`\${__oma_bin%[/\\\\]*}`);
       expect(script).toContain(`\${__oma_bin##*[/\\\\]}`);
 
-      const probe = spawnSync(
-        bash as string,
-        [
-          "-c",
-          [
-            'for p in "C:/Users/a\\npm\\oma" "C:\\Users\\a/npm\\oma" "C:\\Users\\a\\npm/oma"; do',
-            `  printf "%s|%s\\n" "\${p%[/\\\\]*}" "\${p##*[/\\\\]}"`,
-            "done",
-          ].join("\n"),
-        ],
-        { encoding: "utf-8" },
-      );
+      // On stdin, because the wrapper is a file too: some versions of Git for
+      // Windows turn two backslashes of an argument into one.
+      const probe = spawnSync(bash as string, ["-s"], {
+        encoding: "utf-8",
+        input: [
+          'for p in "C:/Users/a\\npm\\oma" "C:\\Users\\a/npm\\oma" "C:\\Users\\a\\npm/oma"; do',
+          `  printf "%s|%s\\n" "\${p%[/\\\\]*}" "\${p##*[/\\\\]}"`,
+          "done",
+          "",
+        ].join("\n"),
+      });
       expect(probe.status).toBe(0);
       expect(probe.stdout.trim().split("\n")).toEqual([
         "C:/Users/a\\npm|oma",
