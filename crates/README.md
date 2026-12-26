@@ -308,12 +308,15 @@ of them would cost more than the rest of the answer:
 
 The benchmark has **661** questions across multiple repositories in TypeScript (229), Python (224) and Dart
 (208), split into seven categories: `references` (331), `references (no use)` (68), `definition` (49),
-`definition (many)` (all 49 asked together), `outline` (57), `diagnostics` (69) and `live` edits (87). On
-25 December 2026, `oma-code 0.2.2` and the prototype ran on them blind: `0.2.2` got 636 right (96.2%) and
-the prototype got 640 (2 wrong and 15 silent). Afterwards the causes of what `0.2.2` missed were inspected
-and repaired in `0.2.3`, and on 26 December `0.2.3` answered the same 661 questions, getting 657 right
-(99.4%). The 657 result shows that those repairs work on known questions and is not a blind comparison
-against the prototype's 640.
+`definition (many)` (all 49 asked together), `outline` (57), `diagnostics` (69) and `live` edits (87). The
+prototype is an unreleased trial version of `oma-code` itself, written in Python with small C++ and
+JavaScript helpers to test the design before `oma-code` was written in Rust; nobody can install it, and it
+is not another product. Comparisons with it show how `oma-code` changed and say nothing about other tools,
+as no other tool has answered these 661 questions. On 25 December 2026, `oma-code 0.2.2` and the prototype
+ran on them blind: `0.2.2` got 636 right (96.2%) and the prototype got 640 (2 wrong and 15 silent).
+Afterwards the causes of what `0.2.2` missed were inspected and repaired in `0.2.3`, and on 26 December
+`0.2.3` answered the same 661 questions, getting 657 right (99.4%). The 657 result shows that those repairs
+work on known questions and is not a blind comparison against the prototype's 640.
 
 ### Accuracy
 

@@ -276,9 +276,13 @@ On **661** questions across multiple repositories (`references`, `references (no
 `definition`, `definition (many)`, `outline`, `diagnostics`, `live`), `oma-code 0.2.3`
 answered **657/661 (99.4%)** right (0 wrong, 0 silently incomplete; **49/49** batched
 definitions right). This was a second run on 26 December 2026 after fixing what `0.2.2`
-missed in the first, blind run on 25 December (`0.2.2` got 636/661, 96.2%; the prototype
-got 640/661, with 2 wrong and 15 silent), so 657 is not a blind comparison against the
-prototype:
+missed in the first, blind run on 25 December (`0.2.2` got 636/661, 96.2%). The prototype
+is an unreleased trial version of `oma-code` itself, written in Python with small C++ and
+JavaScript helpers to test the design before `oma-code` was written in Rust; nobody can
+install it, and it is not another product. Comparisons with it show how `oma-code` changed
+and say nothing about other tools, as no other tool has answered these 661 questions. The
+prototype got 640/661 (2 wrong and 15 silent) in that blind run, so 657 is not a blind
+comparison against it:
 
 | Language | Asked | Right | Open | Refused | Wrong or silent | Wall time p50 | Peak RSS p50 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
