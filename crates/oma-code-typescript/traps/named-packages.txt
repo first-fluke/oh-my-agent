@@ -1,0 +1,75 @@
+=== package.json
+{ "name": "all", "private": true, "workspaces": ["apps/*", "packages/*"] }
+=== tsconfig.json
+{ "compilerOptions": { "strict": true, "module": "esnext", "moduleResolution": "bundler", "types": [], "noEmit": true } }
+=== packages/core/src/price.ts
+export interface Price { currency: string; } // is:Price/currency
+=== packages/shop/package.json
+{ "name": "shop" }
+=== packages/shop/src/index.ts
+import type { Price } from "../../core/src/price";
+export const useText = (price: Price) => price.currency; // use:Price/currency
+=== apps/site/package.json
+{ "name": "@shop/site", "devDependencies": { "nuxt": "4.0.0" } }
+=== apps/site/app/pages/index.vue
+<template>
+  <p>{{ useShop().currency }}</p>
+</template>
+=== apps/admin/package.json
+{ "name": "@shop/admin", "dependencies": { "nuxt": "4.0.0", "shop": "workspace:*" } }
+=== apps/admin/app/pages/index.vue
+<template>
+  <p>{{ useShop().currency }}</p> <!-- open:Price/currency -->
+</template>
+=== apps/tools/package.json
+{ "name": "@shop/tools", "dependencies": { "nuxt": "4.0.0" } }
+=== apps/tools/nuxt.config.ts
+export default defineNuxtConfig({ imports: { dirs: ["../../packages/shop/src"] } });
+=== apps/tools/app/pages/index.vue
+<template>
+  <p>{{ useShop().currency }}</p> <!-- open:Price/currency -->
+</template>
+=== apps/flag/package.json
+{ "name": "@shop/flag", "scripts": { "dev": "nuxt dev --extends=../../packages/shop" }, "dependencies": { "nuxt": "4.0.0" } }
+=== apps/flag/app/pages/index.vue
+<template>
+  <p>{{ useShop().currency }}</p> <!-- open:Price/currency -->
+</template>
+=== apps/alias/package.json
+{ "name": "@shop/alias", "imports": { "#cart": "shop" }, "dependencies": { "nuxt": "4.0.0" } }
+=== apps/alias/app/pages/index.vue
+<template>
+  <p>{{ useShop().currency }}</p> <!-- open:Price/currency -->
+</template>
+=== apps/about/package.json
+{ "name": "@shop/about", "description": "The shop of all", "dependencies": { "nuxt": "4.0.0" } }
+=== apps/about/nuxt.config.ts
+export default defineNuxtConfig({ ignore: ["**/*.test.ts"] });
+=== apps/about/app/pages/index.vue
+<template>
+  <p>{{ useShop().currency }}</p>
+</template>
+=== apps/windows/package.json
+{ "name": "@shop/windows", "dependencies": { "nuxt": "4.0.0" } }
+=== apps/windows/nuxt.config.ts
+export default defineNuxtConfig({ extends: ["..\\..\\packages\\shop"] });
+=== apps/windows/app/pages/index.vue
+<template>
+  <p>{{ useShop().currency }}</p> <!-- open:Price/currency -->
+</template>
+=== apps/query/package.json
+{ "name": "@shop/query", "dependencies": { "nuxt": "4.0.0" } }
+=== apps/query/nuxt.config.ts
+export default defineNuxtConfig({ css: ["../../packages/shop?inline"] });
+=== apps/query/app/pages/index.vue
+<template>
+  <p>{{ useShop().currency }}</p> <!-- open:Price/currency -->
+</template>
+=== apps/each/package.json
+{ "name": "@shop/each", "dependencies": { "nuxt": "4.0.0" } }
+=== apps/each/nuxt.config.ts
+export default defineNuxtConfig({ imports: { dirs: ["../../packages/*/src"] } });
+=== apps/each/app/pages/index.vue
+<template>
+  <p>{{ useShop().currency }}</p> <!-- open:Price/currency -->
+</template>
