@@ -7,7 +7,7 @@ mod members;
 mod types;
 
 use std::cell::{Cell, RefCell};
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::ops::Range;
 use std::rc::Rc;
 
@@ -83,7 +83,7 @@ const ENTERED: [&str; 2] = [
 #[derive(Default)]
 struct Changes {
     /// Names that it looks at more closely.
-    narrowed: HashSet<String>,
+    narrowed: HashMap<String, Vec<usize>>,
     /// Where an attribute with a name gets a value: `cart` in `shop.cart = Cart()`.
     set: HashMap<String, Vec<usize>>,
 }
@@ -225,7 +225,7 @@ impl<'o, 'f> Values<'o, 'f> {
         let tokens = &read.tokens;
         let name = tokens.text(token);
         let changes = self.changes(read);
-        if changes.narrowed.contains(name) {
+        if changes.is_narrowed(read, token) {
             return None;
         }
         match self.origins.at(read, token) {
@@ -603,6 +603,29 @@ impl Value {
 }
 
 impl Changes {
+    /// A check on one local variable cannot narrow another function's variable
+    /// with the same spelling. A closure can still see the very same binding.
+    fn is_narrowed(&self, read: &Read, token: usize) -> bool {
+        let name = read.tokens.text(token);
+        let Some(checks) = self.narrowed.get(name) else {
+            return false;
+        };
+        let owners = read.owners(name);
+        let by = |at| Some(owners.as_ref()?.at(at)?.by);
+        let here = by(token);
+        checks.iter().any(|at| match (here, by(*at)) {
+            (Some(Scope::Function(a)), Some(Scope::Function(b))) => a == b,
+            _ => true,
+        })
+    }
+
+    fn record(&mut self, tokens: &Tokens, at: usize) {
+        self.narrowed
+            .entry(tokens.text(at).to_owned())
+            .or_default()
+            .push(at);
+    }
+
     /// A check or assignment can narrow one element. Leave its container to
     /// the server as well, including nested subscripts.
     fn narrow(&mut self, tokens: &Tokens, mut end: usize) {
@@ -616,7 +639,7 @@ impl Changes {
             .checked_sub(1)
             .filter(|at| tokens.kind(*at) == Some(Kind::Name))
         {
-            self.narrowed.insert(tokens.text(at).to_owned());
+            self.record(tokens, at);
         }
     }
 
@@ -656,8 +679,11 @@ impl Changes {
                     }
                 }
                 _ if word == "match" && tokens.statement(at) == at => {
-                    let subject = (at + 1..tokens.around(at).end).map(|at| tokens.text(at));
-                    all.narrowed.extend(subject.map(str::to_owned));
+                    for token in at + 1..tokens.around(at).end {
+                        if tokens.kind(token) == Some(Kind::Name) {
+                            all.record(tokens, token);
+                        }
+                    }
                 }
                 _ => {}
             }
