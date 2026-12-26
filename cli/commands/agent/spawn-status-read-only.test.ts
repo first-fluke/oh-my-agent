@@ -36,12 +36,14 @@ vi.mock("../../state/agent-results.js", () => ({
     sessionId: "session1",
   })),
   agentResultInstructions: vi.fn(() => ""),
-  finishAgentRun: vi.fn((_root, _id, code) => ({
-    status: code === 0 ? "completed" : "failed",
-    unresolved: [],
-  })),
+  finishAgentRun: vi.fn(),
   listAgentRuns: vi.fn(() => []),
   resultEvidenceValid: vi.fn(() => true),
+}));
+vi.mock("../../state/recheck.js", () => ({
+  finishAndDecide: vi.fn(async (_root, _id, code) => ({
+    run: { status: code === 0 ? "completed" : "failed", unresolved: [] },
+  })),
 }));
 vi.mock("../../state/events.js", () => ({ emitEvent: vi.fn() }));
 // Its own tests say what each CLI gets.

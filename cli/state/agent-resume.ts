@@ -3,17 +3,27 @@ import { existsSync, mkdirSync, readFileSync, unlinkSync } from "node:fs";
 import { hostname } from "node:os";
 import { join, resolve } from "node:path";
 import { withStateIndexLock } from "../../.agents/hooks/core/state-index-lock.ts";
+import type { CheckExecution } from "../io/command-execution.js";
+import { isProcessAlive } from "../utils/process-alive.js";
 import {
+  type AgentRun,
   canRepairEvidence,
   classifyRunFailure,
   evidenceFailureHandoff,
   goalRuns,
   listAgentRuns,
-  resultEvidenceValid,
+  publishDecision,
 } from "./agent-results.js";
 import { atomicWriteJson } from "./events.js";
 import { runtimeStateDir } from "./project-runtime.js";
-import { FilesNow, listed, runProblem, unchecked } from "./run-evidence.js";
+import { Recheck } from "./recheck.js";
+import {
+  type Evidence,
+  FilesNow,
+  listed,
+  runProblem,
+  weigh,
+} from "./run-evidence.js";
 import {
   loadSessionPlanSnapshot,
   type SessionPlanSnapshot,
@@ -32,161 +42,269 @@ export interface ResumeTask {
   previousRunId?: string;
   dependsOn: string[];
   status: "reused" | "ready" | "running" | "blocked" | "completed" | "failed";
+  /** What a `ready` task waits for: checks that OMA runs itself, or an agent. */
+  due?: "recheck" | "agent";
+  /** Checks that OMA ran for this decision. */
+  checksRun: number;
+  /** The files that changed since the checks of the claim ran. */
+  changed: string[];
   reason: string;
 }
 /** Derived from plans and run evidence; persisted reports are never recovery input. */
 export interface ResumeProgressReport {
   sessionId: string;
   tasks: ResumeTask[];
+  /** Checks that OMA ran in all. One can serve several tasks. */
+  checksRun: number;
   ok: boolean;
 }
+type Verdict = Pick<ResumeTask, "status" | "due" | "reason"> &
+  Partial<Pick<ResumeTask, "changed">>;
 
-function alive(pid: number): boolean {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch (error) {
-    return (error as NodeJS.ErrnoException).code !== "ESRCH";
-  }
+export interface ResumeRules {
+  maxAttempts?: number;
+  /** False: decide by the inputs alone, and name what nobody has checked. */
+  recheck?: boolean;
 }
+
+const accepted = ({ status }: ResumeTask) =>
+  ["reused", "completed"].includes(status);
+
 /** Pure scheduling decision: no subprocesses, record writes, or hidden retries. */
 export function planSessionResume(
   root: string,
   sessionId: string,
-  maxAttempts = 3,
+  rules: ResumeRules = {},
 ): ResumeProgressReport {
-  const snapshot = loadSessionPlanSnapshot(root, sessionId);
-  if (!snapshot)
-    throw new Error("Resume requires a session plan with task contracts");
-  return scheduleSessionResume(root, sessionId, maxAttempts, snapshot);
+  const schedule = new Schedule(root, sessionId, rules);
+  for (const task of schedule.tasks) schedule.set(task, schedule.judge(task));
+  return schedule.report;
 }
 
-function scheduleSessionResume(
-  root: string,
-  sessionId: string,
-  maxAttempts: number,
-  snapshot: SessionPlanSnapshot,
-): ResumeProgressReport {
-  if (!Number.isSafeInteger(maxAttempts) || maxAttempts < 1)
-    throw new Error("max-attempts must be a positive integer");
-  const runs = listAgentRuns(root);
-  const latest = new Map(
-    runs
-      .filter((run) => run.sessionId === sessionId)
-      .map((run) => [run.taskId, run]),
-  );
-  const plan = snapshot.plan;
-  const lineageId = plan.lineage_id ?? sessionId;
-  maxAttempts = Math.min(maxAttempts, plan.max_attempts);
-  if (!plan.tasks.length)
-    throw new Error("Resume requires a nonempty task plan");
-  const now = new FilesNow();
-  const tasks = new Map<string, ResumeTask>();
-  for (const definition of plan.tasks) {
-    const contract = snapshot.taskContract(definition.id);
-    const previous = latest.get(definition.id);
-    const history = goalRuns(
-      runs,
-      lineageId,
-      contract?.goal_id ?? definition.id,
-    );
-    const lastGoalRun = history.at(-1);
-    const task: ResumeTask = {
-      taskId: definition.id,
-      agentId: previous?.agentId ?? definition.agent ?? "",
-      workspace:
-        previous?.workspace ?? resolve(root, definition.workspace ?? "."),
-      vendor: previous?.vendor === "native" ? undefined : previous?.vendor,
-      prompt:
-        definition.task ?? previous?.dispatch?.prompt ?? definition.description,
-      readOnly: previous?.dispatch?.readOnly,
-      editOnly: previous?.dispatch?.editOnly,
-      model: previous?.dispatch?.model,
-      previousRunId: previous?.runId,
-      dependsOn: contract?.dependencies ?? [],
-      status: "ready",
-      reason: "Task has not run",
+/** The tasks of a session, parents first, and what the records say about them. */
+class Schedule {
+  readonly snapshot: SessionPlanSnapshot;
+  readonly report: ResumeProgressReport;
+  readonly recheck: boolean;
+  private readonly lineageId: string;
+  private readonly maxAttempts: number;
+  private runs: AgentRun[] = [];
+  now = new FilesNow();
+
+  constructor(
+    private readonly root: string,
+    private readonly sessionId: string,
+    { maxAttempts = 3, recheck = true }: ResumeRules,
+  ) {
+    const snapshot = loadSessionPlanSnapshot(root, sessionId);
+    if (!snapshot)
+      throw new Error("Resume requires a session plan with task contracts");
+    if (!Number.isSafeInteger(maxAttempts) || maxAttempts < 1)
+      throw new Error("max-attempts must be a positive integer");
+    const { plan } = snapshot;
+    if (!plan.tasks.length)
+      throw new Error("Resume requires a nonempty task plan");
+    this.snapshot = snapshot;
+    this.recheck = recheck;
+    this.lineageId = plan.lineage_id ?? sessionId;
+    this.maxAttempts = Math.min(maxAttempts, plan.max_attempts);
+    this.look();
+
+    const ordered = new Map<string, ResumeTask>();
+    // The plan has no cycles, and no dependency on a task that it does not have.
+    const visit = (id: string) => {
+      const definition = plan.tasks.find((task) => task.id === id);
+      if (!definition || ordered.has(id)) return;
+      const dependsOn = snapshot.taskContract(id)?.dependencies ?? [];
+      for (const parent of dependsOn) visit(parent);
+      const previous = this.latest(id);
+      ordered.set(id, {
+        taskId: id,
+        agentId: previous?.agentId ?? definition.agent ?? "",
+        workspace:
+          previous?.workspace ?? resolve(root, definition.workspace ?? "."),
+        vendor: previous?.vendor === "native" ? undefined : previous?.vendor,
+        prompt:
+          definition.task ??
+          previous?.dispatch?.prompt ??
+          definition.description,
+        readOnly: previous?.dispatch?.readOnly,
+        editOnly: previous?.dispatch?.editOnly,
+        model: previous?.dispatch?.model,
+        previousRunId: previous?.runId,
+        dependsOn,
+        status: "ready",
+        checksRun: 0,
+        changed: [],
+        reason: "Task has not run",
+      });
     };
-    if (
-      previous?.status === "running" &&
-      (!previous.runnerPid || alive(previous.runnerPid))
-    ) {
-      task.status = "running";
-      task.reason =
-        "An attempt is still active or has no process liveness evidence";
-    } else if (previous && resultEvidenceValid(previous, true, now)) {
-      task.status = "reused";
-      task.reason = [
-        "Acceptance evidence and declared inputs remain current",
-        ...unchecked(previous, now),
-      ].join(". ");
-    } else if (
-      lastGoalRun &&
-      classifyRunFailure(lastGoalRun, now) === "WORKFLOW_EVIDENCE_FAILURE"
-    ) {
-      task.status = "blocked";
-      task.reason = evidenceFailureHandoff(
-        lastGoalRun,
-        canRepairEvidence(history, plan.max_attempts),
-      );
-    } else {
-      if (previous) task.reason = runProblem(previous, now);
-      const obstacle =
-        contract?.retry_policy !== "safe"
-          ? "A current contract with retry_policy=safe is required for automatic execution"
-          : !task.prompt || !task.agentId
-            ? "No replayable prompt/agent is recorded in the run or plan"
-            : history.length >= maxAttempts
-              ? "Attempt limit reached"
-              : undefined;
-      if (obstacle) {
-        task.status = "blocked";
-        task.reason = `${obstacle}. ${task.reason}`;
-      }
-    }
-    tasks.set(task.taskId, task);
+    for (const { id } of plan.tasks) visit(id);
+    this.report = {
+      sessionId,
+      tasks: [...ordered.values()],
+      checksRun: 0,
+      ok: false,
+    };
   }
-  const ordered: ResumeTask[] = [];
-  const visited = new Set<string>();
-  const visiting = new Set<string>();
-  const visit = (id: string) => {
-    if (visited.has(id)) return;
-    if (visiting.has(id)) throw new Error("Cycle in task dependencies");
-    const task = tasks.get(id);
-    if (!task) throw new Error(`Unknown dependency: ${id}`);
-    visiting.add(id);
-    for (const dependency of task.dependsOn) visit(dependency);
-    const changed = task.dependsOn.filter(
-      (id) => tasks.get(id)?.status !== "reused",
+
+  get tasks(): ResumeTask[] {
+    return this.report.tasks;
+  }
+
+  /** Read the runs again, and the files if nobody has done that. */
+  look(now = new FilesNow()): void {
+    this.runs = listAgentRuns(this.root);
+    this.now = now;
+  }
+
+  /** The last run of a task in this session. */
+  latest(taskId: string): AgentRun | undefined {
+    return this.runs.findLast(
+      (run) => run.sessionId === this.sessionId && run.taskId === taskId,
     );
-    if (task.status === "reused" && changed.length > 0) {
-      const contract = snapshot.taskContract(id);
-      task.status =
-        contract?.retry_policy === "safe" &&
-        task.prompt &&
-        task.agentId &&
-        goalRuns(runs, lineageId, contract?.goal_id ?? id).length < maxAttempts
-          ? "ready"
-          : "blocked";
-      task.reason = `Dependency evidence changed (${listed(changed)}); dependent work must be verified again`;
-    }
-    const waiting = task.dependsOn.filter((id) =>
-      ["blocked", "running"].includes(tasks.get(id)?.status ?? "blocked"),
+  }
+
+  /** The tasks that this one builds on, or those among them that fit. */
+  parents(task: ResumeTask, fits = (_: ResumeTask) => true): ResumeTask[] {
+    return this.tasks.filter(
+      (parent) => task.dependsOn.includes(parent.taskId) && fits(parent),
     );
-    if (task.status === "ready" && waiting.length > 0) {
-      task.status = "blocked";
-      task.reason = `A dependency is blocked or still running: ${listed(waiting)}`;
+  }
+
+  parentRuns(task: ResumeTask): AgentRun[] {
+    return this.parents(task).flatMap(
+      ({ taskId }) => this.latest(taskId) ?? [],
+    );
+  }
+
+  /** Other runs that a check of this task may serve as well. */
+  peers(task: ResumeTask): AgentRun[] {
+    return this.tasks
+      .filter((peer) => peer !== task)
+      .flatMap(({ taskId }) => this.latest(taskId) ?? []);
+  }
+
+  set(task: ResumeTask, verdict: Verdict): void {
+    delete task.due;
+    Object.assign(task, verdict);
+    this.report.ok = this.tasks.every(accepted);
+  }
+
+  /**
+   * Decide about a task on the runs and files as they are. After a recheck, it
+   * cannot help any more that a check is open.
+   */
+  judge(task: ResumeTask, afterRecheck = false): Verdict {
+    const run = this.latest(task.taskId);
+    if (
+      run?.status === "running" &&
+      (!run.runnerPid || isProcessAlive(run.runnerPid))
+    )
+      return {
+        status: "running",
+        reason:
+          "An attempt is still active or has no process liveness evidence",
+      };
+    const parents = this.parentRuns(task);
+    const names = (tasks: ResumeTask[]) =>
+      listed(tasks.map(({ taskId }) => taskId));
+    const waiting = this.parents(task, (parent) => !accepted(parent));
+    const stuck = waiting.filter(({ status }) => status !== "ready");
+    const blocked: Verdict | undefined =
+      stuck.length > 0
+        ? {
+            status: "blocked",
+            reason: `A dependency is blocked, failed or still running: ${names(stuck)}`,
+          }
+        : undefined;
+
+    const evidence = run
+      ? weigh(run, this.now, parents)
+      : ({ state: "refused" } as const);
+    const changed = evidence.state === "open" ? evidence.changed : [];
+    let problem = "Task has not run";
+    if (this.recheck && evidence.state !== "refused" && !afterRecheck) {
+      if (blocked) return blocked;
+      if (waiting.length > 0)
+        return {
+          status: "ready",
+          due: "recheck",
+          changed,
+          reason: `Dependency evidence changed (${names(waiting)}); dependent work must be verified again`,
+        };
+      if (evidence.state === "open")
+        return {
+          status: "ready",
+          due: "recheck",
+          changed,
+          reason: `A recheck is due, because ${evidence.because}`,
+        };
+      return this.reused(run);
     }
-    visiting.delete(id);
-    visited.add(id);
-    ordered.push(task);
-  };
-  for (const id of tasks.keys()) visit(id);
-  return {
-    sessionId,
-    tasks: ordered,
-    ok: ordered.every((task) => task.status === "reused"),
-  };
+    if (
+      !this.recheck &&
+      run?.status === "completed" &&
+      (evidence.state === "current" ||
+        (evidence.state === "open" && evidence.inputsCurrent))
+    ) {
+      const renewed = this.parents(task, ({ status, taskId }) =>
+        status === "completed"
+          ? (this.latest(taskId)?.finishedAt ?? "") > run.startedAt
+          : status !== "reused",
+      );
+      if (renewed.length === 0)
+        return { ...this.reused(run, evidence), changed };
+      problem = `Dependency evidence changed (${names(renewed)}); dependent work must be verified again`;
+    } else if (run) problem = runProblem(run, this.now, parents);
+
+    const goalId =
+      this.snapshot.plan.tasks.find(({ id }) => id === task.taskId)?.goal_id ??
+      task.taskId;
+    const history = goalRuns(this.runs, this.lineageId, goalId);
+    const last = history.at(-1);
+    if (
+      last &&
+      classifyRunFailure(last, this.now) === "WORKFLOW_EVIDENCE_FAILURE"
+    )
+      return {
+        status: "blocked",
+        reason: evidenceFailureHandoff(
+          last,
+          canRepairEvidence(history, this.snapshot.plan.max_attempts),
+        ),
+      };
+    const obstacle =
+      this.snapshot.taskContract(task.taskId)?.retry_policy !== "safe"
+        ? "A current contract with retry_policy=safe is required for automatic execution"
+        : !task.prompt || !task.agentId
+          ? "No replayable prompt/agent is recorded in the run or plan"
+          : history.length >= this.maxAttempts
+            ? "Attempt limit reached"
+            : undefined;
+    if (obstacle)
+      return { status: "blocked", changed, reason: `${obstacle}. ${problem}` };
+    return (
+      blocked ?? { status: "ready", due: "agent", changed, reason: problem }
+    );
+  }
+
+  private reused(run?: AgentRun, unchecked?: Evidence): Verdict {
+    return {
+      status: "reused",
+      reason: [
+        "Acceptance evidence and declared inputs remain current",
+        ...(run?.recheck
+          ? [
+              `OMA accepted this after a recheck (${run.recheck.at}), because ${run.recheck.because}`,
+            ]
+          : []),
+        ...(unchecked?.state === "open"
+          ? [`Nobody has checked this: ${unchecked.because}`]
+          : []),
+      ].join(". "),
+    };
+  }
 }
 
 function acquireResumeLease(root: string, sessionId: string): () => void {
@@ -205,7 +323,7 @@ function acquireResumeLease(root: string, sessionId: string): () => void {
         previous.host !== hostname() ||
         !Number.isSafeInteger(previous.pid) ||
         previous.pid <= 0 ||
-        alive(previous.pid)
+        isProcessAlive(previous.pid)
       )
         throw new Error("A resume coordinator already owns this session");
     }
@@ -225,137 +343,142 @@ function acquireResumeLease(root: string, sessionId: string): () => void {
     });
 }
 
-export async function resumeSession(args: {
-  root: string;
-  sessionId: string;
-  maxAttempts?: number;
-  dispatch: (task: ResumeTask) => Promise<number | null>;
-}): Promise<ResumeProgressReport> {
+export async function resumeSession(
+  args: ResumeRules & {
+    root: string;
+    sessionId: string;
+    /** Start an agent for a task. Without this, only decide. */
+    dispatch?: (task: ResumeTask) => Promise<number | null>;
+    /** The time limit of the checks that OMA runs itself. */
+    execution: CheckExecution;
+  },
+): Promise<ResumeProgressReport> {
+  const { root, sessionId, dispatch, execution } = args;
   // Validate identity before constructing lease/progress report paths.
-  sessionPlanPath(args.root, args.sessionId);
-  const release = acquireResumeLease(args.root, args.sessionId);
+  sessionPlanPath(root, sessionId);
+  const release = acquireResumeLease(root, sessionId);
   try {
-    const snapshot = loadSessionPlanSnapshot(args.root, args.sessionId);
-    if (!snapshot)
-      throw new Error("Resume requires a session plan with task contracts");
-    const report = scheduleSessionResume(
-      args.root,
-      args.sessionId,
-      args.maxAttempts ?? 3,
-      snapshot,
-    );
-    const plan = snapshot.plan;
+    const schedule = new Schedule(root, sessionId, args);
+    const { report, tasks } = schedule;
+    const checks = new Recheck(root, execution);
     // This file reports progress for inspection. Each invocation recomputes
     // scheduling from the validated plan and run evidence instead of reading it.
     const progressReportPath = join(
-      runtimeStateDir(args.root, "agent-resume"),
-      `${args.sessionId}.json`,
+      runtimeStateDir(root, "agent-resume"),
+      `${sessionId}.json`,
     );
-    atomicWriteJson(progressReportPath, report);
-    /** The dependencies of a task that nobody has accepted. */
-    const incomplete = (task: ResumeTask) =>
-      task.dependsOn.filter(
-        (id) =>
-          !["reused", "completed"].includes(
-            report.tasks.find(({ taskId }) => taskId === id)?.status ?? "",
-          ),
+    const set = (task: ResumeTask, verdict: Verdict) => {
+      schedule.set(task, verdict);
+      atomicWriteJson(progressReportPath, report);
+    };
+    /**
+     * Run the open checks of a task, and decide about its claim after that.
+     * Returns false when that has to wait for others in the folder.
+     */
+    const recheck = async (task: ResumeTask): Promise<boolean> => {
+      const run = schedule.latest(task.taskId);
+      if (!run) return true;
+      const { evidence, changed, ...decision } = await checks.decide(
+        run,
+        schedule.now,
+        schedule.parentRuns(task),
+        schedule.peers(task),
       );
-    for (const task of report.tasks) {
-      if (task.status !== "ready") continue;
-      if (!snapshot.isCurrent()) {
-        task.status = "blocked";
-        task.reason =
-          "Plan changed during resume; review the new plan before retrying";
-        atomicWriteJson(progressReportPath, report);
+      schedule.look(decision.now);
+      task.checksRun += decision.checksRun;
+      report.checksRun = checks.checksRun;
+      if (decision.run.status !== run.status)
+        publishDecision(root, decision.run);
+      if (evidence.state === "current")
+        set(
+          task,
+          decision.checksRun > 0
+            ? {
+                status: "completed",
+                changed,
+                reason: `Accepted after a recheck, because ${decision.run.recheck?.because}`,
+              }
+            : schedule.judge(task),
+        );
+      else if (evidence.state === "open" && evidence.inputsCurrent) {
+        set(task, {
+          status: "blocked",
+          changed: evidence.changed,
+          reason: `The checks passed, but something goes on changing: ${evidence.because}. Resume again when nobody works in this folder`,
+        });
+        return false;
+      } else set(task, { ...schedule.judge(task, true), changed });
+      return true;
+    };
+
+    let acted = false;
+    for (const task of tasks) {
+      if (!schedule.snapshot.isCurrent()) {
+        set(task, {
+          status: "blocked",
+          reason:
+            "Plan changed during resume; review the new plan before retrying",
+        });
         continue;
       }
-      const waiting = incomplete(task);
-      if (waiting.length > 0) {
-        task.status = "blocked";
-        task.reason = `A dependency is incomplete: ${listed(waiting)}`;
-      } else {
-        // A prior dispatch can consume the shared goal budget of a different
-        // task ID. Recheck before every dispatch, not just when scheduling.
-        const goalId =
-          plan.tasks.find((definition) => definition.id === task.taskId)
-            ?.goal_id ?? task.taskId;
-        const history = goalRuns(
-          listAgentRuns(args.root),
-          plan.lineage_id ?? args.sessionId,
-          goalId,
-        );
-        const previous = history.at(-1);
-        const evidenceFailure =
-          previous &&
-          classifyRunFailure(previous) === "WORKFLOW_EVIDENCE_FAILURE";
-        if (
-          history.length >=
-            Math.min(args.maxAttempts ?? 3, plan.max_attempts) ||
-          evidenceFailure
-        ) {
-          task.status = "blocked";
-          task.reason = evidenceFailure
-            ? evidenceFailureHandoff(
-                previous,
-                canRepairEvidence(history, plan.max_attempts),
-              )
-            : "Attempt limit reached";
-          atomicWriteJson(progressReportPath, report);
-          continue;
-        }
-        const code = await args.dispatch(task);
-        const latest = listAgentRuns(args.root)
-          .filter(
-            (run) =>
-              run.sessionId === args.sessionId && run.taskId === task.taskId,
-          )
-          .at(-1);
-        if (
-          code === 0 &&
-          latest &&
-          latest.runId !== task.previousRunId &&
-          resultEvidenceValid(latest)
-        ) {
-          task.status = "completed";
-          task.reason = "New acceptance evidence recorded";
-        } else {
-          task.status = "failed";
-          task.reason =
-            latest && latest.runId !== task.previousRunId
-              ? `Retry did not produce new valid acceptance evidence. ${runProblem(latest, new FilesNow())}`
-              : "Retry did not produce new valid acceptance evidence";
-        }
+      set(task, schedule.judge(task));
+      if (schedule.parents(task, (parent) => !accepted(parent)).length > 0)
+        continue;
+      // The evidence of a claim can be complete before anybody records it.
+      const recorded = schedule.latest(task.taskId)?.status === "completed";
+      if (task.due === "recheck" || (accepted(task) && !recorded)) {
+        await recheck(task);
+        acted = true;
       }
-      atomicWriteJson(progressReportPath, report);
+      if (task.due !== "agent" || !dispatch) continue;
+      const code = await dispatch(task);
+      acted = true;
+      schedule.look();
+      const latest = schedule.latest(task.taskId);
+      const renewed = latest && latest.runId !== task.previousRunId;
+      const verdict = renewed && code === 0 && schedule.judge(task);
+      let decided = true;
+      if (verdict && verdict.due === "recheck") decided = await recheck(task);
+      else if (verdict && verdict.status === "reused")
+        set(task, {
+          status: "completed",
+          reason: "New acceptance evidence recorded",
+        });
+      if (decided && !accepted(task))
+        set(task, {
+          status: "failed",
+          reason: `Retry did not produce new valid acceptance evidence${renewed ? `. ${runProblem(latest, schedule.now)}` : ""}`,
+        });
     }
-    // A later task can change an earlier task's inputs. Never report a reused
-    // receipt as current merely because it was valid before the retry loop.
-    const finalRuns = new Map(
-      listAgentRuns(args.root)
-        .filter((run) => run.sessionId === args.sessionId)
-        .map((run) => [run.taskId, run]),
-    );
-    const planChanged = !snapshot.isCurrent();
-    const now = new FilesNow();
-    for (const task of report.tasks) {
-      if (!["reused", "completed"].includes(task.status)) continue;
-      const run = finalRuns.get(task.taskId);
-      const waiting = incomplete(task);
-      const change = planChanged
-        ? "The plan has changed"
-        : !run
-          ? "The record of the run is gone"
-          : !resultEvidenceValid(run, true, now)
-            ? runProblem(run, now)
-            : waiting.length > 0 && `Not accepted: ${listed(waiting)}`;
-      if (change) {
-        task.status = "blocked";
-        task.reason = `Evidence or dependencies changed during resume; new verification is required. ${change}`;
+
+    // A later task can change the files around an earlier one, or its inputs.
+    // So there is one more round of rechecks, parents first. What fails in it
+    // is blocked.
+    if (acted) schedule.look();
+    for (const task of tasks.filter(accepted)) {
+      const { status, reason } = task;
+      const verdict = schedule.snapshot.isCurrent()
+        ? schedule.judge(task)
+        : { status: "blocked" as const, reason: "The plan has changed" };
+      if (verdict.due === "recheck") await recheck(task);
+      else if (verdict.status !== "reused") set(task, verdict);
+      else if (status === "completed") {
+        // What this command did for the task says more than "reused".
+        const { changed = [] } = verdict;
+        if (!schedule.recheck && changed.length > 0)
+          set(task, {
+            status,
+            changed,
+            reason: `${reason}. Nobody has checked what changed after that: ${listed(changed)}`,
+          });
       }
+      if (!accepted(task))
+        set(task, {
+          status: "blocked",
+          changed: task.changed,
+          reason: `Evidence or dependencies changed during resume; new verification is required. ${task.reason}`,
+        });
     }
-    report.ok = report.tasks.every((task) =>
-      ["reused", "completed"].includes(task.status),
-    );
     atomicWriteJson(progressReportPath, report);
     return report;
   } finally {

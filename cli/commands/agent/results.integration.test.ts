@@ -1,16 +1,19 @@
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
+import { once } from "node:events";
 import {
   existsSync,
   linkSync,
   mkdirSync,
   mkdtempSync,
+  readFileSync,
   rmSync,
   symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { SessionExecution } from "../../io/session-execution.js";
 import {
   testTask,
   writeTestPlan,
@@ -23,6 +26,7 @@ import {
 } from "../../state/agent-results.js";
 import { runtimeStateDir } from "../../state/project-runtime.js";
 import { writeLauncher } from "../../test/launcher.js";
+import { isProcessAlive } from "../../utils/process-alive.js";
 
 // Upper bounds only: a busy machine may need many seconds to start the CLI.
 const START_TIMEOUT = 90_000;
@@ -381,4 +385,135 @@ fs.writeFileSync("log.txt", "formatted");`;
     writeFileSync(join(root, "changed.ts"), "new behavior");
     expect(resultEvidenceValid(readAgentRun(root, runId))).toBe(false);
   }, 300_000);
+
+  describe("when the checks of a claim have not run", () => {
+    const claimed = {
+      status: "completed",
+      changedFiles: [],
+      unresolved: [],
+      artifacts: [],
+    };
+    /** A native run with its claim written, and the CLI to decide about it. */
+    const begun = () => {
+      const root = mkdtempSync(join(tmpdir(), "oma-result-cli-"));
+      roots.push(root);
+      writeTestPlan(root);
+      const begin = () =>
+        beginAgentRun({
+          root,
+          workspace: root,
+          agentId: "qa-reviewer",
+          taskId: "T1",
+          sessionId: "s1",
+          vendor: "native",
+        });
+      const call = (...args: string[]) =>
+        spawnSync("bun", [cli, "agent", ...args, "--project-root", root], {
+          cwd: root,
+          encoding: "utf8",
+          timeout: START_TIMEOUT,
+        });
+      const claim = join(root, ".agents/results/claim.json");
+      writeFileSync(claim, JSON.stringify(claimed));
+      return { root, begin, call, claim };
+    };
+
+    it("runs them without an agent, also after the time of the session", () => {
+      const { root, begin, call, claim } = begun();
+      const { runId } = begin();
+      const finished = call("finish", runId, claim, "--no-recheck");
+      expect(finished.status, finished.stderr).toBe(1);
+      expect(JSON.parse(finished.stdout)).toMatchObject({
+        status: "partial",
+        checksRun: 0,
+        changed: [],
+      });
+      expect(finished.stderr).toContain(
+        "Nobody has checked this: acceptance has not run. To run the checks and decide: oma agent resume s1 --no-agents",
+      );
+
+      const session = new SessionExecution("s1", root);
+      session.stop("timed_out", 124);
+      session.dispose();
+      expect(call("resume", "s1").status).toBe(124);
+      const decided = call("resume", "s1", "--no-agents");
+      expect(decided.status, decided.stderr).toBe(0);
+      expect(JSON.parse(decided.stdout)).toMatchObject({
+        ok: true,
+        checksRun: 1,
+        tasks: [{ taskId: "T1", status: "completed", checksRun: 1 }],
+      });
+      expect(decided.stderr).toContain(
+        "[recheck] OMA runs acceptance of T1, because acceptance has not run",
+      );
+    }, 300_000);
+
+    it("keeps the claim when somebody kills finish while a check runs", async () => {
+      const { root, begin, call, claim } = begun();
+      const pidFile = join(root, ".agents/state/check.pid");
+      const slow = `const fs = require("node:fs");
+if (!fs.existsSync(".agents/state/quick")) {
+  fs.writeFileSync(".agents/state/check.pid", String(process.pid));
+  setTimeout(() => {}, 120_000);
+}`;
+      mkdirSync(join(root, ".agents/state"), { recursive: true });
+      writeFileSync(
+        join(root, ".agents/results/plan-s1.json"),
+        JSON.stringify({
+          tasks: [
+            testTask("T1", {
+              required_checks: [
+                {
+                  id: "slow",
+                  criteria: ["AC1"],
+                  command: [process.execPath, "-e", slow],
+                  cwd: ".",
+                },
+              ],
+            }),
+          ],
+        }),
+      );
+      const { runId } = begin();
+      const bun = spawnSync("bun", ["-p", "process.execPath"], {
+        encoding: "utf8",
+        timeout: START_TIMEOUT,
+      }).stdout.trim();
+      const finish = spawn(
+        bun,
+        [cli, "agent", "finish", runId, claim, "--project-root", root],
+        { cwd: root, stdio: "ignore" },
+      );
+      try {
+        await vi.waitUntil(() => existsSync(pidFile), {
+          timeout: START_TIMEOUT,
+        });
+        expect(readAgentRun(root, runId)).toMatchObject({
+          status: "partial",
+          unresolved: ["Missing declared checks: slow has not run"],
+          recheckPid: finish.pid,
+        });
+        expect(call("status", "s1", "qa-reviewer").stdout.trim()).toBe(
+          "qa-reviewer:running",
+        );
+      } finally {
+        const ended = once(finish, "exit");
+        finish.kill("SIGKILL");
+        await ended;
+        // On Windows, Bun has ended the check together with its parent.
+        const check = Number(readFileSync(pidFile, "utf8"));
+        if (isProcessAlive(check)) process.kill(check, "SIGKILL");
+      }
+      expect(call("status", "s1", "qa-reviewer").stdout.trim()).toBe(
+        "qa-reviewer:partial",
+      );
+      writeFileSync(join(root, ".agents/state/quick"), "");
+      const decided = call("resume", "s1", "--no-agents");
+      expect(decided.status, decided.stderr).toBe(0);
+      expect(JSON.parse(decided.stdout)).toMatchObject({
+        ok: true,
+        checksRun: 1,
+      });
+    }, 300_000);
+  });
 });

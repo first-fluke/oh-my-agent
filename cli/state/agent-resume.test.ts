@@ -10,6 +10,7 @@ import {
 import { hostname, tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { FixtureSessionExecution } from "../test/agent-execution-fixture.js";
 import { testTask } from "./__fixtures__/task-contract.js";
 import {
   agentResultInstructions,
@@ -96,6 +97,13 @@ describe("session recovery", () => {
     finish(task.taskId, task.previousRunId);
     return 0;
   };
+  const resume = (args: Partial<Parameters<typeof resumeSession>[0]> = {}) =>
+    resumeSession({
+      root,
+      sessionId: "s1",
+      execution: new FixtureSessionExecution(),
+      ...args,
+    });
 
   it("uses normalized task definitions from the validated plan", () => {
     plan({ id: " A " });
@@ -132,9 +140,7 @@ describe("session recovery", () => {
       plan({ task: "Replacement A" });
     };
     const calls: string[] = [];
-    const report = await resumeSession({
-      root,
-      sessionId: "s1",
+    const report = await resume({
       dispatch: async (task) => {
         calls.push(task.taskId);
         return dispatch(task);
@@ -158,9 +164,7 @@ describe("session recovery", () => {
     mkdirSync(runtimeStateDir(root, "agent-resume"), { recursive: true });
     writeFileSync(progressReportPath, '{"ok":true,"tasks":"stale progress"}');
     const calls: string[] = [];
-    const report = await resumeSession({
-      root,
-      sessionId: "s1",
+    const report = await resume({
       dispatch: async (task) => {
         calls.push(task.taskId);
         return dispatch(task);
@@ -173,22 +177,41 @@ describe("session recovery", () => {
     );
   });
 
-  it("reuses verified tasks when only unrelated files change", () => {
+  it("checks verified tasks again when files around them change", async () => {
     finish("A");
     finish("B");
-    writeFileSync(join(root, "unrelated.txt"), "new");
     expect(
       planSessionResume(root, "s1").tasks.map((task) => task.status),
     ).toEqual(["reused", "reused"]);
+    writeFileSync(join(root, "a.txt"), "changed");
+    expect(planSessionResume(root, "s1").tasks).toMatchObject([
+      { status: "ready", due: "recheck", changed: ["a.txt"] },
+      { status: "ready", due: "recheck", changed: ["a.txt"] },
+    ]);
+    const report = await resume({
+      dispatch: async () => {
+        throw new Error("No agent is needed");
+      },
+    });
+    expect(report).toMatchObject({
+      ok: true,
+      tasks: [{ status: "completed" }, { status: "completed" }],
+    });
   });
-  it("reruns affected work and its dependents in dependency order", async () => {
+  it("reuses verified tasks when only unrelated files change and no check may run", async () => {
+    finish("A");
+    finish("B");
+    writeFileSync(join(root, "unrelated.txt"), "new");
+    const { tasks } = await resume({ recheck: false });
+    expect(tasks.map((task) => task.status)).toEqual(["reused", "reused"]);
+  });
+  it("reruns affected work and its dependents in dependency order when no check may run", async () => {
     finish("A");
     finish("B");
     writeFileSync(join(root, "a.txt"), "changed");
     const calls: string[] = [];
-    const report = await resumeSession({
-      root,
-      sessionId: "s1",
+    const report = await resume({
+      recheck: false,
       dispatch: async (task) => {
         calls.push(task.taskId);
         return dispatch(task);
@@ -207,9 +230,7 @@ describe("session recovery", () => {
   });
   it("does not dispatch dependents after a failed retry", async () => {
     const calls: string[] = [];
-    const report = await resumeSession({
-      root,
-      sessionId: "s1",
+    const report = await resume({
       dispatch: async (task) => {
         calls.push(task.taskId);
         return 1;
@@ -223,9 +244,8 @@ describe("session recovery", () => {
   });
   it("does not report completion when a later task invalidates reused evidence", async () => {
     finish("A");
-    const report = await resumeSession({
-      root,
-      sessionId: "s1",
+    const report = await resume({
+      recheck: false,
       dispatch: async (task) => {
         writeFileSync(join(root, "a.txt"), "invalidated by B");
         return dispatch(task);
@@ -236,10 +256,15 @@ describe("session recovery", () => {
       {
         status: "blocked",
         reason: expect.stringContaining(
-          "The evidence of the last run is old: a.txt is not as it was when acceptance ran",
+          "The claim of the last run does not hold any more: a.txt is not as it was when acceptance ran",
         ),
       },
-      { status: "blocked", reason: expect.stringContaining("Not accepted: A") },
+      {
+        status: "blocked",
+        reason: expect.stringContaining(
+          "A dependency is blocked, failed or still running: A",
+        ),
+      },
     ]);
   });
   it("recovers a dead managed attempt and retains its ancestry", async () => {
@@ -252,7 +277,7 @@ describe("session recovery", () => {
       status: "ready",
       reason: "The last run stopped without a claim",
     });
-    const report = await resumeSession({ root, sessionId: "s1", dispatch });
+    const report = await resume({ dispatch });
     expect(report.ok).toBe(true);
   });
   it("never duplicates a live attempt or guesses that a native attempt stopped", () => {
@@ -268,7 +293,9 @@ describe("session recovery", () => {
     plan();
     const first = finishAgentRun(root, start("A").runId, 1);
     finishAgentRun(root, start("A", first.runId).runId, 1);
-    expect(planSessionResume(root, "s1", 2).tasks[0]?.reason).toMatch(
+    expect(
+      planSessionResume(root, "s1", { maxAttempts: 2 }).tasks[0]?.reason,
+    ).toMatch(
       /^Attempt limit reached\. The last run is failed: its agent ended with exit code 1; /,
     );
   });
@@ -279,24 +306,22 @@ describe("session recovery", () => {
   it("counts independent run IDs against the same attempt budget", () => {
     finishAgentRun(root, start("A").runId, 1);
     finishAgentRun(root, start("A").runId, 1);
-    expect(planSessionResume(root, "s1", 2).tasks[0]?.reason).toContain(
-      "Attempt limit reached",
-    );
+    expect(
+      planSessionResume(root, "s1", { maxAttempts: 2 }).tasks[0]?.reason,
+    ).toContain("Attempt limit reached");
   });
   it("shares a logical goal budget across predeclared task IDs", () => {
     plan({ goal_id: "same-goal" }, { goal_id: "same-goal", dependencies: [] });
     finishAgentRun(root, start("A").runId, 1);
     finishAgentRun(root, start("A").runId, 1);
-    expect(planSessionResume(root, "s1", 2).tasks[1]?.reason).toBe(
-      "Attempt limit reached. Task has not run",
-    );
+    expect(
+      planSessionResume(root, "s1", { maxAttempts: 2 }).tasks[1]?.reason,
+    ).toBe("Attempt limit reached. Task has not run");
   });
   it("rechecks a shared goal budget between dispatches", async () => {
     plan({ goal_id: "same-goal" }, { goal_id: "same-goal", dependencies: [] });
     const calls: string[] = [];
-    const report = await resumeSession({
-      root,
-      sessionId: "s1",
+    const report = await resume({
       maxAttempts: 1,
       dispatch: async (task) => {
         calls.push(task.taskId);
@@ -306,7 +331,7 @@ describe("session recovery", () => {
     expect(calls).toEqual(["A"]);
     expect(report.tasks[1]).toMatchObject({
       status: "blocked",
-      reason: "Attempt limit reached",
+      reason: "Attempt limit reached. Task has not run",
     });
   });
   it("blocks product replay when checks pass but the claim is invalid", async () => {
@@ -314,9 +339,7 @@ describe("session recovery", () => {
     verifyRequiredChecks(root, run.runId);
     finishAgentRun(root, run.runId, 0, { status: "completed" });
     const calls: string[] = [];
-    const report = await resumeSession({
-      root,
-      sessionId: "s1",
+    const report = await resume({
       dispatch: async (task) => {
         calls.push(task.taskId);
         return 0;
@@ -391,22 +414,16 @@ describe("session recovery", () => {
     const paused = new Promise<void>((resolve) => {
       unblock = resolve;
     });
-    const first = resumeSession({
-      root,
-      sessionId: "s1",
+    const first = resume({
       dispatch: async (task) => {
         await paused;
         return dispatch(task);
       },
     });
-    await expect(
-      resumeSession({ root, sessionId: "s1", dispatch }),
-    ).rejects.toThrow("already owns");
+    await expect(resume({ dispatch })).rejects.toThrow("already owns");
     unblock();
     await first;
-    expect((await resumeSession({ root, sessionId: "s1", dispatch })).ok).toBe(
-      true,
-    );
+    expect((await resume({ dispatch })).ok).toBe(true);
   });
 
   it("ignores old project leases and checkpoints in every profile", async () => {
@@ -418,7 +435,7 @@ describe("session recovery", () => {
       token: "legacy-coordinator",
     });
     atomicWriteJson(join(legacy, "s1.json"), { old: true });
-    const report = await resumeSession({ root, sessionId: "s1", dispatch });
+    const report = await resume({ dispatch });
     expect(report.ok).toBe(true);
     expect(
       existsSync(join(runtimeStateDir(root, "agent-resume"), "s1.json")),
@@ -436,16 +453,14 @@ describe("session recovery", () => {
     expect(
       existsSync(join(runtimeStateDir(root, "agent-resume"), "s1.json")),
     ).toBe(false);
-    expect((await resumeSession({ root, sessionId: "s1", dispatch })).ok).toBe(
-      true,
-    );
+    expect((await resume({ dispatch })).ok).toBe(true);
   });
 
   it("does not parse or replace a malformed old project lease", async () => {
     const legacy = join(root, ".agents/state/agent-resume");
     mkdirSync(legacy, { recursive: true });
     writeFileSync(join(legacy, "s1.lease.json"), "invalid old lease");
-    const report = await resumeSession({ root, sessionId: "s1", dispatch });
+    const report = await resume({ dispatch });
     expect(report.ok).toBe(true);
     expect(
       existsSync(join(runtimeStateDir(root, "agent-resume"), "s1.json")),

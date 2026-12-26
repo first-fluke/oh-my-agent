@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { CommandExecution } from "../../io/command-execution.js";
 import { detectRuntimeVendor } from "../../io/runtime-dispatch/detect.js";
 import {
   type ExecutionOptions,
@@ -13,6 +14,7 @@ import {
   verifyAgentRunAsync,
   verifyRequiredChecksAsync,
 } from "../../state/agent-results.js";
+import { finishAndDecide } from "../../state/recheck.js";
 import {
   changedDuring,
   changedInputs,
@@ -145,30 +147,46 @@ export async function verifyResult(
     execution.dispose();
   }
 }
-export function finishResult(
+export async function finishResult(
   runId: string,
   resultFile: string,
-  options: { root?: string },
-): void {
+  options: { root?: string; recheck?: boolean },
+): Promise<void> {
   const root = options.root ?? resolveProjectRoot(process.cwd());
-  const execution = beginSessionExecution(
+  const session = beginSessionExecution(
     readAgentRun(root, runId).sessionId,
     root,
   );
+  let claim: unknown;
   try {
-    execution.assertActive();
+    session.assertActive();
     if (readAgentRun(root, runId).runnerPid)
       throw new Error(
         "The spawning parent finalizes managed runs; write the claim file instead",
       );
-    const run = finishAgentRun(
+    claim = JSON.parse(readFileSync(resultFile, "utf8"));
+  } finally {
+    session.dispose();
+  }
+  // Whoever stops the checks from here on, such as a shell with a time limit,
+  // does not stop the session. Its deadline holds for them too.
+  const { deadline } = session;
+  const execution = new CommandExecution(
+    deadline === undefined
+      ? {}
+      : { deadline: new Date(deadline).toISOString() },
+  );
+  try {
+    const { run, checksRun, changed } = await finishAndDecide(
       root,
       runId,
       0,
-      JSON.parse(readFileSync(resultFile, "utf8")),
+      claim,
+      { execution, recheck: options.recheck },
     );
-    console.log(JSON.stringify(run, null, 2));
+    console.log(JSON.stringify({ ...run, checksRun, changed }, null, 2));
     if (run.status !== "completed") process.exitCode = 1;
+    execution.assertActive();
   } finally {
     execution.dispose();
   }

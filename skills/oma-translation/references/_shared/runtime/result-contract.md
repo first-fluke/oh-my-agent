@@ -7,7 +7,7 @@ Native agents use the same contract. An Orca worker is a native agent for this p
 1. Define the acceptance contract in the session plan (see below), then run `oma agent begin <agent-id> <task-id> <session-id>` from the project root. Save `runId` and `claimPath` from its JSON output.
 2. Load task references with `oma agent context <agent-id> --difficulty Medium`, perform the task, and execute its pinned checks with `oma agent verify <run-id> --required`. It prints the receipts as JSON on stdout; what the checks print goes to stderr. Spawn/parallel already inject this graph-selected context. Individual exact commands can also be recorded with `oma agent verify <run-id> -- <executable> <args...>`. Run checks serially per run. No build unless explicitly requested.
 3. Write the claim file with `status` (`completed`, `partial`, `blocked`, or `failed`), `changedFiles` (relative paths), `unresolved` (descriptions), and `artifacts` (relative paths to reports). A non-executable review may use `verificationSkipped` with a specific reason; it cannot override failed checks.
-4. Native agents call `oma agent finish <run-id> <claim-file>`. Spawned processes leave finalization to the parent. The parent captures the actual exit code.
+4. Native agents call `oma agent finish <run-id> <claim-file>`. It records the claim, then runs the pinned checks that are missing or out of date (see Recheck), so it can take as long as they do. If a time limit stops it, the claim stays on record and the next `oma agent resume` goes on from there. Spawned processes leave finalization to the parent. The parent captures the actual exit code.
 
 Example claim:
 
@@ -17,9 +17,9 @@ Example claim:
 
 Receipts and claim files live in the project's runtime state directory, outside the repository; `oma agent begin` prints the claim path as `claimPath`. They contain session/task/run IDs, vendor, workspace, timestamps, actual command argv and exit codes, working tree hashes, artifact hashes, unresolved work, and final status. These records prevent accidental reuse of stale evidence; they are local files, not a security boundary against an agent that intentionally edits receipts. Human-readable workflow reports are supplemental files at `.agents/results/result-{agentId}-{taskId}-{runId}-{sessionId}.md` for every dispatch path; the injected claim path and receipt schema remain unchanged. Preserve report filenames. Existing reports under configured coordination memory, `.agents/state/memories/`, or `.serena/memories/` remain read fallback until migration; write new reports only to `.agents/results/`.
 
-Checks cover the Git working tree (HEAD, tracked contents/modes and nonignored untracked files). Generated `.agents/state`, `.agents/results`, and `.serena/memories`, and generated `.opencode/agents/oma-spawn-*.md` / `.kilo/agents/oma-spawn-*.md` wrappers are excluded from the tree hash and artifacts are hashed separately. In an unversioned directory, all files except those generated directories, `.git`, and `node_modules` are covered. External services, ignored dependencies, and malicious receipt tampering require separate controls.
+Checks cover the Git working tree (HEAD, tracked contents/modes and nonignored untracked files). Generated `.agents/state`, `.agents/results`, and `.serena/memories`, and generated `.opencode/agents/oma-spawn-*.md` / `.kilo/agents/oma-spawn-*.md` wrappers are excluded from the tree hash and artifacts are hashed separately. In an unversioned directory, all files except those generated directories, `.git`, and `node_modules` are covered. External services, ignored files such as installed dependencies, repositories inside this one that are not its submodules, and malicious receipt tampering require separate controls.
 
-Each receipt also names two snapshots of the working tree, from before and after the check: the tree of the commit, and what `git status` finds different from it. They cost no more in a large repository. With them, `finish` and `resume` name the files that changed since a check ran, among the declared inputs and around them.
+Each receipt also names two snapshots of the working tree, from before and after the check: the tree of the commit, and what `git status` finds different from it. They cost no more in a large repository. With them, `finish` and `resume` know and name the files that changed since a check ran, among the declared inputs and around them.
 
 ## Artifact storage
 
@@ -48,9 +48,28 @@ Each executable task declares `acceptance_criteria: [{id, description}]` and `re
 
 Optional `inputs` narrows hashing to declared project-relative files/directories and must include all relevant source, tests, configuration and dependency inputs. Missing/deleted inputs change the hash. No globs or symlink traversal are supported. Omit it for whole-tree hashing. The contract is checked independently of scope. Task dependency IDs use the existing `dependencies` array.
 
-`oma agent resume SESSION_ID --dry-run` reports reused, ready, running and blocked tasks. Without `--dry-run`, it retries ready tasks in dependency order, persists outcomes, and revalidates evidence before success. Changed dependencies invalidate dependent reuse even if their own inputs match. Live managed processes and native attempts without liveness evidence are not duplicated.
+`oma agent resume SESSION_ID` decides about every task of the plan, parents first. It reuses a claim whose evidence is current, runs checks that are missing or out of date itself (see Recheck), and starts an agent only for a task that this does not settle. At the end it checks once more what the work of these agents has put in doubt. With `--dry-run` it runs nothing and changes nothing: `due` says whether a `ready` task waits for a `recheck` or for an `agent`. With `--no-agents` it runs the checks and decides, but starts no agent, also when the time of the session is over. Live managed processes and native attempts without liveness evidence are not duplicated.
 
 Automatic replay requires `retry_policy: "safe"` and a prompt/agent in the plan or saved dispatch. The default is `manual`. `--max-attempts` defaults to 3 including the original attempt. A session lease prevents duplicate coordinators and permits recovery after the local owner dies. Mark interrupted native attempts partial/failed through their result contract before resuming. Keep the JSON plan fixed while recovery runs; record progress separately. This resumes tasks, not the model's interrupted conversation.
+
+## Recheck
+
+Often nothing is wrong with a claim except its evidence. OMA then gets the evidence itself: it runs the pinned checks on the files as they are, and an agent works again only when one of them fails. `oma agent finish` and the parent of a spawned agent do this for their own run, `oma agent resume` for every task. The first line that fits decides:
+
+| A finished run | What happens |
+|---|---|
+| The contract or the required decisions have changed, a decision is missing, the agent ended with an error, or its claim is not `completed` | No check runs. An agent has to work again |
+| The claim has an open point | No check runs. An agent has to work again, or a person decides |
+| A delivered file is not what was claimed | No check runs. The task is `blocked`; two ways out are named below |
+| A check failed, and nothing has changed since | No check runs. An agent has to work again |
+| Every pinned check passed, and nothing has changed since | No check runs. The claim holds |
+| A pinned check has not run, or something has changed since it ran | These checks run. The claim holds if they pass |
+
+Three things count as a change: a declared input, any other file of the working tree, and a new result of a task that this one depends on. Files that OMA or the checks themselves write do not count. When a check changes a delivered file before the claim is accepted, as a formatter does, its version is the delivered one. When nobody can tell, the checks run: a claim of an older release that declared `inputs` is checked once. While another run is open in the same folder, `finish` leaves changes around the inputs to the next `resume`, because they can be half done.
+
+The record keeps apart what the agent proved and what OMA checked later. Such a receipt says `"recheck": true`, and `recheck` in the run says when the claim was accepted, why it was in doubt and which files had changed. `finish` and `resume` print `checksRun` and `changed` for each task.
+
+Without a recheck, a decision costs one hash of the inputs and one `git status`. A recheck takes as long as its checks; one that several tasks have in common runs once. These checks run with the rights of whoever decides and not in the sandbox of the agent, on code that the agent wrote. They can run many times, so pin only checks that are safe to repeat. `--no-recheck` for `finish`, `resume` and `spawn` runs none of them: the declared inputs alone decide, and the reason names the files that nobody has checked.
 
 ## Plan lineage and evidence failures
 
@@ -58,7 +77,7 @@ The plan's optional `lineage_id` defaults to its session ID. Keep it stable for 
 
 First dispatch pins the full plan under `.agents/state/agent-plans/`. Task IDs, prompts, dependencies, checks, scope, and retry limits are immutable. JSON formatting/key order and transport `session_id`/`created` metadata do not change the contract. Progress belongs in coordination notes. Unknown task IDs and dependency cycles fail before dispatch. Contract changes require an explicitly separated new session and lineage; record why the scope changed and preserve the prior run's outcome. Never use a new lineage to evade a retry limit or repair metadata for the same goal. Do not insert tasks that recursively regenerate/review the executing plan.
 
-- `PRODUCT_FAILURE`: executable checks failed, product inputs changed, or product work remains unresolved. Retry only within the shared goal budget.
+- `PRODUCT_FAILURE`: a pinned check fails on the files as they are, or product work remains unresolved. Retry only within the shared goal budget.
 - `WORKFLOW_EVIDENCE_FAILURE`: the checks hold, but a delivered file or the claim itself does not. `resume` starts no agent for it. Its reason names each delivered file that changed, with its SHA-256 at the claim and now, or says what is wrong with the claim. There are two ways out. Bring the claimed content of the file back, byte for byte, and the claim holds again. Or claim the right content: one direct begin/spawn for that task, marked `evidenceRepair`, runs the pinned checks again and names the file in its claim. That run counts as an attempt, leaves product inputs and the plan as they are, and dispatches no planners or reviewers. A second evidence repair is rejected. Compare a file with the work that it belongs to before you claim it.
 
 Keep mutable task boards, phase logs, receipts, and repair notes under `.agents/state/`, `.agents/results/`, or `.serena/memories/`, which are excluded from product hashes. They may be bound as separate artifacts only after their final update; a later metadata edit invalidates that binding without making it a product failure. Do not narrow product `inputs` to hide relevant source changes.

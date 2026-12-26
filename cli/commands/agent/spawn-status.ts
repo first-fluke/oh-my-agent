@@ -67,6 +67,7 @@ import {
   resultEvidenceValid,
 } from "../../state/agent-results.js";
 import { emitEventWithMemory, type OmaEvent } from "../../state/events.js";
+import { finishAndDecide } from "../../state/recheck.js";
 import { sessionPlanPath } from "../../state/task-contract.js";
 import {
   probeFreeProvider,
@@ -216,6 +217,8 @@ export interface SpawnDispatchOptions {
   editOnly?: boolean;
   /** Explicit model, spelled as the target CLI expects it. */
   model?: string;
+  /** Run the checks that are still open once the agent has ended (default). */
+  recheck?: boolean;
 }
 
 export async function spawnAgent(
@@ -237,7 +240,7 @@ export async function spawnAgent(
   inheritedExecution?: SessionExecution,
   dispatchOptions: SpawnDispatchOptions = {},
 ) {
-  const { editOnly = false, model } = dispatchOptions;
+  const { editOnly = false, model, recheck } = dispatchOptions;
   if (readOnly && editOnly) {
     throw new Error("--read-only and --edit-only are mutually exclusive.");
   }
@@ -784,12 +787,12 @@ export async function spawnAgent(
             ? fs.readFileSync(logFile, "utf8")
             : "";
         const claim = answer ? readOnlyClaim(answer) : undefined;
-        const result = finishAgentRun(
+        const { run: result } = await finishAndDecide(
           runRoot,
           run.runId,
           code,
           claim ?? (readOnly ? stoppedClaim(vendor, answer) : undefined),
-          { logPath: logFile },
+          { execution, recheck, logPath: logFile },
         );
         if (readOnly && claim) {
           console.log(
@@ -918,7 +921,7 @@ export async function spawnAgent(
             execution,
             // A model id belongs to one vendor's catalog; the fallback vendor
             // resolves its own.
-            { editOnly },
+            { editOnly, recheck },
           ).catch((error) => {
             console.error(
               color.red(
@@ -1017,14 +1020,15 @@ export async function checkStatus(
       continue;
     }
     if (latest) {
-      results[agent] =
-        latest.status === "running" &&
-        latest.runnerPid &&
-        !isProcessRunning(latest.runnerPid)
-          ? "failed"
-          : latest.status === "completed" && !resultEvidenceValid(latest, false)
-            ? "stale"
-            : latest.status;
+      const { status, runnerPid, recheckPid } = latest;
+      if (recheckPid && isProcessRunning(recheckPid))
+        // The claim is on record, and OMA still runs checks to decide about it.
+        results[agent] = "running";
+      else if (status === "running" && runnerPid)
+        results[agent] = isProcessRunning(runnerPid) ? "running" : "failed";
+      else if (status === "completed" && !resultEvidenceValid(latest, false))
+        results[agent] = "stale";
+      else results[agent] = status;
     } else if (fs.existsSync(resultFile)) {
       const content = fs.readFileSync(resultFile, "utf-8");
       const match = content.match(/^## Status:\s*(\S+)/m);

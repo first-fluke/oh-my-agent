@@ -79,6 +79,18 @@ describe("what changed in a project with Git", () => {
     );
   });
 
+  it("reads no stash as a file, whatever the user has set", () => {
+    app.git("config", "status.showStash", "true");
+    app.git("config", "status.branch", "true");
+    app.edit("lib/a.mjs", "1", "2");
+    app.edit("lib/b.mjs", "1", "2");
+    const before = takeSnapshot(app.dir);
+    app.git("stash", "push", "-q", "lib/b.mjs");
+    const after = takeSnapshot(app.dir);
+    expect(Object.keys(after.files)).toEqual(["lib/a.mjs"]);
+    expect(changedFiles(app.dir, before, after)).toEqual(["lib/b.mjs"]);
+  });
+
   it("leaves out what oma keeps in the project", () => {
     expect(
       changedBy(() => {
@@ -238,7 +250,8 @@ describe("before the first commit, and without Git", () => {
       const before = takeSnapshot(dir);
       expect(before.tree).toBeNull();
       writeFileSync(join(dir, "node_modules/x.js"), "x\n");
-      expect(changedFiles(dir, before, takeSnapshot(dir))).toEqual([]);
+      expect(changedFiles(dir, before, takeSnapshot(dir, 2))).toEqual([]);
+      expect(() => takeSnapshot(dir, 1)).toThrow("More than 1 files");
       writeFileSync(join(dir, "src/a.txt"), "another\n");
       rmSync(join(dir, "src/b.txt"));
       expect(changedFiles(dir, before, takeSnapshot(dir))).toEqual([

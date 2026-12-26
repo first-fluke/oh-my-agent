@@ -128,7 +128,7 @@ function deadlineValue(value: string, label: string): number {
   return Date.parse(value);
 }
 
-function executionLimit(
+export function executionLimit(
   timeout: unknown,
   timestamp: unknown,
 ): { duration?: number; absolute?: number } {

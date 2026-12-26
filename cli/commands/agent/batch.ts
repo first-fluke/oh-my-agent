@@ -341,9 +341,6 @@ export async function batchRun(
               editOnly: options.editOnly,
               // A model id belongs to the primary vendor's catalog.
               model: vendor === options.vendor ? options.modelId : undefined,
-              dependsOn: [],
-              status: "ready",
-              reason: "batch item",
             },
             sessionId,
             root,
