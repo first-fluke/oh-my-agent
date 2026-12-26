@@ -1,5 +1,12 @@
 # Changelog
 
+## [20.6.0](https://github.com/first-fluke/oh-my-agent/compare/web-v20.5.2...web-v20.6.0) (2026-12-26)
+
+
+### Features
+
+* **cli:** run missing and outdated checks before an agent has to work again ([#1683](https://github.com/first-fluke/oh-my-agent/issues/1683)) ([74249e3](https://github.com/first-fluke/oh-my-agent/commit/74249e3d1734462db3ee0b92874931381d362a73))
+
 ## [20.5.2](https://github.com/first-fluke/oh-my-agent/compare/web-v20.5.1...web-v20.5.2) (2026-12-26)
 
 
