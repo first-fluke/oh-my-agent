@@ -13,6 +13,8 @@
 mod broken;
 mod collect;
 mod dart;
+mod flow;
+mod neutral;
 mod outline;
 mod parse;
 mod python;
@@ -132,6 +134,9 @@ mod tests {
                 "class Cart { bool operator  ==(Object a) => true; }",
             ),
             ("notes.md", "function total() {}"),
+            ("e.vue", "<script>const total = 1;</script>"),
+            ("e.svelte", "<script>const total = 1;</script>"),
+            ("e.astro", "---\nconst total = 1;\n---\n"),
         ])
     }
 
@@ -210,7 +215,7 @@ mod tests {
             ("b.ts", &lines(&["function pay() {}", gap, "pay();"])),
             (
                 "c.ts",
-                &lines(&[gap, "class Cart {", "  +a: number;", "  total() {}", "}"]),
+                &lines(&[gap, "class Cart {", "  =a: number;", "  total() {}", "}"]),
             ),
             (
                 "d.ts",
@@ -255,6 +260,10 @@ mod tests {
                     "}",
                 ]),
             ),
+            (
+                "j.ts",
+                &lines(&["class Cart {", "  +a: number;", "  total() {}", "}"]),
+            ),
         ]);
         let context = project.context();
         for (file, name, lines) in [
@@ -275,11 +284,14 @@ mod tests {
             ("f.ts", "c-d", &[2]),
             ("g.dart", "operator ==", &[2]),
             // This looks like a call up to the first type.
-            ("h.ts", "sum", &[2]),
+            ("h.ts", "sum", &[3]),
             ("h.ts", "Shop", &[]),
             // Without the bracket that is missing in line 3 the member of `Cart` in line 4 is a statement.
             ("i.ts", "sum", &[5]),
             ("i.ts", "Shop", &[5]),
+            // A statement can begin with the sign in line 2, so the class ends there.
+            ("j.ts", "Cart", &[2, 3]),
+            ("j.ts", "Cart/total", &[2, 3]),
             // Nobody has found it, so it can be anywhere.
             ("a.ts", "gone", &[3]),
         ] {
@@ -328,7 +340,10 @@ mod tests {
             assert_eq!(all, one);
             all
         };
-        assert_eq!(reason("notes.md"), Reason::Unsupported);
+        // Nobody outlines the scripts inside of the others.
+        for file in ["notes.md", "e.vue", "e.svelte", "e.astro"] {
+            assert_eq!(reason(file), Reason::Unsupported, "{file}");
+        }
         assert_eq!(reason("missing.py"), Reason::NoSuchFile);
         let refusal = body(&context, &path("a.ts"), "nothing", None).unwrap_err();
         assert_eq!(refusal.reason, Reason::NoSymbol);

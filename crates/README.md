@@ -147,6 +147,14 @@ The question has a stack of 512 MB, as much as `tsrs` gives its own threads, bec
 each level of the code. So have the threads that work with `ty`. When the stack is full all the same, the process ends, and
 `mcp` answers that and how. A panic of the compiler is the failure of one question to it, and the answer names the place.
 
+Its parser also tells `oma-code-syntax` what a file declares, without a project, a library or a checker. It never gives up:
+it notes a mistake and goes on, and an answer names each of these places as not understood. It calls itself for whatever
+lies inside of something else and knows no limit, so a text is read on a stack that is large enough for all its signs and
+words, and most fit into the smallest one that a question has. A mistake in JavaScript can be a type of Flow. Then the text
+is read again, and those of them that TypeScript does not have are made neutral before (`flow.rs`). The declarations of
+Python and Dart come from grammars of tree-sitter. Whatever parser a language has, it hands in what it finds at the same
+place, `collect.rs`.
+
 Its library is a part of `oma-code`, too. When an answer names a place there, the file is written to
 `oma-code-<user>/typescript/<version>` in the temporary folder, where somebody can open it. When it cannot be written, the
 answer has the line and its text all the same, and says why the file is missing.
@@ -159,7 +167,7 @@ before that pays. So in `oma-code-memory` blocks up to 32 KB lie one behind the 
 one that is given back is for the next one of its size, in every thread. Larger blocks come from the allocator of the
 system and go back to it.
 
-The parsers are C code and get their memory from there as well. So do the scanners of their grammars, because
+The parsers of Python and Dart are C code and get their memory from there as well. So do the scanners of their grammars, because
 `.cargo/config.toml` has a setting for that: the one of Python makes a list anew at every word, and the C library of musl
 serves one thread at a time.
 

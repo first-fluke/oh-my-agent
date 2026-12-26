@@ -103,6 +103,7 @@ fn lost(path: &ProjectPath, text: &str, spot: Range<usize>) -> Option<(Vec<Strin
 fn a_declaration_behind_a_sign_that_is_missing() {
     for (path, text) in [
         ("a.ts", include_str!("broken/typescript.txt")),
+        ("a.js", include_str!("broken/flow.txt")),
         ("a.dart", include_str!("broken/dart.txt")),
     ] {
         let path = ProjectPath::new(path).unwrap();

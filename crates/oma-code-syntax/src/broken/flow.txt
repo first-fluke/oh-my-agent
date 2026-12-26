@@ -1,0 +1,59 @@
+import typeof Shelf from "./shelf";
+import { typeof Cart, type Price as Cost } from "./cart";
+
+export type Exact = {| id: string, ...Order |};  //: Type Exact Exported; Field Exact/id
+export type Wide = { id: string, ... };  //: Type Wide Exported; Field Wide/id
+export type Plain = { id: string, ...Größe };  //: Type Plain Exported; Field Plain/id
+export type Row = {|  //: Type Row Exported
+  +id: string,  //: Field Row/id
+  -'unit price'?: ?number,  //: Field Row/unit price
+  +[key: string]: mixed,
+  ...Order,
+  ...React.ElementConfig<typeof Shelf>,
+  ...Cart['rows'],
+  ...{| more: number |},  //: Field Row/more
+  ...{ most: { id: string }, ... },  //: Field Row/most
+  paid: (Array<string>, ?Map<string, Array<number>>) => void,  //: Field Row/paid
+  sent: Order => void,  //: Field Row/sent
+  late: ?(days: number) => mixed,  //: Field Row/late
+  shop: interface { name: string },  //: Field Row/shop
+  run(done: ?() => void): string,  //: Method Row/run Signature
+|};
+export type Ids = {[K in keyof Order]?: Order[K], };  //: Type Ids Exported
+export opaque type Id: string = string;  //: Type Id Exported
+declare opaque type Key: string;  //: Type Key Ambient
+declare module.exports: { total: number };
+
+enum Size of string {  //: Enum Size
+  Small = "s",  //: EnumMember Size/Small
+  ...
+}
+
+declare module "kit" {  //: Namespace kit Ambient
+  declare export class Doc<+T, -U: Object = Order> {  //: Class kit/Doc Exported Ambient
+    count(): {...};  //: Method kit/Doc/count Signature
+    +rows: Array<{ name: string, ... }>;  //: Field kit/Doc/rows
+  }
+  declare export function open(doc: Doc<string, { id: string }>): boolean;  //: Function kit/open Exported Ambient
+}
+
+class Shop<T: Object> extends Base<T> {  //: Class Shop
+  static +count: number = 1;  //: Field Shop/count Static Heritage
+  find = (key: string): ?T => null;  //: Field Shop/find Heritage
+  total<V: Object>(rows: Array<V>): number {  //: Method Shop/total Heritage
+    const sum = ((rows: any): V).total;  //: Variable Shop/total/sum Local
+    return ((sum: number), (rows.length: number), ({ id: "a" }: Order));
+  }
+}
+
+const same = <T: Object>(one: T): T => one;  //: Function same
+const plain = <T>(one: T): T => one;  //: Function plain
+const names = list(({ id }: Order): string => id, (rows: any), [...rows, ...rows]);  //: Variable names
+const each = (one: Order, done: string => Map<string, (Order, ?number) => void>, ...more: Array<Id>) => {  //: Function each
+  const isLate = (one: mixed): implies one is Order => true;  //: Function each/isLate Local
+};
+
+function isOrder(one: mixed): boolean %checks {  //: Function isOrder
+  const { id, ...others } = (one: any);  //: Variable isOrder/id Destructured Shorthand Local; Variable isOrder/others Destructured Local
+  return id != null;
+}
