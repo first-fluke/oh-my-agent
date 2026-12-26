@@ -4,5 +4,5 @@ pub mod arena;
 pub mod ast;
 mod lexer;
 pub mod parser;
-mod skip;
+pub mod skip;
 pub mod token;

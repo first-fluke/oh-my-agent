@@ -320,8 +320,7 @@ impl<'w, 'a> Settings<'w, 'a> {
             || says.value("resolution") == Some("workspace");
         let name = says.value("name").filter(|_| !is_taken);
         let name = name.ok_or_else(String::new)?;
-        let sdk = says.get("environment").and_then(|says| says.value("sdk"));
-        let Some(oldest) = sdk.and_then(lowest) else {
+        let Some(oldest) = oldest_dart(says) else {
             let why = "; its pubspec.yaml does not say under `sdk` which language it is written in";
             return Err(why.to_owned());
         };
@@ -364,6 +363,11 @@ impl<'w, 'a> Settings<'w, 'a> {
         let message = format!("the packages are not installed: run `{program} pub get` {place}");
         Some(message.into())
     }
+}
+
+/// The oldest Dart that a package takes, by its `pubspec.yaml`. It is written in the language of that one.
+pub fn oldest_dart(pubspec: &Node) -> Option<(u32, u32)> {
+    lowest(pubspec.get("environment")?.value("sdk")?)
 }
 
 /// The first two numbers of the oldest version that a constraint like `^3.1.0` or `>=2.19.0 <4.0.0` allows.
