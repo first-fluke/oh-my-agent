@@ -36,5 +36,8 @@ windows-sys = { workspace = true, features = [
 [dev-dependencies]
 oma-code-core = { workspace = true, features = ["testing"] }
 
+[target.'cfg(windows)'.dev-dependencies]
+windows-sys = { workspace = true, features = ["Win32_System_Memory"] }
+
 [lints]
 workspace = true

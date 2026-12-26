@@ -119,7 +119,10 @@ pub(crate) fn own_memory() -> u64 {
     if told == 0 {
         0
     } else {
-        found.PrivateUsage as u64
+        // Private usage counts committed pages before we touch them. The peak working set
+        // limits that charge even when Windows later pages memory out. Private usage falls
+        // again when we release the allocation.
+        found.PrivateUsage.min(found.PeakWorkingSetSize) as u64
     }
 }
 
@@ -163,4 +166,44 @@ pub fn own_folder() -> io::Result<PathBuf> {
         Err(error) if error.kind() != ErrorKind::AlreadyExists => Err(error),
         _ => Ok(folder),
     }
+}
+
+#[test]
+fn memory_committed_touched_and_released() {
+    use windows_sys::Win32::System::Memory::{
+        MEM_COMMIT, MEM_RELEASE, MEM_RESERVE, PAGE_READWRITE, VirtualAlloc, VirtualFree,
+    };
+
+    // A peak belongs to the lifetime of a process. Give this test a process of its own.
+    if crate::testing::work().is_none() {
+        let test = "system::windows::memory_committed_touched_and_released";
+        let result = crate::testing::helper(test, "memory").output().unwrap();
+        let report = String::from_utf8_lossy(&result.stdout);
+        let errors = String::from_utf8_lossy(&result.stderr);
+        assert!(
+            result.status.success() && report.contains("1 passed"),
+            "{report}{errors}"
+        );
+        return;
+    }
+
+    const MIB: usize = 1024 * 1024;
+    const SIZE: usize = 300 * MIB;
+    let before = own_memory();
+    // SAFETY: Windows chooses the address of a new private block.
+    let block =
+        unsafe { VirtualAlloc(ptr::null(), SIZE, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE) };
+    assert!(!block.is_null());
+    let committed = own_memory();
+    // SAFETY: the whole block is writable and belongs to this test until VirtualFree.
+    unsafe { ptr::write_bytes(block.cast::<u8>(), 1, SIZE) };
+    let touched = own_memory();
+    // SAFETY: the base address and a size of zero release the whole allocation.
+    assert_ne!(unsafe { VirtualFree(block, 0, MEM_RELEASE) }, 0);
+    let released = own_memory();
+    // Allow for the test runner and the pages of the program itself.
+    let small = before + 32 * MIB as u64;
+    assert!(committed < small, "{committed} after committing");
+    assert!(touched >= SIZE as u64, "{touched} after writing");
+    assert!(released < small, "{released} after releasing");
 }
