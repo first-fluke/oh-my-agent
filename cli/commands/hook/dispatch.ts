@@ -25,6 +25,7 @@ import type { VendorType } from "../../types/vendors.js";
 import { withQwenHookEvents } from "../../vendors/qwen/hooks.js";
 import {
   coreHookVendor,
+  extractCwd,
   nativeEventToKind,
   normalizeInput,
 } from "./adapters.js";
@@ -197,19 +198,20 @@ export async function runChain(
   input: HookInput,
   ctx: HandlerCtx,
 ): Promise<HandlerResult | null> {
-  const context: string[] = [];
+  const context: (HandlerResult & { type: "context" })[] = [];
   let mutation: (HandlerResult & { type: "mutate" }) | null = null;
   for (const handler of handlers) {
     const result = await runWithTimeout(handler, input, ctx);
     if (result?.type === "block") return result;
     if (result?.type === "mutate") mutation = result;
-    if (result?.type === "context") context.push(result.additionalContext);
+    if (result?.type === "context") context.push(result);
   }
   if (context.length === 0) return mutation;
-  const additionalContext = context.join("\n\n");
-  return mutation
-    ? { ...mutation, additionalContext }
-    : { type: "context", additionalContext };
+  const said = {
+    additionalContext: context.map((c) => c.additionalContext).join("\n\n"),
+    ...(context.every(({ quiet }) => quiet) ? { quiet: true } : {}),
+  };
+  return mutation ? { ...mutation, ...said } : { type: "context", ...said };
 }
 
 export function runConfiguredHookChain(
@@ -240,11 +242,16 @@ export function renderHookResult(
         output: host.context(
           result.additionalContext,
           kind === "pre_tool" ? "PreToolUse" : contextEvent,
+          result.quiet,
         ),
       };
     case "mutate":
       return {
-        output: host.mutate(result.updatedInput, result.additionalContext),
+        output: host.mutate(
+          result.updatedInput,
+          result.additionalContext,
+          result.quiet,
+        ),
       };
     case "block":
       return {
@@ -296,23 +303,21 @@ export async function runHookDispatch(req: HookRequest): Promise<HookResponse> {
     return { output: "" };
   }
 
+  // Null for a malformed payload, and for an event that no handler is there for.
   const input = normalizeInput(vendor, nativeEvent, rawStdin);
-
-  if (!input) {
-    // Malformed payload — fail-open.
-    return { output: "" };
-  }
 
   // Resolve the project root from the payload-provided cwd (authoritative —
   // the vendor reports where the session runs), falling back to the wrapper's
   // process cwd. Same resolver as the CLI, so state written by `oma goal:set`
   // and read here agree. State files and config resolve under this root.
-  const projectRoot = resolveProjectRoot(input.cwd || cwd);
+  const projectRoot = resolveProjectRoot(extractCwd(vendor, rawStdin) || cwd);
 
   // A CLI older than the project: tell the agent once per session, through
   // the same context channel the prompt handlers use.
   const cliNotice =
-    req.cliVersionGap && deliversPromptContext(vendor, kind, nativeEvent)
+    input &&
+    req.cliVersionGap &&
+    deliversPromptContext(vendor, kind, nativeEvent)
       ? takeCliVersionNotice(req.cliVersionGap, {
           sid,
           autoUpdate: req.cliUpdateStarted ? "started" : "pending",
@@ -320,19 +325,15 @@ export async function runHookDispatch(req: HookRequest): Promise<HookResponse> {
       : null;
 
   const chain = resolveChain(loadVariant(vendor)?.events, nativeEvent);
-  if (chain.length === 0 && !cliNotice) {
-    return { output: "" };
-  }
-
   const chainResult =
-    chain.length === 0
-      ? null
-      : await runConfiguredHookChain(chain, input, {
+    input && chain.length > 0
+      ? await runConfiguredHookChain(chain, input, {
           vendor: handlerVendor,
           ...(handlerVendor !== vendor ? { host: vendor } : {}),
           cwd: projectRoot,
           sid,
-        });
+        })
+      : null;
   return renderHookResult(
     passHeldContext(withCliNotice(chainResult, cliNotice), {
       vendor,

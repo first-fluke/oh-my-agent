@@ -1,22 +1,28 @@
-// Grok and Copilot drop what a prompt hook returns, but listen to tool hooks. So
-// the context of a prompt waits in the project's state for the next tool call.
+// Some hosts drop the context that a hook gives at one event, but listen at
+// another one. So it waits in the project's state until the host listens.
 
 import {
+  appendFileSync,
+  existsSync,
   mkdirSync,
   readFileSync,
   renameSync,
   rmSync,
-  writeFileSync,
 } from "node:fs";
 import { dirname, join } from "node:path";
 import type { HandlerResult, HookInput, Vendor } from "./types.js";
 
-/** Hosts whose prompt hook cannot talk to the model, and the calls that can. */
-const DEAF_PROMPT_HOSTS: Partial<Record<Vendor, readonly HookInput["kind"][]>> =
+type Kinds = readonly HookInput["kind"][];
+
+/** Hosts with events at which they are `deaf` to context, and where they hear it. */
+const HALF_DEAF_HOSTS: Partial<Record<Vendor, { deaf: Kinds; hears: Kinds }>> =
   {
-    grok: ["pre_tool", "post_tool"],
-    // Copilot's preToolUse has no field for context.
-    copilot: ["post_tool"],
+    grok: { deaf: ["prompt"], hears: ["pre_tool", "post_tool"] },
+    copilot: { deaf: ["prompt", "pre_tool"], hears: ["post_tool"] },
+    cursor: { deaf: ["pre_tool"], hears: ["post_tool"] },
+    kiro: { deaf: ["pre_tool"], hears: ["post_tool"] },
+    // Its prompt hook runs before each call of the model.
+    antigravity: { deaf: ["pre_tool"], hears: ["prompt"] },
   };
 
 export interface HeldContextScope {
@@ -50,32 +56,36 @@ function claim(file: string): string {
 }
 
 /**
- * The result to render for this event: the context of a prompt is held back,
- * and joins the result of the next tool call.
+ * The result to render for this event. Context that the host would drop is held
+ * back, and joins the result of the next event at which it listens.
  */
 export function passHeldContext(
   result: HandlerResult | null,
   { vendor, kind, event = "", projectRoot, sid }: HeldContextScope,
 ): HandlerResult | null {
-  const calls = DEAF_PROMPT_HOSTS[vendor];
-  if (!calls || !sid || /^sessionstart$/i.test(event)) return result;
+  const host = HALF_DEAF_HOSTS[vendor];
+  if (!host || !sid || /^sessionstart$/i.test(event)) return result;
   const file = heldFile(projectRoot, sid);
   try {
-    if (kind === "prompt") {
-      // What the prompt before this one left behind is out of date.
+    // What the prompt before this one left behind is out of date.
+    if (kind === "prompt" && host.deaf.includes(kind))
       rmSync(file, { force: true });
-      if (result?.type !== "context") return result;
-      mkdirSync(dirname(file), { recursive: true });
-      writeFileSync(file, result.additionalContext, "utf-8");
-      return null;
-    }
     // Context next to a refusal is dropped, so it waits for the next call.
     if (result?.type === "block") return result;
     if (kind === "stop") {
       rmSync(file, { force: true });
       return result;
     }
-    if (!calls.includes(kind)) return result;
+    if (host.deaf.includes(kind)) {
+      if (!result?.additionalContext) return result;
+      mkdirSync(dirname(file), { recursive: true });
+      const gap = existsSync(file) ? "\n\n" : "";
+      appendFileSync(file, gap + result.additionalContext, "utf-8");
+      return result.type === "mutate"
+        ? { type: "mutate", updatedInput: result.updatedInput }
+        : null;
+    }
+    if (!host.hears.includes(kind)) return result;
     const held = claim(file);
     if (!held) return result;
     const additionalContext = [held, result?.additionalContext]

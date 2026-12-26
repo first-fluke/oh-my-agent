@@ -124,7 +124,7 @@ agents:
 
 `free`는 로컬 FreeLLMAPI 게이트웨이용 빌트인 프로바이더입니다. 모든 필드에 기본값이 있고, `FREELLM_BASE_URL`과 `FREELLM_MODEL`이 파일 값을 덮어쓰며, 레거시 최상위 `free:` 블록도 여전히 읽습니다. 그 `model`이 여기서의 `default_model`입니다. [커스텀 LLM 프로바이더](/docs/guide/per-agent-models#custom-llm-providers)를 참고하세요.
 
-`code_intelligence_guard`는 PreToolUse 검색 가드를 제어합니다. 확인된 프로바이더 제외 대상이나 프로젝트 밖 경로로 한정된 네이티브 검색은 우회 없이 허용됩니다. 가드는 git이 무시하는 경로를 제외 대상으로 처리하며, 디렉토리 이름으로 의존성을 추정하지 않습니다.
+`code_intelligence_guard`는 PreToolUse 검색 가드를 제어합니다. 가드는 프로젝트를 대상으로 한 네이티브 검색을 거부하고 프로바이더의 도구를 알려 줍니다. 검색 외에 다른 작업도 하는 셸 명령은 실행되고, 에이전트는 다음번을 위한 힌트를 받습니다. 확인된 프로바이더 제외 대상이나 프로젝트 밖 경로로 한정된 네이티브 검색은 우회 없이 허용됩니다. 가드는 git이 무시하는 경로를 제외 대상으로 처리하며, 디렉토리 이름으로 의존성을 추정하지 않습니다.
 
 ### Honcho 의미 기반 메모리 {#honcho-semantic-memory}
 

@@ -103,8 +103,9 @@ const CapabilityProvidersSchema = z
     code_intelligence: z.enum(["serena", "gortex", "oma-code"]).optional(),
     /**
      * PreToolUse guard (`code-intelligence-guard` hook) that denies native
-     * Grep/Glob/recursive shell search while a code-intelligence provider is
-     * configured. `off` keeps the advisory primer only.
+     * Grep/Glob and shell commands that only search the project while a
+     * code-intelligence provider is configured. `off` keeps the advisory primer
+     * only.
      */
     code_intelligence_guard: z.enum(["block", "off"]).optional(),
     semantic_memory: z.enum(["agentmemory", "honcho", "none"]).optional(),

@@ -126,7 +126,7 @@ agents:
 
 `free` is the built-in provider for a local FreeLLMAPI gateway: every field has a default, `FREELLM_BASE_URL` and `FREELLM_MODEL` override the file, and the legacy top-level `free:` block is still read (its `model` is `default_model` here); see [Custom LLM providers](/docs/guide/per-agent-models#custom-llm-providers).
 
-`code_intelligence_guard` controls the PreToolUse search guard. Native searches confined to confirmed provider exclusions or paths outside the project are allowed without a bypass. The guard treats paths that git ignores as exclusions; it does not infer dependencies from directory names.
+`code_intelligence_guard` controls the PreToolUse search guard. It refuses a native search of the project and names the provider's tools. A shell command that does other work besides the search runs, and the agent gets a hint for the next time. Native searches confined to confirmed provider exclusions or paths outside the project are allowed without a bypass. The guard treats paths that git ignores as exclusions; it does not infer dependencies from directory names.
 
 ### Honcho semantic memory
 

@@ -134,12 +134,18 @@ export type HookInput =
  *   block    ↔  block                (pi: block decision on tool_call / stop)
  */
 export type HandlerResult =
-  | { type: "context"; additionalContext: string }
+  | {
+      type: "context";
+      additionalContext: string;
+      /** pre_tool: only for the model. Other context is shown to the person too. */
+      quiet?: boolean;
+    }
   | {
       type: "mutate";
       updatedInput: Record<string, unknown>;
       /** pre_tool: informational context from other handlers in the chain. */
       additionalContext?: string;
+      quiet?: boolean;
     }
   | { type: "block"; reason: string };
 

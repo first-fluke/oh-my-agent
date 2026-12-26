@@ -23,11 +23,13 @@ requirement in a workflow or skill.
    the provider when it answers again.
 5. The `code-intelligence-guard` PreToolUse hook enforces this contract while a
    provider is configured (`providers.code_intelligence_guard: block`, the
-   default): native `Grep` / `Glob` and recursive shell search (`rg`, `grep -r`,
-   `find -name`, `git grep`) are denied and the reason names the provider tool
-   to use. A filter on a pipe (`… | rg x`) and a search of named files pass, and
-   so do searches whose entire scope is ignored by git or outside the project.
-   The hook does not name a bypass for project source.
+   default): native `Grep` / `Glob` and shell commands that only search the
+   project (`rg`, `grep -r`, `find -name`, `git grep`) are denied and the reason
+   names the provider tool to use. A command that does other work too runs, so
+   that this work is not lost, and a hint names the tool for the next search. A
+   filter on a pipe (`… | rg x`) and a search of named files pass, and so do
+   searches whose entire scope is ignored by git or outside the project. The
+   hook does not name a bypass for project source.
 
 The fallback is valid evidence when it covers the requested scope; it is not a
 reason to stop independent work or to silently switch to another provider.
