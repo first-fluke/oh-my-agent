@@ -18,10 +18,11 @@ permissions:
   contents: read
 
 concurrency:
-  # A newer commit of a pull request makes the older run useless. On main every
-  # commit is checked, so each run there has a group of its own: in a shared one
-  # a third run cancels the waiting one even without cancel-in-progress.
-  group: code-tool-${{ github.ref == 'refs/heads/main' && github.run_id || github.ref }}
+  # A newer commit of a pull request makes the older run useless. On main a run
+  # goes on to its end, and of the commits that wait behind it GitHub keeps only
+  # the newest. That is enough: each of them has passed the same checks in its
+  # pull request, and here it matters that all of them are right together.
+  group: code-tool-${{ github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 defaults:
