@@ -77,6 +77,9 @@ async function registerFullCli(): Promise<void> {
     import("./commands/voice/index.js").then((m) => m.registerVoiceCommand),
     import("./commands/code/command.js").then((m) => m.registerCodeCommands),
     import("./commands/code/older-names.js").then((m) => m.registerOlderNames),
+    import("./commands/test-smells/command.js").then(
+      (m) => m.registerTestSmells,
+    ),
     import("./commands/schedule/command.js").then((m) => m.registerSchedule),
     import("./commands/explain/command.js").then(
       (m) => m.registerExplainCommand,

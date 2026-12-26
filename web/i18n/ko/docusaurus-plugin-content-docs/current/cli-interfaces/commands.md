@@ -51,6 +51,7 @@ description: 모든 oh-my-agent CLI 명령어의 종합 레퍼런스입니다. �
 | `home` | `home`, `home migrate` |
 | `retro` | `retro` |
 | `code` | `code`, `code install`, `code check`, `code hotspots` |
+| `test-smells` | `test-smells` |
 | `recap` | `recap` |
 | `docs` | `docs`, `docs migrate`, `docs verify`, `docs sync`, `docs i18n`, `docs lint` |
 | `emit` | `emit` |

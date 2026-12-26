@@ -51,6 +51,7 @@ description: oh-my-agent CLIの全コマンドを対象に、構文、オプシ�
 | `home` | `home`, `home migrate` |
 | `retro` | `retro` |
 | `code` | `code`, `code install`, `code check`, `code hotspots` |
+| `test-smells` | `test-smells` |
 | `recap` | `recap` |
 | `docs` | `docs`, `docs migrate`, `docs verify`, `docs sync`, `docs i18n`, `docs lint` |
 | `emit` | `emit` |

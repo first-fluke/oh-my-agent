@@ -51,6 +51,7 @@ Usa el `--help` de cada familia o `oma describe <path>` para la gramática exact
 | `home` | `home`, `home migrate` |
 | `retro` | `retro` |
 | `code` | `code`, `code install`, `code check`, `code hotspots` |
+| `test-smells` | `test-smells` |
 | `recap` | `recap` |
 | `docs` | `docs`, `docs migrate`, `docs verify`, `docs sync`, `docs i18n`, `docs lint` |
 | `emit` | `emit` |

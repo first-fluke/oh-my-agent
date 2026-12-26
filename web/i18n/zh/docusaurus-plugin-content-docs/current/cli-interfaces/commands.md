@@ -52,6 +52,7 @@ sidebar_label: CLI 命令
 | `home` | `home`, `home migrate` |
 | `retro` | `retro` |
 | `code` | `code`, `code install`, `code check`, `code hotspots` |
+| `test-smells` | `test-smells` |
 | `recap` | `recap` |
 | `docs` | `docs`, `docs migrate`, `docs verify`, `docs sync`, `docs i18n`, `docs lint` |
 | `emit` | `emit` |
