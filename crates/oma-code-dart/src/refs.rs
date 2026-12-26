@@ -16,6 +16,7 @@ use crate::kin::{Belongs, Kin};
 use crate::meaning::{Meaning, by_place};
 use crate::names::by_scope;
 use crate::packages::Choices;
+use crate::programs::Programs;
 use crate::project::{Project, Whose};
 use crate::refs::generated::{Listed, Missing};
 use crate::scope::class_of;
@@ -43,7 +44,7 @@ pub fn references(context: &Context, symbol: &Symbol, named_sdk: Option<&str>) -
         let world = World::new(&arena, context, Some(arena.list(&names)), named_sdk);
         let library = Own::of(&world, &symbol.place.path);
         let files = with_names(&world, &names, library.files);
-        let search = Search::new(&world, symbol, &names, files, library.missing)?;
+        let search = Search::new(&world, symbol, &names, files, library.missing, None)?;
         // Nobody else can say it, unless a constructor makes a label of it.
         let label = label(names[0]).filter(|_| search.sets_label());
         if library.is_known && label.is_none() {
@@ -71,8 +72,9 @@ pub fn references(context: &Context, symbol: &Symbol, named_sdk: Option<&str>) -
         }
         let beside = listed.follow(&world, &names, leads)?;
         files.extend(beside.files);
-        let found = Search::new(&world, symbol, &names, files, beside.missing)?.run()?;
-        Ok(found.with_open(beside.unread))
+        let programs = Some(Programs::new(&world, listed.between));
+        let search = Search::new(&world, symbol, &names, files, beside.missing, programs)?;
+        Ok(search.run()?.with_open(beside.unread))
     })
 }
 
@@ -177,7 +179,11 @@ struct Search<'w, 'a> {
     has_label: bool,
     home: F<'a>,
     aim: Aim<'a>,
+    /// The extension that the target is a member of, by its name.
+    extension: Option<&'a str>,
     kin: Kin<'a>,
+    /// Who can see the target, and who can meet it when a program runs. Nothing: only its library is searched.
+    programs: Option<Programs<'w, 'a>>,
     /// By the number of the file, and the place in it.
     found: BTreeMap<(usize, u32), Result<Use, Open>>,
     /// The projects are looked at under a condition.
@@ -191,6 +197,7 @@ impl<'w, 'a> Search<'w, 'a> {
         names: &[&'a str],
         looked: Vec<(ProjectPath, Vec<u32>)>,
         missing: Vec<Missing<'a>>,
+        programs: Option<Programs<'w, 'a>>,
     ) -> Result<Self, Refusal> {
         let mut files = Vec::new();
         for (path, places) in looked {
@@ -230,7 +237,9 @@ impl<'w, 'a> Search<'w, 'a> {
             has_label: names.len() > 1,
             home,
             aim,
+            extension: extension_of(wanted),
             kin,
+            programs,
             found: BTreeMap::new(),
             supposes: false,
         })
@@ -265,6 +274,7 @@ impl<'w, 'a> Search<'w, 'a> {
         let own = &mut self.projects[self.choices.of(self.world, self.home).unwrap_or_default()];
         let wanted;
         (self.aim, wanted) = aim(own, self.symbol, self.home)?;
+        self.extension = extension_of(wanted);
         self.kin = Kin::new(own, wanted, are_several);
         self.supposes = true;
         Ok(())
@@ -290,6 +300,10 @@ impl<'w, 'a> Search<'w, 'a> {
     fn look_at(&mut self, file: F<'a>, here: &Here) {
         let number = self.choices.of(self.world, file).unwrap_or_default();
         let has_copy = self.has_other_copy(number);
+        let by_type = matches!(self.aim, Aim::OfClass | Aim::OfValues { by_type: true });
+        if !self.can_matter(file, by_type) {
+            return;
+        }
         let project = &mut self.projects[number].project;
         // A name with `_` belongs to its library. Only its label can stand elsewhere.
         let is_hidden = self.name.starts_with('_') && {
@@ -306,6 +320,12 @@ impl<'w, 'a> Search<'w, 'a> {
                 return;
             }
             _ => {}
+        }
+        if let Some(extension) = self.extension.filter(|_| !has_copy) {
+            let home = project.library(self.home);
+            if !project.sees(file, extension, home) {
+                return;
+            }
         }
         let Some(tree) = self.world.tree(file) else {
             return;
@@ -342,6 +362,25 @@ impl<'w, 'a> Search<'w, 'a> {
                 self.note(here, at, UseKind::Use, found);
             }
         }
+    }
+
+    /// Can a name in this file mean the target? In a type, only when the file sees where the target or what it overrides
+    /// is declared. On a value without a type, when a program can have both files.
+    fn can_matter(&self, file: F<'a>, by_type: bool) -> bool {
+        let programs = match (self.aim, &self.programs) {
+            (Aim::TopLevel(_) | Aim::Local, _) | (_, None) => return true,
+            (_, Some(programs)) => programs,
+        };
+        let above = self.kin.overrides().iter();
+        let above = above.map(|one| self.world.file_of(one));
+        std::iter::once(self.home).chain(above).any(|home| {
+            home.own.is_none()
+                || if by_type {
+                    programs.sees(file, home)
+                } else {
+                    programs.have_both(file, home)
+                }
+        })
     }
 
     /// Is it a use in another case already?
@@ -383,7 +422,15 @@ impl<'w, 'a> Search<'w, 'a> {
                 let text = "{} stands on a value of type dynamic";
                 return Err(Doubt::new(Why::Untyped, text, hit.word()));
             }
-            Meaning::Unknown(doubt) => return Err(doubt),
+            Meaning::Unknown(doubt) => {
+                let by_type = matches!(self.aim, Aim::OfValues { by_type: true });
+                let can_be = if doubt.is_of_a_type() {
+                    self.can_matter(self.world.file_of(hit), true)
+                } else {
+                    !(by_type && doubt.comes_from_nothing(self.name))
+                };
+                return if can_be { Err(doubt) } else { Ok(false) };
+            }
             Meaning::Found(all) => all,
             Meaning::Own(node, others) => {
                 one = [&[node][..], others].concat();
@@ -554,6 +601,19 @@ fn aim<'a>(
             Ok((aim, world.arena.list(&halves)))
         }
     }
+}
+
+/// The name of the extension that these are members of. Only who sees an extension can use what it has.
+fn extension_of<'a>(wanted: Ns<'a>) -> Option<&'a str> {
+    let class = class_of(wanted.first()?)?;
+    let is_one = matches!(
+        class.kind,
+        Kind::Class(Class {
+            kind: ClassKind::Extension,
+            ..
+        })
+    );
+    is_one.then(|| class.name())
 }
 
 /// Can the target be meant where this name stands? That saves the types of many places, and proves some that would stay

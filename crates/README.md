@@ -302,7 +302,7 @@ Where Python can take one module or another, every place that depends on it is n
 
 ## What an answer does not promise
 
-An answer names nearly everything that it does not know. Five things it leaves out without a word. To look for most
+An answer names nearly everything that it does not know. Six things it leaves out without a word. To look for most
 of them would cost more than the rest of the answer:
 
 - `definition` in TypeScript: what other files add to a type with `declare module "./cart" { interface Cart { … } }`,
@@ -321,6 +321,9 @@ of them would cost more than the rest of the answer:
   packages behind it are searched only when a name is missing.
 - `definition` and `references` in Python: the members of the lower class when a value can belong to a class or to one
   made from it. `cart = Order() if new else Cart()` is only a `Cart` for `ty`, so `cart.total` counts as that of `Cart`.
+- `references` in Dart: a use on a value of type `dynamic`, when only a program of somebody else can have both files.
+  What the programs of the project can have is said by its `pubspec.yaml` files and its imports. Those of others count
+  when both packages can be published, and not when one of them says `publish_to: none` or has no version.
 
 ## Benchmark (`oma-code 0.2.3`)
 

@@ -28,7 +28,7 @@ impl<'a> Meaning<'a> {
             Look::Given(class, _) => Meaning::Found(class),
             Look::Implied(_) => Meaning::Nothing,
             Look::Dynamic => Meaning::Untyped,
-            Look::Nobody => Meaning::Unknown(Doubt::missing("{} is not found", name.word())),
+            Look::Nobody => Meaning::Unknown(Doubt::nobody(name.word())),
             Look::Unknown(doubt) => Meaning::Unknown(doubt),
         }
     }

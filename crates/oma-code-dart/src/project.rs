@@ -571,7 +571,8 @@ impl<'w, 'a> Project<'w, 'a> {
             .and_then(|path| path.split('/').next());
         let can_know_ours = match package {
             Some(name) => {
-                self.outside().can_need_it(name) || self.world.own_packages().contains_key(name)
+                let ours = &self.world.own_packages().folders;
+                self.outside().can_need_it(name) || ours.contains_key(name)
             }
             None => !uri.starts_with("dart:"),
         };
@@ -743,18 +744,24 @@ impl<'w, 'a> Project<'w, 'a> {
         found
     }
 
-    /// Can the name in this file mean something that another library of the project declares? Its imports say so. No
-    /// package is read for that.
+    /// Can the name in this file mean what another library of the project declares? Its imports say so. No package is
+    /// read for that. An extension can also have no name, and then nobody else sees it.
     pub fn sees(&mut self, file: F<'a>, name: &'a str, home: L<'a>) -> bool {
-        if name.starts_with('_') {
+        if name.is_empty() || name.starts_with('_') {
             return self.may_belong(file, home);
         }
         if self.library(file) == home {
             return true;
         }
+        let world = self.world;
+        let is_it = |one: &N<'a>| home.files.contains(&world.file_of(one));
         let mut imports = self.imports(file).iter();
-        imports.any(|node| shows(node, name) && self.given(node, name, Whose::Ours) != Ok(&[]))
-            || self.doubt_of_library(file).is_some()
+        imports.any(|node| {
+            shows(node, name)
+                && self
+                    .given(node, name, Whose::Ours)
+                    .map_or(true, |found| found.iter().any(is_it))
+        }) || self.doubt_of_library(file).is_some()
     }
 
     /// Do `show` and `hide` of this file have the name?

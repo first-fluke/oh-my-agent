@@ -154,7 +154,7 @@ fn files_that_conditions_choose() {
         &[],
     ];
     assert_eq!(found, expected);
-    assert_eq!(open, [(Why::Missing, "gone is not found".to_owned())]);
+    assert_eq!(open, [(Why::Missing, "gone is not declared".to_owned())]);
 }
 
 #[test]
