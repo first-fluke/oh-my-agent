@@ -1,5 +1,12 @@
 # Changelog
 
+## [20.9.0](https://github.com/first-fluke/oh-my-agent/compare/web-v20.8.3...web-v20.9.0) (2026-12-26)
+
+
+### Features
+
+* **cli:** run a check that failed in a sandbox once more outside of it ([#1735](https://github.com/first-fluke/oh-my-agent/issues/1735)) ([e5e3426](https://github.com/first-fluke/oh-my-agent/commit/e5e3426b059f15aecb94ae9567c9acaeebaba87b))
+
 ## [20.8.3](https://github.com/first-fluke/oh-my-agent/compare/web-v20.8.2...web-v20.8.3) (2026-12-26)
 
 
