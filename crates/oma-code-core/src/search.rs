@@ -13,18 +13,23 @@ use crate::{
 
 /// The files that a question names: all of these files and folders, or the whole project when there are
 /// none. A pattern in `globs` leaves only the files that fit; with `ignored` those that Git ignores are
-/// there, too. A path that does not exist is open.
+/// there, too. A path that does not exist is open. Not every question has `globs`.
 ///
 /// # Errors
 /// None of the paths exists, or one lies outside of the project, or a pattern is none.
 pub fn select(
     context: &Context,
     paths: &[String],
-    globs: &[String],
+    globs: Option<&[String]>,
     ignored: bool,
 ) -> Answer<Vec<ProjectPath>> {
-    let globs = Globs::new(globs)?;
-    context.root().locate_all(paths)?.and_then(|within| {
+    let patterns = match globs {
+        Some(_) => "patterns belong into `globs`",
+        None => "`paths` takes no patterns",
+    };
+    let globs = Globs::new(globs.unwrap_or_default())?;
+    let within = context.root().locate_all(paths, patterns)?;
+    within.and_then(|within| {
         let (mut files, open) = if within.is_empty() && !ignored {
             let listed = context.listed()?;
             (listed.files.clone(), listed.open.clone())
@@ -42,7 +47,7 @@ pub fn select(
 /// # Errors
 /// As for [`select`].
 pub fn files(context: &Context, asked: &question::Files) -> Answer<Vec<ProjectPath>> {
-    let found = select(context, &asked.paths, &asked.globs, asked.ignored)?;
+    let found = select(context, &asked.paths, Some(&asked.globs), asked.ignored)?;
     Ok(found.cut(asked.limit.unwrap_or(usize::MAX)))
 }
 
@@ -53,7 +58,8 @@ pub fn files(context: &Context, asked: &question::Files) -> Answer<Vec<ProjectPa
 pub fn search(context: &Context, asked: &question::Search) -> Answer<Vec<Match>> {
     let pattern = Pattern::new(asked)?;
     let limit = asked.limit.unwrap_or(usize::MAX);
-    select(context, &asked.paths, &asked.globs, asked.ignored)?.and_then(|files| {
+    let files = select(context, &asked.paths, Some(&asked.globs), asked.ignored)?;
+    files.and_then(|files| {
         let ahead = Mutex::new(Ahead::new(files.len()));
         let ahead = || ahead.lock().unwrap_or_else(PoisonError::into_inner);
         let bytes_of = context.bytes_of(&files);
