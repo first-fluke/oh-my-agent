@@ -342,7 +342,7 @@ Where Python can take one module or another, every place that depends on it is n
 
 ## What an answer does not promise
 
-An answer names nearly everything that it does not know. Eight things it leaves out without a word. To look for most
+An answer names nearly everything that it does not know. These things it leaves out without a word. To look for most
 of them would cost more than the rest of the answer:
 
 - `definition` in TypeScript: what other files add to a type with `declare module "./cart" { interface Cart { … } }`,
@@ -365,6 +365,9 @@ of them would cost more than the rest of the answer:
   `Record<keyof Cart, string>` and of a mock like `vi.mock("./cart", () => ({ total: … }))`. The language server leaves
   them out, too. `cart["total"]` and `Cart["total"]` do count. The same goes for whoever gets a whole module and takes a
   named export out of it, like a router with `lazy: () => import("./cart")`. Only a default export is named there.
+- `references` in TypeScript: which signature a call takes, when the function has several and nobody knows the type of an
+  argument, because a package is not there. The compiler takes the first one that fits. So `make(one).total` can belong
+  to a cart, although the answer says that it belongs to what the first signature gives back.
 - `diagnostics` in TypeScript: packages that change a type for the whole project, when only other packages import
   them. `@types/node` does that with `setTimeout`. What the files of the project import themselves is loaded, and the
   packages behind it are searched only when a name is missing.

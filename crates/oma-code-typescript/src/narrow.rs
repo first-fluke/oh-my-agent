@@ -462,6 +462,8 @@ impl<'q> Narrow<'_, 'q> {
         all.leave(&part.project, beyond);
         let places = std::mem::replace(&mut part.places, open);
         let mut found = Known::default();
+        let unsettled = judge.unsettled(&places, &verdicts, Some(walk))?;
+        found.unsettled.extend(unsettled);
         found.collect(places, verdicts);
         // Those that are open get asked again.
         found

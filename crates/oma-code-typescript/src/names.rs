@@ -7,7 +7,7 @@
 //! that has the file.
 
 use std::cell::{OnceCell, RefCell};
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::ops::Range;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -42,6 +42,9 @@ type Defaults<'d> = (&'d Modules, &'d dyn Fn(&ProjectPath) -> bool);
 
 /// See [`Names::apart`].
 type Apart = HashMap<ProjectPath, BTreeSet<ProjectPath>>;
+
+/// See [`Names::gaps`].
+type Gaps = BTreeMap<ProjectPath, Vec<Open>>;
 
 /// The texts of a question and what their statements say.
 pub struct Texts<'q> {
@@ -160,9 +163,16 @@ pub struct Names {
     /// certain of no project that it has both. When they are loaded together, the file sees what it does not see in
     /// truth.
     pub apart: Apart,
-    /// What nobody could read, and what can have to do with it: files, and the configs of those in which it
-    /// can stand.
+    /// The files that nobody could read, and that can have to do with it.
     pub open: Vec<Open>,
+    /// Files in which a name can be it only because nobody can read a config, each with what that is. It counts where
+    /// no declaration says what the name is, see [`Judge::unsettled`](crate::judge::Judge::unsettled).
+    pub gaps: Gaps,
+    /// The files with an import that only such a config explains, when it can lead to the symbol.
+    pub hiding: BTreeSet<ProjectPath>,
+    /// Those of [`files`](Self::files) that see one of them somewhere behind their own imports. Nowhere else a type can
+    /// be made of what such an import brings.
+    pub behind_hidden: BTreeSet<ProjectPath>,
 }
 
 impl Names {
@@ -184,6 +194,9 @@ impl Names {
             speaking: BTreeSet::new(),
             apart: Apart::new(),
             open: Vec::new(),
+            gaps: Gaps::new(),
+            hiding: BTreeSet::new(),
+            behind_hidden: BTreeSet::new(),
         }
     }
 
@@ -289,17 +302,28 @@ impl Finder<'_> {
             .retain(|at| !context.is_ignored(at) && !is_left_out(at));
         names.unimported.retain(|at| names.files.contains(at));
         if who != Reach::File {
-            let (apart, unsure) = self.apart(&names)?;
-            names.apart = apart;
-            names.open = self.open(&names, unsure);
+            names.open = self.graph.open().to_vec();
+            let mut gaps = self.gaps(&names);
+            names.apart = self.apart(&names, &mut gaps)?;
+            names.gaps = gaps;
+            let can_hold = |file: &&ProjectPath| names.for_everyone || names.is_held(file);
+            let hiding: BTreeSet<_> = self.graph.hiding().filter(can_hold).cloned().collect();
+            if !hiding.is_empty() {
+                let sight = Sight::new(self, hiding.clone())?;
+                for file in &names.files {
+                    if sight.has_in_view(file)? {
+                        names.behind_hidden.insert(file.clone());
+                    }
+                }
+            }
+            names.hiding = hiding;
         }
         Ok(names)
     }
 
-    /// See [`Names::apart`], and the configs because of which it is not certain.
-    fn apart(&self, names: &Names) -> Result<(Apart, Vec<Open>), Refusal> {
+    /// See [`Names::apart`]. `gaps` gets the configs because of which it is not certain.
+    fn apart(&self, names: &Names, gaps: &mut Gaps) -> Result<Apart, Refusal> {
         let mut apart = Apart::new();
-        let mut unsure = Vec::new();
         let modules = names.through.files().iter();
         for module in modules.filter(|module| self.graph.speaks_for_everyone(module)) {
             let certain = Told::new(self, vec![module.clone()], true)?;
@@ -308,15 +332,18 @@ impl Finder<'_> {
                 if certain.both(file)?.is_some() {
                     continue;
                 }
-                if let Some((config, is_part)) = possible.both(file)? {
+                if let Some((config, is_part)) = possible.both(file)?
+                    && names.for_everyone
+                {
                     let config = config.as_deref();
                     let read = config.map(|config| self.configs.read(config));
+                    let gaps = gaps.entry(file.clone()).or_default();
                     match read.filter(|config| config.is_vague()) {
                         // Any file can belong to it, so what other configs say does not count.
-                        Some(config) => unsure.extend_from_slice(config.gaps()),
+                        Some(config) => gaps.extend_from_slice(config.gaps()),
                         None => {
                             let files = self.graph.unsure_in(config, is_part)?.into_iter();
-                            unsure.extend(files.flat_map(|file| self.configs.open(&file)));
+                            gaps.extend(files.flat_map(|file| self.configs.open(&file)));
                         }
                     }
                 }
@@ -324,37 +351,21 @@ impl Finder<'_> {
                 modules.insert(module.clone());
             }
         }
-        Ok((apart, unsure))
+        Ok(apart)
     }
 
-    /// What nobody can read. A config counts where it alone says what an import path means, and that can be a module with
-    /// the symbol. And for a symbol that everyone sees it counts that it says which files a project has.
-    fn open(&self, names: &Names, unsure: Vec<Open>) -> Vec<Open> {
-        // Which files a project has says what a name means that nobody imports. A file that writes none of the names,
-        // because it only passes them on with `export * from "./cart"`, has no place where that counts.
+    /// See [`Names::gaps`]. A config counts where it alone says what an import path means, and that can be a module
+    /// with the symbol. And for a symbol that everyone sees it counts that it says which files a project has.
+    fn gaps(&self, names: &Names) -> Gaps {
         let is_vague = |file: &ProjectPath| {
             let config = self.configs.of(file);
-            if !config.is_some_and(|config| self.configs.read(&config).is_vague()) {
-                return false;
-            }
-            let (mut called, text) = (names.of(file), self.texts.text(file));
-            called.remove(DEFAULT) && !names.defaults(file, text.as_str()).is_empty()
-                || Words::new(called.into_iter()).are_in(file, text.as_str())
+            config.is_some_and(|config| self.configs.read(&config).is_vague())
         };
-        // In a mixed file every place is open in any case.
         let files = names.files.iter().filter(|file| {
-            let is_unsure =
-                self.graph.is_unsure(file, &names.through) || names.for_everyone && is_vague(file);
-            is_unsure && !is_mixed(file)
+            self.graph.is_unsure(file, &names.through) || names.for_everyone && is_vague(file)
         });
-        let gaps = files.flat_map(|file| self.configs.open(file));
-        let mut open = self.graph.open().to_vec();
-        for gap in gaps.chain(unsure.into_iter().filter(|_| names.for_everyone)) {
-            if !open.contains(&gap) {
-                open.push(gap);
-            }
-        }
-        open
+        let gaps = files.map(|file| (file.clone(), self.configs.open(file)));
+        gaps.collect()
     }
 
     /// A member goes wherever a value of its type goes.
@@ -725,28 +736,18 @@ impl Finder<'_> {
         {
             return files.iter().cloned().collect();
         }
-        let words = Words::new(words);
-        let has = |file: &&ProjectPath| words.are_in(file, self.texts.text(file).as_str());
+        let list: Vec<_> = words.collect();
+        let compiled: Vec<_> = list
+            .iter()
+            .map(|name| Word::new(name, Language::TypeScript))
+            .collect();
+        let has = |file: &&ProjectPath| {
+            let text = self.texts.text(file);
+            let mut others = list.iter().filter_map(|name| other_name(file, name));
+            compiled.iter().any(|word| word.is_in(text.as_str()))
+                || others.any(|other| text.as_str().contains(&other))
+        };
         self.graph.files().iter().filter(has).cloned().collect()
-    }
-}
-
-/// Names to look for in files.
-struct Words<'n>(Vec<(&'n str, Word<'n>)>);
-
-impl<'n> Words<'n> {
-    fn new(names: impl Iterator<Item = &'n str>) -> Self {
-        Self(
-            names
-                .map(|name| (name, Word::new(name, Language::TypeScript)))
-                .collect(),
-        )
-    }
-
-    /// Does the file write one of them, or what a template calls it?
-    fn are_in(&self, file: &ProjectPath, text: &str) -> bool {
-        let mut others = self.0.iter().filter_map(|(name, _)| other_name(file, name));
-        self.0.iter().any(|(_, word)| word.is_in(text)) || others.any(|other| text.contains(&other))
     }
 }
 
@@ -954,6 +955,13 @@ mod tests {
             format!("{file}: {}", names.join(" "))
         };
         (names.files.iter().map(show).collect(), names)
+    }
+
+    /// The configs that nobody could read and that count for some file.
+    fn gaps(names: &Names) -> Vec<&str> {
+        let gaps = names.gaps.values().flatten();
+        let gaps: BTreeSet<_> = gaps.map(|open| open.path.as_str()).collect();
+        gaps.into_iter().collect()
     }
 
     #[test]
@@ -1174,15 +1182,12 @@ mod tests {
         ];
         let (found, names) = follow(&files, "open", Reach::Importers);
         assert_eq!(found, ["a.ts: default open", "web/b.ts: any default open"]);
-        let open = names.open.iter().map(|open| open.path.as_str());
-        assert_eq!(open.collect::<Vec<_>>(), ["web/tsconfig.json"]);
+        assert_eq!(gaps(&names), ["web/tsconfig.json"]);
         // A package that is missing knows only the project itself.
         files[1].1 = r#"{"extends": "strictest"}"#;
         let (found, names) = follow(&files, "open", Reach::Importers);
-        assert_eq!(
-            (found, names.open),
-            (vec!["a.ts: default open".to_owned()], vec![])
-        );
+        assert_eq!(found, ["a.ts: default open"]);
+        assert!(gaps(&names).is_empty());
         let inside = [&[("web/a.ts", files[0].1)], &files[1..]].concat();
         let (found, _) = follow(&inside, "open", Reach::Importers);
         assert_eq!(
@@ -1192,10 +1197,8 @@ mod tests {
         // It does not matter for a name that nobody writes there.
         files[0].1 = "export interface Cart { total: 1 }";
         let (found, names) = follow(&files, "total", Reach::Holders);
-        assert_eq!(
-            (found, names.open),
-            (vec!["a.ts: total".to_owned()], vec![])
-        );
+        assert_eq!(found, ["a.ts: total"]);
+        assert!(gaps(&names).is_empty());
     }
 
     /// When a merge left its marks in a `package.json`, nobody knows the name of the package.
@@ -1311,8 +1314,7 @@ mod tests {
             Reach::Importers,
         );
         assert_eq!(files, ["app/globals.d.ts: total", "web/a.ts: total"]);
-        let open = names.open.iter().map(|open| open.path.as_str());
-        assert_eq!(open.collect::<Vec<_>>(), ["web/tsconfig.json"]);
+        assert_eq!(gaps(&names), ["web/tsconfig.json"]);
         let [globals, a] = ["app/globals.d.ts", "web/a.ts"].map(ProjectPath::new);
         assert!(names.is_apart(&a.unwrap(), &globals.unwrap()));
     }
@@ -1341,8 +1343,7 @@ mod tests {
             Reach::Importers,
         );
         assert_eq!(files, ["app/globals.d.ts: total", "lib/a.ts: total"]);
-        let open = names.open.iter().map(|open| open.path.as_str());
-        assert_eq!(open.collect::<Vec<_>>(), ["web/tsconfig.json"]);
+        assert_eq!(gaps(&names), ["web/tsconfig.json"]);
         let [globals, a] = ["app/globals.d.ts", "lib/a.ts"].map(ProjectPath::new);
         assert!(names.is_apart(&a.unwrap(), &globals.unwrap()));
     }

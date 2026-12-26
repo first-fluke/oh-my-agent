@@ -34,7 +34,7 @@ declare global { interface Theme { dark: boolean; } } // other:Theme other:Theme
 import first from "./first.page"; export const title = first.title; // other:page
 export const dark = (one: Theme) => one.dark; // other:Theme other:Theme/dark
 === apps/site/tsconfig.json
-{ "extends": "./.made/tsconfig.json" } // open:Theme open:Theme/dark open:page open:App open:App/user open:price
+{ "extends": "./.made/tsconfig.json" } // open:Theme open:Theme/dark open:page open:price
 === apps/site/src/main.ts
 // Only a tool can say what this path means, and it has not run yet.
 import { one } from "$lib/one"; export const two = one;
@@ -44,9 +44,11 @@ declare namespace App { interface Locals { user: string; } } // is:App is:App/us
 export const user = (one: App.Locals) => one.user; // use:App use:App/user
 === apps/site/src/theme.ts
 export const dark = (one: Theme) => one; // other:Theme other:Theme/dark
+=== apps/site/src/bag.ts
+export const cheap = bag.price; // open:price
 === apps/own/tsconfig.json
 {
-  "extends": "./.made/tsconfig.json", // open:sum open:weight
+  "extends": "./.made/tsconfig.json", // open:sum open:App open:App/user
   "compilerOptions": { "paths": { "@/*": ["./src/*"] } }
 }
 === apps/own/src/cart.ts
@@ -66,6 +68,9 @@ import * as all from "../../shop/src/cart"; declare global { var bag: typeof all
 export * from "../../shop/src/cart";
 === apps/own/src/bag.ts
 export const heavy = bag.weight; // more:weight
+=== apps/own/src/locals.ts
+// Nobody knows whether this project has the file of `site` that declares it.
+export const locals = (one: App.Locals) => one.user; // other:App open:App/user
 === apps/docs/tsconfig.json
 { "extends": "@kit/docs/tsconfig.json", "compilerOptions": { "baseUrl": "." } } // open:font
 === apps/docs/src/font.ts

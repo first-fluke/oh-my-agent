@@ -6,7 +6,7 @@
 //! the place stays open. Then more has to be loaded, or the answer names the place.
 
 use std::cell::OnceCell;
-use std::collections::{BTreeMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::mem;
 use std::ops::Range;
 
@@ -31,6 +31,7 @@ use crate::role::{
 use crate::statements::ALL;
 use crate::subject::{Subject, given_by, passed_module};
 use crate::tree::Node;
+use crate::walk::Walk;
 use crate::ways::Import;
 
 mod loaded;
@@ -118,6 +119,16 @@ impl Verdict {
             false => Self::Undeclared(names),
         }
     }
+}
+
+/// Is it certain what a place is, whatever a config says that nobody can read? See [`Judge::unsettled`].
+enum Settled {
+    Yes,
+    No,
+    /// What stands behind this member says it.
+    Behind(Handle),
+    /// Only when nobody says what the object around this key should be.
+    Free(Handle),
 }
 
 /// Looks at places in one of the loaded projects.
@@ -267,6 +278,241 @@ impl<'q> Judge<'q> {
         let verdicts = verdicts.into_iter();
         let verdicts = verdicts.map(|verdict| verdict.unwrap_or_else(Verdict::Failed));
         Ok(verdicts.collect())
+    }
+
+    /// The files with an import by which one of these places can be the symbol after all: only a config that nobody can
+    /// read says where that leads, see [`Graph::is_hidden`](crate::graph::Graph::is_hidden).
+    ///
+    /// It counts only where it stands behind a place, in the same file or in another one. For a member that is the same
+    /// question as with a file that is not loaded: the walk goes through everything that can decide what the member
+    /// means. For a variable or an import the compiler says where it comes from. Such a config also hides that the
+    /// project has more files. But these only add declarations, and that counts for what holds for everyone, see
+    /// [`Names::gaps`].
+    ///
+    /// `walk`: one that has already gone from the members here.
+    ///
+    /// # Errors
+    /// The question is over.
+    pub fn unsettled(
+        &self,
+        places: &Places,
+        verdicts: &[Verdict],
+        walk: Option<&Walk>,
+    ) -> Result<BTreeSet<ProjectPath>, Refusal> {
+        let mut left = BTreeSet::new();
+        let Some(Around { graph, ways, .. }) = self.around else {
+            return Ok(left);
+        };
+        let hiding = &self.names.hiding;
+        let (mut asked, mut all) = (Vec::new(), verdicts.iter());
+        for (file, places) in places {
+            let is_near = self.names.behind_hidden.contains(file);
+            let can_count = is_near || self.names.gaps.contains_key(file);
+            for (place, verdict) in places.iter().zip(all.by_ref()) {
+                if can_count && matches!(verdict, Verdict::Other | Verdict::Undeclared(_)) {
+                    asked.push((file, place.end, verdict));
+                }
+            }
+        }
+        if asked.is_empty() {
+            return Ok(left);
+        }
+        let look = |(file, end, verdict): &(&ProjectPath, u32, &Verdict)| {
+            self.is_settled(file, *end, verdict)
+        };
+        let settled = self.checker.decide(&asked, look)?;
+        let (mut members, mut keys) = (Vec::new(), Vec::new());
+        for ((file, ..), settled) in asked.into_iter().zip(settled) {
+            match settled {
+                Ok(Settled::Yes) => {}
+                Ok(Settled::No) => {
+                    left.insert(file.clone());
+                }
+                Ok(Settled::Behind(member)) if self.names.behind_hidden.contains(file) => {
+                    members.push(member);
+                }
+                Ok(Settled::Behind(_)) => {}
+                Ok(Settled::Free(key)) => keys.push((file, key)),
+                Err(_) => {
+                    left.insert(file.clone());
+                    left.extend(hiding.iter().cloned());
+                }
+            }
+        }
+        if members.is_empty() && keys.is_empty() {
+            return Ok(left);
+        }
+        let new;
+        let walk = match walk {
+            Some(walk) => walk,
+            None => {
+                let mut walk = Walk::new(ways);
+                let keys = keys.iter().map(|(_, key)| key.clone());
+                let all: Vec<_> = members.iter().cloned().chain(keys).collect();
+                walk.go(self.checker, &all)?;
+                new = walk;
+                &new
+            }
+        };
+        let bound = keys.iter().filter(|(_, key)| !walk.behind(key).is_free);
+        left.extend(bound.map(|(file, _)| (*file).clone()));
+        let behind = walk.behind_all(&members);
+        if behind.is_beyond() {
+            left.extend(hiding.iter().cloned());
+            return Ok(left);
+        }
+        for import in behind.imports() {
+            let importer = ways.inside(&import.file);
+            let importer = importer.filter(|importer| hiding.contains(importer));
+            left.extend(importer.filter(|importer| graph.is_hidden(&import.path, importer)));
+        }
+        // To the compiler nothing is missing either where a file has
+        // `declare module "$lib/cart" { interface Cart {} }`,
+        let adding = walk
+            .declares_itself()
+            .flat_map(|name| graph.adding_to(name));
+        let adding = adding.filter(|file| hiding.contains(file) && graph.adds_blindly(file));
+        left.extend(adding.cloned());
+        // nor where `declare module "$kit/*"` stands in for one.
+        let stood_in = graph.stood_in();
+        if !stood_in.is_empty() {
+            let files = behind.files().filter_map(|file| self.checker.path(file));
+            let files = files.filter(|file| hiding.contains(file) && stood_in.contains(file));
+            left.extend(files.cloned());
+        }
+        Ok(left)
+    }
+
+    /// Is it certain what a place is that does not mean the symbol?
+    fn is_settled(&self, path: &ProjectPath, end: u32, verdict: &Verdict) -> Reply<Settled> {
+        let file = self.checker.file(path)?;
+        let name = file.tree.name_at(end);
+        let role = Role::of(name);
+        if name.is_missing() || is_label(name) || role == Role::Value {
+            return Ok(Settled::Yes);
+        }
+        let has_gap = self.names.gaps.contains_key(path);
+        if (has_gap || self.names.hiding.contains(path)) && self.is_in_hidden(&file, name) {
+            return Ok(Settled::No);
+        }
+        if role == Role::Name {
+            let symbol = || self.checker.symbol_at(&file, end - 1);
+            let is_certain = !has_gap || self.is_certain(&file, name, symbol()?)?;
+            return Ok(if is_certain {
+                Settled::Yes
+            } else {
+                Settled::No
+            });
+        }
+        let entry = name.parent();
+        if has_gap && !self.subject.is_member && entry.kind() == Kind::SHORTHAND_PROPERTY_ASSIGNMENT
+        {
+            // `{ total }` is a variable, too.
+            let value = self.checker.shorthand_value(&file, entry)?;
+            if !self.is_certain(&file, name, value)? {
+                return Ok(Settled::No);
+            }
+        }
+        let text = name.text();
+        if !self.subject.is_member && !self.names.is_property(&text, Some(path)) {
+            return Ok(Settled::Yes);
+        }
+        let place = Handle::new(&file, name);
+        // With more files there can be more that holds for everyone.
+        let can_grow = has_gap && self.names.for_everyone;
+        let can_be_joined = can_grow
+            && match role {
+                Role::Key(_) | Role::Attribute(_) => {
+                    let is_undeclared = matches!(verdict, Verdict::Undeclared(_));
+                    if is_undeclared || self.speaks_for_everyone() {
+                        return Ok(Settled::Free(place));
+                    }
+                    false
+                }
+                Role::Taken(pattern) => {
+                    let of = self.checker.type_at(&file, pattern)?;
+                    let property = of.map(|of| self.checker.property(&of, &text));
+                    !self.is_declared(property.transpose()?.flatten())?
+                        && !self.is_foreign(&file, taken_apart(pattern), &text)?
+                }
+                Role::Property(of) | Role::Indexed(of) => {
+                    let property = self.checker.symbol_at(&file, end - 1)?;
+                    !self.is_declared(property)? && !self.is_foreign(&file, of, &text)?
+                }
+                Role::Name | Role::Value => false,
+            };
+        Ok(match can_be_joined {
+            true => Settled::No,
+            false => Settled::Behind(place),
+        })
+    }
+
+    /// `declare module "$lib/cart" { interface Cart { total: number } }`: all that stands in there is a part of that
+    /// module, and only the config says which one it is.
+    fn is_in_hidden(&self, file: &File, name: Node) -> bool {
+        let module = added_to(file, name)
+            .zip(file.path.as_ref())
+            .zip(self.around);
+        module.is_some_and(|((module, path), Around { graph, .. })| {
+            graph.is_hidden(&module.child(Part::Name).text(), path)
+        })
+    }
+
+    /// The same for a variable, or for what an import takes from its module. `symbol` is what the compiler knows of it.
+    fn is_certain(&self, file: &File, name: Node, symbol: Option<Symbol>) -> Reply<bool> {
+        let comes_from_here = |file: &File, name: Node| self.comes_from_here(file, name);
+        let can_be_brought = match &symbol {
+            Some(symbol) if symbol.flags.has(symbols::ALIAS) => {
+                self.is_imported(symbol, comes_from_here)?
+            }
+            _ if is_passed(name) => comes_from_here(file, name).unwrap_or(true),
+            // Without an import it could only be something that holds for everyone.
+            _ => self.names.for_everyone,
+        };
+        Ok(!can_be_brought || self.is_declared(symbol)?)
+    }
+
+    /// Does the file of the symbol say something for files that do not import it?
+    fn speaks_for_everyone(&self) -> bool {
+        let file = &self.subject.file;
+        self.around
+            .is_some_and(|around| around.graph.speaks_for_everyone(file))
+    }
+
+    /// Is there a declaration behind this symbol that holds whatever else a project has?
+    fn is_declared(&self, symbol: Option<Symbol>) -> Reply<bool> {
+        let mut symbol = symbol.filter(|symbol| !symbol.is_made_up());
+        if let Some(import) = symbol.take_if(|symbol| symbol.flags.has(symbols::ALIAS)) {
+            symbol = self.checker.aliased(&import)?;
+        }
+        let declarations = symbol.map_or(Vec::new(), |symbol| symbol.declarations);
+        for one in &declarations {
+            let file = self.checker.file_by(one.file())?;
+            let module = named_module(file.node(one));
+            // `declare module "$lib/*"` counts only as long as nobody finds a file for the path.
+            if module.is_some_and(|module| module.child(Part::Name).text().contains('*'))
+                || self.speaks_for_everyone() && self.can_be_joined_by(one)?
+            {
+                return Ok(false);
+            }
+        }
+        Ok(!declarations.is_empty())
+    }
+
+    /// Can the symbol be a part of the same thing as this declaration, as with `interface Theme {}` in two files that
+    /// speak for everyone? What a module has it shares with nobody but those who add to it with
+    /// `declare module "./cart"`.
+    fn can_be_joined_by(&self, declaration: &Handle) -> Reply<bool> {
+        for one in &self.declarations {
+            let file = self.checker.file_by(one.file())?;
+            if named_module(file.node(one)).is_some() {
+                return Ok(true);
+            }
+        }
+        let path = self.checker.path(declaration.file());
+        let is_module =
+            |around: Around| path.is_some_and(|path| !around.graph.speaks_for_everyone(path));
+        Ok(!self.around.is_some_and(is_module))
     }
 
     fn look(&self, file: &ProjectPath, end: u32, symbol: Option<&Symbol>) -> Reply<Verdict> {
@@ -804,9 +1050,7 @@ impl<'q> Judge<'q> {
             return Ok(BUILT);
         }
         let value = match role {
-            Role::Taken(pattern) if pattern.parent().kind() == Kind::VARIABLE_DECLARATION => {
-                pattern.parent().child(Part::Initializer)
-            }
+            Role::Taken(pattern) => taken_apart(pattern),
             _ => name.missing(),
         };
         let why = match why {
@@ -1129,10 +1373,7 @@ impl<'q> Judge<'q> {
         let can_be_supplied = |symbol| self.can_be_supplied(file.path.as_ref(), symbol);
         let symbol = symbol.filter(|symbol| !can_be_supplied(Some(*symbol)));
         let Some(symbol) = symbol else {
-            let is_passed = [Kind::IMPORT_SPECIFIER, Kind::EXPORT_SPECIFIER];
-            let is_passed =
-                is_passed.contains(&name.parent().kind()) || import_type(name).is_some();
-            let comes = is_passed.then(|| self.comes_from_here(file, name));
+            let comes = is_passed(name).then(|| self.comes_from_here(file, name));
             return Ok(match comes.flatten() {
                 Some(true) => NOWHERE,
                 Some(false) if self.is_filled(file, name) => FILLED,
@@ -1328,10 +1569,29 @@ fn is_key(declaration: &Handle) -> bool {
 /// The `declare module "kit"` around a node with which a module adds something to another one. In a script it says all
 /// that there is.
 fn added_to<'t>(file: &'t File, node: Node<'t>) -> Option<Node<'t>> {
-    let is_addition =
+    named_module(node).filter(|_| file.tree.is_module())
+}
+
+/// The `declare module "kit"` around a node.
+fn named_module(node: Node) -> Option<Node> {
+    let is_named =
         |at: &Node| at.kind() == Kind::MODULE_DECLARATION && at.child(Part::Name).is_quoted();
-    let module = node.above().find(is_addition);
-    module.filter(|_| file.tree.is_module())
+    node.above().find(is_named)
+}
+
+/// The value that a pattern takes apart, when a variable is declared with it.
+fn taken_apart(pattern: Node) -> Node {
+    let declaration = pattern.parent();
+    match declaration.kind() {
+        Kind::VARIABLE_DECLARATION => declaration.child(Part::Initializer),
+        _ => pattern.missing(),
+    }
+}
+
+/// Does this name say what an import or an export takes from a module?
+fn is_passed(name: Node) -> bool {
+    let entries = [Kind::IMPORT_SPECIFIER, Kind::EXPORT_SPECIFIER];
+    entries.contains(&name.parent().kind()) || import_type(name).is_some()
 }
 
 /// Does the declaration at this place add to a module that is not loaded? If it were, the compiler would have put

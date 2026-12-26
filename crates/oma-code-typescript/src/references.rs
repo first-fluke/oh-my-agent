@@ -171,6 +171,8 @@ pub(crate) struct Known {
     pub(crate) doubts: Vec<Doubt>,
     /// What else is open: files that nobody could read, and places that are not for this compiler.
     open: Vec<Open>,
+    /// See [`Judge::unsettled`].
+    pub(crate) unsettled: BTreeSet<ProjectPath>,
 }
 
 impl Known {
@@ -180,6 +182,7 @@ impl Known {
         }
         self.doubts.extend(other.doubts);
         self.open.extend(other.open);
+        self.unsettled.extend(other.unsettled);
     }
 
     /// Adds what the compiler says about these places.
@@ -494,6 +497,23 @@ impl<'q> Search<'q> {
             self.decide(compiler, question, first, asked, &mut known)?;
         }
         known.open.extend(names.open);
+        // A place that is open itself can be so because of the config, and then it says why.
+        let mut unsettled = std::mem::take(&mut known.unsettled);
+        if subject.adds && around.graph.adds_blindly(&subject.file) {
+            unsettled.insert(subject.file.clone());
+        }
+        let lacking = known.doubts.iter();
+        let lacking = lacking.filter(|doubt| doubt.why == Why::Missing);
+        let lacking = lacking.filter(|doubt| names.gaps.contains_key(&doubt.file));
+        unsettled.extend(lacking.map(|doubt| doubt.file.clone()));
+        for file in &unsettled {
+            let own = || around.configs.open(file);
+            for gap in names.gaps.get(file).cloned().unwrap_or_else(own) {
+                if !known.open.contains(&gap) {
+                    known.open.push(gap);
+                }
+            }
+        }
         known.open.extend(mixed);
         if subject.is_member && subject.reach == Reach::Holders {
             // What a template says is not for this compiler.
@@ -981,6 +1001,8 @@ fn judge<'q>(
                 if let Some(Around { graph, ways, .. }) = around {
                     judge.doubt((graph, ways), &places, moved, &mut verdicts)?;
                 }
+                let unsettled = judge.unsettled(&places, &verdicts, None)?;
+                known.unsettled.extend(unsettled);
                 verdicts
             }
             None => {
@@ -1365,6 +1387,156 @@ mod tests {
         let found = with_room(|| references(&context, std::slice::from_ref(total))).unwrap();
         let (uses, open) = parts(found);
         println!("{} uses and {} open places", uses.len(), open.len());
+    }
+
+    /// It counts only for some places that a config is not there. Each of these stands in the only file that can have
+    /// one.
+    #[test]
+    fn where_it_counts_that_a_config_is_not_there() {
+        let base = [
+            ("tsconfig.json", r#"{"extends": "./.made/tsconfig.json"}"#),
+            (
+                "package.json",
+                r#"{"name": "shop", "dependencies": {"zod": "4"}}"#,
+            ),
+            (
+                "src/cart.ts",
+                "export interface Cart { total: number }\nexport const limit = 1;",
+            ),
+            (
+                "src/box.ts",
+                "class Box { static weight = 1; }\nexport = Box;",
+            ),
+            (
+                "src/bill.ts",
+                "export interface Bill { total: number }\nexport interface Note { text: string }\nexport interface Free { [key: string]: unknown }\nexport const limit = 2;",
+            ),
+            ("src/passed.ts", "export * from \"$lib/cart\";"),
+            (
+                "src/wide.ts",
+                "import type { Cart } from \"$lib/cart\"; export interface Wide extends Cart { [key: string]: unknown }",
+            ),
+            (
+                "src/kit.d.ts",
+                "declare module \"$kit/*\" { export const limit: number; export interface Kit { [key: string]: unknown } }",
+            ),
+        ];
+        for (name, text, counts) in [
+            // Something says what each of these is.
+            ("limit", "import { limit } from './bill'; limit;", false),
+            ("limit", "const limit = 3; limit;", false),
+            (
+                "limit",
+                "import * as bill from './bill'; bill.limit;",
+                false,
+            ),
+            (
+                "total",
+                "import type { Bill } from './bill'; (bill: Bill) => bill.total;",
+                false,
+            ),
+            (
+                "total",
+                "import type { Bill } from './bill'; const bill: Bill = { total: 1 };",
+                false,
+            ),
+            (
+                "total",
+                "import type { Bill } from './bill'; ({ total }: Bill) => total;",
+                false,
+            ),
+            (
+                "total",
+                "import type { Free } from './bill'; (free: Free) => free.total;",
+                false,
+            ),
+            (
+                "total",
+                "import { is } from '$lib/is'; import type { Bill } from './bill'; (bill: Bill) => is && bill.total;",
+                false,
+            ),
+            ("total", "const { total } = { total: 1 };", false),
+            ("total", "import { z } from 'zod'; z.total;", false),
+            ("total", "// Not a word about the total.", false),
+            // Only the config can say where these lead.
+            ("limit", "import { limit } from '$lib/cart'; limit;", true),
+            ("limit", "import { limit } from './passed'; limit;", true),
+            ("limit", "import { limit } from '$kit/cart'; limit;", true),
+            (
+                "total",
+                "import { cart } from '$lib/shelf'; cart.total;",
+                true,
+            ),
+            ("weight", "import { weight } from '$lib/box'; weight;", true),
+            // The other import can bring in a file that adds to the note.
+            (
+                "total",
+                "import type { Note } from './bill'; (note: Note) => note.total;",
+                true,
+            ),
+            // These have a declaration, but with the config there can be another one in front of it, or beside it.
+            (
+                "Cart",
+                "declare module '$lib/cart' { interface Cart { count: 1 } }",
+                true,
+            ),
+            (
+                "total",
+                "declare module '$lib/cart' { interface Cart { total: number } }",
+                true,
+            ),
+            (
+                "total",
+                "import type { Cart } from '$lib/cart'; interface Big extends Cart { [key: string]: unknown } (big: Big) => big.total;",
+                true,
+            ),
+            (
+                "total",
+                "import type { Wide } from './wide'; (wide: Wide) => wide.total;",
+                true,
+            ),
+            (
+                "total",
+                "import type { Cart } from '$lib/cart'; import type { Bill } from './bill'; interface Big extends Cart, Bill {} (big: Big) => big.total;",
+                true,
+            ),
+            (
+                "total",
+                "import type { Cart } from '$lib/cart'; type Big = { [K in keyof Cart]?: string }; const big: Big = { total: '' };",
+                true,
+            ),
+            (
+                "total",
+                "import { isCart } from '$lib/cart'; import type { Bill } from './bill'; (bill: Bill) => isCart(bill) && bill.total;",
+                true,
+            ),
+            (
+                "total",
+                "import type { Cart } from './cart'; import type { Free } from './bill'; declare module '$lib/bill' { interface Free extends Cart {} } (free: Free) => free.total;",
+                true,
+            ),
+            (
+                "total",
+                "import type { Kit } from '$kit/cart'; (kit: Kit) => kit.total;",
+                true,
+            ),
+        ] {
+            let text = format!("import '$lib/more'; {text}");
+            let folder = Folder::new(&[&base[..], &[("src/a.ts", &text)]].concat());
+            let context = folder.context();
+            let file = match name {
+                "weight" => "src/box.ts",
+                _ => "src/cart.ts",
+            };
+            let file = ProjectPath::new(file).unwrap();
+            let (symbols, _) = parts(oma_code_syntax::outline(&context, &file).unwrap());
+            let symbol = symbols.iter().find(|one| one.own_name == name).unwrap();
+            let found = references(&context, std::slice::from_ref(symbol)).unwrap();
+            let (uses, open) = parts(found);
+            assert_eq!(uses.len(), 0, "{name}: {text}");
+            let is_named = open.iter().any(|one| one.path.as_str() == "tsconfig.json");
+            assert_eq!(is_named, counts, "{name}: {text}");
+        }
     }
 
     /// For a name of another package of the repository the files with the name are enough, whether that is
