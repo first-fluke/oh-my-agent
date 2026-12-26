@@ -603,6 +603,14 @@ fn references_behind_a_guess() {
     check(include_str!("../traps/indexed.txt"), false);
 }
 
+/// The compiler finds a type by a key or in what a function is given, so no name leads to it, and nobody has loaded
+/// what it extends.
+#[test]
+fn references_behind_a_key() {
+    check(include_str!("../traps/keyed.txt"), false);
+    each_alone(include_str!("../traps/keyed.txt"));
+}
+
 /// Another file adds to a type, although nothing imports that file, and the compiler chooses something else, or finds
 /// one more form of a function, or a member that hides the one of a base.
 #[test]

@@ -32,6 +32,8 @@
 //! There are ways that it does not follow, like the one from `events["cart"]` to the type behind `Events[K]`. But where
 //! the compiler does not know a type, something has to be missing. When nothing is missing behind such a step, the
 //! walk says [`Lack::Unknown`] itself (`behind.rs`). So a way that it does not know costs time, and no answer is wrong.
+//! Only of what such a type extends the compiler says nothing when it is missing. So the walk also goes on at the
+//! declarations of the type of each value whose member it meets.
 //!
 //! One thing is beyond the walk: what other files add to a module or to everything. It says only the names of what
 //! they can add to, see [`Walk::declares`].
@@ -45,6 +47,7 @@ mod look;
 pub use behind::Behind;
 pub use look::{WITHOUT_DECLARATION, holds_for_everyone, is_const, parameters};
 
+use std::cell::RefCell;
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::rc::Rc;
 
@@ -280,6 +283,15 @@ impl Seen {
     }
 }
 
+/// Where the walk goes on at the type of a value.
+#[derive(Debug, Default)]
+struct Typed {
+    /// To the declarations of the type.
+    steps: Vec<Step>,
+    /// See [`Seen::is_blind`]. It can also be a part of the type: `Pick<Cart, "total">` has a `total` in any case.
+    is_blind: bool,
+}
+
 /// A step at which the walk has looked.
 #[derive(Debug)]
 struct Kept {
@@ -302,6 +314,8 @@ pub struct Walk<'q> {
     shapes: HashMap<Type, Shape>,
     /// The types with members that a type is made of, for the same program.
     parts: HashMap<Type, Rc<[Type]>>,
+    /// What leads on from a type, for the same program.
+    typed: RefCell<HashMap<Type, Rc<Typed>>>,
     /// So many steps are cheaper than what else can be done.
     most: usize,
     /// The same for steps inside of packages.
@@ -324,6 +338,7 @@ impl<'q> Walk<'q> {
             types: Branches::default(),
             shapes: HashMap::new(),
             parts: HashMap::new(),
+            typed: RefCell::default(),
             most: MOST_STEPS,
             most_outside: MOST_STEPS,
             outside: 0,
@@ -392,6 +407,7 @@ impl<'q> Walk<'q> {
         self.types = Branches::default();
         self.shapes.clear();
         self.parts.clear();
+        self.typed.take();
     }
 
     /// The steps at which it has looked.

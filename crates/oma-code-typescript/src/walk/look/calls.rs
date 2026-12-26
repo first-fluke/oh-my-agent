@@ -522,9 +522,11 @@ impl<'l> Look<'l, '_> {
         let types: Vec<_> = types.collect();
         if !is_compared {
             for type_ in types {
-                if !is_known(type_?.as_ref()) {
+                let type_ = type_?;
+                if !is_known(type_.as_ref()) {
                     self.seen.guess();
                 }
+                self.typed(type_.as_ref())?;
             }
             return Ok(());
         }
@@ -547,6 +549,7 @@ impl<'l> Look<'l, '_> {
             if !is_known(type_.as_ref()) {
                 self.seen.guess();
             }
+            self.typed(type_.as_ref())?;
             let type_ = Vec::from_iter(type_);
             for takes in &functions {
                 let taken = takes.iter().enumerate().filter(|(at, takes)| {

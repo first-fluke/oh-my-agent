@@ -1,0 +1,87 @@
+=== package.json
+{ "name": "keyed", "private": true }
+=== tsconfig.json
+{ "compilerOptions": { "strict": true, "module": "esnext", "moduleResolution": "bundler", "target": "es2022", "lib": ["es2022"], "types": [], "jsx": "preserve" }, "include": ["src"] }
+=== src/cart.ts
+import type { Base } from "./base";
+import { Basket } from "./basket";
+export interface Sum { amount: number; } // is:Sum/amount
+export interface Tax { amount: number; } // is:Tax/amount
+export interface Cart { total: Sum; size: number; } // is:Cart/total
+export interface Bill { total: Tax; paid: boolean; } // is:Bill/total
+/** It has every name, so nobody sees when its base is not known. */
+export interface Open extends Base { [name: string]: unknown; }
+/** What the first one has hides what the second one has. */
+export interface Both extends Base, Bill {}
+export class Bag extends Basket { [name: string]: unknown; }
+export interface Own extends Base { total: Sum; } // is:Own/total other:Cart/total
+export type Ready = Readonly<Both>;
+export type Copied = { [K in keyof Open]: Open[K] };
+=== src/base.ts
+import type { Cart } from "./cart";
+export interface Base extends Cart {}
+=== src/basket.ts
+import type { Sum } from "./cart";
+export class Basket { total: Sum = { amount: 1 }; } // is:Basket/total use:Sum/amount
+=== src/shop.ts
+import type { Bag, Bill, Both, Copied, Open, Own, Ready } from "./cart";
+export interface Shop { loose: Open; both: Both; bag: Bag; own: Own; bill: Bill; inner: { loose: Open }; }
+export interface Made { ready: Ready; copied: Copied; part: Partial<Both>; picked: Pick<Both, "total">; }
+export interface Store { get<K extends keyof Shop>(name: K): Shop[K]; }
+export type At<K extends keyof Shop> = Shop[K];
+export declare const shop: Shop;
+export declare const store: Store;
+export declare function get<K extends keyof Shop>(name: K): Shop[K];
+export declare function make<K extends keyof Made>(name: K): Made[K];
+export declare function freeze<T>(one: T): Readonly<T>;
+export declare function pick<T, K extends keyof T>(one: T, name: K): T[K];
+export declare function load<K extends keyof Shop>(name: K): Promise<Shop[K]>;
+export declare function listen<K extends keyof Shop>(name: K, run: (one: Shop[K]) => void): void;
+export declare function loosely<T>(one: { loose: T }): T;
+export declare function sum<T>(one: { total: T }): T;
+export declare const Show: <K extends keyof Shop>(props: { of: K; value: Shop[K] }) => null;
+=== src/keys.ts
+import { type At, get, listen, load, loosely, pick, shop, store } from "./shop";
+export const first = get("loose").total; // use:Cart/total
+export const second = get("both").total; // use:Cart/total
+export const third = store.get("loose").total; // use:Cart/total
+export const fourth = pick(shop, "both").total; // use:Cart/total
+export const fifth = (one: At<"loose">) => one.total; // use:Cart/total
+export const sixth = async () => (await load("both")).total; // use:Cart/total
+export const seventh = loosely(shop).total; // use:Cart/total
+export const eighth = <K extends "loose" | "both">(name: K) => get(name).total; // use:Cart/total
+export const ninth = (name: "loose") => shop[name].total; // use:Cart/total
+export const tenth = get("inner").loose.total; // use:Cart/total
+listen("loose", (one) => one.total); // use:Cart/total
+listen("both", ({ total: sum }) => sum); // use:Cart/total
+export const { total } = get("both"); // use:Cart/total
+export const whole: At<"loose"> = { total: { amount: 1 }, size: 2 }; // use:Cart/total use:Sum/amount
+=== src/quoted.ts
+import type { At } from "./shop";
+// The language server looks only into files where the name also stands without quotation marks.
+export type Label = { total: string };
+export type Total = At<"both">["total"]; // use:Cart/total
+=== src/mapped.ts
+import { freeze, get, make } from "./shop";
+export const first = make("ready").total; // use:Cart/total
+export const second = make("copied").total; // use:Cart/total
+export const third = make("part").total; // use:Cart/total
+export const fourth = make("picked").total; // use:Cart/total
+export const fifth = freeze(get("both")).total; // use:Cart/total
+=== src/given.ts
+import { get, sum } from "./shop";
+export const first = sum(get("both")).amount; // use:Sum/amount
+export const second = sum(get("loose")).amount; // use:Sum/amount
+export const third = sum({ ...get("both") }).amount; // use:Sum/amount
+export const fourth = sum(get("bill")).amount; // use:Tax/amount
+=== src/others.ts
+import { get, listen, shop } from "./shop";
+export const first = get("bag").total; // use:Basket/total
+export const second = get("own").total; // use:Own/total other:Cart/total
+export const third = get("bill").total; // use:Bill/total
+export const fourth = Object.values({ one: shop.both })[0].total; // use:Cart/total
+listen("bag", (one) => one.total); // use:Basket/total
+=== src/show.tsx
+import { Show } from "./shop";
+export const first = <Show of="loose" value={{ total: { amount: 1 }, size: 2 }} />; // use:Cart/total use:Sum/amount
+export const second = <Show of="bill" value={{ total: { amount: 1 }, paid: true }} />; // use:Bill/total use:Tax/amount
