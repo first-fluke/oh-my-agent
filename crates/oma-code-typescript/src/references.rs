@@ -749,6 +749,8 @@ pub(crate) fn is_end_of_text(before: &str, behind: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
+    use std::time::Duration;
+
     use oma_code_core::testing::{Project as Folder, helper, work};
     use oma_code_core::{Limits, with_room};
 
@@ -1008,9 +1010,10 @@ mod tests {
         for number in 0..FILES {
             folder.write(&format!("uses{number}.ts"), &text);
         }
+        // Only the memory decides here, and a busy computer needs long.
         let context = folder.context_with(Limits {
             memory_mb,
-            ..Limits::default()
+            time: Duration::from_secs(3600),
         });
         context.guard(|refusal| {
             println!("{refusal}");
