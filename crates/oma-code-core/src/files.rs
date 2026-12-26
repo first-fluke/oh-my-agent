@@ -18,13 +18,18 @@ const STORES: [&str; 4] = [".git", ".hg", ".jj", ".svn"];
 /// To ask for so many files one by one costs as much as to open their folder.
 const FEW: usize = 10;
 
+/// Python leaves this in every folder of a project that has run.
+const PYCACHE: &str = "__pycache__";
+
 /// The files of a project, in the order of their paths.
 #[derive(Debug, Default)]
 pub(crate) struct Listed {
     /// What Git tracks, and what it would add.
     pub(crate) files: Vec<ProjectPath>,
-    /// What Git ignores and a compiler reads all the same, see [`speaks_for_the_project`].
-    pub(crate) ignored: Vec<ProjectPath>,
+    /// What Git ignores in the same folders and a compiler reads all the same, see [`speaks_for_the_project`].
+    ignored: Vec<ProjectPath>,
+    /// The folders that Git ignores, into which nobody has looked yet. Their paths begin at the top.
+    closed: Vec<String>,
     /// Folders and files that could not be looked at.
     pub(crate) open: Vec<Open>,
     /// What texts Git has for them, where it costs much to open a file.
@@ -44,23 +49,35 @@ pub(crate) fn list(
     Walk::new(context, everything).list(within)
 }
 
+/// What Git ignores in the whole project and a compiler reads all the same, see [`speaks_for_the_project`].
+///
+/// What was built can have more folders than all the rest. So nobody looks into them before somebody asks for this.
+pub(crate) fn ignored(context: &Context, listed: &Listed) -> Result<Vec<ProjectPath>, Refusal> {
+    let folders = listed.closed.iter().map(|path| Folder {
+        path: path.clone(),
+        rules: None,
+        ignored: true,
+        entries: None,
+    });
+    let seen = Walk::new(context, false).walk(folders.collect())?;
+    let mut all = [listed.ignored.as_slice(), &seen.listed.ignored].concat();
+    // Git tracks some of them all the same.
+    all.retain(|path| listed.files.binary_search(path).is_err());
+    sort(&mut all);
+    Ok(all)
+}
+
 fn sort<T: Ord>(files: &mut Vec<T>) {
     files.sort_unstable();
     files.dedup();
 }
 
-/// Is this a file that a compiler reads for the whole project, although it was generated and Git ignores
-/// it? Declarations of TypeScript can speak for everyone, its configs say which files belong together, and
-/// Dart notes where its packages lie.
+/// Is this a file that the compiler of TypeScript reads for the whole project, although it was generated and Git
+/// ignores it? Declarations can speak for everyone, and configs say which files belong together.
 fn speaks_for_the_project(path: &str) -> bool {
-    [
-        ".d.ts",
-        ".d.mts",
-        ".d.cts",
-        ".dart_tool/package_config.json",
-    ]
-    .iter()
-    .any(|end| path.ends_with(end))
+    [".d.ts", ".d.mts", ".d.cts"]
+        .iter()
+        .any(|end| path.ends_with(end))
         || is_config(path.rsplit('/').next().unwrap_or(path))
 }
 
@@ -113,7 +130,7 @@ impl Rules {
 struct Folder {
     /// From the top, without a slash at the end.
     path: String,
-    /// None when everything is listed.
+    /// None when everything is listed, or all of it is ignored.
     rules: Option<Arc<Rules>>,
     ignored: bool,
     /// How many entries it has, if somebody has asked.
@@ -158,54 +175,45 @@ impl<'a> Walk<'a> {
             .flat_map(|name| [name.to_string_lossy(), "/".into()])
             .collect();
         let repository = found.map(|(_, repository)| repository);
-        let is_apfs = is_apfs(top);
-        let tracked = repository.as_ref().filter(|_| !everything);
-        let inside = is_apfs.then_some(prefix.as_str());
-        let tracked = tracked.and_then(|repository| repository.tracked(inside));
         Self {
             context,
             top,
             prefix,
             repository,
-            tracked,
-            is_apfs,
+            tracked: None,
+            is_apfs: is_apfs(top),
             everything,
         }
     }
 
+    fn read_index(&mut self) {
+        let repository = self.repository.as_ref().filter(|_| !self.everything);
+        let inside = self.is_apfs.then_some(self.prefix.as_str());
+        self.tracked = repository.and_then(|repository| repository.tracked(inside));
+    }
+
     fn list(mut self, within: &[ProjectPath]) -> Result<Listed, Refusal> {
+        self.read_index();
         let whole = [ProjectPath::root()];
         let within = if within.is_empty() { &whole } else { within };
-        let mut all = Listed::default();
-        let mut folders = Vec::new();
-        for start in within {
-            if self.context.root().absolute(start).is_file() {
-                all.files.push(start.clone());
-            } else {
-                folders.push(self.start(start));
-            }
-        }
-        let (mut repositories, mut attributes) = (Vec::new(), Vec::new());
-        let look = |folder: Folder, seen: &mut Seen| match self.context.check() {
-            Ok(()) => self.look(&folder, seen),
-            Err(_) => Vec::new(),
-        };
-        for seen in parallel_from(folders, look) {
-            all.files.extend(seen.listed.files);
-            all.ignored.extend(seen.listed.ignored);
-            all.open.extend(seen.listed.open);
-            repositories.extend(seen.repositories);
-            attributes.extend(seen.attributes);
-        }
-        self.context.check()?;
+        let is_file = |path: &&ProjectPath| self.context.root().absolute(path).is_file();
+        let (files, folders): (Vec<_>, Vec<_>) = within.iter().partition(is_file);
+        let folders = folders.into_iter().map(|folder| self.start(folder));
+        let Seen {
+            listed: mut all,
+            repositories,
+            mut attributes,
+        } = self.walk(folders.collect())?;
+        all.files.extend(files.into_iter().cloned());
         all.open.sort_by(|one, other| one.path.cmp(&other.path));
         sort(&mut all.files);
         if !self.everything {
             if let Some(repository) = self.repository.take() {
                 let tracked = self.tracked.take();
                 let is_sure = tracked.as_ref().filter(|tracked| !tracked.blobs.is_empty());
-                let is_sure = is_sure
-                    .is_some_and(|tracked| self.finds_attributes(tracked, within, &mut attributes));
+                let is_sure = is_sure.is_some_and(|tracked| {
+                    self.finds_attributes(tracked, within, &all.closed, &mut attributes)
+                });
                 let texts = self.add_tracked("", tracked, within, &mut all);
                 all.packs = is_sure.then(|| {
                     let (top, prefix) = (self.top.to_owned(), self.prefix.clone());
@@ -216,7 +224,25 @@ impl<'a> Walk<'a> {
                 self.add_tracked(at, repository.tracked(None), within, &mut all);
             }
         }
-        sort(&mut all.ignored);
+        Ok(all)
+    }
+
+    /// Looks into these folders, and into those that lie in them.
+    fn walk(&self, folders: Vec<Folder>) -> Result<Seen, Refusal> {
+        let look = |folder: Folder, seen: &mut Seen| match self.context.check() {
+            Ok(()) => self.look(&folder, seen),
+            Err(_) => Vec::new(),
+        };
+        let mut all = Seen::default();
+        for seen in parallel_from(folders, look) {
+            all.listed.files.extend(seen.listed.files);
+            all.listed.ignored.extend(seen.listed.ignored);
+            all.listed.closed.extend(seen.listed.closed);
+            all.listed.open.extend(seen.listed.open);
+            all.repositories.extend(seen.repositories);
+            all.attributes.extend(seen.attributes);
+        }
+        self.context.check()?;
         Ok(all)
     }
 
@@ -326,7 +352,9 @@ impl<'a> Walk<'a> {
                 || rules
                     .as_ref()
                     .is_some_and(|all| all.ignore(&path, is_folder));
-            if is_folder && exact {
+            if is_folder && exact && ignored && !folder.ignored {
+                seen.listed.closed.push(path);
+            } else if is_folder && exact {
                 inner.push(Folder {
                     path,
                     rules: rules.clone(),
@@ -397,7 +425,6 @@ impl<'a> Walk<'a> {
             .filter(|path| self.context.root().absolute(path).is_file())
             .collect();
         if !more.is_empty() {
-            all.ignored.retain(|path| !more.contains(path));
             all.files.extend(more);
             sort(&mut all.files);
         }
@@ -414,11 +441,13 @@ impl<'a> Walk<'a> {
     }
 
     /// Adds the folders above those of the walk to the ones with [`ATTRIBUTES`]. Is every such file there that Git tracks?
-    /// For one that is not on the disk, Git takes what it has itself.
+    /// For one that is not on the disk, Git takes what it has itself. Those in `closed` folders count only for files that
+    /// lie there too, and none of these gets its text from Git.
     fn finds_attributes(
         &self,
         tracked: &Tracked,
         within: &[ProjectPath],
+        closed: &[String],
         folders: &mut Vec<String>,
     ) -> bool {
         let start = |path: &ProjectPath| match path.as_str() {
@@ -439,7 +468,13 @@ impl<'a> Walk<'a> {
             .filter_map(|file| file.strip_suffix(ATTRIBUTES));
         let mut counting = names.filter(|folder| {
             let is_there = |start: &String| folder.starts_with(start) || start.starts_with(folder);
-            (folder.is_empty() || folder.ends_with('/')) && starts.iter().any(is_there)
+            let is_closed = |closed: &String| {
+                let inside = folder.strip_prefix(closed.as_str());
+                inside.is_some_and(|inside| inside.starts_with('/'))
+            };
+            (folder.is_empty() || folder.ends_with('/'))
+                && starts.iter().any(is_there)
+                && !closed.iter().any(is_closed)
         });
         counting.all(|folder| {
             folders
@@ -457,8 +492,12 @@ impl<'a> Walk<'a> {
             Some(count) => count,
             None => there(full)?.1,
         };
-        if usize::try_from(count) != Ok(entries.len()) {
-            return None;
+        match usize::try_from(count).ok()?.checked_sub(entries.len())? {
+            0 => {}
+            1 if entries.iter().all(|entry| entry.name != PYCACHE) => {
+                entries.insert(0, Entry::of(PYCACHE, Kind::Folder));
+            }
+            _ => return None,
         }
         for entry in &mut entries {
             let (kind, count) = there(&full.join(&entry.name))?;
@@ -495,12 +534,7 @@ fn tracked_in(files: &[String], folder: &str) -> Option<Vec<Entry>> {
             }
             _ => 1,
         }..];
-        entries.push(Entry {
-            name: name.to_owned(),
-            kind,
-            exact: true,
-            entries: None,
-        });
+        entries.push(Entry::of(name, kind));
     }
     (!entries.is_empty()).then_some(entries)
 }
@@ -512,6 +546,17 @@ struct Entry {
     exact: bool,
     /// See [`Folder::entries`].
     entries: Option<u32>,
+}
+
+impl Entry {
+    fn of(name: &str, kind: Kind) -> Self {
+        Self {
+            name: name.to_owned(),
+            kind,
+            exact: true,
+            entries: None,
+        }
+    }
 }
 
 fn read_folder(folder: &Path) -> std::io::Result<Vec<Entry>> {
@@ -697,6 +742,7 @@ mod tests {
     fn folders_with_nothing_but_what_git_tracks() {
         let folders = [
             "same", "more", "ignored", "less", "other", "empty", "inside", "outside", "case",
+            "run", "twice",
         ];
         let project = Project::new(&[(".gitignore", "*.out\n")]);
         let path = |path: &str| project.root().path().join(path);
@@ -708,6 +754,7 @@ mod tests {
         for number in 0..=FEW {
             project.write(&format!("many/{number}.ts"), "");
         }
+        project.write("twice/__pycache__/a.py", "");
         git(&project, "", "init -q");
         git(&project, "", "add .");
         project.write("more/new.ts", "");
@@ -720,11 +767,14 @@ mod tests {
         std::fs::remove_dir_all(path("outside/b")).unwrap();
         project.write("outside/b", "");
         std::fs::rename(path("case/a.ts"), path("case/A.ts")).unwrap();
+        project.write("run/__pycache__/a.pyc", "");
+        project.write("twice/new.ts", "");
 
         let context = project.context();
         assert_eq!(list_in(&context), known_to_git_and_there(&project));
         if cfg!(target_os = "macos") {
-            let walk = Walk::new(&context, false);
+            let mut walk = Walk::new(&context, false);
+            walk.read_index();
             let is_known = |folder: &str| {
                 let start = walk.start(&ProjectPath::of_disk(folder));
                 let known = walk.only_tracked(&start, &path(folder), &format!("{folder}/"));
@@ -733,7 +783,7 @@ mod tests {
             let all = folders.into_iter().chain(["many", "", "less/b", "gone"]);
             assert_eq!(
                 all.filter(|folder| is_known(folder)).collect::<Vec<_>>(),
-                ["same", "less/b"]
+                ["same", "run", "less/b"]
             );
         }
     }
@@ -794,7 +844,8 @@ mod tests {
         slow.is_apfs = false;
         let (slow, quick) = (slow.list(&[]).unwrap(), list(&context, &[], false).unwrap());
         assert_eq!(names(&quick.files), names(&slow.files));
-        assert_eq!(names(&quick.ignored), names(&slow.ignored));
+        let ignored = |listed: &Listed| names(&ignored(&context, listed).unwrap());
+        assert_eq!(ignored(&quick), ignored(&slow));
         assert_eq!(quick.open, slow.open);
         assert_eq!(names(&quick.files), known_to_git_and_there(&project));
     }
@@ -875,36 +926,36 @@ mod tests {
     #[test]
     fn what_a_compiler_reads_although_git_ignores_it() {
         let project = Project::new(&[
-            (
-                ".gitignore",
-                ".nuxt/\n*.gen.d.ts\nnode_modules/\n.venv/\n.dart_tool/\n",
-            ),
+            (".gitignore", ".nuxt/\n*.gen.d.ts\nnode_modules/\n.venv/\n"),
             ("a.d.ts", ""),
             ("b.gen.d.ts", ""),
             (".nuxt/types/c.d.mts", ""),
             (".nuxt/c.ts", ""),
             (".nuxt/tsconfig.json", ""),
             (".nuxt/tsconfig.app.json", ""),
+            (".nuxt/types/tracked.d.ts", ""),
             ("node_modules/d/index.d.ts", ""),
             (".venv/pyvenv.cfg", ""),
             (".venv/lib/e.d.ts", ""),
-            (".dart_tool/package_config.json", ""),
-            (".dart_tool/version", ""),
         ]);
+        git(&project, "", "init -q");
+        git(&project, "", "add -f .nuxt/types/tracked.d.ts");
         let context = project.context();
+        // Nobody has to look into these for the rest.
+        let own = [".gitignore", ".nuxt/types/tracked.d.ts", "a.d.ts"];
+        assert_eq!(list_in(&context), own);
+        let mut closed = list(&context, &[], false).unwrap().closed;
+        closed.sort();
+        assert_eq!(closed, [".nuxt", ".venv"]);
         let Ok(Found::Complete(files)) = context.files() else {
             panic!("everything can be read");
         };
         let ignored = |path: &&ProjectPath| context.is_ignored(path);
         let ignored: Vec<_> = files.items().iter().filter(ignored).cloned().collect();
-        let expected = [
-            ".dart_tool/package_config.json",
-            ".nuxt/tsconfig.json",
-            ".nuxt/types/c.d.mts",
-            "b.gen.d.ts",
-        ];
+        let expected = [".nuxt/tsconfig.json", ".nuxt/types/c.d.mts", "b.gen.d.ts"];
         assert_eq!(names(&ignored), expected);
-        assert_eq!(files.items().len(), expected.len() + 2);
+        assert_eq!(files.items().len(), expected.len() + own.len());
+        assert!(files.items().is_sorted());
     }
 
     #[test]

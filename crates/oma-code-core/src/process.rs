@@ -19,8 +19,9 @@ use crate::{MemoryStatus, Reason, Refusal};
 /// So long lies between two looks at a program.
 pub(crate) const LOOK: Duration = Duration::from_millis(50);
 
-/// Whoever finds the output of a program closed waits at most so long to learn why.
-const PATIENCE: Duration = Duration::from_millis(500);
+/// Whoever finds the output of a program closed waits at most so long to learn why. On a busy computer it can take a while
+/// until the system says how a program ended.
+const PATIENCE: Duration = Duration::from_secs(5);
 
 /// So many bytes are kept from the beginning of what a program complains, and as many from the end.
 const KEPT: usize = 1000;
@@ -82,11 +83,14 @@ impl Process {
     /// it said about that. For whoever finds a pipe to it closed.
     pub fn failure(&self) -> Refusal {
         let begin = Instant::now();
-        while self.end.get().is_none() && begin.elapsed() < PATIENCE {
+        loop {
+            if let Err(refusal) = self.bounds.check() {
+                return refusal;
+            }
+            if self.end.get().is_some() || begin.elapsed() > PATIENCE {
+                break;
+            }
             thread::sleep(LOOK / 10);
-        }
-        if let Err(refusal) = self.bounds.check() {
-            return refusal;
         }
         let name = &self.name;
         let message = match self.end.get() {

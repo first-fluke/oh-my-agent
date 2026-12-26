@@ -333,7 +333,8 @@ impl<'a> World<'a> {
 
     /// All files that the project lists.
     pub fn files(&self) -> &[ProjectPath] {
-        self.files.get_or_init(|| found(self.context.files()))
+        self.files
+            .get_or_init(|| found(self.context.unignored_files()))
     }
 
     /// The packages in the project.

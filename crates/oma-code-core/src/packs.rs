@@ -423,6 +423,12 @@ mod tests {
         // Git tracks it and it is gone: then that one counts which Git has.
         fs::remove_file(project.root().path().join(".gitattributes")).unwrap();
         assert_eq!(packed(&project), [""; 0]);
+        // It lies in a folder that is ignored. Then it says nothing about others, and those there are always opened.
+        let project = place("sub/.gitattributes");
+        project.write(".gitignore", "sub\n");
+        project.write("a.odd", "text");
+        pack(&project, ONE_PACK);
+        assert_eq!(packed(&project), [".gitignore", "a.odd"]);
         // Nobody tracks this one, and Git reads it all the same.
         let project = place("a.ts");
         project.write(".gitignore", ".gitattributes");

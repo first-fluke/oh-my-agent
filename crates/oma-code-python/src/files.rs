@@ -547,7 +547,7 @@ impl<'c> Files<'c> {
     /// All files of the project.
     pub fn all(&self) -> Result<Vec<ProjectPath>, Refusal> {
         // A folder that cannot be listed is named by the search for the name of the question.
-        Ok(match self.context.files()? {
+        Ok(match self.context.unignored_files()? {
             Found::Complete(all) => all.into_items(),
             Found::Incomplete(some) => some.into_items(),
         })
