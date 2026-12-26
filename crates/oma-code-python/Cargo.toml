@@ -10,6 +10,7 @@ publish.workspace = true
 
 [dependencies]
 ignore.workspace = true
+memchr.workspace = true
 oma-code-core.workspace = true
 oma-code-syntax.workspace = true
 oma-code-ty.workspace = true

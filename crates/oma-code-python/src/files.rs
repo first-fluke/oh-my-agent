@@ -1,7 +1,7 @@
 //! The files of a question, each read once.
 
 use std::cell::{OnceCell, RefCell};
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::fs;
 use std::iter;
 use std::path::{Path, PathBuf};
@@ -12,6 +12,8 @@ use oma_code_core::{Context, Found, Language, ProjectPath, Refusal, Unread};
 use oma_code_syntax::Outline;
 use toml::Table;
 
+use crate::mentions::module_path;
+use crate::search_path::{self, Changing};
 use crate::submodules::Further;
 use crate::tokens::{Kind, Tokens, in_name};
 
@@ -21,6 +23,10 @@ pub struct Files<'c> {
     imports: RefCell<HashMap<ProjectPath, Rc<Tokens>>>,
     tables: RefCell<HashMap<ProjectPath, Option<Rc<Table>>>>,
     tree: OnceCell<Tree>,
+    /// The files that can be imported, by the last part of their names.
+    modules: OnceCell<HashMap<String, Vec<ProjectPath>>>,
+    /// Those that can change where Python looks for modules. Somebody has to read all files for that.
+    pub changing: OnceCell<Changing>,
     own_names: OnceCell<HashSet<String>>,
     /// Modules that `ty` got for a file, although the file does not import them itself.
     pub further: RefCell<HashMap<ProjectPath, Further>>,
@@ -192,6 +198,8 @@ pub struct Folder {
     folders: HashMap<String, OnceCell<bool>>,
     /// Which files it has of [`PACKAGE`] and [`PROJECT`].
     settings: Vec<&'static str>,
+    /// Is anything written in its `__init__.py`? In most packages it is empty.
+    is_written: bool,
 }
 
 impl Folder {
@@ -206,7 +214,11 @@ impl Folder {
     }
 
     fn is_package(&self) -> bool {
-        self.files.contains_key("__init__")
+        self.has_file("__init__")
+    }
+
+    pub fn has_file(&self, name: &str) -> bool {
+        self.files.contains_key(name)
     }
 }
 
@@ -466,6 +478,9 @@ impl<'c> Folders<'c> {
             if let Some((name, ending)) = name.rsplit_once('.') {
                 if let Some(ending) = ENDINGS.iter().position(|known| *known == ending) {
                     folder.files.entry(name.to_owned()).or_default()[ending] = true;
+                    let is_empty = |file: fs::Metadata| file.is_file() && file.len() == 0;
+                    let is_written = || !entry.metadata().is_ok_and(is_empty);
+                    folder.is_written |= name == "__init__" && is_written();
                 }
             } else if let Ok(kind) = entry.file_type()
                 && (kind.is_dir() || kind.is_symlink() && entry.path().is_dir())
@@ -510,6 +525,8 @@ impl<'c> Files<'c> {
             imports: RefCell::default(),
             tables: RefCell::default(),
             tree: OnceCell::new(),
+            modules: OnceCell::new(),
+            changing: OnceCell::new(),
             own_names: OnceCell::new(),
             further: RefCell::default(),
             folders: Rc::new(Folders::new(context)),
@@ -573,6 +590,22 @@ impl<'c> Files<'c> {
         let tokens = Rc::new(tokens);
         let mut known = self.tokens.borrow_mut();
         known.entry(path.clone()).or_insert(tokens).clone()
+    }
+
+    /// Can a file change where Python looks for modules, as far as its words say it?
+    pub fn is_changing(&self, path: &ProjectPath) -> bool {
+        if let Some(changing) = self.changing.get() {
+            return changing.has(path);
+        }
+        // Somebody can have given another text than that on disk.
+        if let Some(tokens) = self.tokens.borrow().get(path) {
+            return search_path::is_changing(tokens.source().as_str());
+        }
+        // To open a file takes longer than everything else here.
+        let folder = self.folders.listed(path.folder().as_str());
+        let is_empty = path.name().starts_with("__init__.") && !folder.is_written;
+        let text = (!is_empty).then(|| self.context.read(path).ok()).flatten();
+        text.is_some_and(|text| search_path::is_changing(text.as_str()))
     }
 
     /// All files of the project.
@@ -706,6 +739,35 @@ impl<'c> Files<'c> {
         }
         let tree = Tree::new(&self.all()?);
         Ok(self.tree.get_or_init(|| tree))
+    }
+
+    /// Has anybody listed the files of the project? That takes longer than most definitions.
+    pub fn is_listed(&self) -> bool {
+        self.changing.get().is_some() || self.modules.get().is_some()
+    }
+
+    /// The folders in which the project has a file or a package for this whole module, wherever they lie. This costs much
+    /// less than the tree.
+    pub fn with_module(&self, module: &[&str]) -> Vec<ProjectPath> {
+        let modules = self.modules.get_or_init(|| {
+            let mut modules = HashMap::<_, Vec<_>>::new();
+            let mut files = self.all().unwrap_or_default();
+            files.retain(|file| Language::of(file) == Some(Language::Python));
+            for file in files {
+                let name = module_path(&file).rsplit('/').next().unwrap_or_default();
+                modules.entry(name.to_owned()).or_default().push(file);
+            }
+            modules
+        });
+        let files = module.last().and_then(|name| modules.get(*name));
+        let folders = files.into_iter().flatten().filter_map(|file| {
+            let folder = module_path(file).strip_suffix(&*module.join("/"))?;
+            let is_whole = folder.is_empty() || folder.ends_with('/');
+            ProjectPath::new(folder).ok().filter(|_| is_whole)
+        });
+        // A module can have a stub beside it.
+        let folders: BTreeSet<_> = folders.collect();
+        folders.into_iter().collect()
     }
 
     /// Are the files listed already?

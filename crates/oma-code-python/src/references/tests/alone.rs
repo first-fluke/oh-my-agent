@@ -894,10 +894,15 @@ patch('NAME.total')  # open:total
 patch('NAME.Order.size'), patch('NAME.size'), patch('far.Cart.size'), patch('far.total')
 ";
     let changed = "import sys\nsys.path.insert(0, 'app')\n";
+    let known = paths
+        .replace("open:", "use:")
+        .replace("'NAME.Order.size'", "'NAME'");
     for name in ["stock", "sched"] {
         let [file, inner] = ["app", "app/inner"].map(|folder| format!("{folder}/{name}.py"));
-        let paths = paths.replace("NAME", name);
-        let test = format!("{changed}{paths}");
+        // Python can have read its own module before.
+        let told = if name == "sched" { paths } else { &*known };
+        let [paths, told] = [paths, told].map(|paths| paths.replace("NAME", name));
+        let test = format!("{changed}{told}");
         check(&[(&file, shop), ("test_cart.py", &test)]);
         check(&[(&file, shop), ("test_cart.py", &paths)]);
         check(&[(&inner, shop), ("app/test_cart.py", &paths)]);
@@ -905,11 +910,45 @@ patch('NAME.Order.size'), patch('NAME.size'), patch('far.Cart.size'), patch('far
         let package = ("app/__init__.py", "");
         check(&[package, (&file, shop), ("test_cart.py", &test)]);
         let settings = ("tests/conftest.py", changed);
-        let test = ("tests/far/test_cart.py", &*paths);
+        let test = ("tests/far/test_cart.py", &*told);
         check(&[package, (&file, shop), settings, test]);
+        let test = format!("import sys\nsys.path.insert(0, far)\n{paths}");
+        check(&[package, (&file, shop), ("test_cart.py", &test)]);
         let test = paths.replace("open:", "");
         let shop = "class Cart:\n    size = 1  # is:Cart/size\ncart = Cart()\n";
         check(&[package, (&file, shop), ("test_cart.py", &test)]);
+    }
+}
+
+/// When two files have the name of a module, `sys.path` decides which of them an import means, and a path in a text.
+#[test]
+fn two_files_and_a_folder_that_a_test_puts_in_front() {
+    let shop = |at: &str| {
+        let shop = "class Cart:  # is:Cart@AT\n    size = 1  # is:Cart/size@AT\n";
+        shop.replace("AT", at)
+    };
+    let (root, app) = (shop("root"), shop("app"));
+    let files = [("stock.py", &*root), ("app/stock.py", &*app)];
+    let test = |folder: &str, both: &str| {
+        let test = r"
+from unittest.mock import patch
+import sys
+sys.path.insert(0, FOLDER)
+from stock import Cart  # Cart
+Cart.size  # Cart Cart/size
+patch('stock.Cart.size')  # Cart Cart/size
+def test_cart():
+    import stock
+    stock.Cart  # Cart
+";
+        let test = test.replace(" Cart/size", &both.replace('*', "Cart/size"));
+        let test = test.replace("# Cart", &format!("#{}", both.replace('*', "Cart")));
+        test.replace("FOLDER", folder)
+    };
+    let unknown = test("far", " open:*@root open:*@app");
+    super::check(&[files[0], files[1], ("test_cart.py", &unknown)]);
+    for (folder, both) in [("'app'", " use:*@app"), ("'.'", " use:*@root")] {
+        check(&[files[0], files[1], ("test_cart.py", &test(folder, both))]);
     }
 }
 

@@ -300,6 +300,16 @@ every import, but Python goes by the program that runs. An answer follows Python
 2. the package that the file lies in, then those around it
 3. all other packages of the repository
 
+A file can change where Python looks. The folder of `sys.path.insert(0, folder)` and `monkeypatch.syspath_prepend(folder)`
+comes before all of these, and that of `sys.path.append(folder)` behind them. This counts for an import when the program
+has come there before: in the file itself, in a file that it imports, or in the `__init__.py` of a package around one of
+them. For a test each `conftest.py` above it counts, too, with what that one imports, but the folder of the test stays in
+front. The text has to say which folder it is, as with `Path(__file__).parent / "app"`. When it does not, or when a
+condition or a call decides, nobody knows which one comes first.
+
+Only `references` reads the whole project. Without that an answer looks into fewer files for this: the asked one, each
+`conftest.py`, and what a test or a program imports from the folders around it.
+
 A package with an `__init__.py` hides folders without one, wherever these are. When it says that others share its
 name, as with `pkgutil.extend_path`, each of its modules is searched in this order. A file that imports another module
 with its own name is not that module: `import yaml` in `examples/yaml.py` means the installed package, also for the
@@ -326,6 +336,7 @@ Where Python can take one module or another, every place that depends on it is n
 - one of the repository and one of Python itself, like `secrets`. When `ty` finds the one of the repository, and that
   has what the import takes, it is meant.
 - modules of two packages, when the file lies in neither of them
+- two of the repository, when a file changes `sys.path` in a way that nobody can follow
 
 ## What a value is in Python
 
@@ -373,6 +384,10 @@ of them would cost more than the rest of the answer:
   packages behind it are searched only when a name is missing.
 - `definition` and `references` in Python: the members of the lower class when a value can belong to a class or to one
   made from it. `cart = Order() if new else Cart()` is only a `Cart` for `ty`, so `cart.total` counts as that of `Cart`.
+- Everything about an import in Python: what other files than [these](#which-module-an-import-means-in-python) have done
+  to `sys.path` before, such as a program that puts a folder in front and then imports this file, or a file that an
+  imported one imports. The import counts as if nobody had done it, so it leads to another file with the name when the
+  project has one.
 - `references` in Dart: a use on a value of type `dynamic`, when only a program of somebody else can have both files.
   What the programs of the project can have is said by its `pubspec.yaml` files and its imports. Those of others count
   when both packages can be published, and not when one of them says `publish_to: none` or has no version.

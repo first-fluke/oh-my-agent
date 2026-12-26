@@ -1452,6 +1452,31 @@ mod tests {
         assert_eq!(open, [(2, Why::Undecided)]);
     }
 
+    /// Without the text about the folder nobody finds the one, and the other one is wrong.
+    #[test]
+    fn a_folder_that_a_file_puts_in_front() {
+        let project = Project::new(&[
+            ("cart.py", "def load(): ...\n"),
+            ("app/cart.py", "\ndef load(): ...\n"),
+            ("app/only.py", "def make(): ...\n"),
+            (
+                "a.py",
+                "import sys\nsys.path.insert(0, 'app')\nfrom cart import load\nfrom only import make\n",
+            ),
+            (
+                "b.py",
+                "import sys\nsys.path.insert(0, far)\nfrom cart import load\n",
+            ),
+        ]);
+        let places = [("a.py", "import |load"), ("a.py", "import |make")];
+        let found = all_known(&project, &places);
+        assert_eq!(found, ["app/cart.py:2:5", "app/only.py:1:5"]);
+        let places = [at(&project, "b.py", "import |load")];
+        let (found, open) = parts(definition(&project.context(), &places).unwrap());
+        assert_eq!(shown(&found[0]), "cart.py:1:5");
+        assert_eq!(open[0].message, "`cart` can be cart.py or app/cart.py here");
+    }
+
     /// Only `ty` knows through which modules it gets to a type. One of them imports what two services have.
     #[test]
     fn a_module_behind_a_type() {

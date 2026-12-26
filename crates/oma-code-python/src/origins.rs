@@ -503,14 +503,7 @@ impl<'f> Origins<'f> {
             let (folder, name) = path.rsplit_once('/').unwrap_or(("", path));
             self.files.folders.at(folder, name)
         };
-        let is_changed = LazyCell::new(|| {
-            let settings = self.around.settings(&read.path);
-            let settings = settings
-                .iter()
-                .filter_map(|file| self.files.tokens(file).ok());
-            let mut all = iter::once(Rc::clone(&read.tokens)).chain(settings);
-            all.any(|tokens| changes_path(&tokens))
-        });
+        let is_changed = LazyCell::new(|| self.around.is_moved(&read.path));
         let find = |folder: &str| {
             let (mut there, mut count) = (inside(folder, first), 1);
             while kind(&there)? == Module::Folder {
@@ -591,15 +584,6 @@ fn gives_more(read: &Read) -> bool {
         name => name == "modules",
     };
     !read.made("__getattr__").is_empty() || (0..tokens.len()).any(is_giving)
-}
-
-/// Does a file change the folders in which Python looks for modules?
-fn changes_path(tokens: &Tokens) -> bool {
-    let is_changed = |at: usize| {
-        tokens.is(at, "syspath_prepend")
-            || tokens.is(at, "sys") && tokens.is(at + 1, ".") && tokens.is(at + 2, "path")
-    };
-    (0..tokens.len()).any(is_changed)
 }
 
 /// The one thing that all of these are. Nothing when there is none.
