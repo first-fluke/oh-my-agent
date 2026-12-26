@@ -110,9 +110,11 @@ impl Outline {
         Found::new(symbols.cloned().collect(), self.open())
     }
 
-    /// Every declaration with this name, `total` or `Cart/total`, also inside of functions.
-    pub(crate) fn named(&self, name: &str) -> Found<Vec<Symbol>> {
-        Found::new(self.with_name(name).cloned().collect(), self.open())
+    /// Every declaration with one of these names, `total` or `Cart/total`, also inside of functions.
+    pub(crate) fn named(&self, names: &[impl AsRef<str>]) -> Found<Vec<Symbol>> {
+        let is_named = |symbol: &&Symbol| names.iter().any(|name| symbol.is_called(name.as_ref()));
+        let found = self.symbols.iter().filter(is_named);
+        Found::new(found.cloned().collect(), self.open())
     }
 
     /// Those of them that a name means at first, for a question that needs only the places of their names.
@@ -123,7 +125,7 @@ impl Outline {
     /// For `Cart/total` the place can also hide the end of `Cart`, when it lies between the two.
     pub(crate) fn placed(&self, text: &SourceText, name: &str) -> Found<Vec<Symbol>> {
         let mut found: Vec<_> = self.with_name(name).cloned().collect();
-        prefer_others_to_locals(name, &mut found);
+        prefer_others_to_locals(&[name], &mut found);
         let own = name.rsplit('/').next().unwrap_or(name);
         // `operator ==` can be written with more blanks in it.
         let is_plain = own
@@ -161,10 +163,9 @@ impl Outline {
     }
 
     fn with_name(&self, name: &str) -> impl Iterator<Item = &Symbol> {
-        self.symbols.iter().filter(move |symbol| {
-            let before = symbol.name.strip_suffix(name);
-            before.is_some_and(|before| before.is_empty() || before.ends_with('/'))
-        })
+        self.symbols
+            .iter()
+            .filter(move |symbol| symbol.is_called(name))
     }
 
     /// The one declaration that a question means. `line` decides between several: it is any line from
@@ -206,14 +207,31 @@ impl Outline {
         })
     }
 
-    /// The declarations that a question means, with whole lines of the text. See [`one`](Self::one).
+    /// The declarations that a question means, with whole lines of the text. See [`one`](Self::one). A name that is not
+    /// declared is open as long as another one is.
     pub(crate) fn bodies(
         &self,
         text: &SourceText,
-        name: &str,
+        names: &[impl AsRef<str>],
         line: Option<u32>,
     ) -> Answer<Vec<Body>> {
-        let found = self.choose(name, line)?;
+        let (mut found, mut unknown) = (Vec::new(), Vec::new());
+        for name in names.iter().map(AsRef::as_ref) {
+            match self.choose(name, line) {
+                Ok(named) => {
+                    for symbol in named {
+                        // `total` and `Cart/total` can be the same one.
+                        if !found.contains(&symbol) {
+                            found.push(symbol);
+                        }
+                    }
+                }
+                Err(_) => unknown.push(name),
+            }
+        }
+        if found.is_empty() {
+            return Err(self.declares_no(&unknown));
+        }
         // The lines of a declaration can be wrong when something in it was not understood, or directly in front of it, where its
         // decorators stand. What stands elsewhere does not change them, unless a bracket is missing: then the parser can notice
         // that anywhere behind it.
@@ -226,7 +244,11 @@ impl Outline {
             let is_asked = line.is_some_and(|line| (begin..=last).contains(&line));
             is_asked || found.iter().any(reaches)
         });
-        let open = gaps.map(|gap| self.unread(gap)).collect();
+        let mut open: Vec<_> = gaps.map(|gap| self.unread(gap)).collect();
+        if !unknown.is_empty() {
+            let message = self.declares_no(&unknown).message;
+            open.push(Open::file(self.path.clone(), Why::NoName, message));
+        }
         let body = |symbol: &Symbol| {
             let lines = (symbol.start_line..=symbol.end_line).filter_map(|line| text.line(line));
             Body {
@@ -246,14 +268,19 @@ impl Outline {
                 (symbol.start_line..=symbol.place.at.line()).contains(&line)
             });
         }
-        prefer_others_to_locals(name, &mut found);
+        prefer_others_to_locals(&[name], &mut found);
         prefer(&mut found, |symbol| symbol.name == name);
-        if !found.is_empty() {
-            return Ok(found);
+        if found.is_empty() {
+            return Err(self.declares_no(&[name]));
         }
+        Ok(found)
+    }
+
+    fn declares_no(&self, names: &[&str]) -> Refusal {
         let mut message = format!(
-            "{} declares no `{name}`; parameters, imports and names of loops do not count",
-            self.path
+            "{} declares no `{}`; parameters, imports and names of loops do not count",
+            self.path,
+            names.join("` and no `")
         );
         if let Some(Unread { span, begin }) = self.gaps.iter().min_by_key(|gap| gap.begin) {
             let line = span.from.line();
@@ -263,7 +290,11 @@ impl Outline {
             };
             message += &format!(". Line {line} was not understood, so it can be {there} or behind");
         }
-        Err(Refusal::new(Reason::NoSymbol, message))
+        // `total, pay` and `total|pay` are written like that by those who want both.
+        if names.iter().any(|name| name.contains([',', '|'])) {
+            message += ". Several names are a list and not one text";
+        }
+        Refusal::new(Reason::NoSymbol, message)
     }
 
     /// The places that were not understood.
@@ -294,11 +325,26 @@ fn prefer<S: Borrow<Symbol>>(found: &mut Vec<S>, fits: impl Fn(&Symbol) -> bool)
 }
 
 /// What lies inside of functions counts when it is called with its function, or when nothing else has
-/// the name.
-pub(crate) fn prefer_others_to_locals<S: Borrow<Symbol>>(name: &str, found: &mut Vec<S>) {
-    if !name.contains('/') {
-        prefer(found, |symbol| !is_local(symbol));
-    }
+/// the name. All of these have one of the names.
+pub(crate) fn prefer_others_to_locals<S: Borrow<Symbol>>(
+    names: &[impl AsRef<str>],
+    found: &mut Vec<S>,
+) {
+    let has_others = |name: &str| {
+        let mut others = found
+            .iter()
+            .map(Borrow::borrow)
+            .filter(|one| !is_local(one));
+        others.any(|symbol: &Symbol| symbol.is_called(name))
+    };
+    let names = names.iter().map(AsRef::as_ref);
+    let names: Vec<_> = names
+        .filter(|name| name.contains('/') || !has_others(name))
+        .collect();
+    found.retain(|symbol| {
+        let symbol = symbol.borrow();
+        !is_local(symbol) || names.iter().any(|name| symbol.is_called(name))
+    });
 }
 
 fn is_local(symbol: &Symbol) -> bool {
@@ -445,7 +491,7 @@ function checkout() {
         assert_eq!(chosen(&outline, "b", None), ["2 Function b"]);
         assert_eq!(chosen(&outline, "b", Some(1)), ["1 Method A/b"]);
         // A list has both.
-        let Found::Complete(all) = outline.named("b") else {
+        let Found::Complete(all) = outline.named(&["b"]) else {
             panic!("it is complete");
         };
         assert_eq!(all.items().len(), 2);
@@ -534,7 +580,7 @@ function checkout() {
     fn a_body_has_whole_lines() {
         let outline = outline("a.ts", CART);
         let text = |name, line| {
-            let Ok(Found::Complete(bodies)) = outline.bodies(&SourceText::new(CART), name, line)
+            let Ok(Found::Complete(bodies)) = outline.bodies(&SourceText::new(CART), &[name], line)
             else {
                 panic!("{name} is there and complete");
             };
@@ -547,10 +593,58 @@ function checkout() {
             ["  total(): number {\n    const sum = 1;\n    return sum;\n  }"]
         );
         assert_eq!(text("price", None).len(), 2);
-        let refusal = outline
-            .bodies(&SourceText::new(CART), "nothing", None)
-            .unwrap_err();
-        assert_eq!(refusal.reason, Reason::NoSymbol);
+    }
+
+    #[test]
+    fn several_bodies() {
+        let outline = outline("a.ts", CART);
+        let bodies = |names: &[&str]| {
+            let found = outline.bodies(&SourceText::new(CART), names, None);
+            let (bodies, open) = match found.map_err(|refusal| refusal.message)? {
+                Found::Complete(all) => (all.into_items(), Vec::new()),
+                Found::Incomplete(some) => (some.items().clone(), some.open().to_vec()),
+            };
+            let line =
+                |body: &Body| format!("{} {}", body.symbol.place.at.line(), body.symbol.name);
+            let open = open
+                .into_iter()
+                .map(|open| (open.at, open.why, open.message));
+            Ok::<_, String>((bodies.iter().map(line).collect::<Vec<_>>(), open.collect()))
+        };
+        // In the order of the names, and each once.
+        let names = ["price", "Cart/total", "Cart/size", "size"];
+        let expected = [
+            "14 Order/price",
+            "15 Order/price",
+            "4 Cart/total",
+            "3 Cart/size",
+        ];
+        assert_eq!(
+            bodies(&names),
+            Ok((expected.map(str::to_owned).into(), vec![]))
+        );
+
+        // One that is not there takes nothing away from the others.
+        let (found, open) = bodies(&["gone", "size", "nothing"]).unwrap();
+        assert_eq!(found, ["3 Cart/size"]);
+        let end = "; parameters, imports and names of loops do not count";
+        let message = format!("a.ts declares no `gone` and no `nothing`{end}");
+        assert_eq!(open, [(None, Why::NoName, message)]);
+        for (names, message) in [
+            (&["nothing"][..], format!("a.ts declares no `nothing`{end}")),
+            (
+                &["gone", "nothing"],
+                format!("a.ts declares no `gone` and no `nothing`{end}"),
+            ),
+            (
+                &["size, price"],
+                format!(
+                    "a.ts declares no `size, price`{end}. Several names are a list and not one text"
+                ),
+            ),
+        ] {
+            assert_eq!(bodies(names), Err(message));
+        }
     }
 
     #[test]
@@ -572,7 +666,7 @@ function checkout() {
             ("function pay() {}\nconst = pay;\n", "pay", Some(2), true),
             ("function pay() {}\nconst = pay;\n", "pay", Some(1), false),
         ] {
-            let found = outline("a.ts", text).bodies(&SourceText::new(text), name, line);
+            let found = outline("a.ts", text).bodies(&SourceText::new(text), &[name], line);
             let found = matches!(found, Ok(Found::Incomplete(_)));
             assert_eq!(found, is_open, "{name} in {text}");
         }
@@ -628,8 +722,9 @@ function checkout() {
         };
         let open = &some.open()[0];
         assert_eq!((open.why, open.at.unwrap().line()), (Why::Syntax, 3));
-        assert!(matches!(outline.named("nothing"), Found::Incomplete(_)));
-        let body = |name| outline.bodies(&SourceText::new(text), name, None).unwrap();
+        assert!(matches!(outline.named(&["nothing"]), Found::Incomplete(_)));
+        let body = |name| outline.bodies(&SourceText::new(text), &[name], None);
+        let body = |name| body(name).unwrap();
         assert!(matches!(body("one"), Found::Complete(_)));
         assert!(matches!(body("A"), Found::Incomplete(_)));
         let message = refused(outline.one("nothing", None)).1;

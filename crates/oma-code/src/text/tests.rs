@@ -141,10 +141,10 @@ fn what_is_open_comes_last() {
         Why::Unread,
         "cannot read c.py: Permission denied",
     );
-    let both = vec![open(untyped, "    return x.total()"), open(unread, "")];
+    let one = vec![open(untyped, "    return x.total()")];
+    let both = [one.clone(), vec![open(unread, "")]].concat();
     let some = || Results::Uses(vec![used("b.py", 5, 18, "    return order.total()")]);
-    let expected = "Complete except for 2 places: 1 use in 1 file. What could not be decided is at the end and can \
-        belong to the answer, too. Nothing else is missing.
+    let rest = "
 
 b.py
 5:18:     return order.total()
@@ -152,29 +152,84 @@ b.py
 Open, the type of `x` is not known:
 b.py
 9:18:     return x.total()
-
-Open:
-cannot read c.py: Permission denied
 ";
-    assert_eq!(incomplete(some(), both.clone(), 0), expected);
+    let first = "Complete except for 1 place: 1 use in 1 file. What could not be decided is at the end and can belong to \
+        the answer, too. Nothing else is missing.";
+    assert_eq!(incomplete(some(), one.clone(), 0), format!("{first}{rest}"));
+    let first = "Complete except for 1 place and 1 file: 1 use in 1 file, but cannot read c.py: Permission denied. What \
+        else could not be decided is at the end and can belong to the answer, too. Nothing else is missing.";
+    assert_eq!(
+        incomplete(some(), both.clone(), 0),
+        format!("{first}{rest}")
+    );
     // Then more is missing, and nobody may take it for complete.
-    let cut = incomplete(some(), both.clone(), 7);
-    let first = "INCOMPLETE: 1 use in 1 file, and 7 more that a larger `limit` shows. 2 places could not be decided \
-        and can belong to the answer, too: see the end.";
-    assert_eq!(cut.lines().next(), Some(first));
+    let first = "INCOMPLETE: 1 use in 1 file, and 7 more that a larger `limit` shows, but cannot read c.py: Permission \
+        denied. 1 place could not be decided and can belong to the answer, too: see the end.";
+    assert_eq!(incomplete(some(), both, 7), format!("{first}{rest}"));
 
     // With nothing else to say, these places are all there is to look at.
-    let none = incomplete(Results::Uses(vec![]), both[1..].to_vec(), 0);
+    let none = incomplete(Results::Uses(vec![]), one, 0);
     let expected = "INCOMPLETE: no uses. 1 place could not be decided and can belong to the answer. Look at it:
 
-Open:
-cannot read c.py: Permission denied
+Open, the type of `x` is not known:
+b.py
+9:18:     return x.total()
 ";
     assert_eq!(none, expected);
 
     let cut = Results::Files(vec![path("a.ts"), path("b.ts")]);
     let expected = "INCOMPLETE: 2 files, and 40 more that a larger `limit` shows.\n\na.ts\nb.ts\n";
     assert_eq!(incomplete(cut, vec![], 40), expected);
+}
+
+/// Whoever asks about two folders has the answer for one of them, and reads at once that there is no other.
+#[test]
+fn a_file_that_is_not_there() {
+    let missing = |names: &[&str]| {
+        let missing = names.iter().map(|name| {
+            let message = format!("there is no {name}");
+            open(Open::file(path(name), Why::Unread, message), "")
+        });
+        missing.collect::<Vec<_>>()
+    };
+    let some = || Results::Matches(vec![hit(4, "  total", &[], &[])]);
+    let place = "\n\nsrc/a.ts\n4:3:   total\n";
+    let first = "Complete except for 1 file: 1 matching line in 1 file, but there is no lib. Nothing else is missing.";
+    assert_eq!(
+        incomplete(some(), missing(&["lib"]), 0),
+        format!("{first}{place}")
+    );
+    let first = "INCOMPLETE: 1 matching line in 1 file, and 2 more that a larger `limit` shows, but there is no lib.";
+    assert_eq!(
+        incomplete(some(), missing(&["lib"]), 2),
+        format!("{first}{place}")
+    );
+    let nothing = incomplete(Results::Matches(vec![]), missing(&["lib", "web"]), 0);
+    let first = "INCOMPLETE: no matching lines, but there is no lib, and there is no web.\n";
+    assert_eq!(nothing, first);
+    // More of them would hide what comes behind.
+    let many = incomplete(some(), missing(&["b", "c", "d", "e"]), 0);
+    assert!(
+        many.starts_with("Complete except for 4 files: 1 matching line in 1 file. What could not"),
+        "{many}"
+    );
+    let end = "\n\nOpen:\nthere is no b\nthere is no c\nthere is no d\nthere is no e\n";
+    assert!(many.ends_with(end), "{many}");
+}
+
+/// A name that a file does not declare stands in no line, and all the same it is not the file that is missing.
+#[test]
+fn a_name_that_is_not_there() {
+    let body = Body {
+        symbol: symbol("tax", SymbolKind::Variable, (1, 1), &[]),
+        text: "const tax = 19;".to_owned(),
+    };
+    let message = "src/cart.ts declares no `gone`";
+    let gone = Open::file(path("src/cart.ts"), Why::NoName, message);
+    let said = incomplete(Results::Bodies(vec![body]), vec![open(gone, "")], 0);
+    let first = "Complete except for 1 place: 1 declaration in 1 file, but src/cart.ts declares no `gone`. Nothing else \
+        is missing.";
+    assert_eq!(said.lines().next(), Some(first));
 }
 
 /// What the uses are of comes before the places that nobody could decide.
@@ -191,10 +246,10 @@ fn what_an_answer_is_about() {
     let first = "Complete: 1 use in 1 file. These are the uses of both.\n";
     assert_eq!(text(None, &complete), format!("{first}{places}"));
 
-    let unread = Open::file(path("b.ts"), Why::Unread, "cannot read b.ts");
+    let untyped = Open::at(path("b.ts"), at(1, 1), Why::Untyped, "no type");
     let incomplete = Reply::Incomplete {
         partial: uses(),
-        open: vec![open(unread, "")],
+        open: vec![open(untyped, "total")],
         omitted: 0,
         note,
         excluded: vec![],
@@ -224,7 +279,7 @@ fn a_reason_stands_once() {
     ];
     let ask = |open: &[Shown<Open>]| incomplete(Results::Uses(vec![]), open.to_vec(), 0);
     let expected =
-        "INCOMPLETE: no uses. 8 places could not be decided and can belong to the answer. Look at them:
+        "INCOMPLETE: no uses. 7 places and 1 file could not be decided and can belong to the answer. Look at them:
 
 Open, no type:
 a.ts
@@ -255,7 +310,7 @@ b.ts
     some.extend(more);
     let lines: String = (5..=FEW_OPEN).map(|line| format!(", {line}")).collect();
     let expected = format!(
-        "INCOMPLETE: no uses. {} places could not be decided and can belong to the answer. Look at them:
+        "INCOMPLETE: no uses. {} places and 1 file could not be decided and can belong to the answer. Look at them:
 
 Open, no type:
 a.ts: 1, 2
@@ -269,7 +324,7 @@ a.ts: 9
 Open, no module:
 b.ts: 2
 ",
-        some.len()
+        some.len() - 1
     );
     assert_eq!(ask(&some), expected);
 }
@@ -370,18 +425,28 @@ src/cart.ts
         expected
     );
 
-    let body = Body {
-        symbol: cart.clone(),
-        text: "export class Cart extends Base {\n}".to_owned(),
-    };
-    let expected = "Complete: 1 declaration in 1 file.
+    let tax = symbol("tax", SymbolKind::Variable, (11, 11), &[]);
+    let bodies = vec![
+        Body {
+            symbol: cart,
+            text: "export class Cart extends Base {\n}".to_owned(),
+        },
+        Body {
+            symbol: tax,
+            text: "const tax = 19;".to_owned(),
+        },
+    ];
+    let expected = "Complete: 2 declarations in 1 file.
 
 src/cart.ts
 3-9: exported class Cart
 export class Cart extends Base {
 }
+
+11: variable tax
+const tax = 19;
 ";
-    assert_eq!(complete(Results::Bodies(vec![body])), expected);
+    assert_eq!(complete(Results::Bodies(bodies)), expected);
 
     let found = Shown {
         item: Declaration {
@@ -469,6 +534,20 @@ fn what_a_compiler_says() {
         note: None,
         excluded: vec![path("b.ts"), path("c.ts")],
     };
+    // Nobody has looked at these, so something else is missing.
+    let gone = Open::file(path("d.ts"), Why::Unread, "there is no d.ts");
+    let some = Reply::Incomplete {
+        partial: Results::Diagnostics(all[..1].to_vec()),
+        open: vec![open(gone, "")],
+        omitted: 0,
+        note: None,
+        excluded: vec![path("b.ts")],
+    };
+    let expected = "Complete except for 1 file: 1 error in 1 file, but there is no d.ts.
+The settings of the project exclude these, so nobody looked at them: b.ts
+";
+    let said = text(Some(&question(None)), &some);
+    assert!(said.starts_with(expected), "{said}");
     let said = text(Some(&question(Some("hint"))), &reply(all));
     let expected = "Complete: 2 messages in 1 file.
 The settings of the project exclude these, so nobody looked at them: b.ts, c.ts
@@ -601,6 +680,29 @@ fn more_than_fits() {
         assert!(shown > 150 && text.contains(&more), "{text}");
         assert!(text.len() < MOST + 700, "{}", text.len());
     }
+
+    // That one file has very many of them is no reason to leave it out. The numbers of its lines are what counts.
+    let maybe = |number: u32| {
+        let at = at(number.div_ceil(2), 1 + number % 2);
+        open(Open::at(path("a.js"), at, Why::Untyped, "no type"), "")
+    };
+    for count in [1, 2000] {
+        let maybe = (1..=18_000).map(maybe).collect();
+        let text = incomplete(Results::Uses(uses(count)), maybe, 0);
+        let (_, places) = text.split_once("\nOpen, no type:\n").unwrap();
+        let (places, end) = places.split_once("\n\n… and ").unwrap();
+        let lines = places.lines().flat_map(|line| {
+            let numbers = line.strip_prefix("a.js: ").unwrap().split(", ");
+            numbers.map(|number| number.parse().unwrap())
+        });
+        let lines: Vec<usize> = lines.collect();
+        let shown = lines.len();
+        assert!(shown > 1500, "{text}");
+        assert_eq!(lines, (1..=shown).collect::<Vec<_>>());
+        let more = format!("{} more, and that is too much text.", 18_000 - 2 * shown);
+        assert!(end.starts_with(&more), "{end}");
+        assert!(text.len() < MOST + 700, "{}", text.len());
+    }
 }
 
 #[test]
@@ -611,15 +713,30 @@ fn long_lines_and_long_texts() {
     assert!(short.starts_with("… ä") && short.contains("here") && short.ends_with("ö …"));
     assert!(around(&line, 1).starts_with('ä') && around(&line, 2004).ends_with('ö'));
 
-    let body = |text: String| Body {
-        symbol: symbol("Big", SymbolKind::Class, (1, 5000), &[]),
-        text,
+    let bodies = |numbers: &[usize]| {
+        let body = |lines: &usize| Body {
+            symbol: symbol(&format!("Big{lines}"), SymbolKind::Class, (1, 5000), &[]),
+            text: vec!["  some line"; *lines].join("\n"),
+        };
+        let text = complete(Results::Bodies(numbers.iter().map(body).collect()));
+        assert!(
+            text.ends_with("\n  some line\n") && text.len() < MOST,
+            "{text}"
+        );
+        text.lines().next().unwrap().to_owned()
     };
-    let text = complete(Results::Bodies(vec![body("  some line\n".repeat(5000))]));
-    let first = "INCOMPLETE: 1 declaration in 1 file. The text is too long and stops in the middle, the file \
-        has the rest.";
-    assert_eq!(text.lines().next(), Some(first));
-    assert!(text.ends_with("\n  some line\n") && text.len() < MOST);
+    let cut = "The text of `Big5000` is too long and stops in the middle, the file has the rest.";
+    let first = "Only the first is here, because all are too much text. Ask for the others in another call.";
+    for (numbers, expected) in [
+        (&[5000][..], format!("1 declaration in 1 file. {cut}")),
+        (&[1000, 5000], format!("2 declarations in 1 file. {first}")),
+        (
+            &[5000, 1000],
+            format!("2 declarations in 1 file. {first} {cut}"),
+        ),
+    ] {
+        assert_eq!(bodies(numbers), format!("INCOMPLETE: {expected}"));
+    }
 
     let whole = hit(1, &["  row"; 5000].join("\n"), &[], &[]);
     let text = complete(Results::Matches(vec![whole]));

@@ -70,6 +70,7 @@ const GLOBS: Field = field(
 const IGNORED: Field = field("ignored", Kind::Switch, "Also files that Git ignores");
 const LIMIT: Field = field("limit", Kind::Number, "At most so many results");
 const NAME: &str = "`total`, or with what encloses it `Cart/total`";
+const NAMES: &str = "One or several, each like `total`, or with what encloses it `Cart/total`";
 
 /// The operation `definitions` is not among them: it is for programs, which ask about many places at once.
 pub const OFFERS: &[Offer] = &[
@@ -109,9 +110,9 @@ pub const OFFERS: &[Offer] = &[
         operation: "symbols",
         title: "Find declarations",
         help: "Lists what a file declares, with `path`, or finds declarations by `name` in the whole project. \
-               With both, it finds the name in that file",
+               With both, it finds the names in that file",
         fields: &[
-            field("name", Kind::Text, NAME),
+            field("name", Kind::Texts, NAMES),
             field("path", Kind::Text, "The file"),
             LIMIT,
         ],
@@ -119,15 +120,15 @@ pub const OFFERS: &[Offer] = &[
     },
     Offer {
         operation: "body",
-        title: "Read a declaration",
-        help: "Shows the whole text of one function, class or other declaration",
+        title: "Read declarations",
+        help: "Shows the whole text of functions, classes and other declarations of a file, several in one call",
         fields: &[
             PATH,
-            needed("name", Kind::Text, NAME),
+            needed("name", Kind::Texts, NAMES),
             field(
                 "line",
                 Kind::Number,
-                "Its line, if the file declares this name several times",
+                "For one name: its line, if the file declares it several times",
             ),
         ],
         words: &["path", "name"],
@@ -230,8 +231,8 @@ impl Offer {
         })
     }
 
-    /// The question that a call of this tool means. What a model often writes for "nothing" and for a list
-    /// with one item is understood as well.
+    /// The question that a call of this tool means. What a model often writes for "nothing" is understood as well,
+    /// and one text and a list with one text are the same.
     pub fn question(&self, arguments: Value) -> Result<Question, Refusal> {
         let invalid = |message: String| Refusal::new(Reason::InvalidQuestion, message);
         let mut fields = match arguments {
@@ -241,11 +242,14 @@ impl Offer {
         };
         fields.retain(|_, value| !value.is_null());
         for field in self.fields {
-            if field.kind == Kind::Texts
-                && let Some(value) = fields.get_mut(field.name).filter(|value| value.is_string())
-            {
-                *value = Value::Array(vec![value.take()]);
-            }
+            let Some(value) = fields.get_mut(field.name) else {
+                continue;
+            };
+            *value = match (field.kind, value.take()) {
+                (Kind::Texts, Value::String(one)) => json!([one]),
+                (Kind::Text, Value::Array(mut one)) if one.len() == 1 => one.remove(0),
+                (_, value) => value,
+            };
         }
         if fields.contains_key("operation") {
             return Err(invalid("unknown field `operation`".to_owned()));
@@ -340,17 +344,18 @@ mod tests {
             Offer::find("code_body").unwrap().tool(),
             json!({
                 "name": "code_body",
-                "title": "Read a declaration",
-                "description": "Shows the whole text of one function, class or other declaration",
+                "title": "Read declarations",
+                "description": "Shows the whole text of functions, classes and other declarations of a file, several \
+                                in one call",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
                         "path": { "type": "string", "description": "The file" },
-                        "name": { "type": "string", "description": NAME },
+                        "name": { "type": "array", "items": { "type": "string" }, "description": NAMES },
                         "line": {
                             "type": "integer",
                             "minimum": 1,
-                            "description": "Its line, if the file declares this name several times",
+                            "description": "For one name: its line, if the file declares it several times",
                         },
                     },
                     "required": ["path", "name"],
@@ -376,6 +381,17 @@ mod tests {
             (vec!["*.ts".to_owned()], vec![])
         );
         assert!(files.question(Value::Null).is_ok());
+        // `name` is a list for some tools, and one text for the others.
+        for tool in ["code_body", "code_references"] {
+            let ask = |name: Value| {
+                let tool = Offer::find(tool).unwrap();
+                tool.question(json!({ "path": "a.ts", "name": name }))
+            };
+            assert!(ask(json!("total")).is_ok(), "{tool}");
+            assert_eq!(ask(json!("total")), ask(json!(["total"])), "{tool}");
+            let several = ask(json!(["total", "tax"]));
+            assert_eq!(several.is_ok(), tool == "code_body", "{several:?}");
+        }
         for (wrong, why) in [
             (
                 json!({ "glob": "*.ts" }),

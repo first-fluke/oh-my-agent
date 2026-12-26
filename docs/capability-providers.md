@@ -252,8 +252,8 @@ on disk now. It writes nothing into the project, and no question needs the netwo
 | --- | --- | --- |
 | `code_search` | The lines that match a pattern | Every text file |
 | `code_files` | The files of the project, by pattern and folder | Every file |
-| `code_symbols` | What a file declares, or where a name is declared | TypeScript, JavaScript, Python, Dart |
-| `code_body` | The text of one declaration | The same |
+| `code_symbols` | What a file declares, or where names are declared | TypeScript, JavaScript, Python, Dart |
+| `code_body` | The text of one or several declarations of a file | The same |
 | `code_definition` | Where the name at a place is declared | The same |
 | `code_references` | Every use of a symbol, also under another name | The same |
 | `code_diagnostics` | What the compiler says about files | The same |

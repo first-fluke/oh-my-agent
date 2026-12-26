@@ -3,7 +3,7 @@
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
-use crate::{ProjectPath, Reason, Refusal};
+use crate::{Answer, Found, Open, ProjectPath, Reason, Refusal, Why};
 
 /// The folder of the project, absolute and without links on the way.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -58,6 +58,42 @@ impl Root {
                 format!("{written} lies outside of {}", self.0.display()),
             )
         })
+    }
+
+    /// The same for several. One that does not exist takes nothing away from the others: it is open.
+    ///
+    /// # Errors
+    /// None of them exists, or one lies outside of the project.
+    pub fn locate_all(&self, written: &[String]) -> Answer<Vec<ProjectPath>> {
+        let (mut found, mut gone) = (Vec::new(), Vec::new());
+        for written in written {
+            match self.locate(written) {
+                Ok(path) => found.push(path),
+                Err(refusal) if refusal.reason == Reason::NoSuchFile => {
+                    gone.push(self.name_of(written).ok_or(refusal)?);
+                }
+                Err(refusal) => return Err(refusal),
+            }
+        }
+        if found.is_empty() && !gone.is_empty() {
+            let gone: Vec<_> = gone.iter().map(ProjectPath::to_string).collect();
+            let message = format!("there is no {}", gone.join(" and no "));
+            return Err(Refusal::new(Reason::NoSuchFile, message));
+        }
+        let open = gone.into_iter().map(|path| {
+            let message = format!("there is no {path}");
+            Open::file(path, Why::Unread, message)
+        });
+        Ok(Found::new(found, open.collect()))
+    }
+
+    /// What a path in a question is called in the project, also when nothing is there. Nothing when it leads out.
+    pub fn name_of(&self, written: &str) -> Option<ProjectPath> {
+        let full = self.0.join(written);
+        // The part that exists can be spelled in another way than the root.
+        let mut above = full.ancestors();
+        let (above, real) = above.find_map(|above| Some((above, real(above).ok()?)))?;
+        self.relative(&real.join(full.strip_prefix(above).ok()?))
     }
 }
 
@@ -126,6 +162,55 @@ mod tests {
         assert_eq!(inner.relative(project.root().path()), None);
         let file = project.root().path().join("a/b.ts");
         assert_eq!(Root::open(&file).unwrap_err().reason, Reason::NoSuchFile);
+    }
+
+    #[test]
+    fn what_is_missing_among_several() {
+        let project = Project::new(&[("a/b.ts", ""), ("c.ts", "")]);
+        let root = project.root();
+        let outside = root.path().parent().unwrap().join("gone.ts");
+        let full = root.absolute(&ProjectPath::new("a/gone").unwrap());
+        let locate = |written: &[&str]| {
+            let written: Vec<_> = written.iter().map(|path| (*path).to_owned()).collect();
+            let names = |paths: &[ProjectPath]| {
+                let names: Vec<_> = paths.iter().map(ProjectPath::to_string).collect();
+                names.join(", ")
+            };
+            match root.locate_all(&written) {
+                Ok(Found::Complete(all)) => names(all.items()),
+                Ok(Found::Incomplete(some)) => {
+                    let open = some.open().iter();
+                    let open = open.map(|open| format!("; {}: {}", open.path, open.message));
+                    names(some.items()) + &open.collect::<String>()
+                }
+                Err(refusal) => format!("{:?}: {refusal}", refusal.reason),
+            }
+        };
+        for (written, expected) in [
+            (&[][..], ""),
+            (&["c.ts", "a"], "c.ts, a"),
+            (&["gone/x", "a"], "a; gone/x: there is no gone/x"),
+            // It is named from the root, however it was written.
+            (
+                &["c.ts", full.to_str().unwrap()],
+                "c.ts; a/gone: there is no a/gone",
+            ),
+            (&["c.ts", "./gone/../a/d"], "c.ts; a/d: there is no a/d"),
+            (
+                &["gone", "a/gone"],
+                "NoSuchFile: there is no gone and no a/gone",
+            ),
+        ] {
+            assert_eq!(locate(written), expected);
+        }
+        // Whatever leads out of the project is no small mistake.
+        for out in ["..", "../gone.ts", outside.to_str().unwrap()] {
+            let refused = locate(&["c.ts", out]);
+            assert!(
+                refused.starts_with("OutsideProject: ") || refused.starts_with("NoSuchFile: "),
+                "{refused}"
+            );
+        }
     }
 
     #[test]

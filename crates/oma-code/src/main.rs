@@ -55,10 +55,10 @@ impl Experts for Crates {
     fn find(
         &self,
         context: &Context,
-        name: &str,
+        names: &[String],
         within: Option<&ProjectPath>,
     ) -> Answer<Vec<Symbol>> {
-        oma_code_syntax::find(context, name, within)
+        oma_code_syntax::find(context, names, within)
     }
 
     fn find_places(
@@ -70,14 +70,14 @@ impl Experts for Crates {
         oma_code_syntax::find_places(context, name, path)
     }
 
-    fn body(
+    fn bodies(
         &self,
         context: &Context,
         path: &ProjectPath,
-        name: &str,
+        names: &[String],
         line: Option<u32>,
     ) -> Answer<Vec<Body>> {
-        oma_code_syntax::body(context, path, name, line)
+        oma_code_syntax::bodies(context, path, names, line)
     }
 }
 

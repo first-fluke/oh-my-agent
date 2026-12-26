@@ -1,6 +1,6 @@
 //! What can be asked. The same fields are the options of the command line and the input of the MCP tools.
 
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 
 use crate::{Position, Reason, Refusal, Severity};
 
@@ -85,25 +85,43 @@ pub struct Files {
     pub limit: Option<usize>,
 }
 
-/// Declarations: all of a file, or those with a name in the whole project or in one file.
+/// Declarations: all of a file, or those with some names in the whole project or in one file.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields, rename_all = "camelCase")]
 pub struct Symbols {
-    /// `total`, or with what encloses it `Cart/total`.
-    pub name: Option<String>,
+    /// Each is `total`, or with what encloses it `Cart/total`.
+    #[serde(deserialize_with = "one_or_several")]
+    pub name: Vec<String>,
     pub path: Option<String>,
     pub limit: Option<usize>,
 }
 
-/// The text of a declaration.
+/// The text of declarations in one file.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub struct Body {
     pub path: String,
-    pub name: String,
-    /// The line of the declaration, when several in the file have this name.
+    /// As in [`Symbols`].
+    #[serde(deserialize_with = "one_or_several")]
+    pub name: Vec<String>,
+    /// The line of the declaration, when several in the file have this name. It needs one name alone.
     #[serde(default)]
     pub line: Option<u32>,
+}
+
+/// A name alone is a list, too.
+fn one_or_several<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Vec<String>, D::Error> {
+    #[derive(Deserialize)]
+    #[serde(untagged, expecting = "`name` has to be a text or a list of texts")]
+    enum Names {
+        One(String),
+        Several(Vec<String>),
+    }
+    Ok(match Option::deserialize(deserializer)? {
+        None => Vec::new(),
+        Some(Names::One(name)) => vec![name],
+        Some(Names::Several(names)) => names,
+    })
 }
 
 /// Where the name at a place is declared.
@@ -194,6 +212,38 @@ pub enum Target<'a> {
     Place(Position),
 }
 
+impl Symbols {
+    /// The names; none when it is about all declarations of a file.
+    ///
+    /// # Errors
+    /// The fields say neither.
+    pub fn names(&self) -> Result<&[String], Refusal> {
+        if self.name.iter().any(String::is_empty) || self.name.is_empty() && self.path.is_none() {
+            let message = "say which: with `name`, or all of a file with `path`";
+            return Err(Refusal::new(Reason::InvalidQuestion, message));
+        }
+        Ok(&self.name)
+    }
+}
+
+impl Body {
+    /// The names, at least one.
+    ///
+    /// # Errors
+    /// There is none, or `line` cannot say which one it is about.
+    pub fn names(&self) -> Result<&[String], Refusal> {
+        let message = match &*self.name {
+            [] => "say which declaration: with `name`",
+            names if names.iter().any(String::is_empty) => "one `name` is empty",
+            [_, _, ..] if self.line.is_some() => {
+                "`line` decides between several declarations with one name, so it needs one name alone"
+            }
+            names => return Ok(names),
+        };
+        Err(Refusal::new(Reason::InvalidQuestion, message))
+    }
+}
+
 impl References {
     /// # Errors
     /// The fields name no symbol.
@@ -276,6 +326,51 @@ mod tests {
             read(r#"{"operation":"status"}"#),
             Ok(Question::Status(Status {}))
         );
+    }
+
+    #[test]
+    fn several_names_in_one_question() {
+        let body = |fields: &str| {
+            let question = read(&format!(r#"{{"operation":"body","path":"a.ts"{fields}}}"#))?;
+            let Question::Body(asked) = question else {
+                panic!("{question:?}");
+            };
+            let names = asked.names().map(<[String]>::to_vec);
+            names.map_err(|refusal| refusal.message)
+        };
+        let names = |names: &[&str]| Ok(names.iter().map(|name| (*name).to_owned()).collect());
+        assert_eq!(body(r#","name":"pay""#), names(&["pay"]));
+        assert_eq!(body(r#","name":["pay"],"line":3"#), names(&["pay"]));
+        assert_eq!(
+            body(r#","name":["Cart/total","pay"]"#),
+            names(&["Cart/total", "pay"])
+        );
+        for (fields, why) in [
+            (r#","name":[]"#, "say which declaration"),
+            (r#","name":["pay",""]"#, "one `name` is empty"),
+            (
+                r#","name":["pay","total"],"line":3"#,
+                "needs one name alone",
+            ),
+            ("", "missing field `name`"),
+            (r#","name":3"#, "a text or a list of texts"),
+            (r#","name":["pay",3]"#, "a text or a list of texts"),
+        ] {
+            let message = body(fields).unwrap_err();
+            assert!(message.contains(why), "{fields}: {message}");
+        }
+
+        let symbols = |fields: &str| {
+            let question = read(&format!(r#"{{"operation":"symbols"{fields}}}"#)).unwrap();
+            let Question::Symbols(asked) = question else {
+                panic!("{question:?}");
+            };
+            asked.names().map(<[String]>::len).ok()
+        };
+        assert_eq!(symbols(r#","name":["pay","total"]"#), Some(2));
+        assert_eq!(symbols(r#","path":"a.ts","name":null"#), Some(0));
+        assert_eq!(symbols(r#","path":"a.ts","name":"""#), None);
+        assert_eq!(symbols(""), None);
     }
 
     #[test]

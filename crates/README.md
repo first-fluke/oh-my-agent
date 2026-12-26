@@ -179,6 +179,7 @@ what lies free, `free_mb()`: `ty` before it begins anew, and `tsrs` before it fo
 
 ```sh
 oma-code references src/cart.ts Cart/total
+oma-code body src/cart.ts Cart/total pay
 oma-code search 'total\(' src --globs '*.ts' --ignore-case
 echo '{"operation": "search", "pattern": "total"}' | oma-code ask --project ../shop
 ```
@@ -231,9 +232,17 @@ shop/report.py
 9:18:     return order.total()
 ```
 
-Up to 20 such places come with their line. Of more there is one line for each file: `shop/report.py: 9, 14, 30`.
+Up to 20 such places come with their line. Of more there is one line for each file: `shop/report.py: 9, 14, 30`. A file
+with more than 100 of them has several, because what does not fit is left out line by line.
 A `limit` holds for what was found and also for these places. Without anything that is certain the reply is
 called incomplete.
+
+What is missing as a whole stands in the first line, up to 3 of it. One path that does not exist, or one name
+among several that the file does not declare, takes nothing away from the others:
+
+```
+Complete except for 1 file: 1 matching line in 1 file, but there is no lib. Nothing else is missing.
+```
 
 It has at most 32,000 bytes, because hosts cut off what is longer and do not say so. What does not fit is
 counted, the reply is called incomplete, and it says how to see the rest.
@@ -251,6 +260,11 @@ the tests hold the program to them. Every reply has a `status`:
 
 An answer to `diagnostics` can also have `excluded`: files of the question that the settings of the project
 leave out, so nobody looked at them.
+
+`symbols` and `body` take one `name` or a list of them, and answer for all in one pass; the texts of `body` come in
+the order of the names. A name that the file does not declare is one of the `open` places, and so is a path in `paths`
+that does not exist. When nothing of it is there, the reply is a refusal, as for one alone. That nothing in the project
+has a name is an answer: `symbols` says it in a `note` when the other names are there.
 
 One to `references` can have a `note`, which names what the uses are of when the question does not say it. In a
 pattern, `{ title }` in TypeScript and `:final title` in Dart take a property and make a variable, and `item.title`

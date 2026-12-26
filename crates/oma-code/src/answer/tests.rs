@@ -65,7 +65,7 @@ impl Experts for Toy {
     fn find(
         &self,
         context: &Context,
-        name: &str,
+        names: &[String],
         within: Option<&ProjectPath>,
     ) -> Answer<Vec<Symbol>> {
         let mut found = Found::new(vec![], vec![]);
@@ -73,8 +73,7 @@ impl Experts for Toy {
             || items(&context.files().unwrap()).clone(),
             |path| vec![path.clone()],
         ) {
-            let end = format!("/{name}");
-            let named = |symbol: &Symbol| symbol.name == name || symbol.name.ends_with(&end);
+            let named = |symbol: &Symbol| names.iter().any(|name| symbol.is_called(name));
             let here = self.outline(context, &path)?;
             found = found.join(here.map(|mut symbols| {
                 symbols.retain(named);
@@ -91,21 +90,21 @@ impl Experts for Toy {
         name: &str,
         path: &ProjectPath,
     ) -> Answer<Vec<Symbol>> {
-        let found = self.find(context, name, Some(path))?;
+        let found = self.find(context, &[name.to_owned()], Some(path))?;
         Ok(match items(&found).as_slice() {
             [] => found,
             some => Found::new(some.to_vec(), vec![]),
         })
     }
 
-    fn body(
+    fn bodies(
         &self,
         context: &Context,
         path: &ProjectPath,
-        name: &str,
+        names: &[String],
         _: Option<u32>,
     ) -> Answer<Vec<Body>> {
-        let found = self.find(context, name, Some(path))?;
+        let found = self.find(context, names, Some(path))?;
         Ok(found.map(|symbols| {
             let text = |symbol: &Symbol| context.line(path, symbol.place.at).unwrap();
             let body = |symbol: Symbol| Body {
@@ -620,22 +619,47 @@ fn symbols_and_bodies() {
     assert_eq!(all, ["Order", "Order/total", "Refund/total", "pay"]);
     let named = names(json!({"operation": "symbols", "name": "total"}));
     assert_eq!(named, ["Order/total", "Refund/total"]);
-    let body = ask(
-        &shop,
-        json!({"operation": "body", "path": "shop/order.py", "name": "pay"}),
-    );
-    assert_eq!(body["result"][0]["text"], "def pay");
+    let named = names(json!({"operation": "symbols", "name": ["pay", "Order/total"]}));
+    assert_eq!(named, ["Order/total", "pay"]);
+    let body = |name: Value| {
+        let question = json!({"operation": "body", "path": "shop/order.py", "name": name});
+        let texts = ask(&shop, question)["result"].take();
+        let texts = texts.as_array().unwrap().iter();
+        texts
+            .map(|body| body["text"].as_str().unwrap().to_owned())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(body(json!("pay")), ["def pay"]);
+    assert_eq!(body(json!(["Order", "pay"])), ["def Order", "def pay"]);
     for wrong in [
         json!({"operation": "symbols"}),
         json!({"operation": "symbols", "name": ""}),
+        json!({"operation": "body", "path": "shop/order.py", "name": []}),
+        json!({"operation": "body", "path": "shop/order.py", "name": ["Order", "pay"], "line": 1}),
     ] {
         assert_eq!(refused(&ask(&shop, wrong)).0, "invalidQuestion");
     }
-    let none = ask(
-        &shop,
-        json!({"operation": "body", "path": "shop/order.py", "name": "Pay"}),
-    );
-    assert_eq!(refused(&none).0, "noSymbol");
+}
+
+/// That nothing is called so is an answer. Among several names nobody sees it, unless it is said.
+#[test]
+fn a_name_that_nothing_has() {
+    let shop = shop();
+    let note = |name: Value, limit: usize| {
+        let mut reply = ask(
+            &shop,
+            json!({"operation": "symbols", "name": name, "limit": limit}),
+        );
+        reply["note"].take()
+    };
+    let said = "None of them is called `tax` or `Order/pay`";
+    assert_eq!(note(json!(["pay", "tax", "Order/pay"]), 9), said);
+    // The first line says already that there are none.
+    for nothing in [json!("tax"), json!(["tax", "Order/pay"])] {
+        assert_eq!(note(nothing, 9), Value::Null);
+    }
+    // This one is there, and only the limit hides it.
+    assert_eq!(note(json!(["Order", "pay"]), 1), Value::Null);
 }
 
 /// What a file declares may stand in the part that nobody could read.
@@ -710,6 +734,42 @@ fn what_a_compiler_finds() {
     let baseline = json!([{"path": "b/d.ts", "text": ""}]);
     let elsewhere = check(json!({"paths": ["a.py"], "baseline": baseline}));
     assert_eq!(refused(&elsewhere).0, "invalidQuestion");
+}
+
+/// One path that nobody can say anything about takes nothing away from the others.
+#[test]
+fn a_file_that_is_gone_among_others() {
+    let project = Project::new(&[("a.py", "wrong"), ("b/c.ts", "wrong"), ("d.md", "")]);
+    let check = |mut question: Value| {
+        question["operation"] = "diagnostics".into();
+        let mut reply = ask(&project, question);
+        if reply["status"] == "refused" {
+            return vec![reply["reason"].take().to_string()];
+        }
+        assert_eq!(reply["status"], "incomplete");
+        let found = reply["partial"].as_array().unwrap().iter();
+        let found = found.map(|found| found["path"].to_string());
+        let open = reply["open"].as_array().unwrap().iter();
+        let open = open.map(|open| open["message"].to_string());
+        found.chain(open).collect()
+    };
+    let gone = r#""there is no b/gone.ts""#;
+    let strange = r#""no compiler here looks at d.md""#;
+    let paths = json!(["b", "d.md", "b/gone.ts", "a.py"]);
+    let expected = [r#""a.py""#, r#""b/c.ts""#, gone, strange];
+    assert_eq!(check(json!({"paths": paths})), expected);
+    // Nothing is left that a compiler looks at.
+    let none = json!({"paths": ["b/gone.ts", "d.md"]});
+    assert_eq!(check(none), [r#""unsupported""#]);
+
+    // The hook of an agent sends the text that a file had before, and the file can be deleted since then.
+    let since = |paths: Value| {
+        let baseline = json!([{"path": "b/gone.ts", "text": "wrong"}]);
+        check(json!({"paths": paths, "baseline": baseline}))
+    };
+    assert_eq!(since(json!(["a.py", "b/gone.ts"])), [r#""a.py""#, gone]);
+    assert_eq!(since(json!(["b/gone.ts"])), [r#""noSuchFile""#]);
+    assert_eq!(since(json!(["a.py"])), [r#""noSuchFile""#]);
 }
 
 #[test]

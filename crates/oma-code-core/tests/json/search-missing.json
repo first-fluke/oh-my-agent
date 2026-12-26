@@ -1,0 +1,29 @@
+{
+  "question": {
+    "operation": "search",
+    "pattern": "pay",
+    "paths": [
+      "src/checkout.ts",
+      "lib"
+    ]
+  },
+  "reply": {
+    "status": "incomplete",
+    "partial": [
+      {
+        "path": "src/checkout.ts",
+        "line": 3,
+        "column": 17,
+        "text": "export function pay(cart: Cart): number {"
+      }
+    ],
+    "open": [
+      {
+        "path": "lib",
+        "why": "unread",
+        "message": "there is no lib"
+      }
+    ],
+    "omitted": 0
+  }
+}

@@ -34,20 +34,22 @@ pub enum Results {
 pub trait Experts {
     fn engine(&self, language: Language) -> &dyn Engine;
     fn outline(&self, context: &Context, path: &ProjectPath) -> Answer<Vec<Symbol>>;
+    /// The declarations with one of these names.
     fn find(
         &self,
         context: &Context,
-        name: &str,
+        names: &[String],
         within: Option<&ProjectPath>,
     ) -> Answer<Vec<Symbol>>;
-    /// The same in one file, for a question that needs only the places of the names.
+    /// Those with one name in one file, for a question that needs only the places of the names.
     fn find_places(&self, context: &Context, name: &str, path: &ProjectPath)
     -> Answer<Vec<Symbol>>;
-    fn body(
+    /// A name that the file does not declare is open, unless it declares none of them.
+    fn bodies(
         &self,
         context: &Context,
         path: &ProjectPath,
-        name: &str,
+        names: &[String],
         line: Option<u32>,
     ) -> Answer<Vec<Body>>;
 }
@@ -117,7 +119,7 @@ impl<'a> Desk<'a> {
             Question::Search(asked) => search::search(self.context, asked)?.map(Results::Matches),
             Question::Files(asked) => search::files(self.context, asked)?.map(Results::Files),
             Question::Symbols(asked) => self.symbols(asked)?.map(Results::Symbols),
-            Question::Body(asked) => self.body(asked)?.map(Results::Bodies),
+            Question::Body(asked) => self.bodies(asked)?.map(Results::Bodies),
             Question::Definition(asked) => self.definition(asked)?.map(Results::Declarations),
             Question::Definitions(asked) => self.definitions(asked)?.map(Results::Lists),
             Question::References(asked) => self.references(asked)?.map(Results::Uses),
@@ -161,28 +163,30 @@ impl<'a> Desk<'a> {
         }
     }
 
-    fn symbols(&self, asked: &question::Symbols) -> Answer<Vec<Symbol>> {
+    fn symbols(&mut self, asked: &question::Symbols) -> Answer<Vec<Symbol>> {
+        let names = asked.names()?;
         let within = asked.path.as_deref().map(|written| self.source(written));
         let within = within.transpose()?.map(|(path, _)| path);
-        let found = match (asked.name.as_deref(), &within) {
-            (Some(""), _) | (None, None) => Err(invalid(
-                "say which: with `name`, or all of a file with `path`",
-            )),
-            (Some(name), within) => self.experts.find(self.context, name, within.as_ref()),
-            (None, Some(path)) => self.experts.outline(self.context, path),
+        let found = match (names, &within) {
+            ([], Some(path)) => self.experts.outline(self.context, path),
+            (names, within) => self.experts.find(self.context, names, within.as_ref()),
         }?;
+        let is_there = |name: &&String| {
+            let mut found = items(&found).iter();
+            found.any(|symbol| symbol.is_called(name))
+        };
+        let (known, unknown): (Vec<_>, Vec<_>) = names.iter().partition(is_there);
+        if !known.is_empty() && !unknown.is_empty() {
+            let unknown: Vec<_> = unknown.iter().map(|name| format!("`{name}`")).collect();
+            self.note = Some(format!("None of them is called {}", unknown.join(" or ")));
+        }
         Ok(found.cut(asked.limit.unwrap_or(usize::MAX)))
     }
 
-    fn body(&self, asked: &question::Body) -> Answer<Vec<Body>> {
+    fn bodies(&self, asked: &question::Body) -> Answer<Vec<Body>> {
+        let names = asked.names()?;
         let (path, _) = self.source(&asked.path)?;
-        let found = self
-            .experts
-            .body(self.context, &path, &asked.name, asked.line)?;
-        match found {
-            Found::Complete(all) if all.items().is_empty() => Err(not_declared(&path, &asked.name)),
-            found => Ok(found),
-        }
+        self.experts.bodies(self.context, &path, names, asked.line)
     }
 
     fn definition(&mut self, asked: &question::Definition) -> Answer<Vec<Shown<Declaration>>> {
@@ -245,9 +249,7 @@ impl<'a> Desk<'a> {
             Reason::Unsupported => Why::Undecided,
             _ => return Err(refusal),
         };
-        let path = ProjectPath::new(written).ok();
-        let path = path.or_else(|| self.context.root().relative(Path::new(written)));
-        match path {
+        match self.context.root().name_of(written) {
             Some(path) => Ok(Open::at(path, at, why, refusal.message)),
             // Outside of the project, where a place has no name for the reply.
             None => Err(refusal),
@@ -292,7 +294,10 @@ impl<'a> Desk<'a> {
     ) -> Answer<Vec<Symbol>> {
         let found = match language {
             // Its engine takes from the parser also in what a name lies, and behind a mistake that can be wrong.
-            Language::Python => self.experts.find(self.context, name, Some(path)),
+            Language::Python => {
+                let names = [name.to_owned()];
+                self.experts.find(self.context, &names, Some(path))
+            }
             // Theirs read the file themselves.
             Language::TypeScript | Language::Dart => {
                 self.experts.find_places(self.context, name, path)
@@ -535,7 +540,15 @@ impl<'a> Desk<'a> {
     fn diagnostics(&mut self, asked: &question::Diagnostics) -> Answer<Vec<Diagnostic>> {
         let mut earlier = BTreeMap::new();
         for old in &asked.baseline {
-            earlier.insert(self.context.root().locate(&old.path)?, old.text.as_str());
+            match self.context.root().locate(&old.path) {
+                Ok(path) => {
+                    earlier.insert(path, old.text.as_str());
+                }
+                // It is gone, and the answer says so because of `paths`.
+                Err(refusal)
+                    if refusal.reason == Reason::NoSuchFile && asked.paths.contains(&old.path) => {}
+                Err(refusal) => return Err(refusal),
+            }
         }
         let severity = asked.severity.unwrap_or(Severity::Error);
         let found = self.to_check(&asked.paths)?.and_then(|mut files| {
@@ -621,13 +634,13 @@ impl<'a> Desk<'a> {
         if written.is_empty() {
             return Err(invalid("say which files or folders: with `paths`"));
         }
-        for written in written {
-            let path = self.context.root().locate(written)?;
-            let is_file = self.context.root().absolute(&path).is_file();
-            if is_file && Language::checking(&path).is_none() {
-                return Err(unsupported(&path));
-            }
-        }
+        // In a folder there can be anything. A file that the question names itself has to have a compiler.
+        let root = self.context.root();
+        let named = root.locate_all(written)?;
+        let is_strange = |path: &&ProjectPath| {
+            Language::checking(path).is_none() && root.absolute(path).is_file()
+        };
+        let strange: Vec<_> = items(&named).iter().filter(is_strange).collect();
         search::select(self.context, written, &[], false)?.and_then(|files| {
             let mut of_language = BTreeMap::<_, Vec<_>>::new();
             for file in files {
@@ -635,11 +648,18 @@ impl<'a> Desk<'a> {
                     of_language.entry(language).or_default().push(file);
                 }
             }
+            if let (true, Some(path)) = (of_language.is_empty(), strange.first()) {
+                return Err(unsupported(path));
+            }
             if of_language.is_empty() {
                 let message = format!("no compiler here looks at a file in {}", written.join(", "));
                 return Err(Refusal::new(Reason::Unsupported, message));
             }
-            Ok(Found::new(of_language, vec![]))
+            let open = strange.into_iter().map(|path| {
+                let message = format!("no compiler here looks at {path}");
+                Open::file(path.clone(), Why::Undecided, message)
+            });
+            Ok(Found::new(of_language, open.collect()))
         })
     }
 

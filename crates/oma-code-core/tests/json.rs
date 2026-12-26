@@ -138,6 +138,20 @@ fn what_is_in_the_files() {
     );
     let files = Found::new(vec![path("src/cart.ts"), path("src/checkout.ts")], vec![]);
     check("files", &Reply::new(&project().context(), Ok(files.cut(1))));
+
+    // One of the paths in the question does not exist.
+    let pay = Match {
+        place: place("src/checkout.ts", 3, 17),
+        text: "export function pay(cart: Cart): number {".to_owned(),
+        before: vec![],
+        after: vec![],
+    };
+    let missing = Open::file(path("lib"), Why::Unread, "there is no lib");
+    let some = Found::new(vec![pay], vec![missing]);
+    check(
+        "search-missing",
+        &Reply::new(&project().context(), Ok(some)),
+    );
 }
 
 #[test]
@@ -153,13 +167,18 @@ fn symbols_and_their_text() {
         ]),
     );
     let text = CART.lines().collect::<Vec<_>>()[5..8].join("\n");
-    check(
-        "body",
-        &complete(vec![Body {
-            symbol: total(),
-            text,
-        }]),
-    );
+    let total = Body {
+        symbol: total(),
+        text,
+    };
+    check("body", &complete(vec![total.clone()]));
+
+    // Of two names the file declares one.
+    let message =
+        "src/cart.ts declares no `Cart/price`; parameters, imports and names of loops do not count";
+    let price = Open::file(path("src/cart.ts"), Why::NoName, message);
+    let some = Found::new(vec![total], vec![price]);
+    check("body-several", &Reply::new(&project().context(), Ok(some)));
 }
 
 #[test]

@@ -366,8 +366,16 @@ mod tests {
                 json!({ "operation": "symbols", "name": "total", "limit": 5 }),
             ),
             (
+                "symbols src/cart.ts --name total --name tax",
+                json!({ "operation": "symbols", "path": "src/cart.ts", "name": ["total", "tax"] }),
+            ),
+            (
                 "body src/cart.ts Cart/total",
                 json!({ "operation": "body", "path": "src/cart.ts", "name": "Cart/total" }),
+            ),
+            (
+                "body src/cart.ts Cart/total tax",
+                json!({ "operation": "body", "path": "src/cart.ts", "name": ["Cart/total", "tax"] }),
             ),
             (
                 "definition src/cart.ts 12 total",
@@ -417,7 +425,7 @@ mod tests {
     fn what_is_wrong_with_a_question() {
         for (line, why) in [
             ("body src/cart.ts", "missing field `name`"),
-            ("body a b c", "`c` is one word too many"),
+            ("references a b c", "`c` is one word too many"),
             ("body a b --path c", "`--path` is given twice"),
             ("status now", "`now` is one word too many"),
             (
@@ -440,6 +448,7 @@ mod tests {
         let help = help();
         assert!(help.contains("\n  oma-code search <pattern> [<path>…]\n"));
         assert!(help.contains("\n  oma-code definition <path> <line> [<name>]\n"));
+        assert!(help.contains("\n  oma-code body <path> <name>…\n"));
         for offer in OFFERS {
             assert!(help.contains(&usage(offer)));
             let Ok(Command::Help(help)) = read(&[offer.operation, "--help"]) else {

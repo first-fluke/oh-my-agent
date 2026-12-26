@@ -13,10 +13,10 @@ use crate::{
 
 /// The files that a question names: all of these files and folders, or the whole project when there are
 /// none. A pattern in `globs` leaves only the files that fit; with `ignored` those that Git ignores are
-/// there, too.
+/// there, too. A path that does not exist is open.
 ///
 /// # Errors
-/// One of the paths does not exist or lies outside of the project, or a pattern is none.
+/// None of the paths exists, or one lies outside of the project, or a pattern is none.
 pub fn select(
     context: &Context,
     paths: &[String],
@@ -24,17 +24,17 @@ pub fn select(
     ignored: bool,
 ) -> Answer<Vec<ProjectPath>> {
     let globs = Globs::new(globs)?;
-    let within = paths.iter().map(|path| context.root().locate(path));
-    let within: Vec<_> = within.collect::<Result<_, _>>()?;
-    let (mut files, open) = if within.is_empty() && !ignored {
-        let listed = context.listed()?;
-        (listed.files.clone(), listed.open.clone())
-    } else {
-        let listed = context.list(&within, ignored)?;
-        (listed.files, listed.open)
-    };
-    files.retain(|file| globs.fit(file));
-    Ok(Found::new(files, open))
+    context.root().locate_all(paths)?.and_then(|within| {
+        let (mut files, open) = if within.is_empty() && !ignored {
+            let listed = context.listed()?;
+            (listed.files.clone(), listed.open.clone())
+        } else {
+            let listed = context.list(&within, ignored)?;
+            (listed.files, listed.open)
+        };
+        files.retain(|file| globs.fit(file));
+        Ok(Found::new(files, open))
+    })
 }
 
 /// Answers `files`.
@@ -633,6 +633,41 @@ mod tests {
         assert_eq!(list(&["{,}"], &[], false), "InvalidQuestion");
         assert_eq!(list(&[], &["nothing"], false), "NoSuchFile");
         assert_eq!(list(&[], &[".."], false), "OutsideProject");
+    }
+
+    #[test]
+    fn a_path_that_does_not_exist() {
+        let project = Project::new(&[("a.txt", "one"), ("b/c.txt", "one"), ("d.txt", "one")]);
+        let paths = ["b", "gone", "a.txt"].map(str::to_owned).to_vec();
+        let some = question::Search {
+            paths: paths.clone(),
+            limit: Some(1),
+            ..asked("one")
+        };
+        let Ok(Found::Incomplete(some)) = search(&project.context(), &some) else {
+            panic!("a path is missing");
+        };
+        let places: Vec<_> = some.items().iter().map(|found| &found.place.path).collect();
+        assert_eq!(
+            places,
+            ["a.txt"]
+                .map(|path| ProjectPath::new(path).unwrap())
+                .each_ref()
+        );
+        assert_eq!(some.omitted(), 1);
+        let [open] = some.open() else {
+            panic!("one path is missing: {some:?}");
+        };
+        assert_eq!((open.path.as_str(), open.why), ("gone", Why::Unread));
+
+        let named = question::Files {
+            paths,
+            ..question::Files::default()
+        };
+        let Ok(Found::Incomplete(some)) = files(&project.context(), &named) else {
+            panic!("a path is missing");
+        };
+        assert_eq!((some.items().len(), some.open().len()), (2, 1));
     }
 
     #[test]

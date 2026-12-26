@@ -9,7 +9,7 @@ use std::iter::zip;
 use oma_code_core::question::{Files, Question, Search, Symbols};
 use oma_code_core::{
     Body, Declaration, Diagnostic, Flag, Location, Match, Open, Position, ProjectPath, Reply,
-    Severity, Shown, Status, Symbol, Use, UseKind,
+    Severity, Shown, Status, Symbol, Use, UseKind, Why,
 };
 use serde::Serialize;
 use serde_json::Value;
@@ -24,6 +24,12 @@ const MOST_OPEN: usize = 12_000;
 
 /// So many of these come with their line, which often is enough to decide them. Of more there is one line for each file.
 const FEW_OPEN: usize = 20;
+
+/// So many lines of a file stand in one item, so that a part of them can fit.
+const FEW_LINES: usize = 100;
+
+/// So many files that nobody could look at are named in the first line.
+const FEW_FILES: usize = 3;
 
 /// So many characters of a line are shown. Some generated files have everything in one.
 const LINE: usize = 300;
@@ -96,7 +102,8 @@ fn show(
 ) -> String {
     let (noun, items) = items(question, results);
     let limit = question.and_then(limit).unwrap_or(usize::MAX);
-    let (open_items, sizes) = open_places(&open[..open.len().min(limit)]);
+    let (without, others) = apart(open);
+    let (open_items, sizes) = open_places(&others[..others.len().min(limit)]);
     let mut kept = String::new();
     fill(&mut kept, &open_items, MOST_OPEN);
     let room = MOST - kept.len();
@@ -113,8 +120,8 @@ fn show(
     }
     let fitting = fill(&mut page, &open_items, MOST);
     let shown_open: usize = sizes[..fitting].iter().sum();
-    if shown_open < open.len() {
-        let more = open.len() - shown_open;
+    if shown_open < others.len() {
+        let more = others.len() - shown_open;
         let how = if fitting < open_items.len() {
             format!(", and that is too much text.{}", less(results))
         } else {
@@ -137,19 +144,36 @@ fn show(
     if omitted > 0 {
         first.push_str(&format!(", and {omitted} more that a larger `limit` shows"));
     }
+    for (number, message) in without.iter().enumerate() {
+        let and = if number == 0 { "but" } else { "and" };
+        first.push_str(&format!(", {and} {}", message.trim_end_matches('.')));
+    }
     first.push('.');
     if items.is_empty() {
         first.push_str(question.map_or("", beyond));
     }
     if shown < items.len() {
+        let here = match shown {
+            0 => "None of them is".to_owned(),
+            1 => "Only the first is".to_owned(),
+            _ => format!("Only the first {shown} are"),
+        };
         first.push_str(&format!(
-            " Only the first {shown} are here, because all are too much text.{}",
+            " {here} here, because all are too much text.{}",
             less(results)
         ));
     }
-    let cut = matches!(results, Results::Bodies(bodies) if bodies.iter().any(|body| body.text.len() > MOST_BODY));
-    if cut {
-        first.push_str(" The text is too long and stops in the middle, the file has the rest.");
+    let cut = match results {
+        Results::Bodies(bodies) => bodies[..shown]
+            .iter()
+            .find(|body| body.text.len() > MOST_BODY),
+        _ => None,
+    };
+    if let Some(body) = cut {
+        first.push_str(&format!(
+            " The text of `{}` is too long and stops in the middle, the file has the rest.",
+            body.symbol.name
+        ));
     }
     if without_lines {
         first.push_str(" These are the places without their lines, because there are so many.");
@@ -157,27 +181,33 @@ fn show(
     if let Some(note) = note {
         first.push_str(&format!(" {note}."));
     }
-    let is_all = omitted == 0 && shown == items.len() && shown_open == open.len() && !cut;
-    let places = count(open.len(), ("place", "places"));
+    let is_all =
+        omitted == 0 && shown == items.len() && shown_open == others.len() && cut.is_none();
     let undecided = "could not be decided and can belong to the answer";
-    let how = match (open.len(), items.is_empty()) {
-        (0, _) if is_all => "Complete".to_owned(),
-        (0, _) => "INCOMPLETE".to_owned(),
-        (number, true) => {
-            let them = if number == 1 { "it" } else { "them" };
-            first.push_str(&format!(" {places} {undecided}. Look at {them}:"));
-            "INCOMPLETE".to_owned()
-        }
-        _ if is_all => {
-            first.push_str(
-                " What could not be decided is at the end and can belong to the answer, too. Nothing else is missing.",
-            );
-            format!("Complete except for {places}")
-        }
+    let some = how_many(others.iter().copied());
+    first.push_str(&match (others.len(), items.is_empty()) {
+        (0, _) => String::new(),
+        (1, true) => format!(" {some} {undecided}. Look at it:"),
+        (_, true) => format!(" {some} {undecided}. Look at them:"),
+        (_, false) if !is_all => format!(" {some} {undecided}, too: see the end."),
         _ => {
-            first.push_str(&format!(" {places} {undecided}, too: see the end."));
-            "INCOMPLETE".to_owned()
+            let what = if without.is_empty() {
+                "What"
+            } else {
+                "What else"
+            };
+            format!(" {what} could not be decided is at the end and can belong to the answer, too.")
         }
+    });
+    let how = if !is_all || items.is_empty() && !open.is_empty() {
+        "INCOMPLETE".to_owned()
+    } else if open.is_empty() {
+        "Complete".to_owned()
+    } else {
+        if excluded.is_empty() {
+            first.push_str(" Nothing else is missing.");
+        }
+        format!("Complete except for {}", how_many(open))
     };
     let excluded = if excluded.is_empty() {
         String::new()
@@ -219,6 +249,7 @@ fn less(results: &Results) -> &'static str {
         Results::Matches(_) | Results::Files(_) => " Ask for less with `paths` or `globs`.",
         Results::Diagnostics(_) => " Ask for less with `paths`.",
         Results::Symbols(_) => " Ask for less with `path`.",
+        Results::Bodies(_) => " Ask for the others in another call.",
         Results::Uses(_) => " In a shell `oma-code references` with `--json` has all.",
         _ => "",
     }
@@ -308,7 +339,13 @@ fn items<'a>(question: Option<&Question>, results: &'a Results) -> (Noun, Vec<It
             (("file", "files"), files.iter().map(name).collect())
         }
         Results::Symbols(symbols) => (DECLARATIONS, symbols.iter().map(symbol).collect()),
-        Results::Bodies(bodies) => (DECLARATIONS, bodies.iter().map(body).collect()),
+        Results::Bodies(bodies) => {
+            let mut items: Vec<_> = bodies.iter().map(body).collect();
+            for item in items.iter_mut().skip(1) {
+                item.text.insert(0, '\n');
+            }
+            (DECLARATIONS, items)
+        }
         Results::Declarations(found) => (DECLARATIONS, found.iter().map(declaration).collect()),
         Results::Lists(lists) => {
             let list = |(number, list): (usize, &Vec<Shown<Declaration>>)| {
@@ -419,18 +456,44 @@ fn declaration(found: &Shown<Declaration>) -> Item<'_> {
     }
 }
 
+/// A message about a whole file often names it, and says all.
+fn says_all(open: &Open) -> bool {
+    open.at.is_none() && open.message.contains(open.path.as_str())
+}
+
+/// `3 places and 1 file`. What has no line is about a whole file, unless that only lacks a name.
+fn how_many<'a>(open: impl IntoIterator<Item = &'a Shown<Open>>) -> String {
+    let is_place = |one: &&Shown<Open>| one.item.at.is_some() || one.item.why == Why::NoName;
+    let (places, files): (Vec<_>, Vec<_>) = open.into_iter().partition(is_place);
+    let some = [
+        (places.len(), ("place", "places")),
+        (files.len(), ("file", "files")),
+    ];
+    let some = some.into_iter().filter(|(number, _)| *number > 0);
+    let some: Vec<_> = some.map(|(number, noun)| count(number, noun)).collect();
+    some.join(" and ")
+}
+
+/// What the first line says about files that nobody could look at, and the places that are left for the end.
+fn apart(open: &[Shown<Open>]) -> (Vec<&str>, Vec<&Shown<Open>>) {
+    let is_short = |open: &Open| says_all(open) && !open.message.contains('\n');
+    let (files, others): (Vec<_>, Vec<_>) = open.iter().partition(|one| is_short(&one.item));
+    if files.len() > FEW_FILES {
+        return (Vec::new(), open.iter().collect());
+    }
+    let messages = files.iter().map(|one| one.item.message.as_str());
+    (messages.collect(), others)
+}
+
 /// What could not be decided, and how many places there are in each item. The reason is often the same for many files, so it
-/// stands once above all of them. Few places come with their line, like uses, and of more there is one line for each file.
-fn open_places(open: &[Shown<Open>]) -> (Vec<Item<'_>>, Vec<usize>) {
+/// stands once above all of them. Few places come with their line, like uses, and of more there is one line for each file,
+/// or some when it has very many.
+fn open_places<'a>(open: &[&'a Shown<Open>]) -> (Vec<Item<'a>>, Vec<usize>) {
     // In the order in which the reasons come.
     let mut reasons = BTreeMap::<_, (usize, Vec<_>)>::new();
-    for (number, one) in open.iter().enumerate() {
-        let Open {
-            path, at, message, ..
-        } = &one.item;
-        // One about a whole file often names it, and says all.
-        let names_file = at.is_none() && message.contains(path.as_str());
-        let reason = if names_file { "" } else { message };
+    for (number, &one) in open.iter().enumerate() {
+        let is_enough = says_all(&one.item);
+        let reason = if is_enough { "" } else { &*one.item.message };
         let (_, places) = reasons.entry(reason).or_insert((number, Vec::new()));
         places.push(one);
     }
@@ -452,23 +515,31 @@ fn open_places(open: &[Shown<Open>]) -> (Vec<Item<'_>>, Vec<usize>) {
             let Open {
                 path, at, message, ..
             } = &places[0].item;
-            let (file, text) = match at {
-                None if reason.is_empty() => ("", message.clone()),
-                None => ("", path.to_string()),
-                Some(at) if is_few => (path.as_str(), shown(*at, places[0].text.as_deref())),
-                Some(_) => {
-                    let lines = places.iter().filter_map(|one| one.item.at);
-                    let lines: BTreeSet<_> = lines.map(Position::line).collect();
-                    let lines: Vec<_> = lines.iter().map(u32::to_string).collect();
-                    ("", format!("{path}: {}", lines.join(", ")))
+            let mut add = |file: &'a str, text: String, number: usize| {
+                let item = Item {
+                    title: title.clone(),
+                    file: file.into(),
+                    text,
+                };
+                items.push((item, number));
+            };
+            match at {
+                None if reason.is_empty() => add("", message.clone(), 1),
+                None => add("", path.to_string(), 1),
+                Some(at) if is_few => {
+                    add(path.as_str(), shown(*at, places[0].text.as_deref()), 1);
                 }
-            };
-            let item = Item {
-                title: title.clone(),
-                file: file.into(),
-                text,
-            };
-            items.push((item, places.len()));
+                Some(_) => {
+                    let line = |one: &Shown<Open>| one.item.at.map_or(0, Position::line);
+                    let lines = places.chunk_by(|one, next| line(one) == line(next));
+                    for lines in lines.collect::<Vec<_>>().chunks(FEW_LINES) {
+                        let numbers = lines.iter().map(|places| line(places[0]).to_string());
+                        let numbers = numbers.collect::<Vec<_>>().join(", ");
+                        let number = lines.iter().map(|places| places.len()).sum();
+                        add("", format!("{path}: {numbers}"), number);
+                    }
+                }
+            }
         }
     }
     items.into_iter().unzip()
