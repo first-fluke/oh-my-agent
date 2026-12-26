@@ -11,9 +11,9 @@ pub fn from_system(path: &Path) -> String {
         let text = text.replace('\\', "/");
         // The form of paths without links; without this beginning it means the same.
         let plain = text.strip_prefix("//?/").filter(|rest| has_drive(rest));
-        normal(plain.unwrap_or(&text))
+        normal(plain.unwrap_or(&text), "")
     } else {
-        normal(&text)
+        normal(&text, "")
     }
 }
 
@@ -31,10 +31,10 @@ pub fn from_uri(uri: &str) -> Option<String> {
     let path = decoded(uri.strip_prefix("file://")?);
     Some(match path.strip_prefix('/') {
         // `file:///C:/x` has the path `/C:/x`.
-        Some(local) if has_drive(local) => normal(local),
-        Some(_) => normal(&path),
+        Some(local) if has_drive(local) => normal(local, ""),
+        Some(_) => normal(&path, ""),
         // `file://server/x` is a folder of another computer.
-        None => normal(&format!("//{path}")),
+        None => normal(&format!("//{path}"), ""),
     })
 }
 
@@ -60,9 +60,9 @@ pub fn to_uri(path: &str) -> String {
 /// The path that `relative` means when it is written in this folder. It may also be absolute.
 pub fn join(folder: &str, relative: &str) -> String {
     if relative.starts_with('/') || has_drive(relative) {
-        normal(relative)
+        normal(relative, "")
     } else {
-        normal(&format!("{folder}/{relative}"))
+        normal(folder, relative)
     }
 }
 
@@ -85,28 +85,33 @@ pub fn common<'p>(one: &'p str, other: &str) -> &'p str {
     common.unwrap_or_default()
 }
 
-/// Without `.`, `..` and slashes that say nothing. The drive of Windows gets its usual large letter.
-fn normal(path: &str) -> String {
-    let (mut out, rest) = if has_drive(path) {
-        (path[..2].to_uppercase(), &path[2..])
+/// Both paths one behind the other, without `.`, `..` and slashes that say nothing. The drive of Windows gets its usual
+/// large letter.
+fn normal(path: &str, relative: &str) -> String {
+    let mut out = String::with_capacity(path.len() + relative.len() + 2);
+    let rest = if has_drive(path) {
+        out.push_str(&path[..2]);
+        out.make_ascii_uppercase();
+        &path[2..]
     } else if let Some(rest) = path.strip_prefix("//") {
-        ("/".to_owned(), rest)
+        out.push('/');
+        rest
     } else {
-        (String::new(), path)
+        path
     };
-    let mut parts = Vec::new();
-    for part in rest.split('/') {
+    let begin = out.len();
+    for part in rest.split('/').chain(relative.split('/')) {
         match part {
             "" | "." => {}
             ".." => {
-                parts.pop();
+                let end = out[begin..].rfind('/').unwrap_or_default();
+                out.truncate(begin + end);
             }
-            name => parts.push(name),
+            name => {
+                out.push('/');
+                out.push_str(name);
+            }
         }
-    }
-    for part in parts {
-        out.push('/');
-        out.push_str(part);
     }
     out
 }
@@ -170,6 +175,8 @@ mod tests {
         assert_eq!(join("C:/a", "b"), "C:/a/b");
         assert_eq!(join("C:/a", "d:/b"), "D:/b");
         assert_eq!(join("//server/x", "../y"), "//server/y");
+        assert_eq!(join("/a", "../../b"), "/b");
+        assert_eq!(join("/a/b/", "./"), "/a/b");
         assert_eq!(folder("/a/b.dart"), "/a");
         assert_eq!(folder("/a"), "");
     }

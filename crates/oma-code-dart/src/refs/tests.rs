@@ -1496,6 +1496,19 @@ fn ways_that_no_pubspec_names() {
     ]);
 }
 
+/// The other one lies in the folder of the first.
+#[test]
+fn a_way_to_a_package_inside() {
+    let [a, b] = ["a", "b"].map(|name| own(name, &[]));
+    check(&[
+        ("a/pubspec.yaml", a),
+        ("a/lib/a.dart", "import '../b/lib/b.dart';"),
+        ("a/lib/c.dart", "void f(dynamic any) { any./*?x*/x; }"),
+        ("a/b/pubspec.yaml", b),
+        ("a/b/lib/b.dart", "class B { int /*x*/x = 1; }"),
+    ]);
+}
+
 #[test]
 fn packages_from_outside_that_bring_ours() {
     let config = r#"{"packages": [

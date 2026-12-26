@@ -22,6 +22,8 @@ pub struct Leads<'w, 'a> {
     packages: &'w [Own<'a>],
     by_folder: FxHashMap<&'a str, usize>,
     by_name: FxHashMap<&'a str, Vec<usize>>,
+    /// Those that have others in their folder.
+    around: FxHashSet<usize>,
     /// The project is a folder of a larger repository, and what lies beside it can need every package.
     is_part_of_more: bool,
     more: Mutex<More>,
@@ -82,6 +84,8 @@ impl<'w, 'a> Leads<'w, 'a> {
             let same: &mut Vec<_> = by_name.entry(package.name).or_default();
             same.push(number);
         }
+        let above = |package: &Own<'a>| by_folder_above(&by_folder, paths::folder(package.folder));
+        let around = packages.iter().filter_map(above).collect();
         let root = world.context.root().path();
         let mut above = root.ancestors().map(|folder| folder.join(".git").exists());
         let is_whole = above.next() == Some(true);
@@ -89,6 +93,7 @@ impl<'w, 'a> Leads<'w, 'a> {
             packages,
             by_folder,
             by_name,
+            around,
             is_part_of_more: !is_whole && above.any(|has_repository| has_repository),
             more: Mutex::default(),
         }
@@ -96,15 +101,20 @@ impl<'w, 'a> Leads<'w, 'a> {
 
     /// The package that a file lies in, by its absolute path.
     pub fn package(&self, path: &str) -> usize {
-        let folders = std::iter::successors(Some(paths::folder(path)), |folder| {
-            Some(paths::folder(folder)).filter(|folder| !folder.is_empty())
-        });
-        let mut numbers = folders.filter_map(|folder| self.by_folder.get(folder));
-        numbers.next().copied().unwrap_or(self.packages.len())
+        let package = by_folder_above(&self.by_folder, paths::folder(path));
+        package.unwrap_or(self.packages.len())
     }
 
     /// A file of this package leads to this one, given by its absolute path.
     pub fn note(&self, from: usize, path: &str) {
+        let own = self
+            .packages
+            .get(from)
+            .filter(|_| !self.around.contains(&from));
+        if own.is_some_and(|own| paths::is_within(path, own.folder)) {
+            // Most files lead only to others of their package.
+            return;
+        }
         let to = self.package(path);
         let is_whole = !self.is_in_lib(to, path);
         if to != from && (is_whole || !self.says(from, self.packages[to].name)) {
@@ -154,6 +164,13 @@ impl<'w, 'a> Leads<'w, 'a> {
             ours.iter().map(|&number| Part::Ours(number)).chain(other)
         })
     }
+}
+
+/// The nearest package whose folder this is, or a folder above it.
+fn by_folder_above<'p>(packages: &FxHashMap<&str, usize>, folder: &'p str) -> Option<usize> {
+    let above = |folder: &&'p str| (!folder.is_empty()).then(|| paths::folder(folder));
+    let mut folders = std::iter::successors(Some(folder), above);
+    folders.find_map(|folder| packages.get(folder).copied())
 }
 
 impl<'w, 'a> Programs<'w, 'a> {
