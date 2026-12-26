@@ -37,6 +37,33 @@ def price():
     )]);
 }
 
+/// In front of `/` a parameter only gets what stands at its place. The keyword is one of the others, which can make a `Cart`.
+#[test]
+fn a_keyword_does_not_get_to_a_parameter_in_front_of_a_slash() {
+    super::check(&[(
+        "app.py",
+        r"
+from functools import partial
+from inspect import signature
+
+class Cart:
+    total: int = 0  # is:Cart/total
+
+class Order:
+    def __init__(self, total, /, **more): self.cart = Cart(**more)
+
+def make(total, /, **more): return Cart(**more)
+def add(size=1/2, /, total=0): ...
+
+make(1, total=2)  # open:Cart/total
+Order(1, total=2)  # open:Cart/total
+partial(make, 1, total=2)  # open:Cart/total
+signature(make).bind(1, total=2)  # open:Cart/total
+add(1, total=2), partial(add, 1, total=2)
+",
+    )]);
+}
+
 #[test]
 fn binding_a_class_signature_uses_the_constructor_parameters() {
     check(&[(

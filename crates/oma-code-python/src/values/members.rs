@@ -169,10 +169,8 @@ impl Values<'_, '_> {
     ) -> Option<bool> {
         // It can also be one of all the others that a function takes.
         let takes = |read: &Read, function: usize| {
-            let mut all = read.tokens.with_parameter(name);
-            let mut own = all.by_ref().filter(|(of, _)| *of == function);
-            let is_one = own.any(|(_, at)| !matches!(read.tokens.before(at), "*" | "**"));
-            is_one.then_some(false)
+            let parameter = read.tokens.taking(function, name);
+            parameter.map(|_| false)
         };
         let callable = self
             .inspected(read, called)

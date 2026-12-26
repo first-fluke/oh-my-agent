@@ -182,14 +182,9 @@ impl Search<'_> {
         };
         let tokens = self.files.tokens(&spot.path)?;
         let function = tokens.at(spot.offset);
-        if function.is_none_or(|function| !tokens.decorators(function).is_empty()) {
-            return Ok(None);
-        }
-        let mut all = tokens.with_parameter(&self.asked.name);
-        let parameter = all.find(|(name, at)| {
-            Some(*name) == function && !matches!(tokens.before(*at), "*" | "**")
-        });
-        Ok(parameter.map(|(_, at)| Spot::new(&spot.path, tokens.range(at).start)))
+        let function = function.filter(|function| tokens.decorators(*function).is_empty());
+        let parameter = function.and_then(|function| tokens.taking(function, &self.asked.name));
+        Ok(parameter.map(|at| Spot::new(&spot.path, tokens.range(at).start)))
     }
 
     /// The class of the project that a name means, by what it leads to. In a method `cls` is the one around it.
