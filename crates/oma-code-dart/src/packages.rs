@@ -9,11 +9,10 @@ use serde_json::{Value, json};
 
 use crate::paths;
 use crate::sdk::numbers;
+use crate::settings::oldest_dart;
+use crate::syntax::skip;
 use crate::world::{F, World};
 use crate::yaml;
-
-/// Since this version of Dart a test can make the type of `this` narrower.
-const NARROWS_THIS: (u32, u32) = (3, 15);
 
 /// `.dart_tool/package_config.json`, which `pub get` writes.
 #[derive(Deserialize)]
@@ -63,8 +62,8 @@ struct SdkLibrary {
 pub struct Packages<'a> {
     /// The `lib` folder of each package.
     folders: FxHashMap<&'a str, &'a str>,
-    /// The packages that are written for a Dart in which a test can make the type of `this` narrower.
-    narrow_this: FxHashSet<&'a str>,
+    /// The version of Dart that each package is written for.
+    versions: FxHashMap<&'a str, (u32, u32)>,
     /// Folders whose place on the disk was looked up, because a link may lead elsewhere.
     looked_up: FxHashSet<&'a str>,
     /// The files this comes from.
@@ -97,9 +96,8 @@ impl<'a> Packages<'a> {
             let name = world.arena.text(&package.name);
             let folder = world.arena.text(&paths::join(&root, lib));
             packages.folders.insert(name, folder);
-            let version = package.language_version.as_deref();
-            if version.is_some_and(|version| numbers(version) >= NARROWS_THIS) {
-                packages.narrow_this.insert(name);
+            if let Some(version) = package.language_version {
+                packages.versions.insert(name, numbers(&version));
             }
         }
         if let Some(flutter) = content.flutter_root.as_deref().and_then(paths::from_uri) {
@@ -122,7 +120,7 @@ impl<'a> Packages<'a> {
         for (name, folder) in other.folders {
             self.folders.entry(name).or_insert(folder);
         }
-        self.narrow_this.extend(other.narrow_this);
+        self.versions.extend(other.versions);
         self.configs.extend(other.configs);
         self.flutter_sdk = self.flutter_sdk.or(other.flutter_sdk);
     }
@@ -157,17 +155,38 @@ impl<'a> Packages<'a> {
         nearest.map(|(&name, &folder)| (name, folder))
     }
 
-    /// Can a test make the type of `this` narrower in this file? The Dart that its package is written for decides.
-    pub fn narrows_this(&self, file: F<'a>) -> bool {
-        if self.narrow_this.is_empty() {
-            return false;
+    /// The version of Dart whose language a file is written in. The file can name one for itself. Else its package decides,
+    /// by what `pub get` wrote about it, or by what that would write. All the rest is written for the SDK.
+    pub fn version_of(&self, world: &World<'a>, file: F<'a>) -> (u32, u32) {
+        let named = named_version(world.text(file));
+        let known = named.or_else(|| self.version_of_package(world, file));
+        known.unwrap_or_else(|| {
+            let version = self.sdk(world).map(|lib| paths::join(lib, "../version"));
+            version.map_or((0, 0), |path| numbers(world.text(world.file(&path))))
+        })
+    }
+
+    fn version_of_package(&self, world: &World<'a>, file: F<'a>) -> Option<(u32, u32)> {
+        if self.in_sdk(world, file).is_some() {
+            return None;
         }
         // Also in the tests of a package, which do not lie in its `lib` folder.
         let all = self.folders.iter();
-        let all = all.map(|(name, lib)| (name, paths::folder(lib)));
-        let around = all.filter(|(_, folder)| paths::is_within(file.path, folder));
-        let nearest = around.max_by_key(|(_, folder)| folder.len());
-        nearest.is_some_and(|(name, _)| self.narrow_this.contains(name))
+        let all = all.map(|(name, lib)| (paths::folder(lib), name));
+        let around_it = all.filter(|(root, _)| paths::is_within(file.path, root));
+        let nearest = around_it.max_by_key(|(root, _)| root.len());
+        let own = around(world, file);
+        match (nearest, own) {
+            // A package that the configuration does not know can lie in one that it knows.
+            (Some((root, name)), _) if own.is_none_or(|(own, _)| own.len() <= root.len()) => {
+                self.versions.get(name).copied()
+            }
+            (_, Some((_, pubspec))) => {
+                let says = says(world, pubspec);
+                Some(says.as_ref().and_then(oldest_dart).unwrap_or_default())
+            }
+            _ => None,
+        }
     }
 
     /// The folder that this project has for a package, if it has one.
@@ -367,6 +386,33 @@ pub fn around<'a>(world: &World<'a>, file: F<'a>) -> Option<(&'a str, F<'a>)> {
     let mut pubspecs =
         folders.map(|folder| (folder, world.file(&format!("{folder}/pubspec.yaml"))));
     pubspecs.find(|(_, file)| world.source(file).is_some())
+}
+
+/// The version in a line like `// @dart=3.14`. It counts when only comments stand in front of it.
+fn named_version(text: &str) -> Option<(u32, u32)> {
+    let bytes = text.as_bytes();
+    let is_script = text.starts_with("#!");
+    let mut at = if is_script {
+        skip::line_end(bytes, 0)
+    } else {
+        0
+    };
+    loop {
+        at = text.len() - text[at..].trim_start().len();
+        if bytes.get(at) != Some(&b'/') {
+            return None;
+        }
+        let end = skip::comment(bytes, at)??;
+        let line = text[at..end].strip_prefix("//").map(str::trim);
+        let named = line.and_then(|line| line.strip_prefix("@dart"));
+        let named = named.and_then(|named| named.trim_start().strip_prefix('='));
+        if let Some((major, minor)) = named.and_then(|version| version.trim().split_once('.'))
+            && let (Ok(major), Ok(minor)) = (major.parse(), minor.parse())
+        {
+            return Some((major, minor));
+        }
+        at = end;
+    }
 }
 
 /// Can a library beside `from` import this file? It sees all of its own package, and the `lib` folders of those that its
@@ -603,6 +649,8 @@ pub fn config_of<'a>(world: &World<'a>, file: F<'a>) -> Option<F<'a>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::syntax::arena::Arena;
+    use crate::testing::Sources;
 
     #[test]
     fn lists_of_libraries() {
@@ -616,6 +664,65 @@ mod tests {
         assert_eq!(listed(json, "html"), ["html/a.dart", "html/b.dart"]);
         assert!(listed(json, "odd").is_empty());
         assert!(listed("no json", "core").is_empty());
+    }
+
+    #[test]
+    fn the_version_that_a_file_is_written_for() {
+        let config = r#"{"packages": [
+            {"name": "a", "rootUri": "../", "languageVersion": "3.14"},
+            {"name": "b", "rootUri": "../b", "languageVersion": "3.10"}, {"name": "e", "rootUri": "../e"}]}"#;
+        let pubspec = "name: any\nenvironment:\n  sdk: '>=3.15.0 <4.0.0'\n";
+        let files = [
+            (".dart_tool/package_config.json", config),
+            ("pubspec.yaml", pubspec),
+            ("b/pubspec.yaml", pubspec),
+            ("c/pubspec.yaml", pubspec),
+            ("d/pubspec.yaml", "name: d\n"),
+            ("lib/own.dart", "// @dart=3.15\n"),
+            ("../sdk/version", "3.16.0-1.0.beta\n"),
+        ];
+        let sources = Sources::new(&files);
+        let (arena, context) = (Arena::default(), sources.context());
+        let world = World::new(&arena, &context, None, Some(&sources.absolute("sdk")));
+        let config = world.file(&sources.absolute("app/.dart_tool/package_config.json"));
+        let packages = Packages::read(&world, config);
+        for (path, version) in [
+            // By the configuration, also where the package is not a library.
+            ("lib/a.dart", (3, 14)),
+            ("test/a.dart", (3, 14)),
+            ("b/bin/b.dart", (3, 10)),
+            // It does not know these packages.
+            ("c/lib/c.dart", (3, 15)),
+            ("d/lib/d.dart", (0, 0)),
+            ("lib/own.dart", (3, 15)),
+            // Nobody says it, so it is the one of the SDK.
+            ("e/lib/e.dart", (3, 16)),
+            ("../f.dart", (3, 16)),
+            ("../sdk/lib/core/core.dart", (3, 16)),
+        ] {
+            let file = world.file(&sources.absolute(&format!("app/{path}")));
+            assert_eq!(packages.version_of(&world, file), version, "{path}");
+        }
+    }
+
+    #[test]
+    fn a_version_that_a_file_names() {
+        for (text, version) in [
+            ("// @dart=2.19\nimport 'a.dart';", Some((2, 19))),
+            (
+                "#!/usr/bin/env dart\n/* a /* b */ */ // c\n//@dart = 3.14 \r\nint a = 1;",
+                Some((3, 14)),
+            ),
+            ("/// @dart=2.19\nint a = 1;", None),
+            ("// @dart=2.19 and more\nint a = 1;", None),
+            ("/* // @dart=2.19 */ int a = 1; // @dart=2.19", None),
+            ("import 'a.dart';\n// @dart=2.19\n", None),
+            ("/* @dart=2.19", None),
+            ("// @dart=2", None),
+            ("", None),
+        ] {
+            assert_eq!(named_version(text), version, "{text}");
+        }
     }
 
     #[test]

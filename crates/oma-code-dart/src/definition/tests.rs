@@ -156,21 +156,27 @@ extension on Shape {
         (", |top", "2:5", "2:5"),
         ("{ |side", "13:11", "13:11"),
     ];
-    for (version, is_newer) in [("3.14", false), ("3.15", true)] {
-        let package =
-            format!(r#"{{"name": "a", "rootUri": "../", "languageVersion": "{version}"}}"#);
-        let config = format!(r#"{{"packages": [{package}]}}"#);
-        let sources = [
-            (".dart_tool/package_config.json", config.as_str()),
-            ("lib/a.dart", text),
-        ];
+    let config = r#"{"packages": [{"name": "a", "rootUri": "../", "languageVersion": "3.14"}]}"#;
+    let newer = config.replace("3.14", "3.15");
+    let file = ".dart_tool/package_config.json";
+    let pubspec = "name: a\nenvironment:\n  sdk: ^3.15.0";
+    let own = format!("// @dart=3.14{text}");
+    for (path, says, text, is_newer) in [
+        (file, config, text, false),
+        (file, newer.as_str(), text, true),
+        // Nobody has run `pub get`.
+        ("pubspec.yaml", pubspec, text, true),
+        // This file is older than its package.
+        (file, newer.as_str(), own.as_str(), false),
+    ] {
+        let sources = [(path, says), ("lib/a.dart", text)];
         let asked = places.map(|(around, ..)| ("lib/a.dart", around));
         let (found, open) = ask(&Sources::new(&sources), &asked);
         let expected = places.map(|(_, older, newer)| {
             let at = if is_newer { newer } else { older };
             vec![format!("lib/a.dart:{at}")]
         });
-        assert_eq!(found, expected, "{version}");
+        assert_eq!(found, expected, "{says} {}", &text[..14]);
         assert_eq!(open, []);
     }
 }

@@ -14,6 +14,9 @@ use crate::syntax::token::T;
 /// The path of `this` alone.
 const THIS: &str = "this";
 
+/// Since this version of Dart a test can make the type of `this` narrower.
+const NARROWS_THIS: (u32, u32) = (3, 15);
+
 /// For the body of a function: where a path like `a.b` is tested.
 pub(super) type Tests<'a> = FxHashMap<u32, FxHashMap<&'a str, Vec<N<'a>>>>;
 
@@ -27,7 +30,7 @@ impl<'a> Types<'_, 'a> {
 
     /// The type of `this` in front of a name that stands alone, when a test has made it narrower than its class.
     pub(super) fn narrower_this(&mut self, name: N<'a>, class: N<'a>) -> Option<Ty<'a>> {
-        if !self.can_test_this(name) {
+        if !self.is_tested(THIS, name) {
             return None;
         }
         let usual = self.this(class);
@@ -52,22 +55,14 @@ impl<'a> Types<'_, 'a> {
 
     /// The same for the `this` that nobody has written in front of a name.
     pub(super) fn may_this_be_narrower(&mut self, name: N<'a>) -> bool {
-        self.can_test_this(name)
-            && self.is_tested(THIS, name)
-            && self.promoted(THIS, name).is_none()
-    }
-
-    /// Before Dart 3.15 `this` has the type of its class behind every test.
-    fn can_test_this(&self, node: N<'a>) -> bool {
-        let file = self.world.file_of(node);
-        self.project.packages.narrows_this(file)
+        self.is_tested(THIS, name) && self.promoted(THIS, name).is_none()
     }
 
     /// `x`, `this.x` and `x.y` as text: what tests can be about.
     fn path(&self, node: N<'a>) -> Option<&'a str> {
         match node.kind {
             Kind::Name(word) => Some(word),
-            Kind::This => self.can_test_this(node).then_some(THIS),
+            Kind::This => Some(THIS),
             Kind::Member { target, name, .. } => match target.kind {
                 Kind::This => Some(name.word()),
                 _ => {
@@ -90,7 +85,14 @@ impl<'a> Types<'_, 'a> {
     fn is_tested(&mut self, path: &str, node: N<'a>) -> bool {
         let body = whole_around(node);
         if !self.tests.contains_key(&body.id) {
-            let tests = self.tests_in(body);
+            let mut tests = self.tests_in(body);
+            // In older code `this` has the type of its class behind every test.
+            if tests.contains_key(THIS) {
+                let file = self.world.file_of(body);
+                if self.project.packages.version_of(self.world, file) < NARROWS_THIS {
+                    tests.remove(THIS);
+                }
+            }
             self.tests.insert(body.id, tests);
         }
         // A test further down says nothing about what stands in front of it, also not in a loop: the ways meet again at
