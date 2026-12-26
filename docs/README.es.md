@@ -100,7 +100,7 @@ Esto selecciona las nueve skills del preset de frontend. El instalador sigue con
 <details>
 <summary>Qué más hace el instalador por defecto</summary>
 
-- Instala **bun** (obligatorio). Intenta instalar **uv**, que necesitan las skills de PDF, diapositivas y mercados, y descarga **`oma-code`** con los compiladores que inicia en `~/.oma/tools/`; verifica cada descarga con su SHA-256. Continúa con una advertencia si alguno falla.
+- Instala **bun** (obligatorio). Intenta instalar **uv**, que necesitan las skills de PDF, diapositivas y mercados, y descarga **`oma-code`** en `~/.oma/tools/`, verificado con su SHA-256. Continúa con una advertencia si alguno falla.
 - Preselecciona el MCP de navegador **Aside** en la configuración interactiva y solo lo instala con `curl -fsSL https://releases.aside.com/install.sh | bash` si lo mantienes seleccionado. Desmárcalo en el paso del MCP de navegador o cámbialo más tarde con `oma update mcp`.
 - Usa **AgentMemory** para la memoria semántica, lo que ejecuta `bun install -g @agentmemory/agentmemory` y lo registra como servicio de inicio de sesión (launchd, unidad de usuario de systemd o tarea programada de Windows). Elige el proveedor `none` o define `OMA_NO_AGENTMEMORY=1` para omitirlo.
 - Pregunta antes de enlazar skills en la carpeta de Hermes de tu directorio personal. En `$HOME` sin `--global` pide confirmación.

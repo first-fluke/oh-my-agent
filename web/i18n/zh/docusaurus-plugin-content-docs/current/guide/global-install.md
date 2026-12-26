@@ -160,7 +160,7 @@ OMA_HOME=/tmp/oma-test oma install --global
 | 全局定义、配置、安装元数据 | `~/.oma/.agents/` |
 | 计划清单、捕获的环境、运行日志 | `~/.oma/schedule/` |
 | 全局备份 | `~/.oma/backup/` |
-| `oma-code` 及其启动的编译器 | `~/.oma/tools/oma-code/` |
+| `oma-code` | `~/.oma/tools/oma-code/` |
 | 保管库键名索引 | `~/.oma/state/vault-index.json` |
 | 配置档、L1 会话、项目运行时 | `~/.oma/u/<profile>/`（设置了 `OMA_STATE_HOME` 时为 `<OMA_STATE_HOME>/u/<profile>/`） |
 

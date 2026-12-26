@@ -32,7 +32,7 @@ export function registerCodeCommands(program: Command): void {
 
   code
     .command("install")
-    .description("Fetch the oma-code of this OMA version and its compilers")
+    .description("Fetch the oma-code of this OMA version")
     .action(
       runAction(async () => {
         const { installOmaCode } = await import("../../io/oma-code-install.js");

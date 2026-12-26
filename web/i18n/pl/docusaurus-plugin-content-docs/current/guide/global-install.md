@@ -160,7 +160,7 @@ Dane globalne domyślnie znajdują się w `~/.oma`. Gdy ustawiono `OMA_HOME`, za
 | Globalne definicje, konfiguracja, metadane instalacji | `~/.oma/.agents/` |
 | Manifest harmonogramu, przechwycone środowisko, logi uruchomień | `~/.oma/schedule/` |
 | Globalne kopie zapasowe | `~/.oma/backup/` |
-| `oma-code` i kompilatory, które on uruchamia | `~/.oma/tools/oma-code/` |
+| `oma-code` | `~/.oma/tools/oma-code/` |
 | Indeks nazw kluczy sejfu | `~/.oma/state/vault-index.json` |
 | Profile, sesje L1, runtime projektu | `~/.oma/u/<profile>/` (`<OMA_STATE_HOME>/u/<profile>/`, gdy ustawiono `OMA_STATE_HOME`) |
 

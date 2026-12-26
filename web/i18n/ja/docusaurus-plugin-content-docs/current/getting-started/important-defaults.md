@@ -16,7 +16,7 @@ description: ルーティング、モデル選択、プロバイダー、更新�
 | 応答言語 | 保存済みの言語。なければシステム言語。フォールバックは `en` | インストールは確認なしで言語を検出します。地域ロケールは、対応する基底言語に対応付けます。たとえば `ko_KR.UTF-8` → `ko` です。未対応のロケールは `en` を使います。ユーザーのプロンプトの言語が、この設定より優先されます。 | `.agents/oma-config.yaml` の `language` |
 | モデルルーティング（[モデルプリセット](./glossary.md#model-preset)） | `auto` | 現在のランタイムのネイティブなエージェント設定を使います。不明なランタイムは、設定されていれば `agents.default.cli` にフォールバックします。 | `model_preset`、`agents.default.cli`、または `agents.<id>` |
 | スキルの内容（[スキルプリセット](./glossary.md#skill-preset)） | 対話式で選択。無人セットアップでは `--preset` を指定しない限り `all` | プリセットはスキルを選びます。共有ファイル、すべてのワークフローとエージェント定義、フック、プロバイダーのセットアップは、ランタイムインストールの一部のままです。既存の他のスキルは保持します。 | `oma install --preset <name>`。[プリセットの範囲](./installation.md#presets)を参照 |
-| コードインテリジェンス（[機能プロバイダー](./glossary.md#capability-provider)） | `oma-code` | インストールと更新で `oma-code` とそれが起動するコンパイラーを取得し、各ホストの MCP 設定に追加します。シンボル、使用箇所、エラーは TypeScript、JavaScript、Python、Dart に対応します。その他の言語ではテキスト検索とファイル一覧を使えます。 | `providers.code_intelligence: gortex` |
+| コードインテリジェンス（[機能プロバイダー](./glossary.md#capability-provider)） | `oma-code` | インストールと更新で `oma-code` を取得し、各ホストの MCP 設定に追加します。シンボル、使用箇所、エラーは TypeScript、JavaScript、Python、Dart に対応します。その他の言語ではテキスト検索とファイル一覧を使えます。 | `providers.code_intelligence: gortex` |
 | コード検索ガード | `block` | コードインテリジェンスのプロバイダーが設定されている間、PreToolUse フックがネイティブの `Grep`/`Glob` と再帰的なシェル検索（`rg`、`grep -r`、`find -name`）を拒否し、プロバイダーのツールを使うようエージェントに案内します。確認済みの除外対象、またはプロジェクト外のパスだけを対象にした検索は許可されます。フックは、プロジェクトのソースに対する迂回方法を案内しません。 | `providers.code_intelligence_guard: off` |
 | ロールガード | 有効 | Claude Code と Codex では、PreToolUse フックが、レビューや調査だけを行うロールによるプロジェクトの編集と、すべてのロールによる `.agents/` の編集を拒否します。結果ファイルの書き込みは許可されます。シェルコマンドによる編集は検出できません。 | `role_guard.enabled: false` |
 | 意味メモリ | `agentmemory` | インストールと更新では、正常な AgentMemory エンドポイントを再利用するか、管理対象のローカルサービスをインストールして起動します。AgentMemory のインストール、起動、またはヘルスチェックに失敗した場合、`oma install` と `oma update` は警告を表示して処理を完了します。修復するには `oma memory status` と `oma memory setup --start` を実行してください。明示したカスタムエンドポイントは置き換えずに確認だけします。 | `providers.semantic_memory: honcho` または `none`。`OMA_NO_AGENTMEMORY=1` で AgentMemory のセットアップを省略します。 |
@@ -52,7 +52,7 @@ OMA は `$OMA_HOME/.agents/`（デフォルトは `~/.oma/.agents/`）からグ�
 
 `mcp.devtools_browsers` キーを省略すると、「現在のブラウザーエントリをそのままにする」という意味になります。空のリストを明示すると、照合時にブラウザーエントリが削除されます。ブラウザー MCP プロセスはエージェントセッションごとに動くため、ブラウザーを操作するタスクでだけ有効にしてください。
 
-`oma-code` は何も常駐させません。質問ごとに必要なコンパイラーを起動し、回答とともに終了します。`oma-code` は Serena に代わるものです。Serena を使うバージョンからの最初の `oma update` は、OMA が書き込んだ MCP エントリを置き換え、OMA の共有 Serena サーバーをどのセッションも使わなくなった時点で終了し、そのタイマーを削除します。`.serena/` フォルダー、`serena-agent` ツール、自分で設定した Serena は残ります。Serena を使い続けるには、`serena` 以外の名前でエージェントに追加してください。
+`oma-code` は何も常駐させません。質問ごとに必要なものを起動し、回答とともに終了します。`oma-code` は Serena に代わるものです。Serena を使うバージョンからの最初の `oma update` は、OMA が書き込んだ MCP エントリを置き換え、OMA の共有 Serena サーバーをどのセッションも使わなくなった時点で終了し、そのタイマーを削除します。`.serena/` フォルダー、`serena-agent` ツール、自分で設定した Serena は残ります。Serena を使い続けるには、`serena` 以外の名前でエージェントに追加してください。
 
 テレメトリのデフォルトはオプトアウトです。`telemetry: true` にすると、次回のリンクまたは更新で OMA のベンダーオプトアウトエントリが削除され、テレメトリに依存するベンダー機能が再び有効になることがあります。この設定が変えるのはベンダー統合の変更であり、OMA が自身の集計用に書き込むセッションコストファイルではありません。
 

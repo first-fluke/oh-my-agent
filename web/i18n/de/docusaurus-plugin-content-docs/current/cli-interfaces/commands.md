@@ -1394,7 +1394,7 @@ oma code check [--project <path>] [--dart-sdk <path>] [--timeout <duration>] [--
 
 | Befehl | Beschreibung |
 |:--------|:-----------|
-| `code install` | Das `oma-code` dieser OMA-Version und die Compiler, die es startet, nach `$OMA_HOME/tools/oma-code/` (Standard `~/.oma/tools/oma-code/`) laden und jeden Download mit seiner SHA-256 prüfen. `oma install` und `oma update` tun dasselbe. |
+| `code install` | Das `oma-code` dieser OMA-Version nach `$OMA_HOME/tools/oma-code/` (Standard `~/.oma/tools/oma-code/`) laden und mit seiner SHA-256 prüfen. `oma install` und `oma update` tun dasselbe. |
 | `code check` | Ein Dart-Paket mit dem Dart-SDK des Projekts analysieren, zum Beispiel in einem Git-Hook. `--project` ist standardmäßig `apps/mobile`; `--timeout` (Standard `60s`) gilt für jede Frage; `--staged` lehnt Eingaben ab, die vom Git-Index abweichen. |
 
 Was `oma-code` beantworten kann und für welche Sprachen: [Capability Providers](https://github.com/first-fluke/oh-my-agent/blob/main/docs/capability-providers.md#oma-code).

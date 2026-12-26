@@ -160,7 +160,7 @@ Los datos globales viven bajo `~/.oma` de forma predeterminada. Cuando `OMA_HOME
 | Definiciones globales, configuración, metadatos de instalación | `~/.oma/.agents/` |
 | Manifiesto de programación, entorno capturado, registros de ejecución | `~/.oma/schedule/` |
 | Copias de seguridad globales | `~/.oma/backup/` |
-| `oma-code` y los compiladores que inicia | `~/.oma/tools/oma-code/` |
+| `oma-code` | `~/.oma/tools/oma-code/` |
 | Índice de nombres de claves del vault | `~/.oma/state/vault-index.json` |
 | Perfiles, sesiones L1, runtime de proyectos | `~/.oma/u/<profile>/` (`<OMA_STATE_HOME>/u/<profile>/` cuando `OMA_STATE_HOME` está definida) |
 

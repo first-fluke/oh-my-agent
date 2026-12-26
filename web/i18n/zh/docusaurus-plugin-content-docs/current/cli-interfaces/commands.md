@@ -1361,7 +1361,7 @@ oma code check [--project <path>] [--dart-sdk <path>] [--timeout <duration>] [--
 
 | 命令 | 说明 |
 |:--------|:-----------|
-| `code install` | 将此 OMA 版本对应的 `oma-code` 及其启动的编译器下载到 `$OMA_HOME/tools/oma-code/`（默认为 `~/.oma/tools/oma-code/`），并逐一校验其 SHA-256。`oma install` 和 `oma update` 也会执行相同操作。 |
+| `code install` | 将此 OMA 版本对应的 `oma-code` 下载到 `$OMA_HOME/tools/oma-code/`（默认为 `~/.oma/tools/oma-code/`），并校验其 SHA-256。`oma install` 和 `oma update` 也会执行相同操作。 |
 | `code check` | 使用项目的 Dart SDK 分析 Dart 包，例如在 Git 钩子中使用。`--project` 默认为 `apps/mobile`；`--timeout`（默认 `60s`）适用于每个问题；`--staged` 会拒绝与 Git 索引不一致的输入。 |
 
 `oma-code` 能回答哪些问题、支持哪些语言：[Capability Providers](https://github.com/first-fluke/oh-my-agent/blob/main/docs/capability-providers.md#oma-code)。

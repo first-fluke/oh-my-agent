@@ -26,7 +26,7 @@ https://raw.githubusercontent.com/first-fluke/oh-my-agent/main/docs/agent-instal
 - **AI 搭載 IDE または CLI**: Claude Code、Codex CLI、Qwen Code、Antigravity CLI（`agy`）、Cursor、OpenCode、Kimi Code CLI、Kiro、CommandCode、pi、GitHub Copilot、Hermes など、サポート対象のホストを少なくとも1つ
 - **bun**: JavaScript ランタイム兼パッケージマネージャー。ない場合はインストールスクリプトが自動で導入します。
 - **uv**: Python パッケージマネージャー。ない場合はブートストラップスクリプトが導入を提案します。
-- **コードインテリジェンスプロバイダー**: デフォルトは `oma-code` です。プロバイダー設定で選択すれば Gortex も使えます。インストーラーは `oma-code` と、それが起動するコンパイラーを取得します。失敗した場合は警告を出して処理を続け、`oma code install` で再試行できます。Gortex を選択している場合、プロジェクトモードの `oma install` と `oma update` は、まだ追跡されていないプロジェクトを Gortex デーモンに登録します（`gortex track`）。あわせて、OMA が生成するディレクトリを、Gortex CLI 経由でそのプロジェクトの除外リストに追加します。プロジェクトツリーには何も書き込みません。Gortex 自体は別途インストールする必要があります。
+- **コードインテリジェンスプロバイダー**: デフォルトは `oma-code` です。プロバイダー設定で選択すれば Gortex も使えます。インストーラーは `oma-code` を取得します。失敗した場合は警告を出して処理を続け、`oma code install` で再試行できます。Gortex を選択している場合、プロジェクトモードの `oma install` と `oma update` は、まだ追跡されていないプロジェクトを Gortex デーモンに登録します（`gortex track`）。あわせて、OMA が生成するディレクトリを、Gortex CLI 経由でそのプロジェクトの除外リストに追加します。プロジェクトツリーには何も書き込みません。Gortex 自体は別途インストールする必要があります。
 
 インストーラーは統合を機能別に扱います。フックベンダーは Antigravity、Claude、Codex、CommandCode、Copilot、Cursor、Grok、Kimi、Kiro、Qwen です。OpenCode と pi は拡張ブリッジを使い、Hermes にはスキルリンクを作り、ZCode には MCP サーバーを設定します。複数のベンダーを選べますが、最初のタスクに必要なのは使う予定のホストだけです。
 

@@ -108,7 +108,7 @@ A chosen preset is saved as `preset:` in `.agents/oma-config.yaml` and re-applie
 <details>
 <summary>What the installer also does by default</summary>
 
-- Installs **bun** (required). Tries **uv**, which the skills for PDF, slides and markets need, and fetches **`oma-code`** with the compilers it starts into `~/.oma/tools/`, each checked against its SHA-256. It continues with a warning if one of them fails.
+- Installs **bun** (required). Tries **uv**, which the skills for PDF, slides and markets need, and fetches **`oma-code`** into `~/.oma/tools/`, checked against its SHA-256. It continues with a warning if one of them fails.
 - Pre-selects the **Aside** browser MCP in the interactive setup, and installs it with `curl -fsSL https://releases.aside.com/install.sh | bash` only if you keep it selected. Deselect it in the browser MCP step, or change it later with `oma update mcp`.
 - Uses **AgentMemory** for semantic memory, which runs `bun install -g @agentmemory/agentmemory` and registers it as a login service (launchd, systemd user unit, or Windows scheduled task). Choose provider `none` or set `OMA_NO_AGENTMEMORY=1` to skip it.
 - Asks before linking skills into the home folder of Hermes. In `$HOME` without `--global` it asks for confirmation.

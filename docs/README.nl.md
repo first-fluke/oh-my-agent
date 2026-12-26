@@ -100,7 +100,7 @@ Dit selecteert de negen skills van de frontend-preset. De installer configureert
 <details>
 <summary>Wat de installer standaard nog meer doet</summary>
 
-- Installeert **bun** (vereist). Probeert **uv** te installeren, dat de skills voor PDF, slides en markten nodig hebben, en haalt **`oma-code`** met de compilers die het start op in `~/.oma/tools/`; elke download wordt gecontroleerd met de bijbehorende SHA-256. Gaat met een waarschuwing verder als een daarvan mislukt.
+- Installeert **bun** (vereist). Probeert **uv** te installeren, dat de skills voor PDF, slides en markten nodig hebben, en haalt **`oma-code`** op in `~/.oma/tools/`, gecontroleerd met de bijbehorende SHA-256. Gaat met een waarschuwing verder als een daarvan mislukt.
 - Selecteert in de interactieve setup vooraf de **Aside**-browser-MCP en installeert die alleen met `curl -fsSL https://releases.aside.com/install.sh | bash` als je hem geselecteerd laat. Deselecteer die in de browser-MCP-stap, of wijzig het later met `oma update mcp`.
 - Gebruikt **AgentMemory** voor semantisch geheugen; dat voert `bun install -g @agentmemory/agentmemory` uit en registreert het als login-service (launchd, systemd-user-unit of geplande taak in Windows). Kies provider `none` of stel `OMA_NO_AGENTMEMORY=1` in om dit over te slaan.
 - Vraagt het eerst voordat skills worden gelinkt in de map van Hermes in je homedirectory. In `$HOME` zonder `--global` vraagt het om bevestiging.

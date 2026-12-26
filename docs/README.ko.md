@@ -107,7 +107,7 @@ oma install --preset marketing --yes
 <details>
 <summary>설치 프로그램이 기본으로 함께 하는 일</summary>
 
-- **bun**을 설치합니다(필수). PDF, 슬라이드, 시장 조사 스킬에 필요한 **uv** 설치도 시도하고, **`oma-code`** 프로그램과 그것이 실행하는 컴파일러를 `~/.oma/tools/`로 내려받아 각각 SHA-256으로 검증합니다. 이 중 하나가 실패해도 경고만 남기고 계속 진행합니다.
+- **bun**을 설치합니다(필수). PDF, 슬라이드, 시장 조사 스킬에 필요한 **uv** 설치도 시도하고, **`oma-code`** 프로그램을 `~/.oma/tools/`로 내려받아 SHA-256으로 검증합니다. 이 중 하나가 실패해도 경고만 남기고 계속 진행합니다.
 - 대화형 설정에서 **Aside** 브라우저 MCP를 미리 선택해 두며, 선택을 유지한 경우에만 `curl -fsSL https://releases.aside.com/install.sh | bash`로 설치합니다. 브라우저 MCP 단계에서 선택을 해제하거나, 나중에 `oma update mcp`로 바꿀 수 있습니다.
 - 시맨틱 메모리로 **AgentMemory**를 사용합니다. 이때 `bun install -g @agentmemory/agentmemory`를 실행하고 로그인 서비스(launchd, systemd 사용자 유닛 또는 Windows 예약 작업)로 등록합니다. 건너뛰려면 프로바이더로 `none`을 고르거나 `OMA_NO_AGENTMEMORY=1`을 설정하세요.
 - 홈 디렉터리의 Hermes 폴더에 스킬을 링크하기 전에는 먼저 묻습니다. `--global` 없이 `$HOME`에서 실행하면 확인을 요청합니다.
