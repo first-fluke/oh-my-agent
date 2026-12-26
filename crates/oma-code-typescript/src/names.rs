@@ -621,16 +621,21 @@ impl Finder<'_> {
         for file in importers {
             let (statements, text) = (self.texts.statements(file), self.texts.text(file));
             let object = |path: &String| self.graph.means(path, file, modules);
+            let is_loaded =
+                |path: &String| statements.loads.iter().any(|loaded| loaded.path == *path);
+            // Does a name stand for all of a module? `import * as cart from "./cart"`, `const cart = require("./cart")`, and
+            // the default import of a CommonJS module.
             let is_whole = |passed: &&Passed| {
-                let from = passed.from.as_ref();
-                passed.there == DEFAULT
-                    && from.is_some_and(|path| self.graph.means(path, file, &common))
+                let is_it = |path: &String| match passed.there.as_str() {
+                    ALL => object(path),
+                    DEFAULT => {
+                        self.graph.means(path, file, &common) || is_loaded(path) && object(path)
+                    }
+                    _ => false,
+                };
+                passed.from.iter().any(is_it)
             };
             let wholes: Vec<_> = statements.imports.iter().filter(is_whole).collect();
-            // `export * as cart from "./cart"`, and `export { default as cart } from "./cart.js"`
-            let named = |passed: &Passed| {
-                passed.there == ALL && passed.from.iter().any(object) || is_whole(&passed)
-            };
             // `jest.requireActual("./cart")`: nobody says what a function gives for a path.
             let told = |path: &str| {
                 self.graph.is_known(path, file) && self.graph.means(path, file, modules)
@@ -639,7 +644,8 @@ impl Finder<'_> {
                 || wholes
                     .iter()
                     .any(|passed| goes_on(text.as_str(), &passed.here))
-                || statements.exports.iter().any(named)
+                // `export * as cart from "./cart"`, and `export { default as cart } from "./cart.js"`
+                || statements.exports.iter().any(|passed| is_whole(&passed))
                 || given_in(text.as_str()).any(told)
             {
                 goes.insert(file.clone());

@@ -684,9 +684,11 @@ pub fn goes_on(text: &str, name: &str) -> bool {
     let word = Word::new(name, Language::TypeScript);
     word.places(text).any(|at| {
         let before = text[..at].trim_end();
-        let declares = ["as", "import", "const", "let", "var"]
-            .iter()
-            .any(|word| before.ends_with(word));
+        let declares = ["as", "import", "const", "let", "var"].iter().any(|word| {
+            // `export const cart = require("./cart")` hands it on.
+            let before = before.strip_suffix(word);
+            before.is_some_and(|before| !before.trim_end().ends_with("export"))
+        });
         let mut read = Reader::behind(text, at, name);
         // In code no name has a quotation mark right behind it: this is the end of `"./cart"`.
         let is_text = text[read.at..].starts_with(['"', '\'']);
@@ -1422,6 +1424,9 @@ mod tests {
             ("this.a = require('x')", true),
             ("let a: typeof import('x')", true),
             ("import a from 'x'; load(a)", false),
+            ("export const a = require('x')", true),
+            ("export const a = await import('x')", true),
+            ("export import a = require('x')", true),
         ] {
             let objects = Statements::read(text).objects;
             assert_eq!(objects.len(), usize::from(goes), "{text}");

@@ -392,6 +392,13 @@ fn each_reference_behind_exports_that_a_program_fills() {
     each_alone(include_str!("../traps/filled.txt"));
 }
 
+/// Of `import * as cart from "./cart"` a file may only use `cart.total`. Then nobody gets the cart from it, but it has it.
+#[test]
+fn references_to_single_names_of_a_whole_module() {
+    check(include_str!("../traps/wholes.txt"), false);
+    each_alone(include_str!("../traps/wholes.txt"));
+}
+
 /// `Pick<Cart & ButtonProps, "total">`: what `Pick` takes from a type is declared nowhere as long as that is not known.
 #[test]
 fn references_behind_a_name_from_a_type_that_is_not_known() {

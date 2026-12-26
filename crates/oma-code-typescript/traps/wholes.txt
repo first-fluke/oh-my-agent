@@ -1,0 +1,72 @@
+=== tsconfig.json
+{
+  "compilerOptions": {
+    "strict": true, "module": "esnext", "moduleResolution": "bundler", "target": "es2022", "types": [], "allowJs": true,
+    "noEmit": true, "esModuleInterop": true, "jsx": "preserve"
+  },
+  "include": ["src"]
+}
+=== src/cart.js
+function total() { return 1; } // is:total
+class Panel {} // is:Panel
+module.exports = { total, Panel }; // use:total use:Panel for:others
+=== src/shop.ts
+export function sum() { return 1; } // is:sum
+=== src/star.tsx
+import * as cart from "./cart";
+import * as shop from "./shop";
+cart.total(); // more:total
+cart?.total(); // more:total
+cart
+  .total(); // more:total
+export type Total = typeof cart.total; // more:total
+export const panel = <cart.Panel />; // more:Panel
+shop.sum(); // use:sum
+=== src/equal.ts
+import cart = require("./cart");
+import shop = require("./shop");
+cart.total(); // more:total
+shop.sum(); // use:sum
+=== src/needed.js
+const cart = require("./cart"), shop = require("./shop");
+cart.total(); // more:total
+shop.sum(); // more:sum
+=== src/unknown.ts
+// Without the types of Node nobody says what `require` gives.
+export {};
+declare const require: any;
+const cart = require("./cart");
+const shop = require("./shop");
+cart.total(); // open:total
+cart?.total(); // open:total
+cart
+  .total(); // open:total
+cart.total.name; // open:total
+shop.sum(); // open:sum
+=== src/handed.ts
+declare const require: any;
+export const cart = require("./cart"); // for:others
+export const shop = require("./shop"); // for:others
+export const later = await import("./shop"); // for:others
+=== src/takes.ts
+import { cart, later, shop } from "./handed";
+cart.total(); // open:total
+shop.sum(); // open:sum
+later.sum(); // use:sum
+=== src/names.ts
+// Whoever only takes names from a module does not have it.
+import { sum } from "./shop"; // use:sum for:others
+import { total } from "./cart"; // more:total for:others
+declare const any: any;
+sum() + total(); // use:sum more:total
+any.sum(); // other:sum
+any.total(); // other:total
+=== src/other.ts
+import * as cart from "./cart";
+import * as basket from "./basket";
+cart.Panel; // more:Panel
+basket.total(); // other:total
+basket.sum(); // other:sum
+=== src/basket.ts
+export function total() { return 2; } // other:total for:others
+export function sum() { return 2; } // other:sum for:others
