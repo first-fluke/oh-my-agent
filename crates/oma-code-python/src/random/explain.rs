@@ -205,7 +205,7 @@ fn text(
             || crate::fixtures::patches(read, called) == Some(true))
         && token == called + 2
         && content.end == offset + asked.name.len()
-        && let (Origin::Made(path, name), led) = origins.in_path(read, &parts)?.swap_remove(0)
+        && let (Origin::Made(path, name), led) = origins.in_path(&read.path, &parts)?.swap_remove(0)
         && led == parts.len()
         && name == asked.name
         && asked.declared.iter().any(|declared| declared.path == path)

@@ -445,18 +445,18 @@ impl<'f> Origins<'f> {
     /// What a whole path between quotes leads to, such as `shop.cart.Cart`, and how many of its names lead there. Behind
     /// these stand members of a value. It begins with a module, whatever the names of the file mean. A package can give the
     /// name of its module to something else: then the first one is what the files say.
-    pub fn in_path(&self, read: &Read, parts: &[&str]) -> Option<Vec<(Origin, usize)>> {
-        let Some((there, count)) = self.module_in(read, parts)? else {
+    pub fn in_path(&self, from: &ProjectPath, parts: &[&str]) -> Option<Vec<(Origin, usize)>> {
+        let Some((there, count)) = self.module_in(from, parts)? else {
             // As in an import, one more name can tell that it is none of ours.
             let begin = &parts[..parts.len().min(2)];
             let is_foreign = is_standard(begin)
-                || !self.around.has_module(&read.path, parts[0])
+                || !self.around.has_module(from, parts[0])
                     && self.files.can_have(begin) == Ok(false);
             if !is_foreign {
                 return None;
             }
             let foreign = (Origin::Foreign(parts.join(".")), parts.len());
-            let own = self.in_front(read, parts).into_iter();
+            let own = self.in_front(from, parts).into_iter();
             let own = own.map(|(there, count)| self.further(Origin::Module(there), parts, count));
             return Some(iter::once(foreign).chain(own).collect());
         };
@@ -477,9 +477,9 @@ impl<'f> Origins<'f> {
     }
 
     /// The module of the project at the begin of a path, the longest one, and how many names it has there.
-    fn module_in(&self, read: &Read, parts: &[&str]) -> Option<Option<(String, usize)>> {
+    fn module_in(&self, from: &ProjectPath, parts: &[&str]) -> Option<Option<(String, usize)>> {
         for count in (1..=parts.len()).rev() {
-            let there = self.around.unique_module(&read.path, &parts[..count]);
+            let there = self.around.unique_module(from, &parts[..count]);
             // The last name can also be something in a module.
             let is_whole = count == parts.len();
             let there = if is_whole { there.flatten() } else { there? };
@@ -493,7 +493,7 @@ impl<'f> Origins<'f> {
     /// The modules at the begin of a path that nobody finds from this file until something puts their folders in front, and
     /// how many names they have there. A test does that with `sys.path`, and whoever starts a program with the folder that
     /// it lies in. What lies in a package has another name, unless the test says otherwise.
-    fn in_front(&self, read: &Read, parts: &[&str]) -> Vec<(String, usize)> {
+    fn in_front(&self, from: &ProjectPath, parts: &[&str]) -> Vec<(String, usize)> {
         let first = parts[0];
         // Python has read some of its modules before it comes to the first file.
         if is_standard(&[first]) && !can_hide_standard(first) {
@@ -503,7 +503,7 @@ impl<'f> Origins<'f> {
             let (folder, name) = path.rsplit_once('/').unwrap_or(("", path));
             self.files.folders.at(folder, name)
         };
-        let is_changed = LazyCell::new(|| self.around.is_moved(&read.path));
+        let is_changed = LazyCell::new(|| self.around.is_moved(from));
         let find = |folder: &str| {
             let (mut there, mut count) = (inside(folder, first), 1);
             while kind(&there)? == Module::Folder {
@@ -523,7 +523,7 @@ impl<'f> Origins<'f> {
     }
 
     /// Goes on with the next names of a path as long as they stand in a module.
-    fn further(&self, mut origin: Origin, parts: &[&str], mut count: usize) -> (Origin, usize) {
+    pub fn further(&self, mut origin: Origin, parts: &[&str], mut count: usize) -> (Origin, usize) {
         while count < parts.len() && matches!(origin, Origin::Module(_) | Origin::Foreign(_)) {
             if self.is_given(&origin, parts[count]) {
                 return (Origin::Unclear, count);

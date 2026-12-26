@@ -4,6 +4,7 @@
 
 mod alone;
 mod bodies;
+mod entries;
 mod traps;
 mod unreachable;
 
