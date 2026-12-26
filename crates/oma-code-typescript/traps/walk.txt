@@ -435,3 +435,23 @@ export function sell(kind: "one" | "all"): Sale[] {
     case "all": return amounts.map(({ amount }) => ({ total: amount })); // more:Sale/total
   }
 }
+=== src/both/nodes.d.ts
+export namespace nodes {
+  interface Leaf { size: number; }
+  interface Node { type: string; }
+  let Node: { check(one: unknown): boolean };
+}
+=== src/both/core.d.ts
+import all = require("./nodes");
+declare namespace core {
+  type Leaf = all.nodes.Leaf;
+  type Node = all.nodes.Node;
+  type Core = typeof all.nodes & { (source: string): void };
+}
+declare const core: core.Core;
+export = core;
+=== src/both/use.ts
+// What the type of the variable has goes before what the namespace has, but only when it is a type itself.
+import type { Leaf, Node } from "./core"; // more:core/Leaf more:core/Node more:nodes/Node
+export const node = (one: unknown): Node | null => (one ? { type: "a" } : null); // more:core/Node more:nodes/Node
+export const leaf = (one: unknown): Leaf | null => (one ? { size: 1 } : null); // more:core/Leaf

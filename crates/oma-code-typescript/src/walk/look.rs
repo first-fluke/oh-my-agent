@@ -625,10 +625,33 @@ impl<'l> Look<'l, '_> {
         self.seen.declares.extend(imports.map(|import| import.name));
         let target = self.checker.aliased(&symbol)?;
         let target = target.filter(|target| !target.declarations.is_empty());
-        if target.is_none() {
-            self.lost(&symbol, name)?;
+        match &target {
+            Some(target) => self.beside(target)?,
+            None => self.lost(&symbol, name)?,
         }
         Ok(target)
+    }
+
+    /// A name can only come out of a namespace by an import when a module says `export = core`. When `core` is a
+    /// variable, too, the compiler takes what its type has with this name before what the namespace has. That it knows
+    /// only with the files for this type.
+    fn beside(&mut self, target: &Symbol) -> Reply<()> {
+        for one in target.declarations.iter().take(MOST_DECLARATIONS) {
+            let file = self.checker.file_by(one.file())?;
+            let mut above = file.node(one).above();
+            let around = above.find(|at| at.kind() == Kind::MODULE_DECLARATION);
+            let name = around.map(|namespace| namespace.child(Part::Name));
+            // Not `declare module "./core"`.
+            let Some(name) = name.filter(|name| name.is_word()) else {
+                continue;
+            };
+            let namespace = self.checker.symbol_at(&file, name.end() - 1)?;
+            let declarations = namespace.map_or(Vec::new(), |namespace| namespace.declarations);
+            let is_variable = |one: &Handle| one.kind() == Kind::VARIABLE_DECLARATION;
+            let variables = declarations.into_iter().filter(is_variable);
+            self.seen.next.extend(variables.map(Step::Declared));
+        }
+        Ok(())
     }
 
     /// Goes on at the declarations of a symbol. Those of the library are the end: everything there is loaded.
