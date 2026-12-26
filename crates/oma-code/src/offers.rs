@@ -8,8 +8,9 @@ use serde_json::{Map, Value, json};
 pub const INSTRUCTIONS: &str = "Answers questions about the code of this project as it is on disk now. \
     `code_search` and `code_files` work in every text file. The other tools know TypeScript, JavaScript, \
     Python and Dart and follow imports and types, so they tell apart what only has the same name. The first \
-    line of each answer says whether it is complete. If it says INCOMPLETE, look at the places it names \
-    before you conclude that something is unused or does not exist. Paths are relative to the project; lines \
+    line of each answer says whether it is complete, or how to see the rest. Places that could not be decided \
+    stand at the end with the reason: look at them before you conclude that something is unused or does not \
+    exist. All before them is certain and needs no second search. Paths are relative to the project; lines \
     and columns count from 1.";
 
 /// One tool: an operation of [`Question`] with its fields.

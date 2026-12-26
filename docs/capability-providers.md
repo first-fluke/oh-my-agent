@@ -262,10 +262,10 @@ on disk now. It writes nothing into the project, and no question needs the netwo
 In every other language, a question about a symbol is refused with a message that points
 to `code_search`.
 
-The first line of an answer says whether it is complete. An incomplete one names each
-place that could not be decided, with the reason. Look at these places before you conclude
-that something is unused. An answer has at most 32,000 bytes; it says how much did not fit
-and how to ask for less.
+The first line of an answer says whether it is complete. What is certain comes next, and
+each place that could not be decided stands at the end, with the reason. Look at these
+places before you conclude that something is unused. An answer has at most 32,000 bytes; it
+says how much did not fit and how to see the rest.
 
 After an edit with the host's own tools, OMA asks which errors and warnings are new and
 tells the agent: [Diagnostic feedback](../web/docs/guide/configuration-reference.md#diagnostic-feedback).

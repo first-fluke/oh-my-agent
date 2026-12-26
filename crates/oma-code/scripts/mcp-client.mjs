@@ -40,7 +40,7 @@ for (const [name, client, transport, era] of [
   await client.connect(transport);
   if (era) assert.equal(client.getProtocolEra(), era);
   assert.equal(client.getServerVersion().name, "oma-code");
-  assert.match(client.getInstructions(), /INCOMPLETE/);
+  assert.match(client.getInstructions(), /needs no second search/);
   assert.equal((await client.listTools()).tools.length, 8);
 
   await says(
