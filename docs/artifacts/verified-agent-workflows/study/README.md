@@ -6,6 +6,7 @@
 - [results-r2.md](results-r2.md): the same for R2 alone, written before R1.
 - [results-overhead.md](results-overhead.md): how much time OMA adds to a check, and how many bytes it stores.
 - [results-lost-line.md](results-lost-line.md): an analysis after the study. In S10, the delivered patch lost a line. The same loss would have broken 18 of the 37 patches that were right before it.
+- [results-two-methods.md](results-two-methods.md): another analysis after the study. What a check when the agent stops and what DVC say about the recorded runs.
 
 ## Credential-free harness (stage 2a)
 
@@ -27,7 +28,7 @@
 | `baselines/` | No gate, hash cache (strong variant plus the input-only column), full re-execution. |
 | `oracle/` | Clean copy with its own install, (a1), (a2), (b), and the clean-base patch apply for S10. `seal.py`: contract order, definitions in use, held-out files of a task. `second_pass.py`: every label once more, from the committed records and on Linux (§4), in the manual job `second-pass`. See below. |
 | `overhead/` | Overhead probe (§8.2–8.3). The self-test runs a small matrix, and the manual job `overhead` the planned one. See below. |
-| `analysis/` | `tables.py`: the results tables (§7). They come twice, with and without S2, S6 and S9 (§7.8, Amendment 23). `lost_line.py`: the analysis after the study of patches that lost a line, in the manual job `lost-line`. |
+| `analysis/` | `tables.py`: the results tables (§7). They come twice, with and without S2, S6 and S9 (§7.8, Amendment 23). `lost_line.py`: the analysis after the study of patches that lost a line, in the manual job `lost-line`. `two_methods.py`: the analysis after the study with two more methods. |
 | `evidence/` | Study evidence only. It has the records of R1 and R2, those of the oracle's second pass over both, the overhead probe on Linux and on Windows, and the tables. `lost-line/` has the results of the analysis after the study. Git ignores this directory, so new records stay on the machine that made them until someone adds them with `git add -f`. |
 
 Nothing here is run on a developer laptop, with one exception: R1 ran on the author's Mac, in a Linux machine of its own (DESIGN.md, "Deviations", 26 December 2026). The `Study self-test` workflow runs the harness on `ubuntu-latest` and `windows-latest`.
