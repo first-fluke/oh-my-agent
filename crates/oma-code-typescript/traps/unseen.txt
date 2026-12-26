@@ -152,6 +152,11 @@ export const d: Pick<Cart & Gone, "total"> = { total: 1 }; // open:Cart/total
 export const e = ({ total }: Partial<Pick<Cart & Gone, "total">>) => total; // open:Cart/total
 declare function Mine(props: Pick<Cart & Gone, "total">): null;
 export const f = <Mine total={1} />; // open:Cart/total
+type Props<T> = T extends { total: number } ? Pick<T, "total"> : never;
+declare function Tag(props: Props<Cart>): null;
+declare function Label(props: Props<{ total: 1 }>): null;
+export const visible = <Tag total={1} />; // use:Cart/total
+export const separate = <Label total={1} />; // other:Cart/total
 export const g = (of: Record<"total", Gone>) => of.total; // other:Cart/total
 type Update<T> = Omit<Partial<T>, "id">;
 type Row<T extends object> = Omit<{ in: T }["in"], "id">;

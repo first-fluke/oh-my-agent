@@ -8,6 +8,7 @@ mod alike;
 use std::cell::OnceCell;
 use std::collections::{BTreeMap, HashSet};
 use std::ptr;
+use std::rc::Rc;
 
 use oma_code_core::Refusal;
 
@@ -63,7 +64,8 @@ struct Member {
 /// Which type has a member?
 #[derive(Default)]
 enum Has {
-    This(Type),
+    // The same member can occur in thousands of pairs in a layer.
+    This(Rc<Type>),
     /// Everything goes with it, and nothing is missing: somebody has written `any` or `unknown`.
     Any,
     /// The compiler does not know it.
@@ -74,7 +76,7 @@ enum Has {
 impl Has {
     fn known(self) -> Option<Type> {
         match self {
-            Self::This(type_) => Some(type_),
+            Self::This(type_) => Some(Rc::unwrap_or_clone(type_)),
             _ => None,
         }
     }
@@ -96,7 +98,7 @@ impl Member {
             Source::Type(type_) => Some(type_.clone()),
         };
         Ok(match type_ {
-            Some(type_) if is_known(Some(&type_)) => Has::This(type_),
+            Some(type_) if is_known(Some(&type_)) => Has::This(Rc::new(type_)),
             _ if self.is_built_in => Has::Any,
             Some(type_) if !is_missing(&type_) && self.is_written(checker)? => Has::Any,
             _ => Has::Nothing,
@@ -188,19 +190,21 @@ impl Checker<'_> {
         let mut members: BTreeMap<_, Vec<_>> = BTreeMap::new();
         let mut add = |name: String, of: Source, declared: Vec<Handle>| {
             let is_type = matches!(of, Source::Type(_));
-            members.entry(name).or_default().push(Member {
-                is_built_in: !is_type && !declared.is_empty() && declared.iter().all(is_built_in),
-                of,
-                declared,
-                type_: OnceCell::new(),
-            });
+            members
+                .entry(name)
+                .or_insert_with(|| Vec::with_capacity(1))
+                .push(Member {
+                    is_built_in: !is_type
+                        && !declared.is_empty()
+                        && declared.iter().all(is_built_in),
+                    of,
+                    declared,
+                    type_: OnceCell::new(),
+                });
         };
-        for one in properties? {
-            add(
-                one.name.clone(),
-                Source::Property(one.clone()),
-                one.declarations,
-            );
+        for mut one in properties? {
+            let declared = std::mem::take(&mut one.declarations);
+            add(one.name.clone(), Source::Property(one), declared);
         }
         for (number, one) in arguments?.into_iter().enumerate() {
             add(format!("<{number}>"), Source::Type(one), Vec::new());
@@ -219,8 +223,8 @@ impl Checker<'_> {
             let taken = functions.iter().map(|one| self.parameters(one));
             let taken: Vec<_> = taken.collect();
             for (function, taken) in functions.into_iter().zip(taken) {
-                for (number, one) in taken?.into_iter().enumerate() {
-                    let declared = one.declarations.clone();
+                for (number, mut one) in taken?.into_iter().enumerate() {
+                    let declared = std::mem::take(&mut one.declarations);
                     add(format!("({number})"), Source::Parameter(one), declared);
                 }
                 let declared = Vec::from_iter(function.declaration.clone());
@@ -264,9 +268,9 @@ impl Walk<'_> {
     }
 
     /// All types with members that these are made of, each once.
-    fn parts_of(&self, types: &[Type]) -> Vec<Type> {
+    fn parts_of(&self, types: &[Rc<Type>]) -> Vec<Type> {
         let mut seen = HashSet::new();
-        let parts = types.iter().flat_map(|one| self.parts[one].iter());
+        let parts = types.iter().flat_map(|one| self.parts[&**one].iter());
         parts.filter(|one| seen.insert(*one)).cloned().collect()
     }
 
@@ -274,7 +278,10 @@ impl Walk<'_> {
     pub(super) fn compare(&mut self, checker: Checker, all: &mut [Seen]) -> Result<(), Refusal> {
         let mut layer = Vec::new();
         for (step, seen) in all.iter_mut().enumerate() {
-            layer.extend(seen.compared.pairs.drain(..).map(|sides| (step, sides)));
+            for sides in seen.compared.pairs.drain(..) {
+                let sides = sides.map(|side| side.into_iter().map(Rc::new).collect::<Vec<_>>());
+                layer.push((step, sides));
+            }
         }
         let mut seen: Vec<_> = all.iter().map(|_| HashSet::new()).collect();
         let mut types: Vec<_> = all.iter().map(|_| HashSet::new()).collect();
@@ -283,7 +290,7 @@ impl Walk<'_> {
         let mut unsure = BTreeMap::new();
         while !layer.is_empty() {
             let new = layer.iter().flat_map(|(_, sides)| sides.iter().flatten());
-            self.take_apart(checker, new)?;
+            self.take_apart(checker, new.map(AsRef::as_ref))?;
             let mut pairs = Vec::new();
             for (step, sides) in layer {
                 if types[step].len() > MOST_TYPES {

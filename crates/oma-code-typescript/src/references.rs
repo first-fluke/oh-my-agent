@@ -309,7 +309,15 @@ impl<'q> Search<'q> {
             return Ok(Known::default());
         }
         compiler.load_only(&subject.file)?;
-        let mut known = judge(compiler, None, subject, &names, &places, &Places::new())?;
+        let mut known = judge(
+            compiler,
+            None,
+            subject,
+            &names,
+            &places,
+            &Places::new(),
+            None,
+        )?;
         let is_mistake = |doubt: &Doubt| doubt.message == MISTAKE;
         if known.doubts.iter().any(is_mistake) && self.configs(compiler).1.covers(&subject.file) {
             known.doubts.retain(|doubt| !is_mistake(doubt));
@@ -454,10 +462,49 @@ impl<'q> Search<'q> {
                     Level::Everything => 1,
                     _ => projects.len(),
                 };
+                let check = |compiler: &Compiler, places: &Places, later: Option<&mut Places>| {
+                    judge(
+                        compiler,
+                        Some(around),
+                        subject,
+                        &names,
+                        places,
+                        &moved,
+                        later,
+                    )
+                };
+                let mut pending = Vec::new();
                 for projects in projects.chunks(at_once) {
                     compiler.load(level, projects.to_vec())?;
-                    let judged = judge(compiler, Some(around), subject, &names, places, &moved);
-                    found.join(judged?);
+                    if let [project] = projects
+                        && project.separate
+                        && project.files.len() > 1
+                    {
+                        let mut later = Places::new();
+                        found.join(check(compiler, places, Some(&mut later))?);
+                        if !later.is_empty() {
+                            pending.push((project, later));
+                        }
+                    } else {
+                        found.join(check(compiler, places, None)?);
+                    }
+                }
+                // A single key can lead through thousands of members of conditional types. Give the
+                // walk its own compiler with just those roots, after the other groups have finished.
+                for (project, places) in pending {
+                    let files = places.keys().cloned().collect();
+                    let order =
+                        around
+                            .graph
+                            .arrange(project.elsewhere(), &files, &project.others, true)?;
+                    around.graph.release_traversals();
+                    let smaller = Project {
+                        files,
+                        order,
+                        ..project.clone()
+                    };
+                    compiler.load(level, vec![smaller])?;
+                    found.join(check(compiler, &places, None)?);
                 }
             }
             if level == Level::Files && !found.doubts.is_empty() {
@@ -763,6 +810,7 @@ fn judge<'q>(
     names: &'q Names,
     wanted: &Places,
     moved: &Places,
+    mut later: Option<&mut Places>,
 ) -> Result<Known, Refusal> {
     let with_imports = around.filter(|_| subject.reach != Reach::File);
     let mut known = Known::default();
@@ -771,13 +819,16 @@ fn judge<'q>(
         let checker = Checker::new(compiler, program);
         let files = &checker.project().files;
         let places = wanted.iter().filter(|(file, _)| files.contains(file));
-        let places: Places = places
+        let mut places: Places = places
             .map(|(file, places)| (file.clone(), places.clone()))
             .collect();
         let judge = Judge::new(checker, subject, names, with_imports, is_complete)?;
         let verdicts = match judge {
             Some(judge) => {
                 let mut verdicts = judge.verdicts(&places)?;
+                if let Some(later) = later.as_deref_mut() {
+                    set_aside(&mut places, &mut verdicts, moved, later);
+                }
                 if let Some(Around { graph, ways, .. }) = around {
                     judge.doubt((graph, ways), &places, moved, &mut verdicts)?;
                 }
@@ -792,6 +843,29 @@ fn judge<'q>(
         known.collect(places, verdicts);
     }
     Ok(known)
+}
+
+/// Keep the walk together, including places that depend on the file order (see `Judge::doubt`).
+/// Leave each other place with its verdict.
+fn set_aside(places: &mut Places, verdicts: &mut Vec<Verdict>, moved: &Places, later: &mut Places) {
+    if !verdicts.iter().any(|one| matches!(one, Verdict::Unsaid(_))) {
+        return;
+    }
+    let mut all = std::mem::take(verdicts).into_iter();
+    places.retain(|file, here| {
+        let moved = moved.get(file);
+        here.retain(|at| {
+            let verdict = all.next().expect("one verdict for each place");
+            let ordered = !verdict.is_open() && moved.is_some_and(|all| all.contains(at));
+            if matches!(verdict, Verdict::Unsaid(_)) || ordered {
+                later.entry(file.clone()).or_default().push(at.clone());
+                return false;
+            }
+            verdicts.push(verdict);
+            true
+        });
+        !here.is_empty()
+    });
 }
 
 /// Those of these places that are not among the others.
@@ -829,6 +903,49 @@ mod tests {
     use oma_code_core::{Limits, with_room};
 
     use super::*;
+
+    #[test]
+    fn only_the_places_that_need_the_walk_go_to_the_last_group() {
+        let a = ProjectPath::new("a.tsx").unwrap();
+        let b = ProjectPath::new("b.tsx").unwrap();
+        let mut places = Places::from([
+            (a.clone(), vec![0..2, 4..6, 8..10, 12..14]),
+            (b.clone(), vec![2..4, 6..8, 9..11, 14..16]),
+        ]);
+        let mut verdicts = vec![
+            Verdict::Use,
+            Verdict::Unsaid(Vec::new()),
+            Verdict::Other,
+            Verdict::Unsaid(Vec::new()),
+            Verdict::Use,
+            Verdict::Other,
+            Verdict::Open(Why::Missing, UNSEEN),
+            Verdict::Failed("unknown".to_owned()),
+        ];
+        let moved = Places::from([(b.clone(), places[&b].clone())]);
+        let mut later = Places::new();
+        set_aside(&mut places, &mut verdicts, &moved, &mut later);
+        assert_eq!(
+            places,
+            Places::from([
+                (a.clone(), vec![0..2, 8..10]),
+                (b.clone(), vec![9..11, 14..16])
+            ])
+        );
+        assert_eq!(
+            verdicts,
+            [
+                Verdict::Use,
+                Verdict::Other,
+                Verdict::Open(Why::Missing, UNSEEN),
+                Verdict::Failed("unknown".to_owned())
+            ]
+        );
+        assert_eq!(
+            later,
+            Places::from([(a, vec![4..6, 12..14]), (b, vec![2..4, 6..8])])
+        );
+    }
 
     /// Follows what the first of these files declares by each of these names. How many uses are there, was any
     /// config read, and how much was loaded at last?
