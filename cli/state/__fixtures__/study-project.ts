@@ -3,13 +3,25 @@
  * docs/artifacts/verified-agent-workflows/study/harness/selftest_cases.py has
  * the original, with one name (S12, C1, ...) for every state.
  */
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import type { CheckExecution } from "../../io/command-execution.js";
+import { FixtureSessionExecution } from "../../test/agent-execution-fixture.js";
 import {
   type AgentClaim,
   type AgentRun,
   beginAgentRun,
   finishAgentRun,
 } from "../agent-results.js";
-import { planSessionResume, type ResumeTask } from "../agent-resume.js";
+import {
+  planSessionResume,
+  type ResumeProgressReport,
+  type ResumeTask,
+  resumeSession,
+} from "../agent-resume.js";
+import { atomicWriteJson } from "../events.js";
+import { runtimeStateDir } from "../project-runtime.js";
+import { type Decision, finishAndDecide } from "../recheck.js";
 import { type GitProject, useGitProject } from "./git-project.js";
 
 const test = (name: string, module: string, assertion: string) =>
@@ -77,13 +89,32 @@ export function studyTask(extra: Record<string, unknown> = {}) {
 export interface StudyProject extends GitProject {
   plan(...tasks: Record<string, unknown>[]): void;
   begin(taskId?: string): AgentRun;
+  /** Record a claim, with what is open. No check runs for this. */
   finish(run: AgentRun, claim?: Partial<AgentClaim>): AgentRun;
+  /** What `oma agent finish` does: record a claim, and decide about it. */
+  settle(
+    run: AgentRun,
+    claim?: Partial<AgentClaim>,
+    options?: { recheck?: boolean; execution?: CheckExecution },
+  ): Promise<Decision>;
   /** What `oma agent resume s1 --dry-run` says about a task. */
   resume(taskId?: string): ResumeTask;
+  /** What `oma agent resume s1 --no-agents` decides, parents first. */
+  decide(
+    options?: Partial<Parameters<typeof resumeSession>[0]>,
+  ): Promise<ResumeProgressReport>;
+  /** Make a record look like that of release 27.6.1, which kept less. */
+  age(run: AgentRun, change?: Partial<AgentRun>): void;
 }
 
-export function useStudyProject(): StudyProject {
-  const project: StudyProject = Object.assign(useGitProject(FILES), {
+export function useStudyProject(inner = ""): StudyProject {
+  const claimed = {
+    status: "completed",
+    changedFiles: [],
+    unresolved: [],
+    artifacts: [],
+  };
+  const project: StudyProject = Object.assign(useGitProject(FILES, inner), {
     plan: (...tasks: Record<string, unknown>[]) =>
       project.write(
         ".agents/results/plan-s1.json",
@@ -99,16 +130,50 @@ export function useStudyProject(): StudyProject {
         vendor: "native",
       }),
     finish: (run: AgentRun, claim: Partial<AgentClaim> = {}) =>
-      finishAgentRun(project.dir, run.runId, 0, {
-        status: "completed",
-        changedFiles: [],
-        unresolved: [],
-        artifacts: [],
-        ...claim,
-      }),
+      finishAgentRun(project.dir, run.runId, 0, { ...claimed, ...claim }),
+    settle: (
+      run: AgentRun,
+      claim: Partial<AgentClaim> = {},
+      {
+        recheck,
+        execution = new FixtureSessionExecution(),
+      }: { recheck?: boolean; execution?: CheckExecution } = {},
+    ) =>
+      finishAndDecide(
+        project.dir,
+        run.runId,
+        0,
+        { ...claimed, ...claim },
+        { execution, recheck },
+      ),
     resume: (taskId = "t") => {
       const { tasks } = planSessionResume(project.dir, "s1");
       return tasks.find((task) => task.taskId === taskId) as ResumeTask;
+    },
+    decide: (options: Partial<Parameters<typeof resumeSession>[0]> = {}) =>
+      resumeSession({
+        root: project.dir,
+        sessionId: "s1",
+        execution: new FixtureSessionExecution(),
+        ...options,
+      }),
+    age: (run: AgentRun, change: Partial<AgentRun> = {}) => {
+      const file = join(
+        runtimeStateDir(project.dir, "agent-runs"),
+        `${run.runId}.json`,
+      );
+      const { checks, ...record }: AgentRun = JSON.parse(
+        readFileSync(file, "utf8"),
+      );
+      for (const key of ["tree", "onlyChecksOpen", "recheck"] as const)
+        delete record[key];
+      atomicWriteJson(file, {
+        ...record,
+        checks: checks.map(
+          ({ tree: _, recheck: __, alone: ___, ...receipt }) => receipt,
+        ),
+        ...change,
+      });
     },
   });
   return project;

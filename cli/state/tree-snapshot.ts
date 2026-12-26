@@ -35,6 +35,8 @@ const LARGE_FILE = 10 * 1024 * 1024;
 const LARGE_TREE = 100 * 1024 * 1024;
 /** A folder with more files that Git does not know, such as node_modules, counts as one. */
 const MANY_FILES = 1000;
+/** Without Git, nobody looks at more files than these. */
+const MOST_FILES = 20_000;
 
 const generated =
   /^(?:\.agents\/(?:state|results)(?:\/|$)|\.serena\/memories(?:\/|$)|\.(?:opencode|kilo)\/agents\/oma-spawn-[^/]+\.md$)/;
@@ -64,13 +66,17 @@ function fromProject(prefix: string, name: string): string {
   return posix.relative(prefix, name) + (name.endsWith("/") ? "/" : "");
 }
 
-export function takeSnapshot(project: string): TreeSnapshot {
+/** Throws when nobody can tell what is in the folder. */
+export function takeSnapshot(
+  project: string,
+  mostFiles = MOST_FILES,
+): TreeSnapshot {
   const place = tryGit(project, [
     "rev-parse",
     "--show-toplevel",
     "--show-prefix",
   ]);
-  if (!place.ok) return folderSnapshot(project);
+  if (!place.ok) return folderSnapshot(project, mostFiles);
   const [top = "", prefix = ""] = place.stdout.split("\n");
   return gitSnapshot(top, prefix);
 }
@@ -85,27 +91,30 @@ interface Change {
 }
 
 function changes(top: string): Change[] {
-  return git(top, [
-    "status",
-    "--porcelain=v2",
-    "-z",
-    "--untracked-files=all",
-    "--ignore-submodules=none",
-    "--no-renames",
-  ])
-    .split("\0")
-    .filter(Boolean)
-    .map((line) => {
-      const fields = line.split(" ");
-      if (fields[0] === "?") return { name: line.slice(2) };
-      const merging = fields[0] === "u";
-      return {
-        name: fields.slice(merging ? 10 : 8).join(" "),
-        mode: fields[merging ? 6 : 5],
-        committed: merging ? undefined : `${fields[3]} ${fields[6]}`,
-        submodule: fields[2]?.startsWith("S"),
-      };
-    });
+  return (
+    git(top, [
+      "status",
+      "--porcelain=v2",
+      "-z",
+      "--untracked-files=all",
+      "--ignore-submodules=none",
+      "--no-renames",
+    ])
+      .split("\0")
+      // "# stash 1" and the like come first when somebody has set status.showStash.
+      .filter((line) => line && !line.startsWith("#"))
+      .map((line) => {
+        const fields = line.split(" ");
+        if (fields[0] === "?") return { name: line.slice(2) };
+        const merging = fields[0] === "u";
+        return {
+          name: fields.slice(merging ? 10 : 8).join(" "),
+          mode: fields[merging ? 6 : 5],
+          committed: merging ? undefined : `${fields[3]} ${fields[6]}`,
+          submodule: fields[2]?.startsWith("S"),
+        };
+      })
+  );
 }
 
 function gitSnapshot(top: string, prefix: string): TreeSnapshot {
@@ -220,8 +229,9 @@ function submoduleState(folder: string): string {
 }
 
 /** Without Git, the size and the time of each file have to do. */
-function folderSnapshot(project: string): TreeSnapshot {
+function folderSnapshot(project: string, mostFiles: number): TreeSnapshot {
   const files: TreeSnapshot["files"] = {};
+  let count = 0;
   const walk = (folder: string) => {
     for (const entry of readdirSync(join(project, folder), {
       withFileTypes: true,
@@ -229,8 +239,13 @@ function folderSnapshot(project: string): TreeSnapshot {
       if ([".git", "node_modules"].includes(entry.name)) continue;
       const name = `${folder}${entry.name}`;
       if (isGeneratedEvidencePath(name)) continue;
-      if (entry.isDirectory()) walk(`${name}/`);
-      else files[name] = byTime(lstatSync(join(project, name)));
+      if (entry.isDirectory()) {
+        walk(`${name}/`);
+        continue;
+      }
+      if (++count > mostFiles)
+        throw new Error(`More than ${mostFiles} files without Git`);
+      files[name] = byTime(lstatSync(join(project, name)));
     }
   };
   walk("");

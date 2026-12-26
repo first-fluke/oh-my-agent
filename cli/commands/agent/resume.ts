@@ -3,6 +3,10 @@ import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import { resolve } from "node:path";
 import {
+  type CheckExecution,
+  CommandExecution,
+} from "../../io/command-execution.js";
+import {
   ownedProcessSpawnOptions,
   stopOwnedProcess,
   stopUnidentifiedOwnedChild,
@@ -24,12 +28,18 @@ import {
 import { resolveProjectRoot } from "../../utils/fs-utils.js";
 import { beginSessionExecution } from "./common.js";
 
+type Dispatch = Omit<
+  ResumeTask,
+  "changed" | "checksRun" | "dependsOn" | "due" | "reason" | "status"
+>;
+
 /** Run one `agent spawn` child under the session budget; resolves with its exit code. */
 export function dispatchResume(
-  task: ResumeTask,
+  task: Dispatch,
   sessionId: string,
   root: string,
   execution: SessionExecution,
+  { recheck = true, stdout = "inherit" as "inherit" | 2 } = {},
 ): Promise<number | null> {
   execution.assertActive();
   const entry = process.argv[1];
@@ -52,11 +62,12 @@ export function dispatchResume(
   if (task.editOnly) args.push("--edit-only");
   if (task.model) args.push("--model-id", task.model);
   if (task.previousRunId) args.push("--resumed-from", task.previousRunId);
+  if (!recheck) args.push("--no-recheck");
   return new Promise((resolve, reject) => {
     execution.assertActive();
     const child = spawn(process.execPath, args, {
       cwd: root,
-      stdio: ["ignore", "inherit", "inherit"],
+      stdio: ["ignore", stdout, "inherit"],
       shell: false,
       ...ownedProcessSpawnOptions(),
       env: execution.childEnv(),
@@ -119,29 +130,47 @@ export async function resumeAgents(
     root?: string;
     dryRun?: boolean;
     maxAttempts?: string;
+    recheck?: boolean;
+    agents?: boolean;
   },
 ): Promise<void> {
   const root = options.root ?? resolveProjectRoot(process.cwd());
-  const maxAttempts = Number(options.maxAttempts ?? 3);
-  const execution = options.dryRun
-    ? undefined
-    : beginSessionExecution(sessionId, root, options);
-  try {
-    const report = options.dryRun
-      ? planSessionResume(root, sessionId, maxAttempts)
-      : await resumeSession({
-          root,
-          sessionId,
-          maxAttempts,
-          dispatch: (task) => {
-            if (!execution) throw new Error("Missing execution budget");
-            return dispatchResume(task, sessionId, root, execution);
-          },
-        });
+  const rules = {
+    maxAttempts: Number(options.maxAttempts ?? 3),
+    recheck: options.recheck,
+  };
+  if (options.dryRun) {
+    const report = planSessionResume(root, sessionId, rules);
     console.log(JSON.stringify(report, null, 2));
-    if (!options.dryRun && !report.ok) process.exitCode = 1;
-    execution?.assertActive();
+    return;
+  }
+  // The work of a session can be decided about after its time is over. So
+  // without agents, only the limit of this command itself counts.
+  const session =
+    options.agents === false
+      ? undefined
+      : beginSessionExecution(sessionId, root, options);
+  const execution: CheckExecution & { dispose(): void } =
+    session ?? new CommandExecution(options);
+  try {
+    const report = await resumeSession({
+      root,
+      sessionId,
+      ...rules,
+      execution,
+      dispatch:
+        session &&
+        ((task) =>
+          dispatchResume(task, sessionId, root, session, {
+            recheck: options.recheck,
+            // The report alone goes to stdout.
+            stdout: 2,
+          })),
+    });
+    console.log(JSON.stringify(report, null, 2));
+    if (!report.ok) process.exitCode = 1;
+    execution.assertActive();
   } finally {
-    execution?.dispose();
+    execution.dispose();
   }
 }

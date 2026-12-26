@@ -84,7 +84,7 @@ It sees nothing of this conversation. Give it what `context-loading.md` lists un
 1. In a worktree that `oma run worktrees` did not make: `mkdir -p .agents/results && cp {project root}/.agents/results/plan-{sessionId}.json .agents/results/`. Git ignores the plan, and a run that begins without it knows no checks.
 2. `oma agent begin {role} {task.id} {sessionId}`. It prints `runId` and `claimPath`; the claim lies outside the repository, so allow the agent to write it.
 3. The work, then `oma agent verify {runId} --required`. A review without checks gives its reason in `verificationSkipped`.
-4. The claim file, then `oma agent finish {runId} {claimPath}`.
+4. The claim file, then `oma agent finish {runId} {claimPath}`. It runs checks that are missing or out of date itself, so it can take as long as step 3.
 
 Read the result with `oma agent status {sessionId} {role}`. For an agent in a worktree add `--project-root {worktree}`; in another folder the command does not know the run. Format and rules: `../runtime/result-contract.md`.
 
@@ -107,7 +107,7 @@ A new session or task id does not start the count again. After a failed attempt 
 
 Start all tasks whose dependencies are done, the lowest priority tier first.
 
-- **One folder** when their `scope`s do not overlap. Each task then names its `inputs` in the plan, or the edits of the others make its evidence stale.
+- **One folder** when their `scope`s do not overlap. Each task then names its `inputs` in the plan, or the edits of the others make its evidence stale. When all of them are finished, `oma agent resume {sessionId} --no-agents` runs the checks again that the edits of the others put in doubt, and starts no agent.
 - **A worktree for each** when scopes overlap, or when half-finished work of one breaks the checks of another. Not for work that builds on changes without a commit. Worktrees end in commits on the user's branch: name it and ask, once per session, before the first one. Without a yes, run these tasks one after the other.
 
 | Way | A worktree for each task |

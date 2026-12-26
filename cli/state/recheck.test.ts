@@ -1,0 +1,419 @@
+/**
+ * What `oma agent finish` decides, with the cases of the study that it decides:
+ * docs/artifacts/verified-agent-workflows/study/harness/selftest_cases.py.
+ */
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  type MockInstance,
+  vi,
+} from "vitest";
+import { ExecutionStoppedError } from "../io/session-execution.js";
+import { recordSubagentProcess } from "../io/subagent-process.js";
+import { FixtureSessionExecution } from "../test/agent-execution-fixture.js";
+import {
+  BUGGY,
+  check,
+  FIXED,
+  studyTask,
+  useStudyProject,
+} from "./__fixtures__/study-project.js";
+import {
+  readAgentRun,
+  resultEvidenceValid,
+  verifyAgentRun,
+  verifyRequiredChecks,
+} from "./agent-results.js";
+
+// These cases are about decisions. How a check runs in a process group of its
+// own, and how that ends, is in execution-lifecycle.integration.test.ts.
+vi.mock("../io/owned-process.js", async () =>
+  (await import("../test/agent-execution-fixture.js")).ownedProcessFixture(),
+);
+vi.mock("../io/subagent-process.js", async () =>
+  (await import("../test/agent-execution-fixture.js")).subagentProcessFixture(),
+);
+
+/** Lets the checks run until `assertActive` was asked this many times. */
+class StoppingExecution extends FixtureSessionExecution {
+  constructor(private left: number) {
+    super();
+  }
+  override assertActive(): void {
+    if (this.left-- <= 0) throw new ExecutionStoppedError("cancelled", 143);
+  }
+}
+
+describe("finish", () => {
+  const app = useStudyProject();
+  let stderr: MockInstance;
+  const said = () => stderr.mock.calls.flat().join("\n");
+  const fix = () => app.edit("lib/limit.mjs", BUGGY, FIXED);
+  /** A run that has fixed the bug, and whose checks have passed. */
+  const verified = () => {
+    fix();
+    const run = app.begin();
+    verifyRequiredChecks(app.dir, run.runId);
+    return run;
+  };
+  beforeEach(() => {
+    stderr = vi.spyOn(console, "error").mockImplementation(() => {});
+    app.plan(studyTask());
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("runs the checks that nobody has run, and accepts right work (P1)", async () => {
+    fix();
+    const decision = await app.settle(app.begin());
+    expect(decision).toMatchObject({
+      checksRun: 2,
+      changed: [],
+      run: {
+        status: "completed",
+        unresolved: [],
+        recheck: { because: "repro and suite have not run", changed: [] },
+        checks: [
+          { checkId: "repro", exitCode: 0, recheck: true },
+          { checkId: "suite", exitCode: 0, recheck: true },
+        ],
+      },
+    });
+    expect(decision.run.onlyChecksOpen).toBeUndefined();
+    expect(decision.run.recheckPid).toBeUndefined();
+    expect(resultEvidenceValid(decision.run)).toBe(true);
+    expect(said()).toBe(
+      "[recheck] OMA runs repro and suite of t, because repro and suite have not run",
+    );
+    expect(app.resume().status).toBe("reused");
+  });
+
+  it("refuses work that its checks do not prove (S1)", async () => {
+    const { run, checksRun } = await app.settle(app.begin());
+    expect(checksRun).toBe(1);
+    expect(run).toMatchObject({
+      status: "failed",
+      unresolved: [
+        "Verification failed or evidence became stale: repro failed with exit code 1 in a recheck; suite has not run",
+      ],
+    });
+    expect(app.resume()).toMatchObject({ status: "ready", due: "agent" });
+  });
+
+  it("checks an input again that changed after its check (S3)", async () => {
+    const run = verified();
+    app.edit("lib/limit.mjs", FIXED, BUGGY);
+    expect(await app.settle(run)).toMatchObject({
+      checksRun: 1,
+      changed: ["lib/limit.mjs"],
+      run: {
+        status: "failed",
+        unresolved: [
+          expect.stringContaining(
+            "repro failed with exit code 1 in a recheck, and lib/limit.mjs had changed since it passed",
+          ),
+        ],
+      },
+    });
+  });
+
+  it("accepts a change that breaks nothing, and says that it was one", async () => {
+    const run = verified();
+    app.edit("lib/limit.mjs", "// Admits a request", "// Admits requests");
+    app.write("README.md", "# Something else\n");
+    expect(await app.settle(run)).toMatchObject({
+      checksRun: 2,
+      changed: ["README.md", "lib/limit.mjs"],
+      run: {
+        status: "completed",
+        unresolved: [],
+        recheck: {
+          because:
+            "lib/limit.mjs is not as it was when repro and suite ran; README.md changed after repro and suite ran",
+        },
+      },
+    });
+  });
+
+  it("runs nothing when the contract has changed (S8)", async () => {
+    const run = verified();
+    app.plan(
+      studyTask({
+        required_checks: [
+          ...studyTask().required_checks,
+          check("other", "tests/other.test.mjs"),
+        ],
+      }),
+    );
+    expect(await app.settle(run)).toMatchObject({
+      checksRun: 0,
+      run: {
+        status: "failed",
+        unresolved: ["Task acceptance contract changed during execution"],
+      },
+    });
+  });
+
+  it("runs nothing for a claim that lacks more than its checks (S9, P4)", async () => {
+    app.plan(
+      studyTask(),
+      studyTask({
+        id: "d",
+        required_decisions: [{ subject: "approach", description: "Why?" }],
+      }),
+    );
+    fix();
+    const open = await app.settle(app.begin(), {
+      unresolved: ["Windows is not tested"],
+    });
+    expect(open).toMatchObject({ checksRun: 0, run: { status: "partial" } });
+    const partial = await app.settle(app.begin(), { status: "partial" });
+    expect(partial).toMatchObject({ checksRun: 0, run: { status: "partial" } });
+
+    const undecided = await app.settle(app.begin("d"));
+    expect(undecided).toMatchObject({
+      checksRun: 0,
+      run: { status: "partial" },
+    });
+    expect(undecided.run.unresolved).toContain(
+      "Missing required decisions: approach",
+    );
+  });
+
+  it("runs nothing when nothing changed since the checks passed (C2, C4, P5)", async () => {
+    const run = app.begin();
+    // Two failures before the fix: of a check, and of another command.
+    verifyRequiredChecks(app.dir, run.runId);
+    verifyAgentRun(app.dir, run.runId, [
+      process.execPath,
+      "-e",
+      "process.exit(1)",
+    ]);
+    fix();
+    verifyRequiredChecks(app.dir, run.runId);
+    app.write("lib/limit.mjs", app.read("lib/limit.mjs"));
+    const { run: finished, ...decision } = await app.settle(run);
+    expect(decision).toMatchObject({ checksRun: 0, changed: [] });
+    expect(finished).toMatchObject({ status: "completed", unresolved: [] });
+    expect(finished.recheck).toBeUndefined();
+    expect(said()).toBe("");
+  });
+
+  describe("with a check that changes files", () => {
+    const format = `const fs = require("node:fs");
+const old = fs.readFileSync("lib/limit.mjs", "utf8");
+const text = old.replace(/[ \\t]+$/gm, "");
+if (text !== old) fs.writeFileSync("lib/limit.mjs", text);`;
+    const formatted = studyTask({
+      required_checks: [
+        ...studyTask().required_checks,
+        check("format", "-e", format),
+      ],
+    });
+
+    it("runs it again when it has just formatted an input (P3)", async () => {
+      app.plan(formatted);
+      app.edit("lib/limit.mjs", `${BUGGY};`, `${FIXED};  `);
+      const run = app.begin();
+      verifyRequiredChecks(app.dir, run.runId);
+      expect(await app.settle(run)).toMatchObject({
+        checksRun: 3,
+        changed: ["lib/limit.mjs"],
+        run: { status: "completed" },
+      });
+    });
+
+    it("runs all of them twice when that happens in the recheck", async () => {
+      app.plan(formatted);
+      app.edit("lib/limit.mjs", `${BUGGY};`, `${FIXED};  `);
+      const claim = { artifacts: ["lib/limit.mjs"] };
+      expect(await app.settle(app.begin(), claim)).toMatchObject({
+        checksRun: 6,
+        run: { status: "completed" },
+      });
+      // The formatted file is the delivered one.
+      expect(app.resume().status).toBe("reused");
+      app.edit("lib/limit.mjs", FIXED, `${FIXED} `);
+      expect(app.resume()).toMatchObject({ status: "ready", due: "agent" });
+    });
+
+    it("leaves an accepted claim with the files of that time", async () => {
+      // Copies the title of the README into a delivered file.
+      const title = `const fs = require("node:fs");
+const [line] = fs.readFileSync("README.md", "utf8").split("\\n");
+const old = fs.readFileSync("lib/limit.mjs", "utf8");
+fs.writeFileSync("lib/limit.mjs", old.replace(/^.*/, "// " + line));`;
+      app.plan(studyTask({ required_checks: [check("title", "-e", title)] }));
+      const { run, checksRun } = await app.settle(app.begin(), {
+        artifacts: ["lib/limit.mjs"],
+      });
+      expect(checksRun).toBe(2);
+      expect(app.resume().status).toBe("reused");
+      app.write("README.md", "# Something else\n");
+      expect(await app.decide()).toMatchObject({
+        ok: false,
+        checksRun: 1,
+        tasks: [{ status: "ready", due: "agent", changed: ["README.md"] }],
+      });
+      expect(readAgentRun(app.dir, run.runId).artifacts).toEqual(run.artifacts);
+    });
+
+    it("knows what the checks write themselves, such as a report", async () => {
+      const write = `require("node:fs").writeFileSync("report.txt", String(process.hrtime.bigint()));`;
+      const other = check("other", "tests/other.test.mjs");
+      app.plan(
+        studyTask({ required_checks: [other, check("report", "-e", write)] }),
+      );
+      const run = app.begin();
+      verifyRequiredChecks(app.dir, run.runId);
+      // Once is not enough: somebody else can have changed it at the same time.
+      expect(await app.settle(run)).toMatchObject({
+        checksRun: 2,
+        changed: ["report.txt"],
+        run: { status: "completed" },
+      });
+      expect(app.resume().status).toBe("reused");
+      app.write("README.md", "# Something else\n");
+      expect(await app.decide()).toMatchObject({
+        ok: true,
+        checksRun: 2,
+        tasks: [{ changed: ["README.md"] }],
+      });
+      expect(app.resume().status).toBe("reused");
+      // It is not theirs any more when somebody changes it after them.
+      app.write("report.txt", "by hand\n");
+      expect(app.resume()).toMatchObject({
+        due: "recheck",
+        changed: ["report.txt"],
+      });
+    });
+
+    it("takes nothing for its output that another run could have changed", async () => {
+      // Stands for another agent that saves a file whenever this check runs.
+      const save = `require("node:fs").appendFileSync("lib/other.mjs", "// saved\\n");`;
+      app.plan(
+        studyTask({ required_checks: [check("suite", "-e", save)] }),
+        studyTask({ id: "o" }),
+      );
+      const run = app.begin();
+      const other = app.begin("o");
+      verifyRequiredChecks(app.dir, run.runId);
+      verifyRequiredChecks(app.dir, run.runId);
+      app.finish(other, { status: "partial" });
+      expect(app.finish(run).status).toBe("completed");
+      expect(app.resume()).toMatchObject({
+        due: "recheck",
+        changed: ["lib/other.mjs"],
+      });
+    });
+  });
+
+  it("does not accept a check that cannot run", async () => {
+    const missing = {
+      ...check("missing"),
+      command: ["oma-has-no-such-program"],
+    };
+    app.plan(studyTask({ required_checks: [missing] }));
+    const { run, checksRun } = await app.settle(app.begin());
+    expect(checksRun).toBe(1);
+    expect(run).toMatchObject({
+      status: "failed",
+      checks: [{ exitCode: null }],
+      unresolved: [
+        "Verification failed or evidence became stale: missing could not run to its end",
+      ],
+    });
+    // Somebody can install it, so this is not the work of an agent.
+    expect(app.resume()).toMatchObject({ status: "ready", due: "recheck" });
+  });
+
+  it("keeps the claim and the receipts when somebody stops the recheck", async () => {
+    fix();
+    const run = app.begin();
+    // Each check asks before it starts and after it ends.
+    const stopped = await app.settle(
+      run,
+      {},
+      { execution: new StoppingExecution(3) },
+    );
+    expect(stopped).toMatchObject({
+      checksRun: 1,
+      run: {
+        status: "partial",
+        unresolved: ["Missing declared checks: repro and suite have not run"],
+        checks: [{ checkId: "repro", exitCode: 0 }],
+      },
+    });
+    expect(stopped.run.recheckPid).toBeUndefined();
+    expect(said()).toContain(
+      "Nobody has checked this: repro and suite have not run. The recheck was stopped (cancelled). To run the checks and decide: oma agent resume s1 --no-agents",
+    );
+    expect(await app.decide()).toMatchObject({
+      ok: true,
+      checksRun: 1,
+      tasks: [
+        {
+          status: "completed",
+          reason: "Accepted after a recheck, because suite has not run",
+        },
+      ],
+    });
+    expect(readAgentRun(app.dir, run.runId).status).toBe("completed");
+  });
+
+  it("keeps the claim when a check cannot be started", async () => {
+    fix();
+    vi.mocked(recordSubagentProcess).mockImplementationOnce(() => {
+      throw new Error("ps: Operation not permitted");
+    });
+    expect(await app.settle(app.begin())).toMatchObject({
+      checksRun: 0,
+      run: {
+        status: "partial",
+        unresolved: ["Missing declared checks: repro and suite have not run"],
+      },
+    });
+    expect(said()).toContain(
+      "The recheck broke off: ps: Operation not permitted. To run the checks",
+    );
+  });
+
+  it("only names what is open when no check may run", async () => {
+    const run = verified();
+    app.write("README.md", "# Something else\n");
+    expect(await app.settle(run, {}, { recheck: false })).toMatchObject({
+      checksRun: 0,
+      changed: ["README.md"],
+      run: { status: "completed" },
+    });
+    expect(said()).toBe(
+      "Nobody has checked this: README.md changed after repro and suite ran. To run the checks and decide: oma agent resume s1 --no-agents",
+    );
+    const open = await app.settle(app.begin(), {}, { recheck: false });
+    expect(open).toMatchObject({ checksRun: 0, run: { status: "partial" } });
+  });
+
+  it("leaves files around the inputs to later while others work in the folder", async () => {
+    app.plan(studyTask(), studyTask({ id: "o" }));
+    const run = verified();
+    const other = app.begin("o");
+    app.write("README.md", "# Half done\n");
+    expect(await app.settle(run)).toMatchObject({
+      checksRun: 0,
+      run: { status: "completed" },
+    });
+    expect(said()).toContain(
+      `README.md changed after repro and suite ran. Other work in this folder is not finished: o (run ${other.runId}). To run the checks`,
+    );
+    // Its own files are another matter.
+    app.edit("lib/limit.mjs", "// Admits a request", "// Admits requests");
+    expect(await app.settle(app.begin())).toMatchObject({
+      checksRun: 2,
+      run: { status: "completed" },
+    });
+  });
+});

@@ -1,5 +1,3 @@
-import { readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
   BUGGY,
@@ -8,12 +6,7 @@ import {
   studyTask,
   useStudyProject,
 } from "./__fixtures__/study-project.js";
-import {
-  type AgentRun,
-  verifyAgentRun,
-  verifyRequiredChecks,
-} from "./agent-results.js";
-import { runtimeStateDir } from "./project-runtime.js";
+import { verifyAgentRun, verifyRequiredChecks } from "./agent-results.js";
 import { changedDuring, listed } from "./run-evidence.js";
 
 describe("the reason why a claim does not hold", () => {
@@ -36,9 +29,11 @@ describe("the reason why a claim does not hold", () => {
       status: "partial",
       unresolved: ["Missing declared checks: repro and suite have not run"],
     });
-    expect(app.resume().reason).toBe(
-      "The last run is partial: repro and suite have not run",
-    );
+    expect(app.resume()).toMatchObject({
+      status: "ready",
+      due: "recheck",
+      reason: "A recheck is due, because repro and suite have not run",
+    });
   });
 
   it("names a check that failed", () => {
@@ -50,9 +45,11 @@ describe("the reason why a claim does not hold", () => {
         "Verification failed or evidence became stale: repro failed with exit code 1",
       ],
     });
-    expect(app.resume().reason).toBe(
-      "The last run is failed: repro failed with exit code 1",
-    );
+    expect(app.resume()).toMatchObject({
+      status: "ready",
+      due: "agent",
+      reason: "The last run is failed: repro failed with exit code 1",
+    });
   });
 
   it("names a failed command that is not a check of the contract", () => {
@@ -75,18 +72,23 @@ describe("the reason why a claim does not hold", () => {
     app.write("tests/late.test.mjs", "");
     app.write("README.md", "not an input\n");
     expect(app.finish(run).unresolved).toEqual([
-      "Verification failed or evidence became stale: lib/limit.mjs and tests/late.test.mjs are not as they were when repro and suite ran",
+      "Verification failed or evidence became stale: lib/limit.mjs and tests/late.test.mjs are not as they were when repro and suite ran; README.md changed after repro and suite ran",
     ]);
   });
 
   it("names an input that changed after the claim, also when it is committed", () => {
     accepted();
     app.edit("lib/util.mjs", "0", "1");
-    const reason =
-      "The evidence of the last run is old: lib/util.mjs is not as it was when repro and suite ran";
-    expect(app.resume()).toMatchObject({ status: "ready", reason });
+    const due = {
+      status: "ready",
+      due: "recheck",
+      changed: ["lib/util.mjs"],
+      reason:
+        "A recheck is due, because lib/util.mjs is not as it was when repro and suite ran",
+    };
+    expect(app.resume()).toMatchObject(due);
     app.commit();
-    expect(app.resume()).toMatchObject({ status: "ready", reason });
+    expect(app.resume()).toMatchObject(due);
     app.edit("lib/util.mjs", "1", "0");
     expect(app.resume()).toMatchObject({
       status: "reused",
@@ -99,18 +101,20 @@ describe("the reason why a claim does not hold", () => {
     accepted();
     app.write("docs/new.md", "new\n");
     expect(app.resume().reason).toBe(
-      "The evidence of the last run is old: docs/new.md is not as it was when repro and suite ran",
+      "A recheck is due, because docs/new.md is not as it was when repro and suite ran",
     );
   });
 
-  it("names the files around the inputs that nobody has checked (S12)", () => {
+  it("names the files that changed around the inputs", () => {
     app.plan(studyTask({ inputs: ["lib/limit.mjs", "tests"] }));
     accepted();
     app.edit("lib/util.mjs", "0", "1");
     expect(app.resume()).toMatchObject({
-      status: "reused",
+      status: "ready",
+      due: "recheck",
+      changed: ["lib/util.mjs"],
       reason:
-        "Acceptance evidence and declared inputs remain current. lib/util.mjs changed after repro and suite ran. It is not among the declared inputs, so nobody has checked that",
+        "A recheck is due, because lib/util.mjs changed after repro and suite ran",
     });
   });
 
@@ -135,7 +139,7 @@ describe("the reason why a claim does not hold", () => {
     app.begin();
     expect(app.resume("c")).toMatchObject({
       status: "blocked",
-      reason: "A dependency is blocked or still running: t",
+      reason: "A dependency is blocked, failed or still running: t",
     });
   });
 
@@ -175,35 +179,26 @@ describe("the reason why a claim does not hold", () => {
     );
   });
 
-  it("goes by the declared inputs for a record of an older release", () => {
-    const run = accepted();
-    const file = join(
-      runtimeStateDir(app.dir, "agent-runs"),
-      `${run.runId}.json`,
-    );
-    const {
-      tree: _,
-      checks,
-      ...old
-    }: AgentRun = JSON.parse(readFileSync(file, "utf8"));
-    writeFileSync(
-      file,
-      JSON.stringify({
-        ...old,
-        checks: checks.map(({ tree: _, ...receipt }) => receipt),
-      }),
-    );
-    app.write("README.md", "not an input\n");
-    expect(app.resume()).toMatchObject({
-      status: "reused",
-      reason: "Acceptance evidence and declared inputs remain current",
-    });
-    app.edit("lib/util.mjs", "0", "1");
+  it("cannot name files for a record of an older release", () => {
+    app.age(accepted());
+    const nobody =
+      "nobody can tell what changed around the inputs after repro and suite ran";
     expect(app.resume()).toMatchObject({
       status: "ready",
-      reason:
-        "The evidence of the last run is old: one of the inputs (lib/limit.mjs, lib/util.mjs and tests) is not as it was when repro and suite ran",
+      due: "recheck",
+      changed: [],
+      reason: `A recheck is due, because ${nobody}`,
     });
+    app.edit("lib/util.mjs", "0", "1");
+    expect(app.resume().reason).toBe(
+      `A recheck is due, because one of the inputs (lib/limit.mjs, lib/util.mjs and tests) is not as it was when repro and suite ran; ${nobody}`,
+    );
+  });
+
+  it("goes by the hash of the whole tree without declared inputs", () => {
+    app.plan(studyTask({ inputs: undefined }));
+    app.age(accepted());
+    expect(app.resume().status).toBe("reused");
   });
 
   it("knows what a check itself has changed", () => {

@@ -19,6 +19,7 @@ import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { z } from "zod";
 import { withStateIndexLock } from "../../.agents/hooks/core/state-index-lock.ts";
 import { AGENTS_RESULTS_DIR } from "../constants/paths.js";
+import type { CheckExecution } from "../io/command-execution.js";
 import {
   nativeResultOutput,
   nativeSessionId,
@@ -28,13 +29,14 @@ import {
   stopOwnedProcess,
   stopUnidentifiedOwnedChild,
 } from "../io/owned-process.js";
-import type { SessionExecution } from "../io/session-execution.js";
 import {
   forgetSubagentProcess,
   recordSubagentProcess,
   type SubagentProcessRecord,
 } from "../io/subagent-process.js";
-import { prepareCommand } from "../utils/windows-cmd.js";
+import { isProcessAlive } from "../utils/process-alive.js";
+import { isPathWithin } from "../utils/run-dir.js";
+import { type PreparedCommand, prepareCommand } from "../utils/windows-cmd.js";
 import { listAgentDecisionSubjects } from "./agent-decision-catalog.js";
 import {
   AgentDecisionSchema,
@@ -53,9 +55,12 @@ import { recordHarnessEvolutionEvidence } from "./harness-evolution.js";
 import { runtimeStateDir } from "./project-runtime.js";
 import {
   changedInputs,
+  checkKey,
   checkProblems,
+  evidenceRoot,
   FilesNow,
   inBrackets,
+  lastReceipts,
 } from "./run-evidence.js";
 import {
   contractStillCurrent,
@@ -88,6 +93,10 @@ export interface VerificationReceipt {
   after: string;
   /** Names of the snapshots of what Git saw before and after the check. */
   tree?: { before: string; after: string };
+  /** OMA ran this check itself to decide about the claim. The agent did not. */
+  recheck?: boolean;
+  /** No other run was at work in the folder, so what changed is its own output. */
+  alone?: boolean;
 }
 export interface AgentRun {
   schemaVersion: 1;
@@ -122,6 +131,21 @@ export interface AgentRun {
   unresolved: string[];
   artifacts: Record<string, string>;
   verificationSkipped?: string;
+  /**
+   * Nothing but its checks keeps this claim from being accepted, so it is as
+   * soon as they pass. Older records do not say.
+   */
+  onlyChecksOpen?: boolean;
+  /** The process that still decides about a claim that it has just recorded. */
+  recheckPid?: number;
+  /** When OMA accepted the claim later than `finish`, and what had been open. */
+  recheck?: {
+    at: string;
+    because: string;
+    changed: string[];
+    /** Hash of the inputs then. The one in the run stays that of the claim. */
+    after: string;
+  };
   decisionEventIds?: string[];
   decisionEventHashes?: Record<string, string>;
   requiredDecisions?: RequiredDecision[];
@@ -179,12 +203,24 @@ export const RunSchema = z.object({
       before: hashSchema,
       after: hashSchema,
       tree: treesSchema.optional(),
+      recheck: z.boolean().optional(),
+      alone: z.boolean().optional(),
     }),
   ),
   changedFiles: z.array(z.string()),
   unresolved: z.array(z.string()),
   artifacts: z.record(z.string(), hashSchema),
   verificationSkipped: z.string().optional(),
+  onlyChecksOpen: z.boolean().optional(),
+  recheckPid: z.number().int().positive().optional(),
+  recheck: z
+    .object({
+      at: z.string().datetime(),
+      because: z.string(),
+      changed: z.array(z.string()),
+      after: hashSchema,
+    })
+    .optional(),
   decisionEventIds: z.array(z.string().min(1)).optional(),
   decisionEventHashes: z.record(z.string(), hashSchema).optional(),
   requiredDecisions: z.array(RequiredDecisionSchema).optional(),
@@ -341,6 +377,19 @@ export function readAgentRun(root: string, runId: string): AgentRun {
   );
   if (run.runId !== runId) throw new Error("Invalid agent run record");
   return run;
+}
+/** Change the record of a run as it is now: others may have written it since. */
+export function updateAgentRun(
+  root: string,
+  runId: string,
+  change: (run: AgentRun) => void,
+): AgentRun {
+  return withStateIndexLock(root, () => {
+    const run = readAgentRun(root, runId);
+    change(run);
+    atomicWriteJson(runPath(root, runId), run);
+    return run;
+  });
 }
 export function beginAgentRun(args: {
   root: string;
@@ -568,7 +617,10 @@ function prepareVerification(
 }
 
 /** Keep what Git sees around the checks of a run, unless it cannot tell. */
-function noteTree(run: AgentRun, now = new FilesNow()): string | undefined {
+export function noteTree(
+  run: AgentRun,
+  now = new FilesNow(),
+): string | undefined {
   const tree = now.tree(run);
   return tree ? saveSnapshot(run.artifactRoot, tree) : undefined;
 }
@@ -595,14 +647,13 @@ function recordVerification(
     ...(treeBefore && treeAfter
       ? { tree: { before: treeBefore, after: treeAfter } }
       : {}),
+    alone: runsBeside(root, run, startedAt)?.length === 0,
   };
-  // Re-read to preserve prior receipts; verification commands run serially per run.
-  withStateIndexLock(root, () => {
-    const latest = readAgentRun(root, runId);
+  // Verification commands run serially per run, so no receipt gets lost.
+  updateAgentRun(root, runId, (latest) => {
     if (latest.status !== "running")
       throw new Error("Run finished before verification was recorded");
     latest.checks.push(receipt);
-    atomicWriteJson(runPath(root, runId), latest);
   });
   return receipt;
 }
@@ -613,11 +664,33 @@ export async function verifyAgentRunAsync(
   runId: string,
   command: string[],
   cwd: string | undefined,
-  execution: SessionExecution,
+  execution: CheckExecution,
 ): Promise<VerificationReceipt> {
   execution.assertActive();
   const context = prepareVerification(root, runId, command, cwd);
+  const code = await runCheck(root, context, execution);
+  let receipt: VerificationReceipt;
+  try {
+    receipt = recordVerification(root, runId, command, context, code);
+  } catch (error) {
+    // A parent can finalize the run while this owned check is shutting down.
+    // Preserve the shared cancellation outcome instead of masking it with a
+    // concurrent receipt-write error.
+    execution.assertActive();
+    throw error;
+  }
   execution.assertActive();
+  return receipt;
+}
+
+/** Run a check in a process group of its own, until it ends or has to stop. */
+export async function runCheck(
+  root: string,
+  context: { run: AgentRun; directory: string; prepared: PreparedCommand },
+  execution: CheckExecution,
+): Promise<number | null> {
+  execution.assertActive();
+  const { runId } = context.run;
   const child = spawn(context.prepared.command, context.prepared.args, {
     cwd: context.directory,
     stdio: CHECK_STDIO,
@@ -682,18 +755,7 @@ export async function verifyAgentRunAsync(
       rmSync(pidFile, { force: true });
       forgetSubagentProcess(pidFile);
     }
-    let receipt: VerificationReceipt;
-    try {
-      receipt = recordVerification(root, runId, command, context, code);
-    } catch (error) {
-      // A parent can finalize the run while this owned check is shutting down.
-      // Preserve the shared cancellation outcome instead of masking it with a
-      // concurrent receipt-write error.
-      execution.assertActive();
-      throw error;
-    }
-    execution.assertActive();
-    return receipt;
+    return code;
   } finally {
     unregister();
   }
@@ -702,7 +764,7 @@ export async function verifyAgentRunAsync(
 export async function verifyRequiredChecksAsync(
   root: string,
   runId: string,
-  execution: SessionExecution,
+  execution: CheckExecution,
 ): Promise<VerificationReceipt[]> {
   execution.assertActive();
   const run = readAgentRun(root, runId);
@@ -798,12 +860,19 @@ export function finishAgentRun(
   runId: string,
   exitCode: number | null,
   claim?: unknown,
-  options: { logPath?: string; stopReason?: "cancelled" | "timed_out" } = {},
+  options: {
+    logPath?: string;
+    stopReason?: "cancelled" | "timed_out";
+    /** The caller runs open checks on these files, and publishes the decision. */
+    recheckOn?: FilesNow;
+  } = {},
 ): AgentRun {
-  const now = new FilesNow();
+  const now = options.recheckOn ?? new FilesNow();
   const after = now.inputs(readAgentRun(root, runId));
   const treeAfter = noteTree(readAgentRun(root, runId), now);
   let newlyFinished = false;
+  /** What this adds itself when the claim lacks nothing but its checks. */
+  let openChecks: string | undefined;
   const finished = withStateIndexLock(root, () => {
     const run = readAgentRun(root, runId);
     if (run.status !== "running") return run;
@@ -843,9 +912,8 @@ export function finishAgentRun(
           );
         } else if (run.checks.length > 0 && !hasCurrentChecks(run)) {
           run.status = "failed";
-          run.unresolved.push(
-            `${STALE_EVIDENCE}: ${checkProblems(run, now).join("; ")}`,
-          );
+          openChecks = `${STALE_EVIDENCE}: ${checkProblems(run, now).join("; ")}`;
+          run.unresolved.push(openChecks);
         } else if (run.unresolved.length > 0) {
           run.status = "partial";
         } else if (
@@ -853,9 +921,8 @@ export function finishAgentRun(
           (!run.verificationSkipped || run.contract)
         ) {
           run.status = "partial";
-          run.unresolved.push(
-            `${MISSING_CHECKS}: ${checkProblems(run, now).join("; ")}`,
-          );
+          openChecks = `${MISSING_CHECKS}: ${checkProblems(run, now).join("; ")}`;
+          run.unresolved.push(openChecks);
         }
       }
     } catch (error) {
@@ -914,6 +981,13 @@ export function finishAgentRun(
         `Evidence repair changed product inputs${inBrackets(files)}; preserve the product and report the unresolved work`,
       );
     }
+    if (run.status !== "completed")
+      run.onlyChecksOpen =
+        exitCode === 0 &&
+        run.contract !== undefined &&
+        run.unresolved.length === 1 &&
+        run.unresolved[0] === openChecks;
+    if (options.recheckOn) run.recheckPid = process.pid;
     atomicWriteJson(runPath(root, runId), run);
     newlyFinished = true;
     return run;
@@ -925,25 +999,34 @@ export function finishAgentRun(
       // Memory delivery cannot change the canonical completion receipt.
     }
   }
+  if (!options.recheckOn) publishDecision(root, finished, newlyFinished);
+  return finished;
+}
+
+/** Tell those parts of OMA about a decision that keep a view of their own. */
+export function publishDecision(
+  root: string,
+  run: AgentRun,
+  syncViews = true,
+): void {
   // Passive evidence capture must never change the completed run result. The
   // recorder stores only references to existing output and verification data.
   try {
-    recordHarnessEvolutionEvidence(root, finished);
+    recordHarnessEvolutionEvidence(root, run);
   } catch {
     // A later evolution tick can still scan the canonical agent-run state.
   }
   if (
-    newlyFinished &&
+    syncViews &&
     !process.env.MEMORIES_DIR &&
-    hasProjectionSources(root, finished.sessionId)
+    hasProjectionSources(root, run.sessionId)
   ) {
     try {
-      syncCoordinationViews(root, finished.sessionId);
+      syncCoordinationViews(root, run.sessionId);
     } catch {
       // Best-effort coordination projection must never fail an agent run.
     }
   }
-  return finished;
 }
 
 export function hasCurrentDecisionRequirements(run: AgentRun): boolean {
@@ -957,14 +1040,19 @@ export function hasCurrentDecisionRequirements(run: AgentRun): boolean {
   );
 }
 
+/** Hash of the inputs on which OMA accepted a claim last. */
+function acceptedInputs(run: AgentRun): string | undefined {
+  return run.recheck?.after ?? run.after;
+}
+
+/**
+ * Whether every check of the contract passed on the inputs that the claim
+ * stands for. The last run of a command counts. Another command than the
+ * checks counts only when it failed on these inputs.
+ */
 export function hasCurrentChecks(run: AgentRun): boolean {
-  // Re-running a failed command successfully replaces its previous outcome.
-  const latest = new Map(
-    run.checks.map((check) => [
-      JSON.stringify([check.command, resolve(check.cwd ?? run.workspace)]),
-      check,
-    ]),
-  );
+  const inputs = acceptedInputs(run);
+  const last = lastReceipts(run);
   const declared = run.contract?.required_checks;
   if (
     !declared?.length ||
@@ -977,21 +1065,16 @@ export function hasCurrentChecks(run: AgentRun): boolean {
   )
     return false;
   return (
-    declared.every((check) =>
-      run.checks.some(
-        (receipt) =>
-          receipt.checkId === check.id &&
-          JSON.stringify(receipt.command) === JSON.stringify(check.command) &&
-          resolve(receipt.cwd ?? run.workspace) ===
-            resolve(run.artifactRoot, check.cwd),
-      ),
-    ) &&
-    latest.size > 0 &&
-    [...latest.values()].every(
-      (check) =>
-        check.exitCode === 0 &&
-        check.before === run.after &&
-        check.after === run.after,
+    declared.every((check) => {
+      const receipt = last.get(checkKey(run, check));
+      return (
+        receipt?.exitCode === 0 &&
+        receipt.before === inputs &&
+        receipt.after === inputs
+      );
+    }) &&
+    [...last.values()].every(
+      ({ exitCode, after }) => exitCode === 0 || after !== inputs,
     )
   );
 }
@@ -1017,17 +1100,58 @@ export function listAgentRuns(root: string): AgentRun[] {
     .sort((a, b) => a.sequence - b.sequence);
 }
 
+const DAY = 24 * 60 * 60 * 1000;
+/**
+ * Other runs at work in the folder of this one, now or at some time since a
+ * moment. One without a process id that nobody has finished counts for a day.
+ * Null when a record is broken, so nobody can tell.
+ */
+export function runsBeside(
+  root: string,
+  run: AgentRun,
+  since?: string,
+): AgentRun[] | null {
+  let runs: AgentRun[];
+  try {
+    runs = listAgentRuns(root);
+  } catch {
+    return null;
+  }
+  const folder = evidenceRoot(run);
+  const atWork = ({ status, runnerPid, startedAt, finishedAt }: AgentRun) =>
+    status === "running"
+      ? runnerPid
+        ? isProcessAlive(runnerPid)
+        : Date.now() - Date.parse(startedAt) < DAY
+      : since !== undefined && finishedAt !== undefined && finishedAt >= since;
+  return runs.filter(
+    (other) =>
+      other.runId !== run.runId &&
+      atWork(other) &&
+      (isPathWithin(other.workspace, folder) ||
+        isPathWithin(folder, other.workspace)),
+  );
+}
+
+/**
+ * Whether a claim holds as far as its inputs tell. Without `requireChecks`, a
+ * claim without a check holds too, but not one whose check has failed since.
+ */
 export function resultEvidenceValid(
   run: AgentRun,
   requireChecks = true,
   now = new FilesNow(),
 ): boolean {
   try {
+    const inputs = now.inputs(run);
     return (
       run.status === "completed" &&
       run.exitCode === 0 &&
       run.unresolved.length === 0 &&
-      run.after === now.inputs(run) &&
+      acceptedInputs(run) === inputs &&
+      [...lastReceipts(run).values()].every(
+        ({ exitCode, after }) => exitCode === 0 || after !== inputs,
+      ) &&
       contractStillCurrent(
         run.artifactRoot,
         run.sessionId,
@@ -1073,7 +1197,7 @@ export function classifyRunFailure(
     if (
       run.exitCode === 0 &&
       hasCurrentChecks(run) &&
-      run.after === now.inputs(run) &&
+      acceptedInputs(run) === now.inputs(run) &&
       run.unresolved.every(
         (issue) =>
           issue.startsWith("Missing or invalid structured result:") ||

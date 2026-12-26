@@ -8,6 +8,12 @@ import { resumeAgents } from "./resume.js";
 import { reviewAgent } from "./review.js";
 import { checkStatus, spawnAgent } from "./spawn-status.js";
 
+/** Three commands decide about a claim, and all of them can leave the checks out. */
+const NO_RECHECK = [
+  "--no-recheck",
+  "Run no check for the decision. Without this option, OMA itself runs those that are missing or out of date: with your rights and not in the sandbox of the agent, on code that the agent wrote",
+] as const;
+
 export function registerAgentCommands(program: Command): void {
   program
     .command("agent:board <action> [values...]")
@@ -35,13 +41,18 @@ export function registerAgentCommands(program: Command): void {
       "Absolute session deadline (ISO timestamp with timezone)",
     )
     .description(
-      "Resume safe incomplete tasks, reusing current acceptance evidence",
+      "Decide about the tasks of a session: reuse current evidence, run the checks that are missing or out of date, and start an agent only for the rest",
     )
     .option("--root <path>", "Project storing the session")
     .option(
       "--dry-run",
-      "Show reuse, retry and blocking decisions without execution",
+      "Run nothing: show which tasks hold, which wait for a recheck or an agent, and which files changed",
     )
+    .option(
+      "--no-agents",
+      "Run the checks and decide about each task, but start no agent",
+    )
+    .option(...NO_RECHECK)
     .option(
       "--max-attempts <count>",
       "Maximum attempts per task including the original",
@@ -88,9 +99,10 @@ export function registerAgentCommands(program: Command): void {
   program
     .command("agent:finish <run-id> <result-file>")
     .description(
-      "Validate a native agent result against its verification receipts",
+      "Record a claim and decide about it: checks that are missing or out of date run first, so this can take as long as they do",
     )
     .option("--root <path>", "Project storing the run")
+    .option(...NO_RECHECK)
     .action(runAction(finishResult));
   program
     .command("agent:spawn <agent-id> <prompt> <session-id>")
@@ -136,6 +148,7 @@ export function registerAgentCommands(program: Command): void {
       "--model-id <id>",
       "Run on this model, spelled as the target CLI expects it (replaces the configured plan)",
     )
+    .option(...NO_RECHECK)
     .action(
       runAction(async (agentId, prompt, sessionId, options) => {
         await spawnAgent(
@@ -158,7 +171,11 @@ export function registerAgentCommands(program: Command): void {
             deadline: options.deadline,
           },
           undefined,
-          { editOnly: options.editOnly, model: options.modelId },
+          {
+            editOnly: options.editOnly,
+            model: options.modelId,
+            recheck: options.recheck,
+          },
         );
       }),
     );

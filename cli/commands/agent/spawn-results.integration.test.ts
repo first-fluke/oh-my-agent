@@ -405,4 +405,78 @@ describe("spawn structured result integration", () => {
     });
     expect(process.exit).toHaveBeenCalledWith(0);
   });
+
+  describe("when the agent left out the checks", () => {
+    /** The agent claims its work and ends. Its checks have not run. */
+    const claimWithoutChecks = async (recheck?: boolean) => {
+      await spawnAgent(
+        "qa-reviewer",
+        "Review",
+        "s1",
+        root,
+        undefined,
+        undefined,
+        undefined,
+        false,
+        "T1",
+        undefined,
+        undefined,
+        0,
+        undefined,
+        [],
+        {},
+        undefined,
+        { recheck },
+      );
+      const run = listAgentRuns(root)[0];
+      if (!run) throw new Error("Run was not registered");
+      const claim = {
+        status: "completed",
+        changedFiles: [],
+        unresolved: [],
+        artifacts: [],
+      };
+      writeFileSync(claimPath(root, run.runId), JSON.stringify(claim));
+      fakeSpawn.mockClear();
+      child.emit("exit", 0);
+      const exit = vi.mocked(process.exit);
+      await vi.waitUntil(() => exit.mock.calls.length > 0, { timeout: 10_000 });
+      return exit.mock.calls[0]?.[0];
+    };
+
+    it("runs them, and says that the agent is running until then", async () => {
+      const log = vi.mocked(console.log);
+      let during: unknown[] = [];
+      fakeSpawn.mockReturnValueOnce(child).mockImplementation(() => {
+        const check = Object.assign(new EventEmitter(), { pid: 434343 });
+        setImmediate(async () => {
+          log.mockClear();
+          await checkStatus("s1", ["qa-reviewer"], root);
+          during = log.mock.calls.flat();
+          check.emit("exit", 0);
+        });
+        return check;
+      });
+      expect(await claimWithoutChecks()).toBe(0);
+      expect(during).toEqual(["qa-reviewer:running"]);
+      expect(fakeSpawn).toHaveBeenCalledOnce();
+      expect(listAgentRuns(root)[0]).toMatchObject({
+        status: "completed",
+        unresolved: [],
+        checks: [{ checkId: "acceptance", exitCode: 0, recheck: true }],
+      });
+    });
+
+    it("starts none of them with --no-recheck", async () => {
+      expect(await claimWithoutChecks(false)).toBe(3);
+      expect(fakeSpawn).not.toHaveBeenCalled();
+      expect(listAgentRuns(root)[0]).toMatchObject({
+        status: "partial",
+        unresolved: ["Missing declared checks: acceptance has not run"],
+      });
+      expect(vi.mocked(console.error).mock.calls.flat().join("\n")).toContain(
+        "Nobody has checked this: acceptance has not run. To run the checks and decide: oma agent resume s1 --no-agents",
+      );
+    });
+  });
 });

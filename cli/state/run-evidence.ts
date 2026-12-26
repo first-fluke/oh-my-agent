@@ -4,6 +4,7 @@
  */
 import { posix, resolve } from "node:path";
 import { joinNames } from "../utils/join-names.js";
+import { verifyAgentDecisions } from "./agent-decisions.js";
 import {
   type AgentRun,
   changedDeliveries,
@@ -13,7 +14,7 @@ import {
   type VerificationReceipt,
   workspaceFingerprint,
 } from "./agent-results.js";
-import { contractStillCurrent } from "./task-contract.js";
+import { contractStillCurrent, type TaskContract } from "./task-contract.js";
 import {
   changedFiles,
   loadSnapshot,
@@ -42,7 +43,7 @@ export class FilesNow {
     return hash;
   }
 
-  /** What Git sees around the checks of a run, or null when it cannot tell. */
+  /** What Git sees around the checks of a run, or null when nobody can tell. */
   tree(run: AgentRun): TreeSnapshot | null {
     const root = evidenceRoot(run);
     let tree = this.trees.get(root);
@@ -57,7 +58,10 @@ export class FilesNow {
     return tree;
   }
 
-  /** The files that changed since a snapshot of this run, or null as above. */
+  /**
+   * The files that changed since a snapshot of this run, or null when nobody
+   * can tell. Null never means that nothing has changed.
+   */
   changedSince(run: AgentRun, name: string | undefined): string[] | null {
     const key = `${evidenceRoot(run)}\0${name}`;
     let changed = this.changes.get(key);
@@ -76,8 +80,16 @@ export function changedDuring(
   run: AgentRun,
   { tree }: VerificationReceipt,
 ): string[] | null {
-  const before = loadSnapshot(run.artifactRoot, tree?.before);
-  const after = loadSnapshot(run.artifactRoot, tree?.after);
+  return changedBetween(run, tree?.before, tree?.after);
+}
+
+function changedBetween(
+  run: AgentRun,
+  from: string | undefined,
+  to: string | undefined,
+): string[] | null {
+  const before = loadSnapshot(run.artifactRoot, from);
+  const after = loadSnapshot(run.artifactRoot, to);
   return before && after
     ? changedFiles(evidenceRoot(run), before, after)
     : null;
@@ -87,6 +99,8 @@ export function changedDuring(
 function isInput(run: AgentRun, name: string): boolean {
   const { inputs } = run.contract ?? {};
   if (!inputs) return true;
+  // The rest of the repository, when the project is a folder in it.
+  if (name.startsWith("../")) return false;
   return inputs.some((input) => {
     const path = posix.normalize(input.replaceAll("\\", "/"));
     const folder = path.endsWith("/") ? path : `${path}/`;
@@ -102,10 +116,34 @@ export function changedInputs(
   return (changed ?? []).filter((file) => isInput(run, file));
 }
 
+type RequiredCheck = TaskContract["required_checks"][number];
+
+/** One command in one folder. Its last receipt counts. */
+export function receiptKey(command: string[], cwd: string): string {
+  return JSON.stringify([command, resolve(cwd)]);
+}
+
+export function checkKey(
+  { artifactRoot }: AgentRun,
+  { command, cwd }: RequiredCheck,
+): string {
+  return receiptKey(command, resolve(artifactRoot, cwd));
+}
+
+export function lastReceipts(run: AgentRun): Map<string, VerificationReceipt> {
+  return new Map(
+    run.checks.map((receipt) => [
+      receiptKey(receipt.command, receipt.cwd ?? run.workspace),
+      receipt,
+    ]),
+  );
+}
+
 export interface CheckEvidence {
-  /** The id of a pinned check, or the command of another one. */
+  /** The id of a check, or the command of a receipt that belongs to none. */
   name: string;
-  pinned: boolean;
+  /** Undefined for such another command, which OMA never runs itself. */
+  check?: RequiredCheck;
   /** Its last receipt, unless it has not run. */
   receipt?: VerificationReceipt;
   /** Whether the inputs are as they were when it began and when it ended. */
@@ -114,55 +152,195 @@ export interface CheckEvidence {
   inputs: string[];
   /**
    * What changed around the inputs, without the delivered files, which have a
-   * hash of their own. Null when nobody can tell.
+   * hash of their own, and without what the checks themselves write. Null when
+   * nobody can tell.
    */
-  outside: string[] | null;
+  around: string[] | null;
+  /** Tasks that this one builds on, with a result newer than the receipt. */
+  newer: string[];
+  /** It failed, and nothing has changed since: it would fail again. */
+  failed: boolean;
+  /** It has to run before anybody can decide about the claim. */
+  open: boolean;
 }
 
-/** The last run of every command counts, whether it is pinned or not. */
-export function checkEvidence(run: AgentRun, now: FilesNow): CheckEvidence[] {
-  const key = (command: string[], cwd: string) =>
-    JSON.stringify([command, resolve(cwd)]);
-  const last = new Map(
-    run.checks.map((receipt) => [
-      key(receipt.command, receipt.cwd ?? run.workspace),
-      receipt,
-    ]),
-  );
-  const state = (
-    name: string,
-    pinned: boolean,
-    receipt?: VerificationReceipt,
-  ): CheckEvidence => {
+/** What each check of the contract says about the files as they are now. */
+export function checkEvidence(
+  run: AgentRun,
+  now: FilesNow,
+  parents: AgentRun[] = [],
+): CheckEvidence[] {
+  const last = lastReceipts(run);
+  const evidence = (key: string, check?: RequiredCheck): CheckEvidence => {
+    const receipt = last.get(key);
+    const name = check?.id ?? receipt?.command.join(" ") ?? key;
     if (!receipt)
-      return { name, pinned, current: false, inputs: [], outside: [] };
+      return {
+        name,
+        check,
+        current: false,
+        inputs: [],
+        around: [],
+        newer: [],
+        failed: false,
+        open: true,
+      };
     const hash = now.inputs(run);
     const current = receipt.before === hash && receipt.after === hash;
-    const changed = now.changedSince(run, receipt.tree?.before);
+    const begin = now.changedSince(run, receipt.tree?.before);
+    const end = now.changedSince(run, receipt.tree?.after);
+    const changed = begin && end && [...new Set([...begin, ...end])].sort();
+    // The hash of the inputs covers the whole tree when none are declared.
+    const around = run.contract?.inputs
+      ? changed &&
+        withoutOutput(
+          run,
+          now,
+          changed.filter((file) => !isInput(run, file)),
+        )
+      : [];
+    const newer = parents
+      .filter(
+        ({ finishedAt }) =>
+          finishedAt && Date.parse(finishedAt) > Date.parse(receipt.startedAt),
+      )
+      .map(({ taskId }) => taskId);
+    const same = current && around?.length === 0 && newer.length === 0;
     return {
       name,
-      pinned,
+      check,
       receipt,
       current,
       inputs: current ? [] : changedInputs(run, changed),
-      outside:
-        changed?.filter(
-          (file) => !isInput(run, file) && !(file in run.artifacts),
-        ) ?? null,
+      around,
+      newer,
+      failed: check
+        ? same && receipt.exitCode !== null && receipt.exitCode !== 0
+        : receipt.exitCode !== 0 && receipt.after === hash,
+      open: check !== undefined && (!same || receipt.exitCode === null),
     };
   };
-  const pinned = (run.contract?.required_checks ?? []).map((check) => {
-    const id = key(check.command, resolve(run.artifactRoot, check.cwd));
-    const receipt = last.get(id);
-    last.delete(id);
-    return state(check.id, true, receipt);
+  const checks = (run.contract?.required_checks ?? []).map((check) => {
+    const key = checkKey(run, check);
+    const result = evidence(key, check);
+    last.delete(key);
+    return result;
   });
-  return [
-    ...pinned,
-    ...[...last.values()].map((receipt) =>
-      state(receipt.command.join(" "), false, receipt),
-    ),
-  ];
+  return [...checks, ...[...last.keys()].map((key) => evidence(key))];
+}
+
+/**
+ * Without the delivered files, and without what the checks write themselves,
+ * such as a report. That is what a check changed in both of its last two runs
+ * while no other run was at work in the folder, as long as it is as the check
+ * left it. After one run, nobody can tell it from the edit of a person.
+ */
+function withoutOutput(
+  run: AgentRun,
+  now: FilesNow,
+  files: string[],
+): string[] {
+  if (files.length === 0) return files;
+  const checks = run.contract?.required_checks ?? [];
+  const output = new Set(
+    checks.flatMap((check) => {
+      const key = checkKey(run, check);
+      const [previous, last] = run.checks
+        .filter(
+          ({ command, cwd }) =>
+            receiptKey(command, cwd ?? run.workspace) === key,
+        )
+        .slice(-2);
+      if (!previous?.alone || !last?.alone) return [];
+      const before = new Set(changedDuring(run, previous));
+      const since = now.changedSince(run, last.tree?.after);
+      return (changedDuring(run, last) ?? []).filter(
+        (file) => before.has(file) && since && !since.includes(file),
+      );
+    }),
+  );
+  return files.filter((file) => !output.has(file) && !(file in run.artifacts));
+}
+
+/** What a finished run proves on the files as they are now. */
+export type Evidence =
+  /** Its claim holds. */
+  | { state: "current" }
+  /** Nothing is wrong with its claim, but these checks have to run first. */
+  | {
+      state: "open";
+      checks: RequiredCheck[];
+      /** They passed on the same inputs, and only something else has changed. */
+      inputsCurrent: boolean;
+      /** The files that changed, as far as Git can name them. */
+      changed: string[];
+      because: string;
+    }
+  /** It needs an agent or a person. */
+  | { state: "refused" };
+
+/**
+ * Decide about a finished run without running anything. `parents` are the
+ * accepted runs of the tasks that it builds on.
+ */
+export function weigh(
+  run: AgentRun,
+  now: FilesNow,
+  parents: AgentRun[] = [],
+): Evidence {
+  try {
+    if (!claimStands(run) || changedDeliveries(run).length > 0)
+      return { state: "refused" };
+    const checks = checkEvidence(run, now, parents);
+    if (checks.some(({ failed }) => failed)) return { state: "refused" };
+    const open = checks.filter((check) => check.open);
+    if (open.length === 0) return { state: "current" };
+    return {
+      state: "open",
+      checks: open.flatMap(({ check }) => check ?? []),
+      inputsCurrent: open.every(
+        ({ current, receipt }) => current && receipt?.exitCode === 0,
+      ),
+      changed: [
+        ...new Set(
+          open.flatMap(({ inputs, around }) => [...inputs, ...(around ?? [])]),
+        ),
+      ].sort(),
+      because: sentences(run, now, open).join("; "),
+    };
+  } catch {
+    // Nobody can hash an input, such as a link, or read the plan.
+    return { state: "refused" };
+  }
+}
+
+/** Whether nothing but its checks can be wrong with a claim. */
+function claimStands(run: AgentRun): boolean {
+  const { artifactRoot, sessionId, taskId, contract, unresolved } = run;
+  // Records of older releases say it only in the words of their one point.
+  const onlyChecksOpen =
+    run.onlyChecksOpen ??
+    (["failed", "partial"].includes(run.status) &&
+      unresolved.length === 1 &&
+      isAboutChecks(unresolved[0] ?? ""));
+  return (
+    contract !== undefined &&
+    run.exitCode === 0 &&
+    (run.status === "completed" ? unresolved.length === 0 : onlyChecksOpen) &&
+    contractStillCurrent(artifactRoot, sessionId, taskId, contract) &&
+    hasCurrentDecisionRequirements(run) &&
+    verifyAgentDecisions(
+      run,
+      run.requiredDecisions ?? contract.required_decisions ?? [],
+      run.decisionEventIds ?? [],
+      run.decisionEventHashes ?? {},
+    ).ok
+  );
+}
+
+/** Whether `finish` added an open point because of the checks. */
+function isAboutChecks(point: string): boolean {
+  return point.startsWith(STALE_EVIDENCE) || point.startsWith(MISSING_CHECKS);
 }
 
 /** Names for a sentence that stays readable when there are many. */
@@ -178,45 +356,88 @@ export function inBrackets(names: string[]): string {
 }
 
 /** The same sentence once for all checks that it is true for. */
-function byFiles(
+function together(
   checks: CheckEvidence[],
-  files: (check: CheckEvidence) => string[] | null,
-): [files: string[], names: string][] {
-  const groups = Map.groupBy(checks, (check) => JSON.stringify(files(check)));
-  return [...groups.values()].map((group) => [
-    files(group[0] as CheckEvidence) ?? [],
-    listed(group.map(({ name }) => name)),
-  ]);
+  subject: (check: CheckEvidence) => string[],
+  sentence: (subject: string[], names: string, many: boolean) => string,
+): string[] {
+  const groups = Map.groupBy(checks, (check) => JSON.stringify(subject(check)));
+  return [...groups.values()].map((group) =>
+    sentence(
+      subject(group[0] as CheckEvidence),
+      listed(group.map(({ name }) => name)),
+      group.length > 1,
+    ),
+  );
 }
 
-/** Why the checks of a run do not prove it, with the names of the files. */
-export function checkProblems(run: AgentRun, now: FilesNow): string[] {
-  const checks = checkEvidence(run, now);
-  const missing = checks.filter(({ receipt }) => !receipt);
-  const failed = checks.filter(
-    ({ receipt }) => receipt && receipt.exitCode !== 0,
-  );
-  const old = checks.filter(({ receipt, current }) => receipt && !current);
+/** What is wrong with these checks, with the names of the files. */
+function sentences(
+  run: AgentRun,
+  now: FilesNow,
+  checks: CheckEvidence[],
+): string[] {
+  const ran = checks.filter(({ receipt }) => receipt);
+  // Files around the inputs decide nothing about another command.
+  const own = ran.filter(({ check }) => check);
   return [
-    ...(run.contract
-      ? []
-      : [
-          "create acceptance_criteria and required_checks in the session plan, then verify a new run",
-        ]),
-    ...(missing.length > 0
-      ? [
-          `${listed(missing.map(({ name }) => name))} ${missing.length > 1 ? "have" : "has"} not run`,
-        ]
-      : []),
-    ...failed.map(
-      ({ name, receipt }) =>
-        `${name} ${receipt?.exitCode == null ? "could not run to its end" : `failed with exit code ${receipt.exitCode}`}`,
+    ...ran
+      .filter(({ receipt, check, failed }) =>
+        check ? receipt?.exitCode !== 0 : failed,
+      )
+      .map((check) => failure(run, now, check)),
+    ...together(
+      checks.filter(({ receipt }) => !receipt),
+      () => [],
+      (_, names, many) => `${names} ${many ? "have" : "has"} not run`,
     ),
-    ...byFiles(old, ({ inputs }) => inputs).map(
-      ([files, names]) =>
+    ...together(
+      own.filter(({ current }) => !current),
+      ({ inputs }) => inputs,
+      (files, names) =>
         `${whichInputs(run, files)} not as ${files.length > 1 ? "they were" : "it was"} when ${names} ran`,
     ),
+    ...together(
+      own.filter(({ around }) => around?.length),
+      ({ around }) => around ?? [],
+      (files, names) => `${listed(files)} changed after ${names} ran`,
+    ),
+    ...together(
+      own.filter(({ around }) => !around),
+      () => [],
+      (_, names) =>
+        `nobody can tell what changed around the inputs after ${names} ran`,
+    ),
+    ...together(
+      own.filter(({ newer }) => newer.length > 0),
+      ({ newer }) => newer,
+      (tasks, names) =>
+        `${listed(tasks)} ${tasks.length > 1 ? "have" : "has"} a new result since ${names} ran`,
+    ),
   ];
+}
+
+/** That a command failed, and what had changed since it passed last. */
+function failure(
+  run: AgentRun,
+  now: FilesNow,
+  { name, receipt }: CheckEvidence,
+): string {
+  if (!receipt || receipt.exitCode === null)
+    return `${name} could not run to its end`;
+  const words = `${name} failed with exit code ${receipt.exitCode}`;
+  if (!receipt.recheck) return words;
+  const key = receiptKey(receipt.command, receipt.cwd ?? run.workspace);
+  const passed = run.checks.findLast(
+    ({ command, cwd, exitCode }) =>
+      exitCode === 0 && receiptKey(command, cwd ?? run.workspace) === key,
+  );
+  const files = withoutOutput(
+    run,
+    now,
+    changedBetween(run, passed?.tree?.after, receipt.tree?.before) ?? [],
+  );
+  return `${words} in a recheck${files.length > 0 ? `, and ${listed(files)} had changed since it passed` : ""}`;
 }
 
 function whichInputs(run: AgentRun, files: string[]): string {
@@ -229,8 +450,28 @@ function whichInputs(run: AgentRun, files: string[]): string {
     : "the commit or a file is";
 }
 
+/** Why the checks of a run do not prove it, with the names of the files. */
+export function checkProblems(
+  run: AgentRun,
+  now: FilesNow,
+  parents: AgentRun[] = [],
+): string[] {
+  return [
+    ...(run.contract
+      ? []
+      : [
+          "create acceptance_criteria and required_checks in the session plan, then verify a new run",
+        ]),
+    ...sentences(run, now, checkEvidence(run, now, parents)),
+  ];
+}
+
 /** Why a finished run does not prove its task on the files as they are now. */
-export function runProblem(run: AgentRun, now: FilesNow): string {
+export function runProblem(
+  run: AgentRun,
+  now: FilesNow,
+  parents: AgentRun[] = [],
+): string {
   const { artifactRoot, sessionId, taskId, status, exitCode } = run;
   if (status === "running") return "The last run stopped without a claim";
   if (!contractStillCurrent(artifactRoot, sessionId, taskId, run.contract))
@@ -242,16 +483,13 @@ export function runProblem(run: AgentRun, now: FilesNow): string {
       ? []
       : [`its agent ended with exit code ${exitCode ?? "unknown"}`]),
     // What `finish` said about the checks can be out of date itself.
-    ...run.unresolved.filter(
-      (point) =>
-        !point.startsWith(STALE_EVIDENCE) && !point.startsWith(MISSING_CHECKS),
-    ),
+    ...run.unresolved.filter((point) => !isAboutChecks(point)),
     ...changedDeliveries(run).map(
       ({ name }) => `the delivered file ${name} is not what was claimed`,
     ),
   ];
   try {
-    problems.push(...checkProblems(run, now));
+    problems.push(...checkProblems(run, now, parents));
   } catch (error) {
     // An input that nobody can hash, such as a link.
     problems.push((error as Error).message);
@@ -262,17 +500,5 @@ export function runProblem(run: AgentRun, now: FilesNow): string {
         ? "the decisions that it reported are not on record as they were"
         : "it names no open point",
     );
-  return `${status === "completed" ? "The evidence of the last run is old" : `The last run is ${status}`}: ${problems.join("; ")}`;
-}
-
-/** What changed around the inputs since the checks ran, and nobody checked. */
-export function unchecked(run: AgentRun, now: FilesNow): string[] {
-  if (!run.contract?.inputs) return [];
-  const checks = checkEvidence(run, now).filter(
-    ({ pinned, outside }) => pinned && outside?.length,
-  );
-  return byFiles(checks, ({ outside }) => outside).map(
-    ([files, names]) =>
-      `${listed(files)} changed after ${names} ran. ${files.length > 1 ? "They are" : "It is"} not among the declared inputs, so nobody has checked that`,
-  );
+  return `${status === "completed" ? "The claim of the last run does not hold any more" : `The last run is ${status}`}: ${problems.join("; ")}`;
 }
