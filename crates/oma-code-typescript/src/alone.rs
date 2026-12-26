@@ -71,7 +71,11 @@ pub enum Past {
 /// # Errors
 /// The question is over.
 pub fn past(context: &Context, name: &str) -> Answer<Vec<(ProjectPath, Past)>> {
-    graph::each(context, |path, text| gets_past(path, text.as_str(), name))
+    graph::each(
+        context,
+        |path, text| gets_past(path, text.as_str(), name),
+        |_| true,
+    )
 }
 
 /// Is a private member used here in a way that the language allows to everyone, `cart["total"]` and the type
