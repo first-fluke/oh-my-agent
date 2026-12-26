@@ -1,6 +1,7 @@
 //! Where the name of a question stands, as far as the text alone tells: in which files, under which other names,
 //! and at which places it could mean what was asked. What it does mean there is for `ty`.
 
+use std::cell::LazyCell;
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 
 use oma_code_core::{
@@ -476,17 +477,20 @@ impl Search<'_> {
                 Some(Kind::Text) => {
                     let content = tokens.content(token);
                     let text = &tokens.source().as_str()[content.clone()];
+                    // Once for the whole text, because a table between quotes can have a name in each of its lines.
+                    let is_type = LazyCell::new(|| is_type(text));
                     for name in self
                         .names
                         .iter()
                         .filter(|name| text.contains(name.as_str()))
                     {
                         let word = Word::new(name, Language::Python);
+                        let look_of_text = self.look_of(tokens, token, name, text, is_declaring);
                         for at in word.places(text) {
                             // Behind a dot, a type begins with something that the file knows.
                             let first = first_before(text, at);
                             let can_be_type =
-                                self.can_be_type(tokens, token, text, at, is_declaring);
+                                self.is_reached(tokens, token, text, at, is_declaring) && *is_type;
                             let is_known = can_be_type && {
                                 let first = first.unwrap_or(name);
                                 *known.entry(first).or_insert_with(|| knows(tokens, first))
@@ -496,9 +500,7 @@ impl Search<'_> {
                                 && can_be_parameter(text, at)
                             {
                                 Look::Text
-                            } else if let Some(look) =
-                                self.look_of(tokens, token, name, text, is_declaring)
-                            {
+                            } else if let Some(look) = look_of_text {
                                 look
                             } else if self.is_way_to_it(modules, text, at) {
                                 Look::Text
@@ -644,7 +646,7 @@ impl Search<'_> {
 
     /// If this text is a type, can it mean what was asked? A member stands behind its class, as in `list[Cart.Status]`.
     /// Only in the body of the class it can do without.
-    fn can_be_type(
+    fn is_reached(
         &self,
         tokens: &Tokens,
         token: usize,
@@ -652,16 +654,30 @@ impl Search<'_> {
         at: usize,
         is_declaring: bool,
     ) -> bool {
-        let is_reached = match &self.asked.scope {
+        match &self.asked.scope {
             Scope::Module => true,
             Scope::Member(owner) => {
                 let is_inside = || is_declaring && owner.is_around(tokens, token);
                 text[..at].ends_with('.') || self.asked.is_class && is_inside()
             }
             Scope::Parameter | Scope::Local => false,
-        };
-        is_reached && is_type(text)
+        }
     }
+}
+
+/// The places between quotes where a type can have this name.
+pub fn quoted(path: &ProjectPath, tokens: &Tokens, name: &str) -> Vec<Spot> {
+    let word = Word::new(name, Language::Python);
+    let mut places = Vec::new();
+    for token in (0..tokens.len()).filter(|token| tokens.kind(*token) == Some(Kind::Text)) {
+        let content = tokens.content(token);
+        let text = &tokens.source().as_str()[content.clone()];
+        if word.is_in(text) && is_type(text) {
+            let found = word.places(text).map(|at| content.start + at);
+            places.extend(found.map(|offset| Spot::new(path, offset)));
+        }
+    }
+    places
 }
 
 /// Does a file get this name from another one?

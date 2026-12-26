@@ -8,8 +8,8 @@ use ruff_text_size::TextRange;
 use ty_ide::hints;
 use ty_project::ProjectDatabase;
 
-use crate::messages::{Finding, Said, Severity};
 use crate::places::safely;
+use crate::said::{Finding, Said, Severity};
 
 /// Everything that `ty` finds in this file, as its server says it.
 pub fn of(db: &ProjectDatabase, path: &str) -> Said<Vec<Finding>> {

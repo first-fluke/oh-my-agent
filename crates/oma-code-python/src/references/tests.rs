@@ -9,10 +9,12 @@ mod unreachable;
 
 use std::collections::BTreeSet;
 use std::fmt::Write;
+use std::process::{Stdio, exit};
 
-use oma_code_core::testing::Project;
+use oma_code_core::testing::{Project, helper, work};
 use oma_code_core::{
-    Answer, Context, Flag, Language, Open, Place, Symbol, SymbolKind, Use, UseKind, Why, Word,
+    Answer, Context, Flag, Language, Limits, Open, Place, Symbol, SymbolKind, Use, UseKind, Why,
+    Word, own_memory_mb, with_room,
 };
 use oma_code_syntax::Outline;
 
@@ -115,6 +117,73 @@ fn a_renamed_import() {
         ),
         ("late.py", "import shop\n\nshop.start()  # use:ignite\n"),
         ("other.py", "from far import start as go\n\ngo()\n"),
+    ]);
+}
+
+/// Only the function knows them, whatever the file imports under the same name.
+#[test]
+fn names_of_a_function() {
+    let shop = r#"
+from item import Item, result  # use:result@item
+total = 1  # is:total@shop
+
+def one(total):  # is:total@one
+    result = Item()  # is:result@one
+    total = total + 1  # use:total@one
+    result = result.next  # use:result@one
+    def inner():
+        return result  # use:result@one
+    return [
+        each  # use:each
+        for each in inner(total)  # is:each use:total@one
+    ]
+
+def two(result):  # is:result@two
+    global total  # use:total@shop
+    total = 2  # use:total@shop
+    result = result.next  # use:result@two
+    count = result  # is:count use:result@two
+    def add():
+        nonlocal count  # use:count
+        count += 1  # use:count
+    with open("a") as file:  # is:file
+        file.read()  # use:file
+    try:
+        for line in file:  # is:line use:file
+            print(line, count)  # use:line use:count
+    except ValueError as error:  # is:error
+        raise error  # use:error
+    if found := add():  # is:found
+        print(found)  # use:found
+    match found:  # use:found
+        case [first, *_]:  # is:first
+            return first  # use:first
+        case {"a": 1, **others}:  # is:others
+            return others  # use:others
+        case Item(size=big):  # is:big
+            return big  # use:big
+        case whole:  # is:whole
+            return whole  # use:whole
+
+def three[T](left: T):  # is:T use:T
+    type Pair = tuple[T, T]  # is:Pair use:T
+    pair: Pair = (left, left)  # is:pair use:Pair
+    same = (  # is:same
+        lambda right:  # is:right
+            right.next  # use:right
+    )
+    class Inside:  # is:Inside
+        def half(self) -> "T": ...  # is:half use:T
+    def make(some: "list[Inside | Pair]"):  # is:make use:Inside use:Pair
+        return Inside().half()  # use:Inside use:half
+    return make, same, pair, "Inside"  # use:make use:same use:pair
+"#;
+    check(&[
+        (
+            "item.py",
+            "class Item: ...\ndef result(): ...  # is:result@item\n",
+        ),
+        ("shop.py", shop),
     ]);
 }
 
@@ -2261,4 +2330,89 @@ fn places_and_kinds() {
             "b.py:2:28",
         ]
     );
+}
+
+/// A table is one statement. A question that goes through it once more for each use never ends in time.
+#[test]
+fn a_table_with_many_uses() {
+    let rows = "    Item('7', 7),\n".repeat(4000);
+    let project = Project::new(&[
+        ("item.py", "class Item: ...\n"),
+        (
+            "table.py",
+            &format!("from item import Item\nALL = [\n{rows}]\n"),
+        ),
+        (
+            "app.py",
+            "from item import Item\nfrom typing import cast\nfirst = cast('Item', ALL[0])\n",
+        ),
+    ]);
+    let (uses, open) = ask(&project, "item.py", "Item", None);
+    // The rows, both imports, and the name between quotes.
+    assert_eq!((uses.len(), open.len()), (4003, 0));
+}
+
+/// The same between quotes. What such a text is has to be read once and not for each name in it.
+#[test]
+fn a_text_with_many_uses() {
+    let rows = "{'name': 'Item'},\n".repeat(16_000);
+    let item = format!(
+        "class Item: ...\ndef build():\n    Item = 1\n    return Item, \"\"\"{rows}\"\"\"\n"
+    );
+    let project = Project::new(&[("item.py", &item)]);
+    for (line, uses) in [(1, 0), (3, 1)] {
+        let (found, open) = ask(&project, "item.py", "Item", Some(line));
+        assert_eq!((found.len(), open.len()), (uses, 0));
+    }
+}
+
+/// The process of a question about 60 files. In each, one place has a type that `ty` alone knows, and before it stand
+/// a thousand sums. Every sum has a type of its own, with a long text in it.
+#[test]
+fn a_question_about_long_types() {
+    let Some(limit) = work() else {
+        return;
+    };
+    let sums = String::from_iter((0..1000).map(|n| format!("    long + '{n}'\n")));
+    let text = |n| {
+        let long = format!("from shop import make\ndef pay():\n    long = '{n:04}' * 1000\n");
+        (
+            format!("a{n}.py"),
+            long + &sums + "    [make()][0].total()\n",
+        )
+    };
+    let texts = Vec::from_iter((0..60).map(text));
+    let shop = "class Cart:\n    def total(self): ...\ndef make():\n    return Cart()\n";
+    let files = texts
+        .iter()
+        .map(|(path, text)| (path.as_str(), text.as_str()));
+    let project = Project::new(&Vec::from_iter(files.chain([("shop.py", shop)])));
+    let context = project.context_with(Limits {
+        memory_mb: limit.parse().unwrap(),
+        ..Limits::default()
+    });
+    context.guard(|refusal| {
+        println!("\n{:?}", refusal.reason);
+        exit(0);
+    });
+    let (uses, open) = with_room(|| {
+        let answer = answer(&context, "shop.py", "Cart/total", None);
+        parts(answer.unwrap())
+    });
+    let is_much = own_memory_mb() > 100;
+    println!("\n{} uses and {} open", uses.len(), open.len());
+    println!("more than 100 MB: {is_much}");
+}
+
+/// Where a question has less room than all of its places need together, the answer is the same.
+#[test]
+fn a_question_with_too_little_room() {
+    for (limit, needs) in [("1000", "more than 100 MB: true"), ("100", "")] {
+        let mut question = helper("references::tests::a_question_about_long_types", limit);
+        let output = question.stderr(Stdio::null()).output().unwrap();
+        let all = String::from_utf8(output.stdout).unwrap();
+        for said in ["\n60 uses and 0 open\n", needs] {
+            assert!(all.contains(said), "{limit} MB: {all}");
+        }
+    }
 }

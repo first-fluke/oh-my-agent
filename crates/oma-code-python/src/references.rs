@@ -1,8 +1,8 @@
 //! Where something is used.
 //!
-//! Ask `ty` about places where the source leaves a doubt. For fixtures, unresolved imports and quoted types,
-//! also ask it to list uses starting at the declaration. Check each remaining place on its own.
-//! Try unresolved names again with the installed packages and leave them open if those do not help.
+//! Ask `ty` about places where the source leaves a doubt. For fixtures, unresolved imports and quoted types, first ask
+//! it about every place with one of the names, and follow from each to the declaration. Check each remaining place on
+//! its own. Try unresolved names again with the installed packages and leave them open if those do not help.
 
 mod alone;
 mod classes;
@@ -27,33 +27,22 @@ use crate::files::Files;
 use crate::fixtures::{asking, is_given};
 use crate::influence::Doubts;
 use crate::meaning::{self, Led, is_of_module};
-use crate::mentions::{Asked, Look, Mention, Mentions, Scope};
+use crate::mentions::{Asked, Look, Mention, Mentions, Scope, quoted};
 use crate::setup::{Setup, Step};
-use crate::tokens::Role;
+use crate::tokens::{Kind, Role, Tokens};
 use crate::ty::{Spot, Target, Ty, Type};
 use crate::walk::{About, Unsure};
 
 pub fn references(context: &Context, symbol: &Symbol) -> Answer<Vec<Use>> {
     let files = Files::new(context);
     let asked = Asked::new(&files, symbol)?;
-    let can_be_told = alone::can_be_told(&files, &asked);
-    let start = || Ty::start(context, None);
-    // It gets up while the files are searched.
-    let mut ready = (!can_be_told).then(start).transpose()?;
     let mut mentions = Mentions::find(&files, &asked)?;
     let environments = Environments::new(&files);
     let root = ProjectPath::root();
     let (step, _) = ROUNDS[0];
     let alike = environments.alike(&files, &mentions.files, &root, step)?;
-    let told = if can_be_told {
-        // Start the server at the first unknown place, while the resolver
-        // continues checking the other files.
-        let mut started = None;
-        let told = alone::told(&files, &asked, &mentions, &alike, || {
-            started = Some(start())
-        });
-        ready = started.transpose()?;
-        told
+    let told = if alone::can_be_told(&files, &asked) {
+        alone::told(&files, &asked, &mentions, &alike)
     } else {
         None
     };
@@ -76,9 +65,9 @@ pub fn references(context: &Context, symbol: &Symbol) -> Answer<Vec<Use>> {
         rest.open = told.texts;
         mentions.all = told.unclear;
     }
-    if ready.is_none() {
-        ready = Some(start()?);
-    }
+    let mut names = mentions.names.clone();
+    // Nobody searches the files for a name that only its function knows.
+    names.insert(asked.name.clone());
     let about = About {
         names: mentions.names,
         fixtures: asked.fixture.is_some(),
@@ -108,10 +97,6 @@ pub fn references(context: &Context, symbol: &Symbol) -> Answer<Vec<Use>> {
             if asked.fixture.is_some() {
                 setup.know_fixtures()?;
             }
-            if list {
-                let declaring = asked.declared.iter().map(|spot| &spot.path);
-                setup.search_in(inside.iter().copied().chain(declaring));
-            }
             if order == Order::Own {
                 let mut unsure = Vec::new();
                 here = search.doubt(&environments.unsure(&group), here, &mut unsure)?;
@@ -120,14 +105,10 @@ pub fn references(context: &Context, symbol: &Symbol) -> Answer<Vec<Use>> {
                     continue;
                 }
             }
-            let mut ty = match ready.take() {
-                Some(ty) => ty,
-                None => Ty::start(context, setup.environment.as_deref())?,
-            };
-            ty.begin(&root, setup)?;
+            let mut ty = Ty::begin(context, &root, setup)?;
             // Later everything that is left is asked about by its place.
             if order == Order::Shared && list {
-                search.list(&mut ty, &mentions.renamed, &inside, &all)?;
+                search.list(&mut ty, &names, &inside, &all)?;
                 search.drop_texts(&mut ty, &mut here)?;
             }
             search.ask(ty, &environments, &group, (round, step), here, &mut rest)?;
@@ -191,89 +172,106 @@ impl Left {
     }
 }
 
-/// These parameters, and all that is done with them.
-fn used(ty: &mut Ty, parameters: &[Spot]) -> Result<BTreeSet<Spot>, Refusal> {
-    let found = ty.references(parameters)?.into_iter();
-    let found = found.flat_map(Result::unwrap_or_default);
-    let found = found.filter_map(|target| match target {
-        Target::Inside(spot) => Some(spot),
-        Target::Module(_) | Target::Outside(..) => None,
-    });
-    Ok(found.chain(parameters.iter().cloned()).collect())
+/// The names of a file at some of its tokens.
+fn named(
+    path: &ProjectPath,
+    tokens: &Tokens,
+    some: Range<usize>,
+    is_meant: impl Fn(&str) -> bool,
+) -> Vec<Spot> {
+    let is_name =
+        |token: &usize| tokens.kind(*token) == Some(Kind::Name) && is_meant(tokens.text(*token));
+    let names = some.filter(is_name);
+    names
+        .map(|token| Spot::new(path, tokens.range(token).start))
+        .collect()
+}
+
+/// Adds the places that lead to one of these uses, also by way of each other.
+fn follow(uses: &mut BTreeSet<Spot>, mut led: Vec<(Spot, Vec<Target>)>) {
+    let mut before = 0;
+    while uses.len() > before {
+        before = uses.len();
+        led.retain(|(spot, led)| {
+            let mut led = led.iter();
+            let is_use =
+                led.any(|target| matches!(target, Target::Inside(there) if uses.contains(there)));
+            if is_use {
+                uses.insert(spot.clone());
+            }
+            !is_use
+        });
+    }
 }
 
 impl Search<'_> {
-    /// What `ty` lists in these files, also for the names that imports give.
+    /// The places in these files where one of the names leads to what was asked.
     fn list(
         &mut self,
         ty: &mut Ty,
-        renamed: &[Spot],
+        names: &BTreeSet<String>,
         inside: &BTreeSet<&ProjectPath>,
         mentions: &[Mention],
     ) -> Result<(), Refusal> {
         let asked = self.asked;
-        // An alias bound in more than one place (e.g. both branches of an `if`) has its references mixed together by
-        // `ty`. Leave it out of `list` so `explain` checks every mention on its own.
-        let mut unique_renamed = Vec::new();
-        for spot in renamed {
-            let tokens = self.files.tokens(&spot.path)?;
-            let is_shared = tokens
-                .at(spot.offset)
-                .is_some_and(|token| tokens.is_bound_elsewhere(token));
-            if !is_shared {
-                unique_renamed.push(spot.clone());
+        let mut places = BTreeSet::new();
+        for path in inside {
+            let tokens = self.files.tokens(path)?;
+            places.extend(named(path, &tokens, 0..tokens.len(), |name| {
+                names.contains(name)
+            }));
+            if asked.scope == Scope::Local {
+                // It has no mentions.
+                places.extend(quoted(path, &tokens, &asked.name));
             }
         }
-        let led = ty.definitions(&unique_renamed)?;
-        let led = unique_renamed.iter().zip(led).filter(|(_, led)| {
-            let led = led.as_deref().unwrap_or_default();
-            led.iter().any(|target| self.is_ours(target))
-        });
-        let mut ask: Vec<_> = led.map(|(spot, _)| spot.clone()).collect();
-        // One of the declarations in a file stands for the others, as far as `ty` takes them together.
-        let mut paths = BTreeSet::new();
-        let declared = asked.declared.iter();
-        ask.extend(declared.filter(|spot| paths.insert(&spot.path)).cloned());
-        let mut uses = BTreeSet::new();
-        let mut done = BTreeSet::new();
-        while !ask.is_empty() {
-            let found = ty.references(&ask)?;
-            for (spot, found) in ask.iter().zip(found) {
-                match found {
-                    Ok(found) => uses.extend(found.into_iter().filter_map(|target| match target {
-                        Target::Inside(spot) => Some(spot),
-                        Target::Module(_) | Target::Outside(..) => None,
-                    })),
-                    Err(why) => {
-                        let tokens = self.files.tokens(&spot.path)?;
-                        let at = tokens.source().position(spot.offset);
-                        let open = Open::at(spot.path.clone(), at, Why::Undecided, why);
-                        self.open.push(open);
-                    }
+        let mentioned = mentions
+            .iter()
+            .filter(|mention| inside.contains(&mention.spot.path));
+        let types = mentioned
+            .clone()
+            .filter(|mention| matches!(mention.look, Look::Type | Look::Quoted));
+        places.extend(types.map(|mention| mention.spot.clone()));
+        let places = Vec::from_iter(places);
+        let found = ty.definitions(&places)?;
+        let mentioned: HashSet<_> = mentioned.map(|mention| &mention.spot).collect();
+        let mut led = Vec::new();
+        for (spot, found) in places.into_iter().zip(found) {
+            match found {
+                Ok(found) => led.push((spot, found)),
+                // Somebody asks about a mention once more, and says why it is open.
+                Err(_) if mentioned.contains(&spot) => {}
+                Err(why) => {
+                    let tokens = self.files.tokens(&spot.path)?;
+                    let at = tokens.source().position(spot.offset);
+                    let open = Open::at(spot.path.clone(), at, Why::Undecided, why);
+                    self.open.push(open);
                 }
             }
-            done.extend(ask);
-            let others = asked.declared.iter();
-            ask = others
-                .filter(|spot| !uses.contains(*spot) && !done.contains(*spot))
-                .cloned()
-                .collect();
         }
+        let mut uses: BTreeSet<_> = asked.declared.iter().cloned().collect();
+        follow(&mut uses, led);
         // Another file can see other modules than this `ty` does.
         uses.retain(|spot| inside.contains(&spot.path));
         // Where a file binds the same name in more than one place (e.g. `from old import X` in one branch and
-        // `from new import Y as X` in the other), `ty` mixes their references together; let `explain` check them.
-        if !matches!(asked.scope, Scope::Member(_)) {
+        // `from new import Y as X` in the other), a place can lead to both; let `explain` check them. It looks at
+        // mentions, and what stands in a function for a name of that function is none.
+        if asked.scope == Scope::Module {
+            let mut bound = HashMap::new();
             let mut deferred = Vec::new();
             for spot in &uses {
                 if asked.declared.contains(spot) {
                     continue;
                 }
                 let tokens = self.files.tokens(&spot.path)?;
-                if tokens
-                    .at(spot.offset)
-                    .is_some_and(|token| tokens.is_bound_elsewhere(token))
-                {
+                let Some(token) = tokens.at(spot.offset) else {
+                    continue;
+                };
+                let name = tokens.text(token);
+                let bound = bound
+                    .entry((&spot.path, name.to_owned()))
+                    .or_insert_with(|| tokens.bound(name));
+                if bound.is_elsewhere(token) {
                     deferred.push(spot.clone());
                 }
             }
@@ -291,10 +289,10 @@ impl Search<'_> {
             };
             import.star || names.any(is_same)
         });
-        // The same name comes from elsewhere as well, and `ty` has listed the uses of both.
+        // The same name comes from elsewhere as well, and a place can lead to both.
         let is_mixed = is_imported && !matches!(asked.scope, Scope::Member(_));
         let others = mentions.iter().map(|mention| &mention.spot);
-        // `ty` does not list `total = total` in the body of a class either.
+        // Places that nobody has asked about here can hold it as well, and so can `total = total` in the body of a class.
         let is_hidden = |spot: &&Spot| {
             let tokens = self.files.tokens(&spot.path);
             tokens.is_ok_and(|tokens| tokens.is_read_by_class(spot.offset))
@@ -484,7 +482,7 @@ impl Search<'_> {
                 None => sure.push(mention),
             }
         }
-        // What is listed under a name that an import gives is no mention.
+        // A use under a name that an import gives is no mention.
         let uses = self.uses.iter();
         let others = uses.filter_map(|spot| Some((spot.clone(), doubts.at(spot)?.clone())));
         for (spot, (why, message)) in others.collect::<Vec<_>>() {
@@ -558,7 +556,7 @@ impl Search<'_> {
         matches!(target, Target::Inside(spot) if self.asked.declared.contains(spot) || self.uses.contains(spot))
     }
 
-    /// Finds out what the name means at the places that are not listed. Gives back those that are still open, and names
+    /// Finds out what the name means at the places that are no uses yet. Gives back those that are still open, and names
     /// that are given as text, about which no package says more.
     fn explain(
         &mut self,
@@ -661,7 +659,7 @@ impl Search<'_> {
         left.extend(self.in_dead_branches(ty, live_other)?);
         // Nothing but `ty` finds what a test does with its fixture. In another file it can be another fixture.
         let paths: HashSet<_> = parameters.iter().map(|spot| &spot.path).collect();
-        let used = used(ty, &parameters)?.into_iter();
+        let used = self.used(ty, &parameters)?.into_iter();
         self.uses
             .extend(used.filter(|spot| paths.contains(&spot.path)));
         left.extend(self.requests(ty, &requests)?);
@@ -728,10 +726,29 @@ impl Search<'_> {
         }
     }
 
+    /// These parameters, and all that is done with them.
+    fn used(&self, ty: &mut Ty, parameters: &[Spot]) -> Result<BTreeSet<Spot>, Refusal> {
+        let mut places = BTreeSet::new();
+        for spot in parameters {
+            let tokens = self.files.tokens(&spot.path)?;
+            if let Some(parameter) = tokens.at(spot.offset) {
+                let function = tokens.inside(parameter);
+                let same = |name: &str| tokens.is(parameter, name);
+                places.extend(named(&spot.path, &tokens, function, same));
+            }
+        }
+        let places = Vec::from_iter(places);
+        let found = ty.definitions(&places)?.into_iter();
+        let led = places.into_iter().zip(found.map(Result::unwrap_or_default));
+        let mut uses = parameters.iter().cloned().collect();
+        follow(&mut uses, led.collect());
+        Ok(uses)
+    }
+
     /// If these parameters ask for the fixture, everything is a use that is done with them.
     fn requests(&self, ty: &mut Ty, spots: &[Spot]) -> Result<Vec<Left>, Refusal> {
         let mut left = Vec::new();
-        for spot in used(ty, spots)? {
+        for spot in self.used(ty, spots)? {
             let tokens = self.files.tokens(&spot.path)?;
             let Some(token) = tokens.at(spot.offset) else {
                 continue;

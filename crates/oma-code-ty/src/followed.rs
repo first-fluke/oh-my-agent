@@ -4,7 +4,7 @@
 //! line into its log. So [`everywhere`] gives settings to every file that say the same as without them, and the log
 //! comes here.
 
-use std::collections::BTreeSet;
+use std::collections::BTreeMap;
 use std::fmt::{self, Write as _};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
@@ -23,11 +23,20 @@ const NAMING: [(&str, &str); 2] = [
     ("Applying multiple overrides for file `", "`: (include=["),
 ];
 
-/// Threads of `ty` write it, and one process looks at one project.
-static FILES: Mutex<BTreeSet<String>> = Mutex::new(BTreeSet::new());
+/// The log of `ty` is one for the whole process, for whatever project it looks at.
+static NOTED: Mutex<Noted> = Mutex::new(Noted {
+    lines: 0,
+    files: BTreeMap::new(),
+});
 
-fn all() -> MutexGuard<'static, BTreeSet<String>> {
-    FILES.lock().unwrap_or_else(PoisonError::into_inner)
+struct Noted {
+    lines: usize,
+    /// Each file, and the number of the last line about it.
+    files: BTreeMap<String, usize>,
+}
+
+fn noted() -> MutexGuard<'static, Noted> {
+    NOTED.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 /// The settings for every file.
@@ -35,15 +44,19 @@ pub fn everywhere() -> Value {
     json!([{ "include": ["**"], "analysis": { "allowed-unresolved-imports": [] } }])
 }
 
-/// From now on the files are noted.
-pub fn listen() {
+/// From now on the files are noted. This says how many lines there are already.
+pub fn listen() -> usize {
     // It fails when somebody listens already, and then that is this one.
     let _ = set_global_default(Listener);
+    noted().lines
 }
 
-/// The files so far, by their paths.
-pub fn files() -> Vec<String> {
-    all().iter().cloned().collect()
+/// The files in the lines behind so many, by their paths. When somebody looks at another project meanwhile, its files
+/// are among them.
+pub fn files(lines: usize) -> Vec<String> {
+    let noted = noted();
+    let files = noted.files.iter().filter(|(_, line)| **line > lines);
+    files.map(|(file, _)| file.clone()).collect()
 }
 
 struct Listener;
@@ -74,7 +87,12 @@ impl Subscriber for Listener {
             let (file, _) = line.0.strip_prefix(before)?.split_once(behind)?;
             Some(file.to_owned())
         });
-        all().extend(named);
+        if let Some(file) = named {
+            let mut noted = noted();
+            noted.lines += 1;
+            let line = noted.lines;
+            noted.files.insert(file, line);
+        }
     }
 
     fn new_span(&self, _: &Attributes<'_>) -> Id {

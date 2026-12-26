@@ -627,7 +627,7 @@ impl Changes {
     }
 
     /// A check or assignment can narrow one element. Leave its container to
-    /// the server as well, including nested subscripts.
+    /// `ty` as well, including nested subscripts.
     fn narrow(&mut self, tokens: &Tokens, mut end: usize) {
         while tokens.before(end) == "]" {
             let Some(open) = tokens.bracket(end - 1) else {

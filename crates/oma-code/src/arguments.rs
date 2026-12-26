@@ -39,8 +39,6 @@ pub enum Command {
     Mcp(Options),
     /// What `mcp` starts for each question, and nobody else. With the version of the server.
     Call(String, Options),
-    /// What a question about Python starts, and nobody else.
-    Ty,
     Help(String),
     Version,
     Licenses,
@@ -66,7 +64,6 @@ pub fn command(
             let server = server.to_string_lossy().into_owned();
             options(arguments).map(|options| Command::Call(server, options))
         }
-        Some("ty") => Ok(Command::Ty),
         Some("--version" | "-V") => Ok(Command::Version),
         Some("licenses") => Ok(Command::Licenses),
         Some("--help" | "-h" | "help") => Ok(Command::Help(help())),
@@ -324,7 +321,6 @@ mod tests {
             ..options
         };
         assert_eq!(read(&call), Ok(Command::Call("1.2.3".to_owned(), options)));
-        assert_eq!(read(&["ty"]), Ok(Command::Ty));
         assert_eq!(read(&["--version"]), Ok(Command::Version));
         assert_eq!(read(&["licenses"]), Ok(Command::Licenses));
         assert_eq!(read(&["-h"]), Ok(Command::Help(help())));

@@ -458,9 +458,7 @@ Box.make(size=1)
     let alike = Environments::new(&files)
         .alike(&files, &mentions.files, &ProjectPath::root(), ROUNDS[0].0)
         .unwrap();
-    let mut starts = 0;
-    let known = alone::told(&files, &asked, &mentions, &alike, || starts += 1).unwrap();
-    assert_eq!(starts, 1);
+    let known = alone::told(&files, &asked, &mentions, &alike).unwrap();
     for file in ["plain.py", "mixed.py"] {
         assert_eq!(
             known

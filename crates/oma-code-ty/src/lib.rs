@@ -3,24 +3,23 @@
 //! `ty` is written in Rust, and its parts are crates of Ruff. They are made for that project alone and change with
 //! every release, so nobody but this crate names them.
 //!
-//! [`serve`] answers in a process of its own, which `oma-code` starts from itself for a question. So a limit can end it
-//! at any moment, and a text that takes all of its stack ends this process and not the question. [`messages`] has what
-//! the two say to each other.
+//! It works in the process of the question. A mistake of `ty` is an error for the place that somebody asked about. A
+//! text that takes all of the stack ends the process, and with it this one question.
 
 mod findings;
 mod followed;
-pub mod messages;
 mod places;
 mod project;
-mod serve;
+mod said;
 mod system;
 
-pub use serve::serve;
+pub use project::{Project, Settings};
+pub use said::{About, File, Finding, Found, Looked, Said, Severity};
 
 /// The version of `ty` to which the crates belong.
 pub const VERSION: &str = "1.5.0";
 
-/// The text of a file with the types of Python that `ty` brings along. [`messages::File::Types`] has its name.
+/// The text of a file with the types of Python that `ty` brings along. [`File::Types`] has its name.
 pub fn types(name: &str) -> Option<String> {
     let files = ty_vendored::file_system();
     files.read_to_string(name).ok()

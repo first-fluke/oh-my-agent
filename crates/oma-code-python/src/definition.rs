@@ -51,23 +51,11 @@ pub fn definition(context: &Context, places: &[Place]) -> Answer<Vec<Vec<Declara
         };
         states.push(state);
     }
-    let mut ready = None;
-    let mut need_type = || {
-        if ready.is_none() {
-            ready = Some(Ty::start(context, None)?);
-        }
-        Ok(())
-    };
-    let needs_type = |(_, spot): &(usize, Spot)| !alone::can_be_told(&files, spot);
-    // It gets up while everything else is prepared.
-    if asked.iter().any(needs_type) {
-        need_type()?;
-    }
     let environments = Environments::new(&files);
     let mut about = About::default();
     let mut left = Vec::new();
     let spots: Vec<_> = asked.iter().map(|(_, spot)| spot).collect();
-    let told = alone::told(&files, &environments, &spots, need_type)?;
+    let told = alone::told(&files, &environments, &spots)?;
     for ((number, spot), target) in asked.into_iter().zip(told) {
         if let Some(target) = target {
             states[number].targets.push(target);
@@ -92,11 +80,7 @@ pub fn definition(context: &Context, places: &[Place]) -> Answer<Vec<Vec<Declara
             let spots = group.numbers.iter().map(|at| asked[*at].1.clone());
             let spots: Vec<_> = spots.collect();
             let setup = Setup::for_names(&group.modules, step)?;
-            let mut ty = match ready.take() {
-                Some(ty) => ty,
-                None => Ty::start(context, setup.environment.as_deref())?,
-            };
-            ty.begin(&ProjectPath::root(), setup)?;
+            let mut ty = Ty::begin(context, &ProjectPath::root(), setup)?;
             let mut answers = led(&mut ty, &files, spots.clone())?;
             if step == Step::Real || group.modules.installed.is_none() {
                 in_decorated(&mut ty, &files, &spots, &mut answers)?;
@@ -1146,14 +1130,13 @@ mod tests {
             ("app.py", text),
         ]);
         let context = project.context();
-        let mut ty = Ty::start(&context, None).unwrap();
         let setup = Setup {
             options: json!({}),
             environment: None,
             installed: None,
             temporary: vec![],
         };
-        ty.begin(&ProjectPath::root(), setup).unwrap();
+        let mut ty = Ty::begin(&context, &ProjectPath::root(), setup).unwrap();
         let app = path("app.py");
         let more = format!("{text}\ndef __(): import shop.cart\n");
         ty.write(&app, Arc::new(SourceText::new(more))).unwrap();

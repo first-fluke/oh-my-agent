@@ -23,10 +23,10 @@ pub fn diagnostics(context: &Context, texts: &[TextToCheck]) -> Answer<Vec<Check
     let mut open = Vec::new();
     // Whoever asks about an earlier text as well compares the two, and must not find a difference that
     // only comes from the threads of `ty`.
-    let start = if texts.iter().any(|asked| asked.text.is_some()) {
-        Ty::start_steady
+    let begin = if texts.iter().any(|asked| asked.text.is_some()) {
+        Ty::begin_steady
     } else {
-        Ty::start
+        Ty::begin
     };
 
     // `ty` works with the settings of one folder.
@@ -74,9 +74,7 @@ pub fn diagnostics(context: &Context, texts: &[TextToCheck]) -> Answer<Vec<Check
                 }
             }
             for (modules, parts) in runs {
-                let setup = Setup::for_checks(&modules)?;
-                let mut ty = start(context, setup.environment.as_deref())?;
-                ty.begin(&folder, setup)?;
+                let mut ty = begin(context, &folder, Setup::for_checks(&modules)?)?;
                 for (round, numbers, group) in parts {
                     for number in &rounds[round] {
                         let TextToCheck { path, text } = &texts[*number];

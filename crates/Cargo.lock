@@ -914,7 +914,6 @@ dependencies = [
  "oma-code-dart",
  "oma-code-python",
  "oma-code-syntax",
- "oma-code-ty",
  "oma-code-typescript",
  "serde",
  "serde_json",
