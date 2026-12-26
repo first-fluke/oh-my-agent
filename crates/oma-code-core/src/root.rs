@@ -2,6 +2,7 @@
 
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
+use std::slice;
 
 use crate::{Answer, Found, Open, ProjectPath, Reason, Refusal, Why};
 
@@ -60,11 +61,12 @@ impl Root {
         })
     }
 
-    /// The same for several. One that does not exist takes nothing away from the others: it is open.
+    /// The same for several. One that does not exist takes nothing away from the others: it is open. `patterns` says what
+    /// to do with one that looks like a pattern for several files.
     ///
     /// # Errors
     /// None of them exists, or one lies outside of the project.
-    pub fn locate_all(&self, written: &[String]) -> Answer<Vec<ProjectPath>> {
+    pub fn locate_all(&self, written: &[String], patterns: &str) -> Answer<Vec<ProjectPath>> {
         let (mut found, mut gone) = (Vec::new(), Vec::new());
         for written in written {
             match self.locate(written) {
@@ -75,13 +77,20 @@ impl Root {
                 Err(refusal) => return Err(refusal),
             }
         }
+        let hint = |paths: &[ProjectPath]| {
+            let mut paths = paths.iter().map(ProjectPath::as_str);
+            match paths.any(|path| path.contains(['*', '?', '{'])) {
+                true => format!(" ({patterns})"),
+                false => String::new(),
+            }
+        };
         if found.is_empty() && !gone.is_empty() {
-            let gone: Vec<_> = gone.iter().map(ProjectPath::to_string).collect();
-            let message = format!("there is no {}", gone.join(" and no "));
+            let names: Vec<_> = gone.iter().map(ProjectPath::to_string).collect();
+            let message = format!("there is no {}{}", names.join(" and no "), hint(&gone));
             return Err(Refusal::new(Reason::NoSuchFile, message));
         }
         let open = gone.into_iter().map(|path| {
-            let message = format!("there is no {path}");
+            let message = format!("there is no {path}{}", hint(slice::from_ref(&path)));
             Open::file(path, Why::Unread, message)
         });
         Ok(Found::new(found, open.collect()))
@@ -100,7 +109,8 @@ impl Root {
 fn unreadable(path: &Path, error: &std::io::Error) -> Refusal {
     let path = path.display();
     match error.kind() {
-        ErrorKind::NotFound | ErrorKind::NotADirectory => {
+        // Windows has signs that no name can have, like the star of a pattern.
+        ErrorKind::NotFound | ErrorKind::NotADirectory | ErrorKind::InvalidFilename => {
             Refusal::new(Reason::NoSuchFile, format!("there is no {path}"))
         }
         _ => Refusal::new(Reason::Unreadable, format!("cannot read {path}: {error}")),
@@ -176,7 +186,7 @@ mod tests {
                 let names: Vec<_> = paths.iter().map(ProjectPath::to_string).collect();
                 names.join(", ")
             };
-            match root.locate_all(&written) {
+            match root.locate_all(&written, "no patterns") {
                 Ok(Found::Complete(all)) => names(all.items()),
                 Ok(Found::Incomplete(some)) => {
                     let open = some.open().iter();
@@ -196,6 +206,14 @@ mod tests {
                 "c.ts; a/gone: there is no a/gone",
             ),
             (&["c.ts", "./gone/../a/d"], "c.ts; a/d: there is no a/d"),
+            (
+                &["a/*.ts", "a", "a/?.ts"],
+                "a; a/*.ts: there is no a/*.ts (no patterns); a/?.ts: there is no a/?.ts (no patterns)",
+            ),
+            (
+                &["a/*.ts", "gone", "a/*.{ts,py}"],
+                "NoSuchFile: there is no a/*.ts and no gone and no a/*.{ts,py} (no patterns)",
+            ),
             (
                 &["gone", "a/gone"],
                 "NoSuchFile: there is no gone and no a/gone",

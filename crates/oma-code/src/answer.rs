@@ -225,33 +225,73 @@ impl<'a> Desk<'a> {
             }
         }
         self.allow(Operation::Definitions, of_language.keys().copied());
-        let mut all = Found::new(vec![Vec::new(); asked.len()], open);
-        while let Some((language, (numbers, places))) = of_language.pop_first() {
-            self.context.set_followed(!of_language.is_empty());
-            let lists = self.declarations(language, &places)?;
-            all = all.and_then(|mut all| {
-                Ok(lists.map(|lists| {
-                    for (number, list) in numbers.into_iter().zip(lists) {
-                        all[number] = self.show_all(list);
-                    }
-                    all
-                }))
-            })?;
+        let found = Found::new((), open).and_then(|()| {
+            self.ask_each(
+                of_language,
+                |desk, language, (numbers, places)| {
+                    let lists = desk.declarations(language, places)?;
+                    Ok(lists.map(|lists| numbers.iter().copied().zip(lists).collect()))
+                },
+                |(_, places)| {
+                    let places = places.into_iter();
+                    places.map(|place| (place.path, Some(place.at))).collect()
+                },
+            )
+        })?;
+        Ok(found.map(|found| {
+            let mut all = vec![Vec::new(); asked.len()];
+            for (number, list) in found {
+                all[number] = self.show_all(list);
+            }
+            all
+        }))
+    }
+
+    /// Asks one engine after the other, each for its part of the question. One that has no answer takes nothing away from
+    /// the others: `places` says what is open then.
+    ///
+    /// # Errors
+    /// None of them has an answer, or something ends the whole question.
+    fn ask_each<P, T>(
+        &mut self,
+        mut parts: BTreeMap<Language, P>,
+        mut ask: impl FnMut(&mut Self, Language, &P) -> Answer<Vec<T>>,
+        places: impl Fn(P) -> Vec<(ProjectPath, Option<Position>)>,
+    ) -> Answer<Vec<T>> {
+        let (mut all, mut open, mut refused) = (Vec::new(), Vec::new(), None);
+        while let Some((language, part)) = parts.pop_first() {
+            self.context.set_followed(!parts.is_empty());
+            match ask(self, language, &part) {
+                Ok(found) => all.push(found),
+                Err(refusal) => {
+                    let Some(why) = leaves_open(refusal.reason) else {
+                        return Err(refusal);
+                    };
+                    open.extend(places(part).into_iter().map(|(path, at)| Open {
+                        path,
+                        at,
+                        why,
+                        message: refusal.message.clone(),
+                    }));
+                    refused.get_or_insert(refusal);
+                }
+            }
         }
-        Ok(all)
+        match refused {
+            Some(refusal) if all.is_empty() => Err(refusal),
+            _ => {
+                let all = all.into_iter().reduce(Found::join);
+                Ok(all.unwrap_or(Found::new(vec![], vec![])).with_open(open))
+            }
+        }
     }
 
     /// One place among many that nobody can answer does not spoil the others.
     fn leave_open(&self, written: &str, at: Position, refusal: Refusal) -> Result<Open, Refusal> {
-        let why = match refusal.reason {
-            Reason::NoSymbol => Why::NoName,
-            Reason::NoSuchFile | Reason::Unreadable => Why::Unread,
-            Reason::Unsupported => Why::Undecided,
-            _ => return Err(refusal),
-        };
-        match self.context.root().name_of(written) {
-            Some(path) => Ok(Open::at(path, at, why, refusal.message)),
-            // Outside of the project, where a place has no name for the reply.
+        // Outside of the project a place has no name for the reply.
+        let path = self.context.root().name_of(written);
+        match leaves_open(refusal.reason).zip(path) {
+            Some((why, path)) => Ok(Open::at(path, at, why, refusal.message)),
             None => Err(refusal),
         }
     }
@@ -551,7 +591,7 @@ impl<'a> Desk<'a> {
             }
         }
         let severity = asked.severity.unwrap_or(Severity::Error);
-        let found = self.to_check(&asked.paths)?.and_then(|mut files| {
+        let found = self.to_check(&asked.paths)?.and_then(|files| {
             let mut paths = earlier.keys();
             if let Some(path) = paths.find(|path| !files.values().any(|files| files.contains(path)))
             {
@@ -560,12 +600,11 @@ impl<'a> Desk<'a> {
                 )));
             }
             self.allow(Operation::Diagnostics, files.keys().copied());
-            let mut all = Found::new(vec![], vec![]);
-            while let Some((language, these)) = files.pop_first() {
-                self.context.set_followed(!files.is_empty());
-                all = all.join(self.check(language, &these, &earlier, severity)?);
-            }
-            Ok(all)
+            self.ask_each(
+                files,
+                |desk, language, files| desk.check(language, files, &earlier, severity),
+                |files| files.into_iter().map(|path| (path, None)).collect(),
+            )
         })?;
         let found = found.map(|mut all| {
             all.sort_by(|a, b| {
@@ -634,14 +673,14 @@ impl<'a> Desk<'a> {
         if written.is_empty() {
             return Err(invalid("say which files or folders: with `paths`"));
         }
+        let files = search::select(self.context, written, None, false)?;
         // In a folder there can be anything. A file that the question names itself has to have a compiler.
         let root = self.context.root();
-        let named = root.locate_all(written)?;
-        let is_strange = |path: &&ProjectPath| {
-            Language::checking(path).is_none() && root.absolute(path).is_file()
-        };
-        let strange: Vec<_> = items(&named).iter().filter(is_strange).collect();
-        search::select(self.context, written, &[], false)?.and_then(|files| {
+        let named = written.iter().filter_map(|path| root.locate(path).ok());
+        let strange = named
+            .filter(|path| Language::checking(path).is_none() && root.absolute(path).is_file());
+        let strange: Vec<_> = strange.collect();
+        files.and_then(|files| {
             let mut of_language = BTreeMap::<_, Vec<_>>::new();
             for file in files {
                 if let Some(language) = Language::checking(&file) {
@@ -657,7 +696,7 @@ impl<'a> Desk<'a> {
             }
             let open = strange.into_iter().map(|path| {
                 let message = format!("no compiler here looks at {path}");
-                Open::file(path.clone(), Why::Undecided, message)
+                Open::file(path, Why::Undecided, message)
             });
             Ok(Found::new(of_language, open.collect()))
         })
@@ -725,6 +764,18 @@ fn items<T>(found: &Found<T>) -> &T {
     match found {
         Found::Complete(all) => all.items(),
         Found::Incomplete(some) => some.items(),
+    }
+}
+
+/// What stays open when one part of a question has no answer for this reason. Nothing: it is a reason for all of it, like a
+/// limit.
+fn leaves_open(reason: Reason) -> Option<Why> {
+    match reason {
+        Reason::NoSymbol => Some(Why::NoName),
+        Reason::NoSuchFile | Reason::Unreadable => Some(Why::Unread),
+        Reason::NotInstalled => Some(Why::Missing),
+        Reason::Unsupported | Reason::EngineFailed => Some(Why::Undecided),
+        _ => None,
     }
 }
 

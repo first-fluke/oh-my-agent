@@ -246,6 +246,8 @@ among several that the file does not declare, takes nothing away from the others
 Complete except for 1 file: 1 matching line in 1 file, but there is no lib. Nothing else is missing.
 ```
 
+Neither does a language whose compiler is not installed, in a folder with several: its files are at the end, with the reason.
+
 It has at most 32,000 bytes, because hosts cut off what is longer and do not say so. What does not fit is
 counted, the reply is called incomplete, and it says how to see the rest.
 

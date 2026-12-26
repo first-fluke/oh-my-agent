@@ -1,7 +1,8 @@
 //! A toy language stands in for the engines. `def Cart/total` declares a method, `var x` a local name, `take total` makes
 //! a name out of a method, and every other place with the name uses it. In `total: total` the method stands in front and
 //! the local name behind it. Nobody knows if `maybe total` is the method. The compiler complains about lines with `wrong`
-//! and `careful`, and when one begins with `perhaps`, only by some settings.
+//! and `careful`, and when one begins with `perhaps`, only by some settings. It is not installed for a language when one of
+//! the files begins with `# nobody`, and it falls over a name with `crash`.
 
 use std::cell::RefCell;
 use std::path::PathBuf;
@@ -186,6 +187,9 @@ impl Engine for Engines {
             let text = context.read(&place.path)?;
             let name = &text.as_str()[name_at(&text, place.at).unwrap()];
             assert_ne!(name, "panic", "somebody asked for it");
+            if name.starts_with("crash") {
+                return Err(Refusal::new(Reason::EngineFailed, "it fell over"));
+            }
             let mut list = Vec::new();
             if name.starts_with("lib") {
                 let path = Location::Outside(PathBuf::from("/opt/lib/a.pyi"));
@@ -246,6 +250,9 @@ impl Engine for Engines {
                 Some(text) => SourceText::new(text.clone()),
                 None => SourceText::new(context.read(&asked.path)?.as_str()),
             };
+            if text.as_str().starts_with("# nobody") {
+                return Err(Refusal::new(Reason::NotInstalled, "it is not here"));
+            }
             if text.as_str().starts_with("# excluded") {
                 return Ok(Checked::Excluded);
             }
@@ -770,6 +777,62 @@ fn a_file_that_is_gone_among_others() {
     assert_eq!(since(json!(["a.py", "b/gone.ts"])), [r#""a.py""#, gone]);
     assert_eq!(since(json!(["b/gone.ts"])), [r#""noSuchFile""#]);
     assert_eq!(since(json!(["a.py"])), [r#""noSuchFile""#]);
+}
+
+/// Neither does a language without a compiler.
+#[test]
+fn a_compiler_that_is_not_installed() {
+    let project = Project::new(&[
+        ("a.py", "wrong"),
+        ("b.dart", "# nobody\nwrong"),
+        ("c/d.dart", "wrong"),
+        ("c/e.ts", "wrong"),
+    ]);
+    let check = |mut question: Value| {
+        question["operation"] = "diagnostics".into();
+        ask(&project, question)
+    };
+    let mut some = check(json!({"paths": ["."]}));
+    let open = |path: &str| json!({"path": path, "why": "missing", "message": "it is not here"});
+    assert_eq!(
+        some["open"].take(),
+        json!([open("b.dart"), open("c/d.dart")])
+    );
+    some["status"] = "complete".into();
+    some["result"] = some["partial"].take();
+    assert_eq!(places(&some), ["a.py:1:1", "c/e.ts:1:1"]);
+    // Nothing is left that can answer.
+    let none = check(json!({"paths": ["b.dart", "c/d.dart"]}));
+    assert_eq!(refused(&none), ("notInstalled", "it is not here"));
+    // Where the files with that compiler are not asked for, it is not missing.
+    assert_eq!(places(&check(json!({"paths": ["c/e.ts"]}))), ["c/e.ts:1:1"]);
+}
+
+#[test]
+fn an_engine_that_fails_for_some_places() {
+    let project = Project::new(&[
+        ("a.py", "def pay\npay\n"),
+        ("b.ts", "crash\ndef tax\ntax\n"),
+    ]);
+    let ask_for = |places: &[(&str, u32)]| {
+        let places = places.iter();
+        let places = places.map(|(path, line)| json!({"path": path, "line": line, "column": 1}));
+        let places: Vec<_> = places.collect();
+        ask(
+            &project,
+            json!({"operation": "definitions", "places": places}),
+        )
+    };
+    let some = ask_for(&[("b.ts", 1), ("a.py", 2), ("b.ts", 3)]);
+    let found = some["partial"].as_array().unwrap().iter();
+    let found: Vec<_> = found.map(|list| list.as_array().unwrap().len()).collect();
+    assert_eq!(found, [0, 1, 0]);
+    let open = some["open"].as_array().unwrap().iter();
+    let open: Vec<_> = open.map(|open| (&open["line"], &open["why"])).collect();
+    let why = json!("undecided");
+    assert_eq!(open, [(&json!(1), &why), (&json!(3), &why)]);
+    let none = ask_for(&[("b.ts", 1)]);
+    assert_eq!(refused(&none), ("engineFailed", "it fell over"));
 }
 
 #[test]

@@ -167,7 +167,7 @@ pub enum Why {
     Untyped,
     /// The name is given as text, like `getattr(order, "total")`. No type leads there.
     Text,
-    /// The way there leads through a package or a file that is not installed.
+    /// The way there leads through a package or a file that is not installed, or the program that would know it is not.
     Missing,
     /// The parser does not understand the text at this place.
     Syntax,

@@ -223,6 +223,13 @@ src/a.ts
 ";
     assert_eq!((code, &*text), (0, expected));
 
+    let (_, text) = run(&["search", "total", "src", "src/*.ts"]);
+    let first = "Complete except for 1 file: 1 matching line in 1 file, but there is no src/*.ts (patterns belong into `globs`).";
+    assert!(text.starts_with(first), "{text}");
+    let (code, text) = run(&["diagnostics", "src/*.ts"]);
+    let expected = "No answer (noSuchFile): there is no src/*.ts (`paths` takes no patterns)\n";
+    assert_eq!((code, &*text), (2, expected));
+
     let (code, text) = run(&["body", "src/a.ts", "total", "tax", "gone"]);
     let expected = "Complete except for 1 place: 2 declarations in 1 file, but src/a.ts declares no `gone`; parameters, \
         imports and names of loops do not count. Nothing else is missing.
