@@ -51,8 +51,9 @@ const MAKING: [&str; 2] = ["__init__", "__new__"];
 struct Asked {
     dotted: Vec<Name>,
     /// Does a file that somebody asks about name it itself, or is it a class above such a one? Then the check needs those
-    /// of its members that are named there as well. Of others it mostly needs no member.
-    is_near: bool,
+    /// of its members that are named there as well, and here is where they [stand](Left::members). Of others it mostly
+    /// needs no member.
+    near: Option<usize>,
 }
 
 /// The threads that help a check. They end with this.
@@ -74,21 +75,8 @@ impl Ahead {
         threads: usize,
         has_room: impl Fn() -> bool + Send + Sync + 'static,
     ) -> Self {
-        let (first, later) = asked.split_at(asked.len().min(together));
         let is_alone = together == 1;
-        let mut left = Left::default();
-        left.certain.extend(first.iter().copied().map(Task::Ask));
-        let usual = USUAL.iter().map(VendoredPath::new);
-        let usual = usual.filter_map(|path| vendored_path_to_file(db, path).ok());
-        left.certain.extend(usual.map(Task::Read));
-        if is_alone {
-            left.later.extend(later);
-        }
-        let work = Arc::new(Work {
-            left: Mutex::new(left),
-            more: Condvar::new(),
-            has_room: Box::new(has_room),
-        });
+        let work = Arc::new(Work::new(db, asked, together, has_room));
         let start = |_| {
             let (db, work) = (db.clone(), work.clone());
             let thread = Builder::new().stack_size(ROOM);
@@ -98,6 +86,12 @@ impl Ahead {
         let threads = (1..threads).filter_map(start).collect();
         work.all(db, false);
         Self { work, threads }
+    }
+
+    /// Does all of it on this thread, so that it always goes the same way.
+    #[cfg(test)]
+    pub fn alone(db: &ProjectDatabase, asked: &[File]) {
+        Work::new(db, asked, 1, || true).all(db, true);
     }
 
     /// Lets them do all that they find.
@@ -137,8 +131,9 @@ struct Left {
     /// Somebody asks about these, too, and the check comes to them when it is through with the others.
     later: VecDeque<File>,
     files: HashMap<File, Needed>,
-    /// The members that the files ask for, of whatever class.
-    members: Arc<HashSet<Name>>,
+    /// The members that each file names that somebody asks about, of whatever class. They are here before anybody can
+    /// look for a name of the file, because nobody goes through a class twice for the same file.
+    members: Vec<Arc<HashSet<Name>>>,
     /// So many threads can still find more.
     busy: usize,
     is_over: bool,
@@ -185,6 +180,29 @@ impl Left {
 }
 
 impl Work {
+    /// See [`Ahead::begin`].
+    fn new(
+        db: &ProjectDatabase,
+        asked: &[File],
+        together: usize,
+        has_room: impl Fn() -> bool + Send + Sync + 'static,
+    ) -> Self {
+        let (first, later) = asked.split_at(asked.len().min(together));
+        let mut left = Left::default();
+        left.certain.extend(first.iter().copied().map(Task::Ask));
+        let usual = USUAL.iter().map(VendoredPath::new);
+        let usual = usual.filter_map(|path| vendored_path_to_file(db, path).ok());
+        left.certain.extend(usual.map(Task::Read));
+        if together == 1 {
+            left.later.extend(later);
+        }
+        Self {
+            left: Mutex::new(left),
+            more: Condvar::new(),
+            has_room: Box::new(has_room),
+        }
+    }
+
     fn left(&self) -> MutexGuard<'_, Left> {
         self.left.lock().unwrap_or_else(PoisonError::into_inner)
     }
@@ -225,8 +243,18 @@ impl Work {
         let module = parsed_module(db, program.python_file(db)).load(db);
         let mut said = Said::default();
         said.visit_body(module.suite());
+        let members = said.members.into_iter();
+        let members = members.chain(MAKING.map(Name::new_static)).collect();
+        let mut left = self.left();
+        let number = left.members.len();
+        left.members.push(Arc::new(members));
+        let near = |dotted| Asked {
+            dotted,
+            near: Some(number),
+        };
         // Mostly it is the longest one, and somebody else can begin with it.
-        self.left().certain.push_front(Task::Read(file));
+        left.certain.push_front(Task::Read(file));
+        drop(left);
         self.more.notify_all();
         // A project can say that it wants nothing from some modules.
         let ignored = &db.analysis_settings(file).replace_imports_with_any;
@@ -246,9 +274,6 @@ impl Work {
         }
         // The names come last, so that nobody guesses what is certain.
         let mut left = self.left();
-        let members = Arc::make_mut(&mut left.members);
-        members.extend(said.members);
-        members.extend(MAKING.map(Name::new_static));
         let needed = left.files.entry(file).or_default();
         needed.new.extend(said.names.into_iter().map(near));
         needed.is_certain = true;
@@ -273,7 +298,7 @@ impl Work {
             return;
         }
         let names = mem::take(&mut needed.new);
-        let members = Arc::clone(&left.members);
+        let members = left.members.clone();
         drop(left);
         // To see where a name leads, `ty` can read files as well.
         guessing(true);
@@ -285,19 +310,12 @@ impl Work {
     }
 }
 
-fn near(dotted: Vec<Name>) -> Asked {
-    Asked {
-        dotted,
-        is_near: true,
-    }
-}
-
 /// Where the names lead that somebody needs of a file: other files, and names in there.
 fn behind(
     db: &ProjectDatabase,
     file: File,
     mut names: Vec<Asked>,
-    members: &HashSet<Name>,
+    members: &[Arc<HashSet<Name>>],
 ) -> Vec<(File, Asked)> {
     let program = db.program_file(file);
     let index = semantic_index(db, program);
@@ -312,8 +330,8 @@ fn behind(
         let Some((first, rest)) = asked.dotted.split_first() else {
             continue;
         };
-        let is_near = asked.is_near;
-        let mut lead = |file, dotted| found.push((file, Asked { dotted, is_near }));
+        let near = asked.near;
+        let mut lead = |file, dotted| found.push((file, Asked { dotted, near }));
         let Some(symbol) = places.symbol_id(first) else {
             // `from package import module`
             if let Some(module) = inside(db, file, first) {
@@ -350,9 +368,10 @@ fn behind(
                     let mut above = Said::default();
                     above.class(class);
                     let above = above.names.into_iter();
-                    names.extend(above.map(|dotted| Asked { dotted, is_near }));
+                    names.extend(above.map(|dotted| Asked { dotted, near }));
                     said.body(&class.body, &|name| {
-                        is_near && members.contains(name) || rest.first() == Some(name)
+                        near.is_some_and(|near| members[near].contains(name))
+                            || rest.first() == Some(name)
                     });
                 }
                 DefinitionKind::TypeAlias(alias) => said.visit_expr(&alias.node(&module).value),
@@ -363,10 +382,7 @@ fn behind(
                 _ => {}
             }
             let others = said.names.into_iter();
-            names.extend(others.map(|dotted| Asked {
-                dotted,
-                is_near: false,
-            }));
+            names.extend(others.map(|dotted| Asked { dotted, near: None }));
         }
     }
     found

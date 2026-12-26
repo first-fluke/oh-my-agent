@@ -781,6 +781,45 @@ from tool import own
         assert_eq!(check, those(&[("for certain", false), ("probably", false)]));
     }
 
+    /// The first file asks a class for one member, and the second for another. The second one comes after all that the
+    /// first one leads to, and that is also the class.
+    #[test]
+    fn a_class_that_two_files_ask() {
+        let cart = "\
+from amounts import Amount
+from counts import Count
+from seldom import Seldom
+class Cart:
+    total: Amount
+    count: Count
+    size: Seldom
+";
+        let project = testing::Project::new(&[
+            ("amounts.py", "class Amount: ...\n"),
+            ("cart.py", cart),
+            ("counts.py", "class Count: ...\n"),
+            ("main.py", ""),
+            ("second.py", ""),
+            ("seldom.py", "class Seldom: ...\n"),
+        ]);
+        let asked = [
+            ("main.py", "from cart import Cart\nCart().total\n"),
+            ("second.py", "from cart import Cart\nCart().count\n"),
+        ];
+        let read = read_by(&project, &json!({}), &asked, Ahead::alone);
+        let needed = [
+            ("amounts.py", true),
+            ("cart.py", false),
+            ("counts.py", true),
+            ("main.py", false),
+            ("second.py", false),
+        ];
+        assert_eq!(
+            read,
+            needed.map(|(file, is_guess)| (absolute(&project, file), is_guess))
+        );
+    }
+
     /// Whoever ends all threads waits until they have let go of their copies of `ty`.
     #[test]
     fn helpers_that_have_to_end() {
