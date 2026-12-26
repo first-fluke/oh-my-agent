@@ -118,7 +118,7 @@ impl Graph<'_> {
         let end = end.to_lowercase();
         let users = |begin: &str, end: &str| {
             let users = self.importers.get(&format!("{begin}*{end}")).into_iter();
-            let users = users.flatten().filter(|(_, sort)| **sort > Sort::Text);
+            let users = users.flatten().filter(|(_, sort)| *sort > Sort::Text);
             users.map(|(file, _)| *file).collect::<BTreeSet<_>>()
         };
         let ours = users(begin, &end);

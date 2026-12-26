@@ -12,7 +12,7 @@ use std::ops::Range;
 use std::rc::Rc;
 use std::sync::Arc;
 
-use oma_code_core::{Context, Language, Open, ProjectPath, Refusal, SourceText, Word};
+use oma_code_core::{Context, Language, Open, ProjectPath, Refusal, SourceText, Word, parallel};
 
 use crate::config::Configs;
 use crate::filled::Filled;
@@ -47,6 +47,8 @@ type Apart = HashMap<ProjectPath, BTreeSet<ProjectPath>>;
 pub struct Texts<'q> {
     context: &'q Context,
     statements: RefCell<HashMap<ProjectPath, Rc<Statements>>>,
+    /// See [`given_in`].
+    given: RefCell<HashMap<ProjectPath, Rc<[String]>>>,
 }
 
 impl<'q> Texts<'q> {
@@ -54,13 +56,43 @@ impl<'q> Texts<'q> {
         Self {
             context,
             statements: RefCell::default(),
+            given: RefCell::default(),
         }
     }
 
     /// A file that is gone or cannot be read counts as empty here. Who listed the files has named it.
     pub fn text(&self, file: &ProjectPath) -> Arc<SourceText> {
-        let text = self.context.read(file);
-        text.unwrap_or_else(|_| Arc::new(SourceText::new("")))
+        text(self.context, file)
+    }
+
+    /// Reads all these files at once, because somebody goes over them next.
+    fn prepare(&self, files: &BTreeSet<ProjectPath>) {
+        let (mut statements, mut given) = (self.statements.borrow_mut(), self.given.borrow_mut());
+        let new: Vec<_> = files
+            .iter()
+            .filter(|file| !statements.contains_key(*file) || !given.contains_key(*file))
+            .collect();
+        let context = self.context;
+        let read = parallel(&new, |_, file| {
+            let text = text(context, file);
+            let given: Vec<_> = given_in(text.as_str()).map(str::to_owned).collect();
+            (Statements::read(text.as_str()), given)
+        });
+        for (file, (said, paths)) in new.into_iter().zip(read) {
+            statements.insert(file.clone(), Rc::new(said));
+            given.insert(file.clone(), paths.into());
+        }
+    }
+
+    /// The import paths that a file gives to a function.
+    fn given(&self, file: &ProjectPath) -> Rc<[String]> {
+        if let Some(known) = self.given.borrow().get(file) {
+            return known.clone();
+        }
+        let text = self.text(file);
+        let given: Rc<[String]> = given_in(text.as_str()).map(str::to_owned).collect();
+        self.given.borrow_mut().insert(file.clone(), given.clone());
+        given
     }
 
     pub fn statements(&self, file: &ProjectPath) -> Rc<Statements> {
@@ -72,6 +104,11 @@ impl<'q> Texts<'q> {
         known.insert(file.clone(), statements.clone());
         statements
     }
+}
+
+fn text(context: &Context, file: &ProjectPath) -> Arc<SourceText> {
+    let text = context.read(file);
+    text.unwrap_or_else(|_| Arc::new(SourceText::new("")))
 }
 
 /// `import("./cart")`, `require("./cart")` or `import * as cart from "./cart"` of a module that has the symbol as its
@@ -362,6 +399,7 @@ impl Finder<'_> {
             importers.extend(users.cloned());
             let mut files: BTreeSet<_> = importers.union(&everyone).cloned().collect();
             files.extend(names.through.files().iter().cloned());
+            self.texts.prepare(&files);
             for file in &files {
                 self.graph.check()?;
                 self.examine(file, names, &mut defaults, everyone.contains(file), own);
@@ -657,7 +695,7 @@ impl Finder<'_> {
             };
             let wholes: Vec<_> = statements.imports.iter().filter(is_whole).collect();
             // `jest.requireActual("./cart")`: nobody says what a function gives for a path.
-            let told = |path: &str| {
+            let told = |path: &String| {
                 self.graph.is_known(path, file) && self.graph.means(path, file, modules)
             };
             if statements.objects.iter().any(object)
@@ -666,7 +704,7 @@ impl Finder<'_> {
                     .any(|passed| goes_on(text.as_str(), &passed.here))
                 // `export * as cart from "./cart"`, and `export { default as cart } from "./cart.js"`
                 || statements.exports.iter().any(|passed| is_whole(&passed))
-                || given_in(text.as_str()).any(told)
+                || self.texts.given(file).iter().any(told)
             {
                 goes.insert(file.clone());
             } else if !wholes.is_empty() || statements.parts.iter().any(object) {

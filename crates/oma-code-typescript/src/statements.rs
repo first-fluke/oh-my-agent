@@ -75,16 +75,11 @@ pub struct Statements {
 impl Statements {
     pub fn read(text: &str) -> Self {
         let mut out = Self::default();
-        // Most texts have only the first two.
         for (word, read) in [
             ("import", Self::import as fn(&mut Self, &str, usize)),
             ("export", Self::export),
             ("require", Self::require),
             ("exports", Self::common),
-            ("glob", Self::collected),
-            ("globEager", Self::collected),
-            ("context", Self::collected),
-            ("webpackContext", Self::collected),
         ] {
             for at in Word::new(word, Language::TypeScript).places(text) {
                 read(&mut out, text, at);
@@ -145,7 +140,14 @@ impl Statements {
                 }
                 Token::Sign('(') => return self.loaded(text, at, read),
                 Token::Sign(',') => {}
-                // `import "./cart"` takes no name, `import.meta` is something else.
+                Token::Sign('.') => {
+                    let is_meta = read.token() == Token::Word("meta");
+                    if is_meta && read.token() == Token::Sign('.') {
+                        self.collected(read);
+                    }
+                    return;
+                }
+                // `import "./cart"` takes no name.
                 _ => return,
             }
         };
@@ -164,24 +166,23 @@ impl Statements {
 
     fn require(&mut self, text: &str, at: usize) {
         let mut read = Reader::behind(text, at, "require");
-        if read.token() == Token::Sign('(') {
-            self.loaded(text, at, read);
+        match read.token() {
+            Token::Sign('(') => self.loaded(text, at, read),
+            Token::Sign('.') => self.collected(read),
+            _ => {}
         }
     }
 
     /// `import.meta.glob(["./pages/*.ts", "./more/*.ts"])` and `require.context("./pages")` give all modules at once.
-    fn collected(&mut self, text: &str, at: usize) {
-        let fronts = ["import.meta.", "require."];
-        if !fronts.iter().any(|front| text[..at].ends_with(front)) {
+    fn collected(&mut self, mut read: Reader) {
+        let words = ["glob", "globEager", "context", "webpackContext"];
+        if !matches!(read.token(), Token::Word(word) if words.contains(&word)) {
             return;
         }
-        let mut read = Reader { text, at };
-        match (read.token(), read.token()) {
-            (_, Token::Sign('(')) => {}
+        match read.token() {
+            Token::Sign('(') => {}
             // `glob<Page>(`
-            (_, Token::Sign('<')) => {
-                while !matches!(read.token(), Token::Sign('(') | Token::End) {}
-            }
+            Token::Sign('<') => while !matches!(read.token(), Token::Sign('(') | Token::End) {},
             _ => return,
         }
         if read.peek() == Token::Sign('[') {
@@ -190,7 +191,7 @@ impl Statements {
         while let Token::Text(path) = read.token() {
             self.loads.push(Loaded {
                 is_pattern: true,
-                ..whole(text, path)
+                ..whole(read.text, path)
             });
             if read.token() != Token::Sign(',') {
                 return;
@@ -1204,6 +1205,8 @@ mod tests {
                 "import.meta.glob(['./*.ts', '!./x.ts',])",
                 vec!["./*.ts", "!./x.ts"],
             ),
+            ("import.meta\n  .glob('./*.ts')", vec!["./*.ts"]),
+            ("import.meta.url; import.meta.env.glob('./x')", vec![]),
             ("require.context('./x', true, /[.]ts$/)", vec!["./x"]),
             ("glob('./*.ts'); a.context('./x')", vec![]),
         ] {
