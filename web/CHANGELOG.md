@@ -1,5 +1,13 @@
 # Changelog
 
+## [20.9.3](https://github.com/first-fluke/oh-my-agent/compare/web-v20.9.2...web-v20.9.3) (2026-12-26)
+
+
+### Documentation
+
+* **web:** bring the translated guides up to date ([#1756](https://github.com/first-fluke/oh-my-agent/issues/1756)) ([c99be34](https://github.com/first-fluke/oh-my-agent/commit/c99be34572bc2f134b5965c626e970b81f9aa393))
+* **web:** bring the translated setup pages up to date ([#1751](https://github.com/first-fluke/oh-my-agent/issues/1751)) ([150d46e](https://github.com/first-fluke/oh-my-agent/commit/150d46e36f52103ff8eb51a63ad62722b24f529f))
+
 ## [20.9.2](https://github.com/first-fluke/oh-my-agent/compare/web-v20.9.1...web-v20.9.2) (2026-12-26)
 
 
