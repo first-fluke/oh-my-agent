@@ -66,7 +66,7 @@ pub fn diagnostics(context: &Context, texts: &[TextToCheck]) -> Answer<Vec<Check
             Some(analyzer) => analyzer,
             None => {
                 let state = State::of(sdk.number());
-                started.insert(Analyzer::start(context, &sdk, state, texts.len() >= MANY)?)
+                started.insert(Analyzer::start(context, &sdk, state)?)
             }
         };
         let made = settings.made.iter();
