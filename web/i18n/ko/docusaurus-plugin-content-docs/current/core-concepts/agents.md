@@ -63,6 +63,7 @@ OMA는 [스킬](../getting-started/glossary.md#skill), 디스패치 역할, [에
 |------|-----------------|---------------|--------|
 | `pm` | `pm-planner.md` | `pm-planner` | oma-pm |
 | `architecture` | `architecture-reviewer.md` | `architecture-reviewer` | oma-architecture |
+| `design` | `design-reviewer.md` | `design-reviewer` | oma-design |
 | `qa` | `qa-reviewer.md` | `qa-reviewer` | oma-qa |
 | `judge` | `judge.md` | | 없음: `/oma-mode`가 `judge-protocol.md`를 전달 |
 | `engineer` | `engineer.md` | | 없음: 브리프가 지정 |

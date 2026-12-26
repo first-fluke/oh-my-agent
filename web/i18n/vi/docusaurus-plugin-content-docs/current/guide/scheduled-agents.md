@@ -194,7 +194,9 @@ oma schedule list [--json]
 | `synced` | Job tồn tại trong cả manifest và OS scheduler |
 | `stale` | Job đã được đăng ký, nhưng registration trong OS gọi một lệnh mà CLI hiện tại không còn chấp nhận (ví dụ `schedule:run <id>` được ghi trước khi chuẩn hóa command path). Chạy `schedule sync` để ghi lại; `oma update` tự động làm việc này. |
 | `missing-in-os` | Job có trong manifest nhưng thiếu trong OS scheduler. Chạy `schedule sync` để sửa. |
-| `orphan-in-os` | Job có trong OS scheduler nhưng không có trong manifest. Chạy `schedule sync --prune` để xóa. |
+| `orphan-in-os` | Một lịch agent (`dev.oma.sch_*`) có trong OS scheduler nhưng không có trong manifest. Chạy `schedule sync --prune` để xóa. |
+
+Các dịch vụ nội bộ như `dev.oma.agentmemory` có trình quản lý dịch vụ riêng. `schedule list` loại chúng khỏi danh sách phát hiện orphan, và `schedule sync --prune` giữ nguyên chúng.
 
 **Output (text):**
 

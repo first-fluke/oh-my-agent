@@ -79,6 +79,7 @@ Los valores entre paréntesis son el `effort` del preset (Codex) o `thinking: tr
 | Cualquiera | `model` es `<provider>/<model-id>` de una entrada `providers.<name>` | `<model-id>`, pasado a la CLI tal cual | La regla de proveedor de la fila anterior; no se consulta el registro |
 | `auto` | No | Ninguno. Se aplican los ajustes de agente y de sesión del propio proveedor. | `--vendor`; si no, un `OMA_RUNTIME_VENDOR` compatible; si no, el runtime detectado; si no, `agents.default.cli`; si no, `claude`. Un valor no compatible es un error. |
 | `auto` | Sí | El `model` de la sobrescritura | La `cli` de ese modelo y, después, la regla de sobrescritura de proveedor de más abajo |
+| `auto` | Sí, sin `model` | Ninguno, como en la fila de `auto` sin entrada; siguen aplicándose `effort`, `thinking` y `memory` del rol | Como en la fila de `auto` sin entrada |
 | Integrado o alias | No | La entrada del preset para el rol. Un rol que el preset no incluye se resuelve como en la fila `auto` de arriba | La `cli` de ese modelo y, después, la regla de sobrescritura de proveedor de más abajo |
 | Integrado o alias | Sí | La entrada del preset, cuando el rol tiene una, combinada de forma superficial con la sobrescritura (ganan los campos de la sobrescritura) | La `cli` de ese modelo y, después, la regla de sobrescritura de proveedor de más abajo |
 
@@ -224,6 +225,8 @@ models:
       native_dispatch_from: [antigravity]
       api_only: false
 ```
+
+Solo son obligatorios `cli`, `cli_model` y `supports.native_dispatch_from`. Si falta `effort`, cuenta como `null`. Los flags de capacidades de ejemplos anteriores (`apply_patch`, `task_budget`, `prompt_cache`, `computer_use`) nunca se leyeron y pueden eliminarse.
 
 Se aplican dos reglas al slug registrado que referencias desde `agents:`:
 

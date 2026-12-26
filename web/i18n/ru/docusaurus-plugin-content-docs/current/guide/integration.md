@@ -262,13 +262,8 @@ your-project/
       oma-backend/                  # Backend skill
       oma-qa/                       # QA skill
       ...
-      work/                         # One folder per workflow
-        SKILL.md                    # -> .agents/workflows/work.md
-      ...
-    workflows/                      # Workflow definitions
-      work.md
-      ultrawork.md
-      plan.md
+      work/                         # One folder per workflow (metadata.oma-kind: workflow)
+        SKILL.md
       ...
     state/                          # Runtime coordination state
       memories/                     # Session, progress, task-board, lessons, experiments
@@ -283,7 +278,7 @@ your-project/
       contracts/                    # Adopted API contracts
   DESIGN.md                         # UI design system
   .claude/                          # Claude Code — skill symlinks + generated files
-    skills/                         # -> .agents/skills/* and .agents/workflows/*
+    skills/                         # -> .agents/skills/* (skills and available workflows)
     agents/                         # generated from .agents/agents/*
   .codex/                           # Codex — generated files; it reads .agents/skills/ itself
     agents/                         # generated from .agents/agents/*
@@ -362,7 +357,7 @@ git clean -fd .agents/ .claude/
 
 ### 5. Установка рабочих процессов
 
-`installWorkflows()` копирует все файлы рабочих процессов в `.agents/workflows/`, например определения для `/work`, `/ultrawork` и `/plan`. Полный список см. в разделе [Рабочие процессы](../core-concepts/workflows.md). Вместе с ним `installHooks()`, `installAgents()` и `installRules()` копируют в `.agents/` исходники хуков, определений агентов и правил.
+`installWorkflows()` копирует каждую папку рабочего процесса OMA в `.agents/skills/{workflow}/` (например `/work`, `/ultrawork` и `/plan`), предварительно очищая устаревшие символические ссылки рабочих процессов, чтобы копирование никогда не записывало через старые ссылки. Полный список см. в разделе [Рабочие процессы](../core-concepts/workflows.md). Вместе с ним `installHooks()`, `installAgents()` и `installRules()` копируют в `.agents/` исходники хуков, определений агентов и правил.
 
 ### 6. Установка конфигурации
 
@@ -384,14 +379,12 @@ Codex защищает свои хуки одноразовым шагом до�
 
 ### 9. Символические ссылки CLI
 
-`linkSharedWorkflows()` показывает каждый рабочий процесс рядом с навыками для инструментов, которые читают `.agents/skills/`:
+`linkSharedWorkflows()` открывает рабочие процессы в общей папке навыков: в проекте рабочие процессы OMA уже лежат напрямую по пути `.agents/skills/{workflow}/SKILL.md` как настоящие файлы (а любой пользовательский `.agents/workflows/{name}.md` связывается в `.agents/skills/{name}/SKILL.md`); при глобальной установке `~/.agents/skills/{workflow}` представляет собой ссылку на каталог `~/.oma/.agents/skills/{workflow}`.
 
-- `.agents/skills/{workflow}/SKILL.md` -> `../../workflows/{workflow}.md`
-
-`createVendorSymlinks()` и `createVendorWorkflowSymlinks()` создают символические ссылки для инструментов, которые читают только собственную папку (`.claude/skills/`, `.kiro/skills/`, `~/.hermes/skills/oma/`):
+`createVendorSymlinks()` и `createVendorWorkflowSymlinks()` создают символические ссылки на каталоги для инструментов, которые читают только собственную папку (`.claude/skills/`, `.kiro/skills/`, `~/.hermes/skills/oma/`):
 
 - `.claude/skills/{skill}` -> `../../.agents/skills/{skill}`
-- `.claude/skills/{workflow}/SKILL.md` -> `../../../.agents/workflows/{workflow}.md`
+- `.claude/skills/{workflow}` -> `../../.agents/skills/{workflow}`
 
 Записи, которые OMA создал в папке любого другого инструмента, удаляются. Ваши собственные файлы там остаются.
 

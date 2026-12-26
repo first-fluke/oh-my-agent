@@ -1,7 +1,7 @@
 ---
 title: Benchmarks
 sidebar_label: Benchmarks
-description: Cinq harnais Claude Code ont construit le même MVP de plateforme d'apprentissage 3D pour enfants à partir d'un prompt identique. L'essai montre comment ils travaillent et ce qu'ils coûtent, pas lequel est le meilleur.
+description: Bonnes réponses, temps et mémoire d'oma-code, Serena et Gortex sur 883 questions de code, et essai de construction d'un MVP avec 5 harnesses Claude Code.
 ---
 
 # Benchmarks
@@ -11,6 +11,7 @@ Cinq harnais Claude Code ont construit le même MVP de plateforme créative d'ap
 **C'est un essai, pas un classement.** Le tableau contient un build par harnais, et un nouveau build peut changer chaque score. On n'a pas encore mesuré si oh-my-agent donne de meilleurs résultats que Claude Code seul.
 
 > Conditions d'exécution : `claude-opus-4-6`, effort `max`, `--max-budget-usd 20`, `--no-session-persistence`, `--setting-sources project,local`. OAuth via le CLI `claude` connecté de l'utilisateur (sans `ANTHROPIC_API_KEY`).
+
 
 ---
 
@@ -23,6 +24,7 @@ Cinq harnais Claude Code ont construit le même MVP de plateforme créative d'ap
 | `omc` | `oh-my-claudecode` via `--plugin-dir` |
 | `ecc` | `everything-claude-code` installé dans `~/.claude/` |
 | `superpowers` | `superpowers` via `--plugin-dir` |
+
 
 ---
 
@@ -46,6 +48,7 @@ Cinq harnais Claude Code ont construit le même MVP de plateforme créative d'ap
 | ecc | 79 | 10m 20s | $3.84 | 22 |
 | superpowers | 39 | 8m 13s | $1.28 | 18 |
 
+
 ---
 
 ## Comparaison des landing pages {#landing-page-comparison}
@@ -55,6 +58,7 @@ Cinq harnais Claude Code ont construit le même MVP de plateforme créative d'ap
 | ![vanilla](https://raw.githubusercontent.com/first-fluke/oh-my-agent/main/benchmarks/screenshots/vanilla/01-landing.png) | ![oma](https://raw.githubusercontent.com/first-fluke/oh-my-agent/main/benchmarks/screenshots/oma/01-landing.png) | ![omc](https://raw.githubusercontent.com/first-fluke/oh-my-agent/main/benchmarks/screenshots/omc/01-landing.png) | ![ecc](https://raw.githubusercontent.com/first-fluke/oh-my-agent/main/benchmarks/screenshots/ecc/01-landing.png) | ![superpowers](https://raw.githubusercontent.com/first-fluke/oh-my-agent/main/benchmarks/screenshots/superpowers/01-landing.png) |
 
 Les comparaisons complètes, écran par écran (world builder, panneau IA, galerie, état save→reload), sont disponibles dans le [rapport de benchmark GitHub](https://github.com/first-fluke/oh-my-agent/tree/main/benchmarks).
+
 
 ---
 
@@ -70,6 +74,7 @@ Les comparaisons complètes, écran par écran (world builder, panneau IA, galer
 
 Les juges spec et visuel s'exécutent 3 fois par harnais via `judge-multi.sh` et les scores de chaque élément sont moyennés sur les tours. L'implémentation se trouve dans [`benchmarks/scoring/multiaxis/`](https://github.com/first-fluke/oh-my-agent/tree/main/benchmarks/scoring/multiaxis).
 
+
 ---
 
 ## Réserves {#caveats}
@@ -78,6 +83,7 @@ Les juges spec et visuel s'exécutent 3 fois par harnais via `judge-multi.sh` et
 2. **Moyenne de plusieurs juges pour spec et visuel, parcours évalué une seule fois** : l'évaluation du parcours nécessite un serveur de développement actif et reste donc unique. Considérez comme du bruit les écarts de parcours inférieurs à environ 2 points. L'échantillon est d'un build par harnais et, pour oma, c'est le dernier de 4 : ils ont obtenu 88.0, 75.5, 77.1 et 80.0 points et coûté $6.57, $8.19, $6.24 et $4.04. Les compétences d'oma ont été modifiées entre ces builds, et un dégradé a été retiré à la main du titre principal avant la dernière notation (80.6).
 3. **Normalisation du coût** : l'axe d'efficacité utilise le coût par fichier ; le coût absolu ($1.28–$4.04 dans le tableau) n'entre pas dans le score.
 4. **Les points de lint d'oma ont été donnés sans contrôle** : son build contient un script `next lint` sans configuration, le lint n'a donc jamais tourné, et la notation accorde dans ce cas les 5 points. vanilla, ecc et superpowers ont reçu 0 parce que leur lint a tourné et échoué.
+
 
 ---
 
@@ -103,3 +109,47 @@ done
 ```
 
 Le récit complet de chaque harnais, les scores bruts et les captures d'écran sont conservés dans [`benchmarks/README.md`](https://github.com/first-fluke/oh-my-agent/blob/main/benchmarks/README.md). Ce fichier est généré par `build-report.sh` à partir des `multiaxis/*.json` de chaque exécution ; il reste donc synchronisé avec les derniers artefacts de scoring.
+
+---
+
+## Intelligence de code (`oma-code`)
+
+Il s'agit d'un test distinct. Le 27 décembre 2026, trois outils ont répondu aux mêmes 883 questions sur neuf dépôts publics en TypeScript ou JavaScript, Python et Dart : `oma-code 0.3.1`, Serena 2.1.0 et Gortex 0.64.14. Aucun outil n'avait déjà reçu l'une de ces questions. Chacun a été interrogé une fois, et sa première réponse compte. Serena a reçu les questions Python dans deux configurations, une fois chacune, et la meilleure compte.
+
+### Bonnes réponses
+
+| | Questions | `oma-code 0.3.1` | Serena 2.1.0 | Gortex 0.64.14 |
+|---|---:|---:|---:|---:|
+| TypeScript, JavaScript | 291 | 288 | 277 | 214 |
+| Python | 297 | 296 | 297 | 240 |
+| Dart | 295 | 290 | 295 | 223 sur 265 |
+| **Total** | **883** | **874** | **869** | **677 sur 853** |
+| Bonnes réponses, sans les 30 questions que Gortex ne propose pas | | 98.9% | 98.4% | 79.4% |
+| Bonnes réponses, pondérées par la fréquence d'appel des agents | | 99.2% | **99.97%** | 91.6% |
+| Fausses, ou incomplètes sans l'indiquer | | 9 | **7** | 98 |
+
+`oma-code` est en tête en TypeScript et JavaScript, sur les usages et les définitions, où il a tout juste. Serena a tout juste en Python et en Dart, et il est en tête quand chaque type compte autant que les agents le demandent. Sur l'ensemble des types, les deux sont si proches que l'écart peut tenir au hasard. Sur 100 appels, 89 cherchent du texte, et là les deux ont tout juste. 4 demandent des fichiers par nom et 4 demandent des erreurs, et là seul Serena a tout juste. Les neuf mauvaises réponses d'`oma-code` sont huit listes de fichiers avec quelques fichiers en trop et une erreur que le compilateur du projet ne signale pas. `0.3.2` corrige les listes.
+
+### Temps et mémoire
+
+La médiane pour une question à chaud, et entre parenthèses le seuil sous lequel restent 95 questions sur 100.
+
+| | `oma-code 0.3.1` | Serena 2.1.0 | Gortex 0.64.14 |
+|---|---:|---:|---:|
+| Recherche de texte | 15 ms (60 ms) | 144 ms (394 ms) | 23 ms (287 ms) |
+| Fichiers par nom | 13 ms (27 ms) | 115 ms (202 ms) | 4 ms (12 ms) |
+| Usages d'un symbole | 38 ms (406 ms) | 234 ms (1.6 s) | 6 ms (320 ms) |
+| Définition | 21 ms (297 ms) | 140 ms (274 ms) | 16 ms (123 ms) |
+| Erreurs d'un fichier | 178 ms (2.2 s) | 1.7 s (5.1 s) | 377 ms (15 s) |
+
+`oma-code` lance un nouveau processus pour chaque question, n'a pas d'index et ne garde aucune mémoire entre deux appels. Les deux autres sont des serveurs dotés d'un index. Sur trois autres dépôts, Serena a donné sa première réponse après 5 à 22 s et Gortex après 16 à 47 s sans préparation préalable, contre 0.1 s pour `oma-code 0.3.0`. À la fin, les serveurs occupaient de 0.2 à 2.8 GB de mémoire.
+
+### Ce qui n'est pas équitable ou pas certain
+
+- Nous avons écrit les questions et noté les réponses nous-mêmes. Les questions ne sont pas publiées, car des versions ultérieures y répondront de nouveau ; personne d'autre ne peut donc encore reproduire ce test.
+- Serena et Gortex tournaient dans la meilleure de plusieurs configurations documentées, avec leur index prêt et des délais plus longs que ceux d'un utilisateur. Pour Python, Serena a été testé dans deux configurations : avec Pyright il a eu 297 bonnes réponses, avec `ty` 287. Les types de questions viennent d'agents qui utilisaient Serena comme outil.
+- Les bonnes réponses pour les usages, les définitions et les erreurs viennent des mêmes moteurs que ceux employés par les outils. Pyright, `tsserver` et le serveur d'analyse Dart, exécutés par Serena, ont fourni la première liste. TypeScript 7 et `ty`, intégrés dans `oma-code`, l'ont vérifiée pour TypeScript et Python. Quand ils différaient, nous avons lu le code.
+- `oma-code` avait été corrigé après un test précédent du même genre. Seuls les trois langages qu'il connaît ont été testés. Les deux autres en connaissent beaucoup plus, et savent aussi éditer, renommer et tracer les appels.
+- Les trois outils n'ont pas été interrogés en alternance et la machine faisait autre chose en parallèle. Les petits écarts de temps ne signifient rien.
+
+Tous les types de questions, le test précédent et les conditions : [`crates/README.md`](https://github.com/first-fluke/oh-my-agent/blob/main/crates/README.md#benchmark). Ce à quoi `oma-code` répond et comment le configurer : [Capability Providers](https://github.com/first-fluke/oh-my-agent/blob/main/docs/capability-providers.md#oma-code).

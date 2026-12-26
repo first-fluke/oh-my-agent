@@ -79,6 +79,7 @@ model_preset: auto
 | 아무 값 | `model`이 `providers.<name>` 항목의 `<provider>/<model-id>` | `<model-id>`를 CLI에 그대로 전달 | 위 행의 벤더 규칙. registry는 조회하지 않음 |
 | `auto` | 아니오 | 없음. 벤더 자체의 에이전트와 세션 설정이 적용됩니다. | `--vendor`, 없으면 지원되는 `OMA_RUNTIME_VENDOR`, 없으면 감지된 런타임, 없으면 `agents.default.cli`, 없으면 `claude`. 지원되지 않는 값은 오류입니다. |
 | `auto` | 예 | 오버라이드의 `model` | 해당 모델의 `cli`, 그다음 아래의 벤더 오버라이드 규칙 |
+| `auto` | 예(`model` 없음) | 없음(항목이 없는 `auto` 행과 동일). 역할의 `effort`, `thinking`, `memory`는 그대로 적용 | 항목이 없는 `auto` 행과 동일 |
 | 빌트인 또는 alias | 아니오 | 해당 역할의 프리셋 항목. 프리셋에 없는 역할은 위의 `auto` 행처럼 해석됩니다 | 해당 모델의 `cli`, 그다음 아래의 벤더 오버라이드 규칙 |
 | 빌트인 또는 alias | 예 | 역할에 프리셋 항목이 있으면 거기에 오버라이드를 얕게 병합한 값(오버라이드 필드가 우선) | 해당 모델의 `cli`, 그다음 아래의 벤더 오버라이드 규칙 |
 
@@ -224,6 +225,8 @@ models:
       native_dispatch_from: [antigravity]
       api_only: false
 ```
+
+`cli`, `cli_model`, `supports.native_dispatch_from`만 필수입니다. `effort`가 없으면 `null`로 처리됩니다. 이전 예제에 있던 기능 플래그(`apply_patch`, `task_budget`, `prompt_cache`, `computer_use`)는 읽힌 적이 없으므로 지워도 됩니다.
 
 `agents:`에서 참조하는 등록 슬러그에는 두 가지 규칙이 적용됩니다.
 

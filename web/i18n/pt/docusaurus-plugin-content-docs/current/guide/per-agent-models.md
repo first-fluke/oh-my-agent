@@ -79,6 +79,7 @@ Os valores entre parênteses são o `effort` do preset (Codex) ou `thinking: tru
 | Qualquer um | `model` é `<provider>/<model-id>` de uma entrada `providers.<name>` | `<model-id>`, passado à CLI como está | A regra de vendor da linha acima; o registro não é consultado |
 | `auto` | Não | Nenhum. As configurações de agente e de sessão do próprio vendor se aplicam. | `--vendor`, senão um `OMA_RUNTIME_VENDOR` suportado, senão o runtime detectado, senão `agents.default.cli`, senão `claude`. Um valor não suportado é um erro. |
 | `auto` | Sim | O `model` da substituição | O `cli` desse modelo e, em seguida, a regra de substituição de vendor abaixo |
+| `auto` | Sim, sem `model` | Nenhum, como na linha de `auto` sem entrada; `effort`, `thinking` e `memory` da função continuam valendo | Como na linha de `auto` sem entrada |
 | Integrado ou alias | Não | A entrada do preset para o papel. Um papel que o preset não lista é resolvido como na linha `auto` acima | O `cli` desse modelo e, em seguida, a regra de substituição de vendor abaixo |
 | Integrado ou alias | Sim | A entrada do preset, quando o papel tem uma, mesclada superficialmente com a substituição (os campos da substituição vencem) | O `cli` desse modelo e, em seguida, a regra de substituição de vendor abaixo |
 
@@ -224,6 +225,8 @@ models:
       native_dispatch_from: [antigravity]
       api_only: false
 ```
+
+Apenas `cli`, `cli_model` e `supports.native_dispatch_from` são obrigatórios. Um `effort` ausente conta como `null`. As flags de capacidade de exemplos anteriores (`apply_patch`, `task_budget`, `prompt_cache`, `computer_use`) nunca foram lidas e podem ser removidas.
 
 Aplicam-se duas regras a um slug registrado que você referencia em `agents:`:
 

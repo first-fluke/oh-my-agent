@@ -185,7 +185,7 @@ oma stats get
 - Claude Code -> `.claude/agents/*.md`
 - Codex CLI -> `.codex/agents/*.toml`
 - Qwen Code -> `.qwen/agents/*.md`（Agent ツールの `subagent_type` で選択）
-- Antigravity CLI/IDE -> `agy` 経由の `oma agent spawn`
+- Antigravity CLI/IDE -> セッションのモデルには `invoke_subagent`（必要なら `define_subagent` を併用）、モデルを固定するときやベンダーをまたぐディスパッチでは `oma agent spawn ... --vendor antigravity --model-id <model>`（`agy acp` 経由）
 
 ベンダーをまたぐタスクと `model_preset: free` では `oma agent spawn` を使います。ネイティブディスパッチでも、検証の証拠を記録するには[結果ライフサイクル](./agent-results-and-resume.md)が必要です。
 

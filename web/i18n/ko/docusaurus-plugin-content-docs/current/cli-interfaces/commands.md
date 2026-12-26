@@ -211,7 +211,7 @@ oma update [-f, --force] [--with-new-skills] [--ci] [-y, --yes] [--all] [--vendo
 | `--allow-downgrade` | 설치된 더 새로운 에셋을 이 오래된 CLI의 릴리스로 교체합니다. 이 옵션이 없으면 `oma update`는 먼저 CLI를 업데이트하고 멈추거나, 에셋을 쓰지 않고 실행할 명령과 함께 오류로 종료합니다(대화형 실행에서는 대신 확인을 물을 수 있습니다). |
 | `--all` | 지원하는 모든 프로젝트 범위 벤더를 만들거나 업데이트합니다. |
 | `--vendor <vendors>` | 특정 벤더를 만들거나 업데이트합니다. `claude,qwen`처럼 쉼표로 구분한 목록을 받습니다. |
-| `--preset <name>` | 다시 적용하고 저장할 설치 프리셋(`all`, `engineer`, `researcher`, `marketing`)입니다. 없으면 저장된 `preset:`이 새 스킬 정책을 결정합니다. `oma update mcp --preset <이름>`으로도 받으며, 이 경우 번들의 브라우저 초기값을 다시 적용합니다. |
+| `--preset <name>` | 다시 적용하고 저장할 설치 프리셋(`all`, `engineer`, `researcher`, `marketing`)입니다. 없으면 저장된 `preset:`이 새 스킬 정책을 결정합니다. `oma update mcp --preset <name>`으로도 받으며, 이 경우 번들의 브라우저 초기값을 다시 적용합니다. |
 
 **수행 내용:**
 1. 실행 중인 CLI의 버전을 설치할 릴리스로 사용합니다(`bunx oh-my-agent@25.9.0 update`는 25.9.0을 설치합니다).
@@ -262,7 +262,13 @@ oma uninstall --dry-run
 oma uninstall --yes
 ```
 
-`--dry-run`은 파일을 바꾸지 않고 제거 목록을 출력합니다. `--yes`는 확인 프롬프트를 건너뜁니다. 등록된 명령 설명에 따라 `oma-config.yaml`, `mcp.json`, 사용자 작성 스킬은 보존합니다. 미리보기에서 계속 필요한 파일을 발견하면 중지하고 dry-run 결과를 검토용으로 보관합니다.
+`--dry-run`은 파일을 바꾸지 않고 제거 목록을 출력합니다. `--yes`는 확인 프롬프트를 건너뜁니다. 이 명령은 `oma-config.yaml`, `mcp.json`과 사용자가 직접 작성한 스킬, 에이전트, 워크플로우, 규칙을 보존합니다.
+
+호스트 폴더에서는 OMA의 훅, 플러그인, 생성된 에이전트와 규칙, `oma`로 시작하는 MCP 항목, `AGENTS.md`의 OMA 블록을 제거합니다. 같은 파일에 있는 사용자 항목은 그대로 남으며, 미리보기에서는 이런 파일을 `~`로 표시합니다. 권한, `env`, 브라우저 MCP 서버, `.gitignore` 줄, `.githooks/`처럼 OMA가 추가한 다른 설정도 그대로 남습니다.
+
+AgentMemory 서비스, `oma-code`, 이전 버전이 Serena용으로 등록한 타이머는 이 머신의 모든 프로젝트가 함께 쓰므로 `oma uninstall --global`만 이를 제거합니다.
+
+미리보기에서 계속 필요한 파일을 발견하면 중지하고 dry-run 결과를 검토용으로 보관합니다.
 
 ### link
 
@@ -300,7 +306,7 @@ oma link opencode --global
 5. 링크 대상 벤더뿐 아니라 모든 벤더 폴더에서 oma의 오래된 항목을 제거합니다. 워크플로우나 스킬이 더 이상 없는 링크와 생성된 파일이 대상이며, 벤더가 `.agents/skills`를 직접 읽으면 모든 항목이 대상입니다. 직접 작성했거나 수정한 파일은 그대로 둡니다. `--dry-run`은 제거될 항목을 나열합니다
 6. `.agents/mcp.json`에 있는 주소(`url`)로 연결하는 서버를 벤더마다 요구하는 형식으로 각 MCP 파일에 쓰고, 어디에서 로그인하는지 알려 줍니다. 같은 이름의 서버가 이미 있는 벤더에서는 그대로 두며, Cursor와 Antigravity는 공용 파일을 따릅니다. OMA가 Claude Code, Cursor 또는 Antigravity에 복사한 서버는 공용 파일에서 사라지면 제거됩니다. 단, 해당 항목을 직접 바꾼 경우에는 남습니다. 헤더나 주소에 키 또는 참조가 들어 있는 서버는 다른 벤더에 쓰지 않으며, link가 그 서버가 없는 벤더를 알려 줍니다
 
-`.agents/agents/`, `.agents/workflows/`, `.agents/rules/`, `.agents/mcp.json`, 훅 정의를 수정한 뒤에 실행하세요.
+`.agents/agents/`, `.agents/skills/`, `.agents/rules/`, `.agents/mcp.json`, 훅 정의를 수정한 뒤에 실행하세요.
 
 **모델 동작:**
 - 같은 벤더 네이티브 디스패치는 생성된 벤더 에이전트 파일에 정의된 모델을 씁니다.
@@ -1104,7 +1110,7 @@ oma verify reviews --session-id <id> [--no-emit] [--json] [--output <format>]
 
 여러 세션 계획이나 실행 기록이 일치하면 파일 이름으로 하나를 고르지 않고 실패하여 명시적인 ID를 요구합니다. 새 실행에 보고서가 없더라도 이전 실행의 보고서를 재사용하지 않습니다. `--run-id`는 실행 기록의 에이전트와 워크스페이스가 일치하는지 확인한 뒤 세션·태스크 ID를 사용합니다. 로컬 실행 기록이 없으면 세 ID를 모두 지정해야 합니다. 태스크·실행 구분이 없는 기존 TDD 보고서는 기존 `.agents/plan.json` 계획에서만 허용합니다.
 
-`verify judge`는 `/oma-mode`의 judge 게이트입니다. 아티팩트만 읽으며, judge 보고서가 세션 `{sessionId}-judge`의 완료된 `judge`(또는 `qa-reviewer`) 실행 영수증에 묶여 있고 그 워크스페이스 지문이 여전히 일치하거나, 세션 파일에 `judge-inline-fallback at iteration {N}`이 기록되어 있으면 `0`으로 종료합니다. 그렇지 않으면 사유와 함께 `1`로 종료합니다. `/oma-mode`의 한도인 5회를 넘는 반복도 `1`로 종료합니다. `warning:` 줄은 실행을 막지 않으며, judge가 구현자와 같은 벤더·모델로 실행된 경우를 알리는 줄이 여기에 포함됩니다.
+`verify judge`는 `/oma-mode`의 judge 게이트입니다. 아티팩트만 읽으며, `.agents/results/result-judge-{sessionId}-iter{N}.md`가 콘텐츠 해시로 세션 `{sessionId}-judge`의 완료된 `judge`(또는 `qa-reviewer`) 실행 영수증에 묶여 있고 그 워크스페이스 지문이 여전히 일치하거나, 세션 파일에 `judge-inline-fallback at iteration {N}`이 기록되어 있으면 `0`으로 종료합니다. `--iteration`으로 지정하지 않으면 최신 반복을 검사하며, 그렇지 않거나 `/oma-mode`의 한도인 5회를 넘는 반복이면 사유와 조치 방법과 함께 `1`로 종료하고 `--no-emit`이 없으면 활성 세션에 `gate.failed` 이벤트를 추가합니다. 각 `warning:` 줄은 실행을 막지 않으며, 인라인 judge를 알리는 줄과 judge가 구현자와 같은 벤더·모델을 쓴 경우를 알리는 줄이 있습니다.
 
 `verify reviews`는 `/ultrawork`의 리뷰 게이트입니다. 해야 할 리뷰를 적은 `.agents/results/reviews-{sessionId}.json`과 실행 영수증을 읽습니다. 해야 할 리뷰(`plan`, `verify`, `refine`, `flow`, `release`)마다 세션 `{sessionId}-reviews`에 그 태스크 ID로 끝난 `qa-reviewer` 실행이 있어야만 `0`으로 종료합니다. `verify`는 항상 해야 하고, 리뷰마다 이유가 적힌 항목이 있어야 하며, 같은 리뷰는 가장 새 실행으로 봅니다. 영수증에는 에이전트가 적히지 않으므로, 한 에이전트가 여러 실행을 직접 시작하고 끝낸 것은 알아내지 못합니다. 실패하면 `--no-emit`을 주지 않는 한 활성 세션에 `gate.failed` 이벤트를 남깁니다.
 
@@ -1114,7 +1120,7 @@ oma verify reviews --session-id <id> [--no-emit] [--json] [--output <format>]
 - **범위 검사**: 프로젝트 루트의 `.agents/results/plan-{sessionId}.json`에서 태스크 범위를 읽습니다. `--workspace`가 하위 폴더이거나 별도 worktree여도 같습니다. `git diff`에 나오는 파일이나 추적되지 않는 새 파일이 에이전트의 범위 밖에 있으면 실패합니다. 같은 계획의 다른 태스크 파일, 계획 이전부터 있던 새 파일, OMA 자체 파일은 세지 않습니다.
 - **TDD 증거**: 해당하는 각 태스크의 보고서에 정확한 태스크 ID와 비어 있지 않은 `red:`, `green:` 항목이 모두 있어야 합니다. 다른 세션이나 재시도 보고서로 선택한 보고서를 대신할 수 없습니다.
 - **하드코딩된 시크릿**: `.py`, `.ts`, `.tsx`, `.js`, `.dart` 파일에서 `password = "..."`, `api_key = "..."` 같은 패턴을 스캔합니다 (테스트/예제 파일은 제외). Git이 추적하거나 무시하지 않는 파일만 읽습니다.
-- **Test Smells**: 작업 트리가 `HEAD` 대비 변경한 테스트 파일(추적되지 않는 파일 포함)을 아무것도 실행하지 않고 파싱해, 코드와 무관하게 통과하는 테스트가 있으면 실패합니다. JS/TS는 `oxc-parser`(`JS001`–`JS007`), Python은 표준 라이브러리 `ast`(`TS001`–`TS005`)로 파싱합니다. 의도한 예외에는 `test-smell: ignore[CODE] <사유>` 주석을 답니다.
+- **Test Smells**: 작업 트리가 `HEAD` 대비 변경한 테스트 파일(추적되지 않는 파일 포함)을 파싱해, 코드와 무관하게 통과하는 테스트가 있으면 실패합니다. 아무것도 실행하지 않습니다. JS/TS(`*.test.*`, `*.spec.*`, `__tests__/`)는 `oxc-parser`로 파싱합니다: 단언 없음(`JS001`), 집중 테스트(`JS002`), 건너뛴 테스트(`JS003`), 중복 제목(`JS004`), 중복 훅(`JS005`), 처리하지 않은 프로미스(`JS006`), 항진 단언(`JS007`). Python(`test_*.py`, `*_test.py`)은 `uv run --no-project python`으로 표준 라이브러리 `ast`를 실행하고, 없으면 `python3`으로 폴백합니다: 단언 없음(`TS001`), `if`/`for`/`while`/`except` 안에서만 단언(`TS002`), 삼킨 예외(`TS003`), 무조건 건너뛰기 또는 비엄격 `xfail`(`TS004`), 항진식(`TS005`). 크래시 여부만 확인하는 테스트는 제목이나 주석에 이를 밝힙니다(`smoke`, `does not throw`). 그 밖의 의도한 예외는 보고된 줄이나 그 윗줄 주석에 `test-smell: ignore[CODE] <reason>`을 적습니다. 바뀐 테스트 파일이 없으면 건너뛰며, 바뀐 테스트 파일을 파싱하지 못하면 경고합니다. `--json`은 모든 항목을 `details`에 나열합니다.
 - **TODO/FIXME 주석**: `TODO`, `FIXME`, `HACK`, `XXX` 주석 수를 집계합니다 (발견 시 경고).
 
 **에이전트별 검사:**
@@ -1155,6 +1161,12 @@ oma verify agent backend --json
 
 # Verify one run's scope and evidence
 oma verify agent backend --run-id run-123 --json
+
+# Check that the /oma-mode judge ran as an independent run
+oma verify judge --session-id 20260101-120000
+
+# Check that each due /ultrawork review ran as a run of its own
+oma verify reviews --session-id 20260101-120000
 ```
 
 ### hook run {#hook}
@@ -1663,7 +1675,7 @@ oma describe [command-path]
 |:-----|:-----|:-----|
 | `command-path` | 아니요 | 설명할 명령. 생략 시 루트 프로그램을 설명합니다. |
 
-**수행 내용:** 명령의 이름, 설명, 인자, 옵션, 서브커맨드가 포함된 JSON 객체를 출력합니다. AI 에이전트가 사용 가능한 CLI 기능을 이해하는 데 사용됩니다. 경로는 `skill eval`처럼 공백으로 구분합니다. 콜론 형식과 그 밖의 제거된 표기는 `Unknown command`를 반환합니다.
+**수행 내용:** 명령의 이름, 설명, 인자, 옵션, 서브커맨드가 포함된 JSON 객체를 출력합니다. AI 에이전트가 사용 가능한 CLI 기능을 이해하는 데 사용됩니다. 경로는 `skill eval`처럼 공백으로 구분합니다. 콜론 형식과 그 밖의 제거된 표기는 `Unknown command`를 반환합니다. `--json`도 받지만 응답이 항상 JSON이므로 결과는 바뀌지 않습니다.
 
 **예시:**
 ```bash
@@ -1719,7 +1731,7 @@ oma docs i18n --json --min-severity HIGH
 oma docs lint --json --locales ko,ja
 ```
 
-`verify`는 로컬 참조를 검사하고 `docs/generated/doc-refs.json`을 재생성합니다. `--urls-sync`는 선택적 `lychee` URL 검사가 끝날 때까지 기다립니다. `sync`는 staged 변경을 기본으로 사용하고, 없으면 `HEAD~1..HEAD`를 사용하며 `{doc, changedFiles, matchedRefs}` 후보를 출력합니다. `i18n`은 원문과 번역의 구조적 드리프트를 보고하고, `lint`는 번역 문서의 스타일 문제를 보고합니다. 둘 다 `web/docs`와 `web/i18n`의 Docusaurus 폴더를 읽습니다. 다른 위치는 [`oma-config.yaml`의 `docs.i18n`](../guide/configuration-reference.md)에 적습니다. 읽을 문서를 찾지 못한 검사는 오류로 끝납니다. 이 서브커맨드들은 문서를 자동으로 수정하지 않습니다.
+`verify`는 로컬 참조를 검사하고 `docs/generated/doc-refs.json`을 재생성합니다. `--urls-sync`는 선택적 `lychee` URL 검사가 끝날 때까지 기다립니다. `sync`는 staged 변경을 기본으로 사용하고, 없으면 `HEAD~1..HEAD`를 사용하며 `{doc, changedFiles, matchedRefs}` 후보를 출력합니다. `i18n`은 원문과 번역의 구조적 드리프트를 보고하고, `lint`는 번역 문서의 스타일 문제(`cjk-em-dash`, `wrong-language`, `broken-bold`)를 보고합니다. 둘 다 `web/docs`와 `web/i18n`의 Docusaurus 폴더를 읽습니다. 다른 위치는 [`oma-config.yaml`의 `docs.i18n`](../guide/configuration-reference.md)에 적습니다. 읽을 문서를 찾지 못한 검사는 오류로 끝납니다. 이 서브커맨드들은 문서를 자동으로 수정하지 않습니다.
 
 ### slide
 

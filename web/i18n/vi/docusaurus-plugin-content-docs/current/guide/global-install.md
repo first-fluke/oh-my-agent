@@ -13,6 +13,7 @@ Mặc định, `oma install` giới hạn mọi thứ trong thư mục project h
 | Khía cạnh | Project (`oma install`) | Toàn cục (`oma install --global`, OMA home mặc định) |
 |--------|------------------------|--------------------------------|
 | Vị trí SSOT | `<cwd>/.agents/` | `~/.oma/.agents/` |
+| Wrapper của hook | Theo từng vendor `<cwd>/.<host>/hooks/oma-hook.sh` (tự khép kín trong repo) | Một `~/.oma/hooks/oma-hook.sh` dùng chung, được tham chiếu từ cấu hình toàn cục của từng host |
 | Skill và workflow cho các công cụ | `<cwd>/.agents/skills/` | `~/.agents/skills/`, với link tới `~/.oma/.agents/` |
 | Config vendor | `<cwd>/.claude/`, `<cwd>/.codex/`, v.v. | `~/.claude/`, `~/.codex/`, v.v. |
 | File lock | `<cwd>/.agents/_install.lock` | `~/.oma/.agents/_install.lock` |
@@ -96,7 +97,7 @@ WSL install và PowerShell install độc lập với nhau. Muốn phủ global 
 
 ### Guard cwd = HOME (project mode) {#cwd--home-guard-project-mode}
 
-`oma link` và `oma update` (không có `--global`) từ chối chạy khi current directory là HOME. Ở project mode, `<cwd>/.claude/settings.json` sẽ chính là `~/.claude/settings.json` — setting Claude Code global của bạn — và bản render theo phạm vi project sẽ ghi lại các command `$HOME/.claude/hooks/...` của nó thành `$CLAUDE_PROJECT_DIR/...`, làm hỏng mọi hook và statusline trong những project không có `.claude/hooks/` riêng. Hãy dùng `oma link --global` / `oma update --global` cho global install, hoặc `cd` vào một project trước.
+`oma link` và `oma update` (không có `--global`) từ chối chạy khi current directory là HOME. Ở project mode, `<cwd>/.claude/settings.json` sẽ chính là `~/.claude/settings.json` — setting Claude Code global của bạn — và bản render theo phạm vi project sẽ ghi lại các command `~/.oma/hooks/oma-hook.sh` của nó thành `$CLAUDE_PROJECT_DIR/...`, làm hỏng mọi hook và statusline trong những project không có `.claude/hooks/` riêng. Hãy dùng `oma link --global` / `oma update --global` cho global install, hoặc `cd` vào một project trước.
 
 Nếu chạy `oma install` (không có `--global`) khi current directory là HOME, oma cảnh báo:
 
@@ -158,6 +159,7 @@ Dữ liệu global mặc định nằm dưới `~/.oma`. Khi đặt `OMA_HOME`, 
 | Dữ liệu | Vị trí |
 |---|---|
 | Định nghĩa global, config, metadata cài đặt | `~/.oma/.agents/` |
+| Wrapper hook toàn cục dùng chung (`oma-hook.sh`) | `~/.oma/hooks/` |
 | Schedule manifest, environment đã capture, run log | `~/.oma/schedule/` |
 | Backup global | `~/.oma/backup/` |
 | `oma-code` | `~/.oma/tools/oma-code/` |

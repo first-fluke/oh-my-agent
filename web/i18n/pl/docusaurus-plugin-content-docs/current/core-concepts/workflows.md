@@ -468,7 +468,7 @@ W checkoucie kodu źródłowego OMA polecenie `oma skill eval --skill oma-unslop
 | Aspekt | Umiejętności | Workflowy |
 |--------|--------|-----------|
 | **Czym są** | Wiedza agenta (co agent wie) | Procesy orkiestracji (jak agenci współpracują) |
-| **Lokalizacja** | `.agents/skills/oma-{name}/` | `.agents/workflows/{name}.md` |
+| **Lokalizacja** | `.agents/skills/oma-{name}/` | `.agents/skills/{name}/SKILL.md` (`metadata.oma-kind: workflow`) |
 | **Aktywacja** | Host dopasowuje nazwę umiejętności, a większość hostów także opis; skill injector może dodać podpowiedzi | Komenda slash. `oma-mode`, `ultrawork` i `work` uruchamiają się też, gdy zdanie wywołuje tryb po nazwie |
 | **Zakres** | Wykonanie w jednej domenie | Wielokrokowe, często wieloagentowe |
 | **Przykłady** | „Zbuduj komponent React” | „Zaplanuj funkcję -> zbuduj -> przejrzyj -> zatwierdź” |
@@ -494,7 +494,7 @@ oh-my-agent używa hooka `UserPromptSubmit` uruchamianego przed przetworzeniem k
 5. Jeśli jest informacyjne (np. „what is ultrawork?”), odfiltruj je (workflow nie zostaje wyzwolony)
 6. Jeśli zdanie wywołuje tryb („use ultrawork for this”, „work 모드로 고쳐줘”), wstrzyknij `[OMA WORKFLOW: {workflow-name}]` i poleć agentowi natychmiast rozpocząć ten workflow. Zdanie, które tylko wspomina nazwę („ultrawork is slow”, „Add a work mode toggle”), niczego nie wyzwala. Gdy wywołanych jest kilka nazw, wygrywa najdłuższa, a następnie ta, która występuje wcześniej
 7. To samo wywołanie zapisuje plik stanu trybu trwałego. Wymienienie trybu w krótkim pytaniu nadal go uruchamia (`ultrawork로 해줄래?`). Pytanie o sam tryb (`What is ultrawork?`) go nie uruchamia
-8. Agent odczytuje wstrzyknięty znacznik i ładuje odpowiadający plik workflowu z `.agents/workflows/`
+8. Agent odczytuje wstrzyknięty znacznik i ładuje odpowiadający plik workflowu z `.agents/skills/{name}/SKILL.md`
 
 ### Konwencja sekcji językowych {#language-section-convention}
 
@@ -527,7 +527,7 @@ Jeśli wejście pasuje jednocześnie do jawnej nazwy trybu i wzorca informacyjne
 
 ### Workflowy, których hook słów kluczowych nie otwiera {#workflows-the-keyword-hook-does-not-open}
 
-Każdy workflow inny niż `oma-mode`, `ultrawork` i `work` uruchamia się swoją komendą slash. Plik procedury pozostaje w `.agents/workflows/`. `/explain` pozostaje dostępny tylko przez slash, ponieważ „explain” jest codziennym słowem. Podpowiedzi słów kluczowych umiejętności w tym samym pliku są osobne i nadal wstrzykują kontekst umiejętności.
+Każdy workflow inny niż `oma-mode`, `ultrawork` i `work` uruchamia się swoją komendą slash. Plik procedury znajduje się w `.agents/skills/{name}/SKILL.md` (z `disable-model-invocation: true` i `metadata.oma-kind: workflow`). `/explain` pozostaje dostępny tylko przez slash, ponieważ „explain” jest codziennym słowem. Podpowiedzi słów kluczowych umiejętności w tym samym pliku są osobne i nadal wstrzykują kontekst umiejętności.
 
 ---
 

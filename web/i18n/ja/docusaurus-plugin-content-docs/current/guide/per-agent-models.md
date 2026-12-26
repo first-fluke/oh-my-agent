@@ -79,6 +79,7 @@ model_preset: auto
 | 任意 | `model` が `providers.<name>` エントリの `<provider>/<model-id>` | `<model-id>`。CLI にそのまま渡す | 上の行のベンダー規則。レジストリは参照しない |
 | `auto` | なし | なし。ベンダー固有のエージェント設定とセッション設定が適用される。 | `--vendor`、なければサポート対象の `OMA_RUNTIME_VENDOR`、なければ検出したランタイム、なければ `agents.default.cli`、なければ `claude`。サポートされない値はエラー。 |
 | `auto` | あり | 上書きの `model` | そのモデルの `cli`。その後、下記のベンダー上書き規則を適用 |
+| `auto` | あり（`model` なし） | なし（エントリなしの `auto` 行と同じ）。ロールの `effort`、`thinking`、`memory` は引き続き適用 | エントリなしの `auto` 行と同じ |
 | 組み込み、エイリアス | なし | そのロールに対するプリセットのエントリ。プリセットに記載のないロールは、上の `auto` の行と同じように解決します | そのモデルの `cli`。その後、下記のベンダー上書き規則を適用 |
 | 組み込み、エイリアス | あり | プリセットのエントリ（そのロールにある場合）に上書きを浅くマージしたもの（上書きのフィールドが優先） | そのモデルの `cli`。その後、下記のベンダー上書き規則を適用 |
 
@@ -224,6 +225,8 @@ models:
       native_dispatch_from: [antigravity]
       api_only: false
 ```
+
+必須なのは `cli`、`cli_model`、`supports.native_dispatch_from` だけです。`effort` が省略された場合は `null` とみなされます。以前の例にあった機能フラグ（`apply_patch`、`task_budget`、`prompt_cache`、`computer_use`）は一度も読み取られていないため削除できます。
 
 `agents:` から登録済みスラッグを参照するときは、次の 2 つの規則があります。
 

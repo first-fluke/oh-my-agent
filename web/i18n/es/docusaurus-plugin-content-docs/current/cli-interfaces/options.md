@@ -151,7 +151,7 @@ Algunos comandos usan sus propios valores de formato:
 
 ### Qué comandos admiten JSON {#commands-supporting-json-output}
 
-Todo comando que acepta `--json` o `--output` informa `supportsJsonOutput: true` en `oma describe`, y el [registro](#complete-public-option-registry) al final de esta página enumera los flags por ruta. Los comandos que siempre imprimen JSON sin ningún flag (`describe` y la mayoría de los subcomandos de `search`) no están marcados. Para enumerar las rutas desde el CLI:
+Todo comando que acepta `--json` o `--output` informa `supportsJsonOutput: true` en `oma describe`, y el [registro](#complete-public-option-registry) al final de esta página enumera los flags por ruta. Los comandos que siempre imprimen JSON sin ningún flag (la mayoría de los subcomandos de `search`) no están marcados; `describe` acepta `--json` y sí está marcado. Para enumerar las rutas desde el CLI:
 
 ```bash
 oma describe | jq -r '.. | objects | select(.supportsJsonOutput? == true) | .path'
@@ -169,7 +169,7 @@ Usa `select(.supportsDryRun? == true)` de la misma forma para encontrar los coma
 oma install [--preset <name>] [--web-search <provider>] [--code-intelligence <provider>] [--semantic-memory <provider>] [--honcho-url <url>] [--honcho-workspace <id>]
 ```
 
-`--preset` selecciona un preset de instalación de [Presets](../getting-started/installation.md#presets): un paquete de rol (`all`, `engineer`, `researcher`, `marketing`) o un nombre heredado solo de habilidades (`fullstack`, `frontend`, `research`, `content`, etc.). Tiene prioridad sobre el prompt interactivo de presets y sobre el valor predeterminado `all` en modo desatendido. Los paquetes de rol precargan las habilidades, la selección de navegador DevTools y el proveedor de inteligencia de código (`oma-code`), y se guardan como `preset:` para que `oma update` los vuelva a aplicar; los nombres heredados seleccionan solo habilidades. Los nombres desconocidos, los valores vacíos y `custom` fallan antes de la instalación; la selección individual usa el menú interactivo Custom. Ambos conservan los archivos compartidos del runtime, las definiciones de flujos de trabajo y agentes, los hooks y las habilidades ya instaladas. Consulta [Elegir una configuración](../getting-started/choose-setup.md) para la carga temporal de instrucciones de una sola habilidad.
+`--preset` selecciona un preset de instalación de [Presets](../getting-started/installation.md#presets): un paquete de rol (`all`, `engineer`, `researcher`, `marketing`) o un nombre heredado solo de habilidades (`fullstack`, `frontend`, `research`, `content`, etc.). Tiene prioridad sobre el prompt interactivo de presets y sobre el valor predeterminado `all` en modo desatendido. Los paquetes de rol precargan las habilidades, la selección de navegador DevTools y el proveedor de inteligencia de código (`oma-code`), y se guardan como clave de nivel superior `preset:` en `.agents/oma-config.yaml` para que `oma update` los vuelva a aplicar; los nombres heredados seleccionan solo habilidades y no se guardan como `preset:`. Los nombres desconocidos, los valores vacíos y `custom` fallan antes de la instalación; la selección individual usa el menú interactivo Custom. Ambos conservan los archivos compartidos del runtime, las definiciones de flujos de trabajo y agentes, los hooks y las habilidades ya instaladas. Consulta [Elegir una configuración](../getting-started/choose-setup.md) para la carga temporal de instrucciones de una sola habilidad.
 
 El instalador interactivo escribe en `.agents/oma-config.yaml` la configuración de proveedores seleccionada. Los flags de proveedor seleccionan las integraciones de web-search, code-intelligence y semantic-memory; `--honcho-url` y `--honcho-workspace` configuran el servicio de memoria Honcho cuando se selecciona ese proveedor. El flag raíz `-y, --yes` se aplica cuando un flujo de instalación solicita confirmación.
 
@@ -197,15 +197,17 @@ oma update mcp [-y | --yes] [--ci] [--all] [--vendor <vendors>] [--preset <name>
 | Flag | Corto | Descripción | Predeterminado |
 |:-----|:------|:-----------|:--------|
 | `--force` | `-f` | Sobrescribe los archivos de configuración personalizados durante la actualización. Afecta a `oma-config.yaml` y `mcp.json`. Sin este flag, estos archivos se conservan tal como están. Los directorios `stack/` se conservan con o sin él. | `false` |
-| `--with-new-skills` | | Instala las habilidades añadidas al registro desde la instalación actual. | `false` |
+| `--with-new-skills` | | Instala las habilidades añadidas al registro desde la instalación actual. Cuando no se pasa, decide el preset de instalación guardado (`all` conserva las habilidades nuevas; los paquetes de rol seleccionados no). | `false` salvo que el preset guardado sea `all` |
 | `--ci` | | Ejecuta en modo CI no interactivo. Omite todos los prompts de confirmación y usa salida de consola plana en lugar de spinners y animaciones. Es necesario para pipelines de CI/CD donde stdin no está disponible. | `false` |
 | `--yes` | `-y` | Omite los prompts. No crea directorios de proveedores ausentes salvo que se combine con `--all` o `--vendor`. | `false` |
 | `--allow-downgrade` | | Sustituye los assets instalados más nuevos por la versión de esta CLI más antigua. Sin la opción, `oma update` primero actualiza la CLI y se detiene, o termina con un error y el comando que debes ejecutar, sin escribir assets (en modo interactivo puede preguntar). | `false` |
 | `--all` | | Crea o actualiza todos los proveedores compatibles con alcance de proyecto. | `false` |
 | `--vendor <vendors>` | | Crea o actualiza una lista de proveedores separada por comas, por ejemplo `claude,qwen`. | Solo directorios de proveedores existentes |
-| `--preset <name>` | | Preset de instalación para volver a aplicar y persistir (`all`, `engineer`, `researcher`, `marketing`); sin él se vuelve a leer el `preset:` guardado. `all` conserva las habilidades nuevas; los paquetes de rol seleccionados no. | `preset:` guardado (ninguno si no está definido) |
+| `--preset <name>` | | Preset de instalación para volver a aplicar y persistir: `all`, `engineer`, `researcher` o `marketing`. Sin él, `oma update` vuelve a leer el `preset:` guardado para su política de habilidades nuevas y `oma update mcp` vuelve a aplicar su selección inicial de navegador si no existe una selección guardada. Aquí no se aceptan nombres heredados solo de habilidades. | `preset:` guardado (ninguno si no está definido) |
 
 `oma update mcp` usa los mismos controles `--yes`, `--ci`, `--all`, `--vendor` y `--preset` al elegir servidores MCP de navegador. No usa `--force` ni `--with-new-skills`.
+
+Un paquete de rol guardado (o recién pasado) también decide la política de habilidades nuevas en `oma update` cuando falta `--with-new-skills`: `all` conserva las habilidades añadidas en la versión, mientras que los paquetes seleccionados (`engineer`, `researcher`, `marketing`) no. Un `--with-new-skills` explícito instala las nuevas habilidades de la versión en cualquier paquete.
 
 **Comportamiento con --force:**
 - `oma-config.yaml` se reemplaza por el valor predeterminado del registro.

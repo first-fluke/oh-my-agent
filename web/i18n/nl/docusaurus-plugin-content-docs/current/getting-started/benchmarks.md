@@ -1,6 +1,6 @@
 ---
 title: Benchmarks
-description: Vijf Claude Code-harnessen bouwden hetzelfde MVP voor een creatief 3D-leerplatform voor kinderen vanuit een identieke prompt. De proef laat zien hoe ze werken en wat ze kosten, niet welke beter is.
+description: Juiste antwoorden, tijd en geheugen van oma-code, Serena en Gortex op 883 vragen over code, plus de MVP-buildproef met 5 Claude Code-harnesses.
 ---
 
 # Benchmarks
@@ -10,6 +10,7 @@ Vijf Claude Code-harnessen bouwden op basis van één ruwe prompt een MVP voor e
 **Dit is een proef, geen ranglijst.** De tabel bevat één build per harness, en een nieuwe build kan elke score veranderen. Of oh-my-agent betere resultaten geeft dan kale Claude Code is nog niet gemeten.
 
 > Uitvoeringscondities: `claude-opus-4-6`, effort `max`, `--max-budget-usd 20`, `--no-session-persistence`, `--setting-sources project,local`. OAuth via de ingelogde `claude` CLI van de gebruiker (zonder `ANTHROPIC_API_KEY`).
+
 
 ---
 
@@ -22,6 +23,7 @@ Vijf Claude Code-harnessen bouwden op basis van één ruwe prompt een MVP voor e
 | `omc` | `oh-my-claudecode` via `--plugin-dir` |
 | `ecc` | `everything-claude-code` geïnstalleerd in `~/.claude/` |
 | `superpowers` | `superpowers` via `--plugin-dir` |
+
 
 ---
 
@@ -45,6 +47,7 @@ Vijf Claude Code-harnessen bouwden op basis van één ruwe prompt een MVP voor e
 | ecc | 79 | 10m 20s | $3.84 | 22 |
 | superpowers | 39 | 8m 13s | $1.28 | 18 |
 
+
 ---
 
 ## Vergelijking landingspagina
@@ -54,6 +57,7 @@ Vijf Claude Code-harnessen bouwden op basis van één ruwe prompt een MVP voor e
 | ![vanilla](https://raw.githubusercontent.com/first-fluke/oh-my-agent/main/benchmarks/screenshots/vanilla/01-landing.png) | ![oma](https://raw.githubusercontent.com/first-fluke/oh-my-agent/main/benchmarks/screenshots/oma/01-landing.png) | ![omc](https://raw.githubusercontent.com/first-fluke/oh-my-agent/main/benchmarks/screenshots/omc/01-landing.png) | ![ecc](https://raw.githubusercontent.com/first-fluke/oh-my-agent/main/benchmarks/screenshots/ecc/01-landing.png) | ![superpowers](https://raw.githubusercontent.com/first-fluke/oh-my-agent/main/benchmarks/screenshots/superpowers/01-landing.png) |
 
 Volledige vergelijkingen per scherm (world builder, AI-paneel, gallery, save→reload state) staan in het [GitHub-benchmarkrapport](https://github.com/first-fluke/oh-my-agent/tree/main/benchmarks).
+
 
 ---
 
@@ -69,6 +73,7 @@ Volledige vergelijkingen per scherm (world builder, AI-paneel, gallery, save→r
 
 Spec- en visuele judges draaien 3 keer per harness via `judge-multi.sh` en de scores per item worden gemiddeld over de rondes. De implementatie staat in [`benchmarks/scoring/multiaxis/`](https://github.com/first-fluke/oh-my-agent/tree/main/benchmarks/scoring/multiaxis).
 
+
 ---
 
 ## Kanttekeningen
@@ -77,6 +82,7 @@ Spec- en visuele judges draaien 3 keer per harness via `judge-multi.sh` en de sc
 2. **Multi-judge averaging op spec + visueel, single-run journey** — journey-judging vereist een live dev-server en blijft daarom single-run. Behandel journey-verschillen onder ~2 punten als ruis. De steekproefomvang is 1 build per harness, en bij oma is dat de laatste van 4: ze scoorden 88.0, 75.5, 77.1 en 80.0 punten en kostten $6.57, $8.19, $6.24 en $4.04. Tussen die builds zijn de skills van oma aangepast, en vóór de laatste beoordeling (80.6) is met de hand een kleurverloop uit de herotitel gehaald.
 3. **Kostennormalisatie** — de efficiëntie-as gebruikt kosten per bestand; de absolute kosten ($1.28–$4.04 in de tabel) zijn niet in de score verwerkt.
 4. **De lint-punten van oma zijn zonder controle gegeven** — de build heeft een `next lint`-script zonder configuratie, dus lint heeft nooit gedraaid, en de beoordeling geeft dan de volle 5 punten. vanilla, ecc en superpowers kregen 0 omdat hun lint wel draaide en faalde.
+
 
 ---
 
@@ -102,3 +108,47 @@ done
 ```
 
 De volledige beschrijving per harness, ruwe scores en screenshots staan in [`benchmarks/README.md`](https://github.com/first-fluke/oh-my-agent/blob/main/benchmarks/README.md). Dat bestand wordt door `build-report.sh` gegenereerd op basis van de `multiaxis/*.json` van elke run en blijft daardoor afgestemd op de nieuwste score-artefacten.
+
+---
+
+## Code-intelligence (`oma-code`)
+
+Dit is een afzonderlijke test. Op 27 december 2026 beantwoordden drie tools dezelfde 883 vragen over negen openbare repositories in TypeScript of JavaScript, Python en Dart: `oma-code 0.3.1`, Serena 2.1.0 en Gortex 0.64.14. Geen enkele tool had eerder een van deze vragen gekregen. Elke tool werd één keer gevraagd en het eerste antwoord telt. Serena kreeg de Python-vragen in twee opstellingen, elk één keer, en de beste telt.
+
+### Juiste antwoorden
+
+| | Gevraagd | `oma-code 0.3.1` | Serena 2.1.0 | Gortex 0.64.14 |
+|---|---:|---:|---:|---:|
+| TypeScript, JavaScript | 291 | 288 | 277 | 214 |
+| Python | 297 | 296 | 297 | 240 |
+| Dart | 295 | 290 | 295 | 223 van 265 |
+| **Alles** | **883** | **874** | **869** | **677 van 853** |
+| Juist, zonder de 30 vragen die Gortex niet aanbiedt | | 98.9% | 98.4% | 79.4% |
+| Juist, wanneer elk soort vraag zo vaak telt als agenten ze stellen | | 99.2% | **99.97%** | 91.6% |
+| Fout, of onvolledig zonder dat te melden | | 9 | **7** | 98 |
+
+`oma-code` ligt voor in TypeScript en JavaScript, bij gebruiken en definities, waar het alles goed heeft. Serena heeft alles goed in Python en Dart, en ligt voor wanneer elk soort vraag zo vaak telt als agenten ze stellen. Over alle soorten samen liggen beide zo dicht bij elkaar dat het verschil toeval kan zijn. Van 100 van hun aanroepen zoeken er 89 naar tekst, en daar hebben beide alles goed. 4 vragen naar bestanden op naam en 4 naar fouten, en daar heeft alleen Serena alles goed. De negen foute antwoorden van `oma-code` zijn acht bestandslijsten met enkele bestanden te veel en één fout die de compiler van het project niet meldt. `0.3.2` herstelt de lijsten.
+
+### Tijd en geheugen
+
+De mediaan voor één vraag wanneer alles warm is, en tussen haakjes de waarde waar 95 van de 100 onder blijven.
+
+| | `oma-code 0.3.1` | Serena 2.1.0 | Gortex 0.64.14 |
+|---|---:|---:|---:|
+| Tekst zoeken | 15 ms (60 ms) | 144 ms (394 ms) | 23 ms (287 ms) |
+| Bestanden op naam | 13 ms (27 ms) | 115 ms (202 ms) | 4 ms (12 ms) |
+| Gebruiken van een symbool | 38 ms (406 ms) | 234 ms (1.6 s) | 6 ms (320 ms) |
+| Definitie | 21 ms (297 ms) | 140 ms (274 ms) | 16 ms (123 ms) |
+| Fouten van een bestand | 178 ms (2.2 s) | 1.7 s (5.1 s) | 377 ms (15 s) |
+
+`oma-code` start voor elke vraag een nieuw proces, heeft geen index en houdt tussendoor geen geheugen vast. De andere twee zijn servers met een index. Op drie andere repositories gaf Serena zijn eerste antwoord na 5 tot 22 s en Gortex na 16 tot 47 s wanneer niets was voorbereid, tegenover 0.1 s voor `oma-code 0.3.0`. Aan het einde hielden de servers 0.2 tot 2.8 GB geheugen vast.
+
+### Wat niet eerlijk of niet zeker is
+
+- Wij hebben de vragen zelf geschreven en de antwoorden zelf beoordeeld. De vragen worden niet gepubliceerd omdat latere versies ze opnieuw krijgen, dus niemand anders kan deze test nu al herhalen.
+- Serena en Gortex draaiden in de beste van meerdere gedocumenteerde opstellingen, met hun index klaar en met ruimere tijdslimieten dan een gebruiker heeft. Voor Python kreeg Serena twee opstellingen: met Pyright had het 297 antwoorden goed, met `ty` 287. De soorten vragen komen van agenten die Serena als tool gebruikten.
+- De juiste antwoorden voor gebruiken, definities en fouten komen uit dezelfde engines die de tools gebruiken. Pyright, `tsserver` en de Dart-analyseserver, die Serena draait, leverden de eerste lijst. TypeScript 7 en `ty`, die in `oma-code` zitten, controleerden die voor TypeScript en Python. Waar ze verschilden, lazen we de code.
+- `oma-code` was hersteld na een eerdere test van hetzelfde soort. Alleen de drie talen die het kent werden bevraagd. De andere twee kennen er veel meer, en kunnen ook bewerken, hernoemen en aanroepen volgen.
+- De drie tools werden niet om beurten bevraagd en de computer was met ander werk bezig. Kleine tijdsverschillen betekenen niets.
+
+Alle soorten vragen, de eerdere test en de omstandigheden: [`crates/README.md`](https://github.com/first-fluke/oh-my-agent/blob/main/crates/README.md#benchmark). Wat `oma-code` beantwoordt en hoe je het instelt: [Capability Providers](https://github.com/first-fluke/oh-my-agent/blob/main/docs/capability-providers.md#oma-code).

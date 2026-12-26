@@ -36,10 +36,9 @@ Een hookbrug of een agentmap betekent niet dat er een subprocess-runtimeadapter 
 De repositoryroot is een [Agent Plugins 1.0](https://agent-plugins.org/)-pakket, en `oma emit` genereert het opnieuw vanuit de SSOT `.agents/`:
 
 ```text
-plugin.json              # $schema 1.0.0, name "oma", version, keywords, extensions
+plugin.json              # $schema 1.0.0, name "oma", version, keywords, extensions (references ./.agents/)
 mcp.json                 # portable MCP servers (1.0.0 mcp schema)
 skills/<name>/SKILL.md   # Agent Skills (+ bundled references/)
-com.firstfluke.oma/      # agents, workflows, rules, oma-config.yaml (oma-aware hosts)
 com.github.copilot/      # Copilot CLI components (see below)
 ```
 

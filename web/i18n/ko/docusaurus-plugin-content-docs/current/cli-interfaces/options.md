@@ -151,7 +151,7 @@ oma retro # outputs JSON
 
 ### JSON을 지원하는 명령 {#commands-supporting-json-output}
 
-`--json`이나 `--output`을 받는 모든 명령은 `oma describe`에서 `supportsJsonOutput: true`로 표시되며, 이 페이지 끝의 [레지스트리](#complete-public-option-registry)에 경로별 플래그가 나열되어 있습니다. 플래그 없이 항상 JSON을 출력하는 명령(`describe`와 대부분의 `search` 서브커맨드)은 표시되지 않습니다. CLI에서 해당 경로를 나열하려면:
+`--json`이나 `--output`을 받는 모든 명령은 `oma describe`에서 `supportsJsonOutput: true`로 표시되며, 이 페이지 끝의 [레지스트리](#complete-public-option-registry)에 경로별 플래그가 나열되어 있습니다. 플래그 없이 항상 JSON을 출력하는 명령(대부분의 `search` 서브커맨드)은 표시되지 않으며, `describe`는 `--json`을 받으므로 표시됩니다. CLI에서 해당 경로를 나열하려면:
 
 ```bash
 oma describe | jq -r '.. | objects | select(.supportsJsonOutput? == true) | .path'

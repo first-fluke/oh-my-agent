@@ -19,7 +19,7 @@ OMA はエージェントの結果を単なるプロセスの終了コードで�
 | `ready`, `due: "recheck"` | チェックが未実行、実行後にファイルか依存先が変更された、またはエージェントのセッション内でのみ失敗した | `oma agent resume SESSION_ID --no-agents` を実行します。OMA がチェックを実行し、通ればクレームが有効になります |
 | `ready`, `TASK goes first, because its last run has left FILE changed` | 別のタスクが未完了で、このタスクが納品したファイルを変更した | `oma agent resume SESSION_ID` を実行します。まずそのタスクのエージェントが起動し、新しいクレームがそのファイルを名指しするとこのタスクも再び有効になります |
 | `ready`, `due: "agent"` | 作業が完了していない（チェック失敗、`unresolved` に未解決項目がある、またはエージェントがエラー終了した） | 自分で修正するか、`oma agent resume SESSION_ID` でエージェントを起動します |
-| `ready` or `blocked`, `... If something else than the files is the reason, ...` | チェックが失敗し、その後何も変わっていない。作業に誤りがある場合もあるが、サンドボックス、古いログイン、停止していたサービスが原因の場合もある | 作業の問題でなければ原因を解消し、[チェックを再実行](#run-a-failed-check-again---rerun-failed)します：`oma agent resume SESSION_ID --no-agents --rerun-failed` |
+| `ready` または `blocked`, `... If something else than the files is the reason, ...` | チェックが失敗し、その後何も変わっていない。作業に誤りがある場合もあるが、サンドボックス、古いログイン、停止していたサービスが原因の場合もある | 作業の問題でなければ原因を解消し、[チェックを再実行](#run-a-failed-check-again---rerun-failed)します：`oma agent resume SESSION_ID --no-agents --rerun-failed` |
 | `blocked`, `A current contract with retry_policy=safe is required ...` | 作業が完了していないが、ポリシーが `manual`（既定）のため OMA はエージェントを起動できない。理由の続きに原因が示される | 自分で修正するか、新しい実行を開始します |
 | `blocked`, `WORKFLOW_EVIDENCE_FAILURE: ... a delivered file is not what was claimed` | チェックは通るが納品ファイルが変更されており、現在の内容を名指しする後続のクレームがない | [ファイルを復元するか、新しい内容をクレームする](#restore-a-changed-delivered-file) |
 | `blocked`, `WORKFLOW_EVIDENCE_FAILURE: ... its claim does not hold` | チェックは通るが、クレームに必須の決定、フィールド、または納品ファイルが欠けている | 修正したクレームで新しい実行を 1 回開始します |

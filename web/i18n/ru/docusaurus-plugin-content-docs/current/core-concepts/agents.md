@@ -63,6 +63,7 @@ Runtime выполняет dispatch по канонической роли. У �
 |------|-----------------|---------------|--------|
 | `pm` | `pm-planner.md` | `pm-planner` | oma-pm |
 | `architecture` | `architecture-reviewer.md` | `architecture-reviewer` | oma-architecture |
+| `design` | `design-reviewer.md` | `design-reviewer` | oma-design |
 | `qa` | `qa-reviewer.md` | `qa-reviewer` | oma-qa |
 | `judge` | `judge.md` | | нет: `/oma-mode` передаёт ему `judge-protocol.md` |
 | `engineer` | `engineer.md` | | нет: их называет задание |

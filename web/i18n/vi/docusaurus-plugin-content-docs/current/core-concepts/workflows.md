@@ -468,7 +468,7 @@ Trong bản checkout mã nguồn OMA, `oma skill eval --skill oma-unslop --live`
 | Khía cạnh | Skill | Workflow |
 |--------|--------|-----------|
 | **Là gì** | Chuyên môn agent (agent biết gì) | Quy trình điều phối (agent làm việc cùng nhau thế nào) |
-| **Vị trí** | `.agents/skills/oma-{name}/` | `.agents/workflows/{name}.md` |
+| **Vị trí** | `.agents/skills/oma-{name}/` | `.agents/skills/{name}/SKILL.md` (`metadata.oma-kind: workflow`) |
 | **Kích hoạt** | Host so khớp tên skill, và ở đa số host cả mô tả; skill injector có thể thêm gợi ý | Lệnh slash. `oma-mode`, `ultrawork` và `work` cũng khởi động khi một câu gọi chế độ bằng tên của nó |
 | **Phạm vi** | Thực thi đơn lĩnh vực | Nhiều bước, thường đa agent |
 | **Ví dụ** | "Build a React component" | "Plan the feature -> build -> review -> commit" |
@@ -496,7 +496,7 @@ oh-my-agent dùng hook `UserPromptSubmit` chạy trước khi mỗi tin nhắn n
 5. Nếu mang tính thông tin (ví dụ: "what is ultrawork?"), lọc ra (không workflow nào được kích hoạt)
 6. Nếu câu gọi chế độ ("use ultrawork for this", "work 모드로 고쳐줘"), đưa `[OMA WORKFLOW: {workflow-name}]` vào và yêu cầu agent khởi động workflow đó ngay. Một câu chỉ nhắc đến tên ("ultrawork is slow", "Add a work mode toggle") không kích hoạt gì. Khi nhiều tên cùng được gọi, tên dài nhất thắng, sau đó đến tên xuất hiện trước
 7. Chính lời gọi đó ghi file trạng thái chế độ liên tục. Gọi tên chế độ trong một câu hỏi ngắn vẫn khởi động nó (`ultrawork로 해줄래?`). Một câu hỏi về chế độ đó (`What is ultrawork?`) thì không
-8. Agent đọc tag được đưa vào và tải file workflow tương ứng từ `.agents/workflows/`
+8. Agent đọc tag được đưa vào và tải file workflow tương ứng từ `.agents/skills/{name}/SKILL.md`
 
 ### Quy ước section ngôn ngữ {#language-section-convention}
 
@@ -529,7 +529,7 @@ Nếu đầu vào khớp cả một tên chế độ tường minh và mẫu th�
 
 ### Workflow mà hook từ khóa không mở {#workflows-the-keyword-hook-does-not-open}
 
-Mọi workflow ngoài `oma-mode`, `ultrawork` và `work` đều khởi động từ slash command của nó. File quy trình vẫn nằm trong `.agents/workflows/`. `/explain` vẫn chỉ gọi bằng slash vì "explain" là từ vựng thường ngày. Gợi ý từ khóa của skill trong cùng file là phần riêng biệt và vẫn đưa ngữ cảnh skill vào.
+Mọi workflow ngoài `oma-mode`, `ultrawork` và `work` đều khởi động từ slash command của nó. File quy trình nằm tại `.agents/skills/{name}/SKILL.md` (với `disable-model-invocation: true` và `metadata.oma-kind: workflow`). `/explain` vẫn chỉ gọi bằng slash vì "explain" là từ vựng thường ngày. Gợi ý từ khóa của skill trong cùng file là phần riêng biệt và vẫn đưa ngữ cảnh skill vào.
 
 ---
 

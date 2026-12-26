@@ -151,7 +151,7 @@ Einige Befehle verwenden eigene Formatwerte:
 
 ### Welche Befehle JSON unterstützen {#commands-supporting-json-output}
 
-Jeder Befehl, der `--json` oder `--output` akzeptiert, meldet in `oma describe` den Wert `supportsJsonOutput: true`, und die [Registry](#complete-public-option-registry) am Ende dieser Seite listet die Flags pro Pfad auf. Befehle, die ohne Flag immer JSON ausgeben (`describe` und die meisten `search`-Unterbefehle), sind nicht markiert. So listest du die Pfade über die CLI auf:
+Jeder Befehl, der `--json` oder `--output` akzeptiert, meldet in `oma describe` den Wert `supportsJsonOutput: true`, und die [Registry](#complete-public-option-registry) am Ende dieser Seite listet die Flags pro Pfad auf. Befehle, die ohne Flag immer JSON ausgeben (die meisten `search`-Unterbefehle), sind nicht markiert; `describe` akzeptiert `--json` und ist markiert. So listest du die Pfade über die CLI auf:
 
 ```bash
 oma describe | jq -r '.. | objects | select(.supportsJsonOutput? == true) | .path'
@@ -169,7 +169,7 @@ Verwende `select(.supportsDryRun? == true)` auf dieselbe Weise, um Befehle mit `
 oma install [--preset <name>] [--web-search <provider>] [--code-intelligence <provider>] [--semantic-memory <provider>] [--honcho-url <url>] [--honcho-workspace <id>]
 ```
 
-`--preset` wählt ein Installationspreset aus [Presets](../getting-started/installation.md#presets): ein Rollenpaket (`all`, `engineer`, `researcher`, `marketing`) oder einen älteren, nur Skills betreffenden Namen (`fullstack`, `frontend`, `research`, `content` usw.). Es ersetzt die interaktive Preset-Abfrage und den unbeaufsichtigten Standard `all`. Rollenpakete füllen Skills, die DevTools-Browserauswahl und den Code-Intelligence-Provider (`oma-code`) vor und werden als `preset:` gespeichert, damit `oma update` sie erneut anwendet; ältere Namen wählen nur Skills. Unbekannte Namen, leere Werte und `custom` schlagen vor der Installation fehl; die Einzelauswahl erfolgt über das interaktive Custom-Menü. Siehe [Setup wählen](../getting-started/choose-setup.md) für das vorübergehende Laden der Anweisungen eines einzelnen Skills.
+`--preset` wählt ein Installationspreset aus [Presets](../getting-started/installation.md#presets): ein Rollenpaket (`all`, `engineer`, `researcher`, `marketing`) oder einen älteren, nur Skills betreffenden Namen (`fullstack`, `frontend`, `research`, `content` usw.). Es ersetzt die interaktive Preset-Abfrage und den unbeaufsichtigten Standard `all`. Rollenpakete füllen Skills, die DevTools-Browserauswahl und den Code-Intelligence-Provider (`oma-code`) vor und werden als `preset:` auf oberster Ebene in `.agents/oma-config.yaml` gespeichert, damit `oma update` sie erneut anwendet; ältere Namen wählen nur Skills und werden nicht als `preset:` gespeichert. Unbekannte Namen, leere Werte und `custom` schlagen vor der Installation fehl; die Einzelauswahl erfolgt über das interaktive Custom-Menü. Siehe [Setup wählen](../getting-started/choose-setup.md) für das vorübergehende Laden der Anweisungen eines einzelnen Skills.
 
 Der interaktive Installer schreibt die ausgewählten Provider-Einstellungen nach `.agents/oma-config.yaml`. Für die Browser-DevTools-Auswahl und die Vault-Referenz von `oma memory keys` gilt dieselbe Regel, für die CLI-Vendor-Auswahl und `oma model propose --write`, wenn keine `oma-config.yaml` existiert. Die Provider-Flags wählen die Integrationen für Websuche, Codeintelligenz und semantischen Speicher; `--honcho-url` und `--honcho-workspace` konfigurieren den Honcho-Speicherdienst, wenn dieser Provider ausgewählt ist. Das Root-Flag `-y, --yes` gilt, wenn ein Installationsablauf eine Bestätigung anfordert.
 
@@ -197,15 +197,17 @@ oma update mcp [-y | --yes] [--ci] [--all] [--vendor <vendors>] [--preset <name>
 | Flag | Kurz | Beschreibung | Standard |
 |:-----|:------|:-----------|:--------|
 | `--force` | `-f` | Überschreibt benutzerdefinierte Konfigurationsdateien während des Updates. Betrifft: `oma-config.yaml` und `mcp.json`. Ohne dieses Flag bleiben diese Dateien unverändert. Die `stack/`-Verzeichnisse bleiben mit und ohne Flag erhalten. | `false` |
-| `--with-new-skills` | | Installiert Skills, die seit der aktuellen Installation zur Registry hinzugekommen sind. | `false` |
+| `--with-new-skills` | | Installiert Skills, die seit der aktuellen Installation zur Registry hinzugekommen sind. Fehlt das Flag, entscheidet das gespeicherte Installationspreset (`all` behält neue Skills, die kuratierten Rollenpakete nicht). | `false`, außer das gespeicherte Preset ist `all` |
 | `--ci` | | Führt den nicht-interaktiven CI-Modus aus. Überspringt alle Bestätigungsdialoge und verwendet einfache Konsolenausgabe statt Spinner und Animationen. Für CI/CD-Pipelines ohne verfügbares stdin erforderlich. | `false` |
 | `--yes` | `-y` | Überspringt Nachfragen. Erstellt keine fehlenden Vendor-Verzeichnisse, sofern nicht zusätzlich `--all` oder `--vendor` angegeben ist. | `false` |
 | `--allow-downgrade` | | Ersetzt neuere installierte Assets durch das Release dieser älteren CLI. Ohne das Flag aktualisiert `oma update` zuerst die CLI und hält an, oder endet mit einem Fehler und dem auszuführenden Befehl, ohne Assets zu schreiben (interaktiv kann stattdessen nachgefragt werden). | `false` |
 | `--all` | | Erstellt oder aktualisiert alle unterstützten projektbezogenen Vendors. | `false` |
 | `--vendor <vendors>` | | Erstellt oder aktualisiert eine durch Kommas getrennte Vendor-Liste, zum Beispiel `claude,qwen`. | Nur vorhandene Vendor-Verzeichnisse |
-| `--preset <name>` | | Erneut anzuwendendes und zu speicherndes Installationspreset (`all`, `engineer`, `researcher`, `marketing`); ohne es wird das gespeicherte `preset:` erneut gelesen. `all` behält neue Skills, die kuratierten Rollenpakete nicht. | Gespeichertes `preset:` (keines, wenn nicht gesetzt) |
+| `--preset <name>` | | Erneut anzuwendendes und zu speicherndes Installationspreset: `all`, `engineer`, `researcher` oder `marketing`. Ohne es liest `oma update` das gespeicherte `preset:` für die Regel zu neuen Skills erneut ein, und `oma update mcp` wendet die Browser-Vorgabe erneut an, wenn keine gespeicherte Browserauswahl vorliegt. Ältere, nur Skills betreffende Namen werden hier nicht akzeptiert. | Gespeichertes `preset:` (keines, wenn nicht gesetzt) |
 
 `oma update mcp` verwendet beim Auswählen von Browser-MCP-Servern dieselben Steuerungen `--yes`, `--ci`, `--all`, `--vendor` und `--preset`. Es verwendet weder `--force` noch `--with-new-skills`.
+
+Ein gespeichertes (oder neu übergebenes) Rollenpaket bestimmt bei `oma update` auch die Regel für neue Skills, wenn `--with-new-skills` fehlt: `all` behält Skills aus dem Release, während die kuratierten Pakete (`engineer`, `researcher`, `marketing`) sie nicht übernehmen. Ein explizites `--with-new-skills` installiert neue Release-Skills für jedes Paket.
 
 **Verhalten mit --force:**
 - `oma-config.yaml` wird durch den Registry-Standard ersetzt.

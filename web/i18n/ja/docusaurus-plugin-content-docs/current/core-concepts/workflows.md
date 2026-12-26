@@ -475,7 +475,7 @@ OMA のソースをチェックアウトした環境では、`oma skill eval --s
 | 観点 | スキル | ワークフロー |
 |--------|--------|-----------|
 | **対象** | エージェントの専門知識（何を知っているか） | 調整されたプロセス（どう協力するか） |
-| **場所** | `.agents/skills/oma-{name}/` | `.agents/workflows/{name}.md` |
+| **場所** | `.agents/skills/oma-{name}/` | `.agents/skills/{name}/SKILL.md` (`metadata.oma-kind: workflow`) |
 | **起動** | ホストがスキルの名前（ほとんどのホストでは説明も）に照合する。スキルインジェクターがヒントを追加することもある | スラッシュコマンド。`oma-mode`、`ultrawork`、`work` は、文がモードを名前で呼び出したときにも始まる |
 | **範囲** | 単一ドメインの実行 | 複数ステップ、多くの場合は複数エージェント |
 | **例** | 「React コンポーネントを作る」 | 「計画 -> 実装 -> レビュー -> コミット」 |
@@ -501,7 +501,7 @@ oh-my-agent は各ユーザーメッセージの処理前に `UserPromptSubmit` 
 5. 情報を求める入力（例：「what is ultrawork?」）ならフィルターし、ワークフローを起動しません。
 6. 文がモードを呼び出している場合（「use ultrawork for this」「work 모드로 고쳐줘」）は `[OMA WORKFLOW: {workflow-name}]` を注入し、そのワークフローをすぐに開始するようエージェントに指示します。名前に触れただけの文（「ultrawork is slow」「Add a work mode toggle」）では何も起動しません。複数の名前が呼び出された場合は、最も長いものが優先され、次に先に現れたものが優先されます。
 7. 同じ呼び出しが、永続モードの状態ファイルを書き込みます。短い質問の中でモード名を挙げた場合も開始します（`ultrawork로 해줄래?`）。モードについての質問（`What is ultrawork?`）では開始しません。
-8. エージェントが注入されたタグを読み、`.agents/workflows/` から対応するワークフローファイルをロードします。
+8. エージェントが注入されたタグを読み、`.agents/skills/{name}/SKILL.md` から対応するワークフローファイルをロードします。
 
 ### 言語セクションの規約
 
@@ -535,7 +535,7 @@ oh-my-agent は各ユーザーメッセージの処理前に `UserPromptSubmit` 
 
 ### キーワードフックが開かないワークフロー
 
-`oma-mode`、`ultrawork`、`work` 以外のワークフローは、すべてスラッシュコマンドから開始します。手順ファイルは `.agents/workflows/` に残ります。`/explain` は、"explain" が日常語であるためスラッシュ専用のままです。同じファイルにあるスキルのキーワードヒントは別の仕組みで、引き続きスキルのコンテキストを注入します。
+`oma-mode`、`ultrawork`、`work` 以外のワークフローは、すべてスラッシュコマンドから開始します。手順ファイルは `.agents/skills/{name}/SKILL.md` にあります（`disable-model-invocation: true` と `metadata.oma-kind: workflow` 付き）。`/explain` は、"explain" が日常語であるためスラッシュ専用のままです。同じファイルにあるスキルのキーワードヒントは別の仕組みで、引き続きスキルのコンテキストを注入します。
 
 ---
 

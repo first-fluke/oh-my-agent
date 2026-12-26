@@ -77,6 +77,7 @@ Giá trị trong ngoặc là `effort` của preset (Codex) hoặc `thinking: tru
 | Bất kỳ | `model` là `<provider>/<model-id>` cho một entry `providers.<name>` | `<model-id>`, truyền cho CLI nguyên trạng | Quy tắc vendor của dòng phía trên; registry không được tra |
 | `auto` | Không | Không có. Setting agent và session của chính vendor được áp dụng. | `--vendor`, nếu không có thì `OMA_RUNTIME_VENDOR` được hỗ trợ, nếu không có thì runtime phát hiện được, nếu không có thì `agents.default.cli`, nếu không có thì `claude`. Giá trị không được hỗ trợ là lỗi. |
 | `auto` | Có | `model` của override | `cli` của model đó, sau đó áp dụng quy tắc vendor override bên dưới |
+| `auto` | Có, không có `model` | Không có, như hàng `auto` không có mục nào; `effort`, `thinking` và `memory` của vai trò vẫn áp dụng | Như hàng `auto` không có mục nào |
 | Built-in hoặc alias | Không | Entry của preset cho role. Role mà preset không liệt kê được resolve như hàng `auto` ở trên | `cli` của model đó, sau đó áp dụng quy tắc vendor override bên dưới |
 | Built-in hoặc alias | Có | Entry của preset, nếu role có, được shallow-merge với override (field của override thắng) | `cli` của model đó, sau đó áp dụng quy tắc vendor override bên dưới |
 
@@ -222,6 +223,8 @@ models:
       native_dispatch_from: [antigravity]
       api_only: false
 ```
+
+Chỉ `cli`, `cli_model` và `supports.native_dispatch_from` là bắt buộc. Nếu thiếu `effort`, giá trị được tính là `null`. Các cờ khả năng trong các ví dụ trước đây (`apply_patch`, `task_budget`, `prompt_cache`, `computer_use`) chưa từng được đọc và có thể xóa bỏ.
 
 Hai quy tắc áp dụng cho slug đã đăng ký khi tham chiếu từ `agents:`:
 

@@ -185,7 +185,7 @@ oma stats get
 - Claude Code -> `.claude/agents/*.md`
 - Codex CLI -> `.codex/agents/*.toml`
 - Qwen Code -> `.qwen/agents/*.md`(Agent 도구의 `subagent_type`으로 선택)
-- Antigravity CLI/IDE -> `agy`를 통한 `oma agent spawn`
+- Antigravity CLI/IDE -> 세션의 기본 모델에는 `invoke_subagent`(필요 시 `define_subagent` 사용), 특정 모델을 고정하거나 다른 벤더로 디스패치할 때는 `oma agent spawn ... --vendor antigravity --model-id <model>`(`agy acp` 경유)
 
 크로스 벤더 작업과 `model_preset: free`에서는 `oma agent spawn`을 사용합니다. 네이티브 디스패치에서도 검증 증거를 기록하려면 [결과 수명 주기](./agent-results-and-resume.md)를 따라야 합니다.
 
@@ -237,7 +237,7 @@ oma stats get
 | 명령 | 유형 | 기능 | 사용 시기 |
 |---------|------|-------------|-------------|
 | `/oma-mode` | 지속 | 목표를 받아 경로를 선택하고 실행하며, 종료 조건이 충족되거나 한도에 도달할 때까지 계속 진행합니다 | 워크플로우를 고르는 대신 목표를 맡기고 싶을 때 |
-| `/work` | 지속 | 승인된 범위 안에서 PM 계획, 병렬 구현, 전체 결과에 대한 QA 한 번을 진행합니다 | 여러 도메인에 걸친 기능에서 PM이 주도하는 흐름을 원할 때 |
+| `/work` | 지속 | 표준 멀티 에이전트 팀 워크플로우로, 기존 `plan-*.json`을 불러오거나 PM으로 새로 만든 뒤 전문 에이전트를 병렬 디스패치하고 작업을 검증하며 QA 리뷰를 진행합니다 | 여러 도메인에 걸친 기능이나 `/plan`에서 만든 계획을 실행할 때 |
 | `/ultrawork` | 지속 | 변경에 필요한 만큼, 최대 10개의 격리된 리뷰를 하는 5단계 품질 워크플로우를 실행합니다 | 최대 품질이 필요한 전달, 프로덕션에 중요한 코드 |
 | `/plan` | 비지속 | PM 주도 태스크 분해, API 컨트랙트, `docs/plans/work/`의 추적 계획 산출물(순번 `NNN-name.md`, 수명 주기를 나타내는 Status 필드)를 만듭니다 | 복잡한 멀티 에이전트 작업 전, 진행과 결정 로그를 추적해야 하는 복잡한 기능 |
 | `/brainstorm` | 비지속 | 2~3가지 제안과 `docs/decisions/`의 초안으로 접근 방식을 탐색합니다 | 구현 접근 방식을 정하기 전 |

@@ -152,7 +152,7 @@ oma retro # outputs JSON
 
 ### 哪些命令支持 JSON {#commands-supporting-json-output}
 
-所有接受 `--json` 或 `--output` 的命令都会在 `oma describe` 中报告 `supportsJsonOutput: true`，本页末尾的[注册表](#complete-public-option-registry)按路径列出了这些标志。无需标志就始终输出 JSON 的命令（`describe` 和大多数 `search` 子命令）不会被标记。要从 CLI 列出这些路径：
+所有接受 `--json` 或 `--output` 的命令都会在 `oma describe` 中报告 `supportsJsonOutput: true`，本页末尾的[注册表](#complete-public-option-registry)按路径列出了这些标志。无需标志就始终输出 JSON 的命令（大多数 `search` 子命令）不会被标记；`describe` 接受 `--json`，因此会被标记。要从 CLI 列出这些路径：
 
 ```bash
 oma describe | jq -r '.. | objects | select(.supportsJsonOutput? == true) | .path'
@@ -170,7 +170,7 @@ oma describe | jq -r '.. | objects | select(.supportsJsonOutput? == true) | .pat
 oma install [--preset <name>] [--web-search <provider>] [--code-intelligence <provider>] [--semantic-memory <provider>] [--honcho-url <url>] [--honcho-workspace <id>]
 ```
 
-`--preset` 从[预设](../getting-started/installation.md#presets)中选择一种安装预设：角色包（`all`、`engineer`、`researcher`、`marketing`）或旧的纯技能名称（`fullstack`、`frontend`、`research`、`content` 等）。它会覆盖交互式预设提示和无人值守时的 `all` 默认值。角色包会预填技能、DevTools 浏览器选择和代码智能提供商（`oma-code`），并保存为 `preset:` 供 `oma update` 重新应用；旧名称仅选择技能。未知名称、空值和 `custom` 会在安装前失败；逐项选择使用交互式 Custom 菜单。预设会保留运行时的共享文件、工作流和智能体定义、钩子以及已保留的技能。单个技能的临时指令加载见[选择设置](../getting-started/choose-setup.md)。
+`--preset` 从[预设](../getting-started/installation.md#presets)中选择一种安装预设：角色包（`all`、`engineer`、`researcher`、`marketing`）或旧的纯技能名称（`fullstack`、`frontend`、`research`、`content` 等）。它会覆盖交互式预设提示和无人值守时的 `all` 默认值。角色包会预填技能、DevTools 浏览器选择和代码智能提供商（`oma-code`），并作为顶层 `preset:` 保存在 `.agents/oma-config.yaml` 中供 `oma update` 重新应用；旧名称仅选择技能，不会保存为 `preset:`。未知名称、空值和 `custom` 会在安装前失败；逐项选择使用交互式 Custom 菜单。预设会保留运行时的共享文件、工作流和智能体定义、钩子以及已保留的技能。单个技能的临时指令加载见[选择设置](../getting-started/choose-setup.md)。
 
 交互式安装器会将所选的提供商设置写入 `.agents/oma-config.yaml`。提供商标志用于选择网页搜索、代码智能和语义记忆集成；选中 Honcho 提供商时，`--honcho-url` 和 `--honcho-workspace` 用于配置 Honcho 记忆服务。安装流程请求确认时，根级 `-y, --yes` 标志生效。
 
@@ -198,15 +198,17 @@ oma update mcp [-y | --yes] [--ci] [--all] [--vendor <vendors>] [--preset <name>
 | 标志 | 短标志 | 说明 | 默认值 |
 |:-----|:------|:-----------|:--------|
 | `--force` | `-f` | 更新时覆盖用户自定义的配置文件。影响范围：`oma-config.yaml` 和 `mcp.json`。不使用此标志时，这些文件保持原样。无论是否使用此标志，`stack/` 目录都会保留。 | `false` |
-| `--with-new-skills` | | 安装自当前安装以来新加入注册表的技能。 | `false` |
+| `--with-new-skills` | | 安装自当前安装以来新加入注册表的技能。未指定时由已保存的安装预设决定（`all` 会保留新技能，精选角色包则不会）。 | 除非已保存的预设为 `all`，否则为 `false` |
 | `--ci` | | 以非交互式 CI 模式运行。跳过所有确认提示，使用纯文本控制台输出，不显示加载指示器和动画。在 stdin 不可用的 CI/CD 流水线中必须使用。 | `false` |
 | `--yes` | `-y` | 跳过提示。除非同时使用 `--all` 或 `--vendor`，否则不会创建缺失的供应商目录。 | `false` |
 | `--allow-downgrade` | | 用这个较旧 CLI 的版本替换已安装的较新资源。不加此标志时，`oma update` 会先更新 CLI 并停止，或在不写入任何资源的情况下报错退出并给出要运行的命令（交互模式下可能改为询问确认）。 | `false` |
 | `--all` | | 创建或更新所有受支持的项目级供应商。 | `false` |
 | `--vendor <vendors>` | | 创建或更新以逗号分隔列出的供应商，例如 `claude,qwen`。 | 仅限已有的供应商目录 |
-| `--preset <name>` | | 重新应用并保存的安装预设（`all`、`engineer`、`researcher`、`marketing`）。省略时重新读取已保存的 `preset:`；`all` 会保留新技能，精选角色包则不会。 | 已保存的 `preset:`（未设置则无） |
+| `--preset <name>` | | 重新应用并保存的安装预设：`all`、`engineer`、`researcher` 或 `marketing`。省略时，`oma update` 会重新读取已保存的 `preset:` 以决定新技能策略，`oma update mcp` 会在未保存浏览器选择时重新应用其初始浏览器设置。此处不接受旧的纯技能名称。 | 已保存的 `preset:`（未设置则无） |
 
 `oma update mcp` 在选择浏览器 MCP 服务器时使用相同的 `--yes`、`--ci`、`--all`、`--vendor` 和 `--preset` 控制项，但不使用 `--force` 或 `--with-new-skills`。
+
+当未指定 `--with-new-skills` 时，已保存（或新传入）的角色包同样决定 `oma update` 的新技能策略：`all` 会保留该版本新增的技能，而精选角色包（`engineer`、`researcher`、`marketing`）不会。显式传入 `--with-new-skills` 时，任意角色包都会安装版本新增的技能。
 
 **使用 --force 时的行为：**
 - `oma-config.yaml` 会替换为注册表中的默认版本。

@@ -168,7 +168,7 @@ Pour Qwen Code, les définitions Markdown générées se trouvent dans `.qwen/ag
 
 Qwen Code utilise le même `code-intelligence-primer` que les autres fournisseurs. Comme Claude Code, il enregistre l'amorce partagée sur `SessionStart` et `UserPromptSubmit` : les consignes sont injectées une fois par session, puis de nouveau après un compactage. L'amorce suit le fournisseur configuré (`oma-code` ou Gortex), inclut des consignes sur les outils différés et autorise le repli natif lorsque le fournisseur est indisponible ou expire. Qwen n'ajoute ni blocage distinct de la recherche de code ni suivi des résultats du fournisseur.
 
-Après la mise à jour de la CLI, exécutez `oma link qwen` pour régénérer les paramètres de hooks et le wrapper, puis démarrez une nouvelle session Qwen. Les tests de sortie des hooks vérifient le contrat d'intégration ; ils ne garantissent pas quel outil un modèle choisira.
+Après la mise à jour de la CLI, exécutez `oma link qwen` pour régénérer les paramètres de hooks et le wrapper, puis démarrez une nouvelle session Qwen. Qwen Code n'exécute les hooks du projet qu'après approbation de cette configuration exacte (`~/.qwen/hookApprovals.json`) ; `oma link` enregistre cette approbation pour les hooks qu'il a écrits afin que ni la première session interactive ni `qwen -p` ne les bloquent. Il n'approuve jamais les hooks qu'oma n'a pas écrits et n'écrase jamais un refus enregistré dans Qwen. Les tests de sortie des hooks vérifient le contrat d'intégration ; ils ne garantissent pas quel outil un modèle choisira.
 
 ### Étape 3 : configurer les préférences utilisateur
 
@@ -263,13 +263,8 @@ your-project/
       oma-backend/                  # Backend skill
       oma-qa/                       # QA skill
       ...
-      work/                         # One folder per workflow
-        SKILL.md                    # -> .agents/workflows/work.md
-      ...
-    workflows/                      # Workflow definitions
-      work.md
-      ultrawork.md
-      plan.md
+      work/                         # One folder per workflow (metadata.oma-kind: workflow)
+        SKILL.md
       ...
     state/                          # Runtime coordination state
       memories/                     # Session, progress, task-board, lessons, experiments
@@ -284,7 +279,7 @@ your-project/
       contracts/                    # Adopted API contracts
   DESIGN.md                         # UI design system
   .claude/                          # Claude Code — skill symlinks + generated files
-    skills/                         # -> .agents/skills/* and .agents/workflows/*
+    skills/                         # -> .agents/skills/* (skills and available workflows)
     agents/                         # generated from .agents/agents/*
   .codex/                           # Codex — generated files; it reads .agents/skills/ itself
     agents/                         # generated from .agents/agents/*
@@ -347,7 +342,7 @@ L'installateur recherche l'ancien répertoire `.agent/` (au singulier) et le mig
 
 ### 2. Détection des concurrents
 
-L'installateur recherche les outils concurrents et propose de les supprimer pour éviter les conflits.
+L'installation interactive détecte les autres outils d'agents et demande s'il faut les désinstaller. Le comportement par défaut consiste à les conserver, y compris les répertoires `.omc` et `.omx` locaux au projet. La suppression exige une confirmation explicite ; `--yes`, `OMA_YES` et les installations CI conservent les autres outils. `oma update` ne propose pas de les désinstaller.
 
 ### 3. Téléchargement de l'archive
 
@@ -363,7 +358,7 @@ L'installateur télécharge la dernière archive de publication depuis les relea
 
 ### 5. Installation des workflows
 
-`installWorkflows()` copie chaque fichier de workflow vers `.agents/workflows/`, par exemple les définitions de `/work`, `/ultrawork` et `/plan`. Consultez [Workflows](../core-concepts/workflows.md) pour la liste complète. En parallèle, `installHooks()`, `installAgents()` et `installRules()` copient les sources des hooks, des définitions d'agents et des règles dans `.agents/`.
+`installWorkflows()` copie chaque dossier de workflow OMA dans `.agents/skills/{workflow}/` (tels que `/work`, `/ultrawork` et `/plan`), en supprimant d'abord les anciens liens symboliques de workflows afin que les copies n'écrivent jamais à travers d'anciens liens. Consultez [Workflows](../core-concepts/workflows.md) pour la liste complète. En parallèle, `installHooks()`, `installAgents()` et `installRules()` copient les sources des hooks, des définitions d'agents et des règles dans `.agents/`.
 
 ### 6. Installation de la configuration
 
@@ -385,14 +380,12 @@ Codex protège ses hooks derrière une étape de confiance unique : `.codex/hook
 
 ### 9. Liens symboliques de la CLI
 
-`linkSharedWorkflows()` place chaque workflow à côté des compétences, pour les outils qui lisent `.agents/skills/` :
+`linkSharedWorkflows()` expose les workflows dans le dossier partagé des compétences : dans un projet, les workflows OMA résident déjà directement sous `.agents/skills/{workflow}/SKILL.md` comme de vrais fichiers (et tout `.agents/workflows/{name}.md` créé par l'utilisateur est lié dans `.agents/skills/{name}/SKILL.md`) ; dans une installation globale, `~/.agents/skills/{workflow}` est un lien de répertoire vers `~/.oma/.agents/skills/{workflow}`.
 
-- `.agents/skills/{workflow}/SKILL.md` -> `../../workflows/{workflow}.md`
-
-`createVendorSymlinks()` et `createVendorWorkflowSymlinks()` créent des liens symboliques pour les outils qui ne lisent que leur propre dossier (`.claude/skills/`, `.kiro/skills/`, `~/.hermes/skills/oma/`) :
+`createVendorSymlinks()` et `createVendorWorkflowSymlinks()` créent des liens symboliques de répertoire pour les outils qui ne lisent que leur propre dossier (`.claude/skills/`, `.kiro/skills/`, `~/.hermes/skills/oma/`) :
 
 - `.claude/skills/{skill}` -> `../../.agents/skills/{skill}`
-- `.claude/skills/{workflow}/SKILL.md` -> `../../../.agents/workflows/{workflow}.md`
+- `.claude/skills/{workflow}` -> `../../.agents/skills/{workflow}`
 
 Les entrées qu'OMA a créées dans le dossier de tout autre outil sont supprimées. Vos propres fichiers y restent.
 

@@ -63,6 +63,7 @@ Le runtime effectue le dispatch par rôle canonique. Chaque rôle possède une d
 |------|-----------------------|-------------------|--------|
 | `pm` | `pm-planner.md` | `pm-planner` | oma-pm |
 | `architecture` | `architecture-reviewer.md` | `architecture-reviewer` | oma-architecture |
+| `design` | `design-reviewer.md` | `design-reviewer` | oma-design |
 | `qa` | `qa-reviewer.md` | `qa-reviewer` | oma-qa |
 | `judge` | `judge.md` | | aucun : `/oma-mode` lui transmet `judge-protocol.md` |
 | `engineer` | `engineer.md` | | aucune : la consigne les nomme |

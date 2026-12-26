@@ -151,7 +151,7 @@ oma retro # outputs JSON
 
 ### JSON出力に対応するコマンド {#commands-supporting-json-output}
 
-`--json` または `--output` を受け付けるすべてのコマンドは、`oma describe` で `supportsJsonOutput: true` を報告します。ページ末尾の [レジストリ](#complete-public-option-registry) には、パスごとのフラグが記載されています。フラグなしで常に JSON を出力するコマンド（`describe` とほとんどの `search` サブコマンド）には印が付きません。CLI からパスを一覧表示するには次を実行します。
+`--json` または `--output` を受け付けるすべてのコマンドは、`oma describe` で `supportsJsonOutput: true` を報告します。ページ末尾の [レジストリ](#complete-public-option-registry) には、パスごとのフラグが記載されています。フラグなしで常に JSON を出力するコマンド（ほとんどの `search` サブコマンド）には印が付きません。`describe` は `--json` を受け付けるため印が付きます。CLI からパスを一覧表示するには次を実行します。
 
 ```bash
 oma describe | jq -r '.. | objects | select(.supportsJsonOutput? == true) | .path'
@@ -169,7 +169,7 @@ oma describe | jq -r '.. | objects | select(.supportsJsonOutput? == true) | .pat
 oma install [--preset <name>] [--web-search <provider>] [--code-intelligence <provider>] [--semantic-memory <provider>] [--honcho-url <url>] [--honcho-workspace <id>]
 ```
 
-`--preset` は[プリセット](../getting-started/installation.md#presets)からインストールプリセットを選びます。役割バンドル（`all`、`engineer`、`researcher`、`marketing`）か、従来のスキル専用名（`fullstack`、`frontend`、`research`、`content` など）のいずれかです。対話式のプリセットプロンプトと、無人実行時のデフォルトである `all` を上書きします。役割バンドルはスキル、DevTools ブラウザーの選択、コードインテリジェンスプロバイダー（`oma-code`）を初期化し、`preset:` として保存されて `oma update` が再適用します。従来名はスキルだけを選びます。未知の名前、空の値、`custom` はインストール前に失敗し、個別に選ぶ場合は対話式の Custom メニューを使います。ランタイムの共有ファイル、ワークフローとエージェント定義、フック、保持されているスキルはそのまま残ります。一時的に 1 つのスキルの指示だけをロードする方法は、[セットアップを選ぶ](../getting-started/choose-setup.md) を参照してください。
+`--preset` は[プリセット](../getting-started/installation.md#presets)からインストールプリセットを選びます。役割バンドル（`all`、`engineer`、`researcher`、`marketing`）か、従来のスキル専用名（`fullstack`、`frontend`、`research`、`content` など）のいずれかです。対話式のプリセットプロンプトと、無人実行時のデフォルトである `all` を上書きします。役割バンドルはスキル、DevTools ブラウザーの選択、コードインテリジェンスプロバイダー（`oma-code`）を初期化し、`.agents/oma-config.yaml` のトップレベル `preset:` として保存されて `oma update` が再適用します。従来名はスキルだけを選び、`preset:` としては保存されません。未知の名前、空の値、`custom` はインストール前に失敗し、個別に選ぶ場合は対話式の Custom メニューを使います。ランタイムの共有ファイル、ワークフローとエージェント定義、フック、保持されているスキルはそのまま残ります。一時的に 1 つのスキルの指示だけをロードする方法は、[セットアップを選ぶ](../getting-started/choose-setup.md) を参照してください。
 
 対話式インストーラーは選択したプロバイダー設定を `.agents/oma-config.yaml` に書き込みます。ブラウザー DevTools の選択と `oma memory keys` の vault 参照も同じ規則に従い、CLI ベンダーの選択と `oma model propose --write` は `oma-config.yaml` がない場合に同じ規則に従います。プロバイダーフラグで web-search、code-intelligence、semantic-memory の連携先を選び、そのプロバイダーを選択した場合は `--honcho-url` と `--honcho-workspace` で Honcho メモリサービスを設定します。インストール中に確認を求められた場合はルートの `-y, --yes` フラグが適用されます。
 
@@ -197,15 +197,17 @@ oma update mcp [-y | --yes] [--ci] [--all] [--vendor <vendors>] [--preset <name>
 | フラグ | 短縮形 | 説明 | デフォルト |
 |:-----|:------|:-----------|:--------|
 | `--force` | `-f` | 更新中にユーザーが変更した設定ファイルを上書きします。対象は `oma-config.yaml` と `mcp.json` です。このフラグを付けない場合、これらのファイルはそのまま残ります。`stack/` ディレクトリはフラグの有無にかかわらず保持します。 | `false` |
-| `--with-new-skills` | | 現在のインストール以降にレジストリへ追加されたスキルをインストールします。 | `false` |
+| `--with-new-skills` | | 現在のインストール以降にレジストリへ追加されたスキルをインストールします。省略時は保存済みのインストールプリセットに従います（`all` は新しいスキルを取り込み、厳選された役割バンドルは取り込みません）。 | 保存済みプリセットが `all` でない限り `false` |
 | `--ci` | | 非対話式 CI モードで実行します。確認プロンプトをすべて省略し、スピナーやアニメーションの代わりに通常のコンソール出力を使います。stdin を利用できない CI/CD パイプラインで必要です。 | `false` |
 | `--yes` | `-y` | プロンプトを省略します。`--all` または `--vendor` と組み合わせない限り、不足しているベンダーディレクトリは作成しません。 | `false` |
 | `--allow-downgrade` | | インストール済みのより新しいアセットを、この古い CLI のリリースで置き換えます。指定しない場合、`oma update` はまず CLI を更新して停止するか、アセットを書き込まずに、実行すべきコマンドを示してエラー終了します（対話実行では確認することもあります）。 | `false` |
 | `--all` | | 対応するプロジェクト対象ベンダーをすべて作成または更新します。 | `false` |
 | `--vendor <vendors>` | | `claude,qwen` のようなカンマ区切りのベンダー一覧を作成または更新します。 | 既存のベンダーディレクトリのみ |
-| `--preset <name>` | | 再適用して保存するインストールプリセット（`all`、`engineer`、`researcher`、`marketing`）。省略時は保存済み `preset:` を再読み込みし、`all` の場合は新しいスキルを保持し、厳選された役割バンドルの場合は保持しません。 | 保存済み `preset:`（なければなし） |
+| `--preset <name>` | | 再適用して保存するインストールプリセット（`all`、`engineer`、`researcher`、`marketing`）。省略時、`oma update` は新しいスキルの方針として保存済み `preset:` を再読み込みし、`oma update mcp` は保存済みのブラウザー選択がない場合にそのブラウザー初期値を再適用します。従来のスキル専用名はここでは受け付けません。 | 保存済み `preset:`（なければなし） |
 
 `oma update mcp` はブラウザー MCP サーバーを選択するときも同じ `--yes`、`--ci`、`--all`、`--vendor`、`--preset` 制御を使います。`--force` と `--with-new-skills` は使いません。
+
+保存済み（または今回指定した）役割バンドルは、`--with-new-skills` が省略されたときの `oma update` における新しいスキルの方針も決めます。`all` はリリースで追加されたスキルを取り込みますが、厳選されたバンドル（`engineer`、`researcher`、`marketing`）は取り込みません。明示的に `--with-new-skills` を渡すと、どのバンドルでも新しいリリーススキルをインストールします。
 
 **--force の動作:**
 - `oma-config.yaml` はレジストリのデフォルト値に置き換わります。

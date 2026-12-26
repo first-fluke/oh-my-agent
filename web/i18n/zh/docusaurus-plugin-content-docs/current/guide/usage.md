@@ -185,7 +185,7 @@ oma stats get
 - Claude Code -> `.claude/agents/*.md`
 - Codex CLI -> `.codex/agents/*.toml`
 - Qwen Code -> `.qwen/agents/*.md`，通过 Agent 工具的 `subagent_type` 选择
-- Antigravity CLI/IDE -> 通过 `agy` 使用 `oma agent spawn`
+- Antigravity CLI/IDE -> 使用会话当前模型时走 `invoke_subagent`（需要时配合 `define_subagent`）；固定模型或跨供应商派发时走 `oma agent spawn ... --vendor antigravity --model-id <model>`（经由 `agy acp`）
 
 跨供应商任务和 `model_preset: free` 使用 `oma agent spawn`。原生调度仍需通过[结果生命周期](./agent-results-and-resume.md)记录验证证据。
 

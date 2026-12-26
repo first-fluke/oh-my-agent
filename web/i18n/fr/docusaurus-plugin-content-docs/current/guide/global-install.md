@@ -13,6 +13,7 @@ Par défaut, `oma install` limite tout au répertoire du projet courant : la SSO
 | Aspect | Projet (`oma install`) | Globale (`oma install --global`, répertoire OMA par défaut) |
 |--------|------------------------|--------------------------------|
 | Emplacement de la SSOT | `<cwd>/.agents/` | `~/.oma/.agents/` |
+| Enveloppe de hooks | Par fournisseur `<cwd>/.<host>/hooks/oma-hook.sh` (autonome dans le dépôt) | Un seul `~/.oma/hooks/oma-hook.sh` partagé, référencé depuis la configuration globale de chaque hôte |
 | Compétences et workflows pour les outils | `<cwd>/.agents/skills/` | `~/.agents/skills/`, avec des liens vers `~/.oma/.agents/` |
 | Configurations des fournisseurs | `<cwd>/.claude/`, `<cwd>/.codex/`, etc. | `~/.claude/`, `~/.codex/`, etc. |
 | Fichier de verrouillage | `<cwd>/.agents/_install.lock` | `~/.oma/.agents/_install.lock` |
@@ -96,7 +97,7 @@ Une installation WSL et une installation PowerShell sont indépendantes. Pour un
 
 ### Garde cwd = HOME (mode projet)
 
-`oma link` et `oma update` (sans `--global`) refusent de s'exécuter lorsque le répertoire courant est votre HOME. En mode projet, `<cwd>/.claude/settings.json` serait `~/.claude/settings.json` — vos paramètres globaux de Claude Code — et le rendu à l'échelle du projet réécrirait ses commandes `$HOME/.claude/hooks/...` en `$CLAUDE_PROJECT_DIR/...`, ce qui casserait tous les hooks et la barre d'état dans les projets dépourvus de leur propre `.claude/hooks/`. Utilisez plutôt `oma link --global` / `oma update --global` pour l'installation globale, ou placez-vous d'abord dans un projet avec `cd`.
+`oma link` et `oma update` (sans `--global`) refusent de s'exécuter lorsque le répertoire courant est votre HOME. En mode projet, `<cwd>/.claude/settings.json` serait `~/.claude/settings.json` — vos paramètres globaux de Claude Code — et le rendu à l'échelle du projet réécrirait ses commandes `~/.oma/hooks/oma-hook.sh` en `$CLAUDE_PROJECT_DIR/...`, ce qui casserait tous les hooks et la barre d'état dans les projets dépourvus de leur propre `.claude/hooks/`. Utilisez plutôt `oma link --global` / `oma update --global` pour l'installation globale, ou placez-vous d'abord dans un projet avec `cd`.
 
 Si vous exécutez `oma install` (sans `--global`) alors que le répertoire courant est votre HOME, oma vous avertit :
 
@@ -158,6 +159,7 @@ Les données globales se trouvent par défaut sous `~/.oma`. Lorsque `OMA_HOME` 
 | Données | Emplacement |
 |---|---|
 | Définitions globales, configuration, métadonnées d'installation | `~/.oma/.agents/` |
+| Enveloppe globale partagée des hooks (`oma-hook.sh`) | `~/.oma/hooks/` |
 | Manifeste des plannings, environnement capturé, journaux d'exécution | `~/.oma/schedule/` |
 | Sauvegardes globales | `~/.oma/backup/` |
 | `oma-code` | `~/.oma/tools/oma-code/` |
