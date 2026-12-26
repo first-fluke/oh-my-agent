@@ -66,6 +66,14 @@ impl Tree {
         self.file().external_module_indicator().is_some()
     }
 
+    /// Could the compiler not read a statement that begins in this part or reaches into it? It reads from the front to
+    /// the back, so a mistake behind a place changes nothing about it.
+    pub fn has_mistake_in(&self, part: Range<u32>) -> bool {
+        let is_in = |one: Node| one.begin() < part.end && part.start < one.end();
+        let mut statements = self.root().children();
+        self.root().has_mistake() && statements.any(|one| is_in(one) && one.has_mistake())
+    }
+
     /// The smallest node that covers this place, with the space and the comments in front of it.
     pub fn around(&self, at: u32) -> Node<'_> {
         let behind = self.bytes(at) + 1;
@@ -102,6 +110,22 @@ impl Tree {
         let mut comments = comments.filter(|comment| covers(**comment, end));
         let comment = self.node(comments.next().copied());
         comment.below().find(ends).unwrap_or(self.node(None))
+    }
+
+    /// The text, or the piece of one, in which this place stands. Nothing for a place in a comment.
+    pub fn text_at(&self, at: u32) -> Node<'_> {
+        let found = tsrs_astnav::get_touching_token(self.file(), self.bytes(at));
+        let is_text = matches!(
+            found.kind(),
+            K::StringLiteral
+                | K::RegularExpressionLiteral
+                | K::NoSubstitutionTemplateLiteral
+                | K::TemplateHead
+                | K::TemplateMiddle
+                | K::TemplateTail
+                | K::JsxText
+        );
+        self.node(is_text.then_some(found))
     }
 
     /// The node of this tree that stands where that one does in another tree of the same text.
@@ -628,6 +652,31 @@ mod tests {
     }
 
     #[test]
+    fn a_place_in_a_text() {
+        let text = "/* é */ f(/* a1 */ \"a2 a3\", `a4 ${a5 /* a6 */} a7 ${1} a8`, /a9/, <b c=\"b1\">b2 // b3</b>);";
+        let tree = tree("a.tsx", text);
+        for (word, wanted) in [
+            ("a1", ""),
+            ("a2", "a2 a3"),
+            ("a3", "a2 a3"),
+            ("a4", "a4 "),
+            ("a5", ""),
+            ("a6", ""),
+            ("a7", " a7 "),
+            ("a8", " a8"),
+            ("a9", "/a9/"),
+            ("b1", "b1"),
+            ("b2", "b2 // b3"),
+            ("b3", "b2 // b3"),
+        ] {
+            let at = text[..text.find(word).unwrap()].encode_utf16().count();
+            let found = tree.text_at(u32::try_from(at).unwrap());
+            assert_eq!(found.text(), wanted, "{word}");
+            assert_eq!(found.is_missing(), wanted.is_empty(), "{word}");
+        }
+    }
+
+    #[test]
     fn what_covers_a_place() {
         let text = "const cart = { total: 1 };";
         let tree = tree("a.ts", text);
@@ -759,6 +808,19 @@ mod tests {
             let tree = tree("a.ts", text);
             assert_eq!(tree.root().has_mistake(), has_mistake, "{text}");
             assert!(!named(&tree, "c").has_mistake(), "{text}");
+        }
+        let text = "let a; f(b c); let d; g(e f); let h";
+        let tree = tree("a.ts", text);
+        let at = |word| u32::try_from(text.find(word).unwrap()).unwrap();
+        for (part, has_mistake) in [
+            (0..at(" f(b"), false),
+            (0..at("b c"), true),
+            (at("c)")..at("d;"), true),
+            (at("let d")..at("d;"), false),
+            (at("let d")..at("h"), true),
+            (at("let h")..at("h"), false),
+        ] {
+            assert_eq!(tree.has_mistake_in(part.clone()), has_mistake, "{part:?}");
         }
     }
 

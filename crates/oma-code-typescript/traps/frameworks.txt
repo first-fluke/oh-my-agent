@@ -96,15 +96,15 @@ import { cart } from "./cart"; // open:cart
 <style>.total { color: red; }</style>
 <b title="the total">the total</b>
 === src/page.mdx
-import { cart } from "./cart" {/* open:cart */}
+import { cart } from "./cart" // open:cart
 
-export const sum = cart.total {/* open:Cart/total open:cart */}
+export const sum = cart.total // open:Cart/total open:cart
 
 The total is {cart.total}. {/* open:Cart/total open:cart */}
 
 <b title={cart.total}>the total</b> {/* open:Cart/total open:cart */}
 === src/shown.mdx
-import { cart } from "./cart" {/* open:cart */}
+import { cart } from "./cart" // open:cart
 
 {cart.total} {/* open:Cart/total open:cart */}
 

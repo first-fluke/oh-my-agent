@@ -1,0 +1,142 @@
+=== package.json
+{ "name": "shop" }
+=== tsconfig.json
+{
+  "compilerOptions": {
+    "strict": true, "module": "esnext", "moduleResolution": "bundler", "target": "es2022", "types": [], "noEmit": true
+  }
+}
+=== src/cart.ts
+export interface Cart { total: number; } // is:Cart/total is:Cart
+export const cart: Cart = { total: 1 }; // use:Cart/total use:Cart is:cart
+=== src/page.mdx
+---
+title: cart.total
+---
+import { cart } from "./cart" // open:cart
+// What a cart has in total.
+export const label = "a cart and its total", all = {
+
+  sum: cart.total // open:Cart/total open:cart
+}
+
+{/* A cart has a total.
+
+It is cart.total. */}
+
+The total of a cart is `{cart.total}` or \{cart.total} or {cart.total}. {/* open:Cart/total open:cart */}
+{/* cart.total */} {cart /* total */} {/* open:cart */}
+
+```ts
+import { cart } from "./cart"; {cart.total}
+```
+
+<b title="a cart and its total">the total of a cart</b>
+<cart total="1" {/* cart.total */} />
+<Row title="cart" total={1} /> {/* open:Cart/total open:cart */}
+<Row {...cart} sum={cart.total} /> {/* open:Cart/total open:cart */}
+=== src/broken.mdx
+import { cart } from "./cart" // open:cart
+
+{/* This is the total of a cart in any case. */}
+{(/* This can be a cart.total. */ } {/* open:Cart/total open:cart */}
+=== src/Page.astro
+<!-- The total of a cart. -->
+---
+// The total of a cart.
+import { cart } from "./cart"; // open:cart
+const label = "a cart and its total";
+---
+<b title="the total of a cart" total="1">{/* cart.total */} the total of a cart</b>
+<Row total="1" sum={cart.total} /> <!-- open:Cart/total open:cart -->
+<script>
+  // The total of a cart.
+  import { cart } from "./cart"; // open:cart
+  const label = "a cart and its total", sum = cart.total; // open:Cart/total open:cart
+</script>
+=== src/Page.svelte
+<script lang="ts">
+  // The total of a cart.
+  import { cart } from "./cart"; // open:cart
+  const label = "a cart and its total";
+</script>
+<b title="the total of a cart" total="1">the total of a cart</b>
+{#if cart.total > 1}the total{:else}a cart{/if} <!-- open:Cart/total open:cart -->
+<Row title="the total of {cart} in total" /> <!-- open:cart -->
+<Row total="1" /> <!-- open:Cart/total -->
+<b class:total transition:cart /> <!-- open:Cart/total open:cart -->
+=== src/Page.vue
+<script setup lang="ts">
+// The total of a cart.
+import { cart } from "./cart"; // open:cart
+const label = "a cart and its total";
+</script>
+<template>
+  <b class="a cart with a total" title="the total">the total of a cart</b>
+  <b :title="cart /* the total of a cart */" /> <!-- open:cart -->
+</template>
+=== src/typed.mdx
+import { cart } from "./cart" // open:cart
+
+{/** @typedef {import("./cart").Cart} Props */} {/* open:Cart */}
+{/**
+  * What a cart has in total.
+  * @typedef Sums
+  * @property {import("./cart").Cart} one open:Cart
+  */}
+
+export const sum = () =>
+
+  cart.total // open:Cart/total open:cart
+
+Here is a ` with
+<b title={cart.total} /> {/* open:Cart/total open:cart */}
+behind it, and one more ` in the total of a cart.
+
+`One of
+<b>the total</b> of {cart.total}` and {cart.total} {/* open:Cart/total open:cart */}
+
+<Row column="total" /> {/* open:Cart/total */}
+<Row column="the total" title='of a cart' />
+<cart-view total="1" /> {/* open:Cart/total */}
+<cart class="total" slot="a total" title="cart">the total</cart>
+=== src/Typed.astro
+---
+import { cart } from "./cart"; // open:cart
+---
+<Row column="total" /> <!-- open:Cart/total -->
+<Row column="the total" title='of a cart' />
+<cart-view total={1} /> <!-- open:Cart/total -->
+<b is="cart-view" total="1" /> <!-- open:Cart/total -->
+<b slot="total" /> <!-- open:Cart/total -->
+<cart class="total" title="cart">the total</cart>
+{cart && <b title="the total">of a cart</b>} <!-- open:cart -->
+{1 && <b title="the total">of a cart</b>}
+{1 && <script>
+  import * as all from "./cart";
+  const sum = all.cart.total; // open:Cart/total open:cart open:Cart
+</script>}
+=== src/Typed.svelte
+<script lang="ts" generics="T extends Cart"> // open:Cart
+  import type { Cart } from "./cart"; // open:Cart
+  interface $$Slots { default: Cart } // open:Cart
+  let { one }: { one: T } = $props();
+</script>
+<slot total={1} /> <!-- open:Cart/total -->
+<slot total="1" /> <!-- open:Cart/total -->
+<Row column="total" /> <!-- open:Cart/total -->
+<Row column="the total" title='of a cart' />
+<cart-view total={1} /> <!-- open:Cart/total -->
+<cart class="total" title="cart">the total</cart>
+<b title="{one["total"]} of a cart" /> <!-- open:Cart/total -->
+<b title="the {one ? "total" : "one"} of a cart" total="1" /> <!-- open:Cart/total -->
+<b
+  // It's one of the texts.
+  title="{one.total}" /> <!-- open:Cart/total -->
+<b title={one.total}>It's another one</b> <!-- open:Cart/total -->
+=== src/Broken.astro
+---
+import { cart } from "./cart"; // open:cart
+/* This has no end.
+---
+<b title={cart.total} /> <!-- open:Cart/total open:cart -->

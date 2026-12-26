@@ -757,6 +757,16 @@ fn references_in_files_of_frameworks() {
     check(include_str!("../traps/frameworks.txt"), false);
 }
 
+/// A word in a comment or in a text is no name, in no part of such a file. An attribute of an element is one of the
+/// browser, unless the repository says which elements there are. What holds for everyone can be called in a text, too.
+#[test]
+fn references_beside_the_texts_of_pages() {
+    check(include_str!("../traps/pages.txt"), false);
+    check(include_str!("../traps/pages-run.txt"), false);
+    check(include_str!("../traps/pages-told.txt"), false);
+    check(include_str!("../traps/pages-described.txt"), false);
+}
+
 /// Tools can load modules without import statements. The type behind an untyped lookup stays open.
 #[test]
 fn references_through_a_collection_of_modules() {

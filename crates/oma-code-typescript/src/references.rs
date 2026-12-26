@@ -34,8 +34,9 @@ use crate::statements::DEFAULT;
 use crate::subject::{Source, Subject, passed_module};
 use crate::tree::Node;
 use crate::ways::{Followed, Ways};
-use crate::{alone, mixed, packages, parts, templates};
+use crate::{alone, packages, parts, templates};
 
+mod pages;
 mod unimported;
 
 /// What is loaded, one step after the other.
@@ -333,7 +334,7 @@ impl<'q> Search<'q> {
     /// What the file with a declaration says by itself about the places in it.
     fn alone(&self, compiler: &mut Compiler, subject: &Subject) -> Result<Known, Failure> {
         let names = Names::alone(&subject.file, &subject.name);
-        let (mut places, _) = self.places(subject, &names);
+        let mut places = self.places(subject, &names);
         if subject.is_hidden() {
             let file = compiler.tree_of(&subject.file)?;
             let home = |end| alone::home(file.tree.name_at(end));
@@ -455,7 +456,8 @@ impl<'q> Search<'q> {
 
         let around = self.around(compiler)?;
         let names = self.names(around, subject, &past)?;
-        let (mut wanted, mut mixed) = self.places(subject, &names);
+        let mut wanted = self.places(subject, &names);
+        let mut mixed = self.pages(compiler, around, &names)?;
         mixed.extend(self.unimported(compiler, &names)?);
         if stays {
             // What the file says by itself is certain.
@@ -725,26 +727,13 @@ impl<'q> Search<'q> {
         Ok(Some(narrowed))
     }
 
-    /// All places with one of the names, except for the declaration itself, and those that load its module. Those in
-    /// files of frameworks are open.
-    fn places(&self, subject: &Subject, names: &Names) -> (Places, Vec<Open>) {
-        let (mut places, mut open) = (Places::new(), Vec::new());
-        for file in names.files.difference(&names.unimported) {
+    /// All places with one of the names, except for the declaration itself, and those that load its module. For those
+    /// in files of frameworks see [`pages`](Self::pages).
+    fn places(&self, subject: &Subject, names: &Names) -> Places {
+        let mut places = Places::new();
+        for file in names.files.iter().filter(|file| !is_mixed(file)) {
             let text = self.texts.text(file);
             let loads = names.loads.get(file).into_iter().flatten();
-            if is_mixed(file) {
-                let message = "only the compiler of the framework understands this file";
-                let mut found = mixed::places(file, text.as_str(), &names.of(file));
-                let defaults = names.defaults(file, text.as_str());
-                found.retain(|at, name| *name != DEFAULT || defaults.contains(at));
-                let loads = loads.map(|load| text.from_utf16(load.path.start));
-                let all: BTreeSet<_> = found.into_keys().chain(loads).collect();
-                for at in all {
-                    let at = text.position(at);
-                    open.push(Open::at(file.clone(), at, Why::Undecided, message));
-                }
-                continue;
-            }
             let mut found: Vec<_> = loads.map(|load| load.path.clone()).collect();
             for name in names.of(file) {
                 let units = u32::try_from(name.encode_utf16().count()).unwrap_or(u32::MAX);
@@ -766,7 +755,7 @@ impl<'q> Search<'q> {
                 places.insert(file.clone(), found);
             }
         }
-        (places, open)
+        places
     }
 
     /// The projects with these configs and files, with as much of each as this step needs.

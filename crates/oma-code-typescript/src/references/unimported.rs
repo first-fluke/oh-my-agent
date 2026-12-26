@@ -4,7 +4,7 @@
 //! or imports itself, once that is written as a module. All others are open.
 
 use std::cell::RefCell;
-use std::collections::{BTreeSet, HashMap, HashSet};
+use std::collections::{HashMap, HashSet};
 
 use oma_code_core::{Open, ProjectPath, Refusal, Why};
 
@@ -12,12 +12,12 @@ use super::Search;
 use crate::doubt::is_element;
 use crate::engine::Failure;
 use crate::judge::{Places, SUPPLIED, is_label};
-use crate::mixed;
+use crate::mixed::Reach;
 use crate::names::Names;
 use crate::pinned::{Kind, Part, symbols};
 use crate::program::{Checker, Compiler, File, Reply, Symbol};
 use crate::role::{Role, import_path, is_component};
-use crate::statements::{DEFAULT, in_name};
+use crate::statements::in_name;
 use crate::tree::{At, Node};
 
 impl Search<'_> {
@@ -27,34 +27,18 @@ impl Search<'_> {
         compiler: &mut Compiler,
         names: &Names,
     ) -> Result<Vec<Open>, Failure> {
-        let (mut open, mut homes) = (BTreeSet::new(), HashMap::new());
-        let mut places = Places::new();
-        for file in &names.unimported {
-            let text = self.texts.text(file);
-            let mut called = names.of(file);
-            called.remove(DEFAULT);
-            let found = mixed::places(file, text.as_str(), &called);
-            let Some(modules) = mixed::modules(file, &text, &found) else {
-                open.extend(found.into_keys().map(|at| (file, at)));
-                continue;
-            };
-            let found = found.into_iter().map(|(at, name)| {
-                let begin = text.to_utf16(at);
-                let units = u32::try_from(name.encode_utf16().count()).unwrap_or(u32::MAX);
-                begin..begin + units
-            });
-            let found: Vec<_> = found.collect();
-            for module in modules {
-                compiler.write(&module.path, &module.text);
-                homes.insert(module.path.clone(), file);
-                places.insert(module.path, found.clone());
-            }
-        }
-        if !places.is_empty() {
-            compiler.load_alone(places.keys().cloned().collect())?;
+        let reach = Reach {
+            elements: true,
+            everyone: names.for_everyone,
+        };
+        let pages = self.write_pages(compiler, names.unimported.iter(), names, reach);
+        // What a tool brings in is no attribute, so nothing is in none of the modules.
+        let mut open = pages.unread;
+        if !pages.places.is_empty() {
+            compiler.load_alone(pages.places.keys().cloned().collect())?;
             let checker = Checker::new(compiler, &compiler.programs()[0]);
-            for (module, begin) in unsaid(checker, &places)? {
-                let file = homes[&module];
+            for (module, begin) in unsaid(checker, &pages.places)? {
+                let file = pages.homes[&module];
                 open.insert((file, self.texts.text(file).from_utf16(begin)));
             }
         }

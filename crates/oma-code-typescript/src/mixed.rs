@@ -7,16 +7,44 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Range;
 
-use oma_code_core::{Language, ProjectPath, Word};
+use oma_code_core::{Language, ProjectPath, SourceText, Word};
 
 use crate::references::is_end_of_text;
 use crate::statements::{DEFAULT, Reader, Token, defaults_in};
 
 mod attributes;
+mod markdown;
 mod module;
+mod page;
 
-use attributes::{attributes, bound, name_of};
-pub use module::modules;
+pub use attributes::can_run;
+use attributes::{Attribute, attributes, bound, end_of_comment, end_of_quote, name_of};
+pub use module::Modules;
+
+/// Who knows the symbol of a question without an import.
+#[derive(Debug, Clone, Copy)]
+pub struct Reach {
+    /// The elements of a browser: the repository says something about them and their attributes, so a name of this one
+    /// can be among them.
+    pub elements: bool,
+    /// Everyone, so also the code that a browser takes from the text of an attribute: `onclick="total()"`.
+    pub everyone: bool,
+}
+
+/// A file as modules that TypeScript can read. `names` are those that the question is about, by their places.
+/// Nothing when somebody has to know more than the framework to read the file.
+pub fn modules<'n>(
+    path: &ProjectPath,
+    source: &SourceText,
+    names: &'n BTreeMap<usize, &'n str>,
+    reach: Reach,
+) -> Option<Modules<'n>> {
+    match path.extension()? {
+        "vue" => module::vue(path, source, names, reach),
+        "astro" | "mdx" | "svelte" => page::page(path, source, names, reach),
+        _ => None,
+    }
+}
 
 /// Where one of these names stands in code, and which one it is.
 pub fn places<'n>(
@@ -95,7 +123,8 @@ fn is_attribute(before: &str) -> bool {
 }
 
 /// Does the quotation mark between these two texts end code, although everywhere else it ends a text for people? In
-/// Vue it does so in `:title="cart.total"` and `v-if="cart.total"`, and in a style in `v-bind("cart.total")`.
+/// Vue it does so in `:title="cart.total"` and `v-if="cart.total"`, and in a style in `v-bind("cart.total")`. A browser
+/// runs `onclick="sum = total"`.
 fn is_end_of_code(before: &str, behind: &str) -> bool {
     let mark = behind.chars().next().unwrap_or_default();
     let Some((front, _)) = before.rsplit_once(mark) else {
@@ -110,7 +139,8 @@ fn is_end_of_code(before: &str, behind: &str) -> bool {
     // In `@click="mode='the total'"` the text for people stands inside of the code.
     let is_bound = |name: &str| {
         let signs = [':', '@', '#', '.'];
-        let is_bound = name.starts_with(signs) || name.starts_with("v-") || is_generic(name);
+        let is_word = ["v-", "on"].iter().any(|word| name.starts_with(word));
+        let is_bound = name.starts_with(signs) || is_word || is_generic(name);
         is_bound && !name.contains(['"', '\''])
     };
     front.ends_with("v-bind(") || name.is_some_and(is_bound)
@@ -123,6 +153,7 @@ fn is_generic(attribute: &str) -> bool {
 
 /// The parts that are code: scripts, tags with their attributes, and what stands in `{braces}`.
 pub fn code(path: &ProjectPath, text: &str) -> Vec<Range<usize>> {
+    let is_svelte = path.extension() == Some("svelte");
     let mut found = Vec::new();
     for part in pieces(path, text) {
         let piece = &text[part.clone()];
@@ -134,12 +165,17 @@ pub fn code(path: &ProjectPath, text: &str) -> Vec<Range<usize>> {
             continue;
         }
         // `lang` and `setup` in such a tag are no names, but `<style define:vars={{ total }}>` has some.
-        let begin = tag(text, part.start);
-        for one in attributes(text, part.start..begin) {
-            let name = &text[one.name];
-            if is_generic(name) || name.starts_with("define:") {
-                found.extend(one.value);
-            }
+        let begin = tag(text, part.start, is_svelte);
+        for Attribute { name, value } in attributes(text, part.start..begin, is_svelte) {
+            let called = &text[name.clone()];
+            let is_code = |value: &Range<usize>| {
+                let value = &text[value.clone()];
+                is_generic(called)
+                    || value.starts_with(['{', '`'])
+                    || is_svelte && value.contains('{')
+            };
+            found.extend(called.starts_with('{').then_some(name));
+            found.extend(value.filter(is_code));
         }
         match is_script {
             true => found.push(begin..part.end),
@@ -151,11 +187,11 @@ pub fn code(path: &ProjectPath, text: &str) -> Vec<Range<usize>> {
 
 /// The same with whole scripts and styles, each with its tag.
 fn pieces(path: &ProjectPath, text: &str) -> Vec<Range<usize>> {
-    let is_markdown = path.extension() == Some("mdx");
+    let kind = path.extension().unwrap_or_default();
     let mut found = Vec::new();
     let mut at = 0;
     while at < text.len() {
-        let (end, is_code) = piece(text, at, is_markdown);
+        let (end, is_code) = piece(text, at, kind);
         if is_code {
             found.push(at..end);
         }
@@ -165,31 +201,21 @@ fn pieces(path: &ProjectPath, text: &str) -> Vec<Range<usize>> {
 }
 
 /// Where the piece ends that begins here, and whether it is code.
-fn piece(text: &str, at: usize, is_markdown: bool) -> (usize, bool) {
+fn piece(text: &str, at: usize, kind: &str) -> (usize, bool) {
     let rest = &text[at..];
     let behind = |from: usize, end: &str| match rest[from..].find(end) {
         Some(found) => at + from + found + end.len(),
         None => text.len(),
     };
-    if at == 0 && rest.starts_with("---") {
+    let is_front = at == 0 || kind == "astro" && has_no_code(&text[..at]);
+    if is_front && rest.starts_with("---") {
         // For Astro this is a script, elsewhere it has only data.
-        return (behind(3, "\n---"), !is_markdown);
+        return (behind(3, "\n---"), kind != "mdx");
     }
-    if is_markdown {
-        // Code to look at, not to run.
-        let marks = rest.len() - rest.trim_start_matches('`').len();
-        let mark = if rest.starts_with("~~~") {
-            "~~~"
-        } else {
-            &rest[..marks]
-        };
-        if !mark.is_empty() {
-            return (behind(mark.len(), mark), false);
-        }
-        let begins_line = at == 0 || text[..at].ends_with('\n');
-        if begins_line && (rest.starts_with("import") || rest.starts_with("export")) {
-            return (behind(0, "\n\n"), true);
-        }
+    if kind == "mdx"
+        && let Some(piece) = markdown::piece(text, at)
+    {
+        return piece;
     }
     let mut signs = rest.chars();
     match (signs.next(), signs.next()) {
@@ -197,7 +223,7 @@ fn piece(text: &str, at: usize, is_markdown: bool) -> (usize, bool) {
         (Some('<'), Some('!')) if rest.starts_with("<!--") => (behind(4, "-->"), false),
         (Some('<'), Some('!')) => (behind(2, ">"), false),
         (Some('<'), Some(next)) if next.is_alphabetic() || "/>".contains(next) => {
-            let end = tag(text, at);
+            let end = tag(text, at, kind == "svelte");
             let tag = &text[at..end];
             let inside = end - at;
             let tag_name = &text[name_of(text, at)];
@@ -216,7 +242,7 @@ fn piece(text: &str, at: usize, is_markdown: bool) -> (usize, bool) {
         }
         (Some(sign), _) => {
             let from = sign.len_utf8();
-            let next = rest[from..].find(['<', '{', '`', '~', '\n']);
+            let next = rest[from..].find(['<', '{', '`', '~', '\\', '\n']);
             match (sign, next) {
                 ('\n', _) => (at + 1, false),
                 (_, Some(next)) => (at + from + next, false),
@@ -227,17 +253,49 @@ fn piece(text: &str, at: usize, is_markdown: bool) -> (usize, bool) {
     }
 }
 
-/// The end of a tag. A `>` in the value of an attribute does not end it.
-fn tag(text: &str, begin: usize) -> usize {
+/// Are there only blanks and comments in this beginning of a page?
+fn has_no_code(text: &str) -> bool {
+    let mut rest = text.trim_start();
+    while let Some(comment) = rest.strip_prefix("<!--") {
+        rest = comment.split_once("-->").map_or("", |(_, rest)| rest);
+        rest = rest.trim_start();
+    }
+    rest.is_empty()
+}
+
+/// Where these words stand in this code. What is in brackets does not count, and no name behind a dot.
+fn outside<'c>(code: &'c str, words: &'c [&str]) -> impl Iterator<Item = Range<usize>> + 'c {
+    let (mut read, mut depth, mut is_member) = (Reader { text: code, at: 0 }, 0, false);
+    std::iter::from_fn(move || {
+        loop {
+            let token = read.token();
+            let is_name = std::mem::replace(&mut is_member, token == Token::Sign('.'));
+            match token {
+                Token::End => return None,
+                Token::Word(word) if depth == 0 && !is_name && words.contains(&word) => {
+                    return Some(read.at - word.len()..read.at);
+                }
+                Token::Sign('(' | '[' | '{') => depth += 1,
+                Token::Sign(')' | ']' | '}') => depth -= 1,
+                _ => {}
+            }
+        }
+    })
+}
+
+/// The end of a tag. A `>` in the value of an attribute does not end it. `is_svelte`: see [`end_of_quote`].
+fn tag(text: &str, begin: usize, is_svelte: bool) -> usize {
     let mut at = begin;
-    while let Some(next) = text[at..].find(['>', '"', '\'', '{']) {
+    while let Some(next) = text[at..].find(['>', '"', '\'', '{', '/']) {
         let sign = at + next;
         at = match text.as_bytes()[sign] {
             b'>' => return sign + 1,
             b'{' => braces(text, sign),
-            mark => match text[sign + 1..].find(char::from(mark)) {
-                Some(end) => sign + 1 + end + 1,
-                None => sign + 1,
+            b'/' => end_of_comment(text, sign).unwrap_or(sign + 1),
+            mark => match end_of_quote(text, sign + 1, char::from(mark), is_svelte) {
+                // Without a second one it is only a sign.
+                end if end == text.len() => sign + 1,
+                end => end + 1,
             },
         };
     }
@@ -317,6 +375,7 @@ mod tests {
             "<b class=\"a\" v-if='«total' v-for=\"a in «total\" @click = \"«total\" />",
             "<b :title=\"say('the total') + 'a' + «total\" #default=\"{ «total }\" />",
             "<b @click=\"mode='the total'\" @input='mode=\"the total\"' v-if=\"mode=='the total'\" />",
+            "<b onclick=\"a = «total\" title=\"a = total\" />",
             "<script setup total=\"a\" generic=\"T extends «total\"></script>",
             "<style>a { width: v-bind(\"cart.«total\"); height: v-bind('«total'); }</style>",
             "<template lang=\"pug\">\nb(title=\"the total\", :title=\"cart.«total\")\n</template>",
@@ -384,6 +443,16 @@ mod tests {
             "cart.astro",
             "color",
             "<style define:vars={{ «color, a: 1 }}>.a { color: var(--color); }</style>",
+        );
+        check_places(
+            "cart.astro",
+            "color",
+            "<script color=\"a color b\" set:html={«color} a=`${«color}` {«color}>«color</script>",
+        );
+        check_places(
+            "cart.svelte",
+            "color",
+            "<p><script color=\"a color b\" src=\"{«color}.js\" {...«color}>«color</script></p>",
         );
     }
 
