@@ -9,6 +9,7 @@ use rustc_hash::{FxHashMap, FxHashSet};
 use super::{Aim, Search, outermost, places};
 use crate::packages;
 use crate::paths;
+use crate::programs::Leads;
 use crate::syntax::arena::Arena;
 use crate::syntax::ast::{DirectiveKind, N};
 use crate::syntax::parser;
@@ -20,6 +21,8 @@ pub struct Listed<'w, 'a> {
     files: FxHashSet<&'w str>,
     /// The `lib` folders of the packages in the project.
     packages: &'w FxHashMap<&'a str, &'a str>,
+    /// What leads from one of these packages to another, as far as somebody has looked for leads.
+    pub between: Leads<'w, 'a>,
 }
 
 /// The address of a file in the project that the project does not list.
@@ -64,22 +67,44 @@ impl<'w, 'a> Listed<'w, 'a> {
         Listed {
             root: world.root(),
             files: files.filter(|path| path.ends_with(".dart")).collect(),
-            packages: world.own_packages(),
+            packages: &world.own_packages().folders,
+            between: Leads::new(world),
         }
     }
 
     /// The addresses in the text of this file that lead to none of the listed files.
     pub fn leads(&self, path: &ProjectPath, text: &str) -> Vec<Lead> {
-        let folder = format!("{}/{}", self.root, paths::folder(path.as_str()));
+        let file = self.absolute(path);
+        let folder = paths::folder(&file);
+        let package = self.between.package(&file);
         let mut leads = Vec::new();
         let mut add = |at: u32, uri: &str, is_part: bool| {
-            let path = self.path(uri, &folder);
-            leads.extend(path.map(|path| Lead {
-                at,
-                uri: uri.to_owned(),
-                path,
-                is_part,
-            }));
+            let Some(path) = self.path(uri, folder) else {
+                let name = uri
+                    .strip_prefix("package:")
+                    .and_then(|uri| uri.split('/').next());
+                if let Some(name) = name {
+                    self.between.note_outside(package, name);
+                }
+                return;
+            };
+            let inside = path.strip_prefix(self.root);
+            let Some(inside) = inside.and_then(|inside| inside.strip_prefix('/')) else {
+                // Nobody knows what that one needs.
+                self.between.note_outside(package, &path);
+                return;
+            };
+            if paths::folder(&path) != folder {
+                self.between.note(package, &path);
+            }
+            if !self.files.contains(inside) {
+                leads.push(Lead {
+                    at,
+                    uri: uri.to_owned(),
+                    path,
+                    is_part,
+                });
+            }
         };
         let arena = Arena::default();
         let header = parser::header(&arena, 0, text);
@@ -106,18 +131,23 @@ impl<'w, 'a> Listed<'w, 'a> {
         leads
     }
 
-    /// The absolute path of a file that lies in the project and is not listed.
+    fn absolute(&self, path: &ProjectPath) -> String {
+        format!("{}/{path}", self.root)
+    }
+
+    /// The absolute path that an address means. Nothing for one of a package that the project does not have.
     fn path(&self, uri: &str, folder: &str) -> Option<String> {
-        let path = if let Some(path) = uri.strip_prefix("package:") {
+        if let Some(path) = uri.strip_prefix("package:") {
             let (package, path) = path.split_once('/')?;
-            paths::join(self.packages.get(package)?, &paths::decoded(path))
+            let lib = self.packages.get(package)?;
+            Some(paths::join(lib, &paths::decoded(path)))
+        } else if let Some(path) = paths::from_uri(uri) {
+            Some(path)
         } else if uri.is_empty() || paths::has_scheme(uri) {
-            return None;
+            None
         } else {
-            paths::join(folder, &paths::decoded(uri))
-        };
-        let inside = path.strip_prefix(self.root)?.strip_prefix('/')?;
-        (!self.files.contains(inside)).then_some(path)
+            Some(paths::join(folder, &paths::decoded(uri)))
+        }
     }
 
     /// Goes where these addresses lead, also through each other, and looks for the names there.
@@ -151,30 +181,40 @@ impl<'w, 'a> Listed<'w, 'a> {
             });
             let mut files = Vec::new();
             for (path, there) in new.into_iter().zip(there) {
-                known.insert(path.to_owned(), there.is_some());
-                let file = there.flatten().filter(|file| {
+                let file = there.iter().flatten().filter(|file| {
                     !self.files.contains(file.as_str()) && world.own(path).is_some()
                 });
-                files.extend(file.filter(|file| seen.insert(file.clone())));
+                files.extend(file.filter(|file| seen.insert((*file).clone())).cloned());
+                known.insert(path.to_owned(), there);
             }
             let leads = std::mem::take(&mut waiting);
             for (from, lead) in leads
                 .iter()
                 .flat_map(|(from, leads)| leads.iter().map(move |lead| (from, lead)))
             {
-                if !known[&lead.path] && (lead.is_part || is_generated(&lead.uri)) {
-                    beside.missing.push(Missing {
-                        file: world.own_file(from),
-                        at: lead.at,
-                        uri: lead.uri.clone(),
-                        is_part: lead.is_part,
-                    });
+                let package = self.between.package(&self.absolute(from));
+                match &known[&lead.path] {
+                    Some(Some(file)) => self.between.note(package, &self.absolute(file)),
+                    Some(None) => self.between.note_outside(package, &lead.path),
+                    None if lead.is_part || is_generated(&lead.uri) => {
+                        beside.missing.push(Missing {
+                            file: world.own_file(from),
+                            at: lead.at,
+                            uri: lead.uri.clone(),
+                            is_part: lead.is_part,
+                        });
+                    }
+                    None => {}
                 }
             }
             let looked = world.context.look_into(&files, |path, text| {
                 let text = text.as_str();
                 let mut leads = self.leads(path, text);
-                leads.retain(|lead| known.get(&lead.path) != Some(&true));
+                // What lies there itself is noted already, and what a link leads to is not.
+                leads.retain(|lead| match known.get(&lead.path) {
+                    Some(Some(Some(file))) => self.absolute(file) != lead.path,
+                    _ => true,
+                });
                 let places = places(names, text);
                 (!places.is_empty() || !leads.is_empty()).then_some((places, leads))
             })?;
@@ -227,6 +267,9 @@ impl<'a> Search<'_, 'a> {
         let around = self.kin.wanted.first().map(|one| outermost(one));
         let is_hidden = self.name.starts_with('_') && !self.has_label
             || around.is_some_and(|around| around.name().starts_with('_'));
+        if let Some(extension) = self.extension.filter(|_| one.is_part) {
+            return project.sees(one.file, extension, home);
+        }
         match self.aim {
             Aim::Local => false,
             _ if is_hidden => one.is_part && project.may_belong(one.file, home),

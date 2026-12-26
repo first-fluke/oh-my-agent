@@ -9,7 +9,7 @@ use memchr::memmem;
 use oma_code_core::{Answer, Context, Found, ProjectPath, SourceText, parallel};
 use rustc_hash::FxHashMap;
 
-use crate::packages;
+use crate::packages::{self, OwnPackages};
 use crate::paths;
 use crate::sdk;
 use crate::syntax::arena::Arena;
@@ -147,7 +147,7 @@ pub struct World<'a> {
     seen: RefCell<Vec<F<'a>>>,
     by_path: RefCell<FxHashMap<&'a str, F<'a>>>,
     files: OnceCell<Vec<ProjectPath>>,
-    own_packages: OnceCell<FxHashMap<&'a str, &'a str>>,
+    own_packages: OnceCell<OwnPackages<'a>>,
     /// The `lib` folder of the SDK that somebody named, and of the one that was found.
     named_sdk: Option<&'a str>,
     found_sdk: OnceCell<Option<&'a str>>,
@@ -333,8 +333,8 @@ impl<'a> World<'a> {
         self.files.get_or_init(|| found(self.context.files()))
     }
 
-    /// The `lib` folders of the packages in the project, by their names.
-    pub fn own_packages(&self) -> &FxHashMap<&'a str, &'a str> {
+    /// The packages in the project.
+    pub fn own_packages(&self) -> &OwnPackages<'a> {
         self.own_packages.get_or_init(|| packages::own(self))
     }
 

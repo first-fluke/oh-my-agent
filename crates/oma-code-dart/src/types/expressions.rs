@@ -268,8 +268,11 @@ impl<'a> Types<'_, 'a> {
         let ty = self.value(target);
         let look = self.used(ty, name.word(), node);
         if matches!(look, Look::Nobody | Look::Dynamic) && self.may_be_narrower(target) {
-            let text = "what stands in front of {} is tested near by, which can change its type";
-            return Look::Unknown(Doubt::undecided(text, name.word()));
+            let text = "{} stands on a value of type dynamic that is tested near by";
+            return Look::Unknown(match look {
+                Look::Nobody => Doubt::narrowed(name.word()),
+                _ => Doubt::undecided(text, name.word()),
+            });
         }
         look
     }
@@ -352,7 +355,7 @@ impl<'a> Types<'_, 'a> {
             Look::Found(member) => self.read_of(member),
             Look::Given(_, ty) | Look::Implied(ty) => ty,
             Look::Dynamic => Ty::Dynamic,
-            Look::Nobody => Ty::Unknown(Doubt::missing("{} is not found", name)),
+            Look::Nobody => Ty::Unknown(Doubt::nobody(name)),
             Look::Unknown(doubt) => Ty::Unknown(doubt),
         }
     }

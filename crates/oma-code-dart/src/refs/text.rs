@@ -14,7 +14,8 @@ use crate::world::F;
 impl<'a> Search<'_, 'a> {
     /// `#name` can stand for everything with this name.
     pub(super) fn by_symbol(&mut self, number: usize, node: N<'a>) -> Result<bool, Doubt<'a>> {
-        if !self.can_be_named(number, node) {
+        let is_member = !matches!(self.aim, Aim::Parameter);
+        if is_member && names_a_parameter(node) || !self.can_be_named(number, node) {
             return Ok(false);
         }
         let text = "#{} can stand for everything with this name";
@@ -141,6 +142,23 @@ impl<'a> Search<'_, 'a> {
         let place = &self.symbol.place;
         is_known.then(|| Open::at(place.path.clone(), place.at, doubt.why, doubt.to_string()))
     }
+}
+
+/// Is it a key in the last argument of `Invocation.method(#call, [], {#name: value})`?
+fn names_a_parameter(name: N) -> bool {
+    let mut around = name.ancestors();
+    let mut next = || around.next();
+    let (Some(symbol), Some(entry), Some(_), Some(call)) = (next(), next(), next(), next()) else {
+        return false;
+    };
+    let is_key = matches!(entry.kind, Kind::Entry { key, .. } if key == symbol);
+    let Kind::Call { callee, .. } = call.kind else {
+        return false;
+    };
+    let is_method = |name: N| matches!(name.word(), "method" | "genericMethod");
+    is_key
+        && matches!(callee.kind, Kind::Member { target, name, .. }
+            if target.word() == "Invocation" && is_method(name))
 }
 
 /// Is it `Symbol('name')`?

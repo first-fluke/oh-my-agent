@@ -2,7 +2,7 @@
 
 use std::cell::OnceCell;
 
-use oma_code_core::parallel;
+use oma_code_core::{ProjectPath, parallel};
 use rustc_hash::{FxHashMap, FxHashSet};
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -66,6 +66,8 @@ pub struct Packages<'a> {
     sdk: FxHashMap<&'a str, Option<F<'a>>>,
     /// The `lib` folder of the SDK in the Flutter that wrote the configuration.
     flutter_sdk: Option<&'a str>,
+    /// What each package needs.
+    needs: OnceCell<FxHashMap<String, Vec<String>>>,
     /// Packages that need one of the project, themselves or through others.
     back: OnceCell<FxHashSet<&'a str>>,
 }
@@ -118,7 +120,7 @@ impl<'a> Packages<'a> {
     pub fn folder(&mut self, world: &World<'a>, name: &str) -> Option<&'a str> {
         let Some((&name, &folder)) = self.folders.get_key_value(name) else {
             // Without `pub get` the packages of the project itself are still known.
-            return world.own_packages().get(name).copied();
+            return world.own_packages().folders.get(name).copied();
         };
         if !self.looked_up.insert(name) {
             return Some(folder);
@@ -156,6 +158,33 @@ impl<'a> Packages<'a> {
         self.has(name).is_none().then_some(name)
     }
 
+    /// The packages that one needs, by what `pub get` wrote.
+    pub fn needs(&self, world: &World<'a>, name: &str) -> &[String] {
+        let all = self.needs.get_or_init(|| self.find_needs(world));
+        all.get(name).map_or(&[], Vec::as_slice)
+    }
+
+    fn find_needs(&self, world: &World<'a>) -> FxHashMap<String, Vec<String>> {
+        let mut needs = FxHashMap::default();
+        for config in &self.configs {
+            let graph = world.file(&paths::join(
+                paths::folder(config.path),
+                "package_graph.json",
+            ));
+            if let Ok(graph) = serde_json::from_str::<Graph>(world.text(graph)) {
+                needs.extend(graph.packages.into_iter().map(|p| (p.name, p.dependencies)));
+            }
+        }
+        for (name, folder) in &self.folders {
+            if !needs.contains_key(*name) {
+                // An older pub writes no graph.
+                let pubspec = world.file(&paths::join(folder, "../pubspec.yaml"));
+                needs.insert((*name).to_owned(), needs_in(&says(world, pubspec)));
+            }
+        }
+        needs
+    }
+
     /// Can a package outside of the project export something of ours? Only when it needs, itself or through others, a
     /// package that lies in the project.
     pub fn leads_back(&self, world: &World<'a>, file: F<'a>) -> bool {
@@ -167,34 +196,15 @@ impl<'a> Packages<'a> {
     }
 
     fn find_back(&self, world: &World<'a>) -> FxHashSet<&'a str> {
-        let mut needs: FxHashMap<String, Vec<String>> = FxHashMap::default();
-        for config in &self.configs {
-            let graph = world.file(&paths::join(
-                paths::folder(config.path),
-                "package_graph.json",
-            ));
-            if let Ok(graph) = serde_json::from_str::<Graph>(world.text(graph)) {
-                needs.extend(graph.packages.into_iter().map(|p| (p.name, p.dependencies)));
-            }
-        }
         let is_ours = |folder: &str| world.own(folder).is_some();
         let (ours, others): (Vec<_>, Vec<_>) =
             self.folders.iter().partition(|(_, folder)| is_ours(folder));
         let mut found: FxHashSet<&str> = ours.iter().map(|(name, _)| **name).collect();
-        for (name, folder) in &others {
-            if !needs.contains_key(**name) {
-                // An older pub writes no graph.
-                let pubspec = world.file(&paths::join(folder, "../pubspec.yaml"));
-                needs.insert((**name).to_owned(), needs_in(&says(world, pubspec)));
-            }
-        }
         loop {
             let before = found.len();
             for (name, _) in &others {
-                let leads = needs
-                    .get(**name)
-                    .is_some_and(|needs| needs.iter().any(|need| found.contains(need.as_str())));
-                if leads {
+                let mut needs = self.needs(world, name).iter();
+                if needs.any(|need| found.contains(need.as_str())) {
                     found.insert(name);
                 }
             }
@@ -296,18 +306,25 @@ fn needs_in(pubspec: &Option<yaml::Node>) -> Vec<String> {
 }
 
 fn listed_in(pubspec: &Option<yaml::Node>, key: &str) -> Vec<String> {
-    let needs = pubspec.as_ref().and_then(|says| says.get(key));
-    let names = needs.into_iter().flat_map(|needs| needs.entries());
-    names
-        .filter_map(|(name, _)| name.text().map(str::to_owned))
-        .collect()
+    let needs = entries(pubspec, key);
+    needs.map(|(name, _)| name.to_owned()).collect()
+}
+
+/// The names in a part of a `pubspec.yaml`, and what it says about each.
+fn entries<'n>(
+    pubspec: &'n Option<yaml::Node>,
+    key: &str,
+) -> impl Iterator<Item = (&'n str, &'n yaml::Node)> {
+    let part = pubspec.as_ref().and_then(|says| says.get(key));
+    let entries = part.into_iter().flat_map(yaml::Node::entries);
+    entries.filter_map(|(name, says)| Some((name.text()?, says)))
 }
 
 /// These packages, and what they need, as far as packages of the project say it.
 fn with_needs(world: &World, mut waiting: Vec<String>) -> FxHashSet<String> {
     let mut needed = FxHashSet::default();
     while let Some(name) = waiting.pop() {
-        if let Some(lib) = world.own_packages().get(name.as_str())
+        if let Some(lib) = world.own_packages().folders.get(name.as_str())
             && !needed.contains(&name)
         {
             let pubspec = world.file(&paths::join(lib, "../pubspec.yaml"));
@@ -377,21 +394,96 @@ fn listed(list: &str, name: &str) -> Vec<String> {
     paths
 }
 
-/// The packages in the project, by the name in their pubspec.yaml.
-pub fn own<'a>(world: &World<'a>) -> FxHashMap<&'a str, &'a str> {
+/// Can others have this package? `pub` publishes none that says `publish_to: none`, and none without a version.
+fn is_published(pubspec: &yaml::Node) -> bool {
+    pubspec.value("publish_to") != Some("none") && pubspec.value("version").is_some()
+}
+
+/// The packages in the project.
+#[derive(Default)]
+pub struct OwnPackages<'a> {
+    pub all: Vec<Own<'a>>,
+    /// The `lib` folder of each, by its name.
+    pub folders: FxHashMap<&'a str, &'a str>,
+}
+
+/// A package in the project, as its `pubspec.yaml` describes it.
+pub struct Own<'a> {
+    pub name: &'a str,
+    pub folder: &'a str,
+    /// The packages that it needs, and those that only its tests and tools need.
+    pub needs: Vec<Need<'a>>,
+    pub needs_too: Vec<Need<'a>>,
+    pub is_published: bool,
+}
+
+/// A package that another one needs.
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+pub struct Need<'a> {
+    pub name: &'a str,
+    /// It is known to come from a server or from an SDK. One from a folder or a repository can need whatever lies there.
+    pub is_hosted: bool,
+}
+
+impl<'a> Need<'a> {
+    /// One of which only the name is known.
+    pub fn of(name: &'a str) -> Self {
+        Need {
+            name,
+            is_hosted: false,
+        }
+    }
+}
+
+pub fn own<'a>(world: &World<'a>) -> OwnPackages<'a> {
     let files = world.files().iter();
     let pubspecs: Vec<_> = files.filter(|path| path.name() == "pubspec.yaml").collect();
     let context = world.context;
-    let names = parallel(&pubspecs, |_, path| {
-        let says = yaml::read(context.read(path).ok()?.as_str())?;
-        says.value("name").map(str::to_owned)
+    let read = parallel(&pubspecs, |_, path| {
+        let read = |path: &ProjectPath| yaml::read(context.read(path).ok()?.as_str());
+        let says = read(path);
+        let value = |key| says.as_ref()?.value(key);
+        let name = value("name")?.to_owned();
+        let overrides = path.folder().join("pubspec_overrides.yaml").ok();
+        let overrides = overrides.and_then(|path| read(&path));
+        let listed = |says, key| -> Vec<(String, bool)> {
+            let needs = entries(says, key).map(|(name, how)| {
+                let is_hosted = ["path", "git"].iter().all(|way| how.get(way).is_none());
+                (name.to_owned(), is_hosted)
+            });
+            needs.collect()
+        };
+        let needs = [
+            listed(&says, "dependencies"),
+            listed(&says, "dependency_overrides"),
+            listed(&overrides, "dependency_overrides"),
+        ];
+        let needs = [needs.concat(), listed(&says, "dev_dependencies")];
+        Some((name, needs, says.as_ref().is_some_and(is_published)))
     });
-    let mut packages = FxHashMap::default();
-    for (path, name) in pubspecs.into_iter().zip(names) {
-        let Some(name) = name else { continue };
+    let mut packages = OwnPackages::default();
+    for (path, read) in pubspecs.into_iter().zip(read) {
+        let Some((name, needs, is_published)) = read else {
+            continue;
+        };
+        let name = world.arena.text(&name);
         let folder = paths::folder(world.own_file(path).path);
         let lib = world.arena.text(&paths::join(folder, "lib"));
-        packages.entry(world.arena.text(&name)).or_insert(lib);
+        packages.folders.entry(name).or_insert(lib);
+        let [needs, needs_too] = needs.map(|needs| {
+            let needs = needs.into_iter().map(|(name, is_hosted)| Need {
+                name: world.arena.text(&name),
+                is_hosted,
+            });
+            needs.collect()
+        });
+        packages.all.push(Own {
+            name,
+            folder,
+            needs,
+            needs_too,
+            is_published,
+        });
     }
     packages
 }
@@ -406,15 +498,15 @@ pub struct Outside {
 }
 
 impl Outside {
-    /// For the package that a file lies in. Others see its `lib` folder, and nothing when it says `publish_to: none`.
+    /// For the package that a file lies in. Others see its `lib` folder, and nothing when it cannot be published.
     pub fn of<'a>(world: &World<'a>, file: F<'a>) -> Self {
         let Some((folder, pubspec)) = around(world, file) else {
             return Self::default();
         };
         let own = says(world, pubspec);
-        let to = own.as_ref().and_then(|own| own.value("publish_to"));
+        let is_in_lib = file.path[folder.len()..].starts_with("/lib/");
         Outside {
-            is_published: file.path[folder.len()..].starts_with("/lib/") && to != Some("none"),
+            is_published: is_in_lib && own.as_ref().is_none_or(is_published),
             needed: with_needs(world, needs_in(&own)),
         }
     }
@@ -467,7 +559,7 @@ impl Choices {
 }
 
 /// The nearest package configuration above a file, also above the root: a workspace has one for all its packages.
-fn config_of<'a>(world: &World<'a>, file: F<'a>) -> Option<F<'a>> {
+pub fn config_of<'a>(world: &World<'a>, file: F<'a>) -> Option<F<'a>> {
     let mut folder = paths::folder(file.path);
     while !folder.is_empty() {
         let config = world.file(&format!("{folder}/.dart_tool/package_config.json"));

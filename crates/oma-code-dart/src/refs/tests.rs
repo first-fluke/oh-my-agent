@@ -172,7 +172,7 @@ fn a_package_of_others_that_is_not_there() {
     check(&[
         (
             "pubspec.yaml",
-            "name: a\ndependencies:\n  needed: any\n  b:\ndev_dependencies:\n  gone: any",
+            "name: a\nversion: 1.0.0\ndependencies:\n  needed: any\n  b:\ndev_dependencies:\n  gone: any",
         ),
         ("b/pubspec.yaml", "name: b\ndependencies:\n  far: any"),
         (
@@ -218,14 +218,17 @@ class B extends Gone { void /*b*//*?run*/run() {} }
 
 #[test]
 fn a_package_that_nobody_outside_can_need() {
-    check(&[
-        ("pubspec.yaml", "name: a\npublish_to: none"),
-        ("lib/a.dart", "class /*A*/A { void /*run*/run() {} }"),
-        (
-            "lib/b.dart",
-            "import 'package:gone/gone.dart';\nA? a;\nclass B extends Gone { void run() {} }",
-        ),
-    ]);
+    // Without a version it cannot be published either.
+    for pubspec in ["name: a\nversion: 1.0.0\npublish_to: none", "name: a"] {
+        check(&[
+            ("pubspec.yaml", pubspec),
+            ("lib/a.dart", "class /*A*/A { void /*run*/run() {} }"),
+            (
+                "lib/b.dart",
+                "import 'package:gone/gone.dart';\nA? a;\nclass B extends Gone { void run() {} }",
+            ),
+        ]);
+    }
 }
 
 #[test]
@@ -595,7 +598,7 @@ void f(A a, B b, Id id, dynamic any) {
         // Nobody has it, so something is wrong here.
         (
             "lib/c.dart",
-            "import 'a.dart' hide OnA;\nfinal c = A()./*?onA,onB*/twice;",
+            "import 'a.dart' hide OnA;\nfinal c = A()./*?onB*/twice;",
         ),
     ]);
 }
@@ -1296,4 +1299,341 @@ fn parts_in_lines_that_are_not_understood() {
             assert_eq!(ask("lib/b.dart", &text, "_y"), back, "_y, {case}");
         }
     }
+}
+
+// ---- who can have a use at all
+
+#[test]
+fn another_declaration_with_the_same_name() {
+    // What a missing part can use is what its library sees, and here that is another class.
+    check(&[
+        ("lib/a.dart", "class /*A*/A {}"),
+        ("lib/other.dart", "class A {}"),
+        ("lib/b.dart", "import 'other.dart';\npart 'b.g.dart';"),
+        (
+            "lib/c.dart",
+            "import 'other.dart';\nimport 'a.dart' as a;\n/*?A*/part 'c.g.dart';",
+        ),
+    ]);
+}
+
+#[test]
+fn an_extension_that_a_file_does_not_see() {
+    check(&[
+        (
+            "lib/a.dart",
+            r"
+extension OnInt on int { int get /*twice*/twice => 2; }
+extension on int { int get /*half*/half => 1; int f() => /*=half*/half; }
+extension _Own on int { int get /*own*/own => 1; int g() => /*=own*/own; }
+",
+        ),
+        // The type can be anything, so only the extension counts.
+        (
+            "lib/b.dart",
+            "import 'package:gone/gone.dart';\nimport 'a.dart';\nfinal b = gone./*?twice*/twice + gone.half + gone.own;",
+        ),
+        (
+            "lib/c.dart",
+            "import 'package:gone/gone.dart';\nimport 'a.dart' hide OnInt;\nfinal c = gone.twice + gone.half;",
+        ),
+        (
+            "lib/d.dart",
+            "import 'package:gone/gone.dart';\nfinal d = gone.twice + gone.half;\npart 'd.g.dart';",
+        ),
+        // It can export everything of ours, but nobody can export what has no name.
+        (
+            "lib/e.dart",
+            "import 'gone.dart';\nfinal e = gone./*?twice*/twice + gone.half;",
+        ),
+        (
+            "lib/f.dart",
+            "import 'a.dart' hide OnInt;\npart 'f.g.dart';",
+        ),
+        ("lib/g.dart", "import 'a.dart';\n/*?twice*/part 'g.g.dart';"),
+    ]);
+}
+
+#[test]
+fn values_from_a_name_that_nobody_declares() {
+    // The text is wrong there, and such a value has no type. An extension is found by the type.
+    check(&[
+        (
+            "lib/a.dart",
+            "class A { int /*x*/x = 1; }\nextension OnA on A { int get /*twice*/twice => 2; }\nextension type Id(int id) { int get /*next*/next => 1; }",
+        ),
+        (
+            "lib/b.dart",
+            r"
+import 'a.dart';
+final b = nobody((it) => it./*?x*/x + it.twice + it.next);
+final c = nobody.f()./*?x*/x + nobody.twice + (nobody as Nothing).next;
+",
+        ),
+        // Here it can be declared.
+        (
+            "lib/c.dart",
+            "import 'a.dart';\nimport 'gone.dart';\nfinal c = somebody((it) => it./*?x*/x + it./*?twice*/twice + it./*?next*/next);",
+        ),
+    ]);
+}
+
+#[test]
+fn a_symbol_that_names_a_parameter() {
+    check(&[
+        (
+            "lib/a.dart",
+            "class A { int /*x*/x = 1; }\nvoid f({int? /*p*/p}) {}",
+        ),
+        (
+            "lib/b.dart",
+            r"
+import 'a.dart';
+final a = Invocation.method(#call, [#/*?x*/x], {#x: #/*?x*/x, #/*?p*/p: 2});
+final b = Invocation.genericMethod(#call, [], [], {#x: 1, #/*?p*/p: 2});
+final c = Invocation.getter(#/*?x*/x), d = {#/*?x*/x: 1};
+",
+        ),
+    ]);
+}
+
+// ---- packages of one project
+
+/// A `pubspec.yaml` of a package that nobody else can have.
+fn own(name: &str, needs: &[&str]) -> &'static str {
+    let needs: String = needs.iter().map(|one| format!("  {one}: any\n")).collect();
+    format!("name: {name}\npublish_to: none\ndependencies:\n{needs}").leak()
+}
+
+#[test]
+fn packages_that_no_program_has_together() {
+    let [a, b, c, d] = [
+        ("a", vec![]),
+        ("b", vec![]),
+        ("c", vec!["d"]),
+        ("d", vec!["a"]),
+    ]
+    .map(|(name, needs)| own(name, &needs));
+    let use_ = "void f(dynamic any) { any.x; }";
+    let open = "void f(dynamic any) { any./*?x*/x; }";
+    check(&[
+        ("a/pubspec.yaml", a),
+        ("a/lib/a.dart", "class A { int /*x*/x = 1; }"),
+        ("a/test/t.dart", open),
+        ("b/pubspec.yaml", b),
+        ("b/lib/b.dart", use_),
+        // It needs the package through another one.
+        ("c/pubspec.yaml", c),
+        ("c/lib/c.dart", open),
+        ("d/pubspec.yaml", d),
+        ("d/test/d.dart", open),
+        // It lies in no package, and leads to none.
+        ("tool/e.dart", use_),
+    ]);
+}
+
+#[test]
+fn a_package_that_brings_two_others_together() {
+    let [a, b, app] = [("a", vec![]), ("b", vec![]), ("app", vec!["a", "b"])]
+        .map(|(name, needs)| own(name, &needs));
+    check(&[
+        ("a/pubspec.yaml", a),
+        ("a/lib/a.dart", "class A { int /*x*/x = 1; }"),
+        ("a/test/t.dart", "class T { int /*t*/x = 1; }"),
+        ("b/pubspec.yaml", b),
+        ("b/lib/b.dart", "void f(dynamic any) { any./*?x*/x; }"),
+        // Nobody else can import a test.
+        ("b/test/b.dart", "void f(dynamic any) { any.x; }"),
+        ("app/pubspec.yaml", app),
+        ("app/bin/app.dart", "void f(dynamic any) { any./*?x*/x; }"),
+    ]);
+}
+
+#[test]
+fn packages_that_others_can_have() {
+    let both = "void f(dynamic any) { any./*?x*/x; }";
+    check(&[
+        ("a/pubspec.yaml", "name: a\nversion: 1.0.0"),
+        ("a/lib/a.dart", "class A { int /*x*/x = 1; }"),
+        (
+            "a/bin/a.dart",
+            "class M { int /*m*/x = 1; void f(dynamic any) { any./*?x,m*/x; } }",
+        ),
+        ("b/pubspec.yaml", "name: b\nversion: 1.0.0"),
+        ("b/lib/b.dart", both),
+        ("b/test/b.dart", "void f(dynamic any) { any.x; }"),
+        (
+            "c/pubspec.yaml",
+            "name: c\nversion: 1.0.0\npublish_to: none",
+        ),
+        ("c/lib/c.dart", "void f(dynamic any) { any.x; }"),
+        // One without a version is only for this project.
+        ("d/pubspec.yaml", "name: d"),
+        ("d/lib/d.dart", "void f(dynamic any) { any.x; }"),
+    ]);
+}
+
+#[test]
+fn ways_that_no_pubspec_names() {
+    let [a, b, c, d] = ["a", "b", "c", "d"].map(|name| own(name, &[]));
+    check(&[
+        ("a/pubspec.yaml", a),
+        ("a/lib/a.dart", "class A { int /*x*/x = 1; }"),
+        ("a/test/a.dart", "class T { int /*t*/x = 1; }"),
+        ("b/pubspec.yaml", b),
+        ("b/lib/b.dart", "import '../../a/lib/a.dart';"),
+        ("b/lib/c.dart", "void f(dynamic any) { any./*?x*/x; }"),
+        ("c/pubspec.yaml", c),
+        (
+            "c/lib/c.dart",
+            "import 'package:a/a.dart';\nvoid f(dynamic any) { any./*?x*/x; }",
+        ),
+        ("d/pubspec.yaml", d),
+        (
+            "d/lib/d.dart",
+            "import '../../a/test/a.dart';\nvoid f(dynamic any) { any./*?x,t*/x; }",
+        ),
+    ]);
+}
+
+#[test]
+fn packages_from_outside_that_bring_ours() {
+    let config = r#"{"packages": [
+        {"name": "a", "rootUri": "../a"}, {"name": "b", "rootUri": "../b"}, {"name": "c", "rootUri": "../c"},
+        {"name": "d", "rootUri": "../d"}, {"name": "g", "rootUri": "../g"}, {"name": "far", "rootUri": "../../far"},
+        {"name": "mid", "rootUri": "../../mid"}, {"name": "plain", "rootUri": "../../plain"},
+        {"name": "h", "rootUri": "../../h-1.0"}]}"#;
+    let graph = r#"{"packages": [
+        {"name": "far", "dependencies": ["mid"]}, {"name": "mid", "dependencies": ["a", "h"]},
+        {"name": "plain"}, {"name": "h"}]}"#;
+    let [a, b, c, d, g, h] = [
+        ("a", vec![]),
+        ("b", vec!["far"]),
+        ("c", vec!["plain"]),
+        ("d", vec!["gone"]),
+        ("g", vec![]),
+        ("h", vec![]),
+    ]
+    .map(|(name, needs)| own(name, &needs));
+    check(&[
+        (".dart_tool/package_config.json", config),
+        (".dart_tool/package_graph.json", graph),
+        ("a/pubspec.yaml", a),
+        ("a/lib/a.dart", "class A { int /*x*/x = 1; }"),
+        ("a/test/a.dart", "class T { int /*t*/x = 1; }"),
+        ("e/pubspec.yaml", "name: e\nversion: 1.0.0"),
+        ("e/lib/e.dart", "class E { int /*e*/x = 1; }"),
+        // What the others have is a copy of it from somewhere else.
+        ("h/pubspec.yaml", h),
+        ("h/lib/h.dart", "class H { int /*h*/x = 1; }"),
+        ("b/pubspec.yaml", b),
+        ("b/lib/b.dart", "void f(dynamic any) { any./*?x*/x; }"),
+        ("c/pubspec.yaml", c),
+        ("c/lib/c.dart", "void f(dynamic any) { any.x; }"),
+        // Nobody has installed what it needs. That cannot need a package that says that it is for nobody.
+        ("d/pubspec.yaml", d),
+        ("d/lib/d.dart", "void f(dynamic any) { any./*?e*/x; }"),
+        // Its `pubspec.yaml` does not say that it needs one from outside.
+        ("g/pubspec.yaml", g),
+        (
+            "g/lib/g.dart",
+            "import 'package:far/far.dart';\nvoid f(dynamic any) { any./*?x*/x; }",
+        ),
+        ("../far/lib/far.dart", ""),
+        ("../mid/lib/mid.dart", ""),
+        ("../plain/lib/plain.dart", ""),
+        ("../h-1.0/lib/h.dart", ""),
+    ]);
+}
+
+#[test]
+fn packages_from_outside_that_nobody_has_installed() {
+    let [a, c] = ["a", "c"].map(|name| own(name, &[]));
+    let a = [
+        ("a/pubspec.yaml", a),
+        ("a/lib/a.dart", "class A { int /*x*/x = 1; }"),
+    ];
+    let open = ("c/lib/c.dart", "void f(dynamic any) { any./*?x*/x; }");
+    // One that does not come from a server can need everything that lies near it.
+    for way in ["path: ../../near", "git: https://host.org/near"] {
+        let pubspec = format!("name: c\npublish_to: none\ndependencies:\n  near:\n    {way}\n");
+        check(&[a[0], a[1], ("c/pubspec.yaml", pubspec.as_str()), open]);
+    }
+    // Nobody says where those of a file come from that lies in no package.
+    let tool = ("tool/t.dart", "import 'package:far/far.dart';");
+    check(&[a[0], a[1], ("c/pubspec.yaml", c), open, tool]);
+    // And nobody knows what a file needs that does not lie in the project.
+    let tool = ("tool/t.dart", "import '../../else/e.dart';");
+    let other = ("../else/e.dart", "");
+    check(&[a[0], a[1], ("c/pubspec.yaml", c), open, tool, other]);
+}
+
+#[test]
+fn packages_that_stand_in_for_others() {
+    let [a, c] = ["a", "c"].map(|name| own(name, &[]));
+    let instead = "dependency_overrides:\n  a:\n    path: ../a\n";
+    let both = format!("{c}{instead}");
+    for (pubspec, more) in [(both.as_str(), ""), (c, instead)] {
+        check(&[
+            ("a/pubspec.yaml", a),
+            ("a/lib/a.dart", "class A { int /*x*/x = 1; }"),
+            ("c/pubspec.yaml", pubspec),
+            ("c/pubspec_overrides.yaml", more),
+            ("c/lib/c.dart", "void f(dynamic any) { any./*?x*/x; }"),
+        ]);
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn a_link_to_another_package() {
+    let [a, c] = ["a", "c"].map(|name| own(name, &[]));
+    let files = [
+        ("a/pubspec.yaml", a),
+        ("a/lib/a.dart", "class A { int /*x*/x = 1; }"),
+        ("c/pubspec.yaml", c),
+        (
+            "c/lib/c.dart",
+            "import 'more/a.dart';\nvoid f(dynamic any) { any./*?x*/x; }",
+        ),
+    ];
+    let sources = Sources::new(&files);
+    let [from, to] = ["app/a/lib", "app/c/lib/more"].map(|path| sources.absolute(path));
+    std::os::unix::fs::symlink(from, to).unwrap();
+    sources.check_references();
+}
+
+#[test]
+fn a_folder_of_a_larger_repository() {
+    // What lies beside it can bring the two together.
+    let [a, b] = ["a", "b"].map(|name| own(name, &[]));
+    check(&[
+        ("../.git/HEAD", "ref: refs/heads/main\n"),
+        ("a/pubspec.yaml", a),
+        ("a/lib/a.dart", "class A { int /*x*/x = 1; }"),
+        ("b/pubspec.yaml", b),
+        ("b/lib/b.dart", "void f(dynamic any) { any./*?x*/x; }"),
+        ("b/test/b.dart", "void f(dynamic any) { any.x; }"),
+    ]);
+}
+
+#[test]
+fn a_value_that_a_test_makes_narrower() {
+    // Nobody here follows what the test makes of it. But a name on a value with a type means what the file sees.
+    let [a, b, c] = [("a", vec![]), ("b", vec![]), ("c", vec!["a", "b"])]
+        .map(|(name, needs)| own(name, &needs));
+    check(&[
+        ("a/pubspec.yaml", a),
+        ("a/lib/a.dart", "class A { int /*x*/x = 1; }"),
+        ("b/pubspec.yaml", b),
+        (
+            "b/lib/b.dart",
+            "class B {}\nvoid f(B b, dynamic any) { if (b is! B || any is! B) { b.x; any./*?x*/x; } }",
+        ),
+        ("c/pubspec.yaml", c),
+        (
+            "c/lib/c.dart",
+            "import 'package:a/a.dart';\nclass C {}\nvoid f(C c) { if (c is! C || c is A) { c./*?x*/x; } }",
+        ),
+    ]);
 }

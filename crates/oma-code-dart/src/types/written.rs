@@ -136,7 +136,7 @@ impl<'a> Types<'_, 'a> {
             )
         };
         let found = found?.iter().copied().find(is_type);
-        found.ok_or(Doubt::missing("the type {} is not found", name.word()))
+        found.ok_or(Doubt::no_type(name.word()))
     }
 
     /// What a name means that has nothing in front of it, as far as scopes and imports say it.
