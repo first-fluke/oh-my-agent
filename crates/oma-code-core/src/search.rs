@@ -1,5 +1,6 @@
 //! The questions that need no language: lines with a pattern, and names of files.
 
+use std::error::Error;
 use std::sync::{Mutex, PoisonError};
 
 use ignore::gitignore::{Gitignore, GitignoreBuilder};
@@ -254,10 +255,11 @@ fn is_text(bytes: &[u8]) -> bool {
 /// written as in a `.gitignore`. A name stands for a folder with everything in it, too: `src`,
 /// `packages/*/src`, `{lib,test}`. A wildcard in the last part looks only at the path of the file itself, as in
 /// ripgrep: `*cart*` does not name `lib/cart_view/button.ts`, and `lib/*` only what is directly in `lib`.
-/// What `!` leaves out goes with the whole folder: `!*cart*` takes all of `lib/cart_view` away.
+/// What `!` leaves out goes with the whole folder: `!*cart*` takes all of `lib/cart_view` away. Each name in
+/// braces is a pattern by itself, as in a shell, and can be empty: `cart{,.test}.ts`.
 struct Globs {
     files: Gitignore,
-    /// The same patterns, as far as they name folders.
+    /// Those of them that have no wildcard in the last part.
     folders: Gitignore,
     without: Gitignore,
 }
@@ -280,13 +282,26 @@ impl Globs {
             if pattern.trim_matches([' ', '/']).is_empty() || pattern.starts_with(['#', '!']) {
                 return Err(invalid(glob, "it names nothing"));
             }
-            let mut add = |pattern: &str| {
-                if is_without {
-                    return without.add_line(None, pattern).map(drop);
+            let mut add = |pattern: &str| -> Result<(), Box<dyn Error>> {
+                // This only says what is wrong in it.
+                list().add_line(None, pattern)?;
+                let all = written_out(pattern)?;
+                // With a `/` between two parts a pattern begins in the folder of the project. This goes for each
+                // name in its braces, as in ripgrep.
+                let is_path = |one: &String| one.strip_suffix('/').unwrap_or(one).contains('/');
+                let front = if all.iter().any(is_path) { "/" } else { "**/" };
+                for one in all {
+                    let one = format!("{front}{}", one.strip_prefix('/').unwrap_or(&one));
+                    if is_without {
+                        without.add_line(None, &one)?;
+                        continue;
+                    }
+                    files.add_line(None, &one)?;
+                    if !has_wildcard_in_last_part(&one) {
+                        folders.add_line(None, &one)?;
+                    }
                 }
-                files.add_line(None, pattern)?;
-                of_folders(pattern)
-                    .map_or(Ok(()), |pattern| folders.add_line(None, &pattern).map(drop))
+                Ok(())
             };
             add(pattern).map_err(|error| invalid(glob, &error.to_string()))?;
             // `app/[id]/*.ts` means the folder with this name as well, which web frameworks ask for. As a
@@ -309,19 +324,73 @@ impl Globs {
 
     fn fit(&self, path: &ProjectPath) -> bool {
         let path = path.as_str();
-        let within = |list: &Gitignore| list.matched_path_or_any_parents(path, false).is_ignore();
-        !within(&self.without)
-            && (self.files.is_empty()
-                || self.files.matched(path, false).is_ignore()
-                || within(&self.folders))
+        let fits = |list: &Gitignore| list.matched(path, false).is_ignore();
+        // Not the folder of the project itself: it has an empty name here, which `*/` would fit.
+        let a_parent_fits = |list: &Gitignore| {
+            let mut parents = path.match_indices('/').map(|(at, _)| &path[..at]);
+            parents.any(|parent| list.matched(parent, true).is_ignore())
+        };
+        !fits(&self.without)
+            && !a_parent_fits(&self.without)
+            && (self.files.is_empty() || fits(&self.files) || a_parent_fits(&self.folders))
     }
 }
 
-/// The pattern as it names folders. With a wildcard in the last part it names none. In `{docs,*.md}` only one
-/// name has such a wildcard: there a character comes in front of it that no path has.
-fn of_folders(pattern: &str) -> Option<String> {
+/// The patterns that one with braces stands for, as a shell writes them out: `cart{,.test}.ts` is `cart.ts` and
+/// `cart.test.ts`.
+fn written_out(pattern: &str) -> Result<Vec<String>, &'static str> {
+    const MOST: usize = 10_000;
+    let (mut found, mut left) = (Vec::new(), vec![pattern.to_owned()]);
+    while let Some(pattern) = left.pop() {
+        match braces(&pattern) {
+            Some((before, names, behind)) => {
+                left.extend(names.iter().map(|name| format!("{before}{name}{behind}")));
+            }
+            None => found.push(pattern),
+        }
+        if found.len() + left.len() > MOST {
+            return Err("its braces stand for more than 10,000 patterns");
+        }
+    }
+    found.retain(|pattern| !pattern.trim_matches([' ', '/']).is_empty());
+    if found.is_empty() {
+        return Err("it names nothing");
+    }
+    Ok(found)
+}
+
+/// The names in the first braces, with what stands before and behind these.
+fn braces(pattern: &str) -> Option<(&str, Vec<&str>, &str)> {
+    let (mut depth, mut begins) = (0, Vec::new());
+    for (at, sign) in signs(pattern) {
+        match sign {
+            b'{' => depth += 1,
+            b'}' => depth -= 1,
+            _ => {}
+        }
+        match (sign, depth) {
+            (b'{' | b',', 1) => begins.push(at + 1),
+            (b'}', 0) => {
+                let ends = begins[1..].iter().map(|next| next - 1).chain([at]);
+                let names = begins.iter().zip(ends);
+                let names = names.map(|(begin, end)| &pattern[*begin..end]).collect();
+                return Some((&pattern[..begins[0] - 1], names, &pattern[at + 1..]));
+            }
+            _ => {}
+        }
+    }
+    None
+}
+
+fn has_wildcard_in_last_part(pattern: &str) -> bool {
+    let from_the_end = signs(pattern).into_iter().rev().map(|(_, sign)| sign);
+    let mut last_part = from_the_end.take_while(|sign| *sign != b'/');
+    last_part.any(|sign| matches!(sign, b'*' | b'?' | b'['))
+}
+
+/// What can have a meaning in a pattern, and where: nothing in a class, and nothing behind a backslash.
+fn signs(pattern: &str) -> Vec<(usize, u8)> {
     let bytes = pattern.as_bytes();
-    // What has a meaning: nothing in a class, and nothing behind a backslash.
     let mut signs = Vec::new();
     let mut at = 0;
     while let Some(byte) = bytes.get(at) {
@@ -335,29 +404,7 @@ fn of_folders(pattern: &str) -> Option<String> {
         }
         at += length;
     }
-    let mut folders = pattern.to_owned();
-    // From the end to the beginning: is this in the last part? A brace keeps whether that is so behind it, and
-    // whether it is so in front of each name in it.
-    let mut is_last = true;
-    let mut braces = Vec::new();
-    for (at, sign) in signs.into_iter().rev() {
-        match (sign, braces.last_mut()) {
-            (b'/', _) => is_last = false,
-            (b'*' | b'?' | b'[', None) if is_last => return None,
-            (b'*' | b'?' | b'[', Some(_)) if is_last => folders.insert(at, '\0'),
-            (b'}', _) => braces.push((is_last, true)),
-            (b',', Some((behind, each))) => {
-                *each &= is_last;
-                is_last = *behind;
-            }
-            (b'{', Some((_, each))) => {
-                is_last &= *each;
-                braces.pop();
-            }
-            _ => {}
-        }
-    }
-    Some(folders)
+    signs
 }
 
 /// How long a class like `[a-z]` is. A `]` at its beginning is one of its characters, and a `[` that nothing
@@ -572,6 +619,7 @@ mod tests {
         assert_eq!(list(&[], &["gen"], false), "gen/d.ts");
         assert_eq!(list(&["*.{ts"], &[], false), "InvalidQuestion");
         assert_eq!(list(&["!"], &[], false), "InvalidQuestion");
+        assert_eq!(list(&["{,}"], &[], false), "InvalidQuestion");
         assert_eq!(list(&[], &["nothing"], false), "NoSuchFile");
         assert_eq!(list(&[], &[".."], false), "OutsideProject");
     }
@@ -629,6 +677,14 @@ mod tests {
             ("lib/**", of_lib),
             ("lib/**/*", of_lib),
             ("*_view/", of_view),
+            ("/*_view/", ""),
+            (
+                "*/",
+                "app/[id]/page.ts app/d/page.ts docs/old.md/a.txt docs/plan.md lib/cart.ts \
+                lib/cart_view/button.ts lib/cart_view/deep/icon.ts lib/shop/my_cart.ts lib/shop/sum.ts \
+                packages/cart/src/total.ts packages/todo.md",
+            ),
+            ("!*/", "cart.ts"),
             (
                 "*",
                 "app/[id]/page.ts app/d/page.ts cart.ts docs/old.md/a.txt docs/plan.md lib/cart.ts \
@@ -644,9 +700,34 @@ mod tests {
             ("lib/{cart*,shop}/deep", "lib/cart_view/deep/icon.ts"),
             ("{lib/{s*,cart},docs}_view", of_view),
             ("lib/*{_edit,_view/deep}", "lib/cart_view/deep/icon.ts"),
+            ("lib/*{.ts,_view/*}", "lib/cart.ts lib/cart_view/button.ts"),
+            (
+                "{lib/cart_view,docs}/",
+                "docs/old.md/a.txt docs/plan.md lib/cart_view/button.ts lib/cart_view/deep/icon.ts",
+            ),
+            (
+                "{docs/,cart_view/}",
+                "docs/old.md/a.txt docs/plan.md lib/cart_view/button.ts lib/cart_view/deep/icon.ts",
+            ),
+            // It can be empty.
+            ("{,my_}cart.ts", "cart.ts lib/cart.ts lib/shop/my_cart.ts"),
+            (
+                "lib/cart{_view,}{.ts,}",
+                "lib/cart.ts lib/cart_view/button.ts lib/cart_view/deep/icon.ts",
+            ),
+            ("lib/{,shop/}*cart.ts", "lib/cart.ts lib/shop/my_cart.ts"),
+            ("app/[{,old-}id]/page.ts", "app/[id]/page.ts app/d/page.ts"),
+            // When one of them has a `/`, they all begin in the folder of the project.
+            ("{,docs/}cart.ts", "cart.ts"),
+            ("{lib/cart.ts,todo.md}", "lib/cart.ts"),
             // What is left out goes with the whole folder.
             (
                 "!*cart*",
+                "app/[id]/page.ts app/d/page.ts docs/old.md/a.txt docs/plan.md lib/shop/sum.ts \
+                packages/todo.md",
+            ),
+            (
+                "!{,my_}cart{,_view/,.ts}",
                 "app/[id]/page.ts app/d/page.ts docs/old.md/a.txt docs/plan.md lib/shop/sum.ts \
                 packages/todo.md",
             ),
@@ -658,6 +739,29 @@ mod tests {
             of_carts,
             "cart.ts lib/cart.ts packages/cart/src/total.ts packages/todo.md"
         );
+    }
+
+    #[test]
+    fn braces_as_a_shell_writes_them_out() {
+        for (pattern, expected) in [
+            ("cart.ts", "cart.ts"),
+            ("cart.{ts,js}", "cart.js cart.ts"),
+            ("cart{,.test}.ts", "cart.test.ts cart.ts"),
+            ("{a,b{c,d}}{}/e{f}", "a/ef bc/ef bd/ef"),
+            ("{,lib/}", "lib/"),
+            ("a,b{c,ä,}", "a,b a,bc a,bä"),
+            // No braces: behind a backslash, in a class, and one that is alone.
+            (r"a\{b,c", r"a\{b,c"),
+            ("[{,}]a", "[{,}]a"),
+            ("{a", "{a"),
+            ("}{a}", "}{a}"),
+        ] {
+            let mut found = written_out(pattern).unwrap();
+            found.sort();
+            assert_eq!(found.join(" "), expected, "{pattern}");
+        }
+        assert!(written_out("/{,/}").is_err());
+        assert!(written_out(&"{,a}".repeat(20)).is_err());
     }
 
     #[test]
