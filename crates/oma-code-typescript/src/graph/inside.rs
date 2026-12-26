@@ -54,7 +54,32 @@ struct Stop {
     next: Vec<usize>,
 }
 
+/// Some of the files asked about, and where to begin to read them.
+pub struct Group {
+    pub files: BTreeSet<ProjectPath>,
+    pub order: Vec<ProjectPath>,
+    pub large: bool,
+}
+
 impl Order {
+    /// Who reaches any of these files, through any number of imports, including cycles?
+    fn leading(&self, files: &[usize]) -> Vec<bool> {
+        let mut before = vec![Vec::new(); self.stops.len()];
+        for (file, stop) in self.stops.iter().enumerate() {
+            for next in &stop.next {
+                before[*next].push(file);
+            }
+        }
+        let mut leads = vec![false; self.stops.len()];
+        let mut queue = files.to_vec();
+        while let Some(file) = queue.pop() {
+            if !std::mem::replace(&mut leads[file], true) {
+                queue.extend(&before[file]);
+            }
+        }
+        leads
+    }
+
     fn has(&self, file: usize) -> bool {
         self.stops[file].met.is_some()
     }
@@ -216,9 +241,20 @@ impl Graph<'_> {
         others: &BTreeSet<ProjectPath>,
         follows: bool,
     ) -> Result<Vec<ProjectPath>, Refusal> {
+        let orders = self.orders_of(elsewhere, files)?;
+        Ok(self.arranged(&orders, files, others, follows))
+    }
+
+    fn arranged(
+        &self,
+        orders: &[Rc<Order>],
+        files: &BTreeSet<ProjectPath>,
+        others: &BTreeSet<ProjectPath>,
+        follows: bool,
+    ) -> Vec<ProjectPath> {
         let mut left: BTreeSet<_> = files.union(others).collect();
         let mut arranged = Vec::new();
-        for order in self.orders_of(elsewhere, files)? {
+        for order in orders {
             let number = |file: &ProjectPath| self.files.binary_search(file).ok();
             let numbers = left.iter().filter_map(|file| number(file));
             let mut numbers: Vec<_> = numbers.filter(|file| order.has(*file)).collect();
@@ -236,7 +272,75 @@ impl Graph<'_> {
         // What two projects import is in the list twice.
         let mut seen = HashSet::new();
         arranged.retain(|file| seen.insert(*file));
-        Ok(arranged.into_iter().cloned().collect())
+        arranged.into_iter().cloned().collect()
+    }
+
+    /// Roots of a whole project, in groups small enough for a fresh compiler. Keep those that lead to the
+    /// same large external package together. Every group also gets the declaration and the ambient files.
+    ///
+    /// # Errors
+    /// The question is over.
+    pub fn groups(
+        &self,
+        elsewhere: Option<&Rc<str>>,
+        files: &BTreeSet<ProjectPath>,
+        others: &BTreeSet<ProjectPath>,
+        memory_mb: u32,
+    ) -> Result<Vec<Group>, Refusal> {
+        // Before looking into packages, rule out small repositories and small questions. A generated
+        // library can take four fifths of the allowance. Checking a few dozen files alongside it still
+        // fits. Without it there is room for hundreds. These estimates never limit which files we read.
+        let mb = memory_mb as usize;
+        if files.len() < 2 || files.len() < mb / 25 || self.files.len() < mb / 5 * 4 {
+            return Ok(Vec::new());
+        }
+        let importers = self.large.get_or_init(|| {
+            let big = |(spec, users): &(&str, Vec<&ProjectPath>)| {
+                users
+                    .first()
+                    .is_some_and(|from| crate::packages::large(self.disk, from, spec, memory_mb))
+            };
+            let files = self
+                .foreign_paths()
+                .filter(big)
+                .flat_map(|(_, users)| users);
+            files
+                .filter_map(|file| self.files.binary_search(file).ok())
+                .collect()
+        });
+        if importers.is_empty() {
+            return Ok(Vec::new());
+        }
+        let orders = self.orders_of(elsewhere, files)?;
+        let [order] = orders.as_slice() else {
+            return Ok(Vec::new());
+        };
+        let leads = order.leading(importers);
+        let number = |file: &ProjectPath| self.files.binary_search(file).ok();
+        let large = |file: &ProjectPath| number(file).is_some_and(|i| leads[i]);
+        let shared = others.iter().any(large);
+        let (mut heavy, mut rest): (Vec<_>, Vec<_>) =
+            files.iter().partition(|file| shared || large(file));
+        if heavy.is_empty() {
+            return Ok(Vec::new());
+        }
+        // In the compiler's traversal, files with common imports tend to be neighbours. Restore the
+        // starting points of that same traversal for each part.
+        let taken = |file: &&ProjectPath| order.stops[number(file)?].taken;
+        heavy.sort_by_key(taken);
+        rest.sort_by_key(taken);
+        let group = |part: &[&ProjectPath], large| {
+            let files = part.iter().copied().cloned().collect();
+            let order = self.arranged(&orders, &files, others, true);
+            Group {
+                files,
+                order,
+                large,
+            }
+        };
+        let heavy = heavy.chunks((mb / 16).max(1)).map(|part| group(part, true));
+        let rest = rest.chunks((mb / 2).max(1)).map(|part| group(part, false));
+        Ok(heavy.chain(rest).collect())
     }
 
     /// How the compiler reads the projects of these files, see [`arrange`](Self::arrange).

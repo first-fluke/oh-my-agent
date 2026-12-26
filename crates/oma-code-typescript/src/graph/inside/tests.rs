@@ -367,3 +367,137 @@ export {};
         assert_eq!(around(graph, "app/a.ts"), "");
     });
 }
+
+/// Starting a new compiler for each group must not lose the ambient file, the subject, a cycle of imports
+/// or the order in the config. Even files that do not need the large package must still be checked.
+#[test]
+fn a_large_package_is_loaded_only_for_its_importers() {
+    let mut text = String::from(
+        r#"
+=== tsconfig.json
+{"include": ["b", "a", "src"], "references": [{"path": "./lib"}]}
+=== lib/tsconfig.json
+{"compilerOptions": {"composite": true}}
+=== lib/index.ts
+export interface Product { price: number }
+=== b/ambient.d.ts
+declare const tax: number;
+=== a/subject.ts
+export interface Cart {}
+export const total = tax;
+=== a/add.ts
+export {};
+declare module "./subject" { interface Cart { items: number } }
+=== a/global.ts
+export {};
+declare global { const discount: number; }
+=== src/first.ts
+import "./second";
+import type { Product } from "../lib";
+export const product: Product = { price: 1 };
+=== src/second.ts
+import "./first";
+import "kit";
+=== src/middle.ts
+export { product } from "./first";
+=== src/last.ts
+import { product } from "./middle";
+export const price = product.price;
+=== src/other.ts
+import { total } from "../a/subject";
+=== node_modules/kit/index.d.ts
+"#,
+    );
+    for i in 0..256 {
+        writeln!(text, "export * from './part{i}';").unwrap();
+    }
+    for i in 0..256 {
+        writeln!(text, "=== node_modules/kit/part{i}.d.ts").unwrap();
+        writeln!(text, "export declare const part{i}: number;").unwrap();
+    }
+    with_graph(&text, |disk, _| {
+        let from = ProjectPath::new("src/second.ts").unwrap();
+        assert!(!crate::packages::large(disk, &from, "kit", 16));
+    });
+    // The same number of exports, but now their text alone takes a sixteenth of the test allowance.
+    writeln!(text, "// {}", "x".repeat(1 << 20)).unwrap();
+    for i in 0..5 {
+        writeln!(text, "=== src/user{i}.ts\nimport './first';").unwrap();
+    }
+    with_graph(&text, |disk, graph| {
+        let path = |name: &str| ProjectPath::new(name).unwrap();
+        let other = path("src/other.ts");
+        let mut support = graph.around(&other).unwrap().files.clone();
+        for ambient in ["b/ambient.d.ts", "a/add.ts", "a/global.ts"] {
+            assert!(support.contains(&path(ambient)), "{ambient}");
+        }
+        support.insert(path("a/subject.ts"));
+        let middle = path("src/middle.ts");
+        let last = path("src/last.ts");
+        let roots = BTreeSet::from([other.clone(), middle.clone(), last.clone()]);
+        assert!(
+            graph
+                .groups(None, &roots, &support, 1250)
+                .unwrap()
+                .is_empty()
+        );
+        assert!(graph.large.get().is_none());
+        // Give the planner a small allowance without constraining the compiler of the test process.
+        let groups = graph.groups(None, &roots, &support, 16).unwrap();
+        let mut checked = BTreeSet::new();
+        let mut compiler = Compiler::start(graph.context, disk).unwrap();
+        let config: Rc<str> = disk.full(&path("tsconfig.json")).into();
+        let all = graph.read_by(Some(&config)).unwrap();
+        assert_eq!(groups.len(), 3);
+        for group in groups {
+            let needs_kit = !group.files.contains(&other);
+            assert_eq!(group.large, needs_kit);
+            assert_eq!(group.files.len(), 1);
+            let project = Project {
+                config: Some(config.clone()),
+                files: group.files.clone(),
+                others: support.clone(),
+                order: group.order,
+                separate: true,
+                references: vec![disk.full(&path("lib/tsconfig.json"))],
+                ..Project::default()
+            };
+            compiler.load(Level::Everything, vec![project]).unwrap();
+            let checker = Checker::new(&compiler, &compiler.programs()[0]);
+            let names = checker.find(|| checker.names()).unwrap().unwrap();
+            let kit = names.iter().any(|name| name.ends_with("/kit/index.d.ts"));
+            assert_eq!(kit, needs_kit);
+            let found: Vec<_> = names
+                .iter()
+                .filter_map(|name| disk.inside(name))
+                .filter(|file| all.contains(file))
+                .collect();
+            assert!(all.iter().filter(|file| found.contains(file)).eq(&found));
+            if group.files.contains(&last) {
+                // The declaration lives in a referenced project. Reaching it requires a re-export
+                // whose own places were assigned to another group.
+                assert!(found.contains(&middle));
+                let text = graph.context.read(&last).unwrap();
+                let at = text.to_utf16(text.as_str().rfind("price").unwrap());
+                let price = checker.find(|| {
+                    let file = checker.file(&last)?;
+                    let key = file.tree.around(at);
+                    let declared = checker.meant(&file, key)?;
+                    Ok(declared
+                        .iter()
+                        .any(|name| name.file().ends_with("/lib/index.ts")))
+                });
+                assert!(price.unwrap().unwrap());
+            }
+            assert!(
+                support
+                    .iter()
+                    .chain(&group.files)
+                    .all(|file| found.contains(file))
+            );
+            assert!(checked.is_disjoint(&group.files));
+            checked.extend(group.files);
+        }
+        assert_eq!(checked, roots);
+    });
+}

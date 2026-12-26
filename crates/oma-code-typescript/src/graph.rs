@@ -391,6 +391,8 @@ pub struct Graph<'q> {
     near: RefCell<HashMap<ProjectPath, Near>>,
     /// Import paths without a dot in front, without their endings, and the files with them.
     others: BTreeMap<String, Importers>,
+    /// Files that import a package with many declaration files behind its entry.
+    large: OnceCell<Vec<usize>>,
     leads: RefCell<HashMap<String, Rc<[String]>>>,
     /// How the compiler reads the files of a project, once somebody has asked for that project.
     orders: Projects<Rc<Order>>,
@@ -471,6 +473,7 @@ impl<'q> Graph<'q> {
             importers: HashMap::new(),
             near: RefCell::default(),
             others: BTreeMap::new(),
+            large: OnceCell::new(),
             leads: RefCell::default(),
             orders: Projects::default(),
             around: Projects::default(),
@@ -1672,6 +1675,15 @@ fn declared(text: &str) -> Vec<String> {
         }
     }
     names.into_iter().map(str::to_owned).collect()
+}
+
+/// A bounded sample of the files a package entry imports or re-exports. Only a hint for dividing the work.
+pub fn many_imports(text: &str) -> Option<HashSet<&str>> {
+    let mut paths = HashSet::new();
+    let mut imports =
+        quoted(text).filter(|(path, front)| front.is_import() && path.starts_with('.'));
+    let many = imports.any(|(path, _)| paths.insert(bare(path)) && paths.len() >= 256);
+    many.then_some(paths)
 }
 
 /// The paths in `declare module "./cart"`: the modules that a file describes, or to which it adds something.
