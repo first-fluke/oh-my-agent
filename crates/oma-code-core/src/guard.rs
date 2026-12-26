@@ -12,23 +12,32 @@ use crate::{Reason, Refusal};
 /// So long may a question go on after its end, to say by itself why.
 const GRACE: Duration = Duration::from_secs(1);
 
-pub(crate) fn guard(bounds: Bounds, stop: impl FnOnce(Refusal) + Send + 'static) {
+pub(crate) fn guard(
+    bounds: Bounds,
+    programs: Arc<Programs>,
+    stop: impl FnOnce(Refusal) + Send + 'static,
+) {
     thread::spawn(move || {
         let mut end = None;
         loop {
             thread::sleep(LOOK);
             let limit = bounds.limits().memory_mb;
-            if own_memory() / 1024 / 1024 > u64::from(limit) {
+            let mb = u32::try_from(own_memory() / 1024 / 1024).unwrap_or(u32::MAX);
+            programs.weigh(mb);
+            let is_too_large = mb > limit;
+            if is_too_large {
                 let message = format!("`oma-code` needs more than {limit} MB");
                 bounds.end(Refusal::new(Reason::MemoryLimit, message));
             }
             if !bounds.is_answered() && nobody_reads() {
                 bounds.end(Refusal::new(Reason::Cancelled, "nobody reads the answer"));
             }
-            if let Err(refusal) = bounds.check()
-                && end.get_or_insert_with(Instant::now).elapsed() > GRACE
-            {
-                return stop(refusal);
+            if let Err(refusal) = bounds.check() {
+                let since = end.get_or_insert_with(Instant::now).elapsed();
+                // A compiler in it takes a lot more in a second.
+                if is_too_large || since > GRACE {
+                    return stop(refusal);
+                }
             }
         }
     });
@@ -132,6 +141,23 @@ mod tests {
             let said = String::from_utf8(output.stdout).unwrap();
             assert!(said.contains(why), "{said}");
         }
+    }
+
+    #[test]
+    fn too_much_memory_is_the_end_at_once() {
+        let (tell, told) = mpsc::channel();
+        let [no_time, no_memory] = [(1000, 0), (0, 60)].map(|(memory_mb, seconds)| Limits {
+            memory_mb,
+            time: Duration::from_secs(seconds),
+        });
+        for limits in [no_time, no_memory] {
+            let tell = tell.clone();
+            let stop = move |refusal: Refusal| tell.send(refusal.reason).unwrap();
+            guard(Bounds::new(limits), Arc::default(), stop);
+        }
+        // The other one can still say by itself why it ends.
+        assert_eq!(told.recv(), Ok(Reason::MemoryLimit));
+        assert_eq!(told.recv(), Ok(Reason::TimeLimit));
     }
 
     #[test]

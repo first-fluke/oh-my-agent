@@ -17,17 +17,21 @@ const STEP: usize = 16;
 /// generated files have thousands of them. Only what is used of it takes memory.
 const STACK: usize = 64 * 1024 * 1024;
 
+/// The same for the thread that answers a question, because a compiler can run in it. `tsrs` gives its own threads
+/// this much.
+const ROOM: usize = 512 * 1024 * 1024;
+
 pub(crate) fn threads() -> usize {
     thread::available_parallelism()
         .map_or(1, NonZero::get)
         .min(MOST)
 }
 
-/// Does `work` with a stack that is large enough for deep syntax trees, on every system.
+/// Does `work` with a stack that is large enough for deep syntax trees and for a compiler, on every system.
 pub fn with_room<R: Send>(work: impl FnOnce() -> R + Send) -> R {
     thread::scope(|scope| {
         let other = thread::Builder::new()
-            .stack_size(STACK)
+            .stack_size(ROOM)
             .spawn_scoped(scope, work)
             .expect("the system starts a thread");
         other.join().unwrap_or_else(|panic| resume_unwind(panic))
