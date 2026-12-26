@@ -176,6 +176,12 @@ impl Engine for Engines {
                     at: Position::START,
                 });
             }
+            if name.starts_with("module") {
+                list.push(Declaration {
+                    path: Location::Project(ProjectPath::new("cart.ts").unwrap()),
+                    at: Position::START,
+                });
+            }
             if name.starts_with("unknown") {
                 let message = "the type of `x` is not known";
                 open.push(Open::at(
@@ -366,6 +372,22 @@ fn uses_of_a_symbol_by_a_place() {
     assert_eq!(refused(&at(3, 4)), ("noSymbol", nothing));
     let behind = "no name stands at shop/report.py:9:1: shop/report.py has 7 lines";
     assert_eq!(refused(&at(9, 1)), ("noSymbol", behind));
+}
+
+/// `import * as cart from "./cart"` gives a name to all that is in a file, and not to what stands there first.
+#[test]
+fn a_name_for_a_whole_module() {
+    let ask = |first: &str| {
+        let project = Project::new(&[("cart.ts", first), ("a.ts", "module_cart total\n")]);
+        references(&project, json!({"path": "a.ts", "line": 1, "column": 1}))
+    };
+    let message = "`module_cart` stands for the whole module cart.ts, and nobody here lists the uses of one. \
+                   `search` finds its places in a.ts";
+    let found = ask("export default () => 1;\n");
+    assert_eq!(refused(&found), ("unsupported", message));
+    // This one has no name, and begins there itself.
+    let found = ask("export = () => 1;\n");
+    assert_eq!(found["status"], "complete", "{found}");
 }
 
 /// In TypeScript a variable can stand beside a member with its name, and `{ total }` means both.

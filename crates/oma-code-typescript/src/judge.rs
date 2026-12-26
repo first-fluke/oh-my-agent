@@ -138,6 +138,8 @@ pub struct Judge<'q> {
     declarations: HashSet<Handle>,
     /// It adds something to a package that is not loaded.
     is_lost: bool,
+    /// It is an import itself: `const { total } = require("./cart")`.
+    is_import: bool,
     found: OnceCell<HashSet<Handle>>,
     unseens: Unseens,
 }
@@ -179,7 +181,7 @@ impl<'q> Judge<'q> {
     ) -> Result<Option<Self>, Refusal> {
         let look = |subject: &&Subject| {
             if !checker.has_own(&subject.file)? {
-                return Ok(Some((HashSet::new(), false)));
+                return Ok(Some((HashSet::new(), false, false)));
             }
             let file = checker.file(&subject.file)?;
             let is_lost = subject.adds && is_lost(checker, &file, subject.begin)?;
@@ -188,11 +190,17 @@ impl<'q> Judge<'q> {
             };
             let given = given_by(&file.tree, subject).into_iter();
             let given = given.map(|one| Handle::new(&file, one));
+            // `export = class Cart {}` leads on to the class as well, but it is no import.
+            let is_variable = |one: &Handle| {
+                [Kind::BINDING_ELEMENT, Kind::VARIABLE_DECLARATION].contains(&one.kind())
+            };
+            let is_import =
+                symbol.flags.has(symbols::ALIAS) && symbol.declarations.iter().any(is_variable);
             let declarations = symbol.declarations.into_iter().chain(given).collect();
-            Ok(Some((declarations, is_lost)))
+            Ok(Some((declarations, is_lost, is_import)))
         };
         let known = checker.decide(&[subject], look)?.pop();
-        let Some(Ok(Some((declarations, is_lost)))) = known else {
+        let Some(Ok(Some((declarations, is_lost, is_import)))) = known else {
             return Ok(None);
         };
         Ok(Some(Self {
@@ -205,6 +213,7 @@ impl<'q> Judge<'q> {
             copying: OnceCell::new(),
             declarations,
             is_lost,
+            is_import,
             found: OnceCell::new(),
             unseens: Unseens::default(),
         }))
@@ -293,13 +302,12 @@ impl<'q> Judge<'q> {
         }
         if let Some(symbol) = symbol {
             if symbol.flags.has(symbols::ALIAS) {
-                let target = self.checker.aliased(symbol)?;
-                if let Some(target) = target.filter(|target| !target.declarations.is_empty()) {
-                    return self.imported(&target);
+                if let Some(target) = self.behind(symbol)? {
+                    return self.meant(&target, &mut Vec::new());
                 }
             } else if self.is_built(symbol) {
                 return Ok(BUILT);
-            } else if let Some(verdict) = self.by_type(symbol)? {
+            } else if let Some(verdict) = self.by_type(symbol, &mut Vec::new())? {
                 let own = self.checker.file(file)?;
                 // Where it is declared it only gets the name.
                 let declared = Handle::new(&own, own.tree.name_at(end).parent());
@@ -403,30 +411,56 @@ impl<'q> Judge<'q> {
         Verdict::Use
     }
 
-    /// What an import leads to can be a key: `module.exports = { close }`. Then the value counts.
-    fn imported(&self, target: &Symbol) -> Reply<Verdict> {
-        if self.is_it(target) {
-            return Ok(Verdict::Use);
+    /// What the symbol of a name means. An import means what it leads to, and a key of `module.exports = { close }` means
+    /// its value, in this module and in all others behind it: `const { close } = require("./shop")` and
+    /// `module.exports = { close }` once more. `way`: the declarations from which it has already gone on.
+    fn meant(&self, symbol: &Symbol, way: &mut Vec<Handle>) -> Reply<Verdict> {
+        if self.is_it(symbol) {
+            return Ok(self.unless_shared(symbol));
         }
-        if let Some(verdict) = self.by_type(target)? {
+        if symbol.flags.has(symbols::ALIAS) {
+            if symbol.declarations.iter().any(|one| way.contains(one)) {
+                return Ok(Verdict::Other);
+            }
+            way.extend_from_slice(&symbol.declarations);
+            return match self.behind(symbol)? {
+                Some(target) => self.meant(&target, way),
+                None => Ok(self.unresolved(symbol)?.unwrap_or(Verdict::Other)),
+            };
+        }
+        if let Some(verdict) = self.by_type(symbol, way)? {
             return Ok(verdict);
         }
-        for key in target.declarations.iter().filter(|one| is_key(one)) {
-            let file = self.checker.file_by(key.file())?;
-            if self.is_value_of(&file, file.tree.node(key.index()))? {
-                return Ok(Verdict::Use);
+        for one in &symbol.declarations {
+            if is_key(one) && !way.contains(one) {
+                way.push(one.clone());
+                let file = self.checker.file_by(one.file())?;
+                let verdict = self.value_of(&file, file.tree.node(one.index()), way)?;
+                if verdict != Verdict::Other {
+                    return Ok(verdict);
+                }
             }
-        }
-        for one in &target.declarations {
             if self.is_passed_on(one)? {
                 return Ok(Verdict::Use);
             }
         }
-        Ok(if self.is_built(target) {
+        Ok(if self.is_built(symbol) {
             BUILT
         } else {
             Verdict::Other
         })
+    }
+
+    /// What an import leads to, if that is known. The compiler goes to the last one at once, but who asks for an import
+    /// itself wants to know whether it is on the way: `exports.total = total` hands on `const { total } = require("./cart")`.
+    fn behind(&self, import: &Symbol) -> Reply<Option<Symbol>> {
+        // The `default` that `await import("./cart")` gets for `export = cart` is declared nowhere, and the compiler
+        // knows only the end of it.
+        let target = match self.is_import && !import.declarations.is_empty() {
+            true => self.checker.next(import)?,
+            false => self.checker.aliased(import)?,
+        };
+        Ok(target.filter(|target| !target.declarations.is_empty()))
     }
 
     /// `module.exports = require("./cart")`, where that is the symbol itself. This module is the same as the other one, but
@@ -444,30 +478,24 @@ impl<'q> Judge<'q> {
         Ok(loads.any(|load| load.path.start == path.word().start))
     }
 
-    /// Does a key of `module.exports = { close, shut: close }` stand for the symbol?
-    fn is_value_of(&self, file: &File, entry: Node) -> Reply<bool> {
-        self.leads_here(self.checker.exported_by(file, entry)?)
-    }
-
-    /// Is it ours, or an import of ours?
-    fn leads_here(&self, symbol: Option<Symbol>) -> Reply<bool> {
-        let symbol = match symbol {
-            Some(symbol) if symbol.flags.has(symbols::ALIAS) => self.checker.aliased(&symbol)?,
-            symbol => symbol,
-        };
-        Ok(symbol.is_some_and(|symbol| self.is_it(&symbol)))
+    /// What a key of `module.exports = { close, shut: close }` stands for.
+    fn value_of(&self, file: &File, entry: Node, way: &mut Vec<Handle>) -> Reply<Verdict> {
+        match self.checker.exported_by(file, entry)? {
+            Some(value) => self.meant(&value, way),
+            None => Ok(Verdict::Other),
+        }
     }
 
     /// `declare global { const total: typeof import("./cart")["total"] }`: so a tool like Nuxt says which names it
     /// brings into every file without an import. Such a name means what its type names. Nothing for all others.
-    fn by_type(&self, symbol: &Symbol) -> Reply<Option<Verdict>> {
+    fn by_type(&self, symbol: &Symbol, way: &mut Vec<Handle>) -> Reply<Option<Verdict>> {
         let through = self.names.through.files();
         let mut found = None;
         for one in &symbol.declarations {
             let Some(path) = self.checker.path(one.file()) else {
                 continue;
             };
-            if !through.contains(path) {
+            if !through.contains(path) || way.contains(one) {
                 continue;
             }
             let home = self.checker.file_by(one.file())?;
@@ -475,8 +503,11 @@ impl<'q> Judge<'q> {
             let Some(name) = stands_for(declared, is_declaration(one.file())) else {
                 continue;
             };
+            way.push(one.clone());
             let meant = self.checker.symbol_at(&home, name.word().start)?;
-            if self.leads_here(meant.clone())? {
+            if let Some(meant) = &meant
+                && self.meant(meant, way)? == Verdict::Use
+            {
                 return Ok(Some(Verdict::Use));
             }
             match self.follow(&home, name, meant.as_ref())? {
@@ -507,28 +538,38 @@ impl<'q> Judge<'q> {
     /// Looks at a place whose symbol does not say it.
     fn follow(&self, file: &File, name: Node, symbol: Option<&Symbol>) -> Reply<Verdict> {
         let role = Role::of(name);
-        if let Role::Key(_) = role {
-            let entry = name.parent();
-            // `{ total }` is a key and a variable.
-            if entry.kind() == Kind::SHORTHAND_PROPERTY_ASSIGNMENT {
-                let value = self.checker.shorthand_value(file, entry)?;
-                if value.is_none() && self.is_known_to_all() {
-                    return Ok(UNKNOWN);
-                }
-                if self.can_be_supplied(file.path.as_ref(), value.as_ref()) {
-                    return Ok(BROUGHT);
-                }
-                if let Some(value) = &value
-                    && let Some(verdict) = self.by_type(value)?
-                    && verdict != Verdict::Other
-                {
-                    return Ok(verdict);
-                }
-                if self.leads_here(value)? {
-                    return Ok(Verdict::Use);
-                }
-            }
+        let entry = name.parent();
+        let is_short =
+            matches!(role, Role::Key(_)) && entry.kind() == Kind::SHORTHAND_PROPERTY_ASSIGNMENT;
+        if !is_short {
+            return self.by_role(file, name, role, symbol);
         }
+        // `{ total }` is a key and a variable, and the variable means what it means everywhere else.
+        let is_declared = |value: &Symbol| !self.can_be_supplied(file.path.as_ref(), Some(value));
+        let value = self.checker.shorthand_value(file, entry)?;
+        let value = match value.filter(is_declared) {
+            Some(value) => self.meant(&value, &mut Vec::new())?,
+            None if self.subject.is_member => Verdict::Other,
+            None => self.by_import(file, name, None)?,
+        };
+        if value == Verdict::Use {
+            return Ok(value);
+        }
+        // What the key says for sure counts more than a doubt about the variable.
+        match self.by_role(file, name, role, symbol)? {
+            verdict if value == Verdict::Other || verdict == Verdict::Use => Ok(verdict),
+            _ => Ok(value),
+        }
+    }
+
+    /// What a place means by what it is to the things around it.
+    fn by_role(
+        &self,
+        file: &File,
+        name: Node,
+        role: Role,
+        symbol: Option<&Symbol>,
+    ) -> Reply<Verdict> {
         // `const { total } = await import("./cart")` names it like an import does.
         let is_taken = matches!(role, Role::Taken(_) | Role::Property(_))
             && self.comes_from_here(file, name) == Some(true);
@@ -640,6 +681,15 @@ impl<'q> Judge<'q> {
         let (mut ours, mut others) = (false, false);
         let (mut open, mut is_unsaid) = (None, false);
         let text = name.text();
+        if self.is_import {
+            // A module can hand on the import that is asked for, see [`Self::behind`].
+            let passed = |part: &Type| self.checker.passed(part, &text);
+            for import in self.checker.each(of, passed)? {
+                if self.meant(&import, &mut Vec::new())? == Verdict::Use {
+                    return Ok(Verdict::Use);
+                }
+            }
+        }
         let property = |part: &Type| {
             let Some(found) = self.checker.property(part, &text)? else {
                 return Ok(None);
@@ -1024,8 +1074,9 @@ impl<'q> Judge<'q> {
             way.push(handle.clone());
             let file = self.checker.file_by(handle.file())?;
             let entry = file.tree.node(handle.index());
-            if self.is_value_of(&file, entry)? {
-                return Ok(Verdict::Use);
+            let value = self.value_of(&file, entry, &mut vec![handle.clone()])?;
+            if value == Verdict::Use {
+                return Ok(value);
             }
             let name = bare_key(entry);
             let mut verdict = self.key(&file, name, Role::of(name), way)?;
@@ -1039,6 +1090,9 @@ impl<'q> Judge<'q> {
                 if bound != Verdict::Other {
                     verdict = bound;
                 }
+            }
+            if verdict == Verdict::Other {
+                verdict = value;
             }
             if verdict != Verdict::Other {
                 return Ok(verdict);
@@ -1091,7 +1145,7 @@ impl<'q> Judge<'q> {
         };
         if import_type(name).is_some() && symbol.declarations.iter().any(is_key) {
             // `typeof import("./cart").total` leads right to the key.
-            return self.imported(symbol);
+            return self.meant(symbol, &mut Vec::new());
         }
         Ok(self.unresolved(symbol)?.unwrap_or(Verdict::Other))
     }

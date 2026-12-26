@@ -1,0 +1,75 @@
+=== tsconfig.json
+{
+  "compilerOptions": {
+    "strict": true, "module": "esnext", "moduleResolution": "bundler", "target": "es2022", "types": [], "allowJs": true,
+    "noEmit": true, "esModuleInterop": true
+  },
+  "include": ["src"]
+}
+=== src/cart.js
+function total() { return 1; } // is:total
+module.exports = { total }; // use:total for:others
+=== src/shop.ts
+export function sum() { return 1; } // is:sum
+=== src/index.js
+const { total } = require("./cart"); // is:index/total more:total for:others
+const { sum } = require("./shop"); // is:index/sum more:sum for:others
+const cart = require("./cart"); // is:cart
+module.exports = { total, sum, cart }; // use:index/total use:index/sum use:cart more:total more:sum for:others
+console.log({ total }); // use:index/total more:total
+console.log({ sum }); // use:index/sum more:sum
+console.log({ cart }); // use:cart
+=== src/again.js
+const { total: count, sum } = require("./index"); // more:index/total more:index/sum more:total more:sum for:others
+exports.count = count; // more:index/total more:total for:others
+exports.sum = sum; // more:index/sum more:sum for:others
+require("./index").cart.total(); // more:cart more:total
+=== src/last.ts
+import { count, sum } from "./again"; // more:index/total more:index/sum more:total more:sum for:others
+export const all = { count, sum }; // more:index/total more:index/sum more:total more:sum
+count(); // more:index/total more:total
+sum(); // more:index/sum more:sum
+=== src/later.ts
+const { count, sum } = await import("./again"); // more:index/total more:index/sum more:total more:sum
+const again = await import("./again"); // for:others
+const { count: one } = again; // more:index/total more:total
+again.sum(); // more:index/sum more:sum
+export { one }; // for:others
+=== src/names.ts
+import { total } from "./cart"; // more:total for:others
+import { sum } from "./shop"; // use:sum for:others
+export const all = { total, sum }; // more:total use:sum
+export const deep = { list: [{ total }], of: () => ({ sum }) }; // more:total use:sum
+export default { total }; // more:total
+=== src/inner.ts
+import { total } from "./cart"; // more:total
+export const given = (total: number) => ({ total }); // other:total
+export const key = { total: 1 }; // other:total
+export function own() {
+  const total = 2; // other:total
+  return { total }; // other:total
+}
+=== src/part.js
+const total = require("./cart").total; // more:total
+console.log({ total }); // other:total
+=== src/circle.js
+// Each of them has it from the other one, so nobody has it.
+const { total } = require("./round"); // open:total for:others
+module.exports = { total }; // open:total for:others
+=== src/round.js
+const { total } = require("./circle"); // open:total for:others
+const cart = require("./cart"); // for:others
+module.exports = { total, cart }; // open:total for:others
+=== src/turns.js
+const { total } = require("./circle"); // open:total for:others
+total(); // open:total
+=== src/moved.ts
+import { total } from "./gone"; // open:total open:index/total for:others
+export const all = { total }; // open:total open:index/total
+total(); // open:total open:index/total
+=== src/lost.js
+const { total } = require("./gone"); // open:total open:index/total for:others
+module.exports = { total }; // open:total open:index/total for:others
+=== src/behind.js
+const { total } = require("./lost"); // open:total open:index/total for:others
+total(); // open:total open:index/total
