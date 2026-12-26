@@ -145,17 +145,22 @@ pub struct Judge<'q> {
 /// # Errors
 /// The question is over.
 pub fn members(checker: Checker, places: &Places) -> Result<Vec<Option<Handle>>, Refusal> {
-    let files: Vec<_> = places.keys().collect();
-    let files = checker.decide(&files, |file| checker.file(file))?;
-    let places = places.values().zip(&files);
-    let places = places.flat_map(|(places, file)| places.iter().map(move |at| (file, at)));
-    let members = places.map(|(file, place)| {
-        let file = file.as_ref().ok()?;
-        let name = file.tree.name_at(place.end);
-        let is_member = !name.is_missing() && !matches!(Role::of(name), Role::Name | Role::Value);
-        is_member.then(|| Handle::new(file, name))
-    });
-    Ok(members.collect())
+    let mut members = Vec::new();
+    for (file, places) in places {
+        let file = checker.find(|| checker.file(file))?;
+        members.extend(places.iter().map(|place| {
+            let file = file.as_ref().ok()?;
+            Some(Handle::new(file, member(file, place)?))
+        }));
+    }
+    Ok(members)
+}
+
+/// The same for one place.
+pub fn member<'f>(file: &'f File, place: &Range<u32>) -> Option<Node<'f>> {
+    let name = file.tree.name_at(place.end);
+    let is_member = !name.is_missing() && !matches!(Role::of(name), Role::Name | Role::Value);
+    is_member.then_some(name)
 }
 
 impl<'q> Judge<'q> {

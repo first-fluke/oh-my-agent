@@ -21,7 +21,7 @@ use oma_code_core::Why;
 use super::leads::Lead;
 use crate::doubt::Doubts;
 use crate::pinned::{Kind, Part, symbols, types};
-use crate::program::{Checker, File, Handle, NoAnswer, Reply, Symbol, Type};
+use crate::program::{Checker, File, Handle, Reply, Symbol, Type};
 use crate::tree::Node;
 use crate::walk::is_const;
 
@@ -59,41 +59,26 @@ impl Unseen {
 pub struct Unseens {
     /// What stands in a type itself, and the types behind it.
     looked: RefCell<HashMap<(Type, String), Rc<Made>>>,
-    /// How much the compiler had said when that was not enough for a type. As long as it says no more, nobody looks again.
-    waiting: RefCell<HashMap<(Type, String), usize>>,
 }
 
 impl Unseens {
     /// Does the type, or a part of it, take this name from another one, as in `Pick<Rect, "left">`, and why does nobody
     /// see it there? What else declares the name does not count.
     pub fn why(&self, checker: Checker, name: &str, of: &Type) -> Reply<Option<Unseen>> {
-        let key = (of.clone(), name.to_owned());
-        self.wait(checker, &key)?;
-        let (mut unseen, mut is_known) = (None, true);
-        let (mut left, mut seen) = (vec![of.clone()], HashSet::new());
+        let (mut unseen, mut left, mut seen) = (None, vec![of.clone()], HashSet::new());
         while let Some(next) = left.pop() {
-            if !seen.insert(next.clone()) {
-                continue;
+            if seen.insert(next.clone()) {
+                let looked = self.look(checker, name, next)?;
+                unseen = unseen.max(looked.unseen);
+                left.extend(looked.behind.iter().cloned());
             }
-            match self.look(checker, name, next) {
-                // The others can ask at the same time.
-                Err(NoAnswer::Yet) => is_known = false,
-                looked => {
-                    let looked = looked?;
-                    unseen = unseen.max(looked.unseen);
-                    left.extend(looked.behind.iter().cloned());
-                }
-            }
-        }
-        if !is_known {
-            self.set_waiting(checker, key);
-            return Err(NoAnswer::Yet);
         }
         // Whoever comes to this type need not go further.
         let all = Made {
             unseen,
             ..Made::default()
         };
+        let key = (of.clone(), name.to_owned());
         self.looked.borrow_mut().insert(key, Rc::new(all));
         Ok(unseen)
     }
@@ -103,31 +88,14 @@ impl Unseens {
         if let Some(looked) = self.looked.borrow().get(&key) {
             return Ok(looked.clone());
         }
-        self.wait(checker, &key)?;
         let mut search = Search::new(checker, name, None, Piece::Known(key.0.clone()));
         let made = match has_parts(&key.0) {
-            true => search.divided(&key.0),
-            false => search.run(),
+            true => search.divided(&key.0)?,
+            false => search.run()?,
         };
-        if matches!(made, Err(NoAnswer::Yet)) {
-            self.set_waiting(checker, key);
-            return Err(NoAnswer::Yet);
-        }
-        let made = Rc::new(made?);
+        let made = Rc::new(made);
         self.looked.borrow_mut().insert(key, made.clone());
         Ok(made)
-    }
-
-    fn wait(&self, checker: Checker, key: &(Type, String)) -> Reply<()> {
-        match self.waiting.borrow().get(key) == Some(&checker.count_answers()) {
-            true => Err(NoAnswer::Yet),
-            false => Ok(()),
-        }
-    }
-
-    fn set_waiting(&self, checker: Checker, key: (Type, String)) {
-        let answers = checker.count_answers();
-        self.waiting.borrow_mut().insert(key, answers);
     }
 }
 
@@ -226,18 +194,10 @@ impl<'l> Search<'l> {
     }
 
     fn run(&mut self) -> Reply<Made> {
-        let mut is_known = true;
         while let Some((aim, piece)) = self.left.pop() {
-            match self.step(aim, piece) {
-                // The others can ask at the same time.
-                Err(NoAnswer::Yet) => is_known = false,
-                step => step?,
-            }
+            self.step(aim, piece)?;
         }
-        match is_known {
-            true => Ok(mem::take(&mut self.made)),
-            false => Err(NoAnswer::Yet),
-        }
+        Ok(mem::take(&mut self.made))
     }
 
     /// The parts of a type are all there is, and each of them is looked at by itself.
