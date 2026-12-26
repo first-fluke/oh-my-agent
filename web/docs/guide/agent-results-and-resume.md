@@ -17,11 +17,13 @@ Run `oma agent resume SESSION_ID --dry-run` first. It runs nothing, changes noth
 | Status and reason | What it means | Next step |
 | --- | --- | --- |
 | `ready`, `due: "recheck"` | A check has not run, or a file or a dependency changed after it ran | Run `oma agent resume SESSION_ID --no-agents`. OMA runs the checks, and the claim holds if they pass |
+| `ready`, `TASK goes first, because its last run has left FILE changed` | Another task is not done, and it has changed a file that this one delivered | Run `oma agent resume SESSION_ID`. It starts an agent for that task first. This one holds again once the new claim names the file |
 | `ready`, `due: "agent"` | The work is not done: a check fails, `unresolved` names an open point, or the agent ended with an error | Fix it yourself, or run `oma agent resume SESSION_ID` to start an agent |
 | `blocked`, `A current contract with retry_policy=safe is required ...` | The work is not done, and OMA may not start an agent, because the policy is `manual` (the default). The rest of the reason names the cause | Fix it yourself, or begin a new run |
-| `blocked`, `WORKFLOW_EVIDENCE_FAILURE: ... a delivered file is not what was claimed` | The checks hold, but a delivered file has changed | [Restore the file or claim its new content](#restore-a-changed-delivered-file) |
+| `blocked`, `WORKFLOW_EVIDENCE_FAILURE: ... a delivered file is not what was claimed` | The checks hold, but a delivered file has changed, and no later claim names it as it is now | [Restore the file or claim its new content](#restore-a-changed-delivered-file) |
 | `blocked`, `WORKFLOW_EVIDENCE_FAILURE: ... its claim does not hold` | The checks hold, but the claim lacks a required decision, a field, or a delivered file | Begin one new run with a corrected claim |
 | `blocked`, `A dependency is blocked, failed or still running` | This task waits for another one | Settle that task first |
+| `blocked`, `TASK has to be settled first, because ...` | That task has changed a file that this one delivered. It is not done, and OMA may not start an agent for it | [Settle that task first](#files-that-several-tasks-write). Restore the file only if nobody goes on with it |
 | `blocked`, `Attempt limit reached` | The attempts of the plan are used up, so no new run is possible | Fix it yourself |
 | `running`, but nobody works on it | Nobody has finished a native run | Finish it with a claim that says `partial` or `failed` |
 
@@ -111,7 +113,7 @@ The command prints JSON with a generated UUID `runId` and `claimPath`:
 }
 ```
 
-`begin` creates the run record under `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` and snapshots the task contract.
+`begin` creates the run record under `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` and snapshots the task contract. If an earlier run has worked on the same task, `begin` says on stderr what that run has left to do.
 
 ## Load context and run the task
 
@@ -193,6 +195,7 @@ Write the claim file:
 ```
 
 - `status` is `completed`, `partial`, `blocked`, or `failed`.
+- `changedFiles` lists every file that you changed, moved, or removed. OMA notes their hashes, so it knows later which run stands for [a file that several tasks write](#files-that-several-tasks-write).
 - `unresolved` lists what the task still lacks, such as an unmet criterion or a doubt about your own work. Any entry in `unresolved` blocks the claim, so claim `partial` when something is open.
 - `notes` lists what else a person should know, such as an unrelated failure on `main` or a change you did not make. Notes block nothing; `finish`, `resume`, and `spawn` print them.
 - If you could not run a required check, for example without a network, claim `completed`, say so in `notes`, and let `finish` run the check. If `finish` would run in the same restricted sandbox, add `--no-recheck`; `oma agent resume SESSION_ID --no-agents`, called outside that sandbox, then runs the check.
@@ -302,17 +305,22 @@ flowchart TD
   parent -->|yes| blocked(["blocked"])
   parent -->|no| work{"Agent has run, ended without an error and left no open point, contract unchanged?"}
   work -->|no| safe{"retry_policy safe, replayable prompt and agent, attempts left?"}
-  work -->|yes| claim{"Claim valid, says completed, has the required decisions, and every delivered file is as claimed?"}
+  work -->|yes| claim{"Claim valid, says completed, and has the required decisions?"}
   claim -->|no| covered{"Every check passed, and nothing changed that they cover?"}
   covered -->|"yes: WORKFLOW_EVIDENCE_FAILURE"| blocked
   covered -->|no| safe
   claim -->|yes| stale{"Pinned check missing, or a file or a dependency changed since it ran?"}
   stale -->|yes| recheck["ready (due: recheck)"]
-  recheck -->|"resume runs checks: all pass"| completed(["completed, reused from the next call on"])
   recheck -->|"resume runs checks: one fails"| safe
+  recheck -->|"resume runs checks: all pass"| files{"Every delivered file as claimed, or named as it is now by a later accepted claim?"}
   stale -->|no| passed{"Did every check pass?"}
-  passed -->|yes| reused(["reused"])
   passed -->|no| safe
+  passed -->|yes| files
+  files -->|no| unfinished{"Left like that by the last run of an unfinished task?"}
+  unfinished -->|"no: WORKFLOW_EVIDENCE_FAILURE"| blocked
+  unfinished -->|"yes, but a person has to settle that task"| blocked
+  unfinished -->|"yes, and that task can go on"| waits(["ready (due: recheck): that task goes first"])
+  files -->|yes| accepted(["completed after a recheck, otherwise reused"])
   safe -->|yes| ready(["ready (due: agent)"])
   safe -->|no| blocked
 ```
@@ -321,7 +329,8 @@ Key rules during `resume`:
 
 - **Rechecks need no `retry_policy: "safe"` and use no attempt.** A check shared by several tasks runs once per file state.
 - **What triggers a recheck:** a pinned check has not run, a declared input changed, another file in the working tree changed, or a parent task has a new agent result. A parent that passed its own recheck counts as current. Files that OMA writes itself do not count, nor does what the checks write anew in every run, such as a report.
-- **Final check round:** after the last agent finishes, OMA runs one more round of rechecks for tasks whose files changed, then inspects once more without running checks. Only a task that still fails, whose files keep changing, or whose delivered file a later agent has changed becomes `blocked`.
+- **Final check round:** after the last agent finishes, OMA runs one more round of rechecks for tasks whose files changed, then inspects once more without running checks. Only a task that still fails, whose files keep changing, or whose delivered file has changed without a later claim that names it becomes `blocked`.
+- **Files that several tasks write:** a delivered file, such as a changelog, does not count as changed when a later accepted claim names it as it is now. If an unfinished task has left it changed, that task goes first. See [below](#files-that-several-tasks-write).
 - **Automatic agent replay** requires `retry_policy: "safe"`, a replayable prompt and agent, and remaining attempts. The default policy is `manual`. The plan's `max_attempts` defaults to `3`, including the original attempt; `--max-attempts` can lower it, not raise it.
 - **Exit code:** `resume` exits with `0` only when every task is accepted. `--dry-run` always exits with `0`.
 
@@ -395,7 +404,7 @@ With `--no-recheck`, declared `inputs` alone decide whether evidence holds, and 
 
 ## Restore a changed delivered file
 
-When checks pass and nothing they cover has changed, but a delivered file (`artifacts`) differs from what was claimed, `resume` marks the task `blocked` with `WORKFLOW_EVIDENCE_FAILURE` and names the file and both SHA-256 hashes. If an input has changed as well, OMA takes the task for unfinished work, and `oma agent resume` starts an agent for a `safe` task, which can write over the file. In that case restore the file first, then run `oma agent resume SESSION_ID --no-agents`.
+When a delivered file (`artifacts`) differs from what was claimed, OMA first runs the checks that are missing or older than a change. If one fails, the work is not done, and an agent or a person has to work again. If all of them pass, `resume` marks the task `blocked` with `WORKFLOW_EVIDENCE_FAILURE` and names the file and both SHA-256 hashes. It starts no agent for such a task, not even with `retry_policy: "safe"`, so nobody writes over what a person has just changed. While a check is still due, `--dry-run` says `ready` (`due: "recheck"`), and the reason names the file as well.
 
 ```json
 {
@@ -404,7 +413,7 @@ When checks pass and nothing they cover has changed, but a delivered file (`arti
     {
       "taskId": "docs",
       "status": "blocked",
-      "reason": "WORKFLOW_EVIDENCE_FAILURE: the checks of run 492b44a0-… passed and nothing that they cover has changed, but a delivered file is not what was claimed: .agents/results/report.md (SHA-256 at the claim 8bab9808…, now 25b8cd14…). …",
+      "reason": "WORKFLOW_EVIDENCE_FAILURE: the checks of run 492b44a0-… pass on the files as they are, but a delivered file is not what was claimed: .agents/results/report.md (SHA-256 at the claim 8bab9808…, now 25b8cd14…). …",
       …
     }
   ],
@@ -413,7 +422,7 @@ When checks pass and nothing they cover has changed, but a delivered file (`arti
 }
 ```
 
-First inspect what changed without writing anything:
+First inspect what changed without writing anything. The reason contains the command:
 
 ```bash
 oma agent restore 492b44a0-e5db-47e9-b9b3-47f673a333d0 --dry-run
@@ -443,8 +452,31 @@ You then have two ways out:
    # Or restore specific files only:
    oma agent restore 492b44a0-e5db-47e9-b9b3-47f673a333d0 .agents/results/report.md
    ```
-   OMA saves a copy of what it replaced and prints its path in `replaced`. After restore, the claim holds again (`reused`). If another run has claimed the content that is there now, as with a shared changelog, `restore` leaves the file alone and exits with `1` unless you name it. OMA has no copy of a file over 10 MB, of a claim that an older release recorded, or after `oma memory gc` has removed it; `restore` says so and exits with `1`.
-2. **The new content is right:** leave the product and plan as they are, and claim the new file in a new run (`begin` / `spawn` with `verify --required` and the file listed in `artifacts`). This works once for a task and counts as an attempt. The run ends `failed` if it changes an input, and OMA refuses a second run that only repairs the evidence.
+   OMA saves a copy of what it replaced and prints its path in `replaced`. After restore, the claim holds again (`reused`). If another accepted claim needs the content that is there now, `restore` leaves the file alone and exits with `1` unless you name it. OMA has no copy of a file over 10 MB, of a claim that an older release recorded, or after `oma memory gc` has removed it; `restore` says so and exits with `1`.
+2. **The new content is right:** leave the product and plan as they are, and claim the new file in a new run (`begin` / `spawn` with `verify --required`, and the file listed in `artifacts`, or in `changedFiles` when it is gone). This run may write the file again. It ends `failed` if it changes anything else that the checks cover, and `partial` if its claim leaves the file out. It counts as an attempt, and OMA refuses another one of its kind until a claim of the task has been accepted again.
+
+### Files that several tasks write
+
+Often a later task is the reason for the change, for example when three tasks in a row each add a line to `CHANGELOG.md`. A delivered file does not count as changed when OMA has accepted a later claim that names it as it is now, in `artifacts` or in `changedFiles`. The same holds when that task has moved or removed the file. The earlier task stays accepted, and the reason names the run that stands for the file:
+
+```json
+{
+  "taskId": "api",
+  "status": "reused",
+  "reason": "Acceptance evidence and declared inputs remain current. CHANGELOG.md has changed since this claim, and run 7d1f0c9e-… of task docs has claimed it as it is now. 1 line of the claimed version is not there any more: oma agent restore 492b44a0-… --dry-run shows it",
+  …
+}
+```
+
+Lines that are gone decide nothing. But look at them when the reason mentions some: the later task may have written over the work of the earlier one, and a check does not always notice that.
+
+If somebody changes the file after the last of these claims, all of these tasks are `blocked`, and one decision settles them all. Each reason names the run with the last accepted version. Restore that version, or claim the new one in a new run of any of these tasks.
+
+The last of these tasks can also be unfinished: its agent has added a line to `CHANGELOG.md`, and then the run ended `partial`, or the computer went off. Nobody stands for the file as it is now, and only the next claim of that task can. So `resume` lets it go first, even before the tasks that it builds on, as long as their checks pass. They wait as `ready` (`due: "recheck"`), and their reason names the task that goes first.
+
+The prompt of the new agent names the files that the last run has left changed, and `oma agent begin` prints the same on stderr. The new claim has to name these files, unless the agent brings the claimed content back. If it does neither, the earlier tasks end `blocked`. They are also `blocked` when OMA may not start an agent for the unfinished task, for example because it is `manual`. Then settle that task, and they hold again.
+
+A report in `.agents/results/` belongs to its run alone, so a change there always needs a decision.
 
 ## Recovery examples
 
@@ -452,7 +484,7 @@ You then have two ways out:
 | --- | --- | --- |
 | A required check was not run or inputs changed | Run `oma agent finish` or `oma agent resume SESSION_ID --no-agents`. | OMA runs the missing or outdated checks. If they pass, the claim holds without starting an agent. |
 | A required check failed | Before `finish`: fix the files and run `oma agent verify RUN_ID --required` again. After `finish`: fix the files and run `oma agent resume SESSION_ID --no-agents`. | OMA runs the check again because a file has changed. The claim holds if it passes, without a new claim or a new run. |
-| A delivered file changed after the claim | Run `oma agent restore RUN_ID --dry-run`, then `oma agent restore RUN_ID` or claim the new content in a new run. | Restoring makes the claim `reused` again; a new run binds the new content. |
+| A delivered file changed after the claim | Run the `oma agent restore` command from the reason, first with `--dry-run`, or claim the new content in a new run. | Restoring makes the claim `reused` again; a new run binds the new content. |
 | The process died before writing a claim | Native run: finish it with a claim that says `partial` or `failed`. Spawned run: nothing to do, `resume` sees that the process is gone. Then run `oma agent resume SESSION_ID --dry-run`. | A `safe` task is `ready` (`due: "agent"`); a `manual` task is `blocked`. |
 | A dependency has a new agent result | Run `oma agent resume SESSION_ID --no-agents` (or without `--no-agents`). | Dependent tasks are rechecked first; an agent starts only if a check fails. |
 | The plan contract changed | Start a new session and run after the plan is stable. | The new run snapshots the new contract; old evidence is not reused. |

@@ -43,7 +43,7 @@ oma doctor --json
 | `The spawning parent finalizes managed runs; write the claim file instead` | `oma agent spawn`으로 시작된 실행에서 `oma agent finish`를 호출함 | 주입된 경로에 클레임(claim)을 쓰세요. 실행은 상위 프로세스가 마무리합니다 |
 | `<file> is not the claim of run <id> ...` | 클레임 파일이 실행 시작 전에 작성되었거나 다른 실행의 `claimPath`임. 실행은 열린 상태로 남음 | 이 실행의 `claimPath`에 클레임을 쓰고 `oma agent finish`를 다시 실행하세요 |
 | `A recheck is due, because ...` | 고정 검사가 아직 실행되지 않았거나, 검사 이후 파일이 바뀌었거나, 이 작업이 의존하는 작업에 새 결과가 생김 | 에이전트 없이 검사만 실행하려면 `oma agent resume SESSION_ID --no-agents`를, 전체 재개는 `oma agent resume SESSION_ID`를 실행하세요 |
-| `WORKFLOW_EVIDENCE_FAILURE: ... a delivered file is not what was claimed ...` | 검사는 통과했지만 클레임 이후 전달 파일(`artifacts`)이 바뀜 | `oma agent restore RUN_ID --dry-run`으로 차이를 확인한 뒤 `oma agent restore RUN_ID`로 클레임 당시 파일을 되돌리거나 새 실행으로 새 내용을 클레임하세요 |
+| `WORKFLOW_EVIDENCE_FAILURE: ... a delivered file is not what was claimed ...` | 검사는 통과했지만 클레임 이후 전달 파일(`artifacts`)이 바뀌었고, 지금 내용을 담은 나중 클레임도 없음 | 이유에 나온 `oma agent restore` 명령을 `--dry-run`으로 실행해 차이를 확인한 뒤, 옵션 없이 실행해 클레임 당시 파일을 되돌리거나 새 실행으로 새 내용을 클레임하세요 |
 | `WORKFLOW_EVIDENCE_FAILURE: ... its claim does not hold ...` | 검사는 통과했지만 클레임에 필수 결정, 필드, 또는 전달 파일이 빠짐 | 수정한 클레임으로 새 실행을 한 번 시작하세요 |
 | `Nobody has checked this: ...` | 검사가 필요했지만 `--no-recheck` 옵션, 같은 폴더에서 진행 중인 다른 실행, 또는 재검사 중단 때문에 OMA가 실행하지 않음 | 같은 폴더에서 다른 실행이 끝나면 `oma agent resume SESSION_ID --no-agents`를 실행하세요 |
 | `Resume requires a session plan with task contracts` | 세션에 계획 파일이 없음 | 재개는 계획 기반 세션에서만 동작합니다. 대신 작업을 다시 `spawn`하세요 |
@@ -175,7 +175,7 @@ oma agent resume SESSION_ID --dry-run
 | 증상 | 원인 | 해결 |
 |---------|-------|-----|
 | 완료 상태의 클레임이 거부되거나 격하됨 | 현재 파일에서 실패한 검사, `unresolved` 항목, 필수 결정 누락, 누락된 산출물, 또는 변경된 작업 계약 | 검사가 실패했다면 파일을 고친 뒤 `oma agent resume SESSION_ID --no-agents`를 실행하세요. 끝난 실행의 클레임은 바뀌지 않으므로, 미해결 항목이 해결되었거나 결정·산출물이 빠졌을 때는 수정한 클레임으로 새 실행을 시작하세요. 완료를 막지 않는 참고 사항은 `unresolved`가 아니라 `notes`에 적으세요 |
-| 재개 후에도 작업이 `blocked`로 남음 | 자동 재실행 조건(`retry_policy: "safe"`, 재실행 가능한 프롬프트, 남은 시도 횟수)이 부족하거나, 의존 작업이 `blocked`·`failed`·`running` 상태이거나, 검사는 통과했지만 전달 파일이나 클레임이 유효하지 않음(`WORKFLOW_EVIDENCE_FAILURE`) | dry-run 보고서의 이유를 읽고 [작업이 수락되지 않았을 때](./agent-results-and-resume.md#when-a-task-is-not-accepted)에서 해당 항목을 찾으세요. `retry_policy: "safe"`가 없는 고정 계획이라면 작업을 수동으로 다시 실행하거나 새 세션을 시작하세요 |
+| 재개 후에도 작업이 `blocked`로 남음 | 자동 재실행 조건(`retry_policy: "safe"`, 재실행 가능한 프롬프트, 남은 시도 횟수)이 부족하거나, 의존 작업이 `blocked`·`failed`·`running` 상태이거나, 끝나지 않은 작업이 이 작업의 전달 파일을 바꿔 놓았거나, 검사는 통과했지만 전달 파일이나 클레임이 유효하지 않음(`WORKFLOW_EVIDENCE_FAILURE`) | dry-run 보고서의 이유를 읽고 [작업이 수락되지 않았을 때](./agent-results-and-resume.md#when-a-task-is-not-accepted)에서 해당 항목을 찾으세요. `retry_policy: "safe"`가 없는 고정 계획이라면 작업을 수동으로 다시 실행하거나 새 세션을 시작하세요 |
 | 재개가 작업을 재시도하지 않음 | 실행 중인 프로세스, 또는 명확한 `partial`/`failed` 결과가 없는 중단된 네이티브 시도는 중복 작업을 막기 위해 그대로 둠 | 실행 중인 프로세스를 기다리거나, 네이티브 시도를 먼저 마무리하세요 |
 
 전체 수명 주기는 [에이전트 결과 및 재개](./agent-results-and-resume.md)를 참고하세요.

@@ -283,17 +283,21 @@ if (text !== old) fs.writeFileSync("lib/limit.mjs", text);`;
       app.edit("lib/limit.mjs", `${BUGGY};`, `${FIXED};  `);
       const { run, checksRun } = await app.settle(app.begin(), {
         artifacts: ["lib/limit.mjs"],
+        changedFiles: ["lib/limit.mjs"],
       });
       expect(checksRun).toBe(6);
       expect(run.status).toBe("completed");
+      expect(run.changedHashes).toEqual(run.artifacts);
       // The formatted file is the delivered one, and OMA has a copy of it.
       expect(app.resume().status).toBe("reused");
       const { "lib/limit.mjs": delivered = "" } = run.artifacts;
       expect(readCopy(app.dir, delivered)?.toString()).toBe(
         app.read("lib/limit.mjs"),
       );
-      app.edit("lib/limit.mjs", FIXED, `${FIXED} `);
-      expect(app.resume()).toMatchObject({ status: "ready", due: "agent" });
+      // The formatter puts it right when somebody else changes only its form.
+      app.edit("lib/limit.mjs", `${FIXED};`, `${FIXED}; `);
+      expect(app.resume()).toMatchObject({ status: "ready", due: "recheck" });
+      expect(await app.decide()).toMatchObject({ ok: true, checksRun: 6 });
     });
 
     it("leaves an accepted claim with the files of that time", async () => {
@@ -311,8 +315,14 @@ fs.writeFileSync("lib/limit.mjs", old.replace(/^.*/, "// " + line));`;
       app.write("README.md", "# Something else\n");
       expect(await app.decide()).toMatchObject({
         ok: false,
-        checksRun: 1,
-        tasks: [{ status: "ready", due: "agent", changed: ["README.md"] }],
+        checksRun: 2,
+        tasks: [
+          {
+            status: "blocked",
+            changed: ["README.md"],
+            reason: expect.stringContaining("lib/limit.mjs (SHA-256 at"),
+          },
+        ],
       });
       expect(readAgentRun(app.dir, run.runId).artifacts).toEqual(run.artifacts);
     });

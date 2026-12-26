@@ -1836,7 +1836,7 @@ oma agent restore "<run-id>"
 - `agent verify`: 고정된 검사(`--required`)를 실행하거나 `--affected`로 범위를 줄이거나 `--` 뒤의 명령을 실행합니다. 표준 출력에는 JSON 검증 기록만 출력하고, 검사 출력은 표준 오류로 보냅니다.
 - `agent finish`: 클레임을 기록하고 누락되었거나 오래된 검사를 실행한 뒤 결과를 결정합니다. `begin` 전에 작성된 파일이나 다른 실행의 `claimPath`는 거부하며 실행을 열린 상태로 둡니다.
 - `agent resume`: `--dry-run`은 각 작업을 `reused`, `ready`(`due`: `recheck` 또는 `agent`), `running`, `blocked`로 분류합니다. `--no-agents`는 에이전트를 시작하지 않고 필요한 재검사만 실행해 결정합니다. `--max-attempts <n>`(기본값 `3`)은 계획이 허용하는 에이전트 재시도 횟수를 제한합니다.
-- `agent restore <run-id> [files...]`: `finish` 때 보관한 사본에서 전달 파일을 바이트 단위로 되돌리고 덮어쓴 내용의 사본을 남깁니다. `--dry-run`은 쓰지 않고 표준 출력에 JSON, 표준 오류에 diff를 출력합니다. 현재 내용을 다른 실행이 클레임한 파일은 이름을 직접 지정하지 않는 한 그대로 둡니다.
+- `agent restore <run-id> [files...]`: `finish` 때 보관한 사본에서 전달 파일을 바이트 단위로 되돌리고 덮어쓴 내용의 사본을 남깁니다. `--dry-run`은 쓰지 않고 표준 출력에 JSON, 표준 오류에 diff를 출력합니다. 수락된 다른 클레임에 현재 내용이 필요한 파일은 이름을 직접 지정하지 않는 한 그대로 둡니다.
 
 자동 검사를 건너뛰려면 `agent finish`, `agent resume`, `agent spawn`에 `--no-recheck`를 전달하세요. 이 옵션이 없으면 호출자 권한으로 실행되며, `spawn`에서는 에이전트 샌드박스 밖에서, 네이티브 에이전트가 `finish`를 직접 호출할 때는 그 샌드박스 안에서 실행됩니다. `agent verify`, `agent finish`, `agent restore`, `agent resume`은 다른 프로젝트를 대상으로 하는 `--project-root <path>`를 받습니다.
 

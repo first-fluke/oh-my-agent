@@ -413,6 +413,7 @@ describe("session recovery", () => {
         taskId: "B",
         vendor: "test",
       });
+      verifyRequiredChecks(root, runId);
       finishAgentRun(root, runId, 0, claim);
       expect(reason()).toContain(
         `But run ${runId} of task B in session s2 has claimed the content of ${name} that is there now. Bringing the old one back would break that claim, so oma agent restore ${first} leaves this file as it is: take the second way for it.`,
@@ -430,16 +431,36 @@ describe("session recovery", () => {
       finishAgentRun(root, repair.runId, 0, claim);
       expect(planSessionResume(root, "s1").tasks[0]?.status).toBe("reused");
     });
-    it("offers no new run once the repair run is used up", () => {
-      const repair = start("A");
-      verifyRequiredChecks(root, repair.runId);
-      finishAgentRun(root, repair.runId, 0, claim);
-      writeFileSync(join(root, name), "no hunk");
+    const repair = (hunks: string, artifacts = [name]) => {
+      const { runId } = start("A");
+      verifyRequiredChecks(root, runId);
+      const run = finishAgentRun(root, runId, 0, { ...claim, artifacts });
+      writeFileSync(join(root, name), hunks);
+      return run;
+    };
+    it("offers another repair after an accepted one, within the attempts", () => {
+      repair("no hunk");
+      expect(reason()).toContain("claim it in a new run");
+      const { runId, evidenceRepair } = repair("three hunks");
+      expect(evidenceRepair).toBe(true);
+      // The plan allows three attempts.
       expect(reason()).toContain(
-        `oma agent restore ${repair.runId} brings it back byte for byte`,
+        `oma agent restore ${runId} brings it back byte for byte`,
       );
       expect(reason()).not.toContain("claim it in a new run");
       expect(reason()).toContain("Task A cannot get a new run");
+      expect(() => start("A")).toThrow("Attempt limit reached");
+    });
+    it("does not accept a repair that leaves the file out", () => {
+      expect(repair("one hunk", [])).toMatchObject({
+        status: "partial",
+        unresolved: [
+          `The claim of a repair has to name each file in question, in artifacts, or in changedFiles when it is gone: ${name}`,
+        ],
+      });
+      // Its checks hold, so no agent starts. And there is only one repair.
+      expect(planSessionResume(root, "s1").tasks[0]?.status).toBe("blocked");
+      expect(reason()).toContain("WORKFLOW_EVIDENCE_FAILURE");
       expect(() => start("A")).toThrow("Task A cannot get a new run");
     });
   });

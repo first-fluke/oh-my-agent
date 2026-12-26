@@ -19,6 +19,7 @@ import {
   beginAgentRun,
   claimPath,
   finishAgentRun,
+  handover,
   hasCurrentChecks,
   listAgentRuns,
   RUN_OUTPUT_LIMIT,
@@ -88,6 +89,29 @@ describe("agent execution evidence", () => {
     expect(
       forms.map((text) => lists.filter((words) => !text.includes(words))),
     ).toEqual([[], [], []]);
+  });
+
+  it("tells the next run of a task why the last one was not enough", () => {
+    const words = "An earlier run has worked on this task.";
+    const first = start();
+    expect(agentResultInstructions(root, first)).not.toContain(words);
+    verifyAgentRun(root, first.runId, pass);
+    const unresolved = ["Windows is not tested"];
+    finishAgentRun(root, first.runId, 0, { ...claim, unresolved });
+    const run = start();
+    for (const instructions of [
+      agentResultInstructions(root, run),
+      agentResultInstructions(root, run, true),
+      agentResultInstructions(root, run, false, true),
+    ])
+      expect(instructions).toContain(
+        `${words} The last run is partial: it has the open point "Windows is not tested"`,
+      );
+  });
+
+  it("says nothing about an earlier run without a contract", () => {
+    finishAgentRun(root, start(false).runId, 0, claim);
+    expect(handover(root, start(false))).toBe("");
   });
 
   it.each([

@@ -18,8 +18,10 @@ import { sha256Hex } from "../utils/hash.js";
 import { joinNames } from "../utils/join-names.js";
 import { isPathWithin } from "../utils/run-dir.js";
 import { atomicWriteFileSync } from "../utils/safe-write.js";
-import { type AgentRun, claimantOf } from "./agent-results.js";
+import { type AgentRun, listAgentRuns, runOfTask } from "./agent-results.js";
+import { claimAgainst } from "./file-claims.js";
 import { runtimeStateDir } from "./project-runtime.js";
+import { type FilesNow, listed } from "./run-evidence.js";
 
 /** A claim leaves no copy of a larger file. */
 const LARGEST_COPY = 10 * 1024 * 1024;
@@ -102,7 +104,7 @@ export interface RestoredFile {
   found: string | null;
   /** Whether it has the claimed content now. */
   asClaimed: boolean;
-  /** The run that has claimed the content which this command found. */
+  /** The run that stands for the content which this command found. */
   claimedBy?: Pick<AgentRun, "sessionId" | "taskId" | "runId">;
   /** Where a copy of the content lies that was replaced. */
   replaced?: string;
@@ -113,6 +115,7 @@ export interface RestoredFile {
 function restoreFile(
   run: AgentRun,
   name: string,
+  runs: AgentRun[],
   { named, dryRun }: { named: boolean; dryRun: boolean },
 ): RestoredFile {
   const root = run.artifactRoot;
@@ -124,7 +127,7 @@ function restoreFile(
     file.found = present && sha256Hex(present);
     file.asClaimed = file.found === claimed;
     if (file.asClaimed) return file;
-    const other = claimantOf(run, name, file.found);
+    const other = claimAgainst(run, name, runs);
     if (other) {
       const { sessionId, taskId, runId } = other;
       file.claimedBy = { sessionId, taskId, runId };
@@ -150,9 +153,9 @@ function restoreFile(
 
 /**
  * Bring delivered files back as a run claimed them, byte for byte: these, or
- * all of them but those whose present content another run has claimed. It never
- * writes through a link, and never without a copy of what it replaces. A dry run
- * writes nothing.
+ * all of them but those whose present content another accepted claim needs. It
+ * never writes through a link, and never without a copy of what it replaces. A
+ * dry run writes nothing.
  */
 export function restoreDelivered(
   run: AgentRun,
@@ -170,9 +173,48 @@ export function restoreDelivered(
       `Run ${run.runId} did not deliver ${joinNames(unknown) || "any file"}${delivered.length > 0 ? `, but ${joinNames(delivered)}` : ""}`,
     );
   const named = names.length > 0;
+  const runs = listAgentRuns(run.artifactRoot);
   return [...new Set(named ? known : delivered)].map((name) =>
-    restoreFile(run, name as string, { named, dryRun }),
+    restoreFile(run, name as string, runs, { named, dryRun }),
   );
+}
+
+/** Lines of the claimed version of a file that are not in it any more. */
+function linesGone(run: AgentRun, name: string): number {
+  const claimed = readCopy(run.artifactRoot, run.artifacts[name] as string);
+  const present = contentOf(resolve(run.artifactRoot, name));
+  // In a binary file there are no lines.
+  if (!claimed || !present || claimed.includes(0)) return 0;
+  const lines = (content: Buffer) => content.toString().split(/\r?\n/);
+  const left = new Set(lines(present));
+  return lines(claimed).filter((line) => !left.has(line)).length;
+}
+
+/** Which later runs stand for changed delivered files of a run. */
+export function claimedLater(run: AgentRun, now: FilesNow): string[] {
+  const files = now
+    .deliveries(run)
+    .flatMap((file) =>
+      file.claimedBy ? [{ ...file, claimedBy: file.claimedBy }] : [],
+    );
+  const groups = Map.groupBy(files, ({ current, claimedBy }) =>
+    JSON.stringify([claimedBy.runId, current === null]),
+  );
+  const who = [...groups.values()].flatMap(([first, ...more]) => {
+    if (!first) return [];
+    const names = listed([first, ...more].map(({ name }) => name));
+    const by = runOfTask(first.claimedBy, run.sessionId);
+    if (first.current === null)
+      return `${names} ${more.length ? "are" : "is"} gone: ${by} has removed ${more.length ? "them" : "it"}`;
+    return `${names} ${more.length ? "have" : "has"} changed since this claim, and ${by} has claimed ${more.length ? "them as they are" : "it as it is"} now`;
+  });
+  const gone = files.reduce((sum, { name }) => sum + linesGone(run, name), 0);
+  return gone > 0
+    ? [
+        ...who,
+        `${gone} line${gone > 1 ? "s" : ""} of the claimed version ${gone > 1 ? "are" : "is"} not there any more: oma agent restore ${run.runId} --dry-run shows ${gone > 1 ? "them" : "it"}`,
+      ]
+    : who;
 }
 
 /** What changed in these delivered files since the claim, as Git shows it. */

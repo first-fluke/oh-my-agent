@@ -7,13 +7,21 @@ import { joinNames } from "../utils/join-names.js";
 import { verifyAgentDecisions } from "./agent-decisions.js";
 import {
   type AgentRun,
-  changedDeliveries,
   hasCurrentDecisionRequirements,
+  isAtWork,
+  lastRuns,
+  listAgentRuns,
   MISSING_CHECKS,
   STALE_EVIDENCE,
   type VerificationReceipt,
   workspaceFingerprint,
 } from "./agent-results.js";
+import { claimedLater } from "./delivered-files.js";
+import {
+  type ChangedDelivery,
+  changedDeliveries,
+  claimantOf,
+} from "./file-claims.js";
 import { contractStillCurrent, type TaskContract } from "./task-contract.js";
 import {
   changedFiles,
@@ -34,12 +42,28 @@ export class FilesNow {
   private readonly changes = new Map<string, string[] | null>();
   private readonly outputs = new Map<string, string[]>();
 
-  /** `session`: the last runs of its tasks. What their checks write is known. */
-  constructor(private readonly session: () => AgentRun[] = () => []) {}
+  /** `known`: all runs, from a caller that has their records at hand. */
+  constructor(private readonly known?: () => AgentRun[]) {}
 
   /** Another look at the files. */
   again(): FilesNow {
-    return new FilesNow(this.session);
+    return new FilesNow(this.known);
+  }
+
+  /** The runs on record, whose claims tell who stands for a file. */
+  runs(root: string): AgentRun[] {
+    return this.known?.() ?? listAgentRuns(root);
+  }
+
+  /** Changed delivered files, with the later run that stands for each, if any. */
+  deliveries(run: AgentRun): (ChangedDelivery & { claimedBy?: AgentRun })[] {
+    const files = changedDeliveries(run);
+    if (files.length === 0) return [];
+    const runs = this.runs(run.artifactRoot);
+    return files.map((file) => ({
+      ...file,
+      claimedBy: claimantOf(run, file.name, file.current, runs),
+    }));
   }
 
   /** Hash of the declared inputs of a run, or of the whole tree without them. */
@@ -85,9 +109,11 @@ export class FilesNow {
 
   /** What the checks of a run and of the other tasks write in its folder. */
   written(run: AgentRun): Set<string> {
-    const others = this.session().filter(
+    const others = lastRuns(this.known?.() ?? []).filter(
       (other) =>
-        other.runId !== run.runId && evidenceRoot(other) === evidenceRoot(run),
+        other.sessionId === run.sessionId &&
+        other.runId !== run.runId &&
+        evidenceRoot(other) === evidenceRoot(run),
     );
     return new Set(
       [run, ...others].flatMap((one) => {
@@ -176,9 +202,9 @@ export interface CheckEvidence {
   /** The changed inputs, as far as Git can name them. */
   inputs: string[];
   /**
-   * What changed around the inputs, without the delivered files, which have a
-   * hash of their own, and without what checks write themselves. Null when
-   * nobody can tell.
+   * What changed around the inputs, without the delivered files that are as
+   * claimed, and without what checks write themselves. Null when nobody can
+   * tell.
    */
   around: string[] | null;
   /** Tasks that this one builds on, with a result newer than the receipt. */
@@ -196,6 +222,9 @@ export function checkEvidence(
   parents: AgentRun[] = [],
 ): CheckEvidence[] {
   const last = lastReceipts(run);
+  const unlike = changedDeliveries(run).map(({ name }) => name);
+  const asClaimed = (file: string) =>
+    file in run.artifacts && !unlike.includes(file);
   const evidence = (key: string, check?: RequiredCheck): CheckEvidence => {
     const receipt = last.get(key);
     const name = check?.id ?? receipt?.command.join(" ") ?? key;
@@ -221,7 +250,7 @@ export function checkEvidence(
         withoutOutput(
           run,
           now,
-          changed.filter((file) => !isInput(run, file)),
+          changed.filter((file) => !isInput(run, file) && !asClaimed(file)),
         )
       : [];
     const newer = parents
@@ -285,7 +314,7 @@ function writtenByChecks(run: AgentRun, now: FilesNow): string[] {
   });
 }
 
-/** Without the delivered files, and without what checks write themselves. */
+/** Without what checks write themselves. */
 function withoutOutput(
   run: AgentRun,
   now: FilesNow,
@@ -293,7 +322,36 @@ function withoutOutput(
 ): string[] {
   if (files.length === 0) return files;
   const written = now.written(run);
-  return files.filter((file) => !written.has(file) && !(file in run.artifacts));
+  return files.filter((file) => !written.has(file));
+}
+
+/** Changed delivered files that no accepted claim stands for as they are now. */
+export function filesInQuestion(
+  run: AgentRun,
+  now: FilesNow,
+): ChangedDelivery[] {
+  return now.deliveries(run).filter(({ claimedBy }) => !claimedBy);
+}
+
+/**
+ * The same for the other tasks in the session of a run. It can have changed such
+ * a file, and then its next claim has to name it, because nobody else does.
+ */
+export function othersInQuestion(
+  run: AgentRun,
+  now: FilesNow,
+): (ChangedDelivery & { owner: AgentRun })[] {
+  return lastRuns(now.runs(run.artifactRoot))
+    .filter(
+      ({ sessionId, taskId }) =>
+        sessionId === run.sessionId && taskId !== run.taskId,
+    )
+    .filter(
+      (other) => changedDeliveries(other).length > 0 && claimStands(other),
+    )
+    .flatMap((owner) =>
+      filesInQuestion(owner, now).map((file) => ({ ...file, owner })),
+    );
 }
 
 /** What a finished run proves on the files as they are now. */
@@ -306,10 +364,14 @@ export type Evidence =
       checks: RequiredCheck[];
       /** They passed on the same inputs, and only something else has changed. */
       inputsCurrent: boolean;
+      /** Delivered files that nobody stands for as they are now. */
+      files: ChangedDelivery[];
       /** The files that changed, as far as Git can name them. */
       changed: string[];
       because: string;
     }
+  /** Its checks hold, but nobody stands for these delivered files. */
+  | { state: "changed"; files: ChangedDelivery[] }
   /** It needs an agent or a person. */
   | { state: "refused" };
 
@@ -323,18 +385,23 @@ export function weigh(
   parents: AgentRun[] = [],
 ): Evidence {
   try {
-    if (!claimStands(run) || changedDeliveries(run).length > 0)
-      return { state: "refused" };
+    if (!claimStands(run)) return { state: "refused" };
     const checks = checkEvidence(run, now, parents);
     if (checks.some(({ failed }) => failed)) return { state: "refused" };
+    // The checks come first: a file is worth a decision only when they pass.
+    const files = filesInQuestion(run, now);
     const open = checks.filter((check) => check.open);
-    if (open.length === 0) return { state: "current" };
+    if (open.length === 0)
+      return files.length > 0
+        ? { state: "changed", files }
+        : { state: "current" };
     return {
       state: "open",
       checks: open.flatMap(({ check }) => check ?? []),
       inputsCurrent: open.every(
         ({ current, receipt }) => current && receipt?.exitCode === 0,
       ),
+      files,
       changed: [
         ...new Set(
           open.flatMap(({ inputs, around }) => [...inputs, ...(around ?? [])]),
@@ -348,8 +415,8 @@ export function weigh(
   }
 }
 
-/** Whether nothing but its checks can be wrong with a claim. */
-function claimStands(run: AgentRun): boolean {
+/** Whether nothing but its checks and its files can be wrong with a claim. */
+export function claimStands(run: AgentRun): boolean {
   const { artifactRoot, sessionId, taskId, contract, unresolved } = run;
   // Records of older releases say it only in the words of their one point.
   const onlyChecksOpen =
@@ -517,7 +584,10 @@ export function runProblem(
   parents: AgentRun[] = [],
 ): string {
   const { artifactRoot, sessionId, taskId, status, exitCode } = run;
-  if (status === "running") return "The last run stopped without a claim";
+  if (status === "running")
+    return isAtWork(run)
+      ? "The last run has no claim on record"
+      : "The last run stopped without a claim";
   if (!contractStillCurrent(artifactRoot, sessionId, taskId, run.contract))
     return "The contract of the task has changed since the last run began";
   if (!hasCurrentDecisionRequirements(run))
@@ -527,12 +597,14 @@ export function runProblem(
       ? []
       : [`its agent ended with exit code ${exitCode ?? "unknown"}`]),
     ...openPoints(run),
-    ...changedDeliveries(run).map(
-      ({ name }) => `the delivered file ${name} is not what was claimed`,
-    ),
   ];
   try {
-    problems.push(...checkProblems(run, now, parents));
+    problems.push(
+      ...filesInQuestion(run, now).map(
+        ({ name }) => `the delivered file ${name} is not what was claimed`,
+      ),
+      ...checkProblems(run, now, parents),
+    );
   } catch (error) {
     // An input that nobody can hash, such as a link.
     problems.push((error as Error).message);
@@ -543,5 +615,11 @@ export function runProblem(
         ? "the decisions that it reported are not on record as they were"
         : "it names no open point",
     );
-  return `${status === "completed" ? "The claim of the last run does not hold any more" : `The last run is ${status}`}: ${problems.join("; ")}`;
+  const state =
+    status === "completed"
+      ? "The claim of the last run does not hold any more"
+      : `The last run is ${status}`;
+  return [`${state}: ${problems.join("; ")}`, ...claimedLater(run, now)].join(
+    ". ",
+  );
 }

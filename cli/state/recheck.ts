@@ -8,25 +8,26 @@ import { ExecutionStoppedError } from "../io/session-execution.js";
 import { type PreparedCommand, prepareCommand } from "../utils/windows-cmd.js";
 import {
   type AgentRun,
-  changedDeliveries,
+  acceptedInputs,
   deliver,
   finishAgentRun,
-  lastRuns,
+  listAgentRuns,
   noteTree,
   publishDecision,
-  readAgentRun,
   runCheck,
   runsBeside,
   STALE_EVIDENCE,
   updateAgentRun,
   type VerificationReceipt,
 } from "./agent-results.js";
+import { changedDeliveries, noteChanged } from "./file-claims.js";
 import {
   changedDuring,
   checkEvidence,
   checkKey,
   checkProblems,
   type Evidence,
+  evidenceRoot,
   FilesNow,
   listed,
   weigh,
@@ -89,7 +90,7 @@ export class Recheck {
         const { exitCode } = receipt;
         run = updateAgentRun(this.root, run.runId, (latest) => {
           latest.checks.push(receipt);
-          deliverFormatted(latest, receipt);
+          claimFormatted(latest, receipt);
         });
         checksRun++;
         passed = exitCode === 0;
@@ -103,7 +104,10 @@ export class Recheck {
         evidence.inputsCurrent &&
         evidence.changed.length === 0
       )
-        evidence = { state: "current" };
+        evidence =
+          evidence.files.length > 0
+            ? { state: "changed", files: evidence.files }
+            : { state: "current" };
     }
     if (evidence.state === "current") run = this.accept(run, first, now);
     const changed = first.state === "open" ? first.changed : [];
@@ -209,16 +213,25 @@ export class Recheck {
 
   /** Record that a claim holds, and what had put it in doubt. */
   private accept(run: AgentRun, doubt: Evidence, now: FilesNow): AgentRun {
-    if (doubt.state !== "open" && run.status === "completed") return run;
+    if (doubt.state !== "open" && isRecorded(run, now)) return run;
+    const claimedBy = claimants(run, now);
+    const files = Object.keys(claimedBy);
     return updateAgentRun(this.root, run.runId, (latest) => {
       latest.recheck = {
         at: new Date().toISOString(),
         // No check had to run when somebody stopped a recheck after its last
-        // one, or when the inputs are again as they were.
+        // one, when the inputs are again as they were, or when only a delivered
+        // file was in question, and somebody has settled that.
         because:
-          doubt.state === "open" ? doubt.because : latest.unresolved.join("; "),
-        changed: doubt.state === "open" ? doubt.changed : [],
+          doubt.state === "open"
+            ? doubt.because
+            : [
+                ...latest.unresolved,
+                ...files.map((name) => `${name} is not what was claimed`),
+              ].join("; ") || "its checks had to run again after the claim",
+        changed: doubt.state === "open" ? doubt.changed : files,
         after: now.inputs(latest),
+        ...(files.length > 0 ? { claimedBy } : {}),
       };
       latest.status = "completed";
       latest.unresolved = [];
@@ -227,16 +240,43 @@ export class Recheck {
   }
 }
 
+/** Later runs that stand for changed delivered files of this one, by the file. */
+function claimants(run: AgentRun, now: FilesNow): Record<string, string> {
+  return Object.fromEntries(
+    now
+      .deliveries(run)
+      .flatMap(({ name, claimedBy }) =>
+        claimedBy ? [[name, claimedBy.runId]] : [],
+      ),
+  );
+}
+
+/** Whether the record of a claim that holds says so for the files as they are. */
+export function isRecorded(run: AgentRun, now: FilesNow): boolean {
+  return (
+    run.status === "completed" &&
+    acceptedInputs(run) === now.inputs(run) &&
+    Object.entries(claimants(run, now)).every(
+      ([name, runId]) => run.recheck?.claimedBy?.[name] === runId,
+    )
+  );
+}
+
 /**
- * A formatter among the checks can change a delivered file after the claim. Its
- * version counts as the delivered one then, as if it had run before. But a
+ * A formatter among the checks can change a file after the claim that names it.
+ * Its version counts as the claimed one then, as if it had run before. But a
  * claim that was accepted once stands for the files of that time.
  */
-function deliverFormatted(run: AgentRun, receipt: VerificationReceipt): void {
+function claimFormatted(run: AgentRun, receipt: VerificationReceipt): void {
   if (run.status === "completed" || !receipt.alone) return;
-  const written = changedDuring(run, receipt) ?? [];
+  const written = (changedDuring(run, receipt) ?? []).map((file) =>
+    resolve(evidenceRoot(run), file),
+  );
+  const isWritten = (name: string) =>
+    written.includes(resolve(run.artifactRoot, name));
   for (const { name, current } of changedDeliveries(run))
-    if (current && written.includes(name)) deliver(run, name);
+    if (current && isWritten(name)) deliver(run, name);
+  noteChanged(run, Object.keys(run.changedHashes ?? {}).filter(isWritten));
 }
 
 /**
@@ -255,8 +295,13 @@ export async function finishAndDecide(
     logPath,
   }: { execution: CheckExecution; recheck?: boolean; logPath?: string },
 ): Promise<Decision> {
-  const { sessionId } = readAgentRun(root, runId);
-  const now = new FilesNow(() => lastRuns(root, sessionId));
+  const now = new FilesNow(() => {
+    try {
+      return listAgentRuns(root);
+    } catch {
+      return []; // A broken record of another run says nothing about this one.
+    }
+  });
   const run = finishAgentRun(root, runId, exitCode, claim, {
     logPath,
     recheckOn: now,
