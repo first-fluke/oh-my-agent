@@ -245,6 +245,11 @@ impl Judge<'_, '_, '_> {
         };
         let is_ours = match (mention.look, tokens.role_of(token)) {
             (Look::Listed, _) => Some(true),
+            (Look::Decorator, _)
+                if crate::decorators::label(self.origins, read, token, self.asked).is_some() =>
+            {
+                Some(false)
+            }
             (Look::Name, Role::Attribute) => is_of(self.values.before(read, token - 1)),
             (Look::Name, Role::Argument) if !tokens.in_pattern(token) => {
                 let called = tokens.called(token);

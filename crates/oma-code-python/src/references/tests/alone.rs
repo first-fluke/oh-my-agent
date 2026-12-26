@@ -567,6 +567,48 @@ setattr(cart, 'label', 'size')
 }
 
 #[test]
+fn a_decorator_can_just_label_the_function_it_returns() {
+    for store in [
+        "wrapped.title = title",
+        "wrapped.__dict__['title'] = title or 'item'",
+    ] {
+        let decorator = format!(
+            "def label(title):\n    def decorate(fn):\n        def wrapped(): return fn()\n        {store}\n        return wrapped\n    return decorate\n"
+        );
+        check(&[
+            ("tags.py", &decorator),
+            (
+                "app.py",
+                r"import tags
+class Shop:
+    @tags.label('price')
+    def price(self): ...  # is:Shop/price
+    def show(self): return self.price()  # use:Shop/price
+",
+            ),
+        ]);
+    }
+}
+
+#[test]
+fn a_decorator_can_read_the_label_back_to_do_a_lookup() {
+    super::check(&[(
+        "app.py",
+        r"
+def expose(key):
+    def keep(f):
+        def wrapped(obj): return getattr(obj, wrapped.target)
+        wrapped.target = key
+        return wrapped
+    return keep
+class Shop:
+    @expose('price')  # open:Shop/price
+    def price(self): ...  # is:Shop/price
+",
+    )]);
+}
+
+#[test]
 fn a_method_decorator_can_look_up_the_method_later() {
     super::check(&[(
         "app.py",

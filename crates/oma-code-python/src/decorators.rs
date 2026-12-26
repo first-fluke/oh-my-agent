@@ -9,11 +9,106 @@ use oma_code_core::{Found, Language, ProjectPath, Refusal, SourceText};
 
 use crate::around::is_name;
 use crate::files::Files;
-use crate::tokens::{Import, Role, Tokens};
+use crate::mentions::Asked;
+use crate::origins::{Origin, Origins, Read};
+use crate::tokens::{Import, Kind, Role, Tokens};
 use crate::ty::{Spot, Target, Ty};
 
 /// Texts that [`reveal`] changed in `ty`, to be given back to [`restore`].
 pub type Saved = BTreeMap<ProjectPath, Arc<SourceText>>;
+
+/// A decorator may look up a field by name later. One exception is a
+/// label stored on the wrapper it returns. Find the assignment itself.
+pub fn label(origins: &Origins, read: &Read, token: usize, asked: &Asked) -> Option<Spot> {
+    let [method] = &asked.declared[..] else {
+        return None;
+    };
+    let tokens = &read.tokens;
+    if !asked.is_function
+        || !asked.is_member()
+        || method.path != read.path
+        || !tokens
+            .decorators(tokens.at(method.offset)?)
+            .contains(&token)
+    {
+        return None;
+    }
+    let call = tokens.called(token)?;
+    let start = tokens.statement(token);
+    if tokens.chain(call + 1).last() != Some(&(start + 1))
+        || token != call + 2
+        || !tokens.is(token + 1, ")")
+        || tokens.around(token).end != token + 2
+    {
+        return None;
+    }
+    let Origin::Made(path, name) = origins.at(read, call) else {
+        return None;
+    };
+    let there = origins.read(&path)?;
+    let [factory] = there.made(&name)[..] else {
+        return None;
+    };
+    let tokens = &there.tokens;
+    let first = factory + 2;
+    if tokens.before(factory) != "def"
+        || !tokens.decorators(factory).is_empty()
+        || !tokens.is(factory + 1, "(")
+        || tokens.role_of(first) != Role::Parameter
+    {
+        return None;
+    }
+
+    let value = label_value(&there, factory, first)?;
+    Some(Spot::new(&path, tokens.range(value).start))
+}
+
+/// The parameter is read just once, as the value of the label.
+fn label_value(read: &Read, factory: usize, first: usize) -> Option<usize> {
+    let tokens = &read.tokens;
+    let mut reads = tokens.inside(factory).filter(|at| {
+        *at != first && tokens.is(*at, tokens.text(first)) && tokens.before(*at) != "."
+    });
+    let value = reads.next()?;
+    let store = tokens.around(value);
+    let parameter = read.owners(tokens.text(first))?;
+    if reads.next().is_some()
+        || parameter.at(first)?.by != parameter.at(value)?.by
+        || tokens.before(value) != "="
+        || !(store.end == value + 1 || tokens.is(value + 1, "or"))
+    {
+        return None;
+    }
+    let target = store.start;
+    // wrapper.title = label, or wrapper.__dict__["title"] = label or default
+    let attribute = value == target + 4 && tokens.kind(target + 2) == Some(Kind::Name);
+    let key = value == target + 7
+        && tokens.is(target + 2, "__dict__")
+        && tokens.is(target + 3, "[")
+        && tokens.kind(target + 4) == Some(Kind::Text)
+        && tokens.is(target + 5, "]");
+    if !tokens.is(target + 1, ".") || !(attribute || key) {
+        return None;
+    }
+    // The wrapper is defined here, labelled and returned. Any other use,
+    // including looking up the label from inside the wrapper, needs review.
+    let mut wrapper = tokens
+        .inside(factory)
+        .filter(|at| tokens.is(*at, tokens.text(target)));
+    let declared = wrapper.next()?;
+    let owner = read.owners(tokens.text(target))?;
+    if tokens.before(declared) != "def"
+        || owner.at(declared)?.by != owner.at(target)?.by
+        || wrapper.next()? != target
+        || !tokens.is(store.end + 1, "return")
+        || wrapper.next()? != store.end + 2
+        || tokens.around(store.end + 2).end != store.end + 3
+        || wrapper.next().is_some()
+    {
+        return None;
+    }
+    Some(value)
+}
 
 /// `ty` does not know what a function gives below `@cached_property`, `@cache` or `@contextmanager`, unless the function
 /// says it itself. Nor does it know a property whose setter says that it gives something. So `ty` gets the files in other

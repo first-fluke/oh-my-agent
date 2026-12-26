@@ -138,6 +138,17 @@ fn text(
     let called = tokens.called(token)?;
     let content = tokens.content(token);
     let text = &tokens.source().as_str()[content.clone()];
+    if !found
+        && text == asked.name
+        && let Some(label) = crate::decorators::label(origins, read, token, asked)
+    {
+        let there = origins.read(&label.path)?;
+        let at = there.tokens.source().position(label.offset);
+        return Some(format!(
+            "the decorator labels its wrapper at {}:{at}",
+            label.path
+        ));
+    }
     if text == asked.name
         && tokens.before(called) == "."
         && let Some(subject) = tokens.subject(token)
