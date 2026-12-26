@@ -14,7 +14,7 @@ Use the relevant recovery steps. If required information or authority is missing
 3. If `npm audit`: check the lockfile, registry access, and selected dependency scope. A narrower audit does not clear unreviewed dependencies; record exclusions.
 4. If `bandit`: check Python path; may need `python -m bandit`
 5. If `lighthouse`: requires a running server; note if server not available
-6. **If tool unavailable**: Fall back to manual review; name the tool and the checks it would have covered as a verification gap in the report and in the claim's `unresolved` list
+6. **If tool unavailable**: Fall back to manual review; name the tool and the checks it would have covered as a verification gap in the report and in the claim: in `unresolved` if an acceptance criterion needs that tool, otherwise in `notes`
 
 ---
 

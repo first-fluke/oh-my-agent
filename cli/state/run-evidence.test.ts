@@ -161,7 +161,7 @@ describe("the reason why a claim does not hold", () => {
     const run = app.begin();
     app.finish(run, { unresolved: ["Windows is not tested"] });
     expect(app.resume().reason).toBe(
-      "The last run is partial: Windows is not tested; repro and suite have not run",
+      'The last run is partial: it has the open point "Windows is not tested"; repro and suite have not run',
     );
   });
 

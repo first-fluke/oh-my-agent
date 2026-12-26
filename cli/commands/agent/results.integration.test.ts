@@ -421,10 +421,13 @@ fs.writeFileSync("log.txt", "formatted");`;
     it("runs them without an agent, also after the time of the session", () => {
       const { root, begin, call, claim } = begun();
       const { runId } = begin();
+      const notes = ["The check was not run: there is no shell here"];
+      writeFileSync(claim, JSON.stringify({ ...claimed, notes }));
       const finished = call("finish", runId, claim, "--no-recheck");
       expect(finished.status, finished.stderr).toBe(1);
       expect(JSON.parse(finished.stdout)).toMatchObject({
         status: "partial",
+        notes,
         checksRun: 0,
         changed: [],
       });
@@ -441,7 +444,7 @@ fs.writeFileSync("log.txt", "formatted");`;
       expect(JSON.parse(decided.stdout)).toMatchObject({
         ok: true,
         checksRun: 1,
-        tasks: [{ taskId: "T1", status: "completed", checksRun: 1 }],
+        tasks: [{ taskId: "T1", status: "completed", checksRun: 1, notes }],
       });
       expect(decided.stderr).toContain(
         "[recheck] OMA runs acceptance of T1, because acceptance has not run",

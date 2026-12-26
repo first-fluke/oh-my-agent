@@ -30,7 +30,7 @@ import { beginSessionExecution } from "./common.js";
 
 type Dispatch = Omit<
   ResumeTask,
-  "changed" | "checksRun" | "dependsOn" | "due" | "reason" | "status"
+  "changed" | "checksRun" | "dependsOn" | "due" | "notes" | "reason" | "status"
 >;
 
 /** Run one `agent spawn` child under the session budget; resolves with its exit code. */

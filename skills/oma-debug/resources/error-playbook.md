@@ -77,7 +77,7 @@ Use the relevant recovery steps. If required information or authority is missing
 2. Try: integration test instead of unit test
 3. If truly untestable: document the manual reproduction steps
 4. Add a comment in code explaining why the fix is correct
-5. State in `unresolved` why an automated test is not feasible
+5. State in the claim why an automated test is not feasible: in `unresolved` if an acceptance criterion asks for that test, otherwise in `notes`
 
 ---
 

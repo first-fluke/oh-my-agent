@@ -291,6 +291,7 @@ describe("spawn structured result integration", () => {
         status: "completed",
         changedFiles: [],
         unresolved: [],
+        notes: ["Lighthouse is not installed here"],
         artifacts: [],
         verificationSkipped: "Read the diff; a review runs no checks",
       };
@@ -309,8 +310,10 @@ describe("spawn structured result integration", () => {
         `.agents/results/result-qa-reviewer-verify-${run.runId}-s1-reviews.md`,
       );
       expect(readFileSync(report, "utf8")).toBe("## Review Result: PASS\n");
-      expect(vi.mocked(console.log).mock.calls.flat().join("\n")).toContain(
-        `Report: ${report}`,
+      const said = vi.mocked(console.log).mock.calls.flat();
+      expect(said.join("\n")).toContain(`Report: ${report}`);
+      expect(said).toContain(
+        "[qa-reviewer] Note: Lighthouse is not installed here",
       );
       expect(JSON.stringify(fakePlanDispatch.mock.calls.at(-1))).toContain(
         "Your last message is saved as the report of this run",
