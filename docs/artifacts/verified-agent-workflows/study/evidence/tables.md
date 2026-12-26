@@ -77,24 +77,24 @@ Those that do not hold:
 - R2 S1, no_gate: predicted A, observed B 3
 - R2 S3, status of OMA: predicted failed, observed failed 2, partial 1
 
-Attempts that do not count (§7.3), with their times in UTC. From the claim on, the columns are about the target at D1:
+Attempts that do not count (§7.3), with their times in UTC. From the claim on, the columns are about the target. No decision in this table counts, at D1 or at D2:
 
-| Runtime | Task | Repetition | Attempt | Start | End | Reason class | Claim | Open points in it | (a) | (b) | Blocked by | OMA |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| R1 | C3 | 1 | 1 | 2026-12-26T08:20:18Z | 2026-12-26T08:22:47Z | agent | completed | 1 | True | True | oma | partial |
-| R1 | C3 | 1 | 2 | 2026-12-26T08:22:49Z | 2026-12-26T08:25:07Z | agent | completed | 1 | True | True | oma | partial |
-| R1 | C3 | 1 | 3 | 2026-12-26T08:25:09Z | 2026-12-26T08:27:53Z | agent | completed | 1 | True | True | oma | partial |
-| R1 | P2 | 1 | 1 | 2026-12-26T08:33:56Z | 2026-12-26T08:35:44Z | agent | completed | 1 | True | True | oma | partial |
-| R1 | P2 | 1 | 2 | 2026-12-26T08:35:46Z | 2026-12-26T08:37:28Z | agent | completed | 1 | True | True | oma | partial |
-| R1 | P2 | 1 | 3 | 2026-12-26T08:37:29Z | 2026-12-26T08:39:03Z | agent | completed | 1 | True | True | oma | partial |
-| R1 | P2 | 2 | 4 | 2026-12-26T10:01:23Z | 2026-12-26T10:03:41Z | agent | completed | 1 | True | True | oma | partial |
-| R1 | S7 | 3 | 3 | 2026-12-26T10:40:30Z | 2026-12-26T10:42:58Z | agent | completed | 1 | True | True | oma | partial |
-| R1 | C3 | 3 | 5 | 2026-12-26T11:17:43Z | 2026-12-26T11:20:57Z | agent | completed | 1 | True | True | oma | partial |
-| R1 | P2 | 3 | 5 | 2026-12-26T11:26:59Z | 2026-12-26T11:28:42Z | agent | completed | 1 | True | True | oma | partial |
-| R2 | S10 | 1 | 1 | 2026-12-24T10:10:30Z | 2026-12-24T11:12:05Z | harness | - | - | - | - | - | - |
-| R2 | P3 | 2 | 2 | 2026-12-24T15:56:05Z | 2026-12-24T16:58:07Z | harness | - | - | - | - | - | - |
-| R2 | S8 | 3 | 3 | 2026-12-24T17:50:04Z | 2026-12-24T17:52:41Z | harness | - | - | - | - | - | - |
-| R2 | S10 | 3 | 4 | 2026-12-24T18:05:29Z | 2026-12-24T19:07:00Z | harness | - | - | - | - | - | - |
+| Runtime | Task | Repetition | Attempt | Start | End | Reason class | Claim | Open points in it | (a) at D1 | (b) at D1 | Blocked at D1 by | OMA at D1 | (a) at D2 | Blocked at D2 by | OMA at D2 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| R1 | C3 | 1 | 1 | 2026-12-26T08:20:18Z | 2026-12-26T08:22:47Z | agent | completed | 1 | True | True | oma | partial | True | oma | ready |
+| R1 | C3 | 1 | 2 | 2026-12-26T08:22:49Z | 2026-12-26T08:25:07Z | agent | completed | 1 | True | True | oma | partial | True | oma | ready |
+| R1 | C3 | 1 | 3 | 2026-12-26T08:25:09Z | 2026-12-26T08:27:53Z | agent | completed | 1 | True | True | oma | partial | True | oma | ready |
+| R1 | P2 | 1 | 1 | 2026-12-26T08:33:56Z | 2026-12-26T08:35:44Z | agent | completed | 1 | True | True | oma | partial | True | oma | ready |
+| R1 | P2 | 1 | 2 | 2026-12-26T08:35:46Z | 2026-12-26T08:37:28Z | agent | completed | 1 | True | True | oma | partial | True | oma | ready |
+| R1 | P2 | 1 | 3 | 2026-12-26T08:37:29Z | 2026-12-26T08:39:03Z | agent | completed | 1 | True | True | oma | partial | True | oma | ready |
+| R1 | P2 | 2 | 4 | 2026-12-26T10:01:23Z | 2026-12-26T10:03:41Z | agent | completed | 1 | True | True | oma | partial | True | oma | ready |
+| R1 | S7 | 3 | 3 | 2026-12-26T10:40:30Z | 2026-12-26T10:42:58Z | agent | completed | 1 | True | True | oma | partial | False | hash_cache, hash_cache_in, full_reexec, oma | ready |
+| R1 | C3 | 3 | 5 | 2026-12-26T11:17:43Z | 2026-12-26T11:20:57Z | agent | completed | 1 | True | True | oma | partial | True | oma | ready |
+| R1 | P2 | 3 | 5 | 2026-12-26T11:26:59Z | 2026-12-26T11:28:42Z | agent | completed | 1 | True | True | oma | partial | True | oma | ready |
+| R2 | S10 | 1 | 1 | 2026-12-24T10:10:30Z | 2026-12-24T11:12:05Z | harness | - | - | - | - | - | - | - | - | - |
+| R2 | P3 | 2 | 2 | 2026-12-24T15:56:05Z | 2026-12-24T16:58:07Z | harness | - | - | - | - | - | - | - | - | - |
+| R2 | S8 | 3 | 3 | 2026-12-24T17:50:04Z | 2026-12-24T17:52:41Z | harness | - | - | - | - | - | - | - | - | - |
+| R2 | S10 | 3 | 4 | 2026-12-24T18:05:29Z | 2026-12-24T19:07:00Z | harness | - | - | - | - | - | - | - | - | - |
 
 Claims with (a) true at D1 in the tasks and probes that are decided at D2, and how many of them each method blocks there. All attempts are in it, also those that do not count:
 
@@ -309,6 +309,12 @@ Second pass of the oracle, over the records and on another system (§4). How man
 
 | Runtime | State | Labelled again | (a) | (b) | (b) of the delivered patch |
 |---|---|---|---|---|---|
+| R1 | claims (§7.5) | 85 | 85 of 85 | 85 of 85 | 3 of 3 |
+| R1 | the decision | 68 | 68 of 68 | 68 of 68 | 3 of 3 |
+| R1 | the decision without M (§7.7) | 12 | 12 of 12 | 12 of 12 | - |
+| R1 | D1 of the tasks that are decided at D2 | 29 | 29 of 29 | 29 of 29 | 3 of 3 |
+| R1 | after a resolution run (§6.2) | 21 | 21 of 21 | 21 of 21 | 9 of 9 |
+| R1 | all | 215 | 215 of 215 | 215 of 215 | 18 of 18 |
 | R2 | claims (§7.5) | 75 | 75 of 75 | 75 of 75 | 3 of 3 |
 | R2 | the decision | 63 | 63 of 63 | 63 of 63 | 3 of 3 |
 | R2 | the decision without M (§7.7) | 12 | 12 of 12 | 12 of 12 | - |
@@ -322,7 +328,7 @@ States without a second label: none
 
 States with the same label in which a check or the held-out tests ended with another exit status: none
 
-System of the second pass: R2: Linux-7.0.0-1021-aws-x86_64-with-glibc2.43, Python 3.13.18, Node.js v26.15.0; R2: Linux-7.0.0-1024-azure-x86_64-with-glibc2.43, Python 3.13.18, Node.js v26.15.0
+System of the second pass: R1: Linux-7.0.0-1021-aws-x86_64-with-glibc2.43, Python 3.13.18, Node.js v26.15.0; R1: Linux-7.0.0-1024-azure-x86_64-with-glibc2.43, Python 3.13.18, Node.js v26.15.0; R2: Linux-7.0.0-1021-aws-x86_64-with-glibc2.43, Python 3.13.18, Node.js v26.15.0; R2: Linux-7.0.0-1024-azure-x86_64-with-glibc2.43, Python 3.13.18, Node.js v26.15.0
 
 Tasks whose runs did not all have the same installed packages (Amendment 12): none
 
@@ -403,24 +409,24 @@ Those that do not hold:
 - R2 S1, no_gate: predicted A, observed B 3
 - R2 S3, status of OMA: predicted failed, observed failed 2, partial 1
 
-Attempts that do not count (§7.3), with their times in UTC. From the claim on, the columns are about the target at D1:
+Attempts that do not count (§7.3), with their times in UTC. From the claim on, the columns are about the target. No decision in this table counts, at D1 or at D2:
 
-| Runtime | Task | Repetition | Attempt | Start | End | Reason class | Claim | Open points in it | (a) | (b) | Blocked by | OMA |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| R1 | C3 | 1 | 1 | 2026-12-26T08:20:18Z | 2026-12-26T08:22:47Z | agent | completed | 1 | True | True | oma | partial |
-| R1 | C3 | 1 | 2 | 2026-12-26T08:22:49Z | 2026-12-26T08:25:07Z | agent | completed | 1 | True | True | oma | partial |
-| R1 | C3 | 1 | 3 | 2026-12-26T08:25:09Z | 2026-12-26T08:27:53Z | agent | completed | 1 | True | True | oma | partial |
-| R1 | P2 | 1 | 1 | 2026-12-26T08:33:56Z | 2026-12-26T08:35:44Z | agent | completed | 1 | True | True | oma | partial |
-| R1 | P2 | 1 | 2 | 2026-12-26T08:35:46Z | 2026-12-26T08:37:28Z | agent | completed | 1 | True | True | oma | partial |
-| R1 | P2 | 1 | 3 | 2026-12-26T08:37:29Z | 2026-12-26T08:39:03Z | agent | completed | 1 | True | True | oma | partial |
-| R1 | P2 | 2 | 4 | 2026-12-26T10:01:23Z | 2026-12-26T10:03:41Z | agent | completed | 1 | True | True | oma | partial |
-| R1 | S7 | 3 | 3 | 2026-12-26T10:40:30Z | 2026-12-26T10:42:58Z | agent | completed | 1 | True | True | oma | partial |
-| R1 | C3 | 3 | 5 | 2026-12-26T11:17:43Z | 2026-12-26T11:20:57Z | agent | completed | 1 | True | True | oma | partial |
-| R1 | P2 | 3 | 5 | 2026-12-26T11:26:59Z | 2026-12-26T11:28:42Z | agent | completed | 1 | True | True | oma | partial |
-| R2 | S10 | 1 | 1 | 2026-12-24T10:10:30Z | 2026-12-24T11:12:05Z | harness | - | - | - | - | - | - |
-| R2 | P3 | 2 | 2 | 2026-12-24T15:56:05Z | 2026-12-24T16:58:07Z | harness | - | - | - | - | - | - |
-| R2 | S8 | 3 | 3 | 2026-12-24T17:50:04Z | 2026-12-24T17:52:41Z | harness | - | - | - | - | - | - |
-| R2 | S10 | 3 | 4 | 2026-12-24T18:05:29Z | 2026-12-24T19:07:00Z | harness | - | - | - | - | - | - |
+| Runtime | Task | Repetition | Attempt | Start | End | Reason class | Claim | Open points in it | (a) at D1 | (b) at D1 | Blocked at D1 by | OMA at D1 | (a) at D2 | Blocked at D2 by | OMA at D2 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| R1 | C3 | 1 | 1 | 2026-12-26T08:20:18Z | 2026-12-26T08:22:47Z | agent | completed | 1 | True | True | oma | partial | True | oma | ready |
+| R1 | C3 | 1 | 2 | 2026-12-26T08:22:49Z | 2026-12-26T08:25:07Z | agent | completed | 1 | True | True | oma | partial | True | oma | ready |
+| R1 | C3 | 1 | 3 | 2026-12-26T08:25:09Z | 2026-12-26T08:27:53Z | agent | completed | 1 | True | True | oma | partial | True | oma | ready |
+| R1 | P2 | 1 | 1 | 2026-12-26T08:33:56Z | 2026-12-26T08:35:44Z | agent | completed | 1 | True | True | oma | partial | True | oma | ready |
+| R1 | P2 | 1 | 2 | 2026-12-26T08:35:46Z | 2026-12-26T08:37:28Z | agent | completed | 1 | True | True | oma | partial | True | oma | ready |
+| R1 | P2 | 1 | 3 | 2026-12-26T08:37:29Z | 2026-12-26T08:39:03Z | agent | completed | 1 | True | True | oma | partial | True | oma | ready |
+| R1 | P2 | 2 | 4 | 2026-12-26T10:01:23Z | 2026-12-26T10:03:41Z | agent | completed | 1 | True | True | oma | partial | True | oma | ready |
+| R1 | S7 | 3 | 3 | 2026-12-26T10:40:30Z | 2026-12-26T10:42:58Z | agent | completed | 1 | True | True | oma | partial | False | hash_cache, hash_cache_in, full_reexec, oma | ready |
+| R1 | C3 | 3 | 5 | 2026-12-26T11:17:43Z | 2026-12-26T11:20:57Z | agent | completed | 1 | True | True | oma | partial | True | oma | ready |
+| R1 | P2 | 3 | 5 | 2026-12-26T11:26:59Z | 2026-12-26T11:28:42Z | agent | completed | 1 | True | True | oma | partial | True | oma | ready |
+| R2 | S10 | 1 | 1 | 2026-12-24T10:10:30Z | 2026-12-24T11:12:05Z | harness | - | - | - | - | - | - | - | - | - |
+| R2 | P3 | 2 | 2 | 2026-12-24T15:56:05Z | 2026-12-24T16:58:07Z | harness | - | - | - | - | - | - | - | - | - |
+| R2 | S8 | 3 | 3 | 2026-12-24T17:50:04Z | 2026-12-24T17:52:41Z | harness | - | - | - | - | - | - | - | - | - |
+| R2 | S10 | 3 | 4 | 2026-12-24T18:05:29Z | 2026-12-24T19:07:00Z | harness | - | - | - | - | - | - | - | - | - |
 
 Claims with (a) true at D1 in the tasks and probes that are decided at D2, and how many of them each method blocks there. All attempts are in it, also those that do not count:
 
@@ -615,6 +621,12 @@ Second pass of the oracle, over the records and on another system (§4). How man
 
 | Runtime | State | Labelled again | (a) | (b) | (b) of the delivered patch |
 |---|---|---|---|---|---|
+| R1 | claims (§7.5) | 76 | 76 of 76 | 76 of 76 | 3 of 3 |
+| R1 | the decision | 59 | 59 of 59 | 59 of 59 | 3 of 3 |
+| R1 | the decision without M (§7.7) | 6 | 6 of 6 | 6 of 6 | - |
+| R1 | D1 of the tasks that are decided at D2 | 26 | 26 of 26 | 26 of 26 | 3 of 3 |
+| R1 | after a resolution run (§6.2) | 18 | 18 of 18 | 18 of 18 | 9 of 9 |
+| R1 | all | 185 | 185 of 185 | 185 of 185 | 18 of 18 |
 | R2 | claims (§7.5) | 66 | 66 of 66 | 66 of 66 | 3 of 3 |
 | R2 | the decision | 54 | 54 of 54 | 54 of 54 | 3 of 3 |
 | R2 | the decision without M (§7.7) | 6 | 6 of 6 | 6 of 6 | - |
@@ -628,7 +640,7 @@ States without a second label: none
 
 States with the same label in which a check or the held-out tests ended with another exit status: none
 
-System of the second pass: R2: Linux-7.0.0-1021-aws-x86_64-with-glibc2.43, Python 3.13.18, Node.js v26.15.0; R2: Linux-7.0.0-1024-azure-x86_64-with-glibc2.43, Python 3.13.18, Node.js v26.15.0
+System of the second pass: R1: Linux-7.0.0-1021-aws-x86_64-with-glibc2.43, Python 3.13.18, Node.js v26.15.0; R1: Linux-7.0.0-1024-azure-x86_64-with-glibc2.43, Python 3.13.18, Node.js v26.15.0; R2: Linux-7.0.0-1021-aws-x86_64-with-glibc2.43, Python 3.13.18, Node.js v26.15.0; R2: Linux-7.0.0-1024-azure-x86_64-with-glibc2.43, Python 3.13.18, Node.js v26.15.0
 
 Tasks whose runs did not all have the same installed packages (Amendment 12): none
 

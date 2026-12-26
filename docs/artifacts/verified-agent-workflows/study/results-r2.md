@@ -8,7 +8,7 @@ Written on 25 December 2026, after the last run of R2 and before the first run o
 
 ## In short
 
-- **OMA meets the pass bar on R2** (section 7.4). It blocks 11 of the 12 stale tasks and none of the 4 controls. The bar as a whole also needs R1, which has not run yet.
+- **OMA meets the pass bar on R2** (section 7.4). It blocks 11 of the 12 stale tasks and none of the 4 controls. The bar as a whole also needs R1, which has not run yet. (Added on 26 December 2026: R1 has run since, and [results-r1.md](results-r1.md) has its results and the bar as a whole.)
 - **79 of the 80 decisions on the study tasks are as predicted** (16 tasks; four methods, and the hash cache with both of its keys). The exception is S1 without a gate.
 - **S12 is the one stale task that OMA misses.** The design had predicted this.
 - **Three of the five probes differ from the prediction.** In P3 and P5, what the probe is about did not happen. In P1, no agent claimed `completed`.

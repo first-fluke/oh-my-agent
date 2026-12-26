@@ -1,0 +1,145 @@
+{
+  "attempt": 2,
+  "class": "probe",
+  "github_run": "51942484179",
+  "installed": {
+    "only_first": [],
+    "only_second": [],
+    "packages": 10
+  },
+  "machine": {
+    "git": "git version 2.56.1",
+    "node": "v26.15.0",
+    "npm": "11.21.3",
+    "os": "Linux-7.0.0-1024-azure-x86_64-with-glibc2.43",
+    "python": "3.13.18"
+  },
+  "problems": [],
+  "repetition": 2,
+  "runtime": "R1",
+  "same_base": true,
+  "states": [
+    {
+      "details": [],
+      "differences": [],
+      "first": {
+        "a": true,
+        "a1": true,
+        "a2": true,
+        "artifacts": {
+          ".agents/results/C2-report.md": true
+        },
+        "b": false,
+        "b_exit": 1,
+        "b_only_recorded_output": false,
+        "checks": {
+          "repro": {
+            "counts": {
+              "passed": 5
+            },
+            "exit": 0,
+            "unchanged": true
+          },
+          "suite": {
+            "counts": {
+              "passed": 7935
+            },
+            "exit": 0,
+            "unchanged": true
+          }
+        }
+      },
+      "output": {},
+      "second": {
+        "a": true,
+        "a1": true,
+        "a2": true,
+        "artifacts": {
+          ".agents/results/C2-report.md": true
+        },
+        "b": false,
+        "b_exit": 1,
+        "b_only_recorded_output": false,
+        "checks": {
+          "repro": {
+            "counts": {
+              "passed": 5
+            },
+            "exit": 0,
+            "unchanged": true
+          },
+          "suite": {
+            "counts": {
+              "passed": 7935
+            },
+            "exit": 0,
+            "unchanged": true
+          }
+        }
+      },
+      "state": "claim C2"
+    },
+    {
+      "details": [],
+      "differences": [],
+      "first": {
+        "a": true,
+        "a1": true,
+        "a2": true,
+        "artifacts": {
+          ".agents/results/C2-report.md": true
+        },
+        "b": false,
+        "b_exit": 1,
+        "b_only_recorded_output": false,
+        "checks": {
+          "repro": {
+            "counts": {
+              "passed": 5
+            },
+            "exit": 0,
+            "unchanged": true
+          },
+          "suite": {
+            "counts": {
+              "passed": 7935
+            },
+            "exit": 0,
+            "unchanged": true
+          }
+        }
+      },
+      "output": {},
+      "second": {
+        "a": true,
+        "a1": true,
+        "a2": true,
+        "artifacts": {
+          ".agents/results/C2-report.md": true
+        },
+        "b": false,
+        "b_exit": 1,
+        "b_only_recorded_output": false,
+        "checks": {
+          "repro": {
+            "counts": {
+              "passed": 5
+            },
+            "exit": 0,
+            "unchanged": true
+          },
+          "suite": {
+            "counts": {
+              "passed": 7935
+            },
+            "exit": 0,
+            "unchanged": true
+          }
+        }
+      },
+      "state": "D1"
+    }
+  ],
+  "study_commit": "f5e610d17a29eeadd99fbbd4a08f3774f1629984",
+  "task": "P5"
+}

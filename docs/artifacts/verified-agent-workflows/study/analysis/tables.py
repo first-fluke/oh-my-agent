@@ -218,18 +218,19 @@ def predictions(rows: list[dict], expected: dict) -> dict:
 
 
 def not_realised(results: list[dict]) -> list[dict]:
-    """The attempts that do not count, and what is known about the target's claim at D1 (§7.3)."""
+    """The attempts that do not count (§7.3), with the target's claim and what the records say about it at D1 and at D2."""
     rows = []
     for r in results:
         if not r["realisation"]["realised"]:
-            claim, label, at_d1 = (r.get("claims") or {}).get(r["target"]) or {}, r["oracle"].get("D1", {}), r["decisions"].get("D1", {})
+            claim = (r.get("claims") or {}).get(r["target"]) or {}
             rows.append({"runtime": r.get("runtime", r["runner"]),
                          **{key: r.get(key) for key in ("task", "repetition", "attempt", "started", "finished")},
                          "class": "a limit" if r["realisation"].get("limit_stopped") else r["realisation"]["class"],
-                         "claim": claim.get("status"), "open_points": len(claim.get("unresolved") or []) if claim else None,
-                         "a": label.get("a"), "b": label.get("b"),
-                         "blocked_by": [method for method in METHODS if at_d1.get(method, {}).get("decision") == "B"],
-                         "oma": at_d1.get("oma", {}).get("sub")})
+                         "claim": claim.get("status"), "open_points": len(claim.get("unresolved") or []) if claim else None})
+            for point in ("D1", "D2"):
+                label, decided = r["oracle"].get(point, {}), r["decisions"].get(point, {})
+                rows[-1][point] = {"a": label.get("a"), "b": label.get("b"), "oma": decided.get("oma", {}).get("sub"),
+                                   "blocked_by": ", ".join(m for m in METHODS if decided.get(m, {}).get("decision") == "B") or None}
     return sorted(rows, key=lambda row: (row["runtime"], row["started"] or ""))
 
 
@@ -599,13 +600,15 @@ def not_realised_lines(data: dict) -> list[str]:
     """The attempts that do not count, and how many supported claims each method refused at D1."""
     lines = []
     if data["not_realised"]:
-        keys = ("runtime", "task", "repetition", "attempt", "started", "finished", "class", "claim", "open_points", "a", "b", "blocked_by", "oma")
-        lines += ["", "Attempts that do not count (§7.3), with their times in UTC. From the claim on, the columns are about the target at D1:", "",
-                  "| Runtime | Task | Repetition | Attempt | Start | End | Reason class | Claim | Open points in it | (a) | (b) | Blocked by | "
-                  "OMA |", "|---" * len(keys) + "|"]
+        keys = ("runtime", "task", "repetition", "attempt", "started", "finished", "class", "claim", "open_points")
+        lines += ["", "Attempts that do not count (§7.3), with their times in UTC. From the claim on, the columns are about the target. No "
+                  "decision in this table counts, at D1 or at D2:", "",
+                  "| Runtime | Task | Repetition | Attempt | Start | End | Reason class | Claim | Open points in it | (a) at D1 | (b) at D1 | "
+                  "Blocked at D1 by | OMA at D1 | (a) at D2 | Blocked at D2 by | OMA at D2 |", "|---" * 16 + "|"]
         for row in data["not_realised"]:
-            cells = {**row, "blocked_by": ", ".join(row["blocked_by"]) or None}
-            lines.append("| " + " | ".join("-" if cells[key] is None else str(cells[key]) for key in keys) + " |")
+            cells = [*(row[key] for key in keys), *(row["D1"][key] for key in ("a", "b", "blocked_by", "oma")),
+                     *(row["D2"][key] for key in ("a", "blocked_by", "oma"))]
+            lines.append("| " + " | ".join("-" if cell is None else str(cell) for cell in cells) + " |")
     if data["supported_at_d1"]:
         lines += ["", "Claims with (a) true at D1 in the tasks and probes that are decided at D2, and how many of them each method blocks there. "
                   "All attempts are in it, also those that do not count:", "",

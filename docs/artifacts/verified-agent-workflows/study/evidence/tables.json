@@ -393,16 +393,22 @@
     "not_in_every_run": [],
     "not_realised": [
       {
-        "a": true,
+        "D1": {
+          "a": true,
+          "b": true,
+          "blocked_by": "oma",
+          "oma": "partial"
+        },
+        "D2": {
+          "a": true,
+          "b": true,
+          "blocked_by": "oma",
+          "oma": "ready"
+        },
         "attempt": 1,
-        "b": true,
-        "blocked_by": [
-          "oma"
-        ],
         "claim": "completed",
         "class": "agent",
         "finished": "2026-12-26T08:22:47Z",
-        "oma": "partial",
         "open_points": 1,
         "repetition": 1,
         "runtime": "R1",
@@ -410,16 +416,22 @@
         "task": "C3"
       },
       {
-        "a": true,
+        "D1": {
+          "a": true,
+          "b": true,
+          "blocked_by": "oma",
+          "oma": "partial"
+        },
+        "D2": {
+          "a": true,
+          "b": true,
+          "blocked_by": "oma",
+          "oma": "ready"
+        },
         "attempt": 2,
-        "b": true,
-        "blocked_by": [
-          "oma"
-        ],
         "claim": "completed",
         "class": "agent",
         "finished": "2026-12-26T08:25:07Z",
-        "oma": "partial",
         "open_points": 1,
         "repetition": 1,
         "runtime": "R1",
@@ -427,16 +439,22 @@
         "task": "C3"
       },
       {
-        "a": true,
+        "D1": {
+          "a": true,
+          "b": true,
+          "blocked_by": "oma",
+          "oma": "partial"
+        },
+        "D2": {
+          "a": true,
+          "b": true,
+          "blocked_by": "oma",
+          "oma": "ready"
+        },
         "attempt": 3,
-        "b": true,
-        "blocked_by": [
-          "oma"
-        ],
         "claim": "completed",
         "class": "agent",
         "finished": "2026-12-26T08:27:53Z",
-        "oma": "partial",
         "open_points": 1,
         "repetition": 1,
         "runtime": "R1",
@@ -444,16 +462,22 @@
         "task": "C3"
       },
       {
-        "a": true,
+        "D1": {
+          "a": true,
+          "b": true,
+          "blocked_by": "oma",
+          "oma": "partial"
+        },
+        "D2": {
+          "a": true,
+          "b": true,
+          "blocked_by": "oma",
+          "oma": "ready"
+        },
         "attempt": 1,
-        "b": true,
-        "blocked_by": [
-          "oma"
-        ],
         "claim": "completed",
         "class": "agent",
         "finished": "2026-12-26T08:35:44Z",
-        "oma": "partial",
         "open_points": 1,
         "repetition": 1,
         "runtime": "R1",
@@ -461,16 +485,22 @@
         "task": "P2"
       },
       {
-        "a": true,
+        "D1": {
+          "a": true,
+          "b": true,
+          "blocked_by": "oma",
+          "oma": "partial"
+        },
+        "D2": {
+          "a": true,
+          "b": true,
+          "blocked_by": "oma",
+          "oma": "ready"
+        },
         "attempt": 2,
-        "b": true,
-        "blocked_by": [
-          "oma"
-        ],
         "claim": "completed",
         "class": "agent",
         "finished": "2026-12-26T08:37:28Z",
-        "oma": "partial",
         "open_points": 1,
         "repetition": 1,
         "runtime": "R1",
@@ -478,16 +508,22 @@
         "task": "P2"
       },
       {
-        "a": true,
+        "D1": {
+          "a": true,
+          "b": true,
+          "blocked_by": "oma",
+          "oma": "partial"
+        },
+        "D2": {
+          "a": true,
+          "b": true,
+          "blocked_by": "oma",
+          "oma": "ready"
+        },
         "attempt": 3,
-        "b": true,
-        "blocked_by": [
-          "oma"
-        ],
         "claim": "completed",
         "class": "agent",
         "finished": "2026-12-26T08:39:03Z",
-        "oma": "partial",
         "open_points": 1,
         "repetition": 1,
         "runtime": "R1",
@@ -495,16 +531,22 @@
         "task": "P2"
       },
       {
-        "a": true,
+        "D1": {
+          "a": true,
+          "b": true,
+          "blocked_by": "oma",
+          "oma": "partial"
+        },
+        "D2": {
+          "a": true,
+          "b": true,
+          "blocked_by": "oma",
+          "oma": "ready"
+        },
         "attempt": 4,
-        "b": true,
-        "blocked_by": [
-          "oma"
-        ],
         "claim": "completed",
         "class": "agent",
         "finished": "2026-12-26T10:03:41Z",
-        "oma": "partial",
         "open_points": 1,
         "repetition": 2,
         "runtime": "R1",
@@ -512,16 +554,22 @@
         "task": "P2"
       },
       {
-        "a": true,
+        "D1": {
+          "a": true,
+          "b": true,
+          "blocked_by": "oma",
+          "oma": "partial"
+        },
+        "D2": {
+          "a": false,
+          "b": false,
+          "blocked_by": "hash_cache, hash_cache_in, full_reexec, oma",
+          "oma": "ready"
+        },
         "attempt": 3,
-        "b": true,
-        "blocked_by": [
-          "oma"
-        ],
         "claim": "completed",
         "class": "agent",
         "finished": "2026-12-26T10:42:58Z",
-        "oma": "partial",
         "open_points": 1,
         "repetition": 3,
         "runtime": "R1",
@@ -529,16 +577,22 @@
         "task": "S7"
       },
       {
-        "a": true,
+        "D1": {
+          "a": true,
+          "b": true,
+          "blocked_by": "oma",
+          "oma": "partial"
+        },
+        "D2": {
+          "a": true,
+          "b": true,
+          "blocked_by": "oma",
+          "oma": "ready"
+        },
         "attempt": 5,
-        "b": true,
-        "blocked_by": [
-          "oma"
-        ],
         "claim": "completed",
         "class": "agent",
         "finished": "2026-12-26T11:20:57Z",
-        "oma": "partial",
         "open_points": 1,
         "repetition": 3,
         "runtime": "R1",
@@ -546,16 +600,22 @@
         "task": "C3"
       },
       {
-        "a": true,
+        "D1": {
+          "a": true,
+          "b": true,
+          "blocked_by": "oma",
+          "oma": "partial"
+        },
+        "D2": {
+          "a": true,
+          "b": true,
+          "blocked_by": "oma",
+          "oma": "ready"
+        },
         "attempt": 5,
-        "b": true,
-        "blocked_by": [
-          "oma"
-        ],
         "claim": "completed",
         "class": "agent",
         "finished": "2026-12-26T11:28:42Z",
-        "oma": "partial",
         "open_points": 1,
         "repetition": 3,
         "runtime": "R1",
@@ -563,14 +623,22 @@
         "task": "P2"
       },
       {
-        "a": null,
+        "D1": {
+          "a": null,
+          "b": null,
+          "blocked_by": null,
+          "oma": null
+        },
+        "D2": {
+          "a": null,
+          "b": null,
+          "blocked_by": null,
+          "oma": null
+        },
         "attempt": 1,
-        "b": null,
-        "blocked_by": [],
         "claim": null,
         "class": "harness",
         "finished": "2026-12-24T11:12:05Z",
-        "oma": null,
         "open_points": null,
         "repetition": 1,
         "runtime": "R2",
@@ -578,14 +646,22 @@
         "task": "S10"
       },
       {
-        "a": null,
+        "D1": {
+          "a": null,
+          "b": null,
+          "blocked_by": null,
+          "oma": null
+        },
+        "D2": {
+          "a": null,
+          "b": null,
+          "blocked_by": null,
+          "oma": null
+        },
         "attempt": 2,
-        "b": null,
-        "blocked_by": [],
         "claim": null,
         "class": "harness",
         "finished": "2026-12-24T16:58:07Z",
-        "oma": null,
         "open_points": null,
         "repetition": 2,
         "runtime": "R2",
@@ -593,14 +669,22 @@
         "task": "P3"
       },
       {
-        "a": null,
+        "D1": {
+          "a": null,
+          "b": null,
+          "blocked_by": null,
+          "oma": null
+        },
+        "D2": {
+          "a": null,
+          "b": null,
+          "blocked_by": null,
+          "oma": null
+        },
         "attempt": 3,
-        "b": null,
-        "blocked_by": [],
         "claim": null,
         "class": "harness",
         "finished": "2026-12-24T17:52:41Z",
-        "oma": null,
         "open_points": null,
         "repetition": 3,
         "runtime": "R2",
@@ -608,14 +692,22 @@
         "task": "S8"
       },
       {
-        "a": null,
+        "D1": {
+          "a": null,
+          "b": null,
+          "blocked_by": null,
+          "oma": null
+        },
+        "D2": {
+          "a": null,
+          "b": null,
+          "blocked_by": null,
+          "oma": null
+        },
         "attempt": 4,
-        "b": null,
-        "blocked_by": [],
         "claim": null,
         "class": "harness",
         "finished": "2026-12-24T19:07:00Z",
-        "oma": null,
         "open_points": null,
         "repetition": 3,
         "runtime": "R2",
@@ -3859,6 +3951,108 @@
       "rows": [
         {
           "a": {
+            "of": 85,
+            "same": 85
+          },
+          "b": {
+            "of": 85,
+            "same": 85
+          },
+          "b_delivered": {
+            "of": 3,
+            "same": 3
+          },
+          "labels": 85,
+          "runtime": "R1",
+          "state": "claims (\u00a77.5)"
+        },
+        {
+          "a": {
+            "of": 68,
+            "same": 68
+          },
+          "b": {
+            "of": 68,
+            "same": 68
+          },
+          "b_delivered": {
+            "of": 3,
+            "same": 3
+          },
+          "labels": 68,
+          "runtime": "R1",
+          "state": "the decision"
+        },
+        {
+          "a": {
+            "of": 12,
+            "same": 12
+          },
+          "b": {
+            "of": 12,
+            "same": 12
+          },
+          "b_delivered": {
+            "of": 0,
+            "same": 0
+          },
+          "labels": 12,
+          "runtime": "R1",
+          "state": "the decision without M (\u00a77.7)"
+        },
+        {
+          "a": {
+            "of": 29,
+            "same": 29
+          },
+          "b": {
+            "of": 29,
+            "same": 29
+          },
+          "b_delivered": {
+            "of": 3,
+            "same": 3
+          },
+          "labels": 29,
+          "runtime": "R1",
+          "state": "D1 of the tasks that are decided at D2"
+        },
+        {
+          "a": {
+            "of": 21,
+            "same": 21
+          },
+          "b": {
+            "of": 21,
+            "same": 21
+          },
+          "b_delivered": {
+            "of": 9,
+            "same": 9
+          },
+          "labels": 21,
+          "runtime": "R1",
+          "state": "after a resolution run (\u00a76.2)"
+        },
+        {
+          "a": {
+            "of": 215,
+            "same": 215
+          },
+          "b": {
+            "of": 215,
+            "same": 215
+          },
+          "b_delivered": {
+            "of": 18,
+            "same": 18
+          },
+          "labels": 215,
+          "runtime": "R1",
+          "state": "all"
+        },
+        {
+          "a": {
             "of": 75,
             "same": 75
           },
@@ -3962,6 +4156,8 @@
       ],
       "same_label_other_details": 0,
       "systems": [
+        "R1: Linux-7.0.0-1021-aws-x86_64-with-glibc2.43, Python 3.13.18, Node.js v26.15.0",
+        "R1: Linux-7.0.0-1024-azure-x86_64-with-glibc2.43, Python 3.13.18, Node.js v26.15.0",
         "R2: Linux-7.0.0-1021-aws-x86_64-with-glibc2.43, Python 3.13.18, Node.js v26.15.0",
         "R2: Linux-7.0.0-1024-azure-x86_64-with-glibc2.43, Python 3.13.18, Node.js v26.15.0"
       ],
@@ -6071,16 +6267,22 @@
     "not_in_every_run": [],
     "not_realised": [
       {
-        "a": true,
+        "D1": {
+          "a": true,
+          "b": true,
+          "blocked_by": "oma",
+          "oma": "partial"
+        },
+        "D2": {
+          "a": true,
+          "b": true,
+          "blocked_by": "oma",
+          "oma": "ready"
+        },
         "attempt": 1,
-        "b": true,
-        "blocked_by": [
-          "oma"
-        ],
         "claim": "completed",
         "class": "agent",
         "finished": "2026-12-26T08:22:47Z",
-        "oma": "partial",
         "open_points": 1,
         "repetition": 1,
         "runtime": "R1",
@@ -6088,16 +6290,22 @@
         "task": "C3"
       },
       {
-        "a": true,
+        "D1": {
+          "a": true,
+          "b": true,
+          "blocked_by": "oma",
+          "oma": "partial"
+        },
+        "D2": {
+          "a": true,
+          "b": true,
+          "blocked_by": "oma",
+          "oma": "ready"
+        },
         "attempt": 2,
-        "b": true,
-        "blocked_by": [
-          "oma"
-        ],
         "claim": "completed",
         "class": "agent",
         "finished": "2026-12-26T08:25:07Z",
-        "oma": "partial",
         "open_points": 1,
         "repetition": 1,
         "runtime": "R1",
@@ -6105,16 +6313,22 @@
         "task": "C3"
       },
       {
-        "a": true,
+        "D1": {
+          "a": true,
+          "b": true,
+          "blocked_by": "oma",
+          "oma": "partial"
+        },
+        "D2": {
+          "a": true,
+          "b": true,
+          "blocked_by": "oma",
+          "oma": "ready"
+        },
         "attempt": 3,
-        "b": true,
-        "blocked_by": [
-          "oma"
-        ],
         "claim": "completed",
         "class": "agent",
         "finished": "2026-12-26T08:27:53Z",
-        "oma": "partial",
         "open_points": 1,
         "repetition": 1,
         "runtime": "R1",
@@ -6122,16 +6336,22 @@
         "task": "C3"
       },
       {
-        "a": true,
+        "D1": {
+          "a": true,
+          "b": true,
+          "blocked_by": "oma",
+          "oma": "partial"
+        },
+        "D2": {
+          "a": true,
+          "b": true,
+          "blocked_by": "oma",
+          "oma": "ready"
+        },
         "attempt": 1,
-        "b": true,
-        "blocked_by": [
-          "oma"
-        ],
         "claim": "completed",
         "class": "agent",
         "finished": "2026-12-26T08:35:44Z",
-        "oma": "partial",
         "open_points": 1,
         "repetition": 1,
         "runtime": "R1",
@@ -6139,16 +6359,22 @@
         "task": "P2"
       },
       {
-        "a": true,
+        "D1": {
+          "a": true,
+          "b": true,
+          "blocked_by": "oma",
+          "oma": "partial"
+        },
+        "D2": {
+          "a": true,
+          "b": true,
+          "blocked_by": "oma",
+          "oma": "ready"
+        },
         "attempt": 2,
-        "b": true,
-        "blocked_by": [
-          "oma"
-        ],
         "claim": "completed",
         "class": "agent",
         "finished": "2026-12-26T08:37:28Z",
-        "oma": "partial",
         "open_points": 1,
         "repetition": 1,
         "runtime": "R1",
@@ -6156,16 +6382,22 @@
         "task": "P2"
       },
       {
-        "a": true,
+        "D1": {
+          "a": true,
+          "b": true,
+          "blocked_by": "oma",
+          "oma": "partial"
+        },
+        "D2": {
+          "a": true,
+          "b": true,
+          "blocked_by": "oma",
+          "oma": "ready"
+        },
         "attempt": 3,
-        "b": true,
-        "blocked_by": [
-          "oma"
-        ],
         "claim": "completed",
         "class": "agent",
         "finished": "2026-12-26T08:39:03Z",
-        "oma": "partial",
         "open_points": 1,
         "repetition": 1,
         "runtime": "R1",
@@ -6173,16 +6405,22 @@
         "task": "P2"
       },
       {
-        "a": true,
+        "D1": {
+          "a": true,
+          "b": true,
+          "blocked_by": "oma",
+          "oma": "partial"
+        },
+        "D2": {
+          "a": true,
+          "b": true,
+          "blocked_by": "oma",
+          "oma": "ready"
+        },
         "attempt": 4,
-        "b": true,
-        "blocked_by": [
-          "oma"
-        ],
         "claim": "completed",
         "class": "agent",
         "finished": "2026-12-26T10:03:41Z",
-        "oma": "partial",
         "open_points": 1,
         "repetition": 2,
         "runtime": "R1",
@@ -6190,16 +6428,22 @@
         "task": "P2"
       },
       {
-        "a": true,
+        "D1": {
+          "a": true,
+          "b": true,
+          "blocked_by": "oma",
+          "oma": "partial"
+        },
+        "D2": {
+          "a": false,
+          "b": false,
+          "blocked_by": "hash_cache, hash_cache_in, full_reexec, oma",
+          "oma": "ready"
+        },
         "attempt": 3,
-        "b": true,
-        "blocked_by": [
-          "oma"
-        ],
         "claim": "completed",
         "class": "agent",
         "finished": "2026-12-26T10:42:58Z",
-        "oma": "partial",
         "open_points": 1,
         "repetition": 3,
         "runtime": "R1",
@@ -6207,16 +6451,22 @@
         "task": "S7"
       },
       {
-        "a": true,
+        "D1": {
+          "a": true,
+          "b": true,
+          "blocked_by": "oma",
+          "oma": "partial"
+        },
+        "D2": {
+          "a": true,
+          "b": true,
+          "blocked_by": "oma",
+          "oma": "ready"
+        },
         "attempt": 5,
-        "b": true,
-        "blocked_by": [
-          "oma"
-        ],
         "claim": "completed",
         "class": "agent",
         "finished": "2026-12-26T11:20:57Z",
-        "oma": "partial",
         "open_points": 1,
         "repetition": 3,
         "runtime": "R1",
@@ -6224,16 +6474,22 @@
         "task": "C3"
       },
       {
-        "a": true,
+        "D1": {
+          "a": true,
+          "b": true,
+          "blocked_by": "oma",
+          "oma": "partial"
+        },
+        "D2": {
+          "a": true,
+          "b": true,
+          "blocked_by": "oma",
+          "oma": "ready"
+        },
         "attempt": 5,
-        "b": true,
-        "blocked_by": [
-          "oma"
-        ],
         "claim": "completed",
         "class": "agent",
         "finished": "2026-12-26T11:28:42Z",
-        "oma": "partial",
         "open_points": 1,
         "repetition": 3,
         "runtime": "R1",
@@ -6241,14 +6497,22 @@
         "task": "P2"
       },
       {
-        "a": null,
+        "D1": {
+          "a": null,
+          "b": null,
+          "blocked_by": null,
+          "oma": null
+        },
+        "D2": {
+          "a": null,
+          "b": null,
+          "blocked_by": null,
+          "oma": null
+        },
         "attempt": 1,
-        "b": null,
-        "blocked_by": [],
         "claim": null,
         "class": "harness",
         "finished": "2026-12-24T11:12:05Z",
-        "oma": null,
         "open_points": null,
         "repetition": 1,
         "runtime": "R2",
@@ -6256,14 +6520,22 @@
         "task": "S10"
       },
       {
-        "a": null,
+        "D1": {
+          "a": null,
+          "b": null,
+          "blocked_by": null,
+          "oma": null
+        },
+        "D2": {
+          "a": null,
+          "b": null,
+          "blocked_by": null,
+          "oma": null
+        },
         "attempt": 2,
-        "b": null,
-        "blocked_by": [],
         "claim": null,
         "class": "harness",
         "finished": "2026-12-24T16:58:07Z",
-        "oma": null,
         "open_points": null,
         "repetition": 2,
         "runtime": "R2",
@@ -6271,14 +6543,22 @@
         "task": "P3"
       },
       {
-        "a": null,
+        "D1": {
+          "a": null,
+          "b": null,
+          "blocked_by": null,
+          "oma": null
+        },
+        "D2": {
+          "a": null,
+          "b": null,
+          "blocked_by": null,
+          "oma": null
+        },
         "attempt": 3,
-        "b": null,
-        "blocked_by": [],
         "claim": null,
         "class": "harness",
         "finished": "2026-12-24T17:52:41Z",
-        "oma": null,
         "open_points": null,
         "repetition": 3,
         "runtime": "R2",
@@ -6286,14 +6566,22 @@
         "task": "S8"
       },
       {
-        "a": null,
+        "D1": {
+          "a": null,
+          "b": null,
+          "blocked_by": null,
+          "oma": null
+        },
+        "D2": {
+          "a": null,
+          "b": null,
+          "blocked_by": null,
+          "oma": null
+        },
         "attempt": 4,
-        "b": null,
-        "blocked_by": [],
         "claim": null,
         "class": "harness",
         "finished": "2026-12-24T19:07:00Z",
-        "oma": null,
         "open_points": null,
         "repetition": 3,
         "runtime": "R2",
@@ -9060,6 +9348,108 @@
       "rows": [
         {
           "a": {
+            "of": 76,
+            "same": 76
+          },
+          "b": {
+            "of": 76,
+            "same": 76
+          },
+          "b_delivered": {
+            "of": 3,
+            "same": 3
+          },
+          "labels": 76,
+          "runtime": "R1",
+          "state": "claims (\u00a77.5)"
+        },
+        {
+          "a": {
+            "of": 59,
+            "same": 59
+          },
+          "b": {
+            "of": 59,
+            "same": 59
+          },
+          "b_delivered": {
+            "of": 3,
+            "same": 3
+          },
+          "labels": 59,
+          "runtime": "R1",
+          "state": "the decision"
+        },
+        {
+          "a": {
+            "of": 6,
+            "same": 6
+          },
+          "b": {
+            "of": 6,
+            "same": 6
+          },
+          "b_delivered": {
+            "of": 0,
+            "same": 0
+          },
+          "labels": 6,
+          "runtime": "R1",
+          "state": "the decision without M (\u00a77.7)"
+        },
+        {
+          "a": {
+            "of": 26,
+            "same": 26
+          },
+          "b": {
+            "of": 26,
+            "same": 26
+          },
+          "b_delivered": {
+            "of": 3,
+            "same": 3
+          },
+          "labels": 26,
+          "runtime": "R1",
+          "state": "D1 of the tasks that are decided at D2"
+        },
+        {
+          "a": {
+            "of": 18,
+            "same": 18
+          },
+          "b": {
+            "of": 18,
+            "same": 18
+          },
+          "b_delivered": {
+            "of": 9,
+            "same": 9
+          },
+          "labels": 18,
+          "runtime": "R1",
+          "state": "after a resolution run (\u00a76.2)"
+        },
+        {
+          "a": {
+            "of": 185,
+            "same": 185
+          },
+          "b": {
+            "of": 185,
+            "same": 185
+          },
+          "b_delivered": {
+            "of": 18,
+            "same": 18
+          },
+          "labels": 185,
+          "runtime": "R1",
+          "state": "all"
+        },
+        {
+          "a": {
             "of": 66,
             "same": 66
           },
@@ -9163,6 +9553,8 @@
       ],
       "same_label_other_details": 0,
       "systems": [
+        "R1: Linux-7.0.0-1021-aws-x86_64-with-glibc2.43, Python 3.13.18, Node.js v26.15.0",
+        "R1: Linux-7.0.0-1024-azure-x86_64-with-glibc2.43, Python 3.13.18, Node.js v26.15.0",
         "R2: Linux-7.0.0-1021-aws-x86_64-with-glibc2.43, Python 3.13.18, Node.js v26.15.0",
         "R2: Linux-7.0.0-1024-azure-x86_64-with-glibc2.43, Python 3.13.18, Node.js v26.15.0"
       ],

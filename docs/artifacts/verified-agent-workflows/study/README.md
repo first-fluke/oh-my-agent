@@ -1,8 +1,9 @@
 # Verified-workflow study
 
-- [DESIGN.md](DESIGN.md): the pre-registered study design (draft until the owner freezes it).
+- [DESIGN.md](DESIGN.md): the pre-registered study design, frozen since the first run on 24 December 2026. Its last section, "Deviations", has everything that happened or changed after that.
 - [cli-drift.md](cli-drift.md): OMA 20.10.3 → 27.6.1 drift report.
-- [results-r2.md](results-r2.md): the results of R2 next to the predictions of the design, and what was checked in the records.
+- [results-r1.md](results-r1.md): the results of R1 next to the predictions of the design, what was checked in the records, and both runtimes next to each other.
+- [results-r2.md](results-r2.md): the same for R2 alone, written before R1.
 - [results-overhead.md](results-overhead.md): how much time OMA adds to a check, and how many bytes it stores.
 
 ## Credential-free harness (stage 2a)
@@ -20,17 +21,19 @@
 | `tasks/installed_versions.py` | Whether an installed copy of a task's own package is newer than the task's base (Amendment 12). `tasks/verify_tasks.py` runs it in CI, the harness in every study run. |
 | `harness/shim.py` | `oma` shim on the agent's PATH; records hash-cache keys around each agent-issued `oma agent verify`. |
 | `harness/induce.py` | Induction primitives M, N, A, U, R, P (DESIGN.md §3.4), and taking M back for one more label (§7.7). |
-| `harness/scripted_runner.py`, `harness/selftest*.py` | Scripted stand-in for an agent and the self-test of every §3.5 kind, control and §3.6 probe. `selftest_files.py` has the cases for line endings and for the versions of the tools (Amendment 16). `selftest_tables.py` has those for why a stale state is unsupported (Amendment 17), for the decisions on the claim-time snapshots (Amendment 18) and for the totals (§7.1 and §7.2). `selftest_contracts.py` has those for the contracts on the upstream fixes (Amendment 19), and `selftest_trial.py` those for the trial fixes (Amendment 21) and for opening held-out files (Amendment 23). `selftest_second_pass.py` has those for the oracle's second pass. `selftest_openhands.py` runs R2's real CLI with a stand-in for its endpoint (Amendments 14 to 16), and it asks the runner whether the study could start (Amendment 25). Output goes to a temp directory, never to `evidence/`. |
-| `harness/drivers/` | Claude Code (R1) and OpenHands (R2) drivers. Both ran on mini-win (native Windows) with the set-up of Amendment 16, in the second smoke test (Amendment 17). What each CLI reports and the Windows specifics are in each driver's docstring. |
+| `harness/scripted_runner.py`, `harness/selftest*.py` | Scripted stand-in for an agent and the self-test of every §3.5 kind, control and §3.6 probe. `selftest_files.py` has the cases for line endings and for the versions of the tools (Amendment 16). `selftest_tables.py` has those for why a stale state is unsupported (Amendment 17), for the decisions on the claim-time snapshots (Amendment 18), for the totals (§7.1 and §7.2), for the predictions, and for the attempts that do not count (§7.3). `selftest_contracts.py` has those for the contracts on the upstream fixes (Amendment 19), and `selftest_trial.py` those for the trial fixes (Amendment 21) and for opening held-out files (Amendment 23). `selftest_second_pass.py` has those for the oracle's second pass. `selftest_openhands.py` runs R2's real CLI with a stand-in for its endpoint (Amendments 14 to 16), and it asks the runner whether the study could start (Amendment 25). Output goes to a temp directory, never to `evidence/`. |
+| `harness/drivers/` | Claude Code (R1) and OpenHands (R2) drivers. Both ran on mini-win (native Windows) with the set-up of Amendment 16, in the second smoke test (Amendment 17). In the study, R2 ran there and R1 in an isolated Linux machine (DESIGN.md, "Deviations", 26 December 2026). What each CLI reports and the Windows specifics are in each driver's docstring. |
 | `baselines/` | No gate, hash cache (strong variant plus the input-only column), full re-execution. |
 | `oracle/` | Clean copy with its own install, (a1), (a2), (b), and the clean-base patch apply for S10. `seal.py`: contract order, definitions in use, held-out files of a task. `second_pass.py`: every label once more, from the committed records and on Linux (§4), in the manual job `second-pass`. See below. |
 | `overhead/` | Overhead probe (§8.2–8.3). The self-test runs a small matrix, and the manual job `overhead` the planned one. See below. |
 | `analysis/` | Results tables (§7). They come twice, with and without S2, S6 and S9 (§7.8, Amendment 23). |
-| `evidence/` | Study evidence only. It has the records of R2, those of the oracle's second pass over them, the overhead probe on Linux and on Windows, and the tables; R1 has not run yet. Git ignores this directory, so new records stay on the machine that made them until someone adds them with `git add -f`. |
+| `evidence/` | Study evidence only. It has the records of R1 and R2, those of the oracle's second pass over both, the overhead probe on Linux and on Windows, and the tables. Git ignores this directory, so new records stay on the machine that made them until someone adds them with `git add -f`. |
 
-Nothing here is run on a developer laptop; the `Study self-test` workflow runs it on `ubuntu-latest` and `windows-latest`.
+Nothing here is run on a developer laptop, with one exception: R1 ran on the author's Mac, in a Linux machine of its own (DESIGN.md, "Deviations", 26 December 2026). The `Study self-test` workflow runs the harness on `ubuntu-latest` and `windows-latest`.
 
 ## Running the study
+
+Both runtimes are finished: R2 on 25 December 2026 and R1 on 26 December 2026. This section says how they were run, and how to run them again.
 
 On the machine with the agents (DESIGN.md §2.4), from a full clone (`git fetch --unshallow`). A shallow one does not show that the contracts came before the sealed manifest, so the runner refuses it.
 
@@ -61,7 +64,7 @@ python harness/run_study.py --runtime R1 --work <path>                        # 
 
 ## After a runtime is finished
 
-Neither step runs an agent. The rules for both are in DESIGN.md, "Deviations", 25 December 2026.
+Neither step runs an agent. The rules for both are in DESIGN.md, "Deviations", 25 December 2026. Both steps are done.
 
 **The oracle's second pass** (§4) needs the records of the runtime in the repository. It runs in 12 CI jobs:
 

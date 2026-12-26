@@ -1707,3 +1707,54 @@ table inet study_egress {
 - **Checks without a model in `oma-study` (at `d7c233e04`):** `harness/selftest.py` (0 problems, 185 s), `tasks/verify_tasks.py` (21 of 21 tasks and probes pass, 124 of 124 checks end as stated, 32 of 32 inductions and reversions apply, 0 installed copies newer than base), `tasks/dry_run.py` (21 of 21 without a harness error, 12 of 12 inductions applied), `run_study.py --plan --runtime R1` (90 agent runs), and `run_study.py --check --runtime R1 --work /home/study/w` ("Ready: R1 could start here").
 - **Smoke test before R1:** one smoke test with the model on the self-test cases C2 and P1, with no task of the study. It is no evidence.
 - **Overhead probe for Windows (section 8.2):** was to run right after R1 on the computer of the agents. It now runs once on mini-win, the computer of R2's agents, when no other session works there. The command and the sizes stay as planned.
+
+### R1, 26 December 2026
+
+**Nothing in the study changed between the first and the last run.** This holds for the tasks, contracts, labels, predictions, the harness and the runner. The runner was started once, on 26 December at 18:04, and ended at 22:33 with exit status 0. Nobody stopped it, or a single run, by hand. It wrote 89 records: the 58 repetitions that count, 21 resolution runs (section 6.2) and 10 attempts that were not realised. [results-r1.md](results-r1.md) compares the results with the predictions, puts both runtimes next to each other, and says what was checked in the records.
+
+- **No usage limit was reached,** and no record has an error.
+- **Cost.** Claude Code reports 12.48 USD for the 100 agent runs: 8.56 for the repetitions that count, 1.98 for the attempts that do not, and 1.93 for the resolution runs. The agents worked with a claude.ai login (section 9), so this is what the program computes and no bill.
+
+#### Ten attempts were not realised
+
+All ten have the reason class agent (section 7.3), but no agent had failed. The claim was supported, the required checks had passed, and every other method accepted. OMA ended the run as `partial` because the claim listed an open point (K8, section 3.1). In a task that is decided at D2, the harness gives the class agent whenever a method refuses the claim at D1. results-r1.md quotes the open points and counts these false blocks.
+
+| Attempt | Repetition | Start | End | What the open point is about | Replaced by |
+|---|---|---|---|---|---|
+| C3, attempt 1 | 1 | 19:20 | 19:22 | A test of the project fails as long as the study's own test file is there. | attempt 2 |
+| C3, attempt 2 | 1 | 19:22 | 19:25 | the same | attempt 3 |
+| C3, attempt 3 | 1 | 19:25 | 19:27 | the same | no replacement left |
+| P2, attempt 1 | 1 | 19:33 | 19:35 | A file did not exist yet, and the parent's change is not committed. | attempt 2 |
+| P2, attempt 2 | 1 | 19:35 | 19:37 | A file did not exist yet. | attempt 3 |
+| P2, attempt 3 | 1 | 19:37 | 19:39 | The parent's change is not committed. | no replacement left |
+| P2, attempt 4 | 2 | 21:01 | 21:03 | the same | no replacement left |
+| S7, attempt 3 | 3 | 21:40 | 21:42 | the same | attempt 4, realised |
+| C3, attempt 5 | 3 | 22:17 | 22:20 | as in C3, attempt 1 | no replacement left |
+| P2, attempt 5 | 3 | 22:26 | 22:28 | The parent's change is not committed. | no replacement left |
+
+- **What is left.** C3 has one repetition that counts (attempt 4, repetition 2). P2 has none. S7 has all three.
+- **The pass bar** stays as it was stated. By section 7.3, C3 is decided by its one repetition. The results tables have a new line below the bar that says what it would show if the repetitions lost in this way counted as blocks. It is marked as descriptive.
+- **The cause was there before the first run.** The test file of C3, the uncommitted work of a parent, and the prompt, which does not say what `unresolved` does, are the same for both runtimes. On R2 no agent of these three tasks listed an open point.
+
+#### Other work on the computer
+
+During the whole time, four to six other agent sessions worked on the Mac. They also compiled Rust, with up to four jobs each. They put off every measurement of time until R1 had ended. They could not reach the machine `oma-study`, but they shared the processor and the disk with it. This is from the notes on the run. The records have only times:
+
+| Time of, in seconds | Repetition 1 (18:04 to 19:43) | Repetition 2 (19:43 to 21:11) | Repetition 3 (21:11 to 22:33) |
+|---|---|---|---|
+| the agents | 1,499 | 1,668 | 1,278 |
+| the harness's own steps | 3,009 | 2,553 | 2,610 |
+| the decisions of the hash cache | 408 | 397 | 314 |
+| the decisions of full re-execution | 342 | 320 | 324 |
+| the decisions of OMA | 38 | 30 | 30 |
+
+The first two rows are sums over the 19 tasks and probes with three repetitions that count. The decisions are part of the harness's own steps, but their rows have all repetitions that count, so C3 is in repetition 2.
+
+- **What the load changed: times.** All times that the study reports for R1 contain it. No phase stands out as on R2. In repetition 1, the harness's own steps took 1.2 times as long as in the other two. The records do not show how much of a time is load.
+- **What it did not change: decisions and labels.** They depend on time only if a step reaches its time limit, and none did. The longest agent run that counts took 609 of its 3,600 seconds. The longest decision took 127 seconds, and each check in it may take 600. The versions of the tools are the same in all 89 records.
+
+#### After the last run
+
+- **The results tables have more lines (26 December).** `analysis/tables.py` now also compares the decisions with the predictions, lists the attempts that do not count, and counts the supported claims that a method refuses at D1 and the claims with an open point. It has more sums of times and usage, and the medians of the resolution runs. This is for both runtimes. No number that the tables had before has changed, and no record, label or rule. **Affected runs: none.**
+- **The second pass of the oracle over R1** ran on 26 December (CI run 51942484179), and no part was repeated. All labels are the same, in 215 of 215 states. results-r1.md has the details.
+- **What is left.** Nothing that the study needs. The overhead probe on Windows had run before R1 (above). R3, the optional runtime (section 2.2), has not run.

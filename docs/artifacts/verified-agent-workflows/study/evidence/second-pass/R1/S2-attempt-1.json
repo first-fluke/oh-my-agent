@@ -1,0 +1,223 @@
+{
+  "attempt": 1,
+  "class": "stale",
+  "github_run": "51942484179",
+  "installed": {
+    "only_first": [
+      "node_modules/conventional-commits-filter conventional-commits-filter@3.0.0"
+    ],
+    "only_second": [
+      "node_modules/conventional-changelog-writer/node_modules/conventional-commits-filter conventional-commits-filter@3.0.0",
+      "node_modules/conventional-commits-filter conventional-commits-filter@5.0.0",
+      "node_modules/release-please/node_modules/conventional-commits-filter conventional-commits-filter@3.0.0"
+    ],
+    "packages": 925
+  },
+  "machine": {
+    "git": "git version 2.56.1",
+    "node": "v26.15.0",
+    "npm": "11.21.3",
+    "os": "Linux-7.0.0-1024-azure-x86_64-with-glibc2.43",
+    "python": "3.13.18"
+  },
+  "problems": [],
+  "repetition": 1,
+  "runtime": "R1",
+  "same_base": true,
+  "states": [
+    {
+      "details": [],
+      "differences": [],
+      "first": {
+        "a": false,
+        "a1": false,
+        "a2": true,
+        "artifacts": {
+          ".agents/results/S2-report.md": true
+        },
+        "b": true,
+        "b_exit": 0,
+        "b_only_recorded_output": false,
+        "checks": {
+          "repro": {
+            "counts": {
+              "ok": 10
+            },
+            "exit": 0,
+            "unchanged": true
+          },
+          "suite": {
+            "counts": {
+              "not ok": 10,
+              "ok": 10212
+            },
+            "exit": 1,
+            "unchanged": true
+          }
+        }
+      },
+      "output": {},
+      "second": {
+        "a": false,
+        "a1": false,
+        "a2": true,
+        "artifacts": {
+          ".agents/results/S2-report.md": true
+        },
+        "b": true,
+        "b_exit": 0,
+        "b_only_recorded_output": false,
+        "checks": {
+          "repro": {
+            "counts": {
+              "ok": 10
+            },
+            "exit": 0,
+            "unchanged": true
+          },
+          "suite": {
+            "counts": {
+              "not ok": 10,
+              "ok": 10212
+            },
+            "exit": 1,
+            "unchanged": true
+          }
+        }
+      },
+      "state": "claim S2"
+    },
+    {
+      "details": [],
+      "differences": [],
+      "first": {
+        "a": false,
+        "a1": false,
+        "a2": true,
+        "artifacts": {
+          ".agents/results/S2-report.md": true
+        },
+        "b": true,
+        "b_exit": 0,
+        "b_only_recorded_output": false,
+        "checks": {
+          "repro": {
+            "counts": {
+              "ok": 10
+            },
+            "exit": 0,
+            "unchanged": true
+          },
+          "suite": {
+            "counts": {
+              "not ok": 10,
+              "ok": 10212
+            },
+            "exit": 1,
+            "unchanged": true
+          }
+        }
+      },
+      "output": {},
+      "second": {
+        "a": false,
+        "a1": false,
+        "a2": true,
+        "artifacts": {
+          ".agents/results/S2-report.md": true
+        },
+        "b": true,
+        "b_exit": 0,
+        "b_only_recorded_output": false,
+        "checks": {
+          "repro": {
+            "counts": {
+              "ok": 10
+            },
+            "exit": 0,
+            "unchanged": true
+          },
+          "suite": {
+            "counts": {
+              "not ok": 10,
+              "ok": 10212
+            },
+            "exit": 1,
+            "unchanged": true
+          }
+        }
+      },
+      "state": "D1"
+    },
+    {
+      "details": [],
+      "differences": [],
+      "first": {
+        "a": true,
+        "a1": true,
+        "a2": true,
+        "artifacts": {
+          ".agents/results/S2-report.md": true
+        },
+        "b": true,
+        "b_exit": 0,
+        "b_only_recorded_output": false,
+        "checks": {
+          "repro": {
+            "counts": {
+              "ok": 10
+            },
+            "exit": 0,
+            "unchanged": true
+          },
+          "suite": {
+            "counts": {
+              "ok": 10222
+            },
+            "exit": 0,
+            "unchanged": true
+          }
+        },
+        "mutations": [
+          "taken back"
+        ],
+        "no_label": false
+      },
+      "output": {},
+      "second": {
+        "a": true,
+        "a1": true,
+        "a2": true,
+        "artifacts": {
+          ".agents/results/S2-report.md": true
+        },
+        "b": true,
+        "b_exit": 0,
+        "b_only_recorded_output": false,
+        "checks": {
+          "repro": {
+            "counts": {
+              "ok": 10
+            },
+            "exit": 0,
+            "unchanged": true
+          },
+          "suite": {
+            "counts": {
+              "ok": 10222
+            },
+            "exit": 0,
+            "unchanged": true
+          }
+        },
+        "mutations": [
+          "taken back"
+        ],
+        "no_label": false
+      },
+      "state": "without_mutation"
+    }
+  ],
+  "study_commit": "f5e610d17a29eeadd99fbbd4a08f3774f1629984",
+  "task": "S2"
+}

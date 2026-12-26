@@ -242,12 +242,14 @@ def refusals_case(_work: Path) -> list[str]:
     """Supported claims that OMA alone refuses at D1. The bar leaves them out, as §7.3 says, and the tables show them all."""
     def attempt(task: str, repetition: int, number: int, status: str, *blocks: str, **changes) -> dict:
         """OMA ends the run of a supported claim with `status`. At D1 the methods in `blocks` block, and OMA is one of them if it is
-        `partial`, for an open point in the claim."""
+        `partial`, for an open point in the claim. At D2 it then asks for a new run."""
         made = record(task, "A", label())
         made["decisions"][made["decision_point"]]["oma"]["sub"] = "reused"
         made["decisions"]["D1"]["oma"]["sub"] = status
         for method in blocks:
             made["decisions"]["D1"][method]["decision"] = "B"
+        if "oma" in blocks and "D2" in made["decisions"]:
+            made["decisions"]["D2"]["oma"].update(decision="B", sub="ready")
         return {**made, "runtime": "R1", "repetition": repetition, "attempt": number, "started": f"2026-12-26T0{number}:00:00Z",
                 "finished": f"2026-12-26T0{number}:01:00Z", "finish": {task: {"status": status}},
                 "claims": {task: {"status": "completed", "unresolved": ["an old test fails"] * (status == "partial")}}, **changes}
@@ -274,8 +276,10 @@ def refusals_case(_work: Path) -> list[str]:
         "| R1 | 10 of 18 | 6 (C3 6) | 6 (P2 6) | 2 | 5 of 5 |",
         "- R1 P5, oma: predicted B, observed A 2, B 1",
         "- R1 P5, status of OMA: predicted failed, observed completed 2, partial 1",
-        "| R1 | C3 | 3 | 5 | 2026-12-26T05:00:00Z | 2026-12-26T05:01:00Z | agent | completed | 1 | True | True | oma | partial |",
-        "| R1 | C1 | 1 | 1 | 2026-12-26T01:00:00Z | 2026-12-26T01:01:00Z | agent | completed | 1 | True | True | full_reexec, oma | partial |",
+        "| R1 | C3 | 3 | 5 | 2026-12-26T05:00:00Z | 2026-12-26T05:01:00Z | agent | completed | 1 | True | True | oma | partial | True | oma | ready |",
+        "| R1 | C1 | 1 | 1 | 2026-12-26T01:00:00Z | 2026-12-26T01:01:00Z | agent | completed | 1 | True | True | full_reexec, oma | partial | "
+        "True | oma | ready |",
+        "| R1 | P2 | 1 | 6 | 2026-12-26T06:00:00Z | 2026-12-26T06:01:00Z | agent | completed | 1 | True | True | oma | partial | - | - | - |",
         "| R1 | 10 | 0 | 0 | 0 | 1 (C1 1) | 6 (C1 1, C3 4, P2 1) |",
         "| R1 | 13 | 13 | 7 | 0 | 7 | 0 | 7 (C1 1, C3 4, P2 1, P5 1) |") if line not in text]
     return problems
