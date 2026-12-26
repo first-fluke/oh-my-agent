@@ -1164,6 +1164,18 @@ export function listAgentRuns(root: string): AgentRun[] {
     .sort((a, b) => a.sequence - b.sequence);
 }
 
+/** The last run of each task of a session, or none when a record is broken. */
+export function lastRuns(root: string, sessionId: string): AgentRun[] {
+  try {
+    const runs = listAgentRuns(root).filter(
+      (run) => run.sessionId === sessionId,
+    );
+    return [...new Map(runs.map((run) => [run.taskId, run])).values()];
+  } catch {
+    return [];
+  }
+}
+
 const DAY = 24 * 60 * 60 * 1000;
 /**
  * Other runs at work in the folder of this one, now or at some time since a

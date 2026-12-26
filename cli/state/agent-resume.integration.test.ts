@@ -284,6 +284,95 @@ describe("resume without agents", () => {
     expect(receipts[0]?.after).not.toBe(receipts[1]?.after);
   });
 
+  describe("with checks that write around other tasks", () => {
+    const writing = (id: string, script: string) =>
+      studyTask({
+        id,
+        inputs: ["lib/limit.mjs", "tests"],
+        required_checks: [
+          check(
+            `check-${id}`,
+            "-e",
+            `const fs = require("node:fs"); ${script}`,
+          ),
+        ],
+      });
+    /** A formatter that wants this end for a file around both tasks. */
+    const formatting = (id: string, end: string) =>
+      writing(
+        id,
+        `const old = fs.readFileSync("lib/other.mjs", "utf8");
+const text = old.replace(/;?\\n$/, ${JSON.stringify(end)});
+if (text !== old) fs.writeFileSync("lib/other.mjs", text);`,
+      );
+
+    it("does not accept what a check has changed after the last recheck", async () => {
+      app.plan(formatting("a", ";\n"), formatting("b", "\n"));
+      accepted("a");
+      accepted("b");
+      expect(await app.decide()).toMatchObject({
+        ok: false,
+        tasks: [
+          {
+            status: "blocked",
+            changed: ["lib/other.mjs"],
+            reason: expect.stringContaining(
+              "lib/other.mjs changed after check-a ran",
+            ),
+          },
+          { status: "completed" },
+        ],
+      });
+      expect(app.resume("a")).toMatchObject({ due: "recheck" });
+    });
+
+    it("counts what an agent edits between two runs of a formatter", () => {
+      app.plan(studyTask(), formatting("b", "\n"));
+      accepted();
+      const run = app.begin("b");
+      verifyRequiredChecks(app.dir, run.runId);
+      app.write("lib/other.mjs", "export const double = (x) => x * 3;\n");
+      verifyRequiredChecks(app.dir, run.runId);
+      app.finish(run);
+      expect(app.resume()).toMatchObject({
+        due: "recheck",
+        changed: ["lib/other.mjs"],
+      });
+    });
+
+    it("lets the checks of two tasks write the same report", async () => {
+      const report = (id: string) =>
+        writing(id, `fs.writeFileSync("cover.out", "${id}\\n");`);
+      app.plan(report("a"), report("b"));
+      accepted("a");
+      accepted("b");
+      expect((await app.decide()).ok).toBe(true);
+    });
+
+    it("knows the reports that the checks of the other tasks write", async () => {
+      const report = (id: string) =>
+        writing(
+          id,
+          `fs.writeFileSync("report-${id}.txt", String(process.hrtime.bigint()));`,
+        );
+      app.plan(report("a"), report("b"));
+      accepted("a");
+      accepted("b");
+      expect((await app.decide()).ok).toBe(true);
+      expect(await app.decide()).toMatchObject({
+        ok: true,
+        checksRun: 0,
+        tasks: [{ status: "reused" }, { status: "reused" }],
+      });
+      // An edit of a person counts, also in a report.
+      app.write("report-b.txt", "by hand\n");
+      expect(app.resume("a")).toMatchObject({
+        due: "recheck",
+        changed: ["report-b.txt"],
+      });
+    });
+  });
+
   it("runs nothing for a delivered file that changed (S10, S11)", async () => {
     const patch = ".agents/results/t.patch";
     app.write(patch, "both hunks\n");

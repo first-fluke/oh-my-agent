@@ -32,6 +32,15 @@ export class FilesNow {
   private readonly hashes = new Map<string, string>();
   private readonly trees = new Map<string, TreeSnapshot | null>();
   private readonly changes = new Map<string, string[] | null>();
+  private readonly outputs = new Map<string, string[]>();
+
+  /** `session`: the last runs of its tasks. What their checks write is known. */
+  constructor(private readonly session: () => AgentRun[] = () => []) {}
+
+  /** Another look at the files. */
+  again(): FilesNow {
+    return new FilesNow(this.session);
+  }
 
   /** Hash of the declared inputs of a run, or of the whole tree without them. */
   inputs(run: AgentRun): string {
@@ -72,6 +81,22 @@ export class FilesNow {
       this.changes.set(key, changed);
     }
     return changed;
+  }
+
+  /** What the checks of a run and of the other tasks write in its folder. */
+  written(run: AgentRun): Set<string> {
+    const others = this.session().filter(
+      (other) =>
+        other.runId !== run.runId && evidenceRoot(other) === evidenceRoot(run),
+    );
+    return new Set(
+      [run, ...others].flatMap((one) => {
+        const key = `${one.runId} ${one.checks.length}`;
+        const files = this.outputs.get(key) ?? writtenByChecks(one, this);
+        this.outputs.set(key, files);
+        return files;
+      }),
+    );
   }
 }
 
@@ -152,7 +177,7 @@ export interface CheckEvidence {
   inputs: string[];
   /**
    * What changed around the inputs, without the delivered files, which have a
-   * hash of their own, and without what the checks themselves write. Null when
+   * hash of their own, and without what checks write themselves. Null when
    * nobody can tell.
    */
   around: string[] | null;
@@ -230,36 +255,45 @@ export function checkEvidence(
 }
 
 /**
- * Without the delivered files, and without what the checks write themselves,
- * such as a report. That is what a check changed in both of its last two runs
- * while no other run was at work in the folder, as long as it is as the check
- * left it. After one run, nobody can tell it from the edit of a person.
+ * What the checks of a run write themselves, such as a report: a check changed
+ * it in both of its last two runs, and nobody else did since the first of them.
+ * A formatter does that only when somebody else changes the file in between,
+ * and after one run nobody can tell it from the edit of a person.
  */
+function writtenByChecks(run: AgentRun, now: FilesNow): string[] {
+  const checks = run.contract?.required_checks ?? [];
+  return checks.flatMap((check) => {
+    const key = checkKey(run, check);
+    const [previous, last] = run.checks
+      .filter(
+        ({ command, cwd }) => receiptKey(command, cwd ?? run.workspace) === key,
+      )
+      .slice(-2);
+    if (!previous?.alone || !last?.alone) return [];
+    const first = new Set(changedDuring(run, previous));
+    const between = changedBetween(
+      run,
+      previous.tree?.after,
+      last.tree?.before,
+    );
+    const since = now.changedSince(run, last.tree?.after);
+    if (!between || !since) return [];
+    const others = new Set([...between, ...since]);
+    return (changedDuring(run, last) ?? []).filter(
+      (file) => first.has(file) && !others.has(file),
+    );
+  });
+}
+
+/** Without the delivered files, and without what checks write themselves. */
 function withoutOutput(
   run: AgentRun,
   now: FilesNow,
   files: string[],
 ): string[] {
   if (files.length === 0) return files;
-  const checks = run.contract?.required_checks ?? [];
-  const output = new Set(
-    checks.flatMap((check) => {
-      const key = checkKey(run, check);
-      const [previous, last] = run.checks
-        .filter(
-          ({ command, cwd }) =>
-            receiptKey(command, cwd ?? run.workspace) === key,
-        )
-        .slice(-2);
-      if (!previous?.alone || !last?.alone) return [];
-      const before = new Set(changedDuring(run, previous));
-      const since = now.changedSince(run, last.tree?.after);
-      return (changedDuring(run, last) ?? []).filter(
-        (file) => before.has(file) && since && !since.includes(file),
-      );
-    }),
-  );
-  return files.filter((file) => !output.has(file) && !(file in run.artifacts));
+  const written = now.written(run);
+  return files.filter((file) => !written.has(file) && !(file in run.artifacts));
 }
 
 /** What a finished run proves on the files as they are now. */

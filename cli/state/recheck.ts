@@ -10,8 +10,10 @@ import {
   type AgentRun,
   changedDeliveries,
   finishAgentRun,
+  lastRuns,
   noteTree,
   publishDecision,
+  readAgentRun,
   runCheck,
   runsBeside,
   STALE_EVIDENCE,
@@ -173,7 +175,7 @@ export class Recheck {
     this.execution.assertActive();
     this.checksRun++;
 
-    const next = new FilesNow();
+    const next = now.again();
     const after = look(next);
     const finishedAt = new Date().toISOString();
     const alone = runsBeside(this.root, run, startedAt)?.length === 0;
@@ -252,7 +254,8 @@ export async function finishAndDecide(
     logPath,
   }: { execution: CheckExecution; recheck?: boolean; logPath?: string },
 ): Promise<Decision> {
-  const now = new FilesNow();
+  const { sessionId } = readAgentRun(root, runId);
+  const now = new FilesNow(() => lastRuns(root, sessionId));
   const run = finishAgentRun(root, runId, exitCode, claim, {
     logPath,
     recheckOn: now,

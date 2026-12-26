@@ -252,6 +252,14 @@ function folderSnapshot(project: string, mostFiles: number): TreeSnapshot {
   return { tree: null, files };
 }
 
+/** Those of the files that Git has, or all of them when nobody can tell. */
+export function trackedFiles(project: string, files: string[]): string[] {
+  if (files.length === 0) return files;
+  const { ok, stdout } = tryGit(project, ["ls-files", "-z", "--", ":/"]);
+  const tracked = new Set(stdout.split("\0"));
+  return ok ? files.filter((file) => tracked.has(file)) : files;
+}
+
 /**
  * The files that differ between two snapshots of a project, or null when nobody
  * can tell, for example because Git no longer has the older commit.
