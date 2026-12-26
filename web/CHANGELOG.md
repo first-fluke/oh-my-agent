@@ -1,5 +1,12 @@
 # Changelog
 
+## [20.9.1](https://github.com/first-fluke/oh-my-agent/compare/web-v20.9.0...web-v20.9.1) (2026-12-26)
+
+
+### Documentation
+
+* **cli:** translate the pages about rechecks, notes and restore ([#1734](https://github.com/first-fluke/oh-my-agent/issues/1734)) ([f0bbf86](https://github.com/first-fluke/oh-my-agent/commit/f0bbf8606bfcbd2fc1151abebb1cebebe6e2b768))
+
 ## [20.9.0](https://github.com/first-fluke/oh-my-agent/compare/web-v20.8.3...web-v20.9.0) (2026-12-26)
 
 
