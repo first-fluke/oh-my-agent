@@ -1,5 +1,12 @@
 # Changelog
 
+## [29.7.1](https://github.com/first-fluke/oh-my-agent/compare/cli-v29.7.0...cli-v29.7.1) (2026-12-26)
+
+
+### Documentation
+
+* **code:** say that oma-code brings its compilers along ([#1648](https://github.com/first-fluke/oh-my-agent/issues/1648)) ([c733aa3](https://github.com/first-fluke/oh-my-agent/commit/c733aa3e81bb5b0b4171d8adaf9b6cc47965400f))
+
 ## [29.7.0](https://github.com/first-fluke/oh-my-agent/compare/cli-v29.6.0...cli-v29.7.0) (2026-12-26)
 
 
