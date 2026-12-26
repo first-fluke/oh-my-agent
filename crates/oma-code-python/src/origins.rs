@@ -211,34 +211,43 @@ impl<'f> Origins<'f> {
         }
     }
 
-    /// What an import takes from a module, or gives to a name of its own.
+    /// What a name in an import stands for: a module on the way, what is taken from it, or one that the import gives.
     fn imported(&self, read: &Read, import: &Import, token: usize) -> Origin {
         let tokens = &read.tokens;
+        let texts = |parts: &[usize]| Vec::from_iter(parts.iter().map(|part| tokens.text(*part)));
+        let leads = self.around.leads(&read.path, tokens, import);
+        // The module `shop` for the first name in `import shop.cart`.
+        let on_the_way = |names: &[usize], at: usize| {
+            let names = texts(names);
+            let lead = leads.iter().find(|lead| lead.is(&names));
+            match lead.map(|lead| self.led(read, token, lead)) {
+                Some(Origin::Module(there)) => {
+                    let above = there.rsplitn(names.len() - at, '/').last();
+                    Origin::Module(above.unwrap_or(&there).to_owned())
+                }
+                Some(Origin::Foreign(_)) => Origin::Foreign(names[..=at].join(".")),
+                _ => Origin::Unclear,
+            }
+        };
+        let place = |names: &[usize]| names.iter().position(|name| *name == token);
+        if let Some(at) = place(&import.module) {
+            return on_the_way(&import.module, at);
+        }
         let mut names = import.names.iter();
         let is_one = |(parts, alias): &&(Vec<usize>, Option<usize>)| {
-            parts[0] == token || *alias == Some(token)
+            parts.contains(&token) || *alias == Some(token)
         };
         let Some((parts, alias)) = names.find(is_one) else {
             return Origin::Unclear;
         };
-        let texts = |parts: &[usize]| Vec::from_iter(parts.iter().map(|part| tokens.text(*part)));
+        if !import.is_from() {
+            return on_the_way(parts, place(parts).unwrap_or(parts.len() - 1));
+        }
         let (module, name) = (texts(&import.module), tokens.text(parts[0]));
-        let whole = [&module[..], &texts(parts)].concat();
-        let leads = self.around.leads(&read.path, tokens, import);
+        let whole = [&module[..], &[name]].concat();
         let mut modules = leads.iter().filter(|lead| lead.names.is_empty());
         let part = modules.find(|lead| lead.is(&whole));
         let part = part.map(|lead| self.led(read, token, lead));
-        if !import.is_from() {
-            return match part {
-                // `import shop.cart` gives the name `shop`.
-                Some(Origin::Module(there)) if alias.is_none() => {
-                    let above = there.rsplitn(whole.len(), '/').last();
-                    Origin::Module(above.unwrap_or(&there).to_owned())
-                }
-                Some(Origin::Foreign(_)) if alias.is_none() => Origin::Foreign(name.to_owned()),
-                part => part.unwrap_or(Origin::Unclear),
-            };
-        }
         let mut taking = leads.iter().filter(|lead| lead.is(&module));
         let taken = taking.find(|lead| lead.names.iter().any(|one| one == name));
         let taken = taken.and_then(|lead| match self.led(read, token, lead) {
@@ -248,6 +257,13 @@ impl<'f> Origins<'f> {
                     && alias.is_none_or(|alias| tokens.is(alias, name)) =>
             {
                 self.part(&there, name)
+            }
+            // The installed package may have a longer name than its directory.
+            // Check the child too, even when we cannot find the parent.
+            Origin::Foreign(_)
+                if !is_standard(&module) && self.files.can_have(&whole) != Ok(false) =>
+            {
+                Some(Origin::Unclear)
             }
             origin => self.member(&origin, name),
         });

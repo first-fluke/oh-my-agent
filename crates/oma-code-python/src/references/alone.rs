@@ -125,7 +125,18 @@ impl Judge<'_, '_> {
         let (tokens, token) = (&read.tokens, mention.token);
         let content = &tokens.source().as_str()[tokens.content(token)];
         match mention.look {
-            Look::Name => self.of(&self.origins.at(read, token)),
+            Look::Name => {
+                // An augmented assignment in a class can read the module name
+                // before it binds the class attribute.
+                if tokens.is_update(token + 1) {
+                    let owners = read.owners(tokens.text(token));
+                    let by = owners.as_ref().and_then(|owners| owners.at(token));
+                    if by.is_some_and(|place| matches!(place.by, Scope::Class(_))) {
+                        return Verdict::Unclear;
+                    }
+                }
+                self.of(&self.origins.at(read, token))
+            }
             Look::Listed => {
                 let own = self.origins.own(&read.path, content);
                 own.map_or(Verdict::Other, |own| self.of(&own))
