@@ -1,6 +1,7 @@
 //! What a name is for the code around it, as far as the syntax tree says it.
 
 use crate::pinned::{Kind, Part};
+use crate::statements::DEFAULT;
 use crate::tree::Node;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -255,6 +256,28 @@ pub fn import_path(name: Node) -> Option<String> {
         _ => statement.child(Part::ModuleSpecifier),
     };
     path.is_quoted().then(|| path.text().into_owned())
+}
+
+/// What an import or export takes from its module: `total` in `{ total as sum }`, and `default` in
+/// `import Cart from "./cart"`. Nothing when it is the module itself. `name` is the new name, or the part that has it.
+pub fn taken_by(name: Node) -> Option<String> {
+    let part = match name.kind() {
+        Kind::IDENTIFIER => name.parent(),
+        _ => name,
+    };
+    let there = match part.kind() {
+        Kind::IMPORT_CLAUSE => return Some(DEFAULT.to_owned()),
+        Kind::IMPORT_SPECIFIER | Kind::EXPORT_SPECIFIER | Kind::BINDING_ELEMENT => {
+            match part.child(Part::PropertyName) {
+                same if same.is_missing() => part.child(Part::Name),
+                there => there,
+            }
+        }
+        // `typeof import("./cart").total`
+        Kind::IMPORT_TYPE => name,
+        _ => return None,
+    };
+    Some(there.text().into_owned())
 }
 
 /// The path in `import("./cart")` and in `require("./cart")`.
@@ -517,6 +540,36 @@ mod tests {
             let (tree, end) = marked(text);
             let path = import_path(tree.name_at(end));
             assert_eq!(path.as_deref(), wanted, "{text}");
+        }
+    }
+
+    #[test]
+    fn what_an_import_takes_from_its_module() {
+        for (text, wanted) in [
+            ("import { total| } from \"./cart\";", Some("total")),
+            ("import { total as sum| } from \"./cart\";", Some("total")),
+            ("import sum| from \"./cart\";", Some("default")),
+            ("import * as cart| from \"./cart\";", None),
+            ("import cart| = require(\"./cart\");", None),
+            (
+                "export { default as sum| } from \"./cart\";",
+                Some("default"),
+            ),
+            ("export * as cart| from \"./cart\";", None),
+            (
+                "const { total: sum| } = require(\"./cart\");",
+                Some("total"),
+            ),
+            (
+                "const { \"total\": sum| } = require(\"./cart\");",
+                Some("total"),
+            ),
+            ("const cart| = require(\"./cart\");", None),
+            ("let a: typeof import(\"./cart\").total|;", Some("total")),
+        ] {
+            let (tree, end) = marked(text);
+            let taken = taken_by(tree.name_at(end));
+            assert_eq!(taken.as_deref(), wanted, "{text}");
         }
     }
 }

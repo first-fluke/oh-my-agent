@@ -1,0 +1,14 @@
+=== package.json
+{ "private": true, "workspaces": ["packages/*"] }
+=== tsconfig.json
+{ "compilerOptions": { "strict": true, "module": "esnext", "moduleResolution": "bundler", "target": "es2022", "types": [], "noEmit": true } }
+=== shared/cart.ts
+export const total = 1; // is:total
+export default function Page() { return total; } // is:Page use:total
+=== packages/cart/package.json
+{ "name": "@acme/cart", "main": "../../shared/cart.ts" }
+=== packages/app/package.json
+{ "name": "@acme/app", "dependencies": { "@acme/cart": "workspace:*" } }
+=== packages/app/src/a.ts
+import Page, { total } from "@acme/cart"; // more:total more:Page for:others
+export const a = [Page, total]; // more:total more:Page

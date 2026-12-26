@@ -1024,6 +1024,20 @@ impl<'q> Graph<'q> {
         modules.files.iter().any(|file| !one.of(file).is_empty())
     }
 
+    /// The files of the repository to which this import path can lead, as far as it says which.
+    pub fn targets(&self, spec: &str, importer: &ProjectPath) -> Vec<&ProjectPath> {
+        if let Some(pattern) = loaders::computed(spec) {
+            let mut one = loaders::Loaders::default();
+            one.add(self, &Written::pattern(&pattern, importer), 0);
+            let files = self.files.iter();
+            return files.filter(|file| !one.of(file).is_empty()).collect();
+        }
+        let keys = self.keys(&Written::new(spec, importer));
+        let known = keys.iter().filter_map(|key| self.known.get(key));
+        let files = known.flat_map(|named| &named.files);
+        files.map(|(_, file)| &self.files[*file]).collect()
+    }
+
     /// Does this import path lead to a file of the repository? A config can say so for the name of an installed
     /// package, too.
     pub fn is_known(&self, spec: &str, importer: &ProjectPath) -> bool {

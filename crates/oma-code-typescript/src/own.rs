@@ -487,7 +487,10 @@ impl<'d> Own<'d> {
         let mut ways = targets(&about, spec);
         ways.sort_by_key(|way| !way.is_usual);
         for way in &mut ways {
-            way.path = join("", &way.path);
+            // `"main": "../../src/cart.ts"` leads out of the package, and has to stay as it is.
+            if !way.path.trim_start_matches("./").starts_with("../") {
+                way.path = join("", &way.path);
+            }
         }
         let itself = (!spec.starts_with('#')).then(|| Target {
             path: spec[package(spec).len()..].trim_matches('/').to_owned(),
@@ -881,6 +884,11 @@ mod tests {
                 r#"{"name": "closed", "main": "./index.ts", "exports": {"./part": "./part.ts"}}"#,
             ),
             ("packages/closed/index.ts", ""),
+            (
+                "packages/outside/package.json",
+                r#"{"name": "outside", "main": "../../shared/index.ts"}"#,
+            ),
+            ("shared/index.ts", ""),
             ("examples/deep/ui/package.json", r#"{"name": "@acme/ui"}"#),
             ("apps/web/package.json", "{ broken"),
         ]
@@ -1128,6 +1136,7 @@ mod tests {
                 ("@acme/ui/old/made", "packages/ui/old/made.ts", false),
                 // Two ways lead there, and the compiler knows one of them.
                 ("plain", "packages/plain/index.ts", true),
+                ("outside", "shared/index.ts", true),
                 // Here it takes the other file.
                 ("split", "packages/split/src/index.ts", false),
             ] {

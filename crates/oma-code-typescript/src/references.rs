@@ -145,6 +145,7 @@ pub(crate) struct Around<'q> {
     /// Who imports whom.
     pub(crate) graph: &'q Graph<'q>,
     pub(crate) ways: &'q Ways<'q>,
+    pub(crate) texts: &'q Texts<'q>,
 }
 
 /// A place that nobody can decide.
@@ -244,6 +245,7 @@ impl<'q> Search<'q> {
                 configs,
                 graph,
                 ways,
+                texts: self.texts,
             });
         }
         let scanned = match self.others.take().scanned {
@@ -265,6 +267,7 @@ impl<'q> Search<'q> {
             configs,
             graph,
             ways,
+            texts: self.texts,
         })
     }
 

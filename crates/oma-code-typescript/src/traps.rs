@@ -374,6 +374,24 @@ fn references_to_what_a_module_is() {
     each_alone(include_str!("../traps/itself.txt"));
 }
 
+/// `"main": "../../shared/cart.ts"`: a package can have its source in another folder.
+#[test]
+fn references_to_a_package_with_its_source_outside() {
+    check(include_str!("../traps/outside.txt"), false);
+    each_alone(include_str!("../traps/outside.txt"));
+}
+
+/// A CommonJS module can have what another one has without a word of it, as after `Object.assign(exports, require("./cart"))`.
+#[test]
+fn references_behind_exports_that_a_program_fills() {
+    check(include_str!("../traps/filled.txt"), false);
+}
+
+#[test]
+fn each_reference_behind_exports_that_a_program_fills() {
+    each_alone(include_str!("../traps/filled.txt"));
+}
+
 /// `Pick<Cart & ButtonProps, "total">`: what `Pick` takes from a type is declared nowhere as long as that is not known.
 #[test]
 fn references_behind_a_name_from_a_type_that_is_not_known() {

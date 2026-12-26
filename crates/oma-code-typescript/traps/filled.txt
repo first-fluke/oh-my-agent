@@ -1,0 +1,108 @@
+=== tsconfig.json
+{
+  "compilerOptions": {
+    "strict": true, "module": "esnext", "moduleResolution": "bundler", "target": "es2022", "types": [], "allowJs": true,
+    "noEmit": true, "esModuleInterop": true
+  },
+  "include": ["src"]
+}
+=== src/cart.js
+function total() { return 1; } // is:total
+module.exports = { total }; // use:total for:others
+=== src/copied.js
+Object.assign(exports, require("./cart"));
+=== src/beside.js
+exports.extra = () => 1;
+Object.assign(module.exports, require("./cart"));
+=== src/copy.js
+module.exports = Object.assign({}, require("./cart"), { extra: 1 });
+=== src/wrapped.js
+const cart = require("./cart");
+module.exports = wrap(cart);
+=== src/looped.js
+const cart = require("./cart");
+for (const key of Object.keys(cart)) exports[key] = cart[key];
+=== src/starred.js
+const tslib = require("tslib");
+tslib.__exportStar(require("./cart"), exports);
+=== src/spread.js
+module.exports = { ...require("./cart"), extra: 1 };
+=== src/equal.ts
+import cart = require("./cart");
+declare function wrap(one: unknown): any;
+export = wrap(cart);
+=== src/passed.ts
+export { total } from "./copied"; // open:total for:others
+=== src/through.ts
+import { total } from "./copied"; // open:total for:others
+export { total }; // open:total for:others
+=== src/star.ts
+export * from "./copied"; // for:others
+=== src/patterns.js
+const { total: a } = require("./copied"); // open:total
+const { total: b } = require("./beside"); // open:total
+const { total: c } = require("./copy"); // more:total
+const { total: d } = require("./wrapped"); // open:total
+const { total: e } = require("./looped"); // open:total
+const { total: f } = require("./starred"); // open:total
+const { total: g } = require("./spread"); // more:total
+const { total: h } = require("./equal"); // open:total
+=== src/parts.js
+require("./copied").total(); // open:total
+require("./beside").total(); // open:total
+require("./wrapped")["total"](); // open:total
+require("./equal").total(); // open:total
+=== src/imports.ts
+import { total as a } from "./copied"; // open:total
+import { total as b } from "./beside"; // open:total
+import { total as c } from "./wrapped"; // open:total
+import { total as d } from "./looped"; // open:total
+import { total as e } from "./starred"; // open:total
+import { total as f } from "./equal"; // open:total
+import { total as g } from "./passed"; // open:total
+import { total as h } from "./through"; // open:total
+import { total as i } from "./star"; // open:total
+import { total } from "./copied"; // open:total for:others
+export const all = [a, b, c, d, e, f, g, h, i, total]; // open:total
+=== src/loads.ts
+export const a = async () => (await import("./copied")).total(); // open:total
+export const b = async () => { const { total } = await import("./wrapped"); return total(); }; // open:total
+export const c = async () => (await import("./star")).total(); // open:total
+export const d = async () => (await import("./passed")).total(); // open:total
+export const e = () => import("./equal").then((cart) => cart.total()); // open:total
+export type F = ReturnType<typeof import("./copied").total>; // open:total
+=== src/shown.ts
+import * as cart from "./cart";
+export const shown = { cart };
+export const price = 1;
+=== src/lone.js
+module.exports = wrap(1);
+=== src/told.js
+// An ES module has no other exports than those in its text, whatever it holds.
+const { total: a } = require("./shown"); // other:total
+require("./shown").total(); // other:total
+// This one makes its exports as well, but it holds nothing of the cart.
+const { total: b } = require("./lone"); // other:total
+require("./lone").total(); // other:total
+=== src/page.ts
+export default function Page() { return 1; } // is:Page
+=== src/pages.js
+exports.__esModule = true;
+Object.assign(exports, require("./page")); // open:Page for:others
+=== src/takes.js
+const { default: Page } = require("./pages"); // open:Page
+require("./pages").default(); // open:Page
+const { default: Other } = require("./lone"); // other:Page
+=== src/gives.ts
+export { default as Page } from "./pages"; // open:Page
+export { default as Lone } from "./lone"; // other:Page
+=== src/kit.js
+function part() { return 1; } // is:part
+module.exports = { part, sum: () => 1 }; // use:part for:others
+=== src/kits.ts
+export { default as kit } from "./kit.js"; // for:others
+export { default } from "./kit.js"; // for:others
+=== src/tools.ts
+import kit, { kit as named } from "./kits";
+kit.part(); // more:part
+named.part(); // more:part
