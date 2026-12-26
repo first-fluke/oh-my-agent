@@ -310,6 +310,40 @@ async def run(): return await |size('a')";
         }
     }
 
+    #[test]
+    fn a_class_precedes_its_unknown_bases() {
+        let cart = "\
+class Cart(base()):
+    def __init__(self):
+        self.total = 1
+    def price(self): return self.total
+";
+        for (text, expected) in [
+            ("def show(self): return self.|total", Some("main.py:3:14")),
+            ("def show(self): return self.|price()", Some("main.py:4:9")),
+            ("def show(self): return self.|other", None),
+            ("def show(self): return super().|price()", None),
+            ("def show(self): return Cart.|total", None),
+            ("def show(self): self.total += 1; return self.|total", None),
+            ("def show(me): me.total = 1; return me.|total", None),
+        ] {
+            assert_eq!(
+                led(&format!("{cart}    {text}")).as_deref(),
+                expected,
+                "{text}"
+            );
+        }
+        for init in [
+            "def setup(self): self.total = 1",
+            "def __init__(self): self = other; self.total = 1",
+            "@replace\n    def __init__(self): self.total = 1",
+        ] {
+            let text =
+                format!("class Cart(base()):\n    {init}\n    def show(self): return self.|total");
+            assert_eq!(led(&text), None, "{init}");
+        }
+    }
+
     /// A value stands in front of the name, and the text says what it is.
     #[test]
     fn inherited_members_follow_the_order_of_every_parent() {
