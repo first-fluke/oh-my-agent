@@ -304,12 +304,12 @@ impl<'a> Desk<'a> {
                         let at = declaration.at;
                         let place = Place { path, at };
                         let mut symbol = self.symbol_at(&place)?;
-                        if at == Position::START
-                            && symbol.is_some()
-                            && self.engine(language).means_file(self.context, places)?
-                        {
-                            // It only stands first in the module that is meant.
-                            symbol = None;
+                        if at == Position::START && symbol.is_some() {
+                            // It can be that this only stands first in the module that is meant.
+                            let engine = self.engine(language);
+                            if engine.means_file(self.context, places, &place.path)? {
+                                symbol = None;
+                            }
                         }
                         let Some(symbol) = symbol else {
                             module = Some(place.path);

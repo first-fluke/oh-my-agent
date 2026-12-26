@@ -34,11 +34,17 @@ struct State {
     open: Option<(Why, String)>,
 }
 
-/// Does one of the names at these places mean a module of the project?
-pub fn means_module(context: &Context, places: &[Place]) -> Result<bool, Refusal> {
+/// Does one of the names at these places mean this module, and none of them what stands first in it?
+pub fn means_module(
+    context: &Context,
+    places: &[Place],
+    module: &ProjectPath,
+) -> Result<bool, Refusal> {
     let states = states(context, places)?;
-    let mut targets = states.iter().flat_map(|state| &state.targets);
-    Ok(targets.any(|target| matches!(target, Target::Module(_))))
+    let leads_to = |target| states.iter().any(|state| state.targets.contains(&target));
+    let first = context.read(module)?.offset(Position::START);
+    let is_first = first.is_some_and(|at| leads_to(Target::Inside(Spot::new(module, at))));
+    Ok(leads_to(Target::Module(module.clone())) && !is_first)
 }
 
 fn states(context: &Context, places: &[Place]) -> Result<Vec<State>, Refusal> {
@@ -698,13 +704,26 @@ mod tests {
             ("total, |c,", true),
             ("c, |total)", false),
         ];
+        let means = |project: &Project, places: &[Place], module| {
+            means_module(&project.context(), places, &path(module))
+        };
         for (line, is_module) in places {
             let places = [at(&project, "main.py", line)];
-            let means = means_module(&project.context(), &places);
-            assert_eq!(means, Ok(is_module), "{line}");
+            assert_eq!(means(&project, &places, "cart.py"), Ok(is_module), "{line}");
             let (found, _) = parts(definition(&project.context(), &places).unwrap());
             let found = shown(&found[0]);
             assert_eq!(found == "cart.py:1:1", !line.contains("|os"), "{found}");
+        }
+        // Both names are meant here, and one of them is what stands first.
+        for (text, is_module) in [("total = 1\n", false), ("other = 1\ntotal = 2\n", true)] {
+            let main = "from total import total\n";
+            let project = Project::new(&[("total.py", text), ("main.py", main)]);
+            let places = ["from |total", "import |total"].map(|line| at(&project, "main.py", line));
+            assert_eq!(
+                means(&project, &places, "total.py"),
+                Ok(is_module),
+                "{text}"
+            );
         }
     }
 

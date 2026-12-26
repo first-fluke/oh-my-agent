@@ -99,6 +99,24 @@ fn a_python_module_and_what_stands_first_in_it() {
     assert_eq!(total["result"].as_array().unwrap().len(), 1, "{total}");
 }
 
+/// The line has both, and only the variable has uses that somebody lists.
+#[test]
+fn a_python_module_and_a_variable_with_its_name() {
+    let main = "from total import total\n\nprint(total)\n";
+    for text in ["total = 1\n", "other = 1\ntotal = 2\n", "\ntotal = 1\n"] {
+        let project = Project::new(&[("total.py", text), ("main.py", main)]);
+        let answer = ask(
+            &project,
+            br#"{"operation": "references", "path": "main.py", "name": "total", "line": 1}"#,
+        );
+        assert_eq!(answer["status"], "complete", "{text}: {answer}");
+        let uses = answer["result"].as_array().unwrap().iter();
+        let uses = Vec::from_iter(uses.map(|found| (&found["line"], &found["column"])));
+        let expected = [(&json!(1), &json!(19)), (&json!(3), &json!(7))];
+        assert_eq!(uses, expected, "{text}: {answer}");
+    }
+}
+
 #[test]
 fn a_question_in_the_arguments() {
     let files = [("src/a.ts", "const größe = 1;\n"), ("b.md", "größe\n")];
