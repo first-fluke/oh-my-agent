@@ -1,0 +1,2384 @@
+diff --git a/crates/Cargo.lock b/crates/Cargo.lock
+index 788fc5224..2f9658895 100644
+--- a/crates/Cargo.lock
++++ b/crates/Cargo.lock
+@@ -914,7 +914,6 @@ dependencies = [
+  "oma-code-dart",
+  "oma-code-python",
+  "oma-code-syntax",
+- "oma-code-ty",
+  "oma-code-typescript",
+  "serde",
+  "serde_json",
+diff --git a/crates/README.md b/crates/README.md
+index 3af0be780..bdf18564c 100644
+--- a/crates/README.md
++++ b/crates/README.md
+@@ -18,7 +18,7 @@ brought, and `oma code check` asks it what is wrong in a Dart package: see
+ | `oma-code-syntax` | Outline, find and body of declarations, from a parser |
+ | `oma-code-typescript` | References, definitions and diagnostics with `tsrs`, the compiler of TypeScript 7 in Rust |
+ | `oma-code-python` | The same with `ty`, and uses and definitions without it where no type decides |
+-| `oma-code-ty` | The parts of `ty` that it asks, in a process of their own |
++| `oma-code-ty` | The parts of `ty` that it asks |
+ | `oma-code-dart` | The same with a resolver of our own, and diagnostics with the project's SDK |
+ 
+ ## Rules
+@@ -104,10 +104,11 @@ program has a locked file in the temporary folder, and the system opens the lock
+ When the answer is out, its programs give their share back, because others wait for an answer. Only one process
+ at a time goes on after that, for work that lasts or that was left for `afterwards`.
+ 
+-`ty` is a part of `oma-code`. A question starts the program once more for it, with an argument that nobody else uses, so
+-that a limit or a crash ends that process and is a refusal here. It reads the files by itself and never writes. The types of
+-Python that it brings along are in the program, and a file of them that an answer names has to be on the disk: it is
+-written to `oma-code-<user>/types/<version>` in the temporary folder, and has the same path in every answer.
++`ty` is a part of `oma-code` and works in the process of the question, with a share from `work`. It reads the files by itself
++and never writes. A mistake of `ty` is an open place, and the question goes on. `ty` keeps whatever it has worked out, so
++before the process comes near its limit of memory an empty `ty` takes over and goes on with the places that are left. The
++types of Python that it brings along are in the program, and a file of them that an answer names has to be on the disk: it
++is written to `oma-code-<user>/types/<version>` in the temporary folder, and has the same path in every answer.
+ 
+ When the analysis server of Dart starts, it looks at every file of its cache to remove the oldest of them. With a few apps
+ these are 20,000 files. So it gets a folder with links to the folders of its cache, which nobody can list: it finds
+diff --git a/crates/oma-code/Cargo.toml b/crates/oma-code/Cargo.toml
+index 0aed730a1..8cc672cf2 100644
+--- a/crates/oma-code/Cargo.toml
++++ b/crates/oma-code/Cargo.toml
+@@ -13,7 +13,6 @@ oma-code-core.workspace = true
+ oma-code-dart.workspace = true
+ oma-code-python.workspace = true
+ oma-code-syntax.workspace = true
+-oma-code-ty.workspace = true
+ oma-code-typescript.workspace = true
+ serde.workspace = true
+ serde_json.workspace = true
+diff --git a/crates/oma-code/src/arguments.rs b/crates/oma-code/src/arguments.rs
+index 74cf89614..0fdf012cb 100644
+--- a/crates/oma-code/src/arguments.rs
++++ b/crates/oma-code/src/arguments.rs
+@@ -39,8 +39,6 @@ pub enum Command {
+     Mcp(Options),
+     /// What `mcp` starts for each question, and nobody else. With the version of the server.
+     Call(String, Options),
+-    /// What a question about Python starts, and nobody else.
+-    Ty,
+     Help(String),
+     Version,
+     Licenses,
+@@ -66,7 +64,6 @@ pub fn command(
+             let server = server.to_string_lossy().into_owned();
+             options(arguments).map(|options| Command::Call(server, options))
+         }
+-        Some("ty") => Ok(Command::Ty),
+         Some("--version" | "-V") => Ok(Command::Version),
+         Some("licenses") => Ok(Command::Licenses),
+         Some("--help" | "-h" | "help") => Ok(Command::Help(help())),
+@@ -324,7 +321,6 @@ mod tests {
+             ..options
+         };
+         assert_eq!(read(&call), Ok(Command::Call("1.2.3".to_owned(), options)));
+-        assert_eq!(read(&["ty"]), Ok(Command::Ty));
+         assert_eq!(read(&["--version"]), Ok(Command::Version));
+         assert_eq!(read(&["licenses"]), Ok(Command::Licenses));
+         assert_eq!(read(&["-h"]), Ok(Command::Help(help())));
+diff --git a/crates/oma-code/src/main.rs b/crates/oma-code/src/main.rs
+index 8a4292fe9..b2090383e 100644
+--- a/crates/oma-code/src/main.rs
++++ b/crates/oma-code/src/main.rs
+@@ -104,7 +104,6 @@ fn main() -> ExitCode {
+         Ok(Command::Ask(options)) => with_room(|| ask(&options)),
+         Ok(Command::Mcp(options)) => serve(options).map(|()| 0),
+         Ok(Command::Call(server, options)) => with_room(|| mcp::call(&server, &options, &Crates)),
+-        Ok(Command::Ty) => with_room(ty).map(|()| 0),
+         Ok(Command::Help(help)) => print(help.trim_end()).map(|()| 0),
+         Ok(Command::Version) => print(&format!("oma-code {VERSION}")).map(|()| 0),
+         Ok(Command::Licenses) => print(LICENSES.trim_end()).map(|()| 0),
+@@ -171,12 +170,6 @@ fn serve(options: Options) -> Result<(), String> {
+     served.map_err(|error| format!("cannot read: {error}"))
+ }
+ 
+-/// The type checker for Python, in the process that a question has started for it.
+-fn ty() -> Result<(), String> {
+-    let served = oma_code_ty::serve(std::io::stdin().lock(), std::io::stdout().lock());
+-    served.map_err(|error| format!("cannot answer: {error}"))
+-}
+-
+ fn read(mut input: impl Read) -> Result<Question, Refusal> {
+     let invalid = |message: String| Refusal::new(Reason::InvalidQuestion, message);
+     let failed = |error| invalid(format!("the question cannot be read: {error}"));
+diff --git a/crates/oma-code/tests/ask.rs b/crates/oma-code/tests/ask.rs
+index 48ba99d5e..b6122bbda 100644
+--- a/crates/oma-code/tests/ask.rs
++++ b/crates/oma-code/tests/ask.rs
+@@ -52,7 +52,6 @@ fn a_reply_for_every_question() {
+     assert_eq!(nothing["reason"], "invalidQuestion");
+ }
+ 
+-/// For this one the program starts itself a second time.
+ #[test]
+ fn a_question_about_python() {
+     let project = Project::new(&[("cart.py", "total: int = 'one'\n")]);
+diff --git a/crates/oma-code-python/src/definition/alone.rs b/crates/oma-code-python/src/definition/alone.rs
+index a5ba32ba1..4627631e5 100644
+--- a/crates/oma-code-python/src/definition/alone.rs
++++ b/crates/oma-code-python/src/definition/alone.rs
+@@ -10,21 +10,11 @@ use crate::tokens::{Kind, Role, in_name};
+ use crate::ty::{Spot, Target};
+ use crate::values::Values;
+ 
+-/// Can the text tell where this name leads?
+-pub fn can_be_told(files: &Files, spot: &Spot) -> bool {
+-    let role = files.tokens(&spot.path).ok().and_then(|tokens| {
+-        let token = tokens.at(spot.offset)?;
+-        Some(tokens.role_of(token))
+-    });
+-    role.is_some_and(|role| !matches!(role, Role::Argument | Role::Comment))
+-}
+-
+ /// Where the names at these places lead, as far as the text alone tells it.
+ pub fn told(
+     files: &Files,
+     environments: &Environments,
+     spots: &[&Spot],
+-    mut need_type: impl FnMut() -> Result<(), Refusal>,
+ ) -> Result<Vec<Option<Target>>, Refusal> {
+     let paths: Vec<_> = spots.iter().map(|spot| spot.path.clone()).collect();
+     let mut told = vec![None; spots.len()];
+@@ -36,15 +26,10 @@ pub fn told(
+         numbers.sort_by_key(|at| &paths[*at]);
+         for here in numbers.chunk_by(|one, other| paths[*one] == paths[*other]) {
+             let Some(read) = origins.read(&paths[here[0]]) else {
+-                need_type()?;
+                 continue;
+             };
+             for at in here {
+                 told[*at] = target(files, &origins, &values, &read, spots[*at].offset);
+-                if told[*at].is_none() {
+-                    // Start while other places in the batch are still being read.
+-                    need_type()?;
+-                }
+             }
+         }
+     }
+diff --git a/crates/oma-code-python/src/definition.rs b/crates/oma-code-python/src/definition.rs
+index 3d1a2c96b..35a36f93b 100644
+--- a/crates/oma-code-python/src/definition.rs
++++ b/crates/oma-code-python/src/definition.rs
+@@ -51,23 +51,11 @@ pub fn definition(context: &Context, places: &[Place]) -> Answer<Vec<Vec<Declara
+         };
+         states.push(state);
+     }
+-    let mut ready = None;
+-    let mut need_type = || {
+-        if ready.is_none() {
+-            ready = Some(Ty::start(context, None)?);
+-        }
+-        Ok(())
+-    };
+-    let needs_type = |(_, spot): &(usize, Spot)| !alone::can_be_told(&files, spot);
+-    // It gets up while everything else is prepared.
+-    if asked.iter().any(needs_type) {
+-        need_type()?;
+-    }
+     let environments = Environments::new(&files);
+     let mut about = About::default();
+     let mut left = Vec::new();
+     let spots: Vec<_> = asked.iter().map(|(_, spot)| spot).collect();
+-    let told = alone::told(&files, &environments, &spots, need_type)?;
++    let told = alone::told(&files, &environments, &spots)?;
+     for ((number, spot), target) in asked.into_iter().zip(told) {
+         if let Some(target) = target {
+             states[number].targets.push(target);
+@@ -92,11 +80,7 @@ pub fn definition(context: &Context, places: &[Place]) -> Answer<Vec<Vec<Declara
+             let spots = group.numbers.iter().map(|at| asked[*at].1.clone());
+             let spots: Vec<_> = spots.collect();
+             let setup = Setup::for_names(&group.modules, step)?;
+-            let mut ty = match ready.take() {
+-                Some(ty) => ty,
+-                None => Ty::start(context, setup.environment.as_deref())?,
+-            };
+-            ty.begin(&ProjectPath::root(), setup)?;
++            let mut ty = Ty::begin(context, &ProjectPath::root(), setup)?;
+             let mut answers = led(&mut ty, &files, spots.clone())?;
+             if step == Step::Real || group.modules.installed.is_none() {
+                 in_decorated(&mut ty, &files, &spots, &mut answers)?;
+@@ -1146,14 +1130,13 @@ mod tests {
+             ("app.py", text),
+         ]);
+         let context = project.context();
+-        let mut ty = Ty::start(&context, None).unwrap();
+         let setup = Setup {
+             options: json!({}),
+             environment: None,
+             installed: None,
+             temporary: vec![],
+         };
+-        ty.begin(&ProjectPath::root(), setup).unwrap();
++        let mut ty = Ty::begin(&context, &ProjectPath::root(), setup).unwrap();
+         let app = path("app.py");
+         let more = format!("{text}\ndef __(): import shop.cart\n");
+         ty.write(&app, Arc::new(SourceText::new(more))).unwrap();
+diff --git a/crates/oma-code-python/src/diagnostics.rs b/crates/oma-code-python/src/diagnostics.rs
+index 52bd90ee0..b8298b4e7 100644
+--- a/crates/oma-code-python/src/diagnostics.rs
++++ b/crates/oma-code-python/src/diagnostics.rs
+@@ -23,10 +23,10 @@ pub fn diagnostics(context: &Context, texts: &[TextToCheck]) -> Answer<Vec<Check
+     let mut open = Vec::new();
+     // Whoever asks about an earlier text as well compares the two, and must not find a difference that
+     // only comes from the threads of `ty`.
+-    let start = if texts.iter().any(|asked| asked.text.is_some()) {
+-        Ty::start_steady
++    let begin = if texts.iter().any(|asked| asked.text.is_some()) {
++        Ty::begin_steady
+     } else {
+-        Ty::start
++        Ty::begin
+     };
+ 
+     // `ty` works with the settings of one folder.
+@@ -74,9 +74,7 @@ pub fn diagnostics(context: &Context, texts: &[TextToCheck]) -> Answer<Vec<Check
+                 }
+             }
+             for (modules, parts) in runs {
+-                let setup = Setup::for_checks(&modules)?;
+-                let mut ty = start(context, setup.environment.as_deref())?;
+-                ty.begin(&folder, setup)?;
++                let mut ty = begin(context, &folder, Setup::for_checks(&modules)?)?;
+                 for (round, numbers, group) in parts {
+                     for number in &rounds[round] {
+                         let TextToCheck { path, text } = &texts[*number];
+diff --git a/crates/oma-code-python/src/lib.rs b/crates/oma-code-python/src/lib.rs
+index 4476bda2b..0f1420fb5 100644
+--- a/crates/oma-code-python/src/lib.rs
++++ b/crates/oma-code-python/src/lib.rs
+@@ -1,9 +1,9 @@
+-//! References, definitions and diagnostics for Python, with `ty` started for one question.
++//! References, definitions and diagnostics for Python, with `ty` where the text alone does not tell them.
+ //!
+ //! `ty` knows what a name means once it knows where the modules come from. `environment` finds that out for each
+ //! file: the packages installed for it, and the packages of the repository itself; and `around` finds the modules
+ //! that this one file means and `ty` would take from elsewhere. `setup` and `settings` turn it into what `ty` is
+-//! told, and `ty` talks to the program. `typeshed` keeps the files with the types of Python that it names. `tokens`
++//! told, and `ty` asks it, in this process. `typeshed` keeps the files with the types of Python that it names. `tokens`
+ //! reads a file without types: what a name does at a place, and what is imported.
+ //!
+ //! One `ty` can not always find for each file what this file means. So `walk` looks at all imports behind an answer, and
+diff --git a/crates/oma-code-python/src/references/alone.rs b/crates/oma-code-python/src/references/alone.rs
+index aacaa840a..6e5984651 100644
+--- a/crates/oma-code-python/src/references/alone.rs
++++ b/crates/oma-code-python/src/references/alone.rs
+@@ -57,13 +57,12 @@ pub fn can_be_told(files: &Files, asked: &Asked) -> bool {
+ }
+ 
+ /// Keep the places that need a type separate. If an alias or the body of a class
+-/// cannot be accounted for, let the server search the whole project as before.
++/// cannot be accounted for, let `ty` look at every place with the name.
+ pub fn told<'f>(
+     files: &'f Files<'f>,
+     asked: &Asked,
+     mentions: &Mentions,
+     alike: &[Alike<'f>],
+-    mut need_type: impl FnMut(),
+ ) -> Option<Told> {
+     let mut told = Told::default();
+     for alike in alike {
+@@ -105,12 +104,7 @@ pub fn told<'f>(
+                     {
+                         return None;
+                     }
+-                    Verdict::Unclear => {
+-                        if told.unclear.is_empty() {
+-                            need_type();
+-                        }
+-                        told.unclear.push(mention.clone());
+-                    }
++                    Verdict::Unclear => told.unclear.push(mention.clone()),
+                 }
+             }
+             // `amount` in `from shop import total as amount` is a use as well.
+@@ -132,8 +126,8 @@ pub fn told<'f>(
+     Some(told)
+ }
+ 
+-/// An unrelated import or quoted type can require a full search. The server
+-/// can still leave a qualified name open in a file whose imports are clear.
++/// An unrelated import or quoted type can require a full search. `ty` can
++/// still leave a qualified name open in a file whose imports are clear.
+ pub fn resolve_texts<'f>(
+     files: &'f Files<'f>,
+     asked: &Asked,
+diff --git a/crates/oma-code-python/src/references/tests.rs b/crates/oma-code-python/src/references/tests.rs
+index f30eb2b63..9ddcde2c9 100644
+--- a/crates/oma-code-python/src/references/tests.rs
++++ b/crates/oma-code-python/src/references/tests.rs
+@@ -9,10 +9,12 @@ mod unreachable;
+ 
+ use std::collections::BTreeSet;
+ use std::fmt::Write;
++use std::process::{Stdio, exit};
+ 
+-use oma_code_core::testing::Project;
++use oma_code_core::testing::{Project, helper, work};
+ use oma_code_core::{
+-    Answer, Context, Flag, Language, Open, Place, Symbol, SymbolKind, Use, UseKind, Why, Word,
++    Answer, Context, Flag, Language, Limits, Open, Place, Symbol, SymbolKind, Use, UseKind, Why,
++    Word, own_memory_mb, with_room,
+ };
+ use oma_code_syntax::Outline;
+ 
+@@ -2262,3 +2264,49 @@ fn places_and_kinds() {
+         ]
+     );
+ }
++
++/// The process of a question about 60 files. In each, one place has a type that `ty` alone knows, and before it stand
++/// a thousand sums. Every sum has a type of its own, with a long text in it.
++#[test]
++fn a_question_about_long_types() {
++    let Some(limit) = work() else {
++        return;
++    };
++    let sums = String::from_iter((0..1000).map(|n| format!("    long + '{n}'\n")));
++    let text = |n| {
++        let long = format!("from shop import make\ndef pay():\n    long = '{n:04}' * 1000\n");
++        (format!("a{n}.py"), long + &sums + "    [make()][0].total()\n")
++    };
++    let texts = Vec::from_iter((0..60).map(text));
++    let shop = "class Cart:\n    def total(self): ...\ndef make():\n    return Cart()\n";
++    let files = texts.iter().map(|(path, text)| (path.as_str(), text.as_str()));
++    let project = Project::new(&Vec::from_iter(files.chain([("shop.py", shop)])));
++    let context = project.context_with(Limits {
++        memory_mb: limit.parse().unwrap(),
++        ..Limits::default()
++    });
++    context.guard(|refusal| {
++        println!("\n{:?}", refusal.reason);
++        exit(0);
++    });
++    let (uses, open) = with_room(|| {
++        let answer = answer(&context, "shop.py", "Cart/total", None);
++        parts(answer.unwrap())
++    });
++    let is_much = own_memory_mb() > 100;
++    println!("\n{} uses and {} open", uses.len(), open.len());
++    println!("more than 100 MB: {is_much}");
++}
++
++/// Where a question has less room than all of its places need together, the answer is the same.
++#[test]
++fn a_question_with_too_little_room() {
++    for (limit, needs) in [("1000", "more than 100 MB: true"), ("100", "")] {
++        let mut question = helper("references::tests::a_question_about_long_types", limit);
++        let output = question.stderr(Stdio::null()).output().unwrap();
++        let all = String::from_utf8(output.stdout).unwrap();
++        for said in ["\n60 uses and 0 open\n", needs] {
++            assert!(all.contains(said), "{limit} MB: {all}");
++        }
++    }
++}
+diff --git a/crates/oma-code-python/src/references.rs b/crates/oma-code-python/src/references.rs
+index 73e2ed226..01ef8923a 100644
+--- a/crates/oma-code-python/src/references.rs
++++ b/crates/oma-code-python/src/references.rs
+@@ -1,8 +1,8 @@
+ //! Where something is used.
+ //!
+-//! Ask `ty` about places where the source leaves a doubt. For fixtures, unresolved imports and quoted types,
+-//! also ask it to list uses starting at the declaration. Check each remaining place on its own.
+-//! Try unresolved names again with the installed packages and leave them open if those do not help.
++//! Ask `ty` about places where the source leaves a doubt. For fixtures, unresolved imports and quoted types, first ask
++//! it about every place with one of the names, and follow from each to the declaration. Check each remaining place on
++//! its own. Try unresolved names again with the installed packages and leave them open if those do not help.
+ 
+ mod alone;
+ mod classes;
+@@ -29,31 +29,20 @@ use crate::influence::Doubts;
+ use crate::meaning::{self, Led, is_of_module};
+ use crate::mentions::{Asked, Look, Mention, Mentions, Scope};
+ use crate::setup::{Setup, Step};
+-use crate::tokens::Role;
++use crate::tokens::{Kind, Role, Tokens};
+ use crate::ty::{Spot, Target, Ty, Type};
+ use crate::walk::{About, Unsure};
+ 
+ pub fn references(context: &Context, symbol: &Symbol) -> Answer<Vec<Use>> {
+     let files = Files::new(context);
+     let asked = Asked::new(&files, symbol)?;
+-    let can_be_told = alone::can_be_told(&files, &asked);
+-    let start = || Ty::start(context, None);
+-    // It gets up while the files are searched.
+-    let mut ready = (!can_be_told).then(start).transpose()?;
+     let mut mentions = Mentions::find(&files, &asked)?;
+     let environments = Environments::new(&files);
+     let root = ProjectPath::root();
+     let (step, _) = ROUNDS[0];
+     let alike = environments.alike(&files, &mentions.files, &root, step)?;
+-    let told = if can_be_told {
+-        // Start the server at the first unknown place, while the resolver
+-        // continues checking the other files.
+-        let mut started = None;
+-        let told = alone::told(&files, &asked, &mentions, &alike, || {
+-            started = Some(start())
+-        });
+-        ready = started.transpose()?;
+-        told
++    let told = if alone::can_be_told(&files, &asked) {
++        alone::told(&files, &asked, &mentions, &alike)
+     } else {
+         None
+     };
+@@ -76,9 +65,7 @@ pub fn references(context: &Context, symbol: &Symbol) -> Answer<Vec<Use>> {
+         rest.open = told.texts;
+         mentions.all = told.unclear;
+     }
+-    if ready.is_none() {
+-        ready = Some(start()?);
+-    }
++    let names = mentions.names.clone();
+     let about = About {
+         names: mentions.names,
+         fixtures: asked.fixture.is_some(),
+@@ -108,10 +95,6 @@ pub fn references(context: &Context, symbol: &Symbol) -> Answer<Vec<Use>> {
+             if asked.fixture.is_some() {
+                 setup.know_fixtures()?;
+             }
+-            if list {
+-                let declaring = asked.declared.iter().map(|spot| &spot.path);
+-                setup.search_in(inside.iter().copied().chain(declaring));
+-            }
+             if order == Order::Own {
+                 let mut unsure = Vec::new();
+                 here = search.doubt(&environments.unsure(&group), here, &mut unsure)?;
+@@ -120,14 +103,10 @@ pub fn references(context: &Context, symbol: &Symbol) -> Answer<Vec<Use>> {
+                     continue;
+                 }
+             }
+-            let mut ty = match ready.take() {
+-                Some(ty) => ty,
+-                None => Ty::start(context, setup.environment.as_deref())?,
+-            };
+-            ty.begin(&root, setup)?;
++            let mut ty = Ty::begin(context, &root, setup)?;
+             // Later everything that is left is asked about by its place.
+             if order == Order::Shared && list {
+-                search.list(&mut ty, &mentions.renamed, &inside, &all)?;
++                search.list(&mut ty, &names, &inside, &all)?;
+                 search.drop_texts(&mut ty, &mut here)?;
+             }
+             search.ask(ty, &environments, &group, (round, step), here, &mut rest)?;
+@@ -191,78 +170,85 @@ impl Left {
+     }
+ }
+ 
+-/// These parameters, and all that is done with them.
+-fn used(ty: &mut Ty, parameters: &[Spot]) -> Result<BTreeSet<Spot>, Refusal> {
+-    let found = ty.references(parameters)?.into_iter();
+-    let found = found.flat_map(Result::unwrap_or_default);
+-    let found = found.filter_map(|target| match target {
+-        Target::Inside(spot) => Some(spot),
+-        Target::Module(_) | Target::Outside(..) => None,
+-    });
+-    Ok(found.chain(parameters.iter().cloned()).collect())
++/// The names of a file at some of its tokens.
++fn named(
++    path: &ProjectPath,
++    tokens: &Tokens,
++    some: Range<usize>,
++    is_meant: impl Fn(&str) -> bool,
++) -> Vec<Spot> {
++    let is_name =
++        |token: &usize| tokens.kind(*token) == Some(Kind::Name) && is_meant(tokens.text(*token));
++    let names = some.filter(is_name);
++    names
++        .map(|token| Spot::new(path, tokens.range(token).start))
++        .collect()
++}
++
++/// Adds the places that lead to one of these uses, also by way of each other.
++fn follow(uses: &mut BTreeSet<Spot>, mut led: Vec<(Spot, Vec<Target>)>) {
++    let mut before = 0;
++    while uses.len() > before {
++        before = uses.len();
++        led.retain(|(spot, led)| {
++            let mut led = led.iter();
++            let is_use =
++                led.any(|target| matches!(target, Target::Inside(there) if uses.contains(there)));
++            if is_use {
++                uses.insert(spot.clone());
++            }
++            !is_use
++        });
++    }
+ }
+ 
+ impl Search<'_> {
+-    /// What `ty` lists in these files, also for the names that imports give.
++    /// The places in these files where one of the names leads to what was asked.
+     fn list(
+         &mut self,
+         ty: &mut Ty,
+-        renamed: &[Spot],
++        names: &BTreeSet<String>,
+         inside: &BTreeSet<&ProjectPath>,
+         mentions: &[Mention],
+     ) -> Result<(), Refusal> {
+         let asked = self.asked;
+-        // An alias bound in more than one place (e.g. both branches of an `if`) has its references mixed together by
+-        // `ty`. Leave it out of `list` so `explain` checks every mention on its own.
+-        let mut unique_renamed = Vec::new();
+-        for spot in renamed {
+-            let tokens = self.files.tokens(&spot.path)?;
+-            let is_shared = tokens
+-                .at(spot.offset)
+-                .is_some_and(|token| tokens.is_bound_elsewhere(token));
+-            if !is_shared {
+-                unique_renamed.push(spot.clone());
+-            }
+-        }
+-        let led = ty.definitions(&unique_renamed)?;
+-        let led = unique_renamed.iter().zip(led).filter(|(_, led)| {
+-            let led = led.as_deref().unwrap_or_default();
+-            led.iter().any(|target| self.is_ours(target))
+-        });
+-        let mut ask: Vec<_> = led.map(|(spot, _)| spot.clone()).collect();
+-        // One of the declarations in a file stands for the others, as far as `ty` takes them together.
+-        let mut paths = BTreeSet::new();
+-        let declared = asked.declared.iter();
+-        ask.extend(declared.filter(|spot| paths.insert(&spot.path)).cloned());
+-        let mut uses = BTreeSet::new();
+-        let mut done = BTreeSet::new();
+-        while !ask.is_empty() {
+-            let found = ty.references(&ask)?;
+-            for (spot, found) in ask.iter().zip(found) {
+-                match found {
+-                    Ok(found) => uses.extend(found.into_iter().filter_map(|target| match target {
+-                        Target::Inside(spot) => Some(spot),
+-                        Target::Module(_) | Target::Outside(..) => None,
+-                    })),
+-                    Err(why) => {
+-                        let tokens = self.files.tokens(&spot.path)?;
+-                        let at = tokens.source().position(spot.offset);
+-                        let open = Open::at(spot.path.clone(), at, Why::Undecided, why);
+-                        self.open.push(open);
+-                    }
++        let mut places = BTreeSet::new();
++        for path in inside {
++            let tokens = self.files.tokens(path)?;
++            places.extend(named(path, &tokens, 0..tokens.len(), |name| {
++                names.contains(name)
++            }));
++        }
++        let mentioned = mentions
++            .iter()
++            .filter(|mention| inside.contains(&mention.spot.path));
++        let quoted = mentioned
++            .clone()
++            .filter(|mention| matches!(mention.look, Look::Type | Look::Quoted));
++        places.extend(quoted.map(|mention| mention.spot.clone()));
++        let places = Vec::from_iter(places);
++        let found = ty.definitions(&places)?;
++        let mentioned: HashSet<_> = mentioned.map(|mention| &mention.spot).collect();
++        let mut led = Vec::new();
++        for (spot, found) in places.into_iter().zip(found) {
++            match found {
++                Ok(found) => led.push((spot, found)),
++                // Somebody asks about a mention once more, and says why it is open.
++                Err(_) if mentioned.contains(&spot) => {}
++                Err(why) => {
++                    let tokens = self.files.tokens(&spot.path)?;
++                    let at = tokens.source().position(spot.offset);
++                    let open = Open::at(spot.path.clone(), at, Why::Undecided, why);
++                    self.open.push(open);
+                 }
+             }
+-            done.extend(ask);
+-            let others = asked.declared.iter();
+-            ask = others
+-                .filter(|spot| !uses.contains(*spot) && !done.contains(*spot))
+-                .cloned()
+-                .collect();
+         }
++        let mut uses: BTreeSet<_> = asked.declared.iter().cloned().collect();
++        follow(&mut uses, led);
+         // Another file can see other modules than this `ty` does.
+         uses.retain(|spot| inside.contains(&spot.path));
+         // Where a file binds the same name in more than one place (e.g. `from old import X` in one branch and
+-        // `from new import Y as X` in the other), `ty` mixes their references together; let `explain` check them.
++        // `from new import Y as X` in the other), a place can lead to both; let `explain` check them.
+         if !matches!(asked.scope, Scope::Member(_)) {
+             let mut deferred = Vec::new();
+             for spot in &uses {
+@@ -291,10 +277,10 @@ impl Search<'_> {
+             };
+             import.star || names.any(is_same)
+         });
+-        // The same name comes from elsewhere as well, and `ty` has listed the uses of both.
++        // The same name comes from elsewhere as well, and a place can lead to both.
+         let is_mixed = is_imported && !matches!(asked.scope, Scope::Member(_));
+         let others = mentions.iter().map(|mention| &mention.spot);
+-        // `ty` does not list `total = total` in the body of a class either.
++        // Places that nobody has asked about here can hold it as well, and so can `total = total` in the body of a class.
+         let is_hidden = |spot: &&Spot| {
+             let tokens = self.files.tokens(&spot.path);
+             tokens.is_ok_and(|tokens| tokens.is_read_by_class(spot.offset))
+@@ -483,7 +469,7 @@ impl Search<'_> {
+                 None => sure.push(mention),
+             }
+         }
+-        // What is listed under a name that an import gives is no mention.
++        // A use under a name that an import gives is no mention.
+         let uses = self.uses.iter();
+         let others = uses.filter_map(|spot| Some((spot.clone(), doubts.at(spot)?.clone())));
+         for (spot, (why, message)) in others.collect::<Vec<_>>() {
+@@ -557,7 +543,7 @@ impl Search<'_> {
+         matches!(target, Target::Inside(spot) if self.asked.declared.contains(spot) || self.uses.contains(spot))
+     }
+ 
+-    /// Finds out what the name means at the places that are not listed. Gives back those that are still open, and names
++    /// Finds out what the name means at the places that are no uses yet. Gives back those that are still open, and names
+     /// that are given as text, about which no package says more.
+     fn explain(
+         &mut self,
+@@ -660,7 +646,7 @@ impl Search<'_> {
+         left.extend(self.in_dead_branches(ty, live_other)?);
+         // Nothing but `ty` finds what a test does with its fixture. In another file it can be another fixture.
+         let paths: HashSet<_> = parameters.iter().map(|spot| &spot.path).collect();
+-        let used = used(ty, &parameters)?.into_iter();
++        let used = self.used(ty, &parameters)?.into_iter();
+         self.uses
+             .extend(used.filter(|spot| paths.contains(&spot.path)));
+         left.extend(self.requests(ty, &requests)?);
+@@ -727,10 +713,29 @@ impl Search<'_> {
+         }
+     }
+ 
++    /// These parameters, and all that is done with them.
++    fn used(&self, ty: &mut Ty, parameters: &[Spot]) -> Result<BTreeSet<Spot>, Refusal> {
++        let mut places = BTreeSet::new();
++        for spot in parameters {
++            let tokens = self.files.tokens(&spot.path)?;
++            if let Some(parameter) = tokens.at(spot.offset) {
++                let function = tokens.inside(parameter);
++                let same = |name: &str| tokens.is(parameter, name);
++                places.extend(named(&spot.path, &tokens, function, same));
++            }
++        }
++        let places = Vec::from_iter(places);
++        let found = ty.definitions(&places)?.into_iter();
++        let led = places.into_iter().zip(found.map(Result::unwrap_or_default));
++        let mut uses = parameters.iter().cloned().collect();
++        follow(&mut uses, led.collect());
++        Ok(uses)
++    }
++
+     /// If these parameters ask for the fixture, everything is a use that is done with them.
+     fn requests(&self, ty: &mut Ty, spots: &[Spot]) -> Result<Vec<Left>, Refusal> {
+         let mut left = Vec::new();
+-        for spot in used(ty, spots)? {
++        for spot in self.used(ty, spots)? {
+             let tokens = self.files.tokens(&spot.path)?;
+             let Some(token) = tokens.at(spot.offset) else {
+                 continue;
+diff --git a/crates/oma-code-python/src/setup.rs b/crates/oma-code-python/src/setup.rs
+index da298f8de..fb352c5f9 100644
+--- a/crates/oma-code-python/src/setup.rs
++++ b/crates/oma-code-python/src/setup.rs
+@@ -5,13 +5,12 @@
+ //! from an empty environment that knows only the repository's own packages, and what is open then is asked
+ //! again with the real one.
+ 
+-use std::collections::BTreeSet;
+ use std::path::{Path, PathBuf};
+ use std::rc::Rc;
+ use std::sync::atomic::{AtomicU32, Ordering};
+-use std::{env, fs, io, iter};
++use std::{env, fs, io};
+ 
+-use oma_code_core::{ProjectPath, Reason, Refusal};
++use oma_code_core::{Reason, Refusal};
+ use serde_json::{Value, json};
+ 
+ use crate::environment::{Installed, Modules};
+@@ -99,28 +98,6 @@ impl Setup {
+         Ok(())
+     }
+ 
+-    /// Uses are searched in these files only, whatever the settings of the project say about them.
+-    ///
+-    /// `ty` leaves out everything, and then not these. A few hundred of them are too many to be named as what counts:
+-    /// then it looks into every folder, also into those with the installed packages.
+-    pub fn search_in<'p>(&mut self, files: impl Iterator<Item = &'p ProjectPath>) {
+-        let mut kept = BTreeSet::new();
+-        for file in files {
+-            kept.insert(format!("!{}", pattern(file)));
+-            let mut folder = file.folder();
+-            while !folder.is_root() && kept.insert(format!("!{}/", pattern(&folder))) {
+-                folder = folder.folder();
+-            }
+-        }
+-        // The usual exceptions, and those of the project, come before these.
+-        let exclude: Vec<_> = iter::once("**".to_owned()).chain(kept).collect();
+-        self.options["configuration"]["src"] = json!({
+-            "include": ["**"],
+-            "exclude": exclude,
+-            "respect-ignore-files": false,
+-        });
+-    }
+-
+     /// For what `ty check` says in the project.
+     pub fn for_checks(modules: &Modules) -> Result<Self, Refusal> {
+         let mut paths: Vec<_> = modules.first.iter().collect();
+@@ -154,22 +131,6 @@ impl Setup {
+     }
+ }
+ 
+-/// A pattern that means this one file or folder.
+-fn pattern(path: &ProjectPath) -> String {
+-    let mut pattern = String::with_capacity(path.as_str().len());
+-    for character in path.as_str().chars() {
+-        match character {
+-            // It cannot be written in a pattern, so here any character may stand.
+-            '\\' => pattern.push('?'),
+-            _ if character.is_alphanumeric() || "_-./".contains(character) => {
+-                pattern.push(character)
+-            }
+-            _ => pattern.extend(['\\', character]),
+-        }
+-    }
+-    pattern
+-}
+-
+ /// `ty` replaces `$NAME` in a path.
+ pub fn written(path: &Path) -> String {
+     path.to_string_lossy().replace('$', "$$")
+@@ -307,16 +268,6 @@ mod tests {
+         }
+     }
+ 
+-    #[test]
+-    fn a_pattern_means_one_file() {
+-        let pattern = |path: &str| pattern(&ProjectPath::new(path).unwrap());
+-        assert_eq!(pattern("src/größe_1-a.py"), "src/größe_1-a.py");
+-        assert_eq!(pattern("a [b]{c}*?!.py"), r"a\ \[b\]\{c\}\*\?\!.py");
+-        if !cfg!(windows) {
+-            assert_eq!(pattern(r"a\b.py"), "a?b.py");
+-        }
+-    }
+-
+     #[test]
+     fn folders_that_come_first() {
+         let mut modules = modules(Some(installed(true)));
+diff --git a/crates/oma-code-python/src/ty.rs b/crates/oma-code-python/src/ty.rs
+index e60cdd885..5af1d5abb 100644
+--- a/crates/oma-code-python/src/ty.rs
++++ b/crates/oma-code-python/src/ty.rs
+@@ -1,4 +1,4 @@
+-//! `ty`: the type checker, which answers for one question in a process of its own.
++//! `ty`: the type checker, which works in this process for one question.
+ //!
+ //! It gets its settings and all places at once, and reads the files by itself. One place that it cannot answer does not
+ //! spoil the others.
+@@ -9,17 +9,16 @@ use std::collections::{BTreeSet, HashMap, HashSet};
+ use std::ffi::OsStr;
+ use std::ops::Range;
+ use std::path::{Path, PathBuf};
+-use std::process::Command;
+ use std::rc::Rc;
+ use std::slice;
+ use std::sync::Arc;
+ 
+ use oma_code_core::{
+-    Asked, Context, Flag, Position, ProjectPath, Protocol, Reason, Refusal, Server, Severity,
+-    SourceText, Span, Unread,
++    Context, Flag, OwnWork, Position, ProjectPath, Reason, Refusal, Severity, SourceText, Span,
++    Unread, own_memory_mb,
+ };
+ use oma_code_syntax::Outline;
+-use oma_code_ty::messages::{self, About, Ask, Begin, Check, File, Followed, Look, Write};
++use oma_code_ty::{About, File, Found, Project, Settings};
+ 
+ use crate::environment::{Installed, among_packages, is_among_links, real};
+ use crate::files::Files;
+@@ -106,14 +105,13 @@ pub struct Seen {
+     pub used: HashSet<ProjectPath>,
+ }
+ 
+-/// The running `ty`. It ends when this is dropped.
++/// `ty` with a project in memory.
+ pub struct Ty<'c> {
+     context: &'c Context,
+-    server: Server,
+-    /// It does one thing after the other.
+-    is_steady: bool,
+-    /// It reads the settings, and nobody has asked yet how that went.
+-    begun: Option<Asked>,
++    /// Its part of the memory that all questions share.
++    _work: OwnWork,
++    /// It goes only with this.
++    project: Option<Project>,
+     /// The texts with which it answers, as far as somebody has asked about them.
+     opened: HashMap<ProjectPath, Arc<SourceText>>,
+     /// The files that it has named.
+@@ -137,59 +135,61 @@ enum Named {
+ }
+ 
+ impl<'c> Ty<'c> {
+-    /// Starts `ty` in the root of the project, with this virtual environment. It loads nothing before
+-    /// [`begin`](Self::begin), so the settings can be put together while it gets up.
+-    pub fn start(context: &'c Context, environment: Option<&Path>) -> Result<Self, Refusal> {
+-        Self::run(context, environment, false)
++    /// Looks at the project, or at the part of it that this folder is.
++    pub fn begin(
++        context: &'c Context,
++        folder: &ProjectPath,
++        setup: Setup,
++    ) -> Result<Self, Refusal> {
++        Self::with(context, folder, setup, false)
+     }
+ 
+-    /// Starts a `ty` that does one thing after the other, for whoever compares what it says about two texts.
++    /// The same for a `ty` that does one thing after the other, for whoever compares what it says about two texts.
+     /// Otherwise, where types need each other in a circle, it depends on the fastest thread whether there
+     /// is an error, and how `ty` words it. Many files take longer in this way.
+-    pub fn start_steady(context: &'c Context, environment: Option<&Path>) -> Result<Self, Refusal> {
+-        Self::run(context, environment, true)
++    pub fn begin_steady(
++        context: &'c Context,
++        folder: &ProjectPath,
++        setup: Setup,
++    ) -> Result<Self, Refusal> {
++        Self::with(context, folder, setup, true)
+     }
+ 
+-    fn run(
++    fn with(
+         context: &'c Context,
+-        environment: Option<&Path>,
++        folder: &ProjectPath,
++        mut setup: Setup,
+         is_steady: bool,
+     ) -> Result<Self, Refusal> {
+-        let mut command = itself()?;
+-        command.current_dir(context.root().path());
+-        match environment {
+-            Some(folder) => command.env("VIRTUAL_ENV", folder),
+-            None => command.env_remove("VIRTUAL_ENV"),
++        #[cfg(test)]
++        crate::testing::may_ask_ty()?;
++        Project::clear();
++        let work = context.work(USUAL_MB)?;
++        let environment = setup.environment.as_deref();
++        let settings = Settings {
++            folder: in_unicode(&context.root().absolute(folder))?,
++            environment: environment.map(in_unicode).transpose()?,
++            own: setup.options["configuration"].take(),
++            is_steady,
++            limit_mb: context.limits().memory_mb,
++            used_mb: own_memory_mb,
+         };
+-        let server = Server::start(context, command, USUAL_MB, Protocol::LanguageServer)?;
+         Ok(Self {
+             context,
+-            server,
+-            is_steady,
+-            begun: None,
++            _work: work,
++            project: Some(Project::begin(settings).map_err(failed)?),
+             opened: HashMap::new(),
+             named: HashMap::new(),
+             types: RefCell::default(),
+             asked: BTreeSet::new(),
+             names: BTreeSet::new(),
+-            installed: None,
+-            _temporary: vec![],
++            installed: setup.installed,
++            _temporary: setup.temporary,
+         })
+     }
+ 
+-    /// Says how to look at the project, or at the part of it that this folder is. Everything else comes
+-    /// after this.
+-    pub fn begin(&mut self, folder: &ProjectPath, mut setup: Setup) -> Result<(), Refusal> {
+-        self._temporary = setup.temporary;
+-        self.installed = setup.installed;
+-        let begin = Begin {
+-            folder: self.absolute(folder)?,
+-            settings: setup.options["configuration"].take(),
+-            is_steady: self.is_steady,
+-        };
+-        // It reads them while somebody puts together what to ask.
+-        self.begun = Some(self.server.ask(Begin::NAME, begin)?);
+-        Ok(())
++    fn project(&mut self) -> &mut Project {
++        self.project.as_mut().expect("nobody has dropped this")
+     }
+ 
+     /// What it has looked at for everything that it has answered so far.
+@@ -197,7 +197,7 @@ impl<'c> Ty<'c> {
+         if self.asked.is_empty() {
+             return Ok(Seen::default());
+         }
+-        let followed = self.ask(&Followed {})?.into_iter();
++        let followed = self.project().followed().into_iter();
+         let used = followed.filter_map(|file| in_project(self.context, Path::new(&file)));
+         Ok(Seen {
+             used: used.collect(),
+@@ -216,11 +216,9 @@ impl<'c> Ty<'c> {
+ 
+     /// Gives `ty` another text for a file than the one on the disk.
+     pub fn write(&mut self, path: &ProjectPath, text: Arc<SourceText>) -> Result<(), Refusal> {
+-        let write = Write {
+-            file: self.absolute(path)?.into(),
+-            text: text.as_str().into(),
+-        };
+-        self.server.tell(Write::NAME, write)?;
++        let file = self.absolute(path)?;
++        let written = self.project().write(&file, text.as_str());
++        written.map_err(failed)?;
+         self.opened.insert(path.clone(), text);
+         Ok(())
+     }
+@@ -346,11 +344,6 @@ impl<'c> Ty<'c> {
+         })
+     }
+ 
+-    /// Every place that means what the name at each of these places means, its declarations as well.
+-    pub fn references(&mut self, spots: &[Spot]) -> Result<Vec<Said<Vec<Target>>>, Refusal> {
+-        self.about_places(About::Uses, spots)
+-    }
+-
+     /// Where the types of the values at these places are declared.
+     pub fn type_definitions(&mut self, spots: &[Spot]) -> Result<Vec<Said<Vec<Target>>>, Refusal> {
+         self.about_places(About::Type, spots)
+@@ -448,8 +441,10 @@ impl<'c> Ty<'c> {
+             self.asked.insert(path.clone());
+         }
+         let files = paths.iter().map(|path| self.absolute(path));
+-        let files = files.collect::<Result<_, _>>()?;
+-        let reports = self.ask(&Check { files })?;
++        let files = files.collect::<Result<Vec<_>, _>>()?;
++        let reports = self.project().check(&files).map_err(failed)?;
++        // It does not look at the time while it works.
++        self.context.check()?;
+         let reports = paths.iter().zip(reports).map(|(path, report)| {
+             let text = &self.opened[path];
+             let found = report?.into_iter().map(|found| finding(text, found));
+@@ -496,7 +491,9 @@ impl<'c> Ty<'c> {
+             places[file].1.push(small(*offset));
+             numbers[file].push(number);
+         }
+-        let looked = self.ask(&Look { about, places })?;
++        let looked = self.project().look(about, &places).map_err(failed)?;
++        // It does not look at the time while it works.
++        self.context.check()?;
+         for file in &looked.files {
+             if !self.named.contains_key(file) {
+                 let named = named_by(self.context, self.installed.as_deref(), file);
+@@ -507,7 +504,7 @@ impl<'c> Ty<'c> {
+         for (number, found) in numbers.into_iter().flatten().zip(looked.found) {
+             all[number] = found.and_then(|found| {
+                 let targets = found.into_iter();
+-                let targets = targets.map(|messages::Found(file, from, to)| {
++                let targets = targets.map(|Found(file, from, to)| {
+                     self.target(&looked.files[file], from as usize..to as usize)
+                 });
+                 targets.collect()
+@@ -516,17 +513,6 @@ impl<'c> Ty<'c> {
+         Ok(all)
+     }
+ 
+-    /// Asks something and waits for the answer.
+-    fn ask<A: Ask>(&mut self, question: &A) -> Result<A::Answer, Refusal> {
+-        let failed = |why| Refusal::new(Reason::EngineFailed, why);
+-        let asked = self.server.ask(A::NAME, question)?;
+-        if let Some(begun) = self.begun.take() {
+-            let begun = self.server.answer::<messages::Said<()>>(begun)?;
+-            begun.and_then(|begun| begun).map_err(failed)?;
+-        }
+-        self.server.answer(asked)?.map_err(failed)
+-    }
+-
+     /// A place as `ty` names it. No name is empty, so a stretch without any length means the file as a module.
+     fn target(&self, file: &File, stretch: Range<usize>) -> Said<Target> {
+         match &self.named[file] {
+@@ -581,36 +567,30 @@ impl<'c> Ty<'c> {
+         text.clone()
+     }
+ 
+-    /// Where a file of the project lies, in Unicode as `ty` needs it.
++    /// Where a file of the project lies.
+     fn absolute(&self, path: &ProjectPath) -> Result<String, Refusal> {
+-        let file = self.context.root().absolute(path).into_os_string();
+-        file.into_string().map_err(|file| {
+-            let message = format!("`ty` cannot read {}: it is not Unicode", file.display());
+-            Refusal::new(Reason::EngineFailed, message)
+-        })
++        in_unicode(&self.context.root().absolute(path))
+     }
+ }
+ 
+-/// This program once more. With this argument it is `ty` and nothing else.
+-#[cfg(not(test))]
+-fn itself() -> Result<Command, Refusal> {
+-    let program = std::env::current_exe().map_err(|error| {
+-        Refusal::new(
+-            Reason::EngineFailed,
+-            format!("`oma-code` does not find itself: {error}"),
+-        )
+-    })?;
+-    let mut command = Command::new(program);
+-    command.arg("ty");
+-    Ok(command)
++impl Drop for Ty<'_> {
++    fn drop(&mut self) {
++        if self.context.ends_with_question()
++            && let Some(project) = self.project.take()
++        {
++            project.leave();
++        }
++    }
+ }
+ 
+-/// The tests are a program of their own, and one of them is `ty` when somebody asks for it.
+-#[cfg(test)]
+-fn itself() -> Result<Command, Refusal> {
+-    crate::testing::may_ask_ty()?;
+-    let work = tests::WORK.get();
+-    Ok(oma_code_core::testing::helper("ty::tests::ty_itself", work))
++fn failed(why: String) -> Refusal {
++    Refusal::new(Reason::EngineFailed, format!("`ty` {why}"))
++}
++
++/// A path as `ty` needs it.
++fn in_unicode(path: &Path) -> Result<String, Refusal> {
++    let text = path.to_str().map(str::to_owned);
++    text.ok_or_else(|| failed(format!("cannot read {}: it is not Unicode", path.display())))
+ }
+ 
+ /// The file that `ty` means.
+@@ -717,17 +697,17 @@ fn other_text(path: &ProjectPath) -> String {
+     format!("{path} changed while the question was answered")
+ }
+ 
+-fn finding(text: &SourceText, found: messages::Finding) -> Option<Finding> {
++fn finding(text: &SourceText, found: oma_code_ty::Finding) -> Option<Finding> {
+     let (from, to) = (found.from as usize, found.to as usize);
+     // These are places in the text.
+     text.as_str().get(from..to)?;
+     Some(Finding {
+         span: text.span(from, to),
+         severity: match found.severity {
+-            messages::Severity::Error => Severity::Error,
+-            messages::Severity::Warning => Severity::Warning,
+-            messages::Severity::Info => Severity::Info,
+-            messages::Severity::Hint => Severity::Hint,
++            oma_code_ty::Severity::Error => Severity::Error,
++            oma_code_ty::Severity::Warning => Severity::Warning,
++            oma_code_ty::Severity::Info => Severity::Info,
++            oma_code_ty::Severity::Hint => Severity::Hint,
+         },
+         code: found.code,
+         message: found.message,
+@@ -741,39 +721,16 @@ fn small(offset: usize) -> u32 {
+ 
+ #[cfg(test)]
+ mod tests {
+-    use std::cell::Cell;
+-    use std::io::{BufRead as _, Write as _, stdin, stdout};
+-    use std::process::abort;
++    use std::process::{Stdio, exit};
+     use std::time::Duration;
+ 
+-    use oma_code_core::testing::{Project, work};
++    use oma_code_core::testing::{Project, helper, work};
+     use oma_code_core::{Limits, own_folder, with_room};
+     use serde_json::{Value, json};
+ 
+     use super::*;
+     use crate::testing::path;
+ 
+-    thread_local! {
+-        /// What the process does that a test starts.
+-        pub static WORK: Cell<&'static str> = const { Cell::new("ty") };
+-    }
+-
+-    /// The process that all tests here ask.
+-    #[test]
+-    fn ty_itself() {
+-        let Some(work) = work() else {
+-            return;
+-        };
+-        // The name of the test can stand on this line.
+-        println!();
+-        stdout().flush().unwrap();
+-        if work == "crash" {
+-            stdin().lock().read_line(&mut String::new()).unwrap();
+-            abort();
+-        }
+-        with_room(|| oma_code_ty::serve(stdin().lock(), stdout().lock())).unwrap();
+-    }
+-
+     fn inside(targets: &Said<Vec<Target>>) -> Vec<(&str, usize)> {
+         let targets = targets.as_ref().unwrap().iter();
+         let spots = targets.filter_map(|target| match target {
+@@ -784,9 +741,7 @@ mod tests {
+     }
+ 
+     fn begun(context: &Context) -> Ty<'_> {
+-        let mut ty = Ty::start(context, None).unwrap();
+-        ty.begin(&ProjectPath::root(), setup(json!({}))).unwrap();
+-        ty
++        Ty::begin(context, &ProjectPath::root(), setup(json!({}))).unwrap()
+     }
+ 
+     fn setup(options: Value) -> Setup {
+@@ -818,12 +773,6 @@ mod tests {
+         assert!(file.ends_with("builtins.pyi"), "{file:?}");
+         assert_eq!(found[3], Ok(vec![]));
+         assert_eq!(found[4], Ok(vec![Target::Module(path("model.py"))]));
+-        let uses = ty.references(&[Spot::new(&path("model.py"), 4)]).unwrap();
+-        let from = shop.find("total as").unwrap();
+-        assert_eq!(
+-            inside(&uses[0]),
+-            [("model.py", 4), ("the shop/größe.py", from)]
+-        );
+     }
+ 
+     /// They are on the disk as soon as an answer names them.
+@@ -921,8 +870,7 @@ mod tests {
+         let shop_path = path("the `shop`/größe.py");
+         let ask = |options| {
+             let context = project.context();
+-            let mut ty = Ty::start(&context, None).unwrap();
+-            ty.begin(&ProjectPath::root(), setup(options)).unwrap();
++            let mut ty = Ty::begin(&context, &ProjectPath::root(), setup(options)).unwrap();
+             let size = Spot::new(&shop_path, shop.find("size").unwrap());
+             let found = ty.definitions(&[size]).unwrap();
+             assert_eq!(inside(&found[0]), [("three.py", 28)]);
+@@ -1001,7 +949,7 @@ mod tests {
+         assert_eq!(name(9, 0, 1), None);
+     }
+ 
+-    /// More places than a thread takes at a time, and more bytes than a pipe holds.
++    /// More places than a thread takes at a time.
+     #[test]
+     fn many_questions_at_a_time() {
+         let text: String = (0..2500).map(|n| format!("name{n:04} = {n}\n")).collect();
+@@ -1018,36 +966,52 @@ mod tests {
+         assert_eq!(ty.definitions(&[]).unwrap(), []);
+     }
+ 
+-    /// It is never an answer with less in it.
++    /// The process of a question that takes far longer than its limits.
+     #[test]
+-    fn limits_and_crashes_are_refusals() {
+-        // This takes far longer than the limits here.
+-        let text: String = (0..20_000).map(|n| format!("name{n} = {n}\n")).collect();
+-        let project = Project::new(&[("a.py", &text)]);
+-        let refused = |limits| {
+-            let context = project.context_with(limits);
+-            let ask = || {
+-                let mut ty = Ty::start(&context, None)?;
+-                ty.begin(&ProjectPath::root(), setup(json!({})))?;
+-                let names = text.match_indices("name").map(|(offset, _)| offset);
+-                let spots = names.map(|offset| Spot::new(&path("a.py"), offset));
+-                ty.definitions(&Vec::from_iter(spots))
+-            };
+-            ask().unwrap_err()
++    fn a_question_with_limits() {
++        let Some(work) = work() else {
++            return;
+         };
+         let usual = Limits::default();
+-        let little = Limits {
+-            memory_mb: 5,
+-            ..usual
+-        };
+-        assert_eq!(refused(little).reason, Reason::MemoryLimit);
+-        let short = Limits {
+-            time: Duration::from_millis(20),
+-            ..usual
++        let limits = match work.as_str() {
++            // The libraries of Python alone need more.
++            "little memory" => Limits {
++                memory_mb: 25,
++                ..usual
++            },
++            _ => Limits {
++                time: Duration::from_millis(20),
++                ..usual
++            },
+         };
+-        assert_eq!(refused(short).reason, Reason::TimeLimit);
+-        WORK.set("crash");
+-        assert_eq!(refused(usual).reason, Reason::EngineFailed);
++        let text: String = (0..40_000).map(|n| format!("name{n} = {n}\n")).collect();
++        let project = Project::new(&[("a.py", &text)]);
++        let context = project.context_with(limits);
++        context.guard(|refusal| {
++            println!("\n{:?}", refusal.reason);
++            exit(0);
++        });
++        let names = text.match_indices("name").map(|(offset, _)| offset);
++        let spots = names.map(|offset| Spot::new(&path("a.py"), offset));
++        let spots = Vec::from_iter(spots);
++        match with_room(|| begun(&context).definitions(&spots)) {
++            Ok(found) => println!("\nall {}", found.len()),
++            Err(refusal) => println!("\n{:?}", refusal.reason),
++        }
++    }
++
++    /// An answer never has less in it because of a limit: there is a refusal.
++    #[test]
++    fn limits_of_a_question() {
++        for (work, said) in [
++            ("little memory", "MemoryLimit"),
++            ("little time", "TimeLimit"),
++        ] {
++            let mut question = helper("ty::tests::a_question_with_limits", work);
++            let output = question.stderr(Stdio::null()).output().unwrap();
++            let all = String::from_utf8(output.stdout).unwrap();
++            assert!(all.contains(&format!("\n{said}\n")), "{work}: {all}");
++        }
+     }
+ 
+     #[test]
+@@ -1078,15 +1042,16 @@ mod tests {
+         let config = "[environment]\npython = 'nowhere'\n";
+         let project = Project::new(&[("a.py", "a = 1\n"), ("ty.toml", config)]);
+         let context = project.context();
+-        let place = [Spot::new(&path("a.py"), 0)];
+-        let refusal = begun(&context).definitions(&place).unwrap_err();
++        let begin = |options| {
++            let begun = Ty::begin(&context, &ProjectPath::root(), setup(options));
++            begun.map(drop).unwrap_err()
++        };
++        let refusal = begin(json!({}));
+         assert_eq!(refusal.reason, Reason::EngineFailed);
+         assert!(refusal.message.contains("ty.toml"), "{}", refusal.message);
+         // An option that does not exist is a mistake of ours and never passes in silence.
+-        let mut ty = Ty::start(&context, None).unwrap();
+         let options = json!({ "configuration": { "environment": { "pyton": "." } } });
+-        ty.begin(&ProjectPath::root(), setup(options)).unwrap();
+-        let refusal = ty.definitions(&place).unwrap_err();
++        let refusal = begin(options);
+         assert!(refusal.message.contains("pyton"), "{}", refusal.message);
+     }
+ 
+diff --git a/crates/oma-code-python/src/values.rs b/crates/oma-code-python/src/values.rs
+index 5874aafd9..862309dab 100644
+--- a/crates/oma-code-python/src/values.rs
++++ b/crates/oma-code-python/src/values.rs
+@@ -627,7 +627,7 @@ impl Changes {
+     }
+ 
+     /// A check or assignment can narrow one element. Leave its container to
+-    /// the server as well, including nested subscripts.
++    /// `ty` as well, including nested subscripts.
+     fn narrow(&mut self, tokens: &Tokens, mut end: usize) {
+         while tokens.before(end) == "]" {
+             let Some(open) = tokens.bracket(end - 1) else {
+diff --git a/crates/oma-code-ty/Cargo.toml b/crates/oma-code-ty/Cargo.toml
+index c6e02e219..a0a65e729 100644
+--- a/crates/oma-code-ty/Cargo.toml
++++ b/crates/oma-code-ty/Cargo.toml
+@@ -1,6 +1,6 @@
+ [package]
+ name = "oma-code-ty"
+-description = "The parts of ty that oma-code asks about Python files, in a process of its own for each question"
++description = "The parts of ty that oma-code asks about Python files"
+ version.workspace = true
+ edition.workspace = true
+ rust-version.workspace = true
+diff --git a/crates/oma-code-ty/src/findings.rs b/crates/oma-code-ty/src/findings.rs
+index c360c6b9c..a05e2b9e5 100644
+--- a/crates/oma-code-ty/src/findings.rs
++++ b/crates/oma-code-ty/src/findings.rs
+@@ -8,8 +8,8 @@ use ruff_text_size::TextRange;
+ use ty_ide::hints;
+ use ty_project::ProjectDatabase;
+ 
+-use crate::messages::{Finding, Said, Severity};
+ use crate::places::safely;
++use crate::said::{Finding, Said, Severity};
+ 
+ /// Everything that `ty` finds in this file, as its server says it.
+ pub fn of(db: &ProjectDatabase, path: &str) -> Said<Vec<Finding>> {
+diff --git a/crates/oma-code-ty/src/followed.rs b/crates/oma-code-ty/src/followed.rs
+index 1f77284fc..5ce0e470d 100644
+--- a/crates/oma-code-ty/src/followed.rs
++++ b/crates/oma-code-ty/src/followed.rs
+@@ -4,7 +4,7 @@
+ //! line into its log. So [`everywhere`] gives settings to every file that say the same as without them, and the log
+ //! comes here.
+ 
+-use std::collections::BTreeSet;
++use std::collections::BTreeMap;
+ use std::fmt::{self, Write as _};
+ use std::sync::{Mutex, MutexGuard, PoisonError};
+ 
+@@ -23,11 +23,20 @@ const NAMING: [(&str, &str); 2] = [
+     ("Applying multiple overrides for file `", "`: (include=["),
+ ];
+ 
+-/// Threads of `ty` write it, and one process looks at one project.
+-static FILES: Mutex<BTreeSet<String>> = Mutex::new(BTreeSet::new());
++/// The log of `ty` is one for the whole process, for whatever project it looks at.
++static NOTED: Mutex<Noted> = Mutex::new(Noted {
++    lines: 0,
++    files: BTreeMap::new(),
++});
+ 
+-fn all() -> MutexGuard<'static, BTreeSet<String>> {
+-    FILES.lock().unwrap_or_else(PoisonError::into_inner)
++struct Noted {
++    lines: usize,
++    /// Each file, and the number of the last line about it.
++    files: BTreeMap<String, usize>,
++}
++
++fn noted() -> MutexGuard<'static, Noted> {
++    NOTED.lock().unwrap_or_else(PoisonError::into_inner)
+ }
+ 
+ /// The settings for every file.
+@@ -35,15 +44,19 @@ pub fn everywhere() -> Value {
+     json!([{ "include": ["**"], "analysis": { "allowed-unresolved-imports": [] } }])
+ }
+ 
+-/// From now on the files are noted.
+-pub fn listen() {
++/// From now on the files are noted. This says how many lines there are already.
++pub fn listen() -> usize {
+     // It fails when somebody listens already, and then that is this one.
+     let _ = set_global_default(Listener);
++    noted().lines
+ }
+ 
+-/// The files so far, by their paths.
+-pub fn files() -> Vec<String> {
+-    all().iter().cloned().collect()
++/// The files in the lines behind so many, by their paths. When somebody looks at another project meanwhile, its files
++/// are among them.
++pub fn files(lines: usize) -> Vec<String> {
++    let noted = noted();
++    let files = noted.files.iter().filter(|(_, line)| **line > lines);
++    files.map(|(file, _)| file.clone()).collect()
+ }
+ 
+ struct Listener;
+@@ -74,7 +87,12 @@ impl Subscriber for Listener {
+             let (file, _) = line.0.strip_prefix(before)?.split_once(behind)?;
+             Some(file.to_owned())
+         });
+-        all().extend(named);
++        if let Some(file) = named {
++            let mut noted = noted();
++            noted.lines += 1;
++            let line = noted.lines;
++            noted.files.insert(file, line);
++        }
+     }
+ 
+     fn new_span(&self, _: &Attributes<'_>) -> Id {
+diff --git a/crates/oma-code-ty/src/lib.rs b/crates/oma-code-ty/src/lib.rs
+index 0677931d7..fa3a58190 100644
+--- a/crates/oma-code-ty/src/lib.rs
++++ b/crates/oma-code-ty/src/lib.rs
+@@ -3,24 +3,23 @@
+ //! `ty` is written in Rust, and its parts are crates of Ruff. They are made for that project alone and change with
+ //! every release, so nobody but this crate names them.
+ //!
+-//! [`serve`] answers in a process of its own, which `oma-code` starts from itself for a question. So a limit can end it
+-//! at any moment, and a text that takes all of its stack ends this process and not the question. [`messages`] has what
+-//! the two say to each other.
++//! It works in the process of the question. A mistake of `ty` is an error for the place that somebody asked about. A
++//! text that takes all of the stack ends the process, and with it this one question.
+ 
+ mod findings;
+ mod followed;
+-pub mod messages;
+ mod places;
+ mod project;
+-mod serve;
++mod said;
+ mod system;
+ 
+-pub use serve::serve;
++pub use project::{Project, Settings};
++pub use said::{About, File, Finding, Found, Looked, Said, Severity};
+ 
+ /// The version of `ty` to which the crates belong.
+ pub const VERSION: &str = "1.5.0";
+ 
+-/// The text of a file with the types of Python that `ty` brings along. [`messages::File::Types`] has its name.
++/// The text of a file with the types of Python that `ty` brings along. [`File::Types`] has its name.
+ pub fn types(name: &str) -> Option<String> {
+     let files = ty_vendored::file_system();
+     files.read_to_string(name).ok()
+diff --git a/crates/oma-code-ty/src/messages.rs b/crates/oma-code-ty/src/messages.rs
+deleted file mode 100644
+index 5e4f0b5c0..000000000
+--- a/crates/oma-code-ty/src/messages.rs
++++ /dev/null
+@@ -1,136 +0,0 @@
+-//! What `oma-code` asks, and what it hears.
+-//!
+-//! Both sides are the same program, so nobody has to understand an older message. An offset counts the bytes of a text
+-//! in UTF-8, as [`SourceText`](oma_code_core::SourceText) has it.
+-
+-use std::borrow::Cow;
+-
+-use serde::de::DeserializeOwned;
+-use serde::{Deserialize, Serialize};
+-use serde_json::Value;
+-
+-/// An answer, or why there is none.
+-pub type Said<T> = Result<T, String>;
+-
+-/// A message that has an answer.
+-pub trait Ask: Serialize + DeserializeOwned {
+-    const NAME: &'static str;
+-    type Answer: Serialize + DeserializeOwned;
+-}
+-
+-/// The first message: how to look at the project.
+-#[derive(Debug, Serialize, Deserialize)]
+-pub struct Begin {
+-    /// Here, and in the folders above, `ty` looks for the settings of the project.
+-    pub folder: String,
+-    /// They look like those in `ty.toml`, and count more than the project's own.
+-    pub settings: Value,
+-    /// Does one thing after the other. Otherwise, where types need each other in a circle, it depends on the fastest
+-    /// thread whether there is an error, and how `ty` words it.
+-    pub is_steady: bool,
+-}
+-
+-impl Ask for Begin {
+-    const NAME: &'static str = "begin";
+-    type Answer = Said<()>;
+-}
+-
+-/// Another text for a file than the one on the disk. This has no answer.
+-#[derive(Debug, Serialize, Deserialize)]
+-pub struct Write<'t> {
+-    #[serde(borrow)]
+-    pub file: Cow<'t, str>,
+-    #[serde(borrow)]
+-    pub text: Cow<'t, str>,
+-}
+-
+-impl Write<'_> {
+-    pub const NAME: &'static str = "write";
+-}
+-
+-/// What is asked about a place.
+-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+-pub enum About {
+-    /// Where the name is declared. Imports on the way are followed.
+-    Declaration,
+-    /// The same, but the source in place of a stub, and the fixture in place of the parameter of a test.
+-    Definition,
+-    /// Where the type of the value is declared.
+-    Type,
+-    /// Every place that means the same, the declarations as well.
+-    Uses,
+-    /// The classes in the brackets behind this class.
+-    Bases,
+-}
+-
+-/// The same question about many places.
+-#[derive(Debug, Serialize, Deserialize)]
+-pub struct Look {
+-    pub about: About,
+-    /// The files with the offsets in them.
+-    pub places: Vec<(String, Vec<u32>)>,
+-}
+-
+-impl Ask for Look {
+-    const NAME: &'static str = "look";
+-    type Answer = Looked;
+-}
+-
+-#[derive(Debug, Serialize, Deserialize)]
+-pub struct Looked {
+-    /// All files in which something was found.
+-    pub files: Vec<File>,
+-    /// What was found for each place, in the order of the question.
+-    pub found: Vec<Said<Vec<Found>>>,
+-}
+-
+-#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+-pub enum File {
+-    /// A file on the disk.
+-    Disk(String),
+-    /// A file with the types of Python that `ty` brings along; [`types`](crate::types) has its text.
+-    Types(String),
+-}
+-
+-/// A stretch of a file: its number in [`Looked::files`], and the offsets of its two ends. Without any length it means
+-/// the whole file, as a module.
+-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+-pub struct Found(pub usize, pub u32, pub u32);
+-
+-/// What is wrong in these files.
+-#[derive(Debug, Serialize, Deserialize)]
+-pub struct Check {
+-    pub files: Vec<String>,
+-}
+-
+-impl Ask for Check {
+-    const NAME: &'static str = "check";
+-    type Answer = Vec<Said<Vec<Finding>>>;
+-}
+-
+-#[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
+-pub struct Finding {
+-    pub from: u32,
+-    pub to: u32,
+-    pub severity: Severity,
+-    /// A hint has none.
+-    pub code: Option<String>,
+-    pub message: String,
+-}
+-
+-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+-pub enum Severity {
+-    Error,
+-    Warning,
+-    Info,
+-    Hint,
+-}
+-
+-/// The files in which `ty` has followed imports for its answers so far.
+-#[derive(Debug, Serialize, Deserialize)]
+-pub struct Followed {}
+-
+-impl Ask for Followed {
+-    const NAME: &'static str = "followed";
+-    type Answer = Vec<String>;
+-}
+diff --git a/crates/oma-code-ty/src/places.rs b/crates/oma-code-ty/src/places.rs
+index 2c2214f9b..e90b2fb87 100644
+--- a/crates/oma-code-ty/src/places.rs
++++ b/crates/oma-code-ty/src/places.rs
+@@ -5,13 +5,13 @@ use ruff_db::panic::catch_unwind;
+ use ruff_db::source::source_text;
+ use ruff_text_size::{TextRange, TextSize};
+ use ty_ide::{
+-    NavigationTargets, RangedValue, find_references, goto_declaration, goto_definition,
+-    goto_type_definition, type_hierarchy_supertypes,
++    NavigationTargets, RangedValue, goto_declaration, goto_definition, goto_type_definition,
++    type_hierarchy_supertypes,
+ };
+ use ty_project::{ProjectDatabase, SemanticDb as _};
+ use ty_python_core::ProgramFile;
+ 
+-use crate::messages::{self, About, Found, Looked, Said};
++use crate::said::{self, About, Found, Looked, Said};
+ 
+ /// So many places of a file go to a thread at a time.
+ const TOGETHER: usize = 64;
+@@ -23,7 +23,7 @@ pub struct Part<'l> {
+ }
+ 
+ /// What is known about the places of a part.
+-type Known = Vec<Said<Vec<(messages::File, u32, u32)>>>;
++type Known = Vec<Said<Vec<(said::File, u32, u32)>>>;
+ 
+ /// Divides the places among threads. Two threads in different files do not wait for each other.
+ pub fn parts(places: &[(String, Vec<u32>)]) -> Vec<Part<'_>> {
+@@ -68,7 +68,7 @@ pub fn one_by_one<'db>(
+ 
+ /// One list of files for all answers.
+ pub fn together(known: Vec<Known>) -> Looked {
+-    let mut files: Vec<messages::File> = Vec::new();
++    let mut files: Vec<said::File> = Vec::new();
+     let found = known.into_iter().flatten().map(|said| {
+         let numbered = said?.into_iter().map(|(file, from, to)| {
+             // The last ones come again most of the time.
+@@ -101,10 +101,6 @@ fn at(
+         About::Declaration => targets(goto_declaration(db, file, place)),
+         About::Definition => targets(goto_definition(db, file, place)),
+         About::Type => targets(goto_type_definition(db, file, place)),
+-        About::Uses => {
+-            let uses = find_references(db, file, place, true).into_iter().flatten();
+-            uses.map(|usage| (usage.file(), usage.range())).collect()
+-        }
+         About::Bases => {
+             let bases = type_hierarchy_supertypes(db, file, place).into_iter();
+             bases
+@@ -114,7 +110,7 @@ fn at(
+     }
+ }
+ 
+-/// A mistake of `ty` is an error with the place in its source, and the process goes on.
++/// A mistake of `ty` is an error with the place in its source, and the question goes on.
+ pub fn safely<T>(work: impl FnOnce() -> T) -> Said<T> {
+     catch_unwind(std::panic::AssertUnwindSafe(work)).map_err(|error| {
+         let place = error.location.unwrap_or_default();
+@@ -122,11 +118,11 @@ pub fn safely<T>(work: impl FnOnce() -> T) -> Said<T> {
+     })
+ }
+ 
+-fn named(db: &ProjectDatabase, file: File) -> messages::File {
++fn named(db: &ProjectDatabase, file: File) -> said::File {
+     match file.path(db) {
+-        FilePath::System(path) => messages::File::Disk(path.to_string()),
+-        FilePath::SystemVirtual(path) => messages::File::Disk(path.to_string()),
++        FilePath::System(path) => said::File::Disk(path.to_string()),
++        FilePath::SystemVirtual(path) => said::File::Disk(path.to_string()),
+         // Its text would begin with `vendored://`.
+-        FilePath::Vendored(path) => messages::File::Types(path.as_str().to_owned()),
++        FilePath::Vendored(path) => said::File::Types(path.as_str().to_owned()),
+     }
+ }
+diff --git a/crates/oma-code-ty/src/project.rs b/crates/oma-code-ty/src/project.rs
+index ce04b75c2..73c793631 100644
+--- a/crates/oma-code-ty/src/project.rs
++++ b/crates/oma-code-ty/src/project.rs
+@@ -2,13 +2,14 @@
+ 
+ use std::panic::resume_unwind;
+ use std::sync::atomic::{AtomicUsize, Ordering};
+-use std::thread::{self, Builder, available_parallelism, park_timeout};
+-use std::time::Duration;
++use std::sync::{Mutex, PoisonError};
++use std::thread::{self, Builder, available_parallelism};
++use std::time::{Duration, Instant};
+ 
+ use rayon::ThreadPoolBuilder;
+-use ruff_db::STACK_SIZE;
+ use ruff_db::files::system_path_to_file;
+-use ruff_db::system::{SystemPath, SystemPathBuf};
++use ruff_db::system::SystemPath;
++use ruff_db::{Db as _, STACK_SIZE};
+ use ruff_ranged_value::{RangedValue, ValueSource};
+ use serde::de::value::MapDeserializer;
+ use serde_json::Value;
+@@ -18,47 +19,94 @@ use ty_project::watch::ChangeEvent;
+ use ty_project::{CheckMode, Db as _, ProjectDatabase, ProjectMetadata, UseUv};
+ use ty_python_semantic::default_lint_registry;
+ 
++use crate::findings;
+ use crate::followed;
+-use crate::messages::{About, Begin, Finding, Look, Looked, Said};
++use crate::places::{self, safely};
++use crate::said::{About, Finding, Looked, Said};
+ use crate::system::Files;
+-use crate::{findings, places};
+ 
+ /// As many threads as the server of `ty` has at most.
+ const THREADS: usize = 4;
+ 
+-/// So long one thread works alone. Most questions are done by then, and every further thread takes memory for itself.
+-const ALONE: Duration = Duration::from_millis(100);
++/// So long a thread works before it looks again how much memory there is.
++const LOOK: Duration = Duration::from_millis(5);
++
++/// How to look at a project.
++#[derive(Debug)]
++pub struct Settings {
++    /// Here, and in the folders above, `ty` looks for the settings of the project.
++    pub folder: String,
++    /// The virtual environment, when it is not the usual one of the project.
++    pub environment: Option<String>,
++    /// They look like those in `ty.toml`, and count more than the project's own.
++    pub own: Value,
++    /// Does one thing after the other. Otherwise, where types need each other in a circle, it depends on the fastest
++    /// thread whether there is an error, and how `ty` words it.
++    pub is_steady: bool,
++    /// With more memory than this, in MB, the question ends.
++    pub limit_mb: u32,
++    /// How much this process uses now.
++    pub used_mb: fn() -> u32,
++}
+ 
+ pub struct Project {
+     db: ProjectDatabase,
+-    is_steady: bool,
++    settings: Settings,
++    /// With more memory than this, in MB, it is time for an empty one, see [`all`](Self::all).
++    most: u32,
++    /// So many lines were in the log when it began.
++    lines: usize,
+ }
+ 
++/// The last project that nobody asks any more, see [`Project::leave`].
++static LEFT: Mutex<Option<ProjectDatabase>> = Mutex::new(None);
++
+ impl Project {
+     /// Reads the settings. Files are read when somebody asks about them.
+-    pub fn begin(begin: &Begin) -> Said<Self> {
+-        let folder = SystemPathBuf::from(begin.folder.as_str());
+-        let files = Files::new(&folder);
+-        let wrong = |error: &dyn std::fmt::Display| {
+-            format!("cannot work with the settings of this project: {error:#}")
+-        };
+-        let mut metadata = ProjectMetadata::discover(&folder, &files).map_err(|e| wrong(&e))?;
+-        // Without this the settings of a project could start `uv`, and that could want the network.
+-        let no_uv = RangedValue::new(UseUv::Off, ValueSource::Editor);
+-        let own = own_settings(&begin.settings)?;
+-        metadata.set_override_options(Options::from_uv_mode(Some(no_uv)).combine(own));
+-        metadata
+-            .apply_configuration_files(&files)
+-            .map_err(|e| wrong(&e))?;
+-        let mut db = ProjectDatabase::fallible(metadata, files).map_err(|e| wrong(&e))?;
+-        db.set_check_mode(CheckMode::OpenFiles);
++    pub fn begin(settings: Settings) -> Said<Self> {
++        let folder = SystemPath::new(&settings.folder);
++        let files = Files::new(folder, settings.environment.clone());
++        let db = safely(|| open(&settings, files))??;
+         Ok(Self {
+             db,
+-            is_steady: begin.is_steady,
++            most: most(&settings),
++            settings,
++            lines: followed::listen(),
+         })
+     }
+ 
+-    pub fn write(&mut self, file: &str, text: &str) {
++    /// Forgets everything but the texts that somebody has written.
++    fn renew(&mut self) -> Said<()> {
++        let files = self.db.system().as_any().downcast_ref::<Files>();
++        let files = files.expect("the files that it began with").clone();
++        self.db = safely(|| open(&self.settings, files))??;
++        self.most = most(&self.settings);
++        Ok(())
++    }
++
++    /// Nobody asks this one any more. In a process that ends with its question it only has to make room for another
++    /// one: to take apart what `ty` has in memory takes longer than some questions.
++    pub fn leave(self) {
++        *LEFT.lock().unwrap_or_else(PoisonError::into_inner) = Some(self.db);
++    }
++
++    /// Makes room for another one.
++    pub fn clear() {
++        drop(LEFT.lock().unwrap_or_else(PoisonError::into_inner).take());
++    }
++
++    /// The files in which imports were followed since it began. There can be others among them, of another project that
++    /// somebody looks at in the same time.
++    pub fn followed(&self) -> Vec<String> {
++        followed::files(self.lines)
++    }
++
++    /// Another text for a file than the one on the disk.
++    pub fn write(&mut self, file: &str, text: &str) -> Said<()> {
++        safely(|| self.put(file, text))
++    }
++
++    fn put(&mut self, file: &str, text: &str) {
+         let file = SystemPath::new(file);
+         let files = self.db.system_mut().as_any_mut();
+         let files = files
+@@ -69,68 +117,98 @@ impl Project {
+         self.db.apply_changes(&[change]);
+     }
+ 
+-    pub fn look(&self, look: &Look) -> Looked {
+-        if look.about == About::Uses {
+-            // `ty` searches as many files at a time as there are processors.
+-            start_threads(0);
+-        }
+-        let parts = places::parts(&look.places);
+-        let found = self.each(parts.len(), |db, number| {
+-            places::look(db, look.about, &parts[number])
+-        });
+-        places::together(found)
++    /// The same question about many places: files, and the offsets in them.
++    pub fn look(&mut self, about: About, places: &[(String, Vec<u32>)]) -> Said<Looked> {
++        let parts = places::parts(places);
++        let known = self.all(&parts, |_, _| {}, |db, part| places::look(db, about, part));
++        known.map(places::together)
+     }
+ 
+-    pub fn check(&mut self, files: &[String]) -> Vec<Said<Vec<Finding>>> {
++    /// What is wrong in these files.
++    pub fn check(&mut self, files: &[String]) -> Said<Vec<Said<Vec<Finding>>>> {
+         // With more threads `ty` does parts of a file at the same time. That takes more memory and hardly less time.
+         start_threads(1);
+         // Only an opened file is checked.
+-        for file in files {
+-            let path = SystemPath::new(file);
+-            let project = self.db.project();
+-            if let Ok(file) = system_path_to_file(&self.db, path)
+-                && project.is_file_included(&self.db, path).is_included()
+-            {
+-                project.open_file(&mut self.db, file);
++        let open = |db: &mut ProjectDatabase, files: &[String]| {
++            for file in files {
++                let path = SystemPath::new(file);
++                let project = db.project();
++                if let Ok(file) = system_path_to_file(db, path)
++                    && project.is_file_included(db, path).is_included()
++                {
++                    project.open_file(db, file);
++                }
+             }
++        };
++        self.all(files, open, |db, file| findings::of(db, file))
++    }
++
++    /// Does this work for all of them, and gives the results in their order.
++    ///
++    /// `ty` keeps whatever it works out. When that has become too much, an empty one goes on with those that are left.
++    /// It works out some things once more, but the question has an answer.
++    fn all<P: Sync, T: Send>(
++        &mut self,
++        all: &[P],
++        prepare: impl Fn(&mut ProjectDatabase, &[P]),
++        work: impl Fn(&ProjectDatabase, &P) -> T + Sync,
++    ) -> Said<Vec<T>> {
++        let mut done = Vec::with_capacity(all.len());
++        while done.len() < all.len() {
++            if !done.is_empty() || (self.settings.used_mb)() > self.most {
++                self.renew()?;
++            }
++            let left = &all[done.len()..];
++            prepare(&mut self.db, left);
++            done.extend(self.some(left, &work));
+         }
+-        self.each(files.len(), |db, number| findings::of(db, &files[number]))
++        Ok(done)
+     }
+ 
+-    /// Does this work for every number, and gives the results in their order.
+-    fn each<T: Send>(
++    /// The same for as many of them as there is memory for, and at least one.
++    fn some<P: Sync, T: Send>(
+         &self,
+-        count: usize,
+-        work: impl Fn(&ProjectDatabase, usize) -> T + Sync,
++        all: &[P],
++        work: impl Fn(&ProjectDatabase, &P) -> T + Sync,
+     ) -> Vec<T> {
++        let (used_mb, most) = (self.settings.used_mb, self.most);
+         let next = AtomicUsize::new(0);
+         let run = |db: ProjectDatabase| {
+-            let numbers =
+-                || Some(next.fetch_add(1, Ordering::Relaxed)).filter(|next| *next < count);
+             let mut done = Vec::new();
+-            while let Some(number) = numbers() {
+-                done.push((number, work(&db, number)));
++            let mut looked = None::<Instant>;
++            loop {
++                let is_time = looked.is_none_or(|looked| looked.elapsed() > LOOK);
++                if is_time && next.load(Ordering::Relaxed) > 0 {
++                    if used_mb() > most {
++                        break;
++                    }
++                    looked = Some(Instant::now());
++                }
++                let number = next.fetch_add(1, Ordering::Relaxed);
++                let Some(one) = all.get(number) else {
++                    break;
++                };
++                done.push((number, work(&db, one)));
+             }
+             done
+         };
+         let most = available_parallelism().map_or(1, usize::from).min(THREADS);
+-        let others = if self.is_steady { 1 } else { most.min(count) };
++        let others = if self.settings.is_steady {
++            1
++        } else {
++            most.min(all.len())
++        };
+         let mut done = thread::scope(|scope| {
+             let start = |_| {
+                 let db = self.db.clone();
+-                let help = || {
+-                    park_timeout(ALONE);
+-                    run(db)
+-                };
+                 Builder::new()
+                     .stack_size(STACK_SIZE)
+-                    .spawn_scoped(scope, help)
++                    .spawn_scoped(scope, || run(db))
+             };
+             // With fewer threads it only takes longer.
+             let others: Vec<_> = (1..others).filter_map(|one| start(one).ok()).collect();
+             let mut done = run(self.db.clone());
+             for other in others {
+-                other.thread().unpark();
+                 done.extend(other.join().unwrap_or_else(|panic| resume_unwind(panic)));
+             }
+             done
+@@ -140,8 +218,38 @@ impl Project {
+     }
+ }
+ 
+-/// The threads among which `ty` itself divides work, with as much stack as in its own program. `0` means as many as there
+-/// are processors.
++/// It leaves room for what the threads are at when they see it, and for what others need.
++///
++/// Not every system takes back all that the last one had. The next one works in that, and may take a quarter of what is
++/// left on top of it. However many there are, together they never come to the limit.
++fn most(settings: &Settings) -> u32 {
++    if settings.is_steady {
++        return u32::MAX;
++    }
++    let (limit, used) = (settings.limit_mb, (settings.used_mb)());
++    (limit / 5 * 3).max(used + limit.saturating_sub(used) / 4)
++}
++
++/// `ty` with nothing in memory yet but the settings.
++fn open(settings: &Settings, files: Files) -> Said<ProjectDatabase> {
++    let folder = SystemPath::new(&settings.folder);
++    let wrong = |error: &dyn std::fmt::Display| {
++        format!("cannot work with the settings of this project: {error:#}")
++    };
++    let mut metadata = ProjectMetadata::discover(folder, &files).map_err(|e| wrong(&e))?;
++    // Without this the settings of a project could start `uv`, and that could want the network.
++    let no_uv = RangedValue::new(UseUv::Off, ValueSource::Editor);
++    let own = own_settings(&settings.own)?;
++    metadata.set_override_options(Options::from_uv_mode(Some(no_uv)).combine(own));
++    metadata
++        .apply_configuration_files(&files)
++        .map_err(|e| wrong(&e))?;
++    let mut db = ProjectDatabase::fallible(metadata, files).map_err(|e| wrong(&e))?;
++    db.set_check_mode(CheckMode::OpenFiles);
++    Ok(db)
++}
++
++/// The threads among which `ty` itself divides work, with as much stack as in its own program.
+ fn start_threads(count: usize) {
+     let threads = ThreadPoolBuilder::new().num_threads(count);
+     // It fails when they are there already.
+@@ -162,19 +270,24 @@ fn own_settings(settings: &Value) -> Said<Options> {
+ 
+ #[cfg(test)]
+ mod tests {
++    use std::sync::atomic::AtomicU32;
++
+     use oma_code_core::testing;
+     use serde_json::json;
+ 
+     use super::*;
+-    use crate::messages::{File, Found, Severity};
++    use crate::said::{File, Found, Severity};
+ 
+     /// A project with these files, and `ty` with it in memory.
+     fn begun(files: &[(&str, &str)]) -> (testing::Project, Project) {
+         let project = testing::Project::new(files);
+-        let begun = Project::begin(&Begin {
++        let begun = Project::begin(Settings {
+             folder: absolute(&project, ""),
+-            settings: json!({}),
++            environment: None,
++            own: json!({}),
+             is_steady: false,
++            limit_mb: 1000,
++            used_mb: || 0,
+         });
+         (project, begun.unwrap())
+     }
+@@ -199,33 +312,40 @@ mod tests {
+ 
+     #[test]
+     fn every_way_to_write_a_text() {
+-        let mark = "\u{feff}size = 1  # é\nsize\n";
++        let mark = "\u{feff}# é\nsize = 1\nsize\n";
+         let wide: Vec<u8> = mark.encode_utf16().flat_map(u16::to_le_bytes).collect();
+         for bytes in [mark.as_bytes(), &wide] {
+-            let (project, ty) = begun(&[("b.py", "from a import size\n")]);
++            let (project, mut ty) = begun(&[("b.py", "from a import size\n")]);
+             let [a, b] = ["a.py", "b.py"].map(|file| absolute(&project, file));
+             std::fs::write(&a, bytes).unwrap();
+-            let looked = ty.look(&Look {
+-                about: About::Uses,
+-                places: vec![(a.clone(), vec![15]), (b.clone(), vec![14])],
+-            });
+-            let [a, b] = [a, b].map(File::Disk);
++            let places = [(a.clone(), vec![14]), (b, vec![14])];
++            let looked = ty.look(About::Definition, &places).unwrap();
+             for number in 0..2 {
+-                let mut found = found(&looked, number);
+-                found.sort_by_key(|(file, from, _)| (*file == &b, *from));
+-                assert_eq!(found, [(&a, 0, 4), (&a, 15, 19), (&b, 14, 18)]);
++                assert_eq!(found(&looked, number), [(&File::Disk(a.clone()), 5, 9)]);
+             }
+         }
+     }
+ 
++    #[test]
++    fn settings_that_ty_does_not_know() {
++        let begun = Project::begin(Settings {
++            folder: std::env::temp_dir().to_str().unwrap().to_owned(),
++            environment: None,
++            own: json!({ "colour": 1 }),
++            is_steady: false,
++            limit_mb: 1000,
++            used_mb: || 0,
++        });
++        let why = begun.map(drop).unwrap_err();
++        assert!(why.contains("colour"), "{why}");
++    }
++
+     #[test]
+     fn places_that_are_not_there() {
+-        let (project, ty) = begun(&[("a.py", "é = 1\n")]);
++        let (project, mut ty) = begun(&[("a.py", "é = 1\n")]);
+         let [a, b] = ["a.py", "b.py"].map(|file| absolute(&project, file));
+-        let looked = ty.look(&Look {
+-            about: About::Declaration,
+-            places: vec![(a.clone(), vec![0, 1, 99]), (b, vec![0])],
+-        });
++        let places = [(a.clone(), vec![0, 1, 99]), (b, vec![0])];
++        let looked = ty.look(About::Declaration, &places).unwrap();
+         assert_eq!(found(&looked, 0), [(&File::Disk(a), 0, 2)]);
+         for (number, why) in [(1, "changed"), (2, "changed"), (3, "is not there")] {
+             let said = looked.found[number].as_ref().unwrap_err();
+@@ -254,7 +374,7 @@ mod tests {
+         let text = "import os\nsize: str = 1\ndef f(cart: 'Cart'):\n    return\n    size\n";
+         let (project, mut ty) = begun(&[("a.py", text), ("b.py", "")]);
+         let files = ["a.py", "b.py", "c.py"].map(|file| absolute(&project, file));
+-        let said = ty.check(&files);
++        let said = ty.check(&files).unwrap();
+         let [Ok(found), Ok(nothing), Err(missing)] = &said[..] else {
+             panic!("{said:?}");
+         };
+@@ -280,9 +400,43 @@ mod tests {
+     fn many_threads() {
+         let (_project, mut ty) = begun(&[]);
+         for (is_steady, count) in [(false, 1000), (true, 1000), (false, 0)] {
+-            ty.is_steady = is_steady;
++            ty.settings.is_steady = is_steady;
+             let numbers = Vec::from_iter(0..count);
+-            assert_eq!(ty.each(count, |_, number| number), numbers);
++            assert_eq!(ty.some(&numbers, |_, number| *number), numbers);
++        }
++    }
++
++    /// Whenever it looks, there is less room than `ty` needs. So it gets one part, and then an empty one goes on.
++    #[test]
++    fn many_empty_ones() {
++        static USED: AtomicU32 = AtomicU32::new(0);
++        let (project, mut ty) = begun(&[
++            ("a.py", "size = 1\n"),
++            ("b.py", "from a import size\n"),
++            ("c.py", "from b import size\nsize: str\n"),
++        ]);
++        let files = ["a.py", "b.py", "c.py"].map(|file| absolute(&project, file));
++        ty.settings.used_mb = || USED.fetch_add(1000, Ordering::Relaxed);
++        // They all have to know this text.
++        ty.write(&files[0], "\n\nsize = 1\n").unwrap();
++
++        let places = files.clone().map(|file| (file, vec![14]));
++        let places = [
++            (files[0].clone(), vec![2]),
++            places[1].clone(),
++            places[2].clone(),
++        ];
++        let looked = ty.look(About::Declaration, &places).unwrap();
++        let a = File::Disk(files[0].clone());
++        for number in 0..3 {
++            assert_eq!(found(&looked, number), [(&a, 2, 6)]);
+         }
++        let most = ty.most;
++        assert!(most > 1000, "it was never an empty one: {most}");
++
++        let said = ty.check(&files).unwrap();
++        let errors = said.iter().map(|said| said.as_ref().unwrap().len());
++        assert_eq!(Vec::from_iter(errors), [0, 0, 1]);
++        assert!(ty.most > most);
+     }
+ }
+diff --git a/crates/oma-code-ty/src/said.rs b/crates/oma-code-ty/src/said.rs
+new file mode 100644
+index 000000000..e23bff9dc
+--- /dev/null
++++ b/crates/oma-code-ty/src/said.rs
+@@ -0,0 +1,58 @@
++//! What somebody asks, and what `ty` says to it.
++//!
++//! An offset counts the bytes of a text in UTF-8, as [`SourceText`](oma_code_core::SourceText) has it.
++
++/// An answer, or why there is none.
++pub type Said<T> = Result<T, String>;
++
++/// What is asked about a place.
++#[derive(Debug, Clone, Copy, PartialEq, Eq)]
++pub enum About {
++    /// Where the name is declared. Imports on the way are followed.
++    Declaration,
++    /// The same, but the source in place of a stub, and the fixture in place of the parameter of a test.
++    Definition,
++    /// Where the type of the value is declared.
++    Type,
++    /// The classes in the brackets behind this class.
++    Bases,
++}
++
++#[derive(Debug)]
++pub struct Looked {
++    /// All files in which something was found.
++    pub files: Vec<File>,
++    /// What was found for each place, in the order of the question.
++    pub found: Vec<Said<Vec<Found>>>,
++}
++
++#[derive(Debug, Clone, PartialEq, Eq, Hash)]
++pub enum File {
++    /// A file on the disk.
++    Disk(String),
++    /// A file with the types of Python that `ty` brings along; [`types`](crate::types) has its text.
++    Types(String),
++}
++
++/// A stretch of a file: its number in [`Looked::files`], and the offsets of its two ends. Without any length it means
++/// the whole file, as a module.
++#[derive(Debug, Clone, Copy, PartialEq, Eq)]
++pub struct Found(pub usize, pub u32, pub u32);
++
++#[derive(Debug, PartialEq, Eq)]
++pub struct Finding {
++    pub from: u32,
++    pub to: u32,
++    pub severity: Severity,
++    /// A hint has none.
++    pub code: Option<String>,
++    pub message: String,
++}
++
++#[derive(Debug, Clone, Copy, PartialEq, Eq)]
++pub enum Severity {
++    Error,
++    Warning,
++    Info,
++    Hint,
++}
+diff --git a/crates/oma-code-ty/src/serve.rs b/crates/oma-code-ty/src/serve.rs
+deleted file mode 100644
+index 8e519d687..000000000
+--- a/crates/oma-code-ty/src/serve.rs
++++ /dev/null
+@@ -1,192 +0,0 @@
+-//! The side of the conversation that answers.
+-
+-use std::io::{self, BufRead, ErrorKind};
+-use std::mem;
+-
+-use serde::{Deserialize, Serialize};
+-use serde_json::value::{RawValue, to_raw_value};
+-
+-use crate::followed;
+-use crate::messages::{Ask, Begin, Check, Followed, Look, Said, Write};
+-use crate::project::Project;
+-
+-/// JSON-RPC 2.0, as language servers speak it.
+-#[derive(Deserialize)]
+-struct Message<'m> {
+-    id: Option<u32>,
+-    method: &'m str,
+-    #[serde(borrow)]
+-    params: &'m RawValue,
+-}
+-
+-#[derive(Serialize)]
+-struct Reply {
+-    jsonrpc: &'static str,
+-    id: u32,
+-    #[serde(flatten)]
+-    said: Outcome,
+-}
+-
+-#[derive(Serialize)]
+-#[serde(rename_all = "lowercase")]
+-enum Outcome {
+-    Result(Box<RawValue>),
+-    Error { code: i32, message: String },
+-}
+-
+-/// Answers one message after the other until nobody asks any more.
+-///
+-/// # Errors
+-/// What comes in is no message, or nobody reads the answers.
+-pub fn serve(mut input: impl BufRead, mut output: impl io::Write) -> io::Result<()> {
+-    followed::listen();
+-    let mut project = Err("nobody has said yet how to look at the project".to_owned());
+-    while let Some(message) = receive(&mut input)? {
+-        let Message { id, method, params } = serde_json::from_slice(&message)?;
+-        let said = answer(&mut project, method, params);
+-        let Some(id) = id else {
+-            continue;
+-        };
+-        let reply = serde_json::to_vec(&Reply {
+-            jsonrpc: "2.0",
+-            id,
+-            // `-32603` is an error inside of the program that answers.
+-            said: said.map_or_else(
+-                |message| Outcome::Error {
+-                    code: -32603,
+-                    message,
+-                },
+-                Outcome::Result,
+-            ),
+-        })?;
+-        write!(output, "Content-Length: {}\r\n\r\n", reply.len())?;
+-        output.write_all(&reply)?;
+-        output.flush()?;
+-    }
+-    // The process ends now. To take apart what `ty` has in memory would take longer than some questions.
+-    mem::forget(project);
+-    Ok(())
+-}
+-
+-fn answer(project: &mut Said<Project>, method: &str, params: &RawValue) -> Said<Box<RawValue>> {
+-    match method {
+-        Begin::NAME => to::<Begin>(params, |begin| {
+-            *project = Project::begin(&begin);
+-            Ok(project.as_ref().map(|_| ()).map_err(String::clone))
+-        }),
+-        Look::NAME => to::<Look>(params, |look| Ok(begun(project)?.look(&look))),
+-        Check::NAME => to::<Check>(params, |check| Ok(begun(project)?.check(&check.files))),
+-        Followed::NAME => to::<Followed>(params, |_| Ok(followed::files())),
+-        Write::NAME => {
+-            let write: Write =
+-                serde_json::from_str(params.get()).map_err(|error| error.to_string())?;
+-            begun(project)?.write(&write.file, &write.text);
+-            Ok(RawValue::NULL.to_owned())
+-        }
+-        _ => Err(format!("`{method}` is no message")),
+-    }
+-}
+-
+-/// The project, or why there is none.
+-fn begun(project: &mut Said<Project>) -> Said<&mut Project> {
+-    project.as_mut().map_err(|why| why.clone())
+-}
+-
+-/// Reads the question, and writes what `work` says to it.
+-fn to<M: Ask>(params: &RawValue, work: impl FnOnce(M) -> Said<M::Answer>) -> Said<Box<RawValue>> {
+-    let failed = |error: serde_json::Error| error.to_string();
+-    let message = serde_json::from_str(params.get()).map_err(failed)?;
+-    to_raw_value(&work(message)?).map_err(failed)
+-}
+-
+-/// The next message, or nothing at the end of the input.
+-fn receive(input: &mut impl BufRead) -> io::Result<Option<Vec<u8>>> {
+-    let mut length = None;
+-    let mut line = String::new();
+-    while input.read_line(&mut line)? > 0 {
+-        if let Some((name, value)) = line.split_once(':')
+-            && name.eq_ignore_ascii_case("content-length")
+-        {
+-            length = value.trim().parse().ok();
+-        }
+-        if line.trim().is_empty() {
+-            let mut message = vec![0; length.ok_or(ErrorKind::InvalidData)?];
+-            input.read_exact(&mut message)?;
+-            return Ok(Some(message));
+-        }
+-        line.clear();
+-    }
+-    Ok(None)
+-}
+-
+-#[cfg(test)]
+-mod tests {
+-    use serde_json::{Value, json};
+-
+-    use super::*;
+-
+-    fn framed(message: &Value) -> String {
+-        let message = message.to_string();
+-        format!("Content-Length: {}\r\n\r\n{message}", message.len())
+-    }
+-
+-    /// Everything that it answers until nobody asks any more.
+-    fn said(input: &str) -> io::Result<Vec<Value>> {
+-        let mut output = Vec::new();
+-        serve(input.as_bytes(), &mut output)?;
+-        let mut output = output.as_slice();
+-        let messages = std::iter::from_fn(|| receive(&mut output).unwrap());
+-        Ok(messages
+-            .map(|message| serde_json::from_slice(&message).unwrap())
+-            .collect())
+-    }
+-
+-    #[test]
+-    fn questions_without_an_answer() {
+-        let look =
+-            json!({ "id": 7, "method": "look", "params": { "about": "Type", "places": [] } });
+-        let unknown = json!({ "id": 8, "method": "guess", "params": null });
+-        let wrong = json!({ "id": 9, "method": "check", "params": { "files": 1 } });
+-        // Nobody waits for an answer to this one, and it does not end the conversation.
+-        let write = json!({ "method": "write", "params": { "file": "a.py", "text": "\"" } });
+-        let input: String = [&look, &write, &unknown, &wrong].map(framed).concat();
+-        let said = said(&input).unwrap();
+-        let expected = [
+-            (7, "nobody has said yet"),
+-            (8, "`guess` is no message"),
+-            (9, "invalid type"),
+-        ];
+-        assert_eq!(said.len(), expected.len());
+-        for (said, (id, why)) in said.iter().zip(expected) {
+-            assert_eq!(said["id"], id);
+-            assert_eq!(said["error"]["code"], -32603);
+-            let message = said["error"]["message"].as_str().unwrap();
+-            assert!(message.contains(why), "{message}");
+-        }
+-    }
+-
+-    #[test]
+-    fn settings_that_ty_does_not_know() {
+-        let folder = std::env::temp_dir();
+-        let begin = json!({
+-            "id": 1,
+-            "method": "begin",
+-            "params": { "folder": folder, "settings": { "colour": 1 }, "is_steady": false },
+-        });
+-        let said = said(&framed(&begin)).unwrap();
+-        let why = said[0]["result"]["Err"].as_str().unwrap();
+-        assert!(why.contains("colour"), "{why}");
+-    }
+-
+-    #[test]
+-    fn what_is_no_message() {
+-        assert_eq!(said("").unwrap(), [] as [Value; 0]);
+-        for input in [
+-            "Content-Length: 2\r\n\r\n{]",
+-            "Content-Length: 9\r\n\r\n{}",
+-            "\r\n",
+-        ] {
+-            assert!(said(input).is_err(), "{input}");
+-        }
+-    }
+-}
+diff --git a/crates/oma-code-ty/src/system.rs b/crates/oma-code-ty/src/system.rs
+index faea80bd0..463c72d85 100644
+--- a/crates/oma-code-ty/src/system.rs
++++ b/crates/oma-code-ty/src/system.rs
+@@ -22,13 +22,16 @@ use ruff_notebook::{Notebook, NotebookError};
+ pub struct Files {
+     /// The other texts, and how many there were of each file. With another number it is another file for `ty`.
+     texts: Arc<HashMap<SystemPathBuf, (Arc<str>, u32)>>,
++    /// The virtual environment. The question knows which one it is, and not what it was started with.
++    environment: Option<String>,
+     disk: OsSystem,
+ }
+ 
+ impl Files {
+-    pub fn new(folder: &SystemPath) -> Self {
++    pub fn new(folder: &SystemPath, environment: Option<String>) -> Self {
+         Self {
+             texts: Arc::default(),
++            environment,
+             disk: OsSystem::new(folder),
+         }
+     }
+@@ -122,7 +125,10 @@ impl System for Files {
+     }
+ 
+     fn env_var(&self, name: &str) -> std::result::Result<String, VarError> {
+-        self.disk.env_var(name)
++        match name {
++            "VIRTUAL_ENV" => self.environment.clone().ok_or(VarError::NotPresent),
++            _ => self.disk.env_var(name),
++        }
+     }
+ 
+     fn command_executor(&self) -> Option<&dyn CommandExecutor> {

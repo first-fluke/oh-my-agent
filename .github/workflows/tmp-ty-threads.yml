@@ -27,7 +27,10 @@ jobs:
       TOOLS: ${{ github.workspace }}/.known/tools
       # The commit before `ty` came inside, and main now.
       BEFORE: "5db99155d4bc7ed3dbaeb975a8e8c8947f96b636"
-      MAIN: "ceddc09174d9a1673f7bba0585f6a843cc9ea224"
+      MAIN: "71c2cb7a29c3a13ba266056bccbd8f219265a533"
+      # The threads from the start, as one change on top of another commit.
+      THREADS_ON: "ceddc09174d9a1673f7bba0585f6a843cc9ea224"
+      THREADS: "1839a6335"
     steps:
       - uses: actions/checkout@v7
 
@@ -47,17 +50,23 @@ jobs:
       - name: The programs
         run: |
           mkdir -p programs
+          here=$PWD
           target="$(uname -m)-unknown-linux-musl"
           export CARGO_TARGET_DIR=$PWD/target
-          git fetch --quiet --depth 1 origin "$BEFORE" && git worktree add --quiet --detach ../before "$BEFORE"
-          git fetch --quiet --depth 1 origin "$MAIN" && git worktree add --quiet --detach ../main "$MAIN"
-          for one in before main new; do
-            folder=../$one
-            [ "$one" = new ] && folder=.
-            (cd "$folder/crates" && time cargo build --quiet --release --locked --package oma-code --target "$target")
+          git fetch --quiet --depth 1 origin "$BEFORE" "$MAIN" "$THREADS_ON"
+          git fetch --quiet --depth 1 origin gracefullight/code-ty-threads
+          git worktree add --quiet --detach ../before "$BEFORE"
+          for one in main threads one; do git worktree add --quiet --detach "../$one" "$MAIN"; done
+          git diff "$THREADS_ON" "$THREADS" -- crates | git -C ../threads apply
+          git -C ../one apply "$here/measure/one.patch"
+          for one in before main threads one; do
+            # They share what others have written. Of our own files cargo sees only by the time that they are others.
+            find "../$one/crates" -type f -exec touch {} +
+            (cd "../$one/crates" && time cargo build --quiet --release --locked --package oma-code --target "$target")
             cp "target/$target/release/oma-code" "programs/$one"
           done
-          ls -l programs
+          sha256sum programs/*
+          test "$(sha256sum programs/* | cut -d' ' -f1 | sort -u | wc -l)" = 4
 
       - name: Install bun and uv
         run: |
@@ -70,7 +79,8 @@ jobs:
           for repo in litestar opentelemetry-python; do
             python crates/check/check.py prepare "$repo" --trees "$TREES"
             python measure/turns.py --trees "$TREES" --repo "$repo" --n 60 --rounds 3 --out "turns-$repo.jsonl" \
-              "before=$PWD/programs/before=$TOOLS" "main=$PWD/programs/main=$TOOLS" "new=$PWD/programs/new=$TOOLS" \
+              "before=$PWD/programs/before=$TOOLS" "main=$PWD/programs/main=$TOOLS" \
+              "threads=$PWD/programs/threads=$TOOLS" "one=$PWD/programs/one=$TOOLS" \
               | tee -a "$GITHUB_STEP_SUMMARY"
           done
 
