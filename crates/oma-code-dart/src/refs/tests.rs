@@ -106,11 +106,11 @@ fn what_a_function_declares() {
   final (/*x*/x, y) = pair;
   void /*g*/g([int /*p*/p = 0]) { /*=g*/g(/*=p*/p + /*=x*/x); }
   switch (a) {
-    case (int /*l*/v, _) || (_, int /*r*/v) when /*=l,r*/v > 0:
-      print(/*=l,r*/v);
-    case [int /*m*/v]:
-    case int /*n*/v:
-      print(/*=m,n*/v);
+    case (int /*lr*/v, _) || (_, int /*lr*/v) when /*=lr*/v > 0:
+      print(/*=lr*/v);
+    case [int /*mn*/v] when /*=mn*/v > 0:
+    case int /*mn*/v when /*=mn*/v > 1:
+      print(/*=mn*/v);
     case String v:
       print(v);
   }
@@ -121,6 +121,33 @@ fn what_a_function_declares() {
 final x = 1, z = x;
 ",
     )]);
+}
+
+/// They are one variable, also where only one of them can be meant.
+#[test]
+fn alternatives_that_declare_a_variable_together() {
+    check_file(
+        r"
+int f(Object any, int v) {
+  if (any case (int /*a*/v, _) || [int /*a*/v] when /*=a*/v > 0) { /*=a*/v; } else { v; }
+  switch (any) {
+    case 1:
+    case int /*b*/v when /*=b*/v > 0:
+    case [int /*b*/v] when /*=b*/v > 1:
+      return /*=b*/v;
+    case (int /*c*/v, _):
+      return /*=c*/v;
+    case String _:
+    case [_, int /*d*/v] when /*=d*/v > 1:
+    default:
+      break;
+  }
+  final (/*e*/w, _) = (1, v);
+  { final (_, /*g*/w) = (1, 2); /*=g*/w; }
+  return switch (any) { int /*h*/v when /*=h*/v > 0 => /*=h*/v, [int /*i*/v] => /*=i*/v, _ => /*=e*/w };
+}
+",
+    );
 }
 
 #[test]
@@ -342,8 +369,8 @@ int declared(Cart cart, Object any, List<Cart> all) {
   for (final Cart(:/*g*//*=total*/total) in all) print(/*=g*/total);
   for (final (/*i*/i, Cart(:/*h*//*=count*/count)) in [(1, cart)]) print(/*=i*/i + /*=h*/count);
   switch (any) {
-    case Cart(:final /*k*//*=total*/total) || Order(:final /*l*//*=other*/total) when /*=k,l*/total > 0:
-      return /*=k,l*/total;
+    case Cart(:final /*k*//*=total*/total) || Order(:final /*k*//*=other*/total) when /*=k*/total > 0:
+      return /*=k*/total;
   }
   return switch (any) {
     Cart(:final /*n*//*=total*/total, /*=next*/next: Cart(:var /*o*//*=count*/count)!) => /*=n*/total + /*=o*/count,

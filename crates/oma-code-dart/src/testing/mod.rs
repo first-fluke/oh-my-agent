@@ -9,7 +9,7 @@
 use std::collections::BTreeSet;
 
 use oma_code_core::{
-    Answer, Context, Found, Open, Place, Position, ProjectPath, Root, SourceText, Symbol,
+    Answer, Context, Flag, Found, Open, Place, Position, ProjectPath, Root, SourceText, Symbol,
     SymbolKind, Use, testing,
 };
 
@@ -242,7 +242,8 @@ impl<'t> Sources<'t> {
             place: self.place(path, at),
             start_line: 1,
             end_line: 1,
-            flags: BTreeSet::new(),
+            // Only a hint: the engine looks for itself.
+            flags: [Flag::Local].into(),
         };
         let sdk = self.absolute("sdk");
         refs::references(&self.context(), &symbol, Some(&sdk))

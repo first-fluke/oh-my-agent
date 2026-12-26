@@ -130,7 +130,9 @@ impl Analyzer {
     /// # Errors
     /// The server is gone.
     pub fn remove_texts(&mut self, paths: &[&str]) -> Result<(), Refusal> {
-        self.texts.retain(|path, _| !paths.contains(&path.as_str()));
+        for path in paths {
+            self.texts.remove(*path);
+        }
         let files = paths.iter().map(|path| {
             let text = json!({ "type": "remove" });
             (paths::to_system(path), text)
