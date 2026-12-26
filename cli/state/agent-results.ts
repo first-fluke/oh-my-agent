@@ -15,11 +15,20 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
-import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import {
+  dirname,
+  isAbsolute,
+  join,
+  posix,
+  relative,
+  resolve,
+  sep,
+} from "node:path";
 import { z } from "zod";
 import { withStateIndexLock } from "../../.agents/hooks/core/state-index-lock.ts";
 import { AGENTS_RESULTS_DIR } from "../constants/paths.js";
 import type { CheckExecution } from "../io/command-execution.js";
+import { runGit } from "../io/git.js";
 import {
   nativeResultOutput,
   nativeSessionId,
@@ -247,6 +256,50 @@ function digest(content: string | Buffer): string {
   return createHash("sha256").update(content).digest("hex");
 }
 
+/**
+ * What Git ignores in the declared folders, such as the __pycache__ that a test
+ * run leaves there. It does not count, as in a contract without inputs. But
+ * whoever declares a folder in which Git ignores everything means these files.
+ * When Git cannot answer, everything counts.
+ */
+function ignoredInside(root: string, folders: string[]): Set<string> {
+  if (folders.length === 0) return new Set();
+  const listing = runGit(root, [
+    "--literal-pathspecs",
+    "ls-files",
+    "-z",
+    "--others",
+    "--ignored",
+    "--exclude-standard",
+    "--directory",
+    "--",
+    ...folders,
+  ]);
+  const names = (stdout: string) =>
+    stdout.split("\0").flatMap((name) => name.replace(/\/$/, "") || []);
+  const ignored = listing.ok ? names(listing.stdout) : [];
+  const inside = (folder: string) => (name: string) =>
+    folder === "." || name === folder || name.startsWith(`${folder}/`);
+  const found = folders.filter((folder) => ignored.some(inside(folder)));
+  if (found.length === 0) return new Set();
+
+  const anyFile = (folder: string) => posix.join(folder, "oma-any-file");
+  // Git exits with 1 and says nothing when it ignores none of them.
+  const { ok, stdout, message } = runGit(
+    root,
+    ["check-ignore", "-z", "--stdin"],
+    found.map(anyFile).join("\0"),
+  );
+  if (!ok && message) return new Set();
+  const rules = names(stdout);
+  const meant = found.filter(
+    (folder) => ignored.includes(folder) || rules.includes(anyFile(folder)),
+  );
+  return new Set(
+    ignored.filter((name) => !meant.some((folder) => inside(folder)(name))),
+  );
+}
+
 /** Hash actual contents, including staged/unstaged and untracked files. Runtime
  * evidence is excluded so writing a receipt cannot invalidate itself. */
 export function workspaceFingerprint(
@@ -255,6 +308,21 @@ export function workspaceFingerprint(
 ): string {
   if (inputs) {
     const root = resolve(workspace);
+    const names = [
+      ...new Set(
+        inputs.map((input) =>
+          relative(root, resolve(root, input)).replaceAll("\\", "/"),
+        ),
+      ),
+    ].sort();
+    const ignored = ignoredInside(
+      root,
+      names
+        .filter((name) =>
+          lstatSync(join(root, name), { throwIfNoEntry: false })?.isDirectory(),
+        )
+        .map((name) => name || "."),
+    );
     const hash = createHash("sha256");
     const visit = (name: string) => {
       if (
@@ -271,8 +339,10 @@ export function workspaceFingerprint(
         if (stat.isSymbolicLink())
           throw new Error(`Scoped inputs cannot follow symlinks: ${name}`);
         if (stat.isDirectory()) {
-          for (const entry of readdirSync(file).sort())
-            visit(name ? `${name}/${entry}` : entry);
+          for (const entry of readdirSync(file).sort()) {
+            const inner = name ? `${name}/${entry}` : entry;
+            if (!ignored.has(inner)) visit(inner);
+          }
         } else if (stat.isFile()) hash.update(digest(readFileSync(file)));
       } catch (error) {
         if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
@@ -280,13 +350,7 @@ export function workspaceFingerprint(
       }
       hash.update("\0");
     };
-    for (const name of [
-      ...new Set(
-        inputs.map((input) =>
-          relative(root, resolve(root, input)).replaceAll("\\", "/"),
-        ),
-      ),
-    ].sort()) {
+    for (const name of names) {
       // lstat on the final file alone would miss a symlink in its parents.
       let prefix = root;
       for (const component of name.split("/").filter(Boolean)) {

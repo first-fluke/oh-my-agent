@@ -262,6 +262,20 @@ fs.writeFileSync("lib/limit.mjs", old.replace(/^.*/, "// " + line));`;
       expect(readAgentRun(app.dir, run.runId).artifacts).toEqual(run.artifacts);
     });
 
+    it("needs no second run when Git ignores what a check writes", async () => {
+      const cache = `const fs = require("node:fs");
+fs.mkdirSync("tests/__pycache__", { recursive: true });
+fs.writeFileSync("tests/__pycache__/limit.pyc", String(process.hrtime.bigint()));`;
+      app.write(".gitignore", "__pycache__/\n");
+      app.plan(studyTask({ required_checks: [check("cache", "-e", cache)] }));
+      const run = app.begin();
+      verifyRequiredChecks(app.dir, run.runId);
+      expect(await app.settle(run)).toMatchObject({
+        checksRun: 0,
+        run: { status: "completed" },
+      });
+    });
+
     it("knows what the checks write themselves, such as a report", async () => {
       const write = `require("node:fs").writeFileSync("report.txt", String(process.hrtime.bigint()));`;
       const other = check("other", "tests/other.test.mjs");
