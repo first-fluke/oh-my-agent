@@ -95,8 +95,8 @@ impl Analyzer {
             // name. Without the notes it looks at a file again after every change in what the file can import.
             command.arg("--no-with-fine-dependencies");
         }
-        if let Some(view) = state.as_ref().filter(|state| state.is_view()) {
-            command.env(state::NAMED, view.folder());
+        if let Some(folder) = state.as_ref().and_then(State::other_folder) {
+            command.env(state::NAMED, folder);
         }
         command.current_dir(context.root().path());
         let server = Server::start(context, command, USUAL_MB, Protocol::Dart)?;
@@ -337,7 +337,12 @@ impl Analyzer {
     /// again for the next question. For Flutter these are thousands of small files: a moment, but half a minute on
     /// Windows.
     pub fn finish(mut self, context: &Context) {
-        context.afterwards(move |_| self.write_all());
+        context.afterwards(move |_| {
+            // Nobody reads again what is in a copy.
+            if !self.state.as_ref().is_some_and(State::is_copy) {
+                self.write_all();
+            }
+        });
     }
 
     /// Waits until the server has written everything. It is of no use afterwards.
@@ -346,7 +351,7 @@ impl Analyzer {
             // It answers when it is done.
             Some(state) if state.is_view() => drop(self.tell("server.shutdown", &Value::Null)),
             Some(state) => {
-                let cache = state.cache();
+                let cache = state.cache().to_owned();
                 let end = format!("-temp-{}", self.server.process().id());
                 wait_for_files(&cache, &end, || self.is_free().is_ok());
             }
