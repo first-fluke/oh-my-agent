@@ -112,7 +112,7 @@ Le récit complet de chaque harnais, les scores bruts et les captures d'écran s
 
 ---
 
-## Intelligence de code (`oma-code`)
+## Intelligence de code (`oma-code`) {#code-intelligence-oma-code}
 
 Il s'agit d'un test distinct. Le 27 décembre 2026, trois outils ont répondu aux mêmes 883 questions sur neuf dépôts publics en TypeScript ou JavaScript, Python et Dart : `oma-code 0.3.1`, Serena 2.1.0 et Gortex 0.64.14. Aucun outil n'avait déjà reçu l'une de ces questions. Chacun a été interrogé une fois, et sa première réponse compte. Serena a reçu les questions Python dans deux configurations, une fois chacune, et la meilleure compte.
 

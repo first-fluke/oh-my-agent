@@ -111,7 +111,7 @@ Phần tường thuật đầy đủ theo từng harness, điểm thô và scree
 
 ---
 
-## Phân tích mã nguồn (`oma-code`)
+## Phân tích mã nguồn (`oma-code`) {#code-intelligence-oma-code}
 
 Đây là một bài kiểm tra riêng. Ngày 27 tháng 12 năm 2026, ba công cụ đã trả lời cùng 883 câu hỏi về chín kho mã nguồn công khai viết bằng TypeScript hoặc JavaScript, Python và Dart: `oma-code 0.3.1`, Serena 2.1.0 và Gortex 0.64.14. Không công cụ nào từng thấy trước bất kỳ câu hỏi nào trong số này. Mỗi công cụ chỉ được hỏi một lần và câu trả lời đầu tiên được tính. Với Python, Serena được hỏi trong hai cách thiết lập, mỗi cách một lần, và kết quả tốt hơn được tính.
 

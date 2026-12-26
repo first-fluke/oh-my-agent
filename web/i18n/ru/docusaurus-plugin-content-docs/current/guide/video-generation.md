@@ -88,7 +88,7 @@ oma video generate "product walkthrough" --mode demo --polish --capture ./captur
 
 ---
 
-<a id=\"always-latest-hyperframes--you-author-the-composition\"></a>
+<a id="always-latest-hyperframes--you-author-the-composition"></a>
 ## Управляемый инструментарий HyperFrames и авторство composition {#managed-hyperframes-toolchain-and-composition-authoring}
 
 oh-my-agent **не поставляет код HyperFrames composition**. Каждый run получает собственный project в `<runDir>/hyperframes/`, созданный `oma video compose` на последней npm HyperFrames (toolchain cache `~/.cache/oma-video/hyperframes/<version>/`, общий через symlink `node_modules`) и навыках `hyperframes` и `hyperframes-cli` из [heygen-com/hyperframes](https://github.com/heygen-com/hyperframes), установленных через [skills CLI](https://github.com/vercel-labs/skills). Agent создаёт исходник сгенерированной composition по `AUTHORING.md` scaffold, skills и mode spec из `.agents/skills/oma-video/resources/hyperframes-authoring/`.

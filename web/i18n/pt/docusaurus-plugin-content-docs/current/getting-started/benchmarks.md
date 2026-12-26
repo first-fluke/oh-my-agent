@@ -111,7 +111,7 @@ A narrativa completa por harness, as pontuações brutas e as capturas de tela s
 
 ---
 
-## Inteligência de código (`oma-code`)
+## Inteligência de código (`oma-code`) {#code-intelligence-oma-code}
 
 Este é um teste separado. Em 27 de dezembro de 2026, três ferramentas responderam às mesmas 883 perguntas sobre nove repositórios públicos em TypeScript ou JavaScript, Python e Dart: `oma-code 0.3.1`, Serena 2.1.0 e Gortex 0.64.14. Nenhuma ferramenta havia recebido antes qualquer uma delas. Cada uma foi consultada uma vez, e vale a primeira resposta. Serena recebeu as perguntas de Python em duas configurações, uma vez cada, e vale a melhor.
 
